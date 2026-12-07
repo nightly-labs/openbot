@@ -12,9 +12,17 @@ const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", NAME);
 const SELF = join(ROOT, "scripts", `${NAME}.ts`);
 const LAUNCHER = join(ROOT, "scripts", "hosting", "openbot-hosted-server");
-const LAUNCHER_FUNCTIONS = ["service_openbot", "service_cgroup", "meminfo_bytes", "split_service_cgroup"];
+const LAUNCHER_FUNCTIONS = [
+  "service_openbot",
+  "service_cgroup",
+  "meminfo_bytes",
+  "write_memory_limits",
+  "follow_memory_limits",
+  "split_service_cgroup",
+];
 const UNIT = "openbot";
 const UNIT_MEMORY_MAX = 2 * 1024 * 1024 * 1024;
+const UNIT_START_MEMORY_MAX = 1.5 * 1024 * 1024 * 1024;
 const DEADLINE_MS = 10_000;
 const HOG_DEADLINE_MS = 60_000;
 const HOG_LIMIT_BYTES = 3 * 1024 * 1024 * 1024;
@@ -239,6 +247,12 @@ async function main(): Promise<void> {
       "set -euo pipefail",
       launcherFunctions(),
       "split_service_cgroup",
+      'if [ -n "$memory_root" ]; then',
+      '  follow_memory_limits "$memory_root" 0.1 &',
+      '  started=$(<"$memory_root/agents/memory.max")',
+      `  systemctl --user set-property --runtime ${UNIT}.service MemoryMax=${UNIT_MEMORY_MAX}`,
+      '  for _ in $(seq 1 100); do [ "$(<"$memory_root/agents/memory.max")" != "$started" ] && break; sleep 0.1; done',
+      "fi",
       `exec unshare -Urpf --mount-proc ${JSON.stringify(process.execPath)} ${JSON.stringify(SELF)} --probe ${JSON.stringify(server)}`,
       "",
     ].join("\n"),
@@ -254,11 +268,13 @@ async function main(): Promise<void> {
       "-p",
       "Delegate=yes",
       "-p",
-      `MemoryMax=${UNIT_MEMORY_MAX}`,
+      `MemoryMax=${UNIT_START_MEMORY_MAX}`,
       "-p",
       `WorkingDirectory=${ROOT}`,
       "-E",
       `PATH=${process.env.PATH ?? ""}`,
+      "-E",
+      `XDG_RUNTIME_DIR=${process.env.XDG_RUNTIME_DIR ?? ""}`,
       "bash",
       unitScript,
     ],
