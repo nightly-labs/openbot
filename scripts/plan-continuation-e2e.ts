@@ -1212,6 +1212,120 @@ try {
     return { request: request.slice(0, 60), replies: replies.slice(0, 40) };
   });
 
+  await check("a task report is checked against the user's request from many messages before", async () => {
+    const lead = await createAgent("Stager");
+    const release = join(root, "stage-task-turn");
+    const mark = loggedTurns().length;
+    const checks = loggedChecks().length;
+    const since = current.events.length;
+    const summary = "Stage 1 moved 40 tables and checked each row count. ".repeat(24);
+    const taskAnswer = `Stage 1 is complete. The next step is stage 2. ${plan(
+      { steps: [], answer: `${summary}\n\nI'll continue with stage 2: the index migration.` },
+      { steps: [], answer: "Stage 2 is done." },
+    )}`;
+    const id = await send(
+      lead.id,
+      `Run all 3 migration stages until they are done. ${verdicts({ verdict: "continue", missing: "Start stage 2." })} ${plan(
+        {
+          steps: [],
+          answer: "Stage 1 runs as a task.",
+          calls: [
+            {
+              tool: "start_task",
+              arguments: { title: "Stage 1", brief: plan({ steps: [], answer: taskAnswer, holdUntil: release }) },
+            },
+          ],
+        },
+      )}`,
+    );
+    assert.equal(await settled(id), "completed");
+    for (const index of [1, 2, 3]) {
+      const status = await send(
+        lead.id,
+        `Status ${index}? ${verdicts({ verdict: "done" })} ${plan({ steps: [], answer: `Stage 1 still runs (${index}).` })}`,
+      );
+      assert.equal(await settled(status), "completed");
+    }
+    await writeFile(release, "");
+    await waitFor(
+      "the continued answer",
+      () => chatMessages(lead.id).some((message) => message.text === "Stage 2 is done."),
+      30_000,
+    );
+    const check = loggedChecks()
+      .slice(checks)
+      .find((entry) => entry.text.includes("<task-reports>"));
+    assert.ok(check, "The report turn with no tool gets a finish check.");
+    const request = /<request>\n([\s\S]*?)\n<\/request>/.exec(check.text)?.[1] ?? "";
+    const reports = /<task-reports>\n([\s\S]*?)\n<\/task-reports>/.exec(check.text)?.[1] ?? "";
+    assert.ok(request.startsWith("Run all 3 migration stages"), "The check judges the user's request.");
+    assert.ok(!request.includes("Status"), "The request holds only the user's original message.");
+    assert.ok(reports.startsWith("Stage 1 is complete."), "The task report is evidence.");
+    assert.ok(!check.text.includes("<teammate-replies>"), "The report does not show as a teammate reply.");
+    const leadThread = turnsSince(mark).find((turn) => turn.text.includes("Run all 3 migration stages"))?.threadId;
+    assert.equal(
+      turnsSince(mark).filter((turn) => turn.threadId === leadThread && turn.note).length,
+      1,
+      "The lead continues once after the check.",
+    );
+    assert.equal(errorsFor(lead.id, since).length, 0, "No error shows.");
+    return { request: request.slice(0, 60), reports: reports.slice(0, 40) };
+  });
+
+  await check("a task report does not continue while another task of the request still works", async () => {
+    const lead = await createAgent("Splitter");
+    const release = join(root, "second-task-turn");
+    const mark = loggedTurns().length;
+    const checks = loggedChecks().length;
+    const first = `Part 1 is done. ${plan({
+      steps: [],
+      commands: ["cat part-1.log"],
+      answer: "Part 1 is done, and part 2 still runs.",
+    })}`;
+    const second = `Part 2 is done. ${plan({ steps: [], answer: "Both parts are done." })}`;
+    const id = await send(
+      lead.id,
+      `Migrate both parts. ${verdicts({ verdict: "waiting" }, { verdict: "done" })} ${plan({
+        steps: [],
+        answer: "Both parts run as tasks.",
+        calls: [
+          { tool: "start_task", arguments: { title: "Part 1", brief: plan({ steps: [], answer: first }) } },
+          {
+            tool: "start_task",
+            arguments: { title: "Part 2", brief: plan({ steps: [], answer: second, holdUntil: release }) },
+          },
+        ],
+      })}`,
+    );
+    assert.equal(await settled(id), "completed");
+    const leadSettled = () => current.service.listQueue(lead.id).deliveries.every((delivery) => ended(delivery.status));
+    await waitFor(
+      "the first report turn",
+      () => chatMessages(lead.id).some((message) => message.text === "Part 1 is done, and part 2 still runs."),
+      30_000,
+    );
+    await waitFor("the first report turn to settle", leadSettled, 30_000);
+    const leadThread = turnsSince(mark).find((turn) => turn.text.includes("Migrate both parts."))?.threadId;
+    const leadNotes = () => turnsSince(mark).filter((turn) => turn.threadId === leadThread && turn.note).length;
+    const firstChecks = loggedChecks().slice(checks);
+    assert.equal(firstChecks.length, 1, "One finish check runs.");
+    assert.ok(firstChecks[0]?.text.includes("<task-reports>"), "The check sees the task report.");
+    assert.ok(
+      firstChecks[0]?.text.includes("they still work on them"),
+      "The finish check knows that the other task still works.",
+    );
+    assert.equal(leadNotes(), 0, "The lead does not continue while the other task works.");
+    await writeFile(release, "");
+    await waitFor(
+      "the second report turn",
+      () => chatMessages(lead.id).some((message) => message.text === "Both parts are done."),
+      30_000,
+    );
+    await waitFor("the second report turn to settle", leadSettled, 30_000);
+    assert.equal(leadNotes(), 0, "The lead ends when both parts are done.");
+    return { checks: loggedChecks().length - checks };
+  });
+
   await check("a request with no plan and no tool step continues at most 2 times for a next step", async () => {
     const agent = await createAgent("Repeater");
     const mark = loggedTurns().length;
