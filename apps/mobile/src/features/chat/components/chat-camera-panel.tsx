@@ -338,7 +338,7 @@ export function ChatCameraContent({
   }
 
   function detectDocument({ corners: next, quad }: DocumentDetection) {
-    setCorners(next);
+    setCorners((current) => (current.length === 0 && next.length === 0 ? current : next));
     pageOutline.current = quad.length === 4 ? quad : undefined;
     if (scanning && autoScan) autoPage.track(next, ready && !busyRef.current && pages.length < pageRoom);
   }
