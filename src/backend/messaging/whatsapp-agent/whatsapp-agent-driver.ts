@@ -35,7 +35,7 @@ import {
   type WhatsAppAgentUpdates,
 } from "./whatsapp-agent-api";
 
-export const WHATSAPP_AGENT_THREAD = "dm";
+const WHATSAPP_AGENT_THREAD = "dm";
 
 const ANSWER_AFTER_MS = 24 * 60 * 60_000;
 const RECENT_LIMIT = 200;

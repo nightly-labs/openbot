@@ -6,7 +6,7 @@ import { MessagingAdapterError, MessagingConnectionError } from "../messaging-ty
 
 const { io } = causeHelpers(MessagingAdapterError);
 
-export const WHATSAPP_AGENT_API_ORIGIN = "https://api.whatsapp.com";
+const WHATSAPP_AGENT_API_ORIGIN = "https://api.whatsapp.com";
 
 export const WHATSAPP_AGENT_LIMITS = {
   text: 4_096,
