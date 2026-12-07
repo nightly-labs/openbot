@@ -234,8 +234,8 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     const tab = adapterProps.tab;
     const notes = elementNotes();
     const asked = question();
-    if (tab && notes.length > 0 && !asked?.first && !notesSendingTabIds().has(tab.id)) {
-      if (sendNotes(tab.id, notes)) return;
+    if (tab && notes.length > 0 && !asked?.first) {
+      if (notesSendingTabIds().has(tab.id) || sendNotes(tab.id, notes)) return;
     }
     if (asked?.first && !editingDeliveryId()) {
       const answer = text.trim();
