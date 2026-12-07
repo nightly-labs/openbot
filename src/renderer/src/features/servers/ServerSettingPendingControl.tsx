@@ -7,7 +7,9 @@ export function ServerSettingPendingControl(props: { wide?: boolean }) {
     <ItemActions>
       <Skeleton
         class={
-          props.wide ? "server-settings-pending-control settings-modal-link-select" : "server-settings-pending-control"
+          props.wide
+            ? "server-settings-pending-control server-settings-pending-wide"
+            : "server-settings-pending-control"
         }
       />
       <span class="sr-only" role="status">

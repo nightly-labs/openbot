@@ -612,6 +612,10 @@
   border-radius: var(--openbot-radius-md);
 }
 
+.ui-skeleton.server-settings-pending-wide {
+  width: 220px;
+}
+
 .ui-skeleton.server-settings-pending-line {
   width: 60%;
   min-height: var(--openbot-leading-sm);
