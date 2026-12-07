@@ -1,6 +1,7 @@
 import { isDynamicRecord, isString } from "../runtime-values";
 import { isBrowserDisplayRoute } from "./browser-navigation-v1";
 import { isBrowserViewSessionRoute } from "./browser-view-v1";
+import { withQueueEventWelcome } from "./queue-welcome-v1";
 import {
   decodeTeamProtocolV8CurrentHttpRequest,
   decodeTeamProtocolV8CurrentHttpResponse,
@@ -101,7 +102,8 @@ export function createTeamProtocolV8Event(
 ): TeamProtocolV2EventFrame {
   const decoded = decodeTeamProtocolV8BaseCurrentEvent(value);
   if (decoded.kind !== "known") throw new Error("Invalid Team protocol v8 event.");
-  const encoded = encodeTeamProtocolV8BaseCurrentEvent(decoded.event, options);
+  const event = options.queueWelcome ? withQueueEventWelcome(decoded.event, value) : decoded.event;
+  const encoded = encodeTeamProtocolV8BaseCurrentEvent(event, options);
   if (!encoded) throw new Error("Invalid Team protocol v8 event.");
   return { version: 2, type: "event", sequence, payload: decodeTeamProtocolV2Json(JSON.parse(encoded)) };
 }

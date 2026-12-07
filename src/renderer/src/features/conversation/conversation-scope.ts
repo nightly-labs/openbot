@@ -2141,7 +2141,7 @@ export function createConversationViewScope(props: ConversationProps) {
   function openTaggedReference(kind: "tab" | "thread", id: string) {
     if (kind === "tab") {
       if (!browserTabs().some((tab) => tab.id === id)) return;
-      if (activeBrowserTab()?.id !== id) activateBrowserTab(id);
+      if (props.activeBrowserTabId !== id) activateBrowserTab(id);
       setActiveRightPanel("browser-expanded");
       return;
     }
@@ -2472,6 +2472,9 @@ export function createConversationViewScope(props: ConversationProps) {
 
   const browserCanDetach = () =>
     !props.runtime && (props.server?.kind !== "remote" || serverSupportsCapability(props.server, "browser-view"));
+  let requestedBrowserTab: string | null = null;
+  let answeredForeignTabs = new Set<string>();
+  const [yieldedBrowserTab, setYieldedBrowserTab] = createSignal<string | null>(null);
   createEffect(
     () => ({
       agentId: props.agent?.id,
@@ -2481,13 +2484,40 @@ export function createConversationViewScope(props: ConversationProps) {
       onActivateBrowserTab: activateBrowserTab,
       suspended: props.browserVisibilitySuspended,
       browserDisabled: untrack(() => props.browserEnabled === false),
+      selectsLocally: props.runtime !== undefined,
     }),
-    ({ activeTab, screenOpen, activeBrowserTabId, onActivateBrowserTab, suspended, browserDisabled }) => {
-      if (browserDisabled || suspended) return;
-      setBrowserAddress(activeTab?.url ?? "https://www.google.com");
-      if (screenOpen && activeTab && activeTab.id !== activeBrowserTabId) {
-        onActivateBrowserTab(activeTab.id);
+    ({
+      agentId,
+      activeTab,
+      screenOpen,
+      activeBrowserTabId,
+      onActivateBrowserTab,
+      suspended,
+      browserDisabled,
+      selectsLocally,
+    }) => {
+      if (browserDisabled || suspended) {
+        requestedBrowserTab = null;
+        answeredForeignTabs = new Set();
+        setYieldedBrowserTab(null);
+        return;
       }
+      setBrowserAddress(activeTab?.url ?? "https://www.google.com");
+      const wanted = screenOpen && activeTab ? `${agentId ?? ""}\n${activeTab.id}` : null;
+      if (wanted !== requestedBrowserTab) answeredForeignTabs = new Set();
+      requestedBrowserTab = wanted;
+      if (!activeTab || !wanted || activeTab.id === activeBrowserTabId) {
+        setYieldedBrowserTab(null);
+        return;
+      }
+      const foreignTab = activeBrowserTabId ?? "";
+      if (!selectsLocally && answeredForeignTabs.has(foreignTab)) {
+        setYieldedBrowserTab(foreignTab);
+        return;
+      }
+      answeredForeignTabs.add(foreignTab);
+      setYieldedBrowserTab(null);
+      onActivateBrowserTab(activeTab.id);
     },
   );
 
@@ -2964,6 +2994,7 @@ export function createConversationViewScope(props: ConversationProps) {
     providerUpdateRequired,
     agentActivitySpaceReserved,
     activateBrowserTab,
+    yieldedBrowserTab,
     showBrowserTabOf,
     browserTabOwner,
     attachmentAction,

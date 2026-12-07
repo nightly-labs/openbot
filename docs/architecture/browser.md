@@ -184,6 +184,12 @@ agent tool results expose `openerTabId` while that relationship is live. Indepen
 tabs survive parent closure; dependent popups close with the parent. Closing a popup returns to its
 opener. Saved popup URLs omit OAuth callback credentials. Popup state is not restored as a live
 JavaScript relationship after an app restart.
+The host has one selected tab. A tab that a person opens becomes the selected tab. A tab that an
+agent opens, and a popup of a tab that nobody watches, become the selected tab only while no person
+watches a page: no shown native view and no running live view. Otherwise they stay in the
+background, so an agent does not take the page that a person uses. A popup of the watched tab still
+becomes the selected tab. The check is the `agent-tab-background` scenario of `bun run test:browser`;
+its report is `.openbot-build/browser-agent-tab-background-report.json`.
 Connected pages in a native opener group can retain references to each other's documents, including
 a document that received a secret. The browser blocks that access between sites, so a secure input
 card is available in a connected tab only when no frame in another live connected tab has the

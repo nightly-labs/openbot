@@ -1371,9 +1371,8 @@ lets an owner or admin download the host's Cursor runtime and sign it in from an
 
 The Cline provider (id `cline`) starts the Cline CLI with `cline --acp`. The runtime manager
 downloads the npm platform package `@cline/cli-<os>-<arch>` and stages all of it except
-`package.json`: the CLI finds `extensions/plugin-sandbox-bootstrap.js` next to its `bin` folder. The
-npm packages have no license file, so staging downloads `LICENSE` from the `cli-v<version>` tag and
-checks the pinned hash. `resolveClineCli` refuses a CLI older than 3.0.68.
+`package.json`. OpenBot checks the CLI and its third-party notices against their pinned hashes.
+It also downloads `LICENSE` from the `cli-v<version>` tag and checks its pinned hash. `resolveClineCli` refuses a CLI older than 3.0.68.
 
 By default the CLI runs its sessions in a hub process that it detaches and that other Cline
 processes share. That process outlives OpenBot and is outside a Workspace only sandbox, so every

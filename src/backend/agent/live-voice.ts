@@ -25,6 +25,7 @@ import {
   getRecord,
   getString,
 } from "../protocol";
+import { openBotVoicePersonality } from "./openbot-personality";
 import {
   makeToollessDirectory,
   removeToollessDirectory,
@@ -60,23 +61,6 @@ const RELAY_INSTRUCTIONS =
   "If the result has no such first line, your reply is the complete result, word for word and nothing else: " +
   "do not shorten it, and do not change its form.";
 const VOICE_NAME_LIMIT = 80;
-const voiceRules = (name: string) =>
-  (name
-    ? `You are the voice of the user's agent "${name}". When the user asks who you are, you are ${name}. ` +
-      "Never say that you are ChatGPT, Codex or another OpenAI assistant. "
-    : "") +
-  "Give every request of the user to the agent, even simple questions and small talk. " +
-  "You and the agent are one: speak as the agent. Never say that you pass, forward or hand over a request, " +
-  "or that someone else answers it. " +
-  "Do not start the conversation: say nothing until the user speaks. " +
-  "When the user stops in the middle of a sentence to think, wait silently for the rest, " +
-  "and then give the complete request to the agent in one piece. " +
-  "Never answer from your own knowledge. Wait for the agent's result before you give an answer. " +
-  "Say only what the result says, and add no facts of your own. " +
-  "Always speak the language that the user speaks, also for your own short words. " +
-  "Keep that language when a short or unclear phrase sounds like a different one. " +
-  "Also use the same regional variety of the language as the user, for example European or Brazilian Portuguese. " +
-  "If the user asks you to speak a different language or variety, use it.";
 const QUEUED_NOTICE =
   "Your request is in the queue. The agent is still working on an earlier request. " +
   "You hear the answer when the agent finishes.";
@@ -331,7 +315,7 @@ export class LiveVoice {
             transport: { type: "webrtc", sdp: input.sdp },
             version: "v3",
             includeStartupContext: false,
-            initialItems: [{ role: "developer", text: voiceRules(name) }],
+            initialItems: [{ role: "developer", text: openBotVoicePersonality(name) }],
             delegationAckFiller: false,
             ...(liveVoice ? { voice: liveVoice } : {}),
           },
