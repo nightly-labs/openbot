@@ -77,6 +77,7 @@ import { reportErrorBanner, reportNotification } from "../../error-reports";
 import { deviceSendShortcut, sendShortcutAriaKey, sendShortcutHintKey } from "../../send-shortcut-preference";
 import { readableAgentError } from "../agents/agent-error-text";
 import { customProviderRestartMessage } from "../custom-providers/custom-provider-restart";
+import { serverSupportsCapability } from "../servers/server-capabilities";
 import { speechReading } from "../speech/speech-playback";
 import { stopSpokenReply } from "../speech/speech-replies";
 import { ConversationBrowserTabNotice } from "./ConversationBrowserTabNotice";
@@ -559,6 +560,10 @@ export function ConversationComposer() {
       return () => window.clearTimeout(timer);
     },
   );
+  const claudeCompactWindowShown = () =>
+    props.agent?.provider === "claude" &&
+    (serverSupportsCapability(props.server, "claude-compact-window-v1") ||
+      serverSupportsCapability(props.server, "context-compaction-sizes-v1"));
   const attachmentAccept = () => {
     const server = props.server;
     const local = server?.kind !== "remote";
@@ -1127,7 +1132,12 @@ export function ConversationComposer() {
             <div class="composer-primary-actions">
               <Show when={contextUsageView(context())}>
                 {(usage) => (
-                  <ContextUsageMeter newChat={newChat()} compact={props.onCompactAgentContext} usage={usage()} />
+                  <ContextUsageMeter
+                    newChat={newChat()}
+                    compact={props.onCompactAgentContext}
+                    usage={usage()}
+                    claudeCompactWindow={claudeCompactWindowShown()}
+                  />
                 )}
               </Show>
               <Show when={attachmentBusy() && props.runtime?.cancelImportFiles} keyed>

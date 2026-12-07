@@ -189,6 +189,8 @@ export const messages = {
   "composer.context.category.free": "Espaço livre",
   "composer.context.autoAt": "O contexto é compactado automaticamente em {percent}.",
   "composer.context.nativeAuto": "O provedor gerencia a compactação automática.",
+  "composer.context.claudeAuto":
+    "O Claude Code compacta este chat em cerca de {total} tokens. O dono ou um administrador do servidor pode mudar isso em Configurações do servidor > Provedores > Claude > Compactar chats em. Um modelo com uma janela menor compacta no próprio limite.",
   "composer.compaction.estimated": "Progresso estimado",
   "composer.context.noAuto": "Este agente não compacta o contexto.",
   "composer.context.lastCompaction": "Última compactação: {before} → {after} tokens",

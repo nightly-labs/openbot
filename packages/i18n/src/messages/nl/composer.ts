@@ -188,6 +188,8 @@ export const messages = {
   "composer.context.category.free": "Vrije ruimte",
   "composer.context.autoAt": "De context wordt automatisch gecomprimeerd bij {percent}.",
   "composer.context.nativeAuto": "De aanbieder beheert het automatisch comprimeren.",
+  "composer.context.claudeAuto":
+    "Claude Code comprimeert deze chat bij ongeveer {total} tokens. Een eigenaar of beheerder van de server kan dit wijzigen in Serverinstellingen > Aanbieders > Claude > Chats comprimeren bij. Een model met een kleiner venster comprimeert bij zijn eigen limiet.",
   "composer.compaction.estimated": "Geschatte voortgang",
   "composer.context.noAuto": "Deze agent comprimeert zijn context niet.",
   "composer.context.lastCompaction": "Laatste compressie: {before} → {after} tokens",

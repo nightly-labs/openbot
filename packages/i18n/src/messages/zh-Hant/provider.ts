@@ -355,7 +355,7 @@ export const messages = {
   "provider.settings.context": "上下文",
   "provider.settings.compactWindow": "壓縮聊天的大小",
   "provider.settings.compactWindowDescription":
-    "當聊天達到此大小時，Claude Code 會總結較早的輪次。較低可使輪次更快、更便宜。較高會保留更多細節。視窗較小的模型會在其自身上限處壓縮。",
+    "當聊天達到此大小時，Claude Code 會總結較早的輪次。這也是聊天保留的最大上下文。較低可使輪次更快、更便宜。較高會保留更多細節。視窗較小的模型會在其自身上限處壓縮。",
   "provider.settings.compactWindowOpenBotDescription":
     "當聊天達到此大小時，OpenBot 會總結較早的輪次。較低可使輪次更快、更便宜。較高會保留更多細節。視窗較小的模型會在其自身上限處壓縮。",
   "provider.settings.compactWindowDefault": "Claude Code 預設",

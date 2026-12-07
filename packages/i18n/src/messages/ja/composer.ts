@@ -184,6 +184,8 @@ export const messages = {
   "composer.context.category.free": "空き",
   "composer.context.autoAt": "コンテキストは {percent} で自動的に圧縮されます。",
   "composer.context.nativeAuto": "自動圧縮はプロバイダーが管理します。",
+  "composer.context.claudeAuto":
+    "Claude Code はこのチャットを約 {total} トークンで圧縮します。サーバーのオーナーまたは管理者は、サーバーの設定 > プロバイダー > Claude > チャットを圧縮するサイズ で変更できます。ウィンドウが小さいモデルは、その上限で圧縮します。",
   "composer.compaction.estimated": "推定の進行状況",
   "composer.context.noAuto": "このエージェントはコンテキストを圧縮しません。",
   "composer.context.lastCompaction": "前回の圧縮: {before} → {after} トークン",

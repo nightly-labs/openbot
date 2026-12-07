@@ -172,6 +172,8 @@ export const messages = {
   "composer.context.category.free": "剩餘空間",
   "composer.context.autoAt": "上下文將在 {percent} 時自動壓縮。",
   "composer.context.nativeAuto": "由供應商管理自動壓縮。",
+  "composer.context.claudeAuto":
+    "Claude Code 會在約 {total} 個 token 時壓縮此聊天。伺服器所有者或管理員可以在 伺服器設定 > 供應商 > Claude > 壓縮聊天的大小 中更改。視窗較小的模型會在其自身上限處壓縮。",
   "composer.compaction.estimated": "估算進度",
   "composer.context.noAuto": "該助手不會壓縮上下文。",
   "composer.context.lastCompaction": "上次壓縮：{before} → {after} 個 token",

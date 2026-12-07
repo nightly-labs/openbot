@@ -330,7 +330,7 @@ export const messages = {
   "provider.settings.context": "Contexto",
   "provider.settings.compactWindow": "Compactar chats en",
   "provider.settings.compactWindowDescription":
-    "Claude Code resume los turnos antiguos de un chat cuando el chat alcanza este tamaño. Menos mantiene los turnos rápidos y baratos. Más conserva más detalle. Un modelo con una ventana más pequeña compacta en su propio límite.",
+    "Claude Code resume los turnos antiguos de un chat cuando el chat alcanza este tamaño. También es el contexto máximo que guarda un chat. Menos mantiene los turnos rápidos y baratos. Más conserva más detalle. Un modelo con una ventana más pequeña compacta en su propio límite.",
   "provider.settings.compactWindowOpenBotDescription":
     "OpenBot resume los turnos antiguos de un chat cuando el chat alcanza este tamaño. Menos mantiene los turnos rápidos y baratos. Más conserva más detalle. Un modelo con una ventana más pequeña compacta en su propio límite.",
   "provider.settings.compactWindowDefault": "Predeterminado de Claude Code",

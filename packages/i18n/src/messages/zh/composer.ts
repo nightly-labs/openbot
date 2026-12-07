@@ -171,6 +171,8 @@ export const messages = {
   "composer.context.category.free": "剩余空间",
   "composer.context.autoAt": "上下文将在 {percent} 时自动压缩。",
   "composer.context.nativeAuto": "由服务商管理自动压缩。",
+  "composer.context.claudeAuto":
+    "Claude Code 会在约 {total} 个 token 时压缩此聊天。服务器所有者或管理员可以在 服务器设置 > 服务商 > Claude > 压缩聊天的大小 中更改。窗口较小的模型会在其自身上限处压缩。",
   "composer.compaction.estimated": "估算进度",
   "composer.context.noAuto": "该助手不会压缩上下文。",
   "composer.context.lastCompaction": "上次压缩：{before} → {after} 个 token",
