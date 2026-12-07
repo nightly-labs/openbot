@@ -269,8 +269,10 @@ function ownerCardCall(
   if (request.answerBeforeMs === undefined || !isDynamicToolCall(request.params)) return null;
   const { threadId, turnId, tool } = request.params;
   const card = [approval.command, approval.reason];
+  const scope = [approval.agentId, threadId, turnId, tool];
   return {
-    key: JSON.stringify([approval.agentId, threadId, turnId, tool, request.params.arguments ?? null, card]),
+    key: JSON.stringify([...scope, request.params.arguments ?? null, card]),
+    scope: JSON.stringify(scope),
     threadId,
     turnId,
   };
@@ -319,6 +321,7 @@ interface PendingApproval {
 
 interface OwnerCardCall {
   key: string;
+  scope: string;
   threadId: string;
   turnId: string;
   providerRequestId: RequestId;
@@ -1616,6 +1619,7 @@ export class AttentionRegistry {
           (pending) => pending.ownerCall?.waiting && pending.ownerCall.key === call.key,
         )
       : undefined;
+    if (call && !waiting) this.#closeReplacedOwnerCards(call.scope);
     const pending = waiting
       ? Object.assign(waiting, { client, decide, ownerCall })
       : this.#holdApproval({
@@ -1653,6 +1657,18 @@ export class AttentionRegistry {
     };
     this.#handedOverCalls.add(requestId);
     answerCall?.("cancel");
+  }
+
+  #closeReplacedOwnerCards(scope: string): void {
+    let closed = false;
+    for (const pending of [...this.#approvals.values()]) {
+      if (!pending.ownerCall?.waiting || pending.ownerCall.scope !== scope) continue;
+      this.#approvals.delete(pending.id);
+      this.#cancelApproval(pending);
+      this.#heldOwnerAnswers.delete(pending.ownerCall.key);
+      closed = true;
+    }
+    if (closed) this.#emitRuntimeSnapshot();
   }
 
   takeOwnerCardHandOver(requestId: RequestId): boolean {

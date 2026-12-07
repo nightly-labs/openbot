@@ -1391,30 +1391,33 @@ try {
     return "decline";
   });
 
-  await step("an owner call with other arguments gets its own card", async () => {
+  await step("an owner call with other arguments replaces the waiting card", async () => {
     const first = ownerCardCall("turn-owner-3", ["agent-a"], DEADLINE_MS);
     assert.equal(await first.decision, "cancel");
     first.handedOver();
     const shown = count("approval");
     const other = ownerCardCall("turn-owner-3", ["agent-b"], 60_000);
     assert.equal(count("approval"), shown + 1, "a call with other agents joined the waiting card");
+    assert.equal(ownerCardOpen(first.id), false, "the replaced card stayed open");
+    await assert.rejects(answerOwnerCard(first.id, "accept"), "the replaced card took an answer");
     await answerOwnerCard(other.id, "accept");
     assert.equal(await other.decision, "accept");
-    assert.equal(ownerCardOpen(first.id), true, "the answer for other agents closed the waiting card");
+    const again = ownerCardCall("turn-owner-3", ["agent-a"], 60_000);
+    assert.equal(count("approval"), shown + 2, "the replaced card left an answer for its arguments");
     registry.clearForTurn(THREAD, "turn-owner-3", true);
-    assert.equal(ownerCardOpen(first.id), false);
-    return "separate";
+    assert.equal(await again.decision, "cancel");
+    return "replaced";
   });
 
-  await step("an owner call with other card text gets its own card", async () => {
+  await step("an owner call with other card text replaces the waiting card", async () => {
     const first = ownerCardCall("turn-owner-9", ["agent-a"], DEADLINE_MS, true, "Report: error one");
     assert.equal(await first.decision, "cancel");
     first.handedOver();
     const shown = count("approval");
     const changed = ownerCardCall("turn-owner-9", ["agent-a"], 60_000, true, "Report: error one, error two");
     assert.equal(count("approval"), shown + 1, "a call with other card text joined the card the owner saw");
-    await answerOwnerCard(first.id, "accept");
-    assert.equal(ownerCardOpen(changed.id), true, "the answer to the old card answered the new one");
+    assert.equal(ownerCardOpen(first.id), false, "the card with the old text stayed open");
+    assert.equal(ownerCardOpen(changed.id), true);
     await answerOwnerCard(changed.id, "decline");
     assert.equal(await changed.decision, "decline");
     registry.clearForTurn(THREAD, "turn-owner-9", true);
