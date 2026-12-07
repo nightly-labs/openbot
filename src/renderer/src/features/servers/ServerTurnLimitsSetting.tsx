@@ -20,7 +20,7 @@ import {
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, onSettled, Show, untrack } from "solid-js";
-import { ServerSettingPendingSelect } from "./ServerSettingPendingSelect";
+import { ServerSettingPendingControl } from "./ServerSettingPendingControl";
 
 export type HostTurnLimitsCalls = Pick<OpenBotDesktopApi["hostAdmin"], "getTurnLimits" | "setTurnLimits">;
 
@@ -163,7 +163,7 @@ export function ServerTurnLimitsSetting(
           when={settings()}
           fallback={
             <Show when={loadError() === null}>
-              <ServerSettingPendingSelect labelId="server-settings-turn-limit-label" />
+              <ServerSettingPendingControl />
             </Show>
           }
         >
@@ -197,10 +197,7 @@ export function ServerTurnLimitsSetting(
             <ItemTitle id="server-settings-agent-task-limit-label">{t("server.settings.agentTaskLimit")}</ItemTitle>
             <ItemDescription>{t("server.settings.agentTaskLimitDescription")}</ItemDescription>
           </ItemContent>
-          <Show
-            when={settings()}
-            fallback={<ServerSettingPendingSelect labelId="server-settings-agent-task-limit-label" />}
-          >
+          <Show when={settings()} fallback={<ServerSettingPendingControl />}>
             {(current) => (
               <ItemActions>
                 <Select<LimitChoice>

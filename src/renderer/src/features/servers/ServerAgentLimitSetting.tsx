@@ -14,7 +14,7 @@ import {
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, Show, untrack } from "solid-js";
-import { ServerSettingPendingSelect } from "./ServerSettingPendingSelect";
+import { ServerSettingPendingControl, ServerSettingPendingLine } from "./ServerSettingPendingControl";
 
 export type HostAgentLimitCalls = Pick<OpenBotDesktopApi["hostAdmin"], "getAgentLimit" | "setAgentLimit">;
 
@@ -114,7 +114,9 @@ export function ServerAgentLimitSetting(
     <Item>
       <ItemContent>
         <ItemTitle id="server-settings-agent-limit-label">{t("server.settings.agentLimit")}</ItemTitle>
-        <Show when={description()}>{(text) => <ItemDescription>{text()}</ItemDescription>}</Show>
+        <Show when={description()} fallback={<ServerSettingPendingLine />}>
+          {(text) => <ItemDescription>{text()}</ItemDescription>}
+        </Show>
         <Show when={settings()}>
           {(current) => (
             <Show when={allowsLargeLists(current())}>
@@ -129,7 +131,7 @@ export function ServerAgentLimitSetting(
         when={settings()}
         fallback={
           <Show when={loadError() === null}>
-            <ServerSettingPendingSelect labelId="server-settings-agent-limit-label" />
+            <ServerSettingPendingControl />
           </Show>
         }
       >
