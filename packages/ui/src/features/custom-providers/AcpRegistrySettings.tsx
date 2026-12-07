@@ -57,9 +57,11 @@ export function AcpRegistrySettings(props: {
       s.failed = { registryId, message };
     });
   }
+  const rejectedAgentIds = new Set<string>();
   function takenAgentIds() {
     return new Set([
       ...(props.takenAgentIds ?? []),
+      ...rejectedAgentIds,
       ...state.entries.flatMap((entry) => (entry.customAgentId ? [entry.customAgentId] : [])),
     ]);
   }
@@ -133,13 +135,13 @@ export function AcpRegistrySettings(props: {
       await props.api.install({ registryId: entry.id, customAgentId });
       await search();
     } catch (error) {
-      fail(
-        entry.id,
-        errorMessage(
-          error,
-          t(entry.installedVersion ? "customProvider.registry.updateFailed" : "customProvider.registry.installFailed"),
-        ),
+      const message = errorMessage(
+        error,
+        t(entry.installedVersion ? "customProvider.registry.updateFailed" : "customProvider.registry.installFailed"),
       );
+      if (!entry.customAgentId && message === t("error.provider.registryBindingChanged"))
+        rejectedAgentIds.add(customAgentId);
+      fail(entry.id, message);
     } finally {
       setState((s) => {
         s.busy = null;
