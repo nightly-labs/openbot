@@ -318,7 +318,15 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
               )}
             </Show>
             <Show when={props.acpRegistry} keyed>
-              {(api) => <AcpRegistrySettings api={api} />}
+              {(api) => (
+                <AcpRegistrySettings
+                  api={api}
+                  takenAgentIds={[
+                    ...(props.takenAgentIds ?? []),
+                    ...(props.customAgents?.agents.map((agent) => agent.id) ?? []),
+                  ]}
+                />
+              )}
             </Show>
             <Show when={props.customAgents}>{(api) => <CustomAgentSettings api={api()} />}</Show>
             {props.detectionSettings}
