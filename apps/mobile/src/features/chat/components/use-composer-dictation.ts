@@ -124,7 +124,7 @@ export function useComposerDictation({
   );
 }
 
-function openDictationSettings(): void {
+export function openDictationSettings(): void {
   Keyboard.dismiss();
   if (modelCaptureAvailable()) router.push({ pathname: "/settings/voice-models", params: { kind: "listen" } });
   else router.push("/settings/voice");
