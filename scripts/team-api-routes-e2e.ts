@@ -2983,7 +2983,31 @@ const voiceTranscription: TeamApiVoiceTranscription = {
   },
 };
 
-const clientBrowser = new ClientBrowserHub({ commandMs: 1_500, presenceMs: 60_000, reconnectMs: 3_000 });
+class ObservedClientBrowserHub extends ClientBrowserHub {
+  readonly #lostWaiters = new Set<() => void>();
+
+  override connectionLost(sessionId: string): void {
+    super.connectionLost(sessionId);
+    for (const lost of this.#lostWaiters) lost();
+    this.#lostWaiters.clear();
+  }
+
+  nextConnectionLost(): Promise<boolean> {
+    return new Promise((resolveLost) => {
+      const deadline = setTimeout(() => {
+        this.#lostWaiters.delete(seen);
+        resolveLost(false);
+      }, 5_000);
+      const seen = () => {
+        clearTimeout(deadline);
+        resolveLost(true);
+      };
+      this.#lostWaiters.add(seen);
+    });
+  }
+}
+
+const clientBrowser = new ObservedClientBrowserHub({ commandMs: 1_500, presenceMs: 60_000, reconnectMs: 3_000 });
 
 const liveVoiceListeners = new Set<(event: VoiceLiveEvent, memberId: string | null) => void>();
 let liveVoiceStarts = 0;
@@ -20204,8 +20228,9 @@ try {
         socket.addEventListener("close", () => resolveClosed(), { once: true });
         socket.close();
       });
+    const bobLost = clientBrowser.nextConnectionLost();
     await Promise.all([socketClosed(bobSocket.socket), socketClosed(bobOld.socket)]);
-    await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const hostSawBobDrop = await bobLost;
     const keptOverDrop = clientBrowser.tabs(bobId) !== null;
     const waitingOverDrop = runTool([bobId], "snapshot", { tabId: chromeTabId });
     const bobBack = await openChromeSocket(bobToken, [CLIENT_BROWSER_CAPABILITY]);
@@ -20218,7 +20243,8 @@ try {
     const resultOverDrop = await waitingOverDrop;
     check(
       "a short drop of the member's event connection keeps the shared tabs, and a command waits for the connection to come back",
-      keptOverDrop &&
+      hostSawBobDrop &&
+        keptOverDrop &&
         bobBack.ready &&
         redelivered &&
         isDeepStrictEqual(
@@ -20228,7 +20254,7 @@ try {
         answeredOverDrop.status === 200 &&
         resultOverDrop.success &&
         text(resultOverDrop) === "after the drop",
-      [keptOverDrop, bobBack.events, summary(answeredOverDrop), resultOverDrop],
+      [hostSawBobDrop, keptOverDrop, bobBack.events, summary(answeredOverDrop), resultOverDrop],
     );
     const adaChrome = field(
       (
@@ -20245,8 +20271,9 @@ try {
       ...v10,
       json: { sharing: true, tabs: [tab] },
     });
+    const adaLost = clientBrowser.nextConnectionLost();
     await socketClosed(adaChromeSocket.socket);
-    await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const hostSawAdaDrop = await adaLost;
     const adaKeptOverDrop = clientBrowser.tabs(adaId) !== null;
     const adaLogout = await call("POST", TEAM_API_ROUTES.auth.logout, { token: adaChrome, json: {} });
     const adaSharedAfterLogout = clientBrowser.tabs(adaId) !== null;
@@ -20254,10 +20281,11 @@ try {
       "a sign-out while the event connection is away ends the shared tabs at once",
       adaChromeSocket.ready &&
         adaShared.status === 200 &&
+        hostSawAdaDrop &&
         adaKeptOverDrop &&
         adaLogout.status === 204 &&
         !adaSharedAfterLogout,
-      [summary(adaShared), adaKeptOverDrop, summary(adaLogout), adaSharedAfterLogout],
+      [summary(adaShared), hostSawAdaDrop, adaKeptOverDrop, summary(adaLogout), adaSharedAfterLogout],
     );
     bobBack.socket.close();
     adaSocket.socket.close();
