@@ -1,4 +1,5 @@
 import {
+  CUSTOM_PROVIDER_DEFAULT_INPUTS,
   type CustomProviderHarness,
   type CustomProviderHeader,
   type CustomProviderModel,
@@ -225,7 +226,7 @@ function modelEntry(model: CustomProviderModel, withoutReasoning: boolean): Open
       : {
           variants: Object.fromEntries(model.reasoningEfforts.map((effort) => [effort, { reasoningEffort: effort }])),
         }),
-    ...(model.inputs === undefined ? {} : { modalities: { input: ["text", ...model.inputs], output: ["text"] } }),
+    modalities: { input: ["text", ...(model.inputs ?? CUSTOM_PROVIDER_DEFAULT_INPUTS.opencode)], output: ["text"] },
   };
 }
 
