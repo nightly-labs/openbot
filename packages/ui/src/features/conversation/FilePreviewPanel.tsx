@@ -69,6 +69,7 @@ interface FilePreviewPanelProps {
   onPageQuote?: ((text: string) => void) | undefined;
   onPageContext?: ((text: string) => void) | undefined;
   onPageMessage?: ((text: string) => void) | undefined;
+  onPageCopyText?: ((text: string) => Promise<void>) | undefined;
   isPageAppShortcut?: ((key: ChatVisualKey) => boolean) | undefined;
   quoteShortcut?: QuoteShortcutModifier | undefined;
   macWindowControls?: boolean | undefined;
@@ -394,6 +395,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
             onQuote={props.onPageQuote}
             onContext={props.onPageContext}
             onMessage={props.onPageMessage}
+            onCopyText={props.onPageCopyText}
             isAppShortcut={props.isPageAppShortcut}
             quoteShortcut={props.quoteShortcut}
             macWindowControls={props.macWindowControls}

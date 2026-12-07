@@ -16,7 +16,7 @@ import {
   parseChatVisualMessage,
 } from "@openbot/contracts/chat-visual";
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
-import { Button, Maximize2, PanelRight, Wallpaper } from "@openbot/ui";
+import { Button, Maximize2, PanelRight, toast, Wallpaper } from "@openbot/ui";
 import { Portal } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
 import { documentColorScheme } from "../../document-color-scheme";
@@ -76,6 +76,7 @@ interface ChatVisualProps {
   onOpenFile?: ((path: string) => void) | undefined;
   onMessage?: ((text: string) => void) | undefined;
   onContext?: ((text: string) => void) | undefined;
+  onCopyText?: ((text: string) => Promise<void>) | undefined;
   onUse?: (() => void) | undefined;
   isAppShortcut?: ((key: ChatVisualKey) => boolean) | undefined;
   onQuote?: ((text: string) => void) | undefined;
@@ -227,6 +228,20 @@ function VisualFrame(props: ChatVisualProps) {
         if (!props.onContext || !userActed()) return reply(null);
         props.onContext(message.text);
         return reply({});
+      case "copy-text": {
+        if (!props.onCopyText || !userActed()) return reply(null);
+        props.onCopyText(message.text).then(
+          () => {
+            toast(t("common.copied"));
+            reply({});
+          },
+          () => {
+            toast.error(t("app.clipboard.copyFailed"));
+            reply(null);
+          },
+        );
+        return;
+      }
       case "open-image":
         if (!userActed()) return;
         exitFullscreen();
