@@ -1133,9 +1133,10 @@ Before, the task stopped until the person clicked Continue (#11425). The turn di
 repeats nothing. A second empty run, or an empty turn from the person outside a channel, shows the
 error. A Codex channel task shows `error.provider.channelNoAnswer`, which names Continue and Reassign
 on its card.
-A turn that a failed sign-in, a rate limit, a provider that does not answer, a dropped connection or
-a timeout ended after work started continues on the backup model, with the work steps of the turn,
-as after a usage limit, when the agent is set to switch without asking (#8406, #14512).
+A turn that a failed sign-in, a rate limit, a payment error (`billing`, such as a spending limit), a
+provider that does not answer, a dropped connection or a timeout ended after work started continues
+on the backup model, with the work steps of the turn, as after a usage limit, when the agent is set
+to switch without asking (#8406, #14512, #22000).
 A failed sign-in (`authentication`) holds the whole provider account, not only the model that failed,
 when one sign-in covers the account (a provider with `ProviderAccounts.support`: ChatGPT, Claude,
 Grok, Antigravity and Cursor). `UsageLimitGate.isFailed` is then true for each model of that account

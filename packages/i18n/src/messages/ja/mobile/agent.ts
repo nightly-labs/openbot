@@ -386,7 +386,7 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "{name} が書き始める前に {model} が使用量の上限に達した場合、{name} はどのモデルを使うかを確認します。",
   "mobile.agent.backupModels.introAutomatic":
-    "{model} が使用量の上限に達した場合、{name} は順番の中で最初に使えるモデルに切り替えます。{name} が書き始める前に {model} がプロバイダーのエラーで失敗した場合も切り替えます。",
+    "{model} が使用量または支出の上限に達した場合、{name} は順番の中で最初に使えるモデルに切り替えます。{name} が書き始める前に {model} がプロバイダーのエラーで失敗した場合も切り替えます。",
   "mobile.agent.backupModels.ask": "切り替える前に確認",
   "mobile.agent.backupModels.order": "順番",
   "mobile.agent.backupModels.empty": "順番は設定されていません。{name} は使えるモデルをすべて表示します。",
@@ -602,7 +602,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "このサーバーでは対応が必要な項目を一覧にできません。サーバーを最新バージョンに更新してください。",
   "mobile.agent.attention.label": "対応が必要: {total}",
-  "mobile.agent.attention.loading": "対応が必要な項目を確認中",
   "mobile.agent.attention.loadFailed": "対応が必要な項目を読み込めませんでした。",
   "mobile.agent.attention.offline": "保存されたコピーです。操作するにはサーバーに接続してください。",
   "mobile.agent.attention.state.reply": "スレッドに新しい返信",

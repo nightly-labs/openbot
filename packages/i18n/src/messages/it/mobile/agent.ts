@@ -383,7 +383,7 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "Quando {model} raggiunge il limite di utilizzo prima che {name} inizi a scrivere, {name} ti chiede quale modello usare.",
   "mobile.agent.backupModels.introAutomatic":
-    "Quando {model} raggiunge il limite di utilizzo, {name} passa al primo modello disponibile nell'ordine. {name} cambia modello anche quando {model} fallisce per un errore del provider prima che {name} inizi a scrivere.",
+    "Quando {model} raggiunge il limite di utilizzo o di spesa, {name} passa al primo modello disponibile nell'ordine. {name} cambia modello anche quando {model} fallisce per un errore del provider prima che {name} inizi a scrivere.",
   "mobile.agent.backupModels.ask": "Chiedi prima di cambiare",
   "mobile.agent.backupModels.order": "Ordine",
   "mobile.agent.backupModels.empty": "Nessun ordine impostato. {name} propone ogni modello disponibile.",
@@ -601,7 +601,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Questo server non può elencare ciò che ha bisogno di te. Aggiorna il server all’ultima versione.",
   "mobile.agent.attention.label": "Ha bisogno di te: {total}",
-  "mobile.agent.attention.loading": "Controllo di ciò che ha bisogno di te",
   "mobile.agent.attention.loadFailed": "Impossibile caricare ciò che ha bisogno di te.",
   "mobile.agent.attention.offline": "Copia salvata. Connettiti al server per agire.",
   "mobile.agent.attention.state.reply": "Nuova risposta in un thread",

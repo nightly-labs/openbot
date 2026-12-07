@@ -133,6 +133,7 @@ export function useQuestionPrompt(
       messageId,
       index: state.index,
       question,
+      answers: state.answers,
       resolution,
       disabled,
       pending: state.pending,

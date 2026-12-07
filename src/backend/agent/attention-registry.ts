@@ -249,6 +249,35 @@ function answerVia(responder: ApprovalResponder | undefined): CreditAnswerVia {
   return responder ? "remote" : "local";
 }
 
+function toolAnswer(
+  decision: ToolApprovalDecision,
+  responder?: ApprovalResponder,
+  choice?: MediaApprovalChoice,
+): ToolAnswer {
+  return {
+    decision,
+    via: answerVia(responder),
+    ...(responder?.phone ? { phone: responder.phone } : {}),
+    ...(choice && decision === "accept" ? { choice } : {}),
+  };
+}
+
+function ownerCardCall(
+  approval: AgentApproval,
+  request: AppServerRequest,
+): Omit<OwnerCardCall, "providerRequestId"> | null {
+  if (request.answerBeforeMs === undefined || !isDynamicToolCall(request.params)) return null;
+  const { threadId, turnId, tool } = request.params;
+  const card = [approval.command, approval.reason];
+  const scope = [approval.agentId, threadId, turnId, tool];
+  return {
+    key: JSON.stringify([...scope, request.params.arguments ?? null, card]),
+    scope: JSON.stringify(scope),
+    threadId,
+    turnId,
+  };
+}
+
 export interface CreditsHoldAnswer {
   action: "continue" | "skip" | "mute";
   responder?: ApprovalResponder;
@@ -287,9 +316,32 @@ interface PendingApproval {
   alwaysAsk?: boolean;
   ownerOnly?: boolean;
   needsPhone?: boolean;
+  ownerCall?: OwnerCardCall;
+}
+
+interface OwnerCardCall {
+  key: string;
+  scope: string;
+  threadId: string;
+  turnId: string;
+  providerRequestId: RequestId;
+  waiting?: true;
 }
 
 export type ToolApprovalDecision = "accept" | "decline" | "cancel";
+
+interface ToolAnswer {
+  decision: ToolApprovalDecision;
+  phone?: FeedbackPhone;
+  choice?: MediaApprovalChoice;
+  via?: CreditAnswerVia;
+}
+
+interface HeldOwnerAnswer {
+  threadId: string;
+  turnId: string;
+  answer: ToolAnswer;
+}
 
 interface MediaApprovalAnswer {
   readonly decision: ToolApprovalDecision;
@@ -689,6 +741,8 @@ export class AttentionRegistry {
   readonly #approvals = new Map<RequestId, PendingApproval>();
   readonly #takeovers = new Map<RequestId, PendingBrowserTakeover>();
   readonly #heldTakeoverResults = new Map<string, HeldTakeoverResult>();
+  readonly #heldOwnerAnswers = new Map<string, HeldOwnerAnswer>();
+  readonly #handedOverCalls = new Set<RequestId>();
   readonly #scriptSkippedLogins = new Map<string, string>();
 
   constructor(options: AttentionRegistryOptions) {
@@ -868,6 +922,30 @@ export class AttentionRegistry {
       kinds.push("answer");
     if ([...this.#takeovers.values()].some((pending) => pending.request.agentId === agentId)) kinds.push("browser");
     return kinds;
+  }
+
+  waitsForPersonInTurn(agentId: string, turnId: string): boolean {
+    return (
+      [...this.#prompts.values()].some(
+        (pending) =>
+          pending.agentId === agentId &&
+          pending.turnId === turnId &&
+          pending.detached === undefined &&
+          pending.autoAnswer === undefined &&
+          pending.subagent !== true,
+      ) ||
+      [...this.#approvals.values()].some(
+        (pending) => pending.approval.agentId === agentId && pending.approval.turnId === turnId,
+      ) ||
+      [...this.#takeovers.values()].some(
+        (pending) =>
+          pending.request.agentId === agentId &&
+          pending.request.turnId === turnId &&
+          !pending.detached &&
+          !pending.released &&
+          pending.subagent !== true,
+      )
+    );
   }
 
   hasAttentionForTurn(threadId: string, turnId: string): boolean {
@@ -1426,15 +1504,17 @@ export class AttentionRegistry {
     }
   }
 
-  #holdApproval(pending: Omit<PendingApproval, "executionThreadId">): void {
+  #holdApproval(pending: Omit<PendingApproval, "executionThreadId">): PendingApproval {
     const executionThreadId = pending.approval.threadId;
     const approval = {
       ...pending.approval,
       threadId: this.#approvalChatThread(pending.approval.agentId, executionThreadId),
     };
-    this.#approvals.set(pending.id, { ...pending, approval, executionThreadId });
+    const held = { ...pending, approval, executionThreadId };
+    this.#approvals.set(pending.id, held);
     this.#routines.markNeedsAttention(approval.turnId);
     this.#emit({ type: "approval", approval });
+    return held;
   }
 
   approvalExecutionThreadId(requestId: RequestId): string | undefined {
@@ -1471,10 +1551,15 @@ export class AttentionRegistry {
     client: AgentClient,
     request: AppServerRequest,
     approval: AgentApproval,
-    options: { readonly alwaysAsk?: boolean; readonly ownerOnly?: boolean } = {},
+    options: { readonly alwaysAsk?: boolean; readonly ownerOnly?: boolean; readonly callAgain?: boolean } = {},
   ) {
     return (yield* this.#awaitToolAnswer(client, request, approval, options)).decision;
   }).bind(this);
+
+  lateNoteSender(agentId: string, publicThreadId: string): ((text: string) => void) | null {
+    const target = this.#lateAnswerTarget(agentId, publicThreadId);
+    return target ? (text) => this.#sendLateAnswer(agentId, target, text, undefined) : null;
+  }
 
   readonly awaitMediaApproval = Effect.fn("AttentionRegistry.awaitMediaApproval")(function* (
     this: AttentionRegistry,
@@ -1523,7 +1608,11 @@ export class AttentionRegistry {
     request: AppServerRequest,
     approval: AgentApproval,
   ) {
-    return yield* this.#awaitToolAnswer(client, request, approval, { ownerOnly: true, needsPhone: true });
+    return yield* this.#awaitToolAnswer(client, request, approval, {
+      ownerOnly: true,
+      needsPhone: true,
+      callAgain: true,
+    });
   }).bind(this);
 
   readonly #awaitToolAnswer = Effect.fn("AttentionRegistry.awaitToolAnswer")(function* (
@@ -1536,40 +1625,93 @@ export class AttentionRegistry {
       readonly ownerOnly?: boolean;
       readonly needsPhone?: boolean;
       readonly media?: MediaApprovalOffer;
+      readonly callAgain?: boolean;
     },
   ) {
     if (request.signal?.aborted) return { decision: "cancel" } as const;
     const alwaysAsk = options.alwaysAsk || options.ownerOnly;
     if (!alwaysAsk && this.#answersForAgent(approval.agentId)) return { decision: "accept" } as const;
-    const answer = Deferred.makeUnsafe<{
-      decision: ToolApprovalDecision;
-      phone?: FeedbackPhone;
-      choice?: MediaApprovalChoice;
-      via?: CreditAnswerVia;
-    }>();
-    this.#holdApproval({
-      client,
-      id: request.id,
-      method: TOOL_APPROVAL_METHOD,
-      params: request.params,
-      approval,
-      decide: (decision, responder, choice) =>
-        Deferred.doneUnsafe(
-          answer,
-          Effect.succeed({
-            decision,
-            via: answerVia(responder),
-            ...(responder?.phone ? { phone: responder.phone } : {}),
-            ...(choice && decision === "accept" ? { choice } : {}),
-          }),
-        ),
-      ...(options.media ? { media: options.media } : {}),
-      ...(alwaysAsk ? { alwaysAsk: true } : {}),
-      ...(options.ownerOnly ? { ownerOnly: true } : {}),
-      ...(options.needsPhone ? { needsPhone: true } : {}),
-    });
-    return yield* Deferred.await(answer);
+    const call = options.ownerOnly && options.callAgain ? ownerCardCall(approval, request) : null;
+    if (call) {
+      const held = this.#heldOwnerAnswers.get(call.key);
+      if (held) {
+        this.#heldOwnerAnswers.delete(call.key);
+        return held.answer;
+      }
+    }
+    const answer = Deferred.makeUnsafe<ToolAnswer>();
+    const decide: PendingApproval["decide"] = (decision, responder, choice) =>
+      Deferred.doneUnsafe(answer, Effect.succeed(toolAnswer(decision, responder, choice)));
+    const ownerCall = call ? { ...call, providerRequestId: request.id } : undefined;
+    const waiting = call
+      ? [...this.#approvals.values()].find(
+          (pending) => pending.ownerCall?.waiting && pending.ownerCall.key === call.key,
+        )
+      : undefined;
+    if (call && !waiting) this.#closeReplacedOwnerCards(call.scope);
+    const pending = waiting
+      ? Object.assign(waiting, { client, decide, ownerCall })
+      : this.#holdApproval({
+          client,
+          id: request.id,
+          method: TOOL_APPROVAL_METHOD,
+          params: request.params,
+          approval,
+          decide,
+          ...(options.media ? { media: options.media } : {}),
+          ...(alwaysAsk ? { alwaysAsk: true } : {}),
+          ...(options.ownerOnly ? { ownerOnly: true } : {}),
+          ...(options.needsPhone ? { needsPhone: true } : {}),
+          ...(ownerCall ? { ownerCall } : {}),
+        });
+    const handOver =
+      ownerCall && request.answerBeforeMs !== undefined
+        ? setTimeout(() => this.#handOverOwnerCard(pending, request.id), request.answerBeforeMs)
+        : undefined;
+    return yield* Deferred.await(answer).pipe(Effect.ensuring(Effect.sync(() => clearTimeout(handOver))));
   }).bind(this);
+
+  #handOverOwnerCard(pending: PendingApproval, requestId: RequestId): void {
+    const call = pending.ownerCall;
+    if (!call || call.waiting || call.providerRequestId !== requestId || this.#approvals.get(pending.id) !== pending)
+      return;
+    const answerCall = pending.decide;
+    call.waiting = true;
+    pending.decide = (decision, responder, choice) => {
+      this.#heldOwnerAnswers.set(call.key, {
+        threadId: call.threadId,
+        turnId: call.turnId,
+        answer: toolAnswer(decision, responder, choice),
+      });
+    };
+    this.#handedOverCalls.add(requestId);
+    answerCall?.("cancel");
+  }
+
+  #closeReplacedOwnerCards(scope: string): void {
+    let closed = false;
+    for (const pending of [...this.#approvals.values()]) {
+      if (!pending.ownerCall?.waiting || pending.ownerCall.scope !== scope) continue;
+      this.#approvals.delete(pending.id);
+      this.#cancelApproval(pending);
+      this.#heldOwnerAnswers.delete(pending.ownerCall.key);
+      closed = true;
+    }
+    if (closed) this.#emitRuntimeSnapshot();
+  }
+
+  takeOwnerCardHandOver(requestId: RequestId): boolean {
+    return this.#handedOverCalls.delete(requestId);
+  }
+
+  #approvalOfCall(client: AgentClient, requestId: RequestId): PendingApproval | undefined {
+    for (const pending of this.#approvals.values()) {
+      if (pending.client !== client) continue;
+      const call = pending.ownerCall;
+      if (call ? !call.waiting && call.providerRequestId === requestId : pending.id === requestId) return pending;
+    }
+    return undefined;
+  }
 
   readonly surfaceHostedSiteApproval = Effect.fn("AttentionRegistry.surfaceHostedSiteApproval")(function* (
     this: AttentionRegistry,
@@ -2578,6 +2720,9 @@ export class AttentionRegistry {
     for (const [key, held] of this.#heldTakeoverResults) {
       if (held.threadId === threadId && held.turnId === turnId) this.#heldTakeoverResults.delete(key);
     }
+    for (const [key, held] of this.#heldOwnerAnswers) {
+      if (held.threadId === threadId && held.turnId === turnId) this.#heldOwnerAnswers.delete(key);
+    }
   }
 
   asksUserInTurn(agentId: string, publicThreadId: string, turnId: string): boolean {
@@ -2676,10 +2821,10 @@ export class AttentionRegistry {
       }
       changed = true;
     }
-    const approval = this.#approvals.get(requestId);
-    if (approval?.client === client) {
+    const approval = this.#approvalOfCall(client, requestId);
+    if (approval) {
       this.#routines.markRunningForTurn(approval.approval.turnId);
-      this.#approvals.delete(requestId);
+      this.#approvals.delete(approval.id);
       this.#cancelApproval(approval);
       changed = true;
     }

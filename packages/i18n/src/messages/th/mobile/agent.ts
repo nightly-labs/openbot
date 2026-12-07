@@ -370,7 +370,7 @@ export const messages = {
   "mobile.agent.backupModels.valueCount": { other: "{mode} · {count}" },
   "mobile.agent.backupModels.intro": "เมื่อ {model} ถึงขีดจำกัดการใช้งานก่อนที่ {name} จะเริ่มเขียน {name} จะถามคุณว่าจะใช้โมเดลใด",
   "mobile.agent.backupModels.introAutomatic":
-    "เมื่อ {model} ถึงขีดจำกัดการใช้งาน {name} จะเปลี่ยนไปใช้โมเดลแรกที่พร้อมใช้งานตามลำดับ {name} จะเปลี่ยนด้วยเมื่อ {model} ล้มเหลวเพราะข้อผิดพลาดของผู้ให้บริการก่อนที่ {name} จะเริ่มเขียน",
+    "เมื่อ {model} ถึงขีดจำกัดการใช้งานหรือขีดจำกัดค่าใช้จ่าย {name} จะเปลี่ยนไปใช้โมเดลแรกที่พร้อมใช้งานตามลำดับ {name} จะเปลี่ยนด้วยเมื่อ {model} ล้มเหลวเพราะข้อผิดพลาดของผู้ให้บริการก่อนที่ {name} จะเริ่มเขียน",
   "mobile.agent.backupModels.ask": "ถามก่อนเปลี่ยน",
   "mobile.agent.backupModels.order": "ลำดับ",
   "mobile.agent.backupModels.empty": "ยังไม่ได้ตั้งลำดับ {name} จะเสนอทุกโมเดลที่พร้อมใช้งาน",
@@ -573,7 +573,6 @@ export const messages = {
   "mobile.agent.list.waiting.state.takeover": "รอคุณในเบราว์เซอร์",
   "mobile.agent.attention.unsupported": "เซิร์ฟเวอร์นี้แสดงรายการสิ่งที่รอคุณไม่ได้ อัปเดตเซิร์ฟเวอร์เป็นเวอร์ชันล่าสุด",
   "mobile.agent.attention.label": "รอคุณอยู่: {total}",
-  "mobile.agent.attention.loading": "กำลังตรวจสอบสิ่งที่รอคุณ",
   "mobile.agent.attention.loadFailed": "โหลดสิ่งที่รอคุณไม่ได้",
   "mobile.agent.attention.offline": "สำเนาที่บันทึกไว้ เชื่อมต่อกับเซิร์ฟเวอร์เพื่อดำเนินการ",
   "mobile.agent.attention.state.reply": "มีคำตอบใหม่ในเธรด",

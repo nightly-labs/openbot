@@ -413,7 +413,7 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "Если {model} достигнет лимита использования до того, как {name} начнёт писать, {name} спросит вас, какую модель использовать.",
   "mobile.agent.backupModels.introAutomatic":
-    "Если {model} достигнет лимита использования, {name} переключится на первую доступную модель по порядку. {name} также переключится, если {model} завершится с ошибкой провайдера до того, как {name} начнёт писать.",
+    "Если {model} достигнет лимита использования или расходов, {name} переключится на первую доступную модель по порядку. {name} также переключится, если {model} завершится с ошибкой провайдера до того, как {name} начнёт писать.",
   "mobile.agent.backupModels.ask": "Спрашивать перед переключением",
   "mobile.agent.backupModels.order": "Порядок",
   "mobile.agent.backupModels.empty": "Порядок не задан. {name} предлагает каждую доступную модель.",
@@ -656,7 +656,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Этот сервер не может показать, что ждёт вас. Обновите сервер до последней версии.",
   "mobile.agent.attention.label": "Нужны вы: {total}",
-  "mobile.agent.attention.loading": "Проверка, что ждёт вас",
   "mobile.agent.attention.loadFailed": "Не удалось загрузить, что ждёт вас.",
   "mobile.agent.attention.offline": "Сохранённая копия. Подключитесь к серверу, чтобы действовать.",
   "mobile.agent.attention.state.reply": "Новый ответ в ветке",

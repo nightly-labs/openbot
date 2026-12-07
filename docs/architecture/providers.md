@@ -517,6 +517,25 @@ does. `bun run test:server-incomplete-codex` (CI runs it in `test:provider-updat
 these decisions with the real runtime manager and resolver. It calls the tracker directly, so it
 does not cover the agent-list event or the server kinds.
 
+The start-up check verifies each installed copy, and a copy that fails is downloaded again. A file
+can also go away while OpenBot runs: a cleanup of AppData or an antivirus program can remove
+`codex-code-mode-host` and leave the `codex` program, which Windows keeps while it runs. Codex then
+fails each command, and the resolver does not check OpenBot's own copy for this file. When an
+agent starts a turn (`turn-started`), and at each provider status event,
+`repairDamagedCopies` checks the files that a descriptor lists in
+`requiredFiles` (Codex: the code-mode host and `rg`), for a ready copy that is in use and has no
+`OPENBOT_*_PATH`. When one is missing, it downloads the same release again, or the newer release
+that the release check knows. It runs the release lookup first when the known release is older,
+and it never installs an older release: without a release that is not older, it only logs. The
+commit puts back only the missing files in the existing folder, each one through a temporary name
+and a rename, so it does not rename a folder whose program runs, and the provider update path
+restarts Codex when it is idle. The turn that starts the repair can still fail its commands. Each
+copy gets one repair attempt per run, so a file that an antivirus program removes again does not
+start a download loop; Settings then shows the copy as ready, or the download error and Retry when
+the download failed, and the next start checks it again. `bun run test:provider-runtime-repair` (CI
+runs it in `test:provider-update-busy`) checks the repair, the folder that stays, the restart and
+the limit.
+
 Installed runtimes live in one store per computer, `appData/OpenBot/provider-runtimes`, which is the
 path the packaged app always used: its `userData` is `appData/OpenBot`. Development profiles differ
 per renderer port and per worktree, so a store inside `userData` started empty in each
@@ -1194,12 +1213,15 @@ and `gemini-carbon-*` to their own groups, and `3p-*` to the Claude and GPT grou
 `usageQuotaForModel` finds the pool of an agent's model. The 5-hour bucket is the primary window and
 the weekly one the secondary. A disabled bucket is left out. A reset before 2000 (Google sends
 1970-01-01 for a full pool) and the rolling reset of an untouched bucket are not shown. A reading is
-kept for 60 s for each token file, its inode and its change time, so a new sign-in reads again. If an answer has `num_turns` above 0 or a `conversation_id`, the CLI
+kept for 60 s for each token file, its inode and its change time, so a new sign-in reads again, and
+a window that resets in that time reads again too. If an answer has `num_turns` above 0 or a `conversation_id`, the CLI
 ran `/usage` as a billed prompt: OpenBot stops reading usage with that executable until it restarts.
 `scripts/antigravity-usage-e2e.ts` checks these cases with a fake CLI.
 
-An idle account, and an idle default provider, start no process to read their usage
-(`usageLeavesSession`): they keep the reading of their last process until a window of it resets. A Gemini account is never in an account pool
+An idle account, and an idle default provider, start no agent process to read their usage
+(`usageLeavesSession`): they keep the reading of their last process until a window of it resets. Then
+`readIdleUsage` runs only the usage command, with the usage gate's pacing, so the ring stays. When a read
+fails, the host does not show a kept reading with a window that reset after that reading was taken. A Gemini account is never in an account pool
 (`poolsProviderAccounts`): Google's forum answer says that it can suspend accounts that a tool
 switches automatically. `ProviderAccounts.pool` ignores a Gemini pool that an older version saved,
 and `setPool` refuses to turn one on (`error.provider.accountPoolUnsupported`) but turns one off.

@@ -47,6 +47,7 @@ const REFUSED_MODEL_SWITCH =
   "API error: 429 This request would exceed your account's rate limit. Please try again later \u00b7 model not changed";
 const REFUSED_REQUEST =
   'API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"This model requires Responses for tool calls; this account only supports Chat Completions"}}';
+const SPENDING_LIMIT_ERROR = "API error (status 402 Payment Required): personal-team-blocked:spending-limit";
 const defaultClaudeConfig = join(home, ".claude");
 const MODEL_NOT_OFFERED = `There's an issue with the selected model (${PRIMARY}). It may not exist or you may not have access to it.`;
 
@@ -236,6 +237,11 @@ const turn = (message) => {
       content: [{ type: "text", text: ${JSON.stringify(MODEL_NOT_OFFERED)} }], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } },
       parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
     result({ is_error: true, result: ${JSON.stringify(MODEL_NOT_OFFERED)} });
+    return;
+  }
+  if (input.includes("spend-cap-after-work") && model === ${JSON.stringify(PRIMARY)}) {
+    assistant("Partial answer.");
+    result({ is_error: true, result: ${JSON.stringify(SPENDING_LIMIT_ERROR)} });
     return;
   }
   if (input.includes("refused-request") && model === ${JSON.stringify(PRIMARY)}) {
@@ -1114,6 +1120,88 @@ try {
     );
     assert.equal(agentOf(refused.id).model, PRIMARY, "The agent stays on its own model.");
     assert.ok(errorsFor(refused.id, since).length > 0, "The error shows.");
+    await restart();
+    return { status: outcome.status };
+  });
+
+  await check("a spending limit after the agent wrote text continues on the backup model", async () => {
+    const spender = await withBackup("Spender");
+    const since = events.length;
+    const before = turns().length;
+    const outcome = await send(spender.id, "spend-cap-after-work");
+    assert.equal(outcome.status, "completed", `The message completes: ${outcome.error}`);
+    const ran = turns().slice(before);
+    assert.deepEqual(
+      ran.map((turn) => turn.model),
+      [PRIMARY, BACKUP],
+      "The message ran on the own model, then on the backup.",
+    );
+    assert.ok(ran[1]?.input.includes("Continue the unfinished task"), "The backup continues the work.");
+    assert.equal(agentOf(spender.id).model, BACKUP, "The agent is on the backup model.");
+    assert.deepEqual(errorsFor(spender.id, since), [], "No error shows for the moved turn.");
+    const shown = (await runCauseEffect(service.readConversation(spender.id))).messages
+      .filter((message) => message.text.trim())
+      .slice(-4)
+      .map((message) => message.text);
+    assert.deepEqual(
+      shown,
+      ["spend-cap-after-work", "Partial answer.", switchedForError(), "Done."],
+      "The chat shows the stopped text, the switch and then the backup's answer.",
+    );
+    await restart();
+    return { ran: ran.map((turn) => turn.model), shown };
+  });
+
+  await check("a routine run that a spending limit stopped after work finishes on the backup model", async () => {
+    const runner = await withBackup("RoutineSpender");
+    const since = events.length;
+    const before = turns().length;
+    const routine = service.createRoutine({
+      agentId: runner.id,
+      name: "Spend cap check",
+      instruction: "spend-cap-after-work: check the build and report.",
+      active: false,
+      timezone: "UTC",
+      schedule: { kind: "daily", time: "09:00" },
+      runIn: "thread",
+    });
+    await runCauseEffect(service.testRoutine({ agentId: runner.id, routineId: routine.id }));
+    const status = await waitFor("the routine run to end", () => {
+      const run = service.listRoutineRuns({ agentId: runner.id, routineId: routine.id })[0]?.status;
+      return run && run !== "running" && run !== "queued" ? run : null;
+    });
+    assert.equal(status, "succeeded", "The routine run succeeds on the backup.");
+    const ran = turns().slice(before);
+    assert.deepEqual(
+      ran.map((turn) => turn.model),
+      [PRIMARY, BACKUP],
+      "The run started once on the own model and finished on the backup.",
+    );
+    assert.ok(ran[1]?.input.includes("Continue the unfinished task"), "The backup continues the run.");
+    assert.equal(agentOf(runner.id).model, BACKUP, "The agent is on the backup model.");
+    assert.deepEqual(errorsFor(runner.id, since), [], "No error shows for the moved run.");
+    await restart();
+    return { status, ran: ran.map((turn) => turn.model) };
+  });
+
+  await check("a spending limit after the agent wrote text shows the error with no backup model", async () => {
+    const lone = await create("SpentAlone");
+    await waitFor("the first turn of SpentAlone to end", () =>
+      service.listQueue(lone.id).deliveries.every((delivery) => delivery.status === "completed"),
+    );
+    const since = events.length;
+    const before = turns().length;
+    const outcome = await send(lone.id, "spend-cap-after-work");
+    assert.equal(outcome.status, "failed", "The message fails.");
+    assert.deepEqual(
+      turns()
+        .slice(before)
+        .map((turn) => turn.model),
+      [PRIMARY],
+      "No other model runs the work.",
+    );
+    assert.equal(agentOf(lone.id).model, PRIMARY, "The agent keeps its model.");
+    assert.ok(errorsFor(lone.id, since).length > 0, "The error shows.");
     await restart();
     return { status: outcome.status };
   });

@@ -878,7 +878,8 @@ does not remove the copy: it is sent after you sign in to the same account again
 agent or server that you no longer have stays on the phone, because no chat shows it to cancel;
 removing the app removes it.
 Uploads are limited to 10 MB per file on mobile; successful uploads
-become managed attachments on the host. Camera capture uses an in-chat preview. Photo selection uses the phone's system interface.
+become managed attachments on the host. Camera capture uses an in-chat preview. Document scans are made on the phone: on iPhone with Apple Vision in the in-chat preview, on Android with the
+ML Kit document scanner of Google Play services. Each page becomes a picture attachment. Photo selection uses the phone's system interface.
 Image attachment previews are downloaded from the desktop host through the same encrypted connection.
 Other attachments are downloaded when you choose Open or save. The phone creates a temporary file for
 the system share sheet and removes it when that sheet closes. The app you select can keep its own copy.
@@ -1019,9 +1020,11 @@ the mail client shows images. The image address is the same in every message and
 recipient.
 
 When the SMTP provider surely did not send a message, for example because its hourly sending limit
-is spent, Cloudflare Email Service sends the same message instead. It then receives the same
-recipient address and message content as the SMTP provider. OpenBot does not use it after an
-unconfirmed SMTP send, so you do not get the same message twice.
+is spent, Cloudflare Email Service sends the same message instead. When you ask for a new sign-in
+code less than 10 minutes after the last one, Cloudflare Email Service sends the new code first, and
+the SMTP provider sends it only when Cloudflare surely did not send it. Cloudflare then receives the same
+recipient address and message content as the SMTP provider. OpenBot does not use the other service
+after an unconfirmed send, so you do not get the same message twice.
 
 The contact form on `openbot.run/contact` sends your message to the OpenBot mailbox through the same
 SMTP provider. The message contains the email address, topic and text that you enter, and the name and

@@ -775,8 +775,13 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     return answer;
   }
 
+  function composerAnswerStep(): { current: number; total: number } | undefined {
+    if (deps.currentEditingDeliveryId()) return undefined;
+    return promptAnswerFor(deps.currentDraft(), deps.currentTarget())?.step();
+  }
+
   function composerAnswersPrompt(): boolean {
-    return !deps.currentEditingDeliveryId() && Boolean(promptAnswerFor(deps.currentDraft(), deps.currentTarget()));
+    return composerAnswerStep() !== undefined;
   }
 
   async function submitMessage(
@@ -1057,6 +1062,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     submitComposerWithContext,
     steerComposer,
     composerAnswersPrompt,
+    composerAnswerStep,
     sendSelectionInstruction,
     sendCardMessage,
     sendCardReplyNow,
