@@ -321,6 +321,14 @@
     background: transparent;
   }
 
+  .app-window > .app-frame-edge .side-panel-overlay > :is(.settings-panel, .browser-panel) {
+    background: var(--window-solid-canvas, var(--openbot-bg-canvas));
+  }
+
+  .app-window > .app-frame-edge .side-panel-overlay > .side-panel-header {
+    background: var(--window-solid-frame, var(--window-frame));
+  }
+
   .app-window > .app-frame-edge > .sidebar {
     --agent-avatar-outline: var(--openbot-bg-canvas);
   }
