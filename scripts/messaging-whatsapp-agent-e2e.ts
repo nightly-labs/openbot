@@ -473,14 +473,14 @@ try {
       assert.ok(!JSON.stringify(messaging.whatsappAgentOverview()).includes(TOKEN), "The overview holds the key.");
       const saved = credentials.get(connectionId(agents));
       assert.equal(saved?.[WHATSAPP_AGENT_CREDENTIAL], TOKEN);
-      assert.equal(saved?.offset, "1001", "The connect step did not save the head of the backlog.");
+      assert.equal(saved?.whatsappAgentOffset, "1001", "The connect step did not save the head of the backlog.");
       await new Promise((resume) => setTimeout(resume, 500));
       assert.equal(
         received(agents, "wamid.before-connect"),
         false,
         "A message from before the connection got an answer.",
       );
-      return { state: live.state, offset: saved?.offset };
+      return { state: live.state, offset: saved?.whatsappAgentOffset };
     });
 
     await step("receive: the owner's message reaches the picked agent, gets a read mark and typing", async () => {
@@ -510,8 +510,8 @@ try {
       assert.ok(prompt.includes("WhatsApp agent"), "The prompt does not name the WhatsApp agent chat.");
       assert.ok(!prompt.includes("This person is not the OpenBot user"), "The prompt treats the owner as a stranger.");
       const saved = credentials.get(connectionId(agents));
-      assert.equal(saved?.ownerId, OWNER, "The owner id is not saved for later posts.");
-      return { agentId: link.agentId, offset: saved?.offset };
+      assert.equal(saved?.whatsappAgentOwnerId, OWNER, "The owner id is not saved for later posts.");
+      return { agentId: link.agentId, offset: saved?.whatsappAgentOffset };
     });
 
     await step("post: an agent posts to the owner, a long text is split under 4096 characters", async () => {

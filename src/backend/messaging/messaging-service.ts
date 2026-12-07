@@ -586,14 +586,14 @@ export class MessagingService {
     );
     const earlier = this.#credentials.get(record.connectionId);
     const sameKey = earlier?.[WHATSAPP_AGENT_CREDENTIAL] === input.token;
-    const offset = probe.success?.nextOffset ?? (sameKey ? earlier?.offset : undefined);
+    const offset = probe.success?.nextOffset ?? (sameKey ? earlier?.whatsappAgentOffset : undefined);
     runtime.forget(workspaceId);
     yield* this.#credentials.set(record.connectionId, {
       [WHATSAPP_AGENT_CREDENTIAL]: input.token,
-      workspaceId,
+      whatsappAgentWorkspaceId: workspaceId,
       chatTitle: name,
-      ...(offset !== undefined ? { offset: String(offset) } : {}),
-      ...(earlier?.ownerId ? { ownerId: earlier.ownerId } : {}),
+      ...(offset !== undefined ? { whatsappAgentOffset: String(offset) } : {}),
+      ...(earlier?.whatsappAgentOwnerId ? { whatsappAgentOwnerId: earlier.whatsappAgentOwnerId } : {}),
     });
     this.#threads.store.updateConnection(record.connectionId, {
       workspaceName: name,
@@ -627,8 +627,8 @@ export class MessagingService {
       if (!record || !values?.[WHATSAPP_AGENT_CREDENTIAL]) return;
       yield* this.#credentials.set(record.connectionId, {
         ...values,
-        ...(patch.offset !== undefined ? { offset: String(patch.offset) } : {}),
-        ...(patch.ownerId ? { ownerId: patch.ownerId } : {}),
+        ...(patch.offset !== undefined ? { whatsappAgentOffset: String(patch.offset) } : {}),
+        ...(patch.ownerId ? { whatsappAgentOwnerId: patch.ownerId } : {}),
       });
     }).pipe(Effect.catch(() => Effect.void));
   }

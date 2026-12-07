@@ -105,9 +105,10 @@ class WhatsAppAgentConnectionState {
   readonly recent: ContextEntry[] = [];
 
   constructor(values: Record<string, string>) {
-    this.ownerId = values.ownerId || null;
-    const offset = Number(values.offset);
-    this.offset = values.offset && Number.isSafeInteger(offset) && offset >= 0 ? offset : null;
+    this.ownerId = values.whatsappAgentOwnerId || null;
+    const saved = values.whatsappAgentOffset;
+    const offset = Number(saved);
+    this.offset = saved && Number.isSafeInteger(offset) && offset >= 0 ? offset : null;
   }
 
   remember(entry: ContextEntry): void {
@@ -584,7 +585,7 @@ export function whatsAppAgentDriver(options: WhatsAppAgentDriverOptions): Messag
     requiredCredential: WHATSAPP_AGENT_CREDENTIAL,
     createAdapter(credentials) {
       const token = credentials[WHATSAPP_AGENT_CREDENTIAL] ?? "";
-      const workspaceId = credentials.workspaceId || whatsAppAgentWorkspaceId(token);
+      const workspaceId = credentials.whatsappAgentWorkspaceId || whatsAppAgentWorkspaceId(token);
       return new WhatsAppAgentAdapter(
         runtime.api(token),
         runtime.state(workspaceId, credentials),
