@@ -71,7 +71,9 @@ export interface BrowserHostTab {
   previewCapture?:
     | (BrowserPreviewPage & { frame: Deferred.Deferred<BrowserPreview, BrowserOperationError> })
     | undefined;
-  pendingRestore?: (() => Effect.Effect<void, BrowserOperationError>) | undefined;
+  pendingRestore?:
+    | ((tab: BrowserHostTab, keepQueueBlocked: KeepQueueBlocked) => Effect.Effect<void, BrowserOperationError>)
+    | undefined;
   sleeping?: { title: string; preview: BrowserPreview | null } | undefined;
   idleUnloadNoted?: Set<string>;
   lastUsedAt: number;

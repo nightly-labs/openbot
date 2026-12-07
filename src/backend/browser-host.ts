@@ -4365,7 +4365,7 @@ export class BrowserHost {
         level: "error",
         message: reload ? BROWSER_PAGE_CRASH_RELOADED : BROWSER_PAGE_CRASH_KEPT,
       });
-      if (reload) tab.pendingRestore = () => reloadCrashedPage(tab);
+      if (reload) tab.pendingRestore = reloadCrashedPage;
       this.#emitChanged();
     });
     let focusedBeforeCommit: WebContents | null = null;
@@ -5294,6 +5294,8 @@ function showsCurrentPage(tab: BrowserHostTab, page: BrowserPreviewPage): boolea
 }
 const CRASH_RELOAD_TIMEOUT_MS = 30_000;
 
+const CRASH_RELOAD_ENVIRONMENT_TIMEOUT_MS = 10_000;
+
 const SILENT_PAGE_EXIT_WAIT_MS = 5_000;
 
 const STOPPED_PAGE_ERROR =
@@ -5301,13 +5303,22 @@ const STOPPED_PAGE_ERROR =
 
 const VIEW_START_CHECK_MS = 3_000;
 
-const reloadCrashedPage = Effect.fn("BrowserHost.reloadCrashedPage")(function* (tab: BrowserHostTab) {
+const reloadCrashedPage = Effect.fn("BrowserHost.reloadCrashedPage")(function* (
+  tab: BrowserHostTab,
+  keepQueueBlocked: KeepQueueBlocked,
+) {
   const url = currentTabUrl(tab);
   yield* browserCall(() => tab.contents.loadURL(url && url !== "about:blank" ? url : tab.requestedUrl)).pipe(
     Effect.timeoutOption(CRASH_RELOAD_TIMEOUT_MS),
     Effect.ignore,
   );
-  yield* tab.engine.setEnvironment(tab.environment);
+  yield* boundEngineOperation(
+    tab,
+    tab.engine.setEnvironment(tab.environment),
+    CRASH_RELOAD_ENVIRONMENT_TIMEOUT_MS,
+    "Browser environment change timed out.",
+    keepQueueBlocked,
+  );
 });
 
 const loadSavedPage = Effect.fn("BrowserHost.loadSavedPage")(function* (tab: BrowserHostTab) {

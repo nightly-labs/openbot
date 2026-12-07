@@ -43,6 +43,11 @@ const server = createServer((request, response) => {
     setTimeout(() => response.end("Instances: vm-1, vm-2"), 2_500);
     return;
   }
+  if (url.pathname === "/busy-after-crash") {
+    busyAfterCrashLoads += 1;
+    response.end(busyAfterCrashLoads === 1 ? formPage() : PAGES["/busy-after-load"]);
+    return;
+  }
   if (url.pathname === "/list") response.end(listPage(Number(url.searchParams.get("page") ?? "1")));
   else if (url.pathname in PAGES) response.end(PAGES[url.pathname]);
   else response.end(formPage());
@@ -51,6 +56,7 @@ const server = createServer((request, response) => {
 let browser: BrowserHost | undefined;
 let window: BrowserWindow | undefined;
 let sequence = 0;
+let busyAfterCrashLoads = 0;
 let currentPhase = "entry";
 
 void main().catch((error) => {
@@ -693,6 +699,23 @@ async function main(): Promise<void> {
     recordCases("crashed-tool-call-stops");
     await close(crashing.tab.id);
 
+    phase("busy-page-after-crash-reload");
+    const reloadBusy = await open("/busy-after-crash");
+    const reloadGone = new Promise<void>((resolve) => reloadBusy.contents.once("render-process-gone", () => resolve()));
+    reloadBusy.contents.forcefullyCrashRenderer();
+    await reloadGone;
+    const reloadBusyStarted = Date.now();
+    const reloadBusyRead = await call("snapshot", { tabId: reloadBusy.tab.id, image: "never" });
+    measurements.busyCrashReloadSnapshotMs = Date.now() - reloadBusyStarted;
+    assert.equal(reloadBusyRead.success, false, "A snapshot of a page that never answers did not fail.");
+    assert(!text(reloadBusyRead).includes("An earlier action on this tab did not finish"), text(reloadBusyRead));
+    assert(text(reloadBusyRead).includes("does not answer"), text(reloadBusyRead));
+    assert(measurements.busyCrashReloadSnapshotMs < 60_000, "The crash reload kept the tab blocked.");
+    const afterReloadBusy = await readPage("navigate", { tabId: reloadBusy.tab.id, url: `${origin}/form` });
+    assert(names(afterReloadBusy.page).includes("Search"), "The tab did not load a page after the stuck reload.");
+    recordCases("busy-crash-reload-frees-tab", "tab-loads-after-busy-crash-reload");
+    await close(reloadBusy.tab.id);
+
     phase("busy-page-after-navigation");
     const busy = await open("/form");
     const busyStarted = Date.now();
@@ -833,6 +856,8 @@ function recordCases(...names: string[]): void {
 
 const PAGES: Record<string, string> = {
   "/busy-on-load": `<!doctype html><meta charset="utf-8"><title>Busy</title><script>for (;;) {}</script>`,
+  "/busy-after-load": `<!doctype html><meta charset="utf-8"><title>Busy later</title>
+    <script>addEventListener("load", () => setTimeout(() => { for (;;) {} }, 0));</script>`,
   "/skeleton": `<!doctype html><meta charset="utf-8"><title>Skeleton</title>
     <main><div class="skeleton" aria-busy="true" style="width:240px;height:40px;background:#ddd"></div></main>
     <script>
