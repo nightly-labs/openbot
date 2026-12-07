@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "43745cfab811717a44dfafc25c01b97b36e284ae7fe2b6e0d41418cb8348ade5",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1105,6 +1105,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "36c2739f30f64c79d8df0130264a80408d588e220a9e26a72198366c35765fed",
+    },
+    {
+      slug: "ohspotted",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "ba08897b5fe810c7d5bfe0ec60458ba9dca9de82c54d688d55260e64728f8305",
     },
     {
       slug: "omneky",
@@ -8230,6 +8236,49 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.northbeam.io",
     privacyPolicyUrl: "https://www.northbeam.io/privacy",
     termsUrl: "https://www.northbeam.io/terms-conditions",
+    skills: [],
+  },
+  ohspotted: {
+    slug: "ohspotted",
+    name: "OhSpotted",
+    tagline: "Company hiring and sales signals",
+    description:
+      "OhSpotted lets agents follow public LinkedIn company pages and job posts, and read what changed on them as signals, checked once a day: new and closed job openings, a real change in team size or followers, new posts, and a new tagline or description. Sales teams use it to see which of their accounts are hiring or changing, and to prepare their outreach to those companies. OhSpotted reads only public pages and connects to no LinkedIn account. Sign in to your OhSpotted account through the browser. Each daily look uses credits from your OhSpotted account.",
+    category: "research",
+    creatorName: "OhSpotted",
+    iconUrl: "https://www.ohspotted.com/brands/ohspotted/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-follow",
+        text: "Follow the LinkedIn company page at this link and tell me when it opens or closes jobs.",
+      },
+      { id: "prompt-hiring", text: "Which companies on my OhSpotted list opened new jobs this week?" },
+      {
+        id: "prompt-review",
+        text: "What changed on the company pages I follow since yesterday? Start with the biggest news.",
+      },
+      { id: "prompt-job", text: "Tell me when the job post at this link is closed." },
+      { id: "prompt-credits", text: "How many OhSpotted credits do I have left?" },
+    ],
+    apps: [
+      {
+        id: "app-ohspotted-mcp",
+        name: "OhSpotted",
+        description:
+          "Hiring and company signals from public LinkedIn company pages and job posts, over OhSpotted's MCP server with browser sign-in.",
+        iconUrl: "https://www.ohspotted.com/brands/ohspotted/apple-touch-icon.png",
+        server: {
+          name: "ohspotted",
+          transport: "http",
+          url: "https://www.ohspotted.com/api/mcp",
+          auth: [{ id: "ohspotted-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.ohspotted.com",
+    privacyPolicyUrl: "https://www.ohspotted.com/privacy-policy",
+    termsUrl: "https://www.ohspotted.com/terms",
     skills: [],
   },
   omneky: {
