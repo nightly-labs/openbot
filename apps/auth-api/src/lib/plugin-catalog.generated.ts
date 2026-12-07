@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "be0d66c62ab26519f45ce86a339f6710067500af73773a723d9bd5324a6592af",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -529,6 +529,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "8e513a9e86438a204d08a4964ffb1bb42ee394e99fd4e172ed1a5f3e0482649f",
+    },
+    {
+      slug: "chatfyre",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "74ad0bafbc5aa49ef4deb1cd03a309fefa2ed6e0b9429e086e995e95f5753b6b",
     },
     {
       slug: "circleback",
@@ -4807,6 +4813,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.cartesia.ai",
     privacyPolicyUrl: "https://www.cartesia.ai/legal/privacy",
     termsUrl: "https://www.cartesia.ai/legal/terms",
+    skills: [],
+  },
+  chatfyre: {
+    slug: "chatfyre",
+    name: "ChatFyre",
+    tagline: "Instagram comment-to-DM automations",
+    description:
+      "ChatFyre replies by Instagram DM to people who comment a keyword on the user's own posts, with the link or file the user chose. Agents can diagnose the account's comments, create and edit these automations, turn them on or off, and read their numbers. Each user signs in to their own ChatFyre account and connects an Instagram professional account; DMs go out through Meta's official API, only as replies within the 24-hour window. The service is in Portuguese, for creators and businesses in Brazil.",
+    category: "automation",
+    creatorName: "WinBots",
+    iconUrl: "https://chatfyre.com/apple-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-diagnosis", text: "Diagnose the comments on my Instagram with ChatFyre." },
+      {
+        id: "prompt-new-automation",
+        text: "Create a ChatFyre automation that sends my link to everyone who comments GUIDE on my latest reel.",
+      },
+      { id: "prompt-metrics", text: "How are my ChatFyre automations doing this week?" },
+    ],
+    apps: [
+      {
+        id: "app-chatfyre-mcp",
+        name: "ChatFyre",
+        description:
+          "Instagram comment-to-DM automations, comment diagnosis and metrics, over ChatFyre's MCP server with browser sign-in.",
+        iconUrl: "https://chatfyre.com/apple-icon.png",
+        server: {
+          name: "chatfyre",
+          transport: "http",
+          url: "https://chatfyre.com/api/mcp",
+          auth: [{ id: "chatfyre-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://chatfyre.com",
+    privacyPolicyUrl: "https://chatfyre.com/privacidade",
+    termsUrl: "https://chatfyre.com/termos",
     skills: [],
   },
   circleback: {
