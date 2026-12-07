@@ -318,7 +318,6 @@ export function AttentionQueueSection({
 
   if (!queue.supported) return null;
   const offline = !queue.online;
-  if (queue.isPending) return null;
   const failed = queue.error !== null && queue.data === undefined;
   if (!failed && entries.length === 0 && !archived) return null;
   const actions: QueueActions = { serverId, offline, pendingId, archive, markRead };
