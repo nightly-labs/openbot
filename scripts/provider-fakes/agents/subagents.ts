@@ -130,7 +130,7 @@ function openCodeWork(peer: AcpPeer, root: string): void {
   });
 }
 
-function openCodeBackground(peer: AcpPeer, root: string): void {
+function openCodeBackground(peer: AcpPeer, root: string, answer: string | null): void {
   const input = {
     description: "Index the repository",
     prompt: "Index every file.",
@@ -166,6 +166,12 @@ function openCodeBackground(peer: AcpPeer, root: string): void {
         rawInput: { command: "ls -R" },
       },
     });
+    if (answer)
+      child(root, id, {
+        title: "Index the repository",
+        type: "update",
+        update: { sessionUpdate: "agent_message_chunk", messageId: "m1", content: { type: "text", text: answer } },
+      });
     child(root, id, { title: "Index the repository", type: "status", status: "completed" });
     logEntry({ event: "background-ended" });
   }, BACKGROUND_MS);
@@ -322,7 +328,8 @@ serveFakeAcpAgent(
         prompts.set(root, { peer, reply: () => peer.reply(request, { stopReason: "cancelled" }) });
         return;
       }
-      if (prompt.includes("background")) openCodeBackground(peer, root);
+      if (prompt.includes("silent")) openCodeBackground(peer, root, null);
+      else if (prompt.includes("background")) openCodeBackground(peer, root, "Indexed 12 files.");
       else if (STYLE === "opencode") openCodeWork(peer, root);
       else if (STYLE === "kimi") kimiWork(peer, root);
       else if (STYLE === "cline") clineWork(peer, root);

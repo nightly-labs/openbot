@@ -318,6 +318,7 @@ export const messages = defineMessages("error.provider", {
     "Grok did not start because the allowed_models setting in its config does not include its default model. Add the default model to allowed_models, or remove allowed_models, then try again.",
   "error.provider.opencodeNoAnswer":
     "The OpenCode model ended the turn with no answer. Try again, or choose another model.",
+  "error.provider.opencodeSubagentNoAnswer": "The subagent ended with no answer. Ask the agent to run it again.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "The OpenCode model ended the turn after its reasoning, with no answer. Try again, or choose another model.",
   "error.provider.opencodeToolCallsAsText":

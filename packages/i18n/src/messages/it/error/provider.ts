@@ -333,6 +333,8 @@ export const messages = {
     "Grok non si è avviato perché l'impostazione allowed_models nella sua configurazione non include il suo modello predefinito. Aggiungi il modello predefinito ad allowed_models, oppure rimuovi allowed_models, poi riprova.",
   "error.provider.opencodeNoAnswer":
     "Il modello OpenCode ha terminato il turno senza risposta. Riprova o scegli un altro modello.",
+  "error.provider.opencodeSubagentNoAnswer":
+    "Il subagente è terminato senza risposta. Chiedi all'agente di eseguirlo di nuovo.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "Il modello OpenCode ha terminato il turno dopo il ragionamento, senza risposta. Riprova o scegli un altro modello.",
   "error.provider.opencodeToolCallsAsText":
