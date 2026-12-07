@@ -37,6 +37,8 @@ export const messages = {
     many: "متصل · {count} أداة",
     other: "متصل · {count} أداة",
   },
+  "mcp.test.noTools":
+    "متصل، لكن الخادم لا يعرض أي أدوات. تحقّق من الأدوات المفعّلة في إعدادات الخدمة نفسها، ثم اختبر مجددًا.",
   "mcp.status.testing": "جارٍ الاختبار…",
   "mcp.status.failed": "فشل",
   "mcp.status.enabled": "مفعّل",
@@ -98,8 +100,7 @@ export const messages = {
   "mcp.panel.key": "المفتاح",
   "mcp.panel.value": "القيمة",
   "mcp.panel.testTitle": "الاختبار",
-  "mcp.panel.testDescription":
-    "يتصل مرة واحدة بهذه الإعدادات ويعرض الأدوات التي يقدمها. لا يتم حفظ أي شيء أو الاحتفاظ به.",
+  "mcp.panel.testDescription": "يتصل مرة واحدة بهذه الإعدادات ويعرض الأدوات التي يقدمها. لا يحفظ إعدادات الخادم.",
   "mcp.panel.testConnection": "اختبار الاتصال",
   "mcp.panel.notTested": "لم يتم الاختبار بعد.",
   "mcp.panel.signIn": "تسجيل الدخول",
@@ -107,6 +108,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "إلغاء تسجيل الدخول",
   "mcp.panel.useAddress": "استخدم هذا العنوان",
   "mcp.panel.signInTo": "تسجيل الدخول إلى {name}",
+  "mcp.panel.noSignInNeeded": "لا يحتاج {name} إلى تسجيل الدخول. إنه يعمل كما هو.",
   "mcp.panel.signInWaiting": {
     zero: "أكمل تسجيل الدخول في متصفحك.",
     one: "أكمل تسجيل الدخول في متصفحك. يتوقف OpenBot عن الانتظار بعد دقيقة واحدة.",

@@ -4,8 +4,10 @@ import type {
   AskSideQuestionInput,
   AttachmentSummary,
   FilePreview,
+  NearWalletDesktopApi,
   OpenBotDesktopApi,
   ResetAgentSessionSettingInput,
+  RetryTurnInput,
   SaveSkillSuggestionInput,
   SaveSkillSuggestionResult,
   SetAgentSessionSettingInput,
@@ -66,6 +68,8 @@ export interface ConversationRuntime {
     | "stop"
     | "answerPermission"
     | "answerHttpSignIn"
+    | "changeElementNotes"
+    | "takeElementNotes"
     | "releaseControl"
     | "setVisible"
     | "startTeach"
@@ -90,10 +94,13 @@ export interface ConversationRuntime {
   openUrl: OpenBotDesktopApi["openUrl"];
   askSideQuestion?: ((input: AskSideQuestionInput) => Promise<string>) | undefined;
   sideQuestionThreads?: boolean | undefined;
+  dictation?: boolean | undefined;
   liveVoice?: CodexLivePort | undefined;
   skillCatalog?: SkillCatalogCalls | undefined;
   withdrawFeedback?: ((input: { agentId: string; messageId: string }) => Promise<WithdrawFeedbackResult>) | undefined;
+  nearWallet?: NearWalletDesktopApi | undefined;
   saveSkillSuggestion?: ((input: SaveSkillSuggestionInput) => Promise<SaveSkillSuggestionResult>) | undefined;
+  retryTurn?: ((input: RetryTurnInput) => Promise<void>) | undefined;
   previewAttachment?: (attachment: AttachmentSummary) => Promise<FilePreview>;
   attachmentMedia?: AttachmentMediaSource;
   imageCopies?: ImageCopies | undefined;

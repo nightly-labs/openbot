@@ -64,6 +64,7 @@ export const messages = {
   "error.team.channelContextUnsupported": "이 연결은 채널의 새 대화나 압축을 지원하지 않습니다.",
   "error.team.channelPictureUnsupported": "이 연결에서는 채널 사진을 지원하지 않아요.",
   "error.team.channelDeleteUnsupported": "이 연결에서는 채널 삭제를 지원하지 않아요.",
+  "error.team.routineCheckScriptsUnsupported": "이 연결은 루틴 확인 스크립트를 지원하지 않아요.",
   "error.team.historyDeleteUnsupported": "이 연결에서는 기록 삭제를 지원하지 않아요.",
   "error.team.channelTaskCancelUnsupported": "이 연결에서는 채널 작업 취소를 지원하지 않아요.",
   "error.team.membersCannotDeleteChannels": "멤버는 채널을 삭제할 수 없어요.",
@@ -74,6 +75,7 @@ export const messages = {
   "error.team.agentInstallUnsupported": "이 연결에서는 에이전트 추가를 지원하지 않아요.",
   "error.team.agentHideUnsupported": "이 연결에서는 에이전트 숨기기를 지원하지 않아요.",
   "error.team.agentColorsUnsupported": "이 연결에서는 에이전트 색상을 지원하지 않아요.",
+  "error.team.agentVoicesUnsupported": "이 연결에서는 에이전트 음성을 지원하지 않아요.",
   "error.team.chatColorsUnsupported": "이 연결에서는 채팅 색상을 지원하지 않아요.",
   "error.team.routineRunPlaceUnsupported": "이 연결에서는 루틴이 실행되는 위치를 바꿀 수 없어요.",
   "error.team.routinePauseReasonsUnsupported": "이 연결에서는 루틴이 일시 정지된 이유를 표시할 수 없어요.",
@@ -84,6 +86,7 @@ export const messages = {
   "error.team.threadRequestsUnsupported":
     "이 연결에서는 사이드 스레드가 다른 에이전트에게 보낸 요청을 표시할 수 없어요.",
   "error.team.hostTurnLimitsUnsupported": "이 연결에서는 서버의 스레드 제한을 표시하거나 변경할 수 없습니다.",
+  "error.team.hostAgentLimitUnsupported": "이 연결에서는 서버의 에이전트 제한을 표시하거나 변경할 수 없습니다.",
   "error.team.usageLimitUnsupported": "이 연결에서는 에이전트의 사용 한도를 표시하거나 변경할 수 없어요.",
   "error.team.hermesImportUnsupported": "이 연결에서는 서버의 Hermes 프로필을 가져올 수 없어요.",
   "error.team.providerDetectionUnsupported": "이 연결에서는 서버의 모델 서버와 에이전트를 찾을 수 없어요.",
@@ -91,9 +94,12 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "이 연결에서는 루틴 실행을 중지할 수 없어요.",
   "error.team.sidebarFoldersUnsupported": "이 연결에서는 폴더 안의 폴더를 지원하지 않아요.",
   "error.team.libraryFoldersUnsupported": "이 연결에서는 라이브러리 폴더를 지원하지 않아요.",
+  "error.team.dashboardUnsupported": "이 연결에서는 대시보드를 지원하지 않아요.",
   "error.team.workflowFoldersUnsupported": "이 연결은 워크플로 폴더를 지원하지 않아요.",
   "error.team.agentNotificationLevelsUnsupported":
     "이 서버는 에이전트별 알림 수준을 저장할 수 없어요. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트하세요.",
+  "error.team.notificationRulesUnsupported":
+    "이 서버는 알림 규칙을 저장할 수 없어요. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트하세요.",
   "error.team.sidebarPinsUnsupported":
     "이 서버는 고정한 채팅을 모든 기기에서 유지할 수 없습니다. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트하세요.",
   "error.team.agentInstructionsUnsupported": "이 연결에서는 에이전트 지침 편집을 지원하지 않아요.",
@@ -140,6 +146,7 @@ export const messages = {
   "error.team.browsingMemoryUnsupported": "이 연결은 브라우징 학습을 지원하지 않습니다.",
   "error.team.claudeUserSetupUnsupported": "이 연결은 Claude Code 설정 스위치를 지원하지 않아요.",
   "error.team.claudeCompactWindowUnsupported": "이 연결은 Claude 압축 크기를 지원하지 않아요.",
+  "error.team.contextCompactionSizesUnsupported": "이 연결은 이 제공자의 압축 크기를 지원하지 않아요.",
   "error.team.cacheExpiryCompactionUnsupported": "이 연결은 캐시가 만료되기 전 압축을 지원하지 않아요.",
   "error.team.mediaApprovalCreditsUnsupported": "이 연결은 크레딧 승인 한도를 지원하지 않아요.",
   "error.team.mediaApprovalCreditsInvalid": "0에서 100,000 사이의 정수로 크레딧을 입력해 주세요.",
@@ -202,6 +209,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "이 연결에서는 열린 대기를 지원하지 않아요.",
   "error.team.pendingApprovalUnsupported": "이 연결에서는 승인 요청 전체를 읽을 수 없어요.",
   "error.team.pendingPromptsUnsupported": "이 연결에서는 답변을 기다리는 질문을 읽을 수 없습니다.",
+  "error.team.attentionQueueUnsupported": "이 연결에서는 확인이 필요한 항목 목록을 읽을 수 없습니다.",
   "error.team.phoneFeedbackUnsupported": "이 연결에서는 휴대폰 앱에서 신고를 보낼 수 없어요.",
   "error.team.messagePinsUnsupported": "이 연결은 고정된 메시지를 지원하지 않습니다.",
   "error.team.queuedMessageThreadUnsupported": "이 연결에서는 대기 중인 메시지를 새 스레드로 실행할 수 없어요.",
@@ -214,4 +222,6 @@ export const messages = {
   "error.team.remoteChatContentUnsupported":
     "이 연결은 원격 콘텐츠 설정을 지원하지 않습니다. 서버의 OpenBot을 업데이트하세요.",
   "error.team.remoteChatContentRequired": "원격 콘텐츠 설정은 켜짐 또는 꺼짐이어야 합니다.",
+  "error.team.turnRetryUnsupported": "이 서버는 턴을 다시 시도할 수 없습니다. 서버의 OpenBot을 업데이트하세요.",
+  "error.team.retryModelInvalid": "다시 시도할 모델이 올바르지 않습니다.",
 } as const satisfies PartialTranslation<typeof source>;

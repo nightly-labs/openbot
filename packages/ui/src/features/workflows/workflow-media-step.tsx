@@ -427,6 +427,7 @@ export function useMediaStep(id: string, defaults: { prompt?: string | undefined
     setLocked,
     run,
     busy,
+    startedAt: () => board.startedAt(id),
     specsDisabled: () => locked() || busy(),
     orFile,
     pictureUrl,

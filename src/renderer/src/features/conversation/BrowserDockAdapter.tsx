@@ -1,10 +1,12 @@
 import { agentSteersTurns } from "@openbot/contracts/agent-providers";
 import {
   BROWSER_DOCK_LIMITS,
+  BROWSER_ELEMENT_NOTE_LIMITS,
   type BrowserDockAction,
   type BrowserDockAgent,
   type BrowserDockIsland,
   type BrowserDockMcpServer,
+  type BrowserDockNote,
   type BrowserDockPresentation,
   type BrowserDockSkill,
   type BrowserTab,
@@ -20,6 +22,7 @@ import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, Show, snapshot, untrack } from "solid-js";
 import { deviceSendShortcut } from "../../send-shortcut-preference";
 import { serverSupportsCapability } from "../servers/server-capabilities";
+import { browserElementNotesMessage } from "./browser-element-notes-message";
 import { browserSecretVault } from "./browser-secret-vault";
 import { conversationPort } from "./conversation-port";
 import { conversationRuntime } from "./conversation-runtime";
@@ -33,6 +36,9 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     clearSubmittedDraft,
     updateCurrentDraft,
     submitComposer,
+    submitComposerWithContext,
+    changeBrowserElementNotes,
+    takeBrowserElementNotes,
     composerFocusRequest,
     installedSkills,
     mcpServers,
@@ -144,6 +150,7 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     const content = island();
     if (!tab || content?.kind !== "activity") return undefined;
     if (content.control === "request") {
+      if (localSignIn.needsDesktopForTakeover()) return undefined;
       if (takeover()?.reason === "sign-in-blocked" && localSignIn.canStart(tab)) return undefined;
       return async () => void (await respondToBrowserTakeover("complete"));
     }
@@ -159,6 +166,16 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     return current && queueHoldWorker(current) !== props.agent?.id ? current : null;
   };
   const dismissReply = (id: string) => setDismissedReplies((ids) => new Set(ids).add(id));
+  const elementNotes = () => adapterProps.tab?.elementNotes?.notes ?? [];
+  const dockNotes = createMemo((): BrowserDockNote[] =>
+    elementNotes()
+      .slice(0, BROWSER_ELEMENT_NOTE_LIMITS.notes)
+      .map((note) => ({ id: note.id, text: note.text.slice(0, BROWSER_ELEMENT_NOTE_LIMITS.text) })),
+  );
+  const changeNote = (kind: "open" | "remove", noteId: string) => {
+    const tab = adapterProps.tab;
+    if (tab) void changeBrowserElementNotes({ tabId: tab.id, kind, noteId });
+  };
 
   async function handoff(action: () => Promise<void>) {
     if (handoffPending()) return;
@@ -176,7 +193,14 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
   });
 
   function send(text: string) {
+    const tab = adapterProps.tab;
+    const notes = elementNotes();
     const asked = question();
+    if (tab && notes.length > 0 && !asked?.first) {
+      const tabId = tab.id;
+      const takeNotes = () => void takeBrowserElementNotes(tabId);
+      if (submitComposerWithContext(browserElementNotesMessage(t, tabId, notes), takeNotes)) return;
+    }
     if (asked?.first && !editingDeliveryId()) {
       const answer = text.trim();
       if (!answer) return;
@@ -257,6 +281,7 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
         .slice(0, BROWSER_DOCK_LIMITS.skills)
         .map(dockSkill),
       mcpServers: mcpServers().map(dockMcpServer),
+      notes: dockNotes(),
       draft: { text, revision: draftRevision },
       focusRequest: composerFocusRequest(),
       sendShortcut: deviceSendShortcut(props.platform),
@@ -322,6 +347,12 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
         return;
       case "dismiss-reply":
         dismissReply(action.id);
+        return;
+      case "open-note":
+        changeNote("open", action.id);
+        return;
+      case "remove-note":
+        changeNote("remove", action.id);
         return;
       case "answer-prompt":
         void answerPrompt(action.requestId, action.answers);
@@ -392,6 +423,9 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
             onRespondApproval={respondApproval}
             media={props.mediaApproval}
             onDismissReply={dismissReply}
+            notes={dockNotes()}
+            onOpenNote={(id) => changeNote("open", id)}
+            onRemoveNote={(id) => changeNote("remove", id)}
             onOpenChat={() => setActiveRightPanel("browser")}
             onSelectAgent={props.onSelectAgent}
             onOpenLink={(url) => void openExternalMessageUrl(url)}

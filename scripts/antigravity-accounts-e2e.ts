@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ProviderAccountStatus } from "@openbot/contracts/ipc";
@@ -22,10 +22,30 @@ const TOKEN_FILE = "antigravity-oauth-token";
 const LEGACY_TOKEN_FILE = "acp_token.json";
 const MARKER = "openbot-token-imported";
 const SAME_EMAIL = "same.person@example.com";
+const ACCOUNT_KEY = "fake-gemini-key-of-a-key-account";
+const REFUSED_KEY = "fake-gemini-key-that-google-refuses";
 
 const fakeAntigravity = (version: string) => `#!/usr/bin/env node
 if (process.argv[2] === "--version") {
   process.stdout.write("${version}\\n");
+  process.exit(0);
+}
+if (process.argv[2] === "-p") {
+  const fs = require("node:fs");
+  const link = require("node:path").join(process.env.HOME, ".gemini", "antigravity-cli", "${TOKEN_FILE}");
+  let target = null;
+  try {
+    target = fs.realpathSync(link);
+  } catch {}
+  fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify({
+    pid: process.pid, home: null, key: process.env.GEMINI_API_KEY ?? null, event: "usage", target,
+  }) + String.fromCharCode(10));
+  process.stdout.write(JSON.stringify({
+    status: "SUCCESS", num_turns: 0, conversation_id: "",
+    command: { name: "usage", data: { groups: [{ name: "Gemini Models", buckets: [
+      { id: "gemini-weekly", window: "weekly", remaining_fraction: 0.5, reset_time: "2099-01-01T00:00:00Z" },
+    ] }] } },
+  }) + String.fromCharCode(10));
   process.exit(0);
 }
 const fs = require("node:fs");
@@ -138,6 +158,7 @@ interface LogEntry {
   argv?: string[];
   wsl?: string | null;
   tokenAtStart?: boolean;
+  target?: string | null;
 }
 
 interface Report {
@@ -161,7 +182,8 @@ interface Report {
     argv: string[][];
     wsl: (string | null | undefined)[];
   };
-  accountUsage?: { googleRequests: string[]; reading: boolean };
+  accountUsage?: { googleRequests: string[]; reading: boolean; tokenLinks: (string | null | undefined)[] };
+  pool?: { error: string; savedPoolIgnored: boolean; turnedOff: boolean };
   idleUsage?: { processesStarted: number };
   busyReconnect?: { error: string; loggedOut: boolean; agentProcessKept: boolean };
   reconnect?: { logoutFirst: boolean; agentProcessStopped: boolean; accountState: string | undefined };
@@ -171,6 +193,18 @@ interface Report {
   noSecondImport?: { tokenAtStart: boolean | undefined; tokenFile: boolean; legacyUnchanged: boolean };
   otherSignIn?: { tokenFile: boolean; marker: boolean; legacyUnchanged: boolean; started: boolean };
   sameLogin?: { ownEmailAtStart: string | null; error: string; stored: number; rows: number };
+  keyAccount?: {
+    refused: string;
+    storedAfterRefused: number;
+    row: ProviderAccountStatus | undefined;
+    accountProcesses: number;
+    accountProcessesWithKey: number;
+    keyAuthenticate: boolean;
+    firstAccountKeys: (string | null)[];
+    usageReads: number;
+    keyChecks: string[];
+    removed: { key: string | null; rows: number };
+  };
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-antigravity-accounts-e2e-"));
@@ -187,11 +221,17 @@ process.env.GEMINI_HOME = defaultHome;
 delete process.env.OPENBOT_ANTIGRAVITY_PATH;
 
 const googleRequests: string[] = [];
+const keyChecks: string[] = [];
 const sendRequest = globalThis.fetch;
 globalThis.fetch = Object.assign(
   (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input);
     if (!url.hostname.endsWith("googleapis.com")) return sendRequest(input, init);
+    if (url.hostname === "generativelanguage.googleapis.com" && url.pathname === "/v1beta/models") {
+      const key = new Headers(init?.headers).get("x-goog-api-key");
+      keyChecks.push(key === ACCOUNT_KEY ? "good" : "other");
+      return Promise.resolve(new Response("{}", { status: key === ACCOUNT_KEY ? 200 : 400 }));
+    }
     googleRequests.push(url.origin + url.pathname);
     return Promise.reject(new Error("This check sends nothing to Google."));
   },
@@ -238,6 +278,7 @@ const database = new OpenBotDatabase(join(root, "profile"));
 const agents = new AgentStore(join(root, "profile"), join(root, "home"), database);
 
 const busyAgents = new Set<string>();
+const accountKeys = new Map<string, string>();
 
 function createRuntime(
   executable: string,
@@ -272,7 +313,18 @@ function createRuntime(
     preferredProvider: "antigravity",
     clientFactory: null,
     bundledExecutables: { antigravity: executable },
-    credentials: { ...NO_PROVIDER_CREDENTIALS, apiKey: (provider) => (provider === "antigravity" ? savedKey : null) },
+    credentials: {
+      ...NO_PROVIDER_CREDENTIALS,
+      apiKey: (provider) => (provider === "antigravity" ? savedKey : null),
+      accountKeys: {
+        get: (provider, accountId) => accountKeys.get(`${provider}:${accountId}`) ?? null,
+        set: (provider, accountId, key) =>
+          Effect.sync(() => {
+            if (key) accountKeys.set(`${provider}:${accountId}`, key);
+            else accountKeys.delete(`${provider}:${accountId}`);
+          }),
+      },
+    },
     accounts,
     redactMcp: (text) => text,
   });
@@ -349,7 +401,7 @@ try {
   await rm(log, { force: true });
   const store = new ProviderAccountStore(join(root, "accounts.json"), join(root, "accounts"));
   await runCauseEffect(store.load());
-  runtime = createRuntime(await cli("1.5.4"), store);
+  runtime = createRuntime(await cli("1.5.20"), store);
   await runCauseEffect(runtime.ensureProvider("antigravity"));
   assert.equal(accountRows(runtime)?.length, 1, "the first account only");
   await runCauseEffect(runtime.signInProviderAccountOnHost("antigravity", null, openPage));
@@ -409,9 +461,30 @@ try {
   report.accountUsage = {
     googleRequests: [...googleRequests],
     reading: usage.limits.some((limit) => limit.accountId === account.id && (limit.primary || limit.secondary)),
+    tokenLinks: (await entries()).filter((entry) => entry.event === "usage").map((entry) => entry.target),
   };
   assert.deepEqual(report.accountUsage.googleRequests, [], "the usage read sends nothing to Google");
-  assert.equal(report.accountUsage.reading, false, "Gemini shows no plan usage");
+  assert.equal(report.accountUsage.reading, true, "the account shows its Gemini plan usage");
+  const accountToken = await realpath(join(accountHome, "antigravity-acp", TOKEN_FILE));
+  assert.ok(report.accountUsage.tokenLinks.length > 0, "the Antigravity CLI read the usage");
+  assert.ok(
+    report.accountUsage.tokenLinks.every((target) => target === accountToken),
+    "the usage command reads only the account's own token",
+  );
+
+  const poolExit = await Effect.runPromiseExit(runtime.setProviderAccountPool("antigravity", true, []));
+  const poolError = Exit.isFailure(poolExit) ? Cause.squash(poolExit.cause) : null;
+  await runCauseEffect(store.setPool("antigravity", { leftOut: [] }));
+  const savedPoolIgnored = runtime.accountPool("antigravity") === null;
+  await runCauseEffect(runtime.setProviderAccountPool("antigravity", false, []));
+  report.pool = {
+    error: poolError instanceof Error && poolError.cause instanceof Error ? poolError.cause.message : "",
+    savedPoolIgnored,
+    turnedOff: store.pool("antigravity") === null,
+  };
+  assert.equal(report.pool.error, sourceText("error.provider.accountPoolUnsupported", { provider: "Gemini" }));
+  assert.ok(report.pool.savedPoolIgnored, "a Gemini pool from an older version does not move agents");
+  assert.ok(report.pool.turnedOff, "the user can still turn the old pool off");
 
   await runCauseEffect(agents.initialize());
   const created = await runCauseEffect(
@@ -550,6 +623,47 @@ try {
   assert.equal(report.sameLogin.error, sourceText("error.provider.accountAlreadyAdded", { provider: "Gemini" }));
   assert.equal(report.sameLogin.stored, 0, "the second sign-in with the same Google account is not kept");
   assert.equal(report.sameLogin.rows, 1);
+
+  await rm(log, { force: true });
+  const refusedExit = await Effect.runPromiseExit(runtime.connectProviderAccountKey("antigravity", null, REFUSED_KEY));
+  const refusedError = Exit.isFailure(refusedExit) ? Cause.squash(refusedExit.cause) : null;
+  const storedAfterRefused = sameStore.list("antigravity").length;
+  await runCauseEffect(runtime.connectProviderAccountKey("antigravity", null, ACCOUNT_KEY));
+  const [keyAccount] = sameStore.list("antigravity");
+  assert.ok(keyAccount, "the key account is saved");
+  const keyAccountHome = sameStore.home(keyAccount);
+  const keyEntries = await entries();
+  const keyAccountProcesses = keyEntries.filter((entry) => entry.event === "start" && entry.home === keyAccountHome);
+  const keyAccountRow = accountRows(runtime)?.find((row) => row.id === keyAccount.id);
+  await runCauseEffect(runtime.removeProviderAccount("antigravity", keyAccount.id));
+  report.keyAccount = {
+    refused: refusedError instanceof Error && refusedError.cause instanceof Error ? refusedError.cause.message : "",
+    storedAfterRefused,
+    row: keyAccountRow,
+    accountProcesses: keyAccountProcesses.length,
+    accountProcessesWithKey: keyAccountProcesses.filter((entry) => entry.key === ACCOUNT_KEY).length,
+    keyAuthenticate: keyEntries.some(
+      (entry) => entry.home === keyAccountHome && entry.event === "authenticate" && entry.methodId === "gemini-api-key",
+    ),
+    firstAccountKeys: keyEntries.filter((entry) => entry.home === sameHome).map((entry) => entry.key),
+    usageReads: keyEntries.filter((entry) => entry.event === "usage").length,
+    keyChecks: [...keyChecks],
+    removed: { key: accountKeys.get(`antigravity:${keyAccount.id}`) ?? null, rows: accountRows(runtime)?.length ?? 0 },
+  };
+  assert.equal(report.keyAccount.refused, sourceText("error.provider.accountKeyRefused", { provider: "Gemini" }));
+  assert.equal(report.keyAccount.storedAfterRefused, 0, "a refused key leaves no account");
+  assert.equal(report.keyAccount.row?.state, "connected");
+  assert.equal(report.keyAccount.row?.usesApiKey, true, "the row shows that the account uses an API key");
+  assert.ok(report.keyAccount.accountProcesses > 0, "the account check started Gemini in the account folder");
+  assert.equal(report.keyAccount.accountProcessesWithKey, report.keyAccount.accountProcesses);
+  assert.ok(report.keyAccount.keyAuthenticate, "the account signs in with its key");
+  assert.ok(
+    report.keyAccount.firstAccountKeys.every((key) => key === null),
+    "the first account does not get the key of the key account",
+  );
+  assert.equal(report.keyAccount.usageReads, 0, "a key account does not read the plan usage");
+  assert.deepEqual(report.keyAccount.keyChecks, ["other", "good"]);
+  assert.deepEqual(report.keyAccount.removed, { key: null, rows: 1 });
 
   report.passed = true;
 } finally {

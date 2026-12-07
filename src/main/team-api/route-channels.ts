@@ -27,6 +27,7 @@ import {
   CHANNEL_PAGE_TASKS_CAPABILITY,
   CHANNEL_SEEN_SUBTASKS_CAPABILITY,
   CHANNEL_TASK_WAITS_CAPABILITY,
+  CHANNEL_TASK_WAITS_V2_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
 import { sourceText } from "@openbot/i18n/source";
@@ -131,16 +132,13 @@ export async function routeChannels(
   if (input.type === "cancel" && !capabilities.has(CHANNEL_TASK_CANCEL_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.channelTaskCancelUnsupported"));
   if (input.type === "save") requireChatForAddedAgents(context, input, channels, hiddenAgentIds);
-  return json(
-    200,
-    peerChannel(
-      await runCauseEffect(
-        channels.command(input, { id: member.id, name: member.name ?? "Team member" }, (queued) =>
-          keepLongInstructions(keepHiddenMembers(queued, channels, hiddenAgentIds), channels),
-        ),
-      ),
+  const channel = await runCauseEffect(
+    channels.command(input, { id: member.id, name: member.name ?? "Team member" }, (queued) =>
+      keepLongInstructions(keepHiddenMembers(queued, channels, hiddenAgentIds), channels),
     ),
   );
+  if (input.type === "send") context.sentMessage(input.operationId);
+  return json(200, peerChannel(channel));
 }
 
 export function channelReadPage(
@@ -169,7 +167,13 @@ export function channelReadPage(
       ? channels.store.withSeenDependencies(channelId, newest.tasks)
       : newest.tasks;
   const waits = taskWaits
-    ? visibleWaits(channels, channels.taskWaits(channelId, newest.tasks), hiddenAgentIds, channelHiddenAgentIds)
+    ? visibleWaits(
+        channels,
+        channels.taskWaits(channelId, newest.tasks),
+        hiddenAgentIds,
+        channelHiddenAgentIds,
+        capabilities.has(CHANNEL_TASK_WAITS_V2_CAPABILITY),
+      )
     : [];
   const withWaits = <Page extends { tasks: ChannelTask[] }>(value: Page): Page & { waits?: ChannelTaskWait[] } => {
     const kept = waits.filter((wait) => value.tasks.some((task) => task.id === wait.taskId));
@@ -233,12 +237,21 @@ function visibleWaits(
   waits: readonly ChannelTaskWait[],
   hiddenAgentIds: ReadonlySet<string>,
   channelHiddenAgentIds: ReadonlySet<string>,
+  blockers: boolean,
 ): ChannelTaskWait[] {
-  return waits.filter(
-    (wait) =>
-      !hiddenAgentIds.has(wait.agentId) &&
-      (wait.reason !== "agent-busy" || seesChannel(channels.store.get(wait.channelId).members, channelHiddenAgentIds)),
-  );
+  return waits.flatMap((wait): ChannelTaskWait[] => {
+    if (hiddenAgentIds.has(wait.agentId)) return [];
+    if (wait.reason === "agent-busy")
+      return seesChannel(channels.store.get(wait.channelId).members, channelHiddenAgentIds) ? [wait] : [];
+    if (wait.reason === "channel-full") {
+      const { workingAgentIds, ...rest } = wait;
+      const working = workingAgentIds?.filter((id) => !hiddenAgentIds.has(id)) ?? [];
+      return [blockers && working.length ? { ...rest, workingAgentIds: working } : rest];
+    }
+    if (!blockers) return [];
+    const { holderAgentId, ...rest } = wait;
+    return [holderAgentId && !hiddenAgentIds.has(holderAgentId) ? wait : rest];
+  });
 }
 
 export function requireVisibleChannel(

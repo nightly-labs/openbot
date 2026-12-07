@@ -123,6 +123,7 @@ export function WorkflowCanvasHeader(props: {
   onStop: () => void;
   paused: boolean;
   onResume?: (() => void) | undefined;
+  updating: boolean;
   people?: JSX.Element;
 }) {
   const { t, format } = useText();
@@ -202,7 +203,16 @@ export function WorkflowCanvasHeader(props: {
             </Show>
           </div>
         </Show>
+        <Show when={props.updating}>
+          <div class="wfn-hud" aria-hidden="true">
+            <LoaderCircle class="wfn-hud-spin" />
+            <span class="wfn-hud-label">{t("workflow.canvas.updating")}</span>
+          </div>
+        </Show>
         <div class="sr-only" role="status">
+          <Show when={props.updating}>
+            <div>{t("workflow.canvas.updating")}</div>
+          </Show>
           <Show when={announcement()}>
             {(said) => (
               <>

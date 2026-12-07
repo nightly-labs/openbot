@@ -1,5 +1,6 @@
 import { runTeamEffect } from "@openbot/team-client";
 import { accountAccessTokens } from "@openbot/team-client/account-access-token";
+import { accountBookmarkHeaders, rememberAccountBookmark } from "@openbot/team-client/account-bookmark";
 import { Effect } from "effect";
 import { fetch } from "../../support/model/logged-fetch";
 
@@ -32,7 +33,14 @@ export function fetchMobileAccount(
       },
       (bearer) =>
         Effect.tryPromise({
-          try: () => fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${bearer}` } }),
+          try: async () => {
+            const response = await fetch(url, {
+              ...init,
+              headers: { ...accountBookmarkHeaders(url), ...init.headers, Authorization: `Bearer ${bearer}` },
+            });
+            rememberAccountBookmark(url, response);
+            return response;
+          },
           catch: (error) => error,
         }),
     ),

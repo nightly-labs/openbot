@@ -20,7 +20,11 @@ import {
   mcpServerDraftChanged,
   mcpServerDraftErrors,
 } from "@/features/servers/model/mcp-server-draft";
-import { RELAY_PASTE_PLACEHOLDER, useMcpSignInRelay } from "@/features/servers/model/use-mcp-sign-in-relay";
+import {
+  McpSignInResultError,
+  RELAY_PASTE_PLACEHOLDER,
+  useMcpSignInRelay,
+} from "@/features/servers/model/use-mcp-sign-in-relay";
 import { useServerMcp } from "@/features/servers/model/use-server-mcp";
 import {
   SettingsContent,
@@ -57,6 +61,10 @@ type TestState = { status: "testing" } | { status: "done"; result: McpTestResult
 function isSignInError(error: string | null | undefined): boolean {
   const key = error ? matchingSourceKeys(error)[0] : undefined;
   return Boolean(key && SIGN_IN_ERRORS.has(key));
+}
+
+function isRegistrationRefusal(cause: unknown): boolean {
+  return cause instanceof McpSignInResultError && cause.sourceKey === "error.backend.mcpRegistrationRefused";
 }
 
 export function ServerMcpServerScreen() {
@@ -207,7 +215,11 @@ function McpServerForm({
       .catch((cause: unknown) => {
         if (!relay.mounted.current) return;
         void haptics.notification("error");
-        relay.setError(errorMessage(cause, t("mobile.marketplace.app.connectFailed")));
+        relay.setError(
+          isRegistrationRefusal(cause)
+            ? t("mobile.server.mcp.signInNotOffered")
+            : errorMessage(cause, t("mobile.marketplace.app.connectFailed")),
+        );
       })
       .finally(() => {
         if (relay.mounted.current) setSigningIn(false);
@@ -217,6 +229,7 @@ function McpServerForm({
   function testMessage(state: TestState): string {
     if (state.status === "testing") return t("mobile.server.mcp.testing");
     const { error, toolCount } = state.result;
+    if (!error && toolCount === 0) return t("mobile.server.mcp.noTools");
     if (!error) return t("mobile.server.mcp.connected", { count: toolCount });
     if (!isSignInError(error)) return sourceText(error);
     if (showSignIn) return t("mobile.server.mcp.signInHere");

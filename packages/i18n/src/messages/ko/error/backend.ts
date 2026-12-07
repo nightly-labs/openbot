@@ -59,6 +59,8 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot이 로그인 창에서 페이지를 불러올 수 없었어요. 인터넷 연결을 확인한 다음 로그인 창을 다시 열어 주세요.",
   "error.backend.browserSignInReadFailed": "OpenBot이 창에서 로그인 정보를 읽을 수 없었어요.",
+  "error.backend.browserSignInSitePrompt":
+    "이 사이트는 자체 사용자 이름과 비밀번호를 요청합니다. OpenBot은 이 컴퓨터에서 이런 종류의 로그인을 보낼 수 없습니다.",
   "error.backend.browserStopUnsupported": "이 원격 호스트는 페이지 로딩을 중지할 수 없어요.",
   "error.backend.browserLocationFailed": "페이지의 위치를 설정할 수 없습니다.",
   "error.backend.browserPermissionsUnsupported": "이 원격 호스트는 위치 요청에 응답할 수 없습니다.",
@@ -66,6 +68,7 @@ export const messages = {
   "error.backend.browserHttpSignInInactive":
     "이 사이트는 더 이상 로그인을 요구하지 않아요. 다시 시도하려면 페이지를 새로고침하세요.",
   "error.backend.browserHttpSignInUnsupported": "이 원격 호스트는 사이트 로그인을 받을 수 없어요.",
+  "error.backend.browserElementNotesUnavailable": "이 탭 또는 호스트에서는 페이지 요소 메모를 사용할 수 없습니다.",
   "error.backend.sharedDataLocalOnly": "공유 데이터는 이 에이전트를 실행하는 컴퓨터에서 관리해요.",
   "error.backend.browserUrlProtocol": "브라우저 URL은 HTTP(S)만 사용할 수 있어요.",
   "error.backend.sunshineNotReady": "Sunshine이 준비되지 않았어요.",
@@ -157,6 +160,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "메모리 작업에 실패했어요. 다시 시도해 주세요.",
   "error.backend.memoryGone": "이 메모리는 더 이상 없어요.",
   "error.backend.routineGone": "이 루틴은 더 이상 없어요.",
+  "error.backend.routineCheckScriptInvalid": "확인 스크립트는 에이전트의 scripts 폴더에 있는 파일 이름이어야 해요.",
   "error.backend.routineRunGone": "이 루틴 실행은 더 이상 없어요.",
   "error.backend.routineRunFailedNoReason":
     "실행이 오류로 멈췄지만 이유가 전달되지 않았습니다. 실행을 열어 에이전트가 한 일을 확인하세요.",
@@ -182,7 +186,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "임시 저장 첨부 파일은 최대 {limit}개까지 둘 수 있어요.",
   "error.backend.recipientRequired": "받는 사람이 한 명 이상 필요해요.",
   "error.backend.recipientLimit": "메시지 하나에는 받는 사람을 최대 {limit}명까지 지정할 수 있어요.",
-  "error.backend.attachmentDraftGone": "첨부 파일 임시 저장본이 더 이상 없어요: {id}",
+  "error.backend.attachmentDraftGone": "첨부한 파일을 더 이상 사용할 수 없어요. 파일을 제거하고 다시 첨부해 주세요.",
   "error.backend.attachmentInQueueEdit": "첨부 파일이 대기열 수정에 속해 있어요.",
   "error.backend.messageEmpty": "메시지를 비워 둘 수 없어요.",
   "error.backend.attachLimit": "파일은 최대 {limit}개까지 첨부할 수 있어요.",
@@ -291,6 +295,8 @@ export const messages = {
     "로그인을 완료할 때 로그인 서버가 OpenBot을 받아들이지 않았어요. 다시 로그인하세요. OpenBot이 서버에 다시 등록해요.",
   "error.backend.mcpSignInAppRefused":
     "로그인 서버가 이 서버의 로그인 앱을 받아들이지 않았어요. 로그인 앱의 클라이언트 ID와 클라이언트 시크릿을 확인한 후 다시 로그인하세요.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "로그인 서버에 클라이언트 시크릿이 필요해요. 이 서버의 로그인 앱에 클라이언트 시크릿을 입력한 후 다시 로그인하세요.",
   "error.backend.mcpCommandNotFound": "명령을 찾을 수 없어요: {command}",
   "error.backend.mcpProviderLimit":
     "이 에이전트는 정해진 수의 MCP 서버만 쓸 수 있어요. 이 서버를 쓰려면 에이전트에 필요 없는 MCP 서버를 꺼 주세요.",
@@ -326,6 +332,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "서버가 시작되지 않았어요: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot을 실행하는 컴퓨터에 MCP 서버 {name}의 프로그램이 설치되어 있지 않아서 OpenBot이 시작할 수 없었어요. 그 컴퓨터에 {name}을(를) 제공하는 앱을 설치하거나, 마켓플레이스, 앱에서 {name}을(를) 끄세요.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider}은(는) MCP 서버 {name}을(를) 사용할 수 없어요. 도구 {tool}의 입력 형식을 {provider}이(가) 지원하지 않기 때문이에요. {provider} 에이전트는 {name} 없이 작동해요. 다른 제공자의 에이전트는 계속 사용할 수 있어요.",
   "error.backend.mcpServerStartAbandoned":
     "서버가 시작되기 전에 {provider}가 기다리기를 멈췄어요. 그래서 {provider} 에이전트는 이 서버의 도구를 받지 못해요.",
   "error.backend.mcpServerStoppedDuringCall": "MCP 서버가 이 호출에 응답하기 전에 멈췄어요.",
@@ -347,13 +355,15 @@ export const messages = {
     "{provider}이(가) MCP 서버 {name}에 연결할 수 없었어요. 마켓플레이스, 앱에서 {name}을(를) 열고 주소가 올바른지, 서버가 실행 중인지 확인하세요. 그런 다음 새 채팅을 시작해 다시 시도하세요.",
   "error.backend.githubToolsNotStarted":
     "GitHub가 응답하지 않아 {provider}이(가) GitHub 도구를 가져올 수 없었어요. 마켓플레이스, 앱에서 GitHub를 열고, 요청하면 다시 연결하세요. 그런 다음 새 채팅을 시작해 다시 시도하세요.",
+  "error.backend.computerUseNotStarted":
+    "{provider}이(가) 컴퓨터 제어를 시작하지 못해서 지금은 에이전트가 다른 앱을 사용할 수 없어요. 새 채팅을 시작해서 다시 시도하세요. 다시 실패하면 OpenBot을 다시 시작하고 설정, 컴퓨터 제어에서 설정 상태를 확인하세요.",
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot이 이 서버용 로컬 로그인 연결을 시작할 수 없었어요. OpenBot을 다시 시작한 후 시도해 주세요.",
   "error.backend.mcpOAuthSignInNeeded":
     "이 MCP 서버의 로그인이 종료되었어요. 사용자가 OpenBot에서 다시 로그인해야 해요.",
-  "error.backend.mcpOAuthRenewalFailed":
-    "OpenBot이 지금 이 MCP 서버의 로그인을 갱신하지 못했어요. 로그인은 유지되며 다음 요청에서 다시 시도해요. 이 오류가 계속되면 사용자는 OpenBot에서 이 서버에서 로그아웃한 다음 다시 로그인할 수 있어요.",
   "error.backend.mcpServerUnreachable": "OpenBot이 서버에 연결할 수 없었어요. URL과 네트워크를 확인하세요.",
+  "error.backend.mcpServerCertificateUntrusted":
+    "OpenBot이 이 서버의 보안 인증서를 신뢰하지 않아요. OpenBot을 실행하는 컴퓨터가 이 인증서를 신뢰하는지 확인하세요. OpenBot을 시작한 후에 신뢰하도록 설정했다면, 그 컴퓨터에서 OpenBot을 종료하고 다시 여세요.",
   "error.backend.mcpLocalServerOff":
     "이 컴퓨터의 {address}에서 응답하는 서버가 없어요. 서버를 시작하거나 서버를 실행하는 앱에서 켠 후 다시 시도해 주세요.",
   "error.backend.mcpServerBlocked":
@@ -383,6 +393,12 @@ export const messages = {
   "error.backend.libraryFolderGone": "폴더가 없거나 이미 삭제되었어요.",
   "error.backend.libraryFolderOtherAgent": "파일은 해당 에이전트의 폴더에만 넣을 수 있어요.",
   "error.backend.libraryFolderMoveInvalid": "이 폴더는 그곳으로 옮길 수 없어요.",
+  "error.backend.dashboardCardLimit": "대시보드에는 카드를 {limit}개까지만 둘 수 있어요.",
+  "error.backend.dashboardCardGone": "카드가 없거나 이미 삭제되었어요.",
+  "error.backend.dashboardCardSize": "카드를 이 크기로 할 수 없어요.",
+  "error.backend.dashboardChart": "카드의 차트가 올바르지 않아요.",
+  "error.backend.dashboardContent": "카드 제목이나 내용이 비어 있거나 너무 길어요.",
+  "error.backend.dashboardRefresh": "자동 업데이트에는 명령과 10초에서 1일 사이의 간격이 필요해요.",
   "error.backend.workflowFolderLimit": "서버 하나에는 워크플로 폴더를 최대 {limit}개까지 둘 수 있어요.",
   "error.backend.workflowFolderPlacementLimit": "폴더에 있는 워크플로가 너무 많아요.",
   "error.backend.sectionNameDuplicate": "섹션 이름은 고유해야 해요.",
@@ -392,6 +408,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "읽기 경계를 더 이상 사용할 수 없어요.",
   "error.backend.sharedFileOutside": "공유 파일은 공유 디렉터리 안에 있어야 해요.",
   "error.backend.sharedPathIsFolder": "공유 경로가 파일이 아니라 폴더예요.",
+  "error.backend.pathIsFolder":
+    "이 링크는 파일이 아니라 폴더를 가리킵니다. 폴더 안의 파일 링크를 에이전트에게 요청하세요.",
   "error.backend.sharedPathNotFile": "공유 경로가 파일이 아니에요.",
   "error.backend.workspaceFileOutside": "워크스페이스 파일은 에이전트 워크스페이스 안에 있어야 해요.",
   "error.backend.workspacePathNotFile": "워크스페이스 경로가 파일이 아니에요.",
@@ -478,6 +496,7 @@ export const messages = {
   "error.backend.mcpServerHttpCredentials": "서버가 {status}(으)로 응답했어요. API 키나 다른 자격 증명을 확인하세요.",
   "error.backend.mcpServerHttpUrl":
     "서버가 {status}(으)로 응답했어요. URL을 확인하세요. 링크가 잘못되었거나 만료되었거나 삭제되었을 수 있어요.",
+  "error.backend.mcpServerTemporaryFailure": "{host}에 지금 문제가 있어요. 몇 분 후에 다시 시도하세요.",
   "error.backend.mcpServerBearerKey":
     "이 서버는 로그인이 아니라 API 키를 사용해요. 헤더에서 키를 Authorization으로, 값을 Bearer, 공백, API 키 순서로 입력하세요.",
   "error.backend.mcpSignInAppUrl": "로그인 앱에는 올바른 서버 URL이 필요해요.",

@@ -1,0 +1,35 @@
+import type { PartialTranslation } from "../../../message";
+import type { messages as source } from "../../en/error/host";
+
+export const messages = {
+  "error.host.iceServersMissing": "Remote Signal ยังไม่ได้ส่งเซิร์ฟเวอร์ ICE มา",
+  "error.host.keyRotationUnavailable": "เซิร์ฟเวอร์นี้ไม่สามารถเปลี่ยนคีย์ได้หากไม่มีบริการบัญชี",
+  "error.host.keyRotationRefused": "บริการบัญชีไม่ยอมรับคีย์ใหม่ของเซิร์ฟเวอร์ ระบบยังคงใช้คีย์ปัจจุบันต่อไป",
+  "error.host.webRtcNotConfigured": "ยังไม่ได้กำหนดค่าบริการโฮสต์ WebRTC",
+  "error.host.runtimeNotInstalled": "ยังไม่ได้ติดตั้งรันไทม์รีโมตเดสก์ท็อป",
+  "error.host.setupUnavailable": "ไม่สามารถตั้งค่าสิทธิ์ได้",
+  "error.host.accountChangedDuringUpdate": "บัญชีที่ลงชื่อเข้าใช้มีการเปลี่ยนแปลงระหว่างที่กำลังอัปเดตเซิร์ฟเวอร์นี้",
+  "error.host.nameBeforePublish": "ตั้งชื่อ OpenBot นี้ก่อนเผยแพร่",
+  "error.host.memberNotFound": "ไม่มีสมาชิกระยะไกลรายนี้",
+  "error.host.publishBeforeInvite": "ทำให้ OpenBot นี้เป็นสาธารณะก่อนสร้างคำเชิญ",
+  "error.host.teamAccessUnavailable": "ไม่สามารถใช้สิทธิ์เข้าถึงทีมของคุณได้",
+  "error.host.ownerIdentityUnavailable": "ไม่มีข้อมูลตัวตนของเจ้าของโฮสต์",
+  "error.host.reserveAddressFailed": "ไม่สามารถจองที่อยู่สาธารณะได้",
+  "error.host.publishFailed": "ไม่สามารถเผยแพร่ OpenBot นี้ได้",
+  "error.host.mobileConnectPublishFailed": "ไม่สามารถเผยแพร่ OpenBot นี้สำหรับ Mobile Connect ได้",
+  "error.host.mobileConnectHostChanged": "โฮสต์ของ Mobile Connect เปลี่ยนไปแล้ว ลองอีกครั้ง",
+  "error.host.mobileConnectHostMismatch": "บัญชีของคุณมีคีย์อื่นสำหรับเซิร์ฟเวอร์นี้ ลองอีกครั้ง",
+  "error.host.noServer": "คอมพิวเตอร์เครื่องนี้ไม่มีเซิร์ฟเวอร์ให้เปลี่ยน",
+  "error.host.identityLocalOnly": "เปลี่ยนชื่อและโลโก้ของเซิร์ฟเวอร์ได้เฉพาะบนคอมพิวเตอร์ที่รันเซิร์ฟเวอร์เท่านั้น",
+  "error.host.timezoneInvalid": "ไม่รู้จักเขตเวลานี้",
+  "error.host.signalHomeUnknown": "ไม่สามารถใช้เซิร์ฟเวอร์ Signal นี้ได้",
+  "error.host.turnLimitInvalid": "ขีดจำกัดเธรดนี้ไม่ถูกต้อง",
+  "error.host.agentLimitInvalid": "ขีดจำกัดเอเจนต์นี้ไม่ถูกต้อง",
+  "error.host.maintenanceInterrupted": "การบำรุงรักษาโฮสต์ถูกขัดจังหวะ ตรวจสอบแอปพลิเคชันและรีเซ็ตสถานะโฮสต์ก่อนลองอีกครั้ง",
+  "error.host.updateFailed":
+    "อัปเดตโฮสต์ไม่สำเร็จระหว่าง {phase} ตรวจสอบความเป็นเจ้าของบันเดิล การลงนาม สถานะของผู้เช่า และพื้นที่ว่างในดิสก์ก่อนรีเซ็ตสถานะ",
+  "error.host.tenantsNotIdle": "ผู้เช่าไม่ได้อยู่ในสถานะว่างต่อเนื่องห้านาทีภายในสองชั่วโมง",
+  "error.host.tenantShutdownTimeout": "การปิดผู้เช่าหมดเวลา ยังไม่ได้เริ่มแทนที่แอปพลิเคชัน",
+  "error.host.tenantHealthMissing": "รายงานสถานะของผู้เช่าหายไปหรือผิดปกติหลังรีสตาร์ต ตรวจสอบเซสชันของผู้เช่าก่อนอัปเดตครั้งถัดไป",
+  "error.host.personalityInvalid": "ไม่รู้จักรูปแบบการตอบนี้",
+} as const satisfies PartialTranslation<typeof source>;

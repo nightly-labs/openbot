@@ -62,6 +62,11 @@ import { migration as migration0068 } from "./0068-workflow-paused";
 import { migration as migration0069 } from "./0069-messaging-sender-mode";
 import { migration as migration0070 } from "./0070-thread-activity-sequence-index";
 import { migration as migration0071 } from "./0071-sync-change-sequence";
+import { migration as migration0072 } from "./0072-mailbox-idempotency";
+import { migration as migration0073 } from "./0073-stability-indexes-and-search";
+import { migration as migration0074 } from "./0074-channel-work-indexes";
+import { migration as migration0075 } from "./0075-agent-routine-check-script";
+import { migration as migration0076 } from "./0076-messaging-group-every-message";
 import type { OpenBotMigration } from "./migration";
 
 /** Every migration, in order. A new migration is a new file with the next version, added at the end. */
@@ -130,4 +135,9 @@ export const MIGRATIONS: readonly OpenBotMigration[] = [
   migration0069,
   migration0070,
   migration0071,
+  migration0072,
+  migration0073,
+  migration0074,
+  migration0075,
+  migration0076,
 ];

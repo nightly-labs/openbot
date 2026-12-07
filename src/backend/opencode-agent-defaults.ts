@@ -190,18 +190,22 @@ const UserMediaSetup = Schema.Struct({
 
 const decodeUserMediaSetup = Schema.decodeUnknownOption(Schema.fromJsonString(UserMediaSetup));
 
-function configHasMediaSetup(text: string): boolean {
+function configHasMediaSetup(text: string, paysForMedia: (provider: string) => boolean): boolean {
   const config = decodeUserMediaSetup(stripJsonc(text));
   if (Option.isNone(config)) return true;
   const { provider, experimental } = config.value;
   return (
     experimental?.image_generate !== undefined ||
     experimental?.video_generate !== undefined ||
-    Object.values(provider ?? {}).some((entry) => Boolean(entry.options?.apiKey?.trim()))
+    Object.entries(provider ?? {}).some(([id, entry]) => paysForMedia(id) && Boolean(entry.options?.apiKey?.trim()))
   );
 }
 
-export function openCodeUserConfigHasMediaSetup(env: NodeJS.ProcessEnv, home = homedir()): boolean {
+export function openCodeUserConfigHasMediaSetup(
+  env: NodeJS.ProcessEnv,
+  paysForMedia: (provider: string) => boolean,
+  home = homedir(),
+): boolean {
   const userFile = env.OPENCODE_CONFIG?.trim();
   const files = [
     ...globalConfigFolders(env, home).flatMap((folder) => GLOBAL_CONFIG_FILES.map((name) => join(folder, name))),
@@ -209,8 +213,33 @@ export function openCodeUserConfigHasMediaSetup(env: NodeJS.ProcessEnv, home = h
   ];
   return files.some((file) => {
     const text = readTextOrNull(file);
-    return text !== null && configHasMediaSetup(text);
+    return text !== null && configHasMediaSetup(text, paysForMedia);
   });
+}
+
+const OPENCODE_SECOND_MAJOR_CONFIG_FILES = ["opencode.json", "opencode.jsonc"] as const;
+
+const UserExperimental = Schema.Struct({ experimental: Schema.optional(Schema.JsonObject) });
+
+const decodeUserExperimental = Schema.decodeUnknownOption(Schema.fromJsonString(UserExperimental));
+
+function latestExperimental(files: readonly string[]): Schema.JsonObject {
+  return files.reduce<Schema.JsonObject>((latest, file) => {
+    const text = readTextOrNull(file);
+    const config = text === null ? Option.none() : decodeUserExperimental(stripJsonc(text));
+    return Option.isSome(config) && config.value.experimental ? config.value.experimental : latest;
+  }, {});
+}
+
+function globalExperimentalFiles(env: NodeJS.ProcessEnv, home: string): string[] {
+  const folder =
+    env.OPENCODE_CONFIG_DIR?.trim() || join(env.XDG_CONFIG_HOME?.trim() || join(home, ".config"), "opencode");
+  return OPENCODE_SECOND_MAJOR_CONFIG_FILES.map((name) => join(folder, name));
+}
+
+export function openCodeUserExperimental(env: NodeJS.ProcessEnv, home = homedir()): Schema.JsonObject {
+  const userFile = env.OPENCODE_CONFIG?.trim();
+  return latestExperimental([...globalExperimentalFiles(env, home), ...(userFile ? [userFile] : [])]);
 }
 
 function readTextOrNull(file: string): string | null {
@@ -286,7 +315,11 @@ export function openCodeAgentDefaultsEnv(
   const secondMajor = Number.parseInt(cliVersion, 10) >= 2;
   const webSearch = secondMajor && rules?.webSearch === false && hasWebSearchAnswer(env, home) === false;
   const asksBeforeChanges = secondMajor && approvals === "provider-asks";
-  const layer = rules && defaultsLayer(rules, webSearch, asksBeforeChanges);
+  const ruleLayer = rules && defaultsLayer(rules, webSearch, asksBeforeChanges);
+  const layer =
+    rules && secondMajor
+      ? { ...ruleLayer, experimental: { todo: true, ...latestExperimental(globalExperimentalFiles(env, home)) } }
+      : ruleLayer;
   if (!layer) return {};
   const folder = join(stateDirectory, "opencode");
   const file = join(folder, asksBeforeChanges ? APPROVAL_DEFAULTS_FILE : DEFAULTS_FILE);

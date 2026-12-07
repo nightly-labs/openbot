@@ -115,10 +115,13 @@ export const messages = {
   "routine.history.ignored.eventType": "Yok sayıldı: başka olay türü",
   "routine.history.ignored.filter": "Yok sayıldı: filtreler eşleşmedi",
   "routine.history.ignored.inactive": "Yok sayıldı: rutin duraklatıldı",
-  "routine.history.skipped": { one: "Atlandı: OpenBot kapalıydı", other: "{count} atlandı: OpenBot kapalıydı" },
+  "routine.history.skipped": {
+    one: "Atlandı: planlanan saatte çalışmadı",
+    other: "{count} atlandı: planlanan saatte çalışmadı",
+  },
   "routine.history.skippedMore": {
-    one: "{count} taneden fazla atlandı: OpenBot kapalıydı",
-    other: "{count} taneden fazla atlandı: OpenBot kapalıydı",
+    one: "{count} taneden fazla atlandı: planlanan saatte çalışmadı",
+    other: "{count} taneden fazla atlandı: planlanan saatte çalışmadı",
   },
   "routine.history.ranLate": "Geç çalıştı: {time}",
   "routine.history.range": "{from} – {until}",
@@ -342,6 +345,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "OpenBot açıldığında bir kez çalıştır",
   "routine.settings.runInThread": "Ayrı bir dizide çalıştır",
   "routine.settings.runInSaveFailed": "Rutin kaydedildi ama ayrı dizi ayarı kaydedilmedi. Tekrar deneyin.",
+  "routine.settings.checkScript.label": "Kontrol betiği",
+  "routine.settings.checkScript.help":
+    "OpenBot, planlanan her çalıştırmadan önce bu betiği ajanın betik klasöründen çalıştırır. Betik yeni bir şey bulmazsa çalıştırma model olmadan biter.",
+  "routine.settings.checkScript.remove": "Betiği kaldır",
+  "routine.settings.checkScript.removeFailed": "Kontrol betiği kaldırılmadı. Tekrar deneyin.",
   "routine.settings.resultDestination": "Yanıtları şuraya gönder",
   "routine.settings.resultDestination.none": "Yalnızca bu sohbet",
   "routine.settings.resultDestination.place": "{connection} · {place}",

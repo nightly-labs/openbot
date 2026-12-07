@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
+import { connect } from "node:net";
 import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { Effect } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "../src/backend/local-mcp-bridge";
+import {
+  type DynamicToolNamespace,
+  LocalMcpBridge,
+  type LocalMcpSession,
+  type LocalMcpTrace,
+} from "../src/backend/local-mcp-bridge";
 import { isRecord } from "../src/backend/protocol";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-mcp-shared-token-e2e");
@@ -15,6 +21,7 @@ interface Report {
   passed: boolean;
   calls?: string[];
   refusals?: string[];
+  trace?: LocalMcpTrace;
 }
 
 const namespace: DynamicToolNamespace = {
@@ -111,6 +118,14 @@ async function refused(session: LocalMcpSession): Promise<boolean> {
   }
 }
 
+async function untilTrue(condition: () => boolean): Promise<void> {
+  const deadline = Date.now() + 5_000;
+  while (!condition()) {
+    assert.ok(Date.now() < deadline, "The bridge did not reach the expected state.");
+    await new Promise((done) => setImmediate(done));
+  }
+}
+
 try {
   const first = await open("thread-first", "/agents/borae");
   const second = await open("thread-second", "/agents/borae");
@@ -179,6 +194,46 @@ try {
   joiner.close();
   for (const token of [firstToken, secondToken, thirdToken])
     assert.ok(await refused(withToken(slow, token)), "All tokens end with the last session in the directory.");
+
+  const traced = await open("thread-traced", "/agents/traced");
+  const tracedFrom = Date.now();
+  const before = traced.trace(tracedFrom);
+  turns.set("thread-traced", "turn-traced");
+  assert.equal(await whoami(traced), "thread-traced", "The traced session gets its call.");
+  turns.set("thread-traced", null);
+  const url = traced.servers[0]?.url ?? "";
+  assert.equal((await fetch(url, { method: "POST" })).status, 401, "A request without a token is refused.");
+  assert.equal(
+    (await fetch(url, { method: "POST", headers: { Authorization: "Bearer wrong" } })).status,
+    401,
+    "A request with a wrong token is refused.",
+  );
+  assert.equal(
+    (await fetch(url, { method: "POST", headers: { Authorization: "Basic wrong" } })).status,
+    401,
+    "A request without a Bearer token is refused.",
+  );
+  const silent = connect(traced.trace(0).port ?? 0, "127.0.0.1");
+  await untilTrue(() => traced.trace(tracedFrom).connectionsWithoutRequest === 1);
+  silent.destroy();
+  await untilTrue(() => traced.trace(tracedFrom).closedWithoutRequest === 1);
+  const trace = traced.trace(tracedFrom);
+  report.trace = trace;
+  assert.equal(trace.connectionsWithoutRequest, 0, "A closed silent connection is no longer open.");
+  const requests = trace.servers[0]?.requests ?? [];
+  assert.ok(traced.trace(0).connections > 0, "The trace counts connections.");
+  assert.equal(traced.trace(Date.now() + 1).connections, 0, "The trace counts no connection before its start.");
+  for (const kind of ["refusedWithoutHeader", "refusedWrongToken", "refusedNotBearer"] as const)
+    assert.equal(trace[kind] - before[kind], 1, `The trace counts one more ${kind} request.`);
+  assert.equal(trace.servers[0]?.listed, false, "The trace shows that no tool list was asked for.");
+  for (const expected of [/ POST initialize 200 in \d+ms$/, / POST tools\/call 200 in \d+ms$/])
+    assert.ok(
+      requests.some((request) => expected.test(request)),
+      `The trace has a request like ${expected}: ${requests.join("; ")}`,
+    );
+  const serialized = JSON.stringify(trace);
+  assert.ok(!serialized.includes(authorization(traced).slice(7)), "The trace does not contain the token.");
+  traced.close();
 
   report.passed = true;
 } finally {

@@ -60,9 +60,11 @@ function contents(db: DatabaseSync) {
   );
 }
 
-function withChatRunPlace(rows: ReturnType<typeof contents>): ReturnType<typeof contents> {
+function withLaterRoutineColumns(rows: ReturnType<typeof contents>): ReturnType<typeof contents> {
   const routines = rows.projection_agent_routines;
-  return routines ? { ...rows, projection_agent_routines: routines.map((row) => ({ ...row, run_in: "chat" })) } : rows;
+  return routines
+    ? { ...rows, projection_agent_routines: routines.map((row) => ({ ...row, run_in: "chat", check_script: null })) }
+    : rows;
 }
 
 function indexColumns(db: DatabaseSync) {
@@ -78,7 +80,7 @@ function indexColumns(db: DatabaseSync) {
 }
 
 function expectHealthy(db: DatabaseSync): void {
-  expect(db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()).toEqual({ version: 71 });
+  expect(db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()).toEqual({ version: 76 });
   expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
   expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   expect(db.prepare("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
@@ -109,7 +111,7 @@ describe("routine flow sweep index migration", () => {
     expect(db.prepare("SELECT version FROM schema_migrations WHERE version = 42").all()).toEqual([]);
     db.exec("DROP TRIGGER fail_marker");
     migrateOpenBotDatabase(db);
-    expect(contents(db)).toEqual(withChatRunPlace(before));
+    expect(contents(db)).toEqual(withLaterRoutineColumns(before));
     expect(indexColumns(db)).toEqual(INDEXES);
     expectHealthy(db);
   });
@@ -125,7 +127,7 @@ describe("routine flow sweep index migration", () => {
     expect(contents(db)).toEqual(before);
     db.exec("DROP TABLE routine_flow_steps_updated");
     migrateOpenBotDatabase(db);
-    expect(contents(db)).toEqual(withChatRunPlace(before));
+    expect(contents(db)).toEqual(withLaterRoutineColumns(before));
     expect(indexColumns(db)).toEqual(INDEXES);
     expectHealthy(db);
   });
@@ -134,9 +136,9 @@ describe("routine flow sweep index migration", () => {
     const db = databaseAt(41);
     seedRoutineFlow(db, 41);
     const before = contents(db);
-    db.exec("INSERT INTO schema_migrations VALUES(72, 'now')");
+    db.exec("INSERT INTO schema_migrations VALUES(77, 'now')");
     expect(() => migrateOpenBotDatabase(db)).toThrow("newer than this application supports");
-    db.exec("DELETE FROM schema_migrations WHERE version = 72; DELETE FROM schema_migrations WHERE version = 20");
+    db.exec("DELETE FROM schema_migrations WHERE version = 77; DELETE FROM schema_migrations WHERE version = 20");
     expect(() => migrateOpenBotDatabase(db)).toThrow("missing version 20");
     expect(contents(db)).toEqual(before);
     expect(indexColumns(db)).toEqual(NO_INDEXES);

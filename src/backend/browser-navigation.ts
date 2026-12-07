@@ -18,16 +18,24 @@ export function isCommittedNavigationTimeout(failure: BrowserOperationError): bo
   return failure.cause instanceof NavigationTimeoutError && failure.cause.committed;
 }
 
+export type CommittedPageAtDeadline = "stop" | "keep";
+
+export type NavigationEnd = "load" | "ready";
+
 export function navigateAndWait(
   contents: WebContents,
   initiate: () => boolean | Promise<unknown>,
   timeoutMs: number | null = 10_000,
+  committedPage: CommittedPageAtDeadline = "stop",
+  end: NavigationEnd = "load",
 ): Effect.Effect<void, BrowserOperationError> {
-  return watchNavigation(contents, initiate, timeoutMs);
+  return watchNavigation(contents, initiate, timeoutMs, committedPage, end);
 }
 
 export function waitForLoading(contents: WebContents, timeoutMs: number): Effect.Effect<void, BrowserOperationError> {
-  return Effect.suspend(() => (contents.isLoading() ? watchNavigation(contents, undefined, timeoutMs) : Effect.void));
+  return Effect.suspend(() =>
+    contents.isLoading() ? watchNavigation(contents, undefined, timeoutMs, "stop", "load") : Effect.void,
+  );
 }
 
 export const stopLoadingAndWait = Effect.fn("Browser.stopLoadingAndWait")((contents: WebContents) => {
@@ -65,7 +73,13 @@ export const stopLoadingAndWait = Effect.fn("Browser.stopLoadingAndWait")((conte
 });
 
 const watchNavigation = Effect.fn("Browser.watchNavigation")(
-  (contents: WebContents, initiate: (() => boolean | Promise<unknown>) | undefined, timeoutMs: number | null) => {
+  (
+    contents: WebContents,
+    initiate: (() => boolean | Promise<unknown>) | undefined,
+    timeoutMs: number | null,
+    committedPage: CommittedPageAtDeadline,
+    end: NavigationEnd,
+  ) => {
     return Effect.callback<void, BrowserOperationError>((resume) => {
       let started = initiate === undefined;
       let inPlace = false;
@@ -82,6 +96,7 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
         contents.off("did-start-navigation", didStartNavigation);
         contents.off("did-navigate", didNavigate);
         contents.off("did-stop-loading", didStopLoading);
+        contents.off("dom-ready", domReady);
         contents.off("did-navigate-in-page", didNavigateInPage);
         contents.off("did-fail-load", didFailLoad);
         contents.off("destroyed", destroyed);
@@ -115,6 +130,9 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
       const didStopLoading = () => {
         if (started && !inPlace) complete();
       };
+      const domReady = () => {
+        if (end === "ready" && started && committed && !inPlace && !documentPending) complete();
+      };
       const didNavigateInPage = (_event: unknown, _url: string, isMainFrame: boolean) => {
         if (started && inPlace && isMainFrame) complete();
       };
@@ -136,12 +154,14 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
       contents.on("did-start-navigation", didStartNavigation);
       contents.on("did-navigate", didNavigate);
       contents.on("did-stop-loading", didStopLoading);
+      contents.on("dom-ready", domReady);
       contents.on("did-navigate-in-page", didNavigateInPage);
       contents.on("did-fail-load", didFailLoad);
       contents.once("destroyed", destroyed);
       const startDeadline = (ms: number) => {
         timer = setTimeout(() => {
           timedOut = true;
+          if (committedPage === "keep" && committed && !documentPending) return complete();
           try {
             const navigationWasActive = started || contents.isLoading();
             contents.stop();

@@ -47,6 +47,7 @@ import {
   type BillingReturnTarget,
   type BillingService,
   type CheckoutOrder,
+  POOL_PRODUCT_OF_PLAN,
   type ServerRefund,
   type SubscriptionSync,
 } from "./billing-service";
@@ -60,6 +61,15 @@ import {
 } from "./boat-client";
 import { constantTimeEqual, deriveSecret, hmacSha256, randomToken, sha256 } from "./crypto";
 import {
+  type HostedAbsenceCache,
+  hostedAbsenceCache,
+  hostedServerD1Cuts,
+  knownAbsent,
+  knownRouteAbsent,
+  rememberAbsent,
+  rememberRouteAbsent,
+} from "./hosted-absence-cache";
+import {
   archiveRestore,
   type HostedArchiveKeys,
   type HostedArchiveRestore,
@@ -67,9 +77,18 @@ import {
   type StoredArchive,
 } from "./hosted-archive-restore";
 import { createHostedPoolAlert, type HostedPoolAlert } from "./hosted-pool-alert";
-import { primaryD1, replicaD1 } from "./observed-d1";
+import {
+  clientBookmarkD1,
+  observedD1Session,
+  primaryD1,
+  replicaD1,
+  replicaShowsClientWrites,
+  requestRechecksOnPrimary,
+} from "./observed-d1";
 import type { RemoteFailure } from "./remote-control-plane";
+import { sessionDirectoryEntry } from "./session-directory";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
+import type { SessionTruth } from "./session-truth";
 import { priceHasCurrency } from "./stripe-client";
 import type { AuthUser, WorkerBindings } from "./types";
 
@@ -84,8 +103,14 @@ const TICK_BATCH_SIZE = 20;
 const UNPAID_RETENTION_MS = 24 * 60 * 60_000;
 const SETUP_RETRY_AFTER_MS = 10 * 60_000;
 const CREATE_LOST_AFTER_MS = 10 * 60_000;
-const POOL_PRODUCT_OF_PLAN: Record<BillingPlanId, string> = { starter: "VPS01", standard: "VPS02", pro: "VPS03" };
-const POOL_HOST_PATTERN = /^leaseweb:\d{1,20}$/u;
+const POOL_HOST_PATTERN = /^(?:leaseweb|contabo):\d{1,20}$/u;
+const MOVE_STATES: ReadonlySet<HostedServerState> = new Set([
+  "stopping",
+  "awaiting_payment",
+  "creating",
+  "starting",
+  "waking",
+]);
 const SERVER_ID_PATTERN = /^[0-9a-f-]{36}$/u;
 export const POOL_SEEN_WITHIN_MS = 150_000;
 const POOL_SEEN_WRITE_AFTER_MS = 60_000;
@@ -93,6 +118,7 @@ const POOL_START_LOST_AFTER_MS = 4 * 60_000;
 const POOL_RESTORE_LOST_AFTER_MS = 3 * 60 * 60_000;
 const POOL_RESTORE_REPORT_KEPT_MS = 2 * 60 * 60_000;
 export const POOL_RESTORE_VERSION = 1;
+export const POOL_RESTORE_MAX_FAILURES = 2;
 const LOW_POOL_FREE = 1;
 const POOL_CANDIDATES = 3;
 const POOL_FIRST_START_SQL = `(operator_host IS NOT NULL AND observed_state = 'starting' AND last_wake_reason = 'create'
@@ -136,6 +162,7 @@ export type HostedServerBindings = Pick<
   | "HOSTED_ARCHIVE_KEY_SECRET"
   | "B2_WORKER_KEY_ID_EU"
   | "B2_WORKER_APPLICATION_KEY_EU"
+  | "HOSTED_SERVER_D1_CUTS"
 >;
 
 export class HostedServerServiceError extends Schema.TaggedError<HostedServerServiceError>()(
@@ -203,13 +230,15 @@ interface HostedServerRow {
   deletion_subscription_id: string | null;
   storage_tier: number;
   plan_ended_at: number | null;
+  move_started_at: number | null;
+  restore_failures: number;
   archived: number;
 }
 
 const ROW_COLUMNS = `server_id, owner_user_id, name, provider_sandbox_id, provider_template, operator_host, retired_sandbox_id, size, pending_size, plan, billing_interval, currency,
   checkout_session_id, idempotency_key, desired_state, observed_state, observed_error, provider_event_at, auth_session_id,
   last_active_at, lease_until, next_run_at, last_wake_reason, start_requested_at, created_at, updated_at, deletion_scheduled_at,
-  deletion_subscription_id, storage_tier, plan_ended_at, ${ARCHIVED_SQL} AS archived`;
+  deletion_subscription_id, storage_tier, plan_ended_at, move_started_at, restore_failures, ${ARCHIVED_SQL} AS archived`;
 
 export type HostedServerBilling = Pick<
   BillingService,
@@ -232,6 +261,8 @@ export interface HostedServerServiceOptions {
   analytics?: AccountAnalytics;
   developerKey?: string | null;
   schedule?: (work: Effect.Effect<void>) => void;
+  sessionTruth?: SessionTruth | null;
+  flushSessionRevocations?: () => Effect.Effect<void>;
 }
 
 export interface CheckoutReturn {
@@ -244,7 +275,8 @@ export interface CheckoutReturn {
 export type HostedPoolAssignment =
   | { state: "waiting" }
   | { state: "assigned"; serverId: string; claim: string; restore?: HostedArchiveRestore }
-  | { state: "restored" };
+  | { state: "restored" }
+  | { state: "released" };
 
 export interface HostedServerTickResult {
   restarted: number;
@@ -270,6 +302,10 @@ class HostedServerDependencies extends Context.Service<
     removeHost: ((ownerUserId: string, hostId: string) => Effect.Effect<void, RemoteFailure>) | null;
     analytics: AccountAnalytics;
     schedule: (work: Effect.Effect<void>) => void;
+    sessionTruth: SessionTruth | null;
+    flushSessionRevocations: () => Effect.Effect<void>;
+    d1Cuts: boolean;
+    absence: HostedAbsenceCache | null;
   }
 >()("auth-api/HostedServerService/Dependencies") {}
 
@@ -326,6 +362,10 @@ export class HostedServerService {
       removeHost,
       analytics: this.#analytics,
       schedule: options.schedule ?? ((work) => void Effect.runFork(work)),
+      sessionTruth: options.sessionTruth ?? null,
+      flushSessionRevocations: options.flushSessionRevocations ?? (() => Effect.void),
+      d1Cuts: hostedServerD1Cuts(bindings),
+      absence: hostedAbsenceCache(bindings),
     });
   }
 
@@ -885,13 +925,17 @@ export class HostedServerService {
       user: AuthUser,
       serverId: string,
     ): Effect.fn.Return<HostedServerStatus, HostedFailure, HostedServerDependencies> {
-      const row = yield* this.#requireUsableRow(user, serverId);
+      const dependencies = yield* HostedServerDependencies;
+      const row = dependencies.d1Cuts
+        ? ((yield* this.#statusRow(user, serverId)) ?? (yield* this.#requireUsableRow(user, serverId)))
+        : yield* this.#requireUsableRow(user, serverId);
       return {
         serverId: row.server_id,
         state: row.observed_state,
         error: row.observed_error,
         sleeping: row.desired_state === "idle",
         ...(isRestoring(row) ? { state: "starting" as const, restoring: true } : {}),
+        ...movingFields(row),
       };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -995,16 +1039,30 @@ export class HostedServerService {
       hostId: string,
     ): Effect.fn.Return<RouteHostState, HostedFailure, HostedServerDependencies> {
       const dependencies = yield* HostedServerDependencies;
-      const row = yield* hostedCall(() =>
-        dependencies.database
-          .prepare(`SELECT ${ROW_COLUMNS} FROM hosted_servers WHERE server_id = ? AND desired_state != 'deleted'`)
-          .bind(hostId)
-          .first<HostedServerRow>(),
-      );
-      if (!row) return "not_hosted";
-      if (row.desired_state === "stopped" || (row.observed_state === "awaiting_payment" && !row.archived))
-        return "ended";
-      return row.desired_state === "idle" ? "sleeping" : "starting";
+      const read = (database: D1Database) =>
+        hostedCall(() =>
+          database
+            .prepare(`SELECT ${ROW_COLUMNS} FROM hosted_servers WHERE server_id = ? AND desired_state != 'deleted'`)
+            .bind(hostId)
+            .first<HostedServerRow>(),
+        );
+      const state = (row: HostedServerRow | null): RouteHostState => {
+        if (!row) return "not_hosted";
+        if (row.desired_state === "stopped" || (row.observed_state === "awaiting_payment" && !row.archived))
+          return "ended";
+        return row.desired_state === "idle" ? "sleeping" : "starting";
+      };
+      if (!dependencies.d1Cuts) {
+        const replica = state(yield* read(replicaD1(dependencies.database)));
+        if (replica !== "ended") return replica;
+        return state(yield* read(primaryD1(dependencies.database)));
+      }
+      const now = dependencies.now();
+      if (yield* knownRouteAbsent(dependencies.absence, hostId, now)) return "not_hosted";
+      const replica = state(yield* read(replicaD1(dependencies.database)));
+      const confirmed = replica === "ended" ? state(yield* read(primaryD1(dependencies.database))) : replica;
+      if (confirmed === "not_hosted") yield* rememberRouteAbsent(dependencies.absence, hostId, now);
+      return confirmed;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -1144,9 +1202,12 @@ export class HostedServerService {
                   .bind(row.operator_host, row.server_id, sessionId, row.operator_host),
               ]
             : []),
+          sessionDirectoryEntry(dependencies.database, "auth", sessionTokenHash),
         ]),
       );
       if (redeemed?.meta.changes !== 1) return yield* invalidClaim();
+      if (dependencies.sessionTruth) yield* dependencies.sessionTruth.changedNow([row.owner_user_id], now);
+      if (row.auth_session_id) yield* dependencies.flushSessionRevocations();
       if (poolStart) yield* this.#recordReady(poolStart, now);
       const user = yield* hostedCall(() =>
         dependencies.database
@@ -1172,6 +1233,8 @@ export class HostedServerService {
       token: unknown,
       restoreVersion: unknown = undefined,
       restored: unknown = undefined,
+      failed: unknown = undefined,
+      machineFault: unknown = undefined,
     ): Effect.fn.Return<HostedPoolAssignment, HostedFailure, HostedServerDependencies> {
       const dependencies = yield* HostedServerDependencies;
       if (!isString(hostId) || !POOL_HOST_PATTERN.test(hostId)) return yield* invalidPoolToken();
@@ -1205,6 +1268,7 @@ export class HostedServerService {
         );
       }
       if (restored !== undefined) return yield* this.#reportRestored(hostId, restored);
+      if (failed !== undefined) return yield* this.#reportRestoreFailed(hostId, failed, machineFault === true);
       const claimedServer = (database: D1Database) =>
         hostedCall(() =>
           database
@@ -1293,7 +1357,8 @@ export class HostedServerService {
           .bind(now, serverId, serverId, hostId),
         dependencies.database
           .prepare(
-            `UPDATE hosted_servers SET observed_state = 'running', provider_event_at = ?, updated_at = ?
+            `UPDATE hosted_servers SET observed_state = 'running', move_started_at = NULL, restore_failures = 0,
+             provider_event_at = ?, updated_at = ?
            WHERE server_id = ? AND operator_host = ? AND observed_state = 'starting' AND desired_state = 'running'
              AND NOT ${ARCHIVED_SQL}`,
           )
@@ -1310,6 +1375,34 @@ export class HostedServerService {
     );
     yield* this.#recordReady(row, now);
     return { state: "restored" };
+  });
+
+  readonly #reportRestoreFailed = Effect.fn("HostedServerService.reportRestoreFailed")(function* (
+    this: HostedServerService,
+    hostId: string,
+    serverId: unknown,
+    machineFault: boolean,
+  ): Effect.fn.Return<HostedPoolAssignment, HostedFailure, HostedServerDependencies> {
+    const dependencies = yield* HostedServerDependencies;
+    if (!isString(serverId) || !SERVER_ID_PATTERN.test(serverId)) return yield* invalidPoolToken();
+    const row = yield* hostedCall(() =>
+      dependencies.database
+        .prepare(
+          `SELECT ${ROW_COLUMNS} FROM hosted_servers
+         WHERE server_id = ? AND operator_host = ? AND desired_state != 'deleted' AND ${POOL_RESTORE_SQL}`,
+        )
+        .bind(serverId, hostId)
+        .first<HostedServerRow>(),
+    );
+    if (!row) return yield* invalidPoolToken();
+    const released = yield* this.#releaseRestore(
+      row,
+      machineFault
+        ? "the machine failed before the download · prepare it again"
+        : `the restore failed (${row.restore_failures + 1} of ${POOL_RESTORE_MAX_FAILURES}) · it can have customer data · install it again`,
+      !machineFault,
+    );
+    return released ? { state: "released" } : yield* invalidPoolToken();
   });
 
   readonly handleWebhook = Effect.fn("HostedServerService.handleWebhook")(
@@ -1526,7 +1619,7 @@ export class HostedServerService {
           .all<HostedServerRow>(),
       );
       yield* run(lostRestores.results, (row) =>
-        this.#releaseRestore(row, "no restore report in 3 h · it can have customer data · install it again"),
+        this.#releaseRestore(row, "no restore report in 3 h · it can have customer data · install it again", true),
       );
       yield* hostedCall(() =>
         dependencies.database
@@ -1803,10 +1896,20 @@ export class HostedServerService {
           `UPDATE hosted_servers SET plan = ?, billing_interval = ?, currency = ?,
            size = CASE WHEN provider_template IS NULL OR operator_host IS NOT NULL THEN ? ELSE size END,
            pending_size = CASE WHEN provider_template IS NULL OR operator_host IS NOT NULL OR size = ? THEN NULL
-             ELSE ? END, updated_at = ?
+             ELSE ? END, move_requested_at = CASE WHEN plan = ? THEN move_requested_at END, updated_at = ?
          WHERE server_id = ? AND desired_state != 'deleted'`,
         )
-        .bind(sync.plan, sync.interval, sync.currency, size, boatSize, boatSize, dependencies.now(), row.server_id)
+        .bind(
+          sync.plan,
+          sync.interval,
+          sync.currency,
+          size,
+          boatSize,
+          boatSize,
+          sync.plan,
+          dependencies.now(),
+          row.server_id,
+        )
         .run(),
     );
     if (row.provider_sandbox_id) yield* this.#rename({ ...row, plan: sync.plan }, row.provider_sandbox_id);
@@ -1911,6 +2014,13 @@ export class HostedServerService {
     if (row.operator_host) return;
     const secret = yield* this.#claimKey();
     if (row.archived) {
+      if (row.restore_failures >= POOL_RESTORE_MAX_FAILURES) {
+        yield* this.#waitForRestore(
+          row,
+          `its restore failed ${row.restore_failures} times · examine the archive, then set restore_failures = 0`,
+        );
+        return;
+      }
       const assigned = secret
         ? yield* this.#assignRestore(row, secret).pipe(
             Effect.catch((error) =>
@@ -2178,6 +2288,7 @@ export class HostedServerService {
     this: HostedServerService,
     row: HostedServerRow,
     reason: string,
+    failed = false,
   ): Effect.fn.Return<boolean, HostedFailure, HostedServerDependencies> {
     const dependencies = yield* HostedServerDependencies;
     const hostId = row.operator_host;
@@ -2189,13 +2300,13 @@ export class HostedServerService {
           .prepare(
             `UPDATE hosted_servers SET operator_host = NULL,
              observed_state = CASE WHEN desired_state = 'running' THEN 'awaiting_payment' ELSE 'stopped' END,
-             claim_token_hash = NULL, start_requested_at = NULL, updated_at = ?
+             claim_token_hash = NULL, start_requested_at = NULL, restore_failures = restore_failures + ?, updated_at = ?
            WHERE server_id = ? AND operator_host = ? AND desired_state != 'deleted' AND ${POOL_RESTORE_SQL}`,
           )
-          .bind(now, row.server_id, hostId),
+          .bind(failed ? 1 : 0, now, row.server_id, hostId),
         dependencies.database
           .prepare(
-            `UPDATE operator_hosts SET assign_token_hash = NULL WHERE host_id = ?
+            `UPDATE operator_hosts SET assign_token_hash = NULL, prepare_requested_at = NULL WHERE host_id = ?
              AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = ?)`,
           )
           .bind(hostId, hostId),
@@ -2274,7 +2385,7 @@ export class HostedServerService {
           .bind(now, row.server_id, hostId),
         dependencies.database
           .prepare(
-            `UPDATE operator_hosts SET assign_token_hash = NULL WHERE host_id = ?
+            `UPDATE operator_hosts SET assign_token_hash = NULL, prepare_requested_at = NULL WHERE host_id = ?
              AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = ?)`,
           )
           .bind(hostId, hostId),
@@ -2975,6 +3086,8 @@ export class HostedServerService {
           .bind(now, row.auth_session_id),
       ]),
     );
+    if (dependencies.sessionTruth) yield* dependencies.sessionTruth.changedNow([row.owner_user_id], now);
+    yield* dependencies.flushSessionRevocations();
   });
 
   readonly #findLostSandbox = Effect.fn("HostedServerService.findLostSandbox")(function* (
@@ -3094,6 +3207,44 @@ export class HostedServerService {
     return row;
   });
 
+  readonly #statusRow = Effect.fn("HostedServerService.statusRow")(function* (
+    this: HostedServerService,
+    user: AuthUser,
+    serverId: string,
+  ): Effect.fn.Return<HostedServerRow | null, HostedFailure, HostedServerDependencies> {
+    const dependencies = yield* HostedServerDependencies;
+    const now = dependencies.now();
+    if (yield* knownAbsent(dependencies.absence, serverId, now)) return yield* notFound();
+    const row = yield* hostedCall(() =>
+      statusReadTarget(dependencies.database)
+        .prepare(
+          `SELECT ${ROW_COLUMNS}, (owner_user_id = ? OR EXISTS(
+           SELECT 1 FROM remote_memberships m
+           WHERE m.host_id = hosted_servers.server_id AND m.user_id = ? AND m.status = 'active'
+         )) AS member FROM hosted_servers WHERE server_id = ?`,
+        )
+        .bind(user.id, user.id, serverId)
+        .first<HostedServerRow & { member: number }>(),
+    );
+    if (row) {
+      if (row.desired_state !== "deleted") {
+        if (row.member) return row;
+        return requestRechecksOnPrimary(dependencies.database) ? yield* notFound() : null;
+      }
+      yield* rememberAbsent(dependencies.absence, serverId, now);
+      return yield* notFound();
+    }
+    const primary = yield* hostedCall(() =>
+      primaryD1(dependencies.database)
+        .prepare("SELECT desired_state FROM hosted_servers WHERE server_id = ? LIMIT 1")
+        .bind(serverId)
+        .first<{ desired_state: string }>(),
+    );
+    if (primary && primary.desired_state !== "deleted") return null;
+    yield* rememberAbsent(dependencies.absence, serverId, now);
+    return yield* notFound();
+  });
+
   readonly #requireRow = Effect.fn("HostedServerService.requireRow")(function* (
     this: HostedServerService,
     serverId: string,
@@ -3110,9 +3261,21 @@ export class HostedServerService {
   });
 }
 
+function statusReadTarget(database: D1Database): D1Database | D1DatabaseSession {
+  const bookmark = clientBookmarkD1(database);
+  if (bookmark) return observedD1Session(database, bookmark);
+  return replicaShowsClientWrites(database) ? database : observedD1Session(database, "first-unconstrained");
+}
+
 function elapsedText(milliseconds: number): string {
   const seconds = Math.max(0, Math.round(milliseconds / 1000));
   return seconds < 120 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;
+}
+
+function movingFields(row: HostedServerRow): { state: "starting"; movingTo: BillingPlanId } | Record<string, never> {
+  if (row.move_started_at === null || row.desired_state !== "running" || !MOVE_STATES.has(row.observed_state))
+    return {};
+  return { state: "starting", movingTo: row.plan };
 }
 
 function isRestoring(row: HostedServerRow): boolean {
@@ -3145,6 +3308,7 @@ function summary(row: HostedServerRow): HostedServerSummary {
     updatedAt: new Date(row.updated_at).toISOString(),
     storageGb: storageTierGb(row.plan, storageTierOf(row.storage_tier)),
     ...(restoring ? { restoring: true } : {}),
+    ...movingFields(row),
     ...(keptUntil === null ? {} : { dataKeptUntil: keptUntil }),
   };
 }
@@ -3182,8 +3346,10 @@ function hostedPoolClaim(secret: string, serverId: string, hostId: string) {
   return hmacSha256(secret, `openbot-hosted-pool-claim:v1:${serverId}:${hostId}`);
 }
 
-function poolLocations(currency: BillingCurrency): readonly [string, ...string[]] {
-  return currency === "usd" || currency === "brl" ? ["WDC-02", "AMS-01", "FRA-01"] : ["AMS-01", "FRA-01"];
+export function poolLocations(currency: BillingCurrency): readonly [string, ...string[]] {
+  return currency === "usd" || currency === "brl"
+    ? ["WDC-02", "AMS-01", "FRA-01", "CEU-01"]
+    : ["AMS-01", "FRA-01", "CEU-01"];
 }
 
 function sandboxName(plan: BillingPlanId, email: string, serverId: string): string {

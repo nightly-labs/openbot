@@ -194,6 +194,7 @@ const database = staleReplicaD1(primary, replica);
 const plane = new RemoteControlPlane({ DB: database, ...ticketKeys }, { now: () => clock.now });
 const billing = new BillingService({
   database,
+  billing: database,
   secretKey: "sk_test_none",
   webhookSecret: null,
   fetch: async () => Response.json({ object: "list", data: [], has_more: false }),

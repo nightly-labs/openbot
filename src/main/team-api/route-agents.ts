@@ -12,9 +12,14 @@ import {
   parseGenerateAgentProfile,
   parseHostAnalyticsInput,
   parseSaveAgentProfile,
+  type SidebarLayoutAction,
   WORKFLOWS_USAGE_ID,
 } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
+import {
+  AGENT_MODEL_INPUTS_CAPABILITY,
+  AGENT_MODEL_INPUTS_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-model-inputs-v1";
 import { AGENT_WELCOME_CAPABILITY } from "@openbot/contracts/team-protocol/agent-welcome-v1";
 import {
   BROWSER_SECRET_VAULT_CAPABILITY,
@@ -39,9 +44,15 @@ import { ForbiddenAttentionAnswer, InactiveAttentionRequest } from "../../backen
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { parseSidebarLayoutAction } from "../ipc/agent-inputs";
 import type { ModelVisibility } from "../model-visibility";
-import type { TeamApiAgents, TeamApiLibraryFolders, TeamApiOptions, TeamApiSidebarLayout } from "./dependencies";
+import type {
+  TeamApiAgents,
+  TeamApiDashboard,
+  TeamApiLibraryFolders,
+  TeamApiOptions,
+  TeamApiSidebarLayout,
+} from "./dependencies";
 import { HttpError } from "./http-error";
-import { hiddenProviderAgentIds, isPeerHiddenProvider } from "./provider-visibility";
+import { isPeerHiddenProvider } from "./provider-visibility";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import {
   agentCreate,
@@ -70,6 +81,7 @@ export interface AgentRouteDependencies {
   skills?: TeamApiOptions["skills"];
   sidebarLayout: Pick<TeamApiSidebarLayout, "getSnapshot" | "mutate" | "removeAgent" | "withProfileAssignment">;
   libraryFolders?: Pick<TeamApiLibraryFolders, "removeAgent"> | undefined;
+  dashboard?: Pick<TeamApiDashboard, "removeAgent"> | undefined;
   duplicateAgent: (agentId: string, operationId: string) => Effect.Effect<DuplicateAgentResult, AgentDuplicationFailed>;
   visibleModels?: Pick<ModelVisibility, "picker">;
   hiddenAgentIds: ReadonlySet<string>;
@@ -80,8 +92,9 @@ export function visibleConversationReads(
   memberId: string,
   capabilities: ReadonlySet<string>,
   hiddenAgentIds: ReadonlySet<string>,
+  agentIds?: ReadonlySet<string>,
 ): Record<string, ConversationReadState> {
-  const reads = agents.listConversationReads(memberId, markerExclusionsForCapabilities(capabilities));
+  const reads = agents.listConversationReads(memberId, markerExclusionsForCapabilities(capabilities), agentIds);
   return Object.fromEntries(Object.entries(reads).filter(([agentId]) => !hiddenAgentIds.has(agentId)));
 }
 
@@ -92,13 +105,13 @@ export async function routeAgents(
     skills,
     sidebarLayout,
     libraryFolders,
+    dashboard,
     duplicateAgent,
     visibleModels,
     hiddenAgentIds,
   }: AgentRouteDependencies,
 ): Promise<RouteOutcome> {
   const { method, url, request, response, member, capabilities, json, empty } = context;
-  const hidden = hiddenProviderAgentIds(agents.listAgents(), context.protocol);
   function requireCompatibleDefault(): void {
     if (context.protocol < 4 && agents.preferredProvider() === "opencode") {
       throw new HttpError(400, sourceText("error.team.defaultProviderRequiresV4"));
@@ -115,7 +128,7 @@ export async function routeAgents(
     }
   }
   function requireVisible(id: string | undefined | null): void {
-    if (id && hidden.has(id)) throw new HttpError(404, sourceText("error.team.agentNotFound"));
+    if (id && hiddenAgentIds.has(id)) throw new HttpError(404, sourceText("error.team.agentNotFound"));
   }
   function requireRequestAgent(agentId: string | undefined): void {
     if (agentId === undefined) return;
@@ -158,17 +171,13 @@ export async function routeAgents(
       requireVisibleProvider();
     }
     if (url.pathname === TEAM_API_ROUTES.agents.generateProfile) {
-      return json(
-        200,
-        await runCauseEffect(
-          agents.generateProfile(parseGenerateAgentProfile(body), sidebarLayout.getSnapshot().sections),
-        ),
-      );
+      const input = parseGenerateAgentProfile(body);
+      if (input.agentId !== undefined) requireAgentLevel(context, input.agentId, "chat");
+      return json(200, await runCauseEffect(agents.generateProfile(input, sidebarLayout.getSnapshot().sections)));
     }
-    return json(
-      200,
-      await runCauseEffect(agents.saveProfile(parseSaveAgentProfile(body), sidebarLayout, memberSender(member))),
-    );
+    const input = parseSaveAgentProfile(body);
+    if (input.agentId !== undefined) requireAgentLevel(context, input.agentId, "manage");
+    return json(200, await runCauseEffect(agents.saveProfile(input, sidebarLayout, memberSender(member))));
   }
   if (method === "GET" && url.pathname === TEAM_API_ROUTES.messages.search) {
     const query = url.searchParams.get("q") ?? "";
@@ -179,8 +188,9 @@ export async function routeAgents(
     const cursor = url.searchParams.get("cursor") ?? undefined;
     return json(
       200,
-      searchPageWithinFrame(
-        (limit) => agents.searchConversationMessages(query, agentId, cursor, limit),
+      await searchPageWithinFrame(
+        (limit, budget) =>
+          agents.searchConversationMessages(query, agentId, cursor, limit, false, hiddenAgentIds, budget),
         pageLimit(url),
       ),
     );
@@ -202,8 +212,8 @@ export async function routeAgents(
   }
   if (method === "POST" && url.pathname === TEAM_API_ROUTES.sidebarLayout.actions) {
     const action = parseSidebarLayoutAction(await readJson(request));
-    if ("agentId" in action) requireVisible(action.agentId);
-    if ("beforeAgentId" in action) requireVisible(action.beforeAgentId);
+    for (const agentId of sidebarActionAgentIds(action)) requireVisible(agentId);
+    if ("agentId" in action && action.agentId !== undefined) requireAgentLevel(context, action.agentId, "chat");
     const layout = await runCauseEffect(sidebarLayout.mutate(action, agents.sidebarChatIds()));
     return json(200, layout);
   }
@@ -225,8 +235,17 @@ export async function routeAgents(
     const listed = await runCauseEffect(visibleModels.picker(models));
     return json(
       200,
-      listed.map(({ listing: _listing, ...model }) => model),
+      listed.map(({ listing: _listing, inputs: _inputs, ...model }) => model),
     );
+  }
+  if (method === "POST" && url.pathname === AGENT_MODEL_INPUTS_ROUTES.list) {
+    if (!visibleModels || !capabilities.has(AGENT_MODEL_INPUTS_CAPABILITY))
+      throw new HttpError(400, sourceText("error.team.modelVisibilityUnsupported"));
+    await readJson(request);
+    const listed = await runCauseEffect(visibleModels.picker(await agents.listModels()));
+    return json(200, {
+      models: listed.flatMap(({ provider, id, inputs }) => (inputs ? [{ provider, id, inputs }] : [])),
+    });
   }
   if (method === "GET" && url.pathname === TEAM_API_ROUTES.agents.all) {
     return json(200, agents.listAgents());
@@ -292,6 +311,7 @@ export async function routeAgents(
       }
       await runCauseEffect(sidebarLayout.removeAgent(agentId));
       if (libraryFolders) await runCauseEffect(libraryFolders.removeAgent(agentId));
+      if (dashboard) await runCauseEffect(dashboard.removeAgent(agentId));
       return empty(204);
     }
     if (action === "avatar") {
@@ -392,11 +412,18 @@ export async function routeAgents(
   return "unmatched";
 }
 
+function sidebarActionAgentIds(action: SidebarLayoutAction): string[] {
+  const agentIds = "agentId" in action && action.agentId !== undefined ? [action.agentId] : [];
+  if ("beforeAgentId" in action && action.beforeAgentId !== null) agentIds.push(action.beforeAgentId);
+  return agentIds;
+}
+
 const OWN_ACTIONS = new Set(["conversation/read", "conversation/unread"]);
 const CHAT_ACTIONS = new Set([
   "messages",
   "reactions",
   "interrupt",
+  "retry-turn",
   "failures/acknowledge",
   "queue/edit",
   "queue/cancel",

@@ -46,6 +46,19 @@ try {
   }));
   assert.deepEqual(isolation, { origin: "null", bridge: "undefined", node: "undefined" });
   results.push("Local HTML opens with an opaque origin and no app or Node bridge.");
+  const storage = await frame.locator("body").evaluate(() => {
+    localStorage.removeItem("file-preview-e2e");
+    const cleared = localStorage.length;
+    localStorage.setItem("file-preview-e2e", "saved");
+    sessionStorage.setItem("file-preview-e2e", "2");
+    return {
+      saved: localStorage.getItem("file-preview-e2e"),
+      session: sessionStorage.getItem("file-preview-e2e"),
+      added: localStorage.length - cleared,
+    };
+  });
+  assert.deepEqual(storage, { saved: "saved", session: "2", added: 1 });
+  results.push("A page in the opaque origin can use localStorage and sessionStorage.");
   await panel.getByRole("button", { name: "Show HTML source", exact: true }).click();
   await frameElement.waitFor({ state: "detached" });
   assert.ok((await panel.innerText()).includes("<script>"));
@@ -84,6 +97,6 @@ try {
   await panel.screenshot({ path: resolve(out, "preview.png") });
   await panel.getByRole("button", { name: "Close file preview", exact: true }).click();
 } finally {
-  writeFileSync(resolve(out, "report.json"), `${JSON.stringify({ results, passed: results.length === 4 }, null, 2)}\n`);
+  writeFileSync(resolve(out, "report.json"), `${JSON.stringify({ results, passed: results.length === 5 }, null, 2)}\n`);
   await session.close();
 }

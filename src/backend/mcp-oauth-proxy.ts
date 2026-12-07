@@ -253,11 +253,10 @@ export class McpOAuthProxy {
         renewed: upstream.renewed,
         signInActive: !ended,
       });
-      const message = ended
-        ? sourceText("error.backend.mcpOAuthSignInNeeded")
-        : upstream.renewed
-          ? sourceText("error.backend.mcpOAuthRequestRefused")
-          : sourceText("error.backend.mcpOAuthRenewalFailed");
+      const message =
+        ended || !upstream.renewed
+          ? sourceText("error.backend.mcpOAuthSignInNeeded")
+          : sourceText("error.backend.mcpOAuthRequestRefused");
       return refuseRequests(response, method, body, message);
     }
     const refused = upstream.status === 400 && method === "POST" ? notificationMethods(body) : null;
@@ -475,7 +474,7 @@ function upstreamFetch(
   });
 }
 
-function notConnected(error: unknown): boolean {
+export function notConnected(error: unknown): boolean {
   for (let current = error, depth = 0; current instanceof Error && depth < 4; current = current.cause, depth += 1) {
     if (isDynamicRecord(current)) {
       const { code, syscall } = current;

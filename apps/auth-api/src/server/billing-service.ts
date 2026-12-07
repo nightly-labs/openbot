@@ -8,7 +8,11 @@ import {
   BILLING_SUBSCRIPTION_STATUSES,
   type BillingCurrency,
   type BillingInterval,
+  type BillingPlanChangePreview,
+  type BillingPlanChangeRequest,
   type BillingPlanId,
+  type BillingPlanMoveRequest,
+  type BillingPlanOption,
   type BillingPortalRequest,
   type BillingServerPlan,
   type BillingState,
@@ -57,6 +61,7 @@ import {
   type PlanChangeDirection,
   type PlanEndReason,
 } from "./account-analytics";
+import type { BillingWalletCopy } from "./billing-copy";
 import { subscriptionPaysForOwnerSql } from "./billing-entitlement";
 import {
   BillingError,
@@ -66,6 +71,7 @@ import {
   stripeFailure,
   stripeRequest,
 } from "./billing-errors";
+import { isBillingHistoryLifecycleAction } from "./billing-history";
 import type { BillingOss } from "./billing-oss";
 import {
   type BillingPurchase,
@@ -82,7 +88,15 @@ import {
   paymentReversal,
   withoutTax,
 } from "./billing-sales";
-import { billingDetailsOf, checkoutCountryMismatch, checkoutTax, setCustomerBillingDetails } from "./billing-tax";
+import {
+  applyStripeVatCheck,
+  billingDetailsOf,
+  type CheckoutTax,
+  checkoutCountryMismatch,
+  checkoutTax,
+  setCustomerBillingDetails,
+  stripeVatCheckOf,
+} from "./billing-tax";
 import { CreditGrants } from "./credit-grants";
 import { CreditService, isCreditCheckoutEvent, isCreditInvoiceEvent } from "./credit-service";
 import type { HostedFailure } from "./hosted-server-service";
@@ -95,6 +109,7 @@ import {
 } from "./license-service";
 import { Referrals } from "./referrals";
 import type { RemoteFailure } from "./remote-control-plane";
+import type { ServerWalletCache } from "./server-wallet-cache";
 import type { StripeTransportError } from "./stripe-client";
 import {
   EARLY_START_METADATA,
@@ -104,8 +119,10 @@ import {
   StripeClient,
   type StripeEvent,
   type StripeFetch,
+  type StripePlanItem,
   type StripePrice,
   StripeRequestError,
+  type StripeSchedulePhaseItem,
   type StripeSubscription,
   subscriptionAmount,
   subscriptionCustomerId,
@@ -113,6 +130,7 @@ import {
   subscriptionLicenseItem,
   subscriptionPaymentMethodId,
   subscriptionPeriodEnd,
+  subscriptionScheduleId,
   subscriptionServerItem,
   subscriptionStartedAt,
   subscriptionStorageItem,
@@ -133,10 +151,22 @@ const CATALOG_TTL_MS = 5 * 60_000;
 const catalogCache = new Map<string, { expiresAt: number; prices: ReadonlyMap<string, StripePrice> }>();
 const NO_PRICES: ReadonlyMap<string, StripePrice> = new Map();
 const STORAGE_PURCHASE_WINDOW_MS = 60_000;
+const PLAN_QUOTE_MAX_AGE_SECONDS = 30 * 60;
 
 export { BillingError } from "./billing-errors";
 
 export type BillingReturnTarget = "desktop" | "web";
+
+export const POOL_PRODUCT_OF_PLAN: Record<BillingPlanId, string> = {
+  starter: "VPS01",
+  standard: "VPS02",
+  pro: "VPS03",
+};
+const POOL_PRODUCT_OF_PLAN_SQL = `CASE hs.plan ${Object.entries(POOL_PRODUCT_OF_PLAN)
+  .map(([plan, product]) => `WHEN '${plan}' THEN '${product}'`)
+  .join(" ")} END`;
+const PLAN_MOVE_PENDING_SQL = `hs.desired_state = 'running' AND hs.observed_state = 'running'
+  AND hs.move_started_at IS NULL AND hs.deletion_scheduled_at IS NULL AND o.product < ${POOL_PRODUCT_OF_PLAN_SQL}`;
 
 export const BILLING_UNAVAILABLE_STATE: BillingState = { available: false, hasCustomer: false, servers: [] };
 
@@ -153,6 +183,20 @@ interface ServerPlanRow {
   cancel_at_period_end: number;
   on_operator_host: number;
   storage_tier: number;
+  scheduled_plan: string | null;
+  hosted: number;
+  move_pending: number | null;
+  move_requested: number | null;
+}
+
+interface PlanChangeTarget {
+  subscription: StripeSubscription;
+  current: BillingPlanId;
+  target: BillingPlanId;
+  kind: BillingPlanChangePreview["kind"];
+  items: StripePlanItem[];
+  nextAmount: number | null;
+  periodEnd: number | null;
 }
 
 export interface SubscriptionSync {
@@ -168,6 +212,10 @@ export interface SubscriptionSync {
 
 export interface BillingServiceOptions {
   database: D1Database;
+  billing: D1Database;
+  billingReads?: D1Database | null;
+  walletCopy?: BillingWalletCopy | null;
+  serverWallets?: ServerWalletCache | null;
   secretKey: string;
   webhookSecret: string | null;
   licenseTrialEnd?: number | null;
@@ -283,9 +331,11 @@ export class BillingService {
   readonly #countryRequired: boolean;
   readonly license: LicenseService;
   readonly credits: CreditService;
+  readonly #billing: D1Database;
 
   constructor(options: BillingServiceOptions) {
     const database = options.database;
+    this.#billing = options.billing;
     const stripe = new StripeClient(options.secretKey, options.fetch);
     this.#secretKey = options.secretKey;
     this.#webhookSecret = options.webhookSecret;
@@ -317,9 +367,13 @@ export class BillingService {
     });
     this.credits = new CreditService({
       database,
+      billing: options.billing,
+      billingReads: options.billingReads ?? null,
+      walletCopy: options.walletCopy ?? null,
+      serverWallets: options.serverWallets ?? null,
       stripe,
       secretKey: options.secretKey,
-      countryRequired: this.#countryRequired,
+      checkoutTax: (customerId) => this.#checkoutTax(customerId).pipe(Effect.provide(this.#layer)),
       now,
       ensureCustomer: (user) => this.ensureCustomer(user),
       analytics: this.#analytics,
@@ -330,7 +384,7 @@ export class BillingService {
       stripe,
       secretKey: options.secretKey,
       trialEnd: options.licenseTrialEnd ?? null,
-      countryRequired: this.#countryRequired,
+      checkoutTax: (customerId) => this.#checkoutTax(customerId).pipe(Effect.provide(this.#layer)),
       now,
       ensureCustomer: (user) => this.ensureCustomer(user),
       referralCoupon: (userId) => this.#referral.couponFor(userId),
@@ -450,14 +504,34 @@ export class BillingService {
         request,
         dependencies.now(),
       );
-      for (const text of saved.vatChanges) {
-        console.warn(`billing: ${text}`);
-        this.#onVatMismatch?.(text);
-      }
+      this.#alertVat(saved.vatChanges);
       return saved.details;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
+
+  #alertVat(texts: readonly string[]): void {
+    for (const text of texts) {
+      console.warn(`billing: ${text}`);
+      this.#onVatMismatch?.(text);
+    }
+  }
+
+  readonly #checkoutTax = Effect.fn("BillingService.checkoutTax")(function* (
+    this: BillingService,
+    customerId: string,
+  ): Effect.fn.Return<CheckoutTax | null, BillingError | BillingOperationError, BillingDependencies> {
+    const dependencies = yield* BillingDependencies;
+    const result = yield* checkoutTax(
+      dependencies.stripe,
+      this.#vies,
+      customerId,
+      this.#countryRequired,
+      dependencies.now(),
+    );
+    this.#alertVat(result.vatChanges);
+    return result.tax;
+  }).bind(this);
 
   readonly createCheckout = Effect.fn("BillingService.createCheckout")(
     function* (
@@ -476,7 +550,7 @@ export class BillingService {
       if (order) yield* this.license.assertCanOrder(request.user.id, order.users);
       yield* this.license.assertCurrency(request.user.id, request.currency);
       const customerId = yield* this.ensureCustomer(request.user);
-      const tax = yield* checkoutTax(dependencies.stripe, customerId, this.#countryRequired);
+      const tax = yield* this.#checkoutTax(customerId);
       const referralCouponId = yield* this.#referral.couponFor(request.user.id);
       const returnUrl = checkoutReturnUrl(request.origin, request.target, request.serverId);
       const returnToken = this.#sales ? crypto.randomUUID() : null;
@@ -596,7 +670,7 @@ export class BillingService {
       const dependencies = yield* BillingDependencies;
       yield* this.license.assertCurrency(request.user.id, request.plan.currency);
       const customerId = yield* this.ensureCustomer(request.user);
-      const tax = yield* checkoutTax(dependencies.stripe, customerId, this.#countryRequired);
+      const tax = yield* this.#checkoutTax(customerId);
       const returnUrl = customServerReturnUrl(request.origin, request.target);
       const session = yield* this.#stripeCall(() =>
         dependencies.stripe.createCheckoutSession({
@@ -869,10 +943,13 @@ export class BillingService {
                 `SELECT s.stripe_subscription_id, s.server_id, h.name AS server_name, s.plan, s.interval, s.currency,
                   s.amount, s.status, s.current_period_end, s.cancel_at_period_end,
                   hs.operator_host IS NOT NULL AS on_operator_host,
-                  COALESCE(hs.storage_tier, 0) AS storage_tier
+                  COALESCE(hs.storage_tier, 0) AS storage_tier, s.scheduled_plan,
+                  hs.server_id IS NOT NULL AND hs.desired_state <> 'deleted' AS hosted,
+                  ${PLAN_MOVE_PENDING_SQL} AS move_pending, hs.move_requested_at IS NOT NULL AS move_requested
            FROM billing_subscriptions s
            LEFT JOIN remote_hosts h ON h.host_id = s.server_id AND ${subscriptionPaysForOwnerSql("s", "h.owner_user_id")}
            LEFT JOIN hosted_servers hs ON hs.server_id = s.server_id AND hs.owner_user_id = s.user_id
+           LEFT JOIN operator_hosts o ON o.host_id = hs.operator_host AND o.removed_at IS NULL
            WHERE s.user_id = ? AND s.status IN ${OPEN_STATUSES_SQL}
            ORDER BY h.name IS NULL, h.name COLLATE NOCASE, s.updated_at DESC`,
               )
@@ -882,7 +959,9 @@ export class BillingService {
         ],
         { concurrency: "unbounded" },
       );
-      const prices = rows.results.some((row) => canBuyStorage(row) && storageTierOf(row.storage_tier) < 2)
+      const prices = rows.results.some(
+        (row) => canChangePlan(row) || (canBuyStorage(row) && storageTierOf(row.storage_tier) < 2),
+      )
         ? yield* this.#prices().pipe(Effect.catch(() => Effect.succeed(NO_PRICES)))
         : NO_PRICES;
       const servers = rows.results.flatMap((row) => {
@@ -1006,6 +1085,218 @@ export class BillingService {
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
 
+  readonly previewPlanChange = Effect.fn("BillingService.previewPlanChange")(
+    function* (
+      this: BillingService,
+      userId: string,
+      request: BillingPlanChangeRequest,
+    ): Effect.fn.Return<BillingPlanChangePreview, BillingError | BillingOperationError, BillingDependencies> {
+      const dependencies = yield* BillingDependencies;
+      const change = yield* this.#planChangeTarget(userId, request);
+      const base = { plan: change.target, nextAmount: change.nextAmount, periodEnd: change.periodEnd };
+      if (change.kind !== "upgrade") return { kind: change.kind, ...base };
+      const prorationDate = Math.floor(dependencies.now() / 1_000);
+      const invoice = yield* this.#stripeCall(() =>
+        dependencies.stripe.previewPlanItems({
+          subscriptionId: change.subscription.id,
+          items: change.items,
+          prorationDate,
+        }),
+      );
+      const credit = -invoice.lines.data
+        .filter((line) => line.parent?.subscription_item_details?.proration === true && line.amount < 0)
+        .reduce((sum, line) => sum + line.amount, 0);
+      const subtotal = invoice.total_excluding_tax ?? invoice.total;
+      const charge = subtotal + credit;
+      const tax = invoice.total - subtotal;
+      if (![charge, credit, tax, invoice.amount_due].every(isBillingAmount)) return yield* planChangeUnavailable();
+      return { kind: "upgrade", ...base, charge, credit, tax, amountDue: invoice.amount_due, prorationDate };
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly changePlan = Effect.fn("BillingService.changePlan")(
+    function* (
+      this: BillingService,
+      userId: string,
+      request: BillingPlanChangeRequest,
+    ): Effect.fn.Return<BillingState, BillingError | BillingOperationError, BillingDependencies> {
+      const dependencies = yield* BillingDependencies;
+      const change = yield* this.#planChangeTarget(userId, request);
+      const subscription = change.subscription;
+      const scheduleId = subscriptionScheduleId(subscription);
+      const releaseSchedule = () =>
+        scheduleId ? this.#stripeCall(() => dependencies.stripe.releaseSchedule(scheduleId)) : Effect.void;
+      if (change.kind !== "upgrade") yield* releaseSchedule();
+      if (change.kind === "keep") {
+        yield* this.#setScheduledPlan(subscription.id, null);
+        return yield* this.getState(userId);
+      }
+      if (change.kind === "downgrade") {
+        const next = new Map(change.items.map((item) => [item.id, item.priceId]));
+        const phaseItems = (replace: boolean): StripeSchedulePhaseItem[] =>
+          subscription.items.data.map((item) => ({
+            priceId: (replace ? next.get(item.id) : undefined) ?? item.price.id,
+            quantity: item.quantity ?? 1,
+            discountIds: (item.discounts ?? []).map((discount) =>
+              typeof discount === "string" ? discount : discount.id,
+            ),
+          }));
+        yield* this.#stripeCall(() =>
+          dependencies.stripe.scheduleNextItems(
+            { subscription, current: phaseItems(false), next: phaseItems(true) },
+            `openbot-plan-schedule-${subscription.id}-${change.target}-${crypto.randomUUID()}`,
+          ),
+        );
+        yield* this.#setScheduledPlan(subscription.id, change.target);
+        return yield* this.getState(userId);
+      }
+      const now = Math.floor(dependencies.now() / 1_000);
+      const prorationDate = request.prorationDate;
+      if (prorationDate === undefined || prorationDate > now || now - prorationDate > PLAN_QUOTE_MAX_AGE_SECONDS) {
+        return yield* new BillingError(409, "plan_change_quote_expired", sourceText("error.billing.planQuoteExpired"));
+      }
+      const serverPriceId = change.items[0]?.priceId;
+      yield* stripeRequest(() =>
+        dependencies.stripe.setPlanItems(
+          { subscriptionId: subscription.id, items: change.items, prorationDate },
+          `openbot-plan-${subscription.id}-${change.current}-${change.target}-${prorationDate}-${crypto.randomUUID()}`,
+        ),
+      ).pipe(
+        Effect.catch((error) =>
+          Effect.gen(function* () {
+            if (!(error instanceof StripeRequestError)) {
+              const after = yield* stripeRequest(() => dependencies.stripe.getSubscription(subscription.id)).pipe(
+                Effect.mapError(stripeFailure),
+              );
+              if (subscriptionServerItem(after)?.price.id === serverPriceId) return after;
+            }
+            return yield* Effect.fail(
+              error instanceof StripeRequestError && error.status === 402
+                ? new BillingError(402, "plan_change_payment_failed", sourceText("error.billing.planPaymentFailed"))
+                : stripeFailure(error),
+            );
+          }),
+        ),
+      );
+      yield* releaseSchedule();
+      yield* this.#setScheduledPlan(subscription.id, null);
+      yield* this.#syncSubscription(subscription.id);
+      return yield* this.getState(userId);
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly requestPlanMove = Effect.fn("BillingService.requestPlanMove")(
+    function* (
+      this: BillingService,
+      userId: string,
+      request: BillingPlanMoveRequest,
+    ): Effect.fn.Return<BillingState, BillingError | BillingOperationError, BillingDependencies> {
+      const dependencies = yield* BillingDependencies;
+      const requested = yield* billingCall(() =>
+        dependencies.database
+          .prepare(
+            `UPDATE hosted_servers SET move_requested_at = COALESCE(move_requested_at, ?)
+           WHERE server_id = (
+             SELECT hs.server_id FROM billing_subscriptions s
+             JOIN hosted_servers hs ON hs.server_id = s.server_id AND hs.owner_user_id = s.user_id
+             JOIN operator_hosts o ON o.host_id = hs.operator_host AND o.removed_at IS NULL
+             WHERE s.stripe_subscription_id = ? AND s.user_id = ? AND s.status = 'active' AND ${PLAN_MOVE_PENDING_SQL})`,
+          )
+          .bind(dependencies.now(), request.subscriptionId, userId)
+          .run(),
+      );
+      if (requested.meta.changes !== 1) return yield* planChangeUnavailable();
+      return yield* this.getState(userId);
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly #planChangeTarget = Effect.fn("BillingService.planChangeTarget")(function* (
+    this: BillingService,
+    userId: string,
+    request: BillingPlanChangeRequest,
+  ): Effect.fn.Return<PlanChangeTarget, BillingError | BillingOperationError, BillingDependencies> {
+    const dependencies = yield* BillingDependencies;
+    const customerId = yield* this.#customerId(userId);
+    if (!customerId) return yield* planChangeUnavailable();
+    const owned = yield* billingCall(() =>
+      dependencies.database
+        .prepare(
+          `SELECT s.server_id FROM billing_subscriptions s
+         JOIN hosted_servers hs ON hs.server_id = s.server_id AND hs.owner_user_id = s.user_id
+         WHERE s.stripe_subscription_id = ? AND s.user_id = ? AND s.stripe_customer_id = ?
+           AND s.status = 'active' AND s.cancel_at_period_end = 0 AND hs.desired_state <> 'deleted'`,
+        )
+        .bind(request.subscriptionId, userId, customerId)
+        .first<{ server_id: string }>(),
+    );
+    if (!owned) return yield* planChangeUnavailable();
+    const subscription = yield* this.#stripeCall(() => dependencies.stripe.getSubscription(request.subscriptionId));
+    const serverItem = subscriptionServerItem(subscription);
+    const key = serverItem ? planLookupKey(serverItem.price) : null;
+    const currency = subscription.currency.toLowerCase();
+    if (
+      !serverItem ||
+      !key ||
+      !isBillingCurrency(currency) ||
+      subscription.status !== "active" ||
+      subscription.cancel_at_period_end ||
+      typeof subscription.cancel_at === "number" ||
+      subscriptionCustomerId(subscription) !== customerId ||
+      subscription.metadata[BILLING_METADATA.serverId] !== owned.server_id
+    ) {
+      return yield* planChangeUnavailable();
+    }
+    const prices = yield* this.#prices();
+    const storageItem = subscriptionStorageItem(subscription);
+    const tier = subscriptionStorageTier(subscription);
+    const serverPrice = prices.get(billingLookupKey(request.plan, key.interval));
+    const storagePrice = tier === 0 ? null : prices.get(storageTierLookupKey(request.plan, tier, key.interval));
+    if (!serverPrice || !priceHasCurrency(serverPrice, currency)) return yield* planChangeUnavailable();
+    if (storageItem && (!storagePrice || !priceHasCurrency(storagePrice, currency)))
+      return yield* planChangeUnavailable();
+    const items: StripePlanItem[] = [{ id: serverItem.id, priceId: serverPrice.id }];
+    if (storageItem && storagePrice) items.push({ id: storageItem.id, priceId: storagePrice.id });
+    const serverAmount = priceAmount(serverPrice, currency);
+    const storageAmount = storagePrice ? priceAmount(storagePrice, currency) : 0;
+    const rank = (plan: BillingPlanId) => BILLING_PLAN_IDS.indexOf(plan);
+    const kind: BillingPlanChangePreview["kind"] =
+      request.plan === key.plan ? "keep" : rank(request.plan) > rank(key.plan) ? "upgrade" : "downgrade";
+    return {
+      subscription,
+      current: key.plan,
+      target: request.plan,
+      kind,
+      items,
+      nextAmount:
+        kind === "keep"
+          ? subscriptionAmount(subscription)
+          : serverAmount !== null && storageAmount !== null
+            ? serverAmount + storageAmount
+            : null,
+      periodEnd: subscriptionPeriodEnd(subscription),
+    };
+  });
+
+  readonly #setScheduledPlan = Effect.fn("BillingService.setScheduledPlan")(function* (
+    this: BillingService,
+    subscriptionId: string,
+    plan: BillingPlanId | null,
+  ): Effect.fn.Return<void, BillingError | BillingOperationError, BillingDependencies> {
+    const dependencies = yield* BillingDependencies;
+    yield* billingCall(() =>
+      dependencies.database
+        .prepare(
+          `UPDATE billing_subscriptions SET scheduled_plan = ?, updated_at = MAX(updated_at, ?)
+         WHERE stripe_subscription_id = ?`,
+        )
+        .bind(plan, dependencies.now(), subscriptionId)
+        .run(),
+    );
+  });
+
   readonly handleWebhook = Effect.fn("BillingService.handleWebhook")(
     function* (
       this: BillingService,
@@ -1033,6 +1324,13 @@ export class BillingService {
       );
       if (seen) return;
       yield* this.credits.webhook(event);
+      const vatCheck = stripeVatCheckOf(event);
+      if (vatCheck) {
+        this.#alertVat(
+          yield* applyStripeVatCheck(dependencies.stripe, vatCheck.customerId, vatCheck.vatId, vatCheck.status, now),
+        );
+        return yield* this.#recordEvent(event, now);
+      }
       if (isCreditCheckoutEvent(event)) return yield* this.#recordEvent(event, now);
       if (isCreditInvoiceEvent(event)) {
         if (this.#oss) yield* this.#oss.record(event);
@@ -1086,10 +1384,7 @@ export class BillingService {
       yield* this.#recordEvent(event, now);
       if (!this.#sales) yield* this.#trackEvent(event, synced?.kind === "custom_server" ? null : synced);
       const mismatch = event.type === "checkout.session.completed" ? checkoutCountryMismatch(event.data.object) : null;
-      if (mismatch) {
-        console.warn(`billing: ${mismatch}`);
-        this.#onVatMismatch?.(mismatch);
-      }
+      if (mismatch) this.#alertVat([mismatch]);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -1173,6 +1468,7 @@ export class BillingService {
       const granted = yield* Effect.exit(
         new CreditGrants({
           database: dependencies.database,
+          billing: this.#billing,
           now: dependencies.now,
           analytics: dependencies.analytics,
         }).issue(subscription.id),
@@ -1235,6 +1531,16 @@ export class BillingService {
         )
         .run(),
     );
+    yield* billingCall(() =>
+      dependencies.database
+        .prepare(
+          `UPDATE billing_subscriptions SET scheduled_plan = NULL
+         WHERE stripe_subscription_id = ? AND scheduled_plan IS NOT NULL AND updated_at <= ?
+           AND (? = 0 OR scheduled_plan = plan)`,
+        )
+        .bind(subscription.id, readAt, subscriptionScheduleId(subscription) ? 1 : 0)
+        .run(),
+    );
     const synced: SyncedSubscription = {
       kind: "plan",
       userId: ownerId,
@@ -1273,6 +1579,26 @@ export class BillingService {
         !others.some((row) => isOneOf(BILLING_SUBSCRIPTION_STATUSES, row.status) && isOpenBillingStatus(row.status))
       : undefined;
     if (action) this.#trackChange(action, previous, current, reactivated);
+    if (action && this.#sales && isBillingHistoryLifecycleAction(action))
+      yield* this.#sales
+        .lifecycle({
+          subscriptionId: subscription.id,
+          userId: ownerId,
+          action,
+          product: "server",
+          plan: key.plan,
+          interval: key.interval,
+          currency,
+          amount,
+          status: subscription.status,
+          periodEnd: subscriptionPeriodEnd(subscription),
+          cancelAtPeriodEnd,
+          direction: action === "plan_changed" ? planChangeDirection(previous, current) : null,
+          ...(reactivated === undefined ? {} : { reactivated }),
+          ...(action === "plan_ended" ? { endReason: planEndReason(previous) } : {}),
+          changedAt: readAt,
+        })
+        .pipe(Effect.catch(() => Effect.sync(() => console.warn("billing: billing history change was not saved"))));
     const event = purchaseEvent(action);
     if (event) {
       yield* reportPurchase(
@@ -1551,6 +1877,26 @@ function planLookupKey(price: {
   );
 }
 
+function canChangePlan(row: ServerPlanRow): boolean {
+  return row.hosted === 1 && row.status === "active" && row.cancel_at_period_end !== 1;
+}
+
+function planOptions(
+  row: ServerPlanRow & { interval: BillingInterval; currency: BillingCurrency },
+  tier: BillingStorageTier,
+  prices: ReadonlyMap<string, StripePrice>,
+): BillingPlanOption[] {
+  return BILLING_PLAN_IDS.flatMap((plan): BillingPlanOption[] => {
+    const price = prices.get(billingLookupKey(plan, row.interval));
+    if (!price || !priceHasCurrency(price, row.currency)) return [];
+    const base = priceAmount(price, row.currency);
+    const addOn =
+      tier === 0 ? 0 : priceAmount(prices.get(storageTierLookupKey(plan, tier, row.interval)), row.currency);
+    const total = base !== null && addOn !== null ? base + addOn : null;
+    return [{ plan, amount: isBillingAmount(total) ? total : null }];
+  });
+}
+
 function canBuyStorage(row: ServerPlanRow): boolean {
   return row.on_operator_host === 1 && row.status === "active" && row.cancel_at_period_end !== 1;
 }
@@ -1581,6 +1927,13 @@ function serverPlan(row: ServerPlanRow, prices: ReadonlyMap<string, StripePrice>
     ...(canBuyStorage(row)
       ? { storageUpgrades: storageUpgrades(row.plan, row.interval, row.currency, storageTier, row.amount, prices) }
       : {}),
+    ...(canChangePlan(row)
+      ? { planOptions: planOptions({ ...row, interval: row.interval, currency: row.currency }, storageTier, prices) }
+      : {}),
+    ...(isOneOf(BILLING_PLAN_IDS, row.scheduled_plan) && row.scheduled_plan !== row.plan
+      ? { scheduledPlan: row.scheduled_plan }
+      : {}),
+    ...(row.move_pending === 1 ? { move: row.move_requested === 1 ? "requested" : "pending" } : {}),
   };
 }
 
@@ -1613,6 +1966,10 @@ function priceAmount(price: StripePrice | undefined, currency: BillingCurrency):
 
 function storageUnavailable(): BillingError {
   return new BillingError(409, "storage_unavailable", sourceText("error.billing.storageUnavailable"));
+}
+
+function planChangeUnavailable(): BillingError {
+  return new BillingError(409, "plan_change_unavailable", sourceText("error.billing.planChangeUnavailable"));
 }
 
 function plansUnavailable(): BillingError {

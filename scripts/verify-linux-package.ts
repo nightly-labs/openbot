@@ -67,6 +67,7 @@ await Promise.all([
   access(executablePath),
   access(resolve(resourcesPath, "app.asar.unpacked/node_modules/effect/package.json")),
   access(resolve(resourcesPath, "app.asar.unpacked/node_modules/effect/dist/index.js")),
+  access(resolve(resourcesPath, `app.asar.unpacked/node_modules/@lydell/node-pty-linux-${architecture}/pty.node`)),
   access(asarPath),
   access(resolve(resourcesPath, "managed-skills")),
   access(resolve(resourcesPath, "licenses/Electron-LICENSE")),
@@ -78,8 +79,8 @@ await Promise.all([
   access(resolve(voiceRuntimePath, "silero_vad_v5.onnx")),
   access(voiceHostPath),
   access(speechHostPath),
-  ...["packages.txt", "optional-packages.txt", "openbot-hosted.apparmor", ...HOSTED_UNITS].map((file) =>
-    access(resolve(resourcesPath, "hosting", file)),
+  ...["packages.txt", "optional-packages.txt", "openbot-hosted.apparmor", "openbot-oomd.conf", ...HOSTED_UNITS].map(
+    (file) => access(resolve(resourcesPath, "hosting", file)),
   ),
   ...HOSTED_SCRIPTS.map((file) => access(resolve(resourcesPath, "hosting", file), constants.X_OK)),
   access(resolve(resourcesPath, "hosting/openbot-desktop"), constants.X_OK),
@@ -112,6 +113,10 @@ await Promise.all(
     "voice/bark-3.0-plus-int8",
     "voice/whisper-turbo-int8",
     "voice/cohere-transcribe-14-lang-int8",
+    "voice/parakeet-ultra-int8",
+    "voice/qwen3-asr-0.6b-int8-2026-03-25",
+    "voice/sense-voice-small-int8-2024-07-17",
+    "voice/zipformer-thai-2024-06-20",
     "voice/supertonic-3-int8",
     "voice/runtime/encoder.int8.onnx",
     "voice/runtime/turbo-encoder.int8.onnx",
@@ -317,6 +322,8 @@ async function verifyLaunch(executable: string): Promise<void> {
 function launchEnvironment(userDataPath: string): NodeJS.ProcessEnv {
   return {
     ...process.env,
+    XDG_DATA_HOME: join(userDataPath, "xdg-data"),
+    XDG_CONFIG_HOME: join(userDataPath, "xdg-config"),
     CODEX_HOME: join(userDataPath, "codex-home"),
     CLAUDE_CONFIG_DIR: join(userDataPath, "claude-home"),
     OPENBOT_CODEX_PATH: join(userDataPath, "missing-codex"),

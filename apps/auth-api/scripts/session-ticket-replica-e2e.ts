@@ -5,7 +5,8 @@ import { join, resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { ACCOUNT_BOOKMARK_HEADER } from "@openbot/contracts/account-bookmark";
 import { plugin } from "bun";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
+import { issueAccessToken } from "../src/server/access-tokens";
 import { sqliteD1 } from "./sqlite-d1";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -21,6 +22,7 @@ let accountToken = TOKEN;
 let accountCount = 0;
 const SESSION = "remote-session-1";
 const CLIENT_KEY = "client-public-key-0001";
+const ACCESS_TOKEN_SECRET = "session-ticket-replica-e2e-access-secret";
 const WRITE_SQL = /^\s*(INSERT|UPDATE|DELETE|REPLACE)\b/iu;
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
@@ -32,6 +34,7 @@ type Instance = "primary" | "replica";
 interface Query {
   instance: Instance;
   write: boolean;
+  change: boolean;
   sql: string;
 }
 
@@ -92,7 +95,12 @@ function statement(
   const execute = async <T>(call: (prepared: D1PreparedStatement) => Promise<T>): Promise<T> => {
     const write = WRITE_SQL.test(sql);
     const instance = pick(write);
-    world.queries.push({ instance, write, sql: sql.trim().replace(/\s+/gu, " ").slice(0, 60) });
+    world.queries.push({
+      instance,
+      write,
+      change: sql.includes("auth_session_changes"),
+      sql: sql.trim().replace(/\s+/gu, " ").slice(0, 60),
+    });
     const result = await call(
       sqliteD1(instance === "primary" ? world.primary : world.replica)
         .prepare(sql)
@@ -165,6 +173,7 @@ const env = {
   SITE_REPORT_RATE_LIMITER: limiter,
   GITHUB_TOKEN_RATE_LIMITER: limiter,
   AUTH_EXPOSE_DEVELOPMENT_CODE: "true",
+  SITE_REPORT_HASH_SECRET: ACCESS_TOKEN_SECRET,
   REMOTE_SIGNAL_URL: "wss://signal.openbot.test",
   REMOTE_TICKET_KEY_ID: "ticket-1",
   REMOTE_TICKET_PRIVATE_JWK: JSON.stringify({
@@ -199,6 +208,13 @@ const v2Ticket: LoadedRoute = await import(join(SRC, "routes/v2/remote/sessions/
 const browser: LoadedRoute = await import(join(SRC, "routes/api/browser/$.ts"));
 const me: LoadedRoute = await import(join(SRC, "routes/v1/me.ts"));
 const { createWorkerHandler } = await import(join(SRC, "server/worker-handler.ts"));
+
+async function accessToken(session: { sessionId: string; userId: string }, issuedAt = NOW): Promise<string> {
+  const issued = await Effect.runPromise(
+    issueAccessToken(ACCESS_TOKEN_SECRET, { ...session, expiresAt: NOW + DAY_MS }, issuedAt),
+  );
+  return issued.accessToken;
+}
 
 function handlerOf(route: LoadedRoute, method: string): Handler {
   const handler = route.Route.options.server.handlers[method];
@@ -261,7 +277,7 @@ async function send(path: string, init: RequestInit): Promise<Outcome> {
   const response = await app.fetch(new Request(new URL(path, API), init), env);
   const body = Schema.decodeUnknownSync(Schema.fromJsonString(Body))(await response.text());
   const user = body.user ?? { id: body.id ?? null, name: body.name ?? null };
-  const accountQueries = world.queries.filter((query) => !query.sql.includes("auth_session_change"));
+  const accountQueries = world.queries.filter((query) => !query.change);
   return {
     status: response.status,
     code: body.error?.code ?? null,
@@ -281,7 +297,12 @@ async function send(path: string, init: RequestInit): Promise<Outcome> {
 
 type Client = "v2" | "browser";
 
-function ticketRequest(client: Client, token: string | null, body: unknown = { clientPublicKey: CLIENT_KEY }) {
+function ticketRequest(
+  client: Client,
+  token: string | null,
+  body: unknown = { clientPublicKey: CLIENT_KEY },
+  bookmark: string | null = null,
+) {
   const path =
     client === "v2" ? `/v2/remote/sessions/${SESSION}/ticket` : `/api/browser/v2/remote/sessions/${SESSION}/ticket`;
   const headers: Record<string, string> =
@@ -293,6 +314,7 @@ function ticketRequest(client: Client, token: string | null, body: unknown = { c
           "X-OpenBot-Browser": "1",
           ...(token ? { Cookie: `__Host-openbot-web=${token}` } : {}),
         };
+  if (bookmark) headers[ACCOUNT_BOOKMARK_HEADER] = bookmark;
   return send(path, { method: "POST", headers, body: JSON.stringify(body) });
 }
 
@@ -352,6 +374,7 @@ const REVOKE_AUTH = "UPDATE auth_sessions SET revoked_at = 1 WHERE id = 'auth-1'
 const EXPIRE_AUTH = "UPDATE auth_sessions SET expires_at = 1 WHERE id = 'auth-1'";
 const REVOKE_MEMBERSHIP = "UPDATE remote_memberships SET status = 'revoked' WHERE membership_id = 'membership-1'";
 const END_SESSION = "UPDATE remote_sessions SET ended_at = 1 WHERE session_id = ?";
+const EXPIRE_SESSION = "UPDATE remote_sessions SET expires_at = 1 WHERE session_id = ?";
 
 interface TicketCase {
   name: string;
@@ -360,13 +383,14 @@ interface TicketCase {
   token?: string | null;
   body?: unknown;
   setup?: (current: World) => void;
+  bookmark?: (current: World) => string;
 }
 
 const TICKET_CASES: TicketCase[] = [
   { name: "valid session" },
   {
-    name: "valid session with an hourly activity write",
-    seed: { lastUsedAt: NOW - 2 * HOUR_MS },
+    name: "valid session with a 6 hour activity write",
+    seed: { lastUsedAt: NOW - 7 * HOUR_MS },
     accountSessionPerClient: true,
   },
   { name: "no token", token: null },
@@ -380,6 +404,7 @@ const TICKET_CASES: TicketCase[] = [
     setup: (current) => current.both("DELETE FROM remote_sessions WHERE session_id = ?", SESSION),
   },
   { name: "ended remote session", setup: (current) => current.both(END_SESSION, SESSION) },
+  { name: "expired remote session", setup: (current) => current.both(EXPIRE_SESSION, SESSION) },
   { name: "session of an older client with no account binding", seed: { boundTo: null } },
   { name: "session that another account session started", seed: { boundTo: OTHER_TOKEN } },
   {
@@ -398,10 +423,6 @@ const TICKET_CASES: TicketCase[] = [
     setup: (current) => current.replicaOnly(REVOKE_MEMBERSHIP),
   },
   {
-    name: "stale replica still shows an ended session",
-    setup: (current) => current.replicaOnly(END_SESSION, SESSION),
-  },
-  {
     name: "stale replica does not show the account session revocation",
     setup: (current) => current.primaryOnly(REVOKE_AUTH),
   },
@@ -413,17 +434,50 @@ const TICKET_CASES: TicketCase[] = [
     name: "stale replica does not show the end of the session",
     setup: (current) => current.primaryOnly(END_SESSION, SESSION),
   },
+  {
+    name: "client bookmark of a session start that the replica does not have",
+    setup: (current) => {
+      current.replicaOnly("DELETE FROM remote_sessions WHERE session_id = ?", SESSION);
+      current.primaryVersion += 1;
+    },
+    bookmark: (current) => bookmarkAt(current.primaryVersion),
+  },
+  {
+    name: "client bookmark that the replica has",
+    bookmark: (current) => bookmarkAt(current.replicaVersion),
+  },
+  {
+    name: "client bookmark of the account session revocation",
+    setup: (current) => current.primaryOnly(REVOKE_AUTH),
+    bookmark: (current) => bookmarkAt(current.primaryVersion),
+  },
+  {
+    name: "client bookmark of the end of the session",
+    setup: (current) => current.primaryOnly(END_SESSION, SESSION),
+    bookmark: (current) => bookmarkAt(current.primaryVersion),
+  },
+  {
+    name: "client bookmark from before the account session revocation",
+    setup: (current) => current.primaryOnly(REVOKE_AUTH),
+    bookmark: () => bookmarkAt(1),
+  },
+  {
+    name: "revoked account session with a client bookmark",
+    setup: (current) => current.both(REVOKE_AUTH),
+    bookmark: (current) => bookmarkAt(current.replicaVersion),
+  },
 ];
 
 const LAG_CASES = new Set([
   "stale replica does not show the account session revocation",
+  "client bookmark from before the account session revocation",
   "stale replica does not show the membership revocation",
   "stale replica does not show the end of the session",
 ]);
 
 const EXPECTED: Record<string, Record<Client, [number, string | null]>> = {
   "valid session": { v2: [200, null], browser: [200, null] },
-  "valid session with an hourly activity write": { v2: [200, null], browser: [200, null] },
+  "valid session with a 6 hour activity write": { v2: [200, null], browser: [200, null] },
   "no token": { v2: [401, "unauthorized"], browser: [401, "sign_in_required"] },
   "unknown token": { v2: [401, "unauthorized"], browser: [401, "sign_in_required"] },
   "missing client public key": { v2: [400, "invalid_remote_request"], browser: [400, "invalid_browser_request"] },
@@ -432,15 +486,27 @@ const EXPECTED: Record<string, Record<Client, [number, string | null]>> = {
   "revoked membership": { v2: [403, "session_inactive"], browser: [403, "session_inactive"] },
   "missing remote session": { v2: [403, "session_inactive"], browser: [403, "session_inactive"] },
   "ended remote session": { v2: [403, "session_inactive"], browser: [403, "session_inactive"] },
+  "expired remote session": { v2: [403, "session_inactive"], browser: [403, "session_inactive"] },
   "session of an older client with no account binding": { v2: [200, null], browser: [403, "session_inactive"] },
   "session that another account session started": { v2: [200, null], browser: [403, "session_inactive"] },
   "just-created account session missing on the replica": { v2: [200, null], browser: [200, null] },
   "just-created remote session missing on the replica": { v2: [200, null], browser: [200, null] },
   "stale replica still shows a revoked membership that is active again": { v2: [200, null], browser: [200, null] },
-  "stale replica still shows an ended session": { v2: [200, null], browser: [200, null] },
   "stale replica does not show the account session revocation": { v2: [200, null], browser: [200, null] },
   "stale replica does not show the membership revocation": { v2: [200, null], browser: [200, null] },
   "stale replica does not show the end of the session": { v2: [200, null], browser: [200, null] },
+  "client bookmark of a session start that the replica does not have": { v2: [200, null], browser: [200, null] },
+  "client bookmark that the replica has": { v2: [200, null], browser: [200, null] },
+  "client bookmark of the account session revocation": {
+    v2: [401, "unauthorized"],
+    browser: [401, "sign_in_required"],
+  },
+  "client bookmark of the end of the session": { v2: [403, "session_inactive"], browser: [403, "session_inactive"] },
+  "client bookmark from before the account session revocation": { v2: [200, null], browser: [200, null] },
+  "revoked account session with a client bookmark": {
+    v2: [401, "unauthorized"],
+    browser: [401, "sign_in_required"],
+  },
 };
 
 function expectedClaims(claims: TicketClaims | null): boolean {
@@ -469,6 +535,7 @@ async function ticketCases() {
         client,
         entry.token === undefined ? accountToken : entry.token,
         entry.body ?? { clientPublicKey: CLIENT_KEY },
+        entry.bookmark?.(world) ?? null,
       );
       const key = `${client} ticket: ${entry.name}`;
       results[key] = outcome;
@@ -489,9 +556,9 @@ async function ticketCases() {
       valid?.queries.replicaReads === 1 && valid.queries.primaryReads === 0 && valid.queries.primaryWrites === 0,
       valid?.queries,
     );
-    const activity = results[`${client} ticket: valid session with an hourly activity write`];
+    const activity = results[`${client} ticket: valid session with a 6 hour activity write`];
     check(
-      `${client} ticket: the hourly activity write still goes to the primary`,
+      `${client} ticket: the 6 hour activity write still goes to the primary`,
       activity?.queries.primaryWrites === 1,
       activity?.queries,
     );
@@ -499,9 +566,9 @@ async function ticketCases() {
       "just-created account session missing on the replica",
       "just-created remote session missing on the replica",
       "stale replica still shows a revoked membership that is active again",
-      "stale replica still shows an ended session",
       "revoked membership",
-      "ended remote session",
+      "revoked account session",
+      "revoked account session with a client bookmark",
     ]) {
       const outcome = results[`${client} ticket: ${name}`];
       check(
@@ -510,7 +577,106 @@ async function ticketCases() {
         outcome?.queries,
       );
     }
+    for (const name of ["ended remote session", "expired remote session", "client bookmark that the replica has"]) {
+      const outcome = results[`${client} ticket: ${name}`];
+      check(
+        `${client} ticket: ${name} makes one replica query and no primary read`,
+        outcome?.queries.replicaReads === 1 && outcome.queries.primaryReads === 0,
+        outcome?.queries,
+      );
+    }
+    for (const name of [
+      "client bookmark of a session start that the replica does not have",
+      "client bookmark of the end of the session",
+    ]) {
+      const outcome = results[`${client} ticket: ${name}`];
+      check(
+        `${client} ticket: ${name} reads at the bookmark one time only`,
+        outcome !== undefined && outcome.queries.replicaReads + outcome.queries.primaryReads === 1,
+        outcome?.queries,
+      );
+    }
   }
+}
+
+async function accessTokenCases() {
+  accountToken = TOKEN;
+  const own = await accessToken({ sessionId: "auth-1", userId: "user" });
+  const cases: { name: string; token: string; setup?: (current: World) => void; expected: [number, string | null] }[] =
+    [
+      { name: "valid access token", token: own, expected: [200, null] },
+      {
+        name: "access token with a 6 hour activity write",
+        token: own,
+        setup: (current) => current.both("UPDATE auth_sessions SET last_used_at = ? WHERE id = 'auth-1'", NOW - DAY_MS),
+        expected: [200, null],
+      },
+      {
+        name: "access token of a just-created account session missing on the replica",
+        token: own,
+        setup: (current) => current.replicaOnly("DELETE FROM auth_sessions WHERE id = 'auth-1'"),
+        expected: [200, null],
+      },
+      {
+        name: "access token of a revoked account session",
+        token: own,
+        setup: (current) => current.both(REVOKE_AUTH),
+        expected: [401, "unauthorized"],
+      },
+      {
+        name: "access token of an expired account session",
+        token: own,
+        setup: (current) => current.both(EXPIRE_AUTH),
+        expected: [401, "unauthorized"],
+      },
+      {
+        name: "access token with the user of a different account",
+        token: await accessToken({ sessionId: "auth-1", userId: "owner" }),
+        expected: [401, "unauthorized"],
+      },
+      {
+        name: "expired access token",
+        token: await accessToken({ sessionId: "auth-1", userId: "user" }, NOW - DAY_MS),
+        expected: [401, "access_token_expired"],
+      },
+      {
+        name: "changed access token",
+        token: `${own.slice(0, -2)}${own.endsWith("A") ? "BB" : "AA"}`,
+        expected: [401, "unauthorized"],
+      },
+    ];
+  for (const entry of cases) {
+    world = seededWorld();
+    entry.setup?.(world);
+    const outcome = await ticketRequest("v2", entry.token);
+    const key = `v2 ticket: ${entry.name}`;
+    results[key] = outcome;
+    check(
+      `${key} gives ${entry.expected.join(" ")}`,
+      outcome.status === entry.expected[0] &&
+        outcome.code === entry.expected[1] &&
+        (outcome.status !== 200 || expectedClaims(outcome.claims)),
+      outcome,
+    );
+  }
+  const valid = results["v2 ticket: valid access token"];
+  check(
+    "v2 ticket: a valid access token makes one replica query and no primary query",
+    valid?.queries.replicaReads === 1 && valid.queries.primaryReads === 0 && valid.queries.primaryWrites === 0,
+    valid?.queries,
+  );
+  const activity = results["v2 ticket: access token with a 6 hour activity write"];
+  check(
+    "v2 ticket: an access token keeps the 6 hour activity write of its account session",
+    activity?.queries.primaryWrites === 1,
+    activity?.queries,
+  );
+  const lag = results["v2 ticket: access token of a just-created account session missing on the replica"];
+  check(
+    "v2 ticket: an access token reads the primary once when the replica lags",
+    lag?.queries.replicaReads === 1 && lag.queries.primaryReads === 1,
+    lag?.queries,
+  );
 }
 
 function freshAccountWorld(): World {
@@ -601,6 +767,7 @@ async function sessionCases() {
 
 try {
   await ticketCases();
+  await accessTokenCases();
   await sessionCases();
 } catch (error) {
   check("scenario", false, { error: error instanceof Error ? (error.stack ?? error.message) : String(error) });

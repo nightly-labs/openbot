@@ -39,6 +39,7 @@ import type {
   AgentTasksSnapshot,
   AgentTemplatePreview,
   AgentTemplatePublication,
+  AgentVoiceEntry,
   AnswerWhatsAppRequestInput,
   ApplyAgentImportInput,
   ApplyInstanceTransferInput,
@@ -61,6 +62,7 @@ import type {
   ChannelFolderList,
   ClearableStorageCategory,
   ClearBrowserDataInput,
+  CodexLiveVoice,
   ConnectorMessagingPlatform,
   ConversationFileSearchPage,
   ConversationSearchPage,
@@ -74,6 +76,8 @@ import type {
   ForeignProviderId,
   GitHubConnectorRepositories,
   HostAddMessagingOrchestratorInput,
+  HostAgentLimit,
+  HostAgentLimitInput,
   HostAgentMemoryLimit,
   HostAnalytics,
   HostAnalyticsInput,
@@ -93,6 +97,7 @@ import type {
   HostTimezoneSettings,
   HostTurnLimits,
   HostTurnLimitsInput,
+  HostUpdateEarlyAccess,
   HostUpdateSettingsChange,
   HostUpdateStatus,
   HostVoiceModel,
@@ -115,6 +120,7 @@ import type {
   MediaApprovalCreditsUpdate,
   MessagingOverview,
   MessagingWorkspaceInput,
+  NotificationRules,
   OnePasswordConnectorStatus,
   PasswordManagerConnectInput,
   PasswordManagerId,
@@ -124,12 +130,14 @@ import type {
   QueueSnapshot,
   RemoteAgentImportResult,
   RemoteInstanceTransferResult,
+  RemoveNotificationExceptionInput,
   RemoveWhatsAppSenderInput,
   RenameWorkflowInput,
   ResetAgentSessionSettingInput,
   RespondToApprovalInput,
   RespondToBrowserSecretInput,
   RespondToPromptInput,
+  RetryTurnInput,
   Routine,
   RoutineCalendar,
   RoutineCalendarInput,
@@ -152,7 +160,10 @@ import type {
   SetMcpAccessInput,
   SetMessagePinnedInput,
   SetMessagingEnabledInput,
+  SetNotificationDefaultsInput,
+  SetNotificationExceptionInput,
   SetRoutineResultDestinationInput,
+  SetWhatsAppGroupEveryMessageInput,
   SetWhatsAppOwnNumberInput,
   SetWhatsAppSenderReadOnlyInput,
   SetWhatsAppStatusReactionsInput,
@@ -219,9 +230,11 @@ import type {
   WebhookSecret,
 } from "@openbot/contracts/ipc-events";
 import type { AgentUsageLimits } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
+import type { AttentionQueueSnapshot } from "@openbot/contracts/team-protocol/attention-queue-v1";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import type { LiveVoiceSessionResponse, LiveVoiceStartRequest } from "@openbot/contracts/team-protocol/live-voice-v1";
 import type { QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
+import type { RoutineCheckScriptEntry } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
 import type { RemoteConnectionFailure, RemoteRecoveryStatus, RemoteTeamDirectoryClient } from "@openbot/team-client";
 import type { PlanLimits } from "@openbot/team-client/plan-limits";
 import type { RemoteDownloadWatch, RemoteFileUpload, RemoteLargeDownload } from "@openbot/team-client/remote-peer";
@@ -379,6 +392,7 @@ export interface MobileWorkspaceContextValue {
   setMessageReaction: (agentId: string, serverId: string, messageId: string, emoji: string | null) => Promise<void>;
   deleteMessage: (serverId: string, target: MessageDeleteTarget) => Promise<void>;
   interruptTurn: (agentId: string, turnId: string, serverId?: string) => Promise<void>;
+  retryTurn: (serverId: string, input: RetryTurnInput) => Promise<void>;
   channelStore: MobileChannelStore;
   syncCollections: WorkspaceSyncCollections;
   servers: MobileServer[];
@@ -399,6 +413,8 @@ export interface MobileWorkspaceContextValue {
   toggleChannelPin: (channelId: string, serverId: string) => ToggleAgentPinResult;
   setChatPins: (serverId: string, items: readonly SidebarPin[]) => boolean;
   readChatPins: (serverId: string) => SidebarPin[];
+  folderPinsByServer: Readonly<Record<string, readonly SidebarPin[]>>;
+  toggleChatFolderPin: (serverId: string, pin: SidebarPin) => ToggleAgentPinResult;
   pinnedWorkflowIds: Readonly<Record<string, readonly string[]>>;
   toggleWorkflowPin: (workflowId: string, serverId: string) => ToggleAgentPinResult;
   reconcileWorkflowPins: (serverId: string, workflowIds: readonly string[]) => void;
@@ -428,6 +444,14 @@ export interface MobileWorkspaceContextValue {
     level: ServerNotificationLevel | null,
     serverId: string,
   ) => Promise<AgentNotificationLevelsSnapshot>;
+  canSetNotificationRules: (serverId: string) => boolean;
+  loadNotificationRules: (serverId: string) => Promise<NotificationRules>;
+  setNotificationDefaults: (input: SetNotificationDefaultsInput, serverId: string) => Promise<NotificationRules>;
+  setNotificationException: (input: SetNotificationExceptionInput, serverId: string) => Promise<NotificationRules>;
+  removeNotificationException: (
+    input: RemoveNotificationExceptionInput,
+    serverId: string,
+  ) => Promise<NotificationRules>;
   updateServerIdentity: (
     serverId: string,
     input: { serverName?: string; logo?: AvatarImageInput | null },
@@ -450,6 +474,9 @@ export interface MobileWorkspaceContextValue {
   canManageServerTurnLimits: (serverId: string) => boolean;
   loadServerTurnLimits: (serverId: string) => Promise<HostTurnLimits>;
   setServerTurnLimits: (input: HostTurnLimitsInput, serverId: string) => Promise<HostTurnLimits>;
+  canManageServerAgentLimit: (serverId: string) => boolean;
+  loadServerAgentLimit: (serverId: string) => Promise<HostAgentLimit>;
+  setServerAgentLimit: (input: HostAgentLimitInput, serverId: string) => Promise<HostAgentLimit>;
   canManageServerVoiceModel: (serverId: string) => boolean;
   canManageServerSignalHome: (serverId: string) => boolean;
   servesServerSignalHome: (serverId: string) => boolean;
@@ -466,6 +493,11 @@ export interface MobileWorkspaceContextValue {
     update: MediaApprovalCreditsUpdate,
     serverId: string,
   ) => Promise<MediaApprovalCreditsSetting>;
+  canChooseCreditAsks: (serverId: string) => boolean;
+  canRetryTurn: (serverId: string) => boolean;
+  canRetryTurnOnModel: (serverId: string) => boolean;
+  loadCreditAsksMuted: (serverId: string) => Promise<CreditAsksMuted>;
+  setCreditAsksMuted: (muted: boolean, serverId: string) => Promise<CreditAsksMuted>;
   canManageMemoryReview: (serverId: string) => boolean;
   loadMemoryReview: (serverId: string) => Promise<HostMemoryReview>;
   setMemoryReview: (interval: number, serverId: string) => Promise<HostMemoryReview>;
@@ -477,6 +509,7 @@ export interface MobileWorkspaceContextValue {
   setBrowsingMemory: (enabled: boolean, serverId: string) => Promise<HostBrowsingMemory>;
   canManageRemoteChatContent: (serverId: string) => boolean;
   servesRemoteChatContent: (serverId: string) => boolean;
+  predatesRemoteChatContent: (serverId: string) => boolean;
   loadRemoteChatContent: (serverId: string) => Promise<HostRemoteChatContent>;
   setRemoteChatContent: (enabled: boolean, serverId: string) => Promise<HostRemoteChatContent>;
   canManageServerPersonality: (serverId: string) => boolean;
@@ -577,8 +610,10 @@ export interface MobileWorkspaceContextValue {
   setWhatsAppWorkingMessage: (input: SetWhatsAppWorkingMessageInput, serverId: string) => Promise<void>;
   setWhatsAppStatusReactions: (input: SetWhatsAppStatusReactionsInput, serverId: string) => Promise<void>;
   setWhatsAppSenderReadOnly: (input: SetWhatsAppSenderReadOnlyInput, serverId: string) => Promise<void>;
+  setWhatsAppGroupEveryMessage: (input: SetWhatsAppGroupEveryMessageInput, serverId: string) => Promise<void>;
   serverUpdateAccess: (serverId: string) => ServerUpdateAccess | null;
   canReadServerRelease: (serverId: string) => boolean;
+  canSetServerEarlyAccess: (serverId: string) => boolean;
   loadServerUpdate: (serverId: string, access: ServerUpdateAccess) => Promise<HostUpdateStatus>;
   checkServerUpdate: (serverId: string, access: ServerUpdateAccess) => Promise<HostUpdateStatus>;
   startServerUpdate: (
@@ -588,6 +623,8 @@ export interface MobileWorkspaceContextValue {
   ) => Promise<HostUpdateStatus>;
   cancelServerUpdate: (serverId: string) => Promise<HostUpdateStatus>;
   setServerUpdateSettings: (settings: HostUpdateSettingsChange, serverId: string) => Promise<HostUpdateStatus>;
+  loadServerEarlyAccess: (serverId: string) => Promise<HostUpdateEarlyAccess>;
+  setServerEarlyAccess: (earlyAccess: boolean, serverId: string) => Promise<HostUpdateEarlyAccess>;
   loadServerRelease: (serverId: string) => Promise<HostReleaseStatus>;
   checkServerRelease: (serverId: string) => Promise<HostReleaseStatus>;
   canViewHostedSites: (serverId: string) => boolean;
@@ -629,6 +666,9 @@ export interface MobileWorkspaceContextValue {
   canManageMissedRuns: (serverId: string) => boolean;
   canUseOnceRoutines: (serverId: string) => boolean;
   canManageRoutineResults: (serverId: string) => boolean;
+  canManageRoutineCheckScripts: (serverId: string) => boolean;
+  loadRoutineCheckScripts: (agentId: string, serverId: string) => Promise<RoutineCheckScriptEntry[]>;
+  removeRoutineCheckScript: (agentId: string, routineId: string, serverId: string) => Promise<void>;
   canGiveWebhookSecretToAgent: (serverId: string) => boolean;
   loadRoutineResultOptions: (serverId: string) => Promise<RoutineResultConnectionOption[]>;
   loadRoutineResultDestination: (
@@ -726,6 +766,7 @@ export interface MobileWorkspaceContextValue {
   resetAgentSessionSetting: (input: ResetAgentSessionSettingInput, serverId: string) => Promise<AgentSessionSettings>;
   canManageAgentFolders: (serverId: string) => boolean;
   canNestSidebarFolders: (serverId: string) => boolean;
+  canPinChatsInFolders: (serverId: string) => boolean;
   loadAgentFolders: (agentId: string, serverId: string) => Promise<AgentFolderList>;
   addAgentFolder: (input: AddAgentFolderInput, serverId: string) => Promise<AgentFolderChange>;
   removeAgentFolder: (input: AgentFolderInput, serverId: string) => Promise<AgentFolderChange>;
@@ -739,6 +780,9 @@ export interface MobileWorkspaceContextValue {
   browseChannelFolders: (channelId: string, path: string | null, serverId: string) => Promise<AgentFolderBrowse>;
   startNewChat: (agentId: string, serverId: string) => Promise<void>;
   canUseLiveVoice: (serverId: string) => boolean;
+  canUseAgentVoices: (serverId: string) => boolean;
+  loadAgentVoices: (serverId: string) => Promise<AgentVoiceEntry[]>;
+  setAgentLiveVoice: (agentId: string, live: CodexLiveVoice | null, serverId: string) => Promise<AgentVoiceEntry[]>;
   startLiveVoice: (input: LiveVoiceStartRequest, serverId: string) => Promise<LiveVoiceSessionResponse>;
   stopLiveVoice: (sessionId: string, serverId: string) => Promise<void>;
   canCompactContext: (serverId: string) => boolean;
@@ -762,6 +806,7 @@ export interface MobileWorkspaceContextValue {
   canSearchFiles: (serverId: string) => boolean;
   searchFiles: (query: string, serverId: string, cursor?: string) => Promise<ConversationFileSearchPage>;
   canUseTasks: (serverId: string) => boolean;
+  canUseAttentionQueue: (serverId: string) => boolean;
   canRunQueuedMessageAsTask: (serverId: string) => boolean;
   canEditThreads: (serverId: string) => boolean;
   canReadThreads: (serverId: string) => boolean;
@@ -804,6 +849,7 @@ export interface MobileWorkspaceContextValue {
   runWorkflowGitHubLastEvent: (input: WorkflowTriggerInput, serverId: string) => Promise<WorkflowRunDetail>;
   keepWorkflowPicture: (draftId: string, serverId: string) => Promise<{ fileId: string }>;
   loadAgentTasks: (agentId: string, serverId: string) => Promise<AgentTasksSnapshot>;
+  loadAttentionQueue: (serverId: string) => Promise<AttentionQueueSnapshot>;
   loadAgentTaskConversation: (input: AgentTaskInput, serverId: string) => Promise<ConversationSnapshot>;
   startAgentTask: (
     input: { agentId: string; text: string; attachmentDraftIds?: string[]; clientMessageId: string },
@@ -851,7 +897,14 @@ export interface MobileWorkspaceContextValue {
     tapped?: boolean,
     wanted?: () => boolean,
   ) => Promise<RemoteFileUpload>;
+  hasAttachmentCopies: (serverId: string) => boolean;
+  downloadAttachmentCopy: (
+    serverId: string,
+    attachmentId: string,
+    wanted?: () => boolean,
+  ) => Promise<RemoteFileUpload | null>;
   prioritizeAttachmentDownload: (serverId: string, attachmentId: string) => void;
+  whenServerBack: (serverId: string, stop: Error) => Promise<void>;
   downloadMessageFile: (serverId: string, file: MessageFileTarget) => Promise<RemoteFileUpload>;
   discardAttachment: (agentId: string, attachmentId: string, serverId?: string) => Promise<void>;
   hidesAgentsOnServer: (serverId: string) => boolean;
@@ -873,6 +926,10 @@ interface McpSignInRelay {
   cancel: (flowId: string) => Promise<void>;
 }
 
+interface CreditAsksMuted {
+  muted: boolean;
+}
+
 export type MobileWorkspaceCapabilityCheck =
   | "browserViewSupport"
   | "canEditQueue"
@@ -882,6 +939,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canDeleteMessages"
   | "canMarkUnreadFrom"
   | "canUseLiveVoice"
+  | "canUseAgentVoices"
   | "attachmentSupport"
   | "canStartNewChat"
   | "canCompactContext"
@@ -890,6 +948,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canInstallAgentTemplate"
   | "canSearchFiles"
   | "canUseTasks"
+  | "canUseAttentionQueue"
   | "canRunQueuedMessageAsTask"
   | "canEditThreads"
   | "canReadThreads"
@@ -907,7 +966,8 @@ export type MobileWorkspaceCapabilityCheck =
   | "canReadServerStorage"
   | "canOrganizeLibrary"
   | "canControlComputer"
-  | "canSetAgentNotificationLevel";
+  | "canSetAgentNotificationLevel"
+  | "canSetNotificationRules";
 
 type ServerCheckKey =
   | Exclude<MobileWorkspaceCapabilityCheck, "browserViewSupport">
@@ -919,17 +979,22 @@ type ServerCheckKey =
   | "canRestartServerItself"
   | "canManageServerTimezone"
   | "canManageServerTurnLimits"
+  | "canManageServerAgentLimit"
   | "canManageServerVoiceModel"
   | "canManageServerSignalHome"
   | "servesServerSignalHome"
   | "canReadMachineMetrics"
   | "canManageAgentMemoryLimit"
   | "canManageMediaApprovalCredits"
+  | "canChooseCreditAsks"
+  | "canRetryTurn"
+  | "canRetryTurnOnModel"
   | "canManageMemoryReview"
   | "canManageSkillLearning"
   | "canManageBrowsingMemory"
   | "canManageRemoteChatContent"
   | "servesRemoteChatContent"
+  | "predatesRemoteChatContent"
   | "canManageServerPersonality"
   | "servesServerPersonality"
   | "canManageServerRoles"
@@ -951,6 +1016,7 @@ type ServerCheckKey =
   | "canManageBrowserProxies"
   | "serverUpdateAccess"
   | "canReadServerRelease"
+  | "canSetServerEarlyAccess"
   | "canViewHostedSites"
   | "canDeleteHostedSites"
   | "canManageProviders"
@@ -966,12 +1032,14 @@ type ServerCheckKey =
   | "canManageMissedRuns"
   | "canUseOnceRoutines"
   | "canManageRoutineResults"
+  | "canManageRoutineCheckScripts"
   | "canGiveWebhookSecretToAgent"
   | "canManageAgentSkills"
   | "canManageSharedTables"
   | "canManageAgentFolders"
   | "canManageChannelFolders"
   | "canNestSidebarFolders"
+  | "canPinChatsInFolders"
   | "canManageAgentAccess"
   | "canManageAgentHostSettings"
   | "canManageAgentBackupModels"
@@ -1002,6 +1070,7 @@ type MobileWorkspaceStateKey =
   | "hiddenAgents"
   | "pinnedAgentIds"
   | "pinnedChannelIds"
+  | "folderPinsByServer"
   | "pinnedWorkflowIds"
   | "collapsedSectionIds"
   | "hiddenChannelIds"

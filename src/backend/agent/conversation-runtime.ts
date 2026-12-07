@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import {
   type AgentEvent,
@@ -17,7 +16,7 @@ import { withTransaction } from "../database/sqlite-transaction";
 import { MAILBOX_CONVERSATION_MESSAGE_LIMIT } from "../mailbox-store";
 import type { OpenBotDatabase } from "../openbot-database";
 import { perfCount, perfTimed } from "../perf-probe-hooks";
-import { conversationContentSignature } from "./delivery-content";
+import { conversationContentSignature, conversationMessageHash } from "./delivery-content";
 
 interface TransactionScope {
   readonly rollback: (() => void)[];
@@ -347,7 +346,7 @@ export class ConversationRuntime {
     messages.length = kept;
     const previousBytes = cached.bytes;
     cached.bytes = completedCacheBytes(cached.snapshot, digests);
-    cached.signature = conversationContentSignature(cached.snapshot, digests.json);
+    cached.signature = conversationContentSignature(cached.snapshot, digests.hash);
     cached.textSize = textSize(cached.snapshot);
     cached.activeTurnId = cached.snapshot.activeTurnId;
     this.#cachedSnapshotBytes += cached.bytes - previousBytes;
@@ -551,10 +550,11 @@ export class ConversationRuntime {
   ): void {
     if (snapshot.threadId && this.#forgottenExecutionThreads.has(snapshot.threadId)) return;
     this.#dropDeletedMessages(snapshot);
+    if (snapshot.threadId) this.#store.database.keepNewMessagesAfterStored(snapshot.threadId, snapshot.messages);
     sortConversationMessages(snapshot.messages);
     const digests = messageDigests();
     perfCount("conversation.emit");
-    const signature = perfTimed("conversation.signature", () => conversationContentSignature(snapshot, digests.json));
+    const signature = perfTimed("conversation.signature", () => conversationContentSignature(snapshot, digests.hash));
     const unchanged = this.#conversationSignatures.get(snapshot.threadId ?? snapshot.agentId) === signature;
     const turnEnd = isTurnEndEvent(eventType);
     if (unchanged && !turnEnd) {
@@ -835,11 +835,6 @@ export class ConversationRuntime {
     this.#deletedMessageIds.delete(threadId);
   }
 
-  clearLoadedThreads(): void {
-    this.#loadedThreads.clear();
-    this.#unloadedThreads.clear();
-  }
-
   forgetAgent(agentId: string): void {
     for (const [id, snapshot] of this.#executionSnapshots) {
       if (snapshot.agentId !== agentId) continue;
@@ -899,9 +894,10 @@ export class ConversationRuntime {
       restorePreviousState,
       () => {
         if (!published) return;
+        sortConversationMessages(published.messages);
         const digests = messageDigests();
         this.#keepSnapshot(agentId, published, digests);
-        this.publishConversation(published, conversationContentSignature(published, digests.json));
+        this.publishConversation(published, conversationContentSignature(published, digests.hash));
       },
     );
   }
@@ -923,9 +919,10 @@ export class ConversationRuntime {
       undefined,
       () => {
         if (!published) return;
+        sortConversationMessages(published.messages);
         const digests = messageDigests();
         this.#setSnapshot(agentId, published, digests);
-        this.publishConversation(published, conversationContentSignature(published, digests.json));
+        this.publishConversation(published, conversationContentSignature(published, digests.hash));
       },
     );
   }
@@ -980,7 +977,7 @@ function boundedConversationSnapshot(
     bytes: completedBytes,
     usedAt: Date.now(),
     signature:
-      signature !== undefined && bounded === snapshot ? signature : conversationContentSignature(bounded, digests.json),
+      signature !== undefined && bounded === snapshot ? signature : conversationContentSignature(bounded, digests.hash),
     textSize: textSize(bounded),
     activeTurnId: bounded.activeTurnId,
     messageSignatures: new Map(messages.map((message) => [message.id, digests.signature(message)])),
@@ -1092,6 +1089,7 @@ function oldestMessagesToRemove(
 
 interface MessageDigests {
   readonly json: (message: ConversationMessage) => string;
+  readonly hash: (message: ConversationMessage) => string;
   readonly signature: (message: ConversationMessage) => string;
   readonly bytes: (message: ConversationMessage) => number;
   readonly snapshotBytes: (snapshot: ConversationSnapshot, messages: readonly ConversationMessage[]) => number;
@@ -1099,6 +1097,7 @@ interface MessageDigests {
 
 function messageDigests(): MessageDigests {
   const jsons = new Map<ConversationMessage, string>();
+  const hashes = new Map<ConversationMessage, string>();
   const signatures = new Map<ConversationMessage, string>();
   const sizes = new Map<ConversationMessage, number>();
   const json = (message: ConversationMessage): string => {
@@ -1108,6 +1107,14 @@ function messageDigests(): MessageDigests {
       jsons.set(message, text);
     }
     return text;
+  };
+  const hash = (message: ConversationMessage): string => {
+    let digest = hashes.get(message);
+    if (digest === undefined) {
+      digest = conversationMessageHash(json(message));
+      hashes.set(message, digest);
+    }
+    return digest;
   };
   const bytes = (message: ConversationMessage): number => {
     let size = sizes.get(message);
@@ -1119,13 +1126,12 @@ function messageDigests(): MessageDigests {
   };
   return {
     json,
+    hash,
     signature: (message) => {
       let signature = signatures.get(message);
       if (signature === undefined) {
         const stored = withoutQueuePositions(message);
-        signature = createHash("sha256")
-          .update(stored === message ? json(message) : JSON.stringify(stored))
-          .digest("hex");
+        signature = stored === message ? hash(message) : conversationMessageHash(JSON.stringify(stored));
         signatures.set(message, signature);
       }
       return signature;

@@ -11,9 +11,12 @@
     "./remote-directory": "./src/remote-directory.ts",
     "./listed-owner-transfers": "./src/listed-owner-transfers.ts",
     "./account-bookmark": "./src/account-bookmark.ts",
+    "./account-live": "./src/account-live.ts",
+    "./account-live-presence": "./src/account-live-presence.ts",
     "./account-access-token": "./src/account-access-token.ts",
     "./ice-diagnostics": "./src/ice-diagnostics.ts",
     "./remote-peer": "./src/remote-peer.ts",
+    "./remote-path-watch": "./src/remote-path-watch.ts",
     "./remote-recovery": "./src/remote-recovery.ts",
     "./request-id": "./src/request-id.ts",
     "./retry-operation-id": "./src/retry-operation-id.ts",
@@ -28,6 +31,7 @@
     "./routines-once": "./src/routines-once.ts",
     "./runtime-attention": "./src/runtime-attention.ts",
     "./agent-notifications": "./src/agent-notifications.ts",
+    "./notification-rules": "./src/notification-rules.ts",
     "./channel-notifications": "./src/channel-notifications.ts",
     "./webrtc-framing": "./src/webrtc-framing.ts",
     "./workspace-preferences": "./src/workspace-preferences.ts",
@@ -51,7 +55,8 @@
     "./agent-tasks": "./src/agent-tasks.ts",
     "./stored-files": "./src/stored-files.ts",
     "./workflow-decoding": "./src/workflow-decoding.ts",
-    "./crm-decoding": "./src/crm-decoding.ts"
+    "./crm-decoding": "./src/crm-decoding.ts",
+    "./email-decoding": "./src/email-decoding.ts"
   },
   "scripts": {
     "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json"

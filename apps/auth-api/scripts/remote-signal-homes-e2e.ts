@@ -737,6 +737,122 @@ async function aSignalLearnsWhichHostsHaveAnotherHome() {
   check("with no home list, no Signal learns a host", withoutHomes.length === 0, { withoutHomes });
 }
 
+async function aSignalLearnsTheIngressHome() {
+  const database = await migratedDatabase();
+  const withHomes = await Effect.runPromise(plane(database, HOMES).ingressHome(null));
+  check(
+    "the ingress home is the entry Signal as an https origin with no home ID",
+    JSON.stringify(withHomes) === JSON.stringify({ id: null, url: "https://signal.test" }),
+    { withHomes },
+  );
+  const local = await Effect.runPromise(plane(database, "", "ws://127.0.0.1:8081/v1/signal").ingressHome(null));
+  check(
+    "a local ws entry gives an http ingress home",
+    JSON.stringify(local) === JSON.stringify({ id: null, url: "http://127.0.0.1:8081" }),
+    { local },
+  );
+  const none = await Effect.runPromise(plane(database, "", "").ingressHome(null));
+  check("with no entry Signal there is no ingress home", none === null, { none });
+}
+
+function storedIngressHome(database: DatabaseSync, hostId: string): string {
+  const row = database.prepare("SELECT ingress_signal_home FROM remote_hosts WHERE host_id = ?").get(hostId);
+  return row?.ingress_signal_home === null || row?.ingress_signal_home === undefined
+    ? "none"
+    : String(row.ingress_signal_home);
+}
+
+function rowsChanged(database: DatabaseSync): number {
+  return Number(database.prepare("SELECT total_changes() AS changes").get()?.changes ?? 0);
+}
+
+async function ingressTicket(remote: RemoteControlPlane, hostId: string, request: "place" | "entry" | "keep" | null) {
+  const answer = await Effect.runPromise(
+    remote.issueIngressTickets(hostId, machineToken(hostId), new Set(["webhook"] as const), request),
+  );
+  return { signalUrl: answer.signalUrl, signal: await signalClaim(answer.ticket) };
+}
+
+async function ingressAnswer(remote: RemoteControlPlane, hostId: string | null) {
+  return JSON.stringify(await Effect.runPromise(remote.ingressHome(hostId)));
+}
+
+async function anIngressSocketGoesToTheHostHome() {
+  const database = await hostsWithSessions(["host-ingress", "host-no-home"]);
+  const expected = rendezvous("host-ingress");
+  await hostTicket(plane(database, HOMES), "host-ingress", asks());
+  const entryAnswer = JSON.stringify({ id: null, url: "https://signal.test" });
+  const homeAnswer = JSON.stringify({ id: expected, url: `https://signal-${expected}.test` });
+
+  const on = plane(database, HOMES);
+  const before = rowsChanged(database);
+  const placed = await ingressTicket(on, "host-ingress", "place");
+  const firstWrites = rowsChanged(database) - before;
+  check(
+    "a request for the home gets the home of the host ticket, its claim and its URL, and stores it",
+    placed.signal === expected &&
+      placed.signalUrl === HOME_URLS[expected] &&
+      storedIngressHome(database, "host-ingress") === expected &&
+      firstWrites === 1,
+    { placed, firstWrites, stored: storedIngressHome(database, "host-ingress") },
+  );
+  const answer = await ingressAnswer(on, "host-ingress");
+  check("route-wake answers the same home as an https origin with its ID", answer === homeAnswer, { answer });
+  const notHosted = await ingressAnswer(on, null);
+  check("route-wake for a route with no host answers the entry", notHosted === entryAnswer, { notHosted });
+
+  const againBefore = rowsChanged(database);
+  const again = await ingressTicket(on, "host-ingress", "place");
+  const keepBefore = rowsChanged(database);
+  const kept = await ingressTicket(on, "host-ingress", "keep");
+  const keepWrites = rowsChanged(database) - keepBefore;
+  check(
+    "a second request for the same home and a request that keeps the home write no row",
+    again.signal === expected && kept.signal === expected && keepBefore - againBefore === 0 && keepWrites === 0,
+    { again, kept, againWrites: keepBefore - againBefore, keepWrites },
+  );
+
+  await ingressTicket(on, "host-ingress", "place");
+  const atEntry = await ingressTicket(on, "host-ingress", "entry");
+  const entryAfter = await ingressAnswer(on, "host-ingress");
+  check(
+    "a request for the entry gets the entry Signal, removes the stored home, and route-wake answers the entry",
+    atEntry.signal === "none" &&
+      atEntry.signalUrl === ENTRY_URL &&
+      storedIngressHome(database, "host-ingress") === "none" &&
+      entryAfter === entryAnswer,
+    { atEntry, entryAfter },
+  );
+
+  await ingressTicket(on, "host-ingress", "place");
+  const released = await ingressTicket(on, "host-ingress", null);
+  check(
+    "a released desktop that sends no ingress home gets the entry Signal and removes the stored home",
+    released.signal === "none" &&
+      released.signalUrl === ENTRY_URL &&
+      storedIngressHome(database, "host-ingress") === "none",
+    { released },
+  );
+
+  const noHome = await ingressTicket(on, "host-no-home", "place");
+  check(
+    "a host with no Signal home gets the entry Signal for its ingress socket",
+    noHome.signal === "none" &&
+      noHome.signalUrl === ENTRY_URL &&
+      storedIngressHome(database, "host-no-home") === "none",
+    { noHome },
+  );
+
+  await ingressTicket(on, "host-ingress", "place");
+  const retired = plane(database, `${expected === "a" ? "b" : "a"}=${HOME_URLS[expected === "a" ? "b" : "a"]}`);
+  const retiredAnswer = await ingressAnswer(retired, "host-ingress");
+  check(
+    "when the stored ingress home is no longer configured, route-wake answers the entry",
+    retiredAnswer === entryAnswer,
+    { retiredAnswer },
+  );
+}
+
 const scenarios = [
   aHostGetsKeepsAndMovesItsHome,
   noHomesKeepsTheEntrySignal,
@@ -749,6 +865,8 @@ const scenarios = [
   hostsInAListedCountryGetItsHomes,
   invalidCountriesFailClosed,
   aSignalLearnsWhichHostsHaveAnotherHome,
+  aSignalLearnsTheIngressHome,
+  anIngressSocketGoesToTheHostHome,
 ];
 for (const scenario of scenarios) {
   try {

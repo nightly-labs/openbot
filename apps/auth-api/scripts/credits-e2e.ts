@@ -18,6 +18,7 @@ import {
 import { Effect } from "effect";
 import { createAccountAnalytics } from "../src/server/account-analytics";
 import { BillingError, type BillingOperationError } from "../src/server/billing-errors";
+import { creditActivity as readCreditActivity } from "../src/server/credit-activity";
 import { CREDIT_AUDIT_RETENTION_MS, CreditAudit } from "../src/server/credit-audit";
 import {
   CREDIT_CODE_LIMIT_WINDOW_MS,
@@ -285,7 +286,7 @@ function addOwnedServer(database: DatabaseSync, serverId: string) {
   `);
 }
 
-async function harness(welcome: WelcomeStart = "used") {
+async function harness(welcome: WelcomeStart = "used", now?: () => number) {
   const database = migratedDatabase(welcome);
   const stripe = fakeStripe();
   const work: Promise<void>[] = [];
@@ -303,6 +304,7 @@ async function harness(welcome: WelcomeStart = "used") {
       licenseChanged: () => Effect.void,
       schedule: (effect) => work.push(Effect.runPromise(effect)),
       fetch: stripe.fetch,
+      ...(now ? { now } : {}),
     },
   );
   if (!billing) throw new Error("Billing is off.");
@@ -915,7 +917,7 @@ async function walletsAndTransfers() {
       "INSERT INTO credit_audit(audit_id, created_at, event, result, code, user_id) VALUES (?, ?, 'transfer', 'failed', 'old', ?)",
     )
     .run("old-audit", now - CREDIT_AUDIT_RETENTION_MS - 1, OWNER.id);
-  const pruned = await Effect.runPromise(new CreditAudit(sqliteD1(database), () => now).prune());
+  const pruned = await Effect.runPromise(new CreditAudit(sqliteD1(database), sqliteD1(database), () => now).prune());
   check(
     "the credit audit deletes rows older than its retention and keeps the others",
     pruned === 1 && auditCount() === kept,
@@ -927,7 +929,12 @@ async function holdsAndSpending() {
   const { database, credits, deliver, session, state, analytics, creditEvents } = await harness();
   const start = Date.now();
   let clock = start;
-  const spending = new CreditSpending({ database: sqliteD1(database), now: () => clock, analytics });
+  const spending = new CreditSpending({
+    database: sqliteD1(database),
+    billing: sqliteD1(database),
+    now: () => clock,
+    analytics,
+  });
   const run = <A>(effect: Effect.Effect<A, BillingError | BillingOperationError>) => Effect.runPromise(effect);
   const personal = { userId: OWNER.id };
   const server = { serverId: SERVER_ID };
@@ -1342,7 +1349,7 @@ async function holdLimits() {
   const { database, deliver, session, state } = await harness();
   const start = Date.now();
   let clock = start;
-  const spending = new CreditSpending({ database: sqliteD1(database), now: () => clock });
+  const spending = new CreditSpending({ database: sqliteD1(database), billing: sqliteD1(database), now: () => clock });
   const run = <A>(effect: Effect.Effect<A, BillingError | BillingOperationError>) => Effect.runPromise(effect);
   const balance = async () => (await state(OWNER.id)).balance;
   const find = async (jobId: string) => run(spending.find(jobId));
@@ -1375,8 +1382,8 @@ async function holdLimits() {
   clock = start + CREDIT_HOLD_START_GRACE_MS + 60_000;
   const early = await run(spending.sweep(checker));
   check(
-    "a hold whose request went to the processor stays held when no job id came back",
-    early.abandoned === 0 && (await find("job-sent"))?.status === "held" && (await balance()) === 1_800,
+    "a hold whose request went to the processor is freed after its submit lease and the start grace when no job id came back",
+    early.abandoned === 1 && (await find("job-sent"))?.outcome === "abandoned" && (await balance()) === 1_850,
     early,
   );
 
@@ -1391,10 +1398,10 @@ async function holdLimits() {
   check(
     "at the time limit the sweep checks each started job first: a completed job is charged, a running job is freed, and a job that cannot be checked stays held",
     limit.settled === 1 &&
-      limit.expired === 2 &&
+      limit.expired === 1 &&
       done?.status === "charged" &&
       running?.outcome === "expired" &&
-      sent?.outcome === "expired" &&
+      sent?.outcome === "abandoned" &&
       down?.status === "held" &&
       (await balance()) === 1_900,
     { limit, sent, done, running, down },
@@ -1439,8 +1446,8 @@ async function freeMonthlyCredits() {
   const start = Date.now();
   let clock = start;
   const d1 = sqliteD1(database);
-  const grants = new CreditGrants({ database: d1, now: () => clock, analytics });
-  const spending = new CreditSpending({ database: d1, now: () => clock });
+  const grants = new CreditGrants({ database: d1, billing: d1, now: () => clock, analytics });
+  const spending = new CreditSpending({ database: d1, billing: d1, now: () => clock });
   const run = <A>(effect: Effect.Effect<A, BillingError | BillingOperationError>) => Effect.runPromise(effect);
   const teamEnd = start + 20 * DAY_MS;
   const yearEnd = start + 300 * DAY_MS;
@@ -1485,6 +1492,12 @@ async function freeMonthlyCredits() {
     "a Team license with 3 users gives 200 credits for its current month",
     team?.credits === 200 && team.expires_at === teamEnd && team.expires_at - team.starts_at >= 28 * DAY_MS,
     team,
+  );
+  const teamActivity = await run(readCreditActivity(d1, d1, OWNER.id));
+  check(
+    "the activity marks the credits of a license as license credits",
+    teamActivity.entries.some((item) => item.kind === "free" && item.credits === 200 && item.source === "license"),
+    teamActivity.entries,
   );
   check(
     "a yearly Starter license gives 50 credits for the current month of the year, not the whole year",
@@ -1706,7 +1719,12 @@ async function welcomeOncePerInbox() {
 
 async function welcomeCredits() {
   const { database, credits, deliver, session, state, analytics, creditEvents } = await harness("unissued");
-  const spending = new CreditSpending({ database: sqliteD1(database), now: () => Date.now(), analytics });
+  const spending = new CreditSpending({
+    database: sqliteD1(database),
+    billing: sqliteD1(database),
+    now: () => Date.now(),
+    analytics,
+  });
   const run = <A>(effect: Effect.Effect<A, BillingError | BillingOperationError>) => Effect.runPromise(effect);
   const hold = (jobId: string, amount: number, welcome: boolean, wallet: CreditWallet = { userId: OWNER.id }) =>
     spending.hold({ jobId, wallet, actorUserId: OWNER.id, modelId: "image-model", credits: amount, welcome });
@@ -1812,8 +1830,8 @@ async function welcomeCredits() {
 }
 
 async function creditCodes() {
-  const { database, stripe, credits, state, creditEvents } = await harness();
   const now = Date.now();
+  const { database, stripe, credits, state, creditEvents } = await harness("used", () => now);
   const made: string[] = [];
   const addresses: string[] = [];
   const addCode = async (
@@ -2075,7 +2093,9 @@ async function creditCodes() {
   const activity = await Effect.runPromise(credits.activity(OWNER.id));
   check(
     "the activity shows the redeemed credits as free credits from the account",
-    activity.entries.some((item) => item.kind === "free" && item.credits === 500 && item.actor === "you"),
+    activity.entries.some(
+      (item) => item.kind === "free" && item.credits === 500 && item.actor === "you" && item.source === undefined,
+    ),
     activity.entries.filter((item) => item.kind === "free"),
   );
   const ownerState = await state(OWNER.id);

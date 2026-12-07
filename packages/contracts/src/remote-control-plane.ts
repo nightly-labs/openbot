@@ -29,6 +29,14 @@ export function parseIngressTicketRoutes(value: unknown): ReadonlySet<IngressTic
   return wanted;
 }
 
+export const INGRESS_HOME_REQUESTS = ["place", "entry", "keep"] as const;
+
+export type IngressHomeRequest = (typeof INGRESS_HOME_REQUESTS)[number];
+
+export function parseIngressHomeRequest(value: unknown): IngressHomeRequest | null {
+  return INGRESS_HOME_REQUESTS.find((known) => known === value) ?? null;
+}
+
 export interface IngressRouteTicket {
   ticket: string;
   ids: readonly string[] | null;
@@ -78,6 +86,21 @@ export function decodeRemoteSession(value: unknown): RemoteSession {
     hostId: text(record.hostId, "hostId"),
     expiresAt: timestamp(record.expiresAt, "remote session expiration"),
   };
+}
+
+export interface RemoteSessionStart extends RemoteSession {
+  ticket: RemoteSessionTicket | null;
+}
+
+export function decodeRemoteSessionStart(value: unknown): RemoteSessionStart {
+  const session = decodeRemoteSession(value);
+  const sessionTicket = decodeRecord(value, "remote session").sessionTicket;
+  if (sessionTicket === undefined) return { ...session, ticket: null };
+  try {
+    return { ...session, ticket: decodeRemoteSessionTicket(sessionTicket) };
+  } catch {
+    return { ...session, ticket: null };
+  }
 }
 
 export function decodeRemoteSessionTicket(value: unknown): RemoteSessionTicket {

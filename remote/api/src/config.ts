@@ -29,13 +29,18 @@ export interface RemoteApiConfig {
   discord: DiscordBotConfig | null;
   signalId: string | null;
   entry: SignalEntryConfig | null;
+  entryRole: SignalEntryRole;
   stateDirectory: string | null;
   handoffPeerPort: number | null;
   handoffToken: string | null;
   drainSeconds: number;
+  drainIngressPerSecond: number;
   snapshotSeconds: number;
   hostHomeCheckSeconds: number;
+  ingressForwardTestLoopback: boolean;
 }
+
+export type SignalEntryRole = "auto" | "never";
 
 export interface SignalEntryConfig {
   host: string;
@@ -148,6 +153,9 @@ export function readRemoteApiConfig(environment: Record<string, string | undefin
   const ticketJwksUrl = optional(environment.REMOTE_TICKET_JWKS_URL);
   if (!ticketJwks && !ticketJwksUrl)
     throw new Error("REMOTE_TICKET_PUBLIC_KEYS or REMOTE_TICKET_JWKS_URL is required.");
+  const signalId = readSignalId(environment.SIGNAL_ID);
+  const entryRole = readEntryRole(environment.SIGNAL_ENTRY_ROLE);
+  if (entryRole === "never" && !signalId) throw new Error("SIGNAL_ENTRY_ROLE=never needs SIGNAL_ID.");
   return {
     host: environment.REMOTE_SIGNAL_HOST ?? "0.0.0.0",
     port: positiveInteger(environment.REMOTE_SIGNAL_PORT, tlsDisabled ? 8081 : 8443),
@@ -180,14 +188,17 @@ export function readRemoteApiConfig(environment: Record<string, string | undefin
       environment.DISCORD_MESSAGE_CONTENT,
       environment.DISCORD_TEST_API_ORIGIN,
     ),
-    signalId: readSignalId(environment.SIGNAL_ID),
+    signalId,
     entry: readEntryConfig(environment),
+    entryRole,
     stateDirectory: optional(environment.REMOTE_STATE_DIR),
     handoffPeerPort: optionalPort(environment.REMOTE_HANDOFF_PEER_PORT),
     handoffToken: readHandoffToken(environment.REMOTE_HANDOFF_TOKEN, environment.REMOTE_METRICS_TOKEN),
     drainSeconds: positiveInteger(environment.REMOTE_DRAIN_SECONDS, 90),
+    drainIngressPerSecond: positiveInteger(environment.REMOTE_DRAIN_INGRESS_PER_SECOND, 10),
     snapshotSeconds: positiveInteger(environment.REMOTE_STATE_SNAPSHOT_SECONDS, 30),
     hostHomeCheckSeconds: positiveInteger(environment.REMOTE_HOST_HOME_CHECK_SECONDS, 300),
+    ingressForwardTestLoopback: environment.SIGNAL_INGRESS_FORWARD_TEST_LOOPBACK === "true",
   };
 }
 
@@ -217,6 +228,12 @@ function readSignalId(value: string | undefined): string | null {
   const id = optional(value);
   if (id && !/^[a-z0-9-]{1,32}$/u.test(id)) throw new Error("SIGNAL_ID must match ^[a-z0-9-]{1,32}$.");
   return id;
+}
+
+function readEntryRole(value: string | undefined): SignalEntryRole {
+  const role = optional(value) ?? "auto";
+  if (role !== "auto" && role !== "never") throw new Error("SIGNAL_ENTRY_ROLE must be auto or never.");
+  return role;
 }
 
 const IPV4_PATTERN =

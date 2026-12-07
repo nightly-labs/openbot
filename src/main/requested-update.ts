@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
 import type {
+  HostUpdateEarlyAccess,
   HostUpdateSettingsChange,
   HostUpdateStatus,
   ScheduledUpdateRestart,
@@ -11,7 +12,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import type { HostRestartState } from "@openbot/contracts/team-protocol/host-update-v1";
 import { sourceText } from "@openbot/i18n/source";
-import { Effect, Exit, Schema, Scope } from "effect";
+import { Effect, Exit, Result, Schema, Scope } from "effect";
 import { runCauseEffect } from "../backend/effect-boundary";
 import type { PreferenceFileFailure } from "./preference-file";
 import { RemoteWorkflowError, remoteDecode } from "./remote-service-effects";
@@ -39,9 +40,14 @@ interface RequestedUpdateUpdater {
   checkForUpdates(): Effect.Effect<UpdateStatus, UpdateOperationFailure>;
   downloadUpdate(): Effect.Effect<UpdateStatus, UpdateOperationFailure>;
   installUpdate(): Effect.Effect<void, UpdateOperationFailure>;
+  assertUnattendedInstall(): Effect.Effect<void, UpdateOperationFailure>;
+  stageUpdate(): Effect.Effect<void, UpdateOperationFailure>;
   setScheduledRestart(restart: ScheduledUpdateRestart | null): void;
   getAutoDownload(): boolean;
   setAutoDownload(enabled: boolean): Effect.Effect<void>;
+  getEarlyAccess(): boolean;
+  setEarlyAccess(enabled: boolean): Effect.Effect<void>;
+  followsStagedRollout(): boolean;
   on(event: "status", listener: (status: UpdateStatus) => void): unknown;
   off(event: "status", listener: (status: UpdateStatus) => void): unknown;
 }
@@ -53,6 +59,7 @@ export interface RequestedUpdateOptions {
   savePreference: (change: UpdatePreferenceChange) => Effect.Effect<UpdatePreference, PreferenceFileFailure>;
   log: (message: string) => void;
   announce?: (state: HostRestartState, version: string | null) => void;
+  notInstalledVersion?: string | null;
   pollMs?: number;
   graceMs?: number;
   automaticSpreadMs?: number;
@@ -98,6 +105,7 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
   readonly #maximumIdleWait: RequestedUpdateMaximumIdleWait | null;
   #required = false;
   #declinedVersion: string | null = null;
+  readonly #notInstalledVersion: string | null;
   #schedule: Schedule | null = null;
   #timer: ReturnType<typeof setTimeout> | null = null;
   #spreadTimer: ReturnType<typeof setTimeout> | null = null;
@@ -121,6 +129,7 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
     this.#autoInstall = options.preference.autoInstall;
     this.#clientInUse = options.clientInUse ?? null;
     this.#maximumIdleWait = options.maximumIdleWait ?? null;
+    this.#notInstalledVersion = options.notInstalledVersion ?? null;
     this.#pollMs = options.pollMs ?? DEFAULT_POLL_MS;
     this.#graceMs = options.graceMs ?? DEFAULT_GRACE_MS;
     this.#automaticSpreadMs = options.automaticSpreadMs ?? AUTOMATIC_RESTART_SPREAD_MS;
@@ -193,6 +202,19 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
     return this.snapshot();
   }).bind(this);
 
+  earlyAccess(): HostUpdateEarlyAccess {
+    return { earlyAccess: this.#updater.getEarlyAccess(), stagedRollout: this.#updater.followsStagedRollout() };
+  }
+
+  readonly changeEarlyAccess = Effect.fn("RequestedUpdate.changeEarlyAccess")(function* (
+    this: RequestedUpdate,
+    earlyAccess: boolean,
+  ) {
+    yield* remoteDecode(() => this.#assertAllowed());
+    this.emit("preference", yield* this.setPreference({ earlyAccess }));
+    return this.earlyAccess();
+  }).bind(this);
+
   readonly setPreference = Effect.fn("RequestedUpdate.setPreference")(function* (
     this: RequestedUpdate,
     change: UpdatePreferenceChange,
@@ -201,6 +223,7 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
       Effect.mapError(({ cause }) => new RemoteWorkflowError({ cause })),
     );
     yield* this.#updater.setAutoDownload(preference.autoDownload);
+    yield* this.#updater.setEarlyAccess(preference.earlyAccess);
     this.#allowed = preference.allowRemoteUpdates;
     this.#autoInstall = preference.autoInstall;
     if (this.#schedule && !this.#restarting()) {
@@ -275,6 +298,7 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
   ) {
     if (!this.#installsByItself() || status.managedByHost || !status.availableVersion) return;
     if (status.availableVersion === this.#declinedVersion) return;
+    if (status.availableVersion === this.#notInstalledVersion) return;
     if (status.phase === "available")
       yield* Effect.forkIn(this.#updater.downloadUpdate(), this.#workScope, { startImmediately: true });
     else if (status.phase === "ready") {
@@ -311,18 +335,21 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
 
   readonly #attemptEffect = Effect.fn("RequestedUpdate.attempt")(function* (this: RequestedUpdate) {
     const schedule = this.#schedule;
-    if (!schedule || this.#updater.getStatus().phase !== "ready") return;
-    const waitingFor = schedule.mode === "when-idle" ? this.#waitingFor(schedule) : [];
-    const blockers = waitingFor.length > 0 ? this.#blockers(schedule, waitingFor) : [];
-    if (blockers.length > 0) {
-      if (blockers.join() !== schedule.waitingFor.join()) {
-        schedule.waitingFor = blockers;
-        this.#log(`The update restart that ${describe(schedule)} asked for waits for: ${blockers.join(", ")}.`);
-        this.#publish();
-      }
-      this.#scheduleAttempt(this.#pollMs);
+    if (!schedule || this.#updater.getStatus().phase !== "ready" || this.#readyIgnoring(schedule) === null) return;
+    const unattended = yield* Effect.result(this.#updater.assertUnattendedInstall());
+    if (this.#schedule !== schedule || this.#installing) return;
+    if (Result.isFailure(unattended)) {
+      this.#installFailed(schedule, unattended.failure.cause);
       return;
     }
+    const staged = yield* Effect.result(this.#updater.stageUpdate());
+    if (this.#schedule !== schedule || this.#installing) return;
+    if (Result.isFailure(staged)) {
+      this.#installFailed(schedule, staged.failure.cause);
+      return;
+    }
+    const waitingFor = this.#readyIgnoring(schedule);
+    if (waitingFor === null) return;
     if (schedule.waitingSince !== null) {
       const ignored = waitingFor.length > 0 ? ` It ignored: ${waitingFor.join(", ")}.` : "";
       this.#log(
@@ -340,17 +367,7 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
       .installUpdate()
       .pipe(Effect.mapError(({ cause }) => new RemoteWorkflowError({ cause })))
       .pipe(
-        Effect.catch((failure) =>
-          Effect.sync(() => {
-            const error = failure.cause;
-            this.#log(`The requested update restart failed: ${error instanceof Error ? error.message : String(error)}`);
-            if (this.#schedule === schedule) {
-              this.#installError = "install_failed";
-              if (schedule.memberId === null) this.#declinedVersion = this.#updater.getStatus().availableVersion;
-              this.#clear();
-            }
-          }),
-        ),
+        Effect.catch((failure) => Effect.sync(() => this.#installFailed(schedule, failure.cause))),
         Effect.ensuring(
           Effect.sync(() => {
             this.#installing = false;
@@ -358,6 +375,27 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
         ),
       );
   });
+
+  #readyIgnoring(schedule: Schedule): string[] | null {
+    const waitingFor = schedule.mode === "when-idle" ? this.#waitingFor(schedule) : [];
+    const blockers = waitingFor.length > 0 ? this.#blockers(schedule, waitingFor) : [];
+    if (blockers.length === 0) return waitingFor;
+    if (blockers.join() !== schedule.waitingFor.join()) {
+      schedule.waitingFor = blockers;
+      this.#log(`The update restart that ${describe(schedule)} asked for waits for: ${blockers.join(", ")}.`);
+      this.#publish();
+    }
+    this.#scheduleAttempt(this.#pollMs);
+    return null;
+  }
+
+  #installFailed(schedule: Schedule, error: unknown): void {
+    this.#log(`The requested update restart failed: ${error instanceof Error ? error.message : String(error)}`);
+    if (this.#schedule !== schedule) return;
+    this.#installError = "install_failed";
+    if (schedule.memberId === null) this.#declinedVersion = this.#updater.getStatus().availableVersion;
+    this.#clear();
+  }
 
   #waitingFor(schedule: Schedule): string[] {
     const { safeToRestart, reasons } = this.#describeReadiness();
@@ -373,7 +411,7 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
     if (!schedule.pastMaximumWait) {
       schedule.pastMaximumWait = true;
       this.#log(
-        `The update restart that ${describe(schedule)} asked for waited ${secondsSince(schedule.waitingSince)} s. It now waits only for agent work, file transfers, provider operations, the updater and agent setup.`,
+        `The update restart that ${describe(schedule)} asked for waited ${secondsSince(schedule.waitingSince)} s. It now waits only for agent work, file transfers, provider operations and the updater.`,
       );
     }
     return blockersAfterMaximumWait(waitingFor, maximumWait.providerOperationPending());

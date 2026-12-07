@@ -2,7 +2,7 @@ import { Button, Plus, TriangleAlert } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { Show } from "solid-js";
 import { AppLogo, Done } from "./MarketplaceParts";
-import { customServerStatus, type MarketplaceApp, pluginNeedsMac } from "./marketplace-model";
+import { customServerOff, customServerStatus, type MarketplaceApp, pluginNeedsMac } from "./marketplace-model";
 import type { MarketplaceScope } from "./marketplace-view";
 
 export function useInstalls() {
@@ -68,7 +68,9 @@ export function AppAction(props: {
       when={props.app.status !== "connected"}
       fallback={
         <Show when={list()}>
-          <Done>{t(props.app.kind === "custom" ? customServerStatus(props.app) : "marketplace.app.connected")}</Done>
+          <Done off={customServerOff(props.app)}>
+            {t(props.app.kind === "custom" ? customServerStatus(props.app) : "marketplace.app.connected")}
+          </Done>
         </Show>
       }
     >

@@ -40,6 +40,7 @@ import {
   type ComposerSelection,
   editorText,
   editorTextOffset,
+  indentListItems,
   insertLineBreak,
   insertPlainText,
   isEditCommandRunning,
@@ -116,6 +117,7 @@ interface ComposerEditorProps {
   onValueChange: (value: string) => void;
   onSubmit: () => void;
   onSteer?: (() => void) | undefined;
+  onArrowUpWhenEmpty?: (() => boolean) | undefined;
   sendShortcut?: SendShortcut | undefined;
   onOpenAttachment?: ((attachment: DraftAttachment) => void) | undefined;
   onPasteFiles?:
@@ -161,8 +163,17 @@ const THREAD_SEARCH_MIN_QUERY = 3;
 const THREAD_SEARCH_DELAY_MS = 150;
 const THREAD_SEARCH_ROWS = 5;
 const PASTED_TEXT_FILE_NAME = "pasted-text.txt";
+const OFFICE_CLIPBOARD_HTML_MARKER = "urn:schemas-microsoft-com:office";
 
 const PICKER_EXIT_FALLBACK_MS = 300;
+
+function isOfficeTextPaste(clipboard: DataTransfer, files: File[]): boolean {
+  return (
+    files.every((file) => file.type.startsWith("image/")) &&
+    clipboard.getData("text/plain").trim().length > 0 &&
+    clipboard.getData("text/html").includes(OFFICE_CLIPBOARD_HTML_MARKER)
+  );
+}
 
 function leavePicker(picker: HTMLElement, parent: HTMLElement): void {
   if (!parent.isConnected || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -915,14 +926,35 @@ export function ComposerEditor(props: ComposerEditorProps) {
     return true;
   }
 
+  function emptyDraft(): boolean {
+    return props.value.trim().length === 0 && (props.attachments?.length ?? 0) === 0;
+  }
+
   function handleKeyDown(event: KeyboardEvent) {
     if (props.disabled) return;
     const sendShortcut: SendShortcut = props.sendShortcut ?? "enter";
     if (isComposing || event.isComposing || event.keyCode === 229 || event.key === "Process") return;
     if (handleMentionPickerKeyDown(event)) return;
+    if (
+      event.key === "Tab" &&
+      !event.altKey &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      editor &&
+      indentListItems(editor, event.shiftKey ? "out" : "in")
+    ) {
+      event.preventDefault();
+      emitValue();
+      updateMention();
+      return;
+    }
     if (event.key === "Tab" && props.onSteer && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
       event.preventDefault();
       props.onSteer();
+      return;
+    }
+    if (isPlainArrowUp(event) && emptyDraft() && props.onArrowUpWhenEmpty?.()) {
+      event.preventDefault();
       return;
     }
     if (event.key === "Backspace" && removeAutomaticMentionSpace()) {
@@ -1010,13 +1042,14 @@ export function ComposerEditor(props: ComposerEditorProps) {
             const file = item.kind === "file" ? item.getAsFile() : null;
             return file ? [file] : [];
           });
-    if (files.length > 0) {
+    if (files.length > 0 && !isOfficeTextPaste(clipboard, files)) {
       if (props.onPasteFiles) {
         event.stopPropagation();
         finishPaste(props.onPasteFiles(files, selection));
       }
       return;
     }
+    if (files.length > 0) event.stopPropagation();
 
     const pastedText = clipboard.getData("text/plain");
     const normalized = pastedText.replace(/\r\n?/g, "\n");
@@ -1337,4 +1370,8 @@ function MatchedText(props: { text: string; query: string }) {
       {(part) => (part.match ? <mark class="mention-picker-match">{part.text}</mark> : part.text)}
     </For>
   );
+}
+
+function isPlainArrowUp(event: KeyboardEvent): boolean {
+  return event.key === "ArrowUp" && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey;
 }

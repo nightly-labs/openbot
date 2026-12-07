@@ -6,12 +6,16 @@ export const messages = defineMessages("server", {
   "server.connection.startTimeout": "{name} did not start in time",
   "server.connection.sleeping": "{name} is asleep",
   "server.connection.waking": "Starting {name}",
+  "server.connection.moving": "Moving {name} to {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit": "The cloud provider limits new starts now. OpenBot tries again soon.",
   "server.connection.updating": "Updating {name}",
   "server.connection.loading": "Loading {name}",
   "server.connection.connecting": "Connecting to {name}",
   "server.connection.reconnecting": "Reconnecting to {name}",
+  "server.connection.unreachable": "Cannot reach {name}",
+  "server.connection.unreachableHint":
+    "Make sure that its computer is on and OpenBot is open. If they are, try a different network.",
   "server.connection.blocked": "{name} needs your attention",
   "server.connection.nextRetry": "Next attempt in {seconds} seconds.",
   "server.connection.wakeHint": "Use this workspace or select Retry to start the server.",
@@ -186,6 +190,8 @@ export const messages = defineMessages("server", {
   "server.hosted.detail.create.key": "Adding a one-time sign-in key",
   "server.hosted.detail.start.boot": "Turning on the machine",
   "server.hosted.detail.start.restore": "Restoring data",
+  "server.hosted.detail.start.moveSave": "Saving your data",
+  "server.hosted.detail.start.moveCopy": "Copying data to the new machine",
   "server.hosted.detail.start.app": "Starting OpenBot",
   "server.hosted.detail.start.wait": "Waiting for OpenBot to answer",
   "server.hosted.detail.connect.signIn": "Signing in as you",
@@ -366,6 +372,9 @@ export const messages = defineMessages("server", {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Show the CRM page to owners and admins, let agents read the CRM, and sync Stripe. When you turn it off, the data stays.",
+  "server.settings.experimentalEmail": "Email",
+  "server.settings.experimentalEmailDescription":
+    "Show the Email page to all members, and check the mailboxes for new mail. When you turn it off, the accounts stay.",
   "server.settings.agentDefaultsTitle": "Agent defaults",
   "server.settings.threadsCard": "Threads and timezone",
   "server.settings.creditsCard": "Credits",
@@ -463,9 +472,11 @@ export const messages = defineMessages("server", {
   "server.settings.signalHomeNoAnswer": "No answer",
   "server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "server.settings.signalHomePlaceSanJose": "San Jose",
+  "server.settings.signalHomePlaceSanJose1": "San Jose 1",
+  "server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "server.settings.signalHomePlaceSydney": "Sydney",
   "server.settings.signalHomePlaceSingapore": "Singapore",
+  "server.settings.signalHomePlaceTokyo": "Tokyo",
   "server.settings.voiceModel.section": "Speech recognition",
   "server.settings.voiceModel.description":
     "Agents on this server use this model to transcribe the sound of videos that have no captions.",
@@ -483,6 +494,15 @@ export const messages = defineMessages("server", {
   "server.settings.agentTaskLimitDescription":
     "How many threads each agent can run at the same time when the agent has no limit of its own.",
   "server.settings.agentTaskLimitDefault": "Default ({count})",
+  "server.settings.agentLimit": "Agents on this server",
+  "server.settings.agentLimitDescription": {
+    one: "How many agents this server can have. It has {count} agent now.",
+    other: "How many agents this server can have. It has {count} agents now.",
+  },
+  "server.settings.agentLimitDefault": "Default ({count})",
+  "server.settings.agentLimitOldApps":
+    "When this server has more than {count} agents, OpenBot apps that are not up to date cannot connect to it until they update.",
+  "server.settings.agentLimitLoadFailed": "Could not load the agent limit of this server.",
   "server.settings.mediaApprovalCredits": "Ask before spending more than",
   "server.settings.mediaApprovalCreditsUnit": "credits",
   "server.settings.mediaApprovalCreditsLoadFailed": "Could not load the credit approval limit of this server.",
@@ -763,6 +783,10 @@ export const messages = defineMessages("server", {
   "server.update.autoInstallTitle": "Install updates automatically",
   "server.update.autoInstallDescription":
     "{name} restarts into a downloaded update when its agents are idle. Members are disconnected for a short time and connect again automatically.",
+  "server.update.earlyAccessTitle": "Early access",
+  "server.update.earlyAccessDescription":
+    "{name} receives each release while it rolls out, before most servers get it.",
+  "server.update.earlyAccessUnstable": "May be unstable",
   "server.update.waitingFor": "Waiting for {reasons}.",
   "server.update.disabledTitle": "Remote updates are off",
   "server.update.disabledDescription":
@@ -825,6 +849,7 @@ export const messages = defineMessages("server", {
   "server.update.reason.browserControl": "browser control by an agent",
   "server.update.reason.updateOperation": "another update step",
   "server.update.reason.initialization": "the start of OpenBot",
+  "server.update.reason.openQuestion": "an answer to an agent's question",
   "server.update.reason.other": "other work",
   "server.restartNotice.waitingTitle": "{name} restarts to install an update",
   "server.restartNotice.waitingVersionTitle": "{name} restarts to install OpenBot {version}",

@@ -2,6 +2,8 @@ import {
   type AgentDefaults,
   type AgentMemoryLimitPreference,
   type BusyMessageModePreference,
+  type ContextCompactionSize,
+  decodeContextCompactionSizes,
   decodeMachineAlertSettings,
   type HostPersonality,
   type HostTurnLimitsInput,
@@ -50,6 +52,7 @@ export interface TransferServerPreferencePort {
   cacheExpiryCompaction: Preference<boolean>;
   mediaApprovalCredits: Preference<MediaApprovalCreditsSetting>;
   claudeCompactWindow: Preference<number | null>;
+  contextCompactionSizes: Preference<ContextCompactionSize[]>;
   machineAlerts: Preference<MachineAlertSettings>;
   modelVisibility: Preference<HiddenModels>;
   turnLimits: Preference<HostTurnLimitsInput>;
@@ -95,6 +98,10 @@ function parseBoolean(value: unknown): boolean {
 function parseCompactWindow(value: unknown): number | null {
   if (!isClaudeCompactWindowTokens(value)) throw new Error("Compact window size is required.");
   return value;
+}
+
+function parseContextCompactionSizes(value: unknown): ContextCompactionSize[] {
+  return decodeContextCompactionSizes({ sizes: value }).sizes;
 }
 
 function parseMediaApprovalCredits(value: unknown): MediaApprovalCreditsSetting {
@@ -144,7 +151,9 @@ function savers(
     claudeUserSetup: (value) => save(port.claudeUserSetup, parseBoolean, value),
     cacheExpiryCompaction: (value) => save(port.cacheExpiryCompaction, parseBoolean, value),
     mediaApprovalCredits: (value) => save(port.mediaApprovalCredits, parseMediaApprovalCredits, value),
-    claudeCompactWindow: (value) => save(port.claudeCompactWindow, parseCompactWindow, value),
+    claudeCompactWindow: (value) =>
+      value === null ? Effect.void : save(port.claudeCompactWindow, parseCompactWindow, value),
+    contextCompactionSizes: (value) => save(port.contextCompactionSizes, parseContextCompactionSizes, value),
     machineAlerts: (value) => save(port.machineAlerts, parseMachineAlerts, value),
     modelVisibility: (value) => save(port.modelVisibility, parseHiddenModels, value),
     turnLimits: (value) => save(port.turnLimits, parseHostTurnLimitsInput, value),
@@ -166,6 +175,7 @@ const KEYS: readonly (keyof TransferServerPreferencePort)[] = [
   "cacheExpiryCompaction",
   "mediaApprovalCredits",
   "claudeCompactWindow",
+  "contextCompactionSizes",
   "machineAlerts",
   "modelVisibility",
   "turnLimits",
@@ -186,6 +196,7 @@ export function readServerPreferences(port: TransferServerPreferencePort, owner:
     cacheExpiryCompaction: port.cacheExpiryCompaction.get(),
     mediaApprovalCredits: port.mediaApprovalCredits.get(),
     claudeCompactWindow: port.claudeCompactWindow.get(),
+    contextCompactionSizes: port.contextCompactionSizes.get(),
     machineAlerts: { ...port.machineAlerts.get(), responsibleMemberId: null },
     modelVisibility: port.modelVisibility.get(),
     turnLimits: port.turnLimits.get(),

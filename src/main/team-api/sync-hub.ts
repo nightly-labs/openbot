@@ -146,12 +146,12 @@ export class SyncHub<Viewer, Client> {
   readonly #clients = new Map<Client, ClientState<Viewer>>();
   readonly #dirtyCollections = new Map<string, Set<string> | null>();
   readonly #dirtyLogs = new Set<string>();
-  readonly #onError: (error: unknown) => void;
+  readonly #onError: (error: unknown, collection?: string) => void;
   #flushScheduled = false;
 
   constructor(
     sources: { collections: readonly SyncHostCollection<Viewer>[]; logs?: readonly SyncHostLog<Viewer>[] },
-    onError: (error: unknown) => void,
+    onError: (error: unknown, collection?: string) => void,
   ) {
     for (const collection of sources.collections) this.#collections.set(collection.name, collection);
     for (const log of sources.logs ?? []) this.#logs.set(log.name, log);
@@ -480,7 +480,7 @@ export class SyncHub<Viewer, Client> {
     task: () => MaybePromise<void>,
   ): MaybePromise<void> {
     const fail = (error: unknown) => {
-      this.#onError(error);
+      this.#onError(error, subscription.name);
       if (this.#live(state, subscription)) this.#unavailable(state, subscription.name);
     };
     try {

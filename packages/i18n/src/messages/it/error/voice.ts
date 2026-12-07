@@ -37,9 +37,9 @@ export const messages = {
   "error.voice.live.connectionLost":
     "La voce dal vivo ha perso la connessione. Riattiva il microfono per avviarla di nuovo.",
   "error.voice.live.startFailed":
-    "Non è stato possibile avviare la voce dal vivo. Aggiorna Codex e accedi con ChatGPT sul computer che esegue l’agente, poi riprova. Motivo: {reason}",
+    "Non è stato possibile avviare la voce dal vivo. Riprova più tardi, oppure disattiva la voce dal vivo in Impostazioni per parlare a voce. Motivo: {reason}",
   "error.voice.live.hostFailed":
-    "Codex sul server non è riuscito ad avviare la voce dal vivo. Chiedi al proprietario di aggiornare Codex su quel computer e di accedere con ChatGPT, poi riprova.",
+    "Il server non è riuscito ad avviare la voce dal vivo. Se usa una versione precedente di OpenBot, chiedi al proprietario di aggiornare OpenBot su quel computer, poi riprova. Oppure disattiva la voce dal vivo in Impostazioni per parlare a voce.",
   "error.voice.live.signIn": "Accedi a Codex con il tuo account ChatGPT per usare la voce dal vivo.",
   "error.voice.live.chooseAccount":
     "Questo account ChatGPT non può usare la voce dal vivo. In Impostazioni → Voce, scegli un account il cui piano include la voce.",

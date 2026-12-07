@@ -1,10 +1,30 @@
-import type { AgentNotificationLevelsSnapshot, ServerNotificationLevel } from "@openbot/contracts/ipc";
+import {
+  type AgentNotificationLevelsSnapshot,
+  agentNotificationLevelMap,
+  type ServerNotificationLevel,
+} from "@openbot/contracts/ipc";
+import { useMemo } from "react";
 import { create } from "zustand";
 import { type ServerNotificationSetting, serverNotificationSetting } from "./push-notifications";
 
 export const useSyncedNotificationLevels = create<{
   servers: Readonly<Record<string, AgentNotificationLevelsSnapshot>>;
 }>(() => ({ servers: {} }));
+
+const NO_AGENT_IDS: ReadonlySet<string> = new Set();
+
+export function mutedAgentIds(levels: AgentNotificationLevelsSnapshot | undefined): ReadonlySet<string> {
+  if (!levels) return NO_AGENT_IDS;
+  const muted = [...agentNotificationLevelMap(levels)].flatMap(([agentId, level]) =>
+    level === "nothing" ? [agentId] : [],
+  );
+  return muted.length === 0 ? NO_AGENT_IDS : new Set(muted);
+}
+
+export function useMutedAgentIds(serverId: string): ReadonlySet<string> {
+  const levels = useSyncedNotificationLevels((state) => state.servers[serverId]);
+  return useMemo(() => mutedAgentIds(levels), [levels]);
+}
 
 let epoch = 0;
 const saves = new Map<string, number>();

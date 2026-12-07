@@ -1,16 +1,27 @@
 import { isString } from "@openbot/contracts/runtime-values";
 import { createFileRoute } from "@tanstack/solid-router";
 import { Effect } from "effect";
+import { isAccessToken } from "../../../../../server/access-tokens";
 import { sha256 } from "../../../../../server/crypto";
 import { runApiResponse } from "../../../../../server/effect-runtime";
 import { readJsonObject } from "../../../../../server/json-body";
+import type { SignedInAccount } from "../../../../../server/remote-control-plane";
 import {
   apiError,
-  bearerToken,
+  bearerCredential,
   json,
   remoteControlPlaneErrorResponse,
+  requestAuthService,
   requestRemoteControlPlane,
 } from "../../../../../server/request-auth";
+
+const signedInAccount = Effect.fn("RemoteSessionTicket.signedInAccount")(function* (credential: string) {
+  if (!isAccessToken(credential)) return { authSessionHash: yield* sha256(credential) } satisfies SignedInAccount;
+  const check = yield* requestAuthService().checkAccessToken(credential);
+  return check.status === "valid"
+    ? ({ authSessionId: check.sessionId, userId: check.userId } satisfies SignedInAccount)
+    : null;
+});
 
 export const Route = createFileRoute("/v2/remote/sessions/$sessionId/ticket")({
   server: {
@@ -18,11 +29,12 @@ export const Route = createFileRoute("/v2/remote/sessions/$sessionId/ticket")({
       POST: ({ request, params }) =>
         runApiResponse(
           Effect.gen(function* () {
-            const token = bearerToken(request);
-            if (!token) return apiError(401, "unauthorized", "Sign in is required.");
+            const credential = bearerCredential(request);
+            const account = credential ? yield* signedInAccount(credential) : null;
+            if (!account) return apiError(401, "unauthorized", "Sign in is required.");
             const remote = requestRemoteControlPlane();
             const signedIn = yield* remote.findSignedInSession({
-              authSessionHash: yield* sha256(token),
+              ...account,
               sessionId: params.sessionId,
               boundToAuthSession: false,
             });
