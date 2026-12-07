@@ -281,9 +281,11 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     failure: ProviderClientOperationError,
   ) {
     const message = failure.cause instanceof Error ? failure.cause.message : "";
-    const noOp = isPiCompactionNoOp(message);
-    const tooSmall = isContextTooSmallFailure(message);
-    if (!noOp && !tooSmall) return yield* failure;
+    if (isPiCompactionNoOp(message)) {
+      logger.info("Pi has nothing to compact, so the session is already compact.", { provider: this.provider });
+      return;
+    }
+    if (!isContextTooSmallFailure(message)) return yield* failure;
     const usedShare = yield* thread.rpc.request({ type: "get_session_stats" }, 2_000).pipe(
       Effect.map((stats) =>
         Option.map(
@@ -294,9 +296,8 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       Effect.orElseSucceed(() => Option.none<number>()),
     );
     const full = Option.exists(usedShare, (share) => share >= CONTEXT_COMPACTION_THRESHOLD);
-    if (full && tooSmall) return yield* providerFailure(new Error(this.#contextTooSmall(message)));
-    if (!noOp || full || Option.isNone(usedShare)) return yield* failure;
-    logger.info("Pi has nothing to compact, so the session is already compact.", { provider: this.provider });
+    if (full) return yield* providerFailure(new Error(this.#contextTooSmall(message)));
+    return yield* failure;
   });
 
   #contextTooSmall(reason: string): string {
