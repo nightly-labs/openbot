@@ -832,6 +832,8 @@ export const messages = {
     "Las conversaciones de voz con cualquier agente usan la voz en directo de OpenAI con el inicio de sesión de Codex del servidor. Tu voz, tus peticiones y las respuestas del agente se envían a OpenAI.",
   "settings.voice.speech.speed.title": "Velocidad",
   "settings.voice.speech.voice.title": "Voz",
+  "settings.voice.speech.voice.description":
+    "OpenAI habla con esta voz en tu próxima conversación por voz. Un agente con su propia voz en Conversación por voz usa esa voz.",
   "settings.voice.speech.voice.female": "Voz femenina {number}",
   "settings.voice.speech.voice.male": "Voz masculina {number}",
   "settings.voice.speech.voice.listen": "Escuchar",

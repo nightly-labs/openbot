@@ -801,6 +801,8 @@ export const messages = {
     "모든 에이전트와의 음성 대화는 서버의 Codex 로그인으로 OpenAI 라이브 음성을 사용해요. 음성, 요청, 에이전트의 답변은 OpenAI로 전송돼요.",
   "settings.voice.speech.speed.title": "속도",
   "settings.voice.speech.voice.title": "음성",
+  "settings.voice.speech.voice.description":
+    "다음 음성 대화에서 OpenAI가 이 음성으로 말합니다. 음성 대화에 자기 음성이 있는 에이전트는 그 음성을 씁니다.",
   "settings.voice.speech.voice.female": "여성 음성 {number}",
   "settings.voice.speech.voice.male": "남성 음성 {number}",
   "settings.voice.speech.voice.listen": "듣기",

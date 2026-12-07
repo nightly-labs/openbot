@@ -106,6 +106,7 @@ export const messages = {
   "agentSettings.voice.other": "其他",
   "agentSettings.voice.liveFor": "{name} 的语音对话",
   "agentSettings.voice.spokenFor": "{name} 的语音回复",
+  "agentSettings.voice.liveNote": "对“语音对话”的更改从下一次语音对话开始生效，不影响已打开的对话。",
   "agentSettings.voice.list.title": "助手声音",
   "agentSettings.voice.list.search": "搜索助手",
   "agentSettings.voice.list.distinct": "为每个助手设置不同的声音",

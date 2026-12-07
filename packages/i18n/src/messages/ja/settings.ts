@@ -815,6 +815,8 @@ export const messages = {
     "どのエージェントとの音声会話も、サーバーの Codex のサインインで OpenAI のライブ音声を使います。音声、依頼、エージェントの返信は OpenAI に送られます。",
   "settings.voice.speech.speed.title": "速度",
   "settings.voice.speech.voice.title": "声",
+  "settings.voice.speech.voice.description":
+    "次の音声会話で OpenAI がこの声で話します。「音声会話」で独自の声を持つエージェントは、その声を使います。",
   "settings.voice.speech.voice.female": "女性の声 {number}",
   "settings.voice.speech.voice.male": "男性の声 {number}",
   "settings.voice.speech.voice.listen": "試聴",

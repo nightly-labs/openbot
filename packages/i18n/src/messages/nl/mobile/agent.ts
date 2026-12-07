@@ -443,7 +443,7 @@ export const messages = {
   "mobile.agent.voice.title": "Spraakgesprek",
   "mobile.agent.voice.default": "Standaard",
   "mobile.agent.voice.footer":
-    "Iedereen die een spraakgesprek met {name} voert, hoort deze stem. Met Standaard hoort iedereen de GPT Live Voice die die persoon in de eigen instellingen koos.",
+    "Iedereen die een spraakgesprek met {name} voert, hoort deze stem. Met Standaard hoort iedereen de GPT Live Voice die die persoon in de eigen instellingen koos. Een nieuwe stem geldt vanaf het volgende spraakgesprek, niet voor een gesprek dat open is.",
   "mobile.agent.voice.footerReadOnly":
     "Iedereen die een spraakgesprek met {name} voert, hoort deze stem. Met Standaard hoort iedereen de GPT Live Voice die die persoon in de eigen instellingen koos. Alleen iemand die {name} mag beheren, kan dit wijzigen.",
   "mobile.agent.voice.loadFailed": "Kan de stem niet laden.",

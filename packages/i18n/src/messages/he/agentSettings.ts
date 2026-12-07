@@ -119,6 +119,7 @@ export const messages = {
   "agentSettings.voice.other": "אחר",
   "agentSettings.voice.liveFor": "שיחה קולית של {name}",
   "agentSettings.voice.spokenFor": "תשובות מוקראות של {name}",
+  "agentSettings.voice.liveNote": "שינוי ב״שיחה קולית״ חל על השיחה הקולית הבאה, לא על שיחה פתוחה.",
   "agentSettings.voice.list.title": "קולות הסוכנים",
   "agentSettings.voice.list.search": "חיפוש סוכנים",
   "agentSettings.voice.list.distinct": "לתת לכל סוכן קול משלו",

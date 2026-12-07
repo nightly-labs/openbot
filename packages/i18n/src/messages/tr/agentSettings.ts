@@ -115,6 +115,8 @@ export const messages = {
   "agentSettings.voice.other": "Diğer",
   "agentSettings.voice.liveFor": "{name} için sesli konuşma",
   "agentSettings.voice.spokenFor": "{name} için sesli yanıtlar",
+  "agentSettings.voice.liveNote":
+    "Sesli konuşma değişikliği açık olan konuşmada değil, bir sonraki sesli konuşmada geçerli olur.",
   "agentSettings.voice.list.title": "Ajan sesleri",
   "agentSettings.voice.list.search": "Ajan ara",
   "agentSettings.voice.list.distinct": "Her ajana farklı bir ses ver",

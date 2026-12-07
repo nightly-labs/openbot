@@ -818,6 +818,8 @@ export const messages = {
     "Herhangi bir ajanla sesli konuşmalar, sunucunun Codex oturumuyla OpenAI canlı sesini kullanır. Sesin, isteklerin ve ajanın yanıtları OpenAI'ye gider.",
   "settings.voice.speech.speed.title": "Hız",
   "settings.voice.speech.voice.title": "Ses",
+  "settings.voice.speech.voice.description":
+    "OpenAI bir sonraki sesli konuşmanızda bu sesle konuşur. Sesli konuşma ayarında kendi sesi olan bir ajan o sesi kullanır.",
   "settings.voice.speech.voice.female": "Kadın sesi {number}",
   "settings.voice.speech.voice.male": "Erkek sesi {number}",
   "settings.voice.speech.voice.listen": "Dinle",

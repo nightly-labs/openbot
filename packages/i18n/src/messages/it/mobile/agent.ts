@@ -441,7 +441,7 @@ export const messages = {
   "mobile.agent.voice.title": "Conversazione vocale",
   "mobile.agent.voice.default": "Predefinita",
   "mobile.agent.voice.footer":
-    "Tutti quelli che hanno una conversazione vocale con {name} sentono questa voce. Con Predefinita, ognuno sente la GPT Live Voice scelta nelle proprie impostazioni.",
+    "Tutti quelli che hanno una conversazione vocale con {name} sentono questa voce. Con Predefinita, ognuno sente la GPT Live Voice scelta nelle proprie impostazioni. Una nuova voce vale dalla prossima conversazione vocale, non per una già aperta.",
   "mobile.agent.voice.footerReadOnly":
     "Tutti quelli che hanno una conversazione vocale con {name} sentono questa voce. Con Predefinita, ognuno sente la GPT Live Voice scelta nelle proprie impostazioni. Solo chi può gestire {name} può cambiarla.",
   "mobile.agent.voice.loadFailed": "Impossibile caricare la voce.",

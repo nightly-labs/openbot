@@ -764,6 +764,8 @@ export const messages = {
     "与任何智能体的语音对话都会通过服务器的 Codex 登录使用 OpenAI 实时语音。你的语音、你的请求和智能体的回复会发送给 OpenAI。",
   "settings.voice.speech.speed.title": "语速",
   "settings.voice.speech.voice.title": "声音",
+  "settings.voice.speech.voice.description":
+    "OpenAI 会在你的下一次语音对话中使用此声音。在“语音对话”中有自己声音的智能体会使用该声音。",
   "settings.voice.speech.voice.female": "女声 {number}",
   "settings.voice.speech.voice.male": "男声 {number}",
   "settings.voice.speech.voice.listen": "试听",

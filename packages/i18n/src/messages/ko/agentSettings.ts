@@ -109,6 +109,7 @@ export const messages = {
   "agentSettings.voice.other": "기타",
   "agentSettings.voice.liveFor": "{name}의 음성 대화",
   "agentSettings.voice.spokenFor": "{name}의 음성 답변",
+  "agentSettings.voice.liveNote": "음성 대화 변경은 다음 음성 대화부터 적용되며, 열려 있는 대화에는 적용되지 않습니다.",
   "agentSettings.voice.list.title": "에이전트 음성",
   "agentSettings.voice.list.search": "에이전트 검색",
   "agentSettings.voice.list.distinct": "에이전트마다 다른 음성 지정",

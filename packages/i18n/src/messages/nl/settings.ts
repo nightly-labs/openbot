@@ -817,6 +817,8 @@ export const messages = {
     "Spraakgesprekken met elke agent gebruiken live spraak van OpenAI met de Codex-aanmelding van de server. Je stem, je verzoeken en de antwoorden van de agent gaan naar OpenAI.",
   "settings.voice.speech.speed.title": "Snelheid",
   "settings.voice.speech.voice.title": "Stem",
+  "settings.voice.speech.voice.description":
+    "OpenAI spreekt met deze stem in je volgende spraakgesprek. Een agent met een eigen stem bij Spraakgesprek gebruikt die stem.",
   "settings.voice.speech.voice.female": "Vrouwenstem {number}",
   "settings.voice.speech.voice.male": "Mannenstem {number}",
   "settings.voice.speech.voice.listen": "Luisteren",
