@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { type BrowserBounds, type BrowserEnvironment, isBrowserProfileId } from "@openbot/contracts/ipc";
-import { type DynamicRecord, isBoolean, isNumber, isString } from "@openbot/contracts/runtime-values";
+import { type DynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { legacyAgentId } from "@openbot/contracts/validation";
 import { Effect } from "effect";
 import type { BrowserToolArguments } from "./browser-tools";
@@ -13,7 +13,7 @@ export interface StoredBrowserTab {
   url: string;
   ownerThreadId: string | null;
   ownerAgentId: string | null;
-  environment?: BrowserEnvironment;
+  environment?: BrowserTabEnvironment;
   agentSession?: string;
   profile?: string;
   sharedThreadIds?: string[];
@@ -59,15 +59,45 @@ function isSafeViewportSize(width: number, height: number, deviceScaleFactor: nu
   return width * height * deviceScaleFactor * deviceScaleFactor <= MAX_PHYSICAL_VIEWPORT_PIXELS;
 }
 
-export function defaultBrowserEnvironment(): BrowserEnvironment {
+type BrowserReducedMotion = "reduce" | "no-preference" | "system";
+
+export type BrowserTabEnvironment = Omit<BrowserEnvironment, "reducedMotion"> & {
+  reducedMotion: BrowserReducedMotion;
+};
+
+export function defaultBrowserEnvironment(): BrowserTabEnvironment {
   return {
     viewport: { mode: "fill", width: 1200, height: 800, deviceScaleFactor: 1, preset: null },
     colorScheme: "system",
-    reducedMotion: false,
+    reducedMotion: "system",
   };
 }
 
-function browserEnvironment(value: unknown): BrowserEnvironment | null {
+const REDUCED_MOTION_VALUES = ["reduce", "no-preference", "system"] as const;
+
+export type StoredBrowserEnvironment = Omit<BrowserEnvironment, "reducedMotion"> & {
+  reducedMotion: boolean | "no-preference";
+};
+
+export function publicBrowserEnvironment(environment: BrowserTabEnvironment): BrowserEnvironment {
+  return { ...environment, reducedMotion: environment.reducedMotion === "reduce" };
+}
+
+export function storedBrowserEnvironment(environment: BrowserTabEnvironment): StoredBrowserEnvironment {
+  const { reducedMotion } = environment;
+  return {
+    ...environment,
+    reducedMotion: reducedMotion === "no-preference" ? reducedMotion : reducedMotion === "reduce",
+  };
+}
+
+function reducedMotionOf(value: unknown): BrowserReducedMotion | null {
+  if (value === true) return "reduce";
+  if (value === false) return "system";
+  return isOneOf(REDUCED_MOTION_VALUES, value) ? value : null;
+}
+
+function browserEnvironment(value: unknown): BrowserTabEnvironment | null {
   if (!isRecord(value) || !isRecord(value.viewport)) return null;
   const viewport = value.viewport;
   if (viewport.mode !== "fill" && viewport.mode !== "custom") return null;
@@ -96,7 +126,8 @@ function browserEnvironment(value: unknown): BrowserEnvironment | null {
     return null;
   }
   if (value.colorScheme !== "light" && value.colorScheme !== "dark" && value.colorScheme !== "system") return null;
-  if (!isBoolean(value.reducedMotion)) return null;
+  const reducedMotion = reducedMotionOf(value.reducedMotion);
+  if (reducedMotion === null) return null;
   return {
     viewport: {
       mode: viewport.mode,
@@ -106,7 +137,7 @@ function browserEnvironment(value: unknown): BrowserEnvironment | null {
       preset: viewport.preset,
     },
     colorScheme: value.colorScheme,
-    reducedMotion: value.reducedMotion,
+    reducedMotion,
   };
 }
 
@@ -222,10 +253,10 @@ function legacyThreadId(agent: BrowserTabOwner): string | null {
   return agent.threadId.replace(agent.id, legacyAgentId(agent.id));
 }
 
-export interface StoredBrowserStateV2 {
+export interface StoredBrowserStateV2<Environment = BrowserTabEnvironment> {
   version: 2;
   activeTabId: string | null;
-  tabs: Array<StoredBrowserTab & { environment: BrowserEnvironment }>;
+  tabs: Array<Omit<StoredBrowserTab, "environment"> & { environment: Environment }>;
 }
 const BROWSER_STATE_FORMAT: VersionedJsonFormat<StoredBrowserStateV2> = {
   current: 2,
@@ -258,9 +289,9 @@ function browserStateFromFile(file: DynamicRecord, version: 1 | 2): StoredBrowse
 
 export function resolveEnvironment(
   value: BrowserToolArguments<"set_environment">,
-  current: BrowserEnvironment,
+  current: BrowserTabEnvironment,
   bounds: BrowserBounds,
-): BrowserEnvironment {
+): BrowserTabEnvironment {
   const preset = value.preset;
   const presetSize = presetDimensions(preset);
   const explicitScale = value.deviceScaleFactor !== undefined;
@@ -313,7 +344,7 @@ export function resolveEnvironment(
       preset: resolvedPreset,
     },
     colorScheme: value.colorScheme ?? current.colorScheme,
-    reducedMotion: value.reducedMotion ?? current.reducedMotion,
+    reducedMotion: reducedMotionOf(value.reducedMotion) ?? current.reducedMotion,
   };
 }
 

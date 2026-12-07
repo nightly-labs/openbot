@@ -3,7 +3,6 @@ import { stat } from "node:fs/promises";
 import type {
   BrowserActionHistoryEntry,
   BrowserDiagnosticEntry,
-  BrowserEnvironment,
   BrowserFocus,
   BrowserJsonValue,
   BrowserLocation,
@@ -104,6 +103,7 @@ import { guardedPress } from "./browser-press-guard";
 import { createFramePacer } from "./browser-screencast-pacing";
 import { probeSettle, SETTLE_BUSY_WAIT_MS, SETTLE_RESERVE_MS, waitForSettle } from "./browser-settle";
 import { elementBody } from "./browser-snapshot-delivery";
+import type { BrowserTabEnvironment } from "./browser-state";
 import { CLICK_READ_TIMEOUT_MS, readClickTarget } from "./browser-user-click";
 import { BROWSER_VALUE_TOO_LARGE } from "./model-text-limit";
 import type { VaultCardSecret } from "./vault-items";
@@ -169,7 +169,7 @@ export interface BrowserUploadAssignment {
 export interface SnapshotContext {
   tabId: string;
   revision: number;
-  environment: BrowserEnvironment;
+  environment: BrowserTabEnvironment;
   diagnostics: BrowserDiagnosticEntry[];
   actions: BrowserActionHistoryEntry[];
   deadline: number;
@@ -424,7 +424,7 @@ export class BrowserCdpEngine {
   #targets = new Map<string, TargetRecord>();
   #lastSnapshot: BrowserSnapshot | null = null;
   #referenceFloor = 0;
-  #environment: BrowserEnvironment | null = null;
+  #environment: BrowserTabEnvironment | null = null;
   #location: BrowserLocation | null = null;
   #locationApplied = false;
   readonly #viewViewports: Array<{ width: number; height: number }> = [];
@@ -2532,7 +2532,7 @@ export class BrowserCdpEngine {
 
   readonly setEnvironment = Effect.fn("BrowserCdp.setEnvironment")(function* (
     this: BrowserCdpEngine,
-    environment: BrowserEnvironment,
+    environment: BrowserTabEnvironment,
   ): Effect.fn.Return<void, BrowserOperationError> {
     const previousEnvironment = this.#environment;
     const previousRetainDebugger = this.#retainDebugger;
@@ -4125,7 +4125,7 @@ export class BrowserCdpEngine {
   readonly #applyEnvironmentEffect = Effect.fn("BrowserCdp.applyEnvironment")(function* (
     this: BrowserCdpEngine,
     send: SendCommand,
-    environment: BrowserEnvironment,
+    environment: BrowserTabEnvironment,
   ): Effect.fn.Return<void, BrowserOperationError> {
     if (environment.viewport.mode === "fill") {
       yield* send("Emulation.clearDeviceMetricsOverride");
@@ -4143,7 +4143,9 @@ export class BrowserCdpEngine {
     if (environment.colorScheme !== "system") {
       features.push({ name: "prefers-color-scheme", value: environment.colorScheme });
     }
-    if (environment.reducedMotion) features.push({ name: "prefers-reduced-motion", value: "reduce" });
+    if (environment.reducedMotion !== "system") {
+      features.push({ name: "prefers-reduced-motion", value: environment.reducedMotion });
+    }
     yield* send("Emulation.setEmulatedMedia", { features });
   });
 
@@ -4155,12 +4157,12 @@ export class BrowserCdpEngine {
     yield* send("Emulation.setEmulatedMedia", { features: [] });
   });
 
-  #appliedEnvironment(environment: BrowserEnvironment | null): BrowserEnvironment | null {
+  #appliedEnvironment(environment: BrowserTabEnvironment | null): BrowserTabEnvironment | null {
     const viewport = this.#viewViewports.at(-1);
     if (!viewport || environment?.viewport.mode === "custom") return environment;
     return {
       colorScheme: environment?.colorScheme ?? "system",
-      reducedMotion: environment?.reducedMotion ?? false,
+      reducedMotion: environment?.reducedMotion ?? "system",
       viewport: { mode: "custom", width: viewport.width, height: viewport.height, deviceScaleFactor: 0, preset: null },
     };
   }
@@ -4177,7 +4179,7 @@ function assertTypingProgressBeforeDeadline(deadline: number | undefined, sent: 
   );
 }
 
-function readViewport(metrics: CdpResult, environment: BrowserEnvironment): BrowserEnvironment["viewport"] {
+function readViewport(metrics: CdpResult, environment: BrowserTabEnvironment): BrowserTabEnvironment["viewport"] {
   const viewport = recordValue(metrics.cssLayoutViewport);
   return {
     ...environment.viewport,
