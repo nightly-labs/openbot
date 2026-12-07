@@ -603,7 +603,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Deze server kan niet tonen wat op jou wacht. Werk de server bij naar de nieuwste versie.",
   "mobile.agent.attention.label": "Wacht op jou: {total}",
-  "mobile.agent.attention.loading": "Controleren wat op jou wacht",
   "mobile.agent.attention.loadFailed": "Kan niet laden wat op jou wacht.",
   "mobile.agent.attention.offline": "Opgeslagen kopie. Maak verbinding met de server om te handelen.",
   "mobile.agent.attention.state.reply": "Nieuw antwoord in een thread",
