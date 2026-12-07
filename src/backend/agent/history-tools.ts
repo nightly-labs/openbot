@@ -115,8 +115,17 @@ function listCursor(after: string | null, last: ThreadListPosition | null): stri
   return Buffer.from(JSON.stringify({ version: 1, list: "threads", after, last }), "utf8").toString("base64url");
 }
 
+function cappedLimit(maximum: number) {
+  return z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .transform((limit) => (limit === undefined ? undefined : Math.min(limit, maximum)));
+}
+
 const searchSchema = z
-  .strictObject(searchShape)
+  .strictObject({ ...searchShape, limit: cappedLimit(10) })
   .refine(
     (value) =>
       value.cursor === undefined ||
@@ -131,12 +140,15 @@ const searchSchema = z
   );
 const READ_CURSOR_HINT = "Send nextCursor to history_read as before for older messages.";
 const readSchema = z
-  .strictObject(readShape, {
-    error: (issue) =>
-      issue.code === "unrecognized_keys" && issue.keys.includes("cursor")
-        ? `There is no cursor argument. ${READ_CURSOR_HINT}`
-        : undefined,
-  })
+  .strictObject(
+    { ...readShape, limit: cappedLimit(20) },
+    {
+      error: (issue) =>
+        issue.code === "unrecognized_keys" && issue.keys.includes("cursor")
+          ? `There is no cursor argument. ${READ_CURSOR_HINT}`
+          : undefined,
+    },
+  )
   .refine(
     (value) =>
       !(value.messageId && value.before) &&
