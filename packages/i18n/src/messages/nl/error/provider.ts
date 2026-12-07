@@ -299,6 +299,10 @@ export const messages = {
     "Het antwoord van het model was drie keer langer dan de outputlimiet, dus de beurt is gestopt. Kies een lager denkniveau of een ander model en stuur je bericht opnieuw.",
   "error.provider.opencodeOutputLimitEndpoint":
     "Het antwoord van het model was drie keer langer dan de outputlimiet, dus de beurt is gestopt. Open in Instellingen Eigen aanbieder, klik bij dit endpoint op Bewerken en stel een grotere Max. output in voor dit model. Of kies een lager denkniveau of een ander model.",
+  "error.provider.outputLimitNoAnswer":
+    "Het model heeft zijn hele outputlimiet gebruikt voordat het een antwoord schreef. Kies een lager denkniveau of een ander model en stuur je bericht opnieuw.",
+  "error.provider.outputLimitNoAnswerEndpoint":
+    "Het model heeft zijn hele outputlimiet gebruikt voordat het een antwoord schreef. Open in Instellingen Eigen aanbieder, klik bij dit endpoint op Bewerken en stel een grotere Max. output in voor dit model. Max. output heeft ook een Contextvenster nodig. Of kies een lager denkniveau of een ander model.",
   "error.provider.opencodeReasoningOverlap":
     "OpenCode kon de redenering van dit model bij dit denkniveau niet lezen. Kies een lager denkniveau of een ander model en stuur je bericht dan opnieuw.",
   "error.provider.opencodeModelNotServed":

@@ -289,6 +289,10 @@ export const messages = defineMessages("error.provider", {
     "The model's reply was longer than its output limit three times, so the turn stopped. Choose a lower effort or another model, then send your message again.",
   "error.provider.opencodeOutputLimitEndpoint":
     "The model's reply was longer than its output limit three times, so the turn stopped. In Settings, open Custom provider, click Edit on this endpoint, and set a larger Max output for this model. Or choose a lower effort or another model.",
+  "error.provider.outputLimitNoAnswer":
+    "The model used its whole output limit before it wrote an answer. Choose a lower effort or another model, then send your message again.",
+  "error.provider.outputLimitNoAnswerEndpoint":
+    "The model used its whole output limit before it wrote an answer. In Settings, open Custom provider, click Edit on this endpoint, and set a larger Max output for this model. Max output also needs a Context window. Or choose a lower effort or another model.",
   "error.provider.opencodeReasoningOverlap":
     "OpenCode could not read the reasoning of this model at this effort. Select a lower effort or another model, then send your message again.",
   "error.provider.opencodeModelNotServed":

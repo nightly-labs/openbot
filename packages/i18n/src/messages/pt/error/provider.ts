@@ -301,6 +301,10 @@ export const messages = {
     "A resposta do modelo passou do limite de saída três vezes, então o turno parou. Escolha um esforço menor ou outro modelo e envie sua mensagem de novo.",
   "error.provider.opencodeOutputLimitEndpoint":
     "A resposta do modelo passou do limite de saída três vezes, então o turno parou. Em Configurações, abra Provedor personalizado, clique em Editar neste endpoint e defina uma Saída máxima maior para este modelo. Ou escolha um esforço menor ou outro modelo.",
+  "error.provider.outputLimitNoAnswer":
+    "O modelo usou todo o limite de saída antes de escrever uma resposta. Escolha um esforço menor ou outro modelo e envie sua mensagem de novo.",
+  "error.provider.outputLimitNoAnswerEndpoint":
+    "O modelo usou todo o limite de saída antes de escrever uma resposta. Em Configurações, abra Provedor personalizado, clique em Editar neste endpoint e defina uma Saída máxima maior para este modelo. A Saída máxima também precisa de uma Janela de contexto. Ou escolha um esforço menor ou outro modelo.",
   "error.provider.opencodeReasoningOverlap":
     "O OpenCode não conseguiu ler o raciocínio deste modelo com este esforço. Selecione um esforço menor ou outro modelo e envie sua mensagem de novo.",
   "error.provider.opencodeModelNotServed":

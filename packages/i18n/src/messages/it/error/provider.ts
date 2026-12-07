@@ -303,6 +303,10 @@ export const messages = {
     "La risposta del modello ha superato il suo limite di output tre volte, quindi il turno si è fermato. Scegli un impegno più basso o un altro modello, poi invia di nuovo il messaggio.",
   "error.provider.opencodeOutputLimitEndpoint":
     "La risposta del modello ha superato il suo limite di output tre volte, quindi il turno si è fermato. In Impostazioni, apri Provider personalizzato, fai clic su Modifica per questo endpoint e imposta un Output massimo più alto per questo modello. Oppure scegli un impegno più basso o un altro modello.",
+  "error.provider.outputLimitNoAnswer":
+    "Il modello ha usato tutto il suo limite di output prima di scrivere una risposta. Scegli un impegno più basso o un altro modello, poi invia di nuovo il messaggio.",
+  "error.provider.outputLimitNoAnswerEndpoint":
+    "Il modello ha usato tutto il suo limite di output prima di scrivere una risposta. In Impostazioni, apri Provider personalizzato, fai clic su Modifica per questo endpoint e imposta un Output massimo più alto per questo modello. L'Output massimo richiede anche una Finestra di contesto. Oppure scegli un impegno più basso o un altro modello.",
   "error.provider.opencodeReasoningOverlap":
     "OpenCode non è riuscito a leggere il ragionamento di questo modello con questo impegno. Seleziona un impegno minore o un altro modello, poi invia di nuovo il messaggio.",
   "error.provider.opencodeModelNotServed":
