@@ -44,7 +44,7 @@ export const messages = {
   "error.import.foldersSkipped":
     "{number} file nelle cartelle .git e node_modules sono esclusi. Uno strumento può ricrearli.",
   "error.import.transferFoldersLeftOut":
-    "Le cartelle come node_modules, .venv e .git sono escluse dai file del workspace. Uno strumento può ricrearle.",
+    "Le cartelle come node_modules, .venv e .git sono escluse dai file del workspace.",
   "error.import.empty": "L'esportazione è vuota.",
   "error.import.remoteZipTooLarge":
     "Per importare in un server a cui ti sei unito, l'esportazione deve essere un file .zip sotto i 100 MB.",

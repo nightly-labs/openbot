@@ -41,7 +41,7 @@ export const messages = {
   "error.import.foldersSkipped":
     ".git ve node_modules klasörlerindeki {number} dosya dışarıda bırakıldı. Bir araç bunları yeniden oluşturabilir.",
   "error.import.transferFoldersLeftOut":
-    "node_modules, .venv ve .git gibi klasörler çalışma alanı dosyalarının dışında bırakılır. Bir araç bunları yeniden oluşturabilir.",
+    "node_modules, .venv ve .git gibi klasörler çalışma alanı dosyalarının dışında bırakılır.",
   "error.import.empty": "Dışa aktarım boş.",
   "error.import.remoteZipTooLarge":
     "Katılınan bir sunucuya içe aktarmak için dışa aktarım 100 MB altında bir .zip olmalıdır.",
