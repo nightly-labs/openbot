@@ -531,6 +531,7 @@ const SCENARIOS = [
   "live-view",
   "secret-handoff",
   "popups",
+  "agent-tab-background",
   "redirect-navigation",
   "stalled-open",
   "cookie-banner",
@@ -613,6 +614,8 @@ async function main(): Promise<void> {
           if (amazonLive) await runAmazonLiveProbe(browser);
         } else if (scenario === "popups") {
           await runPopupScenario(browser, origin);
+        } else if (scenario === "agent-tab-background") {
+          await runAgentTabBackgroundScenario(browser, origin);
         } else if (scenario === "secret-handoff") {
           await runSecretHandoffScenario(browser, origin);
         } else if (scenario === "tool-boundary") {
@@ -2110,6 +2113,7 @@ async function main(): Promise<void> {
     process.stdout.write("BrowserHost: stalled download release passed.\n");
     await runToolBoundaryScenario(browser, origin);
     await runPopupScenario(browser, origin);
+    await runAgentTabBackgroundScenario(browser, origin);
     await runSecretHandoffScenario(browser, origin);
     await runCookieBannerScenario(browser, origin);
     if (!controlPhases.includes("open:acting") || !controlPhases.includes("open:waiting")) {
@@ -4231,6 +4235,77 @@ async function waitForPersistenceSnapshot(browser: BrowserHost, tabId: string): 
 
 function argumentValue(prefix: string): string | null {
   return process.argv.find((argument) => argument.startsWith(prefix))?.slice(prefix.length) || null;
+}
+
+async function runAgentTabBackgroundScenario(browser: BrowserHost, origin: string): Promise<void> {
+  const shownBounds = { x: 0, y: 0, width: 800, height: 600 };
+  const existing = new Set(browser.listTabs().map((tab) => tab.id));
+  const newTab = async (open: () => Promise<unknown>) => {
+    const before = new Set(browser.listTabs().map((tab) => tab.id));
+    await open();
+    return waitForValue(() => browser.listTabs().find((tab) => !before.has(tab.id)));
+  };
+  const agentOpen = (path: string) =>
+    newTab(async () => {
+      const result = await callBrowserTool(browser, "open", { url: `${origin}${path}` });
+      if (!result.success) throw new Error(`The agent could not open ${path}: ${toolError(result)}`);
+    });
+  const click = async (tabId: string, name: string) => {
+    const result = await callBrowserTool(browser, "click", {
+      tabId,
+      target: { kind: "role", role: "button", name, exact: true },
+    });
+    if (!result.success) throw new Error(`The click on ${name} failed: ${toolError(result)}`);
+  };
+  const cases: string[] = [];
+  try {
+    await runCauseEffect(browser.setVisible({ visible: true, bounds: shownBounds }));
+    const watched = await runCauseEffect(browser.open(`${origin}/popup-parent`, "smoke-thread", "smoke-bot"));
+    if (browser.activeTabId !== watched.id) throw new Error("A tab that a person opened was not shown.");
+    cases.push("person-open-shows-tab");
+
+    const agentTab = await agentOpen("/v2?agent-background");
+    if (browser.activeTabId !== watched.id) throw new Error("A new agent tab took the page that a person watches.");
+    const snapshot = await callBrowserTool(browser, "snapshot", { tabId: agentTab.id, image: "never" });
+    if (!snapshot.success) throw new Error(`The agent could not read its background tab: ${toolError(snapshot)}`);
+    cases.push("agent-open-stays-in-background-while-watched");
+
+    const agentParent = await agentOpen("/popup-parent?agent-background");
+    await click(agentParent.id, "Sign in with account");
+    await waitForValue(() => browser.listTabs().find((tab) => tab.openerTabId === agentParent.id));
+    if (browser.activeTabId !== watched.id)
+      throw new Error("A pop-up from a background agent tab took the page that a person watches.");
+    cases.push("background-popup-stays-in-background-while-watched");
+
+    await click(watched.id, "Sign in with account");
+    const shownPopup = await waitForValue(() => browser.listTabs().find((tab) => tab.openerTabId === watched.id));
+    await waitFor(async () => browser.activeTabId === shownPopup.id, "a pop-up from the watched tab to show");
+    cases.push("popup-from-watched-tab-shows");
+
+    await runCauseEffect(browser.setVisible({ visible: false }));
+    const unwatchedTab = await agentOpen("/v2?agent-unwatched");
+    if (browser.activeTabId !== unwatchedTab.id)
+      throw new Error("A new agent tab was not selected while no person watched a page.");
+    cases.push("agent-open-selects-tab-while-unwatched");
+
+    const stopView = await runCauseEffect(browser.startView(unwatchedTab.id, () => undefined));
+    try {
+      await agentOpen("/v2?agent-live-view");
+      if (browser.activeTabId !== unwatchedTab.id)
+        throw new Error("A new agent tab took the page of a running live view.");
+      cases.push("agent-open-stays-in-background-during-live-view");
+    } finally {
+      await runCauseEffect(stopView());
+    }
+  } finally {
+    for (const tab of browser.listTabs()) {
+      if (!existing.has(tab.id)) await runCauseEffect(browser.close(tab.id)).catch(() => undefined);
+    }
+    await runCauseEffect(browser.setVisible({ visible: true, bounds: shownBounds }));
+    await mkdir(".openbot-build", { recursive: true });
+    await writeFile(".openbot-build/browser-agent-tab-background-report.json", JSON.stringify({ cases }, null, 2));
+  }
+  process.stdout.write(`BrowserHost: ${cases.length} agent tab background cases passed.\n`);
 }
 
 async function runPopupScenario(browser: BrowserHost, origin: string): Promise<void> {

@@ -44,13 +44,13 @@ import { isFixedSourceText, matchingSourceKeys, type SourceMessages, sourceText 
 import { createOpenBotLogger } from "@openbot/logging";
 import type { CauseCode } from "@openbot/telemetry";
 import { Deferred, Effect, Exit, Fiber, Result, Schema, Scope } from "effect";
+import { CHANNEL_LANGUAGE_RULE } from "./agent/openbot-personality";
 import { isNoUpdateMarkerText, isTextAnswer } from "./agent/routine-quiet-runs";
 import { setChannelFolderSource } from "./agent/workspace-sandbox";
 import { type ChannelOperationError, channelFailure, channelResult, channelSync } from "./channel-effects";
 import {
   assignmentText,
   boundedHistoryPage,
-  CHANNEL_LANGUAGE_RULE,
   ChannelHistory,
   type ChannelTextModel,
   type DeliveredChannelContext,

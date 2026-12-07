@@ -311,6 +311,7 @@ import { WATCH_RELAY_TEAM_CAPABILITY } from "./watch-relay-v1";
 import { WEBHOOK_AGENT_SECRET_CAPABILITY } from "./webhook-agent-secret-v1";
 import { WEBHOOK_SENDER_SECRET_CAPABILITY } from "./webhook-sender-secret-v1";
 import { WEBHOOK_TESTS_CAPABILITY } from "./webhook-tests-v1";
+import { FILE_REQUEST_ID_CAPABILITY } from "./webrtc-framing";
 import { WHATSAPP_CONNECTOR_CAPABILITY } from "./whatsapp-connector-v1";
 import { WHATSAPP_EVERY_MESSAGE_CAPABILITY } from "./whatsapp-every-message-v1";
 import { WHATSAPP_READ_ONLY_CAPABILITY } from "./whatsapp-read-only-v1";
@@ -999,6 +1000,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [ROUTINE_CHECK_SCRIPTS_CAPABILITY, V10],
   [WHATSAPP_EVERY_MESSAGE_CAPABILITY, V10],
   [QUEUE_WELCOME_CAPABILITY, V10],
+  [FILE_REQUEST_ID_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);
@@ -1027,9 +1029,7 @@ export function isConversationUnreadRoute(method: string, path: string): boolean
   );
 }
 
-export function isQueueSnapshotRoute(method: string, path: string): boolean {
-  return method === "GET" && /^\/v1\/agents\/[^/]+\/queue$/u.test(new URL(path, "http://openbot.invalid").pathname);
-}
+export { isQueueSnapshotRoute } from "./current-adapter-routes";
 
 export function isConversationRoute(method: string, path: string): boolean {
   return (

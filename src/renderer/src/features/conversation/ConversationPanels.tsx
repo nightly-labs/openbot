@@ -584,7 +584,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     selectedId: browserSelected() ? (activeBrowserTab()?.id ?? null) : null,
     onSelect: (tabId) => {
       openSidePanelPane("browser");
-      if (activeBrowserTab()?.id !== tabId) activateBrowserTab(tabId);
+      if (props.activeBrowserTabId !== tabId) activateBrowserTab(tabId);
     },
     onClose: (tabId) => {
       if (pageTabs().every((tab) => tab.id === tabId)) closeSidePanelPane("browser");
@@ -832,7 +832,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       capturePreview={props.runtime?.browser.capturePreview}
       onOpenTab={(tabId, trigger) => {
         browserPreviewTrigger = trigger;
-        if (activeBrowserTab()?.id !== tabId) activateBrowserTab(tabId);
+        if (props.activeBrowserTabId !== tabId) activateBrowserTab(tabId);
         setActiveRightPanel("browser-expanded");
       }}
       onCloseTab={(tabId) => void closeBrowserTab(tabId)}

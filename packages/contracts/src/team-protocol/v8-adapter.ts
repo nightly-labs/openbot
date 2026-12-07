@@ -372,22 +372,16 @@ function decodeFrozenResponse(
     return toCurrentAgentKeys(structuredClone(decodeBrowserDisplayResponse(value)));
   if (isQueueEditRoute(method, path) && status === 204) return {};
   if (isQueueEditRoute(method, path))
-    return withQueueWelcome(
-      withQueueHold(
-        withQueueMarks(
-          decodeTeamProtocolV8BaseCurrentHttpResponse("GET", "/v1/agents/queue/queue", status, value),
-          value,
-        ),
+    return withQueueHold(
+      withQueueMarks(
+        decodeTeamProtocolV8BaseCurrentHttpResponse("GET", "/v1/agents/queue/queue", status, value),
         value,
       ),
       value,
     );
   if (isQueueSnapshotRoute(method, path) && status < 400)
-    return withQueueWelcome(
-      withQueueHold(
-        withQueueMarks(decodeTeamProtocolV8BaseCurrentHttpResponse(method, path, status, value), value),
-        value,
-      ),
+    return withQueueHold(
+      withQueueMarks(decodeTeamProtocolV8BaseCurrentHttpResponse(method, path, status, value), value),
       value,
     );
   if (isConversationRoute(method, path) && status < 400)
