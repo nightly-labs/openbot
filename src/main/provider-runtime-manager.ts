@@ -1013,7 +1013,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   #previousVersionEffect(spec: RuntimeSpec): Effect.Effect<string | null, ProviderRuntimeFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<string | null, ProviderRuntimeFailure> {
       const targetRoot = dirname(this.#installRoot(spec));
-      const version = yield* this.#workingBackupEffect(targetRoot, spec, spec.version, true);
+      const version = yield* this.#workingBackupEffect(targetRoot, spec, spec.version);
       if (version) yield* this.#stampInUseEffect(spec.runtime, join(targetRoot, version));
       return version;
     });
@@ -1041,7 +1041,6 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     targetRoot: string,
     spec: RuntimeSpec,
     version: string,
-    verify = false,
   ): Effect.Effect<string | null, ProviderRuntimeFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<string | null, ProviderRuntimeFailure> {
       const entries = yield* runtimeIO(async () => await readdir(targetRoot, { withFileTypes: true }).catch(() => []));
@@ -1052,7 +1051,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       const names = [spec.executableName, ...(providerRuntimeDescriptor(spec.runtime).legacyExecutableNames ?? [])];
       for (const candidate of versions) {
         const root = join(targetRoot, candidate);
-        if (verify && !(yield* this.#canUseBackupEffect(root, spec, candidate))) continue;
+        if (!(yield* this.#canUseBackupEffect(root, spec, candidate))) continue;
         for (const name of names) {
           const executable = yield* runtimeIO(async () => await stat(join(root, "bin", name)).catch(() => null));
           if (executable?.isFile()) return candidate;

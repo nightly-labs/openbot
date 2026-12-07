@@ -142,7 +142,6 @@ try {
   const old = new Date(Date.now() - 30 * DAY_MS);
   const offVersions = [await install(OFF, "0.0.1", old), await install(OFF, "0.0.2", old)];
   const offRecord = join(targetRoot(OFF), ".0.0.1.verified.json");
-  await writeFile(offRecord, "{}\n");
   const target = basename(targetRoot(OFF));
   const partials = [
     join(downloads, `${OFF}-${target}-0.0.3.partial`),
@@ -151,6 +150,9 @@ try {
   await mkdir(downloads, { recursive: true });
   for (const partial of partials) await writeFile(partial, "partial");
   const onVersion = await install(ON, "0.0.1", old);
+  const damagedBackup = await install(ON, "0.0.2", old);
+  await writeFile(join(targetRoot(ON), ".0.0.2.verified.json"), "{}\n");
+  const activeVersion = await install(ON, "0.0.3", old);
   const siblingVersion = await install(SIBLING, "0.0.1", new Date());
   const turnedOffVersion = await install(TURNED_OFF, "0.0.1", old);
   const sharedVersion = await install(SHARED, "0.0.1", old);
@@ -161,7 +163,7 @@ try {
   const readyPath = await installVerified(READY, READY_VERSION);
 
   await runCauseEffect(manager.initialize());
-  assert.ok((await stat(onVersion)).mtimeMs > old.getTime(), "a provider that is on is stamped at start");
+  assert.ok((await stat(activeVersion)).mtimeMs > old.getTime(), "a provider that is on is stamped at start");
   report.offStampedAtStart = (await stat(offVersions[1] ?? "")).mtimeMs > old.getTime();
   assert.equal(report.offStampedAtStart, false, "a provider that is off is not stamped");
   report.readyPhase = manager.getStatus().providers[READY].phase;
@@ -172,6 +174,8 @@ try {
   const recent = new Date(Date.now() - DAY_MS / 2);
   const readyRecent = await install(READY, "0.0.2", recent);
   await runCauseEffect(manager.removeOldVersions());
+  assert.ok(await exists(onVersion), "the last usable backup stays");
+  assert.ok(await gone(damagedBackup), "the damaged backup can be collected");
   report.readyRecentKept = await exists(readyRecent);
   assert.ok(report.readyRecentKept, "a version stamped within the window stays");
   report.readyRecentStampedAgain = (await stat(readyRecent)).mtimeMs !== recent.getTime();
@@ -194,6 +198,7 @@ try {
   assert.equal(report.bytesBefore[CONFIGURED], 0, "a provider with a CLI path offers nothing to remove");
   assert.equal(report.bytesBefore[PI], 0, "Pi offers nothing to remove while DeepSeek runs on it");
 
+  await writeFile(offRecord, "{}\n");
   const snapshot = await runCauseEffect(manager.removeDownload(OFF));
   const removed = {
     versions: (await Promise.all(offVersions.map(exists))).every((found) => !found)

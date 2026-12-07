@@ -37,6 +37,7 @@ interface Retry {
 interface Report {
   passed: boolean;
   withOlderCopy?: { failedTry: FailedTry; retry: Retry };
+  damagedOlderCopy?: { failedTry: FailedTry; retry: Retry };
   onlyCopy?: { failedTry: FailedTry; retry: Retry };
   cancelledWait?: { phase: string; version: string | null; installKept: boolean };
   movedPin?: { fallback: string | null; afterDownloadFailure: string | null; afterChange: string | null };
@@ -90,16 +91,19 @@ const fetchImpl = async (input: string | URL | Request): Promise<Response> => {
   return new Response("not found", { status: 404 });
 };
 
-async function runScenario(name: string, olderVersion: string | null) {
+async function runScenario(name: string, olderCopy: "usable" | "damaged" | null) {
   const store = join(root, name, "store");
   const downloads = join(root, name, "downloads");
   mkdirSync(store, { recursive: true });
   mkdirSync(downloads, { recursive: true });
-  if (olderVersion) {
+  if (olderCopy) {
+    const olderVersion = "0.1.0";
     const olderBin = join(store, "codex", "linux-x64", olderVersion, "bin");
     mkdirSync(olderBin, { recursive: true });
     writeFileSync(join(olderBin, "codex"), `#!/bin/sh\necho "codex-cli ${olderVersion}"\n`);
     await chmod(join(olderBin, "codex"), 0o755);
+    if (olderCopy === "damaged")
+      writeFileSync(join(store, "codex", "linux-x64", `.${olderVersion}.verified.json`), "{}");
   }
   archiveRequests = 0;
   let starts = 0;
@@ -270,10 +274,16 @@ async function runMovedPin() {
 }
 
 try {
-  const withOlderCopy = await runScenario("with-older-copy", "0.1.0");
+  const withOlderCopy = await runScenario("with-older-copy", "usable");
   report.withOlderCopy = withOlderCopy;
   const onlyCopy = await runScenario("only-copy", null);
   report.onlyCopy = onlyCopy;
+  const damagedOlderCopy = await runScenario("damaged-older-copy", "damaged");
+  report.damagedOlderCopy = damagedOlderCopy;
+  assert.equal(damagedOlderCopy.failedTry.version, null);
+  assert.ok(damagedOlderCopy.failedTry.installKept);
+  assert.equal(damagedOlderCopy.retry.version, VERSION);
+  assert.equal(damagedOlderCopy.retry.archiveRequests, 1);
   const cancelledWait = await runCancelledWait();
   report.cancelledWait = cancelledWait;
   report.movedPin = await runMovedPin();
