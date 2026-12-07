@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { ProviderAccountStatus } from "@openbot/contracts/ipc";
+import type { AccountUsageLimit, ProviderAccountStatus } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Cause, Effect, Exit } from "effect";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
@@ -42,7 +42,7 @@ if (process.argv[2] === "-p") {
   }) + String.fromCharCode(10));
   process.stdout.write(JSON.stringify({
     status: "SUCCESS", num_turns: 0, conversation_id: "",
-    command: { name: "usage", data: { groups: [{ name: "Gemini Models", buckets: [
+    command: { name: "usage", data: { groups: process.env.FAKE_AGY_NO_USAGE ? [] : [{ name: "Gemini Models", buckets: [
       { id: "gemini-weekly", window: "weekly", remaining_fraction: 0.5, reset_time: "2099-01-01T00:00:00Z" },
     ] }] } },
   }) + String.fromCharCode(10));
@@ -189,6 +189,7 @@ interface Report {
   reconnect?: { logoutFirst: boolean; agentProcessStopped: boolean; accountState: string | undefined };
   remove?: { folderLeft: boolean; rows: number };
   signInAgain?: { googleRequests: string[]; stored: number; accountState: string | undefined };
+  unreadAccount?: { accountState: string | undefined; limit: AccountUsageLimit | null; otherReading: boolean };
   firstAccountTokens?: { legacyUnchanged: boolean; importedUnchanged: boolean };
   noSecondImport?: { tokenAtStart: boolean | undefined; tokenFile: boolean; legacyUnchanged: boolean };
   otherSignIn?: { tokenFile: boolean; marker: boolean; legacyUnchanged: boolean; started: boolean };
@@ -545,6 +546,28 @@ try {
   assert.deepEqual(report.signInAgain.googleRequests, [], "the sign-in check sends nothing to Google");
   assert.equal(report.signInAgain.stored, 1);
   assert.equal(report.signInAgain.accountState, "connected");
+
+  const [readAccount] = store.list("antigravity");
+  process.env.FAKE_AGY_NO_USAGE = "1";
+  await runCauseEffect(runtime.signInProviderAccountOnHost("antigravity", null, openPage));
+  delete process.env.FAKE_AGY_NO_USAGE;
+  const unread = store.list("antigravity").find((stored) => stored.id !== readAccount?.id);
+  assert.ok(readAccount && unread);
+  const unreadUsage = await runCauseEffect(runtime.accountUsage());
+  report.unreadAccount = {
+    accountState: accountRows(runtime)?.find((row) => row.id === unread.id)?.state,
+    limit: unreadUsage.limits.find((limit) => limit.accountId === unread.id) ?? null,
+    otherReading: unreadUsage.limits.some(
+      (limit) => limit.accountId === readAccount.id && (limit.primary || limit.secondary),
+    ),
+  };
+  assert.equal(report.unreadAccount.accountState, "connected");
+  assert.deepEqual(
+    report.unreadAccount.limit,
+    { id: "antigravity", accountId: unread.id, primary: null, secondary: null, readFailed: true },
+    "a connected account with no usage reading stays in Usage as not read",
+  );
+  assert.ok(report.unreadAccount.otherReading, "the other account keeps its reading");
 
   report.firstAccountTokens = {
     legacyUnchanged: (await readFile(join(defaultData, LEGACY_TOKEN_FILE), "utf8")) === defaultLegacy,

@@ -806,7 +806,15 @@ export class ProviderAccounts {
             return kept();
           }),
         ),
+        Effect.map((limit) => limit ?? this.#unreadIdleAccountUsage(account)),
       );
+  }
+
+  #unreadIdleAccountUsage(account: StoredProviderAccount): AccountUsageLimit | null {
+    if (!homeSupport(account.provider)?.usageLeavesSession) return null;
+    const reading = this.#usage.get(account.id)?.limit;
+    if (reading) return usageWindowResetSince(reading, 0) ? null : reading;
+    return { id: account.provider, accountId: account.id, primary: null, secondary: null, readFailed: true };
   }
 
   readonly usageFor = Effect.fn("ProviderAccounts.usageFor")(function* (
