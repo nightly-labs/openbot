@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "515c2bb7d5a44702fdfc1b1028998ed0ac12e2fe10158b4bf365ace63134093b",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -445,6 +445,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "9422e58247f644abf234503f9c4a3b340dc040d6900b44fbabeb788309d33b33",
+    },
+    {
+      slug: "autom",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "74e191d7ee6ee39807103a921cb2eb90f0400510385624e2d97e0adf18255f9b",
     },
     {
       slug: "aws-knowledge",
@@ -4325,6 +4331,47 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://attio.com",
     privacyPolicyUrl: "https://attio.com/legal/privacy",
     termsUrl: "https://attio.com/legal/services-agreement",
+    skills: [],
+  },
+  autom: {
+    slug: "autom",
+    name: "Autom",
+    tagline: "Search engine results",
+    description:
+      "Autom lets agents search Google, Bing, Brave, DuckDuckGo and Yahoo and get the results as structured JSON. Agents can search Google News, Images, Videos, Maps, Shopping and Jobs, ask Google AI Mode, fetch autocomplete suggestions, and look up the country, language and location codes that a search takes. Sign in to your Autom account through the browser. Each search uses credits from your Autom account.",
+    category: "research",
+    creatorName: "Autom",
+    iconUrl: "https://www.autom.dev/icon.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-search",
+        text: "Search Google for reviews of the Framework Laptop 13 and summarize what people say.",
+      },
+      { id: "prompt-maps", text: "Which cafés near the Louvre in Paris have the best ratings on Google Maps?" },
+      {
+        id: "prompt-compare",
+        text: 'Compare the top 10 Google results for "project management software" in the United States and in France.',
+      },
+      { id: "prompt-credits", text: "How many Autom credits do I have left?" },
+    ],
+    apps: [
+      {
+        id: "app-autom-mcp",
+        name: "Autom",
+        description: "Google, Bing, Brave, DuckDuckGo and Yahoo results, over Autom's MCP server with browser sign-in.",
+        iconUrl: "https://www.autom.dev/icon.png",
+        server: {
+          name: "autom",
+          transport: "http",
+          url: "https://mcp.autom.dev/",
+          auth: [{ id: "autom-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.autom.dev",
+    privacyPolicyUrl: "https://www.autom.dev/privacy",
+    termsUrl: "https://www.autom.dev/terms",
     skills: [],
   },
   "aws-knowledge": {

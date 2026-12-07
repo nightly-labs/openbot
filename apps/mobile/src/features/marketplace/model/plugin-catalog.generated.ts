@@ -2634,6 +2634,45 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "autom",
+    name: "Autom",
+    tagline: "Search engine results",
+    description:
+      "Autom lets agents search Google, Bing, Brave, DuckDuckGo and Yahoo and get the results as structured JSON. Agents can search Google News, Images, Videos, Maps, Shopping and Jobs, ask Google AI Mode, fetch autocomplete suggestions, and look up the country, language and location codes that a search takes. Sign in to your Autom account through the browser. Each search uses credits from your Autom account.",
+    category: "research",
+    creatorName: "Autom",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-search",
+        text: "Search Google for reviews of the Framework Laptop 13 and summarize what people say.",
+      },
+      { id: "prompt-maps", text: "Which cafés near the Louvre in Paris have the best ratings on Google Maps?" },
+      {
+        id: "prompt-compare",
+        text: 'Compare the top 10 Google results for "project management software" in the United States and in France.',
+      },
+      { id: "prompt-credits", text: "How many Autom credits do I have left?" },
+    ],
+    websiteUrl: "https://www.autom.dev",
+    privacyPolicyUrl: "https://www.autom.dev/privacy",
+    termsUrl: "https://www.autom.dev/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-autom-mcp",
+        name: "Autom",
+        description: "Google, Bing, Brave, DuckDuckGo and Yahoo results, over Autom's MCP server with browser sign-in.",
+        server: {
+          name: "autom",
+          transport: "http",
+          url: "https://mcp.autom.dev/",
+          auth: [{ id: "autom-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "aws-knowledge",
     name: "AWS Knowledge",
     tagline: "AWS documentation lookup",
