@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "5763b670865a42bf9974390edc6c6ca92cd843f879b2c38f46106720a01411a9",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -277,6 +277,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "7a0d7ffb21a2bffd98f2b8e08e7dd9e778ee5054a96cfd69d791d77233aafd12",
+    },
+    {
+      slug: "maeve-social",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "d693186f0f3f1dda5b454e5a8c4cd5043780a9ebb5181ebe941acbd2adcc0324",
     },
     {
       slug: "trypost",
@@ -3336,6 +3342,49 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://postiz.com",
     privacyPolicyUrl: "https://postiz.com/privacy",
     termsUrl: "https://postiz.com/terms",
+    skills: [],
+  },
+  "maeve-social": {
+    slug: "maeve-social",
+    name: "Maeve Social",
+    tagline: "Organic and paid social management",
+    description:
+      "Sign in to Maeve in your browser and choose the workspaces and permissions to share. Check your content calendar, compare posts, find media and request a review. With the right permissions, you can also schedule or publish content and manage paid ad campaigns.",
+    category: "automation",
+    creatorName: "Lily Dia Pty Ltd",
+    iconUrl: "https://maevesocial.com/android-chrome-512x512.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-performance",
+        text: "How did my Maeve Social workspace perform over the last 30 days, and which posts had the highest engagement?",
+      },
+      {
+        id: "prompt-calendar",
+        text: "What is on the content calendar next week, and which drafts are waiting for approval?",
+      },
+      {
+        id: "prompt-draft",
+        text: "Create a draft LinkedIn post from our best-performing content, but do not schedule or publish it.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-maeve-social-mcp",
+        name: "Maeve Social",
+        description: "Workspace analytics, social drafts, review requests and publishing with browser sign-in.",
+        iconUrl: "https://maevesocial.com/android-chrome-512x512.png",
+        server: {
+          name: "maeve",
+          transport: "http",
+          url: "https://api.maevesocial.com/mcp",
+          auth: [{ id: "maeve-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://maevesocial.com",
+    privacyPolicyUrl: "https://maevesocial.com/privacy",
+    termsUrl: "https://maevesocial.com/terms",
     skills: [],
   },
   trypost: {
