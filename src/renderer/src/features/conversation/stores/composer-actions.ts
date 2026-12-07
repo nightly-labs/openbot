@@ -50,6 +50,11 @@ export interface VoiceSend {
   onFailed: () => void;
 }
 
+export interface ContextSend {
+  queued: () => void;
+  settled: (delivered: boolean) => void;
+}
+
 export interface PastePreview {
   id: string;
   draftKey: string;
@@ -791,6 +796,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     voice?: VoiceSend,
     steer = false,
     keyChoiceMade = false,
+    onSettled?: (delivered: boolean) => void,
   ): Promise<boolean> {
     if (deps.attachmentBusy(targetOverride)) return false;
     if (!draftOverride && deps.currentEditingDeliveryId()) {
@@ -834,7 +840,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     stopTeamTyping();
     deps.setComposerError(null, target);
     deps.clearConversationError(target);
-    queueSend(target, draft, text, voice, steer);
+    queueSend(target, draft, text, voice, steer, onSettled);
     deps.clearSubmittedDraft(target, submittedSnapshot ?? draft);
     return true;
   }
@@ -872,6 +878,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     text: string,
     voice?: VoiceSend,
     steer = false,
+    onSettled?: (delivered: boolean) => void,
   ): void {
     const onScreen = () => targetShown(target);
     if (onScreen()) deps.followSentMessage();
@@ -897,7 +904,11 @@ export function createComposerActions(deps: ComposerActionsDeps) {
         target,
         pending.clientMessageId,
         pending.voiceRecordingDraftId ?? undefined,
-      );
+      ).catch((error: unknown) => {
+        onSettled?.(false);
+        throw error;
+      });
+      onSettled?.("messageId" in result);
       if ("messageId" in result) {
         dictatedSent?.(result.messageId);
         if (steer && onScreen()) steerQueued?.(result.messageId);
@@ -982,10 +993,10 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     void submitMessage();
   }
 
-  function submitComposerWithContext(context: string, onSent: () => void, keyChoiceMade = false): boolean {
+  function submitComposerWithContext(context: string, send: ContextSend, keyChoiceMade = false): boolean {
     if (deps.currentEditingDeliveryId() || composerAnswersPrompt()) return false;
     if (deps.attachmentBusy() || deps.uploadFailed() || deps.voicePhase() !== "idle" || !deps.agentReady()) return true;
-    if (!keyChoiceMade && deps.holdForUnsavedKey(() => void submitComposerWithContext(context, onSent, true)))
+    if (!keyChoiceMade && deps.holdForUnsavedKey(() => void submitComposerWithContext(context, send, true)))
       return true;
     const draft = copyComposerDraft(deps.currentDraft());
     const text = draft.text.trim() ? `${draft.text.trimEnd()}\n\n${context}` : context;
@@ -993,8 +1004,8 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       deps.setComposerError(t("error.agent.messageTooLong"), deps.currentTarget());
       return true;
     }
-    void submitMessage({ ...draft, text }, undefined, draft, undefined, false, true).then((sent) => {
-      if (sent) onSent();
+    void submitMessage({ ...draft, text }, undefined, draft, undefined, false, true, send.settled).then((queued) => {
+      if (queued) send.queued();
     });
     return true;
   }
