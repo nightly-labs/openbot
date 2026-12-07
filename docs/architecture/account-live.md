@@ -1,8 +1,10 @@
 # Account live socket
 
 Status: on in production since 2026-11-29 (developer decision), and in `env.test`. `env.preview`
-has no binding and no mode. To stop it, set `ACCOUNT_LIVE_MODE` to `off`: the routes return 404 and
-the clients go back to the 15-minute checks.
+has no binding. Since 2026-12-06 the socket is always on when the `ACCOUNT_LIVE` binding is present:
+the old `ACCOUNT_LIVE_MODE` setting is gone. To stop it, revert that code change and set
+`ACCOUNT_LIVE_MODE` to `off`, or remove the binding: the routes return 404 and the clients go back
+to the 15-minute checks.
 
 Decided by the developer on 2026-11-29: one Durable Object for each user that tells the clients of
 that user when the server list, the profile or the credits change. D1 stays the source of truth.
@@ -354,7 +356,7 @@ The response body does not change. The socket `hosts-request` path and the brows
 `/api/browser/v2/remote/hosts` do not use the copy yet.
 
 Switch and rollback: `HOST_LIST_COPY_MODE` is `on` in production from 2026-12-06, and `off` in
-`env.preview` and in `env.test`. It needs `ACCOUNT_LIVE_MODE` set to `on`. To roll back, set it to
+`env.preview` and in `env.test`. It needs the `ACCOUNT_LIVE` binding. To roll back, set it to
 `off` and deploy. No data changes.
 
 E2E: `apps/auth-api/scripts/host-list-copy-e2e.ts` (`bun run test:host-list-copy`). With the mode
@@ -375,11 +377,12 @@ Route and setting:
   `Authorization: Bearer`. The route checks it with `assertHostCredential`, as the other host routes
   do, removes the header, and sets `x-openbot-live-host` to the host ID. The object never sees the
   credential.
-- The Worker setting `HOST_LIVE_MODE` turns the route on (`on`). When it is not `on`, or the
-  `HOST_STATE` binding is missing, the route answers 404. A request that is not GET gets 405, and a
-  request that is not a WebSocket upgrade gets 426. It is `on` in the production `vars` of
-  `apps/auth-api/wrangler.jsonc`. The preview and test Workers do not set it. To stop it, remove the
-  setting: the route answers 404 again, and hosts try again after 22.5 min to 37.5 min.
+- The route is on when the `HOST_STATE` binding is present. When the binding is missing, the route
+  answers 404. A request that is not GET gets 405, and a request that is not a WebSocket upgrade gets
+  426. The Worker setting `HOST_LIVE_MODE` turned it on in production from 2026-11-30; since
+  2026-12-06 the code always takes that value, and the setting is gone. Production and the test
+  Worker have the binding; the preview Worker does not. To stop it, revert that code change: the
+  route answers 404 again, and hosts try again after 22.5 min to 37.5 min.
 - The object accepts the socket with hibernation, and answers `ping` with `pong` with no wake-up. It
   keeps at most 4 sockets for each host and closes the oldest.
 
@@ -518,8 +521,7 @@ WebSocket message to a Durable Object at 1/20 of a request.
 
 Switch:
 
-- The Worker setting `HOST_LIVE_PUSH` turns it on (`on`). It needs `HOST_LIVE_MODE` `on` and the
-  `HOST_STATE` binding too. It is not set in production, preview or test: the pushes use HTTP.
+- The Worker setting `HOST_LIVE_PUSH` turns it on (`on`). It needs the `HOST_STATE` binding too. It is not set in production, preview or test: the pushes use HTTP.
 - To turn it on, add `"HOST_LIVE_PUSH": "on"` to the production `vars` of
   `apps/auth-api/wrangler.jsonc`. `HostState` reads the setting from the objects Worker, not from
   the route. The deploy script deploys the objects Worker first, and that deploy closes all
@@ -531,7 +533,7 @@ Switch:
 
 Wire, in `packages/contracts/src/account-live.ts`:
 
-- While `HOST_LIVE_MODE` is `on`, the route gives the SHA-256 of the machine credential (base64url)
+- The route gives the SHA-256 of the machine credential (base64url)
   to the object in `x-openbot-live-credential`. The route removes this header from the client
   request first. The object keeps the hash in the socket attachment. When its own
   `HOST_LIVE_PUSH` is `on`, it sends the hello `{"type":"state","features":["live-activity"]}`. The
