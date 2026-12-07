@@ -1,5 +1,10 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { ROUTINE_LIMIT_POLICIES, ROUTINE_MISSED_POLICIES, ROUTINE_RUN_PLACES } from "@openbot/contracts/ipc";
+import {
+  ROUTINE_CHECK_SCRIPT_NAME_LIMIT,
+  ROUTINE_LIMIT_POLICIES,
+  ROUTINE_MISSED_POLICIES,
+  ROUTINE_RUN_PLACES,
+} from "@openbot/contracts/ipc";
 import { z } from "zod";
 import { WEBHOOK_EVENT_TYPE_MAX_LENGTH, WEBHOOK_FILTERS_LIMIT } from "./webhook-trigger";
 
@@ -93,6 +98,22 @@ export const routineMissedPolicyUpdateZodSchema = z
 export const routineRunPlaceZodSchema = z
   .enum(ROUTINE_RUN_PLACES)
   .describe("chat (default) or the routine's own thread. Use thread only when the user asks.");
+
+const ROUTINE_CHECK_SCRIPT_RULE =
+  'Executable in your workspace scripts folder. It runs before each scheduled run; a last output line {"wakeAgent": false} skips the turn. Own routines only.';
+
+const routineCheckScriptNameZodSchema = z
+  .string()
+  .min(1)
+  .max(ROUTINE_CHECK_SCRIPT_NAME_LIMIT)
+  .regex(/^[A-Za-z0-9_][A-Za-z0-9._-]*$/u);
+
+export const routineCheckScriptZodSchema = routineCheckScriptNameZodSchema.describe(ROUTINE_CHECK_SCRIPT_RULE);
+
+export const routineCheckScriptUpdateZodSchema = routineCheckScriptNameZodSchema
+  .or(z.literal(""))
+  .nullable()
+  .describe("checkScript of create_routine. null removes it.");
 
 export const webhookEventTypeZodSchema = z
   .string()

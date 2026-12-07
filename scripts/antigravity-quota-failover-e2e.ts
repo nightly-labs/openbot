@@ -42,7 +42,8 @@ if (process.argv[2] === "--version") {
 }
 const log = (entry) => fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify(entry) + NL);
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-parallel", "gemini-flash"];
+const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-parallel", "gemini-asker", "gemini-reply-a", "gemini-reply-b", "gemini-reply-c", "gemini-reply-q", "gemini-flash"];
+const servers = new Map();
 const models = { availableModels: MODELS.map((modelId) => ({ modelId, name: modelId })) };
 const current = new Map();
 const setup = (sessionId) => ({ sessionId, models: { ...models, currentModelId: current.get(sessionId) ?? MODELS[0] } });
@@ -53,14 +54,22 @@ function handle(message) {
   if (message.id === undefined) return;
   if (message.method === "initialize")
     return write({ id: message.id, result: { protocolVersion: 1, authMethods: [], agentCapabilities: { loadSession: true, sessionCapabilities: { resume: {} } } } });
-  if (message.method === "session/new") return write({ id: message.id, result: setup("agy-" + process.pid + "-" + ++sessions) });
-  if (message.method === "session/resume" || message.method === "session/load") return write({ id: message.id, result: setup(params.sessionId) });
+  if (message.method === "session/new") {
+    const sessionId = "agy-" + process.pid + "-" + ++sessions;
+    servers.set(sessionId, params.mcpServers ?? []);
+    return write({ id: message.id, result: setup(sessionId) });
+  }
+  if (message.method === "session/resume" || message.method === "session/load") {
+    servers.set(params.sessionId, params.mcpServers ?? []);
+    return write({ id: message.id, result: setup(params.sessionId) });
+  }
   if (message.method === "session/set_model") {
     current.set(params.sessionId, params.modelId);
     return write({ id: message.id, result: {} });
   }
   if (message.method === "session/prompt") {
     const text = params.prompt.map((block) => block.text ?? "").join("");
+    if (teammateTurn(message, params, text)) return;
     const model = current.get(params.sessionId) ?? MODELS[0];
     const quota = (model.startsWith("gemini-quota-") || model === "gemini-spent") && text.includes("QUOTA-NOW");
     const rate = model.startsWith("gemini-rate") && text.includes("RATE-NOW");
@@ -138,6 +147,64 @@ function handle(message) {
     return write({ id: message.id, result: { stopReason: "end_turn" } });
   }
   write({ id: message.id, result: {} });
+}
+async function bridge(server, session, body) {
+  const headers = { "content-type": "application/json", accept: "application/json, text/event-stream" };
+  for (const header of server.headers ?? []) headers[header.name] = header.value;
+  if (session.id) headers["mcp-session-id"] = session.id;
+  const response = await fetch(server.url, { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", ...body }) });
+  session.id = response.headers.get("mcp-session-id") ?? session.id;
+  return response.text();
+}
+async function sendMessage(sessionId, args) {
+  const server = (servers.get(sessionId) ?? []).find((entry) => entry.name === "openbot");
+  const session = { id: null };
+  await bridge(server, session, { id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "fake-agy", version: "1" } } });
+  await bridge(server, session, { method: "notifications/initialized" });
+  await bridge(server, session, { id: 2, method: "tools/call", params: { name: "tool_call", arguments: { name: "openbot.send_message", arguments: args } } });
+}
+const after = (text, prefix) => {
+  const start = text.lastIndexOf(prefix);
+  if (start < 0) return undefined;
+  const from = start + prefix.length;
+  return text.slice(from, text.indexOf('"', from));
+};
+function teammateTurn(message, params, text) {
+  const sessionId = params.sessionId;
+  const model = current.get(sessionId) ?? MODELS[0];
+  const marker = text.lastIndexOf("--- current message ---");
+  const latest = marker < 0 ? text : text.slice(marker);
+  const done = (answer) => {
+    update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: answer } });
+    write({ id: message.id, result: { stopReason: "end_turn" } });
+  };
+  if (model === "gemini-asker" && latest.includes("ASK-TEAMMATE ")) {
+    const [, recipient, word] = latest.slice(latest.lastIndexOf("ASK-TEAMMATE ")).split(NL)[0].split(" ");
+    log({ model, quota: false, rate: false, text });
+    sendMessage(sessionId, { recipientAgentIds: [recipient], text: "PING-NOW " + word, expectsReply: true }).then(() => done("Asked."));
+    return true;
+  }
+  if (!latest.includes("PING-NOW") || !(model.startsWith("gemini-reply-") || model === "gemini-flash")) return false;
+  log({ model, quota: false, rate: false, text });
+  const sender = after(latest, 'recipientAgentIds ["');
+  const replyTo = after(latest, 'replyToMessageId "');
+  if (model === "gemini-flash") {
+    sendMessage(sessionId, { recipientAgentIds: [sender], text: "BACKUP-REPLY", replyToMessageId: replyTo, expectsReply: false }).then(() => done("Status: done"));
+    return true;
+  }
+  const args = model === "gemini-reply-c"
+    ? { recipientAgentIds: [sender], text: "PROGRESS-NOTE", expectsReply: false }
+    : { recipientAgentIds: [sender], text: "TEAMMATE-REPLY", replyToMessageId: replyTo, expectsReply: false };
+  const callId = "send-" + Date.now();
+  const shown = model !== "gemini-reply-b";
+  if (shown) update(sessionId, { sessionUpdate: "tool_call", toolCallId: callId, title: "openbot / tool_call", kind: "other", status: "in_progress", rawInput: { name: "openbot.send_message" } });
+  sendMessage(sessionId, args).then(() => {
+    if (shown) update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: callId, status: "completed", rawOutput: { ok: true } });
+    done(model === "gemini-reply-q"
+      ? NL + "\u26A0 Usage Limit Reached" + NL + NL + "Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 89h21m"
+      : NL + "\u26A0 Agent execution terminated due to error: Post https://cloudcode-pa.googleapis.com/v1internal:streamGenerateContent: read tcp 192.0.2.5:5555->198.51.100.1:443: read: connection reset by peer");
+  });
+  return true;
 }
 let buffer = "";
 process.stdin.setEncoding("utf8");
@@ -687,6 +754,117 @@ try {
   assert.equal(channelCase.status, "completed", `${channelCase.name}: the next channel task completes`);
   assert.equal(channelCase.model, BACKUP, `${channelCase.name}: the agent is on the backup model`);
   channelCase.passed = true;
+
+  const asker = await runCauseEffect(
+    agents.createAgent({
+      name: "Asker",
+      description: "Asks a teammate.",
+      avatarSeed: "gemini-asker",
+      avatarHue: null,
+      provider: "antigravity",
+      model: "gemini-asker",
+      initialMessage: "Hello.",
+    }),
+  );
+  await waitFor("asker: the first turn", () => idle(asker.id));
+  const askTeammate = async (name: string, model: string) => {
+    const teammate = await runCauseEffect(
+      agents.createAgent({
+        name,
+        description: "Answers a teammate.",
+        avatarSeed: model,
+        avatarHue: null,
+        provider: "antigravity",
+        model,
+        initialMessage: "Hello.",
+      }),
+    );
+    await waitFor(`${name}: the first turn`, () => idle(teammate.id));
+    await runCauseEffect(
+      agents.updateAgent({
+        agentId: teammate.id,
+        backupModels: { automatic: true, order: [{ provider: "antigravity", model: BACKUP }] },
+      }),
+    );
+    const before = prompts().length;
+    await runCauseEffect(agents.sendMessage({ agentId: asker.id, text: `ASK-TEAMMATE ${teammate.id} ${model}` }));
+    const request = await waitFor(`${name}: the request`, () =>
+      agents
+        .listQueue(teammate.id)
+        .deliveries.find((delivery) => delivery.sender.kind === "agent" && delivery.sender.agentId === asker.id),
+    );
+    const status = await waitFor(`${name}: the request to end`, () => {
+      const value = mailbox.getDelivery(request.id)?.delivery.status;
+      return value === "completed" || value === "failed" ? value : null;
+    });
+    await waitFor(`${name}: both agents idle`, () => idle(asker.id) && idle(teammate.id));
+    const replies = agents
+      .listQueue(asker.id)
+      .deliveries.filter((delivery) => delivery.sender.kind === "agent" && delivery.sender.agentId === teammate.id)
+      .map((delivery) => delivery.text);
+    const runs = prompts()
+      .slice(before)
+      .filter((prompt) => prompt.text.includes("PING-NOW") && prompt.model !== "gemini-asker");
+    const result: CaseReport = {
+      name,
+      status,
+      model: store.list().find((candidate) => candidate.id === teammate.id)?.model,
+      prompts: runs.map((prompt) => ({
+        model: prompt.model,
+        quota: false,
+        rate: false,
+        continuation: prompt.text.includes(CONTINUATION),
+        workSteps: prompt.text.includes("PROGRESS-NOTE"),
+      })),
+      errors: 0,
+      passed: false,
+    };
+    report.cases.push(result);
+    return { teammate, result, replies };
+  };
+
+  for (const [name, model] of [
+    ["teammate replied, then a network error, tool call shown", "gemini-reply-a"],
+    ["teammate replied, then a network error, tool call hidden", "gemini-reply-b"],
+  ] as const) {
+    const { teammate, result, replies } = await askTeammate(name, model);
+    assert.deepEqual(replies, ["TEAMMATE-REPLY"], `${name}: the asker gets exactly one reply`);
+    assert.deepEqual(
+      result.prompts.map((prompt) => prompt.model),
+      [model],
+      `${name}: the answered request does not run again on the backup`,
+    );
+    const next = await runCauseEffect(agents.sendMessage({ agentId: teammate.id, text: "Hello again." }));
+    const nextId = next.deliveries[0]?.id ?? "";
+    await waitFor(
+      `${name}: the next message to end`,
+      () => mailbox.getDelivery(nextId)?.delivery.status === "completed",
+    );
+    result.model = store.list().find((candidate) => candidate.id === teammate.id)?.model;
+    assert.equal(result.model, BACKUP, `${name}: the next message uses the backup model`);
+    result.passed = true;
+  }
+
+  const lockedTeammate = await askTeammate("teammate replied, then Google locked the plan", "gemini-reply-q");
+  assert.deepEqual(lockedTeammate.replies, ["TEAMMATE-REPLY"], "After a plan lock, the asker gets exactly one reply.");
+  assert.deepEqual(
+    lockedTeammate.result.prompts.map((prompt) => prompt.model),
+    ["gemini-reply-q"],
+    "After a plan lock, the answered request does not run again.",
+  );
+  lockedTeammate.result.passed = true;
+
+  const unanswered = await askTeammate("teammate sent a note but no reply, then a network error", "gemini-reply-c");
+  assert.deepEqual(
+    unanswered.result.prompts.map((prompt) => [prompt.model, prompt.continuation, prompt.workSteps]),
+    [
+      ["gemini-reply-c", false, false],
+      [BACKUP, true, true],
+    ],
+    "The backup continues the unanswered request and sees the message that the turn already sent.",
+  );
+  assert.equal(unanswered.result.status, "completed", "The backup finishes the unanswered request.");
+  unanswered.result.passed = true;
 
   const parallelCase: CaseReport = {
     name: "quota on two chats at once, switch without asking",

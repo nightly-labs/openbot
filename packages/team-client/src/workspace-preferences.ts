@@ -2,6 +2,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result, Schema } from "effect";
 import { remoteHostFingerprint } from "./host-key-handover";
 
+const SidebarPinEntry = Schema.Struct({ kind: Schema.Literals(["agent", "channel"]), id: Schema.String });
 const WorkspacePreferences = Schema.Struct({
   hidden: Schema.mutableKey(Schema.mutable(Schema.Array(Schema.String))),
   pinned: Schema.mutableKey(Schema.mutable(Schema.Array(Schema.String))),
@@ -9,11 +10,8 @@ const WorkspacePreferences = Schema.Struct({
   hiddenChannels: Schema.mutableKey(Schema.optional(Schema.mutable(Schema.Array(Schema.String)))),
   pinnedWorkflows: Schema.mutableKey(Schema.optional(Schema.mutable(Schema.Array(Schema.String)))),
   collapsedSections: Schema.mutableKey(Schema.optional(Schema.mutable(Schema.Array(Schema.String)))),
-  pinOrder: Schema.mutableKey(
-    Schema.optional(
-      Schema.mutable(Schema.Array(Schema.Struct({ kind: Schema.Literals(["agent", "channel"]), id: Schema.String }))),
-    ),
-  ),
+  pinOrder: Schema.mutableKey(Schema.optional(Schema.mutable(Schema.Array(SidebarPinEntry)))),
+  folderPins: Schema.mutableKey(Schema.optional(Schema.mutable(Schema.Array(SidebarPinEntry)))),
   pinsPending: Schema.mutableKey(Schema.optional(Schema.Boolean)),
 });
 export type RemoteWorkspacePreferences = typeof WorkspacePreferences.Type;
@@ -54,6 +52,7 @@ export function createWorkspacePreferences(
       ...(value.pinnedWorkflows ? { pinnedWorkflows: value.pinnedWorkflows } : {}),
       ...(value.collapsedSections ? { collapsedSections: value.collapsedSections } : {}),
       ...(value.pinOrder ? { pinOrder: value.pinOrder } : {}),
+      ...(value.folderPins ? { folderPins: value.folderPins } : {}),
       ...(value.pinsPending ? { pinsPending: true } : {}),
     };
     cache.set(hostId, preferences);

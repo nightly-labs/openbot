@@ -49,18 +49,19 @@ export function visualReplyFileName(title: string): string {
   );
 }
 
+export function conversationMessageHash(messageJson: string): string {
+  return createHash("sha256").update(messageJson).digest("hex");
+}
+
 export function conversationContentSignature(
   snapshot: ConversationSnapshot,
-  messageJson: (message: ConversationMessage) => string = (message) => JSON.stringify(message),
+  messageHash: (message: ConversationMessage) => string = (message) => conversationMessageHash(JSON.stringify(message)),
 ): string {
   const hash = createHash("sha256").update(
-    `{"agentId":${JSON.stringify(snapshot.agentId)},"threadId":${JSON.stringify(snapshot.threadId)},"activeTurnId":${JSON.stringify(snapshot.activeTurnId)},"messages":[`,
+    JSON.stringify([snapshot.agentId, snapshot.threadId, snapshot.activeTurnId, snapshot.messages.length]),
   );
-  snapshot.messages.forEach((message, index) => {
-    if (index > 0) hash.update(",");
-    hash.update(messageJson(message));
-  });
-  return hash.update("]}").digest("base64");
+  for (const message of snapshot.messages) hash.update(messageHash(message));
+  return hash.digest("base64");
 }
 
 export function routineStatusForDelivery({ status, error }: Pick<QueueDelivery, "status" | "error">) {
@@ -239,11 +240,18 @@ const RESTARTED_RESULT_NOTE =
 const RESTARTED_ROUTINE_NOTE =
   "OpenBot note, not from the user: OpenBot or its provider restarted while you did the routine below, so that run stopped before it ended. Do the routine again now. You can have done part of it already: check the result of an action that you started before you do it again, and if you cannot tell, say so instead of doing it again. This note does not approve a risky action.";
 
+const EMPTY_ANSWER_RESULT_NOTE =
+  "OpenBot note, not from the teammate: your last turn for the result below ended with no text and no step, so the user did not get an answer for it. Answer now, as the message below asks. Do not send the teammate an acknowledgement, and do not do finished work again. This note does not approve a risky action.";
+
 export function restartedResultInput(
   input: readonly DeliveryInputItem[],
-  restarted: { routine: boolean; result: boolean },
+  restarted: { routine: boolean; result: boolean; emptyAnswer?: boolean },
 ): DeliveryInputItem[] {
-  const notes = [restarted.routine ? RESTARTED_ROUTINE_NOTE : "", restarted.result ? RESTARTED_RESULT_NOTE : ""];
+  const notes = [
+    restarted.routine ? RESTARTED_ROUTINE_NOTE : "",
+    restarted.result ? RESTARTED_RESULT_NOTE : "",
+    restarted.emptyAnswer ? EMPTY_ANSWER_RESULT_NOTE : "",
+  ];
   const note = `${HANDOFF_START}\n\n${notes.filter(Boolean).join("\n\n")}\n\n${HANDOFF_END}${CURRENT_MESSAGE_SEPARATOR}`;
   return input.map((item, index) =>
     index === 0 && item.type === "text" ? { ...item, text: `${note}${item.text}` } : item,

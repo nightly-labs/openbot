@@ -20,7 +20,10 @@ import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex
 import { CUSTOM_PROVIDER_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-account-v1";
 import { PROVIDER_ACCOUNT_CODE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-code-v1";
-import { PROVIDER_ACCOUNT_KEYS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-keys-v1";
+import {
+  PROVIDER_ACCOUNT_API_KEYS_CAPABILITY,
+  PROVIDER_ACCOUNT_KEYS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/provider-account-keys-v1";
 import { PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
 import { PROVIDER_ACCOUNT_POOL_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
 import {
@@ -326,6 +329,9 @@ const Providers = createSimpleContext({
     const accountKeysServerId = createMemo(
       () => remoteAdminServer(activeServer(), PROVIDER_ACCOUNT_KEYS_CAPABILITY)?.id,
     );
+    const accountApiKeysServerId = createMemo(
+      () => remoteAdminServer(activeServer(), PROVIDER_ACCOUNT_API_KEYS_CAPABILITY)?.id,
+    );
 
     const providerAccounts = createMemo<ProviderAccountActions | undefined>(() => {
       const hostServerId = accountsAdminServerId();
@@ -392,6 +398,7 @@ const Providers = createSimpleContext({
             ? {
                 connectKey: (provider: AgentProviderId, accountId: string | null, key: string) =>
                   changed(providerAdmin().connectAccountKey({ provider, accountId, key }, hostServerId)),
+                apiKeyAccounts: accountApiKeysServerId() === hostServerId,
               }
             : {}),
         };
@@ -411,6 +418,7 @@ const Providers = createSimpleContext({
         windowsCodeSignIn: appInfo()?.platform === "win32",
         connectKey: (provider, accountId, key) =>
           apply(providersPort().connectProviderAccountKey({ provider, accountId, key })),
+        apiKeyAccounts: true,
         cancel: async (provider, accountId) => {
           await providersPort().cancelProviderAccountSignIn({ provider, accountId });
         },

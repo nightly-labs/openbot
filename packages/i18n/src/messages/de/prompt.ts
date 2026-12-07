@@ -26,6 +26,12 @@ export const messages = {
   "prompt.approval.allow": "Erlauben",
   "prompt.approval.alwaysAllow": "Immer erlauben",
   "prompt.approval.deny": "Ablehnen",
+  "prompt.inbox.label": "Anfragen",
+  "prompt.inbox.title": "{agent} braucht dich",
+  "prompt.inbox.needsYou": "Braucht dich",
+  "prompt.inbox.hint.enter": "Drücke ↑ in einer leeren Nachricht, um mit Tasten zu antworten",
+  "prompt.inbox.hint.keys": "1–9 wählen · Leertaste markieren · Enter senden · Esc zurück",
+  "prompt.inbox.count": { one: "{count} Anfrage", other: "{count} Anfragen" },
   "prompt.approval.cut":
     "Diese Karte zeigt nur den Anfang der Anfrage und bietet daher nur Ablehnen an. Wenn Erlauben nicht bald erscheint, aktualisiere OpenBot auf dem Server.",
   "prompt.approval.report.bugHeadline": "Einen Fehler gefunden? Lass ihn uns beheben.",

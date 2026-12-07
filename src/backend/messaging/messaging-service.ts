@@ -85,6 +85,8 @@ import {
   type StatusReaction,
   TelegramCallError,
   WhatsAppAnswerPartlySent,
+  WhatsAppPostNeedsConfirmation,
+  WhatsAppPostUnconfirmed,
   WhatsAppRefusedError,
 } from "./messaging-types";
 import { type SlackAppPort, SlackConnect, type SlackConnectFailed } from "./slack/slack-connect";
@@ -280,6 +282,9 @@ export class MessagingService {
     this.#threads.setOwnerPostSource(
       (link) => this.#whatsapp?.postsAsOwner(link.connectionId, link.platformChannelId) === true,
     );
+    this.#threads.setEveryMessageSource(
+      (link) => this.#whatsapp?.everyMessageGroup(link.connectionId, link.platformChannelId) === true,
+    );
     this.#threads.setHistorySource((link, scope, limit, filter) => this.#recentMessages(link, scope, limit, filter));
     this.#threads.setOutbound({
       keysUnreadable: (connectionId) => {
@@ -318,6 +323,7 @@ export class MessagingService {
     for (const waiters of [...this.#transportWaiters.values()]) for (const ready of [...waiters]) ready();
     this.#threads.setContextSource(null);
     this.#threads.setOwnerPostSource(null);
+    this.#threads.setEveryMessageSource(null);
     this.#threads.setHistorySource(null);
     this.#threads.setOutbound(null);
     this.#ingress?.handle(null);
@@ -413,6 +419,16 @@ export class MessagingService {
   ) {
     const whatsapp = yield* messagingStep(() => this.#requireWhatsApp());
     yield* whatsapp.setSenderReadOnly(workspaceId, senderId, readOnly).pipe(toMessagingOperationFailed);
+  }).bind(this);
+
+  readonly setWhatsAppGroupEveryMessage = Effect.fn("MessagingService.setWhatsAppGroupEveryMessage")(function* (
+    this: MessagingService,
+    workspaceId: string,
+    groupId: string,
+    everyMessage: boolean,
+  ) {
+    const whatsapp = yield* messagingStep(() => this.#requireWhatsApp());
+    yield* whatsapp.setGroupEveryMessage(workspaceId, groupId, everyMessage).pipe(toMessagingOperationFailed);
   }).bind(this);
 
   readonly answerWhatsAppRequest = Effect.fn("MessagingService.answerWhatsAppRequest")(function* (
@@ -517,6 +533,7 @@ export class MessagingService {
     on: boolean,
   ): Effect.Effect<void> {
     if (on && this.#whatsapp?.statusReactions(live.record.connectionId) === false) return Effect.void;
+    if (on && this.#whatsapp?.everyMessageGroup(live.record.connectionId, target.platformChannelId)) return Effect.void;
     return live.adapter.react(target, messageId, reaction, on).pipe(Effect.catch(() => Effect.void));
   }
 
@@ -1345,7 +1362,10 @@ export class MessagingService {
       const oldest = this.#recent.values().next().value;
       if (oldest !== undefined) this.#recent.delete(oldest);
     }
-    if (existing && CANCEL_TEXT.test(message.text) && message.files.length === 0) {
+    const chatter =
+      !message.mentioned &&
+      this.#whatsapp?.everyMessageGroup(live.record.connectionId, message.platformChannelId) === true;
+    if (existing && !chatter && CANCEL_TEXT.test(message.text) && message.files.length === 0) {
       if (yield* this.#threads.stop(existing.linkId, message.authorId).pipe(toMessagingOperationFailed)) {
         yield* this.#react(live, message.target, message.platformMessageId, "stopped", true);
         return;
@@ -1711,7 +1731,9 @@ export class MessagingService {
     if (!live?.identity) return { error: MESSAGING_NOT_RUNNING };
     const platform = live.record.platform;
     return yield* Effect.gen(function* () {
-      const place = (yield* live.adapter.places()).places.find((candidate) => candidate.id === placeId);
+      const place = live.adapter.place
+        ? yield* live.adapter.place(placeId)
+        : (yield* live.adapter.places()).places.find((candidate) => candidate.id === placeId);
       if (!place)
         return {
           error:
@@ -1766,7 +1788,9 @@ export class MessagingService {
           }
         : {};
     if (!text.trim() && !embeds.length && files.length) {
-      const result = yield* Effect.result(live.adapter.upload(target, files));
+      const result = yield* Effect.result(
+        live.adapter.upload(target, files).pipe(Effect.provideService(WhatsAppPostNeedsConfirmation, false)),
+      );
       if (Result.isFailure(result))
         return {
           error: `${refusal(result.failure)} A file can be in the place already. Do not post it again only because of this error.`,
@@ -1791,11 +1815,17 @@ export class MessagingService {
     const single = files.length === 1 && !embeds.length ? files[0] : undefined;
     if (single && live.adapter.postFileWithText) {
       const captioned = yield* Effect.result(live.adapter.postFileWithText(target, text, single));
-      if (Result.isFailure(captioned))
+      if (Result.isFailure(captioned)) {
+        const unconfirmed = captioned.failure.cause;
+        if (!(unconfirmed instanceof WhatsAppPostUnconfirmed))
+          return { error: refusal(captioned.failure), failure: "unknown" as const };
+        live.adapter.rememberPost?.(target, unconfirmed.messageId, `${text}\nFiles: ${single.name}`);
         return {
           error: refusal(captioned.failure),
           failure: "unknown" as const,
+          ...directPing(`${text}\nFiles: ${single.name}`),
         };
+      }
       if (captioned.success) {
         live.adapter.rememberPost?.(target, captioned.success, `${text}\nFiles: ${single.name}`);
         return {
@@ -1808,6 +1838,18 @@ export class MessagingService {
         };
       }
     }
+    const uploadFiles: Effect.Effect<PostFileUpload> = files.length
+      ? live.adapter.upload(target, files).pipe(
+          Effect.provideService(WhatsAppPostNeedsConfirmation, false),
+          Effect.map((uploaded) => ({ skipped: uploaded.skipped, reason: null })),
+          Effect.catch((failure) =>
+            Effect.sync(() => {
+              this.#warn(failure.cause);
+              return { skipped: files.map((file) => file.name), reason: refusal(failure) };
+            }),
+          ),
+        )
+      : Effect.succeed({ skipped: [], reason: null });
     const posted = yield* (
       postEmbeds && embeds.length
         ? postEmbeds.call(live.adapter, target, text, embeds.map(redactEmbed))
@@ -1819,25 +1861,21 @@ export class MessagingService {
         ...(guildId ? { url: `https://discord.com/channels/${guildId}/${target.platformChannelId}/${messageId}` } : {}),
         ...(pinged.length ? { ping: { userIds: pinged, text } } : directPing(text)),
       })),
-      Effect.catch((failure) =>
-        Effect.succeed({
-          error: `${refusal(failure)} A long text goes in more than one post, so a part of it can be posted already. Do not post it again only because of this error.`,
-          failure: "unknown" as const,
-        }),
-      ),
+      Effect.catch((failure) => {
+        const error = `${refusal(failure)} A long text goes in more than one post, so a part of it can be posted already. Do not post it again only because of this error.`;
+        if (!(failure.cause instanceof WhatsAppPostUnconfirmed))
+          return Effect.succeed({ error, failure: "unknown" as const });
+        return uploadFiles.pipe(
+          Effect.map((upload) => ({
+            error: `${error}${unconfirmedPostFilesNote(files, upload.skipped)}`,
+            failure: "unknown" as const,
+            ...directPing(text),
+          })),
+        );
+      }),
     );
     if (!("posted" in posted)) return posted;
-    const upload = files.length
-      ? yield* live.adapter.upload(target, files).pipe(
-          Effect.map((uploaded) => ({ skipped: uploaded.skipped, reason: null })),
-          Effect.catch((failure) =>
-            Effect.sync(() => {
-              this.#warn(failure.cause);
-              return { skipped: files.map((file) => file.name), reason: refusal(failure) };
-            }),
-          ),
-        )
-      : { skipped: [], reason: null };
+    const upload = yield* uploadFiles;
     const skippedFiles = upload.skipped;
     const sentFiles = files.map((file) => file.name).filter((name) => !skippedFiles.includes(name));
     live.adapter.rememberPost?.(
@@ -2523,6 +2561,16 @@ const PLACES_NOTES: Partial<Record<MessagingPlatform, string>> = {
 const WHATSAPP_NOT_CONNECTED =
   "WhatsApp is not connected on this number now. Tell the user to open Marketplace, then Apps, then WhatsApp, and to use Reconnect or Link again for this number.";
 
+interface PostFileUpload {
+  skipped: string[];
+  reason: string | null;
+}
+
+function unconfirmedPostFilesNote(files: MessagingAnswerFile[], skipped: string[]): string {
+  if (!files.length) return "";
+  return skipped.length ? ` These files were not sent: ${skipped.join(", ")}.` : " The files of this post were sent.";
+}
+
 const WHATSAPP_LOCAL_REFUSALS = new Map([
   [
     "place_not_allowed",
@@ -2540,7 +2588,7 @@ const WHATSAPP_LOCAL_REFUSALS = new Map([
   ["not_linked", WHATSAPP_NOT_CONNECTED],
   [
     "not_confirmed",
-    "The WhatsApp connection dropped before WhatsApp confirmed the message, also after OpenBot sent it again. It can be in the chat already. Do not post it again only because of this error: tell the user to check the chat.",
+    "WhatsApp did not confirm the message. It can be in the chat already, or it can be missing. Do not post it again only because of this error: tell the user to check the chat.",
   ],
 ]);
 

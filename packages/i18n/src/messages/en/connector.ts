@@ -446,6 +446,8 @@ export const messages = defineMessages("connector", {
   "connector.whatsapp.senderAccess": "Access for {name}",
   "connector.whatsapp.senderReplies": "Can give work",
   "connector.whatsapp.senderReadOnly": "Read only",
+  "connector.whatsapp.senderMentions": "Mentions only",
+  "connector.whatsapp.senderEveryMessage": "Every message",
   "connector.whatsapp.addContact": "Add contact",
   "connector.whatsapp.addGroup": "Add group",
   "connector.whatsapp.contactTitle": "Add a contact",

@@ -124,9 +124,18 @@ try {
       true,
     "the open chat",
   );
+  await until(
+    async () =>
+      (await app.eval(
+        "dock",
+        `document.querySelector('.agent-dock-panel [data-preview-kind="chart"] [role="img"][aria-label^="Dock chart"]') !== null`,
+        decodeBoolean,
+      )) === true,
+    "the drawn chart in the dock chat",
+  );
   await settle(app);
   screenshot(session, "03-chat");
-  steps.push({ step: "click opens the chat" });
+  steps.push({ step: "click opens the chat and draws its chart" });
 
   const composer = ".agent-dock-panel [contenteditable='true'], .agent-dock-panel textarea";
   const field = await screenPoint(app, composer);

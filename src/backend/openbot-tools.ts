@@ -25,6 +25,7 @@ import { createChannelToolSchema, listChannelsToolSchema, updateChannelToolSchem
 import { setCommitCoAuthorToolSchema } from "./agent/commit-co-author-tool";
 import { CREDIT_MEDIA_TOOL_DEFINITIONS } from "./agent/credit-media-tools";
 import { CRM_TOOL_DEFINITIONS } from "./agent/crm-tool";
+import { dashboardToolSchema } from "./agent/dashboard-tools";
 import { DATA_TOOL_DEFINITIONS } from "./agent/data-tools";
 import { deleteAgentToolSchema } from "./agent/delete-agent-tool";
 import { HISTORY_TOOL_DEFINITIONS } from "./agent/history-tools";
@@ -75,6 +76,8 @@ import { MESSAGING_TOOL_DEFINITIONS } from "./messaging/messaging-tools";
 import { ROUTINE_FLOW_TOOL_DEFINITIONS } from "./routine-flows/routine-flow-tools";
 import {
   ROUTINE_INSTRUCTION_RULE,
+  routineCheckScriptUpdateZodSchema,
+  routineCheckScriptZodSchema,
   routineInstructionZodSchema,
   routineLimitPolicyZodSchema,
   routineMissedPolicyUpdateZodSchema,
@@ -350,6 +353,12 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     shape: organizeLibraryToolSchema.shape,
   },
   {
+    name: "dashboard",
+    description:
+      "Keep cards on the user's Dashboard, a 4-column grid in its own tab. list gives the cardId, title, content and size of each card; with cardId, also its chart lines. add needs title and one of chart (the lines inside a ```chart block), number (optional caption) or text; give request, the user's words that the card answers. update changes title, request or content; move puts cardId before before, or last; resize sets cols and rows (1 to 4); remove deletes cardId. A size that does not fit the chart is refused with the nearest size that fits. refresh {command, everySeconds} keeps a card current with no model turn: OpenBot runs the shell command in your workspace at once and every everySeconds (10 to 86400), and puts its output in the card: chart lines, a number with an optional caption on line 2, or text. Use it for CPU use or an API call with curl and jq; use a routine for data that needs your judgment. refresh null stops it. Add or remove a card only when the user asks.",
+    shape: dashboardToolSchema.shape,
+  },
+  {
     name: "html_preview",
     description: `Draw an HTML page out of view and get a screenshot, the content height and the console output. The user does not see it. Use it to check a page before you call html_render, and correct what the screenshot or the console shows. ${VISUAL_PAGE_RULES}`,
     shape: htmlPreviewToolSchema.shape,
@@ -548,6 +557,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
       limitPolicy: routineLimitPolicyZodSchema.optional(),
       missedPolicy: routineMissedPolicyZodSchema.optional(),
       runIn: routineRunPlaceZodSchema.optional(),
+      checkScript: routineCheckScriptZodSchema.optional(),
     },
   },
   {
@@ -601,6 +611,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
       limitPolicy: routineLimitPolicyZodSchema.optional(),
       missedPolicy: routineMissedPolicyUpdateZodSchema.optional(),
       runIn: routineRunPlaceZodSchema.optional(),
+      checkScript: routineCheckScriptUpdateZodSchema.optional(),
     },
   },
   {
@@ -748,7 +759,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     description: [
       "Ask the user for an API key, token or password that your task needs, and wait. The user enters it in a secure form; OpenBot saves it outside your workspace, for all agents or only you; you never get the value.",
       'Result JSON: {"status":"saved","name","path"}; {"status":"skipped"} when the user closed the form; or {"status":"expired"} when the turn ended first.',
-      "Read the key from the file in your command, and quote the path, which can hold spaces: OPENAI_API_KEY=\"$(cat '<path>')\" python script.py. Never print, log or copy the value, or write it into the workspace.",
+      "Quote the key path: OPENAI_API_KEY=\"$(cat '<path>')\" python app.py. Pass a password by file or stdin (sshpass -f), not as an argument. Never print, trace (set -x), log, copy or store it in the workspace.",
       "Call list_api_keys first: do not ask again for a saved key. A new answer replaces the saved key. Only the server owner or an admin can answer. Not in an external chat.",
     ].join(" "),
     shape: requestApiKeyToolSchema.shape,

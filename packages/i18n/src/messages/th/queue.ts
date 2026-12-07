@@ -22,6 +22,7 @@ export const messages = {
   "queue.item.notSteered": "ไม่ได้ปรับทิศทาง",
   "queue.item.steerFallback.steerFailed": "ปรับทิศทางไม่สำเร็จ ข้อความจึงรออยู่ในคิว",
   "queue.item.steerFallback.routineRun": "มีงานประจำกำลังทำงานอยู่ ข้อความจึงรออยู่ในคิว",
+  "queue.item.steerFallback.agentRequest": "คำขอของเอเจนต์อื่นกำลังทำงานอยู่ ข้อความจึงรออยู่ในคิว",
   "queue.item.runAsTask": "เรียกใช้ในเธรดใหม่",
   "queue.item.runAsTaskLabel": "เรียกใช้ข้อความในคิว {position} ในเธรดใหม่",
   "queue.item.deleteLabel": "ลบข้อความในคิว {position}",

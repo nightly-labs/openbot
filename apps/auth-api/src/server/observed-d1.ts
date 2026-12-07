@@ -1,5 +1,8 @@
 import {
+  d1RequestClientBookmark,
   d1RequestClientReplicaTarget,
+  d1RequestLatestBookmark,
+  d1RequestRechecks,
   d1RequestReplicaTarget,
   d1RequestShowsClientWrites,
   d1RequestTarget,
@@ -32,8 +35,12 @@ export function d1OverloadedRecently(now: number): boolean {
   return now - unrecoveredOverloadAt < UNRECOVERED_OVERLOAD_WINDOW_MS;
 }
 
+export function rememberD1Overload(): void {
+  unrecoveredOverloadAt = Date.now();
+}
+
 function rememberUnrecovered(failure: D1FailureClass): void {
-  if (failure === "overloaded") unrecoveredOverloadAt = Date.now();
+  if (failure === "overloaded") rememberD1Overload();
 }
 
 export function d1FailureClass(error: unknown): D1FailureClass {
@@ -224,6 +231,10 @@ export function primaryD1(database: D1Database): D1Database {
   return observedWith(database, "primary", primaryDatabases);
 }
 
+export function requestRechecksOnPrimary(database: D1Database): boolean {
+  return d1RequestRechecks(database instanceof ObservedDatabase ? database.source : database);
+}
+
 export function replicaShowsClientWrites(database: D1Database): boolean {
   return d1RequestShowsClientWrites(database instanceof ObservedDatabase ? database.source : database);
 }
@@ -234,6 +245,14 @@ export function observedD1Session(
 ): D1DatabaseSession {
   const source = database instanceof ObservedDatabase ? database.source : database;
   return new ObservedSession(source.withSession(constraintOrBookmark));
+}
+
+export function clientBookmarkD1(database: D1Database): D1SessionBookmark | null {
+  return d1RequestClientBookmark(database instanceof ObservedDatabase ? database.source : database);
+}
+
+export function requestBookmarkD1(database: D1Database): D1SessionBookmark | null {
+  return d1RequestLatestBookmark(database instanceof ObservedDatabase ? database.source : database);
 }
 
 export function clientReplicaD1(database: D1Database): D1DatabaseSession | null {

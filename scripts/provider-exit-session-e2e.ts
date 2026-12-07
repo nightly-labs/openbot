@@ -228,6 +228,7 @@ function driverRuntime(name: string) {
   const runtime = new CuaDriverRuntime({
     executable: fakeDriver,
     endpoint: { kind: "unix-socket", directory: join(driverRoot, name) },
+    stateDirectory: join(driverRoot, `${name}-home`),
     supported: true,
     hostBundleId: "run.openbot.e2e",
     platform: "darwin",

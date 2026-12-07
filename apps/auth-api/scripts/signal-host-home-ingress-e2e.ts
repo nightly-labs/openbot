@@ -389,24 +389,19 @@ const [aSignal, aHealth, bSignal, bHealth, controlPlanePort, botApiPort] = await
 ]);
 const ENTRY_URL = `ws://127.0.0.1:${aSignal}/v1/signal`;
 const HOME_B_URL = `ws://127.0.0.1:${bSignal}/v1/signal`;
-const planes = new Map<string, RemoteControlPlane>();
-let switchValue: string | undefined;
+let shared: RemoteControlPlane | null = null;
 
 function plane(): RemoteControlPlane {
-  const key = switchValue ?? "<absent>";
-  const existing = planes.get(key);
-  if (existing) return existing;
-  const created = new RemoteControlPlane({
+  if (shared) return shared;
+  shared = new RemoteControlPlane({
     DB,
     ...keys.bindings,
     REMOTE_SIGNAL_URL: ENTRY_URL,
     REMOTE_SIGNAL_HOMES: `a=${ENTRY_URL}, b=${HOME_B_URL}`,
     TELEGRAM_BOT_ID: BOT_ID,
     TELEGRAM_BOT_USERNAME: "openbot_host_home_e2e_bot",
-    ...(switchValue === undefined ? {} : { SIGNAL_INGRESS_HOME_MODE: switchValue }),
   });
-  planes.set(key, created);
-  return created;
+  return shared;
 }
 
 function storedIngressHome(): string | null {
@@ -529,49 +524,17 @@ try {
   const signalsReadyAt = Date.now();
   logger.info("Signal a is the entry and Signal b is not. The host's Signal home is b.");
 
-  for (const value of [undefined, "off"]) {
-    switchValue = value;
-    const label = value ?? "absent";
-    await check(
-      `With the switch ${value === undefined ? "absent" : `"${value}"`}, a desktop that asks for its home gets the entry, as before`,
-      async () => {
-        const tickets = await ingressTickets("place", ROUTES);
-        expect(tickets.signalUrl === ENTRY_URL, `signalUrl ${tickets.signalUrl}`);
-        expect(tickets.claim === null, `claim ${tickets.claim}`);
-        expect(storedIngressHome() === null, `stored ${storedIngressHome()}`);
-        const host = remember(await connectIngress(tickets));
-        try {
-          const before = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };
-          const direct = await postWebhook(homeA, `msg_off_a_${label}`);
-          const throughB = await postWebhook(homeB, `msg_off_b_${label}`);
-          const after = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };
-          expect(
-            direct === 200 && throughB === 200,
-            `a ${direct}, b ${throughB}, ${JSON.stringify({ before, after })}`,
-          );
-          expect(host.webhooks.includes(`msg_off_a_${label}`), "The host on a did not get the event sent to a.");
-          expect(host.webhooks.includes(`msg_off_b_${label}`), "The host on a did not get the event sent to b.");
-        } finally {
-          await closeIngress(host);
-        }
-        return "entry URL, no signal claim, no stored home; the socket opened on a; events to a and b reached it";
-      },
-    );
-  }
-
   await check("A non-entry home refuses an ingress ticket with no home claim, as an old Signal does", async () => {
-    switchValue = undefined;
-    const tickets = await ingressTickets("place", ROUTES);
+    const tickets = await ingressTickets("entry", ROUTES);
     const host = openIngressHost(HOME_B_URL, ingressHello(tickets));
     const code = await host.closed;
     expect(code === 1013, `close code ${code}`);
-    return "b closed the socket with 1013, so the switch must stay off until each home runs the new Signal";
+    return "b closed the socket with 1013";
   });
 
-  switchValue = "on";
   let homeTickets: Tickets | null = null;
 
-  await check("With the switch on, a desktop that asks for its home gets home b, its claim and its URL", async () => {
+  await check("A desktop that asks for its home gets home b, its claim and its URL", async () => {
     homeTickets = await ingressTickets("place", ROUTES);
     expect(homeTickets.signalUrl === HOME_B_URL, `signalUrl ${homeTickets.signalUrl}`);
     expect(homeTickets.claim === "b", `claim ${homeTickets.claim}`);
@@ -677,42 +640,20 @@ try {
     return "keep request: claim b, stored home b";
   });
 
-  await check("In drain mode, events reach the host on b until it opens again on the entry", async () => {
-    switchValue = "drain";
-    const host = current;
-    expect(host !== null && host.url === HOME_B_URL, "No host on b.");
-    const held = await postWebhook(homeB, "msg_drain_b");
-    expect(held === 200 && host.webhooks.includes("msg_drain_b"), `held ${held}`);
-    const tickets = await ingressTickets("place", ROUTES);
+  await check("A desktop with Discord, GitHub or the watch relay asks for the entry and stays there", async () => {
+    await closeIngress(current);
+    await ingressTickets("place", ROUTES);
+    expect(storedIngressHome() === "b", `stored ${storedIngressHome()}`);
+    const tickets = await ingressTickets("entry", ROUTES);
     expect(tickets.signalUrl === ENTRY_URL && tickets.claim === null, `${tickets.signalUrl} ${tickets.claim}`);
     expect(storedIngressHome() === null, `stored ${storedIngressHome()}`);
-    await closeIngress(host);
-    const moved = remember(await connectIngress(tickets));
-    const throughB = await postWebhook(homeB, "msg_drain_after_b");
-    const direct = await postWebhook(homeA, "msg_drain_after_a");
-    expect(throughB === 200 && direct === 200, `b ${throughB}, a ${direct}`);
-    expect(moved.webhooks.includes("msg_drain_after_b") && moved.webhooks.includes("msg_drain_after_a"), "lost event");
-    return "b kept delivering while the host was on b; new tickets named the entry and cleared the stored home; after the move, events to a and b reached the host on a";
+    const released = await ingressTickets(null, ROUTES);
+    expect(released.signalUrl === ENTRY_URL && released.claim === null, "A released desktop left the entry.");
+    const host = remember(await connectIngress(tickets));
+    const status = await postWebhook(homeB, "msg_entry_request");
+    expect(status === 200 && host.webhooks.includes("msg_entry_request"), `status ${status}`);
+    return "entry request and released desktop (no field): entry URL, no claim, stored home cleared; events reach the host on a";
   });
-
-  await check(
-    "With the switch on, a desktop with Discord, GitHub or the watch relay asks for the entry and stays there",
-    async () => {
-      await closeIngress(current);
-      switchValue = "on";
-      await ingressTickets("place", ROUTES);
-      expect(storedIngressHome() === "b", `stored ${storedIngressHome()}`);
-      const tickets = await ingressTickets("entry", ROUTES);
-      expect(tickets.signalUrl === ENTRY_URL && tickets.claim === null, `${tickets.signalUrl} ${tickets.claim}`);
-      expect(storedIngressHome() === null, `stored ${storedIngressHome()}`);
-      const released = await ingressTickets(null, ROUTES);
-      expect(released.signalUrl === ENTRY_URL && released.claim === null, "A released desktop left the entry.");
-      const host = remember(await connectIngress(tickets));
-      const status = await postWebhook(homeB, "msg_entry_request");
-      expect(status === 200 && host.webhooks.includes("msg_entry_request"), `status ${status}`);
-      return "entry request and released desktop (no field): entry URL, no claim, stored home cleared; events reach the host on a";
-    },
-  );
 } catch (error) {
   record("scenario", false, error instanceof Error ? error.message : String(error));
 } finally {

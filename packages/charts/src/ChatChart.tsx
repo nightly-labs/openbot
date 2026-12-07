@@ -22,9 +22,16 @@ import { RadarChart } from "./RadarChart";
 import { SankeyChart, type SankeyData } from "./SankeyChart";
 import { ScatterChart } from "./ScatterChart";
 
-export type ChatChartProps = Readonly<{ spec: ChatChartSpec; title: string }>;
+export type ChatChartFit = Readonly<{ height: number; legend: boolean; narrow: boolean }>;
+
+export type ChatChartProps = Readonly<{ spec: ChatChartSpec; title: string; fit?: ChatChartFit | undefined }>;
+
+type ChartSize = { height?: number; legend?: boolean };
 
 const DAY_MS = 86_400_000;
+const LEGEND_ROOM = 40;
+const NARROW_LEGEND_ROOM = 72;
+const MIN_PLOT = 48;
 const RADAR_LEVELS = 5;
 const NICE_STEPS = [1, 2, 2.5, 5, 10];
 const CURRENCY_CODES = new Set(Intl.supportedValuesOf("currency"));
@@ -151,6 +158,21 @@ function radarMax(spec: ChatChartSpec): number {
   return step * RADAR_LEVELS;
 }
 
+function plotSize(fit: ChatChartFit | undefined, legend: boolean): ChartSize {
+  if (!fit) return {};
+  const shown = fit.legend && legend;
+  const room = fit.narrow ? NARROW_LEGEND_ROOM : LEGEND_ROOM;
+  return { height: Math.max(MIN_PLOT, fit.height - (shown ? room : 0)), legend: shown };
+}
+
+function fullSize(fit: ChatChartFit | undefined): ChartSize {
+  return fit ? { height: Math.max(MIN_PLOT, fit.height) } : {};
+}
+
+function sideLegendSize(fit: ChatChartFit | undefined): ChartSize {
+  return fit ? { height: Math.max(MIN_PLOT, fit.height), legend: fit.legend && !fit.narrow } : {};
+}
+
 function gaugeMax(spec: ChatChartSpec): number {
   const max = spec.rows[0]?.[1];
   if (typeof max === "number") return max;
@@ -173,6 +195,7 @@ export function ChatChart(props: ChatChartProps) {
   const tasks = createMemo(() => ganttTasks(props.spec));
   const column = (index: number) => props.spec.columns[index] ?? "";
   const xLabel = () => column(0);
+  const seriesSize = () => plotSize(props.fit, series().length > 1);
   return (
     <Switch>
       <Match when={props.spec.type === "line"}>
@@ -182,6 +205,7 @@ export function ChatChart(props: ChatChartProps) {
           x={columnKey(0)}
           xLabel={xLabel()}
           series={series()}
+          {...seriesSize()}
           formatValue={format()}
         />
       </Match>
@@ -192,6 +216,7 @@ export function ChatChart(props: ChatChartProps) {
           x={columnKey(0)}
           xLabel={xLabel()}
           series={series()}
+          {...seriesSize()}
           formatValue={format()}
         />
       </Match>
@@ -204,6 +229,7 @@ export function ChatChart(props: ChatChartProps) {
           series={series()}
           stacked={props.spec.stacked}
           orientation={props.spec.horizontal ? "horizontal" : "vertical"}
+          {...seriesSize()}
           formatValue={format()}
         />
       </Match>
@@ -216,6 +242,7 @@ export function ChatChart(props: ChatChartProps) {
           x={columnKey(0)}
           xLabel={xLabel()}
           series={series()}
+          {...seriesSize()}
           formatValue={format()}
         />
       </Match>
@@ -228,11 +255,18 @@ export function ChatChart(props: ChatChartProps) {
           labelHeader={xLabel()}
           valueLabel={column(1)}
           innerRadius={0.62}
+          {...sideLegendSize(props.fit)}
           formatValue={format()}
         />
       </Match>
       <Match when={props.spec.type === "funnel"}>
-        <FunnelChart title={props.title} data={funnel()} valueLabel={column(1)} formatValue={format()} />
+        <FunnelChart
+          title={props.title}
+          data={funnel()}
+          valueLabel={column(1)}
+          {...fullSize(props.fit)}
+          formatValue={format()}
+        />
       </Match>
       <Match when={props.spec.type === "scatter"}>
         <ScatterChart
@@ -244,6 +278,7 @@ export function ChatChart(props: ChatChartProps) {
           yLabel={column(1)}
           series={scatterSeries()}
           {...(props.spec.columns.length > 2 ? { group: columnKey(2) } : {})}
+          {...plotSize(props.fit, props.spec.columns.length > 2)}
           formatValue={format()}
         />
       </Match>
@@ -259,7 +294,13 @@ export function ChatChart(props: ChatChartProps) {
         />
       </Match>
       <Match when={props.spec.type === "sankey"}>
-        <SankeyChart title={props.title} data={sankey()} valueLabel={column(2)} formatValue={format()} />
+        <SankeyChart
+          title={props.title}
+          data={sankey()}
+          valueLabel={column(2)}
+          {...fullSize(props.fit)}
+          formatValue={format()}
+        />
       </Match>
       <Match when={props.spec.type === "gauge"}>
         <Gauge
@@ -268,6 +309,7 @@ export function ChatChart(props: ChatChartProps) {
           value={amount(props.spec.rows[0]?.[0])}
           min={0}
           max={gaugeMax(props.spec)}
+          {...fullSize(props.fit)}
           formatValue={format()}
         />
       </Match>
@@ -282,6 +324,7 @@ export function ChatChart(props: ChatChartProps) {
           low={columnKey(3)}
           close={columnKey(4)}
           {...(props.spec.columns.length > 5 ? { volume: columnKey(5) } : {})}
+          {...(props.fit ? { ...fullSize(props.fit), legend: false } : {})}
           formatValue={format()}
         />
       </Match>
@@ -293,6 +336,7 @@ export function ChatChart(props: ChatChartProps) {
           labelTitle={xLabel()}
           scale={ganttScale(props.spec)}
           {...ganttFocus(props.spec)}
+          {...(props.fit ? { legend: props.fit.legend && !props.fit.narrow } : {})}
           revealed
         />
       </Match>

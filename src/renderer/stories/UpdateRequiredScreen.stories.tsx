@@ -54,7 +54,7 @@ export const Failed: Story = {
       ...BELOW_MINIMUM,
       phase: "error",
       progress: null,
-      message: sourceText("error.update.downloadStalled"),
+      message: sourceText("error.update.downloadStopped"),
       errorCode: "download_failed",
     },
   },

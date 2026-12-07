@@ -185,7 +185,8 @@ export class IdleRestart {
   }
 
   #keepHold(): void {
-    if (this.#heldSince) this.#recordHold({ since: this.#heldSince, until: new Date() });
+    if (!this.#heldSince) return;
+    this.#recordHold({ since: this.#heldSince, until: new Date(), restart: this.#restarting || this.#handedOff });
   }
 
   #publish(status: IdleRestartStatus | null): void {

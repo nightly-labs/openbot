@@ -16,6 +16,14 @@ export const messages = {
     "モデルプロバイダーが混雑しているか、エラーが発生しています。{provider} が再試行しています: {attempt} 回目。",
   "status.provider.modelRetryOutOfMemory":
     "モデルサーバーのメモリーがこのチャットには足りません。{provider} が再試行しています: {attempt} 回目。新しいチャットなら必要なメモリーが少なくなります。",
+  "status.provider.endpointRetryNotFound":
+    "OpenBot が「{provider}」のアドレス {host} を見つけられません。再試行しています: {attempt} 回目。",
+  "status.provider.endpointRetryRefused":
+    "{host} の「{provider}」が接続を受け付けません。OpenBot が再試行しています: {attempt} 回目。",
+  "status.provider.endpointRetryCertificate":
+    "{host} の「{provider}」のセキュリティ証明書が信頼されていません。OpenBot が再試行しています: {attempt} 回目。",
+  "status.provider.endpointRetryUnreachable":
+    "OpenBot が {host} の「{provider}」に接続できません。再試行しています: {attempt} 回目。",
   "status.provider.modelRetryRecovered": "モデルプロバイダーが再び応答しています。",
   "status.provider.modelAttemptRetried": "モデルが途中で停止しました。{provider} がもう一度試しました。",
   "status.provider.retryRecovered": "{provider} がサーバーから再び応答を受け取っています。",

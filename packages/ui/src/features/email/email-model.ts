@@ -17,6 +17,8 @@ import {
   type EmailRule,
   type EmailSendInput,
   type EmailSignature,
+  type EmailSignatureCardEntry,
+  type EmailSignatureCardInput,
   type EmailSignatureInput,
   type EmailSuggestedReply,
   type EmailSuggestInput,
@@ -29,6 +31,7 @@ import {
   type EmailThreadSummary,
   emailDraftsFolder,
   isEmailAddress,
+  isEmailDomain,
   ownsEmailAddress,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
@@ -45,6 +48,15 @@ export const EMAIL_FILTERS = ["all", "unread", "attachments"] as const;
 export type EmailFilter = (typeof EMAIL_FILTERS)[number];
 
 export type EmailListItem = EmailThreadSummary & { key: string };
+
+export type EmailSenderMatch = { address: string } | { domain: string };
+
+export function emailSenderMatch(input: string): EmailSenderMatch | null {
+  const value = input.trim().toLowerCase();
+  const domain = value.startsWith("@") ? value.slice(1) : value;
+  if (isEmailAddress(value)) return { address: value };
+  return isEmailDomain(domain) ? { domain } : null;
+}
 
 export interface EmailOpenThread {
   key: string;
@@ -92,6 +104,9 @@ export interface EmailModel {
   saveSignature(input: EmailSignatureInput): Promise<EmailSignature | null>;
   removeSignature(id: string): void;
   setDefaultSignature(accountId: string, signatureId: string | null): Promise<boolean>;
+  readonly canUseSignatureCards: boolean;
+  readonly signatureCards: readonly EmailSignatureCardEntry[];
+  saveSignatureCard(input: EmailSignatureCardInput): Promise<EmailSignature | null>;
   addPicture(type: EmailPictureType, data: string): Promise<EmailTemplatePicture | null>;
   pictureUrl(id: string): string | null;
   readonly canSuggest: boolean;
@@ -110,6 +125,8 @@ export interface EmailModel {
   move(key: string, folderPath: string): void;
   archive(key: string): void;
   fileSender(accountId: string, address: string, folderPath: string | null): void;
+  readonly canUseDomainRules: boolean;
+  setRule(accountId: string, match: EmailSenderMatch, folderPath: string | null): Promise<boolean>;
   createFolder(accountId: string, parentPath: string | null, name: string): Promise<string | null>;
   renameFolder(accountId: string, path: string, name: string): void;
   deleteFolder(accountId: string, path: string): void;
@@ -369,24 +386,30 @@ export function ruleOf(overview: EmailOverview | null, accountId: string, addres
   return overview?.rules.find((rule) => rule.accountId === accountId && rule.address.toLowerCase() === lower);
 }
 
+const NAME_ORDER = new Intl.Collator();
+
+function rankOf(order: readonly string[]): ReadonlyMap<string, number> {
+  return new Map(order.map((id, index) => [id, index]));
+}
+
 function inOrder<T>(
   items: readonly T[],
-  order: readonly string[],
+  rank: ReadonlyMap<string, number>,
   key: (item: T) => string,
   name: (item: T) => string,
 ) {
-  const rank = new Map(order.map((id, index) => [id, index]));
-  return [...items].sort((left, right) => {
-    const leftRank = rank.get(key(left)) ?? order.length;
-    const rightRank = rank.get(key(right)) ?? order.length;
-    return leftRank === rightRank ? name(left).localeCompare(name(right)) : leftRank - rightRank;
-  });
+  return items
+    .map((item) => ({ item, place: rank.get(key(item)) ?? Number.MAX_SAFE_INTEGER, name: name(item) }))
+    .sort((left, right) =>
+      left.place === right.place ? NAME_ORDER.compare(left.name, right.name) : left.place - right.place,
+    )
+    .map((entry) => entry.item);
 }
 
 export function sortedTags(overview: EmailOverview | null): EmailTag[] {
   return inOrder(
     overview?.tags ?? [],
-    overview?.order?.tags ?? [],
+    rankOf(overview?.order?.tags ?? []),
     (tag) => tag.id,
     (tag) => tag.name,
   );
@@ -426,15 +449,22 @@ export function folderTree(overview: EmailOverview | null, accountId: string, wi
     }
     return null;
   };
-  const entries = custom.filter((folder) => shown.has(folder.path));
-  const order = (overview?.order?.folders ?? [])
-    .filter((place) => place.accountId === accountId)
-    .map((place) => place.path);
+  const rank = rankOf(
+    (overview?.order?.folders ?? []).filter((place) => place.accountId === accountId).map((place) => place.path),
+  );
+  const groups = new Map<string | null, EmailFolder[]>();
+  for (const folder of custom) {
+    if (!shown.has(folder.path)) continue;
+    const parent = parentOf(folder);
+    const group = groups.get(parent);
+    if (group) group.push(folder);
+    else groups.set(parent, [folder]);
+  }
   const list: EmailFolderEntry[] = [];
   const walk = (parent: string | null, depth: number) => {
     const children = inOrder(
-      entries.filter((folder) => parentOf(folder) === parent),
-      order,
+      groups.get(parent) ?? [],
+      rank,
       (folder) => folder.path,
       (folder) => folder.name,
     );
@@ -445,6 +475,21 @@ export function folderTree(overview: EmailOverview | null, accountId: string, wi
   };
   walk(null, 0);
   return list;
+}
+
+export interface EmailFolderIndex {
+  list: readonly EmailFolderEntry[];
+  children: ReadonlyMap<string | null, readonly EmailFolderEntry[]>;
+}
+
+export function folderIndex(list: readonly EmailFolderEntry[]): EmailFolderIndex {
+  const children = new Map<string | null, EmailFolderEntry[]>();
+  for (const entry of list) {
+    const group = children.get(entry.parent);
+    if (group) group.push(entry);
+    else children.set(entry.parent, [entry]);
+  }
+  return { list, children };
 }
 
 export function folderDelimiter(overview: EmailOverview | null, accountId: string): string {

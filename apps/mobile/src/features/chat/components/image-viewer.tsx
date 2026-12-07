@@ -50,7 +50,7 @@ import {
   rubberBandClamp,
   shouldDismiss,
 } from "../model/image-viewer-geometry";
-import { knownImageDimensions, useAttachmentFile } from "./attachment-preview";
+import { knownImageDimensions, thumbhashPlaceholder, useAttachmentFile } from "./attachment-preview";
 import { ChatGlassIconButton, ChatGlassLabel } from "./chat-glass-icon-button";
 
 const OPEN_SPRING = { damping: 30, stiffness: 260, mass: 1 } as const;
@@ -897,7 +897,7 @@ function ViewerPicture({
         {uri ? (
           <Image
             source={uri}
-            placeholder={copy.uri ? { uri: copy.uri } : undefined}
+            placeholder={copy.uri ? { uri: copy.uri } : thumbhashPlaceholder(attachment)}
             placeholderContentFit="cover"
             contentFit="cover"
             transition={0}
