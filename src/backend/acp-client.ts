@@ -617,6 +617,7 @@ export interface AcpProviderOptions {
     message: { sessionId: string; messageId: string | null; blocks: ContentBlock[] },
   ): Effect.Effect<void, ProviderClientOperationError>;
   steers?(initialization: InitializeResponse): boolean;
+  carriedSessionId?(sessionId: string): Effect.Effect<string | null, ProviderClientOperationError>;
 }
 
 export class AcpAgentClient extends EventEmitter<ClientEvents> {
@@ -631,6 +632,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return this.options.provider;
   }
   readonly mcpToolsFixedAtStart = (): boolean => this.#flavor.mcpToolsFixedAtStart === true;
+  readonly carriedSessionId = (sessionId: string): Effect.Effect<string | null, ProviderClientOperationError> =>
+    this.options.carriedSessionId?.(sessionId) ?? Effect.succeed(null);
   readonly quietAnswerMarker = (): boolean => this.#flavor.quietAnswerMarker === true;
   readonly catalogAsMcpTools = (): boolean => this.#flavor.catalogAsMcpTools === true;
   readonly sessionMcpServerName = (config: McpServerConfig, cwd: string): string =>
@@ -1350,7 +1353,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       }
       if (
         sessionId &&
-        (method === "turn/start" || method === "thread/resume") &&
+        (method === "turn/start" ||
+          (method === "thread/resume" && this.#flavor.restoreFailure?.(error, "resume") !== "confirm-missing")) &&
         !this.#threads.get(sessionId)?.activeTurn &&
         isSessionNotFound(error, sessionId, this.#flavor)
       ) {

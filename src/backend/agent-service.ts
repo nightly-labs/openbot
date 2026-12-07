@@ -735,6 +735,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #steersAfterTurnStart = new Map<string, { agentId: string; taskId: string | null; threadId: string }>();
 
   readonly #requestedNewChats = new Set<string>();
+  #slotRetryQueued = false;
   readonly #settlingStaleTaskTurns = new Set<string>();
   readonly signInWaits = new ProviderSignInWaits((agentId) => this.#store.get(agentId) !== undefined);
   #signInProviders: ReadonlySet<AgentProvider> = new Set();
@@ -1427,9 +1428,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       messagingRequestTurn: (agentId, turnId) => this.#mailbox.answersMessagingRequest(agentId, turnId),
       approvalChatThread: (agentId, threadId) =>
         this.messaging.store.linkForThread(threadId) ? (this.#store.get(agentId)?.threadId ?? threadId) : threadId,
-      emit: (event) => this.#emit(event),
+      emit: (event) => {
+        this.#emit(event);
+        this.#retrySlotWaitersSoon();
+      },
       emitError: (code, error, agentId) => this.#emitError(code, error, agentId),
-      emitRuntimeSnapshot: () => this.#emitRuntimeSnapshot(),
+      emitRuntimeSnapshot: () => {
+        this.#emitRuntimeSnapshot();
+        this.#retrySlotWaitersSoon();
+      },
       ...(options.passwordVault === undefined ? {} : { passwordVault: options.passwordVault }),
       ...(options.vaultItems === undefined ? {} : { vaultItems: options.vaultItems }),
       linkWallet: options.linkWallet ?? null,
@@ -2062,6 +2069,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         requeueChannelDelivery: (deliveryId, continueWork) => this.#requeueChannelDelivery(deliveryId, continueWork),
         mayFailOver: (agentId) => this.#mayFailOver(agentId),
         turnEnded: (turnId) => this.#turn.hasEnded(turnId),
+        turnRunning: (turnId) => this.#turn.turnStartedAt(turnId) !== null,
         staleTurnSettlement: (agentId, threadId, turnId, channelLaneId) =>
           this.#turnRunsNowhere(agentId, turnId, channelLaneId)
             ? this.#settleStaleTurn(agentId, threadId, turnId, channelLaneId)
@@ -2070,6 +2078,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           this.#mayRecoverOrphanedDeliveries(agentId)
             ? this.#recoverOrphanedDeliveries(agentId)
             : this.#unsavedTurnEndRecovery(agentId),
+        waitsForPersonInTurn: (agentId, turnId) => this.#attention.waitsForPersonInTurn(agentId, turnId),
         turnRestarting: (turnId) => this.#turn.forgetEnded(turnId),
         stopNote: (threadId) => this.#turn.stopNote(threadId),
         runsAgainAfterEmptyAnswer: (deliveryId) => this.#turn.runsAgainAfterEmptyAnswer(deliveryId),
@@ -2676,6 +2685,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#attention.approvalExecutionThreadId(requestId);
   }
 
+  #retrySlotWaitersSoon(): void {
+    if (this.#slotRetryQueued) return;
+    this.#slotRetryQueued = true;
+    queueMicrotask(() => {
+      this.#slotRetryQueued = false;
+      this.#drain.retrySlotWaiters();
+    });
+  }
+
   pendingPrompts(): AgentRuntimePrompt[] {
     return this.#attention.pendingPrompts();
   }
@@ -2728,12 +2746,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   workBeforeRestart(): string[] {
-    const work = this.#activeWork((agentId) => this.#queueWaitsForLimitReset(agentId));
+    const work = this.#activeWork(
+      (agentId) => this.#queueWaitsForLimitReset(agentId) || this.#queueWaitsForSignIn(agentId),
+    );
     return this.#attention.hasDetachedQuestionHoldingRestart() ? [...work, "open-question"] : work;
   }
 
   #queueWaitsForLimitReset(agentId: string): boolean {
     return !this.#usageLimits.mayDrain(agentId) && !this.#usageLimits.mayTry(agentId) && this.#waitsForLimit(agentId);
+  }
+
+  #queueWaitsForSignIn(agentId: string): boolean {
+    const agent = this.#store.get(agentId);
+    return agent ? this.#providers.signInRequired(providerForAgent(agent)) : false;
   }
 
   #activeWork(queuedWorkWaits: (agentId: string) => boolean): string[] {

@@ -617,7 +617,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Bu sunucu sizi bekleyen işleri listeleyemiyor. Sunucuyu en yeni sürüme güncelleyin.",
   "mobile.agent.attention.label": "Size ihtiyacı var: {total}",
-  "mobile.agent.attention.loading": "Sizi bekleyenler kontrol ediliyor",
   "mobile.agent.attention.loadFailed": "Sizi bekleyenler yüklenemedi.",
   "mobile.agent.attention.offline": "Kayıtlı kopya. İşlem yapmak için sunucuya bağlanın.",
   "mobile.agent.attention.state.reply": "Mesaj dizisinde yeni yanıt",
