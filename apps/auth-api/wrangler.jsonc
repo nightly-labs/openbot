@@ -93,6 +93,7 @@
     "APPS_D1_MODE": "shadow",
     "BILLING_OBJECT_MODE": "off",
     "BILLING_OBJECT_COMPARE_SAMPLE": "10",
+    "SIGNIN_D1_MODE": "shadow",
     "SESSION_TRUTH_MODE": "read",
     "SESSION_TRUTH_SOURCE": "d1",
     "ACTIVITY_TRUTH_MODE": "off",
