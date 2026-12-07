@@ -127,7 +127,7 @@ function SubagentStatus(props: { status: ConversationSubagentStatus }) {
 }
 
 function LiveLine(props: { subagent: ConversationSubagent }) {
-  const { t } = useText();
+  const { t, sourceText } = useText();
   const shown = () => {
     const last = props.subagent.steps.at(-1);
     if (props.subagent.status === "running") return last;
@@ -135,7 +135,7 @@ function LiveLine(props: { subagent: ConversationSubagent }) {
   };
   const text = () => {
     const subagent = props.subagent;
-    if (subagent.status === "failed") return subagent.error ?? t(STATE_LABEL.failed);
+    if (subagent.status === "failed") return subagent.error ? sourceText(subagent.error) : t(STATE_LABEL.failed);
     return shown()?.text ?? t(STATE_LABEL[subagent.status]);
   };
   return (
@@ -363,7 +363,7 @@ export interface SubagentPanelProps {
 }
 
 export function SubagentPanel(props: SubagentPanelProps) {
-  const { t } = useText();
+  const { t, sourceText } = useText();
   const duration = useDuration();
   const now = createClock(() => props.subagent?.status === "running");
   return (
@@ -438,7 +438,7 @@ export function SubagentPanel(props: SubagentPanelProps) {
                 {(error) => (
                   <p class="subagents-error">
                     <TriangleAlert class="subagents-error-icon" aria-hidden="true" />
-                    {error()}
+                    {sourceText(error())}
                   </p>
                 )}
               </Show>

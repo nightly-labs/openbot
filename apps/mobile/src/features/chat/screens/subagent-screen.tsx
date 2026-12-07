@@ -169,7 +169,7 @@ export function SubagentScreen() {
             <TriangleAlert size={15} color={colors.danger} />
           </View>
           <Typography.Paragraph type="body-sm" selectable className="min-w-0 flex-1" style={{ color: colors.danger }}>
-            {subagent.error}
+            {text.sourceText(subagent.error)}
           </Typography.Paragraph>
         </View>
       ) : null}
