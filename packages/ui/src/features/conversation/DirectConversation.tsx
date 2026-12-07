@@ -335,9 +335,15 @@ export function DirectConversation(props: DirectConversationProps) {
                 </div>
               }
             >
-              <Show when={props.loadingOlder || props.olderError}>
-                <div class="conversation-history-status" role={props.olderError ? "alert" : "status"}>
-                  <Show when={props.olderError} fallback={t("conversation.direct.loadingOlder")}>
+              <Show when={props.hasOlder || props.olderError}>
+                <div
+                  class="conversation-history-status"
+                  role={props.olderError ? "alert" : props.loadingOlder ? "status" : undefined}
+                >
+                  <Show
+                    when={props.olderError}
+                    fallback={props.loadingOlder ? t("conversation.direct.loadingOlder") : undefined}
+                  >
                     <span>{props.olderError}</span>
                     <Button type="button" variant="ghost" size="xs" onClick={() => props.onLoadOlder?.()}>
                       {t("common.retry")}
