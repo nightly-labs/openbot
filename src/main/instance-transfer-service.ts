@@ -183,6 +183,18 @@ export interface MemberPreferences<Id> {
 const UPLOAD_TTL_MS = 30 * 60_000;
 const SKILL_STAGING = ".openbot/import-skills";
 const WORKSPACE_SKIPPED = [".openbot", ...MANAGED_SKILL_FOLDERS];
+const REBUILDABLE_FOLDERS = new Set([
+  ".git",
+  "node_modules",
+  ".venv",
+  "venv",
+  "__pycache__",
+  ".pytest_cache",
+  ".mypy_cache",
+  ".ruff_cache",
+  ".tox",
+  ".nox",
+]);
 const AVATAR_EXTENSIONS: Record<AvatarImageInput["mimeType"], string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
@@ -325,6 +337,7 @@ export class InstanceTransferService {
   readonly #timezone: () => string;
   readonly #now: () => Date;
   #uploadDirectoryReady: Deferred.Deferred<void, ArchiveOperationError> | null = null;
+  #summaryRead: Deferred.Deferred<InstanceTransferSummary, ArchiveOperationError> | null = null;
   readonly chunks: InstanceTransferChunks;
 
   constructor(private readonly options: InstanceTransferOptions) {
@@ -345,9 +358,27 @@ export class InstanceTransferService {
   readonly summary = Effect.fn("InstanceTransfer.summary")(function* (
     this: InstanceTransferService,
   ): Effect.fn.Return<InstanceTransferSummary, ArchiveOperationError> {
+    if (this.#summaryRead) return yield* Deferred.await(this.#summaryRead);
+    const read = Deferred.makeUnsafe<InstanceTransferSummary, ArchiveOperationError>();
+    this.#summaryRead = read;
+    return yield* this.#readSummary().pipe(
+      Effect.onExit((exit) =>
+        Effect.sync(() => {
+          if (this.#summaryRead === read) this.#summaryRead = null;
+          Deferred.doneUnsafe(read, exit);
+        }),
+      ),
+    );
+  }).bind(this);
+
+  readonly #readSummary = Effect.fn("InstanceTransfer.readSummary")(function* (
+    this: InstanceTransferService,
+  ): Effect.fn.Return<InstanceTransferSummary, ArchiveOperationError> {
     const agents: InstanceTransferAgent[] = [];
     for (const agent of this.options.agents.listAgents()) {
-      const files = yield* workspaceFiles(agent.workspacePath).pipe(Effect.orElseSucceed(() => []));
+      const { files } = yield* workspaceFiles(agent.workspacePath).pipe(
+        Effect.orElseSucceed(() => ({ files: [], leftOut: false })),
+      );
       const skills = yield* skillFolders(agent.workspacePath).pipe(Effect.orElseSucceed(() => []));
       agents.push({
         id: agent.id,
@@ -394,6 +425,7 @@ export class InstanceTransferService {
     const keys = new Map<string, string>();
     const manifestAgents: TransferAgent[] = [];
     let bytes = 0;
+    let foldersLeftOut = false;
     for (const [index, agent] of agents.entries())
       keys.set(agent.id, isAgentImportKey(agent.id) ? agent.id : `agent-${index + 1}`);
     for (const agent of agents) {
@@ -430,9 +462,10 @@ export class InstanceTransferService {
       let files: string | null = null;
       if (input.includeFiles) {
         const workspace = yield* workspaceFiles(agent.workspacePath);
-        if (workspace.length > 0) {
+        if (workspace.leftOut) foldersLeftOut = true;
+        if (workspace.files.length > 0) {
           files = `${prefix}workspace`;
-          for (const file of workspace) {
+          for (const file of workspace.files) {
             bytes += file.size;
             entries.push({
               name: `${files}/${file.name}`,
@@ -503,6 +536,7 @@ export class InstanceTransferService {
         ...(webhookRoutines.length > 0 ? { webhookRoutines } : {}),
       });
     }
+    if (foldersLeftOut) warnings.push(sourceText("error.import.transferFoldersLeftOut"));
 
     const channels: TransferChannel[] = [];
     const channelKeys = new Map<string, string>();
@@ -1896,8 +1930,15 @@ export class InstanceTransferService {
 
 const workspaceFiles = Effect.fn("InstanceTransfer.workspaceFiles")(function* (
   root: string,
-): Effect.fn.Return<FileEntry[], ArchiveOperationError> {
-  return yield* walk(root, isWorkspaceSkipped);
+): Effect.fn.Return<{ files: FileEntry[]; leftOut: boolean }, ArchiveOperationError> {
+  let leftOut = false;
+  const files = yield* walk(root, (name) => {
+    if (isWorkspaceSkipped(name)) return true;
+    if (!REBUILDABLE_FOLDERS.has(name.slice(name.lastIndexOf("/") + 1))) return false;
+    leftOut = true;
+    return true;
+  });
+  return { files, leftOut };
 });
 
 function isWorkspaceSkipped(name: string): boolean {
