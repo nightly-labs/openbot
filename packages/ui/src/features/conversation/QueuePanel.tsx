@@ -518,27 +518,22 @@ export function QueuePanel(props: QueuePanelProps) {
                         </span>
                       </Show>
                       <Show when={props.onSteer}>
-                        {(steer) => (
-                          <LabelTooltip
-                            content={t(
+                        {(steer) => {
+                          const steerTooltip = () =>
+                            t(
                               props.sendsNow
                                 ? "queue.item.sendNowTooltip"
                                 : props.routineRuns && !props.canSteer
                                   ? "queue.item.steerFallback.routineRun"
                                   : "queue.item.steerTooltip",
-                            )}
-                          >
-                            <LabelTooltipTrigger
-                              as={Button}
-                              variant="ghost"
-                              type="button"
-                              class="agent-queue-steer"
-                              disabled={!props.canSteer || !actionable || headEdited()}
-                              aria-label={t(props.sendsNow ? "queue.item.sendNowLabel" : "queue.item.steerLabel", {
-                                position: delivery.position ?? "",
-                              })}
-                              onClick={() => steer()(delivery.id)}
-                            >
+                            );
+                          const steerDisabled = () => !props.canSteer || !actionable || headEdited();
+                          const steerLabel = () =>
+                            t(props.sendsNow ? "queue.item.sendNowLabel" : "queue.item.steerLabel", {
+                              position: delivery.position ?? "",
+                            });
+                          const steerContent = () => (
+                            <>
                               <SteerIcon />
                               <span>
                                 {props.sendsNow
@@ -547,9 +542,45 @@ export function QueuePanel(props: QueuePanelProps) {
                                     ? t("queue.item.steering")
                                     : t("queue.item.steer")}
                               </span>
-                            </LabelTooltipTrigger>
-                          </LabelTooltip>
-                        )}
+                            </>
+                          );
+                          return (
+                            <LabelTooltip content={steerTooltip()}>
+                              <Show
+                                when={steerDisabled()}
+                                fallback={
+                                  <LabelTooltipTrigger
+                                    as={Button}
+                                    variant="ghost"
+                                    type="button"
+                                    class="agent-queue-steer"
+                                    aria-label={steerLabel()}
+                                    onClick={() => steer()(delivery.id)}
+                                  >
+                                    {steerContent()}
+                                  </LabelTooltipTrigger>
+                                }
+                              >
+                                <LabelTooltipTrigger
+                                  as="span"
+                                  tabindex={0}
+                                  class="agent-queue-steer-reason"
+                                  aria-label={steerTooltip()}
+                                >
+                                  <Button
+                                    variant="ghost"
+                                    type="button"
+                                    class="agent-queue-steer"
+                                    disabled
+                                    aria-label={steerLabel()}
+                                  >
+                                    {steerContent()}
+                                  </Button>
+                                </LabelTooltipTrigger>
+                              </Show>
+                            </LabelTooltip>
+                          );
+                        }}
                       </Show>
                       <Show when={props.onRunAsTask}>
                         {(runAsTask) => (
