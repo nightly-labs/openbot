@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "480096cf5acf21bb60bd2d8eb386c4e18d2ea009067df8a6a44707114fb25ae0",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -493,6 +493,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "1b32c4bc08e11e0834c23cb545b5d3cd2e0fcbb2a6596b0edcd0b6a1027dc376",
+    },
+    {
+      slug: "bricktrack",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "8ad443f5600ea31d502429214b704d47af0bde8b82a5b39468c38515545adf9e",
     },
     {
       slug: "brightdata",
@@ -4595,6 +4601,42 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.brex.com",
     privacyPolicyUrl: "https://www.brex.com/legal/privacy",
     termsUrl: "https://www.brex.com/legal/platform-agreement",
+    skills: [],
+  },
+  bricktrack: {
+    slug: "bricktrack",
+    name: "BrickTrack",
+    tagline: "LEGO set price tracking",
+    description:
+      "BrickTrack lets agents follow the price of LEGO sets on lego.com in 4 countries. Agents can find a set by its name, its theme or its set number, track it, and read every price and stock-out that BrickTrack recorded, to tell whether a LEGO sale is really lower than the usual price. BrickTrack emails you when a set drops in price, reaches your target or is back in stock after selling out. Sign in to your BrickTrack account through the browser. Checks and alerts use credits from your BrickTrack account.",
+    category: "data-analytics",
+    creatorName: "BrickTrack",
+    iconUrl: "https://www.bricktrack.dev/brands/bricktrack/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-find", text: "Find the set number of the LEGO Millennium Falcon and track its price." },
+      { id: "prompt-sale", text: "Is the current lego.com price of set 10283 lower than usual?" },
+      { id: "prompt-restock", text: "Which sets on my BrickTrack watchlist are sold out right now?" },
+      { id: "prompt-credits", text: "How many BrickTrack credits do I have left?" },
+    ],
+    apps: [
+      {
+        id: "app-bricktrack-mcp",
+        name: "BrickTrack",
+        description:
+          "LEGO set watchlist, price history and restock alerts, over BrickTrack's MCP server with browser sign-in.",
+        iconUrl: "https://www.bricktrack.dev/brands/bricktrack/apple-touch-icon.png",
+        server: {
+          name: "bricktrack",
+          transport: "http",
+          url: "https://www.bricktrack.dev/api/mcp",
+          auth: [{ id: "bricktrack-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.bricktrack.dev",
+    privacyPolicyUrl: "https://www.bricktrack.dev/privacy-policy",
+    termsUrl: "https://www.bricktrack.dev/terms",
     skills: [],
   },
   brightdata: {
