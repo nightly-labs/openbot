@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.86.0",
+    "date": "2026-12-07",
+    "notices": ["Werk je aangesloten server bij naar 0.86.0 om de nieuwe serverfuncties te gebruiken."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Voeg in Instellingen een Codex-, Claude- of Gemini-account toe met een API-sleutel.",
+          "Zet een agent of kanaal bovenaan de bijbehorende map in de zijbalk vast.",
+          "Een geplande routine kan een controlescript uitvoeren en de aanroep van het model overslaan als er niets te doen is."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Een routine die gepland stond terwijl OpenBot opnieuw opstartte voor een update, wordt nu na de herstart uitgevoerd.",
+          "Bij het overdragen van een server blijven nu ook geneste mappen en de kanalen daarin behouden."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.85.0",
     "date": "2026-12-05",
     "notices": [

@@ -1019,12 +1019,30 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     });
   }
 
+  #canUseBackupEffect(root: string, spec: RuntimeSpec, version: string): Effect.Effect<boolean> {
+    return Effect.gen({ self: this }, function* () {
+      const pinned = runtimeSpec(spec.runtime, spec.target, this.#lock);
+      if (version === pinned.version || (yield* pathExists(join(root, INSTALL_RECORD)))) {
+        const backup = version === pinned.version ? pinned : recordedSpec(pinned, version);
+        yield* verifyChangedRuntime(root, backup, this.#lock, this.#runsHere, this.#launchProcess);
+        return true;
+      }
+
+      const recordPath = verificationRecordPath(root);
+      if (!(yield* pathExists(recordPath))) return true;
+      const saved = yield* readVerificationRecord(recordPath);
+      if (!saved) return false;
+      const files = yield* runtimeFingerprint(root);
+      return files !== null && saved.files.join("\n") === files.join("\n");
+    }).pipe(Effect.catch(() => Effect.succeed(false)));
+  }
+
   #workingBackupEffect(
     targetRoot: string,
     spec: RuntimeSpec,
     version: string,
   ): Effect.Effect<string | null, ProviderRuntimeFailure> {
-    return Effect.gen(function* (): Effect.fn.Return<string | null, ProviderRuntimeFailure> {
+    return Effect.gen({ self: this }, function* (): Effect.fn.Return<string | null, ProviderRuntimeFailure> {
       const entries = yield* runtimeIO(async () => await readdir(targetRoot, { withFileTypes: true }).catch(() => []));
       const versions = entries
         .filter((entry) => entry.isDirectory() && olderVersion(entry.name, version))
@@ -1032,10 +1050,10 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         .sort((a, b) => compareReleases(b, a));
       const names = [spec.executableName, ...(providerRuntimeDescriptor(spec.runtime).legacyExecutableNames ?? [])];
       for (const candidate of versions) {
+        const root = join(targetRoot, candidate);
+        if (!(yield* this.#canUseBackupEffect(root, spec, candidate))) continue;
         for (const name of names) {
-          const executable = yield* runtimeIO(
-            async () => await stat(join(targetRoot, candidate, "bin", name)).catch(() => null),
-          );
+          const executable = yield* runtimeIO(async () => await stat(join(root, "bin", name)).catch(() => null));
           if (executable?.isFile()) return candidate;
         }
       }

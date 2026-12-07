@@ -830,16 +830,19 @@ export class TeamWebRtcFileTransfer {
         yield* this.#bridge.send(
           transfer.peerId,
           "files",
-          encodeTeamProtocolV2Frame({
-            version: 2,
-            type: "file-open",
-            transferId: transfer.transferId,
-            name: transfer.name,
-            size: transfer.size,
-            mimeType: transfer.mimeType,
-            sha256: transfer.sha256,
-            ...(transfer.requestId === undefined ? {} : { requestId: transfer.requestId }),
-          }),
+          encodeTeamProtocolV2Frame(
+            {
+              version: 2,
+              type: "file-open",
+              transferId: transfer.transferId,
+              name: transfer.name,
+              size: transfer.size,
+              mimeType: transfer.mimeType,
+              sha256: transfer.sha256,
+              ...(transfer.requestId === undefined ? {} : { requestId: transfer.requestId }),
+            },
+            transfer.requestId !== undefined,
+          ),
         );
         yield* this.#waitUntilEffect(
           () =>
