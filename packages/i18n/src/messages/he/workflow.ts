@@ -371,7 +371,7 @@ export const messages = {
   "workflow.github.event.issue.closed": "Issue נסגר",
   "workflow.github.event.issue.labeled": "Issue קיבל תווית",
   "workflow.github.event.pr.opened": "Pull request נפתח",
-  "workflow.github.event.pr.updated": "קומיטים חדשים",
+  "workflow.github.event.pr.updated": "קומיטים ב-Pull request",
   "workflow.github.event.pr.reviewRequested": "התבקשה סקירה",
   "workflow.github.event.pr.reviewSubmitted": "סקירה נשלחה",
   "workflow.github.event.pr.checksFailed": "הבדיקות נכשלו",

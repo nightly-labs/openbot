@@ -369,7 +369,7 @@ export const messages = {
   "workflow.github.event.issue.closed": "이슈 닫힘",
   "workflow.github.event.issue.labeled": "이슈에 레이블 추가됨",
   "workflow.github.event.pr.opened": "풀 리퀘스트 열림",
-  "workflow.github.event.pr.updated": "새 커밋",
+  "workflow.github.event.pr.updated": "풀 리퀘스트의 새 커밋",
   "workflow.github.event.pr.reviewRequested": "리뷰 요청됨",
   "workflow.github.event.pr.reviewSubmitted": "리뷰 제출됨",
   "workflow.github.event.pr.checksFailed": "검사 실패",

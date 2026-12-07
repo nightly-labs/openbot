@@ -418,7 +418,7 @@ export const messages = {
   "workflow.github.event.issue.closed": "أُغلقت مشكلة",
   "workflow.github.event.issue.labeled": "أُضيفت تسمية إلى مشكلة",
   "workflow.github.event.pr.opened": "فُتح طلب سحب",
-  "workflow.github.event.pr.updated": "إيداعات جديدة",
+  "workflow.github.event.pr.updated": "إيداعات جديدة في طلب سحب",
   "workflow.github.event.pr.reviewRequested": "طُلبت مراجعة",
   "workflow.github.event.pr.reviewSubmitted": "أُرسلت مراجعة",
   "workflow.github.event.pr.checksFailed": "فشلت الفحوصات",

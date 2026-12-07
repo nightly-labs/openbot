@@ -301,7 +301,7 @@ export const messages = {
   "mobile.workflow.github.event.issue.closed": "Sorun kapatıldı",
   "mobile.workflow.github.event.issue.labeled": "Sorun etiketlendi",
   "mobile.workflow.github.event.pr.opened": "Çekme isteği açıldı",
-  "mobile.workflow.github.event.pr.updated": "Yeni commit'ler",
+  "mobile.workflow.github.event.pr.updated": "Çekme isteği commit'leri",
   "mobile.workflow.github.event.pr.reviewRequested": "İnceleme istendi",
   "mobile.workflow.github.event.pr.reviewSubmitted": "İnceleme gönderildi",
   "mobile.workflow.github.event.pr.checksFailed": "Denetimler başarısız",

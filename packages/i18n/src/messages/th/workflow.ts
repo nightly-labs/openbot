@@ -369,7 +369,7 @@ export const messages = {
   "workflow.github.event.issue.closed": "ปิด Issue",
   "workflow.github.event.issue.labeled": "ติดป้ายกำกับ Issue",
   "workflow.github.event.pr.opened": "เปิด Pull request",
-  "workflow.github.event.pr.updated": "คอมมิตใหม่",
+  "workflow.github.event.pr.updated": "คอมมิตใหม่ใน Pull request",
   "workflow.github.event.pr.reviewRequested": "ขอให้รีวิว",
   "workflow.github.event.pr.reviewSubmitted": "ส่งรีวิวแล้ว",
   "workflow.github.event.pr.checksFailed": "การตรวจสอบล้มเหลว",

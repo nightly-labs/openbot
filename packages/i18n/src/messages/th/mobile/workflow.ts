@@ -285,7 +285,7 @@ export const messages = {
   "mobile.workflow.github.event.issue.closed": "ปิด issue",
   "mobile.workflow.github.event.issue.labeled": "ติดป้ายกำกับ issue",
   "mobile.workflow.github.event.pr.opened": "เปิด pull request",
-  "mobile.workflow.github.event.pr.updated": "คอมมิตใหม่",
+  "mobile.workflow.github.event.pr.updated": "คอมมิตใหม่ใน pull request",
   "mobile.workflow.github.event.pr.reviewRequested": "ขอรีวิว",
   "mobile.workflow.github.event.pr.reviewSubmitted": "ส่งรีวิวแล้ว",
   "mobile.workflow.github.event.pr.checksFailed": "การตรวจสอบล้มเหลว",

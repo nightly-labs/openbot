@@ -287,7 +287,7 @@ export const messages = {
   "mobile.workflow.github.event.issue.closed": "議題已關閉",
   "mobile.workflow.github.event.issue.labeled": "議題已新增標籤",
   "mobile.workflow.github.event.pr.opened": "拉取請求已建立",
-  "mobile.workflow.github.event.pr.updated": "新提交",
+  "mobile.workflow.github.event.pr.updated": "拉取請求中的新提交",
   "mobile.workflow.github.event.pr.reviewRequested": "已請求審查",
   "mobile.workflow.github.event.pr.reviewSubmitted": "已提交審查",
   "mobile.workflow.github.event.pr.checksFailed": "檢查失敗",

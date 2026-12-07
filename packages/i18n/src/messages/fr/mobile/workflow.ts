@@ -305,7 +305,7 @@ export const messages = {
   "mobile.workflow.github.event.issue.closed": "Issue fermée",
   "mobile.workflow.github.event.issue.labeled": "Issue étiquetée",
   "mobile.workflow.github.event.pr.opened": "Pull request ouverte",
-  "mobile.workflow.github.event.pr.updated": "Nouveaux commits",
+  "mobile.workflow.github.event.pr.updated": "Commits de pull request",
   "mobile.workflow.github.event.pr.reviewRequested": "Revue demandée",
   "mobile.workflow.github.event.pr.reviewSubmitted": "Revue envoyée",
   "mobile.workflow.github.event.pr.checksFailed": "Checks en échec",

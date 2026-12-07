@@ -329,7 +329,7 @@ export const messages = {
   "mobile.workflow.github.event.issue.closed": "أُغلقت مشكلة",
   "mobile.workflow.github.event.issue.labeled": "أُضيفت تسمية إلى مشكلة",
   "mobile.workflow.github.event.pr.opened": "فُتح طلب سحب",
-  "mobile.workflow.github.event.pr.updated": "إيداعات جديدة",
+  "mobile.workflow.github.event.pr.updated": "إيداعات جديدة في طلب سحب",
   "mobile.workflow.github.event.pr.reviewRequested": "طُلبت مراجعة",
   "mobile.workflow.github.event.pr.reviewSubmitted": "أُرسلت مراجعة",
   "mobile.workflow.github.event.pr.checksFailed": "فشلت الفحوصات",
