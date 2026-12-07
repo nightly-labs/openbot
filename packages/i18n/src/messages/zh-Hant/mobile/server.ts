@@ -184,6 +184,7 @@ export const messages = {
   "mobile.server.routines.status.paused": "已暫停",
   "mobile.server.routines.status.failed": "失敗",
   "mobile.server.routines.status.completed": "已完成",
+  "mobile.server.routines.zoneTime": "{city}時間",
   "mobile.server.threads.unsupported": "此主機不支援討論串。請在主機上更新 OpenBot。",
   "mobile.server.threads.ask": "你想讓助手做什麼？",
   "mobile.server.threads.chooseAgent": "發起討論串給",

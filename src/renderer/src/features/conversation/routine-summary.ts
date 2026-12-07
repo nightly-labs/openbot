@@ -25,9 +25,13 @@ export function routineListSummary(routine: RoutineEditorRecord, text: RoutineTe
   }
   const schedule = routineScheduleOf(routine);
   const draft = routineScheduleToDraft(schedule);
-  if (draft.kind === "custom") return routineScheduleSummary(schedule, false, text);
-  return routineDraftSummary(draft, text);
+  const summary =
+    draft.kind === "custom" ? routineScheduleSummary(schedule, false, text) : routineDraftSummary(draft, text);
+  const timeZone = ZONE_FREE_SCHEDULES.has(schedule.kind) ? undefined : routineTimeZoneLabel(routine, text);
+  return timeZone ? `${summary} · ${timeZone}` : summary;
 }
+
+const ZONE_FREE_SCHEDULES: ReadonlySet<RoutineSchedule["kind"]> = new Set(["hourly", "interval"]);
 
 export function routinePausedByRunLabel(
   routine: Pick<RoutineFields, "active" | "timezone" | "pausedByRun">,

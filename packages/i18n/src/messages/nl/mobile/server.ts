@@ -191,6 +191,7 @@ export const messages = {
   "mobile.server.routines.status.paused": "Gepauzeerd",
   "mobile.server.routines.status.failed": "Mislukt",
   "mobile.server.routines.status.completed": "Voltooid",
+  "mobile.server.routines.zoneTime": "Tijd in {city}",
   "mobile.server.threads.unsupported": "Deze host ondersteunt geen threads. Werk OpenBot op de host bij.",
   "mobile.server.threads.ask": "Wat wil je laten doen?",
   "mobile.server.threads.chooseAgent": "Start de thread met",
