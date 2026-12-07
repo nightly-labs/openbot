@@ -232,7 +232,7 @@ const turn = (message) => {
       parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
     const timed = input.includes("usage-credits-timed");
     if (timed)
-      write({ type: "rate_limit_event", rate_limit_info: { status: "rejected", rateLimitType: "five_hour", resetsAt: Math.floor(Date.now() / 1000) + 5 },
+      write({ type: "rate_limit_event", rate_limit_info: { status: "rejected", rateLimitType: "five_hour", resetsAt: Math.floor(Date.now() / 1000) + 30 },
         session_id: sessionId, uuid: randomUUID() });
     const refused = timed ? "You're out of usage credits \\u00b7 resets 3am (UTC)" : "You're out of usage credits. Switch to another model to continue.";
     write({ type: "assistant", error: "rate_limit", message: { id: "msg_" + randomUUID(), type: "message", role: "assistant", model,
@@ -2178,7 +2178,7 @@ try {
       "The chat names a usage limit, not a provider error.",
     );
     assert.equal(agentOf(agent.id).usageLimitReturn?.model, PRIMARY, "The agent keeps its own model to go back to.");
-    await waitFor("the agent to go back after the reset", () => agentOf(agent.id).model === PRIMARY, 90_000);
+    await waitFor("the agent to go back after the reset", () => agentOf(agent.id).model === PRIMARY, 150_000);
     return { models: ran.map((turn) => turn.model), notes };
   });
 
