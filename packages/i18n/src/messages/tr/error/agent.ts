@@ -37,6 +37,8 @@ export const messages = {
   "error.agent.addLocalOnly": "Ajanlar yalnızca onları çalıştıran bilgisayarda eklenebilir.",
   "error.agent.joinedServerUpdate": "Katılınan bir sunucudaki ajan buradan güncellenemez.",
   "error.agent.searchQueryRequired": "Bir arama sorgusu gereklidir.",
+  "error.agent.searchTimedOut": "Arama çok uzun sürdü. Daha belirgin kelimeler kullanıp yeniden deneyin.",
+  "error.agent.searchBusy": "Şu anda çok fazla arama çalışıyor. Birazdan yeniden deneyin.",
   "error.agent.messageTooLong": "Mesaj çok uzun.",
   "error.agent.messageOrAttachmentRequired": "Bir mesaj veya ek gereklidir.",
   "error.agent.promptAnswersTooLong": "İstem yanıtları çok uzun.",
@@ -55,6 +57,10 @@ export const messages = {
   "error.agent.setupCleanupFailed": "Ajan kurulumu başarısız oldu ve tamamlanmamış ajan kaldırılamadı.",
   "error.agent.modelUnavailable": "Seçilen ajan modeli kullanılamıyor.",
   "error.agent.modelProviderNotConnected": 'Seçilen ajan modeli "{model}" kullanılamıyor: {provider} bağlı değil.',
+  "error.agent.modelProviderFailed":
+    'Seçilen ajan modeli "{model}" kullanılamıyor. {provider} bir hata verdi: {detail}',
+  "error.agent.modelProviderFailedCheck":
+    'Seçilen ajan modeli "{model}" kullanılamıyor. Sunucu ayarları > Sağlayıcılar bölümünde {provider} öğesini kontrol edin, ardından yeniden deneyin. Son hata: {detail}',
   "error.agent.modelProviderSignInRequired":
     'Seçilen ajan modeli "{model}" kullanılamıyor: {provider} oturum açmayı gerektiriyor. {provider} hesabında oturum açıp yeniden dene.',
   "error.agent.modelProviderNotInstalled": 'Seçilen ajan modeli "{model}" kullanılamıyor: {provider} yüklü değil.',
@@ -71,6 +77,9 @@ export const messages = {
   "error.agent.modelNotListed": '"{model}" modeli mevcut değil. Kullanılabilir modeller: {models}.',
   "error.agent.providerNotListed":
     "Şu anda hiçbir {provider} modeli mevcut değil. Kullanılabilir modelleri görmek için list_models çağrısı yapın.",
+  "error.agent.providerNotReady":
+    "{provider} şu anda çalışamıyor: {reason} Kullanıcı bunu {settings} bölümünde düzeltir.",
+  "error.agent.providerOff": "{provider} kapalı. Kullanıcı onu {settings} bölümünde açar.",
   "error.agent.creatorModelNotListed":
     '"{model}" modeliniz şu anda model listesinde yok, bu yüzden yeni ajan bu modelle başlayamaz. Birkaç saniye sonra yeniden deneyin veya provider ve model alanlarına list_models\'in gösterdiği bir model yazın.',
   "error.agent.reasoningEffortUnsupported":
@@ -104,16 +113,24 @@ export const messages = {
   "error.agent.endpointRemoved": "Bu ajanın kullandığı uç nokta kaldırıldı. Ajan için başka bir model seçin.",
   "error.agent.turnStalled":
     "{provider} yanıt vermeyi bıraktı, bu yüzden OpenBot bu turu bitirdi. Mesajı yeniden gönderin veya başka bir model seçin.",
+  "error.agent.stepStalled":
+    "“{detail}” adımı uzun süre ilerlemedi, bu yüzden OpenBot bu turu bitirdi. Mesajı yeniden gönderin.",
   "error.agent.promptCancelled": "{provider} bu mesajı başlamadan önce iptal etti. Mesajı yeniden gönderin.",
   "error.agent.toolLoopStopped":
     "{provider} başarısız bir adımı birçok kez tekrarladı, bu yüzden OpenBot bu turu durdurdu. Mesajı yeniden gönderin veya başka bir model seçin.",
+  "error.agent.repeatedStepStopped":
+    "{provider} aynı adımı birçok kez tekrarladı, bu yüzden OpenBot bu turu durdurdu. Mesajı yeniden gönderin veya başka bir model seçin.",
   "error.agent.answerCutOff": "Ajan yanıtını bitirmeden durdu, bu yüzden yanıt eksik. Mesajı yeniden gönderin.",
   "error.agent.compactionConnectionLost":
     "Ajan bağlamını sıkıştırırken bağlantı kesildi, bu yüzden görev durdu. İnternet bağlantınızı kontrol edin, ardından devam etmek için bir mesaj gönderin.",
   "error.agent.compactionConnectionLostAddress":
     "Ajan bağlamını sıkıştırırken bağlantı kesildi, bu yüzden görev durdu. İnternet bağlantınızı kontrol edin. {provider} ayarlarında Değişkenler altındaki {variable} değerinin model hizmetinizin API adresi olduğundan da emin olun (çoğu zaman /v1 ile biter). Ardından bir mesaj gönderin.",
   "error.agent.compactionLoopStopped":
-    "{provider} bağlamı tekrar tekrar sıkıştırdı ve her seferinde devam edemeyecek kadar dolu kaldı, bu yüzden OpenBot bu turu durdurdu. Bu ajanın gerek duymadığı MCP sunucularını veya bilgisayar kullanımını kapatın, ardından bir mesaj gönderin. Siz veya ajan {provider} uygulamasının ne zaman sıkıştırdığını değiştirdiyseniz, bu değişikliği geri alın.",
+    "{provider} bağlamı tekrar tekrar sıkıştırdı ve her seferinde devam edemeyecek kadar dolu kaldı, bu yüzden OpenBot bu turu durdurdu. Daha büyük bağlam penceresi olan bir model seçin. Siz veya ajan {provider} uygulamasının ne zaman sıkıştırdığını değiştirdiyseniz, bu değişikliği geri alın.",
+  "error.agent.compactionLoopFreshSession":
+    "{provider} bağlamı tekrar tekrar sıkıştırdı ve her seferinde devam edemeyecek kadar dolu kaldı, bu yüzden OpenBot bu turu durdurdu. Bir sonraki mesajınız bu sohbette yeni bir {provider} oturumu başlatır. Ajan önceki çalışmasının bazı ayrıntılarını unutabilir, bu yüzden önemli olanı tekrarlayın.",
+  "error.agent.compactionRepeatStopped":
+    "{provider} bu sohbeti tek bir turda tekrar tekrar kısaltmak zorunda kaldı, çünkü bir dosya veya bir araç sonucu modelin bağlam penceresine sığmıyor. OpenBot bu turu durdurdu. Ajandan dosyanın daha küçük bir bölümünü okumasını isteyin veya daha büyük bağlam penceresi olan bir model seçin.",
   "error.agent.selectedGone": "Seçilen ajan artık mevcut değil.",
   "error.agent.profileEndpointsChanged": "Bu işlem oluşturulurken özel uç noktalar değişti. Tekrar deneyin.",
   "error.agent.profileInvalid": "Sağlayıcı geçersiz bir profil döndürdü. İsteminizi revize etmeyi deneyin.",
@@ -132,6 +149,8 @@ export const messages = {
     "Başka bir ajanın işi bu ajanın klasörünü hâlâ kullanıyor. Bu iş bittiğinde veya OpenBot'u yeniden başlattıktan sonra ajanı tekrar silin.",
   "error.agent.deleteFolderLocked":
     "Başka bir program, örneğin ajanın başlattığı bir program, bu ajanın klasörünü hâlâ kullanıyor. O programı kapatın veya bu ajanın çalıştığı bilgisayarı yeniden başlatın, sonra ajanı tekrar silin.",
+  "error.agent.deleteFolderNoPermission":
+    "OpenBot'un bu ajanın klasöründeki bazı dosyaları kaldırma izni yok. Bu ajanın çalıştığı bilgisayarın yöneticisinden bu dosyaları kaldırmasını isteyin, sonra ajanı tekrar silin.",
   "error.agent.deleteWhenFolderFree":
     "Başka bir ajanın işi bu ajanın klasörünü hâlâ kullanıyor. Bu iş bittiğinde OpenBot bu ajanı siler.",
   "error.agent.duplicationBusy": "Bu ajan zaten kopyalanıyor.",
@@ -157,6 +176,8 @@ export const messages = {
   "error.agent.backupModelsLocalOnly": "Yedek modeller yalnızca ajanı çalıştıran bilgisayarda ayarlanabilir.",
   "error.agent.backupModelsAtLimit":
     "Şu anda hiçbir yedek model devralamaz: her biri kullanım sınırına ulaştı ya da kısa süre önce başarısız oldu. Bir hesabın modelleri tek bir sınırı paylaşabilir. Şimdi devam etmek için başka bir sağlayıcıdan veya başka bir hesaptan yedek model ekleyin ya da sınırın sıfırlanmasını bekleyin.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "Şu anda hiçbir yedek model devralamaz: Windows ve Linux'ta bu ajanın yedek modelleri Yalnızca çalışma alanı ile çalışmaz. Şimdi devam etmek için ajan ayarlarında İzinler'i Tam erişim olarak değiştirin, Claude veya ChatGPT'den bir yedek model ekleyin ya da sınırın sıfırlanmasını bekleyin.",
   "error.agent.taskLimitLocalOnly": "Görev limiti yalnızca ajanı çalıştıran bilgisayarda ayarlanabilir.",
   "error.agent.localScriptsOff": "Bu ajan yerel betiklere izin vermiyor.",
   "error.agent.localScriptsRateLimited":
@@ -175,6 +196,8 @@ export const messages = {
     "“Yalnızca çalışma alanı” seçeneği, OpenBot'un bulamadığı {tool} aracına ihtiyaç duyar. Aracı yükleyin veya ajan ayarlarından Tam erişim'i seçin.",
   "error.agent.codexSandboxUnavailable":
     "“Yalnızca çalışma alanı” Codex korumalı alanına ihtiyaç duyar, ancak Codex bu bilgisayarda onu başlatamıyor, bu yüzden ajanın komutları başarısız oluyor. Ajan ayarlarından Önce sor'u veya Tam erişim'i seçin.",
+  "error.agent.codexSandboxLinkRefused":
+    '"Yalnızca çalışma alanı" bu ajanın klasörlerinden birini kullanamıyor, çünkü yolu "Yalnızca çalışma alanı" olan bir ajanın değiştirebileceği bir bağlantıdan geçiyor. Bu bağlantıyı kaldırın veya ajan ayarlarında "Önce sor" ya da "Tam erişim" seçin.',
   "error.agent.claudeSandboxUnavailable":
     "“Yalnızca çalışma alanı” Claude korumalı alanına ihtiyaç duyar, ancak Claude bu bilgisayarda onu başlatamıyor: {reason}. Ajan ayarlarından Tam erişim'i veya başka bir sağlayıcıyı seçin.",
   "error.agent.claudeNoSandbox":
@@ -203,4 +226,8 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows boş bir görüntü verdi. Kullanıcıdan bilgisayarın kilidini açmasını ve korumalı içeriği kapatmasını isteyin. Bir kuruluş ilkesi de ekran yakalamayı engelleyebilir.",
   "error.agent.screenCaptureFailed": "Ekran yakalama başarısız oldu. Tekrar deneyin.",
+  "error.agent.terminalNoAgent": "Bu ajanın klasörü bu bilgisayarda değil.",
+  "error.agent.terminalFailed": "Terminal başlatılamadı.",
+  "error.agent.retryUnavailable": "Bu tur şu anda yeniden denenemez.",
+  "error.agent.retryModelUnavailable": "Bu model şu anda bu ajan için kullanılamıyor.",
 } as const satisfies PartialTranslation<typeof source>;

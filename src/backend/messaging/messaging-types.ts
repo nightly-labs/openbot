@@ -7,7 +7,7 @@ import type {
   TelegramCallResult,
 } from "@openbot/contracts/signal-protocol/telegram-route";
 import { isFixedSourceText, matchingSourceKeys, sourceText } from "@openbot/i18n/source";
-import { type Effect, Schema } from "effect";
+import { Context, type Effect, Schema } from "effect";
 import type { MessagingOperationFailed } from "./messaging-service";
 import type { MessagingAnswerFile } from "./messaging-threads";
 
@@ -56,6 +56,7 @@ export interface InboundMessage {
   platformMessageId: string;
   isDirect: boolean;
   requiresLink: boolean;
+  mentioned?: boolean;
   authorId: string;
   text: string;
   mentionedUserIds: string[];
@@ -114,6 +115,7 @@ export interface ContextEntry {
   text: string;
   sentAt: string;
   files?: InboundFile[];
+  direction?: "incoming" | "outgoing";
 }
 
 export interface HistoryFilter {
@@ -192,6 +194,7 @@ export interface MessagingAdapter {
   authorName(userId: string): Effect.Effect<string, MessagingAdapterError>;
   placeName(platformChannelId: string): Effect.Effect<string, MessagingAdapterError>;
   places(): Effect.Effect<MessagingPlaces, MessagingAdapterError>;
+  place?(placeId: string): Effect.Effect<MessagingPlace | null, MessagingAdapterError>;
   placeId?(placeId: string): string;
   directChat?(target: MessageTarget): { userId: string; threadKey: string } | null;
   roles?(): Effect.Effect<Array<{ id: string; name: string }>, MessagingAdapterError>;
@@ -201,7 +204,7 @@ export interface MessagingAdapter {
 }
 
 export interface TransportSink {
-  state(state: MessagingConnectionState, detail?: { retryAt?: string }): void;
+  state(state: MessagingConnectionState, detail?: { retryAt?: string; migratedTo?: string }): void;
   message(message: InboundMessage): void;
   action(action: InboundAction): void;
   placeCreated?(platformChannelId: string): void;
@@ -259,6 +262,19 @@ export class TelegramCallError extends Error {
     super(description);
     this.name = "TelegramCallError";
     this.code = `telegram_${errorCode}`;
+  }
+}
+
+export const WhatsAppPostNeedsConfirmation = Context.Reference<boolean>("openbot/WhatsAppPostNeedsConfirmation", {
+  defaultValue: () => false,
+});
+
+export class WhatsAppPostUnconfirmed extends Error {
+  readonly messageId: string;
+  constructor(messageId: string) {
+    super("not_confirmed");
+    this.name = "WhatsAppPostUnconfirmed";
+    this.messageId = messageId;
   }
 }
 

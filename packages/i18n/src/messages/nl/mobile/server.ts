@@ -103,18 +103,7 @@ export const messages = {
   "mobile.server.hosted.intro.title": "Je agents, altijd aan",
   "mobile.server.hosted.intro.description":
     "Een cloudserver voert je agents en routines uit als je computer uit staat. OpenBot zet hem op en houdt hem draaiende.",
-  "mobile.server.hosted.planFacts": "{members} · {storage} · {sites} · {speed}",
-  "mobile.server.hosted.steps.title": "Voeg hem toe op je computer",
-  "mobile.server.hosted.steps.open": "Open OpenBot op je computer.",
-  "mobile.server.hosted.steps.settings": "Ga naar Instellingen → Gehoste servers.",
-  "mobile.server.hosted.steps.add": "Kies Server toevoegen en kies een abonnement.",
-  "mobile.server.hosted.plansToggle": "Wat elk abonnement bevat",
-  "mobile.server.hosted.computer.add": "Cloudserver toevoegen",
-  "mobile.server.hosted.computer.addHint": "Open in OpenBot Instellingen → Gehoste servers en kies Server toevoegen.",
-  "mobile.server.hosted.computer.change": "Abonnement wijzigen",
-  "mobile.server.hosted.computer.changeHint": "Open in OpenBot Instellingen → Facturering.",
   "mobile.server.hosted.yourServers": "Je servers",
-  "mobile.server.hosted.currentPlan": "Je abonnement",
   "mobile.server.hosted.soldOut": "Uitverkocht",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · Eindigt op {date}",
@@ -122,6 +111,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "Wacht op betaling",
   "mobile.server.hosted.state.setup": "Wordt ingericht",
   "mobile.server.hosted.state.restoring": "Gegevens herstellen",
+  "mobile.server.hosted.state.moving": "Verhuizen",
   "mobile.server.hosted.state.starting": "Starten",
   "mobile.server.hosted.state.running": "Actief",
   "mobile.server.hosted.state.stopped": "Gestopt",
@@ -496,9 +486,11 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "Geen antwoord",
   "mobile.server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "San Jose",
+  "mobile.server.settings.signalHomePlaceSanJose1": "San Jose 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sydney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapore",
+  "mobile.server.settings.signalHomePlaceTokyo": "Tokio",
   "mobile.server.settings.voiceModelDescription":
     "Agents op deze server gebruiken dit model om het geluid van video’s zonder ondertiteling uit te schrijven.",
   "mobile.server.settings.voiceModelLoading": "Spraakherkenning laden…",
@@ -544,6 +536,17 @@ export const messages = {
   "mobile.server.settings.agentTaskLimitDescription":
     "Hoeveel threads elke agent zonder eigen limiet tegelijk kan draaien.",
   "mobile.server.settings.agentTaskLimitDefault": "Standaard ({count})",
+  "mobile.server.settings.agentLimit": "Agents op deze server",
+  "mobile.server.settings.agentLimitDescription": {
+    one: "Hoeveel agents deze server kan hebben. Er is nu {count} agent.",
+    other: "Hoeveel agents deze server kan hebben. Er zijn nu {count} agents.",
+  },
+  "mobile.server.settings.agentLimitDefault": "Standaard ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "Als deze server meer dan {count} agents heeft, kunnen OpenBot-apps die niet up-to-date zijn pas verbinden na een update.",
+  "mobile.server.settings.agentLimitLoadFailed": "Kan de agentlimiet van deze server niet laden.",
+  "mobile.server.settings.agentLimitSaveFailed": "Kan de agentlimiet niet opslaan. Probeer het opnieuw.",
+  "mobile.server.settings.agentLimitUnsupported": "Werk OpenBot bij op deze server om de agentlimiet hier te wijzigen.",
   "mobile.server.settings.memoryLimit": "Herinneringen per agent",
   "mobile.server.settings.memoryLimitDescription": "Hoeveel herinneringen elke agent op deze server kan bewaren.",
   "mobile.server.settings.memoryLimitLoadFailed": "Kan de geheugenlimiet van deze server niet laden.",
@@ -912,7 +915,7 @@ export const messages = {
   "mobile.server.connectors.telegram.groupDescription": "Mensen noemen de bot of reageren op zijn berichten.",
   "mobile.server.connectors.telegram.directDescription": "Elk bericht in deze chat gaat naar de Telegram Orchestrator.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "De OpenBot-bot zit niet meer in deze chat. Ontkoppel de chat en voeg de bot opnieuw toe.",
+    "De bot is verwijderd, of de groep is een supergroep geworden. Koppel hem opnieuw met “Nog een chat koppelen”.",
   "mobile.server.connectors.telegram.helpRelay":
     "OpenBot op {host} kan geen Telegram-berichten ontvangen. Log op {host} in, geef de server een naam in Serverinstellingen en houd OpenBot open.",
   "mobile.server.connectors.telegram.helpError":
@@ -1036,6 +1039,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "Taken laten geven",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "Alleen lezen: agents kunnen deze chat lezen en OpenBot schrijft er nooit in.",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · Elk bericht",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "Op elk bericht antwoorden",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "Alleen op vermeldingen antwoorden",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "Elk bericht: de agent leest elk bericht in deze groep en antwoordt alleen als een bericht voor hem is.",
   "mobile.server.connectors.whatsapp.addContact": "Contact toevoegen",
   "mobile.server.connectors.whatsapp.addGroup": "Groep toevoegen",
   "mobile.server.connectors.whatsapp.contactTitle": "Voeg een contact toe",
@@ -1088,6 +1096,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot opent de aanmeldpagina van de provider op deze telefoon. Als je iets moet terugkopiëren, toont OpenBot eerst de stappen.",
   "mobile.server.providers.connectOnComputer": "Verbind deze aanbieder in OpenBot op een computer.",
+  "mobile.server.providers.turnOnOnComputer": "Zet deze aanbieder aan in OpenBot op een computer.",
   "mobile.server.providers.signInTo": "Aanmelden bij {name}",
   "mobile.server.providers.starting": "De login op de server starten…",
   "mobile.server.providers.openPage": "Open inlogpagina",
@@ -1156,13 +1165,21 @@ export const messages = {
   "mobile.server.providers.status.ready": "Geïnstalleerd",
   "mobile.server.providers.status.notInstalled": "Niet geïnstalleerd",
   "mobile.server.providers.status.checking": "Controleren",
+  "mobile.server.providers.status.off": "Uit",
   "mobile.server.providers.addAccountWithCode": "Account toevoegen met code",
+  "mobile.server.providers.addAccountWithKey": "Account toevoegen met API-sleutel",
   "mobile.server.providers.accountSignInWithCode": "Inloggen met code",
   "mobile.server.providers.accountsKeyHint":
     "Elke agent gebruikt één account. Kies het in de instellingen van de agent. Een nieuw account heeft een API-sleutel van dat account nodig.",
   "mobile.server.providers.accountChangeKey": "Sleutel wijzigen",
   "mobile.server.providers.accountKeyHint":
     "Plak een API-sleutel van het {provider}-account. De sleutel gaat naar de server. Deze telefoon bewaart hem niet.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Plak een OpenAI-API-sleutel. De server bewaart die alleen voor dit account. OpenAI rekent elk verzoek af op de sleutel, niet op een ChatGPT-abonnement. Deze telefoon bewaart de sleutel niet.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Plak een Anthropic-API-sleutel. De server bewaart die alleen voor dit account. Anthropic rekent elk verzoek af op de sleutel, niet op een Claude-abonnement. Deze telefoon bewaart de sleutel niet.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Plak een Gemini-API-sleutel. De server bewaart die alleen voor dit account. Google rekent elk verzoek af op de sleutel, niet op een Google AI-abonnement. Deze telefoon bewaart de sleutel niet.",
   "mobile.server.providers.accountKeyChecking": "Sleutel controleren…",
   "mobile.server.providers.accountKeyAddFailed": "Kan het account niet toevoegen. Probeer het opnieuw.",
   "mobile.server.providers.pool": "Accounts bundelen",
@@ -1207,13 +1224,16 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "Kan de promptcachetijd van deze server niet laden.",
   "mobile.server.providers.cacheExpiryCompaction": "Comprimeren voordat de cache verloopt",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "Als een chat met 200K of meer tokens context inactief is met een cache van 1 uur, comprimeert de agent de context voordat de cache verloopt. Dan leest het volgende bericht niet de hele context opnieuw zonder cache.",
+    "Als een chat met 100K of meer tokens context inactief is met een cache van 1 uur, comprimeert de agent de context voordat de cache verloopt. Dan leest het volgende bericht niet de hele context opnieuw zonder cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "De compressie-instelling van deze server kon niet worden geladen.",
   "mobile.server.providers.compactWindow": "Chats comprimeren bij",
   "mobile.server.providers.compactWindowHint":
     "Claude Code vat de oudere beurten van een chat samen wanneer de chat deze grootte bereikt. Lager houdt beurten snel en goedkoop. Hoger bewaart meer details. Een model met een kleiner venster comprimeert bij zijn eigen limiet.",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "OpenBot vat de oudere beurten van een chat samen wanneer de chat deze grootte bereikt. Lager houdt beurten snel en goedkoop. Hoger bewaart meer details. Een model met een kleiner venster comprimeert bij zijn eigen limiet.",
   "mobile.server.providers.compactWindowDefault": "Standaard van Claude Code",
+  "mobile.server.providers.compactWindowModelLimit": "Modellimiet",
   "mobile.server.providers.compactWindowTokens": "{size} tokens",
   "mobile.server.providers.compactWindowLoadFailed": "Kan de compressiegrootte van deze server niet laden.",
   "mobile.server.environment.row": "Variabelen",
@@ -1268,6 +1288,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse gebruikt deze sleutel, niet je login. Verwijder de sleutel om je login te gebruiken.",
   "mobile.server.providers.sectionUse": "Gebruik",
+  "mobile.server.providers.useProvider": "{name} gebruiken",
+  "mobile.server.providers.turnOnToUse": "Zet {name} aan om het te gebruiken.",
   "mobile.server.providers.unused": "Geen agent gebruikt deze",
   "mobile.server.providers.usedByCount": { one: "1 agent gebruikt deze", other: "{count} agents gebruiken deze" },
   "mobile.server.providers.defaultForNew": "Standaard voor nieuwe agents",
@@ -1330,10 +1352,14 @@ export const messages = {
     "Maakt één keer verbinding met deze instellingen en toont het aantal tools. Er wordt niets opgeslagen.",
   "mobile.server.mcp.testFailed": "De MCP-server antwoordde niet.",
   "mobile.server.mcp.connected": { one: "Verbonden · {count} tool", other: "Verbonden · {count} tools" },
+  "mobile.server.mcp.noTools":
+    "Verbonden, maar de server biedt geen tools. Controleer in de instellingen van de dienst welke tools aanstaan en test daarna opnieuw.",
   "mobile.server.mcp.signInOnComputer":
     "Deze MCP-server vraagt je in te loggen. Log in vanuit OpenBot op een computer en test daarna opnieuw.",
   "mobile.server.mcp.signIn": "Inloggen",
   "mobile.server.mcp.signInHere": "Deze MCP-server vraagt je om in te loggen. Tik op Inloggen en test daarna opnieuw.",
+  "mobile.server.mcp.signInNotOffered":
+    "Deze server laat OpenBot niet inloggen. Een server die een sleutel in zijn adres of in de headers accepteert, heeft geen login nodig: tik op Verbinding testen om te zien of hij de tools vindt. Vindt hij geen tools, maak dan op een andere manier verbinding, bijvoorbeeld met een lokale MCP-server.",
   "mobile.server.mcp.signedInDescription": "{server} is ingelogd bij deze MCP-server.",
   "mobile.server.mcp.signOut": "Uitloggen",
   "mobile.server.mcp.saveFailed": "Kan de wijziging niet opslaan. Probeer het opnieuw.",
@@ -1388,6 +1414,9 @@ export const messages = {
   "mobile.server.planLimits.window.hours": { one: "{count} uur", other: "{count} uur" },
   "mobile.server.planLimits.window.minutes": "{minutes} min",
   "mobile.server.planLimits.window.group": "{group} · {window}",
+  "mobile.server.planLimits.window.total": "Totaal",
+  "mobile.server.planLimits.window.cursorModels": "Cursor-modellen",
+  "mobile.server.planLimits.window.otherModels": "Andere modellen",
   "mobile.server.settings.updates": "Updates",
   "mobile.server.settings.updateAvailable": "Update beschikbaar",
   "mobile.server.route.updates": "Updates",
@@ -1435,6 +1464,9 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "Updates automatisch installeren",
   "mobile.server.update.autoInstallDescription":
     "{name} herstart met een gedownloade update als de agents inactief zijn. Leden worden kort losgekoppeld en maken automatisch opnieuw verbinding.",
+  "mobile.server.update.earlyAccessTitle": "Vroege toegang",
+  "mobile.server.update.earlyAccessDescription":
+    "{name} krijgt elke release tijdens de uitrol, vóór de meeste servers.",
   "mobile.server.update.waitingFor": "Wachten op {reasons}.",
   "mobile.server.update.disabledTitle": "Externe updates staan uit",
   "mobile.server.update.disabledDescription":

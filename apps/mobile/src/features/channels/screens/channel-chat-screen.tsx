@@ -1,4 +1,4 @@
-import type { RespondToPromptInput } from "@openbot/contracts/ipc";
+import type { ChannelTaskWait, RespondToPromptInput } from "@openbot/contracts/ipc";
 import * as Crypto from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -8,8 +8,9 @@ import { useMessageDelete } from "@/features/chat/components/use-message-delete"
 import { useQuestionPrompt } from "@/features/chat/components/use-question-prompt";
 import { projectChannelMessages } from "@/features/chat/model/chat-messages";
 import { appendComposerDraft } from "@/features/chat/model/composer-drafts";
-import { type TurnStepsSummary, unansweredChannelTurnSummaries } from "@/features/chat/model/turn-thinking";
+import { channelTurnSummaries, type TurnStepsSummary } from "@/features/chat/model/turn-thinking";
 import { useProgressUpdates } from "@/features/chat/model/use-progress-updates";
+import { useThinkingDisplayPreference } from "@/features/settings/model/chat-details";
 import { useChatPullPreference } from "@/features/settings/model/chat-swipe";
 import {
   useApprovalRequests,
@@ -50,7 +51,7 @@ function ChannelChat({
   serverId: string;
   questionAgentId: string | null;
 }) {
-  const { t, sourceText } = useText();
+  const { t, sourceText, format } = useText();
   const leaveChat = useLeaveChat();
   const agents = useMobileWorkspaceSelector((current) => current.agents, sameAgentsApartFromMessage);
   const server = useMobileWorkspaceSelector((current) => current.servers.find((item) => item.id === serverId));
@@ -167,31 +168,46 @@ function ChannelChat({
   const activities = useMemo(() => (online ? memberWork : []), [online, memberWork]);
   const statusNotes = useMemo(() => {
     if (archived || !online) return [];
+    const agentName = (id: string | undefined) =>
+      id === undefined ? undefined : serverAgents.find((agent) => agent.id === id)?.name;
+    const note = (wait: ChannelTaskWait, name: string): string => {
+      if (wait.reason === "agent-busy") return t("mobile.channel.chat.waitBusy", { name, channel: wait.channelName });
+      if (wait.reason === "resource") {
+        const holder = agentName(wait.holderAgentId);
+        if (holder && wait.resource === "browser") return t("mobile.channel.chat.waitBrowser", { name, holder });
+        if (holder && wait.folderName)
+          return t("mobile.channel.chat.waitFolder", { name, folder: wait.folderName, holder });
+        return t("mobile.channel.chat.waitFull", { name });
+      }
+      const working = (wait.workingAgentIds ?? []).flatMap((id) => agentName(id) ?? []);
+      return working.length
+        ? t("mobile.channel.chat.waitPlace", { name, working: format.list(working) })
+        : t("mobile.channel.chat.waitFull", { name });
+    };
     const notes = (page?.waits ?? []).flatMap((wait) => {
-      const name = serverAgents.find((agent) => agent.id === wait.agentId)?.name;
-      if (!name) return [];
-      return wait.reason === "agent-busy"
-        ? [t("mobile.channel.chat.waitBusy", { name, channel: wait.channelName })]
-        : [t("mobile.channel.chat.waitFull", { name })];
+      const name = agentName(wait.agentId);
+      return name ? [note(wait, name)] : [];
     });
     return [...new Set(notes)];
-  }, [archived, online, page?.waits, serverAgents, t]);
+  }, [archived, online, page?.waits, serverAgents, t, format]);
+  const showThinking = useThinkingDisplayPreference((state) => state.enabled);
   const lastTurnSummaries = useRef<ReadonlyMap<string, TurnStepsSummary> | undefined>(undefined);
   const turnSummaries = useMemo(() => {
     const entries = page?.messages ?? [];
     const latestTurns = new Map<string, string>();
     for (const entry of entries)
       if (entry.author.kind === "agent" && entry.message.turnId) latestTurns.set(entry.author.id, entry.message.turnId);
-    lastTurnSummaries.current = unansweredChannelTurnSummaries(
+    lastTurnSummaries.current = channelTurnSummaries(
       entries,
       (turnId, agentId) =>
         memberWork.some(
           (activity) => activity.agentId === agentId && (activity.turnId ?? latestTurns.get(agentId)) === turnId,
         ),
+      showThinking,
       lastTurnSummaries.current,
     );
     return lastTurnSummaries.current;
-  }, [page?.messages, memberWork]);
+  }, [page?.messages, memberWork, showThinking]);
   const [unreadLine, setUnreadLine] = useState<{ messageId: string | null } | null>(null);
   const [freshPage, setFreshPage] = useState<"waiting" | "loaded" | "failed">("waiting");
   const hasUnread = (summary?.unreadCount ?? 0) > 0;
@@ -357,6 +373,7 @@ function ChannelChat({
       markRead={markRead}
       fetchHistory={fetchHistory}
       hasOlder={page?.olderCursor != null}
+      olderCursor={page?.olderCursor ?? null}
       olderLoading={olderLoading}
       olderError={olderError}
       loadOlder={loadOlder}

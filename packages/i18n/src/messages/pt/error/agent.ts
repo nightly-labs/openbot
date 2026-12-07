@@ -38,6 +38,8 @@ export const messages = {
   "error.agent.addLocalOnly": "Os agentes só podem ser adicionados no computador que os executa.",
   "error.agent.joinedServerUpdate": "Um agente de um servidor ao qual você se conectou não pode ser atualizado daqui.",
   "error.agent.searchQueryRequired": "É necessário informar um termo de busca.",
+  "error.agent.searchTimedOut": "A busca demorou demais. Use palavras mais específicas e tente de novo.",
+  "error.agent.searchBusy": "Há buscas demais em andamento. Tente de novo em instantes.",
   "error.agent.messageTooLong": "A mensagem é muito longa.",
   "error.agent.messageOrAttachmentRequired": "É necessário incluir uma mensagem ou um anexo.",
   "error.agent.promptAnswersTooLong": "As respostas às perguntas são muito longas.",
@@ -57,6 +59,10 @@ export const messages = {
   "error.agent.modelUnavailable": "O modelo selecionado para o agente está indisponível.",
   "error.agent.modelProviderNotConnected":
     'O modelo selecionado para o agente, "{model}", está indisponível: {provider} não está conectado.',
+  "error.agent.modelProviderFailed":
+    'O modelo selecionado para o agente, "{model}", está indisponível. {provider} tem um erro: {detail}',
+  "error.agent.modelProviderFailedCheck":
+    'O modelo selecionado para o agente, "{model}", está indisponível. Verifique {provider} em Configurações do servidor > Provedores e tente novamente. Último erro: {detail}',
   "error.agent.modelProviderSignInRequired":
     'O modelo selecionado para o agente, "{model}", está indisponível: {provider} precisa de login. Entre no {provider} e tente de novo.',
   "error.agent.modelProviderNotInstalled":
@@ -75,6 +81,8 @@ export const messages = {
   "error.agent.modelNotListed": 'O modelo "{model}" não está disponível. Modelos disponíveis: {models}.',
   "error.agent.providerNotListed":
     "Nenhum modelo de {provider} está disponível agora. Chame list_models para ver os modelos disponíveis.",
+  "error.agent.providerNotReady": "{provider} não pode funcionar agora: {reason} O usuário corrige isso em {settings}.",
+  "error.agent.providerOff": "{provider} está desativado. O usuário o ativa em {settings}.",
   "error.agent.creatorModelNotListed":
     'Seu modelo "{model}" não está na lista de modelos agora, então o novo agente não pode começar nele. Tente de novo em alguns segundos ou defina provider e model com um modelo que list_models mostra.',
   "error.agent.reasoningEffortUnsupported":
@@ -109,9 +117,13 @@ export const messages = {
   "error.agent.endpointRemoved": "O endpoint usado por este agente foi removido. Escolha outro modelo para ele.",
   "error.agent.turnStalled":
     "{provider} parou de responder, então o OpenBot encerrou este turno. Envie a mensagem novamente ou escolha outro modelo.",
+  "error.agent.stepStalled":
+    'A etapa "{detail}" ficou muito tempo sem avançar, então o OpenBot encerrou este turno. Envie a mensagem novamente.',
   "error.agent.promptCancelled": "{provider} cancelou esta mensagem antes de ela começar. Envie a mensagem novamente.",
   "error.agent.toolLoopStopped":
     "{provider} repetiu muitas vezes uma etapa que falhou, então o OpenBot parou este turno. Envie a mensagem de novo ou escolha outro modelo.",
+  "error.agent.repeatedStepStopped":
+    "{provider} repetiu muitas vezes a mesma etapa, então o OpenBot parou este turno. Envie a mensagem de novo ou escolha outro modelo.",
   "error.agent.answerCutOff":
     "O agente parou antes de terminar a resposta, então a resposta não está completa. Envie a mensagem de novo.",
   "error.agent.compactionConnectionLost":
@@ -119,7 +131,11 @@ export const messages = {
   "error.agent.compactionConnectionLostAddress":
     "A conexão parou enquanto o agente compactava o contexto, então a tarefa parou. Verifique sua conexão com a internet e se {variable}, em Variáveis nas configurações de {provider}, é o endereço da API do seu serviço de modelos (muitas vezes termina em /v1). Depois, envie uma mensagem.",
   "error.agent.compactionLoopStopped":
-    "{provider} compactou o contexto várias vezes, e em cada vez ele continuou cheio demais para continuar, então o OpenBot parou este turno. Desative os servidores MCP ou o uso do computador de que este agente não precisa e envie uma mensagem. Se você ou o agente mudaram quando o {provider} compacta, desfaça essa mudança.",
+    "{provider} compactou o contexto várias vezes, e em cada vez ele continuou cheio demais para continuar, então o OpenBot parou este turno. Escolha um modelo com uma janela de contexto maior. Se você ou o agente mudaram quando o {provider} compacta, desfaça essa mudança.",
+  "error.agent.compactionLoopFreshSession":
+    "{provider} compactou o contexto várias vezes, e em cada vez ele continuou cheio demais para continuar, então o OpenBot parou este turno. Sua próxima mensagem inicia uma nova sessão do {provider} neste chat. O agente pode esquecer alguns detalhes do trabalho anterior, então repita o que for importante.",
+  "error.agent.compactionRepeatStopped":
+    "{provider} teve de encurtar este chat várias vezes em um mesmo turno, porque um arquivo ou o resultado de uma ferramenta não cabe na janela de contexto do modelo. O OpenBot parou este turno. Peça ao agente para ler uma parte menor do arquivo ou escolha um modelo com uma janela de contexto maior.",
   "error.agent.selectedGone": "O agente selecionado não existe mais.",
   "error.agent.profileEndpointsChanged": "Os endpoints personalizados mudaram durante a geração. Tente novamente.",
   "error.agent.profileInvalid": "O provedor retornou um perfil inválido. Tente reformular seu pedido.",
@@ -139,6 +155,8 @@ export const messages = {
     "O trabalho de outro agente ainda usa a pasta deste agente. Exclua este agente de novo quando esse trabalho terminar ou depois de reiniciar o OpenBot.",
   "error.agent.deleteFolderLocked":
     "Outro programa ainda usa a pasta deste agente, por exemplo um programa que o agente iniciou. Feche esse programa ou reinicie o computador em que este agente roda e exclua o agente novamente.",
+  "error.agent.deleteFolderNoPermission":
+    "O OpenBot não tem permissão para remover alguns arquivos da pasta deste agente. Peça ao administrador do computador em que este agente roda para removê-los e exclua o agente novamente.",
   "error.agent.deleteWhenFolderFree":
     "O trabalho de outro agente ainda usa a pasta deste agente. O OpenBot exclui este agente quando esse trabalho terminar.",
   "error.agent.duplicationBusy": "Este agente já está sendo duplicado.",
@@ -165,6 +183,8 @@ export const messages = {
     "Os modelos de reserva só podem ser definidos no computador que executa o agente.",
   "error.agent.backupModelsAtLimit":
     "Nenhum modelo reserva pode assumir agora: cada um atingiu o limite de uso ou falhou há pouco. Os modelos de uma conta podem dividir um limite. Para continuar agora, adicione um modelo reserva de outro provedor ou de outra conta, ou espere o limite ser renovado.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "Nenhum modelo reserva pode assumir: no Windows e no Linux, os modelos reserva deste agente não funcionam com Espaço de trabalho. Mude Permissões para Acesso completo nas configurações do agente, adicione um modelo reserva do Claude ou do ChatGPT, ou espere o limite ser renovado.",
   "error.agent.taskLimitLocalOnly": "O limite de tarefas só pode ser definido no computador que executa o agente.",
   "error.agent.localScriptsOff": "Este agente não permite scripts locais.",
   "error.agent.localScriptsRateLimited":
@@ -183,6 +203,8 @@ export const messages = {
     "O acesso Somente o espaço de trabalho exige {tool}, que o OpenBot não encontrou. Instale a ferramenta ou escolha Acesso completo nas configurações do agente.",
   "error.agent.codexSandboxUnavailable":
     "O acesso Somente o espaço de trabalho precisa do sandbox do Codex, que o Codex não consegue iniciar neste computador, então os comandos do agente falham. Escolha Perguntar antes ou Acesso completo nas configurações do agente.",
+  "error.agent.codexSandboxLinkRefused":
+    "«Espaço de trabalho» não pode usar uma pasta deste agente, porque o caminho passa por um link que um agente com «Espaço de trabalho» pode alterar. Remova esse link ou escolha «Perguntar antes» ou «Acesso completo» nas configurações do agente.",
   "error.agent.claudeSandboxUnavailable":
     "O acesso Somente o espaço de trabalho precisa do sandbox do Claude, que o Claude não consegue iniciar neste computador: {reason}. Escolha Acesso completo ou outro provedor nas configurações do agente.",
   "error.agent.claudeNoSandbox":
@@ -212,4 +234,8 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "O Windows retornou uma imagem vazia. Peça ao usuário para desbloquear o computador e fechar o conteúdo protegido. Uma política da organização também pode impedir a captura de tela.",
   "error.agent.screenCaptureFailed": "A captura de tela falhou. Tente de novo.",
+  "error.agent.terminalNoAgent": "A pasta deste agente não está neste computador.",
+  "error.agent.terminalFailed": "Não foi possível iniciar o terminal.",
+  "error.agent.retryUnavailable": "Não é possível repetir este turno agora.",
+  "error.agent.retryModelUnavailable": "Este modelo não está disponível para este agente agora.",
 } as const satisfies PartialTranslation<typeof source>;

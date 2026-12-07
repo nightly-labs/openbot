@@ -71,7 +71,7 @@ import {
   viewerQualityFps,
   viewerTouchModeValue,
 } from "../model/viewer-page-script";
-import { startViewerProxy, type ViewerProxy, type ViewerRoute } from "../model/viewer-proxy";
+import { startViewerProxy, type ViewerNetworkReport, type ViewerProxy, type ViewerRoute } from "../model/viewer-proxy";
 
 const STREAM_READY_TIMEOUT_MS = 60_000;
 const DISPLAY_SWITCH_MS = 30_000;
@@ -102,6 +102,16 @@ type ViewerStatus =
   | { kind: "failed"; message: string };
 
 type Modifier = "ControlLeft" | "AltLeft" | "MetaLeft" | "ShiftLeft";
+
+function networkFailed(report: ViewerNetworkReport | null): boolean {
+  return report?.state === "failed";
+}
+
+function isNewerNetworkReport(report: ViewerNetworkReport, last: ViewerNetworkReport | null): boolean {
+  if (!last) return true;
+  if (report.page !== last.page) return report.page > last.page;
+  return report.peer >= last.peer && report.seq > last.seq;
+}
 
 const COMMAND_KEY_LABEL = {
   darwin: "mobile.server.remoteDesktop.keyCommand",
@@ -147,6 +157,7 @@ export function RemoteDesktopScreen() {
 
   const unlocking = useRef(false);
   const unlocked = useRef(false);
+  const network = useRef<ViewerNetworkReport | null>(null);
   const scriptFor = useCallback(
     (display: RemoteDesktopHost["displays"][number] | undefined) =>
       viewerPageScript(chosenQuality, chosenTouchMode, display, String(background), {
@@ -175,6 +186,7 @@ export function RemoteDesktopScreen() {
       const current = () => running.current.generation === generation;
       setPhase({ type: "starting" });
       setViewer({ kind: "connecting" });
+      network.current = null;
       keyboardField.current?.blur();
       if (!remoteViewerProxyNative)
         return setPhase({ type: "failed", message: t("mobile.server.remoteDesktop.appUpdate") });
@@ -215,12 +227,27 @@ export function RemoteDesktopScreen() {
             if (report.state === "connected") return setViewer({ kind: "connected", route: report.route });
             if (report.state === "connecting")
               return setViewer((previous) => (previous.kind === "switching" ? previous : { kind: "connecting" }));
-            const message = report.message ?? t("mobile.server.remoteDesktop.failed");
+            const message = networkFailed(network.current)
+              ? t("mobile.server.remoteDesktop.networkBlocked")
+              : (report.message ?? t("mobile.server.remoteDesktop.failed"));
             setViewer((previous) =>
               previous.kind === "switching" ? { ...previous, lastError: message } : { kind: "failed", message },
             );
           },
           receiveRemoteDesktopStats,
+          (report) => {
+            if (!current() || !isNewerNetworkReport(report, network.current)) return;
+            network.current = report;
+            if (report.state !== "failed") return;
+            const message = t("mobile.server.remoteDesktop.networkBlocked");
+            setViewer((previous) =>
+              previous.kind === "connecting"
+                ? { kind: "failed", message }
+                : previous.kind === "switching"
+                  ? { ...previous, lastError: message }
+                  : previous,
+            );
+          },
         );
         if (!current()) {
           await proxy?.stop();
@@ -282,7 +309,14 @@ export function RemoteDesktopScreen() {
                   t("mobile.server.remoteDesktop.displaySwitchFailed", { name: previous.display }),
               }
             : previous.kind === "connecting"
-              ? { kind: "failed", message: t("mobile.server.remoteDesktop.streamNotReady") }
+              ? {
+                  kind: "failed",
+                  message: t(
+                    networkFailed(network.current)
+                      ? "mobile.server.remoteDesktop.networkBlocked"
+                      : "mobile.server.remoteDesktop.streamNotReady",
+                  ),
+                }
               : previous,
         ),
       switching ? DISPLAY_SWITCH_MS : STREAM_READY_TIMEOUT_MS,
@@ -324,10 +358,11 @@ export function RemoteDesktopScreen() {
     else next.delete(code);
     setModifiers(next);
   };
+  const hostTypesText = viewing?.host.platform === "win32";
   const type = (before: string, after: string) => {
     const change = typedChange(before, after);
     for (let index = 0; index < change.backspaces; index += 1) call(viewerCall("key", "Backspace", "Backspace"));
-    if (change.text) call(viewerCall("type", change.text));
+    if (change.text) call(viewerCall("type", change.text, hostTypesText));
     if (change.text || change.backspaces > 0) releaseModifiers();
   };
   const toggleKeyboard = () => {
@@ -348,7 +383,7 @@ export function RemoteDesktopScreen() {
       setNotice(t("mobile.server.remoteDesktop.clipboardEmpty"));
       return;
     }
-    call(viewerCall("type", text.slice(0, PASTE_MAX_LENGTH)));
+    call(viewerCall("type", text.slice(0, PASTE_MAX_LENGTH), hostTypesText));
     void haptics.notification("success");
     setNotice(t("mobile.server.remoteDesktop.pasted"));
   };
@@ -434,6 +469,7 @@ export function RemoteDesktopScreen() {
       void haptics.selection();
       const generation = running.current.generation;
       const previous = viewing.session.selectedDisplayId;
+      if (network.current) network.current = { ...network.current, state: "checking" };
       setViewer({ kind: "switching", display: display.label, lastError: null });
       setPhase({
         ...viewing,
@@ -518,7 +554,7 @@ export function RemoteDesktopScreen() {
       )}
     </ChatGlassButton>
   );
-  const arrowIcon = (Icon: typeof ArrowLeft) => <Icon color={iconColor} size={18} strokeWidth={2} />;
+  const arrowIcon = (Icon: typeof ArrowLeft) => <Icon color={iconColor} size={18} />;
 
   return (
     <View className="flex-1 bg-background">
@@ -600,7 +636,7 @@ export function RemoteDesktopScreen() {
                   contentContainerStyle={{ gap: 8, paddingLeft: insets.left + 12, paddingRight: insets.right + 12 }}
                 >
                   {keyButton(t("mobile.server.remoteDesktop.keyboardHide"), toggleKeyboard, {
-                    icon: <KeyboardOff color={iconColor} size={18} strokeWidth={2} />,
+                    icon: <KeyboardOff color={iconColor} size={18} />,
                   })}
                   {keyButton(t("mobile.server.remoteDesktop.keyEscape"), () => pressKey("Escape", "Escape"))}
                   {keyButton(t("mobile.server.remoteDesktop.keyTab"), () => pressKey("Tab", "Tab"))}
@@ -661,7 +697,7 @@ export function RemoteDesktopScreen() {
                         accessibilityLabel={t("mobile.server.remoteDesktop.clipboard")}
                         className="flex-1 items-center justify-center"
                       >
-                        <ClipboardList color={iconColor} size={22} strokeWidth={2} />
+                        <ClipboardList color={iconColor} size={22} />
                       </View>
                     </GlassCircle>
                   </MenuView>
@@ -672,7 +708,7 @@ export function RemoteDesktopScreen() {
                     disabled={!ready}
                     onPress={toggleKeyboard}
                   >
-                    <Keyboard color={iconColor} size={22} strokeWidth={2} />
+                    <Keyboard color={iconColor} size={22} />
                   </ChatGlassIconButton>
                 </View>
               )}
@@ -714,7 +750,7 @@ export function RemoteDesktopScreen() {
             liquidGlassAvailable={liquidGlass}
             onPress={goBack}
           >
-            <ArrowLeft color={iconColor} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+            <ArrowLeft color={iconColor} size={24} style={MIRROR_IN_RTL} />
           </ChatGlassIconButton>
           {titleView}
           <View className="flex-1" />
@@ -724,7 +760,7 @@ export function RemoteDesktopScreen() {
             liquidGlassAvailable={liquidGlass}
             onPress={openHelp}
           >
-            <CircleQuestionMark color={iconColor} size={24} strokeWidth={2} />
+            <CircleQuestionMark color={iconColor} size={24} />
           </ChatGlassIconButton>
           <MenuView
             actions={options}
@@ -738,7 +774,7 @@ export function RemoteDesktopScreen() {
                 accessibilityLabel={t("mobile.server.remoteDesktop.options")}
                 className="flex-1 items-center justify-center"
               >
-                <Ellipsis color={iconColor} size={24} strokeWidth={2} />
+                <Ellipsis color={iconColor} size={24} />
               </View>
             </GlassCircle>
           </MenuView>

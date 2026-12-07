@@ -63,6 +63,7 @@ const { RemoteServerManager } = await import("../src/main/remote-server-manager"
 const { RemoteWorkflowError } = await import("../src/main/remote-service-effects");
 const { TeamWebRtcBridge } = await import("../src/main/team-webrtc-bridge");
 const { TeamWebRtcClientTransport } = await import("../src/main/team-webrtc-client-transport");
+const { RemoteTeamDirectoryClient } = await import("@openbot/team-client/remote-directory");
 
 const steps: { name: string; passed: boolean; detail?: unknown; error?: string }[] = [];
 const requests = new Map<string, number>();
@@ -270,6 +271,22 @@ async function invalidateAndSettle(expectedForwards: number) {
   if (expectedForwards > 0) await waitFor(() => shown.length >= expectedForwards, "owner-transfer reload");
 }
 
+function withClockAhead<T>(aheadMs: number, read: () => Promise<T>): Promise<T> {
+  const realNow = Date.now;
+  const start = realNow();
+  Reflect.set(Date, "now", () => start + aheadMs);
+  return read().finally(() => Reflect.set(Date, "now", realNow));
+}
+
+function directoryClient() {
+  return new RemoteTeamDirectoryClient({
+    apiUrl: `http://127.0.0.1:${address && typeof address === "object" ? address.port : 0}`,
+    token: SESSION_TOKEN,
+    fetch: globalThis.fetch,
+    verifyHostKeySignature: () => Effect.succeed(false),
+  });
+}
+
 let passed = false;
 let failure: string | undefined;
 try {
@@ -335,6 +352,82 @@ try {
     assert.equal(detail.ownerTransferRequests, 0);
     assert.deepEqual(detail.shown, [["transfer-new"]]);
     return detail;
+  });
+
+  await step("a reload 5 minutes after the host list uses the listed copy with no request", async () => {
+    resetCounts();
+    const transfers = await withClockAhead(5 * 60_000, () => runCauseEffect(centralAuth.incomingOwnerTransfers()));
+    const detail = {
+      ownerTransferRequests: requestCount(OWNER_TRANSFERS),
+      hostListRequests: requestCount(HOST_LIST),
+      shown: transfers.map((entry) => entry.transferId),
+    };
+    assert.deepEqual(detail.shown, ["transfer-new"]);
+    assert.equal(detail.ownerTransferRequests, 0, "The reload loaded the owner transfers again.");
+    assert.equal(detail.hostListRequests, 0);
+    return detail;
+  });
+
+  await step("an expired listed transfer is not shown and makes no request", async () => {
+    resetCounts();
+    const transfers = await withClockAhead(2 * 86_400_000, () => runCauseEffect(centralAuth.incomingOwnerTransfers()));
+    const detail = {
+      ownerTransferRequests: requestCount(OWNER_TRANSFERS),
+      shown: transfers.map((entry) => entry.transferId),
+    };
+    assert.deepEqual(detail.shown, []);
+    assert.equal(detail.ownerTransferRequests, 0);
+    return detail;
+  });
+
+  await step(
+    "the web and mobile directory shows nothing before the host list and uses the field after it",
+    async () => {
+      resetCounts();
+      const directory = directoryClient();
+      const beforeList = await Effect.runPromise(directory.incomingOwnerTransfers());
+      const requestsBeforeList = requestCount(OWNER_TRANSFERS);
+      await Effect.runPromise(directory.listHosts());
+      const afterList = await withClockAhead(5 * 60_000, () => Effect.runPromise(directory.incomingOwnerTransfers()));
+      const detail = {
+        beforeList: beforeList.map((entry) => entry.transferId),
+        requestsBeforeList,
+        afterList: afterList.map((entry) => entry.transferId),
+        listedKey: directory.listedOwnerTransfersKey(),
+        hostListRequests: requestCount(HOST_LIST),
+        ownerTransferRequests: requestCount(OWNER_TRANSFERS),
+      };
+      assert.deepEqual(detail.beforeList, []);
+      assert.equal(detail.requestsBeforeList, 0, "The directory loaded the transfers before the host list.");
+      assert.deepEqual(detail.afterList, ["transfer-new"]);
+      assert.equal(detail.listedKey, "transfer-new");
+      assert.equal(detail.hostListRequests, 1);
+      assert.equal(detail.ownerTransferRequests, 0);
+      return detail;
+    },
+  );
+
+  await step("the web and mobile directory falls back to the separate request when the field is absent", async () => {
+    resetCounts();
+    api.listsTransfers = false;
+    try {
+      const directory = directoryClient();
+      await Effect.runPromise(directory.listHosts());
+      const transfers = await Effect.runPromise(directory.incomingOwnerTransfers());
+      const detail = {
+        shown: transfers.map((entry) => entry.transferId),
+        listedKey: directory.listedOwnerTransfersKey(),
+        hostListRequests: requestCount(HOST_LIST),
+        ownerTransferRequests: requestCount(OWNER_TRANSFERS),
+      };
+      assert.deepEqual(detail.shown, ["transfer-new"]);
+      assert.equal(detail.listedKey, null);
+      assert.equal(detail.hostListRequests, 1);
+      assert.equal(detail.ownerTransferRequests, 1);
+      return detail;
+    } finally {
+      api.listsTransfers = true;
+    }
   });
 
   await step("an old Worker with no transfer field falls back to the separate request", async () => {

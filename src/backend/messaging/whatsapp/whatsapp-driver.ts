@@ -12,6 +12,7 @@ import {
 } from "@openbot/whatsapp/baileys";
 import { Effect, Result } from "effect";
 import { imageSize } from "../../image-size";
+import type { AuthoredEntry } from "../messaging-history-store";
 import type { MessagingAnswerFile } from "../messaging-threads";
 import {
   type ConnectionIdentity,
@@ -29,6 +30,7 @@ import {
   type RecentMessages,
   type StatusReaction,
   WhatsAppAnswerPartlySent,
+  WhatsAppPostUnconfirmed,
   WhatsAppRefusedError,
 } from "../messaging-types";
 import { WhatsAppArchive } from "./whatsapp-archive";
@@ -60,7 +62,7 @@ const EDIT_WINDOW_MS = 14 * 60_000;
 const PLACE_NAME_TIMEOUT_MS = 5_000;
 const ACCOUNT_CHECK_TIMEOUT_MS = 5_000;
 const SAVED_HISTORY_NOTE =
-  "WhatsApp sends no older messages to OpenBot. OpenBot has only the messages that it received after the number was linked and the chat was allowed, up to 1 day old on arrival, for 90 days. In a chat with a contact, the messages that the user sent from their phone are not saved. Fewer messages here does not mean that the connection has a problem: tell the user what OpenBot can read.";
+  "WhatsApp sends no older messages to OpenBot. OpenBot has only the messages that it received after the number was linked and the chat was allowed, for 90 days, also those that the user sent from the phone or another linked device. An outgoing message is from this number: the user, or OpenBot. Fewer messages here does not mean that the connection has a problem: tell the user what OpenBot can read.";
 
 const REACTIONS: Record<StatusReaction, string> = {
   received: "👀",
@@ -104,6 +106,17 @@ export function whatsAppIdentity(handle: WhatsAppConnectionHandle): WhatsAppIden
   const number = me?.id ? userPart(me.id) : null;
   if (!number) return null;
   return { number, lid: me?.lid ? `${userPart(me.lid)}@lid` : null };
+}
+
+function withDirection(
+  messages: readonly AuthoredEntry[],
+  platformChannelId: string,
+  ownNumber: string | null,
+): ContextEntry[] {
+  const ownChat = ownNumber === null || platformChannelId === userJid(ownNumber);
+  return messages.map(({ authorId, ...message }) =>
+    ownChat || !authorId ? message : { ...message, direction: authorId === ownNumber ? "outgoing" : "incoming" },
+  );
 }
 
 export function maskedNumber(number: string): string {
@@ -233,18 +246,30 @@ class WhatsAppAdapter implements MessagingAdapter {
       );
       if (Result.isSuccess(edited)) firstId = replaceMessageId;
     }
+    let unconfirmed: MessagingAdapterError | null = null;
+    const keepUnconfirmed = Effect.catch((failure: MessagingAdapterError) => {
+      const messageId = unconfirmedMessageId(failure);
+      if (messageId === null) return Effect.fail(failure);
+      unconfirmed ??= failure;
+      return Effect.succeed(messageId);
+    });
     if (firstId === null) {
-      firstId = yield* this.#send(target, { text: first, ...firstMentions });
+      firstId = yield* this.#send(target, { text: first, ...firstMentions }).pipe(keepUnconfirmed);
       if (replaceMessageId) yield* this.remove(target, replaceMessageId).pipe(Effect.catch(() => Effect.void));
     }
     for (const chunk of rest)
       yield* this.#send(target, { text: chunk, ...this.#mentions(chunk) }).pipe(
+        keepUnconfirmed,
         Effect.mapError((failure) =>
           replaceMessageId
             ? new MessagingAdapterError({ cause: new WhatsAppAnswerPartlySent(failure.cause) })
             : failure,
         ),
       );
+    if (unconfirmed) {
+      this.rememberPost(target, firstId, markdown);
+      return yield* Effect.fail(unconfirmed);
+    }
     return firstId;
   });
 
@@ -331,7 +356,8 @@ class WhatsAppAdapter implements MessagingAdapter {
   ): Effect.Effect<RecentMessages, MessagingAdapterError> {
     return Effect.try({
       try: () => {
-        const messages = this.#handle.chats.recent(platformChannelId, threadKey, limit, filter);
+        const saved = this.#handle.chats.recent(platformChannelId, threadKey, limit, filter);
+        const messages = withDirection(saved, platformChannelId, whatsAppIdentity(this.#handle)?.number ?? null);
         return messages.length < limit ? { messages, note: SAVED_HISTORY_NOTE } : { messages };
       },
       catch: (cause) => new MessagingAdapterError({ cause }),
@@ -441,17 +467,34 @@ class WhatsAppAdapter implements MessagingAdapter {
       const options: MiscMessageGenerationOptions | undefined = quoteId
         ? { quoted: this.#quoted(target, quoteId) }
         : undefined;
-      const sent = yield* this.#session().send(target.platformChannelId, content, options);
+      const sent = yield* this.#session()
+        .send(target.platformChannelId, content, options)
+        .pipe(
+          Effect.tapError((failure) => {
+            const cause = failure.cause;
+            return cause instanceof WhatsAppPostUnconfirmed
+              ? Effect.sync(() => this.#track(target, cause.messageId))
+              : Effect.void;
+          }),
+        );
       const id = sent.key.id ?? "";
-      this.#sentAt.set(id, Date.now());
-      if (this.#sentAt.size > 1_000) {
-        const oldest = this.#sentAt.keys().next().value;
-        if (oldest !== undefined) this.#sentAt.delete(oldest);
-      }
-      this.#handle.store.putPost(id, { chatJid: target.platformChannelId, threadKey: this.#threadKey(target, id) });
-      this.#handle.chats.rememberKey(id, { fromMe: true, participant: null, text: "" });
+      this.#track(target, id);
       return id;
     });
+  }
+
+  #track(target: MessageTarget, id: string): void {
+    this.#sentAt.set(id, Date.now());
+    if (this.#sentAt.size > 1_000) {
+      const oldest = this.#sentAt.keys().next().value;
+      if (oldest !== undefined) this.#sentAt.delete(oldest);
+    }
+    this.#handle.store.putPost(id, {
+      chatJid: target.platformChannelId,
+      threadKey: this.#threadKey(target, id),
+      own: true,
+    });
+    this.#handle.chats.rememberKey(id, { fromMe: true, participant: null, text: "" });
   }
 
   #threadKey(target: MessageTarget, postId: string): string {
@@ -576,9 +619,18 @@ export function whatsAppDriver(options: WhatsAppDriverOptions): MessagingDriver 
             session: handle.session,
           }),
         );
-      return new WhatsAppTransport({ runtime, handle, identity: me, workspaceId: identity.workspaceId });
+      return new WhatsAppTransport({
+        runtime,
+        handle,
+        identity: () => ({ ...me, lid: whatsAppIdentity(handle)?.lid ?? me.lid }),
+        workspaceId: identity.workspaceId,
+      });
     },
   };
+}
+
+function unconfirmedMessageId(failure: MessagingAdapterError): string | null {
+  return failure.cause instanceof WhatsAppPostUnconfirmed ? failure.cause.messageId : null;
 }
 
 function userPart(jid: string): string | null {

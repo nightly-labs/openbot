@@ -6,17 +6,17 @@ const OPENAI_HELP = "https://help.openai.com/en/articles";
 export const CHATGPT_DOTS_COMPARISON: Comparison = {
   rival: { name: "ChatGPT dots", mark: "chatgpt-dots" },
   answer:
-    "Choose OpenBot if you want a team of agents on your own computer, in any country, with your ChatGPT plan and the other AI plans you already pay for, such as Claude, Gemini or Grok: the app is free. Choose ChatGPT dots if you pay for ChatGPT Pro or Business Premium, and you want one always-on agent in OpenAI's cloud.",
+    "Choose OpenBot if you want a team of agents on your own computer that use the providers you choose. Choose ChatGPT dots if your ChatGPT account or workspace is eligible and you want an agent that keeps working in OpenAI's cloud.",
   chooseOpenBot: [
     "You live in the European Economic Area, Switzerland or the UK, where ChatGPT Pro does not include dots.",
     "You want ChatGPT, Claude, Gemini, Grok, Cursor, Cline, Muse Code and Pi agents in one team, or your own model.",
     "Your files and chats must stay on your own computer, not in OpenAI's cloud.",
-    "You want a free app, and source code that you can read.",
+    "You want to use the app for free for noncommercial work and read its source code.",
   ],
   rivalPlans:
-    "ChatGPT dots runs on GPT-6 Astra, an OpenAI model. One dot comes with ChatGPT Pro, from $100 a month, or with Business Premium, from $100 a seat a month. Enterprise plans get a beta.",
+    "OpenAI uses GPT-6 Astra and GPT-6.1 Terra for dots. Dots are available on Pro, selected Plus accounts, Business Standard and Premium, and eligible Enterprise, Edu and Healthcare workspaces. Plan, region and workspace rules apply.",
   chooseRival: [
-    "You already pay for ChatGPT Pro or Business Premium.",
+    "Your ChatGPT account or workspace is eligible for dots.",
     "You want an agent that works around the clock in the cloud, with no computer of yours to keep on.",
     "You want to talk to your agent in Slack, Microsoft Teams or the ChatGPT apps.",
   ],
@@ -25,7 +25,7 @@ export const CHATGPT_DOTS_COMPARISON: Comparison = {
       icon: "cpu",
       topic: "Models and plans",
       openbot: OPENBOT_TEXT.models,
-      rival: "GPT-6 Astra, an OpenAI model. OpenAI describes no way to use other models or your own model.",
+      rival: "Dots can use GPT-6 Astra or GPT-6.1 Terra for different parts of the work. OpenAI chooses the model.",
       better: "openbot",
     },
     {
@@ -48,14 +48,14 @@ export const CHATGPT_DOTS_COMPARISON: Comparison = {
       topic: "Remote access",
       openbot: OPENBOT_TEXT.remote,
       rival:
-        "After you create a dot on a computer, talk to it in the ChatGPT mobile app where mobile access is available, or in Slack and Microsoft Teams. Its chats and files are in your ChatGPT account.",
+        "Use dots in the ChatGPT mobile or desktop app, on the web from a computer, or through supported Slack and Microsoft Teams connections.",
     },
     {
       icon: "refresh",
       topic: "Backup models",
       openbot: OPENBOT_TEXT.backupModels,
       rival:
-        "Dots run only on GPT-6 Astra. OpenAI describes no other model, and no move to another model when you reach a limit.",
+        "OpenAI can use different models for different tasks. It does not offer a model picker for dots or document a fallback across providers.",
       better: "openbot",
     },
     {
@@ -77,7 +77,7 @@ export const CHATGPT_DOTS_COMPARISON: Comparison = {
       topic: "Chat apps",
       openbot: OPENBOT_TEXT.chatApps,
       rival:
-        "Slack and Microsoft Teams. Texting is a limited beta for Pro users in the US. OpenAI names no Discord, Telegram or WhatsApp.",
+        "Slack and Microsoft Teams. Texting is in limited beta for ChatGPT Pro users in the US, Canada and Mexico.",
     },
     {
       icon: "users",
@@ -90,8 +90,7 @@ export const CHATGPT_DOTS_COMPARISON: Comparison = {
     {
       icon: "lock",
       topic: "Your data",
-      openbot:
-        "Workspaces, chats and files stay in a database on your computer. The provider you choose gets the requests you send. Product analytics, with no chat content, are on by default and linked to your account when you sign in; you can turn them off.",
+      openbot: OPENBOT_TEXT.privacy,
       rival:
         "OpenAI keeps what a dot learns for as long as you keep the dot, and you cannot see or delete a single memory. On personal plans, the model training setting also covers the dot's work.",
       better: "openbot",
@@ -102,7 +101,7 @@ export const CHATGPT_DOTS_COMPARISON: Comparison = {
       openbot:
         "Free for noncommercial use; commercial use needs a license. Your agents use the plans you already pay for.",
       rival:
-        "Needs ChatGPT Pro, from $100 a month, or Business Premium, from $100 a seat a month for 2 seats or more. The first dot is included; OpenAI gives no price for more.",
+        "Pro starts at $100 a month. Eligible Plus and Business accounts also have access. Enterprise billing for enabled dots starts on January 14, 2027.",
       better: "openbot",
     },
     {
@@ -110,7 +109,7 @@ export const CHATGPT_DOTS_COMPARISON: Comparison = {
       topic: "Where you can use it",
       openbot: OPENBOT_TEXT.regions,
       rival:
-        "On Pro, in the ChatGPT countries except the European Economic Area, Switzerland and the UK. On Business Premium, in all ChatGPT countries. Only for people 18 and over.",
+        "Pro and selected Plus users must be 18 or older and outside the EEA, Switzerland and the UK. Business and eligible Enterprise, Edu and Healthcare workspaces have their own access rules.",
       better: "openbot",
     },
     {
@@ -118,7 +117,7 @@ export const CHATGPT_DOTS_COMPARISON: Comparison = {
       topic: "Apps",
       openbot: OPENBOT_TEXT.apps,
       rival:
-        "Create a dot in the ChatGPT app for macOS or Windows, or on the web on a computer. Then talk to it in the ChatGPT mobile app, Slack or Microsoft Teams.",
+        "Create a dot in the latest ChatGPT app for iOS or Android, the desktop app for macOS or Windows, or on the web from a computer. Mobile web does not support dots.",
     },
     {
       icon: "code",
@@ -130,13 +129,13 @@ export const CHATGPT_DOTS_COMPARISON: Comparison = {
     },
   ],
   intro:
-    "OpenAI started dots, its always-on agents in ChatGPT, on 29 September 2026. Each dot runs on GPT-6 Astra, has its own cloud computer, learns from your feedback, and works toward your goals around the clock, with more than 4,000 apps through plugins. OpenBot also works with your ChatGPT plan: Codex is one of its agents. The difference is where the agents run, how many work together, and where you can use them. A dot is one agent in OpenAI's cloud, and ChatGPT Pro does not include it in the European Economic Area, Switzerland or the UK. OpenBot runs a team of agents on your own computer, in any country, with ChatGPT and the other AI plans you choose.",
+    "OpenAI launched dots in ChatGPT on 29 September 2026. A dot has a cloud computer and learns from your feedback. It can use different OpenAI models for different parts of the work. OpenBot runs multiple agents on the computer or server you choose, with models from the providers you connect.",
   sections: [
     {
       title: "Models and the plans you pay for",
       openbot: OPENBOT_TEXT.plansSection,
       rival:
-        "A dot runs on GPT-6 Astra, and OpenAI names no other model for it. Your first dot is included in ChatGPT Pro or Business Premium at no extra cost; OpenAI says that you can add more dots later, but gives no price. Chats with a dot do not count toward your ChatGPT limits, but the Codex and ChatGPT Work tasks that it starts do. For the first month after the start, dots usage does not count toward plan allowances.",
+        "A dot can use GPT-6 Astra and GPT-6.1 Terra. OpenAI chooses which model to use for parts of a task. The included use depends on your ChatGPT plan. Work a dot delegates to Codex or ChatGPT Work is subject to the rules for those services.",
       better: "openbot",
     },
     {
@@ -148,16 +147,16 @@ export const CHATGPT_DOTS_COMPARISON: Comparison = {
     },
     {
       title: "Where you can use it",
-      openbot: `OpenBot has no region lock: download it and run it in any country. The interface is in ${OPENBOT_LANGUAGE_COUNT} languages. Hosted OpenBot servers run in the EU, and you can pay for them in euros, US dollars or Polish złoty. Each AI provider decides where its own plan works, so check that your provider is available in your country.`,
+      openbot: `OpenBot has no region lock: download it and run it in any country. The interface is in ${OPENBOT_LANGUAGE_COUNT} languages. ${OPENBOT_TEXT.hostingRegions} Each AI provider decides where its own plan works, so check that your provider is available in your country.`,
       rival:
-        "On ChatGPT Pro, dots started in the ChatGPT markets except the European Economic Area, Switzerland and the UK, and OpenAI gives no date for them. On Business Premium, dots are in all the countries where ChatGPT is available. You must be 18 or older, and access can take several days to reach your account. Texting a dot is a beta for Pro users in the US only.",
+        "OpenAI excludes the EEA, Switzerland and the UK for Pro and selected Plus accounts. Business Standard and Premium are available in supported regions if the workspace is eligible. Enterprise, Edu and Healthcare have separate eligibility rules, including workspace controls and residency restrictions.",
       better: "openbot",
     },
     {
       title: "Phones and remote access",
       openbot: OPENBOT_TEXT.phonesSection,
       rival:
-        "You create a dot in the ChatGPT desktop app or on the web on a computer, not on a phone. Then you talk to it in the ChatGPT mobile app, where mobile access is available, and in Slack and Microsoft Teams. Dots do not work on the mobile web. You can also talk to a dot by voice.",
+        "Create and use a dot in the latest ChatGPT app for iPhone or Android, the desktop app, or on desktop web. You can talk to it by voice or connect Slack and Microsoft Teams. Mobile web does not support dots.",
     },
     {
       title: "How agents work as a team",
@@ -168,8 +167,7 @@ export const CHATGPT_DOTS_COMPARISON: Comparison = {
     },
     {
       title: "Data and privacy",
-      openbot:
-        "OpenBot keeps workspaces, conversations, attachments and browser data in a SQLite database on the computer that runs it. OpenBot keeps no other copy. On a hosted OpenBot server, the database is on that server in the EU. An account holds your profile, team memberships, invitations, sign-in sessions, the settings that let devices find each other, and any agent templates that you publish. Product analytics, which never include chat content, are on by default and linked to your account when you sign in; you can turn them off in Settings.",
+      openbot: OPENBOT_TEXT.privacySection,
       rival:
         "A dot keeps what it learns from chats and connected apps for as long as you keep the dot. You cannot see, change or delete a single memory: only a reset of the dot deletes them, and the files and chats that it made stay. A dot shares memory with ChatGPT. On Business, Enterprise and Edu plans, OpenAI does not train on your data by default; on personal plans, the training setting also covers what a dot does. People at OpenAI can review content even with training off.",
       better: "openbot",
@@ -184,17 +182,17 @@ export const CHATGPT_DOTS_COMPARISON: Comparison = {
     {
       question: "Can I use ChatGPT dots in the EU or the UK?",
       answer:
-        "Not with ChatGPT Pro, for now. Dots started for Pro in the ChatGPT markets except the European Economic Area, Switzerland and the UK, and OpenAI gives no date for them. Business Premium includes dots in all ChatGPT countries. OpenBot has no region lock: it runs on your own computer in any country, and hosted OpenBot servers run in the EU.",
+        "Dots are unavailable in the EU and UK on Pro and selected Plus accounts. Business Standard and Premium follow supported ChatGPT regions and workspace eligibility. Check the rules for your specific plan.",
     },
     {
       question: "Can I use my ChatGPT plan with OpenBot?",
       answer:
-        "Yes. OpenBot runs Codex with your own ChatGPT plan, so the ChatGPT plan that you pay for works in OpenBot too. Next to it, Claude Code uses your Claude plan, Gemini a Google AI Pro or Ultra plan, Grok CLI your Grok account or an xAI API key, Cursor CLI your Cursor plan, Cline your Cline account, and Muse Code your Meta account. When a plan reaches its limit, an agent can move to a backup model on another provider. OpenBot adds no charge of its own.",
+        "Yes. OpenBot runs Codex with your own ChatGPT plan, so the ChatGPT plan that you pay for works in OpenBot too. Next to it, Claude Code uses your Claude plan, Gemini a Google AI Pro or Ultra plan, Grok CLI your Grok account or an xAI API key, Cursor CLI your Cursor plan, Cline your Cline account, and Muse Code your Meta account. When a plan reaches its limit, an agent can move to a backup model on another provider. Provider usage, optional OpenBot services and commercial licensing have separate costs.",
     },
     {
       question: "How much does ChatGPT dots cost?",
       answer:
-        "Your first dot is included in ChatGPT Pro, which costs $100, $200 or $500 a month, or in Business Premium, which costs $125 a seat a month, or $100 with annual billing, for 2 seats or more. OpenAI says that you can add more dots later, but gives no price. OpenBot is free for noncommercial use, and it uses the plans you already pay for.",
+        "One personal dot is included for eligible ChatGPT plans. Pro starts at $100 a month. Selected Plus accounts have limited access, and Business access depends on the seat and workspace. Enterprise billing for enabled dots starts on January 14, 2027. Delegated Codex and ChatGPT Work tasks can be billed separately.",
     },
     {
       question: "Does a dot run on my computer?",
@@ -213,6 +211,7 @@ export const CHATGPT_DOTS_COMPARISON: Comparison = {
     },
   ],
   sources: [
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "Introducing dots", url: "https://openai.com/index/introducing-dots/" },
     {
       label: "Safety, security and privacy in dots",
@@ -233,5 +232,5 @@ export const CHATGPT_DOTS_COMPARISON: Comparison = {
     { label: "OpenBot privacy notes", url: OPENBOT_LINKS.privacy },
     { label: "OpenBot source code", url: OPENBOT_LINKS.repository },
   ],
-  checkedAt: "2026-10-02",
+  checkedAt: "2026-11-29",
 };

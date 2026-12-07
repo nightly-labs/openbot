@@ -77,9 +77,19 @@ export function useProviderAccountName() {
   return (account: ProviderAccountStatus, index: number, accounts: readonly ProviderAccountStatus[]) =>
     account.label ||
     (accounts.some((other) => other !== account && sameEmail(other, account)) ? null : account.email) ||
-    (account.id === CLAUDE_API_KEY_ACCOUNT_ID
-      ? t("mobile.agent.runtime.accountApiKey")
-      : t("mobile.agent.runtime.accountNumbered", { number: index + 1 }));
+    (usesKey(account) ? keyAccountName(account, accounts) : null) ||
+    t("mobile.agent.runtime.accountNumbered", { number: index + 1 });
+
+  function keyAccountName(account: ProviderAccountStatus, accounts: readonly ProviderAccountStatus[]) {
+    const keyAccounts = accounts.filter(usesKey);
+    return keyAccounts.length > 1
+      ? t("mobile.agent.runtime.accountApiKeyNumbered", { number: keyAccounts.indexOf(account) + 1 })
+      : t("mobile.agent.runtime.accountApiKey");
+  }
+}
+
+function usesKey(account: ProviderAccountStatus): boolean {
+  return Boolean(account.usesApiKey) || account.id === CLAUDE_API_KEY_ACCOUNT_ID;
 }
 
 function sameEmail(first: ProviderAccountStatus, second: ProviderAccountStatus): boolean {
@@ -99,6 +109,7 @@ export function AgentRuntimeFields({
   title,
   accounts = [],
   accountId = "",
+  poolModels = [],
   onChange,
   onAccountChange,
   fastMode,
@@ -117,6 +128,7 @@ export function AgentRuntimeFields({
   title?: string;
   accounts?: readonly ProviderAccountStatus[];
   accountId?: string;
+  poolModels?: readonly AgentModelOption[];
   onChange: (value: Pick<UpdateAgentInput, "provider" | "model" | "reasoningEffort">) => void;
   onAccountChange?: (accountId: string) => void;
   fastMode?: AgentHostFieldsProps;
@@ -133,7 +145,8 @@ export function AgentRuntimeFields({
     enabled: available,
     retry: false,
   });
-  const accountModels = accounts.find((account) => account.id === accountId)?.models ?? [];
+  const ownModels = accounts.find((account) => account.id === accountId)?.models ?? [];
+  const accountModels = poolModels.length ? [...ownModels, ...poolModels] : ownModels;
   const options = withAccountModels(models.data?.filter((option) => option.provider === provider) ?? [], accountModels);
   const selected = options.find((option) => option.id === model);
   const enabled = available && !saving && options.length > 0;

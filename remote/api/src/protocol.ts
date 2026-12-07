@@ -1,3 +1,4 @@
+import { INGRESS_RESUME_TOKEN_LENGTH_LIMIT } from "@openbot/contracts/signal-protocol/ingress-resume";
 import {
   type SignalClientMessage,
   type SignalServerMessage,
@@ -32,6 +33,8 @@ export {
   SIGNAL_SESSIONS_ENDED_LIMIT,
   SIGNAL_TURN_CREDENTIAL_TTL_SECONDS,
   SLACK_DELIVERY_BODY_BYTES_LIMIT,
+  SLACK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
+  WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT,
 } from "@openbot/contracts/signal-protocol/messages";
 export type { RemoteTicketClaims } from "@openbot/contracts/signal-protocol/ticket";
 export {
@@ -44,6 +47,7 @@ const identifierSchema = z
   .min(1)
   .max(128)
   .regex(/^[A-Za-z0-9_-]+$/u);
+const HELLO_TOKEN_LENGTH_LIMIT = 8_192;
 const channelSchema = z.enum(["team", "remote-desktop"]);
 const signalMessageTypeSchema = z.enum([
   "hello",
@@ -148,24 +152,32 @@ const telegramCallSchema = z.discriminatedUnion("method", [
 ]);
 
 const signalClientMessageSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("hello"),
-    version: z.literal(1),
-    peer: z.enum(["host", "client", "ingress"]),
-    token: z.string().min(1).max(8_192),
-    multiplex: z.boolean().optional(),
-    waitForHost: z.boolean().optional(),
-    slackRoute: z.string().min(1).max(8_192).optional(),
-    discordRoute: z.string().min(1).max(8_192).optional(),
-    webhookRoute: z.string().min(1).max(8_192).optional(),
-    githubRoute: z.string().min(1).max(16_384).optional(),
-    telegramRoute: z.string().min(1).max(16_384).optional(),
-    queueKey: z.string().max(128).optional(),
-    webhookFormats: z.array(z.string().min(1).max(64)).max(8).optional().catch(undefined),
-    watchRelay: z.boolean().optional(),
-    goAway: z.boolean().optional(),
-    resumeFrom: z.string().min(1).max(8_192).optional(),
-  }),
+  z
+    .object({
+      type: z.literal("hello"),
+      version: z.literal(1),
+      peer: z.enum(["host", "client", "ingress"]),
+      token: z.string().min(1).max(INGRESS_RESUME_TOKEN_LENGTH_LIMIT),
+      multiplex: z.boolean().optional(),
+      waitForHost: z.boolean().optional(),
+      slackRoute: z.string().min(1).max(8_192).optional(),
+      discordRoute: z.string().min(1).max(8_192).optional(),
+      webhookRoute: z.string().min(1).max(8_192).optional(),
+      githubRoute: z.string().min(1).max(16_384).optional(),
+      telegramRoute: z.string().min(1).max(16_384).optional(),
+      queueKey: z.string().max(128).optional(),
+      webhookFormats: z.array(z.string().min(1).max(64)).max(8).optional().catch(undefined),
+      watchRelay: z.boolean().optional(),
+      goAway: z.boolean().optional(),
+      resumeFrom: z.string().min(1).max(8_192).optional(),
+      ingressResume: z.boolean().optional(),
+      largeSlackBodies: z.boolean().optional(),
+      largeWebhookBodies: z.boolean().optional(),
+    })
+    .refine(
+      (hello) =>
+        hello.token.length <= HELLO_TOKEN_LENGTH_LIMIT || (hello.ingressResume === true && hello.peer === "ingress"),
+    ),
   z.object({
     type: z.enum(["offer", "answer"]),
     version: z.literal(1),

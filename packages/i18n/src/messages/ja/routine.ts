@@ -115,8 +115,8 @@ export const messages = {
   "routine.history.ignored.eventType": "無視: 別のイベントの種類",
   "routine.history.ignored.filter": "無視: フィルターが一致しません",
   "routine.history.ignored.inactive": "無視: ルーティンが一時停止中",
-  "routine.history.skipped": { other: "{count} 件スキップ: OpenBot が閉じていました" },
-  "routine.history.skippedMore": { other: "{count} 件を超えてスキップ: OpenBot が閉じていました" },
+  "routine.history.skipped": { other: "{count} 件スキップ: 予定時刻に実行されませんでした" },
+  "routine.history.skippedMore": { other: "{count} 件を超えてスキップ: 予定時刻に実行されませんでした" },
   "routine.history.ranLate": "{time} に遅れて実行",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Webhook のリクエストを読み込めませんでした。",
@@ -331,6 +331,11 @@ export const messages = {
   "routine.settings.runInThread": "別のスレッドで実行",
   "routine.settings.runInSaveFailed":
     "ルーティンは保存されましたが、別スレッドの設定は保存されていません。もう一度お試しください。",
+  "routine.settings.checkScript.label": "チェックスクリプト",
+  "routine.settings.checkScript.help":
+    "予定された各実行の前に、OpenBot はエージェントの scripts フォルダーからこのスクリプトを実行します。新しいものが見つからない場合、実行はモデルを使わずに終了します。",
+  "routine.settings.checkScript.remove": "スクリプトを削除",
+  "routine.settings.checkScript.removeFailed": "チェックスクリプトを削除できませんでした。もう一度お試しください。",
   "routine.settings.resultDestination": "回答の送信先",
   "routine.settings.resultDestination.none": "このチャットのみ",
   "routine.settings.resultDestination.place": "{connection} · {place}",

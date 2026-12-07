@@ -16,8 +16,7 @@
 
 .message-entry-with-author,
 .message-author-gutter,
-.chat-visual-with-author,
-.question-prompt-with-author {
+.chat-visual-with-author {
   --message-author-face-size: var(--openbot-space-8);
   --message-author-column: calc(var(--message-author-face-size) + var(--openbot-space-1));
 }
@@ -148,6 +147,11 @@
   width: min(420px, 100%);
 }
 
+.message-media-before:has(.image-generation-fitted) {
+  width: fit-content;
+  max-width: min(420px, 100%);
+}
+
 .message-media-before:has(.image-gallery) {
   width: min(520px, 100%);
 }
@@ -176,6 +180,32 @@
 
 .message-author-name > .message-time {
   padding-inline: 0;
+}
+
+.message-pinned {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openbot-space-1);
+  padding-inline: var(--openbot-space-1);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-sm);
+  white-space: nowrap;
+}
+
+.message-pinned > svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+.message-entry-with-author > .ui-message-content > .message-pinned {
+  grid-column: 2;
+  grid-row: 3;
+}
+
+.message-entry-agent .message-action-row > .message-pinned {
+  order: -1;
 }
 
 .message-entry-user .message-action-row > .message-time {
@@ -470,8 +500,8 @@
 }
 
 .message-action-button svg {
-  width: 17px;
-  height: 17px;
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -556,8 +586,8 @@
 }
 
 .reaction-more-button svg {
-  width: 15px;
-  height: 15px;
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
 }
 
 .message-reaction-pill {
@@ -633,6 +663,7 @@
 }
 
 .agent-activity-entry {
+  position: relative;
   width: 100%;
   display: grid;
   grid-template-rows: 1fr;
@@ -1110,7 +1141,8 @@
   font-size: var(--openbot-text-sm);
 }
 
-.chat-action-marker-no-answer .chat-action-marker-label {
+.chat-action-marker-no-answer .chat-action-marker-label,
+.chat-action-marker-model-switch .chat-action-marker-label {
   min-width: 0;
   flex: 0 1 auto;
   white-space: normal;
@@ -1396,6 +1428,10 @@ button.chat-action-target:active,
   max-width: min(420px, 100%);
 }
 
+.message-entry .ui-bubble:has(.image-generation-fitted) {
+  width: fit-content;
+}
+
 .message-entry .ui-bubble:has(.media-generation) {
   width: min(480px, 100%);
   max-width: min(480px, 100%);
@@ -1425,6 +1461,10 @@ button.chat-action-target:active,
   margin: 0;
 }
 
+.image-generation-fitted {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .message-image-attachments {
   display: grid;
   min-width: 0;
@@ -1448,7 +1488,8 @@ button.chat-action-target:active,
 
 .image-generation-stage {
   position: relative;
-  width: min(100%, 420px);
+  width: var(--image-generation-width, min(100%, 420px));
+  max-width: 100%;
   overflow: hidden;
   aspect-ratio: var(--image-generation-ratio);
   border-radius: var(--openbot-radius-lg);
@@ -1497,7 +1538,6 @@ button.chat-action-target:active,
   width: 28px;
   height: 28px;
   color: var(--openbot-danger);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .image-generation-glow {
@@ -1611,6 +1651,22 @@ button.chat-action-target:active,
   color: var(--openbot-danger-text);
 }
 
+.media-generation-retry {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  place-content: center;
+  justify-items: center;
+  gap: var(--openbot-space-2);
+  padding: var(--openbot-space-4);
+  text-align: center;
+}
+
+.media-generation-retry-text {
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-md);
+}
+
 .image-generation-preview {
   display: block;
   border: 0;
@@ -1630,6 +1686,10 @@ button.chat-action-target:active,
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.image-generation-fitted .image-generation-preview img {
+  object-fit: scale-down;
 }
 
 .image-generation-preview:focus-visible {
@@ -1976,6 +2036,10 @@ button.chat-action-target:active,
 .pending-send-error::before {
   content: "·";
   margin-inline-end: var(--openbot-space-1);
+}
+
+.pending-send-status[data-state="waiting"] .pending-send-label {
+  color: var(--openbot-text-muted);
 }
 
 .message-entry-user.message-entry-actions-beside .message-stack:not(:has(.message-media-before)) {

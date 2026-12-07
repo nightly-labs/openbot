@@ -5,6 +5,7 @@ import { BackHandler, Keyboard } from "react-native";
 import { Easing, ReduceMotion, type SharedValue, useSharedValue, withTiming } from "react-native-reanimated";
 import { speechNative } from "@/features/voice/model/speech-native";
 import type { DictationPhase } from "../model/voice-dictation";
+import { modelCaptureAvailable } from "./use-model-dictation";
 import { useVoiceDictation } from "./use-voice-dictation";
 
 export interface ComposerDictation {
@@ -25,21 +26,21 @@ const PRESENCE_MS = 220;
 export function useComposerDictation({
   enabled,
   focused,
-  draft,
+  readDraft,
   onDraft,
 }: {
   enabled: boolean;
   focused: boolean;
-  draft: string;
+  readDraft: () => string;
   onDraft: (text: string) => void;
 }): ComposerDictation {
   const [active, setActive] = useState(false);
   const activeRef = useRef(false);
-  const draftRef = useRef(draft);
+  const readDraftRef = useRef(readDraft);
   useEffect(() => {
-    draftRef.current = draft;
+    readDraftRef.current = readDraft;
   });
-  const dictatedRef = useRef(draft);
+  const dictatedRef = useRef<string | null>(null);
   const presence = useSharedValue(0);
   const dictation = useVoiceDictation({
     enabled,
@@ -62,8 +63,9 @@ export function useComposerDictation({
   );
 
   const start = useCallback(() => {
-    if (activeRef.current || !listen(draftRef.current)) return false;
-    dictatedRef.current = draftRef.current;
+    const draft = readDraftRef.current();
+    if (activeRef.current || !listen(draft)) return false;
+    dictatedRef.current = draft;
     moveTo(true);
     return true;
   }, [listen, moveTo]);
@@ -77,7 +79,7 @@ export function useComposerDictation({
   const finishDraft = useCallback(async () => {
     if (activeRef.current) moveTo(false);
     const complete = await stop();
-    return complete ? dictatedRef.current : null;
+    return complete ? (dictatedRef.current ?? readDraftRef.current()) : null;
   }, [moveTo, stop]);
 
   const previousPhase = useRef(phase);
@@ -122,16 +124,21 @@ export function useComposerDictation({
   );
 }
 
+export function openDictationSettings(): void {
+  Keyboard.dismiss();
+  if (modelCaptureAvailable()) router.push({ pathname: "/settings/voice-models", params: { kind: "listen" } });
+  else router.push("/settings/voice");
+}
+
 export function useComposerDictationWithSettings(dictation: ComposerDictation): ComposerDictation {
   return useMemo(
     () =>
-      !speechNative && !dictation.available
+      !dictation.available && (!speechNative || modelCaptureAvailable())
         ? {
             ...dictation,
             available: true,
             start: () => {
-              Keyboard.dismiss();
-              router.push("/settings/voice");
+              openDictationSettings();
               return false;
             },
           }

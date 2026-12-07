@@ -14,6 +14,7 @@ export interface FirstRunChoiceProps {
   onStartFree: () => void;
   onUsePlan: () => void;
   analytics: boolean;
+  analyticsAsked: boolean;
   onAnalyticsChange: (enabled: boolean) => void;
   onOpenTerms: () => void;
   onOpenPrivacy: () => void;
@@ -75,12 +76,14 @@ export function FirstRunChoice(props: FirstRunChoiceProps) {
           </span>
           <ChevronRight class="first-run-choice-row-chevron" aria-hidden="true" />
         </Button>
-        <AnalyticsConsentRow
-          checked={props.analytics}
-          disabled={props.disabled}
-          agents={props.team.slice(2, 5)}
-          onChange={(enabled) => props.onAnalyticsChange(enabled)}
-        />
+        <Show when={props.analyticsAsked}>
+          <AnalyticsConsentRow
+            checked={props.analytics}
+            disabled={props.disabled}
+            agents={props.team.slice(2, 5)}
+            onChange={(enabled) => props.onAnalyticsChange(enabled)}
+          />
+        </Show>
       </div>
       <ConsentNotice onOpenTerms={() => props.onOpenTerms()} onOpenPrivacy={() => props.onOpenPrivacy()} />
       <Show when={props.reason}>

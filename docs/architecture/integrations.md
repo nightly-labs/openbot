@@ -614,6 +614,23 @@ lists the read-only sender ids of each number and sets the mode of one sender; o
 only. A client merges the list into the released overview (`withWhatsAppReadOnly`), and shows the
 mode only while the host has the capability. Only protocol 10 peers get it.
 
+An allowed group can also be set to “Every message”, in the `every_message` column of
+`projection_messaging_allowed_senders` (migration 76). Read only wins: setting a group read only
+clears `every_message`, and setting a group to every message sets its mode to `reply`. Each message of
+such a group starts the orchestrator, also without a mention or a reply to an OpenBot post
+(`answersEveryMessage` in `whatsapp-senders.ts`, `whatsapp-events.ts`). A message that quotes an
+OpenBot post continues that thread; all other messages of the group share one conversation, as a
+direct chat does. The owner's own messages in the group still get the `save` decision, because on a
+personal number OpenBot posts as the owner. Each turn prompt in such a group tells the agent to answer
+`NO_REPLY` when the message is not for it (`messaging-prompt.ts`), and OpenBot shows no status
+reactions there, so the group does not see 👀 on each message. The optional capability
+`whatsapp-every-message-v1`
+([`whatsapp-every-message-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-every-message-v1.ts),
+host route [`route-whatsapp-every-message.ts`](../../src/main/team-api/route-whatsapp-every-message.ts))
+lists the every-message group ids of each number and sets the value of one group; owners and admins
+only. A client merges the list into the released overview (`withWhatsAppEveryMessage`), and shows the
+“Every message” option only while the host has the capability. Only protocol 10 peers get it.
+
 The phone uses the same routes in Marketplace › Apps › WhatsApp
 (`apps/mobile/src/features/servers/components/whatsapp-connector-page.tsx`). It links only with a
 pairing code, because the WhatsApp app on the same phone cannot scan a QR code on its own screen. The
@@ -702,6 +719,29 @@ agent processes never get the partner key, the grant token or a signature.
   `openbot://near-signature?nonce=…&data=…`; a development build uses a loopback listener. Main takes
   only the result of the one waiting nonce (32 random bytes, used once) and checks its shape and the
   passkey key type.
+- **Paused state.** Pause marks the wallet paused on the host first, so payments stop at once, then
+  signs `agent_freeze`. When NEAR answers `wallet_already_frozen` or `wallet_already_unfrozen` at
+  `generate-intent`, OpenBot takes the action as done. So a pause that NEAR did not apply can be
+  turned off again.
+- **Joined servers (`near-wallet-v1`).** The owner and admins of a server manage its wallet from the
+  desktop client and the web client. The host runs the wallet and keeps its file and grant; a client
+  gets only the status. Routes are in
+  [`route-near-wallet.ts`](../../src/main/team-api/route-near-wallet.ts). A member's owner action runs
+  with `NearMemberSigning`: the host does not open its own browser, and the route answers when the
+  signing page is ready (or after 60 s). The client then asks `signing-page` and opens it in its own
+  browser:
+  - **Desktop client:** `returnTo: "app"`. The page returns `openbot://near-signature`, and
+    [`relayed-near-signatures.ts`](../../src/main/relayed-near-signatures.ts) sends it to the server
+    that gave that nonce.
+  - **Web client:** `returnTo: "web"`. The page opens `/near/signed` on the OpenBot site, which gives
+    the result to the open `/app` tab through a `BroadcastChannel` (`openbot:near-signature`). That
+    tab sends it to the host with the `signature` route. A web owner action opens a blank tab in the
+    click, so that the browser does not block the page.
+
+  A client opens a page from the host only when it is `/near/sign` of its signing origin. The host
+  takes a signature only for its one waiting nonce, as on this computer. A vote on a payment from a
+  remote chat card still starts on the host; the card's "Open signing page" button opens the page on
+  the client. Mobile has no wallet screen.
 - **Grant.** OpenBot holds an agent grant for 30 days. Payments use it; Renew signs a new one.
 - **Payments.** An agent calls `request_near_payment`
   ([`attention-registry.ts`](../../src/backend/agent/attention-registry.ts)). All agents can ask, also
@@ -771,7 +811,6 @@ Use `bun run dev:automation` for snapshots and screenshots. Do not drive another
 | --- | --- |
 | A sign-in that returns to a public `https:` address of the provider | The provider finishes it by itself. The host only waits. Nothing comes back to a loopback port. |
 | A sign-in that opens an app on the host, such as Pi, which opens Terminal | The step happens on the host's screen. There is no page address to open somewhere else. |
-| The owner signature of the NEAR Intents wallet | The passkey belongs to the `api.openbot.run` page on the host's browser, and the Agent API checks its origin. The wallet is on this computer only; a joined server has no Crypto tab. |
 | A vault that approves in its desktop app, such as 1Password or Bitwarden | The approval is in the vault app on the host. A relay cannot approve for it. 1Password on a joined server uses a service account token (`onepassword-connector-v1`); Bitwarden uses an API key and the master password (`bitwarden-connector-v1`). Proton Pass signs in on the host and the client opens Proton's page (`password-managers-v1`). |
 | The Slack development return address (`returnUrl`) | Development builds only. It returns to `http://127.0.0.1:<port>/...` on the host, and the relay does not carry it. Use the hosted install. |
 | An agent link for a member who is not an admin | The relay routes are admin only. The link opens as it is, and its callback cannot reach the host. |
@@ -860,17 +899,33 @@ The extension is a remote client, so no new data channel is necessary:
   person's newest shared Chrome. A message from the OpenBot app or the web app, a routine run, or a
   message from another agent reaches no Chrome, and the agent instructions do not mention Chrome.
   On a Chrome tab, only `snapshot`, `screenshot`, `navigate`, `click`, `type`, `press`, `scroll`,
-  `wait_for` and `close_tab` run; each other tool (Vault, secrets, takeover, uploads, `evaluate`,
-  `run_script`) gets a refusal, and so do a role target and `nth`.
+  `wait_for`, `run_script` and `close_tab` run; each other tool (Vault, secrets, takeover, uploads,
+  `evaluate`) gets a refusal, and so do a role target and `nth`.
+- **Fewer turns.** Each model turn costs more time than the command in Chrome, so the host saves
+  turns with the released commands only; the wire does not change. `open`, `navigate`
+  and `wait_for` send a `snapshot` command after the action and return the page in the same call, as
+  their tool descriptions say (`open` reads the new tab). `click`, `type`, `press` and `scroll` do the
+  same with `snapshot: true`. When that read fails, the call still succeeds with `snapshotError`,
+  because the action happened and the agent must not do it again. `run_script` runs in the same
+  QuickJS sandbox as for the OpenBot browser (`runBrowserScript`). Each `navigate`, `click`, `type`,
+  `press`, `scroll`, `waitFor` with text and `snapshot` step is one Chrome command; `sleep` and
+  `waitFor(ms)` stay on the host; another step (`evaluate`, `hover`, `selectOption`, `setChecked`, a
+  page function) throws in the script and sends nothing. A `snapshot()` step gives the page text to
+  the script. The result is the script summary and one final snapshot. When the last step was a
+  `snapshot()`, the host uses that read and sends no other command. The time that a person takes
+  to approve a site counts in the script's `timeoutMs`.
 
 ### The extension side
 
-The extension (`apps/browser-extension`) shares the user's open web tabs while the user is signed in.
-There is no switch to stop it. A tab that an agent works in joins the Chrome tab group "OpenBot" of its
+The extension (`apps/browser-extension`) shares the user's open web tabs while the user is signed in
+and the "Share browser tabs" switch in Settings is on. The switch is stored in
+`openbot.client-browser.sharing-enabled.v1`; only a stored `false` turns sharing off, so sharing stays
+on after an update until the user turns it off. While it is off, the presence has no tabs, a command
+gets `not-shared`, and the offscreen page closes when it is idle. A tab that an agent works in joins the Chrome tab group "OpenBot" of its
 window.
 
 - **Worker** (`src/client-browser-worker.ts`). Only the worker can use `chrome.debugger`, so it owns the
-  group, the approvals and the commands. Sharing is always on; `openbot.client-browser.sharing.v1` keeps
+  group, the approvals and the commands. `openbot.client-browser.sharing.v1` keeps
   only the ID of the OpenBot group, and the worker ignores an `{ off: true }` that an older version
   stored. The worker
   answers the presence (the open web tabs, the active tab first, at most 50), and tells the page with
@@ -879,16 +934,38 @@ window.
 - **Connection** (`src/client-browser-link.ts`). The page that holds the server connection (the side
   panel, else the offscreen page) sends the presence when it changes (at most once in 5 s, and an
   unchanged presence only every 30 s) and at once after a reconnection. It passes each `client-browser-command` event to the worker and posts the worker's
-  answer to `/v1/client-browser/result`. The offscreen page does not close when it is idle, and the
-  worker opens it when the last panel closes or the browser starts.
+  answer to `/v1/client-browser/result`. While sharing is on, the offscreen page does not close when it
+  is idle, and the worker opens it when the last panel closes or the browser starts.
 - **Commands** (`src/client-browser-executor.ts`). CDP 1.3 on any open web tab: it attaches on demand,
   puts the tab into the OpenBot group of its window, and detaches after 30 s with no command. Page
   scripts run in one isolated world per tab, made again after a navigation. `snapshot` keeps a map from
-  each `ref` to its element in that world, where page scripts cannot change it. A command gets `not-found` for a closed tab. The X agent's chat of each post is kept for its notification (`openbot.x-chats.v1`,
+  each `ref` to its element in that world, where page scripts cannot change it. A command gets `not-found` for a closed tab.
+  A page dialog (`alert`, `confirm`, `prompt`, `beforeunload`, also from a frame) stops the tab. The
+  executor never answers it: each command on that tab except `close_tab` then fails at once, also a
+  `navigate`, which would close the dialog for the person. The text first tells the
+  agent to ask the person to answer it in Chrome, says whether it opened while the command ran, then
+  gives the tab title and the dialog type and text (at most 500 characters). The tab stays attached
+  until the dialog closes or the top frame navigates. The host redacts the failure text before the
+  agent gets it. `scripts/browser-extension-dialog-e2e.ts` checks this in Chromium.
+  After `open`, `navigate`, `click`, `press` and `type` with `submit`, the executor does not wait for
+  the full `load` (images, ads) or a fixed time. It watches the tab with `Network.enable` (no bodies
+  kept) only while the command runs, and answers when the page is calm: no document, XHR or fetch
+  request open for 100 ms, or 800 ms after the last change when the page never stops. A request to an
+  address that already finished in this wait is polling, and does not hold the answer. When the top
+  frame navigates, it also waits for `DOMContentLoaded`. The limit stays 15 s, and a dialog ends the
+  wait at once. A new tab that it cannot attach to waits for `load` as before. `scroll` answers when
+  the position stops, at most 1 s. The cursor moves in 150 ms, and `click` and `type` do not wait for it; the click ripple shows when
+  the cursor arrives. A click also waits until 500 ms after
+  the click starts (3 s on a download link) to see whether a download starts. This wait runs at the
+  same time as the page wait, so a click takes about 0.5 s, not 1.2 to 1.4 s. The X agent's chat of each post is kept for its notification (`openbot.x-chats.v1`,
   the newest 20), and becomes the chat to open only when the user clicks that notification.
 - **Approvals.** Before a command, the worker checks the site (origin) of the tab or address. A site
   that is not in `openbot.client-browser.sites.v1` gets a card in the side panel (Allow once / Always
-  for this site / Deny), or a notification when no panel is open. The card waits 100 s, then the
+  for this site / Deny). When no side panel is open in the focused Chrome window, the worker also sends
+  a notification that stays until the card is answered or ends; a click on it opens the side panel.
+  Chrome does not give the window of a side panel, so each side panel sends its window ID over its
+  `openbot-panel` port; a panel without one, or a panel page in a tab, counts as not in view.
+  While a card waits, the OpenBot toolbar icon shows the badge "!". The card waits 100 s, then the
   command fails with `timeout`. A command also has a deadline 10 s before the host gives up on it
   (120 s from its arrival): after the deadline it does not act, so the agent is never told "timeout"
   for an action that then runs. These ask every time, also on an allowed site, and have no "Always":
@@ -899,6 +976,11 @@ window.
   for 30 s after an agent acts on a site, Chrome holds each new download from that site (by referrer or
   address) until the person answers. Allow once lets it go on; Deny or no answer cancels it. A download
   link asks before the click. A download that the person starts on such a site in those 30 s asks too.
+  The worker adds the listener only while such a 30 s window is open or a download waits for an
+  answer, and removes it after: Chrome counts each answer of a listener, also an empty `suggest()`, as
+  a filename choice, so a listener that stays on replaces the name and folder that other extensions
+  and download managers give their downloads. At start, the worker adds and removes the listener once
+  to clear a registration that a stopped worker left.
   A browser that Playwright drives skips the listener, so this check runs in a Chrome that Playwright
   only connects to.
 
@@ -924,4 +1006,5 @@ Chrome Web Store permission notes (for the store listing):
 
 The Team API E2E (`scripts/team-api-routes-e2e.ts`, "A member's shared Chrome tabs") checks the
 capability, presence, delivery to one session, foreign and late answers, denial, timeout, refusals,
-and the end of a presence.
+the snapshot after `open` and `navigate`, a failed read after a click, `run_script` steps, and the end
+of a presence.

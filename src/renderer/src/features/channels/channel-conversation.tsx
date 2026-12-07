@@ -25,6 +25,7 @@ import {
   ChannelAboveComposer,
   ChannelEmptyState,
   ChannelHeaderTitle,
+  ChannelMessageWaits,
   type ChannelRoutineHost,
   ChannelSettingsPane,
 } from "./ChannelConversationParts";
@@ -37,6 +38,7 @@ import {
   channelWorkers,
   channelWorkingTurns,
   firstUnreadChannelMessageId,
+  laterSentChannelMessageId,
   liveChannelPrompt,
   sentChannelMessageId,
   waitingChannelPrompt,
@@ -184,7 +186,8 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
   ): Promise<SendMessageResult> {
     if (!env.connectionReady()) return { error: t("error.kind.network") };
     if (readOnly()) return { error: t("error.backend.channelArchived") };
-    const sequenceBefore = page()?.throughSequence ?? 0;
+    const baseline = page()?.throughSequence ?? null;
+    const sequenceBefore = baseline ?? 0;
     const mention = leadingAddress(body).mentions[0];
     try {
       const after = await channels.send({
@@ -196,7 +199,11 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
         replyToMessageId,
         attachmentDraftIds,
       });
-      const messageId = sentChannelMessageId(after, sequenceBefore, body, env.isOwnSender);
+      const messageId =
+        sentChannelMessageId(after, sequenceBefore, body, env.isOwnSender) ??
+        (await channels.laterSentMessage(channelId, (page) =>
+          laterSentChannelMessageId(page, baseline, body, env.isOwnSender),
+        ));
       return messageId ? { messageId } : { unconfirmed: true };
     } catch (error) {
       const details = errorDetails(error, t("chat.errorStatus.send"));
@@ -294,6 +301,9 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
       />
     ),
     AboveComposer: () => <ChannelAboveComposer channelId={channelId} />,
+    MessageStatus: (props) => (
+      <ChannelMessageWaits channelId={channelId} messageId={props.messageId} readOnly={readOnly} />
+    ),
     EmptyState: () => <ChannelEmptyState channelId={channelId} />,
   };
 

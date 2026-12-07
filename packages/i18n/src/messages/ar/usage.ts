@@ -20,6 +20,7 @@ export const messages = {
   "usage.column.cost": "التكلفة",
   "usage.column.share": "الحصة",
   "usage.column.tokens": "الرموز",
+  "usage.column.cacheHitRate": "معدل إصابة ذاكرة التخزين المؤقت",
   "usage.column.date": "التاريخ",
   "usage.column.costUsd": "التكلفة · USD",
   "usage.column.loads": "مرات التحميل",
@@ -36,6 +37,8 @@ export const messages = {
   },
   "usage.costEstimate": "تقدير API · USD",
   "usage.knownTokens": "الرموز المعروفة دون قراءات ذاكرة التخزين المؤقت",
+  "usage.cacheHitRate.summary": "معدل إصابة ذاكرة التخزين المؤقت {rate}",
+  "usage.missingUsage": "بعض الأدوار مع {providers} ليس لها بيانات رموز. لا تشملها هذه الإجماليات.",
   "usage.provider.shareOfCost": "{share} من التكلفة المعروفة",
   "usage.provider.shareOfTokens": "{share} من الرموز المعروفة",
   "usage.dailyCost": "التكلفة اليومية",
@@ -47,6 +50,7 @@ export const messages = {
   "usage.viewDailyData": "عرض البيانات اليومية",
   "usage.totals.title": "الإجماليات",
   "usage.totals.tokens": "الرموز دون قراءات ذاكرة التخزين المؤقت",
+  "usage.totals.cacheHitRate": "معدل إصابة ذاكرة التخزين المؤقت",
   "usage.totals.processedTokens": "الرموز المعالجة مع قراءات ذاكرة التخزين المؤقت",
   "usage.totals.cachedInput": "مدخلات مخزّنة مؤقتًا",
   "usage.totals.uncachedInput": "مدخلات غير مخزّنة مؤقتًا",
@@ -73,6 +77,8 @@ export const messages = {
     "تكلفة الرموز المكافئة لواجهة API بالدولار USD. هذا تقدير، وليس رسوم اشتراك. لا تُحسب رسوم الأدوات والوسائط المنفصلة. تبقى الأسعار غير المعروفة والاستخدام غير المكتمل غير متاحة. تستخدم الحصص المبالغ المعروفة فقط؛ وقد تُظهر البيانات الجزئية إجماليات أقل من الحقيقية.",
   "usage.about.tokens":
     "لا تشمل أعداد الرموز قراءات ذاكرة التخزين المؤقت. يقرأ كل طلب نموذج في الدور المحادثةَ المخزّنة مؤقتًا مجددًا، لذا قد تكون قراءات ذاكرة التخزين المؤقت أكبر بأضعاف من الرموز الأخرى. تعرضها الإجماليات بوصفها «مدخلات مخزّنة مؤقتًا».",
+  "usage.about.cacheHitRate":
+    "معدل إصابة ذاكرة التخزين المؤقت هو المدخلات المخزّنة مؤقتًا مقسومة على كل المدخلات: المدخلات المخزّنة مؤقتًا وغير المخزّنة مؤقتًا وإنشاء ذاكرة التخزين المؤقت.",
   "usage.panel.label": "استخدام الوكلاء",
   "usage.panel.title": "الاستخدام",
   "usage.panel.allAgents": "كل الوكلاء",

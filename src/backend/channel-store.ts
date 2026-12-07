@@ -40,6 +40,13 @@ import { revokeRoutineWebhooks } from "./webhook-route-store";
 
 const SHOWN_MESSAGE_SQL =
   "(instr(message_json, '\"deleted\"') = 0 OR json_extract(message_json, '$.deleted') IS NOT 1)";
+const JSON_ESCAPED_CHARACTERS = /[^ !#-[\]-퟿-￿]/;
+
+function verbatimJsonPart(value: string): string {
+  return value
+    .split(JSON_ESCAPED_CHARACTERS)
+    .reduce((longest, part) => (part.length > longest.length ? part : longest), "");
+}
 
 const CHANNEL_SUMMARY_ROWS_SQL = `SELECT c.channel_json AS channel_json,
   (SELECT m.message_json FROM projection_channel_messages AS m
@@ -416,18 +423,64 @@ export class ChannelStore {
     });
   }
 
+  messagesAfter(channelId: string, sequence: number): ChannelMessage[] {
+    return this.#messagesWhere("sequence > ?", [channelId, sequence]);
+  }
+
+  messagesMentioning(channelId: string, afterSequence: number, values: readonly string[]): ChannelMessage[] {
+    const [value, ...others] = values;
+    if (value === undefined) return [];
+    if (!others.length)
+      return this.#messagesWhere("sequence > ? AND instr(message_json, ?) > 0", [
+        channelId,
+        afterSequence,
+        verbatimJsonPart(value),
+      ]);
+    return this.#messagesWhere(
+      "sequence > ? AND EXISTS (SELECT 1 FROM json_each(?) WHERE instr(message_json, value) > 0)",
+      [channelId, afterSequence, JSON.stringify(values.map(verbatimJsonPart))],
+    );
+  }
+
+  #messagesWhere(condition: string, parameters: readonly (string | number)[]): ChannelMessage[] {
+    return databaseRows(
+      cachedStatement(
+        this.database.connection,
+        `SELECT message_json FROM projection_channel_messages WHERE channel_id = ? AND ${condition} AND ${SHOWN_MESSAGE_SQL} ORDER BY sequence, message_id`,
+      ).all(...parameters),
+    ).map((row) => {
+      const value = JSON.parse(requiredStringColumn(row, "message_json"));
+      if (!isChannelMessage(value)) throw new Error("Invalid stored channel message.");
+      return value;
+    });
+  }
+
   message(channelId: string, messageId: string): ChannelMessage | null {
     const row = databaseRow(
-      this.database.connection
-        .prepare(
-          `SELECT message_json FROM projection_channel_messages WHERE channel_id = ? AND message_id = ? AND ${SHOWN_MESSAGE_SQL}`,
-        )
-        .get(channelId, messageId),
+      cachedStatement(
+        this.database.connection,
+        `SELECT message_json FROM projection_channel_messages WHERE channel_id = ? AND message_id = ? AND ${SHOWN_MESSAGE_SQL}`,
+      ).get(channelId, messageId),
     );
     if (!row) return null;
     const value = JSON.parse(requiredStringColumn(row, "message_json"));
     if (!isChannelMessage(value)) throw new Error("Invalid stored channel message.");
     return value;
+  }
+
+  messagesById(channelId: string, messageIds: readonly string[]): ChannelMessage[] {
+    if (!messageIds.length) return [];
+    return databaseRows(
+      cachedStatement(
+        this.database.connection,
+        `SELECT message_json FROM projection_channel_messages
+          WHERE channel_id = ? AND message_id IN (SELECT value FROM json_each(?)) AND ${SHOWN_MESSAGE_SQL}`,
+      ).all(channelId, JSON.stringify(messageIds)),
+    ).map((row) => {
+      const value = JSON.parse(requiredStringColumn(row, "message_json"));
+      if (!isChannelMessage(value)) throw new Error("Invalid stored channel message.");
+      return value;
+    });
   }
 
   task(channelId: string, taskId: string): ChannelTask | null {
@@ -455,6 +508,22 @@ export class ChannelStore {
     });
   }
 
+  tasksInStates(channelId: string, states: readonly ChannelTask["state"][]): ChannelTask[] {
+    if (!states.length) return [];
+    return databaseRows(
+      cachedStatement(
+        this.database.connection,
+        `SELECT task_json FROM projection_channel_tasks INDEXED BY channel_tasks_state
+          WHERE channel_id = ? AND json_extract(task_json, '$.state') IN (${states.map(() => "?").join(", ")})
+          ORDER BY rowid`,
+      ).all(channelId, ...states),
+    ).map((row) => {
+      const value = JSON.parse(requiredStringColumn(row, "task_json"));
+      if (!isChannelTask(value)) throw new Error("Invalid stored channel task.");
+      return value;
+    });
+  }
+
   assignments(channelId: string): ChannelAssignment[] {
     return databaseRows(
       this.database.connection
@@ -465,22 +534,20 @@ export class ChannelStore {
 
   agentAssignments(channelId: string, agentId: string): ChannelAssignment[] {
     return databaseRows(
-      this.database.connection
-        .prepare(
-          `SELECT assignment_json FROM projection_channel_assignments
-            WHERE channel_id = ? AND json_extract(assignment_json, '$.agentId') = ? ORDER BY rowid`,
-        )
-        .all(channelId, agentId),
+      cachedStatement(
+        this.database.connection,
+        `SELECT assignment_json FROM projection_channel_assignments
+          WHERE channel_id = ? AND json_extract(assignment_json, '$.agentId') = ? ORDER BY rowid`,
+      ).all(channelId, agentId),
     ).map((row) => decodeAssignment(JSON.parse(requiredStringColumn(row, "assignment_json"))));
   }
 
   assignment(channelId: string, assignmentId: string): ChannelAssignment | null {
     const row = databaseRow(
-      this.database.connection
-        .prepare(
-          "SELECT assignment_json FROM projection_channel_assignments WHERE channel_id = ? AND assignment_id = ?",
-        )
-        .get(channelId, assignmentId),
+      cachedStatement(
+        this.database.connection,
+        "SELECT assignment_json FROM projection_channel_assignments WHERE channel_id = ? AND assignment_id = ?",
+      ).get(channelId, assignmentId),
     );
     return row ? decodeAssignment(JSON.parse(requiredStringColumn(row, "assignment_json"))) : null;
   }
@@ -488,14 +555,25 @@ export class ChannelStore {
   assignmentsInStates(channelId: string, states: readonly ChannelAssignment["state"][]): ChannelAssignment[] {
     if (!states.length) return [];
     return databaseRows(
+      cachedStatement(
+        this.database.connection,
+        `SELECT assignment_json FROM projection_channel_assignments INDEXED BY channel_assignments_state
+          WHERE channel_id = ? AND json_extract(assignment_json, '$.state') IN (${states.map(() => "?").join(", ")})
+          ORDER BY rowid`,
+      ).all(channelId, ...states),
+    ).map((row) => decodeAssignment(JSON.parse(requiredStringColumn(row, "assignment_json"))));
+  }
+
+  hasTaskInState(states: readonly ChannelTask["state"][]): boolean {
+    if (!states.length) return false;
+    const placeholders = states.map(() => "?").join(", ");
+    return (
       this.database.connection
         .prepare(
-          `SELECT assignment_json FROM projection_channel_assignments
-            WHERE channel_id = ? AND json_extract(assignment_json, '$.state') IN (${states.map(() => "?").join(", ")})
-            ORDER BY rowid`,
+          `SELECT 1 FROM projection_channel_tasks WHERE json_extract(task_json, '$.state') IN (${placeholders}) LIMIT 1`,
         )
-        .all(channelId, ...states),
-    ).map((row) => decodeAssignment(JSON.parse(requiredStringColumn(row, "assignment_json"))));
+        .get(...states) !== undefined
+    );
   }
 
   hasAssignmentInState(states: readonly ChannelAssignment["state"][]): boolean {
@@ -644,6 +722,29 @@ export class ChannelStore {
       (db, sequences) => {
         this.project(db, payload);
         const sequence = sequences[0];
+        if (
+          sequence !== undefined &&
+          payload.messages.length === 0 &&
+          payload.tasks.length === 0 &&
+          payload.assignments.length === 0
+        ) {
+          db.prepare(
+            `DELETE FROM orchestration_events
+             WHERE aggregate_type = 'channel'
+               AND aggregate_id = ?
+               AND event_type = 'channel.changed'
+               AND sequence < ?
+               AND sequence > (
+                 SELECT MIN(sequence) FROM orchestration_events
+                 WHERE aggregate_type = 'channel'
+                   AND aggregate_id = ?
+                   AND event_type = 'channel.changed'
+               )
+               AND json_array_length(payload_json, '$.messages') = 0
+               AND json_array_length(payload_json, '$.tasks') = 0
+               AND json_array_length(payload_json, '$.assignments') = 0`,
+          ).run(channel.id, sequence, channel.id);
+        }
         if (written && sequence !== undefined) written(db, sequence);
         return channel;
       },
@@ -1158,6 +1259,14 @@ export class ChannelStore {
 
   markRead(channelId: string, memberId: string, requestedSequence: number, operationId: string): Channel {
     const throughSequence = Math.min(requestedSequence, this.storedSequence(channelId));
+    const current = databaseRow(
+      this.database.connection
+        .prepare("SELECT through_sequence FROM projection_channel_reads WHERE channel_id = ? AND member_id = ?")
+        .get(channelId, memberId),
+    );
+    if (current && throughSequence <= requiredNumberColumn(current, "through_sequence")) {
+      return this.get(channelId);
+    }
     return this.database.dispatch(
       `channel-read:${memberId}:${operationId}`,
       [

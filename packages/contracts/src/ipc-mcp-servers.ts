@@ -230,9 +230,14 @@ export function decodeMcpSignInStatus(value: unknown): McpSignInStatus {
   return { tabId: value.tabId, result: value.result };
 }
 
+function pastedAddressUrl(address: string): URL {
+  const pasted = address.trim();
+  return new URL(/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?[/?]/iu.test(pasted) ? `http://${pasted}` : pasted);
+}
+
 export function relayCallbackQuery(address: string, state: string | null): string | null {
   try {
-    const url = new URL(address.trim());
+    const url = pastedAddressUrl(address);
     const params = url.searchParams;
     if (!params.has("code") && !params.has("error")) return null;
     if (state !== null && params.get("state") !== state) return null;

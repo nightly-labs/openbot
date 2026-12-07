@@ -10,11 +10,16 @@ function accountRefreshRetryDelayMs(failures: number): number {
   return Math.round(base * (0.5 + Math.random() * 0.5));
 }
 
-export function createRemoteAccountRefresh<E>(load: () => Effect.Effect<void, E>, now = Date.now) {
+export function createRemoteAccountRefresh<E>(
+  load: () => Effect.Effect<void, E>,
+  now = Date.now,
+  intervalMs: () => number = () => REMOTE_ACCOUNT_CHECK_INTERVAL_MS,
+) {
   let active = false;
   let disposed = false;
   let pending: Deferred.Deferred<void, E> | null = null;
-  let dueAt = Number.NEGATIVE_INFINITY;
+  let dueAt: number | null = Number.NEGATIVE_INFINITY;
+  let checkedAt = Number.NEGATIVE_INFINITY;
   let revision = 0;
   let consecutiveFailures = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -24,16 +29,20 @@ export function createRemoteAccountRefresh<E>(load: () => Effect.Effect<void, E>
     timer = null;
   }
 
+  function due(): number {
+    return dueAt ?? checkedAt + intervalMs();
+  }
+
   function schedule() {
     cancelTimer();
     if (!active || disposed || pending) return;
-    timer = setTimeout(() => void runTeamEffect(refresh()).catch(() => undefined), Math.max(0, dueAt - now()));
+    timer = setTimeout(() => void runTeamEffect(refresh()).catch(() => undefined), Math.max(0, due() - now()));
   }
 
   const refresh = Effect.fn("RemoteAccountRefresh.refresh")(function* (force = false) {
     if (disposed) return;
     if (pending) return yield* Deferred.await(pending);
-    if (!active || (!force && now() < dueAt)) return;
+    if (!active || (!force && now() < due())) return;
     cancelTimer();
     const startedRevision = revision;
     const operation = Deferred.makeUnsafe<void, E>();
@@ -52,7 +61,8 @@ export function createRemoteAccountRefresh<E>(load: () => Effect.Effect<void, E>
         ),
       );
       consecutiveFailures = 0;
-      dueAt = revision === startedRevision ? now() + REMOTE_ACCOUNT_CHECK_INTERVAL_MS : now();
+      checkedAt = now();
+      dueAt = revision === startedRevision ? null : checkedAt;
     }).pipe(
       Effect.onExit((exit) =>
         Effect.gen(function* () {
@@ -69,6 +79,9 @@ export function createRemoteAccountRefresh<E>(load: () => Effect.Effect<void, E>
     invalidate() {
       revision += 1;
       dueAt = Number.NEGATIVE_INFINITY;
+      schedule();
+    },
+    intervalChanged() {
       schedule();
     },
     setActive(value: boolean) {

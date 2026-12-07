@@ -4,6 +4,8 @@ import type { AppMessages } from "@openbot/i18n";
 import { buttonVariants, CircleAlert, ExternalLink, LabelTooltip, LabelTooltipTrigger } from "@openbot/ui";
 import { createEffect, createSignal, Show } from "solid-js";
 import { useText } from "../../text";
+import { ResultWave } from "../conversation/ResultWave";
+import { paymentRecordTransition } from "../conversation/result-waves";
 import { UiBlockCard } from "../conversation/ui-blocks/UiBlockCard";
 import { SiteIcon } from "./near-wallet-parts";
 
@@ -51,9 +53,19 @@ function PaymentSubtitle(props: { text: string }) {
 }
 
 export function NearPaymentRecordCard(props: NearPaymentRecordCardProps) {
+  return (
+    <ResultWave
+      step={props.payment.state}
+      transition={paymentRecordTransition}
+      render={(state) => <PaymentRecord payment={props.payment} state={state()} onOpenLink={props.onOpenLink} />}
+    />
+  );
+}
+
+function PaymentRecord(props: NearPaymentRecordCardProps & { state: NearPaymentState }) {
   const { t, sourceText } = useText();
   const outcome = () => {
-    const state = props.payment.state;
+    const state = props.state;
     if (state === "paid") return t(props.payment.automatic ? "vault.near.automatic" : "vault.near.approved");
     if (state === "rejected") return t("vault.near.rejected");
     if (state === "failed") return t("vault.near.paymentFailed");
@@ -62,29 +74,29 @@ export function NearPaymentRecordCard(props: NearPaymentRecordCardProps) {
   };
   const link = () => {
     const hash = props.payment.transactionHash;
-    return props.payment.state === "paid" && hash ? nearTransactionUrl(hash) : null;
+    return props.state === "paid" && hash ? nearTransactionUrl(hash) : null;
   };
   const note = () => {
     const detail = props.payment.detail;
-    return props.payment.state === "paid" ? null : detail && sourceText(detail);
+    return props.state === "paid" ? null : detail && sourceText(detail);
   };
   return (
     <UiBlockCard
       class="near-chat-card near-payment-record"
-      status={CARD_STATUS[props.payment.state]}
+      status={CARD_STATUS[props.state]}
       outcome={outcome()}
       outcomeBadge
-      waiting={props.payment.state === "sending"}
+      waiting={props.state === "sending"}
       waitingLabel={t("vault.near.sending")}
       outcomeIcon={
-        <Show when={props.payment.state === "uncertain"}>
+        <Show when={props.state === "uncertain"}>
           <CircleAlert class="near-payment-alert" data-icon="inline-start" aria-hidden="true" />
         </Show>
       }
       icon={<SiteIcon domain={props.payment.domain} class="ui-block-icon" />}
       title={
         <span class="near-payment-title">
-          {t(TITLE[props.payment.state], { amount: `${props.payment.amount} ${props.payment.symbol}` })}
+          {t(TITLE[props.state], { amount: `${props.payment.amount} ${props.payment.symbol}` })}
           <Show when={link()}>
             {(url) => (
               <a

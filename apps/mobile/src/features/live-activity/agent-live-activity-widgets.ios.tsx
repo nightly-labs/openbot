@@ -15,7 +15,6 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import type { AgentLiveActivityProps } from "@openbot/team-client/live-activity-props";
-import { FilterMode, ImageFormat, MipmapMode, Skia } from "@shopify/react-native-skia";
 import { Directory, File, Paths } from "expo-file-system";
 import {
   LiveActivity,
@@ -28,6 +27,7 @@ import ExpoWidgetsModule from "expo-widgets/build/ExpoWidgets";
 import type { ReactElement } from "react";
 import { PLUSH_STYLE, renderPlushPicture } from "@/features/agents/model/plush/plush-picture";
 import type { AgentLiveActivityLoader, AgentLiveActivityNative } from "./agent-live-activity.types";
+import { fittedAvatar, LIVE_ACTIVITY_AVATAR_PIXELS } from "./model/fitted-avatar";
 import { openSealedLiveActivity } from "./model/live-activity-open";
 import type { LiveActivityInstance } from "./model/live-activity-sync";
 
@@ -41,10 +41,11 @@ function agentLiveActivityLayout(
   const stale = environment.isStale === true;
   const tint = stale ? "#8E8E93" : props.tint;
   const islandTint = stale ? tint : (props.compactTint ?? tint);
-  const bannerTint = islandTint === "#FFFFFF" && environment.colorScheme === "light" ? "#1C1C1E" : islandTint;
   const label = stale ? props.staleLabel : props.label;
   const detail = stale ? props.staleDetail : props.detail;
+  const primary = { type: "hierarchical", style: "primary" } as const;
   const secondary = { type: "hierarchical", style: "secondary" } as const;
+  const bannerTint = islandTint === "#FFFFFF" ? primary : islandTint;
   const rows = stale ? [] : props.rows;
   const buttons = stale ? [] : props.buttons;
   const photo = (file: string, size: number, key?: string) =>
@@ -125,10 +126,10 @@ function agentLiveActivityLayout(
       </VStack>
     );
   };
-  const status = (color: string) => (
-    <HStack spacing={5}>
-      <Image systemName={props.symbol} color={color} size={13} />
-      <Text modifiers={[font({ size: 14, weight: "semibold" }), foregroundStyle(color), lineLimit(1)]}>{label}</Text>
+  const status = (color: string | typeof primary) => (
+    <HStack spacing={5} modifiers={[foregroundStyle(color)]}>
+      <Image systemName={props.symbol} size={13} />
+      <Text modifiers={[font({ size: 14, weight: "semibold" }), lineLimit(1)]}>{label}</Text>
     </HStack>
   );
   const text = (
@@ -310,33 +311,8 @@ function agentLiveActivityLayout(
 
 const ACTIVITY_NAME = "AgentActivity";
 const AVATAR_PREFIX = "avatar-";
-const AVATAR_PIXELS = 132;
 const AVATAR_EXTENSIONS: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 const STYLE_FILE = "plush-style.txt";
-
-function fittedAvatar(data: string, extension: string): { data: string; extension: string } | null {
-  const image = Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(data));
-  if (!image) return null;
-  const side = Math.min(image.width(), image.height());
-  if (image.width() === image.height() && side <= AVATAR_PIXELS) return { data, extension };
-  const pixels = Math.min(side, AVATAR_PIXELS);
-  const surface = Skia.Surface.Make(pixels, pixels);
-  if (!surface) return null;
-  const paint = Skia.Paint();
-  paint.setAntiAlias(true);
-  surface
-    .getCanvas()
-    .drawImageRectOptions(
-      image,
-      Skia.XYWHRect((image.width() - side) / 2, (image.height() - side) / 2, side, side),
-      Skia.XYWHRect(0, 0, pixels, pixels),
-      FilterMode.Linear,
-      MipmapMode.Linear,
-      paint,
-    );
-  surface.flush();
-  return { data: surface.makeImageSnapshot().encodeToBase64(ImageFormat.PNG), extension: "png" };
-}
 
 function removeOldAvatars(directory: string): void {
   try {
@@ -474,7 +450,7 @@ export const agentLiveActivity: AgentLiveActivityLoader = () => {
     },
     hasAvatar: (fileName) => Boolean(widgetsDirectory) && new File(widgetsDirectory, fileName).exists,
     renderBloub: async (seed, hue, mood, color) =>
-      `data:image/png;base64,${await renderPlushPicture({ seed, hue, color, mood, pixels: AVATAR_PIXELS, saturation: 1 })}`,
+      `data:image/png;base64,${await renderPlushPicture({ seed, hue, color, mood, pixels: LIVE_ACTIVITY_AVATAR_PIXELS, saturation: 1 })}`,
     removeAvatars(keep) {
       if (!widgetsDirectory) return;
       for (const entry of new Directory(widgetsDirectory).list()) {

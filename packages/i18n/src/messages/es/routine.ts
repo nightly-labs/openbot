@@ -115,12 +115,12 @@ export const messages = {
   "routine.history.ignored.filter": "Ignorada: los filtros no coinciden",
   "routine.history.ignored.inactive": "Ignorada: rutina en pausa",
   "routine.history.skipped": {
-    one: "Omitida: OpenBot estaba cerrado",
-    other: "{count} omitidas: OpenBot estaba cerrado",
+    one: "Omitida: no se ejecutó a la hora programada",
+    other: "{count} omitidas: no se ejecutaron a la hora programada",
   },
   "routine.history.skippedMore": {
-    one: "Más de {count} omitida: OpenBot estaba cerrado",
-    other: "Más de {count} omitidas: OpenBot estaba cerrado",
+    one: "Más de {count} omitida: no se ejecutaron a la hora programada",
+    other: "Más de {count} omitidas: no se ejecutaron a la hora programada",
   },
   "routine.history.ranLate": "Se ejecutó tarde a las {time}",
   "routine.history.range": "{from} – {until}",
@@ -343,6 +343,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "Ejecutar una vez al abrir OpenBot",
   "routine.settings.runInThread": "Ejecutar en un hilo aparte",
   "routine.settings.runInSaveFailed": "La rutina está guardada, pero su ajuste de hilo aparte no. Inténtalo de nuevo.",
+  "routine.settings.checkScript.label": "Script de comprobación",
+  "routine.settings.checkScript.help":
+    "Antes de cada ejecución programada, OpenBot ejecuta este script de la carpeta de scripts del agente. Si el script no encuentra nada nuevo, la ejecución termina sin el modelo.",
+  "routine.settings.checkScript.remove": "Quitar script",
+  "routine.settings.checkScript.removeFailed": "No se quitó el script de comprobación. Inténtalo de nuevo.",
   "routine.settings.resultDestination": "Enviar respuestas a",
   "routine.settings.resultDestination.none": "Solo este chat",
   "routine.settings.resultDestination.place": "{connection} · {place}",

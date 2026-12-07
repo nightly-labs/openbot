@@ -91,11 +91,17 @@ seconds. Slack, webhook and GitHub deliveries share one pending budget for each 
 768 KiB of base64), which stays below the 1 MiB socket backpressure limit. Signal has no queue and does not store or log the
 body. The header patterns are in `packages/contracts/src/signal-protocol/webhook-route.ts`.
 
+A body can be at most 512 KiB (`WEBHOOK_DELIVERY_BODY_BYTES_LIMIT`). A host sends `largeWebhookBodies`
+in its ingress hello. Signal answers 413 for a body larger than 64 KiB
+(`WEBHOOK_LEGACY_DELIVERY_BODY_BYTES_LIMIT`) to a host that does not send it, because a released host
+refuses such a frame and closes the socket. A workflow webhook still takes at most
+`INPUT_LIMITS.workflowWebhookPayload` characters.
+
 The host (`HostEventsService.receive`) returns:
 
 | Status | Cause |
 | --- | --- |
-| 413 | Body larger than `WEBHOOK_DELIVERY_BODY_BYTES_LIMIT` (64 KiB), or the run instruction with the event is longer than `INPUT_LIMITS.messageText`; no receipt |
+| 413 | Body larger than `WEBHOOK_DELIVERY_BODY_BYTES_LIMIT` (512 KiB), or the run instruction with the event is longer than `INPUT_LIMITS.messageText`; no receipt |
 | 404 | Unknown route, or the routine is no longer a webhook routine |
 | 401 | Bad timestamp, delivery ID, or signature (`verifyWebhookSignature`) |
 | 400 | Body is not UTF-8 JSON `{ type, occurredAt?, data? }` |
@@ -112,7 +118,16 @@ delivery_id)` makes a repeated delivery a no-op. Ignored requests also write a r
 are also deduplicated. Receipts older than 7 days do not count as duplicates, and they are pruned when
 a new receipt is written. The
 event is kept only in the run instruction, between `--- external event input ---` markers, so a
-restart that resumes the run still has it. Runs use the existing agent and channel queues, provider
+restart that resumes the run still has it. When the JSON of the event data is longer than
+`WEBHOOK_INLINE_DATA_CHARS` (60,000 characters), or the run instruction with the data is longer than
+the message limit, the host writes the data as indented JSON to
+`<userData>/webhook-events/<uuid>.json` (folder mode 0700, file mode 0600). The run instruction then
+has the file path, the size in bytes and the first 4,000 characters of the file, and the agent reads
+the file for the rest. Filters still read the full data. The host deletes the file when the event is
+ignored or a duplicate. After a failure it keeps the file, because the run row can already have it. It deletes files older than 30 days
+at startup, and in the background after it writes a new file, at most once each hour. The folder is
+not in the cache list of storage settings, because a queued run still needs its file.
+`bun run test:webhook-event-file` checks this. Runs use the existing agent and channel queues, provider
 limits, and approval controls. While a restart waits for idle agents (`holdRoutines`), the host
 answers 503 and writes no receipt, so the sender retries after the restart.
 
@@ -260,7 +275,9 @@ owner or admin changes a Slack node (`route-workflows.ts`).
 - Signal accepts the `X-OpenBot-*` headers, or the Standard Webhooks `webhook-*` or `svix-*`
   headers. It relays a Standard Webhooks request only to an ingress socket whose hello lists
   `standard-webhooks` in `webhookFormats`; for an older host it answers `401`. The host checks the
-  `v1` signature (`verifyStandardWebhookSignature`) and uses the complete body as `data`.
+  `v1` signature (`verifyStandardWebhookSignature`) and uses the complete body as `data`. A
+  routine event type also matches the top-level `event_type` string of the body
+  (`ReceivedWebhookEvent.alternateEventType`); the stored and shown type stays `type`.
 - Released schedule-only routine views do not show webhook routines. Their delete and test routes
   answer "routine gone" for a webhook routine, because they have no administrator check. Only a
   schedule routine writes a conversation event.

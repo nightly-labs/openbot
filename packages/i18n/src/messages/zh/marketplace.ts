@@ -140,6 +140,7 @@ export const messages = {
   "marketplace.xApp.doneDescription": "在 X 上回复帖子并提及 @openbot_。回答会在 X 聊天中等你。",
   "marketplace.app.onePasswordCategory": "登录与凭据管理",
   "marketplace.app.yourApps": "你的应用",
+  "marketplace.app.off": "已关闭",
   "marketplace.app.addCustom": "添加自定义项",
   "marketplace.app.server": "服务器",
   "marketplace.app.command": "命令",
@@ -426,7 +427,8 @@ export const messages = {
   "marketplace.plugin.composio.prompt.handoff": "把这个拉取请求的摘要发到我们的团队频道。",
   "marketplace.plugin.composio.prompt.apps": "通过 Composio 你能使用哪些应用和操作？",
 
-  "marketplace.plugin.composio.hint.apiKey": "可在你的 Composio 账号的 Settings > Sessions & API Key 中找到。",
+  "marketplace.plugin.composio.hint.apiKey":
+    "请使用以 ck_ 开头的 Composio Connect 密钥。可在你的 Composio 账号的 Settings > Sessions & API Key 中找到。以 ak_ 开头的项目密钥需要自己的会话地址，因此无法在这里使用。",
   "marketplace.plugin.neon.tagline": "Postgres 项目、分支与迁移",
   "marketplace.plugin.neon.description":
     "Neon 让助手列出项目和分支、运行 SQL、读取表结构、在临时分支上测试结构变更、查找慢查询，并搜索 Neon 文档。每位用户通过浏览器登录自己的 Neon 账号，并可在授权时选择只读访问。在完全访问模式下，助手可以运行修改或删除数据的 SQL，并创建、重置或删除分支、数据库和项目。Neon 建议将其 MCP 服务器用于开发和测试，而不是生产数据库。",
@@ -591,6 +593,20 @@ export const messages = {
   "marketplace.skills.dialog.full": "已达技能上限",
   "marketplace.skills.dialog.unread": "未读取技能",
   "marketplace.skills.local.gone": "现在没有助手拥有该技能。",
+  "marketplace.skills.library.deleteTitle": "从技能库删除",
+  "marketplace.skills.library.deleteDescription": "从技能库删除此技能。拥有它的助手也会失去它。",
+  "marketplace.skills.library.confirmTitle": "删除“{name}”？",
+  "marketplace.skills.library.confirmDescription": "此操作会从技能库删除该技能，且无法撤销。",
+  "marketplace.skills.library.confirm": "删除技能",
+  "marketplace.skills.library.removedFrom": { one: "将从 {count} 个助手移除", other: "将从 {count} 个助手移除" },
+  "marketplace.skills.library.unused": "不在任何助手上",
+  "marketplace.skills.library.selectAll": "全选",
+  "marketplace.skills.library.deleteCount": { one: "删除 {count} 个", other: "删除 {count} 个" },
+  "marketplace.skills.library.select": "选择 {name}",
+  "marketplace.skills.library.toDelete": "要删除的技能",
+  "marketplace.skills.library.confirmManyTitle": { one: "删除 {count} 个技能？", other: "删除 {count} 个技能？" },
+  "marketplace.skills.library.confirmManyDescription": "没有助手拥有这些技能。此操作会从技能库删除它们，且无法撤销。",
+  "marketplace.skills.library.confirmMany": { one: "删除 {count} 个技能", other: "删除 {count} 个技能" },
 
   "marketplace.notice.agentAdded": "已添加 {name}。",
   "marketplace.notice.agentUpdated": "已更新 {name}。",

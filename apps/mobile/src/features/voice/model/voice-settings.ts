@@ -18,6 +18,11 @@ export type RecognitionEngine =
   | "parakeet"
   | "parakeet-unified"
   | "qwen3-asr"
+  | "whisper-turbo"
+  | "parakeet-ultra"
+  | "zipformer-thai"
+  | "sense-voice"
+  | "groq"
   | "elevenlabs"
   | "voice-server";
 
@@ -26,10 +31,15 @@ const RECOGNITION_ENGINES: readonly RecognitionEngine[] = [
   "parakeet",
   "parakeet-unified",
   "qwen3-asr",
+  "whisper-turbo",
+  "parakeet-ultra",
+  "zipformer-thai",
+  "sense-voice",
+  "groq",
   "elevenlabs",
   "voice-server",
 ];
-const isRecognitionEngine = (value: unknown): value is RecognitionEngine =>
+export const isRecognitionEngine = (value: unknown): value is RecognitionEngine =>
   RECOGNITION_ENGINES.some((engine) => engine === value);
 
 export const TURN_PAUSE_LIMITS = { minimum: 1_000, maximum: 10_000, step: 500 } as const;
@@ -61,6 +71,11 @@ interface VoiceSettings {
   elevenLabsModel: ElevenLabsSpeechModelId;
   speed: SpeechSpeed;
   turnPauseMs: number;
+  interruptions: boolean;
+  cues: boolean;
+  onlyMyVoice: boolean;
+  carOnlyMyVoice: boolean;
+  preferredLanguages: string[] | null;
   gptLive: boolean;
   gptLiveVoice: CodexLiveVoice | null;
 }
@@ -73,18 +88,33 @@ const DEFAULT_SETTINGS: VoiceSettings = {
   elevenLabsModel: "elevenlabs-flash-v2.5",
   speed: 1,
   turnPauseMs: 1_500,
+  interruptions: true,
+  cues: true,
+  onlyMyVoice: false,
+  carOnlyMyVoice: false,
+  preferredLanguages: null,
   gptLive: false,
   gptLiveVoice: null,
 };
 
 const SETTINGS_KEY = "openbot.mobile.voice-settings.v1";
 const ELEVENLABS_KEY = "openbot.mobile.elevenlabs-key.v1";
+const GROQ_KEY = "openbot.mobile.groq-key.v1";
 
-export const useVoiceSettings = create<VoiceSettings & { ready: boolean; hasElevenLabsKey: boolean }>(() => ({
+export const useVoiceSettings = create<
+  VoiceSettings & { ready: boolean; hasElevenLabsKey: boolean; hasGroqKey: boolean }
+>(() => ({
   ...DEFAULT_SETTINGS,
   ready: false,
   hasElevenLabsKey: false,
+  hasGroqKey: false,
 }));
+
+function decodeLanguages(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const codes = value.filter((code): code is string => isString(code) && /^[a-z]{2,3}$/.test(code));
+  return codes.length > 0 ? [...new Set(codes)] : null;
+}
 
 function decodeSettings(raw: string | null): VoiceSettings {
   if (!raw) return DEFAULT_SETTINGS;
@@ -110,6 +140,11 @@ function decodeSettings(raw: string | null): VoiceSettings {
       typeof value.turnPauseMs === "number" && Number.isFinite(value.turnPauseMs)
         ? turnPauseMs(value.turnPauseMs)
         : DEFAULT_SETTINGS.turnPauseMs,
+    interruptions: value.interruptions !== false,
+    cues: value.cues !== false,
+    onlyMyVoice: value.onlyMyVoice === true,
+    carOnlyMyVoice: value.carOnlyMyVoice === true,
+    preferredLanguages: decodeLanguages(value.preferredLanguages),
     gptLive: value.gptLive === true,
     gptLiveVoice: isCodexLiveVoice(value.gptLiveVoice) ? value.gptLiveVoice : null,
   };
@@ -118,12 +153,17 @@ function decodeSettings(raw: string | null): VoiceSettings {
 export async function loadVoiceSettings(): Promise<void> {
   if (useVoiceSettings.getState().ready) return;
   try {
-    const [settings, key] = await Promise.all([
+    const [settings, key, groqKey] = await Promise.all([
       SecureStore.getItemAsync(SETTINGS_KEY),
       SecureStore.getItemAsync(ELEVENLABS_KEY),
+      SecureStore.getItemAsync(GROQ_KEY),
     ]);
     if (!useVoiceSettings.getState().ready)
-      useVoiceSettings.setState({ ...decodeSettings(settings), hasElevenLabsKey: Boolean(key) });
+      useVoiceSettings.setState({
+        ...decodeSettings(settings),
+        hasElevenLabsKey: Boolean(key),
+        hasGroqKey: Boolean(groqKey),
+      });
   } finally {
     useVoiceSettings.setState({ ready: true });
   }
@@ -138,6 +178,11 @@ export async function saveVoiceSettings(change: Partial<VoiceSettings>): Promise
     elevenLabsModel,
     speed,
     turnPauseMs,
+    interruptions,
+    cues,
+    onlyMyVoice,
+    carOnlyMyVoice,
+    preferredLanguages,
     gptLive,
     gptLiveVoice,
   } = {
@@ -152,6 +197,11 @@ export async function saveVoiceSettings(change: Partial<VoiceSettings>): Promise
     elevenLabsModel,
     speed,
     turnPauseMs,
+    interruptions,
+    cues,
+    onlyMyVoice,
+    carOnlyMyVoice,
+    preferredLanguages,
     gptLive,
     gptLiveVoice,
   };
@@ -159,17 +209,28 @@ export async function saveVoiceSettings(change: Partial<VoiceSettings>): Promise
   await SecureStore.setItemAsync(SETTINGS_KEY, JSON.stringify(settings));
 }
 
+let elevenLabsKey: Promise<string | null> | null = null;
+
 export function readElevenLabsKey(): Promise<string | null> {
-  return SecureStore.getItemAsync(ELEVENLABS_KEY);
+  const read = elevenLabsKey ?? SecureStore.getItemAsync(ELEVENLABS_KEY);
+  elevenLabsKey = read;
+  read.catch(() => {
+    if (elevenLabsKey === read) elevenLabsKey = null;
+  });
+  return read;
 }
 
 export async function saveElevenLabsKey(key: string): Promise<void> {
+  elevenLabsKey = null;
   await SecureStore.setItemAsync(ELEVENLABS_KEY, key);
+  elevenLabsKey = Promise.resolve(key);
   useVoiceSettings.setState({ hasElevenLabsKey: true });
 }
 
 export async function removeElevenLabsKey(): Promise<void> {
+  elevenLabsKey = null;
   await SecureStore.deleteItemAsync(ELEVENLABS_KEY);
+  elevenLabsKey = Promise.resolve(null);
   useVoiceSettings.setState({ hasElevenLabsKey: false });
   const { recognition } = useVoiceSettings.getState();
   await saveVoiceSettings({
@@ -177,4 +238,19 @@ export async function removeElevenLabsKey(): Promise<void> {
     elevenLabsVoice: null,
     recognition: recognition === "elevenlabs" ? "system" : recognition,
   });
+}
+
+export function readGroqKey(): Promise<string | null> {
+  return SecureStore.getItemAsync(GROQ_KEY);
+}
+
+export async function saveGroqKey(key: string): Promise<void> {
+  await SecureStore.setItemAsync(GROQ_KEY, key);
+  useVoiceSettings.setState({ hasGroqKey: true });
+}
+
+export async function removeGroqKey(): Promise<void> {
+  await SecureStore.deleteItemAsync(GROQ_KEY);
+  useVoiceSettings.setState({ hasGroqKey: false });
+  if (useVoiceSettings.getState().recognition === "groq") await saveVoiceSettings({ recognition: "system" });
 }

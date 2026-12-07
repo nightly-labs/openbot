@@ -241,63 +241,63 @@
   },
   "cuaDriver": {
     "repository": "https://github.com/trycua/cua",
-    "tag": "cua-driver-rs-v0.52.9",
-    "version": "0.52.9",
+    "tag": "cua-driver-rs-v0.69.1",
+    "version": "0.69.1",
     "license": "MIT",
     "licenseSha256": "c0779290c1d4783169aa3dbfb55feb505e563ef8a004bbf55298ceffcfbda8d9",
     "artifacts": {
       "darwin-arm64": {
-        "asset": "cua-driver-rs-0.52.9-darwin-universal-binary.tar.gz",
-        "assetSha256": "1d04663140a0beec9a9caaacf5ee2eef0d2ce305f47fc0d049a5d676fcc2aa3b",
-        "downloadBytes": 43494805,
+        "asset": "cua-driver-rs-0.69.1-darwin-universal-binary.tar.gz",
+        "assetSha256": "c939810611df5f59b8c6eea485785856437cc727dceec588a97eab3794b5e76d",
+        "downloadBytes": 44443510,
         "files": {
-          "cua-driver": "52d5d0cf107c312769878dc33c67077b035980ab26a154cd5bd8da1f170e6316"
+          "cua-driver": "df37ce1c8aa5c4bf2030aa3f5604a2721650a2cb03705bf794da13752b556d1b"
         }
       },
       "darwin-x64": {
-        "asset": "cua-driver-rs-0.52.9-darwin-universal-binary.tar.gz",
-        "assetSha256": "1d04663140a0beec9a9caaacf5ee2eef0d2ce305f47fc0d049a5d676fcc2aa3b",
-        "downloadBytes": 43494805,
+        "asset": "cua-driver-rs-0.69.1-darwin-universal-binary.tar.gz",
+        "assetSha256": "c939810611df5f59b8c6eea485785856437cc727dceec588a97eab3794b5e76d",
+        "downloadBytes": 44443510,
         "files": {
-          "cua-driver": "52d5d0cf107c312769878dc33c67077b035980ab26a154cd5bd8da1f170e6316"
+          "cua-driver": "df37ce1c8aa5c4bf2030aa3f5604a2721650a2cb03705bf794da13752b556d1b"
         }
       },
       "linux-x64": {
-        "asset": "cua-driver-rs-0.52.9-linux-x86_64-binary.tar.gz",
-        "assetSha256": "f20c3d3b468778d03ec25bef32a40be2b83b3ef8961cf7816295acdbcf5ff273",
-        "downloadBytes": 30098066,
+        "asset": "cua-driver-rs-0.69.1-linux-x86_64-binary.tar.gz",
+        "assetSha256": "8da09ed5658c59cc3b56ca4933a18495b685b26aefb4d620097925cc78d4a10e",
+        "downloadBytes": 30528141,
         "files": {
-          "cua-driver": "d0f329e0304ccb54059b8bfce940694b945475730380b463da67a22fbcd34600",
+          "cua-driver": "ae1235532a64173012826864d91cf83eefcb197f020e579e3598190e20585eff",
           "wayland-helper/install.sh": "1f36c163562d8d7a3a711e69625adc33895a511a1ca0f2bb8f516c3aca0906fb",
-          "wayland-helper/README.md": "359bc52eb9639b7242a05d597e4a2ac6d0ea91622d4d4eed89412b594d5f2e17",
+          "wayland-helper/README.md": "fe4bd79c67176d1ee04f6e017026d1b2d9fd8be195d9a23163159aa57f89d32c",
           "wayland-helper/winrects@cua/metadata.json": "1853170d66280f1a096af0e33bb400e3740cddf07bf3e2f1e3bbeaf33550e1d0",
           "wayland-helper/winrects@cua/extension.js": "80903729beb0f4d87fc6e70ee302e969706c70e05ce41e268e5bae87ca43ac4e"
         }
       },
       "linux-arm64": {
-        "asset": "cua-driver-rs-0.52.9-linux-arm64-binary.tar.gz",
-        "assetSha256": "b3c1be792b132b9af8a0b3f54e9d2e3edab74860d27c1ed539f4907d111daf0a",
-        "downloadBytes": 28009360,
+        "asset": "cua-driver-rs-0.69.1-linux-arm64-binary.tar.gz",
+        "assetSha256": "2946a8c31ff42a926122e0291c7a299f4f7c9f4e1aec0a10e7115586fd3aaa43",
+        "downloadBytes": 28420559,
         "files": {
-          "cua-driver": "09779104ad8e5fd26bc6d6ba8e85cca1be426f46938e938e4e74fc2ed8475d35",
+          "cua-driver": "61fc7b3327b339146e47345ff17a250cdb265fd2f8b2a456acaabf9283c73221",
           "wayland-helper/install.sh": "1f36c163562d8d7a3a711e69625adc33895a511a1ca0f2bb8f516c3aca0906fb",
-          "wayland-helper/README.md": "359bc52eb9639b7242a05d597e4a2ac6d0ea91622d4d4eed89412b594d5f2e17",
+          "wayland-helper/README.md": "fe4bd79c67176d1ee04f6e017026d1b2d9fd8be195d9a23163159aa57f89d32c",
           "wayland-helper/winrects@cua/metadata.json": "1853170d66280f1a096af0e33bb400e3740cddf07bf3e2f1e3bbeaf33550e1d0",
           "wayland-helper/winrects@cua/extension.js": "80903729beb0f4d87fc6e70ee302e969706c70e05ce41e268e5bae87ca43ac4e"
         }
       },
       "win32-x64": {
-        "asset": "cua-driver-rs-0.52.9-windows-x86_64-binary.zip",
-        "assetSha256": "b05c6ab050100d2b532dfa948c94742d0b95bfaf13e46e6ce44c1ee4224290e3",
-        "downloadBytes": 32377889,
+        "asset": "cua-driver-rs-0.69.1-windows-x86_64-binary.zip",
+        "assetSha256": "b7c4cf24e7cf678efb27017f68a4a11bcbf9db30427a4fc4e12cd4de81d70e5b",
+        "downloadBytes": 32859692,
         "files": {
-          "cua-driver.exe": "e21d21d25205d7c188fea6776185abb1cbd437410df6243c512d1523b0c8cbfa"
+          "cua-driver.exe": "f927919bfec3b8a8932a4fee1fa9c8bc5517b8d5cb65938768ec55024a9c5b1e"
         }
       }
     }
   },
   "remoteDesktop": {
-    "recipeVersion": 18,
+    "recipeVersion": 19,
     "sunshine": {
       "sourceMode": "upstream-with-patch",
       "repository": "https://github.com/LizardByte/Sunshine.git",
@@ -313,7 +313,7 @@
       "licenseSha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
       "patch": {
         "path": "vendor/remote-desktop/patches/sunshine-v2026.516.143833-openbot.patch",
-        "sha256": "4ea91062099f401949cecc744ff7023b9b7d2f3d7335dacc70323709d9a6eb6c"
+        "sha256": "6ea8088f6590399b42eea8c14656e98b8dbfa1737e2310400c7e00c114155565"
       },
       "overrides": [],
       "submodules": {
@@ -355,10 +355,24 @@
       "licenseSha256": "8b1ba204bb69a0ade2bfcf65ef294a920f6bb361b317dba43c7ef29d96332b9b",
       "patch": {
         "path": "vendor/remote-desktop/patches/moonlight-web-stream-v2.10.0-openbot.patch",
-        "sha256": "916fcf57ec3f3d5a7517d488d106d698dbc7f4c8c2d12acc6be9982510a05444"
+        "sha256": "a219999052403d7fc1a97e8a2d4ad9ccd6a271f375dee898def1849de81dc800"
       },
       "overrides": [],
-      "submodules": {}
+      "submodules": {},
+      "vendoredSources": [
+        {
+          "name": "webrtc-rs",
+          "repository": "https://github.com/MrCreativ3001/webrtc-rs.git",
+          "commit": "c9675e222245e95c056e2dcc0195fb076ffa9b89",
+          "sourceArchive": "https://github.com/MrCreativ3001/webrtc-rs/archive/c9675e222245e95c056e2dcc0195fb076ffa9b89.tar.gz",
+          "sourceSha256": "5bd2d8b4518675f7f16bbe7906d25223629dd120eaa69b779150842c9b4cbcdb",
+          "license": "MIT OR Apache-2.0",
+          "patch": {
+            "path": "vendor/remote-desktop/patches/webrtc-rs-0.17.1-openbot.patch",
+            "sha256": "59e2fe32e1a996f2f0a19e14e8b684a92db99d85fbf2a23010225d54ded18a4f"
+          }
+        }
+      ]
     },
     "targets": {
       "darwin-arm64": ["Sunshine.app/Contents/MacOS/Sunshine", "web-server", "streamer"],
@@ -369,27 +383,27 @@
     "releaseArtifacts": {
       "darwin-arm64": {
         "asset": "remote-desktop-runtime-darwin-arm64.tar.gz",
-        "sha256": "bc3dec7efe4d1fc8f0aa9a0ae76f013eedde751d5dec67233138938ac4c4c63a"
+        "sha256": "995bd06aa8a73857a618bdf1515beb8070591295cc33512c1e63e3d6223544dc"
       },
       "darwin-x64": {
         "asset": "remote-desktop-runtime-darwin-x64.tar.gz",
-        "sha256": "9bd4f16fe6bc39b3c3da876729f3ab17473039856b59ac477564c78c619f7900"
+        "sha256": "b02ea1e56f7969ab4bc66384103183ba1c965c72109a9cf4fac990a5ecba4c59"
       },
       "win32-x64": {
         "asset": "remote-desktop-runtime-win32-x64.tar.gz",
-        "sha256": "75b55c4163e8fde18fbcc34454e222aaf1001433d3c9962872618c4223763e38"
+        "sha256": "48066b8c3e60c412c0df0e3a52960a902c9fde67365a02ab1e106604bce593e4"
       },
       "linux-x64": {
         "asset": "remote-desktop-runtime-linux-x64.tar.gz",
-        "sha256": "92d8235b681ee5e3e4ff88e968a2834736c0fd7738212a2ba2214cb86dbccb5d"
+        "sha256": "d00473ceb8d602f20087f041b854ad70c6776315e6626a3c7a09709425fbcfd6"
       }
     },
     "artifactRelease": {
       "repository": "nightly-labs/openbot",
-      "tag": "remote-desktop-runtime-1a675ecdf05e7b581279162ec3ffc3fb235681acceb48450aaeb9421d43b1d2c",
-      "inputDigest": "1a675ecdf05e7b581279162ec3ffc3fb235681acceb48450aaeb9421d43b1d2c",
+      "tag": "remote-desktop-runtime-bbb899936a79699677c324f1fbb6501bcb23c2a7e2609bfec77a02760aaabe74",
+      "inputDigest": "bbb899936a79699677c324f1fbb6501bcb23c2a7e2609bfec77a02760aaabe74",
       "manifestAsset": "remote-desktop-runtime-manifest.json",
-      "manifestSha256": "4a66653f745d42272c1c1efa5f3b10257d3974967d1f5e1036173a1de82b765a"
+      "manifestSha256": "1138f436ee2d34bde0e9ab4e8f2b73b474f52063ec1e4a19927aa5a6dc2f325c"
     }
   },
   "bun": {

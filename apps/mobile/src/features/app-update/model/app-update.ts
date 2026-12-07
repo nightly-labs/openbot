@@ -14,6 +14,7 @@ import { create } from "zustand";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { storedFields } from "@/features/settings/model/stored-fields";
 import { supportLog } from "@/features/support/model/support-log";
+import { reloadAppOnce } from "@/shared/lib/app-reload";
 import { devLatestAppVersion } from "@/shared/lib/dev-feature-overrides";
 import { currentAppVersion, useLatestAppVersion, useMobileFeaturesRefresh } from "@/shared/lib/mobile-features";
 import { isIOS } from "@/shared/lib/platform";
@@ -181,9 +182,7 @@ export function useAppUpdate(): AppUpdate | null {
 
 export async function installAppUpdate(update: AppUpdate, reloadColor: string): Promise<void> {
   if (update.kind === "ready") {
-    await Updates.reloadAsync({
-      reloadScreenOptions: { backgroundColor: reloadColor, fade: true, spinner: { enabled: false } },
-    });
+    await reloadAppOnce(reloadColor);
     return;
   }
   await openStorePage();

@@ -190,6 +190,18 @@ export const messages = {
   "provider.claudeKey.description":
     "Salva una chiave API di Anthropic sull'host. Anthropic addebita ogni richiesta al credito API della chiave, non al tuo piano Claude. Per usarla per un agente, seleziona l'account «Chiave API» nel menu dei modelli dell'agente. Se Claude non ha un accesso, tutti gli agenti usano la chiave.",
   "provider.claudeKey.label": "Chiave API di Anthropic",
+  "provider.codexAccountKey.description":
+    "Codex salva la chiave su questo computer solo per questo account. OpenAI addebita ogni richiesta alla chiave, non a un piano ChatGPT. Gli altri account non cambiano.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex salva la chiave sull'host solo per questo account. OpenAI addebita ogni richiesta alla chiave, non a un piano ChatGPT. Gli altri account non cambiano.",
+  "provider.claudeAccountKey.description":
+    "Claude salva la chiave su questo computer solo per questo account. Anthropic addebita ogni richiesta alla chiave, non a un piano Claude. Gli altri account non cambiano.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude salva la chiave sull'host solo per questo account. Anthropic addebita ogni richiesta alla chiave, non a un piano Claude. Gli altri account non cambiano.",
+  "provider.geminiAccountKey.description":
+    "Gemini salva la chiave su questo computer solo per questo account. Google addebita ogni richiesta alla chiave, non a un piano Google AI. Gli altri account non cambiano.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini salva la chiave sull'host solo per questo account. Google addebita ogni richiesta alla chiave, non a un piano Google AI. Gli altri account non cambiano.",
   "provider.cursorKey.title": "Chiave API di Cursor",
   "provider.cursorKey.description":
     "Ogni account Cursor dopo il primo usa una chiave API. Crea una chiave nella dashboard di Cursor, in Integrations, e incollala qui. La chiave viene salvata su questo computer.",
@@ -231,8 +243,10 @@ export const messages = {
   "provider.account.add": "Aggiungi account",
   "provider.account.addLabel": "Aggiungi un altro account {name}",
   "provider.account.addWithCode": "Aggiungi account con codice",
+  "provider.account.addWithKey": "Aggiungi account con chiave API",
   "provider.account.count": { one: "{count} account", other: "{count} account" },
   "provider.account.numbered": "Account {number}",
+  "provider.account.apiKeyNumbered": "Chiave API {number}",
   "provider.account.apiKey": "Chiave API",
   "provider.account.listLabel": "Account {name}",
   "provider.account.usedBy": "Usato da {agents}",
@@ -301,7 +315,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "Impossibile caricare la durata della cache dei prompt di questo server.",
   "provider.settings.cacheExpiryCompaction": "Compatta prima della scadenza della cache",
   "provider.settings.cacheExpiryCompactionDescription":
-    "Quando una chat con 200K o più token di contesto è inattiva con una cache di 1 ora, l’agente compatta il contesto prima della scadenza della cache. Così il messaggio successivo non rilegge tutto il contesto senza cache.",
+    "Quando una chat con 100K o più token di contesto è inattiva con una cache di 1 ora, l’agente compatta il contesto prima della scadenza della cache. Così il messaggio successivo non rilegge tutto il contesto senza cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed":
     "Impossibile caricare l’impostazione di compattazione di questo server.",
   "provider.settings.claudeSetup": "Claude Code",
@@ -315,7 +329,10 @@ export const messages = {
   "provider.settings.compactWindow": "Compatta le chat a",
   "provider.settings.compactWindowDescription":
     "Claude Code riassume i turni più vecchi di una chat quando la chat raggiunge questa dimensione. Più basso mantiene i turni rapidi ed economici. Più alto conserva più dettagli. Un modello con una finestra più piccola compatta al proprio limite.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "OpenBot riassume i turni più vecchi di una chat quando la chat raggiunge questa dimensione. Più basso mantiene i turni rapidi ed economici. Più alto conserva più dettagli. Un modello con una finestra più piccola compatta al proprio limite.",
   "provider.settings.compactWindowDefault": "Predefinito di Claude Code",
+  "provider.settings.compactWindowModelLimit": "Limite del modello",
   "provider.settings.compactWindowTokens": "{size} token",
   "provider.settings.compactWindowLoadFailed": "Impossibile caricare la dimensione di compattazione di questo server.",
   "provider.settings.environment": "Ambiente",

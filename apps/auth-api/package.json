@@ -8,6 +8,7 @@
     "start": "bun run build && bun run preview",
     "build": "NODE_OPTIONS=--max-old-space-size=6144 vite build",
     "images": "bun render-content-images.ts",
+    "emails:kamil": "bun scripts/kamil-emails.ts",
     "preview": "dotenvx run -f .env.production -fk ../../.env.keys -- vite preview --port 3100",
     "deploy": "dotenvx run -f .env.production -fk ../../.env.keys -- bun ../../scripts/deploy-auth-api.ts",
     "deploy:test": "bun ../../scripts/run-development.ts deploy-test",

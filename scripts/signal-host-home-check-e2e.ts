@@ -6,7 +6,7 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { resolve } from "node:path";
 import { decodeSignalServerMessage } from "@openbot/contracts/signal-protocol/decode";
-import type { SignalServerMessage } from "@openbot/contracts/signal-protocol/messages";
+import { SIGNAL_HOME_WATCH_CAPABILITY, type SignalServerMessage } from "@openbot/contracts/signal-protocol/messages";
 import { REMOTE_TICKET_AUDIENCE, REMOTE_TICKET_PROTOCOL_VERSION } from "@openbot/contracts/signal-protocol/ticket";
 import { createOpenBotLogger } from "@openbot/logging";
 import { exportJWK, SignJWT } from "jose";
@@ -17,6 +17,9 @@ const WAIT_MS = 20_000;
 const RETRY_MS = 100;
 const HOST_MOVE_AFTER_MS = 1_500;
 const HOMED_ELSEWHERE_REASON = "This host has another Signal home.";
+const HOME_CHECK_INTERVAL_MS = 1_000;
+const HOME_WATCH_GO_AWAY_LIMIT_MS = 4 * HOME_CHECK_INTERVAL_MS;
+const HOME_WATCH_QUIET_MS = 3 * HOME_CHECK_INTERVAL_MS;
 
 const logger = createOpenBotLogger("signal-host-home-check-e2e");
 
@@ -152,6 +155,7 @@ interface HomeCheckCall {
   homedElsewhere: string[];
 }
 const homeCheckCalls: HomeCheckCall[] = [];
+const controlPlaneCalls: Array<{ at: number; path: string }> = [];
 const renewals: Array<{ hostId: string; failedHome: HomeId | null; storedHome: HomeId }> = [];
 
 async function renewHost(hostId: string, failedSignalUrl: string | null) {
@@ -175,6 +179,7 @@ function startControlPlane(port: number): Promise<Server> {
       response.writeHead(status, { "Content-Type": "application/json" });
       response.end(value === undefined ? "" : JSON.stringify(value));
     };
+    controlPlaneCalls.push({ at: Date.now(), path });
     if (!signed) return answer(401);
     if (path === "/v2/remote/resume/validate-batch") {
       const claims: unknown[] = Array.isArray(payload.claims) ? payload.claims : [];
@@ -357,6 +362,67 @@ async function startClient(hostId: string): Promise<Client> {
   return client;
 }
 
+interface WaiterFrame {
+  at: number;
+  type: string;
+  capabilities?: string[];
+  withinMs?: number;
+}
+
+interface Waiter {
+  name: string;
+  hostId: string;
+  home: HomeId;
+  goAway: boolean;
+  socket: WebSocket | null;
+  frames: WaiterFrame[];
+}
+
+async function startWaiter(name: string, hostId: string, home: HomeId, goAway: boolean): Promise<Waiter> {
+  const sessionId = `waiter-session-${randomUUID()}`;
+  sessions.set(sessionId, {
+    hostId,
+    userId: `member-${sessionId}`,
+    membershipId: `${hostId}:member-${sessionId}`,
+    role: "member",
+    clientPublicKey: randomBytes(32).toString("base64url"),
+  });
+  const waiter: Waiter = { name, hostId, home, goAway, socket: null, frames: [] };
+  const token = await ticketFor(sessionId, home);
+  const socket = new WebSocket(homeUrls[home]);
+  waiter.socket = socket;
+  socket.addEventListener("open", () =>
+    socket.send(
+      JSON.stringify({
+        type: "hello",
+        version: 1,
+        peer: "client",
+        token,
+        waitForHost: true,
+        ...(goAway ? { goAway: true } : {}),
+      }),
+    ),
+  );
+  socket.addEventListener("message", (event) => {
+    const frame = decodeSignalServerMessage(JSON.parse(String(event.data)));
+    if (!frame) return;
+    waiter.frames.push({
+      at: Date.now(),
+      type: frame.type,
+      ...(frame.type === "host-waiting" && frame.capabilities ? { capabilities: frame.capabilities } : {}),
+      ...(frame.type === "go-away" ? { withinMs: frame.withinMs } : {}),
+    });
+  });
+  socket.addEventListener("close", (event) =>
+    waiter.frames.push({ at: Date.now(), type: `close ${event.code} ${event.reason}` }),
+  );
+  return waiter;
+}
+
+function frameOf(waiter: Waiter, type: string): WaiterFrame | undefined {
+  return waiter.frames.find((frame) => frame.type === type);
+}
+
 mkdirSync(OUT, { recursive: true });
 const [signalPortA, healthPortA, signalPortB, healthPortB, controlPlanePort] = await Promise.all([
   freePort(),
@@ -385,6 +451,7 @@ const homeB: Home = {
 const stuck = newReleasedHost("host-stuck");
 const steady = newReleasedHost("host-steady");
 const clients: Client[] = [];
+const waiters: Waiter[] = [];
 
 try {
   await Promise.all([waitForReady(homeA), waitForReady(homeB)]);
@@ -447,6 +514,94 @@ try {
     expect(checked >= 2, `host-steady was in ${checked} checks`);
     return `host-steady was in ${checked} checks and got no close`;
   });
+
+  storedHomes.set("host-away", "b");
+  storedHomes.set("host-sleeping", "a");
+  const watchStartedAt = Date.now();
+  const watcher = await startWaiter("watcher", "host-away", "a", true);
+  const legacy = await startWaiter("legacy", "host-away", "a", false);
+  const sleeper = await startWaiter("sleeper", "host-sleeping", "a", true);
+  waiters.push(watcher, legacy, sleeper);
+
+  await check("A waiting client with goAway gets host-waiting with the home-watch capability", async () => {
+    await until(() => frameOf(watcher, "host-waiting") !== undefined, "watcher host-waiting");
+    const capabilities = frameOf(watcher, "host-waiting")?.capabilities;
+    expect(
+      JSON.stringify(capabilities) === JSON.stringify([SIGNAL_HOME_WATCH_CAPABILITY]),
+      `capabilities ${JSON.stringify(capabilities)}`,
+    );
+    return `host-waiting capabilities ${JSON.stringify(capabilities)}`;
+  });
+
+  await check("A waiting client without goAway gets host-waiting with no capabilities", async () => {
+    await until(() => frameOf(legacy, "host-waiting") !== undefined, "legacy host-waiting");
+    const frame = frameOf(legacy, "host-waiting");
+    expect(frame?.capabilities === undefined, `capabilities ${JSON.stringify(frame?.capabilities)}`);
+    return "host-waiting has no capabilities field";
+  });
+
+  await check("Signal a sends go-away to the goAway waiter of a host whose home is b", async () => {
+    await until(() => frameOf(watcher, "go-away") !== undefined, "watcher go-away", HOME_WATCH_GO_AWAY_LIMIT_MS * 2);
+    const waiting = frameOf(watcher, "host-waiting");
+    const goAway = frameOf(watcher, "go-away");
+    expect(waiting !== undefined && goAway !== undefined, "Missing frames.");
+    const elapsed = goAway.at - waiting.at;
+    expect(elapsed <= HOME_WATCH_GO_AWAY_LIMIT_MS, `go-away came after ${elapsed} ms`);
+    expect(
+      goAway.withinMs !== undefined && goAway.withinMs > 0 && goAway.withinMs <= 30_000,
+      `withinMs ${goAway.withinMs}`,
+    );
+    await new Promise((wake) => setTimeout(wake, HOME_CHECK_INTERVAL_MS));
+    const closed = watcher.frames.some((frame) => frame.type.startsWith("close"));
+    expect(!closed, `watcher frames ${JSON.stringify(watcher.frames)}`);
+    return `go-away ${elapsed} ms after host-waiting, withinMs ${goAway.withinMs}; the socket stays open`;
+  });
+
+  await check("The waited hosts go in the same batch call as the hosts, with no extra Worker call", async () => {
+    await new Promise((wake) => setTimeout(wake, HOME_WATCH_QUIET_MS));
+    const windowEnd = Date.now();
+    const calls = homeCheckCalls.filter(
+      (call) => call.signal === "a" && Date.parse(call.at) >= watchStartedAt && Date.parse(call.at) <= windowEnd,
+    );
+    const withWaited = calls.filter((call) => call.hostIds.includes("host-away"));
+    expect(withWaited.length > 0, `calls ${JSON.stringify(calls)}`);
+    expect(
+      withWaited.every((call) => call.hostIds.includes(steady.hostId) && call.hostIds.includes("host-sleeping")),
+      `a call with host-away lacks host-steady or host-sleeping: ${JSON.stringify(withWaited)}`,
+    );
+    expect(
+      calls.every((call) => call.hostIds.length === new Set(call.hostIds).size),
+      "A call repeats a host ID.",
+    );
+    const seconds = (windowEnd - watchStartedAt) / 1_000;
+    const limit = Math.ceil(seconds / (HOME_CHECK_INTERVAL_MS / 1_000)) + 1;
+    expect(calls.length <= limit, `${calls.length} calls from a in ${seconds.toFixed(1)} s, limit ${limit}`);
+    const otherPaths = controlPlaneCalls.filter(
+      (call) =>
+        call.at >= watchStartedAt &&
+        call.path !== "/v2/remote/signal-hosts/homed-elsewhere" &&
+        call.path !== "/v2/remote/resume/validate-batch" &&
+        call.path !== "/v2/remote/resume/validate",
+    );
+    expect(otherPaths.length === 0, `other Worker calls ${JSON.stringify(otherPaths)}`);
+    return `${calls.length} calls from a in ${seconds.toFixed(1)} s (limit ${limit}); each call with host-away also had host-steady and host-sleeping; no other Worker path`;
+  });
+
+  await check("No go-away for a waiter whose host is not homed elsewhere, or for a waiter without goAway", async () => {
+    const sleeperGoAway = sleeper.frames.filter((frame) => frame.type === "go-away").length;
+    const legacyGoAway = legacy.frames.filter((frame) => frame.type === "go-away").length;
+    const checkedSleeping = homeCheckCalls.filter((call) => call.hostIds.includes("host-sleeping")).length;
+    expect(
+      frameOf(sleeper, "host-waiting")?.capabilities?.includes(SIGNAL_HOME_WATCH_CAPABILITY) === true,
+      "No capability.",
+    );
+    expect(checkedSleeping >= 2, `host-sleeping was in ${checkedSleeping} checks`);
+    expect(
+      sleeperGoAway === 0 && legacyGoAway === 0,
+      `sleeper ${sleeperGoAway}, legacy ${legacyGoAway} go-away frames`,
+    );
+    return `host-sleeping was in ${checkedSleeping} checks; sleeper and legacy got 0 go-away frames`;
+  });
 } catch (error) {
   record("scenario", false, error instanceof Error ? error.message : String(error));
 } finally {
@@ -455,6 +610,7 @@ try {
   stuck.socket?.close();
   steady.socket?.close();
   for (const client of clients) client.socket?.close();
+  for (const waiter of waiters) waiter.socket?.close();
   homeA.child.kill("SIGTERM");
   homeB.child.kill("SIGTERM");
   plane.close();
@@ -470,6 +626,7 @@ const report = {
   renewals,
   hostEvents: { [stuck.hostId]: stuck.events, [steady.hostId]: steady.events },
   clientFrames: clients.map((client) => client.frames),
+  waiterFrames: Object.fromEntries(waiters.map((waiter) => [waiter.name, waiter.frames])),
   serviceOutput: passed ? [] : serviceOutput.slice(-80),
 };
 writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);

@@ -103,19 +103,7 @@ export const messages = {
   "mobile.server.hosted.intro.title": "Seus agentes sempre ativos",
   "mobile.server.hosted.intro.description":
     "Um servidor na nuvem executa seus agentes e rotinas quando o computador está desligado. O OpenBot configura e mantém o servidor funcionando.",
-  "mobile.server.hosted.planFacts": "{members} · {storage} · {sites} · {speed}",
-  "mobile.server.hosted.steps.title": "Adicione no seu computador",
-  "mobile.server.hosted.steps.open": "Abra o OpenBot no seu computador.",
-  "mobile.server.hosted.steps.settings": "Vá em Configurações → Servidores hospedados.",
-  "mobile.server.hosted.steps.add": "Selecione Adicionar servidor e escolha um plano.",
-  "mobile.server.hosted.plansToggle": "O que cada plano inclui",
-  "mobile.server.hosted.computer.add": "Adicionar um servidor na nuvem",
-  "mobile.server.hosted.computer.addHint":
-    "No OpenBot, abra Configurações → Servidores hospedados e selecione Adicionar servidor.",
-  "mobile.server.hosted.computer.change": "Mudar de plano",
-  "mobile.server.hosted.computer.changeHint": "No OpenBot, abra Configurações → Cobrança.",
   "mobile.server.hosted.yourServers": "Seus servidores",
-  "mobile.server.hosted.currentPlan": "Seu plano",
   "mobile.server.hosted.soldOut": "Esgotado",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · Termina em {date}",
@@ -123,6 +111,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "Pagamento pendente",
   "mobile.server.hosted.state.setup": "Configurando",
   "mobile.server.hosted.state.restoring": "Restaurando dados",
+  "mobile.server.hosted.state.moving": "Movendo",
   "mobile.server.hosted.state.starting": "Iniciando",
   "mobile.server.hosted.state.running": "Em execução",
   "mobile.server.hosted.state.stopped": "Parado",
@@ -498,9 +487,11 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "Sem resposta",
   "mobile.server.settings.signalHomePlaceHelsinki1": "Helsinque 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "Helsinque 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "San José",
+  "mobile.server.settings.signalHomePlaceSanJose1": "San José 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "San José 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sydney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapura",
+  "mobile.server.settings.signalHomePlaceTokyo": "Tóquio",
   "mobile.server.settings.voiceModelDescription":
     "Os agentes deste servidor usam este modelo para transcrever o som de vídeos que não têm legendas.",
   "mobile.server.settings.voiceModelLoading": "Carregando o reconhecimento de fala…",
@@ -548,6 +539,18 @@ export const messages = {
   "mobile.server.settings.agentTaskLimitDescription":
     "Quantos tópicos cada agente sem limite próprio pode executar ao mesmo tempo.",
   "mobile.server.settings.agentTaskLimitDefault": "Padrão ({count})",
+  "mobile.server.settings.agentLimit": "Agentes neste servidor",
+  "mobile.server.settings.agentLimitDescription": {
+    one: "Quantos agentes este servidor pode ter. Agora ele tem {count} agente.",
+    other: "Quantos agentes este servidor pode ter. Agora ele tem {count} agentes.",
+  },
+  "mobile.server.settings.agentLimitDefault": "Padrão ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "Quando este servidor tem mais de {count} agentes, os apps do OpenBot que não estão atualizados não conseguem se conectar a ele até serem atualizados.",
+  "mobile.server.settings.agentLimitLoadFailed": "Não foi possível carregar o limite de agentes deste servidor.",
+  "mobile.server.settings.agentLimitSaveFailed": "Não foi possível salvar o limite de agentes. Tente de novo.",
+  "mobile.server.settings.agentLimitUnsupported":
+    "Atualize o OpenBot neste servidor para alterar o limite de agentes aqui.",
   "mobile.server.settings.memoryLimit": "Memórias por agente",
   "mobile.server.settings.memoryLimitDescription": "Quantas memórias cada agente neste servidor pode manter.",
   "mobile.server.settings.memoryLimitLoadFailed": "Não foi possível carregar o limite de memórias deste servidor.",
@@ -949,7 +952,7 @@ export const messages = {
   "mobile.server.connectors.telegram.directDescription":
     "Todas as mensagens deste chat vão para o Orquestrador do Telegram.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "O bot do OpenBot não está mais neste chat. Desconecte o chat e adicione o bot novamente.",
+    "O bot foi removido, ou o grupo virou um supergrupo. Vincule de novo com “Vincular outro chat”.",
   "mobile.server.connectors.telegram.helpRelay":
     "O OpenBot em {host} não consegue receber mensagens do Telegram. Em {host}, entre na sua conta, dê um nome ao servidor nas Configurações do servidor e mantenha o OpenBot aberto.",
   "mobile.server.connectors.telegram.helpError":
@@ -1078,6 +1081,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "Permitir dar tarefas",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "Somente leitura: os agentes podem ler este chat, e o OpenBot nunca escreve nele.",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · Cada mensagem",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "Responder a cada mensagem",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "Responder somente a menções",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "Cada mensagem: o agente lê cada mensagem deste grupo e responde somente quando uma mensagem é para ele.",
   "mobile.server.connectors.whatsapp.addContact": "Adicionar contato",
   "mobile.server.connectors.whatsapp.addGroup": "Adicionar grupo",
   "mobile.server.connectors.whatsapp.contactTitle": "Adicionar um contato",
@@ -1131,6 +1139,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "O OpenBot abre a página de login do provedor neste celular. Se você precisar copiar algo de volta, o OpenBot mostra as etapas antes.",
   "mobile.server.providers.connectOnComputer": "Conecte este provedor no OpenBot em um computador.",
+  "mobile.server.providers.turnOnOnComputer": "Ative este provedor no OpenBot em um computador.",
   "mobile.server.providers.signInTo": "Entrar em {name}",
   "mobile.server.providers.starting": "Iniciando o login no servidor…",
   "mobile.server.providers.openPage": "Abrir página de login",
@@ -1199,13 +1208,21 @@ export const messages = {
   "mobile.server.providers.status.ready": "Instalado",
   "mobile.server.providers.status.notInstalled": "Não instalado",
   "mobile.server.providers.status.checking": "Verificando",
+  "mobile.server.providers.status.off": "Desativado",
   "mobile.server.providers.addAccountWithCode": "Adicionar conta com código",
+  "mobile.server.providers.addAccountWithKey": "Adicionar conta com chave de API",
   "mobile.server.providers.accountSignInWithCode": "Entrar com código",
   "mobile.server.providers.accountsKeyHint":
     "Cada agente usa uma conta. Escolha-a nas configurações do agente. Uma conta nova precisa de uma chave de API dessa conta.",
   "mobile.server.providers.accountChangeKey": "Alterar chave",
   "mobile.server.providers.accountKeyHint":
     "Cole uma chave de API da conta {provider}. A chave vai para o servidor. Este celular não a guarda.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Cole uma chave de API da OpenAI. O servidor a guarda só para esta conta. A OpenAI cobra cada solicitação na chave, não em um plano do ChatGPT. Este telefone não guarda a chave.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Cole uma chave de API da Anthropic. O servidor a guarda só para esta conta. A Anthropic cobra cada solicitação na chave, não em um plano do Claude. Este telefone não guarda a chave.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Cole uma chave de API da Gemini. O servidor a guarda só para esta conta. A Google cobra cada solicitação na chave, não em um plano do Google AI. Este telefone não guarda a chave.",
   "mobile.server.providers.accountKeyChecking": "Verificando a chave…",
   "mobile.server.providers.accountKeyAddFailed": "Não foi possível adicionar a conta. Tente de novo.",
   "mobile.server.providers.pool": "Agrupar contas",
@@ -1251,13 +1268,16 @@ export const messages = {
     "Não foi possível carregar o tempo de cache de prompts deste servidor.",
   "mobile.server.providers.cacheExpiryCompaction": "Compactar antes de o cache expirar",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "Quando um chat com 200K ou mais tokens de contexto fica ocioso com um cache de 1 hora, o agente compacta o contexto antes de o cache expirar. Assim a próxima mensagem não lê todo o contexto de novo sem cache.",
+    "Quando um chat com 100K ou mais tokens de contexto fica ocioso com um cache de 1 hora, o agente compacta o contexto antes de o cache expirar. Assim a próxima mensagem não lê todo o contexto de novo sem cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Não foi possível carregar a configuração de compactação deste servidor.",
   "mobile.server.providers.compactWindow": "Compactar chats em",
   "mobile.server.providers.compactWindowHint":
     "O Claude Code resume os turnos antigos de um chat quando o chat atinge este tamanho. Menor mantém os turnos rápidos e baratos. Maior mantém mais detalhes. Um modelo com uma janela menor compacta no próprio limite.",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "O OpenBot resume os turnos antigos de um chat quando o chat atinge este tamanho. Menor mantém os turnos rápidos e baratos. Maior mantém mais detalhes. Um modelo com uma janela menor compacta no próprio limite.",
   "mobile.server.providers.compactWindowDefault": "Padrão do Claude Code",
+  "mobile.server.providers.compactWindowModelLimit": "Limite do modelo",
   "mobile.server.providers.compactWindowTokens": "{size} tokens",
   "mobile.server.providers.compactWindowLoadFailed":
     "Não foi possível carregar o tamanho de compactação deste servidor.",
@@ -1312,6 +1332,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "O Muse usa esta chave, não o seu login. Para usar o seu login, remova a chave.",
   "mobile.server.providers.sectionUse": "Uso",
+  "mobile.server.providers.useProvider": "Usar {name}",
+  "mobile.server.providers.turnOnToUse": "Ative {name} para usá-lo.",
   "mobile.server.providers.unused": "Nenhum agente o usa",
   "mobile.server.providers.usedByCount": { one: "1 agente o usa", other: "{count} agentes o usam" },
   "mobile.server.providers.defaultForNew": "Padrão para novos agentes",
@@ -1375,10 +1397,14 @@ export const messages = {
     "Conecta uma vez com estas configurações e mostra o número de ferramentas. Nada é salvo.",
   "mobile.server.mcp.testFailed": "O servidor MCP não respondeu.",
   "mobile.server.mcp.connected": { one: "Conectado · {count} ferramenta", other: "Conectado · {count} ferramentas" },
+  "mobile.server.mcp.noTools":
+    "Conectado, mas o servidor não oferece ferramentas. Confira quais ferramentas estão ativadas nas configurações do serviço e teste de novo.",
   "mobile.server.mcp.signInOnComputer":
     "Este servidor MCP pede login. Entre pelo OpenBot em um computador e teste de novo.",
   "mobile.server.mcp.signIn": "Entrar",
   "mobile.server.mcp.signInHere": "Este servidor MCP pede que você entre. Toque em Entrar e teste de novo.",
+  "mobile.server.mcp.signInNotOffered":
+    "Este servidor não permite que o OpenBot entre. Um servidor que aceita uma chave no endereço ou nos cabeçalhos não precisa de login: toque em Testar conexão para ver se ele encontra as ferramentas. Se ele não encontrar nenhuma, conecte de outra forma, como com um servidor MCP local.",
   "mobile.server.mcp.signedInDescription": "{server} está conectado a este servidor MCP.",
   "mobile.server.mcp.signOut": "Sair",
   "mobile.server.mcp.saveFailed": "Não foi possível salvar a alteração. Tente de novo.",
@@ -1431,6 +1457,9 @@ export const messages = {
   "mobile.server.planLimits.window.hours": { one: "{count} hora", other: "{count} horas" },
   "mobile.server.planLimits.window.minutes": "{minutes} min",
   "mobile.server.planLimits.window.group": "{group} · {window}",
+  "mobile.server.planLimits.window.total": "Total",
+  "mobile.server.planLimits.window.cursorModels": "Modelos do Cursor",
+  "mobile.server.planLimits.window.otherModels": "Outros modelos",
   "mobile.server.settings.updates": "Atualizações",
   "mobile.server.settings.updateAvailable": "Atualização disponível",
   "mobile.server.route.updates": "Atualizações",
@@ -1478,6 +1507,9 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "Instalar atualizações automaticamente",
   "mobile.server.update.autoInstallDescription":
     "{name} reinicia para aplicar uma atualização baixada quando seus agentes estão ociosos. Os membros são desconectados por um breve período e se reconectam automaticamente.",
+  "mobile.server.update.earlyAccessTitle": "Acesso antecipado",
+  "mobile.server.update.earlyAccessDescription":
+    "{name} recebe cada versão enquanto ela é liberada, antes da maioria dos servidores.",
   "mobile.server.update.waitingFor": "Aguardando {reasons}.",
   "mobile.server.update.disabledTitle": "As atualizações remotas estão desativadas",
   "mobile.server.update.disabledDescription":

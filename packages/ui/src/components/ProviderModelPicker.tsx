@@ -181,12 +181,15 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
     if (!pool) return null;
     const accounts = status?.accounts ?? [];
     const members = accounts.filter(
-      (account) => !isApiKeyAccount(account.id, rail) && !pool.leftOut.includes(account.id),
+      (account) => !isApiKeyAccount(account.id, rail) && !account.usesApiKey && !pool.leftOut.includes(account.id),
     );
     const accountsText = t("provider.account.count", { count: members.length });
     const summary = t("provider.account.poolCount", { accounts: accountsText });
     return {
       inUse: pool.inUse,
+      models: pool.accountModels
+        ? members.flatMap((account) => (account.state === "connected" ? (account.models ?? []) : []))
+        : [],
       summary:
         pool.inUse && accounts.some((account) => account.id === pool.inUse)
           ? t("provider.account.poolInUse", { pool: summary, name: providerAccountName(t, accounts, pool.inUse) })
@@ -196,7 +199,11 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
   const railAccounts = (rail: RailId): readonly ProviderAccountStatus[] => {
     if (!props.accountChoice || rail === CUSTOM_RAIL) return [];
     const accounts = props.agentStatus?.providers?.find((status) => status.id === rail)?.accounts ?? [];
-    if (railPool(rail)) return accounts.filter((account) => isApiKeyAccount(account.id, rail));
+    if (railPool(rail))
+      return accounts.filter(
+        (account) =>
+          isApiKeyAccount(account.id, rail) || (account.usesApiKey && account.id !== DEFAULT_PROVIDER_ACCOUNT_ID),
+      );
     return accounts.length > 1 ? accounts : [];
   };
   const railKeys = createMemo<RailKey[]>(() =>
@@ -297,9 +304,16 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
     return account ? { account, number: index + 1, name: providerAccountName(t, accounts, id) } : null;
   };
   const entryModelOptions = (key: RailKey): ClientAgentModelOption[] => {
-    const shared = railModelOptions(railOf(key));
-    const own = entryAccount(key)?.account.models ?? [];
-    return own.length ? [...shared, ...own] : shared;
+    const rail = railOf(key);
+    const shared = railModelOptions(rail);
+    const own = entryAccount(key)?.account.models ?? (key === rail ? (railPool(rail)?.models ?? []) : []);
+    const listed = new Set(shared.map((option) => option.id));
+    const added = own.filter((option) => {
+      if (listed.has(option.id)) return false;
+      listed.add(option.id);
+      return true;
+    });
+    return added.length ? [...shared, ...added] : shared;
   };
   const entryStatus = (key: RailKey): AgentProviderStatus => {
     const status = railStatus(railOf(key));
@@ -732,7 +746,10 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                             <Show when={account()}>
                               {(entry) => (
                                 <span class="provider-model-rail-account" aria-hidden="true">
-                                  <Show when={isApiKeyAccount(entry().account.id)} fallback={entry().number}>
+                                  <Show
+                                    when={entry().account.usesApiKey || isApiKeyAccount(entry().account.id)}
+                                    fallback={entry().number}
+                                  >
                                     <KeyRound />
                                   </Show>
                                 </span>
@@ -1480,7 +1497,7 @@ function ChevronDownIcon() {
 
 function CheckIcon() {
   return (
-    <svg class="provider-model-check" viewBox="0 0 16 16" aria-hidden="true">
+    <svg class="provider-model-check ui-glyph-16" viewBox="0 0 16 16" aria-hidden="true">
       <path d="m3 8.25 3.1 3.1L13 4.8" />
     </svg>
   );

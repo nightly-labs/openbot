@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} nie uruchomił się na czas",
   "server.connection.sleeping": "{name} jest uśpiony",
   "server.connection.waking": "Uruchamianie: {name}",
+  "server.connection.moving": "Przenoszenie {name} na {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "Dostawca chmury ogranicza teraz nowe uruchomienia. OpenBot wkrótce spróbuje ponownie.",
@@ -14,6 +15,9 @@ export const messages = {
   "server.connection.loading": "Wczytywanie: {name}",
   "server.connection.connecting": "Łączenie z: {name}",
   "server.connection.reconnecting": "Ponowne łączenie z: {name}",
+  "server.connection.unreachable": "Nie można połączyć się z: {name}",
+  "server.connection.unreachableHint":
+    "Sprawdź, czy jego komputer jest włączony, a OpenBot otwarty. Jeśli tak, spróbuj innej sieci.",
   "server.connection.blocked": "{name} wymaga twojej uwagi",
   "server.connection.nextRetry": "Następna próba za {seconds} s.",
   "server.connection.wakeHint": "Użyj tego obszaru roboczego lub wybierz „Ponów”, aby uruchomić serwer.",
@@ -176,6 +180,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Dodawanie jednorazowego klucza logowania",
   "server.hosted.detail.start.boot": "Włączanie maszyny",
   "server.hosted.detail.start.restore": "Przywracanie danych",
+  "server.hosted.detail.start.moveSave": "Zapisywanie danych",
+  "server.hosted.detail.start.moveCopy": "Kopiowanie danych na nową maszynę",
   "server.hosted.detail.start.app": "Uruchamianie OpenBot",
   "server.hosted.detail.start.wait": "Oczekiwanie na odpowiedź OpenBot",
   "server.hosted.detail.connect.signIn": "Logowanie na twoje konto",
@@ -364,6 +370,9 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Pokaż stronę CRM właścicielom i administratorom, pozwól agentom czytać CRM i synchronizuj Stripe. Po wyłączeniu dane zostają.",
+  "server.settings.experimentalEmail": "Poczta",
+  "server.settings.experimentalEmailDescription":
+    "Pokaż stronę Poczta wszystkim członkom i sprawdzaj nowe wiadomości w skrzynkach. Po wyłączeniu konta zostają.",
   "server.settings.agentDefaultsTitle": "Ustawienia domyślne agentów",
   "server.settings.threadsCard": "Wątki i strefa czasowa",
   "server.settings.creditsCard": "Kredyty",
@@ -421,9 +430,11 @@ export const messages = {
   "server.settings.signalHomeNoAnswer": "Brak odpowiedzi",
   "server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "server.settings.signalHomePlaceSanJose": "San Jose",
+  "server.settings.signalHomePlaceSanJose1": "San Jose 1",
+  "server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "server.settings.signalHomePlaceSydney": "Sydney",
   "server.settings.signalHomePlaceSingapore": "Singapur",
+  "server.settings.signalHomePlaceTokyo": "Tokio",
   "server.settings.voiceModel.section": "Rozpoznawanie mowy",
   "server.settings.voiceModel.description":
     "Agenci na tym serwerze używają tego modelu, aby transkrybować dźwięk filmów bez napisów.",
@@ -441,6 +452,17 @@ export const messages = {
   "server.settings.agentTaskLimitDescription":
     "Ile wątków może jednocześnie prowadzić każdy agent, który nie ma własnego limitu.",
   "server.settings.agentTaskLimitDefault": "Domyślnie ({count})",
+  "server.settings.agentLimit": "Agenci na tym serwerze",
+  "server.settings.agentLimitDescription": {
+    one: "Ile agentów może mieć ten serwer. Ma teraz {count} agenta.",
+    few: "Ile agentów może mieć ten serwer. Ma teraz {count} agentów.",
+    many: "Ile agentów może mieć ten serwer. Ma teraz {count} agentów.",
+    other: "Ile agentów może mieć ten serwer. Ma teraz {count} agenta.",
+  },
+  "server.settings.agentLimitDefault": "Domyślnie ({count})",
+  "server.settings.agentLimitOldApps":
+    "Gdy ten serwer ma więcej niż {count} agentów, nieaktualne aplikacje OpenBot nie mogą się z nim połączyć, dopóki nie zostaną zaktualizowane.",
+  "server.settings.agentLimitLoadFailed": "Nie udało się wczytać limitu agentów tego serwera.",
   "server.settings.mediaApprovalCredits": "Pytaj przed wydaniem ponad",
   "server.settings.mediaApprovalCreditsUnit": "kredytów",
   "server.settings.mediaApprovalCreditsLoadFailed": "Nie udało się wczytać progu zatwierdzania kredytów tego serwera.",
@@ -724,6 +746,10 @@ export const messages = {
   "server.update.autoInstallTitle": "Instaluj aktualizacje automatycznie",
   "server.update.autoInstallDescription":
     "{name} uruchamia się ponownie z pobraną aktualizacją, gdy agenci są bezczynni. Członkowie zostają na chwilę rozłączeni i łączą się ponownie automatycznie.",
+  "server.update.earlyAccessTitle": "Wczesny dostęp",
+  "server.update.earlyAccessDescription":
+    "{name} otrzymuje każde wydanie w trakcie wdrażania, przed większością serwerów.",
+  "server.update.earlyAccessUnstable": "Może być niestabilny",
   "server.update.waitingFor": "Oczekiwanie na: {reasons}.",
   "server.update.disabledTitle": "Zdalne aktualizacje są wyłączone",
   "server.update.disabledDescription":
@@ -789,6 +815,7 @@ export const messages = {
   "server.update.reason.browserControl": "sterowanie przeglądarką przez agenta",
   "server.update.reason.updateOperation": "inny krok aktualizacji",
   "server.update.reason.initialization": "uruchomienie OpenBot",
+  "server.update.reason.openQuestion": "odpowiedź na pytanie agenta",
   "server.update.reason.other": "inną pracę",
   "server.restartNotice.waitingTitle": "{name} uruchomi się ponownie, aby zainstalować aktualizację",
   "server.restartNotice.waitingVersionTitle": "{name} uruchomi się ponownie, aby zainstalować OpenBot {version}",

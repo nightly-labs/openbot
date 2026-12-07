@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { constants } from "node:fs";
-import { access, appendFile, mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises";
+import { access, appendFile, mkdir, readdir, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type {
@@ -18,7 +18,7 @@ import { Cause, Deferred, Effect, Exit, Fiber, Result, Schema, Scope, Semaphore 
 import type { ProgressInfo, UpdateInfo } from "electron-updater";
 import type { HostUpdateState } from "../../packages/contracts/src/host-manager";
 import { causeHelpers } from "../backend/effect-boundary";
-import { writeUpdateHandover, writeUpdateInstallRecord } from "./update-install-guard";
+import { type NotInstalledUpdate, writeUpdateHandover, writeUpdateInstallRecord } from "./update-install-guard";
 import type { OpenBotSiblingInstance, SiblingScanFailed } from "./update-sibling-instances";
 import { verifyWindowsUpdateSignature } from "./windows-update-signature";
 
@@ -97,11 +97,17 @@ interface UpdateServiceEvents {
   diagnostic: [event: UpdateDiagnosticEvent];
 }
 
+export interface UpdateInstallPreparation {
+  staged: boolean;
+}
+
 interface UpdateServiceOptions {
   currentVersion: string;
   enabled: boolean;
   autoDownload: boolean;
-  beforeInstall: () => Promise<void>;
+  earlyAccess?: boolean;
+  beforeInstall: (install: UpdateInstallPreparation) => Promise<void>;
+  stageInstall?: (() => Effect.Effect<void, UpdateOperationFailure>) | undefined;
   checkSiblingInstances?: (() => Effect.Effect<readonly OpenBotSiblingInstance[], SiblingScanFailed>) | undefined;
   currentUid?: number | undefined;
   platform?: NodeJS.Platform;
@@ -112,7 +118,8 @@ interface UpdateServiceOptions {
   shipItDirectory?: string | undefined;
   handoverPath?: string | undefined;
   installRecordPath?: string | undefined;
-  notInstalledVersion?: string | null | undefined;
+  notInstalledUpdate?: NotInstalledUpdate | null | undefined;
+  openDownloadPage?: (() => Effect.Effect<void, UpdateOperationFailure>) | undefined;
   updaterCacheDirectory?: string | undefined;
   initialCheckDelayMs?: number;
   checkIntervalMs?: number;
@@ -148,6 +155,10 @@ export function supportsInstalledUpdates(
   return platform === "darwin" || platform === "win32";
 }
 
+export function recordsInstallAttempts(platform: NodeJS.Platform): boolean {
+  return platform === "darwin" || platform === "win32";
+}
+
 export function isNixStoreInstall(executablePath: string = process.execPath): boolean {
   return executablePath.startsWith("/nix/store/");
 }
@@ -172,8 +183,10 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       | "handoverPath"
       | "installRecordPath"
       | "logDirectory"
-      | "notInstalledVersion"
+      | "notInstalledUpdate"
+      | "openDownloadPage"
       | "shipItDirectory"
+      | "stageInstall"
       | "updaterCacheDirectory"
     > & {
       phaseTimeoutsMs: Record<UpdateBusyPhase, number>;
@@ -193,6 +206,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   readonly #logWrites = new Set<Fiber.Fiber<void, UpdateOperationFailure>>();
   readonly #workScope = Scope.makeUnsafe();
   #autoDownload: boolean;
+  #earlyAccess: boolean;
   #downloadedVersion: string | null = null;
   #managedByHost = false;
   #scheduledRestart: ScheduledUpdateRestart | null = null;
@@ -204,7 +218,9 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   #activeDownload: number | null = null;
   #activeInstall: number | null = null;
   #checkRequest: Deferred.Deferred<UpdateCheckOutcome | null, UpdateOperationFailure> | null = null;
+  #staging: { version: string; result: Deferred.Deferred<void, UpdateOperationFailure> } | null = null;
   #downloadInFlight = false;
+  #retryCachesCleared: Deferred.Deferred<void> | null = null;
   #teardownCommitted = false;
   #requestedVersion: string | null = null;
   #rolloutMiss: string | null = null;
@@ -215,6 +231,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     super();
     this.#updater = updater;
     this.#autoDownload = options.autoDownload;
+    this.#earlyAccess = options.earlyAccess ?? false;
     this.#options = {
       ...options,
       platform: options.platform ?? process.platform,
@@ -226,8 +243,10 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
         installing: options.installTimeoutMs ?? DEFAULT_PHASE_TIMEOUTS.installing,
       },
     };
-    if (options.notInstalledVersion)
-      logger.warn(`The last update restart did not install OpenBot ${options.notInstalledVersion}.`);
+    if (options.notInstalledUpdate)
+      logger.warn(
+        `The last update restart did not install OpenBot ${options.notInstalledUpdate.version} (attempt ${options.notInstalledUpdate.attempts}).`,
+      );
     this.#status = {
       phase: options.enabled ? "idle" : "unsupported",
       currentVersion: options.currentVersion,
@@ -262,6 +281,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       this.#updater.isUserWithinRollout = async (info) => {
         const percentage = stagingPercentage(info.stagingPercentage);
         if (percentage !== 0 && info.version === this.#requestedVersion) return true;
+        if (this.#earlyAccess && percentage !== null && percentage > 0) return true;
         const within = await stagedRollout(info);
         if (!within && percentage !== null && percentage > 0) this.#rolloutMiss = info.version;
         return within;
@@ -293,7 +313,8 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     if (this.#options.platform === "darwin" && this.#options.shipItDirectory) {
       this.#fork(pruneShipItLogs(this.#options.shipItDirectory));
     }
-    if (this.#options.updaterCacheDirectory) {
+    if (this.#retriesFailedInstall()) this.#clearRetryCaches();
+    else if (this.#options.updaterCacheDirectory) {
       this.#fork(pruneInstalledUpdate(this.#options.updaterCacheDirectory, this.#options.currentVersion));
     }
 
@@ -308,6 +329,10 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     if (!this.#phaseTimer) this.#armPhaseTimer();
     if (!this.#checksScheduled || !this.#options.enabled || this.#checkTimer) return;
     this.#scheduleCheck(this.#options.initialCheckDelayMs, true);
+  }
+
+  installHandedOff(): boolean {
+    return this.#teardownCommitted;
   }
 
   getStatus(): UpdateStatus {
@@ -344,6 +369,25 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   getAutoDownload(): boolean {
     return this.#autoDownload;
   }
+
+  getEarlyAccess(): boolean {
+    return this.#earlyAccess;
+  }
+
+  followsStagedRollout(): boolean {
+    return this.#options.enabled && this.#updater.isUserWithinRollout !== undefined;
+  }
+
+  readonly setEarlyAccess = Effect.fn("UpdateService.setEarlyAccess")(function* (
+    this: UpdateService,
+    enabled: boolean,
+  ) {
+    if (this.#earlyAccess === enabled) return;
+    this.#earlyAccess = enabled;
+    if (!enabled || this.#managedByHost || !this.#options.enabled) return;
+    if (this.#status.phase !== "up-to-date" || !this.#stagedVersion) return;
+    yield* Effect.forkIn(this.checkForUpdates(), this.#workScope, { startImmediately: true });
+  });
 
   readonly setAutoDownload = Effect.fn("UpdateService.setAutoDownload")(function* (
     this: UpdateService,
@@ -505,6 +549,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       this.#operation = "download";
       this.#setStatus({ phase: "downloading", progress: null, message: null, errorCode: null });
       yield* Effect.gen({ self: this }, function* () {
+        if (this.#retryCachesCleared) yield* Deferred.await(this.#retryCachesCleared);
         const token = yield* this.#ensureCancellationToken();
         if (this.#downloadGeneration !== generation) return;
         if (!token) {
@@ -542,6 +587,88 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     });
   }
 
+  openDownloadPageIfInstallKeepsFailing(): Effect.Effect<boolean> {
+    return Effect.gen({ self: this }, function* () {
+      const { openDownloadPage } = this.#options;
+      if (!openDownloadPage || !this.#installKeepsFailing() || this.#status.phase !== "ready") return false;
+      logger.warn(`OpenBot ${this.#downloadedVersion} did not install again; opening the download page.`);
+      const opened = yield* Effect.result(openDownloadPage());
+      if (Result.isSuccess(opened)) return true;
+      logger.warn("The download page did not open, so OpenBot installs the update again.", toLogValue(opened.failure));
+      return false;
+    });
+  }
+
+  assertUnattendedInstall(): Effect.Effect<void, UpdateOperationFailure> {
+    return Effect.gen({ self: this }, function* () {
+      const bundle = this.#options.platform === "darwin" ? this.#options.appBundlePath : undefined;
+      if (!bundle || this.#managedByHost || (yield* isOnReadOnlyVolume(bundle))) return;
+      if (!(yield* needsAdministratorToReplace(bundle))) return;
+      logger.warn("OpenBot update install refused: replacing the application needs an administrator password.");
+      if (this.#status.phase === "ready") this.#setStatus({ message: NEEDS_ADMINISTRATOR_MESSAGE });
+      return yield* new UpdateOperationFailure({ cause: new Error(NEEDS_ADMINISTRATOR_MESSAGE) });
+    });
+  }
+
+  stageUpdate(): Effect.Effect<void, UpdateOperationFailure> {
+    return Effect.gen({ self: this }, function* () {
+      if (!this.#canInstall() || this.#installStarted)
+        return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.notReady")) });
+      if (this.#managedByHost) return yield* new UpdateOperationFailure({ cause: new Error(MANAGED_HOST_MESSAGE) });
+      const stage = this.#stage().pipe(
+        Effect.mapError(
+          () => new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) }),
+        ),
+      );
+      if (this.#staging?.version === this.#downloadedVersion) return yield* stage;
+      this.#pendingInstallRequests += 1;
+      yield* Effect.gen({ self: this }, function* () {
+        const siblings = yield* this.#siblingInstances();
+        if (siblings.length > 0)
+          return yield* new UpdateOperationFailure({ cause: new Error(this.#siblingSessionMessage(siblings)) });
+        const bundle = this.#options.platform === "darwin" ? this.#options.appBundlePath : undefined;
+        if (bundle && (yield* isOnReadOnlyVolume(bundle))) return;
+        yield* stage;
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            this.#pendingInstallRequests -= 1;
+          }),
+        ),
+      );
+    });
+  }
+
+  #siblingInstances(): Effect.Effect<readonly OpenBotSiblingInstance[], UpdateOperationFailure> {
+    return Effect.suspend(
+      () => this.#options.checkSiblingInstances?.() ?? Effect.succeed<readonly OpenBotSiblingInstance[]>([]),
+    ).pipe(Effect.mapError(({ cause }) => new UpdateOperationFailure({ cause })));
+  }
+
+  #stage(): Effect.Effect<void, UpdateOperationFailure> {
+    return Effect.gen({ self: this }, function* () {
+      const { stageInstall } = this.#options;
+      const version = this.#downloadedVersion;
+      if (!stageInstall || version === null) return;
+      if (this.#staging?.version === version) return yield* Deferred.await(this.#staging.result);
+      const result = Deferred.makeUnsafe<void, UpdateOperationFailure>();
+      const staging = { version, result };
+      this.#staging = staging;
+      return yield* Effect.suspend(stageInstall).pipe(
+        Effect.tapError(({ cause }) =>
+          Effect.sync(() => logUpdateFailure("OpenBot could not stage the update.", cause)),
+        ),
+        Effect.onExit((exit) =>
+          Effect.gen({ self: this }, function* () {
+            yield* Deferred.done(result, exit);
+            if (Exit.isFailure(exit) && this.#staging === staging) this.#staging = null;
+          }),
+        ),
+        Effect.uninterruptible,
+      );
+    });
+  }
+
   #restartFromInstalledCopy(bundle: string): Effect.Effect<boolean> {
     return Effect.gen({ self: this }, function* () {
       const { restartFromInstalledCopy } = this.#options;
@@ -565,10 +692,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   #install(): Effect.Effect<void, UpdateOperationFailure> {
     return Effect.gen({ self: this }, function* () {
       this.#pendingInstallRequests += 1;
-      const siblings = yield* Effect.suspend(
-        () => this.#options.checkSiblingInstances?.() ?? Effect.succeed<readonly OpenBotSiblingInstance[]>([]),
-      ).pipe(
-        Effect.mapError(({ cause }) => new UpdateOperationFailure({ cause })),
+      const siblings = yield* this.#siblingInstances().pipe(
         Effect.ensuring(
           Effect.sync(() => {
             this.#pendingInstallRequests -= 1;
@@ -601,14 +725,16 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       this.#installStarted = true;
       this.#operation = "install";
       this.#setStatus({ phase: "installing", progress: 100, message: null, errorCode: null });
+      const staged = yield* Effect.result(this.#stage());
+      if (Result.isFailure(staged)) {
+        if (this.#installGeneration === generation) this.#reopenInstall();
+        return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) });
+      }
+      if (this.#installGeneration !== generation) return;
+      this.#armPhaseTimer();
       const installed = yield* Effect.result(
         Effect.gen({ self: this }, function* () {
           this.#teardownCommitted = true;
-          yield* updateIO(() => this.#options.beforeInstall());
-          if (this.#installGeneration !== generation) return;
-          if (this.#checkRequest) yield* Deferred.await(this.#checkRequest).pipe(Effect.catch(() => Effect.void));
-          if (this.#installGeneration !== generation) return;
-          this.#installHandedOver = true;
           if (this.#options.platform === "darwin" && this.#options.handoverPath) {
             yield* writeUpdateHandover(this.#options.handoverPath, this.#options.currentVersion, Date.now()).pipe(
               Effect.catch((error) =>
@@ -617,17 +743,23 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
             );
           }
           const { installRecordPath } = this.#options;
-          if (this.#options.platform === "darwin" && installRecordPath && this.#downloadedVersion) {
+          if (recordsInstallAttempts(this.#options.platform) && installRecordPath && this.#downloadedVersion) {
             yield* writeUpdateInstallRecord(
               installRecordPath,
               this.#options.currentVersion,
               this.#downloadedVersion,
+              this.#installAttempt(this.#downloadedVersion),
             ).pipe(
               Effect.catch((error) =>
                 Effect.sync(() => logger.warn("The update install record was not saved.", toLogValue(error))),
               ),
             );
           }
+          yield* updateIO(() => this.#options.beforeInstall({ staged: this.#options.stageInstall !== undefined }));
+          if (this.#installGeneration !== generation) return;
+          if (this.#checkRequest) yield* Deferred.await(this.#checkRequest).pipe(Effect.catch(() => Effect.void));
+          if (this.#installGeneration !== generation) return;
+          this.#installHandedOver = true;
           yield* updateSync(() => this.#updater.quitAndInstall(false, true));
           this.#armPhaseTimer();
         }),
@@ -638,6 +770,68 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
         return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) });
       }
     }).pipe(Effect.uninterruptible);
+  }
+
+  #notInstalledMessage(version: string | null): string | null {
+    const failed = this.#options.notInstalledUpdate;
+    if (!failed || version !== failed.version) return null;
+    return failed.attempts >= MAX_IN_PLACE_INSTALL_ATTEMPTS && this.#options.openDownloadPage
+      ? NOT_INSTALLED_AGAIN_MESSAGE
+      : NOT_INSTALLED_MESSAGE;
+  }
+
+  #installKeepsFailing(): boolean {
+    const failed = this.#options.notInstalledUpdate;
+    return (
+      failed !== null &&
+      failed !== undefined &&
+      failed.version === this.#downloadedVersion &&
+      failed.attempts >= MAX_IN_PLACE_INSTALL_ATTEMPTS
+    );
+  }
+
+  #installAttempt(version: string): number {
+    const failed = this.#options.notInstalledUpdate;
+    return failed?.version === version ? failed.attempts + 1 : 1;
+  }
+
+  #retriesFailedInstall(): boolean {
+    const failed = this.#options.notInstalledUpdate;
+    return (
+      failed !== null && failed !== undefined && !failed.cleaned && failed.attempts < MAX_IN_PLACE_INSTALL_ATTEMPTS
+    );
+  }
+
+  #clearRetryCaches(): void {
+    const cleared = Deferred.makeUnsafe<void>();
+    this.#retryCachesCleared = cleared;
+    const { shipItDirectory, updaterCacheDirectory, notInstalledUpdate, installRecordPath, currentVersion } =
+      this.#options;
+    this.#fork(
+      Effect.gen(function* () {
+        if (updaterCacheDirectory && notInstalledUpdate)
+          yield* discardPendingUpdate(updaterCacheDirectory, notInstalledUpdate.version);
+        if (shipItDirectory) yield* discardShipItUpdate(shipItDirectory);
+        if (installRecordPath && notInstalledUpdate)
+          yield* writeUpdateInstallRecord(
+            installRecordPath,
+            currentVersion,
+            notInstalledUpdate.version,
+            notInstalledUpdate.attempts,
+            true,
+          ).pipe(
+            Effect.catch((error) =>
+              Effect.sync(() => logger.warn("The update install record was not marked as cleaned.", toLogValue(error))),
+            ),
+          );
+      }).pipe(Effect.ensuring(Deferred.succeed(cleared, undefined))),
+    );
+  }
+
+  #reopenInstall(): void {
+    this.#installStarted = false;
+    this.#activeInstall = null;
+    this.#markReady(this.#downloadedVersion);
   }
 
   #siblingSessionMessage(siblings: readonly OpenBotSiblingInstance[]): string {
@@ -737,7 +931,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       phase: "ready",
       availableVersion: version,
       progress: 100,
-      message: version !== null && version === this.#options.notInstalledVersion ? NOT_INSTALLED_MESSAGE : null,
+      message: this.#notInstalledMessage(version),
       errorCode: null,
     });
   }
@@ -808,7 +1002,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       this.#activeDownload = null;
       this.#cancellationToken?.cancel();
       this.#cancellationToken = null;
-      this.#setError("download_failed", sourceText("error.update.downloadStalled"));
+      this.#setError("download_failed", sourceText("error.update.downloadStopped"));
       return;
     }
     if (this.#status.phase === "installing") {
@@ -845,6 +1039,11 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
 const INSTALL_FAILED_MESSAGE = sourceText("error.update.installFailed");
 const MANAGED_HOST_MESSAGE = sourceText("error.update.managedByHost");
 const NOT_INSTALLED_MESSAGE = sourceText("error.update.notInstalled");
+const NOT_INSTALLED_AGAIN_MESSAGE = sourceText("error.update.notInstalledAgain");
+const MAX_IN_PLACE_INSTALL_ATTEMPTS = 2;
+const SHIPIT_STATE_FILE = "ShipItState.plist";
+const SHIPIT_UPDATE_PREFIX = "update.";
+const NEEDS_ADMINISTRATOR_MESSAGE = sourceText("error.update.needsAdministrator");
 const SIBLING_SESSION_MESSAGE = sourceText("error.update.siblingSession");
 const CHECK_STALLED_MESSAGE = sourceText("error.update.checkStalled");
 const CHECK_OFFLINE_MESSAGE = sourceText("error.update.checkOffline");
@@ -903,6 +1102,23 @@ function isOnReadOnlyVolume(bundlePath: string): Effect.Effect<boolean> {
     Effect.catch(({ cause }) =>
       Effect.succeed(typeof cause === "object" && cause !== null && "code" in cause && cause.code === "EROFS"),
     ),
+  );
+}
+
+function needsAdministratorToReplace(bundlePath: string): Effect.Effect<boolean> {
+  return Effect.gen(function* () {
+    const bundle = yield* updateIO(() => realpath(bundlePath)).pipe(Effect.catch(() => Effect.succeed(bundlePath)));
+    return (yield* isWriteDenied(bundle)) || (yield* isWriteDenied(dirname(bundle)));
+  });
+}
+
+function isWriteDenied(path: string): Effect.Effect<boolean> {
+  return updateIO(() => access(path, constants.W_OK)).pipe(
+    Effect.as(false),
+    Effect.catch(({ cause }) => {
+      const code = typeof cause === "object" && cause !== null && "code" in cause ? cause.code : undefined;
+      return Effect.succeed(code === "EACCES" || code === "EPERM");
+    }),
   );
 }
 
@@ -973,14 +1189,37 @@ const decodePendingUpdateInfo = Schema.decodeUnknownEffect(
 );
 
 function pruneInstalledUpdate(directory: string, currentVersion: string): Effect.Effect<void, never> {
+  return removePendingUpdate(directory, (version) => version !== undefined && !isNewerRelease(version, currentVersion));
+}
+
+function discardPendingUpdate(directory: string, failedVersion: string): Effect.Effect<void, never> {
+  return removePendingUpdate(directory, (version) => version === failedVersion);
+}
+
+function removePendingUpdate(
+  directory: string,
+  shouldRemove: (version: string | undefined) => boolean,
+): Effect.Effect<void, never> {
   return Effect.gen(function* () {
     const pending = join(directory, "pending");
     const text = yield* updateIO(() => readFile(join(pending, "update-info.json"), "utf8"));
     const { fileName } = yield* decodePendingUpdateInfo(text);
-    const version = /-(\d+\.\d+\.\d+)-/u.exec(fileName)?.[1];
-    if (version === undefined || isNewerRelease(version, currentVersion)) return;
+    if (!shouldRemove(/-(\d+\.\d+\.\d+)-/u.exec(fileName)?.[1])) return;
     yield* updateIO(() => rm(join(pending, basename(fileName)), { force: true }));
     yield* updateIO(() => rm(join(pending, "update-info.json"), { force: true }));
+  }).pipe(Effect.catch(() => Effect.void));
+}
+
+function discardShipItUpdate(directory: string): Effect.Effect<void, never> {
+  return Effect.gen(function* () {
+    const entries = (yield* updateIO(() => readdir(directory))).filter(
+      (name) => name === SHIPIT_STATE_FILE || name.startsWith(SHIPIT_UPDATE_PREFIX),
+    );
+    yield* Effect.forEach(
+      entries,
+      (entry) => updateIO(() => rm(join(directory, entry), { recursive: true, force: true })),
+      { discard: true },
+    );
   }).pipe(Effect.catch(() => Effect.void));
 }
 

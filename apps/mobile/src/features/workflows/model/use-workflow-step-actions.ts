@@ -28,17 +28,16 @@ export function showWorkflowFailure(error: unknown, title: MobileTextKey) {
   Alert.alert(text.t(title), text.errorMessage(error, text.t("mobile.workflow.alert.tryAgain")));
 }
 
-async function sendWhenConnected(operation: () => Promise<unknown>): Promise<void> {
+async function sendWhenConnected<T>(operation: () => Promise<T>): Promise<T> {
   for (const delay of NOT_SENT_RETRY_DELAYS_MS) {
     try {
-      await operation();
-      return;
+      return await operation();
     } catch (cause) {
       if (!stoppedBeforeSend(cause)) throw cause;
     }
     await new Promise((resolve) => setTimeout(resolve, delay));
   }
-  await operation();
+  return operation();
 }
 
 export function useWorkflowStepActions(serverId: string, workflowId: string) {
@@ -49,13 +48,15 @@ export function useWorkflowStepActions(serverId: string, workflowId: string) {
     showsOnline(current.servers.find((server) => server.id === serverId)),
   );
   const [sending, setSending] = useState(false);
-  const act = async (operation: () => Promise<unknown>, failure: WorkflowStepFailure) => {
+  const act = async <T>(operation: () => Promise<T>, failure: WorkflowStepFailure): Promise<T | undefined> => {
     setSending(true);
     try {
-      await sendWhenConnected(operation);
+      const result = await sendWhenConnected(operation);
       void queryClient.invalidateQueries({ queryKey: queryKeys.workflow(queryScope, serverId, workflowId) });
+      return result;
     } catch (cause) {
       showWorkflowFailure(cause, failure);
+      return undefined;
     } finally {
       setSending(false);
     }
@@ -64,8 +65,10 @@ export function useWorkflowStepActions(serverId: string, workflowId: string) {
     busy: sending || !online,
     decide: (step: WorkflowStep, approved: boolean) =>
       void act(() => decideWorkflowStep({ stepId: step.id, approved }, serverId), "mobile.workflow.run.decideFailed"),
-    retry: (step: WorkflowStep) =>
-      void act(() => retryWorkflowStep(step.id, serverId), "mobile.workflow.run.retryFailed"),
+    retry: (step: WorkflowStep, openRun?: (runId: string) => void) =>
+      void act(() => retryWorkflowStep(step.id, serverId), "mobile.workflow.run.retryFailed").then((retried) => {
+        if (openRun && retried?.runId && retried.runId !== step.runId) openRun(retried.runId);
+      }),
     stop: (step: WorkflowStep) =>
       void act(() => stopWorkflowStep(step.id, serverId), "mobile.workflow.run.stopStepFailed"),
     stopRun: (runId: string) => void act(() => stopWorkflowRun(runId, serverId), "mobile.workflow.run.stopFailed"),

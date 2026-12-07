@@ -31,9 +31,15 @@ interface CachedServer {
   channels: { channels: ChannelSummary[]; pages: ChannelPage[] } | null;
 }
 
+interface WorkspaceCacheWarmIds {
+  conversations?: ReadonlySet<string>;
+  channels?: ReadonlySet<string>;
+}
+
 export interface CachedPages {
   conversations: ConversationPage[];
   channelPages: ChannelPage[];
+  warmed?: { conversations: string[]; channels: string[] } | null;
 }
 
 interface CachedWorkspace {
@@ -49,7 +55,7 @@ interface CachedWorkspace {
 
 export interface WorkspaceCache {
   read(serverId: string): Promise<CachedWorkspace | null>;
-  write(serverId: string, value: CachedServer): Promise<boolean>;
+  write(serverId: string, value: CachedServer, warmed?: WorkspaceCacheWarmIds): Promise<boolean>;
   remove(serverId: string): Promise<void>;
   retain(serverIds: readonly string[]): Promise<void>;
   readHosts(): Promise<RemoteTeamHost[] | null>;
@@ -135,6 +141,13 @@ function decodeCachedChannels(value: unknown): CachedServer["channels"] {
   }
 }
 
+function decodeCachedWarmed(value: unknown): CachedPages["warmed"] {
+  if (!isDynamicRecord(value)) return null;
+  const conversations = Array.isArray(value.conversations) ? value.conversations.filter(isString) : [];
+  const channels = Array.isArray(value.channels) ? value.channels.filter(isString) : [];
+  return { conversations, channels };
+}
+
 function decodeCachedChannelSummaries(value: unknown): ChannelSummary[] | null {
   if (value === null) return null;
   try {
@@ -199,6 +212,7 @@ function pagesDecoder(pagesId: string) {
     return {
       conversations: value.conversations.map(decodeConversationPage),
       channelPages: value.channelPages.map(decodeChannelPage),
+      warmed: decodeCachedWarmed(value.warmed),
     };
   };
 }
@@ -333,7 +347,7 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
         const key = await cacheKey();
         if (key) await seal(null, undefined, key, asciiJson({ format: FORMAT, hosts }));
       }),
-    write: (serverId, value) =>
+    write: (serverId, value, warmed) =>
       inOrder(serverId, async () => {
         const key = await cacheKey();
         if (!key) return false;
@@ -356,24 +370,41 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
         let length = head.length;
         const conversations: string[] = [];
         const channelPages: string[] = [];
+        const keptWarmedConversations: string[] = [];
+        const keptWarmedChannels: string[] = [];
         const pages = [
           ...value.conversations.map((page) => {
             const messages = page.messages.filter(({ itemType }) => itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE);
-            return { page: { ...page, messages }, at: messages.at(-1)?.createdAt ?? "", kept: conversations };
+            return {
+              page: { ...page, messages },
+              at: messages.at(-1)?.createdAt ?? "",
+              warmed: warmed?.conversations?.has(page.agentId) ?? false,
+              id: page.agentId,
+              kept: conversations,
+              keptWarmed: keptWarmedConversations,
+            };
           }),
           ...(value.channels?.pages ?? []).map((page) => ({
             page,
             at: page.messages.at(-1)?.message.createdAt ?? "",
+            warmed: warmed?.channels?.has(page.channel.id) ?? false,
+            id: page.channel.id,
             kept: channelPages,
+            keptWarmed: keptWarmedChannels,
           })),
-        ].sort((a, b) => b.at.localeCompare(a.at));
-        for (const { page, kept } of pages) {
+        ].sort((a, b) => Number(a.warmed) - Number(b.warmed) || b.at.localeCompare(a.at));
+        for (const { page, kept, warmed: isWarmed, id, keptWarmed } of pages) {
           const json = asciiJson(page);
           length += json.length + 1;
           if (length > MAX_JSON_LENGTH) break;
           kept.push(json);
+          if (isWarmed) keptWarmed.push(id);
         }
-        const pagesJson = `{"format":${SPLIT_FORMAT},"pagesId":${asciiJson(pagesId)},"conversations":[${conversations.join(",")}],"channelPages":[${channelPages.join(",")}]}`;
+        const warmedField =
+          keptWarmedConversations.length || keptWarmedChannels.length
+            ? `,"warmed":${asciiJson({ conversations: keptWarmedConversations, channels: keptWarmedChannels })}`
+            : "";
+        const pagesJson = `{"format":${SPLIT_FORMAT},"pagesId":${asciiJson(pagesId)},"conversations":[${conversations.join(",")}],"channelPages":[${channelPages.join(",")}]${warmedField}}`;
         await seal(serverId, PAGES_PART, key, pagesJson);
         await seal(serverId, WORKSPACE_PART, key, head);
         await deleteFiles(serverId);

@@ -39,6 +39,10 @@ export function grokHomeDirectory(env: NodeJS.ProcessEnv = process.env, home = h
   return env.GROK_HOME?.trim() || join(home, ".grok");
 }
 
+export function grokSignInFile(env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
+  return join(grokHomeDirectory(env, home), "auth.json");
+}
+
 export function grokStatePaths(env: NodeJS.ProcessEnv = process.env, home = homedir()): ProviderStatePaths {
   const grokHome = grokHomeDirectory(env, home);
   return {
@@ -524,7 +528,7 @@ function seatbeltProfile(
   const files = unique(contents.flatMap(realPaths)).map((path) => `(literal ${sbplString(path)})`);
   const locks = unique(lockFolders.flatMap(realPaths)).map((path) => `(literal ${sbplString(path)})`);
   const lockFiles = unique(lockFilesIn.flatMap(realPaths)).flatMap((folder) => [
-    `(regex ${sbplString(`^${regexText(folder)}/(.+/)?\\.[A-Za-z0-9_-]+\\.lock$`)})`,
+    `(regex ${sbplString(`^${regexText(folder)}/(.+/)?\\.(-|[A-Za-z0-9_])+\\.lock$`)})`,
     `(regex ${sbplString(`^${regexText(folder)}/(.+/)?\\.leases(/[^/]+)?$`)})`,
   ]);
   const names = inProjects?.names.map(regexText).join("|");
