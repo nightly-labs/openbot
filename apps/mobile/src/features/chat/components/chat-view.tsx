@@ -741,12 +741,12 @@ export function ChatView({
   const voiceMissing = !speechNative;
   const composerDictation = useComposerDictationWithSettings(dictation);
   const composerAction = useComposerRequest((state) => state.action);
-  const { takePhoto, choosePhotos } = attachments;
+  const { openCamera, choosePhotos } = attachments;
   useEffect(() => {
     if (!isFocused || !writable || !rowsShown || !composerAction) return;
     if (composerAction.action === "dictate" && !(serverOnline && composerDictation.available)) return;
     const action = takeComposerAction({ kind: target.kind, serverId: target.serverId, id: target.id });
-    if (action === "camera") void takePhoto();
+    if (action === "camera") openCamera();
     else if (action === "photos") void choosePhotos();
     else if (action === "dictate") composerDictation.start();
   }, [
@@ -756,7 +756,7 @@ export function ChatView({
     serverOnline,
     composerAction,
     composerDictation,
-    takePhoto,
+    openCamera,
     choosePhotos,
     target.kind,
     target.serverId,
