@@ -126,6 +126,8 @@ export const messages = {
   "composer.send.voice": "Enviar mensagem de voz",
   "composer.send.message": "Enviar mensagem",
   "composer.send.answer": "Enviar resposta",
+  "composer.send.nextQuestion": "Próxima pergunta",
+  "composer.send.answers": "Enviar respostas",
   "composer.send.stop": "Parar agente",
   "composer.send.hint.enter": "Enviar (Enter). Shift+Enter adiciona uma nova linha.",
   "composer.send.hint.modEnterMac": "Enviar (⌘Enter). Enter adiciona uma nova linha.",
@@ -152,6 +154,14 @@ export const messages = {
   "composer.voice.prepareFailed": "Não foi possível preparar o modelo de voz. Tente novamente.",
   "composer.voice.noSpeechRecorded": "Nenhuma fala foi gravada.",
   "composer.voice.noSpeechDetected": "Nenhuma fala foi detectada.",
+  "composer.voice.silentMicrophone": "O microfone “{microphone}” não enviou som.",
+  "composer.voice.silentMicrophoneUnnamed": "O microfone não enviou som.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Abra Ajustes do Sistema → Som e escolha seu microfone em Entrada. Confira também se o microfone está permitido em Ajustes do Sistema → Privacidade e Segurança → Microfone.",
+  "composer.voice.silentMicrophoneHelp.windows":
+    "Abra Configurações → Sistema → Som e escolha seu microfone em Entrada.",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Abra as configurações de som do computador e escolha seu microfone como dispositivo de entrada.",
   "composer.voice.readFailed": "Não foi possível ler a resposta em voz alta.",
   "composer.voice.languageUnsupported":
     "Não foi possível ler a resposta em voz alta. Este idioma ainda não está disponível.",

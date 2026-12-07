@@ -26,6 +26,7 @@ import { MobileSessionProvider, useMobileSession } from "@/features/auth/context
 import { backgroundRefreshNative } from "@/features/background-refresh/background-refresh-native";
 import { installCarPlay, onCarPlayConnected, resetCarPlay } from "@/features/car-play/car-play-native";
 import { signedOutCarSnapshot } from "@/features/car-play/model/car-snapshot";
+import { loadCameraPreferences } from "@/features/chat/model/camera-preferences";
 import { loadOnboardingProgress } from "@/features/onboarding/model/onboarding-progress";
 import { resetNotificationAvatars } from "@/features/push-notifications/notification-avatars";
 import { installNotificationHandler } from "@/features/push-notifications/use-notification-taps";
@@ -33,7 +34,6 @@ import { installQuickActions, resetQuickActions } from "@/features/quick-actions
 import { ThemeSweep } from "@/features/settings/components/theme-sweep";
 import { loadAppLanguage } from "@/features/settings/model/app-language";
 import { loadAppearance, useAppearance } from "@/features/settings/model/appearance";
-import { loadFullScreenCameraPreference } from "@/features/settings/model/camera-mode";
 import { loadChatBackdrop } from "@/features/settings/model/chat-backdrop";
 import { loadChatBackground } from "@/features/settings/model/chat-background";
 import { loadChatDetailPreferences } from "@/features/settings/model/chat-details";
@@ -267,7 +267,7 @@ export default function RootLayout() {
       void loadHapticsPreference().catch(() => undefined);
       void loadLargeFilePreference().catch(() => undefined);
       void loadPhotoQualityPreference().catch(() => undefined);
-      void loadFullScreenCameraPreference().catch(() => undefined);
+      void loadCameraPreferences().catch(() => undefined);
       void loadChatSwipePreference().catch(() => undefined);
       void loadChatPullPreference().catch(() => undefined);
       void loadLiveActivitiesPreference().catch(() => undefined);

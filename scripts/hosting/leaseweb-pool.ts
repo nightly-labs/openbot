@@ -17,6 +17,7 @@ import { z } from "zod";
 import { cloudflareAccessHeaders } from "../cloudflare-access-headers";
 import {
   CONTABO_LOCATION_OF_REGION,
+  CONTABO_OWNER_NAME,
   CONTABO_PERIOD_MONTHS,
   CONTABO_POOL_NAME,
   CONTABO_PRODUCT_OF_PLAN,
@@ -26,6 +27,7 @@ import {
   type ContaboInstance,
   contaboAddress,
   contaboCredentials,
+  contaboDisplayName,
   contaboPoolName,
 } from "./contabo-api";
 import {
@@ -61,6 +63,8 @@ const isOwnerReference = (reference: string) => {
   const [email, server, ...rest] = reference.split(" ");
   return rest.length === 0 && EMAIL_PATTERN.test((email ?? "").toLowerCase()) && /^[0-9a-f]{8}$/u.test(server ?? "");
 };
+const isMachineOwnerReference = (host: string, reference: string) =>
+  isOwnerReference(reference) || (host.startsWith("contabo:") && CONTABO_OWNER_NAME.test(reference));
 const IMAGE = "UBUNTU_26_04_64BIT";
 const OPERATOR_KEYS_HOST_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9.-]*$/u;
 const OPERATOR_KEY_PATTERN =
@@ -691,7 +695,10 @@ class Pool {
     if (this.#testMachine(machine.reference)) return;
     if (machine.provider === "contabo") {
       if (reference === POOL_REFERENCE && CONTABO_POOL_NAME.test(machine.reference ?? "")) return;
-      await this.#contaboApi().setDisplayName(machine.id, reference === POOL_REFERENCE ? contaboPoolName() : reference);
+      await this.#contaboApi().setDisplayName(
+        machine.id,
+        reference === POOL_REFERENCE ? contaboPoolName() : contaboDisplayName(reference),
+      );
       return;
     }
     const response = await this.#leaseweb(machine.key, `/${machine.id}`, {
@@ -1046,7 +1053,7 @@ class Pool {
       ) {
         continue;
       }
-      if (reference !== LEGACY_POOL_REFERENCE && !isOwnerReference(reference)) {
+      if (reference !== LEGACY_POOL_REFERENCE && !isMachineOwnerReference(id, reference)) {
         logger.warn(`Free ${id} has a reference that is not of the pool. Examine it by hand.`);
         continue;
       }

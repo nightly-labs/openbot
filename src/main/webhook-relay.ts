@@ -12,22 +12,27 @@ interface WebhookRelayAccount {
   issueRemoteHostTicket(hostId: string): Effect.Effect<{ signalUrl: string }, CentralAuthOperationError>;
 }
 
+type WebhookHostRegistration = "registered" | "removed" | "unchanged";
+
 export interface WebhookRelayOptions {
   account: WebhookRelayAccount;
   ingress: SignalIngress;
   hostId(): string | null;
-  ensureHost(): Effect.Effect<void>;
+  ensureHost(replaceCredential: boolean): Effect.Effect<WebhookHostRegistration>;
+  connectAgain(): Effect.Effect<void, { readonly cause: unknown }>;
 }
 
-function isRouteConflict(failure: CentralAuthOperationError): boolean {
+function hasAuthCode(failure: CentralAuthOperationError, code: string): boolean {
   const { cause } = failure;
-  return cause instanceof Error && "code" in cause && cause.code === "webhook_route_conflict";
+  return cause instanceof Error && "code" in cause && cause.code === code;
 }
 
 export class WebhookRelay implements HostWebhookRelay {
   readonly #options: WebhookRelayOptions;
   #release: (() => void) | null = null;
   #publicOrigin: { hostId: string; url: string } | null = null;
+  #removed = false;
+  #credentialReplaced = false;
 
   constructor(options: WebhookRelayOptions) {
     this.#options = options;
@@ -37,8 +42,33 @@ export class WebhookRelay implements HostWebhookRelay {
     return this.#options.ingress.webhookReady();
   }
 
+  removed(): boolean {
+    return this.#removed && !this.connected();
+  }
+
   ensureHost(): Effect.Effect<void> {
-    return this.#options.ensureHost();
+    return this.#ensureHost(false);
+  }
+
+  connectAgain(): Effect.Effect<void, { readonly cause: unknown }> {
+    return this.#options.connectAgain().pipe(
+      Effect.tap(() =>
+        Effect.sync(() => {
+          this.#credentialReplaced = false;
+          this.refresh();
+        }),
+      ),
+    );
+  }
+
+  #ensureHost(replaceCredential: boolean): Effect.Effect<void> {
+    return this.#options.ensureHost(replaceCredential).pipe(
+      Effect.flatMap((registration) =>
+        Effect.sync(() => {
+          if (registration !== "unchanged") this.#removed = registration === "removed";
+        }),
+      ),
+    );
   }
 
   setEnabled(enabled: boolean): void {
@@ -50,6 +80,8 @@ export class WebhookRelay implements HostWebhookRelay {
   }
 
   setAccountActive(active: boolean): void {
+    this.#removed = false;
+    this.#credentialReplaced = false;
     if (this.#release) this.#options.ingress.reconnect();
     if (!active) this.setEnabled(false);
   }
@@ -65,9 +97,21 @@ export class WebhookRelay implements HostWebhookRelay {
 
   readonly registerRoute = Effect.fn("WebhookRelay.registerRoute")(function* (this: WebhookRelay, routeId: string) {
     const hostId = yield* this.#host();
-    yield* this.#options.account
-      .registerWebhookRoute(hostId, routeId)
-      .pipe(Effect.mapError((failure) => (isRouteConflict(failure) ? new WebhookRouteConflict() : failure)));
+    const register = this.#options.account.registerWebhookRoute(hostId, routeId);
+    yield* register.pipe(
+      Effect.catch((failure) => {
+        if (!hasAuthCode(failure, "host_unauthorized") || this.#removed || this.#credentialReplaced)
+          return Effect.fail(failure);
+        return Effect.sync(() => {
+          this.#credentialReplaced = true;
+        }).pipe(Effect.andThen(this.#ensureHost(true)), Effect.andThen(register));
+      }),
+      Effect.mapError((failure) =>
+        hasAuthCode(failure, "webhook_route_conflict") ? new WebhookRouteConflict() : failure,
+      ),
+    );
+    this.#removed = false;
+    this.#credentialReplaced = false;
     if (this.#publicOrigin?.hostId !== hostId) {
       const ticket = yield* this.#options.account.issueRemoteHostTicket(hostId);
       const url = new URL(ticket.signalUrl);

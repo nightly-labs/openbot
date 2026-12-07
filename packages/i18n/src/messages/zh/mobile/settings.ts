@@ -347,9 +347,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "以原始画质发送照片",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "关闭时，应用会发送每张照片的较小副本，长边最多 2048 像素，在慢速连接上更快送达。打开后发送原始照片。",
-  "mobile.settings.conversations.fullScreenCamera": "使用全屏相机",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "开启后，“相机”会打开系统相机，可使用变焦和所有镜头。关闭后，会在聊天中打开一个小相机。",
   "mobile.settings.profile.nameUnsafe": "请去掉名称中的换行和控制字符。",
   "mobile.settings.profile.nameLength": "显示名称请使用 3–20 个字符。",
   "mobile.settings.profile.saveFailed": "无法保存更改，请重试。",
@@ -553,7 +550,7 @@ export const messages = {
     "在与智能体的语音对话中，GPT Live Voice 代替这部手机聆听和说话。它使用运行服务器的电脑上的 Codex（ChatGPT）登录。你的声音在这部手机和 OpenAI 之间传输，由 OpenAI 说出智能体的回复。需要支持它的服务器；其他服务器使用这部手机的语音。",
   "mobile.settings.voice.gptLive.automatic": "自动",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI 会在你的下一次语音对话中使用此声音。选择“自动”时由 OpenAI 选择声音。",
+    "OpenAI 会在你的下一次语音对话中使用此声音。选择“自动”时由 OpenAI 选择声音。在“语音对话”中有自己声音的智能体会使用该声音。",
   "mobile.settings.voice.gptLive.serversTitle": "服务器",
   "mobile.settings.voice.gptLive.serversFooter":
     "点按需要登录的服务器，即可将 Codex 连接到 ChatGPT 账户。只有所有者或管理员能看到服务器的登录状态。",

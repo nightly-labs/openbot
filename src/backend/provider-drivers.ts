@@ -90,6 +90,7 @@ import {
 import { isMissingFileError } from "./file-errors";
 import { GrokAgentClient } from "./grok-client";
 import { hermesSettingsEnvironment } from "./hermes-settings";
+import { carryKimiSignIn, kimiCodeCarriedSessionId } from "./kimi-code-carry-over";
 import { isPythonKimiCli, kimiPythonLoginEnv, kimiPythonSavedRegionEnv, type SignInRegion } from "./kimi-region";
 import { kimiSavedSignInCheck, kimiSavedSignInVersion } from "./kimi-sign-in-check";
 import { readKimiUsage } from "./kimi-usage";
@@ -163,7 +164,12 @@ import {
   type SpawnTarget,
 } from "./process-confinement";
 import type { ProcessLaunch } from "./process-launch";
-import { type AccountReadResult, isCodexLoginType, type ModelListResponse } from "./protocol";
+import {
+  type AccountRateLimitsReadResult,
+  type AccountReadResult,
+  isCodexLoginType,
+  type ModelListResponse,
+} from "./protocol";
 import { checkAnthropicApiKey, checkGeminiApiKey } from "./provider-api-key-checks";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
 
@@ -217,6 +223,11 @@ export interface ProviderHomeAccountSupport {
   };
   supports?(cli: AgentCliInfo): boolean;
   readonly usageLeavesSession?: boolean;
+  readonly readIdleUsage?: (
+    cli: AgentCliInfo,
+    context: ProviderClientContext,
+    model: string | null,
+  ) => Effect.Effect<AccountRateLimitsReadResult, ProviderClientOperationError>;
   readonly readOwnEmail?: () => Effect.Effect<string | null>;
 }
 
@@ -297,6 +308,21 @@ function antigravityTokenFile(context: ProviderClientContext): string {
 
 function antigravityUsesSavedKey(context: ProviderClientContext): boolean {
   return Boolean(context.apiKey("antigravity")) && !context.accountEnvironment;
+}
+
+function readAntigravityPlanUsage(
+  cli: AgentCliInfo,
+  context: ProviderClientContext,
+  model: string | null,
+): Effect.Effect<AccountRateLimitsReadResult, ProviderClientOperationError> {
+  if (antigravityUsesSavedKey(context)) return Effect.succeed({ rateLimits: null, rateLimitsByLimitId: null });
+  return readAntigravityUsage({
+    executable: cli.executable,
+    version: cli.version,
+    appDataDir: antigravityAppDataDir({ ...process.env, ...context.accountEnvironment }),
+    model,
+    providerVariables: context.providerEnvironment?.("antigravity") ?? {},
+  }).pipe(Effect.mapError((failure) => providerFailure(failure.cause)));
 }
 
 function antigravityKeyOptions(context: ProviderClientContext, agentEnvironment: boolean) {
@@ -466,8 +492,10 @@ function kimiProcessEnv(
   cli: AgentCliInfo,
   agentEnvironment: Readonly<Record<string, string>> | undefined,
 ): Record<string, string> {
-  const region = isPythonKimiCli(cli) ? kimiPythonSavedRegionEnv({ ...process.env, ...agentEnvironment }) : {};
-  return { ...region, ...agentEnvironment };
+  if (isPythonKimiCli(cli))
+    return { ...kimiPythonSavedRegionEnv({ ...process.env, ...agentEnvironment }), ...agentEnvironment };
+  carryKimiSignIn({ ...process.env, ...agentEnvironment });
+  return { ...agentEnvironment };
 }
 
 function confineWithState(
@@ -600,6 +628,7 @@ interface ProviderModelCatalog {
   readonly slowList?: true;
   readonly hiddenWhenSignedOut?: true;
   readonly ownOrder?: true;
+  readonly thinkingVariantFirst?: true;
   readonly partialListAtStart?: true;
   readonly relistAfterStart?: true;
   readonly relistWhileRunning?: true;
@@ -728,6 +757,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     id: "pi",
     signIn: { kind: "terminal", timeoutMs: CLI_LOGIN_TIMEOUT_MS },
     signInFiles: () => ["auth.json", "models.json"].map((name) => join(piAgentDirectory(), name)),
+    catalog: { relistWhileRunning: true },
     resolveCli: resolvePiCli,
     createClient: (cli, timeout, context, confinement) => piClient("pi", cli, timeout, context, confinement),
     createProfileClient: (cli, timeout, context) => piProfileClient("pi", cli, timeout, context),
@@ -976,6 +1006,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       hiddenWhenSignedOut: true,
       partialListAtStart: true,
       relistAfterStart: true,
+      relistWhileRunning: true,
       modelFields: steeringFields,
       fallback: modelsAfterOpenCodeDiscoveryFailure,
     },
@@ -1101,6 +1132,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       keyAccount: { variable: "GEMINI_API_KEY", checkKey: checkGeminiApiKey },
       supports: (cli) => antigravityTakesStateFolders(cli.version),
       usageLeavesSession: true,
+      readIdleUsage: readAntigravityPlanUsage,
       readOwnEmail: () => readAntigravityEmail(join(antigravityAppDataDir(process.env), ANTIGRAVITY_TOKEN_FILE)),
     },
     signOut: {
@@ -1109,7 +1141,13 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       timeoutMs: 30_000,
       acpLogout: true,
     },
-    catalog: { slowList: true, ownOrder: true, relistWhileRunning: true },
+    catalog: {
+      slowList: true,
+      ownOrder: true,
+      relistWhileRunning: true,
+      partialListAtStart: true,
+      relistAfterStart: true,
+    },
     resolveCli: resolveAntigravityCli,
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
@@ -1136,16 +1174,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           antigravityUsesSavedKey(context)
             ? Effect.succeed({ email: null })
             : readAntigravityEmail(antigravityTokenFile(context)).pipe(Effect.map((email) => ({ email }))),
-        readRateLimits: (_connection, model) =>
-          antigravityUsesSavedKey(context)
-            ? Effect.succeed({ rateLimits: null, rateLimitsByLimitId: null })
-            : readAntigravityUsage({
-                executable: cli.executable,
-                version: cli.version,
-                appDataDir: antigravityAppDataDir({ ...process.env, ...context.accountEnvironment }),
-                model,
-                providerVariables: context.providerEnvironment?.("antigravity") ?? {},
-              }).pipe(Effect.mapError((failure) => providerFailure(failure.cause))),
+        readRateLimits: (_connection, model) => readAntigravityPlanUsage(cli, context, model),
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {
@@ -1296,6 +1325,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       },
     },
     signOut: { argv: ["logout"], env: () => ({ ...KIMI_ENV }), timeoutMs: 30_000 },
+    catalog: { thinkingVariantFirst: true },
     resolveCli: resolveKimiCli,
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
@@ -1330,7 +1360,13 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           ),
         ...(isPythonKimiCli(cli)
           ? { savedSignInCheck: kimiSavedSignInCheck(() => ({ ...process.env, ...context.agentEnvironment?.() })) }
-          : {}),
+          : {
+              carriedSessionId: kimiCodeCarriedSessionId(cli, () => ({
+                ...process.env,
+                ...context.agentEnvironment?.(),
+                ...KIMI_ENV,
+              })),
+            }),
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {

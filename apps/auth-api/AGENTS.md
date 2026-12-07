@@ -71,7 +71,7 @@ and to its clients. Decided by the developer on 2026-11-29.
 
 ### Objects Worker
 
-`AccountLive`, `HostState` and `ApnsProviderToken` run in a separate small Worker,
+`AccountLive`, `HostState`, `ApnsProviderToken`, `TruthCounterSink` and `HostCopySink` run in a separate small Worker,
 `<main Worker name>-objects` (`openbot-auth-api-objects`, `openbot-auth-api-test-objects`). Its
 entry is `src/objects-entry.ts`. `scripts/auth-api-objects-worker.ts` makes its config from the
 built main config, and the main Worker binds the objects with `script_name`. Measured on
@@ -110,6 +110,11 @@ starts in about 50 ms. A deploy of the main Worker does not close the live socke
 - **Vars.** Deploys use `wrangler deploy --keep-vars`, so a var that you remove from `wrangler.jsonc`
   stays on the live Worker. To retire a var, set it to `""` and merge, or remove it in the Worker
   settings.
+- **Text bindings.** Cloudflare refuses a deploy with more than 128 text bindings (vars and
+  secrets, code 10055). `scripts/auth-api-text-bindings.ts` runs in `api:build:check` and counts the
+  production vars plus the live secrets. Before you add a production var, find a var that has the
+  same effect when it is unset. A var removed from `wrangler.jsonc` still counts until it is deleted
+  from the live Worker. Change `LIVE_SECRET_BINDINGS` when a secret is added or deleted.
 - **Logs.** Workers Logs are off (`observability.enabled: false`). Use `wrangler tail` and the GraphQL
   analytics: `workersInvocationsAdaptive` by `httpResponseStatus` and `scriptVersion`,
   `d1AnalyticsAdaptiveGroups` by `databaseRole`, and `d1QueriesAdaptiveGroups` by query. Tail

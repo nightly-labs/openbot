@@ -568,6 +568,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSanJose2": "ซานโฮเซ 2",
   "mobile.server.settings.signalHomePlaceSydney": "ซิดนีย์",
   "mobile.server.settings.signalHomePlaceSingapore": "สิงคโปร์",
+  "mobile.server.settings.signalHomePlaceTokyo": "โตเกียว",
   "mobile.server.settings.voiceModelDescription": "เอเจนต์บนเซิร์ฟเวอร์นี้ใช้โมเดลนี้ถอดเสียงจากวิดีโอที่ไม่มีคำบรรยาย",
   "mobile.server.settings.voiceModelLoading": "กำลังโหลดการรู้จำเสียงพูด…",
   "mobile.server.settings.voiceModelLoadFailed": "ไม่สามารถโหลดโมเดลรู้จำเสียงพูดของเซิร์ฟเวอร์ได้",
@@ -1202,6 +1203,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.makeReadOnly": "ตั้งเป็นอ่านอย่างเดียว",
   "mobile.server.connectors.whatsapp.allowWork": "ให้มอบงานได้",
   "mobile.server.connectors.whatsapp.readOnlyDetail": "อ่านอย่างเดียว: เอเจนต์อ่านแชทนี้ได้ และ OpenBot จะไม่เขียนในแชทนี้เลย",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · ทุกข้อความ",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "ตอบทุกข้อความ",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "ตอบเฉพาะเมื่อถูกกล่าวถึง",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "ทุกข้อความ: เอเจนต์อ่านทุกข้อความในกลุ่มนี้ และตอบเฉพาะเมื่อข้อความนั้นถึงเอเจนต์",
   "mobile.server.connectors.whatsapp.addContact": "เพิ่มรายชื่อติดต่อ",
   "mobile.server.connectors.whatsapp.addGroup": "เพิ่มกลุ่ม",
   "mobile.server.connectors.whatsapp.contactTitle": "เพิ่มรายชื่อติดต่อ",
@@ -1251,6 +1257,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot จะเปิดหน้าลงชื่อเข้าใช้ของผู้ให้บริการบนโทรศัพท์นี้ หากต้องคัดลอกบางอย่างกลับมา OpenBot จะแสดงขั้นตอนก่อน",
   "mobile.server.providers.connectOnComputer": "เชื่อมต่อผู้ให้บริการนี้ใน OpenBot บนคอมพิวเตอร์",
+  "mobile.server.providers.turnOnOnComputer": "เปิดผู้ให้บริการนี้ใน OpenBot บนคอมพิวเตอร์",
   "mobile.server.providers.signInTo": "ลงชื่อเข้าใช้ {name}",
   "mobile.server.providers.starting": "กำลังเริ่มการลงชื่อเข้าใช้บนเซิร์ฟเวอร์…",
   "mobile.server.providers.openPage": "เปิดหน้าลงชื่อเข้าใช้",
@@ -1319,6 +1326,7 @@ export const messages = {
   "mobile.server.providers.status.ready": "ติดตั้งแล้ว",
   "mobile.server.providers.status.notInstalled": "ยังไม่ได้ติดตั้ง",
   "mobile.server.providers.status.checking": "กำลังตรวจสอบ",
+  "mobile.server.providers.status.off": "ปิดอยู่",
   "mobile.server.providers.accounts": "บัญชี",
   "mobile.server.providers.accountsHint":
     "เอเจนต์แต่ละตัวใช้หนึ่งบัญชี เลือกบัญชีในการตั้งค่าของเอเจนต์ บัญชีใหม่จะลงชื่อเข้าใช้ในหน้าของบัญชีนั้นบนโทรศัพท์นี้",
@@ -1386,12 +1394,15 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "ไม่สามารถโหลดเวลาแคชพรอมต์ของเซิร์ฟเวอร์นี้ได้",
   "mobile.server.providers.cacheExpiryCompaction": "บีบอัดก่อนแคชหมดอายุ",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "เมื่อแชทที่มีบริบท 200K โทเค็นขึ้นไปว่างอยู่โดยใช้แคช 1 ชั่วโมง เอเจนต์จะบีบอัดบริบทก่อนแคชหมดอายุ ข้อความถัดไปจึงไม่ต้องอ่านบริบททั้งหมดใหม่โดยไม่มีแคช",
+    "เมื่อแชทที่มีบริบท 100K โทเค็นขึ้นไปว่างอยู่โดยใช้แคช 1 ชั่วโมง เอเจนต์จะบีบอัดบริบทก่อนแคชหมดอายุ ข้อความถัดไปจึงไม่ต้องอ่านบริบททั้งหมดใหม่โดยไม่มีแคช",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "ไม่สามารถโหลดการตั้งค่าการบีบอัดของเซิร์ฟเวอร์นี้ได้",
   "mobile.server.providers.compactWindow": "บีบอัดแชทที่",
   "mobile.server.providers.compactWindowHint":
     "Claude Code จะสรุปรอบเก่าของแชทเมื่อแชทถึงขนาดนี้ ค่าต่ำทำให้รอบเร็วและประหยัด ค่าสูงเก็บรายละเอียดได้มากกว่า โมเดลที่มีหน้าต่างเล็กกว่าจะบีบอัดตามขีดจำกัดของตัวเอง",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "OpenBot จะสรุปรอบเก่าของแชทเมื่อแชทถึงขนาดนี้ ค่าต่ำทำให้รอบเร็วและประหยัด ค่าสูงเก็บรายละเอียดได้มากกว่า โมเดลที่มีหน้าต่างเล็กกว่าจะบีบอัดตามขีดจำกัดของตัวเอง",
   "mobile.server.providers.compactWindowDefault": "ค่าเริ่มต้นของ Claude Code",
+  "mobile.server.providers.compactWindowModelLimit": "ขีดจำกัดของโมเดล",
   "mobile.server.providers.compactWindowTokens": "{size} โทเค็น",
   "mobile.server.providers.compactWindowLoadFailed": "ไม่สามารถโหลดขนาดการบีบอัดของเซิร์ฟเวอร์นี้ได้",
   "mobile.server.environment.row": "ตัวแปร",
@@ -1441,6 +1452,8 @@ export const messages = {
   "mobile.server.providers.codexKeyAlternative": "หรือเข้าสู่ระบบด้วยคีย์ API ของ OpenAI โดย OpenAI จะเรียกเก็บแต่ละคำขอจากคีย์",
   "mobile.server.providers.museKeyInUse": "Muse ใช้คีย์นี้ ไม่ใช่การลงชื่อเข้าใช้ของคุณ หากต้องการใช้การลงชื่อเข้าใช้ ให้นำคีย์ออก",
   "mobile.server.providers.sectionUse": "การใช้งาน",
+  "mobile.server.providers.useProvider": "ใช้ {name}",
+  "mobile.server.providers.turnOnToUse": "เปิด {name} เพื่อใช้งาน",
   "mobile.server.providers.unused": "ไม่มีเอเจนต์ที่ใช้",
   "mobile.server.providers.usedByCount": { other: "{count} เอเจนต์ใช้อยู่" },
   "mobile.server.providers.defaultForNew": "ค่าเริ่มต้นสำหรับเอเจนต์ใหม่",

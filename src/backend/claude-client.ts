@@ -59,6 +59,7 @@ import {
   PLAN_UPDATED_METHOD,
   type PlanUpdateStep,
   startClaudePlanTurn,
+  UNTRACKED_CLAUDE_PLAN,
 } from "./agent/plan-updates";
 import {
   isBalanceDiagnostic,
@@ -2927,7 +2928,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         turn.toolCalls.set(toolCall.id, { name, input: completedToolInput(toolCall.input) });
         this.#emitToolCall(runtime, toolCall.id, name, false, toolCall.input);
         const plan = foldClaudePlanCall(runtime.plan, toolCall);
-        if (plan) this.#emitPlan(runtime, plan);
+        if (plan === UNTRACKED_CLAUDE_PLAN) this.#emitUntrackedPlan(runtime);
+        else if (plan) this.#emitPlan(runtime, plan);
         this.#emitSubagents(
           runtime,
           foldClaudeSubagentCall(runtime.subagents, turn.id, toolCall, new Date().toISOString()),
@@ -3240,6 +3242,15 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     });
   }
 
+  #emitUntrackedPlan(runtime: ThreadRuntime): void {
+    const turn = runtime.activeTurn;
+    if (!turn) return;
+    this.emit("notification", {
+      method: PLAN_UPDATED_METHOD,
+      params: { threadId: runtime.id, turnId: turn.id, untracked: true },
+    });
+  }
+
   #streamThinkingBlock(runtime: ThreadRuntime, index: unknown, starts: boolean): string {
     const stream = runtime.streamMessage;
     const position = typeof index === "number" ? index : -1;
@@ -3470,6 +3481,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         },
       });
     }
+    if (status === "failed" || processEnds) this.#turnContext.resend(runtime.id);
     this.#emitSubagents(runtime, endSubagentTurn(runtime.subagents, turn.id, new Date().toISOString()));
     this.emit("notification", {
       method: "turn/completed",
@@ -4577,10 +4589,18 @@ function withLargerOutputTokens(usage: unknown, other: unknown): DynamicRecord |
     : { ...usage, output_tokens: other.output_tokens };
 }
 
+const CLAUDE_TOKEN_FIELDS = [
+  ["inputTokens", "input_tokens"],
+  ["cacheReadInputTokens", "cache_read_input_tokens"],
+  ["cacheCreationInputTokens", "cache_creation_input_tokens"],
+  ["outputTokens", "output_tokens"],
+] as const;
+type ClaudeTokenCounts = Record<(typeof CLAUDE_TOKEN_FIELDS)[number][0], number | null>;
+
 function claudeTurnModelUsage(
   requests: Iterable<{ model: string; usage: unknown }>,
-): Record<string, Record<string, number | null>> {
-  const models: Record<string, Record<string, number | null>> = {};
+): Record<string, ClaudeTokenCounts & { requests: ClaudeTokenCounts[] }> {
+  const models: Record<string, ClaudeTokenCounts & { requests: ClaudeTokenCounts[] }> = {};
   for (const { model, usage } of requests) {
     if (!isDynamicRecord(usage)) continue;
     const total = models[model] ?? {
@@ -4588,23 +4608,22 @@ function claudeTurnModelUsage(
       cacheReadInputTokens: 0,
       cacheCreationInputTokens: 0,
       outputTokens: 0,
-      smallestRequestInputTokens: Number.POSITIVE_INFINITY,
+      requests: [],
     };
     models[model] = total;
-    let prompt: number | null = 0;
-    for (const [key, field] of [
-      ["inputTokens", "input_tokens"],
-      ["cacheReadInputTokens", "cache_read_input_tokens"],
-      ["cacheCreationInputTokens", "cache_creation_input_tokens"],
-      ["outputTokens", "output_tokens"],
-    ] as const) {
+    const request: ClaudeTokenCounts = {
+      inputTokens: null,
+      cacheReadInputTokens: null,
+      cacheCreationInputTokens: null,
+      outputTokens: null,
+    };
+    for (const [key, field] of CLAUDE_TOKEN_FIELDS) {
       const value = usage[field] ?? 0;
       const sum = total[key];
+      request[key] = isNumber(value) ? value : null;
       total[key] = isNumber(value) && isNumber(sum) ? sum + value : null;
-      if (key !== "outputTokens") prompt = isNumber(value) && prompt !== null ? prompt + value : null;
     }
-    const smallest = total.smallestRequestInputTokens;
-    total.smallestRequestInputTokens = isNumber(smallest) && prompt !== null ? Math.min(smallest, prompt) : null;
+    total.requests.push(request);
   }
   return models;
 }

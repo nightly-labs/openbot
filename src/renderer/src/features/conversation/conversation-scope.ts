@@ -538,7 +538,7 @@ export function createConversationViewScope(props: ConversationProps) {
     const ids = new Set<string>();
     const unanswered: string[] = [];
     for (const send of currentPendingSends()) {
-      if (send.starting && send.messageId) ids.add(send.messageId);
+      if ((send.starting || send.sentDuringWelcome) && send.messageId) ids.add(send.messageId);
       else if (send.state === "sending" && !send.queued) unanswered.push(send.text.trim());
     }
     if (unanswered.length === 0) return ids;
@@ -1502,6 +1502,7 @@ export function createConversationViewScope(props: ConversationProps) {
     submitComposerWithContext,
     steerComposer,
     composerAnswersPrompt,
+    composerAnswerStep,
     sendSelectionInstruction,
     sendCardMessage,
     sendCardReplyNow,
@@ -3061,6 +3062,7 @@ export function createConversationViewScope(props: ConversationProps) {
     setSidePanelMaximized,
     openSidePanelPane,
     toggleSidePanel,
+    focusComposer,
     closeSidePanelPane,
     openSidePanelFile,
     moveSidePanelFile,
@@ -3221,6 +3223,7 @@ export function createConversationViewScope(props: ConversationProps) {
     submitComposerWithContext,
     steerComposer,
     composerAnswersPrompt,
+    composerAnswerStep,
     submitting,
     unreadDividerVisible,
     unreferencedDraftAttachments,

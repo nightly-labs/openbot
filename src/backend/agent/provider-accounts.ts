@@ -109,6 +109,11 @@ export interface ProviderAccountsHost {
   isAccountBusy(provider: AgentProviderId, accountId: string): boolean;
   stopAgentClients(provider: AgentProviderId, accountId: string): Effect.Effect<void>;
   readUsage(client: AgentClient, model?: string): Effect.Effect<AccountUsage, ProviderAccountFailed>;
+  readIdleUsage?(
+    provider: AgentProviderId,
+    accountEnvironment: Readonly<Record<string, string>>,
+    model?: string,
+  ): Effect.Effect<AccountUsage, ProviderAccountFailed> | undefined;
   readModels(client: AgentClient): Effect.Effect<AgentModelOption[] | null>;
   resetCredits(client: AgentClient): number | null | undefined;
   consumeUsageReset(client: AgentClient): Effect.Effect<ProviderUsageResetOutcome, ProviderAccountFailed>;
@@ -780,20 +785,22 @@ export class ProviderAccounts {
   }).bind(this);
 
   #accountUsage(account: StoredProviderAccount, model: string | undefined): Effect.Effect<AccountUsageLimit | null> {
-    const kept = () => this.#usage.get(account.id)?.limit ?? null;
+    const reading = () => this.#usage.get(account.id)?.limit ?? null;
+    const readingSince = (since: number) => {
+      const limit = reading();
+      return limit && !usageWindowResetSince(limit, since) ? limit : null;
+    };
+    const kept = () => readingSince(this.#usageGate(account.id).readAt);
     const state = this.#states.get(account.id)?.state;
-    if (state === "checking" || state === "error") {
-      const reading = kept();
-      return Effect.succeed(reading && !usageWindowResetSince(reading, 0) ? reading : null);
-    }
+    if (state === "checking" || state === "error") return Effect.succeed(readingSince(0));
     if (state !== "connected") return Effect.succeed(null);
     return this.#usageGate(account.id)
       .run({
         read: this.#readUsage(account, model),
         kept,
         stale: (readAt) => {
-          const reading = kept();
-          return reading !== null && usageWindowResetSince(reading, readAt);
+          const limit = reading();
+          return limit !== null && usageWindowResetSince(limit, readAt);
         },
       })
       .pipe(
@@ -984,8 +991,10 @@ export class ProviderAccounts {
     const running = this.#host.agentClient(account.provider, account.id);
     if (running) return yield* this.#storeUsage(account, running, yield* this.#host.readUsage(running, model));
     if (homeSupport(account.provider)?.usageLeavesSession) {
-      const reading = this.#usage.get(account.id)?.limit ?? null;
-      return reading && !usageWindowResetSince(reading, 0) ? reading : null;
+      const kept = this.#usage.get(account.id);
+      if (!kept || !usageWindowResetSince(kept.limit, 0)) return kept?.limit ?? null;
+      const idleRead = this.#host.readIdleUsage?.(account.provider, this.environment(account), model);
+      return idleRead ? yield* this.#storeReading(account, yield* idleRead, kept.resetCredits) : null;
     }
     const cli = this.#host.cli(account.provider);
     if (!cli) return null;
@@ -1004,11 +1013,19 @@ export class ProviderAccounts {
     client: AgentClient,
     usage: AccountUsage,
   ): Effect.Effect<AccountUsageLimit | null> {
+    return this.#storeReading(account, usage, this.#host.resetCredits(client));
+  }
+
+  #storeReading(
+    account: StoredProviderAccount,
+    usage: AccountUsage,
+    resetCredits: number | null | undefined,
+  ): Effect.Effect<AccountUsageLimit | null> {
     return Effect.sync(() => {
       const first = usage.limits[0];
       if (!first || (!first.primary && !first.secondary)) return null;
       const limit = { ...first, id: account.provider, accountId: account.id };
-      this.#usage.set(account.id, { limit, resetCredits: this.#host.resetCredits(client) });
+      this.#usage.set(account.id, { limit, resetCredits });
       this.#usageGate(account.id).succeeded();
       return limit;
     });

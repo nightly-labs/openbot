@@ -7,6 +7,7 @@ import { checkAccessToken, isAccessToken } from "./access-tokens";
 import { sendAccountActivitySnapshots } from "./account-activity";
 import { createAccountAnalytics, createAccountEventDelivery } from "./account-analytics";
 import { withAccountLiveCredits } from "./account-live";
+import { applyAppsHostChanges, appsD1, appsD1Main, tickAppsD1 } from "./apps-d1";
 import {
   type AuthRetentionResult,
   pruneExpiredAuthData,
@@ -56,6 +57,7 @@ import {
   tickSessionTruthSweep,
 } from "./session-truth";
 import { checkSignalEntry, SIGNAL_ENTRY_CRON, type SignalEntryBindings } from "./signal-entry-failover";
+import { flushSigninD1Counts, pruneSigninD1, type SigninD1Settings } from "./signin-d1";
 import { flushTicketTruthCounts } from "./ticket-truth";
 import { tokenOwnerReadsOn } from "./token-owner-reads";
 import type { WorkerBindings } from "./types";
@@ -77,9 +79,7 @@ type WorkerFetchBindings = Pick<WorkerBindings, "MARKETPLACE_INGRESS_RATE_LIMITE
       | "SITE_REPORT_HASH_SECRET"
       | "CF_VERSION_METADATA"
       | "ACCOUNT_LIVE"
-      | "ACCOUNT_LIVE_MODE"
       | "HOST_STATE"
-      | "HOST_LIVE_MODE"
       | "HOST_LIVE_PUSH"
     >
   >;
@@ -217,9 +217,13 @@ export function createWorkerHandler(
             | "BILLING_DB"
             | "BILLING_D1_MODE"
             | "BILLING_D1_BACKFILL_ROWS"
+            | "APPS_DB"
+            | "APPS_D1_MODE"
+            | "APPS_D1_BACKFILL_ROWS"
           > &
             SignalEntryBindings
-        >,
+        > &
+        SigninD1Settings,
     ) {
       const bindings = { ...workerBindings, DB: observedD1(workerBindings.DB) };
       if (controller.cron === SIGNAL_ENTRY_CRON) {
@@ -228,6 +232,12 @@ export function createWorkerHandler(
           runApiEffect(Effect.exit(retryPendingHostStateInvalidations(bindings, controller.scheduledTime))),
           runApiEffect(Effect.exit(deliverRemoteAuthEvents(bindings, controller.scheduledTime))),
           runApiEffect(Effect.exit(tickBillingD1(bindings, controller.scheduledTime))),
+          runApiEffect(flushSigninD1Counts(bindings, controller.scheduledTime)),
+          runApiEffect(
+            Effect.exit(
+              applyAppsHostChanges(bindings).pipe(Effect.andThen(tickAppsD1(bindings, controller.scheduledTime))),
+            ),
+          ),
           runApiEffect(
             tickSessionTruthMinute(bindings, controller.scheduledTime).pipe(
               Effect.andThen(tickSessionTruthSweep(bindings, controller.scheduledTime)),
@@ -256,6 +266,9 @@ export function createWorkerHandler(
         yield* pruneExpiredRateLimits(bindings.DB, now).pipe(
           Effect.catch(() => Effect.sync(() => console.warn("Rate limit retention failed."))),
         );
+        yield* pruneSigninD1(bindings, now, pruneExpiredRateLimits).pipe(
+          Effect.catch(() => Effect.sync(() => console.warn("Sign-in D1 retention failed."))),
+        );
         if (isAuthRetentionRun(now)) {
           return yield* prune(
             bindings.DB,
@@ -274,7 +287,17 @@ export function createWorkerHandler(
           [
             Effect.exit(hostingThenRetention),
             Effect.exit(
-              bindings.SITES ? new HostedSiteService(bindings.DB, bindings.SITES).cleanup(now) : Effect.succeed(null),
+              bindings.SITES
+                ? new HostedSiteService(
+                    appsD1(bindings),
+                    bindings.SITES,
+                    Date.now,
+                    undefined,
+                    undefined,
+                    false,
+                    appsD1Main(bindings),
+                  ).cleanup(now)
+                : Effect.succeed(null),
             ),
             Effect.exit(tickSalesAnalytics(bindings, now)),
             Effect.exit(tickHostedPool(bindings, now)),
@@ -391,7 +414,7 @@ const tickReferralCredit = Effect.fn("ReferralCredit.tick")(function* (bindings:
 
 type AnalyticsBindings = Pick<
   WorkerBindings,
-  "DB" | "OPENPANEL_CLIENT_ID" | "OPENPANEL_CLIENT_SECRET" | "ACCOUNT_LIVE" | "ACCOUNT_LIVE_MODE"
+  "DB" | "OPENPANEL_CLIENT_ID" | "OPENPANEL_CLIENT_SECRET" | "ACCOUNT_LIVE"
 >;
 
 function tickAnalytics(bindings: AnalyticsBindings) {

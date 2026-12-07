@@ -42,6 +42,8 @@ import {
   isUpdateBusyPhase,
   LOCAL_SERVER_ID,
   latestTurnAnswer,
+  type SidebarPin,
+  sidebarPinKey,
 } from "@openbot/contracts/ipc";
 import { decodeRecord, requiredString } from "@openbot/contracts/ipc-decoding";
 import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
@@ -153,7 +155,7 @@ import { centralAuthApiUrl, createCentralAuthManager, safeStorageCipher } from "
 import { type AcpRegistry, createAcpRegistry } from "./acp-registry";
 import { AGENT_ACCESS_FILE, AgentAccessStore } from "./agent-access-store";
 import { type AgentAdminSettingsService, createAgentAdminSettings } from "./agent-admin-settings";
-import { checkDatabaseIntegrityInHost, spawnAgentDatabaseHost } from "./agent-database-host-process";
+import { checkDatabaseIntegrityOffMainThread, spawnAgentDatabaseHost } from "./agent-database-host-process";
 import {
   type AgentDefaultsPreferenceStore,
   createAgentDefaultsPreferenceStore,
@@ -210,11 +212,15 @@ import {
   cacheExpiryCompactionControl,
   createCacheExpiryCompactionPreferenceStore,
 } from "./cache-expiry-compaction-preference-store";
-import { type CentralAuthManager, isHostNotOnAccount } from "./central-auth-manager";
+import {
+  authApiRateLimit,
+  type CentralAuthManager,
+  isFinalClientError,
+  isHostNotOnAccount,
+} from "./central-auth-manager";
 import { type ChannelFolders, createChannelFolders } from "./channel-folders";
 import { ChatVisualPreviewer } from "./chat-visual-preview";
 import {
-  type ClaudeCompactWindowControl,
   claudeCompactWindowControl,
   createClaudeCompactWindowPreferenceStore,
 } from "./claude-compact-window-preference-store";
@@ -237,6 +243,13 @@ import {
   liveSession,
   pointerOnDesktop,
 } from "./computer-use-target-window";
+import {
+  type ContextCompactionSizesControl,
+  contextCompactionSizesControl,
+  createContextCompactionSizesPreferenceStore,
+  openBotContextCompactionSize,
+  transferredContextCompactionSizes,
+} from "./context-compaction-sizes-preference-store";
 import { createCreditMediaGateway } from "./credit-media-gateway";
 import { CreditsDesktopService } from "./credits-service";
 import { createCrmPreferenceStore, crmSettingsStore } from "./crm-preference-store";
@@ -254,6 +267,7 @@ import { CUSTOM_AGENTS_FILE, CustomAgentStore } from "./custom-agent-store";
 import { type CustomProviderChanges, createCustomProviderChanges } from "./custom-provider-changes";
 import { CustomProviderStore } from "./custom-provider-store";
 import { DashboardService } from "./dashboard-service";
+import { whileDatabaseCheckWindowShows } from "./database-check-window";
 import { MCP_OAUTH_REDIRECT_URL } from "./deep-link-router";
 import { desktopRulesAgentEventLevel, desktopShowsAgentEvent } from "./desktop-notifications";
 import { DetachedBrowserWindow } from "./detached-browser-window";
@@ -299,7 +313,7 @@ import {
 } from "./host-events-service";
 import { HostLiveConnection, sendLiveActivityWithFallback } from "./host-live-connection";
 import { HostReleaseService, readInstallationMode } from "./host-release-service";
-import { HostService } from "./host-service";
+import { HostService, isHostRemovedRefusal } from "./host-service";
 import { HostSignalHomeService, SIGNAL_HOME_PREFERENCE_FILE } from "./host-signal-home";
 import { HostTurnLimitsPreferenceStore } from "./host-turn-limits-preference-store";
 import { HostUpdateCoordinator } from "./host-update-coordinator";
@@ -380,6 +394,8 @@ import {
   type MainWindowController,
   sendComputerUseHighlightPlacement,
   showMainWindow,
+  startWindowsShow,
+  windowsOpenInBackground,
 } from "./main-window";
 import { DATA_SKILL_SLUG, ManagedSkillService, SKILL_CREATOR_SKILL_SLUG } from "./managed-skill-service";
 import {
@@ -498,6 +514,7 @@ import { SkillLearningPreferenceStore } from "./skill-learning-preference-store"
 import { SkillMarketplaceService } from "./skill-marketplace-service";
 import { SLACK_DEV_CALLBACK_PATH, startSlackDevCallbackServer } from "./slack-dev-callback-server";
 import { SpeechPreferenceStore } from "./speech-preference-store";
+import { takeSkippedDatabaseHostCheck } from "./start-attempts";
 import { StartupTiming } from "./startup-timing";
 import { workBlockingStuckSetupRestart } from "./stuck-setup-restart";
 import { AGENT_CERTIFICATES_FILE, agentCertificateEnvironment } from "./system-certificates";
@@ -604,6 +621,7 @@ const MEDIA_APPROVAL_CREDITS_PREFERENCE_FILE = "openbot-media-approval-credits-v
 const CREDIT_ASKS_MUTED_PREFERENCE_FILE = "openbot-credit-asks-muted-v1.json";
 const CRM_PREFERENCE_FILE = "openbot-crm-v1.json";
 const CLAUDE_COMPACT_WINDOW_PREFERENCE_FILE = "openbot-claude-compact-window-v1.json";
+const CONTEXT_COMPACTION_SIZES_PREFERENCE_FILE = "openbot-context-compaction-sizes-v1.json";
 const PROVIDER_ENVIRONMENT_PREFERENCE_FILE = "openbot-provider-environment-v1.json";
 const MODEL_VISIBILITY_PREFERENCE_FILE = "openbot-model-visibility-v1.json";
 const REMOTE_SESSION_REUSE_PREFERENCE_FILE = "openbot-remote-session-reuse-preference-v1.json";
@@ -829,7 +847,7 @@ export interface ApplicationServices {
   cacheExpiryCompaction: CacheExpiryCompactionControl;
   mediaApprovalCredits: MediaApprovalCreditsControl;
   creditAsks: CreditAsksControl;
-  claudeCompactWindow: ClaudeCompactWindowControl;
+  contextCompactionSizes: ContextCompactionSizesControl;
   providerEnvironment: ProviderEnvironmentControl;
   modelVisibility: ModelVisibility;
   remoteSessionReuse: RemoteSessionReusePreferenceStore;
@@ -1377,10 +1395,24 @@ export async function createApplicationServices({
     join(app.getPath("userData"), HOST_AGENT_LIMIT_PREFERENCE_FILE),
   );
   await runCauseEffect(hostAgentLimitPreference.load());
+  const showsStartWindows = startWindowsShow(developmentRemoteRole, developmentTestClientEnabled);
+  const usesDatabaseHostCheck = !takeSkippedDatabaseHostCheck(process.env, app.isPackaged);
   const store = new AgentStore(
     app.getPath("userData"),
     homedir(),
-    new OpenBotDatabase(app.getPath("userData"), checkDatabaseIntegrityInHost),
+    new OpenBotDatabase(app.getPath("userData"), (databasePath) =>
+      showsStartWindows
+        ? whileDatabaseCheckWindowShows(
+            {
+              locale: language.locale,
+              translate: language.translate,
+              iconPath: appIconPath,
+              showWithoutFocus: windowsOpenInBackground(),
+            },
+            checkDatabaseIntegrityOffMainThread(databasePath, usesDatabaseHostCheck),
+          )
+        : checkDatabaseIntegrityOffMainThread(databasePath, usesDatabaseHostCheck),
+    ),
     () => agentDefaults.get(),
     localServerChild?.agentRoot,
     () => hostAgentLimitPreference.agentLimit(),
@@ -1698,6 +1730,9 @@ export async function createApplicationServices({
   const claudeCompactWindow = createClaudeCompactWindowPreferenceStore(
     join(app.getPath("userData"), CLAUDE_COMPACT_WINDOW_PREFERENCE_FILE),
   );
+  const contextCompactionSizes = createContextCompactionSizesPreferenceStore(
+    join(app.getPath("userData"), CONTEXT_COMPACTION_SIZES_PREFERENCE_FILE),
+  );
   const providerEnvironment = createProviderEnvironmentPreferenceStore(
     join(app.getPath("userData"), PROVIDER_ENVIRONMENT_PREFERENCE_FILE),
   );
@@ -1747,6 +1782,7 @@ export async function createApplicationServices({
       creditAsksMuted.load(),
       crmPreference.load(),
       claudeCompactWindow.load(),
+      contextCompactionSizes.load(),
       providerEnvironment.load(),
       remoteSessionReuse.load(),
       externalLinkPreference.load(),
@@ -2335,6 +2371,7 @@ export async function createApplicationServices({
     conversationSearch,
     finishCheck: true,
     cacheExpiryCompaction: () => cacheExpiryCompaction.get().enabled,
+    contextCompactionSize: (provider) => openBotContextCompactionSize(contextCompactionSizes, provider),
     mediaApprovalCredits: () => mediaApprovalCredits.get(),
     creditAsks,
     visualPreview: new ChatVisualPreviewer(),
@@ -2583,6 +2620,11 @@ export async function createApplicationServices({
   const claudeUserSetupSetting = claudeUserSetupControl(claudeUserSetup, () => service.notifyProviderSettingsChanged());
   const claudeCompactWindowSetting = claudeCompactWindowControl(claudeCompactWindow, () =>
     service.notifyProviderSettingsChanged(),
+  );
+  const contextCompactionSizesSetting = contextCompactionSizesControl(
+    contextCompactionSizes,
+    claudeCompactWindowSetting,
+    () => service.notifyProviderSettingsChanged(),
   );
   const modelVisibility = new ModelVisibility({
     path: join(app.getPath("userData"), MODEL_VISIBILITY_PREFERENCE_FILE),
@@ -2980,11 +3022,13 @@ export async function createApplicationServices({
   const trackSystemCliVersions = (status: AgentStatus): void => {
     trackSystemCliVersionsOnly(status);
     hermesInstaller.setProvider(status.providers?.find((provider) => provider.id === "hermes"));
+    Effect.runFork(providerRuntimes.repairDamagedCopies());
   };
   trackSystemCliVersions(service.getStatus());
   service.on("event", (event) => {
     if (event.type === "status") trackSystemCliVersions(event.status);
     else if (event.type === "agents-changed" && runsAsServer) trackSystemCliVersionsOnly(service.getStatus());
+    else if (event.type === "turn-started") Effect.runFork(providerRuntimes.repairDamagedCopies());
   });
   providerRuntimes.on("status", forwardProviderRuntimeStatus);
   if (diskRestoring()) {
@@ -3051,19 +3095,25 @@ export async function createApplicationServices({
     account: centralAuth,
     ingress: signalIngress,
     hostId: () => teamStore.getIdentity()?.serverId ?? null,
-    ensureHost: () => {
-      const hostId = teamStore.getIdentity()?.serverId;
-      if (hostId && centralAuth.hostSiteCredential(hostId)) return Effect.void;
-      return host
-        .register()
-        .pipe(
-          Effect.catch((failure) =>
-            Effect.sync(() =>
-              logger.warn("This host could not be registered for webhooks.", toLogValue(failure.cause)),
-            ),
-          ),
-        );
+    ensureHost: (replaceCredential) => {
+      const hasCredential = () => {
+        const hostId = teamStore.getIdentity()?.serverId;
+        return hostId !== undefined && centralAuth.hostSiteCredential(hostId) !== null;
+      };
+      if (!replaceCredential && hasCredential()) return Effect.succeed("unchanged" as const);
+      return host.register().pipe(
+        Effect.map(() => (hasCredential() ? ("registered" as const) : ("unchanged" as const))),
+        Effect.catch((failure) =>
+          isHostRemovedRefusal(failure.cause)
+            ? Effect.succeed("removed" as const)
+            : Effect.sync(() => {
+                logger.warn("This host could not be registered for webhooks.", toLogValue(failure.cause));
+                return "unchanged" as const;
+              }),
+        ),
+      );
     },
+    connectAgain: () => host.refreshRegistration(),
   });
   const webhookPrincipal = (): string | null => {
     if (localServerChild) {
@@ -3308,6 +3358,17 @@ export async function createApplicationServices({
         sidebarPins.snapshot(OWNER_PIN_KEY).items.some((pin) => pin.kind === "agent" && pin.id === agentId),
       pin: (agentId) =>
         sidebarPins.set(OWNER_PIN_KEY, [...sidebarPins.snapshot(OWNER_PIN_KEY).items, { kind: "agent", id: agentId }]),
+      folderPinned: (agentId) =>
+        (sidebarPins.snapshot(OWNER_PIN_KEY).folderItems ?? []).some(
+          (pin) => pin.kind === "agent" && pin.id === agentId,
+        ),
+      folderPin: (agentId) => {
+        const current = sidebarPins.snapshot(OWNER_PIN_KEY);
+        return sidebarPins.set(OWNER_PIN_KEY, current.items, undefined, [
+          ...(current.folderItems ?? []),
+          { kind: "agent", id: agentId },
+        ]);
+      },
       autoApproves: (agentId) => approvalAutomation.autoApproves(agentId),
       setAutoApprove: (agentId, autoApprove) => approvalAutomation.set({ agentId, autoApprove }),
       apiKeyNames: (agentId) =>
@@ -3325,6 +3386,7 @@ export async function createApplicationServices({
             server: agentNotificationLevels.serverLevel(memberId),
             agents: [...agentNotificationLevels.levels(memberId)].map(([agentId, level]) => ({ agentId, level })),
             pins: sidebarPins.snapshot(memberId).items,
+            folderPins: sidebarPins.snapshot(memberId).folderItems ?? [],
           })),
       apply: (preferences, owner) =>
         Effect.gen(function* () {
@@ -3336,11 +3398,17 @@ export async function createApplicationServices({
           const pinKey = member.owner ? OWNER_PIN_KEY : member.memberId;
           if (preferences.server !== null) yield* agentNotificationLevels.setServer(levelKey, preferences.server);
           for (const choice of preferences.agents) yield* agentNotificationLevels.set(levelKey, choice);
-          const current = sidebarPins.snapshot(pinKey).items;
-          const added = preferences.pins.filter(
-            (pin) => !current.some((item) => item.kind === pin.kind && item.id === pin.id),
-          );
-          if (added.length > 0) yield* sidebarPins.set(pinKey, [...current, ...added]);
+          const current = sidebarPins.snapshot(pinKey);
+          const added = newPins(current.items, preferences.pins);
+          const folderCurrent = current.folderItems ?? [];
+          const folderAdded = newPins(folderCurrent, preferences.folderPins);
+          if (added.length > 0 || folderAdded.length > 0)
+            yield* sidebarPins.set(
+              pinKey,
+              [...current.items, ...added],
+              undefined,
+              folderAdded.length > 0 ? [...folderCurrent, ...folderAdded] : undefined,
+            );
           return true;
         }),
     },
@@ -3409,6 +3477,14 @@ export async function createApplicationServices({
       claudeCompactWindow: {
         get: () => claudeCompactWindowSetting.get().tokens,
         set: (tokens) => claudeCompactWindowSetting.set(tokens),
+      },
+      contextCompactionSizes: {
+        get: () =>
+          transferredContextCompactionSizes(contextCompactionSizes.get().sizes, claudeCompactWindow.get().tokens),
+        set: (sizes) =>
+          Effect.forEach(sizes, (size) => contextCompactionSizesSetting.set(size.provider, size.tokens), {
+            discard: true,
+          }),
       },
       machineAlerts: { get: () => machineAlerts.alerts(), set: (settings) => machineAlerts.setAlerts(settings) },
       modelVisibility: {
@@ -3777,6 +3853,7 @@ export async function createApplicationServices({
       mediaApprovalCredits: mediaApprovalCreditsSetting,
       creditAsks,
       claudeCompactWindow: claudeCompactWindowSetting,
+      contextCompactionSizes: contextCompactionSizesSetting,
       providerEnvironment: providerEnvironmentSetting,
       providerDetection: { detection: providerDetection, settings: providerDetectionSettings },
       modelVisibility,
@@ -3856,6 +3933,7 @@ export async function createApplicationServices({
         .pipe(toRemoteWorkflowError),
     preferredSignalHome: () => hostSignalHome.preferred(),
     signalHomeAnswers: (home) => hostSignalHome.answers(home),
+    signalUrlAnswers: (signalUrl) => hostSignalHome.urlAnswers(signalUrl),
     ...(serverModeEnvironment && !hostedServer
       ? {
           requestTransferredOwnerSession: (hostId: string) =>
@@ -4383,7 +4461,15 @@ export async function createApplicationServices({
               const state = centralAuth.getState();
               return state.status === "signed_in" ? state.user.id : null;
             },
+            accountPending: () => {
+              const state = centralAuth.getState();
+              return (
+                state.status === "loading" || (state.status === "error" && state.issue.code === "auth_api_unavailable")
+              );
+            },
             register: (input) => centralAuth.registerRemoteHost(input).pipe(Effect.asVoid, toRemoteWorkflowError),
+            registerRetryAfterMs: (cause) =>
+              isFinalClientError(cause) ? null : (authApiRateLimit(cause)?.retryAfterSeconds ?? 0) * 1_000,
             credential: (hostId) => centralAuth.hostSiteCredential(hostId)?.machineToken ?? null,
             listMembers: (hostId) => centralAuth.listRemoteMembers(hostId).pipe(toRemoteWorkflowError),
             remove: (hostId) =>
@@ -5027,7 +5113,7 @@ export async function createApplicationServices({
     cacheExpiryCompaction: cacheExpiryCompactionSetting,
     mediaApprovalCredits: mediaApprovalCreditsSetting,
     creditAsks,
-    claudeCompactWindow: claudeCompactWindowSetting,
+    contextCompactionSizes: contextCompactionSizesSetting,
     providerEnvironment: providerEnvironmentSetting,
     modelVisibility,
     remoteSessionReuse,
@@ -5094,6 +5180,11 @@ export async function createApplicationServices({
     appliedAccount: signedInState,
     centralAuthInitialization,
   };
+}
+
+function newPins(current: readonly SidebarPin[], incoming: readonly SidebarPin[]): SidebarPin[] {
+  const known = new Set(current.map(sidebarPinKey));
+  return incoming.filter((pin) => !known.has(sidebarPinKey(pin)));
 }
 
 function browserAgentChat(store: AgentStore, threads: AgentThreadStore, threadId: string): BrowserAgentChat | null {

@@ -6,10 +6,11 @@ import {
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
-import { Cause, Duration, Effect, Schema } from "effect";
+import { Cause, Clock, Duration, Effect, Schema } from "effect";
 import { type AgentProvider, MissingPiSessionError, RequestTimeoutError } from "../agent-client";
 import type { AgentStore } from "../agent-store";
 import { mergeConversationSnapshots } from "../conversation-snapshots";
+import { FIRST_RETENTION_PRUNE_CURSOR, type RetentionPruneCursor } from "../database/retention-pruner";
 import { causeHelpers, reportOriginalFailure } from "../effect-boundary";
 import { LineTooLongError } from "../jsonl";
 import type { DeliveryContext, MailboxStore } from "../mailbox-store";
@@ -38,6 +39,8 @@ const logger = createOpenBotLogger("provider-history");
 const eventLogger = createOpenBotLogger("thread-event-compaction");
 const THREAD_EVENT_COMPACTION_INTERVAL = Duration.hours(6);
 const THREAD_EVENT_COMPACTION_START_DELAY = Duration.minutes(1);
+const RETENTION_PRUNE_PAUSE = Duration.millis(5);
+const RETENTION_PRUNE_REST = 9;
 const SEARCH_BACKFILL_BATCH_SIZE = 100;
 const SEARCH_BACKFILL_MIN_PAUSE_MS = 25;
 const SEARCH_BACKFILL_START_DELAY = Duration.seconds(10);
@@ -647,19 +650,36 @@ export class BootRecovery {
     if (totalIndexed > 0) eventLogger.info("Backfilled message search index.", { totalIndexed });
   });
 
-  readonly #compactThreadEventsOnce = Effect.fn("BootRecovery.compactThreadEvents")(function* (this: BootRecovery) {
-    yield* Effect.sync(() => {
-      try {
-        const pruned = this.#store.database.pruneRetention();
-        if (pruned.threadActivitiesRemoved > 0 || pruned.syncTombstonesRemoved > 0) {
-          eventLogger.info("Pruned old database retention records.", toLogValue(pruned));
+  readonly #pruneRetention = Effect.fn("BootRecovery.pruneRetention")(function* (this: BootRecovery) {
+    const pruned = { threadActivitiesRemoved: 0, syncTombstonesRemoved: 0 };
+    let cursor: RetentionPruneCursor | null = FIRST_RETENTION_PRUNE_CURSOR;
+    while (cursor) {
+      const from: RetentionPruneCursor = cursor;
+      const started = yield* Clock.monotonicTimeNanos;
+      const batch = yield* Effect.sync(() => {
+        try {
+          return this.#store.database.pruneRetentionBatch(from);
+        } catch (error) {
+          eventLogger.warn("Could not prune old database retention records.", {
+            name: error instanceof Error ? error.name : typeof error,
+          });
+          return null;
         }
-      } catch (error) {
-        eventLogger.warn("Could not prune old database retention records.", {
-          name: error instanceof Error ? error.name : typeof error,
-        });
-      }
-    });
+      });
+      if (!batch) return;
+      pruned.threadActivitiesRemoved += batch.threadActivitiesRemoved;
+      pruned.syncTombstonesRemoved += batch.syncTombstonesRemoved;
+      cursor = batch.next;
+      const worked = Duration.nanos((yield* Clock.monotonicTimeNanos) - started);
+      if (cursor)
+        yield* Effect.sleep(Duration.max(RETENTION_PRUNE_PAUSE, Duration.times(worked, RETENTION_PRUNE_REST)));
+    }
+    if (pruned.threadActivitiesRemoved > 0 || pruned.syncTombstonesRemoved > 0)
+      eventLogger.info("Pruned old database retention records.", toLogValue(pruned));
+  });
+
+  readonly #compactThreadEventsOnce = Effect.fn("BootRecovery.compactThreadEvents")(function* (this: BootRecovery) {
+    yield* this.#pruneRetention();
     yield* compactThreadEvents(this.#store.database).pipe(
       Effect.tap((result) =>
         Effect.sync(() => {

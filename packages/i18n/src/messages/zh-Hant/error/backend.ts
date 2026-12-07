@@ -140,6 +140,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "記憶操作失敗，請重試。",
   "error.backend.memoryGone": "該記憶已不存在。",
   "error.backend.routineGone": "該自動化任務已不存在。",
+  "error.backend.routineCheckScriptInvalid": "檢查指令碼必須是智慧體 scripts 資料夾中的檔名。",
   "error.backend.routineRunGone": "該自動化任務的此次執行已不存在。",
   "error.backend.routineRunFailedNoReason": "執行因錯誤而停止，但沒有收到原因。開啟這次執行，檢視智慧體做了什麼。",
   "error.backend.turnNotStarted": "供應商未啟動本輪對話。",

@@ -25,13 +25,14 @@ import {
   routineScheduleToDraft,
   switchDraftKind,
 } from "@openbot/team-client/routine-schedule-draft";
-import { type QueryKey, useQueryClient } from "@tanstack/react-query";
+import { type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
 import Check from "lucide-react-native/icons/check";
 import { useEffect, useRef, useState } from "react";
 import { Alert, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
+import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import {
   type MobileAgent,
@@ -309,6 +310,47 @@ function webhookTriggerInput(trigger: WebhookTriggerFields): EventRoutineTrigger
   return { kind: "webhook", eventType: trigger.eventType, filters: trigger.filters };
 }
 
+function RoutineCheckScriptSection({
+  agent,
+  routineId,
+  disabled,
+}: {
+  agent: Pick<MobileAgent, "id" | "serverId">;
+  routineId: string;
+  disabled: boolean;
+}) {
+  const { t } = useText();
+  const workspace = useMobileWorkspaceActions();
+  const queryScope = useQueryScope();
+  const remove = useRecordAction(undefined, "mobile.agent.record.checkScript.removeFailed");
+  const scripts = useQuery({
+    retry: false,
+    queryKey: queryKeys.agentRoutineCheckScripts(queryScope, agent.serverId, agent.id),
+    queryFn: () => workspace.loadRoutineCheckScripts(agent.id, agent.serverId),
+  });
+  const checkScript = scripts.data?.find((entry) => entry.routineId === routineId)?.checkScript;
+  if (!checkScript) return null;
+  return (
+    <>
+      <SettingsSection title={t("mobile.agent.record.checkScript")} footer={t("mobile.agent.record.checkScript.help")}>
+        <SettingsRow>
+          <Typography.Paragraph selectable>{`scripts/${checkScript}`}</Typography.Paragraph>
+        </SettingsRow>
+        <SettingsRow
+          disclosure={false}
+          disabled={disabled || remove.pending}
+          onPress={() => void remove.run(() => workspace.removeRoutineCheckScript(agent.id, routineId, agent.serverId))}
+        >
+          <Typography.Paragraph className="text-danger-text">
+            {t("mobile.agent.record.checkScript.remove")}
+          </Typography.Paragraph>
+        </SettingsRow>
+      </SettingsSection>
+      <SaveError error={remove.error} />
+    </>
+  );
+}
+
 export function RoutineEditor({
   agent,
   routine,
@@ -385,6 +427,7 @@ export function RoutineEditor({
   const missedRuns = useMobileWorkspaceSelector((current) => current.canManageMissedRuns(agent.serverId));
   const onceSupported = useMobileWorkspaceSelector((current) => current.canUseOnceRoutines(agent.serverId));
   const routineResults = useMobileWorkspaceSelector((current) => current.canManageRoutineResults(agent.serverId));
+  const checkScripts = useMobileWorkspaceSelector((current) => current.canManageRoutineCheckScripts(agent.serverId));
   const agentSecretSupported = useMobileWorkspaceSelector((current) =>
     current.canGiveWebhookSecretToAgent(agent.serverId),
   );
@@ -756,6 +799,9 @@ export function RoutineEditor({
             </Typography.Paragraph>
           </SettingsRow>
         </SettingsSection>
+      ) : null}
+      {checkScripts && !port && routine ? (
+        <RoutineCheckScriptSection agent={agent} routineId={routine.id} disabled={disabled} />
       ) : null}
       {routineResults && !port && routine ? (
         <RoutineResultDestinationSection

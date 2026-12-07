@@ -159,14 +159,57 @@ export function inputPrice(provider: string, model: string): number | null {
   return priceOf(provider, model)?.short.input ?? null;
 }
 
+interface UsageCostEstimate {
+  cost: number | null;
+  basis: string | null;
+}
+const TOKEN_KEYS = ["uncachedInput", "cachedInput", "cacheCreation", "output"] as const;
+
+function requestInput(tokens: UsageTokens): number | null {
+  const { uncachedInput, cachedInput, cacheCreation } = tokens;
+  return uncachedInput === null || cachedInput === null || cacheCreation === null
+    ? null
+    : uncachedInput + cachedInput + cacheCreation;
+}
+
+function estimateEachRequest(
+  provider: string,
+  model: string,
+  tokens: UsageTokens,
+  requests: readonly UsageTokens[],
+  occurredAt: string,
+): UsageCostEstimate {
+  const unpriced = { cost: null, basis: null };
+  const sumsMatch = TOKEN_KEYS.every(
+    (key) =>
+      requests.reduce<number | null>((sum, request) => {
+        const value = request[key];
+        return sum === null || value === null ? null : sum + value;
+      }, 0) === tokens[key],
+  );
+  if (!sumsMatch) return unpriced;
+  const estimates = requests.map((request) =>
+    estimateUsageCost(provider, model, request, requestInput(request), null, occurredAt),
+  );
+  let cost = 0;
+  const bases = new Set<string>();
+  for (const estimate of estimates) {
+    if (estimate.cost === null || estimate.basis === null) return unpriced;
+    cost += estimate.cost;
+    bases.add(estimate.basis);
+  }
+  const [basis, ...otherBases] = bases;
+  return { cost, basis: otherBases.length === 0 ? (basis ?? null) : `[${[...bases].join(",")}]` };
+}
+
 export function estimateUsageCost(
   provider: string,
   model: string,
   tokens: UsageTokens,
   lastRequestInputTokens: number | null,
-  smallestRequestInputTokens: number | null = null,
+  requests: readonly UsageTokens[] | null = null,
   occurredAt: string = new Date().toISOString(),
-): { cost: number | null; basis: string | null } {
+): UsageCostEstimate {
   const price = priceOf(provider, model);
   if (
     !price ||
@@ -178,13 +221,14 @@ export function estimateUsageCost(
     return { cost: null, basis: null };
   const input = tokens.uncachedInput + tokens.cachedInput + tokens.cacheCreation;
   const long = price.long;
+  const allRequestsLong =
+    long !== undefined &&
+    requests !== null &&
+    requests.length > 0 &&
+    requests.every((request) => (requestInput(request) ?? 0) >= long.from);
   const context =
-    !long || input < long.from
-      ? "short"
-      : input === lastRequestInputTokens ||
-          (smallestRequestInputTokens !== null && smallestRequestInputTokens >= long.from)
-        ? "long"
-        : null;
+    !long || input < long.from ? "short" : input === lastRequestInputTokens || allRequestsLong ? "long" : null;
+  if (context === null && requests) return estimateEachRequest(provider, model, tokens, requests, occurredAt);
   const changed = price.change && occurredAt >= price.change.on ? price.change : null;
   const rates = context === "short" ? (changed?.short ?? price.short) : context === "long" ? long : null;
   if (!rates || (tokens.cacheCreation !== 0 && rates.cacheWrite === undefined)) return { cost: null, basis: null };

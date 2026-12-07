@@ -1,6 +1,6 @@
 # Auth event push
 
-Status: `AUTH_EVENT_PUSH` is `off` in production and in `env.preview`, and `on` in `env.test`.
+Status: `AUTH_EVENT_PUSH` is `on` in production from 2026-12-06 and in `env.test`, and `off` in `env.preview`.
 Step B3 of the 100x plan.
 
 With the mode `off`, each session end and each sign-in revoke writes one `remote_auth_events` row,

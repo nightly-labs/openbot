@@ -6,6 +6,8 @@ export const messages = defineMessages("mobile.workspace", {
   "mobile.workspace.status.offline": "Offline",
   "mobile.workspace.status.error": "Connection error",
   "mobile.workspace.status.reconnecting": "Reconnecting",
+  "mobile.workspace.status.unreachable": "Server unreachable",
+  "mobile.workspace.status.unreachableHint": "Check that the server is on and connected.",
   "mobile.workspace.status.attempt": "Attempt {attempt}/{limit}",
   "mobile.workspace.status.attemptPrefix": "Attempt ",
   "mobile.workspace.status.retryIn": "Retry in {seconds} seconds",

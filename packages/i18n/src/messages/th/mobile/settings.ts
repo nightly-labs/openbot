@@ -448,9 +448,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "ส่งรูปภาพแบบคุณภาพเต็ม",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "เมื่อปิด แอปจะส่งสำเนาที่เล็กลงของรูปภาพแต่ละรูป ด้านยาวไม่เกิน 2048 พิกเซล ซึ่งส่งถึงเร็วกว่าบนการเชื่อมต่อที่ช้า เปิดตัวเลือกนี้เพื่อส่งรูปภาพต้นฉบับ",
-  "mobile.settings.conversations.fullScreenCamera": "ใช้กล้องแบบเต็มหน้าจอ",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "เมื่อเปิด กล้อง จะเปิดกล้องของระบบพร้อมการซูมและเลนส์ทั้งหมด เมื่อปิด กล้องขนาดเล็กจะเปิดในแชท",
   "mobile.settings.profile.nameUnsafe": "ลบการขึ้นบรรทัดใหม่และอักขระควบคุมออกจากชื่อของคุณ",
   "mobile.settings.profile.nameLength": "ใช้ 3–20 อักขระสำหรับชื่อที่แสดง",
   "mobile.settings.profile.saveFailed": "บันทึกการเปลี่ยนแปลงไม่สำเร็จ ลองอีกครั้ง",
@@ -657,7 +654,7 @@ export const messages = {
     "ในบทสนทนาด้วยเสียงกับเอเจนต์ เสียงสด GPT จะฟังและพูดแทนโทรศัพท์เครื่องนี้ โดยใช้การลงชื่อเข้าใช้ Codex (ChatGPT) ของคอมพิวเตอร์ที่เรียกใช้เซิร์ฟเวอร์ เสียงของคุณส่งระหว่างโทรศัพท์เครื่องนี้กับ OpenAI และ OpenAI จะพูดคำตอบของเอเจนต์ ต้องใช้เซิร์ฟเวอร์ที่รองรับ เซิร์ฟเวอร์อื่นจะใช้เสียงของโทรศัพท์เครื่องนี้",
   "mobile.settings.voice.gptLive.automatic": "อัตโนมัติ",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI จะพูดด้วยเสียงนี้ในบทสนทนาด้วยเสียงครั้งถัดไป เมื่อเลือก อัตโนมัติ OpenAI จะเลือกเสียงเอง",
+    "OpenAI จะพูดด้วยเสียงนี้ในบทสนทนาด้วยเสียงครั้งถัดไป เมื่อเลือก อัตโนมัติ OpenAI จะเลือกเสียงเอง เอเจนต์ที่มีเสียงของตนเองใน บทสนทนาด้วยเสียง จะใช้เสียงนั้น",
   "mobile.settings.voice.gptLive.serversTitle": "เซิร์ฟเวอร์",
   "mobile.settings.voice.gptLive.serversFooter":
     "แตะเซิร์ฟเวอร์ที่ต้องลงชื่อเข้าใช้เพื่อเชื่อมต่อ Codex กับบัญชี ChatGPT เฉพาะเจ้าของหรือผู้ดูแลเท่านั้นที่เห็นการลงชื่อเข้าใช้ของเซิร์ฟเวอร์",

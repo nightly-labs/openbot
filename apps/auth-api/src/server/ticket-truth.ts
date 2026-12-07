@@ -26,6 +26,7 @@ export interface TicketTruthBindings extends TruthCounterBindings {
   readonly TICKET_TRUTH_MODE?: string | undefined;
   readonly TICKET_TRUTH_SAMPLE?: string | undefined;
   readonly TICKET_TRUTH_READ_WAIT_MS?: string | undefined;
+  readonly SESSION_FEED_SHARED?: string | undefined;
 }
 
 type TicketTruthAccount = { authSessionHash: string } | { authSessionId: string; userId: string };
@@ -274,7 +275,7 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
   if (!TRUTH_MODES.has(bindings.HOST_TRUTH_MODE?.trim() ?? "")) return null;
   if (!TRUTH_MODES.has(bindings.SESSION_TRUTH_MODE?.trim() ?? "")) return null;
   const database = bindings.DB;
-  const changes = new SessionCache(database);
+  const changes = new SessionCache(database, bindings.SESSION_FEED_SHARED);
   const sample = positive(bindings.TICKET_TRUTH_SAMPLE, DEFAULT_SAMPLE, Number.MAX_SAFE_INTEGER);
   const random = options.random ?? Math.random;
   const count = (kind: string, now: number) => options.schedule(countLater(bindings, database, now, kind));

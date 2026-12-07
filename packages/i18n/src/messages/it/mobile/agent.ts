@@ -12,6 +12,9 @@ export const messages = {
   "mobile.agent.session.pending": "Le modifiche si applicano al prossimo turno.",
   "mobile.agent.pin.pin": "Fissa",
   "mobile.agent.pin.unpin": "Non fissare più",
+  "mobile.agent.pin.pinInFolder": "Fissa nella cartella",
+  "mobile.agent.pin.unpinFromFolder": "Non fissare nella cartella",
+  "mobile.agent.pin.pinnedInFolder": "Fissato nella cartella",
   "mobile.agent.pin.pinNamed": "Fissa {name}",
   "mobile.agent.pin.unpinNamed": "Non fissare più {name}",
   "mobile.agent.pin.limitReached": "Limite di chat fissate raggiunto. Rimuovi prima una chat dai fissati.",
@@ -284,6 +287,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "Se il server era spento all'ora pianificata",
   "mobile.agent.record.missedPolicy.skip": "Salta questa esecuzione",
   "mobile.agent.record.missedPolicy.runOnce": "Esegui una volta al ritorno del server",
+  "mobile.agent.record.checkScript": "Script di controllo",
+  "mobile.agent.record.checkScript.help":
+    "Prima di ogni esecuzione pianificata, OpenBot esegue questo script dalla cartella degli script dell'agente. Se lo script non trova nulla di nuovo, l'esecuzione termina senza il modello.",
+  "mobile.agent.record.checkScript.remove": "Rimuovi script",
+  "mobile.agent.record.checkScript.removeFailed": "Lo script di controllo non è stato rimosso. Riprova.",
   "mobile.agent.record.resultDestination": "Invia le risposte a",
   "mobile.agent.record.resultDestination.none": "Solo questa chat",
   "mobile.agent.record.resultDestination.unavailable": "{place} (disattivato)",
@@ -375,7 +383,7 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "Quando {model} raggiunge il limite di utilizzo prima che {name} inizi a scrivere, {name} ti chiede quale modello usare.",
   "mobile.agent.backupModels.introAutomatic":
-    "Quando {model} raggiunge il limite di utilizzo, {name} passa al primo modello disponibile nell'ordine. {name} cambia modello anche quando {model} fallisce per un errore del provider prima che {name} inizi a scrivere.",
+    "Quando {model} raggiunge il limite di utilizzo o di spesa, {name} passa al primo modello disponibile nell'ordine. {name} cambia modello anche quando {model} fallisce per un errore del provider prima che {name} inizi a scrivere.",
   "mobile.agent.backupModels.ask": "Chiedi prima di cambiare",
   "mobile.agent.backupModels.order": "Ordine",
   "mobile.agent.backupModels.empty": "Nessun ordine impostato. {name} propone ogni modello disponibile.",
@@ -430,6 +438,15 @@ export const messages = {
   "mobile.agent.advanced.chat": "Chat",
   "mobile.agent.notifications.failed": "Impossibile modificare le notifiche",
   "mobile.agent.notifications.failedBody": "L'host non ha potuto salvare questa modifica.",
+  "mobile.agent.voice.title": "Conversazione vocale",
+  "mobile.agent.voice.default": "Predefinita",
+  "mobile.agent.voice.footer":
+    "Tutti quelli che hanno una conversazione vocale con {name} sentono questa voce. Con Predefinita, ognuno sente la GPT Live Voice scelta nelle proprie impostazioni.",
+  "mobile.agent.voice.footerReadOnly":
+    "Tutti quelli che hanno una conversazione vocale con {name} sentono questa voce. Con Predefinita, ognuno sente la GPT Live Voice scelta nelle proprie impostazioni. Solo chi può gestire {name} può cambiarla.",
+  "mobile.agent.voice.loadFailed": "Impossibile caricare la voce.",
+  "mobile.agent.voice.saveFailed": "Impossibile cambiare la voce. Riprova.",
+  "mobile.agent.voice.unsupported": "Questo host non supporta le voci degli agenti. Aggiorna OpenBot sull’host.",
   "mobile.agent.notificationLevel.title": "Avvisami per",
   "mobile.agent.notificationLevel.server": "Impostazione del server",
   "mobile.agent.notificationLevel.serverValue": "Impostazione del server ({level})",
@@ -584,7 +601,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Questo server non può elencare ciò che ha bisogno di te. Aggiorna il server all’ultima versione.",
   "mobile.agent.attention.label": "Ha bisogno di te: {total}",
-  "mobile.agent.attention.loading": "Controllo di ciò che ha bisogno di te",
   "mobile.agent.attention.loadFailed": "Impossibile caricare ciò che ha bisogno di te.",
   "mobile.agent.attention.offline": "Copia salvata. Connettiti al server per agire.",
   "mobile.agent.attention.state.reply": "Nuova risposta in un thread",
@@ -650,6 +666,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "Larghezza elenco chat",
   "mobile.agent.home.waiting": "In attesa della connessione",
   "mobile.agent.home.waitingBody": "L'elenco degli agenti si caricherà quando questo server sarà connesso.",
+  "mobile.agent.home.waitingOwnerBody":
+    "Verifica che il computer di {name} sia acceso e che OpenBot sia aperto. Se questo server funziona nell'app desktop di OpenBot, verifica anche che Pubblica questo server sia attivo in Impostazioni server → Membri.",
   "mobile.agent.home.noAgents": "Nessun agente su questo server",
   "mobile.agent.home.noAgentsBody": "Aggiungi un agente per iniziare a lavorare dal telefono.",
   "mobile.agent.home.chatOptions": "Opzioni della chat",

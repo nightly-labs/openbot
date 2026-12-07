@@ -12,6 +12,9 @@ export const messages = {
   "mobile.agent.session.pending": "変更は次のターンから適用されます。",
   "mobile.agent.pin.pin": "ピン留め",
   "mobile.agent.pin.unpin": "ピン留めを解除",
+  "mobile.agent.pin.pinInFolder": "フォルダ内でピン留め",
+  "mobile.agent.pin.unpinFromFolder": "フォルダ内のピン留めを解除",
+  "mobile.agent.pin.pinnedInFolder": "フォルダ内でピン留め済み",
   "mobile.agent.pin.pinNamed": "{name} をピン留め",
   "mobile.agent.pin.unpinNamed": "{name} のピン留めを解除",
   "mobile.agent.pin.limitReached": "ピン留めの上限に達しました。先にチャットのピン留めを解除してください。",
@@ -286,6 +289,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "予定時刻にサーバーがオフだった場合",
   "mobile.agent.record.missedPolicy.skip": "この実行をスキップ",
   "mobile.agent.record.missedPolicy.runOnce": "サーバーが戻ったときに 1 回実行",
+  "mobile.agent.record.checkScript": "チェックスクリプト",
+  "mobile.agent.record.checkScript.help":
+    "予定された各実行の前に、OpenBot はエージェントの scripts フォルダーからこのスクリプトを実行します。新しいものが見つからない場合、実行はモデルを使わずに終了します。",
+  "mobile.agent.record.checkScript.remove": "スクリプトを削除",
+  "mobile.agent.record.checkScript.removeFailed": "チェックスクリプトを削除できませんでした。もう一度お試しください。",
   "mobile.agent.record.resultDestination": "回答の送信先",
   "mobile.agent.record.resultDestination.none": "このチャットのみ",
   "mobile.agent.record.resultDestination.unavailable": "{place}（オフ）",
@@ -378,7 +386,7 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "{name} が書き始める前に {model} が使用量の上限に達した場合、{name} はどのモデルを使うかを確認します。",
   "mobile.agent.backupModels.introAutomatic":
-    "{model} が使用量の上限に達した場合、{name} は順番の中で最初に使えるモデルに切り替えます。{name} が書き始める前に {model} がプロバイダーのエラーで失敗した場合も切り替えます。",
+    "{model} が使用量または支出の上限に達した場合、{name} は順番の中で最初に使えるモデルに切り替えます。{name} が書き始める前に {model} がプロバイダーのエラーで失敗した場合も切り替えます。",
   "mobile.agent.backupModels.ask": "切り替える前に確認",
   "mobile.agent.backupModels.order": "順番",
   "mobile.agent.backupModels.empty": "順番は設定されていません。{name} は使えるモデルをすべて表示します。",
@@ -433,6 +441,16 @@ export const messages = {
   "mobile.agent.advanced.chat": "チャット",
   "mobile.agent.notifications.failed": "通知を変更できませんでした",
   "mobile.agent.notifications.failedBody": "ホストはこの変更を保存できませんでした。",
+  "mobile.agent.voice.title": "音声会話",
+  "mobile.agent.voice.default": "デフォルト",
+  "mobile.agent.voice.footer":
+    "{name} と音声会話をするすべての人にこの声が聞こえます。「デフォルト」では、各自が自分の設定で選んだ GPT Live Voice が聞こえます。",
+  "mobile.agent.voice.footerReadOnly":
+    "{name} と音声会話をするすべての人にこの声が聞こえます。「デフォルト」では、各自が自分の設定で選んだ GPT Live Voice が聞こえます。{name} を管理できる人だけが変更できます。",
+  "mobile.agent.voice.loadFailed": "声を読み込めませんでした。",
+  "mobile.agent.voice.saveFailed": "声を変更できませんでした。もう一度お試しください。",
+  "mobile.agent.voice.unsupported":
+    "このホストはエージェントの声に対応していません。ホストの OpenBot を更新してください。",
   "mobile.agent.notificationLevel.title": "通知する内容",
   "mobile.agent.notificationLevel.server": "サーバーの設定",
   "mobile.agent.notificationLevel.serverValue": "サーバーの設定（{level}）",
@@ -584,7 +602,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "このサーバーでは対応が必要な項目を一覧にできません。サーバーを最新バージョンに更新してください。",
   "mobile.agent.attention.label": "対応が必要: {total}",
-  "mobile.agent.attention.loading": "対応が必要な項目を確認中",
   "mobile.agent.attention.loadFailed": "対応が必要な項目を読み込めませんでした。",
   "mobile.agent.attention.offline": "保存されたコピーです。操作するにはサーバーに接続してください。",
   "mobile.agent.attention.state.reply": "スレッドに新しい返信",
@@ -646,6 +663,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "チャットリストの幅",
   "mobile.agent.home.waiting": "接続を待っています",
   "mobile.agent.home.waitingBody": "このサーバーが接続されると、エージェントの一覧が読み込まれます。",
+  "mobile.agent.home.waitingOwnerBody":
+    "{name} のコンピューターの電源が入っていて、OpenBot が開いていることを確認してください。このサーバーが OpenBot デスクトップアプリで動いている場合は、「サーバーの設定」→「メンバー」で「このサーバーを公開」がオンになっていることも確認してください。",
   "mobile.agent.home.noAgents": "このサーバーにエージェントはいません",
   "mobile.agent.home.noAgentsBody": "エージェントを追加すると、スマートフォンから作業を始められます。",
   "mobile.agent.home.chatOptions": "チャットのオプション",

@@ -542,6 +542,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSanJose2": "Сан-Хосе 2",
   "mobile.server.settings.signalHomePlaceSydney": "Сидней",
   "mobile.server.settings.signalHomePlaceSingapore": "Сингапур",
+  "mobile.server.settings.signalHomePlaceTokyo": "Токио",
   "mobile.server.settings.voiceModelDescription":
     "Агенты на этом сервере используют эту модель, чтобы расшифровывать звук видео без субтитров.",
   "mobile.server.settings.voiceModelLoading": "Загрузка распознавания речи…",
@@ -1167,6 +1168,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "Разрешить давать задачи",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "Только чтение: агенты могут читать этот чат, а OpenBot никогда в нём не пишет.",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · Каждое сообщение",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "Отвечать на каждое сообщение",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "Отвечать только на упоминания",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "Каждое сообщение: агент читает каждое сообщение в этой группе и отвечает, только когда сообщение адресовано ему.",
   "mobile.server.connectors.whatsapp.addContact": "Добавить контакт",
   "mobile.server.connectors.whatsapp.addGroup": "Добавить группу",
   "mobile.server.connectors.whatsapp.contactTitle": "Добавить контакт",
@@ -1225,6 +1231,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot открывает страницу входа провайдера на этом телефоне. Если нужно скопировать что-то обратно, OpenBot сначала показывает шаги.",
   "mobile.server.providers.connectOnComputer": "Подключите этого провайдера в OpenBot на компьютере.",
+  "mobile.server.providers.turnOnOnComputer": "Включите этого провайдера в OpenBot на компьютере.",
   "mobile.server.providers.signInTo": "Вход в {name}",
   "mobile.server.providers.starting": "Запуск входа на сервере…",
   "mobile.server.providers.openPage": "Открыть страницу входа",
@@ -1293,6 +1300,7 @@ export const messages = {
   "mobile.server.providers.status.ready": "Установлено",
   "mobile.server.providers.status.notInstalled": "Не установлено",
   "mobile.server.providers.status.checking": "Проверка",
+  "mobile.server.providers.status.off": "Выключен",
   "mobile.server.providers.addAccountWithCode": "Добавить аккаунт по коду",
   "mobile.server.providers.addAccountWithKey": "Добавить аккаунт по API-ключу",
   "mobile.server.providers.accountSignInWithCode": "Войти по коду",
@@ -1351,12 +1359,15 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "Не удалось загрузить время кеша промптов этого сервера.",
   "mobile.server.providers.cacheExpiryCompaction": "Сжимать до истечения кэша",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "Когда чат с контекстом от 200K токенов простаивает с кэшем на 1 час, агент сжимает контекст до истечения кэша. Тогда следующее сообщение не читает весь контекст заново без кэша.",
+    "Когда чат с контекстом от 100K токенов простаивает с кэшем на 1 час, агент сжимает контекст до истечения кэша. Тогда следующее сообщение не читает весь контекст заново без кэша.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Не удалось загрузить настройку сжатия этого сервера.",
   "mobile.server.providers.compactWindow": "Сжимать чаты при",
   "mobile.server.providers.compactWindowHint":
     "Claude Code кратко излагает старые ходы чата, когда чат достигает этого размера. Меньше — ходы быстрее и дешевле. Больше — сохраняется больше деталей. Модель с меньшим окном сжимает на своём пределе.",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "OpenBot кратко излагает старые ходы чата, когда чат достигает этого размера. Меньше — ходы быстрее и дешевле. Больше — сохраняется больше деталей. Модель с меньшим окном сжимает на своём пределе.",
   "mobile.server.providers.compactWindowDefault": "По умолчанию Claude Code",
+  "mobile.server.providers.compactWindowModelLimit": "Лимит модели",
   "mobile.server.providers.compactWindowTokens": "{size} токенов",
   "mobile.server.providers.compactWindowLoadFailed": "Не удалось загрузить размер сжатия этого сервера.",
   "mobile.server.environment.row": "Переменные",
@@ -1410,6 +1421,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse использует этот ключ, а не ваш вход. Чтобы использовать вход, удалите ключ.",
   "mobile.server.providers.sectionUse": "Использование",
+  "mobile.server.providers.useProvider": "Использовать {name}",
+  "mobile.server.providers.turnOnToUse": "Включите {name}, чтобы использовать его.",
   "mobile.server.providers.unused": "Не используется агентами",
   "mobile.server.providers.usedByCount": {
     one: "Используется {count} агентом",

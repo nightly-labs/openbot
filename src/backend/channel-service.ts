@@ -44,7 +44,7 @@ import { isFixedSourceText, matchingSourceKeys, type SourceMessages, sourceText 
 import { createOpenBotLogger } from "@openbot/logging";
 import type { CauseCode } from "@openbot/telemetry";
 import { Deferred, Effect, Exit, Fiber, Result, Schema, Scope } from "effect";
-import { isTextAnswer } from "./agent/routine-quiet-runs";
+import { isNoUpdateMarkerText, isTextAnswer } from "./agent/routine-quiet-runs";
 import { setChannelFolderSource } from "./agent/workspace-sandbox";
 import { type ChannelOperationError, channelFailure, channelResult, channelSync } from "./channel-effects";
 import {
@@ -1521,7 +1521,8 @@ export class ChannelService {
               .pipe(Effect.mapError(channelFailure)),
           );
           const timedOut = Result.isFailure(generated) && routingTimedOut(generated.failure.cause);
-          const response = timedOut ? "" : channelResult(generated);
+          const usedTool = Result.isFailure(generated) && routingUsedTool(generated.failure.cause);
+          const response = timedOut || usedTool ? "" : channelResult(generated);
           if (this.#deletedChannels.has(channelId)) return;
           if (this.routingState(channelId) !== revision) {
             this.#wakeAgain.add(channelId);
@@ -1532,6 +1533,13 @@ export class ChannelService {
           let keys: string[] | null = null;
           if (timedOut) {
             logger.warn("A routing turn did not answer in time, so the lead takes the request.", {
+              channelId,
+              provider: lead.provider,
+              model: lead.model,
+            });
+            decision = { agentId: lead.id };
+          } else if (usedTool) {
+            logger.warn("A routing turn tried to use a tool, so the lead takes the request.", {
               channelId,
               provider: lead.provider,
               model: lead.model,
@@ -2726,6 +2734,17 @@ export class ChannelService {
       if (!history.has(id)) history.set(id, this.store.message(channelId, id));
       return history.get(id) ?? undefined;
     };
+    const shownRoutineRun = (assignment: ChannelAssignment): boolean => {
+      const rootId = taskOf(assignment.taskId)?.rootTaskId;
+      const requestId = rootId === undefined ? undefined : taskOf(rootId)?.requestMessageId;
+      if (requestId === undefined) return false;
+      const request = existing(requestId);
+      return (
+        request?.author.kind === "member" &&
+        request.author.id.startsWith("routine:") &&
+        this.hooks.quietRoutineRequest?.(requestId) !== true
+      );
+    };
     const messages: ChannelMessage[] = [];
     let provisional: boolean | undefined;
     const provisionalAnswers = () => {
@@ -2783,6 +2802,7 @@ export class ChannelService {
         !message.questionPrompt
       )
         continue;
+      if (!original && isNoUpdateMarkerText(message) && !shownRoutineRun(assignment)) continue;
       if (
         !original &&
         message.author === "assistant" &&
@@ -4071,6 +4091,10 @@ function routingRequest(text: string): string {
 
 function routingTimedOut(error: unknown): boolean {
   return error instanceof Error && error.message === sourceText("error.agent.profileTimedOut");
+}
+
+function routingUsedTool(error: unknown): boolean {
+  return error instanceof Error && error.message === sourceText("error.agent.profileToolUse");
 }
 
 const CHANNEL_LEAD_FAILURE_KEYS = [

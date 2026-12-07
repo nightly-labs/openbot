@@ -58,6 +58,7 @@ export function encodeTeamProtocolV8WebRtcHttpResponse(
     memoryChanges?: boolean;
     queueHold?: boolean;
     queueHoldSignIn?: boolean;
+    queueWelcome?: boolean;
   } = {},
 ) {
   if (status === 204) return {};
@@ -93,6 +94,7 @@ export function createTeamProtocolV8Event(
     memoryChanges?: boolean;
     queueHold?: boolean;
     queueHoldSignIn?: boolean;
+    queueWelcome?: boolean;
     errorLink?: boolean;
     turnRetry?: boolean;
   } = {},

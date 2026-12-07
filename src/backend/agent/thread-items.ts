@@ -231,6 +231,13 @@ function isClaudeContextOverflow(provider: AgentProvider, message: string): bool
   return provider === "claude" && /^Prompt is too long\b/.test(message);
 }
 
+export function isCodexContextOverflow(provider: AgentProvider, message: string, errorInfo: string | null): boolean {
+  return (
+    provider === "codex" &&
+    (errorInfo === "contextWindowExceeded" || /\bran out of room in the model's context window\b/iu.test(message))
+  );
+}
+
 function isPiContextOverflow(provider: AgentProvider, message: string): boolean {
   return (
     (provider === "pi" || isKeyOnlyProvider(provider)) &&

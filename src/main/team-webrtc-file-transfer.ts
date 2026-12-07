@@ -72,6 +72,7 @@ interface OutgoingTransfer {
   lastProgressAt: number;
   cancelled: Error | null;
   onProgress?: ((acknowledged: number, size: number) => void) | undefined;
+  requestId?: string | undefined;
 }
 
 interface IncomingWatch {
@@ -192,6 +193,7 @@ export class TeamWebRtcFileTransfer {
       mimeType: string;
       body: AsyncIterable<Uint8Array> | Iterable<Uint8Array>;
       expectedSize?: number | undefined;
+      requestId?: string | undefined;
     },
   ): Effect.fn.Return<{ transferId: string; size: number }, RemoteWorkflowError> {
     return yield* this.#owned(
@@ -245,6 +247,7 @@ export class TeamWebRtcFileTransfer {
                   mimeType: input.mimeType,
                   size,
                   sha256: hash.digest("hex"),
+                  requestId: input.requestId,
                   read: async (offset, length) => {
                     const bytes = new Uint8Array(length);
                     const { bytesRead } = await source.read(bytes, 0, length, offset);
@@ -313,7 +316,7 @@ export class TeamWebRtcFileTransfer {
   readonly #sendOutgoingEffect = Effect.fn("TeamFileTransfer.sendOutgoing")(function* (
     this: TeamWebRtcFileTransfer,
     peerId: string,
-    input: Pick<OutgoingTransfer, "name" | "mimeType" | "size" | "sha256" | "read" | "onProgress">,
+    input: Pick<OutgoingTransfer, "name" | "mimeType" | "size" | "sha256" | "read" | "onProgress" | "requestId">,
     deadline?: number,
   ): Effect.fn.Return<string, RemoteWorkflowError> {
     const transferId = randomUUID();
@@ -331,6 +334,7 @@ export class TeamWebRtcFileTransfer {
       lastProgressAt: Date.now(),
       cancelled: null,
       onProgress: input.onProgress,
+      requestId: input.requestId,
     };
     return yield* Effect.gen({ self: this }, function* () {
       yield* this.#waitUntilEffect(
@@ -834,6 +838,7 @@ export class TeamWebRtcFileTransfer {
             size: transfer.size,
             mimeType: transfer.mimeType,
             sha256: transfer.sha256,
+            ...(transfer.requestId === undefined ? {} : { requestId: transfer.requestId }),
           }),
         );
         yield* this.#waitUntilEffect(
