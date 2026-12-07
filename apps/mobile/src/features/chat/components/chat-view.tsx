@@ -738,8 +738,9 @@ export function ChatView({
   }, [isFocused, target.serverId]);
   const gptLiveAvailable =
     target.kind === "agent" && gptLiveChosen && serverLiveVoice && liveVoiceWebRtc !== null && !gptLiveMissing;
+  const voiceDictationAvailable = useVoiceDictationAvailable();
   const phoneLiveAvailable =
-    useVoiceDictationAvailable() && Boolean(speechNative) && (conversation !== null || liveChannel !== null);
+    voiceDictationAvailable && Boolean(speechNative) && (conversation !== null || liveChannel !== null);
   const call = useVoiceCallFor(outboxKey);
   const callMode = useVoiceCallModeFor(outboxKey);
   useEffect(() => (isFocused ? showVoiceCallChat(outboxKey) : undefined), [isFocused, outboxKey]);
@@ -785,7 +786,9 @@ export function ChatView({
     spoke: liveSpoke,
   } = live;
   const voiceName = voiceAgent?.name ?? target.name;
-  const liveVoiceSetup = (voiceMissing || modelCaptureAvailable()) && (conversation !== null || liveChannel !== null);
+  const liveVoiceSetup =
+    (voiceMissing || (!voiceDictationAvailable && modelCaptureAvailable())) &&
+    (conversation !== null || liveChannel !== null);
   const composerVoice = useMemo((): ComposerVoice | undefined => {
     if (!liveAvailable && !liveOpen && !liveVoiceSetup) return undefined;
     const source = {
