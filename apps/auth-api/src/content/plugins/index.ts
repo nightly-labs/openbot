@@ -23,6 +23,7 @@ import { NETLIFY_PLUGIN_GUIDE } from "./netlify";
 import { NOTION_PLUGIN_GUIDE } from "./notion";
 import { OMNISEND_PLUGIN_GUIDE } from "./omnisend";
 import { PAPER_PLUGIN_GUIDE } from "./paper";
+import { PILOTERR_PLUGIN_GUIDE } from "./piloterr";
 import type { PluginGuide } from "./plugin-guide";
 import { POSTHOG_PLUGIN_GUIDE } from "./posthog";
 import { POSTIZ_PLUGIN_GUIDE } from "./postiz";
@@ -83,6 +84,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   neon: NEON_PLUGIN_GUIDE,
   huggingface: HUGGINGFACE_PLUGIN_GUIDE,
   atlassian: ATLASSIAN_PLUGIN_GUIDE,
+  piloterr: PILOTERR_PLUGIN_GUIDE,
 };
 
 export function findPluginGuide(slug: string): PluginGuide | null {

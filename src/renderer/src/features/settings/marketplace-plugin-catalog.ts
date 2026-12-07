@@ -8006,6 +8006,48 @@ const PICSART: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/picsart",
 };
 
+const PILOTERR: MarketplacePluginDetail = {
+  id: "plugin-piloterr",
+  slug: "piloterr",
+  name: "Piloterr",
+  tagline: "Web scraping API",
+  description:
+    "Piloterr lets agents get structured data from public websites through one API, such as Amazon products, LinkedIn companies and profiles, Google results, Zillow listings and Crunchbase companies. Agents search Piloterr's catalog of endpoints, read the parameters of one endpoint and call it. Piloterr runs the proxies, headless browsers and anti-bot handling. Sign in to your Piloterr account through the browser. Each call uses credits from your Piloterr account.",
+  category: "research",
+  creatorName: "Piloterr",
+  iconUrl: "https://www.piloterr.com/brand-assets/piloterr/apple-touch-icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-endpoints", text: "Which Piloterr endpoints can get real estate listings?" },
+    { id: "prompt-company", text: "Get the company profile of stripe.com: industry, size and headquarters." },
+    { id: "prompt-product", text: "Find the price, rating and number of reviews of the Kindle Paperwhite on Amazon." },
+    { id: "prompt-credits", text: "How many Piloterr credits do I have left?" },
+  ],
+  apps: [
+    {
+      id: "app-piloterr-mcp",
+      name: "Piloterr",
+      description:
+        "Search, describe and call Piloterr's scraping endpoints, over Piloterr's MCP server with browser sign-in.",
+      iconUrl: "https://www.piloterr.com/brand-assets/piloterr/apple-touch-icon.png",
+      server: {
+        name: "piloterr",
+        transport: "http",
+        url: "https://mcp.piloterr.com/",
+        auth: [{ id: "piloterr-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://www.piloterr.com",
+  privacyPolicyUrl: "https://www.piloterr.com/privacy-policy",
+  termsUrl: "https://www.piloterr.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/piloterr",
+};
+
 const PIPEDRIVE: MarketplacePluginDetail = {
   id: "plugin-pipedrive",
   slug: "pipedrive",
@@ -11074,6 +11116,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   PARALLEL,
   PENNYLANE,
   PICSART,
+  PILOTERR,
   PIPEDRIVE,
   PLANETSCALE,
   PLANNINGCENTER,

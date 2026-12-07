@@ -1137,6 +1137,12 @@
       "detailSha256": "094fab7e0d2a07ed294f126694ca03f598ad5f0e8ae26cbfbc2431a5cc1fa564"
     },
     {
+      "slug": "piloterr",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "bff2dd7748d9a79d0ff00eeb99f9aebfe0d031935b328bd60c3962ab4c86de6b"
+    },
+    {
       "slug": "pipedrive",
       "version": "1.0.0",
       "featured": false,
