@@ -68,11 +68,11 @@ import type { EmailHost } from "../email/email-port";
 import { type ServerStorageOptions, ServerStoragePanel } from "../files/ServerStoragePanel";
 import { hostedPlanStorageGb } from "../files/storage-usage";
 import { type HostProviderSettings, HostProviderSettingsPanel } from "../settings/ProviderSettingsSection";
-import type {
-  HostClaudeCompactWindowOptions,
-  ProviderClaudeCompactWindowSource,
-} from "../settings/provider-claude-compact-window";
 import type { HostClaudeUserSetupOptions, ProviderClaudeUserSetupSource } from "../settings/provider-claude-user-setup";
+import type {
+  HostContextCompactionSizesOptions,
+  ProviderContextCompactionSizesSource,
+} from "../settings/provider-context-compaction-sizes";
 import type { HostProviderEnvironmentOptions, ProviderEnvironmentSource } from "../settings/provider-environment";
 import type { HostDefaultProviderOptions, HostDefaultProviderSource } from "../settings/provider-host-default";
 import type { HostModelVisibilityOptions, ProviderModelVisibilitySource } from "../settings/provider-model-visibility";
@@ -161,7 +161,7 @@ export interface ServerSettingsModalProps {
   browsingMemory?: ServerBrowsingMemoryOptions | undefined;
   hostPromptCacheTtl?: HostPromptCacheTtlOptions | undefined;
   claudeUserSetup?: HostClaudeUserSetupOptions | undefined;
-  claudeCompactWindow?: HostClaudeCompactWindowOptions | undefined;
+  compactionSizes?: HostContextCompactionSizesOptions | undefined;
   providerEnvironment?: HostProviderEnvironmentOptions | undefined;
   hostModelVisibility?: HostModelVisibilityOptions | undefined;
   hostDefaultProvider?: HostDefaultProviderOptions | undefined;
@@ -344,11 +344,12 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "claude-user-setup-v1")) return undefined;
     return { ...options, serverId: props.server.id, remote: !local() };
   }
-  function claudeCompactWindowSource(): ProviderClaudeCompactWindowSource | undefined {
-    const options = props.claudeCompactWindow;
-    if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "claude-compact-window-v1"))
-      return undefined;
-    return { ...options, serverId: props.server.id };
+  function compactionSizesSource(): ProviderContextCompactionSizesSource | undefined {
+    const options = props.compactionSizes;
+    if (!options || !actionsAvailable()) return undefined;
+    const perProvider = serverCanAdminister(props.server, "context-compaction-sizes-v1");
+    if (!perProvider && !serverCanAdminister(props.server, "claude-compact-window-v1")) return undefined;
+    return { ...options, serverId: props.server.id, perProvider };
   }
   function providerEnvironmentSource(): ProviderEnvironmentSource | undefined {
     const options = props.providerEnvironment;
@@ -909,7 +910,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                   onDetailChange={setProviderDetail}
                   promptCache={promptCacheSource()}
                   claudeUserSetup={claudeUserSetupSource()}
-                  claudeCompactWindow={claudeCompactWindowSource()}
+                  compactionSizes={compactionSizesSource()}
                   providerEnvironment={providerEnvironmentSource()}
                   modelVisibility={modelVisibilitySource()}
                   hostDefaultProvider={hostDefaultProviderSource()}

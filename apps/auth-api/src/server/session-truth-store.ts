@@ -1,8 +1,9 @@
-import { SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
+import type { ActivityKind, ActivityRow } from "./activity-truth";
+import { laterUtcDay, SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
 
 export const SESSION_TRUTH_SETTLE_MS = 60_000;
+const SESSION_TRUTH_PRUNE_AFTER_MS = 2 * 24 * 60 * 60_000;
 const SESSION_TRUTH_IDLE_SLACK_MS = 2 * 24 * 60 * 60_000;
-const DAY_MS = 24 * 60 * 60_000;
 
 export interface SessionTruthAuthRow {
   readonly id: string;
@@ -27,9 +28,19 @@ export interface SessionTruthWatchRow {
   readonly revokedAt: number | null;
 }
 
+export type SessionTruthUser = {
+  readonly id: string;
+  readonly email: string;
+  readonly name: string | null;
+  readonly avatar_url: string | null;
+  readonly analytics_enabled: number | null;
+  readonly chat_color: string | null;
+};
+
 export interface SessionTruthSnapshot {
   readonly readAt: number;
   readonly userExists: boolean;
+  readonly user?: SessionTruthUser | null;
   readonly authComplete: boolean;
   readonly watchComplete: boolean;
   readonly auth: readonly SessionTruthAuthRow[];
@@ -37,6 +48,43 @@ export interface SessionTruthSnapshot {
 }
 
 export type SessionTruthTouch = "updated" | "same" | "missing" | "unsynced";
+
+export type SessionTruthRead =
+  | { readonly state: "unsynced" | "stale" | "missing" | "invalid" | "uncertain" }
+  | {
+      readonly state: "valid";
+      readonly syncedAt: number;
+      readonly user: SessionTruthUser;
+      readonly expiresAt: number;
+      readonly usedAt: number;
+      readonly mobile: boolean;
+    };
+
+export type SessionTruthWatchRead =
+  | { readonly state: "unsynced" | "stale" | "missing" | "invalid" }
+  | {
+      readonly state: "valid";
+      readonly syncedAt: number;
+      readonly watchSessionId: string;
+      readonly publicKey: string;
+      readonly expiresAt: number;
+    };
+
+export interface SessionTruthTicketInput {
+  readonly caller: { readonly id: string } | { readonly tokenHash: string };
+  readonly ownerHash: string | null;
+}
+
+export type SessionTruthTicketRead =
+  | { readonly state: "unsynced" | "stale" | "invalid" }
+  | {
+      readonly state: "valid";
+      readonly syncedAt: number;
+      readonly callerId: string;
+      readonly callerHash: string;
+      readonly callerUsedAt: number;
+      readonly ownerId: string | null;
+    };
 
 export type SessionTruthCheck =
   | { readonly kind: "auth"; readonly id: string; readonly valid: boolean; readonly mobile: boolean }
@@ -75,8 +123,25 @@ type TruthRow = {
 
 type TruthState = "valid" | "invalid" | "uncertain";
 
+type ProfileRow = SessionTruthUser & { read_at: number; stale_at: number | null };
+
 const SESSIONS_EXIST = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'truth_sessions'";
 const DIFFERENCES_EXIST = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'truth_differences'";
+const PROFILE_EXISTS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'truth_profile'";
+const ACTIVITY_EXISTS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'truth_activity'";
+const ACTIVITY_SCHEMA = `CREATE TABLE IF NOT EXISTS truth_activity (
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL,
+  used_at INTEGER NOT NULL,
+  queued_at INTEGER NOT NULL,
+  PRIMARY KEY (kind, id)
+) WITHOUT ROWID`;
+const QUEUE_ACTIVITY = `INSERT INTO truth_activity(kind, id, used_at, queued_at) VALUES (?, ?, ?, ?)
+ON CONFLICT(kind, id) DO UPDATE SET used_at = excluded.used_at, queued_at = excluded.queued_at`;
+const ACTIVITY_DUE = "SELECT MIN(queued_at) AS queued_at FROM truth_activity";
+const ACTIVITY_ROWS = "SELECT kind, id, used_at FROM truth_activity ORDER BY queued_at LIMIT ?";
+const ACTIVITY_COPIED = "DELETE FROM truth_activity WHERE kind = ? AND id = ? AND used_at = ?";
+const DELETE_ACTIVITY = "DELETE FROM truth_activity";
 const SESSIONS_SCHEMA = `CREATE TABLE IF NOT EXISTS truth_sessions (
   kind TEXT NOT NULL,
   id TEXT NOT NULL,
@@ -93,6 +158,17 @@ const SESSIONS_SCHEMA = `CREATE TABLE IF NOT EXISTS truth_sessions (
   link_host_id TEXT,
   PRIMARY KEY (kind, id)
 ) WITHOUT ROWID`;
+const PROFILE_SCHEMA = `CREATE TABLE IF NOT EXISTS truth_profile (
+  slot INTEGER PRIMARY KEY CHECK (slot = 1),
+  id TEXT NOT NULL,
+  email TEXT NOT NULL,
+  name TEXT,
+  avatar_url TEXT,
+  analytics_enabled INTEGER,
+  chat_color TEXT,
+  read_at INTEGER NOT NULL,
+  stale_at INTEGER
+)`;
 const DIFFERENCES_SCHEMA = `CREATE TABLE IF NOT EXISTS truth_differences (
   kind TEXT PRIMARY KEY,
   count INTEGER NOT NULL,
@@ -110,22 +186,35 @@ ON CONFLICT(kind, id) DO UPDATE SET
   revoked_at = excluded.revoked_at, device_id = excluded.device_id, device_name = excluded.device_name,
   platform = excluded.platform, link_host_id = excluded.link_host_id`;
 const DELETE_ROW = "DELETE FROM truth_sessions WHERE kind = ? AND id = ?";
+const AUTH_ROW = `SELECT kind, id, token_hash, parent_hash, public_key, created_at, expires_at, used_at, revoked_at,
+  device_id, device_name, platform, link_host_id FROM truth_sessions WHERE kind = 'auth' AND id = ?`;
+const PROFILE_ROW = `SELECT id, email, name, avatar_url, analytics_enabled, chat_color, read_at, stale_at
+FROM truth_profile WHERE slot = 1`;
+const UPSERT_PROFILE = `INSERT INTO truth_profile(slot, id, email, name, avatar_url, analytics_enabled, chat_color, read_at, stale_at)
+VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(slot) DO UPDATE SET
+  id = excluded.id, email = excluded.email, name = excluded.name, avatar_url = excluded.avatar_url,
+  analytics_enabled = excluded.analytics_enabled, chat_color = excluded.chat_color, read_at = excluded.read_at,
+  stale_at = excluded.stale_at`;
+const DELETE_PROFILE = "DELETE FROM truth_profile";
+const MARK_STALE = "UPDATE truth_profile SET stale_at = MAX(COALESCE(stale_at, 0), ?)";
 const DELETE_ALL = "DELETE FROM truth_sessions";
+const AUTH_ROW_BY_TOKEN = `SELECT kind, id, token_hash, parent_hash, public_key, created_at, expires_at, used_at, revoked_at,
+  device_id, device_name, platform, link_host_id FROM truth_sessions WHERE kind = 'auth' AND token_hash = ? LIMIT 1`;
+const WATCH_ROW_BY_TOKEN = `SELECT kind, id, token_hash, parent_hash, public_key, created_at, expires_at, used_at, revoked_at,
+  device_id, device_name, platform, link_host_id FROM truth_sessions WHERE kind = 'watch' AND token_hash = ? LIMIT 1`;
+const PRUNE_ROWS = `DELETE FROM truth_sessions
+WHERE (revoked_at IS NOT NULL AND revoked_at <= ?1) OR expires_at <= ?1`;
+const ROWS_LEFT = "SELECT 1 FROM truth_sessions LIMIT 1";
 const AUTH_USED_AT = "SELECT used_at FROM truth_sessions WHERE kind = 'auth' AND id = ?";
 const UPDATE_USED_AT = "UPDATE truth_sessions SET used_at = ? WHERE kind = 'auth' AND id = ?";
+const USED_AT = "SELECT used_at FROM truth_sessions WHERE kind = ? AND id = ?";
+const SET_USED_AT = "UPDATE truth_sessions SET used_at = ? WHERE kind = ? AND id = ?";
 const COUNT_DIFFERENCE = `INSERT INTO truth_differences(kind, count, last_at) VALUES (?, 1, ?)
 ON CONFLICT(kind) DO UPDATE SET count = truth_differences.count + 1, last_at = excluded.last_at`;
 
 function rowKey(kind: string, id: string): string {
   return `${kind}:${id}`;
-}
-
-function utcDay(time: number): number {
-  return Math.floor(time / DAY_MS);
-}
-
-function laterDay(existing: number | null, incoming: number): boolean {
-  return existing === null || utcDay(incoming) > utcDay(existing);
 }
 
 function authRow(row: SessionTruthAuthRow): TruthRow {
@@ -170,7 +259,9 @@ function merged(existing: TruthRow | undefined, incoming: TruthRow): TruthRow {
     ...incoming,
     revoked_at: existing.revoked_at ?? incoming.revoked_at,
     used_at:
-      incoming.used_at !== null && laterDay(existing.used_at, incoming.used_at) ? incoming.used_at : existing.used_at,
+      incoming.used_at !== null && laterUtcDay(existing.used_at, incoming.used_at)
+        ? incoming.used_at
+        : existing.used_at,
   };
 }
 
@@ -218,6 +309,10 @@ function authState(row: TruthRow | undefined, now: number): TruthState {
   return "uncertain";
 }
 
+function openAuth(row: TruthRow | undefined, now: number): row is TruthRow {
+  return row !== undefined && row.revoked_at === null && row.expires_at > now;
+}
+
 function watchState(row: TruthRow | undefined, parent: TruthRow | undefined, now: number): "valid" | "invalid" {
   if (!row || row.revoked_at !== null || row.expires_at <= now) return "invalid";
   if (!parent || parent.revoked_at !== null || parent.expires_at <= now) return "invalid";
@@ -233,6 +328,8 @@ export class SessionTruthStore {
   readonly #storage: DurableObjectStorage;
   #sessions: boolean | null = null;
   #differences: boolean | null = null;
+  #profiles: boolean | null = null;
+  #activity: boolean | null = null;
 
   constructor(storage: DurableObjectStorage) {
     this.#storage = storage;
@@ -248,6 +345,21 @@ export class SessionTruthStore {
     return this.#differences;
   }
 
+  #profilesExist(): boolean {
+    this.#profiles ??= this.#storage.sql.exec(PROFILE_EXISTS).toArray().length > 0;
+    return this.#profiles;
+  }
+
+  #activityExists(): boolean {
+    this.#activity ??= this.#storage.sql.exec(ACTIVITY_EXISTS).toArray().length > 0;
+    return this.#activity;
+  }
+
+  #profile(): ProfileRow | null {
+    if (!this.#profilesExist()) return null;
+    return this.#storage.sql.exec<ProfileRow>(PROFILE_ROW).toArray()[0] ?? null;
+  }
+
   #rows(): Map<string, TruthRow> {
     const rows = new Map<string, TruthRow>();
     for (const row of this.#storage.sql.exec<TruthRow>(ALL_ROWS).toArray()) rows.set(rowKey(row.kind, row.id), row);
@@ -260,8 +372,16 @@ export class SessionTruthStore {
         this.#storage.sql.exec(SESSIONS_SCHEMA);
         this.#sessions = true;
       }
+      if (!this.#profilesExist()) {
+        this.#storage.sql.exec(PROFILE_SCHEMA);
+        this.#profiles = true;
+      }
+      const profile = this.#profile();
+      if (profile && snapshot.readAt < profile.read_at) return;
       if (!snapshot.userExists) {
         this.#storage.sql.exec(DELETE_ALL);
+        this.#storage.sql.exec(DELETE_PROFILE);
+        if (this.#activityExists()) this.#storage.sql.exec(DELETE_ACTIVITY);
         return;
       }
       const existing = this.#rows();
@@ -281,16 +401,152 @@ export class SessionTruthStore {
         if (row.kind === "auth" ? !snapshot.authComplete : !snapshot.watchComplete) continue;
         this.#storage.sql.exec(DELETE_ROW, row.kind, row.id);
       }
+      const user = snapshot.user;
+      if (!user) {
+        this.#storage.sql.exec(DELETE_PROFILE);
+        return;
+      }
+      const staleAt = profile?.stale_at != null && profile.stale_at >= snapshot.readAt ? profile.stale_at : null;
+      this.#storage.sql.exec(
+        UPSERT_PROFILE,
+        user.id,
+        user.email,
+        user.name,
+        user.avatar_url,
+        user.analytics_enabled,
+        user.chat_color,
+        snapshot.readAt,
+        staleAt,
+      );
     });
+  }
+
+  read(id: string, now: number): SessionTruthRead {
+    if (!this.#sessionsExist()) return { state: "unsynced" };
+    const profile = this.#profile();
+    if (!profile) return { state: "unsynced" };
+    if (profile.stale_at !== null) return { state: "stale" };
+    const row = this.#storage.sql.exec<TruthRow>(AUTH_ROW, id).toArray()[0];
+    if (!row) return { state: "missing" };
+    const state = authState(row, now);
+    if (state !== "valid") return { state };
+    return {
+      state: "valid",
+      syncedAt: profile.read_at,
+      user: {
+        id: profile.id,
+        email: profile.email,
+        name: profile.name,
+        avatar_url: profile.avatar_url,
+        analytics_enabled: profile.analytics_enabled,
+        chat_color: profile.chat_color,
+      },
+      expiresAt: row.expires_at,
+      usedAt: row.used_at ?? row.created_at,
+      mobile: row.device_id !== null,
+    };
+  }
+
+  watchRead(tokenHash: string, now: number): SessionTruthWatchRead {
+    if (!this.#sessionsExist()) return { state: "unsynced" };
+    const profile = this.#profile();
+    if (!profile) return { state: "unsynced" };
+    if (profile.stale_at !== null) return { state: "stale" };
+    const row = this.#storage.sql.exec<TruthRow>(WATCH_ROW_BY_TOKEN, tokenHash).toArray()[0];
+    if (!row) return { state: "missing" };
+    const parent =
+      row.parent_hash === null
+        ? undefined
+        : this.#storage.sql.exec<TruthRow>(AUTH_ROW_BY_TOKEN, row.parent_hash).toArray()[0];
+    if (watchState(row, parent, now) !== "valid" || row.public_key === null) return { state: "invalid" };
+    return {
+      state: "valid",
+      syncedAt: profile.read_at,
+      watchSessionId: row.id,
+      publicKey: row.public_key,
+      expiresAt: row.expires_at,
+    };
+  }
+
+  prune(now: number): boolean {
+    if (!this.#sessionsExist()) return false;
+    const ended = now - SESSION_TRUTH_PRUNE_AFTER_MS;
+    this.#storage.sql.exec(PRUNE_ROWS, ended);
+    return this.#storage.sql.exec(ROWS_LEFT).toArray().length > 0;
+  }
+
+  ticketRead(input: SessionTruthTicketInput, now: number): SessionTruthTicketRead {
+    if (!this.#sessionsExist()) return { state: "unsynced" };
+    const profile = this.#profile();
+    if (!profile) return { state: "unsynced" };
+    if (profile.stale_at !== null) return { state: "stale" };
+    const caller =
+      "id" in input.caller
+        ? this.#storage.sql.exec<TruthRow>(AUTH_ROW, input.caller.id).toArray()[0]
+        : this.#storage.sql.exec<TruthRow>(AUTH_ROW_BY_TOKEN, input.caller.tokenHash).toArray()[0];
+    if (!openAuth(caller, now)) return { state: "invalid" };
+    const owner =
+      input.ownerHash === null
+        ? null
+        : input.ownerHash === caller.token_hash
+          ? caller
+          : this.#storage.sql.exec<TruthRow>(AUTH_ROW_BY_TOKEN, input.ownerHash).toArray()[0];
+    if (owner !== null && !openAuth(owner, now)) return { state: "invalid" };
+    return {
+      state: "valid",
+      syncedAt: profile.read_at,
+      callerId: caller.id,
+      callerHash: caller.token_hash,
+      callerUsedAt: caller.used_at ?? caller.created_at,
+      ownerId: owner?.id ?? null,
+    };
+  }
+
+  markStale(at: number): void {
+    if (this.#profilesExist()) this.#storage.sql.exec(MARK_STALE, at);
   }
 
   touch(id: string, usedAt: number): SessionTruthTouch {
     if (!this.#sessionsExist()) return "unsynced";
     const [row] = this.#storage.sql.exec<{ used_at: number | null }>(AUTH_USED_AT, id).toArray();
     if (!row) return "missing";
-    if (!laterDay(row.used_at, usedAt)) return "same";
+    if (!laterUtcDay(row.used_at, usedAt)) return "same";
     this.#storage.sql.exec(UPDATE_USED_AT, usedAt, id);
     return "updated";
+  }
+
+  use(kind: ActivityKind, id: string, usedAt: number): SessionTruthTouch {
+    if (!this.#sessionsExist()) return "unsynced";
+    const [row] = this.#storage.sql.exec<{ used_at: number | null }>(USED_AT, kind, id).toArray();
+    if (!row) return "missing";
+    if (!laterUtcDay(row.used_at, usedAt)) return "same";
+    this.#storage.transactionSync(() => {
+      if (!this.#activityExists()) {
+        this.#storage.sql.exec(ACTIVITY_SCHEMA);
+        this.#activity = true;
+      }
+      this.#storage.sql.exec(SET_USED_AT, usedAt, kind, id);
+      this.#storage.sql.exec(QUEUE_ACTIVITY, kind, id, usedAt, usedAt);
+    });
+    return "updated";
+  }
+
+  activityQueuedAt(): number | null {
+    if (!this.#activityExists()) return null;
+    const [row] = this.#storage.sql.exec<{ queued_at: number | null }>(ACTIVITY_DUE).toArray();
+    return row?.queued_at ?? null;
+  }
+
+  activityRows(limit: number): ActivityRow[] {
+    if (!this.#activityExists()) return [];
+    return this.#storage.sql.exec<{ kind: ActivityKind; id: string; used_at: number }>(ACTIVITY_ROWS, limit).toArray();
+  }
+
+  activityCopied(rows: readonly ActivityRow[]): void {
+    if (!this.#activityExists() || rows.length === 0) return;
+    this.#storage.transactionSync(() => {
+      for (const row of rows) this.#storage.sql.exec(ACTIVITY_COPIED, row.kind, row.id, row.used_at);
+    });
   }
 
   check(input: SessionTruthCheckInput): SessionTruthCheckResult {

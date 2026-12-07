@@ -2,7 +2,11 @@ import {
   type AgentAccessChange,
   type AgentAccessSnapshot,
   type AgentProviderRef,
+  type ContextCompactionSizes,
+  type ContextCompactionSizeUpdate,
   decodeAgentAccessSnapshot,
+  decodeContextCompactionSizes,
+  decodeContextCompactionSizeUpdate,
   decodeHostAgentLimit,
   decodeHostAgentMemoryLimit,
   decodeHostBrowsingMemory,
@@ -13,6 +17,7 @@ import {
   decodeHostSkillLearning,
   decodeHostTimezoneSettings,
   decodeHostTurnLimits,
+  decodeHostUpdateEarlyAccess,
   decodeHostUpdateStatus,
   decodeHostVoiceModel,
   decodeMachineAlertSettings,
@@ -30,7 +35,6 @@ import {
   hostMemoryReview,
   hostRemoteChatContent,
   hostSkillLearning,
-  isClaudeCompactWindowTokens,
   isPromptCacheTtl,
   isProviderEnvironmentProvider,
   isSkillLearningMode,
@@ -84,6 +88,10 @@ import {
   CLAUDE_USER_SETUP_ROUTES,
   decodeClaudeUserSetupResponse,
 } from "@openbot/contracts/team-protocol/claude-user-setup-v1";
+import {
+  CONTEXT_COMPACTION_SIZES_CAPABILITY,
+  CONTEXT_COMPACTION_SIZES_ROUTES,
+} from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { HOST_ADMIN_CAPABILITY, HOST_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/host-admin-v1";
 import {
@@ -118,6 +126,10 @@ import {
   HOST_TURN_LIMITS_CAPABILITY,
   HOST_TURN_LIMITS_ROUTES,
 } from "@openbot/contracts/team-protocol/host-turn-limits-v1";
+import {
+  HOST_UPDATE_EARLY_ACCESS_CAPABILITY,
+  HOST_UPDATE_EARLY_ACCESS_ROUTES,
+} from "@openbot/contracts/team-protocol/host-update-early-access-v1";
 import { HOST_UPDATE_CAPABILITY, HOST_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host-update-v1";
 import {
   HOST_VOICE_MODEL_CAPABILITY,
@@ -159,8 +171,8 @@ import { type AgentAccessStore, agentAccessSnapshot } from "../agent-access-stor
 import type { AgentMemoryLimitSetting } from "../agent-memory-limit-preference-store";
 import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preference-store";
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
-import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
+import type { ContextCompactionSizesControl } from "../context-compaction-sizes-preference-store";
 import type { HostAgentLimitSetting } from "../host-agent-limit-preference-store";
 import type { HostService } from "../host-service";
 import type { HostSignalHomeService } from "../host-signal-home";
@@ -175,6 +187,7 @@ import type { ProviderEnvironmentControl } from "../provider-environment-store";
 import type { RemoteChatContentPreferenceStore } from "../remote-chat-content-preference-store";
 import { acceptEmpty, decodeHostReleaseStatusFromHost, type ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
+import { predatesRemoteChatContent } from "../remote-server-summaries";
 import type { RemoteWorkflowError } from "../remote-service-effects";
 import type { ServerAuditStore } from "../server-audit-store";
 import { parseServerPersonality, type ServerPersonalityPreferenceStore } from "../server-personality-preference-store";
@@ -222,7 +235,7 @@ interface HostAdminIpcDependencies {
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
   mediaApprovalCredits: MediaApprovalCreditsControl;
-  claudeCompactWindow: ClaudeCompactWindowControl;
+  contextCompactionSizes: Pick<ContextCompactionSizesControl, "get" | "set">;
   providerEnvironment: Pick<ProviderEnvironmentControl, "get" | "set">;
   modelVisibility: Pick<ModelVisibility, "settings" | "set">;
   agentAccess: Pick<AgentAccessStore, "levels" | "set">;
@@ -255,7 +268,7 @@ export function hostAdminIpcHandlers({
   claudeUserSetup,
   cacheExpiryCompaction,
   mediaApprovalCredits,
-  claudeCompactWindow,
+  contextCompactionSizes,
   providerEnvironment,
   modelVisibility,
   agentAccess,
@@ -275,6 +288,13 @@ export function hostAdminIpcHandlers({
     if (!remoteServers.supportsCapability(serverId, HOST_UPDATE_CAPABILITY))
       throw new Error(sourceText("error.team.hostUpdateUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostUpdateStatus, { method: "POST", body }));
+  }
+  function remoteEarlyAccess(serverId: string, route: string, body: { earlyAccess?: boolean }) {
+    if (!remoteServers.supportsCapability(serverId, HOST_UPDATE_EARLY_ACCESS_CAPABILITY))
+      throw new Error(sourceText("error.team.hostUpdateUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodeHostUpdateEarlyAccess, { method: "POST", body }),
+    );
   }
   function remoteTimezone(serverId: string, route: string, body: { timezone?: string | null }) {
     if (!remoteServers.supportsCapability(serverId, HOST_TIMEZONE_CAPABILITY))
@@ -322,8 +342,11 @@ export function hostAdminIpcHandlers({
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostSkillLearning, { method: "POST", body }));
   }
   function remoteChatContentRequest(serverId: string, route: string, body: { enabled?: boolean }) {
-    if (!remoteServers.supportsCapability(serverId, REMOTE_CHAT_CONTENT_CAPABILITY))
-      return Promise.resolve(hostRemoteChatContent({ enabled: false }));
+    if (!remoteServers.supportsCapability(serverId, REMOTE_CHAT_CONTENT_CAPABILITY)) {
+      if (!predatesRemoteChatContent(remoteServers.list().find((server) => server.id === serverId)))
+        throw new Error(sourceText("error.remote.hostConnectionOffline"));
+      return Promise.resolve(hostRemoteChatContent({ enabled: true }));
+    }
     return runCauseEffect(
       remoteServers.request(serverId, route, decodeHostRemoteChatContent, { method: "POST", body }),
     );
@@ -367,11 +390,27 @@ export function hostAdminIpcHandlers({
       remoteServers.request(serverId, route, decodeMediaApprovalCreditsResponse, { method: "POST", body }),
     );
   }
-  function remoteClaudeCompactWindow(serverId: string, route: string, body: { tokens?: number | null }) {
+  async function remoteClaudeCompactionSize(
+    serverId: string,
+    route: string,
+    body: { tokens?: number | null },
+  ): Promise<ContextCompactionSizes> {
     if (!remoteServers.supportsCapability(serverId, CLAUDE_COMPACT_WINDOW_CAPABILITY))
       throw new Error(sourceText("error.team.claudeCompactWindowUnsupported"));
-    return runCauseEffect(
+    const setting = await runCauseEffect(
       remoteServers.request(serverId, route, decodeClaudeCompactWindowResponse, { method: "POST", body }),
+    );
+    return { sizes: [{ provider: "claude", tokens: setting.tokens }] };
+  }
+  function remoteContextCompactionSizes(serverId: string, update: ContextCompactionSizeUpdate | null) {
+    if (!remoteServers.supportsCapability(serverId, CONTEXT_COMPACTION_SIZES_CAPABILITY)) {
+      if (update === null) return remoteClaudeCompactionSize(serverId, CLAUDE_COMPACT_WINDOW_ROUTES.settings, {});
+      if (update.provider !== "claude") throw new Error(sourceText("error.team.contextCompactionSizesUnsupported"));
+      return remoteClaudeCompactionSize(serverId, CLAUDE_COMPACT_WINDOW_ROUTES.update, { tokens: update.tokens });
+    }
+    const route = update === null ? CONTEXT_COMPACTION_SIZES_ROUTES.settings : CONTEXT_COMPACTION_SIZES_ROUTES.update;
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodeContextCompactionSizes, { method: "POST", body: update ?? {} }),
     );
   }
   function remoteProviderEnvironment(
@@ -524,6 +563,15 @@ export function hostAdminIpcHandlers({
         local: localUpdate,
         remote: (settings, serverId) => remoteUpdate(serverId, HOST_UPDATE_ROUTES.settings, settings),
       }),
+      getUpdateEarlyAccess: scopedQueryHandler({
+        local: localUpdate,
+        remote: (serverId) => remoteEarlyAccess(serverId, HOST_UPDATE_EARLY_ACCESS_ROUTES.read, {}),
+      }),
+      setUpdateEarlyAccess: scopedHandler(parseEarlyAccessEnabled, {
+        local: localUpdate,
+        remote: (earlyAccess, serverId) =>
+          remoteEarlyAccess(serverId, HOST_UPDATE_EARLY_ACCESS_ROUTES.set, { earlyAccess }),
+      }),
       getTimezone: scopedQueryHandler({
         local: () => serverTimezone.get(),
         remote: (serverId) => remoteTimezone(serverId, HOST_TIMEZONE_ROUTES.settings, {}),
@@ -674,14 +722,13 @@ export function hostAdminIpcHandlers({
         remote: (update, serverId) =>
           remoteMediaApprovalCredits(serverId, MEDIA_APPROVAL_CREDITS_ROUTES.update, update),
       }),
-      getClaudeCompactWindow: scopedQueryHandler({
-        local: () => claudeCompactWindow.get(),
-        remote: (serverId) => remoteClaudeCompactWindow(serverId, CLAUDE_COMPACT_WINDOW_ROUTES.settings, {}),
+      getContextCompactionSizes: scopedQueryHandler({
+        local: () => contextCompactionSizes.get(),
+        remote: (serverId) => remoteContextCompactionSizes(serverId, null),
       }),
-      setClaudeCompactWindow: scopedHandler(parseClaudeCompactWindow, {
-        local: (tokens) => runCauseEffect(claudeCompactWindow.set(tokens)),
-        remote: (tokens, serverId) =>
-          remoteClaudeCompactWindow(serverId, CLAUDE_COMPACT_WINDOW_ROUTES.update, { tokens }),
+      setContextCompactionSize: scopedHandler(decodeContextCompactionSizeUpdate, {
+        local: (update) => runCauseEffect(contextCompactionSizes.set(update.provider, update.tokens)),
+        remote: (update, serverId) => remoteContextCompactionSizes(serverId, update),
       }),
       getProviderEnvironment: scopedHandler(parseProviderEnvironmentProvider, {
         local: (provider) => providerEnvironment.get(provider),
@@ -771,11 +818,6 @@ function parseMediaApprovalCredits(value: unknown): MediaApprovalCreditsUpdate {
   return update;
 }
 
-function parseClaudeCompactWindow(value: unknown): number | null {
-  if (!isClaudeCompactWindowTokens(value)) throw new Error("Invalid Claude compaction size.");
-  return value;
-}
-
 function parseProviderEnvironmentProvider(value: unknown): ProviderEnvironmentProvider {
   if (!isProviderEnvironmentProvider(value)) throw new Error("A provider with variables is required.");
   return value;
@@ -821,6 +863,11 @@ function parseSkillLearningText(value: unknown): string {
 
 function parseRemoteChatContentEnabled(value: unknown): boolean {
   if (typeof value !== "boolean") throw new Error(sourceText("error.team.remoteChatContentRequired"));
+  return value;
+}
+
+function parseEarlyAccessEnabled(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error("Early access setting is required.");
   return value;
 }
 

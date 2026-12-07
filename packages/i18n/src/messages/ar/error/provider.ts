@@ -181,6 +181,8 @@ export const messages = {
     "لا يستطيع {provider} الاتصال بخدمته. تحقّق من اتصال الإنترنت. سيعيد OpenBot المحاولة.",
   "error.provider.serviceUnreachableRefresh":
     "لا يستطيع {provider} الاتصال بخدمته. تحقّق من اتصال الإنترنت، ثم حدّث المزوّدين.",
+  "error.provider.serviceUnreachableTryAgain":
+    "لا يستطيع {provider} الاتصال بخدمته. تحقّق من اتصال الإنترنت، ثم حاول مرة أخرى.",
   "error.provider.acpStartTimedOut": "لم يكتمل تشغيل {provider} خلال {seconds} ث. قد يكون الحاسوب مشغولًا.",
   "error.provider.acpModelsTimedOut": "لم يعرض {provider} نماذجه خلال {seconds} ث. قد يكون الحاسوب مشغولًا.",
   "error.provider.startStopped":
@@ -220,6 +222,8 @@ export const messages = {
     "لا يملك OpenCode تسجيل دخول لمزوّد هذا النموذج. اختر نموذجًا يحمل التسمية Free، أو اربط المزوّد: الصق مفتاح OpenCode Go في إعدادات OpenCode، أو شغّل `opencode auth login` في نافذة طرفية. ثم أعد المحاولة.",
   "error.provider.opencodeProviderRefused":
     'رفض مزوّد النموذج "{provider}" الطلب. لدى OpenCode مفتاح لهذا المزوّد، لذا قد تكون الشبكة هي السبب: بعض المزوّدين يحظرون شبكات VPN أو الوكلاء أو بعض الدول. أوقف VPN أو استخدم شبكة أخرى، ثم أعد المحاولة. إذا استمر الخطأ، فقد يكون المفتاح غير صحيح: شغّل `opencode auth login` في نافذة طرفية وأدخل المفتاح مرة أخرى.',
+  "error.provider.opencodeProviderKeyRefused":
+    'رفض مزوّد النموذج "{provider}" مفتاح API الذي يملكه OpenCode له. شغّل `opencode auth login` في نافذة طرفية وأدخل المفتاح الصحيح لهذا المزوّد. ثم أعد المحاولة.',
   "error.provider.opencodeFreeModelRefused":
     "رفض OpenCode هذا النموذج المجاني. بعض النماذج المجانية غير متاحة في كل البلدان. اختر نموذجًا آخر يحمل التسمية Free، أو الصق مفتاح OpenCode Go في إعدادات OpenCode واختر نموذج OpenCode Go.",
   "error.provider.customEndpointKeyRefused":
@@ -230,6 +234,14 @@ export const messages = {
     "تحتاج نقطة النهاية «{provider}» إلى مفتاح API. أضف المفتاح في إعدادات الخادم ← المزوّدون، ثم أعد المحاولة.",
   "error.provider.customEndpointEffortRefused":
     "رفضت نقطة النهاية «{provider}» جهد التفكير لهذا النموذج. في إعدادات الخادم ← المزوّدون، عدّل «{provider}». في جهد التفكير، أبقِ فقط المستويات التي يقبلها هذا النموذج، أو اختر بدون تفكير. ثم أعد المحاولة.",
+  "error.provider.customEndpointNotFound":
+    "لا يجد OpenBot العنوان {host} الخاص بنقطة النهاية «{provider}». تحقق من URL الأساسي في إعدادات الخادم ← المزوّدون. إذا كان العنوان صحيحًا، فتحقق من اتصال الشبكة في الكمبيوتر الذي يشغّل OpenBot. ثم أعد المحاولة.\n{detail}",
+  "error.provider.customEndpointRefused":
+    "لم تقبل نقطة النهاية «{provider}» على {host} الاتصال، أو أغلقته. تأكد من أن خادمها يعمل وأن جدار الحماية أو الوكيل لا يحظرها. ثم أعد المحاولة.\n{detail}",
+  "error.provider.customEndpointCertificate":
+    "لا يثق الكمبيوتر الذي يشغّل OpenBot بشهادة الأمان لنقطة النهاية «{provider}» على {host}. في إعدادات الخادم ← المزوّدون، استخدم عنوانًا له شهادة موثوقة، أو أضف الشهادة إلى ذلك الكمبيوتر. ثم أعد المحاولة.\n{detail}",
+  "error.provider.customEndpointUnreachable":
+    "تعذّر على OpenBot الاتصال بنقطة النهاية «{provider}» على {host}. تحقق من URL الأساسي في إعدادات الخادم ← المزوّدون، ومن اتصال الشبكة في الكمبيوتر الذي يشغّل OpenBot. ثم أعد المحاولة.\n{detail}",
   "error.provider.opencodeKeyExpired":
     "انتهت صلاحية مفتاح OpenCode API الخاص بك. أنشئ مفتاحًا جديدًا في OpenCode Console، والصقه في إعدادات OpenCode، ثم أعد المحاولة.",
   "error.provider.opencodeKeyRefused":
@@ -240,6 +252,8 @@ export const messages = {
     "رفض OpenCode Go الطلب. لا يحل مفتاح API جديد هذه المشكلة. قد لا تكون خطة OpenCode Go نشطة، أو قد يحظر OpenCode Go شبكتك: بعض الخدمات تحظر شبكات VPN أو الخوادم الوكيلة أو بعض البلدان. تأكد من أن خطتك نشطة في OpenCode Console، أو أوقف VPN، ثم حاول مرة أخرى. يمكنك أيضًا اختيار نموذج آخر.",
   "error.provider.opencodeServiceFailure":
     "تعذّر على OpenCode إكمال هذا الدور لأن خدمته المحلية فشلت. أعد المحاولة. إذا استمر الخطأ، أعد ربط OpenCode في الإعدادات.",
+  "error.provider.opencodeEventTooLarge":
+    "توقّف OpenCode لأن أحد الوكلاء فتح ملفًا أكبر مما يستطيع التعامل معه. أوقف هذا عمل جميع وكلاء OpenCode في الوقت نفسه. أرسل رسالتك مرة أخرى. اطلب من وكلائك ألا يفتحوا ملفات أكبر من 7 ميغابايت تقريبًا.",
   "error.provider.opencodeStillStarting": "لم ينتهِ OpenCode من التحميل في الوقت المحدد. سيحاول OpenBot مرة أخرى.",
   "error.provider.opencodeRateLimited":
     "رفض مزوّد النموذج الطلب بسبب حد المعدل. انتظر بضع دقائق أو اختر نموذجًا آخر، ثم أعد المحاولة.\n{detail}",
@@ -367,6 +381,8 @@ export const messages = {
   "error.provider.cursorSignIn": "سجّل الدخول باستخدام Cursor أو عيّن CURSOR_API_KEY لاستخدام Cursor.",
   "error.provider.cursorSignInUnusable":
     "تعذّر على Cursor الاتصال بخادمه باستخدام تسجيل دخولك. تحقّق من اتصالك بالإنترنت، ثم سجّل الدخول إلى Cursor مرة أخرى.",
+  "error.provider.copilotAccountRefused":
+    "لا يسمح GitHub لهذا الحساب باستخدام Copilot CLI. لن يفيد تسجيل الدخول مرة أخرى. اطلب من مسؤول مؤسستك على GitHub تفعيل سياسة Copilot CLI، أو تحقّق من خطة Copilot الخاصة بك.",
   "error.provider.cursorNoModels":
     "لم يرسل Cursor قائمة النماذج. اختر «اتصال» لتسجيل الدخول إلى Cursor مرة أخرى. إذا بقيت هذه الرسالة، فتحقق من أن خطة Cursor تتضمن نماذج.",
   "error.provider.geminiNoModels":
@@ -411,6 +427,10 @@ export const messages = {
   "error.provider.usageLimitReached": "بلغ الحساب حد الاستخدام.",
   "error.provider.claudeContextFull":
     "أصبحت هذه الدردشة طويلة جدًا على Claude. بدأ OpenBot جلسة Claude Code جديدة بسجل الدردشة. أعد المحاولة.",
+  "error.provider.codexContextFull":
+    "أصبحت هذه الدردشة طويلة جدًا بالنسبة إلى {provider}. بدأ OpenBot جلسة {provider} جديدة مع سجل الدردشة الأخير. أرسل رسالتك مرة أخرى. إذا ظهرت هذه الرسالة مرة أخرى، فافتح إعدادات الوكيل وابدأ دردشة جديدة.",
+  "error.provider.codexContextRestarted":
+    "أصبحت هذه الدردشة طويلة جدًا بالنسبة إلى {provider}. بدأ OpenBot جلسة {provider} جديدة مع سجل الدردشة الأخير وأرسل رسالتك مرة أخرى.",
   "error.provider.claudeApiKeyNoCredit":
     "لا يوجد رصيد API في مفتاح Anthropic API. لا تدفع خطة Claude مقابل الطلبات التي تستخدم مفتاح API. أضف رصيدًا في Anthropic Console، أو سجّل الدخول إلى Claude في الإعدادات واختر حساب Claude في قائمة نموذج الوكيل.",
   "error.provider.claudeAccountNoCredit":
@@ -535,6 +555,7 @@ export const messages = {
     "لا يحتوي هذا الحاسوب على تخزين آمن، لذا لا يمكن حفظ قيم البيئة. أزلها وأعد المحاولة.",
   "error.provider.customAgentNotSaved": "هذا الوكيل المخصص غير محفوظ. حدّث القائمة وأعد المحاولة.",
   "error.provider.customAgentWorkspaceOnly": "{reason}. وضع «مساحة العمل فقط» يحظر هذا. جرّب «الوصول الكامل».",
+  "error.provider.customAgentModelsNotListed": "لم يعرض {agent} نماذجه. {reason}",
   "error.provider.customAgentTooMany": "يمكنك حفظ {count} من الوكلاء المخصصين كحد أقصى.",
   "error.provider.customAgentEnvValueMissing": "أدخل قيمة لـ {name}.",
   "error.provider.off": "{provider} متوقف في OpenBot. شغّله في إعدادات المزوّد أولًا.",

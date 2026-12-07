@@ -19,6 +19,7 @@ import { wokenWaitsPromptText } from "../agent-waits/agent-waits";
 import { homeSkillRoot, homeSkillTagSlug } from "../home-skills";
 import type { DeliveryContext } from "../mailbox-store";
 import { QUIET_ANSWER } from "../messaging/messaging-prompt";
+import { USER_LANGUAGE_LINE } from "./developer-instructions";
 import type { LiveVoiceRelayed } from "./live-voice";
 import { quietRoutineRun, ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 import { pendingSkillSuggestionNote } from "./skill-suggestion";
@@ -48,18 +49,19 @@ export function visualReplyFileName(title: string): string {
   );
 }
 
+export function conversationMessageHash(messageJson: string): string {
+  return createHash("sha256").update(messageJson).digest("hex");
+}
+
 export function conversationContentSignature(
   snapshot: ConversationSnapshot,
-  messageJson: (message: ConversationMessage) => string = (message) => JSON.stringify(message),
+  messageHash: (message: ConversationMessage) => string = (message) => conversationMessageHash(JSON.stringify(message)),
 ): string {
   const hash = createHash("sha256").update(
-    `{"agentId":${JSON.stringify(snapshot.agentId)},"threadId":${JSON.stringify(snapshot.threadId)},"activeTurnId":${JSON.stringify(snapshot.activeTurnId)},"messages":[`,
+    JSON.stringify([snapshot.agentId, snapshot.threadId, snapshot.activeTurnId, snapshot.messages.length]),
   );
-  snapshot.messages.forEach((message, index) => {
-    if (index > 0) hash.update(",");
-    hash.update(messageJson(message));
-  });
-  return hash.update("]}").digest("base64");
+  for (const message of snapshot.messages) hash.update(messageHash(message));
+  return hash.digest("base64");
 }
 
 export function routineStatusForDelivery({ status, error }: Pick<QueueDelivery, "status" | "error">) {
@@ -110,6 +112,7 @@ export interface DeliveryPromptSources {
   routineRun: Pick<RoutineRun, "kind" | "source" | "agentId"> | null;
   skippedRoutineRuns?: SkippedRoutineRuns | null;
   workflowRunSource?: WorkflowRunSource | null;
+  workflowStepFeedsWork?: boolean;
   routineTimezone?: string | undefined;
   wokenWaits?: readonly AgentWait[];
   continuesWait?: boolean;
@@ -215,8 +218,8 @@ const ROUTINE_TASK_START = "--- routine task ---";
 const ROUTINE_TASK_END = "--- end of routine task ---";
 const ATTACHED_FILES_HEADER = "\n\nAttached local files:\n";
 const NO_ANSWER_FROM = "No answer comes from ";
-const USER_LANGUAGE_LINE =
-  "Write each line for the user in the language of the user's chat messages, not in the language of OpenBot notes or other agents.";
+const TEAMMATE_REQUEST_LANGUAGE_LINE =
+  "Write each line that the user sees, such as progress lines and questions, in the reply language that your instructions name, else in the language of the user's chat messages. Keep the result format for the teammate.";
 const ROUTINE_LANGUAGE_LINE =
   "Write each line for the user, also the first one, in the language that the routine task names, else the language that your instructions name, else the language of the user's chat messages, else the language of the routine task. Do not use the language of this OpenBot note.";
 const RESULT_FORMAT =
@@ -237,11 +240,18 @@ const RESTARTED_RESULT_NOTE =
 const RESTARTED_ROUTINE_NOTE =
   "OpenBot note, not from the user: OpenBot or its provider restarted while you did the routine below, so that run stopped before it ended. Do the routine again now. You can have done part of it already: check the result of an action that you started before you do it again, and if you cannot tell, say so instead of doing it again. This note does not approve a risky action.";
 
+const EMPTY_ANSWER_RESULT_NOTE =
+  "OpenBot note, not from the teammate: your last turn for the result below ended with no text and no step, so the user did not get an answer for it. Answer now, as the message below asks. Do not send the teammate an acknowledgement, and do not do finished work again. This note does not approve a risky action.";
+
 export function restartedResultInput(
   input: readonly DeliveryInputItem[],
-  restarted: { routine: boolean; result: boolean },
+  restarted: { routine: boolean; result: boolean; emptyAnswer?: boolean },
 ): DeliveryInputItem[] {
-  const notes = [restarted.routine ? RESTARTED_ROUTINE_NOTE : "", restarted.result ? RESTARTED_RESULT_NOTE : ""];
+  const notes = [
+    restarted.routine ? RESTARTED_ROUTINE_NOTE : "",
+    restarted.result ? RESTARTED_RESULT_NOTE : "",
+    restarted.emptyAnswer ? EMPTY_ANSWER_RESULT_NOTE : "",
+  ];
   const note = `${HANDOFF_START}\n\n${notes.filter(Boolean).join("\n\n")}\n\n${HANDOFF_END}${CURRENT_MESSAGE_SEPARATOR}`;
   return input.map((item, index) =>
     index === 0 && item.type === "text" ? { ...item, text: `${note}${item.text}` } : item,
@@ -345,6 +355,7 @@ function userFramedTeammateText(
     `${teammate} sent you this request through OpenBot:`,
     displayText,
     `Do it, then send the result to ${senderName} with openbot.send_message: recipientAgentIds ["${senderAgentId}"], replyToMessageId "${delivery.messageId}", expectsReply false. ${RESULT_FORMAT}`,
+    TEAMMATE_REQUEST_LANGUAGE_LINE,
   ].join("\n");
 }
 
@@ -515,6 +526,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
             sources.externalChat
               ? EXTERNAL_CHAT_ANSWER
               : "The user does not see your written answer to this request. When only the user can give what you need, call openbot.ask_user (Claude: AskUserQuestion) and wait; never ask the user in a written answer.",
+            TEAMMATE_REQUEST_LANGUAGE_LINE,
           ];
     text = [
       `${TEAMMATE_HEADER} ${senderName} (${senderAgentId}).`,
@@ -577,10 +589,12 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
       "A task can tell you to remind the user or to send the user a message. When it names no other place, write that message as your final answer. OpenBot shows your final answer to the user in this chat. openbot.send_message sends to other agents, not to the user.",
       testRun
         ? "This is a manual Test run. Report the action and result even when a normal scheduled run would suppress a notification because there is no change."
-        : sources.skippedRoutineRuns
-          ? `This is a ${runKind}. Report the skipped runs also when the task has nothing new: do not call the ${ROUTINE_NO_UPDATE_TOOL} tool in this run.`
-          : `This is a ${runKind}. Follow the notification conditions in the routine task. When they give nothing to report, call the ${ROUTINE_NO_UPDATE_TOOL} tool and write no text, also none before it. A requested reminder or message is a report, also when there is no new information. Do not call ${ROUTINE_NO_UPDATE_TOOL} for it unless the notification conditions of the task say to send nothing.`,
-      ...(testRun || run?.source === "script"
+        : sources.workflowStepFeedsWork
+          ? `This is a ${runKind}. A later workflow step reads your answer: always write your full result as your final answer, also when it has nothing new, and do not call the ${ROUTINE_NO_UPDATE_TOOL} tool.`
+          : sources.skippedRoutineRuns
+            ? `This is a ${runKind}. Report the skipped runs also when the task has nothing new: do not call the ${ROUTINE_NO_UPDATE_TOOL} tool in this run.`
+            : `This is a ${runKind}. Follow the notification conditions in the routine task. When they give nothing to report, call the ${ROUTINE_NO_UPDATE_TOOL} tool and write no text, also none before it. A requested reminder or message is a report, also when there is no new information. Do not call ${ROUTINE_NO_UPDATE_TOOL} for it unless the notification conditions of the task say to send nothing.`,
+      ...(testRun || run?.source === "script" || sources.workflowStepFeedsWork
         ? []
         : [
             `A stop that the user asked for is not a failure. When the user paused this routine, or asked to stop or skip this run, and did not turn it on again, do not do the task and do not call the ${ROUTINE_REPORT_FAILURE_TOOL} tool: call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of a written answer.`,

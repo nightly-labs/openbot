@@ -32,6 +32,8 @@ export const messages = defineMessages("mcp", {
   "mcp.signIn.pasteHint":
     "If you sign in on another device, copy the address that its browser shows at the end and paste it here.",
   "mcp.test.connected": { one: "Connected · {count} tool", other: "Connected · {count} tools" },
+  "mcp.test.noTools":
+    "Connected, but the server lists no tools. Check which tools are turned on in the service's own settings, then test again.",
   "mcp.status.testing": "Testing…",
   "mcp.status.failed": "Failed",
   "mcp.status.enabled": "Enabled",
@@ -95,7 +97,7 @@ export const messages = defineMessages("mcp", {
   "mcp.panel.value": "Value",
   "mcp.panel.testTitle": "Test",
   "mcp.panel.testDescription":
-    "Connects once with these settings and reports the tools it offers. Nothing is saved or kept.",
+    "Connects once with these settings and reports the tools it offers. It does not save the server settings.",
   "mcp.panel.testConnection": "Test connection",
   "mcp.panel.notTested": "Not tested yet.",
   "mcp.panel.signIn": "Sign in",
@@ -103,6 +105,7 @@ export const messages = defineMessages("mcp", {
   "mcp.panel.cancelSignIn": "Cancel sign-in",
   "mcp.panel.useAddress": "Use this address",
   "mcp.panel.signInTo": "Sign in to {name}",
+  "mcp.panel.noSignInNeeded": "{name} does not need a sign-in. It works as it is.",
   "mcp.panel.signInWaiting": {
     one: "Finish the sign-in in your browser. OpenBot stops waiting after {count} minute.",
     other: "Finish the sign-in in your browser. OpenBot stops waiting after {count} minutes.",

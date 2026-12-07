@@ -7,6 +7,7 @@ import {
   isBusyMessageMode,
   isMcpServerConfig,
   isReasoningEffort,
+  isRoutineCheckScriptName,
   isRoutineSchedule,
   ROUTINE_LIMIT_POLICIES,
   ROUTINE_MISSED_POLICIES,
@@ -46,6 +47,7 @@ const Routine = Schema.Struct({
   limitPolicy: Schema.optionalKey(Schema.Literals(ROUTINE_LIMIT_POLICIES)),
   missedPolicy: Schema.optionalKey(Schema.Literals(ROUTINE_MISSED_POLICIES)),
   runIn: Schema.optionalKey(Schema.Literals(ROUTINE_RUN_PLACES)),
+  checkScript: Schema.optionalKey(guarded(isRoutineCheckScriptName)),
   runs: Schema.optionalKey(Schema.Array(Schema.Unknown).check(Schema.isMaxLength(INPUT_LIMITS.routineRunsPage))),
 });
 
@@ -63,6 +65,8 @@ const Agent = Schema.Struct({
   avatarHue: Schema.NullOr(guarded(isAvatarHue)),
   avatarColor: Schema.optionalKey(Schema.String),
   chatColor: Schema.optionalKey(Schema.String),
+  liveVoice: Schema.optionalKey(Schema.String),
+  spokenVoice: Schema.optionalKey(Schema.String),
   avatar: Schema.NullOr(text(512)),
   provider: Provider,
   model: name(256),
@@ -113,7 +117,12 @@ const Settings = Schema.Struct({
     }),
   ).check(Schema.isMaxLength(32)),
   sidebarSections: Schema.Array(
-    Schema.Struct({ name: name(128), agentKeys: Schema.Array(Key).check(Schema.isMaxLength(INPUT_LIMITS.hostAgents)) }),
+    Schema.Struct({
+      name: name(128),
+      agentKeys: Schema.Array(Key).check(Schema.isMaxLength(INPUT_LIMITS.hostAgents)),
+      channelKeys: Schema.optionalKey(Schema.Array(Key).check(Schema.isMaxLength(TRANSFER_CHANNELS))),
+      parent: Schema.optionalKey(name(128)),
+    }),
   ).check(Schema.isMaxLength(64)),
   routineFlows: Schema.Array(
     Schema.Struct({
@@ -207,6 +216,7 @@ export interface TransferManifestFile {
         server: string | null;
         agents: { agentId: string; level: string }[];
         pins: { kind: string; id: string }[];
+        folderPins?: { kind: string; id: string }[];
       }[]
     | undefined;
 }

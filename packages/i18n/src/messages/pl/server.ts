@@ -430,9 +430,11 @@ export const messages = {
   "server.settings.signalHomeNoAnswer": "Brak odpowiedzi",
   "server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "server.settings.signalHomePlaceSanJose": "San Jose",
+  "server.settings.signalHomePlaceSanJose1": "San Jose 1",
+  "server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "server.settings.signalHomePlaceSydney": "Sydney",
   "server.settings.signalHomePlaceSingapore": "Singapur",
+  "server.settings.signalHomePlaceTokyo": "Tokio",
   "server.settings.voiceModel.section": "Rozpoznawanie mowy",
   "server.settings.voiceModel.description":
     "Agenci na tym serwerze używają tego modelu, aby transkrybować dźwięk filmów bez napisów.",
@@ -744,6 +746,10 @@ export const messages = {
   "server.update.autoInstallTitle": "Instaluj aktualizacje automatycznie",
   "server.update.autoInstallDescription":
     "{name} uruchamia się ponownie z pobraną aktualizacją, gdy agenci są bezczynni. Członkowie zostają na chwilę rozłączeni i łączą się ponownie automatycznie.",
+  "server.update.earlyAccessTitle": "Wczesny dostęp",
+  "server.update.earlyAccessDescription":
+    "{name} otrzymuje każde wydanie w trakcie wdrażania, przed większością serwerów.",
+  "server.update.earlyAccessUnstable": "Może być niestabilny",
   "server.update.waitingFor": "Oczekiwanie na: {reasons}.",
   "server.update.disabledTitle": "Zdalne aktualizacje są wyłączone",
   "server.update.disabledDescription":

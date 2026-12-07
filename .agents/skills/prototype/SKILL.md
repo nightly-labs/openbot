@@ -179,6 +179,16 @@ Rules:
 
 - All variants use the same fixture data, so the user compares design, not
   content. Use realistic data: real plan names, long names, many rows.
+- Build only the feature. Do not invent a backdrop page, or sections and data
+  that the product does not have (history, uptime, members online). Leave the
+  area empty or use a real screen. Show a temporary state with an existing pattern,
+  such as a toast or a dialog.
+- Show a need with the component that already does that job (for example
+  the citation footer, a file chip, a side panel). Do not add a new toggle,
+  disclosure, heading, avatar, icon or presence dot that the real screen does
+  not have. When no component fits, ask the user in Step 6.
+- When a variant lists agents, show 100 agents in the first round with
+  `MANY_AGENTS` (see `src/renderer/AGENTS.md`, Design system).
 - Make each variant interactive with local signals or a store. A button that
   does nothing is acceptable only when its result is outside the feature.
 - When a state is important to the decision (empty, error, loading), add it
@@ -228,6 +238,8 @@ Run these checks one at a time:
    render the real one.
 7. Look at each screenshot. Fix broken layout, clipped text, overlap, and
    console errors that the prototype causes before you show the variants.
+   Also check the design rules in `src/renderer/AGENTS.md` (Design system):
+   computed shadows, focus styles and button icon sizes.
    Report errors that also occur without the prototype; do not fix them.
 
 Leave Storybook running, so that the user can open the variants. When a

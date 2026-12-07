@@ -65,7 +65,7 @@ body[data-browser-full-view] .app-frame {
 }
 
 .browser-full-view-mac-controls .browser-full-top {
-  padding-inline-start: calc(82px - var(--browser-full-edge));
+  padding-inline-start: calc(82px * var(--window-buttons-scale, 1) - var(--browser-full-edge));
 }
 
 .browser-full-card {

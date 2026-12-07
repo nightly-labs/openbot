@@ -1,7 +1,11 @@
 import type { AccountLivePresence } from "@openbot/contracts/account-live";
 import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 import { createRemoteAccountRefresh, runTeamEffect } from "@openbot/team-client";
-import { ACCOUNT_LIVE_CHECK_INTERVAL_MS, type AccountLiveClient } from "@openbot/team-client/account-live";
+import {
+  ACCOUNT_LIVE_CHECK_INTERVAL_MS,
+  type AccountLiveClient,
+  type AccountLiveHostList,
+} from "@openbot/team-client/account-live";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import { Effect } from "effect";
 import {
@@ -33,6 +37,7 @@ import {
   validateMobileSession,
 } from "@/features/auth/api/mobile-auth";
 import { startMobileAccountLive } from "@/features/auth/model/mobile-account-live";
+import { deleteChatMedia } from "@/features/chat/model/chat-media-folder";
 import { deleteComposerDrafts } from "@/features/chat/model/composer-drafts";
 import { deleteLocationAlwaysAllowed } from "@/features/chat/model/location-always-allowed";
 import { deleteSideQuestions } from "@/features/chat/model/side-questions";
@@ -40,6 +45,7 @@ import { clearPushNotificationInbox } from "@/features/push-notifications/push-n
 import { deleteAgentBackdrops } from "@/features/settings/model/chat-backdrop";
 import { deleteAgentAvatars } from "@/features/workspace/model/agent-avatar-cache";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
+import { deleteSignalHomes } from "@/features/workspace/model/signal-homes";
 import { deleteWorkspaceCaches } from "@/features/workspace/model/workspace-cache";
 import { queryClient } from "@/shared/lib/query-client";
 import { untilForeground } from "@/shared/lib/until-foreground";
@@ -68,6 +74,7 @@ interface MobileSessionContextValue {
   subscribeAccountLive: (listener: (event: MobileAccountLiveEvent) => void) => () => void;
   subscribeHostPresence: (listener: HostPresenceListener) => () => void;
   requestLiveTicket: (sessionId: string, clientPublicKey: string) => Promise<RemoteSessionTicket | null>;
+  requestLiveHosts: (bookmark: string | null) => Promise<AccountLiveHostList | null>;
 }
 
 const MobileSessionContext = createContext<MobileSessionContextValue | null>(null);
@@ -77,7 +84,9 @@ function deletePhoneCopy() {
   clearPushNotificationInbox();
   deleteAgentBackdrops();
   deleteAgentAvatars();
+  deleteChatMedia();
   deleteLocationAlwaysAllowed();
+  deleteSignalHomes();
 }
 
 export function MobileSessionProvider({ children }: PropsWithChildren) {
@@ -115,6 +124,10 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
   const requestLiveTicket = useCallback(
     (sessionId: string, clientPublicKey: string) =>
       accountLive.current?.requestTicket(sessionId, clientPublicKey) ?? Promise.resolve(null),
+    [],
+  );
+  const requestLiveHosts = useCallback(
+    (bookmark: string | null) => accountLive.current?.requestHosts(bookmark) ?? Promise.resolve(null),
     [],
   );
   const notifyAccountLive = useCallback((event: MobileAccountLiveEvent) => {
@@ -301,6 +314,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       subscribeAccountLive,
       subscribeHostPresence,
       requestLiveTicket,
+      requestLiveHosts,
     }),
     [
       sessionState,
@@ -314,6 +328,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       subscribeAccountLive,
       subscribeHostPresence,
       requestLiveTicket,
+      requestLiveHosts,
     ],
   );
 

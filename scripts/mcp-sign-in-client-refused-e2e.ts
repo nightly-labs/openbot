@@ -83,6 +83,11 @@ type RegistrationForbidden = "dropbox" | "forbidden" | "namecheap";
 type AccountRefusal = "forbidden" | "insufficientScope";
 
 const DROPBOX_REDIRECTS = ["http://localhost/callback", "http://127.0.0.1/callback", "http://127.0.0.1"];
+const METHOD_REQUIRED = {
+  error: "invalid_request",
+  error_description: "OpenID Connect 1.0 Client Registration Error: value cannot be empty",
+};
+
 const NAMECHEAP_REDIRECTS = ["https://claude.ai/api/mcp/auth_callback", "https://vscode.dev/redirect"];
 
 interface ScopeMetadata {
@@ -90,15 +95,23 @@ interface ScopeMetadata {
   server?: string[];
 }
 
+type SecretAccepted = boolean | "basic";
+
+function basicSecret(authorization: string | undefined): boolean {
+  if (!authorization?.startsWith("Basic ")) return false;
+  return Buffer.from(authorization.slice("Basic ".length), "base64").toString("utf8").endsWith(`:${CLIENT_SECRET}`);
+}
+
 async function fakeServer(
   authMethods: string[],
-  secretAccepted: boolean,
+  secretAccepted: SecretAccepted,
   registrationRefused: RegistrationRefusal | null,
   scopes: ScopeMetadata = {},
   registrationForbidden: RegistrationForbidden | null = null,
   accountRefused: AccountRefusal | null = null,
   tokenForbidden = false,
   secretForPublic = false,
+  methodRequired = false,
 ): Promise<FakeServer> {
   const state: Omit<FakeServer, "url" | "close"> = {
     registrations: [],
@@ -154,6 +167,8 @@ async function fakeServer(
             redirect_uris: DROPBOX_REDIRECTS,
           });
         }
+        if (methodRequired && asked.token_endpoint_auth_method === undefined)
+          return json(response, 400, METHOD_REQUIRED);
         const method = asked.token_endpoint_auth_method ?? "client_secret_basic";
         if (registrationRefused) return json(response, 400, REGISTRATION_REFUSALS[registrationRefused]);
         if (!authMethods.includes(method))
@@ -174,8 +189,17 @@ async function fakeServer(
         state.redirects.push(`token ${form.get("redirect_uri")}`);
         const withSecret = request.headers.authorization !== undefined || form.has("client_secret");
         state.tokenRequestsWithSecret.push(withSecret);
-        const secretInBody = request.headers.authorization === undefined && form.get("client_secret") === CLIENT_SECRET;
-        if (secretAccepted ? !secretInBody : withSecret)
+        const secretInBody =
+          request.headers.authorization === undefined &&
+          form.has("client_id") &&
+          form.get("client_secret") === CLIENT_SECRET;
+        const accepted =
+          secretAccepted === "basic"
+            ? basicSecret(request.headers.authorization)
+            : secretAccepted
+              ? secretInBody
+              : !withSecret;
+        if (!accepted)
           return json(response, 401, { error: "invalid_client", error_description: "client authentication failed" });
         if (tokenForbidden) return json(response, 403, { message: "403 Forbidden" });
         if (form.get("code") !== "e2e-grant") return json(response, 400, { error: "invalid_grant" });
@@ -272,9 +296,10 @@ async function runCase(
     tokenForbidden = false,
     storedTokens = false,
     secretForPublic = false,
+    methodRequired = false,
   }: {
     storedDiscovery?: boolean;
-    secretAccepted?: boolean;
+    secretAccepted?: SecretAccepted;
     registrationRefused?: RegistrationRefusal | null;
     scopes?: ScopeMetadata;
     registrationForbidden?: RegistrationForbidden | null;
@@ -286,6 +311,7 @@ async function runCase(
     tokenForbidden?: boolean;
     storedTokens?: boolean;
     secretForPublic?: boolean;
+    methodRequired?: boolean;
   } = {},
 ): Promise<Case> {
   const server = await fakeServer(
@@ -297,6 +323,7 @@ async function runCase(
     accountRefused,
     tokenForbidden,
     secretForPublic,
+    methodRequired,
   );
   const records = new Map<string, McpOAuthRecord>();
   if (storedClient)
@@ -418,10 +445,67 @@ async function main(): Promise<void> {
       check(unlisted, attempt.error === refused, `attempt ${index + 1} reported: ${attempt.error}`);
       check(unlisted, !attempt.error?.includes(CLIENT_SECRET), `attempt ${index + 1} quoted the client secret`);
     }
-    check(unlisted, unlisted.registrations.join() === ",", `the registrations were ${unlisted.registrations.join()}`);
+    check(
+      unlisted,
+      unlisted.registrations.join() === "client_secret_basic,client_secret_basic",
+      `the registrations were ${unlisted.registrations.join()}`,
+    );
     check(unlisted, !unlisted.storedClient, "the refused client is still stored");
     check(unlisted, !unlisted.signedIn, "a token is stored after a refused sign-in");
     report.cases.push(unlisted);
+
+    const legalZoom = await runCase(
+      "secret-basic-and-post-method-required",
+      ["client_secret_basic", "client_secret_post"],
+      1,
+      {
+        secretAccepted: true,
+        methodRequired: true,
+      },
+    );
+    check(legalZoom, legalZoom.attempts[0]?.error === null, `the sign-in failed: ${legalZoom.attempts[0]?.error}`);
+    check(legalZoom, legalZoom.attempts[0]?.toolCount === 1, "the tools were not listed after the sign-in");
+    check(
+      legalZoom,
+      legalZoom.registrations.join() === "client_secret_post",
+      `the registration asked for ${legalZoom.registrations.join()}`,
+    );
+    check(
+      legalZoom,
+      legalZoom.tokenRequestsWithSecret.join() === "true",
+      "the token request did not carry the client secret",
+    );
+    check(legalZoom, legalZoom.signedIn, "no token is stored after the sign-in");
+    report.cases.push(legalZoom);
+
+    const pythonSdk = await runCase(
+      "secret-post-and-basic-client-id-in-body",
+      ["client_secret_post", "client_secret_basic"],
+      2,
+      { secretAccepted: true },
+    );
+    for (const [index, attempt] of pythonSdk.attempts.entries())
+      check(pythonSdk, attempt.error === null, `attempt ${index + 1} reported: ${attempt.error}`);
+    check(pythonSdk, pythonSdk.attempts[0]?.toolCount === 1, "the tools were not listed after the sign-in");
+    check(
+      pythonSdk,
+      pythonSdk.registrations.join() === "client_secret_post",
+      `the registrations were ${pythonSdk.registrations.join()}`,
+    );
+    check(pythonSdk, pythonSdk.signedIn, "no token is stored after the sign-in");
+    report.cases.push(pythonSdk);
+
+    const basicOnly = await runCase("secret-basic-only-accepted", ["client_secret_basic"], 1, {
+      secretAccepted: "basic",
+    });
+    check(basicOnly, basicOnly.attempts[0]?.error === null, `the sign-in failed: ${basicOnly.attempts[0]?.error}`);
+    check(
+      basicOnly,
+      basicOnly.registrations.join() === "client_secret_basic",
+      `the registration asked for ${basicOnly.registrations.join()}`,
+    );
+    check(basicOnly, basicOnly.signedIn, "no token is stored after the sign-in");
+    report.cases.push(basicOnly);
 
     const make = await runCase("secret-post-only", ["client_secret_post"], 1, { secretAccepted: true });
     check(make, make.attempts[0]?.error === null, `the sign-in failed: ${make.attempts[0]?.error}`);

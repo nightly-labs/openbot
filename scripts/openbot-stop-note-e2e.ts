@@ -15,7 +15,7 @@ const home = join(root, "home");
 const fakeAgy = join(root, "antigravity", "1.5.15", "bin", "antigravity");
 const promptLog = join(root, "prompts.jsonl");
 const STOP_NOTE_TAG = "<openbot_stop>";
-const TOOL_LOOP_REASON = "the same tool call failed again and again";
+const TOOL_LOOP_REASON = "you repeated the same step many times";
 
 process.env.HOME = home;
 process.env.GEMINI_HOME = join(home, ".gemini");

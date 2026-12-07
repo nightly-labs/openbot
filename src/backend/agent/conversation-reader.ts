@@ -4,7 +4,6 @@ import type {
   ConversationFileSearchPage,
   ConversationPageAnchor,
   ConversationReadState,
-  ConversationSearchPage,
 } from "@openbot/contracts/ipc";
 import { Effect, Schema } from "effect";
 import type { AgentStore } from "../agent-store";
@@ -17,6 +16,7 @@ import type { MailboxSync } from "./mailbox-sync";
 export interface ConversationReaderHooks {
   emit(event: AgentEvent, memberId?: string): void;
   listAgents(): AgentSummary[];
+  saveStreamedText(agentId: string): void;
 }
 
 export interface ConversationReaderOptions {
@@ -44,6 +44,7 @@ export class ConversationReader {
   readonly read = Effect.fn("ConversationReader.read")(function* (this: ConversationReader, agentId: string) {
     const agent = yield* this.#store.existing(agentId).pipe(toConversationReadFailed);
     return yield* readerStep(() => {
+      this.#hooks.saveStreamedText(agentId);
       const persisted = this.#store.database.readConversation(agentId, agent.threadId);
       const live = this.#conversation.snapshot(agentId);
       const snapshot = live?.activeTurnId ? mergeConversationSnapshots(persisted, live) : persisted;
@@ -77,6 +78,7 @@ export class ConversationReader {
   ) {
     const agent = yield* this.#store.existing(agentId).pipe(toConversationReadFailed);
     return yield* readerStep(() => {
+      this.#hooks.saveStreamedText(agentId);
       this.#mailboxSync.reconcilePersistedMailboxMessages(agent);
       const page = this.#store.database.readConversationPage(agentId, agent.threadId, anchor, limit, options);
       this.#mailboxSync.refreshQueuePositions(page.messages);
@@ -87,24 +89,6 @@ export class ConversationReader {
     });
   }, Effect.uninterruptible);
 
-  search(
-    query: string,
-    agentId?: string,
-    cursor?: string,
-    limit = 100,
-    includeSideThreads = false,
-    excludedAgentIds: ReadonlySet<string> = new Set(),
-  ): ConversationSearchPage {
-    return this.#store.database.searchConversationMessages(
-      query,
-      agentId,
-      cursor,
-      limit,
-      includeSideThreads,
-      excludedAgentIds,
-    );
-  }
-
   searchFiles(
     query: string,
     cursor?: string,
@@ -114,8 +98,17 @@ export class ConversationReader {
     return this.#store.database.searchConversationFiles(query, cursor, limit, excludedAgentIds);
   }
 
-  listReads(memberId: string, options: ConversationMarkerExclusions = {}): Record<string, ConversationReadState> {
-    return this.#reads.listStates(memberId, this.#hooks.listAgents(), options);
+  listReads(
+    memberId: string,
+    options: ConversationMarkerExclusions = {},
+    agentIds?: ReadonlySet<string>,
+  ): Record<string, ConversationReadState> {
+    const agents = this.#hooks.listAgents();
+    return this.#reads.listStates(
+      memberId,
+      agentIds ? agents.filter((agent) => agentIds.has(agent.id)) : agents,
+      options,
+    );
   }
 
   adoptReads(sourceMemberId: string, targetMemberId: string): void {

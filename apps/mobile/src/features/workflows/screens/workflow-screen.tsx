@@ -87,7 +87,7 @@ export function WorkflowScreen() {
         ? []
         : [
             { id: "run-from", title: t("mobile.workflow.action.runFrom"), image: "play" },
-            { id: "run-step", title: t("mobile.workflow.action.runStep") },
+            ...(node.kind === "approval" ? [] : [{ id: "run-step", title: t("mobile.workflow.action.runStep") }]),
           ],
     onAction: (node, actionId) => {
       if (actionId === "run-from") void startAndOpen(() => commands.run(workflowId, node.id));
@@ -160,7 +160,7 @@ export function WorkflowScreen() {
                     onPress={() => void runNow()}
                   >
                     <AndroidBarIcon>
-                      <Play color={foreground} size={20} strokeWidth={2} />
+                      <Play color={foreground} size={20} />
                     </AndroidBarIcon>
                   </Pressable>
                   <MenuView
@@ -170,7 +170,7 @@ export function WorkflowScreen() {
                   >
                     <View accessible accessibilityRole="button" accessibilityLabel={t("mobile.workflow.detail.more")}>
                       <AndroidBarIcon>
-                        <EllipsisVertical color={foreground} size={22} strokeWidth={2} />
+                        <EllipsisVertical color={foreground} size={22} />
                       </AndroidBarIcon>
                     </View>
                   </MenuView>

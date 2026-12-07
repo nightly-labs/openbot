@@ -82,6 +82,19 @@ answers the full snapshot that the member can see. `library-folders-v1` has no e
 admin deletes leaves its folder. A host without the capability reads as null, and a change is refused
 before any request. The instance transfer does not carry the folders.
 
+The optional `dashboard-v1` capability (`team-protocol/dashboard-v1.ts`, protocol 10 only) adds
+`POST /v1/dashboard` and `POST /v1/dashboard/actions` for the Dashboard, one grid of cards for each
+host. Only agents add cards and change their content, with the deferred `openbot.dashboard` tool. Users
+move, resize and remove cards. The host keeps the cards in `openbot-dashboard-v1.json` in its user
+data (`src/backend/dashboard-store.ts`), and `src/main/dashboard-service.ts` applies each change for
+the `storage:getDashboard` and `storage:changeDashboard` IPC of this computer and for the route.
+Every member reads the cards of each agent that they can see. A member changes a card only with `chat`
+access to its agent. A card of an agent that they cannot see, or that the host does not have, gets
+404; each other refused change is 400. Each route answers the full snapshot that the member can see.
+The same capability sends the `dashboard-changed` event with the number of cards that the member can see. The read is a passive route. A
+deleted agent loses its cards. A host without the capability reads as null, and a change is refused
+before any request. Mobile does not show the Dashboard. The instance transfer does not carry the cards.
+
 The optional `machine-resources-v1` capability (`team-protocol/machine-resources-v1.ts`) adds the
 machine part at the top of Server settings › Storage, for an owner or admin only. `POST
 /v1/admin/host/machine/metrics` answers the disk, memory and CPU use of the machine that runs the
@@ -888,13 +901,16 @@ option, such as a Claude `AskUserQuestion` question with `multiSelect` (see
 `team-protocol/prompt-multi-select-v1.ts`). It adds the flag beside the frozen keys of a question in
 the `questionPrompt` of a message in `GET /v1/agents/:id/conversation` and `conversation-page`
 (messages and references), in the `conversation` and `conversation-page` events, in the `prompt`
-event, and in the `pendingPrompts` of the `runtime-snapshot` event. The host adds it only on protocol
-7 or 8 and only for a connection that advertises the capability. A released client shows the question as a
-single choice, and its one answer is valid for the question. A host without the capability never
-sends the flag, so a client keeps it whenever it is present, and a value that is not a boolean fails
-closed. The WebRTC host peer encodes the local response and the events again with the same option.
-The iPhone app advertises it through the shared team client, but it still shows the question as a
-single choice.
+event, and in the `pendingPrompts` of the `runtime-snapshot` event. It also adds it to the messages of
+the channel read route (`/v1/channels/read`), to the agent task read route (`/v1/agent-tasks/read`)
+and to the `agent-task-conversation` event, so a question in a group chat or a task thread keeps it.
+The host adds it only on protocol 7 or 8 and only for a connection that advertises the capability; on
+the channel and agent task routes and events, only for a connection that advertises the capability.
+A released client that does not read the flag on a route shows the question as a single choice, and
+its one answer is valid for the question. A host without the capability never sends the flag, so a
+client keeps it whenever it is present, and a value that is not a boolean fails closed. The WebRTC
+host peer encodes the local response and the events again with the same option. The phone shows
+check boxes and a "Done" button for such a question.
 
 ### Prompt detail
 
@@ -1252,7 +1268,9 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `skill-learning-v1` | Read and set whether the memory reviews of the host's agents save the skills they learn, ask first, or do not look for skills. Sends the skill name of a skill question in chat messages, and saves that skill on Save (any member with chat level). Protocol 9 only | `hostAdmin`, `agent.saveSkillSuggestion` |
 | `feedback-withdraw-v1` | Remove on a feedback thank-you card in an agent's own chat (the owner only, who approves each report). The host takes the report off GitHub with its own OpenBot account, which sent it, and changes the card for every member. Protocol 9 only | `agent.withdrawFeedback` |
 | `agent-notification-levels-v1` | Read and set the member's own notification level of the server and of each agent | none: each member, own levels only |
+| `notification-rules-v1` | Read and set the member's own notification rules: the defaults (kinds, phone only when away, away time) and the exceptions of the server, each agent and each channel, with devices and mute. The `notification-rules-changed` event goes to that member only. Protocol 10 only | none: each member, own rules only |
 | `sidebar-pins-v1` | Read, replace and seed the member's own ordered list of pinned agents and channels | none: each member, own pins only |
+| `sidebar-folder-pins-v1` | Read and save `folderItems` with the pins: the member's own list of agents and channels that stay first in their folder. Protocol 10 only | none: each member, own pins only |
 | `live-voice-v1` | Start and stop Codex live voice with an agent, with the host's Codex sign-in; the `live-voice` event goes to the member who started it. Protocol 9 only | none: each member who can chat with the agent |
 | `machine-resources-v1` | Read the disk, memory and CPU use of the host machine; read and set the alert levels and the owner or admin who gets the `machine-alert` event | `storage`, `hostAdmin` |
 | `prompt-cache-ttl-v1` | Read and set how long Claude keeps the prompt cache of the host's agents | `hostAdmin` |
@@ -1508,6 +1526,22 @@ host applies the levels to phone notifications itself (`PushNotificationService`
 version follow them. On the desktop, `RemoteServerManager` reports the effective level in each
 `ServerSummary`, so the rail, the menus and the island follow it.
 
+`notification-rules-v1` replaces the levels for a member who saves rules. The host keeps the rules in
+`openbot-notification-rules-v1.json`, by the same member key as the levels; the levels file keeps its
+released format. A member with no saved rules reads rules made from the levels (`saved: false`), and
+the host filters that member with the levels as before. When a member saves rules, the host also writes
+the nearest levels (`legacyLevelsFromNotificationRules`) and sends both `notification-rules-changed` and
+`agent-notification-levels-changed`, so older clients and an older build after a rollback see the
+nearest level. A level that an older client writes changes the saved rules
+(`applyLegacyNotificationLevel`). Defaults with an older `updatedAt` than the saved defaults do not
+replace them. Agent and channel exceptions must name an agent or a channel that the member can see; the
+read leaves out the others. With saved rules, the host and the desktop filter each notification by its
+kind and device (`notificationAllowed`): the desktop of the host computer and of a joined server with
+the device `computer`, the phone with `phone`. A side thread reply (kind `thread`) then also shows on the
+desktop. The phone uses the member's away time, or does not wait for the member to be away. The Live
+Activity leaves out an agent that sends nothing to the phone, and the level of the phone registration
+is not used.
+
 Settings › Notifications is the one place that changes these levels: a matrix of the servers and their
 agents (`NotificationMatrix` in `@openbot/ui`, and its own screen on the phone). Server settings have no
 notification section on any device; the server menu (desktop and web) and the agent settings show the
@@ -1529,6 +1563,19 @@ The desktop shows agents and channels in one order; the phone keeps that order w
 a pin (`phoneSidebarPins`). Workflow pins stay on each phone. A server without the capability keeps the
 pins of each device, as before.
 
+`sidebar-folder-pins-v1` adds a second list, `folderItems`, to the same snapshot, `set`, `seed` and
+`sidebar-pins-changed` event. A chat in this list shows first in its custom folder ("Pin in folder").
+The folder pins keep the folder order, so a drag in the folder moves them among themselves. The list does not name the folder: when the chat moves to another folder, it stays
+first there, and in the unassigned section it has no effect. A globally pinned chat shows in the
+pinned group only. The host sends `folderItems` only to a peer with the capability. A `set` or `seed`
+without `folderItems`, or from a peer without the capability, keeps the current folder pins, so the
+desktop app, the web client and the phone of an older release do not erase them. The desktop main
+process removes `folderItems` before a save to a server without the capability, and the desktop and
+the web client hide the action there. A client also ignores its saved folder pins while the server
+does not have the capability. The desktop and the web client keep their copy in `localStorage`
+(`openbot:sidebar-folder-pins:v1`). An instance transfer moves the folder pins of the owner and of
+each member.
+
 `prompt-cache-ttl-v1` reads and sets how long Claude keeps the prompt cache of the host's agents
 (`openbot-prompt-cache-ttl-v1.json`; `5m` or `1h`, default `5m`). With `1h` the host starts each
 Claude process with `ENABLE_PROMPT_CACHING_1H=1`. Claude Code reads this flag before its subscription
@@ -1542,14 +1589,32 @@ for a joined server.
 
 `claude-compact-window-v1` reads and sets the size at which Claude Code compacts the chats of the
 host's agents (`openbot-claude-compact-window-v1.json`; `tokens` is a whole number from 100,000 to
-1,000,000, or `null`, the default). With a size the host starts each Claude process with
+1,000,000, or `null`; without a saved file it is 200,000). With a size the host starts each Claude process with
 `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set to it. Claude Code reads this variable before the
 `autoCompactWindow` of the Claude settings, and lowers it to the context window of a smaller model.
-With `null` it sets nothing, so Claude Code uses its own size for each model, and the Claude settings
+The 200,000 default keeps the chats of agents small: Claude Code's own size on a 1M model is 400,000.
+With `null` (the "Claude Code default" choice) it sets nothing, so Claude Code uses its own size for each model, and the Claude settings
 and the environment of the host still apply. An environment value of the agent still wins. Automatic
 compaction stays on. A change applies to the next Claude process, not to a running one. The Context
 section of the Claude page in Server settings → Providers sets it for this computer, for a joined
 server, on the web client and in the mobile app.
+
+`context-compaction-sizes-v1` (protocol 10) reads and sets the context size of each provider that
+OpenBot compacts: `POST /v1/admin/host/context-compaction-sizes` with `{}` answers
+`{ sizes: [{ provider, tokens }] }`, and `POST /v1/admin/host/context-compaction-sizes/update` with
+`{ provider, tokens }` sets one and answers the full list. Owners and admins only. The providers are
+`claude`, `codex`, `opencode`, `antigravity`, `pi`, `inception`, `deepseek` and `openrouter`; other
+providers get 400. `tokens` is a whole number from 100,000 to 1,000,000, or `null`. The Claude size
+is the `claude-compact-window-v1` value: Claude Code compacts by itself. The other sizes are in
+`openbot-context-compaction-sizes-v1.json` (`{ version: 1, sizes: { <provider>: tokens } }`). A
+provider without a saved size uses 200,000; `null` is the model limit. OpenBot compacts a chat when
+its context reaches 80% of `min(model context window, size / 0.8)`, so at the size. The context
+meter shows that share as `autoCompactAt`. A change applies to the next usage report, without a
+restart. The Context section of each of these provider pages in Server settings → Providers sets it
+for this computer, for a joined server, on the web client and in the mobile app. A client gates
+the section for a provider other than Claude on this capability; with only
+`claude-compact-window-v1` it shows the Claude section only. Instance transfer copies the sizes of
+the other providers.
 
 `media-approval-credits-v1` reads and sets the credit approval limit of the host's agents
 (`openbot-media-approval-credits-v1.json`; `credits` is a whole number from 0 to 100,000, default 50).
@@ -2126,8 +2191,12 @@ the server as a joined server with `thisComputer: true`. `kind` stays `"remote"`
   server does not change the others. Gemini stays shared: Antigravity before 1.5.3 ignores
   `GEMINI_HOME`, and the desktop does not know the CLI version of the child. Other providers also
   stay shared. Claude Code reads its user setup from `CLAUDE_CONFIG_DIR` too, so on such a server
-  "Use my Claude Code setup" loads the `CLAUDE.md`, skills, agents, hooks and plugins of
-  `provider-homes/claude`, not of `~/.claude`. Claude Code also uses a separate macOS Keychain
+  "Use my Claude Code setup" loads the `CLAUDE.md`, skills and agents of `provider-homes/claude`.
+  The child also gets `OPENBOT_CLAUDE_USER_CONFIG_DIR`, the Claude folder of the desktop
+  (`~/.claude` or its own `CLAUDE_CONFIG_DIR`), and each Claude session there gets the hooks and the
+  enabled user plugins of that folder, as an added Claude account does: the hooks in the flag settings
+  file, the plugins as plugin folders (`readClaudeHomeSetup` in `claude-client.ts`). The sign-in
+  values of that folder stay out. Claude Code also uses a separate macOS Keychain
   item when `CLAUDE_CONFIG_DIR` is set. A server without the folder, made by an earlier build, keeps
   the shared homes (`~/.claude`, `~/.codex` and `~/.grok`): a new home would remove its sign-in and the
   Claude session files that its agents resume from. An earlier build ignores the folder.
@@ -2143,8 +2212,15 @@ the server as a joined server with `thisComputer: true`. `kind` stays `"remote"`
   and calls `HostService.publishLocalServer`: it gets Signal tickets, meets devices, and sends push
   notifications and Live Activity updates with that token, as a published host does. Its Team API
   stays on loopback for the desktop app. A device ticket names the child's owner member, so the
-  owner's phone acts as the owner. A sign-out or another account sends `unpublish`. A sign-in, and
-  each start, registers again. A start on this computer does not wait for the account service.
+  owner's phone acts as the owner. A sign-out or another account sends `unpublish`. The sign-in
+  state `loading`, and the state `error` with the issue `auth_api_unavailable`, do not: the child
+  keeps its token until the state settles (#19762). A sign-in, and each start, registers again. A
+  start on this computer does not wait for the account service. A failed registration is tried
+  again after 1 s, doubled each time up to 60 s with ±20 % jitter, or after the `Retry-After` of a
+  429 (at most 1 hour, as for the account session retry). A 4xx answer other than 408 and 429 stops
+  the retries. A retry that wakes after the child process ended, after the server was published,
+  or while no account is signed in does nothing. The wait does not hold the account step lock.
+  `bun scripts/local-server-publish-retry-e2e.ts` checks it with a real child process.
 - **Members and invitations.** The child has no account session, so the desktop app sends the member
   and invitation calls of a registered server to the account service with its own session
   (`RemoteTeamDirectory`, `isRegisteredThisComputer`), as for a WebRTC server. Before the

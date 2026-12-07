@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { isIP } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { type ClientSideConnection, type InitializeResponse, RequestError } from "@agentclientprotocol/sdk";
@@ -6,6 +7,7 @@ import {
   type AgentAuthState,
   type AgentModelOption,
   type AgentProviderId,
+  agentProviderDescriptor,
   composedCustomModelId,
   customProviderOfModel,
   DEFAULT_PROMPT_CACHE_TTL,
@@ -25,6 +27,7 @@ import {
   DEVIN_ACP_FLAVOR,
   HERMES_ACP_FLAVOR,
   KIMI_ACP_FLAVOR,
+  KIMI_CLI_ACP_FLAVOR,
   MISTRAL_ACP_FLAVOR,
 } from "./acp-flavor";
 import {
@@ -36,6 +39,13 @@ import {
 import { OPENCODE_ACP_FLAVOR } from "./acp-flavor-opencode";
 import { acpSessionSteers, steerAcpSession } from "./acp-session-steering";
 import type { AcpArgv, AcpExtensionMethod } from "./acp-sign-in";
+import {
+  CODEX_LOGIN_FILE,
+  type CodexApiModel,
+  checkCodexApiKey,
+  codexHomeUsesApiKey,
+  readCodexApiModels,
+} from "./agent/codex-api-models";
 import { CODEX_VARIABLE_PROVIDER, readCodexModelSource } from "./agent/codex-model-source";
 import type { ImageFitter } from "./agent/image-reader";
 import { readMuseAccount } from "./agent/muse-login";
@@ -46,6 +56,7 @@ import { ANTIGRAVITY_TOKEN_FILE, importAntigravityToken, readAntigravityEmail } 
 import { readAntigravityUsage } from "./antigravity-usage";
 import { CodexAppServerClient } from "./app-server-client";
 import { ClaudeAgentClient } from "./claude-client";
+import { claudeUserConfigDirectory } from "./claude-user-config";
 import {
   type AgentCliInfo,
   ANTIGRAVITY_UPDATE_ENV,
@@ -79,6 +90,7 @@ import {
 import { isMissingFileError } from "./file-errors";
 import { GrokAgentClient } from "./grok-client";
 import { hermesSettingsEnvironment } from "./hermes-settings";
+import { carryKimiSignIn, kimiCodeCarriedSessionId } from "./kimi-code-carry-over";
 import { isPythonKimiCli, kimiPythonLoginEnv, kimiPythonSavedRegionEnv, type SignInRegion } from "./kimi-region";
 import { kimiSavedSignInCheck, kimiSavedSignInVersion } from "./kimi-sign-in-check";
 import { readKimiUsage } from "./kimi-usage";
@@ -92,7 +104,12 @@ import type {
   McpToolRuntimeSource,
 } from "./mcp-provider-shapes";
 import { MuseAgentClient } from "./muse-client";
-import { openCodeAgentDefaultsEnv, openCodeUserConfigHasMediaSetup } from "./opencode-agent-defaults";
+import { isPublicAddress } from "./network-address";
+import {
+  openCodeAgentDefaultsEnv,
+  openCodeUserConfigHasMediaSetup,
+  openCodeUserExperimental,
+} from "./opencode-agent-defaults";
 import {
   CUSTOM_ENDPOINT_SILENCE_MS,
   type CustomProviderSource,
@@ -147,7 +164,13 @@ import {
   type SpawnTarget,
 } from "./process-confinement";
 import type { ProcessLaunch } from "./process-launch";
-import { type AccountReadResult, isCodexLoginType, type ModelListResponse } from "./protocol";
+import {
+  type AccountRateLimitsReadResult,
+  type AccountReadResult,
+  isCodexLoginType,
+  type ModelListResponse,
+} from "./protocol";
+import { checkAnthropicApiKey, checkGeminiApiKey } from "./provider-api-key-checks";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
 
 interface ProviderCliCommand {
@@ -175,6 +198,7 @@ interface ProviderAccountCodeCommand extends Omit<ProviderCliCommand, "argv"> {
 }
 
 const CLI_LOGIN_TIMEOUT_MS = 10 * 60_000;
+const CODEX_KEY_CHECK_TIMEOUT_MS = 15_000;
 
 const CURSOR_KEY_ACCOUNTS_MIN_VERSION = "2026.10.01";
 
@@ -183,8 +207,27 @@ export interface ProviderHomeAccountSupport {
   readonly signIn: ProviderCliCommand | AcpAuthenticateSignIn;
   readonly codeSignIn?: { readonly flow: "device" | "paste" | "link"; readonly command: ProviderAccountCodeCommand };
   readonly signOut?: ProviderCliCommand;
+  readonly keySignIn?: {
+    readonly command: ProviderCliCommand;
+    readonly accountType: string;
+    readonly loginFile: string;
+    readonly homeUsesKey: (home: string) => boolean;
+    readonly checkKey: (client: AgentClient) => Effect.Effect<boolean>;
+  };
+  readonly keyAccount?: {
+    readonly variable: string;
+    readonly checkKey: (
+      key: string,
+      providerVariables: Readonly<Record<string, string>>,
+    ) => Effect.Effect<boolean, { readonly cause: unknown }>;
+  };
   supports?(cli: AgentCliInfo): boolean;
   readonly usageLeavesSession?: boolean;
+  readonly readIdleUsage?: (
+    cli: AgentCliInfo,
+    context: ProviderClientContext,
+    model: string | null,
+  ) => Effect.Effect<AccountRateLimitsReadResult, ProviderClientOperationError>;
   readonly readOwnEmail?: () => Effect.Effect<string | null>;
 }
 
@@ -267,35 +310,60 @@ function antigravityUsesSavedKey(context: ProviderClientContext): boolean {
   return Boolean(context.apiKey("antigravity")) && !context.accountEnvironment;
 }
 
+function readAntigravityPlanUsage(
+  cli: AgentCliInfo,
+  context: ProviderClientContext,
+  model: string | null,
+): Effect.Effect<AccountRateLimitsReadResult, ProviderClientOperationError> {
+  if (antigravityUsesSavedKey(context)) return Effect.succeed({ rateLimits: null, rateLimitsByLimitId: null });
+  return readAntigravityUsage({
+    executable: cli.executable,
+    version: cli.version,
+    appDataDir: antigravityAppDataDir({ ...process.env, ...context.accountEnvironment }),
+    model,
+    providerVariables: context.providerEnvironment?.("antigravity") ?? {},
+  }).pipe(Effect.mapError((failure) => providerFailure(failure.cause)));
+}
+
 function antigravityKeyOptions(context: ProviderClientContext, agentEnvironment: boolean) {
   const account = context.accountEnvironment;
   const variables = () => context.providerEnvironment?.("antigravity") ?? {};
-  const key = () =>
+  const accountKey = account?.GEMINI_API_KEY || null;
+  const savedKey = () =>
     account || "AGY_LLM_GATEWAY_URL" in variables() || "GEMINI_API_KEY" in variables()
       ? null
       : context.apiKey("antigravity");
+  const key = () => accountKey ?? savedKey();
   return {
     extraEnv: () => {
       importAntigravityToken(antigravityAppDataDir({ ...process.env, ...account }));
-      const saved = key();
+      const saved = savedKey();
       return {
         ...(agentEnvironment ? context.agentEnvironment?.() : {}),
         ...account,
         ...(saved ? { GEMINI_API_KEY: saved } : {}),
         ...variables(),
+        ...(accountKey ? { GEMINI_API_KEY: accountKey } : {}),
       };
     },
     redactValues: () => {
-      const saved = key();
-      return saved ? [saved] : [];
+      const used = key();
+      return used ? [used] : [];
     },
     authenticate: (connection: ClientSideConnection, initialization: InitializeResponse) =>
       key() && initialization.authMethods?.some((method) => method.id === GEMINI_API_KEY_METHOD)
         ? providerCall(() => connection.authenticate({ methodId: GEMINI_API_KEY_METHOD })).pipe(Effect.asVoid)
         : Effect.void,
-    savedKeyRefusedMessage: () => (key() ? sourceText("error.provider.geminiKeyRefused") : null),
+    savedKeyRefusedMessage: () =>
+      accountKey
+        ? sourceText("error.provider.accountKeySignedOut", {
+            provider: agentProviderDescriptor("antigravity").displayName,
+          })
+        : savedKey()
+          ? sourceText("error.provider.geminiKeyRefused")
+          : null,
     savedKeyLimitMessage: (detail: string, error?: unknown) =>
-      key() ? geminiSavedKeyLimitFailure(detail, error) : null,
+      !accountKey && savedKey() ? geminiSavedKeyLimitFailure(detail, error) : null,
     authBlockedMessage: () =>
       antigravitySettingsUnreadable(antigravityAppDataDir({ ...process.env, ...account }))
         ? sourceText(
@@ -424,8 +492,10 @@ function kimiProcessEnv(
   cli: AgentCliInfo,
   agentEnvironment: Readonly<Record<string, string>> | undefined,
 ): Record<string, string> {
-  const region = isPythonKimiCli(cli) ? kimiPythonSavedRegionEnv({ ...process.env, ...agentEnvironment }) : {};
-  return { ...region, ...agentEnvironment };
+  if (isPythonKimiCli(cli))
+    return { ...kimiPythonSavedRegionEnv({ ...process.env, ...agentEnvironment }), ...agentEnvironment };
+  carryKimiSignIn({ ...process.env, ...agentEnvironment });
+  return { ...agentEnvironment };
 }
 
 function confineWithState(
@@ -510,7 +580,9 @@ function claudeAgentEnvironment(
   context: ProviderClientContext,
 ): (inherited?: NodeJS.ProcessEnv) => Readonly<Record<string, string>> {
   const environment = withAccountEnvironment(context);
+  const accountKey = context.accountEnvironment?.ANTHROPIC_API_KEY;
   return (inherited) => {
+    const ownKey = accountKey && accountKey !== context.apiKey("claude") ? accountKey : null;
     const compactWindow = context.claudeCompactWindow?.() ?? null;
     return {
       ...((context.promptCacheTtl?.() ?? DEFAULT_PROMPT_CACHE_TTL.ttl) === "1h"
@@ -518,9 +590,23 @@ function claudeAgentEnvironment(
         : {}),
       ...(compactWindow === null ? {} : { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(compactWindow) }),
       ...environment?.(inherited, "count"),
-      ...context.providerEnvironment?.("claude"),
+      ...claudeProviderVariables(context, Boolean(ownKey)),
+      ...(ownKey ? { ANTHROPIC_API_KEY: ownKey } : {}),
     };
   };
+}
+
+function claudeProviderVariables(
+  context: ProviderClientContext,
+  accountUsesKey: boolean,
+): Readonly<Record<string, string>> {
+  const variables = context.providerEnvironment?.("claude") ?? {};
+  if (!accountUsesKey) return variables;
+  return Object.fromEntries(Object.entries(variables).filter(([name]) => name !== "ANTHROPIC_AUTH_TOKEN"));
+}
+
+function claudeUserSetupDirectory(context: ProviderClientContext): () => string | null {
+  return () => (context.providerEnvironment?.("claude").CLAUDE_CONFIG_DIR ? null : claudeUserConfigDirectory());
 }
 
 function claudeFallbackApiKey(context: ProviderClientContext): (() => string | null) | undefined {
@@ -542,6 +628,7 @@ interface ProviderModelCatalog {
   readonly slowList?: true;
   readonly hiddenWhenSignedOut?: true;
   readonly ownOrder?: true;
+  readonly thinkingVariantFirst?: true;
   readonly partialListAtStart?: true;
   readonly relistAfterStart?: true;
   readonly relistWhileRunning?: true;
@@ -554,6 +641,7 @@ interface ProviderModelCatalog {
     client: AgentClient,
     timeoutMs: number,
   ): Effect.Effect<{ source: ProviderModelSource | null; startSettings: string | null }, unknown>;
+  keyModels?(client: AgentClient, timeoutMs: number): Effect.Effect<readonly CodexApiModel[], unknown>;
 }
 
 function steeringFields(model: ModelListResponse["data"][number]): Pick<AgentModelOption, "steersTurns"> {
@@ -633,6 +721,16 @@ function piKeyProvider(provider: "pi" | KeyOnlyProviderId, context: ProviderClie
 
 function openCodeEndpoints(context: ProviderClientContext): CustomProviderSource {
   return customProvidersOn(context.customProviders, "opencode");
+}
+
+const OPENCODE_LOCAL_SERVER_MODEL = /^(?:lmstudio|ollama)\//u;
+const LOCAL_HOST_SUFFIX = /\.(?:local|lan|internal|home\.arpa)$/u;
+
+function isLocalModelServer(baseUrl: string): boolean {
+  const host = URL.parse(baseUrl)?.hostname.toLowerCase() ?? "";
+  if (!host) return false;
+  if (isIP(host.replace(/^\[|\]$/gu, ""))) return !isPublicAddress(host);
+  return host === "localhost" || !host.includes(".") || LOCAL_HOST_SUFFIX.test(host);
 }
 
 function openCodeEndpointSecrets(context: ProviderClientContext): () => readonly string[] {
@@ -748,9 +846,22 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         command: { argv: ["login", "--device-auth"], env: () => ({}), timeoutMs: CLI_LOGIN_TIMEOUT_MS },
       },
       signOut: { argv: ["logout"], env: () => ({}), timeoutMs: 30_000 },
+      keySignIn: {
+        command: { argv: ["login", "--with-api-key"], env: () => ({}), timeoutMs: 60_000 },
+        accountType: "apiKey",
+        loginFile: CODEX_LOGIN_FILE,
+        homeUsesKey: codexHomeUsesApiKey,
+        checkKey: (client) => checkCodexApiKey(client, CODEX_KEY_CHECK_TIMEOUT_MS),
+      },
     },
-    signInFiles: () => [join(codexHomeDirectory(), "auth.json")],
-    catalog: { paged: true, modelFields: serviceTierFields, source: readCodexModelSource, relistWhileRunning: true },
+    signInFiles: () => [join(codexHomeDirectory(), CODEX_LOGIN_FILE)],
+    catalog: {
+      paged: true,
+      modelFields: serviceTierFields,
+      source: readCodexModelSource,
+      keyModels: readCodexApiModels,
+      relistWhileRunning: true,
+    },
     resolveCli: resolveCodexCli,
     createClient: (cli, requestTimeoutMs, context) => {
       const { SSL_CERT_FILE: _openBotRoots, ...serverEnvironment } = context.serverEnvironment ?? {};
@@ -788,6 +899,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       signIn: CLAUDE_SIGN_IN,
       codeSignIn: { flow: "paste", command: CLAUDE_CODE_SIGN_IN },
       signOut: { argv: ["auth", "logout"], env: CLAUDE_COMMAND_ENV, timeoutMs: 30_000 },
+      keyAccount: { variable: "ANTHROPIC_API_KEY", checkKey: checkAnthropicApiKey },
     },
     catalog: { modelName: claudeModelName, modelFields: serviceTierFields },
     resolveCli: resolveClaudeCli,
@@ -808,6 +920,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         context.claudeUserSetup,
         context.launchProcess,
         context.waitsForPerson,
+        claudeUserSetupDirectory(context),
       ),
     authState: (account) => ({ kind: "claude", email: account?.email ?? null }),
     validateAccount: () => undefined,
@@ -926,7 +1039,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
               confinement ? "confined" : "provider-asks",
             ),
             ...openCodeConfigEnv(
-              openCodeAgentConfig(mediaSignIn),
+              openCodeAgentConfig(mediaSignIn, openCodeUserExperimental(processEnv)),
               openCodeEndpoints(context),
               context.apiKey("opencode"),
             ),
@@ -941,14 +1054,20 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           const contextWindow = endpoint?.models.find(
             (model) => composedCustomModelId(endpoint.id, model.id) === modelId,
           )?.contextWindow;
+          const host = endpoint ? URL.parse(endpoint.baseUrl)?.host : undefined;
           return endpoint
             ? {
                 name: endpoint.name,
+                ...(host ? { host } : {}),
                 hasCredentials: Boolean(endpoint.apiKey) || endpoint.headers.length > 0,
                 stallMs: CUSTOM_ENDPOINT_SILENCE_MS,
                 ...(contextWindow === undefined ? {} : { contextWindow }),
               }
             : null;
+        },
+        localModel: (modelId) => {
+          const endpoint = customProviderOfModel(modelId, openCodeEndpoints(context)());
+          return endpoint ? isLocalModelServer(endpoint.baseUrl) : OPENCODE_LOCAL_SERVER_MODEL.test(modelId ?? "");
         },
         savedKey: (modelId) =>
           Boolean(context.apiKey("opencode")) && (modelId?.toLowerCase().startsWith("opencode-go/") ?? false),
@@ -1008,8 +1127,10 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       homeVariable: "GEMINI_HOME",
       signIn: ANTIGRAVITY_SIGN_IN,
       codeSignIn: { flow: "paste", command: ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN },
+      keyAccount: { variable: "GEMINI_API_KEY", checkKey: checkGeminiApiKey },
       supports: (cli) => antigravityTakesStateFolders(cli.version),
       usageLeavesSession: true,
+      readIdleUsage: readAntigravityPlanUsage,
       readOwnEmail: () => readAntigravityEmail(join(antigravityAppDataDir(process.env), ANTIGRAVITY_TOKEN_FILE)),
     },
     signOut: {
@@ -1018,7 +1139,13 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       timeoutMs: 30_000,
       acpLogout: true,
     },
-    catalog: { slowList: true, ownOrder: true, relistWhileRunning: true },
+    catalog: {
+      slowList: true,
+      ownOrder: true,
+      relistWhileRunning: true,
+      partialListAtStart: true,
+      relistAfterStart: true,
+    },
     resolveCli: resolveAntigravityCli,
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
@@ -1045,15 +1172,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           antigravityUsesSavedKey(context)
             ? Effect.succeed({ email: null })
             : readAntigravityEmail(antigravityTokenFile(context)).pipe(Effect.map((email) => ({ email }))),
-        readRateLimits: (_connection, model) =>
-          antigravityUsesSavedKey(context)
-            ? Effect.succeed({ rateLimits: null, rateLimitsByLimitId: null })
-            : readAntigravityUsage({
-                executable: cli.executable,
-                version: cli.version,
-                appDataDir: antigravityAppDataDir({ ...process.env, ...context.accountEnvironment }),
-                model,
-              }).pipe(Effect.mapError((failure) => providerFailure(failure.cause))),
+        readRateLimits: (_connection, model) => readAntigravityPlanUsage(cli, context, model),
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {
@@ -1204,12 +1323,13 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       },
     },
     signOut: { argv: ["logout"], env: () => ({ ...KIMI_ENV }), timeoutMs: 30_000 },
+    catalog: { thinkingVariantFirst: true },
     resolveCli: resolveKimiCli,
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
         launchProcess: context.launchProcess,
         provider: "kimi",
-        flavor: KIMI_ACP_FLAVOR,
+        flavor: isPythonKimiCli(cli) ? KIMI_CLI_ACP_FLAVOR : KIMI_ACP_FLAVOR,
         argv: ["acp"],
         env: { ...KIMI_ENV },
         ...(confinement
@@ -1238,7 +1358,13 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           ),
         ...(isPythonKimiCli(cli)
           ? { savedSignInCheck: kimiSavedSignInCheck(() => ({ ...process.env, ...context.agentEnvironment?.() })) }
-          : {}),
+          : {
+              carriedSessionId: kimiCodeCarriedSessionId(cli, () => ({
+                ...process.env,
+                ...context.agentEnvironment?.(),
+                ...KIMI_ENV,
+              })),
+            }),
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {

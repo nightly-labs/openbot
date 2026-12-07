@@ -2,8 +2,10 @@ import { randomUUID } from "node:crypto";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_TASK_OUTCOMES,
+  AGENT_WELCOME_ITEM_TYPE,
   type AgentTaskOutcome,
   type AttachmentSummary,
+  CHANNEL_RESUME_ITEM_TYPE,
   type ConversationMessage,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
@@ -16,6 +18,7 @@ import {
   optionalStringColumn,
   requiredStringColumn,
 } from "../database/database-rows";
+import { cachedStatement } from "../database/statement-cache";
 import { refreshThreadOrder } from "../database/thread-message-order";
 import type { OpenBotDatabase } from "../openbot-database";
 
@@ -81,9 +84,10 @@ export class AgentThreadStore {
 
   task(taskId: string): AgentThreadRecord | null {
     const row = databaseRow(
-      this.#database.connection
-        .prepare(`${SELECT_THREAD} WHERE legacy_task_id = ? OR (legacy_task_id IS NULL AND thread_id = ?)`)
-        .get(taskId, taskId),
+      cachedStatement(
+        this.#database.connection,
+        `${SELECT_THREAD} WHERE legacy_task_id = ? OR (legacy_task_id IS NULL AND thread_id = ?)`,
+      ).get(taskId, taskId),
     );
     return row ? decodeThread(row) : null;
   }
@@ -163,13 +167,31 @@ export class AgentThreadStore {
 
   openTaskIds(agentId: string): string[] {
     return databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT COALESCE(legacy_task_id, thread_id) AS task_id FROM projection_agent_threads
+      cachedStatement(
+        this.#database.connection,
+        `SELECT COALESCE(legacy_task_id, thread_id) AS task_id FROM projection_agent_threads
            WHERE agent_id = ? AND archived_at IS NULL ORDER BY created_at, thread_id`,
-        )
-        .all(agentId),
+      ).all(agentId),
     ).map((row) => requiredStringColumn(row, "task_id"));
+  }
+
+  threadIdsWithUserMessages(threadIds: readonly string[]): Set<string> {
+    if (threadIds.length === 0) return new Set();
+    return new Set(
+      databaseRows(
+        this.#database.connection
+          .prepare(
+            `SELECT thread.thread_id FROM projection_threads AS thread
+             WHERE thread.thread_id IN (${threadIds.map(() => "?").join(", ")})
+               AND EXISTS (
+                 SELECT 1 FROM projection_thread_messages AS message
+                 WHERE message.thread_id = thread.thread_id AND message.author = 'user'
+                   AND (message.item_type IS NULL
+                     OR message.item_type NOT IN ('routine', '${AGENT_WELCOME_ITEM_TYPE}', '${CHANNEL_RESUME_ITEM_TYPE}')))`,
+          )
+          .all(...threadIds),
+      ).map((row) => requiredStringColumn(row, "thread_id")),
+    );
   }
 
   taskIdsForAgent(agentId: string): string[] {

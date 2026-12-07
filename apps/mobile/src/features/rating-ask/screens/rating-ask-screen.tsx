@@ -105,7 +105,7 @@ function RatingStar({
       onPress={() => onPress(value)}
     >
       <Animated.View style={style}>
-        <Star size={STAR_SIZE} color={on ? color : emptyColor} fill={on ? color : emptyColor} strokeWidth={1.5} />
+        <Star size={STAR_SIZE} color={on ? color : emptyColor} fill={on ? color : emptyColor} />
       </Animated.View>
     </Pressable>
   );

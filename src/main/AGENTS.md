@@ -30,6 +30,10 @@ below.
   and `src/renderer/src/preview/mock-openbot.ts`. See
   [contract rules](../../packages/contracts/AGENTS.md) for coverage, including the untyped preload.
 
+A Unix socket path holds at most 103 characters on macOS, and a worktree dev profile path can be
+longer. A path that is too long fails with a bare `EINVAL`. Check the length before you connect, as
+`cua-driver-runtime.ts` does, or put the socket in a short folder under `tmpdir()`.
+
 ## Trust boundary
 
 Sandboxing, context isolation, navigation policy, IPC sender validation and their tests are
