@@ -14,6 +14,7 @@ export const messages = defineMessages("email", {
   "email.accounts.all": "All accounts",
   "email.accounts.label": "Mailbox account, {account}",
   "email.accounts.add": "Add account",
+  "email.accounts.defaultTag": "Default",
   "email.list.resize": "Resize thread list",
   "email.list.label": "Threads",
   "email.list.empty": "No mail",
@@ -31,6 +32,8 @@ export const messages = defineMessages("email", {
   "email.place.tag": "Tag",
 
   "email.scope.label": "{place}, {scope}",
+  "email.scope.isDefault": "Default mailbox",
+  "email.scope.useDefault": "Use {address} as default mailbox",
   "email.scope.remove": "Remove {address}",
   "email.scope.removed": "Removed {address}",
   "email.scope.removedHint": "The mail stays on the mail server.",

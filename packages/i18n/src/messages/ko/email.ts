@@ -15,6 +15,7 @@ export const messages = {
   "email.accounts.all": "모든 계정",
   "email.accounts.label": "사서함 계정, {account}",
   "email.accounts.add": "계정 추가",
+  "email.accounts.defaultTag": "기본",
   "email.list.resize": "스레드 목록 크기 조정",
   "email.list.label": "스레드",
   "email.list.empty": "메일 없음",
@@ -32,6 +33,8 @@ export const messages = {
   "email.place.tag": "태그",
 
   "email.scope.label": "{place}, {scope}",
+  "email.scope.isDefault": "기본 사서함",
+  "email.scope.useDefault": "{address}을(를) 기본 사서함으로 사용",
   "email.scope.remove": "{address} 제거",
   "email.scope.removed": "{address} 제거됨",
   "email.scope.removedHint": "메일은 메일 서버에 그대로 남아 있어요.",

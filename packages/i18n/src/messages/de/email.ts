@@ -15,6 +15,7 @@ export const messages = {
   "email.accounts.all": "Alle Konten",
   "email.accounts.label": "Postfachkonto, {account}",
   "email.accounts.add": "Konto hinzufügen",
+  "email.accounts.defaultTag": "Standard",
   "email.list.resize": "Größe der Verlaufsliste ändern",
   "email.list.label": "Verläufe",
   "email.list.empty": "Keine E-Mails",
@@ -32,6 +33,8 @@ export const messages = {
   "email.place.tag": "Tag",
 
   "email.scope.label": "{place}, {scope}",
+  "email.scope.isDefault": "Standardpostfach",
+  "email.scope.useDefault": "{address} als Standardpostfach verwenden",
   "email.scope.remove": "{address} entfernen",
   "email.scope.removed": "{address} entfernt",
   "email.scope.removedHint": "Die E-Mails bleiben auf dem Mailserver.",

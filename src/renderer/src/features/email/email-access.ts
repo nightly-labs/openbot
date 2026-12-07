@@ -2,6 +2,7 @@ import type { ServerSummary } from "@openbot/contracts/ipc";
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
+  EMAIL_DEFAULT_MAILBOX_CAPABILITY,
   EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
   EMAIL_MULTI_ACCOUNT_CAPABILITY,
@@ -27,6 +28,10 @@ export function serverHasEmailTemplates(server: ServerSummary | undefined): bool
 
 export function serverHasEmailMultiAccount(server: ServerSummary | undefined): boolean {
   return serverHasEmail(server) && serverSupportsCapability(server, EMAIL_MULTI_ACCOUNT_CAPABILITY);
+}
+
+export function serverHasEmailDefaultMailbox(server: ServerSummary | undefined): boolean {
+  return serverHasEmail(server) && serverSupportsCapability(server, EMAIL_DEFAULT_MAILBOX_CAPABILITY);
 }
 
 export function serverEmailFeatures(server: ServerSummary | undefined): EmailFeatures {

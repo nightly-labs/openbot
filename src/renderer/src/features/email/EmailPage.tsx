@@ -10,6 +10,7 @@ import { EmailScreen } from "./EmailScreen";
 import {
   serverEmailFeatures,
   serverHasEmail,
+  serverHasEmailDefaultMailbox,
   serverHasEmailDrafts,
   serverHasEmailMultiAccount,
   serverHasEmailTemplates,
@@ -45,6 +46,7 @@ export function EmailPage(props: { serverId: string }) {
           host={pageHost(serverId)}
           canManage={() => serverManagesEmail(server())}
           multiAccount={() => serverHasEmailMultiAccount(server())}
+          defaultMailbox={() => serverHasEmailDefaultMailbox(server())}
           canReorder={() => serverOrdersEmail(server())}
           features={() => serverEmailFeatures(server())}
           drafts={() => serverHasEmailDrafts(server())}

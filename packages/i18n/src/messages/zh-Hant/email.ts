@@ -16,6 +16,7 @@ export const messages = {
   "email.accounts.all": "所有帳號",
   "email.accounts.label": "電子郵件帳號，{account}",
   "email.accounts.add": "新增帳號",
+  "email.accounts.defaultTag": "預設",
   "email.list.resize": "調整會話清單大小",
   "email.list.label": "會話",
   "email.list.empty": "沒有郵件",
@@ -33,6 +34,8 @@ export const messages = {
   "email.place.tag": "標籤",
 
   "email.scope.label": "{place}，{scope}",
+  "email.scope.isDefault": "預設電子郵件",
+  "email.scope.useDefault": "將 {address} 設為預設電子郵件",
   "email.scope.remove": "移除 {address}",
   "email.scope.removed": "已移除 {address}",
   "email.scope.removedHint": "郵件仍保留在郵件伺服器上。",

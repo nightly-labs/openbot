@@ -15,6 +15,7 @@ export const messages = {
   "email.accounts.all": "Wszystkie konta",
   "email.accounts.label": "Konto skrzynki, {account}",
   "email.accounts.add": "Dodaj konto",
+  "email.accounts.defaultTag": "Domyślna",
   "email.list.resize": "Zmień szerokość listy wątków",
   "email.list.label": "Wątki",
   "email.list.empty": "Brak poczty",
@@ -32,6 +33,8 @@ export const messages = {
   "email.place.tag": "Tag",
 
   "email.scope.label": "{place}, {scope}",
+  "email.scope.isDefault": "Domyślna skrzynka",
+  "email.scope.useDefault": "Użyj {address} jako domyślnej skrzynki",
   "email.scope.remove": "Usuń {address}",
   "email.scope.removed": "Usunięto {address}",
   "email.scope.removedHint": "Poczta zostaje na serwerze poczty.",

@@ -547,6 +547,24 @@
   gap: var(--openbot-space-0-5);
 }
 
+.email-account-line {
+  display: flex;
+  max-width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: var(--openbot-space-1-5);
+}
+
+.email-account-default {
+  flex: none;
+  border-radius: var(--openbot-radius-pill);
+  background: var(--openbot-bg-control-hover);
+  padding: 0 var(--openbot-space-1-5);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-leading-xs);
+}
+
 .email-account-name,
 .email-account-address {
   max-width: 100%;
