@@ -477,6 +477,12 @@
       "detailSha256": "1b32c4bc08e11e0834c23cb545b5d3cd2e0fcbb2a6596b0edcd0b6a1027dc376"
     },
     {
+      "slug": "bricktrack",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "8ad443f5600ea31d502429214b704d47af0bde8b82a5b39468c38515545adf9e"
+    },
+    {
       "slug": "brightdata",
       "version": "1.0.0",
       "featured": false,

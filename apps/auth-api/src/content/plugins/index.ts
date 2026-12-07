@@ -2,6 +2,7 @@ import { AAVE_PLUGIN_GUIDE } from "./aave";
 import { AIRTABLE_PLUGIN_GUIDE } from "./airtable";
 import { ATLASSIAN_PLUGIN_GUIDE } from "./atlassian";
 import { BRAVE_SEARCH_PLUGIN_GUIDE } from "./brave-search";
+import { BRICKTRACK_PLUGIN_GUIDE } from "./bricktrack";
 import { BULKPUBLISH_PLUGIN_GUIDE } from "./bulkpublish";
 import { CANVA_PLUGIN_GUIDE } from "./canva";
 import { CLICKUP_PLUGIN_GUIDE } from "./clickup";
@@ -61,6 +62,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   elevenlabs: ELEVENLABS_PLUGIN_GUIDE,
   posthog: POSTHOG_PLUGIN_GUIDE,
   resend: RESEND_PLUGIN_GUIDE,
+  bricktrack: BRICKTRACK_PLUGIN_GUIDE,
   omnisend: OMNISEND_PLUGIN_GUIDE,
   postiz: POSTIZ_PLUGIN_GUIDE,
   trypost: TRYPOST_PLUGIN_GUIDE,

@@ -2886,6 +2886,40 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "bricktrack",
+    name: "BrickTrack",
+    tagline: "LEGO set price tracking",
+    description:
+      "BrickTrack lets agents follow the price of LEGO sets on lego.com in 4 countries. Agents can find a set by its name, its theme or its set number, track it, and read every price and stock-out that BrickTrack recorded, to tell whether a LEGO sale is really lower than the usual price. BrickTrack emails you when a set drops in price, reaches your target or is back in stock after selling out. Sign in to your BrickTrack account through the browser. Checks and alerts use credits from your BrickTrack account.",
+    category: "data-analytics",
+    creatorName: "BrickTrack",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-find", text: "Find the set number of the LEGO Millennium Falcon and track its price." },
+      { id: "prompt-sale", text: "Is the current lego.com price of set 10283 lower than usual?" },
+      { id: "prompt-restock", text: "Which sets on my BrickTrack watchlist are sold out right now?" },
+      { id: "prompt-credits", text: "How many BrickTrack credits do I have left?" },
+    ],
+    websiteUrl: "https://www.bricktrack.dev",
+    privacyPolicyUrl: "https://www.bricktrack.dev/privacy-policy",
+    termsUrl: "https://www.bricktrack.dev/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-bricktrack-mcp",
+        name: "BrickTrack",
+        description:
+          "LEGO set watchlist, price history and restock alerts, over BrickTrack's MCP server with browser sign-in.",
+        server: {
+          name: "bricktrack",
+          transport: "http",
+          url: "https://www.bricktrack.dev/api/mcp",
+          auth: [{ id: "bricktrack-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "brightdata",
     name: "Bright Data",
     tagline: "Web search and scraping",
