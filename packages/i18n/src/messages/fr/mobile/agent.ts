@@ -599,6 +599,10 @@ export const messages = {
   "mobile.agent.list.openPinnedWithTitle": "Ouvrir la discussion épinglée avec {name}, {title}",
   "mobile.agent.list.withState": "{label}. {state}",
   "mobile.agent.list.unread": { one: "{count} message non lu", other: "{count} messages non lus" },
+  "mobile.agent.list.unreadThreads": {
+    one: "{count} message non lu dans un fil",
+    other: "{count} messages non lus dans les fils",
+  },
   "mobile.agent.list.waiting.title": "Besoin de vous",
   "mobile.agent.list.waiting.label": { one: "Besoin de vous, {count} agent", other: "Besoin de vous, {count} agents" },
   "mobile.agent.list.unreadGroup.title": "Non lues",
