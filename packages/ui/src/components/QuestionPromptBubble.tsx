@@ -14,6 +14,7 @@ import { isSendShortcutKey, type SendShortcut, sendShortcutAriaKey } from "../fe
 export interface QuestionPromptComposerAnswer {
   available: () => boolean;
   answer: (text: string) => boolean;
+  step: () => { current: number; total: number };
 }
 
 export interface QuestionPromptBubbleProps {
@@ -303,7 +304,13 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     return true;
   }
 
-  onSettled(() => props.registerComposerAnswer?.({ available: composerAnswerAvailable, answer: answerFromComposer }));
+  onSettled(() =>
+    props.registerComposerAnswer?.({
+      available: composerAnswerAvailable,
+      answer: answerFromComposer,
+      step: () => ({ current: index() + 1, total: total() }),
+    }),
+  );
 
   function handleShortcut(event: KeyboardEvent, question: AgentPromptQuestion, page: number): void {
     if (busy() || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -349,6 +356,12 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
   const detail = (question: AgentPromptQuestion) =>
     question.detail ?? (question.multiSelect ? t("prompt.question.chooseAll") : undefined);
 
+  function givenAnswer(question: AgentPromptQuestion): string {
+    const values = answerOf(question);
+    if (values.length === 0) return t("prompt.question.skipped");
+    return question.isSecret ? t("prompt.question.privateAnswer") : values.join(", ");
+  }
+
   function QuestionPage(pageProps: { question: AgentPromptQuestion; page: number }) {
     const question = () => pageProps.question;
     const choices = () => hasOptions(question());
@@ -365,6 +378,18 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
         aria-label={markdownPlainText(question().question)}
         onKeyDown={(event) => handleShortcut(event, question(), pageProps.page)}
       >
+        <Show when={pageProps.page > 0}>
+          <ul class="question-prompt-given">
+            <For each={props.questions.slice(0, pageProps.page)}>
+              {(earlier) => (
+                <li class="question-prompt-given-answer">
+                  <span>{markdownPlainText(earlier.question)}</span>
+                  <span class="question-prompt-given-value">{givenAnswer(earlier)}</span>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
         <header class="question-prompt-header">
           <Questionnaire.Title class="question-prompt-title">
             <QuestionText question={question().question} onOpenLink={props.onOpenLink} />
@@ -600,6 +625,9 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
                           />
                         )}
                       </For>
+                      <span class="question-prompt-position" aria-hidden="true">
+                        {t("app.questionnaire.step", { current: index() + 1, total: total() })}
+                      </span>
                     </Questionnaire.Progress>
                   </Show>
                   <span class="question-prompt-actions">
