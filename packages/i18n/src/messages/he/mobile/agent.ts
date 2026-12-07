@@ -602,7 +602,6 @@ export const messages = {
   "mobile.agent.list.waiting.state.takeover": "ממתין לך בדפדפן",
   "mobile.agent.attention.unsupported": "השרת הזה לא יכול להציג את מה שדורש את תשומת לבך. עדכן את השרת לגרסה האחרונה.",
   "mobile.agent.attention.label": "דורש את תשומת לבך: {total}",
-  "mobile.agent.attention.loading": "בודק מה דורש את תשומת לבך",
   "mobile.agent.attention.loadFailed": "לא ניתן לטעון את מה שדורש את תשומת לבך.",
   "mobile.agent.attention.offline": "עותק שמור. התחבר לשרת כדי לפעול.",
   "mobile.agent.attention.state.reply": "תשובה חדשה בשרשור",

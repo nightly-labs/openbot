@@ -598,7 +598,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Este servidor no puede mostrar lo que te necesita. Actualiza el servidor a la última versión.",
   "mobile.agent.attention.label": "Te necesita: {total}",
-  "mobile.agent.attention.loading": "Comprobando lo que te necesita",
   "mobile.agent.attention.loadFailed": "No se pudo cargar lo que te necesita.",
   "mobile.agent.attention.offline": "Copia guardada. Conéctate al servidor para actuar.",
   "mobile.agent.attention.state.reply": "Nueva respuesta en un hilo",

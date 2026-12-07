@@ -591,7 +591,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "이 서버는 확인이 필요한 항목을 표시할 수 없습니다. 서버를 최신 버전으로 업데이트하세요.",
   "mobile.agent.attention.label": "확인 필요: {total}",
-  "mobile.agent.attention.loading": "확인이 필요한 항목을 확인하는 중",
   "mobile.agent.attention.loadFailed": "확인이 필요한 항목을 불러올 수 없습니다.",
   "mobile.agent.attention.offline": "저장된 사본입니다. 작업하려면 서버에 연결하세요.",
   "mobile.agent.attention.state.reply": "스레드에 새 답장",

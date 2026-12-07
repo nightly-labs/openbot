@@ -601,7 +601,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Questo server non può elencare ciò che ha bisogno di te. Aggiorna il server all’ultima versione.",
   "mobile.agent.attention.label": "Ha bisogno di te: {total}",
-  "mobile.agent.attention.loading": "Controllo di ciò che ha bisogno di te",
   "mobile.agent.attention.loadFailed": "Impossibile caricare ciò che ha bisogno di te.",
   "mobile.agent.attention.offline": "Copia salvata. Connettiti al server per agire.",
   "mobile.agent.attention.state.reply": "Nuova risposta in un thread",

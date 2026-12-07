@@ -573,7 +573,6 @@ export const messages = {
   "mobile.agent.list.waiting.state.takeover": "รอคุณในเบราว์เซอร์",
   "mobile.agent.attention.unsupported": "เซิร์ฟเวอร์นี้แสดงรายการสิ่งที่รอคุณไม่ได้ อัปเดตเซิร์ฟเวอร์เป็นเวอร์ชันล่าสุด",
   "mobile.agent.attention.label": "รอคุณอยู่: {total}",
-  "mobile.agent.attention.loading": "กำลังตรวจสอบสิ่งที่รอคุณ",
   "mobile.agent.attention.loadFailed": "โหลดสิ่งที่รอคุณไม่ได้",
   "mobile.agent.attention.offline": "สำเนาที่บันทึกไว้ เชื่อมต่อกับเซิร์ฟเวอร์เพื่อดำเนินการ",
   "mobile.agent.attention.state.reply": "มีคำตอบใหม่ในเธรด",

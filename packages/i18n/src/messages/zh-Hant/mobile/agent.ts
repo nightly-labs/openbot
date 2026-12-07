@@ -573,7 +573,6 @@ export const messages = {
   "mobile.agent.list.waiting.state.takeover": "等待你在瀏覽器中操作",
   "mobile.agent.attention.unsupported": "此伺服器無法列出需要你處理的事項。請將伺服器更新到最新版本。",
   "mobile.agent.attention.label": "需要你：{total}",
-  "mobile.agent.attention.loading": "正在檢查需要你處理的事項",
   "mobile.agent.attention.loadFailed": "無法載入需要你處理的事項。",
   "mobile.agent.attention.offline": "已儲存的副本。連線伺服器後才能操作。",
   "mobile.agent.attention.state.reply": "討論串中有新回覆",
