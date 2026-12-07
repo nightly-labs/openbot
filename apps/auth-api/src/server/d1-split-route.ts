@@ -1,9 +1,13 @@
+import type { D1SplitMode } from "./d1-split-mode";
 import { observedD1, replicaD1, setReplicaRoute } from "./observed-d1";
 
 export type D1SplitTruth = "main" | "split";
 
 const TRUTH_TTL_MS = 2_000;
-export const D1_SPLIT_TRUTH_SETTLE_MS = TRUTH_TTL_MS + 500;
+const SETTLED_TRUTH_TTL_MS = 60_000;
+const TRUTH_SETTLE_MARGIN_MS = 500;
+export const D1_SPLIT_TRUTH_SETTLE_MS = TRUTH_TTL_MS + TRUTH_SETTLE_MARGIN_MS;
+export const D1_SPLIT_SETTLED_TRUTH_SETTLE_MS = SETTLED_TRUTH_TTL_MS + TRUTH_SETTLE_MARGIN_MS;
 const MOVED_TRIES = 8;
 const MOVED_BASE_DELAY_MS = 100;
 const MOVED_MAX_DELAY_MS = 2_000;
@@ -12,6 +16,16 @@ const CAUSE_DEPTH = 4;
 interface CachedTruth {
   readonly truth: D1SplitTruth;
   readonly at: number;
+  readonly ttl: number;
+}
+
+interface StateRow {
+  readonly truth: string;
+  readonly closed: number;
+  readonly reverse: number;
+  readonly hold: string | null;
+  readonly updated_at: number;
+  readonly synced_at: number | null;
 }
 
 const truthCache = new WeakMap<D1Database, CachedTruth>();
@@ -49,24 +63,43 @@ class D1SplitRoute {
     readonly main: D1Database,
     readonly split: D1Database,
     readonly splitSource: D1Database,
-    readonly fallback: D1SplitTruth | null,
+    readonly mode: D1SplitMode,
   ) {}
+
+  get fallback(): D1SplitTruth | null {
+    return this.mode === "write" ? null : "main";
+  }
+
+  #settled(row: StateRow | null): boolean {
+    return (
+      this.mode === "write" &&
+      row !== null &&
+      row.truth === this.prefix &&
+      row.closed === 0 &&
+      row.reverse === 1 &&
+      row.hold === null &&
+      row.synced_at !== null &&
+      row.updated_at <= row.synced_at
+    );
+  }
 
   async #read(): Promise<D1SplitTruth> {
     const cached = truthCache.get(this.splitSource);
-    if (cached && Date.now() - cached.at < TRUTH_TTL_MS) return cached.truth;
+    if (cached && Date.now() - cached.at < cached.ttl) return cached.truth;
     try {
       const row = await this.splitSource
-        .prepare(`SELECT truth FROM ${this.prefix}_d1_state WHERE id = 1`)
-        .first<{ truth: string }>();
+        .prepare(`SELECT truth, closed, reverse, hold, updated_at, synced_at FROM ${this.prefix}_d1_state WHERE id = 1`)
+        .first<StateRow>();
       const truth: D1SplitTruth = row?.truth === this.prefix ? "split" : "main";
-      truthCache.set(this.splitSource, { truth, at: Date.now() });
+      const ttl = this.#settled(row) ? SETTLED_TRUTH_TTL_MS : TRUTH_TTL_MS;
+      truthCache.set(this.splitSource, { truth, at: Date.now(), ttl });
       return truth;
     } catch (error) {
       truthCache.delete(this.splitSource);
-      if (this.fallback === null || !(await this.#mainOpen())) throw error;
-      truthCache.set(this.splitSource, { truth: this.fallback, at: Date.now() });
-      return this.fallback;
+      const fallback = this.fallback;
+      if (fallback === null || !(await this.#mainOpen())) throw error;
+      truthCache.set(this.splitSource, { truth: fallback, at: Date.now(), ttl: TRUTH_TTL_MS });
+      return fallback;
     }
   }
 
@@ -236,13 +269,8 @@ class RoutedDatabase implements D1Database {
   }
 }
 
-export function routedD1Split(
-  prefix: string,
-  main: D1Database,
-  split: D1Database,
-  fallback: D1SplitTruth | null,
-): D1Database {
-  const route = new D1SplitRoute(prefix, main, observedD1(split), split, fallback);
+export function routedD1Split(prefix: string, main: D1Database, split: D1Database, mode: D1SplitMode): D1Database {
+  const route = new D1SplitRoute(prefix, main, observedD1(split), split, mode);
   const primary = (truth: D1SplitTruth) => (truth === "split" ? route.split : route.main);
   const routed = new RoutedDatabase(route, primary);
   const replica = new RoutedDatabase(route, (truth) => replicaD1(primary(truth)));
