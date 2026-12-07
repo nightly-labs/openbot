@@ -229,6 +229,7 @@ const report: {
   noStartRecord?: StopCase;
   startRecorded?: StopCase;
   lateTurnEnd?: StopCase;
+  sessionLost?: StopCase & { sessionBefore: string | null; sessionAfter: string | null };
   passed: boolean;
   error?: string;
 } = { passed: false };
@@ -272,6 +273,7 @@ try {
     stoppedId: string,
     turnEnded: () => boolean,
     stops: number,
+    beforeStop: () => void = () => {},
   ): Promise<StopCase> => {
     await waitFor(`Claude to end the ${label} turn`, turnEnded);
     const conversation = await runCauseEffect(agents.readConversation(agent.id));
@@ -284,6 +286,7 @@ try {
     assert.ok(queuedId, "The new message has a delivery.");
     const queuedBeforeStop = deliveryStatus(agent.id, queuedId);
     assert.equal(queuedBeforeStop, "queued", `The new message waits behind the ${label} turn.`);
+    beforeStop();
     await Promise.all(Array.from({ length: stops }, () => runCauseEffect(agents.interrupt(agent.id, turnId))));
     const queuedRanInTime = await waitFor(
       "the queued message to run after Stop",
@@ -343,6 +346,37 @@ try {
   report.lateTurnEnd = await stopCase("late", thirdId, () => lostTurnEvents.held.length > 0, 1);
   assert.equal(report.lateTurnEnd.afterStop.stopped, "completed", "A turn end that arrives with Stop wins.");
   assert.equal(report.lateTurnEnd.afterStop.queued, "completed", "The queued message runs after the late turn end.");
+
+  lostTurnEvents.drop = ["turn/completed"];
+  const fourth = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Fourth." }));
+  const fourthId = fourth.deliveries[0]?.id;
+  assert.ok(fourthId, "The fourth message has a delivery.");
+  const sessionBefore = store.activeProviderSession(agent.id)?.externalSessionId ?? null;
+  const sessionLost = await stopCase(
+    "session lost",
+    fourthId,
+    () => lostTurnEvents.dropped.includes("turn/completed"),
+    1,
+    () => {
+      const threadId = store.get(agent.id)?.threadId;
+      assert.ok(threadId, "The agent has a chat thread.");
+      database.deactivateProviderSessions(threadId);
+    },
+  );
+  report.sessionLost = {
+    ...sessionLost,
+    sessionBefore,
+    sessionAfter: store.activeProviderSession(agent.id)?.externalSessionId ?? null,
+  };
+  assert.ok(sessionBefore, "The started turn had a provider session.");
+  assert.notEqual(
+    report.sessionLost.afterStop.activeTurnId,
+    report.sessionLost.turnId,
+    "Stop ends a started turn that has no provider session.",
+  );
+  assert.equal(report.sessionLost.afterStop.stopped, "interrupted", "The stopped turn ends as interrupted.");
+  assert.equal(report.sessionLost.afterStop.queued, "completed", "The queued message runs after Stop.");
+  assert.ok(report.sessionLost.sessionAfter, "The queued message runs in a new provider session.");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

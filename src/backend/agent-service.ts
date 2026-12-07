@@ -8258,11 +8258,47 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const taskId = executionThreadId ? this.#tasks.taskForThread(executionThreadId) : null;
       const endContinuation =
         executionThreadId && taskId === null ? Effect.void : this.#drain.endPlanContinuation(agentId, taskId);
-      const stop = this.#interruptTurn(agentId, turnId, executionThreadId);
+      const stop = executionThreadId
+        ? this.#interruptTurn(agentId, turnId, executionThreadId)
+        : this.#stopChatTurn(agentId, turnId);
       return endContinuation.pipe(
         Effect.andThen(executionThreadId ? stop : this.#steerAfterFailedStop(agentId, null, turnId, stop)),
       );
     }).pipe(Effect.asVoid);
+  }
+
+  readonly #stopChatTurn = Effect.fn("AgentService.stopChatTurn")(function* (
+    this: AgentService,
+    agentId: string,
+    turnId: string,
+  ) {
+    const threadId = this.#sessionlessChatTurnThread(agentId, turnId);
+    if (!threadId) return yield* this.#interruptTurn(agentId, turnId);
+    logger.warn("Stop found a started chat turn that has no provider session. It ends as interrupted.", {
+      agentId,
+      turnId,
+    });
+    yield* this.#turn.settleOrphanedTurn(agentId, threadId, turnId, "interrupted");
+    return true;
+  }, Effect.uninterruptible);
+
+  #sessionlessChatTurnThread(agentId: string, turnId: string): string | null {
+    const agent = this.#store.get(agentId);
+    if (
+      !agent?.threadId ||
+      this.#turn.turnStartedAt(turnId) === null ||
+      this.#turn.isCompleting(turnId) ||
+      this.#turn.hasEnded(turnId) ||
+      this.#turn.workingCodexChildren(agentId, turnId).length > 0
+    )
+      return null;
+    const firstDelivery = this.#mailbox.findDeliveriesByTurn(agentId, turnId)[0]?.delivery.id;
+    const snapshotThreadId = this.#conversation.snapshotWithTurn(agentId, turnId)?.threadId;
+    if (snapshotThreadId === undefined && firstDelivery === undefined) return null;
+    const threadId =
+      snapshotThreadId ?? (firstDelivery ? this.#deliveryThreadId(firstDelivery) : null) ?? agent.threadId;
+    if (threadId !== agent.threadId || this.#runningSession(agent, threadId)) return null;
+    return threadId;
   }
 
   readonly #interruptTurn = Effect.fn("AgentService.interruptTurn")(function* (
