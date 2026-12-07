@@ -33,8 +33,17 @@ again.
 
 ## Data
 
-A server has at most one mailbox (`EMAIL_LIMITS.accounts`). An add while a mailbox exists fails with
-`server`. Remove the mailbox to connect another one.
+A server has up to `EMAIL_LIMITS.accounts` (10) mailboxes. Each mailbox is one account in
+`email-accounts.json`. An add beyond the limit fails with `limit`; a duplicate address fails with
+`duplicate`. The sidebar selects All accounts or one account, and the selection only narrows the
+client view: every account keeps syncing in the background.
+
+The server has one default mailbox, stored as `defaultAccountId` in `email-preferences.json`. An
+admin chooses it in the account menu of the Email page. When the preference is empty or points to a
+removed account, the first account is the default. The agent tool and the "server default mailbox"
+channel policy use this account. A client reads it from `EmailOverview.defaultAccountId`, and the
+host advertises `email-default-mailbox-v1`. A host without the capability falls back to the first
+account.
 
 - `email-accounts.json` in the user data folder: a versioned file with the accounts. The password is
   encrypted with the operating system's secret storage and registered for redaction when it is read
