@@ -9,5 +9,7 @@ export const messages = {
   "mobile.shared.splash.loading": "正在載入帳號",
   "mobile.shared.photo.openFailed": "無法開啟這張照片，請重試。",
   "mobile.shared.photo.tooLarge": "OpenBot 無法把這張照片壓到足夠小，請換一張更簡單的照片。",
+  "mobile.shared.filePicker.busy":
+    "檔案選擇器仍在使用中。請關閉已開啟的檔案選擇器，然後重試。如果問題仍然出現，請完全關閉 OpenBot 後重新開啟。",
   "mobile.shared.save.changes": "儲存更改",
 } as const satisfies PartialTranslation<typeof source>;
