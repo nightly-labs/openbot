@@ -1934,8 +1934,8 @@ function tokenEndpointAuthMethod(
   methods: string[] | undefined,
 ): Pick<OAuthClientMetadata, "token_endpoint_auth_method"> {
   if (methods?.includes("none")) return { token_endpoint_auth_method: "none" };
-  if (methods?.includes("client_secret_basic")) return { token_endpoint_auth_method: "client_secret_basic" };
   if (methods?.includes("client_secret_post")) return { token_endpoint_auth_method: "client_secret_post" };
+  if (methods?.includes("client_secret_basic")) return { token_endpoint_auth_method: "client_secret_basic" };
   return {};
 }
 
