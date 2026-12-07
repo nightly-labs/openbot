@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.86.0",
+    "date": "2026-12-07",
+    "notices": ["Aggiorna alla versione 0.86.0 il server a cui ti sei unito per usare le nuove funzioni del server."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Aggiungi un account Codex, Claude o Gemini con una chiave API in Impostazioni.",
+          "Fissa un agente o un canale in cima alla sua cartella nella barra laterale.",
+          "Una routine pianificata può eseguire uno script di controllo e saltare la chiamata al modello quando non c’è nulla da fare."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Una routine prevista mentre OpenBot si riavviava per un aggiornamento ora viene eseguita dopo il riavvio.",
+          "Il trasferimento del server ora conserva le sottocartelle e i canali al loro interno."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.85.0",
     "date": "2026-12-05",
     "notices": [

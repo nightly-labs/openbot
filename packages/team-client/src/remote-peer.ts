@@ -22,6 +22,7 @@ import {
   decodeTeamProtocolV10WebRtcHttpResponse,
   encodeTeamProtocolV2Frame,
   encodeTeamProtocolV9WebRtcHttpRequest,
+  FILE_REQUEST_ID_CAPABILITY,
   TEAM_BOOTSTRAP_CAPABILITIES,
   TEAM_PROTOCOL_V2_CHANNELS,
   TEAM_PROTOCOL_V2_MAX_FILE_BYTES,
@@ -31,6 +32,7 @@ import {
   type TeamProtocolV2AuthFrame,
   type TeamProtocolV2Json,
   teamCapabilitiesForProtocol,
+  teamCapabilitiesVisibleToProtocol,
   teamCapabilityLists,
   teamProtocolV2AuthenticationTranscript,
   teamWebRtcClientProtocol,
@@ -41,6 +43,7 @@ import type { LiveVoiceEvent } from "@openbot/contracts/team-protocol/live-voice
 import { addNearPayments } from "@openbot/contracts/team-protocol/near-payment-v1";
 import { optionalTeamEvent, optionalTeamEventToCurrent } from "@openbot/contracts/team-protocol/optional-events";
 import { addPromptQuestionDetails } from "@openbot/contracts/team-protocol/prompt-detail-v1";
+import { QUEUE_WELCOME_CAPABILITY, withQueueEventWelcome } from "@openbot/contracts/team-protocol/queue-welcome-v1";
 import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
 import { addSkillSuggestionNames } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import {
@@ -437,6 +440,7 @@ interface PeerState {
   localCandidates: Set<string>;
   remoteCandidates: Set<string>;
   hostProtocol: number | undefined;
+  hostCapabilities: readonly string[];
   hostProtocolRead?: Deferred.Deferred<void>;
   iceRestarts: number;
   iceRestartSentAt: number | null;
@@ -608,7 +612,7 @@ export function createRemoteTeamPeer(
     (requestId) => pendingRequests.has(requestId),
   );
   const closingSessions = new Map<string, Deferred.Deferred<void>>();
-  let retainedSession: { hostId: string; sessionId: string } | null = null;
+  let retainedSession: Pick<PeerState, "hostId" | "sessionId" | "hostCapabilities"> | null = null;
   const hostProtocols: RemoteHostProtocols = options.hostProtocols ?? new Map<string, number>();
   const clientProtocol = options.clientProtocol ?? TEAM_WEBRTC_CLIENT_PROTOCOL;
   let lastSignal: { hostId: string; signalUrl: string; iceServers: RTCIceServer[]; at: number } | null = null;
@@ -1089,7 +1093,8 @@ export function createRemoteTeamPeer(
       if (currentGeneration !== generation || !active)
         return yield* new RemotePeerError({ message: sourceText("error.remote.connectionReplaced") });
       const clientPublicKey = identity.publicKeyPem;
-      const existingSessionId = retainedSession?.hostId === hostId ? retainedSession.sessionId : null;
+      const saved = retainedSession?.hostId === hostId ? retainedSession : null;
+      const existingSessionId = saved?.sessionId ?? null;
       yield* Effect.forkIn(releaseRetainedSession(actions.current.endSession, hostId), workScope, {
         startImmediately: true,
         uninterruptible: true,
@@ -1171,6 +1176,7 @@ export function createRemoteTeamPeer(
         localCandidates: new Set(),
         remoteCandidates: new Set(),
         hostProtocol: hostProtocols.get(hostId),
+        hostCapabilities: saved?.sessionId === bootstrap.sessionId ? saved.hostCapabilities : [],
         iceRestarts: 0,
         iceRestartSentAt: null,
         iceRestartAt: null,
@@ -1779,7 +1785,11 @@ export function createRemoteTeamPeer(
       if (kind === "files") {
         if (!state.authenticated)
           return yield* new RemotePeerError({ message: sourceText("error.remote.dataBeforeAuth") });
-        if (!(yield* downloads.receive(data)) && isString(data)) yield* peerDecode(() => files.receive(data));
+        if (
+          !(yield* downloads.receive(data, state.hostCapabilities.includes(FILE_REQUEST_ID_CAPABILITY))) &&
+          isString(data)
+        )
+          yield* peerDecode(() => files.receive(data));
         return;
       }
       if (!isString(data)) return;
@@ -1814,8 +1824,10 @@ export function createRemoteTeamPeer(
           const status = frame.result.status;
           const body = frame.result.body;
           if (pending.method === "GET" && pending.path === TEAM_API_ROUTES.compatibility && status === 200) {
-            const host = (yield* peerDecode(() => decodeTeamProtocolSupportExpanded(body))).protocol;
-            state.hostProtocol = teamWebRtcClientProtocol(host, clientProtocol).protocol ?? host.maximum;
+            const host = yield* peerDecode(() => decodeTeamProtocolSupportExpanded(body));
+            state.hostProtocol =
+              teamWebRtcClientProtocol(host.protocol, clientProtocol).protocol ?? host.protocol.maximum;
+            state.hostCapabilities = teamCapabilitiesVisibleToProtocol(host.capabilities, state.hostProtocol);
             hostProtocols.set(state.hostId, state.hostProtocol);
           }
           pending.resolve({
@@ -1847,7 +1859,13 @@ export function createRemoteTeamPeer(
               : yield* peerDecode(() =>
                   withWireBlockExtensions(
                     state,
-                    decodeTeamProtocolV10WebRtcHttpResponse(pending.method, pending.path, status, body),
+                    decodeTeamProtocolV10WebRtcHttpResponse(
+                      pending.method,
+                      pending.path,
+                      status,
+                      body,
+                      state.hostCapabilities.includes(QUEUE_WELCOME_CAPABILITY),
+                    ),
                     body,
                   ),
                 ),
@@ -1909,7 +1927,10 @@ export function createRemoteTeamPeer(
           addPromptQuestionDetails(decoded.event, frame.payload);
         }
         addAttachmentDimensions(decoded.event, frame.payload);
-        yield* RemotePeerIO.use((io) => io.teamEvent(state.hostId, decoded.event));
+        const event = state.hostCapabilities.includes(QUEUE_WELCOME_CAPABILITY)
+          ? yield* peerDecode(() => withQueueEventWelcome(decoded.event, frame.payload))
+          : decoded.event;
+        yield* RemotePeerIO.use((io) => io.teamEvent(state.hostId, event));
       }
       scheduleEventAck(state);
     })();
@@ -2039,7 +2060,11 @@ export function createRemoteTeamPeer(
           !checksConnection || (state.hostProtocol !== undefined && state.hostProtocol >= TEAM_PROTOCOL_V10)
             ? state.hostProtocol
             : undefined;
-        const sentCapabilities = teamCapabilitiesForProtocol(capabilityProtocol);
+        const protocolCapabilities = teamCapabilitiesForProtocol(capabilityProtocol);
+        const sentCapabilities =
+          checksConnection || state.hostCapabilities.includes(FILE_REQUEST_ID_CAPABILITY)
+            ? protocolCapabilities
+            : protocolCapabilities.filter((capability) => capability !== FILE_REQUEST_ID_CAPABILITY);
         const payload = yield* peerDecode(() =>
           encodeTeamProtocolV2Frame({
             version: 2,
@@ -2149,7 +2174,7 @@ export function createRemoteTeamPeer(
             }),
         );
         delivery?.complete();
-        if (!state.fullSnapshotRequested && sentCapabilities !== TEAM_BOOTSTRAP_CAPABILITIES) {
+        if (!state.fullSnapshotRequested && protocolCapabilities !== TEAM_BOOTSTRAP_CAPABILITIES) {
           state.fullSnapshotRequested = true;
           void runPeerEffect(sendEventControl(state, { type: "runtime-snapshot-request" })).catch(() => {
             state.fullSnapshotRequested = false;
@@ -2615,7 +2640,11 @@ export function createRemoteTeamPeer(
       rejectRequests(new Error(sourceText("error.remote.serverDisconnected")));
       rejectConnection(state, new Error(sourceText("error.remote.serverDisconnected")));
       if (retainSession) {
-        retainedSession = { hostId: state.hostId, sessionId: state.sessionId };
+        retainedSession = {
+          hostId: state.hostId,
+          sessionId: state.sessionId,
+          hostCapabilities: state.hostCapabilities,
+        };
         return;
       }
       const previous = closingSessions.get(state.hostId);
