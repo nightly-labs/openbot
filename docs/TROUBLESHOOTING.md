@@ -18,6 +18,8 @@ Then run `codex login`, sign in with ChatGPT, fully quit OpenBot, and open it ag
 API credits instead of a ChatGPT plan, select Add key under API key in Settings > Providers > ChatGPT,
 or run `printenv OPENAI_API_KEY | codex login --with-api-key`.
 
+OpenBot starts Codex with the environment it inherits, but it makes the `openbot_environment` provider only from `OPENAI_BASE_URL` set in Settings → Providers → ChatGPT → Environment. An inherited `OPENAI_BASE_URL` has no effect while Codex has a ChatGPT sign-in.
+
 You can use Claude instead. Verify and install Claude CLI:
 
 ```bash
