@@ -221,7 +221,7 @@ export class DrainScheduler {
   readonly #drainCalls = new Map<string, number>();
   readonly #reportedHolds = new Map<string, string>();
   readonly #turnModels = new Map<string, { turnId: string; model: string }>();
-  readonly #startingDeliveries = new Map<AgentProvider, number>();
+  readonly #startingAgents = new Map<AgentProvider, readonly string[]>();
   readonly #scheduledDrains = new Set<string>();
   readonly #settlingTurns = new Set<string>();
   readonly #recoveringAgents = new Set<string>();
@@ -852,7 +852,8 @@ export class DrainScheduler {
     let confirmedTurnId: string | null = null;
     let routineThreadId: string | null = null;
     const claimed = this.#deliveryProviders(delivery.recipientAgentId);
-    for (const provider of claimed) this.#startingDeliveries.set(provider, this.#starting(provider) + 1);
+    for (const provider of claimed)
+      this.#startingAgents.set(provider, [...this.startingAgentIds(provider), delivery.recipientAgentId]);
     let releaseRuntimeRefresh: () => void = () => {};
     const releaseReservation = this.#memory.reserveTurn();
     let turnMayRun = false;
@@ -1455,7 +1456,11 @@ export class DrainScheduler {
             yield* this.#threads.closeRoutineThread(routineThreadId);
           releaseRuntimeRefresh();
           if (!confirmedTurnId && !turnMayRun) releaseReservation();
-          for (const provider of claimed) this.#startingDeliveries.set(provider, this.#starting(provider) - 1);
+          for (const provider of claimed)
+            this.#startingAgents.set(
+              provider,
+              withoutFirst(this.startingAgentIds(provider), delivery.recipientAgentId),
+            );
         }),
       ),
     );
@@ -1614,11 +1619,11 @@ export class DrainScheduler {
   }
 
   hasStartingDeliveries(provider: AgentProvider): boolean {
-    return this.#starting(provider) > 0;
+    return this.startingAgentIds(provider).length > 0;
   }
 
-  #starting(provider: AgentProvider): number {
-    return this.#startingDeliveries.get(provider) ?? 0;
+  startingAgentIds(provider: AgentProvider): readonly string[] {
+    return this.#startingAgents.get(provider) ?? [];
   }
 
   #startReason(recipient: AgentSummary | undefined, error: unknown): string | null {
@@ -1672,4 +1677,9 @@ function serviceTier(
   if (agent.fastMode === undefined) return provider === "codex" && model.fastServiceTier ? { serviceTier: null } : {};
   if (agent.ultrafast) return { serviceTier: model.ultrafastServiceTier ?? model.fastServiceTier ?? null };
   return { serviceTier: model.fastServiceTier ?? null };
+}
+
+function withoutFirst(ids: readonly string[], id: string): string[] {
+  const index = ids.indexOf(id);
+  return index < 0 ? [...ids] : [...ids.slice(0, index), ...ids.slice(index + 1)];
 }

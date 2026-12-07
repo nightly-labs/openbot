@@ -213,7 +213,10 @@ export const messages = {
   "error.provider.noMainlandChinaSignIn": "لا يوفر {provider} تسجيل دخول للصين القارية.",
   "error.provider.cliNewVersionNotStarted": "لم يبدأ تشغيل الإصدار الجديد.",
   "error.provider.cliBusyReconnect": "تعمل واجهة {provider} CLI على دور. انتظر حتى ينتهي، ثم أعد الاتصال.",
-  "error.provider.cliBusySignOut": "تعمل واجهة {provider} CLI على دور. انتظر حتى ينتهي، ثم افصل الاتصال.",
+  "error.provider.signOutBusyAgents":
+    "لا يزال هؤلاء الوكلاء يستخدمون {provider}: {agents}. أوقف عملهم أو انتظر حتى ينتهي، ثم افصل الاتصال. لا يمكن للوكيل فصل المزوّد الذي يستخدمه.",
+  "error.provider.signOutBusyBackground":
+    "لا يزال OpenBot يستخدم {provider} لعمل في الخلفية. انتظر قليلًا، ثم افصل الاتصال.",
   "error.provider.opencodeCredentialsRejected":
     "رفض مزوّد النموذج مفتاح API. أصلح مفتاح OpenCode في الإعدادات، أو مفتاح المزوّد باستخدام `opencode auth login`. ثم أعد المحاولة أو اختر نموذجًا آخر.\n{detail}",
   "error.provider.opencodeAuthRequired":
