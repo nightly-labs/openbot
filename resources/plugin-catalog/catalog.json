@@ -855,6 +855,12 @@
       "detailSha256": "efb708a2f13a17c7dc7f7879b190f9e550949b7ac95737d04d589f21fbaefbb1"
     },
     {
+      "slug": "huntapi",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "d6738d140cb68380c116ceb575a887a592121b00b4a6065cfd65e20cb05acbee"
+    },
+    {
       "slug": "ibkr",
       "version": "1.0.0",
       "featured": false,
