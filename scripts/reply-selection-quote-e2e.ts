@@ -103,8 +103,8 @@ try {
     return { prompt };
   });
 
-  await step("A desktop selection of the whole message with other line breaks gives the message once", async () => {
-    const selected = markdownPlainText(ANSWER).replace(/\n+/gu, "\n");
+  await step("A desktop selection of the whole message, without list numbers, gives the message once", async () => {
+    const selected = ["Release plan", "Build the desktop app.", "Upload the mobile bundle.", ANSWER_LINE].join("\n");
     const prompt = await promptFor(serializeSelectionInstruction(INSTRUCTION, selected), answer.id);
     assert.equal(occurrences(prompt, ANSWER_LINE), 1, prompt);
     assert.ok(prompt.endsWith(`--- user reply ---\n${INSTRUCTION}`), prompt);
