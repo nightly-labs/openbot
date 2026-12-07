@@ -565,6 +565,8 @@ export const messages = {
   "error.provider.customAgentWindowsScript":
     "Een .cmd- of .bat-opdracht accepteert alleen letters, cijfers en - _ . , : = @ + / \\ in de argumenten.",
   "error.provider.customAgentNotFound": "OpenBot kan {command} niet vinden. Voer het volledige pad van de opdracht in.",
+  "error.provider.customAgentProgramMissing":
+    "OpenBot kan het programma van {agent} niet vinden. Installeer het opnieuw uit het ACP-register bij Serverinstellingen → Aanbieders, of wijzig de opdracht bij Eigen agents.",
   "error.provider.customAgentCheckTimedOut": "De agent reageerde niet binnen 20 seconden.",
   "error.provider.customAgentCheckStopped": "De agent is gestopt voordat hij antwoordde.",
   "error.provider.customAgentProtocolVersion": "De agent gebruikt ACP-versie {version}. OpenBot gebruikt versie 1.",

@@ -499,6 +499,8 @@ export const messages = {
   "error.provider.customAgentArgsInvalid": "参数中不能包含换行。最多使用 32 个参数。",
   "error.provider.customAgentWindowsScript": ".cmd 或 .bat 命令的参数只能包含字母、数字以及 - _ . , : = @ + / \\。",
   "error.provider.customAgentNotFound": "OpenBot 找不到 {command}。请填写命令的完整路径。",
+  "error.provider.customAgentProgramMissing":
+    "OpenBot 找不到 {agent} 的程序。请在“服务器设置 → 服务商”中从 ACP 注册表重新安装，或在“自定义助手”中更改它的命令。",
   "error.provider.customAgentCheckTimedOut": "助手在 20 秒内没有响应。",
   "error.provider.customAgentCheckStopped": "助手在响应之前就停止了。",
   "error.provider.customAgentProtocolVersion": "该助手使用 ACP 版本 {version}，而 OpenBot 使用版本 1。",

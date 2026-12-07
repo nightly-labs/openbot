@@ -569,6 +569,8 @@ export const messages = {
   "error.provider.customAgentWindowsScript":
     "Bir .cmd veya .bat komutu bağımsız değişkenlerinde yalnızca harfler, rakamlar ve - _ . , : = @ + / \\ alabilir.",
   "error.provider.customAgentNotFound": "OpenBot {command} komutunu bulamıyor. Komutun tam yolunu girin.",
+  "error.provider.customAgentProgramMissing":
+    "OpenBot, {agent} programını bulamıyor. Sunucu ayarları → Sağlayıcılar bölümünde ACP kayıt defterinden yeniden yükleyin veya komutunu Özel ajanlar bölümünde değiştirin.",
   "error.provider.customAgentCheckTimedOut": "Ajan 20 saniye içinde yanıt vermedi.",
   "error.provider.customAgentCheckStopped": "Ajan yanıt vermeden önce durdu.",
   "error.provider.customAgentProtocolVersion": "Ajan ACP sürüm {version} kullanıyor. OpenBot sürüm 1 kullanır.",

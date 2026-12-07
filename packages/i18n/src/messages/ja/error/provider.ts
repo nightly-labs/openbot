@@ -581,6 +581,8 @@ export const messages = {
     ".cmd または .bat のコマンドの引数には、英字、数字、および - _ . , : = @ + / \\ のみを使用できます。",
   "error.provider.customAgentNotFound":
     "OpenBot は {command} を見つけられません。コマンドの完全なパスを入力してください。",
+  "error.provider.customAgentProgramMissing":
+    "OpenBot は {agent} のプログラムを見つけられません。サーバー設定 → プロバイダーで ACP レジストリからもう一度インストールするか、カスタムエージェントでコマンドを変更してください。",
   "error.provider.customAgentCheckTimedOut": "エージェントは 20 秒以内に応答しませんでした。",
   "error.provider.customAgentCheckStopped": "エージェントは応答する前に停止しました。",
   "error.provider.customAgentProtocolVersion":

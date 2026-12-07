@@ -583,6 +583,8 @@ export const messages = {
     "Ein .cmd- oder .bat-Befehl erlaubt in seinen Argumenten nur Buchstaben, Zahlen und - _ . , : = @ + / \\.",
   "error.provider.customAgentNotFound":
     "OpenBot kann {command} nicht finden. Gib den vollständigen Pfad des Befehls ein.",
+  "error.provider.customAgentProgramMissing":
+    "OpenBot findet das Programm von {agent} nicht. Installiere es in Servereinstellungen → Anbieter erneut aus der ACP-Registry, oder ändere seinen Befehl unter Eigene Agenten.",
   "error.provider.customAgentCheckTimedOut": "Der Agent hat innerhalb von 20 Sekunden nicht geantwortet.",
   "error.provider.customAgentCheckStopped": "Der Agent wurde gestoppt, bevor er geantwortet hat.",
   "error.provider.customAgentProtocolVersion":
