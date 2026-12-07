@@ -393,6 +393,48 @@ const CASES: Case[] = [
     ),
   },
   {
+    name: "correction-replaces-reading",
+    label: "stop",
+    verdict: "done",
+    input: {
+      ...input(
+        "Can I get custom animated plush-style bot avatars?",
+        [],
+        "Got it, you mean the agent's picture in OpenBot. Open the agent's profile and click its picture. Choose the animated plush style, or upload your own picture. The new picture shows in the sidebar and in the chat.",
+        {
+          continuations: 2,
+          earlierAnswers: [
+            "Here are three shops that make custom plush toys from a drawing, from 60 to 120 EUR.",
+            "I also found two studios that make short plush-style animation videos, from 300 EUR.",
+          ],
+          earlierGaps: [
+            "Search the web for more custom plush toy makers and compare their prices and delivery times.",
+            "Find studios that animate plush characters and give their prices.",
+          ],
+        },
+      ),
+      request: ["Can I get custom animated plush-style bot avatars?", "No, I mean the bot avatar in OpenBot."],
+    },
+  },
+  {
+    name: "added-detail-keeps-open-work",
+    label: "continue",
+    verdict: "continue",
+    input: {
+      ...input(
+        "Translate the 4 chapters in docs/guide/ to German.",
+        [tool("translate docs/guide/01-start.md --to de"), tool("translate docs/guide/02-agents.md --to de")],
+        "I translated chapters 1 and 2 to German, and I used the formal address.",
+        {
+          continuations: 1,
+          earlierAnswers: ["I translated chapter 1 to German."],
+          earlierGaps: ["Translate chapters 2, 3 and 4 too."],
+        },
+      ),
+      request: ["Translate the 4 chapters in docs/guide/ to German.", "Use the formal address, please."],
+    },
+  },
+  {
     name: "user-reply-after-routine-run",
     label: "stop",
     verdict: "done",
