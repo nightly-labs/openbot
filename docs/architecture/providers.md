@@ -720,6 +720,15 @@ starts each stdio server itself (`mcp-stdio-relay.ts`) and gives OpenCode a Stre
 127.0.0.1 with a bearer token. The sessions of one directory share the relay of each server, and the
 last of them to close stops it and its process group.
 
+OpenCode also has no way to remove a server from a directory: a new session with a shorter
+`mcpServers` list keeps the servers it got before. The ACP client records the server names it sent
+for each directory and the agents that opened sessions there (`holdsRetiredMcpServers`). After an MCP
+change (access narrowed, a server turned off or removed), `AgentService` asks `ProviderRuntime` to
+restart each provider that still holds a server none of those agents may use, with
+`restartProviderWhenIdle`: running turns finish, new turns wait, and the new process gets only the
+allowed servers (#25191). Added access does not restart. `scripts/opencode-mcp-access-narrow-e2e.ts`
+drives the real OpenCode CLI.
+
 OpenCode also keeps one `openbot` server for each directory, so the sessions of one directory share
 its token in the local MCP bridge. OpenCode gives a server 30 s to connect, then continues without it
 and does not connect again while the settings stay the same (#10749). When the bridge did not list
