@@ -228,7 +228,6 @@ const RESULT_FORMAT =
 const NO_ANSWER_REASON = ": the request to them ended before they answered. Do not wait for them.";
 const STILL_WORKING_FROM = "No answer yet from ";
 const EXTERNAL_CHAT_ANSWER = `This turn runs in an external chat, such as WhatsApp, Slack or Telegram. OpenBot posts your written answer there, and the people in it read it. Put the result only in openbot.send_message. When only a person in that chat can give what you need, ask them for it in your written answer, in plain words. Otherwise answer only ${QUIET_ANSWER}: nothing is posted.`;
-const EXTERNAL_CHAT_RESULT = OPENBOT_EXTERNAL_CHAT_VOICE_RULE;
 const STILL_WORKING_REASON = ": they still work on the request. Their answer comes in a later turn.";
 export const HANDOFF_START = "Continue this OpenBot conversation.";
 export const HANDOFF_END = "--- end previous transcript ---";
@@ -497,7 +496,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     const senderAgentId = delivery.sender.agentId;
     const senderName = agentNames.get(senderAgentId) ?? senderAgentId;
     const routine = answersRequest ? sources.answeredRoutine : null;
-    const externalChatResult = sources.externalChat ? EXTERNAL_CHAT_RESULT : null;
+    const externalChatResult = sources.externalChat ? OPENBOT_EXTERNAL_CHAT_VOICE_RULE : null;
     const replyProtocol = answersRequest
       ? [
           routine

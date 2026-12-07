@@ -61,7 +61,6 @@ const RELAY_INSTRUCTIONS =
   "If the result has no such first line, your reply is the complete result, word for word and nothing else: " +
   "do not shorten it, and do not change its form.";
 const VOICE_NAME_LIMIT = 80;
-const voiceRules = openBotVoicePersonality;
 const QUEUED_NOTICE =
   "Your request is in the queue. The agent is still working on an earlier request. " +
   "You hear the answer when the agent finishes.";
@@ -316,7 +315,7 @@ export class LiveVoice {
             transport: { type: "webrtc", sdp: input.sdp },
             version: "v3",
             includeStartupContext: false,
-            initialItems: [{ role: "developer", text: voiceRules(name) }],
+            initialItems: [{ role: "developer", text: openBotVoicePersonality(name) }],
             delegationAckFiller: false,
             ...(liveVoice ? { voice: liveVoice } : {}),
           },

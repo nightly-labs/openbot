@@ -39,7 +39,6 @@ export interface DeliveredChannelContext {
   channelMemories: string | null;
 }
 export type DeliveredChannelText = Pick<DeliveredChannelContext, "channelFacts" | "channelMemories">;
-export { CHANNEL_LANGUAGE_RULE };
 
 const CONTEXT_CHARACTERS = 120_000;
 const SUMMARY_CHARACTERS = 12_000;

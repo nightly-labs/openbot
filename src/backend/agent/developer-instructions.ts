@@ -27,8 +27,6 @@ import type { HomeSkill } from "../home-skills";
 import { PASSWORD_MANAGER_BRAND_NAMES } from "../password-vault";
 import { COMPUTER_USE_GUIDE_URI, piComputerUseGuideStep } from "../pi-mcp-names";
 import {
-  COMPACTION_LANGUAGE_REMINDER,
-  NATURAL_TURN_REMINDER,
   OPENBOT_GROUP_CHAT_RULE,
   OPENBOT_HONESTY_AND_COMPLETION_RULE,
   OPENBOT_REACTION_RULE,
@@ -41,13 +39,10 @@ import {
   openBotPlanRule,
   REPLY_LANGUAGE_START,
   TURN_STYLE_START,
-  USER_LANGUAGE_LINE,
 } from "./openbot-personality";
 import { ROUTINE_NO_UPDATE_MARKER, ROUTINE_NO_UPDATE_TOOL } from "./routine-quiet-runs";
 import type { PromptInstructionsFile } from "./workspace-instructions";
 import { existingAgentFolders, workspaceExcludedFolders } from "./workspace-sandbox";
-
-export { COMPACTION_LANGUAGE_REMINDER, NATURAL_TURN_REMINDER, USER_LANGUAGE_LINE };
 
 function computerUseNotReadyRule(serverHost: boolean): string {
   const next = serverHost
