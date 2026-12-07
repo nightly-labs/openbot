@@ -899,6 +899,12 @@
   user-select: none;
 }
 
+.library-more {
+  width: 100%;
+  height: 1px;
+  flex-shrink: 0;
+}
+
 .library-marquee {
   position: absolute;
   z-index: 2;

@@ -57,6 +57,7 @@ import { type LibraryCounts, type LibraryFavorite, LibraryFolderTree } from "./L
 import { LibraryMoveItems, LibraryMoveSubmenu } from "./LibraryMoveItems";
 import { LibraryPathHead } from "./LibraryPathHead";
 import { type LibraryBatchAction, type LibraryPillStep, LibrarySelectionPill } from "./LibrarySelectionPill";
+import { createLibraryBatches, LibraryMore } from "./library-batches";
 import { createLibraryFolderDrag, type LibraryDragItem, type LibraryDropTarget } from "./library-folder-drag";
 import {
   AGENTS_SECTION,
@@ -333,6 +334,9 @@ export function LibraryPage(props: LibraryPageProps) {
   });
   const searched = createMemo(() => queryFiles(scope(), { search: search(), type: "all", sort: "newest" }));
   const shown = createMemo(() => queryFiles(scope(), { search: search(), type: type(), sort: "newest" }));
+  const batches = createLibraryBatches(() => JSON.stringify([place(), search(), type(), view()]));
+  const drawn = createMemo(() => shown().slice(0, batches.limit()));
+  const moreToDraw = () => (batches.limit() < shown().length ? batches.limit() : undefined);
   const typeCounts = createMemo(() => fileTypeCounts(searched()));
   const filtered = () => search().trim() !== "" || type() !== "all";
   const emptyHere = () => folderMode() && !filtered() && scope().length === 0;
@@ -1145,7 +1149,7 @@ export function LibraryPage(props: LibraryPageProps) {
               fallback={
                 <FileList
                   label={listLabel()}
-                  files={scope()}
+                  files={drawn()}
                   agents={props.agents}
                   query={{ search: search(), type: type(), sort: "newest" }}
                   showConversation
@@ -1164,7 +1168,7 @@ export function LibraryPage(props: LibraryPageProps) {
               }
             >
               <ul ref={mosaic.attach} class="library-grid" data-layout={view()}>
-                <For each={shown()} keyed={(file) => file.id}>
+                <For each={drawn()} keyed={(file) => file.id}>
                   {(file) => {
                     const id = untrack(() => file().id);
                     onCleanup(() => thumbnails.delete(id));
@@ -1282,6 +1286,9 @@ export function LibraryPage(props: LibraryPageProps) {
                   }}
                 </For>
               </ul>
+            </Show>
+            <Show when={moreToDraw()}>
+              {(drawnCount) => <LibraryMore drawn={drawnCount()} onNear={batches.more} />}
             </Show>
           </Show>
         </FileListStatus>
