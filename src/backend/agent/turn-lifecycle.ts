@@ -2334,6 +2334,7 @@ export class TurnLifecycle {
         if (runs) this.#waitingThreads.set(threadId, { agentId, client: source, since: Date.now() });
         else this.#waitingThreads.delete(threadId);
         this.#hooks.emitRuntimeSnapshot();
+        if (!runs) this.#hooks.scheduleDrain(agentId);
         return;
       }
       case "openbot/context-compaction": {

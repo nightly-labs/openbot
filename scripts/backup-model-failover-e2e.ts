@@ -115,8 +115,9 @@ const turn = (message) => {
   const drops = input.includes("drop-then-fail");
   const acts = drops || input.includes("act-then-fail");
   fs.appendFileSync(${JSON.stringify(turnLog)}, JSON.stringify({ model, failed: fails, input, pid: process.pid, config: process.env.CLAUDE_CONFIG_DIR }) + "\\n");
-  if (input.includes("usage-command") && model === ${JSON.stringify(PRIMARY)} && process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(defaultClaudeConfig)}) {
-    const commands = ["build", "lint"].map((name) => {
+  if ((input.includes("usage-command") || input.includes("usage-watch")) && model === ${JSON.stringify(PRIMARY)} && process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(defaultClaudeConfig)}) {
+    const watches = input.includes("usage-watch");
+    const commands = (watches ? ["build", "lint", "watch"] : ["build", "lint"]).map((name) => {
       const callId = "toolu_" + randomUUID().replaceAll("-", "");
       return { name, callId, task: { task_id: "bash-" + callId, task_type: "local_bash", description: "npm run " + name } };
     });
@@ -131,8 +132,9 @@ const turn = (message) => {
     assistant("The build and the lint run in the background.");
     result({ is_error: false, result: "The build and the lint run in the background." });
     setTimeout(() => {
-      write({ type: "system", subtype: "background_tasks_changed", tasks: [], session_id: sessionId, uuid: randomUUID() });
-      for (const { name, callId, task } of commands)
+      const watching = commands.filter(({ name }) => name === "watch");
+      write({ type: "system", subtype: "background_tasks_changed", tasks: watching.map(({ task }) => task), session_id: sessionId, uuid: randomUUID() });
+      for (const { name, callId, task } of commands.filter(({ name }) => name !== "watch"))
         write({ type: "system", subtype: "task_notification", task_id: task.task_id, tool_use_id: callId, status: "completed",
           summary: 'Background command "npm run ' + name + '" completed (exit code 0)', output_file: "/tmp/" + name + "-output.txt", session_id: sessionId, uuid: randomUUID() });
       fs.appendFileSync(${JSON.stringify(turnLog)}, JSON.stringify({ model, failed: true, input: "command result", pid: process.pid, config: process.env.CLAUDE_CONFIG_DIR }) + "\\n");
@@ -143,6 +145,28 @@ const turn = (message) => {
         parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
       result({ is_error: true, result: limit });
     }, 200);
+    return;
+  }
+  if (input.includes("switch-wait") && process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(defaultClaudeConfig)}) {
+    const callId = "toolu_" + randomUUID().replaceAll("-", "");
+    const task = { task_id: "bash-" + callId, task_type: "local_bash", description: "npm run build" };
+    write({ type: "assistant", message: { id: "msg_" + randomUUID(), type: "message", role: "assistant", model,
+      content: [{ type: "tool_use", id: callId, name: "Bash", input: { command: "npm run build", run_in_background: true } }],
+      stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } }, parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
+    write({ type: "system", subtype: "task_started", tool_use_id: callId, ...task, session_id: sessionId, uuid: randomUUID() });
+    write({ type: "system", subtype: "background_tasks_changed", tasks: [task], session_id: sessionId, uuid: randomUUID() });
+    assistant("The build runs in the background.");
+    result({ is_error: false, result: "The build runs in the background." });
+    setTimeout(() => {
+      write({ type: "system", subtype: "background_tasks_changed", tasks: [], session_id: sessionId, uuid: randomUUID() });
+      setTimeout(() => {
+        write({ type: "system", subtype: "task_notification", task_id: task.task_id, tool_use_id: callId, status: "completed",
+          summary: 'Background command "npm run build" completed (exit code 0)', session_id: sessionId, uuid: randomUUID() });
+        fs.appendFileSync(${JSON.stringify(turnLog)}, JSON.stringify({ model, failed: false, input: "background report", pid: process.pid, config: process.env.CLAUDE_CONFIG_DIR }) + "\\n");
+        assistant("The build passed.");
+        result({ is_error: false, result: "The build passed." });
+      }, 700);
+    }, 1500);
     return;
   }
   if (input.includes("usage-relay") && model === ${JSON.stringify(PRIMARY)}) {
@@ -585,6 +609,15 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
     if (value) return value;
     if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
     await new Promise((done) => setTimeout(done, 25));
+  }
+}
+
+function processRuns(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -2138,6 +2171,106 @@ try {
       },
     );
   }
+
+  await check("a usage limit that moves to another account ends the old session and its background work", async () => {
+    failing([]);
+    const accounts = new ProviderAccountStore(
+      join(userData, "openbot-provider-accounts-v1.json"),
+      join(root, "provider-accounts"),
+    );
+    await runCauseEffect(accounts.load());
+    const second = await runCauseEffect(accounts.create("claude"));
+    assert.ok(second, "The second Claude account exists.");
+    await restart(accounts);
+    await waitFor("the second Claude account to connect", () =>
+      service
+        .getStatus()
+        .providers?.find((row) => row.id === "claude")
+        ?.accounts?.some((candidate) => candidate.id === second.id && candidate.state === "connected"),
+    );
+    const agent = await create("Watcher");
+    await waitFor("the first turn to end", () =>
+      service.listQueue(agent.id).deliveries.every((delivery) => delivery.status === "completed"),
+    );
+    await runCauseEffect(
+      service.updateAgent({
+        agentId: agent.id,
+        backupModels: {
+          automatic: true,
+          order: [
+            { provider: "claude", model: PRIMARY },
+            { provider: "claude", model: PRIMARY, providerAccountId: second.id },
+          ],
+        },
+      }),
+    );
+    const since = events.length;
+    const before = turns().length;
+    const outcome = await send(agent.id, "usage-watch: build and watch in the background, then deploy.");
+    assert.equal(outcome.status, "completed", "The request that starts the commands completes.");
+    const refused = await waitFor("Claude's own turn to be refused", () =>
+      turns()
+        .slice(before)
+        .find((turn) => turn.input === "command result"),
+    );
+    await waitFor(
+      "the continuation to end",
+      () =>
+        turns()
+          .slice(before)
+          .some((turn) => turn.input.includes("Continue the unfinished task")) &&
+        mailbox.getDelivery(outcome.deliveryId)?.delivery.status === "completed",
+    );
+    assert.equal(agentOf(agent.id).providerAccountId, second.id, "The agent is on its backup account.");
+    await waitFor("the old Claude session to end", () => !processRuns(refused.pid));
+    await waitFor(
+      "the background work row to clear",
+      () => !service.getRuntimeSnapshot().backgroundWork?.some((work) => work.agentId === agent.id),
+    );
+    assert.deepEqual(errorsFor(agent.id, since), [], "No error shows.");
+    await restart();
+    return { oldSessionPid: refused.pid };
+  });
+
+  await check("an account change during background work waits for Claude's result turn", async () => {
+    failing([]);
+    const accounts = new ProviderAccountStore(
+      join(userData, "openbot-provider-accounts-v1.json"),
+      join(root, "provider-accounts"),
+    );
+    await runCauseEffect(accounts.load());
+    const second = await runCauseEffect(accounts.create("claude"));
+    assert.ok(second, "The second Claude account exists.");
+    await restart(accounts);
+    await waitFor("the second Claude account to connect", () =>
+      service
+        .getStatus()
+        .providers?.find((row) => row.id === "claude")
+        ?.accounts?.some((candidate) => candidate.id === second.id && candidate.state === "connected"),
+    );
+    const agent = await create("Switcher");
+    await waitFor("the first turn to end", () =>
+      service.listQueue(agent.id).deliveries.every((delivery) => delivery.status === "completed"),
+    );
+    const since = events.length;
+    const before = turns().length;
+    const outcome = await send(agent.id, "switch-wait: build in the background, then report.");
+    assert.equal(outcome.status, "completed", "The request that starts the build completes.");
+    await runCauseEffect(service.updateAgent({ agentId: agent.id, providerAccountId: second.id }));
+    const queued = agentOf(agent.id);
+    assert.equal(queued.providerAccountId, undefined, "The agent stays on its account while the build runs.");
+    assert.equal(queued.pendingRuntime?.providerAccountId, second.id, "The account change waits.");
+    const report = await waitFor("Claude's result turn", () =>
+      turns()
+        .slice(before)
+        .find((turn) => turn.input === "background report"),
+    );
+    await waitFor("the account change to apply", () => agentOf(agent.id).providerAccountId === second.id);
+    await waitFor("the old Claude session to end", () => !processRuns(report.pid));
+    assert.deepEqual(errorsFor(agent.id, since), [], "No error shows.");
+    await restart();
+    return { reportPid: report.pid };
+  });
 
   await check("a refused sign-in skips a backup on the same account and shows the error", async () => {
     await restart();
