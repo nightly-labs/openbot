@@ -31,6 +31,23 @@ operation with `missing` while the switch is off, so that no request fills the s
 writes `email-cache.bin` or `email-threads.bin` again. A change sends `email-changed`, so each client reads the switch
 again.
 
+## Agent access
+
+`openbot.email` is a dynamic tool with the actions `accounts`, `list`, `read`, `send` and `apply`.
+It reads system folders, uses refs from a list, caps a body at 20,000 characters, returns
+attachment metadata only, and sends only after a person approves a card. A turn with no person
+requester cannot send.
+
+A direct chat uses the mailbox that the agent selected in Agent Settings > Advanced. Without one,
+it uses the server default. A channel chooses its policy in Channel Settings: off (the default),
+the server default, one connected mailbox, or the mailbox of a member agent. The channel history
+states the policy and tells the agent not to paste mailbox content.
+
+Removing an account moves the channels that selected it to the server default, and clears the
+agent mailbox that named it. A client shows the agent mailbox control only when the host
+advertises `agent-email-v1`, and the channel control only when the host advertises
+`channel-email-v1` and Email is on.
+
 ## Data
 
 A server has up to `EMAIL_LIMITS.accounts` (10) mailboxes. Each mailbox is one account in
