@@ -2591,9 +2591,10 @@ export class BrowserCdpEngine {
         const generation = this.#navigationGeneration;
         const frames = yield* this.#frameSignature(send);
         if (frames === null) return null;
-        const shown = yield* this.#pageShowsSecret(send, secrets).pipe(Effect.catch(() => Effect.succeed(true)));
-        if (shown) return null;
+        const shown = () => this.#pageShowsSecret(send, secrets).pipe(Effect.catch(() => Effect.succeed(true)));
+        if (yield* shown()) return null;
         const image = yield* this.#capture(send, target, deadline, cssPixels);
+        if (yield* shown()) return null;
         const unchanged = generation === this.#navigationGeneration && frames === (yield* this.#frameSignature(send));
         return unchanged ? image : null;
       }),
@@ -2617,10 +2618,11 @@ export class BrowserCdpEngine {
   ) {
     const sessions = [undefined, ...[...this.#targetSessions.values()].map((target) => target.sessionId)];
     for (const sessionId of sessions) {
-      const shown = yield* Effect.gen({ self: this }, function* () {
-        for (const frameId of frameIds(yield* send("Page.getFrameTree", {}, sessionId))) {
-          const owner = this.#targetSessions.get(frameId);
-          if (owner && owner.sessionId !== sessionId) continue;
+      const tree = yield* send("Page.getFrameTree", {}, sessionId).pipe(skipGoneFrame(sessionId, undefined));
+      for (const frameId of tree ? frameIds(tree) : []) {
+        const owner = this.#targetSessions.get(frameId);
+        if (owner && owner.sessionId !== sessionId) continue;
+        const shown = yield* Effect.gen(function* () {
           const executionContextId = yield* frameAutomationContextId(send, frameId, sessionId);
           for (const secret of secrets) {
             const scan = yield* send(
@@ -2635,10 +2637,10 @@ export class BrowserCdpEngine {
             );
             if (recordValue(scan.exceptionDetails) || recordValue(scan.result)?.value !== false) return true;
           }
-        }
-        return false;
-      }).pipe(skipGoneFrame(sessionId, false));
-      if (shown) return true;
+          return false;
+        }).pipe(skipGoneFrame(sessionId, false));
+        if (shown) return true;
+      }
     }
     return false;
   });

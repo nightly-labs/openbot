@@ -975,8 +975,8 @@ next step, and blocks evaluation and recording in the opener group until a main-
 which also clears history. While it keeps a password, text, css and role-name targets and text or
 address waits are refused, and network and load diagnostics stop. Before each agent screenshot and
 snapshot image, the engine scans the main document and every frame for the password again, password
-inputs included. It refuses the image when the scan finds the password, fails, or sees the document
-or its frames change during the capture. So when a page empties its own field, such as a remote
+inputs included, and scans again after the capture. It refuses the image when a scan finds the
+password or fails, or when the document or its frames change during the capture. So when a page empties its own field, such as a remote
 desktop sign-in, the agent sees its next screen.
 The user's live view and takeover stay. The tab refuses a navigation, redirect or popup whose address
 holds the password (as a whole address value when the password is shorter than 8 characters), adds a
