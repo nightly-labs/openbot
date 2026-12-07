@@ -29,11 +29,12 @@ const SECURE_INPUT_FAILURES: readonly { readonly match: string; readonly reason:
   },
   {
     match: "Element has no visible clickable ",
-    reason: "Element has no visible clickable point. Choose a visible submit target.",
+    reason: "Element has no visible clickable area. Choose a visible submit target.",
   },
   {
     match: "a connected popup or opener tab shows the same site",
-    reason: "Secure input is unavailable while a connected popup or opener tab shows the same site.",
+    reason:
+      "Secure input is unavailable while a connected popup or opener tab shows the same site. Close that tab, then call submit_secret again.",
   },
 ];
 
