@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "792484f9c5df21184e34ffcbff5f2bbe2009fc2c1d89bb2edf6f53a85587e5b9",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1477,6 +1477,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "922c3535a34bcbea524bfc867c63dc3d8cec86aa1b28034bfb9abf59b1f92723",
+    },
+    {
+      slug: "veille",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "2193683983eaf4d5f48768871851d6fa53c7dbd9013191fbc3164aeb97785700",
     },
     {
       slug: "videogen",
@@ -10410,6 +10416,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.upwork.com",
     privacyPolicyUrl: "https://www.upwork.com/legal#privacy",
     termsUrl: "https://www.upwork.com/legal#terms",
+    skills: [],
+  },
+  veille: {
+    slug: "veille",
+    name: "Veille",
+    tagline: "Sign-up and payment fraud checks",
+    description:
+      "Veille lets agents validate the data that your own product or business receives, such as sign-up emails, customer phone numbers, IP addresses, EU VAT numbers and IBANs. Agents can spot disposable inboxes, undeliverable addresses, traffic from VPNs, proxies or datacenters, and VAT numbers or IBANs that are not valid, to stop fake sign-ups and payment fraud. Sign in to your Veille account through the browser. Each check uses credits from your Veille account.",
+    category: "coding",
+    creatorName: "Veille",
+    iconUrl: "https://www.veille.io/icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-signups", text: "Check whether the emails of yesterday's sign-ups come from disposable inboxes." },
+      {
+        id: "prompt-vat",
+        text: "Check the EU VAT number on this customer invoice and give the registered company name.",
+      },
+      { id: "prompt-ip", text: "Does the IP address 203.0.113.7 come from a VPN, a proxy or a datacenter?" },
+      { id: "prompt-credits", text: "How many Veille credits do I have left?" },
+    ],
+    apps: [
+      {
+        id: "app-veille-mcp",
+        name: "Veille",
+        description: "Email, domain, IP, phone, VAT and IBAN checks, over Veille's MCP server with browser sign-in.",
+        iconUrl: "https://www.veille.io/icon.png",
+        server: {
+          name: "veille",
+          transport: "http",
+          url: "https://mcp.veille.io/",
+          auth: [{ id: "veille-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.veille.io",
+    privacyPolicyUrl: "https://www.veille.io/privacy",
+    termsUrl: "https://www.veille.io/terms",
     skills: [],
   },
   videogen: {
