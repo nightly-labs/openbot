@@ -33,12 +33,11 @@ async function dictateWithPhoneRecognizer(language: string): Promise<void> {
   await saveVoiceSettings({ recognition: "system" });
 }
 
-export function DictationLanguageSection() {
+export function DictationLanguageSection({ modelFindsLanguage = false }: { modelFindsLanguage?: boolean }) {
   const { theme } = useUniwind();
   const dark = theme === "dark";
   const { t } = useText();
   const language = useDictationLanguage();
-  const recognition = useVoiceSettings((state) => state.recognition);
   const voiceReady = useVoiceSettings((state) => state.ready);
   const [supported, setSupported] = useState<string[]>([]);
   const [error, setError] = useState<{ text: string; cause: unknown } | null>(null);
@@ -56,7 +55,6 @@ export function DictationLanguageSection() {
     };
   }, []);
   if (!speechRecognition) return null;
-  const modelFindsLanguage = findsLanguageItself(recognition);
   const shown = modelFindsLanguage ? AUTOMATIC_DICTATION_LANGUAGE : language.value;
   const automatic = shown === AUTOMATIC_DICTATION_LANGUAGE;
   const options = dictationLanguageOptions(supported, automatic ? null : shown, t);

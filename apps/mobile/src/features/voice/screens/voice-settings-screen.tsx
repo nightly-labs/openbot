@@ -348,7 +348,7 @@ export function VoiceSettingsScreen() {
         </SettingsRow>
       </SettingsSection>
       {!canRecognize || recognition === "system" || findsLanguageItself(recognition) ? (
-        <DictationLanguageSection />
+        <DictationLanguageSection modelFindsLanguage={canRecognize && findsLanguageItself(recognition)} />
       ) : null}
       <ConversationSection onError={showError} />
       {speechNative || layoutPreview ? <CueSoundsSection onError={showError} /> : null}
