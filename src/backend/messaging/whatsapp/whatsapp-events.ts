@@ -261,7 +261,7 @@ function applyChange(
     return;
   }
   const edited = normalizeMessageContent(protocol.editedMessage);
-  const text = edited ? textOf(edited) : "";
+  const text = edited ? textOf(businessMessage(edited) ?? edited) : "";
   if (text) chats.editMessage(chatJid, messageId, authorId, text);
 }
 
@@ -298,7 +298,7 @@ function shownBusinessMessage(
     .map((line) => line?.trim())
     .filter(Boolean)
     .join("\n");
-  return { extendedTextMessage: { text, contextInfo: contextInfo ?? null }, ...mediaOf(media) };
+  return { extendedTextMessage: { ...(text ? { text } : {}), contextInfo: contextInfo ?? null }, ...mediaOf(media) };
 }
 
 function mediaOf(content: BusinessMedia): proto.IMessage {
@@ -428,8 +428,10 @@ function quoteOf(
   where: { rawChat: string; chatJid: string; quotedId: string; isGroup: boolean },
   context: WhatsAppInboundContext,
 ) {
-  const quoted = normalizeMessageContent(contextInfo.quotedMessage);
-  if (!quoted) return null;
+  const raw = normalizeMessageContent(contextInfo.quotedMessage);
+  if (!raw) return null;
+  const business = businessMessage(raw);
+  const quoted = business ?? raw;
   const author = contextInfo.participant ? userOf(jidNormalizedUser(contextInfo.participant)) : null;
   const stored = context.chats.media(`${where.chatJid}|${where.quotedId}`);
   const files = filesOf(
@@ -445,7 +447,7 @@ function quoteOf(
         fromMe: false,
         ...(where.isGroup && contextInfo.participant ? { participant: contextInfo.participant } : {}),
       },
-      message: contextInfo.quotedMessage ?? null,
+      message: business ? mediaOf(business) : (contextInfo.quotedMessage ?? null),
     });
   const names = files.length ? `(Attached files: ${files.map((file) => file.name).join(", ")})` : "";
   return {
