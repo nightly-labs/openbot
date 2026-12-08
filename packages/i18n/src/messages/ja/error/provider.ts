@@ -520,7 +520,7 @@ export const messages = {
   "error.provider.opencodeSessionRejected":
     "OpenCode がリクエストを拒否しましたが、原因は示されていません。長いチャットやモデルの変更後に起こることがあります。OpenBot はチャット履歴を引き継いだ新しい OpenCode セッションを開始しました。もう一度お試しください。エラーが続く場合は、別のモデルを選ぶか推論レベルを下げてください。",
   "error.provider.opencodeRequestRefused":
-    "モデルのプロバイダーがこのチャットを拒否しました。OpenBot がチャット履歴を引き継いだ新しい OpenCode セッションでメッセージを再送信しても拒否されました。新しいスレッドでメッセージを送信するか、別のモデルを選んでください。\n{detail}",
+    "モデルのプロバイダーがこのチャットを拒否しました。OpenBot はチャット履歴を引き継いだ新しい OpenCode セッションを開始しました。このエラーがもう一度表示された場合は、新しいスレッドでメッセージを送信するか、別のモデルを選んでください。\n{detail}",
   "error.provider.opencodeInputRefused":
     "モデルがこのチャットの内容を拒否しましたが、原因は示されていません。PDF や画像など、チャット内のファイルが原因のことがあります。OpenBot はチャット履歴を引き継いだ新しい OpenCode セッションを開始しました。ファイルを外してもう一度メッセージを送るか、別のモデルを選んでください。",
   "error.provider.opencodeCompactionFailed":
