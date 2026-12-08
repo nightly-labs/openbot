@@ -3444,10 +3444,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     ),
   ).bind(this);
 
-  #nameThread(task: AgentThreadRecord, text: string): void {
-    const request = this.#tasks.startNaming(task, text);
+  #nameThread(task: AgentThreadRecord, request: string | null): void {
     if (!request) return;
-    const naming = this.#threadTitle(task.agentId, request).pipe(
+    const naming = this.#threadTitle(task.agentId, task.taskId, request).pipe(
       Effect.timeout(THREAD_TITLE_DEADLINE),
       Effect.catchCause((cause) =>
         Effect.sync(() => {
@@ -3465,6 +3464,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #threadTitle = Effect.fn("AgentService.threadTitle")(function* (
     this: AgentService,
     agentId: string,
+    taskId: string,
     request: string,
   ) {
     const agent = this.listAgents().find((candidate) => candidate.id === agentId);
@@ -3475,7 +3475,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     yield* Effect.sync(() => this.#stopping || this.#profileClients.hasSpare()).pipe(
       Effect.repeat({ until: (ready) => ready, schedule: Schedule.spaced(FINISH_CHECK_ABORT_POLL) }),
     );
-    if (this.#stopping) return null;
+    if (this.#stopping || !this.#tasks.isNaming(taskId)) return null;
     const client = yield* Effect.try(() =>
       this.#providers.createProfileClient(agent.provider, agent.providerAccountId),
     );
@@ -7458,7 +7458,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const titleText = input.text.trim() || (firstDraft ? (this.#mailbox.draftName(firstDraft) ?? "") : "");
       return this.#tasks.create(input.agentId, titleText, "user");
     });
-    this.#nameThread(task, input.text.trim() || task.title);
+    const titleRequest = this.#tasks.startNaming(task, input.text);
     this.#tasks.changed(task.agentId);
     yield* this.sendMessage(
       {
@@ -7479,6 +7479,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         }),
       ),
     );
+    this.#nameThread(task, titleRequest);
     return this.#tasks.publicTask(task);
   }).bind(this);
 
@@ -7510,7 +7511,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       this.#conversation.emitConversation(snapshot, "queue.message-moved-to-task", { deliveryId: input.deliveryId });
     }
     this.#mailboxSync.emitQueue(input.agentId);
-    this.#nameThread(task, context.delivery.text);
+    this.#nameThread(task, this.#tasks.startNaming(task, context.delivery.text));
     this.#tasks.changed(input.agentId);
     this.#drain.scheduleDrain(input.agentId);
     return this.#tasks.publicTask(task);

@@ -413,6 +413,10 @@ export class AgentTasks implements TaskLanes {
     return request;
   }
 
+  isNaming(taskId: string): boolean {
+    return this.#naming.has(taskId);
+  }
+
   finishNaming(taskId: string, title: string | null): void {
     const pending = this.#naming.delete(taskId);
     const task = this.#store.task(taskId);

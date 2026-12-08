@@ -33,5 +33,11 @@ export function cleanThreadTitle(title: string): string | null {
     .replace(/[.。]+$/, "")
     .trim();
   if (!line) return null;
-  return line.length > TITLE_CHARACTERS ? `${line.slice(0, TITLE_CHARACTERS - 1).trimEnd()}…` : line;
+  const characters = Array.from(line);
+  return characters.length > TITLE_CHARACTERS
+    ? `${characters
+        .slice(0, TITLE_CHARACTERS - 1)
+        .join("")
+        .trimEnd()}…`
+    : line;
 }
