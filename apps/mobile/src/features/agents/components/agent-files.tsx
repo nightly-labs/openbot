@@ -156,7 +156,9 @@ export function StoredFile({
       }
       onPress={missing ? undefined : preview.kind ? preview.open : attachment.share}
     >
-      <Typography numberOfLines={1}>{file.name}</Typography>
+      <Typography numberOfLines={1} ellipsizeMode="middle">
+        {file.name}
+      </Typography>
     </SettingsRow>
   );
 }

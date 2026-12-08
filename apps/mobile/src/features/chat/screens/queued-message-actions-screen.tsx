@@ -188,7 +188,9 @@ function QueuedAttachmentRow({ attachment, serverId }: { attachment: AttachmentS
       trailing={<ExternalLink size={18} color={String(muted)} />}
       onPress={file.share}
     >
-      <Typography numberOfLines={1}>{attachment.name}</Typography>
+      <Typography numberOfLines={1} ellipsizeMode="middle">
+        {attachment.name}
+      </Typography>
     </SettingsRow>
   );
 }
