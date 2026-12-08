@@ -7,7 +7,7 @@ import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
-import { RequestTimeoutError } from "./agent-client";
+import { ProviderProcessClosedError, RequestTimeoutError } from "./agent-client";
 import type { SpawnTarget } from "./process-confinement";
 import {
   type ProviderClientOperationError,
@@ -37,7 +37,7 @@ function piRecord(line: string): DynamicRecord | null {
 const PI_EXTENSION_FAILURE = /^(?:Error:\s*)?(Failed to load extension\b.*)$/u;
 const PI_EXTENSION_FAILURE_DETAIL_LIMIT = 500;
 
-export class PiProcessClosedError extends Error {}
+export class PiProcessClosedError extends ProviderProcessClosedError {}
 
 export class PiRpc extends EventEmitter<{ record: [DynamicRecord]; diagnostic: [string]; exit: [Error] }> {
   readonly #pending = new Map<string, (result: Effect.Effect<DynamicRecord, ProviderClientOperationError>) => void>();
