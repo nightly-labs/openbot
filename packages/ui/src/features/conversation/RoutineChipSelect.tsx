@@ -19,9 +19,11 @@ export function RoutineChipSelect(props: RoutineChipSelectProps) {
   const { t } = useText();
   const selected = () => props.options.find((option) => option.value === props.value) ?? null;
   const [open, setOpen] = createSignal(false);
+  const [openedByStrayKey, setOpenedByStrayKey] = createSignal(false);
   const changeOpen = (next: boolean) => {
     setOpen(next);
     if (!next) {
+      setOpenedByStrayKey(false);
       props.onClose?.();
       return;
     }
@@ -41,11 +43,15 @@ export function RoutineChipSelect(props: RoutineChipSelectProps) {
       placement="bottom-start"
       gutter={6}
       open={open()}
+      disallowTypeAhead={openedByStrayKey()}
       onOpenChange={changeOpen}
       onChange={(option) => {
         if (!option || option.value === props.value) return;
         if (!open()) {
-          queueMicrotask(() => changeOpen(true));
+          queueMicrotask(() => {
+            setOpenedByStrayKey(true);
+            changeOpen(true);
+          });
           return;
         }
         props.onChange(option.value);
