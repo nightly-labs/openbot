@@ -263,7 +263,7 @@ export const COPILOT_ACP_FLAVOR: AcpFlavor = {
   signInUnusable: (error) =>
     COPILOT_ACCOUNT_REFUSED.test(errorText(error)) ? sourceText("error.provider.copilotAccountRefused") : null,
   startUnreachable: (error) =>
-    (isRecord(error.data) && error.data.category === "connection") || NETWORK_FAILURE_TEXT.test(errorText(error))
+    (isRecord(error.data) && error.data.category === "connection") || NETWORK_FAILURE_TEXT.test(error.message)
       ? sourceText("error.provider.serviceUnreachableTryAgain", { provider: agentProviderName("copilot") })
       : null,
   compactsItself: true,

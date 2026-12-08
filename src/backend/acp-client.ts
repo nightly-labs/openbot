@@ -1710,7 +1710,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           provider: this.provider,
           message: this.#redact(failureText(error)),
         });
-        return yield* providerFailure(new Error(unreachable));
+        return yield* providerFailure(new Error(unreachable, { cause: error }));
       }
       return yield* providerFailure(this.#withFailureDetail(error));
     }
