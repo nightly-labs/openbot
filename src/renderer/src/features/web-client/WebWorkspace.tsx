@@ -3077,10 +3077,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     },
   );
   createEffect(
-    () => ({ status: workspace.state.agentStatus, models: workspace.state.models }),
-    (value) => {
-      if (value.status) setStatus(value.status);
-      showModels(++modelsRequest, value.models);
+    () => workspace.state.agentStatus,
+    (agentStatus) => {
+      if (agentStatus) setStatus(agentStatus);
+    },
+  );
+  createEffect(
+    () => workspace.state.models,
+    (list) => {
+      showModels(++modelsRequest, list);
     },
   );
   function select(id: string) {
