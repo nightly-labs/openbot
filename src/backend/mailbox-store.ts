@@ -2946,6 +2946,43 @@ export class MailboxStore {
     });
   }
 
+  repeatsResultOf(deliveryId: string, earlierDeliveryIds: ReadonlySet<string>): boolean {
+    const delivery = this.#deliveryById(deliveryId);
+    if (!delivery) return false;
+    const messages = this.#messagesById();
+    const reply = messages.get(delivery.messageId);
+    if (!reply || !isAnswer(reply)) return false;
+    return this.#deliveriesFor(delivery.recipientAgentId).some((earlier) => {
+      if (earlier.id === delivery.id || !earlierDeliveryIds.has(earlier.id) || earlier.turnId === delivery.turnId)
+        return false;
+      const answer = messages.get(earlier.messageId);
+      return (
+        answer !== undefined &&
+        isAnswer(answer) &&
+        answersSameRequest(answer, reply) &&
+        answer.text === reply.text &&
+        this.#sameFiles(answer, reply)
+      );
+    });
+  }
+
+  #sameFiles(first: StoredMessage, second: StoredMessage): boolean {
+    const files = ({ attachments }: StoredMessage) =>
+      attachments.map((attachment) => this.attachmentSha256(attachment.id) ?? attachment.id).join("\u0000");
+    return first.attachments.length === second.attachments.length && files(first) === files(second);
+  }
+
+  teammateStillOnRequest(delivery: QueueDelivery): boolean {
+    if (delivery.sender.kind !== "agent" || !delivery.replyToMessageId) return false;
+    const teammateId = delivery.sender.agentId;
+    const requestId = delivery.replyToMessageId;
+    return this.#deliveriesFor(teammateId).some(
+      (request) =>
+        request.messageId === requestId &&
+        (isActiveDelivery(request) || (request.status === "completed" && this.heldByTask(teammateId, requestId))),
+    );
+  }
+
   #failedRequestNoteIds(): Set<string> {
     return new Set(
       Object.entries(this.#state.idempotency)
