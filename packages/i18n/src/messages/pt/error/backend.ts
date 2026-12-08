@@ -598,6 +598,8 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "O rascunho mudou depois que o OpenBot o mostrou, então não foi enviado. Peça ao agente para mostrá-lo de novo.",
   "error.backend.gmailSendFailed": "O Gmail não enviou o rascunho: {reason}",
+  "error.backend.memorySourceSignedOut":
+    "O {name} não está conectado para este agente. Peça ao usuário para entrar de novo nas suas configurações.",
   "error.backend.webhookDomainInvalid": "Digite um nome de domínio, por exemplo hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "O OpenBot não conseguiu acessar https://{domain}. Verifique o registro DNS e o certificado TLS e tente novamente.",

@@ -84,6 +84,7 @@ export interface SettingsModalProps {
   builtInDisplayGeometry?: DynamicIslandGeometry | undefined;
   agentDock?: AgentDockSettingsModel | undefined;
   servers?: readonly ServerSummary[];
+  activeServer?: ServerSummary | undefined;
   onSetServerNotificationLevel?: ((serverId: string, level: ServerNotificationLevel) => Promise<void>) | undefined;
   onSetServerMuted?: ((serverId: string, muted: boolean, durationMs?: number) => Promise<void>) | undefined;
   notificationFocusRequest?: { serverId: string; nonce: number } | null | undefined;
@@ -146,6 +147,7 @@ export function SettingsModal(props: SettingsModalProps) {
   const profile = createSettingsProfileStore(props, () => activeTab() === "profile");
   const profileActivity = createProfileActivityStore(
     () => props.open && activeTab() === "profile",
+    () => props.activeServer,
     (stats) => renderProfileShareImage(props.account, stats),
   );
   const mobileConnect = createSettingsMobileConnectStore(props, () => activeTab() === "mobile-connect");

@@ -432,6 +432,15 @@ export const messages = {
   "mobile.agent.planCard.label": "Uzun görevlerden önce planı göster",
   "mobile.agent.planCard.footer":
     "Uzun bir görevden önce ajan planını gösterir. 10 sn sonra veya Başlat'a bastığınızda başlar.",
+  "mobile.agent.memorySource.title": "Bellek",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "Kapalı",
+  "mobile.agent.memorySource.account": "{name} hesabı",
+  "mobile.agent.memorySource.signedIn": "Oturum açık",
+  "mobile.agent.memorySource.signIn": "Oturum aç",
+  "mobile.agent.memorySource.signInTitle": "{agent} için {name} oturumu aç",
+  "mobile.agent.memorySource.signInDescription":
+    "{agent}, belleklerini {name} hesabınıza kaydeder ve orada bulur. Her ajan kendi oturumunu kullanır. OpenBot'un kaydettiği bellekler kalır.",
   "mobile.agent.builtinMemory.label": "OpenBot belleği",
   "mobile.agent.builtinMemory.footer":
     "Ajan kendi belleklerini kaydeder ve okur. Yalnızca Mem0 gibi bir bellek uygulaması kullanmak için kapatın. Kayıtlı bellekler kalır.",

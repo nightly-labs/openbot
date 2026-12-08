@@ -497,6 +497,7 @@ export const messages = {
   "error.backend.uiBlockActionRunning": "OpenBot 仍在执行此操作。请等待完成。",
   "error.backend.gmailDraftChanged": "OpenBot 显示草稿后草稿已更改，因此未发送。请让智能体再次显示。",
   "error.backend.gmailSendFailed": "Gmail 未发送草稿：{reason}",
+  "error.backend.memorySourceSignedOut": "此助手尚未登录 {name}。请让用户在你的设置中重新登录。",
   "error.backend.webhookDomainInvalid": "请输入域名，例如 hooks.example.com。",
   "error.backend.webhookDomainUnreachable": "OpenBot 无法访问 https://{domain}。请检查 DNS 记录和 TLS 证书，然后重试。",
   "error.backend.webhookDomainNotForwarded":

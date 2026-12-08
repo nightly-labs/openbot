@@ -238,4 +238,5 @@ export const messages = {
   "error.agent.terminalFailed": "Não foi possível iniciar o terminal.",
   "error.agent.retryUnavailable": "Não é possível repetir este turno agora.",
   "error.agent.retryModelUnavailable": "Este modelo não está disponível para este agente agora.",
+  "error.agent.memorySourceAccount": "Primeiro entre no app de memória para este agente.",
 } as const satisfies PartialTranslation<typeof source>;

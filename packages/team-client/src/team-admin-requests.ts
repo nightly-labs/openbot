@@ -19,6 +19,7 @@ import {
   type AgentFolderChange,
   type AgentFolderInput,
   type AgentFolderList,
+  type AgentMemorySourceSettings,
   type AgentModelId,
   type AgentNotificationLevelsSnapshot,
   type AgentProviderId,
@@ -73,6 +74,7 @@ import {
   decodeAgentFolderBrowse,
   decodeAgentFolderChangeFromMain,
   decodeAgentFolderListFromMain,
+  decodeAgentMemorySourceSettings,
   decodeBrowserProfileList,
   decodeBrowserProfileSummary,
   decodeBrowserProxyList,
@@ -285,6 +287,7 @@ import {
   type UninstallSkillInput,
   type UpdateAgentAdminSettingsInput,
   type UpdateAgentBrowserProfileInput,
+  type UpdateAgentMemorySourceInput,
   type UpdateBrowserProfileInput,
   type UpdateCustomProviderInput,
   type UpdateHostIdentityInput,
@@ -345,6 +348,7 @@ import { AGENT_FOLDERS_ROUTES } from "@openbot/contracts/team-protocol/agent-fol
 import { AGENT_HIDDEN_ROUTES } from "@openbot/contracts/team-protocol/agent-hidden-v1";
 import { AGENT_INSTALL_ROUTES } from "@openbot/contracts/team-protocol/agent-install-v1";
 import { AGENT_MEMORY_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
+import { AGENT_MEMORY_SOURCE_ROUTES } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_NOTIFICATION_LEVELS_ROUTES } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { AGENT_PUBLISH_IMAGE_BYTES, AGENT_PUBLISH_ROUTES } from "@openbot/contracts/team-protocol/agent-publish-v1";
 import { AGENT_SESSION_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/agent-session-settings-v1";
@@ -2199,6 +2203,23 @@ export function resetAgentSessionSetting(
   input: ResetAgentSessionSettingInput,
 ): Effect.Effect<AgentSessionSettings, TeamAdminRequestError> {
   return adminCall(() => request("POST", AGENT_SESSION_SETTINGS_ROUTES.reset, decodeSessionSettings, { ...input }));
+}
+
+export function readAgentMemorySource(
+  request: TeamApiRequest,
+  agentId: string,
+): Effect.Effect<AgentMemorySourceSettings, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", AGENT_MEMORY_SOURCE_ROUTES.settings, decodeAgentMemorySourceSettings, { agentId }),
+  );
+}
+export function updateAgentMemorySource(
+  request: TeamApiRequest,
+  input: UpdateAgentMemorySourceInput,
+): Effect.Effect<AgentMemorySourceSettings, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", AGENT_MEMORY_SOURCE_ROUTES.update, decodeAgentMemorySourceSettings, { ...input }),
+  );
 }
 
 export function readAgentFolders(

@@ -592,6 +592,8 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "El borrador cambió después de que OpenBot lo mostrara, así que no se envió. Pide al agente que lo muestre de nuevo.",
   "error.backend.gmailSendFailed": "Gmail no envió el borrador: {reason}",
+  "error.backend.memorySourceSignedOut":
+    "{name} no tiene la sesión iniciada para este agente. Pide al usuario que vuelva a iniciar sesión en tu configuración.",
   "error.backend.webhookDomainInvalid": "Introduce un nombre de dominio, por ejemplo hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot no pudo conectar con https://{domain}. Comprueba el registro DNS y el certificado TLS, y vuelve a intentarlo.",
