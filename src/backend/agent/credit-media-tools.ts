@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from "node:crypto";
-import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import {
   CREDIT_MEDIA_PROMPT_LIMIT,
   CREDIT_MEDIA_REFERENCE_LIMIT,
@@ -794,16 +793,9 @@ export class CreditMediaTools {
     const { roles, files } = delivery;
     const readInput: CreditMediaInputRead = (attachmentId) => {
       const index = Number(attachmentId);
-      const role = roles[index];
       const bytes = files[index];
-      return Effect.succeed(
-        role && bytes
-          ? {
-              mimeType: creditMediaInputType(bytes) ?? attachmentMimeTypeForName(role.path),
-              bytes: Effect.succeed(bytes),
-            }
-          : null,
-      );
+      const mimeType = roles[index] && bytes ? creditMediaInputType(bytes) : null;
+      return Effect.succeed(bytes && mimeType ? { mimeType, bytes: Effect.succeed(bytes) } : null);
     };
     return Effect.suspend(() => {
       run.delivering = true;
