@@ -115,6 +115,7 @@ plugin({
           readonly webContents = {
             isDestroyed: () => false,
             isLoadingMainFrame: () => false,
+            getURL: () => "app://openbot/index.html",
             mainFrame: { isDestroyed: () => false, detached: false },
             send: (channel: string, payload: unknown) => rendererSends.push({ channel, payload }),
           };
@@ -288,6 +289,8 @@ const teamBrowser: TeamApiBrowser = {
   answerViewDialog: unused,
   importSignIn: unused,
   answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
 };
 const cipher = {
   encrypt: (value: string) => Buffer.from(value, "utf8"),
@@ -663,7 +666,7 @@ try {
       const received = recordSync(manager);
       const forwarders = createRendererForwarders({
         getMainWindow: () => mainWindow,
-        getChatWindows: () => [],
+        getSecondaryWindows: () => [],
         chatWindowTarget: () => null,
         getAgentService: () => null,
         getHostService: () => null,
@@ -675,6 +678,7 @@ try {
         desktopNotificationsEnabled: () => false,
         notificationPreviewEnabled: () => false,
         ownAgentNotificationLevels: () => new Map(),
+        ownNotificationRules: () => null,
       });
       manager.on("syncChanged", forwarders.forwardSyncChanged);
       const serverId = team.getIdentity()?.serverId;

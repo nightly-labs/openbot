@@ -170,6 +170,7 @@ export const messages = {
   "error.provider.acpSessionOpenTimedOut": "{provider} 未能及時開啟此對話，因此此訊息沒有開始。請重新發送此訊息。",
   "error.provider.serviceUnreachable": "{provider} 無法連線到其服務。請檢查網路連線。OpenBot 將重試。",
   "error.provider.serviceUnreachableRefresh": "{provider} 無法連線到其服務。請檢查網路連線，然後重新整理供應商。",
+  "error.provider.serviceUnreachableTryAgain": "{provider} 無法連線到其服務。請檢查網路連線，然後重試。",
   "error.provider.acpStartTimedOut": "{provider} 未在 {seconds} 秒內完成啟動，電腦可能正忙。",
   "error.provider.acpModelsTimedOut": "{provider} 未在 {seconds} 秒內列出模型，電腦可能正忙。",
   "error.provider.startStopped": "{provider} 連續多次啟動失敗，OpenBot 已停止嘗試。請重新整理供應商以重試。",
@@ -206,6 +207,8 @@ export const messages = {
     "OpenCode 尚未登入該模型的供應商。請選擇帶「免費」標籤的模型，或連線該供應商：在 OpenCode 設定中貼上 OpenCode Go 金鑰，或在終端中執行 `opencode auth login`。然後重試。",
   "error.provider.opencodeProviderRefused":
     "模型供應商「{provider}」拒絕了請求。OpenCode 已有該供應商的金鑰，因此原因可能是你的網路：部分供應商會遮蔽 VPN、代理或部分國家和地區。請關閉 VPN 或換用其他網路，然後重試。如果錯誤仍然出現，金鑰可能不正確：在終端中執行 `opencode auth login` 並重新輸入金鑰。",
+  "error.provider.opencodeProviderKeyRefused":
+    "模型供應商「{provider}」拒絕了 OpenCode 為其儲存的 API 金鑰。請在終端中執行 `opencode auth login`，並輸入該供應商的正確金鑰。然後重試。",
   "error.provider.opencodeFreeModelRefused":
     "OpenCode 拒絕了這個免費模型。部分免費模型並非在所有國家/地區都可用。請選擇其他帶「免費」標籤的模型，或在 OpenCode 設定中貼上 OpenCode Go 金鑰並選擇 OpenCode Go 模型。",
   "error.provider.customEndpointKeyRefused":
@@ -216,6 +219,14 @@ export const messages = {
     "端點「{provider}」需要 API 金鑰。請在「伺服器設定 → 供應商」中新增金鑰，然後重試。",
   "error.provider.customEndpointEffortRefused":
     "端點「{provider}」拒絕了此模型的推理強度。請在「伺服器設定 → 供應商」中編輯「{provider}」。在「推理強度」中只保留此模型接受的強度，或選擇「不推理」。然後重試。",
+  "error.provider.customEndpointNotFound":
+    "OpenBot 找不到端點「{provider}」的地址 {host}。請在「伺服器設定 → 供應商」中檢查它的基礎 URL。如果地址正確，請檢查執行 OpenBot 的電腦的網路連線。然後重試。\n{detail}",
+  "error.provider.customEndpointRefused":
+    "{host} 上的端點「{provider}」沒有接受連線，或關閉了連線。請確認它的伺服器正在執行，且沒有防火牆或代理阻止它。然後重試。\n{detail}",
+  "error.provider.customEndpointCertificate":
+    "執行 OpenBot 的電腦不信任 {host} 上的端點「{provider}」的安全證書。請在「伺服器設定 → 供應商」中使用帶有受信任證書的地址，或將該證書新增到這台電腦。然後重試。\n{detail}",
+  "error.provider.customEndpointUnreachable":
+    "OpenBot 無法連線到 {host} 上的端點「{provider}」。請在「伺服器設定 → 供應商」中檢查它的基礎 URL，並檢查執行 OpenBot 的電腦的網路連線。然後重試。\n{detail}",
   "error.provider.opencodeKeyExpired":
     "你的 OpenCode API 金鑰已過期。請在 OpenCode Console 中建立新金鑰，貼上到 OpenCode 設定中，然後重試。",
   "error.provider.opencodeKeyRefused":
@@ -226,6 +237,8 @@ export const messages = {
     "OpenCode Go 拒絕了該請求。新的 API 金鑰無法解決此問題。你的 OpenCode Go 方案可能未啟用，或者 OpenCode Go 可能遮蔽了你的網路：某些服務會遮蔽 VPN、代理或某些國家/地區。請在 OpenCode Console 中確認方案已啟用，或關閉 VPN，然後重試。你也可以選擇其他模型。",
   "error.provider.opencodeServiceFailure":
     "由於本機服務故障，OpenCode 無法完成本輪對話。請重試；若錯誤持續，請在設定中重新連線 OpenCode。",
+  "error.provider.opencodeEventTooLarge":
+    "由於某個智慧體開啟了對 OpenCode 來說過大的檔案，OpenCode 已停止。這使所有 OpenCode 智慧體的工作同時停止。請重新發送訊息，並告訴智慧體不要開啟大於約 7 MB 的檔案。",
   "error.provider.opencodeStillStarting": "OpenCode 未能及時完成載入。OpenBot 會再試一次。",
   "error.provider.opencodeRateLimited":
     "由於觸發速率限制，模型供應商拒絕了該請求。請等待幾分鐘或改用其他模型後重試。\n{detail}",
@@ -334,6 +347,7 @@ export const messages = {
   "error.provider.antigravityConnectionLost": "Gemini 與其代理的連線已斷開，已停止。請傳送一條訊息以繼續。",
   "error.provider.grokServiceFailure": "Grok 服務繁忙或出錯。請過幾分鐘再試，或選擇其他模型。",
   "error.provider.grokConnectionFailed": "Grok 無法連線到其服務。請檢查網路連線，然後重新發送訊息。",
+  "error.provider.grokRefused": "Grok 模型拒絕了此請求。請修改請求，或為此智慧體選擇其他模型，然後重試。\n{detail}",
   "error.provider.antigravityRemoteWindowsSignIn":
     "在 Windows 主機上，Gemini 會在主機本身開啟 Google 頁面。請在主機電腦上連線 Gemini。",
   "error.provider.cursorArchivePath": "Cursor 壓縮檔中包含異常檔案。",
@@ -345,6 +359,8 @@ export const messages = {
   "error.provider.cursorSignIn": "請使用 Cursor 登入，或設定 CURSOR_API_KEY 以使用 Cursor。",
   "error.provider.cursorSignInUnusable":
     "Cursor 無法使用你的登入資訊連線到其伺服器。請檢查網路連線，然後重新登入 Cursor。",
+  "error.provider.copilotAccountRefused":
+    "GitHub 不允許此帳戶使用 Copilot CLI。重新登入無法解決。請讓你的 GitHub 組織管理員開啟 Copilot CLI 策略，或檢查你的 Copilot 方案。",
   "error.provider.cursorNoModels":
     "Cursor 沒有傳送模型清單。請選擇「連線」，重新登入 Cursor。如果此訊息仍然存在，請確認你的 Cursor 方案包含模型。",
   "error.provider.geminiNoModels":
@@ -387,10 +403,16 @@ export const messages = {
   "error.provider.usageLimitReached": "該帳號已達到用量上限。",
   "error.provider.claudeContextFull":
     "此聊天對 Claude 來說已經太長。OpenBot 已帶著聊天記錄開啟新的 Claude Code 會話，請重試。",
+  "error.provider.codexContextFull":
+    "此聊天對 {provider} 來說已經太長。OpenBot 已使用最近的聊天記錄啟動新的 {provider} 會話。請重新發送你的訊息。如果此提示再次出現，請開啟智慧體設定並開始新聊天。",
+  "error.provider.codexContextRestarted":
+    "此聊天對 {provider} 來說已經太長。OpenBot 已使用最近的聊天記錄啟動新的 {provider} 會話，並重新發送了你的訊息。",
   "error.provider.claudeApiKeyNoCredit":
     "該 Anthropic API 金鑰沒有 API 額度。Claude 方案不支付使用 API 金鑰的請求。請在 Anthropic Console 中儲值，或在設定中登入 Claude，並在智慧體的模型選單中選擇 Claude 帳號。",
   "error.provider.claudeAccountNoCredit":
     "你的 Claude 帳戶額度餘額不足。部分請求（例如快速模式）即使在 Claude 方案仍有用量時也會使用用量額度。請在你的 Claude 帳戶中新增用量額度，或在智慧體的模型選單中選擇其他模型。",
+  "error.provider.claudeExternalApiKeyRefused":
+    "Claude Code 正在使用一個無效的 Anthropic API 金鑰，而不是你的 Claude 方案。請從 Claude Code 設定或環境變數中移除該金鑰，然後重新啟動 OpenBot。",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code 將請求傳送到 {host}，而不是 Anthropic：Claude Code 設定或環境變數中指定了這個 API 地址。{host} 因帳戶餘額拒絕了請求，不是你的 Claude 方案的問題。請為你的 {host} 帳戶儲值，或在智慧體的模型選單中選擇其他模型。\n{detail}",
   "error.provider.claudeServiceBlocked":
@@ -498,6 +520,7 @@ export const messages = {
   "error.provider.customAgentNoSecureStorage": "該電腦沒有安全儲存，無法儲存環境變數值。請移除它們後重試。",
   "error.provider.customAgentNotSaved": "該自定義助手未儲存，請重新整理清單後重試。",
   "error.provider.customAgentWorkspaceOnly": "{reason}。「僅工作區」阻止了此操作。請嘗試「完全訪問」。",
+  "error.provider.customAgentModelsNotListed": "{agent} 未列出其模型。{reason}",
   "error.provider.customAgentTooMany": "最多隻能儲存 {count} 個自定義助手。",
   "error.provider.customAgentEnvValueMissing": "請填寫 {name} 的值。",
   "error.provider.off": "{provider} 在 OpenBot 中已關閉。請先在供應商設定中開啟它。",

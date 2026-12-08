@@ -62,7 +62,12 @@ export class RemoteServerConnections {
 
   setHostedStart(serverId: string, start: ServerSummary["hostedStart"]): boolean {
     const status = this.#mutable(serverId);
-    if (status.hostedStart?.step === start?.step && status.hostedStart?.startedAt === start?.startedAt) return false;
+    if (
+      status.hostedStart?.step === start?.step &&
+      status.hostedStart?.startedAt === start?.startedAt &&
+      status.hostedStart?.movingTo === start?.movingTo
+    )
+      return false;
     status.hostedStart = start;
     return true;
   }

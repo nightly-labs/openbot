@@ -1,5 +1,6 @@
 import type { ConversationMemoryChange } from "@openbot/contracts/ipc";
 import { countConversationMemoryChanges } from "@openbot/contracts/ipc";
+import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { Badge } from "../../badge";
@@ -59,6 +60,7 @@ export function AgentStepList(props: {
       class="agent-steps-viewport"
       aria-label={t("chat.steps.list")}
       data-capped={capped() ? "" : undefined}
+      data-live={props.live ? "" : undefined}
       data-scrolls={scrolls() ? "" : undefined}
       tabindex={scrolls() ? 0 : undefined}
     >
@@ -110,9 +112,8 @@ function stepBody(step: AgentStep, newest: boolean, text: TextValue): JSX.Elemen
   }
   if (step.kind === "thinking") {
     return (
-      <span class={["agent-step-text", { "agent-activity-label": newest }]} dir="auto">
-        {step.text}
-        {newest && <ActivityShine text={step.text} />}
+      <span class="agent-step-text" dir="auto">
+        {markdownPreviewText(step.text)}
       </span>
     );
   }
@@ -174,7 +175,12 @@ function StepIcon(props: { kind: AgentStep["kind"] }) {
   );
 }
 
+function isThinkingOnly(steps: readonly AgentStep[]): boolean {
+  return steps.length > 0 && steps.every((step) => step.kind === "thinking");
+}
+
 function stepsSummary(steps: readonly AgentStep[], text: TextValue): string {
+  if (isThinkingOnly(steps)) return text.t("chat.trace.step.thinking");
   const work = steps.filter((step) => step.kind === "thinking" || step.kind === "progress").length;
   const changes = steps.flatMap((step) => (step.kind === "memory" ? [step.change] : []));
   const counts = countConversationMemoryChanges(changes);
@@ -223,6 +229,7 @@ export function AgentStepsDisclosure(props: {
   const [traceOpenedAt, setTraceOpenedAt] = createSignal<number | null>(null);
   const [traceUsed, setTraceUsed] = createSignal(false);
   const open = () => props.list !== false && (choice() ?? props.defaultOpen);
+  const thinkingOnly = () => isThinkingOnly(props.steps);
   const [focus, setFocus] = createSignal<{ id: string } | null>(null);
   const isStep = (id: string) => props.steps.some((step) => step.id === id);
   const canSelectSpan = (id: string) =>
@@ -236,9 +243,14 @@ export function AgentStepsDisclosure(props: {
     setChoice(true);
     setFocus({ id });
   };
-  const opensTrace = () => props.trace !== undefined && !open();
+  const openTrace = () => {
+    setTraceUsed(true);
+    setTraceOpenedAt(Date.now());
+  };
+  const headerOpensTrace = () => props.list === false && props.trace !== undefined;
+  const showsTraceButton = () => props.list !== false && props.trace !== undefined;
   const expanded = () => {
-    if (opensTrace()) return undefined;
+    if (headerOpensTrace()) return undefined;
     return open() ? "true" : "false";
   };
   const controls = () => {
@@ -246,13 +258,12 @@ export function AgentStepsDisclosure(props: {
     return panelId;
   };
   const popup = () => {
-    if (opensTrace()) return "dialog";
+    if (headerOpensTrace()) return "dialog";
     return undefined;
   };
   const activate = () => {
-    if (opensTrace()) {
-      setTraceUsed(true);
-      setTraceOpenedAt(Date.now());
+    if (headerOpensTrace()) {
+      openTrace();
       return;
     }
     setFocus(null);
@@ -260,28 +271,38 @@ export function AgentStepsDisclosure(props: {
   };
   return (
     <div class="agent-steps" data-open={open() ? "" : undefined}>
-      <Button
-        type="button"
-        variant="ghost"
-        class="agent-steps-header"
-        aria-expanded={expanded()}
-        aria-controls={controls()}
-        aria-haspopup={popup()}
-        onClick={activate}
-      >
-        <span class="agent-steps-summary">{stepsSummary(props.steps, text)}</span>
-        <Show when={props.facts}>
-          {(facts) => (
-            <>
-              <Show when={facts().failed > 0}>
-                <Badge class="agent-steps-failed">{text.t("chat.steps.failed", { count: facts().failed })}</Badge>
-              </Show>
-              <span class="agent-steps-duration">{turnTime(facts().durationMs)}</span>
-            </>
-          )}
+      <div class="agent-steps-bar">
+        <Button
+          type="button"
+          variant="ghost"
+          class="agent-steps-header"
+          aria-expanded={expanded()}
+          aria-controls={controls()}
+          aria-haspopup={popup()}
+          onClick={activate}
+        >
+          <Show when={thinkingOnly()}>
+            <Sparkles class="agent-step-icon" aria-hidden="true" />
+          </Show>
+          <span class="agent-steps-summary">{stepsSummary(props.steps, text)}</span>
+          <Show when={props.facts}>
+            {(facts) => (
+              <>
+                <Show when={facts().failed > 0}>
+                  <Badge class="agent-steps-failed">{text.t("chat.steps.failed", { count: facts().failed })}</Badge>
+                </Show>
+                <span class="agent-steps-duration">{turnTime(facts().durationMs)}</span>
+              </>
+            )}
+          </Show>
+          <ChevronRight class="agent-steps-chevron" aria-hidden="true" />
+        </Button>
+        <Show when={showsTraceButton()}>
+          <Button type="button" variant="ghost" class="agent-steps-trace" aria-haspopup="dialog" onClick={openTrace}>
+            {text.t("chat.trace.title")}
+          </Button>
         </Show>
-        <ChevronRight class="agent-steps-chevron" aria-hidden="true" />
-      </Button>
+      </div>
       <Show when={traceUsed() && props.trace}>
         {(trace) => {
           const spans = createMemo(() => trace().spans());

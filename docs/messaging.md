@@ -168,6 +168,36 @@ agents.
 
 ## Connect WhatsApp
 
+**Marketplace → Apps → WhatsApp** opens on the WhatsApp agent. This uses the official WhatsApp Agent
+Platform (`https://api.whatsapp.com/agent/v1`). Only you can write to the agent, in your own WhatsApp.
+
+1. In WhatsApp on your phone, open **Settings → Agents → Add an agent**. Type a name and copy the API
+   key.
+2. In OpenBot, select **Connect WhatsApp**, paste the key, and select the agent that answers.
+3. Write to the agent in WhatsApp. The selected agent answers in the same chat.
+
+Each key has one answering agent. WhatsApp allows up to 5 agents, so you can connect up to 5 keys.
+**Disconnect** deletes the key in OpenBot and keeps the agent and its conversations. To remove the
+agent from WhatsApp too, delete it in WhatsApp → Settings → Agents. When WhatsApp stops accepting a
+key, the row shows **Connect again**: make a new key and paste it. The row keeps its agent and its
+conversations. The legacy switch is at the top of the page.
+
+What happens in the agent chat:
+
+- A message gets a read mark and a typing indicator. The answer is a new message: the API cannot edit
+  or delete a message, so OpenBot posts no "Working on it…".
+- An approval ends with "Reply 1 to approve or 2 to deny."
+- Text up to 4096 characters per message (longer answers are split), pictures up to 5 MB, other files
+  up to 16 MB. A voice message arrives as an audio file.
+- WhatsApp keeps messages for 30 days. OpenBot answers messages up to one day old.
+- The messages are not end-to-end encrypted. See [PRIVACY.md](../PRIVACY.md#whatsapp-connections).
+- WhatsApp limits each key to 12 sends and 15 polls a minute.
+
+### Legacy: link a number as a device
+
+Turn on **Legacy: link a number as a device** on the WhatsApp page. The switch is on when a number is
+already linked.
+
 A WhatsApp number links to this computer as a device, as WhatsApp Web does. The messages go directly
 between this computer and WhatsApp: no OpenBot service and no OpenBot account takes part. OpenBot uses
 an unofficial client, and WhatsApp can restrict or block a number that it sees as automated. A number
@@ -288,7 +318,10 @@ OpenBot user. Slack can limit it to one read a minute; it
 then fails at once, and the agent can try again. Discord gives the text only of messages that
 mention OpenBot, and of bot posts. Discord messages name their files. Telegram gives what this
 computer saw since it started. WhatsApp keeps the messages of the allowed chats for 90 days, also
-after a restart and also those that do not mention the number. It downloads their files when they
+after a restart and also those that do not mention the number. It also keeps the messages that the
+user sends to an allowed chat from the phone or another linked device. Each WhatsApp message has a
+`direction`: `outgoing` when it is from the linked number (the user or OpenBot), `incoming` when it is
+from another person. The number's own "Message yourself" chat has none. It downloads their files when they
 arrive, and the agent gets the path of each copy. The copies of one number use at most 2 GB: the
 oldest go first, and their messages keep only the file names. A message that its author deletes for
 everyone goes, and a changed message keeps the new text. `query` keeps the messages whose text or author has
@@ -399,7 +432,8 @@ core changes:
 | Slack | The Events API through Signal | `thread_ts`, or the message `ts` that starts a thread | Implemented. |
 | Discord | The Gateway in Signal (`@discordjs/ws`), which passes mentions to the host; calls go through Signal | The id of the first message of a reply chain | Implemented. No privileged intent. |
 | Telegram | The webhook of the one OpenBot bot through Signal, which holds the token | `message_thread_id`, the topic in a forum, `dm` in a direct chat | Implemented. No history API: the host keeps what the bot sees, in memory. |
-| WhatsApp | A linked device: this computer's own socket to WhatsApp (vendored Baileys, `packages/whatsapp`) | `dm` in a direct chat; in a group, the id of the message that mentioned the number | Implemented. No history: the host saves what it saw for 90 days (`projection_messaging_history`). Sender rules in `whatsapp-senders.ts`. |
+| WhatsApp agent (`whatsapp-agent`) | A long poll of the WhatsApp Agent Platform with the agent's API key (`src/backend/messaging/whatsapp-agent/`) | `dm`: one chat with the owner | Implemented. Default WhatsApp page. No history and no edit; only the owner can write. |
+| WhatsApp (legacy) | A linked device: this computer's own socket to WhatsApp (vendored Baileys, `packages/whatsapp`) | `dm` in a direct chat; in a group, the id of the message that mentioned the number | Implemented. No history: the host saves what it saw for 90 days (`projection_messaging_history`). Sender rules in `whatsapp-senders.ts`. |
 
 Then add the platform to `MESSAGING_PLATFORMS`, a page in Marketplace → Apps, and its i18n
 keys. The database needs no migration: `platform` has no `CHECK`.

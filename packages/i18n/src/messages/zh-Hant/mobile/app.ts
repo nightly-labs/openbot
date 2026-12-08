@@ -40,6 +40,7 @@ export const messages = {
   "mobile.app.route.usage": "用量",
   "mobile.app.route.marketplace": "市場",
   "mobile.app.route.library": "檔案庫",
+  "mobile.app.route.dashboard": "儀表板",
   "mobile.app.quickAction.search": "搜尋",
   "mobile.app.quickAction.share": "分享 OpenBot",
   "mobile.app.quickAction.support": "等等，別刪除我！",

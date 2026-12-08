@@ -7,7 +7,6 @@ import {
   routineScheduleToDraft,
   switchDraftKind,
 } from "@openbot/team-client/routine-schedule-draft";
-import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import Check from "lucide-react-native/icons/check";
@@ -44,6 +43,7 @@ import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
+import { copyWithHaptic } from "@/shared/lib/clipboard";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, useText } from "@/shared/lib/text";
 
@@ -156,7 +156,7 @@ export function WorkflowTriggerScreen() {
       );
       void haptics.notification("success");
       Alert.alert(text.t("mobile.workflow.webhook.secretTitle"), secret, [
-        { text: text.t("mobile.workflow.webhook.copySecret"), onPress: () => void Clipboard.setStringAsync(secret) },
+        { text: text.t("mobile.workflow.webhook.copySecret"), onPress: () => copyWithHaptic(secret) },
         { text: text.t("common.done"), style: "cancel" },
       ]);
     } catch (error) {
@@ -180,7 +180,7 @@ export function WorkflowTriggerScreen() {
             supportingText={savedTrigger.webhookUrl}
             onPress={() => {
               const url = savedTrigger.webhookUrl;
-              if (url) void Clipboard.setStringAsync(url).then(() => haptics.notification("success"));
+              if (url) copyWithHaptic(url);
             }}
           >
             <Typography.Paragraph>{t("mobile.workflow.detail.copyWebhook")}</Typography.Paragraph>
@@ -225,7 +225,7 @@ export function WorkflowTriggerScreen() {
                 ? t("mobile.workflow.discord.triggerComputerOnly")
                 : t(choice.description)
             }
-            trailing={choice.type === type ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+            trailing={choice.type === type ? <Check size={18} color={accent} /> : null}
             onPress={() => choose(choice.type)}
           >
             <Typography.Paragraph>{t(choice.title)}</Typography.Paragraph>

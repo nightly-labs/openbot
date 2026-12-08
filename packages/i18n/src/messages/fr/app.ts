@@ -59,6 +59,8 @@ export const messages = {
   "app.rail.library": "Bibliothèque",
   "app.rail.providers": "Fournisseurs",
   "app.rail.crm": "CRM",
+  "app.rail.email": "E-mail",
+  "app.rail.dashboard": "Tableau de bord",
   "app.rail.marketplace": "Marketplace",
   "app.rail.settings": "Réglages",
   "app.rail.hideItem": "Masquer {name}",
@@ -102,6 +104,7 @@ export const messages = {
   "app.socialFollow.redditTitle": "Comment j’utilise OpenBot",
   "app.rail.usageRings": "Utilisation de {name} : {windows}. Ouvrir l’utilisation",
   "app.rail.usageUnavailable": "Utilisation de {name} indisponible. Ouvrir l’utilisation",
+  "app.rail.usageVerifyAccount": "Google doit vérifier {name}. Ouvrir l’utilisation",
   "app.rail.customAgentUsage": "Utilisation de {name}. Ouvrir l’utilisation",
   "app.rail.moreUsage": {
     one: "{count} autre compte. Ouvrir l’utilisation",

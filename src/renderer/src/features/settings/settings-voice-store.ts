@@ -18,6 +18,7 @@ import {
   type VoiceServerSettings,
   type VoiceSettings,
   type VoiceTurnPause,
+  type WhisperLanguage,
   type XaiSpeechVoice,
 } from "@openbot/contracts/ipc";
 import { toast } from "@openbot/ui";
@@ -41,6 +42,10 @@ const EMPTY_STATUSES: SettingsVoiceState["statuses"] = {
   "bark-3.0-plus": null,
   "whisper-turbo": null,
   "cohere-transcribe-03-2026": null,
+  "parakeet-ultra": null,
+  "qwen3-asr-0.6b": null,
+  "sense-voice-small": null,
+  "zipformer-thai": null,
   [ELEVENLABS_VOICE_MODEL_ID]: null,
   "groq-whisper-large-v3-turbo": null,
   "groq-whisper-large-v3": null,
@@ -140,24 +145,34 @@ export function createSettingsVoiceStore(active: () => boolean) {
       .catch((error: unknown) => fail(error, "settings.voice.removeFailed"));
   }
 
+  let saveGeneration = 0;
+
   function save(patch: Partial<VoiceSettings>): void {
     const current = state.settings;
     if (!current) return;
-    const next = { ...current, ...patch };
+    const merged = { ...current, ...patch };
+    const next: VoiceSettings = {
+      modelId: merged.modelId,
+      language: merged.language,
+      preferredLanguages: merged.preferredLanguages ? [...merged.preferredLanguages] : null,
+    };
+    const generation = ++saveGeneration;
     setState((draft) => {
       draft.settings = next;
     });
     void voicePort()
       .voice.setSettings(next)
-      .then((saved) =>
+      .then((saved) => {
+        if (generation !== saveGeneration) return;
         setState((draft) => {
           draft.settings = saved;
-        }),
-      )
-      .catch((error: unknown) => {
-        setState((draft) => {
-          draft.settings = current;
         });
+      })
+      .catch((error: unknown) => {
+        if (generation === saveGeneration)
+          setState((draft) => {
+            draft.settings = current;
+          });
         fail(error, "settings.voice.saveFailed");
       });
   }
@@ -341,6 +356,8 @@ export function createSettingsVoiceStore(active: () => boolean) {
     remove,
     useModel,
     setLanguage: (language: VoiceLanguage) => save({ language }),
+    useModelForLanguage: (modelId: VoiceModelId, language: VoiceLanguage) => save({ modelId, language }),
+    setPreferredLanguages: (preferredLanguages: WhisperLanguage[]) => save({ preferredLanguages }),
     downloadSpeech,
     cancelSpeech,
     removeSpeech,

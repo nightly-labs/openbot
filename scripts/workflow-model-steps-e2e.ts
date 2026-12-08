@@ -14,6 +14,7 @@ import type { AgentCliInfo } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { NO_PROVIDER_CREDENTIALS, requireProviderDriver } from "../src/backend/provider-drivers";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/workflow-model-steps-e2e");
 
@@ -61,7 +62,7 @@ function handle(message) {
       update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "ok" } },
     } });
     write({ id: message.id, result: { stopReason: "end_turn", usage: {
-      inputTokens: 100, outputTokens: 10, thoughtTokens: 5, cachedReadTokens: 0, cachedWriteTokens: 0, totalTokens: 115,
+      inputTokens: 100, outputTokens: 10, thoughtTokens: 5, cachedReadTokens: 0, cachedWriteTokens: 0, totalTokens: 110,
     } } });
     return;
   }
@@ -111,8 +112,7 @@ const clients: AgentClient[] = [];
 
 async function readLog(): Promise<LogEntry[]> {
   const text = await readFile(log, "utf8").catch(() => "");
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }
@@ -238,7 +238,7 @@ try {
   );
   check(
     "the Workflows row counts the tokens of the four answered steps",
-    usage.totals.uncachedInput === 400 && usage.totals.output === 60,
+    usage.totals.uncachedInput === 400 && usage.totals.output === 40,
     usage.totals,
   );
   check(

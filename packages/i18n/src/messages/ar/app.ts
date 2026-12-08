@@ -59,6 +59,8 @@ export const messages = {
   "app.rail.library": "المكتبة",
   "app.rail.providers": "المزوّدون",
   "app.rail.crm": "CRM",
+  "app.rail.email": "البريد",
+  "app.rail.dashboard": "لوحة المعلومات",
   "app.rail.marketplace": "المتجر",
   "app.rail.settings": "الإعدادات",
   "app.rail.hideItem": "إخفاء {name}",
@@ -102,6 +104,7 @@ export const messages = {
   "app.socialFollow.redditTitle": "كيف أستخدم OpenBot",
   "app.rail.usageRings": "استخدام {name}: {windows}. فتح الاستخدام",
   "app.rail.usageUnavailable": "استخدام {name} غير متاح. فتح الاستخدام",
+  "app.rail.usageVerifyAccount": "يجب أن تتحقق Google من {name}. فتح الاستخدام",
   "app.rail.customAgentUsage": "استخدام {name}. فتح الاستخدام",
   "app.rail.moreUsage": {
     zero: "لا حسابات أخرى. فتح الاستخدام",

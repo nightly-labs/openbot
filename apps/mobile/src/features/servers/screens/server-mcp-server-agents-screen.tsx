@@ -1,10 +1,12 @@
-import { canAdministerServer } from "@openbot/contracts/ipc";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import Check from "lucide-react-native/icons/check";
 import { useMemo } from "react";
+import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { mcpAccessAllows, useMcpAccess } from "@/features/servers/model/use-mcp-access";
 import { useServerMcp } from "@/features/servers/model/use-server-mcp";
 import {
@@ -14,7 +16,7 @@ import {
   SettingsSection,
 } from "@/features/settings/components/settings-content";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
-import { showsOnline } from "@/features/workspace/model/server-status";
+import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 
@@ -28,25 +30,36 @@ export function ServerMcpServerAgentsScreen() {
   const allAgents = useMobileWorkspaceSelector((workspace) => workspace.agents);
   const agents = useMemo(() => allAgents.filter((agent) => agent.serverId === serverId), [allAgents, serverId]);
   const { entry, action, snapshot } = access;
-  if (!access.available || !saved || !entry)
+  if (!access.available)
+    return (
+      <ServerUnavailablePage
+        serverId={serverId}
+        permits={(checks) => checks.canManageMcpAccess(serverId)}
+        messages={{ update: t("mobile.server.mcp.accessUnsupported") }}
+      />
+    );
+  if (!saved || !entry) {
+    const failed = snapshot.isError ? snapshot : mcp.list.isError ? mcp.list : null;
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!access.available
-            ? // An owner or admin of an online host that is too old for `mcp-access-v1`.
-              showsOnline(mcp.server) && canAdministerServer(mcp.server?.role)
-              ? t("mobile.server.mcp.accessUnsupported")
-              : t("mobile.server.mcp.access.unavailable")
-            : snapshot.isError
-              ? errorMessage(snapshot.error, t("mobile.server.mcp.access.loadFailed"))
-              : mcp.list.isError
-                ? errorMessage(mcp.list.error, t("mobile.server.mcp.access.loadFailed"))
-                : mcp.list.isPending || snapshot.isPending
-                  ? t("mobile.server.mcp.loading")
-                  : t("mobile.server.mcp.gone")}
-        </SettingsNote>
+        {failed ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.mcp.access.loadFailed")}
+            error={failed.error}
+            retrying={snapshot.isFetching || mcp.list.isFetching}
+            onRetry={() => {
+              if (snapshot.isError) void snapshot.refetch();
+              if (mcp.list.isError) void mcp.list.refetch();
+            }}
+          />
+        ) : (
+          <SettingsNote>
+            {t(mcp.list.isPending || snapshot.isPending ? "mobile.server.mcp.loading" : "mobile.server.mcp.gone")}
+          </SettingsNote>
+        )}
       </SettingsContent>
     );
+  }
 
   const shown = new Set(agents.map((agent) => agent.id));
   function toggle(agentId: string): void {
@@ -68,24 +81,25 @@ export function ServerMcpServerAgentsScreen() {
   return (
     <SettingsContent>
       <Stack.Screen options={{ title: saved.name }} />
-      <SettingsSection
-        footer={
-          action.error
-            ? errorMessage(action.error, t("mobile.server.mcp.saveFailed"))
-            : t("mobile.server.mcp.access.allAgentsHint")
-        }
-      >
-        <SettingsRow
-          checked={entry.agents === null}
-          multiple
-          disabled={action.isPending}
-          disclosure={false}
-          trailing={entry.agents === null ? <Check size={18} color={accent} strokeWidth={2} /> : null}
-          onPress={chooseAll}
-        >
-          <Typography.Paragraph>{t("mobile.server.mcp.access.allAgents")}</Typography.Paragraph>
-        </SettingsRow>
-      </SettingsSection>
+      <View className="gap-2">
+        <SettingsSection footer={t("mobile.server.mcp.access.allAgentsHint")}>
+          <SettingsRow
+            checked={entry.agents === null}
+            multiple
+            disabled={action.isPending}
+            disclosure={false}
+            trailing={entry.agents === null ? <Check size={18} color={accent} /> : null}
+            onPress={chooseAll}
+          >
+            <Typography.Paragraph>{t("mobile.server.mcp.access.allAgents")}</Typography.Paragraph>
+          </SettingsRow>
+        </SettingsSection>
+        <SaveError
+          error={action.error ? errorMessage(action.error, t("mobile.server.mcp.saveFailed")) : null}
+          cause={action.error}
+          className="px-4"
+        />
+      </View>
       <SettingsSection title={t("mobile.server.mcp.access.agentsOf", { name: saved.name })}>
         {agents.length === 0 ? (
           <SettingsRow disclosure={false}>
@@ -114,7 +128,7 @@ export function ServerMcpServerAgentsScreen() {
                   animateIdle={false}
                 />
               }
-              trailing={on ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+              trailing={on ? <Check size={18} color={accent} /> : null}
               onPress={() => toggle(agent.id)}
             >
               <Typography.Paragraph numberOfLines={1}>{agent.name}</Typography.Paragraph>

@@ -75,23 +75,33 @@ export const MODEL_ENGINES: Record<LocalVoiceModelId, VoiceTranscriptionEngine> 
   "bark-3.0-plus": "nemo-transducer",
   "whisper-turbo": "whisper",
   "cohere-transcribe-03-2026": "cohere-transcribe",
+  "parakeet-ultra": "nemo-transducer",
+  "qwen3-asr-0.6b": "qwen3-asr",
+  "sense-voice-small": "sense-voice",
+  "zipformer-thai": "zipformer-transducer",
 };
+const LANGUAGE_ENGINES: readonly VoiceTranscriptionEngine[] = ["whisper", "cohere-transcribe"];
 const LEADING_SILENCE_SAMPLES: Record<LocalVoiceModelId, number> = {
   "parakeet-tdt-0.6b-v3": 0,
   "parakeet-unified-en-0.6b": 0,
   "bark-3.0-plus": 4_000,
   "whisper-turbo": 0,
   "cohere-transcribe-03-2026": 0,
+  "parakeet-ultra": 0,
+  "qwen3-asr-0.6b": 0,
+  "sense-voice-small": 0,
+  "zipformer-thai": 0,
 };
 
 function hostLanguage(modelId: LocalVoiceModelId, language: VoiceSettings["language"]): string {
-  if (MODEL_ENGINES[modelId] === "nemo-transducer") return "";
+  if (!LANGUAGE_ENGINES.includes(MODEL_ENGINES[modelId])) return "";
   const model = VOICE_MODELS.find((candidate) => candidate.id === modelId);
   const used = model ? modelLanguage(model, language) : language;
   return used === AUTOMATIC_VOICE_LANGUAGE ? "" : used;
 }
 
-const HOST_IDLE_MS = 60_000;
+const RECOGNIZER_IDLE_MS = 300_000;
+const SPEECH_CHECK_IDLE_MS = 60_000;
 const HOST_THREADS = transcriptionHostThreads();
 const WAV_HEADER_BYTES = 44;
 const BYTES_PER_SECOND = 32_000;
@@ -180,6 +190,10 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
       "bark-3.0-plus": model("bark-3.0-plus"),
       "whisper-turbo": model("whisper-turbo"),
       "cohere-transcribe-03-2026": model("cohere-transcribe-03-2026"),
+      "parakeet-ultra": model("parakeet-ultra"),
+      "qwen3-asr-0.6b": model("qwen3-asr-0.6b"),
+      "sense-voice-small": model("sense-voice-small"),
+      "zipformer-thai": model("zipformer-thai"),
     };
   }
 
@@ -196,7 +210,10 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
   }).bind(this);
 
   readonly prepareModel = Effect.fn("VoiceTranscription.prepareModel")(function* (this: VoiceTranscriptionService) {
-    return yield* this.downloadModel(this.#preferences.get().modelId);
+    const { modelId } = this.#preferences.get();
+    const status = yield* this.downloadModel(modelId);
+    if (status.phase === "ready" && isLocalVoiceModelId(modelId)) yield* this.#loadInAdvance(modelId);
+    return status;
   }).bind(this);
 
   readonly downloadModel = Effect.fn("VoiceTranscription.downloadModel")(function* (
@@ -434,6 +451,43 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
     );
   }
 
+  #loadInAdvance(modelId: LocalVoiceModelId): Effect.Effect<void> {
+    if (this.#isLoaded(modelId)) return Effect.void;
+    const startedAt = Date.now();
+    return this.#queue
+      .withPermit(
+        Effect.acquireUseRelease(
+          Effect.sync(() => {
+            this.#busy = true;
+          }),
+          () =>
+            Effect.suspend(() => {
+              const { modelId: selected, language } = this.#preferences.get();
+              if (selected !== modelId || this.#isLoaded(modelId)) return Effect.void;
+              return this.#request(new Uint8Array(0), modelId, language).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => logger.info(`Dictation model loaded in advance in ${Date.now() - startedAt}ms.`)),
+                ),
+                Effect.catch((error) =>
+                  Effect.sync(() =>
+                    logger.warn("Could not load the dictation model in advance.", errorCategory(error.cause)),
+                  ),
+                ),
+              );
+            }),
+          () =>
+            Effect.sync(() => {
+              this.#busy = false;
+            }),
+        ),
+      )
+      .pipe(Effect.forkIn(this.#scope, { startImmediately: true }), Effect.asVoid);
+  }
+
+  #isLoaded(modelId: LocalVoiceModelId): boolean {
+    return this.#host !== null && this.#hostModelId === modelId;
+  }
+
   #activeStream(streamId: string): Effect.Effect<ActiveStream, VoiceOperationError> {
     const stream = this.#stream;
     if (stream?.id === streamId) return Effect.succeed(stream);
@@ -447,8 +501,12 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
     stream.session.cancel();
   }
 
+  hasLocalRuntime(): boolean {
+    return existsSync(this.#addonPath);
+  }
+
   #runtimeMissing(modelId: LocalVoiceModelId): VoiceModelStatus | null {
-    if (existsSync(this.#addonPath)) return null;
+    if (this.hasLocalRuntime()) return null;
     const status: VoiceModelStatus = { modelId, phase: "error", progress: null, message: RUNTIME_UNAVAILABLE_MESSAGE };
     this.emit("modelStatus", status);
     return status;
@@ -566,7 +624,10 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
   #scheduleIdleStop(): void {
     this.#cancelIdleStop();
     if (!this.#host) return;
-    this.#idleTimer = setTimeout(() => this.#stopHost(), HOST_IDLE_MS);
+    this.#idleTimer = setTimeout(
+      () => this.#stopHost(),
+      this.#hostModelId === null ? SPEECH_CHECK_IDLE_MS : RECOGNIZER_IDLE_MS,
+    );
     this.#idleTimer.unref();
   }
 

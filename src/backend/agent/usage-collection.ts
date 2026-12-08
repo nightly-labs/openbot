@@ -76,7 +76,9 @@ export function collectProviderUsage(
         model,
         counterId: `${session.id}:${counterId}:${model}`,
         previousTokens: turnModels && earlier(tokens, claudeTurnTokens(turnModel ?? null)),
-        smallestRequestInputTokens: turnModel ? count(turnModel.smallestRequestInputTokens) : null,
+        requestTokens: Array.isArray(turnModel?.requests)
+          ? turnModel.requests.filter(isDynamicRecord).map(claudeRequestTokens)
+          : null,
         baseline: false,
         tokens,
         reportedCost: value.costBasis === "unknown" || value.costBasis === "managed" ? null : cost(value.costUSD),
@@ -88,7 +90,6 @@ export function collectProviderUsage(
   if (!value) return;
   const model = usage.turnModel(agent.id, session.id, turnId) ?? agent.model;
   if (session.provider === "antigravity") {
-    const output = count(value.outputTokens);
     usage.record({
       agentId: agent.id,
       sessionId: session.id,
@@ -101,7 +102,7 @@ export function collectProviderUsage(
         uncachedInput: count(value.inputTokens),
         cachedInput: count(value.cachedReadTokens ?? 0),
         cacheCreation: count(value.cachedWriteTokens ?? 0),
-        output: output === null ? null : output + (count(value.thoughtTokens) ?? 0),
+        output: count(value.outputTokens),
       },
     });
     return;
@@ -235,6 +236,14 @@ function claudeTurnTokens(value: DynamicRecord | null): UsageTokens {
   };
 }
 
+function claudeRequestTokens(value: DynamicRecord): UsageTokens {
+  return {
+    uncachedInput: count(value.inputTokens),
+    cachedInput: count(value.cacheReadInputTokens),
+    cacheCreation: count(value.cacheCreationInputTokens),
+    output: count(value.outputTokens),
+  };
+}
 function earlier(total: UsageTokens, recent: UsageTokens): UsageTokens {
   const result = { ...total };
   for (const key of ["uncachedInput", "cachedInput", "cacheCreation", "output"] as const) {

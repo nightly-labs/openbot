@@ -28,6 +28,7 @@ const home = join(root, "home");
 const accountsRoot = join(root, "provider-accounts");
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
+const releaseFile = join(root, "release-held-turn");
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -43,6 +44,7 @@ const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { NO_PROVIDER_CREDENTIALS } = await import("../src/backend/provider-drivers");
 
 const CALL_MARK = "PROFILE-CALL";
+const HOLD_MARK = "PROFILE-HOLD";
 const MODEL = "gpt-6-luna";
 const OTHER_MODEL = "gpt-6-sol";
 const ACCOUNT_MODEL = "gpt-6.1-sol";
@@ -64,7 +66,7 @@ const ENDPOINT = {
 } as const;
 
 const FAKE_CODEX = `#!/usr/bin/env node
-const { appendFileSync } = require("node:fs");
+const { appendFileSync, existsSync } = require("node:fs");
 if (process.argv.includes("--version")) {
   process.stdout.write("codex-cli 0.160.1\\n");
   process.exit(0);
@@ -108,6 +110,14 @@ const answer = (message) => {
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       const match = text.includes(${JSON.stringify(CALL_MARK)}) ? /<<ARGS([\\s\\S]*?)ARGS>>/.exec(text) : null;
+      if (text.includes(${JSON.stringify(HOLD_MARK)})) {
+        const held = setInterval(() => {
+          if (!existsSync(${JSON.stringify(releaseFile)})) return;
+          clearInterval(held);
+          finish(params.threadId, turnId);
+        }, 20);
+        return;
+      }
       if (!match) return setTimeout(() => finish(params.threadId, turnId), 20);
       const id = "tool-" + turnId;
       waiting.set(id, { threadId: params.threadId, turnId });
@@ -290,12 +300,14 @@ async function callTool(
   );
   const deliveryId = receipt.deliveries[0]?.id;
   assert.ok(deliveryId, `${name}: no delivery`);
-  const turnId = await waitFor(`${name} turn`, () => mailbox.getDelivery(deliveryId)?.delivery.turnId);
-  const entry = await waitFor(`${name} tool result`, () => toolLogs().find((log) => log.turnId === turnId));
-  await waitFor(`${name} turn end`, () => {
-    const status = mailbox.getDelivery(deliveryId)?.delivery.status;
-    return status === "completed" || status === "failed" || status === "interrupted";
+  const turnId = await waitFor(`${name} turn end`, () => {
+    const delivery = mailbox.getDelivery(deliveryId)?.delivery;
+    const ended =
+      delivery?.status === "completed" || delivery?.status === "failed" || delivery?.status === "interrupted";
+    if (ended && !delivery.turnId) throw new Error(`${name}: the delivery ended as ${delivery.status} without a turn.`);
+    return ended && delivery.turnId;
   });
+  const entry = await waitFor(`${name} tool result`, () => toolLogs().find((log) => log.turnId === turnId));
   const text = entry.result?.contentItems.map((item) => item.text).join("\n") ?? "";
   report.calls.push({ name, turnId: entry.turnId, success: entry.result?.success ?? null, text });
   let body: ProfileToolBody | null = null;
@@ -514,7 +526,7 @@ try {
     agentId: worker.id,
     fallbackModels: [MODEL],
   });
-  const entryFields = "Each backupModels.order entry takes only: provider, model, providerAccountId.";
+  const entryFields = "Each backupModels.order entry takes only: provider, model, providerAccountId, reasoningEffort.";
   pass(
     "A field that update_profile does not take is refused with the fields that its object takes",
     refused(
@@ -782,6 +794,91 @@ try {
     "update_profile with avatarSeed removes the photo and its file",
     face.success && storedAgent(coordinator.id).avatarUrl === null && !existsSync(photoFile),
     face.text,
+  );
+  const busy = await create("Busy");
+  await waitFor("the busy agent's first turn to end", () => idle(busy.id));
+  await callTool("busy agent backups", coordinator.id, "update_profile", {
+    agentId: busy.id,
+    backupModels: { automatic: true, order: [{ provider: "codex", model: OTHER_MODEL }] },
+  });
+  await runCauseEffect(agents.sendMessage({ agentId: busy.id, text: `${HOLD_MARK} Work on this.` }));
+  await waitFor("the busy agent to work", () => !idle(busy.id));
+  const queuedAccount = await callTool("queue an account change", coordinator.id, "update_profile", {
+    agentId: busy.id,
+    providerAccountId: second.id,
+  });
+  pass(
+    "An account change for a working agent waits for its next turn",
+    queuedAccount.success && storedAgent(busy.id).pendingRuntime?.providerAccountId === second.id,
+    queuedAccount.text,
+  );
+  const keptOutgoing = await callTool("backups with the outgoing model", coordinator.id, "update_profile", {
+    agentId: busy.id,
+    backupModels: {
+      automatic: true,
+      order: [
+        { provider: "codex", model: MODEL, providerAccountId: "default" },
+        { provider: "codex", model: OTHER_MODEL, providerAccountId: second.id },
+      ],
+    },
+  });
+  const outgoingKept = JSON.stringify({
+    automatic: true,
+    order: [
+      { provider: "codex", model: MODEL },
+      { provider: "codex", model: OTHER_MODEL, providerAccountId: second.id },
+    ],
+  });
+  pass(
+    "update_profile keeps the model that a working agent leaves at its next turn in the backup models",
+    keptOutgoing.success &&
+      JSON.stringify(storedAgent(busy.id).backupModels) === outgoingKept &&
+      keptOutgoing.body?.backupModels?.order
+        .map((choice) => `${choice.model}@${choice.providerAccountId}`)
+        .join(",") === `${MODEL}@default,${OTHER_MODEL}@${second.id}`,
+    keptOutgoing.text,
+  );
+  const queuedEffort = storedAgent(busy.id).pendingRuntime?.reasoningEffort;
+  const modelWhileQueued = await callTool(
+    "change the model while an account change waits",
+    coordinator.id,
+    "update_profile",
+    {
+      agentId: busy.id,
+      provider: "codex",
+      model: EXTRA_MODELS[0],
+    },
+  );
+  const mergedQueue = storedAgent(busy.id).pendingRuntime;
+  const mergedModel = agents
+    .listModels()
+    .find((option) => option.provider === "codex" && option.id === EXTRA_MODELS[0]);
+  const expectedEffort =
+    queuedEffort && mergedModel?.supportedReasoningEfforts.includes(queuedEffort)
+      ? queuedEffort
+      : mergedModel?.defaultReasoningEffort;
+  pass(
+    "A model change while an account change waits joins the waiting change and keeps its account",
+    modelWhileQueued.success &&
+      mergedQueue?.providerAccountId === second.id &&
+      mergedQueue.model === EXTRA_MODELS[0] &&
+      mergedQueue.reasoningEffort === expectedEffort &&
+      storedAgent(busy.id).model === MODEL &&
+      storedAgent(busy.id).providerAccountId === undefined,
+    `${modelWhileQueued.text} ${JSON.stringify(mergedQueue)}`,
+  );
+  writeFileSync(releaseFile, "");
+  await waitFor(
+    "the queued account change",
+    () =>
+      storedAgent(busy.id).providerAccountId === second.id &&
+      storedAgent(busy.id).model === EXTRA_MODELS[0] &&
+      !storedAgent(busy.id).pendingRuntime,
+  );
+  pass(
+    "The backup models stay after the queued account change",
+    JSON.stringify(storedAgent(busy.id).backupModels) === outgoingKept,
+    JSON.stringify(storedAgent(busy.id).backupModels),
   );
   report.passed = true;
 } catch (error) {

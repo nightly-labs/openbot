@@ -7,6 +7,8 @@ import EllipsisVertical from "lucide-react-native/icons/ellipsis-vertical";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type NativeScrollEvent, type NativeSyntheticEvent, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { useProviderModels } from "@/features/servers/model/use-provider-models";
 import { useServerProviders } from "@/features/servers/model/use-server-providers";
 import {
@@ -16,6 +18,7 @@ import {
   SettingsSection,
 } from "@/features/settings/components/settings-content";
 import { MenuView } from "@/shared/components/menu-view";
+import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
@@ -24,7 +27,7 @@ const PAGE_SIZE = 100;
 const END_DISTANCE = 600;
 
 export function ServerProviderModelsScreen() {
-  const { t, errorMessage } = useText();
+  const { t } = useText();
   const accent = String(useCSSVariable("--openbot-accent"));
   const [foreground, muted] = useThemeColor(["foreground", "muted"]);
   const params = useLocalSearchParams<{ serverId: string; provider: string }>();
@@ -59,16 +62,25 @@ export function ServerProviderModelsScreen() {
   }, [names, shown, needle]);
   const name = rows.find((row) => row.id === provider)?.name;
 
-  if (!available || !admin || !provider || !models.available || !data)
+  if (!available)
+    return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageProviders(serverId)} />;
+  if (!admin || !provider || !models.available || !data)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!available || !provider || (admin && !models.available)
-            ? t("mobile.server.providers.unavailable")
-            : models.list.isError
-              ? errorMessage(models.list.error, t("mobile.server.providers.modelsLoadFailed"))
+        {admin && provider && models.available && models.list.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.providers.modelsLoadFailed")}
+            error={models.list.error}
+            retrying={models.list.isFetching}
+            onRetry={() => void models.list.refetch()}
+          />
+        ) : (
+          <SettingsNote>
+            {!provider || (admin && !models.available)
+              ? t("mobile.server.providers.unavailable")
               : t("mobile.server.providers.modelsLoading")}
-        </SettingsNote>
+          </SettingsNote>
+        )}
       </SettingsContent>
     );
 
@@ -92,7 +104,7 @@ export function ServerProviderModelsScreen() {
         multiple
         disclosure={false}
         supportingText={model.name === model.id ? undefined : model.id}
-        trailing={on ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+        trailing={on ? <Check size={18} color={accent} /> : null}
         onPress={() => toggle(model.id)}
       >
         <Typography.Paragraph numberOfLines={1}>{model.name}</Typography.Paragraph>
@@ -133,11 +145,7 @@ export function ServerProviderModelsScreen() {
         onCancelButtonPress={() => setSearch("")}
         onClose={() => setSearch("")}
       />
-      {models.error ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-          {models.error}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError error={models.error} cause={models.failure} className="px-4" />
       {total === 0 ? (
         <SettingsNote>{t("mobile.server.providers.modelsNone")}</SettingsNote>
       ) : (
@@ -208,7 +216,7 @@ function ModelsMenu(props: ModelsMenuProps) {
             accessibilityLabel={label}
             className="size-12 items-center justify-center rounded-full"
           >
-            <EllipsisVertical color={foreground} size={22} strokeWidth={2} />
+            <EllipsisVertical color={foreground} size={22} />
           </View>
         </MenuView>
       ),

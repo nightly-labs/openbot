@@ -1,0 +1,65 @@
+diff --git a/dist/source/Icon.jsx b/dist/source/Icon.jsx
+index f4e52fd63ecfbafcd53eda53fd36b38d241affb3..89b536e9d84e4b566498a53c17d29395f9c14467 100644
+--- a/dist/source/Icon.jsx
++++ b/dist/source/Icon.jsx
+@@ -6,8 +6,8 @@
+ */
+ 
+ // src/Icon.tsx
+-import { createMemo, For, splitProps, useContext } from "solid-js";
+-import { Dynamic } from "solid-js/web";
++import { createMemo, For, omit, useContext } from "solid-js";
++import { Dynamic } from "@solidjs/web";
+ 
+ // ../shared/src/build/defaultAttributes.ts
+ var defaultAttributes = {
+@@ -109,7 +109,8 @@ var hasA11yProp = (props) => {
+ // src/Icon.tsx
+ import { LucideContext } from "./context";
+ var Icon = (props) => {
+-  const [localProps, rest] = splitProps(props, [
++  const localProps = props;
++  const rest = omit(props,
+     "color",
+     "size",
+     "width",
+@@ -121,7 +122,7 @@ var Icon = (props) => {
+     "iconNode",
+     "absoluteStrokeWidth",
+     "nonScalingStroke"
+-  ]);
++  );
+   const globalProps = useContext(LucideContext);
+   const icon = createMemo(
+     () => localProps.icon ?? {
+diff --git a/dist/source/context.jsx b/dist/source/context.jsx
+index 590eb9e94fafdfa740c16c32a9de5b359ed62d3c..3f4c2fd520956c91cf6f263bbdecb7903a87eab9 100644
+--- a/dist/source/context.jsx
++++ b/dist/source/context.jsx
+@@ -6,7 +6,7 @@
+ */
+ 
+ // src/context.tsx
+-import { createContext, splitProps } from "solid-js";
++import { createContext, omit } from "solid-js";
+ var LucideContext = createContext({
+   size: 24,
+   color: "currentColor",
+@@ -16,14 +16,15 @@ var LucideContext = createContext({
+   class: ""
+ });
+ function LucideProvider(props) {
+-  const [value, rest] = splitProps(props, [
++  const value = props;
++  const rest = omit(props,
+     "size",
+     "color",
+     "strokeWidth",
+     "absoluteStrokeWidth",
+     "nonScalingStroke",
+     "class"
+-  ]);
++  );
+   return <LucideContext.Provider value={value}>{rest.children}</LucideContext.Provider>;
+ }
+ export {

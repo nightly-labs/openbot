@@ -1,8 +1,9 @@
+import type { BrowserElementPickerLabels } from "@openbot/contracts/ipc";
 import BrowserFullView from "@openbot/ui/features/browser/BrowserFullView";
 import BrowserLocalSignInDialog from "@openbot/ui/features/browser/BrowserLocalSignInDialog";
 import type { BrowserPageMenu } from "@openbot/ui/features/browser/browser-page-cover";
 import { useText } from "@openbot/ui/text";
-import { createMemo, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, onCleanup, Show } from "solid-js";
 import { browserSessionHistory, canReopenBrowserTab } from "../browser/browser-tab-session";
 import { serverSupportsCapability } from "../servers/server-capabilities";
 import { BrowserDockAdapter } from "./BrowserDockAdapter";
@@ -20,6 +21,8 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
   const {
     props,
     activeBrowserTab,
+    activateBrowserTab,
+    yieldedBrowserTab,
     browserControlForTab,
     browserControllerForTab,
     browserExpandedOpen,
@@ -43,10 +46,27 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
     stopBrowserTeach,
     sendCardFile,
     addPageText,
+    browserTabs,
+    changeBrowserElementNotes,
+    startedBrowserElementPickers,
   } = useConversationViewScope();
   const { t } = useText();
   const controls = createBrowserFullViewControls();
   const windowOpener = () => (browserCanDetach() ? openBrowserWindow : undefined);
+  const pageShownHere = {
+    capturePreview: (tabId: string) => conversationPort().browser.capturePreview(tabId),
+    onShowHere: activateBrowserTab,
+  };
+  const nativePageShownElsewhere = createMemo(() => {
+    const tab = activeBrowserTab();
+    return (
+      !props.runtime &&
+      props.server?.kind === "local" &&
+      tab !== undefined &&
+      tab.id !== props.activeBrowserTabId &&
+      yieldedBrowserTab() === (props.activeBrowserTabId ?? "")
+    );
+  });
 
   async function saveTeach() {
     const steps = await stopBrowserTeach(true);
@@ -77,6 +97,49 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
   if (adapter.pane) onCleanup(() => releaseBrowserPaneSurface(paneSurface));
   else onCleanup(localSignIn.cancel);
   const full = () => adapter.pane === undefined;
+
+  const pickerLabels = (): BrowserElementPickerLabels => ({
+    placeholder: t("browser.elementNotes.placeholder"),
+    add: t("browser.elementNotes.add"),
+    save: t("browser.elementNotes.save"),
+    remove: t("browser.elementNotes.removeTitle"),
+    close: t("browser.elementNotes.close"),
+    parent: t("browser.elementNotes.parent"),
+    openNote: t("browser.elementNotes.openNote"),
+  });
+  const startedPicking = startedBrowserElementPickers;
+  const stopPicking = (tabId: string) => {
+    startedPicking.delete(tabId);
+    void changeBrowserElementNotes({ tabId, kind: "stop" });
+  };
+  const pickElements = (tabId: string, picking: boolean) => {
+    if (!picking) return stopPicking(tabId);
+    void changeBrowserElementNotes({ tabId, kind: "start", labels: pickerLabels() });
+  };
+  const elementPicker = () =>
+    full() && props.agent && !teach() && serverSupportsCapability(props.server, "browser-element-notes")
+      ? pickElements
+      : undefined;
+  if (full()) {
+    createEffect(
+      () => ({
+        open: browserExpandedOpen(),
+        activeId: activeBrowserTab()?.id,
+        picking: new Set(browserTabs().flatMap((tab) => (tab.elementNotes?.picking ? [tab.id] : []))),
+      }),
+      ({ open, activeId, picking }) => {
+        for (const [tabId, seen] of [...startedPicking]) {
+          if (!picking.has(tabId)) {
+            if (seen) startedPicking.delete(tabId);
+          } else if (!open || tabId !== activeId) stopPicking(tabId);
+          else startedPicking.set(tabId, true);
+        }
+      },
+    );
+    onCleanup(() => {
+      for (const tabId of [...startedPicking.keys()]) stopPicking(tabId);
+    });
+  }
 
   return (
     <BrowserFullView
@@ -113,6 +176,7 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
       }
       liveViewRuntime={props.browserRuntime ?? conversationPort().browser}
       liveViewClipboard={serverSupportsCapability(props.server, "browser-view-clipboard")}
+      pageShownElsewhere={nativePageShownElsewhere() ? pageShownHere : undefined}
       onBack={() => setActiveRightPanel("browser")}
       onOpenFullView={full() ? undefined : () => setActiveRightPanel("browser-expanded")}
       onEnterPip={props.runtime ? () => undefined : showBrowserPip}
@@ -124,6 +188,7 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
           : undefined
       }
       teach={full() ? teach() : undefined}
+      onPickElements={elementPicker()}
       dock={
         <Show when={full()}>
           <BrowserDockAdapter tab={activeBrowserTab()} overlay={!props.runtime && props.server?.kind === "local"} />

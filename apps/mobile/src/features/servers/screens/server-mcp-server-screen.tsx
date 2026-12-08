@@ -8,10 +8,13 @@ import LogOut from "lucide-react-native/icons/log-out";
 import PlugZap from "lucide-react-native/icons/plug-zap";
 import Trash2 from "lucide-react-native/icons/trash";
 import { useEffect, useRef, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { useUniwind } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { McpAccessSection } from "@/features/servers/components/mcp-access-section";
 import { ListField, PairField } from "@/features/servers/components/repeatable-fields";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { SignInSteps } from "@/features/servers/components/sign-in-steps";
 import {
   type McpServerDraft,
@@ -20,7 +23,11 @@ import {
   mcpServerDraftChanged,
   mcpServerDraftErrors,
 } from "@/features/servers/model/mcp-server-draft";
-import { RELAY_PASTE_PLACEHOLDER, useMcpSignInRelay } from "@/features/servers/model/use-mcp-sign-in-relay";
+import {
+  McpSignInResultError,
+  RELAY_PASTE_PLACEHOLDER,
+  useMcpSignInRelay,
+} from "@/features/servers/model/use-mcp-sign-in-relay";
 import { useServerMcp } from "@/features/servers/model/use-server-mcp";
 import {
   SettingsContent,
@@ -34,10 +41,12 @@ import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
-import { useText } from "@/shared/lib/text";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
+import { currentText, useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 
 const SIGN_IN_ERRORS = new Set([
@@ -54,9 +63,21 @@ const URL_PLACEHOLDER = "https://mcp.example.com/mcp";
 
 type TestState = { status: "testing" } | { status: "done"; result: McpTestResult };
 
+type McpAction = "save" | "toggle" | "signOut" | "remove";
+
+const ACTION_FAILED_TITLES = {
+  toggle: "mobile.server.mcp.toggleFailedTitle",
+  signOut: "mobile.server.mcp.signOutFailedTitle",
+  remove: "mobile.server.mcp.removeFailedTitle",
+} as const satisfies Record<Exclude<McpAction, "save">, string>;
+
 function isSignInError(error: string | null | undefined): boolean {
   const key = error ? matchingSourceKeys(error)[0] : undefined;
   return Boolean(key && SIGN_IN_ERRORS.has(key));
+}
+
+function isRegistrationRefusal(cause: unknown): boolean {
+  return cause instanceof McpSignInResultError && cause.sourceKey === "error.backend.mcpRegistrationRefused";
 }
 
 export function ServerMcpServerScreen() {
@@ -68,18 +89,27 @@ export function ServerMcpServerScreen() {
   }>();
   const mcp = useServerMcp(serverId);
   const saved = mcpServerId ? mcp.list.data?.find((config) => config.id === mcpServerId) : undefined;
-  if (!mcp.server || !mcp.canManage || (mcpServerId && !saved))
+  if (!mcp.server || !mcp.canManage)
+    return (
+      <ServerUnavailablePage
+        serverId={serverId}
+        permits={(checks) => checks.canManageMcpServers(serverId)}
+        needed="member"
+      />
+    );
+  if (mcpServerId && !saved)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!mcp.server
-            ? t("mobile.server.unavailable")
-            : !mcp.canManage
-              ? t("mobile.server.mcp.unavailable")
-              : mcp.list.isPending && !mcp.list.isError
-                ? t("mobile.server.mcp.loading")
-                : t("mobile.server.mcp.gone")}
-        </SettingsNote>
+        {mcp.list.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.mcp.loadFailed")}
+            error={mcp.list.error}
+            retrying={mcp.list.isFetching}
+            onRetry={() => void mcp.list.refetch()}
+          />
+        ) : (
+          <SettingsNote>{t(mcp.list.isPending ? "mobile.server.mcp.loading" : "mobile.server.mcp.gone")}</SettingsNote>
+        )}
       </SettingsContent>
     );
   return (
@@ -117,6 +147,7 @@ function McpServerForm({
   const [newEnabled, setNewEnabled] = useState(true);
   const [test, setTest] = useState<TestState | null>(null);
   const testRun = useRef(0);
+  const lastAction = useRef<McpAction>("save");
   const [leaving, setLeaving] = useState(false);
   const removedList = useRef<McpServerConfig[] | null>(null);
   const showList = useRef(setList);
@@ -154,7 +185,7 @@ function McpServerForm({
     startSignIn();
   });
 
-  useDiscardGuard((dirty || action.isPending) && !leaving, { busy: () => action.isPending, warn: true });
+  useDiscardGuard((dirty || action.isPending) && !leaving, { busy: () => action.isPending });
 
   function edit(change: Partial<McpServerDraft>) {
     setDraft((current) => ({ ...current, ...change }));
@@ -163,8 +194,31 @@ function McpServerForm({
     if (action.error) action.reset();
   }
 
+  function act(kind: McpAction, operation: () => Promise<void>): Promise<boolean> {
+    lastAction.current = kind;
+    return perform(
+      async () => {
+        try {
+          await operation();
+        } catch (cause) {
+          if (kind !== "save") {
+            const failed = currentText();
+            showFailureAlert(
+              cause,
+              "settings",
+              failed.t(ACTION_FAILED_TITLES[kind], { name: saved?.name ?? "" }),
+              failed.errorMessage(cause, failed.t("mobile.server.mcp.actionFailed")),
+            );
+          }
+          throw cause;
+        }
+      },
+      { failureSheet: kind !== "save" },
+    );
+  }
+
   function save() {
-    void perform(async () => {
+    void act("save", async () => {
       await setList(await saveMcpServer(config, serverId));
     }).then((done) => {
       if (done) setLeaving(true);
@@ -207,7 +261,11 @@ function McpServerForm({
       .catch((cause: unknown) => {
         if (!relay.mounted.current) return;
         void haptics.notification("error");
-        relay.setError(errorMessage(cause, t("mobile.marketplace.app.connectFailed")));
+        relay.setError(
+          isRegistrationRefusal(cause)
+            ? t("mobile.server.mcp.signInNotOffered")
+            : errorMessage(cause, t("mobile.marketplace.app.connectFailed")),
+        );
       })
       .finally(() => {
         if (relay.mounted.current) setSigningIn(false);
@@ -217,6 +275,7 @@ function McpServerForm({
   function testMessage(state: TestState): string {
     if (state.status === "testing") return t("mobile.server.mcp.testing");
     const { error, toolCount } = state.result;
+    if (!error && toolCount === 0) return t("mobile.server.mcp.noTools");
     if (!error) return t("mobile.server.mcp.connected", { count: toolCount });
     if (!isSignInError(error)) return sourceText(error);
     if (showSignIn) return t("mobile.server.mcp.signInHere");
@@ -242,7 +301,7 @@ function McpServerForm({
           />
         </SettingsSection>
       ) : null}
-      <SettingsSection footer={relay.error ?? t("mobile.marketplace.app.signInIntro")}>
+      <SettingsSection footer={t("mobile.marketplace.app.signInIntro")}>
         <SettingsRow
           disclosure={false}
           disabled={relayPage ? false : busy}
@@ -258,6 +317,7 @@ function McpServerForm({
           </Typography.Paragraph>
         </SettingsRow>
       </SettingsSection>
+      <SaveError error={relay.error} className="px-4" />
       {relayPage?.paste ? (
         <View className="gap-3">
           <SheetFormField
@@ -459,7 +519,7 @@ function McpServerForm({
                 setNewEnabled(next);
                 return;
               }
-              void perform(async () => {
+              void act("toggle", async () => {
                 await setList(await setMcpServerEnabled(saved.id, next, serverId));
               });
             }}
@@ -487,7 +547,7 @@ function McpServerForm({
             disabled={busy}
             leading={<RowIcon icon={LogOut} tone="accent" />}
             onPress={() =>
-              void perform(async () => {
+              void act("signOut", async () => {
                 setSignIns(await signOutMcpServer(saved.id, serverId));
               })
             }
@@ -496,11 +556,15 @@ function McpServerForm({
           </SettingsRow>
         </SettingsSection>
       ) : null}
-      {action.error ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="-mt-4 px-4 text-danger-text">
-          {errorMessage(action.error, t("mobile.server.mcp.saveFailed"))}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError
+        error={
+          action.error && lastAction.current === "save"
+            ? errorMessage(action.error, t("mobile.server.mcp.saveFailed"))
+            : null
+        }
+        cause={action.error}
+        className="-mt-4 px-4"
+      />
       {saved ? (
         <SettingsSection>
           <SettingsRow
@@ -508,19 +572,23 @@ function McpServerForm({
             disabled={busy}
             leading={<RowIcon icon={Trash2} tone="danger" />}
             onPress={() =>
-              Alert.alert(t("mobile.server.mcp.removeTitle", { name: saved.name }), t("mobile.server.mcp.removeBody"), [
-                { text: t("common.cancel"), style: "cancel" },
-                {
-                  text: t("mobile.server.mcp.remove"),
-                  style: "destructive",
-                  onPress: () =>
-                    void perform(async () => {
-                      removedList.current = await removeMcpServer(saved.id, serverId);
-                    }).then((removed) => {
-                      if (removed) setLeaving(true);
-                    }),
-                },
-              ])
+              showConfirmSheet(
+                t("mobile.server.mcp.removeTitle", { name: saved.name }),
+                t("mobile.server.mcp.removeBody"),
+                [
+                  { text: t("common.cancel"), style: "cancel" },
+                  {
+                    text: t("mobile.server.mcp.remove"),
+                    style: "destructive",
+                    onPress: () =>
+                      void act("remove", async () => {
+                        removedList.current = await removeMcpServer(saved.id, serverId);
+                      }).then((removed) => {
+                        if (removed) setLeaving(true);
+                      }),
+                  },
+                ],
+              )
             }
           >
             <Typography.Paragraph className="text-danger-text">{t("mobile.server.mcp.remove")}</Typography.Paragraph>

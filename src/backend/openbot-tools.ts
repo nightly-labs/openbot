@@ -12,18 +12,27 @@ import {
   FEEDBACK_FINDERS,
   FEEDBACK_SURFACES,
 } from "@openbot/contracts/feedback";
+import {
+  HEALTH_INTERVALS,
+  HEALTH_LIMITS,
+  HEALTH_TYPES,
+  HEALTH_WORKOUT_ACTIVITIES,
+  HEALTH_WRITABLE_TYPES,
+} from "@openbot/contracts/health";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { API_KEY_NAME_PATTERN, CONNECTOR_IDS, VAULT_API_KEY_LIMIT, VAULT_NOTES_LIMIT } from "@openbot/contracts/ipc";
 import { isUiBlockId, UI_BLOCK_LIMITS } from "@openbot/contracts/ui-blocks";
 import { z } from "zod";
 import pluginCatalog from "../../resources/plugin-catalog/catalog.json";
 import { advertisedJsonSchema } from "./agent/advertised-json-schema";
+import { addAgentFoldersToolSchema } from "./agent/agent-folders-tool";
 import { interruptAgentToolSchema } from "./agent/agent-interrupt-tool";
 import { setBrowserProfileToolSchema } from "./agent/browser-profile-tool";
 import { createChannelToolSchema, listChannelsToolSchema, updateChannelToolSchema } from "./agent/channel-agent-tools";
 import { setCommitCoAuthorToolSchema } from "./agent/commit-co-author-tool";
 import { CREDIT_MEDIA_TOOL_DEFINITIONS } from "./agent/credit-media-tools";
 import { CRM_TOOL_DEFINITIONS } from "./agent/crm-tool";
+import { dashboardToolSchema } from "./agent/dashboard-tools";
 import { DATA_TOOL_DEFINITIONS } from "./agent/data-tools";
 import { deleteAgentToolSchema } from "./agent/delete-agent-tool";
 import { HISTORY_TOOL_DEFINITIONS } from "./agent/history-tools";
@@ -74,6 +83,8 @@ import { MESSAGING_TOOL_DEFINITIONS } from "./messaging/messaging-tools";
 import { ROUTINE_FLOW_TOOL_DEFINITIONS } from "./routine-flows/routine-flow-tools";
 import {
   ROUTINE_INSTRUCTION_RULE,
+  routineCheckScriptUpdateZodSchema,
+  routineCheckScriptZodSchema,
   routineInstructionZodSchema,
   routineLimitPolicyZodSchema,
   routineMissedPolicyUpdateZodSchema,
@@ -246,6 +257,35 @@ export const requestLocationToolSchema = z.strictObject({
   reason: uiTextSchema(UI_BLOCK_LIMITS.title).describe("Why you need it, in the user's language."),
 });
 
+const healthReasonSchema = uiTextSchema(UI_BLOCK_LIMITS.title).describe("Why you need it, in the user's language.");
+const healthTimeSchema = z.iso.datetime({ offset: true });
+
+export const readHealthToolSchema = z.strictObject({
+  reason: healthReasonSchema,
+  types: z.array(z.enum(HEALTH_TYPES)).min(1).max(HEALTH_TYPES.length),
+  start: healthTimeSchema,
+  end: healthTimeSchema.optional().describe("The default is now."),
+  interval: z.enum(HEALTH_INTERVALS).optional().describe("The default is day."),
+});
+
+export const writeHealthToolSchema = z.strictObject({
+  reason: healthReasonSchema,
+  entries: z
+    .array(
+      z.strictObject({
+        type: z.enum(HEALTH_WRITABLE_TYPES),
+        value: z.number().optional(),
+        start: healthTimeSchema.optional(),
+        end: healthTimeSchema.optional(),
+        activity: z.enum(HEALTH_WORKOUT_ACTIVITIES).optional(),
+        energyKcal: z.number().optional(),
+        distanceMeters: z.number().optional(),
+      }),
+    )
+    .min(1)
+    .max(HEALTH_LIMITS.writeEntries),
+});
+
 export const saveApiKeyToolSchema = z.strictObject({
   name: apiKeyNameSchema,
   key: z.string().trim().min(1).max(VAULT_API_KEY_LIMIT).describe("The value, as you got it."),
@@ -347,6 +387,12 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     description:
       'Organize your Library folders and their files, by the folder paths and file ids from list_library_folders, such as "Reports/2026". create makes folder and each missing level, and puts files in it. rename gives folder the new name. move puts folder and its subfolders into to, or at the top level with no to. delete removes folder and its subfolders; their files stay in the Library, in no folder. place puts files into to, and makes a missing folder; with no to, it takes files out of their folders. No action changes a file on disk. Delete or rename only a folder that the user asked you to change.',
     shape: organizeLibraryToolSchema.shape,
+  },
+  {
+    name: "dashboard",
+    description:
+      "Keep cards on the user's Dashboard, a 4-column grid in its own tab. list gives the cardId, title, content and size of each card; with cardId, also its chart lines. add needs title and one of chart (the lines inside a ```chart block), number (optional caption) or text; give request, the user's words that the card answers. update changes title, request or content; move puts cardId before before, or last; resize sets cols and rows (1 to 4); remove deletes cardId. A size that does not fit the chart is refused with the nearest size that fits. refresh {command, everySeconds} keeps a card current with no model turn: OpenBot runs the shell command in your workspace at once and every everySeconds (10 to 86400), and puts its output in the card: chart lines, a number with an optional caption on line 2, or text. Use it for CPU use or an API call with curl and jq; use a routine for data that needs your judgment. refresh null stops it. Add or remove a card only when the user asks.",
+    shape: dashboardToolSchema.shape,
   },
   {
     name: "html_preview",
@@ -477,7 +523,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "create_agent",
     description:
-      "Create a persistent local OpenBot agent when the user asks for a new teammate. Choose its profile from the user's request and supply its first task. The new agent gets your provider, model, effort and account. Set provider, model, or reasoningEffort only when the user asks for different ones; call list_models first. Use update_profile for an existing agent. After it exists, add skills with install_local_skill and routines with create_routine as needed. A new agent gets your own access and Computer Use limits.",
+      "Create a persistent local OpenBot agent when the user asks for a new teammate. Choose its profile from the user's request and supply its first task. The new agent gets your provider, model, effort and account. Set provider, model, or reasoningEffort only when the user asks for different ones; call list_models first. Use update_profile for an existing agent. After it exists, add skills with install_local_skill and routines with create_routine as needed. A new agent gets your own access and Computer Use limits. Pass folders that its work needs outside its workspace.",
     shape: createAgentToolSchema.shape,
   },
   {
@@ -497,6 +543,12 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     description:
       "Move local agents to one browser profile when the user asks. A profile holds sign-ins and cookies, which its agents share. The owner approves each change on a card. Moved agents lose their open tabs.",
     shape: setBrowserProfileToolSchema.shape,
+  },
+  {
+    name: "add_agent_folders",
+    description:
+      "Let a local agent, or yourself, change files in more folders on the computer that runs OpenBot, when the user asks. The owner approves them on a card. For a new agent, use folders of create_agent.",
+    shape: addAgentFoldersToolSchema.shape,
   },
   {
     name: "set_commit_co_author",
@@ -541,6 +593,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
       limitPolicy: routineLimitPolicyZodSchema.optional(),
       missedPolicy: routineMissedPolicyZodSchema.optional(),
       runIn: routineRunPlaceZodSchema.optional(),
+      checkScript: routineCheckScriptZodSchema.optional(),
     },
   },
   {
@@ -594,6 +647,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
       limitPolicy: routineLimitPolicyZodSchema.optional(),
       missedPolicy: routineMissedPolicyUpdateZodSchema.optional(),
       runIn: routineRunPlaceZodSchema.optional(),
+      checkScript: routineCheckScriptUpdateZodSchema.optional(),
     },
   },
   {
@@ -616,7 +670,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: ROUTINE_NO_UPDATE_TOOL,
     description:
-      "Only when nothing is for the user: a scheduled, script or webhook routine run with nothing to report, or a teammate's update that wants no answer. Write no text before or with it; OpenBot sends no notification. A requested reminder or message is a report, unless the task's notification conditions say to send nothing. A manual Test run shows your answer.",
+      "Only when nothing is for the user: a scheduled, script or webhook routine run with nothing to report, or a teammate's update with nothing new. Write no text before or with it; OpenBot sends no notification. A requested reminder, message or result is a report, unless the task's notification conditions say to send nothing. A Test run shows your answer.",
     shape: {},
   },
   {
@@ -714,9 +768,9 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "acknowledge_request",
     description: [
-      "Before a long task, show the user a short acknowledgement and your plan in one card, and wait for the answer.",
-      "Call it first, before other tools, when the work takes more than about a minute: a fix, a build, research, or a change in many files.",
-      "Do not call it for a quick answer, a question, a small change, a routine run, or work that the user already approved in this chat.",
+      "Before a long task, show the user a short acknowledgement and your plan in one card, and wait.",
+      "Call it first, before other tools, when the work takes over a minute: a fix, a build, research, or a change in many files.",
+      "Do not call it for a quick answer, a question, a small change, a routine run, a teammate's request, or work that the user already approved in this chat.",
       "The card has your start button, an optional alternative and a cancel button. It can start by itself after a wait the user set.",
       'The result is JSON {"status":"answered","actionId":…}: "start" means do the plan; "alternative" means do only the alternative; "cancel" means do not start and ask in one sentence what the user wants;',
       '"_text" with "text" means follow the user\'s words. {"status":"skipped"} or {"status":"expired"} means do not start; answer briefly.',
@@ -741,7 +795,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     description: [
       "Ask the user for an API key, token or password that your task needs, and wait. The user enters it in a secure form; OpenBot saves it outside your workspace, for all agents or only you; you never get the value.",
       'Result JSON: {"status":"saved","name","path"}; {"status":"skipped"} when the user closed the form; or {"status":"expired"} when the turn ended first.',
-      "Read the key from the file in your command, and quote the path, which can hold spaces: OPENAI_API_KEY=\"$(cat '<path>')\" python script.py. Never print, log or copy the value, or write it into the workspace.",
+      "Quote the key path: OPENAI_API_KEY=\"$(cat '<path>')\" python app.py. Pass a password by file or stdin (sshpass -f), not as an argument. Never print, trace (set -x), log, copy or store it in the workspace.",
       "Call list_api_keys first: do not ask again for a saved key. A new answer replaces the saved key. Only the server owner or an admin can answer. Not in an external chat.",
     ].join(" "),
     shape: requestApiKeyToolSchema.shape,
@@ -751,6 +805,25 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     description:
       'Ask the user for their current location when the request needs where they are, such as places near them or local weather. This computer\'s location is not theirs. Result: "shared" with latitude, longitude, accuracyMeters and capturedAt, or with a typed place; "declined"; or "expired". Not in a channel or an external chat.',
     shape: requestLocationToolSchema.shape,
+  },
+  {
+    name: "read_health",
+    description: [
+      "Read the user's Apple Health data on their iPhone when the request needs it. The user allows it on the phone.",
+      "Units: steps count; distance m; activeEnergy, dietaryEnergy kcal; heartRate, restingHeartRate bpm; heartRateVariability ms; sleep, mindfulMinutes min; weight kg; bodyFat %; water mL; caffeine mg; protein, carbohydrates, fat g.",
+      `You get a sum, or average, min and max, for each period; sleep minutes by stage; up to ${HEALTH_LIMITS.workouts} workouts. At most ${HEALTH_LIMITS.values} values (types other than workouts × periods) and ${HEALTH_LIMITS.rangeDays} days.`,
+      'Result: "shared" with data and noData; "declined"; or "expired". Not in a channel or an external chat.',
+    ].join(" "),
+    shape: readHealthToolSchema.shape,
+  },
+  {
+    name: "write_health",
+    description: [
+      "Save entries in the user's Apple Health on their iPhone when the user asks you to log something. The user allows it on the phone.",
+      "value in the units of read_health; start defaults to now. sleep, mindfulMinutes and workouts need start and end, at most 24 hours apart; workouts need activity. No future times.",
+      'Result: "saved" with a status for each entry (saved, denied, failed); "declined"; or "expired". Not in a channel or an external chat.',
+    ].join(" "),
+    shape: writeHealthToolSchema.shape,
   },
   {
     name: "list_api_keys",

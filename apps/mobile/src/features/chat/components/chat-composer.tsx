@@ -7,12 +7,16 @@ import { Button, Spinner, Typography } from "heroui-native";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
 import AudioLines from "lucide-react-native/icons/audio-lines";
 import Blocks from "lucide-react-native/icons/blocks";
+import Crop from "lucide-react-native/icons/crop";
+import ExternalLink from "lucide-react-native/icons/external-link";
 import Globe from "lucide-react-native/icons/globe";
 import Link from "lucide-react-native/icons/link";
 import Plus from "lucide-react-native/icons/plus";
+import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import Reply from "lucide-react-native/icons/reply";
 import Sparkles from "lucide-react-native/icons/sparkles";
 import Square from "lucide-react-native/icons/square";
+import Trash2 from "lucide-react-native/icons/trash-2";
 import X from "lucide-react-native/icons/x";
 import { memo, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -84,7 +88,8 @@ import type { ComposerContextMeter } from "./composer-context-ring";
 import { DictationMic, DictationStrip, LONG_PRESS_MS } from "./composer-dictation";
 import { addPastedFiles, ComposerPasteTarget, type PastedFiles } from "./composer-paste-target";
 import type { ComposerVoice } from "./composer-voice";
-import type { ChatAttachments } from "./use-chat-attachments";
+import { ScanCropEditor } from "./scan-crop-editor";
+import type { ChatAttachments, ScanCrop } from "./use-chat-attachments";
 import type { ComposerDictation } from "./use-composer-dictation";
 import { VoiceCallBar } from "./voice-call-bar";
 
@@ -115,7 +120,7 @@ const PLACEHOLDER_OUT = FadeOut.duration(PLACEHOLDER_DURATION)
   .easing(SHAPE_EASING_FN)
   .reduceMotion(ReduceMotion.System);
 
-interface ChatComposerProps {
+export interface ChatComposerProps {
   sendLabel?: string;
   action: ViewStyle["backgroundColor"];
   actionForeground: ViewStyle["backgroundColor"];
@@ -237,11 +242,19 @@ export const ChatComposer = memo(function ChatComposer({
   const [cursor, setCursor] = useState(0);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const previewItem = files.find((item) => item.id === previewId) ?? null;
+  const previewPages = previewItem
+    ? localPreviewUri(previewItem)
+      ? files.filter((item) => localPreviewUri(item) !== null)
+      : [previewItem]
+    : NO_FILES;
+  const previewCrop = previewItem ? (attachments?.scanCrop(previewItem.id) ?? null) : null;
+  const [cropping, setCropping] = useState<{ id: string; crop: ScanCrop } | null>(null);
   const query = mentionQuery(draft, cursor);
-  const [skillsOnly, setSkillsOnly] = useState(false);
+  const [skillPickerOpened, setSkillPickerOpened] = useState(false);
+  const skillsOnly = skillPickerOpened || query?.trigger === "$";
   const hasQuery = query !== null;
   useEffect(() => {
-    if (!hasQuery) setSkillsOnly(false);
+    if (!hasQuery) setSkillPickerOpened(false);
   }, [hasQuery]);
   const skillSuggestions = query
     ? mentionSkills
@@ -343,7 +356,7 @@ export const ChatComposer = memo(function ChatComposer({
     const position = mentionDraft(next).text.length;
     setCursor(position);
     pendingCursor.current = position;
-    setSkillsOnly(true);
+    setSkillPickerOpened(true);
     inputRef.current?.focus();
   }, [skillPickerVersion, onChangeDraft]);
   const fontScale = useFontScale();
@@ -637,6 +650,15 @@ export const ChatComposer = memo(function ChatComposer({
         ? restHeight
         : fieldHeight + (stacked ? TOOLBAR_HEIGHT : 0) + (attachmentsOpen ? ATTACHMENT_BLOCK_HEIGHT : 0)),
   };
+  const cameraRequest = attachments?.cameraRequest ?? 0;
+  const handledCameraRequest = useRef(cameraRequest);
+  const openAnchor = useRef(attachmentAnchor);
+  openAnchor.current = attachmentAnchor;
+  useEffect(() => {
+    if (cameraRequest === handledCameraRequest.current) return;
+    handledCameraRequest.current = cameraRequest;
+    attachments?.openMenu({ ...openAnchor.current, camera: true });
+  }, [attachments, cameraRequest]);
   const control = composerAction({
     disabled,
     hasDraft: hasDraft || dictationBusy,
@@ -838,12 +860,12 @@ export const ChatComposer = memo(function ChatComposer({
                         const position = query.start + tag.name.length + (kind === "tab" || kind === "thread" ? 1 : 2);
                         setCursor(position);
                         pendingCursor.current = position;
-                        setSkillsOnly(false);
+                        setSkillPickerOpened(false);
                         inputRef.current?.focus();
                       }}
                     >
                       <View className="size-7 items-center justify-center rounded-lg bg-control">
-                        <Icon color={String(foreground)} size={16} strokeWidth={1.9} />
+                        <Icon color={String(foreground)} size={16} />
                       </View>
                       <Typography.Paragraph numberOfLines={1} className="flex-1">
                         {tag.name}
@@ -1200,11 +1222,11 @@ export const ChatComposer = memo(function ChatComposer({
                     {control.spinner ? (
                       <Spinner size="sm" color={accentGlyph} />
                     ) : control.mode === "stop" ? (
-                      <Square color={accentGlyph} fill={accentGlyph} size={14} strokeWidth={2} />
+                      <Square color={accentGlyph} fill={accentGlyph} size={14} />
                     ) : control.mode === "dictate" ? (
-                      <AudioLines color={accentGlyph} size={20} strokeWidth={2} />
+                      <AudioLines color={accentGlyph} size={20} />
                     ) : (
-                      <ArrowUp color={control.primed ? accentGlyph : String(muted)} size={21} strokeWidth={2.2} />
+                      <ArrowUp color={control.primed ? accentGlyph : String(muted)} size={21} />
                     )}
                   </Pressable>
                 </Animated.View>
@@ -1249,7 +1271,7 @@ export const ChatComposer = memo(function ChatComposer({
               }}
             >
               <Animated.View style={plusGlyphStyle}>
-                <Plus color={String(foreground)} size={24} strokeWidth={1.8} />
+                <Plus color={String(foreground)} size={24} />
               </Animated.View>
               {contextAlert ? (
                 <View
@@ -1270,29 +1292,49 @@ export const ChatComposer = memo(function ChatComposer({
         ) : null}
       </View>
       <AttachmentPreviewSheet
-        preview={
-          previewItem
-            ? {
-                name: previewItem.name,
-                uri: localPreviewUri(previewItem),
-                type: attachmentTypeLabel(previewItem.name, previewItem.mimeType, t),
-                size: format.fileSize(previewItem.size),
-              }
-            : null
-        }
+        previews={previewPages.map((item) => ({
+          key: item.id,
+          name: item.name,
+          uri: localPreviewUri(item),
+          type: attachmentTypeLabel(item.name, item.mimeType, t),
+          size: format.fileSize(item.size),
+        }))}
+        index={previewItem ? Math.max(0, previewPages.indexOf(previewItem)) : null}
+        onIndexChange={(index) => {
+          const item = previewPages[index];
+          if (item) setPreviewId(item.id);
+        }}
         actions={
           previewItem
             ? [
+                ...(previewCrop
+                  ? [
+                      {
+                        label: t("mobile.chat.attachment.crop"),
+                        icon: Crop,
+                        disabled: preparing,
+                        onPress: () => setCropping({ id: previewItem.id, crop: previewCrop }),
+                      },
+                    ]
+                  : []),
                 ...(localPreviewUri(previewItem)
                   ? []
-                  : [{ label: t("common.open"), onPress: () => void shareLocalAttachment(previewItem) }]),
+                  : [
+                      {
+                        label: t("common.open"),
+                        icon: ExternalLink,
+                        onPress: () => void shareLocalAttachment(previewItem),
+                      },
+                    ]),
                 {
                   label: t("mobile.chat.attachment.replace"),
+                  icon: RefreshCw,
                   disabled: preparing,
                   onPress: () => void attachments?.replace(previewItem.id),
                 },
                 {
                   label: t("common.remove"),
+                  icon: Trash2,
                   variant: "danger-soft" as const,
                   disabled: preparing,
                   onPress: () => attachments?.remove(previewItem.id),
@@ -1301,6 +1343,15 @@ export const ChatComposer = memo(function ChatComposer({
             : []
         }
         onClose={() => setPreviewId(null)}
+      />
+      <ScanCropEditor
+        crop={cropping?.crop ?? null}
+        onCancel={() => setCropping(null)}
+        onDone={(outline) => {
+          const id = cropping?.id;
+          setCropping(null);
+          if (id) void attachments?.cropScan(id, outline);
+        }}
       />
     </View>
   );

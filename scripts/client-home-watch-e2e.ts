@@ -352,6 +352,7 @@ async function makeClient(name: string, homeWatch: boolean) {
   const accountUserId = `account-${name}`;
   const membershipId = `member-${name}`;
   let signalHome = 0;
+  const home = { pinned: false };
   const transport = new TeamWebRtcClientTransport({
     bridge,
     listHosts: () =>
@@ -375,7 +376,7 @@ async function makeClient(name: string, homeWatch: boolean) {
     issueTicket: (sessionId, clientPublicKey) =>
       Effect.sync(() => {
         counts.tickets += 1;
-        signalHome += 1;
+        if (!home.pinned) signalHome += 1;
         const ticket = `ticket-${randomUUID()}`;
         const expiresAt = Date.now() + TICKET_TTL_MS;
         tickets.set(ticket, { sessionId, clientPublicKey, expiresAt });
@@ -411,7 +412,7 @@ async function makeClient(name: string, homeWatch: boolean) {
     const entry = summary();
     return { state: entry?.state ?? null, issue: entry?.issue?.message ?? null };
   };
-  return { hostId, bridge, transport, manager, counts, status };
+  return { hostId, bridge, transport, manager, counts, home, status };
 }
 
 type Client = Awaited<ReturnType<typeof makeClient>>;
@@ -492,6 +493,21 @@ try {
     assert.equal(watch.counts.tickets, before + 1);
     assert.equal(watch.bridge.moves.length, 2);
     assert.ok(watch.bridge.moves[1]?.token, "The move must carry the new ticket.");
+    assert.equal(watch.transport.isWaitingForHost(watch.hostId), true);
+    return { tickets: watch.counts.tickets, moves: watch.bridge.moves.length };
+  });
+
+  await step("home-watch: a go-away ticket for the same home keeps the socket", async () => {
+    const before = watch.counts.tickets;
+    const moves = watch.bridge.moves.length;
+    watch.home.pinned = true;
+    watch.bridge.goAway(30_000);
+    await advance(31_000);
+    await until(() => (watch.counts.tickets > before ? true : null), "the go-away ticket");
+    await settle();
+    watch.home.pinned = false;
+    assert.equal(watch.counts.tickets, before + 1);
+    assert.equal(watch.bridge.moves.length, moves, "A ticket for the same home must not move the socket.");
     assert.equal(watch.transport.isWaitingForHost(watch.hostId), true);
     return { tickets: watch.counts.tickets, moves: watch.bridge.moves.length };
   });

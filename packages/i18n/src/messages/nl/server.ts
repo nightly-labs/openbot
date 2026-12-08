@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} is niet op tijd gestart",
   "server.connection.sleeping": "{name} slaapt",
   "server.connection.waking": "{name} starten",
+  "server.connection.moving": "{name} wordt verhuisd naar {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "De cloudaanbieder beperkt nu nieuwe starts. OpenBot probeert het binnenkort opnieuw.",
@@ -184,6 +185,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Eenmalige inlogsleutel toevoegen",
   "server.hosted.detail.start.boot": "Machine aanzetten",
   "server.hosted.detail.start.restore": "Gegevens herstellen",
+  "server.hosted.detail.start.moveSave": "Je gegevens worden opgeslagen",
+  "server.hosted.detail.start.moveCopy": "Gegevens worden naar de nieuwe machine gekopieerd",
   "server.hosted.detail.start.app": "OpenBot starten",
   "server.hosted.detail.start.wait": "Wachten tot OpenBot antwoordt",
   "server.hosted.detail.connect.signIn": "Inloggen als jou",
@@ -371,6 +374,9 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Toon de CRM-pagina aan eigenaren en beheerders, laat agents het CRM lezen en synchroniseer Stripe. Als je het uitzet, blijven de gegevens bewaard.",
+  "server.settings.experimentalEmail": "E-mail",
+  "server.settings.experimentalEmailDescription":
+    "Toon de e-mailpagina aan alle leden en controleer de mailboxen op nieuwe mail. Als je het uitzet, blijven de accounts bewaard.",
   "server.settings.agentDefaultsTitle": "Standaarden voor agents",
   "server.settings.threadsCard": "Threads en tijdzone",
   "server.settings.creditsCard": "Credits",
@@ -429,9 +435,11 @@ export const messages = {
   "server.settings.signalHomeNoAnswer": "Geen antwoord",
   "server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "server.settings.signalHomePlaceSanJose": "San Jose",
+  "server.settings.signalHomePlaceSanJose1": "San Jose 1",
+  "server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "server.settings.signalHomePlaceSydney": "Sydney",
   "server.settings.signalHomePlaceSingapore": "Singapore",
+  "server.settings.signalHomePlaceTokyo": "Tokio",
   "server.settings.voiceModel.section": "Spraakherkenning",
   "server.settings.voiceModel.description":
     "Agents op deze server gebruiken dit model om het geluid van video’s zonder ondertiteling uit te schrijven.",
@@ -742,6 +750,9 @@ export const messages = {
   "server.update.autoInstallTitle": "Installeer updates automatisch",
   "server.update.autoInstallDescription":
     "{name} start opnieuw met een gedownloade update wanneer de agents ervan inactief zijn. Leden worden kort losgekoppeld en verbinden automatisch opnieuw.",
+  "server.update.earlyAccessTitle": "Vroege toegang",
+  "server.update.earlyAccessDescription": "{name} krijgt elke release tijdens de uitrol, vóór de meeste servers.",
+  "server.update.earlyAccessUnstable": "Mogelijk instabiel",
   "server.update.waitingFor": "Wacht op {reasons}.",
   "server.update.disabledTitle": "Updates op afstand staan uit",
   "server.update.disabledDescription":
@@ -806,6 +817,7 @@ export const messages = {
   "server.update.reason.browserControl": "browserbesturing door een agent",
   "server.update.reason.updateOperation": "een andere updatestap",
   "server.update.reason.initialization": "het starten van OpenBot",
+  "server.update.reason.openQuestion": "een antwoord op de vraag van een agent",
   "server.update.reason.other": "ander werk",
   "server.restartNotice.waitingTitle": "{name} herstart om een update te installeren",
   "server.restartNotice.waitingVersionTitle": "{name} herstart om OpenBot {version} te installeren",

@@ -3,7 +3,7 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import Check from "lucide-react-native/icons/check";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
@@ -21,10 +21,13 @@ import { queryKeys } from "@/features/workspace/model/query-keys";
 import { serverStatusLabel, showsOnline } from "@/features/workspace/model/server-status";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
 import { BlurReveal } from "@/shared/components/blur-reveal";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetCloseAction } from "@/shared/components/sheet-close-action";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { backOrConnected } from "@/shared/lib/back-or-connected";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { type MobileText, useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { AgentTemplateNotFoundError, loadAgentTemplate } from "../api/agent-templates";
@@ -63,7 +66,7 @@ function AgentTemplateInstall({ request }: { request?: string }) {
   const serverId = eligible.some((server) => server.id === selectedServerId) ? selectedServerId : null;
   const [installing, setInstalling] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<SaveFailure | null>(null);
   const lock = useRef(false);
   usePreventRemove(installing && !finished, () => {});
   useEffect(() => {
@@ -91,7 +94,7 @@ function AgentTemplateInstall({ request }: { request?: string }) {
       setFinished(true);
       setInstalling(false);
     } catch (cause) {
-      setError(errorMessage(cause, t("mobile.link.template.install.failed")));
+      setError({ message: errorMessage(cause, t("mobile.link.template.install.failed")), cause });
       lock.current = false;
       setInstalling(false);
     }
@@ -128,15 +131,13 @@ function AgentTemplateInstall({ request }: { request?: string }) {
           description={t("mobile.link.template.notFound.description")}
         />
       ) : template.isError ? (
-        <View className="gap-3">
-          <TemplateMessage
-            title={t("mobile.link.template.error.title")}
-            description={errorMessage(template.error, t("mobile.link.template.error.loadFailed"))}
-          />
-          <Button variant="secondary" onPress={() => void template.refetch()}>
-            <Button.Label>{t("common.retry")}</Button.Label>
-          </Button>
-        </View>
+        <LoadFailedView
+          title={t("mobile.link.template.error.title")}
+          message={errorMessage(template.error, t("mobile.link.template.error.loadFailed"))}
+          error={template.error}
+          onRetry={() => void template.refetch()}
+          retrying={template.isFetching}
+        />
       ) : null}
       {detail ? (
         <View className="gap-6">
@@ -157,11 +158,7 @@ function AgentTemplateInstall({ request }: { request?: string }) {
           {(label) => <TemplateLoading label={label} />}
         </BlurReveal>
       </View>
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" align="center" className="text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError failure={error} align="center" />
     </SheetScrollView>
   );
 }
@@ -294,7 +291,7 @@ function EmbeddedSkill({ name, markdown }: { name: string; markdown: string }) {
             {t("mobile.link.template.skill.local")}
           </Typography.Paragraph>
         </View>
-        <Chevron size={18} color={muted} strokeWidth={1.5} style={open ? undefined : MIRROR_IN_RTL} />
+        <Chevron size={18} color={muted} style={open ? undefined : MIRROR_IN_RTL} />
       </Pressable>
       {open ? (
         <Typography.Paragraph type="body-xs" className="px-4 pb-3 font-mono text-grouped-secondary">
@@ -373,7 +370,7 @@ function ServerChoices({
                   </Typography.Paragraph>
                 ) : null}
               </View>
-              {server.id === selectedId ? <Check size={18} color={foreground} strokeWidth={2} /> : null}
+              {server.id === selectedId ? <Check size={18} color={foreground} /> : null}
             </Pressable>
           );
         })

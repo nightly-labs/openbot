@@ -11,6 +11,9 @@ MANIFEST=$KEYRING_HOME/move-manifest
 IMPORT_STATE=/var/lib/openbot-move-import
 OFFER=/etc/openbot-pool
 OFFER_INSTALL=/usr/local/lib/openbot-pool
+UPDATER=/opt/OpenBot/hosted/openbot-hosted-update
+UPDATER_LOCK=/run/openbot-update.lock
+MACHINE_FAULT_STATUS=3
 DATABASE=$USER_HOME/.config/OpenBot/openbot.db
 CHECKED=(
   "$DATABASE"
@@ -26,7 +29,6 @@ EXCLUDED=(
   "--exclude=./home/$SERVICE_USER/.Xauthority*"
   "--exclude=./home/$SERVICE_USER/.npm/_cacache"
   "--exclude=./home/$SERVICE_USER/.npm/_npx"
-  "--exclude=./home/$SERVICE_USER/.cache"
 )
 BROWSER_HOMES=".config/chromium .config/google-chrome .config/BraveSoftware/Brave-Browser"
 BROWSER_CACHES=("Cache" "Code Cache" "GPUCache" "GrShaderCache" "ShaderCache" "DawnCache" "DawnGraphiteCache"
@@ -80,10 +82,19 @@ IMAGE_FILES=" ff8ca7fbf619841dedc57f117602b8fc860e69f041ec120a4e8deffa45590919 "
 HERMES_IMAGE_HOME="tools installs cache"
 MOVED_BIN=$KEYRING_HOME/move-bin
 MOVED_CRONTAB=$KEYRING_HOME/move-crontab
+MOVE_REPORT=/var/lib/openbot-move-report
+STOPPED_PROGRAMS=/run/openbot-move-stopped-programs
+STOP_SECONDS=30
+SAFE_NAME='^\.?[A-Za-z0-9_@+][A-Za-z0-9._@+-]*$'
 
 fail() {
   echo "$*" >&2
   exit 1
+}
+
+fail_on_machine() {
+  echo "$*" >&2
+  exit "$MACHINE_FAULT_STATUS"
 }
 
 checksums() {
@@ -218,6 +229,152 @@ home_exclusions() {
       echo "--exclude=./${USER_HOME#/}/.local/bin/$name"
     fi
   done
+}
+
+cache_exclusions() {
+  local name
+  [ -d "$USER_HOME/.cache" ] && [ ! -L "$USER_HOME/.cache" ] || return 0
+  echo "--no-wildcards"
+  while IFS= read -r -d '' name; do
+    [[ $name != *$'\n'* ]] || continue
+    case $name in rclone*) continue ;; esac
+    echo "--exclude=./${USER_HOME#/}/.cache/$name"
+  done < <(find "$USER_HOME/.cache" -mindepth 1 -maxdepth 1 -printf '%f\0')
+  echo "--wildcards"
+}
+
+home_mounts() {
+  local target fstype options uid top
+  uid=$(id -u "$SERVICE_USER")
+  findmnt -rn -o TARGET,FSTYPE,OPTIONS | while read -r target fstype options; do
+    target=$(printf '%b' "$target")
+    case $target in
+      "$USER_HOME"/* | "$KEYRING_HOME"/*) ;;
+      /tmp/* | /var/tmp/*)
+        top=${target%/"${target#/*/*/}"}
+        [[ $target == /var/tmp/* ]] && top=${target%/"${target#/*/*/*/}"}
+        [[ ,$options, == *,user_id=$uid,* ]] || [ "$(stat -c %u -- "$top" 2>/dev/null)" = "$uid" ] || continue
+        ;;
+      *) continue ;;
+    esac
+    case $fstype in
+      fuse | fuse.* | nfs | nfs4 | cifs | smb3 | ceph | glusterfs) echo "remote $fstype $target" ;;
+      *) echo "local $fstype $target" ;;
+    esac
+  done
+}
+
+local_mounts() {
+  home_mounts | while read -r kind fstype target; do
+    case $target in /tmp/* | /var/tmp/*) continue ;; esac
+    [ "$kind" = local ] && echo "$target $fstype"
+  done
+  return 0
+}
+
+ancestor_pids() {
+  local pid=$$
+  while [ -n "$pid" ] && [ "$pid" -gt 1 ]; do
+    echo "$pid"
+    pid=$(ps -o ppid= -p "$pid" | tr -d ' ')
+  done
+}
+
+user_programs() {
+  local ancestors pid stat comm
+  ancestors=" $(ancestor_pids | tr '\n' ' ') "
+  ps -u "$(id -u "$SERVICE_USER")" -o pid=,stat=,comm= | while read -r pid stat comm; do
+    case $stat in Z*) continue ;; esac
+    case $comm in systemd | "(sd-pam)") continue ;; esac
+    [[ $ancestors == *" $pid "* ]] || echo "$pid"
+  done
+}
+
+on_boat() {
+  [ -e /var/lib/ascii-lazy ] || [ -d /opt/ascii ]
+}
+
+stop_programs() {
+  ! on_boat || return 0
+  local pids waited=0 kind fstype target service
+  for service in cron atd; do
+    if systemctl is-active --quiet "$service"; then
+      echo "service=$service" >>"$STOPPED_PROGRAMS"
+      systemctl stop "$service"
+    fi
+  done
+  mapfile -t pids < <(user_programs)
+  if [ "${#pids[@]}" -gt 0 ]; then
+    echo programs >>"$STOPPED_PROGRAMS"
+    echo "Stopping ${#pids[@]} programs of $SERVICE_USER that run outside OpenBot." >&2
+    kill -TERM "${pids[@]}" 2>/dev/null || true
+    while [ -n "$(user_programs)" ] && [ "$waited" -lt "$STOP_SECONDS" ]; do
+      sleep 1
+      waited=$((waited + 1))
+    done
+    mapfile -t pids < <(user_programs)
+    if [ "${#pids[@]}" -gt 0 ]; then
+      echo "${#pids[@]} programs of $SERVICE_USER did not stop in $STOP_SECONDS seconds. They are killed." >&2
+      kill -KILL "${pids[@]}" 2>/dev/null || true
+      sleep 2
+    fi
+    [ -z "$(user_programs)" ] || fail "Programs of $SERVICE_USER still run. OpenBot stays stopped. Nothing was archived."
+  fi
+  while read -r kind fstype target; do
+    [ "$kind" = remote ] || continue
+    echo programs >>"$STOPPED_PROGRAMS"
+    umount --lazy -- "$target" 2>/dev/null || ! mountpoint -q -- "$target" ||
+      fail "The $fstype mount $target was not unmounted. OpenBot stays stopped. Nothing was archived."
+    echo "Unmounted $target ($fstype). Its data is not on this machine." >&2
+  done < <(home_mounts)
+}
+
+tmp_entries() {
+  local uid dir path name
+  uid=$(id -u "$SERVICE_USER")
+  for dir in /tmp /var/tmp; do
+    while IFS= read -r -d '' path; do
+      name=${path##*/}
+      [[ $name =~ $SAFE_NAME ]] || continue
+      case $name in
+        .X* | .ICE-unix | .font-unix | dbus-* | xvfb-run.* | scoped_dir* | .org.chromium.* | openbot-* | .bun-* | \
+          tmux-* | ssh-* | systemd-private-* | pulse-*) continue ;;
+      esac
+      mountpoint -q -- "$path" || echo "$path"
+    done < <(find "$dir" -mindepth 1 -maxdepth 1 -uid "$uid" \( -type f -o -type d -o -type l \) -print0 2>/dev/null)
+  done
+}
+
+run_reboot_jobs() {
+  REBOOT_STARTED=0 REBOOT_FAILED=0
+  command -v crontab >/dev/null && command -v systemd-run >/dev/null || return 0
+  local table line name value shell=/bin/sh environment double='^"(.*)"$' single="^'(.*)'$"
+  local assignment='^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=[[:space:]]*(.*)$'
+  local reboot='^[[:space:]]*@reboot[[:space:]]+(.*[^[:space:]])'
+  table=$(crontab -u "$SERVICE_USER" -l 2>/dev/null) || return 0
+  environment=("HOME=$USER_HOME" "LOGNAME=$SERVICE_USER" "USER=$SERVICE_USER" "PATH=/usr/bin:/bin")
+  while IFS= read -r line; do
+    if [[ $line =~ $assignment ]]; then
+      name=${BASH_REMATCH[1]} value=${BASH_REMATCH[2]}
+      if [[ $value =~ $double ]] || [[ $value =~ $single ]]; then value=${BASH_REMATCH[1]}; fi
+      if [ "$name" = SHELL ]; then shell=$value; else environment+=("$name=$value"); fi
+      continue
+    fi
+    [[ $line =~ $reboot ]] || continue
+    if systemd-run --quiet --collect --uid="$(id -u "$SERVICE_USER")" --gid="$(id -g "$SERVICE_USER")" \
+      --property=KillMode=process --working-directory="$USER_HOME" "${environment[@]/#/--setenv=}" \
+      "$shell" -c "${BASH_REMATCH[1]}"; then
+      REBOOT_STARTED=$((REBOOT_STARTED + 1))
+    else
+      REBOOT_FAILED=$((REBOOT_FAILED + 1))
+    fi
+  done <<<"$table"
+}
+
+crontab_sum() {
+  local text
+  text=$(cat)
+  if [ -n "$text" ]; then printf '%s\n' "$text" | sha256sum | cut -d' ' -f1; else echo none; fi
 }
 
 added_commands() {
@@ -379,7 +536,7 @@ withdraw() {
 offer() {
   [ "$#" -eq 1 ] || fail "usage: $0 offer <machine ID> (the token on standard input)"
   local host=$1 source token
-  [[ $host =~ ^leaseweb:[0-9]{1,20}$ ]] || fail "The machine ID is not valid."
+  [[ $host =~ ^(leaseweb|contabo):[0-9]{1,20}$ ]] || fail "The machine ID is not valid."
   source=$(cd "$(dirname "$0")" && pwd)
   [ -f "$source/openbot-pool-wait" ] && [ -f "$source/openbot-pool-wait.service" ] ||
     fail "Run this file from a copy of scripts/hosting."
@@ -469,6 +626,13 @@ packages() {
   added_packages | sed 's/^/apt=/'
   customer_units | sort -u | sed 's/^/unit=/'
   customer_folders | sed 's/^/folder=/'
+  home_mounts | while read -r kind fstype target; do
+    if [ "$kind" = remote ]; then
+      echo "remote=$target $fstype"
+    else
+      case $target in /tmp/* | /var/tmp/*) ;; *) echo "mount=$target $fstype" ;; esac
+    fi
+  done
 }
 
 install_packages() {
@@ -516,6 +680,7 @@ export_data() {
   systemctl stop openbot-pre-stop-restart.timer 2>/dev/null || true
   systemctl stop openbot.service
   if openbot_runs; then fail "OpenBot still runs. Nothing was archived."; fi
+  stop_programs
   [ ! -x /opt/OpenBot/hosted/openbot-hosted-keyring ] || /opt/OpenBot/hosted/openbot-hosted-keyring start ||
     echo "The keyring check did not complete. The archive has the keyring as it is." >&2
   keyring_files_present ||
@@ -532,17 +697,31 @@ export_data() {
     fi
   done < <(added_trees | sort -u)
   for folder in "$@"; do members+=("./${folder#/}"); done
+  local tmp_paths counted=("${members[@]}")
+  tmp_paths=$(tmp_entries)
+  while read -r tree; do
+    [ -n "$tree" ] && members+=("./${tree#/}")
+  done <<<"$tmp_paths"
   commands=$(added_commands "$trees")
   commands+=$'\n'$(package_commands "$trees" "$commands")
   notes+=$(not_moved)
+  notes+=$'\n'$(local_mounts | sed 's/$/: a mount with local data/')
   local excluded=("${EXCLUDED[@]}") option
   while IFS= read -r option; do
     [ -n "$option" ] && excluded+=("$option")
-  done < <(home_exclusions "$trees")
+  done < <(home_exclusions "$trees"; cache_exclusions)
 
-  rm -rf "$MOVED_BIN" "$MOVED_CRONTAB"
+  rm -rf "$MOVED_BIN" "$MOVED_CRONTAB" "$MANIFEST"
   # shellcheck disable=SC2064
   trap "rm -rf '$MANIFEST' '$MOVED_BIN' '$MOVED_CRONTAB'" EXIT
+  while read -r name; do
+    [ -n "$name" ] || continue
+    install -d -m 0700 "$MOVED_BIN"
+    cp --preserve=mode,timestamps --dereference "/usr/local/bin/$name" "$MOVED_BIN/$name"
+  done < <(sed -n 's/^file=//p' <<<"$commands")
+  if [ -s "/var/spool/cron/crontabs/$SERVICE_USER" ]; then
+    crontab -u "$SERVICE_USER" -l >"$MOVED_CRONTAB"
+  fi
   {
     printf 'uid=%s\ngid=%s\nversion=%s\nos=%s\n' "$(id -u "$SERVICE_USER")" "$(id -g "$SERVICE_USER")" "$version" "$(os_version)"
     checksums | sed 's/^/sha256=/'
@@ -552,16 +731,13 @@ export_data() {
     printf '%s\n' "$commands" | sed '/^$/d'
     added_packages | sed 's/^/apt=/'
     printf '%s\n' "$notes" | sed '/^$/d; s/^/skipped=/'
+    sed '/^$/d; s/^/tmp=/' <<<"$tmp_paths"
+    printf 'crontab=%s\n' "$(cat "$MOVED_CRONTAB" 2>/dev/null | crontab_sum)"
   } >"$MANIFEST"
   chmod 0600 "$MANIFEST"
-  while read -r name; do
-    [ -n "$name" ] || continue
-    install -d -m 0700 "$MOVED_BIN"
-    cp --preserve=mode,timestamps --dereference "/usr/local/bin/$name" "$MOVED_BIN/$name"
-  done < <(sed -n 's/^file=//p' <<<"$commands")
-  if [ -s "/var/spool/cron/crontabs/$SERVICE_USER" ]; then
-    crontab -u "$SERVICE_USER" -l >"$MOVED_CRONTAB"
-  fi
+  printf 'members=%s\n' "$(tar --create --file /dev/null --verbose --numeric-owner --acls --xattrs --one-file-system \
+    --anchored --directory / "${excluded[@]}" "./${MANIFEST#/}" "./${USER_HOME#/}" "./${KEYRING_HOME#/}" "${counted[@]}" \
+    2>/dev/null | wc -l)" >>"$MANIFEST"
 
   local created=0
   if [ "$archive" = - ]; then
@@ -797,6 +973,7 @@ report_commands() {
 import_data() {
   [ "$#" -ge 1 ] && [ -f "$1" ] || fail "usage: $0 import <archive> [<folder>...]"
   local archive=$1 folder manifest version installed sums clis groups missing line trees present members group
+  local tmp_paths="" tmp_listed=0 tmp_present=0 extracted
   stop_offer
   is_hosted_install || fail "This machine is not prepared. Run \"$0 prepare\" first."
   openbot_is_off || fail "OpenBot is enabled or runs on this machine. It is not a prepared pool server."
@@ -830,11 +1007,23 @@ import_data() {
   done < <(sed -n 's/^tree=//p' <<<"$manifest")
   members=("./${USER_HOME#/}" "./${KEYRING_HOME#/}")
   group=$(id -gn "$SERVICE_USER")
+  while read -r line; do
+    [ -n "$line" ] || continue
+    tmp_listed=$((tmp_listed + 1))
+    [[ $line =~ ^/(var/)?tmp/[^/]+$ ]] && [[ ${line##*/} =~ $SAFE_NAME ]] || continue
+    if [ -e "$line" ] || [ -L "$line" ]; then
+      tmp_present=$((tmp_present + 1))
+      continue
+    fi
+    tmp_paths+="$line"$'\n'
+    members+=("./${line#/}")
+  done < <(sed -n 's/^tmp=//p' <<<"$manifest")
 
   {
     echo importing
     printf '%s' "$trees" | sed 's/^/tree=/'
     for folder in "$@"; do echo "folder=$folder"; done
+    printf '%s' "$tmp_paths" | sed 's/^/tmp=/'
   } >"$IMPORT_STATE"
   while read -r line; do
     [ -n "$line" ] || continue
@@ -847,8 +1036,9 @@ import_data() {
     install -d -o "$SERVICE_USER" -g "$group" -m 0755 "$folder"
     members+=("./${folder#/}")
   done
-  runuser -u "$SERVICE_USER" -- tar --extract --file - --no-same-owner --same-permissions --acls --xattrs \
-    --xattrs-include='user.*' --directory / "${members[@]}" <"$archive" ||
+  extracted=$(runuser -u "$SERVICE_USER" -- tar --extract --verbose --file - --no-same-owner --same-permissions --acls \
+    --xattrs --xattrs-include='user.*' --directory / "${members[@]}" <"$archive" |
+    awk '!/^\.\/(var\/)?tmp\// { count++ } END { print count + 0 }') ||
     fail "The archive was not restored. Run \"$0 discard $(hostname)\", then run the import again."
   rm -f "$MANIFEST"
   sha256sum --check --quiet <<<"$sums" ||
@@ -864,6 +1054,12 @@ import_data() {
     printf 'database=%s\n' "$(sha256sum "$DATABASE" | cut -d' ' -f1)"
     printf '%s' "$trees" | sed 's/^/tree=/'
     for folder in "$@"; do echo "folder=$folder"; done
+    printf '%s' "$tmp_paths" | sed 's/^/tmp=/'
+    line=$(sed -n 's/^members=//p' <<<"$manifest" | grep -E '^[0-9]+$' || true)
+    if [ -n "$line" ] && [ -z "$present" ]; then echo "report_members=$line $extracted"; fi
+    echo "report_tmp=$(grep -c . <<<"$tmp_paths" || true) $tmp_listed $tmp_present"
+    line=$(sed -n 's/^crontab=//p' <<<"$manifest" | grep -E '^([0-9a-f]{64}|none)$' || true)
+    if [ -n "$line" ]; then echo "report_crontab=$line"; fi
   } >"$IMPORT_STATE"
   echo "Restored the server of OpenBot $version. This machine has OpenBot $installed, and it does not run."
   echo "Next: when the row of the server names this machine and the sandbox is stopped, run: $0 start"
@@ -910,9 +1106,36 @@ start() {
     fail "This machine has no complete import that waits for its start."
   openbot_is_off || fail "OpenBot is enabled or runs on this machine."
   database_is_unchanged || fail "The database is not the file that the import checked. Do not start OpenBot."
+  local report
+  report=$(sed -n 's/^report_//p' "$IMPORT_STATE")
   rm -f "$IMPORT_STATE"
   systemctl enable --now openbot.service
   echo "OpenBot $(installed_version) is enabled and started. The host is online when its first sign-in ends."
+  run_reboot_jobs
+  if [ "$((REBOOT_STARTED + REBOOT_FAILED))" -gt 0 ]; then
+    echo "Started $REBOOT_STARTED @reboot jobs of the crontab of $SERVICE_USER. $REBOOT_FAILED did not start."
+  fi
+  {
+    echo "finished=$(date +%s)"
+    printf '%s\n' "$report" | sed '/^crontab=/d; /^$/d'
+    printf 'crontab=%s %s\n' "$(sed -n 's/^crontab=//p' <<<"$report")" \
+      "$(crontab -u "$SERVICE_USER" -l 2>/dev/null | crontab_sum)"
+    echo "reboot_jobs=$REBOOT_STARTED $REBOOT_FAILED"
+  } >"$MOVE_REPORT"
+}
+
+resume() {
+  [ "$#" -eq 0 ] || fail "usage: $0 resume"
+  [ -e "$STOPPED_PROGRAMS" ] || return 0
+  local service
+  while read -r service; do
+    systemctl start "$service" || echo "$service did not start again." >&2
+  done < <(sed -n 's/^service=\(cron\|atd\)$/\1/p' "$STOPPED_PROGRAMS" | sort -u)
+  if grep -qx programs "$STOPPED_PROGRAMS"; then
+    run_reboot_jobs
+    echo "Started $REBOOT_STARTED @reboot jobs of the crontab of $SERVICE_USER again. $REBOOT_FAILED did not start."
+  fi
+  rm -f "$STOPPED_PROGRAMS"
 }
 
 discard() {
@@ -935,6 +1158,9 @@ discard() {
   sed -n 's/^folder=//p' "$IMPORT_STATE" | while read -r folder; do
     if [ -n "$folder" ] && movable_folder "$folder"; then rm -rf --one-file-system -- "$folder"; fi
   done
+  sed -n 's/^tmp=//p' "$IMPORT_STATE" | while read -r path; do
+    if [[ $path =~ ^/(var/)?tmp/[^/]+$ ]]; then rm -rf --one-file-system -- "$path"; fi
+  done
   if command -v crontab >/dev/null; then crontab -u "$SERVICE_USER" -r 2>/dev/null || true; fi
   cp -a /etc/skel/. "$USER_HOME/"
   chown -R "$SERVICE_USER:$(id -gn "$SERVICE_USER")" "$USER_HOME"
@@ -942,6 +1168,35 @@ discard() {
   chmod "${mode:-0750}" "$USER_HOME"
   rm -f "$IMPORT_STATE"
   echo "Removed the restored data on $(hostname). The apt packages of the import stay. The machine is prepared again: run the import."
+}
+
+install_staged_release() {
+  local before
+  [ -x "$UPDATER" ] || fail "This machine has no OpenBot updater."
+  before=$(installed_version)
+  if ! "$UPDATER" apply; then
+    systemctl disable --quiet openbot.service || true
+    fail "The staged OpenBot release was not installed."
+  fi
+  systemctl disable --quiet openbot.service
+  openbot_is_off || fail "OpenBot is enabled or runs on this machine after its update."
+  if [ "$(installed_version)" != "$before" ]; then echo "Installed OpenBot $(installed_version) over $before."; fi
+}
+
+install_newest_release() {
+  [ -x "$UPDATER" ] || fail "This machine has no OpenBot updater. Nothing was restored."
+  "$UPDATER" stage || echo "The newest OpenBot release was not staged. The restore uses OpenBot $(installed_version)." >&2
+  install_staged_release
+}
+
+update() {
+  [ "$#" -eq 0 ] || fail "usage: $0 update"
+  is_hosted_install || fail "This machine is not prepared. Run \"$0 prepare\" first."
+  openbot_is_off || fail "OpenBot is enabled or runs on this machine. It is not a free pool machine."
+  [ ! -e "$USER_HOME/.config/OpenBot" ] && [ ! -e "$KEYRING_HOME/keyrings" ] && [ ! -e "$KEYRING_BACKUP" ] &&
+    [ ! -e "$IMPORT_STATE" ] || fail "This machine has the data of a server. Do not update it here."
+  flock -n "$UPDATER_LOCK" true || fail "The OpenBot updater runs. Try again later."
+  install_staged_release
 }
 
 restore() {
@@ -952,9 +1207,10 @@ restore() {
   IFS= read -r url || true
   [[ $identity =~ ^AGE-SECRET-KEY-1[0-9A-Z]{58}$ ]] || fail "Standard input has no age key."
   [[ $url =~ ^https://[A-Za-z0-9.-]+/[^[:space:]]+$ ]] || fail "Standard input has no archive URL."
-  command -v age >/dev/null || fail "This machine has no age. Run leaseweb-bootstrap.sh again."
-  is_hosted_install || fail "This machine is not prepared. Run \"$0 prepare\" first."
-  openbot_is_off || fail "OpenBot is enabled or runs on this machine. It is not a prepared pool server."
+  command -v age >/dev/null || fail_on_machine "This machine has no age. Run leaseweb-bootstrap.sh again."
+  is_hosted_install || fail_on_machine "This machine is not prepared. Run \"$0 prepare\" first."
+  openbot_is_off || fail_on_machine "OpenBot is enabled or runs on this machine. It is not a prepared pool server."
+  (install_newest_release) || exit "$MACHINE_FAULT_STATUS"
   dir=$(mktemp -d /var/tmp/openbot-restore.XXXXXX)
   key=$(mktemp /run/openbot-restore-key.XXXXXX)
   trap "rm -rf '$dir' '$key'" EXIT
@@ -977,6 +1233,7 @@ shift || true
 case $command in
   prepare) prepare "$@" ;;
   upgrade) upgrade "$@" ;;
+  update) update "$@" ;;
   offer) offer "$@" ;;
   withdraw) withdraw "$@" ;;
   packages) packages "$@" ;;
@@ -985,6 +1242,7 @@ case $command in
   import) import_data "$@" ;;
   restore) restore "$@" ;;
   start) start "$@" ;;
+  resume) resume "$@" ;;
   discard) discard "$@" ;;
-  *) fail "usage: $0 prepare|upgrade|offer|withdraw|packages|install-packages|export|import|restore|start|discard (the top of this file has the arguments)" ;;
+  *) fail "usage: $0 prepare|upgrade|update|offer|withdraw|packages|install-packages|export|import|restore|start|resume|discard (the top of this file has the arguments)" ;;
 esac

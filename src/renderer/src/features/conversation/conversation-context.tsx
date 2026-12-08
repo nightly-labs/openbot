@@ -74,6 +74,8 @@ const REMOTE_LATEST_PAGE_SIZE = 24;
 const INACTIVE_SNAPSHOT_TAIL = LATEST_PAGE_SIZE * 4;
 const RUNTIME_REPLY_READ_ATTEMPTS = 2;
 
+type MissingMessageReads = Map<string, { messageId: string; attempts: number; reading: boolean }>;
+
 function trimToLatestPage(conversation: ConversationState): void {
   if (conversation.messages.length <= LATEST_PAGE_SIZE) return;
   const kept = conversation.messages.slice(-LATEST_PAGE_SIZE);
@@ -211,7 +213,8 @@ const Conversation = createSimpleContext({
     const conversationReadOperations = new Map<string, Promise<void>>();
     const heldUnreadAgentChats = new Set<string>();
 
-    const runtimeReplyReads = new Map<string, { messageId: string; attempts: number; reading: boolean }>();
+    const runtimeReplyReads: MissingMessageReads = new Map();
+    const sentMessageReads: MissingMessageReads = new Map();
     let runtimeRepliesToCheck: AgentRuntimeSnapshot["latestMessages"] = [];
     let cancelConversationFrame: (() => void) | undefined;
     let cancelRuntimeReplyFrame: (() => void) | undefined;
@@ -428,6 +431,7 @@ const Conversation = createSimpleContext({
       prefetchedConversationPages.delete(agentId);
       agentChatsRetriedOnOpen.delete(agentId);
       runtimeReplyReads.delete(agentId);
+      sentMessageReads.delete(agentId);
     }
 
     function applyRuntimeMessages(messages: AgentRuntimeSnapshot["latestMessages"]): void {
@@ -440,26 +444,41 @@ const Conversation = createSimpleContext({
       applyPendingConversations();
       const replies = runtimeRepliesToCheck;
       runtimeRepliesToCheck = [];
-      for (const reply of replies) {
-        const conversation = conversations[reply.agentId];
-        if (conversation?.loaded !== true || conversation.windowMode === "around") continue;
-        if (conversation.messages.some((message) => message.id === reply.id)) continue;
-        const tried = runtimeReplyReads.get(reply.agentId);
-        const attempts = tried?.messageId === reply.id ? tried.attempts : 0;
-        if ((tried?.messageId === reply.id && tried.reading) || attempts >= RUNTIME_REPLY_READ_ATTEMPTS) continue;
-        readRuntimeReply(reply.agentId, reply.id, attempts);
-      }
+      for (const reply of replies) readMissingMessages(reply.agentId, [reply.id], runtimeReplyReads);
     }
 
-    function readRuntimeReply(agentId: string, messageId: string, attempts: number): void {
+    function readMissingSentMessages(agentId: string, messageIds: readonly string[]): void {
+      readMissingMessages(agentId, messageIds, sentMessageReads);
+    }
+
+    function readMissingMessages(agentId: string, messageIds: readonly string[], reads: MissingMessageReads): void {
+      const conversation = conversations[agentId];
+      if (conversation?.loaded !== true || conversation.windowMode === "around") return;
+      const loadedIds = new Set(conversation.messages.map((message) => message.id));
+      const missing = messageIds.filter((messageId) => !loadedIds.has(messageId));
+      if (missing.length === 0) return;
+      const key = missing.join("\n");
+      const tried = reads.get(agentId);
+      const attempts = tried?.messageId === key ? tried.attempts : 0;
+      if (tried?.reading || attempts >= RUNTIME_REPLY_READ_ATTEMPTS) return;
+      readLatestPageFor(agentId, missing, attempts, reads);
+    }
+
+    function readLatestPageFor(
+      agentId: string,
+      messageIds: readonly string[],
+      attempts: number,
+      reads: MissingMessageReads,
+    ): void {
+      const messageId = messageIds.join("\n");
       const server = activeServer();
       if (server?.kind === "remote" && server.state !== "online") return;
       const serverId = activeServerId();
       const request = conversationPageRequests.get(agentId) ?? 0;
-      runtimeReplyReads.set(agentId, { messageId, attempts, reading: true });
+      reads.set(agentId, { messageId, attempts, reading: true });
       const finish = (failed: boolean) => {
-        if (runtimeReplyReads.get(agentId)?.messageId !== messageId) return;
-        runtimeReplyReads.set(agentId, { messageId, attempts: failed ? attempts + 1 : attempts, reading: false });
+        if (reads.get(agentId)?.messageId !== messageId) return;
+        reads.set(agentId, { messageId, attempts: failed ? attempts + 1 : attempts, reading: false });
       };
       void conversationPort()
         .agent.readConversationPage(
@@ -472,7 +491,7 @@ const Conversation = createSimpleContext({
             return;
           }
           const applied =
-            page.messages.some((message) => message.id === messageId) &&
+            page.messages.some((message) => messageIds.includes(message.id)) &&
             applyConversationPage(page, "latest", "latest");
           if (applied && agentId !== activeAgentId()) pruneInactiveAgentHistory(agentId);
           finish(!applied);
@@ -680,7 +699,12 @@ const Conversation = createSimpleContext({
           joined.messageId === event.messageId &&
           event.revision > joined.revision
         ) {
-          joined = { ...joined, revision: event.revision, delta: joined.delta + event.delta };
+          joined = {
+            ...joined,
+            revision: event.revision,
+            delta: joined.delta + event.delta,
+            ...(event.itemType === undefined ? {} : { itemType: event.itemType }),
+          };
           continue;
         }
         if (joined) applyDeltaNow(joined);
@@ -718,18 +742,69 @@ const Conversation = createSimpleContext({
         rawAgentMessageBodies.set(messageKey, rawBody);
         const cleanedBody = cleanAgentMessageText(rawBody);
         rendererPerfCount("conversation.cleanTextChars", rawBody.length);
+        const foldCommentary = (baseMessages: typeof messages, replaceMessages: boolean) => {
+          const turnThinking = baseMessages.findLast(
+            (candidate) => candidate.kind === "thinking" && candidate.turnId === event.turnId,
+          );
+          if (turnThinking) {
+            const existingItems = turnThinking.items ?? [];
+            updateStored(turnThinking, {
+              ...turnThinking,
+              streaming: true,
+              items: [...existingItems, cleanedBody],
+              itemIds: [...(turnThinking.itemIds ?? []), event.messageId],
+              itemCreatedAt: [...(turnThinking.itemCreatedAt ?? []), event.createdAt],
+              itemStreaming: [...existingItems.map((_, index) => turnThinking.itemStreaming?.[index] ?? false), true],
+            });
+            if (replaceMessages) conversation.messages = baseMessages;
+          } else {
+            const thinkingMessage = createStoredMessage({
+              id: `thinking:${event.turnId}`,
+              turnId: event.turnId,
+              author: "agent",
+              body: "",
+              time: formatMessageTime(event.createdAt),
+              createdAt: event.createdAt,
+              streaming: true,
+              itemType: "commentary",
+              kind: "thinking",
+              items: [cleanedBody],
+              itemIds: [event.messageId],
+              itemCreatedAt: [event.createdAt],
+              itemStreaming: [true],
+              animate,
+            });
+            conversation.messages = [...baseMessages, thinkingMessage];
+          }
+          if (event.agentId !== activeAgentId()) trimToLatestPage(conversation);
+        };
         if (existing) {
+          if (event.itemType === "commentary") {
+            foldCommentary(
+              messages.filter((message) => message !== existing),
+              true,
+            );
+            return;
+          }
           updateStored(existing, {
             ...existing,
             body: cleanedBody,
             streaming: true,
+            ...(event.itemType !== undefined && existing.itemType === undefined ? { itemType: event.itemType } : {}),
           });
           return;
         }
         if (thinking && thinkingItemIndex >= 0) {
           const items = [...(thinking.items ?? [])];
           items[thinkingItemIndex] = cleanedBody;
-          updateStored(thinking, { ...thinking, items, streaming: true });
+          const itemStreaming = items.map((_, index) =>
+            index === thinkingItemIndex ? true : (thinking.itemStreaming?.[index] ?? false),
+          );
+          updateStored(thinking, { ...thinking, items, itemStreaming, streaming: true });
+          return;
+        }
+        if (event.itemType === "commentary") {
+          foldCommentary(messages, false);
           return;
         }
         const message = createStoredMessage({
@@ -740,6 +815,7 @@ const Conversation = createSimpleContext({
           time: formatMessageTime(event.createdAt),
           createdAt: event.createdAt,
           streaming: true,
+          ...(event.itemType === undefined ? {} : { itemType: event.itemType }),
           animate,
           kind: "text",
         });
@@ -1456,6 +1532,7 @@ const Conversation = createSimpleContext({
       initializeConversation,
       removeConversation,
       applyRuntimeMessages,
+      readMissingSentMessages,
       requestConversationRead,
       clearRecentReplies,
       applyConversationReads,

@@ -4,6 +4,8 @@ import { Typography } from "heroui-native";
 import Check from "lucide-react-native/icons/check";
 import { useState } from "react";
 import { useCSSVariable } from "uniwind";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import {
   SIGNAL_LATENCY_TEXT_CLASS,
   signalHomePlaceKey,
@@ -16,7 +18,9 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@/features/settings/components/settings-content";
+import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 export function ServerSignalHomeScreen() {
@@ -25,19 +29,26 @@ export function ServerSignalHomeScreen() {
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const { available, query, save } = useServerSignalHome(serverId);
   const [pending, setPending] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const [changed, setChanged] = useState(false);
   const settings = query.data;
-  if (!available || !settings)
+  if (!available)
+    return (
+      <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageServerSignalHome(serverId)} />
+    );
+  if (!settings)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!available
-            ? t("mobile.server.settings.signalHomeUnavailable")
-            : query.isError
-              ? errorMessage(query.error, t("mobile.server.settings.signalHomeLoadFailed"))
-              : t("mobile.server.settings.signalHomeLoading")}
-        </SettingsNote>
+        {query.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.settings.signalHomeLoadFailed")}
+            error={query.error}
+            retrying={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
+        ) : (
+          <SettingsNote>{t("mobile.server.settings.signalHomeLoading")}</SettingsNote>
+        )}
       </SettingsContent>
     );
 
@@ -63,15 +74,14 @@ export function ServerSignalHomeScreen() {
     if (pending !== null || query.isPlaceholderData || home === settings?.preferred) return;
     void haptics.selection();
     setPending(home ?? "");
-    setError(null);
+    clear();
     save(home)
       .then(() => {
         setChanged(true);
         void haptics.notification("success");
       })
       .catch((cause: unknown) => {
-        void haptics.notification("error");
-        setError(errorMessage(cause, t("mobile.server.settings.signalHomeSaveFailed")));
+        fail(cause, errorMessage(cause, t("mobile.server.settings.signalHomeSaveFailed")));
       })
       .finally(() => setPending(null));
   }
@@ -84,7 +94,7 @@ export function ServerSignalHomeScreen() {
         checked={selected}
         disabled={pending !== null || query.isPlaceholderData}
         disclosure={false}
-        trailing={selected ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+        trailing={selected ? <Check size={18} color={accent} /> : null}
         onPress={() => choose(home)}
       >
         <Typography.Paragraph numberOfLines={1}>{label}</Typography.Paragraph>
@@ -97,11 +107,6 @@ export function ServerSignalHomeScreen() {
 
   return (
     <SettingsContent>
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
       <SettingsSection footer={footer}>
         {row(
           null,
@@ -120,6 +125,7 @@ export function ServerSignalHomeScreen() {
           ),
         )}
       </SettingsSection>
+      <SaveError failure={failure} className="px-4" />
     </SettingsContent>
   );
 }

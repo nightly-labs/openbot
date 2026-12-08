@@ -18,14 +18,9 @@ export const messages = {
   "mobile.auth.scanner.keepCentered": "Tieni il codice QR al centro dell'inquadratura.",
   "mobile.auth.scanner.connectFallback": "OpenBot non è riuscito a connettere questo telefono.",
   "mobile.auth.scanner.cameraFailed": "Impossibile avviare la fotocamera. Riprova.",
-  "mobile.auth.camera.title": "Serve l'accesso alla fotocamera",
   "mobile.auth.camera.pairingReason":
     "OpenBot usa la fotocamera solo per scansionare il codice QR monouso mostrato nell'app desktop.",
   "mobile.auth.camera.invitationReason": "OpenBot usa la fotocamera solo per scansionare il codice QR dell'invito.",
-  "mobile.auth.camera.blocked":
-    "L'accesso alla fotocamera è bloccato. Attivalo per OpenBot nelle impostazioni del dispositivo, poi torna qui per scansionare il codice.",
-  "mobile.auth.camera.allow": "Consenti l'accesso alla fotocamera",
-  "mobile.auth.camera.openSettings": "Apri le impostazioni",
   "mobile.auth.signIn.title": "I tuoi agenti, ovunque.",
   "mobile.auth.signIn.subtitle": "Collegati a OpenBot sul tuo computer.",
   "mobile.auth.signIn.helpTitle": "Dov'è il codice QR?",
@@ -72,6 +67,8 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "Troppi codici errati. Invia un nuovo codice.",
   "mobile.auth.email.error.verifyFailed": "OpenBot non è riuscito a verificare il codice. Riprova.",
   "mobile.auth.error.sessionEnded": "La sessione è terminata. Accedi di nuovo.",
+  "mobile.auth.sessionEnded.title": "Sei disconnesso",
+  "mobile.auth.sessionEnded.signIn": "Accedi",
   "mobile.auth.error.connectionInProgress": "Un'altra connessione è in corso. Aspetta che finisca.",
   "mobile.auth.error.invalidCode": "Questo non è un codice OpenBot Mobile Connect valido.",
   "mobile.auth.error.codeOutdated": "Genera un nuovo codice Mobile Connect in un'app desktop aggiornata.",
@@ -95,4 +92,34 @@ export const messages = {
   "mobile.auth.error.photoConflict": "La tua foto è stata cambiata su un altro dispositivo. Riprova.",
   "mobile.auth.error.profileSaveFailed": "Impossibile salvare il profilo. Controlla la connessione e riprova.",
   "mobile.auth.error.signOutUnconfirmed": "Impossibile confermare l'uscita. Controlla la connessione e riprova.",
+  "mobile.auth.extensionSignIn.sheetTitle": "Accesso dell’estensione",
+  "mobile.auth.extensionSignIn.pendingTitle": "Accedere all’estensione di Chrome?",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "Chrome su {platform} chiede di accedere come {email}. Tocca il numero mostrato dall’estensione.",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "Chrome chiede di accedere come {email}. Tocca il numero mostrato dall’estensione.",
+  "mobile.auth.extensionSignIn.number": "Numero {value}",
+  "mobile.auth.extensionSignIn.deny": "Nega",
+  "mobile.auth.extensionSignIn.snooze": "Sospendi",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "Nascondi le nuove richieste di accesso",
+  "mobile.auth.extensionSignIn.snooze1h": "Per 1 ora",
+  "mobile.auth.extensionSignIn.snooze8h": "Per 8 ore",
+  "mobile.auth.extensionSignIn.snooze24h": "Per 24 ore",
+  "mobile.auth.extensionSignIn.snoozeOff": "Finché non le riattivo",
+  "mobile.auth.extensionSignIn.snoozedTitle": "Richieste di accesso sospese",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "OpenBot ha negato questa richiesta. Le nuove richieste di accesso dell’estensione restano nascoste fino a {time}.",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "OpenBot ha negato questa richiesta. Le nuove richieste di accesso dell’estensione restano nascoste finché non le riattivi in Impostazioni > Profilo.",
+  "mobile.auth.extensionSignIn.undo": "Annulla",
+  "mobile.auth.extensionSignIn.approvedTitle": "Accesso all’estensione eseguito",
+  "mobile.auth.extensionSignIn.approvedBody": "Ora l’estensione usa {email}.",
+  "mobile.auth.extensionSignIn.blockedTitle": "Accesso bloccato",
+  "mobile.auth.extensionSignIn.blockedBody":
+    "Il numero non corrispondeva, quindi nessuno ha eseguito l’accesso. Se non l’hai richiesto, puoi ignorarlo.",
+  "mobile.auth.extensionSignIn.failedTitle": "Impossibile rispondere",
+  "mobile.auth.extensionSignIn.failedBody":
+    "OpenBot non ha raggiunto il servizio account. L’estensione è ancora in attesa.",
+  "mobile.auth.extensionSignIn.expiredTitle": "Richiesta scaduta",
+  "mobile.auth.extensionSignIn.expiredBody": "L’estensione ha smesso di attendere. Ricomincia dall’estensione.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -688,6 +688,23 @@ export const messages = {
   "marketplace.skills.dialog.full": "Limite di skill raggiunto",
   "marketplace.skills.dialog.unread": "Skill non lette",
   "marketplace.skills.local.gone": "Nessun agente ha più questa skill.",
+  "marketplace.skills.library.deleteTitle": "Elimina dalla libreria",
+  "marketplace.skills.library.deleteDescription":
+    "Elimina questa skill dalla libreria delle skill. Anche gli agenti che la hanno la perdono.",
+  "marketplace.skills.library.confirmTitle": 'Eliminare "{name}"?',
+  "marketplace.skills.library.confirmDescription":
+    "La skill viene eliminata dalla libreria delle skill. Non si può annullare.",
+  "marketplace.skills.library.confirm": "Elimina skill",
+  "marketplace.skills.library.removedFrom": { one: "Rimossa da {count} agente", other: "Rimossa da {count} agenti" },
+  "marketplace.skills.library.unused": "Su nessun agente",
+  "marketplace.skills.library.selectAll": "Seleziona tutto",
+  "marketplace.skills.library.deleteCount": { one: "Elimina {count}", other: "Elimina {count}" },
+  "marketplace.skills.library.select": "Seleziona {name}",
+  "marketplace.skills.library.toDelete": "Skill da eliminare",
+  "marketplace.skills.library.confirmManyTitle": { one: "Eliminare {count} skill?", other: "Eliminare {count} skill?" },
+  "marketplace.skills.library.confirmManyDescription":
+    "Nessun agente ha queste skill. Vengono eliminate dalla libreria delle skill. Non si può annullare.",
+  "marketplace.skills.library.confirmMany": { one: "Elimina {count} skill", other: "Elimina {count} skill" },
 
   "marketplace.notice.agentAdded": "{name} aggiunto.",
   "marketplace.notice.agentUpdated": "{name} aggiornato.",

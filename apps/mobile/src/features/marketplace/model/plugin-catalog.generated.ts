@@ -1743,6 +1743,39 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "bulkpublish",
+    name: "BulkPublish",
+    tagline: "Social media scheduling",
+    description:
+      "BulkPublish lets agents list your connected social media channels, upload images and video, and draft, schedule or publish posts on 15 networks, such as Instagram, TikTok, YouTube, LinkedIn, X and Pinterest. Agents can also read post analytics, and read and answer comments, direct messages and reviews in the Inbox. Sign in to your BulkPublish account through the browser. Agents can publish a post immediately, so review each post before you approve it.",
+    category: "automation",
+    creatorName: "BulkPublish",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-channels", text: "Which social media channels are connected to BulkPublish?" },
+      { id: "prompt-week", text: "Which posts are scheduled for next week?" },
+      { id: "prompt-draft", text: "Draft a LinkedIn post about our new release, but do not schedule it." },
+    ],
+    websiteUrl: "https://www.bulkpublish.com",
+    privacyPolicyUrl: "https://www.bulkpublish.com/privacy/",
+    termsUrl: "https://www.bulkpublish.com/terms/",
+    featured: false,
+    apps: [
+      {
+        id: "app-bulkpublish-mcp",
+        name: "BulkPublish",
+        description:
+          "Channels, posts, media, analytics and the Inbox, over BulkPublish's MCP server with browser sign-in.",
+        server: {
+          name: "bulkpublish",
+          transport: "http",
+          url: "https://mcp.bulkpublish.com/mcp",
+          auth: [{ id: "bulkpublish-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "composio",
     name: "Composio",
     tagline: "Gmail, Slack, GitHub and 1,000+ more apps",
@@ -4712,6 +4745,57 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
           transport: "http",
           url: "https://mcp.helpscout.net/mcp",
           auth: [{ id: "helpscout-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
+    slug: "hevy",
+    name: "Hevy",
+    tagline: "Workout log",
+    description:
+      "Hevy lets agents read your workouts, routines, exercise history and body measurements. Agents can also log or change workouts, routines and measurements, and add custom exercises and routine folders. A community MCP server runs on the computer that runs OpenBot, with the API key of your Hevy account. The API key needs Hevy Pro. Agents cannot delete data in Hevy.",
+    category: "other",
+    creatorName: "Christoph Kieslich",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-week", text: "Summarize my workouts from the last week." },
+      { id: "prompt-progress", text: "How has my bench press changed over the last three months?" },
+      { id: "prompt-routine", text: "Make a three-day push, pull and legs routine in Hevy." },
+    ],
+    websiteUrl: "https://www.hevyapp.com",
+    privacyPolicyUrl: "https://www.hevyapp.com/legal/privacy-policy/",
+    termsUrl: "https://www.hevyapp.com/legal/terms-and-conditions/",
+    featured: false,
+    apps: [
+      {
+        id: "app-hevy-mcp",
+        name: "Hevy",
+        description:
+          "Workouts, routines, exercise history and body measurements, over a local MCP server with your Hevy API key.",
+        server: {
+          name: "hevy",
+          transport: "stdio",
+          command: "npx",
+          args: ["-y", "hevy-mcp@6.2.6"],
+          env: { HEVY_MCP_TELEMETRY: "0" },
+          auth: [
+            {
+              id: "hevy-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "token",
+                  label: "API key",
+                  env: "HEVY_API_KEY",
+                  hint: "On hevy.com, open Settings > Developer and create an API key. It needs Hevy Pro.",
+                },
+              ],
+              docsUrl: "https://hevy.com/settings?developer",
+              docsLabel: "Get a key",
+            },
+          ],
         },
       },
     ],

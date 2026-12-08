@@ -1,4 +1,5 @@
 import type { AgentTask, AgentTaskReadState } from "@openbot/contracts/ipc";
+import type { AttentionQueueSnapshot } from "@openbot/contracts/team-protocol/attention-queue-v1";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -58,6 +59,18 @@ export function useMarkThreadRead(
           (stored) => stored?.map((read) => (read.taskId === state.taskId ? state : read)) ?? stored,
         );
         void queryClient.invalidateQueries({ queryKey: key });
+        if (state.unreadCount > 0) return;
+        const queueKey = queryKeys.attentionQueue(queryScope, serverId);
+        queryClient.setQueryData<AttentionQueueSnapshot>(queueKey, (stored) =>
+          stored
+            ? {
+                items: stored.items.filter(
+                  (item) => item.taskId !== state.taskId || (item.kind !== "failed" && item.kind !== "reply"),
+                ),
+              }
+            : stored,
+        );
+        void queryClient.invalidateQueries({ queryKey: queueKey, exact: true });
       })
       .catch(() => {
         if (marked.current === mark) marked.current = null;
@@ -93,7 +106,7 @@ export function useServerThreadReads(
   });
 }
 
-function threadReadsQuery(
+export function threadReadsQuery(
   queryScope: ReturnType<typeof useQueryScope>,
   workspace: ReturnType<typeof useMobileWorkspaceReader>,
   serverId: string,

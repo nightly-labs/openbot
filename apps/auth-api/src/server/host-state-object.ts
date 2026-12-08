@@ -1,24 +1,69 @@
 import { DurableObject } from "cloudflare:workers";
 import { isAccountBookmark } from "@openbot/contracts/account-bookmark";
-import { ACCOUNT_LIVE_PING, ACCOUNT_LIVE_PONG } from "@openbot/contracts/account-live";
+import {
+  ACCOUNT_LIVE_PING,
+  ACCOUNT_LIVE_PONG,
+  decodeHostLiveActivityRequest,
+  encodeHostLiveActivityResult,
+  HOST_LIVE_CREDENTIAL_CLOSE_CODE,
+} from "@openbot/contracts/account-live";
+import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import type { RemoteMemberRole } from "@openbot/contracts/signal-protocol/ticket";
-import { Option, Schema } from "effect";
+import { Effect, Option, Schema, Semaphore } from "effect";
 import { runApiEffect } from "./effect-runtime";
+import { HOST_AUTH_PUSH_TABLE, HostAuthPush, hostAuthPushOn } from "./host-auth-push";
+import { hostCopySinkName } from "./host-copy-sink-shard";
+import { sameHash } from "./host-credential-cache";
 import {
   announceHostPresence,
+  HOST_LIVE_CREDENTIAL_HEADER,
   HOST_LIVE_HOST_HEADER,
   HOST_LIVE_OFFLINE_DELAY_MS,
   HOST_LIVE_SOCKETS_PER_HOST,
+  hostLivePushOn,
 } from "./host-live";
 import {
+  HOST_LIVE_PUSH_CONCURRENCY,
+  HOST_LIVE_PUSH_STATE,
+  HOST_LIVE_PUSH_UNAVAILABLE,
+  HOST_LIVE_PUSH_WAITING_LIMIT,
+  type HostLiveCredentialCheck,
+  type HostLivePushOutcome,
+  relayHostLiveActivity,
+} from "./host-live-push";
+import { hostCopyFresh } from "./host-state";
+import {
   HOST_TRUTH_TABLES,
+  type HostTruthAnswer,
   type HostTruthApplied,
   type HostTruthComparison,
   type HostTruthCopy,
+  type HostTruthEnded,
+  type HostTruthEndInput,
   type HostTruthExpected,
+  type HostTruthMembersAnswer,
+  type HostTruthMembershipAnswer,
+  type HostTruthOutboxRow,
+  type HostTruthPending,
+  type HostTruthSessionAnswer,
   type HostTruthSnapshot,
+  type HostTruthStartAnswer,
+  type HostTruthStarted,
+  type HostTruthStartInput,
   HostTruthTables,
 } from "./host-truth-object";
+import {
+  flushHostTruthOutbox,
+  HOST_TRUTH_OUTBOX_GAP_MS,
+  type HostTruthSource,
+  hostTruthSource,
+  type OutboxFlush,
+  outboxRetriesSpent,
+  outboxRetryAt,
+} from "./host-truth-outbox";
+import { OBJECT_RESTORE_RESTART, type ObjectRestorePoint, objectRestorePoint } from "./object-restore-point";
+import { primaryD1, replicaD1 } from "./observed-d1";
+import { truthAddBackCuts } from "./truth-add-back-cuts";
 import type { WorkerBindings } from "./types";
 
 export interface HostStateCredential {
@@ -84,14 +129,18 @@ export interface HostStateFill {
   bookmark?: HostStateCopy<string>;
 }
 
+export type HostStateInvalidation = "all" | "access";
+
 const HOST_STATE_SESSION_COPY_LIMIT = 256;
+
+const HOST_TRUTH_OUTBOX_ROWS = 1_000;
 
 const CREDENTIAL_KEY = "v1:credential";
 const LISTING_KEY = "v1:listing";
 const BOOKMARK_KEY = "v1:bookmark";
 const SESSION_KEY_PREFIX = "v1:session:";
 
-const TABLES = `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${["host_copy", "host_presence", ...HOST_TRUTH_TABLES].map((name) => `'${name}'`).join(", ")})`;
+const TABLES = `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${["host_copy", "host_presence", HOST_AUTH_PUSH_TABLE, ...HOST_TRUTH_TABLES].map((name) => `'${name}'`).join(", ")})`;
 
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS host_state (slot INTEGER PRIMARY KEY CHECK (slot = 1), generation INTEGER NOT NULL)",
@@ -137,14 +186,28 @@ function storedBookmark(value: string): string | null {
 interface HostLiveSocket {
   connectedAt: number;
   hostId: string;
+  credential?: string;
 }
 
 const decodeHostLiveSocket = Schema.decodeUnknownOption(
-  Schema.Struct({ connectedAt: Schema.Number, hostId: Schema.String }),
+  Schema.Struct({ connectedAt: Schema.Number, hostId: Schema.String, credential: Schema.optionalKey(Schema.String) }),
 );
+
+const HOST_LIVE_CREDENTIAL_RECHECK_MS = 30_000;
+const HOST_CREDENTIAL = "SELECT machine_token_hash FROM remote_hosts WHERE host_id = ? LIMIT 1";
+
+interface CheckedCredential {
+  hash: string;
+  checkedAt: number;
+}
 
 function hostLiveSocket(socket: WebSocket): HostLiveSocket | null {
   return Option.getOrNull(decodeHostLiveSocket(socket.deserializeAttachment()));
+}
+
+function earliest(left: number | null, right: number | null): number | null {
+  if (left === null) return right;
+  return right === null ? left : Math.min(left, right);
 }
 
 function closeSocket(socket: WebSocket, code: number): void {
@@ -165,7 +228,15 @@ export class HostState extends DurableObject<WorkerBindings> {
   #offlineAt: number | null;
   #hostId: string | null = null;
   #announcing: Promise<void> = Promise.resolve();
+  #presenceDueAt: number | null | undefined;
+  #flushFailures = 0;
+  #retryAt: number | null = null;
+  #flushing: Promise<number> | null = null;
+  #checkedCredential: CheckedCredential | null = null;
+  #pushesWaiting = 0;
+  readonly #pushPermits = Semaphore.makeUnsafe(HOST_LIVE_PUSH_CONCURRENCY);
   readonly #truth: HostTruthTables;
+  readonly #authPush: HostAuthPush;
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     super(ctx, env);
@@ -181,6 +252,7 @@ export class HostState extends DurableObject<WorkerBindings> {
     const [presence] = this.#presenceSchema ? ctx.storage.sql.exec<{ offline_at: number }>(OFFLINE_AT).toArray() : [];
     this.#offlineAt = presence?.offline_at ?? null;
     this.#truth = new HostTruthTables(ctx.storage, tables);
+    this.#authPush = new HostAuthPush(ctx.storage.sql, tables);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(ACCOUNT_LIVE_PING, ACCOUNT_LIVE_PONG));
   }
 
@@ -188,18 +260,115 @@ export class HostState extends DurableObject<WorkerBindings> {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response(null, { status: 426 });
     const hostId = request.headers.get(HOST_LIVE_HOST_HEADER);
     if (!hostId) return new Response(null, { status: 400 });
+    const credential = request.headers.get(HOST_LIVE_CREDENTIAL_HEADER);
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ connectedAt: Date.now(), hostId } satisfies HostLiveSocket);
+    server.serializeAttachment({
+      connectedAt: Date.now(),
+      hostId,
+      ...(credential ? { credential } : {}),
+    } satisfies HostLiveSocket);
     this.#hostId = hostId;
+    this.#presenceDueAt = null;
     this.#closeOldestHostSockets();
+    if (credential && hostLivePushOn(this.env)) server.send(HOST_LIVE_PUSH_STATE);
     if (this.#offlineAt !== null) this.#markOnline(hostId);
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  override webSocketMessage(): void {}
+  override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (!hostLivePushOn(this.env)) return;
+    const request = decodeHostLiveActivityRequest(message);
+    if (!request) return;
+    const attached = hostLiveSocket(socket);
+    const credential = attached?.credential;
+    if (!attached || !credential) return;
+    const outcome = await this.#queuedPush(attached.hostId, credential, request.push);
+    try {
+      socket.send(encodeHostLiveActivityResult({ id: request.id, ...outcome }));
+    } catch {}
+    if (outcome.status === 401) this.#closeCredentialSockets((other) => other === credential);
+  }
+
+  closeHostSockets(keepCredential: string | null): number {
+    this.#checkedCredential = null;
+    return this.#closeCredentialSockets(
+      (credential) => keepCredential === null || credential === undefined || !sameHash(credential, keepCredential),
+    );
+  }
+
+  #queuedPush(hostId: string, credential: string, body: DynamicRecord): Promise<HostLivePushOutcome> {
+    if (this.#pushesWaiting >= HOST_LIVE_PUSH_WAITING_LIMIT) return Promise.resolve(HOST_LIVE_PUSH_UNAVAILABLE);
+    this.#pushesWaiting += 1;
+    const relay = relayHostLiveActivity(this.env, hostId, body, this.#credentialCheck(hostId, credential));
+    return runApiEffect(
+      this.#pushPermits.withPermit(relay).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            this.#pushesWaiting -= 1;
+          }),
+        ),
+      ),
+    );
+  }
+
+  #closeCredentialSockets(matches: (credential: string | undefined) => boolean): number {
+    let closed = 0;
+    for (const socket of this.ctx.getWebSockets()) {
+      const attached = hostLiveSocket(socket);
+      if (!attached || !matches(attached.credential)) continue;
+      closeSocket(socket, HOST_LIVE_CREDENTIAL_CLOSE_CODE);
+      closed += 1;
+    }
+    return closed;
+  }
+
+  #credentialCheck(hostId: string, credential: string): Effect.Effect<HostLiveCredentialCheck> {
+    return Effect.suspend(() => {
+      const now = Date.now();
+      const checked = this.#checkedCredential;
+      if (
+        checked &&
+        now >= checked.checkedAt &&
+        now - checked.checkedAt < HOST_LIVE_CREDENTIAL_RECHECK_MS &&
+        sameHash(checked.hash, credential)
+      )
+        return Effect.succeed<HostLiveCredentialCheck>("valid");
+      const copy = this.#schema && !this.#invalidationFailed ? this.read({ credential: true }).credential : null;
+      if (
+        hostCopyFresh(copy, now) &&
+        copy.value.machine_token_hash &&
+        sameHash(copy.value.machine_token_hash, credential)
+      )
+        return Effect.sync(() => this.#credentialChecked(credential, now));
+      return this.#storedCredential(hostId, credential).pipe(
+        Effect.map((stored) => (stored === "valid" ? this.#credentialChecked(credential, now) : stored)),
+      );
+    });
+  }
+
+  #credentialChecked(credential: string, checkedAt: number): HostLiveCredentialCheck {
+    this.#checkedCredential = { hash: credential, checkedAt };
+    return "valid";
+  }
+
+  #storedCredential(hostId: string, credential: string): Effect.Effect<HostLiveCredentialCheck> {
+    const read = (database: D1Database) =>
+      Effect.tryPromise(() =>
+        database.prepare(HOST_CREDENTIAL).bind(hostId).first<{ machine_token_hash: string | null }>(),
+      ).pipe(Effect.map((row) => (row?.machine_token_hash ? sameHash(row.machine_token_hash, credential) : false)));
+    return read(replicaD1(this.env.DB)).pipe(
+      Effect.flatMap((matches) => (matches ? Effect.succeed(true) : read(primaryD1(this.env.DB)))),
+      Effect.map((matches): HostLiveCredentialCheck => (matches ? "valid" : "invalid")),
+      Effect.catch(() =>
+        Effect.sync(() => console.error("Host live credential check failed.")).pipe(
+          Effect.as<HostLiveCredentialCheck>("unknown"),
+        ),
+      ),
+    );
+  }
 
   override async webSocketClose(socket: WebSocket, code: number): Promise<void> {
     closeSocket(socket, code === 1005 || code === 1006 ? 1000 : code);
@@ -212,6 +381,50 @@ export class HostState extends DurableObject<WorkerBindings> {
   }
 
   override async alarm(): Promise<void> {
+    const now = Date.now();
+    const outboxDueAt = this.#outboxDueAt();
+    const outboxDue = outboxDueAt !== null && outboxDueAt <= now;
+    const authPushAt = this.#authPush.dueAt();
+    const authPushDue = authPushAt !== null && authPushAt <= now;
+    const presenceDue = this.#presenceDue(now, outboxDue || authPushDue);
+    if (authPushDue) await this.#authPush.flush(this.env, now, this.authEventFetch());
+    if (outboxDue) await this.#flushOutbox(false);
+    if (presenceDue) await this.#presenceAlarm();
+    await this.#resetAlarm();
+  }
+
+  #presenceAt(): number | null | undefined {
+    if (this.#presenceDueAt !== undefined) return this.#presenceDueAt;
+    return this.#openHostSockets() > 0 || this.#offlineAt !== null ? null : undefined;
+  }
+
+  #presenceDue(now: number, otherDue: boolean): boolean {
+    const presenceAt = this.#presenceAt();
+    if (presenceAt !== undefined) return presenceAt !== null && presenceAt <= now;
+    if (!otherDue) return true;
+    this.#presenceDueAt = now + HOST_LIVE_OFFLINE_DELAY_MS;
+    return false;
+  }
+
+  async #resetAlarm(): Promise<void> {
+    const current = await this.ctx.storage.getAlarm();
+    const due = earliest(this.#outboxDueAt(), this.#authPush.dueAt());
+    const presenceAt = this.#presenceAt();
+    const known = presenceAt === undefined ? HostState.#possiblePresenceAlarm(current) : presenceAt;
+    const next = known === null ? due : due === null ? known : Math.min(due, known);
+    if (next === null) {
+      if (current !== null) await this.ctx.storage.deleteAlarm();
+      return;
+    }
+    if (current !== next) await this.ctx.storage.setAlarm(next);
+  }
+
+  static #possiblePresenceAlarm(current: number | null): number | null {
+    return current !== null && current <= Date.now() + HOST_LIVE_OFFLINE_DELAY_MS ? current : null;
+  }
+
+  async #presenceAlarm(): Promise<void> {
+    this.#presenceDueAt = null;
     if (this.#openHostSockets() > 0 || this.#offlineAt !== null) return;
     const hostId = this.#hostId ?? this.ctx.id.name;
     if (!hostId) return;
@@ -229,7 +442,73 @@ export class HostState extends DurableObject<WorkerBindings> {
     const left = hostLiveSocket(socket);
     if (left) this.#hostId = left.hostId;
     if (this.#openHostSockets(socket) > 0 || this.#offlineAt !== null) return;
-    await this.ctx.storage.setAlarm(Date.now() + HOST_LIVE_OFFLINE_DELAY_MS);
+    this.#presenceDueAt = Date.now() + HOST_LIVE_OFFLINE_DELAY_MS;
+    await this.#resetAlarm();
+  }
+
+  protected authEventFetch(): (input: string | URL | Request, init?: RequestInit) => Promise<Response> {
+    return (input, init) => fetch(input, init);
+  }
+
+  protected truthSource(): HostTruthSource {
+    return hostTruthSource(this.env);
+  }
+
+  protected outboxGapMs(): number {
+    return this.truthSource() === "object" ? HOST_TRUTH_OUTBOX_GAP_MS : 0;
+  }
+
+  #outboxDueAt(): number | null {
+    const pending = this.#truth.pendingSummary();
+    if (pending.oldest_queued_at === null) return null;
+    const due = Math.max(pending.oldest_queued_at, pending.flushed_at ?? 0) + this.outboxGapMs();
+    return this.#retryAt === null ? due : Math.max(due, this.#retryAt);
+  }
+
+  #flushOutbox(force: boolean): Promise<number> {
+    if (this.#flushing) return this.#flushing;
+    const flushing = this.#runFlush(force).finally(() => {
+      this.#flushing = null;
+    });
+    this.#flushing = flushing;
+    return flushing;
+  }
+
+  async #runFlush(force: boolean): Promise<number> {
+    const rows = this.#truth.pending(HOST_TRUTH_OUTBOX_ROWS);
+    if (rows.length === 0) return 0;
+    const startedAt = Date.now();
+    const cuts = truthAddBackCuts(this.env);
+    const flushed =
+      !force && cuts.has("batch")
+        ? await this.#copyThroughSink(rows, startedAt)
+        : await flushHostTruthOutbox(this.env.DB, rows, startedAt, cuts.has("flush"));
+    if (!flushed.copied) {
+      if (!force) {
+        this.#flushFailures = outboxRetriesSpent(this.#flushFailures) ? 1 : this.#flushFailures + 1;
+        this.#retryAt = outboxRetryAt(Date.now(), this.#flushFailures);
+      }
+      console.error("Host truth outbox flush failed.");
+      return 0;
+    }
+    this.#flushFailures = 0;
+    this.#retryAt = null;
+    this.#truth.flushed(rows, startedAt, flushed.bookmark);
+    if (flushed.diverged) this.#truth.markStale(Date.now());
+    return rows.length;
+  }
+
+  async #copyThroughSink(rows: readonly HostTruthOutboxRow[], startedAt: number): Promise<OutboxFlush> {
+    const sinks = this.env.HOST_COPY_SINK;
+    const hostId = rows[0]?.host_id;
+    if (sinks && hostId) {
+      try {
+        return await sinks.get(sinks.idFromName(hostCopySinkName(hostId))).copy(rows);
+      } catch {
+        console.error("Host copy sink call failed.");
+      }
+    }
+    return await flushHostTruthOutbox(this.env.DB, rows, startedAt, true);
   }
 
   #markOnline(hostId: string): void {
@@ -321,13 +600,14 @@ export class HostState extends DurableObject<WorkerBindings> {
     return true;
   }
 
-  invalidate(): number {
+  invalidate(scope: HostStateInvalidation = "all"): number {
     try {
       this.#ensureSchema();
       const sql = this.ctx.storage.sql;
       const generation = this.ctx.storage.transactionSync(() => {
         const [row] = sql.exec<{ generation: number }>(INVALIDATE).toArray();
-        sql.exec("DELETE FROM host_copy");
+        if (scope === "access") sql.exec("DELETE FROM host_copy WHERE key <> ?", LISTING_KEY);
+        else sql.exec("DELETE FROM host_copy");
         return row?.generation ?? this.#generation + 1;
       });
       this.#generation = generation;
@@ -349,5 +629,72 @@ export class HostState extends DurableObject<WorkerBindings> {
 
   truthCopy(): HostTruthCopy {
     return this.#truth.copy();
+  }
+
+  async readTruth(): Promise<HostTruthAnswer> {
+    await this.#drainOnRead();
+    return this.#truth.read();
+  }
+
+  async readTruthSession(sessionId: string, now: number): Promise<HostTruthSessionAnswer> {
+    await this.#drainOnRead();
+    return this.#truth.readSession(sessionId, now);
+  }
+
+  async #drainOnRead(): Promise<void> {
+    if (this.truthSource() === "drain") await this.#resetAlarm();
+  }
+
+  readTruthMembership(userId: string): HostTruthMembershipAnswer {
+    return this.#truth.readMembership(userId);
+  }
+
+  readTruthMembers(): HostTruthMembersAnswer {
+    return this.#truth.readMembers();
+  }
+
+  readTruthStart(userId: string, authSessionHash: string, now: number): HostTruthStartAnswer {
+    return this.#truth.readStart(userId, authSessionHash, now);
+  }
+
+  restorePoint(at: number | null): Promise<ObjectRestorePoint> {
+    return objectRestorePoint(this.ctx.storage, at);
+  }
+
+  restoreTo(bookmark: string): Promise<string> {
+    return this.ctx.storage.onNextSessionRestoreBookmark(bookmark);
+  }
+
+  restart(): void {
+    this.ctx.abort(OBJECT_RESTORE_RESTART);
+  }
+
+  markTruthStale(at: number): void {
+    this.#truth.markStale(at);
+  }
+
+  async startTruthSession(input: HostTruthStartInput): Promise<HostTruthStarted> {
+    const started = this.#truth.start(input);
+    if (started.state === "valid" && started.created) await this.#resetAlarm();
+    return started;
+  }
+
+  async endTruthSession(input: HostTruthEndInput): Promise<HostTruthEnded> {
+    const ended = this.#truth.end(input);
+    if (ended.state !== "ended") return ended;
+    const pushed = hostAuthPushOn(this.env);
+    if (pushed) this.#authPush.queue(input.host_id, input.session_id, input.now);
+    await this.#resetAlarm();
+    return pushed ? { ...ended, pushed } : ended;
+  }
+
+  pendingTruth(): HostTruthPending {
+    return this.#truth.pendingSummary();
+  }
+
+  async flushTruth(): Promise<HostTruthPending> {
+    await this.#flushOutbox(true);
+    await this.#resetAlarm();
+    return this.#truth.pendingSummary();
   }
 }

@@ -4,17 +4,20 @@ import { Button, Typography } from "heroui-native";
 import Server from "lucide-react-native/icons/server";
 import Square from "lucide-react-native/icons/square";
 import { useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
-import { AgentDefaultsAvatar, AgentDefaultsError } from "@/features/settings/components/agent-defaults-parts";
+import { AgentDefaultsAvatar } from "@/features/settings/components/agent-defaults-parts";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 
 const ICON_SIZE = 26;
@@ -37,7 +40,6 @@ export function BackgroundProcessesSection({ serverId, online }: { serverId: str
     queryFn: () => loadBackgroundProcesses(serverId),
   });
   const [stopping, setStopping] = useState<readonly string[]>([]);
-  const [error, setError] = useState<string | null>(null);
 
   if (!available || query.data === null) return null;
 
@@ -59,15 +61,19 @@ export function BackgroundProcessesSection({ serverId, online }: { serverId: str
         : []),
     ].join(" · ");
 
+  function failureDetail(cause: unknown): string | undefined {
+    const fallback = t("mobile.settings.agents.processes.stopFailed");
+    const detail = errorMessage(cause, fallback);
+    return detail === fallback ? undefined : detail;
+  }
+
   async function stop(process: BackgroundProcess): Promise<void> {
     setStopping((current) => [...current, process.id]);
-    setError(null);
     try {
       await stopBackgroundProcess(process.id, serverId);
       void haptics.notification("success");
     } catch (cause) {
-      void haptics.notification("error");
-      setError(errorMessage(cause, t("mobile.settings.agents.processes.stopFailed")));
+      showFailureAlert(cause, "settings", t("mobile.settings.agents.processes.stopFailed"), failureDetail(cause));
     } finally {
       setStopping((current) => current.filter((id) => id !== process.id));
       void queryClient.invalidateQueries({ queryKey, exact: true });
@@ -75,7 +81,7 @@ export function BackgroundProcessesSection({ serverId, online }: { serverId: str
   }
 
   function confirmStop(process: BackgroundProcess): void {
-    Alert.alert(t("mobile.settings.agents.processes.stopTitle"), process.command, [
+    showConfirmSheet(t("mobile.settings.agents.processes.stopTitle"), process.command, [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("mobile.settings.agents.processes.stop"),
@@ -86,65 +92,70 @@ export function BackgroundProcessesSection({ serverId, online }: { serverId: str
   }
 
   const processes = query.data ?? [];
+  const loadFailed = processes.length === 0 && query.isError;
   const message =
-    processes.length > 0
+    processes.length > 0 || loadFailed
       ? null
-      : query.isError
-        ? errorMessage(query.error, t("mobile.settings.agents.processes.loadFailed"))
-        : !online
-          ? t("mobile.settings.agents.offline")
-          : query.data === undefined
-            ? t("common.loading")
-            : t("mobile.settings.agents.processes.empty");
+      : !online
+        ? t("mobile.settings.agents.offline")
+        : query.data === undefined
+          ? t("common.loading")
+          : t("mobile.settings.agents.processes.empty");
 
   return (
-    <>
-      <SettingsSection
-        title={t("mobile.settings.agents.processes.title")}
-        footer={t("mobile.settings.agents.processes.description")}
-      >
-        {message ? (
-          <SettingsRow disclosure={false}>
-            <Typography.Paragraph className="text-grouped-secondary">{message}</Typography.Paragraph>
+    <SettingsSection
+      title={t("mobile.settings.agents.processes.title")}
+      footer={t("mobile.settings.agents.processes.description")}
+    >
+      {loadFailed ? (
+        <View className="px-4 py-2">
+          <RetryLine
+            message={errorMessage(query.error, t("mobile.settings.agents.processes.loadFailed"))}
+            retrying={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
+        </View>
+      ) : null}
+      {message ? (
+        <SettingsRow disclosure={false}>
+          <Typography.Paragraph className="text-grouped-secondary">{message}</Typography.Paragraph>
+        </SettingsRow>
+      ) : null}
+      {processes.map((process) => {
+        const agent = agentOf(process);
+        return (
+          <SettingsRow
+            key={process.id}
+            disclosure={false}
+            supportingText={details(process)}
+            leading={
+              agent ? (
+                <AgentDefaultsAvatar agent={agent} />
+              ) : (
+                <View style={{ width: ICON_SIZE, alignItems: "center" }}>
+                  <Server size={20} color={muted} />
+                </View>
+              )
+            }
+            trailing={
+              <Button
+                isIconOnly
+                size="sm"
+                variant="ghost"
+                isDisabled={!online || stopping.includes(process.id)}
+                accessibilityLabel={t("mobile.settings.agents.processes.stopLabel", { pid: String(process.pid) })}
+                onPress={() => confirmStop(process)}
+              >
+                <Square color={muted} fill={muted} size={14} />
+              </Button>
+            }
+          >
+            <Typography.Paragraph type="body-sm" numberOfLines={2}>
+              {process.command}
+            </Typography.Paragraph>
           </SettingsRow>
-        ) : null}
-        {processes.map((process) => {
-          const agent = agentOf(process);
-          return (
-            <SettingsRow
-              key={process.id}
-              disclosure={false}
-              supportingText={details(process)}
-              leading={
-                agent ? (
-                  <AgentDefaultsAvatar agent={agent} />
-                ) : (
-                  <View style={{ width: ICON_SIZE, alignItems: "center" }}>
-                    <Server size={20} color={muted} strokeWidth={1.5} />
-                  </View>
-                )
-              }
-              trailing={
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="ghost"
-                  isDisabled={!online || stopping.includes(process.id)}
-                  accessibilityLabel={t("mobile.settings.agents.processes.stopLabel", { pid: String(process.pid) })}
-                  onPress={() => confirmStop(process)}
-                >
-                  <Square color={muted} fill={muted} size={14} strokeWidth={1.75} />
-                </Button>
-              }
-            >
-              <Typography.Paragraph type="body-sm" numberOfLines={2}>
-                {process.command}
-              </Typography.Paragraph>
-            </SettingsRow>
-          );
-        })}
-      </SettingsSection>
-      <AgentDefaultsError error={error} />
-    </>
+        );
+      })}
+    </SettingsSection>
   );
 }

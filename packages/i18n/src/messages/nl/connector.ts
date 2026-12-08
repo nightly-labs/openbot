@@ -460,6 +460,8 @@ export const messages = {
   "connector.whatsapp.senderAccess": "Toegang voor {name}",
   "connector.whatsapp.senderReplies": "Kan taken geven",
   "connector.whatsapp.senderReadOnly": "Alleen lezen",
+  "connector.whatsapp.senderMentions": "Alleen vermeldingen",
+  "connector.whatsapp.senderEveryMessage": "Elk bericht",
   "connector.whatsapp.addContact": "Contact toevoegen",
   "connector.whatsapp.addGroup": "Groep toevoegen",
   "connector.whatsapp.contactTitle": "Voeg een contact toe",

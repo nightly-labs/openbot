@@ -77,6 +77,7 @@ async function startProbe(input: { out: string; name: string; vars: Record<strin
       main: PROBE_WORKER,
       compatibility_date: "2026-08-18",
       compatibility_flags: ["nodejs_compat"],
+      define: { "import.meta.env.PROD": "false", "import.meta.env.DEV": "true", "import.meta.env.SSR": "true" },
       d1_databases: [
         {
           binding: "DB",
@@ -705,6 +706,33 @@ try {
       same(licenseOff, licenseRead) &&
       JSON.stringify(limits(licenseBefore)) !== JSON.stringify(limits(licenseRead)),
     { before: limits(licenseBefore), read: limits(licenseRead), off: limits(licenseOff) },
+  );
+
+  const listingReads = (result: ProbeResult) =>
+    result.d1.filter((call) => call.sql.includes("AS key_handovers")).map((call) => call.session);
+  const listerSession = await startSession("read", LISTER, LIST_HOSTS[0] ?? "h-list-0");
+  const listedBeforeEnd = await listHosts("read");
+  const listerEnd = await call("read", { op: "end-session", userId: LISTER, sessionId: listerSession.sessionId });
+  const listedAfterEnd = await listHosts("read");
+  const listedOff = await listHosts("off");
+  const listerOpen = await call("read", {
+    op: "session-open",
+    hostId: listerSession.hostId,
+    sessionId: listerSession.sessionId,
+  });
+  check(
+    "flag read: a session end keeps the listing copy, so the next host list reads no listing from D1, and the ended session is refused",
+    listedBeforeEnd.ok &&
+      listerEnd.ok &&
+      listedAfterEnd.ok &&
+      same(listedOff, listedAfterEnd) &&
+      listingReads(listedAfterEnd).length === 0 &&
+      listerOpen.open === false,
+    {
+      listingReadsBefore: listingReads(listedBeforeEnd),
+      listingReadsAfter: listingReads(listedAfterEnd),
+      endedOpen: listerOpen.open ?? null,
+    },
   );
 } finally {
   for (const worker of workers) await worker.stop();

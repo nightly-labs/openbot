@@ -62,6 +62,8 @@ const TEST_EVENT_TYPE = "openbot.test";
 
 export interface HostWebhookRelay {
   connected(): boolean;
+  removed(): boolean;
+  connectAgain(): Effect.Effect<void, { readonly cause: unknown }>;
   setEnabled(enabled: boolean): void;
   setAccountActive(active: boolean): void;
   refresh(): void;
@@ -139,7 +141,7 @@ function eventFailure(message: string): HostEventsFailure {
 }
 
 function eventRoutine(owner: EventRoutineOwner, record: OwnedRoutineRecord): EventRoutine {
-  const { ownerId: _ownerId, trigger, ...fields } = record;
+  const { ownerId: _ownerId, checkScript: _checkScript, trigger, ...fields } = record;
   return {
     ...fields,
     owner,
@@ -235,6 +237,7 @@ function runIdOf(run: unknown): string | null {
 
 interface DecodedWebhookBody {
   type: string;
+  alternateType?: string | undefined;
   occurredAt: string | null;
   data: EventJsonValue;
 }
@@ -271,7 +274,8 @@ function decodeStandardWebhookBody(body: Uint8Array): DecodedWebhookBody | null 
     isString(value.timestamp) && ISO_DATE_PREFIX.test(value.timestamp) && !Number.isNaN(Date.parse(value.timestamp))
       ? value.timestamp
       : null;
-  return { type: value.type, occurredAt, data: value };
+  const alternateType = isEventType(value.event_type) ? value.event_type : undefined;
+  return { type: value.type, alternateType, occurredAt, data: value };
 }
 
 export class HostEventsService implements HostEventsApi {
@@ -287,8 +291,18 @@ export class HostEventsService implements HostEventsApi {
   }
 
   getStatus() {
-    return Effect.sync(() => ({ supported: true, connected: this.#options.relay.connected() }));
+    return Effect.sync(() => ({
+      supported: true,
+      connected: this.#options.relay.connected(),
+      ...(this.#options.relay.removed() ? { removed: true } : {}),
+    }));
   }
+
+  readonly connectAgain = Effect.fn("HostEvents.connectAgain")(function* (this: HostEventsService) {
+    yield* this.#options.relay.connectAgain().pipe(Effect.mapError(({ cause }) => new HostEventsFailure({ cause })));
+    if (!(yield* this.syncRoutes({ all: true })))
+      return yield* eventFailure(sourceText("error.backend.webhookRouteUnavailable"));
+  }).bind(this);
 
   readonly listRoutines = Effect.fn("HostEvents.listRoutines")(function* (
     this: HostEventsService,
@@ -629,6 +643,7 @@ export class HostEventsService implements HostEventsApi {
     const event = {
       deliveryId: input.deliveryId,
       eventType: body.type,
+      alternateEventType: body.alternateType,
       data: body.data,
       occurredAt: body.occurredAt ?? receivedAt,
       receivedAt,

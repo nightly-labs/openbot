@@ -6,6 +6,7 @@ import {
   type CreditsHoldAction,
   channelBrowserAgent,
 } from "@openbot/contracts/ipc";
+import { channelLimitWaits } from "@openbot/team-client/channel-limit-waits";
 import type { AgentMessage } from "@openbot/ui/data";
 import { unloadedHistory } from "@openbot/ui/features/conversation/ChatScrollRail";
 import type { MediaApprovalControls } from "@openbot/ui/features/conversation/MediaApprovalCard";
@@ -25,6 +26,7 @@ import {
   ChannelAboveComposer,
   ChannelEmptyState,
   ChannelHeaderTitle,
+  ChannelMessageWaits,
   type ChannelRoutineHost,
   ChannelSettingsPane,
 } from "./ChannelConversationParts";
@@ -37,6 +39,7 @@ import {
   channelWorkers,
   channelWorkingTurns,
   firstUnreadChannelMessageId,
+  laterSentChannelMessageId,
   liveChannelPrompt,
   sentChannelMessageId,
   waitingChannelPrompt,
@@ -52,6 +55,8 @@ export interface ChannelConversationEnvironment {
   takeovers: () => readonly BrowserTakeoverRequest[];
   prompts: () => readonly Extract<AgentEvent, { type: "prompt" }>[];
   pausedAgentIds: () => ReadonlySet<string>;
+  usageLimits?: () => Readonly<Record<string, number | null>>;
+  usageLimitCardAgentId?: () => string | undefined;
 }
 
 export function createChannelConversation(env: ChannelConversationEnvironment) {
@@ -86,6 +91,14 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
   };
 
   const entries = createMemo(() => page()?.messages.filter(channelMessageHasContent) ?? []);
+  const limitWaits = createMemo(() => {
+    const current = page();
+    if (!current) return [];
+    const cardAgentId = env.usageLimitCardAgentId?.();
+    return channelLimitWaits(current, new Map(Object.entries(env.usageLimits?.() ?? {}))).filter(
+      (wait) => wait.agentId !== cardAgentId,
+    );
+  });
 
   let rowsById = new Map<string, AgentMessage>();
   let drawn = false;
@@ -184,7 +197,8 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
   ): Promise<SendMessageResult> {
     if (!env.connectionReady()) return { error: t("error.kind.network") };
     if (readOnly()) return { error: t("error.backend.channelArchived") };
-    const sequenceBefore = page()?.throughSequence ?? 0;
+    const baseline = page()?.throughSequence ?? null;
+    const sequenceBefore = baseline ?? 0;
     const mention = leadingAddress(body).mentions[0];
     try {
       const after = await channels.send({
@@ -196,7 +210,11 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
         replyToMessageId,
         attachmentDraftIds,
       });
-      const messageId = sentChannelMessageId(after, sequenceBefore, body, env.isOwnSender);
+      const messageId =
+        sentChannelMessageId(after, sequenceBefore, body, env.isOwnSender) ??
+        (await channels.laterSentMessage(channelId, (page) =>
+          laterSentChannelMessageId(page, baseline, body, env.isOwnSender),
+        ));
       return messageId ? { messageId } : { unconfirmed: true };
     } catch (error) {
       const details = errorDetails(error, t("chat.errorStatus.send"));
@@ -293,7 +311,15 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
         onClose={props.onClose}
       />
     ),
-    AboveComposer: () => <ChannelAboveComposer channelId={channelId} />,
+    AboveComposer: () => <ChannelAboveComposer channelId={channelId} limitWaits={limitWaits} />,
+    MessageStatus: (props) => (
+      <ChannelMessageWaits
+        channelId={channelId}
+        messageId={props.messageId}
+        readOnly={readOnly}
+        limitWaits={limitWaits}
+      />
+    ),
     EmptyState: () => <ChannelEmptyState channelId={channelId} />,
   };
 

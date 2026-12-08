@@ -3,6 +3,11 @@ import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
   "error.voice.downloadFailed": "ดาวน์โหลดโมเดลเสียงไม่สำเร็จ ลองอีกครั้ง",
+  "error.voice.downloadUnreachable":
+    "OpenBot เชื่อมต่อ huggingface.co เพื่อดาวน์โหลดโมเดลเสียงไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตและการตั้งค่าพร็อกซี แล้วลองอีกครั้ง",
+  "error.voice.downloadDiskSpace": "พื้นที่ดิสก์ว่างไม่เพียงพอสำหรับโมเดลเสียง เพิ่มพื้นที่ว่าง แล้วลองอีกครั้ง",
+  "error.voice.downloadDamaged": "ไฟล์โมเดลเสียงที่ดาวน์โหลดเสียหาย ลองอีกครั้ง",
+  "error.voice.downloadUnavailable": "huggingface.co ส่งโมเดลเสียงไม่ได้ในขณะนี้ ลองอีกครั้งภายหลัง",
   "error.voice.downloadStopped": "การดาวน์โหลดโมเดลเสียงถูกหยุดแล้ว",
   "error.voice.removeBusy": "รอให้การถอดเสียงเสร็จก่อน แล้วจึงลบโมเดล",
   "error.voice.removeFailed": "ลบโมเดลเสียงไม่สำเร็จ ลองอีกครั้ง",
@@ -36,7 +41,7 @@ export const messages = {
   "error.voice.live.connectionLost": "เสียงสดขาดการเชื่อมต่อ เปิดไมโครโฟนเพื่อเริ่มใหม่",
   "error.voice.live.startFailed": "เริ่มเสียงสดไม่สำเร็จ ลองอีกครั้งในภายหลัง หรือปิดเสียงสดในการตั้งค่าเพื่อพูดด้วยเสียง เหตุผล: {reason}",
   "error.voice.live.hostFailed":
-    "Codex บนเซิร์ฟเวอร์เริ่มเสียงสดไม่สำเร็จ ขอให้เจ้าของอัปเดต Codex บนคอมพิวเตอร์เครื่องนั้นและลงชื่อเข้าใช้ด้วย ChatGPT แล้วลองอีกครั้ง",
+    "เซิร์ฟเวอร์เริ่มเสียงสดไม่สำเร็จ หากเซิร์ฟเวอร์ใช้ OpenBot เวอร์ชันเก่า ขอให้เจ้าของอัปเดต OpenBot บนคอมพิวเตอร์เครื่องนั้น แล้วลองอีกครั้ง หรือปิดเสียงสดในการตั้งค่าเพื่อพูดด้วยเสียง",
   "error.voice.live.signIn": "ลงชื่อเข้าใช้ Codex ด้วยบัญชี ChatGPT ของคุณเพื่อใช้เสียงสด",
   "error.voice.live.chooseAccount": "บัญชี ChatGPT นี้ใช้เสียงสดไม่ได้ ใน การตั้งค่า → เสียง ให้เลือกบัญชีที่แพ็กเกจมีเสียงรวมอยู่",
   "error.voice.live.unavailable": "OpenAI เริ่มเสียงสดไม่สำเร็จ ปัญหาอยู่ที่ฝั่ง OpenAI ลองอีกครั้งในภายหลัง",
