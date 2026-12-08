@@ -56,6 +56,11 @@ and opens the agent's chat. The app opens the thread as it opens the thread of a
 route of the agent's chat, and the thread opens when the app can navigate
 (`live-activity-link.ts`).
 
+The host never starts an activity, so a card that the user swipes away stays away while the app is
+closed. The phone remembers the swipe in `live-activity-dismissals.json`. A failed turn stays hidden
+until the host clears it. An unread view stays hidden while each agent in it has no more unread replies
+than at the swipe; a new reply, a request, a failure or new work shows the card again.
+
 ## iPhone notifications
 
 A host sends an iOS notification when an agent finishes a turn, stops with an error, cannot start a
