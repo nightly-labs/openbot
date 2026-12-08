@@ -60,6 +60,7 @@ import {
   type HostedSiteDeleteResult,
 } from "@openbot/ui/features/settings/stores/hosted-sites-store";
 import { useText } from "@openbot/ui/text";
+import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { type ServerBrowserProfilesOptions, ServerBrowserProfilesPanel } from "../browser/ServerBrowserProfilesPanel";
@@ -385,6 +386,26 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     return options;
   }
   const personalityTabAvailable = () => Boolean(personalityOptions() || sharedInstructionsOptions());
+  function agentsCard(customBehavior?: JSX.Element) {
+    return (
+      <SettingsSection title={t("server.settings.agents")}>
+        <ItemGroup class="settings-modal-card">
+          <Show when={personalityOptions()}>
+            {(options) => (
+              <ServerPersonalitySetting
+                {...options()}
+                serverId={props.server.id}
+                disabled={Boolean(busy())}
+                menuMount={modalElement()}
+                run={run}
+              />
+            )}
+          </Show>
+          {customBehavior}
+        </ItemGroup>
+      </SettingsSection>
+    );
+  }
   function crmHost(): CrmHost | undefined {
     if (!props.crm || !actionsAvailable() || !serverCanAdminister(props.server, CRM_CAPABILITY)) return undefined;
     return props.crm;
@@ -815,34 +836,15 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
             class="settings-modal-tab-panel server-settings-panel"
             data-tab="personality"
           >
-            <Show when={personalityOptions()}>
+            <Show when={sharedInstructionsOptions()} fallback={agentsCard()}>
               {(options) => (
-                <SettingsSection title={t("server.settings.agents")}>
-                  <ItemGroup class="settings-modal-card">
-                    <ServerPersonalitySetting
-                      {...options()}
-                      serverId={props.server.id}
-                      disabled={Boolean(busy())}
-                      menuMount={modalElement()}
-                      run={run}
-                    />
-                  </ItemGroup>
-                </SettingsSection>
-              )}
-            </Show>
-            <Show when={sharedInstructionsOptions()}>
-              {(options) => (
-                <SettingsSection
-                  title={t("server.settings.sharedInstructions")}
-                  description={t("server.settings.sharedInstructionsDescription")}
-                >
-                  <ServerSharedInstructionsSetting
-                    {...options()}
-                    serverId={props.server.id}
-                    disabled={Boolean(busy())}
-                    run={run}
-                  />
-                </SettingsSection>
+                <ServerSharedInstructionsSetting
+                  {...options()}
+                  serverId={props.server.id}
+                  disabled={Boolean(busy())}
+                  run={run}
+                  agentsCard={agentsCard}
+                />
               )}
             </Show>
           </Tabs.Content>

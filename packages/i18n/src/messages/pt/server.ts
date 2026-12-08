@@ -768,9 +768,8 @@ export const messages = {
     "Natural: os agentes enviam atualizações curtas enquanto trabalham, e o chat as mostra. Clássico: os agentes respondem uma vez, ao terminar.",
   "server.settings.responseStyleNatural": "Natural",
   "server.settings.responseStyleClassic": "Clássico",
-  "server.settings.sharedInstructions": "Sobre mim e regras",
-  "server.settings.sharedInstructionsDescription":
-    "Todos os agentes deste servidor leem isto. Quando as instruções próprias de um agente forem diferentes, valem as instruções dele.",
+  "server.settings.customBehavior": "Comportamento personalizado",
+  "server.settings.customBehaviorDescription": "Fale de você a cada agente e diga como ele deve se comportar.",
   "server.settings.aboutUser": "Sobre mim",
   "server.settings.aboutUserResize": "Redimensionar Sobre mim",
   "server.settings.aboutUserPlaceholder": "Seu nome, seu trabalho e o que os agentes precisam saber sobre você.",

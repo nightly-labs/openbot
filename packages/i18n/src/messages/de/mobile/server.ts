@@ -616,6 +616,7 @@ export const messages = {
     "Natürlich: Agenten senden während der Arbeit kurze Updates, und der Chat zeigt sie. Klassisch: Agenten antworten einmal, wenn sie fertig sind.",
   "mobile.server.settings.responseStyleNatural": "Natürlich",
   "mobile.server.settings.responseStyleClassic": "Klassisch",
+  "mobile.server.settings.customBehavior": "Eigenes Verhalten",
   "mobile.server.settings.sharedInstructions": "Über mich und Regeln",
   "mobile.server.settings.sharedInstructionsDescription":
     "Jeder Agent auf diesem Server liest diese Angaben. Wo die eigenen Anweisungen eines Agenten abweichen, gelten seine Anweisungen.",

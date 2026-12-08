@@ -834,9 +834,8 @@ export const messages = {
     "Natuurlijk: agents sturen korte updates terwijl ze werken, en de chat toont ze. Klassiek: agents antwoorden één keer, als ze klaar zijn.",
   "server.settings.responseStyleNatural": "Natuurlijk",
   "server.settings.responseStyleClassic": "Klassiek",
-  "server.settings.sharedInstructions": "Over mij en regels",
-  "server.settings.sharedInstructionsDescription":
-    "Elke agent op deze server leest dit. Waar de eigen instructies van een agent verschillen, gaan die instructies voor.",
+  "server.settings.customBehavior": "Eigen gedrag",
+  "server.settings.customBehaviorDescription": "Vertel elke agent over jezelf en hoe die zich moet gedragen.",
   "server.settings.aboutUser": "Over mij",
   "server.settings.aboutUserResize": "Grootte van Over mij wijzigen",
   "server.settings.aboutUserPlaceholder": "Je naam, je werk en wat de agents over je moeten weten.",

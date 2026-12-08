@@ -590,6 +590,7 @@ export const messages = {
     "ナチュラル: エージェントは作業中に短い進捗を送り、チャットに表示されます。クラシック: エージェントは完了時に一度だけ答えます。",
   "mobile.server.settings.responseStyleNatural": "ナチュラル",
   "mobile.server.settings.responseStyleClassic": "クラシック",
+  "mobile.server.settings.customBehavior": "カスタムの振る舞い",
   "mobile.server.settings.sharedInstructions": "自分についてとルール",
   "mobile.server.settings.sharedInstructionsDescription":
     "このサーバーのすべてのエージェントがこれを読みます。エージェント自身の指示と異なる場合は、その指示が優先されます。",

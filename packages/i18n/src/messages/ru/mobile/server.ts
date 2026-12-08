@@ -656,6 +656,7 @@ export const messages = {
     "Естественный: агенты присылают короткие обновления во время работы, и чат их показывает. Классический: агенты отвечают один раз, когда закончат.",
   "mobile.server.settings.responseStyleNatural": "Естественный",
   "mobile.server.settings.responseStyleClassic": "Классический",
+  "mobile.server.settings.customBehavior": "Своё поведение",
   "mobile.server.settings.sharedInstructions": "Обо мне и правила",
   "mobile.server.settings.sharedInstructionsDescription":
     "Каждый агент на этом сервере читает этот текст. Если собственные инструкции агента отличаются, действуют его инструкции.",

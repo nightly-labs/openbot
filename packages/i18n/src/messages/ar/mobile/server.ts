@@ -678,6 +678,7 @@ export const messages = {
     "طبيعي: يرسل الوكلاء تحديثات قصيرة أثناء العمل وتعرضها الدردشة. كلاسيكي: يرد الوكلاء مرة واحدة عند الانتهاء.",
   "mobile.server.settings.responseStyleNatural": "طبيعي",
   "mobile.server.settings.responseStyleClassic": "كلاسيكي",
+  "mobile.server.settings.customBehavior": "سلوك مخصص",
   "mobile.server.settings.sharedInstructions": "نبذة عني والقواعد",
   "mobile.server.settings.sharedInstructionsDescription":
     "يقرأ كل وكيل على هذا الخادم هذه النصوص. وحيث تختلف تعليمات الوكيل الخاصة، تكون الأولوية لتعليماته.",

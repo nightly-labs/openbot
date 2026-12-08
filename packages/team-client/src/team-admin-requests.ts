@@ -996,6 +996,7 @@ export function setHostSharedInstructions(
 ): Effect.Effect<HostSharedInstructions, TeamAdminRequestError> {
   return adminCall(() =>
     request("POST", HOST_SHARED_INSTRUCTIONS_ROUTES.update, decodeHostSharedInstructions, {
+      enabled: instructions.enabled,
       aboutUser: instructions.aboutUser,
       rules: instructions.rules,
     }),

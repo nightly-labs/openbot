@@ -598,6 +598,7 @@ export const messages = {
     "Doğal: ajanlar çalışırken kısa güncellemeler gönderir ve sohbet bunları gösterir. Klasik: ajanlar bitirdiklerinde bir kez yanıt verir.",
   "mobile.server.settings.responseStyleNatural": "Doğal",
   "mobile.server.settings.responseStyleClassic": "Klasik",
+  "mobile.server.settings.customBehavior": "Özel davranış",
   "mobile.server.settings.sharedInstructions": "Hakkımda ve kurallar",
   "mobile.server.settings.sharedInstructionsDescription":
     "Bu sunucudaki her ajan bunları okur. Bir ajanın kendi talimatları farklı olduğunda onun talimatları geçerlidir.",

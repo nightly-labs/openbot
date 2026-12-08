@@ -805,9 +805,8 @@ export const messages = {
     "자연형: 에이전트가 작업 중에 짧은 업데이트를 보내고 채팅에 표시돼요. 클래식: 에이전트가 끝나면 한 번만 답해요.",
   "server.settings.responseStyleNatural": "자연형",
   "server.settings.responseStyleClassic": "클래식",
-  "server.settings.sharedInstructions": "내 소개와 규칙",
-  "server.settings.sharedInstructionsDescription":
-    "이 서버의 모든 에이전트가 이 내용을 읽어요. 에이전트의 자체 지침과 다르면 그 지침이 우선해요.",
+  "server.settings.customBehavior": "맞춤 행동",
+  "server.settings.customBehaviorDescription": "모든 에이전트에게 나에 대해, 그리고 어떻게 행동할지 알려 주세요.",
   "server.settings.aboutUser": "내 소개",
   "server.settings.aboutUserResize": "내 소개 크기 조절",
   "server.settings.aboutUserPlaceholder": "이름, 하는 일, 에이전트가 알아야 할 내용을 적어 주세요.",

@@ -12,7 +12,7 @@ export function createMockHostSharedInstructions(): Pick<
   return {
     getSharedInstructions: async () => ({ ...instructions }),
     setSharedInstructions: async (change) => {
-      instructions = { aboutUser: change.aboutUser, rules: change.rules };
+      instructions = { enabled: change.enabled, aboutUser: change.aboutUser, rules: change.rules };
       return { ...instructions };
     },
   };

@@ -195,8 +195,9 @@ export function sharedInstructionsSection(
   shared: HostSharedInstructions | undefined,
   instructionsFileName: AgentInstructionFileName,
 ): string[] {
-  const aboutUser = shared?.aboutUser.trim() ? sharedInstructionText(shared.aboutUser) : "";
-  const rules = shared?.rules.trim() ? sharedInstructionText(shared.rules) : "";
+  if (!shared?.enabled) return [];
+  const aboutUser = shared.aboutUser.trim() ? sharedInstructionText(shared.aboutUser) : "";
+  const rules = shared.rules.trim() ? sharedInstructionText(shared.rules) : "";
   return [
     ...(aboutUser
       ? [

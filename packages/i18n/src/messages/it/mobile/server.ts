@@ -593,6 +593,7 @@ export const messages = {
     "Naturale: gli agenti inviano brevi aggiornamenti mentre lavorano e la chat li mostra. Classico: gli agenti rispondono una sola volta, alla fine.",
   "mobile.server.settings.responseStyleNatural": "Naturale",
   "mobile.server.settings.responseStyleClassic": "Classico",
+  "mobile.server.settings.customBehavior": "Comportamento personalizzato",
   "mobile.server.settings.sharedInstructions": "Su di me e regole",
   "mobile.server.settings.sharedInstructionsDescription":
     "Ogni agente su questo server legge questi testi. Dove le istruzioni proprie di un agente sono diverse, valgono le sue istruzioni.",

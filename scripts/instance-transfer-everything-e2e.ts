@@ -228,7 +228,7 @@ function profile(name: string) {
   const serverPreferences: {
     timezone: string | null;
     personality: { responseStyle: ResponseStyle };
-    sharedInstructions: { aboutUser: string; rules: string };
+    sharedInstructions: { enabled: boolean; aboutUser: string; rules: string };
     busyMessageMode: { mode: BusyMessageMode };
     agentDefaults: AgentDefaults;
     memoryLimit: { limit: AgentMemoryLimit };
@@ -248,7 +248,7 @@ function profile(name: string) {
   } = {
     timezone: null,
     personality: { responseStyle: "natural" },
-    sharedInstructions: { aboutUser: "", rules: "" },
+    sharedInstructions: { enabled: false, aboutUser: "", rules: "" },
     busyMessageMode: { mode: "queue" },
     agentDefaults: DEFAULT_AGENT_DEFAULTS,
     memoryLimit: { limit: 128 },
@@ -682,7 +682,11 @@ try {
   Object.assign(source.serverPreferences, {
     timezone: "Europe/Warsaw",
     personality: { responseStyle: "classic" },
-    sharedInstructions: { aboutUser: "I am Ada, an editor in Warsaw.", rules: "Write in British English." },
+    sharedInstructions: {
+      enabled: true,
+      aboutUser: "I am Ada, an editor in Warsaw.",
+      rules: "Write in British English.",
+    },
     busyMessageMode: { mode: "steer" },
     agentDefaults: { ...DEFAULT_AGENT_DEFAULTS, commitCoAuthor: !DEFAULT_AGENT_DEFAULTS.commitCoAuthor },
     memoryLimit: { limit: 256 },

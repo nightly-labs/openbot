@@ -1,5 +1,5 @@
 import { INPUT_LIMITS } from "../input-limits";
-import { adminRoute, empty, fields, type OptionalRouteCodec, string } from "./admin-wire";
+import { adminRoute, boolean, empty, fields, type OptionalRouteCodec, string } from "./admin-wire";
 
 export const HOST_SHARED_INSTRUCTIONS_CAPABILITY = "host-shared-instructions-v1";
 
@@ -9,7 +9,7 @@ export const HOST_SHARED_INSTRUCTIONS_ROUTES = {
 } as const;
 
 const text = string(INPUT_LIMITS.sharedInstructionsText);
-const snapshot = fields({ aboutUser: text, rules: text });
+const snapshot = fields({ enabled: boolean, aboutUser: text, rules: text });
 
 export const HOST_SHARED_INSTRUCTIONS_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   [HOST_SHARED_INSTRUCTIONS_ROUTES.settings, adminRoute(empty, snapshot)],

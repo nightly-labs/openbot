@@ -797,9 +797,8 @@ export const messages = {
     "Естественный: агенты присылают короткие обновления во время работы, и чат их показывает. Классический: агенты отвечают один раз, когда закончат.",
   "server.settings.responseStyleNatural": "Естественный",
   "server.settings.responseStyleClassic": "Классический",
-  "server.settings.sharedInstructions": "Обо мне и правила",
-  "server.settings.sharedInstructionsDescription":
-    "Каждый агент на этом сервере читает этот текст. Если собственные инструкции агента отличаются, действуют его инструкции.",
+  "server.settings.customBehavior": "Своё поведение",
+  "server.settings.customBehaviorDescription": "Расскажите каждому агенту о себе и о том, как себя вести.",
   "server.settings.aboutUser": "Обо мне",
   "server.settings.aboutUserResize": "Изменить размер поля «Обо мне»",
   "server.settings.aboutUserPlaceholder": "Ваше имя, ваша работа и то, что агентам нужно знать о вас.",

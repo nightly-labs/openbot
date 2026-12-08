@@ -555,6 +555,7 @@ export const messages = {
     "自然：助手在工作时发送简短进度，并显示在聊天中。经典：助手完成后只回复一次。",
   "mobile.server.settings.responseStyleNatural": "自然",
   "mobile.server.settings.responseStyleClassic": "经典",
+  "mobile.server.settings.customBehavior": "自定义行为",
   "mobile.server.settings.sharedInstructions": "关于我和规则",
   "mobile.server.settings.sharedInstructionsDescription":
     "此服务器上的每个智能体都会读取这些内容。如果智能体自己的指令与之不同，则以其自己的指令为准。",

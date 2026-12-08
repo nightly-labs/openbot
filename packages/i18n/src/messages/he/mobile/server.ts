@@ -698,6 +698,7 @@ export const messages = {
     "טבעי: הסוכנים שולחים עדכונים קצרים בזמן העבודה, והצ'אט מציג אותם. קלאסי: הסוכנים עונים פעם אחת, כשהם מסיימים.",
   "mobile.server.settings.responseStyleNatural": "טבעי",
   "mobile.server.settings.responseStyleClassic": "קלאסי",
+  "mobile.server.settings.customBehavior": "התנהגות מותאמת",
   "mobile.server.settings.sharedInstructions": "עליי וכללים",
   "mobile.server.settings.sharedInstructionsDescription":
     "כל סוכן בשרת הזה קורא את הטקסטים האלה. כשההוראות של הסוכן עצמו שונות, ההוראות שלו קובעות.",

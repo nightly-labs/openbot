@@ -595,6 +595,7 @@ export const messages = {
     "Natuurlijk: agents sturen korte updates terwijl ze werken, en de chat toont ze. Klassiek: agents antwoorden één keer, als ze klaar zijn.",
   "mobile.server.settings.responseStyleNatural": "Natuurlijk",
   "mobile.server.settings.responseStyleClassic": "Klassiek",
+  "mobile.server.settings.customBehavior": "Eigen gedrag",
   "mobile.server.settings.sharedInstructions": "Over mij en regels",
   "mobile.server.settings.sharedInstructionsDescription":
     "Elke agent op deze server leest dit. Waar de eigen instructies van een agent verschillen, gaan die instructies voor.",

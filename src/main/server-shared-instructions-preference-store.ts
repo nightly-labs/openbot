@@ -3,7 +3,7 @@ import {
   type HostSharedInstructions,
   isSharedInstructionsText,
 } from "@openbot/contracts/ipc";
-import { isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { isBoolean, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result, Semaphore } from "effect";
 import { isMissingFileError } from "../backend/file-errors";
@@ -17,7 +17,7 @@ function storedSharedInstructions(parsed: unknown): HostSharedInstructions {
     !isSharedInstructionsText(parsed.rules)
   )
     return EMPTY_HOST_SHARED_INSTRUCTIONS;
-  return { aboutUser: parsed.aboutUser, rules: parsed.rules };
+  return { enabled: parsed.enabled === true, aboutUser: parsed.aboutUser, rules: parsed.rules };
 }
 
 export class ServerSharedInstructionsPreferenceStore {
@@ -53,14 +53,20 @@ export class ServerSharedInstructionsPreferenceStore {
       Effect.uninterruptible(
         writePreferenceFile(this.#path, {
           version: 1,
+          enabled: instructions.enabled,
           aboutUser: instructions.aboutUser,
           rules: instructions.rules,
         }).pipe(
           Effect.map(() => {
             const changed =
+              this.#instructions.enabled !== instructions.enabled ||
               this.#instructions.aboutUser !== instructions.aboutUser ||
               this.#instructions.rules !== instructions.rules;
-            this.#instructions = { aboutUser: instructions.aboutUser, rules: instructions.rules };
+            this.#instructions = {
+              enabled: instructions.enabled,
+              aboutUser: instructions.aboutUser,
+              rules: instructions.rules,
+            };
             const current = this.get();
             if (changed) for (const listener of this.#listeners) listener(current);
             return current;
@@ -72,7 +78,12 @@ export class ServerSharedInstructionsPreferenceStore {
 }
 
 export function parseServerSharedInstructions(value: unknown): HostSharedInstructions {
-  if (!isDynamicRecord(value) || !isSharedInstructionsText(value.aboutUser) || !isSharedInstructionsText(value.rules))
+  if (
+    !isDynamicRecord(value) ||
+    !isBoolean(value.enabled) ||
+    !isSharedInstructionsText(value.aboutUser) ||
+    !isSharedInstructionsText(value.rules)
+  )
     throw new Error(sourceText("error.host.sharedInstructionsInvalid"));
-  return { aboutUser: value.aboutUser, rules: value.rules };
+  return { enabled: value.enabled, aboutUser: value.aboutUser, rules: value.rules };
 }

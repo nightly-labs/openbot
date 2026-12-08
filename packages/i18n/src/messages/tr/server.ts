@@ -771,9 +771,8 @@ export const messages = {
     "Doğal: ajanlar çalışırken kısa güncellemeler gönderir ve sohbet bunları gösterir. Klasik: ajanlar bitirdiklerinde bir kez yanıt verir.",
   "server.settings.responseStyleNatural": "Doğal",
   "server.settings.responseStyleClassic": "Klasik",
-  "server.settings.sharedInstructions": "Hakkımda ve kurallar",
-  "server.settings.sharedInstructionsDescription":
-    "Bu sunucudaki her ajan bunları okur. Bir ajanın kendi talimatları farklı olduğunda onun talimatları geçerlidir.",
+  "server.settings.customBehavior": "Özel davranış",
+  "server.settings.customBehaviorDescription": "Her ajana kendinizi ve nasıl davranması gerektiğini anlatın.",
   "server.settings.aboutUser": "Hakkımda",
   "server.settings.aboutUserResize": "Hakkımda alanını yeniden boyutlandır",
   "server.settings.aboutUserPlaceholder": "Adınız, işiniz ve ajanların sizin hakkınızda bilmesi gerekenler.",

@@ -862,9 +862,8 @@ export const messages = {
     "טבעי: הסוכנים שולחים עדכונים קצרים בזמן העבודה, והצ'אט מציג אותם. קלאסי: הסוכנים עונים פעם אחת, כשהם מסיימים.",
   "server.settings.responseStyleNatural": "טבעי",
   "server.settings.responseStyleClassic": "קלאסי",
-  "server.settings.sharedInstructions": "עליי וכללים",
-  "server.settings.sharedInstructionsDescription":
-    "כל סוכן בשרת הזה קורא את הטקסטים האלה. כשההוראות של הסוכן עצמו שונות, ההוראות שלו קובעות.",
+  "server.settings.customBehavior": "התנהגות מותאמת",
+  "server.settings.customBehaviorDescription": "ספרו לכל סוכן עליכם ואיך להתנהג.",
   "server.settings.aboutUser": "עליי",
   "server.settings.aboutUserResize": "שינוי גודל של עליי",
   "server.settings.aboutUserPlaceholder": "השם שלך, העבודה שלך ומה שהסוכנים צריכים לדעת עליך.",

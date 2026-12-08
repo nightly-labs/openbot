@@ -686,6 +686,7 @@ export const messages = defineMessages("mobile.server", {
     "Natural: agents send short updates while they work, and the chat shows them. Classic: agents answer once, when they are done.",
   "mobile.server.settings.responseStyleNatural": "Natural",
   "mobile.server.settings.responseStyleClassic": "Classic",
+  "mobile.server.settings.customBehavior": "Custom behavior",
   "mobile.server.settings.sharedInstructions": "About me and rules",
   "mobile.server.settings.sharedInstructionsDescription":
     "Every agent on this server reads these. Where an agent's own instructions differ, its instructions win.",

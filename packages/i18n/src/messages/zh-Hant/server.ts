@@ -784,9 +784,8 @@ export const messages = {
     "自然：助手在工作時傳送簡短進度，並顯示在聊天中。經典：助手完成後只回復一次。",
   "server.settings.responseStyleNatural": "自然",
   "server.settings.responseStyleClassic": "經典",
-  "server.settings.sharedInstructions": "關於我和規則",
-  "server.settings.sharedInstructionsDescription":
-    "此伺服器上的每個智慧體都會讀取這些內容。如果智慧體自己的指令與之不同，則以其自己的指令為準。",
+  "server.settings.customBehavior": "自定義行為",
+  "server.settings.customBehaviorDescription": "告訴每個智慧體關於你的資訊，以及它該如何行事。",
   "server.settings.aboutUser": "關於我",
   "server.settings.aboutUserResize": "調整「關於我」的大小",
   "server.settings.aboutUserPlaceholder": "你的名字、你的工作，以及智慧體需要了解的關於你的資訊。",

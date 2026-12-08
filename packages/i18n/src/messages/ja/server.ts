@@ -755,9 +755,8 @@ export const messages = {
     "ナチュラル: エージェントは作業中に短い進捗を送り、チャットに表示されます。クラシック: エージェントは完了時に一度だけ答えます。",
   "server.settings.responseStyleNatural": "ナチュラル",
   "server.settings.responseStyleClassic": "クラシック",
-  "server.settings.sharedInstructions": "自分についてとルール",
-  "server.settings.sharedInstructionsDescription":
-    "このサーバーのすべてのエージェントがこれを読みます。エージェント自身の指示と異なる場合は、その指示が優先されます。",
+  "server.settings.customBehavior": "カスタムの振る舞い",
+  "server.settings.customBehaviorDescription": "すべてのエージェントに、あなたのことと振る舞い方を伝えます。",
   "server.settings.aboutUser": "自分について",
   "server.settings.aboutUserResize": "「自分について」のサイズを変更",
   "server.settings.aboutUserPlaceholder": "あなたの名前、仕事、エージェントが知っておくべきこと。",

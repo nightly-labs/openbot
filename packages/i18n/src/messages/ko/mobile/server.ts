@@ -574,6 +574,7 @@ export const messages = {
     "자연형: 에이전트가 작업 중에 짧은 업데이트를 보내고 채팅에 표시돼요. 클래식: 에이전트가 끝나면 한 번만 답해요.",
   "mobile.server.settings.responseStyleNatural": "자연형",
   "mobile.server.settings.responseStyleClassic": "클래식",
+  "mobile.server.settings.customBehavior": "맞춤 행동",
   "mobile.server.settings.sharedInstructions": "내 소개와 규칙",
   "mobile.server.settings.sharedInstructionsDescription":
     "이 서버의 모든 에이전트가 이 내용을 읽어요. 에이전트의 자체 지침과 다르면 그 지침이 우선해요.",

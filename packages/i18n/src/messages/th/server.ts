@@ -815,9 +815,8 @@ export const messages = {
     "เป็นธรรมชาติ: เอเจนต์ส่งความคืบหน้าสั้นๆ ระหว่างทำงาน และแชทจะแสดงให้เห็น คลาสสิก: เอเจนต์ตอบครั้งเดียวเมื่อทำเสร็จ",
   "server.settings.responseStyleNatural": "เป็นธรรมชาติ",
   "server.settings.responseStyleClassic": "คลาสสิก",
-  "server.settings.sharedInstructions": "เกี่ยวกับฉันและกฎ",
-  "server.settings.sharedInstructionsDescription":
-    "เอเจนต์ทุกตัวบนเซิร์ฟเวอร์นี้จะอ่านข้อความนี้ หากคำสั่งของเอเจนต์เองต่างออกไป คำสั่งของเอเจนต์จะมีผลก่อน",
+  "server.settings.customBehavior": "พฤติกรรมที่กำหนดเอง",
+  "server.settings.customBehaviorDescription": "บอกเอเจนต์ทุกตัวเกี่ยวกับตัวคุณและวิธีที่ควรทำตัว",
   "server.settings.aboutUser": "เกี่ยวกับฉัน",
   "server.settings.aboutUserResize": "ปรับขนาดเกี่ยวกับฉัน",
   "server.settings.aboutUserPlaceholder": "ชื่อ งานของคุณ และสิ่งที่เอเจนต์ควรรู้เกี่ยวกับคุณ",

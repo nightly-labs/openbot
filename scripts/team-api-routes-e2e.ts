@@ -9428,7 +9428,7 @@ try {
 
   {
     const capabilities = [HOST_SHARED_INSTRUCTIONS_CAPABILITY];
-    const shared = { aboutUser: "I am Ada, an editor in Warsaw.", rules: "Write in British English." };
+    const shared = { enabled: true, aboutUser: "I am Ada, an editor in Warsaw.", rules: "Write in British English." };
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     check(
@@ -9443,8 +9443,8 @@ try {
       capabilities,
     });
     check(
-      "an admin reads an empty About me and empty rules",
-      adminRead.status === 200 && isDeepStrictEqual(adminRead.body, { aboutUser: "", rules: "" }),
+      "an admin reads custom behaviour off, with an empty About me and empty rules",
+      adminRead.status === 200 && isDeepStrictEqual(adminRead.body, { enabled: false, aboutUser: "", rules: "" }),
       summary(adminRead),
     );
     const unsupported = await call("POST", HOST_SHARED_INSTRUCTIONS_ROUTES.settings, { token: adaToken, json: {} });
@@ -9465,7 +9465,7 @@ try {
     });
     const tooLong = await call("POST", HOST_SHARED_INSTRUCTIONS_ROUTES.update, {
       token: adaToken,
-      json: { aboutUser: "", rules: "x".repeat(INPUT_LIMITS.sharedInstructionsText + 1) },
+      json: { enabled: true, aboutUser: "", rules: "x".repeat(INPUT_LIMITS.sharedInstructionsText + 1) },
       capabilities,
     });
     check(
@@ -9473,7 +9473,7 @@ try {
       errorIs(memberRead, 403, sourceText("error.team.adminRequired")) &&
         errorIs(memberSet, 403, sourceText("error.team.adminRequired")) &&
         tooLong.status === 400 &&
-        isDeepStrictEqual(sharedInstructions.get(), { aboutUser: "", rules: "" }) &&
+        isDeepStrictEqual(sharedInstructions.get(), { enabled: false, aboutUser: "", rules: "" }) &&
         sharedInstructionsChanges.length === 0 &&
         !existsSync(sharedInstructionsFile),
       [summary(memberRead), summary(memberSet), summary(tooLong)],
@@ -9499,6 +9499,23 @@ try {
         isDeepStrictEqual(sharedInstructionsChanges, [shared.rules]) &&
         isDeepStrictEqual(reloaded.get(), shared),
       [summary(saved), summary(again)],
+    );
+    const turnedOff = await call("POST", HOST_SHARED_INSTRUCTIONS_ROUTES.update, {
+      token: adaToken,
+      json: { ...shared, enabled: false },
+      capabilities,
+    });
+    const offRead = await call("POST", HOST_SHARED_INSTRUCTIONS_ROUTES.settings, {
+      token: adaToken,
+      json: {},
+      capabilities,
+    });
+    check(
+      "an admin turns custom behaviour off; agents reload once, and the texts stay saved",
+      turnedOff.status === 200 &&
+        isDeepStrictEqual(offRead.body, { ...shared, enabled: false }) &&
+        isDeepStrictEqual(sharedInstructionsChanges, [shared.rules, shared.rules]),
+      [summary(turnedOff), summary(offRead)],
     );
   }
 
