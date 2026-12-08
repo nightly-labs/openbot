@@ -75,7 +75,6 @@ export interface AccountDeletionOptions {
   closeAccount: (userId: string, now: number) => Effect.Effect<void, unknown>;
   removeAvatar: (userId: string, avatarUrl: string) => Effect.Effect<void, unknown>;
   profileChanged: (userId: string) => Effect.Effect<void, unknown>;
-  flushSessionRevocations: () => Effect.Effect<void, unknown>;
 }
 
 function deletionCall<A>(operation: () => Promise<A>): Effect.Effect<A, AccountDeletionError> {
@@ -224,7 +223,6 @@ export class AccountDeletion {
       yield* options.removeAvatar(userId, leased.avatar_url).pipe(Effect.catch(() => Effect.void));
     }
     yield* options.profileChanged(userId).pipe(Effect.catch(() => Effect.void));
-    yield* options.flushSessionRevocations().pipe(Effect.catch(() => Effect.void));
     return "deleted" as const;
   });
 }

@@ -46,7 +46,6 @@ export function createAccountDeletion(input: {
   remote: () => DeletionControlPlane;
   avatars: R2Bucket | null;
   profileChanged: (userId: string) => Effect.Effect<void, unknown>;
-  flushSessionRevocations: () => Effect.Effect<void, unknown>;
 }): AccountDeletion {
   const avatars = input.avatars;
   return new AccountDeletion({
@@ -56,6 +55,5 @@ export function createAccountDeletion(input: {
     closeAccount: (userId, at) => input.repository.closeAccount(userId, at),
     removeAvatar: (userId, avatarUrl) => (avatars ? deleteStoredAvatar(avatars, userId, avatarUrl) : Effect.void),
     profileChanged: input.profileChanged,
-    flushSessionRevocations: input.flushSessionRevocations,
   });
 }

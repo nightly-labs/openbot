@@ -36,7 +36,6 @@ const deletion = createAccountDeletion({
   remote: () => remote,
   avatars: null,
   profileChanged: () => Effect.void,
-  flushSessionRevocations: () => Effect.void,
 });
 
 interface Answer {

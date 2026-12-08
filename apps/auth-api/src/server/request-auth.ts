@@ -149,7 +149,6 @@ export function requestAccountDeletion(): AccountDeletion {
     remote: lazyRemoteControlPlane(bindings),
     avatars: bindings.AVATARS,
     profileChanged: (userId) => notifyAccountProfileChanged(bindings, userId, schedule),
-    flushSessionRevocations: () => Effect.sync(() => schedule(deliverPendingRemoteAuthEvents(bindings, Date.now()))),
   });
 }
 

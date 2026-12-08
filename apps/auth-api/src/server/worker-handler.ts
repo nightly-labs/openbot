@@ -660,7 +660,6 @@ function tickAccountDeletion(
     remote: () => remote,
     avatars: bindings.AVATARS ?? null,
     profileChanged: (userId) => notifyAccountProfileChanged(bindings, userId, later),
-    flushSessionRevocations: () => Effect.void,
   });
   return deletion.tick(now).pipe(
     Effect.tap((result) =>
