@@ -3743,13 +3743,13 @@ export class TurnLifecycle {
         }
         if (!continuation && !this.#conversation.isExecutionThread(snapshot.threadId) && terminal === "completed") {
           const resultText = quiet ? answerText : latestAssistant?.text;
-          const noResultFor = (withoutEvidence: string | null) =>
+          const noResultFor = (withoutEvidence: string | null, skippedSteps?: ReadonlySet<string>) =>
             resultText !== undefined
               ? ""
               : noResultNote(
                   snapshot.messages,
                   turnId,
-                  trace,
+                  traceWithoutSteps(trace, skippedSteps),
                   subagents?.subagents,
                   (text) => redactText(this.#hooks.redactMcp(text)),
                   withoutEvidence,
@@ -3763,11 +3763,10 @@ export class TurnLifecycle {
                 delivery,
                 deliveries,
                 resultText,
-                resultText === undefined && quiet && noUpdateCalled
-                  ? NO_REPLY_NOTE
-                  : resultText === undefined && this.#unaskedTeammateMessage(agentId, delivery)
-                    ? noResultFor(NO_REPLY_NOTE)
-                    : noResult,
+                resultText === undefined &&
+                  ((quiet && noUpdateCalled) || this.#unaskedTeammateMessage(agentId, delivery))
+                  ? noResultFor(NO_REPLY_NOTE, noUpdateSteps)
+                  : noResult,
               )
             )
               resulted.push(delivery);
@@ -5001,6 +5000,14 @@ function isNoReplyNote(delivery: QueueDelivery): boolean {
     delivery.replyToMessageId !== null &&
     delivery.text === NO_REPLY_NOTE
   );
+}
+
+function traceWithoutSteps(
+  trace: ConversationTurnTrace | null,
+  skippedSteps: ReadonlySet<string> | undefined,
+): ConversationTurnTrace | null {
+  if (!trace || !skippedSteps?.size) return trace;
+  return { ...trace, steps: trace.steps.filter((step) => !skippedSteps.has(step.id)) };
 }
 
 function noResultNote(

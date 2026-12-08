@@ -663,6 +663,30 @@ try {
       mailbox.completedDeliveriesOfTurn(checker.id, declined.turn.turnId).length === 1,
     { declined, declineTool, declineNotes },
   );
+  const workedDecline = await requestTurnOf("Check the cache build. TEAMMATE-REQUEST-DECLINE NO-FINAL RUN-STEP");
+  const workedMessageId = /Message ID: (\S+)/.exec(workedDecline.turn.text ?? "")?.[1];
+  const workedNotes = await waitFor("the note for the declined request after a step", () => {
+    const notes = agents
+      .listQueue(relay.id)
+      .deliveries.filter(
+        (delivery) =>
+          delivery.sender.kind === "agent" &&
+          delivery.sender.agentId === checker.id &&
+          delivery.replyToMessageId === workedMessageId,
+      );
+    return notes.length > 0 && notes;
+  });
+  pass(
+    "A declined teammate request that ran a step sends the step as evidence, not the bare no-reply note",
+    workedDecline.event.type === "turn-completed" &&
+      workedNotes.length === 1 &&
+      workedNotes[0]?.text.includes("Status: blocked") === true &&
+      workedNotes[0]?.text.includes("Tool steps in the turn: 1,") === true &&
+      workedNotes[0]?.text.includes("ls (completed)") === true &&
+      !workedNotes[0]?.text.includes("routine_no_update") &&
+      !workedNotes[0]?.text.includes("ended its turn without a reply"),
+    { workedDecline, workedNotes },
+  );
   pass(
     "The teammate request prompt names routine_no_update for a request that the instructions say to skip",
     declined.turn.text?.includes(

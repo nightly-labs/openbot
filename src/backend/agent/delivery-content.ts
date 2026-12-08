@@ -357,9 +357,11 @@ function userFramedTeammateText(
     `${teammate} sent you this request through OpenBot:`,
     displayText,
     `Do it, then send the result to ${senderName} with openbot.send_message: recipientAgentIds ["${senderAgentId}"], replyToMessageId "${delivery.messageId}", expectsReply false. ${RESULT_FORMAT}`,
-    SKIP_REQUEST_LINE,
+    steersQuietTurn ? SKIP_REQUEST_LINE : null,
     TEAMMATE_REQUEST_LANGUAGE_LINE,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function escapeRegExp(value: string): string {
@@ -538,7 +540,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
             "When something fails, find the cause and try other ways first. Status: blocked only when the sender or the user must act.",
             `${RESULT_FORMAT} When blocked, add Unblock: <the one action that unblocks the task>; when OpenBot has a plugin for the service and it is not in your tools, call openbot.suggest_marketplace_app, and that action is the next field of its result.`,
             "Never acknowledge without a Status line.",
-            SKIP_REQUEST_LINE,
+            context.channelId === undefined && !sources.externalChat ? SKIP_REQUEST_LINE : null,
             sources.externalChat
               ? EXTERNAL_CHAT_ANSWER
               : "The user does not see your written answer to this request. When only the user can give what you need, call openbot.ask_user (Claude: AskUserQuestion) and wait; never ask the user in a written answer.",
