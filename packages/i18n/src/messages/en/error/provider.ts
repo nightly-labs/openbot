@@ -517,6 +517,10 @@ export const messages = defineMessages("error.provider", {
   "error.provider.acpSignInFailedReason": "The sign-in did not complete: {reason}",
   "error.provider.acpSignInNetwork":
     "The sign-in could not reach the provider's server. Check the network connection and the DNS settings of the computer that runs OpenBot, then try again.",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor could not open the sign-in page in your browser. Choose Log in with code to open the page from OpenBot, or connect with a Cursor API key.",
+  "error.provider.cursorSignInUnfinished":
+    "The Cursor sign-in did not finish. Try again. If it fails again, make sure that a VPN or an antivirus program does not block Cursor on this computer.",
   "error.provider.acpSignOutFailed": "The sign-out did not complete.",
   "error.provider.acpSignOutFailedReason": "The sign-out did not complete: {reason}",
   "error.provider.acpSignInMethodMissing":

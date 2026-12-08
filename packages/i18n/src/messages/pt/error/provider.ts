@@ -532,6 +532,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "O login não foi concluído: {reason}",
   "error.provider.acpSignInNetwork":
     "O login não conseguiu acessar o servidor do provedor. Verifique a conexão de rede e as configurações de DNS do computador que executa o OpenBot e tente novamente.",
+  "error.provider.cursorBrowserOpenFailed":
+    "O Cursor não conseguiu abrir a página de login no seu navegador. Escolha “Entrar com código” para abrir a página pelo OpenBot ou conecte com uma chave de API do Cursor.",
+  "error.provider.cursorSignInUnfinished":
+    "O login no Cursor não terminou. Tente novamente. Se falhar de novo, verifique se uma VPN ou um antivírus não está bloqueando o Cursor neste computador.",
   "error.provider.acpSignOutFailed": "O logout não foi concluído.",
   "error.provider.acpSignOutFailedReason": "O logout não foi concluído: {reason}",
   "error.provider.acpSignInMethodMissing":

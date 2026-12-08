@@ -546,6 +546,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "サインインが完了しませんでした: {reason}",
   "error.provider.acpSignInNetwork":
     "サインインでプロバイダーのサーバーに接続できませんでした。OpenBot を実行しているコンピューターのネットワーク接続と DNS 設定を確認してから、もう一度お試しください。",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor はブラウザーでサインインページを開けませんでした。「コードでログイン」を選んで OpenBot からページを開くか、Cursor の API キーで接続してください。",
+  "error.provider.cursorSignInUnfinished":
+    "Cursor のサインインが完了しませんでした。もう一度お試しください。再び失敗する場合は、VPN やウイルス対策ソフトがこのコンピューターで Cursor をブロックしていないか確認してください。",
   "error.provider.acpSignOutFailed": "サインアウトが完了しませんでした。",
   "error.provider.acpSignOutFailedReason": "サインアウトが完了しませんでした: {reason}",
   "error.provider.acpSignInMethodMissing":
