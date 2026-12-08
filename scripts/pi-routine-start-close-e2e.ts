@@ -20,6 +20,7 @@ const piDirectory = join(root, "pi-agent");
 const executable = join(root, "bin", "pi");
 const logPath = join(root, "pi.jsonl");
 const closesFile = join(root, "closes");
+const closeStepFile = join(root, "close-step");
 const PROVIDER = "openrouter";
 const MODEL = "fake/close";
 const INSTRUCTION = "Check the progress and report.";
@@ -43,6 +44,7 @@ await installFakeAgent(executable, "pi-close-at-start", {
   FAKE_LOG: logPath,
   FAKE_DIR: root,
   FAKE_CLOSES_FILE: closesFile,
+  FAKE_CLOSE_STEP_FILE: closeStepFile,
 });
 
 const { AgentService } = await import("../src/backend/agent-service");
@@ -168,12 +170,11 @@ interface CaseReport {
 }
 
 const report: {
-  recovered?: CaseReport;
-  exhausted?: CaseReport;
+  cases: Record<string, CaseReport>;
   failures: string[];
   passed: boolean;
   error?: string;
-} = { failures: [], passed: false };
+} = { cases: {}, failures: [], passed: false };
 
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
@@ -228,15 +229,16 @@ try {
     agents.listRoutineRuns({ agentId: agent.id, routineId: routine.id }).find((run) => run.deliveryId === deliveryId)
       ?.status ?? "missing";
 
-  const runCase = async (closesAtStart: number, timeoutMs: number): Promise<CaseReport> => {
+  const runCase = async (step: "session" | "turn", closesAtStep: number, timeoutMs: number): Promise<CaseReport> => {
     const closesBefore = await closes();
     const promptsBefore = await routinePrompts();
-    await writeFile(closesFile, String(closesAtStart));
+    await writeFile(closeStepFile, step);
+    await writeFile(closesFile, String(closesAtStep));
     const run = await runCauseEffect(agents.testRoutine({ agentId: agent.id, routineId: routine.id }));
     if (!run.deliveryId) throw new Error("The routine run has no delivery.");
     const deliveryId = run.deliveryId;
     let waitedInQueue = false;
-    await waitFor("Pi to close at the session start", async () => (await closes()) > closesBefore, 30_000);
+    await waitFor(`Pi to close at the ${step} start`, async () => (await closes()) > closesBefore, 30_000);
     const finalStatus = await waitFor(
       "the routine run to end",
       () => {
@@ -263,24 +265,48 @@ try {
     };
   };
 
-  const recovered = await runCase(1, 60_000);
-  report.recovered = recovered;
-  if (recovered.closes !== 1) report.failures.push(`recovered: Pi closed ${recovered.closes} times, not once.`);
-  if (recovered.finalStatus !== "completed")
-    report.failures.push(`recovered: the run ended as ${recovered.finalStatus} (${recovered.error}), not completed.`);
-  if (recovered.runStatus !== "succeeded")
-    report.failures.push(`recovered: the routine run is ${recovered.runStatus}, not succeeded.`);
-  if (recovered.routinePrompts !== 1)
-    report.failures.push(`recovered: the routine prompt ran ${recovered.routinePrompts} times, not once.`);
+  const expect = async (
+    label: string,
+    step: "session" | "turn",
+    closesAtStep: number,
+    expected: { closes: number; status: string; runStatus: string; routinePrompts: number },
+  ) => {
+    const result = await runCase(step, closesAtStep, 4 * 60_000);
+    await writeFile(closesFile, "0");
+    report.cases[label] = result;
+    if (!result.waitedInQueue) report.failures.push(`${label}: the run did not wait in the queue.`);
+    if (result.closes !== expected.closes)
+      report.failures.push(`${label}: Pi closed ${result.closes} times, not ${expected.closes}.`);
+    if (result.finalStatus !== expected.status)
+      report.failures.push(
+        `${label}: the run ended as ${result.finalStatus} (${result.error}), not ${expected.status}.`,
+      );
+    if (result.runStatus !== expected.runStatus)
+      report.failures.push(`${label}: the routine run is ${result.runStatus}, not ${expected.runStatus}.`);
+    if (result.routinePrompts !== expected.routinePrompts)
+      report.failures.push(
+        `${label}: the routine prompt ran ${result.routinePrompts} times, not ${expected.routinePrompts}.`,
+      );
+  };
 
-  const exhausted = await runCase(100, 4 * 60_000);
-  await writeFile(closesFile, "0");
-  report.exhausted = exhausted;
-  if (exhausted.closes !== 4) report.failures.push(`exhausted: Pi closed ${exhausted.closes} times, not 4.`);
-  if (exhausted.finalStatus !== "failed")
-    report.failures.push(`exhausted: the run ended as ${exhausted.finalStatus}, not failed.`);
-  if (exhausted.routinePrompts !== 0)
-    report.failures.push(`exhausted: the routine prompt ran ${exhausted.routinePrompts} times.`);
+  await expect("one close at the session start", "session", 1, {
+    closes: 1,
+    status: "completed",
+    runStatus: "succeeded",
+    routinePrompts: 1,
+  });
+  await expect("a close at every session start", "session", 100, {
+    closes: 4,
+    status: "failed",
+    runStatus: "failed",
+    routinePrompts: 0,
+  });
+  await expect("a close at every turn start", "turn", 100, {
+    closes: 4,
+    status: "failed",
+    runStatus: "failed",
+    routinePrompts: 0,
+  });
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
