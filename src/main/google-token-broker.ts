@@ -6,14 +6,14 @@ import type { GoogleSignIn, GoogleTokenBroker } from "../backend/google-mcp-sign
 const GOOGLE_CLIENT_ID = "377728991172-kkk4955ok8li6dbav7al3pdu3cs55nft.apps.googleusercontent.com";
 
 export interface GoogleHost {
-  available: () => boolean;
+  prepare: () => Promise<void>;
   ticket: (signal: AbortSignal) => Promise<{ ticket: string; signalUrl: string } | null>;
 }
 
 export function googleSignIn(host: GoogleHost, env: NodeJS.ProcessEnv = process.env): GoogleSignIn | null {
   const clientId = env.OPENBOT_GOOGLE_CLIENT_ID?.trim() || GOOGLE_CLIENT_ID;
   if (!GOOGLE_CLIENT_ID_PATTERN.test(clientId)) return null;
-  return { clientId, broker: googleTokenBroker(host), available: host.available };
+  return { clientId, broker: googleTokenBroker(host), prepare: host.prepare };
 }
 
 function googleTokenBroker(host: GoogleHost): GoogleTokenBroker {

@@ -2033,8 +2033,34 @@ export async function createApplicationServices({
   if (mcpOAuthRedirect) {
     teardown.push(TEARDOWN_ORDER.mcpOAuthRedirect, "the MCP sign-in listener", () => mcpOAuthRedirect.close());
   }
+  const googleHostReady = (): boolean => {
+    const hostId = ingressHostId();
+    return hostId !== null && centralAuth.hostSiteCredential(hostId) !== null;
+  };
+  const accountSignedIn = (): boolean => {
+    try {
+      centralAuth.getSignedInUser();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const setUpGoogleHost = async (): Promise<void> => {
+    if (googleHostReady()) return;
+    if (!accountSignedIn()) throw new Error(sourceText("error.backend.googleSignInNeedsAccount"));
+    await runCauseEffect(host.register()).catch((error: unknown) => {
+      logger.warn("This host could not be registered for the Google sign-in.", toLogValue(error));
+    });
+    if (!googleHostReady()) throw new Error(sourceText("error.backend.googleSignInUnavailable"));
+  };
+  let googleHostSetup: Promise<void> | null = null;
   const mcpGoogleSignIn = googleSignIn({
-    available: () => ingressHostId() !== null,
+    prepare: () => {
+      googleHostSetup ??= setUpGoogleHost().finally(() => {
+        googleHostSetup = null;
+      });
+      return googleHostSetup;
+    },
     ticket: async (signal) => {
       const hostId = ingressHostId();
       return hostId ? Effect.runPromise(centralAuth.issueRemoteHostTicket(hostId), { signal }) : null;

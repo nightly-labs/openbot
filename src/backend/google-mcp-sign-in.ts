@@ -36,7 +36,7 @@ export type GoogleTokenBroker = (request: GoogleOAuthTokenRequest, signal: Abort
 export interface GoogleSignIn {
   clientId: string;
   broker: GoogleTokenBroker;
-  available: () => boolean;
+  prepare: () => Promise<void>;
 }
 
 export function isGoogleSignInApp(resource: string, app: { clientSecret?: string | undefined }): boolean {
