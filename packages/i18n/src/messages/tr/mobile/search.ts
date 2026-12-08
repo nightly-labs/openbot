@@ -41,7 +41,6 @@ export const messages = {
   "mobile.search.loading": "Aranıyor…",
   "mobile.search.failedTitle": "Tüm sonuçlar yüklenemedi",
   "mobile.search.errorBody": "Bu bilgisayarla olan bağlantıyı kontrol edin, ardından tekrar deneyin.",
-  "mobile.search.retry": "Tekrar dene",
   "mobile.search.showMore": "Daha fazla mesaj göster",
   "mobile.search.showMoreFiles": "Daha fazla dosya göster",
   "mobile.search.youWrote": "Siz: {text}",

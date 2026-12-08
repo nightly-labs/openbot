@@ -285,7 +285,6 @@ export function AttentionQueueSection({
         })
         .catch((cause: unknown) => {
           if (before) queryClient.setQueryData(queryKey, before);
-          void haptics.notification("error");
           const text = currentText();
           const title = text.t("mobile.server.threads.error.close");
           showFailureAlert(cause, "team", title, text.errorMessage(cause, title));
@@ -307,7 +306,6 @@ export function AttentionQueueSection({
       controlAgentTask("reopen", { agentId, taskId }, serverId)
         .then(() => queryClient.invalidateQueries({ queryKey, exact: true }))
         .catch((cause: unknown) => {
-          void haptics.notification("error");
           const text = currentText();
           const title = text.t("mobile.server.threads.error.reopen");
           showFailureAlert(cause, "team", title, text.errorMessage(cause, title));

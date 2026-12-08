@@ -12,6 +12,8 @@ export const messages = {
   "mobile.workspace.status.attempt": "Poging {attempt}/{limit}",
   "mobile.workspace.status.attemptPrefix": "Poging ",
   "mobile.workspace.status.retryIn": "Opnieuw over {seconds} seconden",
+  "mobile.workspace.status.savedCopy": "Opgeslagen kopie",
+  "mobile.workspace.status.tryNow": "Nu proberen",
   "mobile.workspace.section.agents": "Agents",
   "mobile.workspace.error.directoryUnavailable": "De serverlijst is niet beschikbaar.",
   "mobile.workspace.error.sectionsLoadFailed": "Kan mappen niet laden. Probeer opnieuw.",

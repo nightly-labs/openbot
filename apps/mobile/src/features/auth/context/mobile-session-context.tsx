@@ -37,6 +37,7 @@ import {
   validateMobileSession,
 } from "@/features/auth/api/mobile-auth";
 import { startMobileAccountLive } from "@/features/auth/model/mobile-account-live";
+import { dismissSessionNotice, showSessionNotice } from "@/features/auth/model/session-notice";
 import { deleteChatMedia } from "@/features/chat/model/chat-media-folder";
 import { deleteComposerDrafts } from "@/features/chat/model/composer-drafts";
 import { deleteHealthAlwaysAllowed } from "@/features/chat/model/health-always-allowed";
@@ -48,6 +49,7 @@ import { deleteAgentAvatars } from "@/features/workspace/model/agent-avatar-cach
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
 import { deleteSignalHomes } from "@/features/workspace/model/signal-homes";
 import { deleteWorkspaceCaches } from "@/features/workspace/model/workspace-cache";
+import { clearStateLayer } from "@/shared/components/states/state-layer-store";
 import { queryClient } from "@/shared/lib/query-client";
 import { untilForeground } from "@/shared/lib/until-foreground";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
@@ -89,6 +91,7 @@ function deletePhoneCopy() {
   deleteLocationAlwaysAllowed();
   deleteHealthAlwaysAllowed();
   deleteSignalHomes();
+  clearStateLayer();
 }
 
 export function MobileSessionProvider({ children }: PropsWithChildren) {
@@ -151,6 +154,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       deleteSideQuestions();
     }
     if (sessionRef.current && !session) deletePhoneCopy();
+    if (session) dismissSessionNotice();
     mobileAnalytics.setUser(session?.user ?? null);
     sessionRef.current = session;
     setSessionState(session);
@@ -162,8 +166,10 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
         error instanceof MobileSessionExpiredError &&
         sessionRef.current &&
         sameCredential(sessionRef.current, initiatingSession)
-      )
+      ) {
+        showSessionNotice("expired");
         setCurrentSession(null);
+      }
     },
     [setCurrentSession],
   );
@@ -201,7 +207,9 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
           await validateMobileSession(current, (validated) => {
             if (!active) return;
             const next = resolveSessionValidation(sessionRef.current, current, validated);
-            if (next !== sessionRef.current) setCurrentSession(next);
+            if (next === sessionRef.current) return;
+            if (!next) showSessionNotice("expired");
+            setCurrentSession(next);
           });
         }),
       Date.now,

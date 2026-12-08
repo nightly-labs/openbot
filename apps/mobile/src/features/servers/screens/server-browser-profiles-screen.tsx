@@ -3,6 +3,8 @@ import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { BrowserProfileDot } from "@/features/servers/components/browser-profile-dot";
 import { HeaderAddAction } from "@/features/servers/components/header-add-action";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { type BrowserProfileStack, openBrowserProfilePage } from "@/features/servers/model/browser-profile-pages";
 import { useServerBrowserProfiles } from "@/features/servers/model/use-server-browser-profiles";
 import { useBrowserProxyChoices, useServerBrowserProxies } from "@/features/servers/model/use-server-browser-proxies";
@@ -39,9 +41,9 @@ export function AgentBrowserProfilesScreen() {
 }
 
 function BrowserProfilesList({ serverId, stack }: { serverId: string; stack: BrowserProfileStack }) {
-  const { t, errorMessage } = useText();
+  const { t } = useText();
   const usage = useBrowserProfileUsage();
-  const { available, query, profiles, sharedAgentIds } = useServerBrowserProfiles(serverId);
+  const { available, unavailable, query, profiles, sharedAgentIds } = useServerBrowserProfiles(serverId);
   const proxies = useServerBrowserProxies(serverId);
   const proxyChoices = useBrowserProxyChoices(proxies.list);
   const profileUsage = (profile: { id: string; agentIds: readonly string[]; tabCount: number }) => {
@@ -49,23 +51,27 @@ function BrowserProfilesList({ serverId, stack }: { serverId: string; stack: Bro
     const proxy = proxyChoices.find((choice) => choice.profileIds.includes(profile.id));
     return proxy ? t("mobile.server.browserProxies.profileUsage", { usage: text, proxy: proxy.name }) : text;
   };
-  if (!available || !profiles || !sharedAgentIds)
+  if (!available)
+    return (
+      <ServerUnavailablePage
+        serverId={serverId}
+        cause={unavailable}
+        message={unavailable === "permission" ? t("mobile.server.browserProfiles.unavailable") : undefined}
+      />
+    );
+  if (!profiles || !sharedAgentIds)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!available
-            ? t("mobile.server.browserProfiles.unavailable")
-            : query.isError
-              ? errorMessage(query.error, t("mobile.server.browserProfiles.loadFailed"))
-              : t("mobile.server.browserProfiles.loading")}
-        </SettingsNote>
-        {available && query.isError ? (
-          <SettingsSection>
-            <SettingsRow disclosure={false} disabled={query.isFetching} onPress={() => void query.refetch()}>
-              <Typography.Paragraph className="text-accent">{t("mobile.server.members.retry")}</Typography.Paragraph>
-            </SettingsRow>
-          </SettingsSection>
-        ) : null}
+        {query.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.browserProfiles.loadFailed")}
+            error={query.error}
+            retrying={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
+        ) : (
+          <SettingsNote>{t("mobile.server.browserProfiles.loading")}</SettingsNote>
+        )}
       </SettingsContent>
     );
   const full = profiles.length >= BROWSER_PROFILE_LIMIT;
