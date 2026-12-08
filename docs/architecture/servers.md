@@ -1410,7 +1410,9 @@ Releases before `large-agent-lists-v1` decode at most 100 agents in a list. Whil
 with 426 `client_update_required`, and closes its event socket with 1008: at the capability
 declaration, or at the next event for a socket that was open before. `/v1/compatibility`, an attachment
 upload (`POST /v1/attachments`), an attachment delete and a message to an agent stay open: their answers
-have no agent list, and the mobile share extension (protocol 9) uses only these. The
+have no agent list, and the mobile share extension (protocol 9) uses only these to send to an agent.
+A share to a channel uses `/v1/channels/commands`, so such a host refuses it; the extension then offers
+to open the app, which sends it. The
 desktop shows its compatibility screen; the web client, mobile and the browser extension show the error
 text. The developer decided on 2026-11-30 to refuse these clients only on a host with more than 100
 agents; a host with 100 or fewer agents serves them as before.
