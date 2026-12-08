@@ -1925,6 +1925,7 @@ try {
           },
           event: { eventMessage: { name: "Party" } },
           vote: { pollUpdateMessage: {} },
+          album: { albumMessage: { expectedImageCount: 2 } },
           senderKey: { senderKeyDistributionMessage: { groupId: GROUP }, messageContextInfo: {} },
           wrappedPhoto: {
             groupMentionedMessage: { message: { imageMessage: { caption: "the menu", mimetype: "image/jpeg" } } },
@@ -1952,6 +1953,7 @@ try {
           poll: "[Poll: Lunch? Options: Pizza, Sushi]",
           event: "[A WhatsApp message that OpenBot cannot read]",
           vote: null,
+          album: null,
           senderKey: null,
           wrappedPhoto: "the menu",
         });
@@ -1972,6 +1974,22 @@ try {
         const sticker = await direct("DM-STICKER", { stickerMessage: { mimetype: "image/webp" } });
         assert.ok(sticker?.type === "message", "A sticker from an allowed contact did not reach the agent.");
         assert.equal(sticker.message.text, "[Sticker]");
+        const quote = await direct("DM-QUOTE", {
+          extendedTextMessage: {
+            text: "what is on this photo?",
+            contextInfo: {
+              stanzaId: "DM-WRAPPED-PHOTO",
+              participant: `${FRIEND}@s.whatsapp.net`,
+              quotedMessage: { groupMentionedMessage: { message: { imageMessage: { mimetype: "image/jpeg" } } } },
+            },
+          },
+        });
+        assert.ok(quote?.type === "message", "A reply from an allowed contact did not reach the agent.");
+        assert.equal(quote.message.replyTo?.files?.length, 1, "The quoted wrapped photo was not listed.");
+        assert.ok(
+          chats.media(`${FRIEND}@s.whatsapp.net|DM-WRAPPED-PHOTO`)?.message?.imageMessage,
+          "A quoted wrapped photo was kept without its opened content, so its download fails.",
+        );
         const unknown = await direct("DM-EVENT", { eventMessage: { name: "Party" } });
         assert.equal(unknown, null, "A message that OpenBot cannot read started an agent turn.");
         assert.equal(
