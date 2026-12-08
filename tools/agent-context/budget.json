@@ -2,9 +2,9 @@
   "bytes": {
     "catalog.descriptions": 48426,
     "catalog.schemas": 86146,
-    "guidance": 27915,
-    "instructions.claude": 17805,
-    "instructions.codex": 18010,
+    "guidance": 27913,
+    "instructions.claude": 17795,
+    "instructions.codex": 18000,
     "list-models.fixture": 2430,
     "visible-tools": 23827
   }
