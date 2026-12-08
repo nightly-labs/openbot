@@ -181,10 +181,16 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
         .map((note) => note.id)
         .join("\n")}`,
   );
+  const [staleComposerError, setStaleComposerError] = createSignal<string | null>(null);
   createEffect(heldContext, () => {
     setHeldReason(null);
+    setStaleComposerError(untrack(currentComposerError));
   });
-  const dockError = () => (heldReason() ?? currentComposerError())?.slice(0, BROWSER_DOCK_LIMITS.error) || null;
+  const freshComposerError = () => {
+    const error = currentComposerError();
+    return error === staleComposerError() ? null : error;
+  };
+  const dockError = () => (heldReason() ?? freshComposerError())?.slice(0, BROWSER_DOCK_LIMITS.error) || null;
   const holdText = (hold: ComposerContextHold): string => {
     switch (hold) {
       case "uploading":
@@ -223,6 +229,7 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
 
   function send(text: string) {
     setHeldReason(null);
+    setStaleComposerError(null);
     const tab = adapterProps.tab;
     const notes = elementNotes();
     const asked = question();
