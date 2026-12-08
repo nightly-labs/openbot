@@ -180,6 +180,7 @@ interface ProviderCliCommand {
   readonly closeInput?: true;
   readonly acpLogout?: true | AcpExtensionMethod;
   readonly pageByOpenBotOn?: readonly NodeJS.Platform[];
+  readonly pageFromAppServerOn?: readonly NodeJS.Platform[];
   readonly failureText?: (output: string) => string | null;
 }
 
@@ -841,7 +842,12 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     codeSignIn: { kind: "codex-device" },
     accounts: {
       homeVariable: "CODEX_HOME",
-      signIn: { argv: ["login"], env: () => ({}), timeoutMs: CLI_LOGIN_TIMEOUT_MS },
+      signIn: {
+        argv: ["login"],
+        env: () => ({}),
+        timeoutMs: CLI_LOGIN_TIMEOUT_MS,
+        pageFromAppServerOn: ["win32"],
+      },
       codeSignIn: {
         flow: "device",
         command: { argv: ["login", "--device-auth"], env: () => ({}), timeoutMs: CLI_LOGIN_TIMEOUT_MS },
