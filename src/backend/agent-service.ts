@@ -1979,6 +1979,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     });
     this.messaging = new MessagingThreads(store.database, mailbox, {
       schedule: (agentId) => this.#drain.scheduleDrain(agentId),
+      wakeProvider: (agentId) => this.#wakeMessagingProvider(agentId),
       queueChanged: (agentId) => this.#mailboxSync.emitQueue(agentId),
       busy: (agentId, linkId) =>
         this.#mailbox.inMessagingLane(agentId, linkId)
@@ -6912,6 +6913,18 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             providerForAgent(agent) === provider &&
             (this.#runsTurn(agent.id) || this.#mailbox.startingDeliveriesForAgent(agent.id).length > 0),
         )
+    );
+  }
+
+  #wakeMessagingProvider(agentId: string): void {
+    const agent = this.#store.get(agentId);
+    if (!agent) return;
+    const provider = providerForAgent(agent);
+    if (this.#providers.wakesAfterIdleStop(provider)) return;
+    Effect.runFork(
+      this.#providers
+        .ensureProvider(provider)
+        .pipe(Effect.ignore, Effect.forkIn(this.#scope, { startImmediately: true })),
     );
   }
 
