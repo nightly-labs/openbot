@@ -275,12 +275,13 @@ final class WatchSession: NSObject, ObservableObject {
   private func wait(for work: Task<Void, Never>, atMost limit: TimeInterval) async {
     await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
       let once = ResumeOnce(continuation)
-      Task {
-        await work.value
+      let timer = Task {
+        try? await Task.sleep(nanoseconds: UInt64(limit * 1_000_000_000))
         once.resume(())
       }
       Task {
-        try? await Task.sleep(nanoseconds: UInt64(limit * 1_000_000_000))
+        await work.value
+        timer.cancel()
         once.resume(())
       }
     }

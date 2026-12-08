@@ -212,7 +212,7 @@ extension VoiceStartingIntent {
           "microphone": microphone,
         ])
       )
-      return try liveCallResult(agent, in: directory)
+      return .result()
     }
     try await startVoice(agent, in: directory)
     return try liveCallResult(agent, in: directory)

@@ -41,7 +41,7 @@ index b276fe771fb2bbe18711722855937fbb16679a75..62c284fea83686c8d3843858a6f92297
          })
      });
 diff --git a/ios/TextFieldView.swift b/ios/TextFieldView.swift
-index 34610094067ba666c2a1021000cd5c6cfcc6d15c..b17a5740ec87fef07737892efc6e045f9e720054 100644
+index 34610094067ba666c2a1021000cd5c6cfcc6d15c..a7587ff22e7ae862c8905504fd878419afd86754 100644
 --- a/ios/TextFieldView.swift
 +++ b/ios/TextFieldView.swift
 @@ -204,6 +204,7 @@ private struct StatefulSelectableTextField: View {
@@ -72,7 +72,7 @@ index 34610094067ba666c2a1021000cd5c6cfcc6d15c..b17a5740ec87fef07737892efc6e045f
      )
    }
  
-@@ -279,6 +286,7 @@ private struct StatefulSelectableTextField: View {
+@@ -279,12 +286,14 @@ private struct StatefulSelectableTextField: View {
        guard userMutatingState else {
          // The text was replaced from JS; drop the selection so indices built for the old string are never validated against the new one.
          localSelection = nil
@@ -80,7 +80,14 @@ index 34610094067ba666c2a1021000cd5c6cfcc6d15c..b17a5740ec87fef07737892efc6e045f
          return
        }
        if let max = props.maxLength, let str = newValue, str.count > max {
-@@ -307,6 +315,7 @@ private struct StatefulSelectableTextField: View {
+         state.value = String(str.prefix(max))
+         return
+       }
++      localSelectionText = newValue ?? ""
+       userMutatingState = false
+       props.onTextChange(["value": newValue])
+       props.onTextChangeSync?.invoke(arguments: [newValue])
+@@ -307,6 +316,7 @@ private struct StatefulSelectableTextField: View {
        let newSel = SwiftUI.TextSelection(range: startIdx..<endIdx)
        if localSelection != newSel {
          localSelection = newSel
