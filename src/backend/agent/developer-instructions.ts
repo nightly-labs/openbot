@@ -447,6 +447,12 @@ export function withoutTurnContext(text: string): string {
   );
 }
 
+export function withoutEchoedTurnContext(text: string): string {
+  const start = text.trimStart();
+  const answer = withoutTurnContext(start);
+  return answer === start ? text : answer;
+}
+
 export function developerInstructionParts(
   agent: AgentSummary,
   sharedRoot: string,

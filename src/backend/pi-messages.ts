@@ -3,7 +3,7 @@ import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { isString } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
-import { withoutTurnContext } from "./agent/developer-instructions";
+import { withoutEchoedTurnContext, withoutTurnContext } from "./agent/developer-instructions";
 import { getArray, getString, isRecord, type ThreadItem } from "./protocol";
 import { providerCall, providerFailure } from "./provider-client-effects";
 
@@ -54,7 +54,7 @@ export function piMessageItems(message: unknown, id: string): ThreadItem[] {
       items.push({
         id: `${id}:text:${index}`,
         type: "agentMessage",
-        text: block.text,
+        text: withoutEchoedTurnContext(block.text),
         phase: step ? "commentary" : "final_answer",
       });
     if (block.type === "thinking" && isString(block.thinking))
