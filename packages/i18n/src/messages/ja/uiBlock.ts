@@ -4,6 +4,7 @@ import type { messages as source } from "../en/uiBlock";
 export const messages = {
   "uiBlock.status.waiting": "対応待ち",
   "uiBlock.confirm.autoActionClock": "{action} · {time}",
+  "uiBlock.closeWithoutAnswer": "回答せずに閉じる",
   "uiBlock.health.summary": "ヘルスケア · {types}",
   "uiBlock.health.onPhoneRead": "このデータを共有するには、iPhone の OpenBot でこのチャットを開いてください。",
   "uiBlock.health.onPhoneWrite": "これらの項目を保存するには、iPhone の OpenBot でこのチャットを開いてください。",

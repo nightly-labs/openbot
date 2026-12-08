@@ -24,6 +24,7 @@ export const messages = defineMessages("uiBlock", {
   "uiBlock.form.invalid": "Some answers are not correct. Check them and try again.",
   "uiBlock.form.hiddenValue": "Hidden",
   "uiBlock.skip": "Skip",
+  "uiBlock.closeWithoutAnswer": "Close without answering",
   "uiBlock.error.answerFailed": "Could not send your answer. Try again.",
   "uiBlock.health.summary": "Apple Health · {types}",
   "uiBlock.health.onPhoneRead": "To share this data, open this chat in OpenBot on your iPhone.",

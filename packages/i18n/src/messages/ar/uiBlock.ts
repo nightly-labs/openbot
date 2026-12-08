@@ -25,6 +25,7 @@ export const messages = {
   "uiBlock.form.invalid": "بعض الإجابات غير صحيحة. تحقّق منها وأعد المحاولة.",
   "uiBlock.form.hiddenValue": "مخفي",
   "uiBlock.skip": "تخطٍّ",
+  "uiBlock.closeWithoutAnswer": "إغلاق دون إجابة",
   "uiBlock.error.answerFailed": "تعذّر إرسال إجابتك. أعد المحاولة.",
   "uiBlock.health.summary": "صحتي · {types}",
   "uiBlock.health.onPhoneRead": "لمشاركة هذه البيانات، افتح هذه الدردشة في OpenBot على iPhone.",

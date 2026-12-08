@@ -256,6 +256,7 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
       waiting={props.disabled !== true}
       error={props.error}
       onSkip={props.disabled || autoAnswer() || confirming() ? undefined : props.onSkip}
+      skipInHeader
       actions={actionButtonsOrNone()}
       elementRef={props.elementRef}
     >

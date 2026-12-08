@@ -26,6 +26,7 @@ export const messages = {
   "uiBlock.form.invalid": "有些回答不正確，請檢查後重試。",
   "uiBlock.form.hiddenValue": "已隱藏",
   "uiBlock.skip": "跳過",
+  "uiBlock.closeWithoutAnswer": "不回答並關閉",
   "uiBlock.error.answerFailed": "回答沒能傳送出去，請重試。",
   "uiBlock.health.summary": "健康 · {types}",
   "uiBlock.health.onPhoneRead": "要共享這些資料，請在 iPhone 上的 OpenBot 中開啟這個對話。",
