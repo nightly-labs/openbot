@@ -80,6 +80,7 @@ export const messages = {
   "account.login.email": "E-mail",
   "account.login.emailRequired": "Digite seu endereço de e-mail.",
   "account.login.emailInvalid": "Digite um endereço de e-mail válido.",
+  "account.login.emailSuggestion": "Você quis dizer {email}?",
   "account.login.checkDelivery": "Verificar entrega",
   "account.login.checkAgainIn": "Verificar de novo em {time}",
   "account.login.sendCode": "Enviar código de login",

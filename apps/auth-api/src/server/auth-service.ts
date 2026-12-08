@@ -11,6 +11,7 @@ import {
   ONE_TIME_CODE_LENGTH,
   validateProfileName,
 } from "@openbot/contracts/validation";
+import { sourceText } from "@openbot/i18n/source";
 import { Context, Effect, Layer, Result, Schema } from "effect";
 import {
   type AccessTokenCheck,
@@ -24,6 +25,8 @@ import type { AccountAttribution } from "./account-attribution";
 import { randomToken, sha256 } from "./crypto";
 import { AuthStoreError } from "./d1-auth-repository";
 import { acceptEveryMailDomain, type MailDomainCheck } from "./mail-domain";
+import { allowEveryRecipient, type MailGuard } from "./mail-guard";
+import { mistypedMailDomainSuggestion } from "./mail-typo";
 import type { Referrals } from "./referrals";
 import type { RemoteFailure } from "./remote-control-plane";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
@@ -72,6 +75,7 @@ interface AuthServiceOptions {
   referrals?: Referrals;
   usesCompanySignIn?: (email: string) => Effect.Effect<boolean, AuthOperationError>;
   receivesMail?: MailDomainCheck | undefined;
+  mailGuard?: MailGuard | undefined;
   accessTokenSecret?: string | undefined;
   accessTokenLifetimeMs?: number;
   sourceIpAllowances?: Pick<SourceIpAllowances, "signIn" | "ticket">;
@@ -111,6 +115,7 @@ class AuthDependencies extends Context.Service<
     referrals: Referrals | null;
     usesCompanySignIn: (email: string) => Effect.Effect<boolean, AuthOperationError>;
     receivesMail: MailDomainCheck;
+    mailGuard: MailGuard;
     accessTokenSecret: string | null;
     accessTokenLifetimeMs: number;
     sourceIpAllowances: Pick<SourceIpAllowances, "signIn" | "ticket">;
@@ -173,6 +178,7 @@ export class AuthService {
       referrals: options.referrals ?? null,
       usesCompanySignIn: options.usesCompanySignIn ?? (() => Effect.succeed(false)),
       receivesMail: options.receivesMail ?? acceptEveryMailDomain,
+      mailGuard: options.mailGuard ?? allowEveryRecipient,
       accessTokenSecret: options.accessTokenSecret || null,
       accessTokenLifetimeMs: options.accessTokenLifetimeMs ?? DEFAULT_ACCESS_TOKEN_LIFETIME_MS,
       sourceIpAllowances: options.sourceIpAllowances ?? { signIn: allowEverySourceIp, ticket: allowEverySourceIp },
@@ -248,7 +254,7 @@ export class AuthService {
 
       const resend = latestChallenge !== null && latestChallenge > now - CHALLENGE_TTL_MS;
       const storeReviewCode = storeReviewCodeFor(dependencies.storeReviewSignIn, email);
-      if (!storeReviewCode && !(yield* dependencies.receivesMail(email))) return yield* invalidEmail();
+      if (!storeReviewCode) yield* admitSignInCode(dependencies, email, now);
       const code =
         storeReviewCode ??
         (dependencies.exposeDevelopmentCode ? yield* developmentOneTimeCode(challengeId) : generateOneTimeCode());
@@ -634,7 +640,8 @@ export class AuthService {
     function* (recipientEmail: string): Effect.fn.Return<void, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
       const email = yield* authValidate(() => normalizeEmail(recipientEmail));
-      if (!(yield* dependencies.receivesMail(email))) return yield* invalidEmail();
+      yield* ensureMailDomain(dependencies, email);
+      if (yield* dependencies.mailGuard.isSuppressed(email, dependencies.now())) return yield* undeliverableEmail();
     },
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
   );
@@ -1063,6 +1070,33 @@ export class AuthService {
   });
 }
 
+const ensureMailDomain = Effect.fn("AuthService.ensureMailDomain")(function* (
+  dependencies: Pick<AuthDependencies["Service"], "receivesMail">,
+  email: string,
+) {
+  const suggestion = mistypedMailDomainSuggestion(email);
+  if (suggestion !== null) return yield* invalidEmail(suggestion);
+  if (!(yield* dependencies.receivesMail(email))) return yield* invalidEmail();
+});
+
+const admitSignInCode = Effect.fn("AuthService.admitSignInCode")(function* (
+  dependencies: Pick<AuthDependencies["Service"], "receivesMail" | "mailGuard">,
+  email: string,
+  now: number,
+) {
+  yield* ensureMailDomain(dependencies, email);
+  const admission = yield* dependencies.mailGuard.admitSignInCode(email, now);
+  if (admission.kind === "suppressed") return yield* undeliverableEmail();
+  if (admission.kind === "daily_limit") {
+    return yield* new AuthServiceError(
+      429,
+      "rate_limited",
+      "Too many sign-in attempts. Try again later.",
+      admission.retryAfterSeconds,
+    );
+  }
+});
+
 const enforceSourceIpLimit = Effect.fn("AuthService.enforceSourceIpLimit")(function* (
   allow: SourceIpAllowance,
   key: string,
@@ -1101,9 +1135,10 @@ export class AuthServiceError extends Schema.TaggedError<AuthServiceError>()("Au
   code: Schema.String,
   message: Schema.String,
   retryAfterSeconds: Schema.optional(Schema.Number),
+  suggestion: Schema.optional(Schema.String),
 }) {
-  constructor(status: number, code: string, message: string, retryAfterSeconds?: number) {
-    super({ status, code, message, retryAfterSeconds });
+  constructor(status: number, code: string, message: string, retryAfterSeconds?: number, suggestion?: string) {
+    super({ status, code, message, retryAfterSeconds, suggestion });
   }
 }
 
@@ -1173,8 +1208,12 @@ function normalizeOneTimeCode(value: string): string {
   return normalized;
 }
 
-function invalidEmail(): AuthServiceError {
-  return new AuthServiceError(400, "invalid_email", "Enter a valid email address.");
+function invalidEmail(suggestion?: string): AuthServiceError {
+  return new AuthServiceError(400, "invalid_email", "Enter a valid email address.", undefined, suggestion);
+}
+
+function undeliverableEmail(): AuthServiceError {
+  return new AuthServiceError(422, "email_undeliverable", sourceText("error.auth.emailUndeliverable"));
 }
 
 export function normalizeEmail(value: string): string {

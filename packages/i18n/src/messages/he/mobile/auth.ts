@@ -57,6 +57,8 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "ממתין להתחברות דרך החברה…",
   "mobile.auth.email.developmentCode": "קוד פיתוח: {code}",
   "mobile.auth.email.error.invalidEmail": "יש להזין כתובת אימייל תקינה.",
+  "mobile.auth.email.suggestion": "האם התכוונת ל-{email}?",
+  "mobile.auth.email.error.undeliverable": "דואר לכתובת הזו הוחזר. בדוק את הכתובת או השתמש בכתובת דוא״ל אחרת.",
   "mobile.auth.email.error.wait": "יש להמתין לפני בקשת קוד נוסף.",
   "mobile.auth.email.error.deliveryUnconfirmed":
     "OpenBot לא הצליח לאשר שהקוד נשלח. יש לבדוק את המשלוח לפני שליחת קוד נוסף.",

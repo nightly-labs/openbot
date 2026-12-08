@@ -59,6 +59,9 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "Şirket oturumu bekleniyor…",
   "mobile.auth.email.developmentCode": "Geliştirme kodu: {code}",
   "mobile.auth.email.error.invalidEmail": "Geçerli bir e-posta adresi girin.",
+  "mobile.auth.email.suggestion": "{email} mı demek istediniz?",
+  "mobile.auth.email.error.undeliverable":
+    "Bu adrese gönderilen e-posta geri döndü. Adresi kontrol edin veya başka bir e-posta kullanın.",
   "mobile.auth.email.error.wait": "Başka bir kod istemeden önce bekleyin.",
   "mobile.auth.email.error.deliveryUnconfirmed":
     "OpenBot kodun gönderildiğini doğrulayamadı. Başka bir kod göndermeden önce teslimatı kontrol edin.",
