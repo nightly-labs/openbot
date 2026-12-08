@@ -4,7 +4,14 @@ import { mkdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Readable, Writable } from "node:stream";
-import { type AgentSummary, isAgentSummary, LOCAL_SERVER_LIMIT, type ServerSummary } from "@openbot/contracts/ipc";
+import {
+  type AgentSummary,
+  type AvatarImageInput,
+  isAgentSummary,
+  LOCAL_SERVER_LIMIT,
+  type ServerSummary,
+} from "@openbot/contracts/ipc";
+import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { registerSecretValue } from "@openbot/logging";
 import { Deferred, Duration, Effect, Exit, Schema, Scope, Semaphore } from "effect";
@@ -20,8 +27,10 @@ import {
   LOCAL_SERVER_READY_PREFIX,
   LOCAL_SERVER_WORKING_PREFIX,
   type LocalServerCommand,
+  type LocalServerIdentityUpdate,
   type LocalServerMarketplaceRequest,
   type LocalServerReady,
+  parseLocalServerIdentity,
   parseLocalServerMarketplaceRequest,
 } from "../local-server-child";
 import type { LocalServerAttachInput, RemoteServerManager } from "../remote-server-manager";
@@ -45,6 +54,7 @@ const RESTART_LIMIT = 3;
 const PUBLISH_RETRY_FIRST_MS = 1_000;
 const PUBLISH_RETRY_MAX_MS = 60_000;
 const PUBLISH_RETRY_AFTER_LIMIT_MS = 60 * 60_000;
+const IDENTITY_RETRY_LIMIT = 5;
 const SESSION_RENEW_AFTER_MS = 7 * 24 * 60 * 60_000;
 const SESSION_CHECK_INTERVAL = Duration.hours(1);
 const PROVIDER_HOMES_FOLDER = "provider-homes";
@@ -156,6 +166,11 @@ interface LocalServerAccount {
   credential(hostId: string): string | null;
   listMembers(hostId: string): Effect.Effect<RemoteMemberRecord[], RemoteWorkflowError>;
   remove(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
+  updateLogo(
+    hostId: string,
+    logo: { image: AvatarImageInput; version: string } | null,
+  ): Effect.Effect<void, RemoteWorkflowError>;
+  updateAppearance(hostId: string, appearance: ServerAppearance | null): Effect.Effect<void, RemoteWorkflowError>;
   apiOrigin: string;
   requestAuthorized(path: string, init: RequestInit): Effect.Effect<unknown, RemoteWorkflowError>;
   downloadAuthorized(path: string): Effect.Effect<Uint8Array, RemoteWorkflowError>;
@@ -292,6 +307,8 @@ export class LocalServers {
   readonly #publishRetries = new Set<RunningChild>();
   #publishedAccountId: string | null = null;
   readonly #memberReads = new Map<string, boolean>();
+  readonly #identityUpdates = new Map<RunningChild, LocalServerIdentityUpdate>();
+  readonly #identitySyncs = new Set<RunningChild>();
   readonly #accountSteps = Semaphore.makeUnsafe(1);
   #stopped = false;
 
@@ -570,6 +587,78 @@ export class LocalServers {
     );
   }
 
+  #queueIdentity(id: string, running: RunningChild, update: LocalServerIdentityUpdate): void {
+    if (this.#running.get(id) !== running) return;
+    this.#identityUpdates.set(running, { ...this.#identityUpdates.get(running), ...update });
+    if (this.#identitySyncs.has(running)) return;
+    this.#identitySyncs.add(running);
+    this.#background(this.#syncIdentity(id, running));
+  }
+
+  readonly #syncIdentity = Effect.fn("LocalServers.syncIdentity")(function* (
+    this: LocalServers,
+    id: string,
+    running: RunningChild,
+  ) {
+    for (let attempt = 0; ; ) {
+      const failed = yield* this.#accountSteps.withPermit(this.#writeIdentity(id, running));
+      if (!this.#identityUpdates.has(running)) {
+        this.#identitySyncs.delete(running);
+        return;
+      }
+      if (!failed) continue;
+      if (attempt >= IDENTITY_RETRY_LIMIT) {
+        this.#identityUpdates.delete(running);
+        this.#identitySyncs.delete(running);
+        return;
+      }
+      yield* Effect.sleep(Duration.millis(publishRetryDelayMs(attempt, 0)));
+      attempt += 1;
+    }
+  });
+
+  readonly #writeIdentity = Effect.fn("LocalServers.writeIdentity")(function* (
+    this: LocalServers,
+    id: string,
+    running: RunningChild,
+  ) {
+    const update = this.#identityUpdates.get(running);
+    this.#identityUpdates.delete(running);
+    const ready = this.#ready.get(id);
+    const accountId = this.#options.account.accountId();
+    if (
+      !update ||
+      !ready ||
+      this.#running.get(id) !== running ||
+      running.stopping ||
+      !this.#published.has(id) ||
+      accountId === null ||
+      accountId !== this.#publishedAccountId
+    )
+      return false;
+    const failed: LocalServerIdentityUpdate = {};
+    const write = (operation: Effect.Effect<void, RemoteWorkflowError>) =>
+      operation.pipe(
+        Effect.as(true),
+        Effect.catch(({ cause }) =>
+          Effect.sync(() => {
+            this.#options.log.warn("The logo of a server on this computer was not saved to the account.", cause);
+            return false;
+          }),
+        ),
+      );
+    if (update.logo !== undefined && !(yield* write(this.#options.account.updateLogo(ready.serverId, update.logo))))
+      failed.logo = update.logo;
+    if (
+      update.appearance !== undefined &&
+      !(yield* write(this.#options.account.updateAppearance(ready.serverId, update.appearance)))
+    )
+      failed.appearance = update.appearance;
+    if (failed.logo === undefined && failed.appearance === undefined) return false;
+    this.#identityUpdates.set(running, { ...failed, ...this.#identityUpdates.get(running) });
+    return true;
+  });
+
   #send(id: string, command: LocalServerCommand): void {
     const running = this.#running.get(id);
     const control = running && !running.stopping ? controlPipe(running.child, this.#options.platform) : null;
@@ -710,6 +799,11 @@ export class LocalServers {
         const marketplace = parseLocalServerMarketplaceRequest(line);
         if (marketplace) {
           this.#readMarketplace(entry.id, running, marketplace);
+          return;
+        }
+        const identity = parseLocalServerIdentity(line);
+        if (identity) {
+          this.#queueIdentity(entry.id, running, identity);
           return;
         }
         const working = parseWorkingLine(line);

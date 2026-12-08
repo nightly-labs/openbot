@@ -111,6 +111,8 @@ function servers(
       credential: () => MACHINE_TOKEN,
       listMembers: () => Effect.succeed([]),
       remove: () => Effect.void,
+      updateLogo: () => Effect.void,
+      updateAppearance: () => Effect.void,
       apiOrigin: "https://api.openbot.run",
       requestAuthorized: () => Effect.succeed(null),
       downloadAuthorized: () => Effect.succeed(new Uint8Array()),

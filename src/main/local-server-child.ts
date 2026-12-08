@@ -1,20 +1,27 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { Socket } from "node:net";
 import { isAbsolute } from "node:path";
 import type { Readable } from "node:stream";
-import type { AgentSummary } from "@openbot/contracts/ipc";
+import { isAvatarMimeType, isValidAvatarImage } from "@openbot/contracts/avatar-images";
+import type { AgentSummary, AvatarImageInput } from "@openbot/contracts/ipc";
+import {
+  optionalServerAppearanceField,
+  type ServerAppearance,
+} from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Exit, Schema, Semaphore } from "effect";
 import { CentralAuthOperationError } from "./central-auth-effects";
 import { decodeRemoteMembers, type RemoteMemberRecord } from "./central-auth-records";
 import type { HostService } from "./host-service";
 import { RemoteWorkflowError } from "./remote-service-effects";
-import type { TeamStore } from "./team-store";
+import type { TeamIdentity, TeamStore } from "./team-store";
 
 export const LOCAL_SERVER_OWNER_USERNAME = "owner";
 export const LOCAL_SERVER_READY_PREFIX = "OPENBOT_LOCAL_SERVER_READY ";
 export const LOCAL_SERVER_MEMBERS_REQUEST = "OPENBOT_LOCAL_SERVER_REQUEST members";
 export const LOCAL_SERVER_WORKING_PREFIX = "OPENBOT_LOCAL_SERVER_WORKING ";
+const LOCAL_SERVER_IDENTITY_PREFIX = "OPENBOT_LOCAL_SERVER_IDENTITY ";
 const LOCAL_SERVER_WORKING_DELAY_MS = 100;
 const LOCAL_SERVER_MEMBERS_TIMEOUT_MS = 30_000;
 const LOCAL_SERVER_MARKETPLACE_REQUEST_PREFIX = "OPENBOT_LOCAL_SERVER_REQUEST marketplace ";
@@ -285,17 +292,90 @@ export function reportLocalServerWorkingAgents({
   });
 }
 
+export interface LocalServerIdentityUpdate {
+  logo?: { image: AvatarImageInput; version: string } | null;
+  appearance?: ServerAppearance | null;
+}
+
+const localServerIdentityLineSchema = Schema.Struct({
+  logo: Schema.optional(
+    Schema.NullOr(Schema.Struct({ version: Schema.String, mimeType: Schema.String, bytes: Schema.String })),
+  ),
+  appearance: Schema.optional(Schema.Unknown),
+});
+const decodeLocalServerIdentityLine = Schema.decodeUnknownSync(localServerIdentityLineSchema);
+
+export function formatLocalServerIdentity(update: LocalServerIdentityUpdate): string {
+  const logo =
+    update.logo === undefined
+      ? {}
+      : {
+          logo: update.logo && {
+            version: update.logo.version,
+            mimeType: update.logo.image.mimeType,
+            bytes: Buffer.from(update.logo.image.bytes).toString("base64"),
+          },
+        };
+  const appearance = update.appearance === undefined ? {} : { appearance: update.appearance };
+  return `${LOCAL_SERVER_IDENTITY_PREFIX}${JSON.stringify({ ...logo, ...appearance })}\n`;
+}
+
+function decodeIdentityLogo(logo: { version: string; mimeType: string; bytes: string }): LocalServerIdentityUpdate {
+  const { mimeType, version } = logo;
+  const bytes = new Uint8Array(Buffer.from(logo.bytes, "base64"));
+  if (!isAvatarMimeType(mimeType) || !isValidAvatarImage(mimeType, bytes)) return {};
+  return { logo: { version, image: { mimeType, bytes } } };
+}
+
+export function parseLocalServerIdentity(line: string): LocalServerIdentityUpdate | null {
+  if (!line.startsWith(LOCAL_SERVER_IDENTITY_PREFIX)) return null;
+  try {
+    const value = decodeLocalServerIdentityLine(JSON.parse(line.slice(LOCAL_SERVER_IDENTITY_PREFIX.length)));
+    const logo = value.logo === undefined ? {} : value.logo === null ? { logo: null } : decodeIdentityLogo(value.logo);
+    return { ...logo, ...(value.appearance === undefined ? {} : optionalServerAppearanceField(value.appearance)) };
+  } catch {
+    return null;
+  }
+}
+
+const readLocalServerIdentity = Effect.fn("LocalServerChild.readIdentity")(function* (
+  teamStore: Pick<TeamStore, "getIdentity" | "resolveLogo">,
+  fields: { logo: boolean; appearance: boolean },
+  keepEmpty: boolean,
+) {
+  const update: LocalServerIdentityUpdate = {};
+  const appearance = teamStore.getIdentity()?.appearance ?? null;
+  if (fields.appearance && (appearance !== null || keepEmpty)) update.appearance = appearance;
+  if (!fields.logo) return update;
+  const logo = teamStore.resolveLogo();
+  if (!logo) {
+    if (keepEmpty) update.logo = null;
+    return update;
+  }
+  const bytes = yield* Effect.tryPromise({
+    try: () => readFile(logo.path),
+    catch: (cause) => new RemoteWorkflowError({ cause }),
+  });
+  update.logo = { version: logo.version, image: { mimeType: logo.mimeType, bytes: new Uint8Array(bytes) } };
+  return update;
+});
+
+function identityFields(identity: TeamIdentity | null): { logo: string | null; appearance: string } {
+  return { logo: identity?.logoVersion ?? null, appearance: JSON.stringify(identity?.appearance ?? null) };
+}
+
 export function formatLocalServerReady(ready: LocalServerReady): string {
   return `${LOCAL_SERVER_READY_PREFIX}${JSON.stringify(ready)}\n`;
 }
 
 export interface StartLocalServerChildOptions {
   environment: LocalServerChildEnvironment;
-  teamStore: Pick<TeamStore, "configured" | "configure" | "getIdentity" | "getOwnerMemberId">;
-  host: Pick<HostService, "startLoopbackOnly" | "applyAccountDirectory">;
+  teamStore: Pick<TeamStore, "configured" | "configure" | "getIdentity" | "getOwnerMemberId" | "resolveLogo">;
+  host: Pick<HostService, "startLoopbackOnly" | "applyAccountDirectory" | "on">;
   members: Pick<LocalServerMembers, "answer">;
   marketplace: Pick<LocalServerMarketplace, "answer">;
   writeReady: (line: string) => void;
+  writeIdentity: (line: string) => void;
   readCommands: (onLine: (line: string) => void) => void;
   publisher: LocalServerPublisher;
   warn: (message: string, cause: unknown) => void;
@@ -306,6 +386,7 @@ export const startLocalServerChild = Effect.fn("LocalServerChild.start")(functio
   teamStore,
   host,
   writeReady,
+  writeIdentity,
   readCommands,
   publisher,
   members,
@@ -320,6 +401,28 @@ export const startLocalServerChild = Effect.fn("LocalServerChild.start")(functio
   if (!identity || !status.apiUrl || !ownerMemberId)
     return yield* new RemoteWorkflowError({ cause: new Error("The local server has no identity or API address.") });
   const commands = Semaphore.makeUnsafe(1);
+  const identityReports = Semaphore.makeUnsafe(1);
+  const reportIdentity = (fields: { logo: boolean; appearance: boolean }, keepEmpty: boolean) =>
+    identityReports.withPermit(
+      readLocalServerIdentity(teamStore, fields, keepEmpty).pipe(
+        Effect.flatMap((update) =>
+          Effect.sync(() => {
+            if (update.logo !== undefined || update.appearance !== undefined)
+              writeIdentity(formatLocalServerIdentity(update));
+          }),
+        ),
+        Effect.catch((error) =>
+          Effect.sync(() => warn("The server on this computer did not send its logo to the desktop app.", error.cause)),
+        ),
+      ),
+    );
+  let reported = identityFields(identity);
+  host.on("changed", () => {
+    const next = identityFields(teamStore.getIdentity());
+    const fields = { logo: next.logo !== reported.logo, appearance: next.appearance !== reported.appearance };
+    reported = next;
+    if (fields.logo || fields.appearance) Effect.runFork(reportIdentity(fields, true));
+  });
   readCommands((line) => {
     const command = parseLocalServerCommand(line);
     if (!command) return;
@@ -344,7 +447,12 @@ export const startLocalServerChild = Effect.fn("LocalServerChild.start")(functio
       );
       return;
     }
-    const run = command.type === "publish" ? publisher.publish(command.machineToken) : publisher.unpublish();
+    const run =
+      command.type === "publish"
+        ? publisher
+            .publish(command.machineToken)
+            .pipe(Effect.andThen(reportIdentity({ logo: true, appearance: true }, false)))
+        : publisher.unpublish();
     Effect.runFork(
       commands.withPermit(
         run.pipe(
