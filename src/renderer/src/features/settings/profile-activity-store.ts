@@ -77,9 +77,13 @@ export function createProfileActivityStore(
       const unsubscribe = port().agent.onScopedEvent(({ serverId: eventServerId, event }) => {
         if (eventServerId === target && event.type === "turn-completed") refresh.request();
       });
+      const reconnect = port().servers.onEvent((servers) => {
+        if (servers.some((item) => item.id === target && item.state === "online")) void load();
+      });
       return () => {
         refresh.dispose();
         unsubscribe();
+        reconnect();
       };
     },
   );

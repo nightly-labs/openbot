@@ -251,7 +251,7 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
           <SettingsProfileTab
             store={profile}
             account={props.account}
-            activity={profileActivity}
+            activity={props.server ? profileActivity : undefined}
             canListSessions
             canRevokeSession
             onSignOut={props.onSignOut}
