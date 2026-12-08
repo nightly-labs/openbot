@@ -206,6 +206,7 @@ export const messages = {
   "mobile.chat.preview.previousPart": "الجزء السابق",
   "mobile.chat.preview.nextPart": "الجزء التالي",
   "mobile.chat.preview.pdfFailed": "تعذّر عرض ملف PDF هذا.",
+  "mobile.chat.preview.pageFailed": "تعذّر عرض هذه الصفحة. شاركها لفتحها في تطبيق آخر.",
   "mobile.chat.preview.spreadsheetFailed": "تعذّرت قراءة جدول البيانات هذا.",
   "mobile.chat.preview.spreadsheetTooLarge": "جدول البيانات هذا كبير جدًا للمعاينة. شاركه لفتحه في تطبيق آخر.",
   "mobile.chat.preview.spreadsheetTruncated": "تقتصر المعاينة على أول {rows} صف و{columns} عمود.",

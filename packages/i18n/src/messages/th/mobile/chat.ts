@@ -122,6 +122,7 @@ export const messages = {
   "mobile.chat.preview.previousPart": "ส่วนก่อนหน้า",
   "mobile.chat.preview.nextPart": "ส่วนถัดไป",
   "mobile.chat.preview.pdfFailed": "แสดง PDF นี้ไม่ได้",
+  "mobile.chat.preview.pageFailed": "แสดงหน้านี้ไม่ได้ แชร์เพื่อเปิดในแอปอื่น",
   "mobile.chat.preview.spreadsheetFailed": "อ่านสเปรดชีตนี้ไม่ได้",
   "mobile.chat.preview.spreadsheetTooLarge": "สเปรดชีตนี้ใหญ่เกินกว่าจะแสดงตัวอย่างได้ แชร์เพื่อเปิดในแอปอื่น",
   "mobile.chat.preview.spreadsheetTruncated": "แสดงตัวอย่างเฉพาะ {rows} แถวและ {columns} คอลัมน์แรก",
