@@ -16,6 +16,7 @@ import { ACP_SESSION_PROCESS_START_TIMEOUT_MS } from "./acp-client";
 import { shownFailureDetail } from "./acp-flavor";
 import { secretElicitationField } from "./agent/prompts";
 import { TurnContext } from "./agent/turn-context";
+import { USAGE_LIMIT_METHOD } from "./agent/usage-limit-gate";
 import { type AgentClient, type AgentProvider, type DiagnosticOrigin, RequestTimeoutError } from "./agent-client";
 import { type AgentCliInfo, cliPathEnvironment, cliSpawnTarget } from "./cli";
 import { runCauseEffect } from "./effect-boundary";
@@ -36,6 +37,7 @@ import {
 } from "./mcp-provider-shapes";
 import { isInheritedProfileValue, mcpSecretValues, redactMcpValues } from "./mcp-redaction";
 import {
+  isShownMuseItem,
   MuseApproval,
   MuseItem,
   MuseModels,
@@ -45,6 +47,7 @@ import {
   MuseUsage,
   MuseUserInput,
   museThreadItem,
+  museUsageLimitResetsAt,
 } from "./muse-protocol";
 import { PendingServerRequests } from "./pending-server-requests";
 import type { SpawnTarget } from "./process-confinement";
@@ -804,7 +807,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   }
   #publish(thread: MuseThread, item: MuseItem): void {
     const turn = thread.turn;
-    if (!turn || (item.turnId && item.turnId !== turn.id && !turn.compact)) return;
+    if (!turn || !isShownMuseItem(item) || (item.turnId && item.turnId !== turn.id && !turn.compact)) return;
     const old = turn.items.get(item.itemId);
     if (old && old.revision >= item.revision) return;
     turn.items.set(item.itemId, item);
@@ -981,6 +984,9 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
       const history = yield* this.#history(thread.id);
       for (const item of history) this.#publish(thread, item);
       if (terminal.terminal === "failed") {
+        const resetsAt = terminal.error ? museUsageLimitResetsAt(terminal.error, Date.now()) : undefined;
+        if (resetsAt !== undefined)
+          this.#emit(USAGE_LIMIT_METHOD, { threadId: thread.id, turnId: terminal.turnId, resetsAt });
         const message = this.#redact(
           terminal.error?.message ?? terminal.reason ?? sourceText("error.provider.museTurnFailed"),
         );
@@ -1144,7 +1150,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         !(yield* consume({
           turnId: id,
           ...(status ? { status } : {}),
-          items: request.items === "full" ? turn.map((item) => this.#publicItem(item)) : [],
+          items: request.items === "full" ? turn.filter(isShownMuseItem).map((item) => this.#publicItem(item)) : [],
           complete: true,
         }))
       )
