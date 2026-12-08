@@ -180,6 +180,8 @@ export const messages = {
   "status.agent.gmailSend.attachments": "Pièces jointes",
   "status.agent.gmailSend.noSubject": "(sans objet)",
   "status.agent.gmailSend.bodyCut": "L'e-mail est plus long. Ouvre le brouillon dans Gmail pour tout lire.",
-  "status.agent.gmailSend.send": "Envoyer",
+  "status.agent.gmailSend.textVersion":
+    "Les applications de messagerie qui n'affichent que du texte brut affichent cette version :",
+  "status.agent.gmailSend.send": "Envoyer l'e-mail",
   "status.agent.gmailSend.cancel": "Ne pas envoyer",
 } as const satisfies PartialTranslation<typeof source>;

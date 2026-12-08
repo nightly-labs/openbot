@@ -10,6 +10,7 @@ const GMAIL_API_URL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const GMAIL_BODY_LIMIT = 4 * 1024 * 1024;
 const GMAIL_REQUEST_TIMEOUT_MS = 20_000;
 const PREVIEW_BODY_LIMIT = 6_000;
+const PREVIEW_PART_LIMIT = 3_500;
 
 export interface GmailAccountToken {
   name: string;
@@ -26,6 +27,7 @@ export interface GmailDraft {
   bcc: string;
   subject: string;
   body: string;
+  textBody: string;
   bodyCut: boolean;
   attachments: string[];
 }
@@ -60,17 +62,21 @@ export const findGmailDraft = Effect.fn("Gmail.findDraft")(function* (
   return null;
 });
 
-export const sendGmailDraft = Effect.fn("Gmail.sendDraft")(function* (draft: GmailDraft, api: GmailApi = {}) {
-  const now = yield* gmailRequest(
-    api,
-    draft.account.token,
-    `/drafts/${encodeURIComponent(draft.draftId)}?format=minimal`,
-  );
+export const sendGmailDraft = Effect.fn("Gmail.sendDraft")(function* (
+  draft: GmailDraft,
+  accounts: Effect.Effect<readonly GmailAccountToken[], unknown>,
+  api: GmailApi = {},
+) {
+  const signedIn = yield* accounts.pipe(Effect.catch(() => Effect.succeed<readonly GmailAccountToken[]>([])));
+  const token = signedIn.find((account) => account.name === draft.account.name)?.token;
+  if (!token) return yield* sendFailed("the Gmail account is not signed in");
+  const now = yield* gmailRequest(api, token, `/drafts/${encodeURIComponent(draft.draftId)}?format=minimal`);
+  if (now.status !== 200 && now.status !== 404) return yield* sendFailed(gmailError(now.body) ?? `HTTP ${now.status}`);
   const current = now.status === 200 ? draftSchema.safeParse(now.body) : null;
   const messageId = current?.success ? current.data.message.id : undefined;
-  if (now.status === 404 || messageId !== draft.messageId)
+  if (messageId !== draft.messageId)
     return yield* new GmailDraftFailed({ message: sourceText("error.backend.gmailDraftChanged") });
-  const sent = yield* gmailRequest(api, draft.account.token, "/drafts/send", { id: draft.draftId });
+  const sent = yield* gmailRequest(api, token, "/drafts/send", { id: draft.draftId });
   if (sent.status !== 200) return yield* sendFailed(gmailError(sent.body) ?? `HTTP ${sent.status}`);
   const message = sentSchema.safeParse(sent.body);
   if (!message.success) return yield* sendFailed("unreadable answer");
@@ -88,7 +94,13 @@ export function gmailSendCardSpec(draft: GmailDraft): UiBlockSpec | null {
     ["status.agent.gmailSend.subject", draft.subject || sourceText("status.agent.gmailSend.noSubject")],
     ["status.agent.gmailSend.attachments", draft.attachments.join(", ")],
   ] as const;
-  const fence = "`".repeat(Math.max(3, ...[...draft.body.matchAll(/`+/gu)].map((run) => run[0].length + 1)));
+  const fence = "`".repeat(
+    Math.max(3, ...[...`${draft.body}${draft.textBody}`.matchAll(/`+/gu)].map((run) => run[0].length + 1)),
+  );
+  const block = (text: string) => `${fence}text\n${text}\n${fence}`;
+  const textVersion = draft.textBody
+    ? `\n\n${sourceText("status.agent.gmailSend.textVersion")}\n\n${block(draft.textBody)}`
+    : "";
   const cut = draft.bodyCut ? `\n\n${sourceText("status.agent.gmailSend.bodyCut")}` : "";
   return normalizeUiBlockSpec({
     type: "confirm",
@@ -96,7 +108,7 @@ export function gmailSendCardSpec(draft: GmailDraft): UiBlockSpec | null {
     fields: fields
       .filter(([, value]) => value.trim() !== "")
       .map(([label, value]) => ({ label: sourceText(label), value: value.slice(0, UI_BLOCK_LIMITS.text) })),
-    preview: `${fence}text\n${draft.body}\n${fence}${cut}`.slice(0, UI_BLOCK_LIMITS.preview),
+    preview: `${block(draft.body)}${textVersion}${cut}`.slice(0, UI_BLOCK_LIMITS.preview),
     actions: [
       { id: GMAIL_SEND_ACTION_ID, label: sourceText("status.agent.gmailSend.send"), style: "primary", confirm: true },
       { id: "cancel", label: sourceText("status.agent.gmailSend.cancel") },
@@ -181,8 +193,10 @@ function readDraft(body: unknown, draftId: string, account: GmailAccountToken): 
   const headers = new Map((payload.headers ?? []).map((header) => [header.name.toLowerCase(), header.value]));
   const attachments: string[] = [];
   const plain = partText(payload, "text/plain", attachments);
-  const html = plain === null ? partText(payload, "text/html", []) : null;
-  const full = (plain ?? (html === null ? (message.snippet ?? "") : htmlText(html))).replace(/\r\n/gu, "\n").trim();
+  const html = partText(payload, "text/html", []);
+  const full = mailText(html === null ? (plain ?? message.snippet ?? "") : htmlText(html));
+  const text = html !== null && plain !== null && squashed(plain) !== squashed(full) ? mailText(plain) : "";
+  const limit = text ? PREVIEW_PART_LIMIT : PREVIEW_BODY_LIMIT;
   return {
     draftId,
     messageId: message.id,
@@ -192,10 +206,19 @@ function readDraft(body: unknown, draftId: string, account: GmailAccountToken): 
     cc: headers.get("cc") ?? "",
     bcc: headers.get("bcc") ?? "",
     subject: headers.get("subject") ?? "",
-    body: full.slice(0, PREVIEW_BODY_LIMIT),
-    bodyCut: full.length > PREVIEW_BODY_LIMIT,
+    body: full.slice(0, limit),
+    textBody: text.slice(0, limit),
+    bodyCut: full.length > limit || text.length > limit,
     attachments,
   };
+}
+
+function mailText(text: string): string {
+  return text.replace(/\r\n/gu, "\n").trim();
+}
+
+function squashed(text: string): string {
+  return text.replace(/\s+/gu, " ").trim();
 }
 
 function partText(part: GmailPart, mimeType: string, attachments: string[]): string | null {

@@ -223,7 +223,8 @@ export const messages = defineMessages("status.agent", {
   "status.agent.gmailSend.attachments": "Attachments",
   "status.agent.gmailSend.noSubject": "(no subject)",
   "status.agent.gmailSend.bodyCut": "The email is longer. Open the draft in Gmail to read all of it.",
-  "status.agent.gmailSend.send": "Send",
+  "status.agent.gmailSend.textVersion": "Mail apps that show only plain text show this version:",
+  "status.agent.gmailSend.send": "Send email",
   "status.agent.gmailSend.cancel": "Don't send",
   "status.agent.importedChatTitle": "Imported chat",
   "status.agent.takeoverLateCompleted":

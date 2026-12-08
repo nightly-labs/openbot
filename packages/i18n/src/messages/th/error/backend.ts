@@ -265,6 +265,8 @@ export const messages = {
     "เซิร์ฟเวอร์ปฏิเสธบัญชีที่คุณใช้ลงชื่อเข้าใช้ ตรวจสอบว่าบัญชีนี้ใช้บริการได้ หากต้องการใช้บัญชีอื่น ให้ออกจากระบบ แล้วลงชื่อเข้าใช้อีกครั้ง",
   "error.backend.mcpSignInClientRefused":
     "เซิร์ฟเวอร์ลงชื่อเข้าใช้ไม่ยอมรับ OpenBot ตอนทำการลงชื่อเข้าใช้ให้เสร็จ ลงชื่อเข้าใช้อีกครั้ง: OpenBot จะลงทะเบียนกับเซิร์ฟเวอร์ใหม่",
+  "error.backend.googleSignInNeedsAccount": "ลงชื่อเข้าใช้บัญชี OpenBot ก่อน OpenBot ต้องใช้บัญชีนี้เพื่อลงชื่อเข้าใช้ Google ให้เสร็จ",
+  "error.backend.googleSignInUnavailable": "OpenBot ลงชื่อเข้าใช้ Google ไม่สำเร็จ ลองอีกครั้งภายหลัง",
   "error.backend.mcpSignInAppRefused":
     "เซิร์ฟเวอร์ลงชื่อเข้าใช้ไม่ยอมรับแอปลงชื่อเข้าใช้ของเซิร์ฟเวอร์นี้ ตรวจสอบ client ID และ client secret ของแอปลงชื่อเข้าใช้ แล้วลงชื่อเข้าใช้อีกครั้ง",
   "error.backend.mcpSignInAppSecretMissing":
@@ -510,4 +512,7 @@ export const messages = {
   "error.backend.taskRemoteUnsupported": "งานใช้ได้เฉพาะกับเอเจนต์บนคอมพิวเตอร์เครื่องนี้",
   "error.backend.taskMessageFailed": "OpenBot ไม่สามารถส่งข้อความถึงงานได้ ลองอีกครั้งภายหลัง",
   "error.backend.taskStartFailed": "OpenBot ไม่สามารถเริ่มงานได้ ทำงานในรอบนี้แทน",
+  "error.backend.uiBlockActionRunning": "OpenBot ยังทำสิ่งนี้อยู่ รอจนกว่าจะเสร็จ",
+  "error.backend.gmailDraftChanged": "ฉบับร่างเปลี่ยนไปหลังจาก OpenBot แสดงแล้ว จึงไม่ได้ส่ง ขอให้เอเจนต์แสดงอีกครั้ง",
+  "error.backend.gmailSendFailed": "Gmail ไม่ได้ส่งฉบับร่าง: {reason}",
 } as const satisfies PartialTranslation<typeof source>;

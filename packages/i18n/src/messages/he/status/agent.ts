@@ -203,6 +203,7 @@ export const messages = {
   "status.agent.gmailSend.attachments": "קבצים מצורפים",
   "status.agent.gmailSend.noSubject": "(ללא נושא)",
   "status.agent.gmailSend.bodyCut": "האימייל ארוך יותר. יש לפתוח את הטיוטה ב-Gmail כדי לקרוא את כולו.",
-  "status.agent.gmailSend.send": "שליחה",
+  "status.agent.gmailSend.textVersion": "אפליקציות דואר שמציגות טקסט פשוט בלבד מציגות את הגרסה הזו:",
+  "status.agent.gmailSend.send": "שליחת האימייל",
   "status.agent.gmailSend.cancel": "לא לשלוח",
 } as const satisfies PartialTranslation<typeof source>;

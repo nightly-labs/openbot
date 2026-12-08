@@ -195,6 +195,7 @@ export const messages = {
   "status.agent.gmailSend.attachments": "附件",
   "status.agent.gmailSend.noSubject": "(无主题)",
   "status.agent.gmailSend.bodyCut": "邮件更长。请在 Gmail 中打开草稿阅读全文。",
-  "status.agent.gmailSend.send": "发送",
+  "status.agent.gmailSend.textVersion": "只显示纯文本的邮件应用会显示这个版本：",
+  "status.agent.gmailSend.send": "发送邮件",
   "status.agent.gmailSend.cancel": "不发送",
 } as const satisfies PartialTranslation<typeof source>;

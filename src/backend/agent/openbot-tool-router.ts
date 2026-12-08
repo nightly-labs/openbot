@@ -1459,8 +1459,9 @@ export class OpenBotToolRouter {
       return openBotToolFailure(`${z.prettifyError(parsed.error)}\nCorrect the arguments and retry.`);
     if (this.#messaging.store.linkForThread(this.#conversation.publicThreadId(agentId, params.threadId)))
       return openBotToolFailure("send_gmail_draft does not work in an external chat. Ask the user in OpenBot.");
-    const accounts = this.#gmailAccounts
-      ? yield* this.#gmailAccounts().pipe(Effect.catch(() => Effect.succeed<GmailAccountToken[]>([])))
+    const readAccounts = this.#gmailAccounts;
+    const accounts = readAccounts
+      ? yield* readAccounts().pipe(Effect.catch(() => Effect.succeed<GmailAccountToken[]>([])))
       : [];
     if (accounts.length === 0)
       return openBotToolFailure(
@@ -1483,7 +1484,7 @@ export class OpenBotToolRouter {
       confirmed: {
         actionId: GMAIL_SEND_ACTION_ID,
         run: () =>
-          sendGmailDraft(draft, api).pipe(
+          sendGmailDraft(draft, readAccounts ? readAccounts() : Effect.succeed([]), api).pipe(
             Effect.map((sent) => ({ status: "sent", messageId: sent.messageId, threadId: sent.threadId })),
             Effect.mapError((failure) => ({ cause: new Error(failure.message) })),
           ),

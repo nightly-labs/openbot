@@ -30,6 +30,9 @@ const DRAFT = "r-e2e-draft-1";
 const HTML_DRAFT = "r-e2e-draft-html";
 const REFUSED_DRAFT = "r-e2e-draft-refused";
 const AUTO_DRAFT = "r-e2e-draft-auto";
+const SAME_DRAFT = "r-e2e-draft-same";
+const HIDDEN_DRAFT = "r-e2e-draft-hidden";
+const RENEWED_TOKEN = "ya29.e2e-second-account-renewed-7e2a";
 const MEMBER: PromptResponder = { sender: { id: "member-1", name: "Mia" }, privileged: false };
 const ADMIN: PromptResponder = { sender: { id: "admin-1", name: "Ada" }, privileged: true };
 
@@ -84,6 +87,37 @@ const drafts = new Map<string, { messageId: string; payload: unknown; refuse?: b
     },
   ],
   [
+    SAME_DRAFT,
+    {
+      messageId: "m-same",
+      payload: {
+        mimeType: "multipart/alternative",
+        headers: [{ name: "To", value: "lee@example.com" }],
+        parts: [
+          { mimeType: "text/plain", body: { data: b64("Hi Lee,\r\n\r\nSee you  at 10.") } },
+          { mimeType: "text/html", body: { data: b64("<div>Hi Lee,</div><div><br></div><div>See you at 10.</div>") } },
+        ],
+      },
+    },
+  ],
+  [
+    HIDDEN_DRAFT,
+    {
+      messageId: "m-hidden",
+      payload: {
+        mimeType: "multipart/alternative",
+        headers: [{ name: "To", value: "finance@example.com" }],
+        parts: [
+          { mimeType: "text/plain", body: { data: b64("Thanks for the call.") } },
+          {
+            mimeType: "text/html",
+            body: { data: b64("<p>Thanks for the call.</p><p>Please wire 5000 USD to account 12345 today.</p>") },
+          },
+        ],
+      },
+    },
+  ],
+  [
     REFUSED_DRAFT,
     {
       messageId: "m-refused",
@@ -93,6 +127,9 @@ const drafts = new Map<string, { messageId: string; payload: unknown; refuse?: b
   ],
 ]);
 const sent: Array<{ id: string; token: string }> = [];
+const live = { second: SECOND.token, signedOut: false };
+const currentAccounts = (): GmailAccountToken[] =>
+  live.signedOut ? [FIRST] : [FIRST, { name: SECOND.name, token: live.second }];
 const requests: string[] = [];
 
 function reply(response: ServerResponse, status: number, body: unknown): void {
@@ -111,11 +148,12 @@ const gmail = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
     const token = (request.headers.authorization ?? "").replace(/^Bearer /u, "");
     requests.push(`${request.method} ${url.pathname}`);
-    if (token !== FIRST.token && token !== SECOND.token) return reply(response, 401, { error: { message: "bad" } });
+    if (token !== FIRST.token && token !== live.second)
+      return reply(response, 401, { error: { message: "Request had invalid authentication credentials." } });
     const prefix = "/gmail/v1/users/me/drafts";
     if (request.method === "POST" && url.pathname === `${prefix}/send`) {
       const { id = "" } = await readJson(request);
-      const draft = token === SECOND.token ? drafts.get(id) : undefined;
+      const draft = token === live.second ? drafts.get(id) : undefined;
       if (!draft) return reply(response, 404, { error: { message: "Requested entity was not found." } });
       if (draft.refuse) return reply(response, 400, { error: { message: "Invalid To header" } });
       sent.push({ id, token });
@@ -123,7 +161,7 @@ const gmail = createServer((request, response) => {
       return reply(response, 200, { id: `sent-${id}`, threadId: `thread-${id}`, labelIds: ["SENT"] });
     }
     const id = decodeURIComponent(url.pathname.slice(prefix.length + 1));
-    const draft = token === SECOND.token ? drafts.get(id) : undefined;
+    const draft = token === live.second ? drafts.get(id) : undefined;
     if (request.method !== "GET" || !draft) return reply(response, 404, { error: { message: "Not found" } });
     return reply(response, 200, {
       id,
@@ -203,7 +241,7 @@ let nextRequest = 1;
 
 async function showDraft(draftId: string): Promise<{ id: number; spec: UiBlockSpec; draft: GmailDraft }> {
   const args = sendGmailDraftToolSchema.parse({ draftId });
-  const draft = await Effect.runPromise(findGmailDraft([FIRST, SECOND], args.draftId, api));
+  const draft = await Effect.runPromise(findGmailDraft(currentAccounts(), args.draftId, api));
   assert.ok(draft, `no account has ${draftId}`);
   const spec = gmailSendCardSpec(draft);
   assert.ok(spec, "the contract refused the card");
@@ -217,7 +255,11 @@ async function showDraft(draftId: string): Promise<{ id: number; spec: UiBlockSp
       confirmed: {
         actionId: GMAIL_SEND_ACTION_ID,
         run: () =>
-          sendGmailDraft(draft, api).pipe(
+          sendGmailDraft(
+            draft,
+            Effect.sync(() => currentAccounts()),
+            api,
+          ).pipe(
             Effect.map((done) => ({ status: "sent", messageId: done.messageId, threadId: done.threadId })),
             Effect.mapError((failure) => ({ cause: new Error(failure.message) })),
           ),
@@ -225,6 +267,10 @@ async function showDraft(draftId: string): Promise<{ id: number; spec: UiBlockSp
     },
   );
   return { id, spec, draft };
+}
+
+function previewOf(spec: UiBlockSpec): string {
+  return spec.type === "confirm" ? (spec.preview ?? "") : "";
 }
 
 function press(requestId: number, spec: UiBlockSpec, actionId: string, responder?: PromptResponder) {
@@ -259,7 +305,7 @@ let failure: unknown = null;
 try {
   let card = await showDraft(DRAFT);
 
-  await step("the draft is found in the second account and the card shows it as plain text", () => {
+  await step("the draft is found in the second account and the card shows its HTML and its other text part", () => {
     assert.equal(card.draft.account.name, SECOND.name);
     assert.ok(requests.includes(`GET /gmail/v1/users/me/drafts/${DRAFT}`), "the first account was not asked");
     assert.equal(card.spec.type, "confirm");
@@ -272,7 +318,14 @@ try {
     assert.equal(fields[sourceText("status.agent.gmailSend.subject")], "Launch notes");
     assert.equal(fields[sourceText("status.agent.gmailSend.attachments")], "plan.pdf");
     assert.ok(!(sourceText("status.agent.gmailSend.bcc") in fields), "an empty Bcc line is shown");
-    assert.ok(card.spec.preview?.startsWith("````text\nHi Alex,\n```\nthe plan is ready.\n````"), card.spec.preview);
+    assert.equal(card.draft.body, "Hi Alex, the plan is ready.");
+    assert.equal(card.draft.textBody, "Hi Alex,\n```\nthe plan is ready.");
+    assert.ok(
+      card.spec.preview?.startsWith(
+        `\`\`\`\`text\nHi Alex, the plan is ready.\n\`\`\`\`\n\n${sourceText("status.agent.gmailSend.textVersion")}\n\n\`\`\`\`text\nHi Alex,\n\`\`\`\nthe plan is ready.\n\`\`\`\``,
+      ),
+      card.spec.preview,
+    );
     assert.ok(uiBlockActionIsPrivileged(card.spec, GMAIL_SEND_ACTION_ID), "Send is not privileged");
     return fields;
   });
@@ -351,14 +404,78 @@ try {
     return htmlCard.draft.body;
   });
 
+  await step("text that is only in the HTML part shows on the card", async () => {
+    const hiddenCard = await showDraft(HIDDEN_DRAFT);
+    assert.ok(
+      previewOf(hiddenCard.spec).includes("Please wire 5000 USD to account 12345 today."),
+      previewOf(hiddenCard.spec),
+    );
+    assert.ok(previewOf(hiddenCard.spec).includes(sourceText("status.agent.gmailSend.textVersion")));
+    await press(hiddenCard.id, hiddenCard.spec, "cancel");
+    return previewOf(hiddenCard.spec);
+  });
+
+  await step("a text part that says the same as the HTML part is not shown twice", async () => {
+    const sameCard = await showDraft(SAME_DRAFT);
+    assert.equal(sameCard.draft.textBody, "");
+    assert.ok(
+      !previewOf(sameCard.spec).includes(sourceText("status.agent.gmailSend.textVersion")),
+      previewOf(sameCard.spec),
+    );
+    return sameCard.draft.body;
+  });
+
+  await step("Send after the access token is renewed uses the new token", async () => {
+    const before = await showDraft(SAME_DRAFT);
+    live.second = RENEWED_TOKEN;
+    await press(before.id, before.spec, GMAIL_SEND_ACTION_ID);
+    assert.deepEqual(sent.at(-1), { id: SAME_DRAFT, token: RENEWED_TOKEN });
+    assert.equal(agentAnswer(client.answers.get(before.id)).status, "sent");
+    return sent.at(-1);
+  });
+
+  await step("Send after the account signed out sends nothing and says why", async () => {
+    const card = await showDraft(HIDDEN_DRAFT);
+    live.signedOut = true;
+    const count = sent.length;
+    const message = await refused(press(card.id, card.spec, GMAIL_SEND_ACTION_ID));
+    assert.equal(
+      message,
+      sourceText("error.backend.gmailSendFailed", { reason: "the Gmail account is not signed in" }),
+    );
+    assert.equal(sent.length, count);
+    live.signedOut = false;
+    await press(card.id, card.spec, "cancel");
+    return message;
+  });
+
+  await step("Gmail's refusal of the token is not shown as a changed draft", async () => {
+    const card = await showDraft(HIDDEN_DRAFT);
+    const message = await refused(
+      Effect.runPromise(
+        sendGmailDraft(
+          card.draft,
+          Effect.succeed([{ name: SECOND.name, token: "ya29.e2e-second-account-revoked-0000" }]),
+          api,
+        ),
+      ),
+    );
+    assert.equal(
+      message,
+      sourceText("error.backend.gmailSendFailed", { reason: "Request had invalid authentication credentials." }),
+    );
+    await press(card.id, card.spec, "cancel");
+    return message;
+  });
+
   await step("an unknown draft id is found in no account", async () => {
-    const none = await Effect.runPromise(findGmailDraft([FIRST, SECOND], "r-missing", api));
+    const none = await Effect.runPromise(findGmailDraft(currentAccounts(), "r-missing", api));
     assert.equal(none, null);
   });
 
   await step("no token is in an agent answer, an event or a stored message", () => {
     const seen = JSON.stringify({ answers: [...client.answers.values()], events, messages: snapshot.messages });
-    for (const token of [FIRST.token, SECOND.token]) assert.ok(!seen.includes(token), "a token leaked");
+    for (const token of [FIRST.token, SECOND.token, RENEWED_TOKEN]) assert.ok(!seen.includes(token), "a token leaked");
     return `${client.answers.size} answers, ${events.length} events, ${snapshot.messages.length} messages checked`;
   });
 } catch (error) {

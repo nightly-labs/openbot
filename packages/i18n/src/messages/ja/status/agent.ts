@@ -176,6 +176,7 @@ export const messages = {
   "status.agent.gmailSend.attachments": "添付ファイル",
   "status.agent.gmailSend.noSubject": "(件名なし)",
   "status.agent.gmailSend.bodyCut": "メールはもっと長いです。全文は Gmail で下書きを開いて確認してください。",
-  "status.agent.gmailSend.send": "送信",
+  "status.agent.gmailSend.textVersion": "プレーンテキストだけを表示するメールアプリでは、この版が表示されます:",
+  "status.agent.gmailSend.send": "メールを送信",
   "status.agent.gmailSend.cancel": "送信しない",
 } as const satisfies PartialTranslation<typeof source>;

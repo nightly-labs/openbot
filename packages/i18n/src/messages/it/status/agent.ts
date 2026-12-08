@@ -181,6 +181,7 @@ export const messages = {
   "status.agent.gmailSend.attachments": "Allegati",
   "status.agent.gmailSend.noSubject": "(nessun oggetto)",
   "status.agent.gmailSend.bodyCut": "L'email è più lunga. Apri la bozza in Gmail per leggerla tutta.",
-  "status.agent.gmailSend.send": "Invia",
+  "status.agent.gmailSend.textVersion": "Le app di posta che mostrano solo testo semplice mostrano questa versione:",
+  "status.agent.gmailSend.send": "Invia email",
   "status.agent.gmailSend.cancel": "Non inviare",
 } as const satisfies PartialTranslation<typeof source>;
