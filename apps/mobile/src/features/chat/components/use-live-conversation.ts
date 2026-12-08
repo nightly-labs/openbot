@@ -463,6 +463,7 @@ function createController({
     }
     const message = input().send(text);
     if (!message) {
+      cueDue = true;
       listen();
       update({ caption: text, error: currentText().t("mobile.chat.liveVoice.notSent") });
       return;
