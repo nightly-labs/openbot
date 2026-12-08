@@ -464,6 +464,7 @@
     "test:claude-process-crash": "bun scripts/claude-process-crash-e2e.ts",
     "test:question-steer-order": "bun scripts/question-steer-order-e2e.ts",
     "test:waiting-turn-slots": "bun scripts/waiting-turn-slots-e2e.ts",
+    "test:channel-steer-timeout": "bun scripts/channel-steer-timeout-e2e.ts",
     "test:steer-before-turn-id": "bun scripts/steer-before-turn-id-e2e.ts",
     "test:provider-session-reuse": "bun scripts/provider-session-reuse-e2e.ts",
     "test:claude-cache": "bun scripts/claude-cache-e2e.ts",
