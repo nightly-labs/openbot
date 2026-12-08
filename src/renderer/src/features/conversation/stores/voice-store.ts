@@ -560,7 +560,11 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
 
   async function retryKeptRecording(recording: KeptVoiceRecording | null = keptRecording()): Promise<void> {
     const kept = keptRecording();
-    if (!kept || kept !== recording || deps.voicePhase() !== "idle") return;
+    if (!kept || kept !== recording) return;
+    if (deps.voicePhase() !== "idle") {
+      if (kept.threadKey !== undefined) deps.thread?.reportError(kept.message, () => void retryKeptRecording(kept));
+      return;
+    }
     setKeptRecording(null);
     const { target, threadKey } = kept;
     if (threadKey === undefined) deps.clearConversationError(target);
