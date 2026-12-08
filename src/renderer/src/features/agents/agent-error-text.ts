@@ -27,17 +27,28 @@ export function createTurnErrorBanners() {
   const retryNotices = new Map<string, string>();
   const errors = new Map<string, string>();
   const errorsBeforeTurn = new Map<string, string>();
-  const compactingKeys = new Set<string>();
-  const compactionNotices = new Map<string, { readable: string; seenRunning: boolean }>();
+  const compactions = new Map<string, { running: boolean; mainCompactionId: string | undefined }>();
+  const compactionNotices = new Map<
+    string,
+    { readable: string; seenRunning: boolean; mainCompactionBefore: string | undefined }
+  >();
   return {
     noteError(key: string, message: string, readable: string): void {
       errors.set(key, readable);
       errorsBeforeTurn.delete(key);
-      if (isRetryNotice(message)) retryNotices.set(key, readable);
+      const compactionNotice = isCompactionRetryNotice(message);
+      if (isRetryNotice(message) && !compactionNotice) retryNotices.set(key, readable);
       else retryNotices.delete(key);
-      if (isCompactionRetryNotice(message))
-        compactionNotices.set(key, { readable, seenRunning: compactingKeys.has(key) });
-      else compactionNotices.delete(key);
+      if (!compactionNotice) {
+        compactionNotices.delete(key);
+        return;
+      }
+      const compaction = compactions.get(key);
+      compactionNotices.set(key, {
+        readable,
+        seenRunning: compaction?.running ?? false,
+        mainCompactionBefore: compaction?.running ? undefined : compaction?.mainCompactionId,
+      });
     },
     clearAfterCompaction<Run extends { message: string }>(
       snapshot: AgentRuntimeSnapshot,
@@ -46,17 +57,26 @@ export function createTurnErrorBanners() {
       setRuns: BannerUpdate<Run>,
     ): void {
       if (snapshot.contextStates === undefined) return;
-      compactingKeys.clear();
+      const running = new Set<string>();
       for (const state of [...snapshot.contextStates, ...(snapshot.threadContextStates ?? [])])
-        if (state.compaction?.status === "running") compactingKeys.add(keyOf(state.agentId));
-      for (const [key, notice] of compactionNotices) {
-        if (compactingKeys.has(key)) {
+        if (state.compaction?.status === "running") running.add(keyOf(state.agentId));
+      const mainCompactionIds = new Map(
+        snapshot.contextStates.map((state) => [keyOf(state.agentId), state.compaction?.id] as const),
+      );
+      for (const agent of snapshot.agents) {
+        const key = keyOf(agent.id);
+        const compaction = { running: running.has(key), mainCompactionId: mainCompactionIds.get(key) };
+        compactions.set(key, compaction);
+        const notice = compactionNotices.get(key);
+        if (!notice) continue;
+        if (compaction.running) {
           notice.seenRunning = true;
           continue;
         }
-        if (!notice.seenRunning) continue;
+        const newerCompactionEnded =
+          compaction.mainCompactionId !== undefined && compaction.mainCompactionId !== notice.mainCompactionBefore;
+        if (!notice.seenRunning && !newerCompactionEnded) continue;
         compactionNotices.delete(key);
-        if (retryNotices.get(key) === notice.readable) retryNotices.delete(key);
         if (errors.get(key) === notice.readable) errors.delete(key);
         setErrors((current) => (current[key] === notice.readable ? withoutBanner(current, key) : current));
         setRuns((current) => (current[key]?.message === notice.readable ? withoutBanner(current, key) : current));
