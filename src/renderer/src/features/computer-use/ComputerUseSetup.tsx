@@ -33,6 +33,7 @@ import { computerUsePort } from "./computer-use-port";
 
 export interface ComputerUseSetupProps {
   variant: "settings" | "compact";
+  onRestartWhenIdle?: (() => Promise<void>) | undefined;
 }
 
 const PERMISSION_DETAILS: Record<
@@ -97,8 +98,12 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
     setRestarting(true);
     setRestartError(null);
     try {
-      const update = computerUsePort().update;
-      await update.restartWhenIdle(idleRestartTarget(await update.getStatus()));
+      if (props.onRestartWhenIdle) {
+        await props.onRestartWhenIdle();
+      } else {
+        const update = computerUsePort().update;
+        await update.restartWhenIdle(idleRestartTarget(await update.getStatus()));
+      }
     } catch (cause) {
       if (!disposed) setRestartError(errorMessage(cause, t("update.idleRestart.requestFailed")));
     } finally {
