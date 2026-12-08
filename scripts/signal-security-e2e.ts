@@ -1391,7 +1391,17 @@ try {
   });
 
   await check("A Slack event for a host with no socket gets 200 only when it is chatter", async () => {
-    const post = async (event: Record<string, string>) => {
+    const mentionBlocks = (userId: string) => [
+      { type: "rich_text", elements: [{ type: "rich_text_section", elements: [{ type: "user", user_id: userId }] }] },
+    ];
+    const post = async (event: {
+      type: string;
+      channel_type?: string;
+      thread_ts?: string;
+      text?: string;
+      bot_id?: string;
+      blocks?: ReturnType<typeof mentionBlocks>;
+    }) => {
       const body = JSON.stringify({ type: "event_callback", api_app_id: SLACK_APP_ID, team_id: "T0E2EOFF", event });
       const time = nowSeconds();
       return (await postSlack(body, time, slackSignature(body, time))).status;
@@ -1401,12 +1411,34 @@ try {
     const direct = await post({ type: "message", channel_type: "im" });
     const reply = await post({ type: "message", channel_type: "channel", thread_ts: "1.0" });
     const uninstalled = await post({ type: "app_uninstalled" });
+    const botIdMention = await post({
+      type: "message",
+      channel_type: "channel",
+      text: "<@B0E2EAPP> hi",
+      blocks: mentionBlocks("B0E2EAPP"),
+    });
+    const botIdTextOnly = await post({ type: "message", channel_type: "channel", text: "<@B0E2EAPP> hi" });
+    const personMention = await post({
+      type: "message",
+      channel_type: "channel",
+      blocks: mentionBlocks("U0E2EPERSON"),
+    });
+    const botPostWithBotId = await post({
+      type: "message",
+      channel_type: "channel",
+      bot_id: "B0E2EOTHER",
+      blocks: mentionBlocks("B0E2EAPP"),
+    });
     expect(chatter === 200, `channel message: ${chatter}`);
+    expect(botIdMention === 503, `channel message with a bot ID mention: ${botIdMention}`);
+    expect(botIdTextOnly === 200, `channel message with a bot ID only in its text: ${botIdTextOnly}`);
+    expect(personMention === 200, `channel message with a person mention: ${personMention}`);
+    expect(botPostWithBotId === 200, `bot post with a bot ID mention: ${botPostWithBotId}`);
     expect(mention === 503, `mention: ${mention}`);
     expect(direct === 503, `direct message: ${direct}`);
     expect(reply === 503, `thread reply: ${reply}`);
     expect(uninstalled === 503, `app_uninstalled: ${uninstalled}`);
-    return "channel message 200; mention, direct message, thread reply, app_uninstalled 503";
+    return "channel message, person mention, bot ID only in text, bot post 200; mention, bot ID mention block, direct message, thread reply, app_uninstalled 503";
   });
 
   await check("A Slack event above 64 KiB reaches only a host that takes large Slack bodies", async () => {
