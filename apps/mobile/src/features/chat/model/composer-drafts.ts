@@ -42,9 +42,16 @@ function decodeSavedDrafts(text: string): Drafts {
   );
 }
 
-function readSavedDrafts(file: File): Drafts {
+function readSavedDrafts(file: File): Drafts | null {
+  let text: string;
   try {
-    return file.exists ? decodeSavedDrafts(file.textSync()) : {};
+    if (!file.exists) return {};
+    text = file.textSync();
+  } catch {
+    return null;
+  }
+  try {
+    return decodeSavedDrafts(text);
   } catch {
     return {};
   }
@@ -82,8 +89,9 @@ export function openAccountComposerDrafts(account: string | null): void {
   const previous = savedDrafts;
   savedDrafts = null;
   if (previous && previous.uri !== file?.uri) deleteQuietly(previous);
-  useComposerDrafts.setState({ drafts: file ? readSavedDrafts(file) : {} });
-  savedDrafts = file;
+  const saved = file ? readSavedDrafts(file) : {};
+  useComposerDrafts.setState({ drafts: saved ?? {} });
+  savedDrafts = saved ? file : null;
 }
 
 function deleteQuietly(entry: File | Directory): void {
