@@ -136,6 +136,7 @@ export interface LiveVoiceHooks {
   ): Effect.Effect<string, { readonly cause: unknown }>;
   reply(agentId: string, deliveryId: string): LiveVoiceReply | null;
   turn(deliveryId: string): string | null;
+  snapshot(agentId: string): ConversationSnapshot | undefined;
   busy(agentId: string): boolean;
   answer(agentId: string, threadId: string, turnId: string): string | null;
   summarize(agentId: string, prompt: string): Effect.Effect<string, { readonly cause: unknown }>;
@@ -456,7 +457,8 @@ export class LiveVoice {
     if (partial) heard.push(partial);
     const said = heard.flatMap((line) => (line.role === "user" ? [line.text] : [])).join("\n");
     const userLines = session.userLines;
-    const sent = this.#repeatsAfterSpeech(session, text, said) ? said : text;
+    // A completed transcript keeps details that the voice model can omit from its tool request.
+    const sent = said && (!partial || this.#repeatsAfterSpeech(session, text, said)) ? said : text;
     return this.#hooks.send(session.agentId, { shown: said || text, request: sent, heard }, session.owner?.sender).pipe(
       Effect.match({
         onFailure: (failure) => {
@@ -474,7 +476,11 @@ export class LiveVoice {
           session.lastAsk = { words: [...new Set([requestWords(text), requestWords(sent)])], userLines, deliveryId };
           session.updates.set(deliveryId, { since, texts: new Set(), speech: new Set() });
           const ask = this.#wait(session, request, deliveryId);
-          if (waits && ask && this.#asks.has(ask)) this.#say(session, Effect.succeed(QUEUED_NOTICE), false);
+          if (!ask || !this.#asks.has(ask)) return;
+          if (waits) this.#say(session, Effect.succeed(QUEUED_NOTICE), false);
+          // The agent can post progress before the voice request is registered.
+          const snapshot = this.#hooks.snapshot(session.agentId);
+          if (snapshot) this.#sayUpdates(snapshot);
         },
       }),
     );
