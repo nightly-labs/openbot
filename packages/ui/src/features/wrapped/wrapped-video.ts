@@ -364,7 +364,7 @@ export function recordWrappedVideo(
     recorder.onstop = () => {
       for (const track of stream.getTracks()) track.stop();
       if (failure) reject(failure);
-      else resolve(new Blob(chunks, { type: format.mimeType.split(";")[0] }));
+      else resolve(new Blob(chunks, { type: format.mimeType.split(";")[0] ?? format.mimeType }));
     };
     options.signal.addEventListener("abort", () => stop(new DOMException("Video recording stopped", "AbortError")), {
       once: true,
