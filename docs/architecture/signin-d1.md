@@ -1,10 +1,10 @@
 # Sign-in D1
 
-Status: `write` with main reads on (`SIGNIN_D1_MAIN_READS` unset) in production since 2026-12-08 (`shadow` from
-2026-12-07, `compare` from 2026-12-08), `off` in `env.preview` and `env.test` (`SIGNIN_D1_MODE`).
-`SIGNIN_DB` rows with `shadow = 0` are the truth for new sign-in codes and rate counts. The main D1
-(`openbot-auth`, binding `DB`) is the fallback, and its rate counts of the open window are still
-read.
+Status: `write` with `SIGNIN_D1_MAIN_READS: off` in production since 2026-12-08 (`shadow` from
+2026-12-07, `compare` and `write` with main reads on from 2026-12-08), `off` in `env.preview` and
+`env.test` (`SIGNIN_D1_MODE`). `SIGNIN_DB` rows with `shadow = 0` are the truth for new sign-in
+codes and rate counts. The main D1 (`openbot-auth`, binding `DB`) is the fallback, and it is read
+only after a `SIGNIN_DB` miss or failure.
 
 The account service moves `email_login_challenges` and `auth_rate_limits` from the main D1 to a
 second database, `openbot-signin` (binding `SIGNIN_DB`, migrations in
