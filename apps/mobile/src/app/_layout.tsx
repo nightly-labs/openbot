@@ -23,7 +23,6 @@ import { installAppLock } from "@/features/app-lock/model/app-lock";
 import { UpdateRequiredOverlay } from "@/features/app-update/components/update-required-overlay";
 import { DevelopmentConnectLinkHandler } from "@/features/auth/components/development-connect-link-handler";
 import { MobileSessionProvider, useMobileSession } from "@/features/auth/context/mobile-session-context";
-import { backgroundRefreshNative } from "@/features/background-refresh/background-refresh-native";
 import { installCarPlay, onCarPlayConnected, resetCarPlay } from "@/features/car-play/car-play-native";
 import { signedOutCarSnapshot } from "@/features/car-play/model/car-snapshot";
 import { loadCameraPreferences } from "@/features/chat/model/camera-preferences";
@@ -95,7 +94,6 @@ installWatch();
 installCarPlay();
 installAppLock();
 installNotificationHandler();
-backgroundRefreshNative?.install();
 
 const UniwindGestureHandlerRootView = withUniwind(GestureHandlerRootView);
 const lightTheme = { ...DefaultTheme, fonts: navigationFonts };

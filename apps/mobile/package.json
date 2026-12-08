@@ -1,6 +1,6 @@
 {
   "name": "@openbot/mobile",
-  "main": "expo-router/entry",
+  "main": "index.ts",
   "version": "1.4.16",
   "expo": {
     "install": {
@@ -24,7 +24,10 @@
           "expo-splash-screen",
           "expo-ui",
           "expo-image",
-          "expo-camera"
+          "expo-camera",
+          "expo-background-task",
+          "expo-image-loader",
+          "expo-document-picker"
         ]
       }
     }
