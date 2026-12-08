@@ -18688,6 +18688,19 @@ try {
       errorIs(plain, 403, sourceText("error.backend.feedbackNeedsPhone")) && declined.status === 204,
       [summary(plain), summary(declined)],
     );
+    const adminAnswer = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...v9,
+      json: { requestId: 7, decision: "accept" },
+    });
+    check(
+      "the approval route tells the agent service that an admin who is not the owner answers, so the admin can let agents use credits",
+      isDeepStrictEqual(callsOf("respondToApproval").at(-1), [
+        { requestId: 7, decision: "accept" },
+        { owner: false, person: { id: adaId, canAdminister: true } },
+      ]),
+      { status: adminAnswer.status, call: callsOf("respondToApproval").at(-1) },
+    );
     const editedAnswers = { action: ["Send"], [UI_CONFIRM_PREVIEW_ANSWER_ID]: ["Hi Ann, see you on Tuesday."] };
     const edited = await call("POST", TEAM_API_ROUTES.respond.prompt, {
       token: owner.sessionToken,
