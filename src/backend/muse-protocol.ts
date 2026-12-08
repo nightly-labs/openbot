@@ -77,7 +77,7 @@ export const MuseTerminal = Schema.Struct({
 });
 type MuseTurnError = NonNullable<(typeof MuseTerminal.Type)["error"]>;
 
-const MUSE_QUOTA_REFUSAL = /\bquota\b|\busage limit\b/iu;
+const MUSE_QUOTA_REFUSAL = /\bquota exhausted\b|\busage limit\b/iu;
 const MUSE_NAMED_RESET = /\bresets at (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))/iu;
 const LATEST_DATE_MS = 8.64e15;
 
