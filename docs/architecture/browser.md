@@ -197,7 +197,7 @@ secret's site. The host checks this when the card opens and again before the fil
 requires human takeover. The site check uses the last two host labels, which can refuse two sites
 under one public suffix but cannot allow one site. Independent tabs remain eligible for secure input. Account selection without secret entry remains automated.
 Agents use `list_tabs` after sign-in actions and inspect the new tab before continuing. Secure input
-and takeover still handle passwords, codes, CAPTCHA, and passkeys. Blocked requests produce a
+and takeover still handle passwords, codes, passkeys, and a CAPTCHA that the agent could not solve. Blocked requests produce a
 reason without including authentication URLs or request data.
 Agent instructions keep the viewport stable during sign-in and require fresh targets after page
 changes or covered-target errors. X Google sign-in starts on the landing page after cookie consent.
@@ -233,10 +233,14 @@ All reads of one document share the 15 seconds: a read with a shorter timeout, s
 leaves the rest for the next read and reports `checking`, whose `next` asks for a snapshot. A
 check that stays after the full wait reads as `needs-user` at once.
 The snapshot then has a `challenge` field with `status` (`cleared`, `checking`, `click-once`,
-`needs-user` or `blocked`), the vendor, the wait, and `next`, the step that the agent takes. A check
-that needs a person asks for `request_takeover` (in a routine run, a report). A block asks for a
-report. Each `next` also tells the agent not to solve, reload, or retry the check, so the guidance
-needs no separate rule.
+`needs-user` or `blocked`), the vendor, the wait, and `next`, the step that the agent takes. For a check
+that needs a person, the agent first tries to solve it from a screenshot on a task that the user
+asked for, also in a routine run: it picks the images, moves the slider, or types the characters in
+the picture, and never types other data that the page asks for. After 3 tries that fail, when a
+screenshot is refused, or when the model cannot see the picture, it asks for `request_takeover` (in
+a routine run, a report). A block asks for a report. The `next` texts tell the agent not to reload
+the check, and the needs-user text also forbids a solver service, so the guidance needs no separate
+rule.
 
 Many checks of the Turnstile, reCAPTCHA and hCaptcha widgets pass with one click on their checkbox.
 The script finds the frame of a widget of the normal size in the viewport and gives the checkbox
@@ -250,10 +254,10 @@ a bot, so the read that would offer its checkbox first waits up to 3 seconds for
 read of a document that still needs a person then has `click-once` and a `point` target in place of `needs-user`. The agent clicks it with the
 ordinary `click` tool, so ownership, user control and the cursor stay the same. The next read of
 that document waits up to 6 seconds for the check to pass; a visible image puzzle or a block ends the
-wait at once, because only a person solves a puzzle. Later reads of the document ask for a person
+wait at once, because a click does not solve a puzzle. Later reads of the document ask for a person
 and do not offer the click again. A widget whose response field has a token passed: neither its
 frame nor the generic phrases count then, because the page keeps its text. The host never solves a
-puzzle and sends no page data to a solver service. The idea and the vendor
+puzzle and sends no page data to a solver service: only the agent's model reads the screenshot. The idea and the vendor
 list come from anomalyco/browse; the code is our own.
 
 `bun run bench:browser-tools --tasks=challenge-interstitial,challenge-interactive` measures it with
@@ -996,7 +1000,7 @@ load diagnostic for it, and does not save such an address. Otherwise it loads th
 URL with GET to replace the document without replaying a form POST. Failure retains protection and falls back to takeover. A new document releases it and
 clears navigation history; manual takeover
 completion alone cannot release it. Secrets are not retried. Authentication inside unsupported frames,
-unclear OAuth account selection, CAPTCHA (after the one checkbox click that a snapshot offers),
+unclear OAuth account selection, a CAPTCHA that the agent could not solve,
 passkeys, and a payment confirmation that the agent cannot complete, such as approval in a bank app,
 use takeover.
 

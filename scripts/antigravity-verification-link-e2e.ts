@@ -288,6 +288,10 @@ try {
   assert.equal(logged.error?.link, LOG_LINK, "A /v3/signin link from the Antigravity log opens the verification page.");
   logged.passed = true;
 
+  const rpcLogged = await runCase("JSON-RPC error with the link in the Antigravity log", "RPC-VERIFY");
+  assert.equal(rpcLogged.error?.link, LOG_LINK, "A refused prompt opens the verification page from the log.");
+  rpcLogged.passed = true;
+
   const normal = await runNormalAnswer("normal answer about verification");
   normal.passed = true;
 

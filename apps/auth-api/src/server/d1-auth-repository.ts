@@ -309,19 +309,14 @@ export class D1AuthRepository implements AuthRepository {
         return yield* this.#objectSession(truth, locator, owner, cache, mark, now);
       }
     }
+    const firstReads = reads === "strict" || (reads === "primary" && mark === null) ? "primary" : "replica";
     const select = Effect.gen(function* () {
-      const first = yield* selectSessionRow<SessionUserRow>(
-        database,
-        sql,
-        value,
-        now,
-        reads === "strict" ? "primary" : reads,
-      );
+      const first = yield* selectSessionRow<SessionUserRow>(database, sql, value, now, firstReads);
       if (
         first &&
         cache &&
         mark !== null &&
-        reads === "replica" &&
+        firstReads === "replica" &&
         cache.recentlyChanged(first.session_id, first.id, now)
       ) {
         return yield* selectSessionRow<SessionUserRow>(database, sql, value, now, "primary");

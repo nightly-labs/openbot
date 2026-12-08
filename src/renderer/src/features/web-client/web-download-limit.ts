@@ -1,6 +1,6 @@
 export type DownloadLimit = <T>(task: () => Promise<T>) => Promise<T>;
 
-export function createDownloadLimit(limit: number): DownloadLimit {
+export function createDownloadLimit(limit: number, newestFirst = false): DownloadLimit {
   let active = 0;
   const waiting: Array<() => void> = [];
   return async function run<T>(task: () => Promise<T>): Promise<T> {
@@ -9,7 +9,7 @@ export function createDownloadLimit(limit: number): DownloadLimit {
     try {
       return await task();
     } finally {
-      const next = waiting.shift();
+      const next = newestFirst ? waiting.pop() : waiting.shift();
       if (next) next();
       else active -= 1;
     }
