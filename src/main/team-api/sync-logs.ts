@@ -41,7 +41,7 @@ import { channelReadPage, channelVisible, peerChannel, shownChannelMessage } fro
 import { type TeamSyncViewer, teamSyncViewerKey } from "./sync-collections";
 import type { SyncEntries, SyncHostCollection, SyncHostLog, SyncLogDiff, SyncLogPage, SyncLogWindow } from "./sync-hub";
 
-type TeamSyncChannels = Pick<ChannelService, "store" | "taskWaits">;
+type TeamSyncChannels = Pick<ChannelService, "store" | "taskWaits" | "startingTaskIds">;
 
 export interface TeamSyncLogSources {
   agents(): Pick<TeamApiAgents, "listAgents" | "listQueue" | "readConversationPageFor">;

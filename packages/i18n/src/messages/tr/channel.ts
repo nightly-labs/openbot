@@ -22,6 +22,7 @@ export const messages = {
   "channel.conversation.waitLimit": "Bekliyor - {name} kullanım sınırına ulaştı",
   "channel.conversation.waitLimitReset": "Bekliyor - {name}, {reset} saatine kadar kullanım sınırında",
   "channel.conversation.askSomeoneElse": "Başkasına sor",
+  "channel.conversation.waitWork": "Bekliyor - {name}, mevcut işi bitince başlayacak",
   "channel.conversation.archivedNotice": "Silinmiş kanal. Yalnızca önizleme.",
   "channel.composer.label": "Kanala mesaj",
   "channel.composer.placeholder": "{name} kanalına mesaj gönder",

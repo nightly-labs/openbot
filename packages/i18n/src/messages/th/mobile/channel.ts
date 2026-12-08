@@ -46,6 +46,7 @@ export const messages = {
   "mobile.channel.chat.waitBrowser": "กำลังรอ - {holder} ใช้เบราว์เซอร์ก่อน {name}",
   "mobile.channel.chat.waitLimit": "กำลังรอ - {name} ถึงขีดจำกัดการใช้งานแล้ว",
   "mobile.channel.chat.waitLimitReset": "กำลังรอ - {name} ถึงขีดจำกัดการใช้งานแล้วจนถึง {reset}",
+  "mobile.channel.chat.waitWork": "กำลังรอ - {name} จะเริ่มเมื่องานปัจจุบันเสร็จสิ้น",
   "mobile.channel.records.loadFailed": "โหลดการตั้งค่าช่องไม่สำเร็จ",
   "mobile.channel.records.gone": "รายการนี้ไม่มีให้ใช้แล้ว",
   "mobile.channel.records.enabled": "เปิดใช้อยู่",

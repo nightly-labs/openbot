@@ -50,6 +50,7 @@ export const messages = {
   "mobile.channel.chat.waitBrowser": "Bekliyor - tarayıcıyı önce {holder}, sonra {name} kullanacak",
   "mobile.channel.chat.waitLimit": "Bekliyor - {name} kullanım sınırına ulaştı",
   "mobile.channel.chat.waitLimitReset": "Bekliyor - {name}, {reset} saatine kadar kullanım sınırında",
+  "mobile.channel.chat.waitWork": "Bekliyor - {name}, mevcut işi bitince başlayacak",
   "mobile.channel.records.loadFailed": "Kanal ayarları yüklenemedi.",
   "mobile.channel.records.gone": "Bu öge artık mevcut değil.",
   "mobile.channel.records.enabled": "Etkin",
