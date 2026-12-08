@@ -449,7 +449,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
         changed();
       },
       receive(message) {
-        if (status === "unavailable" || status === "idle") return;
+        if (status === "unavailable" || status === "idle" || status === "stale") return;
         if (message.type === "sync-log-page") {
           const page = pages.get(message.id);
           if (!page) return;

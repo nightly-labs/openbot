@@ -184,6 +184,12 @@ agent tool results expose `openerTabId` while that relationship is live. Indepen
 tabs survive parent closure; dependent popups close with the parent. Closing a popup returns to its
 opener. Saved popup URLs omit OAuth callback credentials. Popup state is not restored as a live
 JavaScript relationship after an app restart.
+The host has one selected tab. A tab that a person opens becomes the selected tab. A tab that an
+agent opens, and a popup of a tab that nobody watches, become the selected tab only while no person
+watches a page: no shown native view and no running live view. Otherwise they stay in the
+background, so an agent does not take the page that a person uses. A popup of the watched tab still
+becomes the selected tab. The check is the `agent-tab-background` scenario of `bun run test:browser`;
+its report is `.openbot-build/browser-agent-tab-background-report.json`.
 Connected pages in a native opener group can retain references to each other's documents, including
 a document that received a secret. The browser blocks that access between sites, so a secure input
 card is available in a connected tab only when no frame in another live connected tab has the
@@ -747,8 +753,8 @@ refusal in `AgentService` stays beside it rather than being folded in: it also c
 | Cancelled, interrupted, or failed | Stay open. Completion clears the control session only. |
 | Retry | Same thread and agent, so the same tabs are still reachable. |
 | Restart | Restored from the browser's own state file. A tab loads its page only when a person shows it or an agent uses it, the selected tab too. |
-| Not shown and idle 2 min | Stays open and loaded, but its page is frozen with `Page.setWebLifecycleState`: timers, animation and scripts stop. The next use (agent call, preview, live view, takeover or recording) makes it active again first. A tab with an open dialog or a pending restore is not frozen. |
-| Idle 15 min (5 min when memory is low) | Stays open, but its page unloads and its renderer process ends. The next use loads the page again. |
+| Not shown and idle 2 min | Stays open and loaded, but its page is frozen with `Page.setWebLifecycleState`: timers, animation and scripts stop. The next use (agent call, preview, live view, takeover or recording) makes it active again first. A tab that a page opened (a `target=_blank` link or `window.open`) is frozen too. A tab with an open dialog or a pending restore, a tab with a live link to its opener, and a tab that has such a linked tab are not frozen. On Linux a hidden tab stays visible to its page, so only the freeze stops its media. |
+| Idle 15 min (5 min when memory is low) | Stays open, but its page unloads and its renderer process ends. The next use loads the page again. A tab that a page opened does not unload. |
 | More than 3 idle tabs loaded | The least recently used ones beyond 3 sleep as above once they are idle for 2 min. A tab in use (shown to a person, busy, held, recording, playing audio, or with a secret) does not count. |
 | Agent deleted | That agent's tabs are closed, including a legacy tab holding only its thread id. Its own browser session is cleared. |
 | Browser profile changed | That agent's tabs are closed. Its next tab opens in the profile it chose. Both profiles keep their data. |

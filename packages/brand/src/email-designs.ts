@@ -73,6 +73,7 @@ const WIDTH = 600;
 const LOGO_BOX = { width: 160, height: 60 } as const;
 const CARD_LOGO_BOX = { width: 280, height: 80 } as const;
 const CARD_WIDTH = 520;
+const CARD_COLUMN_GAP = 32;
 const CARD_RULE = "#d9d6dd";
 const GREETING_LENGTH = 60;
 const SIGNATURE_DELIMITER = /^--[ \t]*$/u;
@@ -128,14 +129,18 @@ export function renderSignatureCard(card: EmailDesignSignatureCard): string {
       ? `<p style="margin:0;font-family:${FONT_STACK};font-size:13px;line-height:20px;color:${MUTED_TEXT};">${escapeHtml(card.jobTitle.trim())}</p>`
       : "",
   ].join("");
-  const logo = card.logo ? `<tr><td colspan="2" style="padding:0 0 14px;">${cardLogoImage(card.logo)}</td></tr>` : "";
+  const logo = card.logo ? `<tr><td style="padding:0 0 14px;">${cardLogoImage(card.logo)}</td></tr>` : "";
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:${CARD_WIDTH}px;border-top:1px solid ${CARD_RULE};border-collapse:collapse;">
-  <tr><td colspan="2" style="padding:16px 0 0;font-size:0;line-height:0;">&nbsp;</td></tr>
+  <tr><td style="padding:16px 0 0;font-size:0;line-height:0;">&nbsp;</td></tr>
   ${logo}
-  <tr>
-    <td valign="top" style="padding:0 16px 0 0;font-family:${FONT_STACK};font-size:13px;line-height:21px;color:${MUTED_TEXT};">${left || "&nbsp;"}</td>
-    <td valign="top" align="right" style="padding:0;text-align:right;">${person || "&nbsp;"}</td>
-  </tr>
+  <tr><td style="padding:0;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+      <tr>
+        <td valign="top" style="padding:0 ${CARD_COLUMN_GAP}px 0 0;font-family:${FONT_STACK};font-size:13px;line-height:21px;color:${MUTED_TEXT};">${left || "&nbsp;"}</td>
+        <td valign="top" align="right" style="padding:0;text-align:right;">${person || "&nbsp;"}</td>
+      </tr>
+    </table>
+  </td></tr>
 </table>`;
 }
 

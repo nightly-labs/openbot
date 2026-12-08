@@ -884,7 +884,11 @@ export function ChatView({
   const secretRequest =
     showBrowserRequests && !dictating && !attachments.menuOpen ? chatBrowserRequests.find(asksForSecret) : undefined;
   const secretQuestion =
-    !secretRequest && !dictating && !attachments.menuOpen && questionForm?.question?.isSecret
+    !secretRequest &&
+    !dictating &&
+    !attachments.menuOpen &&
+    questionForm?.question?.isSecret &&
+    !questionForm.buttonsOnly
       ? questionForm
       : undefined;
   const dark = useColorScheme() === "dark";

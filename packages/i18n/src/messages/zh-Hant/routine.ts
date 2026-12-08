@@ -280,6 +280,10 @@ export const messages = {
   "routine.webhook.urlPending": "正在生成端點…",
   "routine.webhook.urlPendingOffline": "主機連線到中繼後顯示。",
   "routine.webhook.relayOffline": "主機離線。在它連線之前，對該端點的請求都會失敗。",
+  "routine.webhook.hostRemoved":
+    "本 OpenBot 已從你的帳戶中移除，因此該端點已失效。請重新連線以取得新端點，並將其提供給傳送方。",
+  "routine.webhook.connectAgain": "重新連線",
+  "routine.webhook.connectAgainFailed": "無法重新連線本 OpenBot。請重試。",
   "routine.webhook.events": "事件",
   "routine.webhook.filterEvents": "篩選事件",
   "routine.webhook.eventsAll": "全部事件",

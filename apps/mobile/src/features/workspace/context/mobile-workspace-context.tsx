@@ -217,6 +217,7 @@ import { CarPlaySync } from "@/features/car-play/car-play-sync";
 import { MobileChannelStore } from "@/features/channels/model/channel-store";
 import { deleteServerChatMedia, retainChatMediaServers } from "@/features/chat/model/chat-media-folder";
 import { deleteServerDrafts } from "@/features/chat/model/composer-drafts";
+import { forgetHealthAlwaysAllowed, retainHealthAlwaysAllowed } from "@/features/chat/model/health-always-allowed";
 import {
   forgetLocationAlwaysAllowed,
   retainLocationAlwaysAllowed,
@@ -815,6 +816,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       forgetDrawerSnapshots(serverIds);
       forgetAgentBackdrops(serverIds);
       forgetLocationAlwaysAllowed(serverIds);
+      forgetHealthAlwaysAllowed(serverIds);
       forgetSignalHomes(serverIds);
       setSidebarByServer((current) => withoutKeys(current, serverIds));
       setHostHidden((current) => withoutKeys(current, serverIds));
@@ -855,6 +857,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         retainAgentBackdrops([...available]);
         retainChatMediaServers([...available]);
         retainLocationAlwaysAllowed([...available]);
+        retainHealthAlwaysAllowed([...available]);
         retainSignalHomes([...available]);
         for (const host of hosts) removedServers.current.delete(host.hostId);
         keepHosts(listed);

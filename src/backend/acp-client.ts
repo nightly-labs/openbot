@@ -50,6 +50,7 @@ import {
   type AcpMcpServerFailure,
   type AcpReplyEvent,
   type AcpRetryCause,
+  type AcpRetryNotice,
   PARTIAL_LIST_RECHECK_MS,
 } from "./acp-flavor";
 import {
@@ -4880,6 +4881,18 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
   }
 
+  #agentRetryStatus(thread: AcpThread, retry: AcpRetryNotice): string {
+    const provider = this.#providerName(thread);
+    if (retry.attempts === null)
+      return retry.unreachable
+        ? sourceText("status.provider.retryUnreachableAgain", { provider })
+        : sourceText("status.provider.retryServerErrorAgain", { provider });
+    return sourceText(retry.unreachable ? "status.provider.retryUnreachable" : "status.provider.retryServerError", {
+      provider,
+      ...retry.attempts,
+    });
+  }
+
   #extNotification(method: string, params: DynamicRecord): void {
     const compaction = this.#flavor.compactionNotice?.(method, params);
     if (compaction) {
@@ -4893,15 +4906,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (!thread || !turn || turn.completing || turn.stopped) return;
       turn.lastActivityAt = Date.now();
       turn.retrying = "agent";
-      this.#emitTurnProgress(
-        thread,
-        turn,
-        sourceText(retry.unreachable ? "status.provider.retryUnreachable" : "status.provider.retryServerError", {
-          provider: this.#providerName(thread),
-          attempt: retry.attempt,
-          maxAttempts: retry.maxAttempts,
-        }),
-      );
+      this.#emitTurnProgress(thread, turn, this.#agentRetryStatus(thread, retry));
       return;
     }
     const failure = this.#flavor.mcpServerFailure?.(method.replace(/^_/, ""), params);

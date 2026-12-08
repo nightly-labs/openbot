@@ -151,6 +151,12 @@ export const messages = {
   "status.agent.location.placeholder": "Город, адрес или место",
   "status.agent.location.submit": "Поделиться",
   "status.agent.location.shared": "Местоположение отправлено",
+  "status.agent.health.field": "Здоровье",
+  "status.agent.health.readPlaceholder": "Откройте этот чат на iPhone, чтобы поделиться",
+  "status.agent.health.writePlaceholder": "Откройте этот чат на iPhone, чтобы сохранить",
+  "status.agent.health.submit": "Отправить",
+  "status.agent.health.shared": "Данные о здоровье отправлены",
+  "status.agent.health.saved": "Сохранено в «Здоровье»",
   "status.agent.nextStepContinues": "Агент остановился перед следующим шагом. Он продолжает ({current} из {limit}).",
   "status.agent.planContinues": "В плане есть незавершённые шаги. Агент продолжает ({current} из {limit}).",
   "status.agent.planStopped":

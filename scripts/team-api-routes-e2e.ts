@@ -51,6 +51,7 @@ import {
   decodeHostProviderAccountModels,
   decodeHostProviderAccountPools,
   decodeHostProviderAccounts,
+  decodeHostWhatsAppAgentOverview,
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
   decodeInstalledSkills,
@@ -61,6 +62,7 @@ import {
   type HiddenAgentsSnapshot,
   INSTANCE_TRANSFER_LIMITS,
   isAccountUsage,
+  isConnectWhatsAppAgentResult,
   isLocalVoiceModelId,
   isQueueSnapshot,
   isWhatsAppEveryMessageList,
@@ -550,7 +552,11 @@ import { PROVIDERS_V5_CAPABILITY, PROVIDERS_V5_ROUTES } from "@openbot/contracts
 import { PROVIDERS_V8_CAPABILITY, PROVIDERS_V8_ROUTES } from "@openbot/contracts/team-protocol/providers-v8";
 import { QueueEditRejectedError, TEAM_QUEUE_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { QUEUE_HOLD_CAPABILITY, QUEUE_HOLD_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/queue-hold-v1";
-import { QUEUE_WELCOME_CAPABILITY } from "@openbot/contracts/team-protocol/queue-welcome-v1";
+import {
+  QUEUE_WELCOME_CAPABILITY,
+  supportsQueueWelcome,
+  withQueueEventWelcome,
+} from "@openbot/contracts/team-protocol/queue-welcome-v1";
 import {
   REMOTE_CHAT_CONTENT_CAPABILITY,
   REMOTE_CHAT_CONTENT_EVENT,
@@ -613,6 +619,7 @@ import {
   TEAM_CAPABILITIES_HEADER,
   TEAM_PROTOCOL_VERSION_HEADER,
 } from "@openbot/contracts/team-protocol/v1";
+import { TEAM_PROTOCOL_V8 } from "@openbot/contracts/team-protocol/v8";
 import { decodeTeamProtocolV8CurrentHttpResponse } from "@openbot/contracts/team-protocol/v8-adapter";
 import {
   decodeTeamProtocolV8BaseCurrentEvent,
@@ -621,6 +628,7 @@ import {
 import { TEAM_LONG_CAPABILITY_LISTS_CAPABILITY, TEAM_PROTOCOL_V9 } from "@openbot/contracts/team-protocol/v9";
 import { encodeTeamProtocolV9WebRtcHttpRequest } from "@openbot/contracts/team-protocol/v9-webrtc-adapter";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
+import { decodeTeamProtocolV10WebRtcHttpResponse } from "@openbot/contracts/team-protocol/v10-webrtc-adapter";
 import { VAULT_IMPORT_CAPABILITY, VAULT_IMPORT_ROUTES } from "@openbot/contracts/team-protocol/vault-import-v1";
 import { VAULT_MEMBER_SAVE_CAPABILITY } from "@openbot/contracts/team-protocol/vault-member-save-v1";
 import { VAULT_CAPABILITY, VAULT_ROUTES } from "@openbot/contracts/team-protocol/vault-v1";
@@ -635,6 +643,11 @@ import {
   WEBHOOK_AGENT_SECRET_CAPABILITY,
   WEBHOOK_AGENT_SECRET_ROUTES,
 } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
+import {
+  WHATSAPP_AGENT_CONNECTOR_CAPABILITY,
+  WHATSAPP_AGENT_CONNECTOR_CODECS,
+  WHATSAPP_AGENT_CONNECTOR_ROUTES,
+} from "@openbot/contracts/team-protocol/whatsapp-agent-connector-v1";
 import {
   WHATSAPP_CONNECTOR_CAPABILITY,
   WHATSAPP_CONNECTOR_CODECS,
@@ -690,6 +703,7 @@ import { LIBRARY_FOLDERS_FILE, LibraryFoldersStore } from "../src/backend/librar
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { MessageDeleteRefused } from "../src/backend/message-delete";
 import { MessagePinRefused } from "../src/backend/message-pins";
+import { MessagingOperationFailed } from "../src/backend/messaging/messaging-service";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { canConfineProcesses } from "../src/backend/process-confinement";
 import { RoutineResultError } from "../src/backend/routine-results/routine-results";
@@ -2738,6 +2752,8 @@ const whatsappAccount: WhatsAppAccount = {
   pendingRequests: [{ code: "K7Q2ZP", senderId: "48600100400", name: "Ola", expiresAt: "2026-11-03T21:00:00.000Z" }],
 };
 let whatsappLinkError: WhatsAppLinkState["error"] = null;
+const WHATSAPP_AGENT_GOOD_TOKEN = "EAAG-agent-token-0123456789";
+const whatsappAgentConnections = new Map<string, { workspaceId: string; agentId: string }>();
 const whatsappMessaging: TeamApiConnectors["messaging"] = {
   slackOverview: unused("slackOverview"),
   discordOverview: unused("discordOverview"),
@@ -2855,6 +2871,36 @@ const whatsappMessaging: TeamApiConnectors["messaging"] = {
       whatsappAccount.allowedSenders = whatsappAccount.allowedSenders.map((sender) =>
         sender.id === groupId ? { ...sender, everyMessage } : sender,
       );
+    }),
+  whatsappAgentOverview: () => ({
+    connections: [...whatsappAgentConnections.values()].map(({ workspaceId, agentId }) => ({
+      workspaceId,
+      platform: "whatsapp-agent" as const,
+      enabled: true,
+      state: "connected" as const,
+      workspaceName: "Ada's agent",
+      botUserId: "agent",
+      missingScopes: [],
+      retryAt: null,
+      credentials: "saved" as const,
+      orchestratorAgentId: agentId,
+    })),
+  }),
+  connectWhatsAppAgent: ({ token, agentId, replaceWorkspaceId }) =>
+    Effect.suspend(() => {
+      record("whatsappAgent.connect", agentId, replaceWorkspaceId);
+      if (token !== WHATSAPP_AGENT_GOOD_TOKEN)
+        return Effect.fail(
+          new MessagingOperationFailed({ cause: new Error(sourceText("error.messaging.whatsappAgentTokenRefused")) }),
+        );
+      const workspaceId = "wa-0123456789abcdef01234567";
+      whatsappAgentConnections.set(workspaceId, { workspaceId, agentId });
+      return Effect.succeed({ workspaceId });
+    }),
+  disconnectWhatsAppAgent: (workspaceId) =>
+    Effect.sync(() => {
+      record("whatsappAgent.disconnect", workspaceId);
+      whatsappAgentConnections.delete(workspaceId);
     }),
 };
 const connectors: TeamApiConnectors = {
@@ -2983,7 +3029,31 @@ const voiceTranscription: TeamApiVoiceTranscription = {
   },
 };
 
-const clientBrowser = new ClientBrowserHub({ commandMs: 1_500, presenceMs: 60_000, reconnectMs: 3_000 });
+class ObservedClientBrowserHub extends ClientBrowserHub {
+  readonly #lostWaiters = new Set<() => void>();
+
+  override connectionLost(sessionId: string): void {
+    super.connectionLost(sessionId);
+    for (const lost of this.#lostWaiters) lost();
+    this.#lostWaiters.clear();
+  }
+
+  nextConnectionLost(): Promise<boolean> {
+    return new Promise((resolveLost) => {
+      const deadline = setTimeout(() => {
+        this.#lostWaiters.delete(seen);
+        resolveLost(false);
+      }, 5_000);
+      const seen = () => {
+        clearTimeout(deadline);
+        resolveLost(true);
+      };
+      this.#lostWaiters.add(seen);
+    });
+  }
+}
+
+const clientBrowser = new ObservedClientBrowserHub({ commandMs: 1_500, presenceMs: 60_000, reconnectMs: 3_000 });
 
 const liveVoiceListeners = new Set<(event: VoiceLiveEvent, memberId: string | null) => void>();
 let liveVoiceStarts = 0;
@@ -10067,8 +10137,16 @@ try {
     const older = await read(undefined, TEAM_PROTOCOL_V9);
     queueSnapshotWelcomeAgentId = null;
     const done = await read(teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES));
-    const decoded =
-      welcome.status === 200 ? decodeTeamProtocolV8CurrentHttpResponse("GET", path, 200, welcome.body) : null;
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const hostCapabilities = decodeTeamProtocolSupportExpanded(compatibility.body).capabilities;
+    const queueWelcome = supportsQueueWelcome(TEAM_PROTOCOL_V10, hostCapabilities);
+    const decoded = teamHttpCodec(TEAM_PROTOCOL_V10).decodeResponse(
+      "GET",
+      path,
+      welcome.status,
+      welcome.body,
+      queueWelcome,
+    );
     check(
       "a client with queue-welcome-v1 reads that a new agent's welcome turn runs, and its decoder keeps it",
       welcome.status === 200 &&
@@ -10091,18 +10169,49 @@ try {
     const event = { type: "queue-changed", snapshot: { ...queueSnapshot("agent-ada"), welcome: true } } as const;
     const eventWith = encodeTeamProtocolV8BaseCurrentEvent(event, { queueWelcome: true });
     const eventWithout = encodeTeamProtocolV8BaseCurrentEvent(event);
-    const decodedEvent = eventWith ? decodeTeamProtocolV8BaseCurrentEvent(JSON.parse(eventWith)) : null;
+    const wireEvent = eventWith ? JSON.parse(eventWith) : null;
+    const decodedEvent = decodeTeamProtocolV8BaseCurrentEvent(wireEvent);
+    const welcomeEvent =
+      decodedEvent.kind === "known" && queueWelcome ? withQueueEventWelcome(decodedEvent.event, wireEvent) : null;
     const decodedWithout = eventWithout ? decodeTeamProtocolV8BaseCurrentEvent(JSON.parse(eventWithout)) : null;
     check(
       "a queue-changed event keeps the welcome flag only for a client with queue-welcome-v1",
-      decodedEvent?.kind === "known" &&
-        decodedEvent.event.type === "queue-changed" &&
-        decodedEvent.event.snapshot.welcome === true &&
+      welcomeEvent?.type === "queue-changed" &&
+        welcomeEvent.snapshot.welcome === true &&
         decodedWithout?.kind === "known" &&
         decodedWithout.event.type === "queue-changed" &&
         decodedWithout.event.snapshot.welcome === undefined,
       [eventWith, eventWithout],
     );
+    assert(isDynamicRecord(welcome.body));
+    for (const protocol of [TEAM_PROTOCOL_V8, TEAM_PROTOCOL_V9, TEAM_PROTOCOL_V10]) {
+      const advertised =
+        protocol === TEAM_PROTOCOL_V10
+          ? hostCapabilities.filter((name) => name !== QUEUE_WELCOME_CAPABILITY)
+          : hostCapabilities;
+      const enabled = supportsQueueWelcome(protocol, advertised);
+      assert.equal(enabled, false);
+      for (const flag of [true, false]) {
+        const snapshot = { ...welcome.body, welcome: flag };
+        const http = teamHttpCodec(protocol).decodeResponse("GET", path, 200, snapshot, enabled);
+        const rtc = decodeTeamProtocolV10WebRtcHttpResponse("GET", path, 200, snapshot, enabled);
+        const received = decodeTeamProtocolV8BaseCurrentEvent({ type: "queue-changed", snapshot });
+        check(
+          `protocol ${protocol} ignores welcome=${flag} on a queue response and event without the capability`,
+          isQueueSnapshot(http) &&
+            http.welcome === undefined &&
+            isDeepStrictEqual(rtc, http) &&
+            received.kind === "known" &&
+            received.event.type === "queue-changed" &&
+            isDeepStrictEqual(received.event.snapshot, http),
+          [http, rtc, received],
+        );
+      }
+    }
+    const invalid = { ...welcome.body, welcome: false };
+    assert.throws(() => teamHttpCodec(TEAM_PROTOCOL_V10).decodeResponse("GET", path, 200, invalid, queueWelcome));
+    assert.throws(() => decodeTeamProtocolV10WebRtcHttpResponse("GET", path, 200, invalid, queueWelcome));
+    assert.throws(() => withQueueEventWelcome(event, { type: "queue-changed", snapshot: invalid }));
   }
 
   {
@@ -15197,6 +15306,115 @@ try {
   }
 
   {
+    const v10 = { capabilities: [WHATSAPP_AGENT_CONNECTOR_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const agentCalls = () => calls.filter((entry) => entry.method.startsWith("whatsappAgent."));
+    const asOverview = (reply: Reply) => {
+      const codec = WHATSAPP_AGENT_CONNECTOR_CODECS.get(WHATSAPP_AGENT_CONNECTOR_ROUTES.overview);
+      assert(codec, WHATSAPP_AGENT_CONNECTOR_ROUTES.overview);
+      return decodeHostWhatsAppAgentOverview(codec.response(reply.status, reply.body));
+    };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises whatsapp-agent-connector-v1 to a protocol 10 peer only",
+      JSON.stringify(compatibility.body).includes(WHATSAPP_AGENT_CONNECTOR_CAPABILITY) &&
+        !JSON.stringify(older.body).includes(WHATSAPP_AGENT_CONNECTOR_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const connect = { token: WHATSAPP_AGENT_GOOD_TOKEN, agentId: "agent-ada" };
+    const unsupported = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.connect, {
+      token: adaToken,
+      json: connect,
+      capabilities: [],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const memberOverview = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.overview, {
+      token: bobToken,
+      json: {},
+      ...v10,
+    });
+    const memberConnect = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.connect, {
+      token: bobToken,
+      json: connect,
+      ...v10,
+    });
+    check(
+      "a client without the capability gets 400, and a member cannot read or connect a WhatsApp agent",
+      errorIs(unsupported, 400, sourceText("error.team.connectorsUnsupported")) &&
+        errorIs(memberOverview, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(memberConnect, 403, sourceText("error.team.adminRequired")) &&
+        agentCalls().length === 0,
+      [summary(unsupported), summary(memberOverview), summary(memberConnect)],
+    );
+    const malformed = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.connect, {
+      token: adaToken,
+      json: { token: "short", agentId: "agent-ada" },
+      ...v10,
+    });
+    const refused = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.connect, {
+      token: adaToken,
+      json: { ...connect, token: "EAAG-wrong-token-0123456789" },
+      ...v10,
+    });
+    const empty = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.overview, { token: adaToken, json: {}, ...v10 });
+    check(
+      "a malformed key is refused before the host calls WhatsApp, and a refused key connects nothing",
+      errorIs(malformed, 400, sourceText("error.messaging.whatsappAgentTokenRefused")) &&
+        refused.status >= 400 &&
+        JSON.stringify(refused.body).includes(sourceText("error.messaging.whatsappAgentTokenRefused")) &&
+        !JSON.stringify(refused.body).includes("EAAG-wrong-token") &&
+        agentCalls().length === 1 &&
+        asOverview(empty).connections.length === 0,
+      [summary(malformed), summary(refused), summary(empty)],
+    );
+    const connected = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.connect, {
+      token: adaToken,
+      json: connect,
+      ...v10,
+    });
+    const listed = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.overview, { token: adaToken, json: {}, ...v10 });
+    const connection = asOverview(listed).connections[0];
+    check(
+      "an admin connects a WhatsApp agent key to an agent, and the overview shows it without the key",
+      connected.status === 200 &&
+        isConnectWhatsAppAgentResult(connected.body) &&
+        connection?.platform === "whatsapp-agent" &&
+        connection.orchestratorAgentId === "agent-ada" &&
+        !JSON.stringify(listed.body).includes(WHATSAPP_AGENT_GOOD_TOKEN),
+      [summary(connected), summary(listed)],
+    );
+    const replaced = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.connect, {
+      token: adaToken,
+      json: { ...connect, replaceWorkspaceId: connection?.workspaceId ?? "" },
+      ...v10,
+    });
+    const replaceCall = agentCalls().at(-1);
+    check(
+      "connecting a new key for a row passes the row to replace to the host",
+      replaced.status === 200 &&
+        replaceCall?.method === "whatsappAgent.connect" &&
+        JSON.stringify(replaceCall.args) === JSON.stringify(["agent-ada", connection?.workspaceId]) &&
+        agentCalls()
+          .filter((entry) => entry.method === "whatsappAgent.connect")
+          .at(-2)?.args[1] === null,
+      [summary(replaced), JSON.stringify(replaceCall)],
+    );
+    const disconnected = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.disconnect, {
+      token: adaToken,
+      json: { workspaceId: connection?.workspaceId ?? "" },
+      ...v10,
+    });
+    const after = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.overview, { token: adaToken, json: {}, ...v10 });
+    check(
+      "an admin disconnects the WhatsApp agent",
+      disconnected.status === 200 &&
+        asOverview(after).connections.length === 0 &&
+        agentCalls().some((entry) => entry.method === "whatsappAgent.disconnect"),
+      [summary(disconnected), summary(after)],
+    );
+  }
+
+  {
     const v9 = { capabilities: [PASSWORD_MANAGERS_CAPABILITY], protocol: TEAM_PROTOCOL_V9 };
     const managerCalls = () => calls.filter((entry) => entry.method.startsWith("protonpass."));
     const asClient = <T>(route: string, reply: Reply, decode: (value: unknown) => T): T => {
@@ -18470,6 +18688,19 @@ try {
       errorIs(plain, 403, sourceText("error.backend.feedbackNeedsPhone")) && declined.status === 204,
       [summary(plain), summary(declined)],
     );
+    const adminAnswer = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...v9,
+      json: { requestId: 7, decision: "accept" },
+    });
+    check(
+      "the approval route tells the agent service that an admin who is not the owner answers, so the admin can let agents use credits",
+      isDeepStrictEqual(callsOf("respondToApproval").at(-1), [
+        { requestId: 7, decision: "accept" },
+        { owner: false, person: { id: adaId, canAdminister: true } },
+      ]),
+      { status: adminAnswer.status, call: callsOf("respondToApproval").at(-1) },
+    );
     const editedAnswers = { action: ["Send"], [UI_CONFIRM_PREVIEW_ANSWER_ID]: ["Hi Ann, see you on Tuesday."] };
     const edited = await call("POST", TEAM_API_ROUTES.respond.prompt, {
       token: owner.sessionToken,
@@ -20204,8 +20435,9 @@ try {
         socket.addEventListener("close", () => resolveClosed(), { once: true });
         socket.close();
       });
+    const bobLost = clientBrowser.nextConnectionLost();
     await Promise.all([socketClosed(bobSocket.socket), socketClosed(bobOld.socket)]);
-    await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const hostSawBobDrop = await bobLost;
     const keptOverDrop = clientBrowser.tabs(bobId) !== null;
     const waitingOverDrop = runTool([bobId], "snapshot", { tabId: chromeTabId });
     const bobBack = await openChromeSocket(bobToken, [CLIENT_BROWSER_CAPABILITY]);
@@ -20218,7 +20450,8 @@ try {
     const resultOverDrop = await waitingOverDrop;
     check(
       "a short drop of the member's event connection keeps the shared tabs, and a command waits for the connection to come back",
-      keptOverDrop &&
+      hostSawBobDrop &&
+        keptOverDrop &&
         bobBack.ready &&
         redelivered &&
         isDeepStrictEqual(
@@ -20228,7 +20461,7 @@ try {
         answeredOverDrop.status === 200 &&
         resultOverDrop.success &&
         text(resultOverDrop) === "after the drop",
-      [keptOverDrop, bobBack.events, summary(answeredOverDrop), resultOverDrop],
+      [hostSawBobDrop, keptOverDrop, bobBack.events, summary(answeredOverDrop), resultOverDrop],
     );
     const adaChrome = field(
       (
@@ -20245,8 +20478,9 @@ try {
       ...v10,
       json: { sharing: true, tabs: [tab] },
     });
+    const adaLost = clientBrowser.nextConnectionLost();
     await socketClosed(adaChromeSocket.socket);
-    await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const hostSawAdaDrop = await adaLost;
     const adaKeptOverDrop = clientBrowser.tabs(adaId) !== null;
     const adaLogout = await call("POST", TEAM_API_ROUTES.auth.logout, { token: adaChrome, json: {} });
     const adaSharedAfterLogout = clientBrowser.tabs(adaId) !== null;
@@ -20254,10 +20488,11 @@ try {
       "a sign-out while the event connection is away ends the shared tabs at once",
       adaChromeSocket.ready &&
         adaShared.status === 200 &&
+        hostSawAdaDrop &&
         adaKeptOverDrop &&
         adaLogout.status === 204 &&
         !adaSharedAfterLogout,
-      [summary(adaShared), adaKeptOverDrop, summary(adaLogout), adaSharedAfterLogout],
+      [summary(adaShared), hostSawAdaDrop, adaKeptOverDrop, summary(adaLogout), adaSharedAfterLogout],
     );
     bobBack.socket.close();
     adaSocket.socket.close();

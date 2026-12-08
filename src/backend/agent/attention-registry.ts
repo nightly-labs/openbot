@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { CreditMediaGenerationKind } from "@openbot/contracts/credit-media";
 import type { FeedbackPhone } from "@openbot/contracts/feedback";
+import type { UiBlockHealthRequest } from "@openbot/contracts/health";
 import type {
   AgentApproval,
   AgentApprovalKind,
@@ -110,7 +111,9 @@ import {
   API_KEY_FIELD_ID,
   API_KEY_SCOPE_AGENT,
   API_KEY_SCOPE_FIELD_ID,
+  apiKeyLateAnswerText,
   apiKeyPromptResult,
+  apiKeyWaitingResult,
   approvalPermissions,
   browserTakeoverError,
   browserTakeoverExpiredResult,
@@ -124,6 +127,8 @@ import {
   dynamicPromptResult,
   editedPreviewQuestions,
   expiredPromptResult,
+  healthAnswered,
+  healthPromptResult,
   lateAnswerText,
   locationPromptResult,
   MCP_TOOL_CONSENT_ALLOW_ONCE,
@@ -195,6 +200,7 @@ function plainBlock(
     !block.vault &&
     !block.apiKey &&
     !block.location &&
+    !block.health &&
     auto === undefined &&
     !questions.some((question) => question.isSecret)
   );
@@ -216,6 +222,7 @@ export interface SurfacedUiBlock {
   apiKey?: { name: string; vault?: boolean };
   vault?: { kind: UiVaultRequestKind };
   location?: true;
+  health?: UiBlockHealthRequest;
 }
 
 export interface PromptResponder {
@@ -1098,21 +1105,23 @@ export class AttentionRegistry {
           ? vaultPromptResult(pending.uiBlock.blockId, savedItem?.item ?? null)
           : pending.uiBlock?.location
             ? locationPromptResult(pending.uiBlock.blockId, uiBlockResponse)
-            : pending.uiBlock
-              ? uiBlockPromptResult(
-                  uiBlockResponse
-                    ? { status: "answered", blockId: pending.uiBlock.blockId, response: uiBlockResponse, preview }
-                    : { status: "skipped", blockId: pending.uiBlock.blockId },
-                )
-              : pending.responseKind === "dynamic-tool"
-                ? dynamicPromptResult(pending.questions, answers)
-                : pending.responseKind === "mcp-elicitation"
-                  ? mcpElicitationResult(pending.params, answers)
-                  : {
-                      answers: Object.fromEntries(
-                        Object.entries(answers).map(([id, values]) => [id, { answers: values }]),
-                      ),
-                    };
+            : pending.uiBlock?.health
+              ? healthPromptResult(pending.uiBlock.blockId, pending.uiBlock.health, uiBlockResponse)
+              : pending.uiBlock
+                ? uiBlockPromptResult(
+                    uiBlockResponse
+                      ? { status: "answered", blockId: pending.uiBlock.blockId, response: uiBlockResponse, preview }
+                      : { status: "skipped", blockId: pending.uiBlock.blockId },
+                  )
+                : pending.responseKind === "dynamic-tool"
+                  ? dynamicPromptResult(pending.questions, answers)
+                  : pending.responseKind === "mcp-elicitation"
+                    ? mcpElicitationResult(pending.params, answers)
+                    : {
+                        answers: Object.fromEntries(
+                          Object.entries(answers).map(([id, values]) => [id, { answers: values }]),
+                        ),
+                      };
       if (!pending.detached) pending.client.respond(pending.id, result);
       this.#prompts.delete(input.requestId);
       clearTimeout(pending.autoAnswer?.timer);
@@ -1134,6 +1143,10 @@ export class AttentionRegistry {
             }).slice(0, UI_BLOCK_LIMITS.outcome);
           else if (pending.uiBlock.location && uiBlockResponse)
             state.outcome = sourceText("status.agent.location.shared").slice(0, UI_BLOCK_LIMITS.outcome);
+          else if (pending.uiBlock.health && healthAnswered(pending.uiBlock.health, uiBlockResponse))
+            state.outcome = sourceText(
+              pending.uiBlock.health.action === "read" ? "status.agent.health.shared" : "status.agent.health.saved",
+            ).slice(0, UI_BLOCK_LIMITS.outcome);
           else if (saved && saved.created !== null)
             state.outcome = sourceText(saved.created ? "status.agent.vaultAdded" : "status.agent.vaultUpdated", {
               name: saved.key.name,
@@ -1155,9 +1168,11 @@ export class AttentionRegistry {
       }
       const lateAnswer = !pending.detached
         ? ""
-        : pending.uiBlock?.vault
-          ? vaultLateAnswerText(pending.uiBlock.spec.title ?? "", savedItem ? savedItem.item.name : null)
-          : lateAnswerText(editedPreviewQuestions(pending.questions, pending.uiBlock?.spec, preview), answers);
+        : pending.uiBlock?.apiKey
+          ? apiKeyLateAnswerText(pending.uiBlock.spec.title ?? "", saved?.key ?? null)
+          : pending.uiBlock?.vault
+            ? vaultLateAnswerText(pending.uiBlock.spec.title ?? "", savedItem ? savedItem.item.name : null)
+            : lateAnswerText(editedPreviewQuestions(pending.questions, pending.uiBlock?.spec, preview), answers);
       if (pending.detached && lateAnswer)
         this.#sendLateAnswer(pending.agentId, pending.detached, lateAnswer, responder?.sender);
       this.#emitRuntimeSnapshot();
@@ -1279,17 +1294,23 @@ export class AttentionRegistry {
   ) {
     const held = this.#approvals.get(input.requestId);
     if (held?.creditsHold) {
+      const turnsAgentsOn =
+        input.decision === "accept" && !held.creditsHold.wallet.agentsAllowed() && respondsAsAdmin(responder);
       const still = yield* this.respondToCreditsHold(
         {
           agentId: held.approval.agentId,
           requestId: input.requestId,
-          action: input.decision === "accept" ? "continue" : "skip",
+          action: input.decision === "accept" ? (turnsAgentsOn ? "enable" : "continue") : "skip",
         },
         responder,
       );
       if (still)
         yield* attentionStep(() => {
-          throw new ForbiddenAttentionAnswer(sourceText("error.backend.creditsHoldShort"));
+          throw new ForbiddenAttentionAnswer(
+            sourceText(
+              still.reason === "agentsOff" ? "error.backend.creditsHoldAgentsOff" : "error.backend.creditsHoldShort",
+            ),
+          );
         });
       return;
     }
@@ -2508,6 +2529,7 @@ export class AttentionRegistry {
       ...(block.vault ? { vault: { kind: block.vault.kind } } : {}),
       ...(block.apiKey?.vault ? { apiKey: true } : {}),
       ...(block.location ? { location: true } : {}),
+      ...(block.health ? { health: block.health } : {}),
     });
     if (!threadId || !turnId || !agentId || !publicThreadId || !uiBlock || !validPromptQuestions(questions)) {
       client.respond(request.id, {
@@ -2553,7 +2575,7 @@ export class AttentionRegistry {
       ...(autoAnswerTimer ? { autoAnswer: autoAnswerTimer } : {}),
       ...(request.subagent ? { subagent: true as const } : {}),
     };
-    if (block.vault || (plainBlock(block, auto, questions) && providerStopsCall(request)))
+    if (block.vault || ((block.apiKey || plainBlock(block, auto, questions)) && providerStopsCall(request)))
       this.#scheduleDetach(request, pending);
     this.#prompts.set(request.id, pending);
     this.#routines.markNeedsAttention(turnId);
@@ -2872,7 +2894,8 @@ export class AttentionRegistry {
   }
 
   #detachForLateAnswer(requestId: RequestId, pending: PendingPrompt): boolean {
-    if (pending.saving || pending.questions.some((question) => question.isSecret)) return false;
+    if (pending.saving || (!pending.uiBlock?.apiKey && pending.questions.some((question) => question.isSecret)))
+      return false;
     const target = this.#lateAnswerTarget(pending.agentId, pending.publicThreadId);
     return target !== null && this.#detachPrompt(requestId, pending, target);
   }
@@ -2886,7 +2909,12 @@ export class AttentionRegistry {
     this.#routines.markRunningForTurn(pending.turnId);
     if (pending.client.running) {
       try {
-        pending.client.respond(pending.id, detachedPromptResult(pending.responseKind));
+        pending.client.respond(
+          pending.id,
+          pending.uiBlock?.apiKey
+            ? apiKeyWaitingResult(pending.uiBlock.blockId)
+            : detachedPromptResult(pending.responseKind),
+        );
       } catch (error) {
         logger.warn("Unable to answer a detached prompt", { error: toLogValue(error) });
       }
