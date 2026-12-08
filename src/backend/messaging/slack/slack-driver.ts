@@ -51,6 +51,7 @@ const RECENT_THREAD_PAGES = 5;
 const RECENT_SUBTYPES = new Set(["file_share", "bot_message", "thread_broadcast", "me_message"]);
 const CHANNEL_PAGE_LIMIT = 200;
 const PLACES_LIMIT = 500;
+const SLACK_PLACES_CUT = `This list shows only the first ${PLACES_LIMIT} channels, and this workspace has more. When a channel is not in the list, do not say that it does not exist: ask the user for its Slack link or channel ID. messaging_post and messaging_history also take the id of a channel that OpenBot is in and that is not listed: the last part of its link (/archives/<id>). Direct messages are never listed, and messaging_history does not read them.`;
 
 function attachedFilesText(files: unknown): string {
   if (!Array.isArray(files)) return "";
@@ -463,9 +464,10 @@ class SlackAdapter implements MessagingAdapter {
         if (isString(channel.id) && isString(channel.name))
           places.push({ id: channel.id, name: `#${channel.name}`, kind: channel.is_private ? "private" : "channel" });
       const next = isDynamicRecord(page.response_metadata) ? page.response_metadata.next_cursor : undefined;
-      cursor = isString(next) && next && places.length < PLACES_LIMIT ? next : undefined;
-    } while (cursor);
-    return { places: places.slice(0, PLACES_LIMIT) };
+      cursor = isString(next) && next ? next : undefined;
+    } while (cursor && places.length < PLACES_LIMIT);
+    const cut = cursor !== undefined || places.length > PLACES_LIMIT;
+    return { places: places.slice(0, PLACES_LIMIT), ...(cut ? { note: SLACK_PLACES_CUT } : {}) };
   });
 
   readonly place = Effect.fnUntraced(function* (
