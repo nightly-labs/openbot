@@ -10,7 +10,7 @@ import type {
   UpdateTeamMemberInput,
 } from "@openbot/contracts/ipc";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
-import { EMAIL_CAPABILITY } from "@openbot/contracts/team-protocol/email-v1";
+import { EMAIL_CAPABILITY, EMAIL_DEFAULT_MAILBOX_CAPABILITY } from "@openbot/contracts/team-protocol/email-v1";
 import type { AppTextKey } from "@openbot/i18n";
 import { classifyFailure } from "@openbot/telemetry";
 import {
@@ -109,7 +109,12 @@ import { type ServerTransferOptions, ServerTransferPanel } from "./ServerTransfe
 import type { ServerTurnLimitsOptions } from "./ServerTurnLimitsSetting";
 import { type ServerUpdateOptions, ServerUpdatePanel } from "./ServerUpdatePanel";
 import type { ServerVoiceModelOptions } from "./ServerVoiceModelSetting";
-import { PROVIDER_SEARCH_NAMES, serverCanAdminister, serverRoleCanAdminister } from "./server-capabilities";
+import {
+  PROVIDER_SEARCH_NAMES,
+  serverCanAdminister,
+  serverRoleCanAdminister,
+  serverSupportsCapability,
+} from "./server-capabilities";
 import type { ServerSettingsSectionHost } from "./server-settings-section";
 
 export interface ServerSettingsModalProps {
@@ -994,7 +999,18 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                   {(crm) => <ServerCrmSetting host={crm()} disabled={Boolean(busy())} run={run} />}
                 </Show>
                 <Show when={emailHost()}>
-                  {(email) => <ServerEmailSetting host={email()} disabled={Boolean(busy())} run={run} />}
+                  {(email) => (
+                    <ServerEmailSetting
+                      host={email()}
+                      disabled={Boolean(busy())}
+                      defaultMailbox={
+                        props.server?.kind === "local" ||
+                        (props.server !== undefined &&
+                          serverSupportsCapability(props.server, EMAIL_DEFAULT_MAILBOX_CAPABILITY))
+                      }
+                      run={run}
+                    />
+                  )}
                 </Show>
               </ItemGroup>
             </SettingsSection>
