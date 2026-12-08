@@ -30,6 +30,7 @@ export interface ProfileActivityState {
   report: HostAnalytics | null;
   agents: readonly ClientAgentSummary[];
   errorReference: string | null;
+  serverName: string | null;
   onRetry: () => void;
   onCreateShareImage?: ((stats: ProfileStats) => Promise<Blob>) | undefined;
 }
@@ -125,6 +126,7 @@ export function SettingsProfileTab(props: SettingsProfileTabProps) {
             phase={activity().phase}
             stats={stats()}
             errorReference={activity().errorReference}
+            serverName={activity().serverName}
             onRetry={activity().onRetry}
           />
         )}
