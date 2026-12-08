@@ -45,7 +45,7 @@ const itemSchema = Schema.Struct({
           Schema.NullOr(
             Schema.Array(
               Schema.Struct({
-                uri: Schema.NullOr(Schema.String),
+                uri: Schema.optionalKey(Schema.NullOr(Schema.String)),
                 match: Schema.optionalKey(Schema.NullOr(Schema.Number)),
               }),
             ),
