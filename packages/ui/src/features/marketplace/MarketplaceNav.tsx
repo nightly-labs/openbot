@@ -6,6 +6,7 @@ import type { BrowseLists } from "./MarketplaceBrowse";
 import { AppMark } from "./MarketplaceParts";
 import { customServerOff } from "./marketplace-model";
 import {
+  findMarketplaceApp,
   MARKETPLACE_TAB_LABEL,
   MARKETPLACE_TABS,
   type MarketplaceScope,
@@ -20,15 +21,18 @@ export function MarketplaceNav(props: { scope: MarketplaceScope; lists: BrowseLi
   const nav = () => props.scope.nav;
   const top = () => nav().state.stack.at(-1);
   const yours = () => ownedApps(props.scope.model.apps());
-  const appCurrent = (id: string) => {
+  const topAppId = () => {
     const view = top();
-    return view?.kind === "app" && view.id === id ? ("page" as const) : undefined;
+    if (view?.kind !== "app") return undefined;
+    return findMarketplaceApp(props.scope.model.apps(), view.id)?.id ?? view.id;
   };
+  const appCurrent = (id: string) => (topAppId() === id ? ("page" as const) : undefined);
   const kindCurrent = (tab: MarketplaceTab) => {
     const view = top();
     if (nav().state.tab !== tab || !view) return undefined;
     if (view.kind === "browse") return "page" as const;
-    if (view.kind === "app" && yours().some((app) => app.id === view.id)) return undefined;
+    const currentId = topAppId();
+    if (yours().some((app) => app.id === currentId)) return undefined;
     return "location" as const;
   };
   return (

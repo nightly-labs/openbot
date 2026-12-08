@@ -227,6 +227,37 @@ export const DifferentRemoteVersions: Story = {
   ),
 };
 
+export const JoinedServerWithoutMcpAccounts: Story = {
+  render: () => (
+    <OpenBotPlayground
+      options={{
+        servers: [
+          { ...storyLocalServer, active: false },
+          {
+            ...storyRemoteServer,
+            active: true,
+            compatibility: {
+              localAppVersion: "44.0.0",
+              hostAppVersion: "43.0.0",
+              localProtocol: { minimum: 1, maximum: 1 },
+              hostProtocol: { minimum: 1, maximum: 1 },
+              negotiatedProtocol: 1,
+              capabilities: [
+                "agent-runtime-snapshots",
+                "conversation-pagination",
+                "sidebar-layout",
+                "mcp-servers-v1",
+                "mcp-sign-in-v1",
+              ],
+            },
+            connectionSequence: 1,
+          },
+        ],
+      }}
+    />
+  ),
+};
+
 export const RemoteHostUpdate: Story = {
   render: () => (
     <OpenBotPlayground

@@ -19,7 +19,7 @@ const SIGN_IN_CHECK_DEADLINE_MS = 8_000;
 
 function heldByAppWithoutSignIn(config: McpServerConfig): boolean {
   return marketplacePlugins().some((plugin) =>
-    plugin.apps.some((app) => !app.server.auth?.length && isPluginAppConfig(config, app)),
+    plugin.apps.some((app) => !app.server.auth?.length && isPluginAppConfig(config, app, { accounts: false })),
   );
 }
 

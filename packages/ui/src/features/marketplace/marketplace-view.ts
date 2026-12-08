@@ -131,6 +131,22 @@ export function serverAddress(server: McpServerConfig): string {
   }
 }
 
+export function customAppId(serverId: string): string {
+  return `custom:${serverId}`;
+}
+
+export function findMarketplaceApp(apps: readonly MarketplaceApp[], id: string): MarketplaceApp | undefined {
+  const app = apps.find((entry) => entry.id === id);
+  if (app) return app;
+  return apps.find(
+    (entry) =>
+      entry.kind === "plugin" &&
+      Object.values(entry.connections).some((connection) =>
+        connection.accounts.some((account) => customAppId(account.id) === id),
+      ),
+  );
+}
+
 export function matchesApp(app: MarketplaceApp, query: string): boolean {
   const text = query.trim().toLowerCase();
   return !text || app.name.toLowerCase().includes(text) || app.tagline.toLowerCase().includes(text);
