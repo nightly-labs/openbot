@@ -885,7 +885,14 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
     return {
       value,
       save: async (domain) => {
-        const saved = await api.set({ domain });
+        const saved = await api.set({ domain }).catch(async (error: unknown) => {
+          await api.get().then(
+            (settings) => setDomainValue(settings.domain),
+            () => undefined,
+          );
+          reloadRoutines();
+          throw error;
+        });
         setDomainValue(saved.domain);
         reloadRoutines();
       },
