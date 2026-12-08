@@ -220,6 +220,17 @@ async function main(): Promise<void> {
       "a later relaunch keeps the launcher option",
     );
 
+    const cosmic = await restartScenario(bundle, { ...environment, XDG_CURRENT_DESKTOP: "pop:COSMIC" }, "cosmic", [
+      "agent-dock-xwayland",
+      "dynamic-island-xwayland",
+      "above-apps-xwayland-over-launcher",
+    ]);
+    assert.deepEqual(
+      cosmic.map((record) => [record.role, record.restarted]),
+      [["parent", false]],
+      "COSMIC keeps Wayland after the Restart choice, because it shows X11 overlays as black app windows",
+    );
+
     const runtime = join(root, "runtime");
     fake = await startFakeHyprland(join(runtime, "hypr", SIGNATURE));
     const harness = spawn(
@@ -294,7 +305,7 @@ async function main(): Promise<void> {
     assert.equal(await once(harness), 0);
     await until(() => fake?.events[0]?.destroyed || fake?.events[0]?.readableEnded, "the event connection to close");
 
-    const report = { launcherOnly, afterRestartClick, requests: fake.requests, passed: true };
+    const report = { launcherOnly, afterRestartClick, cosmic, requests: fake.requests, passed: true };
     await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
     process.stdout.write(`PASS: ${join(OUT, "report.json")}\n`);
   } finally {

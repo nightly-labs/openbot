@@ -28,8 +28,11 @@ function isTilingLinuxDesktop(platform: NodeJS.Platform, environment: NodeJS.Pro
   return currentDesktopNames(environment).some((desktop) => TILING_DESKTOPS.has(desktop));
 }
 
-export function onNiriDesktop(environment: NodeJS.ProcessEnv): boolean {
-  return Boolean(environment.NIRI_SOCKET?.trim()) || currentDesktopNames(environment).includes("niri");
+const DESKTOPS_WITHOUT_ABOVE_APPS: ReadonlySet<string> = new Set(["niri", "cosmic"]);
+
+export function onDesktopWithoutAboveApps(environment: NodeJS.ProcessEnv): boolean {
+  if (environment.NIRI_SOCKET?.trim()) return true;
+  return currentDesktopNames(environment).some((desktop) => DESKTOPS_WITHOUT_ABOVE_APPS.has(desktop));
 }
 
 export const onTilingLinuxDesktop = isTilingLinuxDesktop(process.platform, process.env);

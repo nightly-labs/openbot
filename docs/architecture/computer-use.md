@@ -98,9 +98,9 @@ the `screenshot_width` of that end read (`observation.state` in the answer) as o
 
 OpenBot draws no overlay when it runs as a native Wayland app (`--ozone-platform=wayland`), because
 Wayland does not let an app keep a window above other apps or out of the dock (#9655), or on niri
-(`x11OverlaysShow`). Then, when agents share the user's display and the driver uses its native
-Wayland routes, OpenBot asks the compositor for `zwlr_layer_shell_v1` at startup. When the
-compositor has it (Hyprland, Sway, labwc, KWin), the runtime starts `serve` without `--no-overlay`
+and COSMIC (`x11OverlaysShow`), which show X11 overlay windows as framed app windows (#26384). Then,
+when agents share the user's display and the driver uses its native Wayland routes, OpenBot asks the
+compositor for `zwlr_layer_shell_v1` at startup. When the compositor has it (Hyprland, Sway, labwc, KWin), the runtime starts `serve` without `--no-overlay`
 and the driver draws the cursor on a layer-shell surface on each output (#20933). The driver never
 starts its X11 overlay while `WAYLAND_DISPLAY` is set. This cursor has the driver's look, and no rim
 marks the window. The compositor draws it into the outputs, so desktop captures show it. The cursor

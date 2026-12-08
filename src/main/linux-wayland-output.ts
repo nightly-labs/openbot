@@ -9,7 +9,7 @@ import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Option, Schema } from "effect";
 import { app } from "electron";
 import { relaunchApp } from "./linux-appimage-relaunch";
-import { onNiriDesktop } from "./linux-tiling-desktop";
+import { onDesktopWithoutAboveApps } from "./linux-tiling-desktop";
 import { x11CompositorRunning } from "./linux-x11-activation";
 
 const logger = createOpenBotLogger("main");
@@ -172,7 +172,7 @@ export function usesX11Windows(): boolean {
 }
 
 export function x11OverlaysShow(): boolean {
-  return usesX11Windows() && !onNiriDesktop(process.env);
+  return usesX11Windows() && !onDesktopWithoutAboveApps(process.env);
 }
 
 export function aboveAppsWindowKind(server: boolean): "panel" | "tool" | "x11" | null {
@@ -184,7 +184,7 @@ export function aboveAppsWindowKind(server: boolean): "panel" | "tool" | "x11" |
 
 export function aboveAppsScreenSupport(): AboveAppsSupport | undefined {
   if (process.platform !== "linux") return undefined;
-  if (onNiriDesktop(process.env)) return "unsupported";
+  if (onDesktopWithoutAboveApps(process.env)) return "unsupported";
   if (usesX11Windows()) return onXWayland() || x11CompositorRunning() ? undefined : "no-compositor";
   return app.isPackaged && process.env.DISPLAY && runsOnWayland() ? "restart" : "unsupported";
 }
@@ -201,7 +201,7 @@ export const keepAboveAppsXWayland = Effect.fn("keepAboveAppsXWayland")(function
   userDataPath: string,
   feature: AboveAppsFeature,
 ) {
-  if (process.platform !== "linux" || !onXWayland()) return;
+  if (process.platform !== "linux" || !onXWayland() || onDesktopWithoutAboveApps(process.env)) return;
   yield* Effect.tryPromise({
     try: async () => {
       await writeFile(join(userDataPath, ABOVE_APPS_XWAYLAND_FILES[feature]), "");
@@ -248,7 +248,12 @@ export const restartOnXWaylandForAboveApps = Effect.fn("restartOnXWaylandForAbov
   environment: NodeJS.ProcessEnv,
   userDataPath: string,
 ) {
-  if (process.platform !== "linux" || !runsOnWayland() || !environment.DISPLAY || onNiriDesktop(environment))
+  if (
+    process.platform !== "linux" ||
+    !runsOnWayland() ||
+    !environment.DISPLAY ||
+    onDesktopWithoutAboveApps(environment)
+  )
     return false;
   if (!aboveAppsXWaylandChosen(userDataPath)) return false;
   if (launcherPlatform(process.argv) !== null && !existsSync(join(userDataPath, ABOVE_APPS_OVER_LAUNCHER_FILE)))
