@@ -6,6 +6,7 @@ export const messages = {
   "error.backend.databaseIntegrity": "OpenBot 数据库未通过完整性校验。",
   "error.backend.creditsHoldAdminOnly": "只有此服务器的所有者或管理员可以允许助手使用积分。",
   "error.backend.creditsHoldShort": "积分还不够。",
+  "error.backend.creditsHoldAgentsOff": "此服务器上的助手无法使用积分。请让服务器的所有者或管理员开启。",
   "error.backend.webhookRouteLimit": "一台主机最多可有 {limit} 个 Webhook 自动化任务。",
   "error.backend.webhookSettingsInvalid": "请检查 Webhook 设置后重试。",
   "error.backend.webhookSenderSecretInvalid": "请粘贴发送方提供的完整签名密钥。它包含 16 到 1024 个字符，且没有空格。",

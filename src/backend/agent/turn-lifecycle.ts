@@ -116,10 +116,11 @@ import {
   isWorkspaceCreditsDiagnostic,
   providerResetDelayMs,
 } from "./provider-diagnostics";
-import type { ProviderRuntime } from "./provider-runtime";
+import { PROVIDER_BACKGROUND_WORK_WAIT_MS, type ProviderRuntime } from "./provider-runtime";
 import { type FinishedReply, ReplyMask } from "./reply-mask";
 import {
   answeredRequestId,
+  dropNoUpdateAnswers,
   isFillerAnswer,
   isNoUpdateAnswer,
   isNoUpdateToolCall,
@@ -592,6 +593,10 @@ export class TurnLifecycle {
       if (taskId !== null || ownChat) work.push({ agentId, taskId, since });
     }
     return work.slice(-INPUT_LIMITS.agents);
+  }
+
+  holdsRestartForBackgroundWork(now: number): boolean {
+    return [...this.#waitingThreads.values()].some((work) => now - work.since < PROVIDER_BACKGROUND_WORK_WAIT_MS);
   }
 
   forgetAgent(agentId: string): void {
@@ -1929,6 +1934,7 @@ export class TurnLifecycle {
       messageId: itemId,
       text: shown,
       createdAt: message.createdAt,
+      ...(message.itemType === undefined ? {} : { itemType: message.itemType }),
     });
   }
 
@@ -3578,7 +3584,11 @@ export class TurnLifecycle {
                 noUpdateCalled || answeredRequestTurn(deliveries, snapshot, turnId),
                 running?.client.provider ?? this.#store.get(agentId)?.provider,
               )
-            : quietChannelRun && settleQuietChannelTurn(snapshot, turnId)));
+            : quietChannelRun
+              ? settleQuietChannelTurn(snapshot, turnId)
+              : !channelTurn &&
+                deliveries.every(({ delivery }) => delivery.sender.kind !== "routine") &&
+                dropNoUpdateAnswers(snapshot, turnId)));
       if (quiet && quietTurn) keepNewest(this.#quietTurns, turnId);
       if (quiet && quietTurn && deliveries.some(({ delivery }) => delivery.sender.kind === "routine"))
         this.#hooks.routineRunEndedQuiet?.(turnId);

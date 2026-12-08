@@ -6,6 +6,8 @@ export const messages = {
   "error.backend.databaseIntegrity": "فشلت قاعدة بيانات OpenBot في فحص السلامة.",
   "error.backend.creditsHoldAdminOnly": "يمكن لمالك هذا الخادم أو مسؤوله فقط السماح للوكلاء باستخدام الأرصدة.",
   "error.backend.creditsHoldShort": "لا توجد أرصدة كافية بعد.",
+  "error.backend.creditsHoldAgentsOff":
+    "لا يمكن للوكلاء على هذا الخادم استخدام الأرصدة. اطلب من مالك الخادم أو مسؤوله تشغيل ذلك.",
   "error.backend.webhookRouteLimit": "يمكن أن يحتوي المضيف على {limit} مهام دورية webhook كحد أقصى.",
   "error.backend.webhookSettingsInvalid": "تحقق من إعدادات webhook وحاول مرة أخرى.",
   "error.backend.webhookSenderSecretInvalid":

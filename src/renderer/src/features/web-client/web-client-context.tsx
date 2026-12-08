@@ -1860,6 +1860,7 @@ export function createWebWorkspace(
       if (message) {
         message.text += event.delta;
         message.status = "streaming";
+        if (event.itemType !== undefined && message.itemType === undefined) message.itemType = event.itemType;
       } else if (item.around) return;
       else
         value.messages.push({
@@ -1870,6 +1871,7 @@ export function createWebWorkspace(
           text: event.delta,
           createdAt: event.createdAt,
           status: "streaming",
+          ...(event.itemType === undefined ? {} : { itemType: event.itemType }),
         });
       value.revision = event.revision;
       value.activeTurnId = event.turnId;

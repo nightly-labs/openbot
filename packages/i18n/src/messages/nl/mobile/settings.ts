@@ -66,7 +66,7 @@ export const messages = {
   "mobile.settings.sessions.title": "Ingelogde apparaten",
   "mobile.settings.sessions.loading": "Sessies laden…",
   "mobile.settings.sessions.refresh": "Sessies vernieuwen",
-  "mobile.settings.sessions.updateFailed": "Kan de accountsessies niet bijwerken. Vernieuw en probeer het opnieuw.",
+  "mobile.settings.sessions.loadFailed": "Kan de ingelogde apparaten niet laden.",
   "mobile.settings.sessions.empty": "Geen actieve accountsessies.",
   "mobile.settings.sessions.row": "{kind} · Laatst actief {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · Laatst actief {date} · Dit apparaat",
@@ -75,6 +75,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectBody":
     "Dit beëindigt ook de actieve externe verbindingen van het account. Het apparaat kan opnieuw inloggen.",
   "mobile.settings.sessions.disconnect": "Ontkoppelen",
+  "mobile.settings.sessions.disconnectFailed": "Kan het apparaat niet loskoppelen.",
   "mobile.settings.dictation.footer":
     "De taal die je tegen de spraakherkenning van de telefoon spreekt, in een spraakgesprek en bij het dicteren. Automatisch gebruikt de taal van het toetsenbord waarmee je typt, en anders de eerste ondersteunde taal uit de instellingen van je telefoon.",
   "mobile.settings.dictation.automatic": "Automatisch",
@@ -280,7 +281,6 @@ export const messages = {
   "mobile.settings.notificationRules.channels": "Kanalen",
   "mobile.settings.notificationRules.offline": "Offline",
   "mobile.settings.notificationRules.loadFailed": "Kan de meldingsinstellingen van {server} niet laden.",
-  "mobile.settings.notificationRules.retry": "Opnieuw",
   "mobile.settings.notificationRules.devicesTitle": "Tussen apparaten",
   "mobile.settings.notificationRules.awayOnly": "Alleen naar mijn telefoon sturen als ik weg ben",
   "mobile.settings.notificationRules.awayOnlyHint": "Terwijl je een computer gebruikt, blijft je telefoon stil.",
@@ -374,9 +374,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "Foto’s in volle kwaliteit versturen",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "Als dit uit staat, verstuurt de app een kleinere kopie van elke foto, tot 2048 pixels aan de lange zijde. Die komt sneller aan op een trage verbinding. Zet dit aan om de originele foto te versturen.",
-  "mobile.settings.conversations.fullScreenCamera": "Camera op volledig scherm gebruiken",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "Als dit aan staat, opent Camera de systeemcamera, met zoom en alle lenzen. Als dit uit staat, opent een kleine camera in de chat.",
   "mobile.settings.profile.nameUnsafe": "Verwijder regeleinden en stuurtekens uit je naam.",
   "mobile.settings.profile.nameLength": "Gebruik 3–20 tekens voor je weergavenaam.",
   "mobile.settings.profile.saveFailed": "Kan de wijzigingen niet opslaan. Probeer het opnieuw.",
@@ -434,6 +431,7 @@ export const messages = {
   "mobile.settings.profile.share.caption": "Mijn laatste zes maanden met OpenBot",
   "mobile.settings.profile.share.createFailed": "Kan de afbeelding niet maken.",
   "mobile.settings.profile.share.fileName": "openbot-activiteit.png",
+  "mobile.settings.voice.models.chooseFailed": "Kan niet naar dit model overschakelen. Probeer het opnieuw.",
   "mobile.settings.voice.recognition.whisper": "Whisper large-v3 turbo",
   "mobile.settings.voice.elevenLabs.keyPlaceholder": "sk_…",
   "mobile.settings.voice.pause.title": "Pauze voor verzenden",
@@ -651,7 +649,8 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "Kan je uitnodigingslink niet laden.",
   "mobile.settings.invite.unavailable": "Uitnodigingslinks zijn niet beschikbaar op deze accountserver.",
   "mobile.settings.voice.cues.title": "Start- en eindgeluiden",
-  "mobile.settings.voice.cues.footer": "Speel een kort geluid af wanneer een spraakgesprek begint en eindigt.",
+  "mobile.settings.voice.cues.footer":
+    "Speel een kort geluid af wanneer een spraakgesprek begint en eindigt, en telkens wanneer jij aan de beurt bent.",
   "mobile.settings.voice.profile.title": "Alleen mijn stem",
   "mobile.settings.voice.profile.on": "Aan",
   "mobile.settings.voice.profile.off": "Uit",

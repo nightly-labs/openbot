@@ -7,6 +7,8 @@ export const messages = {
   "error.backend.creditsHoldAdminOnly":
     "Alleen een eigenaar of beheerder van deze server kan agents credits laten gebruiken.",
   "error.backend.creditsHoldShort": "Er zijn nog niet genoeg credits.",
+  "error.backend.creditsHoldAgentsOff":
+    "Agents op deze server kunnen geen credits gebruiken. Vraag een eigenaar of beheerder van de server om dit aan te zetten.",
   "error.backend.webhookRouteLimit": "Een host kan maximaal {limit} webhookroutines hebben.",
   "error.backend.webhookSettingsInvalid": "Controleer de webhookinstellingen en probeer het opnieuw.",
   "error.backend.webhookSenderSecretInvalid":

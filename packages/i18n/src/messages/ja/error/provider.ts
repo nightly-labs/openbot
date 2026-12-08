@@ -409,6 +409,8 @@ export const messages = {
     "Grok のサービスが混み合っているか、エラーが発生しています。数分後にもう一度お試しいただくか、別のモデルを選んでください。",
   "error.provider.grokConnectionFailed":
     "Grok がサービスに接続できません。インターネット接続を確認してから、メッセージをもう一度送信してください。",
+  "error.provider.grokRefused":
+    "Grok のモデルがこのリクエストを拒否しました。リクエストを変更するか、このエージェントに別のモデルを選んでから、もう一度お試しください。\n{detail}",
   "error.provider.antigravityRemoteWindowsSignIn":
     "Windows ホストでは、Gemini は Google のページをホスト上で開きます。ホストのコンピューターで Gemini を接続してください。",
   "error.provider.cursorArchivePath": "Cursor のアーカイブに予期しないファイルがあります。",

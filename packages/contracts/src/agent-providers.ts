@@ -688,6 +688,10 @@ export function accountUsageCoversModel(provider: AgentProviderId, model: string
   return true;
 }
 
+export function accountUsageHasReading(limit: Pick<AccountUsageLimit, "primary" | "secondary" | "groups">): boolean {
+  return Boolean(limit.primary || limit.secondary || limit.groups?.some((group) => group.primary || group.secondary));
+}
+
 export function usageQuotaForModel(
   limit: AccountUsageLimit,
   model: string | null | undefined,

@@ -7,6 +7,8 @@ export const messages = {
   "error.backend.creditsHoldAdminOnly":
     "Только владелец или администратор этого сервера может разрешить агентам использовать кредиты.",
   "error.backend.creditsHoldShort": "Кредитов пока недостаточно.",
+  "error.backend.creditsHoldAgentsOff":
+    "Агенты на этом сервере не могут использовать кредиты. Попросите владельца или администратора сервера включить это.",
   "error.backend.webhookRouteLimit": "На хосте может быть не более {limit} регулярных задач с вебхуком.",
   "error.backend.webhookSettingsInvalid": "Проверьте настройки вебхука и повторите попытку.",
   "error.backend.webhookSenderSecretInvalid":

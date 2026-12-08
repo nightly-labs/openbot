@@ -329,6 +329,10 @@ export const messages = {
   "routine.webhook.urlPending": "Создаём эндпоинт…",
   "routine.webhook.urlPendingOffline": "Появится, когда хост подключится к ретранслятору.",
   "routine.webhook.relayOffline": "Хост не в сети. Запросы к этому эндпоинту не проходят, пока он не подключится.",
+  "routine.webhook.hostRemoved":
+    "Этот OpenBot удалён из вашего аккаунта, поэтому этот эндпоинт больше не работает. Подключите его снова, чтобы получить новый эндпоинт, и передайте его отправителю.",
+  "routine.webhook.connectAgain": "Подключить снова",
+  "routine.webhook.connectAgainFailed": "Не удалось снова подключить этот OpenBot. Попробуйте ещё раз.",
   "routine.webhook.events": "События",
   "routine.webhook.filterEvents": "Фильтр событий",
   "routine.webhook.eventsAll": "Все события",

@@ -66,8 +66,7 @@ export const messages = {
   "mobile.settings.sessions.title": "サインイン中のデバイス",
   "mobile.settings.sessions.loading": "セッションを読み込んでいます…",
   "mobile.settings.sessions.refresh": "セッションを更新",
-  "mobile.settings.sessions.updateFailed":
-    "アカウントのセッションを更新できませんでした。更新してもう一度お試しください。",
+  "mobile.settings.sessions.loadFailed": "サインイン中のデバイスを読み込めませんでした。",
   "mobile.settings.sessions.empty": "有効なアカウントセッションはありません。",
   "mobile.settings.sessions.row": "{kind} · 最終アクティブ {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · 最終アクティブ {date} · このデバイス",
@@ -76,6 +75,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectBody":
     "アカウントの有効なリモート接続も終了します。デバイスは再度サインインできます。",
   "mobile.settings.sessions.disconnect": "切断",
+  "mobile.settings.sessions.disconnectFailed": "デバイスの接続を解除できませんでした。",
   "mobile.settings.dictation.footer":
     "音声会話や音声入力で、端末の音声認識に話す言語です。「自動」は、入力に使っているキーボードの言語を使い、なければスマートフォンの設定の言語のうち、対応している最初の言語を使います。",
   "mobile.settings.dictation.automatic": "自動",
@@ -284,7 +284,6 @@ export const messages = {
   "mobile.settings.notificationRules.channels": "チャンネル",
   "mobile.settings.notificationRules.offline": "オフライン",
   "mobile.settings.notificationRules.loadFailed": "{server} の通知設定を読み込めませんでした。",
-  "mobile.settings.notificationRules.retry": "再試行",
   "mobile.settings.notificationRules.devicesTitle": "デバイス間",
   "mobile.settings.notificationRules.awayOnly": "離席中のみスマートフォンに送る",
   "mobile.settings.notificationRules.awayOnlyHint": "コンピューターを使っている間、スマートフォンは静かなままです。",
@@ -377,9 +376,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "写真を元の画質で送信",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "オフの場合、アプリは各写真の小さいコピー(長辺 最大 2048 ピクセル)を送信します。遅い接続でも早く届きます。元の写真を送信するにはオンにしてください。",
-  "mobile.settings.conversations.fullScreenCamera": "全画面カメラを使う",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "オンにすると、「カメラ」でシステムのカメラが開き、ズームとすべてのレンズを使えます。オフにすると、チャット内に小さなカメラが開きます。",
   "mobile.settings.profile.nameUnsafe": "名前から改行と制御文字を削除してください。",
   "mobile.settings.profile.nameLength": "表示名は 3〜20 文字にしてください。",
   "mobile.settings.profile.saveFailed": "変更を保存できませんでした。もう一度お試しください。",
@@ -438,6 +434,7 @@ export const messages = {
   "mobile.settings.voice.unavailable":
     "このバージョンのアプリは返信を読み上げられません。音声会話を使うにはアプリを更新してください。",
   "mobile.settings.voice.removeFailed": "削除できませんでした。もう一度お試しください。",
+  "mobile.settings.voice.models.chooseFailed": "このモデルに切り替えられませんでした。もう一度お試しください。",
   "mobile.settings.voice.engine.title": "返信の音声",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -749,7 +746,7 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "招待リンクを読み込めませんでした。",
   "mobile.settings.invite.unavailable": "このアカウントサーバーでは招待リンクを使用できません。",
   "mobile.settings.voice.cues.title": "開始音と終了音",
-  "mobile.settings.voice.cues.footer": "音声会話の開始時と終了時に短い音を鳴らします。",
+  "mobile.settings.voice.cues.footer": "音声会話の開始時と終了時、そしてあなたが話す番になるたびに短い音を鳴らします。",
   "mobile.settings.voice.profile.title": "自分の声だけ",
   "mobile.settings.voice.profile.on": "オン",
   "mobile.settings.voice.profile.off": "オフ",

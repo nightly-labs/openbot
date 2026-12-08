@@ -123,7 +123,7 @@ export const messages = {
     "L’enregistrement s’est arrêté à la limite de 10 minutes. Ce que vous avez dit est dans le message.",
   "composer.voice.microphoneStopped": "Le micro s’est arrêté. Ce que vous avez dit jusque-là est dans le message.",
   "composer.voice.languageNotice":
-    "La dictée connaît 25 langues européennes, comme l’anglais. Les autres langues demandent un modèle plus grand ({size}), et le texte s’affiche après l’arrêt.",
+    "La dictée détecte seule la langue, parmi 25 langues européennes comme l’anglais. Pour une autre langue, ou si vos mots sortent dans la mauvaise langue, utilisez un modèle plus grand ({size}). Le texte s’affiche alors après l’arrêt.",
   "composer.voice.languageNotice.action": "Je parle une autre langue",
   "composer.send.saveQueued": "Enregistrer le message en attente",
   "composer.send.voice": "Envoyer le message vocal",
@@ -157,6 +157,14 @@ export const messages = {
   "composer.voice.prepareFailed": "Impossible de préparer le modèle vocal. Réessayez.",
   "composer.voice.noSpeechRecorded": "Aucune parole n’a été enregistrée.",
   "composer.voice.noSpeechDetected": "Aucune parole n’a été détectée.",
+  "composer.voice.silentMicrophone": "Le microphone « {microphone} » n’a envoyé aucun son.",
+  "composer.voice.silentMicrophoneUnnamed": "Le microphone n’a envoyé aucun son.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Ouvrez Réglages Système → Son et choisissez votre microphone sous Entrée. Vérifiez aussi que le microphone est autorisé dans Réglages Système → Confidentialité et sécurité → Microphone.",
+  "composer.voice.silentMicrophoneHelp.windows":
+    "Ouvrez Paramètres → Système → Son et choisissez votre microphone sous Entrée.",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Ouvrez les réglages du son de l’ordinateur et choisissez votre microphone comme périphérique d’entrée.",
   "composer.voice.readFailed": "Impossible de lire la réponse à voix haute.",
   "composer.voice.languageUnsupported":
     "Impossible de lire la réponse à voix haute. Cette langue n’est pas encore disponible.",

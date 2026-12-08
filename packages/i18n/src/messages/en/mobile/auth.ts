@@ -17,14 +17,9 @@ export const messages = defineMessages("mobile.auth", {
   "mobile.auth.scanner.keepCentered": "Keep the QR code centered inside the frame.",
   "mobile.auth.scanner.connectFallback": "OpenBot could not connect this phone.",
   "mobile.auth.scanner.cameraFailed": "Could not start the camera. Try again.",
-  "mobile.auth.camera.title": "Camera access required",
   "mobile.auth.camera.pairingReason":
     "OpenBot uses the camera only to scan the one-time QR code shown in the desktop app.",
   "mobile.auth.camera.invitationReason": "OpenBot uses the camera only to scan the invitation QR code.",
-  "mobile.auth.camera.blocked":
-    "Camera access is blocked. Enable it for OpenBot in device settings, then return here to scan the code.",
-  "mobile.auth.camera.allow": "Allow camera access",
-  "mobile.auth.camera.openSettings": "Open settings",
   "mobile.auth.signIn.title": "Your agents, anywhere.",
   "mobile.auth.signIn.subtitle": "Connect to OpenBot on your computer.",
   "mobile.auth.signIn.helpTitle": "Where is the QR code?",
@@ -73,6 +68,8 @@ export const messages = defineMessages("mobile.auth", {
   "mobile.auth.email.error.tooManyAttempts": "Too many incorrect codes. Send a new code.",
   "mobile.auth.email.error.verifyFailed": "OpenBot could not verify the code. Try again.",
   "mobile.auth.error.sessionEnded": "Your session has ended. Sign in again.",
+  "mobile.auth.sessionEnded.title": "You are signed out",
+  "mobile.auth.sessionEnded.signIn": "Sign in",
   "mobile.auth.error.connectionInProgress": "Another connection is in progress. Wait for it to finish.",
   "mobile.auth.error.invalidCode": "This is not a valid OpenBot Mobile Connect code.",
   "mobile.auth.error.codeOutdated": "Generate a new Mobile Connect code in an updated desktop app.",

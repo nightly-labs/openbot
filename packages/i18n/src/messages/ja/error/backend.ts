@@ -7,6 +7,8 @@ export const messages = {
   "error.backend.creditsHoldAdminOnly":
     "エージェントのクレジット使用を許可できるのは、このサーバーのオーナーまたは管理者のみです。",
   "error.backend.creditsHoldShort": "クレジットがまだ足りません。",
+  "error.backend.creditsHoldAgentsOff":
+    "このサーバーのエージェントはクレジットを使えません。サーバーのオーナーまたは管理者にオンにしてもらってください。",
   "error.backend.webhookRouteLimit": "1 つのホストの Webhook ルーティンは最大 {limit} 個です。",
   "error.backend.webhookSettingsInvalid": "Webhook の設定を確認して、もう一度お試しください。",
   "error.backend.webhookSenderSecretInvalid":

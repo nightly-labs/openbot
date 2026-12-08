@@ -330,7 +330,10 @@
       "name": "@openbot/charts",
       "version": "0.0.0",
       "dependencies": {
+        "@fontsource-variable/inter": "catalog:",
+        "@openbot/brand": "workspace:*",
         "@openbot/contracts": "workspace:*",
+        "@openbot/i18n": "workspace:*",
         "@openbot/ui": "workspace:*",
         "d3-array": "catalog:",
         "d3-hierarchy": "catalog:",
@@ -506,9 +509,10 @@
     "workerd",
   ],
   "patchedDependencies": {
-    "react-native-screens@4.30.1": "patches/react-native-screens@4.30.1.patch",
+    "expo-camera@58.0.14": "patches/expo-camera@58.0.14.patch",
     "react-native-reanimated@4.7.1": "patches/react-native-reanimated@4.7.1.patch",
     "react-native-reserved-regions@0.2.0": "patches/react-native-reserved-regions@0.2.0.patch",
+    "react-native-screens@4.30.1": "patches/react-native-screens@4.30.1.patch",
     "app-builder-lib@26.18.0": "patches/app-builder-lib@26.18.0.patch",
     "@kobalte/core@2.0.0-alpha.0": "patches/@kobalte%2Fcore@2.0.0-alpha.0.patch",
     "dmg-builder@26.18.0": "patches/dmg-builder@26.18.0.patch",

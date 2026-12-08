@@ -19,6 +19,8 @@ export const messages = {
   "channel.conversation.waitFolder": "Wachten - {holder} gebruikt de map {folder} vóór {name}",
   "channel.conversation.waitBrowser": "Wachten - {holder} gebruikt de browser vóór {name}",
   "channel.conversation.waitHere": "Wachten - {name} maakt eerst een andere taak af",
+  "channel.conversation.waitLimit": "Wachten - {name} heeft zijn gebruikslimiet bereikt",
+  "channel.conversation.waitLimitReset": "Wachten - {name} heeft zijn gebruikslimiet bereikt tot {reset}",
   "channel.conversation.askSomeoneElse": "Iemand anders vragen",
   "channel.conversation.archivedNotice": "Verwijderd kanaal. Alleen voorvertoning.",
   "channel.composer.label": "Bericht aan kanaal",

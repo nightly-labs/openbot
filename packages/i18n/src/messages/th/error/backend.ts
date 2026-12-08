@@ -6,6 +6,7 @@ export const messages = {
   "error.backend.databaseIntegrity": "ฐานข้อมูล OpenBot ไม่ผ่านการตรวจสอบความสมบูรณ์",
   "error.backend.creditsHoldAdminOnly": "เฉพาะเจ้าของหรือผู้ดูแลของเซิร์ฟเวอร์นี้เท่านั้นที่อนุญาตให้เอเจนต์ใช้เครดิตได้",
   "error.backend.creditsHoldShort": "เครดิตยังไม่เพียงพอ",
+  "error.backend.creditsHoldAgentsOff": "เอเจนต์บนเซิร์ฟเวอร์นี้ใช้เครดิตไม่ได้ ขอให้เจ้าของหรือผู้ดูแลเซิร์ฟเวอร์เปิดใช้",
   "error.backend.webhookRouteLimit": "โฮสต์หนึ่งมีงานประจำแบบ webhook ได้ไม่เกิน {limit} รายการ",
   "error.backend.webhookSettingsInvalid": "ตรวจสอบการตั้งค่า webhook แล้วลองอีกครั้ง",
   "error.backend.webhookSenderSecretInvalid": "วางรหัสลับสำหรับการลงนามจากผู้ส่งให้ครบถ้วน รหัสลับมี 16 ถึง 1024 อักขระและไม่มีช่องว่าง",

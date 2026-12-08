@@ -5,6 +5,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.databaseIntegrity": "OpenBot database failed its integrity check.",
   "error.backend.creditsHoldAdminOnly": "Only an owner or admin of this server can let agents use credits.",
   "error.backend.creditsHoldShort": "There are not enough credits yet.",
+  "error.backend.creditsHoldAgentsOff":
+    "Agents on this server cannot use credits. Ask an owner or admin of the server to turn it on.",
   "error.backend.webhookRouteLimit": "A host can have at most {limit} webhook routines.",
   "error.backend.webhookSettingsInvalid": "Check the webhook settings and try again.",
   "error.backend.webhookSenderSecretInvalid":

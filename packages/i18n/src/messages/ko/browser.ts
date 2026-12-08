@@ -81,6 +81,8 @@ export const messages = {
   "browser.preview.image": "{title} 미리보기",
   "browser.preview.openLabel": "열기",
   "browser.preview.close": "{title} 닫기",
+  "browser.fullView.pageShownElsewhere":
+    "브라우저에 지금 다른 페이지가 표시되어 있습니다. 이 페이지를 선택하면 여기에 표시됩니다.",
   "browser.secret.label": "보안 인증",
   "browser.secret.title.password": "비밀번호를 입력해 주세요",
   "browser.secret.title.authenticator": "인증 앱 코드를 입력해 주세요",

@@ -290,6 +290,10 @@ export const messages = {
   "routine.webhook.urlPendingOffline": "Ana makine aktarıcıya bağlandığında gösterilir.",
   "routine.webhook.relayOffline":
     "Ana makine çevrim dışı. Bağlanana kadar bu uç noktaya gelen istekler başarısız olur.",
+  "routine.webhook.hostRemoved":
+    "Bu OpenBot hesabınızdan kaldırıldı, bu yüzden bu uç nokta artık çalışmıyor. Yeni bir uç nokta almak için yeniden bağlayın ve onu gönderene verin.",
+  "routine.webhook.connectAgain": "Yeniden bağla",
+  "routine.webhook.connectAgainFailed": "Bu OpenBot yeniden bağlanamadı. Tekrar deneyin.",
   "routine.webhook.events": "Olaylar",
   "routine.webhook.filterEvents": "Olayları filtrele",
   "routine.webhook.eventsAll": "Tüm olaylar",
