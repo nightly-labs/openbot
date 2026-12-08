@@ -3719,6 +3719,7 @@ export async function createApplicationServices({
   const host = new HostService({
     watchRelay,
     pluginCatalogLoaded: () => pluginCatalog.loaded(),
+    googleSignIn: () => mcpGoogleSignIn?.available() === true,
     onMemberUse: (memberId, client) => {
       accountActivity.memberUsed(memberId);
       serverUsage?.memberUsed(memberId, client);

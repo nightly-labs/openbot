@@ -5,12 +5,15 @@ import { join, resolve } from "node:path";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
 import {
   decodePluginCatalog,
+  hostPluginFeatures,
   PLUGIN_CATALOG_PATH,
+  PLUGIN_CATALOG_REQUEST_PATH,
   type PluginCatalog,
   pluginsForHost,
   withBundledPlugins,
 } from "@openbot/contracts/plugin-catalog";
 import { teamCapabilitiesForProtocol } from "@openbot/contracts/team-protocol/current";
+import { GOOGLE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/google-sign-in-v1";
 import { PLUGIN_CATALOG_CAPABILITY } from "@openbot/contracts/team-protocol/plugin-catalog-v1";
 import { TEAM_PROTOCOL_V9 } from "@openbot/contracts/team-protocol/v9";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
@@ -18,6 +21,7 @@ import { runTeamEffect } from "@openbot/team-client";
 import { createMarketplaceCatalog } from "@openbot/team-client/marketplace-catalog";
 import { Effect } from "effect";
 import { createPluginCatalogResponder, pluginCatalogResponse } from "../apps/auth-api/src/lib/plugin-catalog-response";
+import { MOBILE_PLUGINS } from "../apps/mobile/src/features/marketplace/model/plugin-catalog.generated";
 import { catalogPluginSlug, loadCatalogPluginServers } from "../src/main/analytics-plugin-catalog";
 import { PluginCatalogService } from "../src/main/plugin-catalog-service";
 import { buildPluginCatalog, defaultPluginCatalogPaths } from "./build-plugin-catalog";
@@ -28,6 +32,7 @@ const BUNDLED_SNAPSHOT = join(ROOT, "resources", "plugin-catalog");
 const HTTP_SLUG = "e2e-remote-http";
 const STDIO_SLUG = "e2e-remote-stdio";
 const STDIO_COMMAND = { command: "npx", args: ["-y", "@openbot-e2e/remote-mcp@1.0.0"] };
+const GOOGLE_SLUGS = ["gmail", "google-calendar", "google-drive", "google-docs", "google-sheets", "google-slides"];
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
 
@@ -161,17 +166,35 @@ async function main(): Promise<void> {
   );
   try {
     await check("the released Worker catalog decodes with no dropped entry", async () => {
-      const response = pluginCatalogResponse(new Request(`https://openbot.run${PLUGIN_CATALOG_PATH}`));
+      const response = pluginCatalogResponse(new Request(`https://openbot.run${PLUGIN_CATALOG_REQUEST_PATH}`));
       assert.equal(response.status, 200);
       assert.ok(response.headers.get("ETag"));
       const catalog = decodePluginCatalog(await response.json());
       assert.equal(catalog.plugins.length, bundledIndex.plugins.length);
+      assert.ok(GOOGLE_SLUGS.every((slug) => slugs(catalog).includes(slug)));
       return { plugins: catalog.plugins.length, etag: response.headers.get("ETag") };
+    });
+
+    await check("a request with no features, as a released host sends it, gets no Google app", async () => {
+      const full = pluginCatalogResponse(new Request(`https://openbot.run${PLUGIN_CATALOG_REQUEST_PATH}`));
+      const plain = pluginCatalogResponse(new Request(`https://openbot.run${PLUGIN_CATALOG_PATH}`));
+      const catalog = decodePluginCatalog(await plain.json());
+      assert.ok(GOOGLE_SLUGS.every((slug) => !slugs(catalog).includes(slug)));
+      assert.equal(catalog.plugins.length, bundledIndex.plugins.length - GOOGLE_SLUGS.length);
+      const releasedEtag = `"${catalog.catalogSha256}"`;
+      const etags = [plain.headers.get("ETag"), full.headers.get("ETag")];
+      assert.ok(etags.every((etag) => etag && etag !== releasedEtag));
+      assert.notEqual(etags[0], etags[1]);
+      const stale = pluginCatalogResponse(
+        new Request(`https://openbot.run${PLUGIN_CATALOG_PATH}`, { headers: { "If-None-Match": releasedEtag } }),
+      );
+      assert.equal(stale.status, 200);
+      return { plugins: catalog.plugins.length, etags };
     });
 
     let etag = "";
     await check("the Worker serves the new apps without a client release", async () => {
-      const response = await fetch(`${base}${PLUGIN_CATALOG_PATH}`);
+      const response = await fetch(`${base}${PLUGIN_CATALOG_REQUEST_PATH}`);
       assert.equal(response.status, 200);
       etag = response.headers.get("ETag") ?? "";
       const catalog = decodePluginCatalog(await response.json());
@@ -182,9 +205,11 @@ async function main(): Promise<void> {
     });
 
     await check("a request with the current ETag, strong or weak, gets 304", async () => {
-      const response = await fetch(`${base}${PLUGIN_CATALOG_PATH}`, { headers: { "If-None-Match": etag } });
+      const response = await fetch(`${base}${PLUGIN_CATALOG_REQUEST_PATH}`, { headers: { "If-None-Match": etag } });
       assert.equal(response.status, 304);
-      const weak = await fetch(`${base}${PLUGIN_CATALOG_PATH}`, { headers: { "If-None-Match": `"other", W/${etag}` } });
+      const weak = await fetch(`${base}${PLUGIN_CATALOG_REQUEST_PATH}`, {
+        headers: { "If-None-Match": `"other", W/${etag}` },
+      });
       assert.equal(weak.status, 304);
     });
 
@@ -196,13 +221,32 @@ async function main(): Promise<void> {
 
     await check("an old host shows only new http apps; a host that loads the catalog shows all", async () => {
       const catalog = await runTeamEffect(createMarketplaceCatalog(accountFetch).plugins.catalog());
-      const oldHost = pluginsForHost(catalog.plugins, bundledSlugs, false).map((plugin) => plugin.slug);
-      const newHost = pluginsForHost(catalog.plugins, bundledSlugs, true).map((plugin) => plugin.slug);
+      const features = hostPluginFeatures(true);
+      const oldHost = pluginsForHost(catalog.plugins, bundledSlugs, false, features).map((plugin) => plugin.slug);
+      const newHost = pluginsForHost(catalog.plugins, bundledSlugs, true, features).map((plugin) => plugin.slug);
       assert.ok(oldHost.includes(HTTP_SLUG));
       assert.ok(!oldHost.includes(STDIO_SLUG));
       assert.ok(newHost.includes(STDIO_SLUG));
       assert.ok([...bundledSlugs].every((slug) => oldHost.includes(slug)));
       return { oldHost: oldHost.length, newHost: newHost.length };
+    });
+
+    await check("a host without the Google sign-in hides the Google apps; a host with it shows them", async () => {
+      const catalog = await runTeamEffect(createMarketplaceCatalog(accountFetch).plugins.catalog());
+      assert.ok(GOOGLE_SLUGS.every((slug) => slugs(catalog).includes(slug)));
+      const shown = (googleSignIn: boolean) =>
+        pluginsForHost(catalog.plugins, bundledSlugs, true, hostPluginFeatures(googleSignIn)).map(
+          (plugin) => plugin.slug,
+        );
+      assert.ok(GOOGLE_SLUGS.every((slug) => !shown(false).includes(slug)));
+      assert.ok(GOOGLE_SLUGS.every((slug) => shown(true).includes(slug)));
+      assert.equal(shown(true).length - shown(false).length, GOOGLE_SLUGS.length);
+      const mobileSlugs = new Set(MOBILE_PLUGINS.map((plugin) => plugin.slug));
+      const mobileFallback = pluginsForHost(MOBILE_PLUGINS, mobileSlugs, false, hostPluginFeatures(false));
+      assert.ok(GOOGLE_SLUGS.every((slug) => mobileSlugs.has(slug)));
+      assert.ok(GOOGLE_SLUGS.every((slug) => !mobileFallback.some((plugin) => plugin.slug === slug)));
+      assert.ok(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).includes(GOOGLE_SIGN_IN_CAPABILITY));
+      assert.ok(!teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9).includes(GOOGLE_SIGN_IN_CAPABILITY));
     });
 
     await check("a protocol 10 host announces that it loads the catalog; protocol 9 peers do not see it", () => {
@@ -217,6 +261,7 @@ async function main(): Promise<void> {
       assert.ok(catalog);
       assert.ok(host.loaded());
       assert.equal(catalogPluginSlug(stdioConfig(), host.servers(), tmpdir()), STDIO_SLUG);
+      assert.ok(GOOGLE_SLUGS.every((slug) => catalog.plugins.some((plugin) => plugin.slug === slug)));
       assert.ok([...bundledSlugs].every((slug) => host.servers().some((entry) => entry.slug === slug)));
     });
 
@@ -234,7 +279,7 @@ async function main(): Promise<void> {
       "a client drops only an entry that it cannot read and keeps its bundled entry for that slug",
       async () => {
         futureFormat = true;
-        const response = await fetch(`${base}${PLUGIN_CATALOG_PATH}`);
+        const response = await fetch(`${base}${PLUGIN_CATALOG_REQUEST_PATH}`);
         const raw = await response.json();
         const catalog = decodePluginCatalog(raw);
         futureFormat = false;

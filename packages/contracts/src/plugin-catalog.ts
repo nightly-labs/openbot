@@ -2,8 +2,17 @@ import { MAC_AUTOMATION_TARGETS, type MacAutomationTarget } from "./ipc-app-auth
 import { isSkillCategory, type SkillCategory } from "./ipc-skills";
 import type { McpAuth, McpAuthField, McpConnectFlow } from "./mcp-connect-flows";
 import { type DynamicRecord, isBoolean, isDynamicRecord, isOneOf, isString } from "./runtime-values";
+import { GOOGLE_MCP_URLS } from "./signal-protocol/google-oauth";
 
 export const PLUGIN_CATALOG_PATH = "/v1/plugins/catalog";
+
+const PLUGIN_CATALOG_FEATURES_PARAM = "features";
+
+export const PLUGIN_CATALOG_FEATURES = ["google-sign-in"] as const;
+
+export type PluginCatalogFeature = (typeof PLUGIN_CATALOG_FEATURES)[number];
+
+export const PLUGIN_CATALOG_REQUEST_PATH = `${PLUGIN_CATALOG_PATH}?${PLUGIN_CATALOG_FEATURES_PARAM}=${PLUGIN_CATALOG_FEATURES.join(",")}`;
 
 export const PLUGIN_CATALOG_SCHEMA_VERSION = 1;
 
@@ -88,13 +97,42 @@ export function withBundledPlugins<T extends { slug: string }>(remote: readonly 
   return [...remote, ...bundled.filter((plugin) => !listed.has(plugin.slug))];
 }
 
-export function pluginsForHost<T extends { slug: string; apps: readonly { server: { transport: string } }[] }>(
+interface PluginWithServers {
+  apps: readonly { server: { transport: string; url?: string } }[];
+}
+
+const GOOGLE_MCP_URL_SET: ReadonlySet<string> = new Set(GOOGLE_MCP_URLS);
+
+function pluginFeatures(plugin: PluginWithServers): PluginCatalogFeature[] {
+  const google = plugin.apps.some((app) => app.server.url !== undefined && GOOGLE_MCP_URL_SET.has(app.server.url));
+  return google ? ["google-sign-in"] : [];
+}
+
+export function hostPluginFeatures(googleSignIn: boolean): ReadonlySet<PluginCatalogFeature> {
+  return new Set<PluginCatalogFeature>(googleSignIn ? ["google-sign-in"] : []);
+}
+
+export function requestedPluginFeatures(url: string): ReadonlySet<PluginCatalogFeature> {
+  const named = new URL(url).searchParams.get(PLUGIN_CATALOG_FEATURES_PARAM)?.split(",") ?? [];
+  return new Set(PLUGIN_CATALOG_FEATURES.filter((feature) => named.includes(feature)));
+}
+
+export function pluginsWithFeatures<T extends PluginWithServers>(
+  plugins: readonly T[],
+  features: ReadonlySet<PluginCatalogFeature>,
+): T[] {
+  return plugins.filter((plugin) => pluginFeatures(plugin).every((feature) => features.has(feature)));
+}
+
+export function pluginsForHost<T extends { slug: string } & PluginWithServers>(
   plugins: readonly T[],
   bundled: ReadonlySet<string>,
   hostLoadsCatalog: boolean,
+  hostFeatures: ReadonlySet<PluginCatalogFeature>,
 ): T[] {
-  if (hostLoadsCatalog) return [...plugins];
-  return plugins.filter(
+  const usable = pluginsWithFeatures(plugins, hostFeatures);
+  if (hostLoadsCatalog) return usable;
+  return usable.filter(
     (plugin) => bundled.has(plugin.slug) || plugin.apps.every((app) => app.server.transport === "http"),
   );
 }

@@ -816,6 +816,7 @@ export interface TeamApiOptions {
   pushNotifications?: PushNotificationService | undefined;
   watchRelay?: TeamApiWatchRelay | undefined;
   pluginCatalogLoaded?: (() => boolean) | undefined;
+  googleSignIn?: (() => boolean) | undefined;
   focusUse?: boolean | undefined;
   rateLimitCapacity?: number | undefined;
   workflowSpotStaleMs?: number | undefined;

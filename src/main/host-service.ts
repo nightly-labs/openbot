@@ -195,6 +195,7 @@ interface HostServiceOptions {
   agentCount?: ForwardedApiOptions["agentCount"];
   watchRelay?: ForwardedApiOptions["watchRelay"];
   pluginCatalogLoaded?: ForwardedApiOptions["pluginCatalogLoaded"];
+  googleSignIn?: ForwardedApiOptions["googleSignIn"];
   appVersion: string;
   store: TeamStore;
   agents: ForwardedApiOptions["agents"] &
@@ -603,6 +604,7 @@ export class HostService extends EventEmitter<HostEvents> {
       ...(options.agentCount === undefined ? {} : { agentCount: options.agentCount }),
       ...(options.watchRelay === undefined ? {} : { watchRelay: options.watchRelay }),
       ...(options.pluginCatalogLoaded === undefined ? {} : { pluginCatalogLoaded: options.pluginCatalogLoaded }),
+      ...(options.googleSignIn === undefined ? {} : { googleSignIn: options.googleSignIn }),
     });
     this.#runtime = ManagedRuntime.make(
       Layer.succeed(

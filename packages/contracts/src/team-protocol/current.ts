@@ -138,6 +138,7 @@ import { EVENTS_CAPABILITY } from "./events-v1";
 import { FEEDBACK_WITHDRAW_CAPABILITY } from "./feedback-withdraw-v1";
 import { FOCUS_USE_CAPABILITY } from "./focus-use-v1";
 import { GITHUB_SKILLS_CAPABILITY } from "./github-skills-v1";
+import { GOOGLE_SIGN_IN_CAPABILITY } from "./google-sign-in-v1";
 import { HERMES_IMPORT_CAPABILITY } from "./hermes-import-v1";
 import { TEAM_HISTORY_EXTENT_CAPABILITY } from "./history-extent-v1";
 import { HOST_ADMIN_CAPABILITY } from "./host-admin-v1";
@@ -1021,6 +1022,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [SERVER_RECAP_CAPABILITY, V10],
   [AGENT_THREAD_NAMING_CAPABILITY, V10],
   [INLINE_FILE_BODIES_CAPABILITY, V10],
+  [GOOGLE_SIGN_IN_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

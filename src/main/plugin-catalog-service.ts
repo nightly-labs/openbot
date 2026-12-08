@@ -1,4 +1,8 @@
-import { decodePluginCatalog, PLUGIN_CATALOG_PATH, type PluginCatalog } from "@openbot/contracts/plugin-catalog";
+import {
+  decodePluginCatalog,
+  PLUGIN_CATALOG_REQUEST_PATH,
+  type PluginCatalog,
+} from "@openbot/contracts/plugin-catalog";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Schema } from "effect";
 import { type CatalogPluginServer, catalogPluginServersOf } from "./analytics-plugin-catalog";
@@ -59,7 +63,7 @@ export class PluginCatalogService {
 
   #fetch(): Effect.Effect<PluginCatalog, PluginCatalogLoadFailed> {
     return Effect.gen({ self: this }, function* () {
-      const url = this.#resolveApiUrl(PLUGIN_CATALOG_PATH);
+      const url = this.#resolveApiUrl(PLUGIN_CATALOG_REQUEST_PATH);
       const response = yield* Effect.tryPromise({
         try: (signal) =>
           fetch(url, {

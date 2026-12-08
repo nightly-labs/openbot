@@ -1,5 +1,9 @@
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
-import { GOOGLE_TOKEN_ENDPOINT, type GoogleOAuthTokenRequest } from "@openbot/contracts/signal-protocol/google-oauth";
+import {
+  GOOGLE_TOKEN_ENDPOINT,
+  type GoogleMcpUrl,
+  type GoogleOAuthTokenRequest,
+} from "@openbot/contracts/signal-protocol/google-oauth";
 
 const GOOGLE_SCOPE = "https://www.googleapis.com/auth/";
 
@@ -29,7 +33,7 @@ export const GOOGLE_MCP_SCOPES: Readonly<Record<string, string>> = {
     "calendar.events.readonly",
     "calendar.events",
   ),
-};
+} satisfies Record<GoogleMcpUrl, string>;
 
 export type GoogleTokenBroker = (request: GoogleOAuthTokenRequest, signal: AbortSignal) => Promise<Response>;
 

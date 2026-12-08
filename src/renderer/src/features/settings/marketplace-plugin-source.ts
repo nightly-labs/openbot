@@ -1,6 +1,7 @@
 import type { ServerSummary } from "@openbot/contracts/ipc";
 import {
   type CatalogPlugin,
+  hostPluginFeatures,
   type PluginCatalog,
   pluginsForHost,
   withBundledPlugins,
@@ -31,7 +32,8 @@ export function marketplacePlugins(): readonly MarketplacePluginDetail[] {
 
 export function marketplacePluginsForServer(server: ServerSummary | undefined): MarketplacePluginDetail[] {
   const hostLoadsCatalog = server?.kind !== "remote" || serverSupportsCapability(server, "plugin-catalog-v1");
-  return pluginsForHost(marketplacePlugins(), BUNDLED_SLUGS, hostLoadsCatalog);
+  const hostFeatures = hostPluginFeatures(serverSupportsCapability(server, "google-sign-in-v1"));
+  return pluginsForHost(marketplacePlugins(), BUNDLED_SLUGS, hostLoadsCatalog, hostFeatures);
 }
 
 export function loadMarketplacePlugins(read: () => Promise<PluginCatalog | null>): Promise<void> {

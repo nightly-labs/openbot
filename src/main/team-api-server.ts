@@ -280,6 +280,7 @@ import {
 } from "@openbot/contracts/team-protocol/email-v1";
 import { FOCUS_USE_INTERVAL_MS } from "@openbot/contracts/team-protocol/focus-use-v1";
 import { GITHUB_SKILLS_CAPABILITY } from "@openbot/contracts/team-protocol/github-skills-v1";
+import { GOOGLE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/google-sign-in-v1";
 import { HERMES_IMPORT_CAPABILITY } from "@openbot/contracts/team-protocol/hermes-import-v1";
 import {
   HOST_APPEARANCE_CAPABILITY,
@@ -3877,6 +3878,7 @@ export class TeamApiServer {
         if (capability === NOTIFICATION_RULES_CAPABILITY) return this.#options.notificationRules !== undefined;
         if (capability === WATCH_RELAY_TEAM_CAPABILITY) return this.#options.watchRelay?.available() === true;
         if (capability === PLUGIN_CATALOG_CAPABILITY) return this.#options.pluginCatalogLoaded?.() === true;
+        if (capability === GOOGLE_SIGN_IN_CAPABILITY) return this.#options.googleSignIn?.() === true;
         return true;
       },
     );

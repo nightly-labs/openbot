@@ -1,4 +1,9 @@
-import { type CatalogPlugin, pluginsForHost, withBundledPlugins } from "@openbot/contracts/plugin-catalog";
+import {
+  type CatalogPlugin,
+  hostPluginFeatures,
+  pluginsForHost,
+  withBundledPlugins,
+} from "@openbot/contracts/plugin-catalog";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
@@ -15,6 +20,7 @@ export function useMobilePlugins(serverId: string): readonly MobilePlugin[] {
   const { session } = useMobileSession();
   const apiUrl = session?.apiUrl ?? null;
   const hostLoadsCatalog = useMobileWorkspaceSelector((workspace) => workspace.hostLoadsPluginCatalog(serverId));
+  const hostSignsInToGoogle = useMobileWorkspaceSelector((workspace) => workspace.hostSignsInToGoogle(serverId));
   const catalog = useQuery({
     queryKey: queryKeys.marketplace(apiUrl, "plugins"),
     enabled: apiUrl !== null,
@@ -24,13 +30,9 @@ export function useMobilePlugins(serverId: string): readonly MobilePlugin[] {
   });
   return useMemo(() => {
     const plugins = catalog.data?.plugins;
-    if (!plugins?.length) return MOBILE_PLUGINS;
-    return pluginsForHost(
-      withBundledPlugins(plugins.map(mobilePlugin), MOBILE_PLUGINS),
-      BUNDLED_SLUGS,
-      hostLoadsCatalog,
-    );
-  }, [catalog.data, hostLoadsCatalog]);
+    const listed = plugins?.length ? withBundledPlugins(plugins.map(mobilePlugin), MOBILE_PLUGINS) : MOBILE_PLUGINS;
+    return pluginsForHost(listed, BUNDLED_SLUGS, hostLoadsCatalog, hostPluginFeatures(hostSignsInToGoogle));
+  }, [catalog.data, hostLoadsCatalog, hostSignsInToGoogle]);
 }
 
 function mobilePlugin(plugin: CatalogPlugin): MobilePlugin {
