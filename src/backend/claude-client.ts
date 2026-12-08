@@ -11,6 +11,7 @@ import {
   type CanUseTool,
   createSdkMcpServer,
   type ElicitationResult,
+  type HookCallbackMatcher,
   type ModelInfo,
   type OnElicitation,
   type Options,
@@ -932,6 +933,19 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
 
   get running(): boolean {
     return this.#running;
+  }
+
+  #instructionsAfterCompaction(threadId: string): HookCallbackMatcher {
+    return {
+      matcher: "compact",
+      hooks: [
+        async (input) => {
+          if (input.hook_event_name !== "SessionStart" || input.source !== "compact" || input.agent_id) return {};
+          const additionalContext = this.#turnContext.restoreInstructionsFile(threadId);
+          return additionalContext ? { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } } : {};
+        },
+      ],
+    };
   }
 
   #claudeProcessSpawner(stderr: ClaudeStderrTail): Pick<ClaudeSdkLaunch, "spawnClaudeCodeProcess"> {
@@ -2081,17 +2095,18 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
               ? { settings: flagSettings }
               : {}),
           ...(sandbox && !settingsFile ? { sandbox } : {}),
-          ...(config.workspaceOnly
-            ? {
-                hooks: claudeWorkspaceHooks(
+          hooks: {
+            ...(config.workspaceOnly
+              ? claudeWorkspaceHooks(
                   config.cwd,
                   config.additionalDirectories,
                   config.excludedFolders,
                   () => config.writeAreas,
-                ),
-                managedSettings: CLAUDE_WORKSPACE_MANAGED_SETTINGS,
-              }
-            : {}),
+                )
+              : {}),
+            SessionStart: [this.#instructionsAfterCompaction(threadId)],
+          },
+          ...(config.workspaceOnly ? { managedSettings: CLAUDE_WORKSPACE_MANAGED_SETTINGS } : {}),
           ...(plugins.length ? { plugins } : {}),
           mcpServers,
           env: {
