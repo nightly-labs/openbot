@@ -313,6 +313,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "Если сервер был выключен в запланированное время",
   "mobile.agent.record.missedPolicy.skip": "Пропустить запуск",
   "mobile.agent.record.missedPolicy.runOnce": "Запустить один раз, когда сервер вернётся",
+  "mobile.agent.record.checkScript": "Скрипт проверки",
+  "mobile.agent.record.checkScript.help":
+    "Перед каждым запуском по расписанию OpenBot выполняет этот скрипт из папки скриптов агента. Если скрипт не находит ничего нового, запуск завершается без модели.",
+  "mobile.agent.record.checkScript.remove": "Удалить скрипт",
+  "mobile.agent.record.checkScript.removeFailed": "Скрипт проверки не удален. Повторите попытку.",
   "mobile.agent.record.resultDestination": "Отправлять ответы в",
   "mobile.agent.record.resultDestination.none": "Только этот чат",
   "mobile.agent.record.resultDestination.unavailable": "{place} (выключено)",
@@ -408,7 +413,7 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "Если {model} достигнет лимита использования до того, как {name} начнёт писать, {name} спросит вас, какую модель использовать.",
   "mobile.agent.backupModels.introAutomatic":
-    "Если {model} достигнет лимита использования, {name} переключится на первую доступную модель по порядку. {name} также переключится, если {model} завершится с ошибкой провайдера до того, как {name} начнёт писать.",
+    "Если {model} достигнет лимита использования или расходов, {name} переключится на первую доступную модель по порядку. {name} также переключится, если {model} завершится с ошибкой провайдера до того, как {name} начнёт писать.",
   "mobile.agent.backupModels.ask": "Спрашивать перед переключением",
   "mobile.agent.backupModels.order": "Порядок",
   "mobile.agent.backupModels.empty": "Порядок не задан. {name} предлагает каждую доступную модель.",
@@ -462,6 +467,15 @@ export const messages = {
   "mobile.agent.advanced.chat": "Чат",
   "mobile.agent.notifications.failed": "Не удалось изменить уведомления",
   "mobile.agent.notifications.failedBody": "Хосту не удалось сохранить это изменение.",
+  "mobile.agent.voice.title": "Голосовой разговор",
+  "mobile.agent.voice.default": "По умолчанию",
+  "mobile.agent.voice.footer":
+    "Все, кто говорит с {name} в голосовом разговоре, слышат этот голос. При выборе «По умолчанию» каждый слышит GPT Live Voice из своих настроек.",
+  "mobile.agent.voice.footerReadOnly":
+    "Все, кто говорит с {name} в голосовом разговоре, слышат этот голос. При выборе «По умолчанию» каждый слышит GPT Live Voice из своих настроек. Изменить его может только тот, кто может управлять {name}.",
+  "mobile.agent.voice.loadFailed": "Не удалось загрузить голос.",
+  "mobile.agent.voice.saveFailed": "Не удалось изменить голос. Попробуйте ещё раз.",
+  "mobile.agent.voice.unsupported": "Этот хост не поддерживает голоса агентов. Обновите OpenBot на хосте.",
   "mobile.agent.notificationLevel.title": "Уведомлять о",
   "mobile.agent.notificationLevel.server": "Настройка сервера",
   "mobile.agent.notificationLevel.serverValue": "Настройка сервера ({level})",
@@ -619,6 +633,12 @@ export const messages = {
     many: "{count} непрочитанных сообщений",
     other: "{count} непрочитанных сообщения",
   },
+  "mobile.agent.list.unreadThreads": {
+    one: "{count} непрочитанное сообщение в ветке",
+    few: "{count} непрочитанных сообщения в ветках",
+    many: "{count} непрочитанных сообщений в ветках",
+    other: "{count} непрочитанных сообщения в ветках",
+  },
   "mobile.agent.list.waiting.title": "Нужны вы",
   "mobile.agent.list.waiting.label": {
     one: "Нужны вы: {count} агент",
@@ -642,7 +662,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Этот сервер не может показать, что ждёт вас. Обновите сервер до последней версии.",
   "mobile.agent.attention.label": "Нужны вы: {total}",
-  "mobile.agent.attention.loading": "Проверка, что ждёт вас",
   "mobile.agent.attention.loadFailed": "Не удалось загрузить, что ждёт вас.",
   "mobile.agent.attention.offline": "Сохранённая копия. Подключитесь к серверу, чтобы действовать.",
   "mobile.agent.attention.state.reply": "Новый ответ в ветке",
@@ -705,6 +724,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "Ширина списка чатов",
   "mobile.agent.home.waiting": "Ожидание подключения",
   "mobile.agent.home.waitingBody": "Список агентов загрузится, когда сервер подключится.",
+  "mobile.agent.home.waitingOwnerBody":
+    "Убедитесь, что компьютер сервера {name} включён и на нём открыт OpenBot. Если этот сервер работает в приложении OpenBot для компьютера, проверьте также, что «Опубликовать этот сервер» включено в «Настройки сервера» → «Участники».",
   "mobile.agent.home.noAgents": "На этом сервере нет агентов",
   "mobile.agent.home.noAgentsBody": "Добавьте агента, чтобы начать работать с телефона.",
   "mobile.agent.home.chatOptions": "Параметры чата",

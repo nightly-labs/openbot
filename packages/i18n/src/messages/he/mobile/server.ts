@@ -1317,6 +1317,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "אפשר לתת משימות",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "קריאה בלבד: סוכנים יכולים לקרוא את הצ'אט הזה, ו-OpenBot אף פעם לא כותב בו.",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · כל הודעה",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "לענות לכל הודעה",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "לענות לאזכורים בלבד",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "כל הודעה: הסוכן קורא כל הודעה בקבוצה הזו ועונה רק כשהודעה מיועדת לו.",
   "mobile.server.connectors.whatsapp.addContact": "הוספת איש קשר",
   "mobile.server.connectors.whatsapp.addGroup": "הוספת קבוצה",
   "mobile.server.connectors.whatsapp.contactTitle": "הוספת איש קשר",

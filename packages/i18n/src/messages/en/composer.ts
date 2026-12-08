@@ -121,6 +121,8 @@ export const messages = defineMessages("composer", {
   "composer.send.voice": "Send voice message",
   "composer.send.message": "Send message",
   "composer.send.answer": "Send answer",
+  "composer.send.nextQuestion": "Next question",
+  "composer.send.answers": "Send answers",
   "composer.send.stop": "Stop agent",
   "composer.send.hint.enter": "Send (Enter). Shift+Enter adds a new line.",
   "composer.send.hint.modEnterMac": "Send (⌘Enter). Enter adds a new line.",
@@ -146,6 +148,14 @@ export const messages = defineMessages("composer", {
   "composer.voice.prepareFailed": "Could not prepare the voice model. Try again.",
   "composer.voice.noSpeechRecorded": "No speech was recorded.",
   "composer.voice.noSpeechDetected": "No speech was detected.",
+  "composer.voice.silentMicrophone": "The microphone “{microphone}” sent no sound.",
+  "composer.voice.silentMicrophoneUnnamed": "The microphone sent no sound.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Open System Settings → Sound, and select your microphone under Input. Also make sure that the microphone is allowed in System Settings → Privacy & Security → Microphone.",
+  "composer.voice.silentMicrophoneHelp.windows":
+    "Open Settings → System → Sound, and select your microphone under Input.",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Open the sound settings of your computer, and select your microphone as the input device.",
   "composer.voice.readFailed": "Could not read the reply aloud.",
   "composer.voice.languageUnsupported": "Could not read the reply aloud. This language is not available yet.",
   "composer.error.saveEditTryAgain": "Could not save this edit on this computer. Try again.",

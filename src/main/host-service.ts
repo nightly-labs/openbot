@@ -2294,6 +2294,6 @@ function ticketUserId(ticket: string): string | null {
   return Option.getOrNull(decodeTicketClaims(Buffer.from(payload, "base64url").toString("utf8")))?.userId ?? null;
 }
 
-function isHostRemovedRefusal(error: unknown): boolean {
+export function isHostRemovedRefusal(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === "host_removed";
 }

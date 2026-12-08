@@ -382,9 +382,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "Envoyer les photos en qualité maximale",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "Si cette option est désactivée, l’app envoie une copie plus petite de chaque photo, jusqu’à 2048 pixels sur le grand côté. Elle arrive plus vite sur une connexion lente. Activez-la pour envoyer la photo d’origine.",
-  "mobile.settings.conversations.fullScreenCamera": "Utiliser l’appareil photo en plein écran",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "Si cette option est activée, Appareil photo ouvre l’appareil photo du système, avec le zoom et tous les objectifs. Sinon, un petit appareil photo s’ouvre dans la conversation.",
   "mobile.settings.profile.nameUnsafe": "Retirez les sauts de ligne et les caractères de contrôle de votre nom.",
   "mobile.settings.profile.nameLength": "Utilisez 3 à 20 caractères pour votre nom affiché.",
   "mobile.settings.profile.saveFailed": "Impossible d’enregistrer les modifications. Réessayez.",
@@ -608,7 +605,7 @@ export const messages = {
     "Dans une conversation vocale avec un agent, GPT Live Voice écoute et parle à la place de ce téléphone. Il utilise la connexion Codex (ChatGPT) de l’ordinateur qui exécute le serveur. Votre voix passe entre ce téléphone et OpenAI, et OpenAI dit les réponses de l’agent. Il faut un serveur compatible ; les autres serveurs utilisent la voix de ce téléphone.",
   "mobile.settings.voice.gptLive.automatic": "Automatique",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI parle avec cette voix lors de votre prochaine conversation vocale. Avec Automatique, OpenAI choisit la voix.",
+    "OpenAI parle avec cette voix lors de votre prochaine conversation vocale. Avec Automatique, OpenAI choisit la voix. Un agent qui a sa propre voix dans Conversation vocale utilise cette voix.",
   "mobile.settings.voice.gptLive.serversTitle": "Serveurs",
   "mobile.settings.voice.gptLive.serversFooter":
     "Touchez un serveur qui a besoin d’une connexion pour connecter Codex à un compte ChatGPT. Seuls un propriétaire ou un admin voient la connexion d’un serveur.",

@@ -76,7 +76,7 @@ function isCreditRead(sql) {
 }
 
 function isTruthRead(sql) {
-  return /^\\s*SELECT truth FROM billing_d1_state\\b/i.test(sql);
+  return /^\\s*SELECT truth, closed, reverse, hold, updated_at, synced_at FROM billing_d1_state\\b/i.test(sql);
 }
 
 function isCopyWrite(sql) {

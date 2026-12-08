@@ -377,9 +377,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "写真を元の画質で送信",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "オフの場合、アプリは各写真の小さいコピー(長辺 最大 2048 ピクセル)を送信します。遅い接続でも早く届きます。元の写真を送信するにはオンにしてください。",
-  "mobile.settings.conversations.fullScreenCamera": "全画面カメラを使う",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "オンにすると、「カメラ」でシステムのカメラが開き、ズームとすべてのレンズを使えます。オフにすると、チャット内に小さなカメラが開きます。",
   "mobile.settings.profile.nameUnsafe": "名前から改行と制御文字を削除してください。",
   "mobile.settings.profile.nameLength": "表示名は 3〜20 文字にしてください。",
   "mobile.settings.profile.saveFailed": "変更を保存できませんでした。もう一度お試しください。",
@@ -589,7 +586,7 @@ export const messages = {
     "エージェントとの音声会話では、このスマートフォンの代わりに GPT Live Voice が聞き取り、話します。サーバーを実行しているコンピューターの Codex（ChatGPT）のサインインを使います。あなたの声はこのスマートフォンと OpenAI の間で送られ、OpenAI がエージェントの返信を話します。対応したサーバーが必要です。ほかのサーバーではこのスマートフォンの音声を使います。",
   "mobile.settings.voice.gptLive.automatic": "自動",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "次の音声会話で OpenAI がこの声で話します。「自動」では OpenAI が声を選びます。",
+    "次の音声会話で OpenAI がこの声で話します。「自動」では OpenAI が声を選びます。「音声会話」で独自の声を持つエージェントは、その声を使います。",
   "mobile.settings.voice.gptLive.serversTitle": "サーバー",
   "mobile.settings.voice.gptLive.serversFooter":
     "サインインが必要なサーバーをタップすると、Codex を ChatGPT アカウントに接続できます。サーバーのサインインはオーナーと管理者にだけ表示されます。",

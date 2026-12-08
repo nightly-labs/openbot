@@ -149,6 +149,18 @@ serveFakeAcpAgent(
         }, rateRetryMs * 3.5);
         return;
       }
+      if (text === "vibe-retry") {
+        for (let attempt = 1; attempt <= 3; attempt += 1)
+          setTimeout(
+            () => peer.notify("_session/retrying", { sessionId, category: "server_error", detail: "HTTP 503" }),
+            rateRetryMs * attempt,
+          );
+        setTimeout(() => {
+          peer.say(sessionId, "ok");
+          peer.reply(request, { stopReason: "end_turn" });
+        }, rateRetryMs * 3.5);
+        return;
+      }
       if (text === "quiet") {
         peer.say(sessionId, "working");
         setTimeout(() => {

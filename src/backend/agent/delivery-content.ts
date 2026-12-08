@@ -19,8 +19,13 @@ import { wokenWaitsPromptText } from "../agent-waits/agent-waits";
 import { homeSkillRoot, homeSkillTagSlug } from "../home-skills";
 import type { DeliveryContext } from "../mailbox-store";
 import { QUIET_ANSWER } from "../messaging/messaging-prompt";
-import { USER_LANGUAGE_LINE } from "./developer-instructions";
 import type { LiveVoiceRelayed } from "./live-voice";
+import {
+  OPENBOT_EXTERNAL_CHAT_VOICE_RULE,
+  ROUTINE_LANGUAGE_LINE,
+  TEAMMATE_REQUEST_LANGUAGE_LINE,
+  USER_LANGUAGE_LINE,
+} from "./openbot-personality";
 import { quietRoutineRun, ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 import { pendingSkillSuggestionNote } from "./skill-suggestion";
 
@@ -218,17 +223,11 @@ const ROUTINE_TASK_START = "--- routine task ---";
 const ROUTINE_TASK_END = "--- end of routine task ---";
 const ATTACHED_FILES_HEADER = "\n\nAttached local files:\n";
 const NO_ANSWER_FROM = "No answer comes from ";
-const TEAMMATE_REQUEST_LANGUAGE_LINE =
-  "Write each line that the user sees, such as progress lines and questions, in the reply language that your instructions name, else in the language of the user's chat messages. Keep the result format for the teammate.";
-const ROUTINE_LANGUAGE_LINE =
-  "Write each line for the user, also the first one, in the language that the routine task names, else the language that your instructions name, else the language of the user's chat messages, else the language of the routine task. Do not use the language of this OpenBot note.";
 const RESULT_FORMAT =
   "Reply in three lines: Status: done | partial | blocked, Result: <concrete outcome>, Evidence: <file, test, command, or none>.";
 const NO_ANSWER_REASON = ": the request to them ended before they answered. Do not wait for them.";
 const STILL_WORKING_FROM = "No answer yet from ";
 const EXTERNAL_CHAT_ANSWER = `This turn runs in an external chat, such as WhatsApp, Slack or Telegram. OpenBot posts your written answer there, and the people in it read it. Put the result only in openbot.send_message. When only a person in that chat can give what you need, ask them for it in your written answer, in plain words. Otherwise answer only ${QUIET_ANSWER}: nothing is posted.`;
-const EXTERNAL_CHAT_RESULT =
-  "OpenBot posts your written answer in the external chat of this turn, such as WhatsApp, Slack or Telegram, and the people in it read it. Give them the result in your own voice, as your instructions say. Do not name the teammate or say that a teammate did the work, unless your instructions tell you to.";
 const STILL_WORKING_REASON = ": they still work on the request. Their answer comes in a later turn.";
 export const HANDOFF_START = "Continue this OpenBot conversation.";
 export const HANDOFF_END = "--- end previous transcript ---";
@@ -240,11 +239,18 @@ const RESTARTED_RESULT_NOTE =
 const RESTARTED_ROUTINE_NOTE =
   "OpenBot note, not from the user: OpenBot or its provider restarted while you did the routine below, so that run stopped before it ended. Do the routine again now. You can have done part of it already: check the result of an action that you started before you do it again, and if you cannot tell, say so instead of doing it again. This note does not approve a risky action.";
 
+const EMPTY_ANSWER_RESULT_NOTE =
+  "OpenBot note, not from the teammate: your last turn for the result below ended with no text and no step, so the user did not get an answer for it. Answer now, as the message below asks. Do not send the teammate an acknowledgement, and do not do finished work again. This note does not approve a risky action.";
+
 export function restartedResultInput(
   input: readonly DeliveryInputItem[],
-  restarted: { routine: boolean; result: boolean },
+  restarted: { routine: boolean; result: boolean; emptyAnswer?: boolean },
 ): DeliveryInputItem[] {
-  const notes = [restarted.routine ? RESTARTED_ROUTINE_NOTE : "", restarted.result ? RESTARTED_RESULT_NOTE : ""];
+  const notes = [
+    restarted.routine ? RESTARTED_ROUTINE_NOTE : "",
+    restarted.result ? RESTARTED_RESULT_NOTE : "",
+    restarted.emptyAnswer ? EMPTY_ANSWER_RESULT_NOTE : "",
+  ];
   const note = `${HANDOFF_START}\n\n${notes.filter(Boolean).join("\n\n")}\n\n${HANDOFF_END}${CURRENT_MESSAGE_SEPARATOR}`;
   return input.map((item, index) =>
     index === 0 && item.type === "text" ? { ...item, text: `${note}${item.text}` } : item,
@@ -490,7 +496,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     const senderAgentId = delivery.sender.agentId;
     const senderName = agentNames.get(senderAgentId) ?? senderAgentId;
     const routine = answersRequest ? sources.answeredRoutine : null;
-    const externalChatResult = sources.externalChat ? EXTERNAL_CHAT_RESULT : null;
+    const externalChatResult = sources.externalChat ? OPENBOT_EXTERNAL_CHAT_VOICE_RULE : null;
     const replyProtocol = answersRequest
       ? [
           routine

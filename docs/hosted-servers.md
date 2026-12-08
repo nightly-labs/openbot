@@ -210,9 +210,9 @@ when a server is idle or boat stops a sandbox; and `error` and `deleted`. The Wo
    it stopped the main thread for 77 seconds to about 4 minutes. A clean close removes
    `openbot.db-wal`. Thus OpenBot runs the check at a start only when that file is there (a crash,
    a kill, or a save while OpenBot ran) or when a migration ran. After a stop that did not close the
-   file, the check runs in a separate database host process, so the main thread stays free. When that
-   process cannot start or run the check, the main thread runs it as before. The check after a
-   migration still runs on the main thread.
+   file, and after a migration, the check runs in a separate database host process, so the main
+   thread stays free. When that process cannot start or run the check, a worker thread of the main
+   process runs it. Only when the worker thread also cannot run it does the main thread run it.
 6. **Start after a failure.** A client that cannot reach the host first calls
    `GET /v2/hosting/servers/:id/status` (owner or member; 404 for a host that is not a hosted
    server). It returns `{serverId, state, error, sleeping}` and writes nothing, so it does not count
@@ -812,9 +812,9 @@ and its restart policy starts it again. The watchdog does nothing:
 
 - before the first change of the file in this run;
 - until the start finishes: `openbot-start-attempts-v1.json` in the same folder has
-  `"attempt":null` only after the migrations, the services and the renderer load. Migrations and the
-  database `quick_check` run on the main thread and can take longer than 10 minutes on a large
-  database;
+  `"attempt":null` only after the migrations, the services and the renderer load. Migrations run on
+  the main thread, and the database `quick_check` runs off it; together they can take longer than
+  10 minutes on a large database;
 - while the run marker does not have `"state":"running"`. Quitting and the server safe mode stop the
   heartbeat, and the safe mode stays alive to keep the host reachable;
 - when the folder of the file has less than 1 MB free, because main ignores a failed write;
@@ -1009,7 +1009,10 @@ When the level is `ok` again, each held message starts. If a file cannot be read
 `ok` and main logs one warning.
 
 Only a fixed number of turns run at the same time, from the memory of the server: 2 up to 5 GiB,
-8 up to 10 GiB, and 16 above. A turn that starts, runs, or compacts the context uses a slot. When
+8 up to 10 GiB, and 16 above. A turn that starts, runs, or compacts the context uses a slot. A turn
+that only waits for a person (an open question, approval or browser takeover that is not detached
+and does not answer itself after a time) gives its slot to the queue. When the person answers, the
+turn continues also when the slots are full, but the memory guard still holds new turns. When
 the slots are full, the messages wait in the queue: a message from a person starts first, then
 routine runs and teammate messages, and the oldest first in each group. No turn waits for a slot
 that another turn holds, because a message to a teammate ends the turn that sends it. A queued
@@ -1286,7 +1289,7 @@ Leaseweb accounts use one scheme:
 | --- | --- | --- |
 | None (no reference, or an empty one) | Not used. **Only a VPS with no reference can be taken for a new use.** | |
 | `pool` | In the hosted pool. It does not tell whether a server has the VPS: a purchase gives a VPS to a server in D1 and does not change the reference. `leaseweb-pool.ts status` shows the free ones. Only `leaseweb-pool.ts` and [Move a server from boat](#move-a-server-from-boat) use a pool VPS. Before 2026-11-13 a free pool VPS had `pool-free`; the script reads it as `pool`. Contabo refuses two instances with the same display name, so a Contabo pool machine gets `pool-<12 hex>`, a new random name each time; the script and the Worker read it as `pool`. | `pool`, `pool-0123456789ab` |
-| `<owner email> <first 8 characters of the OpenBot server ID>` | In the hosted pool, with a hosted server. `move` sets it for a moved server, and `sync` for a server that started on the machine. A label for the Leaseweb panel only: `sync` sets `pool` again on a free pool VPS that still has one. Do not decide from it whether a VPS is free. | `jane@example.com 1a2b3c4d` |
+| `<owner email> <first 8 characters of the OpenBot server ID>` | In the hosted pool, with a hosted server. `move` sets it for a moved server, and `sync` for a server that started on the machine. A label for the Leaseweb panel only: `sync` sets `pool` again on a free pool VPS that still has one. Do not decide from it whether a VPS is free. Contabo permits only letters, numbers, spaces and `-` in a display name, so a Contabo machine gets each other character of the email as `-`. | `jane@example.com 1a2b3c4d`, `jane-example-com 1a2b3c4d` |
 | `custom-<NN> <customer> <owner email>` | A server for one customer, not in the pool. `<NN>` is the next number after the highest on all accounts; `leaseweb-pool.ts custom` sets it. `<customer>` is one word in small letters. | `custom-01 acme jane@example.com` |
 | `openbot-signal-<home>` | A Signal machine (see `docs/remote-session-deployment.md`). | `openbot-signal-us` |
 | `pool-test-<NN>` | A test machine of the operator. | `pool-test-01` |
@@ -1548,7 +1551,11 @@ The Worker cannot connect to a machine, and it has no Leaseweb key. So the machi
    (root only) and starts `openbot-pool-wait.service`. When a machine has OpenBot and no
    `/etc/openbot/bootstrapped`, `prepare` runs the bootstrap again and restarts the machine before the
    offer: an earlier run stopped, or ran before the bootstrap wrote this mark. `prepare` does not
-   change a machine that is ready, also when it has no mark.
+   change a machine that is ready, also when it has no mark. When no key of this computer signs in
+   to a Leaseweb VPS, `prepare --apply` removes the saved host key of its address from
+   `~/.ssh/known_hosts` and reads the state of the machine with the key again. When that also
+   fails, it reads the state with the root password from the Leaseweb API. A reinstall on another computer or in the Leaseweb panel gives the VPS a new host
+   key, and the saved key then stopped each run. The checks for the data of a server stay the same.
 2. The unit sends `POST /v2/hosting/pool/assignment` with `{hostId, token}` each 10 seconds. The Worker
    compares the hash, stores the time in `operator_hosts.seen_at` (at most one write each 60 seconds)
    and answers `{"state":"waiting"}`. A wrong token gets `401 hosted_pool_token_invalid`; the unit then

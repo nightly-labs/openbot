@@ -276,6 +276,7 @@ export const PLATFORM_NAMES: Record<MessagingPlatform, string> = {
   discord: "Discord",
   telegram: "Telegram",
   whatsapp: "WhatsApp",
+  "whatsapp-agent": "WhatsApp",
 };
 
 export class MessagingThreads {
@@ -307,6 +308,7 @@ export class MessagingThreads {
       ) => Effect.Effect<MessagingPromptContext, MessagingOperationFailed>)
     | null = null;
   #ownerPosts: ((link: MessagingLink) => boolean) | null = null;
+  #everyMessage: ((link: MessagingLink) => boolean) | null = null;
   #historySource:
     | ((
         link: MessagingLink,
@@ -347,6 +349,10 @@ export class MessagingThreads {
 
   setOwnerPostSource(source: ((link: MessagingLink) => boolean) | null): void {
     this.#ownerPosts = source;
+  }
+
+  setEveryMessageSource(source: ((link: MessagingLink) => boolean) | null): void {
+    this.#everyMessage = source;
   }
 
   setHistorySource(
@@ -735,12 +741,15 @@ export class MessagingThreads {
       platform: connection?.platform ?? "slack",
       workspaceName: prompt.workspaceName ?? connection?.workspaceName ?? null,
       isDirect: link.isDirect,
-      fromOwner: connection?.platform === "whatsapp" && link.isDirect && origin.authorId === connection.workspaceId,
+      fromOwner:
+        connection?.platform === "whatsapp-agent" ||
+        (connection?.platform === "whatsapp" && link.isDirect && origin.authorId === connection.workspaceId),
       postsAsOwner: this.#ownerPosts?.(link) === true,
       place: prompt.place,
       authorName: origin.authorName,
       authorId: origin.authorId,
       mentioned: origin.mentioned === true,
+      everyMessage: !link.isDirect && this.#everyMessage?.(link) === true,
       text: context.delivery.text,
       context: prompt.messages,
       replyTo: origin.replyTo ?? null,

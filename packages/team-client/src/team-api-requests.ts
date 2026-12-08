@@ -76,6 +76,7 @@ import {
   type StartAgentTaskInput,
   type SteerQueuedMessageInput,
   type UpdateQueuedMessageInput,
+  type UpdateRoutineInput,
 } from "@openbot/contracts/ipc";
 import { guardedDecoder, guardedListDecoder } from "@openbot/contracts/ipc-decoding";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
@@ -135,6 +136,12 @@ import {
 } from "@openbot/contracts/team-protocol/pending-approval-v1";
 import { PHONE_FEEDBACK_ROUTES } from "@openbot/contracts/team-protocol/phone-feedback-v1";
 import {
+  decodeRemovedRoutineCheckScript,
+  decodeRoutineCheckScripts,
+  ROUTINE_CHECK_SCRIPTS_ROUTES,
+  type RoutineCheckScriptEntry,
+} from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
+import {
   decodeRoutinePauseReasons,
   ROUTINE_PAUSE_REASONS_ROUTES,
   type RoutinePauseReasonEntry,
@@ -146,6 +153,7 @@ import {
   type RoutineRunPlaceEntry,
 } from "@openbot/contracts/team-protocol/routine-run-place-v1";
 import { decodeTeamProtocolV2Json, type TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
 import { base64ToBytes, bytesToBase64 } from "./base64";
 import type { RemoteFileUpload } from "./file-upload";
@@ -953,6 +961,18 @@ export function withRoutineRunPlaces<R extends { id: string; runIn?: RoutineRunP
   });
 }
 
+export function withRoutineCheckScripts<R extends { id: string; checkScript?: string }>(
+  routines: readonly R[],
+  checkScripts: readonly RoutineCheckScriptEntry[],
+): R[] {
+  if (checkScripts.length === 0) return [...routines];
+  const scriptOf = new Map(checkScripts.map((entry) => [entry.routineId, entry.checkScript]));
+  return routines.map((routine) => {
+    const checkScript = scriptOf.get(routine.id);
+    return checkScript ? { ...routine, checkScript } : routine;
+  });
+}
+
 export function withRoutinePauseReasons<R extends { id: string; active: boolean }>(
   routines: readonly R[],
   reasons: readonly RoutinePauseReasonEntry[],
@@ -974,6 +994,7 @@ export function teamAgentRoutinesApi(
   runPlaces: () => boolean = () => false,
   once: () => boolean = () => false,
   pauseReasons: () => boolean = () => false,
+  checkScripts: () => boolean = () => false,
 ): TeamAgentRoutinesApi {
   const send: RoutinesOncePost = (path, decode, body) => request("POST", path, decode, body);
   const withRunPlace = async (
@@ -990,18 +1011,38 @@ export function teamAgentRoutinesApi(
     const place = created ? await placed.catch(() => ({ runIn: "chat" as const })) : await placed;
     return { ...routine, runIn: place.runIn };
   };
+  const listRoutines = async (agentId: string): Promise<Routine[]> => {
+    const [list, places, reasons, extra, scripts] = await Promise.all([
+      request("GET", TEAM_API_ROUTES.agent.routines(agentId), decodeRoutines),
+      runPlaces()
+        ? request("POST", ROUTINE_RUN_PLACE_ROUTES.list, decodeRoutineRunPlaces, { agentId })
+        : Promise.resolve([]),
+      pauseReasons() ? listRoutinePauseReasons(request, agentId) : Promise.resolve([]),
+      once() ? listOnceAgentRoutines(send, agentId) : Promise.resolve([]),
+      checkScripts()
+        ? request("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.list, decodeRoutineCheckScripts, { agentId }).catch(() => [])
+        : Promise.resolve([]),
+    ]);
+    return withRoutineCheckScripts(
+      [...withRoutinePauseReasons(withRoutineRunPlaces(list, places), reasons), ...extra],
+      scripts,
+    );
+  };
+  const updateReleasedRoutine = async ({ runIn, ...input }: UpdateRoutineInput): Promise<Routine> => {
+    if (once()) return updateAgentRoutineOnce(send, { ...input, ...(runIn === undefined ? {} : { runIn }) });
+    requireReleasedScheduleOn(input.schedule, false);
+    return withRunPlace(
+      await request(
+        "PATCH",
+        TEAM_API_ROUTES.agent.routine(input.agentId, input.routineId),
+        decodeRoutine,
+        decodeTeamProtocolV2Json(input),
+      ),
+      runIn,
+    );
+  };
   return {
-    listRoutines: async (agentId) => {
-      const [list, places, reasons, extra] = await Promise.all([
-        request("GET", TEAM_API_ROUTES.agent.routines(agentId), decodeRoutines),
-        runPlaces()
-          ? request("POST", ROUTINE_RUN_PLACE_ROUTES.list, decodeRoutineRunPlaces, { agentId })
-          : Promise.resolve([]),
-        pauseReasons() ? listRoutinePauseReasons(request, agentId) : Promise.resolve([]),
-        once() ? listOnceAgentRoutines(send, agentId) : Promise.resolve([]),
-      ]);
-      return [...withRoutinePauseReasons(withRoutineRunPlaces(list, places), reasons), ...extra];
-    },
+    listRoutines,
     createRoutine: async ({ runIn, ...input }) => {
       if (isOnceSchedule(input.schedule)) {
         requireReleasedScheduleOn(input.schedule, once());
@@ -1018,18 +1059,23 @@ export function teamAgentRoutinesApi(
         true,
       );
     },
-    updateRoutine: async ({ runIn, ...input }) => {
-      if (once()) return updateAgentRoutineOnce(send, { ...input, ...(runIn === undefined ? {} : { runIn }) });
-      requireReleasedScheduleOn(input.schedule, false);
-      return withRunPlace(
-        await request(
-          "PATCH",
-          TEAM_API_ROUTES.agent.routine(input.agentId, input.routineId),
-          decodeRoutine,
-          decodeTeamProtocolV2Json(input),
-        ),
-        runIn,
-      );
+    updateRoutine: async ({ checkScript, ...input }) => {
+      if (checkScript === null) {
+        if (!checkScripts()) throw new Error(sourceText("error.team.routineCheckScriptsUnsupported"));
+        await request("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.remove, decodeRemovedRoutineCheckScript, {
+          agentId: input.agentId,
+          routineId: input.routineId,
+        });
+      }
+      if (Object.keys(input).length === 2) {
+        const routine = (await listRoutines(input.agentId)).find((candidate) => candidate.id === input.routineId);
+        if (!routine) throw new Error(sourceText("error.backend.routineGone"));
+        return routine;
+      }
+      const updated = await updateReleasedRoutine(input);
+      if (checkScript !== null) return updated;
+      const { checkScript: _removed, ...rest } = updated;
+      return rest;
     },
     deleteRoutine: ({ agentId, routineId }) =>
       request("DELETE", TEAM_API_ROUTES.agent.routine(agentId, routineId), ignoreResponse),

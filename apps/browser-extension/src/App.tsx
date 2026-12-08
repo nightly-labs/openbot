@@ -11,6 +11,8 @@ import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, createStore, Match, onSettled, Show, Switch } from "solid-js";
 import { AgentSettingsScreen } from "./AgentSettingsScreen";
 import {
+  accountApiHost,
+  type ConnectionBlock,
   endSession,
   readAccount,
   SignInIssue,
@@ -88,6 +90,7 @@ export function App() {
   const [login, setLogin] = createSignal<CentralAuthState>({ status: "loading" });
   const [serverAddress, setServerAddress] = createSignal<string | null>(null);
   const [directSession, setDirectSession] = createSignal<DirectServerSession | null>(null);
+  const [connectionBlock, setConnectionBlock] = createSignal<ConnectionBlock | null>(null);
   let emailStart: { email: string; key: string; at: number } | null = null;
   let openTracked = false;
   const sessionCheck = createSlowStep();
@@ -108,6 +111,7 @@ export function App() {
 
   async function checkSession() {
     setLogin({ status: "loading" });
+    setConnectionBlock(null);
     sessionCheck.start();
     const [saved, address, direct] = await Promise.all([readSession(), readServerAddress(), readDirectSession()]);
     setServerAddress(address);
@@ -130,10 +134,14 @@ export function App() {
       setSession(current);
       trackOpened(true);
       void identify(current);
-    } catch {
+    } catch (error) {
+      setConnectionBlock(error instanceof SignInIssue ? error.block : null);
       setLogin({
         status: "error",
-        issue: { code: "auth_api_unavailable", message: sourceText("error.auth.serviceUnavailable") },
+        issue:
+          error instanceof SignInIssue
+            ? error.issue
+            : { code: "auth_api_unavailable", message: sourceText("error.auth.serviceUnreachable") },
       });
     }
   }

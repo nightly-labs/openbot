@@ -1696,7 +1696,7 @@ const USAGE = [
   "Replaces the app development profile with showcase data. It refuses while the dev app is open.",
   "  --dry-run      Print the target and the fixture counts. Change no files.",
   "  --if-missing   Keep an existing profile.",
-  "  --scale=<spec> Add generated data: agents:N,messages:M,channels:C,channelMessages:K,attachments:A",
+  "  --scale=<spec> Add generated data: agents:N,messages:M,channels:C,channelMessages:K,attachments:A,tools:T,outputLines:L",
 ].join("\n");
 
 async function main(): Promise<void> {

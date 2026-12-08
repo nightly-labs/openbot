@@ -17,6 +17,7 @@ import { z } from "zod";
 import { cloudflareAccessHeaders } from "../cloudflare-access-headers";
 import {
   CONTABO_LOCATION_OF_REGION,
+  CONTABO_OWNER_NAME,
   CONTABO_PERIOD_MONTHS,
   CONTABO_POOL_NAME,
   CONTABO_PRODUCT_OF_PLAN,
@@ -26,6 +27,7 @@ import {
   type ContaboInstance,
   contaboAddress,
   contaboCredentials,
+  contaboDisplayName,
   contaboPoolName,
 } from "./contabo-api";
 import {
@@ -61,6 +63,8 @@ const isOwnerReference = (reference: string) => {
   const [email, server, ...rest] = reference.split(" ");
   return rest.length === 0 && EMAIL_PATTERN.test((email ?? "").toLowerCase()) && /^[0-9a-f]{8}$/u.test(server ?? "");
 };
+const isMachineOwnerReference = (host: string, reference: string) =>
+  isOwnerReference(reference) || (host.startsWith("contabo:") && CONTABO_OWNER_NAME.test(reference));
 const IMAGE = "UBUNTU_26_04_64BIT";
 const OPERATOR_KEYS_HOST_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9.-]*$/u;
 const OPERATOR_KEY_PATTERN =
@@ -691,7 +695,10 @@ class Pool {
     if (this.#testMachine(machine.reference)) return;
     if (machine.provider === "contabo") {
       if (reference === POOL_REFERENCE && CONTABO_POOL_NAME.test(machine.reference ?? "")) return;
-      await this.#contaboApi().setDisplayName(machine.id, reference === POOL_REFERENCE ? contaboPoolName() : reference);
+      await this.#contaboApi().setDisplayName(
+        machine.id,
+        reference === POOL_REFERENCE ? contaboPoolName() : contaboDisplayName(reference),
+      );
       return;
     }
     const response = await this.#leaseweb(machine.key, `/${machine.id}`, {
@@ -1046,7 +1053,7 @@ class Pool {
       ) {
         continue;
       }
-      if (reference !== LEGACY_POOL_REFERENCE && !isOwnerReference(reference)) {
+      if (reference !== LEGACY_POOL_REFERENCE && !isMachineOwnerReference(id, reference)) {
         logger.warn(`Free ${id} has a reference that is not of the pool. Examine it by hand.`);
         continue;
       }
@@ -1554,10 +1561,20 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     }
   }
 
-  #machineState(machine: Vps): MachineState | null {
+  async #stateWithNewHostKey(machine: Vps): Promise<{ state: MachineState; password?: string } | null> {
+    if (machine.provider !== "leaseweb") return null;
+    this.#forgetHostKeys(machine);
+    const keyState = this.#machineState(machine);
+    if (keyState !== null) return { state: keyState };
+    const password = await this.#rootPassword(machine);
+    const state = this.#machineState(machine, password);
+    return state === null ? null : { state, password };
+  }
+
+  #machineState(machine: Vps, password?: string): MachineState | null {
     let output: string;
     try {
-      output = this.#remote(machine, MACHINE_STATE, { capture: true, quiet: true });
+      output = this.#remote(machine, MACHINE_STATE, { capture: true, quiet: true, password });
     } catch {
       return null;
     }
@@ -1696,14 +1713,14 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     await this.#restartMachine(machine);
   }
 
-  async #bootstrapMachine(machine: Vps, keys: string) {
-    this.#remote(machine, "bash -s", { input: bootstrapScript(keys) });
+  async #bootstrapMachine(machine: Vps, keys: string, password?: string) {
+    this.#remote(machine, "bash -s", { input: bootstrapScript(keys), password });
     await this.#restartMachine(machine);
   }
 
-  #upgradeMachine(machine: Vps, release: Release) {
+  #upgradeMachine(machine: Vps, release: Release, password?: string) {
     const authApi = this.#testDatabase ? AUTH_API_URL.test : AUTH_API_URL.production;
-    this.#remote(machine, "bash -s", { input: upgradeScript(release, authApi) });
+    this.#remote(machine, "bash -s", { input: upgradeScript(release, authApi), password });
   }
 
   async #restartMachine(machine: Vps) {
@@ -1782,7 +1799,11 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     const release = await this.#release();
     for (const id of ids) {
       const machine = await this.#freeMachine(id);
-      const state = this.#machineState(machine);
+      const keyState = this.#machineState(machine);
+      const newKeyState =
+        keyState === null && !reinstall && this.#apply ? await this.#stateWithNewHostKey(machine) : null;
+      const state = keyState ?? newKeyState?.state ?? null;
+      const password = newKeyState?.password;
       const otherService = Boolean(state?.user && state.authApi && state.authApi !== this.#authApiUrl());
       const unknown = state === null && reinstall;
       const erase = unknown || Boolean(state?.user && (state.data || otherService));
@@ -1822,8 +1843,8 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       this.#withdrawOffer(id);
       if (erase) await this.#erase(machine, eraseKeys);
       if (erase || !state?.user) await this.#prepareMachine(machine, release);
-      else if (upgrade) this.#upgradeMachine(machine, release);
-      if (bootstrapKeys !== undefined) await this.#bootstrapMachine(machine, bootstrapKeys);
+      else if (upgrade) this.#upgradeMachine(machine, release, password);
+      if (bootstrapKeys !== undefined) await this.#bootstrapMachine(machine, bootstrapKeys, password);
       await this.#offer(machine);
       logger.info(`${id} is prepared and ready for a new server in ${seconds(Date.now() - started)} s.`);
     }
