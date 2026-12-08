@@ -684,7 +684,9 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     const isCatalogNpxApp = this.#isCatalogNpxApp;
     const catalogCommand: McpToolRuntimes["catalogCommand"] = (config) => {
       if (!isCatalogNpxApp(config)) return null;
-      return bunx ? { command: bunx, args: ["--bun"] } : "pending";
+      if (bunx) return { command: bunx, args: ["--bun"] };
+      this.#startPendingToolRuntimes();
+      return "pending";
     };
     const managedCommand = managedBunCommand(join(this.#runtimeRoot("bun"), target), {
       [runtimeSpec("bun", target, this.#lock).executableName]: executable,
@@ -692,6 +694,11 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     });
     if (!(executable && bunx)) return { ...NO_MCP_TOOL_RUNTIMES, catalogCommand, managedCommand };
     return { binDirectories: [dirname(executable)], commandAliases: { npx: bunx }, catalogCommand, managedCommand };
+  }
+
+  #startPendingToolRuntimes(): void {
+    if (this.#stopping || MANAGED_TOOL_RUNTIMES.every((tool) => this.#tasks.has(tool))) return;
+    void runCauseEffect(Effect.forkIn(this.ensureToolRuntimes(), this.#scope)).catch(() => undefined);
   }
 
   setCatalogNpxApps(isCatalogNpxApp: (config: McpServerConfig) => boolean): void {

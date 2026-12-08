@@ -158,7 +158,9 @@ export const usableMcpServer = Effect.fnUntraced(function* (
   const configured = mcpEnvironment(config).PATH;
   const path = appendToolRuntimes(configured ?? (yield* agentLaunchPath()), tools.binDirectories);
   const catalog = tools.catalogCommand?.(config) ?? null;
-  if (catalog !== null && catalog !== "pending")
+  if (catalog === "pending")
+    return { config, error: sourceText("error.backend.mcpAppRuntimeNotReady"), reason: "unusable" };
+  if (catalog !== null)
     return {
       config,
       command: catalog.command,

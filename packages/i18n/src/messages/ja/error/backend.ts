@@ -332,6 +332,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "サインインサーバーにはクライアントシークレットが必要です。このサーバーのサインインアプリにクライアントシークレットを入力してから、もう一度サインインしてください。",
   "error.backend.mcpCommandNotFound": "コマンドが見つかりません: {command}",
+  "error.backend.mcpAppRuntimeNotReady":
+    "このアプリに必要なランタイムがまだ OpenBot にありません。1 分ほど待ってから、もう一度お試しください。再び失敗する場合は、このコンピューターまたはサーバーがインターネットに接続できることを確認してください。",
   "error.backend.mcpProviderLimit":
     "このエージェントが使える MCP サーバーの数には上限があります。このサーバーを使うには、エージェントに不要な MCP サーバーをオフにしてください。",
   "error.backend.mcpRegistrationRefused":

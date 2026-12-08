@@ -305,6 +305,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "로그인 서버에 클라이언트 시크릿이 필요해요. 이 서버의 로그인 앱에 클라이언트 시크릿을 입력한 후 다시 로그인하세요.",
   "error.backend.mcpCommandNotFound": "명령을 찾을 수 없어요: {command}",
+  "error.backend.mcpAppRuntimeNotReady":
+    "이 앱에 필요한 런타임이 아직 OpenBot에 없어요. 1분 정도 기다린 다음 다시 시도하세요. 다시 실패하면 이 컴퓨터나 서버가 인터넷에 연결할 수 있는지 확인하세요.",
   "error.backend.mcpProviderLimit":
     "이 에이전트는 정해진 수의 MCP 서버만 쓸 수 있어요. 이 서버를 쓰려면 에이전트에 필요 없는 MCP 서버를 꺼 주세요.",
   "error.backend.mcpRegistrationRefused":

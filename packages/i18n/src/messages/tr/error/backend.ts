@@ -310,6 +310,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "Oturum açma sunucusu bir istemci gizli anahtarı istiyor. Bu sunucunun oturum açma uygulamasına istemci gizli anahtarını girip yeniden oturum açın.",
   "error.backend.mcpCommandNotFound": "Komut bulunamadı: {command}",
+  "error.backend.mcpAppRuntimeNotReady":
+    "OpenBot'ta bu uygulamanın ihtiyaç duyduğu çalışma ortamı henüz yok. Bir dakika bekleyip tekrar deneyin. Yine başarısız olursa bu bilgisayarın veya sunucunun internete bağlanabildiğinden emin olun.",
   "error.backend.mcpProviderLimit":
     "Bu ajan yalnızca sınırlı sayıda MCP sunucusu kullanabilir. Bu sunucuyu kullanmak için ajanın ihtiyaç duymadığı bir MCP sunucusunu kapatın.",
   "error.backend.mcpRegistrationRefused":

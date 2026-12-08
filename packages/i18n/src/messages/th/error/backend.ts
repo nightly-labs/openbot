@@ -274,6 +274,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "เซิร์ฟเวอร์ลงชื่อเข้าใช้ต้องใช้ client secret ป้อน client secret ในแอปลงชื่อเข้าใช้ของเซิร์ฟเวอร์นี้ แล้วลงชื่อเข้าใช้อีกครั้ง",
   "error.backend.mcpCommandNotFound": "ไม่พบคำสั่ง: {command}",
+  "error.backend.mcpAppRuntimeNotReady":
+    "OpenBot ยังไม่มีรันไทม์ที่แอปนี้ต้องใช้ รอสักครู่แล้วลองอีกครั้ง หากยังไม่สำเร็จ ให้ตรวจสอบว่าคอมพิวเตอร์หรือเซิร์ฟเวอร์นี้เชื่อมต่ออินเทอร์เน็ตได้",
   "error.backend.mcpProviderLimit":
     "เอเจนต์นี้ใช้เซิร์ฟเวอร์ MCP ได้จำนวนจำกัด หากต้องการใช้เซิร์ฟเวอร์นี้ ให้ปิดเซิร์ฟเวอร์ MCP ที่เอเจนต์ไม่ต้องใช้",
   "error.backend.mcpRegistrationRefused":
