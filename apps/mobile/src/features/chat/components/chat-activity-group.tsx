@@ -1,5 +1,6 @@
 import CircleX from "lucide-react-native/icons/circle-x";
 import Layers from "lucide-react-native/icons/layers";
+import { useContext } from "react";
 import { View } from "react-native";
 import {
   type ActivityGroup,
@@ -16,13 +17,14 @@ import {
   exchangeAgentIds,
   type MarkerContext,
 } from "./chat-exchange-marker";
-import { RoutineMarkerRow, RoutineRunGroupRow } from "./chat-routine-marker";
+import { RoutineGroupsContext, RoutineMarkerRow, RoutineRunGroupRow } from "./chat-routine-marker";
 import { useKeptOpen } from "./use-kept-open";
 
 export function ChatActivityGroup({ group, agents, agentsById }: MarkerContext & { group: ActivityGroup }) {
   const { t, format } = useText();
   const colors = useActivityColors();
-  const [open, setOpen] = useKeptOpen(`activity:${group.id}`, false);
+  const { collapse } = useContext(RoutineGroupsContext);
+  const [open, setOpen] = useKeptOpen(`activity:${group.id}`, !collapse);
   const runs = activityRuns(group);
   const exchanges = activityExchanges(group);
   const ids = [...new Set(exchanges.flatMap(({ exchange }) => exchangeAgentIds(exchange)))];

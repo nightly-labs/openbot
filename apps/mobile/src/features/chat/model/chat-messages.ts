@@ -1239,6 +1239,7 @@ const ROUTINE_RUN_EVENTS: ReadonlySet<RoutineMarkerEvent> = new Set([
   "cancelled",
 ]);
 const activityGroups = new WeakMap<ActivityItem, ActivityGroup>();
+const activityRowIds = new Map<string, string>();
 
 export function groupActivityRows<T extends ChatRow>(
   rows: readonly T[],
@@ -1246,11 +1247,17 @@ export function groupActivityRows<T extends ChatRow>(
 ): (T | ActivityGroup)[] {
   const starts = groupStarts(rows, stops);
   const result: (T | ActivityGroup)[] = [];
+  const rowIds = new Set(rows.map((row) => row.id));
+  const usedIds = new Set<string>();
   let run: (T & ActivityItem)[] = [];
   const closeRun = () => {
     const [first] = run;
-    if (first && run.length >= ACTIVITY_GROUP_MIN_ROWS) result.push(activityGroup(first, run));
-    else result.push(...run);
+    if (first && run.length >= ACTIVITY_GROUP_MIN_ROWS) {
+      const id = activityRowId(first, run, rowIds, usedIds);
+      usedIds.add(id);
+      for (const marker of run.flatMap(rowMarkers)) activityRowIds.set(marker.id, id);
+      result.push(activityGroup(id, first, run));
+    } else result.push(...run);
     run = [];
   };
   rows.forEach((row, index) => {
@@ -1272,11 +1279,29 @@ function activityItem<T extends ChatRow>(row: T): row is T & ActivityItem {
   return row.kind === "exchange-group" || groupableExchange(row);
 }
 
-function activityGroup(first: ActivityItem, items: ActivityItem[]): ActivityGroup {
+function activityRowId(
+  first: ActivityItem,
+  items: readonly ActivityItem[],
+  rowIds: ReadonlySet<string>,
+  usedIds: ReadonlySet<string>,
+): string {
+  for (const marker of items.flatMap(rowMarkers)) {
+    const id = activityRowIds.get(marker.id);
+    if (id === undefined || usedIds.has(id)) continue;
+    if (!rowIds.has(id) || items.some((item) => item.id === id)) return id;
+  }
+  return first.id;
+}
+
+function activityGroup(id: string, first: ActivityItem, items: ActivityItem[]): ActivityGroup {
   const cached = activityGroups.get(first);
-  if (cached?.items.length === items.length && cached.items.every((item, index) => item === items[index]))
+  if (
+    cached?.id === id &&
+    cached.items.length === items.length &&
+    cached.items.every((item, index) => item === items[index])
+  )
     return cached;
-  const group: ActivityGroup = { id: first.id, kind: "activity-group", items };
+  const group: ActivityGroup = { id, kind: "activity-group", items };
   activityGroups.set(first, group);
   return group;
 }
