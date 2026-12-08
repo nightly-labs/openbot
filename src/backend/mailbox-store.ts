@@ -362,6 +362,7 @@ export class MailboxStore {
   readonly #stagedGeneratedAttachments = new Map<string, StoredGeneratedAttachment>();
   #state: StoredState = structuredClone(EMPTY_STATE);
   #taskRunsInProvider: (agentId: string, taskId: string) => boolean = () => false;
+  #taskTurnRuns: (agentId: string, taskId: string) => boolean = () => false;
   #keptConversationIndex: ConversationIndex | undefined;
   #stateGeneration = 0;
   #generationSource: Pick<StoredState, "messages" | "deliveries" | "idempotency"> | undefined;
@@ -709,7 +710,7 @@ export class MailboxStore {
         (candidate) =>
           !waitsForPlanContinuation(candidate) &&
           this.#laneOf(candidate, messages) === lane &&
-          !this.#isHeldReply(candidate, messages),
+          !this.#isHeld(candidate, messages),
       );
       const behindOtherWork =
         this.laneActive(agentId, lane) || (firstQueued !== undefined && !linkedIds.has(firstQueued.id));
@@ -1493,6 +1494,10 @@ export class MailboxStore {
     return this.#taskRunsInProvider(agentId, taskId);
   }
 
+  useTaskTurnRuns(probe: (agentId: string, taskId: string) => boolean): void {
+    this.#taskTurnRuns = probe;
+  }
+
   heldRequestIdsOf(messageId: string): string[] {
     return this.#messagesById().get(messageId)?.heldRequestIds ?? [];
   }
@@ -2262,7 +2267,7 @@ export class MailboxStore {
     if (this.laneActive(agentId, taskId)) return null;
     const messages = this.#messagesById();
     const delivery = this.#queuedFor(agentId).find(
-      (candidate) => this.#laneOf(candidate, messages) === taskId && !this.#isHeldReply(candidate, messages),
+      (candidate) => this.#laneOf(candidate, messages) === taskId && !this.#isHeld(candidate, messages),
     );
     return delivery && this.#mayStart(delivery) ? this.#context(delivery, undefined, messages) : null;
   }
@@ -2293,7 +2298,7 @@ export class MailboxStore {
     if (!isChatMessageFromPerson(first)) return [];
     const lane = this.#laneOf(next, messages);
     const queued = this.#queuedFor(next.recipientAgentId).filter(
-      (candidate) => this.#laneOf(candidate, messages) === lane && !this.#isHeldReply(candidate, messages),
+      (candidate) => this.#laneOf(candidate, messages) === lane && !this.#isHeld(candidate, messages),
     );
     const start = queued.findIndex((candidate) => candidate.id === next.id);
     if (start < 0) return [];
@@ -2319,7 +2324,7 @@ export class MailboxStore {
     if (!this.#plainOwnTaskReport(next, messages)) return [];
     const lane = this.#laneOf(next, messages);
     const queued = this.#queuedFor(next.recipientAgentId).filter(
-      (candidate) => this.#laneOf(candidate, messages) === lane && !this.#isHeldReply(candidate, messages),
+      (candidate) => this.#laneOf(candidate, messages) === lane && !this.#isHeld(candidate, messages),
     );
     const start = queued.findIndex((candidate) => candidate.id === next.id);
     if (start < 0) return [];
@@ -2476,8 +2481,9 @@ export class MailboxStore {
     return hold !== undefined && hold.editId === delivery.editId && Date.now() - hold.startedAt < QUEUE_EDIT_HOLD_MS;
   }
 
-  #isHeldReply(delivery: StoredDelivery, messages?: ReadonlyMap<string, StoredMessage>): boolean {
+  #isHeld(delivery: StoredDelivery, messages?: ReadonlyMap<string, StoredMessage>): boolean {
     const reply = this.#requireMessage(delivery.messageId, messages);
+    if (this.#reportsRunningTask(delivery, reply)) return true;
     if (!isAnswer(reply)) return false;
     const request = this.#answeredRequestOf(delivery.recipientAgentId, reply);
     if (!request) return false;
@@ -2486,6 +2492,15 @@ export class MailboxStore {
       this.#deliveriesOfMessage(request.id).some(
         (candidate) => candidate.recipientAgentId !== answeredBy && this.#stillWorksOn(candidate, request.id),
       ) && !this.#turnAfterRequestEnded(delivery, request, messages)
+    );
+  }
+
+  #reportsRunningTask(delivery: StoredDelivery, message: StoredMessage): boolean {
+    return (
+      message.senderTaskId !== undefined &&
+      message.sender.kind === "agent" &&
+      message.sender.agentId === delivery.recipientAgentId &&
+      this.#taskTurnRuns(delivery.recipientAgentId, message.senderTaskId)
     );
   }
 
