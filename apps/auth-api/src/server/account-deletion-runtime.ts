@@ -13,7 +13,7 @@ function remoteCall<A>(operation: () => Promise<A>): Effect.Effect<A, AccountDel
   });
 }
 
-export function accountDeletionRemote(
+function accountDeletionRemote(
   database: D1Database,
   remote: DeletionControlPlane,
   now: () => number,

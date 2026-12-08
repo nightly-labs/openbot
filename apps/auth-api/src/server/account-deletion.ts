@@ -9,7 +9,7 @@ import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { Cause, Effect, Schema } from "effect";
 import { OPEN_STATUSES_SQL } from "./billing-errors";
 
-export const ACCOUNT_DELETION_DELAY_MS = ACCOUNT_DELETION_DELAY_DAYS * 24 * 60 * 60_000;
+const ACCOUNT_DELETION_DELAY_MS = ACCOUNT_DELETION_DELAY_DAYS * 24 * 60 * 60_000;
 const DUE_BATCH = 20;
 const LEASE_MS = 10 * 60_000;
 export const ACCOUNT_DELETION_MAX_ATTEMPTS = 8;
@@ -50,9 +50,7 @@ interface DeletionLease {
   deletion_attempts: number;
 }
 
-export type { AccountDeletionBlockers, AccountDeletionStatus };
-
-export interface AccountDeletionTickResult {
+interface AccountDeletionTickResult {
   deleted: number;
   stopped: number;
   failed: number;
@@ -92,7 +90,7 @@ function hasBlockers(blockers: AccountDeletionBlockers): boolean {
   return accountDeletionBlocked({ scheduledAt: null, blockers });
 }
 
-export function accountDeletionRetryAt(now: number, attempts: number, jitter: number): number {
+function accountDeletionRetryAt(now: number, attempts: number, jitter: number): number {
   const backoff = LEASE_MS * 2 ** Math.min(Math.max(attempts - 1, 0), MAX_BACKOFF_STEPS);
   return now + backoff + Math.floor(jitter * LEASE_MS);
 }
