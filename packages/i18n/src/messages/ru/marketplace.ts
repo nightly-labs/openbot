@@ -2587,15 +2587,8 @@ export const messages = {
   "marketplace.plugin.zoominfo.prompt.intent":
     "У каких аккаунтов из моего списка есть интерес к инструментам для хранилищ данных?",
   "marketplace.plugin.figma.auth.desktopApp": "Приложение Figma для компьютера",
-  "marketplace.plugin.render.hint.apiKey": "Render Account settings → API keys",
-  "marketplace.plugin.posthog.hint.apiKey": "PostHog Project settings → Personal API keys",
   "marketplace.plugin.openpanel.hint.mcpToken":
     "OpenPanel Settings → API Clients: создайте клиент с правом чтения или корневой клиент и скопируйте его токен MCP.",
-  "marketplace.plugin.airtable.hint.apiKey": "Airtable account page → API",
-  "marketplace.plugin.firecrawl.hint.apiKey": "Firecrawl dashboard → API keys",
-  "marketplace.plugin.braveSearch.hint.apiKey": "Brave Search API dashboard → API keys",
-  "marketplace.plugin.resend.hint.apiKey": "Resend dashboard → API keys",
-  "marketplace.plugin.postiz.hint.apiKey": "Postiz Settings › Developers › Your API key",
   "marketplace.plugin.coinmarketcap.hint.apiKey":
     "В CoinMarketCap откройте API > Dashboard > API Keys и скопируйте свой ключ.",
   "marketplace.plugin.hevy.hint.apiKey":

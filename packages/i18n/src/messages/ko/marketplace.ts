@@ -2287,15 +2287,8 @@ export const messages = {
   "marketplace.plugin.zoominfo.prompt.findContacts": "폴란드의 직원 500명 넘는 물류 회사에서 IT 책임자를 찾아 줘.",
   "marketplace.plugin.zoominfo.prompt.intent": "내 목록에서 데이터 웨어하우스 도구에 구매 의향을 보이는 계정은 뭐야?",
   "marketplace.plugin.figma.auth.desktopApp": "Figma 데스크톱 앱",
-  "marketplace.plugin.render.hint.apiKey": "Render Account settings → API keys",
-  "marketplace.plugin.posthog.hint.apiKey": "PostHog Project settings → Personal API keys",
   "marketplace.plugin.openpanel.hint.mcpToken":
     "OpenPanel의 Settings → API Clients에서 읽기 또는 루트 클라이언트를 만들고 MCP 토큰을 복사하세요.",
-  "marketplace.plugin.airtable.hint.apiKey": "Airtable account page → API",
-  "marketplace.plugin.firecrawl.hint.apiKey": "Firecrawl dashboard → API keys",
-  "marketplace.plugin.braveSearch.hint.apiKey": "Brave Search API dashboard → API keys",
-  "marketplace.plugin.resend.hint.apiKey": "Resend dashboard → API keys",
-  "marketplace.plugin.postiz.hint.apiKey": "Postiz Settings › Developers › Your API key",
   "marketplace.plugin.coinmarketcap.hint.apiKey":
     "CoinMarketCap에서 API > Dashboard > API Keys를 열고 키를 복사하세요.",
   "marketplace.plugin.hevy.hint.apiKey":

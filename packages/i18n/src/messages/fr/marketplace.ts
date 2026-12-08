@@ -2738,15 +2738,8 @@ export const messages = {
   "marketplace.plugin.zoominfo.prompt.intent":
     "Quels comptes de ma liste montrent une intention d’achat pour des outils d’entrepôt de données ?",
   "marketplace.plugin.figma.auth.desktopApp": "Application de bureau Figma",
-  "marketplace.plugin.render.hint.apiKey": "Render Account settings → API keys",
-  "marketplace.plugin.posthog.hint.apiKey": "PostHog Project settings → Personal API keys",
   "marketplace.plugin.openpanel.hint.mcpToken":
     "OpenPanel Settings → API Clients : créez un client read ou root et copiez son jeton MCP.",
-  "marketplace.plugin.airtable.hint.apiKey": "Airtable account page → API",
-  "marketplace.plugin.firecrawl.hint.apiKey": "Firecrawl dashboard → API keys",
-  "marketplace.plugin.braveSearch.hint.apiKey": "Brave Search API dashboard → API keys",
-  "marketplace.plugin.resend.hint.apiKey": "Resend dashboard → API keys",
-  "marketplace.plugin.postiz.hint.apiKey": "Postiz Settings › Developers › Your API key",
   "marketplace.plugin.coinmarketcap.hint.apiKey":
     "Dans CoinMarketCap, ouvrez API > Dashboard > API Keys et copiez votre clé.",
   "marketplace.plugin.hevy.hint.apiKey":

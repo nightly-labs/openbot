@@ -2251,15 +2251,8 @@ export const messages = {
   "marketplace.plugin.zoominfo.prompt.findContacts": "หาหัวหน้าฝ่าย IT ของบริษัทโลจิสติกส์ในโปแลนด์ที่มีพนักงานมากกว่า 500 คน",
   "marketplace.plugin.zoominfo.prompt.intent": "บัญชีไหนในลิสต์ของฉันแสดงความสนใจในเครื่องมือ data warehouse",
   "marketplace.plugin.figma.auth.desktopApp": "แอป Figma บนเดสก์ท็อป",
-  "marketplace.plugin.render.hint.apiKey": "Render Account settings → API keys",
-  "marketplace.plugin.posthog.hint.apiKey": "PostHog Project settings → Personal API keys",
   "marketplace.plugin.openpanel.hint.mcpToken":
     "OpenPanel Settings → API Clients สร้างไคลเอนต์แบบอ่านหรือแบบ root แล้วคัดลอกโทเค็น MCP ของไคลเอนต์นั้น",
-  "marketplace.plugin.airtable.hint.apiKey": "Airtable account page → API",
-  "marketplace.plugin.firecrawl.hint.apiKey": "Firecrawl dashboard → API keys",
-  "marketplace.plugin.braveSearch.hint.apiKey": "Brave Search API dashboard → API keys",
-  "marketplace.plugin.resend.hint.apiKey": "Resend dashboard → API keys",
-  "marketplace.plugin.postiz.hint.apiKey": "Postiz Settings › Developers › Your API key",
   "marketplace.plugin.coinmarketcap.hint.apiKey": "ใน CoinMarketCap ให้เปิด API > Dashboard > API Keys แล้วคัดลอกคีย์ของคุณ",
   "marketplace.plugin.hevy.hint.apiKey": "บน hevy.com ให้เปิด Settings > Developer แล้วสร้างคีย์ API ต้องใช้ Hevy Pro",
   "marketplace.plugin.highlevel.hint.token":

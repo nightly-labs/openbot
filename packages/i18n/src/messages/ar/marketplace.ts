@@ -2405,15 +2405,8 @@ export const messages = {
     "ابحث عن رؤساء تقنية المعلومات في شركات الخدمات اللوجستية في بولندا التي يعمل فيها أكثر من 500 موظف.",
   "marketplace.plugin.zoominfo.prompt.intent": "أي حسابات في قائمتي تُظهر اهتمامًا بأدوات مستودعات البيانات؟",
   "marketplace.plugin.figma.auth.desktopApp": "تطبيق Figma لسطح المكتب",
-  "marketplace.plugin.render.hint.apiKey": "Render Account settings → API keys",
-  "marketplace.plugin.posthog.hint.apiKey": "PostHog Project settings → Personal API keys",
   "marketplace.plugin.openpanel.hint.mcpToken":
     "OpenPanel Settings → API Clients: أنشئ عميل قراءة أو عميلًا جذريًا وانسخ رمز MCP الخاص به.",
-  "marketplace.plugin.airtable.hint.apiKey": "Airtable account page → API",
-  "marketplace.plugin.firecrawl.hint.apiKey": "Firecrawl dashboard → API keys",
-  "marketplace.plugin.braveSearch.hint.apiKey": "Brave Search API dashboard → API keys",
-  "marketplace.plugin.resend.hint.apiKey": "Resend dashboard → API keys",
-  "marketplace.plugin.postiz.hint.apiKey": "Postiz Settings › Developers › Your API key",
   "marketplace.plugin.coinmarketcap.hint.apiKey": "في CoinMarketCap، افتح API > Dashboard > API Keys وانسخ مفتاحك.",
   "marketplace.plugin.hevy.hint.apiKey": "على hevy.com، افتح Settings > Developer وأنشئ مفتاح API. يحتاج إلى Hevy Pro.",
   "marketplace.plugin.highlevel.hint.token":

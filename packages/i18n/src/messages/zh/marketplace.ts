@@ -2114,15 +2114,8 @@ export const messages = {
   "marketplace.plugin.zoominfo.prompt.findContacts": "找出波兰员工数超过 500 人的物流公司的 IT 负责人。",
   "marketplace.plugin.zoominfo.prompt.intent": "我的名单里哪些账户表现出对数据仓库工具的购买意向？",
   "marketplace.plugin.figma.auth.desktopApp": "Figma 桌面应用",
-  "marketplace.plugin.render.hint.apiKey": "Render Account settings → API keys",
-  "marketplace.plugin.posthog.hint.apiKey": "PostHog Project settings → Personal API keys",
   "marketplace.plugin.openpanel.hint.mcpToken":
     "OpenPanel Settings → API Clients：创建一个只读或根客户端，并复制它的 MCP 令牌。",
-  "marketplace.plugin.airtable.hint.apiKey": "Airtable account page → API",
-  "marketplace.plugin.firecrawl.hint.apiKey": "Firecrawl dashboard → API keys",
-  "marketplace.plugin.braveSearch.hint.apiKey": "Brave Search API dashboard → API keys",
-  "marketplace.plugin.resend.hint.apiKey": "Resend dashboard → API keys",
-  "marketplace.plugin.postiz.hint.apiKey": "Postiz Settings › Developers › Your API key",
   "marketplace.plugin.coinmarketcap.hint.apiKey":
     "在 CoinMarketCap 中，打开 API > Dashboard > API Keys 并复制你的密钥。",
   "marketplace.plugin.hevy.hint.apiKey":

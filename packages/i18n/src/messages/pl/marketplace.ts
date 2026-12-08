@@ -2591,15 +2591,8 @@ export const messages = {
   "marketplace.plugin.zoominfo.prompt.intent":
     "Które konta z mojej listy pokazują zainteresowanie narzędziami do hurtowni danych?",
   "marketplace.plugin.figma.auth.desktopApp": "Aplikacja desktopowa Figma",
-  "marketplace.plugin.render.hint.apiKey": "Render Account settings → API keys",
-  "marketplace.plugin.posthog.hint.apiKey": "PostHog Project settings → Personal API keys",
   "marketplace.plugin.openpanel.hint.mcpToken":
     "OpenPanel Settings → API Clients: utwórz klienta do odczytu lub root i skopiuj jego token MCP.",
-  "marketplace.plugin.airtable.hint.apiKey": "Airtable account page → API",
-  "marketplace.plugin.firecrawl.hint.apiKey": "Firecrawl dashboard → API keys",
-  "marketplace.plugin.braveSearch.hint.apiKey": "Brave Search API dashboard → API keys",
-  "marketplace.plugin.resend.hint.apiKey": "Resend dashboard → API keys",
-  "marketplace.plugin.postiz.hint.apiKey": "Postiz Settings › Developers › Your API key",
   "marketplace.plugin.coinmarketcap.hint.apiKey":
     "W CoinMarketCap otwórz API > Dashboard > API Keys i skopiuj swój klucz.",
   "marketplace.plugin.hevy.hint.apiKey": "Na hevy.com otwórz Settings > Developer i utwórz klucz API. Wymaga Hevy Pro.",

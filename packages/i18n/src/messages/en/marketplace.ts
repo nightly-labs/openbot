@@ -2451,15 +2451,8 @@ export const messages = defineMessages("marketplace", {
     "Find the heads of IT at logistics companies in Poland with more than 500 employees.",
   "marketplace.plugin.zoominfo.prompt.intent": "Which accounts on my list show intent for data warehouse tools?",
   "marketplace.plugin.figma.auth.desktopApp": "Figma desktop app",
-  "marketplace.plugin.render.hint.apiKey": "Render Account settings → API keys",
-  "marketplace.plugin.posthog.hint.apiKey": "PostHog Project settings → Personal API keys",
   "marketplace.plugin.openpanel.hint.mcpToken":
     "OpenPanel Settings → API Clients: create a read or root client and copy its MCP token.",
-  "marketplace.plugin.airtable.hint.apiKey": "Airtable account page → API",
-  "marketplace.plugin.firecrawl.hint.apiKey": "Firecrawl dashboard → API keys",
-  "marketplace.plugin.braveSearch.hint.apiKey": "Brave Search API dashboard → API keys",
-  "marketplace.plugin.resend.hint.apiKey": "Resend dashboard → API keys",
-  "marketplace.plugin.postiz.hint.apiKey": "Postiz Settings › Developers › Your API key",
   "marketplace.plugin.coinmarketcap.hint.apiKey":
     "In CoinMarketCap, open API > Dashboard > API Keys and copy your key.",
   "marketplace.plugin.hevy.hint.apiKey":

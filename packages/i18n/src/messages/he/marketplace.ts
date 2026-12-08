@@ -2230,15 +2230,8 @@ export const messages = {
   "marketplace.plugin.zoominfo.prompt.findContacts": "מצא ראשי IT בחברות לוגיסטיקה בפולין עם יותר מ-500 עובדים.",
   "marketplace.plugin.zoominfo.prompt.intent": "אילו חשבונות ברשימה שלי מראים כוונה לכלי data warehouse?",
   "marketplace.plugin.figma.auth.desktopApp": "אפליקציית Figma למחשב",
-  "marketplace.plugin.render.hint.apiKey": "Render Account settings → API keys",
-  "marketplace.plugin.posthog.hint.apiKey": "PostHog Project settings → Personal API keys",
   "marketplace.plugin.openpanel.hint.mcpToken":
     "ב-OpenPanel Settings → API Clients יש ליצור לקוח קריאה או לקוח root ולהעתיק את אסימון ה-MCP שלו.",
-  "marketplace.plugin.airtable.hint.apiKey": "Airtable account page → API",
-  "marketplace.plugin.firecrawl.hint.apiKey": "Firecrawl dashboard → API keys",
-  "marketplace.plugin.braveSearch.hint.apiKey": "Brave Search API dashboard → API keys",
-  "marketplace.plugin.resend.hint.apiKey": "Resend dashboard → API keys",
-  "marketplace.plugin.postiz.hint.apiKey": "Postiz Settings › Developers › Your API key",
   "marketplace.plugin.coinmarketcap.hint.apiKey":
     "ב-CoinMarketCap יש לפתוח API > Dashboard > API Keys ולהעתיק את המפתח.",
   "marketplace.plugin.hevy.hint.apiKey": "ב-hevy.com יש לפתוח Settings > Developer וליצור מפתח API. הוא דורש Hevy Pro.",
