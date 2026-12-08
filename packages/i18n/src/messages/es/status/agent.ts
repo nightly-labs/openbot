@@ -160,4 +160,6 @@ export const messages = {
     "La conexión se detuvo mientras el agente compactaba su contexto. El agente continúa.",
   "status.agent.providerExitContinues": "El agente se detuvo antes de terminar su respuesta. El agente continúa.",
   "status.agent.branchTitle": "Chat ramificado",
+  "status.agent.channelAssignedTo": "Asignado a {name}.",
+  "status.agent.channelContinuedWith": "{name} continúa el trabajo existente.",
 } as const satisfies PartialTranslation<typeof source>;
