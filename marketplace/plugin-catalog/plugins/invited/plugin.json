@@ -1,0 +1,35 @@
+{
+  "slug": "invited",
+  "name": "Invited",
+  "tagline": "Your AI profile",
+  "description": "An AI profile is a profile about you that your AI assistants read. You keep your facts and preferences in one place, choose which assistants can read them, and each one answers from the same information. Invited lets agents read the facts, called fragments, that you chose to share with them, such as a skill, a diet or a clothing size. The tools only read. When you connect, Invited asks you to log in and choose which parts of your profile the assistant can read, and for how long. Invited is a paid service.",
+  "category": "productivity",
+  "creatorName": "Invited Labs",
+  "iconUrl": "https://invited.you/brand/missing-piece/plugin-logo.png",
+  "version": "1.0.0",
+  "prompts": [
+    { "id": "prompt-cv", "text": "Write a one-page CV from my Invited profile." },
+    { "id": "prompt-meals", "text": "Plan my meals for next week so they fit my diet." },
+    { "id": "prompt-outfits", "text": "Give me outfit ideas for a summer wedding in my sizes and style." },
+    { "id": "prompt-workout", "text": "Make me a four-week workout plan from what my Invited profile says about me." },
+    { "id": "prompt-bio", "text": "Write a short bio for my next conference talk." }
+  ],
+  "apps": [
+    {
+      "id": "app-invited-mcp",
+      "name": "Invited",
+      "description": "The facts from your AI profile that you chose to share, over Invited's MCP server with browser sign-in.",
+      "iconUrl": "https://invited.you/brand/missing-piece/plugin-logo.png",
+      "server": {
+        "name": "invited",
+        "transport": "http",
+        "url": "https://invited.you/mcp",
+        "auth": [{ "id": "invited-oauth", "kind": "link", "label": "Sign in" }]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://invited.you",
+  "privacyPolicyUrl": "https://invited.you/legal/privacy",
+  "termsUrl": "https://invited.you/legal/terms"
+}

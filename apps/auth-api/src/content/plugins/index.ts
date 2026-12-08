@@ -23,6 +23,7 @@ import { HIGGSFIELD_PLUGIN_GUIDE } from "./higgsfield";
 import { HINDSIGHT_PLUGIN_GUIDE } from "./hindsight";
 import { HONCHO_PLUGIN_GUIDE } from "./honcho";
 import { HUGGINGFACE_PLUGIN_GUIDE } from "./huggingface";
+import { INVITED_PLUGIN_GUIDE } from "./invited";
 import { LINEAR_PLUGIN_GUIDE } from "./linear";
 import { NEON_PLUGIN_GUIDE } from "./neon";
 import { NETLIFY_PLUGIN_GUIDE } from "./netlify";
@@ -55,6 +56,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   cobrain: COBRAIN_PLUGIN_GUIDE,
   honcho: HONCHO_PLUGIN_GUIDE,
   hindsight: HINDSIGHT_PLUGIN_GUIDE,
+  invited: INVITED_PLUGIN_GUIDE,
   composio: COMPOSIO_PLUGIN_GUIDE,
   context7: CONTEXT7_PLUGIN_GUIDE,
   figma: FIGMA_PLUGIN_GUIDE,
