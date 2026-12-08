@@ -597,6 +597,50 @@ export const messages = defineMessages("settings", {
   "settings.profile.account.title": "Account",
   "settings.profile.email.title": "Email",
   "settings.profile.email.description": "Used to sign in to OpenBot.",
+  "settings.profile.deletion.title": "Delete account",
+  "settings.profile.deletion.description":
+    "OpenBot deletes your account {days} days after you confirm. You can cancel it until then.",
+  "settings.profile.deletion.paidPlans": {
+    one: "You pay for {count} plan. Cancel it in Billing, and wait until its paid time ends.",
+    other: "You pay for {count} plans. Cancel them in Billing, and wait until their paid time ends.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "You own {count} server that other people use. Remove the other people, or give the server to a new owner.",
+    other: "You own {count} servers that other people use. Remove the other people, or give the servers to new owners.",
+  },
+  "settings.profile.deletion.openBilling": "Open Billing",
+  "settings.profile.deletion.action": "Delete account",
+  "settings.profile.deletion.scheduledTitle": "Deletion scheduled",
+  "settings.profile.deletion.daysLeft": { one: "In {count} day", other: "In {count} days" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot deletes your account on {date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "If you still pay for a plan or own a server that other people use on that date, OpenBot cancels the deletion.",
+  "settings.profile.deletion.cancel": "Cancel deletion",
+  "settings.profile.deletion.cancelled": "Account deletion is cancelled. Your account stays.",
+  "settings.profile.deletion.loadFailed": "Could not load the account deletion status.",
+  "settings.profile.deletion.scheduleFailed": "Could not schedule the account deletion. Please try again.",
+  "settings.profile.deletion.scheduleBlocked":
+    "You cannot delete the account now. You pay for a plan or own a server that other people use.",
+  "settings.profile.deletion.cancelFailed": "Could not cancel the account deletion. Please try again.",
+  "settings.profile.deletion.dialog.title": "Delete your account?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot deletes your account {days} days after you confirm. Until then, you can cancel it.",
+  "settings.profile.deletion.dialog.timeline": "What happens",
+  "settings.profile.deletion.dialog.today": "Today",
+  "settings.profile.deletion.dialog.todayDetail":
+    "The deletion is scheduled. You stay signed in, and you can cancel it in Settings.",
+  "settings.profile.deletion.dialog.endDetail": "OpenBot deletes the account. You cannot get it back after this date.",
+  "settings.profile.deletion.dialog.deleted": "Deleted",
+  "settings.profile.deletion.dialog.deletedProfile": "Your profile, name and picture",
+  "settings.profile.deletion.dialog.deletedSessions": "Your sign-ins on all computers and phones",
+  "settings.profile.deletion.dialog.deletedServers":
+    "The connection of your servers to OpenBot, your memberships and your open invitations",
+  "settings.profile.deletion.dialog.kept": "Kept",
+  "settings.profile.deletion.dialog.keptLocal":
+    "Agents, chats and files on your computers and servers. They never left them.",
+  "settings.profile.deletion.dialog.keptInvoices": "Invoices, because the law requires them.",
+  "settings.profile.deletion.dialog.hold": "Hold to delete account",
+  "settings.profile.deletion.dialog.holdHint": "Keep the button pressed for 2 seconds.",
   "settings.profile.sessions.title": "Account sessions",
   "settings.profile.sessions.description":
     "Sessions stay signed in until you log out or disconnect them. Disconnecting also ends this account's active remote connections.",
