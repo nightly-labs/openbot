@@ -44,6 +44,8 @@ interface CaseResult {
 const HERMES_FLAVORS: readonly { name: string; provider: "hermes" | "acp"; flavor: AcpFlavor }[] = [
   { name: "built-in", provider: "hermes", flavor: HERMES_ACP_FLAVOR },
   { name: "custom", provider: "acp", flavor: customAgentFlavor("hermes") },
+  { name: "custom hermes-acp", provider: "acp", flavor: customAgentFlavor("/opt/hermes/bin/hermes-acp") },
+  { name: "custom hermes-acp.cmd", provider: "acp", flavor: customAgentFlavor("C:\\hermes\\bin\\hermes-acp.cmd") },
 ];
 const HERMES_LABEL = "Hermes";
 const NO_ANSWER = sourceText("error.provider.acpNoAnswer", { provider: HERMES_LABEL });
