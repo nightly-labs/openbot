@@ -325,6 +325,8 @@ export const messages = {
     "OpenBot לא הצליח להפעיל את שרת ה-MCP {name}, כי התוכנה שלו לא מותקנת במחשב שמריץ את OpenBot. יש להתקין את האפליקציה שמספקת את {name} במחשב הזה, או לכבות את {name} בחנות, אפליקציות.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} לא יכול להשתמש בשרת ה-MCP {name}, כי לכלי {tool} שלו יש פורמט קלט ש-{provider} לא תומך בו. הסוכנים של {provider} עובדים בלי {name}. סוכנים עם ספקים אחרים עדיין יכולים להשתמש בו.",
+  "error.backend.mcpServerToolNameUnsupported":
+    "{provider} לא יכול להשתמש בשרת ה-MCP {name}, כי בשם של הכלי {tool} שלו יש תווים ש-{provider} לא מקבל. הסוכנים של {provider} עובדים בלי {name}. סוכנים עם ספקים אחרים עדיין יכולים להשתמש בו.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} הפסיק לחכות לפני שהשרת התחיל, ולכן הסוכנים שלו לא מקבלים את הכלים של השרת הזה.",
   "error.backend.mcpServerStoppedDuringCall": "שרת ה-MCP נעצר לפני שענה לקריאה הזו.",

@@ -732,6 +732,12 @@ function dropText(provider: AgentProvider, drop: McpServerDrop): string {
       name: drop.name,
       tool: drop.detail,
     });
+  if (drop.reason === "unsupported_tool_name")
+    return sourceText("error.backend.mcpServerToolNameUnsupported", {
+      provider: providerLabel(provider),
+      name: drop.name,
+      tool: drop.detail,
+    });
   if (drop.reason === "command_not_found" && isProgramPath(drop.detail))
     return sourceText("error.backend.mcpServerProgramMissing", { name: drop.name });
   return `${providerLabel(provider)} did not get the MCP server "${drop.name}". ${drop.detail}`;

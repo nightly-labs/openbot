@@ -197,6 +197,7 @@ export interface AcpFlavor {
   enableMcpServers?(cwd: string, names: readonly string[]): void;
   mcpToolCallLimitMs?: number;
   mcpToolsFixedAtStart?: true;
+  checksMcpToolNames?: true;
   catalogAsMcpTools?: true;
   toolCallRunsHiddenMcpTools?: true;
   quietAnswerMarker?: true;
@@ -647,6 +648,7 @@ export const KIMI_ACP_FLAVOR: AcpFlavor = {
   authRequiredSignsOut: true,
   emptyAnswerFailure: noAnswerUnlessPlanOrCompaction,
   mcpToolsFixedAtStart: true,
+  checksMcpToolNames: true,
   turnStallMs: 12 * 60_000,
   staleSession: kimiStaleSession,
   unsentBackgroundTurns: true,
@@ -828,6 +830,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   kimi: {
     ...CUSTOM_ACP_FLAVOR,
     mcpToolsFixedAtStart: true,
+    checksMcpToolNames: true,
     staleSession: kimiStaleSession,
     unsentBackgroundTurns: true,
     unsentTaskTurns: KIMI_TASK_TURNS,
