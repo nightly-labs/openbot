@@ -9,7 +9,12 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
 import { McpGateway } from "../src/backend/agent/mcp-gateway";
-import { handleMcpServerTool, mcpServersFromGateway, searchSignIns } from "../src/backend/agent/mcp-tools";
+import {
+  handleMcpServerTool,
+  marketplaceAppStatus,
+  mcpServersFromGateway,
+  searchSignIns,
+} from "../src/backend/agent/mcp-tools";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { McpOAuth, type McpOAuthRecord, mcpOAuthRecordSchema } from "../src/backend/mcp-oauth-provider";
 import { testMcpServer } from "../src/backend/mcp-probe";
@@ -57,6 +62,7 @@ interface TestConnectionCase {
   signInError: string | null;
   agentTest: { status: unknown; error: unknown; lastSignInError: unknown; toolCount: unknown; signInCards: number };
   search: { statuses: unknown[]; signInCards: number };
+  appStatus: unknown;
   pagesOpened: number;
   registrations: number;
   failures: string[];
@@ -387,6 +393,8 @@ async function runTestConnection(
     const found = await runCauseEffect(
       searchSignIns(tools, [config], (row) => Effect.sync(() => void searchCards.push(row.id))),
     );
+    const app = await runCauseEffect(marketplaceAppStatus(tools, { config, setupSteps: [] }, () => Effect.void));
+    const appText = app.contentItems[0]?.type === "inputText" ? app.contentItems[0].text : "{}";
     return {
       name,
       tests,
@@ -399,6 +407,7 @@ async function runTestConnection(
         signInCards: agentCards.length,
       },
       search: { statuses: found.map((entry) => entry.status), signInCards: searchCards.length },
+      appStatus: z.object({ status: z.unknown() }).parse(JSON.parse(appText)).status,
       pagesOpened: server.pageClientIds.length,
       registrations: server.registrations,
       failures: [],
@@ -626,6 +635,9 @@ async function main(): Promise<void> {
     );
     check(failed, failed.agentTest.toolCount === 1, `test_mcp_server listed ${failed.agentTest.toolCount} tools`);
     check(failed, failed.agentTest.signInCards === 1, `test_mcp_server posted ${failed.agentTest.signInCards} cards`);
+    check(failed, failed.search.statuses.join() === "needs_sign_in", `the tool search said ${failed.search.statuses}`);
+    check(failed, failed.search.signInCards === 1, `the tool search posted ${failed.search.signInCards} cards`);
+    check(failed, failed.appStatus === "needs_sign_in", `the Marketplace app status said ${failed.appStatus}`);
     report.cases.push(failed);
 
     const fresh = await runTestConnection("test-connection-public-tools-no-sign-in", true, false, {
@@ -634,6 +646,8 @@ async function main(): Promise<void> {
     check(fresh, fresh.agentTest.status === "ready", `test_mcp_server said ${fresh.agentTest.status}`);
     check(fresh, fresh.agentTest.lastSignInError === undefined, "test_mcp_server gave a last sign-in error");
     check(fresh, fresh.agentTest.signInCards === 1, `test_mcp_server posted ${fresh.agentTest.signInCards} cards`);
+    check(fresh, fresh.search.statuses.length === 0, `the tool search said ${fresh.search.statuses}`);
+    check(fresh, fresh.appStatus === "ready", `the Marketplace app status said ${fresh.appStatus}`);
     report.cases.push(fresh);
   } catch (error) {
     report.failures.push(error instanceof Error ? error.message : String(error));
