@@ -90,6 +90,9 @@ const answer = (message) => {
       };
       return send();
     }
+    case "thread/backgroundTerminals/clean":
+      write({ id: message.id, result: {} });
+      return log({ answered: message.method, threadId: params.threadId });
     case "thread/turns/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
     case "turn/start": {
       if (!loaded.has(params.threadId))
@@ -158,6 +161,7 @@ interface Report {
     olderNext: ResumedTurn;
     newerReleasedAfterOlderTurn: boolean;
   };
+  closeTask?: { thread: string; cleanedTaskThread: boolean; cleanedMainThread: boolean; closed: boolean };
   delete?: { thread: string; archivedBeforeReturn: boolean; workspaceRemoved: boolean };
   errors?: { agentId: string; code: string; message: string }[];
   error?: string;
@@ -369,6 +373,27 @@ try {
     newerReleasedAfterOlderTurn: true,
   };
 
+  const tasker = await createAgent(app, "Task");
+  const task = await runCauseEffect(
+    app.agents.startTask({ agentId: tasker.agentId, text: "Start a background command." }),
+  );
+  const taskThread = await waitFor("the task turn to end", () => {
+    const session = app.database.activeProviderSession(task.threadId, "codex")?.externalSessionId;
+    const ended = protocol().some((line) => line.sent === "turn/completed" && line.threadId === session);
+    const settled = app.agents.listTasks(tasker.agentId).tasks.find((entry) => entry.id === task.id)?.state;
+    return session && ended && settled !== "running" && settled !== "queued" ? session : null;
+  });
+  const closeFrom = protocol().length;
+  await runCauseEffect(app.agents.closeTask({ agentId: tasker.agentId, taskId: task.id }));
+  report.closeTask = {
+    thread: taskThread,
+    cleanedTaskThread: protocol()
+      .slice(closeFrom)
+      .some((line) => line.answered === "thread/backgroundTerminals/clean" && line.threadId === taskThread),
+    cleanedMainThread: requested("thread/backgroundTerminals/clean", tasker.thread, closeFrom) >= 0,
+    closed: app.agents.listTasks(tasker.agentId).tasks.find((entry) => entry.id === task.id)?.closedAt !== null,
+  };
+
   const deleted = await createAgent(app, "Delete");
   const workspace = app.store.list().find((agent) => agent.id === deleted.agentId)?.workspacePath ?? "";
   const deleteFrom = protocol().length;
@@ -391,6 +416,9 @@ try {
     report.race.releasedAfterTurnEnd &&
     report.limit.newerKept &&
     resumedCleanly(report.limit.olderNext) &&
+    report.closeTask.cleanedTaskThread &&
+    !report.closeTask.cleanedMainThread &&
+    report.closeTask.closed &&
     report.delete.archivedBeforeReturn &&
     report.delete.workspaceRemoved &&
     errors.length === 0;
