@@ -220,8 +220,8 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
 
   const channelWork = createMemo(() => {
     const agentId = activeAgent()?.id;
-    const turn = agentId ? channelTurns()[agentId] : undefined;
-    const channel = turn && channels.state.channels.find((candidate) => candidate.id === turn.channelId);
+    const turns = agentId ? (channelTurns()[agentId] ?? []) : [];
+    const channel = channels.state.channels.find((candidate) => turns.some((turn) => turn.channelId === candidate.id));
     return channel ? { channelId: channel.id, channelName: channel.title.trim() || channel.name } : null;
   });
 

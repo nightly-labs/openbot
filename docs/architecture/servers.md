@@ -996,6 +996,17 @@ snapshot. The iPhone Live Activity shows "Step N of M" while one agent works. Th
 push and the app's own update read the same value, so the two agree. A host without the capability
 never sends it, so the phone shows no step.
 
+### Channel turns
+
+`agent-channel-turns-v1` (protocol 10) tells a client that an agent works on a channel task (see
+`team-protocol/agent-channel-turns-v1.ts`). It adds `channelTurns` beside the frozen keys of the
+`snapshot` of the `runtime-snapshot` event: one entry for each running channel turn, with `botId`,
+`channelId`, `threadId` and `turnId`. The backend sends a new runtime snapshot when a channel turn
+starts or ends. The host adds the field only for a connection that advertises the capability, and
+filters it by agent as the rest of the snapshot, as it does for the `channel-task` queue hold. A client
+shows "Working in" with the first channel of the agent that is in its own channel list. A host without
+the capability never sends it.
+
 ### Queue window
 
 `queue-window-v1` keeps the queue snapshot of a long-lived agent inside one WebRTC frame. The

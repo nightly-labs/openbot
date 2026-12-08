@@ -747,6 +747,12 @@ try {
   const runtimeSnapshot = hostAgents.getRuntimeSnapshot.bind(hostAgents);
   const sourceBackgroundWork = { agentId: source.id, taskId: null, since: 1_700_000_000_000 };
   const sourcePlanStep = { agentId: source.id, turnId: "turn-source", current: 2, total: 4 };
+  const sourceSecondChannelTurn = {
+    agentId: source.id,
+    channelId: "channel-source-second",
+    threadId: "thread-source-second-channel",
+    turnId: "turn-source-second-channel",
+  };
   const sourceChannelTurn = {
     agentId: source.id,
     channelId: "channel-source",
@@ -764,6 +770,7 @@ try {
     planSteps: [sourcePlanStep, { agentId: duplicate.copyId, turnId: "turn-copy", current: 1, total: 3 }],
     channelTurns: [
       sourceChannelTurn,
+      sourceSecondChannelTurn,
       {
         agentId: duplicate.copyId,
         channelId: "channel-copy",
@@ -964,7 +971,11 @@ try {
         decoded.kind === "known" && decoded.event.type === "runtime-snapshot",
         `The v10 snapshot did not decode: ${JSON.stringify(wire)}.`,
       );
-      assert.deepEqual(decoded.event.snapshot.channelTurns, [sourceChannelTurn], "Not the visible agent only.");
+      assert.deepEqual(
+        decoded.event.snapshot.channelTurns,
+        [sourceChannelTurn, sourceSecondChannelTurn],
+        "Not every channel turn of the visible agent only.",
+      );
       const without = await currentRuntimeSnapshot(
         capabilities.filter((capability) => capability !== AGENT_CHANNEL_TURNS_CAPABILITY),
       );
