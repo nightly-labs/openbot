@@ -98,6 +98,7 @@ export function ServerLibrary(props: ServerLibraryProps) {
     return current ? canManageStorage(current) : false;
   };
   const macWindowControls = () => platform.appInfo()?.platform === "darwin";
+  const filesFromServer = () => props.opensFiles === false || props.server?.kind === "remote";
 
   function saveCollapsedRows(keys: readonly string[]): void {
     saveLibraryCollapsedRows(
@@ -181,6 +182,7 @@ export function ServerLibrary(props: ServerLibraryProps) {
             viewing={shown}
             agents={agents() ?? []}
             opensFiles={props.opensFiles !== false}
+            fromServer={filesFromServer()}
             remoteContent={remoteChatContent.enabled(props.serverId)}
             onAction={act}
             onOpenUrl={props.onOpenUrl}
@@ -196,6 +198,7 @@ function LibraryViewer(props: {
   viewing: Viewing;
   agents: AgentProfile[];
   opensFiles: boolean;
+  fromServer: boolean;
   remoteContent: boolean;
   onAction: (file: StoredFileRow, action: StoredFileAction) => Promise<void>;
   onOpenUrl: (url: string) => void;
@@ -208,7 +211,11 @@ function LibraryViewer(props: {
   document.addEventListener("keydown", onKeyDown);
   onCleanup(() => document.removeEventListener("keydown", onKeyDown));
   const file = () => props.viewing.file;
-  const reveal = () => void props.onAction(file(), "reveal");
+  const act = (action: StoredFileAction) => {
+    const request = props.onAction(file(), action);
+    return props.fromServer ? request : undefined;
+  };
+  const reveal = () => act("reveal");
   const onReveal = () => (props.opensFiles ? reveal : undefined);
   return (
     <section
@@ -229,8 +236,8 @@ function LibraryViewer(props: {
           onOpenLink={props.onOpenUrl}
           onOpenSharedFile={() => undefined}
           allowExternalOpen={props.opensFiles}
-          onOpenExternally={() => void props.onAction(file(), "open")}
-          onDownload={() => void props.onAction(file(), "download")}
+          onOpenExternally={() => act("open")}
+          onDownload={() => act("download")}
           onReveal={onReveal()}
           onClose={props.onClose}
         />

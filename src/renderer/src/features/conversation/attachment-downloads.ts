@@ -33,7 +33,10 @@ export function createAttachmentDownloads<Target>(options: {
   calls: () => AttachmentDownloadCalls;
   target: () => Target;
   onError: (error: unknown, target: Target) => void;
-}): { downloads: AttachmentDownloads; open(attachment: AttachmentSummary, action: FileAction): void } {
+}): {
+  downloads: AttachmentDownloads;
+  open(attachment: AttachmentSummary, action: FileAction, onError?: (error: unknown) => void): Promise<void>;
+} {
   const [tracked, setTracked] = createStore<Record<string, TrackedDownload>>({});
   const initial = options.calls();
   const unsubscribe = initial.subscribe?.((progress) => {
@@ -47,13 +50,13 @@ export function createAttachmentDownloads<Target>(options: {
   });
   onCleanup(() => unsubscribe?.());
 
-  function open(attachment: AttachmentSummary, action: FileAction): void {
+  function open(attachment: AttachmentSummary, action: FileAction, onError?: (error: unknown) => void): Promise<void> {
     const serverId = options.serverId();
     const calls = options.calls();
     const target = options.target();
     const key = downloadKey(serverId, attachment.id);
     const running = tracked[key];
-    if (running?.state.phase === "downloading" && running.action === action) return;
+    if (running?.state.phase === "downloading" && running.action === action) return Promise.resolve();
     const shows =
       serverId !== LOCAL_SERVER_ID && calls.subscribe !== undefined && running?.state.phase !== "downloading";
     if (shows) {
@@ -61,7 +64,7 @@ export function createAttachmentDownloads<Target>(options: {
         draft[key] = { action, state: { phase: "downloading", received: 0, total: attachment.size } };
       });
     }
-    calls.open({ attachmentId: attachment.id, action, ...(shows ? { size: attachment.size } : {}) }).then(
+    return calls.open({ attachmentId: attachment.id, action, ...(shows ? { size: attachment.size } : {}) }).then(
       () => {
         if (!shows) return;
         setTracked((draft) => {
@@ -79,7 +82,8 @@ export function createAttachmentDownloads<Target>(options: {
             if (entry) entry.state = { phase: "failed" };
             else draft[key] = { action, state: { phase: "failed" } };
           });
-        options.onError(error, target);
+        if (onError) onError(error);
+        else options.onError(error, target);
       },
     );
   }

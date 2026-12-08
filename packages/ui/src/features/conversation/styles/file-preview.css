@@ -42,6 +42,16 @@
   white-space: nowrap;
 }
 
+.file-preview-header > .browser-toolbar-button[aria-busy="true"] {
+  opacity: 1;
+  color: var(--openbot-text-primary);
+}
+
+.file-preview-header > .browser-toolbar-button[aria-busy="true"] > .ui-spinner {
+  width: var(--openbot-icon-sm);
+  height: var(--openbot-icon-sm);
+}
+
 .file-preview-copy svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);

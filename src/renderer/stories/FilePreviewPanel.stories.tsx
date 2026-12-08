@@ -167,3 +167,15 @@ export const Folder: Story = {
     onBack: fn(),
   },
 };
+
+const serverTransfer = () => new Promise<void>(() => undefined);
+
+export const FileFromServer: Story = {
+  name: "File from a joined server",
+  args: {
+    preview: IMAGE_PREVIEW,
+    onOpenExternally: serverTransfer,
+    onDownload: serverTransfer,
+    onReveal: serverTransfer,
+  },
+};

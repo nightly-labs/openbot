@@ -44,6 +44,9 @@ const HIGHLIGHT_LIMIT = 200_000;
 const HIGHLIGHT_LINE_LIMIT = 5_000;
 const BLOB_PREVIEW_KINDS = new Set<FilePreview["previewKind"]>(["image", "pdf", "audio", "video"]);
 
+type FileToolbarAction = "open" | "download" | "reveal";
+type FileToolbarHandler = () => void | Promise<void>;
+
 interface FilePreviewPanelProps {
   readWidth: () => number;
   onResizeEnd: (width: number) => void;
@@ -73,10 +76,10 @@ interface FilePreviewPanelProps {
   quoteShortcut?: QuoteShortcutModifier | undefined;
   macWindowControls?: boolean | undefined;
   remoteContent?: boolean | undefined;
-  onOpenExternally: () => void;
+  onOpenExternally: FileToolbarHandler;
   allowExternalOpen?: boolean;
-  onDownload?: () => void;
-  onReveal?: (() => void) | undefined;
+  onDownload?: FileToolbarHandler;
+  onReveal?: FileToolbarHandler | undefined;
   onClose: () => void;
 }
 
@@ -87,6 +90,19 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
   const [revealed, setRevealed] = createSignal(false);
   const [rawSource, setRawSource] = createSignal(false);
   const [wrapLines, setWrapLines] = createSignal(untrack(() => props.readWrapLines()));
+  const [busyAction, setBusyAction] = createSignal<FileToolbarAction | null>(null);
+  let toolbarRun = 0;
+  const busy = (action: FileToolbarAction) => busyAction() === action;
+  const runToolbarAction = (action: FileToolbarAction, handler: FileToolbarHandler) => {
+    const pending = handler();
+    if (!(pending instanceof Promise)) return;
+    const run = ++toolbarRun;
+    setBusyAction(action);
+    const settle = () => {
+      if (run === toolbarRun) setBusyAction(null);
+    };
+    void pending.then(settle, settle);
+  };
   let currentPreviewUrl: string | null = null;
   let revealFrame: number | undefined;
   const file = () => (props.directory ? null : props.preview);
@@ -156,6 +172,8 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
   const shownFile = createMemo(() => props.fileKey ?? file());
   createEffect(shownFile, () => {
     setRawSource(false);
+    toolbarRun += 1;
+    setBusyAction(null);
   });
   createEffect(
     () => ({ preview: file(), sourceUrl: props.sourceUrl, pageUrl: props.pageUrl }),
@@ -298,20 +316,32 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
           )}
         </Show>
         <Show when={file() && props.allowExternalOpen !== false}>
-          <HeaderButton label={t("preview.panel.openExternally")} onClick={props.onOpenExternally}>
+          <HeaderButton
+            label={t("preview.panel.openExternally")}
+            busy={busy("open")}
+            onClick={() => runToolbarAction("open", props.onOpenExternally)}
+          >
             <ExternalLink class="browser-toolbar-icon" />
           </HeaderButton>
         </Show>
         <Show when={file() && props.onDownload}>
           {(download) => (
-            <HeaderButton label={t("preview.panel.download")} onClick={() => download()()}>
+            <HeaderButton
+              label={t("preview.panel.download")}
+              busy={busy("download")}
+              onClick={() => runToolbarAction("download", download())}
+            >
               <Download class="browser-toolbar-icon" />
             </HeaderButton>
           )}
         </Show>
         <Show when={file() && props.onReveal}>
           {(reveal) => (
-            <HeaderButton label={t("preview.panel.reveal")} onClick={() => reveal()()}>
+            <HeaderButton
+              label={t("preview.panel.reveal")}
+              busy={busy("reveal")}
+              onClick={() => runToolbarAction("reveal", reveal())}
+            >
               <FolderOpen class="browser-toolbar-icon" />
             </HeaderButton>
           )}
@@ -454,6 +484,7 @@ function HeaderButton(props: {
   label: string;
   class?: string;
   pressed?: boolean;
+  busy?: boolean;
   onClick: () => void;
   "data-cuelume-tap"?: string;
   children: JSX.Element;
@@ -468,10 +499,11 @@ function HeaderButton(props: {
         class={["browser-toolbar-button", props.class]}
         aria-label={props.label}
         aria-pressed={pressed()}
+        loading={props.busy}
         data-cuelume-tap={props["data-cuelume-tap"]}
         onClick={() => props.onClick()}
       >
-        {props.children}
+        <Show when={!props.busy}>{props.children}</Show>
       </LabelTooltipTrigger>
     </LabelTooltip>
   );
