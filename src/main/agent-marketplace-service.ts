@@ -61,14 +61,6 @@ interface AgentMarketplaceAgents {
     avatarSeed: string;
     avatarHue: MarketplaceAgentDetail["avatarHue"];
   }): Effect.Effect<AgentSummary, AgentLifecycleFailed>;
-  updateAgent(input: {
-    agentId: string;
-    name: string;
-    title: string;
-    description: string;
-    avatarSeed: string;
-    avatarHue: MarketplaceAgentDetail["avatarHue"];
-  }): Effect.Effect<AgentSummary, AgentLifecycleFailed>;
   setAvatar(agentId: string, image: AvatarImageInput | null): Effect.Effect<AgentSummary, AgentLifecycleFailed>;
   createRoutine(
     input: {
@@ -225,7 +217,7 @@ export class AgentMarketplaceService {
       if (existing?.marketplaceSource?.versionId === detail.versionId) return { agent: existing };
 
       let avatar: AvatarImageInput | null = null;
-      if (detail.avatarUrl) {
+      if (!existing && detail.avatarUrl) {
         const avatarUrl = detail.avatarUrl;
         const bytes = yield* this.auth.downloadAuthorized(avatarUrl).pipe(toAgentMarketplaceFailure);
         const mimeType = imageMimeType(bytes);
@@ -293,19 +285,7 @@ export class AgentMarketplaceService {
               createdRoutineIds.push(created.id);
               nextRoutineIds.push(created.id);
             }
-            if (existing) {
-              agent = yield* this.agents
-                .updateAgent({
-                  agentId: agent.id,
-                  name: detail.name,
-                  title: detail.title,
-                  description: detail.description,
-                  avatarSeed: detail.avatarSeed,
-                  avatarHue: detail.avatarHue,
-                })
-                .pipe(toAgentMarketplaceFailure);
-            }
-            agent = yield* this.agents.setAvatar(agent.id, avatar).pipe(toAgentMarketplaceFailure);
+            if (!existing) agent = yield* this.agents.setAvatar(agent.id, avatar).pipe(toAgentMarketplaceFailure);
             const nextSkillIds = new Set(detail.skills.map((skill) => skill.skillId));
             for (const skillId of existing?.marketplaceSource?.skillIds ?? []) {
               if (!nextSkillIds.has(skillId) && !modified.has(skillId))
