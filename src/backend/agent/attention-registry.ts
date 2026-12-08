@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { CreditMediaGenerationKind } from "@openbot/contracts/credit-media";
 import type { FeedbackPhone } from "@openbot/contracts/feedback";
+import type { UiBlockHealthRequest } from "@openbot/contracts/health";
 import type {
   AgentApproval,
   AgentApprovalKind,
@@ -126,6 +127,8 @@ import {
   dynamicPromptResult,
   editedPreviewQuestions,
   expiredPromptResult,
+  healthAnswered,
+  healthPromptResult,
   lateAnswerText,
   locationPromptResult,
   MCP_TOOL_CONSENT_ALLOW_ONCE,
@@ -197,6 +200,7 @@ function plainBlock(
     !block.vault &&
     !block.apiKey &&
     !block.location &&
+    !block.health &&
     auto === undefined &&
     !questions.some((question) => question.isSecret)
   );
@@ -218,6 +222,7 @@ export interface SurfacedUiBlock {
   apiKey?: { name: string; vault?: boolean };
   vault?: { kind: UiVaultRequestKind };
   location?: true;
+  health?: UiBlockHealthRequest;
 }
 
 export interface PromptResponder {
@@ -1100,21 +1105,23 @@ export class AttentionRegistry {
           ? vaultPromptResult(pending.uiBlock.blockId, savedItem?.item ?? null)
           : pending.uiBlock?.location
             ? locationPromptResult(pending.uiBlock.blockId, uiBlockResponse)
-            : pending.uiBlock
-              ? uiBlockPromptResult(
-                  uiBlockResponse
-                    ? { status: "answered", blockId: pending.uiBlock.blockId, response: uiBlockResponse, preview }
-                    : { status: "skipped", blockId: pending.uiBlock.blockId },
-                )
-              : pending.responseKind === "dynamic-tool"
-                ? dynamicPromptResult(pending.questions, answers)
-                : pending.responseKind === "mcp-elicitation"
-                  ? mcpElicitationResult(pending.params, answers)
-                  : {
-                      answers: Object.fromEntries(
-                        Object.entries(answers).map(([id, values]) => [id, { answers: values }]),
-                      ),
-                    };
+            : pending.uiBlock?.health
+              ? healthPromptResult(pending.uiBlock.blockId, pending.uiBlock.health, uiBlockResponse)
+              : pending.uiBlock
+                ? uiBlockPromptResult(
+                    uiBlockResponse
+                      ? { status: "answered", blockId: pending.uiBlock.blockId, response: uiBlockResponse, preview }
+                      : { status: "skipped", blockId: pending.uiBlock.blockId },
+                  )
+                : pending.responseKind === "dynamic-tool"
+                  ? dynamicPromptResult(pending.questions, answers)
+                  : pending.responseKind === "mcp-elicitation"
+                    ? mcpElicitationResult(pending.params, answers)
+                    : {
+                        answers: Object.fromEntries(
+                          Object.entries(answers).map(([id, values]) => [id, { answers: values }]),
+                        ),
+                      };
       if (!pending.detached) pending.client.respond(pending.id, result);
       this.#prompts.delete(input.requestId);
       clearTimeout(pending.autoAnswer?.timer);
@@ -1136,6 +1143,10 @@ export class AttentionRegistry {
             }).slice(0, UI_BLOCK_LIMITS.outcome);
           else if (pending.uiBlock.location && uiBlockResponse)
             state.outcome = sourceText("status.agent.location.shared").slice(0, UI_BLOCK_LIMITS.outcome);
+          else if (pending.uiBlock.health && healthAnswered(pending.uiBlock.health, uiBlockResponse))
+            state.outcome = sourceText(
+              pending.uiBlock.health.action === "read" ? "status.agent.health.shared" : "status.agent.health.saved",
+            ).slice(0, UI_BLOCK_LIMITS.outcome);
           else if (saved && saved.created !== null)
             state.outcome = sourceText(saved.created ? "status.agent.vaultAdded" : "status.agent.vaultUpdated", {
               name: saved.key.name,
@@ -2518,6 +2529,7 @@ export class AttentionRegistry {
       ...(block.vault ? { vault: { kind: block.vault.kind } } : {}),
       ...(block.apiKey?.vault ? { apiKey: true } : {}),
       ...(block.location ? { location: true } : {}),
+      ...(block.health ? { health: block.health } : {}),
     });
     if (!threadId || !turnId || !agentId || !publicThreadId || !uiBlock || !validPromptQuestions(questions)) {
       client.respond(request.id, {
