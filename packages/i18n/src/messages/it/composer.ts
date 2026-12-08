@@ -121,7 +121,7 @@ export const messages = {
   "composer.voice.microphoneStopped":
     "Il microfono si è fermato. Quello che hai detto fino a quel momento è nel messaggio.",
   "composer.voice.languageNotice":
-    "La dettatura conosce 25 lingue europee, come l’inglese. Le altre lingue richiedono un modello più grande ({size}) e il testo appare dopo lo stop.",
+    "La dettatura riconosce da sola la lingua, tra 25 lingue europee come l’inglese. Per un’altra lingua, o se le tue parole escono nella lingua sbagliata, usa un modello più grande ({size}). Il testo appare poi dopo lo stop.",
   "composer.voice.languageNotice.action": "Parlo un’altra lingua",
   "composer.send.saveQueued": "Salva messaggio in coda",
   "composer.send.voice": "Invia messaggio vocale",
