@@ -132,6 +132,7 @@ export class AgentTasks implements TaskLanes {
   readonly #turnEndWaiters = new Map<string, Set<Deferred.Deferred<void>>>();
   readonly #pendingReports = new Map<string, number>();
   readonly #replacedBefore = new Map<string, number>();
+  readonly #reportOrders = new Map<string, Map<string, number>>();
   #reportCount = 0;
   readonly #branches = Semaphore.makeUnsafe(1);
   readonly #starts = Semaphore.makeUnsafe(1);
@@ -430,6 +431,7 @@ export class AgentTasks implements TaskLanes {
     this.#userStops.delete(task.taskId);
     this.#turnEndWaiters.delete(task.taskId);
     this.#replacedBefore.delete(task.taskId);
+    this.#reportOrders.delete(task.taskId);
     this.#store.delete(task.taskId);
     this.changed(task.agentId);
   }
@@ -948,14 +950,25 @@ export class AgentTasks implements TaskLanes {
       );
     if (!receipt) return;
     const queued = new Set(receipt.deliveries.map(({ id }) => id));
+    const orders = this.#queuedReportOrders(task);
+    for (const deliveryId of queued) orders.set(deliveryId, order);
     if ((this.#replacedBefore.get(task.taskId) ?? 0) > order) {
       yield* this.#dropReports(task, (deliveryId) => queued.has(deliveryId));
       return;
     }
     if (event.origin !== "unknown" || event.status !== "completed" || !answer?.trim()) return;
     this.#replacedBefore.set(task.taskId, order);
-    yield* this.#dropReports(task, (deliveryId) => !queued.has(deliveryId));
+    yield* this.#dropReports(task, (deliveryId) => (orders.get(deliveryId) ?? 0) < order);
   });
+
+  #queuedReportOrders(task: AgentThreadRecord): Map<string, number> {
+    const queued = new Set(this.#mailbox.queuedDeliveryIds(task.agentId));
+    const orders = new Map(
+      [...(this.#reportOrders.get(task.taskId) ?? [])].filter(([deliveryId]) => queued.has(deliveryId)),
+    );
+    this.#reportOrders.set(task.taskId, orders);
+    return orders;
+  }
 
   #dropReports(task: AgentThreadRecord, drops: (deliveryId: string) => boolean): Effect.Effect<void> {
     const reports = this.#mailbox.queuedDeliveryIds(task.agentId).filter((deliveryId) => {
