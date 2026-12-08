@@ -505,6 +505,11 @@ export const messages = {
   "mobile.chat.exchange.updateFrom": "עדכון מאת",
   "mobile.chat.exchange.messaged": "נשלחה הודעה אל",
   "mobile.chat.exchange.messageFrom": "הודעה מאת",
+  "mobile.chat.activityGroup.runs": { one: "הרצת שגרה אחת", two: "שתי הרצות שגרה", other: "{count} הרצות שגרה" },
+  "mobile.chat.activityGroup.messages": { one: "הודעה אחת", two: "שתי הודעות", other: "{count} הודעות" },
+  "mobile.chat.activityGroup.group": "{items} עם",
+  "mobile.chat.activityGroup.show": "הצגת {items} עם {agents}",
+  "mobile.chat.activityGroup.hide": "הסתרת {items} עם {agents}",
   "mobile.chat.exchange.agentCount": { one: "סוכן אחד", two: "שני סוכנים", other: "{count} סוכנים" },
   "mobile.chat.exchange.group": { one: "הודעה אחת עם", two: "שתי הודעות עם", other: "{count} הודעות עם" },
   "mobile.chat.exchange.showMessages": {
