@@ -1,5 +1,30 @@
 [
   {
+    "version": "0.86.1",
+    "date": "2026-12-08",
+    "notices": ["Aktualisiere deinen verbundenen Server auf 0.86.1, um dort WhatsApp-Agenten zu verbinden."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Verbinde bis zu 5 WhatsApp-Agenten mit ihren API-Schlüsseln unter Marketplace › Apps › WhatsApp und wähle den OpenBot-Agenten, der jeden davon beantwortet."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Eine WhatsApp-Nummer als Gerät zu verknüpfen ist jetzt die veraltete Methode. Eine bereits verknüpfte Nummer funktioniert weiter."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein Agent kann den Status seiner Teammitglieder wieder prüfen, wenn eine Nachricht in der Warteschlange beschädigt ist."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.86.0",
     "date": "2026-12-07",
     "notices": ["Aktualisiere deinen verbundenen Server auf 0.86.0, um die neuen Serverfunktionen zu nutzen."],
