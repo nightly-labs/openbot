@@ -1,5 +1,34 @@
 [
   {
+    "version": "0.87.0",
+    "date": "2026-12-08",
+    "notices": ["将已加入的服务器更新到 0.87.0，即可使用新的服务器功能。"],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "从市场添加 Gmail、Google Drive、Docs、Sheets、Slides 和 Calendar。使用你的 Google 账号登录，无需设置 Google Cloud。",
+          "在侧边栏的卡片中打开 Your Year with OpenBot，查看你在某台服务器上这一年的简短回顾，并以图片或视频形式分享。",
+          "新话题现在会由助手的模型生成简短标题。"
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "助手会先自行尝试解决 CAPTCHA，然后才请你接管浏览器。",
+          "长文件名现在会从中间截断，这样你仍能看到文件类型。"
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "你发送给正在工作的 Claude 助手的消息，不会再让它停止当前任务。",
+          "助手的提问卡片不会再在 10 分钟后自动关闭。"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.86.1",
     "date": "2026-12-08",
     "notices": ["将已加入的服务器更新到 0.86.1，即可在该服务器上连接 WhatsApp 助手。"],

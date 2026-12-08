@@ -1,5 +1,34 @@
 [
   {
+    "version": "0.87.0",
+    "date": "2026-12-08",
+    "notices": ["Werk je aangesloten server bij naar 0.87.0 om de nieuwe serverfuncties te gebruiken."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Voeg Gmail, Google Drive, Docs, Sheets, Slides en Calendar toe vanuit de Marktplaats. Meld je aan met je Google-account; je hoeft Google Cloud niet in te stellen.",
+          "Open Your Year with OpenBot via de kaart in de zijbalk om een korte samenvatting van je jaar op een server te zien, en deel die als afbeelding of video.",
+          "Een nieuwe thread krijgt nu een korte titel van het model van de agent."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agents proberen nu zelf een CAPTCHA op te lossen voordat ze je vragen de browser over te nemen.",
+          "Lange bestandsnamen worden nu in het midden ingekort, zodat je het bestandstype nog steeds ziet."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Een bericht dat je naar een bezige Claude-agent stuurt, laat die agent zijn taak niet meer stoppen.",
+          "De vraagkaart van een agent sluit zichzelf niet meer na 10 minuten."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.86.1",
     "date": "2026-12-08",
     "notices": ["Werk je aangesloten server bij naar 0.86.1 om WhatsApp-agents daar te verbinden."],
