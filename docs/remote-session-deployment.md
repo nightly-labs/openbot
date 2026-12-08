@@ -297,7 +297,7 @@ stored home, so its clients go to the entry with it.
 
 ## Regional Signal machines
 
-Five Leaseweb VPS machines give hosts far from Helsinki a nearer Signal and TURN relay. Each is a
+Five Leaseweb VPS machines and one Hostinger VPS give hosts far from Helsinki a nearer Signal and TURN relay. Each is a
 home like `a` and `b`, but it never holds the entry while `a` or `b` answers.
 
 | Home | Machine | Address | Names | Place |
@@ -307,6 +307,7 @@ home like `a` and `b`, but it never holds the entry while `a` or `b` answers.
 | `sg` | `openbot-signal-sg` (Leaseweb VPS 12731038, `ap-southeast-1`, same reference) | `172.255.212.149` | `signal-sg`, `turn-sg` | Singapore |
 | `sfo` | `openbot-signal-us-2` (Leaseweb VPS 12737284, SFO-12) | `108.62.160.3` | `signal-sfo`, `turn-sfo` | San Jose |
 | `jp` | `openbot-signal-jp` (Leaseweb VPS 12737308, `ap-northeast-1`, Japan account) | `23.81.40.73` | `signal-jp`, `turn-jp` | Tokyo |
+| `br` | Hostinger VPS `srv2254010` (4 cores, 16 GB) | `189.12.113.37` | `signal-br`, `turn-br` | Campinas (São Paulo) |
 
 The AU plan has a 5 TB monthly traffic pack, and the US, SG, SFO and JP plans have 30 TB. Only the outgoing
 traffic counts against it: Leaseweb bills a VPS on its outgoing traffic only, and calculates the
@@ -317,6 +318,7 @@ traffic goes out too, so it counts. To see the traffic, use `leaseweb-pool.ts tr
 each VPS this month, from the Leaseweb metrics, and the part of its pack that out used; see
 [hosted servers](hosted-servers.md#leaseweb-references)), or add up `network_out_bytes` of
 `signal_capacity` (ANALYTICS.md) by `turn_host`. On 2026-11-18 the two gave the same numbers for AU.
+The traffic limit of the Hostinger BR plan is not recorded; read it in the Hostinger panel.
 
 Setup of each machine (Ubuntu 26.04):
 
