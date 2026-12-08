@@ -156,7 +156,7 @@ const answer = (message) => {
       const requestReply = request && { tool: "send_message", arguments: { recipientAgentIds: [request[1]], replyToMessageId: request[2], text: "Status: done\\nResult: The build passed.\\nEvidence: none", expectsReply: false } };
       const textOnly = task.includes("TEAMMATE-REQUEST-TEXT") || task.includes("TEAMMATE-REQUEST-FILLER");
       const filler = task.includes("FILLER") ? "(empty)" : null;
-      const turnCalls = named ? JSON.parse(named[1]) : task.includes("TEAMMATE-REQUEST-NOREPLY") ? [] : textOnly ? [requestReply] : requestReply ? [{ tool: "routine_no_update", arguments: {} }, requestReply, { tool: "routine_no_update", arguments: {} }] : task.includes("TEAMMATE-QUIET") ? [{ tool: "routine_no_update", arguments: {} }] : [];
+      const turnCalls = named ? JSON.parse(named[1]) : task.includes("TEAMMATE-REQUEST-NOREPLY") ? [] : task.includes("TEAMMATE-REQUEST-DECLINE") ? [{ tool: "routine_no_update", arguments: {} }] : textOnly ? [requestReply] : requestReply ? [requestReply, { tool: "routine_no_update", arguments: {} }] : task.includes("TEAMMATE-QUIET") ? [{ tool: "routine_no_update", arguments: {} }] : [];
       if (task.includes("NOTICE")) {
         const hex = (0xa000 + turns).toString(16);
         for (const [id, noteText] of [["msg_" + hex, ${JSON.stringify(NOTICE_TEXT)}], ["rs_" + hex, "Thinking about the check."]])
@@ -525,14 +525,12 @@ try {
   const requestEvent = await waitFor("the request's turn-completed", () =>
     events.find((event) => event.type === "turn-completed" && event.turnId === requestTurn.turnId),
   );
-  const [earlyResult, lateResult] = toolResults(requestTurn.turnId, "routine_no_update").map((entry) => entry.result);
+  const lateResult = toolResults(requestTurn.turnId, "routine_no_update")[0]?.result;
   const replyResult = toolResults(requestTurn.turnId, "send_message")[0]?.result;
   const requestAnswers = store.database.readTurnAssistantMessages(checker.id, requestTurn.turnId);
   pass(
     "A teammate's request ends quiet after its result went back to the teammate",
-    earlyResult?.success === false &&
-      earlyResult.contentItems.some((item) => item.text.includes("send_message first")) &&
-      replyResult?.success === true &&
+    replyResult?.success === true &&
       lateResult?.success === true &&
       lateResult.contentItems.some((item) => item.text.includes('"quiet"')) &&
       requestEvent.type === "turn-completed" &&
@@ -540,7 +538,7 @@ try {
       requestAnswers.length > 0 &&
       requestAnswers.every((message) => message.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE) &&
       latestTurnAnswer(requestAnswers, requestTurn.turnId) === undefined,
-    { earlyResult, replyResult, lateResult, requestEvent, requestAnswers },
+    { replyResult, lateResult, requestEvent, requestAnswers },
   );
   const requestMessageId = /Message ID: (\S+)/.exec(requestTurn.text ?? "")?.[1];
   const repliesToRelay = agents
@@ -636,6 +634,41 @@ try {
       !mailbox.hasOwnReplyFrom(unansweredDelivery.id) &&
       mailbox.hasSentResultFor(unansweredDelivery.id),
     { unanswered, sentResults, unansweredDelivery },
+  );
+
+  const declined = await requestTurnOf("Check the skipped build. TEAMMATE-REQUEST-DECLINE NO-FINAL");
+  const declinedMessageId = /Message ID: (\S+)/.exec(declined.turn.text ?? "")?.[1];
+  const declineNotes = await waitFor("the note for the declined request", () => {
+    const notes = agents
+      .listQueue(relay.id)
+      .deliveries.filter(
+        (delivery) =>
+          delivery.sender.kind === "agent" &&
+          delivery.sender.agentId === checker.id &&
+          delivery.replyToMessageId === declinedMessageId,
+      );
+    return notes.length > 0 && notes;
+  });
+  const declineTool = toolResults(declined.turn.turnId, "routine_no_update")[0]?.result;
+  pass(
+    "A teammate request that the agent skips with routine_no_update ends quiet and sends the no-reply note, not a failure",
+    declineTool?.success === true &&
+      declineTool.contentItems.some((item) => item.text.includes('"quiet"')) &&
+      declined.event.type === "turn-completed" &&
+      declined.event.quiet === true &&
+      latestTurnAnswer(declined.answers, declined.turn.turnId) === undefined &&
+      declineNotes.length === 1 &&
+      declineNotes[0]?.text.includes("ended its turn without a reply. Do not send this message again.") === true &&
+      !declineNotes[0]?.text.includes("Status: blocked") &&
+      mailbox.completedDeliveriesOfTurn(checker.id, declined.turn.turnId).length === 1,
+    { declined, declineTool, declineNotes },
+  );
+  pass(
+    "The teammate request prompt names routine_no_update for a request that the instructions say to skip",
+    declined.turn.text?.includes(
+      "Only when your instructions say to skip this request, call the routine_no_update tool",
+    ) === true,
+    declined.turn.text,
   );
 
   const healthRun = await settledRun(
