@@ -274,6 +274,7 @@ import {
   EMAIL_CAPABILITY,
   EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
+  EMAIL_MULTI_ACCOUNT_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
@@ -481,6 +482,7 @@ import type {
   TeamApiOptions,
   TeamApiSidebarLayout,
 } from "./team-api/dependencies";
+import { seesEveryMailbox, singleMailboxSync } from "./team-api/email-single-mailbox";
 import { HttpError } from "./team-api/http-error";
 import {
   hiddenAgentView,
@@ -2665,6 +2667,8 @@ export class TeamApiServer {
   }
 
   #eventFor(connection: EventClientState, event: AgentEvent, access?: () => EventAccess): AgentEvent {
+    if (event.type === "email-sync-changed" && !seesEveryMailbox(connection.capabilities))
+      return { ...event, accounts: singleMailboxSync(event.accounts, this.#options.email?.defaultAccountId() ?? null) };
     if (event.type === "usage-changed" && event.usage.limits.some((limit) => limit.accountId !== undefined))
       return {
         ...event,
@@ -3839,6 +3843,7 @@ export class TeamApiServer {
         if (capability === CRM_CAPABILITY) return this.#options.crm !== undefined;
         if (
           capability === EMAIL_CAPABILITY ||
+          capability === EMAIL_MULTI_ACCOUNT_CAPABILITY ||
           capability === EMAIL_SYNC_CAPABILITY ||
           capability === EMAIL_DRAFTS_CAPABILITY ||
           capability === EMAIL_ORDER_CAPABILITY ||

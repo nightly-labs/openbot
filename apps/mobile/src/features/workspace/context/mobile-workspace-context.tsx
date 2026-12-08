@@ -3584,6 +3584,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             servers={orderedServers}
             serversReady={serverDirectoryState === "ready"}
             agents={directoryAgents}
+            channelStore={channelStore}
           />
           <ShortcutsSync
             apiUrl={session.apiUrl}

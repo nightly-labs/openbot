@@ -377,6 +377,7 @@ import {
   EMAIL_CAPABILITY,
   EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
+  EMAIL_MULTI_ACCOUNT_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   EMAIL_ROUTES,
   EMAIL_SIGNATURE_CARD_ROUTES,
@@ -3379,6 +3380,59 @@ const emailService = createEmailService({
   },
   drafts: { read: () => Effect.succeed(null), discard: () => Effect.void },
 });
+const twoMailboxDirectory = join(root, "email-two-mailboxes");
+mkdirSync(twoMailboxDirectory, { recursive: true });
+const twoMailboxAccount = (id: string, address: string) => ({
+  id,
+  address,
+  name: id,
+  hue: 200,
+  username: address,
+  imap: { host: "imap.example.com", port: 993, security: "tls" },
+  smtp: { host: "smtp.example.com", port: 465, security: "tls" },
+  providerId: null,
+  savesSent: true,
+  aliases: [],
+  aliasesFound: true,
+  catchAll: false,
+  secret: Buffer.from("sealed").toString("base64"),
+});
+writeFileSync(
+  join(twoMailboxDirectory, "email-accounts.json"),
+  JSON.stringify({
+    version: 1,
+    accounts: [
+      twoMailboxAccount("e2e-personal", "personal@example.com"),
+      twoMailboxAccount("e2e-work", "work@example.com"),
+    ],
+  }),
+);
+writeFileSync(
+  join(twoMailboxDirectory, "email-preferences.json"),
+  JSON.stringify({ version: 1, enabled: true, defaultAccountId: "e2e-work" }),
+);
+const twoMailboxService = createEmailService({
+  directory: twoMailboxDirectory,
+  cipher: {
+    canPersist: () => true,
+    encrypt: emailCipher.encrypt,
+    decrypt: () => {
+      throw new Error("The e2e mailbox secret stays sealed.");
+    },
+  },
+  onChanged: () => {},
+  onTemplatesChanged: () => {},
+  onSyncChanged: () => {},
+  generateText: () => Effect.succeed(""),
+  drafts: { read: () => Effect.succeed(null), discard: () => Effect.void },
+});
+const hostEmail = { current: emailService };
+const hostEmailService: typeof emailService = {
+  ...emailService,
+  overview: (...input: Parameters<typeof emailService.overview>) => hostEmail.current.overview(...input),
+  templates: (...input: Parameters<typeof emailService.templates>) => hostEmail.current.templates(...input),
+  defaultAccountId: () => hostEmail.current.defaultAccountId(),
+};
 const claudeCompactWindow = claudeCompactWindowControl(
   createClaudeCompactWindowPreferenceStore(join(root, "claude-compact-window.json")),
   () => record("claudeCompactWindowChanged"),
@@ -3524,7 +3578,7 @@ try {
   emailService.start();
   server = new TeamApiServer({
     appVersion: APP_VERSION,
-    email: emailService,
+    email: hostEmailService,
     agentCount: () => hostAgentCount,
     onMemberUse: (memberId, client) => reportMemberUse(memberId, client),
     onClientMessage: (client) => reportClientMessage(client),
@@ -5246,11 +5300,13 @@ try {
         TEAM_PROTOCOL_V1_WEBSOCKET,
         `openbot-token.${bobToken}`,
       ]);
+      const heardAccountIds: unknown[] = [];
       const state = {
         declared: false,
         changed: 0,
         credits: 0,
         emailSync: 0,
+        emailSyncAccounts: heardAccountIds,
         email: 0,
         emailTemplates: 0,
         marked: false,
@@ -5261,7 +5317,12 @@ try {
         if (isDynamicRecord(value) && value.type === "chat-colors-changed") state.declared = true;
         if (isDynamicRecord(value) && value.type === "host-turn-limits-changed") state.changed++;
         if (isDynamicRecord(value) && value.type === "openbot-credits-changed") state.credits++;
-        if (isDynamicRecord(value) && value.type === "email-sync-changed") state.emailSync++;
+        if (isDynamicRecord(value) && value.type === "email-sync-changed") {
+          state.emailSync++;
+          state.emailSyncAccounts = Array.isArray(value.accounts)
+            ? value.accounts.map((status) => (isDynamicRecord(status) ? status.accountId : null))
+            : [];
+        }
         if (isDynamicRecord(value) && value.type === "email-changed") state.email++;
         if (isDynamicRecord(value) && value.type === "email-templates-changed") state.emailTemplates++;
         if (isDynamicRecord(value) && value.type === "library-folders-changed") state.marked = true;
@@ -5344,6 +5405,28 @@ try {
       syncListening.ready && syncOlder.ready && syncHeard && syncOlderMarked && syncOlder.state.emailSync === 0,
       JSON.stringify({ listening: syncListening.state, older: syncOlder.state }),
     );
+    await Effect.runPromise(twoMailboxService.overview());
+    hostEmail.current = twoMailboxService;
+    const syncEveryMailbox = await openTurnLimitsSocket([EMAIL_SYNC_CAPABILITY, EMAIL_MULTI_ACCOUNT_CAPABILITY]);
+    const syncOneMailbox = await openTurnLimitsSocket([EMAIL_SYNC_CAPABILITY]);
+    const mailboxStatus = (accountId: string) => ({ accountId, loaded: 1, total: 2, retryAt: null });
+    for (const listener of agentEventListeners)
+      listener({ type: "email-sync-changed", accounts: [mailboxStatus("e2e-personal"), mailboxStatus("e2e-work")] });
+    const everyMailboxHeard = await syncEveryMailbox.until(() => syncEveryMailbox.state.emailSync === 1);
+    const oneMailboxHeard = await syncOneMailbox.until(() => syncOneMailbox.state.emailSync === 1);
+    hostEmail.current = emailService;
+    syncEveryMailbox.socket.close();
+    syncOneMailbox.socket.close();
+    check(
+      "email sync progress of every mailbox reaches a socket that has email-multi-account-v1, and only the default mailbox reaches an older socket",
+      syncEveryMailbox.ready &&
+        syncOneMailbox.ready &&
+        everyMailboxHeard &&
+        oneMailboxHeard &&
+        isDeepStrictEqual(syncEveryMailbox.state.emailSyncAccounts, ["e2e-personal", "e2e-work"]) &&
+        isDeepStrictEqual(syncOneMailbox.state.emailSyncAccounts, ["e2e-work"]),
+      JSON.stringify({ every: syncEveryMailbox.state, one: syncOneMailbox.state }),
+    );
     await Effect.runPromise(emailService.setSettings({ enabled: true }));
     const templatesListening = await openTurnLimitsSocket([EMAIL_CAPABILITY, EMAIL_TEMPLATES_CAPABILITY]);
     const templatesOlder = await openTurnLimitsSocket([EMAIL_CAPABILITY]);
@@ -5417,8 +5500,8 @@ try {
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     check(
-      "the host advertises email-v1, email-sync-v1 and email-order-v1 to a protocol 10 peer only",
-      [EMAIL_CAPABILITY, EMAIL_SYNC_CAPABILITY, EMAIL_ORDER_CAPABILITY].every(
+      "the host advertises email-v1, email-multi-account-v1, email-sync-v1 and email-order-v1 to a protocol 10 peer only",
+      [EMAIL_CAPABILITY, EMAIL_MULTI_ACCOUNT_CAPABILITY, EMAIL_SYNC_CAPABILITY, EMAIL_ORDER_CAPABILITY].every(
         (capability) =>
           list(field(compatibility.body, "capabilities")).includes(capability) &&
           !list(field(older.body, "capabilities")).includes(capability),
@@ -5939,6 +6022,53 @@ try {
       Array.isArray(field(afterCreate.body, "sync")) &&
         list(field(afterCreate.body, "sync")).length === list(field(afterCreate.body, "accounts")).length,
       summary(afterCreate),
+    );
+    const workSignature = await Effect.runPromise(
+      twoMailboxService.saveSignature({ id: null, name: "E2E work", text: "Work" }),
+    );
+    const personalSignature = await Effect.runPromise(
+      twoMailboxService.saveSignature({ id: null, name: "E2E personal", text: "Personal" }),
+    );
+    if (workSignature.ok && personalSignature.ok) {
+      await Effect.runPromise(
+        twoMailboxService.setDefaultSignature({ accountId: "e2e-work", signatureId: workSignature.signature.id }),
+      );
+      await Effect.runPromise(
+        twoMailboxService.setDefaultSignature({
+          accountId: "e2e-personal",
+          signatureId: personalSignature.signature.id,
+        }),
+      );
+    }
+    const everyMailbox = {
+      capabilities: [EMAIL_CAPABILITY, EMAIL_TEMPLATES_CAPABILITY, EMAIL_MULTI_ACCOUNT_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    };
+    const oneMailbox = { capabilities: [EMAIL_CAPABILITY, EMAIL_TEMPLATES_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    hostEmail.current = twoMailboxService;
+    const [everyOverview, oneOverview, everyLibrary, oneLibrary] = await Promise.all([
+      call("POST", EMAIL_ROUTES.overview, { token: bobToken, json: {}, ...everyMailbox }),
+      call("POST", EMAIL_ROUTES.overview, { token: bobToken, json: {}, ...oneMailbox }),
+      call("POST", EMAIL_TEMPLATE_ROUTES.templates, { token: bobToken, json: {}, ...everyMailbox }),
+      call("POST", EMAIL_TEMPLATE_ROUTES.templates, { token: bobToken, json: {}, ...oneMailbox }),
+    ]).finally(() => {
+      hostEmail.current = emailService;
+    });
+    const accountIds = (reply: Reply, ...path: string[]) =>
+      list(field(reply.body, ...path)).map((entry) => field(entry, path.at(-1) === "accounts" ? "id" : "accountId"));
+    check(
+      "a client with email-multi-account-v1 sees every mailbox and the default one, and an older client sees only the default mailbox and its signature",
+      everyOverview.status === 200 &&
+        oneOverview.status === 200 &&
+        isDeepStrictEqual(accountIds(everyOverview, "accounts"), ["e2e-personal", "e2e-work"]) &&
+        field(everyOverview.body, "defaultAccountId") === "e2e-work" &&
+        isDeepStrictEqual(accountIds(everyOverview, "sync"), ["e2e-personal", "e2e-work"]) &&
+        isDeepStrictEqual(accountIds(oneOverview, "accounts"), ["e2e-work"]) &&
+        field(oneOverview.body, "defaultAccountId") === undefined &&
+        isDeepStrictEqual(accountIds(oneOverview, "sync"), ["e2e-work"]) &&
+        isDeepStrictEqual([...accountIds(everyLibrary, "defaults")].sort(), ["e2e-personal", "e2e-work"]) &&
+        isDeepStrictEqual(accountIds(oneLibrary, "defaults"), ["e2e-work"]),
+      [summary(everyOverview), summary(oneOverview), summary(everyLibrary), summary(oneLibrary)],
     );
     const memberEnhance = await call("POST", EMAIL_ROUTES.enhance, {
       token: bobToken,
@@ -21893,6 +22023,7 @@ try {
   if (channelService) await Effect.runPromise(channelService.stop());
   if (server) await Effect.runPromise(server.stop());
   await emailService.dispose();
+  await twoMailboxService.dispose();
   database.close();
   rmSync(root, { recursive: true, force: true });
 }
