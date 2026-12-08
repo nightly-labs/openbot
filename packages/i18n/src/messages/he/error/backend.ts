@@ -72,6 +72,8 @@ export const messages = {
   "error.backend.channelLeadModelUnavailable": "המודל של מוביל הערוץ אינו זמין.",
   "error.backend.contextCompactionIneffective":
     "הדחיסה אינה מקטינה את הצ'אט הזה: אחרי שתי דחיסות הוא עדיין תופס {percent}% מחלון ההקשר של המודל, ולכן OpenBot מפסיק לדחוס אותו. כלים והנחיות תופסים את רוב החלון. יש לכבות את שרתי ה-MCP או את השליטה במחשב שהסוכן הזה לא צריך, או לבחור מודל עם חלון גדול יותר. אחר כך יש להתחיל צ'אט חדש.",
+  "error.backend.contextCompactionIneffectiveSize":
+    "הדחיסה אינה מקטינה את הצ'אט הזה: אחרי שתי דחיסות הוא עדיין תופס {used} טוקנים, ו-OpenBot דוחס ב-{size} טוקנים. לכן OpenBot מפסיק לדחוס אותו. בספקים, יש להגדיל את ״כיווץ צ׳אטים ב־״, או לכבות את שרתי ה-MCP שהסוכן הזה לא צריך.",
   "error.backend.contextCompactionStopped":
     "שתי דחיסות של הצ'אט הזה נכשלו ברצף, ולכן OpenBot מפסיק לדחוס אותו אוטומטית. כל ניסיון שולח את כל הצ'אט למודל וצורך ממגבלת התוכנית שלך. יש לבחור Compact now כדי לנסות שוב, או להתחיל צ'אט חדש.",
   "error.backend.contextCompactionRetrying":

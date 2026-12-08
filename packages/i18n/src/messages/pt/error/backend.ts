@@ -83,6 +83,8 @@ export const messages = {
   "error.backend.channelLeadModelUnavailable": "O modelo do líder do canal está indisponível.",
   "error.backend.contextCompactionIneffective":
     "A compactação não reduz este chat: após duas compactações, ele ainda usa {percent}% da janela de contexto do modelo, por isso o OpenBot para de compactá-lo. Ferramentas e instruções usam a maior parte da janela. Desative os servidores MCP ou o uso do computador de que este agente não precisa, ou escolha um modelo com uma janela maior. Depois, inicie um novo chat.",
+  "error.backend.contextCompactionIneffectiveSize":
+    "A compactação não reduz este chat: após duas compactações, ele ainda usa {used} tokens, e o OpenBot compacta em {size} tokens. Por isso, o OpenBot para de compactá-lo. Em Provedores, aumente “Compactar chats em” ou desative os servidores MCP de que este agente não precisa.",
   "error.backend.contextCompactionStopped":
     'Duas compactações seguidas deste chat falharam, então o OpenBot para de compactá-lo automaticamente. Cada tentativa envia o chat inteiro ao modelo e consome o limite do seu plano. Selecione "Compactar agora" para tentar de novo ou inicie um novo chat.',
   "error.backend.contextCompactionRetrying":

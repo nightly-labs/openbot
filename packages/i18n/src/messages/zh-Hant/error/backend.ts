@@ -70,6 +70,8 @@ export const messages = {
   "error.backend.channelLeadModelUnavailable": "頻道主責模型不可用。",
   "error.backend.contextCompactionIneffective":
     "壓縮無法縮小這個聊天：壓縮兩次後，它仍佔用模型上下文視窗的 {percent}%，所以 OpenBot 停止自動壓縮。視窗的大部分被工具和指令佔用。請關閉這個智慧體不需要的 MCP 伺服器或電腦操作，或選擇視窗更大的模型。然後開始新的聊天。",
+  "error.backend.contextCompactionIneffectiveSize":
+    "壓縮無法縮小這個聊天：壓縮兩次後，它仍佔用 {used} 個 token，而 OpenBot 在 {size} 個 token 時壓縮。所以 OpenBot 停止自動壓縮。請在「供應商」中調高「壓縮聊天的大小」，或關閉這個智慧體不需要的 MCP 伺服器。",
   "error.backend.contextCompactionStopped":
     "此對話的壓縮連續失敗了兩次，因此 OpenBot 停止自動壓縮它。每次嘗試都會把整個對話傳送給模型，並消耗你的方案額度。選擇「立即壓縮」重試，或開始新對話。",
   "error.backend.contextCompactionRetrying":
