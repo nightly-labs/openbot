@@ -17,7 +17,7 @@ import {
   RequestTimeoutError,
 } from "./agent-client";
 import { cliSpawnTarget } from "./cli";
-import { encodedAfterProvider, providerModelValueAfterProvider } from "./encoded-model-id";
+import { encodedAfterProvider, listedModelValue } from "./encoded-model-id";
 import { JsonLineDecoder, LineTooLongError } from "./jsonl";
 import { codexHomeDirectory, type SpawnTarget } from "./process-confinement";
 import { type ProcessLaunch, type StreamedProcess, stopUnspawned } from "./process-launch";
@@ -1206,7 +1206,7 @@ function withoutTurnContextParams(params: unknown): DynamicRecord {
 }
 
 function withProviderModel(params: DynamicRecord): DynamicRecord {
-  return isString(params.model) ? { ...params, model: providerModelValueAfterProvider(params.model) } : params;
+  return isString(params.model) ? { ...params, model: listedModelValue(params.model) } : params;
 }
 
 function withListedModelIds(response: DynamicRecord): DynamicRecord {

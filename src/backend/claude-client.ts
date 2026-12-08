@@ -133,7 +133,7 @@ import {
   LOST_BACKGROUND_WORK_TAG,
 } from "./conversation-snapshots";
 import { runCauseEffect } from "./effect-boundary";
-import { encodedAfterProvider, providerModelValueAfterProvider } from "./encoded-model-id";
+import { encodedAfterProvider, listedModelValue } from "./encoded-model-id";
 import { skillFolderNames } from "./home-skills";
 import { IdleThreadPool } from "./idle-thread-pool";
 import { MCP_STDIO_PROBE_TIMEOUT_MS } from "./mcp-probe";
@@ -1497,11 +1497,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             : { supported: supportedReasoningEfforts, defaultEffort: defaultReasoningEffort },
         );
         const value = model.value.trim();
-        const providerId = providerModelValueAfterProvider(id);
+        const providerId = listedModelValue(id);
         sdkValues.set(id, value === "default" ? providerId : value || providerId);
         return {
           model: id,
-          displayName: model.displayName,
+          displayName: id === providerId || model.displayName?.trim() ? model.displayName : providerId,
           defaultReasoningEffort,
           supportedReasoningEfforts: supportedReasoningEfforts.map((reasoningEffort) => ({ reasoningEffort })),
           ...(model.supportsFastMode ? { serviceTiers: [{ id: CLAUDE_FAST_SERVICE_TIER, name: "Fast" }] } : {}),
@@ -3834,9 +3834,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   }
 
   #sdkModel(model: string): string {
+    const providerModel = listedModelValue(model);
     return (
       this.#modelSdkValues.get(model) ??
-      (CLAUDE_LISTED_MODELS.has(model) ? providerModelValueAfterProvider(model) : normalizeClaudeModel(model))
+      (CLAUDE_LISTED_MODELS.has(model) || providerModel !== model ? providerModel : normalizeClaudeModel(model))
     );
   }
 }
