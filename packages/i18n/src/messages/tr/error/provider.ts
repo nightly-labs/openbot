@@ -331,6 +331,8 @@ export const messages = {
     "OpenCode modeli turu yanıt vermeden bitirdi. Tekrar deneyin veya başka bir model seçin.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "OpenCode modeli turu akıl yürütmesinden sonra yanıt vermeden bitirdi. Tekrar deneyin veya başka bir model seçin.",
+  "error.provider.opencodeCommandAnswerUnsent":
+    "OpenCode komutu başlattı ancak yanıtını OpenBot'a göndermedi. Komutu yeniden göndermeyin. Sonucu ajana kendi sözlerinizle sorun.",
   "error.provider.opencodeToolCallsAsText":
     "OpenCode modeli eylemlerini metin olarak yazdı ve gerçekleştirmedi. Tekrar deneyin veya başka bir model seçin.",
   "error.provider.acpNoAnswer":

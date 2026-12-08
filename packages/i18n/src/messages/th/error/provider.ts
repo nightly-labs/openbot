@@ -296,6 +296,8 @@ export const messages = {
   "error.provider.opencodeNoAnswer": "โมเดล OpenCode จบรอบโดยไม่มีคำตอบ ลองอีกครั้ง หรือเลือกโมเดลอื่น",
   "error.provider.opencodeReasoningWithoutAnswer":
     "โมเดล OpenCode จบรอบหลังจากใช้เหตุผลโดยไม่มีคำตอบ ลองอีกครั้ง หรือเลือกโมเดลอื่น",
+  "error.provider.opencodeCommandAnswerUnsent":
+    "OpenCode เริ่มคำสั่งแล้ว แต่ไม่ได้ส่งคำตอบไปยัง OpenBot อย่าส่งคำสั่งซ้ำ ให้ถามผลลัพธ์จากเอเจนต์ด้วยคำพูดของคุณเอง",
   "error.provider.opencodeToolCallsAsText": "โมเดล OpenCode เขียนการกระทำเป็นข้อความและไม่ได้ทำจริง ลองอีกครั้ง หรือเลือกโมเดลอื่น",
   "error.provider.acpNoAnswer": "{provider} จบรอบโดยไม่มีคำตอบ ส่งข้อความอีกครั้ง หรือเริ่มแชทใหม่",
   "error.provider.teammateResultsNoAnswer": "{provider} ได้รับผลลัพธ์จากเพื่อนร่วมทีมแล้วจบรอบโดยไม่มีคำตอบ ขอให้เอเจนต์ทำต่อ",

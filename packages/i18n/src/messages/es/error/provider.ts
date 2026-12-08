@@ -337,6 +337,8 @@ export const messages = {
     "El modelo de OpenCode terminó el turno sin respuesta. Inténtalo de nuevo o elige otro modelo.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "El modelo de OpenCode terminó el turno después de razonar, sin respuesta. Inténtalo de nuevo o elige otro modelo.",
+  "error.provider.opencodeCommandAnswerUnsent":
+    "OpenCode inició el comando, pero no envió su respuesta a OpenBot. No envíes el comando otra vez. Pide al agente el resultado con tus propias palabras.",
   "error.provider.opencodeToolCallsAsText":
     "El modelo de OpenCode escribió sus acciones como texto y no las hizo. Inténtalo de nuevo o elige otro modelo.",
   "error.provider.acpNoAnswer":

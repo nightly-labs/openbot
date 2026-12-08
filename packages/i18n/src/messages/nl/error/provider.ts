@@ -331,6 +331,8 @@ export const messages = {
     "Het OpenCode-model beëindigde de beurt zonder antwoord. Probeer het opnieuw, of kies een ander model.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "Het OpenCode-model beëindigde de beurt na het redeneren, zonder antwoord. Probeer het opnieuw, of kies een ander model.",
+  "error.provider.opencodeCommandAnswerUnsent":
+    "OpenCode heeft de opdracht gestart, maar heeft het antwoord niet naar OpenBot gestuurd. Stuur de opdracht niet opnieuw. Vraag de agent in je eigen woorden naar het resultaat.",
   "error.provider.opencodeToolCallsAsText":
     "Het OpenCode-model schreef zijn acties als tekst en voerde ze niet uit. Probeer het opnieuw, of kies een ander model.",
   "error.provider.acpNoAnswer":

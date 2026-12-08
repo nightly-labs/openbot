@@ -320,6 +320,8 @@ export const messages = defineMessages("error.provider", {
     "The OpenCode model ended the turn with no answer. Try again, or choose another model.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "The OpenCode model ended the turn after its reasoning, with no answer. Try again, or choose another model.",
+  "error.provider.opencodeCommandAnswerUnsent":
+    "OpenCode started the command, but did not send its answer to OpenBot. Do not send the command again. Ask the agent for the result in your own words.",
   "error.provider.opencodeToolCallsAsText":
     "The OpenCode model wrote its actions as text and did not do them. Try again, or choose another model.",
   "error.provider.acpNoAnswer":
