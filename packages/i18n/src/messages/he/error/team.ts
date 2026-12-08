@@ -204,6 +204,7 @@ export const messages = {
   "error.team.signInRelayUsed": "ההתחברות הזו כבר נשלחה.",
   "error.team.signInRelayMismatch": "הכתובת הזו אינה מההתחברות הזו.",
   "error.team.signInRelayLinkUnknown": "אף סוכן בשרת הזה לא הציג את קישור ההתחברות הזה.",
+  "error.team.hostSharedInstructionsUnsupported": "החיבור הזה לא תומך בעליי ובכללים.",
   "error.team.hostPersonalityUnsupported": "אישיות השרת אינה נתמכת בחיבור הזה.",
   "error.team.agentWaitsUnsupported": "החיבור הזה לא תומך בהמתנות פתוחות.",
   "error.team.pendingApprovalUnsupported": "החיבור הזה לא תומך בקריאת בקשת אישור מלאה.",

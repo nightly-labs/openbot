@@ -73,6 +73,7 @@ export * from "./ipc-host-agent-limit";
 export * from "./ipc-host-analytics";
 export * from "./ipc-host-personality";
 export * from "./ipc-host-release";
+export * from "./ipc-host-shared-instructions";
 export * from "./ipc-host-signal-home";
 export * from "./ipc-host-timezone";
 export * from "./ipc-host-turn-limits";

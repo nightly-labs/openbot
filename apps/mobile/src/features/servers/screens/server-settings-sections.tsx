@@ -38,6 +38,7 @@ import {
   ServerRemoteChatContentRow,
   ServerSkillLearningRow,
 } from "@/features/servers/components/server-learning-rows";
+import { ServerSharedInstructionsSection } from "@/features/servers/components/server-shared-instructions-section";
 import { ServerAgentLimitRow, ServerTurnLimitsRows } from "@/features/servers/components/server-turn-limits-rows";
 import { ServerVoiceModelRow } from "@/features/servers/components/server-voice-model-row";
 import { TrailingValue } from "@/features/servers/components/trailing-value";
@@ -311,6 +312,7 @@ export function permitsAgentSettings(checks: ServerChecks, serverId: string): bo
     checks.canManageServerTurnLimits(serverId) ||
     checks.canManageServerAgentLimit(serverId) ||
     checks.canManageServerPersonality(serverId) ||
+    checks.canManageServerSharedInstructions(serverId) ||
     checks.canManageAgentMemoryLimit(serverId) ||
     checks.canManageMemoryReview(serverId) ||
     checks.canManageSkillLearning(serverId) ||
@@ -399,6 +401,7 @@ export function ServerAgentsSection({ serverId }: { serverId: string }) {
   const turnLimits = useServerFlag(serverId, "canManageServerTurnLimits");
   const agentLimit = useServerFlag(serverId, "canManageServerAgentLimit");
   const personality = useServerFlag(serverId, "canManageServerPersonality");
+  const sharedInstructions = useServerFlag(serverId, "canManageServerSharedInstructions");
   const memoryLimit = useServerFlag(serverId, "canManageAgentMemoryLimit");
   const memoryReview = useServerFlag(serverId, "canManageMemoryReview");
   const skillLearning = useServerFlag(serverId, "canManageSkillLearning");
@@ -411,6 +414,7 @@ export function ServerAgentsSection({ serverId }: { serverId: string }) {
       {turnLimits ? <ServerTurnLimitsRows serverId={serverId} /> : null}
       {agentLimit ? <ServerAgentLimitRow serverId={serverId} /> : null}
       {personality ? <ServerPersonalityRow serverId={serverId} /> : null}
+      {sharedInstructions ? <ServerSharedInstructionsSection serverId={serverId} /> : null}
       {memoryLimit ? <ServerMemoryLimitRow serverId={serverId} /> : null}
       {memoryReview ? <ServerMemoryReviewRow serverId={serverId} /> : null}
       {skillLearning ? <ServerSkillLearningRow serverId={serverId} /> : null}

@@ -168,6 +168,7 @@ import { HOST_MEMBER_UPDATE_CAPABILITY } from "@openbot/contracts/team-protocol/
 import { HOST_PERSONALITY_CAPABILITY } from "@openbot/contracts/team-protocol/host-personality-v1";
 import { HOST_RELEASE_CAPABILITY } from "@openbot/contracts/team-protocol/host-release-v1";
 import { HOST_RESTART_CAPABILITY } from "@openbot/contracts/team-protocol/host-restart-v1";
+import { HOST_SHARED_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/host-shared-instructions-v1";
 import { HOST_SIGNAL_HOME_CAPABILITY } from "@openbot/contracts/team-protocol/host-signal-home-v1";
 import { HOST_TIMEZONE_CAPABILITY } from "@openbot/contracts/team-protocol/host-timezone-v1";
 import { HOST_TURN_LIMITS_CAPABILITY } from "@openbot/contracts/team-protocol/host-turn-limits-v1";
@@ -305,6 +306,7 @@ import {
   getHostPersonality,
   getHostReleaseStatus,
   getHostRemoteChatContent,
+  getHostSharedInstructions,
   getHostSignalHome,
   getHostSkillLearning,
   getHostTimezone,
@@ -382,6 +384,7 @@ import {
   setNotificationException as setHostNotificationException,
   setHostPersonality,
   setHostRemoteChatContent,
+  setHostSharedInstructions,
   setHostSignalHome,
   setHostSkillLearning,
   setHostTimezone,
@@ -639,6 +642,8 @@ type HostRequestActions = Pick<
   | "setRemoteChatContent"
   | "loadServerPersonality"
   | "setServerPersonality"
+  | "loadServerSharedInstructions"
+  | "setServerSharedInstructions"
   | "loadServerRoles"
   | "setServerRoles"
   | "loadServerAuditLog"
@@ -976,6 +981,12 @@ export function createHostRequestActions({
     capabilityApi(serverId, REMOTE_CHAT_CONTENT_CAPABILITY, "mobile.server.settings.learningUnsupported");
   const personalityApi = (serverId: string) =>
     capabilityApi(serverId, HOST_PERSONALITY_CAPABILITY, "mobile.server.settings.personalityUnsupported");
+  const sharedInstructionsApi = (serverId: string) =>
+    capabilityApi(
+      serverId,
+      HOST_SHARED_INSTRUCTIONS_CAPABILITY,
+      "mobile.server.settings.sharedInstructionsUnsupported",
+    );
   const rolesAdmin = (serverId: string) =>
     capabilityApi(serverId, AGENT_ACCESS_CAPABILITY, "mobile.server.roles.unsupported");
   const mcpAccessAdmin = (serverId: string) =>
@@ -1083,6 +1094,10 @@ export function createHostRequestActions({
         : { responseStyle: LEGACY_RESPONSE_STYLE },
     setServerPersonality: async (personality, serverId) =>
       runTeamRequest(setHostPersonality(personalityApi(serverId), personality)),
+    loadServerSharedInstructions: async (serverId) =>
+      runTeamRequest(getHostSharedInstructions(sharedInstructionsApi(serverId))),
+    setServerSharedInstructions: async (instructions, serverId) =>
+      runTeamRequest(setHostSharedInstructions(sharedInstructionsApi(serverId), instructions)),
     loadServerRoles: async (serverId) => runTeamRequest(getHostAgentAccess(rolesAdmin(serverId))),
     setServerRoles: async (change, serverId) => runTeamRequest(setHostAgentAccess(rolesAdmin(serverId), change)),
     loadServerAuditLog: async (serverId) => runTeamRequest(getHostAuditLog(auditAdmin(serverId))),
