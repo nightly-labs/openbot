@@ -1249,9 +1249,13 @@ function exchangeGroup(first: ExchangeMarker, exchanges: ExchangeMarker[]): Exch
 
 export type CompactionMarker = Extract<ChatMessage, { kind: "compaction" }>;
 
+const compactionMarkers = new WeakMap<ContextCompactionState, CompactionMarker>();
+
 function compactionMarker(compaction: ContextCompactionState): CompactionMarker {
+  const cached = compactionMarkers.get(compaction);
+  if (cached) return cached;
   const { beforeTokens, afterTokens } = compaction;
-  return {
+  const marker: CompactionMarker = {
     id: `compaction:${compaction.id}`,
     kind: "compaction",
     status: compaction.status,
@@ -1260,6 +1264,8 @@ function compactionMarker(compaction: ContextCompactionState): CompactionMarker 
       ? { tokens: { before: beforeTokens, after: afterTokens } }
       : {}),
   };
+  compactionMarkers.set(compaction, marker);
+  return marker;
 }
 
 function rowStartedAt(row: ChatMessage): string | undefined {

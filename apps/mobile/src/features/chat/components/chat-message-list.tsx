@@ -2178,7 +2178,8 @@ export const ChatMessageList = memo(function ChatMessageList({
   );
   const highlight = useMemo(() => ({ color: highlightColor, shown: highlightShown }), [highlightColor, highlightShown]);
   const lastMessage = messages.findLast(
-    (message) => message.kind !== "skill" && message.kind !== "site" && message.kind !== "notice",
+    (message) =>
+      message.kind !== "skill" && message.kind !== "site" && message.kind !== "notice" && message.kind !== "compaction",
   );
   const keepWorkingRowId =
     onKeepWorking &&

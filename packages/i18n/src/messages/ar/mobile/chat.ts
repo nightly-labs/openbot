@@ -44,7 +44,7 @@ export const messages = {
   "mobile.chat.compaction.failed": "تعذّر ضغط السياق",
   "mobile.chat.compaction.cacheExpiryRunning": "جارٍ ضغط السياق قبل انتهاء ذاكرة التخزين المؤقت للموجّه",
   "mobile.chat.compaction.cacheExpiryCompleted": "تم ضغط السياق قبل انتهاء ذاكرة التخزين المؤقت للموجّه",
-  "mobile.chat.compaction.tokens": "{before} → {after} رمز",
+  "mobile.chat.compaction.tokens": "{before} ← {after} رمز",
   "mobile.chat.compaction.continues": "تتابع الرسائل في قائمة الانتظار.",
   "mobile.chat.skill.created": "أنشأ مهارة",
   "mobile.chat.skill.revised": "عدّل مهارة",
