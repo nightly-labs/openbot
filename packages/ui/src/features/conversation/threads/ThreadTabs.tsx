@@ -109,7 +109,7 @@ function ThreadTab(props: {
         </span>
         <X class="agent-threads-tab-x" />
       </span>
-      <ThreadTitle class="agent-threads-tab-title" title={props.thread.title} />
+      <ThreadTitle class="agent-threads-tab-title" title={props.thread.title} naming={props.thread.naming} />
       <ThreadStatusText status={props.thread.status} unread={props.thread.unread} />
     </SlidingTabs.Trigger>
   );

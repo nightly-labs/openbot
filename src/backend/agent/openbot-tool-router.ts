@@ -110,7 +110,17 @@ import { OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
 import type { ChannelService } from "../channel-service";
 import type { CrmHandle } from "../crm/crm";
 import type { ProviderSession } from "../database/provider-sessions";
+import {
+  findGmailDraft,
+  GMAIL_SEND_ACTION_ID,
+  type GmailAccountToken,
+  type GmailApi,
+  GmailDraftFailed,
+  gmailSendCardSpec,
+  sendGmailDraft,
+} from "../gmail-drafts";
 import type { MailboxStore, TeammateRequestSender } from "../mailbox-store";
+import type { McpOperationError } from "../mcp-effects";
 import { agentMcpServers, codexDeferredMcpServers, openCodeMcpServers } from "../mcp-provider-shapes";
 import { type MessagingThreads, PLATFORM_NAMES } from "../messaging/messaging-threads";
 import { isMessagingOutboundCall } from "../messaging/messaging-tools";
@@ -128,6 +138,7 @@ import {
   requestLocationToolSchema,
   routineReportFailureToolSchema,
   saveApiKeyToolSchema,
+  sendGmailDraftToolSchema,
   sendToChannelToolSchema,
   serverInstallCommandToolSchema,
   setBackdropToolSchema,
@@ -573,6 +584,8 @@ export interface OpenBotToolRouterOptions {
   personCanAdminister?: ((personId: string) => boolean) | undefined;
   mcpServerOwners?: McpServerOwnerHooks | undefined;
   apiKeys?: AgentApiKeys | null | undefined;
+  gmailAccounts?: (() => Effect.Effect<GmailAccountToken[], McpOperationError>) | null | undefined;
+  gmailApi?: GmailApi | undefined;
   vaultItems?: VaultItems | null | undefined;
   codexSubagentParent?: ((childThreadId: string) => CodexSubagentParent | undefined) | undefined;
   clientBrowser?: ClientBrowser | null | undefined;
@@ -691,6 +704,8 @@ export class OpenBotToolRouter {
   readonly #personCanAdminister: (personId: string) => boolean;
   readonly #mcpServerOwners: McpServerOwnerHooks | null;
   readonly #apiKeys: AgentApiKeys | null;
+  readonly #gmailAccounts: (() => Effect.Effect<GmailAccountToken[], McpOperationError>) | null;
+  readonly #gmailApi: GmailApi;
   readonly #vaultItems: VaultItems | null;
   readonly #hooks: OpenBotToolRouterHooks;
   readonly #interruptTool: AgentInterruptTool;
@@ -764,6 +779,8 @@ export class OpenBotToolRouter {
     this.#personCanAdminister = options.personCanAdminister ?? (() => true);
     this.#mcpServerOwners = options.mcpServerOwners ?? null;
     this.#apiKeys = options.apiKeys ?? null;
+    this.#gmailAccounts = options.gmailAccounts ?? null;
+    this.#gmailApi = options.gmailApi ?? {};
     this.#vaultItems = options.vaultItems ?? null;
     this.#hooks = options.hooks;
     this.#interruptTool = new AgentInterruptTool({
@@ -1127,6 +1144,11 @@ export class OpenBotToolRouter {
               if (!toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
               return;
             }
+            if (toolRequest.params.tool === "send_gmail_draft") {
+              const result = yield* this.#sendGmailDraft(client, toolRequest, toolRequest.params);
+              if (result && !toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
+              return;
+            }
             if (toolRequest.params.tool === "read_health" || toolRequest.params.tool === "write_health") {
               const result = this.#healthTool(client, toolRequest, toolRequest.params);
               if (result && !toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
@@ -1420,6 +1442,53 @@ export class OpenBotToolRouter {
       blockId: randomUUID(),
       spec,
       apiKey: { name: parsed.data.name, vault },
+    });
+    return null;
+  });
+
+  readonly #sendGmailDraft = Effect.fn("OpenBotToolRouter.sendGmailDraft")(function* (
+    this: OpenBotToolRouter,
+    client: AgentClient,
+    request: AppServerRequest,
+    params: DynamicToolCallParams,
+  ) {
+    const agentId = this.#conversation.agentForThread(params.threadId);
+    if (!agentId) throw new Error("The calling OpenBot agent is unknown.");
+    const parsed = sendGmailDraftToolSchema.safeParse(params.arguments);
+    if (!parsed.success)
+      return openBotToolFailure(`${z.prettifyError(parsed.error)}\nCorrect the arguments and retry.`);
+    if (this.#messaging.store.linkForThread(this.#conversation.publicThreadId(agentId, params.threadId)))
+      return openBotToolFailure("send_gmail_draft does not work in an external chat. Ask the user in OpenBot.");
+    const readAccounts = this.#gmailAccounts;
+    const accounts = readAccounts
+      ? yield* readAccounts().pipe(Effect.catch(() => Effect.succeed<GmailAccountToken[]>([])))
+      : [];
+    if (accounts.length === 0)
+      return openBotToolFailure(
+        "No Gmail account is signed in on this OpenBot server. Ask the user to install Gmail from Apps and sign in.",
+      );
+    const draft = yield* findGmailDraft(accounts, parsed.data.draftId, this.#gmailApi).pipe(
+      Effect.catch((failure) => Effect.succeed(failure)),
+    );
+    if (draft instanceof GmailDraftFailed) return openBotToolFailure(draft.message);
+    if (!draft)
+      return openBotToolFailure(
+        "No signed-in Gmail account has a draft with this id. Use the draft id that create_draft returned.",
+      );
+    const spec = gmailSendCardSpec(draft);
+    if (!spec) return openBotToolFailure("OpenBot could not show this draft.");
+    const api = this.#gmailApi;
+    this.#attention.surfaceUiBlock(client, request, {
+      blockId: randomUUID(),
+      spec,
+      confirmed: {
+        actionId: GMAIL_SEND_ACTION_ID,
+        run: () =>
+          sendGmailDraft(draft, readAccounts ? readAccounts() : Effect.succeed([]), api).pipe(
+            Effect.map((sent) => ({ status: "sent", messageId: sent.messageId, threadId: sent.threadId })),
+            Effect.mapError((failure) => ({ cause: new Error(failure.message) })),
+          ),
+      },
     });
     return null;
   });
@@ -2181,7 +2250,13 @@ export class OpenBotToolRouter {
     }
     const channelId = this.#channels.store.channelForThread(executionThreadId);
     if (channelId && (params.tool.startsWith("channel_") || params.tool === "send_message")) {
-      if (params.tool === "send_message") throw new Error("Use channel_assign or channel_transfer for channel work.");
+      if (params.tool === "send_message") {
+        if (!sendsOnlyToSelf(params.arguments, senderAgentId))
+          throw new Error(
+            "Use channel_assign or channel_transfer for channel work. To tell your own main chat something, call send_message with only your own agent id in recipientAgentIds.",
+          );
+        return yield* this.#sendNoteToOwnChat(params, senderAgentId, channelId);
+      }
       return openBotToolResult(
         yield* this.#channels.tool(
           channelId,
@@ -4156,6 +4231,58 @@ export class OpenBotToolRouter {
     Effect.uninterruptible,
   );
 
+  readonly #sendNoteToOwnChat = Effect.fn("OpenBotToolRouter.sendNoteToOwnChat")(
+    function* (
+      this: OpenBotToolRouter,
+      params: DynamicToolCallParams,
+      senderAgentId: string,
+      channelId: string,
+    ): Effect.fn.Return<OpenBotToolResponse, ToolOperationFailed> {
+      const args = isRecord(params.arguments) ? params.arguments : {};
+      const paths = args.paths ?? [];
+      if (!Array.isArray(paths) || !paths.every((item) => isString(item))) {
+        throw new Error("paths must be an array of local file paths.");
+      }
+      if (!isString(args.text) || (args.text.trim().length === 0 && paths.length === 0))
+        throw new Error("text is required.");
+      const requesterIds = yield* this.#channels
+        .remoteRequesterIds(channelId, senderAgentId, params.turnId)
+        .pipe(toToolOperationFailed);
+      const receipt = yield* this.#mailbox
+        .enqueue({
+          sender: { kind: "agent", agentId: senderAgentId },
+          senderChannelId: channelId,
+          ...(requesterIds.length > 0 ? { requesterIds } : {}),
+          recipientAgentIds: [senderAgentId],
+          text: args.text,
+          sourcePaths: paths,
+          replyToMessageId: null,
+          expectsReply: false,
+          idempotencyKey: toolCallIdempotencyKey(params),
+        })
+        .pipe(toToolOperationFailed);
+      const deliveries = yield* this.#steerDeliveries(receipt.deliveries);
+      return openBotToolResult({ ...receipt, deliveries, note: OWN_CHAT_NOTE_SENT });
+    },
+    Effect.catchDefect((cause) => Effect.fail(new ToolOperationFailed({ cause }))),
+    Effect.uninterruptible,
+  );
+
+  #steerDeliveries(deliveries: QueuedMessageReceipt["deliveries"]) {
+    return Effect.forEach(
+      deliveries,
+      (delivery) =>
+        this.#hooks.steerAgentMessage(delivery.recipientAgentId, delivery.id).pipe(
+          Effect.map((steer) => {
+            this.#mailboxSync.emitQueue(delivery.recipientAgentId);
+            this.#drain.scheduleDrain(delivery.recipientAgentId);
+            return sentDelivery(delivery, steer);
+          }),
+        ),
+      { concurrency: "unbounded" },
+    );
+  }
+
   readonly #sendMessage = Effect.fn("OpenBotToolRouter.sendMessage")(
     function* (
       this: OpenBotToolRouter,
@@ -4269,18 +4396,7 @@ export class OpenBotToolRouter {
           idempotencyKey: toolCallIdempotencyKey(params),
         })
         .pipe(toToolOperationFailed);
-      const deliveries = yield* Effect.forEach(
-        receipt.deliveries,
-        (delivery) =>
-          this.#hooks.steerAgentMessage(delivery.recipientAgentId, delivery.id).pipe(
-            Effect.map((steer) => {
-              this.#mailboxSync.emitQueue(delivery.recipientAgentId);
-              this.#drain.scheduleDrain(delivery.recipientAgentId);
-              return sentDelivery(delivery, steer);
-            }),
-          ),
-        { concurrency: "unbounded" },
-      );
+      const deliveries = yield* this.#steerDeliveries(receipt.deliveries);
       const snapshot = this.#conversation.ensureSnapshot(senderAgentId, params.threadId);
       this.#mailboxSync.syncMailboxMessages(snapshot);
       this.#conversation.emitConversation(snapshot);
@@ -4293,6 +4409,18 @@ export class OpenBotToolRouter {
     Effect.uninterruptible,
   );
 }
+
+function sendsOnlyToSelf(args: unknown, senderAgentId: string): boolean {
+  return (
+    isRecord(args) &&
+    Array.isArray(args.recipientAgentIds) &&
+    args.recipientAgentIds.length === 1 &&
+    args.recipientAgentIds[0] === senderAgentId
+  );
+}
+
+const OWN_CHAT_NOTE_SENT =
+  "OpenBot sent this note to your main chat. A turn there gives it to the user. The note gets no reply: do not wait for one. Continue the channel work here.";
 
 type SentDelivery = QueuedMessageReceipt["deliveries"][number] & {
   outcome?: "steered" | "queued";

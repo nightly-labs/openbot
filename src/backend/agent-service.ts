@@ -358,6 +358,7 @@ import {
   type ToolUsageSignal,
 } from "./agent/thread-items";
 import { type RuntimeRefreshTiming, ThreadLifecycle } from "./agent/thread-lifecycle";
+import { cleanThreadTitle, THREAD_TITLE_DEADLINE, ThreadTitleResult, threadTitlePrompt } from "./agent/thread-title";
 import { ToolOperationFailed, toToolOperationFailed } from "./agent/tool-operation";
 import { TurnContext } from "./agent/turn-context";
 import {
@@ -412,6 +413,7 @@ import type { ProviderSession } from "./database/provider-sessions";
 import type { ServerRecapPerson } from "./database/server-recap";
 import { readServerRecapInWorker, readUsageReportInWorker } from "./database/usage-report-reader";
 import { reportOriginalFailure } from "./effect-boundary";
+import { GMAIL_MCP_URL } from "./gmail-drafts";
 import type { HostMemory } from "./host-memory";
 import type { SignInRegion } from "./kimi-region";
 import type { LinkWallet } from "./link-wallet";
@@ -2450,6 +2452,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         },
         (mcpServerId, agentId) => this.#mcpAgentAccess?.(mcpServerId, agentId) ?? true,
       ),
+      gmailAccounts: () => this.#mcp.accountTokens(GMAIL_MCP_URL),
       ...(options.marketplaceAppServer === undefined ? {} : { marketplaceAppServer: options.marketplaceAppServer }),
       githubConnected: () => Boolean(githubConnector?.mcpServer()),
       threadMissesGitHub: (threadId) => this.#threadMissesGitHub(threadId),
@@ -3472,30 +3475,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   readonly #checkFinish = Effect.fn("AgentService.checkFinish")(
     function* (this: AgentService, agentId: string, input: FinishCheckInput) {
-      const agent = this.listAgents().find((candidate) => candidate.id === agentId);
-      if (!agent || this.#stopping) return null;
-      yield* this.#providers.ensureProvider(agent.provider);
-      const model = backgroundModel(agent, this.#agentModels(agent));
-      if (!model) return null;
-      yield* Effect.sync(() => this.#stopping || this.#profileClients.hasSpare()).pipe(
-        Effect.repeat({ until: (ready) => ready, schedule: Schedule.spaced(FINISH_CHECK_ABORT_POLL) }),
-      );
-      if (this.#stopping) return null;
-      const client = yield* Effect.try(() =>
-        this.#providers.createProfileClient(agent.provider, agent.providerAccountId),
-      );
-      const answer = yield* this.#profileClients.run(client, (cancelled) =>
-        generateTextWithoutTools(
-          client,
-          withBackgroundEffort(model),
-          finishCheckPrompt(input),
-          cancelled,
-          sideSessionUsageObserver("finish-check", this.#store.database.usage, agent.id, agent.provider, model.id),
-        ),
-      );
-      const json = yield* Effect.try(() => extractJsonObject(answer));
-      const result = yield* Schema.decodeUnknownEffect(FinishCheckResult)(json);
-      logger.info("A finish check answered.", { agentId, verdict: result.verdict, model: model.id });
+      const answer = yield* this.#backgroundJson(agentId, "finish-check", finishCheckPrompt(input), () => true);
+      if (!answer) return null;
+      const result = yield* Schema.decodeUnknownEffect(FinishCheckResult)(answer.json);
+      logger.info("A finish check answered.", { agentId, verdict: result.verdict, model: answer.modelId });
       return result;
     },
     Effect.catchCause((cause) =>
@@ -3505,6 +3488,69 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       }),
     ),
   ).bind(this);
+
+  #nameThread(task: AgentThreadRecord, request: string | null): void {
+    if (!request) return;
+    const naming = this.#threadTitle(task.agentId, task.taskId, request).pipe(
+      Effect.timeout(THREAD_TITLE_DEADLINE),
+      Effect.catchCause((cause) =>
+        Effect.sync(() => {
+          logger.warn("Could not name a new thread.", { error: Cause.squash(cause) });
+          return null;
+        }),
+      ),
+      Effect.onExit((exit) =>
+        Effect.sync(() => this.#tasks.finishNaming(task.taskId, Exit.isSuccess(exit) ? exit.value : null)),
+      ),
+    );
+    Effect.runFork(naming.pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
+  }
+
+  readonly #threadTitle = Effect.fn("AgentService.threadTitle")(function* (
+    this: AgentService,
+    agentId: string,
+    taskId: string,
+    request: string,
+  ) {
+    const answer = yield* this.#backgroundJson(agentId, "thread-title", threadTitlePrompt(request), () =>
+      this.#tasks.isNaming(taskId),
+    );
+    if (!answer) return null;
+    const result = yield* Schema.decodeUnknownEffect(ThreadTitleResult)(answer.json);
+    return cleanThreadTitle(result.title);
+  }).bind(this);
+
+  readonly #backgroundJson = Effect.fn("AgentService.backgroundJson")(function* (
+    this: AgentService,
+    agentId: string,
+    kind: "finish-check" | "thread-title",
+    prompt: string,
+    stillWanted: () => boolean,
+  ) {
+    const agent = this.listAgents().find((candidate) => candidate.id === agentId);
+    if (!agent || this.#stopping) return null;
+    yield* this.#providers.ensureProvider(agent.provider);
+    const model = backgroundModel(agent, this.#agentModels(agent));
+    if (!model) return null;
+    yield* Effect.sync(() => this.#stopping || this.#profileClients.hasSpare()).pipe(
+      Effect.repeat({ until: (ready) => ready, schedule: Schedule.spaced(FINISH_CHECK_ABORT_POLL) }),
+    );
+    if (this.#stopping || !stillWanted()) return null;
+    const client = yield* Effect.try(() =>
+      this.#providers.createProfileClient(agent.provider, agent.providerAccountId),
+    );
+    const answer = yield* this.#profileClients.run(client, (cancelled) =>
+      generateTextWithoutTools(
+        client,
+        withBackgroundEffort(model),
+        prompt,
+        cancelled,
+        sideSessionUsageObserver(kind, this.#store.database.usage, agent.id, agent.provider, model.id),
+      ),
+    );
+    const json = yield* Effect.try(() => extractJsonObject(answer));
+    return { json, modelId: model.id };
+  }).bind(this);
 
   readonly saveSkillSuggestion = Effect.fn("AgentService.saveSkillSuggestion")(function* (
     this: AgentService,
@@ -7471,6 +7517,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const titleText = input.text.trim() || (firstDraft ? (this.#mailbox.draftName(firstDraft) ?? "") : "");
       return this.#tasks.create(input.agentId, titleText, "user");
     });
+    const titleRequest = this.#tasks.startNaming(task, input.text);
     this.#tasks.changed(task.agentId);
     yield* this.sendMessage(
       {
@@ -7491,6 +7538,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         }),
       ),
     );
+    this.#nameThread(task, titleRequest);
     return this.#tasks.publicTask(task);
   }).bind(this);
 
@@ -7523,6 +7571,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       this.#conversation.emitConversation(snapshot, "queue.message-moved-to-task", { deliveryId: input.deliveryId });
     }
     this.#mailboxSync.emitQueue(input.agentId);
+    this.#nameThread(task, this.#tasks.startNaming(task, context.delivery.text));
     this.#tasks.changed(input.agentId);
     this.#drain.scheduleDrain(input.agentId);
     return this.#tasks.publicTask(task);

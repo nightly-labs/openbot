@@ -185,6 +185,8 @@ export const messages = {
   "mobile.chat.preview.previousPart": "Poprzednia część",
   "mobile.chat.preview.nextPart": "Następna część",
   "mobile.chat.preview.pdfFailed": "Nie udało się wyświetlić tego pliku PDF.",
+  "mobile.chat.preview.pageFailed":
+    "Nie udało się wyświetlić tej strony. Udostępnij ją, aby otworzyć ją w innej aplikacji.",
   "mobile.chat.preview.spreadsheetFailed": "Nie udało się odczytać tego arkusza kalkulacyjnego.",
   "mobile.chat.preview.spreadsheetTooLarge":
     "Ten arkusz kalkulacyjny jest za duży na podgląd. Udostępnij go, aby otworzyć go w innej aplikacji.",
