@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -19,7 +19,9 @@ import {
   type WorkflowsDependencies,
   type WorkflowsHandle,
 } from "../src/backend/workflows/workflows";
-import { receiveGitHubDelivery } from "../src/main/github-relay";
+import { GitHubRelay, receiveGitHubDelivery } from "../src/main/github-relay";
+import { githubRouteHeldFile } from "../src/main/github-route-held";
+import type { GitHubIngressHandler } from "../src/main/signal-ingress";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/github-workflow-e2e");
 const BOT = "openbotgit";
@@ -604,6 +606,65 @@ try {
     lastEnd.status === "done" && lastItem?.number === 12,
     { lastEnd, lastItem },
   );
+
+  const heldPath = join(directory, "github-route-held.json");
+  let ingressHandler: GitHubIngressHandler | null = null;
+  const startRelay = () => {
+    const relay = new GitHubRelay({
+      account: { issueGitHubRoute: () => Effect.die(new Error("No route ticket in this test.")) },
+      githubToken: () => Effect.succeed(null),
+      ingress: () => ({
+        acquireGitHub: () => () => {},
+        reconnect: () => {},
+        githubReady: () => true,
+        handleGitHub: (handler) => {
+          ingressHandler = handler;
+        },
+      }),
+      held: githubRouteHeldFile(heldPath),
+    });
+    relay.handle({
+      deliver: (delivery) => receiveGitHubDelivery(workflows, delivery),
+      offline: (from, to) => workflows.githubOffline(new Date(from), new Date(to)),
+    });
+    relay.setRepositories(["acme/restart"]);
+    return relay;
+  };
+  const routeReady = () => {
+    assert.ok(ingressHandler, "the relay gave no GitHub handler");
+    return run(ingressHandler.ready(null));
+  };
+  const restarted = await run(workflows.create({ title: "Restart", graph: graphOf("acme/restart", "notify") }));
+  const restartGaps = async () =>
+    (await history(restarted.summary.id)).deliveries.filter((row) => row.reason === "offline");
+  const firstRelay = startRelay();
+  await routeReady();
+  check(
+    "the first GitHub route of a new trigger shows no gap",
+    (await restartGaps()).length === 0 && existsSync(heldPath),
+    await restartGaps(),
+  );
+  await run(firstRelay.stop());
+  const heldAt = await run(githubRouteHeldFile(heldPath).read);
+  check("a quit keeps the time when OpenBot last held the GitHub route", heldAt !== null, heldAt);
+  const secondRelay = startRelay();
+  await routeReady();
+  const afterRestart = await restartGaps();
+  check(
+    "the first GitHub route after a restart shows the gap from the quit",
+    afterRestart.length === 1 && afterRestart[0]?.id === `offline:${new Date(Number(heldAt)).toISOString()}`,
+    afterRestart,
+  );
+  secondRelay.setRepositories([]);
+  while (existsSync(heldPath)) await new Promise((resolve) => setImmediate(resolve));
+  const thirdRelay = startRelay();
+  await routeReady();
+  check(
+    "a trigger after all GitHub triggers were removed shows no new gap",
+    (await restartGaps()).length === 1,
+    await restartGaps(),
+  );
+  await run(thirdRelay.stop());
 
   report.history = await history(queue.summary.id);
   report.passed = true;

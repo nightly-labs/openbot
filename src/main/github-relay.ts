@@ -1,10 +1,16 @@
 import type { GitHubDeliveryStatus } from "@openbot/contracts/signal-protocol/github-route";
+import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Result } from "effect";
 import type { WorkflowsHandle } from "../backend/workflows/workflows";
 import type { CentralAuthOperationError } from "./central-auth-effects";
 import type { GitHubRouteTicket, GitHubRouteTicketRepository } from "./central-auth-manager";
+import type { GitHubRouteHeldFile } from "./github-route-held";
 import { RemoteWorkflowError, toRemoteWorkflowError } from "./remote-service-effects";
 import type { GitHubIngressDelivery, GitHubIngressHandler, GitHubRouteIssue, SignalIngress } from "./signal-ingress";
+
+const logger = createOpenBotLogger("github-relay");
+
+const HELD_REFRESH_MS = 60_000;
 
 interface GitHubRelayAccount {
   issueGitHubRoute(
@@ -17,7 +23,19 @@ interface GitHubRelayAccount {
 export interface GitHubRelayOptions {
   account: GitHubRelayAccount;
   githubToken(): Effect.Effect<string | null, unknown>;
-  ingress(): SignalIngress;
+  ingress(): Pick<SignalIngress, "acquireGitHub" | "reconnect" | "githubReady" | "handleGitHub">;
+  held: GitHubRouteHeldFile;
+}
+
+export interface GitHubRelayHandler {
+  deliver: GitHubIngressHandler["deliver"];
+  offline(from: number, to: number): Effect.Effect<void, unknown>;
+}
+
+function earliest(first: number | null, second: number | null): number | null {
+  if (first === null) return second;
+  if (second === null) return first;
+  return Math.min(first, second);
 }
 
 export class GitHubRelay {
@@ -25,6 +43,9 @@ export class GitHubRelay {
   #repositories: readonly string[] = [];
   #release: (() => void) | null = null;
   #routed = new Map<string, GitHubRouteTicketRepository>();
+  #heldTimer: ReturnType<typeof setInterval> | null = null;
+  #heldRead = false;
+  #gapFrom: number | null = null;
 
   constructor(options: GitHubRelayOptions) {
     this.#options = options;
@@ -36,13 +57,17 @@ export class GitHubRelay {
     this.#repositories = next;
     const ingress = this.#options.ingress();
     if (next.length === 0) {
-      this.#release?.();
-      this.#release = null;
-      this.#routed = new Map();
+      this.#releaseRoute();
+      this.#heldRead = true;
+      this.#gapFrom = null;
+      void Effect.runPromise(this.#options.held.clear);
       return;
     }
-    if (!this.#release) this.#release = ingress.acquireGitHub();
-    else if (changed) ingress.reconnect();
+    if (!this.#release) {
+      this.#release = ingress.acquireGitHub();
+      this.#heldTimer = setInterval(() => void Effect.runPromise(this.#markHeld()), HELD_REFRESH_MS);
+      this.#heldTimer.unref?.();
+    } else if (changed) ingress.reconnect();
   }
 
   connected(): boolean {
@@ -53,14 +78,54 @@ export class GitHubRelay {
     return this.#routed.get(fullName.toLowerCase()) ?? null;
   }
 
-  handle(handler: GitHubIngressHandler | null): void {
-    this.#options.ingress().handleGitHub(handler);
+  handle(handler: GitHubRelayHandler | null): void {
+    this.#options
+      .ingress()
+      .handleGitHub(handler && { deliver: handler.deliver, ready: (lostAt) => this.#ready(handler, lostAt) });
   }
 
-  stop(): void {
-    this.setRepositories([]);
+  readonly stop = Effect.fn("GitHubRelay.stop")(function* (this: GitHubRelay) {
     this.handle(null);
+    yield* this.#markHeld();
+    this.#releaseRoute();
+  }).bind(this);
+
+  #releaseRoute(): void {
+    if (this.#heldTimer) clearInterval(this.#heldTimer);
+    this.#heldTimer = null;
+    this.#release?.();
+    this.#release = null;
+    this.#routed = new Map();
   }
+
+  readonly #markHeld = Effect.fn("GitHubRelay.markHeld")(function* (this: GitHubRelay) {
+    if (!this.#release || !this.#heldRead || this.#gapFrom !== null || !this.connected()) return;
+    yield* this.#options.held
+      .write(Date.now())
+      .pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() => logger.warn("The time of the GitHub route was not saved.", toLogValue(failure))),
+        ),
+      );
+  }).bind(this);
+
+  readonly #ready = Effect.fn("GitHubRelay.ready")(function* (
+    this: GitHubRelay,
+    handler: GitHubRelayHandler,
+    lostAt: number | null,
+  ) {
+    if (!this.#heldRead) {
+      const saved = yield* this.#options.held.read;
+      this.#heldRead = true;
+      this.#gapFrom = earliest(this.#gapFrom, saved);
+    }
+    const from = earliest(lostAt, this.#gapFrom);
+    if (from !== null) {
+      const recorded = yield* handler.offline(from, Date.now()).pipe(Effect.result);
+      this.#gapFrom = Result.isFailure(recorded) ? from : null;
+    }
+    yield* this.#markHeld();
+  }).bind(this);
 
   readonly issueRoute = Effect.fn("GitHubRelay.issueRoute")(function* (
     this: GitHubRelay,
