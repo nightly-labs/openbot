@@ -1,6 +1,6 @@
 # Billing D1
 
-Status: `read` in production since 2026-12-06 (`BILLING_D1_MODE`, sample 4, backfill 2000 rows). `off` in
+Status: `write` in production since 2026-12-08 (`BILLING_D1_MODE`; `read` from 2026-12-06, sample 4, backfill 2000 rows). `off` in
 `env.test` and `env.preview`. The main D1 (`openbot-auth`, binding `DB`) is the source of truth for
 the billing tables in every mode except `write`. In `write`, `BILLING_DB` is the truth after the
 cutover.
