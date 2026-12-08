@@ -1,11 +1,11 @@
 import { SPREADSHEET_MAX_COLUMNS, SPREADSHEET_MAX_ROWS } from "@openbot/contracts/spreadsheet-workbook";
-import { bytesToBase64 } from "@openbot/team-client/base64";
-import { File, FileMode } from "expo-file-system";
+import { File } from "expo-file-system";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { expoGoDomOptions } from "@/shared/lib/expo-go-dom";
+import { readFileBase64Part } from "@/shared/lib/read-file-base64";
 import { useText } from "@/shared/lib/text";
 import { FILE_CHUNK_BYTES } from "../model/chunked-file";
 import SpreadsheetPreview from "./spreadsheet-preview.dom";
@@ -89,16 +89,5 @@ export function useFileSize(uri: string): { size: number | null; error: boolean 
 }
 
 export function useFileChunkReader(uri: string) {
-  return useCallback(
-    async (offset: number) => {
-      const handle = new File(uri).open(FileMode.ReadOnly);
-      try {
-        handle.offset = offset;
-        return bytesToBase64(await handle.readBytes(FILE_CHUNK_BYTES));
-      } finally {
-        handle.close();
-      }
-    },
-    [uri],
-  );
+  return useCallback((offset: number) => readFileBase64Part(new File(uri), offset, FILE_CHUNK_BYTES), [uri]);
 }
