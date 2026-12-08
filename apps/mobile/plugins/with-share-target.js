@@ -9,6 +9,7 @@ const {
   withPlugins,
   withXcodeProject,
 } = require("expo/config-plugins");
+const withAndroidFreshShareIntent = require("./with-android-fresh-share-intent");
 
 // Applies expo-sharing, which adds the iOS share extension and the Android share intents, with the
 // options from app.json. Then it makes the iOS extension send a share by itself, without the app:
@@ -194,8 +195,9 @@ const withAppInfo = (config, keychainGroup) =>
     return mod;
   });
 
-/** @type {import('expo/config-plugins').ConfigPlugin<{ ios?: { enabled?: boolean } } | undefined>} */
-const withShareTarget = (config, props) => {
+/** @type {import('expo/config-plugins').ConfigPlugin<{ ios?: { enabled?: boolean }, android?: { enabled?: boolean } } | undefined>} */
+const withShareTarget = (baseConfig, props) => {
+  const config = props?.android?.enabled ? withAndroidFreshShareIntent(baseConfig) : baseConfig;
   if (!props?.ios?.enabled) return withPlugins(config, [["expo-sharing", props]]);
   const bundleIdentifier = config.ios?.bundleIdentifier;
   if (!bundleIdentifier) throw new Error("The share extension needs ios.bundleIdentifier.");
