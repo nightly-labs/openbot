@@ -39,7 +39,7 @@ import {
 import { startMobileAccountLive } from "@/features/auth/model/mobile-account-live";
 import { dismissSessionNotice, showSessionNotice } from "@/features/auth/model/session-notice";
 import { deleteChatMedia } from "@/features/chat/model/chat-media-folder";
-import { deleteComposerDrafts } from "@/features/chat/model/composer-drafts";
+import { deleteSavedComposerDrafts, openAccountComposerDrafts } from "@/features/chat/model/composer-drafts";
 import { deleteHealthAlwaysAllowed } from "@/features/chat/model/health-always-allowed";
 import { deleteLocationAlwaysAllowed } from "@/features/chat/model/location-always-allowed";
 import { deleteSideQuestions } from "@/features/chat/model/side-questions";
@@ -92,6 +92,7 @@ function deletePhoneCopy() {
   deleteHealthAlwaysAllowed();
   deleteSignalHomes();
   clearStateLayer();
+  deleteSavedComposerDrafts();
 }
 
 export function MobileSessionProvider({ children }: PropsWithChildren) {
@@ -150,7 +151,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       queryClient.removeQueries({ queryKey: queryKeys.creditActivity() });
       queryClient.removeQueries({ queryKey: queryKeys.referrals() });
       queryClient.removeQueries({ queryKey: queryKeys.extensionSignIn() });
-      deleteComposerDrafts();
+      openAccountComposerDrafts(session ? `${session.apiUrl}:${session.user.id}` : null);
       deleteSideQuestions();
     }
     if (sessionRef.current && !session) deletePhoneCopy();
