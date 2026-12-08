@@ -131,6 +131,8 @@ export class AgentTasks implements TaskLanes {
   readonly #progressPublish = new Map<string, NodeJS.Timeout>();
   readonly #turnEndWaiters = new Map<string, Set<Deferred.Deferred<void>>>();
   readonly #pendingReports = new Map<string, number>();
+  readonly #replacedBefore = new Map<string, number>();
+  #reportCount = 0;
   readonly #branches = Semaphore.makeUnsafe(1);
   readonly #starts = Semaphore.makeUnsafe(1);
 
@@ -153,11 +155,21 @@ export class AgentTasks implements TaskLanes {
 
   running(taskId: string): boolean {
     const task = this.#store.task(taskId);
-    return task !== null && task.closedAt === null && !this.#finished(task);
+    return task !== null && task.closedAt === null && this.#turnRuns(task);
   }
 
   #runsAgain(agentId: string, taskId: string): boolean {
-    return this.#store.task(taskId)?.agentId === agentId && (this.reporting(taskId) || this.running(taskId));
+    if (this.reporting(taskId)) return true;
+    const task = this.#store.task(taskId);
+    return task?.agentId === agentId && task.closedAt === null && this.#turnRuns(task);
+  }
+
+  #turnRuns(task: AgentThreadRecord): boolean {
+    return (
+      Boolean(this.#conversation.loadedExecutionSnapshot(task.threadId)?.activeTurnId) ||
+      this.#mailbox.laneActive(task.agentId, task.taskId) ||
+      this.#hooks.turnActive(task.agentId, task.threadId)
+    );
   }
 
   openTaskIds(agentId: string): readonly string[] {
@@ -417,6 +429,7 @@ export class AgentTasks implements TaskLanes {
     this.#stoppedTurns.delete(task.taskId);
     this.#userStops.delete(task.taskId);
     this.#turnEndWaiters.delete(task.taskId);
+    this.#replacedBefore.delete(task.taskId);
     this.#store.delete(task.taskId);
     this.changed(task.agentId);
   }
@@ -883,7 +896,8 @@ export class AgentTasks implements TaskLanes {
 
   #reportOnce(task: AgentThreadRecord, event: AgentTurnCompletedEvent): Effect.Effect<void> {
     this.#pendingReports.set(task.taskId, (this.#pendingReports.get(task.taskId) ?? 0) + 1);
-    return this.#report(task, event).pipe(
+    this.#reportCount += 1;
+    return this.#report(task, event, this.#reportCount).pipe(
       Effect.ensuring(
         Effect.sync(() => {
           const left = (this.#pendingReports.get(task.taskId) ?? 1) - 1;
@@ -899,6 +913,7 @@ export class AgentTasks implements TaskLanes {
     this: AgentTasks,
     ended: AgentThreadRecord,
     event: AgentTurnCompletedEvent,
+    order: number,
   ): Effect.fn.Return<void> {
     const task = this.#store.task(ended.taskId) ?? ended;
     if (event.status === "completed")
@@ -909,7 +924,8 @@ export class AgentTasks implements TaskLanes {
           ),
         ),
       );
-    const text = taskReportText(task, event.status, this.#hooks.turnAnswer(task.agentId, task.threadId, event.turnId));
+    const answer = this.#hooks.turnAnswer(task.agentId, task.threadId, event.turnId);
+    const text = taskReportText(task, event.status, answer);
     const receipt = yield* this.#mailbox
       .enqueue({
         sender: { kind: "agent", agentId: task.agentId },
@@ -930,29 +946,37 @@ export class AgentTasks implements TaskLanes {
           }),
         ),
       );
-    if (receipt && event.origin === "unknown")
-      yield* this.#dropEarlierReports(task, new Set(receipt.deliveries.map(({ id }) => id)));
+    if (!receipt) return;
+    const queued = new Set(receipt.deliveries.map(({ id }) => id));
+    if ((this.#replacedBefore.get(task.taskId) ?? 0) > order) {
+      yield* this.#dropReports(task, (deliveryId) => queued.has(deliveryId));
+      return;
+    }
+    if (event.origin !== "unknown" || event.status !== "completed" || !answer?.trim()) return;
+    this.#replacedBefore.set(task.taskId, order);
+    yield* this.#dropReports(task, (deliveryId) => !queued.has(deliveryId));
   });
 
-  #dropEarlierReports(task: AgentThreadRecord, kept: ReadonlySet<string>): Effect.Effect<void> {
-    const earlier = this.#mailbox.queuedDeliveryIds(task.agentId).filter((deliveryId) => {
+  #dropReports(task: AgentThreadRecord, drops: (deliveryId: string) => boolean): Effect.Effect<void> {
+    const reports = this.#mailbox.queuedDeliveryIds(task.agentId).filter((deliveryId) => {
       const report = this.#mailbox.getDelivery(deliveryId);
       return (
-        !kept.has(deliveryId) &&
+        drops(deliveryId) &&
         report?.senderTaskId === task.taskId &&
         report.delivery.sender.kind === "agent" &&
-        report.delivery.sender.agentId === task.agentId
+        report.delivery.sender.agentId === task.agentId &&
+        report.delivery.editing !== true
       );
     });
     return Effect.forEach(
-      earlier,
+      reports,
       (deliveryId) =>
         this.#mailbox
           .cancel(task.agentId, deliveryId)
           .pipe(
             Effect.catch((failure) =>
               Effect.sync(() =>
-                logger.warn("Could not drop an earlier task report.", { agentId: task.agentId, error: failure.cause }),
+                logger.warn("Could not drop a replaced task report.", { agentId: task.agentId, error: failure.cause }),
               ),
             ),
           ),
