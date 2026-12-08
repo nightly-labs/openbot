@@ -118,7 +118,7 @@ export function AgentNode(props: { id: string; agentId?: string; task?: string }
   const [agentId] = useField(
     () => props.id,
     "agentId",
-    untrack(() => props.agentId ?? board.catalogs().agents[0]?.id ?? ""),
+    untrack(() => props.agentId ?? ""),
     asString,
   );
   const agent = () => board.catalogs().agents.find((candidate) => candidate.id === agentId());
@@ -146,6 +146,7 @@ export function AgentNode(props: { id: string; agentId?: string; task?: string }
         </Button>
       }
       id={props.id}
+      retryBlocked={!agent()}
       label={t("workflow.agent.title")}
       icon={<Bot aria-hidden="true" />}
       kind="agent"

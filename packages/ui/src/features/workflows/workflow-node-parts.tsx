@@ -391,6 +391,7 @@ export interface ShellProps {
   style?: JSX.CSSProperties;
   children: JSX.Element;
   action?: JSX.Element;
+  retryBlocked?: boolean;
 }
 
 export function ResizeGrip(props: { id: string }) {
@@ -488,7 +489,7 @@ export function NodeShell(props: ShellProps) {
                 }
               >
                 {(retry) => (
-                  <Button class="wfn-run" fullWidth onClick={() => retry()(props.id)}>
+                  <Button class="wfn-run" fullWidth disabled={props.retryBlocked} onClick={() => retry()(props.id)}>
                     {t("workflow.node.retry")}
                     <RotateCcw aria-hidden="true" />
                   </Button>

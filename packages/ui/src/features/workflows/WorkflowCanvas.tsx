@@ -2710,6 +2710,8 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     const kind = kindOf(id);
     return kind !== undefined && kind !== "approval" && isWorkflowStepKind(kind) && !running() && !frozen();
   };
+  const agentMissing = (id: string) =>
+    kindOf(id) === "agent" && !props.catalogs.agents.some((agent) => agent.id === board.field(id, "agentId"));
   const runNode = (id: string) => {
     if (board.creditsShort(id)) return;
     if (kindOf(id) === "trigger") props.onRun({ fromNodeId: id });
@@ -3991,7 +3993,10 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
                 {(id) => (
                   <>
                     <Show when={runnable(id())}>
-                      <ContextMenu.Item disabled={board.creditsShort(id())} onSelect={() => board.runStep(id())}>
+                      <ContextMenu.Item
+                        disabled={board.creditsShort(id()) || agentMissing(id())}
+                        onSelect={() => board.runStep(id())}
+                      >
                         <Play aria-hidden="true" />
                         <span class="wfn-menu-text">
                           {kindOf(id()) === "trigger"
