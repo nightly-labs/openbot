@@ -12,6 +12,7 @@ import { isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { Deferred, Effect, Exit, Fiber, Option, Schema, Scope } from "effect";
+import { ACP_SESSION_PROCESS_START_TIMEOUT_MS } from "./acp-client";
 import { shownFailureDetail } from "./acp-flavor";
 import { secretElicitationField } from "./agent/prompts";
 import { TurnContext } from "./agent/turn-context";
@@ -69,6 +70,7 @@ import {
 } from "./provider-client-effects";
 import type { ReadProviderHistory } from "./provider-history";
 import { createDiagnosticStream } from "./stderr-diagnostics";
+import { TimeoutError } from "./with-timeout";
 
 export interface MuseProviderOptions {
   requestTimeoutMs?: number;
@@ -224,22 +226,36 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     timeoutMs?: number,
   ): Effect.fn.Return<T, ProviderClientOperationError> {
     if (!this.#running) return yield* providerFailure(new Error(sourceText("error.provider.museStopped")));
-    const response = yield* this.#dispatch(method, params).pipe(
-      Effect.timeoutOrElse({
-        duration: timeoutMs ?? this.#options.requestTimeoutMs ?? 30_000,
-        orElse: () => Effect.fail(providerFailure(new RequestTimeoutError("Muse", method))),
-      }),
-    );
+    const waitMs = timeoutMs ?? this.#options.requestTimeoutMs ?? 30_000;
+    const dispatched = this.#dispatch(method, params, waitMs);
+    const response = yield* this.#opensProcess(method, params)
+      ? dispatched
+      : dispatched.pipe(this.#within(method, waitMs));
     return yield* providerSync(() => decoder(response));
   });
+
+  #opensProcess(method: string, params: unknown): boolean {
+    return (
+      method === "thread/start" ||
+      (method === "thread/resume" && !this.#children.has(getString(params, "threadId") ?? ""))
+    );
+  }
+
+  #within(method: string, waitMs: number) {
+    return Effect.timeoutOrElse({
+      duration: waitMs,
+      orElse: () => Effect.fail(providerFailure(new RequestTimeoutError("Muse", method))),
+    });
+  }
 
   readonly #dispatch = Effect.fn("MuseAgentClient.dispatch")(function* (
     this: MuseAgentClient,
     method: string,
     params: unknown,
+    waitMs: number,
   ): Effect.fn.Return<unknown, ProviderClientOperationError> {
     const child = this.#children.get(getString(params, "threadId") ?? "");
-    if (child && method !== "thread/resume") return yield* child.#dispatch(method, params);
+    if (child && method !== "thread/resume") return yield* child.#dispatch(method, params, waitMs);
     switch (method) {
       case "initialize":
         yield* this.#ensureHost();
@@ -292,9 +308,9 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         };
       }
       case "thread/start":
-        return yield* this.#openOwnedThread(params, false);
+        return yield* this.#openOwnedThread(params, false, waitMs);
       case "thread/resume":
-        return child ? yield* child.#openThread(params, true) : yield* this.#openOwnedThread(params, true);
+        return child ? yield* child.#openThread(params, true) : yield* this.#openOwnedThread(params, true, waitMs);
       case "thread/read": {
         const id = yield* providerSync(() => requiredString(params, "threadId"));
         const turns: Array<{ id: string; status?: string; items: ThreadItem[] }> = [];
@@ -408,8 +424,18 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
       }),
     ).pipe(
       Effect.timeoutOrElse({
-        duration: this.#options.requestTimeoutMs ?? 30_000,
-        orElse: () => Effect.fail(providerFailure(new Error(sourceText("error.provider.museStartTimeout")))),
+        duration: ACP_SESSION_PROCESS_START_TIMEOUT_MS,
+        orElse: () =>
+          Effect.fail(
+            providerFailure(
+              new TimeoutError(
+                sourceText("error.provider.acpStartTimedOut", {
+                  provider: "Muse",
+                  seconds: String(ACP_SESSION_PROCESS_START_TIMEOUT_MS / 1_000),
+                }),
+              ),
+            ),
+          ),
       }),
     );
     if (this.#stopping) return yield* providerFailure(new Error(sourceText("error.provider.museStartStopped")));
@@ -472,10 +498,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   ) {
     const host = yield* this.#ensureHost();
     return yield* providerCall(() => host.connection.request(method, params)).pipe(
-      Effect.timeoutOrElse({
-        duration: this.#options.requestTimeoutMs ?? 30_000,
-        orElse: () => Effect.fail(providerFailure(new RequestTimeoutError("Muse", method))),
-      }),
+      this.#within(method, this.#options.requestTimeoutMs ?? 30_000),
     );
   });
   readonly #command = Effect.fn("MuseAgentClient.command")(function* (
@@ -653,6 +676,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     this: MuseAgentClient,
     params: unknown,
     resume: boolean,
+    waitMs: number,
   ) {
     const child = new MuseAgentClient(this.#cli, this.#options, this.#recursiveTools);
     child.on("notification", (event) => this.emit("notification", event));
@@ -661,7 +685,10 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     child.once("exit", (error) => this.#fail(error));
     child.start();
     this.#opening.add(child);
-    const response = yield* child.#openThread(params, resume).pipe(
+    const response = yield* child.#ensureHost().pipe(
+      Effect.andThen(
+        child.#openThread(params, resume).pipe(this.#within(resume ? "thread/resume" : "thread/start", waitMs)),
+      ),
       Effect.flatMap((opened) =>
         this.#stopping
           ? Effect.fail(providerFailure(new Error(sourceText("error.provider.museStopped"))))
