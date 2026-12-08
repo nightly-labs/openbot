@@ -27,12 +27,14 @@ import { browserSecretVault } from "./browser-secret-vault";
 import { conversationPort } from "./conversation-port";
 import { conversationRuntime } from "./conversation-runtime";
 import { useConversationViewScope } from "./conversation-scope";
+import type { ComposerContextHold } from "./stores/composer-actions";
 
 export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; overlay: boolean }) {
   const {
     props,
     currentDraft,
     currentTarget,
+    currentComposerError,
     clearSubmittedDraft,
     updateCurrentDraft,
     submitComposer,
@@ -172,6 +174,33 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
       .slice(0, BROWSER_ELEMENT_NOTE_LIMITS.notes)
       .map((note) => ({ id: note.id, text: note.text.slice(0, BROWSER_ELEMENT_NOTE_LIMITS.text) })),
   );
+  const [heldReason, setHeldReason] = createSignal<string | null>(null);
+  const heldContext = createMemo(
+    () =>
+      `${props.agent?.id ?? ""}\n${currentDraft().text}\n${elementNotes()
+        .map((note) => note.id)
+        .join("\n")}`,
+  );
+  createEffect(heldContext, () => {
+    setHeldReason(null);
+  });
+  const dockError = () => (heldReason() ?? currentComposerError())?.slice(0, BROWSER_DOCK_LIMITS.error) || null;
+  const holdText = (hold: ComposerContextHold): string => {
+    switch (hold) {
+      case "uploading":
+        return t("browser.dock.held.uploading");
+      case "upload-failed":
+        return t("browser.dock.held.uploadFailed");
+      case "voice":
+        return t("browser.dock.held.voice");
+      case "agent":
+        return t("browser.dock.held.agent", { name: props.agent?.name ?? "" });
+      case "key":
+        return t("browser.dock.held.key");
+      case "sending":
+        return t("browser.dock.held.sending");
+    }
+  };
   const changeNote = (kind: "open" | "remove", noteId: string) => {
     const tab = adapterProps.tab;
     if (tab) void changeBrowserElementNotes({ tabId: tab.id, kind, noteId });
@@ -193,13 +222,19 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
   });
 
   function send(text: string) {
+    setHeldReason(null);
     const tab = adapterProps.tab;
     const notes = elementNotes();
     const asked = question();
     if (tab && notes.length > 0 && !asked?.first) {
       const tabId = tab.id;
       const takeNotes = () => void takeBrowserElementNotes(tabId);
-      if (submitComposerWithContext(browserElementNotesMessage(t, tabId, notes), takeNotes)) return;
+      const hold = (reason: ComposerContextHold) => setHeldReason(holdText(reason));
+      if (submitComposerWithContext(browserElementNotesMessage(t, tabId, notes), takeNotes, hold)) return;
+    }
+    if (notes.length > 0 && !text.trim() && !editingDeliveryId()) {
+      setHeldReason(t("browser.dock.held.question"));
+      return;
     }
     if (asked?.first && !editingDeliveryId()) {
       const answer = text.trim();
@@ -295,6 +330,7 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
       island: dockIsland(island()),
       handoffPending: handoffPending(),
       canHandoff: Boolean(onHandoff()),
+      error: dockError(),
     });
   });
   const [overlayShown, setOverlayShown] = createSignal(false);
@@ -424,6 +460,7 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
             media={props.mediaApproval}
             onDismissReply={dismissReply}
             notes={dockNotes()}
+            error={dockError()}
             onOpenNote={(id) => changeNote("open", id)}
             onRemoveNote={(id) => changeNote("remove", id)}
             onOpenChat={() => setActiveRightPanel("browser")}
