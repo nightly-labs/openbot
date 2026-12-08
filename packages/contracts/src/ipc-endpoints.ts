@@ -108,6 +108,7 @@ import type {
   SetAgentMemoryInclusionInput,
   UpdateAgentMemoryInput,
 } from "./ipc-agent-memories";
+import type { AgentMemorySourceSettings, UpdateAgentMemorySourceInput } from "./ipc-agent-memory-source";
 import type { AgentNotificationLevelsSnapshot, SetAgentNotificationLevelInput } from "./ipc-agent-notification-levels";
 import type {
   AgentProfileDraft,
@@ -2130,6 +2131,10 @@ export const IPC_ENDPOINTS = {
     getAgentBuiltinMemory: scopedRequest<string, AgentBuiltinMemorySettings>()("agent:admin:get-builtin-memory"),
     updateAgentBuiltinMemory: scopedRequest<UpdateAgentBuiltinMemoryInput, AgentBuiltinMemorySettings>()(
       "agent:admin:update-builtin-memory",
+    ),
+    getAgentMemorySource: scopedRequest<string, AgentMemorySourceSettings>()("agent:admin:get-memory-source"),
+    updateAgentMemorySource: scopedRequest<UpdateAgentMemorySourceInput, AgentMemorySourceSettings>()(
+      "agent:admin:update-memory-source",
     ),
     getAgentFastMode: scopedRequest<string, AgentFastModeSettings>()("agent:admin:get-fast-mode"),
     updateAgentFastMode: scopedRequest<UpdateAgentFastModeInput, AgentFastModeSettings>()(

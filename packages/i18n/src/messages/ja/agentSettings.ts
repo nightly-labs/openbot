@@ -254,6 +254,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "OpenBot のメモリー",
   "agentSettings.builtinMemory.description":
     "エージェントが自分のメモリーを保存して読み込みます。Mem0 などのメモリーアプリだけを使うにはオフにします。保存済みのメモリーは残ります。",
+  "agentSettings.memorySource.title": "メモリー",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "オフ",
+  "agentSettings.memorySource.account": "{name} アカウント",
+  "agentSettings.memorySource.signedIn": "サインイン済み",
+  "agentSettings.memorySource.signIn": "サインイン",
+  "agentSettings.memorySource.signingIn": "サインイン中",
+  "agentSettings.memorySource.signInTitle": "{agent} 用に {name} にサインイン",
+  "agentSettings.memorySource.signInDescription":
+    "{agent} は {name} アカウントにメモリーを保存し、そこから検索します。エージェントごとに個別にサインインします。OpenBot が保存したメモリーは残ります。",
+  "agentSettings.memorySource.readFailed": "メモリー設定を読み込めませんでした。",
   "agentSettings.browserProfile.label": "ブラウザープロファイル",
   "agentSettings.browserProfile.shared": "共有",
   "agentSettings.browserProfile.agent": "このエージェントのみ",

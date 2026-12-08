@@ -318,6 +318,7 @@
     "./team-protocol/agent-plan-card-v1": "./src/team-protocol/agent-plan-card-v1.ts",
     "./team-protocol/agent-plan-steps-v1": "./src/team-protocol/agent-plan-steps-v1.ts",
     "./team-protocol/agent-builtin-memory-v1": "./src/team-protocol/agent-builtin-memory-v1.ts",
+    "./team-protocol/agent-memory-source-v1": "./src/team-protocol/agent-memory-source-v1.ts",
     "./team-protocol/agent-defaults-v1": "./src/team-protocol/agent-defaults-v1.ts",
     "./team-protocol/agent-welcome-v1": "./src/team-protocol/agent-welcome-v1.ts",
     "./team-protocol/ui-block-auto-answer-v1": "./src/team-protocol/ui-block-auto-answer-v1.ts",

@@ -430,6 +430,15 @@ export const messages = {
   "mobile.agent.planCard.label": "Plan vor langen Aufgaben zeigen",
   "mobile.agent.planCard.footer":
     "Vor einer langen Aufgabe zeigt der Agent seinen Plan. Er beginnt nach 10 s oder wenn du auf Start drückst.",
+  "mobile.agent.memorySource.title": "Gedächtnis",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "Aus",
+  "mobile.agent.memorySource.account": "{name}-Konto",
+  "mobile.agent.memorySource.signedIn": "Angemeldet",
+  "mobile.agent.memorySource.signIn": "Anmelden",
+  "mobile.agent.memorySource.signInTitle": "Bei {name} für {agent} anmelden",
+  "mobile.agent.memorySource.signInDescription":
+    "{agent} speichert und findet seine Erinnerungen in deinem {name}-Konto. Jeder Agent nutzt seine eigene Anmeldung. Von OpenBot gespeicherte Erinnerungen bleiben.",
   "mobile.agent.builtinMemory.label": "OpenBot-Erinnerungen",
   "mobile.agent.builtinMemory.footer":
     "Der Agent speichert und liest eigene Erinnerungen. Schalte dies aus, um nur eine Gedächtnis-App wie Mem0 zu nutzen. Gespeicherte Erinnerungen bleiben.",

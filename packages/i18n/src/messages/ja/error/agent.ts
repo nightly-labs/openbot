@@ -248,4 +248,5 @@ export const messages = {
   "error.agent.terminalFailed": "ターミナルを起動できませんでした。",
   "error.agent.retryUnavailable": "このターンは今は再試行できません。",
   "error.agent.retryModelUnavailable": "このモデルは今このエージェントで使用できません。",
+  "error.agent.memorySourceAccount": "先にこのエージェントでメモリーアプリにサインインしてください。",
 } as const satisfies PartialTranslation<typeof source>;
