@@ -2514,13 +2514,16 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     expectedTurnId: string,
     params: unknown,
   ): Effect.fn.Return<{ turnId: string }, ProviderClientOperationError> {
+    const expectedTurn = Effect.suspend(() =>
+      runtime.activeTurn?.id === expectedTurnId
+        ? Effect.succeed(runtime.activeTurn)
+        : providerFailure(new Error(sourceText("error.backend.steerTurnChanged"))),
+    );
     const waitsForRunningTools = isRecord(params) && params.waitsForRunningTools === true;
-    if (!waitsForRunningTools && runtime.activeTurn && runtime.activeTurn.personRequests === 0)
-      yield* this.#backgroundForegroundSubagents(runtime, runtime.activeTurn);
-    const turn = runtime.activeTurn;
-    if (!turn || turn.id !== expectedTurnId) {
-      return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
-    }
+    const movingTurn = yield* expectedTurn;
+    if (!waitsForRunningTools && movingTurn.personRequests === 0)
+      yield* this.#backgroundForegroundSubagents(runtime, movingTurn);
+    const turn = yield* expectedTurn;
     const clientId = getString(params, "clientUserMessageId");
     const messageId = promptUuid(runtime, clientId);
     takePrompt(runtime, messageId);
