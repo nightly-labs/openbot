@@ -30,4 +30,19 @@ export const messages = {
     "OpenBot teslimatı onaylamadan önce bağlantı kesildi. Başka bir kod göndermekten kaçınmak için teslimatı kontrol edin.",
   "error.auth.deliveryUnknown":
     "OpenBot giriş kodunun gönderilip gönderilmediğini onaylayamadı. Tekrar göndermeden önce teslimatı kontrol edin.",
+  "error.auth.companySignInFailed": "Şirket oturum açma işlemi tamamlanmadı. Tekrar deneyin.",
+  "error.auth.companySignInCancelled": "Şirket oturum açma işlemi iptal edildi.",
+  "error.auth.companySignInTimeout": "Şirket oturum açma işlemi çok uzun sürdü. Oturum açma sayfasını yeniden açın.",
+  "error.auth.companySignInRefused": "Şirketinizdeki oturum açma işlemi iptal edildi veya reddedildi.",
+  "error.auth.companySignInDomainMismatch":
+    "Şirket hesabında, kurulumda yer almayan bir alan adına ait bir e-posta var.",
+  "error.auth.companySignInAccountDisabled": "Şirketiniz bu hesabı kapattı. Yöneticinize başvurun.",
+  "error.auth.companySignInOff": "Bu e-posta için şirket oturum açma özelliği kapalı.",
+  "error.auth.companySignInEmailMissing": "Şirket hesabınız doğrulanmış bir e-posta adresi sağlamadı.",
+  "error.auth.companySignInUnavailable": "Bu OpenBot, şirket oturum açma işlemi için tarayıcı açamıyor.",
+  "error.auth.companySignInProviderRejected": "Sağlayıcı istemci kimliğini veya gizli anahtarını kabul etmedi.",
+  "error.auth.companySignInTokenInvalid": "Sağlayıcı, OpenBot'un doğrulayamadığı bir oturum açma bilgisi döndürdü.",
+  "error.auth.companySignInProviderUnreachable": "Şirket oturum açma sağlayıcısı yanıt vermedi.",
+  "error.auth.companySignInDomainTaken": "Bu alan adlarından biri zaten başka bir sunucu üzerinden oturum açıyor.",
+  "error.auth.companySignInNoServer": "Şirket oturum açma özelliğini ayarlamadan önce bu sunucuyu başlatın.",
 } as const satisfies PartialTranslation<typeof source>;
