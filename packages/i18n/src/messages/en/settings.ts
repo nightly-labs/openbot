@@ -867,6 +867,8 @@ export const messages = defineMessages("settings", {
   "settings.shortcuts.reset": "Reset",
   "settings.shortcuts.resetAll": "Reset all",
   "settings.voice.live.signIn": "Sign in to Codex with your ChatGPT account to use live voice.",
+  "settings.voice.live.otherModelServer":
+    "Live voice does not work when Codex uses a different model server. Voice conversations use dictation and read the replies aloud.",
   "settings.voice.live.account": "Account",
   "settings.voice.live.accountAutomatic": "Automatic",
   "settings.voice.live.accountDescription":

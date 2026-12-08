@@ -856,6 +856,8 @@ export const messages = {
   "settings.shortcuts.reset": "リセット",
   "settings.shortcuts.resetAll": "すべてリセット",
   "settings.voice.live.signIn": "ライブ音声を使うには、ChatGPT アカウントで Codex にサインインしてください。",
+  "settings.voice.live.otherModelServer":
+    "Codex が別のモデルサーバーを使っているときは、ライブ音声は使えません。音声会話では音声入力を使い、返信を読み上げます。",
   "settings.voice.live.account": "アカウント",
   "settings.voice.live.accountAutomatic": "自動",
   "settings.voice.live.accountDescription":

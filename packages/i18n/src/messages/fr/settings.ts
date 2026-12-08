@@ -875,6 +875,8 @@ export const messages = {
   "settings.shortcuts.reset": "Rétablir",
   "settings.shortcuts.resetAll": "Tout rétablir",
   "settings.voice.live.signIn": "Connectez-vous à Codex avec votre compte ChatGPT pour utiliser la voix en direct.",
+  "settings.voice.live.otherModelServer":
+    "La voix en direct ne fonctionne pas quand Codex utilise un autre serveur de modèles. Les conversations vocales utilisent la dictée et lisent les réponses à voix haute.",
   "settings.voice.live.account": "Compte",
   "settings.voice.live.accountAutomatic": "Automatique",
   "settings.voice.live.accountDescription":

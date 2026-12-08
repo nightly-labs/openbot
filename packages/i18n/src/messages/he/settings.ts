@@ -843,6 +843,8 @@ export const messages = {
   "settings.shortcuts.reset": "איפוס",
   "settings.shortcuts.resetAll": "איפוס הכול",
   "settings.voice.live.signIn": "יש להתחבר ל-Codex עם חשבון ChatGPT כדי להשתמש בקול חי.",
+  "settings.voice.live.otherModelServer":
+    "קול חי לא עובד כש-Codex משתמש בשרת מודלים אחר. שיחות קוליות משתמשות בהכתבה ומקריאות את התשובות בקול.",
   "settings.voice.live.account": "חשבון",
   "settings.voice.live.accountAutomatic": "אוטומטי",
   "settings.voice.live.accountDescription": "חשבון ChatGPT שבו משתמש הקול החי. יש לבחור חשבון שהמינוי שלו כולל קול.",
