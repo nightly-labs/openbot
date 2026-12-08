@@ -294,6 +294,9 @@ All notable changes to OpenBot will be documented here. The project follows
   with its mounted files until you quit the new version.
 - Closing the main window no longer writes the error "Unable to shut down the browser window" to the
   log.
+- Show the activity of the server that you have open in Settings > Profile, on the desktop app and
+  in the web app. Before, the desktop app showed only the activity of your computer, so it showed 0
+  tokens when your agents run on a server, and the web app showed no activity.
 
 ## [0.86.1] - 2026-12-08
 
