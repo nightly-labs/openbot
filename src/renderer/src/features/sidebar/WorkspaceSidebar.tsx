@@ -12,6 +12,7 @@ import { type SidebarPromoCard, SidebarPromoDeck } from "@openbot/ui/features/si
 import { sidebarAgentOrder } from "@openbot/ui/features/sidebar/sidebar-agent-order";
 import { sidebarChannelWaits } from "@openbot/ui/features/sidebar/sidebar-agent-states";
 import { teamMemberName } from "@openbot/ui/features/team/TeamPersonAvatar";
+import { WrappedPromoCard } from "@openbot/ui/features/wrapped/WrappedEntry";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
 import { appPort } from "../../app-port";
@@ -47,6 +48,7 @@ import { useSettings } from "../settings/settings-context";
 import { usePresence } from "../team/team-context";
 import { SidebarUpdateIsland } from "../updates/SidebarUpdateIsland";
 import { useWindowPage } from "../window/window-page-context";
+import { useWrapped } from "../wrapped/wrapped-context";
 import { createCommunityCardVisibility } from "./community-card";
 import { DevWorktreeLabel } from "./DevWorktreeLabel";
 import { createSidebarAlertCards, SidebarAlertCards } from "./SidebarAlertCards";
@@ -200,10 +202,25 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
       />
     ),
   };
+  const wrapped = useWrapped();
+  const wrappedPromoCard: SidebarPromoCard = {
+    id: "wrapped",
+    get label() {
+      return t("wrapped.title");
+    },
+    content: () => (
+      <Show when={wrapped.entry()}>
+        {(entry) => (
+          <WrappedPromoCard year={entry().year} onOpen={() => entry().onOpen()} onDismiss={wrapped.dismissPromo} />
+        )}
+      </Show>
+    ),
+  };
   const chromeExtensionCardShown = createMemo(
     () => centralAuth().status === "signed_in" && !chromeExtensionDismissed(),
   );
   const promoCards = createMemo(() => [
+    ...(wrapped.promoShown() ? [wrappedPromoCard] : []),
     ...(chromeExtensionCardShown() ? [chromeExtensionCard] : []),
     ...(mobileAppDismissed() ? [] : [mobileAppPromoCard]),
   ]);
@@ -296,6 +313,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
                 addCreatesServer: serverActions.addCreatesServer(),
                 hiddenServers: serverActions.hiddenServers(),
                 credits: windowPage.creditsMenu(),
+                wrapped: wrapped.entry(),
                 ...serverActions.callbacks,
               }
             : undefined
