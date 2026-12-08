@@ -487,6 +487,11 @@ export const messages = {
   "mobile.chat.exchange.updateFrom": "進展來自",
   "mobile.chat.exchange.messaged": "已發訊息給",
   "mobile.chat.exchange.messageFrom": "訊息來自",
+  "mobile.chat.activityGroup.runs": { one: "{count} 次自動化任務執行", other: "{count} 次自動化任務執行" },
+  "mobile.chat.activityGroup.messages": { one: "{count} 條訊息", other: "{count} 條訊息" },
+  "mobile.chat.activityGroup.group": "{items}，來自",
+  "mobile.chat.activityGroup.show": "顯示與 {agents} 的{items}",
+  "mobile.chat.activityGroup.hide": "隱藏與 {agents} 的{items}",
   "mobile.chat.exchange.agentCount": { one: "{count} 個助手", other: "{count} 個助手" },
   "mobile.chat.exchange.group": { one: "與 {count} 位成員的對話", other: "與 {count} 位成員的對話" },
   "mobile.chat.exchange.showMessages": {

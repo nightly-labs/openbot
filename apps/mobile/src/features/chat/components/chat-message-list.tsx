@@ -62,6 +62,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar";
+import { ChatActivityGroup } from "@/features/chat/components/chat-activity-group";
 import { ChatActivityRow, type ChatActivitySpec } from "@/features/chat/components/chat-activity-row";
 import { ChatAppSuggestion, ChatMcpSignIn } from "@/features/chat/components/chat-app-suggestion";
 import { type ApprovalDecision, ChatApprovalCard } from "@/features/chat/components/chat-approval-card";
@@ -856,6 +857,8 @@ const MessageRow = memo(function MessageRow({
       <NoticeRow key={message.id} message={message} />
     ) : message.kind === "compaction" ? (
       <CompactionRow key={message.id} message={message} />
+    ) : message.kind === "activity-group" ? (
+      <ChatActivityGroup key={message.id} group={message} agents={agents} agentsById={agentsById} />
     ) : message.kind === "exchange-group" ? (
       <ChatExchangeGroup key={message.id} group={message} agents={agents} agentsById={agentsById} />
     ) : message.kind === "exchange" || message.kind === "channel-routing" ? (

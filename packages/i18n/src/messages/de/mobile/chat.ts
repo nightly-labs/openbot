@@ -519,6 +519,11 @@ export const messages = {
   "mobile.chat.exchange.updateFrom": "Aktualisierung von",
   "mobile.chat.exchange.messaged": "Nachricht gesendet an",
   "mobile.chat.exchange.messageFrom": "Nachricht von",
+  "mobile.chat.activityGroup.runs": { one: "{count} Routine-Ausführung", other: "{count} Routine-Ausführungen" },
+  "mobile.chat.activityGroup.messages": { one: "{count} Nachricht", other: "{count} Nachrichten" },
+  "mobile.chat.activityGroup.group": "{items} mit",
+  "mobile.chat.activityGroup.show": "{items} mit {agents} anzeigen",
+  "mobile.chat.activityGroup.hide": "{items} mit {agents} ausblenden",
   "mobile.chat.exchange.agentCount": { one: "{count} Agent", other: "{count} Agenten" },
   "mobile.chat.exchange.group": { one: "{count} Nachricht mit", other: "{count} Nachrichten mit" },
   "mobile.chat.exchange.showMessages": {
