@@ -39,6 +39,7 @@ export const messages = {
   "mobile.app.route.usage": "사용량",
   "mobile.app.route.marketplace": "마켓플레이스",
   "mobile.app.route.library": "라이브러리",
+  "mobile.app.route.dashboard": "대시보드",
   "mobile.app.quickAction.search": "검색",
   "mobile.app.quickAction.share": "OpenBot 공유",
   "mobile.app.quickAction.support": "잠깐, 삭제하지 마세요!",
