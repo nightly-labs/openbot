@@ -42,7 +42,8 @@ import { classifyFailure } from "@openbot/telemetry";
 import { Deferred, Effect, Exit, Fiber, Option, Schema, Scope } from "effect";
 import { z } from "zod";
 import { advertisedZodShape } from "./agent/advertised-json-schema";
-import { isTurnContextBlock, USER_LANGUAGE_LINE } from "./agent/developer-instructions";
+import { isTurnContextBlock } from "./agent/developer-instructions";
+import { USER_LANGUAGE_LINE } from "./agent/openbot-personality";
 import {
   PLAN_APPROVE,
   PLAN_MODE_OFF,
@@ -132,6 +133,7 @@ import {
   LOST_BACKGROUND_WORK_TAG,
 } from "./conversation-snapshots";
 import { runCauseEffect } from "./effect-boundary";
+import { encodedAfterProvider, listedModelValue } from "./encoded-model-id";
 import { skillFolderNames } from "./home-skills";
 import { IdleThreadPool } from "./idle-thread-pool";
 import { MCP_STDIO_PROBE_TIMEOUT_MS } from "./mcp-probe";
@@ -1473,8 +1475,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       const models = new Map<string, (typeof discovered)[number]>();
       for (const model of discovered) {
         const id = model.resolvedModel?.trim() || model.value.trim();
-        if (!id || models.has(id)) continue;
-        models.set(id, model);
+        const listed = id && encodedAfterProvider(id);
+        if (!listed || models.has(listed)) continue;
+        models.set(listed, model);
       }
       const effortCapabilities = new Map<string, ClaudeEffortCapability>();
       const sdkValues = new Map<string, string>();
@@ -1493,10 +1496,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             ? null
             : { supported: supportedReasoningEfforts, defaultEffort: defaultReasoningEffort },
         );
-        sdkValues.set(id, model.value.trim() === "default" ? id : model.value.trim() || id);
+        const value = model.value.trim();
+        const providerId = listedModelValue(id);
+        sdkValues.set(id, value === "default" ? providerId : value || providerId);
         return {
           model: id,
-          displayName: model.displayName,
+          displayName: id === providerId || model.displayName?.trim() ? model.displayName : providerId,
           defaultReasoningEffort,
           supportedReasoningEfforts: supportedReasoningEfforts.map((reasoningEffort) => ({ reasoningEffort })),
           ...(model.supportsFastMode ? { serviceTiers: [{ id: CLAUDE_FAST_SERVICE_TIER, name: "Fast" }] } : {}),
@@ -3829,7 +3834,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   }
 
   #sdkModel(model: string): string {
-    return this.#modelSdkValues.get(model) ?? (CLAUDE_LISTED_MODELS.has(model) ? model : normalizeClaudeModel(model));
+    const providerModel = listedModelValue(model);
+    return (
+      this.#modelSdkValues.get(model) ??
+      (CLAUDE_LISTED_MODELS.has(model) || providerModel !== model ? providerModel : normalizeClaudeModel(model))
+    );
   }
 }
 

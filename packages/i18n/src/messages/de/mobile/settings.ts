@@ -767,7 +767,8 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "Einladungslink konnte nicht geladen werden.",
   "mobile.settings.invite.unavailable": "Einladungslinks sind auf diesem Kontoserver nicht verfügbar.",
   "mobile.settings.voice.cues.title": "Start- und Endtöne",
-  "mobile.settings.voice.cues.footer": "Spielt einen kurzen Ton, wenn ein Sprachgespräch beginnt und wenn es endet.",
+  "mobile.settings.voice.cues.footer":
+    "Spielt einen kurzen Ton, wenn ein Sprachgespräch beginnt, wenn es endet und jedes Mal, wenn du an der Reihe bist.",
   "mobile.settings.voice.profile.title": "Nur meine Stimme",
   "mobile.settings.voice.profile.on": "Ein",
   "mobile.settings.voice.profile.off": "Aus",

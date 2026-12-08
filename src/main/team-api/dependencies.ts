@@ -287,6 +287,9 @@ export interface TeamApiConnectors {
     | "setWhatsAppStatusReactions"
     | "setWhatsAppSenderReadOnly"
     | "setWhatsAppGroupEveryMessage"
+    | "whatsappAgentOverview"
+    | "connectWhatsAppAgent"
+    | "disconnectWhatsAppAgent"
   >;
 }
 

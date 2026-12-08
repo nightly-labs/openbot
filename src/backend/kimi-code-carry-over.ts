@@ -2,11 +2,12 @@ import { execFile } from "node:child_process";
 import { chmodSync, constants, copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
-import { Effect, Schema } from "effect";
+import { Effect, Schema, Semaphore } from "effect";
 import { cliPathEnvironment, cliSpawnTarget } from "./cli";
 import { kimiCodeHomeDirectory, kimiHomeDirectory } from "./process-confinement";
-import type { ProviderClientOperationError } from "./provider-client-effects";
+import { ProviderClientOperationError } from "./provider-client-effects";
 
 const execFileAsync = promisify(execFile);
 const logger = createOpenBotLogger("kimi-code-carry-over");
@@ -84,18 +85,20 @@ export function kimiCodeCarriedSessionId(
   cli: { readonly executable: string; readonly launchPath?: string },
   env: () => NodeJS.ProcessEnv,
 ): (sessionId: string) => Effect.Effect<string | null, ProviderClientOperationError> {
-  let migration: Effect.Effect<void> | undefined;
-  const migrateOnce = Effect.gen(function* () {
-    migration ??= yield* Effect.cached(
-      runKimiMigrate(cli, env()).pipe(
-        Effect.tap(() => Effect.sync(() => logger.info("Moved Kimi CLI chats to Kimi Code."))),
-        Effect.catch((failure) =>
-          Effect.sync(() => logger.warn("Could not move Kimi CLI chats to Kimi Code.", { error: failure.cause })),
+  const lock = Semaphore.makeUnsafe(1);
+  let migrated = false;
+  const migrateOnce = lock.withPermit(
+    Effect.gen(function* () {
+      if (migrated) return;
+      yield* runKimiMigrate(cli, env()).pipe(
+        Effect.mapError(
+          () => new ProviderClientOperationError({ cause: new Error(sourceText("error.provider.tryAgain")) }),
         ),
-      ),
-    );
-    return yield* migration;
-  });
+      );
+      migrated = true;
+      logger.info("Moved Kimi CLI chats to Kimi Code.");
+    }),
+  );
   return (sessionId) =>
     KIMI_CLI_SESSION_ID.test(sessionId)
       ? migrateOnce.pipe(Effect.as(`${KIMI_CODE_SESSION_PREFIX}${sessionId}`))

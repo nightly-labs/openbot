@@ -623,6 +623,13 @@ export class ProviderRuntime implements ProviderPort {
               interruptibleStart: true,
               ...(longStart ? { startTimeoutMs: this.#longStartWaitMs(provider) } : {}),
             }).pipe(Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause }))),
+          loginClient: (provider, cli, accountEnvironment) =>
+            this.#clientFactory
+              ? this.#clientFactory(provider, cli, undefined, accountEnvironment)
+              : requireProviderDriver(provider).createClient(cli, this.#requestTimeoutMs, {
+                  ...this.#credentials,
+                  accountEnvironment,
+                }),
           stopClient: (client) =>
             Effect.gen({ self: this }, function* () {
               yield* client.stop().pipe(Effect.ignore);
@@ -1175,7 +1182,10 @@ export class ProviderRuntime implements ProviderPort {
             const released = this.#released.has(provider) && !this.#clients.has(provider);
             const releasedCli = this.#releasedUsageCli(provider);
             const kept = released ? this.#lastUsage.get(provider) : undefined;
-            const idleRead = kept && usageWindowHasReset(kept) ? this.#idleUsageRead(provider) : undefined;
+            const idleRead =
+              released && (kept ? usageWindowHasReset(kept) : !this.#usageUnreported.has(provider))
+                ? this.#idleUsageRead(provider)
+                : undefined;
             if (releasedCli) {
               usage = yield* this.#readReleasedUsage(provider, releasedCli, defaultUsageModel(provider)).pipe(deadline);
             } else if (idleRead) {

@@ -204,6 +204,7 @@ import {
   parseBrowserToolArguments,
   parseBrowserToolCall,
 } from "./browser-tools";
+import { pageHoldsUnsentText, watchUserEdits } from "./browser-unsent-text";
 import { runCauseEffect } from "./effect-boundary";
 import {
   BROWSER_VALUE_MORE,
@@ -318,6 +319,7 @@ const IDLE_TAB_SWEEP_MS = 60_000;
 const MAX_IDLE_AWAKE_TABS = 3;
 const AWAKE_TAB_GRACE_MS = 2 * 60_000;
 const IDLE_TAB_FREEZE_MS = 2 * 60_000;
+const UNSENT_TEXT_CHECK_MS = 2_000;
 const IDLE_UNLOAD_NOTE =
   "Note: this tab was not used for some time, so its page was unloaded to free memory and loaded again from its address. Scripts that you injected, page variables, form input and the tab history from before are gone. Set them up again if you need them. An idle tab unloads sooner when several other tabs are open: close the tabs that you no longer need.";
 const PAGE_CLOSED_TAB_ERROR = (tabId: string) =>
@@ -849,9 +851,51 @@ export class BrowserHost {
         tab.contents.setBackgroundThrottling(true);
         this.#setIdleFocus(tab, false);
       }
-      if (this.#mayFreeze(tab) && now - tab.lastUsedAt >= this.#idleTabFreezeMs) this.#setFrozen(tab, true);
+      if (this.#mayFreeze(tab) && now - tab.lastUsedAt >= this.#idleTabFreezeMs) this.#freeze(tab);
     }
   }
+
+  #freeze(tab: BrowserHostTab): void {
+    if (tab.closing) return;
+    if (tab.engine.frozen) {
+      this.#setFrozen(tab, true);
+      return;
+    }
+    Effect.runFork(
+      this.#checkUnsentText(tab).pipe(
+        Effect.flatMap((answer) =>
+          Effect.sync(() => {
+            if (Option.isNone(answer) || this.#viewShown(tab.view) || this.#tabBusy(tab) || !this.#mayFreeze(tab))
+              return;
+            this.#setFrozen(tab, true);
+          }),
+        ),
+        Effect.forkIn(tab.scope, { startImmediately: true }),
+      ),
+    );
+  }
+
+  readonly #checkUnsentText = Effect.fn("BrowserHost.checkUnsentText")(function* (
+    this: BrowserHost,
+    tab: BrowserHostTab,
+  ) {
+    const contents = tab.contents;
+    const answer = yield* browserCall(() => pageHoldsUnsentText(contents)).pipe(
+      Effect.timeoutOption(UNSENT_TEXT_CHECK_MS),
+      Effect.catch(() => Effect.succeed(Option.some(false))),
+    );
+    if (Option.isSome(answer)) tab.unsentText = answer.value;
+    return answer;
+  });
+
+  readonly #holdsUnsentText = Effect.fn("BrowserHost.holdsUnsentText")(function* (
+    this: BrowserHost,
+    tab: BrowserHostTab,
+  ) {
+    if (tab.engine.frozen) return tab.unsentText !== false;
+    if (tab.engine.dialog) return tab.unsentText === true;
+    return Option.getOrElse(yield* this.#checkUnsentText(tab), () => tab.unsentText === true);
+  });
 
   #unthrottle(tab: BrowserHostTab): void {
     if (tab.contents.isDestroyed()) return;
@@ -910,6 +954,14 @@ export class BrowserHost {
     );
   }
 
+  #tabWatched(tab: BrowserHostTab): boolean {
+    return (this.#activeTabId === tab.id && this.#viewShown(tab.view)) || tab.viewInvalidations.size > 0;
+  }
+
+  #pageWatched(): boolean {
+    return [...this.#tabs.values()].some((tab) => this.#tabWatched(tab));
+  }
+
   #tabInUse(tab: BrowserHostTab): boolean {
     return (this.#activeTabId === tab.id && this.#viewShown(tab.view)) || this.#tabBusy(tab);
   }
@@ -930,6 +982,7 @@ export class BrowserHost {
   }
 
   readonly #sleep = Effect.fn("BrowserHost.sleep")(function* (this: BrowserHost, tab: BrowserHostTab) {
+    if (yield* this.#holdsUnsentText(tab)) return;
     const saved = savedPreview(tab);
     const capture = saved ? undefined : yield* this.#previewCapture(tab);
     const sleeping: NonNullable<BrowserHostTab["sleeping"]> = { title: tab.contents.getTitle(), preview: null };
@@ -945,6 +998,12 @@ export class BrowserHost {
               saved ??
               (capture ? yield* Deferred.await(capture.frame).pipe(Effect.catch(() => Effect.succeed(null))) : null);
             if (tab.sleeping !== sleeping || tab.closing || tab.contents.isDestroyed()) return;
+            if (yield* this.#holdsUnsentText(tab)) {
+              tab.sleeping = undefined;
+              tab.pendingRestore = undefined;
+              this.#emitChanged();
+              return;
+            }
             unloaded = true;
             tab.idleUnloadNoted = new Set();
             yield* this.#closeRenderer(tab);
@@ -1093,7 +1152,7 @@ export class BrowserHost {
     ownerAgentId: string | null = null,
     focus = false,
   ): Effect.fn.Return<BrowserTab, BrowserOperationError> {
-    return yield* this.#open(url, ownerThreadId, ownerAgentId, focus, false, null);
+    return yield* this.#open(url, ownerThreadId, ownerAgentId, focus, false, null, "person");
   }).bind(this);
 
   readonly openPrivate = Effect.fn("BrowserHost.openPrivate")(function* (
@@ -1102,7 +1161,7 @@ export class BrowserHost {
   ): Effect.fn.Return<BrowserTab, BrowserOperationError> {
     const privateSession = session.fromPartition(`openbot-private-${randomUUID()}`, { cache: false });
     this.#configureSession(privateSession, false);
-    return yield* this.#open(url, null, null, false, true, null, privateSession);
+    return yield* this.#open(url, null, null, false, true, null, "person", privateSession);
   }).bind(this);
 
   readonly #open = Effect.fn("BrowserHost.openTab")(function* (
@@ -1113,6 +1172,7 @@ export class BrowserHost {
     focus: boolean,
     closeOnFailure: boolean,
     firstLoadTimeoutMs: number | null,
+    openedBy: "person" | "agent",
     privateSession?: Session,
     firstLoadEnd: NavigationEnd = "load",
   ): Effect.fn.Return<BrowserTab, BrowserOperationError> {
@@ -1142,7 +1202,7 @@ export class BrowserHost {
 
     this.#tabs.set(tab.id, tab);
     this.#bindTabEvents(tab);
-    this.#activeTabId = tab.id;
+    if (openedBy === "person" || !this.#pageWatched()) this.#activeTabId = tab.id;
     tab.focusOnVisible = focus;
     tab.focusOnCommit = focus;
     this.#syncAttachedView();
@@ -2719,6 +2779,7 @@ export class BrowserHost {
           false,
           true,
           AGENT_OPEN_LOAD_TIMEOUT_MS,
+          "agent",
           undefined,
           "ready",
         );
@@ -4318,6 +4379,7 @@ export class BrowserHost {
     this.#bindUserBrowsing(tab);
     contents.on("did-start-loading", () => this.#emitPageChange());
     contents.on("dom-ready", () => {
+      watchUserEdits(contents);
       void contents.insertCSS(":where(html) { scrollbar-gutter: stable; }").catch(() => undefined);
       if (this.#agentRunsTab(tab)) refuseCookieBanners(contents);
       if (this.#tabs.get(tab.id) === tab) this.#elementNotes.pageLoaded(tab);
@@ -4500,7 +4562,7 @@ export class BrowserHost {
           this.#tabs.set(popup.id, popup);
           this.#bindTabEvents(popup);
           tab.popupFailure = undefined;
-          this.#activeTabId = popup.id;
+          if (this.#tabWatched(tab) || !this.#pageWatched()) this.#activeTabId = popup.id;
           popup.focusOnVisible = this.#tabHasFocus();
           this.#syncAttachedView();
           this.#emitChanged();

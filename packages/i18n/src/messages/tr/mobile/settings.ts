@@ -743,7 +743,8 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "Davet bağlantın yüklenemedi.",
   "mobile.settings.invite.unavailable": "Davet bağlantıları bu hesap sunucusunda kullanılamıyor.",
   "mobile.settings.voice.cues.title": "Başlangıç ve bitiş sesleri",
-  "mobile.settings.voice.cues.footer": "Sesli konuşma başladığında ve bittiğinde kısa bir ses çalar.",
+  "mobile.settings.voice.cues.footer":
+    "Sesli konuşma başladığında, bittiğinde ve her konuşma sırası size geldiğinde kısa bir ses çalar.",
   "mobile.settings.voice.profile.title": "Yalnızca benim sesim",
   "mobile.settings.voice.profile.on": "Açık",
   "mobile.settings.voice.profile.off": "Kapalı",

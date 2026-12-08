@@ -648,7 +648,8 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "Kan je uitnodigingslink niet laden.",
   "mobile.settings.invite.unavailable": "Uitnodigingslinks zijn niet beschikbaar op deze accountserver.",
   "mobile.settings.voice.cues.title": "Start- en eindgeluiden",
-  "mobile.settings.voice.cues.footer": "Speel een kort geluid af wanneer een spraakgesprek begint en eindigt.",
+  "mobile.settings.voice.cues.footer":
+    "Speel een kort geluid af wanneer een spraakgesprek begint en eindigt, en telkens wanneer jij aan de beurt bent.",
   "mobile.settings.voice.profile.title": "Alleen mijn stem",
   "mobile.settings.voice.profile.on": "Aan",
   "mobile.settings.voice.profile.off": "Uit",
