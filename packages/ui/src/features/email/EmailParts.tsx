@@ -3,6 +3,7 @@ import {
   buttonVariants,
   Check,
   ContextMenu,
+  Copy,
   DropdownMenu,
   Ellipsis,
   Folder,
@@ -124,6 +125,25 @@ export function SideMenu(props: { label: string; menu: JSX.Element; children: JS
       <ContextMenu.Portal>
         <ContextMenu.Content class={props.menuClass} aria-label={props.label}>
           {props.menu}
+        </ContextMenu.Content>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
+  );
+}
+
+export function EmailAddressMenu(props: { address: string; children: JSX.Element }) {
+  const { t } = useText();
+  return (
+    <ContextMenu.Root modal={false}>
+      <ContextMenu.Trigger as="span" class="email-address-menu">
+        {props.children}
+      </ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Content aria-label={props.address}>
+          <ContextMenu.Item onSelect={() => void navigator.clipboard.writeText(props.address)}>
+            <Copy aria-hidden="true" />
+            {t("email.action.copyAddress")}
+          </ContextMenu.Item>
         </ContextMenu.Content>
       </ContextMenu.Portal>
     </ContextMenu.Root>

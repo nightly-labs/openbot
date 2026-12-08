@@ -73,6 +73,7 @@ export const messages = {
   "email.row.count": { one: "{count} ileti", other: "{count} ileti" },
   "email.row.actions": "{subject} için işlemler",
 
+  "email.action.copyAddress": "E-posta adresini kopyala",
   "email.action.markRead": "Okundu olarak işaretle",
   "email.action.markAllRead": "Tümünü okundu olarak işaretle",
   "email.action.markUnread": "Okunmadı olarak işaretle",

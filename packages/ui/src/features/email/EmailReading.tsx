@@ -37,7 +37,16 @@ import { Composer, composeContent, type EmailDraft, FromMenu } from "./EmailComp
 import { DictationGlow } from "./EmailDictation";
 import { EmailHtmlBody, type EmailHtmlHost } from "./EmailHtmlBody";
 import { moveTo, senderHere, threadHere } from "./EmailList";
-import { FolderMark, MenuMark, openReply, revealSelectedRow, SenderMark, TagMark, useEmailTime } from "./EmailParts";
+import {
+  EmailAddressMenu,
+  FolderMark,
+  MenuMark,
+  openReply,
+  revealSelectedRow,
+  SenderMark,
+  TagMark,
+  useEmailTime,
+} from "./EmailParts";
 import type { EmailReplySuggester } from "./EmailSuggestions";
 import { EmailTemplatePreview } from "./EmailTemplateMenu";
 import { emailTextSegments } from "./email-html";
@@ -109,8 +118,10 @@ function MessageView(props: {
         aria-expanded={open() ? "true" : "false"}
         onClick={() => setOpen(!open())}
       >
-        <span class="email-message-from">{senderName(props.message.from)}</span>
-        <span class="email-message-address">{props.message.from.address}</span>
+        <EmailAddressMenu address={props.message.from.address}>
+          <span class="email-message-from">{senderName(props.message.from)}</span>
+          <span class="email-message-address">{props.message.from.address}</span>
+        </EmailAddressMenu>
         <span class="email-message-at">{time.full(props.message.at)}</span>
       </Button>
       <Show when={open()} fallback={<p class="email-message-snippet">{snippetOf(props.message.text)}</p>}>
@@ -161,7 +172,9 @@ function PeopleLine(props: { label: string; people: readonly EmailPerson[] }) {
           <For each={props.people}>
             {(person, index) => (
               <>
-                <span title={person.address}>{senderName(person)}</span>
+                <EmailAddressMenu address={person.address}>
+                  <span title={person.address}>{senderName(person)}</span>
+                </EmailAddressMenu>
                 <Show when={index() < props.people.length - 1}>{", "}</Show>
               </>
             )}
@@ -336,19 +349,21 @@ function ThreadHeading(props: { view: EmailViewState; item: EmailListItem }) {
       <div class="email-heading-text">
         <h3>{props.item.subject}</h3>
         <p>
-          <LabelTooltip
-            content={onlySender() ? t("email.action.allSenders") : t("email.action.onlyFrom", { name: name() })}
-          >
-            <LabelTooltipTrigger
-              as="button"
-              type="button"
-              class="email-heading-sender"
-              aria-pressed={onlySender() ? "true" : "false"}
-              onClick={() => view.setSender(onlySender() ? null : props.item.from.address)}
+          <EmailAddressMenu address={props.item.from.address}>
+            <LabelTooltip
+              content={onlySender() ? t("email.action.allSenders") : t("email.action.onlyFrom", { name: name() })}
             >
-              {name()} <span>{props.item.from.address}</span>
-            </LabelTooltipTrigger>
-          </LabelTooltip>
+              <LabelTooltipTrigger
+                as="button"
+                type="button"
+                class="email-heading-sender"
+                aria-pressed={onlySender() ? "true" : "false"}
+                onClick={() => view.setSender(onlySender() ? null : props.item.from.address)}
+              >
+                {name()} <span>{props.item.from.address}</span>
+              </LabelTooltipTrigger>
+            </LabelTooltip>
+          </EmailAddressMenu>
           <Show when={folderName()}>
             {(label) => (
               <LabelTooltip content={label()}>

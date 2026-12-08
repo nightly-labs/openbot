@@ -67,6 +67,7 @@ export function isToggleDevToolsShortcut(input: BrowserShortcutInput): boolean {
 export type ChatEditAction = "undo" | "redo" | "cut" | "copy" | "paste" | "pasteAndMatchStyle" | "delete" | "selectAll";
 
 export type ChatContextMenuItem =
+  | { kind: "copy-email"; address: string }
   | { kind: "copy-link" }
   | { kind: "copy-image" }
   | { kind: "separator" }
@@ -93,12 +94,37 @@ export interface ChatContextMenuParams {
   pasteAndMatchStyle: boolean;
 }
 
+const ANGLE_ADDRESS = /<([^<>]+)>/u;
+
+export function mailtoAddress(link: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(link);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "mailto:") return null;
+  let path = url.pathname;
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    return null;
+  }
+  const addresses = path
+    .split(",")
+    .map((address) => (ANGLE_ADDRESS.exec(address)?.[1] ?? address).trim())
+    .filter(Boolean);
+  return addresses.length > 0 ? addresses.join(", ") : null;
+}
+
 export function chatContextMenuItems(params: ChatContextMenuParams): ChatContextMenuItem[] {
   const items: ChatContextMenuItem[] = [];
   const separate = () => {
     if (items.length > 0) items.push({ kind: "separator" });
   };
   const edit = (action: ChatEditAction, enabled: boolean) => items.push({ kind: "edit", action, enabled });
+  const address = mailtoAddress(params.linkURL);
+  if (address) items.push({ kind: "copy-email", address });
   if (params.linkURL) items.push({ kind: "copy-link" });
   if (params.mediaType === "image" && params.hasImageContents) items.push({ kind: "copy-image" });
   const flags = params.editFlags;

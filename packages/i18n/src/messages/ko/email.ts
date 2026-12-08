@@ -73,6 +73,7 @@ export const messages = {
   "email.row.count": { other: "메시지 {count}개" },
   "email.row.actions": "{subject} 작업",
 
+  "email.action.copyAddress": "이메일 주소 복사",
   "email.action.markRead": "읽음으로 표시",
   "email.action.markAllRead": "모두 읽음으로 표시",
   "email.action.markUnread": "읽지 않음으로 표시",
