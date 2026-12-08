@@ -402,6 +402,15 @@ export const messages = {
   "mobile.agent.browserProfile.saveFailed": "OpenBot เปลี่ยนโปรไฟล์เบราว์เซอร์ของเอเจนต์ไม่สำเร็จ",
   "mobile.agent.planCard.label": "แสดงแผนก่อนงานที่ใช้เวลานาน",
   "mobile.agent.planCard.footer": "ก่อนเริ่มงานที่ใช้เวลานาน เอเจนต์จะแสดงแผน และเริ่มหลังจาก 10 s หรือเมื่อคุณกด “เริ่ม”",
+  "mobile.agent.memorySource.title": "ความจำ",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "ปิด",
+  "mobile.agent.memorySource.account": "บัญชี {name}",
+  "mobile.agent.memorySource.signedIn": "ลงชื่อเข้าใช้แล้ว",
+  "mobile.agent.memorySource.signIn": "ลงชื่อเข้าใช้",
+  "mobile.agent.memorySource.signInTitle": "ลงชื่อเข้าใช้ {name} สำหรับ {agent}",
+  "mobile.agent.memorySource.signInDescription":
+    "{agent} จะบันทึกและค้นหาความจำในบัญชี {name} ของคุณ เอเจนต์แต่ละตัวใช้การลงชื่อเข้าใช้ของตนเอง ความจำที่ OpenBot บันทึกไว้ยังคงอยู่",
   "mobile.agent.builtinMemory.label": "ความจำของ OpenBot",
   "mobile.agent.builtinMemory.footer":
     "เอเจนต์บันทึกและอ่านความจำของตัวเอง ปิดเพื่อใช้เฉพาะแอปความจำ เช่น Mem0 ความจำที่บันทึกไว้ยังคงอยู่",

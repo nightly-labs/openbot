@@ -416,6 +416,15 @@ export const messages = {
   "mobile.agent.planCard.label": "긴 작업 전에 계획 표시",
   "mobile.agent.planCard.footer":
     "긴 작업 전에 에이전트가 계획을 보여줘요. 10초 후 또는 시작을 누르면 작업이 시작돼요.",
+  "mobile.agent.memorySource.title": "메모리",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "꺼짐",
+  "mobile.agent.memorySource.account": "{name} 계정",
+  "mobile.agent.memorySource.signedIn": "로그인됨",
+  "mobile.agent.memorySource.signIn": "로그인",
+  "mobile.agent.memorySource.signInTitle": "{agent}용 {name} 로그인",
+  "mobile.agent.memorySource.signInDescription":
+    "{agent}이(가) {name} 계정에 메모리를 저장하고 찾아요. 에이전트마다 각자 로그인해요. OpenBot이 저장한 메모리는 그대로 남아요.",
   "mobile.agent.builtinMemory.label": "OpenBot 메모리",
   "mobile.agent.builtinMemory.footer":
     "에이전트가 자신의 메모리를 저장하고 읽어요. Mem0 같은 메모리 앱만 쓰려면 끄세요. 저장된 메모리는 그대로 남아요.",

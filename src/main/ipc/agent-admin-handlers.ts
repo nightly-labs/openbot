@@ -10,6 +10,7 @@ import {
   decodeAgentBrowserProfile,
   decodeAgentBuiltinMemorySettings,
   decodeAgentDefaultsOverview,
+  decodeAgentMemorySourceSettings,
   decodeAgentPlanCardSettings,
   decodeAgentSpeedSettings,
   decodeBrowserComputerSharing,
@@ -37,6 +38,7 @@ import {
   parseUpdateAgentDefaultsInput,
   parseUpdateAgentFastModeInput,
   parseUpdateAgentHostSettingsInput,
+  parseUpdateAgentMemorySourceInput,
   parseUpdateAgentNewChatInput,
   parseUpdateAgentPlanCardInput,
   parseUpdateBrowserProfileInput,
@@ -61,6 +63,10 @@ import {
   AGENT_HOST_SETTINGS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-host-settings-v1";
 import { AGENT_INSTALL_CAPABILITY, AGENT_INSTALL_ROUTES } from "@openbot/contracts/team-protocol/agent-install-v1";
+import {
+  AGENT_MEMORY_SOURCE_CAPABILITY,
+  AGENT_MEMORY_SOURCE_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_NEW_CHAT_CAPABILITY, AGENT_NEW_CHAT_ROUTES } from "@openbot/contracts/team-protocol/agent-new-chat-v1";
 import {
   AGENT_PLAN_CARD_CAPABILITY,
@@ -235,6 +241,14 @@ export function agentAdminIpcHandlers({
       updateAgentBuiltinMemory: scopedHandler(parseUpdateAgentBuiltinMemoryInput, {
         local: (input) => runCauseEffect(hostSettings.updateBuiltinMemory(input)),
         remote: (input, serverId) => remoteBuiltinMemory(serverId, AGENT_BUILTIN_MEMORY_ROUTES.update, input),
+      }),
+      getAgentMemorySource: scopedHandler((value) => requireString(value, "agentId"), {
+        local: (agentId) => hostSettings.readMemorySource(agentId),
+        remote: (agentId, serverId) => remoteMemorySource(serverId, AGENT_MEMORY_SOURCE_ROUTES.settings, { agentId }),
+      }),
+      updateAgentMemorySource: scopedHandler(parseUpdateAgentMemorySourceInput, {
+        local: (input) => runCauseEffect(hostSettings.updateMemorySource(input)),
+        remote: (input, serverId) => remoteMemorySource(serverId, AGENT_MEMORY_SOURCE_ROUTES.update, input),
       }),
       getAgentFastMode: scopedHandler((value) => requireString(value, "agentId"), {
         local: (agentId) => hostSettings.readFastMode(agentId),
@@ -463,6 +477,14 @@ export function agentAdminIpcHandlers({
       throw new Error(sourceText("error.team.agentSettingsUnsupported"));
     return runCauseEffect(
       remoteServers.request(serverId, path, decodeAgentBuiltinMemorySettings, { method: "POST", body }),
+    );
+  }
+
+  function remoteMemorySource(serverId: string, path: string, body: unknown) {
+    if (!remoteServers.supportsCapability(serverId, AGENT_MEMORY_SOURCE_CAPABILITY))
+      throw new Error(sourceText("error.team.agentSettingsUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, path, decodeAgentMemorySourceSettings, { method: "POST", body }),
     );
   }
 
