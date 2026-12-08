@@ -15,6 +15,7 @@ import type { HtmlPageProps } from "./html-page";
 const PAGE_MARGIN_Y = 12;
 const PAGE_MARGIN_X = 16;
 const TAP_WINDOW_MS = 1_000;
+const REPEAT_LOSS_WINDOW_MS = 60_000;
 const FORM_POLICY = `<meta http-equiv="Content-Security-Policy" content="form-action 'none'">`;
 const PAGE_ADDRESS = "about:blank";
 const ANDROID = Platform.OS === "android";
@@ -38,10 +39,15 @@ export function HtmlPageView({
   const appearance = theme === "dark" ? "dark" : "light";
   const screen = mode === "screen";
   const lastTouch = useRef(0);
-  const [restarted, setRestarted] = useState(false);
+  const [restarts, setRestarts] = useState(0);
+  const lastRestart = useRef(0);
   const processGone = () => {
-    if (restarted) onFailed?.();
-    else setRestarted(true);
+    if (Date.now() - lastRestart.current < REPEAT_LOSS_WINDOW_MS) {
+      onFailed?.();
+      return;
+    }
+    lastRestart.current = Date.now();
+    setRestarts((count) => count + 1);
   };
   const html = useMemo(() => {
     const padding = `${insets.top + PAGE_MARGIN_Y}px ${PAGE_MARGIN_X}px ${insets.bottom + PAGE_MARGIN_Y}px`;
@@ -63,7 +69,7 @@ export function HtmlPageView({
       }}
     >
       <WebView
-        key={`${scripts ? "scripts" : "static"}-${measured ? "measured" : "fixed"}-${restarted ? "restarted" : "first"}`}
+        key={`${scripts ? "scripts" : "static"}-${measured ? "measured" : "fixed"}-${restarts}`}
         source={{ html, baseUrl: PAGE_ADDRESS }}
         originWhitelist={["*"]}
         incognito={!ANDROID}
