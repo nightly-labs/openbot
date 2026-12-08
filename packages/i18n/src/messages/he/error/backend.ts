@@ -114,6 +114,8 @@ export const messages = {
   "error.backend.channelRoutingTooLong": "הבקשה הזו חורגת ממגבלת הקשר הניתוב. יש לבחור חבר או לשלוח בקשה קצרה יותר.",
   "error.backend.channelTaskMemberRequired": "יש לבחור חבר למשימה הזו.",
   "error.backend.channelTaskStopped": "נעצרה. אפשר להמשיך או להקצות מחדש את המשימה הזו.",
+  "error.backend.channelSteerUnconfirmed":
+    "הסוכן לא אישר שקיבל את ההודעה החדשה שלך. בדקו את התשובה האחרונה שלו, ואז המשיכו או הקצו מחדש את המשימה הזו.",
   "error.backend.channelRoutingUnreadable": "המוביל לא הצליח לנתב את ההודעה הזו. יש להקצות אותה מחדש לחבר.",
   "error.backend.channelRoutingFailed": "הניתוב נכשל. יש לבחור חבר או לנסות שוב.",
   "error.backend.channelLeadTimedOut": "מוביל הערוץ לא ענה בזמן. יש לבחור חבר או לנסות שוב.",
@@ -454,6 +456,14 @@ export const messages = {
   "error.backend.browserProfileProxyOrSiteClosed":
     "האתר או הפרוקסי של פרופיל הדפדפן הזה סגרו את החיבור בלי תשובה, ולכן הדף לא נפתח. אם אף אתר לא נפתח, בדקו את הפרוקסי של הפרופיל.",
   "error.backend.browserProxyComputerUnreachable": "המחשב שהפרופיל הזה משתמש בו אינו עונה, ולכן הדף לא נפתח.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "המחשב של {name} לא מחובר, ולכן הדף לא נפתח. פתחו את OpenBot במחשב הזה. בעלים או מנהל יכולים גם לשנות את ה־proxy של פרופיל הדפדפן הזה ל„אוטומטי”.",
+  "error.backend.browserProxyComputerOffline":
+    "המחשב שהפרופיל הזה משתמש בו לא מחובר, ולכן הדף לא נפתח. פתחו את OpenBot במחשב הזה. בעלים או מנהל יכולים גם לשנות את ה־proxy של פרופיל הדפדפן הזה ל„אוטומטי”.",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "המחשב שהפרופיל הזה משתמש בו לא מוצא את האתר, ולכן הדף לא נפתח. בדקו את הכתובת. אם אף אתר לא נפתח, בדקו את חיבור האינטרנט של המחשב הזה.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "האתר לא עונה למחשב שהפרופיל הזה משתמש בו, ולכן הדף לא נפתח. נסו שוב מאוחר יותר. אם אף אתר לא נפתח, בדקו את חיבור האינטרנט של המחשב הזה.",
   "error.backend.browserProxyComputerLocalAddress":
     "המחשב שהפרופיל הזה משתמש בו פותח רק אתרים ציבוריים. הוא לא פותח כתובות ברשת מקומית, ולכן הדף לא נפתח.",
   "error.backend.browserCertificateUntrusted": "תעודת האבטחה של האתר הזה אינה מהימנה, ולכן הדף לא נפתח.",

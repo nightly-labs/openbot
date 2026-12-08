@@ -122,6 +122,8 @@ export const messages = {
     "이 요청이 라우팅 컨텍스트 한도를 넘었어요. 멤버를 선택하거나 더 짧은 요청을 보내세요.",
   "error.backend.channelTaskMemberRequired": "이 작업을 맡을 멤버를 선택하세요.",
   "error.backend.channelTaskStopped": "중지됨. 이 작업을 계속하거나 다시 배정하세요.",
+  "error.backend.channelSteerUnconfirmed":
+    "에이전트가 새 메시지를 받았는지 확인하지 않았습니다. 마지막 답변을 확인한 다음 이 작업을 계속하거나 다시 배정하세요.",
   "error.backend.channelRoutingUnreadable": "리더가 이 메시지를 배정하지 못했어요. 멤버에게 다시 배정하세요.",
   "error.backend.channelRoutingFailed": "라우팅에 실패했어요. 멤버를 선택하거나 다시 시도해 주세요.",
   "error.backend.channelLeadTimedOut": "채널 리더가 제시간에 답하지 않았어요. 멤버를 선택하거나 다시 시도해 주세요.",
@@ -473,6 +475,14 @@ export const messages = {
     "사이트 또는 이 브라우저 프로필의 프록시가 응답 없이 연결을 닫아 페이지를 열지 못했어요. 어떤 사이트도 열리지 않으면 프로필의 프록시를 확인하세요.",
   "error.backend.browserProxyComputerUnreachable":
     "이 프로필이 사용하는 컴퓨터가 응답하지 않아 페이지를 열지 못했어요.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "{name}의 컴퓨터가 오프라인이라 페이지를 열지 못했어요. 그 컴퓨터에서 OpenBot을 여세요. 소유자나 관리자는 이 브라우저 프로필의 프록시를 '자동'으로 바꿀 수도 있어요.",
+  "error.backend.browserProxyComputerOffline":
+    "이 프로필이 사용하는 컴퓨터가 오프라인이라 페이지를 열지 못했어요. 그 컴퓨터에서 OpenBot을 여세요. 소유자나 관리자는 이 브라우저 프로필의 프록시를 '자동'으로 바꿀 수도 있어요.",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "이 프로필이 사용하는 컴퓨터가 이 사이트를 찾지 못해 페이지를 열지 못했어요. 주소를 확인하세요. 어떤 사이트도 열리지 않으면 그 컴퓨터의 인터넷 연결을 확인하세요.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "이 사이트가 이 프로필이 사용하는 컴퓨터에 응답하지 않아 페이지를 열지 못했어요. 나중에 다시 시도하세요. 어떤 사이트도 열리지 않으면 그 컴퓨터의 인터넷 연결을 확인하세요.",
   "error.backend.browserProxyComputerLocalAddress":
     "이 프로필이 사용하는 컴퓨터는 공개 사이트만 열어요. 로컬 네트워크의 주소는 열지 않아 페이지를 열지 못했어요.",
   "error.backend.browserCertificateUntrusted": "이 사이트의 보안 인증서를 신뢰할 수 없어 페이지를 열지 못했어요.",

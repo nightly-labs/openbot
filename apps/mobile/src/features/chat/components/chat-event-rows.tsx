@@ -3,6 +3,7 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { Typography } from "heroui-native";
 import type { LucideIcon } from "lucide-react-native";
 import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
+import CircleCheck from "lucide-react-native/icons/circle-check";
 import CirclePause from "lucide-react-native/icons/circle-pause";
 import CircleX from "lucide-react-native/icons/circle-x";
 import FileText from "lucide-react-native/icons/file-text";
@@ -14,12 +15,13 @@ import LogIn from "lucide-react-native/icons/log-in";
 import MessageCircle from "lucide-react-native/icons/message-circle";
 import MessageCircleX from "lucide-react-native/icons/message-circle-x";
 import Puzzle from "lucide-react-native/icons/puzzle";
+import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { createContext, useContext } from "react";
 import { Pressable, View } from "react-native";
-import type { ChatMessage, ChatNoticeKind } from "@/features/chat/model/chat-messages";
+import type { ChatMessage, ChatNoticeKind, CompactionMarker } from "@/features/chat/model/chat-messages";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
-import { ACTIVITY_ICON_SIZE, ChatActivityLine, useActivityColors } from "./chat-activity-line";
+import { ACTIVITY_ICON_SIZE, type ActivityColors, ChatActivityLine, useActivityColors } from "./chat-activity-line";
 import { ChatAgentNotice } from "./chat-agent-notice";
 import { openLinkUrl } from "./chat-markdown";
 import { Spinner } from "./chat-subagents";
@@ -108,6 +110,61 @@ export function SiteEventRow({ message }: { message: SiteRow }) {
       accessibilityLabel={`${label}, ${message.name}`}
       {...(url ? { onPress: () => openLinkUrl(url) } : {})}
     />
+  );
+}
+
+const COMPACTION_LABELS = {
+  running: "mobile.chat.compaction.running",
+  completed: "mobile.chat.compaction.completed",
+  failed: "mobile.chat.compaction.failed",
+} as const satisfies Record<CompactionMarker["status"], MobileTextKey>;
+
+const CACHE_EXPIRY_COMPACTION_LABELS = {
+  running: "mobile.chat.compaction.cacheExpiryRunning",
+  completed: "mobile.chat.compaction.cacheExpiryCompleted",
+  failed: "mobile.chat.compaction.failed",
+} as const satisfies Record<CompactionMarker["status"], MobileTextKey>;
+
+function CompactionIcon({ status, colors }: { status: CompactionMarker["status"]; colors: ActivityColors }) {
+  if (status === "running") return <Spinner color={colors.running} size={ACTIVITY_ICON_SIZE} />;
+  if (status === "failed") return <TriangleAlert size={ACTIVITY_ICON_SIZE} color={colors.danger} />;
+  return <CircleCheck size={ACTIVITY_ICON_SIZE} color={colors.muted} />;
+}
+
+export function CompactionRow({ message }: { message: CompactionMarker }) {
+  const { t, format } = useText();
+  const colors = useActivityColors();
+  const labels = message.reason === "cacheExpiry" ? CACHE_EXPIRY_COMPACTION_LABELS : COMPACTION_LABELS;
+  const label = t(labels[message.status]);
+  const meta =
+    message.status === "failed"
+      ? t("mobile.chat.compaction.continues")
+      : message.tokens
+        ? t("mobile.chat.compaction.tokens", {
+            before: format.compact(message.tokens.before),
+            after: format.compact(message.tokens.after),
+          })
+        : null;
+  return (
+    <View
+      accessible
+      accessibilityLabel={[label, meta].filter(Boolean).join(", ")}
+      className="max-w-full flex-row items-start gap-1.5 self-start px-1 py-1"
+    >
+      <View style={{ marginTop: 2 }}>
+        <CompactionIcon status={message.status} colors={colors} />
+      </View>
+      <Typography.Paragraph
+        type="body-xs"
+        className="shrink"
+        style={{ color: colors.muted, fontVariant: ["tabular-nums"] }}
+      >
+        {label}
+        {meta ? (
+          <Typography.Paragraph type="body-xs" style={{ color: colors.dim }}>{` · ${meta}`}</Typography.Paragraph>
+        ) : null}
+      </Typography.Paragraph>
+    </View>
   );
 }
 

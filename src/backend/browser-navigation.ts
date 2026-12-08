@@ -32,9 +32,15 @@ export function navigateAndWait(
   return watchNavigation(contents, initiate, timeoutMs, committedPage, end);
 }
 
-export function waitForLoading(contents: WebContents, timeoutMs: number): Effect.Effect<void, BrowserOperationError> {
+export function waitForLoading(
+  contents: WebContents,
+  timeoutMs: number,
+  documentCommitted?: () => boolean,
+): Effect.Effect<void, BrowserOperationError> {
   return Effect.suspend(() =>
-    contents.isLoading() ? watchNavigation(contents, undefined, timeoutMs, "stop", "load") : Effect.void,
+    contents.isLoading()
+      ? watchNavigation(contents, undefined, timeoutMs, documentCommitted ? "keep" : "stop", "load", documentCommitted)
+      : Effect.void,
   );
 }
 
@@ -79,6 +85,7 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
     timeoutMs: number | null,
     committedPage: CommittedPageAtDeadline,
     end: NavigationEnd,
+    documentCommitted?: () => boolean,
   ) => {
     return Effect.callback<void, BrowserOperationError>((resume) => {
       let started = initiate === undefined;
@@ -161,7 +168,10 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
       const startDeadline = (ms: number) => {
         timer = setTimeout(() => {
           timedOut = true;
-          if (committedPage === "keep" && committed && !documentPending) return complete();
+          if (committedPage === "keep" && !documentPending && (committed || documentCommitted?.())) {
+            committed = true;
+            return complete();
+          }
           try {
             const navigationWasActive = started || contents.isLoading();
             contents.stop();

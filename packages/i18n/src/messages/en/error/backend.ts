@@ -121,6 +121,8 @@ export const messages = defineMessages("error.backend", {
     "This request exceeds the routing context limit. Select a member or send a shorter request.",
   "error.backend.channelTaskMemberRequired": "Choose a member for this task.",
   "error.backend.channelTaskStopped": "Stopped. Continue or reassign this task.",
+  "error.backend.channelSteerUnconfirmed":
+    "The agent did not confirm that it got your new message. Check its last reply, then continue or reassign this task.",
   "error.backend.channelRoutingUnreadable": "The lead could not route this message. Reassign it to a member.",
   "error.backend.channelRoutingFailed": "Routing failed. Choose a member or try again.",
   "error.backend.channelLeadTimedOut": "The channel lead did not answer in time. Choose a member or try again.",
@@ -494,6 +496,14 @@ export const messages = defineMessages("error.backend", {
     "The site or the proxy of this browser profile closed the connection with no answer, so the page did not open. If no site opens, check the proxy of the profile.",
   "error.backend.browserProxyComputerUnreachable":
     "The computer that this profile uses does not answer, so the page did not open.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "{name}'s computer is offline, so the page did not open. Open OpenBot on that computer. An owner or admin can also change the proxy of this browser profile to Automatic.",
+  "error.backend.browserProxyComputerOffline":
+    "The computer that this profile uses is offline, so the page did not open. Open OpenBot on that computer. An owner or admin can also change the proxy of this browser profile to Automatic.",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "The computer that this profile uses cannot find this site, so the page did not open. Check the address. If no site opens, check the internet connection of that computer.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "This site does not answer the computer that this profile uses, so the page did not open. Try again later. If no site opens, check the internet connection of that computer.",
   "error.backend.browserProxyComputerLocalAddress":
     "The computer that this profile uses opens only public sites. It does not open addresses on a local network, so the page did not open.",
   "error.backend.browserCertificateUntrusted":

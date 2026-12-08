@@ -127,6 +127,8 @@ export const messages = {
     "Questa richiesta supera il limite del contesto di instradamento. Seleziona un membro o invia una richiesta più breve.",
   "error.backend.channelTaskMemberRequired": "Scegli un membro per questa attività.",
   "error.backend.channelTaskStopped": "Interrotta. Continua o riassegna questa attività.",
+  "error.backend.channelSteerUnconfirmed":
+    "L’agente non ha confermato di aver ricevuto il tuo nuovo messaggio. Controlla la sua ultima risposta, poi continua o riassegna questa attività.",
   "error.backend.channelRoutingUnreadable":
     "Il responsabile non ha potuto instradare questo messaggio. Riassegnalo a un membro.",
   "error.backend.channelRoutingFailed": "L'instradamento non è riuscito. Scegli un membro o riprova.",
@@ -503,6 +505,14 @@ export const messages = {
     "Il sito o il proxy di questo profilo del browser ha chiuso la connessione senza risposta, quindi la pagina non si è aperta. Se non si apre nessun sito, controlla il proxy del profilo.",
   "error.backend.browserProxyComputerUnreachable":
     "Il computer di questo profilo non risponde, quindi la pagina non si è aperta.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "Il computer di {name} è offline, quindi la pagina non si è aperta. Apri OpenBot su quel computer. Un proprietario o un amministratore può anche impostare il proxy di questo profilo del browser su «Automatico».",
+  "error.backend.browserProxyComputerOffline":
+    "Il computer di questo profilo è offline, quindi la pagina non si è aperta. Apri OpenBot su quel computer. Un proprietario o un amministratore può anche impostare il proxy di questo profilo del browser su «Automatico».",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "Il computer di questo profilo non trova questo sito, quindi la pagina non si è aperta. Controlla l’indirizzo. Se nessun sito si apre, controlla la connessione a internet di quel computer.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "Questo sito non risponde al computer di questo profilo, quindi la pagina non si è aperta. Riprova più tardi. Se nessun sito si apre, controlla la connessione a internet di quel computer.",
   "error.backend.browserProxyComputerLocalAddress":
     "Il computer usato da questo profilo apre solo siti pubblici. Non apre indirizzi di una rete locale, quindi la pagina non si è aperta.",
   "error.backend.browserCertificateUntrusted":

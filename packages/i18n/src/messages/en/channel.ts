@@ -21,6 +21,7 @@ export const messages = defineMessages("channel", {
   "channel.conversation.waitLimit": "Waiting - {name} is at its usage limit",
   "channel.conversation.waitLimitReset": "Waiting - {name} is at its usage limit until {reset}",
   "channel.conversation.askSomeoneElse": "Ask someone else",
+  "channel.conversation.waitWork": "Waiting - {name} starts when its current work ends",
   "channel.conversation.archivedNotice": "Deleted channel. Preview only.",
   "channel.composer.label": "Message to channel",
   "channel.composer.placeholder": "Message {name}",

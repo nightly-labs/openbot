@@ -118,6 +118,8 @@ export const messages = {
   "error.backend.channelRoutingTooLong": "يتجاوز هذا الطلب حد سياق التوجيه. اختر عضوًا أو أرسل طلبًا أقصر.",
   "error.backend.channelTaskMemberRequired": "اختر عضوًا لهذه المهمة.",
   "error.backend.channelTaskStopped": "متوقفة. تابع هذه المهمة أو أعد تعيينها.",
+  "error.backend.channelSteerUnconfirmed":
+    "لم يؤكد الوكيل أنه استلم رسالتك الجديدة. تحقق من آخر رد له، ثم تابع هذه المهمة أو أعد تعيينها.",
   "error.backend.channelRoutingUnreadable": "تعذّر على الوكيل الرئيسي توجيه هذه الرسالة. أعد تعيينها لعضو.",
   "error.backend.channelRoutingFailed": "فشل التوجيه. اختر عضوًا أو حاول مرة أخرى.",
   "error.backend.channelLeadTimedOut": "لم يُجب الوكيل الرئيسي للقناة في الوقت المحدد. اختر عضوًا أو حاول مرة أخرى.",
@@ -463,6 +465,14 @@ export const messages = {
     "أغلق الموقع أو وكيل ملف تعريف المتصفح هذا الاتصال دون أي رد، لذلك لم تُفتح الصفحة. إذا لم يُفتح أي موقع، فتحقّق من وكيل ملف التعريف.",
   "error.backend.browserProxyComputerUnreachable":
     "الكمبيوتر الذي يستخدمه هذا الملف الشخصي لا يستجيب، لذلك لم تُفتح الصفحة.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "كمبيوتر {name} غير متصل، لذلك لم تُفتح الصفحة. افتح OpenBot على ذلك الكمبيوتر. ويمكن أيضًا للمالك أو المسؤول تغيير وكيل ملف المتصفح هذا إلى «تلقائي».",
+  "error.backend.browserProxyComputerOffline":
+    "الكمبيوتر الذي يستخدمه هذا الملف الشخصي غير متصل، لذلك لم تُفتح الصفحة. افتح OpenBot على ذلك الكمبيوتر. ويمكن أيضًا للمالك أو المسؤول تغيير وكيل ملف المتصفح هذا إلى «تلقائي».",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "لا يجد الكمبيوتر الذي يستخدمه هذا الملف الشخصي هذا الموقع، لذلك لم تُفتح الصفحة. تحقّق من العنوان. إذا لم يُفتح أي موقع، فتحقّق من اتصال ذلك الكمبيوتر بالإنترنت.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "هذا الموقع لا يستجيب للكمبيوتر الذي يستخدمه هذا الملف الشخصي، لذلك لم تُفتح الصفحة. حاول مرة أخرى لاحقًا. إذا لم يُفتح أي موقع، فتحقّق من اتصال ذلك الكمبيوتر بالإنترنت.",
   "error.backend.browserProxyComputerLocalAddress":
     "الكمبيوتر الذي يستخدمه هذا الملف الشخصي يفتح المواقع العامة فقط. ولا يفتح العناوين على شبكة محلية، لذلك لم تُفتح الصفحة.",
   "error.backend.browserCertificateUntrusted": "شهادة الأمان لهذا الموقع غير موثوقة، لذلك لم تُفتح الصفحة.",

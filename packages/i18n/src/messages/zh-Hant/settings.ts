@@ -958,6 +958,8 @@ export const messages = {
   "settings.transfer.copy.new": "新",
   "settings.transfer.copy.notCopied":
     "助手所在的頻道、自動化任務流程、工作流和共享資料夾也會被複制。API 金鑰、登入、聯結器和聊天記錄不會被複制。請在另一台伺服器上重新設定。",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "助手所在的頻道、自動化任務流程和工作流也會被複制。API 金鑰、登入、聯結器和聊天記錄不會被複制。請在另一台伺服器上重新設定。",
   "settings.transfer.copy.submit": { one: "複製 {count} 個助手", other: "複製 {count} 個助手" },
   "settings.transfer.copy.duplicatesTitle": "複製重複的助手？",
   "settings.transfer.copy.duplicatesDescription":

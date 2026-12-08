@@ -150,7 +150,12 @@ function ChannelChat({
   const serverBrowserRequests = useBrowserRequests(serverId);
   const memberWork = useMemo(() => {
     if (archived) return [];
-    const working = channelTaskActivities(page?.tasks ?? [], page?.messages ?? [], channel?.leadAgentId ?? null);
+    const working = channelTaskActivities(
+      page?.tasks ?? [],
+      page?.messages ?? [],
+      channel?.leadAgentId ?? null,
+      page?.startingTaskIds,
+    );
     const waits = new Map<string, MobileAgentWaitReason>();
     for (const approval of approvals) waits.set(approval.agentId, "approval");
     for (const request of serverBrowserRequests)
@@ -184,6 +189,7 @@ function ChannelChat({
     channel?.leadAgentId,
     page?.tasks,
     page?.messages,
+    page?.startingTaskIds,
     approvals,
     serverBrowserRequests,
     threadIds,
@@ -196,6 +202,7 @@ function ChannelChat({
       id === undefined ? undefined : serverAgents.find((agent) => agent.id === id)?.name;
     const note = (wait: ChannelTaskWait, name: string): string => {
       if (wait.reason === "agent-busy") return t("mobile.channel.chat.waitBusy", { name, channel: wait.channelName });
+      if (wait.reason === "agent-working") return t("mobile.channel.chat.waitWork", { name });
       if (wait.reason === "resource") {
         const holder = agentName(wait.holderAgentId);
         if (holder && wait.resource === "browser") return t("mobile.channel.chat.waitBrowser", { name, holder });

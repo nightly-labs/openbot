@@ -129,6 +129,8 @@ export const messages = {
     "この依頼はルーティングのコンテキスト上限を超えています。メンバーを選択するか、短い依頼を送信してください。",
   "error.backend.channelTaskMemberRequired": "このタスクのメンバーを選択してください。",
   "error.backend.channelTaskStopped": "停止しました。このタスクを続行するか、再割り当てしてください。",
+  "error.backend.channelSteerUnconfirmed":
+    "エージェントは新しいメッセージを受け取ったことを確認していません。最後の返信を確認してから、このタスクを続行するか再割り当てしてください。",
   "error.backend.channelRoutingUnreadable":
     "リーダーがこのメッセージを振り分けられませんでした。メンバーに再割り当てしてください。",
   "error.backend.channelRoutingFailed": "ルーティングに失敗しました。メンバーを選択するか、もう一度お試しください。",
@@ -506,6 +508,14 @@ export const messages = {
     "サイト、またはこのブラウザープロファイルのプロキシが応答なしで接続を閉じたため、ページを開けませんでした。どのサイトも開けない場合は、プロファイルのプロキシを確認してください。",
   "error.backend.browserProxyComputerUnreachable":
     "このプロファイルが使うコンピューターが応答しないため、ページを開けませんでした。",
+  "error.backend.browserProxyMemberComputerOffline":
+    "{name} のコンピューターがオフラインのため、ページを開けませんでした。そのコンピューターで OpenBot を開いてください。オーナーまたは管理者は、このブラウザープロファイルのプロキシを「自動」に変更することもできます。",
+  "error.backend.browserProxyComputerOffline":
+    "このプロファイルが使うコンピューターがオフラインのため、ページを開けませんでした。そのコンピューターで OpenBot を開いてください。オーナーまたは管理者は、このブラウザープロファイルのプロキシを「自動」に変更することもできます。",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "このプロファイルが使うコンピューターがこのサイトを見つけられないため、ページを開けませんでした。アドレスを確認してください。どのサイトも開かない場合は、そのコンピューターのインターネット接続を確認してください。",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "このサイトがこのプロファイルの使うコンピューターに応答しないため、ページを開けませんでした。あとでもう一度お試しください。どのサイトも開かない場合は、そのコンピューターのインターネット接続を確認してください。",
   "error.backend.browserProxyComputerLocalAddress":
     "このプロファイルが使うコンピューターは公開サイトだけを開きます。ローカルネットワーク上のアドレスは開かないため、ページを開けませんでした。",
   "error.backend.browserCertificateUntrusted":
