@@ -97,9 +97,9 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
   const [revealed, setRevealed] = createSignal(false);
   const [rawSource, setRawSource] = createSignal(false);
   const [wrapLines, setWrapLines] = createSignal(untrack(() => props.readWrapLines()));
-  const [busyAction, setBusyAction] = createSignal<FileToolbarAction | null>(null);
+  const [busyActions, setBusyActions] = createSignal<ReadonlySet<FileToolbarAction>>(new Set());
   let toolbarRun = 0;
-  const busy = (action: FileToolbarAction) => busyAction() === action;
+  const busy = (action: FileToolbarAction) => busyActions().has(action);
   const transferPercent = () => {
     const transfer = props.transfer;
     if (!transfer || transfer.total <= 0) return undefined;
@@ -110,7 +110,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
   let transferStart: { at: number; received: number } | null = null;
   createEffect(
     (): FileTransferProgress | undefined => {
-      const transfer = busyAction() === null ? undefined : props.transfer;
+      const transfer = busyActions().size === 0 ? undefined : props.transfer;
       return transfer ? { received: transfer.received, total: transfer.total } : undefined;
     },
     (transfer) => {
@@ -126,19 +126,35 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
     },
   );
   const transferTooltip = (action: FileToolbarAction) => {
-    const transfer = props.transfer;
-    const percent = progress(action);
-    if (!transfer || percent === undefined) return undefined;
-    return <TransferTooltip transfer={transfer} percent={percent} rate={transferRate()} />;
+    const shown = createMemo(() => props.transfer !== undefined && progress(action) !== undefined);
+    return () =>
+      shown() ? (
+        <TransferTooltip
+          received={props.transfer?.received ?? 0}
+          total={props.transfer?.total ?? 0}
+          percent={progress(action) ?? 0}
+          rate={transferRate()}
+        />
+      ) : undefined;
   };
+  const openTooltip = transferTooltip("open");
+  const downloadTooltip = transferTooltip("download");
+  const revealTooltip = transferTooltip("reveal");
+  const changeBusy = (action: FileToolbarAction, isBusy: boolean) =>
+    setBusyActions((current) => {
+      const next = new Set(current);
+      if (isBusy) next.add(action);
+      else next.delete(action);
+      return next;
+    });
   const runToolbarAction = (action: FileToolbarAction, handler: FileToolbarHandler) => {
     if (busy(action)) return;
     const pending = handler();
     if (!(pending instanceof Promise)) return;
-    const run = ++toolbarRun;
-    setBusyAction(action);
+    const run = toolbarRun;
+    changeBusy(action, true);
     const settle = () => {
-      if (run === toolbarRun) setBusyAction(null);
+      if (run === toolbarRun) changeBusy(action, false);
     };
     void pending.then(settle, settle);
   };
@@ -212,7 +228,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
   createEffect(shownFile, () => {
     setRawSource(false);
     toolbarRun += 1;
-    setBusyAction(null);
+    setBusyActions(new Set<FileToolbarAction>());
   });
   createEffect(
     () => ({ preview: file(), sourceUrl: props.sourceUrl, pageUrl: props.pageUrl }),
@@ -359,7 +375,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
             label={t("preview.panel.openExternally")}
             busy={busy("open")}
             progress={progress("open")}
-            tooltip={transferTooltip("open")}
+            tooltip={openTooltip()}
             onClick={() => runToolbarAction("open", props.onOpenExternally)}
           >
             <ExternalLink class="browser-toolbar-icon" />
@@ -371,7 +387,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
               label={t("preview.panel.download")}
               busy={busy("download")}
               progress={progress("download")}
-              tooltip={transferTooltip("download")}
+              tooltip={downloadTooltip()}
               onClick={() => runToolbarAction("download", download())}
             >
               <Download class="browser-toolbar-icon" />
@@ -384,7 +400,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
               label={t("preview.panel.reveal")}
               busy={busy("reveal")}
               progress={progress("reveal")}
-              tooltip={transferTooltip("reveal")}
+              tooltip={revealTooltip()}
               onClick={() => runToolbarAction("reveal", reveal())}
             >
               <FolderOpen class="browser-toolbar-icon" />
@@ -536,12 +552,12 @@ function timeLeftParts(seconds: number): { value: number; unit: "second" | "minu
   return { value: Math.ceil(minutes / MINUTES_PER_HOUR), unit: "hour" };
 }
 
-function TransferTooltip(props: { transfer: FileTransferProgress; percent: number; rate: number | null }) {
+function TransferTooltip(props: { received: number; total: number; percent: number; rate: number | null }) {
   const { t, format } = useText();
   const speed = () => (props.rate === null ? undefined : format.fileSize(Math.round(props.rate)));
   const timeLeft = () => {
     const rate = props.rate;
-    const remaining = props.transfer.total - props.transfer.received;
+    const remaining = props.total - props.received;
     if (rate === null || remaining <= 0) return undefined;
     const { value, unit } = timeLeftParts(remaining / rate);
     return format.number(value, { style: "unit", unit, unitDisplay: "short" });
@@ -556,8 +572,8 @@ function TransferTooltip(props: { transfer: FileTransferProgress; percent: numbe
       <div class="file-preview-transfer-details">
         <span>
           {t("attachment.downloadProgress", {
-            received: format.fileSizeAmount(props.transfer.received, props.transfer.total),
-            total: format.fileSize(props.transfer.total),
+            received: format.fileSizeAmount(props.received, props.total),
+            total: format.fileSize(props.total),
           })}
         </span>
         <Show when={speed()}>{(size) => <span>{t("preview.panel.transfer.speed", { size: size() })}</span>}</Show>

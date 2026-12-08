@@ -38,6 +38,7 @@ export function createAttachmentDownloads<Target>(options: {
   open(attachment: AttachmentSummary, action: FileAction, onError?: (error: unknown) => void): Promise<void>;
 } {
   const [tracked, setTracked] = createStore<Record<string, TrackedDownload>>({});
+  const running = new Map<string, Promise<void>>();
   const initial = options.calls();
   const unsubscribe = initial.subscribe?.((progress) => {
     const key = downloadKey(progress.serverId, progress.attachmentId);
@@ -55,37 +56,46 @@ export function createAttachmentDownloads<Target>(options: {
     const calls = options.calls();
     const target = options.target();
     const key = downloadKey(serverId, attachment.id);
-    const running = tracked[key];
-    if (running?.state.phase === "downloading" && running.action === action) return Promise.resolve();
+    const current = tracked[key];
+    if (current?.state.phase === "downloading" && current.action === action)
+      return running.get(key) ?? Promise.resolve();
     const shows =
-      serverId !== LOCAL_SERVER_ID && calls.subscribe !== undefined && running?.state.phase !== "downloading";
+      serverId !== LOCAL_SERVER_ID && calls.subscribe !== undefined && current?.state.phase !== "downloading";
     if (shows) {
       setTracked((draft) => {
         draft[key] = { action, state: { phase: "downloading", received: 0, total: attachment.size } };
       });
     }
-    return calls.open({ attachmentId: attachment.id, action, ...(shows ? { size: attachment.size } : {}) }).then(
-      () => {
-        if (!shows) return;
-        setTracked((draft) => {
-          delete draft[key];
-        });
-      },
-      (error: unknown) => {
-        if (shows)
+    const request = calls
+      .open({ attachmentId: attachment.id, action, ...(shows ? { size: attachment.size } : {}) })
+      .then(
+        () => {
+          if (!shows) return;
           setTracked((draft) => {
-            if (normalizeMessage(error) === NO_APP_OPENED_FILE) {
-              delete draft[key];
-              return;
-            }
-            const entry = draft[key];
-            if (entry) entry.state = { phase: "failed" };
-            else draft[key] = { action, state: { phase: "failed" } };
+            delete draft[key];
           });
-        if (onError) onError(error);
-        else options.onError(error, target);
-      },
-    );
+        },
+        (error: unknown) => {
+          if (shows)
+            setTracked((draft) => {
+              if (normalizeMessage(error) === NO_APP_OPENED_FILE) {
+                delete draft[key];
+                return;
+              }
+              const entry = draft[key];
+              if (entry) entry.state = { phase: "failed" };
+              else draft[key] = { action, state: { phase: "failed" } };
+            });
+          if (onError) onError(error);
+          else options.onError(error, target);
+        },
+      );
+    if (!shows) return request;
+    running.set(key, request);
+    void request.then(() => {
+      if (running.get(key) === request) running.delete(key);
+    });
+    return request;
   }
 
   const downloads: AttachmentDownloads = {
