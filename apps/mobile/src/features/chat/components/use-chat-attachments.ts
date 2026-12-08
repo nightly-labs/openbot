@@ -52,6 +52,14 @@ export interface ScanCrop {
 
 let sharedImagesCleared = false;
 
+const NOT_BASE64_CHARACTER = /[^A-Za-z0-9+/=]/u;
+
+function isPaddedBase64(value: string): boolean {
+  if (value.length % 4 !== 0 || NOT_BASE64_CHARACTER.test(value)) return false;
+  const padding = value.indexOf("=");
+  return padding === -1 || (padding >= value.length - 2 && value.endsWith("="));
+}
+
 function deleteCopy(uri: string) {
   try {
     new File(uri).delete();
@@ -165,8 +173,7 @@ export function useChatAttachments(
         throw tooLarge(input.name, TEAM_PROTOCOL_V2_MAX_FILE_BYTES);
       return { ...input, size: input.file.size, id: `mobile-draft-attachment-${++sequence.current}` };
     }
-    if (input.base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/u.test(input.base64))
-      throw new Error(t("mobile.chat.attachment.damaged"));
+    if (!isPaddedBase64(input.base64)) throw new Error(t("mobile.chat.attachment.damaged"));
     const size =
       Math.floor((input.base64.length * 3) / 4) -
       (input.base64.endsWith("==") ? 2 : input.base64.endsWith("=") ? 1 : 0);

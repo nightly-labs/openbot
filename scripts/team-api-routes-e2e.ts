@@ -181,11 +181,16 @@ import {
   AGENT_TASK_LIMIT_CAPABILITY,
   AGENT_TASK_LIMIT_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-task-limit-v1";
-import { AGENT_TASKS_CAPABILITY, AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
+import {
+  AGENT_TASKS_CAPABILITY,
+  AGENT_TASKS_ROUTES,
+  agentTasksEvent,
+} from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import {
   AGENT_THREAD_FILES_CAPABILITY,
   AGENT_THREAD_FILES_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-thread-files-v1";
+import { AGENT_THREAD_NAMING_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-naming-v1";
 import {
   AGENT_THREAD_PAGES_CAPABILITY,
   AGENT_THREAD_PAGES_ROUTES,
@@ -2305,6 +2310,7 @@ const fakeAgents: TeamApiAgents = {
 
 let longThreadQueue = false;
 let queuedTaskHold: AgentTaskHold | null = null;
+let namingTaskId: string | null = null;
 const fakeAgentTasks: TeamApiAgentTasks = {
   listAgents: () => agents,
   listTasks: (agentId) => {
@@ -2330,6 +2336,7 @@ const fakeAgentTasks: TeamApiAgentTasks = {
       createdAt: "2026-11-05T07:00:00.000Z",
       updatedAt: "2026-11-05T07:00:00.000Z",
       closedAt: null,
+      ...(id === namingTaskId ? { naming: true } : {}),
     });
     const waiting: QueueDelivery = {
       id: "delivery-thread",
@@ -19612,6 +19619,35 @@ try {
         signInHold.status === 200 &&
         field(signInHold.body, "tasks", 0, "hold") === "sign-in",
       [summary(olderHold), summary(signInHold)],
+    );
+    namingTaskId = "task-idle";
+    const naming = await call("POST", AGENT_TASKS_ROUTES.list, {
+      token: bobToken,
+      capabilities: [AGENT_TASKS_CAPABILITY, AGENT_THREAD_NAMING_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+      json: listBody,
+    });
+    const notNaming = await call("POST", AGENT_TASKS_ROUTES.list, {
+      token: bobToken,
+      capabilities: [AGENT_TASKS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+      json: listBody,
+    });
+    namingTaskId = null;
+    const namingEvent = agentTasksEvent({ type: "agent-tasks-changed", snapshot: naming.body });
+    check(
+      "a thread that gets its title shows the naming flag only to a client with agent-thread-naming-v1, and the event decoder keeps it",
+      TEAM_CURRENT_CAPABILITIES.includes(AGENT_THREAD_NAMING_CAPABILITY) &&
+        naming.status === 200 &&
+        field(naming.body, "tasks", 1, "id") === "task-idle" &&
+        field(naming.body, "tasks", 1, "naming") === true &&
+        field(naming.body, "tasks", 0, "naming") === undefined &&
+        namingEvent?.type === "agent-tasks-changed" &&
+        namingEvent.snapshot.tasks[1]?.naming === true &&
+        notNaming.status === 200 &&
+        field(notNaming.body, "tasks", 1, "id") === "task-idle" &&
+        field(notNaming.body, "tasks", 1, "naming") === undefined,
+      [summary(naming), summary(notNaming)],
     );
   }
 
