@@ -84,10 +84,11 @@ export interface MessagingOrigin {
 export interface MessagingMergeInput {
   agentId: string;
   deliveryId: string;
-  text: string;
+  joinText: (current: string) => string;
   sourcePaths: readonly string[];
   idempotencyKey: string;
   platformMessageId: string;
+  mentioned: boolean;
 }
 
 export interface TeammateRequestSender {
@@ -3593,16 +3594,17 @@ export class MailboxStore {
       if (delivery?.status !== "queued" || delivery.editId || this.#queueUpdates.has(delivery.id)) return false;
       const message = this.#messageById(delivery.messageId);
       const origin = message?.messaging;
+      const text = message ? input.joinText(message.text) : "";
       if (
         !message ||
         !origin ||
         message.attachments.length + input.sourcePaths.length > MAX_ATTACHMENTS ||
-        input.text.length > INPUT_LIMITS.messageText ||
+        text.length > INPUT_LIMITS.messageText ||
         input.idempotencyKey.length > INPUT_LIMITS.identifier
       )
         return false;
       this.#queueUpdates.add(delivery.id);
-      return yield* this.#mergeIntoQueuedMessaging(input, delivery, message, origin).pipe(
+      return yield* this.#mergeIntoQueuedMessaging(input, text, delivery, message, origin).pipe(
         Effect.ensuring(Effect.sync(() => this.#queueUpdates.delete(delivery.id))),
       );
     }).pipe(Effect.uninterruptible);
@@ -3611,6 +3613,7 @@ export class MailboxStore {
   #mergeIntoQueuedMessaging = Effect.fn("MailboxStore.mergeIntoQueuedMessaging")(function* (
     this: MailboxStore,
     input: MessagingMergeInput,
+    text: string,
     delivery: StoredDelivery,
     message: StoredMessage,
     origin: MessagingOrigin,
@@ -3626,11 +3629,12 @@ export class MailboxStore {
       )
       .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
     const previous = { text: message.text, attachments: message.attachments, messaging: message.messaging };
-    message.text = input.text;
+    message.text = text;
     message.attachments = [...message.attachments, ...added];
     message.messaging = {
       ...origin,
       mergedMessageIds: [...(origin.mergedMessageIds ?? []), input.platformMessageId],
+      ...(input.mentioned || origin.mentioned ? { mentioned: true } : {}),
     };
     this.#rememberIdempotencyKey(input.idempotencyKey, message.id);
     this.#changes.messageIds.add(message.id);

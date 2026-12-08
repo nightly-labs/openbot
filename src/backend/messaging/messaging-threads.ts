@@ -735,16 +735,23 @@ export class MessagingThreads {
         this.#mailbox.messagingOrigin(context.delivery.id)?.linkId === link.linkId,
     );
     if (!target) return null;
-    const earlier = target.delivery.text === EMPTY_MESSAGE_TEXT ? "" : target.delivery.text;
-    const text = [earlier, input.text].filter(Boolean).join("\n\n") || EMPTY_MESSAGE_TEXT;
+    const quote = input.origin.replyTo;
+    const added = [
+      quote ? `(In reply to ${quote.authorName}: ${quote.text.slice(0, REPLY_CHARACTERS)})` : "",
+      input.text,
+    ]
+      .filter(Boolean)
+      .join("\n");
     const merged = yield* this.#mailbox
       .mergeIntoQueuedMessaging({
         agentId,
         deliveryId: target.delivery.id,
-        text,
+        joinText: (current) =>
+          [current === EMPTY_MESSAGE_TEXT ? "" : current, added].filter(Boolean).join("\n\n") || EMPTY_MESSAGE_TEXT,
         sourcePaths: input.sourcePaths,
         idempotencyKey: input.idempotencyKey,
         platformMessageId: input.origin.platformMessageId,
+        mentioned: input.origin.mentioned === true,
       })
       .pipe(toMessagingThreadFailed);
     if (!merged) return null;

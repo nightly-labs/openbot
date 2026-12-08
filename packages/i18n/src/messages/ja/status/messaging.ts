@@ -6,7 +6,7 @@ export const messages = {
   "status.messaging.queued": "待機中: 前のリクエストの完了を待っています。回答はここに届きます。",
   "status.messaging.busy": "待機中のリクエストが多すぎます。しばらくしてからもう一度お試しください。",
   "status.messaging.requestRefused":
-    "{name} からのメッセージはエージェントに届きませんでした。この人の待機中のリクエストが多すぎたためです。エージェントが空いたらもう一度送ってください。",
+    "{name} からのメッセージはエージェントに届きませんでした。待機中のリクエストが多すぎたためです。エージェントが空いたらもう一度送ってください。",
   "status.messaging.failed": "OpenBot はこのリクエストを完了できませんでした。詳細は OpenBot のホストにあります。",
   "status.messaging.noAnswer": "OpenBot はテキストの回答を返さずに終了しました。",
   "status.messaging.noAgent":

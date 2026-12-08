@@ -1087,8 +1087,9 @@ its agent and its conversations. A host keeps up to 5 rows (`WHATSAPP_AGENT_LIMI
 - **Adapter.** Only the agent's creator can write, so every message is from the owner (`fromOwner`).
   The API has no edit, no delete and no history: OpenBot posts no "queued" or "working" status
   message. It posts only the busy text when it refuses a message because too many messages wait, so
-  a refused message is never lost without a sign. On every chat app, a message from a person with
-  2 open requests joins the newest request of that person that still waits in the same chat: its
+  a refused message is never lost without a sign. On every chat app, a message that the queue
+  limits refuse (2 open requests of the person, or 20 of the agent) joins the newest request of that
+  person that still waits in the same chat, with its quote and mention: its
   text and files are added, and its id goes to `mergedMessageIds`, which gets the same end reaction
   (#26353). OpenBot refuses the message only when no request waits or the join breaks a limit, and
   then also adds a note (`status.messaging.requestRefused`) to the chat's execution thread, where the
