@@ -33,7 +33,9 @@ export const messages = {
   "error.voice.speech.modelRequired": "Konuşma modelini Ayarlar → Ses bölümünden indirin.",
   "error.voice.speech.timedOut": "Yanıtı sesli okuma zaman aşımına uğradı.",
   "error.voice.speech.failed": "OpenBot yanıtı sesli okuyamadı.",
+  "error.voice.speech.providerFailed": "{provider} sesi göndermedi. Tekrar deneyin.",
   "error.voice.speech.providerRefused": "{provider} sesi oluşturmayı reddetti: {reason}",
+  "error.voice.speech.providerUnreachable": "{provider} sağlayıcısına bağlanılamadı. Bağlantıyı kontrol edin.",
   "error.voice.recordingNotKept": "OpenBot ses kaydını saklayamadı.",
   "error.voice.live.timedOut": "Codex canlı ses zamanında başlamadı. Tekrar dene.",
   "error.voice.live.failed": "Canlı ses durdu: {reason}",
@@ -50,6 +52,17 @@ export const messages = {
   "error.voice.live.refused":
     "OpenAI canlı sesi başlatmayı reddetti. Daha sonra yeniden deneyin veya sesle konuşmak için Ayarlar'dan canlı sesi kapatın.",
   "error.voice.live.off": "Codex canlı ses kapalı. Ayarlar → Ses bölümünden açın.",
+  "error.voice.server.routeOff": "Ses sunucusu bunun için ayarlanmamış. Ayarlar → Ses bölümünü kontrol edin.",
+  "error.voice.server.keyRefused": "{host} API anahtarını reddetti.",
+  "error.voice.server.invalidAnswer": "{host} OpenAI uyumlu bir yanıt göndermedi.",
+  "error.voice.server.invalidAudio":
+    "{host}, OpenBot'un oynatamadığı bir ses gönderdi. WAV gönderen bir sunucu kullanın.",
+  "error.voice.server.tooLarge": "{host} yanıtı çok büyük.",
   "error.voice.server.modelUnsupported":
     "{host}, {model} ile yazıya dökemiyor. Ayarlar → Ses bölümünde ses sunucusu için başka bir dikte modeli seçin.",
+  "error.voice.host.preparing": "Sunucu konuşma tanıma modelini indiriyor. Birkaç dakika sonra tekrar deneyin.",
+  "error.voice.host.notSetUp":
+    "Bu sunucuda konuşma tanıma ayarlanmamış. Sahibinden bunu Ayarlar → Ses bölümünden ayarlamasını isteyin.",
+  "error.voice.host.invalidRecording": "Kayıt geçerli değil. Yeniden kaydedin.",
+  "error.voice.host.tooLong": "Kayıt çok uzun. En fazla 2 dakika konuşun.",
 } as const satisfies PartialTranslation<typeof source>;

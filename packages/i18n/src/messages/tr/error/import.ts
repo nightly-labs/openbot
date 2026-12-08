@@ -52,6 +52,17 @@ export const messages = {
     '{name}: sunucu zaten "{skill}" becerisine sahip, bu yüzden ajan bu beceriyi kullanıyor. Bir yöneticiden güncellemesini isteyin.',
   "error.import.skillRenamed":
     '{name}: "{skill}" becerisinin adı başka bir becerinin adına çok benziyor, bu yüzden "{renamed}" olarak kaydedildi.',
+  "error.import.hermesNoProfiles":
+    "Bu klasörde Hermes profili yok. config.yaml veya SOUL.md dosyasını barındıran Hermes klasörünü seçin.",
+  "error.import.hermesClosed": "Hermes profilleri artık açık değil. Yeniden okuyun.",
+  "error.import.hermesProfileMissing": "Seçim, okunmamış bir Hermes profilini belirtiyor.",
+  "error.import.hermesSoulLong":
+    "{name}: SOUL.md {limit} karakterden uzun olduğundan yönergeler yalnızca başlangıç kısmını korur. Tam dosya imported/hermes/SOUL.md konumundadır.",
+  "error.import.hermesSkillSkipped": '{name}: "{skill}" becerisi atlandı. {reason}',
+  "error.import.hermesSkillCodeAdded":
+    "Profiller okunduğunda bulunmayan kod içeriyor. İzin vermek için profilleri yeniden okuyun.",
+  "error.import.hermesLinkNotSaved":
+    "{name}: OpenBot bu profilden hangi ajanın geldiğini kaydedemedi, bu yüzden sonraki içe aktarma onu yeni bir ajan olarak ekler.",
   "error.import.transferRemoteTooLarge":
     "Katılınan bir sunucu için aktarım dosyası 100 MB'tan küçük olmalıdır. Çalışma alanı dosyalarını kapatın veya daha az ajan dışa aktarın.",
   "error.import.transferNotFile": "Bu dosya bir OpenBot aktarım dosyası değil.",
@@ -64,6 +75,9 @@ export const messages = {
   "error.import.transferSettingsInvalid": "Dosyadaki uygulama ayarları geçersiz, bu yüzden içe aktarılmıyor.",
   "error.import.transferModelMissing":
     '{name}: "{model}" modeli burada henüz kullanılamıyor, bu yüzden ajan varsayılan modeli kullanıyor. Sağlayıcısı hazır olduğunda modeli yeniden seçin.',
+  "error.import.transferAgentSettingSkipped": "{name}: ajanın bir ayarı uygulanmadı. {reason}",
+  "error.import.transferChannelInstructionsCut":
+    "{name}: yeni bir kanal en fazla {limit} karakter alabildiğinden, kanal yönergelerinin yalnızca ilk {limit} karakteri dosyada yer alıyor.",
   "error.import.transferSettingSkipped": "{name} içe aktarılmadı. {reason}",
   "error.import.transferRunsSkipped": '{name}: "{routine}" rutininin çalıştırma geçmişi içe aktarılmadı.',
   "error.import.transferSharedSkillsSkipped": "Paylaşılan beceriler okunamadı, bu yüzden dosyada değiller.",
@@ -96,4 +110,36 @@ export const messages = {
     "Paylaşılan klasördeki {number} dosya zaten burada, bu yüzden oldukları gibi korunuyor.",
   "error.import.transferPartSkipped":
     "Dosyanın bazı bölümleri içe aktarılamadı. Diğer bölümler bu sunucuda, bu yüzden dosyayı yeniden içe aktarmayın.",
+  "error.import.transferChannelInvalid": "Dosyadaki {number}. kanal geçersiz, bu yüzden atlanıyor.",
+  "error.import.transferChannelLimit": "Dosyada yalnızca ilk {limit} kanal yer alıyor.",
+  "error.import.transferWorkflowInvalid": "Dosyadaki bir iş akışı geçersiz, bu yüzden atlanıyor.",
+  "error.import.transferRoutineWebhook":
+    "{name}: “{routine}” rutininin yeni bir webhook adresi var. Rutini açın, yeni bir gizli anahtar oluşturun ve ikisini de gönderene verin.",
+  "error.import.transferWorkflowWebhook":
+    "{name}: iş akışının yeni bir webhook adresine ihtiyacı var. İş akışını açın, adresi yeniden oluşturun ve gönderene verin.",
+  "error.import.transferWorkflowConnection":
+    "{name}: burada bağladıktan sonra iş akışının Slack, Discord veya Telegram bağlantısını yeniden seçin.",
+  "error.import.transferWorkflowNewer":
+    "{name}: bazı adımlar OpenBot'un daha yeni bir sürümünü gerektiriyor. Kilitli notlar olarak saklandılar.",
+  "error.import.transferWorkflowNewerSettings":
+    "{name}: bazı ayarlar OpenBot'un daha yeni bir sürümünü gerektiriyor. İş akışını açın ve adımlarını inceleyin.",
+  "error.import.transferWorkflowPaused":
+    "İçe aktarılan iş akışları duraklatıldı. Her iş akışını inceleyin, ardından sürdürün.",
+  "error.import.transferHistorySkipped": "{name}: dosyadaki sohbet geçmişi geçersiz olduğundan içe aktarılmadı.",
+  "error.import.transferChatsSkipped": {
+    one: "{name}: {count} sohbet içe aktarılmadı.",
+    other: "{name}: {count} sohbet içe aktarılmadı.",
+  },
+  "error.import.transferLocalScripts":
+    "{name}: Bu ajan için “Yerel betikler” açıktı. Dosyaya güveniyorsanız ayarlarından yeniden açın.",
+  "error.import.transferAgentNewChats":
+    "{name}: Bu ajan için “Ajan yeni sohbetler başlatır” açıktı. Dosyaya güveniyorsanız ayarlarından yeniden açın.",
+  "error.import.transferAlwaysAllow":
+    "{name}: diğer bilgisayarda bu ajana her zaman izin vermiştiniz. Burada siz tekrar izin verene kadar önce sorar.",
+  "error.import.transferFolders":
+    "{name}: çalışma alanının dışında {number} klasör kullanıyordu. Bunları ayarlarındaki Klasörler bölümünden yeniden ekleyin.",
+  "error.import.transferPartsClosed": "Sunucuyla aktarım durdu. Tekrar deneyin.",
+  "error.import.transferPartInvalid": "Aktarım dosyasının bir bölümü düzgün ulaşmadı. Tekrar deneyin.",
+  "error.import.transferStepFailed": "Bu sunucu bunu kaydetmedi.",
+  "error.import.transferNoSpace": "Sunucuda bu aktarım dosyası için yeterli boş disk alanı yok.",
 } as const satisfies PartialTranslation<typeof source>;

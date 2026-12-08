@@ -583,6 +583,8 @@ export const messages = {
   "error.provider.customAgentCheckFailed": "Ajan bir ACP ajanı olarak yanıt vermedi.",
   "error.provider.customAgentRemoveBusy": "Bu özel ajanı kaldırmadan önce etkin turun ve kuyruğun bitmesini bekleyin.",
   "error.provider.customAgentNone": "Hiçbir özel ajan kayıtlı değil.",
+  "error.provider.customAgentsUnavailable":
+    "Bu sunucu özel ajanlarını değiştiremiyor. Sunucudaki OpenBot'u güncelleyin.",
   "error.provider.customAgentMissing": "Bu özel ajan şu anda kayıtlı değil. Başka bir model seçin.",
   "error.provider.customAgentSignIn": "Ajanın kendi komutuyla oturum açın, ardından tekrar deneyin.",
   "error.provider.customAgentsReadOnly":

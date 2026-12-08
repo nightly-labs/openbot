@@ -37,6 +37,7 @@ export const messages = {
   "mobile.auth.email.description": "E-posta adresinizi girin. Size tek kullanımlık bir kod göndereceğiz.",
   "mobile.auth.email.label": "E-posta",
   "mobile.auth.email.placeholder": "you@example.com",
+  "mobile.auth.email.inviteCode": "Davet bağlantısı veya kodu (isteğe bağlı)",
   "mobile.auth.email.send": "Kod gönder",
   "mobile.auth.email.sending": "Kod gönderiliyor…",
   "mobile.auth.email.tryAgainIn": "{time} sonra tekrar deneyin",
@@ -59,6 +60,7 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "Şirket oturumu bekleniyor…",
   "mobile.auth.email.developmentCode": "Geliştirme kodu: {code}",
   "mobile.auth.email.error.invalidEmail": "Geçerli bir e-posta adresi girin.",
+  "mobile.auth.email.error.inviteCode": "Bir davet bağlantısı veya 8 karakterlik davet kodu girin.",
   "mobile.auth.email.error.wait": "Başka bir kod istemeden önce bekleyin.",
   "mobile.auth.email.error.deliveryUnconfirmed":
     "OpenBot kodun gönderildiğini doğrulayamadı. Başka bir kod göndermeden önce teslimatı kontrol edin.",

@@ -26,6 +26,12 @@ export const messages = {
   "webClient.phoneApp.ios": "iPhone için indir",
   "webClient.phoneApp.android": "Android için indir",
   "webClient.phoneApp.continue": "Tarayıcıda devam et",
+  "webClient.extension.title": "OpenBot uzantısına izin verilsin mi?",
+  "webClient.extension.description":
+    "Bu tarayıcıdaki OpenBot uzantısı böylece {email} hesabınızı kullanabilir: sunucularınız, ajanlarınız ve sohbetleriniz. Erişimi hesabınızın cihaz listesinden sonlandırabilirsiniz.",
+  "webClient.extension.allow": "İzin ver",
+  "webClient.extension.failed": "Uzantıda oturum açılmadı. Uzantıdan tekrar deneyin.",
+  "webClient.extension.done": "Bu sekmeyi kapatıp uzantıya dönebilirsiniz.",
   "webClient.notice.connecting": "Sunucunuza bağlanılıyor",
   "webClient.notice.findingHosts": "Sunucularınız aranıyor",
   "webClient.notice.hostsFailed": "Sunucularınız yüklenemedi",
