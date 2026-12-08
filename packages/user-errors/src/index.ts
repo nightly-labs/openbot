@@ -96,6 +96,8 @@ export function classifyUserError(error: unknown): UserErrorKind {
   return "unknown";
 }
 
+export const USER_ERROR_TEXT_LIMIT = 400;
+
 export function userErrorMessage(error: unknown, fallback: string, locale: TranslatedLocale = "en"): string {
   const kind = classifyUserError(error);
   if (kind !== "unknown") return sourceTranslateFor(locale)(USER_ERROR_COPY[kind]);
@@ -103,7 +105,7 @@ export function userErrorMessage(error: unknown, fallback: string, locale: Trans
   const message = normalizeMessage(error);
   if (
     !message ||
-    message.length > 400 ||
+    message.length > USER_ERROR_TEXT_LIMIT ||
     /^(?:TypeError|SyntaxError|ReferenceError|RangeError):/u.test(message) ||
     error instanceof TypeError ||
     error instanceof SyntaxError ||
