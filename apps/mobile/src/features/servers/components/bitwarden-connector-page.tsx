@@ -7,7 +7,6 @@ import {
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Typography } from "heroui-native";
 import { useState } from "react";
-import { Alert } from "react-native";
 import { ConnectorError, ConnectorHeader, ConnectorLoading } from "@/features/servers/components/connector-header";
 import { CONNECTOR_STATUS_KEYS } from "@/features/servers/model/connectors";
 import { useConnectorAction } from "@/features/servers/model/use-server-connectors";
@@ -20,6 +19,7 @@ import {
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 
 const DEFAULT_SERVER_URL = "https://vault.bitwarden.com";
@@ -66,7 +66,7 @@ export function BitwardenConnectorPage({
       await disconnectBitwarden(server.id);
     });
   const confirmDisconnect = () =>
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.server.connectors.bitwarden.disconnectTitle"),
       t("mobile.server.connectors.bitwarden.disconnectBody", { host }),
       [
@@ -88,7 +88,7 @@ export function BitwardenConnectorPage({
         status={t(CONNECTOR_STATUS_KEYS[state])}
         description={t("mobile.server.connectors.bitwarden.description", { host })}
       />
-      <ConnectorError message={failure} />
+      <ConnectorError message={failure} cause={action.error ?? (status.error ? undefined : query.error)} />
       {state === "connected" ? (
         <>
           <SettingsSection

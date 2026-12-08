@@ -129,7 +129,6 @@ export function useMessageFileOpener(serverId: string) {
         else await shareLocalAttachment(file);
       } catch (error) {
         if (isFolderRefusal(error)) {
-          void haptics.notification("warning");
           showWarningAlert("turn", t("mobile.chat.markdown.openFileFailed"), t("mobile.chat.markdown.folderLink"));
         } else {
           showFileFailure(error, t("mobile.chat.markdown.openFileFailed"), { t, sourceText });

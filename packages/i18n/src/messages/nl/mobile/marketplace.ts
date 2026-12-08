@@ -51,6 +51,7 @@ export const messages = {
   "mobile.marketplace.loadMore": "Meer laden",
   "mobile.marketplace.installFailed": "De installatie is niet voltooid.",
   "mobile.marketplace.listing.notFound": "Dit item staat nu niet in de marktplaats.",
+  "mobile.marketplace.listing.loadFailed": "Kan dit item niet laden.",
   "mobile.marketplace.listing.creator": "Door {name}",
   "mobile.marketplace.facts.installs": "Installaties",
   "mobile.marketplace.facts.category": "Categorie",
@@ -64,8 +65,6 @@ export const messages = {
   "mobile.marketplace.facts.accessNone": "Geen inlog",
   "mobile.marketplace.facts.accessMac": "Alleen Mac",
   "mobile.marketplace.permission.admin": "Alleen eigenaren en beheerders kunnen installeren uit de marktplaats.",
-  "mobile.marketplace.permission.unavailable":
-    "Deze server is offline, of de OpenBot-versie is hiervoor te oud. Werk OpenBot bij op de computer waarop de server draait.",
   "mobile.marketplace.error.agentUnsupported":
     "Werk OpenBot bij op de server om agents uit de marktplaats toe te voegen.",
   "mobile.marketplace.error.agentUpdateUnsupported":
@@ -87,6 +86,7 @@ export const messages = {
   "mobile.marketplace.skill.add": "Voeg vaardigheid toe",
   "mobile.marketplace.skill.adding": "Vaardigheid toevoegen",
   "mobile.marketplace.skill.chooseAgents": "Kies agents",
+  "mobile.marketplace.skill.loadFailed": "Kan de vaardigheid niet laden.",
   "mobile.marketplace.skill.addNamed": "Voeg {name} toe aan",
   "mobile.marketplace.skill.addToHint": "Selecteer de agents die deze vaardigheid krijgen.",
   "mobile.marketplace.skill.hasIt": "Toegevoegd",

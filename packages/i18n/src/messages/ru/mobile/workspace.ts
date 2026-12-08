@@ -12,6 +12,8 @@ export const messages = {
   "mobile.workspace.status.attempt": "Попытка {attempt}/{limit}",
   "mobile.workspace.status.attemptPrefix": "Попытка ",
   "mobile.workspace.status.retryIn": "Повтор через {seconds} с",
+  "mobile.workspace.status.savedCopy": "Сохранённая копия",
+  "mobile.workspace.status.tryNow": "Повторить",
   "mobile.workspace.section.agents": "Агенты",
   "mobile.workspace.error.directoryUnavailable": "Каталог сервера недоступен.",
   "mobile.workspace.error.sectionsLoadFailed": "Не удалось загрузить папки. Повторите попытку.",

@@ -40,7 +40,8 @@ export function serverStatusLabel(
   t: MobileTranslate,
 ): string {
   if (showsOnline(server)) return t(LABELS.online);
-  if (server.state === "connecting" && !server.initialConnectionPending) return t(LABELS.offline);
+  if (server.state === "connecting" && !server.initialConnectionPending)
+    return t("mobile.workspace.status.reconnecting");
   return t(LABELS[server.state]);
 }
 

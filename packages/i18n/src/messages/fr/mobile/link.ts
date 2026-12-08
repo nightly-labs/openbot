@@ -22,6 +22,7 @@ export const messages = {
   "mobile.link.unavailable.title": "Lien indisponible",
   "mobile.link.unavailable.description":
     "Ce lien n’est pas valide, n’est plus disponible ou n’est pas pris en charge sur mobile.",
+  "mobile.link.unavailable.home": "Aller à l’accueil",
   "mobile.link.template.signInTitle": "Connectez-vous pour ajouter cet agent",
   "mobile.link.template.signInDescription":
     "Scannez le code QR dans OpenBot sur votre ordinateur. Vous pourrez ensuite examiner l’agent avant de l’ajouter.",

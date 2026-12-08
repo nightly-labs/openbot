@@ -54,6 +54,7 @@ export const messages = {
   "mobile.browser.notice.navigateFailed": "หน้าเว็บไม่ตอบสนอง ลองอีกครั้ง",
   "mobile.browser.notice.openTabFailed": "เปิดแท็บใหม่ไม่สำเร็จ",
   "mobile.browser.notice.closeTabFailed": "ปิดแท็บไม่สำเร็จ",
+  "mobile.browser.notice.copyLinkFailed": "คัดลอกลิงก์ไม่สำเร็จ",
   "mobile.browser.help.title": "การใช้เบราว์เซอร์",
   "mobile.browser.help.movingAround": "การเลื่อนไปมา",
   "mobile.browser.help.scroll.title": "เลื่อน",
