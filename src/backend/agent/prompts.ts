@@ -445,6 +445,11 @@ export function editedPreviewQuestions(
   );
 }
 
+export function apiKeyLateAnswerText(title: string, saved: SavedApiKey | null): string {
+  if (saved === null) return "";
+  return [title ? quoted(title) : "", `\`${saved.name}\``, `\`${saved.path}\``].filter(Boolean).join("\n\n");
+}
+
 export function vaultLateAnswerText(title: string, savedName: string | null): string {
   if (savedName === null) return "";
   return [title ? quoted(title) : "", savedName].filter(Boolean).join("\n\n");
