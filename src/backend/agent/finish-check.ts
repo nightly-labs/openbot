@@ -61,7 +61,7 @@ export interface FinishCheckInput {
   clock?: FinishCheckClock;
 }
 
-export interface FinishCheckClock {
+interface FinishCheckClock {
   now: string;
   requestedAt: string;
   timezone: string;
