@@ -12,7 +12,7 @@ import {
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { isFixedSourceText, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue, toLogValue } from "@openbot/logging";
-import { Effect, Exit, Result, Schema, Scope, Semaphore } from "effect";
+import { Deferred, Effect, Exit, Option, Result, Schema, Scope, Semaphore } from "effect";
 import { causeHelpers } from "../../backend/effect-boundary";
 import {
   PASSWORD_MANAGER_BRANDS,
@@ -40,6 +40,7 @@ const SIGN_OUT_MS = 10_000;
 const SIGN_IN_MS = 11 * 60_000;
 const INDEX_MS = 10 * 60_000;
 const MISSED_ORIGIN_INDEX_MS = 30_000;
+const LOOKUP_WAIT_MS = 15_000;
 const MAX_LOGINS = 500;
 const MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
 const PROTON_ID = /^[A-Za-z0-9_=-]{1,256}$/u;
@@ -312,6 +313,7 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
   #executable: string | null = null;
   #signedIn = false;
   #index: { readAt: number; logins: Map<string, IndexedLogin> } | null = null;
+  #reading: Deferred.Deferred<Map<string, IndexedLogin>, PasswordManagerError> | null = null;
   #missedOriginReadAt = Number.NEGATIVE_INFINITY;
   #error: string | null = null;
   #errorCode: PasswordManagerErrorCode | null = null;
@@ -448,7 +450,7 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
   ): Effect.fn.Return<VaultLogin[] | null, PasswordVaultError> {
     if (!this.connected()) return null;
     const matching = (maxAge: number) =>
-      this.#logins(maxAge).pipe(
+      this.#loginsWithin(maxAge).pipe(
         Effect.map((logins) =>
           [...logins.entries()]
             .filter(([, login]) => matchesOrigin(login, origin))
@@ -462,7 +464,8 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
         Effect.mapError(({ cause }) => new PasswordVaultError({ cause })),
       );
     const found = yield* matching(INDEX_MS);
-    if (found.length > 0 || this.#now() - this.#missedOriginReadAt < MISSED_ORIGIN_INDEX_MS) return found;
+    if (found.length > 0 || this.#reading || this.#now() - this.#missedOriginReadAt < MISSED_ORIGIN_INDEX_MS)
+      return found;
     this.#missedOriginReadAt = this.#now();
     return yield* matching(MISSED_ORIGIN_INDEX_MS).pipe(
       Effect.tapError(({ cause }) =>
@@ -480,7 +483,7 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
   ): Effect.fn.Return<string | null, PasswordVaultError> {
     if (!this.connected()) return null;
     const value = yield* Effect.gen({ self: this }, function* () {
-      const login = (yield* this.#logins()).get(id);
+      const login = (yield* this.#loginsWithin(INDEX_MS)).get(id);
       if (!login || !matchesOrigin(login, origin) || (kind === "totp" && !login.hasTotp)) return null;
       const item = `pass://${login.shareId}/${login.itemId}`;
       const read = yield* Effect.result(
@@ -684,6 +687,7 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
       this.#connection = new AbortController();
       this.#signedIn = false;
       this.#index = null;
+      this.#reading = null;
     });
   }
 
@@ -817,6 +821,43 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
         return logins;
       }),
     );
+  }
+
+  #loginsWithin(maxAge: number): Effect.Effect<Map<string, IndexedLogin>, PasswordManagerError> {
+    return Effect.suspend(() => {
+      const current = this.#index;
+      if (current && this.#now() - current.readAt < maxAge) return Effect.succeed(current.logins);
+      return this.#sharedRead(maxAge).pipe(
+        Effect.flatMap((reading) => Deferred.await(reading).pipe(Effect.timeoutOption(LOOKUP_WAIT_MS))),
+        Effect.flatMap((read) => {
+          if (Option.isSome(read)) return Effect.succeed(read.value);
+          logger.warn("The Proton Pass logins are still being read.");
+          const saved = this.#index;
+          return saved
+            ? Effect.succeed(saved.logins)
+            : Effect.fail(fail(sourceText("error.connector.protonPassFailed")));
+        }),
+      );
+    });
+  }
+
+  #sharedRead(maxAge: number): Effect.Effect<Deferred.Deferred<Map<string, IndexedLogin>, PasswordManagerError>> {
+    return Effect.suspend(() => {
+      if (this.#reading) return Effect.succeed(this.#reading);
+      const reading = Deferred.makeUnsafe<Map<string, IndexedLogin>, PasswordManagerError>();
+      this.#reading = reading;
+      return Effect.forkIn(
+        this.#logins(maxAge).pipe(
+          Effect.onExit((exit) =>
+            Effect.suspend(() => {
+              if (this.#reading === reading) this.#reading = null;
+              return Deferred.done(reading, exit);
+            }),
+          ),
+        ),
+        this.#scope,
+      ).pipe(Effect.as(reading));
+    });
   }
 
   #refreshInBackground(): Effect.Effect<void> {
