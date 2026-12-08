@@ -219,6 +219,7 @@ const MODEL_RETRY_STATUS = {
   unreachable: "status.provider.modelRetryUnreachable",
   outOfMemory: "status.provider.modelRetryOutOfMemory",
   serverError: "status.provider.modelRetryServerError",
+  rateLimited: "status.provider.modelRetryRateLimited",
 } as const satisfies Record<AcpRetryCause, keyof SourceMessages>;
 
 const ENDPOINT_RETRY_STATUS = {

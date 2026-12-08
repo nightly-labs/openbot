@@ -18,6 +18,8 @@ export const messages = {
     "모델 제공자가 혼잡하거나 오류가 있습니다. {provider}이(가) 다시 시도하는 중: {attempt}번째.",
   "status.provider.modelRetryOutOfMemory":
     "모델 서버의 메모리가 이 채팅에 부족합니다. {provider}이(가) 다시 시도하는 중: {attempt}번째. 새 채팅은 메모리가 덜 필요합니다.",
+  "status.provider.modelRetryRateLimited":
+    "모델 제공자가 요청 수를 제한하고 있습니다. {provider}이(가) 다시 시도하는 중: {attempt}번째.",
   "status.provider.endpointRetryNotFound":
     'OpenBot이 "{provider}"의 주소 {host}을(를) 찾을 수 없습니다. 다시 시도하는 중: {attempt}번째.',
   "status.provider.endpointRetryRefused":
