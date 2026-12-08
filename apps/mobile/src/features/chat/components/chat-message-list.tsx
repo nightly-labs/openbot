@@ -68,6 +68,7 @@ import { type ApprovalDecision, ChatApprovalCard } from "@/features/chat/compone
 import {
   type ChatEventActions,
   ChatEventActionsContext,
+  CompactionRow,
   NoticeRow,
   SiteEventRow,
   SkillEventRow,
@@ -838,6 +839,8 @@ const MessageRow = memo(function MessageRow({
       <SiteEventRow key={message.id} message={message} />
     ) : message.kind === "notice" ? (
       <NoticeRow key={message.id} message={message} />
+    ) : message.kind === "compaction" ? (
+      <CompactionRow key={message.id} message={message} />
     ) : message.kind === "exchange-group" ? (
       <ChatExchangeGroup key={message.id} group={message} agents={agents} agentsById={agentsById} />
     ) : message.kind === "exchange" || message.kind === "channel-routing" ? (
