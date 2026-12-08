@@ -1,10 +1,10 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { watchTicketProofMessage } from "@openbot/contracts/signal-protocol/watch-relay";
 import { Schema } from "effect";
+import { freePort } from "./local-ports";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "session-truth-shadow");
@@ -388,24 +388,6 @@ const decodeOutbox = Schema.decodeUnknownSync(
   Schema.Array(Schema.Struct({ user_id: Schema.String, attempts: Schema.Number })),
 );
 type Json = Schema.Json;
-
-const PORTS_BELOW_EPHEMERAL = { first: 20_000, count: 10_000, tries: 50 };
-
-async function canListen(port: number): Promise<boolean> {
-  return await new Promise((resolveFree) => {
-    const server = createServer();
-    server.once("error", () => resolveFree(false));
-    server.listen(port, "127.0.0.1", () => server.close(() => resolveFree(true)));
-  });
-}
-
-async function freePort(taken: readonly number[] = []): Promise<number> {
-  for (let attempt = 0; attempt < PORTS_BELOW_EPHEMERAL.tries; attempt += 1) {
-    const port = PORTS_BELOW_EPHEMERAL.first + Math.floor(Math.random() * PORTS_BELOW_EPHEMERAL.count);
-    if (!taken.includes(port) && (await canListen(port))) return port;
-  }
-  throw new Error("No free port below the ephemeral port range.");
-}
 
 async function run(command: string, args: readonly string[], cwd: string): Promise<string> {
   const child = spawn(command, args, {

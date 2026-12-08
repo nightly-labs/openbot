@@ -7,6 +7,7 @@ import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { getString, isRecord } from "../src/backend/protocol";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-compaction-queue-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-compaction-queue-"));
@@ -227,8 +228,7 @@ const browser: AgentBrowserHost = {
 
 function protocol(): ProtocolEntry[] {
   try {
-    return readFileSync(logPath, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(logPath, "utf8"))
       .filter(Boolean)
       .map((line) => protocolEntry(JSON.parse(line)));
   } catch {

@@ -17,6 +17,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { buildDatabaseAtVersion, openHarnessDatabase } from "../src/backend/migration-harness";
 import { LATEST_SCHEMA_VERSION } from "../src/backend/openbot-database-schema";
+import { completeLines } from "./complete-lines";
 import { withoutElectronRuntimeFlags } from "./electron-spawn-env";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -117,8 +118,7 @@ type MainBlock = { endSeconds: number; blockedMs: number };
 
 function readBlocks(path: string, startedAt: number): MainBlock[] {
   if (!existsSync(path)) return [];
-  return readFileSync(path, "utf8")
-    .split("\n")
+  return completeLines(readFileSync(path, "utf8"))
     .filter((line) => line.length > 0)
     .map((line) => probeLine.parse(JSON.parse(line)))
     .map(({ at, blockedMs }) => ({ endSeconds: Math.round((at - startedAt) / 100) / 10, blockedMs }));
