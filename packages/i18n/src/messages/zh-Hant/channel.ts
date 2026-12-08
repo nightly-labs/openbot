@@ -21,6 +21,7 @@ export const messages = {
   "channel.conversation.waitLimit": "等待中 - {name} 已達到使用額度",
   "channel.conversation.waitLimitReset": "等待中 - {name} 已達到使用額度，{reset} 恢復",
   "channel.conversation.askSomeoneElse": "改問其他成員",
+  "channel.conversation.waitWork": "等待中 - {name} 完成目前工作後將開始",
   "channel.conversation.archivedNotice": "已刪除的頻道，僅供預覽。",
   "channel.composer.label": "發訊息到頻道",
   "channel.composer.placeholder": "發訊息給 {name}",

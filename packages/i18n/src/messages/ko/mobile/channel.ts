@@ -46,6 +46,7 @@ export const messages = {
   "mobile.channel.chat.waitBrowser": "대기 중 - {holder}이(가) {name}보다 먼저 브라우저를 사용해요",
   "mobile.channel.chat.waitLimit": "대기 중 - {name}이(가) 사용 한도에 도달했어요",
   "mobile.channel.chat.waitLimitReset": "대기 중 - {name}이(가) {reset}까지 사용 한도에 도달했어요",
+  "mobile.channel.chat.waitWork": "대기 중 - 지금 하는 작업이 끝나면 {name}이(가) 시작해요",
   "mobile.channel.records.loadFailed": "채널 설정을 불러올 수 없어요.",
   "mobile.channel.records.gone": "이 항목은 더 이상 사용할 수 없어요.",
   "mobile.channel.records.enabled": "사용 중",

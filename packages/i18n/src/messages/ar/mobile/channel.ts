@@ -53,6 +53,7 @@ export const messages = {
   "mobile.channel.chat.waitBrowser": "في الانتظار - يستخدم {holder} المتصفح قبل {name}",
   "mobile.channel.chat.waitLimit": "في الانتظار - وصل {name} إلى حد الاستخدام",
   "mobile.channel.chat.waitLimitReset": "في الانتظار - وصل {name} إلى حد الاستخدام حتى {reset}",
+  "mobile.channel.chat.waitWork": "في الانتظار - يبدأ {name} عند انتهاء عمله الحالي",
   "mobile.channel.records.loadFailed": "تعذّر تحميل إعدادات القناة.",
   "mobile.channel.records.gone": "هذا العنصر لم يعد متاحًا.",
   "mobile.channel.records.enabled": "مفعّلة",

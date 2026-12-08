@@ -22,6 +22,7 @@ export const messages = {
   "channel.conversation.waitLimit": "Oczekiwanie – {name} osiągnął limit użycia",
   "channel.conversation.waitLimitReset": "Oczekiwanie – {name} osiągnął limit użycia do {reset}",
   "channel.conversation.askSomeoneElse": "Zapytaj kogoś innego",
+  "channel.conversation.waitWork": "Oczekiwanie – {name} zacznie, gdy skończy bieżącą pracę",
   "channel.conversation.archivedNotice": "Usunięty kanał. Tylko podgląd.",
   "channel.composer.label": "Wiadomość do kanału",
   "channel.composer.placeholder": "Wiadomość do: {name}",
