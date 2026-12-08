@@ -15,6 +15,7 @@ export const messages = {
   "status.provider.modelRetryServerError": "ספק המודל עמוס או שיש בו שגיאה. {provider} מנסה שוב: ניסיון {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "לשרת המודל נגמר הזיכרון עבור השיחה הזו. {provider} מנסה שוב: ניסיון {attempt}. שיחה חדשה צריכה פחות זיכרון.",
+  "status.provider.modelRetryRateLimited": "ספק המודל מגביל את מספר הבקשות. {provider} מנסה שוב: ניסיון {attempt}.",
   "status.provider.endpointRetryNotFound":
     "OpenBot לא מוצא את {host}, הכתובת של ״{provider}״. מנסה שוב: ניסיון {attempt}.",
   "status.provider.endpointRetryRefused":

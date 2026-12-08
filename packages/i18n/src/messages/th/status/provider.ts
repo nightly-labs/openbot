@@ -15,6 +15,7 @@ export const messages = {
   "status.provider.modelRetryServerError": "ผู้ให้บริการโมเดลไม่ว่างหรือมีข้อผิดพลาด {provider} กำลังลองอีกครั้ง: ครั้งที่ {attempt}",
   "status.provider.modelRetryOutOfMemory":
     "เซิร์ฟเวอร์โมเดลมีหน่วยความจำไม่พอสำหรับแชทนี้ {provider} กำลังลองอีกครั้ง: ครั้งที่ {attempt} แชทใหม่ใช้หน่วยความจำน้อยกว่า",
+  "status.provider.modelRetryRateLimited": "ผู้ให้บริการโมเดลจำกัดจำนวนคำขอ {provider} กำลังลองอีกครั้ง: ครั้งที่ {attempt}",
   "status.provider.endpointRetryNotFound": "OpenBot ไม่พบ {host} ซึ่งเป็นที่อยู่ของ “{provider}” กำลังลองอีกครั้ง: ครั้งที่ {attempt}",
   "status.provider.endpointRetryRefused": "“{provider}” ที่ {host} ไม่ยอมรับการเชื่อมต่อ OpenBot กำลังลองอีกครั้ง: ครั้งที่ {attempt}",
   "status.provider.endpointRetryCertificate":

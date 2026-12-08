@@ -34,7 +34,7 @@ export interface AcpCompactionNotice {
   readonly status: "running" | "completed" | "failed";
 }
 
-export type AcpRetryCause = "unreachable" | "outOfMemory" | "serverError";
+export type AcpRetryCause = "unreachable" | "outOfMemory" | "serverError" | "rateLimited";
 
 export type AcpConnectionFailure = "notFound" | "refused" | "certificate" | "unknown";
 
