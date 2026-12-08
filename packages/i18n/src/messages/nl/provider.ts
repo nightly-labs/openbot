@@ -42,6 +42,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "Diagnose kopiëren",
   "provider.action.cancelRestart": "Herstart annuleren",
   "provider.restartPending": "Herstart nadat de huidige taken stoppen",
+  "provider.endpointWait.title": "Endpointwijzigingen wachten",
+  "provider.endpointWait.agents":
+    "{name} leest je endpointwijzigingen wanneer het achtergrondwerk van {agents} stopt, tot 30 minuten nadat dat werk stil wordt.",
+  "provider.endpointWait.background":
+    "{name} leest je endpointwijzigingen wanneer het achtergrondwerk van zijn agents stopt, tot 30 minuten nadat dat werk stil wordt.",
+  "provider.endpointWait.restart": "Herstarten leest ze nu en stopt dat werk.",
+  "provider.picker.customPendingBackground":
+    "De modellen van je endpoints zijn nog niet geladen. De provider leest ze wanneer het achtergrondwerk van zijn agents stopt. Serverinstellingen > Providers toont welke agents.",
   "provider.action.install": "Installeren",
   "provider.action.signIn": "Inloggen",
   "provider.action.apiKey": "API-sleutel",

@@ -45,6 +45,14 @@ export const messages = {
   "provider.action.copyDiagnostics": "Copia diagnostica",
   "provider.action.cancelRestart": "Annulla riavvio",
   "provider.restartPending": "Si riavvia quando le attività in corso sono finite",
+  "provider.endpointWait.title": "Modifiche agli endpoint in attesa",
+  "provider.endpointWait.agents":
+    "{name} legge le modifiche ai tuoi endpoint quando il lavoro in background di {agents} si ferma, fino a 30 minuti dopo che quel lavoro diventa inattivo.",
+  "provider.endpointWait.background":
+    "{name} legge le modifiche ai tuoi endpoint quando il lavoro in background dei suoi agenti si ferma, fino a 30 minuti dopo che quel lavoro diventa inattivo.",
+  "provider.endpointWait.restart": "Il riavvio le legge subito e ferma quel lavoro.",
+  "provider.picker.customPendingBackground":
+    "I modelli dei tuoi endpoint non sono ancora caricati. Il provider li legge quando il lavoro in background dei suoi agenti si ferma. Impostazioni server > Provider mostra quali agenti.",
   "provider.action.install": "Installa",
   "provider.action.signIn": "Accedi",
   "provider.action.apiKey": "Chiave API",
