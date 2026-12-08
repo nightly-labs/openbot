@@ -391,7 +391,8 @@ try {
       .slice(closeFrom)
       .some((line) => line.answered === "thread/backgroundTerminals/clean" && line.threadId === taskThread),
     cleanedMainThread: requested("thread/backgroundTerminals/clean", tasker.thread, closeFrom) >= 0,
-    closed: app.agents.listTasks(tasker.agentId).tasks.find((entry) => entry.id === task.id)?.closedAt !== null,
+    closed:
+      typeof app.agents.listTasks(tasker.agentId).tasks.find((entry) => entry.id === task.id)?.closedAt === "string",
   };
 
   const deleted = await createAgent(app, "Delete");

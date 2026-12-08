@@ -7487,8 +7487,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         throw new Error(sourceText("error.backend.threadStillRunning"));
       return found;
     });
-    yield* this.#stopTaskBackgroundWork(task.agentId, task.threadId);
     this.#tasks.close(task);
+    yield* this.#stopTaskBackgroundWork(task.agentId, task.threadId);
     yield* this.#tasks.releaseHeldRequests(task);
     this.#attention.expireDetached(task.agentId, task.threadId);
     yield* this.#memoryReview.threadClosed(task.agentId, task.threadId);
@@ -7503,7 +7503,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const agent = this.#store.get(agentId);
     const externalThreadId = agent ? this.#runningSession(agent, threadId) : undefined;
     const client = externalThreadId ? this.#conversation.openClientFor(externalThreadId) : undefined;
-    if (!externalThreadId || !client?.running || !client.stopBackgroundWork) return;
+    if (!externalThreadId || !client?.stopBackgroundWork) return;
     const stopped = yield* Effect.result(
       client.stopBackgroundWork(externalThreadId).pipe(Effect.timeoutOption(TASK_BACKGROUND_STOP_WAIT_MS)),
     );
