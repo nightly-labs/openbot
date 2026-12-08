@@ -185,6 +185,18 @@ export const messages = defineMessages("chat", {
   "chat.usageLimit.remember": "Next time, switch without asking",
   "chat.usageLimit.wait": "Wait for the reset",
   "chat.usageLimit.send": "Send to {model}",
+  "chat.usageLimit.bridge.toggle": "ChatGPT Chat Bridge",
+  "chat.usageLimit.bridge.steps":
+    "Copy the handoff prompt and paste it into ChatGPT yourself. Then paste its reply here. OpenBot does not call ChatGPT.",
+  "chat.usageLimit.bridge.copyOpen": "Copy prompt and open ChatGPT",
+  "chat.usageLimit.bridge.copied": "Prompt copied. Paste it into ChatGPT.",
+  "chat.usageLimit.bridge.replyLabel": "ChatGPT reply",
+  "chat.usageLimit.bridge.placeholder": "Paste the ChatGPT reply here",
+  "chat.usageLimit.bridge.import": "Add reply to this chat",
+  "chat.usageLimit.bridge.imported": "Reply added. The agent continues when its model is available.",
+  "chat.usageLimit.bridge.empty": "Paste a reply first.",
+  "chat.usageLimit.bridge.tooLong": "The reply is too long. Paste a shorter one.",
+  "chat.usageLimit.bridge.failed": "The Chat Bridge step failed. Try again.",
   "chat.usageLimit.failed": "The model could not be changed. Try again.",
   "chat.usageLimit.workspaceOnly":
     "The backup models of this agent do not work with Workspace only on Windows and Linux. To use them, change Permissions to Full access in the agent settings, or add a backup model from Claude or ChatGPT.",

@@ -100,6 +100,7 @@ const EXTERNAL_DESTINATIONS: Record<ExternalDestination, string | ((translate: A
   "instagram-post": "https://www.instagram.com/",
   "tiktok-post": "https://www.tiktok.com/upload",
   "grok-bot-export": GROK_BOT_EXPORT_URL,
+  "chatgpt-bridge": "https://chatgpt.com/",
   "hosted-server-contact": HOSTED_SERVER_CONTACT_URL,
   download: DOWNLOAD_URL,
   "chrome-extension": CHROME_EXTENSION_URL,

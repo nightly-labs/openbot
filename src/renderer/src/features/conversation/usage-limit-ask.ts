@@ -11,15 +11,18 @@ import type { AgentProfile } from "@openbot/ui/data";
 import {
   type BackupModelSource,
   backupsSkippedForWorkspaceOnly,
+  type ChatBridgeProps,
   rememberedBackupModels,
   type UsageLimitAskCardProps,
   usageLimitAskOptions,
 } from "@openbot/ui/features/conversation/BackupModels";
 import { type Accessor, createEffect } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
+import { writeClipboardText } from "../../clipboard";
 import { useTurns } from "../../turns";
 import { useAgents } from "../agents/agents-context";
 import { useServers } from "../servers/servers-context";
+import { buildChatBridgePrompt, importChatBridgeReply } from "./chat-bridge";
 
 type UsageLimitAgent = Pick<
   AgentProfile,
@@ -32,6 +35,7 @@ type UsageLimitAgent = Pick<
   | "backupModels"
   | "usageLimitReturn"
   | "access"
+  | "workspacePath"
 >;
 
 export interface UsageLimitAskSource {
@@ -44,6 +48,8 @@ export interface UsageLimitAskSource {
   providers: Accessor<AgentStatus["providers"]>;
   limited: (choice: AgentModelChoice) => boolean;
   update: (agentId: string, updates: Omit<UpdateAgentInput, "agentId">) => Promise<void>;
+  /** Present only where the Chat Bridge can read and write the agent's conversation. */
+  bridge?: (agent: UsageLimitAgent) => ChatBridgeProps | undefined;
 }
 
 export function usageLimitAskFrom(source: UsageLimitAskSource) {
@@ -63,7 +69,8 @@ export function usageLimitAskFrom(source: UsageLimitAskSource) {
     };
     const options = usageLimitAskOptions({ ...agent, provider }, agent.backupModels, choices);
     const workspaceOnlyNote = backupsSkippedForWorkspaceOnly({ ...agent, provider }, agent.backupModels, choices);
-    if (options.length === 0 && !workspaceOnlyNote) return undefined;
+    const bridge = source.bridge?.(agent);
+    if (options.length === 0 && !workspaceOnlyNote && !bridge) return undefined;
     const backupModels = agent.backupModels;
     if (
       backupModels?.automatic &&
@@ -86,6 +93,7 @@ export function usageLimitAskFrom(source: UsageLimitAskSource) {
       resetsAt,
       options,
       rememberable: source.rememberable(),
+      ...(bridge ? { bridge } : {}),
       ...(workspaceOnlyNote ? { workspaceOnlyNote } : {}),
       onSend: async (option, remember) => {
         const model = modelOf(option.choice.provider, option.choice.model, option.choice.providerAccountId);
@@ -132,7 +140,52 @@ export function useUsageLimitAsk() {
     update: async (agentId, updates) => {
       await updateAgent(agentId, updates);
     },
+    bridge: (agent) => (activeServer()?.kind === "local" ? localChatBridge(agent) : undefined),
   });
+}
+
+// Reads this computer's own conversation, tasks and memories. ChatGPT is never called: the user
+// pastes the prompt and the reply by hand.
+export function localChatBridge(agent: UsageLimitAgent): ChatBridgeProps {
+  return {
+    onCopyAndOpen: async () => {
+      const api = window.openbot;
+      const [conversation, tasks, memories, instructions] = await Promise.all([
+        api.agent.readConversation(agent.id),
+        api.agent.listTasks(agent.id),
+        api.agent.listMemories(agent.id),
+        api.agent.readAgentInstructions(agent.id),
+      ]);
+      const task = tasks.tasks.find((candidate) => candidate.state !== "closed");
+      const files = [
+        ...new Set(conversation.messages.flatMap((message) => message.attachments?.map((file) => file.name) ?? [])),
+      ];
+      await writeClipboardText(
+        buildChatBridgePrompt({
+          agentName: agent.name,
+          instructions: instructions.exists ? instructions.text : undefined,
+          provider: agent.provider,
+          model: agent.model,
+          workspace: agent.workspacePath,
+          task: task ? { title: task.title, state: task.state, progress: task.progress } : undefined,
+          memories: memories.map((memory) => memory.text),
+          files,
+          messages: conversation.messages,
+        }),
+      );
+      await api.openExternal("chatgpt-bridge");
+    },
+    onImport: async (reply) => {
+      const imported = importChatBridgeReply(reply);
+      if (!imported.ok) return imported.reason;
+      await window.openbot.agent.sendMessage({
+        agentId: agent.id,
+        text: imported.text,
+        clientMessageId: crypto.randomUUID(),
+      });
+      return "sent";
+    },
+  };
 }
 
 export function trackUsageLimitShown(shown: () => { agentId: string; ask: UsageLimitAskCardProps } | undefined) {

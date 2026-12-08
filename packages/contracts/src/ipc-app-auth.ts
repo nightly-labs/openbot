@@ -435,6 +435,7 @@ export type ExternalDestination =
   | "instagram-post"
   | "tiktok-post"
   | "grok-bot-export"
+  | "chatgpt-bridge"
   | "hosted-server-contact"
   | "download"
   | "chrome-extension"

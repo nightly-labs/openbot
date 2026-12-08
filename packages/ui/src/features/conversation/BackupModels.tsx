@@ -33,6 +33,7 @@ import {
   SelectValue,
   Switch,
   Text,
+  Textarea,
   Trash2,
 } from "@openbot/ui";
 import { SettingsLinkGroup } from "@openbot/ui/components/SettingsPanel";
@@ -411,7 +412,16 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
   );
 }
 
+export type ChatBridgeImportResult = "sent" | "empty" | "tooLong";
+
+/** The user copies the prompt into ChatGPT and pastes the reply back by hand. */
+export interface ChatBridgeProps {
+  onCopyAndOpen: () => Promise<void>;
+  onImport: (reply: string) => Promise<ChatBridgeImportResult>;
+}
+
 export interface UsageLimitAskCardProps {
+  bridge?: ChatBridgeProps | undefined;
   provider: AgentProviderId;
   model?: string | undefined;
   agentName?: string | undefined;
@@ -433,6 +443,9 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
     return (current && props.options.find((option) => option.key === current.key)) ?? props.options[0];
   };
   const [remember, setRemember] = createSignal(false);
+  const [bridgeOpen, setBridgeOpen] = createSignal(false);
+  const [bridgeReply, setBridgeReply] = createSignal("");
+  const [bridgeNote, setBridgeNote] = createSignal<string | null>(null);
   const [sending, setSending] = createSignal(false);
   const [failure, setFailure] = createSignal<{ message: string; reference: string | null } | null>(null);
   const body = () => {
@@ -451,6 +464,21 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
       await props.onSend(option, props.rememberable !== false && remember());
     } catch (error) {
       setFailure({ message: errorMessage(error, t("chat.usageLimit.failed")), reference: errorReference(error) });
+    } finally {
+      setSending(false);
+    }
+  }
+  async function bridgeAction(action: () => Promise<string | null>): Promise<void> {
+    setFailure(null);
+    setBridgeNote(null);
+    setSending(true);
+    try {
+      setBridgeNote(await action());
+    } catch (error) {
+      setFailure({
+        message: errorMessage(error, t("chat.usageLimit.bridge.failed")),
+        reference: errorReference(error),
+      });
     } finally {
       setSending(false);
     }
@@ -502,6 +530,18 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
       }
       actions={
         <>
+          <Show when={props.bridge}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              aria-expanded={bridgeOpen() ? "true" : "false"}
+              disabled={sending()}
+              onClick={() => setBridgeOpen(!bridgeOpen())}
+            >
+              {t("chat.usageLimit.bridge.toggle")}
+            </Button>
+          </Show>
           <Button type="button" variant="secondary" size="sm" disabled={sending()} onClick={() => props.onWait()}>
             {t("chat.usageLimit.wait")}
           </Button>
@@ -530,6 +570,60 @@ export function UsageLimitAskCard(props: UsageLimitAskCardProps) {
           />
           {t("chat.usageLimit.remember")}
         </label>
+      </Show>
+      <Show when={bridgeOpen() ? props.bridge : undefined}>
+        {(bridge) => (
+          <div class="usage-limit-ask-bridge">
+            <Text as="p" variant="body-sm" tone="secondary">
+              {t("chat.usageLimit.bridge.steps")}
+            </Text>
+            <Button
+              type="button"
+              size="sm"
+              disabled={sending()}
+              onClick={() =>
+                void bridgeAction(async () => {
+                  await bridge().onCopyAndOpen();
+                  return t("chat.usageLimit.bridge.copied");
+                })
+              }
+            >
+              {t("chat.usageLimit.bridge.copyOpen")}
+            </Button>
+            <Textarea
+              rows={5}
+              value={bridgeReply()}
+              placeholder={t("chat.usageLimit.bridge.placeholder")}
+              aria-label={t("chat.usageLimit.bridge.replyLabel")}
+              disabled={sending()}
+              onValueChange={setBridgeReply}
+            />
+            <Button
+              type="button"
+              size="sm"
+              disabled={sending() || bridgeReply().trim().length === 0}
+              onClick={() =>
+                void bridgeAction(async () => {
+                  const result = await bridge().onImport(bridgeReply());
+                  if (result === "sent") {
+                    setBridgeReply("");
+                    return t("chat.usageLimit.bridge.imported");
+                  }
+                  return result === "tooLong" ? t("chat.usageLimit.bridge.tooLong") : t("chat.usageLimit.bridge.empty");
+                })
+              }
+            >
+              {t("chat.usageLimit.bridge.import")}
+            </Button>
+            <Show when={bridgeNote()}>
+              {(note) => (
+                <Text as="p" variant="caption" tone="muted" role="status">
+                  {note()}
+                </Text>
+              )}
+            </Show>
+          </div>
+        )}
       </Show>
       <Show when={failure()}>
         {(details) => (

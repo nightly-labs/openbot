@@ -77,7 +77,7 @@ import {
   desktopAgentMessageDeleteAccess,
   readerCanDeleteMessage,
 } from "./message-delete-access";
-import { trackUsageLimitShown, usageLimitAskFrom } from "./usage-limit-ask";
+import { localChatBridge, trackUsageLimitShown, usageLimitAskFrom } from "./usage-limit-ask";
 
 export function WorkspaceConversation(props: { account: () => CentralAuthUser }) {
   const scopeIsCurrent = createScopeGuard();
@@ -477,6 +477,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     providers: () => agentStatus().providers,
     limited: usageLimited,
     update: updateConversationAgent,
+    bridge: (agent) => (activeServer()?.kind === "local" ? localChatBridge(agent) : undefined),
   });
   const usageLimitAsk = createMemo((): UsageLimitAskCardProps | undefined => {
     const agent = conversationAgent();
