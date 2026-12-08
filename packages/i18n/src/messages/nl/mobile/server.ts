@@ -1840,4 +1840,8 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "De wijziging aan het dashboard is niet opgeslagen.",
   "mobile.server.dashboard.tryAgain": "Probeer het opnieuw.",
   "mobile.server.providers.updateAllFailedTitle": "Sommige updates zijn niet gestart",
+  "mobile.server.vault.shortPasswordHint":
+    "Dit wachtwoord is erg kort. Tekst van agents kan [redacted] tonen in plaats van woorden en getallen die het bevatten. Een langer wachtwoord maakt dit minder waarschijnlijk.",
+  "mobile.server.vault.shortKeyHint":
+    "Deze sleutel is erg kort. Tekst van agents kan [redacted] tonen in plaats van woorden en getallen die hem bevatten. Een langere sleutel maakt dit minder waarschijnlijk.",
 } as const satisfies PartialTranslation<typeof source>;

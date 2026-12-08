@@ -246,4 +246,8 @@ export const messages = {
   "vault.near.paymentFailed": "失敗",
   "vault.near.notConfirmed": "未確認",
   "vault.near.openTransaction": "開啟交易",
+  "vault.shortPasswordHint":
+    "此密碼很短。智慧體文字中包含它的單詞和數字可能顯示為 [redacted]。使用更長的密碼可以減少這種情況。",
+  "vault.shortKeyHint":
+    "此金鑰很短。智慧體文字中包含它的單詞和數字可能顯示為 [redacted]。使用更長的金鑰可以減少這種情況。",
 } as const satisfies PartialTranslation<typeof source>;

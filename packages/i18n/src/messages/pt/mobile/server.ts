@@ -1882,4 +1882,8 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "A alteração no painel não foi guardada.",
   "mobile.server.dashboard.tryAgain": "Tente novamente.",
   "mobile.server.providers.updateAllFailedTitle": "Algumas atualizações não começaram",
+  "mobile.server.vault.shortPasswordHint":
+    "Esta senha é muito curta. O texto dos agentes pode mostrar [redacted] no lugar de palavras e números que a contêm. Uma senha mais longa torna isso menos provável.",
+  "mobile.server.vault.shortKeyHint":
+    "Esta chave é muito curta. O texto dos agentes pode mostrar [redacted] no lugar de palavras e números que a contêm. Uma chave mais longa torna isso menos provável.",
 } as const satisfies PartialTranslation<typeof source>;

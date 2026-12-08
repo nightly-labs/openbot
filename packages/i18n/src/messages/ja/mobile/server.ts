@@ -1841,4 +1841,8 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "ダッシュボードの変更は保存されませんでした。",
   "mobile.server.dashboard.tryAgain": "もう一度お試しください。",
   "mobile.server.providers.updateAllFailedTitle": "一部のアップデートを開始できませんでした",
+  "mobile.server.vault.shortPasswordHint":
+    "このパスワードはとても短いため、エージェントのテキストでこれを含む単語や数字が [redacted] と表示されることがあります。長いパスワードにすると起こりにくくなります。",
+  "mobile.server.vault.shortKeyHint":
+    "このキーはとても短いため、エージェントのテキストでこれを含む単語や数字が [redacted] と表示されることがあります。長いキーにすると起こりにくくなります。",
 } as const satisfies PartialTranslation<typeof source>;

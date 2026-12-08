@@ -299,4 +299,8 @@ export const messages = {
   "vault.near.paymentFailed": "Błąd",
   "vault.near.notConfirmed": "Niepotwierdzone",
   "vault.near.openTransaction": "Otwórz transakcję",
+  "vault.shortPasswordHint":
+    "To hasło jest bardzo krótkie. Tekst agentów może pokazywać [redacted] zamiast słów i liczb, które je zawierają. Dłuższe hasło zmniejsza to ryzyko.",
+  "vault.shortKeyHint":
+    "Ten klucz jest bardzo krótki. Tekst agentów może pokazywać [redacted] zamiast słów i liczb, które go zawierają. Dłuższy klucz zmniejsza to ryzyko.",
 } as const satisfies PartialTranslation<typeof source>;

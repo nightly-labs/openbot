@@ -2056,4 +2056,8 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "Изменение панели не сохранено.",
   "mobile.server.dashboard.tryAgain": "Попробуйте ещё раз.",
   "mobile.server.providers.updateAllFailedTitle": "Некоторые обновления не запустились",
+  "mobile.server.vault.shortPasswordHint":
+    "Этот пароль очень короткий. В тексте агентов слова и числа, которые его содержат, могут показываться как [redacted]. Более длинный пароль снижает эту вероятность.",
+  "mobile.server.vault.shortKeyHint":
+    "Этот ключ очень короткий. В тексте агентов слова и числа, которые его содержат, могут показываться как [redacted]. Более длинный ключ снижает эту вероятность.",
 } as const satisfies PartialTranslation<typeof source>;

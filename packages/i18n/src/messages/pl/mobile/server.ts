@@ -2063,4 +2063,8 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "Nie zapisano zmiany na pulpicie.",
   "mobile.server.dashboard.tryAgain": "Spróbuj ponownie.",
   "mobile.server.providers.updateAllFailedTitle": "Niektóre aktualizacje się nie rozpoczęły",
+  "mobile.server.vault.shortPasswordHint":
+    "To hasło jest bardzo krótkie. Tekst agentów może pokazywać [redacted] zamiast słów i liczb, które je zawierają. Dłuższe hasło zmniejsza to ryzyko.",
+  "mobile.server.vault.shortKeyHint":
+    "Ten klucz jest bardzo krótki. Tekst agentów może pokazywać [redacted] zamiast słów i liczb, które go zawierają. Dłuższy klucz zmniejsza to ryzyko.",
 } as const satisfies PartialTranslation<typeof source>;
