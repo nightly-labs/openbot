@@ -229,7 +229,7 @@ const REPEAT_MS = 5 * 60 * 1_000;
 let lastSend = { key: "", at: 0 };
 
 function repeated(payload: XReplyPayload): boolean {
-  const key = JSON.stringify([payload.message, payload.posts[payload.replyTo]?.url ?? payload.pageUrl]);
+  const key = JSON.stringify([payload.message, payload.pageUrl, payload.posts[payload.replyTo] ?? null]);
   const now = Date.now();
   const same = key === lastSend.key && now - lastSend.at < REPEAT_MS;
   lastSend = { key, at: now };
