@@ -187,6 +187,17 @@ export class BootRecovery {
     return delivery.recipientAgentId === agentId && this.#mailbox.laneIdForDelivery(delivery.id) === null;
   }
 
+  #interruptedReason(delivery: UnresolvedDelivery): string {
+    const agent = this.#lostToProviderExit.has(delivery.id)
+      ? this.#store.list().find((candidate) => candidate.id === delivery.recipientAgentId)
+      : undefined;
+    return agent
+      ? sourceText("error.agent.deliveryProviderStopped", {
+          provider: agentProviderDescriptor(providerForAgent(agent)).displayName,
+        })
+      : sourceText("error.agent.deliveryRestarted");
+  }
+
   readonly reconcileUnresolvedDeliveries = Effect.fn("BootRecovery.reconcileUnresolvedDeliveries")(function* (
     this: BootRecovery,
     ownChatAgentId?: string,
@@ -231,7 +242,7 @@ export class BootRecovery {
   ) {
     const interrupted = {
       terminal: "interrupted" as const,
-      reason: "OpenBot restarted before this delivery reached a confirmed terminal state.",
+      reason: yield* recoveryStep(() => this.#interruptedReason(delivery)),
     };
     const recovered = yield* Effect.gen({ self: this }, function* () {
       const { agent, client, session } = yield* recoveryStep(() => {
