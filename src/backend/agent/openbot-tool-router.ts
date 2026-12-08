@@ -4192,23 +4192,27 @@ export class OpenBotToolRouter {
           idempotencyKey: toolCallIdempotencyKey(params),
         })
         .pipe(toToolOperationFailed);
-      const deliveries = yield* Effect.forEach(
-        receipt.deliveries,
-        (delivery) =>
-          this.#hooks.steerAgentMessage(delivery.recipientAgentId, delivery.id).pipe(
-            Effect.map((steer) => {
-              this.#mailboxSync.emitQueue(delivery.recipientAgentId);
-              this.#drain.scheduleDrain(delivery.recipientAgentId);
-              return sentDelivery(delivery, steer);
-            }),
-          ),
-        { concurrency: "unbounded" },
-      );
+      const deliveries = yield* this.#steerDeliveries(receipt.deliveries);
       return openBotToolResult({ ...receipt, deliveries, note: OWN_CHAT_NOTE_SENT });
     },
     Effect.catchDefect((cause) => Effect.fail(new ToolOperationFailed({ cause }))),
     Effect.uninterruptible,
   );
+
+  #steerDeliveries(deliveries: QueuedMessageReceipt["deliveries"]) {
+    return Effect.forEach(
+      deliveries,
+      (delivery) =>
+        this.#hooks.steerAgentMessage(delivery.recipientAgentId, delivery.id).pipe(
+          Effect.map((steer) => {
+            this.#mailboxSync.emitQueue(delivery.recipientAgentId);
+            this.#drain.scheduleDrain(delivery.recipientAgentId);
+            return sentDelivery(delivery, steer);
+          }),
+        ),
+      { concurrency: "unbounded" },
+    );
+  }
 
   readonly #sendMessage = Effect.fn("OpenBotToolRouter.sendMessage")(
     function* (
@@ -4323,18 +4327,7 @@ export class OpenBotToolRouter {
           idempotencyKey: toolCallIdempotencyKey(params),
         })
         .pipe(toToolOperationFailed);
-      const deliveries = yield* Effect.forEach(
-        receipt.deliveries,
-        (delivery) =>
-          this.#hooks.steerAgentMessage(delivery.recipientAgentId, delivery.id).pipe(
-            Effect.map((steer) => {
-              this.#mailboxSync.emitQueue(delivery.recipientAgentId);
-              this.#drain.scheduleDrain(delivery.recipientAgentId);
-              return sentDelivery(delivery, steer);
-            }),
-          ),
-        { concurrency: "unbounded" },
-      );
+      const deliveries = yield* this.#steerDeliveries(receipt.deliveries);
       const snapshot = this.#conversation.ensureSnapshot(senderAgentId, params.threadId);
       this.#mailboxSync.syncMailboxMessages(snapshot);
       this.#conversation.emitConversation(snapshot);
