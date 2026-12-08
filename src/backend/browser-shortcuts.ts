@@ -122,7 +122,7 @@ function decodedPath(path: string): string {
   }
 }
 
-export function mailtoAddress(link: string): string | null {
+function mailtoAddress(link: string): string | null {
   let url: URL;
   try {
     url = new URL(link);
