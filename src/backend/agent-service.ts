@@ -326,6 +326,7 @@ import {
 import {
   type AgentClientFactory,
   type ProviderIdleRelease,
+  ProviderOperationFailed,
   ProviderRuntime,
   toProviderOperationFailed,
 } from "./agent/provider-runtime";
@@ -7780,7 +7781,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ),
       );
     const provider = providerForAgent(agent);
-    yield* this.#providers.ensureProvider(provider).pipe(
+    const ensureProvider = this.#providers.wakesAfterIdleStop(provider)
+      ? Effect.try({
+          try: () => this.#providers.requireProviderOn(provider),
+          catch: (cause) => new ProviderOperationFailed({ cause }),
+        })
+      : this.#providers.ensureProvider(provider);
+    yield* ensureProvider.pipe(
       Effect.catchIf(
         (failure) =>
           this.#providers.signInRecheckPending(provider) &&
