@@ -23,6 +23,7 @@ import { type AccountAnalytics, type AccountSurface, NO_ACCOUNT_ANALYTICS } from
 import type { AccountAttribution } from "./account-attribution";
 import { randomToken, sha256 } from "./crypto";
 import { AuthStoreError } from "./d1-auth-repository";
+import { acceptEveryMailDomain, type MailDomainCheck } from "./mail-domain";
 import type { Referrals } from "./referrals";
 import type { RemoteFailure } from "./remote-control-plane";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
@@ -70,6 +71,7 @@ interface AuthServiceOptions {
   attribution?: AccountAttribution;
   referrals?: Referrals;
   usesCompanySignIn?: (email: string) => Effect.Effect<boolean, AuthOperationError>;
+  receivesMail?: MailDomainCheck | undefined;
   accessTokenSecret?: string | undefined;
   accessTokenLifetimeMs?: number;
   sourceIpAllowances?: Pick<SourceIpAllowances, "signIn" | "ticket">;
@@ -108,6 +110,7 @@ class AuthDependencies extends Context.Service<
     attribution: AccountAttribution | null;
     referrals: Referrals | null;
     usesCompanySignIn: (email: string) => Effect.Effect<boolean, AuthOperationError>;
+    receivesMail: MailDomainCheck;
     accessTokenSecret: string | null;
     accessTokenLifetimeMs: number;
     sourceIpAllowances: Pick<SourceIpAllowances, "signIn" | "ticket">;
@@ -169,6 +172,7 @@ export class AuthService {
       attribution: options.attribution ?? null,
       referrals: options.referrals ?? null,
       usesCompanySignIn: options.usesCompanySignIn ?? (() => Effect.succeed(false)),
+      receivesMail: options.receivesMail ?? acceptEveryMailDomain,
       accessTokenSecret: options.accessTokenSecret || null,
       accessTokenLifetimeMs: options.accessTokenLifetimeMs ?? DEFAULT_ACCESS_TOKEN_LIFETIME_MS,
       sourceIpAllowances: options.sourceIpAllowances ?? { signIn: allowEverySourceIp, ticket: allowEverySourceIp },
@@ -244,6 +248,7 @@ export class AuthService {
 
       const resend = latestChallenge !== null && latestChallenge > now - CHALLENGE_TTL_MS;
       const storeReviewCode = storeReviewCodeFor(dependencies.storeReviewSignIn, email);
+      if (!storeReviewCode && !(yield* dependencies.receivesMail(email))) return yield* invalidEmail();
       const code =
         storeReviewCode ??
         (dependencies.exposeDevelopmentCode ? yield* developmentOneTimeCode(challengeId) : generateOneTimeCode());
@@ -624,6 +629,15 @@ export class AuthService {
     },
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
   ).bind(this);
+
+  readonly ensureReceivesMail = Effect.fn("AuthService.ensureReceivesMail")(
+    function* (recipientEmail: string): Effect.fn.Return<void, AuthWorkflowFailure, AuthDependencies> {
+      const dependencies = yield* AuthDependencies;
+      const email = yield* authValidate(() => normalizeEmail(recipientEmail));
+      if (!(yield* dependencies.receivesMail(email))) return yield* invalidEmail();
+    },
+    (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
+  );
 
   readonly enforceTeamTunnelRateLimit = Effect.fn("AuthService.enforceTeamTunnelRateLimit")(
     function* (
@@ -1159,11 +1173,13 @@ function normalizeOneTimeCode(value: string): string {
   return normalized;
 }
 
+function invalidEmail(): AuthServiceError {
+  return new AuthServiceError(400, "invalid_email", "Enter a valid email address.");
+}
+
 export function normalizeEmail(value: string): string {
   const normalized = normalizeEmailAddress(value);
-  if (!normalized) {
-    throw new AuthServiceError(400, "invalid_email", "Enter a valid email address.");
-  }
+  if (!normalized) throw invalidEmail();
   return normalized;
 }
 

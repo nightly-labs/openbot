@@ -57,6 +57,7 @@ import { adoptUnlinkedHostedSites, resolveHostedSiteScope } from "./hosted-site-
 import { HostedSiteService } from "./hosted-site-service";
 import { JsonBodyError } from "./json-body";
 import type { ApnsRelaySender } from "./live-activity-relay";
+import { createMailDomainCheck } from "./mail-domain";
 import { MarketplaceQueryError } from "./marketplace-pagination";
 import {
   enforceMarketplaceMutation,
@@ -171,6 +172,7 @@ function buildAuthService(bindings: WorkerBindings): AuthService {
       new CompanySignInService(bindings)
         .usesCompanySignIn(email)
         .pipe(Effect.mapError(() => new AuthOperationError({ message: "Account operation failed." }))),
+    receivesMail: exposeDevelopmentCode ? undefined : createMailDomainCheck(),
     sourceIpAllowances: sourceIpAllowances(bindings),
   });
 }
