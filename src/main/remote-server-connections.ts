@@ -4,6 +4,7 @@ import {
   classifyConnectFailure,
   classifyRemoteConnectionError,
   classifyTransportError,
+  DAMAGED_LOCAL_DATABASE_REFERENCE,
   hostUnreachable,
   type RemoteConnectionOutcome,
   type RemoteServerConnectionStatus,
@@ -195,7 +196,7 @@ export class RemoteServerConnections {
       changed ||= !sameCompatibility(status.compatibility, compatibility);
       status.compatibility = compatibility;
     }
-    if (outcome.issue) {
+    if (outcome.issue && !keepsDamagedDatabaseIssue(status.issue, outcome.issue)) {
       changed ||= !sameIssue(status.issue, outcome.issue);
       status.issue = outcome.issue;
     }
@@ -225,6 +226,14 @@ export class RemoteServerConnections {
     this.#statuses.set(serverId, status);
     return status;
   }
+}
+
+function keepsDamagedDatabaseIssue(current: ServerConnectionIssue | null, next: ServerConnectionIssue): boolean {
+  return (
+    current?.reference === DAMAGED_LOCAL_DATABASE_REFERENCE &&
+    next.code === "network_unavailable" &&
+    next.reference !== DAMAGED_LOCAL_DATABASE_REFERENCE
+  );
 }
 
 function sameIssue(left: ServerConnectionIssue | null, right: ServerConnectionIssue): boolean {

@@ -195,6 +195,7 @@ import { decodeRemoteDesktopSession } from "./remote-device-decoding";
 import { acceptEmpty, decodeComputerActivityReply, decodeVoid, type ResponseDecoder } from "./remote-host-decoding";
 import { type RemotePicture, RemotePictureCache } from "./remote-picture-cache";
 import { type RemoteRequestInit, RemoteServerClient } from "./remote-server-client";
+import { DAMAGED_LOCAL_DATABASE_REFERENCE } from "./remote-server-connection-status";
 import { RemoteServerConnections } from "./remote-server-connections";
 import { RemoteProtocolError, RemoteRequestError } from "./remote-server-errors";
 import { RemoteEventRefresh } from "./remote-server-event-refresh";
@@ -1493,7 +1494,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         if (damagedDatabase)
           this.#connections.reportUnreachable(
             serverId,
-            "local/database_damaged",
+            DAMAGED_LOCAL_DATABASE_REFERENCE,
             sourceText("error.remote.localServerDatabaseDamaged"),
           );
         this.#events.suspendReconnect(serverId);

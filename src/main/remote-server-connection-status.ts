@@ -8,6 +8,7 @@ import { errorReference, referenceFrom } from "@openbot/user-errors";
 import { RemoteProtocolError, RemoteRequestError } from "./remote-server-errors";
 
 export const LOCAL_TEAM_PROTOCOL = { minimum: TEAM_PROTOCOL_V1, maximum: TEAM_PROTOCOL_V10 } as const;
+export const DAMAGED_LOCAL_DATABASE_REFERENCE = "local/database_damaged";
 
 export interface RemoteServerConnectionStatus {
   state: ServerSummary["state"];

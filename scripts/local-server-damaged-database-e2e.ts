@@ -201,6 +201,22 @@ try {
     return { failure };
   });
 
+  await step("A failed request to the stopped server keeps the cause", async () => {
+    const failure = await page
+      .evaluate((id) => window.openbot.servers.getPresenceFor(id), created.serverId)
+      .then(
+        () => null,
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      );
+    assert.ok(failure, "The presence request to the stopped server did not fail.");
+    const summary = (await page.evaluate(() => window.openbot.servers.list())).find(
+      (item) => item.id === created.serverId,
+    );
+    assert.equal(summary?.issue?.reference, "local/database_damaged", JSON.stringify(summary?.issue));
+    assert.equal(summary?.issue?.message, DAMAGED_TEXT);
+    return { failure, issue: summary?.issue };
+  });
+
   await step("The workspace of the server shows the cause", async () => {
     await page.evaluate((id) => window.openbot.servers.select(id), created.serverId);
     await page.getByText(DAMAGED_TEXT).first().waitFor({ timeout: START_DEADLINE_MS });
