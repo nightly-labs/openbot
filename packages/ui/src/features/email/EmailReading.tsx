@@ -17,6 +17,7 @@ import {
   DropdownMenu,
   Ellipsis,
   File,
+  FileNameText,
   FolderInput,
   FolderPlus,
   IconButton,
@@ -299,7 +300,9 @@ function ThreadFile(props: {
         <Show when={saving()} fallback={<File aria-hidden="true" />}>
           <Spinner size="sm" />
         </Show>
-        <span class="email-file-name">{props.file.name}</span>
+        <span class="email-file-name">
+          <FileNameText name={props.file.name} />
+        </span>
         <span class="email-file-size">{format.fileSize(props.file.size)}</span>
       </Button>
     </li>

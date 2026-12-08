@@ -297,7 +297,9 @@ function QueuedEditAttachments({
             />
           }
         >
-          <Typography numberOfLines={1}>{file.name}</Typography>
+          <Typography numberOfLines={1} ellipsizeMode="middle">
+            {file.name}
+          </Typography>
         </SettingsRow>
       ))}
       <SettingsRow
@@ -349,7 +351,9 @@ function KeptAttachmentRow({
         />
       }
     >
-      <Typography numberOfLines={1}>{attachment.name}</Typography>
+      <Typography numberOfLines={1} ellipsizeMode="middle">
+        {attachment.name}
+      </Typography>
     </SettingsRow>
   );
 }

@@ -10,6 +10,7 @@ import {
   ContextMenu,
   DropdownMenu,
   Ellipsis,
+  FileNameText,
   Folder,
   Globe2,
   Group,
@@ -1231,7 +1232,9 @@ function SidePanelTabRow(
                     onFocus={(event) => keyboardFocus(event) && !selected() && select()}
                     onKeyDown={(event) => onTabKeyDown(event, value(), close)}
                   >
-                    <span class="side-panel-tab-label">{file().name}</span>
+                    <span class="side-panel-tab-label">
+                      <FileNameText name={file().name} />
+                    </span>
                   </Tabs.Trigger>
                   <Button
                     variant="ghost"
