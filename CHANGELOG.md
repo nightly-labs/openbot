@@ -41,6 +41,9 @@ All notable changes to OpenBot will be documented here. The project follows
 - In Email, right-click a sender or a To or Cc name and choose "Copy email address" to copy only that
   address. On the desktop, a right-click on an email link in a message also shows "Copy email
   address", which copies the address without the `mailto:` part.
+- Choose where an agent keeps its memory in the agent settings: OpenBot, Off, Hindsight or Mem0. For Hindsight or
+  Mem0, sign in for that agent; the agent then saves and finds its memories in your account. Memories that OpenBot
+  saved stay. A joined server must also be on the new version.
 
 ### Changed
 
