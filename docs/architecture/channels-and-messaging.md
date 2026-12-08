@@ -1091,7 +1091,8 @@ its agent and its conversations. A host keeps up to 5 rows (`WHATSAPP_AGENT_LIMI
   2 open requests joins the newest request of that person that still waits in the same chat: its
   text and files are added, and its id goes to `mergedMessageIds`, which gets the same end reaction
   (#26353). OpenBot refuses the message only when no request waits or the join breaks a limit, and
-  then also adds a note to the agent's chat. It marks a message read with a typing indicator in
+  then also adds a note (`status.messaging.requestRefused`) to the chat's execution thread, where the
+  "not delivered" note goes. It marks a message read with a typing indicator in
   place of 👀, and keeps the last 200 messages in memory for
   `messaging_history`. Approvals use the "Reply 1 or 2" text of personal WhatsApp.
 - **Files.** Uploads go through `POST /media`, downloads through `GET /media/<id>` and the returned
