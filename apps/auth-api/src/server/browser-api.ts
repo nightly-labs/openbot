@@ -71,6 +71,7 @@ export interface BrowserApiServices {
     | "verifyEmailCode"
     | "authenticate"
     | "enforceTeamInviteRateLimit"
+    | "ensureReceivesMail"
     | "updateAnalytics"
     | "updateChatColor"
     | "updateName"
