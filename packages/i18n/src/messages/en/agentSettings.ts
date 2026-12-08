@@ -236,6 +236,8 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.links.routinesCount": { one: "{count} configured", other: "{count} configured" },
   "agentSettings.runtime.workspaceNote":
     "Workspace only limits writes to this agent's workspace, the shared folder and the temporary folders. Reads and network stay available.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "Workspace only limits writes to this agent's workspace, the shared folder and the temporary folders. Reads stay available, but commands cannot connect directly to other computers, for example with ssh or to a database. For these connections, choose Full access.",
   "agentSettings.runtime.workspaceEnforcedCommand": "A command that must write outside asks you first.",
   "agentSettings.runtime.workspaceEnforcedClaude":
     "A file edit outside asks you first. A command cannot write outside.",

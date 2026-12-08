@@ -294,6 +294,8 @@ export const messages = {
   },
   "agentSettings.runtime.workspaceNote":
     "يحصر خيار «مساحة العمل فقط» الكتابة في مساحة عمل هذا الوكيل والمجلد المشترك والمجلدات المؤقتة. وتبقى القراءة والشبكة متاحتين.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "يحصر خيار «مساحة العمل فقط» الكتابة في مساحة عمل هذا الوكيل والمجلد المشترك والمجلدات المؤقتة. وتبقى القراءة متاحة، لكن الأوامر لا تستطيع الاتصال مباشرة بحواسيب أخرى، مثل الاتصال عبر ssh أو بقاعدة بيانات. لهذه الاتصالات، اختر الوصول الكامل.",
   "agentSettings.runtime.workspaceEnforcedCommand": "الأمر الذي يجب أن يكتب خارجها يسألك أولًا.",
   "agentSettings.runtime.workspaceEnforcedClaude": "تعديل ملف خارجها يسألك أولًا. ولا يستطيع أي أمر الكتابة خارجها.",
   "agentSettings.runtime.workspaceUnlimited":

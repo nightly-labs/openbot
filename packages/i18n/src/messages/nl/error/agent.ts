@@ -220,6 +220,8 @@ export const messages = {
     "Claude kan op deze computer geen sandbox gebruiken, dus Alleen werkruimte werkt er niet mee. Kies Volledige toegang of een andere aanbieder in de instellingen van de agent.",
   "error.agent.claudeSandboxBlocked":
     "Alleen werkruimte heeft de Claude-sandbox nodig, maar Claude kan die op deze computer niet starten, dus de opdrachten van de agent mislukken. Kies Volledige toegang of een andere aanbieder in de instellingen van de agent.",
+  "error.agent.claudeSandboxConnectionBlocked":
+    "Een opdracht kon geen verbinding maken met een andere computer. Bij Alleen werkruimte laat de Claude-sandbox opdrachten niet direct verbinden met andere computers, bijvoorbeeld met ssh of met een database. Kies Volledige toegang of een andere aanbieder in de instellingen van de agent om deze verbindingen toe te staan.",
   "error.agent.screenCaptureOff":
     "Schermopname staat uit voor deze agent. De gebruiker kan Computerbesturing aanzetten in de instellingen van de agent.",
   "error.agent.screenCaptureUnavailable": "Schermopname is niet beschikbaar op deze computer.",

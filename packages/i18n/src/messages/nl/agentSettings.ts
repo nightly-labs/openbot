@@ -233,6 +233,8 @@ export const messages = {
   "agentSettings.links.routinesCount": { one: "{count} ingesteld", other: "{count} ingesteld" },
   "agentSettings.runtime.workspaceNote":
     "Alleen werkruimte beperkt schrijven tot de werkruimte van deze agent, de gedeelde map en de tijdelijke mappen. Lezen en netwerk blijven beschikbaar.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "Alleen werkruimte beperkt schrijven tot de werkruimte van deze agent, de gedeelde map en de tijdelijke mappen. Lezen blijft beschikbaar, maar opdrachten kunnen niet direct verbinden met andere computers, bijvoorbeeld met ssh of met een database. Kies voor deze verbindingen Volledige toegang.",
   "agentSettings.runtime.workspaceEnforcedCommand": "Een opdracht die buiten moet schrijven, vraagt het je eerst.",
   "agentSettings.runtime.workspaceEnforcedClaude":
     "Een bestandswijziging buiten vraagt het je eerst. Een opdracht kan niet buiten schrijven.",

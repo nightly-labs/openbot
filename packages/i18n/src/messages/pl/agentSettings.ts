@@ -272,6 +272,8 @@ export const messages = {
   },
   "agentSettings.runtime.workspaceNote":
     "Tryb „Tylko obszar roboczy” ogranicza zapis do obszaru roboczego tego agenta, folderu współdzielonego i folderów tymczasowych. Odczyt i sieć pozostają dostępne.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "Tryb „Tylko obszar roboczy” ogranicza zapis do obszaru roboczego tego agenta, folderu współdzielonego i folderów tymczasowych. Odczyt pozostaje dostępny, ale polecenia nie mogą łączyć się bezpośrednio z innymi komputerami, na przykład przez ssh lub z bazą danych. Do takich połączeń wybierz pełny dostęp.",
   "agentSettings.runtime.workspaceEnforcedCommand":
     "Polecenie, które musi zapisać poza tymi folderami, najpierw zapyta cię o zgodę.",
   "agentSettings.runtime.workspaceEnforcedClaude":

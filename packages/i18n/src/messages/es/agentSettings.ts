@@ -245,6 +245,8 @@ export const messages = {
   },
   "agentSettings.runtime.workspaceNote":
     "Solo espacio de trabajo limita la escritura al espacio de trabajo de este agente, la carpeta compartida y las carpetas temporales. La lectura y la red siguen disponibles.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "Solo espacio de trabajo limita la escritura al espacio de trabajo de este agente, la carpeta compartida y las carpetas temporales. La lectura sigue disponible, pero los comandos no pueden conectarse directamente a otros ordenadores, por ejemplo con ssh o a una base de datos. Para estas conexiones, elige Acceso completo.",
   "agentSettings.runtime.workspaceEnforcedCommand": "Un comando que necesite escribir fuera te pedirá permiso primero.",
   "agentSettings.runtime.workspaceEnforcedClaude":
     "Una edición de archivo fuera te pedirá permiso primero. Un comando no puede escribir fuera.",
