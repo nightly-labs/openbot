@@ -45,7 +45,7 @@ const EXTERNAL_MEMORY_TOOLS: Readonly<
   },
 };
 
-export const EXTERNAL_MEMORY_SUPPORTED_TOOLS: ReadonlySet<string> = new Set(["remember", "search_memories"]);
+const EXTERNAL_MEMORY_SUPPORTED_TOOLS: ReadonlySet<string> = new Set(["remember", "search_memories"]);
 
 export interface ExternalMemoryRequest {
   params: DynamicToolCallParams;
@@ -105,7 +105,7 @@ export const handleExternalMemoryTool = Effect.fn("ExternalMemory.handleTool")(f
     );
   const config = servers?.list().find((candidate) => candidate.id === source.mcpServerId);
   const signedIn = servers?.signIns().some((state) => state.mcpServerId === source.mcpServerId && state.signedIn);
-  if (!servers || !config || !signedIn)
+  if (!servers || !config?.enabled || !signedIn)
     return openBotToolFailure(sourceText("error.backend.memorySourceSignedOut", { name }));
   const call = requestCall(request);
   if ("contentItems" in call) return call;

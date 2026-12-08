@@ -200,7 +200,7 @@ export function createAgentHostSettings({
       account: {
         mcpServerId: source.mcpServerId,
         name: (config?.name ?? AGENT_MEMORY_APP_NAMES[source.app]).slice(0, 200),
-        signedIn: config !== undefined && signedIn,
+        signedIn: config?.enabled === true && signedIn,
       },
     };
   };
