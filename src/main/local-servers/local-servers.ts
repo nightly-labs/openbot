@@ -623,16 +623,13 @@ export class LocalServers {
     this.#identityUpdates.delete(running);
     const ready = this.#ready.get(id);
     const accountId = this.#options.account.accountId();
-    if (
-      !update ||
-      !ready ||
-      this.#running.get(id) !== running ||
-      running.stopping ||
-      !this.#published.has(id) ||
-      accountId === null ||
-      accountId !== this.#publishedAccountId
-    )
+    if (!update || !ready || this.#running.get(id) !== running || running.stopping || !this.#published.has(id))
       return null;
+    if (accountId === null && this.#options.account.accountPending()) {
+      this.#identityUpdates.set(running, { ...update, ...this.#identityUpdates.get(running) });
+      return 0;
+    }
+    if (accountId === null || accountId !== this.#publishedAccountId) return null;
     const write = (operation: Effect.Effect<void, RemoteWorkflowError>) =>
       operation.pipe(
         Effect.as<number | null>(null),

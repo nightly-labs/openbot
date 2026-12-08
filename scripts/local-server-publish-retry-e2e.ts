@@ -286,7 +286,26 @@ async function main(): Promise<void> {
     [{ retryAfterMs: null }],
   );
 
-  report.passed = report.scenarios.length === 6 && report.scenarios.every((entry) => entry.passed);
+  await scenario(
+    "a short sign-in state keeps a failed logo write for the retry",
+    [],
+    async (context) => {
+      await until("the first logo write", () => context.account.identityCalls.length >= 1);
+      context.account.id = null;
+      context.account.pending = true;
+      await new Promise((done) => setTimeout(done, NO_RETRY_WINDOW_MS));
+      const callsWhilePending = context.account.identityCalls.length;
+      context.account.id = ACCOUNT;
+      context.account.pending = false;
+      await until("the logo is written after the sign-in state", () => context.account.identityCalls.length === 3);
+      assert.deepEqual(context.account.identityCalls, [logoCall, appearanceCall, logoCall]);
+      assert.equal(callsWhilePending, 2);
+      return { identityCalls: context.account.identityCalls, callsWhilePending };
+    },
+    [{ retryAfterMs: 0 }],
+  );
+
+  report.passed = report.scenarios.length === 7 && report.scenarios.every((entry) => entry.passed);
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(`${report.passed ? "passed" : "failed"}: ${join(OUT, "report.json")}\n`);
   if (!report.passed) process.exitCode = 1;

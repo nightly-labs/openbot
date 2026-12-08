@@ -2239,7 +2239,9 @@ the server as a joined server with `thisComputer: true`. `kind` stays `"remote"`
   the next sign-in or start. The desktop app checks the picture, then calls
   `PUT`/`DELETE /v2/remote/hosts/:id/logo` with the child's logo version and
   `PUT /v2/remote/hosts/:id/appearance` for the server ID of the child's ready line, in the account
-  step lock. It writes only while the server is published for the signed-in account. A failed write
+  step lock. It writes only while the server is published for the signed-in account. While the
+  sign-in state settles (`loading`, or `error` with `auth_api_unavailable`), it keeps the change and
+  tries again later. A failed write
   is tried again as a failed registration is (1 s, doubled up to 60 s, or the `Retry-After` of a
   429), and a final 4xx answer stops it. A later change replaces a waiting one.
   `bun scripts/local-server-publish-retry-e2e.ts` checks it with a real child process.
