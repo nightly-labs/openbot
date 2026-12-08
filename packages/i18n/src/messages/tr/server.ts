@@ -427,6 +427,7 @@ export const messages = {
   "server.settings.signalHomePlaceSydney": "Sidney",
   "server.settings.signalHomePlaceSingapore": "Singapur",
   "server.settings.signalHomePlaceTokyo": "Tokyo",
+  "server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "server.settings.voiceModel.section": "Konuşma tanıma",
   "server.settings.voiceModel.description":
     "Bu sunucudaki ajanlar, altyazısı olmayan videoların sesini yazıya dökmek için bu modeli kullanır.",

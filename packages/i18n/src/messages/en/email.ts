@@ -77,6 +77,7 @@ export const messages = defineMessages("email", {
   "email.row.count": { one: "{count} message", other: "{count} messages" },
   "email.row.actions": "Actions for {subject}",
 
+  "email.action.copyAddress": "Copy email address",
   "email.action.markRead": "Mark as read",
   "email.action.markAllRead": "Mark all as read",
   "email.action.markUnread": "Mark as unread",

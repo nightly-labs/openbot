@@ -156,7 +156,7 @@ const TimelineStep = memo(
               streaming={step.streaming}
               finished={!step.streaming}
               animationEnabled={step.streaming}
-              selectable
+              selectable={isIOS || !step.streaming}
               linkFavicons={false}
               remoteContent={remoteContent}
             />

@@ -9,6 +9,7 @@ import {
   teamCapabilitiesForProtocol,
   teamCapabilityLists,
 } from "@openbot/contracts/team-protocol/current";
+import { readInlineFileBody } from "@openbot/contracts/team-protocol/inline-file-bodies-v1";
 import { optionalTeamEvent, optionalTeamEventToCurrent } from "@openbot/contracts/team-protocol/optional-events";
 import { addPromptQuestionDetails } from "@openbot/contracts/team-protocol/prompt-detail-v1";
 import { supportsQueueWelcome, withQueueEventWelcome } from "@openbot/contracts/team-protocol/queue-welcome-v1";
@@ -670,7 +671,23 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         }
         const fileRecord = isDynamicRecord(envelope.file) ? envelope.file : null;
         const transferId = fileRecord && isString(fileRecord.transferId) ? fileRecord.transferId : null;
-        const file = transferId ? yield* this.#files.consume(hostId, transferId) : undefined;
+        const inline = yield* remoteDecode(() => readInlineFileBody(envelope.file)).pipe(
+          Effect.mapError(
+            () =>
+              new RemoteWorkflowError({
+                cause: new TeamWebRtcRequestError(502, "protocol_error", "The host returned an invalid file."),
+              }),
+          ),
+        );
+        const file = transferId
+          ? yield* this.#files.consume(hostId, transferId)
+          : inline
+            ? {
+                bytes: new Uint8Array(Buffer.from(inline.inline, "base64")),
+                name: inline.name,
+                mimeType: inline.mimeType,
+              }
+            : undefined;
         const status = envelope.status;
         const body = file
           ? null

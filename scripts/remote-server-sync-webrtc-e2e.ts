@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -15,6 +15,7 @@ import {
 import { isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
+import { INLINE_FILE_BODY_MAX_BYTES } from "@openbot/contracts/team-protocol/inline-file-bodies-v1";
 import { CHANNELS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
 import { AGENT_MESSAGES_SYNC_LOG } from "@openbot/contracts/team-protocol/sync-logs";
 import {
@@ -195,6 +196,7 @@ interface LinkCounts {
   syncEvents: Record<string, number>;
   eventResets: number;
   droppedSyncEvents: number;
+  filesFrames: number;
 }
 
 function linkClosed() {
@@ -231,7 +233,14 @@ class ClientLoopbackBridge extends TeamWebRtcBridge {
 }
 
 class LoopbackLink {
-  readonly counts: LinkCounts = { dials: 0, syncControls: {}, syncEvents: {}, eventResets: 0, droppedSyncEvents: 0 };
+  readonly counts: LinkCounts = {
+    dials: 0,
+    syncControls: {},
+    syncEvents: {},
+    eventResets: 0,
+    droppedSyncEvents: 0,
+    filesFrames: 0,
+  };
   readonly tickets = new Map<string, TicketClaims>();
   readonly peers = new Map<string, HostPeer>();
   readonly host = new HostLoopbackBridge(this);
@@ -257,6 +266,7 @@ class LoopbackLink {
     }
     if (message) this.counts.syncEvents[message.type] = (this.counts.syncEvents[message.type] ?? 0) + 1;
     if (frame?.type === "event-reset") this.counts.eventResets += 1;
+    if (channel === "files") this.counts.filesFrames += 1;
     return Effect.sync(() => queueMicrotask(() => this.client.emit("data", this.hostId, channel, data)));
   }
 
@@ -264,6 +274,7 @@ class LoopbackLink {
     const peerId = this.peerId;
     if (this.down || hostId !== this.hostId || !peerId) return linkClosed();
     const type = channel === "events" ? syncControlType(eventFrame(data)) : null;
+    if (channel === "files") this.counts.filesFrames += 1;
     if (type) this.counts.syncControls[type] = (this.counts.syncControls[type] ?? 0) + 1;
     return Effect.sync(() => queueMicrotask(() => this.host.emit("data", peerId, channel, data)));
   }
@@ -892,6 +903,45 @@ try {
       hostAgentCount = 1;
     }
   });
+
+  await step(
+    "A small attachment comes back in the rpc answer, and a large one still uses the files channel",
+    async () => {
+      assert.ok(agents, "The host agent service is not running.");
+      const small = randomBytes(64 * 1024);
+      const large = randomBytes(INLINE_FILE_BODY_MAX_BYTES + 1);
+      const [smallDraft, largeDraft] = await runCauseEffect(
+        agents.prepareImportedAttachments(
+          [],
+          [
+            { name: "small.bin", mimeType: "application/octet-stream", bytes: small },
+            { name: "large.bin", mimeType: "application/octet-stream", bytes: large },
+          ],
+          { preserveOnRestart: true },
+        ),
+      );
+      assert.ok(smallDraft && largeDraft, "The host did not store the attachments.");
+      const read = async (attachmentId: string) => {
+        const before = loopback.counts.filesFrames;
+        const answer = await runCauseEffect(
+          transport.requestResponse(serverId, TEAM_API_ROUTES.attachment(attachmentId)),
+        );
+        assert.ok(answer.file, "The answer has no file.");
+        return { bytes: Buffer.from(answer.file.bytes), filesFrames: loopback.counts.filesFrames - before };
+      };
+      const smallRead = await read(smallDraft.id);
+      const largeRead = await read(largeDraft.id);
+      assert.ok(smallRead.bytes.equals(small), "The inline attachment bytes differ.");
+      assert.equal(smallRead.filesFrames, 0, "The small attachment used the files channel.");
+      assert.ok(largeRead.bytes.equals(large), "The streamed attachment bytes differ.");
+      assert.ok(largeRead.filesFrames > 0, "The large attachment did not use the files channel.");
+      return {
+        inlineLimit: INLINE_FILE_BODY_MAX_BYTES,
+        small: { bytes: small.byteLength, filesFrames: smallRead.filesFrames },
+        large: { bytes: large.byteLength, filesFrames: largeRead.filesFrames },
+      };
+    },
+  );
 
   report.passed = true;
 } finally {

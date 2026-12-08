@@ -83,6 +83,7 @@ export const messages = {
   },
   "email.row.actions": "Действия для {subject}",
 
+  "email.action.copyAddress": "Скопировать адрес",
   "email.action.markRead": "Отметить прочитанным",
   "email.action.markAllRead": "Отметить все прочитанными",
   "email.action.markUnread": "Отметить непрочитанным",

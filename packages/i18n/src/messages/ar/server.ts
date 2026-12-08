@@ -501,6 +501,7 @@ export const messages = {
   "server.settings.signalHomePlaceSydney": "سيدني",
   "server.settings.signalHomePlaceSingapore": "سنغافورة",
   "server.settings.signalHomePlaceTokyo": "طوكيو",
+  "server.settings.signalHomePlaceSaoPaulo": "ساو باولو",
   "server.settings.voiceModel.section": "التعرّف على الكلام",
   "server.settings.voiceModel.description":
     "يستخدم الوكلاء على هذا الخادم هذا النموذج لتفريغ صوت مقاطع الفيديو التي لا تحتوي على ترجمة نصية.",

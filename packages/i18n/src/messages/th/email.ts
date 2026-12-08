@@ -77,6 +77,7 @@ export const messages = {
   "email.row.count": { other: "{count} ข้อความ" },
   "email.row.actions": "การดำเนินการสำหรับ {subject}",
 
+  "email.action.copyAddress": "คัดลอกที่อยู่อีเมล",
   "email.action.markRead": "ทำเครื่องหมายว่าอ่านแล้ว",
   "email.action.markAllRead": "ทำเครื่องหมายทั้งหมดว่าอ่านแล้ว",
   "email.action.markUnread": "ทำเครื่องหมายว่ายังไม่ได้อ่าน",

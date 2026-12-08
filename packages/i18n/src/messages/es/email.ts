@@ -78,6 +78,7 @@ export const messages = {
   "email.row.count": { one: "{count} mensaje", other: "{count} mensajes" },
   "email.row.actions": "Acciones para {subject}",
 
+  "email.action.copyAddress": "Copiar dirección de correo",
   "email.action.markRead": "Marcar como leído",
   "email.action.markAllRead": "Marcar todo como leído",
   "email.action.markUnread": "Marcar como no leído",

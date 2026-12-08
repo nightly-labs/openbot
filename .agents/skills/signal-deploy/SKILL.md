@@ -56,6 +56,7 @@ curl -fsS https://signal-au.openbot.run/health/live
 curl -fsS https://signal-sg.openbot.run/health/live
 curl -fsS https://signal-sfo.openbot.run/health/live
 curl -fsS https://signal-jp.openbot.run/health/live
+curl -fsS https://signal-br.openbot.run/health/live
 ```
 
 If `commit` is missing (a build from before this field) or `unknown` (built without
@@ -128,7 +129,7 @@ Signal closed hosts with 1013 for about 5 minutes.
 - When the tag adds a Signal call to the account service, deploy the Worker first and check the
   route (step 2, "Account service"). Signal from before the Worker route uses the old single route.
 - Restart the entry home last: the home whose `/metrics` shows `openbot_remote_signal_entry` with
-  the value 1. The entry can move between homes. Restart the other homes in this order: `signal-sg`, `signal-au`, `signal-sfo`, `signal-jp`,
+  the value 1. The entry can move between homes. Restart the other homes in this order: `signal-sg`, `signal-au`, `signal-sfo`, `signal-jp`, `signal-br`,
   `signal-us`, `signal2`, `signal1`.
 - Before each restart, check the memory of the home: `MemAvailable` in `/proc/meminfo`, and the old
   Nginx workers (`ps -eo pid,lstart,rss,args | grep 'shutting down$'`). On the 6 GB homes, old
@@ -204,7 +205,7 @@ again cold. Those hosts got new tickets before the rebalance variable was live, 
 locations to the `openbot_signal_ingress` upstream. Its backup server, `127.0.0.1:8082`, sends the
 request over TLS to another home when the local Signal refuses the connection or does not connect
 in 2 s. A request that the local Signal received is not sent again. Applying this needs developer
-approval. All homes have it: `signal2` sends to `signal1`, and `signal1`, `signal-sfo`, `signal-jp`,
+approval. All homes have it: `signal2` sends to `signal1`, and `signal1`, `signal-sfo`, `signal-jp`, `signal-br`,
 `signal-us`, `signal-au` and `signal-sg` send to `signal2`. On each home:
 
 1. `cp /etc/nginx/conf.d/openbot-remote.conf /etc/nginx/conf.d/openbot-remote.conf.bak-<date>-ingress-backup`.
@@ -299,7 +300,8 @@ the tag commit.
 
 Then do the same on the regional machines `signal-us.openbot.run` (`root@23.106.44.143`),
 `signal-au.openbot.run` (`root@23.106.243.56`), `signal-sg.openbot.run` (`root@172.255.212.149`),
-`signal-sfo.openbot.run` (`root@108.62.160.3`) and `signal-jp.openbot.run` (`root@23.81.40.73`),
+`signal-sfo.openbot.run` (`root@108.62.160.3`), `signal-jp.openbot.run` (`root@23.81.40.73`) and
+`signal-br.openbot.run` (`root@189.12.113.37`),
 see "Regional Signal machines" in the deployment document. Their Release, `runtime` and
 `node_modules` layout is the same as on `signal2`, and
 `remote-api` listens on `127.0.0.1:8081`. Each home in `REMOTE_SIGNAL_HOMES` must run the same commit.
@@ -320,7 +322,7 @@ slot cannot listen on the same port while it runs. After the move, each deploy o
 handoff.
 
 Move the homes in the deploy order (`signal-sg`, `signal-au`, `signal-us`, `signal2`, then `signal1`;
-`signal-sfo` and `signal-jp` started with the slots),
+`signal-sfo`, `signal-jp` and `signal-br` started with the slots),
 at most one home per hour, and the entry home last. Before the move:
 
 - Deploy a tag that has the slots to the home, in the single layout, and check it (steps 1 to 5).
