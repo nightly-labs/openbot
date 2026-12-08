@@ -59,7 +59,6 @@ import {
   saveLiveActivityDismissals,
   stillDismissedUnread,
   unreadAllDismissed,
-  withCurrentUnread,
 } from "./model/live-activity-dismissals";
 import { useLiveActivityHost } from "./model/live-activity-host";
 import { liveActivityHostKeys, loadLiveActivitySecret, resetLiveActivitySecret } from "./model/live-activity-keys";
@@ -142,8 +141,6 @@ export function useLiveActivity({
   const [photos, setPhotos] = useState<Readonly<Record<string, string>>>({});
   const agentsRef = useRef(agents);
   agentsRef.current = agents;
-  const serversRef = useRef(servers);
-  serversRef.current = servers;
   const loadAvatarRef = useRef(loadAgentAvatar);
   loadAvatarRef.current = loadAgentAvatar;
   const loadPhotoRef = useRef<(serverId: string, agentId: string, avatarUrl: string) => void>(() => undefined);
@@ -219,8 +216,7 @@ export function useLiveActivity({
               shown: swiped ? null : saved.shown,
               dismissed: swiped && !known ? [...saved.dismissed, shown.failure] : saved.dismissed,
               shownUnread: swipedUnread ? null : saved.shownUnread,
-              dismissedUnread: swipedUnread && unread.unread.length > 0 ? unread.unread : saved.dismissedUnread,
-              adoptUnread: swipedUnread ? unread.unread.length === 0 : saved.adoptUnread,
+              dismissedUnread: swipedUnread ? unread.unread : saved.dismissedUnread,
             });
           }
           if (swiped) hideDismissedFailures();
@@ -330,24 +326,12 @@ export function useLiveActivity({
         firstMessageId: firstUnreadMessageIds[agent.id] ?? null,
       }));
       const activitySync = syncFor(live.native);
-      const cardShown = live.native.starter.getInstances().some((activity) => activity.isActive());
       const savedSwipes = savedDismissals();
-      const adopt = savedSwipes.adoptUnread && !cardShown && presentation.mode === "message" && unreadNow.length > 0;
-      const keptUnread = stillDismissedUnread(savedSwipes.dismissedUnread, unreadNow);
-      const dismissedUnread = adopt ? withCurrentUnread(keptUnread, unreadNow) : keptUnread;
-      const onlineServers = new Set(
-        serversRef.current
-          .filter((server) => server.state === "online" && servers.has(server.id))
-          .map((server) => server.id),
-      );
-      const onlineAgents = agentsRef.current.filter((agent) => onlineServers.has(agent.serverId));
-      const readsLoaded =
-        onlineAgents.length > 0 && onlineAgents.every((agent) => unreadCounts[agent.id] !== undefined);
-      const adoptUnread = savedSwipes.adoptUnread && !cardShown && !readsLoaded;
-      const swipes = [dismissedUnread, adoptUnread];
-      if (JSON.stringify(swipes) !== JSON.stringify([savedSwipes.dismissedUnread, savedSwipes.adoptUnread])) {
-        updateDismissals({ ...savedSwipes, dismissedUnread, adoptUnread });
+      const dismissedUnread = stillDismissedUnread(savedSwipes.dismissedUnread, unreadNow);
+      if (JSON.stringify(dismissedUnread) !== JSON.stringify(savedSwipes.dismissedUnread)) {
+        updateDismissals({ ...savedSwipes, dismissedUnread });
       }
+      const cardShown = live.native.starter.getInstances().some((activity) => activity.isActive());
       if (presentation.mode === "message" && !cardShown && unreadAllDismissed(dismissedUnread, unreadNow)) {
         void activitySync.show(null);
         return;
@@ -379,7 +363,7 @@ export function useLiveActivity({
           turnId: presentation.item.turnId,
         });
       }
-      if (fitted) shownUnread.current.set(fitted, presentation.mode === "message" ? unreadNow : []);
+      if (fitted && presentation.mode === "message") shownUnread.current.set(fitted, unreadNow);
       void activitySync.show(fitted, foregroundRef.current ? undefined : staleDate.current);
 
       function hostOwnsShownActivity(): boolean {
