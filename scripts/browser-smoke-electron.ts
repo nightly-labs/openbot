@@ -36,6 +36,9 @@ const actionNavigationReleased = new Promise<void>((resolve) => {
 });
 let browserToolCall = 0;
 let stuckTakeoverLoads = 0;
+let slowScriptDelayMs = 0;
+let slowScriptsSent = 0;
+let onSlowScriptSent = (): void => {};
 const recordedIdentityAgents: Record<string, string> = {};
 
 interface PersistenceSnapshot {
@@ -49,6 +52,20 @@ const stalledResponses: ServerResponse[] = [];
 
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
+  if (url.pathname === "/slow-script-page") {
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(`<main></main><script src="/slow-script.js${url.search}"></script>`);
+    return;
+  }
+  if (url.pathname === "/slow-script.js") {
+    response.setHeader("content-type", "text/javascript; charset=utf-8");
+    setTimeout(() => {
+      response.end("document.querySelector('main').textContent = 'Account name';");
+      slowScriptsSent += 1;
+      onSlowScriptSent();
+    }, slowScriptDelayMs);
+    return;
+  }
   if (url.pathname === "/takeover-stuck") {
     stuckTakeoverLoads += 1;
     response.setHeader("content-type", "text/html; charset=utf-8");
@@ -518,6 +535,7 @@ const server = createServer((request, response) => {
 
 const HANG_LIMIT_MS = 10 * 60_000;
 const STALLED_DOWNLOAD_MS = 5_000;
+const SLOW_SCRIPT_MS = 40_000;
 
 const SCENARIOS = [
   "identity",
@@ -536,6 +554,7 @@ const SCENARIOS = [
   "stalled-open",
   "cookie-banner",
   "takeover-stuck-page",
+  "slow-script-page",
 ];
 
 void main().catch((error) => {
@@ -628,6 +647,8 @@ async function main(): Promise<void> {
           await runTypingFocusScenario(browser, origin);
         } else if (scenario === "takeover-stuck-page") {
           await runStuckPageTakeoverScenario(browser, origin);
+        } else if (scenario === "slow-script-page") {
+          await runSlowScriptPageScenario(origin, temporaryRoot);
         } else if (scenario === "cookie-banner") {
           await runCookieBannerScenario(browser, origin);
         } else {
@@ -2275,6 +2296,67 @@ async function runStuckPageTakeoverScenario(browser: BrowserHost, origin: string
   } finally {
     await runCauseEffect(browser.close(stuck.tab.id));
     await runCauseEffect(browser.close(healthy.tab.id));
+  }
+}
+
+async function runSlowScriptPageScenario(origin: string, root: string): Promise<void> {
+  const restoredUrl = `${origin}/slow-script-page?restored`;
+  const openedUrl = `${origin}/slow-script-page?opened`;
+  const statePath = join(root, "slow-script-tabs.json");
+  slowScriptDelayMs = 0;
+  const savingWindow = new BrowserWindow({ show: false });
+  const saving = new BrowserHost(savingWindow, join(root, "downloads"), statePath);
+  const saved = await runCauseEffect(saving.open(restoredUrl, "smoke-thread", "smoke-bot"));
+  await runCauseEffect(saving.destroy());
+  savingWindow.destroy();
+  slowScriptDelayMs = SLOW_SCRIPT_MS;
+  const sentBefore = slowScriptsSent;
+  const bothScriptsSent = new Promise<void>((resolve) => {
+    onSlowScriptSent = () => {
+      if (slowScriptsSent >= sentBefore + 2) resolve();
+    };
+  });
+  const window = new BrowserWindow({ show: false });
+  const browser = new BrowserHost(window, join(root, "downloads"), statePath);
+  try {
+    await runCauseEffect(browser.restore());
+    const [restoredTakeover, opened] = await Promise.all([
+      runCauseEffect(browser.beginTakeover(saved.id)),
+      callBrowserTool(browser, "open", { url: openedUrl }),
+    ]);
+    await bothScriptsSent;
+    const contentsOf = (url: string) =>
+      webContents.getAllWebContents().find((contents) => !contents.isDestroyed() && contents.getURL() === url);
+    const pageText = async (url: string): Promise<string> =>
+      (await contentsOf(url)?.executeJavaScript("document.querySelector('main')?.textContent ?? ''", true)) ?? "";
+    await waitFor(
+      async () => (await pageText(restoredUrl)) === "Account name" && (await pageText(openedUrl)) === "Account name",
+      "slow script pages to draw after the load deadlines",
+    ).catch(() => undefined);
+    const report = {
+      restoredTakeoverReloaded: restoredTakeover,
+      openSucceeded: opened.success,
+      restoredText: await pageText(restoredUrl),
+      openedText: await pageText(openedUrl),
+    };
+    browser.endTakeover(saved.id);
+    await mkdir(join(process.cwd(), ".openbot-build"), { recursive: true });
+    await writeFile(
+      join(process.cwd(), ".openbot-build", "browser-slow-script-page.json"),
+      `${JSON.stringify(report, null, 2)}\n`,
+    );
+    assert.deepEqual(report, {
+      restoredTakeoverReloaded: false,
+      openSucceeded: true,
+      restoredText: "Account name",
+      openedText: "Account name",
+    });
+    process.stdout.write("BrowserHost: a slow script page keeps loading after a restart and after an agent open.\n");
+  } finally {
+    onSlowScriptSent = () => {};
+    slowScriptDelayMs = 0;
+    await runCauseEffect(browser.destroy());
+    window.destroy();
   }
 }
 

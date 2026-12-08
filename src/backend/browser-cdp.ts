@@ -98,7 +98,12 @@ import {
   fillFieldsFailure,
   fillPreparedFields,
 } from "./browser-fill-fields";
-import { describeBrowserTarget, stopLoadingAndWait, waitForLoading } from "./browser-navigation";
+import {
+  describeBrowserTarget,
+  isCommittedNavigationTimeout,
+  stopLoadingAndWait,
+  waitForLoading,
+} from "./browser-navigation";
 import { BrowserPageRequests } from "./browser-page-requests";
 import { guardedPress } from "./browser-press-guard";
 import { createFramePacer } from "./browser-screencast-pacing";
@@ -3108,7 +3113,7 @@ export class BrowserCdpEngine {
             const result = yield* send("Page.navigate", { url });
             const errorText = stringValue(result.errorText);
             if (errorText) return yield* browserFailure(new Error(`Navigation failed: ${errorText}`));
-            yield* waitForLoading(this.#contents, WAIT_TIMEOUT_MS);
+            yield* this.#waitForLoadingKeepingCommittedDocument(WAIT_TIMEOUT_MS);
           }).pipe(
             Effect.ensuring(
               Effect.gen({ self: this }, function* () {
@@ -3327,8 +3332,14 @@ export class BrowserCdpEngine {
       const ready = yield* waitForDocumentSignal(this.#contents, Math.max(1, deadline - Date.now()), () =>
         this.#documentReady(),
       );
-      if (!ready) yield* waitForLoading(this.#contents, 1);
+      if (!ready) yield* this.#waitForLoadingKeepingCommittedDocument(1);
     });
+  }
+
+  #waitForLoadingKeepingCommittedDocument(timeoutMs: number): Effect.Effect<void, BrowserOperationError> {
+    return waitForLoading(this.#contents, timeoutMs, () => this.#committedDocument === this.#documentGeneration).pipe(
+      Effect.catchIf(isCommittedNavigationTimeout, () => Effect.void),
+    );
   }
 
   #waitForQuietRequests(since: number, deadline: number): Effect.Effect<void> {

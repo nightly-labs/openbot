@@ -349,7 +349,11 @@ The session `webRequest` hooks of `BrowserHost` feed the request count (`Browser
 repeat of a URL that already finished after the action does not count, so a polling page does not
 keep the wait open. `open` and `navigate` also end at `dom-ready` (`navigateAndWait` with
 `end: "ready"`) and then settle. The page keeps loading its images after the result: the action
-does not stop a page that settled. Before, the wait ended at `did-stop-loading`, after all images,
+does not stop a page that settled. When the current document has arrived but does not reach
+`dom-ready` before the deadline, the settle wait and the load of a saved tab after a restart
+(`BrowserCdpEngine.navigate`) leave it loading too, so a page that its own slow script draws does not
+stay white. They stop only a document that has not arrived. The action runner still stops a page when
+the settle of an action passes its own timeout. Before, the wait ended at `did-stop-loading`, after all images,
 then waited for a new 250 ms DOM quiet, and did not wait for a fetch that a click started. A local
 fixture with a 1.2-second image and a 300 ms fetch (`.openbot-build/internal-speed/`, 5 runs,
 medians): `open` 1360 → 298 ms, `navigate` 1587 → 284 ms, a link click 1693 → 355 ms, typing with
