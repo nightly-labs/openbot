@@ -12,7 +12,12 @@ import {
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
-import { displayMessageReferences, type TeammatePrompt, teammatePrompts } from "./agent/delivery-content";
+import {
+  displayMessageReferences,
+  type TeammatePrompt,
+  teammatePrompts,
+  withoutHandoff,
+} from "./agent/delivery-content";
 import {
   imageGenerationAspectRatio,
   imageGenerationFailure,
@@ -62,7 +67,7 @@ export function messagesFromThreadItems(
         const fromTeammates =
           teammates.length > 0 &&
           teammates.every(({ teammate, found }) => !found || isTeammatePromptOf(teammate, promptMessage(found, row)));
-        if (!fromTeammates) messages.push(promptMessage(null, row));
+        if (!fromTeammates) messages.push(promptMessage(null, { ...row, text: withoutHandoff(text) }));
         else
           for (const [index, { teammate, found }] of teammates.entries())
             messages.push(

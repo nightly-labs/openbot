@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { type AgentProviderId, type QueueDelivery, ROUTINE_QUIET_ANSWER_ITEM_TYPE } from "@openbot/contracts/ipc";
 import { redactPostText } from "@openbot/logging";
 import { Duration, Effect } from "effect";
+import { CURRENT_MESSAGE_SEPARATOR, HANDOFF_END, HANDOFF_START } from "../src/backend/agent/delivery-content";
 import { AgentStore } from "../src/backend/agent-store";
 import { compactedItemJson } from "../src/backend/database/provider-history-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -502,6 +503,34 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
       14,
     );
 
+    const handoffTurnId = "codex-handoff-turn";
+    const handoffQuestion = "What changed since yesterday?";
+    const codexHandoff = await runImport("codex-handoff-session", "codex", [
+      {
+        turnId: handoffTurnId,
+        status: "completed",
+        startedAt: 15,
+        itemOffset: 0,
+        complete: true,
+        items: [
+          {
+            type: "userMessage",
+            id: `${handoffTurnId}-prompt`,
+            content: [
+              {
+                type: "text",
+                text: `${HANDOFF_START}\n\nUser: Earlier question.\nAssistant: Earlier answer.\n${HANDOFF_END}${CURRENT_MESSAGE_SEPARATOR}${handoffQuestion}`,
+              },
+            ],
+          },
+          { type: "agentMessage", id: `${handoffTurnId}-answer`, text: "Two files changed.", status: "completed" },
+        ],
+      },
+    ]);
+    const handoffPrompt = database
+      .readConversation(agentId, threadId)
+      .messages.find((message) => message.turnId === handoffTurnId && message.author === "user");
+
     database.connection
       .prepare("UPDATE provider_history_turns SET imported = 0 WHERE session_id = ? AND turn_id = ?")
       .run("codex-session", "codex-turn-3");
@@ -525,6 +554,7 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
         claudeFailed,
         claudeRequest,
         claudeQuestion,
+        codexHandoff,
         unfinished,
         grokFirst,
         lateFirst,
@@ -578,6 +608,7 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
           fillerResult.answers.length === 1 &&
           fillerResult.answers[0]?.text === FILLER_ANSWER &&
           fillerResult.answers[0]?.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE,
+        unmatchedPromptHidesHandoff: codexHandoff.turns === 1 && handoffPrompt?.text === handoffQuestion,
         unfinishedTurnImportsAgain: unfinished.turns === 1,
         importedCodexTurnsKeepOnlyHashes: compactedAfterFirst === 6,
         compactedRowIsHashOfItem: hashMatchesItem,

@@ -275,14 +275,15 @@ export interface TeammatePrompt {
   text: string;
 }
 
-export function teammatePrompts(prompt: string): TeammatePrompt[] {
+export function withoutHandoff(prompt: string): string {
   const handoffEnd = `\n${HANDOFF_END}${CURRENT_MESSAGE_SEPARATOR}`;
   const handoff = prompt.startsWith(HANDOFF_START) ? prompt.lastIndexOf(handoffEnd) : -1;
-  return (
-    currentTeammatePrompts(prompt) ??
-    (handoff < 0 ? null : currentTeammatePrompts(prompt.slice(handoff + handoffEnd.length))) ??
-    []
-  );
+  return handoff < 0 ? prompt : prompt.slice(handoff + handoffEnd.length);
+}
+
+export function teammatePrompts(prompt: string): TeammatePrompt[] {
+  const current = withoutHandoff(prompt);
+  return currentTeammatePrompts(prompt) ?? (current === prompt ? null : currentTeammatePrompts(current)) ?? [];
 }
 
 function currentTeammatePrompts(prompt: string): TeammatePrompt[] | null {
