@@ -218,10 +218,8 @@ export class AccountDeletion {
     for (const hostId of yield* remote.ownedHosts(userId)) yield* remote.removeOwnedHost(userId, hostId);
     for (const membership of memberships) yield* remote.leave(userId, membership);
     yield* remote.endUserSessions(userId);
+    if (leased.avatar_url) yield* options.removeAvatar(userId, leased.avatar_url);
     yield* options.closeAccount(userId, now);
-    if (leased.avatar_url) {
-      yield* options.removeAvatar(userId, leased.avatar_url).pipe(Effect.catch(() => Effect.void));
-    }
     yield* options.profileChanged(userId).pipe(Effect.catch(() => Effect.void));
     return "deleted" as const;
   });

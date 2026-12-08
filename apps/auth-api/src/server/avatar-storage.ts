@@ -125,7 +125,8 @@ export const deleteStoredAvatar = Effect.fn("AvatarStorage.deleteStored")(functi
   userId: string,
   avatarUrl: string,
 ) {
-  yield* deletePreviousAvatar(bucket, { id: userId, avatarUrl });
+  const version = avatarVersion(avatarUrl, userId);
+  if (version) yield* avatarCall(() => bucket.delete(avatarObjectKey(userId, version)));
 });
 
 export function avatarObjectKey(userId: string, version: string): string {

@@ -41,11 +41,11 @@ scheduling, it cancels the deletion. Otherwise it:
    each other server (`changeMembership` with `revoke`), which also revokes the open invites that the
    user made there.
 2. Ends the user's Signal sessions.
-3. Closes the account (`D1AuthRepository.closeAccount`): revokes sign-in, watch and mobile connect
+3. Deletes the avatar from R2. When the delete fails, the attempt fails and the job tries again.
+4. Closes the account (`D1AuthRepository.closeAccount`): revokes sign-in, watch and mobile connect
    sessions, deletes company sign-in identities and activity days, stops the pending billing
    analytics events and clears their profile reference (as the `users` delete triggers do), and makes
    the `users` row a tombstone.
-4. Deletes the avatar from R2.
 
 When a step fails, the job logs the attempt and the error code, and moves
 `deletion_scheduled_at` later with exponential backoff and jitter (10 minutes doubled for each
