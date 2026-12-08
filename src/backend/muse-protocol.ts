@@ -68,8 +68,29 @@ export const MuseTerminal = Schema.Struct({
   turnId: text,
   terminal: text,
   reason: Schema.optional(text),
-  error: Schema.optional(Schema.Struct({ message: text })),
+  error: Schema.optional(
+    Schema.Struct({
+      message: text,
+      quota: Schema.optional(
+        Schema.NullOr(Schema.Struct({ resetsAtMs: Schema.optional(Schema.NullOr(Schema.Number)) })),
+      ),
+    }),
+  ),
 });
+type MuseTurnError = NonNullable<(typeof MuseTerminal.Type)["error"]>;
+
+const MUSE_QUOTA_REFUSAL = /\bquota exhausted\b|\busage limit\b/iu;
+const MUSE_NAMED_RESET = /\bresets at (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))/iu;
+const LATEST_DATE_MS = 8.64e15;
+
+export function museUsageLimitResetsAt(error: MuseTurnError, nowMs: number): number | null | undefined {
+  if (!error.quota && !(/\b429\b/u.test(error.message) && MUSE_QUOTA_REFUSAL.test(error.message))) return undefined;
+  const named = MUSE_NAMED_RESET.exec(error.message)?.[1];
+  const resets = [error.quota?.resetsAtMs, named === undefined ? undefined : Date.parse(named)].filter(
+    (ms): ms is number => typeof ms === "number" && Number.isFinite(ms) && ms > nowMs && ms <= LATEST_DATE_MS,
+  );
+  return resets.length > 0 ? Math.ceil(Math.max(...resets) / 1_000) : null;
+}
 export const MuseUserInput = Schema.Struct({
   userInputId: text,
   questions: Schema.Array(
@@ -82,6 +103,10 @@ export const MuseUserInput = Schema.Struct({
     }),
   ),
 });
+
+export function isShownMuseItem(item: MuseItem): boolean {
+  return item.kind !== "reminderChild";
+}
 
 export function museThreadItem(item: MuseItem): ThreadItem {
   const common = { id: item.itemId, status: item.status };
