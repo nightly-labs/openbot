@@ -241,6 +241,7 @@ function AudioCard({
             <Typography.Paragraph
               type="body-sm"
               numberOfLines={1}
+              ellipsizeMode="middle"
               className="min-w-0 flex-1 font-semibold text-foreground"
             >
               {attachment.name}

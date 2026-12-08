@@ -80,6 +80,7 @@ export const messages = {
   },
   "email.row.actions": "إجراءات لـ {subject}",
 
+  "email.action.copyAddress": "نسخ عنوان البريد",
   "email.action.markRead": "تعليم كمقروءة",
   "email.action.markAllRead": "تعليم الكل كمقروء",
   "email.action.markUnread": "تعليم كغير مقروءة",
