@@ -139,6 +139,7 @@ export class AgentTasks implements TaskLanes {
     this.#mailbox = options.mailbox;
     this.#conversation = options.conversation;
     this.#hooks = options.hooks;
+    this.#mailbox.useTaskTurnRuns((agentId, taskId) => this.#runsAgain(agentId, taskId));
   }
 
   threadId(taskId: string): string | null {
@@ -148,6 +149,15 @@ export class AgentTasks implements TaskLanes {
 
   reporting(taskId: string): boolean {
     return this.#pendingReports.has(taskId);
+  }
+
+  running(taskId: string): boolean {
+    const task = this.#store.task(taskId);
+    return task !== null && task.closedAt === null && !this.#finished(task);
+  }
+
+  #runsAgain(agentId: string, taskId: string): boolean {
+    return this.#store.task(taskId)?.agentId === agentId && (this.reporting(taskId) || this.running(taskId));
   }
 
   openTaskIds(agentId: string): readonly string[] {
@@ -879,6 +889,7 @@ export class AgentTasks implements TaskLanes {
           const left = (this.#pendingReports.get(task.taskId) ?? 1) - 1;
           if (left > 0) this.#pendingReports.set(task.taskId, left);
           else this.#pendingReports.delete(task.taskId);
+          this.#hooks.queued(task.agentId);
         }),
       ),
     );
@@ -899,7 +910,7 @@ export class AgentTasks implements TaskLanes {
         ),
       );
     const text = taskReportText(task, event.status, this.#hooks.turnAnswer(task.agentId, task.threadId, event.turnId));
-    const queued = yield* this.#mailbox
+    const receipt = yield* this.#mailbox
       .enqueue({
         sender: { kind: "agent", agentId: task.agentId },
         requesterIds: this.#mailbox.taskRequesterIds(task.taskId),
@@ -912,16 +923,42 @@ export class AgentTasks implements TaskLanes {
         idempotencyKey: `task-report:${event.turnId}`,
       })
       .pipe(
-        Effect.as(true),
         Effect.catch((failure) =>
           Effect.sync(() => {
             logger.warn("Could not queue a task report.", { agentId: task.agentId, error: failure.cause });
-            return false;
+            return null;
           }),
         ),
       );
-    if (queued) this.#hooks.queued(task.agentId);
+    if (receipt && event.origin === "unknown")
+      yield* this.#dropEarlierReports(task, new Set(receipt.deliveries.map(({ id }) => id)));
   });
+
+  #dropEarlierReports(task: AgentThreadRecord, kept: ReadonlySet<string>): Effect.Effect<void> {
+    const earlier = this.#mailbox.queuedDeliveryIds(task.agentId).filter((deliveryId) => {
+      const report = this.#mailbox.getDelivery(deliveryId);
+      return (
+        !kept.has(deliveryId) &&
+        report?.senderTaskId === task.taskId &&
+        report.delivery.sender.kind === "agent" &&
+        report.delivery.sender.agentId === task.agentId
+      );
+    });
+    return Effect.forEach(
+      earlier,
+      (deliveryId) =>
+        this.#mailbox
+          .cancel(task.agentId, deliveryId)
+          .pipe(
+            Effect.catch((failure) =>
+              Effect.sync(() =>
+                logger.warn("Could not drop an earlier task report.", { agentId: task.agentId, error: failure.cause }),
+              ),
+            ),
+          ),
+      { discard: true },
+    );
+  }
 
   readonly #showTaskPages = Effect.fn("AgentTasks.showTaskPages")(function* (
     this: AgentTasks,
