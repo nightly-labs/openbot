@@ -1,5 +1,6 @@
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
+import { isFixedSourceText } from "@openbot/i18n/source";
 import type { RemoteDesktopConnection } from "@/features/workspace/components/remote-team-transport";
 import { currentText } from "@/shared/lib/text";
 
@@ -67,6 +68,13 @@ function requireStatus(status: number): void {
   if (status >= 400) throw new Error(currentText().t("mobile.server.remoteDesktop.failed"));
 }
 
+function requireSessionStarted(answer: { status: number; body: unknown }): void {
+  if (answer.status < 400) return;
+  const refusal = isDynamicRecord(answer.body) ? answer.body.error : undefined;
+  if (isString(refusal) && isFixedSourceText(refusal)) throw new Error(currentText().sourceText(refusal));
+  requireStatus(answer.status);
+}
+
 export async function readRemoteDesktopHost(connection: RemoteDesktopConnection): Promise<RemoteDesktopHost> {
   const answer = await connection.fetchRaw("GET", TEAM_API_ROUTES.remoteScreen.capabilities);
   requireStatus(answer.status);
@@ -77,7 +85,7 @@ export async function startRemoteDesktopSession(
   connection: RemoteDesktopConnection,
 ): Promise<RemoteDesktopViewerSession> {
   const answer = await connection.fetchRaw("POST", TEAM_API_ROUTES.remoteScreen.sessions, {});
-  requireStatus(answer.status);
+  requireSessionStarted(answer);
   return decodeSession(answer.body);
 }
 

@@ -15,6 +15,7 @@ export const messages = {
   "error.remote.controlSessionEnded": "เซสชันการควบคุมระยะไกลสิ้นสุดแล้ว",
   "error.remote.testPanelFailed": "โฮสต์ไม่สามารถเปิดแผงทดสอบได้",
   "error.remote.sessionCapacity": "โฮสต์มีเซสชันที่ใช้งานอยู่สี่เซสชันแล้ว",
+  "error.remote.hostNoActiveDisplay": "โฮสต์ไม่มีหน้าจอที่เปิดอยู่ จึงไม่มีภาพให้แชร์ เปิดหรือเชื่อมต่อจอภาพหรือทีวีที่โฮสต์ แล้วลองอีกครั้ง",
   "error.remote.linuxNeedsX11": "รีโมตเดสก์ท็อปบน Linux ต้องใช้เซสชัน X11 ไม่รองรับ Wayland",
   "error.remote.macosUpdateRequired": "รีโมตเดสก์ท็อปต้องใช้ macOS {version} ขึ้นไปบนโฮสต์ อัปเดต macOS บนโฮสต์ แล้วลองอีกครั้ง",
   "error.remote.runtimeMissing":

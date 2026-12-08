@@ -17,6 +17,8 @@ export const messages = {
   "error.remote.controlSessionEnded": "La session de contrôle à distance est terminée.",
   "error.remote.testPanelFailed": "L’hôte n’a pas pu ouvrir le panneau de test.",
   "error.remote.sessionCapacity": "L’hôte a déjà quatre sessions actives.",
+  "error.remote.hostNoActiveDisplay":
+    "L’hôte n’a aucun écran allumé : il n’a aucune image à partager. Allumez ou branchez un moniteur ou un téléviseur sur l’hôte, puis réessayez.",
   "error.remote.linuxNeedsX11":
     "Sous Linux, le bureau à distance nécessite une session X11. Wayland n’est pas pris en charge.",
   "error.remote.macosUpdateRequired":
