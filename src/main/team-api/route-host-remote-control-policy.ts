@@ -1,4 +1,8 @@
-import { type RemoteControlPolicy, remoteControlAskRefused } from "@openbot/contracts/ipc";
+import {
+  type RemoteControlPolicy,
+  remoteControlAskLockedRemotely,
+  remoteControlAskRefused,
+} from "@openbot/contracts/ipc";
 import {
   HOST_REMOTE_CONTROL_POLICY_CAPABILITY,
   HOST_REMOTE_CONTROL_POLICY_ROUTES,
@@ -37,7 +41,10 @@ export async function routeHostRemoteControlPolicy(
   const body = await readJson(request);
   if (url.pathname === HOST_REMOTE_CONTROL_POLICY_ROUTES.settings) return json(200, policy.get());
   const change = parsePolicy(body);
-  if (remoteControlAskRefused(policy.get(), change))
+  const current = policy.get();
+  if (remoteControlAskRefused(current, change))
     throw new HttpError(400, sourceText("error.remote.controlAskUnavailable"));
+  if (remoteControlAskLockedRemotely(current, change))
+    throw new HttpError(403, sourceText("error.remote.controlAskLocalOnly"));
   return json(200, await runCauseEffect(policy.set(change)));
 }
