@@ -459,7 +459,7 @@
 
 .image-lightbox-stage[data-gallery] .image-lightbox-slide[aria-hidden="true"] > .image-lightbox-photo-frame,
 .image-lightbox-stage[data-gallery] .image-lightbox-continuation {
-  opacity: calc(1 - 0.65 * var(--image-lightbox-zoom-progress));
+  opacity: calc(0.5 - 0.15 * var(--image-lightbox-zoom-progress));
   filter: blur(calc(6px * var(--image-lightbox-zoom-progress)));
 }
 
