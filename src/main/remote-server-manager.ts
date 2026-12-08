@@ -349,7 +349,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   readonly #attachmentPreviews = new RemoteAttachmentCache(Date.now, REMOTE_ATTACHMENT_PREVIEW_LIMITS);
   readonly #attachmentPieces = new RemoteAttachmentPieces();
   readonly #pictures: RemotePictureCache;
-  readonly #attachmentStops = new Map<string, Deferred.Deferred<never, RemoteWorkflowError>>();
+  readonly #attachmentStops = new Map<string, Set<Deferred.Deferred<never, RemoteWorkflowError>>>();
   readonly #localLevels: LocalNotificationLevels | null;
   readonly #syncedLevels = new Map<string, AgentNotificationLevelsSnapshot>();
   readonly #localRules: LocalNotificationRules | null;
@@ -2868,8 +2868,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   ).bind(this);
 
   stopAttachmentDownload(attachmentId: string, serverId: string): void {
-    const stop = this.#attachmentStops.get(JSON.stringify([serverId, attachmentId]));
-    if (stop)
+    for (const stop of this.#attachmentStops.get(JSON.stringify([serverId, attachmentId])) ?? [])
       Deferred.doneUnsafe(stop, Effect.fail(new RemoteWorkflowError({ cause: new AttachmentDownloadStopped() })));
   }
 
@@ -2881,11 +2880,14 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     return Effect.suspend(() => {
       const key = JSON.stringify([serverId, attachmentId]);
       const stop = Deferred.makeUnsafe<never, RemoteWorkflowError>();
-      this.#attachmentStops.set(key, stop);
+      const stops = this.#attachmentStops.get(key) ?? new Set();
+      stops.add(stop);
+      this.#attachmentStops.set(key, stops);
       return Effect.raceFirst(download, Deferred.await(stop)).pipe(
         Effect.ensuring(
           Effect.sync(() => {
-            if (this.#attachmentStops.get(key) === stop) this.#attachmentStops.delete(key);
+            stops.delete(stop);
+            if (stops.size === 0 && this.#attachmentStops.get(key) === stops) this.#attachmentStops.delete(key);
           }),
         ),
       );
