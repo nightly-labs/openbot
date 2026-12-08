@@ -30,7 +30,7 @@ type RoutingMarker = Extract<ChatMessage, { kind: "channel-routing" }>;
 
 const AVATAR_SIZE = 16;
 
-interface MarkerContext {
+export interface MarkerContext {
   agents: MobileAgent[];
   agentsById: ReadonlyMap<string, MobileAgent>;
 }
@@ -48,7 +48,7 @@ function exchangeIcon(exchange: AgentExchangeSummary): LucideIcon {
   return exchange.expectsReply === false ? Megaphone : Send;
 }
 
-function exchangeAgentIds(exchange: AgentExchangeSummary) {
+export function exchangeAgentIds(exchange: AgentExchangeSummary) {
   return exchange.direction === "incoming" ? [exchange.senderAgentId] : exchange.recipientAgentIds;
 }
 
@@ -223,7 +223,7 @@ function AgentThumbnail({ agent }: { agent: MobileAgent }) {
   );
 }
 
-function AgentStack({ agents }: { agents: (MobileAgent | undefined)[] }) {
+export function AgentStack({ agents }: { agents: (MobileAgent | undefined)[] }) {
   const shown = agents.filter((agent) => agent !== undefined).slice(0, 3);
   if (!shown.length) return null;
   return (
