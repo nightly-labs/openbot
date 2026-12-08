@@ -1,5 +1,36 @@
 [
   {
+    "version": "0.87.0",
+    "date": "2026-12-08",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint vers la version 0.87.0 pour utiliser les nouvelles fonctions du serveur."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Ajoutez Gmail, Google Drive, Docs, Sheets, Slides et Calendar depuis la Marketplace. Connectez-vous avec votre compte Google. Vous n’avez pas besoin de configurer Google Cloud.",
+          "Ouvrez Your Year with OpenBot depuis la carte de la barre latérale pour voir un court récapitulatif de votre année sur un serveur, et partagez-le sous forme d’image ou de vidéo.",
+          "Un nouveau fil reçoit désormais un titre court généré par le modèle de l’agent."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Les agents essaient désormais de résoudre eux-mêmes un CAPTCHA avant de vous demander de prendre la main dans le navigateur.",
+          "Les noms de fichiers longs sont désormais coupés au milieu, pour que vous puissiez toujours voir le type de fichier."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un message que vous envoyez à un agent Claude occupé ne le fait plus arrêter sa tâche.",
+          "La carte de question d’un agent ne se ferme plus toute seule après 10 minutes."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.86.1",
     "date": "2026-12-08",
     "notices": [
