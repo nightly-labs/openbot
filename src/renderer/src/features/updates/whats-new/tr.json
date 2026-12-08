@@ -1,5 +1,28 @@
 [
   {
+    "version": "0.86.1",
+    "date": "2026-12-08",
+    "notices": ["WhatsApp ajanlarını orada bağlamak için katıldığınız sunucuyu 0.86.1 sürümüne güncelleyin."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pazaryeri › Uygulamalar › WhatsApp bölümünde API anahtarlarıyla en fazla 5 WhatsApp ajanı bağlayın ve her birini yanıtlayacak OpenBot ajanını seçin."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Bir WhatsApp numarasını cihaz olarak bağlamak artık eski yöntemdir. Zaten bağlı olan numara çalışmaya devam eder."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": ["Kuyruktaki bir mesaj bozulduğunda bir ajan, ekip arkadaşlarının durumunu yeniden kontrol edebilir."]
+      }
+    ]
+  },
+  {
     "version": "0.86.0",
     "date": "2026-12-07",
     "notices": ["Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.86.0 sürümüne güncelleyin."],

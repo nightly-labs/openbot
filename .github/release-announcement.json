@@ -1,10 +1,9 @@
 {
-  "version": "0.86.0",
+  "version": "0.86.1",
   "highlights": [
-    "Update your joined server to 0.86.0 to use the new server features.",
-    "Add separate API key accounts for Codex, Claude and Gemini.",
-    "Pin agents and channels at the top of their folders.",
-    "A scheduled routine can check for changes and skip the model call when there is nothing to do.",
-    "Keep working on your browser page while agents open new tabs in the background."
+    "Update your joined server to 0.86.1 to connect WhatsApp agents there.",
+    "Connect up to 5 WhatsApp agents with their API keys, each with its own OpenBot agent.",
+    "Linking a WhatsApp number as a device is now the legacy way, and a linked number keeps working.",
+    "An agent can check the status of its teammates again when a queued message is damaged."
   ]
 }
