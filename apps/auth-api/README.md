@@ -230,8 +230,11 @@ before any change when the port is missing. Never copy the file into this reposi
 
 ## Email delivery
 
-Private Email SMTP is the primary delivery method. Use a separate app password.
-Do not use the mailbox password.
+Resend SMTP (`smtp.resend.com`, user name `resend`, an API key as the password) is the primary
+delivery method in production, with the `openbot.run` domain verified in Resend. It replaced Private
+Email SMTP on 2026-12-08, when Private Email refused SMTP sign-in for all four mailboxes while IMAP
+still worked. The SMTP user name does not have to be an email address. The overflow mailboxes are off
+(empty user names): they use the primary host.
 
 Local development sends no email at all. Generated local defaults blank all five SMTP
 variables, which is what turns delivery off - `wrangler.jsonc` sets four of them
@@ -242,10 +245,10 @@ because `AUTH_EXPOSE_DEVELOPMENT_CODE` returns its code in the API response. To
 exercise real delivery locally, put a full set in the ignored `.dev.vars` file:
 
 ```dotenv
-EMAIL_SMTP_HOST=mail.privateemail.com
+EMAIL_SMTP_HOST=smtp.resend.com
 EMAIL_SMTP_PORT=465
-EMAIL_SMTP_USERNAME=no_reply@openbot.run
-EMAIL_SMTP_PASSWORD=<PRIVATE_EMAIL_APP_PASSWORD>
+EMAIL_SMTP_USERNAME=resend
+EMAIL_SMTP_PASSWORD=<RESEND_API_KEY>
 EMAIL_FROM=no_reply@openbot.run
 EMAIL_REPLY_TO=hello@openbot.run
 EMAIL_LICENSE_REPLY_TO=licenses@openbot.run
@@ -254,7 +257,7 @@ EMAIL_LICENSE_REPLY_TO=licenses@openbot.run
 Sign-in codes, invitations and welcome emails go from `EMAIL_FROM`, the `no_reply@openbot.run`
 mailbox, with `EMAIL_REPLY_TO` in `Reply-To`, so a reply goes to the team's inbox. An empty
 `EMAIL_REPLY_TO` uses `EMAIL_FROM` and adds no `Reply-To`. `EMAIL_SMTP_PASSWORD` is the password of
-the `EMAIL_SMTP_USERNAME` mailbox. The CI deploy reads it from the `EMAIL_SMTP_PASSWORD` secret of the
+the `EMAIL_SMTP_USERNAME` account (the Resend API key). The CI deploy reads it from the `EMAIL_SMTP_PASSWORD` secret of the
 `cloudflare-production` GitHub Environment, not from `.env.production`: when the mailbox changes,
 change both, at the time of the merge.
 
