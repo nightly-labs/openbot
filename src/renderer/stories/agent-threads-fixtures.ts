@@ -253,3 +253,15 @@ export const UNREAD_OPTIONS: MockOpenBotOptions = {
   },
   taskUnread: { pricing: 1, competitors: 1, "pricing-orphan": 2 },
 };
+
+const NAMING = thread(
+  "naming",
+  "ok so for the pricing page I need two headline options, keep them under eight words please",
+  "2026-08-19T10:09:00.000Z",
+  { state: "running", outcome: null, activeTurnId: "naming-turn", naming: true },
+);
+
+export const NAMING_OPTIONS: MockOpenBotOptions = {
+  ...THREAD_OPTIONS,
+  tasks: { [AGENT_ID]: [NAMING, ...THREADS] },
+};

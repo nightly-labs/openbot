@@ -66,7 +66,7 @@ export function AgentDockThreadMenu(props: {
                     aria-current={current(thread.id)}
                     onSelectAfterClose={() => props.onOpen(thread.id)}
                   >
-                    <ThreadTitle class="agent-threads-menu-title" title={thread.title} />
+                    <ThreadTitle class="agent-threads-menu-title" title={thread.title} naming={thread.naming} />
                     <ThreadStatusMark status={thread.status} unread={thread.unread} />
                     <span class="agent-threads-menu-time ui-menu-trailing">
                       {sidebarMessageTime(thread.updatedAt, format)}

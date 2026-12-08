@@ -357,6 +357,7 @@ import {
   type ToolUsageSignal,
 } from "./agent/thread-items";
 import { type RuntimeRefreshTiming, ThreadLifecycle } from "./agent/thread-lifecycle";
+import { cleanThreadTitle, THREAD_TITLE_DEADLINE, ThreadTitleResult, threadTitlePrompt } from "./agent/thread-title";
 import { ToolOperationFailed, toToolOperationFailed } from "./agent/tool-operation";
 import { TurnContext } from "./agent/turn-context";
 import {
@@ -3442,6 +3443,55 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       }),
     ),
   ).bind(this);
+
+  #nameThread(task: AgentThreadRecord, text: string): void {
+    const request = this.#tasks.startNaming(task, text);
+    if (!request) return;
+    const naming = this.#threadTitle(task.agentId, request).pipe(
+      Effect.timeout(THREAD_TITLE_DEADLINE),
+      Effect.catchCause((cause) =>
+        Effect.sync(() => {
+          logger.warn("Could not name a new thread.", { error: Cause.squash(cause) });
+          return null;
+        }),
+      ),
+      Effect.onExit((exit) =>
+        Effect.sync(() => this.#tasks.finishNaming(task.taskId, Exit.isSuccess(exit) ? exit.value : null)),
+      ),
+    );
+    Effect.runFork(naming.pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
+  }
+
+  readonly #threadTitle = Effect.fn("AgentService.threadTitle")(function* (
+    this: AgentService,
+    agentId: string,
+    request: string,
+  ) {
+    const agent = this.listAgents().find((candidate) => candidate.id === agentId);
+    if (!agent || this.#stopping) return null;
+    yield* this.#providers.ensureProvider(agent.provider);
+    const model = backgroundModel(agent, this.#agentModels(agent));
+    if (!model) return null;
+    yield* Effect.sync(() => this.#stopping || this.#profileClients.hasSpare()).pipe(
+      Effect.repeat({ until: (ready) => ready, schedule: Schedule.spaced(FINISH_CHECK_ABORT_POLL) }),
+    );
+    if (this.#stopping) return null;
+    const client = yield* Effect.try(() =>
+      this.#providers.createProfileClient(agent.provider, agent.providerAccountId),
+    );
+    const answer = yield* this.#profileClients.run(client, (cancelled) =>
+      generateTextWithoutTools(
+        client,
+        withBackgroundEffort(model),
+        threadTitlePrompt(request),
+        cancelled,
+        sideSessionUsageObserver("thread-title", this.#store.database.usage, agent.id, agent.provider, model.id),
+      ),
+    );
+    const json = yield* Effect.try(() => extractJsonObject(answer));
+    const result = yield* Schema.decodeUnknownEffect(ThreadTitleResult)(json);
+    return cleanThreadTitle(result.title);
+  }).bind(this);
 
   readonly saveSkillSuggestion = Effect.fn("AgentService.saveSkillSuggestion")(function* (
     this: AgentService,
@@ -7408,6 +7458,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const titleText = input.text.trim() || (firstDraft ? (this.#mailbox.draftName(firstDraft) ?? "") : "");
       return this.#tasks.create(input.agentId, titleText, "user");
     });
+    this.#nameThread(task, input.text.trim() || task.title);
     this.#tasks.changed(task.agentId);
     yield* this.sendMessage(
       {
@@ -7459,6 +7510,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       this.#conversation.emitConversation(snapshot, "queue.message-moved-to-task", { deliveryId: input.deliveryId });
     }
     this.#mailboxSync.emitQueue(input.agentId);
+    this.#nameThread(task, context.delivery.text);
     this.#tasks.changed(input.agentId);
     this.#drain.scheduleDrain(input.agentId);
     return this.#tasks.publicTask(task);

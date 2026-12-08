@@ -486,6 +486,7 @@ const PREVIEW_BROWSERS: ExternalLinkBrowsers = {
 
 const MOCK_MCP_TOOL_COUNTS: Record<string, number> = { "Local SQLite": 12, Linear: 1, Figma: 6 };
 const MOCK_MCP_SIGN_IN_URL = "https://mcp.granola.ai/mcp";
+const MOCK_THREAD_NAMING_MS = 2_400;
 
 export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBotControls {
   const appInfo = clone(options.appInfo ?? STORY_APP_INFO);
@@ -1030,6 +1031,18 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
 
   function emitTasks(agentId: string): void {
     emitAgentEvent({ type: "agent-tasks-changed", snapshot: taskList(agentId) });
+  }
+
+  function nameTaskLater(task: AgentTask, text: string): void {
+    const words = text.trim().split(/\s+/).slice(0, 5).join(" ");
+    if (!words) return;
+    task.naming = true;
+    setTimeout(() => {
+      if (!task.naming) return;
+      delete task.naming;
+      task.title = words.charAt(0).toUpperCase() + words.slice(1);
+      emitTasks(task.agentId);
+    }, MOCK_THREAD_NAMING_MS);
   }
 
   const messagePins = new Map<string, { messageId: string; pinnedAt: string; pinnedBy: MessagePinner }[]>(
@@ -3443,6 +3456,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
       startTask: async (input) => {
         const task = createTask(input.agentId, input.text);
+        nameTaskLater(task, input.text);
         runTaskTurn(task, input.text);
         return clone(task);
       },
@@ -3456,6 +3470,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         queues.set(input.agentId, queue);
         emitAgentEvent({ type: "queue-changed", snapshot: clone(queue) });
         const task = createTask(input.agentId, delivery.text);
+        nameTaskLater(task, delivery.text);
         runTaskTurn(task, delivery.text);
         return clone(task);
       },
@@ -3533,6 +3548,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
       renameTask: async (input) => {
         const task = findTask(input.agentId, input.taskId);
+        delete task.naming;
         Object.assign(task, { title: input.title, updatedAt: new Date().toISOString() });
         emitTasks(input.agentId);
       },
