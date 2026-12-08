@@ -21,6 +21,7 @@ const TAG_BYTES = 16;
 const OUTBOUND_TTL_MS = 24 * 60 * 60 * 1000;
 const INBOX_TTL_MS = 30 * 60 * 1000;
 const POSTS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const REACTION_KEY_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
 export class WhatsAppStoreLocked extends Schema.TaggedError<WhatsAppStoreLocked>()("WhatsAppStoreLocked", {}) {}
 
@@ -84,6 +85,11 @@ export class WhatsAppAuthStore {
     try {
       chmodSync(options.path, 0o600);
       migrate(db);
+      db.exec(`CREATE TABLE IF NOT EXISTS openbot_reaction_keys (
+        chat_jid TEXT NOT NULL, message_id TEXT NOT NULL, value BLOB NOT NULL,
+        sent_at INTEGER NOT NULL, ambiguous INTEGER NOT NULL DEFAULT 0,
+        reacted_at INTEGER, PRIMARY KEY (chat_jid, message_id));
+        CREATE INDEX IF NOT EXISTS openbot_reaction_keys_sent ON openbot_reaction_keys (sent_at);`);
       const store = new WhatsAppAuthStore(db, options.key, options.now ?? Date.now, initAuthCreds());
       const saved = store.#readCreds();
       if (saved) store.#creds = saved;
@@ -181,6 +187,50 @@ export class WhatsAppAuthStore {
     return parsePostRecord(this.#open(`post:${messageId}`, blob(row.value)));
   }
 
+  putReactionKey(chatJid: string, messageId: string, participant: string, sentAt: number): void {
+    const existing = this.#db
+      .prepare("SELECT value, ambiguous FROM openbot_reaction_keys WHERE chat_jid = ? AND message_id = ?")
+      .get(chatJid, messageId);
+    if (existing) {
+      if (
+        Number(existing.ambiguous) === 1 ||
+        this.#open(`reaction:${chatJid}:${messageId}`, blob(existing.value)) === participant
+      )
+        return;
+      this.#run("UPDATE openbot_reaction_keys SET ambiguous = 1 WHERE chat_jid = ? AND message_id = ?", [
+        chatJid,
+        messageId,
+      ]);
+      return;
+    }
+    this.#run(
+      "INSERT INTO openbot_reaction_keys (chat_jid, message_id, value, sent_at, ambiguous) VALUES (?, ?, ?, ?, 0)",
+      [chatJid, messageId, this.#seal(`reaction:${chatJid}:${messageId}`, participant), sentAt],
+    );
+  }
+
+  getReactionKey(chatJid: string, messageId: string): string | null {
+    const row = this.#db
+      .prepare("SELECT value, ambiguous FROM openbot_reaction_keys WHERE chat_jid = ? AND message_id = ?")
+      .get(chatJid, messageId);
+    return row && Number(row.ambiguous) === 0 ? this.#open(`reaction:${chatJid}:${messageId}`, blob(row.value)) : null;
+  }
+
+  hasReaction(chatJid: string, messageId: string): boolean {
+    return (
+      this.#db
+        .prepare("SELECT 1 FROM openbot_reaction_keys WHERE chat_jid = ? AND message_id = ? AND reacted_at IS NOT NULL")
+        .get(chatJid, messageId) !== undefined
+    );
+  }
+
+  markReaction(chatJid: string, messageId: string): void {
+    this.#run(
+      "UPDATE openbot_reaction_keys SET reacted_at = ? WHERE chat_jid = ? AND message_id = ? AND ambiguous = 0",
+      [this.#now(), chatJid, messageId],
+    );
+  }
+
   getMeta(name: string): string | undefined {
     const row = this.#db.prepare("SELECT value FROM meta WHERE name = ?").get(name);
     return row ? this.#open(`meta:${name}`, blob(row.value)) : undefined;
@@ -199,6 +249,7 @@ export class WhatsAppAuthStore {
       this.#db.prepare("DELETE FROM outbound WHERE sent_at < ?").run(now - OUTBOUND_TTL_MS);
       this.#db.prepare("DELETE FROM inbox WHERE received_at < ?").run(now - INBOX_TTL_MS);
       this.#db.prepare("DELETE FROM posts WHERE created_at < ?").run(now - POSTS_TTL_MS);
+      this.#db.prepare("DELETE FROM openbot_reaction_keys WHERE sent_at < ?").run(now - REACTION_KEY_TTL_MS);
     });
   }
 
