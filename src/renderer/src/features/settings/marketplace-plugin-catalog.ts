@@ -3706,6 +3706,50 @@ const CARTESIA: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/cartesia",
 };
 
+const CHATFYRE: MarketplacePluginDetail = {
+  id: "plugin-chatfyre",
+  slug: "chatfyre",
+  name: "ChatFyre",
+  tagline: "Instagram comment-to-DM automations",
+  description:
+    "ChatFyre replies by Instagram DM to people who comment a keyword on the user's own posts, with the link or file the user chose. Agents can diagnose the account's comments, create and edit these automations, turn them on or off, and read their numbers. Each user signs in to their own ChatFyre account and connects an Instagram professional account; DMs go out through Meta's official API, only as replies within the 24-hour window. The service is in Portuguese, for creators and businesses in Brazil.",
+  category: "automation",
+  creatorName: "WinBots",
+  iconUrl: "https://chatfyre.com/apple-icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-diagnosis", text: "Diagnose the comments on my Instagram with ChatFyre." },
+    {
+      id: "prompt-new-automation",
+      text: "Create a ChatFyre automation that sends my link to everyone who comments GUIDE on my latest reel.",
+    },
+    { id: "prompt-metrics", text: "How are my ChatFyre automations doing this week?" },
+  ],
+  apps: [
+    {
+      id: "app-chatfyre-mcp",
+      name: "ChatFyre",
+      description:
+        "Instagram comment-to-DM automations, comment diagnosis and metrics, over ChatFyre's MCP server with browser sign-in.",
+      iconUrl: "https://chatfyre.com/apple-icon.png",
+      server: {
+        name: "chatfyre",
+        transport: "http",
+        url: "https://chatfyre.com/api/mcp",
+        auth: [{ id: "chatfyre-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://chatfyre.com",
+  privacyPolicyUrl: "https://chatfyre.com/privacidade",
+  termsUrl: "https://chatfyre.com/termos",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/chatfyre",
+};
+
 const CIRCLEBACK: MarketplacePluginDetail = {
   id: "plugin-circleback",
   slug: "circleback",
@@ -10970,6 +11014,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   BUILDKITE,
   CALENDLY,
   CARTESIA,
+  CHATFYRE,
   CIRCLEBACK,
   CLARIFY,
   CLERK,

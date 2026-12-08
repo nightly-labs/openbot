@@ -513,6 +513,12 @@
       "detailSha256": "8e513a9e86438a204d08a4964ffb1bb42ee394e99fd4e172ed1a5f3e0482649f"
     },
     {
+      "slug": "chatfyre",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "74ad0bafbc5aa49ef4deb1cd03a309fefa2ed6e0b9429e086e995e95f5753b6b"
+    },
+    {
       "slug": "circleback",
       "version": "1.0.0",
       "featured": false,
