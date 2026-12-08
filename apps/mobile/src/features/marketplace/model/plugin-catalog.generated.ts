@@ -6557,6 +6557,39 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "plainmail",
+    name: "Plainmail",
+    tagline: "Email on your own domains, run by your agent",
+    description:
+      "Plainmail gives you real mailboxes on your own domains. Agents add a domain, write its DNS records, create addresses such as hello@ and support@, then read, send and reply to mail. Each user signs in to their own Plainmail account through the browser. Adding and verifying a domain is free; mailboxes need the flat $5/mo plan, for up to 50 domains.",
+    category: "productivity",
+    creatorName: "Plainmail",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-setup", text: "Set up hello@ on my domain." },
+      { id: "prompt-summarize", text: "Summarize my unread email in support@." },
+      { id: "prompt-reply", text: "Reply to the latest email from Sam." },
+      { id: "prompt-dns", text: "Check my domain's mail DNS." },
+    ],
+    websiteUrl: "https://plainmail.dev",
+    privacyPolicyUrl: "https://plainmail.dev/privacy",
+    termsUrl: "https://plainmail.dev/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-plainmail-mcp",
+        name: "Plainmail",
+        description: "Domain, DNS, mailbox, and message tools, over Plainmail's MCP server with browser sign-in.",
+        server: {
+          name: "plainmail",
+          transport: "http",
+          url: "https://app.plainmail.dev/api/mcp/mcp",
+          auth: [{ id: "plainmail-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "planetscale",
     name: "PlanetScale",
     tagline: "Databases, branches and query insights",
