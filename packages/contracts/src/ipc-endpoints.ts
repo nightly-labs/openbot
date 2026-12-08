@@ -1,3 +1,4 @@
+import type { AccountDeletionStatus } from "./account-deletion";
 import type { AgentProviderRef, DownloadableProviderId, ManagedProviderId } from "./agent-providers";
 import type { AppAppearancePreference, SetAppAppearancePreferenceInput } from "./app-appearance";
 import type { AppInterfaceSizePreference, SetAppInterfaceSizePreferenceInput } from "./app-interface-size";
@@ -1661,6 +1662,9 @@ export const IPC_ENDPOINTS = {
     listMobileConnectedDevices: request<string, MobileConnectedDevice[]>()("auth:list-mobile-connected-devices"),
     listAccountSessions: request<undefined, AccountSession[]>()("auth:list-account-sessions"),
     revokeAccountSession: request<string, void>()("auth:revoke-account-session"),
+    getAccountDeletion: request<undefined, AccountDeletionStatus>()("auth:get-account-deletion"),
+    scheduleAccountDeletion: request<undefined, AccountDeletionStatus>()("auth:schedule-account-deletion"),
+    cancelAccountDeletion: request<undefined, AccountDeletionStatus>()("auth:cancel-account-deletion"),
     revokeMobileConnectedDevice: request<string, void>()("auth:revoke-mobile-connected-device"),
     logout: request<undefined, CentralAuthState>()("auth:logout"),
     openCompanySignIn: request<undefined, CentralAuthState>()("auth:open-company-sign-in"),

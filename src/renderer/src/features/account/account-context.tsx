@@ -301,6 +301,9 @@ const Auth = createSimpleContext({
       revokeMobileConnectedDevice,
       listAccountSessions: () => accountPort().auth.listAccountSessions(),
       revokeAccountSession: (sessionId: string) => accountPort().auth.revokeAccountSession(sessionId),
+      getAccountDeletion: () => accountPort().auth.getAccountDeletion(),
+      scheduleAccountDeletion: () => accountPort().auth.scheduleAccountDeletion(),
+      cancelAccountDeletion: () => accountPort().auth.cancelAccountDeletion(),
     };
   },
 });

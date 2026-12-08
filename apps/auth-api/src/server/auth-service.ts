@@ -132,7 +132,11 @@ export function readChatColor(body: DynamicRecord): AvatarColor | null | undefin
   return isAvatarColor(body.chatColor) ? body.chatColor : undefined;
 }
 
-const STRICT_ACCOUNT_PATHS = [/^\/v1\/me\/(?:billing|license|credits)(?:\/|$)/u, /\/checkout(?:\/|$)/u];
+const STRICT_ACCOUNT_PATHS = [
+  /^\/v1\/me\/(?:billing|license|credits)(?:\/|$)/u,
+  /^\/v1\/me\/deletion$/u,
+  /\/checkout(?:\/|$)/u,
+];
 
 export function isStrictAccountWrite(method: string, pathname: string): boolean {
   if (method === "GET" || method === "HEAD") return false;

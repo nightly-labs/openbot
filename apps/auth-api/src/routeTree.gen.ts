@@ -157,6 +157,7 @@ import { Route as V1MeActivityRouteImport } from './routes/v1/me/activity'
 import { Route as V1MeAnalyticsRouteImport } from './routes/v1/me/analytics'
 import { Route as V1MeAvatarRouteImport } from './routes/v1/me/avatar'
 import { Route as V1MeChatColorRouteImport } from './routes/v1/me/chat-color'
+import { Route as V1MeDeletionRouteImport } from './routes/v1/me/deletion'
 import { Route as V1MeProfileRouteImport } from './routes/v1/me/profile'
 import { Route as V1MeReferralsRouteImport } from './routes/v1/me/referrals'
 import { Route as V1MeServerUsageRouteImport } from './routes/v1/me/server-usage'
@@ -1069,6 +1070,11 @@ const V1MeAvatarRoute = V1MeAvatarRouteImport.update({
 const V1MeChatColorRoute = V1MeChatColorRouteImport.update({
   id: '/chat-color',
   path: '/chat-color',
+  getParentRoute: () => V1MeRoute,
+} as any)
+const V1MeDeletionRoute = V1MeDeletionRouteImport.update({
+  id: '/deletion',
+  path: '/deletion',
   getParentRoute: () => V1MeRoute,
 } as any)
 const V1MeProfileRoute = V1MeProfileRouteImport.update({
@@ -2150,6 +2156,7 @@ export interface FileRoutesByFullPath {
   '/v1/me/analytics': typeof V1MeAnalyticsRoute
   '/v1/me/avatar': typeof V1MeAvatarRoute
   '/v1/me/chat-color': typeof V1MeChatColorRoute
+  '/v1/me/deletion': typeof V1MeDeletionRoute
   '/v1/me/profile': typeof V1MeProfileRoute
   '/v1/me/referrals': typeof V1MeReferralsRoute
   '/v1/me/server-usage': typeof V1MeServerUsageRoute
@@ -2466,6 +2473,7 @@ export interface FileRoutesByTo {
   '/v1/me/analytics': typeof V1MeAnalyticsRoute
   '/v1/me/avatar': typeof V1MeAvatarRoute
   '/v1/me/chat-color': typeof V1MeChatColorRoute
+  '/v1/me/deletion': typeof V1MeDeletionRoute
   '/v1/me/profile': typeof V1MeProfileRoute
   '/v1/me/referrals': typeof V1MeReferralsRoute
   '/v1/me/server-usage': typeof V1MeServerUsageRoute
@@ -2787,6 +2795,7 @@ export interface FileRoutesById {
   '/v1/me/analytics': typeof V1MeAnalyticsRoute
   '/v1/me/avatar': typeof V1MeAvatarRoute
   '/v1/me/chat-color': typeof V1MeChatColorRoute
+  '/v1/me/deletion': typeof V1MeDeletionRoute
   '/v1/me/profile': typeof V1MeProfileRoute
   '/v1/me/referrals': typeof V1MeReferralsRoute
   '/v1/me/server-usage': typeof V1MeServerUsageRoute
@@ -3105,6 +3114,7 @@ export interface FileRouteTypes {
     | '/v1/me/analytics'
     | '/v1/me/avatar'
     | '/v1/me/chat-color'
+    | '/v1/me/deletion'
     | '/v1/me/profile'
     | '/v1/me/referrals'
     | '/v1/me/server-usage'
@@ -3421,6 +3431,7 @@ export interface FileRouteTypes {
     | '/v1/me/analytics'
     | '/v1/me/avatar'
     | '/v1/me/chat-color'
+    | '/v1/me/deletion'
     | '/v1/me/profile'
     | '/v1/me/referrals'
     | '/v1/me/server-usage'
@@ -3741,6 +3752,7 @@ export interface FileRouteTypes {
     | '/v1/me/analytics'
     | '/v1/me/avatar'
     | '/v1/me/chat-color'
+    | '/v1/me/deletion'
     | '/v1/me/profile'
     | '/v1/me/referrals'
     | '/v1/me/server-usage'
@@ -5169,6 +5181,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V1MeChatColorRouteImport
       parentRoute: typeof V1MeRoute
     }
+    '/v1/me/deletion': {
+      id: '/v1/me/deletion'
+      path: '/deletion'
+      fullPath: '/v1/me/deletion'
+      preLoaderRoute: typeof V1MeDeletionRouteImport
+      parentRoute: typeof V1MeRoute
+    }
     '/v1/me/profile': {
       id: '/v1/me/profile'
       path: '/profile'
@@ -6543,6 +6562,7 @@ interface V1MeRouteChildren {
   V1MeAnalyticsRoute: typeof V1MeAnalyticsRoute
   V1MeAvatarRoute: typeof V1MeAvatarRoute
   V1MeChatColorRoute: typeof V1MeChatColorRoute
+  V1MeDeletionRoute: typeof V1MeDeletionRoute
   V1MeProfileRoute: typeof V1MeProfileRoute
   V1MeReferralsRoute: typeof V1MeReferralsRoute
   V1MeServerUsageRoute: typeof V1MeServerUsageRoute
@@ -6570,6 +6590,7 @@ const V1MeRouteChildren: V1MeRouteChildren = {
   V1MeAnalyticsRoute: V1MeAnalyticsRoute,
   V1MeAvatarRoute: V1MeAvatarRoute,
   V1MeChatColorRoute: V1MeChatColorRoute,
+  V1MeDeletionRoute: V1MeDeletionRoute,
   V1MeProfileRoute: V1MeProfileRoute,
   V1MeReferralsRoute: V1MeReferralsRoute,
   V1MeServerUsageRoute: V1MeServerUsageRoute,

@@ -6,6 +6,7 @@ import { OPENBOT_SECURITY_HEADERS, OPENBOT_SITE_URL } from "../lib/site-metadata
 import { checkAccessToken, isAccessToken } from "./access-tokens";
 import { sendAccountActivitySnapshots } from "./account-activity";
 import { createAccountAnalytics, createAccountEventDelivery } from "./account-analytics";
+import { createAccountDeletion } from "./account-deletion-runtime";
 import { withAccountLiveCredits } from "./account-live";
 import { applyAppsHostChanges, appsD1, appsD1Main, tickAppsD1 } from "./apps-d1";
 import {
@@ -27,6 +28,7 @@ import { CreditAudit } from "./credit-audit";
 import { CreditBalanceSnapshots } from "./credit-balance-snapshots";
 import { CreditGrants } from "./credit-grants";
 import { CreditMediaService } from "./credit-media-service";
+import { D1AuthRepository } from "./d1-auth-repository";
 import { withD1RequestSession } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
 import { retryPendingHostTruthSyncs, sweepPendingHostTruth } from "./host-truth";
@@ -43,14 +45,17 @@ import { sharedPageCache } from "./page-cache";
 import { pageMarkdownResponse } from "./page-markdown";
 import {
   deliverDueRemoteAuthEvents,
+  notifyAccountProfileChanged,
   type RemoteAuthEventBindings,
   RemoteControlPlane,
   type RemoteFailure,
+  remoteSessionEndPush,
   retryPendingHostStateInvalidations,
   withRequestAuthEventLeases,
 } from "./remote-control-plane";
 import { SalesAnalyticsDelivery } from "./sales-analytics-delivery";
 import {
+  sessionTruth,
   sessionTruthPruneUsers,
   syncSessionTruthUsers,
   tickSessionTruthMinute,
@@ -220,6 +225,7 @@ export function createWorkerHandler(
             | "APPS_DB"
             | "APPS_D1_MODE"
             | "APPS_D1_BACKFILL_ROWS"
+            | "AVATARS"
           > &
             SignalEntryBindings
         > &
@@ -307,6 +313,7 @@ export function createWorkerHandler(
             Effect.exit(tickCreditGrants(bindings, now)),
             Effect.exit(tickCreditBalanceSnapshots(bindings, now)),
             Effect.exit(tickAccountActivity(bindings, now)),
+            Effect.exit(Effect.suspend(() => tickAccountDeletion(bindings, now))),
           ],
           { concurrency: "unbounded" },
         ).pipe(
@@ -322,6 +329,7 @@ export function createWorkerHandler(
               grantsExit,
               snapshotsExit,
               activityExit,
+              deletionExit,
             ]) =>
               Effect.all([
                 retentionExit,
@@ -334,6 +342,7 @@ export function createWorkerHandler(
                 grantsExit,
                 snapshotsExit,
                 activityExit,
+                deletionExit,
               ]),
           ),
         ),
@@ -626,6 +635,54 @@ function tickHostedServers(
     Effect.catch(() =>
       Effect.sync(() => {
         console.warn("Hosted server check failed.");
+        return null;
+      }),
+    ),
+  );
+}
+
+function tickAccountDeletion(
+  bindings: RemoteAuthEventBindings &
+    Partial<Pick<WorkerBindings, HostedServerTickBindingKey | SessionTruthBindingKey | "AVATARS">>,
+  now: number,
+) {
+  const scheduled: Effect.Effect<void, unknown>[] = [];
+  const later = (work: Effect.Effect<void, unknown>) => {
+    scheduled.push(work);
+  };
+  let remote: RemoteControlPlane | null = null;
+  const deletion = createAccountDeletion({
+    database: bindings.DB,
+    repository: new D1AuthRepository(bindings.DB, {
+      sessionTruth: sessionTruth(bindings, later),
+      remoteSessionEnds: remoteSessionEndPush(bindings, later),
+    }),
+    remote: () => {
+      remote ??= new RemoteControlPlane(bindings, { schedule: later });
+      return remote;
+    },
+    avatars: bindings.AVATARS ?? null,
+    profileChanged: (userId) => notifyAccountProfileChanged(bindings, userId, later),
+  });
+  return deletion.tick(now).pipe(
+    Effect.tap((result) =>
+      Effect.sync(() => {
+        if (Object.values(result).some(Boolean)) console.info("Account deletion check completed.", result);
+      }),
+    ),
+    Effect.ensuring(
+      Effect.suspend(() =>
+        Effect.forEach(
+          scheduled,
+          (work) =>
+            work.pipe(Effect.catch(() => Effect.sync(() => console.warn("Account deletion follow-up failed.")))),
+          { discard: true },
+        ),
+      ),
+    ),
+    Effect.catch(() =>
+      Effect.sync(() => {
+        console.warn("Account deletion check failed.");
         return null;
       }),
     ),
