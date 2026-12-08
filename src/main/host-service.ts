@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
+import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { HostKeyHandover } from "@openbot/contracts/host-key-handover";
 import { createInviteUrl, selfHostedApiOrigin } from "@openbot/contracts/invite-links";
@@ -995,39 +996,72 @@ export class HostService extends EventEmitter<HostEvents> {
   readonly startNewIdentity = Effect.fn("HostService.startNewIdentity")(
     function* (this: HostService): Effect.fn.Return<HostStatus, RemoteWorkflowError> {
       yield* remoteDecode(() => this.#options.store.assertOwnerAccount(this.#options.getSignedInUser()));
+      const previous = this.#options.store.getIdentity();
       const previousServerId = this.#status.serverId;
-      this.#runtimeGeneration += 1;
-      yield* this.#stopRuntime();
-      if (this.#startOperation) yield* Fiber.join(this.#startOperation);
-      yield* this.#stopRuntime();
+      yield* this.#haltRuntime();
       const created = yield* this.#hostKeyLock
         .withPermit(this.#memberWrites.withPermit(this.#options.store.startNewIdentity()))
         .pipe(Effect.result);
       if (Result.isFailure(created)) {
         this.#setStatus({ phase: "idle", apiOnline: false, apiUrl: null });
-        if (this.#options.store.getIdentity()?.enabledOnLaunch) yield* this.start().pipe(Effect.ignore);
+        const restartPrevious =
+          previous?.enabledOnLaunch === true && this.#options.store.getIdentity()?.serverId === previous.serverId;
+        if (restartPrevious) yield* this.start().pipe(Effect.ignore);
         return yield* created.failure;
       }
+      yield* this.#haltRuntime();
       const identity = created.success;
       this.#options.agents.adoptConversationReads(identity.previousOwnerId, identity.ownerId);
       this.#options.channels?.store.adoptReads(identity.previousOwnerId, identity.ownerId);
       this.#publishActiveHost(previousServerId);
       this.#options.onKeyRotated?.();
-      if (identity.enabledOnLaunch) return yield* this.start();
-      const register = this.#options.registerRemoteHost;
-      if (!register) return this.getStatus();
-      const registered = yield* this.#registerRemoteHost(register, identity.ownerId).pipe(Effect.result);
-      if (Result.isFailure(registered)) {
-        const error = registered.failure.cause;
-        this.#setStatus({
-          phase: "error",
-          message: error instanceof Error ? error.message : sourceText("error.host.reserveAddressFailed"),
-        });
+      if (identity.enabledOnLaunch) {
+        yield* this.start();
+      } else {
+        const register = this.#options.registerRemoteHost;
+        if (!register) return this.getStatus();
+        const registered = yield* this.#registerRemoteHost(register, identity.ownerId).pipe(Effect.result);
+        if (Result.isFailure(registered)) {
+          const error = registered.failure.cause;
+          this.#setStatus({
+            phase: "error",
+            message: error instanceof Error ? error.message : sourceText("error.host.reserveAddressFailed"),
+          });
+        }
       }
+      if (this.#status.phase !== "error") yield* this.#uploadHostLook();
       return this.getStatus();
     },
     (operation) => this.#provide(operation),
   ).bind(this);
+
+  readonly #haltRuntime = Effect.fn("HostService.haltRuntime")(function* (this: HostService) {
+    this.#runtimeGeneration += 1;
+    yield* this.#stopRuntime();
+    if (this.#startOperation) yield* Fiber.join(this.#startOperation).pipe(Effect.ignore);
+    yield* this.#stopRuntime();
+  });
+
+  readonly #uploadHostLook = Effect.fn("HostService.uploadHostLook")(
+    function* (this: HostService) {
+      const identity = this.#options.store.getIdentity();
+      if (!identity) return;
+      const logo = this.#options.store.resolveLogo();
+      const updateLogo = this.#options.updateRemoteHostLogo;
+      if (logo && updateLogo) {
+        const bytes = yield* Effect.tryPromise({
+          try: () => readFile(logo.path),
+          catch: (cause) => new RemoteWorkflowError({ cause }),
+        });
+        yield* updateLogo(identity.serverId, { mimeType: logo.mimeType, bytes: new Uint8Array(bytes) }, logo.version);
+      }
+      const updateAppearance = this.#options.updateRemoteHostAppearance;
+      if (identity.appearance && updateAppearance) yield* updateAppearance(identity.serverId, identity.appearance);
+    },
+    Effect.catch((error) =>
+      Effect.sync(() => logger.warn("The new server's logo or appearance did not upload.", toLogValue(error))),
+    ),
+  );
 
   readonly #rotateIdentityKeyForOwner = Effect.fn("HostService.rotateIdentityKeyForOwner")(
     function* (this: HostService): Effect.fn.Return<{ publicKey: string }, RemoteWorkflowError> {
