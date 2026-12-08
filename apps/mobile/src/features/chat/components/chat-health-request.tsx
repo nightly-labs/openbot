@@ -9,7 +9,6 @@ import {
 import type { ConversationQuestionPrompt } from "@openbot/contracts/ipc";
 import { type ConversationUiBlock, UI_HEALTH_FIELD_ID } from "@openbot/contracts/ui-blocks";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
-import { Image } from "expo-image";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import Check from "lucide-react-native/icons/check";
@@ -18,7 +17,6 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Linking, View } from "react-native";
 import { useChatCardSurface } from "@/features/chat/components/chat-bubble-fill";
 import type { QuestionPromptController } from "@/features/chat/components/use-question-prompt";
-import { appleHealthIcon } from "@/features/chat/model/apple-health-icon";
 import { setHealthAlwaysAllowed, useHealthAlwaysAllowed } from "@/features/chat/model/health-always-allowed";
 import { answerHealthRequest, healthAvailable, writtenHealthAnswer } from "@/features/chat/model/health-request";
 import { haptics } from "@/shared/lib/haptics";
@@ -140,8 +138,6 @@ function HealthRequestSummary({ request }: { request: UiBlockHealthRequest }) {
 }
 
 function HealthRequestIcon({ answered, color }: { answered: boolean; color: string }) {
-  if (appleHealthIcon !== null)
-    return <Image source={appleHealthIcon} style={{ width: 40, height: 40 }} contentFit="contain" />;
   return (
     <View className="h-10 w-10 items-center justify-center rounded-xl bg-control" style={{ borderCurve: "continuous" }}>
       {answered ? <Check color={color} size={18} /> : <HeartPulse color={color} size={18} />}
