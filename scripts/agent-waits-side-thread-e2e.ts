@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { AgentEvent } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
@@ -135,9 +136,15 @@ const scheduler = new RoutineScheduler({
 
 let turn = 0;
 
-async function requestInTurn(agentId: string, text: string, taskId?: string): Promise<string> {
+async function requestInTurn(
+  agentId: string,
+  text: string,
+  taskId?: string,
+  from: "user" | "agent" = "user",
+): Promise<string> {
+  const sender = from === "agent" ? { kind: "agent" as const, agentId } : { kind: "user" as const };
   const receipt = await runCauseEffect(
-    mailbox.enqueue({ sender: { kind: "user" }, recipientAgentIds: [agentId], text, ...(taskId ? { taskId } : {}) }),
+    mailbox.enqueue({ sender, recipientAgentIds: [agentId], text, ...(taskId ? { taskId } : {}) }),
   );
   const delivery = receipt.deliveries[0];
   assert.ok(delivery, "The request has a delivery.");
@@ -328,11 +335,85 @@ try {
     return { runDelivery: run.deliveryId, sideDelivery: wakeDeliveryId, handoff };
   });
 
-  await step("A thread that the agent started is not a side thread for waits", async () => {
-    const delegated = tasks.create(agent.id, "Check the logs", "agent");
-    assert.equal(tasks.isSideThread(agent.id, delegated.taskId), false);
-    assert.equal(tasks.waitThread(agent.id, delegated.taskId), null);
-    return { taskId: delegated.taskId };
+  const delegated = tasks.create(agent.id, "Check the logs", "agent");
+
+  const delegatedWait = await step("A side thread that the agent started opens a wait", async () => {
+    assert.equal(tasks.isSideThread(agent.id, delegated.taskId), true);
+    const briefTurn = await requestInTurn(
+      agent.id,
+      "Check the logs after the alert and report.",
+      delegated.taskId,
+      "agent",
+    );
+    const opened = awaitEvent(agent.id, delegated.threadId, briefTurn, "Log check runs");
+    assert.equal(opened.success, true, "await_event works in a side thread that the agent started.");
+    const waitId = String(opened.value.waitId);
+    assert.equal(waits.sideThreadOfWait(agent.id, waitId), delegated.taskId);
+    return { taskId: delegated.taskId, waitId };
+  });
+
+  await step("A routine run continues the wait in the side thread that the agent started", async () => {
+    const run = await runCauseEffect(
+      scheduler.runWithPayload({ agentId: agent.id, routineId: routine.id, payload: "logs ok", source: "script" }),
+    );
+    assert.equal(deliveryTask(run.deliveryId), null, "The run stays in the agent's own chat.");
+    const wait = waits.list(agent.id).waits.find((item) => item.id === delegatedWait.waitId);
+    assert.ok(wait?.wakeDeliveryId && wait.wakeDeliveryId !== run.deliveryId, "The side thread gets its own message.");
+    assert.equal(deliveryTask(wait.wakeDeliveryId), delegated.taskId);
+    const sidePrompt = promptText(agent.id, wait.wakeDeliveryId);
+    assert.ok(sidePrompt.includes(delegatedWait.waitId), "The side-thread turn names its wait.");
+    assert.ok(!sidePrompt.includes("Perform the task below now"), "The side-thread turn does not run the routine.");
+    await finish(agent.id, [run.deliveryId, wait.wakeDeliveryId]);
+    return { runDelivery: run.deliveryId, sideDelivery: wait.wakeDeliveryId };
+  });
+
+  await step("A closed side thread that the agent started opens again when its wait wakes", async () => {
+    threads.close(delegated.taskId);
+    const run = await runCauseEffect(
+      scheduler.runWithPayload({
+        agentId: agent.id,
+        routineId: routine.id,
+        payload: "logs ok",
+        source: "script",
+        waitId: delegatedWait.waitId,
+      }),
+    );
+    assert.equal(deliveryTask(run.deliveryId), delegated.taskId, "The run goes to the side thread.");
+    assert.equal(threads.task(delegated.taskId)?.closedAt, null, "The side thread is open again.");
+    await finish(agent.id, [run.deliveryId]);
+    return { runDelivery: run.deliveryId };
+  });
+
+  await step("A routine thread is not a side thread for waits", async () => {
+    const routineThread = tasks.routineThread(agent.id, routine.id, "Build finished");
+    assert.ok(routineThread, "The routine thread exists.");
+    assert.equal(tasks.isSideThread(agent.id, routineThread.taskId), false);
+    return { taskId: routineThread.taskId };
+  });
+
+  await step("With no free place for side threads, the wait continues in the run's place", async () => {
+    threads.close(delegated.taskId);
+    const open = threads.openTaskIds(agent.id).length;
+    for (let index = open; index < INPUT_LIMITS.agentTasks; index += 1)
+      tasks.create(agent.id, `Filler ${index}`, "user");
+    assert.equal(tasks.waitThread(agent.id, delegated.taskId), null, "The closed side thread cannot open.");
+    const run = await runCauseEffect(
+      scheduler.runWithPayload({
+        agentId: agent.id,
+        routineId: routine.id,
+        payload: "logs ok",
+        source: "script",
+        waitId: delegatedWait.waitId,
+      }),
+    );
+    assert.equal(deliveryTask(run.deliveryId), null, "The run stays in the agent's own chat.");
+    assert.deepEqual(
+      waits.wokenBy(run.deliveryId ?? "").map((wait) => wait.id),
+      [delegatedWait.waitId],
+      "The run continues the wait.",
+    );
+    await finish(agent.id, [run.deliveryId]);
+    return { runDelivery: run.deliveryId };
   });
 
   report.passed = true;
