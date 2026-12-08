@@ -236,6 +236,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "Nie udało się wczytać serwera. Spróbuj ponownie.",
   "error.remote.localServerNotStarted":
     "Serwer na tym komputerze się nie uruchomił. Spróbuj ponownie. Jeśli nadal się nie uruchamia, uruchom ponownie OpenBot na tym komputerze.",
+  "error.remote.localServerDatabaseDamaged":
+    "Dane tego serwera są uszkodzone, więc serwer nie może się uruchomić. OpenBot nie zmienił ani nie usunął danych. Pozostałe serwery nadal działają. Wybierz Pomoc > Zgłoś problem, aby uzyskać pomoc.",
   "error.remote.localServerAccountRemovalFailed":
     "Serwer został usunięty na swoim komputerze, ale konto nadal go pokazuje. Usuń go ponownie, aby usunąć go z konta.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -216,6 +216,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot 無法載入該伺服器。請重試。",
   "error.remote.localServerNotStarted":
     "這台電腦上的伺服器沒有啟動。請重試。如果仍未啟動，請在這台電腦上重新啟動 OpenBot。",
+  "error.remote.localServerDatabaseDamaged":
+    "此伺服器的資料已損壞，因此伺服器無法啟動。OpenBot 沒有更改或刪除這些資料。你的其他伺服器仍可正常使用。請選擇 幫助 > 回饋問題 取得幫助。",
   "error.remote.localServerAccountRemovalFailed":
     "伺服器已在其電腦上刪除，但帳戶中仍列出它。請再次刪除以將其從帳戶中移除。",
 } as const satisfies PartialTranslation<typeof source>;

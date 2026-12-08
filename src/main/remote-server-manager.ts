@@ -1478,6 +1478,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this: RemoteServerManager,
       serverId: string,
       forget: boolean,
+      damagedDatabase = false,
     ): Effect.fn.Return<void, RemoteWorkflowError> {
       const current = this.#store.find(serverId);
       if (!current) return;
@@ -1489,6 +1490,12 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         const encryptedToken = yield* remoteDecode(() => this.#store.sealToken(""));
         yield* this.#store.attachLocal({ ...current, apiUrl: STOPPED_LOCAL_SERVER_URL, encryptedToken });
         this.#connections.setState(serverId, "offline");
+        if (damagedDatabase)
+          this.#connections.reportUnreachable(
+            serverId,
+            "local/database_damaged",
+            sourceText("error.remote.localServerDatabaseDamaged"),
+          );
         this.#events.suspendReconnect(serverId);
       }
       this.#emitChanged();

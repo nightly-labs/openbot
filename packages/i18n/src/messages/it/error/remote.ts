@@ -240,6 +240,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "OpenBot non è riuscito a caricare il server. Riprova.",
   "error.remote.localServerNotStarted":
     "Il server su questo computer non si è avviato. Riprova. Se non si avvia, riavvia OpenBot su questo computer.",
+  "error.remote.localServerDatabaseDamaged":
+    "I dati di questo server sono danneggiati, quindi il server non può avviarsi. OpenBot non ha modificato né eliminato i dati. Gli altri server funzionano ancora. Scegli Aiuto > Segnala un problema per ricevere aiuto.",
   "error.remote.localServerAccountRemovalFailed":
     "Il server è eliminato sul suo computer, ma l’account lo elenca ancora. Eliminalo di nuovo per rimuoverlo dall’account.",
 } as const satisfies PartialTranslation<typeof source>;

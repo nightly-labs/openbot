@@ -225,6 +225,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "לא ניתן היה לטעון את השרת. יש לנסות שוב.",
   "error.remote.localServerNotStarted":
     "השרת במחשב הזה לא הופעל. יש לנסות שוב. אם הוא לא מופעל, יש להפעיל מחדש את OpenBot במחשב הזה.",
+  "error.remote.localServerDatabaseDamaged":
+    "הנתונים של השרת הזה פגומים, ולכן השרת לא יכול להתחיל. OpenBot לא שינה ולא מחק את הנתונים. השרתים האחרים שלך עדיין עובדים. בחר עזרה > דיווח על בעיה כדי לקבל עזרה.",
   "error.remote.localServerNotFound": "השרת הזה אינו במחשב הזה.",
   "error.remote.localServerAccountRemovalFailed":
     "השרת נמחק במחשב שלו, אבל החשבון עדיין מציג אותו. יש למחוק אותו שוב כדי להסיר אותו מהחשבון.",

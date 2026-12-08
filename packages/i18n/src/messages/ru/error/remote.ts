@@ -237,6 +237,8 @@ export const messages = {
   "error.remote.serverNotLoaded": "Не удалось загрузить сервер. Повторите попытку.",
   "error.remote.localServerNotStarted":
     "Сервер на этом компьютере не запустился. Повторите попытку. Если он не запустится, перезапустите OpenBot на этом компьютере.",
+  "error.remote.localServerDatabaseDamaged":
+    "Данные этого сервера повреждены, поэтому сервер не может запуститься. OpenBot не изменял и не удалял данные. Другие ваши серверы продолжают работать. Выберите Справка > Сообщить о проблеме, чтобы получить помощь.",
   "error.remote.localServerAccountRemovalFailed":
     "Сервер удалён на своём компьютере, но в аккаунте он ещё есть. Удалите его ещё раз, чтобы убрать из аккаунта.",
 } as const satisfies PartialTranslation<typeof source>;

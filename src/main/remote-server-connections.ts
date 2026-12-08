@@ -166,8 +166,8 @@ export class RemoteServerConnections {
     return suspended;
   }
 
-  reportUnreachable(serverId: string, reference?: string): void {
-    this.#apply(serverId, hostUnreachable(reference), null);
+  reportUnreachable(serverId: string, reference?: string, message?: string): void {
+    this.#apply(serverId, hostUnreachable(reference, message), null);
   }
 
   reportConnectFailure(serverId: string, failure: unknown): void {
