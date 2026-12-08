@@ -5568,9 +5568,9 @@ function deliveredSnapshot(
 
 function downloadNameHoldsSecret(names: readonly string[], secrets: readonly string[]): boolean {
   return secrets.some((secret) =>
-    [secret, secret.replace(UNSAFE_DOWNLOAD_NAME_CHARACTERS, "_")].some(
-      (form) => form !== "" && names.some((name) => name.includes(form)),
-    ),
+    [secret, encodeURIComponent(secret)]
+      .flatMap((form) => [form, form.replace(UNSAFE_DOWNLOAD_NAME_CHARACTERS, "_")])
+      .some((form) => form !== "" && names.some((name) => name.includes(form))),
   );
 }
 

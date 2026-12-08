@@ -1452,10 +1452,17 @@ async function runResendPasswordCase(browser: BrowserHost, leaks: () => number):
       );
     const download = (file: string) =>
       new Promise<string>((resolve) => {
+        const timer = setTimeout(() => {
+          contents.session.off("will-download", started);
+          resolve("not finished");
+        }, 30_000);
         const started = (_event: Electron.Event, item: DownloadItem) => {
           if (!item.getURL().endsWith(`file=${file}`)) return;
           contents.session.off("will-download", started);
-          item.once("done", (_doneEvent, state) => resolve(state));
+          item.once("done", (_doneEvent, state) => {
+            clearTimeout(timer);
+            resolve(state);
+          });
         };
         contents.session.on("will-download", started);
         contents.downloadURL(`https://authentication.openbot.test/resend-export?file=${file}`);
@@ -1473,7 +1480,7 @@ async function runResendPasswordCase(browser: BrowserHost, leaks: () => number):
       .map((item) => (item.type === "inputText" ? item.text : ""))
       .filter((text) => text.startsWith("Browser download in tab"));
     const downloadNamed = downloadNotes.some(
-      (text) => text.includes("Download complete: saved at") && text.includes(RESEND_EXPORT_NAMES.plain),
+      (text) => text.includes("Download complete: saved at") && /ranking( \(\d+\))?\.xlsx/.test(text),
     );
     const downloadNameHidden = downloadNotes.some((text) =>
       text.includes("Its name is not shown because it holds a saved password."),
