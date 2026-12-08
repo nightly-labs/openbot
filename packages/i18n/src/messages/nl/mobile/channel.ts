@@ -45,6 +45,8 @@ export const messages = {
   "mobile.channel.chat.waitPlace": "Wachten - {name} begint als er een plek vrij is. Nu bezig: {working}",
   "mobile.channel.chat.waitFolder": "Wachten - {holder} gebruikt de map {folder} vóór {name}",
   "mobile.channel.chat.waitBrowser": "Wachten - {holder} gebruikt de browser vóór {name}",
+  "mobile.channel.chat.waitLimit": "Wachten - {name} heeft zijn gebruikslimiet bereikt",
+  "mobile.channel.chat.waitLimitReset": "Wachten - {name} heeft zijn gebruikslimiet bereikt tot {reset}",
   "mobile.channel.records.loadFailed": "Kan de kanaalinstellingen niet laden.",
   "mobile.channel.records.gone": "Dit item is niet meer beschikbaar.",
   "mobile.channel.records.enabled": "Aan",
