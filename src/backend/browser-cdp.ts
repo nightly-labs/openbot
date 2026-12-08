@@ -3483,19 +3483,20 @@ export class BrowserCdpEngine {
           if (owner && owner.sessionId !== sessionId) continue;
           const shown = yield* Effect.gen(function* () {
             const executionContextId = yield* frameAutomationContextId(send, frameId, sessionId);
-            for (const secret of secrets) {
-              const scan = yield* send(
-                "Runtime.callFunctionOn",
-                {
-                  executionContextId,
-                  functionDeclaration: SECRET_SCAN_FUNCTION,
-                  arguments: [{ value: secret }, { value: false }],
-                  returnByValue: true,
-                },
-                sessionId,
-              );
-              if (recordValue(scan.exceptionDetails) || recordValue(scan.result)?.value !== false) return true;
-            }
+            for (const secret of secrets)
+              for (const functionDeclaration of [SECRET_SCAN_FUNCTION, RENDERED_SECRET_SCAN_FUNCTION]) {
+                const scan = yield* send(
+                  "Runtime.callFunctionOn",
+                  {
+                    executionContextId,
+                    functionDeclaration,
+                    arguments: [{ value: secret }, { value: false }],
+                    returnByValue: true,
+                  },
+                  sessionId,
+                );
+                if (recordValue(scan.exceptionDetails) || recordValue(scan.result)?.value !== false) return true;
+              }
             return false;
           }).pipe(skipGoneFrame(sessionId, false));
           if (shown) return true;
@@ -4530,6 +4531,11 @@ const SECRET_SCAN_FUNCTION = `function(secret, maskedPasswordValues) {
     return false;
   };
   return walk(document);
+}`;
+
+const RENDERED_SECRET_SCAN_FUNCTION = `function(secret) {
+  const text = document.documentElement ? document.documentElement.innerText : '';
+  return typeof text === 'string' && text.toLowerCase().includes(String(secret).toLowerCase());
 }`;
 
 function documentIdFunctionDeclaration(): string {

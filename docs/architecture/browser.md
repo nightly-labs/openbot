@@ -981,7 +981,8 @@ next step, and blocks evaluation and recording in the opener group until a main-
 which also clears history. While it keeps a password, screenshots and snapshot images are refused,
 and network and load diagnostics stop. A text, css or role-name target, or a text or address wait,
 runs only when the same scan, in the main document and every frame and with no exception for password
-inputs, finds no copy before and after it and the frames do not change. Otherwise a target is refused
+inputs, and a scan of the rendered text without case find no copy before and after it and the frames
+do not change. Otherwise a target is refused
 and a wait does not match, so a single-page app that removes its sign-in form stays usable.
 The user's live view and takeover stay. The tab refuses a navigation, redirect or popup whose address
 holds the password (as a whole address value when the password is shorter than 8 characters), adds a

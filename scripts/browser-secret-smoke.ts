@@ -1583,6 +1583,14 @@ async function runSinglePagePickerCase(browser: BrowserHost): Promise<void> {
       text: "Signed in",
       timeoutMs: 1_000,
     }));
+    await contents.executeJavaScript(
+      "document.querySelector('#picked').replaceChildren(...[...window.typed.toUpperCase()].map((letter) => Object.assign(document.createElement('span'), { textContent: letter }))); true",
+      true,
+    );
+    const splitTextClickRefused = !(await secretTabTool(browser, "click", {
+      tabId: tab.id,
+      target: { kind: "text", text: "Alpha Trading", exact: true },
+    }));
     const pickedAfterShown = await contents.executeJavaScript("document.querySelector('#picked').textContent", true);
     const report = {
       status:
@@ -1591,6 +1599,7 @@ async function runSinglePagePickerCase(browser: BrowserHost): Promise<void> {
         textWait &&
         shownTextClickRefused &&
         shownWaitRefused &&
+        splitTextClickRefused &&
         !String(pickedAfterShown).includes("Alpha")
           ? "passed"
           : "issues_found",
@@ -1599,6 +1608,7 @@ async function runSinglePagePickerCase(browser: BrowserHost): Promise<void> {
       textWait,
       shownTextClickRefused,
       shownWaitRefused,
+      splitTextClickRefused,
     };
     await mkdir(".openbot-build", { recursive: true });
     await writeFile(".openbot-build/browser-secret-single-page-picker.json", JSON.stringify(report, null, 2));
