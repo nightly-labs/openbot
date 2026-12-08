@@ -1,6 +1,6 @@
 import type { AgentApproval, CreditsHold, CreditsHoldAction } from "@openbot/contracts/ipc";
 import { classifyFailure } from "@openbot/telemetry";
-import { Button, LabelTooltip, LabelTooltipTrigger, toast } from "@openbot/ui";
+import { ArrowLeftRight, Button, LabelTooltip, LabelTooltipTrigger, toast } from "@openbot/ui";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import { CreditAmount } from "@openbot/ui/features/credits/CreditIcon";
 import { useText } from "@openbot/ui/text";
@@ -20,10 +20,15 @@ export interface CreditsHoldControls {
   agent: (agentId: string) => CreditsHoldAgent | undefined;
   balance: () => number | null | undefined;
   buy: () => void;
-  movable: (cost: number, balance: number | null) => number | null;
+  movable: (cost: number, balance: number | null) => CreditsHoldMove | null;
   move: (credits: number) => Promise<void>;
   respond: (approval: AgentApproval, action: CreditsHoldAction) => Promise<CreditsHold | null>;
   unmute: () => Promise<void>;
+}
+
+export interface CreditsHoldMove {
+  credits: number;
+  own: number;
 }
 
 type Phase = "held" | "thanks" | "answering";
@@ -57,9 +62,30 @@ function CostLine(props: { hold: CreditsHold }) {
   return <WithAmounts text={text()} cost={props.hold.cost} balance={props.hold.balance ?? 0} />;
 }
 
-function MoveLabel(props: { credits: number }) {
+function MoveOffer(props: { offer: CreditsHoldMove; disabled: boolean; onMove: () => void }) {
   const { t } = useText();
-  return <WithAmounts text={t("prompt.creditsHold.move", { amount: COST_MARK })} cost={props.credits} balance={0} />;
+  return (
+    <span class="credits-hold-offer">
+      <span>
+        <WithAmounts text={t("prompt.creditsHold.own", { amount: COST_MARK })} cost={props.offer.own} balance={0} />
+      </span>
+      <Button
+        variant="secondary"
+        size="xs"
+        type="button"
+        class="credits-hold-move"
+        disabled={props.disabled}
+        onClick={() => props.onMove()}
+      >
+        <ArrowLeftRight aria-hidden="true" />
+        <WithAmounts
+          text={t("prompt.creditsHold.move", { amount: COST_MARK })}
+          cost={props.offer.credits}
+          balance={0}
+        />
+      </Button>
+    </span>
+  );
 }
 
 export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsHold; controls: CreditsHoldControls }) {
@@ -169,7 +195,21 @@ export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsH
   const subtitle = (): JSX.Element => {
     const current = hold();
     if (phase() === "thanks") return t("prompt.creditsHold.ready");
-    if (current.reason === "balance") return <CostLine hold={current} />;
+    if (current.reason === "balance")
+      return (
+        <>
+          <CostLine hold={current} />
+          <Show when={movable()}>
+            {(offer) => (
+              <MoveOffer
+                offer={offer()}
+                disabled={moving() || phase() !== "held"}
+                onMove={() => void move(offer().credits)}
+              />
+            )}
+          </Show>
+        </>
+      );
     return current.canEnable ? t("prompt.creditsHold.agentsOffAdmin") : t("prompt.creditsHold.agentsOffMember");
   };
 
@@ -218,19 +258,6 @@ export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsH
           </Button>
           <Show when={hold().reason === "balance"}>
             <CreditsBuyButton size="sm" label={t("app.rail.creditsBuy")} onBuy={() => props.controls.buy()} />
-          </Show>
-          <Show when={movable()}>
-            {(credits) => (
-              <Button
-                size="sm"
-                type="button"
-                class="credits-hold-move"
-                disabled={moving() || phase() !== "held"}
-                onClick={() => void move(credits())}
-              >
-                <MoveLabel credits={credits()} />
-              </Button>
-            )}
           </Show>
           <Show when={hold().reason === "agentsOff" && hold().canEnable}>
             <Button size="sm" type="button" disabled={phase() !== "held"} onClick={() => thankThen("enable")}>

@@ -25,11 +25,12 @@ export function creditsHoldControls(source: CreditsHoldSource): CreditsHoldContr
     buy: () => source.credits().onOpen(source.walletId()),
     movable: (cost, held) => {
       const state = source.credits().state;
-      const wallet = state?.available ? creditsServer(state, source.walletId()) : null;
+      if (!state?.available) return null;
+      const wallet = creditsServer(state, source.walletId());
       if (wallet?.role !== "owner") return null;
       const missing = creditCharge(cost - Math.min(held ?? wallet.balance, wallet.balance));
       if (missing <= 0 || creditTenths(movablePersonalCredits(state)) < creditTenths(missing)) return null;
-      return missing;
+      return { credits: missing, own: state.balance };
     },
     move: async (credits) => {
       const menu = source.credits();

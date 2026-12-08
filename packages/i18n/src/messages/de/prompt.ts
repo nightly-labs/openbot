@@ -117,7 +117,8 @@ export const messages = {
     "Agenten auf diesem Server können keine Credits verwenden. Bitte einen Eigentümer oder Admin des Servers, es einzuschalten.",
   "prompt.creditsHold.dontAsk": "Nicht mehr fragen",
   "prompt.creditsHold.skip": "Überspringen",
-  "prompt.creditsHold.move": "{amount} von meinen Credits verschieben",
+  "prompt.creditsHold.move": "{amount} hierher verschieben",
+  "prompt.creditsHold.own": "Deine eigenen Credits: {amount}",
   "prompt.creditsHold.turnOn": "Einschalten",
   "prompt.creditsHold.dontAskServer": "Agenten auf diesem Server fragen keine Mitglieder mehr nach Credits.",
   "prompt.creditsHold.dontAskMember":

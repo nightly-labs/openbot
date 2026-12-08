@@ -1,6 +1,7 @@
 import type { AgentApproval, CreditsHold, CreditsHoldAction } from "@openbot/contracts/ipc";
 import { Toaster } from "@openbot/ui";
 import { ApprovalCard } from "@openbot/ui/features/conversation/ConversationPrompts";
+import type { CreditsHoldMove } from "@openbot/ui/features/conversation/CreditsHoldCard";
 import type { MediaApprovalControls } from "@openbot/ui/features/conversation/MediaApprovalCard";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -30,7 +31,7 @@ const BALANCE: CreditsHold = {
   canEnable: true,
 };
 
-function controls(hold: CreditsHold, movable: number | null = null): MediaApprovalControls {
+function controls(hold: CreditsHold, movable: CreditsHoldMove | null = null): MediaApprovalControls {
   return {
     read: fn(async () => ({ media: null, hold })),
     allow: fn(async () => false),
@@ -70,7 +71,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Balance: Story = {};
 export const MoveFromPersonal: Story = {
-  args: { media: controls(BALANCE, 4.7) },
+  args: { media: controls(BALANCE, { credits: 4.7, own: 145.7 }) },
 };
 export const ManyImages: Story = {
   args: { media: controls({ ...BALANCE, images: 3, cost: 21.3 }) },
