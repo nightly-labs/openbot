@@ -63,7 +63,6 @@ export class AccountDeletionError extends Schema.TaggedError<AccountDeletionErro
 export interface AccountDeletionRemote {
   ownedHosts(userId: string): Effect.Effect<readonly string[], unknown>;
   memberships(userId: string): Effect.Effect<readonly { hostId: string; membershipId: string }[], unknown>;
-  revokeInvites(userId: string, hostIds: readonly string[]): Effect.Effect<void, unknown>;
   removeOwnedHost(userId: string, hostId: string): Effect.Effect<void, unknown>;
   leave(userId: string, membership: { hostId: string; membershipId: string }): Effect.Effect<void, unknown>;
   endUserSessions(userId: string): Effect.Effect<void, unknown>;
@@ -217,10 +216,6 @@ export class AccountDeletion {
     }
     const remote = options.remote();
     const memberships = yield* remote.memberships(userId);
-    yield* remote.revokeInvites(
-      userId,
-      memberships.map(({ hostId }) => hostId),
-    );
     for (const hostId of yield* remote.ownedHosts(userId)) yield* remote.removeOwnedHost(userId, hostId);
     for (const membership of memberships) yield* remote.leave(userId, membership);
     yield* remote.endUserSessions(userId);

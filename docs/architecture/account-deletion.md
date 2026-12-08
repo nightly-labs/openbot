@@ -36,16 +36,16 @@ The 5 minute cron runs `tickAccountDeletion`. It takes at most 20 due accounts
 same account. Each lease adds 1 to `users.deletion_attempts`. When a blocker appeared after
 scheduling, it cancels the deletion. Otherwise it:
 
-1. Revokes the open invites that the user made on servers where they are a member.
-2. Removes each server that the user owns, as Remove server in the app does: the `remote_hosts` row
+1. Removes each server that the user owns, as Remove server in the app does: the `remote_hosts` row
    stays with its name, and loses its members, invites, chat routes and machine token. Then it leaves
-   each other server.
-3. Ends the user's Signal sessions.
-4. Closes the account (`D1AuthRepository.closeAccount`): revokes sign-in, watch and mobile connect
+   each other server (`changeMembership` with `revoke`), which also revokes the open invites that the
+   user made there.
+2. Ends the user's Signal sessions.
+3. Closes the account (`D1AuthRepository.closeAccount`): revokes sign-in, watch and mobile connect
    sessions, deletes company sign-in identities and activity days, stops the pending billing
    analytics events and clears their profile reference (as the `users` delete triggers do), and makes
    the `users` row a tombstone.
-5. Deletes the avatar from R2.
+4. Deletes the avatar from R2.
 
 When a step fails, the job logs the attempt and the error code, and moves
 `deletion_scheduled_at` later with exponential backoff and jitter (10 minutes doubled for each

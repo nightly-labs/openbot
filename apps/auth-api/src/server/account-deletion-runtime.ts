@@ -13,11 +13,7 @@ function remoteCall<A>(operation: () => Promise<A>): Effect.Effect<A, AccountDel
   });
 }
 
-function accountDeletionRemote(
-  database: D1Database,
-  remote: DeletionControlPlane,
-  now: () => number,
-): AccountDeletionRemote {
+function accountDeletionRemote(database: D1Database, remote: DeletionControlPlane): AccountDeletionRemote {
   const memberRows = (userId: string) =>
     remoteCall(() =>
       database
@@ -38,21 +34,6 @@ function accountDeletionRemote(
             .map((row) => ({ hostId: row.host_id, membershipId: row.membership_id })),
         ),
       ),
-    revokeInvites: (userId, hostIds) =>
-      hostIds.length === 0
-        ? Effect.void
-        : remoteCall(() =>
-            database.batch(
-              hostIds.map((hostId) =>
-                database
-                  .prepare(
-                    `UPDATE remote_invites SET revoked_at = ?
-                     WHERE host_id = ? AND created_by_user_id = ? AND used_at IS NULL AND revoked_at IS NULL`,
-                  )
-                  .bind(now(), hostId, userId),
-              ),
-            ),
-          ).pipe(Effect.asVoid),
     removeOwnedHost: (userId, hostId) => remote.removeOwnedHost(userId, hostId),
     leave: (userId, membership) => remote.changeMembership(userId, { ...membership, revoke: true }),
     endUserSessions: (userId) => remote.endUserSessions(userId),
@@ -67,12 +48,11 @@ export function createAccountDeletion(input: {
   profileChanged: (userId: string) => Effect.Effect<void, unknown>;
   flushSessionRevocations: () => Effect.Effect<void, unknown>;
 }): AccountDeletion {
-  const now = Date.now;
   const avatars = input.avatars;
   return new AccountDeletion({
     database: input.database,
-    now,
-    remote: () => accountDeletionRemote(input.database, input.remote(), now),
+    now: Date.now,
+    remote: () => accountDeletionRemote(input.database, input.remote()),
     closeAccount: (userId, at) => input.repository.closeAccount(userId, at),
     removeAvatar: (userId, avatarUrl) => (avatars ? deleteStoredAvatar(avatars, userId, avatarUrl) : Effect.void),
     profileChanged: input.profileChanged,

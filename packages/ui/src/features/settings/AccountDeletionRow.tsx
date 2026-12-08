@@ -121,6 +121,10 @@ export function AccountDeletionRow(props: { calls: AccountDeletionCalls; onOpenB
       const next = await props.calls.cancel();
       revision += 1;
       setStatus(next);
+      if (next.scheduledAt !== null) {
+        setActionError(t("settings.profile.deletion.cancelFailed"));
+        return;
+      }
       toast(t("settings.profile.deletion.cancelled"));
     } catch (cause) {
       setActionError(errorMessage(cause, t("settings.profile.deletion.cancelFailed")));
