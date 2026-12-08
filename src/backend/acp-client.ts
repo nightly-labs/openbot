@@ -2988,7 +2988,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         sent = yield* send();
       if (
         Result.isFailure(sent) &&
-        this.#flavor.staleSession?.(sent.failure.cause) &&
+        this.#flavor.staleSession?.(sent.failure.cause, thread.id) &&
         this.#closesSessions &&
         this.#supportsSessionResume &&
         thread.activeTurn === turn &&
@@ -3039,6 +3039,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         }
         const running: string = response.stopReason === "end_turn" && !staleWake ? this.#backgroundCommands(turn) : "";
         if (!running || thread.wakesAfterCommands) break;
+        if (turn.textToolCallAt === null) this.#completeMessage(thread, turn, "final_answer");
         turn.ownReply = "none";
         turn.awaitingCommands = true;
         const wake = yield* this.#awaitSessionChange(thread, turn);
@@ -3478,7 +3479,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     params: unknown,
     send: () => Effect.Effect<Result.Result<PromptResponse, ProviderClientOperationError>>,
   ): Effect.fn.Return<Result.Result<PromptResponse, ProviderClientOperationError>> {
-    logger.warn("An ACP agent refused a prompt because its session changed on disk. OpenBot opens it again.", {
+    logger.warn("An ACP agent refused a prompt for a stale session. OpenBot opens it again.", {
       provider: this.provider,
     });
     yield* providerCall(() => this.#sessionConnection(thread).closeSession({ sessionId: thread.id })).pipe(
@@ -3492,10 +3493,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       return Result.succeed({ stopReason: "cancelled" } satisfies PromptResponse);
     if (Result.isSuccess(reopened)) {
       const sent = yield* send();
-      if (Result.isSuccess(sent) || !this.#flavor.staleSession?.(sent.failure.cause)) return sent;
+      if (Result.isSuccess(sent) || !this.#flavor.staleSession?.(sent.failure.cause, thread.id)) return sent;
     } else {
       thread.needsResume = true;
-      logger.warn("OpenBot could not open again a session that changed on disk.", {
+      logger.warn("OpenBot could not open again a stale session.", {
         provider: this.provider,
         reason: this.#redact(failureText(reopened.failure.cause)),
       });

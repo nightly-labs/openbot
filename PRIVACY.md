@@ -116,7 +116,7 @@ in those 5 minutes, by HTTP status, and the average time it waited for a host. I
 address, session, route, or message content.
 
 The account service also records a return from Checkout without payment and later payment
-recovery. Verified paid invoices produce a revenue event in USD, with the original amount,
+recovery. Verified paid invoices for servers, licenses and OpenBot credits produce a revenue event in USD, with the original amount,
 currency, and dated exchange rate. Refunds and disputes produce an event with the same USD amount,
 currency, and dated exchange rate. Daily totals contain recurring revenue, overdue recurring
 revenue, paid accounts, paid servers, scheduled cancellations, and license recurring revenue,
@@ -177,6 +177,28 @@ history. The server does not store the location or the typed place in the SQLite
 keeps only that the location was shared or not. The agent's reply, which can name the place, is stored
 like any other message. The phone does not store the location, follow it in the background, or send it
 to the account service or analytics.
+When a request needs the user's Apple Health data, an agent can ask to read it or to save entries in
+it with a card in the chat. Nothing is read or saved until a person answers the card, on the iPhone
+app. An agent cannot ask in a channel or an external chat. The card shows the requested types and
+dates, or each entry with its value and time, and the server stores this request with the card.
+**Share once** asks iOS for read access to the requested types only (the Apple Health permission
+sheet), reads them on the phone, and sends the server the result: a sum, or the average, minimum and
+maximum, for each day, week or month; the latest value of a body or heart measure with its time; the
+minutes asleep, in bed, awake and in each sleep stage for each night; and up to 30 workouts with their
+type, start time, minutes, energy and distance. It sends no single sample, no source, device or
+metadata, and no clinical record. **Save once** asks iOS for write access to the entry types and saves
+the entries in Apple Health on that phone; the server gets only whether each entry was saved. **Always
+allow** does the same and saves on that phone that the agent may read, or save, without a tap while
+the app is in use and the chat is open, when this person's own message started the request, until the
+person taps **Ask every time**. Automatic answers never open the Apple Health permission sheet.
+Sign-out, session expiry and server removal delete these choices. The server gives the answer to the
+agent's provider as the result of the agent's request, so the provider gets the health values and can
+keep them in its session history. The server does not store the read values or a typed answer in the
+SQLite database: the card keeps only that the data was shared or saved. The agent's reply, which can
+name the values, is stored like any other message. The phone does not keep a copy of the values, read
+Apple Health in the background, or send health data to the account service or analytics. OpenBot can
+only read the types that the person allowed in the Apple Health permission sheet, and iOS does not
+tell OpenBot which read types the person turned off.
 A page in the OpenBot browser can ask for the location. The browser asks the person first, and a page
 gets nothing until the person selects **Allow**. On the computer that runs the browser, Allow lets the
 page read the location of that computer. On a joined server, Allow reads the location of the member's
@@ -2056,6 +2078,36 @@ Account usage shown in OpenBot is requested through the local Codex App Server. 
 that usage to its maintainer.
 
 ## WhatsApp connections
+
+WhatsApp connects in one of two ways. The default is a WhatsApp agent with an API key. The legacy way
+links a number as a device.
+
+### WhatsApp agent (API key)
+
+The user makes an agent in WhatsApp → Settings → Agents, copies its API key into OpenBot, and selects
+the OpenBot agent that answers. The computer that runs the agents calls the WhatsApp Agent Platform
+(`https://api.whatsapp.com/agent/v1`) of Meta directly. No OpenBot service takes part. Only the person
+who made the WhatsApp agent can write to it.
+
+- **Not end-to-end encrypted.** WhatsApp says that the messages of an agent chat are not end-to-end
+  encrypted. Meta's servers can read them.
+- **Stored on the host.** The API key, the read position of the message list and the WhatsApp ID of
+  the owner, in the encrypted credential store, as "Data stored on the OpenBot computer" says. The
+  database holds which OpenBot agent answers and one row per conversation, as for other chats. The
+  messages are kept as a conversation of that agent, and files that the owner sends are kept with the
+  agent's attachments. The last 200 messages of the chat and the owner's name are kept in memory until
+  OpenBot quits. Disconnect deletes the key and keeps the conversations and the agent.
+- **Read from WhatsApp.** OpenBot asks WhatsApp for new messages of the agent chat with a long poll. On
+  the first connect it starts at the newest message, so it does not answer older messages. It answers
+  messages up to one day old. Files are downloaded with the key, up to 16 MB each.
+- **Sent to WhatsApp.** The agent's answers and the files it attaches, read marks with a typing
+  indicator, and approval requests with the command, folder and reason the provider gave, redacted.
+  Any agent can post redacted text and files to the owner's agent chat.
+- **Managed from another computer.** An owner or admin of a joined server can connect and disconnect
+  the host's WhatsApp agents from their own computer or the browser client. The client sends the key
+  to the host once, over the encrypted connection of the server. The host never sends the key back.
+
+### Linked device (legacy)
 
 A WhatsApp number links as a device of the computer that runs the agents, as WhatsApp Web does. The
 computer connects directly to WhatsApp's servers. No OpenBot service takes part: the account service

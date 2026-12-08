@@ -13,6 +13,7 @@ import type { ClaudeCliInfo } from "../src/backend/cli";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const HELD = process.argv.find((arg) => arg.startsWith("--held="))?.slice("--held=".length) ?? null;
 const HELD_TAKEOVER = HELD === "takeover";
@@ -28,12 +29,21 @@ const projectsDir = join(claudeConfig, "projects", "stand-in");
 const holdMarker = join(root, "holding");
 const priorityLog = join(root, "priorities.jsonl");
 const hostResultLog = join(root, "host-results.jsonl");
+const backgroundLog = join(root, "background-moves.jsonl");
 const claudeExecutable = join(root, "claude");
 const CLAUDE_MODEL = defaultProviderModel("claude");
 const WORKING_TEXT = "Starting the long command.";
 const STEERED_ANSWER = "Answer of the steered message.";
 const STEERED_MESSAGE = "Steered message.";
 const HELD_TOOL_ID = "toolu_held_command";
+const HELD_TOOL_USE = WAITS_FOR_PERSON
+  ? { type: "tool_use", id: HELD_TOOL_ID, name: "Bash", input: { command: "sleep 600" } }
+  : {
+      type: "tool_use",
+      id: HELD_TOOL_ID,
+      name: "Agent",
+      input: { description: "Long research", prompt: "Research the topic.", subagent_type: "general-purpose" },
+    };
 const heldToolEvents: Array<{ method: string; turnId: string | null; status: string | null }> = [];
 const KEY_CARD_TITLE = "Key for the steer check";
 const HELD_HOST_TOOL = HELD_TAKEOVER ? "tool_call" : HELD_API_KEY ? "request_api_key" : "list_agents";
@@ -115,6 +125,7 @@ const finish = (message, text) => {
 };
 let held = null;
 let waiting = null;
+let backgrounded = null;
 const finishHeld = () => {
   const done = held;
   const next = waiting;
@@ -128,12 +139,13 @@ const finishHeld = () => {
 };
 const turn = (message) => {
   fs.appendFileSync(${JSON.stringify(priorityLog)}, JSON.stringify({ uuid: message.uuid, priority: message.priority ?? null }) + "\\n");
-  if (held && message.priority === "now") {
-    const stopped = held;
-    held = null;
-    result(stopped, { subtype: "error_during_execution", is_error: true, errors: [], terminal_reason: "aborted_tools" });
+  if (backgrounded) {
+    const started = backgrounded;
+    backgrounded = null;
     begin(message, ${JSON.stringify(STEERED_ANSWER)});
-    finish(message, ${JSON.stringify(STEERED_ANSWER)});
+    assistant(message, [{ type: "text", text: ${JSON.stringify(STEERED_ANSWER)} }], "end_turn");
+    result(message, { subtype: "success", is_error: false, result: ${JSON.stringify(STEERED_ANSWER)},
+      terminal_reason: "completed", user_message_uuids: [started.uuid, message.uuid] });
     return;
   }
   if (held) {
@@ -142,10 +154,10 @@ const turn = (message) => {
   }
   if (JSON.stringify(message.message).includes("steer-now")) {
     begin(message, ${JSON.stringify(WORKING_TEXT)});
-    assistant(message, [{ type: "text", text: ${JSON.stringify(WORKING_TEXT)} },
-      { type: "tool_use", id: ${JSON.stringify(HELD_TOOL_ID)}, name: "Bash", input: { command: "sleep 600" } }], "tool_use");
-    write({ type: "control_request", request_id: "req_held_host_tool", request: { subtype: "mcp_message", server_name: "openbot",
-      message: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: ${JSON.stringify(HELD_HOST_TOOL)}, arguments: ${JSON.stringify(HELD_HOST_ARGUMENTS)} } } } });
+    assistant(message, [{ type: "text", text: ${JSON.stringify(WORKING_TEXT)} }, ${JSON.stringify(HELD_TOOL_USE)}], "tool_use");
+    if (${JSON.stringify(WAITS_FOR_PERSON)})
+      write({ type: "control_request", request_id: "req_held_host_tool", request: { subtype: "mcp_message", server_name: "openbot",
+        message: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: ${JSON.stringify(HELD_HOST_TOOL)}, arguments: ${JSON.stringify(HELD_HOST_ARGUMENTS)} } } } });
     held = message;
     fs.writeFileSync(${JSON.stringify(holdMarker)}, message.uuid);
     return;
@@ -164,7 +176,21 @@ process.stdin.on("data", (chunk) => {
     newline = buffer.indexOf("\\n");
     if (!line) continue;
     const message = JSON.parse(line);
-    if (message.type === "control_request")
+    if (message.type === "control_request" && message.request?.subtype === "background_tasks") {
+      fs.appendFileSync(${JSON.stringify(backgroundLog)}, JSON.stringify(message.request.tool_use_id ?? null) + "\\n");
+      const moves = Boolean(held) && message.request.tool_use_id === ${JSON.stringify(HELD_TOOL_ID)};
+      write({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: { backgrounded: moves } } });
+      if (moves) {
+        const uuid = randomUUID();
+        const content = [{ type: "tool_result", tool_use_id: ${JSON.stringify(HELD_TOOL_ID)}, content: "Running in the background." }];
+        save({ type: "user", uuid, message: { role: "user", content } });
+        write(frame({ type: "user", uuid, message: { role: "user", content },
+          tool_use_result: { isAsync: true, status: "async_launched", agentId: "agent-held", description: "Long research" } }));
+        backgrounded = held;
+        held = null;
+      }
+    }
+    else if (message.type === "control_request")
       write({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: {} } });
     else if (message.type === "control_response" && message.response?.request_id === "req_held_host_tool" && held) {
       fs.appendFileSync(${JSON.stringify(hostResultLog)}, JSON.stringify(message.response) + "\\n");
@@ -275,6 +301,7 @@ interface TurnRow {
 const report: {
   steerDeliveryId?: string;
   priorities?: Array<{ uuid: string; priority: string | null }>;
+  backgroundMoves?: Array<string | null>;
   turns?: TurnRow[];
   deliveries?: Array<{ id: string; status: string }>;
   shown?: string[];
@@ -382,7 +409,7 @@ try {
   const threadId = service.store.list().find((item) => item.id === agent.id)?.threadId;
   assert.ok(threadId, "The agent has a chat thread.");
   await waitFor("the held tool call to start", () => heldToolEvents.length > 0);
-  await waitFor("the held host tool call to start", () => heldHostToolCalls.length > 0);
+  if (WAITS_FOR_PERSON) await waitFor("the held host tool call to start", () => heldHostToolCalls.length > 0);
   if (HELD_API_KEY) await waitFor("the key card", () => service.keyCard(agent.id, threadId)?.status === "pending");
   const receipt = await runCauseEffect(service.agents.sendMessage({ agentId: agent.id, text: STEERED_MESSAGE }));
   const steerDeliveryId = receipt.deliveries[0]?.id;
@@ -400,25 +427,31 @@ try {
     "the steered answer",
     () => service.shown(agent.id, threadId).includes(STEERED_ANSWER) && service.idle(agent.id),
   );
-  report.priorities = readFileSync(priorityLog, "utf8")
-    .trim()
-    .split("\n")
-    .map((line) => JSON.parse(line));
+  report.priorities = completeLines(readFileSync(priorityLog, "utf8")).map((line) => JSON.parse(line));
   report.turns = service.turns(threadId);
   report.deliveries = service.deliveries(agent.id);
   report.shown = service.shown(agent.id, threadId);
   report.heldToolEvents = heldToolEvents;
-  report.heldHostToolCallAborted = heldHostToolCalls.every((call) => call.signal.aborted);
+  report.heldHostToolCallAborted = heldHostToolCalls.some((call) => call.signal.aborted);
+  report.backgroundMoves = existsSync(backgroundLog)
+    ? readFileSync(backgroundLog, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line))
+    : [];
   assert.equal(report.priorities.length, 2, "Claude gets the first message and the steer.");
   assert.equal(report.priorities[0]?.priority, null, "The first message has no priority.");
-  assert.equal(
-    report.priorities[1]?.priority,
-    WAITS_FOR_PERSON ? null : "now",
-    WAITS_FOR_PERSON ? "The steer waits for the card." : "The steer stops the running tool call.",
+  assert.equal(report.priorities[1]?.priority, null, "The steer does not stop the running tool calls.");
+  assert.deepEqual(
+    report.backgroundMoves,
+    WAITS_FOR_PERSON ? [] : [HELD_TOOL_ID],
+    WAITS_FOR_PERSON
+      ? "The steer waits for the card and moves nothing."
+      : "The steer moves the running subagent to the background.",
   );
   assert.ok(
     report.turns.every((turn) => turn.status === "completed"),
-    "No OpenBot turn ends as interrupted when Claude stops its tools for a steer.",
+    "No OpenBot turn ends as interrupted for a steer.",
   );
   assert.ok(
     report.deliveries.every((delivery) => delivery.status === "completed"),
@@ -432,21 +465,15 @@ try {
   assert.deepEqual(
     report.heldToolEvents.map((event) => event.method),
     ["item/started", "item/completed"],
-    "The stopped tool call starts and then ends.",
+    "The running tool call starts and then ends.",
   );
   assert.equal(
     report.heldToolEvents[1]?.turnId,
     report.heldToolEvents[0]?.turnId,
-    "The stopped tool call ends in the turn that started it.",
+    "The running tool call ends in the turn that started it.",
   );
-  assert.equal(heldHostToolCalls.length, 1, "The stand-in makes one host tool call.");
-  assert.equal(
-    report.heldHostToolCallAborted,
-    !WAITS_FOR_PERSON,
-    WAITS_FOR_PERSON
-      ? "Claude does not stop the tool call of the card."
-      : "The host stops the tool call that Claude dropped, so its approval card goes away.",
-  );
+  assert.equal(heldHostToolCalls.length, WAITS_FOR_PERSON ? 1 : 0, "Only a card check makes a host tool call.");
+  assert.equal(report.heldHostToolCallAborted, false, "The steer does not stop a host tool call.");
   if (HELD_API_KEY) {
     report.keyCardStatus = service.keyCard(agent.id, threadId)?.status ?? null;
     report.hostResults = existsSync(hostResultLog) ? readFileSync(hostResultLog, "utf8").trim().split("\n") : [];

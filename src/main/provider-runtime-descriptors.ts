@@ -652,19 +652,19 @@ const PROVIDER_RUNTIME_DESCRIPTORS: Record<ManagedRuntimeId, ProviderRuntimeDesc
       lock: AgentRuntimeLock,
     ): Effect.fn.Return<void, ProviderRuntimeFailure> {
       const artifact = lock.cline.artifacts[spec.target];
-      const [executable, bootstrap, license] = yield* Effect.all(
+      const [executable, notices, license] = yield* Effect.all(
         [
           sha256File(join(root, "bin", spec.executableName)).pipe(
             Effect.mapError(({ cause }) => new ProviderRuntimeFailure({ cause })),
           ),
-          sha256File(join(root, "extensions", "plugin-sandbox-bootstrap.js")).pipe(
+          sha256File(join(root, "THIRD_PARTY_NOTICES.txt")).pipe(
             Effect.mapError(({ cause }) => new ProviderRuntimeFailure({ cause })),
           ),
           sha256File(join(root, "LICENSE")).pipe(Effect.mapError(({ cause }) => new ProviderRuntimeFailure({ cause }))),
         ],
         { concurrency: "unbounded" },
       );
-      if (executable !== artifact.binarySha256 || bootstrap !== artifact.bootstrapSha256) {
+      if (executable !== artifact.binarySha256 || notices !== artifact.noticesSha256) {
         return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.clineChecksum")) });
       }
       if (license !== lock.cline.licenseSha256)

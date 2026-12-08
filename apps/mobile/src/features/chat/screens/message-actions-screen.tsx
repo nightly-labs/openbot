@@ -20,8 +20,9 @@ import TextCursor from "lucide-react-native/icons/text-cursor";
 import Trash2 from "lucide-react-native/icons/trash";
 import Volume2 from "lucide-react-native/icons/volume-2";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useCSSVariable } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { canReadAloud, toggleReadAloud, useReadingAloud } from "@/features/voice/model/message-reading";
 import { canChangeReplySpeed } from "@/features/voice/model/reply-voice";
@@ -83,7 +84,9 @@ export function MessageActionsScreen() {
   const speedLabel = t("mobile.chat.message.readAloudSpeed", { speed: format.number(speed) });
   const changeSpeed = () => {
     void haptics.selection();
-    void saveVoiceSettings({ speed: nextSpeechSpeed(speed) }).catch(() => Alert.alert(t("mobile.settings.saveFailed")));
+    void saveVoiceSettings({ speed: nextSpeechSpeed(speed) }).catch((error: unknown) =>
+      showFailureAlert(error, "voice", t("mobile.settings.saveFailed")),
+    );
   };
   const sendToChannel = request.sendToChannel?.channels.length ? request.sendToChannel : undefined;
   const afterSheet = (action: () => void) => {

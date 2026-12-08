@@ -12,6 +12,8 @@ export const messages = {
   "mobile.workspace.status.attempt": "第 {attempt}/{limit} 次尝试",
   "mobile.workspace.status.attemptPrefix": "尝试 ",
   "mobile.workspace.status.retryIn": "{seconds} 秒后重试",
+  "mobile.workspace.status.savedCopy": "已保存的副本",
+  "mobile.workspace.status.tryNow": "立即重试",
   "mobile.workspace.section.agents": "助手",
   "mobile.workspace.error.directoryUnavailable": "服务器目录不可用。",
   "mobile.workspace.error.sectionsLoadFailed": "无法加载文件夹，请重试。",

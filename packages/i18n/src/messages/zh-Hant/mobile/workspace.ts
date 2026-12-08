@@ -13,6 +13,8 @@ export const messages = {
   "mobile.workspace.status.attempt": "第 {attempt}/{limit} 次嘗試",
   "mobile.workspace.status.attemptPrefix": "嘗試 ",
   "mobile.workspace.status.retryIn": "{seconds} 秒後重試",
+  "mobile.workspace.status.savedCopy": "已儲存的副本",
+  "mobile.workspace.status.tryNow": "立即重試",
   "mobile.workspace.section.agents": "助手",
   "mobile.workspace.error.directoryUnavailable": "伺服器目錄不可用。",
   "mobile.workspace.error.sectionsLoadFailed": "無法載入資料夾，請重試。",

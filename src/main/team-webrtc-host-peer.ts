@@ -28,6 +28,7 @@ import {
   CHANNEL_SEEN_SUBTASKS_CAPABILITY,
   CHANNEL_TASK_WAITS_CAPABILITY,
   CHANNEL_TASK_WAITS_V2_CAPABILITY,
+  CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY,
   encodeTeamCapabilitiesV10,
   expandTeamCapabilitiesV10,
   isAgentProfileRoute,
@@ -81,6 +82,11 @@ import {
   TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY,
   withUiBlockAutoAnswers,
 } from "@openbot/contracts/team-protocol/ui-block-auto-answer-v1";
+import {
+  addUiBlockHealthRequests,
+  TEAM_UI_BLOCK_HEALTH_CAPABILITY,
+  withUiBlockHealthRequests,
+} from "@openbot/contracts/team-protocol/ui-block-health-v1";
 import {
   addUiBlockLocationRequests,
   TEAM_UI_BLOCK_LOCATION_CAPABILITY,
@@ -145,6 +151,7 @@ import {
   TEAM_PROTOCOL_V10,
   TEAM_PROTOCOL_V10_ABSENT_LIMIT,
 } from "@openbot/contracts/team-protocol/v10";
+import { FILE_REQUEST_ID_CAPABILITY } from "@openbot/contracts/team-protocol/webrtc-framing";
 import { WORKFLOW_SPOT_CONTROL } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -918,7 +925,10 @@ export class TeamWebRtcHostPeer {
               mimeType: contentType || "application/octet-stream",
               body: response.body ?? [],
               expectedSize: declaredContentLength(response.headers.get("content-length")),
-              requestId,
+              requestId:
+                protocol >= TEAM_PROTOCOL_V10 && peerCapabilities.has(FILE_REQUEST_ID_CAPABILITY)
+                  ? requestId
+                  : undefined,
             });
             return {
               status: response.status,
@@ -1010,6 +1020,7 @@ export class TeamWebRtcHostPeer {
           optionalTeamEvent(event, {
             agentTaskUiBlocks: this.#peerCapabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
             promptMultiSelect: this.#peerCapabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
+            deltaItemType: this.#peerCapabilities.has(CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY),
           });
         frame = encodeTeamProtocolV2Frame(
           channel
@@ -1046,6 +1057,7 @@ export class TeamWebRtcHostPeer {
                 queueWelcome: this.#peerCapabilities.has(QUEUE_WELCOME_CAPABILITY),
                 errorLink: this.#peerCapabilities.has(AGENT_ERROR_LINK_CAPABILITY),
                 turnRetry: this.#peerCapabilities.has(AGENT_TURN_RETRY_CAPABILITY),
+                deltaItemType: this.#peerCapabilities.has(CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY),
                 uiBlocks: this.#peerCapabilities.has(TEAM_UI_BLOCKS_CAPABILITY),
                 subagents: this.#peerCapabilities.has(TEAM_SUBAGENTS_CAPABILITY),
                 promptMultiSelect: this.#peerCapabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
@@ -1058,6 +1070,8 @@ export class TeamWebRtcHostPeer {
         if (this.#peerCapabilities.has(TEAM_UI_BLOCK_VAULT_CAPABILITY)) frame = withUiBlockVaultRequests(frame, event);
         if (this.#peerCapabilities.has(TEAM_UI_BLOCK_LOCATION_CAPABILITY))
           frame = withUiBlockLocationRequests(frame, event);
+        if (this.#peerCapabilities.has(TEAM_UI_BLOCK_HEALTH_CAPABILITY))
+          frame = withUiBlockHealthRequests(frame, event);
         if (this.#peerCapabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)) frame = withNearPayments(frame, event);
         if (this.#peerCapabilities.has(SKILL_LEARNING_CAPABILITY)) frame = withSkillSuggestionNames(frame, event);
         if (this.#peerCapabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)) frame = withPromptQuestionDetails(frame, event);
@@ -1478,6 +1492,7 @@ function withBlockExtensions(
   if (capabilities.has(TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY)) addUiBlockAutoAnswers(encoded, source);
   if (capabilities.has(TEAM_UI_BLOCK_VAULT_CAPABILITY)) addUiBlockVaultRequests(encoded, source);
   if (capabilities.has(TEAM_UI_BLOCK_LOCATION_CAPABILITY)) addUiBlockLocationRequests(encoded, source);
+  if (capabilities.has(TEAM_UI_BLOCK_HEALTH_CAPABILITY)) addUiBlockHealthRequests(encoded, source);
   if (capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)) addNearPayments(encoded, source);
   if (capabilities.has(SKILL_LEARNING_CAPABILITY)) addSkillSuggestionNames(encoded, source);
   if (capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)) addPromptQuestionDetails(encoded, source);

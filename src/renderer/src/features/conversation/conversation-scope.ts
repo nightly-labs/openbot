@@ -1363,6 +1363,21 @@ export function createConversationViewScope(props: ConversationProps) {
   const composerHasText = () => Boolean(currentDraft().text.trim() || voiceLiveText().trim());
   const [draftHeldPromptKey, setDraftHeldPromptKey] = createSignal<string | null>(null);
   let unsentPromptAnswer: { chat: string; key: string; text: string } | undefined;
+  const typedPromptAnswers = new Map<string, Record<string, string>>();
+  const typedPromptAnswersKey = () => {
+    const key = openPromptKey();
+    return key === null ? null : JSON.stringify([openChatKey(), key]);
+  };
+  const keepTypedPromptAnswers = (drafts: Record<string, string> | undefined) => {
+    const key = typedPromptAnswersKey();
+    if (key === null) return;
+    if (drafts) typedPromptAnswers.set(key, drafts);
+    else typedPromptAnswers.delete(key);
+  };
+  const typedPromptAnswersOfOpenPrompt = () => {
+    const key = typedPromptAnswersKey();
+    return key === null ? undefined : typedPromptAnswers.get(key);
+  };
   const keepUnsentPromptAnswer = (text: string | undefined) => {
     const key = openPromptKey();
     unsentPromptAnswer = text === undefined || key === null ? undefined : { chat: openChatKey(), key, text };
@@ -2141,7 +2156,7 @@ export function createConversationViewScope(props: ConversationProps) {
   function openTaggedReference(kind: "tab" | "thread", id: string) {
     if (kind === "tab") {
       if (!browserTabs().some((tab) => tab.id === id)) return;
-      if (activeBrowserTab()?.id !== id) activateBrowserTab(id);
+      if (props.activeBrowserTabId !== id) activateBrowserTab(id);
       setActiveRightPanel("browser-expanded");
       return;
     }
@@ -2472,6 +2487,9 @@ export function createConversationViewScope(props: ConversationProps) {
 
   const browserCanDetach = () =>
     !props.runtime && (props.server?.kind !== "remote" || serverSupportsCapability(props.server, "browser-view"));
+  let requestedBrowserTab: string | null = null;
+  let answeredForeignTabs = new Set<string>();
+  const [yieldedBrowserTab, setYieldedBrowserTab] = createSignal<string | null>(null);
   createEffect(
     () => ({
       agentId: props.agent?.id,
@@ -2481,13 +2499,40 @@ export function createConversationViewScope(props: ConversationProps) {
       onActivateBrowserTab: activateBrowserTab,
       suspended: props.browserVisibilitySuspended,
       browserDisabled: untrack(() => props.browserEnabled === false),
+      selectsLocally: props.runtime !== undefined,
     }),
-    ({ activeTab, screenOpen, activeBrowserTabId, onActivateBrowserTab, suspended, browserDisabled }) => {
-      if (browserDisabled || suspended) return;
-      setBrowserAddress(activeTab?.url ?? "https://www.google.com");
-      if (screenOpen && activeTab && activeTab.id !== activeBrowserTabId) {
-        onActivateBrowserTab(activeTab.id);
+    ({
+      agentId,
+      activeTab,
+      screenOpen,
+      activeBrowserTabId,
+      onActivateBrowserTab,
+      suspended,
+      browserDisabled,
+      selectsLocally,
+    }) => {
+      if (browserDisabled || suspended) {
+        requestedBrowserTab = null;
+        answeredForeignTabs = new Set();
+        setYieldedBrowserTab(null);
+        return;
       }
+      setBrowserAddress(activeTab?.url ?? "https://www.google.com");
+      const wanted = screenOpen && activeTab ? `${agentId ?? ""}\n${activeTab.id}` : null;
+      if (wanted !== requestedBrowserTab) answeredForeignTabs = new Set();
+      requestedBrowserTab = wanted;
+      if (!activeTab || !wanted || activeTab.id === activeBrowserTabId) {
+        setYieldedBrowserTab(null);
+        return;
+      }
+      const foreignTab = activeBrowserTabId ?? "";
+      if (!selectsLocally && answeredForeignTabs.has(foreignTab)) {
+        setYieldedBrowserTab(foreignTab);
+        return;
+      }
+      answeredForeignTabs.add(foreignTab);
+      setYieldedBrowserTab(null);
+      onActivateBrowserTab(activeTab.id);
     },
   );
 
@@ -2964,6 +3009,7 @@ export function createConversationViewScope(props: ConversationProps) {
     providerUpdateRequired,
     agentActivitySpaceReserved,
     activateBrowserTab,
+    yieldedBrowserTab,
     showBrowserTabOf,
     browserTabOwner,
     attachmentAction,
@@ -3198,6 +3244,8 @@ export function createConversationViewScope(props: ConversationProps) {
     setRequestsInboxFocusRequest,
     registerPromptComposerAnswer,
     keepUnsentPromptAnswer,
+    keepTypedPromptAnswers,
+    typedPromptAnswersOfOpenPrompt,
     keepUnsavedKey,
     handleRoutineSettingsRequest,
     setShowComposerActions,

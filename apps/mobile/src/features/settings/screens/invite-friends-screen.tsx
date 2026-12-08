@@ -1,6 +1,6 @@
 import { REFERRAL_SHARE_PERCENT } from "@openbot/contracts/referral";
 import { Stack } from "expo-router";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import Copy from "lucide-react-native/icons/copy";
 import { Share, View } from "react-native";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
@@ -13,6 +13,7 @@ import { useReferralState } from "@/features/settings/model/referrals";
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
 import { AndroidHeaderButton } from "@/shared/components/android-header-button";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { copyWithHaptic } from "@/shared/lib/clipboard";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
@@ -103,13 +104,12 @@ export function InviteFriendsScreen() {
           stub={STUB_COLORS[mode]}
         />
         {referral.isError ? (
-          <View className="items-center gap-3" style={CONTENT_WIDTH}>
-            <Typography.Paragraph type="body-sm" align="center" className="text-grouped-secondary">
-              {t("mobile.settings.invite.loadFailed")}
-            </Typography.Paragraph>
-            <Button size="sm" variant="secondary" onPress={() => void referral.refetch()}>
-              <Button.Label>{t("common.retry")}</Button.Label>
-            </Button>
+          <View style={CONTENT_WIDTH}>
+            <RetryLine
+              message={t("mobile.settings.invite.loadFailed")}
+              retrying={referral.isFetching}
+              onRetry={() => void referral.refetch()}
+            />
           </View>
         ) : state && !state.available ? (
           <Typography.Paragraph type="body-sm" align="center" className="text-grouped-secondary" style={CONTENT_WIDTH}>

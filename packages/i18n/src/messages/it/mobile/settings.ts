@@ -66,7 +66,7 @@ export const messages = {
   "mobile.settings.sessions.title": "Dispositivi con accesso",
   "mobile.settings.sessions.loading": "Caricamento sessioni…",
   "mobile.settings.sessions.refresh": "Aggiorna sessioni",
-  "mobile.settings.sessions.updateFailed": "Impossibile aggiornare le sessioni dell'account. Aggiorna e riprova.",
+  "mobile.settings.sessions.loadFailed": "Impossibile caricare i dispositivi connessi.",
   "mobile.settings.sessions.empty": "Nessuna sessione attiva dell'account.",
   "mobile.settings.sessions.row": "{kind} · Ultima attività {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · Ultima attività {date} · Questo dispositivo",
@@ -75,6 +75,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectBody":
     "Verranno chiuse anche le connessioni remote attive dell'account. Il dispositivo potrà accedere di nuovo.",
   "mobile.settings.sessions.disconnect": "Disconnetti",
+  "mobile.settings.sessions.disconnectFailed": "Impossibile disconnettere il dispositivo.",
   "mobile.settings.dictation.footer":
     "La lingua che parli al riconoscimento del telefono, in una conversazione vocale e durante la dettatura. «Automatica» usa la lingua della tastiera con cui scrivi, altrimenti la prima lingua nelle impostazioni del telefono che supporta.",
   "mobile.settings.dictation.automatic": "Automatica",
@@ -282,7 +283,6 @@ export const messages = {
   "mobile.settings.notificationRules.channels": "Canali",
   "mobile.settings.notificationRules.offline": "Offline",
   "mobile.settings.notificationRules.loadFailed": "Impossibile caricare le impostazioni delle notifiche di {server}.",
-  "mobile.settings.notificationRules.retry": "Riprova",
   "mobile.settings.notificationRules.devicesTitle": "Tra dispositivi",
   "mobile.settings.notificationRules.awayOnly": "Invia al telefono solo quando sono via",
   "mobile.settings.notificationRules.awayOnlyHint": "Mentre usi un computer, il telefono resta silenzioso.",
@@ -440,6 +440,7 @@ export const messages = {
   "mobile.settings.voice.unavailable":
     "Questa versione dell’app non può leggere le risposte ad alta voce. Aggiorna l’app per la conversazione vocale.",
   "mobile.settings.voice.removeFailed": "Impossibile rimuovere. Riprova.",
+  "mobile.settings.voice.models.chooseFailed": "Impossibile passare a questo modello. Riprova.",
   "mobile.settings.voice.engine.title": "Voce delle risposte",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -754,7 +755,7 @@ export const messages = {
   "mobile.settings.invite.unavailable": "I link di invito non sono disponibili su questo server account.",
   "mobile.settings.voice.cues.title": "Suoni di inizio e fine",
   "mobile.settings.voice.cues.footer":
-    "Riproduce un suono breve quando una conversazione vocale inizia e quando finisce.",
+    "Riproduce un suono breve quando una conversazione vocale inizia, quando finisce e ogni volta che tocca a te parlare.",
   "mobile.settings.voice.profile.title": "Solo la mia voce",
   "mobile.settings.voice.profile.on": "Attivo",
   "mobile.settings.voice.profile.off": "Disattivo",

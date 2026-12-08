@@ -356,6 +356,7 @@ export function createSettingsVoiceStore(active: () => boolean) {
     remove,
     useModel,
     setLanguage: (language: VoiceLanguage) => save({ language }),
+    useModelForLanguage: (modelId: VoiceModelId, language: VoiceLanguage) => save({ modelId, language }),
     setPreferredLanguages: (preferredLanguages: WhisperLanguage[]) => save({ preferredLanguages }),
     downloadSpeech,
     cancelSpeech,

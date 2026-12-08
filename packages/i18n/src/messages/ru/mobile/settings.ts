@@ -76,7 +76,7 @@ export const messages = {
   "mobile.settings.sessions.title": "Устройства с входом",
   "mobile.settings.sessions.loading": "Загрузка сеансов…",
   "mobile.settings.sessions.refresh": "Обновить сеансы",
-  "mobile.settings.sessions.updateFailed": "Не удалось обновить сеансы аккаунта. Обновите экран и повторите попытку.",
+  "mobile.settings.sessions.loadFailed": "Не удалось загрузить устройства, где выполнен вход.",
   "mobile.settings.sessions.empty": "Активных сеансов аккаунта нет.",
   "mobile.settings.sessions.row": "{kind} · Активность: {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · Активность: {date} · Это устройство",
@@ -85,6 +85,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectBody":
     "Это также завершит активные удалённые подключения аккаунта. Устройство сможет войти снова.",
   "mobile.settings.sessions.disconnect": "Отключить",
+  "mobile.settings.sessions.disconnectFailed": "Не удалось отключить устройство.",
   "mobile.settings.dictation.footer":
     "Язык, на котором вы говорите с распознаванием телефона, в голосовом разговоре и при диктовке. Вариант «Автоматически» берёт язык клавиатуры, на которой вы печатаете, а затем первый поддерживаемый язык из настроек телефона.",
   "mobile.settings.dictation.automatic": "Автоматически",
@@ -290,7 +291,6 @@ export const messages = {
   "mobile.settings.notificationRules.channels": "Каналы",
   "mobile.settings.notificationRules.offline": "Не в сети",
   "mobile.settings.notificationRules.loadFailed": "Не удалось загрузить настройки уведомлений {server}.",
-  "mobile.settings.notificationRules.retry": "Повторить",
   "mobile.settings.notificationRules.devicesTitle": "Между устройствами",
   "mobile.settings.notificationRules.awayOnly": "Отправлять на телефон, только когда меня нет",
   "mobile.settings.notificationRules.awayOnlyHint": "Пока вы работаете за компьютером, телефон молчит.",
@@ -457,6 +457,7 @@ export const messages = {
   "mobile.settings.voice.unavailable":
     "Эта версия приложения не умеет читать ответы вслух. Обновите приложение для голосового разговора.",
   "mobile.settings.voice.removeFailed": "Не удалось удалить. Повторите попытку.",
+  "mobile.settings.voice.models.chooseFailed": "Не удалось переключиться на эту модель. Попробуйте ещё раз.",
   "mobile.settings.voice.engine.title": "Голос ответов",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -779,7 +780,7 @@ export const messages = {
   "mobile.settings.invite.unavailable": "Ссылки-приглашения недоступны на этом сервере учётных записей.",
   "mobile.settings.voice.cues.title": "Звуки начала и конца",
   "mobile.settings.voice.cues.footer":
-    "Воспроизводить короткий звук, когда голосовой разговор начинается и заканчивается.",
+    "Воспроизводить короткий звук, когда голосовой разговор начинается и заканчивается, а также каждый раз, когда ваша очередь говорить.",
   "mobile.settings.voice.profile.title": "Только мой голос",
   "mobile.settings.voice.profile.on": "Вкл.",
   "mobile.settings.voice.profile.off": "Выкл.",

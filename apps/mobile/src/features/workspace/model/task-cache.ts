@@ -25,10 +25,18 @@ function withTaskDelta(conversation: ConversationSnapshot, delta: TaskDelta): Co
             text: delta.delta,
             createdAt: delta.createdAt,
             status: "streaming" as const,
+            ...(delta.itemType === undefined ? {} : { itemType: delta.itemType }),
           },
         ]
       : conversation.messages.map((message, at) =>
-          at === index ? { ...message, text: message.text + delta.delta, status: "streaming" as const } : message,
+          at === index
+            ? {
+                ...message,
+                text: message.text + delta.delta,
+                status: "streaming" as const,
+                ...(delta.itemType !== undefined && message.itemType === undefined ? { itemType: delta.itemType } : {}),
+              }
+            : message,
         );
   return { ...conversation, revision: delta.revision, messages };
 }

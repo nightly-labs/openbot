@@ -6,6 +6,7 @@ import { AGENT_PROVIDERS, type AgentSummary } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { isRecord } from "../src/backend/protocol";
+import { completeLines } from "./complete-lines";
 import { installFakeAgent } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/kimi-code-carry-over-e2e");
@@ -90,8 +91,7 @@ function kimiLog(): KimiLogEntry[] {
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => kimiLogEntry(JSON.parse(line)));
 }
@@ -239,6 +239,15 @@ try {
   check("1. only the owner can read the copied sign-in", fileMode(kimiCodeSignIn) === "600", {
     mode: fileMode(kimiCodeSignIn),
   });
+
+  const failureSwitch = join(state, "migrate-fails");
+  await writeFile(failureSwitch, "");
+  const beforeFailure = kimiLog().length;
+  const failed = await send(carried, "Open the session while migration is unavailable.");
+  check("a failed migration ends the turn", failed.status === "failed", failed);
+  check("a failed migration keeps the original session active", activeSession(carried) === oldCarried);
+  check("a failed migration creates no session", newSessions(kimiLog().slice(beforeFailure)).length === 0);
+  await rm(failureSwitch);
 
   const beforeCarried = kimiLog().length;
   const first = await send(carried, "A message after the update to Kimi Code.");

@@ -1,12 +1,12 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createWriteStream, existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { Schema } from "effect";
 import { zipSync } from "fflate";
 import { APPS_D1_TABLES } from "../src/server/apps-d1-tables";
 import { checkAppsD1 } from "./apps-d1-check";
+import { freePort } from "./local-ports";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "apps-d1-dual-write");
@@ -399,19 +399,6 @@ const decodeCreator = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ creatorName: Schema.NullOr(Schema.String) })),
 );
 
-async function freePort(): Promise<number> {
-  return await new Promise((resolvePort, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() =>
-        typeof address === "object" && address ? resolvePort(address.port) : reject(new Error("No port.")),
-      );
-    });
-  });
-}
-
 async function run(
   command: string,
   args: readonly string[],
@@ -549,7 +536,7 @@ async function prepareConfigs(app: string, vars: Record<string, string>) {
 
 async function startWorker(app: string, config: string, gatewayConfig: string, state: string): Promise<Worker> {
   const port = await freePort();
-  const inspectorPort = await freePort();
+  const inspectorPort = await freePort([port]);
   const child = spawn(
     "bunx",
     [
@@ -586,7 +573,7 @@ async function startWorker(app: string, config: string, gatewayConfig: string, s
     output += chunk;
     log.write(chunk);
   });
-  child.once("exit", () => log.end());
+  child.once("close", () => log.end());
   const origin = `http://127.0.0.1:${port}`;
   const deadline = Date.now() + 90_000;
   while (Date.now() < deadline) {

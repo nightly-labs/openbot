@@ -276,6 +276,7 @@ export const PLATFORM_NAMES: Record<MessagingPlatform, string> = {
   discord: "Discord",
   telegram: "Telegram",
   whatsapp: "WhatsApp",
+  "whatsapp-agent": "WhatsApp",
 };
 
 export class MessagingThreads {
@@ -740,7 +741,9 @@ export class MessagingThreads {
       platform: connection?.platform ?? "slack",
       workspaceName: prompt.workspaceName ?? connection?.workspaceName ?? null,
       isDirect: link.isDirect,
-      fromOwner: connection?.platform === "whatsapp" && link.isDirect && origin.authorId === connection.workspaceId,
+      fromOwner:
+        connection?.platform === "whatsapp-agent" ||
+        (connection?.platform === "whatsapp" && link.isDirect && origin.authorId === connection.workspaceId),
       postsAsOwner: this.#ownerPosts?.(link) === true,
       place: prompt.place,
       authorName: origin.authorName,

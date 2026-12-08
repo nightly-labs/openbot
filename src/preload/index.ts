@@ -366,10 +366,12 @@ import { decodeHostReleaseStatusFromMain } from "./host-release-decoding";
 import { decodeMacAutomationResults } from "./mac-automation-decoding";
 import {
   decodeAddOrchestratorReply,
+  decodeConnectWhatsAppAgentReply,
   decodeDiscordAccessReply,
   decodeDiscordRolesReply,
   decodeMessagingOverviewReply,
   decodeTelegramOverviewReply,
+  decodeWhatsAppAgentOverviewReply,
   decodeWhatsAppGroupsReply,
   decodeWhatsAppLinkStateReply,
   decodeWhatsAppOverviewReply,
@@ -1421,6 +1423,9 @@ const openbotApi: OpenBotDesktopApi = {
     setWhatsAppStatusReactions: decodeVoid,
     setWhatsAppSenderReadOnly: decodeVoid,
     setWhatsAppGroupEveryMessage: decodeVoid,
+    getWhatsAppAgentOverview: decodeWhatsAppAgentOverviewReply,
+    connectWhatsAppAgent: decodeConnectWhatsAppAgentReply,
+    disconnectWhatsAppAgent: decodeVoid,
     hostOverview: decodeTelegramOverviewReply,
     hostConnect: decodeVoid,
     hostDisconnect: decodeVoid,
@@ -1447,6 +1452,9 @@ const openbotApi: OpenBotDesktopApi = {
     hostSetWhatsAppStatusReactions: decodeVoid,
     hostSetWhatsAppSenderReadOnly: decodeVoid,
     hostSetWhatsAppGroupEveryMessage: decodeVoid,
+    hostGetWhatsAppAgentOverview: decodeWhatsAppAgentOverviewReply,
+    hostConnectWhatsAppAgent: decodeConnectWhatsAppAgentReply,
+    hostDisconnectWhatsAppAgent: decodeVoid,
   }),
   hostAdmin: bridgeGroup(IPC_ENDPOINTS.hostAdmin, {
     updateIdentity: decodeServer,

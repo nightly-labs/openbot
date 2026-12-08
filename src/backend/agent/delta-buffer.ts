@@ -24,6 +24,7 @@ export interface PendingDeltaInput {
   messageId: string;
   text: string;
   createdAt: string;
+  itemType?: string;
 }
 
 interface StreamingMessage extends PendingDeltaInput {
@@ -72,6 +73,7 @@ export class DeltaBuffer {
     message.bytes += bytes;
     message.unsavedBytes += bytes;
     message.unsent = true;
+    if (delta.itemType !== undefined) message.itemType = delta.itemType;
     this.#messages.set(key, message);
     if (!this.#saveFailing && message.bytes >= SEND_AT_ONCE_BYTES) this.#sendLive(message);
     this.#scheduleSend();
@@ -215,6 +217,8 @@ export class DeltaBuffer {
   #send(snapshot: ConversationSnapshot, message: StreamingMessage, revision: number): void {
     snapshot.revision = revision;
     message.unsent = false;
+    const stored = snapshot.messages.find((item) => item.id === message.messageId);
+    const itemType = stored?.itemType ?? message.itemType;
     this.#hooks.emit({
       type: "conversation-delta",
       agentId: message.agentId,
@@ -222,8 +226,9 @@ export class DeltaBuffer {
       turnId: message.turnId,
       messageId: message.messageId,
       delta: message.text,
-      createdAt: snapshot.messages.find((item) => item.id === message.messageId)?.createdAt ?? message.createdAt,
+      createdAt: stored?.createdAt ?? message.createdAt,
       revision,
+      ...(itemType === undefined ? {} : { itemType }),
     });
   }
 
