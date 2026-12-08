@@ -30,6 +30,7 @@ import { AGENT_IMPORT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-
 import { AGENT_INSTALL_CAPABILITY } from "@openbot/contracts/team-protocol/agent-install-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-instructions-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
+import { AGENT_MEMORY_SOURCE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_NEW_CHAT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-new-chat-v1";
 import {
   AGENT_PENDING_RUNTIME_CAPABILITY,
@@ -3492,6 +3493,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         canManageAgentNewChat: (serverId) => administers(serverId, AGENT_NEW_CHAT_CAPABILITY),
         canManageAgentPlanCard: (serverId) => administers(serverId, AGENT_PLAN_CARD_CAPABILITY),
         canManageAgentBuiltinMemory: (serverId) => administers(serverId, AGENT_BUILTIN_MEMORY_CAPABILITY),
+        canManageAgentMemorySource: (serverId) => administers(serverId, AGENT_MEMORY_SOURCE_CAPABILITY),
         canManageAgentDefaults: (serverId) => administers(serverId, AGENT_DEFAULTS_CAPABILITY),
         canManageBackgroundProcesses: (serverId) => administers(serverId, BACKGROUND_PROCESSES_CAPABILITY),
         canManageAgentInstructions: (serverId) => administers(serverId, AGENT_INSTRUCTIONS_CAPABILITY),

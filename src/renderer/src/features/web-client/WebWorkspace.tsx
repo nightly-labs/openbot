@@ -4130,6 +4130,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         notificationFocusRequest={notificationFocusRequest()}
                         keyboardFocusRequest={keyboardFocusRequest()}
                         extensionSignInReloadKey={extensionSignInReloadKey()}
+                        server={server()}
+                        usage={usageCalls}
                       />
                     </Loading>
                   </Show>

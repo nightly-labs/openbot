@@ -143,12 +143,14 @@ import type {
   WithdrawFeedbackResult,
 } from "@openbot/contracts/ipc";
 import {
+  AGENT_MEMORY_APPS,
   AGENT_TASK_LIMIT_DEFAULT,
   type AgentBackupModelChoice,
   type AgentDefaults,
   type AgentModelChoice,
   agentAutomationAllowed,
   agentBrowserProfile,
+  agentMemoryAppServerId,
   agentNewChatAllowed,
   agentTaskLimit,
   type BusyMessageMode,
@@ -6069,7 +6071,29 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return Effect.sync(() => this.#planContinuation.cancel(agentId)).pipe(
       Effect.andThen(this.#removal.delete(agentId)),
       Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "deleteAgent", cause: failure.cause })),
+      Effect.andThen(this.#removeAgentMemoryApps(agentId)),
     );
+  }
+
+  #removeAgentMemoryApps(agentId: string): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      const ids = new Set(AGENT_MEMORY_APPS.map((app) => agentMemoryAppServerId(app, agentId)));
+      const saved = this.#mcp.list().filter((config) => ids.has(config.id));
+      return Effect.forEach(
+        saved,
+        (config) =>
+          this.#mcp
+            .remove({ mcpServerId: config.id })
+            .pipe(
+              Effect.catch((failure) =>
+                Effect.sync(() =>
+                  logger.warn("Could not remove the memory app of a deleted agent.", { agentId, error: failure.cause }),
+                ),
+              ),
+            ),
+        { discard: true },
+      );
+    });
   }
 
   #deleteAgentAndPlaces(agentId: string): Effect.Effect<void, AgentLifecycleFailed> {

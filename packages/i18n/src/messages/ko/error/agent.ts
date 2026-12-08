@@ -241,4 +241,5 @@ export const messages = {
   "error.agent.terminalFailed": "터미널을 시작할 수 없습니다.",
   "error.agent.retryUnavailable": "지금은 이 턴을 다시 시도할 수 없습니다.",
   "error.agent.retryModelUnavailable": "지금은 이 에이전트에서 이 모델을 사용할 수 없습니다.",
+  "error.agent.memorySourceAccount": "먼저 이 에이전트의 메모리 앱에 로그인하세요.",
 } as const satisfies PartialTranslation<typeof source>;

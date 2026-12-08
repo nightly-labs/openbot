@@ -18,6 +18,7 @@ import {
   AGENT_DEFAULT_KEYS,
   AGENT_FOLDER_LIMIT,
   AGENT_INSTRUCTIONS_CHANGE_ITEM_TYPE,
+  AGENT_MEMORY_APP_NAMES,
   AGENT_WELCOME_ITEM_TYPE,
   type AgentAccessChange,
   type AgentBrowserProfile,
@@ -58,7 +59,9 @@ import {
   agentComputerUseEnabled,
   agentDefaultChoiceValues,
   agentExclusionCoverage,
+  agentExternalMemory,
   agentFolderCoverage,
+  agentMemoryChoice,
   agentMemoryEnabled,
   agentNewChatAllowed,
   agentQuickAcknowledgementEnabled,
@@ -137,6 +140,7 @@ import {
   hostMemoryReview,
   hostRemoteChatContent,
   hostSkillLearning,
+  isAgentMemoryApp,
   isAgentMemoryLimit,
   isAgentSummary,
   isMemoryReviewInterval,
@@ -2478,6 +2482,28 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         await api.agent.updateAgent(input);
         return api.agent.getAgentBuiltinMemory(input.agentId);
       },
+      getAgentMemorySource: async (agentId) => {
+        const agent = agents.find((candidate) => candidate.id === agentId);
+        if (!agent) throw new Error("Agent not found");
+        const source = agentExternalMemory(agent);
+        return {
+          memory: agentMemoryChoice(agent),
+          account: source
+            ? { mcpServerId: source.mcpServerId, name: AGENT_MEMORY_APP_NAMES[source.app], signedIn: true }
+            : null,
+        };
+      },
+      updateAgentMemorySource: async (input) => {
+        await api.agent.updateAgent({
+          agentId: input.agentId,
+          memory: input.memory !== "off",
+          memorySource:
+            isAgentMemoryApp(input.memory) && input.mcpServerId
+              ? { app: input.memory, mcpServerId: input.mcpServerId }
+              : null,
+        });
+        return api.agent.getAgentMemorySource(input.agentId);
+      },
       getAgentFastMode: async (agentId) => {
         const agent = agents.find((candidate) => candidate.id === agentId);
         if (!agent) throw new Error("Agent not found");
@@ -2852,6 +2878,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           chatColor,
           liveVoice,
           spokenVoice,
+          memorySource,
           ...updates
         } = input;
         const updated: ClientAgentSummary = withAgentVoiceChange(
@@ -2874,6 +2901,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         else if (taskLimit) updated.taskLimit = taskLimit;
         if (chatColor === null) delete updated.chatColor;
         else if (chatColor) updated.chatColor = chatColor;
+        if (memorySource === null) delete updated.memorySource;
+        else if (memorySource) updated.memorySource = memorySource;
         if (updates.fastMode !== undefined && !(updates.fastMode && updates.ultrafast)) delete updated.ultrafast;
         if (!updated.fastMode) delete updated.ultrafast;
         agents = agents.map((agent) => (agent.id === updated.id ? updated : agent));

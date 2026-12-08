@@ -2151,6 +2151,7 @@ export function createWebWorkspaceRuntime(
         providerAccountId,
         backupModels: _backupModels,
         leaveUsageLimit: _leaveUsageLimit,
+        memorySource: _memorySource,
         avatarColor,
         chatColor,
         liveVoice,

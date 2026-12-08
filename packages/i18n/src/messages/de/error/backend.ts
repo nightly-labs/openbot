@@ -616,4 +616,6 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Der Entwurf hat sich geändert, nachdem OpenBot ihn gezeigt hat, und wurde nicht gesendet. Bitte den Agenten, ihn erneut zu zeigen.",
   "error.backend.gmailSendFailed": "Gmail hat den Entwurf nicht gesendet: {reason}",
+  "error.backend.memorySourceSignedOut":
+    "{name} ist für diesen Agenten nicht angemeldet. Bitte den Nutzer, sich in deinen Einstellungen erneut anzumelden.",
 } as const satisfies PartialTranslation<typeof source>;
