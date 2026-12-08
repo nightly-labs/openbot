@@ -1684,7 +1684,7 @@ export class MessagingService {
             yield* this.#react(live, message.target, message.platformMessageId, "failed", true);
             return;
           }
-          this.#targets.set(key, message.target);
+          if (!result.merged) this.#targets.set(key, message.target);
           yield* this.#react(live, message.target, message.platformMessageId, "received", true);
           if (result.waiting)
             yield* this.#serial(
@@ -2196,6 +2196,12 @@ export class MessagingService {
     this.#status.restored.delete(key);
     yield* this.#status.save();
     if (!live) return;
+    const reaction = final.reaction;
+    if (reaction)
+      for (const mergedId of origin.mergedMessageIds ?? []) {
+        yield* this.#react(live, target, mergedId, "received", false);
+        yield* this.#react(live, target, mergedId, reaction, true);
+      }
     yield* this.#deliverFinal(live, key, ended);
     if (activity.type === "finished" && activity.status === "completed" && activity.files.length) {
       const { adapter } = live;
