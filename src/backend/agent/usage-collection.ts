@@ -191,7 +191,7 @@ export function workflowUsageObserver(
 }
 
 export function sideSessionUsageObserver(
-  kind: "memory-review" | "finish-check" | "web-search" | "voice-summary",
+  kind: "memory-review" | "finish-check" | "web-search" | "voice-summary" | "thread-title",
   usage: AgentUsage,
   agentId: string,
   provider: ProviderSession["provider"],

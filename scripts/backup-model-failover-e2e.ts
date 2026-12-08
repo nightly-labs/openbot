@@ -18,6 +18,7 @@ import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { redactPostText } from "@openbot/logging";
 import { Effect } from "effect";
+import { THREAD_TITLE_MARKER } from "../src/backend/agent/thread-title";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
 import type { ClaudeCliInfo } from "../src/backend/cli";
@@ -111,9 +112,14 @@ const assistant = (text) =>
     parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
 const turn = (message) => {
   record(message);
+  const input = JSON.stringify(message);
+  if (input.includes(${JSON.stringify(THREAD_TITLE_MARKER)})) {
+    assistant('{"title":"Work"}');
+    result({ is_error: false, result: '{"title":"Work"}' });
+    return;
+  }
   const failing = JSON.parse(fs.readFileSync(${JSON.stringify(failingFile)}, "utf8"));
   const fails = failing.includes(model);
-  const input = JSON.stringify(message);
   const drops = input.includes("drop-then-fail");
   const acts = drops || input.includes("act-then-fail");
   fs.appendFileSync(${JSON.stringify(turnLog)}, JSON.stringify({ model, failed: fails, input, pid: process.pid, config: process.env.CLAUDE_CONFIG_DIR }) + "\\n");
