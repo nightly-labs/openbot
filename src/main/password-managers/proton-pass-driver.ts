@@ -450,7 +450,7 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
   ): Effect.fn.Return<VaultLogin[] | null, PasswordVaultError> {
     if (!this.connected()) return null;
     const matching = (maxAge: number) =>
-      this.#loginsWithin(maxAge).pipe(
+      this.#loginsWithin(maxAge, true).pipe(
         Effect.map((logins) =>
           [...logins.entries()]
             .filter(([, login]) => matchesOrigin(login, origin))
@@ -483,7 +483,7 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
   ): Effect.fn.Return<string | null, PasswordVaultError> {
     if (!this.connected()) return null;
     const value = yield* Effect.gen({ self: this }, function* () {
-      const login = (yield* this.#loginsWithin(INDEX_MS)).get(id);
+      const login = (yield* this.#loginsWithin(INDEX_MS, false)).get(id);
       if (!login || !matchesOrigin(login, origin) || (kind === "totp" && !login.hasTotp)) return null;
       const item = `pass://${login.shareId}/${login.itemId}`;
       const read = yield* Effect.result(
@@ -823,7 +823,10 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
     );
   }
 
-  #loginsWithin(maxAge: number): Effect.Effect<Map<string, IndexedLogin>, PasswordManagerError> {
+  #loginsWithin(
+    maxAge: number,
+    savedCopyAllowed: boolean,
+  ): Effect.Effect<Map<string, IndexedLogin>, PasswordManagerError> {
     return Effect.suspend(() => {
       const current = this.#index;
       if (current && this.#now() - current.readAt < maxAge) return Effect.succeed(current.logins);
@@ -831,11 +834,16 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
         Effect.flatMap((reading) => Deferred.await(reading).pipe(Effect.timeoutOption(LOOKUP_WAIT_MS))),
         Effect.flatMap((read) => {
           if (Option.isSome(read)) return Effect.succeed(read.value);
-          logger.warn("The Proton Pass logins are still being read.");
-          const saved = this.#index;
-          return saved
-            ? Effect.succeed(saved.logins)
-            : Effect.fail(fail(sourceText("error.connector.protonPassFailed")));
+          const saved = savedCopyAllowed ? this.#index : null;
+          return Effect.sync(() =>
+            logger.warn("The Proton Pass logins are still being read.", {
+              savedCopyAgeMs: saved ? this.#now() - saved.readAt : null,
+            }),
+          ).pipe(
+            Effect.andThen(
+              saved ? Effect.succeed(saved.logins) : Effect.fail(fail(sourceText("error.connector.protonPassFailed"))),
+            ),
+          );
         }),
       );
     });
@@ -862,7 +870,8 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
 
   #refreshInBackground(): Effect.Effect<void> {
     return Effect.forkIn(
-      this.#logins().pipe(
+      this.#sharedRead(INDEX_MS).pipe(
+        Effect.flatMap((reading) => Deferred.await(reading)),
         Effect.catch(({ cause }) =>
           Effect.sync(() => logger.warn("The Proton Pass logins could not be read.", { cause: toLogValue(cause) })),
         ),
