@@ -461,6 +461,16 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
         </body>`,
         { headers: { "Content-Type": "text/html" } },
       );
+    if (url.pathname === "/picker")
+      return new Response(
+        `<!doctype html><body>
+        <form id="sign-in" onsubmit="event.preventDefault()"><label>Password<input id="password" type="password"></label>
+        <button id="sign-in-button" onclick="window.typed = document.querySelector('#password').value; document.querySelector('#sign-in').remove(); document.querySelector('#companies').hidden = false">Sign in</button></form>
+        <div id="companies" hidden><div onclick="document.querySelector('#picked').textContent = 'Picked Alpha Trading'">Alpha Trading</div>
+        <div onclick="document.querySelector('#picked').textContent = 'Picked Beta Foods'">Beta Foods</div></div>
+        <p id="picked"></p></body>`,
+        { headers: { "Content-Type": "text/html" } },
+      );
     if (url.pathname === "/resend-leak") resendLeaks += 1;
     if (url.pathname === "/resend")
       return new Response(
@@ -1063,6 +1073,7 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
       await runCauseEffect(browser.close(mirroredTab.id));
     }
     await runResendPasswordCase(browser, () => resendLeaks);
+    await runSinglePagePickerCase(browser);
     const modalTab = await runCauseEffect(
       browser.open("https://authentication.openbot.test/modal", "secret-thread", "secret-agent"),
     );
@@ -1451,6 +1462,10 @@ async function runResendPasswordCase(browser: BrowserHost, leaks: () => number):
       () => true,
     );
     await contents.executeJavaScript("document.querySelector('#password').type = 'password'", true);
+    const keptTextTargetRefused = !(await secretTabTool(browser, "click", {
+      tabId: tab.id,
+      target: { kind: "text", text: "Continue" },
+    }));
     const read = await runCauseEffect(browser.snapshot(tab.id));
     const codeField = read.elements.find((element) => element.name === "Email code");
     const verify = read.elements.find((element) => element.name === "Verify");
@@ -1477,6 +1492,7 @@ async function runResendPasswordCase(browser: BrowserHost, leaks: () => number):
         page.kept &&
         !page.attribute &&
         shownScreenshotRefused &&
+        keptTextTargetRefused &&
         !JSON.stringify(read).includes(secret) &&
         leaks() === 0 &&
         done.url.endsWith("/complete")
@@ -1487,6 +1503,7 @@ async function runResendPasswordCase(browser: BrowserHost, leaks: () => number):
       passwordKept: page.kept,
       attributeEmpty: !page.attribute,
       shownScreenshotRefused,
+      keptTextTargetRefused,
       snapshotHasValue: JSON.stringify(read).includes(secret),
       leakedNavigations: leaks(),
       signedIn: done.url.endsWith("/complete"),
@@ -1495,6 +1512,98 @@ async function runResendPasswordCase(browser: BrowserHost, leaks: () => number):
     await writeFile(".openbot-build/browser-secret-resend-password.json", JSON.stringify(report, null, 2));
     if (report.status !== "passed")
       throw new Error(`A same-page code step lost the password: ${JSON.stringify(report)}`);
+  } finally {
+    await runCauseEffect(browser.close(tab.id));
+  }
+}
+
+function secretTabTool(browser: BrowserHost, tool: string, args: DynamicToolCallParams["arguments"]): Promise<boolean> {
+  return runCauseEffect(
+    browser.handleDynamicTool({
+      namespace: "openbot_browser",
+      tool,
+      threadId: "secret-thread",
+      ownerAgentId: "secret-agent",
+      turnId: "secret-turn",
+      callId: `secret-tab-${tool}`,
+      arguments: args,
+    }),
+  ).then(
+    (result) => result.success,
+    () => false,
+  );
+}
+
+async function runSinglePagePickerCase(browser: BrowserHost): Promise<void> {
+  const tab = await runCauseEffect(
+    browser.open("https://authentication.openbot.test/picker", "secret-thread", "secret-agent"),
+  );
+  try {
+    const contents = webContents.getAllWebContents().find((item) => item.getURL() === tab.url);
+    if (!contents) throw new Error("Missing single-page picker fixture.");
+    await waitForPresentedFrame(contents);
+    const secret = "fixture-picker-password-3318";
+    const password = await runCauseEffect(
+      browser.prepareSecret({
+        namespace: "openbot_browser",
+        tool: "submit_secret",
+        threadId: "secret-thread",
+        ownerAgentId: "secret-agent",
+        turnId: "secret-turn",
+        callId: "picker-password",
+        arguments: {
+          tabId: tab.id,
+          method: "password",
+          targets: [{ kind: "css", selector: "#password" }],
+          submission: "click",
+          submitTarget: { kind: "css", selector: "#sign-in-button" },
+        },
+      }),
+    );
+    const submission = await runCauseEffect(password.submit(secret, false));
+    const textClick = await secretTabTool(browser, "click", {
+      tabId: tab.id,
+      target: { kind: "text", text: "Beta Foods", exact: true },
+    });
+    const textWait = await secretTabTool(browser, "wait_for", {
+      tabId: tab.id,
+      text: "Picked Beta Foods",
+      timeoutMs: 5_000,
+    });
+    await contents.executeJavaScript(
+      "document.querySelector('#picked').textContent = 'Signed in with ' + window.typed; true",
+      true,
+    );
+    const shownTextClickRefused = !(await secretTabTool(browser, "click", {
+      tabId: tab.id,
+      target: { kind: "text", text: "Alpha Trading", exact: true },
+    }));
+    const shownWaitRefused = !(await secretTabTool(browser, "wait_for", {
+      tabId: tab.id,
+      text: "Signed in",
+      timeoutMs: 1_000,
+    }));
+    const pickedAfterShown = await contents.executeJavaScript("document.querySelector('#picked').textContent", true);
+    const report = {
+      status:
+        submission === "submitted" &&
+        textClick &&
+        textWait &&
+        shownTextClickRefused &&
+        shownWaitRefused &&
+        !String(pickedAfterShown).includes("Alpha")
+          ? "passed"
+          : "issues_found",
+      submission,
+      textClick,
+      textWait,
+      shownTextClickRefused,
+      shownWaitRefused,
+    };
+    await mkdir(".openbot-build", { recursive: true });
+    await writeFile(".openbot-build/browser-secret-single-page-picker.json", JSON.stringify(report, null, 2));
+    if (report.status !== "passed")
+      throw new Error(`A single-page sign-in stayed locked or showed its password: ${JSON.stringify(report)}`);
   } finally {
     await runCauseEffect(browser.close(tab.id));
   }

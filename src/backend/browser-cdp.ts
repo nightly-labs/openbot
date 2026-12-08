@@ -14,7 +14,7 @@ import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isString } fr
 import { BROWSER_VIEW_MAX_CLIPBOARD_TEXT } from "@openbot/contracts/team-protocol/browser-view-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
-import { Deferred, Effect, Exit, Fiber, Option, Scope } from "effect";
+import { Deferred, Effect, Exit, Fiber, Option, Result, Scope } from "effect";
 import type { NativeImage, WebContents } from "electron";
 import {
   BROWSER_CARD_FIELDS,
@@ -3152,16 +3152,25 @@ export class BrowserCdpEngine {
   ): Effect.fn.Return<void, BrowserOperationError> {
     if (this.#namesCardValue(condition.text, condition.url))
       return yield* browserFailure(new Error("A wait cannot name a filled card value."));
-    if (this.#cardScrub.documentSecretShown && (condition.text || condition.url))
-      return yield* browserFailure(
-        new Error(
-          "A wait cannot check page text or the address while the page can show a password or code that OpenBot typed. Use snapshots until it navigates.",
-        ),
-      );
+    const readsPage = Boolean(condition.text || condition.url);
     yield* this.#leaseEffect((send) =>
       Effect.gen({ self: this }, function* () {
+        if (readsPage && this.#cardScrub.documentSecretShown && !(yield* this.#withoutShownSecret(send, Effect.void)))
+          return yield* browserFailure(
+            new Error(
+              "A wait cannot check page text or the address while the page shows a password or code that OpenBot typed. Use refs from a fresh snapshot.",
+            ),
+          );
         const deadline = Date.now() + clamp(timeoutMs, 1, WAIT_TIMEOUT_MS);
         const matches = () =>
+          Effect.gen({ self: this }, function* () {
+            if (!readsPage || !this.#cardScrub.documentSecretShown) return yield* matchesPage();
+            const matched = yield* this.#withoutShownSecret(send, matchesPage());
+            if (!matched) return false;
+            if (Result.isFailure(matched)) return yield* Effect.fail(matched.failure);
+            return matched.success;
+          });
+        const matchesPage = () =>
           Effect.gen({ self: this }, function* () {
             let matched = true;
             if (condition.url) matched &&= this.#contents.getURL().includes(condition.url);
@@ -3417,6 +3426,98 @@ export class BrowserCdpEngine {
     { backendNodeId?: number; sessionId?: string | undefined; x: number; y: number },
     BrowserOperationError
   > {
+    const resolve = this.#resolveTargetInPage(
+      send,
+      target,
+      deadline,
+      allowNonActionableRole,
+      describeAmbiguity,
+      plainTextFallback,
+    );
+    const namesPageText =
+      target.kind === "text" || target.kind === "css" || (target.kind === "role" && target.name !== undefined);
+    if (!this.#cardScrub.documentSecretShown || !namesPageText) return yield* resolve;
+    const resolved = yield* this.#withoutShownSecret(send, resolve);
+    if (!resolved)
+      return yield* browserFailure(
+        new Error(
+          "While the page shows a password or code that OpenBot typed, use a ref from a fresh snapshot as the target.",
+        ),
+      );
+    if (Result.isFailure(resolved)) return yield* Effect.fail(resolved.failure);
+    return resolved.success;
+  });
+
+  readonly #withoutShownSecret = Effect.fn("BrowserCdp.withoutShownSecret")(function* <A, E>(
+    this: BrowserCdpEngine,
+    send: SendCommand,
+    action: Effect.Effect<A, E>,
+  ) {
+    const secrets = this.#cardScrub.shownDocumentSecrets;
+    const generation = this.#navigationGeneration;
+    const frames = yield* this.#frameSignature(send);
+    if (frames === null || (yield* this.#pageShowsSecret(send, secrets))) return null;
+    const result = yield* Effect.result(action);
+    const unchanged = generation === this.#navigationGeneration && frames === (yield* this.#frameSignature(send));
+    if (!unchanged || (yield* this.#pageShowsSecret(send, secrets))) return null;
+    return result;
+  });
+
+  readonly #frameSignature = Effect.fn("BrowserCdp.frameSignature")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+  ) {
+    return yield* send("Page.getFrameTree", {}).pipe(
+      Effect.map((tree) => JSON.stringify([frameIds(tree), [...this.#targetSessions.keys()]])),
+      Effect.catch(() => Effect.succeed(null)),
+    );
+  });
+
+  readonly #pageShowsSecret = Effect.fn("BrowserCdp.pageShowsSecret")(
+    function* (this: BrowserCdpEngine, send: SendCommand, secrets: readonly string[]) {
+      const sessions = [undefined, ...[...this.#targetSessions.values()].map((target) => target.sessionId)];
+      for (const sessionId of sessions) {
+        const tree = yield* send("Page.getFrameTree", {}, sessionId).pipe(skipGoneFrame(sessionId, undefined));
+        for (const frameId of tree ? frameIds(tree) : []) {
+          const owner = this.#targetSessions.get(frameId);
+          if (owner && owner.sessionId !== sessionId) continue;
+          const shown = yield* Effect.gen(function* () {
+            const executionContextId = yield* frameAutomationContextId(send, frameId, sessionId);
+            for (const secret of secrets) {
+              const scan = yield* send(
+                "Runtime.callFunctionOn",
+                {
+                  executionContextId,
+                  functionDeclaration: SECRET_SCAN_FUNCTION,
+                  arguments: [{ value: secret }, { value: false }],
+                  returnByValue: true,
+                },
+                sessionId,
+              );
+              if (recordValue(scan.exceptionDetails) || recordValue(scan.result)?.value !== false) return true;
+            }
+            return false;
+          }).pipe(skipGoneFrame(sessionId, false));
+          if (shown) return true;
+        }
+      }
+      return false;
+    },
+    Effect.catch(() => Effect.succeed(true)),
+  );
+
+  readonly #resolveTargetInPage = Effect.fn("BrowserCdp.resolveTargetInPage")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+    target: BrowserTarget,
+    deadline?: number,
+    allowNonActionableRole = false,
+    describeAmbiguity = true,
+    plainTextFallback = false,
+  ): Effect.fn.Return<
+    { backendNodeId?: number; sessionId?: string | undefined; x: number; y: number },
+    BrowserOperationError
+  > {
     if (
       this.#namesCardValue(
         target.kind === "role" ? target.name : undefined,
@@ -3425,15 +3526,6 @@ export class BrowserCdpEngine {
       )
     )
       return yield* browserFailure(new Error("A target cannot name a filled card value."));
-    if (
-      this.#cardScrub.documentSecretShown &&
-      (target.kind === "text" || target.kind === "css" || (target.kind === "role" && target.name !== undefined))
-    )
-      return yield* browserFailure(
-        new Error(
-          "While the page can show a password or code that OpenBot typed, use a ref from a fresh snapshot as the target until it navigates.",
-        ),
-      );
     if (target.kind === "point") {
       const metrics = yield* send("Page.getLayoutMetrics");
       const viewport = recordValue(metrics.cssLayoutViewport);
