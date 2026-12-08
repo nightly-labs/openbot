@@ -47,6 +47,7 @@ export const messages = {
   "mobile.channel.chat.waitBrowser": "等待中 - {holder} 先於 {name} 使用瀏覽器",
   "mobile.channel.chat.waitLimit": "等待中 - {name} 已達到使用額度",
   "mobile.channel.chat.waitLimitReset": "等待中 - {name} 已達到使用額度，{reset} 恢復",
+  "mobile.channel.chat.waitWork": "等待中 - {name} 完成目前工作後將開始",
   "mobile.channel.records.loadFailed": "無法載入頻道設定。",
   "mobile.channel.records.gone": "該項目已不可用。",
   "mobile.channel.records.enabled": "已啟用",
