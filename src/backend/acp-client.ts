@@ -3039,6 +3039,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         }
         const running: string = response.stopReason === "end_turn" && !staleWake ? this.#backgroundCommands(turn) : "";
         if (!running || thread.wakesAfterCommands) break;
+        if (turn.textToolCallAt === null) this.#completeMessage(thread, turn, "final_answer");
         turn.ownReply = "none";
         turn.awaitingCommands = true;
         const wake = yield* this.#awaitSessionChange(thread, turn);
