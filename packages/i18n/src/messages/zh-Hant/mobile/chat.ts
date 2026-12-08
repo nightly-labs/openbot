@@ -122,6 +122,7 @@ export const messages = {
   "mobile.chat.preview.previousPart": "上一部分",
   "mobile.chat.preview.nextPart": "下一部分",
   "mobile.chat.preview.pdfFailed": "無法顯示該 PDF。",
+  "mobile.chat.preview.pageFailed": "無法顯示此頁面。請分享到其他應用中開啟。",
   "mobile.chat.preview.spreadsheetFailed": "無法讀取該電子表格。",
   "mobile.chat.preview.spreadsheetTooLarge": "該表格太大，無法預覽。請分享到其他應用中開啟。",
   "mobile.chat.preview.spreadsheetTruncated": "預覽僅顯示前 {rows} 行和 {columns} 列。",
