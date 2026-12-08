@@ -368,8 +368,8 @@ Sunshine lists every RandR output, also a disconnected one, and when the selecte
 CRTC it records the whole X11 root window. With no monitor on, nothing paints that window, so the
 viewer kept one old picture and frames kept coming, and the no-picture check did not start (#25826).
 Before the host asks the person at the computer, `linux-active-output.ts` runs `xrandr --query` on
-the display that Sunshine uses. When the X server has outputs and none is connected with a mode
-(3 reads, 1 s apart), the host refuses the session with a text that tells the user to turn on or
+the display that Sunshine uses. When the X server has outputs and each one is disconnected or has
+no mode (3 reads, 1 s apart), the host refuses the session with a text that tells the user to turn on or
 connect a screen at the host. A missing `xrandr`, a failed or slow read, or an X server with no
 outputs does not refuse: an Xvfb display has a connected output, so a server is not affected. The
 mobile app shows the text that the host sends when it refuses a session.
