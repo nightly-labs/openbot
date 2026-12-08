@@ -407,8 +407,12 @@ export function requestedBackupModels(
 ): AgentBackupModels | null {
   if (request === null) return null;
   const order: AgentBackupModelChoice[] = [];
+  const wasSaved = (choice: AgentModelChoice) =>
+    saved?.order.some((other) => sameAgentModelChoice(other, choice)) === true;
   const add = (choice: AgentBackupModelChoice) => {
-    if (![own, ...order].some((other) => sameAgentModelChoice(other, choice))) order.push(choice);
+    if (order.some((other) => sameAgentModelChoice(other, choice))) return;
+    if (sameAgentModelChoice(own, choice) && !wasSaved(choice)) return;
+    order.push(choice);
   };
   for (const { provider, model, providerAccountId, reasoningEffort } of request.order) {
     const rows = accounts(provider);

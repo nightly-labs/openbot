@@ -562,6 +562,53 @@ try {
     reset.text,
   );
 
+  await callTool("save backups before a main model change", coordinator.id, "update_profile", {
+    agentId: worker.id,
+    backupModels: {
+      automatic: false,
+      order: [
+        { provider: "codex", model: OTHER_MODEL },
+        { provider: "codex", model: EXTRA_MODELS[0] },
+      ],
+    },
+  });
+  await runCauseEffect(agents.updateAgent({ agentId: worker.id, model: OTHER_MODEL }));
+  const replacedOther = await callTool("replace another backup", coordinator.id, "update_profile", {
+    agentId: worker.id,
+    backupModels: {
+      automatic: false,
+      order: [
+        { provider: "codex", model: OTHER_MODEL },
+        { provider: "codex", model: EXTRA_MODELS[1] },
+      ],
+    },
+  });
+  const afterReplacedOther = storedAgent(worker.id);
+  pass(
+    "Replacing one backup keeps a saved backup that is now the main model",
+    replacedOther.success &&
+      afterReplacedOther.model === OTHER_MODEL &&
+      JSON.stringify(afterReplacedOther.backupModels) ===
+        JSON.stringify({
+          automatic: false,
+          order: [
+            { provider: "codex", model: OTHER_MODEL },
+            { provider: "codex", model: EXTRA_MODELS[1] },
+          ],
+        }),
+    `${replacedOther.text}\n${JSON.stringify(afterReplacedOther.backupModels)}`,
+  );
+  await runCauseEffect(agents.updateAgent({ agentId: worker.id, model: MODEL }));
+  const resetAgain = await callTool("reset the backups again", coordinator.id, "update_profile", {
+    agentId: worker.id,
+    backupModels: { automatic: false, order: [] },
+  });
+  pass(
+    "The second reset clears the backup models",
+    resetAgain.success && storedAgent(worker.id).model === MODEL && storedAgent(worker.id).backupModels === undefined,
+    resetAgain.text,
+  );
+
   const ownSignIn = await callTool("account model on the own sign-in", coordinator.id, "update_profile", {
     agentId: worker.id,
     model: ACCOUNT_MODEL,
