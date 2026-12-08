@@ -12,6 +12,9 @@ export const messages = {
   "email.side.moveUp": "Sposta su",
   "email.side.moveDown": "Sposta giù",
   "email.side.moved": "Spostato in posizione {position} di {total}.",
+  "email.accounts.label": "Account della casella, {account}",
+  "email.accounts.add": "Aggiungi account",
+  "email.accounts.defaultTag": "Predefinita",
   "email.list.resize": "Ridimensiona l'elenco delle conversazioni",
   "email.list.label": "Conversazioni",
   "email.list.empty": "Nessuna email",
@@ -29,6 +32,8 @@ export const messages = {
   "email.place.tag": "Tag",
 
   "email.scope.label": "{place}, {scope}",
+  "email.scope.isDefault": "Casella predefinita",
+  "email.scope.useDefault": "Usa {address} come casella predefinita",
   "email.scope.remove": "Rimuovi {address}",
   "email.scope.removed": "{address} rimosso",
   "email.scope.removedHint": "La posta resta sul server di posta.",
