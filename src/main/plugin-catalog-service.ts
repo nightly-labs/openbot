@@ -39,6 +39,10 @@ export class PluginCatalogService {
     return this.#servers;
   }
 
+  slugs(): readonly string[] {
+    return this.#catalog?.plugins.map((plugin) => plugin.slug) ?? [];
+  }
+
   load(): Effect.Effect<PluginCatalog | null> {
     return Effect.gen({ self: this }, function* () {
       if (this.#catalog && Date.now() - this.#loadedAt < CATALOG_LIFETIME_MS) return this.#catalog;
