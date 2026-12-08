@@ -98,6 +98,7 @@ export function createTeamProtocolV8Event(
     queueWelcome?: boolean;
     errorLink?: boolean;
     turnRetry?: boolean;
+    deltaItemType?: boolean;
   } = {},
 ): TeamProtocolV2EventFrame {
   const decoded = decodeTeamProtocolV8BaseCurrentEvent(value);
