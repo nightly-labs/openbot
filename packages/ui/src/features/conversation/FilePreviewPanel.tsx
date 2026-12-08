@@ -18,6 +18,7 @@ import {
   FolderOpen,
   LabelTooltip,
   LabelTooltipTrigger,
+  RadialProgress,
   WrapText,
   X,
 } from "@openbot/ui";
@@ -46,6 +47,10 @@ const BLOB_PREVIEW_KINDS = new Set<FilePreview["previewKind"]>(["image", "pdf", 
 
 type FileToolbarAction = "open" | "download" | "reveal";
 type FileToolbarHandler = () => void | Promise<void>;
+export interface FileTransferProgress {
+  received: number;
+  total: number;
+}
 
 interface FilePreviewPanelProps {
   readWidth: () => number;
@@ -80,6 +85,7 @@ interface FilePreviewPanelProps {
   allowExternalOpen?: boolean;
   onDownload?: FileToolbarHandler;
   onReveal?: FileToolbarHandler | undefined;
+  transfer?: FileTransferProgress | undefined;
   onClose: () => void;
 }
 
@@ -93,7 +99,22 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
   const [busyAction, setBusyAction] = createSignal<FileToolbarAction | null>(null);
   let toolbarRun = 0;
   const busy = (action: FileToolbarAction) => busyAction() === action;
+  const transferPercent = () => {
+    const transfer = props.transfer;
+    if (!transfer || transfer.total <= 0) return undefined;
+    return Math.min(100, Math.floor((transfer.received / transfer.total) * 100));
+  };
+  const progress = (action: FileToolbarAction) => (busy(action) ? transferPercent() : undefined);
+  const transferStatus = (action: FileToolbarAction) => {
+    const transfer = props.transfer;
+    if (!transfer || !busy(action) || transfer.total <= 0) return undefined;
+    return t("attachment.downloadProgress", {
+      received: format.fileSizeAmount(transfer.received, transfer.total),
+      total: format.fileSize(transfer.total),
+    });
+  };
   const runToolbarAction = (action: FileToolbarAction, handler: FileToolbarHandler) => {
+    if (busy(action)) return;
     const pending = handler();
     if (!(pending instanceof Promise)) return;
     const run = ++toolbarRun;
@@ -319,6 +340,8 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
           <HeaderButton
             label={t("preview.panel.openExternally")}
             busy={busy("open")}
+            progress={progress("open")}
+            status={transferStatus("open")}
             onClick={() => runToolbarAction("open", props.onOpenExternally)}
           >
             <ExternalLink class="browser-toolbar-icon" />
@@ -329,6 +352,8 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
             <HeaderButton
               label={t("preview.panel.download")}
               busy={busy("download")}
+              progress={progress("download")}
+              status={transferStatus("download")}
               onClick={() => runToolbarAction("download", download())}
             >
               <Download class="browser-toolbar-icon" />
@@ -340,6 +365,8 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
             <HeaderButton
               label={t("preview.panel.reveal")}
               busy={busy("reveal")}
+              progress={progress("reveal")}
+              status={transferStatus("reveal")}
               onClick={() => runToolbarAction("reveal", reveal())}
             >
               <FolderOpen class="browser-toolbar-icon" />
@@ -485,13 +512,17 @@ function HeaderButton(props: {
   class?: string;
   pressed?: boolean;
   busy?: boolean;
+  progress?: number | undefined;
+  status?: string | undefined;
   onClick: () => void;
   "data-cuelume-tap"?: string;
   children: JSX.Element;
 }) {
   const pressed = () => (props.pressed === undefined ? undefined : String(props.pressed));
+  const spinning = () => props.busy === true && props.progress === undefined;
+  const busy = () => (props.busy ? "true" : undefined);
   return (
-    <LabelTooltip content={props.label}>
+    <LabelTooltip content={props.status ?? props.label}>
       <LabelTooltipTrigger
         as={Button}
         variant="ghost"
@@ -499,11 +530,15 @@ function HeaderButton(props: {
         class={["browser-toolbar-button", props.class]}
         aria-label={props.label}
         aria-pressed={pressed()}
-        loading={props.busy}
+        loading={spinning()}
+        aria-busy={busy()}
+        aria-disabled={busy()}
         data-cuelume-tap={props["data-cuelume-tap"]}
         onClick={() => props.onClick()}
       >
-        <Show when={!props.busy}>{props.children}</Show>
+        <Show when={props.progress !== undefined} fallback={<Show when={!props.busy}>{props.children}</Show>}>
+          <RadialProgress class="file-preview-transfer" value={props.progress ?? 0} aria-hidden="true" />
+        </Show>
       </LabelTooltipTrigger>
     </LabelTooltip>
   );

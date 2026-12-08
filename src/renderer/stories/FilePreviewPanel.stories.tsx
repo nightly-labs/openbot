@@ -179,3 +179,11 @@ export const FileFromServer: Story = {
     onReveal: serverTransfer,
   },
 };
+
+export const FileFromServerWithProgress: Story = {
+  name: "File from a joined server with progress",
+  args: {
+    ...FileFromServer.args,
+    transfer: { received: 2_621_440, total: 4_194_304 },
+  },
+};

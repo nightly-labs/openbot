@@ -1,9 +1,16 @@
-import { agentAccessRank, canPreviewAttachment, type FilePreview, type ServerSummary } from "@openbot/contracts/ipc";
+import {
+  type AttachmentDownloadProgress,
+  agentAccessRank,
+  canPreviewAttachment,
+  type FilePreview,
+  type ServerSummary,
+} from "@openbot/contracts/ipc";
 import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-access-v1";
 import { LIBRARY_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/library-folders-v1";
 import { classifyFailure } from "@openbot/telemetry";
 import type { AgentProfile } from "@openbot/ui/data";
 import type { AttachmentMediaSource } from "@openbot/ui/features/conversation/AttachmentCards";
+import type { FileTransferProgress } from "@openbot/ui/features/conversation/FilePreviewPanel";
 import type { StoredFileAction, StoredFileRow } from "@openbot/ui/features/files/files-view";
 import { LibraryPage } from "@openbot/ui/features/files/LibraryPage";
 import { useText } from "@openbot/ui/text";
@@ -99,6 +106,15 @@ export function ServerLibrary(props: ServerLibraryProps) {
   };
   const macWindowControls = () => platform.appInfo()?.platform === "darwin";
   const filesFromServer = () => props.opensFiles === false || props.server?.kind === "remote";
+  const [transfer, setTransfer] = createSignal<AttachmentDownloadProgress | null>(null);
+  const stopTransfers = props.calls().onFileTransfer?.((progress) => {
+    if (progress.serverId === untrack(() => props.serverId)) setTransfer(progress);
+  });
+  onCleanup(() => stopTransfers?.());
+  const viewedTransfer = (): FileTransferProgress | undefined => {
+    const current = transfer();
+    return current && current.attachmentId === viewing()?.file.id ? current : undefined;
+  };
 
   function saveCollapsedRows(keys: readonly string[]): void {
     saveLibraryCollapsedRows(
@@ -119,6 +135,7 @@ export function ServerLibrary(props: ServerLibraryProps) {
   }
 
   function act(file: StoredFileRow, action: StoredFileAction): Promise<void> {
+    if (transfer()?.attachmentId === file.id) setTransfer(null);
     return storage.fileAction(file, action, { onShowInChat: showInChat });
   }
 
@@ -183,6 +200,7 @@ export function ServerLibrary(props: ServerLibraryProps) {
             agents={agents() ?? []}
             opensFiles={props.opensFiles !== false}
             fromServer={filesFromServer()}
+            transfer={viewedTransfer()}
             remoteContent={remoteChatContent.enabled(props.serverId)}
             onAction={act}
             onOpenUrl={props.onOpenUrl}
@@ -199,6 +217,7 @@ function LibraryViewer(props: {
   agents: AgentProfile[];
   opensFiles: boolean;
   fromServer: boolean;
+  transfer: FileTransferProgress | undefined;
   remoteContent: boolean;
   onAction: (file: StoredFileRow, action: StoredFileAction) => Promise<void>;
   onOpenUrl: (url: string) => void;
@@ -239,6 +258,7 @@ function LibraryViewer(props: {
           onOpenExternally={() => act("open")}
           onDownload={() => act("download")}
           onReveal={onReveal()}
+          transfer={props.transfer}
           onClose={props.onClose}
         />
       </Loading>
