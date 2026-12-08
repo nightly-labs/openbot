@@ -35,7 +35,7 @@ import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { useAgentThreads } from "../agent-threads/agent-threads-context";
 import { conversationThreads } from "../agent-threads/conversation-threads";
 import { useAgentActions } from "../agents/agent-actions";
-import { attentionKey } from "../agents/agent-runtime-snapshot";
+import { attentionKey, channelWorkFor } from "../agents/agent-runtime-snapshot";
 import { agentTakeoverTabIds, agentThreadAttention } from "../agents/agent-thread-attention";
 import { useAgents } from "../agents/agents-context";
 import { agentsPort } from "../agents/agents-port";
@@ -220,9 +220,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
 
   const channelWork = createMemo(() => {
     const agentId = activeAgent()?.id;
-    const turns = agentId ? (channelTurns()[agentId] ?? []) : [];
-    const channel = channels.state.channels.find((candidate) => turns.some((turn) => turn.channelId === candidate.id));
-    return channel ? { channelId: channel.id, channelName: channel.title.trim() || channel.name } : null;
+    return channelWorkFor(agentId ? channelTurns()[agentId] : undefined, channels.state.channels);
   });
 
   const agentWaits = createMemo(() =>
