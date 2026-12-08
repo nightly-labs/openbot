@@ -1475,8 +1475,11 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; text: 
   const closedHost = (node: Element) => node.tagName.includes("-") && !node.shadowRoot;
   const embedded = (node: Element) =>
     node instanceof HTMLIFrameElement || node instanceof HTMLFrameElement || node instanceof HTMLObjectElement;
-  const inner = (root: Element | ShadowRoot) =>
-    input.text ? ([...root.querySelectorAll(fields)].find(usable) ?? null) : root.querySelector(fields);
+  const inner = (root: Element | ShadowRoot) => {
+    if (!input.text) return root.querySelector(fields);
+    const found = [...root.querySelectorAll(fields)];
+    return found.find(usable) ?? found.find(takesText) ?? null;
+  };
   let field = element.matches(fields) ? element : (inner(element) ?? element.closest(fields) ?? element);
   while (!field.matches(fields) && field.shadowRoot) {
     const nested = inner(field.shadowRoot);
