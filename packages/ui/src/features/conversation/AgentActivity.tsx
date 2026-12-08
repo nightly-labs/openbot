@@ -118,7 +118,7 @@ export function AgentActivityIndicator(props: {
   const waiting = () => (providerWait() ? "true" : undefined);
   const plain = () => (props.plain ? "true" : undefined);
   const avatarActivity = () => (props.plain && !providerWait() ? (props.activity ?? null) : undefined);
-  const shownSteps = () => (props.plain && !props.stepsOpenByDefault ? undefined : props.steps);
+  const shownSteps = () => props.steps;
   const elapsedMs = createElapsed(() => (props.phase === "exiting" ? undefined : props.since));
   const elapsed = createMemo(() => {
     const retrying = retryElapsed();
