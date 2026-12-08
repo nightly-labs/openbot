@@ -95,9 +95,10 @@ The same capability sends the `dashboard-changed` event with the number of cards
 deleted agent loses its cards. A host without the capability reads as null, and a change is refused
 before any request. The instance transfer does not carry the cards.
 
-Mobile shows the Dashboard as a drawer tool (`apps/mobile/src/features/dashboard/`) when the host has
-the capability: one column, with two number cards in a row. A long press lifts a card: all cards
-collapse to one row with their title, the user drags the row to a new place, and the drop sends a
+Mobile shows the Dashboard as a drawer tool (`apps/mobile/src/features/dashboard/`). As for Library,
+the row always shows; on a host without the capability the screen says that the server needs an update.
+The search shortcut shows only when the host has the capability. The screen shows the cards in one
+column, with two number cards in a row. A long press lifts a card: all cards collapse to one row with their title, the user drags the row to a new place, and the drop sends a
 `move` action. Moving, removing a card and "Ask the agent to
 update" show only with more than `view` access. The phone draws each chart card with the desktop
 `@openbot/charts` code in a WebView, so all chart types look the same as on the computer.

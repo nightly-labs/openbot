@@ -67,8 +67,9 @@ async function inlineDocument(dist: string): Promise<string> {
     }
   }
   if (/(?:src|href)="\.\/assets\//u.test(html)) throw new Error("The chart view document still links an asset file.");
-  if (html.length > MAX_DOCUMENT_BYTES)
-    throw new Error(`The chart view document is ${html.length} bytes; the limit is ${MAX_DOCUMENT_BYTES}.`);
+  const bytes = Buffer.byteLength(html, "utf8");
+  if (bytes > MAX_DOCUMENT_BYTES)
+    throw new Error(`The chart view document is ${bytes} bytes; the limit is ${MAX_DOCUMENT_BYTES}.`);
   return html;
 }
 

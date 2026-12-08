@@ -10,8 +10,8 @@ const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "mobile-chart-view-e2e");
 const PHONE_CARD_WIDTH = 334;
 const CHART_HEIGHT = 280;
-const CHART_ENTRY_MS = 1_500;
-const TOOLTIP_MS = 400;
+const STILL_FRAMES = 10;
+const WAIT_MS = 15_000;
 const PHONE_HEIGHT = 700;
 const TAP_CHARTS = ["line", "bar", "funnel", "pie"] as const;
 const VISIBLE_TOOLTIP = ".openbot-chart-tooltip.is-visible";
@@ -36,6 +36,8 @@ declare global {
   interface Window {
     openbotChartView?: { show: (value: unknown) => void; clear: () => void };
     openbotTestMessages?: string[];
+    openbotStillMarkup?: string;
+    openbotStillFrames?: number;
   }
 }
 type ChartResult = { id: string; scheme: Scheme; messages: string[]; width: number; height: number; marks: number };
@@ -77,6 +79,47 @@ function tapPoint(id: string, plot: { x: number; y: number; width: number; heigh
   const center = { x: plot.x + plot.width / 2, y: plot.y + plot.height / 2 };
   if (id !== "pie") return { x: plot.x + plot.width * 0.35, y: plot.y + plot.height * 0.4 };
   return { x: center.x, y: center.y - (Math.min(plot.width, plot.height) / 2) * 0.8 };
+}
+
+async function waitForStillChart(page: Page): Promise<void> {
+  await page.waitForFunction(
+    (frames) => {
+      const markup = globalThis.document.querySelector(".chart-view")?.innerHTML ?? "";
+      if (markup !== "" && markup === window.openbotStillMarkup)
+        window.openbotStillFrames = (window.openbotStillFrames ?? 0) + 1;
+      else {
+        window.openbotStillMarkup = markup;
+        window.openbotStillFrames = 0;
+      }
+      return window.openbotStillFrames >= frames;
+    },
+    STILL_FRAMES,
+    { polling: "raf", timeout: WAIT_MS },
+  );
+}
+
+async function tooltipInside(page: Page): Promise<boolean> {
+  return page
+    .waitForFunction(
+      (selector) => {
+        const tooltip = globalThis.document.querySelector(selector);
+        const chart = globalThis.document.getElementById("chart");
+        if (!tooltip || !chart) return false;
+        const rect = tooltip.getBoundingClientRect();
+        return (
+          rect.top >= -1 &&
+          rect.left >= -1 &&
+          rect.right <= globalThis.document.documentElement.clientWidth + 1 &&
+          rect.bottom <= chart.getBoundingClientRect().height + 1
+        );
+      },
+      VISIBLE_TOOLTIP,
+      { polling: "raf", timeout: WAIT_MS },
+    )
+    .then(
+      () => true,
+      () => false,
+    );
 }
 
 async function main(): Promise<void> {
@@ -125,7 +168,7 @@ async function main(): Promise<void> {
           scheme,
         });
         await waitForMessage(page, "shown").catch(() => undefined);
-        await page.waitForTimeout(CHART_ENTRY_MS);
+        await waitForStillChart(page).catch(() => undefined);
         const messages = await readMessages();
         const box = await page.locator(".chart-view").boundingBox();
         const marks = await page.locator(".chart-view svg path, .chart-view svg rect, .chart-view svg circle").count();
@@ -161,18 +204,24 @@ async function main(): Promise<void> {
     await check("the chart text follows the locale", async () => {
       const page = await browser.newPage({ viewport: { width: PHONE_CARD_WIDTH, height: CHART_HEIGHT + 40 } });
       await openDocument(page, document);
-      const gauge = MOCK_DASHBOARD_ALL_CHARTS.cards.find((card) => card.id === "funnel");
-      assert.ok(gauge && gauge.body.kind === "chart");
+      const funnel = MOCK_DASHBOARD_ALL_CHARTS.cards.find((card) => card.id === "funnel");
+      assert.ok(funnel && funnel.body.kind === "chart");
       await showChart(page, {
-        source: gauge.body.source,
-        title: gauge.title,
+        source: funnel.body.source,
+        title: funnel.title,
         height: CHART_HEIGHT,
         locale: "de",
         formatLocale: "de-DE",
         scheme: "dark",
       });
       await waitForMessage(page, "shown");
-      await page.waitForTimeout(400);
+      await page
+        .waitForFunction(
+          () => globalThis.document.querySelector(".chart-view")?.textContent?.includes("Von erster Phase") === true,
+          null,
+          { timeout: WAIT_MS },
+        )
+        .catch(() => undefined);
       const text = await page.locator(".chart-view").innerText();
       await page.screenshot({ path: join(OUT, "funnel-de.png") });
       await page.close();
@@ -192,35 +241,28 @@ async function main(): Promise<void> {
         await openDocument(page, document);
         await showChart(page, { source: card.body.source, title: card.title, height: CHART_HEIGHT, scheme: "dark" });
         await waitForMessage(page, "shown");
-        await page.waitForTimeout(CHART_ENTRY_MS);
+        await waitForStillChart(page);
         const plot = await page.locator(".openbot-chart-plot").first().boundingBox();
         assert.ok(plot, "the chart has no plot");
         const point = tapPoint(id, plot);
         await page.touchscreen.tap(point.x, point.y);
         await waitForMessage(page, "pinned");
-        await page.waitForTimeout(TOOLTIP_MS);
-        const shown = await page.locator(VISIBLE_TOOLTIP).count();
-        const inside = await page.evaluate((selector) => {
-          const tooltip = globalThis.document.querySelector(selector);
-          const page = globalThis.document.getElementById("chart");
-          if (!tooltip || !page) return false;
-          const rect = tooltip.getBoundingClientRect();
-          const bounds = page.getBoundingClientRect();
-          return (
-            rect.top >= -1 &&
-            rect.left >= -1 &&
-            rect.right <= globalThis.document.documentElement.clientWidth + 1 &&
-            rect.bottom <= bounds.height + 1
-          );
-        }, VISIBLE_TOOLTIP);
+        const tooltip = page.locator(VISIBLE_TOOLTIP);
+        const shown = await tooltip.waitFor({ state: "attached", timeout: WAIT_MS }).then(
+          () => true,
+          () => false,
+        );
+        const inside = await tooltipInside(page);
         await page.screenshot({ path: join(OUT, `${id}-tap.png`) });
         await page.evaluate(() => window.openbotChartView?.clear());
-        await page.waitForTimeout(TOOLTIP_MS);
-        const cleared = await page.locator(VISIBLE_TOOLTIP).count();
+        const cleared = await tooltip.waitFor({ state: "detached", timeout: WAIT_MS }).then(
+          () => true,
+          () => false,
+        );
         await context.close();
-        assert.equal(shown, 1, "the tap did not keep a tooltip");
+        assert.ok(shown, "the tap did not keep a tooltip");
         assert.ok(inside, "the tooltip is not inside the page");
-        assert.equal(cleared, 0, "clear did not hide the tooltip");
+        assert.ok(cleared, "clear did not hide the tooltip");
       });
     }
 
@@ -231,7 +273,7 @@ async function main(): Promise<void> {
       await openDocument(page, document);
       await showChart(page, { source: card.body.source, title: card.title, height: CHART_HEIGHT, scheme: "dark" });
       await waitForMessage(page, "shown");
-      await page.waitForTimeout(CHART_ENTRY_MS);
+      await waitForStillChart(page);
       const messages = await page.evaluate(() => [...(window.openbotTestMessages ?? [])]);
       const legendBottom = await page.evaluate(() => {
         const legend = globalThis.document.querySelector(".openbot-chart-radial-legend");

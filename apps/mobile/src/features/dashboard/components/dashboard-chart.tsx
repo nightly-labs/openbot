@@ -77,17 +77,13 @@ export function DashboardChart({
     };
   }, [ready, chartId]);
 
-  if (phase === "unavailable")
-    return (
-      <View style={{ height }} className="justify-center">
-        <Typography.Paragraph className="text-muted">
-          {t("mobile.server.dashboard.chartUnavailable")}
-        </Typography.Paragraph>
-      </View>
-    );
-
   return (
-    <View style={{ height: contentHeight ?? height }} accessible accessibilityRole="image" accessibilityLabel={title}>
+    <View
+      style={{ height: phase === "unavailable" ? height : (contentHeight ?? height) }}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={phase === "unavailable" ? t("mobile.server.dashboard.chartUnavailable") : title}
+    >
       <WebView
         ref={webView}
         source={{ html: CHART_VIEW_DOCUMENT, baseUrl: PAGE_ADDRESS }}
@@ -132,6 +128,13 @@ export function DashboardChart({
         style={{ flex: 1, backgroundColor: "transparent", opacity: phase === "shown" ? 1 : 0 }}
         containerStyle={{ backgroundColor: "transparent" }}
       />
+      {phase === "unavailable" ? (
+        <View className="absolute inset-0 justify-center">
+          <Typography.Paragraph className="text-muted">
+            {t("mobile.server.dashboard.chartUnavailable")}
+          </Typography.Paragraph>
+        </View>
+      ) : null}
     </View>
   );
 }

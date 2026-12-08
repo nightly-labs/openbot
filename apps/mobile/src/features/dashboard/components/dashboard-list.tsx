@@ -259,20 +259,35 @@ function useReorder({
     [autoScroll, shared],
   );
 
+  const endSession = useCallback(() => {
+    autoScroll.setActive(false);
+    sessionRef.current = null;
+    setSession(null);
+  }, [autoScroll]);
+
+  useEffect(() => {
+    const dragId = sessionRef.current?.dragId;
+    if (!dragId || order.includes(dragId)) return;
+    shared.active.set(null);
+    shared.lifted.set(false);
+    shared.pressed.set(false);
+    endSession();
+  }, [order, shared, endSession]);
+
   const finish = useCallback(
-    (finalOrder: string[]) => {
-      autoScroll.setActive(false);
+    (droppedOrder: string[]) => {
       const dragId = sessionRef.current?.dragId;
-      sessionRef.current = null;
-      setSession(null);
-      if (!dragId) return;
+      endSession();
+      if (!dragId || !currentOrder.current.includes(dragId)) return;
       void haptics.impact("soft");
+      const known = new Set(currentOrder.current);
+      const finalOrder = droppedOrder.filter((id) => known.has(id));
       const before = beforeCardId(finalOrder, dragId);
       if (before === beforeCardId(startOrder.current, dragId)) return;
       setPreview(finalOrder);
       void onMove(dragId, before).finally(() => setPreview(null));
     },
-    [autoScroll, onMove, setPreview],
+    [endSession, onMove, setPreview],
   );
 
   const registerSlot = useCallback((cardId: string, view: SlotView | null) => {
