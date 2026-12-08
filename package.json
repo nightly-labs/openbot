@@ -285,6 +285,8 @@
     "test:sign-in-relay-paste": "bun scripts/sign-in-relay-paste-e2e.ts",
     "test:mcp-many-servers": "bun scripts/mcp-many-servers-e2e.ts",
     "test:attachment-dimensions": "bun scripts/attachment-dimensions-e2e.ts",
+    "test:attachment-resolve-speed": "bun scripts/attachment-resolve-speed-e2e.ts",
+    "bench:attachment-load": "bun scripts/attachment-load-bench.ts",
     "test:provider-accounts-events": "bun scripts/provider-accounts-events-e2e.ts",
     "test:provider-many-accounts": "bun scripts/provider-many-accounts-e2e.ts",
     "test:mcp-member-access": "bun scripts/mcp-member-access-e2e.ts",

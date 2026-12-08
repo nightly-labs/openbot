@@ -24,6 +24,7 @@ import { createSteadyImageUrl } from "./steady-image-url";
 
 const TILE_WIDTH = 420;
 const FITTED_TILE_MIN = 88;
+const COPY_MAX_STRETCH = 1.1;
 
 export type ImageGenerationStatus = MediaGenerationStatus;
 export interface ImageGenerationProps {
@@ -64,7 +65,7 @@ export function ImageGeneration(props: ImageGenerationProps) {
     const known = props.attachment ? knownImageSize(props.attachment) : null;
     const tile = known ? fitTile(known) : null;
     const edge = tile ? Math.max(tile.width, tile.height) : TILE_WIDTH;
-    return edge * (globalThis.devicePixelRatio || 1) <= ATTACHMENT_PREVIEW_EDGE;
+    return edge * (globalThis.devicePixelRatio || 1) <= ATTACHMENT_PREVIEW_EDGE * COPY_MAX_STRETCH;
   };
   const copy = () =>
     props.presentation === "attachment" && !copyFailed() && copyIsSharp() ? props.copyUrl : undefined;
