@@ -21,6 +21,7 @@ import type { CreditMediaModel } from "@openbot/contracts/credit-media";
 import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AccountUsageLimit,
+  AGENT_MEMORY_APP_URLS,
   AGENT_PROVIDERS,
   AGENT_RUNTIME_SNAPSHOT_BYTES_LIMIT,
   type AgentEvent,
@@ -32,6 +33,8 @@ import {
   type AgentTask,
   type AgentTaskHold,
   type AttachmentDataInput,
+  agentMemoryAppAccountId,
+  agentMemoryAppServerId,
   type BitwardenConnectorStatus,
   type CentralAuthUser,
   CHANNEL_CHATS_CAPABILITY,
@@ -45,6 +48,7 @@ import {
   type CustomProviderResult,
   type CustomProviderSummary,
   DEFAULT_AGENT_DEFAULTS,
+  DEFAULT_MCP_SERVER_ACCESS,
   DEFAULT_VOICE_SETTINGS,
   decodeHostPasswordManagerList,
   decodeHostPasswordManagerStatus,
@@ -73,6 +77,8 @@ import {
   type LibraryFolderAction,
   LOCAL_VOICE_MODEL_IDS,
   type LocalVoiceModelId,
+  type McpServerAccess,
+  type McpServerConfig,
   type MediaApprovalOffer,
   type NearWalletStatus,
   NO_NEAR_WALLET,
@@ -115,6 +121,7 @@ import {
   withWhatsAppStatusReactions,
   withWhatsAppWorkingMessages,
 } from "@openbot/contracts/ipc";
+import { mcpAccountUrl } from "@openbot/contracts/mcp-accounts";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES, WORKSPACE_FILE_EXACT_PATH_QUERY } from "@openbot/contracts/team-api-routes";
 import { TEAM_PROTOCOL_V1_WEBSOCKET } from "@openbot/contracts/team-protocol";
@@ -155,6 +162,10 @@ import {
   AGENT_INSTRUCTIONS_CAPABILITY,
   AGENT_INSTRUCTIONS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-instructions-v1";
+import {
+  AGENT_MEMORY_SOURCE_CAPABILITY,
+  AGENT_MEMORY_SOURCE_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import {
   AGENT_MODEL_INPUTS_CAPABILITY,
   AGENT_MODEL_INPUTS_ROUTES,
@@ -1178,6 +1189,23 @@ const HERMES_PREVIEW = {
     },
   ],
 } satisfies HermesImportPreview;
+
+const memorySourceMcpServers: McpServerConfig[] = [];
+const DEFAULT_MEMORY_APP_ROW: McpServerConfig = {
+  id: "",
+  name: "Hindsight",
+  transport: "http",
+  enabled: true,
+  command: "",
+  args: [],
+  env: [],
+  envPassthrough: [],
+  workingDirectory: "",
+  url: "",
+  headers: [],
+};
+const memorySourceAccess = new Map<string, McpServerAccess>();
+const memorySourceSignedOut = new Set<string>();
 
 const agents = [
   agent("agent-ada", "Ada", "claude", "claude-sonnet-4-5"),
@@ -3543,6 +3571,19 @@ try {
       agentHost: createAgentHostSettings({
         agents: {
           listAgents: () => agents,
+          listMcpServers: () => memorySourceMcpServers,
+          listMcpSignIns: () =>
+            memorySourceMcpServers.map((config) => ({
+              mcpServerId: config.id,
+              signedIn: !memorySourceSignedOut.has(config.id),
+            })),
+          removeMcpServer: ({ mcpServerId }) =>
+            Effect.sync(() => {
+              record("removeMcpServer", mcpServerId);
+              const index = memorySourceMcpServers.findIndex((config) => config.id === mcpServerId);
+              if (index >= 0) memorySourceMcpServers.splice(index, 1);
+              return memorySourceMcpServers;
+            }),
           updateAgent: (input) =>
             Effect.sync(() => {
               record("updateAgent", input);
@@ -3559,6 +3600,8 @@ try {
                 target.quickAcknowledgement = input.quickAcknowledgement;
               if (input.memory === true) delete target.memory;
               else if (input.memory === false) target.memory = false;
+              if (input.memorySource === null) delete target.memorySource;
+              else if (input.memorySource) target.memorySource = input.memorySource;
               if (input.fastMode !== undefined) {
                 target.fastMode = input.fastMode;
                 if (input.fastMode && input.ultrafast) target.ultrafast = true;
@@ -3570,6 +3613,15 @@ try {
         },
         busyMessageMode: { get: () => ({ mode: "queue" }) },
         agentDefaults: { get: () => DEFAULT_AGENT_DEFAULTS },
+        mcpAccess: {
+          revision: () => 0,
+          get: (mcpServerId) => memorySourceAccess.get(mcpServerId) ?? DEFAULT_MCP_SERVER_ACCESS,
+          set: (change) =>
+            Effect.sync(() => {
+              record("mcpAccessSet", change.mcpServerId, change.access.agents);
+              memorySourceAccess.set(change.mcpServerId, change.access);
+            }),
+        },
       }),
       agentDefaults: createAgentDefaultsSettings({
         agents: {
@@ -8302,7 +8354,7 @@ try {
       adminOff.status === 200 &&
         isDeepStrictEqual(adminOff.body, { memory: false }) &&
         isDeepStrictEqual(readOff.body, { memory: false }) &&
-        isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", memory: false }]),
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", memory: false, memorySource: null }]),
       [summary(adminOff), summary(readOff)],
     );
     const adminOn = await call("POST", AGENT_BUILTIN_MEMORY_ROUTES.update, {
@@ -8335,6 +8387,167 @@ try {
         callsOf("updateAgentColor").length === colorWrites,
       summary(profilePatch),
     );
+  }
+
+  {
+    const sourceCapabilities = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY, AGENT_MEMORY_SOURCE_CAPABILITY];
+    const v10 = { capabilities: sourceCapabilities, protocol: TEAM_PROTOCOL_V10 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    check(
+      "the host advertises agent-memory-source-v1 to a protocol 10 peer",
+      list(field(compatibility.body, "capabilities")).includes(AGENT_MEMORY_SOURCE_CAPABILITY),
+      summary(compatibility),
+    );
+    const writes = callsOf("updateAgent").length;
+    const accessWrites = callsOf("mcpAccessSet").length;
+    const adminRead = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.settings, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      ...v10,
+    });
+    check(
+      "an admin reads that the memory source is OpenBot for an agent with no own value",
+      adminRead.status === 200 && isDeepStrictEqual(adminRead.body, { memory: "openbot", account: null }),
+      summary(adminRead),
+    );
+    const unsupported = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.settings, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "the memory source routes without the capability get 400 agentSettingsUnsupported",
+      errorIs(unsupported, 400, sourceText("error.team.agentSettingsUnsupported")),
+      summary(unsupported),
+    );
+    const memberRead = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.settings, {
+      token: bobToken,
+      json: { agentId: "agent-ada" },
+      ...v10,
+    });
+    const memberSet = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
+      token: bobToken,
+      json: { agentId: "agent-ada", memory: "off" },
+      ...v10,
+    });
+    check(
+      "a member cannot read or set the memory source",
+      errorIs(memberRead, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(memberSet, 403, sourceText("error.team.adminRequired")) &&
+        callsOf("updateAgent").length === writes,
+      [summary(memberRead), summary(memberSet)],
+    );
+    const noAccount = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memory: "hindsight" },
+      ...v10,
+    });
+    const unknownRow = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
+      token: adaToken,
+      json: {
+        agentId: "agent-ada",
+        memory: "hindsight",
+        mcpServerId: agentMemoryAppServerId("hindsight", "agent-ada"),
+      },
+      ...v10,
+    });
+    memorySourceMcpServers.push({
+      ...DEFAULT_MEMORY_APP_ROW,
+      id: "github",
+      url: mcpAccountUrl("https://api.githubcopilot.com/mcp/", agentMemoryAppAccountId("agent-ada")),
+    });
+    const wrongUrl = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memory: "hindsight", mcpServerId: "github" },
+      ...v10,
+    });
+    check(
+      "the host refuses an app source with no account, an unknown row, or another app's row, and writes nothing",
+      noAccount.status === 400 &&
+        errorIs(unknownRow, 400, sourceText("error.agent.memorySourceAccount")) &&
+        errorIs(wrongUrl, 400, sourceText("error.agent.memorySourceAccount")) &&
+        callsOf("updateAgent").length === writes &&
+        callsOf("mcpAccessSet").length === accessWrites,
+      [summary(noAccount), summary(unknownRow), summary(wrongUrl)],
+    );
+    const hindsightId = agentMemoryAppServerId("hindsight", "agent-ada");
+    memorySourceMcpServers.push({
+      ...DEFAULT_MEMORY_APP_ROW,
+      id: hindsightId,
+      url: mcpAccountUrl(AGENT_MEMORY_APP_URLS.hindsight, agentMemoryAppAccountId("agent-ada")),
+    });
+    memorySourceSignedOut.add(hindsightId);
+    const signedOut = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memory: "hindsight", mcpServerId: hindsightId },
+      ...v10,
+    });
+    memorySourceSignedOut.delete(hindsightId);
+    check(
+      "the host refuses the agent's own app row while it is not signed in",
+      errorIs(signedOut, 400, sourceText("error.agent.memorySourceAccount")) &&
+        callsOf("updateAgent").length === writes,
+      summary(signedOut),
+    );
+    const adminHindsight = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memory: "hindsight", mcpServerId: hindsightId },
+      ...v10,
+    });
+    const readHindsight = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.settings, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      ...v10,
+    });
+    const hindsightSettings = {
+      memory: "hindsight",
+      account: { mcpServerId: hindsightId, name: "Hindsight", signedIn: true },
+    };
+    check(
+      "an admin sets Hindsight with the agent's own sign-in, the row is kept from all agents, and the value reads back",
+      adminHindsight.status === 200 &&
+        isDeepStrictEqual(adminHindsight.body, hindsightSettings) &&
+        isDeepStrictEqual(readHindsight.body, hindsightSettings) &&
+        isDeepStrictEqual(callsOf("mcpAccessSet").at(-1), [hindsightId, []]) &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [
+          { agentId: "agent-ada", memory: true, memorySource: { app: "hindsight", mcpServerId: hindsightId } },
+        ]),
+      [summary(adminHindsight), summary(readHindsight), callsOf("mcpAccessSet").at(-1)],
+    );
+    const adminOff = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memory: "off" },
+      ...v10,
+    });
+    const builtinOff = await call("POST", AGENT_BUILTIN_MEMORY_ROUTES.settings, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      capabilities: [...sourceCapabilities, AGENT_BUILTIN_MEMORY_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "an admin turns memory off, the app source goes, and the older OpenBot memory route reads off",
+      adminOff.status === 200 &&
+        isDeepStrictEqual(adminOff.body, { memory: "off", account: null }) &&
+        isDeepStrictEqual(builtinOff.body, { memory: false }) &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [
+          { agentId: "agent-ada", memory: false, memorySource: null },
+        ]) &&
+        isDeepStrictEqual(callsOf("removeMcpServer").at(-1), [hindsightId]) &&
+        !memorySourceMcpServers.some((config) => config.id === hindsightId),
+      [summary(adminOff), summary(builtinOff), callsOf("removeMcpServer")],
+    );
+    const adminOpenBot = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memory: "openbot" },
+      ...v10,
+    });
+    check(
+      "an admin sets the memory source back to OpenBot",
+      adminOpenBot.status === 200 && isDeepStrictEqual(adminOpenBot.body, { memory: "openbot", account: null }),
+      summary(adminOpenBot),
+    );
+    memorySourceMcpServers.length = 0;
   }
 
   {

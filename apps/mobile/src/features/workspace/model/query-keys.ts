@@ -14,6 +14,7 @@ type AgentRecordPart =
   | "new-chat"
   | "plan-card"
   | "builtin-memory"
+  | "memory-source"
   | "fast-mode"
   | "instructions"
   | "publish"
@@ -28,6 +29,7 @@ export const AGENT_SETTINGS_PARTS: readonly string[] = [
   "new-chat",
   "plan-card",
   "builtin-memory",
+  "memory-source",
   "fast-mode",
   "session-settings",
   "provider-accounts",

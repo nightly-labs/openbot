@@ -214,4 +214,5 @@ export const messages = {
   "error.agent.terminalFailed": "無法啟動終端。",
   "error.agent.retryUnavailable": "現在無法重試此輪。",
   "error.agent.retryModelUnavailable": "此代理現在無法使用該模型。",
+  "error.agent.memorySourceAccount": "請先為此助手登入記憶應用。",
 } as const satisfies PartialTranslation<typeof source>;
