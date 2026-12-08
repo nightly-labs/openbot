@@ -21,6 +21,7 @@ export const messages = {
   "channel.conversation.waitLimit": "ממתין - {name} הגיע למגבלת השימוש",
   "channel.conversation.waitLimitReset": "ממתין - {name} הגיע למגבלת השימוש עד {reset}",
   "channel.conversation.askSomeoneElse": "לשאול מישהו אחר",
+  "channel.conversation.waitWork": "ממתין - {name} יתחיל כשהעבודה הנוכחית שלו תסתיים",
   "channel.conversation.archivedNotice": "הערוץ נמחק. תצוגה בלבד.",
   "channel.composer.label": "הודעה לערוץ",
   "channel.composer.placeholder": "הודעה אל {name}",

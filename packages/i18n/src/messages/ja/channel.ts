@@ -21,6 +21,7 @@ export const messages = {
   "channel.conversation.waitLimit": "待機中 - {name} は使用上限に達しています",
   "channel.conversation.waitLimitReset": "待機中 - {name} は {reset} まで使用上限に達しています",
   "channel.conversation.askSomeoneElse": "他のメンバーに頼む",
+  "channel.conversation.waitWork": "待機中 - 今の作業が終わると {name} が開始します",
   "channel.conversation.archivedNotice": "削除済みのチャンネルです。プレビューのみです。",
   "channel.composer.label": "チャンネルへのメッセージ",
   "channel.composer.placeholder": "{name} へのメッセージ",

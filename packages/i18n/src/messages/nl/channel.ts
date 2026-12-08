@@ -22,6 +22,7 @@ export const messages = {
   "channel.conversation.waitLimit": "Wachten - {name} heeft zijn gebruikslimiet bereikt",
   "channel.conversation.waitLimitReset": "Wachten - {name} heeft zijn gebruikslimiet bereikt tot {reset}",
   "channel.conversation.askSomeoneElse": "Iemand anders vragen",
+  "channel.conversation.waitWork": "Wachten - {name} begint als het huidige werk klaar is",
   "channel.conversation.archivedNotice": "Verwijderd kanaal. Alleen voorvertoning.",
   "channel.composer.label": "Bericht aan kanaal",
   "channel.composer.placeholder": "Bericht aan {name}",

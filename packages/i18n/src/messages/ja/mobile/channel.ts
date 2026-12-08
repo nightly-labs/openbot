@@ -47,6 +47,7 @@ export const messages = {
   "mobile.channel.chat.waitBrowser": "待機中 - {holder} がブラウザーを {name} より先に使っています",
   "mobile.channel.chat.waitLimit": "待機中 - {name} は使用上限に達しています",
   "mobile.channel.chat.waitLimitReset": "待機中 - {name} は {reset} まで使用上限に達しています",
+  "mobile.channel.chat.waitWork": "待機中 - 今の作業が終わると {name} が開始します",
   "mobile.channel.records.loadFailed": "チャンネルの設定を読み込めませんでした。",
   "mobile.channel.records.gone": "この項目は利用できなくなりました。",
   "mobile.channel.records.enabled": "有効",

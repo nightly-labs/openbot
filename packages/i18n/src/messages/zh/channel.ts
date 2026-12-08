@@ -20,6 +20,7 @@ export const messages = {
   "channel.conversation.waitLimit": "等待中 - {name} 已达到使用额度",
   "channel.conversation.waitLimitReset": "等待中 - {name} 已达到使用额度，{reset} 恢复",
   "channel.conversation.askSomeoneElse": "改问其他成员",
+  "channel.conversation.waitWork": "等待中 - {name} 完成当前工作后将开始",
   "channel.conversation.archivedNotice": "已删除的频道，仅供预览。",
   "channel.composer.label": "发消息到频道",
   "channel.composer.placeholder": "发消息给 {name}",

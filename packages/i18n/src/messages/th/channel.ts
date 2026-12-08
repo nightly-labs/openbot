@@ -20,6 +20,7 @@ export const messages = {
   "channel.conversation.waitLimit": "กำลังรอ - {name} ถึงขีดจำกัดการใช้งานแล้ว",
   "channel.conversation.waitLimitReset": "กำลังรอ - {name} ถึงขีดจำกัดการใช้งานแล้วจนถึง {reset}",
   "channel.conversation.askSomeoneElse": "ถามคนอื่น",
+  "channel.conversation.waitWork": "กำลังรอ - {name} จะเริ่มเมื่องานปัจจุบันเสร็จสิ้น",
   "channel.conversation.archivedNotice": "ช่องที่ลบแล้ว ดูได้อย่างเดียว",
   "channel.composer.label": "ข้อความถึงช่อง",
   "channel.composer.placeholder": "ส่งข้อความถึง {name}",

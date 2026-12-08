@@ -2017,7 +2017,30 @@ export class ChannelService {
     if (before !== undefined) return stored;
     const page = { ...stored, tasks: this.store.withSeenDependencies(channelId, stored.tasks) };
     const waits = this.taskWaits(channelId, page.tasks);
-    return waits.length ? { ...page, waits } : page;
+    const startingTaskIds = this.startingTaskIds(channelId, page.tasks);
+    return {
+      ...page,
+      ...(waits.length ? { waits } : {}),
+      ...(startingTaskIds.length ? { startingTaskIds } : {}),
+    };
+  }
+
+  startingTaskIds(channelId: string, tasks: readonly ChannelTask[]): string[] {
+    const starting = new Set(
+      this.store.assignmentsInStates(channelId, ["starting"]).map((assignment) => assignment.taskId),
+    );
+    const stoppedRoots = new Set(
+      tasks.filter((task) => STOPPED_TASK_STATES.includes(task.state)).map((task) => task.id),
+    );
+    return tasks.flatMap((task) =>
+      task.state === "queued" &&
+      task.ownerAgentId &&
+      starting.has(task.id) &&
+      !stoppedRoots.has(task.rootTaskId) &&
+      !this.hooks.usageLimited?.(task.ownerAgentId)
+        ? [task.id]
+        : [],
+    );
   }
 
   taskWaits(channelId: string, tasks: readonly ChannelTask[]): ChannelTaskWait[] {
@@ -2067,6 +2090,7 @@ export class ChannelService {
             workingAgentIds: [...new Set(assignments.map((assignment) => assignment.agentId))],
           },
         ];
+      if (this.hooks.busy(agentId, channelId)) return [{ taskId: task.id, agentId, reason: "agent-working" }];
       if (!task.resources.some(reserves)) return [];
       scheduling ??= this.#scheduling();
       const held = this.#resourceWait(task, scheduling.tasks, scheduling.assignments);
@@ -4209,6 +4233,7 @@ function terminal(task: ChannelTask): boolean {
   return task.state === "completed" || task.state === "cancelled";
 }
 const ACTIVE_ASSIGNMENT_STATES: readonly ChannelAssignment["state"][] = ["starting", "running", "queued"];
+const STOPPED_TASK_STATES: readonly ChannelTask["state"][] = ["paused", "failed", "cancelled"];
 function channelCandidate(message: ConversationMessage): boolean {
   return (
     message.author === "assistant" ||

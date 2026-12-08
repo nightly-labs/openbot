@@ -63,6 +63,7 @@ function useWaitText(channelId: string) {
         ? t("channel.conversation.waitPlace", { name, working: format.list(working) })
         : t("channel.conversation.waitFull", { name });
     }
+    if (wait.reason === "agent-working") return t("channel.conversation.waitWork", { name });
     return wait.channelId === channelId
       ? t("channel.conversation.waitHere", { name })
       : t("queue.hold.named", { name, channel: wait.channelName });

@@ -47,6 +47,7 @@ export const messages = {
   "mobile.channel.chat.waitBrowser": "Wachten - {holder} gebruikt de browser vóór {name}",
   "mobile.channel.chat.waitLimit": "Wachten - {name} heeft zijn gebruikslimiet bereikt",
   "mobile.channel.chat.waitLimitReset": "Wachten - {name} heeft zijn gebruikslimiet bereikt tot {reset}",
+  "mobile.channel.chat.waitWork": "Wachten - {name} begint als het huidige werk klaar is",
   "mobile.channel.records.loadFailed": "Kan de kanaalinstellingen niet laden.",
   "mobile.channel.records.gone": "Dit item is niet meer beschikbaar.",
   "mobile.channel.records.enabled": "Aan",
