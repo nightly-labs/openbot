@@ -3275,6 +3275,22 @@ export class ChannelService {
     return person !== null && !(this.hooks.remotePerson?.(person.id) ?? false);
   });
 
+  readonly remoteRequesterIds = Effect.fn("ChannelService.remoteRequesterIds")(function* (
+    this: ChannelService,
+    channelId: string,
+    agentId: string,
+    turnId: string,
+  ) {
+    const { task, tasks } = yield* this.#runningTask(channelId, agentId, turnId);
+    const message = (messageId: string) => this.store.message(channelId, messageId);
+    const people = [channelRequester(task, tasks, message), requestPerson(message(task.requestMessageId))];
+    return [
+      ...new Set(
+        people.flatMap((person) => (person && (this.hooks.remotePerson?.(person.id) ?? false) ? [person.id] : [])),
+      ),
+    ];
+  });
+
   readonly localRequestHolds = Effect.fn("ChannelService.localRequestHolds")(function* (
     this: ChannelService,
     channelId: string,

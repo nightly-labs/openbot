@@ -2181,7 +2181,13 @@ export class OpenBotToolRouter {
     }
     const channelId = this.#channels.store.channelForThread(executionThreadId);
     if (channelId && (params.tool.startsWith("channel_") || params.tool === "send_message")) {
-      if (params.tool === "send_message") throw new Error("Use channel_assign or channel_transfer for channel work.");
+      if (params.tool === "send_message") {
+        if (!sendsOnlyToSelf(params.arguments, senderAgentId))
+          throw new Error(
+            "Use channel_assign or channel_transfer for channel work. To tell your own main chat something, call send_message with only your own agent id in recipientAgentIds.",
+          );
+        return yield* this.#sendNoteToOwnChat(params, senderAgentId, channelId);
+      }
       return openBotToolResult(
         yield* this.#channels.tool(
           channelId,
@@ -4156,6 +4162,53 @@ export class OpenBotToolRouter {
     Effect.uninterruptible,
   );
 
+  readonly #sendNoteToOwnChat = Effect.fn("OpenBotToolRouter.sendNoteToOwnChat")(
+    function* (
+      this: OpenBotToolRouter,
+      params: DynamicToolCallParams,
+      senderAgentId: string,
+      channelId: string,
+    ): Effect.fn.Return<OpenBotToolResponse, ToolOperationFailed> {
+      const args = isRecord(params.arguments) ? params.arguments : {};
+      if (!isString(args.text) || args.text.trim().length === 0) throw new Error("text is required.");
+      const paths = args.paths ?? [];
+      if (!Array.isArray(paths) || !paths.every((item) => isString(item))) {
+        throw new Error("paths must be an array of local file paths.");
+      }
+      const requesterIds = yield* this.#channels
+        .remoteRequesterIds(channelId, senderAgentId, params.turnId)
+        .pipe(toToolOperationFailed);
+      const receipt = yield* this.#mailbox
+        .enqueue({
+          sender: { kind: "agent", agentId: senderAgentId },
+          senderChannelId: channelId,
+          ...(requesterIds.length > 0 ? { requesterIds } : {}),
+          recipientAgentIds: [senderAgentId],
+          text: args.text,
+          sourcePaths: paths,
+          replyToMessageId: null,
+          expectsReply: false,
+          idempotencyKey: toolCallIdempotencyKey(params),
+        })
+        .pipe(toToolOperationFailed);
+      const deliveries = yield* Effect.forEach(
+        receipt.deliveries,
+        (delivery) =>
+          this.#hooks.steerAgentMessage(delivery.recipientAgentId, delivery.id).pipe(
+            Effect.map((steer) => {
+              this.#mailboxSync.emitQueue(delivery.recipientAgentId);
+              this.#drain.scheduleDrain(delivery.recipientAgentId);
+              return sentDelivery(delivery, steer);
+            }),
+          ),
+        { concurrency: "unbounded" },
+      );
+      return openBotToolResult({ ...receipt, deliveries, note: OWN_CHAT_NOTE_SENT });
+    },
+    Effect.catchDefect((cause) => Effect.fail(new ToolOperationFailed({ cause }))),
+    Effect.uninterruptible,
+  );
+
   readonly #sendMessage = Effect.fn("OpenBotToolRouter.sendMessage")(
     function* (
       this: OpenBotToolRouter,
@@ -4293,6 +4346,18 @@ export class OpenBotToolRouter {
     Effect.uninterruptible,
   );
 }
+
+function sendsOnlyToSelf(args: unknown, senderAgentId: string): boolean {
+  return (
+    isRecord(args) &&
+    Array.isArray(args.recipientAgentIds) &&
+    args.recipientAgentIds.length === 1 &&
+    args.recipientAgentIds[0] === senderAgentId
+  );
+}
+
+const OWN_CHAT_NOTE_SENT =
+  "OpenBot sent this note to your main chat. A turn there gives it to the user. Continue the channel work here.";
 
 type SentDelivery = QueuedMessageReceipt["deliveries"][number] & {
   outcome?: "steered" | "queued";
