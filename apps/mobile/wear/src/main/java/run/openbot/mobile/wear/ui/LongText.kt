@@ -31,32 +31,43 @@ private val PARAGRAPH_GAP = 6.dp
 private val MEASURE_SLACK = 2.dp
 private const val CACHED_TEXTS = 16
 
+enum class LongTextKind { Body, Small, Code }
+
 data class TextLine(val text: String, val paragraph: String?, val startsParagraph: Boolean)
 
 class TextLines(
   private val measurer: TextMeasurer,
   private val widthPx: Int,
-  val prose: TextStyle,
-  val code: TextStyle,
+  private val styles: Map<LongTextKind, TextStyle>,
 ) {
-  private val cache = HashMap<Pair<String, Boolean>, List<TextLine>>()
+  private val cache = HashMap<Pair<String, LongTextKind>, List<TextLine>>()
 
-  fun of(text: String, monospaced: Boolean): List<TextLine> {
+  fun style(kind: LongTextKind): TextStyle = styles.getValue(kind)
+
+  fun of(text: String, kind: LongTextKind): List<TextLine> {
     if (cache.size > CACHED_TEXTS) cache.clear()
-    return cache.getOrPut(text to monospaced) { measured(text, if (monospaced) code else prose) }
+    return cache.getOrPut(text to kind) { measured(text, kind) }
   }
 
-  private fun measured(text: String, style: TextStyle): List<TextLine> =
-    text.lines().map(String::trimEnd).filter(String::isNotBlank).flatMapIndexed { paragraphIndex, paragraph ->
-      val layout = measurer.measure(paragraph, style, constraints = Constraints(maxWidth = widthPx))
+  private fun measured(text: String, kind: LongTextKind): List<TextLine> {
+    val sourceLines = text.lines().map(String::trimEnd)
+    val paragraphs =
+      if (kind == LongTextKind.Code) {
+        sourceLines.dropWhile(String::isBlank).dropLastWhile(String::isBlank)
+      } else {
+        sourceLines.filter(String::isNotBlank)
+      }
+    return paragraphs.flatMapIndexed { paragraphIndex, paragraph ->
+      val layout = measurer.measure(paragraph, style(kind), constraints = Constraints(maxWidth = widthPx))
       (0 until layout.lineCount).map { line ->
         TextLine(
           paragraph.substring(layout.getLineStart(line), layout.getLineEnd(line, visibleEnd = true)),
-          paragraph = paragraph.takeIf { line == 0 },
-          startsParagraph = paragraphIndex > 0 && line == 0,
+          paragraph = paragraph.takeIf { line == 0 && it.isNotBlank() },
+          startsParagraph = kind != LongTextKind.Code && paragraphIndex > 0 && line == 0,
         )
       }
     }
+  }
 }
 
 @Composable
@@ -65,9 +76,13 @@ fun rememberTextLines(): TextLines {
   val screen = LocalConfiguration.current.screenWidthDp.dp
   val padding = ScreenScaffoldDefaults.contentPadding.calculateLeftPadding(LayoutDirection.Ltr)
   val widthPx = with(LocalDensity.current) { (screen - padding * 2 - TEXT_INSET * 2 - MEASURE_SLACK).roundToPx() }
-  val prose = MaterialTheme.typography.bodyMedium
-  val code = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
-  return remember(measurer, widthPx, prose, code) { TextLines(measurer, widthPx, prose, code) }
+  val styles =
+    mapOf(
+      LongTextKind.Body to MaterialTheme.typography.bodyMedium,
+      LongTextKind.Small to MaterialTheme.typography.bodySmall,
+      LongTextKind.Code to MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+    )
+  return remember(measurer, widthPx, styles) { TextLines(measurer, widthPx, styles) }
 }
 
 fun TransformingLazyColumnScope.longText(
@@ -75,10 +90,10 @@ fun TransformingLazyColumnScope.longText(
   lines: TextLines,
   key: String,
   text: String,
-  monospaced: Boolean = false,
+  kind: LongTextKind = LongTextKind.Body,
 ) {
-  val measured = lines.of(text, monospaced)
-  val style = if (monospaced) lines.code else lines.prose
+  val measured = lines.of(text, kind)
+  val style = lines.style(kind)
   items(measured.size, key = { index -> "$key-$index" }) { index -> LineItem(spec, measured[index], style) }
 }
 

@@ -355,7 +355,7 @@ private fun TransformingLazyColumnScope.approvalDetail(
       }
     }
   }
-  longText(spec, lines, "body", wait.body, monospaced = true)
+  longText(spec, lines, "body", wait.body, LongTextKind.Code)
   wait.location?.takeIf { it.isNotEmpty() }?.let { location ->
     item {
       Text(
@@ -366,7 +366,7 @@ private fun TransformingLazyColumnScope.approvalDetail(
       )
     }
   }
-  wait.why?.takeIf { it.isNotEmpty() }?.let { why -> longText(spec, lines, "why", why) }
+  wait.why?.takeIf { it.isNotEmpty() }?.let { why -> longText(spec, lines, "why", why, LongTextKind.Small) }
   if (wait.whole) {
     item(key = "allow") {
       val store = LocalStore.current
