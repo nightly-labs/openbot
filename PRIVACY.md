@@ -1059,7 +1059,7 @@ the SMTP provider sends it only when Cloudflare surely did not send it. Cloudfla
 recipient address and message content as the SMTP provider. OpenBot does not use the other service
 after an unconfirmed send, so you do not get the same message twice.
 
-Before it sends a sign-in code, a team invitation or an ownership transfer, the account service
+Before it sends a sign-in code or a team invitation, the account service
 checks that the domain of the recipient address can receive mail. For a domain that is not a common
 mail provider, it asks Cloudflare DNS over HTTPS (`cloudflare-dns.com`) for the MX, A and AAAA
 records of the domain. The query has only the domain, not the address. The service keeps the result

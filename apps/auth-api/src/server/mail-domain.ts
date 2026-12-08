@@ -96,7 +96,7 @@ const decodeDnsResponse = Schema.decodeUnknownOption(DnsResponse);
 
 export type DnsLookup = (domain: string, type: "MX" | "A" | "AAAA") => Effect.Effect<Option.Option<DnsResponse>>;
 
-export const dnsOverHttpsLookup: DnsLookup = (domain, type) =>
+const dnsOverHttpsLookup: DnsLookup = (domain, type) =>
   Effect.tryPromise({
     try: async (signal) => {
       const url = new URL(DNS_OVER_HTTPS_URL);

@@ -626,10 +626,18 @@ export class AuthService {
       yield* this.#enforceRateLimit(`invite:user:${userId}`, 20, now);
       yield* this.#enforceRateLimit(`invite:email:${email}`, 5, now);
       yield* this.#enforceRateLimit(`invite:ip:${normalizeSourceIp(sourceIp)}`, 30, now);
-      if (!(yield* dependencies.receivesMail(email))) return yield* invalidEmail();
     },
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
   ).bind(this);
+
+  readonly ensureReceivesMail = Effect.fn("AuthService.ensureReceivesMail")(
+    function* (recipientEmail: string): Effect.fn.Return<void, AuthWorkflowFailure, AuthDependencies> {
+      const dependencies = yield* AuthDependencies;
+      const email = yield* authValidate(() => normalizeEmail(recipientEmail));
+      if (!(yield* dependencies.receivesMail(email))) return yield* invalidEmail();
+    },
+    (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
+  );
 
   readonly enforceTeamTunnelRateLimit = Effect.fn("AuthService.enforceTeamTunnelRateLimit")(
     function* (
