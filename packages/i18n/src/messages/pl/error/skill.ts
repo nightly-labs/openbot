@@ -59,7 +59,7 @@ export const messages = {
     "Ta umiejętność zmieniła się po wersji {revision}. Jej najnowsza wersja to {latest}. Przeczytaj ją, zanim ją poprawisz.",
   "error.skill.localNameTaken": "Lokalna umiejętność o tej nazwie już istnieje. Zamiast tego ją zmień.",
   "error.skill.localNameClash":
-    "Ta nazwa i lokalna umiejętność „{name}” dają tę samą wartość „{slug}”. Aby zmienić tę umiejętność, popraw ją. Aby dodać nową umiejętność, zmień litery łacińskie lub cyfry w tej nazwie.",
+    "Lokalna umiejętność „{name}” już używa nazwy folderu „{slug}”, którą daje ta nazwa. Aby zmienić tę umiejętność, popraw ją. Aby dodać nową umiejętność, użyj w nazwie innych angielskich słów lub cyfr: nazwę folderu tworzą tylko litery a-z i cyfry.",
   "error.skill.localKeepName": "Nie zmieniaj nazwy umiejętności podczas jej poprawiania.",
   "error.skill.localRelativeFolder": "Użyj względnego folderu umiejętności w bieżącym obszarze roboczym agenta.",
   "error.skill.localSourceOutside": "Źródło umiejętności musi być w obszarze roboczym agenta.",

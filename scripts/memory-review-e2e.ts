@@ -202,6 +202,7 @@ const SKILL_LEARNER: SkillLearner = {
           revision: 1,
         })
       : Effect.fail(new Error("No such skill.")),
+  canCreate: () => Effect.succeed(true),
   save: (agentId, draft) =>
     saveFails
       ? Effect.fail(new Error("The install failed."))

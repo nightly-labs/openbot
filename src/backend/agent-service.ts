@@ -955,6 +955,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ? {
             skillLearner: {
               read: (skillId) => Effect.suspend(() => skillLearner().read(skillId)),
+              canCreate: (name) => Effect.suspend(() => skillLearner().canCreate(name)),
               save: (agentId, draft) => Effect.suspend(() => skillLearner().save(agentId, draft)),
             },
           }

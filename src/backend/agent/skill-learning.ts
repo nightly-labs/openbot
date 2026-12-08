@@ -19,6 +19,7 @@ export type LearnedSkillDraft =
 
 export interface SkillLearner {
   read(skillId: string): Effect.Effect<LearnedSkillSource, unknown>;
+  canCreate(name: string): Effect.Effect<boolean, unknown>;
   save(agentId: string, draft: LearnedSkillDraft): Effect.Effect<SkillConversationEvent, unknown>;
 }
 

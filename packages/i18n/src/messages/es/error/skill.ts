@@ -58,7 +58,7 @@ export const messages = {
     "Esta habilidad cambió después de la revisión {revision}. Su última revisión es {latest}. Léela antes de modificarla.",
   "error.skill.localNameTaken": "Ya existe una habilidad local con este nombre. Modifícala en su lugar.",
   "error.skill.localNameClash":
-    'Este nombre y la habilidad local "{name}" se convierten en "{slug}". Para cambiar esa habilidad, modifícala. Para añadir una habilidad nueva, cambia las letras latinas o los dígitos de este nombre.',
+    'La habilidad local "{name}" ya usa el nombre de carpeta "{slug}", que da este nombre. Para cambiar esa habilidad, modifícala. Para añadir una habilidad nueva, usa otras palabras en inglés u otros dígitos en el nombre: solo las letras a-z y los dígitos forman el nombre de carpeta.',
   "error.skill.localKeepName": "Mantén el nombre de la habilidad al modificarla.",
   "error.skill.localRelativeFolder":
     "Usa una carpeta de habilidades relativa dentro del espacio de trabajo del agente actual.",
