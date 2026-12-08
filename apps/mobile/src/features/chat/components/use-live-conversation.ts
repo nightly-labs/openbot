@@ -792,6 +792,7 @@ function createController({
       if (!open || exiting || (phase !== "thinking" && phase !== "speaking")) return;
       void haptics.impact("light");
       listen();
+      cueDue = false;
     },
     end(): void {
       if (!open || exiting) return;
