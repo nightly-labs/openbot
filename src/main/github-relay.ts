@@ -1,6 +1,6 @@
 import type { GitHubDeliveryStatus } from "@openbot/contracts/signal-protocol/github-route";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
-import { Effect, Result } from "effect";
+import { Effect, Result, Semaphore } from "effect";
 import type { WorkflowsHandle } from "../backend/workflows/workflows";
 import type { CentralAuthOperationError } from "./central-auth-effects";
 import type { GitHubRouteTicket, GitHubRouteTicketRepository } from "./central-auth-manager";
@@ -46,6 +46,7 @@ export class GitHubRelay {
   #heldTimer: ReturnType<typeof setInterval> | null = null;
   #heldRead = false;
   #gapFrom: number | null = null;
+  readonly #heldFile = Semaphore.makeUnsafe(1);
 
   constructor(options: GitHubRelayOptions) {
     this.#options = options;
@@ -60,7 +61,7 @@ export class GitHubRelay {
       this.#releaseRoute();
       this.#heldRead = true;
       this.#gapFrom = null;
-      void Effect.runPromise(this.#options.held.clear);
+      void Effect.runPromise(this.#heldFile.withPermit(this.#options.held.clear));
       return;
     }
     if (!this.#release) {
@@ -99,14 +100,19 @@ export class GitHubRelay {
   }
 
   readonly #markHeld = Effect.fn("GitHubRelay.markHeld")(function* (this: GitHubRelay) {
-    if (!this.#release || !this.#heldRead || this.#gapFrom !== null || !this.connected()) return;
-    yield* this.#options.held
-      .write(Date.now())
-      .pipe(
-        Effect.catch((failure) =>
-          Effect.sync(() => logger.warn("The time of the GitHub route was not saved.", toLogValue(failure))),
-        ),
-      );
+    yield* this.#heldFile.withPermit(
+      Effect.suspend(() =>
+        !this.#release || !this.#heldRead || this.#gapFrom !== null || !this.connected()
+          ? Effect.void
+          : this.#options.held
+              .write(Date.now())
+              .pipe(
+                Effect.catch((failure) =>
+                  Effect.sync(() => logger.warn("The time of the GitHub route was not saved.", toLogValue(failure))),
+                ),
+              ),
+      ),
+    );
   }).bind(this);
 
   readonly #ready = Effect.fn("GitHubRelay.ready")(function* (
