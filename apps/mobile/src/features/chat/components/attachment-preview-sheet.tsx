@@ -123,7 +123,7 @@ export function AttachmentPreviewSheet({
               <X size={22} color="white" />
             </ChatGlassIconButton>
             <View className="flex-1 gap-0.5">
-              <Typography.Paragraph numberOfLines={1} className="font-semibold text-white">
+              <Typography.Paragraph numberOfLines={1} ellipsizeMode="middle" className="font-semibold text-white">
                 {current.name}
               </Typography.Paragraph>
               <Typography.Paragraph type="body-sm" className="text-white/60">
