@@ -8,6 +8,24 @@ import { ProviderSignInError } from "../provider-client-effects";
 import { stopProcessTree } from "../windows-process-tree";
 import { TimeoutError } from "../with-timeout";
 
+const FAILURE_CAUSE_DEPTH = 4;
+
+/**
+ * The text to show for a provider failure. Effect wraps every failure in a tagged error, and a
+ * `Schema.Defect` cause is an `Error` with the real message, so a plain `error.message` is often
+ * `""` and Settings falls back to "could not connect". Reading the nested cause keeps the specific
+ * "cancelled" or "timed out" text.
+ */
+export function providerFailureText(error: unknown): string {
+  let current: unknown = error;
+  for (let depth = 0; depth < FAILURE_CAUSE_DEPTH; depth += 1) {
+    if (!(current instanceof Error)) break;
+    if (current.message) return current.message;
+    current = current.cause;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
 export function isProviderTimeout(error: unknown): boolean {
   return (
     (error instanceof CodexCliError && error.code === "timeout") ||
@@ -44,11 +62,7 @@ export function providerFailureStatus(
   platform: NodeJS.Platform = process.platform,
 ): Omit<AgentProviderStatus, "id"> {
   // Command Code's own text tells Windows users to run `cmd login`, which names the shell there.
-  const message = rewriteLoginHint(
-    redactText(error instanceof Error ? error.message : String(error)),
-    provider,
-    platform,
-  );
+  const message = rewriteLoginHint(redactText(providerFailureText(error)), provider, platform);
   if (error instanceof ProviderSignInError) return { state: "sign-in-required", version: version ?? null, message };
   if (error instanceof CodexCliError) {
     if (error.code === "timeout") return { state: "error", version: version ?? null, message };
@@ -79,7 +93,7 @@ export function emittedProviderError(
   error: string | Error,
   platform: NodeJS.Platform = process.platform,
 ): string | Error {
-  const rewritten = rewriteLoginHint(error instanceof Error ? error.message : error, provider, platform);
+  const rewritten = rewriteLoginHint(providerFailureText(error), provider, platform);
   if (error instanceof Error) {
     if (rewritten === error.message) return error;
     // Keep the exit-detail subclass: other code checks for it when it classifies the failure.

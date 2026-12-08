@@ -712,6 +712,10 @@ export const messages = {
   "error.provider.openrouterSignIn": "Füge einen OpenRouter-API-Schlüssel hinzu, um fortzufahren.",
   "error.provider.terminalLoginFailed":
     "Das Anmeldeterminal konnte nicht geöffnet werden. Öffne die Anbieter-CLI auf diesem Host, melde dich dort an und aktualisiere dann die Anbieter.",
+  "error.provider.terminalLoginCancelled": "Die Anmeldung wurde vor dem Ende abgebrochen. Es hat sich nichts geändert.",
+  "error.provider.terminalLoginTimedOut":
+    "Die Anmeldung hat zu lange gedauert. Versuche es erneut und schließe die Seite ab, die die Anbieter-CLI im Browser öffnet.",
+  "error.provider.terminalLoginStopped": "Die Anmeldung wurde beendet: {reason}. Versuche es erneut.",
   "error.provider.nativeArchiveInvalid": "Der Anbieter-Download enthält keine gültige Installation.",
   "error.provider.nativeChecksum": "Die Anbieterinstallation hat die Integritätsprüfung nicht bestanden.",
   "error.provider.registryUnavailable": "Die ACP-Registry ist nicht verfügbar. Versuche es erneut.",

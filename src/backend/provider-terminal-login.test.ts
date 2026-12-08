@@ -4,11 +4,16 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { localizeSourceText, sourceText } from "@openbot/i18n/source";
 import { Cause, Effect, Exit, type Scope } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
+import { CliLoginFlow } from "./agent/cli-login-flow";
+import { providerFailureStatus } from "./agent/provider-status";
+import type { RunningProcess } from "./process-launch";
 import {
   type ProviderPtySession,
   PtyProcess,
+  ptyLoginDone,
   type StopPtyLoginTarget,
   startProviderPtyLogin,
   stopPtyLogin,
@@ -108,6 +113,74 @@ process.exit(tty && sized && rawMode ? 0 : 1);
 `;
 
 const ARGUMENTS = ["a b", "a&b", "a|b", 'a"b', 'a\\"b', "a\\", "C:\\x y\\", "%PATH%", "", "a  b"];
+
+/**
+ * A stand-in for the pseudo-terminal whose CLI ignores `SIGTERM`, like Command Code's own handler,
+ * and only dies on `SIGKILL`. No `pid` keeps the Windows process-tree helper away from a made-up
+ * process, so the same fake runs on every host.
+ */
+function fakePtyLogin() {
+  const signals: NodeJS.Signals[] = [];
+  let code: number | null = null;
+  const listeners: ((value: number | null, signal: NodeJS.Signals | null) => void)[] = [];
+  const finish = (value: number) => {
+    if (code !== null) return;
+    code = value;
+    for (const listener of listeners.splice(0)) listener(value, null);
+  };
+  const login: RunningProcess & StopPtyLoginTarget = {
+    get exitCode() {
+      return code;
+    },
+    get signalCode(): NodeJS.Signals | null {
+      return null;
+    },
+    get interrupted() {
+      return signals.length > 0;
+    },
+    result: () => (code === null ? null : { code, signal: null }),
+    kill: (signal = "SIGHUP") => {
+      signals.push(signal);
+      // SIGTERM is ignored on purpose; only the forced signal ends this login.
+      if (signal === "SIGKILL") finish(137);
+      return true;
+    },
+    once(_event, listener) {
+      listeners.push(listener);
+      return login;
+    },
+    off(_event, listener) {
+      const index = listeners.indexOf(listener);
+      if (index >= 0) listeners.splice(index, 1);
+      return login;
+    },
+  };
+  return { login, signals };
+}
+
+/**
+ * Runs `CliLoginFlow`, the object the runtime uses for Connect and Cancel. `start` returns the fake
+ * PTY and the real `ptyLoginDone`, so the test covers the same stop, scope and status path that a
+ * real login takes, with no OAuth.
+ */
+function flowHarness(scoped: Scope.Scope) {
+  const failures: unknown[] = [];
+  let cleared = 0;
+  const flow = new CliLoginFlow({
+    scope: () => scoped,
+    resolveCli: () => Effect.succeed({ executable: process.execPath, version: "1.0.0" }),
+    authenticate: () => Effect.die("a failing login must not authenticate"),
+    activate: () => Effect.die("a failing login must not activate a client"),
+    setConnecting: () => undefined,
+    clearConnectionState: () => {
+      cleared += 1;
+    },
+    setFailure: (_provider, error) => {
+      failures.push(error);
+    },
+  });
+  return { flow, failures, cleared: () => cleared };
+}
 
 describe("provider terminal login", () => {
   it("passes the CLI arguments through the Windows console script", () => {
@@ -294,6 +367,70 @@ describe("provider terminal login", () => {
     expect(failureText(exit)).toContain("timed out");
     expect(Date.now() - started).toBeLessThan(20_000);
   }, 60_000);
+
+  it("runs the whole cancel path with a PTY that ignores SIGTERM", async () => {
+    // Cancel reaches the same code the runtime uses: the flow stops the tree, closes the login scope
+    // and waits for the task. The CLI here ignores the polite signal, so only SIGKILL can end it.
+    let signals: NodeJS.Signals[] = [];
+    const result = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const { flow, failures, cleared } = flowHarness(yield* Effect.scope);
+          yield* flow.start("commandcode", () =>
+            Effect.gen(function* () {
+              const fake = fakePtyLogin();
+              signals = fake.signals;
+              yield* Effect.addFinalizer(() => stopPtyLogin(fake.login).pipe(Effect.ignore));
+              return { child: fake.login, done: ptyLoginDone(fake.login, 30_000) };
+            }),
+          );
+          yield* flow.cancel("commandcode", sourceText("error.provider.terminalLoginCancelled"));
+          return { failures, cleared: cleared() };
+        }),
+      ),
+    );
+    // A cancel ends the process for real, and Settings gets the specific "cancelled" text instead of
+    // the generic "could not connect" fallback.
+    expect(signals).toContain("SIGTERM");
+    expect(signals).toContain("SIGKILL");
+    expect(result.cleared).toBe(0);
+    expect(result.failures).toHaveLength(1);
+    const status = providerFailureStatus("commandcode", result.failures[0], "1.0.0", "linux");
+    const message = status.message ?? "";
+    expect(message).toContain("cancelled");
+    expect(message).not.toContain("could not connect");
+    expect(localizeSourceText(message, "pl")).toContain("anulowane");
+  }, 20_000);
+
+  it("reports a timeout from the whole flow with the specific message, not the generic one", async () => {
+    // The PTY refuses to exit on SIGTERM, so the timeout escalates to SIGKILL and fails. The error
+    // then travels through `CliLoginFlow` and the provider status, which must keep the specific text
+    // and localize it instead of showing "OpenBot could not connect…".
+    let failure: unknown;
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const { flow, failures } = flowHarness(yield* Effect.scope);
+          yield* flow.start("commandcode", () =>
+            Effect.gen(function* () {
+              const fake = fakePtyLogin();
+              yield* Effect.addFinalizer(() => stopPtyLogin(fake.login).pipe(Effect.ignore));
+              return { child: fake.login, done: ptyLoginDone(fake.login, 20) };
+            }),
+          );
+          // The timeout fires on its own; wait until the flow has reported it.
+          while (failures.length === 0) yield* Effect.sleep(20);
+          failure = failures[0];
+        }),
+      ),
+    );
+    const status = providerFailureStatus("commandcode", failure, "1.0.0", "linux");
+    const message = status.message ?? "";
+    expect(message.toLowerCase()).toContain("timed out");
+    expect(message).not.toContain("could not connect");
+    // The message is a source key, so Settings shows it in the user's language.
+    expect(localizeSourceText(message, "pl")).toContain("limit czasu");
+  }, 30_000);
 
   it("escalates to SIGKILL when the login ignores SIGTERM", async () => {
     // A CLI stuck in teardown can ignore SIGTERM; the stop must still end it. The fake models that,

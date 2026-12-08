@@ -600,6 +600,9 @@ export const messages = {
   "error.provider.openrouterSignIn": "請新增 OpenRouter API 金鑰以繼續。",
   "error.provider.terminalLoginFailed":
     "無法開啟登入終端。請在這台主機上開啟供應商 CLI 並在那裡登入，然後重新整理供應商。",
+  "error.provider.terminalLoginCancelled": "登入在完成前已取消。沒有任何更改。",
+  "error.provider.terminalLoginTimedOut": "登入在完成前超時。請重試，並完成供應商 CLI 在瀏覽器中開啟的頁面。",
+  "error.provider.terminalLoginStopped": "登入已停止：{reason}。請重試。",
   "error.provider.nativeArchiveInvalid": "供應商下載內容中不包含有效的安裝。",
   "error.provider.nativeChecksum": "供應商安裝未通過完整性校驗。",
   "error.provider.registryUnavailable": "ACP 登錄檔不可用，請重試。",

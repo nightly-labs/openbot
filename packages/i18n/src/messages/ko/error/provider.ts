@@ -677,6 +677,10 @@ export const messages = {
   "error.provider.openrouterSignIn": "계속하려면 OpenRouter API 키를 추가하세요.",
   "error.provider.terminalLoginFailed":
     "로그인 터미널을 열 수 없었어요. 이 호스트에서 제공자 CLI를 열어 로그인한 후 제공자를 새로 고치세요.",
+  "error.provider.terminalLoginCancelled": "로그인이 완료되기 전에 취소되었습니다. 변경된 내용은 없습니다.",
+  "error.provider.terminalLoginTimedOut":
+    "로그인 시간이 초과되었습니다. 다시 시도하고 공급자 CLI가 브라우저에서 여는 페이지를 마무리하세요.",
+  "error.provider.terminalLoginStopped": "로그인이 중지되었습니다: {reason}. 다시 시도하세요.",
   "error.provider.nativeArchiveInvalid": "제공자 다운로드에 올바른 설치 파일이 없어요.",
   "error.provider.nativeChecksum": "제공자 설치 파일이 무결성 검사를 통과하지 못했어요.",
   "error.provider.registryUnavailable": "ACP 레지스트리를 사용할 수 없어요. 다시 시도해 주세요.",

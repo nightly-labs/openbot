@@ -148,10 +148,10 @@ export function windowsTerminalLoginProcess(
 
 /**
  * Linux has no single terminal emulator, and the sign-in does not need one. OpenBot runs the CLI in
- * its own pseudo-terminal (`provider-pty-login.ts`), which gives Ink a real TTY on every distribution
- * without `gnome-terminal`, `konsole` or `xterm` on the machine. The CLI still needs to open its
- * authorization page in the host's browser; with no browser at all, the user runs `cmd login` in a
- * terminal of their own.
+ * its own pseudo-terminal (`provider-pty-login.ts`), which gives Ink a real TTY without
+ * `gnome-terminal`, `konsole` or `xterm` on the machine, and without depending on which emulator a
+ * distribution ships. The CLI still needs to open its authorization page in the host's browser; with
+ * no browser at all, the user runs `cmd login` in a terminal of their own.
  */
 
 export const startProviderTerminalLogin = Effect.fn("ProviderTerminalLogin.start")(function* (

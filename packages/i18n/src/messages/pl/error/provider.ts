@@ -681,6 +681,10 @@ export const messages = {
   "error.provider.openrouterSignIn": "Dodaj klucz API OpenRouter, aby kontynuować.",
   "error.provider.terminalLoginFailed":
     "Nie można otworzyć terminala logowania. Otwórz CLI dostawcy na tym hoście, zaloguj się tam, a potem odśwież dostawców.",
+  "error.provider.terminalLoginCancelled": "Logowanie zostało anulowane przed zakończeniem. Nic się nie zmieniło.",
+  "error.provider.terminalLoginTimedOut":
+    "Logowanie przekroczyło limit czasu. Spróbuj ponownie i dokończ stronę, którą otworzy CLI dostawcy w przeglądarce.",
+  "error.provider.terminalLoginStopped": "Logowanie zatrzymało się z powodem: {reason}. Spróbuj ponownie.",
   "error.provider.nativeArchiveInvalid": "Pobrany plik dostawcy nie zawiera prawidłowej instalacji.",
   "error.provider.nativeChecksum": "Instalacja dostawcy nie przeszła kontroli integralności.",
   "error.provider.registryUnavailable": "Rejestr ACP nie jest dostępny. Spróbuj ponownie.",

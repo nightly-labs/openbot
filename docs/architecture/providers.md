@@ -1506,15 +1506,15 @@ send `SIGKILL`, because the CLI's own signal handler can ignore or delay a polit
 always drains the output, because a pseudo-terminal blocks a chatty CLI once the buffer fills; it
 does not display or parse the TUI. The sign-in still needs the CLI to open its authorization page in
 the host's browser. On a host with no browser or no desktop session the CLI cannot finish the login,
-so Settings shows the timeout and the user can run `cmd login` in a terminal of their own instead;
-OpenBot does not claim to complete a headless sign-in.
+so Settings shows the timeout and the user runs `cmd login` in a terminal of their own instead;
+OpenBot does not claim to complete a headless sign-in. Cancel and a timeout set a specific status in
+Settings ("The sign-in was cancelled…" or "The sign-in timed out…"), not the generic "could not
+connect" message, so the user knows the attempt ended rather than failed to start.
 
-If the browser does not open, the user can run `cmd login` in their own terminal; Settings shows
-"Finish the sign-in if a browser page opens" and keeps the connect attempt cancellable. A CLI that
-falls back to asking for a pasted key cannot read that key from the hidden console on Windows:
-OpenBot does not read the Windows console's output, because a pipe would cost Ink its TTY. On Linux
-the same fallback stays invisible inside the pseudo-terminal, and OpenBot does not write into it,
-so the user runs the CLI directly in that case. The CLI owns its authentication in
+A CLI that falls back to asking for a pasted key cannot read that key from the hidden console on
+Windows: OpenBot does not read the Windows console's output, because a pipe would cost Ink its TTY.
+On Linux the same fallback stays invisible inside the pseudo-terminal, and OpenBot does not write
+into it, so the user runs the CLI directly in that case. The CLI owns its authentication in
 `~/.commandcode/auth.json`; OpenBot reads it to refresh provider state, but it contains `userName`
 rather than an email address. A signed-out ACP session reports authentication required, so OpenBot
 does not offer models until the user signs in. Each agent session gets its own CLI process because

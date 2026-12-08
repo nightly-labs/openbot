@@ -609,6 +609,10 @@ export const messages = {
   "error.provider.openrouterSignIn": "เพิ่ม OpenRouter API key เพื่อดำเนินการต่อ",
   "error.provider.terminalLoginFailed":
     "เปิดเทอร์มินัลลงชื่อเข้าใช้ไม่ได้ เปิด CLI ของผู้ให้บริการบนโฮสต์นี้แล้วลงชื่อเข้าใช้ที่นั่น จากนั้นรีเฟรชผู้ให้บริการ",
+  "error.provider.terminalLoginCancelled": "การลงชื่อเข้าใช้ถูกยกเลิกก่อนเสร็จสิ้น ไม่มีการเปลี่ยนแปลงใด ๆ",
+  "error.provider.terminalLoginTimedOut":
+    "การลงชื่อเข้าใช้หมดเวลาก่อนเสร็จสิ้น ลองอีกครั้งและทำหน้าที่ CLI ของผู้ให้บริการเปิดในเบราว์เซอร์ให้เสร็จ",
+  "error.provider.terminalLoginStopped": "การลงชื่อเข้าใช้หยุดลง: {reason} ลองอีกครั้ง",
   "error.provider.nativeArchiveInvalid": "ไฟล์ดาวน์โหลดของผู้ให้บริการไม่มีการติดตั้งที่ถูกต้อง",
   "error.provider.nativeChecksum": "การติดตั้งผู้ให้บริการไม่ผ่านการตรวจสอบความสมบูรณ์",
   "error.provider.registryUnavailable": "รีจิสทรี ACP ไม่พร้อมใช้งาน ลองอีกครั้ง",

@@ -142,6 +142,7 @@ import {
   isProviderTimeout,
   orNewSavedSignIn,
   providerFailureStatus,
+  providerFailureText,
   setProviderStatus,
   updateProviderStatus,
   waitForSignInProcess,
@@ -2118,8 +2119,13 @@ export class ProviderRuntime implements ProviderPort {
     provider: AgentProvider,
   ) {
     const browser = requireProviderDriver(provider).signIn.kind === "browser";
+    // Cancel is not a silent no-op: Settings has to say the attempt ended, in the user's language,
+    // instead of falling back to "OpenBot could not connect". Sign-out keeps the silence below.
+    const message = sourceText("error.provider.terminalLoginCancelled");
     return yield* this.#runProviderConnectionCommand(provider, () =>
-      (browser ? this.#codexLogin.cancel(null) : this.#cancelCliLogin(provider)).pipe(Effect.map(() => this.status())),
+      (browser ? this.#codexLogin.cancel(null) : this.#cancelCliLogin(provider, message)).pipe(
+        Effect.map(() => this.status()),
+      ),
     );
   }).bind(this);
 
@@ -3561,7 +3567,7 @@ export class ProviderRuntime implements ProviderPort {
   ): void {
     const hasActiveClient = this.#clients.has(provider) || (keepsReleased && this.#released.has(provider));
     const fallbackMessage = `OpenBot could not connect ${providerLabel(provider)}. Try again.`;
-    const rawMessage = error instanceof Error ? error.message : String(error);
+    const rawMessage = providerFailureText(error);
     const readable =
       matchingSourceKeys(rawMessage).length > 0 ||
       error instanceof ProviderSignInError ||
@@ -3742,8 +3748,11 @@ export class ProviderRuntime implements ProviderPort {
     );
   });
 
-  #cancelCliLogin(provider: AgentProvider): Effect.Effect<void, ProviderOperationFailed> {
-    return this.#cliLogin.cancel(provider, null).pipe(toProviderOperationFailed);
+  #cancelCliLogin(
+    provider: AgentProvider,
+    message: string | null = null,
+  ): Effect.Effect<void, ProviderOperationFailed> {
+    return this.#cliLogin.cancel(provider, message).pipe(toProviderOperationFailed);
   }
 
   readonly #connect = Effect.fn("ProviderRuntime.connect")(function* (
@@ -4698,7 +4707,7 @@ export class ProviderRuntime implements ProviderPort {
 
   #recordProviderError(provider: AgentProvider, error: unknown): void {
     const message = shortenDiagnostic(
-      this.#redactMcp(rewriteLoginHint(redactText(error instanceof Error ? error.message : String(error)), provider)),
+      this.#redactMcp(rewriteLoginHint(redactText(providerFailureText(error)), provider)),
     );
     this.#errorSerial += 1;
     this.#lastErrors.set(provider, { message, at: Date.now(), serial: this.#errorSerial });

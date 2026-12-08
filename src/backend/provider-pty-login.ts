@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
 import type { IPty } from "@lydell/node-pty";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect, type Scope } from "effect";
 import type { CliLoginProcess } from "./agent/cli-login-flow";
 import { ProviderProcessFailed } from "./agent/provider-status";
@@ -14,9 +15,9 @@ import { type ProviderClientOperationError, providerCall, providerSync } from ".
  * a server that runs no desktop session.
  *
  * OpenBot already ships `@lydell/node-pty` for its own agent terminal, so the sign-in now owns the
- * pseudo-terminal: a real TTY and the same behaviour on every distribution, without a terminal
- * emulator or an extra package on the user's machine. The CLI still opens its authorization page in
- * the host's browser, so a host with no browser at all cannot finish the sign-in; there the user runs
+ * pseudo-terminal: a real TTY without depending on which terminal emulator a distribution ships or
+ * on an extra package. One host exception stays: the CLI still opens its authorization page in the
+ * host's browser, so a machine with no browser at all cannot finish the sign-in; there the user runs
  * `cmd login` in a terminal of their own instead.
  */
 const DEFAULT_COLUMNS = 100;
@@ -166,9 +167,10 @@ export function waitForPtyExit(login: StopPtyLoginTarget): Effect.Effect<void, P
       if (settled) return;
       settled = true;
       if (result.code === 0 && result.signal === null && !login.interrupted) return resume(Effect.void);
-      if (login.interrupted) return resume(Effect.fail(loginFailed("Provider login was cancelled.")));
+      if (login.interrupted)
+        return resume(Effect.fail(loginFailed(sourceText("error.provider.terminalLoginCancelled"))));
       const reason = result.signal === null ? `code ${String(result.code)}` : `signal ${String(result.signal)}`;
-      resume(Effect.fail(loginFailed(`Provider login stopped with ${reason}.`)));
+      resume(Effect.fail(loginFailed(sourceText("error.provider.terminalLoginStopped", { reason }))));
     };
     const listener: ExitListener = () => {
       const result = login.result();
@@ -181,11 +183,25 @@ export function waitForPtyExit(login: StopPtyLoginTarget): Effect.Effect<void, P
   });
 }
 
+/** The login's own finish condition: a real exit, or a timeout that stops the child first. */
+export function ptyLoginDone(login: StopPtyLoginTarget, timeoutMs: number): Effect.Effect<void, ProviderProcessFailed> {
+  return waitForPtyExit(login).pipe(
+    Effect.timeoutOrElse({
+      duration: timeoutMs,
+      orElse: () =>
+        Effect.gen(function* () {
+          yield* stopPtyLogin(login).pipe(Effect.ignore);
+          return yield* loginFailed(sourceText("error.provider.terminalLoginTimedOut"));
+        }),
+    }),
+  );
+}
+
 /**
  * Stops the login the way the console helper does: a polite signal first, then a forced one when the
  * pseudo-terminal does not close in time, so Cancel never leaves a `cmdc login` behind. The CLI's
  * `SIGTERM` handler calls `process.exit(0)`, so a clean exit after a stop must not read as a
- * successful sign-in: `interrupted` keeps that distinction in `waitForExit`.
+ * successful sign-in: `interrupted` keeps that distinction in `waitForPtyExit`.
  */
 export const stopPtyLogin = Effect.fn("ProviderPtyLogin.stop")(function* (login: StopPtyLoginTarget) {
   if (login.exitCode !== null) return;
@@ -228,15 +244,6 @@ export const startProviderPtyLogin = Effect.fn("ProviderPtyLogin.start")(functio
     ),
     (login) => stopPtyLogin(login).pipe(Effect.ignore),
   );
-  const done = waitForPtyExit(child).pipe(
-    Effect.timeoutOrElse({
-      duration: timeoutMs,
-      orElse: () =>
-        Effect.gen(function* () {
-          yield* stopPtyLogin(child).pipe(Effect.ignore);
-          return yield* loginFailed("Provider login timed out.");
-        }),
-    }),
-  );
+  const done = ptyLoginDone(child, timeoutMs);
   return { child, done };
 });

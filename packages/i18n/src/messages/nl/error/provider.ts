@@ -687,6 +687,10 @@ export const messages = {
   "error.provider.openrouterSignIn": "Voeg een OpenRouter-API-sleutel toe om door te gaan.",
   "error.provider.terminalLoginFailed":
     "De inlogterminal kon niet openen. Open de CLI van de aanbieder op deze host, log daar in en vernieuw daarna de aanbieders.",
+  "error.provider.terminalLoginCancelled": "De aanmelding is geannuleerd voordat die klaar was. Er is niets veranderd.",
+  "error.provider.terminalLoginTimedOut":
+    "De aanmelding duurde te lang. Probeer het opnieuw en rond de pagina af die de CLI van de aanbieder in je browser opent.",
+  "error.provider.terminalLoginStopped": "De aanmelding is gestopt: {reason}. Probeer het opnieuw.",
   "error.provider.nativeArchiveInvalid": "De download van de aanbieder bevat geen geldige installatie.",
   "error.provider.nativeChecksum": "De installatie van de aanbieder heeft de integriteitscontrole niet doorstaan.",
   "error.provider.registryUnavailable": "Het ACP-register is niet beschikbaar. Probeer het opnieuw.",

@@ -685,6 +685,10 @@ export const messages = {
   "error.provider.openrouterSignIn": "Devam etmek için bir OpenRouter API anahtarı ekleyin.",
   "error.provider.terminalLoginFailed":
     "Oturum açma terminali açılamadı. Bu ana makinede sağlayıcı CLI'sini açıp orada oturum açın, ardından sağlayıcıları yenileyin.",
+  "error.provider.terminalLoginCancelled": "Oturum açma tamamlanmadan iptal edildi. Hiçbir şey değişmedi.",
+  "error.provider.terminalLoginTimedOut":
+    "Oturum açma tamamlanmadan zaman aşımına uğradı. Yeniden deneyin ve sağlayıcı CLI'sinin tarayıcıda açtığı sayfayı tamamlayın.",
+  "error.provider.terminalLoginStopped": "Oturum açma durdu: {reason}. Yeniden deneyin.",
   "error.provider.nativeArchiveInvalid": "Sağlayıcı indirmesi geçerli bir kurulum içermiyor.",
   "error.provider.nativeChecksum": "Sağlayıcı kurulumu bütünlük denetimini geçemedi.",
   "error.provider.registryUnavailable": "ACP kayıt defteri kullanılamıyor. Tekrar deneyin.",

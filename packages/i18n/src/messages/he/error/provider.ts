@@ -640,6 +640,10 @@ export const messages = {
   "error.provider.openrouterSignIn": "יש להוסיף מפתח API של OpenRouter כדי להמשיך.",
   "error.provider.terminalLoginFailed":
     "לא ניתן לפתוח את טרמינל ההתחברות. יש לפתוח את ה-CLI של הספק במארח הזה, להתחבר שם, ואז לרענן את הספקים.",
+  "error.provider.terminalLoginCancelled": "ההתחברות בוטלה לפני שהסתיימה. דבר לא השתנה.",
+  "error.provider.terminalLoginTimedOut":
+    "פג הזמן להתחברות לפני שהסתיימה. נסו שוב והשלימו את הדף שה-CLI של הספק פותח בדפדפן.",
+  "error.provider.terminalLoginStopped": "ההתחברות נעצרה: {reason}. נסו שוב.",
   "error.provider.nativeArchiveInvalid": "ההורדה של הספק אינה מכילה התקנה תקינה.",
   "error.provider.nativeChecksum": "התקנת הספק לא עברה את בדיקת השלמות.",
   "error.provider.registryUnavailable": "רישום ACP אינו זמין. יש לנסות שוב.",

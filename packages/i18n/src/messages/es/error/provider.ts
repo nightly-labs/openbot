@@ -693,6 +693,10 @@ export const messages = {
   "error.provider.openrouterSignIn": "Añade una clave de API de OpenRouter para continuar.",
   "error.provider.terminalLoginFailed":
     "No se pudo abrir la terminal de inicio de sesión. Abre la CLI del proveedor en este host, inicia sesión allí y actualiza los proveedores.",
+  "error.provider.terminalLoginCancelled": "El inicio de sesión se canceló antes de terminar. No cambió nada.",
+  "error.provider.terminalLoginTimedOut":
+    "El inicio de sesión agotó el tiempo de espera. Inténtalo de nuevo y termina la página que abre la CLI del proveedor en el navegador.",
+  "error.provider.terminalLoginStopped": "El inicio de sesión se detuvo: {reason}. Inténtalo de nuevo.",
   "error.provider.nativeArchiveInvalid": "La descarga del proveedor no contiene una instalación válida.",
   "error.provider.nativeChecksum": "La instalación del proveedor no superó su comprobación de integridad.",
   "error.provider.registryUnavailable": "El registro ACP no está disponible. Inténtalo de nuevo.",

@@ -666,6 +666,10 @@ export const messages = defineMessages("error.provider", {
   "error.provider.openrouterSignIn": "Add an OpenRouter API key to continue.",
   "error.provider.terminalLoginFailed":
     "The sign-in terminal could not open. Open the provider CLI on this host and sign in there, then refresh providers.",
+  "error.provider.terminalLoginCancelled": "The sign-in was cancelled before it finished. Nothing changed.",
+  "error.provider.terminalLoginTimedOut":
+    "The sign-in timed out before it finished. Try again, and finish the page the provider CLI opens in your browser.",
+  "error.provider.terminalLoginStopped": "The sign-in stopped with {reason}. Try again.",
   "error.provider.nativeArchiveInvalid": "The provider download does not contain a valid installation.",
   "error.provider.nativeChecksum": "The provider installation did not pass its integrity check.",
   "error.provider.registryUnavailable": "The ACP registry is not available. Try again.",
