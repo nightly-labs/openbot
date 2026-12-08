@@ -76,6 +76,7 @@ import {
   type IngressDelivery,
   type IngressFailure,
   type IngressState,
+  isSignalTelegramRefusal,
   type MessageBody,
   type MessageTarget,
   type MessagingAdapter,
@@ -2719,6 +2720,9 @@ const WHATSAPP_LOCAL_REFUSALS = new Map([
 const DISCORD_NOT_LINKED =
   "This Discord server is not linked to this OpenBot server now. Another OpenBot server of the user may answer there. Tell the user to open Marketplace, then Apps, then Discord, and to select Reconnect for this Discord server if this server must answer there.";
 
+const TELEGRAM_NOT_LINKED =
+  "This Telegram chat is not linked to this OpenBot server now. Another OpenBot server of the user may answer there. The connection and place ids are not the cause. Tell the user to open Marketplace, then Apps, then Telegram, and to select Reconnect for this chat if this server must post there.";
+
 const TELEGRAM_RELAY_REFUSALS = new Map([
   [
     "telegram_503 relay_unavailable",
@@ -2749,6 +2753,7 @@ function refusal(failure: MessagingAdapterError): string {
   const local = cause instanceof Error ? WHATSAPP_LOCAL_REFUSALS.get(cause.message) : undefined;
   if (local) return local;
   if (cause instanceof DiscordApiError && cause.code === "unknown_guild") return DISCORD_NOT_LINKED;
+  if (isSignalTelegramRefusal(cause)) return TELEGRAM_NOT_LINKED;
   const relay =
     cause instanceof TelegramCallError ? TELEGRAM_RELAY_REFUSALS.get(`${cause.code} ${cause.message}`) : undefined;
   if (relay) return relay;

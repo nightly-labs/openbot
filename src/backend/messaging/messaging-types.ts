@@ -266,6 +266,12 @@ export class TelegramCallError extends Error {
   }
 }
 
+const SIGNAL_TELEGRAM_REFUSAL = "forbidden";
+
+export function isSignalTelegramRefusal(error: unknown): boolean {
+  return error instanceof TelegramCallError && error.errorCode === 403 && error.message === SIGNAL_TELEGRAM_REFUSAL;
+}
+
 export const WhatsAppPostNeedsConfirmation = Context.Reference<boolean>("openbot/WhatsAppPostNeedsConfirmation", {
   defaultValue: () => false,
 });
