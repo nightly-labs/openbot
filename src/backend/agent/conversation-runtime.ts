@@ -141,7 +141,7 @@ export class ConversationRuntime {
   readonly #taskThreads = new Set<string>();
   readonly #channelThreads = new Map<string, string>();
   readonly #routineSessions = new Map<string, string>();
-  readonly #publishListeners = new Set<(published: ConversationSnapshot) => void>();
+  readonly #beforePublishListeners = new Set<(snapshot: ConversationSnapshot) => void>();
 
   constructor(store: AgentStore, emit: (event: AgentEvent) => void, listAgents: () => AgentSummary[]) {
     this.#store = store;
@@ -686,14 +686,13 @@ export class ConversationRuntime {
       signature = conversationContentSignature(snapshot);
     this.#conversationSignatures.set(snapshot.threadId ?? snapshot.agentId, signature);
     this.#publishes += 1;
-    const published = structuredClone(this.publishedWindow(snapshot));
-    this.#emit({ type: "conversation", snapshot: published });
-    for (const listener of this.#publishListeners) listener(published);
+    for (const listener of this.#beforePublishListeners) listener(snapshot);
+    this.#emit({ type: "conversation", snapshot: structuredClone(this.publishedWindow(snapshot)) });
     return signature;
   }
 
-  onPublish(listener: (published: ConversationSnapshot) => void): void {
-    this.#publishListeners.add(listener);
+  onBeforePublish(listener: (snapshot: ConversationSnapshot) => void): void {
+    this.#beforePublishListeners.add(listener);
   }
 
   #windowSource(snapshot: ConversationSnapshot): CachedSnapshot | undefined {
