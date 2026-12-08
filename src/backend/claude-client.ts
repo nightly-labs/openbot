@@ -1015,6 +1015,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const quietHolds = yield* this.#threads.releaseWhere(
       (runtime) =>
         holdsStdioMcpServers(runtime) &&
+        runtime.backgroundTasks === 0 &&
         runtime.idleSince > 0 &&
         now - runtime.idleSince >= CLAUDE_STDIO_MCP_HOLD_QUIET_RELEASE_MS,
     );
@@ -2903,6 +2904,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
 
     if (message.type === "assistant" && message.parent_tool_use_id && message.uuid) {
       if (message.error === "rate_limit") this.#holdSubagentLimit(runtime, message);
+      markStdioMcpUse(runtime, messageToolCalls(message.message));
       this.#emitSubagents(
         runtime,
         foldClaudeSubagentMessage(runtime.subagents, message.parent_tool_use_id, message.uuid, message.message),
@@ -2957,6 +2959,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         this.#reconcileText(runtime, [...turn.assistantMessages.values()].join(""));
       }
       const toolCalls = messageToolCalls(message.message);
+      markStdioMcpUse(runtime, toolCalls);
       if (toolCalls.length > 0) {
         turn.ranTools = true;
         this.#flushNarration(runtime);
@@ -2964,7 +2967,6 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       for (const toolCall of toolCalls) {
         if (turn.toolCalls.has(toolCall.id)) continue;
         const name = claudeBridgedToolName(toolCall.name, toolCall.input);
-        if (callsStdioMcpServer(runtime.stdioMcpServers, toolCall.name)) runtime.stdioMcpUsedAt = Date.now();
         turn.toolCalls.set(toolCall.id, { name, input: completedToolInput(toolCall.input) });
         this.#emitToolCall(runtime, toolCall.id, name, false, toolCall.input);
         const plan = foldClaudePlanCall(runtime.plan, toolCall);
@@ -4381,11 +4383,18 @@ function readWriteAreas(params: unknown): string[] | null {
 }
 
 function holdsStdioMcpServers(runtime: ThreadRuntime): boolean {
-  return runtime.stdioMcpUsedAt !== null && Date.now() - runtime.stdioMcpUsedAt < CLAUDE_STDIO_MCP_HOLD_MAX_MS;
+  return (
+    runtime.config.persistSession &&
+    runtime.stdioMcpUsedAt !== null &&
+    Date.now() - runtime.stdioMcpUsedAt < CLAUDE_STDIO_MCP_HOLD_MAX_MS
+  );
 }
 
-function callsStdioMcpServer(servers: readonly string[], toolName: string): boolean {
-  return servers.some((server) => toolName.startsWith(`mcp__${server}__`));
+function markStdioMcpUse(runtime: ThreadRuntime, toolCalls: readonly { name: string }[]): void {
+  if (
+    toolCalls.some((toolCall) => runtime.stdioMcpServers.some((server) => toolCall.name.startsWith(`mcp__${server}__`)))
+  )
+    runtime.stdioMcpUsedAt = Date.now();
 }
 
 function threadConfigKey({ writeAreas: _, ...config }: ThreadConfig, withModel: boolean): string {

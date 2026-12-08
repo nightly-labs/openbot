@@ -379,9 +379,10 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   with no turn and no held work, the next prompt to that session starts with a note
   (`SESSION_RELOAD_NOTE`): no server restarted, and the agent's teammates and OpenBot tasks still run.
 - A stdio MCP server of a Claude chat stops with its `claude` process, and so does the state that
-  it holds, such as the open pages of a Playwright browser (#26121). So when an agent called a tool
-  of a stdio MCP server of the chat in the last 4 hours, the idle `claude` process stays for 30 minutes
-  after the turn, not 5, and does not count toward the limit of one idle Claude chat
+  it holds, such as the open pages of a Playwright browser (#26121). So when an agent or its
+  subagent called a tool of a stdio MCP server of the chat in the last 4 hours, the idle `claude`
+  process stays for 30 minutes after the turn, not 5, and does not count toward the limit of one
+  idle Claude chat
   (`IdleThreadPool` `held`). While it stays, `ProviderRuntime` does not stop the Claude client. When
   memory is low, `releaseQuietBackgroundThreads` closes it after 10 idle minutes, and when memory is
   critical, `releaseIdleThreads` closes it at once. OpenBot's own servers and the computer use server
