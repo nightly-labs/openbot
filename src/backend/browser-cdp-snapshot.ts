@@ -521,7 +521,7 @@ export const cssObjectMatch = Effect.fn("Browser.cssObjectMatch")(function* (
   return yield* collectionElements(send, stringValue(recordValue(collection.result)?.objectId), sessionId, limit);
 });
 
-const collectionElements = Effect.fn("Browser.collectionElements")(function* (
+export const collectionElements = Effect.fn("Browser.collectionElements")(function* (
   send: SendCommand,
   collectionId: string,
   sessionId: string | undefined,
