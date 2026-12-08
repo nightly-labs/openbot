@@ -9,7 +9,7 @@ export function createDownloadLimit(limit: number): DownloadLimit {
     try {
       return await task();
     } finally {
-      const next = waiting.shift();
+      const next = waiting.pop();
       if (next) next();
       else active -= 1;
     }

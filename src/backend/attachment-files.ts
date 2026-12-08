@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { constants, realpath as realpathByPathParts } from "node:fs";
+import { type BigIntStats, constants, realpath as realpathByPathParts } from "node:fs";
 import {
   copyFile,
   type FileHandle,
@@ -555,6 +555,29 @@ export class AttachmentFiles {
   }).bind(this);
 }
 
+const VERIFIED_FILES_LIMIT = 4096;
+const verifiedFiles = new Set<string>();
+
+function fileFingerprint(path: string, sha256: string, metadata: BigIntStats): string {
+  return JSON.stringify([
+    path,
+    sha256,
+    String(metadata.dev),
+    String(metadata.ino),
+    String(metadata.size),
+    String(metadata.mtimeNs),
+    String(metadata.ctimeNs),
+  ]);
+}
+
+function rememberVerifiedFile(fingerprint: string): void {
+  verifiedFiles.add(fingerprint);
+  for (const oldest of verifiedFiles) {
+    if (verifiedFiles.size <= VERIFIED_FILES_LIMIT) break;
+    verifiedFiles.delete(oldest);
+  }
+}
+
 const resolveManagedAttachmentEffect = Effect.fn("Attachments.resolveManagedAttachment")(
   function* (
     root: string,
@@ -565,13 +588,17 @@ const resolveManagedAttachmentEffect = Effect.fn("Attachments.resolveManagedAtta
         Promise.all([realpath(root), realpath(attachment.path)]),
       );
       if (!isWithin(canonicalRoot, canonicalPath)) return null;
-      const metadata = yield* attachmentCall(() => stat(canonicalPath));
-      if (!metadata.isFile() || metadata.size !== attachment.size) return null;
-      if (
-        (yield* sha256File(canonicalPath).pipe(Effect.mapError((error) => attachmentFailure(error.cause)))) !==
-        attachment.sha256
-      )
-        return null;
+      const metadata = yield* attachmentCall(() => stat(canonicalPath, { bigint: true }));
+      if (!metadata.isFile() || metadata.size !== BigInt(attachment.size)) return null;
+      const fingerprint = fileFingerprint(canonicalPath, attachment.sha256, metadata);
+      if (!verifiedFiles.has(fingerprint)) {
+        if (
+          (yield* sha256File(canonicalPath).pipe(Effect.mapError((error) => attachmentFailure(error.cause)))) !==
+          attachment.sha256
+        )
+          return null;
+        rememberVerifiedFile(fingerprint);
+      }
       return { path: canonicalPath, mimeType: attachment.mimeType, name: attachment.name };
     } catch {
       return null;

@@ -155,6 +155,7 @@ import { HOST_UPDATE_EARLY_ACCESS_CAPABILITY } from "./host-update-early-access-
 import { HOST_UPDATE_CAPABILITY } from "./host-update-v1";
 import { HOST_VOICE_MODEL_CAPABILITY } from "./host-voice-model-v1";
 import { HOSTED_SITES_CAPABILITY } from "./hosted-sites-v1";
+import { INLINE_FILE_BODIES_CAPABILITY } from "./inline-file-bodies-v1";
 import { INSTANCE_TRANSFER_CHUNKS_CAPABILITY } from "./instance-transfer-chunks-v1";
 import { INSTANCE_TRANSFER_FULL_COPY_CAPABILITY } from "./instance-transfer-full-copy-v1";
 import { INSTANCE_TRANSFER_CAPABILITY } from "./instance-transfer-v1";
@@ -1013,6 +1014,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [TEAM_UI_BLOCK_HEALTH_CAPABILITY, V10],
   [TEAM_USAGE_READ_FAILED_REASON_CAPABILITY, V10],
   [CHANNEL_TASK_STARTS_CAPABILITY, V10],
+  [INLINE_FILE_BODIES_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

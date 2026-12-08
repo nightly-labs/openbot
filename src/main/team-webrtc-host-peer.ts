@@ -51,6 +51,10 @@ import {
 } from "@openbot/contracts/team-protocol/current";
 import { toWireAgentKeysObjectForPath } from "@openbot/contracts/team-protocol/current-agent-keys";
 import {
+  INLINE_FILE_BODIES_CAPABILITY,
+  INLINE_FILE_BODY_MAX_BYTES,
+} from "@openbot/contracts/team-protocol/inline-file-bodies-v1";
+import {
   LARGE_AGENT_LISTS_CAPABILITY,
   LARGE_AGENT_LISTS_CLOSE_REASON,
 } from "@openbot/contracts/team-protocol/large-agent-lists-v1";
@@ -922,11 +926,26 @@ export class TeamWebRtcHostPeer {
           }
           if (response.status !== 204 && (isFile || !contentType.includes("json"))) {
             const name = contentDispositionFileName(response.headers.get("content-disposition"), "remote-file");
+            const mimeType = contentType || "application/octet-stream";
+            const declaredSize = declaredContentLength(response.headers.get("content-length"));
+            if (
+              peerCapabilities.has(INLINE_FILE_BODIES_CAPABILITY) &&
+              declaredSize !== undefined &&
+              declaredSize <= INLINE_FILE_BODY_MAX_BYTES
+            ) {
+              const bytes = Buffer.from(yield* remoteCall(() => response.arrayBuffer()));
+              const answer: TeamProtocolV2Json = {
+                status: response.status,
+                body: null,
+                file: { name, mimeType, size: bytes.byteLength, inline: bytes.toString("base64") },
+              };
+              return answer;
+            }
             const { transferId, size } = yield* this.#files.sendStream(peerId, {
               name,
-              mimeType: contentType || "application/octet-stream",
+              mimeType,
               body: response.body ?? [],
-              expectedSize: declaredContentLength(response.headers.get("content-length")),
+              expectedSize: declaredSize,
               requestId:
                 protocol >= TEAM_PROTOCOL_V10 && peerCapabilities.has(FILE_REQUEST_ID_CAPABILITY)
                   ? requestId
@@ -935,7 +954,7 @@ export class TeamWebRtcHostPeer {
             return {
               status: response.status,
               body: null,
-              file: { transferId, name, mimeType: contentType || "application/octet-stream", size },
+              file: { transferId, name, mimeType, size },
             };
           }
           const responseOptions = {
