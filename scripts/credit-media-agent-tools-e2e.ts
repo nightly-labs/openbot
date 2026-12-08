@@ -417,12 +417,12 @@ async function flow() {
 
   const edit = await call("generate_image", { prompt: "Make it blue", images: ["/tmp/a.png", "/tmp/b.jpg"] });
   check(
-    "an edit with pictures picks the first image model that takes references and uploads them",
+    "an edit with pictures picks the first image model that takes references and uploads them with the type of their bytes",
     edit.result.success &&
       edit.submitted?.request.model === "image-edit" &&
       edit.submitted.inputs.length === 2 &&
       edit.submitted.inputs.every((input) => input.role === "reference") &&
-      edit.submitted.inputs[1]?.mimeType === "image/jpeg" &&
+      edit.submitted.inputs.every((input) => input.mimeType === "image/png") &&
       JSON.stringify(edit.reads) === JSON.stringify([["/tmp/a.png", "/tmp/b.jpg"]]),
     { request: edit.submitted?.request, roles: edit.submitted?.inputs.map((input) => input.role), reads: edit.reads },
   );
