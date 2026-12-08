@@ -498,10 +498,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   ) {
     const host = yield* this.#ensureHost();
     return yield* providerCall(() => host.connection.request(method, params)).pipe(
-      Effect.timeoutOrElse({
-        duration: this.#options.requestTimeoutMs ?? 30_000,
-        orElse: () => Effect.fail(providerFailure(new RequestTimeoutError("Muse", method))),
-      }),
+      this.#within(method, this.#options.requestTimeoutMs ?? 30_000),
     );
   });
   readonly #command = Effect.fn("MuseAgentClient.command")(function* (
