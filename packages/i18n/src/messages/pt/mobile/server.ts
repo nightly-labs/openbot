@@ -1795,6 +1795,8 @@ export const messages = {
   "mobile.server.transfer.copyNoAgents": "Este servidor não tem agentes.",
   "mobile.server.transfer.copyNotMoved":
     "Os canais deles, os fluxos de rotinas, os fluxos de trabalho e a pasta Shared também são copiados. Chaves de API, logins, conectores e o histórico de chats não são copiados. Configure-os de novo no outro servidor.",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "Os canais deles, os fluxos de rotinas e os fluxos de trabalho também são copiados. Chaves de API, logins, conectores e o histórico de chats não são copiados. Configure-os de novo no outro servidor.",
   "mobile.server.transfer.copySubmit": { one: "Copiar {count} agente", other: "Copiar {count} agentes" },
   "mobile.server.transfer.copyDuplicatesTitle": "Copiar agentes duplicados?",
   "mobile.server.transfer.copyDuplicatesBody":
@@ -1848,5 +1850,22 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "Tente novamente mais tarde.",
   "mobile.server.providers.updateAll": "Atualizar tudo",
   "mobile.server.providers.updateAllFailed": "Algumas atualizações não começaram. Tente novamente.",
+  "mobile.server.dashboard.unsupported": "Este servidor não tem Painel. Atualize o servidor para usá-lo.",
+  "mobile.server.dashboard.reconnect": "Reconecte-se para carregar o Painel.",
+  "mobile.server.dashboard.loading": "Carregando o Painel…",
+  "mobile.server.dashboard.loadFailed": "Não foi possível carregar o Painel.",
+  "mobile.server.dashboard.empty": "Peça a um agente para adicionar um gráfico, um número ou uma nota ao painel.",
+  "mobile.server.dashboard.options": "Opções de {title}",
+  "mobile.server.dashboard.askUpdate": "Pedir a {agent} para atualizar",
+  "mobile.server.dashboard.remove": "Remover",
+  "mobile.server.dashboard.moveUp": "Mover para cima",
+  "mobile.server.dashboard.moveDown": "Mover para baixo",
+  "mobile.server.dashboard.chartUnavailable": "Não é possível mostrar o gráfico.",
+  "mobile.server.dashboard.autoUpdate": "Atualiza automaticamente",
+  "mobile.server.dashboard.autoUpdateFailed": "A última atualização automática falhou",
+  "mobile.server.dashboard.source": "{agent} · “{request}”",
+  "mobile.server.dashboard.askUpdatePrompt": "Atualize o cartão do painel “{title}” (ID {id}) com dados atuais.",
+  "mobile.server.dashboard.changeFailed": "A alteração no painel não foi guardada.",
+  "mobile.server.dashboard.tryAgain": "Tente novamente.",
   "mobile.server.providers.updateAllFailedTitle": "Algumas atualizações não começaram",
 } as const satisfies PartialTranslation<typeof source>;

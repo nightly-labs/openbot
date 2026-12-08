@@ -2041,6 +2041,8 @@ export const messages = {
   "mobile.server.transfer.copyNoAgents": "เซิร์ฟเวอร์นี้ไม่มีเอเจนต์",
   "mobile.server.transfer.copyNotMoved":
     "ช่อง โฟลว์งานประจำ เวิร์กโฟลว์ และโฟลเดอร์ Shared ของเอเจนต์จะถูกคัดลอกด้วย คีย์ API การลงชื่อเข้าใช้ ตัวเชื่อมต่อ และประวัติแชทจะไม่ถูกคัดลอก ตั้งค่าอีกครั้งบนเซิร์ฟเวอร์อื่น",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "ช่อง โฟลว์งานประจำ และเวิร์กโฟลว์ของเอเจนต์จะถูกคัดลอกด้วย คีย์ API การลงชื่อเข้าใช้ ตัวเชื่อมต่อ และประวัติแชทจะไม่ถูกคัดลอก ตั้งค่าอีกครั้งบนเซิร์ฟเวอร์อื่น",
   "mobile.server.transfer.copySubmit": { other: "คัดลอก {count} เอเจนต์" },
   "mobile.server.transfer.copyDuplicatesTitle": "คัดลอกเอเจนต์ที่ซ้ำกันไหม",
   "mobile.server.transfer.copyDuplicatesBody":
@@ -2088,5 +2090,22 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "ลองอีกครั้งภายหลัง",
   "mobile.server.providers.updateAll": "อัปเดตทั้งหมด",
   "mobile.server.providers.updateAllFailed": "บางอัปเดตไม่เริ่ม ลองอีกครั้ง",
+  "mobile.server.dashboard.unsupported": "เซิร์ฟเวอร์นี้ไม่มีแดชบอร์ด อัปเดตเซิร์ฟเวอร์เพื่อใช้งาน",
+  "mobile.server.dashboard.reconnect": "เชื่อมต่อใหม่เพื่อโหลดแดชบอร์ด",
+  "mobile.server.dashboard.loading": "กำลังโหลดแดชบอร์ด…",
+  "mobile.server.dashboard.loadFailed": "โหลดแดชบอร์ดไม่ได้",
+  "mobile.server.dashboard.empty": "ขอให้เอเจนต์เพิ่มแผนภูมิ ตัวเลข หรือบันทึกลงในแดชบอร์ด",
+  "mobile.server.dashboard.options": "ตัวเลือกสำหรับ {title}",
+  "mobile.server.dashboard.askUpdate": "ขอให้ {agent} อัปเดต",
+  "mobile.server.dashboard.remove": "นำออก",
+  "mobile.server.dashboard.moveUp": "เลื่อนขึ้น",
+  "mobile.server.dashboard.moveDown": "เลื่อนลง",
+  "mobile.server.dashboard.chartUnavailable": "ไม่สามารถแสดงแผนภูมิได้",
+  "mobile.server.dashboard.autoUpdate": "อัปเดตอัตโนมัติ",
+  "mobile.server.dashboard.autoUpdateFailed": "การอัปเดตอัตโนมัติครั้งล่าสุดล้มเหลว",
+  "mobile.server.dashboard.source": "{agent} · “{request}”",
+  "mobile.server.dashboard.askUpdatePrompt": "อัปเดตการ์ดแดชบอร์ด “{title}” (ID {id}) ด้วยข้อมูลปัจจุบัน",
+  "mobile.server.dashboard.changeFailed": "ไม่ได้บันทึกการเปลี่ยนแปลงแดชบอร์ด",
+  "mobile.server.dashboard.tryAgain": "ลองอีกครั้ง",
   "mobile.server.providers.updateAllFailedTitle": "อัปเดตบางรายการไม่เริ่มทำงาน",
 } as const satisfies PartialTranslation<typeof source>;

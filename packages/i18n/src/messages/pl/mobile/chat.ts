@@ -39,6 +39,14 @@ export const messages = {
     other: "{count} zdarzenia",
   },
   "mobile.chat.contextReset": "Rozpoczęto nowy czat",
+  "mobile.chat.compaction.running": "Kompaktowanie kontekstu",
+  "mobile.chat.compaction.completed": "Skompaktowano kontekst",
+  "mobile.chat.compaction.failed": "Nie udało się skompaktować kontekstu",
+  "mobile.chat.compaction.cacheExpiryRunning": "Kompaktowanie kontekstu przed wygaśnięciem pamięci podręcznej promptów",
+  "mobile.chat.compaction.cacheExpiryCompleted":
+    "Skompaktowano kontekst przed wygaśnięciem pamięci podręcznej promptów",
+  "mobile.chat.compaction.tokens": "{before} → {after} tokenów",
+  "mobile.chat.compaction.continues": "Wiadomości z kolejki są dalej przetwarzane.",
   "mobile.chat.skill.created": "Utworzono umiejętność",
   "mobile.chat.skill.revised": "Zmieniono umiejętność",
   "mobile.chat.skill.installed": "Zainstalowano umiejętność",
@@ -177,6 +185,8 @@ export const messages = {
   "mobile.chat.preview.previousPart": "Poprzednia część",
   "mobile.chat.preview.nextPart": "Następna część",
   "mobile.chat.preview.pdfFailed": "Nie udało się wyświetlić tego pliku PDF.",
+  "mobile.chat.preview.pageFailed":
+    "Nie udało się wyświetlić tej strony. Udostępnij ją, aby otworzyć ją w innej aplikacji.",
   "mobile.chat.preview.spreadsheetFailed": "Nie udało się odczytać tego arkusza kalkulacyjnego.",
   "mobile.chat.preview.spreadsheetTooLarge":
     "Ten arkusz kalkulacyjny jest za duży na podgląd. Udostępnij go, aby otworzyć go w innej aplikacji.",

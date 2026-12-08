@@ -1798,6 +1798,8 @@ export const messages = {
   "mobile.server.transfer.copyNoAgents": "Este servidor no tiene agentes.",
   "mobile.server.transfer.copyNotMoved":
     "Sus canales, flujos de rutinas, flujos de trabajo y la carpeta compartida también se copian. Las claves de API, los inicios de sesión, los conectores y el historial de chats no se copian. Configúralos de nuevo en el otro servidor.",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "Sus canales, flujos de rutinas y flujos de trabajo también se copian. Las claves de API, los inicios de sesión, los conectores y el historial de chats no se copian. Configúralos de nuevo en el otro servidor.",
   "mobile.server.transfer.copySubmit": { one: "Copiar {count} agente", other: "Copiar {count} agentes" },
   "mobile.server.transfer.copyDuplicatesTitle": "¿Copiar agentes duplicados?",
   "mobile.server.transfer.copyDuplicatesBody":
@@ -1850,5 +1852,22 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "Inténtalo más tarde.",
   "mobile.server.providers.updateAll": "Actualizar todo",
   "mobile.server.providers.updateAllFailed": "Algunas actualizaciones no se iniciaron. Inténtalo de nuevo.",
+  "mobile.server.dashboard.unsupported": "Este servidor no tiene Panel. Actualiza el servidor para usarlo.",
+  "mobile.server.dashboard.reconnect": "Vuelve a conectarte para cargar el Panel.",
+  "mobile.server.dashboard.loading": "Cargando el Panel…",
+  "mobile.server.dashboard.loadFailed": "No se pudo cargar el Panel.",
+  "mobile.server.dashboard.empty": "Pide a un agente que añada un gráfico, un número o una nota al panel.",
+  "mobile.server.dashboard.options": "Opciones de {title}",
+  "mobile.server.dashboard.askUpdate": "Pedir a {agent} que lo actualice",
+  "mobile.server.dashboard.remove": "Quitar",
+  "mobile.server.dashboard.moveUp": "Subir",
+  "mobile.server.dashboard.moveDown": "Bajar",
+  "mobile.server.dashboard.chartUnavailable": "No se puede mostrar el gráfico.",
+  "mobile.server.dashboard.autoUpdate": "Se actualiza automáticamente",
+  "mobile.server.dashboard.autoUpdateFailed": "La última actualización automática falló",
+  "mobile.server.dashboard.source": "{agent} · «{request}»",
+  "mobile.server.dashboard.askUpdatePrompt": "Actualiza la tarjeta del panel «{title}» (ID {id}) con datos actuales.",
+  "mobile.server.dashboard.changeFailed": "No se guardó el cambio en el panel.",
+  "mobile.server.dashboard.tryAgain": "Inténtalo de nuevo.",
   "mobile.server.providers.updateAllFailedTitle": "Algunas actualizaciones no se iniciaron",
 } as const satisfies PartialTranslation<typeof source>;

@@ -1435,7 +1435,8 @@ the repositories that its GitHub triggers watch, and the requests to webhook rou
 see [Workflows](#workflows), [Slack connections](#slack-connections),
 [Discord connections](#discord-connections), [Telegram connections](#telegram-connections), and
 [Webhook routines](#webhook-routines). For Discord and Telegram, Signal also carries the host's
-answers to the platform.
+answers to the platform. For a Google MCP server, Signal carries only the host's token requests to
+Google and Google's answers; see [Other network connections](#other-network-connections).
 
 An owner or admin of a joined server can manage its host from their own computer, or from the
 browser client at `/app`. A provider API key, a custom endpoint key or header, the code that a
@@ -1548,7 +1549,18 @@ Network traffic can also occur when:
   so its sign-in page sends the browser to `https://openbot.run/oauth/mcp-callback` with the grant
   and the sign-in's random state. The account service keeps nothing and sends the browser on at once
   to `127.0.0.1` on the same computer. The grant cannot be used without a code that only OpenBot on
-  that computer holds;
+  that computer holds. For Google's MCP servers (Gmail,
+  Google Drive, Google Docs, Google Sheets, Google Slides and Google Calendar), OpenBot uses its own Google sign-in
+  app and does not register. The two token requests of that sign-in, the exchange of the grant and
+  the renewal of the token, go through OpenBot's Signal service (`signal.openbot.run`) with a ticket
+  of the computer, because only Signal holds the app's client secret. Signal passes the grant, the
+  PKCE verifier or the refresh token to Google, and returns Google's answer with the new tokens to the
+  computer. It does not store or log them. The tokens stay on the computer, and the emails, files and
+  events that an agent reads or changes go between the computer and Google directly, not through
+  Signal. When an agent asks to send a Gmail draft, the computer reads the draft from the Gmail API
+  (`gmail.googleapis.com`) with the token of that Gmail sign-in and shows its sender, recipients,
+  subject and body in the conversation. Only when the server owner or an admin presses Send does the
+  computer ask the Gmail API to send it. The token does not go to the agent or its provider;
 - an owner or admin pastes a GitHub link into the Marketplace Skills search. The computer that runs
   OpenBot, or the joined server, reads that public repository from `api.github.com` and
   `raw.githubusercontent.com` without a GitHub account, with `User-Agent: OpenBot`. It reads the
@@ -1925,7 +1937,8 @@ message. It gives the bot token to the computer encrypted to a key that only tha
 Slack sends the workspace's events, which contain the Slack messages in the channels OpenBot is in
 and its direct messages, to OpenBot's Signal service (`signal.openbot.run`). Signal checks Slack's
 signature and reads only the app ID and the workspace ID, to find the computer, and the type,
-channel type, thread and bot ID of the event, to know whether it addresses OpenBot. It passes each
+channel type, thread and bot ID of the event, and whether it mentions an app by its bot ID, to know
+whether it addresses OpenBot. It passes each
 request to that computer over its Signal connection, in transit only: it does not store or log the
 message. The answers go from the computer to the Slack Web API directly.
 
@@ -2578,6 +2591,10 @@ desktop clients and a host uses the existing host transport. The account API and
 not store channel chats or make routing decisions. This feature adds no mobile chat interface.
 
 ## Mobile queue drafts
+
+A phone stores the text that you typed in each chat but did not send in a file in its own
+application storage, so it can show that text again after the app stops. The file stays on the
+phone. Sign-out, session expiry, a change of account and server removal delete it.
 
 A phone stores the text and attachment references of an active queue edit in its secure local
 storage, and keeps a copy of each file the edit adds in its own application storage, so it can

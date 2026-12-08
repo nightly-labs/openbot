@@ -2168,6 +2168,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.transfer.copyNoAgents": "This server has no agents.",
   "mobile.server.transfer.copyNotMoved":
     "Their channels, routine flows, workflows, and the Shared folder are copied too. API keys, sign-ins, connectors, and chat history are not copied. Set them up again on the other server.",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "Their channels, routine flows, and workflows are copied too. API keys, sign-ins, connectors, and chat history are not copied. Set them up again on the other server.",
   "mobile.server.transfer.copySubmit": { one: "Copy {count} agent", other: "Copy {count} agents" },
   "mobile.server.transfer.copyDuplicatesTitle": "Copy duplicate agents?",
   "mobile.server.transfer.copyDuplicatesBody":
@@ -2219,5 +2221,22 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.ownerTransfer.tryAgain": "Try again later.",
   "mobile.server.providers.updateAll": "Update all",
   "mobile.server.providers.updateAllFailed": "Some updates did not start. Try again.",
+  "mobile.server.dashboard.unsupported": "This server has no Dashboard. Update the server to use it.",
+  "mobile.server.dashboard.reconnect": "Reconnect to load the Dashboard.",
+  "mobile.server.dashboard.loading": "Loading the Dashboard…",
+  "mobile.server.dashboard.loadFailed": "Could not load the Dashboard.",
+  "mobile.server.dashboard.empty": "Ask an agent to add a chart, a number or a note to the Dashboard.",
+  "mobile.server.dashboard.options": "Options for {title}",
+  "mobile.server.dashboard.askUpdate": "Ask {agent} to update",
+  "mobile.server.dashboard.remove": "Remove",
+  "mobile.server.dashboard.moveUp": "Move up",
+  "mobile.server.dashboard.moveDown": "Move down",
+  "mobile.server.dashboard.chartUnavailable": "The chart cannot be shown.",
+  "mobile.server.dashboard.autoUpdate": "Updates automatically",
+  "mobile.server.dashboard.autoUpdateFailed": "The last automatic update failed",
+  "mobile.server.dashboard.source": "{agent} · “{request}”",
+  "mobile.server.dashboard.askUpdatePrompt": "Update the Dashboard card “{title}” (ID {id}) with current data.",
+  "mobile.server.dashboard.changeFailed": "The Dashboard change was not saved.",
+  "mobile.server.dashboard.tryAgain": "Try again.",
   "mobile.server.providers.updateAllFailedTitle": "Some updates did not start",
 });

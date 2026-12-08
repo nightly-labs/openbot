@@ -47,6 +47,7 @@ export const messages = {
   "mobile.channel.chat.waitBrowser": "En espera: {holder} usa el navegador antes que {name}",
   "mobile.channel.chat.waitLimit": "En espera: {name} alcanzó su límite de uso",
   "mobile.channel.chat.waitLimitReset": "En espera: {name} alcanzó su límite de uso hasta {reset}",
+  "mobile.channel.chat.waitWork": "En espera: {name} empieza cuando termine su trabajo actual",
   "mobile.channel.records.loadFailed": "No se pudieron cargar los ajustes del canal.",
   "mobile.channel.records.gone": "Este elemento ya no está disponible.",
   "mobile.channel.records.enabled": "Activada",

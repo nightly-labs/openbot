@@ -22,6 +22,7 @@ export const messages = {
   "channel.conversation.waitLimit": "في الانتظار - وصل {name} إلى حد الاستخدام",
   "channel.conversation.waitLimitReset": "في الانتظار - وصل {name} إلى حد الاستخدام حتى {reset}",
   "channel.conversation.askSomeoneElse": "اسأل عضوًا آخر",
+  "channel.conversation.waitWork": "في الانتظار - يبدأ {name} عند انتهاء عمله الحالي",
   "channel.conversation.archivedNotice": "قناة محذوفة. معاينة فقط.",
   "channel.composer.label": "رسالة إلى القناة",
   "channel.composer.placeholder": "راسل {name}",

@@ -451,6 +451,18 @@ The Meta app must list the relay address in "Valid OAuth Redirect URIs", and a u
 App Review puts the app in Live mode. `bun run test:mcp-sign-in-https-relay` checks the Meta page,
 the relay, and that another server that names Meta's issuer does not get the app.
 
+The one exception is Google's MCP servers (Gmail, Drive, Docs, Sheets, Slides, Calendar). OpenBot brings its
+own Google sign-in app for them ([`google-mcp-sign-in.ts`](../../src/backend/google-mcp-sign-in.ts)):
+`GOOGLE_MCP_SCOPES` names each server URL and its scopes, and the smoke skips the registration check
+for these URLs. A Google server with no sign-in app that the user saved gets the OpenBot app. The
+client ID is public ([`google-token-broker.ts`](../../src/main/google-token-broker.ts)); the client
+secret is only in Signal. So the code exchange and the refresh go to Signal
+(`POST /v1/google/oauth/token`, with the host's remote ticket), which adds the secret and returns
+Google's answer. The tokens stay on the host, and the MCP traffic goes to Google directly. A host
+with no OpenBot account cannot use the OpenBot app; it can still save its own sign-in app. To add a
+Google server, add its URL and scopes to `GOOGLE_MCP_SCOPES` and its scopes to the OAuth consent
+screen of the OpenBot Google Cloud project. `bun run test:mcp-google-broker` checks the sign-in.
+
 A server that does not register OpenBot by itself needs a **sign-in app**: an OAuth app that the
 admin registers with the provider. The user enters its client ID in the "Sign-in app" section of the
 MCP server ([`McpSignInAppSection.tsx`](../../src/renderer/src/features/servers/McpSignInAppSection.tsx)).
@@ -842,10 +854,13 @@ There are three parts:
 
 - **Content script** (`src/x-content.ts`, built as one IIFE file, `x-content.js`). It finds the parts of
   an X page with CSS selectors only. When a reply mentions @OpenBot_ and the server answers `ready`, it
-  sets `data-openbot-x` on the reply button, and CSS gives the button the OpenBot look and motion. A
-  click (or Cmd/Ctrl+Enter) is stopped in the capture phase. The script reads the post, the posts above
-  it and the author's next posts (no replies by other people), gives them to the worker, and clicks the
-  button again with `data-openbot-x-pass`, so X posts the reply at once.
+  sets `data-openbot-x` on the reply button, and CSS gives the button the OpenBot look and motion. On a
+  click (or Cmd/Ctrl+Enter), a capture listener reads the post, the posts above it and the author's
+  next posts (no replies by other people), and gives them to the worker. It does not stop the event and
+  does not click for the user: X posts the reply from the user's own click or its own Cmd/Ctrl+Enter
+  shortcut. The same request about the same post is not sent again within 5 minutes, so a Reply click
+  after a Cmd/Ctrl+Enter that X did not post makes no second thread. The X automation rules
+  forbid scripting the X website, so the extension only reads X pages, and the X agent never opens X.
   Each part has selectors for the earlier X web app (`data-testid`) and for the X web app of November
   2026, which has no test ids: its text box is a `textarea`, so the script reads its value. That app
   shows no `<time datetime>`, so the time comes from the status ID in the post link (an X ID holds its

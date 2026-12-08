@@ -1757,6 +1757,8 @@ export const messages = {
   "mobile.server.transfer.copyNoAgents": "このサーバーにはエージェントがありません。",
   "mobile.server.transfer.copyNotMoved":
     "エージェントのチャンネル、ルーティンフロー、ワークフロー、共有フォルダーもコピーされます。API キー、サインイン、コネクタ、チャット履歴はコピーされません。別のサーバーで設定し直してください。",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "エージェントのチャンネル、ルーティンフロー、ワークフローもコピーされます。API キー、サインイン、コネクタ、チャット履歴はコピーされません。別のサーバーで設定し直してください。",
   "mobile.server.transfer.copySubmit": { other: "エージェント {count} 件をコピー" },
   "mobile.server.transfer.copyDuplicatesTitle": "重複するエージェントをコピーしますか？",
   "mobile.server.transfer.copyDuplicatesBody":
@@ -1806,5 +1808,24 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "後でもう一度お試しください。",
   "mobile.server.providers.updateAll": "すべて更新",
   "mobile.server.providers.updateAllFailed": "一部の更新を開始できませんでした。もう一度お試しください。",
+  "mobile.server.dashboard.unsupported":
+    "このサーバーにはダッシュボードがありません。使うにはサーバーをアップデートしてください。",
+  "mobile.server.dashboard.reconnect": "ダッシュボードを読み込むには再接続してください。",
+  "mobile.server.dashboard.loading": "ダッシュボードを読み込み中…",
+  "mobile.server.dashboard.loadFailed": "ダッシュボードを読み込めませんでした。",
+  "mobile.server.dashboard.empty": "エージェントに、グラフ、数値、メモをダッシュボードに追加するよう依頼してください。",
+  "mobile.server.dashboard.options": "{title} のオプション",
+  "mobile.server.dashboard.askUpdate": "{agent} に更新を依頼",
+  "mobile.server.dashboard.remove": "削除",
+  "mobile.server.dashboard.moveUp": "上へ移動",
+  "mobile.server.dashboard.moveDown": "下へ移動",
+  "mobile.server.dashboard.chartUnavailable": "グラフを表示できません。",
+  "mobile.server.dashboard.autoUpdate": "自動で更新されます",
+  "mobile.server.dashboard.autoUpdateFailed": "前回の自動更新に失敗しました",
+  "mobile.server.dashboard.source": "{agent} · 「{request}」",
+  "mobile.server.dashboard.askUpdatePrompt":
+    "ダッシュボードのカード「{title}」(ID {id})を最新のデータで更新してください。",
+  "mobile.server.dashboard.changeFailed": "ダッシュボードの変更は保存されませんでした。",
+  "mobile.server.dashboard.tryAgain": "もう一度お試しください。",
   "mobile.server.providers.updateAllFailedTitle": "一部のアップデートを開始できませんでした",
 } as const satisfies PartialTranslation<typeof source>;

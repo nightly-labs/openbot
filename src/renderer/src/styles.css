@@ -118,6 +118,7 @@
 @import "@openbot/ui/features/crm/crm.css";
 @import "@openbot/ui/features/dashboard/dashboard.css";
 @import "@openbot/ui/features/email/email.css";
+@import "@openbot/ui/features/wrapped/wrapped.css";
 @import "@openbot/ui/styles/reference-chip.css";
 @import "@openbot/ui/skill-preview.css";
 @import "./styles/window-glass.css";

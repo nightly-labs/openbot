@@ -3,7 +3,11 @@ import { ConfirmDialog } from "@openbot/ui";
 import { AgentUpdateDialog } from "@openbot/ui/features/marketplace/AgentUpdateDialog";
 import { Marketplace } from "@openbot/ui/features/marketplace/Marketplace";
 import type { MarketplaceApp } from "@openbot/ui/features/marketplace/marketplace-model";
-import { createMarketplaceNavigation } from "@openbot/ui/features/marketplace/marketplace-view";
+import {
+  connectorOpensSetup,
+  createMarketplaceNavigation,
+  openAppSetup,
+} from "@openbot/ui/features/marketplace/marketplace-view";
 import { McpConnectDialog } from "@openbot/ui/features/settings/McpConnectDialog";
 import { McpSignInPageDialog, McpSignInRelayDialog } from "@openbot/ui/features/settings/McpSignInPage";
 import { PluginUninstallDialog } from "@openbot/ui/features/settings/PluginUninstallDialog";
@@ -48,7 +52,9 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
     const app = model.apps().find((candidate) => candidate.id === slug);
     if (!app || app.status === "connected") return;
     if (app.kind === "connector") {
-      if (app.status === "idle") model.connector(app.connector)?.connect?.();
+      if (app.status !== "idle") return;
+      if (connectorOpensSetup(app)) openAppSetup(nav, app.id);
+      else model.connector(app.connector)?.connect?.();
     } else if (app.kind === "x") nav.go({ kind: "app", id: app.id, setup: true });
     else if (app.kind === "plugin" && model.canConnectApps()) void model.connectApp(app);
   };

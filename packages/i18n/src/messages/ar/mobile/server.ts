@@ -2345,6 +2345,8 @@ export const messages = {
   "mobile.server.transfer.copyNoAgents": "لا يوجد وكلاء على هذا الخادم.",
   "mobile.server.transfer.copyNotMoved":
     "تُنسخ قنواتهم وتدفقات المهام الدورية ومسارات العمل والمجلد المشترك أيضًا. لا يتم نسخ مفاتيح API وتسجيلات الدخول والموصلات وسجل المحادثات. أعد إعدادها على الخادم الآخر.",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "تُنسخ قنواتهم وتدفقات المهام الدورية ومسارات العمل أيضًا. لا يتم نسخ مفاتيح API وتسجيلات الدخول والموصلات وسجل المحادثات. أعد إعدادها على الخادم الآخر.",
   "mobile.server.transfer.copySubmit": {
     zero: "لا وكلاء للنسخ",
     one: "نسخ وكيل واحد",
@@ -2407,5 +2409,22 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "حاول مرة أخرى لاحقًا.",
   "mobile.server.providers.updateAll": "تحديث الكل",
   "mobile.server.providers.updateAllFailed": "لم تبدأ بعض التحديثات. حاول مرة أخرى.",
+  "mobile.server.dashboard.unsupported": "لا تتوفر لوحة المعلومات على هذا الخادم. حدّث الخادم لاستخدامها.",
+  "mobile.server.dashboard.reconnect": "أعد الاتصال لتحميل لوحة المعلومات.",
+  "mobile.server.dashboard.loading": "جارٍ تحميل لوحة المعلومات…",
+  "mobile.server.dashboard.loadFailed": "تعذر تحميل لوحة المعلومات.",
+  "mobile.server.dashboard.empty": "اطلب من وكيل إضافة رسم بياني أو رقم أو ملاحظة إلى لوحة المعلومات.",
+  "mobile.server.dashboard.options": "خيارات {title}",
+  "mobile.server.dashboard.askUpdate": "اطلب من {agent} التحديث",
+  "mobile.server.dashboard.remove": "إزالة",
+  "mobile.server.dashboard.moveUp": "نقل لأعلى",
+  "mobile.server.dashboard.moveDown": "نقل لأسفل",
+  "mobile.server.dashboard.chartUnavailable": "لا يمكن عرض الرسم البياني.",
+  "mobile.server.dashboard.autoUpdate": "يتحدّث تلقائيًا",
+  "mobile.server.dashboard.autoUpdateFailed": "فشل آخر تحديث تلقائي",
+  "mobile.server.dashboard.source": "{agent} · «{request}»",
+  "mobile.server.dashboard.askUpdatePrompt": "حدّث بطاقة لوحة المعلومات «{title}» (المعرّف {id}) ببيانات حالية.",
+  "mobile.server.dashboard.changeFailed": "لم يُحفظ تغيير لوحة المعلومات.",
+  "mobile.server.dashboard.tryAgain": "حاول مرة أخرى.",
   "mobile.server.providers.updateAllFailedTitle": "لم تبدأ بعض التحديثات",
 } as const satisfies PartialTranslation<typeof source>;

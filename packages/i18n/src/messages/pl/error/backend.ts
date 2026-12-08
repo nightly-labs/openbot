@@ -128,6 +128,8 @@ export const messages = {
     "To żądanie przekracza limit kontekstu kierowania. Wybierz członka lub wyślij krótsze żądanie.",
   "error.backend.channelTaskMemberRequired": "Wybierz członka do tego zadania.",
   "error.backend.channelTaskStopped": "Zatrzymano. Kontynuuj lub przydziel ponownie to zadanie.",
+  "error.backend.channelSteerUnconfirmed":
+    "Agent nie potwierdził, że otrzymał Twoją nową wiadomość. Sprawdź jego ostatnią odpowiedź, a potem kontynuuj lub przydziel to zadanie ponownie.",
   "error.backend.channelRoutingUnreadable": "Lider nie mógł przydzielić tej wiadomości. Przydziel ją członkowi.",
   "error.backend.channelRoutingFailed": "Kierowanie nie powiodło się. Wybierz członka lub spróbuj ponownie.",
   "error.backend.channelLeadTimedOut": "Lider kanału nie odpowiedział na czas. Wybierz członka lub spróbuj ponownie.",
@@ -307,6 +309,9 @@ export const messages = {
     "Serwer odrzucił konto, na które się zalogowano. Sprawdź, czy to konto może korzystać z usługi. Aby użyć innego konta, wyloguj się, a potem zaloguj ponownie.",
   "error.backend.mcpSignInClientRefused":
     "Serwer logowania nie zaakceptował OpenBot przy kończeniu logowania. Zaloguj się ponownie: OpenBot zarejestruje się ponownie na serwerze.",
+  "error.backend.googleSignInNeedsAccount":
+    "Najpierw zaloguj się do konta OpenBot. OpenBot potrzebuje go, aby dokończyć logowanie do Google.",
+  "error.backend.googleSignInUnavailable": "OpenBot nie mógł dokończyć logowania do Google. Spróbuj ponownie później.",
   "error.backend.mcpSignInAppRefused":
     "Serwer logowania nie zaakceptował aplikacji logowania tego serwera. Sprawdź identyfikator klienta i sekret klienta aplikacji logowania, a potem zaloguj się ponownie.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -486,6 +491,14 @@ export const messages = {
     "Witryna lub proxy tego profilu przeglądarki zamknęło połączenie bez odpowiedzi, więc strona się nie otworzyła. Jeśli żadna witryna się nie otwiera, sprawdź proxy profilu.",
   "error.backend.browserProxyComputerUnreachable":
     "Komputer, którego używa ten profil, nie odpowiada, więc strona się nie otworzyła.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "Komputer użytkownika {name} jest offline, więc strona się nie otworzyła. Otwórz OpenBot na tym komputerze. Właściciel lub administrator może też zmienić proxy tego profilu przeglądarki na „Automatycznie”.",
+  "error.backend.browserProxyComputerOffline":
+    "Komputer, którego używa ten profil, jest offline, więc strona się nie otworzyła. Otwórz OpenBot na tym komputerze. Właściciel lub administrator może też zmienić proxy tego profilu przeglądarki na „Automatycznie”.",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "Komputer, którego używa ten profil, nie może znaleźć tej witryny, więc strona się nie otworzyła. Sprawdź adres. Jeśli nie otwiera się żadna witryna, sprawdź połączenie tego komputera z internetem.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "Ta witryna nie odpowiada komputerowi, którego używa ten profil, więc strona się nie otworzyła. Spróbuj ponownie później. Jeśli nie otwiera się żadna witryna, sprawdź połączenie tego komputera z internetem.",
   "error.backend.browserProxyComputerLocalAddress":
     "Komputer używany przez ten profil otwiera tylko publiczne witryny. Nie otwiera adresów w sieci lokalnej, więc strona się nie otworzyła.",
   "error.backend.browserCertificateUntrusted":
@@ -555,4 +568,8 @@ export const messages = {
   "error.backend.taskRemoteUnsupported": "Zadania są dostępne tylko dla agentów na tym komputerze.",
   "error.backend.taskMessageFailed": "OpenBot nie może wysłać wiadomości do zadania. Spróbuj ponownie później.",
   "error.backend.taskStartFailed": "OpenBot nie może rozpocząć zadania. Zamiast tego wykonaj pracę w tej turze.",
+  "error.backend.uiBlockActionRunning": "OpenBot jeszcze to wykonuje. Poczekaj, aż skończy.",
+  "error.backend.gmailDraftChanged":
+    "Wersja robocza zmieniła się po tym, jak OpenBot ją pokazał, więc nie została wysłana. Poproś agenta, aby pokazał ją ponownie.",
+  "error.backend.gmailSendFailed": "Gmail nie wysłał wersji roboczej: {reason}",
 } as const satisfies PartialTranslation<typeof source>;

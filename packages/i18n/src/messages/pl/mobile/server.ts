@@ -1971,6 +1971,8 @@ export const messages = {
   "mobile.server.transfer.copyNoAgents": "Ten serwer nie ma agentów.",
   "mobile.server.transfer.copyNotMoved":
     "Ich kanały, przepływy rutyn, przepływy pracy i folder współdzielony też są kopiowane. Klucze API, logowania, konektory i historia czatów nie są kopiowane. Skonfiguruj je ponownie na drugim serwerze.",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "Ich kanały, przepływy rutyn i przepływy pracy też są kopiowane. Klucze API, logowania, konektory i historia czatów nie są kopiowane. Skonfiguruj je ponownie na drugim serwerze.",
   "mobile.server.transfer.copySubmit": {
     one: "Kopiuj {count} agenta",
     few: "Kopiuj {count} agentów",
@@ -2030,5 +2032,22 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "Spróbuj ponownie później.",
   "mobile.server.providers.updateAll": "Aktualizuj wszystkie",
   "mobile.server.providers.updateAllFailed": "Niektóre aktualizacje się nie rozpoczęły. Spróbuj ponownie.",
+  "mobile.server.dashboard.unsupported": "Ten serwer nie ma Pulpitu. Zaktualizuj serwer, aby go używać.",
+  "mobile.server.dashboard.reconnect": "Połącz ponownie, aby wczytać Pulpit.",
+  "mobile.server.dashboard.loading": "Wczytywanie Pulpitu…",
+  "mobile.server.dashboard.loadFailed": "Nie udało się wczytać Pulpitu.",
+  "mobile.server.dashboard.empty": "Poproś agenta, aby dodał do pulpitu wykres, liczbę lub notatkę.",
+  "mobile.server.dashboard.options": "Opcje: {title}",
+  "mobile.server.dashboard.askUpdate": "Poproś {agent} o aktualizację",
+  "mobile.server.dashboard.remove": "Usuń",
+  "mobile.server.dashboard.moveUp": "Przenieś w górę",
+  "mobile.server.dashboard.moveDown": "Przenieś w dół",
+  "mobile.server.dashboard.chartUnavailable": "Nie można pokazać wykresu.",
+  "mobile.server.dashboard.autoUpdate": "Aktualizuje się automatycznie",
+  "mobile.server.dashboard.autoUpdateFailed": "Ostatnia automatyczna aktualizacja się nie powiodła",
+  "mobile.server.dashboard.source": "{agent} · „{request}”",
+  "mobile.server.dashboard.askUpdatePrompt": "Zaktualizuj kartę pulpitu „{title}” (ID {id}) aktualnymi danymi.",
+  "mobile.server.dashboard.changeFailed": "Nie zapisano zmiany na pulpicie.",
+  "mobile.server.dashboard.tryAgain": "Spróbuj ponownie.",
   "mobile.server.providers.updateAllFailedTitle": "Niektóre aktualizacje się nie rozpoczęły",
 } as const satisfies PartialTranslation<typeof source>;

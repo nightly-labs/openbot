@@ -1771,6 +1771,8 @@ export const messages = {
   "mobile.server.transfer.copyNoAgents": "Bu sunucuda ajan yok.",
   "mobile.server.transfer.copyNotMoved":
     "Kanalları, rutin akışları, iş akışları ve paylaşılan klasör de kopyalanır. API anahtarları, oturum açma bilgileri, bağlayıcılar ve sohbet geçmişi kopyalanmaz. Bunları diğer sunucuda yeniden kurun.",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "Kanalları, rutin akışları ve iş akışları da kopyalanır. API anahtarları, oturum açma bilgileri, bağlayıcılar ve sohbet geçmişi kopyalanmaz. Bunları diğer sunucuda yeniden kurun.",
   "mobile.server.transfer.copySubmit": { one: "{count} ajanı kopyala", other: "{count} ajanı kopyala" },
   "mobile.server.transfer.copyDuplicatesTitle": "Yinelenen ajanlar kopyalansın mı?",
   "mobile.server.transfer.copyDuplicatesBody":
@@ -1823,5 +1825,22 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "Daha sonra tekrar deneyin.",
   "mobile.server.providers.updateAll": "Tümünü güncelle",
   "mobile.server.providers.updateAllFailed": "Bazı güncellemeler başlamadı. Tekrar deneyin.",
+  "mobile.server.dashboard.unsupported": "Bu sunucuda Pano yok. Kullanmak için sunucuyu güncelleyin.",
+  "mobile.server.dashboard.reconnect": "Panoyu yüklemek için yeniden bağlanın.",
+  "mobile.server.dashboard.loading": "Pano yükleniyor…",
+  "mobile.server.dashboard.loadFailed": "Pano yüklenemedi.",
+  "mobile.server.dashboard.empty": "Bir ajandan panoya grafik, sayı veya not eklemesini isteyin.",
+  "mobile.server.dashboard.options": "{title} seçenekleri",
+  "mobile.server.dashboard.askUpdate": "{agent} ajanından güncellemesini iste",
+  "mobile.server.dashboard.remove": "Kaldır",
+  "mobile.server.dashboard.moveUp": "Yukarı taşı",
+  "mobile.server.dashboard.moveDown": "Aşağı taşı",
+  "mobile.server.dashboard.chartUnavailable": "Grafik gösterilemiyor.",
+  "mobile.server.dashboard.autoUpdate": "Otomatik olarak güncellenir",
+  "mobile.server.dashboard.autoUpdateFailed": "Son otomatik güncelleme başarısız oldu",
+  "mobile.server.dashboard.source": "{agent} · “{request}”",
+  "mobile.server.dashboard.askUpdatePrompt": "“{title}” pano kartını (kimlik {id}) güncel verilerle güncelle.",
+  "mobile.server.dashboard.changeFailed": "Pano değişikliği kaydedilmedi.",
+  "mobile.server.dashboard.tryAgain": "Tekrar deneyin.",
   "mobile.server.providers.updateAllFailedTitle": "Bazı güncellemeler başlamadı",
 } as const satisfies PartialTranslation<typeof source>;

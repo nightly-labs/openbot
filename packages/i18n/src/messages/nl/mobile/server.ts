@@ -1752,6 +1752,8 @@ export const messages = {
   "mobile.server.transfer.copyNoAgents": "Deze server heeft geen agents.",
   "mobile.server.transfer.copyNotMoved":
     "Hun kanalen, routineflows, workflows en de map Shared worden ook gekopieerd. API-sleutels, aanmeldingen, connectors en chatgeschiedenis worden niet gekopieerd. Stel ze opnieuw in op de andere server.",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "Hun kanalen, routineflows en workflows worden ook gekopieerd. API-sleutels, aanmeldingen, connectors en chatgeschiedenis worden niet gekopieerd. Stel ze opnieuw in op de andere server.",
   "mobile.server.transfer.copySubmit": { one: "Kopieer {count} agent", other: "Kopieer {count} agents" },
   "mobile.server.transfer.copyDuplicatesTitle": "Dubbele agents kopiëren?",
   "mobile.server.transfer.copyDuplicatesBody":
@@ -1805,5 +1807,23 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "Probeer het later opnieuw.",
   "mobile.server.providers.updateAll": "Alles updaten",
   "mobile.server.providers.updateAllFailed": "Sommige updates zijn niet gestart. Probeer het opnieuw.",
+  "mobile.server.dashboard.unsupported": "Deze server heeft geen Dashboard. Werk de server bij om het te gebruiken.",
+  "mobile.server.dashboard.reconnect": "Maak opnieuw verbinding om het Dashboard te laden.",
+  "mobile.server.dashboard.loading": "Dashboard laden…",
+  "mobile.server.dashboard.loadFailed": "Het Dashboard kan niet worden geladen.",
+  "mobile.server.dashboard.empty":
+    "Vraag een agent om een grafiek, een getal of een notitie aan het dashboard toe te voegen.",
+  "mobile.server.dashboard.options": "Opties voor {title}",
+  "mobile.server.dashboard.askUpdate": "{agent} vragen om bij te werken",
+  "mobile.server.dashboard.remove": "Verwijderen",
+  "mobile.server.dashboard.moveUp": "Omhoog",
+  "mobile.server.dashboard.moveDown": "Omlaag",
+  "mobile.server.dashboard.chartUnavailable": "De grafiek kan niet worden getoond.",
+  "mobile.server.dashboard.autoUpdate": "Wordt automatisch bijgewerkt",
+  "mobile.server.dashboard.autoUpdateFailed": "De laatste automatische update is mislukt",
+  "mobile.server.dashboard.source": "{agent} · ‘{request}’",
+  "mobile.server.dashboard.askUpdatePrompt": "Werk de dashboardkaart ‘{title}’ (ID {id}) bij met actuele gegevens.",
+  "mobile.server.dashboard.changeFailed": "De wijziging aan het dashboard is niet opgeslagen.",
+  "mobile.server.dashboard.tryAgain": "Probeer het opnieuw.",
   "mobile.server.providers.updateAllFailedTitle": "Sommige updates zijn niet gestart",
 } as const satisfies PartialTranslation<typeof source>;

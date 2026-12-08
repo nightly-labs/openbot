@@ -1778,6 +1778,8 @@ export const messages = {
   "mobile.server.transfer.copyNoAgents": "Questo server non ha agenti.",
   "mobile.server.transfer.copyNotMoved":
     "Vengono copiati anche i loro canali, i flussi di routine, i flussi di lavoro e la cartella condivisa. Chiavi API, accessi, connettori e cronologia delle chat non vengono copiati. Configurali di nuovo sull'altro server.",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "Vengono copiati anche i loro canali, i flussi di routine e i flussi di lavoro. Chiavi API, accessi, connettori e cronologia delle chat non vengono copiati. Configurali di nuovo sull'altro server.",
   "mobile.server.transfer.copySubmit": { one: "Copia {count} agente", other: "Copia {count} agenti" },
   "mobile.server.transfer.copyDuplicatesTitle": "Copiare gli agenti duplicati?",
   "mobile.server.transfer.copyDuplicatesBody":
@@ -1831,5 +1833,22 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "Riprova più tardi.",
   "mobile.server.providers.updateAll": "Aggiorna tutti",
   "mobile.server.providers.updateAllFailed": "Alcuni aggiornamenti non sono partiti. Riprova.",
+  "mobile.server.dashboard.unsupported": "Questo server non ha una Dashboard. Aggiorna il server per usarla.",
+  "mobile.server.dashboard.reconnect": "Riconnettiti per caricare la Dashboard.",
+  "mobile.server.dashboard.loading": "Caricamento della Dashboard…",
+  "mobile.server.dashboard.loadFailed": "Impossibile caricare la Dashboard.",
+  "mobile.server.dashboard.empty": "Chiedi a un agente di aggiungere un grafico, un numero o una nota alla dashboard.",
+  "mobile.server.dashboard.options": "Opzioni per {title}",
+  "mobile.server.dashboard.askUpdate": "Chiedi a {agent} di aggiornare",
+  "mobile.server.dashboard.remove": "Rimuovi",
+  "mobile.server.dashboard.moveUp": "Sposta su",
+  "mobile.server.dashboard.moveDown": "Sposta giù",
+  "mobile.server.dashboard.chartUnavailable": "Il grafico non può essere mostrato.",
+  "mobile.server.dashboard.autoUpdate": "Si aggiorna automaticamente",
+  "mobile.server.dashboard.autoUpdateFailed": "L'ultimo aggiornamento automatico non è riuscito",
+  "mobile.server.dashboard.source": "{agent} · «{request}»",
+  "mobile.server.dashboard.askUpdatePrompt": "Aggiorna la scheda della dashboard «{title}» (ID {id}) con dati attuali.",
+  "mobile.server.dashboard.changeFailed": "La modifica alla dashboard non è stata salvata.",
+  "mobile.server.dashboard.tryAgain": "Riprova.",
   "mobile.server.providers.updateAllFailedTitle": "Alcuni aggiornamenti non sono partiti",
 } as const satisfies PartialTranslation<typeof source>;

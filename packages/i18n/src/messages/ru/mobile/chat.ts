@@ -38,6 +38,13 @@ export const messages = {
     other: "{count} события",
   },
   "mobile.chat.contextReset": "Начат новый чат",
+  "mobile.chat.compaction.running": "Сжатие контекста",
+  "mobile.chat.compaction.completed": "Контекст сжат",
+  "mobile.chat.compaction.failed": "Не удалось сжать контекст",
+  "mobile.chat.compaction.cacheExpiryRunning": "Сжатие контекста до истечения кэша промптов",
+  "mobile.chat.compaction.cacheExpiryCompleted": "Контекст сжат до истечения кэша промптов",
+  "mobile.chat.compaction.tokens": "{before} → {after} токенов",
+  "mobile.chat.compaction.continues": "Сообщения в очереди продолжат отправляться.",
   "mobile.chat.skill.created": "Навык создан",
   "mobile.chat.skill.revised": "Навык изменён",
   "mobile.chat.skill.installed": "Навык установлен",
@@ -176,6 +183,8 @@ export const messages = {
   "mobile.chat.preview.previousPart": "Предыдущая часть",
   "mobile.chat.preview.nextPart": "Следующая часть",
   "mobile.chat.preview.pdfFailed": "Не удалось показать этот PDF.",
+  "mobile.chat.preview.pageFailed":
+    "Не удалось показать эту страницу. Поделитесь ею, чтобы открыть в другом приложении.",
   "mobile.chat.preview.spreadsheetFailed": "Не удалось прочитать эту таблицу.",
   "mobile.chat.preview.spreadsheetTooLarge":
     "Эта таблица слишком большая для просмотра. Поделитесь ею, чтобы открыть в другом приложении.",

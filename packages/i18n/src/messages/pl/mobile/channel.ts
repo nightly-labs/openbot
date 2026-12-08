@@ -51,6 +51,7 @@ export const messages = {
   "mobile.channel.chat.waitBrowser": "Oczekiwanie – najpierw {holder} używa przeglądarki, potem {name}",
   "mobile.channel.chat.waitLimit": "Oczekiwanie – {name} osiągnął limit użycia",
   "mobile.channel.chat.waitLimitReset": "Oczekiwanie – {name} osiągnął limit użycia do {reset}",
+  "mobile.channel.chat.waitWork": "Oczekiwanie – {name} zacznie, gdy skończy bieżącą pracę",
   "mobile.channel.records.loadFailed": "Nie udało się wczytać ustawień kanału.",
   "mobile.channel.records.gone": "Ten element nie jest już dostępny.",
   "mobile.channel.records.enabled": "Włączona",

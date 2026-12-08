@@ -33,7 +33,7 @@ export const messages = {
   "sitePage.connect.failure.exchange": "{name} 未確認連線。請重試。",
   "sitePage.connect.failure.enterprise": "請連線單個 Slack 工作區，而不是整個組織。",
   "sitePage.connect.failure.takenSlack":
-    "另一台 OpenBot 伺服器已在響應該 Slack 工作區。請先在那台伺服器上斷開連線，然後重試。",
+    "另一台 OpenBot 伺服器已在響應該 Slack 工作區。請在那台伺服器上斷開連線，或請 Slack 管理員從工作區中移除 OpenBot 應用，然後重試。",
   "sitePage.connect.failure.takenDiscord":
     "另一台 OpenBot 伺服器已在響應該 Discord 伺服器。請先在那台伺服器上斷開連線，然後重試。",
   "sitePage.connect.failure.unavailable": "OpenBot 現在無法連線 {name}。請稍後重試。",

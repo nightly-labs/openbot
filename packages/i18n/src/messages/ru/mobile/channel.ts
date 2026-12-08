@@ -52,6 +52,7 @@ export const messages = {
   "mobile.channel.chat.waitBrowser": "Ожидание — сначала браузер использует {holder}, затем {name}",
   "mobile.channel.chat.waitLimit": "Ожидание — {name} достиг лимита использования",
   "mobile.channel.chat.waitLimitReset": "Ожидание — {name} достиг лимита использования до {reset}",
+  "mobile.channel.chat.waitWork": "Ожидание — {name} начнёт, когда закончит текущую работу",
   "mobile.channel.records.loadFailed": "Не удалось загрузить настройки канала.",
   "mobile.channel.records.gone": "Этот элемент больше недоступен.",
   "mobile.channel.records.enabled": "Включено",

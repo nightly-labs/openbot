@@ -35,6 +35,13 @@ export const messages = {
   "mobile.chat.routine.group.title": "Routine-Aktivität",
   "mobile.chat.routine.group.count": { one: "{count} Ereignis", other: "{count} Ereignisse" },
   "mobile.chat.contextReset": "Neuer Chat gestartet",
+  "mobile.chat.compaction.running": "Kontext wird komprimiert",
+  "mobile.chat.compaction.completed": "Kontext komprimiert",
+  "mobile.chat.compaction.failed": "Kontext konnte nicht komprimiert werden",
+  "mobile.chat.compaction.cacheExpiryRunning": "Kontext wird komprimiert, bevor der Prompt-Cache abläuft",
+  "mobile.chat.compaction.cacheExpiryCompleted": "Kontext komprimiert, bevor der Prompt-Cache abgelaufen ist",
+  "mobile.chat.compaction.tokens": "{before} → {after} Tokens",
+  "mobile.chat.compaction.continues": "Nachrichten in der Warteschlange werden weiter verarbeitet.",
   "mobile.chat.skill.created": "Fähigkeit erstellt",
   "mobile.chat.skill.revised": "Fähigkeit überarbeitet",
   "mobile.chat.skill.installed": "Fähigkeit installiert",
@@ -118,6 +125,8 @@ export const messages = {
   "mobile.chat.preview.previousPart": "Vorheriger Teil",
   "mobile.chat.preview.nextPart": "Nächster Teil",
   "mobile.chat.preview.pdfFailed": "Dieses PDF konnte nicht angezeigt werden.",
+  "mobile.chat.preview.pageFailed":
+    "Diese Seite konnte nicht angezeigt werden. Teile sie, um sie in einer anderen App zu öffnen.",
   "mobile.chat.preview.spreadsheetFailed": "Diese Tabelle konnte nicht gelesen werden.",
   "mobile.chat.preview.spreadsheetTooLarge":
     "Diese Tabelle ist zu groß für die Vorschau. Teile sie, um sie in einer anderen App zu öffnen.",

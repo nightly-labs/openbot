@@ -31,7 +31,10 @@
     "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "catalog:",
+    "@openbot/brand": "workspace:*",
     "@openbot/contracts": "workspace:*",
+    "@openbot/i18n": "workspace:*",
     "@openbot/ui": "workspace:*",
     "d3-array": "catalog:",
     "d3-hierarchy": "catalog:",

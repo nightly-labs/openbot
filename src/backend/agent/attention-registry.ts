@@ -121,7 +121,10 @@ import {
   browserTakeoverReleasedResult,
   browserTakeoverResult,
   browserTakeoverWaitingResult,
+  type ConfirmedActionOutput,
+  closedQuestionTitle,
   commandText,
+  confirmedActionPromptResult,
   declinedMcpElicitationText,
   detachedPromptResult,
   dynamicPromptResult,
@@ -220,6 +223,7 @@ export interface SurfacedUiBlock {
   spec: UiBlockSpec;
   apiKey?: { name: string; vault?: boolean };
   vault?: { kind: UiVaultRequestKind };
+  confirmed?: { actionId: string; run: () => Effect.Effect<ConfirmedActionOutput, { readonly cause: unknown }> };
   location?: true;
   health?: UiBlockHealthRequest;
 }
@@ -411,6 +415,12 @@ const TAKEOVER_TAB_OF_OTHER_CHAT =
   "This chat cannot use this tab. Open the page in this chat with open, then call this tool with the new tabId.";
 const USER_ANSWER_LIMIT_MS = 10 * 60_000;
 const DETACHED_QUESTION_RESTART_HOLD_MS = 24 * 60 * 60_000;
+const CLOSED_QUESTION_CHAT_LIMIT = 200;
+const CLOSED_QUESTIONS_PER_CHAT = 5;
+
+function closedQuestionKey(agentId: string, publicThreadId: string): string {
+  return `${agentId}\u0000${publicThreadId}`;
+}
 const TAKEOVER_ALREADY_WAITING = "A takeover of this tab already waits for the user. Wait for it to return.";
 const VAULT_UNAVAILABLE = "No Vault is available on this computer. Ask the user.";
 const ROUTINE_SAVED_LOGIN_NOT_FILLED =
@@ -744,6 +754,7 @@ export class AttentionRegistry {
   readonly #sendLateAnswer: NonNullable<AttentionRegistryOptions["sendLateAnswer"]>;
   readonly #userAnswerLimitMs: number;
   readonly #prompts = new Map<RequestId, PendingPrompt>();
+  readonly #closedQuestions = new Map<string, string[]>();
   readonly #approvals = new Map<RequestId, PendingApproval>();
   readonly #takeovers = new Map<RequestId, PendingBrowserTakeover>();
   readonly #heldTakeoverResults = new Map<string, HeldTakeoverResult>();
@@ -1080,10 +1091,12 @@ export class AttentionRegistry {
   ) {
     const saved = yield* this.#saveApiKeyAnswer(input, responder);
     const savedItem = yield* this.#saveVaultAnswer(input, responder);
+    const done = yield* this.#runConfirmedAction(input, responder);
     yield* attentionStep(() => {
       const pending = this.#prompts.get(input.requestId);
       if (saved && pending !== saved.pending) return;
       if (savedItem && pending !== savedItem.pending) return;
+      if (done && pending !== done.pending) return;
       if (!pending) throw new InactiveAttentionRequest(sourceText("error.backend.promptInactive"));
       const edit = pending.uiBlock
         ? uiConfirmPreviewEdit(pending.uiBlock.spec, input.answers)
@@ -1098,29 +1111,31 @@ export class AttentionRegistry {
       const preview = uiBlockResponse ? edit.preview : undefined;
       this.#routines.markRunningForTurn(getString(pending.params, "turnId"));
 
-      const result = pending.uiBlock?.apiKey
-        ? apiKeyPromptResult(pending.uiBlock.blockId, saved?.key ?? null)
-        : pending.uiBlock?.vault
-          ? vaultPromptResult(pending.uiBlock.blockId, savedItem?.item ?? null)
-          : pending.uiBlock?.location
-            ? locationPromptResult(pending.uiBlock.blockId, uiBlockResponse)
-            : pending.uiBlock?.health
-              ? healthPromptResult(pending.uiBlock.blockId, pending.uiBlock.health, uiBlockResponse)
-              : pending.uiBlock
-                ? uiBlockPromptResult(
-                    uiBlockResponse
-                      ? { status: "answered", blockId: pending.uiBlock.blockId, response: uiBlockResponse, preview }
-                      : { status: "skipped", blockId: pending.uiBlock.blockId },
-                  )
-                : pending.responseKind === "dynamic-tool"
-                  ? dynamicPromptResult(pending.questions, answers)
-                  : pending.responseKind === "mcp-elicitation"
-                    ? mcpElicitationResult(pending.params, answers)
-                    : {
-                        answers: Object.fromEntries(
-                          Object.entries(answers).map(([id, values]) => [id, { answers: values }]),
-                        ),
-                      };
+      const result = done
+        ? confirmedActionPromptResult(done.pending.uiBlock?.blockId ?? "", done.output)
+        : pending.uiBlock?.apiKey
+          ? apiKeyPromptResult(pending.uiBlock.blockId, saved?.key ?? null)
+          : pending.uiBlock?.vault
+            ? vaultPromptResult(pending.uiBlock.blockId, savedItem?.item ?? null)
+            : pending.uiBlock?.location
+              ? locationPromptResult(pending.uiBlock.blockId, uiBlockResponse)
+              : pending.uiBlock?.health
+                ? healthPromptResult(pending.uiBlock.blockId, pending.uiBlock.health, uiBlockResponse)
+                : pending.uiBlock
+                  ? uiBlockPromptResult(
+                      uiBlockResponse
+                        ? { status: "answered", blockId: pending.uiBlock.blockId, response: uiBlockResponse, preview }
+                        : { status: "skipped", blockId: pending.uiBlock.blockId },
+                    )
+                  : pending.responseKind === "dynamic-tool"
+                    ? dynamicPromptResult(pending.questions, answers)
+                    : pending.responseKind === "mcp-elicitation"
+                      ? mcpElicitationResult(pending.params, answers)
+                      : {
+                          answers: Object.fromEntries(
+                            Object.entries(answers).map(([id, values]) => [id, { answers: values }]),
+                          ),
+                        };
       if (!pending.detached) pending.client.respond(pending.id, result);
       this.#prompts.delete(input.requestId);
       clearTimeout(pending.autoAnswer?.timer);
@@ -1270,6 +1285,37 @@ export class AttentionRegistry {
       ...(digits ? { last4: digits.slice(-4) } : {}),
     };
     return { pending: answer.pending, item, saved };
+  });
+
+  readonly #runConfirmedAction = Effect.fn("AttentionRegistry.runConfirmedAction")(function* (
+    this: AttentionRegistry,
+    input: RespondToPromptInput,
+    responder: PromptResponder | undefined,
+  ) {
+    const answer = yield* attentionStep(() => {
+      const pending = this.#prompts.get(input.requestId);
+      const confirmed = pending?.uiBlock?.confirmed;
+      if (!pending?.uiBlock || !confirmed) return null;
+      if (pending.saving) throw new Error(sourceText("error.backend.uiBlockActionRunning"));
+      const edit = uiConfirmPreviewEdit(pending.uiBlock.spec, input.answers);
+      if (!edit) return null;
+      const response = uiBlockAnswer(pending.uiBlock.spec, edit.answers, responder);
+      if (response?.actionId !== confirmed.actionId) return null;
+      if (responder && !responder.privileged)
+        throw new ForbiddenAttentionAnswer(sourceText("error.backend.uiBlockActionNotAllowed"));
+      pending.saving = true;
+      return { pending, run: confirmed.run };
+    });
+    if (!answer) return null;
+    const output = yield* answer.run().pipe(
+      toAttentionOperationFailed,
+      Effect.ensuring(
+        Effect.sync(() => {
+          answer.pending.saving = false;
+        }),
+      ),
+    );
+    return { pending: answer.pending, output };
   });
 
   readonly respondToMediaApproval = Effect.fn("AttentionRegistry.respondToMediaApproval")(function* (
@@ -2767,7 +2813,9 @@ export class AttentionRegistry {
     for (const [requestId, pending] of this.#prompts) {
       if (!pending.detached || pending.saving) continue;
       if (pending.agentId !== agentId || pending.publicThreadId !== publicThreadId) continue;
-      if (this.#closeForUserMessage(requestId, pending)) changed = true;
+      if (!this.#closeForUserMessage(requestId, pending)) continue;
+      this.#noteClosedPrompt(pending);
+      changed = true;
     }
     if (changed) this.#emitRuntimeSnapshot();
     for (const [requestId, pending] of this.#takeovers) {
@@ -2801,6 +2849,7 @@ export class AttentionRegistry {
       if (pending.agentId !== agentId || pending.publicThreadId !== publicThreadId) continue;
       if (routineQuestion && !this.#routines.runsTurn(pending.turnId)) continue;
       this.#expirePrompt(requestId, pending);
+      this.#noteClosedPrompt(pending);
       changed = true;
     }
     if (changed) this.#emitRuntimeSnapshot();
@@ -2827,8 +2876,43 @@ export class AttentionRegistry {
   clearPrompts(client?: AgentClient): void {
     for (const [requestId, pending] of this.#prompts) {
       if (client && (pending.client !== client || pending.detached)) continue;
-      this.#expirePrompt(requestId, pending);
+      this.#expirePrompt(requestId, pending, client !== undefined || !this.#recoveredAtStart(pending));
     }
+  }
+
+  #recoveredAtStart(pending: PendingPrompt): boolean {
+    return (
+      pending.detached !== undefined &&
+      pending.detached.taskId === undefined &&
+      !pending.subagent &&
+      pending.responseKind !== "mcp-elicitation"
+    );
+  }
+
+  noteClosedQuestions(agentId: string, publicThreadId: string, titles: readonly string[]): void {
+    if (titles.length === 0) return;
+    const key = closedQuestionKey(agentId, publicThreadId);
+    const closed = [...(this.#closedQuestions.get(key) ?? []), ...titles].slice(-CLOSED_QUESTIONS_PER_CHAT);
+    this.#closedQuestions.delete(key);
+    this.#closedQuestions.set(key, closed);
+    for (const oldest of this.#closedQuestions.keys()) {
+      if (this.#closedQuestions.size <= CLOSED_QUESTION_CHAT_LIMIT) break;
+      this.#closedQuestions.delete(oldest);
+    }
+  }
+
+  takeClosedQuestions(agentId: string, publicThreadId: string): string[] {
+    const key = closedQuestionKey(agentId, publicThreadId);
+    const closed = this.#closedQuestions.get(key) ?? [];
+    this.#closedQuestions.delete(key);
+    return closed;
+  }
+
+  #noteClosedPrompt(pending: PendingPrompt): void {
+    if (pending.subagent || pending.responseKind === "mcp-elicitation") return;
+    this.noteClosedQuestions(pending.agentId, pending.publicThreadId, [
+      closedQuestionTitle(pending.questions, pending.uiBlock !== undefined),
+    ]);
   }
 
   cancelRequest(client: AgentClient, requestId: RequestId, providerStoppedWaiting = false): void {
@@ -2912,7 +2996,7 @@ export class AttentionRegistry {
     return true;
   }
 
-  #expirePrompt(requestId: RequestId, pending: PendingPrompt): void {
+  #expirePrompt(requestId: RequestId, pending: PendingPrompt, persist = true): void {
     this.#closePrompt(
       requestId,
       pending,
@@ -2921,6 +3005,7 @@ export class AttentionRegistry {
         : expiredPromptResult(pending.responseKind),
       { status: "expired" },
       { status: "expired" },
+      persist,
     );
   }
 
@@ -2930,6 +3015,7 @@ export class AttentionRegistry {
     result: unknown,
     resolution: AgentPromptResolution,
     uiBlockState: UiBlockState | undefined,
+    persist = true,
   ): void {
     this.#prompts.delete(requestId);
     clearTimeout(pending.autoAnswer?.timer);
@@ -2942,6 +3028,7 @@ export class AttentionRegistry {
         logger.warn("Unable to answer a closed prompt", { error: toLogValue(error) });
       }
     }
+    if (!persist) return;
     try {
       this.#resolvePersistedPrompt(pending, resolution, uiBlockState);
     } catch (error) {

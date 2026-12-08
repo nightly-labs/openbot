@@ -1624,6 +1624,8 @@ export const messages = {
   "mobile.server.transfer.copyNoAgents": "此伺服器沒有助手。",
   "mobile.server.transfer.copyNotMoved":
     "助手所在的頻道、自動化任務流程、工作流和共享資料夾也會被複制。API 金鑰、登入、聯結器和聊天記錄不會被複制。請在另一台伺服器上重新設定。",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "助手所在的頻道、自動化任務流程和工作流也會被複制。API 金鑰、登入、聯結器和聊天記錄不會被複制。請在另一台伺服器上重新設定。",
   "mobile.server.transfer.copySubmit": { one: "複製 {count} 個助手", other: "複製 {count} 個助手" },
   "mobile.server.transfer.copyDuplicatesTitle": "複製重複的助手？",
   "mobile.server.transfer.copyDuplicatesBody":
@@ -1674,5 +1676,22 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "請稍後再試。",
   "mobile.server.providers.updateAll": "全部更新",
   "mobile.server.providers.updateAllFailed": "部分更新未能開始。請重試。",
+  "mobile.server.dashboard.unsupported": "此伺服器沒有儀表板。請更新伺服器以使用它。",
+  "mobile.server.dashboard.reconnect": "請重新連線以載入儀表板。",
+  "mobile.server.dashboard.loading": "正在載入儀表板…",
+  "mobile.server.dashboard.loadFailed": "無法載入儀表板。",
+  "mobile.server.dashboard.empty": "請讓智慧體向儀表板新增圖表、數字或備註。",
+  "mobile.server.dashboard.options": "{title} 的選項",
+  "mobile.server.dashboard.askUpdate": "請 {agent} 更新",
+  "mobile.server.dashboard.remove": "移除",
+  "mobile.server.dashboard.moveUp": "上移",
+  "mobile.server.dashboard.moveDown": "下移",
+  "mobile.server.dashboard.chartUnavailable": "無法顯示圖表。",
+  "mobile.server.dashboard.autoUpdate": "自動更新",
+  "mobile.server.dashboard.autoUpdateFailed": "上次自動更新失敗",
+  "mobile.server.dashboard.source": "{agent} · 「{request}」",
+  "mobile.server.dashboard.askUpdatePrompt": "請用最新資料更新儀表板卡片「{title}」（ID {id}）。",
+  "mobile.server.dashboard.changeFailed": "儀表板更改未儲存。",
+  "mobile.server.dashboard.tryAgain": "請重試。",
   "mobile.server.providers.updateAllFailedTitle": "部分更新未能開始",
 } as const satisfies PartialTranslation<typeof source>;

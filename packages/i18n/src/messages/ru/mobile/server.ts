@@ -1963,6 +1963,8 @@ export const messages = {
   "mobile.server.transfer.copyNoAgents": "На этом сервере нет агентов.",
   "mobile.server.transfer.copyNotMoved":
     "Их каналы, схемы регулярных задач, рабочие процессы и общая папка тоже копируются. Ключи API, входы в аккаунты, коннекторы и история чатов не копируются. Настройте их заново на другом сервере.",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "Их каналы, схемы регулярных задач и рабочие процессы тоже копируются. Ключи API, входы в аккаунты, коннекторы и история чатов не копируются. Настройте их заново на другом сервере.",
   "mobile.server.transfer.copySubmit": {
     one: "Копировать {count} агента",
     few: "Копировать {count} агентов",
@@ -2022,5 +2024,22 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "Попробуйте позже.",
   "mobile.server.providers.updateAll": "Обновить все",
   "mobile.server.providers.updateAllFailed": "Некоторые обновления не запустились. Попробуйте ещё раз.",
+  "mobile.server.dashboard.unsupported": "На этом сервере нет панели. Обновите сервер, чтобы её использовать.",
+  "mobile.server.dashboard.reconnect": "Переподключитесь, чтобы загрузить панель.",
+  "mobile.server.dashboard.loading": "Загрузка панели…",
+  "mobile.server.dashboard.loadFailed": "Не удалось загрузить панель.",
+  "mobile.server.dashboard.empty": "Попросите агента добавить на панель график, число или заметку.",
+  "mobile.server.dashboard.options": "Параметры: {title}",
+  "mobile.server.dashboard.askUpdate": "Попросить {agent} обновить",
+  "mobile.server.dashboard.remove": "Удалить",
+  "mobile.server.dashboard.moveUp": "Выше",
+  "mobile.server.dashboard.moveDown": "Ниже",
+  "mobile.server.dashboard.chartUnavailable": "Не удаётся показать график.",
+  "mobile.server.dashboard.autoUpdate": "Обновляется автоматически",
+  "mobile.server.dashboard.autoUpdateFailed": "Последнее автоматическое обновление не удалось",
+  "mobile.server.dashboard.source": "{agent} · «{request}»",
+  "mobile.server.dashboard.askUpdatePrompt": "Обнови карточку панели «{title}» (ID {id}) актуальными данными.",
+  "mobile.server.dashboard.changeFailed": "Изменение панели не сохранено.",
+  "mobile.server.dashboard.tryAgain": "Попробуйте ещё раз.",
   "mobile.server.providers.updateAllFailedTitle": "Некоторые обновления не запустились",
 } as const satisfies PartialTranslation<typeof source>;

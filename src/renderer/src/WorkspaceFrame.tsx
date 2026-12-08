@@ -116,11 +116,7 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
       <Show when={!fullScreen()}>
         <WorkspaceLeftPanelResizer />
       </Show>
-      <div
-        class="app-frame-panes server-connection-workspace"
-        inert={pageOpen()}
-        aria-hidden={pageOpen() ? "true" : undefined}
-      >
+      <div class="app-frame-panes server-connection-workspace" aria-hidden={pageOpen() ? "true" : undefined}>
         {props.connection}
         <div class="server-connection-content" hidden={props.initialLoading && !props.blockedServer}>
           <Show when={paywallView()} fallback={blockedContent()}>
