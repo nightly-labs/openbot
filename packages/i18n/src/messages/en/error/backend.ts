@@ -584,4 +584,9 @@ export const messages = defineMessages("error.backend", {
   "error.backend.gmailSendFailed": "Gmail did not send the draft: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} is not signed in for this agent. Ask the user to sign in again in your settings.",
+  "error.backend.webhookDomainInvalid": "Enter a domain name, for example hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot could not reach https://{domain}. Check the DNS record and the TLS certificate, then try again.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} does not send webhook requests unchanged to hooks.openbot.run. Check the proxy, then try again.",
 });

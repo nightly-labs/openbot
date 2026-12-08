@@ -439,6 +439,7 @@ import type {
   SaveEventRoutineInput,
   SaveEventRoutineResult,
   SetWebhookSecretInput,
+  WebhookDomainSettings,
   WebhookSecret,
   WebhookTestResult,
 } from "./ipc-events";
@@ -2303,6 +2304,10 @@ export const IPC_ENDPOINTS = {
     setSecret: scopedRequest<SetWebhookSecretInput, void, "required">()("events:set-secret"),
     giveSecretToAgent: scopedRequest<EventRoutineRef, AgentWebhookSecret, "required">()("events:give-secret-to-agent"),
     sendTestEvent: scopedRequest<EventRoutineRef, WebhookTestResult, "required">()("events:send-test-event"),
+    getWebhookDomain: scopedQuery<WebhookDomainSettings, "required">()("events:get-webhook-domain"),
+    setWebhookDomain: scopedRequest<WebhookDomainSettings, WebhookDomainSettings, "required">()(
+      "events:set-webhook-domain",
+    ),
     listActivity: scopedRequest<ListEventActivityInput, EventActivity[], "required">()("events:list-activity"),
     listRoutineRuns: scopedRequest<ListEventRoutineRunsInput, EventRoutineRun[], "required">()(
       "events:list-routine-runs",

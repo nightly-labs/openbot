@@ -345,4 +345,12 @@ export const messages = {
   "routine.settings.discardDescription": "การเปลี่ยนแปลงที่ยังไม่ได้บันทึกของงานประจำนี้จะหายไป",
   "routine.settings.discardConfirm": "ทิ้งการเปลี่ยนแปลง",
   "routine.settings.keepEditing": "แก้ไขต่อ",
+  "routine.webhook.domainUse": "ใช้โดเมนของคุณเอง",
+  "routine.webhook.domainChange": "เปลี่ยนโดเมน",
+  "routine.webhook.domainLabel": "โดเมนของเว็บฮุก",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "พร็อกซีบนโดเมนนี้ต้องส่งคำขอแต่ละรายการไปยัง hooks.openbot.run โดยไม่เปลี่ยนแปลง ปลายทางเว็บฮุกทั้งหมดบนเซิร์ฟเวอร์นี้ใช้โดเมนนี้ เว้นว่างไว้เพื่อใช้ค่าเริ่มต้น",
+  "routine.webhook.domainChecking": "กำลังตรวจสอบโดเมน…",
+  "routine.webhook.domainFailed": "บันทึกโดเมนไม่ได้",
 } as const satisfies PartialTranslation<typeof source>;

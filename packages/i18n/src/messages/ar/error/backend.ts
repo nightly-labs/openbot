@@ -547,4 +547,9 @@ export const messages = {
   "error.backend.gmailSendFailed": "لم يرسل Gmail المسودة: {reason}",
   "error.backend.memorySourceSignedOut":
     "لم يتم تسجيل الدخول إلى {name} لهذا الوكيل. اطلب من المستخدم تسجيل الدخول مرة أخرى في إعداداتك.",
+  "error.backend.webhookDomainInvalid": "أدخل اسم نطاق، مثل hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "تعذّر على OpenBot الوصول إلى https://{domain}. تحقق من سجل DNS وشهادة TLS، ثم حاول مرة أخرى.",
+  "error.backend.webhookDomainNotForwarded":
+    "لا يرسل {domain} طلبات الويب هوك دون تغيير إلى hooks.openbot.run. تحقق من الوكيل، ثم حاول مرة أخرى.",
 } as const satisfies PartialTranslation<typeof source>;

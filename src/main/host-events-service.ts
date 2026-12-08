@@ -13,6 +13,7 @@ import type {
   ListEventRoutinesInput,
   SaveEventRoutineInput,
   SetWebhookSecretInput,
+  WebhookDomainSettings,
   WebhookTestResult,
 } from "@openbot/contracts/ipc-events";
 import { isEventJsonValue } from "@openbot/contracts/ipc-events";
@@ -52,6 +53,7 @@ import {
 } from "./host-events-api";
 import type { SecretCipher } from "./provider-credential-store";
 import type { WebhookIngressDelivery } from "./signal-ingress";
+import { normalizeWebhookDomain } from "./webhook-domain";
 import type { HostWebhookEventFiles } from "./webhook-event-files";
 import { signWebhookBody, verifyStandardWebhookSignature, verifyWebhookSignature } from "./webhook-security";
 
@@ -70,6 +72,12 @@ export interface HostWebhookRelay {
   ensureHost(): Effect.Effect<void>;
   registerRoute(routeId: string): Effect.Effect<string, { readonly cause: unknown } | WebhookRouteConflict>;
   revokeRoute(routeId: string): Effect.Effect<void, { readonly cause: unknown }>;
+}
+
+export interface HostWebhookDomain {
+  get(): string | null;
+  save(domain: string | null): Effect.Effect<void, { readonly cause: unknown }>;
+  check(domain: string): Effect.Effect<void, HostEventsFailure>;
 }
 
 interface HostWorkflowWebhooks {
@@ -129,6 +137,7 @@ export interface HostEventsServiceOptions {
   workflows?: HostWorkflowWebhooks;
   cipher: SecretCipher;
   relay: HostWebhookRelay;
+  domain?: HostWebhookDomain;
   eventFiles?: HostWebhookEventFiles;
   accountPrincipal: () => string | null;
   onDelivery?: (report: WebhookDeliveryReport) => void;
@@ -488,6 +497,37 @@ export class HostEventsService implements HostEventsApi {
       sourceText(status === 503 ? "error.backend.webhookTestUnavailable" : "error.backend.webhookTestFailed"),
     );
   }).bind(this);
+
+  getWebhookDomain() {
+    return Effect.sync((): WebhookDomainSettings => ({ domain: this.#options.domain?.get() ?? null }));
+  }
+
+  readonly setWebhookDomain = Effect.fn("HostEvents.setWebhookDomain")(function* (
+    this: HostEventsService,
+    input: WebhookDomainSettings,
+  ): Effect.fn.Return<WebhookDomainSettings, HostEventsFailure> {
+    const store = this.#options.domain;
+    if (!store) return yield* eventFailure(sourceText("error.backend.eventsUnavailable"));
+    const domain = input.domain === null ? null : normalizeWebhookDomain(input.domain);
+    if (input.domain !== null && domain === null)
+      return yield* eventFailure(sourceText("error.backend.webhookDomainInvalid"));
+    if (domain !== null && domain !== store.get()) yield* store.check(domain);
+    return yield* this.#applyWebhookDomain(store, domain);
+  }).bind(this);
+
+  readonly #applyWebhookDomain = Effect.fn("HostEvents.applyWebhookDomain")(
+    function* (
+      this: HostEventsService,
+      store: HostWebhookDomain,
+      domain: string | null,
+    ): Effect.fn.Return<WebhookDomainSettings, HostEventsFailure> {
+      if (domain !== store.get()) yield* toHostEventsFailure(store.save(domain));
+      if (!(yield* this.syncRoutes({ all: true })))
+        return yield* eventFailure(sourceText("error.backend.webhookRouteUnavailable"));
+      return { domain };
+    },
+    (operation) => this.#writes.withPermit(operation),
+  ).bind(this);
 
   readonly syncRoutes = Effect.fn("HostEvents.syncRoutes")(
     function* (this: HostEventsService, options: { all: boolean }) {
