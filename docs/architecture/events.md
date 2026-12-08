@@ -179,7 +179,9 @@ reason:
   one gap. A gap across a restart or an update shows too: while it holds the route, `GitHubRelay`
   saves the time each minute and at quit in `openbot-github-route-held-v1.json` in the user data
   folder, and the first `github-ready` after a start records the gap from that time. When no
-  GitHub trigger is active, the file is deleted, so a new trigger shows no gap.
+  GitHub trigger is active, the file is deleted, so a new trigger shows no gap. A workflow made
+  after the gap started gets no row for it (`workflows.created_at`); a trigger added later to an
+  older workflow still gets the row.
 
 `workflow_github_runs` links a run to its item. When a run ends, the oldest waiting delivery of its
 item starts. The event, marked as data, is the trigger's output.

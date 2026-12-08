@@ -647,6 +647,9 @@ try {
   await run(firstRelay.stop());
   const heldAt = await run(githubRouteHeldFile(heldPath).read);
   check("a quit keeps the time when OpenBot last held the GitHub route", heldAt !== null, heldAt);
+  const madeAfterQuit = await run(
+    workflows.create({ title: "Made after quit", graph: graphOf("acme/restart-new", "notify") }),
+  );
   const secondRelay = startRelay();
   await routeReady();
   const afterRestart = await restartGaps();
@@ -655,6 +658,8 @@ try {
     afterRestart.length === 1 && afterRestart[0]?.id === `offline:${new Date(Number(heldAt)).toISOString()}`,
     afterRestart,
   );
+  const newGaps = (await history(madeAfterQuit.summary.id)).deliveries.filter((row) => row.reason === "offline");
+  check("a workflow made after the quit shows no gap from before it existed", newGaps.length === 0, newGaps);
   secondRelay.setRepositories([]);
   while (existsSync(heldPath)) await new Promise((resolve) => setImmediate(resolve));
   const thirdRelay = startRelay();
