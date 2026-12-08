@@ -12,6 +12,13 @@ export const messages = {
   "status.agent.routineSkippedRunOpen": "Übersprungen: Die letzte Ausführung war noch nicht fertig",
   "status.agent.routineSkippedUsageLimit": "Übersprungen: Nutzungslimit erreicht",
   "status.agent.modelSwitchedForError": "Anbieterfehler. Zu {model} gewechselt.",
+  "status.agent.modelSwitchedForErrorReason": "Nach einem Anbieterfehler zu {model} gewechselt: {reason}",
+  "status.agent.providerFailureNetwork": "OpenBot konnte keine Verbindung zum Anbieter herstellen.",
+  "status.agent.providerFailureTimeout": "Der Anbieter hat nicht rechtzeitig geantwortet.",
+  "status.agent.providerFailureRateLimit": "Der Anbieter hat zu viele Anfragen erhalten.",
+  "status.agent.providerFailureService": "Der Dienst des Anbieters war nicht verfügbar.",
+  "status.agent.providerFailureAuth": "Der Anbieter hat die Anmeldung nicht akzeptiert.",
+  "status.agent.providerFailurePermission": "Der Anbieter hat die Anfrage abgelehnt.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} hat kein Guthaben mehr. Zu {model} gewechselt. Um es wieder zu nutzen, lade Guthaben auf und wähle es dann aus.",
   "status.agent.modelSwitchedForNoLicense":

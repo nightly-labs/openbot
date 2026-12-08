@@ -22,6 +22,13 @@ export const messages = defineMessages("status.agent", {
   "status.agent.routineSkippedRunOpen": "Skipped: the last run had not finished",
   "status.agent.routineSkippedUsageLimit": "Skipped: usage limit reached",
   "status.agent.modelSwitchedForError": "Provider error. Switched to {model}.",
+  "status.agent.modelSwitchedForErrorReason": "Switched to {model} after a provider error: {reason}",
+  "status.agent.providerFailureNetwork": "OpenBot could not reach the provider.",
+  "status.agent.providerFailureTimeout": "The provider took too long to answer.",
+  "status.agent.providerFailureRateLimit": "The provider received too many requests.",
+  "status.agent.providerFailureService": "The provider service was not available.",
+  "status.agent.providerFailureAuth": "The provider did not accept the sign-in.",
+  "status.agent.providerFailurePermission": "The provider refused the request.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} has no credits left. Switched to {model}. To use it again, add credits and then select it.",
   "status.agent.modelSwitchedForNoLicense":

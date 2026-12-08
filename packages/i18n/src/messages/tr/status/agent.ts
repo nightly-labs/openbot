@@ -12,6 +12,13 @@ export const messages = {
   "status.agent.routineSkippedRunOpen": "Atlandı: son çalıştırma henüz bitmemişti",
   "status.agent.routineSkippedUsageLimit": "Atlandı: kullanım sınırına ulaşıldı",
   "status.agent.modelSwitchedForError": "Sağlayıcı hatası. {model} modeline geçildi.",
+  "status.agent.modelSwitchedForErrorReason": "Sağlayıcı hatasından sonra {model} modeline geçildi: {reason}",
+  "status.agent.providerFailureNetwork": "OpenBot sağlayıcıya bağlanamadı.",
+  "status.agent.providerFailureTimeout": "Sağlayıcı zamanında yanıt vermedi.",
+  "status.agent.providerFailureRateLimit": "Sağlayıcı çok fazla istek aldı.",
+  "status.agent.providerFailureService": "Sağlayıcı hizmeti kullanılamıyordu.",
+  "status.agent.providerFailureAuth": "Sağlayıcı oturum açmayı kabul etmedi.",
+  "status.agent.providerFailurePermission": "Sağlayıcı isteği reddetti.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} için kredi kalmadı. {model} modeline geçildi. Yeniden kullanmak için kredi ekleyin ve sonra seçin.",
   "status.agent.modelSwitchedForNoLicense":

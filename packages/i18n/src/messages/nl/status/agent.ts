@@ -12,6 +12,13 @@ export const messages = {
   "status.agent.routineSkippedRunOpen": "Overgeslagen: de vorige uitvoering was nog niet klaar",
   "status.agent.routineSkippedUsageLimit": "Overgeslagen: gebruikslimiet bereikt",
   "status.agent.modelSwitchedForError": "Fout bij de aanbieder. Overgeschakeld naar {model}.",
+  "status.agent.modelSwitchedForErrorReason": "Overgeschakeld naar {model} na een fout bij de aanbieder: {reason}",
+  "status.agent.providerFailureNetwork": "OpenBot kon geen verbinding maken met de aanbieder.",
+  "status.agent.providerFailureTimeout": "De aanbieder antwoordde niet op tijd.",
+  "status.agent.providerFailureRateLimit": "De aanbieder kreeg te veel verzoeken.",
+  "status.agent.providerFailureService": "De dienst van de aanbieder was niet beschikbaar.",
+  "status.agent.providerFailureAuth": "De aanbieder accepteerde de aanmelding niet.",
+  "status.agent.providerFailurePermission": "De aanbieder weigerde het verzoek.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} heeft geen tegoed meer. Overgeschakeld naar {model}. Voeg tegoed toe en selecteer het daarna om het weer te gebruiken.",
   "status.agent.modelSwitchedForNoLicense":

@@ -22,6 +22,13 @@ export const messages = {
   "status.agent.routineSkippedRunOpen": "ข้าม: การรันครั้งก่อนยังไม่เสร็จ",
   "status.agent.routineSkippedUsageLimit": "ข้าม: ถึงขีดจำกัดการใช้งานแล้ว",
   "status.agent.modelSwitchedForError": "ผู้ให้บริการเกิดข้อผิดพลาด สลับไปใช้ {model}",
+  "status.agent.modelSwitchedForErrorReason": "สลับไปใช้ {model} หลังผู้ให้บริการเกิดข้อผิดพลาด: {reason}",
+  "status.agent.providerFailureNetwork": "OpenBot เชื่อมต่อกับผู้ให้บริการไม่ได้",
+  "status.agent.providerFailureTimeout": "ผู้ให้บริการไม่ตอบกลับภายในเวลาที่กำหนด",
+  "status.agent.providerFailureRateLimit": "ผู้ให้บริการได้รับคำขอมากเกินไป",
+  "status.agent.providerFailureService": "บริการของผู้ให้บริการไม่พร้อมใช้งาน",
+  "status.agent.providerFailureAuth": "ผู้ให้บริการไม่ยอมรับการลงชื่อเข้าใช้",
+  "status.agent.providerFailurePermission": "ผู้ให้บริการปฏิเสธคำขอ",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} ไม่มีเครดิตเหลือ สลับไปใช้ {model} หากต้องการใช้อีกครั้ง ให้เติมเครดิตแล้วเลือกโมเดลนั้น",
   "status.agent.modelSwitchedForNoLicense":

@@ -12,6 +12,13 @@ export const messages = {
   "status.agent.routineSkippedRunOpen": "Omitida: la última ejecución no había terminado",
   "status.agent.routineSkippedUsageLimit": "Omitida: se alcanzó el límite de uso",
   "status.agent.modelSwitchedForError": "Error del proveedor. Se cambió a {model}.",
+  "status.agent.modelSwitchedForErrorReason": "Se cambió a {model} tras un error del proveedor: {reason}",
+  "status.agent.providerFailureNetwork": "OpenBot no pudo conectarse al proveedor.",
+  "status.agent.providerFailureTimeout": "El proveedor no respondió a tiempo.",
+  "status.agent.providerFailureRateLimit": "El proveedor recibió demasiadas solicitudes.",
+  "status.agent.providerFailureService": "El servicio del proveedor no estaba disponible.",
+  "status.agent.providerFailureAuth": "El proveedor no aceptó el inicio de sesión.",
+  "status.agent.providerFailurePermission": "El proveedor rechazó la solicitud.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} no tiene créditos. Se cambió a {model}. Para volver a usarlo, añade créditos y luego selecciónalo.",
   "status.agent.modelSwitchedForNoLicense":

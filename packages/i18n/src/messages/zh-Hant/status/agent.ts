@@ -12,6 +12,13 @@ export const messages = {
   "status.agent.routineSkippedRunOpen": "已跳過：上一次執行尚未結束",
   "status.agent.routineSkippedUsageLimit": "已跳過：已達到使用額度上限",
   "status.agent.modelSwitchedForError": "供應商出錯，已切換到 {model}。",
+  "status.agent.modelSwitchedForErrorReason": "供應商出錯，已切換到 {model}：{reason}",
+  "status.agent.providerFailureNetwork": "OpenBot 無法連線到供應商。",
+  "status.agent.providerFailureTimeout": "供應商沒有及時響應。",
+  "status.agent.providerFailureRateLimit": "供應商收到的請求過多。",
+  "status.agent.providerFailureService": "供應商的服務不可用。",
+  "status.agent.providerFailureAuth": "供應商不接受登入。",
+  "status.agent.providerFailurePermission": "供應商拒絕了請求。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} 的額度已用完。已切換到 {model}。要再次使用它，請新增額度，然後選擇它。",
   "status.agent.modelSwitchedForNoLicense":

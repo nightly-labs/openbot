@@ -469,7 +469,8 @@ export class DrainScheduler {
     if (this.#compactionHolds(lane)) return "compaction";
     if (!this.#routines.mayDrain(agentId)) return "routine";
     if (!this.#usageLimits.mayDrain(agentId) && !this.#usageLimits.mayTry(agentId)) return "usage-limit";
-    if (this.#usageLimits.passesOver(agentId) && this.#hooks.mayFailOver(agentId)) return "usage-limit";
+    if (this.#usageLimits.passesOver(agentId) && this.#hooks.mayFailOver(agentId))
+      return this.#usageLimits.failedOnUsageLimit(agentId) ? "usage-limit" : "provider-failure";
     if (this.#hooks.pendingRuntimeWaits(agentId)) return "pending-runtime";
     if (taskId === null && this.#nextRunsOnMainThread(agentId) && this.#hooks.waitsForStoppedTurn(agentId))
       return "stopped-turn";
@@ -659,7 +660,11 @@ export class DrainScheduler {
     if (hold === "pending-runtime") this.#hooks.settleStaleTaskTurns(lane.agentId);
     if (hold === "machine") this.#recoverIdleLane(lane);
     if (followUsageLimit && hold === "sign-in" && this.#hooks.followPendingRuntime(lane.agentId)) return true;
-    if (followUsageLimit && (!hold || hold === "usage-limit") && this.#hooks.followUsageLimit(lane.agentId))
+    if (
+      followUsageLimit &&
+      (!hold || hold === "usage-limit" || hold === "provider-failure") &&
+      this.#hooks.followUsageLimit(lane.agentId)
+    )
       return true;
     if (hold) return false;
     this.#scheduledDrains.add(key);
@@ -1369,6 +1374,7 @@ export class DrainScheduler {
                 model: requestedModel,
                 reason: this.#hooks.redactMcp(error.message),
               });
+              const cause = classifyFailure(error.message);
               this.#usageLimits.failed(
                 delivery.recipientAgentId,
                 requestedModel,
@@ -1378,7 +1384,8 @@ export class DrainScheduler {
                 false,
                 error.message,
                 false,
-                classifyFailure(error.message) === "usage_limit",
+                cause === "usage_limit",
+                cause,
               );
             } else {
               logger.warn("A session does not offer the agent's model. The agent moves to its backup model.", {

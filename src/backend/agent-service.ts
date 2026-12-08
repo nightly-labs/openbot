@@ -214,7 +214,7 @@ import {
 } from "@openbot/contracts/team-protocol/model-switch-error-v1";
 import type { ProviderAccountsPart } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import type { QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
-import { sourceText } from "@openbot/i18n/source";
+import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
 import { workflowMediaCreditsOf, workflowMediaProvidersOf } from "@openbot/team-client/workflow-decoding";
 import { type CauseCode, classifyFailure, isCauseCode } from "@openbot/telemetry";
@@ -1810,6 +1810,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                               failed.message,
                               isGeminiLicenseRefusal(lead.provider, failed.message),
                               failed.causeCode === "usage_limit",
+                              failed.causeCode,
                             ),
                           ),
                     ),
@@ -5474,6 +5475,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     };
     const failure = failedOver && left ? this.#usageLimits.failureReason(usageLimitOf(left), agent.id) : null;
     const failureReason = failure ? redactText(this.#mcp.redact(failure)).trim() : "";
+    const failureCause = failedOver && left ? this.#usageLimits.failureCause(usageLimitOf(left), agent.id) : null;
+    const causeText = reason === "provider-error" && failureCause ? PROVIDER_FAILURE_TEXT[failureCause] : undefined;
     const note = (email: boolean) => {
       const model = name(joined, email);
       if (held === "spent" && left)
@@ -5485,6 +5488,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           previous: name(left ?? joined, email),
           model,
         });
+      if (causeText)
+        return sourceText("status.agent.modelSwitchedForErrorReason", { model, reason: sourceText(causeText) });
       return sourceText(MODEL_SWITCH_TEXT[reason], { model });
     };
     const text = note(true);
@@ -8994,6 +8999,18 @@ const MODEL_SWITCH_TEXT = {
   "provider-error-ended": "status.agent.modelReturnedAfterError",
   "model-listed-again": "status.agent.modelReturnedWhenListed",
 } as const;
+
+type ProviderFailureKey = Extract<keyof SourceMessages, `status.agent.providerFailure${string}`>;
+
+const PROVIDER_FAILURE_TEXT: Partial<Record<CauseCode, ProviderFailureKey>> = {
+  network: "status.agent.providerFailureNetwork",
+  timeout: "status.agent.providerFailureTimeout",
+  rate_limit: "status.agent.providerFailureRateLimit",
+  provider_unavailable: "status.agent.providerFailureService",
+  provider_internal_error: "status.agent.providerFailureService",
+  authentication: "status.agent.providerFailureAuth",
+  permission: "status.agent.providerFailurePermission",
+};
 
 function agentModelChoice(agent: AgentSummary): AgentModelChoice {
   return {

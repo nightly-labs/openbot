@@ -1860,6 +1860,7 @@ export class TurnLifecycle {
       failover.message,
       unlicensed,
       usageLimit,
+      failover.context.causeCode,
     );
   });
 

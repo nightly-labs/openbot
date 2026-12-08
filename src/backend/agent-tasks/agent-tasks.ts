@@ -1161,6 +1161,7 @@ function publicHold(reason: string | null): AgentTaskHold | null {
     case null:
     case "providers-not-ready":
     case "provider-start":
+    case "provider-failure":
       return null;
     case "task-limit":
       return "task-limit";

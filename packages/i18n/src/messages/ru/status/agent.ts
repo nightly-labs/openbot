@@ -12,6 +12,13 @@ export const messages = {
   "status.agent.routineSkippedRunOpen": "Пропущено: предыдущий запуск ещё не завершился",
   "status.agent.routineSkippedUsageLimit": "Пропущено: достигнут лимит использования",
   "status.agent.modelSwitchedForError": "Ошибка провайдера. Переключено на {model}.",
+  "status.agent.modelSwitchedForErrorReason": "Переключено на {model} после ошибки провайдера: {reason}",
+  "status.agent.providerFailureNetwork": "OpenBot не смог подключиться к провайдеру.",
+  "status.agent.providerFailureTimeout": "Провайдер не ответил вовремя.",
+  "status.agent.providerFailureRateLimit": "Провайдер получил слишком много запросов.",
+  "status.agent.providerFailureService": "Сервис провайдера был недоступен.",
+  "status.agent.providerFailureAuth": "Провайдер не принял вход.",
+  "status.agent.providerFailurePermission": "Провайдер отклонил запрос.",
   "status.agent.modelSwitchedForSpentBalance":
     "У {previous} закончились кредиты. Выполнено переключение на {model}. Чтобы снова использовать эту модель, пополните кредиты и выберите её.",
   "status.agent.modelSwitchedForNoLicense":
