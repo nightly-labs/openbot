@@ -2600,15 +2600,8 @@ export const messages = {
     "Zoek de IT-hoofden bij logistieke bedrijven in Polen met meer dan 500 medewerkers.",
   "marketplace.plugin.zoominfo.prompt.intent": "Welke accounts op mijn lijst tonen interesse in datawarehouse-tools?",
   "marketplace.plugin.figma.auth.desktopApp": "Figma-desktopapp",
-  "marketplace.plugin.render.hint.apiKey": "Render Account settings → API keys",
-  "marketplace.plugin.posthog.hint.apiKey": "PostHog Project settings → Personal API keys",
   "marketplace.plugin.openpanel.hint.mcpToken":
     "OpenPanel Settings → API Clients: maak een lees- of rootclient en kopieer het MCP-token.",
-  "marketplace.plugin.airtable.hint.apiKey": "Airtable account page → API",
-  "marketplace.plugin.firecrawl.hint.apiKey": "Firecrawl dashboard → API keys",
-  "marketplace.plugin.braveSearch.hint.apiKey": "Brave Search API dashboard → API keys",
-  "marketplace.plugin.resend.hint.apiKey": "Resend dashboard → API keys",
-  "marketplace.plugin.postiz.hint.apiKey": "Postiz Settings › Developers › Your API key",
   "marketplace.plugin.coinmarketcap.hint.apiKey":
     "Open in CoinMarketCap API > Dashboard > API Keys en kopieer je sleutel.",
   "marketplace.plugin.hevy.hint.apiKey":

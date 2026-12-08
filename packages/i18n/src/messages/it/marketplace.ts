@@ -2671,15 +2671,8 @@ export const messages = {
   "marketplace.plugin.zoominfo.prompt.intent":
     "Quali account della mia lista mostrano interesse per gli strumenti di data warehouse?",
   "marketplace.plugin.figma.auth.desktopApp": "App desktop di Figma",
-  "marketplace.plugin.render.hint.apiKey": "Render Account settings → API keys",
-  "marketplace.plugin.posthog.hint.apiKey": "PostHog Project settings → Personal API keys",
   "marketplace.plugin.openpanel.hint.mcpToken":
     "OpenPanel Settings → API Clients: crea un client di lettura o root e copia il suo token MCP.",
-  "marketplace.plugin.airtable.hint.apiKey": "Airtable account page → API",
-  "marketplace.plugin.firecrawl.hint.apiKey": "Firecrawl dashboard → API keys",
-  "marketplace.plugin.braveSearch.hint.apiKey": "Brave Search API dashboard → API keys",
-  "marketplace.plugin.resend.hint.apiKey": "Resend dashboard → API keys",
-  "marketplace.plugin.postiz.hint.apiKey": "Postiz Settings › Developers › Your API key",
   "marketplace.plugin.coinmarketcap.hint.apiKey":
     "In CoinMarketCap, apri API > Dashboard > API Keys e copia la tua chiave.",
   "marketplace.plugin.hevy.hint.apiKey":

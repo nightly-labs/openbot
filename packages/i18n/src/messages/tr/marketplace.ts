@@ -2545,15 +2545,8 @@ export const messages = {
     "Polonya'daki 500'den fazla çalışanı olan lojistik şirketlerinin BT müdürlerini bul.",
   "marketplace.plugin.zoominfo.prompt.intent": "Listemdeki hangi hesaplar veri ambarı araçlarına ilgi gösteriyor?",
   "marketplace.plugin.figma.auth.desktopApp": "Figma masaüstü uygulaması",
-  "marketplace.plugin.render.hint.apiKey": "Render Account settings → API keys",
-  "marketplace.plugin.posthog.hint.apiKey": "PostHog Project settings → Personal API keys",
   "marketplace.plugin.openpanel.hint.mcpToken":
     "OpenPanel Settings → API Clients bölümünde bir okuma veya kök istemci oluşturun ve MCP belirtecini kopyalayın.",
-  "marketplace.plugin.airtable.hint.apiKey": "Airtable account page → API",
-  "marketplace.plugin.firecrawl.hint.apiKey": "Firecrawl dashboard → API keys",
-  "marketplace.plugin.braveSearch.hint.apiKey": "Brave Search API dashboard → API keys",
-  "marketplace.plugin.resend.hint.apiKey": "Resend dashboard → API keys",
-  "marketplace.plugin.postiz.hint.apiKey": "Postiz Settings › Developers › Your API key",
   "marketplace.plugin.coinmarketcap.hint.apiKey":
     "CoinMarketCap'te API > Dashboard > API Keys bölümünü açın ve anahtarınızı kopyalayın.",
   "marketplace.plugin.hevy.hint.apiKey":
