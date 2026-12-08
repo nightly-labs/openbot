@@ -91,6 +91,8 @@ export const messages = {
     "Bu sunucuya Bitwarden CLI yüklenemedi. Ağ bağlantısını kontrol edin, sonra tekrar bağlanın.",
   "error.connector.bitwardenCliCannotStart":
     "Bitwarden CLI bu sunucuda başlamadı. Tekrar bağlanın. Yine başlamazsa Yardım > Sorun bildir'i seçin.",
+  "error.connector.bitwardenCliOutdated":
+    "Bitwarden, bu sunucudaki Bitwarden CLI'yı çok eski olduğu için reddetti. Bu sunucuda OpenBot'u güncelleyin, sonra yeniden bağlanın. bw'yi bu sunucuya kendiniz kurduysanız onu da güncelleyin.",
   "error.connector.bitwardenFileUnreadable": "Bitwarden bağlantı dosyası okunamıyor.",
   "error.connector.passwordManagerUnknown": "OpenBot bu parola yöneticisini tanımıyor.",
   "error.connector.passwordManagerMethod": "Bu parola yöneticisi bu yolla bağlanamaz.",

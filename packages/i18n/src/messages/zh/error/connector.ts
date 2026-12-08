@@ -79,6 +79,8 @@ export const messages = {
   "error.connector.bitwardenCliInstallFailed": "无法在该服务器上安装 Bitwarden CLI。请检查它的网络连接，然后重新连接。",
   "error.connector.bitwardenCliCannotStart":
     "Bitwarden CLI 未能在该服务器上启动。请重新连接。如果仍然无法启动，请选择 帮助 > 反馈问题。",
+  "error.connector.bitwardenCliOutdated":
+    "此服务器上的 Bitwarden CLI 版本过旧，Bitwarden 拒绝了它。请更新此服务器上的 OpenBot，然后重新连接。如果你在此服务器上自行安装了 bw，也请更新它。",
   "error.connector.bitwardenFileUnreadable": "Bitwarden 连接文件无法读取。",
   "error.connector.passwordManagerUnknown": "OpenBot 不支持此密码管理器。",
   "error.connector.passwordManagerMethod": "此密码管理器不能以这种方式连接。",
