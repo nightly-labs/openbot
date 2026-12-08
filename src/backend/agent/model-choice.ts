@@ -1,4 +1,4 @@
-import { customAgentIdOfModel } from "@openbot/contracts/agent-providers";
+import { customAgentIdOfModel, providerRunsToolless } from "@openbot/contracts/agent-providers";
 import { developmentStartingModel } from "@openbot/contracts/development-defaults";
 import type { AgentModelId, AgentModelOption, AgentProviderStatus, CreateAgentInput } from "@openbot/contracts/ipc";
 import { defaultProviderModel, PICKER_PROVIDERS } from "@openbot/contracts/ipc";
@@ -149,11 +149,13 @@ export function workflowProvider(
   providers: readonly AgentProviderStatus[],
   models: readonly AgentModelOption[],
 ): AgentProvider {
-  if (starting !== DEFAULT_AGENT_PROVIDER || !builtInDefault(preference)) return starting;
-  if (providerCanRun(starting, providers)) return starting;
+  const runsSteps = providerRunsToolless(starting);
+  if (runsSteps && (starting !== DEFAULT_AGENT_PROVIDER || !builtInDefault(preference))) return starting;
+  if (runsSteps && providerCanRun(starting, providers)) return starting;
   return (
     PICKER_PROVIDERS.find(
       (provider) =>
+        providerRunsToolless(provider) &&
         providers.some((candidate) => candidate.id === provider && candidate.state === "available") &&
         models.some((model) => model.provider === provider),
     ) ?? starting

@@ -43,6 +43,8 @@ export const messages = {
   "error.workflow.modelImageType":
     "Model adımı yalnızca PNG, JPEG, GIF ve WebP resimlerini okuyabilir. Bu türlerden birinde bir resim bağlayın.",
   "error.workflow.modelUnavailable": "Bu adımın modeli kullanılamıyor. Bu adım için başka bir model seçin.",
+  "error.workflow.providerNoSteps":
+    "{provider} iş akışı adımlarını çalıştıramaz. Bu adım için başka bir sağlayıcının modelini seçin.",
   "error.workflow.providerBusy": "Sağlayıcı meşgul. Birkaç dakika bekleyin, sonra adımı yeniden çalıştırın.",
   "error.workflow.providerOffline":
     "OpenBot sağlayıcıya ulaşamadı. İnternet bağlantısını kontrol edin, sonra adımı yeniden çalıştırın.",

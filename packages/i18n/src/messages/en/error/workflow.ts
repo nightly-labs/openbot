@@ -40,6 +40,8 @@ export const messages = defineMessages("error.workflow", {
   "error.workflow.modelImageType":
     "A model step can read only PNG, JPEG, GIF and WebP pictures. Connect a picture of one of these types.",
   "error.workflow.modelUnavailable": "The model of this step is not available. Choose a different model for this step.",
+  "error.workflow.providerNoSteps":
+    "{provider} cannot run workflow steps. Choose a model from a different provider for this step.",
   "error.workflow.providerBusy": "The provider is busy. Wait a few minutes, then run the step again.",
   "error.workflow.providerOffline":
     "OpenBot could not reach the provider. Check the internet connection, then run the step again.",

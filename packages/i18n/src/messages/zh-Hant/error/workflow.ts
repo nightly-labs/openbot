@@ -33,6 +33,7 @@ export const messages = {
   "error.workflow.modelImageUnsupported": "此步驟的模型無法讀取圖片。請選擇能讀取圖片的模型，或移除圖片連線。",
   "error.workflow.modelImageType": "模型步驟只能讀取 PNG、JPEG、GIF 和 WebP 圖片。請連線這些型別之一的圖片。",
   "error.workflow.modelUnavailable": "該步驟的模型不可用。請為該步驟選擇其他模型。",
+  "error.workflow.providerNoSteps": "{provider} 無法執行工作流步驟。請為此步驟選擇其他供應商的模型。",
   "error.workflow.providerBusy": "供應商正忙。請等待幾分鐘，然後再次執行該步驟。",
   "error.workflow.providerOffline": "OpenBot 無法連線到供應商。請檢查網路連線，然後再次執行該步驟。",
   "error.workflow.providerBilling": "帳戶沒有餘額，或其方案不包含此模型。請檢查方案，或選擇其他模型。",
