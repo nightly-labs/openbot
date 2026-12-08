@@ -384,7 +384,7 @@ export class LocalServers {
     if (!entry) return null;
     if (!this.#running.has(entry.id)) {
       this.#exits.delete(entry.id);
-      this.#damagedDatabases.delete(entry.id);
+      yield* this.#clearDamagedDatabase(entry);
     }
     return yield* this.#startIfStopped(entry);
   });
@@ -429,7 +429,7 @@ export class LocalServers {
     const entry = yield* this.#entry(serverId);
     yield* this.#stopChild(entry);
     this.#exits.delete(entry.id);
-    this.#damagedDatabases.delete(entry.id);
+    yield* this.#clearDamagedDatabase(entry);
     yield* this.#start(entry);
   });
 
@@ -815,6 +815,12 @@ export class LocalServers {
     const serverId = this.#registry.find(entry.id)?.serverId;
     if (serverId)
       this.#background(this.#options.remoteServers.detachLocalServer(serverId, false, true).pipe(toLocalServerFailure));
+  }
+
+  #clearDamagedDatabase(entry: StoredLocalServer): Effect.Effect<void, LocalServerFailure> {
+    const serverId = this.#registry.find(entry.id)?.serverId;
+    if (!this.#damagedDatabases.delete(entry.id) || !serverId) return Effect.void;
+    return this.#options.remoteServers.detachLocalServer(serverId, false).pipe(toLocalServerFailure);
   }
 
   #startInBackground(entry: StoredLocalServer): void {
