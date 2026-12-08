@@ -716,7 +716,9 @@
   .ui-block-card.ui-bubble > .ui-block-content > .ui-block-card-footer > .ui-block-actions > .ui-button {
     flex: 1 1 auto;
   }
+}
 
+@container ui-block (width < 480px) {
   .ui-block-card.ui-bubble > .ui-block-content > .ui-block-header:has(> .ui-block-close) {
     grid-template-columns: minmax(0, 1fr);
   }
