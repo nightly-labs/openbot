@@ -1,4 +1,9 @@
-import type { ConversationMessage, ConversationPlan, ConversationTraceStep } from "@openbot/contracts/ipc";
+import {
+  type ConversationMessage,
+  type ConversationPlan,
+  type ConversationTraceStep,
+  isRoutineFields,
+} from "@openbot/contracts/ipc";
 import { Schema } from "effect";
 import { ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 
@@ -53,6 +58,65 @@ export interface FinishCheckInput {
   completedForms?: readonly string[];
   continuations: number;
   awaitsTeammate?: boolean;
+  clock?: FinishCheckClock;
+}
+
+export interface FinishCheckClock {
+  now: string;
+  requestedAt: string;
+  timezone: string;
+}
+
+const ROUTINE_CHANGE_TOOL = /(?:^|[._])(?:create_routine|update_routine)$/;
+
+function localTime(iso: string, timeZone: string): string | null {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      weekday: "long",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZoneName: "longOffset",
+    }).formatToParts(date);
+    const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((one) => one.type === type)?.value ?? "";
+    return `${part("weekday")}, ${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")} (${part("timeZoneName")})`;
+  } catch {
+    return null;
+  }
+}
+
+function clockLines(clock: FinishCheckClock | undefined): string[] {
+  if (!clock) return [];
+  const requestedAt = localTime(clock.requestedAt, clock.timezone);
+  const now = localTime(clock.now, clock.timezone);
+  if (requestedAt === null || now === null) return [];
+  return [
+    "",
+    `Time zone of the request: ${clock.timezone}. The request was sent on ${requestedAt}. It is now ${now}. Read times such as today, tomorrow, or in 2 hours in the request from the time it was sent.`,
+  ];
+}
+
+function routineChange(step: FinishCheckStep): string | null {
+  if (!step.tool || !step.result || !ROUTINE_CHANGE_TOOL.test(step.tool)) return null;
+  let routine: unknown;
+  try {
+    routine = JSON.parse(step.result);
+  } catch {
+    return null;
+  }
+  if (!isRoutineFields(routine)) return null;
+  const { schedule, nextRunAt } = routine.trigger;
+  const nextRun = localTime(nextRunAt, routine.timezone) ?? nextRunAt;
+  return clip(
+    `active ${routine.active}, schedule ${JSON.stringify(schedule)}, next run ${nextRun} in ${routine.timezone}, routine "${oneLine(routine.name)}", task: ${oneLine(routine.instruction)}`,
+    RESULT_CHARACTERS,
+  );
 }
 
 const clip = (text: string, limit: number) =>
@@ -148,7 +212,7 @@ function stepLine(step: FinishCheckStep): string {
   const outcome = step.failed
     ? clip(` (failed${step.error ? `: ${oneLine(step.error)}` : ""})`, RESULT_CHARACTERS)
     : step.result
-      ? ` → ${resultPart(step.result)}`
+      ? ` → ${routineChange(step) ?? resultPart(step.result)}`
       : "";
   return `- ${clip(what, STEP_CHARACTERS)}${outcome}`;
 }
@@ -168,6 +232,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     (message) => message.author === ROUTINE_RUN_AUTHOR,
   );
   const routineToolUsed = tools.some((step) => step.tool?.includes("routine"));
+  const routineChanged = tools.some((step) => !step.failed && step.tool && ROUTINE_CHANGE_TOOL.test(step.tool));
   return [
     `${FINISH_CHECK_MARKER}. You check whether an AI agent finished the user's request. You do not do the work, and you do not talk to the user. Answer with one JSON object only.`,
     "",
@@ -240,6 +305,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
       : []),
     "",
     `The request continued automatically ${input.continuations} times before this turn.`,
+    ...clockLines(input.clock),
     ...(input.awaitsTeammate
       ? [
           "",
@@ -258,6 +324,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
         ]
       : []),
     'When the request names a number of items or asks for all or each of a list, compare that number with the items that the agent finished. Fewer is "continue". When the agent stops after a part, such as a batch, and asks whether to go on with work that the request already asked for, choose "continue", not "user".',
+    ...(routineChanged
+      ? [
+          "When the request asks for work at a later time or on a repeat, such as a reminder, a check at a time, or a daily task, a routine step that did not fail and does not show active false does that work: OpenBot runs the routine at its time. That part of the request is done. Do not tell the agent to do that work now, to check the routine again, or to move its time by a few minutes. A part of the request that is for now is still checked.",
+        ]
+      : []),
     ...(input.requestFromUser && (routineRunShown || routineToolUsed)
       ? [
           `The request is from the user, not a routine run. Do not tell the agent to call ${ROUTINE_NO_UPDATE_TOOL} or ${ROUTINE_REPORT_FAILURE_TOOL}: they work only in a routine run.`,
