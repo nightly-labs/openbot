@@ -218,7 +218,7 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
         void transport.close().catch(() => undefined);
         return;
       }
-      if (live && live.output.transport === transport) settleAbandonedStart(live);
+      if (live && live.output.transport === transport && !live.output.startSettled) settleAbandonedStart(live);
     });
     return transport;
   };
@@ -364,7 +364,6 @@ function startServer(launch: StdioMcpLaunch, output: ServerOutput): ServerProces
   child.stderr.resume();
   const buffer = new ReadBuffer();
   const end = () => {
-    output.ended = true;
     reportFailedStart(launch, output);
     for (const answer of [...output.own.values()]) answer(null);
     const { transport, pending } = output;
@@ -414,13 +413,17 @@ function startServer(launch: StdioMcpLaunch, output: ServerOutput): ServerProces
     }
   });
   child.stdin?.on("error", () => undefined);
-  child.once("error", end);
+  const exited = () => {
+    output.ended = true;
+    end();
+  };
+  child.once("error", exited);
   child.once("exit", () => {
     const stdout = child.stdout;
-    if (!stdout || stdout.readableEnded || stdout.destroyed) return end();
+    if (!stdout || stdout.readableEnded || stdout.destroyed) return exited();
     const drained = () => {
       clearTimeout(limit);
-      end();
+      exited();
     };
     const limit = setTimeout(drained, OUTPUT_DRAIN_MS);
     stdout.once("end", drained);

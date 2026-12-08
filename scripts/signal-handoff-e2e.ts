@@ -614,18 +614,11 @@ function handoffRequest(port: number, path: string, token = HANDOFF_TOKEN) {
 }
 
 const LONGEST_TURN_PROBE = `
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 const file = process.env.LONGEST_TURN_FILE ?? "";
 const startFile = process.env.LONGEST_TURN_START_FILE ?? "";
-const longest = { cpuMilliseconds: 0, wallMilliseconds: 0, cpuMillisecondsBeforeStart: 0, windows: {} };
-const windowName = () => {
-  try {
-    return readFileSync(startFile, "utf8");
-  } catch {
-    return null;
-  }
-};
-let counting = null;
+const longest = { cpuMilliseconds: 0, wallMilliseconds: 0, cpuMillisecondsBeforeStart: 0, longestTurns: [] };
+let counting = false;
 let lastWall = performance.now();
 let lastCpu = process.threadCpuUsage();
 setInterval(() => {
@@ -634,33 +627,28 @@ setInterval(() => {
   const wall = Math.round(performance.now() - lastWall);
   lastWall = performance.now();
   lastCpu = process.threadCpuUsage();
-  const measured = counting;
-  counting = windowName();
-  if (measured === null) {
+  if (!counting) {
+    counting = existsSync(startFile);
     if (cpu <= longest.cpuMillisecondsBeforeStart) return;
     longest.cpuMillisecondsBeforeStart = cpu;
     writeFileSync(file, JSON.stringify(longest));
     return;
   }
-  const window = longest.windows[measured] ?? { cpuMilliseconds: 0, wallMilliseconds: 0 };
-  if (cpu <= window.cpuMilliseconds && wall <= window.wallMilliseconds) return;
-  window.cpuMilliseconds = Math.max(window.cpuMilliseconds, cpu);
-  window.wallMilliseconds = Math.max(window.wallMilliseconds, wall);
-  longest.windows[measured] = window;
+  const turns = [...longest.longestTurns, cpu].sort((a, b) => b - a).slice(0, 2);
+  const turnsChanged = turns.some((turn, index) => turn !== longest.longestTurns[index]);
+  if (!turnsChanged && cpu <= longest.cpuMilliseconds && wall <= longest.wallMilliseconds) return;
+  longest.longestTurns = turns;
   longest.cpuMilliseconds = Math.max(longest.cpuMilliseconds, cpu);
   longest.wallMilliseconds = Math.max(longest.wallMilliseconds, wall);
   writeFileSync(file, JSON.stringify(longest));
 }, 10).unref();
 `;
 
-interface TurnLength {
+interface LongestTurn {
   cpuMilliseconds: number;
   wallMilliseconds: number;
-}
-
-interface LongestTurn extends TurnLength {
   cpuMillisecondsBeforeStart: number;
-  windows: Record<string, TurnLength>;
+  longestTurns: number[];
 }
 
 const LONGEST_TURN_START_FILE = join(STATE_DIR, "longest-turn-start");
@@ -1401,8 +1389,8 @@ try {
       let written = statSync(SNAPSHOT_FILE).mtimeMs;
       await waitFor(() => statSync(SNAPSHOT_FILE).mtimeMs !== written, "first snapshot write after the restore");
       written = statSync(SNAPSHOT_FILE).mtimeMs;
+      writeFileSync(LONGEST_TURN_START_FILE, "");
       while (writes < SNAPSHOT_WRITES_MEASURED) {
-        writeFileSync(LONGEST_TURN_START_FILE, String(writes + 1));
         await waitFor(() => statSync(SNAPSHOT_FILE).mtimeMs !== written, `snapshot write ${writes + 1}`);
         written = statSync(SNAPSHOT_FILE).mtimeMs;
         writes += 1;
@@ -1425,15 +1413,13 @@ try {
     };
     expect(sealed === resealed, "The written snapshot is not the JSON.stringify form with its own signature.");
     expect(longest !== null, "O did not write its longest event loop turn.");
-    const perWrite = Object.values(longest.windows);
-    expect(perWrite.length === writes, `O measured ${perWrite.length} of ${writes} snapshot writes.`);
-    const best = Math.min(...perWrite.map((write) => write.cpuMilliseconds));
-    const turn = `longest turn of each write ${perWrite.map((write) => `${write.cpuMilliseconds} ms CPU (${write.wallMilliseconds} ms wall)`).join(", ")}; longest start turn: ${longest.cpuMillisecondsBeforeStart} ms CPU`;
+    const secondLongest = longest.longestTurns[1] ?? 0;
+    const turn = `${longest.cpuMilliseconds} ms CPU (${longest.wallMilliseconds} ms wall), second longest ${secondLongest} ms CPU; longest start turn: ${longest.cpuMillisecondsBeforeStart} ms CPU`;
     expect(
-      best < longest.cpuMillisecondsBeforeStart * SNAPSHOT_WRITE_TURN_SHARE_OF_START_TURN,
-      `Each of ${writes} snapshot writes had an event loop turn of ${SNAPSHOT_WRITE_TURN_SHARE_OF_START_TURN * 100}% of the longest start turn or more: ${turn}`,
+      secondLongest < longest.cpuMillisecondsBeforeStart * SNAPSHOT_WRITE_TURN_SHARE_OF_START_TURN,
+      `Two event loop turns during ${writes} snapshot writes used ${SNAPSHOT_WRITE_TURN_SHARE_OF_START_TURN * 100}% of the longest start turn or more: ${turn}`,
     );
-    return `${Math.round(Buffer.byteLength(sealed) / 1_048_576)} MB snapshot written ${writes} times in the released format; best write ${best} ms CPU; ${turn}`;
+    return `${Math.round(Buffer.byteLength(sealed) / 1_048_576)} MB snapshot written ${writes} times in the released format; longest event loop turn: ${turn}`;
   });
 
   await check("A new process that gets the state after 8 s joins, and the old process stays linked", async () => {

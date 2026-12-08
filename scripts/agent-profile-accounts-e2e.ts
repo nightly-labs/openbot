@@ -304,6 +304,7 @@ async function callTool(
     const delivery = mailbox.getDelivery(deliveryId)?.delivery;
     const ended =
       delivery?.status === "completed" || delivery?.status === "failed" || delivery?.status === "interrupted";
+    if (ended && !delivery.turnId) throw new Error(`${name}: the delivery ended as ${delivery.status} without a turn.`);
     return ended && delivery.turnId;
   });
   const entry = await waitFor(`${name} tool result`, () => toolLogs().find((log) => log.turnId === turnId));

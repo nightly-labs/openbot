@@ -22,7 +22,6 @@ import {
   getString,
   isRecord,
 } from "../src/backend/protocol";
-import { completeLines } from "./complete-lines";
 
 export const DEVELOPER_INSTRUCTIONS = "You are Ada, a careful assistant in an end-to-end benchmark.";
 
@@ -198,7 +197,9 @@ export async function startCodexAgent(
 }
 
 export async function promptContents(rolloutPath: string): Promise<PromptContents> {
-  const items = completeLines(await readFile(rolloutPath, "utf8"))
+  const items = (await readFile(rolloutPath, "utf8"))
+    .trim()
+    .split("\n")
     .map((line) => JSON.parse(line))
     .filter((line) => line.type === "response_item")
     .map((line) => line.payload);
