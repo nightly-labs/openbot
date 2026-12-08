@@ -520,7 +520,11 @@ export function useLiveActivity({
     let shown = liveState.get();
     return liveState.subscribe(() => {
       const next = liveState.get();
-      if (next.unreadAgentIds === shown.unreadAgentIds && next.unreadCounts === shown.unreadCounts) return;
+      const unchanged =
+        next.unreadAgentIds === shown.unreadAgentIds &&
+        next.unreadCounts === shown.unreadCounts &&
+        next.firstUnreadMessageIds === shown.firstUnreadMessageIds;
+      if (unchanged) return;
       shown = next;
       applyUnread();
     });
