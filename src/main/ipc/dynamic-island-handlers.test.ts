@@ -38,8 +38,20 @@ const PREFERENCE: DynamicIslandPreference = {
   newServersVisible: true,
 };
 
+const sent: Array<[string, unknown]> = [];
+
 function event(senderId: number, url = "openbot-app://app/helper.html?surface=dynamic-island") {
-  return { senderFrame: { url }, sender: { id: senderId } };
+  return {
+    senderFrame: { url },
+    sender: {
+      id: senderId,
+      isDestroyed: () => false,
+      isLoadingMainFrame: () => false,
+      getURL: () => url,
+      mainFrame: { isDestroyed: () => false, detached: false },
+      send: (channel: string, payload: unknown) => sent.push([channel, payload]),
+    },
+  };
 }
 
 function register() {
@@ -86,7 +98,10 @@ function register() {
   return { regions, xwayland, saved, actions, call };
 }
 
-beforeEach(() => registrations.clear());
+beforeEach(() => {
+  registrations.clear();
+  sent.length = 0;
+});
 
 describe("dynamic island handlers", () => {
   it("takes the input region only from the island window, with whole px inside the limits", () => {
@@ -131,6 +146,31 @@ describe("dynamic island handlers", () => {
     );
     await call("openBrowserTakeover", CHAT_ID, page);
     expect(actions).toEqual([{ type: "open-browser-takeover", ...page }]);
+  });
+
+  it("wakes only the main renderer for a delayed island update, once for its last request", () => {
+    vi.useFakeTimers();
+    try {
+      const { call } = register();
+      const wake = { token: 1, delayMs: 80 };
+      expect(() => call("requestPublishWake", ISLAND_ID, wake)).toThrow("outside the main renderer");
+      expect(() => call("requestPublishWake", OTHER_ID, wake)).toThrow("outside the main renderer");
+      for (const invalid of [
+        { token: -1, delayMs: 80 },
+        { token: 1, delayMs: 5000 },
+        { token: 1.5, delayMs: 80 },
+      ]) {
+        expect(() => call("requestPublishWake", MAIN_ID, invalid)).toThrow("publish wake is invalid");
+      }
+      call("requestPublishWake", MAIN_ID, wake);
+      call("requestPublishWake", MAIN_ID, { token: 2, delayMs: 40 });
+      vi.advanceTimersByTime(39);
+      expect(sent).toEqual([]);
+      vi.advanceTimersByTime(100);
+      expect(sent).toEqual([["dynamic-island:publish-wake", 2]]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("rejects a renderer outside the app", () => {
