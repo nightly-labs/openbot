@@ -18,6 +18,7 @@ import { LiveActivityPushService } from "../src/main/live-activity-push";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/live-activity-priority-e2e");
 const STEP_DEADLINE_MS = 15_000;
+const CHANGE_INTERVAL_MS = 30_000;
 const SESSION = "fixture-session";
 const FIRST = "fixture-agent-a";
 const SECOND = "fixture-agent-b";
@@ -34,6 +35,7 @@ const waiters = new Set<() => void>();
 const working = new Set<string>(AGENTS);
 const approvals: string[] = [];
 const replies = new Map<string, string>();
+let clockOffset = 0;
 
 function snapshot(): AgentRuntimeSnapshot {
   return {
@@ -165,6 +167,7 @@ const service = new LiveActivityPushService({
     }),
   memberActive: (memberId) => memberId === "fixture-member",
   randomBytes,
+  now: () => Date.now() + clockOffset,
 });
 
 function register(away: boolean): void {
@@ -209,8 +212,9 @@ try {
   );
 
   const second = await step(
-    "a second approval behind the first one changes only the count, with priority 5",
+    "a second approval behind the first one changes only the count, 30 seconds later, with priority 5",
     () => {
+      clockOffset += CHANGE_INTERVAL_MS;
       approvals.push(SECOND);
       changed(SECOND);
     },

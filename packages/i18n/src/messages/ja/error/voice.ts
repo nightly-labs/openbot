@@ -3,6 +3,13 @@ import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
   "error.voice.downloadFailed": "音声モデルをダウンロードできませんでした。もう一度お試しください。",
+  "error.voice.downloadUnreachable":
+    "音声モデルをダウンロードするために huggingface.co に接続できませんでした。インターネット接続とプロキシ設定を確認して、もう一度お試しください。",
+  "error.voice.downloadDiskSpace":
+    "音声モデルに必要な空きディスク容量が足りません。空き容量を増やして、もう一度お試しください。",
+  "error.voice.downloadDamaged": "ダウンロードした音声モデルが壊れています。もう一度お試しください。",
+  "error.voice.downloadUnavailable":
+    "huggingface.co は現在音声モデルを送信できません。しばらくしてからもう一度お試しください。",
   "error.voice.downloadStopped": "音声モデルのダウンロードを停止しました。",
   "error.voice.removeBusy": "音声文字起こしが終わってから、モデルを削除してください。",
   "error.voice.removeFailed": "音声モデルを削除できませんでした。もう一度お試しください。",
@@ -35,9 +42,9 @@ export const messages = {
   "error.voice.live.disconnected": "ライブ音声の接続が切れました。",
   "error.voice.live.connectionLost": "ライブ音声の接続が切れました。マイクのミュートを解除すると再開します。",
   "error.voice.live.startFailed":
-    "ライブ音声を開始できませんでした。エージェントを実行しているコンピューターで Codex を更新し、ChatGPT でサインインしてから、もう一度お試しください。理由: {reason}",
+    "ライブ音声を開始できませんでした。しばらくしてからもう一度お試しいただくか、設定 でライブ音声をオフにして音声で話してください。理由: {reason}",
   "error.voice.live.hostFailed":
-    "サーバーの Codex がライブ音声を開始できませんでした。オーナーに、そのコンピューターの Codex を更新して ChatGPT でサインインするよう依頼してから、もう一度お試しください。",
+    "サーバーがライブ音声を開始できませんでした。サーバーの OpenBot が古いバージョンの場合は、オーナーにそのコンピューターの OpenBot を更新するよう依頼してから、もう一度お試しください。または、設定 でライブ音声をオフにして音声で話してください。",
   "error.voice.live.signIn": "ライブ音声を使うには、ChatGPT アカウントで Codex にサインインしてください。",
   "error.voice.live.chooseAccount":
     "この ChatGPT アカウントではライブ音声を使えません。設定 → 音声で、プランに音声が含まれるアカウントを選んでください。",

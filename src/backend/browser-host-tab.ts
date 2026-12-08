@@ -1,11 +1,27 @@
-import type { BrowserEnvironment, BrowserPermissionRequest, BrowserPreview, BrowserTab } from "@openbot/contracts/ipc";
+import type {
+  BrowserElementNote,
+  BrowserElementNotes,
+  BrowserElementPickerLabels,
+  BrowserEnvironment,
+  BrowserPermissionRequest,
+  BrowserPreview,
+  BrowserTab,
+} from "@openbot/contracts/ipc";
 import type { BrowserViewContextMenu } from "@openbot/contracts/team-protocol/browser-view-v1";
 import type { Deferred, Effect, Scope } from "effect";
 import { BrowserWindow, type Session, type WebContents, type WebContentsView, webContents } from "electron";
 import type { BrowserCdpEngine } from "./browser-cdp";
 import type { BrowserDiagnostics } from "./browser-diagnostics";
 import type { BrowserOperationError } from "./browser-effects";
+import type { DeliveredSnapshot } from "./browser-snapshot-delivery";
 import { type BrowserTabSession, isPersistableBrowserUrl } from "./browser-state";
+
+export interface BrowserHostElementNotes {
+  picking: boolean;
+  labels: BrowserElementPickerLabels | null;
+  notes: BrowserElementNote[];
+  generation: number;
+}
 
 export interface BrowserPreviewPage {
   url: string;
@@ -22,6 +38,7 @@ export interface BrowserHostTab {
   hasSharedBrowsingContext?: boolean;
   secretDocument?: boolean;
   secretShown?: boolean;
+  keptSecrets?: readonly string[] | undefined;
   filledCard?: boolean;
   scriptedOrigins?: Set<string>;
   workerExposedOrigins?: Set<string>;
@@ -35,6 +52,7 @@ export interface BrowserHostTab {
   ownerAgentId: string | null;
   sharedThreadIds?: Set<string>;
   revision: number;
+  delivered?: DeliveredSnapshot;
   operations?: number;
   image?: { operation: number; url: string; taken: number };
   queue: Deferred.Deferred<void>;
@@ -56,6 +74,7 @@ export interface BrowserHostTab {
   pendingRestore?: (() => Effect.Effect<void, BrowserOperationError>) | undefined;
   sleeping?: { title: string; preview: BrowserPreview | null } | undefined;
   idleUnloadNoted?: Set<string>;
+  unsentText?: boolean;
   lastUsedAt: number;
   lastToolChat?: { threadId: string; at: number } | undefined;
   focusOnVisible: boolean;
@@ -74,6 +93,7 @@ export interface BrowserHostTab {
   httpSignIn?: BrowserHttpSignInPrompt | undefined;
   mainFrameRequestUrl?: string | undefined;
   httpSignInAnswer?: (BrowserHttpSignInRealm & { username: string; password: string }) | undefined;
+  elementNotes?: BrowserHostElementNotes | undefined;
 }
 
 interface BrowserHttpSignInRealm {
@@ -134,7 +154,13 @@ export function toPublicTab(tab: BrowserHostTab): BrowserTab {
     ...(tab.httpSignIn && !tab.secret
       ? { httpSignIn: { origin: tab.httpSignIn.origin, ...(tab.httpSignIn.refused ? { refused: true as const } : {}) } }
       : {}),
+    ...elementNotesField(tab),
   };
+}
+
+function elementNotesField(tab: BrowserHostTab): Pick<BrowserTab, "elementNotes"> {
+  const elementNotes = publicElementNotes(tab);
+  return elementNotes ? { elementNotes } : {};
 }
 
 function restoredTabTitle(tab: BrowserHostTab): string | null {
@@ -145,6 +171,12 @@ function restoredTabTitle(tab: BrowserHostTab): string | null {
   } catch {
     return null;
   }
+}
+
+function publicElementNotes(tab: BrowserHostTab): BrowserElementNotes | undefined {
+  const state = tab.elementNotes;
+  if (!state || tab.secret || (!state.picking && !state.notes.length)) return undefined;
+  return { picking: state.picking, notes: state.notes.map((note) => ({ ...note })) };
 }
 
 export function currentTabUrl(tab: BrowserHostTab): string {

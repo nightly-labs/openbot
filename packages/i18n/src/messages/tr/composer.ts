@@ -35,6 +35,12 @@ export const messages = {
   "composer.imageInput.label": "{model} için görselleri aç",
   "composer.imageInput.pending": "Açılıyor…",
   "composer.imageInput.action": "Görselleri aç",
+  "composer.imageModel.body":
+    "{model} yalnızca metin alır, bu yüzden eklediğiniz görselleri görmez. {target} görselleri okuyabilir.",
+  "composer.imageModel.bodyNoTarget":
+    "{model} yalnızca metin alır, bu yüzden eklediğiniz görselleri görmez. Görselleri okuyabilen bir model seçin.",
+  "composer.imageModel.pending": "Değiştiriliyor…",
+  "composer.imageModel.action": "{target} kullan",
   "composer.usageLimit.credits":
     "{provider} plan sınırınızın tamamını kullandınız. Ajanlarınız artık kredilerinizi kullanıyor.",
   "composer.usageLimit.creditsResets":
@@ -113,13 +119,16 @@ export const messages = {
   "composer.voice.recording": "Ses kaydı",
   "composer.voice.limitSoon": "Kayıt {seconds} saniye içinde duracak.",
   "composer.voice.limitReached": "Kayıt 10 dakika sınırında durdu. Söyledikleriniz mesajda.",
+  "composer.voice.microphoneStopped": "Mikrofon durdu. O ana kadar söyledikleriniz mesajda.",
   "composer.voice.languageNotice":
-    "Dikte, İngilizce gibi 25 Avrupa dilini tanır. Diğer diller daha büyük bir model ({size}) gerektirir ve metin durdurduktan sonra görünür.",
+    "Dikte, İngilizce gibi 25 Avrupa dilinde dili kendisi bulur. Başka bir dil için ya da sözleriniz yanlış dilde çıkarsa daha büyük bir model ({size}) kullanın. Metin o zaman durduktan sonra görünür.",
   "composer.voice.languageNotice.action": "Başka bir dil konuşuyorum",
   "composer.send.saveQueued": "Kuyruktaki mesajı kaydet",
   "composer.send.voice": "Sesli mesaj gönder",
   "composer.send.message": "Mesaj gönder",
   "composer.send.answer": "Yanıtı gönder",
+  "composer.send.nextQuestion": "Sonraki soru",
+  "composer.send.answers": "Yanıtları gönder",
   "composer.send.stop": "Ajanı durdur",
   "composer.send.hint.enter": "Gönder (Enter). Shift+Enter yeni satır ekler.",
   "composer.send.hint.modEnterMac": "Gönder (⌘Enter). Enter yeni satır ekler.",
@@ -145,6 +154,13 @@ export const messages = {
   "composer.voice.prepareFailed": "Ses modeli hazırlanamadı. Tekrar deneyin.",
   "composer.voice.noSpeechRecorded": "Hiçbir konuşma kaydedilmedi.",
   "composer.voice.noSpeechDetected": "Hiçbir konuşma algılanmadı.",
+  "composer.voice.silentMicrophone": "“{microphone}” mikrofonu ses göndermedi.",
+  "composer.voice.silentMicrophoneUnnamed": "Mikrofon ses göndermedi.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Sistem Ayarları → Ses’i açın ve Giriş altında mikrofonunuzu seçin. Ayrıca mikrofonun Sistem Ayarları → Gizlilik ve Güvenlik → Mikrofon’da izinli olduğunu denetleyin.",
+  "composer.voice.silentMicrophoneHelp.windows": "Ayarlar → Sistem → Ses’i açın ve Giriş altında mikrofonunuzu seçin.",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Bilgisayarın ses ayarlarını açın ve mikrofonunuzu giriş aygıtı olarak seçin.",
   "composer.voice.readFailed": "Yanıt sesli okunamadı.",
   "composer.voice.languageUnsupported": "Yanıt sesli okunamadı. Bu dil henüz desteklenmiyor.",
   "composer.error.saveEditTryAgain": "Bu düzenleme bu bilgisayarda kaydedilemedi. Tekrar deneyin.",
@@ -156,9 +172,16 @@ export const messages = {
   "composer.fastMode.confirmDescription":
     "Claude daha hızlı yanıt verir, ancak her token daha pahalıdır. Claude aboneliğinde hızlı mod, planınızda kullanım kalsa bile her zaman kullanım kredisi harcar.",
   "composer.fastMode.confirm": "Aç",
+  "composer.unsavedKey.title": "Önce anahtar kaydedilsin mi?",
+  "composer.unsavedKey.description":
+    "Forma bir anahtar yazdınız ama kaydetmediniz. Mesajınızı şimdi gönderirseniz form kapanır ve anahtar kaybolur.",
+  "composer.unsavedKey.save": "Kaydet ve gönder",
+  "composer.unsavedKey.send": "Anahtarsız gönder",
   "composer.context.label": "Bağlam {percent} dolu",
   "composer.context.labelEstimated": "Bağlam yaklaşık {percent} dolu",
   "composer.context.labelCompacting": "Bağlam sıkıştırılıyor",
+  "composer.context.labelUnknown": "Bağlam boyutu henüz bilinmiyor",
+  "composer.context.unknown": "Bağlam boyutu bir sonraki yanıttan sonra görünür.",
   "composer.context.title": "Bağlam",
   "composer.context.percent": "{percent} dolu",
   "composer.context.tokens": "{used} / {total} token",

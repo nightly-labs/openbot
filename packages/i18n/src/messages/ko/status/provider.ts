@@ -9,13 +9,27 @@ export const messages = {
   "status.provider.confirmCancel": "취소",
   "status.provider.retryUnreachable": "{provider}이(가) 서버에 연결할 수 없습니다. 재시도 {attempt}/{maxAttempts}.",
   "status.provider.retryServerError": "{provider} 서버가 혼잡하거나 오류가 있습니다. 재시도 {attempt}/{maxAttempts}.",
+  "status.provider.retryUnreachableAgain": "{provider}이(가) 서버에 연결할 수 없어 다시 시도하는 중입니다.",
+  "status.provider.retryServerErrorAgain":
+    "{provider} 서버가 혼잡하거나 오류가 있습니다. {provider}이(가) 다시 시도하는 중입니다.",
   "status.provider.modelRetryUnreachable":
     "{provider}이(가) 모델 제공자에 연결할 수 없습니다. 다시 시도하는 중: {attempt}번째.",
   "status.provider.modelRetryServerError":
     "모델 제공자가 혼잡하거나 오류가 있습니다. {provider}이(가) 다시 시도하는 중: {attempt}번째.",
   "status.provider.modelRetryOutOfMemory":
     "모델 서버의 메모리가 이 채팅에 부족합니다. {provider}이(가) 다시 시도하는 중: {attempt}번째. 새 채팅은 메모리가 덜 필요합니다.",
+  "status.provider.modelRetryRateLimited":
+    "모델 제공자가 요청 수를 제한하고 있습니다. {provider}이(가) 다시 시도하는 중: {attempt}번째.",
+  "status.provider.endpointRetryNotFound":
+    'OpenBot이 "{provider}"의 주소 {host}을(를) 찾을 수 없습니다. 다시 시도하는 중: {attempt}번째.',
+  "status.provider.endpointRetryRefused":
+    '{host}의 "{provider}"이(가) 연결을 받지 않습니다. OpenBot이 다시 시도하는 중: {attempt}번째.',
+  "status.provider.endpointRetryCertificate":
+    '{host}의 "{provider}" 보안 인증서를 신뢰할 수 없습니다. OpenBot이 다시 시도하는 중: {attempt}번째.',
+  "status.provider.endpointRetryUnreachable":
+    'OpenBot이 {host}의 "{provider}"에 연결할 수 없습니다. 다시 시도하는 중: {attempt}번째.',
   "status.provider.modelRetryRecovered": "모델 제공자가 다시 응답합니다.",
+  "status.provider.modelAttemptRetried": "모델이 끝나기 전에 멈췄습니다. {provider}이(가) 다시 시도했습니다.",
   "status.provider.retryRecovered": "{provider}이(가) 서버에서 다시 응답을 받고 있습니다.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude가 표준 속도로 답했어요. Claude 구독에서 빠른 모드는 사용 크레딧을 써요. Claude 계정에서 켜 주세요.",

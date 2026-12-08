@@ -38,6 +38,7 @@ enum WatchMerge {
           copy.serverId = id
           copy.avatar = picture(for: copy, known: [phone, previous], hasPicture: hasPicture)
           if copy.faces == nil { copy.faces = faces(for: copy, known: [phone, previous]) }
+          if copy.updatedAt == nil { copy.updatedAt = updatedAt(for: copy, known: [phone, previous]) }
           return copy
         }
         let partChannels = part.channels?.filter { !hiddenChannels.contains($0.id) }.map { channel in
@@ -92,14 +93,30 @@ enum WatchMerge {
     }.first
   }
 
+  static func updatedAt(for agent: WatchAgent, known snapshots: [WatchReadySnapshot?]) -> Double? {
+    snapshots.lazy.compactMap { snapshot in
+      snapshot?.agents.first { $0.serverId == agent.serverId && $0.id == agent.id }?.updatedAt
+    }.first
+  }
+
   static func withinLimit(_ agents: [WatchAgent]) -> [WatchAgent] {
-    let room = max(0, agentLimit - agents.filter { $0.state == .waiting }.count)
-    var others = 0
-    let kept = agents.filter { agent in
-      if agent.state == .waiting { return true }
-      others += 1
-      return others <= room
+    var kept = Set(agents.filter { $0.state == .waiting }.map(\.key))
+    var serverIds: [String] = []
+    var byServer: [String: [WatchAgent]] = [:]
+    for agent in agents where agent.state != .waiting {
+      if byServer[agent.serverId] == nil { serverIds.append(agent.serverId) }
+      byServer[agent.serverId, default: []].append(agent)
     }
-    return Array(kept.prefix(agentLimit))
+    let queues = serverIds.map { byServer[$0] ?? [] }
+    var room = max(0, agentLimit - kept.count)
+    var index = 0
+    while room > 0, queues.contains(where: { index < $0.count }) {
+      for queue in queues where room > 0 && index < queue.count {
+        kept.insert(queue[index].key)
+        room -= 1
+      }
+      index += 1
+    }
+    return Array(agents.filter { kept.contains($0.key) }.prefix(agentLimit))
   }
 }

@@ -186,7 +186,12 @@ const registry = new AttentionRegistry({
       snapshot.revision += 1;
     },
   },
-  browser: { listTabs: () => [], beginTakeover: () => Effect.void, endTakeover: () => {}, toolCanUseTab: () => false },
+  browser: {
+    listTabs: () => [],
+    beginTakeover: () => Effect.succeed(false),
+    endTakeover: () => {},
+    toolCanUseTab: () => false,
+  },
   hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
   routines: { markNeedsAttention: () => {}, markRunningForTurn: () => {}, runsTurn: () => false },
   emit: (event) => events.push(event),

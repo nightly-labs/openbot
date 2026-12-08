@@ -1,4 +1,9 @@
-import { type AnalyticsTotals, analyticsTokens, type HostAnalytics } from "@openbot/contracts/ipc";
+import {
+  type AnalyticsTotals,
+  analyticsCacheHitRate,
+  analyticsTokens,
+  type HostAnalytics,
+} from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import { Button, SlidingTabs } from "@openbot/ui";
 import { createMemo, createStore, For, onSettled, Show } from "solid-js";
@@ -17,6 +22,7 @@ import {
   usageNumber,
   usageProviderName,
   usageProviders,
+  usageRate,
   usageSeriesColors,
 } from "./usage-format";
 
@@ -70,10 +76,12 @@ function BreakdownColumns(props: { label: string }) {
       <th scope="col">{t("usage.column.cost")}</th>
       <th scope="col">{t("usage.column.share")}</th>
       <th scope="col">{t("usage.column.tokens")}</th>
+      <th scope="col">{t("usage.column.cacheHitRate")}</th>
     </tr>
   );
 }
 function BreakdownCells(props: { row: AnalyticsTotals; cost: boolean; share: (amount: number | null) => string }) {
+  const text = useText();
   return (
     <>
       <td>
@@ -83,6 +91,7 @@ function BreakdownCells(props: { row: AnalyticsTotals; cost: boolean; share: (am
       <td>
         <Amount value={analyticsTokens(props.row)} />
       </td>
+      <td>{usageRate(analyticsCacheHitRate(props.row), text)}</td>
     </>
   );
 }
@@ -97,11 +106,21 @@ export function AgentUsageReport(props: {
   onSettled(() => queueMicrotask(props.onReady));
   const [state, setState] = createStore({ breakdown: "agent" });
   const totals = () => props.result.totals;
+  const cacheHitRate = createMemo(() => analyticsCacheHitRate(totals()));
   const cost = () => props.metric === "cost";
   const providers = createMemo(() =>
     usageProviders(props.result.models).sort((a, b) =>
       cost() ? (b.cost ?? -1) - (a.cost ?? -1) : b.tokens - a.tokens,
     ),
+  );
+  const unreportedProviders = createMemo(() =>
+    format.list([
+      ...new Set(
+        props.result.models
+          .filter((model) => model.missingUsageTurns > 0)
+          .map((model) => usageProviderName(model.provider)),
+      ),
+    ]),
   );
   const models = createMemo(() =>
     [...props.result.models].sort((a, b) =>
@@ -153,6 +172,16 @@ export function AgentUsageReport(props: {
                 {t("usage.sessions", { count: totals().sessions, sessions: usageNumber(totals().sessions, text) })} ·{" "}
                 {cost() ? t("usage.costEstimate") : t("usage.knownTokens")}
               </p>
+              <Show when={cacheHitRate() !== null}>
+                <p class="agent-usage-secondary">
+                  {t("usage.cacheHitRate.summary", { rate: usageRate(cacheHitRate(), text) })}
+                </p>
+              </Show>
+              <Show when={totals().missingUsageTurns > 0 && unreportedProviders()}>
+                {(providers) => (
+                  <p class="agent-usage-secondary">{t("usage.missingUsage", { providers: providers() })}</p>
+                )}
+              </Show>
             </div>
             <div class="agent-usage-providers">
               <For each={providers()}>
@@ -212,6 +241,10 @@ export function AgentUsageReport(props: {
               <dd>
                 <Amount value={analyticsTokens(totals())} />
               </dd>
+            </div>
+            <div>
+              <dt>{t("usage.totals.cacheHitRate")}</dt>
+              <dd>{usageRate(cacheHitRate(), text)}</dd>
             </div>
             <For each={TOTAL_ROWS}>
               {(item) => (
@@ -389,6 +422,7 @@ export function AgentUsageReport(props: {
           <summary>{t("usage.about.title")}</summary>
           <p>{t("usage.about.body")}</p>
           <p>{t("usage.about.tokens")}</p>
+          <p>{t("usage.about.cacheHitRate")}</p>
         </details>
       </footer>
     </>

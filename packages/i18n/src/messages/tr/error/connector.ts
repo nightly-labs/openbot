@@ -65,6 +65,8 @@ export const messages = {
     "OpenBot 1Password'e bağlanamadı. İnternet bağlantısını kontrol edin, ardından tekrar deneyin.",
   "error.connector.onePasswordRateLimited":
     "1Password çok fazla istek aldı. Birkaç dakika bekleyin, ardından tekrar deneyin.",
+  "error.connector.onePasswordRequestLimit":
+    "1Password hizmet hesaplarından çok fazla istek aldı. 1 saat sonra tekrar deneyin. Yine başarısız olursa 1Password hesabınız günlük sınırına ulaşmıştır: 24 saat sonra tekrar deneyin. Hesabınızdaki tüm hizmet hesapları bu sınıra dahildir.",
   "error.connector.onePasswordNoVault":
     "Hizmet hesabı bir kasayı okuyamıyor. Ona bir kasaya erişim verin, ardından tekrar deneyin.",
   "error.connector.onePasswordReadFailed":
@@ -89,6 +91,8 @@ export const messages = {
     "Bu sunucuya Bitwarden CLI yüklenemedi. Ağ bağlantısını kontrol edin, sonra tekrar bağlanın.",
   "error.connector.bitwardenCliCannotStart":
     "Bitwarden CLI bu sunucuda başlamadı. Tekrar bağlanın. Yine başlamazsa Yardım > Sorun bildir'i seçin.",
+  "error.connector.bitwardenCliOutdated":
+    "Bitwarden, bu sunucudaki Bitwarden CLI'yı çok eski olduğu için reddetti. Bu sunucuda OpenBot'u güncelleyin, sonra yeniden bağlanın. bw'yi bu sunucuya kendiniz kurduysanız onu da güncelleyin.",
   "error.connector.bitwardenFileUnreadable": "Bitwarden bağlantı dosyası okunamıyor.",
   "error.connector.passwordManagerUnknown": "OpenBot bu parola yöneticisini tanımıyor.",
   "error.connector.passwordManagerMethod": "Bu parola yöneticisi bu yolla bağlanamaz.",

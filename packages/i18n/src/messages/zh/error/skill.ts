@@ -48,6 +48,10 @@ export const messages = {
   "error.skill.localNoRevisions": "本地技能没有已发布的修订版本。",
   "error.skill.localNotFound": "此本地技能不存在。请在本地技能列表中核对其 ID。",
   "error.skill.localRevisionNotFound": "此本地技能没有修订版本 {revision}。最新的修订版本是 {latest}。",
+  "error.skill.localRevisionAhead":
+    "此技能的修订版本 {revision} 还不存在。最新的修订版本是 {latest}。请将 expectedRevision 设为 {latest}。",
+  "error.skill.localRevisionChanged":
+    "此技能在修订版本 {revision} 之后已更改。最新的修订版本是 {latest}。请先阅读它，再修订。",
   "error.skill.localNameTaken": "已存在同名本地技能，请改为修订它。",
   "error.skill.localNameClash":
     "此名称与本地技能“{name}”都会变成“{slug}”。要更改该技能，请修订它。要添加新技能，请更改此名称中的拉丁字母或数字。",

@@ -51,11 +51,13 @@ class LauncherChild extends EventEmitter implements LaunchedProcess {
   readonly stdin = new PassThrough();
   readonly stdout = new PassThrough();
   readonly stderr = new PassThrough();
+  pid: number | undefined = undefined;
   killed = false;
   exitCode: number | null = null;
   signalCode: NodeJS.Signals | null = null;
   #target: ChildTarget | null = null;
   #requestedSignal: NodeJS.Signals | null = null;
+  #exited = false;
   #done = false;
 
   attach(target: ChildTarget): void {
@@ -66,11 +68,17 @@ class LauncherChild extends EventEmitter implements LaunchedProcess {
   }
 
   kill(signal: NodeJS.Signals = "SIGTERM"): boolean {
-    if (this.#done) return false;
+    if (this.#exited || this.#done) return false;
     this.killed = true;
     if (this.#target) this.#target.kill(signal);
     else this.#requestedSignal = signal;
     return true;
+  }
+
+  spawned(pid: number): void {
+    if (this.#done || this.pid !== undefined) return;
+    this.pid = pid;
+    this.emit("spawn");
   }
 
   output(stream: "stdout" | "stderr", data: Uint8Array): void {
@@ -78,10 +86,17 @@ class LauncherChild extends EventEmitter implements LaunchedProcess {
   }
 
   exited(code: number | null, signal: NodeJS.Signals | null): void {
-    if (!this.#finish()) return;
+    if (this.#exited || this.#done) return;
+    this.#exited = true;
     this.exitCode = code;
     this.signalCode = signal;
     this.emit("exit", code, signal);
+  }
+
+  closed(code: number | null, signal: NodeJS.Signals | null): void {
+    this.exited(code, signal);
+    if (!this.#finish()) return;
+    setImmediate(() => this.emit("close", this.exitCode, this.signalCode));
   }
 
   failed(error: Error): void {
@@ -116,11 +131,15 @@ function spawnDirectly(child: LauncherChild, options: ProcessLaunchOptions): voi
       env: definedEnvironment(options.env),
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
+      windowsVerbatimArguments: options.windowsVerbatimArguments === true,
     });
   } catch (error) {
     queueMicrotask(() => child.failed(error instanceof Error ? error : new Error(String(error))));
     return;
   }
+  spawned.once("spawn", () => {
+    if (spawned.pid !== undefined) child.spawned(spawned.pid);
+  });
   spawned.stdout?.on("data", (data: Buffer) => child.output("stdout", data));
   spawned.stderr?.on("data", (data: Buffer) => child.output("stderr", data));
   spawned.stdin?.on("error", () => {});
@@ -129,8 +148,11 @@ function spawnDirectly(child: LauncherChild, options: ProcessLaunchOptions): voi
   spawned.on("error", (error) => {
     if (spawned.pid === undefined) child.failed(error);
   });
-  spawned.on("close", (code, signal) => {
+  spawned.on("exit", (code, signal) => {
     if (spawned.pid !== undefined) child.exited(code, signal);
+  });
+  spawned.on("close", (code, signal) => {
+    if (spawned.pid !== undefined) child.closed(code, signal);
   });
   child.attach({
     write: (chunk) => spawned.stdin?.write(chunk),
@@ -218,6 +240,9 @@ export class ProcessLauncher {
     const child = this.#children.get(event.id);
     if (!child) return;
     switch (event.kind) {
+      case "spawned":
+        child.spawned(event.pid);
+        return;
       case "stdout":
       case "stderr":
         child.output(event.kind, event.data);
@@ -228,8 +253,11 @@ export class ProcessLauncher {
         child.failed(launchError(event.message, event.code));
         return;
       case "exit":
-        this.#children.delete(event.id);
         child.exited(event.code, event.signal);
+        return;
+      case "close":
+        this.#children.delete(event.id);
+        child.closed(event.code, event.signal);
         return;
     }
   }
@@ -243,6 +271,7 @@ export class ProcessLauncher {
       args: [...options.args],
       cwd: options.cwd,
       env: definedEnvironment(options.env),
+      windowsVerbatimArguments: options.windowsVerbatimArguments === true,
     });
     child.attach({
       write: (chunk) => host.send({ kind: "stdin", id, data: new Uint8Array(chunk) }),
@@ -274,6 +303,6 @@ export class ProcessLauncher {
     for (const launch of pending) spawnDirectly(launch.child, launch.options);
     const children = [...this.#children.values()];
     this.#children.clear();
-    for (const child of children) child.exited(null, "SIGKILL");
+    for (const child of children) child.closed(null, "SIGKILL");
   }
 }

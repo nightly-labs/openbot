@@ -20,6 +20,7 @@ export const messages = {
   "usage.column.cost": "Costo",
   "usage.column.share": "Quota",
   "usage.column.tokens": "Token",
+  "usage.column.cacheHitRate": "Percentuale di hit della cache",
   "usage.column.date": "Data",
   "usage.column.costUsd": "Costo · USD",
   "usage.column.loads": "Caricamenti",
@@ -29,6 +30,8 @@ export const messages = {
   "usage.sessions": { one: "{sessions} sessione", other: "{sessions} sessioni" },
   "usage.costEstimate": "Stima API · USD",
   "usage.knownTokens": "Token noti senza letture dalla cache",
+  "usage.cacheHitRate.summary": "{rate} di hit della cache",
+  "usage.missingUsage": "Alcuni turni con {providers} non hanno dati sui token. Questi totali non li includono.",
   "usage.provider.shareOfCost": "{share} del costo noto",
   "usage.provider.shareOfTokens": "{share} dei token noti",
   "usage.dailyCost": "Costo giornaliero",
@@ -40,6 +43,7 @@ export const messages = {
   "usage.viewDailyData": "Vedi dati giornalieri",
   "usage.totals.title": "Totali",
   "usage.totals.tokens": "Token senza letture dalla cache",
+  "usage.totals.cacheHitRate": "Percentuale di hit della cache",
   "usage.totals.processedTokens": "Token elaborati con letture dalla cache",
   "usage.totals.cachedInput": "Input in cache",
   "usage.totals.uncachedInput": "Input non in cache",
@@ -66,6 +70,8 @@ export const messages = {
     "Costo dei token equivalente all'API, in USD. È una stima, non un addebito dell'abbonamento. Le tariffe separate per tool e contenuti multimediali non sono calcolate. I prezzi sconosciuti e l'utilizzo incompleto restano non disponibili. Le quote usano solo gli importi noti; i dati parziali possono far sottostimare i totali.",
   "usage.about.tokens":
     "I conteggi dei token non includono le letture dalla cache. Ogni richiesta al modello in un turno rilegge la conversazione in cache, quindi le letture dalla cache possono essere molte volte superiori agli altri token. I totali le mostrano come «Input in cache».",
+  "usage.about.cacheHitRate":
+    "La percentuale di hit della cache è l’input in cache diviso per tutto l’input: input in cache, input non in cache e creazione della cache.",
   "usage.panel.label": "Utilizzo dell'agente",
   "usage.panel.title": "Utilizzo",
   "usage.panel.allAgents": "Tutti gli agenti",

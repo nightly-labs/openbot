@@ -40,6 +40,7 @@ export const messages = {
   "mobile.app.route.remoteDesktop": "שליטה במחשב",
   "mobile.app.route.marketplace": "חנות",
   "mobile.app.route.library": "ספרייה",
+  "mobile.app.route.dashboard": "לוח מחוונים",
   "mobile.app.quickAction.search": "חיפוש",
   "mobile.app.quickAction.share": "שיתוף OpenBot",
   "mobile.app.quickAction.support": "רגע, אל תמחקו אותי!",
@@ -90,4 +91,5 @@ export const messages = {
   "mobile.app.rate.thanks": "תודה, זה עוזר מאוד.",
   "mobile.app.rate.feedbackThanks": "תודה, אנחנו קוראים כל הודעה.",
   "mobile.app.rate.openFailed": "לא ניתן לפתוח את הדף.",
+  "mobile.app.notification.unreadable": "יש לך התראה חדשה. פתח את OpenBot כדי לראות אותה.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -10,13 +10,27 @@ export const messages = {
   "status.provider.retryUnreachable": "{provider} sunucusuna bağlanamıyor. Yeniden deneme {attempt}/{maxAttempts}.",
   "status.provider.retryServerError":
     "{provider} sunucusu meşgul veya bir hata verdi. Yeniden deneme {attempt}/{maxAttempts}.",
+  "status.provider.retryUnreachableAgain": "{provider} sunucusuna bağlanamıyor ve yeniden deniyor.",
+  "status.provider.retryServerErrorAgain":
+    "{provider} sunucusu meşgul veya bir hata verdi. {provider} yeniden deniyor.",
   "status.provider.modelRetryUnreachable":
     "{provider} model sağlayıcısına bağlanamıyor. Yeniden deniyor: deneme {attempt}.",
   "status.provider.modelRetryServerError":
     "Model sağlayıcısı meşgul veya bir hata verdi. {provider} yeniden deniyor: deneme {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "Model sunucusunun belleği bu sohbet için yetmedi. {provider} yeniden deniyor: deneme {attempt}. Yeni bir sohbet daha az bellek gerektirir.",
+  "status.provider.modelRetryRateLimited":
+    "Model sağlayıcısı istek sayısını sınırlıyor. {provider} yeniden deniyor: deneme {attempt}.",
+  "status.provider.endpointRetryNotFound":
+    'OpenBot, "{provider}" adresi olan {host} adresini bulamıyor. Yeniden deniyor: deneme {attempt}.',
+  "status.provider.endpointRetryRefused":
+    '{host} adresindeki "{provider}" bağlantıyı kabul etmiyor. OpenBot yeniden deniyor: deneme {attempt}.',
+  "status.provider.endpointRetryCertificate":
+    '{host} adresindeki "{provider}" güvenlik sertifikasına güvenilmiyor. OpenBot yeniden deniyor: deneme {attempt}.',
+  "status.provider.endpointRetryUnreachable":
+    'OpenBot, {host} adresindeki "{provider}" ile bağlantı kuramıyor. Yeniden deniyor: deneme {attempt}.',
   "status.provider.modelRetryRecovered": "Model sağlayıcısı yeniden yanıt veriyor.",
+  "status.provider.modelAttemptRetried": "Model bitirmeden durdu. {provider} yeniden denedi.",
   "status.provider.retryRecovered": "{provider} sunucusundan yeniden yanıt alıyor.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude standart hızda yanıt verdi. Claude aboneliğinde hızlı mod kullanım kredisi harcar. Bunu Claude hesabınızda açın.",

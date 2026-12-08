@@ -39,6 +39,7 @@ export const messages = {
   "mobile.app.route.usage": "Uso",
   "mobile.app.route.marketplace": "Marketplace",
   "mobile.app.route.library": "Biblioteca",
+  "mobile.app.route.dashboard": "Panel",
   "mobile.app.quickAction.search": "Buscar",
   "mobile.app.quickAction.share": "Compartir OpenBot",
   "mobile.app.quickAction.support": "¡Espera, no me borres!",
@@ -90,4 +91,5 @@ export const messages = {
   "mobile.app.rate.thanks": "Gracias, nos ayuda mucho.",
   "mobile.app.rate.feedbackThanks": "Gracias, leemos todos los mensajes.",
   "mobile.app.rate.openFailed": "No se pudo abrir la página.",
+  "mobile.app.notification.unreadable": "Tienes una notificación nueva. Abre OpenBot para verla.",
 } as const satisfies PartialTranslation<typeof source>;

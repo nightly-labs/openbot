@@ -181,12 +181,15 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
     if (!pool) return null;
     const accounts = status?.accounts ?? [];
     const members = accounts.filter(
-      (account) => !isApiKeyAccount(account.id, rail) && !pool.leftOut.includes(account.id),
+      (account) => !isApiKeyAccount(account.id, rail) && !account.usesApiKey && !pool.leftOut.includes(account.id),
     );
     const accountsText = t("provider.account.count", { count: members.length });
     const summary = t("provider.account.poolCount", { accounts: accountsText });
     return {
       inUse: pool.inUse,
+      models: pool.accountModels
+        ? members.flatMap((account) => (account.state === "connected" ? (account.models ?? []) : []))
+        : [],
       summary:
         pool.inUse && accounts.some((account) => account.id === pool.inUse)
           ? t("provider.account.poolInUse", { pool: summary, name: providerAccountName(t, accounts, pool.inUse) })
@@ -196,7 +199,11 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
   const railAccounts = (rail: RailId): readonly ProviderAccountStatus[] => {
     if (!props.accountChoice || rail === CUSTOM_RAIL) return [];
     const accounts = props.agentStatus?.providers?.find((status) => status.id === rail)?.accounts ?? [];
-    if (railPool(rail)) return accounts.filter((account) => isApiKeyAccount(account.id, rail));
+    if (railPool(rail))
+      return accounts.filter(
+        (account) =>
+          isApiKeyAccount(account.id, rail) || (account.usesApiKey && account.id !== DEFAULT_PROVIDER_ACCOUNT_ID),
+      );
     return accounts.length > 1 ? accounts : [];
   };
   const railKeys = createMemo<RailKey[]>(() =>
@@ -280,6 +287,47 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
     const harnesses = new Set<string>(customIds().values());
     return props.agentStatus.providers?.some((row) => harnesses.has(row.id) && row.endpointsPending === true) ?? false;
   };
+  const listsEndpointModels = (): boolean =>
+    railModelOptions(CUSTOM_RAIL).some(
+      (option) => option.listing !== "kept" && isCustomEndpointModel(option.provider, option.id, customIds()),
+    );
+  const endpointsBehindAgents = (): boolean => {
+    const endpoints = endpointStatus();
+    return (
+      Boolean(props.customProviders?.length) &&
+      agentCount() > 0 &&
+      endpoints.state !== "available" &&
+      endpoints.state !== "checking" &&
+      !providerTurnedOff(props.agentStatus, endpoints.id) &&
+      railStatus(CUSTOM_RAIL).state === "available"
+    );
+  };
+  const endpointsUnlisted = (): boolean =>
+    Boolean(props.customProviders?.length) &&
+    endpointsRead() &&
+    endpointStatus().state === "available" &&
+    !listsEndpointModels();
+  const unlistedEndpointsNotice = (): JSX.Element => (
+    <>
+      <span>{t("provider.picker.customUnlisted", { name: railName(endpointStatus().id, t) })}</span>
+      <Show when={props.onManageProviders}>
+        {(manageProviders) => (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            onClick={() => {
+              trigger?.focus({ preventScroll: true });
+              setOpen(false);
+              if (trigger) manageProviders()(trigger);
+            }}
+          >
+            {t("provider.picker.editEndpoints")}
+          </Button>
+        )}
+      </Show>
+    </>
+  );
   const railStatus = (rail: RailId): AgentProviderStatus => {
     if (rail !== CUSTOM_RAIL) return providerAvailability(props.agentStatus, props.modelOptions, rail, t);
     const endpoints = endpointStatus();
@@ -297,9 +345,16 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
     return account ? { account, number: index + 1, name: providerAccountName(t, accounts, id) } : null;
   };
   const entryModelOptions = (key: RailKey): ClientAgentModelOption[] => {
-    const shared = railModelOptions(railOf(key));
-    const own = entryAccount(key)?.account.models ?? [];
-    return own.length ? [...shared, ...own] : shared;
+    const rail = railOf(key);
+    const shared = railModelOptions(rail);
+    const own = entryAccount(key)?.account.models ?? (key === rail ? (railPool(rail)?.models ?? []) : []);
+    const listed = new Set(shared.map((option) => option.id));
+    const added = own.filter((option) => {
+      if (listed.has(option.id)) return false;
+      listed.add(option.id);
+      return true;
+    });
+    return added.length ? [...shared, ...added] : shared;
   };
   const entryStatus = (key: RailKey): AgentProviderStatus => {
     const status = railStatus(railOf(key));
@@ -732,7 +787,10 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                             <Show when={account()}>
                               {(entry) => (
                                 <span class="provider-model-rail-account" aria-hidden="true">
-                                  <Show when={isApiKeyAccount(entry().account.id)} fallback={entry().number}>
+                                  <Show
+                                    when={entry().account.usesApiKey || isApiKeyAccount(entry().account.id)}
+                                    fallback={entry().number}
+                                  >
                                     <KeyRound />
                                   </Show>
                                 </span>
@@ -903,6 +961,9 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                   () => fades.remeasure(),
                 );
                 const available = () => status().state === "available";
+                const endpointsHidden = () => provider === CUSTOM_RAIL && endpointsBehindAgents();
+                const noticeStatus = () => (endpointsHidden() ? endpointStatus() : status());
+                const noticeName = () => railName(endpointsHidden() ? endpointStatus().id : provider, t);
                 const modelEnabled = (model: PickerModel) =>
                   modelAvailable(model) && (accountId() === null || available()) && !workspaceOnlyBlocked(model);
                 const effortLocked = () => !available();
@@ -984,24 +1045,25 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                   else setQueuedEffort({ key, effort });
                 }
                 const runtime = () => {
-                  const value = props.runtimeStatuses?.[status().id];
+                  const value = props.runtimeStatuses?.[noticeStatus().id];
                   if (
                     value?.phase === "not-downloaded" &&
-                    (status().state === "available" || status().state === "sign-in-required")
+                    (noticeStatus().state === "available" || noticeStatus().state === "sign-in-required")
                   ) {
-                    return { ...value, phase: "ready" as const, version: status().version };
+                    return { ...value, phase: "ready" as const, version: noticeStatus().version };
                   }
                   return value;
                 };
                 const runtimeAction = () => {
                   if (runtime()?.phase === "downloading") return "Cancel" as const;
-                  if (available() || status().connectionState === "connecting") return undefined;
+                  if (noticeStatus().state === "available" || noticeStatus().connectionState === "connecting")
+                    return undefined;
                   if (accountId()) return undefined;
                   if (runtime()?.phase === "ready") return "Connect" as const;
                   if (runtime()?.phase === "download-error") return "Retry" as const;
                   if (runtime()?.phase === "not-downloaded") return "Download" as const;
-                  if (status().state === "sign-in-required" || status().state === "error") {
-                    return props.onConnectProvider && (props.canConnectProvider?.(status().id) ?? true)
+                  if (noticeStatus().state === "sign-in-required" || noticeStatus().state === "error") {
+                    return props.onConnectProvider && (props.canConnectProvider?.(noticeStatus().id) ?? true)
                       ? ("Connect" as const)
                       : undefined;
                   }
@@ -1016,16 +1078,14 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                     });
                   }
                   if (runtimeStatus?.phase === "finishing") return t("provider.status.settingUp");
-                  if (status().connectionState === "connecting")
-                    return status().signInPending === false
+                  if (noticeStatus().connectionState === "connecting")
+                    return noticeStatus().signInPending === false
                       ? t("provider.status.connecting")
                       : t("provider.connecting.browserHint");
                   const failed = connectError();
                   if (failed) return failed;
-                  const message = runtimeStatus?.message ?? status().message;
-                  return message
-                    ? text.sourceText(message)
-                    : t("provider.picker.unavailable", { name: railName(provider, t) });
+                  const message = runtimeStatus?.message ?? noticeStatus().message;
+                  return message ? text.sourceText(message) : t("provider.picker.unavailable", { name: noticeName() });
                 };
                 return (
                   <Tabs.Content
@@ -1069,13 +1129,13 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                         </Button>
                       </Show>
                     </div>
-                    <Show when={!available()}>
+                    <Show when={!available() || endpointsHidden()}>
                       <div class="provider-model-empty" role="status">
                         <span>{runtimeMessage()}</span>
                         <Show when={runtime()?.phase === "downloading"}>
                           <Progress
                             value={runtime()?.progress ?? 0}
-                            aria-label={t("provider.picker.download", { name: railName(provider, t) })}
+                            aria-label={t("provider.picker.download", { name: noticeName() })}
                           />
                         </Show>
                         <Show when={runtimeAction()}>
@@ -1085,7 +1145,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                               size="xs"
                               variant={action() === "Download" ? "default" : "outline"}
                               onClick={() => {
-                                const target = status().id;
+                                const target = noticeStatus().id;
                                 if (action() === "Cancel") void props.onCancelProviderDownload?.(target);
                                 else if (action() === "Connect") {
                                   setConnectError(null);
@@ -1093,7 +1153,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                                     setConnectError(
                                       text.errorMessage(
                                         error,
-                                        t("app.provider.connectFailedRetry", { name: railName(provider, t) }),
+                                        t("app.provider.connectFailedRetry", { name: noticeName() }),
                                       ),
                                     ),
                                   );
@@ -1114,6 +1174,13 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                     <Show when={provider === CUSTOM_RAIL && groups().length > 0 && endpointsWaiting()}>
                       <div class="provider-model-empty" role="status">
                         {t("provider.picker.customPending")}
+                      </div>
+                    </Show>
+                    <Show
+                      when={provider === CUSTOM_RAIL && endpointsUnlisted() && (groups().length > 0 || searching())}
+                    >
+                      <div class="provider-model-empty" role="status">
+                        {unlistedEndpointsNotice()}
                       </div>
                     </Show>
                     <Input
@@ -1174,25 +1241,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                                     </span>
                                   }
                                 >
-                                  <span>
-                                    {t("provider.picker.customUnlisted", { name: railName(endpointStatus().id, t) })}
-                                  </span>
-                                  <Show when={props.onManageProviders}>
-                                    {(manageProviders) => (
-                                      <Button
-                                        type="button"
-                                        size="xs"
-                                        variant="outline"
-                                        onClick={() => {
-                                          trigger?.focus({ preventScroll: true });
-                                          setOpen(false);
-                                          if (trigger) manageProviders()(trigger);
-                                        }}
-                                      >
-                                        {t("provider.picker.editEndpoints")}
-                                      </Button>
-                                    )}
-                                  </Show>
+                                  {unlistedEndpointsNotice()}
                                 </Show>
                               </Show>
                             </div>
@@ -1480,7 +1529,7 @@ function ChevronDownIcon() {
 
 function CheckIcon() {
   return (
-    <svg class="provider-model-check" viewBox="0 0 16 16" aria-hidden="true">
+    <svg class="provider-model-check ui-glyph-16" viewBox="0 0 16 16" aria-hidden="true">
       <path d="m3 8.25 3.1 3.1L13 4.8" />
     </svg>
   );

@@ -18,15 +18,10 @@ export const messages = {
   "mobile.auth.scanner.keepCentered": "Gardez le code QR au centre du cadre.",
   "mobile.auth.scanner.connectFallback": "OpenBot n’a pas pu connecter ce téléphone.",
   "mobile.auth.scanner.cameraFailed": "Impossible de démarrer l’appareil photo. Réessayez.",
-  "mobile.auth.camera.title": "Accès à l’appareil photo requis",
   "mobile.auth.camera.pairingReason":
     "OpenBot utilise l’appareil photo uniquement pour scanner le code QR à usage unique affiché dans l’app de bureau.",
   "mobile.auth.camera.invitationReason":
     "OpenBot utilise l’appareil photo uniquement pour scanner le code QR de l’invitation.",
-  "mobile.auth.camera.blocked":
-    "L’accès à l’appareil photo est bloqué. Activez-le pour OpenBot dans les réglages de l’appareil, puis revenez ici pour scanner le code.",
-  "mobile.auth.camera.allow": "Autoriser l’appareil photo",
-  "mobile.auth.camera.openSettings": "Ouvrir les réglages",
   "mobile.auth.signIn.title": "Vos agents, partout.",
   "mobile.auth.signIn.subtitle": "Connectez-vous à OpenBot sur votre ordinateur.",
   "mobile.auth.signIn.helpTitle": "Où est le code QR ?",
@@ -34,6 +29,8 @@ export const messages = {
   "mobile.auth.signIn.helpStep2": "2. Allez dans Réglages → Appli mobile.",
   "mobile.auth.signIn.helpStep3":
     "3. Choisissez « Ajouter un téléphone » → « Oui, se connecter », puis scannez le code ici.",
+  "mobile.auth.signIn.helpEmail":
+    "Si vous utilisez OpenBot dans un navigateur ou sur un serveur, touchez Continuer avec l’e-mail. Utilisez l’e-mail de votre compte OpenBot.",
   "mobile.auth.signIn.emailButton": "Continuer avec l’e-mail",
   "mobile.auth.done.title": "Connecté",
   "mobile.auth.done.body": "Vous êtes connecté à votre compte.",
@@ -72,6 +69,8 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "Trop de codes incorrects. Envoyez un nouveau code.",
   "mobile.auth.email.error.verifyFailed": "OpenBot n’a pas pu vérifier le code. Réessayez.",
   "mobile.auth.error.sessionEnded": "Votre session a pris fin. Reconnectez-vous.",
+  "mobile.auth.sessionEnded.title": "Vous êtes déconnecté",
+  "mobile.auth.sessionEnded.signIn": "Se connecter",
   "mobile.auth.error.connectionInProgress": "Une autre connexion est en cours. Attendez qu’elle se termine.",
   "mobile.auth.error.invalidCode": "Ce n’est pas un code OpenBot Mobile Connect valide.",
   "mobile.auth.error.codeOutdated": "Générez un nouveau code Mobile Connect dans une app de bureau à jour.",
@@ -97,4 +96,34 @@ export const messages = {
     "Impossible d’enregistrer votre profil. Vérifiez votre connexion et réessayez.",
   "mobile.auth.error.signOutUnconfirmed":
     "Impossible de confirmer la déconnexion. Vérifiez votre connexion et réessayez.",
+  "mobile.auth.extensionSignIn.sheetTitle": "Connexion de l’extension",
+  "mobile.auth.extensionSignIn.pendingTitle": "Se connecter à l’extension Chrome ?",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "Chrome sur {platform} demande à se connecter en tant que {email}. Touchez le numéro affiché par l’extension.",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "Chrome demande à se connecter en tant que {email}. Touchez le numéro affiché par l’extension.",
+  "mobile.auth.extensionSignIn.number": "Numéro {value}",
+  "mobile.auth.extensionSignIn.deny": "Refuser",
+  "mobile.auth.extensionSignIn.snooze": "Suspendre",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "Masquer les nouvelles demandes de connexion",
+  "mobile.auth.extensionSignIn.snooze1h": "Pendant 1 heure",
+  "mobile.auth.extensionSignIn.snooze8h": "Pendant 8 heures",
+  "mobile.auth.extensionSignIn.snooze24h": "Pendant 24 heures",
+  "mobile.auth.extensionSignIn.snoozeOff": "Jusqu’à ce que je les réactive",
+  "mobile.auth.extensionSignIn.snoozedTitle": "Demandes de connexion suspendues",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "OpenBot a refusé cette demande. Les nouvelles demandes de connexion de l’extension restent masquées jusqu’à {time}.",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "OpenBot a refusé cette demande. Les nouvelles demandes de connexion de l’extension restent masquées jusqu’à ce que vous les réactiviez dans Réglages > Profil.",
+  "mobile.auth.extensionSignIn.undo": "Annuler",
+  "mobile.auth.extensionSignIn.approvedTitle": "Extension connectée",
+  "mobile.auth.extensionSignIn.approvedBody": "L’extension utilise maintenant {email}.",
+  "mobile.auth.extensionSignIn.blockedTitle": "Connexion bloquée",
+  "mobile.auth.extensionSignIn.blockedBody":
+    "Le numéro ne correspondait pas, donc personne ne s’est connecté. Si vous ne l’avez pas demandé, vous pouvez l’ignorer.",
+  "mobile.auth.extensionSignIn.failedTitle": "Impossible de répondre",
+  "mobile.auth.extensionSignIn.failedBody":
+    "OpenBot n’a pas pu joindre le service de compte. L’extension attend toujours.",
+  "mobile.auth.extensionSignIn.expiredTitle": "Demande expirée",
+  "mobile.auth.extensionSignIn.expiredBody": "L’extension n’attend plus. Recommencez dans l’extension.",
 } as const satisfies PartialTranslation<typeof source>;

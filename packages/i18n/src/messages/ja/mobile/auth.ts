@@ -18,14 +18,9 @@ export const messages = {
   "mobile.auth.scanner.keepCentered": "QR コードを枠の中央に合わせてください。",
   "mobile.auth.scanner.connectFallback": "OpenBot はこのスマートフォンを接続できませんでした。",
   "mobile.auth.scanner.cameraFailed": "カメラを起動できませんでした。もう一度お試しください。",
-  "mobile.auth.camera.title": "カメラへのアクセスが必要です",
   "mobile.auth.camera.pairingReason":
     "OpenBot はデスクトップアプリに表示されるワンタイム QR コードをスキャンするためにのみカメラを使用します。",
   "mobile.auth.camera.invitationReason": "OpenBot は招待の QR コードをスキャンするためにのみカメラを使用します。",
-  "mobile.auth.camera.blocked":
-    "カメラへのアクセスがブロックされています。端末の設定で OpenBot のカメラを許可してから、ここに戻ってコードをスキャンしてください。",
-  "mobile.auth.camera.allow": "カメラへのアクセスを許可",
-  "mobile.auth.camera.openSettings": "設定を開く",
   "mobile.auth.signIn.title": "エージェントを、どこでも。",
   "mobile.auth.signIn.subtitle": "コンピューターの OpenBot に接続します。",
   "mobile.auth.signIn.helpTitle": "QR コードはどこにありますか？",
@@ -33,6 +28,8 @@ export const messages = {
   "mobile.auth.signIn.helpStep2": "2. 設定 → Mobile Connect に移動します。",
   "mobile.auth.signIn.helpStep3":
     "3. 「スマートフォンを追加」→「はい、サインイン」を選択して、ここでコードをスキャンします。",
+  "mobile.auth.signIn.helpEmail":
+    "ブラウザーやサーバーで OpenBot を使っている場合は、「メールで続ける」をタップします。OpenBot アカウントのメールアドレスを使います。",
   "mobile.auth.signIn.emailButton": "メールで続ける",
   "mobile.auth.done.title": "接続しました",
   "mobile.auth.done.body": "サインインしました。",
@@ -71,6 +68,8 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "誤ったコードが多すぎます。新しいコードを送信してください。",
   "mobile.auth.email.error.verifyFailed": "OpenBot はコードを確認できませんでした。もう一度お試しください。",
   "mobile.auth.error.sessionEnded": "セッションが終了しました。もう一度サインインしてください。",
+  "mobile.auth.sessionEnded.title": "サインアウトしています",
+  "mobile.auth.sessionEnded.signIn": "サインイン",
   "mobile.auth.error.connectionInProgress": "別の接続が進行中です。完了するまでお待ちください。",
   "mobile.auth.error.invalidCode": "これは有効な OpenBot Mobile Connect コードではありません。",
   "mobile.auth.error.codeOutdated": "最新のデスクトップアプリで新しい Mobile Connect コードを生成してください。",
@@ -96,4 +95,34 @@ export const messages = {
   "mobile.auth.error.profileSaveFailed": "プロフィールを保存できませんでした。接続を確認して、もう一度お試しください。",
   "mobile.auth.error.signOutUnconfirmed":
     "サインアウトを確認できませんでした。接続を確認して、もう一度お試しください。",
+  "mobile.auth.extensionSignIn.sheetTitle": "拡張機能のサインイン",
+  "mobile.auth.extensionSignIn.pendingTitle": "Chrome 拡張機能にサインインしますか？",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "{platform} の Chrome が {email} としてサインインしようとしています。拡張機能に表示されている番号をタップしてください。",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "Chrome が {email} としてサインインしようとしています。拡張機能に表示されている番号をタップしてください。",
+  "mobile.auth.extensionSignIn.number": "番号 {value}",
+  "mobile.auth.extensionSignIn.deny": "拒否",
+  "mobile.auth.extensionSignIn.snooze": "スヌーズ",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "新しいサインインリクエストを非表示",
+  "mobile.auth.extensionSignIn.snooze1h": "1 時間",
+  "mobile.auth.extensionSignIn.snooze8h": "8 時間",
+  "mobile.auth.extensionSignIn.snooze24h": "24 時間",
+  "mobile.auth.extensionSignIn.snoozeOff": "再びオンにするまで",
+  "mobile.auth.extensionSignIn.snoozedTitle": "サインインリクエストをスヌーズしました",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "OpenBot はこのリクエストを拒否しました。拡張機能からの新しいサインインリクエストは {time} まで表示されません。",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "OpenBot はこのリクエストを拒否しました。拡張機能からの新しいサインインリクエストは、設定 > プロフィール で再びオンにするまで表示されません。",
+  "mobile.auth.extensionSignIn.undo": "元に戻す",
+  "mobile.auth.extensionSignIn.approvedTitle": "拡張機能にサインインしました",
+  "mobile.auth.extensionSignIn.approvedBody": "拡張機能は {email} を使用しています。",
+  "mobile.auth.extensionSignIn.blockedTitle": "サインインをブロックしました",
+  "mobile.auth.extensionSignIn.blockedBody":
+    "番号が一致しなかったため、サインインは行われませんでした。心当たりがない場合は無視してかまいません。",
+  "mobile.auth.extensionSignIn.failedTitle": "応答できませんでした",
+  "mobile.auth.extensionSignIn.failedBody":
+    "OpenBot がアカウントサービスに接続できませんでした。拡張機能はまだ待機しています。",
+  "mobile.auth.extensionSignIn.expiredTitle": "リクエストの期限が切れました",
+  "mobile.auth.extensionSignIn.expiredBody": "拡張機能は待機を終了しました。拡張機能でもう一度始めてください。",
 } as const satisfies PartialTranslation<typeof source>;

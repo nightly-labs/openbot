@@ -9,19 +9,27 @@ import {
   View,
 } from "react-native";
 import { useCSSVariable } from "uniwind";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { useFontScale } from "@/shared/lib/font-scale";
 import { haptics } from "@/shared/lib/haptics";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 
 export function SettingsContent({
   children,
   androidNativeHeader,
+  androidHeaderClearAtTop,
   onScroll,
-}: PropsWithChildren<{ androidNativeHeader?: boolean; onScroll?: ScrollViewProps["onScroll"] }>) {
+}: PropsWithChildren<{
+  androidNativeHeader?: boolean;
+  androidHeaderClearAtTop?: boolean;
+  onScroll?: ScrollViewProps["onScroll"];
+}>) {
   return (
     <SheetScrollView
       androidNativeHeader={androidNativeHeader}
+      androidHeaderClearAtTop={androidHeaderClearAtTop}
       onScroll={onScroll}
       scrollEdgeEffect={false}
       contentContainerClassName="gap-7 px-4 pb-safe-offset-5 pt-5"
@@ -36,11 +44,13 @@ export function SettingsContent({
 export function SettingsSection({
   title,
   footer,
+  failure,
   rowsDrawSeparators = false,
   children,
 }: PropsWithChildren<{
   title?: string;
   footer?: ReactNode;
+  failure?: SaveFailure | null;
   rowsDrawSeparators?: boolean;
 }>) {
   const [rowsHeight, setRowsHeight] = useState(0);
@@ -74,6 +84,7 @@ export function SettingsSection({
           )
         )}
       </ListGroup>
+      {failure ? <SaveError error={failure.message} cause={failure.cause} className="px-4" /> : null}
       {footer ? (
         <Typography.Paragraph type="body-xs" className="px-4 text-grouped-secondary">
           {footer}
@@ -139,8 +150,7 @@ export function SettingsRow({
   onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
 }>) {
   const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));
-  const chevron =
-    onPress && disclosure ? <ChevronRight size={18} color={muted} strokeWidth={1.5} style={MIRROR_IN_RTL} /> : null;
+  const chevron = onPress && disclosure ? <ChevronRight size={18} color={muted} style={MIRROR_IN_RTL} /> : null;
   const trailing = value ? (
     <View className="flex-row items-center gap-2">
       <Typography.Paragraph className="text-grouped-secondary">{value}</Typography.Paragraph>

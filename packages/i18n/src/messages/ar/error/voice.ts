@@ -3,6 +3,11 @@ import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
   "error.voice.downloadFailed": "تعذّر تنزيل نموذج الصوت. أعد المحاولة.",
+  "error.voice.downloadUnreachable":
+    "تعذّر على OpenBot الاتصال بـ huggingface.co لتنزيل نموذج الصوت. تحقق من اتصال الإنترنت وإعدادات الوكيل (proxy)، ثم حاول مرة أخرى.",
+  "error.voice.downloadDiskSpace": "لا توجد مساحة قرص فارغة كافية لنموذج الصوت. أفرغ بعض المساحة، ثم حاول مرة أخرى.",
+  "error.voice.downloadDamaged": "تلف تنزيل نموذج الصوت. أعد المحاولة.",
+  "error.voice.downloadUnavailable": "لا يستطيع huggingface.co إرسال نموذج الصوت الآن. حاول مرة أخرى لاحقًا.",
   "error.voice.downloadStopped": "تم إيقاف تنزيل نموذج الصوت.",
   "error.voice.removeBusy": "انتظر حتى ينتهي التفريغ الصوتي، ثم أزل النموذج.",
   "error.voice.removeFailed": "تعذّرت إزالة نموذج الصوت. أعد المحاولة.",
@@ -33,9 +38,9 @@ export const messages = {
   "error.voice.live.disconnected": "انقطع اتصال الصوت المباشر.",
   "error.voice.live.connectionLost": "انقطع اتصال الصوت المباشر. ألغِ كتم الميكروفون لبدئه مرة أخرى.",
   "error.voice.live.startFailed":
-    "تعذّر بدء الصوت المباشر. حدّث Codex وسجّل الدخول باستخدام ChatGPT على الكمبيوتر الذي يشغّل الوكيل، ثم حاول مرة أخرى. السبب: {reason}",
+    "تعذّر بدء الصوت المباشر. حاول مرة أخرى لاحقًا، أو أوقف الصوت المباشر من الإعدادات للتحدث بالصوت. السبب: {reason}",
   "error.voice.live.hostFailed":
-    "لم يتمكن Codex على الخادم من بدء الصوت المباشر. اطلب من مالكه تحديث Codex على ذلك الكمبيوتر وتسجيل الدخول باستخدام ChatGPT، ثم حاول مرة أخرى.",
+    "لم يتمكن الخادم من بدء الصوت المباشر. إذا كان يشغّل إصدارًا قديمًا من OpenBot، فاطلب من مالكه تحديث OpenBot على ذلك الكمبيوتر، ثم حاول مرة أخرى. أو أوقف الصوت المباشر من الإعدادات للتحدث بالصوت.",
   "error.voice.live.signIn": "سجّل الدخول إلى Codex بحساب ChatGPT لاستخدام الصوت المباشر.",
   "error.voice.live.chooseAccount":
     "لا يمكن لحساب ChatGPT هذا استخدام الصوت المباشر. في الإعدادات ← الصوت، اختر حسابًا تتضمن خطته الصوت.",

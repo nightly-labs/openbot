@@ -3,6 +3,13 @@ import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
   "error.voice.downloadFailed": "Não foi possível baixar o modelo de voz. Tente novamente.",
+  "error.voice.downloadUnreachable":
+    "O OpenBot não conseguiu se conectar a huggingface.co para baixar o modelo de voz. Verifique a conexão com a internet e as configurações de proxy e tente novamente.",
+  "error.voice.downloadDiskSpace":
+    "Não há espaço livre em disco suficiente para o modelo de voz. Libere espaço e tente novamente.",
+  "error.voice.downloadDamaged": "O download do modelo de voz está corrompido. Tente novamente.",
+  "error.voice.downloadUnavailable":
+    "huggingface.co não pode enviar o modelo de voz agora. Tente novamente mais tarde.",
   "error.voice.downloadStopped": "O download do modelo de voz foi interrompido.",
   "error.voice.removeBusy": "Aguarde o fim da transcrição de voz e depois remova o modelo.",
   "error.voice.removeFailed": "Não foi possível remover o modelo de voz. Tente novamente.",
@@ -35,9 +42,9 @@ export const messages = {
   "error.voice.live.disconnected": "A voz ao vivo foi desligada.",
   "error.voice.live.connectionLost": "A voz ao vivo perdeu a conexão. Ative o microfone para iniciá-la de novo.",
   "error.voice.live.startFailed":
-    "Não foi possível iniciar a voz ao vivo. Atualize o Codex e entre com o ChatGPT no computador que executa o agente, e tente novamente. Motivo: {reason}",
+    "Não foi possível iniciar a voz ao vivo. Tente novamente mais tarde ou desative a voz ao vivo em Definições para falar por voz. Motivo: {reason}",
   "error.voice.live.hostFailed":
-    "O Codex no servidor não conseguiu iniciar a voz ao vivo. Peça ao proprietário para atualizar o Codex nesse computador e entrar com o ChatGPT, e tente novamente.",
+    "O servidor não conseguiu iniciar a voz ao vivo. Se ele usar uma versão antiga do OpenBot, peça ao proprietário para atualizar o OpenBot nesse computador e tente novamente. Ou desative a voz ao vivo em Definições para falar por voz.",
   "error.voice.live.signIn": "Inicie sessão no Codex com a sua conta ChatGPT para usar a voz ao vivo.",
   "error.voice.live.chooseAccount":
     "Esta conta ChatGPT não pode usar a voz ao vivo. Em Definições → Voz, escolha uma conta cujo plano inclua voz.",

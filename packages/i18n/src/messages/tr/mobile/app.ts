@@ -39,6 +39,7 @@ export const messages = {
   "mobile.app.route.usage": "Kullanım",
   "mobile.app.route.marketplace": "Pazaryeri",
   "mobile.app.route.library": "Kitaplık",
+  "mobile.app.route.dashboard": "Pano",
   "mobile.app.quickAction.search": "Ara",
   "mobile.app.quickAction.share": "OpenBot'u paylaş",
   "mobile.app.quickAction.support": "Dur, beni silme!",
@@ -93,4 +94,5 @@ export const messages = {
   "mobile.app.rate.thanks": "Teşekkürler, çok yardımcı oluyor.",
   "mobile.app.rate.feedbackThanks": "Teşekkürler, her mesajı okuyoruz.",
   "mobile.app.rate.openFailed": "Sayfa açılamadı.",
+  "mobile.app.notification.unreadable": "Yeni bir bildiriminiz var. Görmek için OpenBot'u açın.",
 } as const satisfies PartialTranslation<typeof source>;

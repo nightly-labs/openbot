@@ -14,7 +14,7 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { planLimitWindowKind, spentUsageWindow } from "@openbot/team-client/plan-limits";
 import { useQuery } from "@tanstack/react-query";
 import { type Href, router } from "expo-router";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { useUniwind } from "uniwind";
@@ -35,6 +35,7 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 
 const EFFORT_LABELS = {
@@ -77,9 +78,19 @@ export function useProviderAccountName() {
   return (account: ProviderAccountStatus, index: number, accounts: readonly ProviderAccountStatus[]) =>
     account.label ||
     (accounts.some((other) => other !== account && sameEmail(other, account)) ? null : account.email) ||
-    (account.id === CLAUDE_API_KEY_ACCOUNT_ID
-      ? t("mobile.agent.runtime.accountApiKey")
-      : t("mobile.agent.runtime.accountNumbered", { number: index + 1 }));
+    (usesKey(account) ? keyAccountName(account, accounts) : null) ||
+    t("mobile.agent.runtime.accountNumbered", { number: index + 1 });
+
+  function keyAccountName(account: ProviderAccountStatus, accounts: readonly ProviderAccountStatus[]) {
+    const keyAccounts = accounts.filter(usesKey);
+    return keyAccounts.length > 1
+      ? t("mobile.agent.runtime.accountApiKeyNumbered", { number: keyAccounts.indexOf(account) + 1 })
+      : t("mobile.agent.runtime.accountApiKey");
+  }
+}
+
+function usesKey(account: ProviderAccountStatus): boolean {
+  return Boolean(account.usesApiKey) || account.id === CLAUDE_API_KEY_ACCOUNT_ID;
 }
 
 function sameEmail(first: ProviderAccountStatus, second: ProviderAccountStatus): boolean {
@@ -99,6 +110,7 @@ export function AgentRuntimeFields({
   title,
   accounts = [],
   accountId = "",
+  poolModels = [],
   onChange,
   onAccountChange,
   fastMode,
@@ -117,6 +129,7 @@ export function AgentRuntimeFields({
   title?: string;
   accounts?: readonly ProviderAccountStatus[];
   accountId?: string;
+  poolModels?: readonly AgentModelOption[];
   onChange: (value: Pick<UpdateAgentInput, "provider" | "model" | "reasoningEffort">) => void;
   onAccountChange?: (accountId: string) => void;
   fastMode?: AgentHostFieldsProps;
@@ -133,7 +146,8 @@ export function AgentRuntimeFields({
     enabled: available,
     retry: false,
   });
-  const accountModels = accounts.find((account) => account.id === accountId)?.models ?? [];
+  const ownModels = accounts.find((account) => account.id === accountId)?.models ?? [];
+  const accountModels = poolModels.length ? [...ownModels, ...poolModels] : ownModels;
   const options = withAccountModels(models.data?.filter((option) => option.provider === provider) ?? [], accountModels);
   const selected = options.find((option) => option.id === model);
   const enabled = available && !saving && options.length > 0;
@@ -273,9 +287,11 @@ export function AgentRuntimeFields({
       </SettingsSection>
       {fastMode && showsModel && selected?.fastServiceTier ? <AgentSpeedField {...fastMode} model={selected} /> : null}
       {models.isError ? (
-        <Button variant="ghost" onPress={() => void models.refetch()}>
-          <Button.Label>{t("mobile.agent.runtime.retryModels")}</Button.Label>
-        </Button>
+        <RetryLine
+          message={t("mobile.agent.runtime.modelsFailed")}
+          retrying={models.isFetching}
+          onRetry={() => void models.refetch()}
+        />
       ) : available && models.isPending ? (
         <Typography.Paragraph>{t("mobile.agent.runtime.loadingModels")}</Typography.Paragraph>
       ) : available && showsModel && !options.length ? (

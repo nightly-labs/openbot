@@ -20,6 +20,7 @@ export const messages = {
   "usage.column.cost": "Coste",
   "usage.column.share": "Proporción",
   "usage.column.tokens": "Tokens",
+  "usage.column.cacheHitRate": "Tasa de aciertos de caché",
   "usage.column.date": "Fecha",
   "usage.column.costUsd": "Coste · USD",
   "usage.column.loads": "Cargas",
@@ -32,6 +33,8 @@ export const messages = {
   },
   "usage.costEstimate": "Estimación de API · USD",
   "usage.knownTokens": "Tokens conocidos sin lecturas de caché",
+  "usage.cacheHitRate.summary": "{rate} de aciertos de caché",
+  "usage.missingUsage": "Algunos turnos con {providers} no tienen datos de tokens. Estos totales no los incluyen.",
   "usage.provider.shareOfCost": "{share} del coste conocido",
   "usage.provider.shareOfTokens": "{share} de los tokens conocidos",
   "usage.dailyCost": "Coste diario",
@@ -43,6 +46,7 @@ export const messages = {
   "usage.viewDailyData": "Ver datos diarios",
   "usage.totals.title": "Totales",
   "usage.totals.tokens": "Tokens sin lecturas de caché",
+  "usage.totals.cacheHitRate": "Tasa de aciertos de caché",
   "usage.totals.processedTokens": "Tokens procesados con lecturas de caché",
   "usage.totals.cachedInput": "Entrada en caché",
   "usage.totals.uncachedInput": "Entrada sin caché",
@@ -69,6 +73,8 @@ export const messages = {
     "Coste de tokens equivalente al de la API en USD. Es una estimación, no un cargo de suscripción. No se calculan las tarifas adicionales de herramientas y contenido multimedia. Los precios desconocidos y el uso incompleto permanecen no disponibles. Las proporciones solo usan importes conocidos; los datos parciales pueden subestimar los totales.",
   "usage.about.tokens":
     "Los recuentos de tokens no incluyen las lecturas de caché. Cada solicitud al modelo en un turno vuelve a leer la conversación en caché, así que las lecturas de caché pueden ser muchas veces mayores que el resto de tokens. Los totales las muestran como Entrada en caché.",
+  "usage.about.cacheHitRate":
+    "La tasa de aciertos de caché es la entrada en caché dividida por toda la entrada: entrada en caché, entrada sin caché y creación de caché.",
   "usage.panel.label": "Uso del agente",
   "usage.panel.title": "Uso",
   "usage.panel.allAgents": "Todos los agentes",

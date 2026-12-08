@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/solid-router";
 import { handleBrowserApi } from "../../../server/browser-api";
 import { readHostLogo } from "../../../server/host-logo";
+import type { RemoteControlPlane } from "../../../server/remote-control-plane";
 import {
   hostedServerErrorResponse,
   requestAccountAttribution,
@@ -9,21 +10,29 @@ import {
   requestBillingService,
   requestCompanySignIn,
   requestCustomServerOffers,
+  requestExtensionSignIn,
   requestHostedServerService,
   requestHostedSiteService,
   requestOwnerTransferEmailDelivery,
   requestReferrals,
   requestRemoteControlPlane,
+  requestSessionStartTicketOn,
   requestTeamInviteEmailDelivery,
   schedule,
 } from "../../../server/request-auth";
 import { requestSourceIp } from "../../../server/source-ip";
 
 function handle({ request }: { request: Request }) {
+  let remote: RemoteControlPlane | null = null;
   return handleBrowserApi(request, {
     auth: requestAuthService(),
-    remote: requestRemoteControlPlane(),
+    get remote() {
+      remote ??= requestRemoteControlPlane();
+      return remote;
+    },
+    sessionStartTicket: requestSessionStartTicketOn,
     companySignIn: requestCompanySignIn,
+    extensionSignIn: requestExtensionSignIn,
     hostLogo: (hostId, version) => readHostLogo(requestAvatarBucket(), hostId, version),
     hosting: requestHostedServerService,
     customServerOffers: requestCustomServerOffers,

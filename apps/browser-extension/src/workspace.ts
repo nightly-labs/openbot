@@ -1,5 +1,5 @@
 import { isKnownAgentProvider } from "@openbot/contracts/agent-providers";
-import type { AgentRuntimeSnapshot } from "@openbot/contracts/ipc";
+import type { AgentRuntimeSnapshot, AttachmentSummary } from "@openbot/contracts/ipc";
 import {
   type AgentStatus,
   type AgentTask,
@@ -24,6 +24,7 @@ import {
   sidebarFolderAncestors,
   sidebarFolderParents,
   sidebarFolderTreeOrder,
+  type TeamRole,
 } from "@openbot/contracts/ipc";
 import { guardedListDecoder } from "@openbot/contracts/ipc-decoding";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
@@ -35,6 +36,7 @@ import {
 } from "@openbot/contracts/team-protocol/agent-colors-v1";
 import { AGENT_CREATE_OPERATION_CAPABILITY } from "@openbot/contracts/team-protocol/agent-create-operation-v1";
 import { AGENT_TASKS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-tasks-v1";
+import { AGENT_THREAD_FILES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-files-v1";
 import { AGENT_THREAD_READS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
 import { AGENT_WELCOME_CAPABILITY, TEAM_AGENT_CREATE_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import {
@@ -42,25 +44,36 @@ import {
   SIDEBAR_FOLDERS_ROUTES,
 } from "@openbot/contracts/team-protocol/sidebar-folders-v1";
 import { SIDEBAR_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
+import type { SyncClientMessage, SyncServerMessage } from "@openbot/contracts/team-protocol/sync-v1";
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import { VOICE_TRANSCRIPTION_CAPABILITY } from "@openbot/contracts/team-protocol/voice-transcription-v1";
 import { runTeamEffect } from "@openbot/team-client";
-import type { RemoteTeamEvent } from "@openbot/team-client/remote-peer";
+import { bytesToBase64 } from "@openbot/team-client/base64";
+import { createClientSync } from "@openbot/team-client/client-sync";
+import {
+  MOBILE_ATTACHMENT_BYTES,
+  type RemoteTeamConnectionUpdate,
+  type RemoteTeamEvent,
+} from "@openbot/team-client/remote-peer";
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
 import { readSidebarPins, setAgentColor } from "@openbot/team-client/team-admin-requests";
 import {
+  discardAttachmentDraft,
   listAgentTasks,
   markAgentThreadRead,
   readAgentTask,
   sendAgentTaskMessage,
   startAgentTask,
   type TeamApiRequest,
+  TeamRequestError,
   teamChannelsApi,
+  uploadAttachmentDraft,
 } from "@openbot/team-client/team-api-requests";
 import { createAgentInitialMessage } from "@openbot/ui/features/agents/agent-initial-message";
 import type { FirstAgentDraft } from "@openbot/ui/features/agents/FirstAgentSetup";
 import { currentText } from "@openbot/ui/text";
 import { createStore, flush } from "solid-js";
+import { type AgentPicture, createAgentPictures } from "./agent-pictures";
 import { createAgentSettingsApi } from "./agent-settings";
 import { track, withResult } from "./analytics";
 import { createAttachmentMedia, type HostFile } from "./attachment-media";
@@ -106,6 +119,7 @@ export interface WorkspaceState {
   error: string | null;
   agents: ClientAgentSummary[];
   colors: Record<string, AvatarColor>;
+  pictures: Record<string, AgentPicture>;
   pins: SidebarPin[];
   unread: Record<string, number>;
   threads: Record<string, AgentTask[]>;
@@ -138,11 +152,22 @@ export function isChatMessage(message: ConversationMessage): boolean {
   return SHOWN_ITEM_TYPES.has(message.itemType) && (message.text.length > 0 || files);
 }
 
+function withoutHostPreview(message: ConversationMessage): ConversationMessage {
+  if (!message.attachments) return message;
+  return { ...message, attachments: message.attachments.map((attachment) => ({ ...attachment, previewUrl: null })) };
+}
+
+export interface WorkspaceSyncLink {
+  role: TeamRole | null;
+  send: (message: SyncClientMessage) => Promise<void>;
+}
+
 export function createWorkspace(
-  request: TeamApiRequest,
+  hostRequest: TeamApiRequest,
   capabilities: readonly string[],
   download: (attachmentId: string) => Promise<HostFile>,
   transcribe: (wav: Uint8Array) => Promise<string>,
+  syncLink?: WorkspaceSyncLink,
 ) {
   const media = createAttachmentMedia(download);
   const [state, setState] = createStore<WorkspaceState>({
@@ -150,6 +175,7 @@ export function createWorkspace(
     error: null,
     agents: [],
     colors: {},
+    pictures: {},
     pins: [],
     unread: {},
     threads: {},
@@ -162,6 +188,26 @@ export function createWorkspace(
     prompts: [],
   });
   const has = (capability: string) => capabilities.includes(capability);
+  const sync = syncLink
+    ? createClientSync({
+        capabilities,
+        role: syncLink.role,
+        focusedAgentId: null,
+        focusedChannelId: null,
+        send: syncLink.send,
+        emit: (event) => applyEvent(event),
+        channelsChanged: () => void readChannels().catch(() => undefined),
+        readsChanged: () => void readReads().catch(() => undefined),
+      })
+    : null;
+  let syncPaused = false;
+  const request: TeamApiRequest = (method, path, decode, body, upload) =>
+    hostRequest(method, path, decode, body, upload).finally(() => sync?.wrote(method, path));
+  const pictures = createAgentPictures(request, (agentId, picture) =>
+    setState((draft) => {
+      draft.pictures[agentId] = picture;
+    }),
+  );
   const raw = (method: string, path: string, body?: TeamProtocolV2Json) =>
     request(method, path, (value) => value, body);
   let readsTimer: ReturnType<typeof setTimeout> | null = null;
@@ -172,7 +218,8 @@ export function createWorkspace(
   let channelTimer: ReturnType<typeof setTimeout> | null = null;
 
   async function readReads(): Promise<void> {
-    const value = await raw("GET", TEAM_API_ROUTES.agents.conversationReads);
+    const synced = sync?.conversationReads();
+    const value = synced ?? (await raw("GET", TEAM_API_ROUTES.agents.conversationReads));
     const unread: Record<string, number> = {};
     if (isDynamicRecord(value))
       for (const [agentId, read] of Object.entries(value))
@@ -212,9 +259,10 @@ export function createWorkspace(
   async function readLayout(): Promise<void> {
     if (!has(SIDEBAR_LAYOUT_CAPABILITY)) return;
     showLayout(
-      has(SIDEBAR_FOLDERS_CAPABILITY)
-        ? await request("POST", SIDEBAR_FOLDERS_ROUTES.read, decodeLayout, {})
-        : await request("GET", TEAM_API_ROUTES.sidebarLayout.state, decodeLayout),
+      sync?.sidebarLayout() ??
+        (has(SIDEBAR_FOLDERS_CAPABILITY)
+          ? await request("POST", SIDEBAR_FOLDERS_ROUTES.read, decodeLayout, {})
+          : await request("GET", TEAM_API_ROUTES.sidebarLayout.state, decodeLayout)),
     );
   }
 
@@ -243,7 +291,13 @@ export function createWorkspace(
 
   async function readChannels(): Promise<void> {
     if (!channelsApi) return;
-    const channels = await channelsApi.listChannels();
+    const synced = sync?.channels();
+    const channels = synced ?? (await channelsApi.listChannels());
+    if (!synced)
+      sync?.noteOrder(
+        "channels",
+        channels.map((channel) => channel.id),
+      );
     setState((draft) => {
       draft.channels = channels.filter((channel) => !channel.archived);
     });
@@ -254,12 +308,15 @@ export function createWorkspace(
     if (!channelsApi || !open) return;
     const { channelId } = open;
     try {
-      const page = await channelsApi.readChannel({ channelId });
+      const page = (await sync?.channelPage(channelId)) ?? (await channelsApi.readChannel({ channelId }));
       if (state.channel?.channelId !== channelId) return;
       const read = page.throughSequence > open.throughSequence;
       setState((draft) => {
         if (!draft.channel) return;
-        draft.channel.messages = page.messages;
+        draft.channel.messages = page.messages.map((entry) => ({
+          ...entry,
+          message: withoutHostPreview(entry.message),
+        }));
         draft.channel.throughSequence = page.throughSequence;
         draft.channel.tasks = page.tasks;
         draft.channel.status = "ready";
@@ -298,16 +355,18 @@ export function createWorkspace(
       };
     });
     flush();
+    sync?.focusChannel(channelId);
     void reloadChannel();
   }
 
   function closeChannel(): void {
+    sync?.focusChannel(null);
     setState((draft) => {
       draft.channel = null;
     });
   }
 
-  async function sendToChannel(text: string): Promise<void> {
+  async function sendToChannel(text: string, attachments: readonly AttachmentSummary[] = []): Promise<void> {
     const open = state.channel;
     if (!channelsApi || !open || open.sending) return;
     const { channelId } = open;
@@ -337,6 +396,7 @@ export function createWorkspace(
           text,
           createdAt: new Date().toISOString(),
           status: "completed",
+          ...(attachments.length ? { attachments: [...attachments] } : {}),
         },
       });
     });
@@ -348,7 +408,7 @@ export function createWorkspace(
         text,
         recipientAgentId: recipient?.id ?? null,
         replyToMessageId: null,
-        attachmentDraftIds: [],
+        attachmentDraftIds: attachments.map((attachment) => attachment.id),
       });
       void track("message_send", { target: "channel", result: "succeeded" });
       await reloadChannel();
@@ -383,7 +443,7 @@ export function createWorkspace(
       if (!next.channels.some((entry) => entry.id === channel.id))
         next.channels.unshift({ ...channel, unreadCount: 0, activeTasks: 0, lastMessage: null });
     });
-    void readChannels().catch(() => undefined);
+    if (!sync?.channels()) void readChannels().catch(() => undefined);
     return channel.id;
   }
 
@@ -402,24 +462,29 @@ export function createWorkspace(
   async function load(): Promise<void> {
     try {
       const [agents, colors, pins] = await Promise.all([
-        request("GET", TEAM_API_ROUTES.agents.all, decodeAgents),
+        sync?.agents() ?? request("GET", TEAM_API_ROUTES.agents.all, decodeAgents),
         has(AGENT_COLORS_CAPABILITY)
           ? request("POST", AGENT_COLORS_ROUTES.read, decodeAgentColorsSnapshot, {}).then((value) => value.agents)
           : Promise.resolve([]),
         has(SIDEBAR_PINS_CAPABILITY)
-          ? runTeamEffect(readSidebarPins(request)).then((value) => value.items)
+          ? (sync?.sidebarPins()?.items ?? runTeamEffect(readSidebarPins(request)).then((value) => value.items))
           : Promise.resolve([]),
         readReads(),
         readLayout().catch(() => undefined),
         readChannels().catch(() => undefined),
         readMemberId().catch(() => undefined),
       ]);
+      sync?.noteOrder(
+        "agents",
+        agents.map((agent) => agent.id),
+      );
       setState((draft) => {
         draft.agents = agents;
         draft.colors = Object.fromEntries(colors.map((entry) => [entry.agentId, entry.color]));
         draft.pins = pins.map((pin) => ({ kind: pin.kind, id: pin.id }));
         draft.status = "ready";
       });
+      pictures.load(agents);
     } catch (error) {
       setState((draft) => {
         draft.status = "failed";
@@ -432,7 +497,7 @@ export function createWorkspace(
     setState((draft) => {
       const chat = draft.chat;
       if (!chat) return;
-      chat.messages = snapshot.messages;
+      chat.messages = snapshot.messages.map(withoutHostPreview);
       chat.threadId = snapshot.threadId;
       chat.revision = snapshot.revision;
       chat.activeTurnId = snapshot.activeTurnId;
@@ -441,6 +506,8 @@ export function createWorkspace(
   }
 
   async function readMainChat(agentId: string): Promise<ConversationSnapshot> {
+    const synced = await sync?.conversationPage(agentId);
+    if (synced) return synced;
     if (!has("conversation-pagination")) {
       const value = await raw("GET", TEAM_API_ROUTES.agent.conversation(agentId));
       if (!isConversationWithReadState(value)) throw new Error(currentText().t("extension.connection.requestFailed"));
@@ -500,6 +567,7 @@ export function createWorkspace(
 
   function openChat(agentId: string, taskId: string | null): void {
     chatGeneration += 1;
+    sync?.focus(taskId === null ? agentId : null);
     setState((draft) => {
       draft.chat = {
         agentId,
@@ -521,6 +589,7 @@ export function createWorkspace(
 
   function newThread(agentId: string): void {
     chatGeneration += 1;
+    sync?.focus(null);
     setState((draft) => {
       draft.chat = {
         agentId,
@@ -540,18 +609,20 @@ export function createWorkspace(
 
   function closeChat(): void {
     chatGeneration += 1;
+    sync?.focus(null);
     setState((draft) => {
       draft.chat = null;
     });
   }
 
-  async function send(text: string): Promise<void> {
+  async function send(text: string, attachments: readonly AttachmentSummary[] = []): Promise<void> {
     const chat = state.chat;
     if (!chat || chat.sending) return;
     const generation = chatGeneration;
     const clientMessageId = crypto.randomUUID();
     const { agentId, taskId, draftThread } = chat;
     const target = draftThread ? "new_thread" : taskId !== null ? "thread" : "chat";
+    const attachmentDraftIds = attachments.map((attachment) => attachment.id);
     setState((draft) => {
       if (!draft.chat) return;
       draft.chat.sending = true;
@@ -563,11 +634,14 @@ export function createWorkspace(
         text,
         createdAt: new Date().toISOString(),
         status: "completed",
+        ...(attachments.length ? { attachments: [...attachments] } : {}),
       });
     });
     try {
       if (draftThread) {
-        const task = await runTeamEffect(startAgentTask(request, { agentId, text, clientMessageId }));
+        const task = await runTeamEffect(
+          startAgentTask(request, { agentId, text, attachmentDraftIds, clientMessageId }),
+        );
         if (generation !== chatGeneration) return;
         setState((draft) => {
           if (!draft.chat) return;
@@ -577,11 +651,13 @@ export function createWorkspace(
         });
         flush();
       } else if (taskId !== null) {
-        await runTeamEffect(sendAgentTaskMessage(request, { agentId, taskId, text, clientMessageId }));
+        await runTeamEffect(
+          sendAgentTaskMessage(request, { agentId, taskId, text, attachmentDraftIds, clientMessageId }),
+        );
       } else {
         const receipt = await raw("POST", TEAM_API_ROUTES.agent.messages(agentId), {
           text,
-          attachmentDraftIds: [],
+          attachmentDraftIds,
           replyToMessageId: null,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           clientMessageId,
@@ -605,6 +681,27 @@ export function createWorkspace(
           if (draft.chat) draft.chat.sending = false;
         });
     }
+  }
+
+  async function uploadImage(file: File): Promise<AttachmentSummary> {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const upload = {
+      name: file.name,
+      mimeType: file.type,
+      base64: bytesToBase64(bytes),
+      maxBytes: MOBILE_ATTACHMENT_BYTES,
+    };
+    return runTeamEffect(uploadAttachmentDraft(request, upload)).catch((error: unknown) => {
+      throw error instanceof TeamRequestError ? error.cause : error;
+    });
+  }
+
+  function discardImage(attachmentId: string): void {
+    void runTeamEffect(discardAttachmentDraft(request, attachmentId)).catch(() => undefined);
+  }
+
+  function chatTakesImages(chat: OpenChat): boolean {
+    return (chat.taskId === null && !chat.draftThread) || has(AGENT_THREAD_FILES_CAPABILITY);
   }
 
   async function agentCatalog(): Promise<{ models: ClientAgentModelOption[]; status: AgentStatus } | null> {
@@ -653,6 +750,7 @@ export function createWorkspace(
     setState((draft) => {
       if (!draft.agents.some((entry) => entry.id === agent.id)) draft.agents.push(agent);
     });
+    pictures.load([agent]);
     const color = draft.avatarColor;
     if (color && has(AGENT_COLORS_CAPABILITY))
       await runTeamEffect(setAgentColor(request, { agentId: agent.id, color })).then(
@@ -672,6 +770,7 @@ export function createWorkspace(
     delta: string;
     createdAt: string;
     revision: number;
+    itemType?: string;
   }): boolean {
     let stale = false;
     setState((draft) => {
@@ -686,6 +785,7 @@ export function createWorkspace(
       if (message) {
         message.text += event.delta;
         message.status = "streaming";
+        if (event.itemType !== undefined && message.itemType === undefined) message.itemType = event.itemType;
       } else
         chat.messages.push({
           id: event.messageId,
@@ -695,6 +795,7 @@ export function createWorkspace(
           text: event.delta,
           createdAt: event.createdAt,
           status: "streaming",
+          ...(event.itemType === undefined ? {} : { itemType: event.itemType }),
         });
       chat.revision = event.revision;
       chat.activeTurnId = event.turnId;
@@ -717,6 +818,22 @@ export function createWorkspace(
   }
 
   function handleEvent(event: RemoteTeamEvent): void {
+    if (sync && !sync.hostEvent(event)) return;
+    applyEvent(event);
+  }
+
+  function connection(update: RemoteTeamConnectionUpdate): void {
+    if (!sync) return;
+    if (update.state !== "online") {
+      syncPaused = true;
+      sync.pause();
+    } else if (syncPaused || update.resync) {
+      syncPaused = false;
+      sync.resubscribe();
+    }
+  }
+
+  function applyEvent(event: RemoteTeamEvent): void {
     const chat = state.chat;
     const mainChatOf = (agentId: string) =>
       chat !== null && chat.taskId === null && !chat.draftThread && chat.agentId === agentId;
@@ -725,6 +842,7 @@ export function createWorkspace(
         setState((draft) => {
           draft.agents = event.agents;
         });
+        pictures.load(event.agents);
         return;
       case "agent-colors-changed":
         setState((draft) => {
@@ -807,6 +925,7 @@ export function createWorkspace(
     agentCatalog,
     createAgent,
     createFolder,
+    request,
     settings: createAgentSettingsApi(request, capabilities),
     foldersAvailable: () => has(SIDEBAR_LAYOUT_CAPABILITY),
     channelsAvailable: () => channelsApi !== null,
@@ -824,16 +943,25 @@ export function createWorkspace(
         if (draft.chat) draft.chat.error = null;
       }),
     handleEvent,
+    connection,
+    receiveSync: (message: SyncServerMessage) => sync?.receive(message),
+    syncedAgents: () => sync?.agents() ?? null,
+    syncAvailable: () => sync !== null,
     reloadChat,
     answerPrompt,
     threadsAvailable: () => has(AGENT_TASKS_CAPABILITY),
     transcribe: has(VOICE_TRANSCRIPTION_CAPABILITY) ? transcribe : null,
+    uploadImage,
+    discardImage,
+    chatTakesImages,
     media,
     dispose: () => {
       media.dispose();
+      pictures.dispose();
       if (readsTimer) clearTimeout(readsTimer);
       if (channelTimer) clearTimeout(channelTimer);
       chatGeneration += 1;
+      sync?.dispose();
     },
   };
 }

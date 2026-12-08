@@ -32,6 +32,12 @@ export const messages = defineMessages("composer", {
   "composer.imageInput.label": "Turn on images for {model}",
   "composer.imageInput.pending": "Turning on…",
   "composer.imageInput.action": "Turn on images",
+  "composer.imageModel.body":
+    "{model} gets only text, so it does not see the images that you attach. {target} can read images.",
+  "composer.imageModel.bodyNoTarget":
+    "{model} gets only text, so it does not see the images that you attach. Select a model that can read images.",
+  "composer.imageModel.pending": "Switching…",
+  "composer.imageModel.action": "Use {target}",
   "composer.usageLimit.credits": "You used all of your {provider} plan limit. Your agents now use your credits.",
   "composer.usageLimit.creditsResets":
     "You used all of your {provider} plan limit. Your agents use your credits until it resets {reset}.",
@@ -107,13 +113,16 @@ export const messages = defineMessages("composer", {
   "composer.voice.recording": "Voice recording",
   "composer.voice.limitSoon": "Recording stops in {seconds} seconds.",
   "composer.voice.limitReached": "Recording stopped at the 10-minute limit. What you said is in the message.",
+  "composer.voice.microphoneStopped": "The microphone stopped. What you said until then is in the message.",
   "composer.voice.languageNotice":
-    "Dictation knows 25 European languages, such as English. Other languages need a larger model ({size}), and the text shows after you stop.",
+    "Dictation finds the language itself, in 25 European languages such as English. For another language, or when your words come out in the wrong language, use a larger model ({size}). The text then shows after you stop.",
   "composer.voice.languageNotice.action": "I speak another language",
   "composer.send.saveQueued": "Save queued message",
   "composer.send.voice": "Send voice message",
   "composer.send.message": "Send message",
   "composer.send.answer": "Send answer",
+  "composer.send.nextQuestion": "Next question",
+  "composer.send.answers": "Send answers",
   "composer.send.stop": "Stop agent",
   "composer.send.hint.enter": "Send (Enter). Shift+Enter adds a new line.",
   "composer.send.hint.modEnterMac": "Send (⌘Enter). Enter adds a new line.",
@@ -139,6 +148,14 @@ export const messages = defineMessages("composer", {
   "composer.voice.prepareFailed": "Could not prepare the voice model. Try again.",
   "composer.voice.noSpeechRecorded": "No speech was recorded.",
   "composer.voice.noSpeechDetected": "No speech was detected.",
+  "composer.voice.silentMicrophone": "The microphone “{microphone}” sent no sound.",
+  "composer.voice.silentMicrophoneUnnamed": "The microphone sent no sound.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Open System Settings → Sound, and select your microphone under Input. Also make sure that the microphone is allowed in System Settings → Privacy & Security → Microphone.",
+  "composer.voice.silentMicrophoneHelp.windows":
+    "Open Settings → System → Sound, and select your microphone under Input.",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Open the sound settings of your computer, and select your microphone as the input device.",
   "composer.voice.readFailed": "Could not read the reply aloud.",
   "composer.voice.languageUnsupported": "Could not read the reply aloud. This language is not available yet.",
   "composer.error.saveEditTryAgain": "Could not save this edit on this computer. Try again.",
@@ -150,9 +167,16 @@ export const messages = defineMessages("composer", {
   "composer.fastMode.confirmDescription":
     "Claude answers faster, but each token costs more. With a Claude subscription, fast mode always uses usage credits, also when your plan has usage left.",
   "composer.fastMode.confirm": "Turn on",
+  "composer.unsavedKey.title": "Save the key first?",
+  "composer.unsavedKey.description":
+    "You typed a key in the form, but you did not save it. If you send your message now, the form closes and the key is lost.",
+  "composer.unsavedKey.save": "Save key and send",
+  "composer.unsavedKey.send": "Send without key",
   "composer.context.label": "Context {percent} full",
   "composer.context.labelEstimated": "Context about {percent} full",
   "composer.context.labelCompacting": "Compacting context",
+  "composer.context.labelUnknown": "Context size not known yet",
+  "composer.context.unknown": "The context size shows after the next reply.",
   "composer.context.title": "Context",
   "composer.context.percent": "{percent} full",
   "composer.context.tokens": "{used} of {total} tokens",

@@ -205,6 +205,10 @@
   font-size: var(--openbot-text-sm);
 }
 
+.whatsapp-agent-picker-menu {
+  z-index: calc(var(--openbot-layer-dialog-host) + 3);
+}
+
 .whatsapp-pairing-code {
   display: flex;
   gap: var(--openbot-space-3);
@@ -237,6 +241,7 @@
 
 .whatsapp-group-row {
   display: flex;
+  min-width: 0;
   gap: var(--openbot-space-2);
   align-items: center;
   justify-content: space-between;

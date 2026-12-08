@@ -15,9 +15,12 @@ import HardDrive from "lucide-react-native/icons/hard-drive";
 import PackageSearch from "lucide-react-native/icons/package-search";
 import Trash2 from "lucide-react-native/icons/trash";
 import { useEffect, useRef, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { PairField } from "@/features/servers/components/repeatable-fields";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import {
   CUSTOM_PROVIDER_URL_EXAMPLE,
   type CustomProviderDraft,
@@ -41,10 +44,12 @@ import {
   SettingsSection,
 } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
-import { useText } from "@/shared/lib/text";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
+import { currentText, useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 
 const HEADER_NAME_LIMIT = 128;
@@ -54,7 +59,7 @@ const MODEL_ID_PLACEHOLDER = "model-id";
 const HEADER_NAME_PLACEHOLDER = "Header-Name";
 
 export function ServerCustomProviderScreen() {
-  const { t, errorMessage } = useText();
+  const { t } = useText();
   const { serverId, customProviderId, preset } = useLocalSearchParams<{
     serverId: string;
     customProviderId?: string;
@@ -63,18 +68,27 @@ export function ServerCustomProviderScreen() {
   const { available, admin } = useProviderAdmin(serverId);
   const custom = useServerCustomProviders(serverId, admin);
   const saved = customProviderId ? custom.list.data?.find((provider) => provider.id === customProviderId) : undefined;
-  if (!available || !admin || (customProviderId && !saved))
+  if (!available)
+    return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageProviders(serverId)} />;
+  if (!admin || (customProviderId && !saved))
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!available || !admin
-            ? t("mobile.server.providers.unavailable")
-            : custom.list.isError
-              ? errorMessage(custom.list.error, t("mobile.server.customProviders.loadFailed"))
+        {admin && custom.list.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.customProviders.loadFailed")}
+            error={custom.list.error}
+            retrying={custom.list.isFetching}
+            onRetry={() => void custom.list.refetch()}
+          />
+        ) : (
+          <SettingsNote>
+            {!admin
+              ? t("mobile.server.providers.unavailable")
               : custom.list.isPending
                 ? t("mobile.server.customProviders.loading")
                 : t("mobile.server.customProviders.gone")}
-        </SettingsNote>
+          </SettingsNote>
+        )}
       </SettingsContent>
     );
   if (saved && admin.updateCustom && saved.headerNames !== undefined)
@@ -160,7 +174,7 @@ function CustomProviderPresets({
             supportingText={t(row.description)}
             leading={
               <View className="py-1.5 pr-1">
-                <row.icon size={22} color={muted} strokeWidth={1.5} />
+                <row.icon size={22} color={muted} />
               </View>
             }
             onPress={() =>
@@ -186,7 +200,7 @@ function CustomProviderPresets({
             supportingText={t("mobile.server.acpRegistry.rowDescription")}
             leading={
               <View className="py-1.5 pr-1">
-                <PackageSearch size={22} color={muted} strokeWidth={1.5} />
+                <PackageSearch size={22} color={muted} />
               </View>
             }
             onPress={() => router.push({ pathname: "/server-settings/acp-registry", params: { serverId } })}
@@ -198,7 +212,7 @@ function CustomProviderPresets({
           supportingText={t("mobile.server.customProviders.preset.acpDescription")}
           leading={
             <View className="py-1.5 pr-1">
-              <Bot size={22} color={muted} strokeWidth={1.5} />
+              <Bot size={22} color={muted} />
             </View>
           }
           trailing={
@@ -218,6 +232,16 @@ function CustomProviderPresets({
         </SettingsRow>
       </SettingsSection>
     </SettingsContent>
+  );
+}
+
+function showRemoveFailed(cause: unknown) {
+  const text = currentText();
+  showFailureAlert(
+    cause,
+    "provider",
+    text.t("mobile.server.customProviders.removeFailedTitle"),
+    text.errorMessage(cause, text.t("mobile.server.customProviders.removeFailed")),
   );
 }
 
@@ -247,10 +271,7 @@ function useLeavingAction(onFailure: (cause: unknown) => void, leave: () => void
           after.current = next;
           setLeaving(true);
         })
-        .catch((cause: unknown) => {
-          void haptics.notification("error");
-          onFailure(cause);
-        })
+        .catch(onFailure)
         .finally(() => {
           locked.current = false;
           setPending(false);
@@ -285,22 +306,23 @@ function CustomProviderForm({
     opened.saved ? savedCustomProviderDraft(opened.saved) : presetCustomProviderDraft(opened.preset),
   );
   const initial = useRef(draft);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; cause: unknown } | null>(null);
   const removing = useRef(false);
   const action = useLeavingAction(
-    (cause) =>
-      setError(
-        errorMessage(
+    (cause) => {
+      if (removing.current) {
+        showRemoveFailed(cause);
+        return;
+      }
+      void haptics.notification("error");
+      setError({
+        text: errorMessage(
           cause,
-          t(
-            removing.current
-              ? "mobile.server.customProviders.removeFailed"
-              : saved
-                ? "mobile.server.customProviders.updateFailed"
-                : "mobile.server.customProviders.saveFailed",
-          ),
+          t(saved ? "mobile.server.customProviders.updateFailed" : "mobile.server.customProviders.saveFailed"),
         ),
-      ),
+        cause,
+      });
+    },
     saved ? undefined : () => router.dismissTo({ pathname: "/server-settings/providers", params: { serverId } }),
   );
   const errors = customProviderErrors(draft, taken, t, saved);
@@ -308,7 +330,7 @@ function CustomProviderForm({
   const dirty = customProviderDraftChanged(draft, initial.current);
   const locked = action.pending;
 
-  useDiscardGuard((dirty || action.pending) && !action.leaving, { busy: () => action.pending, warn: true });
+  useDiscardGuard((dirty || action.pending) && !action.leaving, { busy: () => action.pending });
 
   function edit(change: Partial<CustomProviderDraft>) {
     setDraft((current) => {
@@ -337,11 +359,6 @@ function CustomProviderForm({
           })
         }
       />
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
       <View className="gap-5">
         <SheetFormField
           label={t("mobile.server.customProviders.name")}
@@ -436,6 +453,7 @@ function CustomProviderForm({
         disabled={locked}
         onChange={(headers) => edit({ headers })}
       />
+      <SaveError error={error?.text ?? null} cause={error?.cause} className="px-4" />
       {saved ? (
         <RemoveCustomProviderRow
           name={saved.name}
@@ -463,11 +481,8 @@ function SavedCustomProvider({
   admin: ProviderAdmin;
   onList: (providers: CustomProviderSummary[]) => Promise<void>;
 }) {
-  const { t, errorMessage } = useText();
-  const [error, setError] = useState<string | null>(null);
-  const action = useLeavingAction((cause) =>
-    setError(errorMessage(cause, t("mobile.server.customProviders.removeFailed"))),
-  );
+  const { t } = useText();
+  const action = useLeavingAction(showRemoveFailed);
   const value = (text: string) => (
     <Typography.Paragraph numberOfLines={1} className="shrink text-grouped-secondary">
       {text}
@@ -476,11 +491,6 @@ function SavedCustomProvider({
   return (
     <SettingsContent>
       <Stack.Screen options={{ title: provider.name }} />
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
       <SettingsSection footer={t("mobile.server.customProviders.editHint")}>
         <SettingsRow disclosure={false} trailing={value(provider.id)}>
           <Typography.Paragraph>{t("mobile.server.customProviders.id")}</Typography.Paragraph>
@@ -518,7 +528,6 @@ function SavedCustomProvider({
         disabled={action.pending}
         onRemove={() =>
           action.run(async () => {
-            setError(null);
             const result = await admin.deleteCustom(provider.id);
             return () => void onList(result.providers);
           })
@@ -545,7 +554,7 @@ function RemoveCustomProviderRow({
         disabled={disabled}
         leading={<RowIcon icon={Trash2} tone="danger" />}
         onPress={() =>
-          Alert.alert(
+          showConfirmSheet(
             t("mobile.server.customProviders.removeTitle", { name }),
             t("mobile.server.customProviders.removeBody"),
             [

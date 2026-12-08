@@ -1,7 +1,7 @@
 import type { BrowserViewContextMenu, BrowserViewInput } from "@openbot/contracts/team-protocol/browser-view-v1";
 import * as Clipboard from "expo-clipboard";
 import { GlassView } from "expo-glass-effect";
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { router, Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
@@ -27,6 +27,7 @@ import Animated, { type CSSTransitionProperties, cubicBezier, FadeIn, FadeOut } 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useUniwind } from "uniwind";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { ChatGlassButton, ChatGlassIconButton } from "@/features/chat/components/chat-glass-icon-button";
 import {
   useAgentBrowserTab,
@@ -35,7 +36,10 @@ import {
   useBrowserRequests,
   useBrowserTabsLoaded,
 } from "@/features/workspace/components/use-live-workspace";
-import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
+import {
+  useMobileWorkspaceActions,
+  useMobileWorkspaceSelector,
+} from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileAgent, MobileBrowserViewSupport } from "@/features/workspace/model/workspace-types";
 import { type MenuAction, type MenuComponentRef, MenuView } from "@/shared/components/menu-view";
 import { toolbarMenuItems } from "@/shared/components/toolbar-menu-items";
@@ -49,12 +53,23 @@ import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import { useCloseScreen } from "@/shared/lib/use-close-screen";
 import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
 import { BrowserHttpSignInCard } from "../components/browser-http-sign-in-card";
+import { BrowserKeyTarget, type BrowserKeyTargetHandle } from "../components/browser-key-target";
 import { BrowserLiveStage, type BrowserLiveStageHandle } from "../components/browser-live-stage";
 import { useBrowserFeature } from "../components/use-browser-feature";
 import { useBrowserLiveView } from "../components/use-browser-live-view";
 import { useBrowserLocationRequest } from "../components/use-browser-location-request";
+import { useBrowserPopupFailure } from "../components/use-browser-popup-failure";
 import { useUnseenBrowserTabs } from "../components/use-unseen-browser-tabs";
-import { namedKeyInputs, pasteInput, selectAllInputs, textChangeInputs, typedTextInputs } from "../model/browser-keys";
+import {
+  type HardwareKey,
+  hardwareClipboardAction,
+  hardwareKeyInputs,
+  namedKeyInputs,
+  pasteInput,
+  selectAllInputs,
+  textChangeInputs,
+  typedTextInputs,
+} from "../model/browser-keys";
 import { useProvideBrowserSheetControls } from "../model/browser-sheet-bridge";
 import { urlHost } from "../model/browser-tabs";
 import type { LiveViewMode } from "../model/live-view-gestures";
@@ -72,6 +87,21 @@ const FADE: CSSTransitionProperties = {
   transitionDuration: 200,
   transitionTimingFunction: cubicBezier(0.23, 1, 0.32, 1),
 };
+
+const BROWSER_SUPPORT_FIELDS: { [Field in keyof MobileBrowserViewSupport]: Field } = {
+  view: "view",
+  clipboard: "clipboard",
+  contextMenu: "contextMenu",
+  viewport: "viewport",
+  navigation: "navigation",
+  permissions: "permissions",
+  httpSignIn: "httpSignIn",
+};
+
+function sameBrowserSupport(previous: MobileBrowserViewSupport, next: MobileBrowserViewSupport): boolean {
+  return Object.values(BROWSER_SUPPORT_FIELDS).every((field) => previous[field] === next[field]);
+}
+
 const NO_SUPPORT: MobileBrowserViewSupport = {
   view: false,
   clipboard: false,
@@ -91,7 +121,7 @@ export function BrowserScreen() {
     tabId?: string;
     agentIds?: string;
   }>();
-  const { agents } = useMobileWorkspace();
+  const agents = useMobileWorkspaceSelector((workspace) => workspace.agents);
   const [selectedId, setSelectedId] = useState(agentId);
   const onServer = (id: string) =>
     agents.find((candidate) => candidate.id === id && (!serverId || candidate.serverId === serverId));
@@ -145,19 +175,18 @@ function BrowserView({
   const { theme } = useUniwind();
   const appearance = theme === "dark" ? "dark" : "light";
   const iconColor = String(foreground);
-  const {
-    servers,
-    browserViewSupport,
-    respondToBrowserTakeover,
-    controlBrowserTab,
-    answerBrowserHttpSignIn,
-    conversationStore,
-  } = useMobileWorkspace();
-  const server = servers.find((candidate) => candidate.id === agent.serverId);
-  const online = server?.state === "online";
-  const support = online ? browserViewSupport(agent.serverId) : NO_SUPPORT;
+  const { respondToBrowserTakeover, controlBrowserTab, answerBrowserHttpSignIn } = useMobileWorkspaceActions();
+  const online = useMobileWorkspaceSelector(
+    (workspace) => workspace.servers.find((candidate) => candidate.id === agent.serverId)?.state === "online",
+  );
+  const support = useMobileWorkspaceSelector(
+    (workspace) => (online ? workspace.browserViewSupport(agent.serverId) : NO_SUPPORT),
+    sameBrowserSupport,
+  );
   const allowed = useBrowserFeature();
-  const threadId = conversationStore.get(agent.id)?.threadId ?? null;
+  const threadId = useMobileWorkspaceSelector(
+    (workspace) => workspace.conversationStore.get(agent.id)?.threadId ?? null,
+  );
   const tabs = useAgentBrowserTabs(agent.serverId, agent.id, threadId);
   const tab = useAgentBrowserTab(agent.serverId, agent.id, preferredTabId, threadId);
   const livePrompt = useBrowserHttpSignIn(agent.serverId, tab?.id ?? null);
@@ -177,6 +206,8 @@ function BrowserView({
   const [mode, setMode] = useState<LiveViewMode>(rememberedMode);
   const stage = useRef<BrowserLiveStageHandle>(null);
   const keyboardField = useRef<TextInputInstance>(null);
+  const keyTarget = useRef<BrowserKeyTargetHandle>(null);
+  const screenFocused = useIsFocused();
   const typed = useRef("");
   const [keyboardShown, setKeyboardShown] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -221,13 +252,21 @@ function BrowserView({
     for (const input of inputs) live.send(input);
   };
 
+  const captureHardwareKeys = () => {
+    void keyTarget.current?.capture().catch(() => undefined);
+  };
+
+  const sendFromPage = (input: BrowserViewInput) => {
+    if (input.type === "pointer" && input.action === "down" && !keyboardShown) captureHardwareKeys();
+    live.send(input);
+  };
+
   const paste = async () => {
     let text = "";
     try {
       text = await Clipboard.getStringAsync();
-    } catch {
-      void haptics.notification("error");
-      setNotice(t("mobile.browser.notice.pasteFailed"));
+    } catch (error) {
+      showFailureAlert(error, "browser", t("mobile.browser.notice.pasteFailed"));
       return;
     }
     if (!text) {
@@ -242,14 +281,15 @@ function BrowserView({
     void haptics.notification("error");
     setNotice(text);
   };
+  useBrowserPopupFailure(tab, fail);
 
   const copyText = async (text: string) => {
     try {
       await Clipboard.setStringAsync(text);
       void haptics.notification("success");
       setNotice(t("mobile.browser.notice.copied"));
-    } catch {
-      fail(t("mobile.browser.notice.copyFailed"));
+    } catch (error) {
+      showFailureAlert(error, "browser", t("mobile.browser.notice.copyFailed"));
     }
   };
 
@@ -268,8 +308,8 @@ function BrowserView({
       void haptics.notification("success");
       setNotice(t("mobile.browser.notice.copied"));
       return text;
-    } catch {
-      fail(t("mobile.browser.notice.copyFailed"));
+    } catch (error) {
+      showFailureAlert(error, "browser", t("mobile.browser.notice.copyFailed"));
       return null;
     }
   };
@@ -277,16 +317,16 @@ function BrowserView({
   const navigate = (direction: "back" | "forward") => {
     if (!tab) return;
     void haptics.impact("soft");
-    void controlBrowserTab(agent.serverId, { type: "navigate", tabId: tab.id, direction }).catch(() =>
-      fail(t("mobile.browser.notice.navigateFailed")),
+    void controlBrowserTab(agent.serverId, { type: "navigate", tabId: tab.id, direction }).catch((error: unknown) =>
+      showFailureAlert(error, "browser", t("mobile.browser.notice.navigateFailed")),
     );
   };
 
   const reload = () => {
     if (!tab) return;
     void haptics.impact("soft");
-    void controlBrowserTab(agent.serverId, { type: "reload", tabId: tab.id }).catch(() =>
-      fail(t("mobile.browser.notice.navigateFailed")),
+    void controlBrowserTab(agent.serverId, { type: "reload", tabId: tab.id }).catch((error: unknown) =>
+      showFailureAlert(error, "browser", t("mobile.browser.notice.navigateFailed")),
     );
   };
 
@@ -296,8 +336,8 @@ function BrowserView({
       return;
     }
     void haptics.impact("soft");
-    void controlBrowserTab(agent.serverId, { type: "load", tabId: tab.id, url }).catch(() =>
-      fail(t("mobile.browser.notice.navigateFailed")),
+    void controlBrowserTab(agent.serverId, { type: "load", tabId: tab.id, url }).catch((error: unknown) =>
+      showFailureAlert(error, "browser", t("mobile.browser.notice.navigateFailed")),
     );
   };
 
@@ -313,7 +353,9 @@ function BrowserView({
       });
       if (opened) onChooseTab(opened.id);
     } catch (error) {
-      fail(errorMessage(error, t("mobile.browser.notice.openTabFailed")));
+      const title = t("mobile.browser.notice.openTabFailed");
+      const reason = errorMessage(error, title);
+      showFailureAlert(error, "browser", title, reason === title ? undefined : reason);
     } finally {
       setOpeningTab(false);
     }
@@ -325,8 +367,8 @@ function BrowserView({
     try {
       await controlBrowserTab(agent.serverId, { type: "close", tabId: closedId });
       if (closedId === tab?.id) onChooseTab(next?.id);
-    } catch {
-      fail(t("mobile.browser.notice.closeTabFailed"));
+    } catch (error) {
+      showFailureAlert(error, "browser", t("mobile.browser.notice.closeTabFailed"));
     }
   };
 
@@ -387,16 +429,25 @@ function BrowserView({
       await respondToBrowserTakeover(agent.serverId, { requestId: takeover.requestId, decision: "complete" });
       void haptics.notification("success");
       closeBrowser();
-    } catch {
-      void haptics.notification("error");
-      setNotice(t("mobile.browser.notice.handBackFailed"));
+    } catch (error) {
+      showFailureAlert(error, "browser", t("mobile.browser.notice.handBackFailed"));
     }
   };
 
   const toggleKeyboard = () => {
     void haptics.impact("soft");
-    if (keyboardShown) keyboardField.current?.blur();
-    else keyboardField.current?.focus();
+    if (keyboardShown) {
+      keyboardField.current?.blur();
+      captureHardwareKeys();
+    } else keyboardField.current?.focus();
+  };
+
+  const typeHardwareKey = (key: HardwareKey) => {
+    if (!ready) return;
+    const clipboard = hardwareClipboardAction(key);
+    if (clipboard === "paste") void paste();
+    else if (clipboard === "copy" && support.clipboard) void copy();
+    else sendKeys(hardwareKeyInputs(key));
   };
 
   const options: MenuAction[] = [
@@ -410,7 +461,7 @@ function BrowserView({
     ...(tab
       ? [{ id: "reload", title: t("mobile.browser.reload"), image: "arrow.clockwise" } satisfies MenuAction]
       : []),
-    ...(takeover
+    ...(takeover && takeover.reason !== "sign-in-blocked"
       ? [
           {
             id: "hand-back",
@@ -517,7 +568,7 @@ function BrowserView({
             <Typography.Paragraph className="min-w-0 shrink" weight="semibold" numberOfLines={1}>
               {agent.name}
             </Typography.Paragraph>
-            <ChevronsUpDown color={iconColor} size={16} strokeWidth={2} />
+            <ChevronsUpDown color={iconColor} size={16} />
           </View>
         </GlassCapsule>
       </MenuView>
@@ -554,7 +605,7 @@ function BrowserView({
             cursor={live.cursor}
             mode={mode}
             drawnSequence={live.drawnSequence}
-            send={ready ? live.send : ignoreInput}
+            send={ready ? sendFromPage : ignoreInput}
             accessibilityLabel={t("mobile.browser.liveView", { title: tab?.title || agent.name })}
           />
           {pageMenu ? (
@@ -652,7 +703,7 @@ function BrowserView({
                 hidden={!showControls}
                 onPress={() => navigate("back")}
               >
-                <ChevronLeft color={iconColor} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+                <ChevronLeft color={iconColor} size={24} style={MIRROR_IN_RTL} />
               </ChatGlassIconButton>
               <ChatGlassIconButton
                 accessibilityLabel={t("mobile.browser.nextPage")}
@@ -662,7 +713,7 @@ function BrowserView({
                 hidden={!showControls}
                 onPress={() => navigate("forward")}
               >
-                <ChevronRight color={iconColor} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+                <ChevronRight color={iconColor} size={24} style={MIRROR_IN_RTL} />
               </ChatGlassIconButton>
               <HideableMenu hidden={!showControls}>
                 <MenuView
@@ -681,7 +732,7 @@ function BrowserView({
                       accessibilityLabel={t("mobile.browser.clipboard")}
                       className="flex-1 items-center justify-center"
                     >
-                      <ClipboardList color={iconColor} size={22} strokeWidth={2} />
+                      <ClipboardList color={iconColor} size={22} />
                     </View>
                   </GlassCircle>
                 </MenuView>
@@ -696,7 +747,7 @@ function BrowserView({
                 hidden={!showControls}
                 onPress={toggleKeyboard}
               >
-                <Keyboard color={iconColor} size={22} strokeWidth={2} />
+                <Keyboard color={iconColor} size={22} />
               </ChatGlassIconButton>
               <View>
                 <ChatGlassIconButton
@@ -740,7 +791,7 @@ function BrowserView({
                 }}
               >
                 <View className="flex-row items-center gap-2">
-                  <Plus color={iconColor} size={20} strokeWidth={2} />
+                  <Plus color={iconColor} size={20} />
                   <Typography.Paragraph weight="semibold">{t("mobile.browser.tabs.new")}</Typography.Paragraph>
                 </View>
               </ChatGlassButton>
@@ -782,7 +833,7 @@ function BrowserView({
             liquidGlassAvailable={liquidGlass}
             onPress={goBack}
           >
-            <ArrowLeft color={iconColor} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+            <ArrowLeft color={iconColor} size={24} style={MIRROR_IN_RTL} />
           </ChatGlassIconButton>
           {titleView}
           <View className="flex-1" />
@@ -792,7 +843,7 @@ function BrowserView({
             liquidGlassAvailable={liquidGlass}
             onPress={openHelp}
           >
-            <CircleQuestionMark color={iconColor} size={24} strokeWidth={2} />
+            <CircleQuestionMark color={iconColor} size={24} />
           </ChatGlassIconButton>
           <MenuView
             actions={options}
@@ -806,13 +857,14 @@ function BrowserView({
                 accessibilityLabel={t("mobile.browser.options")}
                 className="flex-1 items-center justify-center"
               >
-                <Ellipsis color={iconColor} size={24} strokeWidth={2} />
+                <Ellipsis color={iconColor} size={24} />
               </View>
             </GlassCircle>
           </MenuView>
         </View>
       )}
 
+      <BrowserKeyTarget ref={keyTarget} enabled={canUseTab && screenFocused} onKey={typeHardwareKey} />
       <TextInput
         ref={keyboardField}
         accessibilityLabel={t("mobile.browser.keyboard.field")}

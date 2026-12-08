@@ -5,6 +5,7 @@ import type { Message, PluralMessage } from "@openbot/i18n";
 import { TRANSLATED_LOCALES } from "@openbot/i18n";
 import { matchingSourceKeys } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
+import { HANT_LOCALE, HANT_SOURCE_LOCALE, staleHantFiles, writeHantCatalog } from "./i18n-hant";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const MESSAGES = resolve(ROOT, "packages/i18n/src/messages");
@@ -22,6 +23,7 @@ const CODE_ROOTS = [
 const CODE_EXTENSIONS = /\.(?:ts|tsx)$/;
 const SKIPPED_DIRECTORIES = new Set(["node_modules", "dist", "build", "out", ".expo"]);
 const RELEASED_SOURCE_KEYS = new Set([
+  "error.update.downloadStalled",
   "error.agent.noStartingModel",
   "error.agent.queueEditRejected",
   "error.agent.claudeSandboxUnavailable",
@@ -41,13 +43,18 @@ const RELEASED_SOURCE_KEYS = new Set([
   "error.backend.channelRequestMemberRequired",
   "error.backend.recipientHidden",
   "error.provider.customEndpointKeyRefused",
+  "error.provider.noAnswerAfterSteps",
   "error.connector.protonPassPlan",
+  "error.remote.fileSetTooLarge",
+  "error.connector.onePasswordRateLimited",
 ]);
 
 const logger = createOpenBotLogger("i18n-check");
 const failures: string[] = [];
 const OBJECT_START = "export const messages = {";
 const LEADING_KEY = /^(?:\s|\/\/[^\n]*)*"([^"\\]+)"\s*:/;
+const KEY_TEXT = /^[\w.-]+$/;
+const KEY_LITERAL = /(["'`])([\w.-]+)(?=\1)/g;
 
 function files(directory: string, match: RegExp): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -194,6 +201,14 @@ const untranslated: Record<string, string[]> = {};
 const outOfOrder: string[] = [];
 const fix = process.argv.includes("--fix");
 
+if (fix) {
+  writeHantCatalog();
+} else {
+  for (const path of staleHantFiles()) {
+    failures.push(`${path} is not made from ${HANT_SOURCE_LOCALE}. Run \`bun run i18n:check --fix\`.`);
+  }
+}
+
 for (const locale of TRANSLATED_LOCALES.filter((locale) => locale !== "en")) {
   const paths = modulePaths(locale);
   coverage[locale] = {};
@@ -267,6 +282,7 @@ for (const key of [...owner.keys()].sort()) {
   const locales: string[] = [];
   for (const [locale, keys] of missing) {
     if (!keys.has(key)) continue;
+    if (locale === HANT_LOCALE && listed.get(key)?.includes(HANT_SOURCE_LOCALE)) continue;
     if (listed.get(key)?.includes(locale) || locale === accept) locales.push(locale);
     else failures.push(`${locale}/${owner.get(key)}.ts: ${key} is not translated. Translate it; see docs/i18n.md.`);
   }
@@ -301,13 +317,19 @@ for (const [name, messages] of english) {
   }
 }
 
-const code = CODE_ROOTS.flatMap((root) => files(resolve(ROOT, root), CODE_EXTENSIONS))
+const codeTexts = CODE_ROOTS.flatMap((root) => files(resolve(ROOT, root), CODE_EXTENSIONS))
   .filter((path) => !path.startsWith(MESSAGES))
-  .map((path) => readFileSync(path, "utf8"))
-  .join("\n");
+  .map((path) => readFileSync(path, "utf8"));
+const literals = new Set(codeTexts.flatMap((text) => Array.from(text.matchAll(KEY_LITERAL), (match) => match[2])));
+let joinedCode: string | undefined;
+function usedInCode(key: string): boolean {
+  if (KEY_TEXT.test(key)) return literals.has(key);
+  joinedCode ??= codeTexts.join("\n");
+  return joinedCode.includes(`"${key}"`) || joinedCode.includes(`'${key}'`) || joinedCode.includes(`\`${key}\``);
+}
 for (const [key, name] of owner) {
   if (RELEASED_SOURCE_KEYS.has(key)) continue;
-  if (!code.includes(`"${key}"`) && !code.includes(`'${key}'`) && !code.includes(`\`${key}\``)) {
+  if (!usedInCode(key)) {
     failures.push(`en/${name}.ts: ${key} is not used. Remove it, or name it as a literal where it renders.`);
   }
 }

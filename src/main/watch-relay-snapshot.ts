@@ -18,7 +18,6 @@ import {
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import {
-  WATCH_AGENT_LIMIT,
   WATCH_APPROVAL_LIMIT,
   WATCH_CHANNEL_MEMBERS,
   WATCH_PROTOCOL_VERSION,
@@ -28,8 +27,10 @@ import {
   type WatchQuestion,
   type WatchSnapshot,
   type WatchWait,
+  watchAgentsWithinLimit,
   watchChannelsWithinLimit,
   watchText,
+  watchTimestamp,
 } from "@openbot/contracts/watch-protocol";
 import { type AppFormat, createFormat } from "@openbot/i18n/format";
 import {
@@ -374,16 +375,6 @@ function hostChannel(input: HostWatchSnapshotInput, placed: PlacedChannel): Watc
   };
 }
 
-function withinLimit(agents: readonly WatchAgent[]): WatchAgent[] {
-  const room = Math.max(0, WATCH_AGENT_LIMIT - agents.filter((agent) => agent.state === "waiting").length);
-  let others = 0;
-  return agents.filter((agent) => {
-    if (agent.state === "waiting") return true;
-    others += 1;
-    return others <= room;
-  });
-}
-
 function updatedLabel(value: string | null, format: AppFormat, now: number): string | null {
   if (!value) return null;
   const date = new Date(value);
@@ -427,12 +418,13 @@ export function buildHostWatchSnapshot(input: HostWatchSnapshotInput): WatchSnap
       state,
       detail: watchText(state === "working" ? null : agent.preview, 160),
       updated: updatedLabel(agent.updatedAt, text.format, input.now),
+      ...watchTimestamp(agent.updatedAt),
       turnId,
       reply: watchText(latest, WATCH_REPLY_LIMIT) ?? watchText(agent.preview, WATCH_REPLY_LIMIT),
       wait: waiting?.wait ?? null,
     });
   }
-  const shown = withinLimit(listed).slice(0, WATCH_AGENT_LIMIT);
+  const shown = watchAgentsWithinLimit(listed);
   const waiting = shown.filter((agent) => agent.state === "waiting").length;
   return {
     version: WATCH_PROTOCOL_VERSION,

@@ -1,10 +1,9 @@
 {
-  "version": "0.80.0",
+  "version": "0.86.1",
   "highlights": [
-    "Update your joined servers to this version too. It makes a server with a large chat history fast again after 0.79.0, and the new features below work there only then.",
-    "Use the OpenBot Apple Watch app when OpenBot on iPhone is closed. Your server answers the watch directly, end to end encrypted.",
-    "See the pointer and the selected step of each other person who has the same workflow open.",
-    "Spread agents over all your pooled provider accounts with the new Spread choice in Settings › Providers.",
-    "Type with no lag while an agent writes its reply, and use much less memory in long chats with many images."
+    "Update your joined server to 0.86.1 to connect WhatsApp agents there.",
+    "Connect up to 5 WhatsApp agents with their API keys, each with its own OpenBot agent.",
+    "Linking a WhatsApp number as a device is now the legacy way, and a linked number keeps working.",
+    "An agent can check the status of its teammates again when a queued message is damaged."
   ]
 }

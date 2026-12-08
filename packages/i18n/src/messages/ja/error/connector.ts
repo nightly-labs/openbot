@@ -67,6 +67,8 @@ export const messages = {
     "OpenBot は 1Password に接続できませんでした。インターネット接続を確認してから、もう一度お試しください。",
   "error.connector.onePasswordRateLimited":
     "1Password へのリクエストが多すぎます。数分待ってから、もう一度お試しください。",
+  "error.connector.onePasswordRequestLimit":
+    "サービスアカウントから 1Password へのリクエストが多すぎます。1 時間後にもう一度お試しください。それでも失敗する場合は、1Password アカウントが 1 日の上限に達しています。24 時間後にもう一度お試しください。アカウント内のすべてのサービスアカウントがこの上限に含まれます。",
   "error.connector.onePasswordNoVault":
     "サービスアカウントは保管庫を読み取れません。保管庫へのアクセス権を付与してから、もう一度お試しください。",
   "error.connector.onePasswordReadFailed":
@@ -91,6 +93,8 @@ export const messages = {
     "このサーバーに Bitwarden CLI をインストールできませんでした。ネットワーク接続を確認してから、もう一度接続してください。",
   "error.connector.bitwardenCliCannotStart":
     "このサーバーで Bitwarden CLI が起動しませんでした。もう一度接続してください。それでも起動しない場合は、ヘルプ > 問題を報告 を選んでください。",
+  "error.connector.bitwardenCliOutdated":
+    "このサーバーの Bitwarden CLI が古すぎるため、Bitwarden に拒否されました。このサーバーの OpenBot を更新してから、もう一度接続してください。このサーバーに自分で bw をインストールした場合は、それも更新してください。",
   "error.connector.bitwardenFileUnreadable": "Bitwarden の接続ファイルを読み取れません。",
   "error.connector.passwordManagerUnknown": "OpenBot はこのパスワードマネージャーに対応していません。",
   "error.connector.passwordManagerMethod": "このパスワードマネージャーはこの方法では接続できません。",

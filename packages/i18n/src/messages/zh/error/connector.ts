@@ -57,6 +57,8 @@ export const messages = {
   "error.connector.onePasswordTokenRejected": "1Password 未接受该服务账号令牌。",
   "error.connector.onePasswordUnreachable": "OpenBot 无法连接到 1Password，请检查网络连接后重试。",
   "error.connector.onePasswordRateLimited": "1Password 收到的请求过多，请等待几分钟后重试。",
+  "error.connector.onePasswordRequestLimit":
+    "1Password 收到的服务账号请求过多。请在 1 小时后重试。如果仍然失败，说明你的 1Password 账号已达到每日上限：请在 24 小时后重试。你账号中的所有服务账号都计入此上限。",
   "error.connector.onePasswordNoVault": "该服务账号无法读取任何保险库。请授予其保险库访问权限后重试。",
   "error.connector.onePasswordReadFailed":
     "OpenBot 无法读取你在 1Password 中的登录信息。请断开 1Password，然后重新连接。",
@@ -77,6 +79,8 @@ export const messages = {
   "error.connector.bitwardenCliInstallFailed": "无法在该服务器上安装 Bitwarden CLI。请检查它的网络连接，然后重新连接。",
   "error.connector.bitwardenCliCannotStart":
     "Bitwarden CLI 未能在该服务器上启动。请重新连接。如果仍然无法启动，请选择 帮助 > 反馈问题。",
+  "error.connector.bitwardenCliOutdated":
+    "此服务器上的 Bitwarden CLI 版本过旧，Bitwarden 拒绝了它。请更新此服务器上的 OpenBot，然后重新连接。如果你在此服务器上自行安装了 bw，也请更新它。",
   "error.connector.bitwardenFileUnreadable": "Bitwarden 连接文件无法读取。",
   "error.connector.passwordManagerUnknown": "OpenBot 不支持此密码管理器。",
   "error.connector.passwordManagerMethod": "此密码管理器不能以这种方式连接。",

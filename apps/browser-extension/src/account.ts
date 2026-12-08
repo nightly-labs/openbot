@@ -5,14 +5,41 @@ import { SIGN_IN_FAILURE_CODES, type SignInFailureCode } from "./analytics";
 import { decodeUser, deviceId, type ExtensionSession } from "./extension-storage";
 
 export const ACCOUNT_API_URL = import.meta.env.VITE_OPENBOT_API_URL;
-
 const REQUEST_TIMEOUT_MS = 20_000;
 const DEVICE_NAME = "Chrome extension";
 
+export type ConnectionBlock = "access" | "network";
+
 export class SignInIssue extends Error {
-  constructor(readonly issue: CentralAuthIssue) {
+  constructor(
+    readonly issue: CentralAuthIssue,
+    readonly block: ConnectionBlock | null = null,
+  ) {
     super(issue.message);
   }
+}
+
+export function accountApiHost(): string {
+  return new URL(ACCOUNT_API_URL).host;
+}
+
+function accountApiAccess(): chrome.permissions.Permissions {
+  return { origins: [`${new URL(ACCOUNT_API_URL).origin}/*`] };
+}
+
+export function requestAccountApiAccess(): Promise<boolean> {
+  return chrome.permissions.request(accountApiAccess()).catch(() => false);
+}
+
+async function unreachable(): Promise<SignInIssue> {
+  const hasAccess = await chrome.permissions.contains(accountApiAccess()).catch(() => true);
+  return new SignInIssue(
+    {
+      code: "auth_api_unavailable",
+      message: currentText().t("extension.signIn.unreachable", { host: accountApiHost() }),
+    },
+    hasAccess ? "network" : "access",
+  );
 }
 
 export interface EmailChallenge {
@@ -22,7 +49,7 @@ export interface EmailChallenge {
   developmentCode?: string;
 }
 
-async function accountRequest(
+export async function accountRequest(
   path: string,
   init: { method: "GET" | "POST" | "PUT" | "DELETE"; body?: object; token?: string; idempotencyKey?: string },
 ): Promise<{ response: Response; body: DynamicRecord | null }> {
@@ -36,6 +63,8 @@ async function accountRequest(
     },
     ...(init.body ? { body: JSON.stringify(init.body) } : {}),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  }).catch(async (error: unknown) => {
+    throw error instanceof TypeError ? await unreachable() : error;
   });
   return { response, body: await readBody(response) };
 }
@@ -49,7 +78,7 @@ async function readBody(response: Response): Promise<DynamicRecord | null> {
   }
 }
 
-function issueFrom(response: Response, body: DynamicRecord | null): CentralAuthIssue {
+export function issueFrom(response: Response, body: DynamicRecord | null): CentralAuthIssue {
   const error = isDynamicRecord(body?.error) ? body.error : null;
   const code = error && isString(error.code) ? error.code : "sign_in_failed";
   if (code === "company_sign_in_required")
@@ -151,13 +180,18 @@ const SIGN_IN_MESSAGE = "openbot.extension-sign-in";
 const cancelled = () =>
   new SignInIssue({ code: "sign_in_cancelled", message: currentText().t("extension.signIn.cancelled") });
 
-async function webCode(silent: boolean): Promise<{ code: string; verifier: string }> {
+export async function pkcePair(): Promise<{ verifier: string; challenge: string }> {
   const verifier = randomToken(32);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  return { verifier, challenge: base64Url(new Uint8Array(digest)) };
+}
+
+async function webCode(silent: boolean): Promise<{ code: string; verifier: string }> {
+  const { verifier, challenge } = await pkcePair();
   const state = randomToken(24);
   const start = new URL("/app", WEB_URL);
   start.searchParams.set("extension", chrome.runtime.id);
-  start.searchParams.set("challenge", base64Url(new Uint8Array(digest)));
+  start.searchParams.set("challenge", challenge);
   start.searchParams.set("state", state);
   if (!silent) {
     start.searchParams.set("tab", "1");
@@ -210,7 +244,7 @@ async function tabCode(start: URL, state: string): Promise<string> {
   });
 }
 
-async function exchangeCode({ code, verifier }: { code: string; verifier: string }): Promise<ExtensionSession> {
+export async function exchangeCode({ code, verifier }: { code: string; verifier: string }): Promise<ExtensionSession> {
   const { response, body } = await accountRequest("/v1/mobile-auth/company/exchange", {
     method: "POST",
     body: { code, codeVerifier: verifier, deviceId: await deviceId(), deviceName: DEVICE_NAME, platform: "unknown" },

@@ -12,6 +12,7 @@ HOSTED_FILES=(openbot-hosted-server openbot-hosted-env openbot-hosted-update ope
 REQUESTS=/run/openbot
 STATE=/run/openbot-update.state
 UNIT_DIRECTORY=/etc/systemd/system
+MEMORY_GUARD_CONFIG=/etc/systemd/oomd.conf.d/50-openbot.conf
 REQUEST_UNITS=(openbot-update-request.path openbot-update-request.service)
 UNITS=(openbot.service openbot-update.service openbot-update.timer openbot-update-apply.service "${REQUEST_UNITS[@]}")
 BOAT_USER=user
@@ -208,6 +209,7 @@ check() {
     fi
     systemctl start --no-block openbot.service
   fi
+  install_memory_guard "$INSTALL/app/resources/hosting" || echo "The memory guard is not installed." >&2
   return "$staged"
 }
 
@@ -296,6 +298,25 @@ install_hosting() {
 
 self_hosted() {
   [ -r "$INSTALL/hosted/mode" ] && [ "$(<"$INSTALL/hosted/mode")" = self ]
+}
+
+install_memory_guard() {
+  local source=$1/openbot-oomd.conf restart=0
+  if self_hosted || [ ! -f "$source" ]; then return 0; fi
+  if ! installed_package systemd-oomd; then
+    available_package systemd-oomd || return 0
+    apt_install systemd-oomd || { apt-get -o DPkg::Lock::Timeout=600 update && apt_install systemd-oomd; } || return 1
+    restart=1
+  fi
+  if ! cmp -s "$source" "$MEMORY_GUARD_CONFIG"; then
+    install -D -m 0644 "$source" "$MEMORY_GUARD_CONFIG"
+    restart=1
+  fi
+  systemctl is-active --quiet systemd-oomd.service || restart=1
+  [ "$restart" -eq 1 ] || return 0
+  systemctl reload dbus.service 2>/dev/null || true
+  systemctl enable --quiet systemd-oomd.service
+  systemctl restart systemd-oomd.service
 }
 
 install_pre_stop() {

@@ -607,15 +607,18 @@ async function seed(page: Page): Promise<Seed> {
 
   const fakeAgentPath = join(root, "fake-acp-agent.mjs");
   await writeFile(fakeAgentPath, FAKE_AGENT);
-  await page.evaluate(
-    ({ id, command, script, server }) =>
-      window.openbot.customAgents.save(
-        { id, name: "Upgrade check", command, args: [script], env: [], usagePrompt: null },
-        server,
-      ),
-    { id: CUSTOM_AGENT_ID, command: process.execPath, script: fakeAgentPath, server: LOCAL_SERVER_ID },
-  );
+  const saveTestProvider = () =>
+    page.evaluate(
+      ({ id, command, script, server }) =>
+        window.openbot.customAgents.save(
+          { id, name: "Upgrade check", command, args: [script], env: [], usagePrompt: null },
+          server,
+        ),
+      { id: CUSTOM_AGENT_ID, command: process.execPath, script: fakeAgentPath, server: LOCAL_SERVER_ID },
+    );
+  await saveTestProvider();
 
+  let reloaded = false;
   const createAgent = (name: string) =>
     waitFor(`agent ${name} to be created`, TURN_LIMIT_MS, async () => {
       try {
@@ -633,7 +636,14 @@ async function seed(page: Page): Promise<Seed> {
           { name, model: `${CUSTOM_AGENT_ID}/default` },
         );
       } catch (error) {
-        if (error instanceof Error && /is not connected|listed no models/u.test(error.message)) return null;
+        if (!reloaded && error instanceof Error && error.message.includes(`${CUSTOM_AGENT_ID} is not installed`)) {
+          reloaded = true;
+          logger.info("The previous release could not find the saved test provider. Reloading it.");
+          await saveTestProvider();
+          return null;
+        }
+        if (error instanceof Error && /is not connected|is not installed|listed no models/u.test(error.message))
+          return null;
         throw error;
       }
     });

@@ -7,7 +7,6 @@ export const messages = {
     "Bu sunucuya ajan yükleyin. Çalışma zamanını kaldırmak ajan ayarlarını, kimlik bilgilerini ve konuşmaları korur.",
   "customProvider.registry.search": "Kayıt defterinde ara",
   "customProvider.registry.empty": "Bu aramayla eşleşen ajan yok.",
-  "customProvider.registry.agentId": "Özel ajan kimliği",
   "customProvider.registry.install": "Yükle",
   "customProvider.registry.update": "Güncelle",
   "customProvider.registry.remove": "Çalışma zamanını kaldır",
@@ -118,6 +117,12 @@ export const messages = {
   "customProvider.discovery.selectAll": "Tümünü seç",
   "customProvider.discovery.deselectAll": "Seçimi kaldır",
   "customProvider.discovery.noMatch": "Aramanızla eşleşen model yok.",
+  "customProvider.discovery.unlisted": {
+    one: "{count} model bu listede yok: {names}.",
+    other: "{count} model bu listede yok: {names}.",
+  },
+  "customProvider.discovery.unlistedMore": { one: "{count} tane daha", other: "{count} tane daha" },
+  "customProvider.discovery.removeUnlisted": { one: "{count} modeli kaldır", other: "{count} modeli kaldır" },
 
   "customProvider.preset.title": "Sağlayıcı veya ajan ekle",
   "customProvider.preset.description": "Yerel bir model sunucusu, bir uç nokta veya bir ACP ajanı seçin.",

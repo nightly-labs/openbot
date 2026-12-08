@@ -8,6 +8,10 @@ import { isDynamicRecord } from "../runtime-values";
 import { toCurrentAgentKeys, toWireAgentKeys } from "./current-agent-keys";
 import type { TeamProtocolV1JsonObject, TeamProtocolV1JsonValue } from "./v1";
 
+export function isQueueSnapshotRoute(method: string, path: string): boolean {
+  return method === "GET" && /^\/v1\/agents\/[^/]+\/queue$/u.test(new URL(path, "http://openbot.invalid").pathname);
+}
+
 export function decodeUnreadRequest(value: unknown): TeamProtocolV1JsonObject {
   if (value === null || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length !== 0) {
     throw new Error("Invalid conversation-unread request.");

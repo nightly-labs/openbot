@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpToolApproval": "Użyj aplikacji {app}: {tool}",
   "status.agent.claudeWriteOutside":
     "Zapis {path} poza obszarem roboczym agenta, folderem współdzielonym i folderami tymczasowymi.",
   "status.agent.contextCleared": "Kontekst wyczyszczony. Tutaj zaczyna się nowy czat.",
@@ -13,7 +14,10 @@ export const messages = {
   "status.agent.modelSwitchedForError": "Błąd dostawcy. Przełączono na {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} nie ma już kredytów. Przełączono na {model}. Aby znowu go używać, dodaj kredyty, a potem go wybierz.",
+  "status.agent.modelSwitchedForNoLicense":
+    "Google podaje, że Twoje konto nie może używać {previous}. Przełączono na {model}. Aby spróbować ponownie, wybierz go.",
   "status.agent.modelReturnedAfterError": "Po błędzie dostawcy przełączono z powrotem na {model}.",
+  "status.agent.modelReturnedWhenListed": "{model} jest znowu dostępny. Przełączono z powrotem na ten model.",
   "status.agent.modelSwitchedForRemovedModel": "Model {previous} nie jest już dostępny. Przełączono na {model}.",
   "status.agent.marketplaceSuggested": "Zaproponowano aplikację z Marketplace: {app}.",
   "status.agent.settingShown": "Pokazano ustawienie: {setting}.",
@@ -66,6 +70,8 @@ export const messages = {
     "Przenieś {agents} do wspólnego profilu przeglądarki. Otrzymają jego logowania i pliki cookie. Ich otwarte karty zostaną zamknięte.",
   "status.agent.browserProfileOwn":
     "Daj każdemu z {agents} własny profil przeglądarki. Ich otwarte karty zostaną zamknięte.",
+  "status.agent.addFolders": "Pozwól agentowi {agent} zmieniać pliki w {folders}.",
+  "status.agent.newAgentFolders": "Utwórz agenta {agent} i pozwól mu zmieniać pliki w {folders}.",
   "status.agent.feedbackSending": "Wysyłanie opinii do zespołu OpenBot…",
   "status.agent.workflowDelete":
     "Usuń przepływ pracy {title} razem z jego uruchomieniami i wersjami. Jego otwarte kroki zostaną zatrzymane.",
@@ -110,6 +116,7 @@ export const messages = {
   "status.agent.memoriesUpdating": "Aktualizowanie wspomnień…",
   "status.agent.skillUsing": "Używanie umiejętności {name}…",
   "status.agent.backdropSetting": "Zmienianie tła…",
+  "status.agent.dashboardUpdating": "Aktualizowanie Pulpitu…",
   "status.agent.skillReading": "Czytanie umiejętności…",
   "status.agent.toolStepFailed": "Krok narzędzia nie powiódł się; sprawdzam wynik i decyduję, co spróbuję dalej…",
   "status.agent.toolResultReviewing": "Sprawdzanie najnowszego wyniku narzędzia…",
@@ -147,9 +154,16 @@ export const messages = {
   "status.agent.location.placeholder": "Miasto, adres lub miejsce",
   "status.agent.location.submit": "Udostępnij",
   "status.agent.location.shared": "Lokalizacja udostępniona",
+  "status.agent.health.field": "Zdrowie",
+  "status.agent.health.readPlaceholder": "Otwórz ten czat na iPhonie, aby udostępnić",
+  "status.agent.health.writePlaceholder": "Otwórz ten czat na iPhonie, aby zapisać",
+  "status.agent.health.submit": "Wyślij",
+  "status.agent.health.shared": "Dane zdrowotne udostępnione",
+  "status.agent.health.saved": "Zapisano w aplikacji Zdrowie",
   "status.agent.nextStepContinues": "Agent zatrzymał się przed następnym krokiem. Kontynuuje ({current} z {limit}).",
   "status.agent.planContinues": "Plan ma otwarte kroki. Agent kontynuuje ({current} z {limit}).",
   "status.agent.planStopped": "Agent zatrzymał się z otwartymi krokami w planie. Wyślij wiadomość, aby kontynuować.",
+  "status.agent.turnStopped": "Agent się zatrzymał.",
   "status.agent.continuationLimitReached":
     "Agent zatrzymał się przed ukończeniem prośby. Nie może ponownie kontynuować sam. Wyślij wiadomość, aby kontynuować.",
   "status.agent.compactionContinues": "Połączenie przerwało się, gdy agent kompaktował kontekst. Agent kontynuuje.",

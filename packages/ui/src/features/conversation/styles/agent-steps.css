@@ -49,26 +49,68 @@
   margin-bottom: var(--openbot-space-1);
 }
 
+.agent-steps-bar {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--openbot-space-1);
+}
+
 .agent-steps .agent-steps-header {
   display: flex;
   height: auto;
   min-width: 0;
   max-width: 100%;
   align-items: center;
-  gap: var(--openbot-space-2);
+  gap: var(--openbot-space-1-5);
   margin-inline-start: calc(-1 * var(--openbot-space-1-5));
   border-radius: var(--openbot-radius-sm);
   padding: var(--openbot-space-0-5) var(--openbot-space-1-5);
-  color: inherit;
-  font-size: var(--openbot-text-md);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
   font-weight: var(--openbot-weight-regular);
-  line-height: var(--openbot-leading-md);
+  line-height: var(--openbot-leading-sm);
   text-align: start;
+}
+
+.agent-steps .agent-steps-header:is(:hover, :focus-visible),
+.agent-steps[data-open] .agent-steps-header {
+  color: var(--openbot-text-primary);
 }
 
 .agent-steps .agent-steps-header[aria-expanded="true"]:not(:hover) {
   background: transparent;
-  color: inherit;
+}
+
+.agent-steps .agent-steps-trace {
+  height: auto;
+  flex: 0 0 auto;
+  border-radius: var(--openbot-radius-sm);
+  padding: var(--openbot-space-0-5) var(--openbot-space-1-5);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  font-weight: var(--openbot-weight-regular);
+  line-height: var(--openbot-leading-sm);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--openbot-duration-hover) ease;
+}
+
+.agent-steps:is(:hover, :focus-within, [data-open]) .agent-steps-trace {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.agent-steps .agent-steps-trace:is(:hover, :focus-visible) {
+  color: var(--openbot-text-primary);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .agent-steps .agent-steps-trace {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .agent-step-icon {
@@ -138,6 +180,10 @@
   padding: var(--openbot-space-1-5) 0;
   list-style: none;
   transition: transform var(--openbot-duration-overlay) var(--openbot-ease-out);
+}
+
+.agent-steps-viewport[data-live] .agent-steps-list {
+  transition: none;
 }
 
 .agent-step {

@@ -11,13 +11,28 @@ export const messages = {
     "{provider} kan geen verbinding maken met zijn server. Poging {attempt} van {maxAttempts}.",
   "status.provider.retryServerError":
     "De server van {provider} is bezet of heeft een fout. Poging {attempt} van {maxAttempts}.",
+  "status.provider.retryUnreachableAgain":
+    "{provider} kan geen verbinding maken met zijn server en probeert het opnieuw.",
+  "status.provider.retryServerErrorAgain":
+    "De server van {provider} is bezet of heeft een fout. {provider} probeert het opnieuw.",
   "status.provider.modelRetryUnreachable":
     "{provider} kan geen verbinding maken met de modelaanbieder. Nieuwe poging: {attempt}.",
   "status.provider.modelRetryServerError":
     "De modelaanbieder is bezet of heeft een fout. {provider} probeert het opnieuw: poging {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "De modelserver heeft niet genoeg geheugen voor deze chat. {provider} probeert het opnieuw: poging {attempt}. Een nieuwe chat heeft minder geheugen nodig.",
+  "status.provider.modelRetryRateLimited":
+    "De modelaanbieder beperkt het aantal verzoeken. {provider} probeert het opnieuw: poging {attempt}.",
+  "status.provider.endpointRetryNotFound":
+    "OpenBot kan {host}, het adres van “{provider}”, niet vinden. Nieuwe poging: {attempt}.",
+  "status.provider.endpointRetryRefused":
+    "“{provider}” op {host} accepteert de verbinding niet. OpenBot probeert het opnieuw: poging {attempt}.",
+  "status.provider.endpointRetryCertificate":
+    "Het beveiligingscertificaat van “{provider}” op {host} wordt niet vertrouwd. OpenBot probeert het opnieuw: poging {attempt}.",
+  "status.provider.endpointRetryUnreachable":
+    "OpenBot kan geen verbinding maken met “{provider}” op {host}. Nieuwe poging: {attempt}.",
   "status.provider.modelRetryRecovered": "De modelaanbieder antwoordt weer.",
+  "status.provider.modelAttemptRetried": "Het model stopte voordat het klaar was. {provider} probeerde het opnieuw.",
   "status.provider.retryRecovered": "{provider} krijgt weer antwoorden van zijn server.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude antwoordde op de standaardsnelheid. Met een Claude-abonnement gebruikt de snelle modus gebruikstegoed. Schakel het in je Claude-account in.",

@@ -34,6 +34,12 @@ export const messages = {
   "composer.imageInput.label": "Attiva le immagini per {model}",
   "composer.imageInput.pending": "Attivazione…",
   "composer.imageInput.action": "Attiva immagini",
+  "composer.imageModel.body":
+    "{model} riceve solo testo, quindi non vede le immagini che alleghi. {target} può leggere le immagini.",
+  "composer.imageModel.bodyNoTarget":
+    "{model} riceve solo testo, quindi non vede le immagini che alleghi. Scegli un modello che possa leggere le immagini.",
+  "composer.imageModel.pending": "Cambio…",
+  "composer.imageModel.action": "Usa {target}",
   "composer.usageLimit.credits":
     "Hai usato tutto il limite del piano {provider}. I tuoi agenti ora usano i tuoi crediti.",
   "composer.usageLimit.creditsResets":
@@ -112,13 +118,17 @@ export const messages = {
   "composer.voice.limitSoon": "La registrazione si ferma tra {seconds} secondi.",
   "composer.voice.limitReached":
     "La registrazione si è fermata al limite di 10 minuti. Quello che hai detto è nel messaggio.",
+  "composer.voice.microphoneStopped":
+    "Il microfono si è fermato. Quello che hai detto fino a quel momento è nel messaggio.",
   "composer.voice.languageNotice":
-    "La dettatura conosce 25 lingue europee, come l’inglese. Le altre lingue richiedono un modello più grande ({size}) e il testo appare dopo lo stop.",
+    "La dettatura riconosce da sola la lingua, tra 25 lingue europee come l’inglese. Per un’altra lingua, o se le tue parole escono nella lingua sbagliata, usa un modello più grande ({size}). Il testo appare poi dopo lo stop.",
   "composer.voice.languageNotice.action": "Parlo un’altra lingua",
   "composer.send.saveQueued": "Salva messaggio in coda",
   "composer.send.voice": "Invia messaggio vocale",
   "composer.send.message": "Invia messaggio",
   "composer.send.answer": "Invia risposta",
+  "composer.send.nextQuestion": "Domanda successiva",
+  "composer.send.answers": "Invia risposte",
   "composer.send.stop": "Ferma l'agente",
   "composer.send.hint.enter": "Invia (Invio). Maiusc+Invio va a capo.",
   "composer.send.hint.modEnterMac": "Invia (⌘Invio). Invio va a capo.",
@@ -145,6 +155,13 @@ export const messages = {
   "composer.voice.prepareFailed": "Impossibile preparare il modello vocale. Riprova.",
   "composer.voice.noSpeechRecorded": "Nessuna voce registrata.",
   "composer.voice.noSpeechDetected": "Nessuna voce rilevata.",
+  "composer.voice.silentMicrophone": "Il microfono «{microphone}» non ha inviato alcun suono.",
+  "composer.voice.silentMicrophoneUnnamed": "Il microfono non ha inviato alcun suono.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Apri Impostazioni di Sistema → Suono e scegli il microfono in Ingresso. Controlla anche che il microfono sia consentito in Impostazioni di Sistema → Privacy e sicurezza → Microfono.",
+  "composer.voice.silentMicrophoneHelp.windows": "Apri Impostazioni → Sistema → Audio e scegli il microfono in Input.",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Apri le impostazioni audio del computer e scegli il microfono come dispositivo di ingresso.",
   "composer.voice.readFailed": "Impossibile leggere la risposta ad alta voce.",
   "composer.voice.languageUnsupported":
     "Impossibile leggere la risposta ad alta voce. Questa lingua non è ancora disponibile.",
@@ -157,9 +174,16 @@ export const messages = {
   "composer.fastMode.confirmDescription":
     "Claude risponde più velocemente, ma ogni token costa di più. Con un abbonamento Claude, la modalità veloce usa sempre i crediti di utilizzo, anche quando il tuo piano ha ancora utilizzo disponibile.",
   "composer.fastMode.confirm": "Attiva",
+  "composer.unsavedKey.title": "Salvare prima la chiave?",
+  "composer.unsavedKey.description":
+    "Hai scritto una chiave nel modulo, ma non l'hai salvata. Se invii il messaggio ora, il modulo si chiude e la chiave va persa.",
+  "composer.unsavedKey.save": "Salva e invia",
+  "composer.unsavedKey.send": "Invia senza chiave",
   "composer.context.label": "Contesto pieno al {percent}",
   "composer.context.labelEstimated": "Contesto pieno al {percent} circa",
   "composer.context.labelCompacting": "Compattazione del contesto",
+  "composer.context.labelUnknown": "Dimensione del contesto non ancora nota",
+  "composer.context.unknown": "La dimensione del contesto appare dopo la prossima risposta.",
   "composer.context.title": "Contesto",
   "composer.context.percent": "Pieno al {percent}",
   "composer.context.tokens": "{used} di {total} token",

@@ -1,5 +1,6 @@
 import type { ConversationMessage, ConversationPlan, ConversationTraceStep } from "@openbot/contracts/ipc";
 import { Schema } from "effect";
+import { ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 
 export const FINISH_CHECK_DEADLINE_MS = 30_000;
 
@@ -18,6 +19,7 @@ const RESULT_CHARACTERS = 240;
 const MISSING_CHARACTERS = 600;
 const EARLIER_ANSWERS = 3;
 const EARLIER_ANSWER_CHARACTERS = 2_000;
+const COMPLETED_FORMS = 10;
 
 export const FinishCheckResult = Schema.Struct({
   verdict: Schema.Literals(["done", "continue", "user", "blocked", "waiting"]),
@@ -30,14 +32,25 @@ interface FinishCheckStep extends ConversationTraceStep {
   result?: string | undefined;
 }
 
+export const ROUTINE_RUN_AUTHOR = "routine run";
+
+export interface FinishCheckChatLine {
+  author: ConversationMessage["author"] | typeof ROUTINE_RUN_AUTHOR;
+  text: string;
+}
+
 export interface FinishCheckInput {
   request: readonly string[];
-  context: readonly Pick<ConversationMessage, "author" | "text">[];
+  requestFromUser?: boolean;
+  replies?: readonly string[];
+  later?: readonly FinishCheckChatLine[];
+  context: readonly FinishCheckChatLine[];
   steps: readonly FinishCheckStep[];
   plan: ConversationPlan | null;
   answer: string;
   earlierAnswers?: readonly string[];
   earlierGaps?: readonly string[];
+  completedForms?: readonly string[];
   continuations: number;
   awaitsTeammate?: boolean;
 }
@@ -46,6 +59,15 @@ const clip = (text: string, limit: number) =>
   text.length <= limit ? text : `${text.slice(0, limit)}… [${text.length - limit} more characters]`;
 
 const clipEnd = (text: string, limit: number) => (text.length <= limit ? text : `…${text.slice(1 - limit)}`);
+
+const MIDDLE_LEFT_OUT = "\n[… the middle of this answer is left out …]\n";
+
+function answerPart(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  const room = limit - MIDDLE_LEFT_OUT.length;
+  const end = Math.floor((room * 2) / 5);
+  return `${text.slice(0, room - end)}${MIDDLE_LEFT_OUT}${text.slice(-end)}`;
+}
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
@@ -67,7 +89,7 @@ function earlierTurnLines(answers: readonly string[], gaps: readonly string[]): 
             .slice(-EARLIER_ANSWERS)
             .flatMap((answer, index) => [
               `--- answer ${index + 1} ---`,
-              clip(answer.trim(), EARLIER_ANSWER_CHARACTERS),
+              answerPart(answer.trim(), EARLIER_ANSWER_CHARACTERS),
             ]),
           "</earlier-answers>",
         ]
@@ -80,6 +102,55 @@ function earlierTurnLines(answers: readonly string[], gaps: readonly string[]): 
           "</earlier-checks>",
         ]
       : []),
+  ];
+}
+
+export function completedFormLine(message: Pick<ConversationMessage, "questionPrompt" | "uiBlock">): string | null {
+  const resolution = message.questionPrompt?.resolution;
+  const block = message.uiBlock;
+  if (resolution?.status !== "answered" || block?.state.autoAnswer?.done) return null;
+  const answered = (message.questionPrompt?.questions ?? []).filter(
+    (question) => resolution.responses[question.id]?.status === "answered",
+  );
+  const secret = answered.some((question) => question.isSecret);
+  if (answered.length === 0 || (block?.apiKey && !secret)) return null;
+  const status = block?.health
+    ? block.health.action === "read"
+      ? "shared"
+      : block.state.outcome
+        ? "saved"
+        : "not saved"
+    : block?.apiKey || block?.vault
+      ? "saved"
+      : block?.location
+        ? "shared"
+        : "answered";
+  const kind = block?.apiKey
+    ? "API key form"
+    : block?.vault
+      ? "Vault form"
+      : block?.location
+        ? "location form"
+        : block?.health
+          ? "Apple Health form"
+          : !block
+            ? "question"
+            : secret
+              ? "secure form"
+              : "form";
+  const title = block && "title" in block.spec && block.spec.title ? ` "${oneLine(block.spec.title)}"` : "";
+  const fields = answered.map((question) => oneLine(question.header)).join(", ");
+  return `${status}: ${kind}${title} (${fields})`;
+}
+
+function completedFormLines(forms: readonly string[]): string[] {
+  if (forms.length === 0) return [];
+  return [
+    "",
+    "Forms of this request that the user already completed in the chat. OpenBot keeps the values private and gave the result to the agent:",
+    "<completed-forms>",
+    ...forms.slice(-COMPLETED_FORMS).map((form) => `- ${clip(oneLine(form), STEP_CHARACTERS)}`),
+    "</completed-forms>",
   ];
 }
 
@@ -99,6 +170,16 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   const shownTools = tools.slice(-STEP_LINES);
   const plan = input.plan?.steps.map((step) => `- [${step.status}] ${oneLine(step.text)}`) ?? [];
   const earlier = earlierTurnLines(input.earlierAnswers ?? [], input.earlierGaps ?? []);
+  const forms = completedFormLines(input.completedForms ?? []);
+  const answer = answerPart(input.answer.trim(), ANSWER_CHARACTERS);
+  const partShown = answer.includes(MIDDLE_LEFT_OUT) || earlier.some((line) => line.includes(MIDDLE_LEFT_OUT));
+  const resultsShortened = shownTools.some(
+    (step) => !step.failed && step.result !== undefined && oneLine(step.result).length > RESULT_CHARACTERS,
+  );
+  const routineRunShown = [...(input.later ?? []), ...input.context.slice(-FINISH_CHECK_CONTEXT_MESSAGES)].some(
+    (message) => message.author === ROUTINE_RUN_AUTHOR,
+  );
+  const routineToolUsed = tools.some((step) => step.tool?.includes("routine"));
   return [
     `${FINISH_CHECK_MARKER}. You check whether an AI agent finished the user's request. You do not do the work, and you do not talk to the user. Answer with one JSON object only.`,
     "",
@@ -106,6 +187,24 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     "<request>",
     ...input.request.map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
     "</request>",
+    ...(input.replies && input.replies.length > 0
+      ? [
+          "",
+          "The agent sent parts of this request to teammate agents. Their replies started the agent's last turn. They are evidence of the work, not a new request:",
+          "<teammate-replies>",
+          ...input.replies.slice(-EARLIER_ANSWERS).map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
+          "</teammate-replies>",
+        ]
+      : []),
+    ...(input.later && input.later.length > 0
+      ? [
+          "",
+          "The chat after the request and before the teammate replies, oldest first. A later user message can change or stop the request:",
+          "<later-chat>",
+          ...input.later.map((message) => `${message.author}: ${clip(oneLine(message.text), CONTEXT_CHARACTERS)}`),
+          "</later-chat>",
+        ]
+      : []),
     ...(input.context.length > 0
       ? [
           "",
@@ -117,7 +216,13 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
           "</context>",
         ]
       : []),
+    ...(routineRunShown
+      ? [
+          `A "${ROUTINE_RUN_AUTHOR}" line is the task of one of the agent's routines, not a message from the user. It is not part of the request: do not tell the agent to do what it says.`,
+        ]
+      : []),
     ...earlier,
+    ...forms,
     "",
     ...(tools.length === 0
       ? ["The agent used no tools in its last turn."]
@@ -126,13 +231,25 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
           "<tool-steps>",
           ...shownTools.map(stepLine),
           "</tool-steps>",
+          ...(resultsShortened
+            ? [
+                `OpenBot shortened each tool result that is longer than ${RESULT_CHARACTERS} characters for this check. A shortened result does not show that the output of the tool was cut off. Do not tell the agent to run a step again only to show more of its result.`,
+              ]
+            : []),
         ]),
     ...(plan.length > 0 ? ["", "The agent's plan:", ...plan] : []),
     "",
-    "The agent's last answer to the user:",
-    "<answer>",
-    clip(input.answer.trim(), ANSWER_CHARACTERS),
-    "</answer>",
+    ...(input.answer.trim().length === 0
+      ? [
+          'The agent ended its last turn with no answer to the user, so the user did not see a result. When the tool steps did the whole request, choose "continue" and tell the agent to give the user its answer.',
+        ]
+      : ["The agent's last answer to the user:", "<answer>", answer, "</answer>"]),
+    ...(partShown
+      ? [
+          "",
+          "A long answer shows only its start and its end. The middle part that is left out is not missing work, and the answer is not cut off: judge the answer from its start and its end.",
+        ]
+      : []),
     "",
     `The request continued automatically ${input.continuations} times before this turn.`,
     ...(input.awaitsTeammate
@@ -145,17 +262,28 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     "Choose one verdict:",
     '- "done": the answer completes the whole request, or it says truthfully which part cannot be done and why. A question, a chat message, or a request for an opinion is done when it is answered.',
     '- "continue": a part of the request is not done and the agent can do it now without the user. For example: it did only some of the items; it says what it will do next and stops; it offers to do work that the request already asked for; it says done but did not check a result that it can check, such as a test, a build, a page or a file it changed; a step failed and it did not try another way.',
-    '- "user": the agent needs something that only the user can give: a choice that changes the result, missing information, a sign-in, a payment, or approval of an action that sends, posts, publishes, buys, deletes, or changes something outside the agent\'s own work. A question of this kind in the answer is "user".',
+    '- "user": the agent needs something that only the user can give: a choice that changes the result, missing information, a sign-in, a payment, or approval of an action that sends, posts, publishes, buys, deletes, or changes something outside the agent\'s own work. A question of this kind in the answer is "user". Only a question about a small detail of the work of the agent that has a sensible default, such as a file name, a format, or an order, is "continue": tell the agent to choose, say what it chose, and go on. A question about an action that deletes, sends, posts, publishes, buys, or changes something outside the work of the agent stays "user".',
     '- "blocked": the agent tried the other ways that it has, and it cannot go on for a reason that the user must fix. One failed step with no other try is "continue", not "blocked".',
     ...(input.awaitsTeammate
       ? [
           '- "waiting": the parts that are not done need the replies of these teammates first. Do not choose "continue" only to make the agent check again or say again that it waits.',
         ]
       : []),
-    'Do not ask for more than the request asked for. Do not choose "continue" for extra polish, a nice-to-have, or a risky action. When you are not sure, choose "done".',
+    'When the request names a number of items or asks for all or each of a list, compare that number with the items that the agent finished. Fewer is "continue". When the agent stops after a part, such as a batch, and asks whether to go on with work that the request already asked for, choose "continue", not "user".',
+    ...(input.requestFromUser && (routineRunShown || routineToolUsed)
+      ? [
+          `The request is from the user, not a routine run. Do not tell the agent to call ${ROUTINE_NO_UPDATE_TOOL} or ${ROUTINE_REPORT_FAILURE_TOOL}: they work only in a routine run.`,
+        ]
+      : []),
+    'Do not ask for more than the request asked for. Do not choose "continue" for extra polish, a nice-to-have, or a risky action. When you are not sure whether the request asked for more work, choose "done".',
     ...(earlier.length > 0
       ? [
-          "Judge the earlier answers and the last answer together. When the agent did or checked what an earlier check said, or showed that it was not needed, do not ask for it again, also not in different words.",
+          "Judge the earlier answers and the last answer together. When the agent did or checked what an earlier check said, or showed that it was not needed, do not ask for it again, also not in different words. Do not ask again for a step that the agent already did, unless a later change of the agent makes it necessary again.",
+        ]
+      : []),
+    ...(forms.length > 0
+      ? [
+          "A form in <completed-forms> is done. Do not tell the agent to show it again or to ask the user again for the same key, answer, or item, also not in different words, unless a tool step shows that the given value was refused.",
         ]
       : []),
     "",
@@ -167,4 +295,12 @@ export function finishCheckGap(result: FinishCheckResult): string | null {
   if (result.verdict !== "continue") return null;
   const missing = result.missing?.trim();
   return missing ? clip(missing, MISSING_CHARACTERS) : null;
+}
+
+const ROUTINE_ONLY_TOOL_NAME = new RegExp(
+  `(?<![A-Za-z0-9])(?:${ROUTINE_NO_UPDATE_TOOL}|${ROUTINE_REPORT_FAILURE_TOOL})(?![A-Za-z0-9_])`,
+);
+
+export function namesRoutineOnlyTool(gap: string): boolean {
+  return ROUTINE_ONLY_TOOL_NAME.test(gap);
 }

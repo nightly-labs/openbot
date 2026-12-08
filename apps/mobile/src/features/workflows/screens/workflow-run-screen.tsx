@@ -1,13 +1,16 @@
 import type { WorkflowStep } from "@openbot/contracts/ipc";
 import { Stack, useLocalSearchParams } from "expo-router";
+import type { NativeStackNavigationProp } from "expo-router/native-stack";
+import { type ParamListBase, useNavigation } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
 import Square from "lucide-react-native/icons/square";
 import { useMemo, useState } from "react";
-import { Alert, Linking, View } from "react-native";
+import { Linking, View } from "react-native";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { WorkflowFlowView } from "@/features/workflows/components/workflow-flow-view";
 import { WorkflowRunStepRow } from "@/features/workflows/components/workflow-run-step-row";
 import { FlowRowNote } from "@/features/workflows/components/workflow-steps-list";
+import { failureReason } from "@/features/workflows/model/failure-reason";
 import { useWorkflowStepActions } from "@/features/workflows/model/use-workflow-step-actions";
 import { useWorkflowDetail, useWorkflowGitHubHistory, useWorkflowRun } from "@/features/workflows/model/use-workflows";
 import { formatRunDuration } from "@/features/workflows/model/workflow-duration";
@@ -24,9 +27,11 @@ import {
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { AndroidHeaderButton } from "@/shared/components/android-header-button";
 import { LargeTitleScrollView } from "@/shared/components/large-title";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
 
@@ -38,12 +43,14 @@ export function WorkflowRunScreen() {
     runId?: string;
   }>();
   const detail = useWorkflowDetail(serverId, workflowId);
-  const { run: runDetail, loading, error } = useWorkflowRun(serverId, workflowId, runId);
+  const { run: runDetail, loading, error, refetch } = useWorkflowRun(serverId, workflowId, runId);
   const agents = useMobileWorkspaceSelector((current) => current.agents);
   const serverAgents = agents.filter((agent) => agent.serverId === serverId);
   const steps = useWorkflowStepActions(serverId, workflowId);
   const github = useWorkflowGitHubHistory(serverId, workflowId, runDetail?.run.source === "github");
   const busy = steps.busy;
+  const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
+  const retry = (step: WorkflowStep) => steps.retry(step, (next) => navigation.setParams({ runId: next }));
 
   const run = runDetail?.run;
   const githubItem = run ? github.data?.runs.find((entry) => entry.runId === run.id)?.item : undefined;
@@ -68,8 +75,7 @@ export function WorkflowRunScreen() {
   const canStop = run ? isActiveRun(run.status) && run.status !== "stopping" : false;
   const stop = () => {
     if (!run) return;
-    void haptics.notification("warning");
-    Alert.alert(t("mobile.workflow.run.stopTitle"), t("mobile.workflow.run.stopBody"), [
+    showConfirmSheet(t("mobile.workflow.run.stopTitle"), t("mobile.workflow.run.stopBody"), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("mobile.workflow.run.stop"),
@@ -107,13 +113,16 @@ export function WorkflowRunScreen() {
         caption={detail.data?.summary.title}
         contentContainerClassName="gap-7 px-4 pt-3"
       >
-        {!run ? (
+        {!run && error && !loading ? (
+          <LoadFailedView
+            title={t("mobile.workflow.run.loadFailed")}
+            message={failureReason({ errorMessage }, error, t("mobile.workflow.run.loadFailed"))}
+            error={error}
+            onRetry={refetch}
+          />
+        ) : !run ? (
           <Typography.Paragraph className="px-1 text-text-secondary" style={typeScale.preview}>
-            {error && !loading
-              ? errorMessage(error, t("mobile.workflow.run.loadFailed"))
-              : loading
-                ? t("mobile.workflow.list.loading")
-                : t("mobile.workflow.run.none")}
+            {loading ? t("mobile.workflow.list.loading") : t("mobile.workflow.run.none")}
           </Typography.Paragraph>
         ) : (
           <>
@@ -181,7 +190,7 @@ export function WorkflowRunScreen() {
                       agents={serverAgents}
                       busy={busy}
                       onDecide={steps.decide}
-                      onRetry={steps.retry}
+                      onRetry={retry}
                       onStop={steps.stop}
                     />
                   </SettingsSection>
@@ -210,7 +219,7 @@ export function WorkflowRunScreen() {
                           agents={serverAgents}
                           busy={busy}
                           onDecide={steps.decide}
-                          onRetry={steps.retry}
+                          onRetry={retry}
                           onStop={steps.stop}
                           depth={row.depth}
                         />

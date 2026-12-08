@@ -11,7 +11,15 @@ import MessagesSquare from "lucide-react-native/icons/messages-square";
 import PanelLeft from "lucide-react-native/icons/panel-left";
 import WifiOff from "lucide-react-native/icons/wifi-off";
 import { memo, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type FlatList, Pressable, StyleSheet, View, type ViewInstance, type ViewStyle } from "react-native";
+import {
+  type FlatList,
+  type GestureResponderEvent,
+  Pressable,
+  StyleSheet,
+  View,
+  type ViewInstance,
+  type ViewStyle,
+} from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -34,12 +42,20 @@ import { AgentListRow } from "@/features/agents/components/agent-list-row";
 import { chatRowSlideIn, chatRowSlideOut, usePinMotion } from "@/features/agents/components/agent-pin-motion";
 import { AgentUnreadGroupHeader, AgentWaitingGroupHeader } from "@/features/agents/components/agent-wait-badge";
 import {
+  AgentThreadReplies,
+  AttentionQueueSection,
+  attentionQueueEntries,
+  type QueueEntry,
+  splitAttentionQueue,
+} from "@/features/agents/components/attention-queue-section";
+import {
   ChatDragProvider,
   type ChatDragScreen,
   sectionDragKey,
   useChatDropTarget,
 } from "@/features/agents/components/chat-drag";
 import { ChatListRail } from "@/features/agents/components/chat-list-rail";
+import { ChatRowActivationContext, createChatRowActivation } from "@/features/agents/components/chat-row-activation";
 import { EmptyAgentsScene, type WelcomeHandOff } from "@/features/agents/components/empty-agents-scene";
 import {
   HOME_CARD_RADIUS,
@@ -50,7 +66,16 @@ import {
 } from "@/features/agents/components/home-backdrop-card";
 import { PinnedAgentsGrid } from "@/features/agents/components/pinned-agents-grid";
 import { SidebarSectionHeader } from "@/features/agents/components/sidebar-section-header";
+import { type ListDrag, useListOrderHold } from "@/features/agents/components/use-list-order-hold";
+import {
+  type ChatListRow as ChatListRowOf,
+  channelAgentLookup,
+  chatListRows,
+  chatListSectionIds,
+} from "@/features/agents/model/chat-list-rows";
+import { useAttentionQueue } from "@/features/agents/model/use-attention-queue";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { serverOpenShown } from "@/features/analytics/server-open";
 import {
   AppUpdateBlock,
   AppUpdateSpacer,
@@ -79,6 +104,7 @@ import { useAppDrawer } from "@/features/servers/components/app-drawer-shell";
 import { PlanLimitsHeaderButton } from "@/features/servers/components/plan-limits-header-button";
 import { usePlanLimits } from "@/features/servers/model/plan-limits";
 import { saveChatOrderPreference, useChatOrderPreference } from "@/features/settings/model/chat-order";
+import { useMutedAgentIds } from "@/features/settings/model/notification-levels";
 import { ConnectionHeaderStatus } from "@/features/workspace/components/connection-header-status";
 import { useWaitingAgentIds } from "@/features/workspace/components/use-agent-activity";
 import { useHomeThreadState } from "@/features/workspace/components/use-home-thread-state";
@@ -97,6 +123,7 @@ import {
   type MobileChatOrder,
   type MobileSidebarItem,
   mobileChatOrderSortsSections,
+  mobileChatsOutsideFolders,
   mobileSidebarItems,
   mobileUnreadItems,
   mobileWaitingItems,
@@ -104,8 +131,10 @@ import {
 import { SplitPaneLayers, useSplitLayout } from "@/shared/components/adaptive-split";
 import { AndroidBlurTarget } from "@/shared/components/android-header-blur";
 import { useAppLoadingOverlay, useScreenLoadingLabel } from "@/shared/components/app-loading-overlay";
+import { CornerSafeArea } from "@/shared/components/corner-safe-area";
 import { LargeTitleBar, useLargeTitleScroll } from "@/shared/components/large-title";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
+import { LoadFailedView, RetryLine } from "@/shared/components/states/state-views";
 import { useChromeGlass } from "@/shared/lib/chrome-glass";
 import { haptics } from "@/shared/lib/haptics";
 import { BAR_BUTTON_SIZE, NATIVE_BAR_HEIGHT, useBarTop } from "@/shared/lib/native-bar";
@@ -211,10 +240,12 @@ const TransitioningChatRow = memo(function TransitioningChatRow({
   index,
   reveal,
   collapsed,
+  replies,
 }: ChatRowTarget & {
   index: number;
   reveal: AgentListRevealState;
   collapsed: boolean;
+  replies?: readonly QueueEntry[] | undefined;
 }) {
   const motion = usePinMotion(agent?.id ?? channel?.id ?? "");
   return (
@@ -226,7 +257,10 @@ const TransitioningChatRow = memo(function TransitioningChatRow({
       >
         <AgentListRowReveal index={index} reveal={reveal} skip={motion === "unpin"}>
           {agent ? (
-            <AgentListRow agent={agent} leftInset={15} rightInset={24} />
+            <>
+              <AgentListRow agent={agent} leftInset={15} rightInset={24} />
+              {replies && serverId ? <AgentThreadReplies serverId={serverId} entries={replies} /> : null}
+            </>
           ) : channel && serverId && channelAgents ? (
             <ChannelListRow
               channel={channel}
@@ -255,7 +289,6 @@ function applyChatDrop(workspace: MobileWorkspaceActions, serverId: string, chan
   if (change.pins && !workspace.setChatPins(serverId, change.pins)) return;
   if (!change.move) return;
   workspace.moveSidebarChat(serverId, change.move).catch((error: unknown) => {
-    void haptics.notification("error");
     const text = currentText();
     showFailureAlert(
       error,
@@ -279,10 +312,15 @@ function changeChatOrder(order: MobileChatOrder): void {
   void saveChatOrderPreference(order).catch(() => undefined);
 }
 
-const NO_CHAT_IDS: ReadonlySet<string> = new Set();
+type ChatListRow = ChatListRowOf<MobileSidebarItem>;
 
-function listItemKey(item: MobileSidebarItem) {
-  return `${item.kind}:${item.id}`;
+const NO_CHAT_IDS: ReadonlySet<string> = new Set();
+const NO_ROWS: readonly ChatListRow[] = [];
+const NO_SECTION_IDS: readonly string[] = [];
+const NO_WAITING_AGENT_IDS: ReadonlySet<string> = new Set();
+
+function listRowKey(row: ChatListRow) {
+  return row.key;
 }
 
 const HEADER_RIPPLE = { borderless: true, radius: 20 } as const;
@@ -369,16 +407,18 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   const markAllRead = useMobileWorkspaceSelector((current) => current.markAllRead);
   const pinnedAgentIds = useMobileWorkspaceSelector((current) => current.pinnedAgentIds);
   const pinnedChannelIds = useMobileWorkspaceSelector((current) => current.pinnedChannelIds);
+  const folderPins = useMobileWorkspaceSelector((current) => current.folderPinsByServer[current.activeServer.id]);
   const hiddenChannelIds = useMobileWorkspaceSelector((current) => current.hiddenChannelIds);
   const serverDirectoryError = useMobileWorkspaceSelector((current) => current.serverDirectoryError);
   const serverDirectoryState = useMobileWorkspaceSelector((current) => current.serverDirectoryState);
   const servers = useMobileWorkspaceSelector((current) => current.servers);
   const collapsedSectionIds = useMobileWorkspaceSelector((current) => current.collapsedSectionIds);
   const channels = useChannels(activeServer.id);
-  const channelAgents = useMemo(
-    () => new Map(agents.filter((agent) => agent.serverId === activeServer.id).map((agent) => [agent.id, agent])),
-    [agents, activeServer.id],
-  );
+  const keptChannelAgents = useRef<ReadonlyMap<string, MobileAgent> | null>(null);
+  const channelAgents = useMemo(() => {
+    keptChannelAgents.current = channelAgentLookup(keptChannelAgents.current, agents, activeServer.id);
+    return keptChannelAgents.current;
+  }, [agents, activeServer.id]);
   const [foreground, muted] = useThemeColor(["foreground", "muted"]);
   const buttonGlass = useChromeGlass({ shadow: isIOS });
   const barBlurTarget = useRef<ViewInstance>(null);
@@ -430,14 +470,31 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
       agents.some((agent) => agent.serverId === activeServer.id && unread.has(agent.id))
     );
   }, [agents, activeServer.id, unreadAgentIds, channels.channels]);
+  const mutedAgentIds = useMutedAgentIds(activeServer.id);
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const activeServerOnline = showsOnline(activeServer);
-  const canMarkAllRead = hasUnread && !markingAllRead && activeServerOnline;
+  const showsPublishHint =
+    activeServer.role === "owner" &&
+    activeServer.hosted === false &&
+    !activeServer.initialConnectionPending &&
+    (activeServer.state === "offline" || activeServer.state === "connecting");
   const markAllChatsRead = () => {
     if (!canMarkAllRead) return;
     void haptics.impact("soft");
     setMarkingAllRead(true);
-    void markAllRead()
+    const threadReads = [...replyEntries.values()]
+      .flat()
+      .flatMap(({ item }) =>
+        item.taskId && item.messageId
+          ? [
+              workspace().markAgentThreadRead(
+                { agentId: item.agentId, taskId: item.taskId, throughMessageId: item.messageId },
+                activeServer.id,
+              ),
+            ]
+          : [],
+      );
+    void Promise.all([markAllRead(), ...threadReads])
       .catch((error: unknown) =>
         showFailureAlert(
           error,
@@ -453,62 +510,85 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     return activeAgents.filter((agent) => !pinned.has(agent.id));
   }, [activeAgents, pinnedAgentIds]);
   const sidebar = sidebarByServer[activeServer.id];
-  const waitingAgentIds = useWaitingAgentIds();
+  const attentionQueue = useAttentionQueue(activeServer.id);
+  const { needs: queueEntries, replies: allReplyEntries } = useMemo(
+    () => splitAttentionQueue(attentionQueueEntries(attentionQueue.data, activeAgents)),
+    [attentionQueue.data, activeAgents],
+  );
+  const replyEntries = useMemo<ReadonlyMap<string, readonly QueueEntry[]>>(
+    () =>
+      mutedAgentIds.size === 0
+        ? allReplyEntries
+        : new Map([...allReplyEntries].filter(([agentId]) => !mutedAgentIds.has(agentId))),
+    [allReplyEntries, mutedAgentIds],
+  );
+  const listedUnreadAgentIds = useMemo(() => {
+    const unread = replyEntries.size === 0 ? unreadAgentIds : [...new Set([...unreadAgentIds, ...replyEntries.keys()])];
+    return mutedAgentIds.size === 0 ? unread : unread.filter((agentId) => !mutedAgentIds.has(agentId));
+  }, [unreadAgentIds, replyEntries, mutedAgentIds]);
+  const canMarkAllRead = (hasUnread || replyEntries.size > 0) && !markingAllRead && activeServerOnline;
+  const queueAgentIds = useMemo<ReadonlySet<string>>(
+    () => (queueEntries.length > 0 ? new Set(queueEntries.map((entry) => entry.agent.id)) : NO_WAITING_AGENT_IDS),
+    [queueEntries],
+  );
+  const listedWaitingAgentIds = useWaitingAgentIds();
+  const queueShown =
+    attentionQueue.supported &&
+    !attentionQueue.isPending &&
+    (attentionQueue.online || attentionQueue.data !== undefined);
+  const waitingAgentIds = queueShown ? NO_WAITING_AGENT_IDS : listedWaitingAgentIds;
+  const agentIdsOutOfList = queueShown ? queueAgentIds : listedWaitingAgentIds;
   const chatOrder = useChatOrderPreference((state) => state.order);
   const unreadChatIds = useMemo(
     () =>
       chatOrder === "manual" || chatOrder === "recent"
         ? NO_CHAT_IDS
         : new Set<string>([
-            ...unreadAgentIds,
+            ...listedUnreadAgentIds,
             ...openChannels.filter((channel) => channel.unreadCount > 0).map((channel) => channel.id),
           ]),
-    [chatOrder, unreadAgentIds, openChannels],
+    [chatOrder, listedUnreadAgentIds, openChannels],
   );
   const [dragging, setDragging] = useState(false);
-  const heldItems = useRef<MobileSidebarItem[] | null>(null);
-  const items = useMemo(() => {
-    if (dragging && chatOrder !== "manual" && heldItems.current) return heldItems.current;
+  const sortedItems = useMemo(() => {
     const layout = sidebar?.layout ?? null;
-    const listedAgents = unpinnedAgents.filter((agent) => !waitingAgentIds.has(agent.id));
+    const listedAgents = unpinnedAgents.filter((agent) => !agentIdsOutOfList.has(agent.id));
     const listedChannels = openChannels.filter((channel) => !pinnedChannelIds.includes(channel.id));
     const unread = unreadChatIds;
-    const grouped = chatOrder === "unread-group";
-    const next = [
+    const aside = chatOrder === "unread-group" ? mobileChatsOutsideFolders(layout, unread) : null;
+    return [
       ...mobileWaitingItems(
         layout,
         unpinnedAgents.filter((agent) => waitingAgentIds.has(agent.id)),
       ),
-      ...(grouped
+      ...(aside
         ? mobileUnreadItems(
             layout,
-            listedAgents.filter((agent) => unread.has(agent.id)),
-            listedChannels.filter((channel) => unread.has(channel.id)),
+            listedAgents.filter((agent) => aside.has(agent.id)),
+            listedChannels.filter((channel) => aside.has(channel.id)),
           )
         : []),
       ...mobileSidebarItems(layout, listedAgents, listedChannels, undefined, t, {
         recent: chatOrder === "recent",
         unreadFirst: chatOrder === "unread-first" ? unread : null,
-        aside: grouped ? unread : null,
+        aside,
+        folderPins,
       }),
     ];
-    heldItems.current = next;
-    return next;
   }, [
     sidebar?.layout,
     unpinnedAgents,
     waitingAgentIds,
+    agentIdsOutOfList,
     openChannels,
     pinnedChannelIds,
+    folderPins,
     chatOrder,
     unreadChatIds,
-    dragging,
     t,
   ]);
-  const visibleSectionIds = useMemo(
-    () => items.filter((item) => item.kind === "section").map((item) => item.id),
-    [items],
-  );
+  const listDrag: ListDrag = dragging ? (chatOrder === "manual" ? "live" : "frozen") : null;
+  const { hold: orderHold, items } = useListOrderHold(sortedItems, listDrag);
   const insets = useSafeAreaInsets();
   const barTop = useBarTop();
   const focused = useIsFocused();
@@ -525,6 +605,9 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   useEffect(() => {
     if (listServerId) scroll.scrolled.set(0);
   }, [listServerId, scroll.scrolled]);
+  useEffect(() => {
+    if (listReady && hasSelectedServer) serverOpenShown(listServerId, activeServerOnline ? "live" : "saved");
+  }, [listReady, hasSelectedServer, listServerId, activeServerOnline]);
   const showAgentsScene =
     hasSelectedServer &&
     activeServerOnline &&
@@ -584,44 +667,42 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     [activeServer.id, cardEdge, cardMotionOff, cardServer],
   );
   const [collapseLayout, setCollapseLayout] = useState<SidebarLayoutSnapshot | null>(null);
-  const collapsedRowIds = useMemo(() => {
-    const ids = new Set<string>();
-    let sectionCollapsed = false;
-    for (const item of items) {
-      if (item.kind === "waiting" || item.kind === "unread") sectionCollapsed = false;
-      else if (item.kind === "section") {
-        const hidden = item.ancestorIds.some((ancestorId) => collapsedSectionIds.has(ancestorId));
-        if (hidden) ids.add(item.id);
-        sectionCollapsed = hidden || collapsedSectionIds.has(item.id);
-      } else if (sectionCollapsed) ids.add(item.id);
-    }
-    return ids;
-  }, [items, collapsedSectionIds]);
   const unreadCounts = useUnreadCounts();
   const activeAgentIds = useMemo(() => activeAgents.map((agent) => agent.id), [activeAgents]);
   useHomeThreadState(activeServer.id, activeAgentIds);
-  const folderUnreadKey = useMemo(() => {
-    if (!collapsedSectionIds.size) return "[]";
-    const unread = new Set(unreadAgentIds);
-    const counts = new Map<string, number>();
-    let folderIds: readonly string[] = [];
-    for (const item of items) {
-      if (item.kind === "waiting" || item.kind === "unread") folderIds = [];
-      else if (item.kind === "section")
-        folderIds = [...item.ancestorIds, item.id].filter((id) => collapsedSectionIds.has(id));
-      else {
-        const count =
-          item.kind === "channel"
-            ? item.channel.unreadCount
-            : unread.has(item.id)
-              ? Math.max(1, unreadCounts[item.id] ?? 1)
-              : 0;
-        if (count > 0) for (const folderId of folderIds) counts.set(folderId, (counts.get(folderId) ?? 0) + count);
-      }
-    }
-    return JSON.stringify([...counts]);
-  }, [items, collapsedSectionIds, unreadAgentIds, unreadCounts]);
-  const folderUnread = useMemo(() => new Map<string, number>(JSON.parse(folderUnreadKey)), [folderUnreadKey]);
+  const keptRows = useRef<readonly ChatListRow[]>(NO_ROWS);
+  const rows = useMemo(() => {
+    keptRows.current = chatListRows(
+      { items, collapsedSectionIds, unreadAgentIds: listedUnreadAgentIds, unreadCounts },
+      keptRows.current,
+    );
+    return keptRows.current;
+  }, [items, collapsedSectionIds, listedUnreadAgentIds, unreadCounts]);
+  const [rowActivation] = useState(createChatRowActivation);
+  useEffect(() => {
+    if (!listServerId) return;
+    rowActivation.reset();
+    orderHold.cancel();
+  }, [rowActivation, orderHold, listServerId]);
+  useEffect(() => {
+    rowActivation.setKeys(rows.map(listRowKey));
+  }, [rowActivation, rows]);
+  const startListTouch = useCallback(() => {
+    rowActivation.onTouchStart();
+    orderHold.onTouchStart();
+  }, [rowActivation, orderHold]);
+  const endListTouch = useCallback(
+    (event: GestureResponderEvent) => {
+      rowActivation.onTouchEnd(event);
+      orderHold.onTouchEnd(event);
+    },
+    [rowActivation, orderHold],
+  );
+  const keptSectionIds = useRef<readonly string[]>(NO_SECTION_IDS);
+  const visibleSectionIds = useMemo(() => {
+    keptSectionIds.current = chatListSectionIds(rows, keptSectionIds.current);
+    return keptSectionIds.current;
+  }, [rows]);
   const sidebarLayout = sidebar?.layout ?? null;
   const serverId = activeServer.id;
   const toggleSection = useCallback(
@@ -633,8 +714,9 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   );
   const rowOffset = hasPins ? 1 + pinnedAgents.length + pinnedChannels.length : 0;
   const renderRow = useCallback(
-    ({ item, index }: { item: MobileSidebarItem; index: number }) =>
-      item.kind === "waiting" ? (
+    ({ item: row, index }: { item: ChatListRow; index: number }) => {
+      const { item } = row;
+      return item.kind === "waiting" ? (
         <AgentListRowReveal index={index + rowOffset} reveal={listReveal}>
           <AgentWaitingGroupHeader count={item.count} />
         </AgentListRowReveal>
@@ -643,21 +725,21 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
           <AgentUnreadGroupHeader count={item.count} />
         </AgentListRowReveal>
       ) : item.kind === "section" ? (
-        <CollapsingRow collapsed={collapsedRowIds.has(item.id)}>
+        <CollapsingRow collapsed={row.hidden}>
           <AgentListRowReveal index={index + rowOffset} reveal={listReveal}>
             <SectionDropTarget sectionId={item.id}>
               <SidebarSectionHeader
-                key={`${activeServer.id}:${item.id}`}
+                key={`${serverId}:${item.id}`}
                 id={item.id}
                 name={item.name}
                 title={item.title}
                 parentName={item.parentName}
                 custom={item.custom}
                 empty={item.empty}
-                unread={folderUnread.get(item.id) ?? 0}
+                unread={row.unread}
                 visibleSectionIds={visibleSectionIds}
-                collapsed={collapsedSectionIds.has(item.id)}
-                first={index === 0}
+                collapsed={row.folderCollapsed}
+                first={row.first}
                 onToggle={toggleSection}
               />
             </SectionDropTarget>
@@ -666,34 +748,27 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
       ) : item.kind === "channel" ? (
         <TransitioningChatRow
           channel={item.channel}
-          serverId={activeServer.id}
+          serverId={serverId}
           channelAgents={channelAgents}
           index={index + rowOffset}
           reveal={listReveal}
-          collapsed={collapsedRowIds.has(item.id)}
+          collapsed={row.hidden}
         />
       ) : (
         <TransitioningChatRow
           agent={item.agent}
+          serverId={serverId}
+          replies={replyEntries.get(item.agent.id)}
           index={index + rowOffset}
           reveal={listReveal}
-          collapsed={collapsedRowIds.has(item.id)}
+          collapsed={row.hidden}
         />
-      ),
-    [
-      activeServer.id,
-      channelAgents,
-      collapsedRowIds,
-      collapsedSectionIds,
-      folderUnread,
-      listReveal,
-      rowOffset,
-      toggleSection,
-      visibleSectionIds,
-    ],
+      );
+    },
+    [serverId, channelAgents, listReveal, rowOffset, toggleSection, visibleSectionIds, replyEntries],
   );
   const renderItem = useCallback(
-    (info: { item: MobileSidebarItem; index: number }) => (
+    (info: { item: ChatListRow; index: number }) => (
       <HomeCardRow
         card={homeCard}
         background={cardBackground}
@@ -817,7 +892,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   };
   const openServersButton = (
     <HeaderIconButton accessibilityLabel={t("mobile.agent.home.openServers")} glass={buttonGlass} onPress={openDrawer}>
-      <PanelLeft color={iconColor} size={22} strokeWidth={2} style={MIRROR_IN_RTL} />
+      <PanelLeft color={iconColor} size={22} style={MIRROR_IN_RTL} />
     </HeaderIconButton>
   );
   const headerLeading = (
@@ -861,11 +936,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
           className="size-12 items-center justify-center"
         >
           <HeaderGlass glass={buttonGlass}>
-            {isAndroid ? (
-              <EllipsisVertical color={iconColor} size={22} strokeWidth={2} />
-            ) : (
-              <Ellipsis color={iconColor} size={22} strokeWidth={2} />
-            )}
+            {isAndroid ? <EllipsisVertical color={iconColor} size={22} /> : <Ellipsis color={iconColor} size={22} />}
           </HeaderGlass>
         </View>
       </MenuView>
@@ -906,153 +977,169 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
             />
           ) : listReady ? (
             <ChatDragProvider screen={dragScreen}>
-              <Animated.FlatList
-                key={activeServer.id}
-                ref={listRef}
-                scrollEnabled={!dragging}
-                onLayout={(event) => {
-                  dragScroll.current.viewport = event.nativeEvent.layout.height;
-                  listReveal.onLayout();
-                }}
-                onContentSizeChange={(_width, height) => {
-                  dragScroll.current.content = height;
-                }}
-                itemLayoutAnimation={
-                  listReveal.finished && sidebar?.layout !== collapseLayout ? LIST_REFLOW : undefined
-                }
-                skipEnteringExitingAnimations
-                removeClippedSubviews={false}
-                className={homeCard ? "flex-1" : "flex-1 bg-background"}
-                style={{ marginLeft: insets.left, marginRight: insets.right }}
-                alwaysBounceVertical={false}
-                contentContainerClassName={items.length > 0 ? undefined : "grow"}
-                contentContainerStyle={{
-                  paddingTop: scroll.ownsInset ? headerHeight : 0,
-                  paddingBottom: insets.bottom + HOME_SEARCH_HEIGHT + 24,
-                }}
-                scrollEventThrottle={16}
-                onScroll={scroll.onScroll}
-                contentInsetAdjustmentBehavior={scroll.ownsInset ? "never" : "always"}
-                data={items}
-                keyExtractor={listItemKey}
-                renderItem={renderItem}
-                initialNumToRender={LIST_BATCH}
-                maxToRenderPerBatch={LIST_BATCH}
-                windowSize={dragging ? LIST_DRAG_WINDOW_SIZE : LIST_WINDOW_SIZE}
-                ListHeaderComponent={
-                  <View onLayout={(event) => layoutStage(event.nativeEvent.layout.height)}>
-                    <AgentListRowReveal index={0} reveal={listReveal}>
-                      {hasSelectedServer ? <AppUpdateSpacer header={updateHeader} headerHeight={headerHeight} /> : null}
-                      {hasSelectedServer ? <OtaUpdateSpacer banner={otaBanner} /> : null}
-                      {sidebar?.error ? (
-                        <View className="gap-2 px-4">
-                          <Typography.Paragraph className="text-danger-text">
-                            {sourceText(sidebar.error)}
-                          </Typography.Paragraph>
-                          <Button
-                            variant="secondary"
-                            onPress={() =>
-                              void workspace()
-                                .refreshServer(activeServer.id)
-                                .catch(() => undefined)
-                            }
-                          >
-                            <Button.Label>{t("mobile.agent.home.retrySections")}</Button.Label>
-                          </Button>
-                        </View>
-                      ) : null}
-                    </AgentListRowReveal>
-                    <PinnedAgentsGrid
-                      agents={pinnedAgents}
-                      animateLayout={!updateHeader.moving && !otaBanner.moving}
-                      dropZone={dragging && !hasPins}
-                      reveal={listReveal}
-                      revealOffset={1}
-                    >
-                      {pinnedChannels.length > 0
-                        ? pinnedChannels.map((channel) => (
-                            <ChannelListRow
-                              key={channel.id}
-                              channel={channel}
-                              serverId={activeServer.id}
-                              agents={channelAgents}
-                              pinned
+              <ChatRowActivationContext value={rowActivation}>
+                <Animated.FlatList
+                  key={activeServer.id}
+                  ref={listRef}
+                  scrollEnabled={!dragging}
+                  onLayout={(event) => {
+                    dragScroll.current.viewport = event.nativeEvent.layout.height;
+                    listReveal.onLayout();
+                  }}
+                  onContentSizeChange={(_width, height) => {
+                    dragScroll.current.content = height;
+                  }}
+                  itemLayoutAnimation={
+                    listReveal.finished && sidebar?.layout !== collapseLayout ? LIST_REFLOW : undefined
+                  }
+                  skipEnteringExitingAnimations
+                  removeClippedSubviews={false}
+                  className={homeCard ? "flex-1" : "flex-1 bg-background"}
+                  style={{ marginLeft: insets.left, marginRight: insets.right }}
+                  alwaysBounceVertical={false}
+                  contentContainerClassName={items.length > 0 ? undefined : "grow"}
+                  contentContainerStyle={{
+                    paddingTop: scroll.ownsInset ? headerHeight : 0,
+                    paddingBottom: insets.bottom + HOME_SEARCH_HEIGHT + 24,
+                  }}
+                  scrollEventThrottle={16}
+                  onScroll={scroll.onScroll}
+                  contentInsetAdjustmentBehavior={scroll.ownsInset ? "never" : "always"}
+                  data={rows}
+                  keyExtractor={listRowKey}
+                  renderItem={renderItem}
+                  onViewableItemsChanged={rowActivation.showVisible}
+                  onTouchStart={startListTouch}
+                  onTouchEnd={endListTouch}
+                  onTouchCancel={endListTouch}
+                  onScrollBeginDrag={orderHold.onScrollBeginDrag}
+                  onScrollEndDrag={orderHold.onScrollEndDrag}
+                  onMomentumScrollBegin={orderHold.onMomentumScrollBegin}
+                  onMomentumScrollEnd={orderHold.onMomentumScrollEnd}
+                  initialNumToRender={LIST_BATCH}
+                  maxToRenderPerBatch={LIST_BATCH}
+                  windowSize={dragging ? LIST_DRAG_WINDOW_SIZE : LIST_WINDOW_SIZE}
+                  ListHeaderComponent={
+                    <View onLayout={(event) => layoutStage(event.nativeEvent.layout.height)}>
+                      <AgentListRowReveal index={0} reveal={listReveal}>
+                        {hasSelectedServer ? (
+                          <AppUpdateSpacer header={updateHeader} headerHeight={headerHeight} />
+                        ) : null}
+                        {hasSelectedServer ? <OtaUpdateSpacer banner={otaBanner} /> : null}
+                        {sidebar?.error ? (
+                          <View className="px-4">
+                            <RetryLine
+                              message={sourceText(sidebar.error)}
+                              onRetry={() =>
+                                void workspace()
+                                  .refreshServer(activeServer.id)
+                                  .catch(() => undefined)
+                              }
                             />
-                          ))
-                        : null}
-                    </PinnedAgentsGrid>
-                    <HomeCardTop
-                      card={homeCard}
-                      background={cardBackground}
-                      serverId={activeServer.id}
-                      cardServer={cardServer}
-                      settled={listReveal.finished}
-                    />
-                  </View>
-                }
-                ListEmptyComponent={
-                  serverDirectoryState === "error" && servers.length === 0 ? (
-                    <View className="flex-1 items-center justify-center gap-5 px-8 py-16">
-                      <View className="size-16 items-center justify-center rounded-3xl bg-control">
-                        <WifiOff color={mutedColor} size={28} strokeWidth={1.6} />
-                      </View>
-                      <View className="items-center gap-1.5">
-                        <Typography.Heading type="h4">{t("mobile.agent.home.serversFailed")}</Typography.Heading>
-                        <Typography.Paragraph align="center" className="text-text-secondary">
-                          {serverDirectoryError
+                          </View>
+                        ) : null}
+                        {channels.supported && channels.error && !channels.listed ? (
+                          <View className="px-4">
+                            <RetryLine
+                              message={t("mobile.channel.list.loadFailed")}
+                              retrying={channels.loading}
+                              onRetry={() => void channels.store.refresh(activeServer.id)}
+                            />
+                          </View>
+                        ) : null}
+                      </AgentListRowReveal>
+                      <PinnedAgentsGrid
+                        agents={pinnedAgents}
+                        animateLayout={!updateHeader.moving && !otaBanner.moving}
+                        dropZone={dragging && !hasPins}
+                        reveal={listReveal}
+                        revealOffset={1}
+                      >
+                        {pinnedChannels.length > 0
+                          ? pinnedChannels.map((channel) => (
+                              <ChannelListRow
+                                key={channel.id}
+                                channel={channel}
+                                serverId={activeServer.id}
+                                agents={channelAgents}
+                                pinned
+                              />
+                            ))
+                          : null}
+                      </PinnedAgentsGrid>
+                      {queueShown ? (
+                        <AttentionQueueSection
+                          serverId={activeServer.id}
+                          queue={attentionQueue}
+                          entries={queueEntries}
+                          replies={replyEntries}
+                        />
+                      ) : null}
+                      <HomeCardTop
+                        card={homeCard}
+                        background={cardBackground}
+                        serverId={activeServer.id}
+                        cardServer={cardServer}
+                        settled={listReveal.finished}
+                      />
+                    </View>
+                  }
+                  ListEmptyComponent={
+                    serverDirectoryState === "error" && servers.length === 0 ? (
+                      <LoadFailedView
+                        icon={WifiOff}
+                        title={t("mobile.agent.home.serversFailed")}
+                        message={
+                          serverDirectoryError
                             ? sourceText(serverDirectoryError)
-                            : t("mobile.agent.home.serversFailedBody")}
-                        </Typography.Paragraph>
-                      </View>
-                      <Button
-                        size="md"
-                        variant="secondary"
-                        onPress={() =>
+                            : t("mobile.agent.home.serversFailedBody")
+                        }
+                        onRetry={() =>
                           void workspace()
                             .refreshServers()
                             .catch(() => undefined)
                         }
-                      >
-                        <Button.Label>{t("common.tryAgain")}</Button.Label>
-                      </Button>
-                    </View>
-                  ) : servers.length === 0 ? (
-                    <View className="flex-1 items-center justify-center gap-5 px-8 py-16">
-                      <View className="size-16 items-center justify-center rounded-3xl bg-control">
-                        <Layers3 color={mutedColor} size={28} strokeWidth={1.6} />
+                      />
+                    ) : servers.length === 0 ? (
+                      <View className="flex-1 items-center justify-center gap-5 px-8 py-16">
+                        <View className="size-16 items-center justify-center rounded-3xl bg-control">
+                          <Layers3 color={mutedColor} size={28} />
+                        </View>
+                        <View className="items-center gap-1.5">
+                          <Typography.Heading type="h4">{t("mobile.agent.home.noServers")}</Typography.Heading>
+                          <Typography.Paragraph align="center" className="text-text-secondary">
+                            {t("mobile.agent.home.noServersBody")}
+                          </Typography.Paragraph>
+                        </View>
+                        <Button size="md" variant="secondary" onPress={openDrawer}>
+                          <Button.Label>{t("mobile.agent.home.openServers")}</Button.Label>
+                        </Button>
                       </View>
-                      <View className="items-center gap-1.5">
-                        <Typography.Heading type="h4">{t("mobile.agent.home.noServers")}</Typography.Heading>
-                        <Typography.Paragraph align="center" className="text-text-secondary">
-                          {t("mobile.agent.home.noServersBody")}
-                        </Typography.Paragraph>
+                    ) : !hasSelectedServer ? (
+                      <View className="flex-1 items-center justify-center gap-5 px-8 py-16">
+                        <Typography.Heading type="h4">{t("mobile.agent.home.chooseServer")}</Typography.Heading>
+                        <Button size="md" variant="secondary" onPress={openDrawer}>
+                          <Button.Label>{t("mobile.agent.home.openServers")}</Button.Label>
+                        </Button>
                       </View>
-                      <Button size="md" variant="secondary" onPress={openDrawer}>
-                        <Button.Label>{t("mobile.agent.home.openServers")}</Button.Label>
-                      </Button>
-                    </View>
-                  ) : !hasSelectedServer ? (
-                    <View className="flex-1 items-center justify-center gap-5 px-8 py-16">
-                      <Typography.Heading type="h4">{t("mobile.agent.home.chooseServer")}</Typography.Heading>
-                      <Button size="md" variant="secondary" onPress={openDrawer}>
-                        <Button.Label>{t("mobile.agent.home.openServers")}</Button.Label>
-                      </Button>
-                    </View>
-                  ) : activeAgents.length === 0 && !activeServerOnline ? (
-                    <View className="flex-1 items-center justify-center gap-5 px-8 py-16">
-                      <WifiOff color={mutedColor} size={28} strokeWidth={1.6} />
-                      <View className="items-center gap-1.5">
-                        <Typography.Heading type="h4">{t("mobile.agent.home.waiting")}</Typography.Heading>
-                        <Typography.Paragraph align="center" className="text-text-secondary">
-                          {t("mobile.agent.home.waitingBody")}
-                        </Typography.Paragraph>
+                    ) : activeAgents.length === 0 && !activeServerOnline ? (
+                      <View className="flex-1 items-center justify-center gap-5 px-8 py-16">
+                        <WifiOff color={mutedColor} size={28} />
+                        <View className="items-center gap-1.5">
+                          <Typography.Heading type="h4">{t("mobile.agent.home.waiting")}</Typography.Heading>
+                          <Typography.Paragraph align="center" className="text-text-secondary">
+                            {showsPublishHint
+                              ? t("mobile.agent.home.waitingOwnerBody", { name: activeServer.name })
+                              : t("mobile.agent.home.waitingBody")}
+                          </Typography.Paragraph>
+                        </View>
                       </View>
-                    </View>
-                  ) : activeAgents.length === 0 ? (
-                    <EmptyAgentsScene onAddAgent={addAgent} />
-                  ) : undefined
-                }
-              />
+                    ) : activeAgents.length === 0 ? (
+                      <EmptyAgentsScene onAddAgent={addAgent} />
+                    ) : undefined
+                  }
+                />
+              </ChatRowActivationContext>
             </ChatDragProvider>
           ) : null}
         </HomeSearchList>
@@ -1077,19 +1164,24 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
 
       {pane ? (
         headerActions && !search.open ? (
-          <View
-            className="absolute flex-row items-center justify-between gap-2"
-            pointerEvents="box-none"
-            style={{
-              top: barTop,
-              left: insets.left + (isIOS ? 16 : 4),
-              right: insets.right + (isIOS ? 16 : 4),
-              height: PANE_BAR_HEIGHT,
-            }}
+          <CornerSafeArea
+            cornerAdaptation="horizontal"
+            style={{ position: "absolute", top: barTop, left: 0, right: 0, height: PANE_BAR_HEIGHT }}
           >
-            {headerLeading}
-            {headerTrailing}
-          </View>
+            {(barInsets) => (
+              <View
+                className="flex-1 flex-row items-center justify-between gap-2"
+                pointerEvents="box-none"
+                style={{
+                  paddingLeft: barInsets.left + (isIOS ? 16 : 4),
+                  paddingRight: barInsets.right + (isIOS ? 16 : 4),
+                }}
+              >
+                {headerLeading}
+                {headerTrailing}
+              </View>
+            )}
+          </CornerSafeArea>
         ) : null
       ) : null}
 
@@ -1209,7 +1301,7 @@ function NoChatOpen() {
     <View className="flex-1 items-center justify-center gap-5 bg-background px-8">
       <Stack.Screen options={{ headerShown: false, title: "" }} />
       <View className="size-16 items-center justify-center rounded-3xl bg-control">
-        <MessagesSquare color={String(muted)} size={28} strokeWidth={1.6} />
+        <MessagesSquare color={String(muted)} size={28} />
       </View>
       <View className="items-center gap-1.5">
         <Typography.Heading type="h4">{t("mobile.agent.home.noChatOpen")}</Typography.Heading>

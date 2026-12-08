@@ -20,7 +20,7 @@ const CREDENTIAL_ASSIGNMENT = new RegExp(
   "giu",
 );
 const KNOWN_SECRET_PREFIXES =
-  /(?<![A-Za-z0-9_-])(?:(?:sk-ant|sk-|sk_|xai-|ghp_|gho_|ghu_|ghr_|ghs_|github_pat_|AKIA|xox[abeoprs]-|xapp-|glpat-|rk_live_|rk_test_)[A-Za-z0-9._-]{8,}|whsec_[A-Za-z0-9+/=._-]{8,}|AIza[A-Za-z0-9_-]{30,}|(?:npm|hf|gsk)_[A-Za-z0-9]{30,}|ASIA[A-Z0-9]{16}(?![A-Za-z0-9])|ya29\.[A-Za-z0-9_-]{20,}|1\/\/0[A-Za-z0-9_-]{20,}|GOCSPX-[A-Za-z0-9_-]{20,}|(?:bot)?\d{6,12}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-]))/g;
+  /(?<![A-Za-z0-9_-])(?:(?:sk-ant|sk-|sk_|xai-|ghp_|gho_|ghu_|ghr_|ghs_|github_pat_|AKIA|xox[abeoprs]-|xapp-|glpat-|rk_live_|rk_test_)[A-Za-z0-9._-]{8,}|whsec_[A-Za-z0-9+/=._-]{8,}|AIza[A-Za-z0-9_-]{30,}|(?:npm|hf|gsk)_[A-Za-z0-9]{30,}|ASIA[A-Z0-9]{16}(?![A-Za-z0-9])|ya29\.[A-Za-z0-9_-]{20,}|oba1\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|1\/\/0[A-Za-z0-9_-]{20,}|GOCSPX-[A-Za-z0-9_-]{20,}|(?:bot)?\d{6,12}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-]))/g;
 const WEBHOOK_URL_SECRET =
   /(https:\/\/(?:hooks\.slack\.com\/(?:services|workflows|triggers)\/|(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/))(?!\[redacted\])[^\s"'<>?#)\]]+/giu;
 const JSON_WEB_TOKEN = /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g;
@@ -51,6 +51,7 @@ const LABEL_MARKER = "__openbot_registered_secret_authorization";
 const MARKERS = new RegExp(`${VALUE_MARKER}|${LABEL_MARKER}`, "gu");
 const registeredSecrets = new Set<string>();
 let registeredSecretPattern: RegExp | null = null;
+let longestSpacedSecret = 0;
 const publicValues = new Set<string>();
 
 export function registerPublicValues(values: Iterable<string>): void {
@@ -108,6 +109,17 @@ function rebuildRegisteredSecretPattern(): void {
     .sort((left, right) => right.length - left.length)
     .map((secret) => secret.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
   registeredSecretPattern = alternatives.length === 0 ? null : new RegExp(alternatives.join("|"), "gu");
+  longestSpacedSecret = longestSpacedValue(secrets);
+}
+
+export function longestSpacedValue(values: Iterable<string>): number {
+  let longest = 0;
+  for (const value of values) if (/\s/u.test(value)) longest = Math.max(longest, value.length);
+  return longest;
+}
+
+export function longestSpacedSecretLength(): number {
+  return longestSpacedSecret;
 }
 
 function uriEncoded(value: string): string | null {
@@ -132,6 +144,16 @@ export function redactSecrets(value: string): string {
 
 export function containsSecret(value: string): boolean {
   return redact(value, true, "keep") !== value;
+}
+
+export function containsSecretBesidesSavedValues(value: string): boolean {
+  const pattern = registeredSecretPattern;
+  registeredSecretPattern = null;
+  try {
+    return containsSecret(value);
+  } finally {
+    registeredSecretPattern = pattern;
+  }
 }
 
 export function redactPostText(value: string): string {

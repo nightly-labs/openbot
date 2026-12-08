@@ -2,6 +2,7 @@ import type { ChatWindowTarget } from "@openbot/contracts/ipc";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { CONVERSATION_UNREAD_FROM_CAPABILITY } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
 import { AGENT_HIDDEN_CAPABILITY } from "@openbot/contracts/team-protocol/current";
+import { SIDEBAR_FOLDER_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { Sidebar } from "@openbot/ui/features/sidebar/Sidebar";
 import { SidebarChromeExtensionCard } from "@openbot/ui/features/sidebar/SidebarChromeExtensionCard";
@@ -23,10 +24,15 @@ import { useTurns } from "../../turns";
 import { useAuth } from "../account/account-context";
 import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { useAgentThreads } from "../agent-threads/agent-threads-context";
-import type { ThreadWaits } from "../agent-threads/conversation-threads";
 import { sidebarAgentThreads } from "../agent-threads/sidebar-agent-threads";
 import { useAgentActions } from "../agents/agent-actions";
 import { createAgentActivity } from "../agents/agent-activity";
+import {
+  createNewestThreadLoading,
+  createSideThreadWaitLoading,
+  sideThreadToOpen,
+  threadWaitsOf,
+} from "../agents/agent-thread-attention";
 import { useAgents } from "../agents/agents-context";
 import { useChannels } from "../channels/channels-context";
 import { useConversation } from "../conversation/conversation-context";
@@ -110,7 +116,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     () => new Set(agentList().flatMap((agent) => ((agentUnreadReplies()[agent.id] ?? 0) > 0 ? [agent.id] : []))),
   );
   const newAgentThread = () =>
-    agentTasks.available() && !platform.chatWindow
+    agentTasks.available() && !platform.secondaryWindow
       ? (agentId: string) => {
           if (selectAgent(agentId)) agentThreads.startNew(agentId);
         }
@@ -137,12 +143,16 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     sidebarTabIds,
     setSidebarTabIds,
     pinnedSidebarItems,
+    folderPinnedSidebarItems,
     sidebarPeopleOrder,
     pinSidebarItem,
     unpinSidebarItem,
+    pinSidebarItemInFolder,
+    unpinSidebarItemFromFolder,
     reorderPinnedSidebarItems,
     reorderSidebarPeople,
   } = useSidebar();
+  const folderPinsSupported = () => activeServerSupportsCapability(SIDEBAR_FOLDER_PINS_CAPABILITY);
   const [mobileAppDismissed, setMobileAppDismissed] = createSignal(
     window.localStorage.getItem(MOBILE_APP_DISMISSED_STORAGE_KEY) === "true",
   );
@@ -150,6 +160,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     sidebarAgentOrder(agentList(), {
       layout: sidebarLayout(),
       pinnedItems: pinnedSidebarItems(),
+      folderPinnedItems: folderPinnedSidebarItems(),
       hiddenAgentIds: userHiddenAgentIds(),
     }).filter((agent) => !userHiddenAgentIds().has(agent.id)),
   );
@@ -213,19 +224,14 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
 
   const { agentStates: sidebarAgentStates, agentMoods } = createAgentActivity();
 
-  const waits = createMemo((): ThreadWaits => {
-    const prompts = Object.values(pendingPrompts());
-    return {
-      prompts: prompts.flatMap((event) => (event?.type === "prompt" ? [event] : [])),
-      takeovers: prompts.flatMap((event) => (event?.type === "browser-takeover-requested" ? [event.request] : [])),
-      approvals: approvals(),
-    };
-  });
+  const waits = createMemo(() => threadWaitsOf(pendingPrompts(), approvals()));
+  createSideThreadWaitLoading({ tasks: () => agentTasks, agents: agentList, waits });
+  createNewestThreadLoading({ tasks: () => agentTasks, agents: agentList });
   const channelWaits = createMemo(() => sidebarChannelWaits({ channels: visibleChannels(), ...waits() }));
   const activeAgentId = () => (activeDirectMember() || channels.state.selectedId ? "" : (activeAgent()?.id ?? ""));
   const agentChatShown = (agentId: string) => agentId === activeAgentId() && !windowPage.conversationCovered();
   const sideThreads = createMemo(() =>
-    platform.chatWindow
+    platform.secondaryWindow
       ? undefined
       : sidebarAgentThreads({
           tasks: agentTasks,
@@ -323,9 +329,24 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         peopleOrder={sidebarPeopleOrder()}
         onPin={pinSidebarItem}
         onUnpin={unpinSidebarItem}
+        folderPinnedItems={folderPinnedSidebarItems()}
+        onFolderPin={folderPinsSupported() ? pinSidebarItemInFolder : undefined}
+        onFolderUnpin={folderPinsSupported() ? unpinSidebarItemFromFolder : undefined}
         onReorderPinned={reorderPinnedSidebarItems}
         onReorderPeople={reorderSidebarPeople}
-        onSelectAgent={(agentId) => selectAgent(agentId, agentChatShown(agentId) ? MAIN_THREAD_ID : undefined)}
+        onSelectAgent={(agentId) =>
+          selectAgent(
+            agentId,
+            agentChatShown(agentId)
+              ? MAIN_THREAD_ID
+              : sideThreadToOpen(
+                  agentTasks,
+                  agentList().find((agent) => agent.id === agentId),
+                  waits(),
+                  sidebarAgentStates()[agentId],
+                )?.id,
+          )
+        }
         onSelectPerson={(memberId) => void selectDirectMember(memberId)}
         onPreloadDirectConversation={props.peopleEnabled ? () => void DirectConversation.preload() : undefined}
         onCreateAgent={() => {

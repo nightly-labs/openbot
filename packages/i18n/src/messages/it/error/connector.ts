@@ -65,6 +65,8 @@ export const messages = {
   "error.connector.onePasswordUnreachable":
     "OpenBot non è riuscito a connettersi a 1Password. Controlla la connessione a internet e riprova.",
   "error.connector.onePasswordRateLimited": "1Password ha ricevuto troppe richieste. Attendi qualche minuto e riprova.",
+  "error.connector.onePasswordRequestLimit":
+    "1Password ha ricevuto troppe richieste dai service account. Riprova tra 1 ora. Se non funziona ancora, il tuo account 1Password ha raggiunto il limite giornaliero: riprova tra 24 ore. Tutti i service account del tuo account contano per questo limite.",
   "error.connector.onePasswordNoVault":
     "Il service account non può leggere nessun vault. Dagli accesso a un vault e riprova.",
   "error.connector.onePasswordReadFailed":
@@ -89,6 +91,8 @@ export const messages = {
     "Impossibile installare la CLI di Bitwarden su questo server. Controlla la sua connessione di rete, poi connetti di nuovo.",
   "error.connector.bitwardenCliCannotStart":
     "La CLI di Bitwarden non si è avviata su questo server. Connetti di nuovo. Se ancora non si avvia, scegli Aiuto > Segnala un problema.",
+  "error.connector.bitwardenCliOutdated":
+    "Bitwarden ha rifiutato la CLI di Bitwarden su questo server perché è troppo vecchia. Aggiorna OpenBot su questo server, poi connettiti di nuovo. Se hai installato bw su questo server da solo, aggiorna anche quello.",
   "error.connector.bitwardenFileUnreadable": "Il file di connessione di Bitwarden non è leggibile.",
   "error.connector.passwordManagerUnknown": "OpenBot non conosce questo gestore di password.",
   "error.connector.passwordManagerMethod": "Questo gestore di password non può connettersi in questo modo.",

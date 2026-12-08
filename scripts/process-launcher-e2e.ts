@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
+import { type OutputReport, outputChecks } from "./process-launcher-e2e-output";
 
 const logger = createOpenBotLogger("process-launcher-e2e");
 const OUTPUT = resolve(".openbot-build/process-launcher-e2e");
@@ -54,6 +55,17 @@ interface Timing {
   firstOutputMs: { p50: number; p95: number; max: number };
 }
 
+interface OrphanPipeStop {
+  exit: { code: number | null; signal: string | null } | null;
+  stopMs: number;
+  holderAliveAtStop: boolean;
+  closedAfterHolder: boolean;
+  holdMs: number;
+}
+
+const stopsAtExit = (stop: OrphanPipeStop) =>
+  stop.exit !== null && stop.holderAliveAtStop && stop.stopMs < stop.holdMs / 3 && stop.closedAfterHolder;
+
 interface Report {
   failure?: string;
   hostStarts: number;
@@ -64,6 +76,8 @@ interface Report {
   hostLoss: Outcome;
   afterHostLoss: Outcome;
   fallback: Outcome;
+  output: OutputReport;
+  orphanPipe: { launcher: OrphanPipeStop; direct: OrphanPipeStop };
   timing: { launcher: Timing; direct: Timing };
 }
 
@@ -91,9 +105,17 @@ const checks: Array<[string, boolean]> = [
   ["a lost host ends its programs", report.hostLoss.exit?.signal === "SIGKILL"],
   ["the next launch starts a new host", report.afterHostLoss.exit?.code === 3 && report.hostStarts === 2],
   ["a host that cannot start falls back to a direct start", report.fallback.stdout === "FALLBACK"],
+  ["a stop ends at the program exit while an orphan holds its output", stopsAtExit(report.orphanPipe.launcher)],
+  ["a direct start also ends at the program exit", stopsAtExit(report.orphanPipe.direct)],
 ];
 
+for (const [name, passed, details] of outputChecks(report.output)) {
+  checks.push([name, passed]);
+  if (!passed) logger.info(name, { details });
+}
+
 for (const [name, passed] of checks) logger.info(`${passed ? "pass" : "FAIL"}  ${name}`);
+logger.info("Orphan pipe stops", report.orphanPipe);
 logger.info("Timing", report.timing);
 logger.info(`Report: ${REPORT}`);
 if (checks.some(([, passed]) => !passed)) process.exit(1);

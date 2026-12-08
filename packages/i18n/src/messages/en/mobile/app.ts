@@ -39,6 +39,7 @@ export const messages = defineMessages("mobile.app", {
   "mobile.app.route.remoteDesktop": "Control computer",
   "mobile.app.route.marketplace": "Marketplace",
   "mobile.app.route.library": "Library",
+  "mobile.app.route.dashboard": "Dashboard",
   "mobile.app.quickAction.search": "Search",
   "mobile.app.quickAction.share": "Share OpenBot",
   "mobile.app.quickAction.support": "Wait, don't delete me!",
@@ -90,4 +91,5 @@ export const messages = defineMessages("mobile.app", {
   "mobile.app.rate.thanks": "Thanks — that helps a lot.",
   "mobile.app.rate.feedbackThanks": "Thanks — we read every message.",
   "mobile.app.rate.openFailed": "Could not open the page.",
+  "mobile.app.notification.unreadable": "You have a new notification. Open OpenBot to see it.",
 });

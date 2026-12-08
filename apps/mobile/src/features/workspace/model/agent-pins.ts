@@ -97,6 +97,7 @@ export function sidebarPinsChanged(
 export function withHostSidebarPins(
   current: RemoteWorkspacePreferences,
   items: readonly SidebarPin[],
+  folderItems?: readonly SidebarPin[],
 ): RemoteWorkspacePreferences {
   const { pinsPending: _pending, ...rest } = current;
   return {
@@ -104,7 +105,26 @@ export function withHostSidebarPins(
     pinned: items.flatMap((pin) => (pin.kind === "agent" ? [pin.id] : [])),
     pinnedChannels: items.flatMap((pin) => (pin.kind === "channel" ? [pin.id] : [])),
     pinOrder: items.map(({ kind, id }) => ({ kind, id })),
+    ...(folderItems ? { folderPins: folderItems.map(({ kind, id }) => ({ kind, id })) } : {}),
   };
+}
+
+export function phoneFolderPins(current: RemoteWorkspacePreferences): SidebarPin[] {
+  return (current.folderPins ?? []).map(({ kind, id }) => ({ kind, id }));
+}
+
+export function withFolderPinToggled(current: RemoteWorkspacePreferences, pin: SidebarPin): RemoteWorkspacePreferences {
+  const key = sidebarPinKey(pin);
+  const pins = current.folderPins ?? [];
+  const folderPins = pins.some((candidate) => sidebarPinKey(candidate) === key)
+    ? pins.filter((candidate) => sidebarPinKey(candidate) !== key)
+    : [...pins, { kind: pin.kind, id: pin.id }];
+  return { ...current, folderPins };
+}
+
+export function chatIsFolderPinned(folderPins: readonly SidebarPin[] | undefined, pin: SidebarPin): boolean {
+  const key = sidebarPinKey(pin);
+  return folderPins?.some((candidate) => sidebarPinKey(candidate) === key) ?? false;
 }
 
 export function withPhoneSidebarPins(

@@ -8,6 +8,7 @@ export type ProcessLauncherRequest =
       readonly args: readonly string[];
       readonly cwd: string | undefined;
       readonly env: Readonly<Record<string, string>>;
+      readonly windowsVerbatimArguments: boolean;
     }
   | { readonly kind: "stdin"; readonly id: number; readonly data: Uint8Array }
   | { readonly kind: "stdin-end"; readonly id: number }
@@ -15,6 +16,7 @@ export type ProcessLauncherRequest =
 
 export type ProcessLauncherEvent =
   | { readonly kind: "ready" }
+  | { readonly kind: "spawned"; readonly id: number; readonly pid: number }
   | { readonly kind: "stdout"; readonly id: number; readonly data: Uint8Array }
   | { readonly kind: "stderr"; readonly id: number; readonly data: Uint8Array }
   | {
@@ -25,7 +27,7 @@ export type ProcessLauncherEvent =
       readonly spawnFailed: boolean;
     }
   | {
-      readonly kind: "exit";
+      readonly kind: "exit" | "close";
       readonly id: number;
       readonly code: number | null;
       readonly signal: NodeJS.Signals | null;

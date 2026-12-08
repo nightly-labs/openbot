@@ -37,6 +37,7 @@ export interface RichMessageTextProps {
   showCitationFooter?: boolean;
   streamingTailAfter?: number | undefined;
   linkFavicons?: boolean | undefined;
+  remoteContent?: boolean | undefined;
 }
 
 const UNAVAILABLE_TAG_LABELS = {
@@ -146,7 +147,7 @@ export function RichMessageText(props: RichMessageTextProps) {
                 url={part.url}
                 title={linkTitle(part.text, part.url)}
                 isolate={linkTitle(part.text, part.url) === undefined}
-                favicon={props.linkFavicons !== false}
+                favicon={props.linkFavicons !== false && props.remoteContent === true}
                 onOpenLink={props.onOpenLink}
               >
                 {part.text}
@@ -541,7 +542,7 @@ function citationHost(value: string): string {
 
 function CitationArrowIcon() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24">
+    <svg class="ui-glyph-16" aria-hidden="true" viewBox="0 0 24 24">
       <path d="M4.5 10.5 12 3m0 0 7.5 7.5M12 3v18" />
     </svg>
   );
@@ -579,6 +580,7 @@ function taggedMessageParts(body: string, agents: ComposerAgent[]) {
   let cursor = 0;
   for (const match of body.matchAll(matcher.expression)) {
     const index = match.index ?? 0;
+    if (index > 0 && /[\p{L}\p{N}_@]/u.test(body.charAt(index - 1))) continue;
     if (index > cursor) parts.push({ text: body.slice(cursor, index), agent: undefined });
     const name = match[1] ?? "";
     const agent = matcher.agentsByName.get(name.toLocaleLowerCase());

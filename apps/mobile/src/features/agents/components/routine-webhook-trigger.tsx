@@ -14,12 +14,13 @@ import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Copy from "lucide-react-native/icons/copy";
 import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import { type ReactNode, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 
@@ -51,7 +52,6 @@ function useCopy() {
         void haptics.notification("success");
       })
       .catch((error: unknown) => {
-        void haptics.notification("error");
         showFailureAlert(error, "agent", t("mobile.agent.webhook.copyFailed"));
       });
   }
@@ -187,7 +187,7 @@ export function RoutineWebhookTrigger({
                     label={t("mobile.agent.webhook.giveToAgent", { name: agentSecret.agentName })}
                     disabled={disabled || rotatePending || agentSecret.pending}
                     onPress={() =>
-                      Alert.alert(
+                      showConfirmSheet(
                         t("mobile.agent.webhook.giveTitle", { name: agentSecret.agentName }),
                         t("mobile.agent.webhook.giveBody", { name: agentSecret.agentName }),
                         [
@@ -209,7 +209,7 @@ export function RoutineWebhookTrigger({
                     label={t("mobile.agent.webhook.rotate")}
                     disabled={disabled || rotatePending || agentSecret?.pending === true}
                     onPress={() =>
-                      Alert.alert(t("mobile.agent.webhook.rotateTitle"), t("mobile.agent.webhook.rotateBody"), [
+                      showConfirmSheet(t("mobile.agent.webhook.rotateTitle"), t("mobile.agent.webhook.rotateBody"), [
                         { text: t("common.cancel"), style: "cancel" },
                         { text: t("mobile.agent.webhook.rotateConfirm"), style: "destructive", onPress: onRotate },
                       ])
@@ -258,9 +258,7 @@ export function RoutineWebhookTrigger({
         <SettingsRow
           disclosure={false}
           expanded={eventsOpen}
-          trailing={
-            <Disclosure size={18} color={muted} strokeWidth={1.5} style={eventsOpen ? undefined : MIRROR_IN_RTL} />
-          }
+          trailing={<Disclosure size={18} color={muted} style={eventsOpen ? undefined : MIRROR_IN_RTL} />}
           onPress={() => setEventsOpen((open) => !open)}
         >
           <Typography type="body-xs" className="text-grouped-secondary">

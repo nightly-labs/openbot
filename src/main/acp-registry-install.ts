@@ -9,6 +9,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { checkAcpAgent } from "../backend/acp-agent-check";
 import { assertAgentArgs, assertWindowsScriptArgs, resolveAgentCommand } from "../backend/acp-agent-command";
+import { agentLaunchPath } from "../backend/cli";
 import { type RegistryAgent, registryDownload } from "./acp-registry-catalog";
 import { runRegistryInstaller } from "./acp-registry-process";
 import {
@@ -57,13 +58,16 @@ const packageCommand = Effect.fn("AcpRegistry.packageCommand")(function* (
   args: string[],
   cwd: string,
   env: Record<string, string>,
+  launchPath: string | null,
 ) {
   const executable = yield* resolveAgentCommand(command).pipe(toProviderRuntimeFailure);
   if (!executable)
     return yield* new ProviderRuntimeFailure({
-      cause: new Error(sourceText("error.provider.registryPrerequisite", { tool: command })),
+      cause: new Error(
+        sourceText("error.provider.registryPrerequisite", { tool: command === "npm" ? "Node.js (npm)" : command }),
+      ),
     });
-  yield* runRegistryInstaller(executable, args, cwd, env);
+  yield* runRegistryInstaller(executable, args, cwd, { ...(launchPath ? { PATH: launchPath } : {}), ...env });
 });
 
 export const prepareRegistryAgent = Effect.fn("AcpRegistry.prepare")(function* (
@@ -73,6 +77,7 @@ export const prepareRegistryAgent = Effect.fn("AcpRegistry.prepare")(function* (
 ) {
   const payload = join(folder, "runtime");
   yield* runtimeIO(() => mkdir(payload, { recursive: true, mode: 0o700 }));
+  const launchPath = yield* agentLaunchPath().pipe(toProviderRuntimeFailure);
   let prepared: RegistryPrepared;
   if (distribution === "binary") {
     const target = agent.distribution.binary?.[registryTarget()];
@@ -114,6 +119,7 @@ export const prepareRegistryAgent = Effect.fn("AcpRegistry.prepare")(function* (
       ["install", "--prefix", payload, "--omit=dev", "--no-audit", "--no-fund", "--save-exact", target.package],
       folder,
       {},
+      launchPath,
     );
     const name = target.package.slice(0, target.package.lastIndexOf("@"));
     const manifest = yield* runtimeIO(async () =>
@@ -145,6 +151,7 @@ export const prepareRegistryAgent = Effect.fn("AcpRegistry.prepare")(function* (
       ["tool", "install", "--no-progress", "--no-managed-python", target.package.replace(/@(?=v?\d)/u, "==")],
       folder,
       env,
+      launchPath,
     );
     const names = yield* runtimeIO(() => readdir(binDirectory));
     const packageName = target.package.split(/@|==/u)[0];
@@ -155,14 +162,14 @@ export const prepareRegistryAgent = Effect.fn("AcpRegistry.prepare")(function* (
     prepared = { command: join(binDirectory, name), args: [...(target.args ?? [])], env: { ...target.env } };
   }
   const executable = yield* runtimeIO(() => realpath(prepared.command));
-  const within = relative(payload, executable);
+  const within = relative(yield* runtimeIO(() => realpath(payload)), executable);
   if (within.startsWith("..") || isAbsolute(within) || !(yield* runtimeIO(() => stat(executable))).isFile())
     return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.nativeArchiveInvalid")) });
   yield* runtimeSync(() => {
     assertAgentArgs(prepared.args);
     assertWindowsScriptArgs(prepared.command, prepared.args);
   });
-  yield* checkAcpAgent({ executable: prepared.command, args: prepared.args, env: prepared.env }).pipe(
+  yield* checkAcpAgent({ executable: prepared.command, args: prepared.args, env: prepared.env, path: launchPath }).pipe(
     toProviderRuntimeFailure,
   );
   return prepared;

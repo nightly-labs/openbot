@@ -9,6 +9,7 @@ import { Pressable, View } from "react-native";
 import ReanimatedSwipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useCSSVariable } from "uniwind";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
+import { LoadFailedView, UnavailableView } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 import { END_X } from "@/shared/lib/text-direction";
 import { reportTeamResult } from "../components/chat-message-actions";
@@ -48,7 +49,7 @@ function PinnedMessageItem({
       className="items-center justify-center gap-1"
       style={({ pressed }) => ({ width: UNPIN_WIDTH, backgroundColor: danger, opacity: pressed ? 0.72 : 1 })}
     >
-      <PinOff color={String(dangerForeground)} size={20} strokeWidth={2} />
+      <PinOff color={String(dangerForeground)} size={20} />
       <Typography.Paragraph type="body-xs" weight="semibold" style={{ color: dangerForeground }}>
         {t("mobile.chat.pins.unpin")}
       </Typography.Paragraph>
@@ -148,23 +149,21 @@ export function PinnedMessagesScreen() {
         <Typography.Paragraph align="center" className="text-text-secondary">
           {t("common.loading")}
         </Typography.Paragraph>
-      ) : pins.failed || !pins.enabled ? (
-        <>
-          <Typography.Paragraph accessibilityRole="alert" className="px-4 text-danger-text">
-            {t("mobile.chat.pins.loadFailed")}
-          </Typography.Paragraph>
-          {pins.enabled ? (
-            <SettingsSection>
-              <SettingsRow disclosure={false} onPress={pins.refresh}>
-                <Typography>{t("common.tryAgain")}</Typography>
-              </SettingsRow>
-            </SettingsSection>
-          ) : null}
-        </>
+      ) : pins.unavailable === "update" ? (
+        <UnavailableView cause="update" message={t("mobile.chat.pins.unsupported")} />
+      ) : pins.unavailable === "offline" ? (
+        <UnavailableView cause="offline" />
+      ) : pins.failed ? (
+        <LoadFailedView
+          title={t("mobile.chat.pins.loadFailed")}
+          error={pins.error}
+          onRetry={pins.refresh}
+          retrying={pins.retrying}
+        />
       ) : (
         <View className="items-center gap-1 px-8 py-12">
           <View className="mb-2 size-12 items-center justify-center rounded-full bg-grouped">
-            <Pin color={muted} size={22} strokeWidth={2} />
+            <Pin color={muted} size={22} />
           </View>
           <Typography.Paragraph align="center" weight="semibold">
             {t("mobile.chat.pins.emptyTitle")}

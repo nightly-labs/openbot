@@ -66,6 +66,8 @@ export const messages = {
     "OpenBot не смог подключиться к 1Password. Проверьте подключение к интернету и повторите попытку.",
   "error.connector.onePasswordRateLimited":
     "1Password получил слишком много запросов. Подождите несколько минут и повторите попытку.",
+  "error.connector.onePasswordRequestLimit":
+    "1Password получил слишком много запросов от сервисных аккаунтов. Повторите попытку через 1 час. Если ошибка не исчезнет, ваш аккаунт 1Password достиг дневного лимита: повторите попытку через 24 часа. Все сервисные аккаунты вашего аккаунта учитываются в этом лимите.",
   "error.connector.onePasswordNoVault":
     "Сервисный аккаунт не может читать ни одно хранилище. Дайте ему доступ к хранилищу и повторите попытку.",
   "error.connector.onePasswordReadFailed":
@@ -90,6 +92,8 @@ export const messages = {
     "Не удалось установить Bitwarden CLI на этом сервере. Проверьте его сетевое подключение и подключитесь снова.",
   "error.connector.bitwardenCliCannotStart":
     "Bitwarden CLI не запустился на этом сервере. Подключитесь снова. Если он всё ещё не запускается, выберите Справка > Сообщить о проблеме.",
+  "error.connector.bitwardenCliOutdated":
+    "Bitwarden отклонил Bitwarden CLI на этом сервере, потому что она слишком старая. Обновите OpenBot на этом сервере и подключитесь снова. Если вы сами установили bw на этом сервере, обновите и его.",
   "error.connector.bitwardenFileUnreadable": "Файл подключения Bitwarden не читается.",
   "error.connector.passwordManagerUnknown": "OpenBot не знает этот менеджер паролей.",
   "error.connector.passwordManagerMethod": "Этот менеджер паролей нельзя подключить таким способом.",

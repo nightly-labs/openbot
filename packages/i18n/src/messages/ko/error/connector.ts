@@ -63,6 +63,8 @@ export const messages = {
   "error.connector.onePasswordUnreachable":
     "OpenBot이 1Password에 연결하지 못했어요. 인터넷 연결을 확인한 후 다시 시도해 주세요.",
   "error.connector.onePasswordRateLimited": "1Password에 요청이 너무 많아요. 몇 분 기다린 후 다시 시도해 주세요.",
+  "error.connector.onePasswordRequestLimit":
+    "서비스 계정에서 1Password로 보낸 요청이 너무 많아요. 1시간 후에 다시 시도해 주세요. 그래도 실패하면 1Password 계정이 일일 한도에 도달한 거예요. 24시간 후에 다시 시도해 주세요. 계정의 모든 서비스 계정이 이 한도에 포함돼요.",
   "error.connector.onePasswordNoVault":
     "서비스 계정이 볼트를 읽을 수 없어요. 볼트에 대한 접근 권한을 부여한 후 다시 시도해 주세요.",
   "error.connector.onePasswordReadFailed":
@@ -87,6 +89,8 @@ export const messages = {
     "이 서버에 Bitwarden CLI를 설치하지 못했어요. 서버의 네트워크 연결을 확인한 후 다시 연결해 주세요.",
   "error.connector.bitwardenCliCannotStart":
     "이 서버에서 Bitwarden CLI가 시작되지 않았어요. 다시 연결해 주세요. 그래도 시작되지 않으면 도움말 > 문제 신고를 선택하세요.",
+  "error.connector.bitwardenCliOutdated":
+    "이 서버의 Bitwarden CLI가 너무 오래되어 Bitwarden이 거부했습니다. 이 서버의 OpenBot을 업데이트한 다음 다시 연결하세요. 이 서버에 bw를 직접 설치했다면 그것도 업데이트하세요.",
   "error.connector.bitwardenFileUnreadable": "Bitwarden 연결 파일을 읽을 수 없어요.",
   "error.connector.passwordManagerUnknown": "OpenBot에서 이 비밀번호 관리자를 지원하지 않습니다.",
   "error.connector.passwordManagerMethod": "이 비밀번호 관리자는 이 방법으로 연결할 수 없습니다.",

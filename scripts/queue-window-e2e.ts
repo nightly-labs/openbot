@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { isQueueSnapshot, type QueueSnapshot } from "@openbot/contracts/ipc";
+import { type AgentSummary, isQueueSnapshot, type QueueSnapshot } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber } from "@openbot/contracts/runtime-values";
 import {
   supportsTeamSemanticTags,
@@ -13,6 +13,13 @@ import {
   teamCapabilitiesForProtocol,
 } from "@openbot/contracts/team-protocol/current";
 import { teamHttpCodec } from "@openbot/contracts/team-protocol/http-codecs";
+import { QUEUE_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
+import {
+  SYNC_LIMITS,
+  type SyncServerMessage,
+  type SyncUpsert,
+  syncName,
+} from "@openbot/contracts/team-protocol/sync-v1";
 import { TEAM_CAPABILITIES_HEADER, TEAM_PROTOCOL_VERSION_HEADER } from "@openbot/contracts/team-protocol/v1";
 import {
   decodeTeamProtocolV2RpcFrame,
@@ -35,6 +42,13 @@ import { HttpError } from "../src/main/team-api/http-error";
 import type { TeamApiRequestContext } from "../src/main/team-api/request-context";
 import { requestCapabilities, requestProtocol } from "../src/main/team-api/request-helpers";
 import { type AgentQueueRouteDependencies, routeAgentQueue } from "../src/main/team-api/route-agent-queue";
+import {
+  type TeamSyncSources,
+  type TeamSyncViewer,
+  teamSyncCollections,
+  teamSyncViewerKey,
+} from "../src/main/team-api/sync-collections";
+import { SyncHub } from "../src/main/team-api/sync-hub";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/queue-window-e2e");
 const HISTORY_AGENT = "agent-history";
@@ -49,6 +63,8 @@ const FAILED = 2;
 const FAILURE_REASON = "The provider stopped the turn.";
 const OLD_FAILURE_AGENT = "agent-old-failure";
 const LATER_COMPLETED = 150;
+const SYNC_PROTOCOL = 10;
+const SYNC_ROW_HEADROOM_BYTES = Math.floor(SYNC_LIMITS.rowBytes * 0.75);
 
 interface ReadResult {
   protocol: number;
@@ -60,10 +76,21 @@ interface ReadResult {
   deliveries: number;
 }
 
+interface SyncReadResult {
+  protocol: number;
+  available: boolean;
+  rowBytes: number | null;
+  deliveries: number | null;
+  errors: string[];
+}
+
 interface Report {
   frameLimitBytes: number;
+  syncRowLimitBytes: number;
+  syncRowHeadroomBytes: number;
   historyDeliveries: number;
   reads: Record<string, ReadResult>;
+  syncReads: Record<string, SyncReadResult>;
   checks: string[];
   passed: boolean;
   error?: string;
@@ -71,8 +98,11 @@ interface Report {
 
 const report: Report = {
   frameLimitBytes: TEAM_PROTOCOL_V2_MAX_JSON_FRAME_BYTES,
+  syncRowLimitBytes: SYNC_LIMITS.rowBytes,
+  syncRowHeadroomBytes: SYNC_ROW_HEADROOM_BYTES,
   historyDeliveries: HISTORY,
   reads: {},
+  syncReads: {},
   checks: [],
   passed: false,
 };
@@ -114,6 +144,7 @@ function queueAgents(mailbox: MailboxStore): AgentQueueRouteDependencies["agents
     updateQueuedMessage: () => Effect.sync(() => unused("updateQueuedMessage")),
     reorderQueue: () => Effect.sync(() => unused("reorderQueue")),
     interrupt: () => Effect.sync(() => unused("interrupt")),
+    retryTurn: () => Effect.sync(() => unused("retryTurn")),
     listAgents: () => [],
   };
 }
@@ -135,6 +166,7 @@ function requestContext(request: IncomingMessage, response: ServerResponse, url:
     sessionId: "session",
     sessionExpiresAt: new Date(Date.now() + 60_000).toISOString(),
     fromChrome: false,
+    sentMessage: () => undefined,
     json: (status, value) => {
       const body = teamHttpCodec(protocol).encodeResponse(method, url.pathname, status, value, {
         preserveSemanticTags: supportsTeamSemanticTags(capabilities),
@@ -237,6 +269,126 @@ async function read(
   const snapshot = webRtc.decode(input.method, input.path, decoded.result.status, decoded.result.body);
   assert.ok(isQueueSnapshot(snapshot), `${name}: the client reads a valid queue snapshot.`);
   return snapshot;
+}
+
+function agentSummary(id: string): AgentSummary {
+  return {
+    id,
+    name: id,
+    title: "",
+    description: "",
+    notifications: false,
+    provider: "codex",
+    model: "gpt-5",
+    reasoningEffort: "medium",
+    threadId: null,
+    workspacePath: join(tmpdir(), id),
+    preview: "",
+    updatedAt: null,
+    avatarSeed: id,
+    avatarHue: null,
+    avatarUrl: null,
+  };
+}
+
+function syncSources(mailbox: MailboxStore, agentIds: readonly string[]): TeamSyncSources {
+  const agents = agentIds.map(agentSummary);
+  return {
+    agents: () => ({
+      listAgents: () => agents,
+      listQueue: (agentId) => mailbox.listQueue(agentId),
+      listConversationReads: () => unused("listConversationReads"),
+      listRoutines: () => unused("listRoutines"),
+    }),
+    agentsReady: () => null,
+    channels: () => undefined,
+    hiddenAgents: () => undefined,
+    sidebarPins: () => undefined,
+    notificationLevels: () => undefined,
+    sidebarLayout: () => unused("sidebarLayout"),
+    workflows: () => undefined,
+    crm: () => undefined,
+    response: (viewer, method, path, value) =>
+      JSON.parse(
+        teamHttpCodec(viewer.protocol).encodeResponse(method, path, 200, value, {
+          preserveSemanticTags: supportsTeamSemanticTags(viewer.capabilities),
+          historyExtent: viewer.capabilities.has(TEAM_HISTORY_EXTENT_CAPABILITY),
+        }),
+      ),
+  };
+}
+
+async function syncRead(mailbox: MailboxStore, name: string, agentId: string): Promise<QueueSnapshot | null> {
+  const errors: string[] = [];
+  const hub = new SyncHub<TeamSyncViewer, string>(
+    { collections: teamSyncCollections(syncSources(mailbox, [agentId])) },
+    (error, collection) => errors.push(`${collection ?? "unknown"}: ${String(error)}`),
+  );
+  const viewer: TeamSyncViewer = {
+    member: { id: member.id, role: "member" },
+    protocol: SYNC_PROTOCOL,
+    hiddenAgentIds: new Set(),
+    capabilities: new Set(teamCapabilitiesForProtocol(SYNC_PROTOCOL)),
+  };
+  assert.ok(viewer.capabilities.has(TEAM_QUEUE_WINDOW_CAPABILITY), "A sync client advertises queue-window-v1.");
+  const collection = syncName(QUEUE_SYNC_COLLECTION.name, agentId);
+  const upserts: SyncUpsert[] = [];
+  const outcome = new Promise<"synced" | "unavailable">((done) => {
+    hub.open(name, {
+      viewer: () => ({ key: teamSyncViewerKey(viewer), value: viewer }),
+      send: (message: SyncServerMessage) => {
+        if (message.type === "sync-unavailable" && message.collection === collection) done("unavailable");
+        if (message.type !== "sync-changes" || message.collection !== collection) return;
+        upserts.push(...message.upserts);
+        if (message.synced) done("synced");
+      },
+    });
+  });
+  hub.receive(name, { type: "sync-subscribe", collection, have: [], more: false });
+  const status = await outcome;
+  hub.close(name);
+  const row = upserts.at(-1);
+  const snapshot = status === "synced" && row ? QUEUE_SYNC_COLLECTION.decode(row.value) : null;
+  report.syncReads[name] = {
+    protocol: SYNC_PROTOCOL,
+    available: snapshot !== null,
+    rowBytes: row ? Buffer.byteLength(JSON.stringify(row.value)) : null,
+    deliveries: snapshot ? snapshot.deliveries.length : null,
+    errors,
+  };
+  return snapshot;
+}
+
+async function checkSyncMatchesWindow(
+  mailbox: MailboxStore,
+  origin: string,
+  name: string,
+  agentId: string,
+): Promise<void> {
+  const synced = await syncRead(mailbox, name, agentId);
+  const result = report.syncReads[name];
+  assert.ok(synced, `${name}: the sync sends the queue row (${result?.errors.join("; ") ?? ""}).`);
+  assert.deepEqual(result?.errors, [], `${name}: the host logs no sync error.`);
+  assert.ok(
+    (result?.rowBytes ?? Number.POSITIVE_INFINITY) <= SYNC_ROW_HEADROOM_BYTES,
+    `${name}: the encoded sync row keeps a quarter of the sync row limit free.`,
+  );
+  const http = await read(origin, `${name}-http`, {
+    method: "GET",
+    path: `/v1/agents/${agentId}/queue`,
+    protocol: 7,
+    queueWindow: true,
+  });
+  assert.ok(http, `${name}: the HTTP queue window fits in one frame.`);
+  assert.deepEqual(
+    synced.deliveries.map((delivery) => delivery.id),
+    http.deliveries.map((delivery) => delivery.id),
+    `${name}: the sync row and the HTTP route send the same queue window.`,
+  );
+  report.checks.push(
+    `sync ${name}: ${synced.deliveries.length} deliveries in a ${result?.rowBytes}-byte row, ` +
+      `the same window as the HTTP route`,
+  );
 }
 
 async function enqueue(mailbox: MailboxStore, agentId: string, text: string): Promise<string> {
@@ -431,6 +583,9 @@ try {
   await checkMixed(host.origin, mailbox);
   await checkOldFailure(host.origin, mailbox);
   await checkLongMessages(host.origin, mailbox);
+  await checkSyncMatchesWindow(mailbox, host.origin, "sync-history", HISTORY_AGENT);
+  await checkSyncMatchesWindow(mailbox, host.origin, "sync-mixed", MIXED_AGENT);
+  await checkSyncMatchesWindow(mailbox, host.origin, "sync-long", LONG_AGENT);
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

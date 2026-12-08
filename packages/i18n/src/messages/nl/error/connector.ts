@@ -67,6 +67,8 @@ export const messages = {
     "OpenBot kon geen verbinding maken met 1Password. Controleer de internetverbinding en probeer het opnieuw.",
   "error.connector.onePasswordRateLimited":
     "1Password heeft te veel verzoeken ontvangen. Wacht een paar minuten en probeer het opnieuw.",
+  "error.connector.onePasswordRequestLimit":
+    "1Password heeft te veel verzoeken van serviceaccounts ontvangen. Probeer het over 1 uur opnieuw. Mislukt het dan nog, dan heeft je 1Password-account zijn daglimiet bereikt: probeer het over 24 uur opnieuw. Alle serviceaccounts van je account tellen mee voor deze limiet.",
   "error.connector.onePasswordNoVault":
     "Het serviceaccount kan geen kluis lezen. Geef het toegang tot een kluis en probeer het opnieuw.",
   "error.connector.onePasswordReadFailed":
@@ -91,6 +93,8 @@ export const messages = {
     "Kan de Bitwarden-CLI niet installeren op deze server. Controleer de netwerkverbinding en verbind opnieuw.",
   "error.connector.bitwardenCliCannotStart":
     "De Bitwarden-CLI is niet gestart op deze server. Verbind opnieuw. Start hij dan nog steeds niet, kies dan Help > Meld een probleem.",
+  "error.connector.bitwardenCliOutdated":
+    "Bitwarden heeft de Bitwarden CLI op deze server geweigerd, omdat die te oud is. Werk OpenBot op deze server bij en maak dan opnieuw verbinding. Als je bw zelf op deze server hebt geïnstalleerd, werk die dan ook bij.",
   "error.connector.bitwardenFileUnreadable": "Het verbindingsbestand van Bitwarden is onleesbaar.",
   "error.connector.passwordManagerUnknown": "OpenBot kent deze wachtwoordbeheerder niet.",
   "error.connector.passwordManagerMethod": "Deze wachtwoordbeheerder kan niet op deze manier verbinden.",

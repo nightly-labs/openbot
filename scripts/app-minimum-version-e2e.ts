@@ -128,11 +128,13 @@ class FakeUpdater extends EventEmitter {
   };
   checkForUpdates = () => Effect.sync(() => this.#set({ phase: "available", availableVersion: "0.99.0" }));
   downloadUpdate = () => Effect.sync(() => this.#set({ phase: "ready" }));
+  stageUpdate = () => Effect.void;
   installUpdate = () =>
     Effect.sync(() => {
       this.installs += 1;
       this.#set({ phase: "installing" });
     });
+  assertUnattendedInstall = () => Effect.void;
   setScheduledRestart = (restart: ScheduledUpdateRestart | null) => {
     if (restart) this.#set({ scheduledRestart: restart });
     else {
@@ -142,6 +144,9 @@ class FakeUpdater extends EventEmitter {
   };
   getAutoDownload = () => true;
   setAutoDownload = () => Effect.void;
+  getEarlyAccess = () => false;
+  setEarlyAccess = () => Effect.void;
+  followsStagedRollout = () => false;
 }
 
 function waitForStatus(updater: FakeUpdater, label: string, done: (status: UpdateStatus) => boolean) {
@@ -245,7 +250,12 @@ try {
 
   const host = new FakeUpdater("0.0.1");
   let agentTurn = true;
-  const preference: UpdatePreference = { autoDownload: true, allowRemoteUpdates: true, autoInstall: false };
+  const preference: UpdatePreference = {
+    autoDownload: true,
+    allowRemoteUpdates: true,
+    autoInstall: false,
+    earlyAccess: false,
+  };
   const requested = new RequestedUpdate({
     updater: host,
     describeReadiness: () => ({ safeToRestart: !agentTurn, reasons: agentTurn ? ["agent-turn"] : [] }),

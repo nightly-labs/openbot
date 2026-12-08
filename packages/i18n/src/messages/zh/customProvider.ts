@@ -6,7 +6,6 @@ export const messages = {
   "customProvider.registry.description": "在这台服务器上安装助手。移除运行时不会删除助手设置、凭据和对话。",
   "customProvider.registry.search": "搜索注册表",
   "customProvider.registry.empty": "没有匹配的助手。",
-  "customProvider.registry.agentId": "自定义助手 ID",
   "customProvider.registry.install": "安装",
   "customProvider.registry.update": "更新",
   "customProvider.registry.remove": "移除运行时",
@@ -114,6 +113,12 @@ export const messages = {
   "customProvider.discovery.selectAll": "全选",
   "customProvider.discovery.deselectAll": "取消全选",
   "customProvider.discovery.noMatch": "没有与搜索匹配的模型。",
+  "customProvider.discovery.unlisted": {
+    one: "有 {count} 个模型不在此列表中：{names}。",
+    other: "有 {count} 个模型不在此列表中：{names}。",
+  },
+  "customProvider.discovery.unlistedMore": { one: "另外 {count} 个", other: "另外 {count} 个" },
+  "customProvider.discovery.removeUnlisted": { one: "移除 {count} 个模型", other: "移除 {count} 个模型" },
 
   "customProvider.preset.title": "添加服务商或助手",
   "customProvider.preset.description": "选择本地模型服务器、端点或 ACP 助手。",
