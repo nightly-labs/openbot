@@ -112,6 +112,7 @@ import {
   API_KEY_SCOPE_FIELD_ID,
   apiKeyLateAnswerText,
   apiKeyPromptResult,
+  apiKeyWaitingResult,
   approvalPermissions,
   browserTakeoverError,
   browserTakeoverExpiredResult,
@@ -2745,7 +2746,12 @@ export class AttentionRegistry {
     this.#routines.markRunningForTurn(pending.turnId);
     if (pending.client.running) {
       try {
-        pending.client.respond(pending.id, detachedPromptResult(pending.responseKind));
+        pending.client.respond(
+          pending.id,
+          pending.uiBlock?.apiKey
+            ? apiKeyWaitingResult(pending.uiBlock.blockId)
+            : detachedPromptResult(pending.responseKind),
+        );
       } catch (error) {
         logger.warn("Unable to answer a detached prompt", { error: toLogValue(error) });
       }

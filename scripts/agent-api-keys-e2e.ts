@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { lstat, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type { AgentEvent, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { type UiBlockSpec, uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
 import { redactText } from "@openbot/logging";
@@ -45,6 +46,29 @@ class RecordingClient extends CodexAppServerClient {
 
   override respond(id: RequestId, result: unknown): void {
     this.answers.set(id, JSON.stringify(result));
+  }
+}
+
+class AnsweredClient extends RecordingClient {
+  readonly #waiters = new Map<RequestId, () => void>();
+
+  override respond(id: RequestId, result: unknown): void {
+    super.respond(id, result);
+    this.#waiters.get(id)?.();
+    this.#waiters.delete(id);
+  }
+
+  async answered(id: RequestId): Promise<string | undefined> {
+    if (this.answers.has(id)) return this.answers.get(id);
+    const giveUp = new AbortController();
+    const answer = new Promise<string | undefined>((done) => this.#waiters.set(id, () => done(this.answers.get(id))));
+    const noAnswer = delay(5_000, undefined, { signal: giveUp.signal }).catch(() => undefined);
+    try {
+      return await Promise.race([answer, noAnswer]);
+    } finally {
+      giveUp.abort();
+      this.#waiters.delete(id);
+    }
   }
 }
 
@@ -911,7 +935,7 @@ try {
       lateAnswerTarget: () => ({}),
       sendLateAnswer: (_agentId, target, text) => lateAnswers.push({ target, text }),
     });
-    const lateClient = new RecordingClient("/nonexistent/codex");
+    const lateClient = new AnsweredClient("/nonexistent/codex");
     const ask = (name: string, turnId: string, answerBeforeMs: number) => {
       const spec = apiKeyFormSpec({ name, title: `${name} for the deploy`, vault: true });
       assert.ok(spec?.type === "form", "the router would refuse this form");
@@ -922,11 +946,6 @@ try {
         { blockId: `block-${id}`, spec, apiKey: { name, vault: true } },
       );
       return { id, spec };
-    };
-    const waitForAnswer = async (id: number) => {
-      for (let round = 0; round < 1_000 && !lateClient.answers.has(id); round += 1)
-        await new Promise((done) => setTimeout(done, 1));
-      return agentAnswer(lateClient.answers.get(id));
     };
     const submit = (id: number, spec: UiBlockSpec, value: string) =>
       runCauseEffect(
@@ -943,9 +962,11 @@ try {
       );
 
     const late = ask("LATE_TOKEN", "turn-late", 1);
-    const waiting = await waitForAnswer(late.id);
+    const waiting = agentAnswer(await lateClient.answered(late.id));
     assert.equal(waiting.status, "waiting");
-    assert.match(waiting.next ?? "", /Do not ask it again/);
+    assert.equal(waiting.blockId, `block-${late.id}`);
+    assert.match(waiting.next ?? "", /Do not call request_api_key again/);
+    assert.match(waiting.next ?? "", /a new form in this chat closes this one/);
     lateRegistry.cancelRequest(lateClient, late.id, true);
     lateRegistry.clearForTurn(THREAD, "turn-late", true);
     const open = snapshot.messages.find((candidate) => candidate.uiBlock?.blockId === `block-${late.id}`);
