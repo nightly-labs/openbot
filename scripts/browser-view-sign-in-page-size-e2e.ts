@@ -34,8 +34,10 @@ interface Report {
 
 async function openView(options: { hostHasViewport: boolean; pageSize: BrowserViewViewport | null }): Promise<ViewRun> {
   let started: (size: BrowserViewViewport | null) => void = () => undefined;
-  const hostStarted = new Promise<BrowserViewViewport | null>((done) => {
+  let ended: (reason: string) => void = () => undefined;
+  const hostStarted = new Promise<BrowserViewViewport | null>((done, fail) => {
     started = done;
+    ended = (reason) => fail(new Error(`The view ended before the host started it: ${reason}`));
   });
   const gateway = new BrowserViewGateway({
     authenticate: (token) => (token === TOKEN ? { id: "member" } : null),
@@ -76,7 +78,9 @@ async function openView(options: { hostHasViewport: boolean; pageSize: BrowserVi
         }),
       closeBrowserViewSession: () => Effect.void,
     },
-    onEvent: () => undefined,
+    onEvent: (event) => {
+      if (event.type === "stopped") ended(event.reason);
+    },
     writeClipboard: () => undefined,
   });
   const ipcPayload = parseLiveViewStart(
