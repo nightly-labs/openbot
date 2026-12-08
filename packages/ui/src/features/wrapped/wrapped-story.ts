@@ -150,10 +150,10 @@ function fullWeeks(recap: ServerRecap, weeks: number): boolean[] {
   });
 }
 
-function longestGap(recap: ServerRecap): { days: number; returnWeek: number } | null {
+function longestGap(recap: ServerRecap, activity: readonly number[]): { days: number; returnWeek: number } | null {
   let best: { days: number; returnWeek: number } | null = null;
   let lastActive = -1;
-  recap.daily.forEach((value, index) => {
+  activity.forEach((value, index) => {
     if (value === 0) return;
     const gap = lastActive >= 0 ? index - lastActive - 1 : 0;
     if (gap >= COMEBACK_GAP_DAYS && (best === null || gap > best.days))
@@ -189,16 +189,17 @@ export function recapShownFor(recap: ServerRecap, now: Date): boolean {
 }
 
 export function buildWrappedStory(recap: ServerRecap): WrappedStory {
+  const activity = recap.userDaily.some((value) => value > 0) ? recap.userDaily : recap.daily;
   const weeks = serverRecapWeekCount(recap.start, recap.end);
   const startTime = Date.parse(`${recap.start}T00:00:00Z`);
-  const days = recap.daily.map((messages, index) => ({
+  const days = activity.map((messages, index) => ({
     index,
     date: new Date(startTime + index * 86_400_000),
     messages,
   }));
   const weekly = Array.from({ length: weeks }, () => 0);
   const activeDaysPerWeek = Array.from({ length: weeks }, () => 0);
-  recap.daily.forEach((value, index) => {
+  activity.forEach((value, index) => {
     const week = serverRecapWeekOf(recap.start, index);
     weekly[week] = (weekly[week] ?? 0) + value;
     if (value > 0) activeDaysPerWeek[week] = (activeDaysPerWeek[week] ?? 0) + 1;
@@ -248,7 +249,7 @@ export function buildWrappedStory(recap: ServerRecap): WrappedStory {
   const activeWeekTotals = weekly.filter((value) => value > 0);
   const typicalWeek = median(activeWeekTotals);
   const peakWeeks = weekly.map((value) => typicalWeek > 0 && value >= typicalWeek * 2);
-  const gap = longestGap(recap);
+  const gap = longestGap(recap, activity);
   const aiHour = recap.hourly.reduce((best, value, hour) => (value > (recap.hourly[best] ?? 0) ? hour : best), 0);
   const daypartTotals = (["morning", "afternoon", "evening", "night"] as const).map((part) => ({
     part,
@@ -257,7 +258,7 @@ export function buildWrappedStory(recap: ServerRecap): WrappedStory {
   }));
   const topDaypart = daypartTotals.reduce((best, entry) => (entry.total > best.total ? entry : best));
   const weekdayTotals = Array.from({ length: 7 }, () => ({ messages: 0, days: 0 }));
-  recap.daily.forEach((value, index) => {
+  activity.forEach((value, index) => {
     const entry = weekdayTotals[serverRecapWeekday(recap.start, index)];
     if (!entry) return;
     entry.messages += value;
@@ -265,7 +266,7 @@ export function buildWrappedStory(recap: ServerRecap): WrappedStory {
   });
   const weekdayAverages = weekdayTotals.map((entry) => (entry.days ? entry.messages / entry.days : 0));
   const weekendWeeks = new Set<number>();
-  recap.daily.forEach((value, index) => {
+  activity.forEach((value, index) => {
     if (value > 0 && serverRecapWeekday(recap.start, index) >= 5)
       weekendWeeks.add(serverRecapWeekOf(recap.start, index));
   });
@@ -320,9 +321,9 @@ export function buildWrappedStory(recap: ServerRecap): WrappedStory {
     weeks,
     weekly,
     activeWeeks,
-    messages: sum(recap.daily),
-    activeDays: recap.daily.filter((value) => value > 0).length,
-    streak: longestRun(recap.userDaily.some((value) => value > 0) ? recap.userDaily : recap.daily),
+    messages: sum(activity),
+    activeDays: activity.filter((value) => value > 0).length,
+    streak: longestRun(activity),
     busiest,
     turns,
     agents,

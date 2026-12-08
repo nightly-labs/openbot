@@ -175,6 +175,7 @@ import {
   type RespondToMediaApprovalInput,
   type ResponseStyle,
   type RetryTurnInput,
+  type ServerRecap,
   type SkillLearningMode,
   sameAgentBrowserProfile,
   sameAgentModelChoice,
@@ -628,6 +629,8 @@ function agentCreateKey(sender: ConversationMessageSender | undefined, operation
 }
 const MAX_SECTION_TEAMMATES = 32;
 const TASK_STOP_WAIT_MS = 15_000;
+const SERVER_RECAP_CACHE_MS = 15 * 60 * 1000;
+const SERVER_RECAP_CACHE_SIZE = 64;
 const STOP_TURN_END_WAIT_MS = 2_000;
 const CODEX_SESSION_IDLE_RELEASE_MS = 5 * 60_000;
 const CODEX_IDLE_SESSION_LIMIT = 1;
@@ -651,6 +654,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly messaging: MessagingThreads;
   readonly #profileSave: ProfileSave;
   readonly #profileClients = new ProfileClients();
+  readonly #serverRecaps = new Map<string, { readAt: number; recap: ServerRecap }>();
   readonly #warmGenerations = new WarmGenerations({
     ownerFor: (provider) => this.#providers.currentClient(provider),
     createClient: (provider) => this.#providers.createProfileClient(provider),
@@ -2574,23 +2578,35 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this: AgentService,
     timeZone: string,
     person: ServerRecapPerson,
+    hiddenAgentIds: readonly string[] = [],
   ) {
     const query = {
       timeZone,
       person,
+      hiddenAgentIds,
       now: new Date().toISOString(),
       agents: this.listAgents().map((agent) => ({ id: agent.id, name: agent.name })),
     };
+    const key = JSON.stringify([timeZone, person.memberIds, person.unsigned, hiddenAgentIds]);
+    const cached = this.#serverRecaps.get(key);
+    if (cached && Date.now() - cached.readAt < SERVER_RECAP_CACHE_MS) return cached.recap;
     const readOnMain = lifecycleStep("read server recap", () => this.#store.database.usage.readRecap(query));
     const workerPath = this.#usageReportWorkerPath;
-    if (!workerPath) return yield* readOnMain;
-    return yield* readServerRecapInWorker({ databasePath: this.#store.database.path, workerPath }, query).pipe(
-      Effect.catch((failure) =>
-        Effect.sync(() =>
-          logger.warn("The server recap worker failed. The recap runs on the main thread.", toLogValue(failure.cause)),
-        ).pipe(Effect.andThen(readOnMain)),
-      ),
-    );
+    const recap = workerPath
+      ? yield* readServerRecapInWorker({ databasePath: this.#store.database.path, workerPath }, query).pipe(
+          Effect.catch((failure) =>
+            Effect.sync(() =>
+              logger.warn(
+                "The server recap worker failed. The recap runs on the main thread.",
+                toLogValue(failure.cause),
+              ),
+            ).pipe(Effect.andThen(readOnMain)),
+          ),
+        )
+      : yield* readOnMain;
+    if (this.#serverRecaps.size >= SERVER_RECAP_CACHE_SIZE) this.#serverRecaps.clear();
+    this.#serverRecaps.set(key, { readAt: Date.now(), recap });
+    return recap;
   }).bind(this);
 
   getTurnUsage(agentId: string, turnId: string, since: string) {

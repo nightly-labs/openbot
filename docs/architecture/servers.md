@@ -1773,18 +1773,21 @@ whole server. The host reads it from the host database in the usage report worke
   post gives the `turnId` of each assignment with that post as `requestMessageId`
   (`projection_channel_assignments`). Agents and models come from the `turn` rows of these turns in
   `agent_usage_activity`, and tokens from their `agent_usage_records`. `daily` is the messages of
-  the person plus the agent replies (`assistant` rows) in these turns.
+  the person plus the agent replies (`assistant` rows) in these turns. The deck counts messages,
+  active days, weeks and the busiest day from `userDaily`.
 - Routines have no owner, so the recap counts the successful runs of the routines of the agents that
   the person had turns with (`projection_routine_runs`) and of the channels where the person posted
   (`projection_channel_routine_runs`).
 
 On the local desktop, the person is the signed-in reader (`channelActor`) or the signed-out `local`,
 and agent chat messages with no `senderMember` count too. Through the Team API, the person is the
-member of the session. The edition is
+member of the session. When that member is the host's signed-in reader, the host owner on a joined
+client, the route uses the local person, so the messages typed on the host count too. The edition is
 `SERVER_RECAP_EDITION` in `ipc-server-recap.ts`: the 2026 recap starts on 2026-08-01, ends today or on
 2026-12-31, and the client shows it until 2027-02-01. Days and hours use the server timezone of
-`host-timezone-v1`, else UTC. The host removes from `agents` each agent that the client protocol does
-not show; `activeAgents` still counts it. Another year gets 400
+`host-timezone-v1`, else UTC. The host reads the recap without each agent that the client protocol
+does not show: its turns, replies, models, tokens and Routines do not count. The host keeps each
+recap for 15 minutes for the same person, timezone and hidden agents. Another year gets 400
 `serverRecapUnavailable`, and a client without the capability gets 400 `serverRecapUnsupported`. The
 recap goes only to the member's client. The share card is a PNG that the client draws and downloads,
 and Post on X opens an X draft with the card text in the browser; the person sends it. Download video
@@ -1798,10 +1801,12 @@ The desktop app (`features/wrapped/`) and the web client show a sidebar card and
 only while the edition is open, the selected server has the capability, and the person used it on at
 least 3 days before today in the server timezone: 3 days of `userDaily` with a message
 (`recapShownFor` in `wrapped-story.ts`). The client loads the recap to decide, so neither entry shows before the recap
-loads or when it fails to load. Dismiss hides the card for that server and edition in local storage.
+loads or when it fails to load. The client tries a failed load again after 5 minutes, and loads a
+recap again after 1 hour, on window focus or on a 5-minute timer. Dismiss hides the card for that server and edition in local storage.
 The menu row stays.
 The deck and its cards are shared UI in `packages/ui/src/features/wrapped/`. Mobile does not show the
-recap yet.
+recap yet. The video records in real time with `requestAnimationFrame`, so it stops while the window
+is hidden and jumps when the window shows again.
 
 ### Roles
 

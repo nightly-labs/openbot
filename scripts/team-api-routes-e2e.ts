@@ -90,6 +90,7 @@ import {
   type RoutineResultDestination,
   SERVER_RECAP_EDITION,
   type ServerRecap,
+  SIGNED_OUT_CHANNEL_MEMBER_ID,
   STORAGE_CAPABILITY,
   type StorageUsage,
   type StoredFileRow,
@@ -1346,6 +1347,7 @@ function accountModelsStatus(): AgentStatus {
   };
 }
 
+let hostReaderId = "";
 let hidden: HiddenAgentsSnapshot = { agents: [{ agentId: "agent-pi", hiddenAt: new Date(0).toISOString() }] };
 
 const agentEventListeners = new Set<(event: AgentEvent, memberId?: string) => void>();
@@ -1849,9 +1851,12 @@ const fakeAgents: TeamApiAgents = {
     }),
   getAnalytics: unused("getAnalytics"),
   getHostAnalytics: unused("getHostAnalytics"),
-  getServerRecap: (timeZone, person) => {
-    record("getServerRecap", timeZone, person);
-    return Effect.succeed(SERVER_RECAP_FIXTURE);
+  getServerRecap: (timeZone, person, hiddenAgentIds = []) => {
+    record("getServerRecap", timeZone, person, hiddenAgentIds);
+    return Effect.succeed({
+      ...SERVER_RECAP_FIXTURE,
+      agents: SERVER_RECAP_FIXTURE.agents.filter((agent) => !hiddenAgentIds.includes(agent.id)),
+    });
   },
   listModels: () => FAST_MODE_MODELS,
   sidebarChatIds: unused("sidebarChatIds"),
@@ -4039,6 +4044,7 @@ try {
     },
     routineRunPlaces: fakeRoutineRunPlaces,
     events: fakeEvents,
+    localReaderId: () => hostReaderId,
     hiddenAgents: {
       listHiddenAgents: () => hidden,
       setAgentHidden: (input) =>
@@ -7461,6 +7467,7 @@ try {
       [summary(compatibility), summary(older)],
     );
     const request = { year: SERVER_RECAP_EDITION.year };
+    hostReaderId = adaId;
     const reads = callsOf("getServerRecap").length;
     const unsupported = await call("POST", SERVER_RECAP_ROUTES.recap, { token: bobToken, json: request });
     const wrongYear = await call("POST", SERVER_RECAP_ROUTES.recap, {
@@ -7489,7 +7496,7 @@ try {
     });
     const recapReads = callsOf("getServerRecap").slice(reads);
     check(
-      "a member and an admin read their own server recap, and it decodes",
+      "a member reads their own server recap, the host owner also gets the messages typed on the host, and it decodes",
       member.status === 200 &&
         admin.status === 200 &&
         isDeepStrictEqual(member.body, SERVER_RECAP_FIXTURE) &&
@@ -7501,7 +7508,7 @@ try {
           recapReads.map(([, person]) => person),
           [
             { memberIds: [bobId], unsigned: false },
-            { memberIds: [adaId], unsigned: false },
+            { memberIds: [adaId, SIGNED_OUT_CHANNEL_MEMBER_ID], unsigned: true },
           ],
         ),
       [summary(member), summary(admin), recapReads],
@@ -7512,15 +7519,17 @@ try {
       capabilities: [SERVER_RECAP_CAPABILITY],
       protocol: 6,
     });
+    const v6Read = callsOf("getServerRecap").at(-1);
+    hostReaderId = "";
     check(
-      "the recap leaves out an agent that the client protocol does not show, and keeps the active agent count",
+      "the host reads the recap without the agents that the client protocol does not show",
       v6.status === 200 &&
+        isDeepStrictEqual(v6Read?.[2], ["agent-pi"]) &&
         isDeepStrictEqual(
           list(field(v6.body, "agents")).map((agent) => field(agent, "id")),
           ["agent-ada"],
-        ) &&
-        field(v6.body, "activeAgents") === SERVER_RECAP_FIXTURE.activeAgents,
-      summary(v6),
+        ),
+      [summary(v6), v6Read],
     );
   }
 

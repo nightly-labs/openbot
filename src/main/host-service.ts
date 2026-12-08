@@ -586,6 +586,7 @@ export class HostService extends EventEmitter<HostEvents> {
       browserView: this.#browserView,
       remoteScreen: this.#remoteScreen,
       remoteControlAccess: () => this.remoteControlAccess(),
+      localReaderId: () => this.#currentAgentReaderId(),
       redeemCentralTicket: options.redeemCentralTicket,
       ...(options.chat === undefined ? {} : { chat: options.chat }),
       onPresence: (snapshot) => this.emit("presence", snapshot),

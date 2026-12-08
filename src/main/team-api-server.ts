@@ -1791,6 +1791,7 @@ export class TeamApiServer {
           this.#options.agents,
           () => this.#options.admin?.timezone?.get().timezone ?? "UTC",
           hidden,
+          this.#options.localReaderId,
         )) === "handled"
       )
         return;

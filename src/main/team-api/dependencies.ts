@@ -798,6 +798,7 @@ export interface TeamApiOptions {
   browserView?: TeamApiBrowserView | undefined;
   remoteScreen?: TeamApiRemoteScreen | undefined;
   remoteControlAccess?: (() => RemoteControlAccess) | undefined;
+  localReaderId?: (() => string) | undefined;
   redeemCentralTicket?: (
     ticket: string,
     serverId: string,

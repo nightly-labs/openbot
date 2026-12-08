@@ -1,7 +1,7 @@
 import { SERVER_RECAP_EDITION, type ServerRecap, serverRecapEditionOpen } from "@openbot/contracts/ipc";
 import type { WrappedEntryProps } from "@openbot/ui/features/wrapped/WrappedEntry";
 import { recapShownFor } from "@openbot/ui/features/wrapped/wrapped-story";
-import { createEffect, createMemo, createSignal } from "solid-js";
+import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
 
 export interface WrappedControllerInput {
   serverId: () => string | undefined;
@@ -19,6 +19,9 @@ export interface WrappedController {
   close: () => void;
   retry: () => void;
 }
+
+const RECAP_STALE_MS = 60 * 60 * 1000;
+const RECAP_RETRY_MS = 5 * 60 * 1000;
 
 function dismissedStorageKey(serverId: string): string {
   return `openbot:wrapped-card-dismissed:${SERVER_RECAP_EDITION.year}:${serverId}`;
@@ -46,6 +49,7 @@ export function createWrappedController(input: WrappedControllerInput): WrappedC
   const [dismissedIds, setDismissedIds] = createSignal<ReadonlySet<string>>(new Set());
   const [openId, setOpenId] = createSignal<string | null>(null);
   const pending = new Set<string>();
+  const attempts = new Map<string, number>();
   const serverId = createMemo(() => {
     const id = input.serverId();
     return id && serverRecapEditionOpen(new Date()) && input.supported() ? id : undefined;
@@ -60,6 +64,7 @@ export function createWrappedController(input: WrappedControllerInput): WrappedC
   const load = (id: string) => {
     if (pending.has(id)) return;
     pending.add(id);
+    attempts.set(id, Date.now());
     failedFor(id, false);
     Promise.resolve()
       .then(() => input.load(id))
@@ -74,6 +79,20 @@ export function createWrappedController(input: WrappedControllerInput): WrappedC
   };
   createEffect(serverId, (id) => {
     if (id && !recaps()[id]) load(id);
+  });
+  const refresh = () => {
+    const id = serverId();
+    if (!id || openId() === id) return;
+    const wait = recaps()[id] && !failures().has(id) ? RECAP_STALE_MS : RECAP_RETRY_MS;
+    if (Date.now() - (attempts.get(id) ?? 0) >= wait) load(id);
+  };
+  onSettled(() => {
+    const timer = window.setInterval(refresh, RECAP_RETRY_MS);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
   });
   const recap = () => {
     const id = serverId();

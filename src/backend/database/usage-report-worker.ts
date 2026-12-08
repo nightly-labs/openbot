@@ -21,10 +21,18 @@ function readRecapPerson(value: unknown): ServerRecapPerson {
 }
 
 function readRecapQuery(value: unknown): ServerRecapQuery {
-  if (!isDynamicRecord(value) || !isString(value.timeZone) || !isString(value.now) || !Array.isArray(value.agents))
+  if (
+    !isDynamicRecord(value) ||
+    !isString(value.timeZone) ||
+    !isString(value.now) ||
+    !Array.isArray(value.agents) ||
+    !Array.isArray(value.hiddenAgentIds) ||
+    !value.hiddenAgentIds.every(isString)
+  )
     throw new Error("The usage report worker received an invalid recap query.");
   return {
     person: readRecapPerson(value.person),
+    hiddenAgentIds: value.hiddenAgentIds,
     timeZone: value.timeZone,
     now: value.now,
     agents: value.agents.map((agent) => {

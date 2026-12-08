@@ -27,6 +27,7 @@ export interface ServerRecapQuery {
   now: string;
   agents: readonly ServerRecapAgentName[];
   person: ServerRecapPerson;
+  hiddenAgentIds: readonly string[];
 }
 
 const PERSON_CHAT_MESSAGES_SQL = `SELECT created_at, turn_id FROM projection_thread_messages
@@ -188,6 +189,7 @@ export function readServerRecap(connection: DatabaseSync, query: ServerRecapQuer
     night: zeros(weekCount),
   };
   const names = new Map(query.agents.map((agent) => [agent.id, agent.name]));
+  const hidden = new Set(query.hiddenAgentIds);
   const agents = new Map<string, { turns: number; weekly: number[] }>();
   const models = new Map<string, { turns: number; tokens: number; outputTokens: number; weekly: number[] }>();
   const modelEntry = (id: string) => {
@@ -219,13 +221,14 @@ export function readServerRecap(connection: DatabaseSync, query: ServerRecapQuer
   );
   for (const row of activity) {
     if (!person.turns.has(requiredStringColumn(row, "turn_id"))) continue;
+    const agentId = requiredStringColumn(row, "agent_id");
+    if (hidden.has(agentId)) continue;
     const at = place(requiredStringColumn(row, "occurred_at"));
     if (!at) continue;
     if (requiredStringColumn(row, "kind") === "assistant") {
       add(daily, at.day);
       continue;
     }
-    const agentId = requiredStringColumn(row, "agent_id");
     usedAgents.add(agentId);
     if (names.has(agentId)) {
       const agent = agents.get(agentId) ?? { turns: 0, weekly: zeros(weekCount) };
@@ -243,13 +246,14 @@ export function readServerRecap(connection: DatabaseSync, query: ServerRecapQuer
   const records = databaseRows(
     connection
       .prepare(
-        "SELECT turn_id, provider, model, tokens_json, occurred_at FROM agent_usage_records WHERE occurred_at >= ? AND occurred_at < ?",
+        "SELECT agent_id, turn_id, provider, model, tokens_json, occurred_at FROM agent_usage_records WHERE occurred_at >= ? AND occurred_at < ?",
       )
       .all(rangeStart, rangeEnd),
   );
   for (const row of records) {
     const turnId = optionalStringColumn(row, "turn_id");
     if (!turnId || !person.turns.has(turnId)) continue;
+    if (hidden.has(requiredStringColumn(row, "agent_id"))) continue;
     if (!place(requiredStringColumn(row, "occurred_at"))) continue;
     const used = recordTokens(row);
     const model = modelEntry(requiredStringColumn(row, "model") || requiredStringColumn(row, "provider"));
