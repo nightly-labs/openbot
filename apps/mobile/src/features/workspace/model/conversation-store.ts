@@ -553,8 +553,12 @@ function streamDeltas(current: MobileConversation, indices: Map<string, number>,
     if (event.revision <= revision || (threadId !== null && event.threadId !== threadId)) continue;
     threadId = event.threadId;
     const update = updates.get(event.messageId);
-    if (update) update.parts.push(event.delta);
-    else updates.set(event.messageId, { event, parts: [event.delta] });
+    if (update) {
+      update.parts.push(event.delta);
+      if (event.itemType !== undefined && update.event.itemType === undefined) {
+        update.event = { ...update.event, itemType: event.itemType };
+      }
+    } else updates.set(event.messageId, { event, parts: [event.delta] });
     revision = event.revision;
     activeTurnId = event.turnId;
   }
@@ -575,11 +579,17 @@ function streamDeltas(current: MobileConversation, indices: Map<string, number>,
         text,
         createdAt: event.createdAt,
         status: "streaming",
+        ...(event.itemType === undefined ? {} : { itemType: event.itemType }),
       });
     } else {
       const message = messages[index];
       if (!message) throw new Error("The streamed message is missing.");
-      messages[index] = { ...message, text: message.text + text, status: "streaming" };
+      messages[index] = {
+        ...message,
+        text: message.text + text,
+        status: "streaming",
+        ...(event.itemType !== undefined && message.itemType === undefined ? { itemType: event.itemType } : {}),
+      };
     }
   }
   return { entry: { ...current, messages, revision, activeTurnId, threadId }, added };

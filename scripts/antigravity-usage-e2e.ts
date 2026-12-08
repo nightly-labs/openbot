@@ -14,6 +14,7 @@ import {
   type ProviderClientContext,
   requireProviderDriver,
 } from "../src/backend/provider-drivers";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-usage-e2e");
 const TOKEN_FILE = "antigravity-oauth-token";
@@ -289,8 +290,7 @@ await writeFile(
 
 async function entries(): Promise<LogEntry[]> {
   const text = await readFile(log, "utf8").catch(() => "");
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }

@@ -9,6 +9,7 @@ import { formatLocalServerReady } from "../src/main/local-server-child";
 import { LOCAL_SERVERS_FILE } from "../src/main/local-servers/local-server-registry";
 import { LocalServers } from "../src/main/local-servers/local-servers";
 import { RemoteWorkflowError } from "../src/main/remote-service-effects";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/local-server-publish-retry-e2e");
 const CHILD = join(OUT, "fake-local-server-child.mjs");
@@ -137,8 +138,7 @@ function commands(root: string): string[] {
   const folder = existsSync(registry) ? readFileSync(registry, "utf8").match(/"id":"([0-9a-f-]{36})"/u)?.[1] : null;
   const log = folder ? join(root, "local-servers", folder, "commands.ndjson") : null;
   if (!log || !existsSync(log)) return [];
-  return readFileSync(log, "utf8")
-    .split("\n")
+  return completeLines(readFileSync(log, "utf8"))
     .filter(Boolean)
     .flatMap((line) => {
       const command = JSON.parse(line.slice(line.indexOf("{")));

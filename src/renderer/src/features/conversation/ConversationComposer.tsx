@@ -24,7 +24,7 @@ import {
   queueHoldWorker,
   routineRunsTurn,
   savedCustomModelId,
-  VOICE_MODELS,
+  whisperModelBytes,
 } from "@openbot/contracts/ipc";
 import {
   TEAM_ANY_FILE_ATTACHMENTS_CAPABILITY,
@@ -1193,13 +1193,6 @@ function openWaitItems(waits: readonly AgentWait[], queue: QueueSnapshot | undef
 const QueuePanel = lazy(() =>
   import("@openbot/ui/features/conversation/QueuePanel").then((module) => ({ default: module.QueuePanel })),
 );
-
-function whisperModelBytes(): number {
-  return (
-    VOICE_MODELS.flatMap((model) => (model.kind === "local" && model.id === "whisper-turbo" ? [model.bytes] : []))[0] ??
-    0
-  );
-}
 
 function opencodeModelName(option: ClientAgentModelOption): string {
   return splitServiceName("opencode", option.name).name;

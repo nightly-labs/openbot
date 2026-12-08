@@ -51,6 +51,7 @@ export const messages = {
   "mobile.marketplace.loadMore": "Загрузить ещё",
   "mobile.marketplace.installFailed": "Установка не завершилась.",
   "mobile.marketplace.listing.notFound": "Этого элемента больше нет в каталоге.",
+  "mobile.marketplace.listing.loadFailed": "Не удалось загрузить этот элемент.",
   "mobile.marketplace.listing.creator": "Автор: {name}",
   "mobile.marketplace.facts.installs": "Установки",
   "mobile.marketplace.facts.category": "Категория",
@@ -64,8 +65,6 @@ export const messages = {
   "mobile.marketplace.facts.accessNone": "Без входа",
   "mobile.marketplace.facts.accessMac": "Только Mac",
   "mobile.marketplace.permission.admin": "Устанавливать из каталога могут только владельцы и администраторы.",
-  "mobile.marketplace.permission.unavailable":
-    "Этот сервер не в сети, или его версия OpenBot слишком старая для этого. Обновите OpenBot на компьютере, где он работает.",
   "mobile.marketplace.error.agentUnsupported": "Обновите OpenBot на сервере, чтобы добавлять агентов из каталога.",
   "mobile.marketplace.error.agentUpdateUnsupported":
     "Обновите OpenBot на сервере, чтобы обновлять агентов из каталога.",
@@ -84,6 +83,7 @@ export const messages = {
   "mobile.marketplace.skill.add": "Добавить навык",
   "mobile.marketplace.skill.adding": "Добавление навыка",
   "mobile.marketplace.skill.chooseAgents": "Выбрать агентов",
+  "mobile.marketplace.skill.loadFailed": "Не удалось загрузить навык.",
   "mobile.marketplace.skill.addNamed": "Кому добавить «{name}»",
   "mobile.marketplace.skill.addToHint": "Выберите агентов, которые получат этот навык.",
   "mobile.marketplace.skill.hasIt": "Добавлен",

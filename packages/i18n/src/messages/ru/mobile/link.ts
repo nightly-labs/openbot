@@ -21,6 +21,7 @@ export const messages = {
   "mobile.link.unavailable.title": "Ссылка недоступна",
   "mobile.link.unavailable.description":
     "Эта ссылка недействительна, больше недоступна или не поддерживается на мобильных устройствах.",
+  "mobile.link.unavailable.home": "На главную",
   "mobile.link.template.signInTitle": "Войдите, чтобы добавить этого агента",
   "mobile.link.template.signInDescription":
     "Отсканируйте QR-код в OpenBot на компьютере. После этого вы сможете просмотреть агента перед добавлением.",

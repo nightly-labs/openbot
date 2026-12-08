@@ -12,6 +12,8 @@ export const messages = {
   "mobile.workspace.status.attempt": "Próba {attempt}/{limit}",
   "mobile.workspace.status.attemptPrefix": "Próba ",
   "mobile.workspace.status.retryIn": "Ponowna próba za {seconds} s",
+  "mobile.workspace.status.savedCopy": "Zapisana kopia",
+  "mobile.workspace.status.tryNow": "Ponów",
   "mobile.workspace.section.agents": "Agenci",
   "mobile.workspace.error.directoryUnavailable": "Katalog serwerów jest niedostępny.",
   "mobile.workspace.error.sectionsLoadFailed": "Nie udało się wczytać folderów. Spróbuj ponownie.",

@@ -770,6 +770,7 @@ export function createWorkspace(
     delta: string;
     createdAt: string;
     revision: number;
+    itemType?: string;
   }): boolean {
     let stale = false;
     setState((draft) => {
@@ -784,6 +785,7 @@ export function createWorkspace(
       if (message) {
         message.text += event.delta;
         message.status = "streaming";
+        if (event.itemType !== undefined && message.itemType === undefined) message.itemType = event.itemType;
       } else
         chat.messages.push({
           id: event.messageId,
@@ -793,6 +795,7 @@ export function createWorkspace(
           text: event.delta,
           createdAt: event.createdAt,
           status: "streaming",
+          ...(event.itemType === undefined ? {} : { itemType: event.itemType }),
         });
       chat.revision = event.revision;
       chat.activeTurnId = event.turnId;

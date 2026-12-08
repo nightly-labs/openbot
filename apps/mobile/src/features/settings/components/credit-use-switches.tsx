@@ -2,10 +2,11 @@ import BellRing from "lucide-react-native/icons/bell-ring";
 import Bot from "lucide-react-native/icons/bot";
 import { useUniwind } from "uniwind";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { HostSettingSection } from "@/features/servers/components/host-setting-section";
 import { useHostSetting } from "@/features/servers/model/use-host-setting";
 import { CreditRowIcon } from "@/features/settings/components/credit-row-icon";
 import { CreditSwitch } from "@/features/settings/components/credit-switch";
-import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
+import { SettingsRow } from "@/features/settings/components/settings-content";
 import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
@@ -41,7 +42,12 @@ function AdminCreditUseSwitches({ serverId, serverName }: CreditUseSwitchesProps
   );
   const current = setting.value;
   return (
-    <SettingsSection title={serverName} footer={setting.error}>
+    <HostSettingSection
+      title={serverName}
+      failure={setting.failure}
+      query={setting.query}
+      loadFailed={setting.loadFailed}
+    >
       <SettingsRow leading={<CreditRowIcon icon={Bot} />}>
         <CreditSwitch
           key={current ? "loaded" : "loading"}
@@ -70,7 +76,7 @@ function AdminCreditUseSwitches({ serverId, serverName }: CreditUseSwitchesProps
           }}
         />
       </SettingsRow>
-    </SettingsSection>
+    </HostSettingSection>
   );
 }
 
@@ -86,7 +92,12 @@ function MemberCreditAskSwitch({ serverId, serverName }: CreditUseSwitchesProps)
   );
   const current = setting.value;
   return (
-    <SettingsSection title={serverName} footer={setting.error}>
+    <HostSettingSection
+      title={serverName}
+      failure={setting.failure}
+      query={setting.query}
+      loadFailed={setting.loadFailed}
+    >
       <SettingsRow leading={<CreditRowIcon icon={BellRing} />}>
         <CreditSwitch
           key={current ? "loaded" : "loading"}
@@ -99,6 +110,6 @@ function MemberCreditAskSwitch({ serverId, serverName }: CreditUseSwitchesProps)
           }}
         />
       </SettingsRow>
-    </SettingsSection>
+    </HostSettingSection>
   );
 }
