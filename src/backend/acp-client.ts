@@ -131,7 +131,7 @@ import {
   usableMcpServers,
 } from "./mcp-provider-shapes";
 import { type RelayedMcpToolOutcome, type StdioMcpRelay, startStdioMcpRelay } from "./mcp-stdio-relay";
-import { McpToolNameCheck } from "./mcp-tool-name-check";
+import { McpToolCheck } from "./mcp-tool-check";
 import { PendingServerRequests } from "./pending-server-requests";
 import type { SpawnTarget } from "./process-confinement";
 import {
@@ -653,7 +653,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #probing = false;
   #promptAnswered = false;
   readonly #bridge = new LocalMcpBridge();
-  readonly #mcpToolNames = new McpToolNameCheck();
+  readonly #mcpToolNames = new McpToolCheck("invalidName", "unsupported_tool_name");
   readonly #sharedRelays = new Map<string, SharedStdioRelay>();
   #unclaimedMcpFailures: Array<AcpMcpServerFailure & { at: number }> = [];
   readonly #closedSessions = new Map<string, number>();
