@@ -3,7 +3,7 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
-import { Button, Skeleton, Typography } from "heroui-native";
+import { Skeleton, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Cloud from "lucide-react-native/icons/cloud";
@@ -17,6 +17,7 @@ import { useMobileSession, useQueryScope } from "@/features/auth/context/mobile-
 import { hostedServerCalls } from "@/features/servers/api/hosted-servers";
 import { CloudServerBackdrop } from "@/features/servers/components/cloud-server-hero";
 import { LocalServerRow, useLocalServerComputers } from "@/features/servers/components/local-server-options";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
 import {
   hostedServerListState,
   ownedHostedServers,
@@ -47,7 +48,7 @@ interface PlansData {
 }
 
 export function HostedServerPlansScreen() {
-  const { t, errorMessage } = useText();
+  const { t } = useText();
   const { entryPoint } = useLocalSearchParams<{ entryPoint?: string }>();
   useEffect(() => {
     const scope = mobileAnalytics.scope();
@@ -82,14 +83,12 @@ export function HostedServerPlansScreen() {
           cloudServersOn={cloudServersOn}
         />
       ) : load.isError ? (
-        <View className="items-center gap-4 px-4 pt-10">
-          <Typography.Paragraph accessibilityRole="alert" align="center" className="text-danger-text">
-            {errorMessage(load.error, t("mobile.server.hosted.loadFailed"))}
-          </Typography.Paragraph>
-          <Button size="lg" isDisabled={load.isFetching} onPress={() => void load.refetch()}>
-            <Button.Label className="font-sans font-semibold">{t("common.tryAgain")}</Button.Label>
-          </Button>
-        </View>
+        <ServerLoadFailedView
+          title={t("mobile.server.hosted.plansLoadFailed")}
+          error={load.error}
+          retrying={load.isFetching}
+          onRetry={() => void load.refetch()}
+        />
       ) : (
         <PlansLoading />
       )}

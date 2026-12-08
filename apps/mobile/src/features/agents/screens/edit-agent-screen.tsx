@@ -77,7 +77,9 @@ import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
+import { UnavailableView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 
@@ -195,7 +197,7 @@ function AgentForm({
   const [pickingPhoto, setPickingPhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const pending = useRef(false);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const { queryKey: accountsKey, accounts: hostAccounts } = useProviderAccounts(agent, available && page === "runtime");
   const [account, setAccount] = useState<string | undefined>();
   const queued = agent.pendingRuntime;
@@ -242,16 +244,22 @@ function AgentForm({
 
   function change(value: AgentEdits) {
     setEdits((current) => ({ ...current, ...value }));
-    setError(null);
+    clear();
   }
-  const changeAvatarSeed = useCallback((avatarSeed: string) => {
-    setEdits((current) => ({ ...current, avatarSeed }));
-    setError(null);
-  }, []);
-  const changeAvatarColor = useCallback((value: AgentColorValue) => {
-    setEdits((current) => ({ ...current, avatarHue: value.hue, avatarColor: value.color }));
-    setError(null);
-  }, []);
+  const changeAvatarSeed = useCallback(
+    (avatarSeed: string) => {
+      setEdits((current) => ({ ...current, avatarSeed }));
+      clear();
+    },
+    [clear],
+  );
+  const changeAvatarColor = useCallback(
+    (value: AgentColorValue) => {
+      setEdits((current) => ({ ...current, avatarHue: value.hue, avatarColor: value.color }));
+      clear();
+    },
+    [clear],
+  );
   const hasPhoto = photo === undefined ? Boolean(agent.avatarUrl) : Boolean(photo);
   const photoField = useMemo(
     () => (
@@ -264,12 +272,12 @@ function AgentForm({
         disabled={saving || pickingPhoto}
         onChange={(value) => {
           setPhoto(value);
-          setError(null);
+          clear();
         }}
         onBusyChange={setPickingPhoto}
       />
     ),
-    [hasPhoto, agent.id, agent.serverId, saving, pickingPhoto],
+    [hasPhoto, agent.id, agent.serverId, saving, pickingPhoto, clear],
   );
 
   async function submit(): Promise<void> {
@@ -281,7 +289,7 @@ function AgentForm({
     if (!valid || !dirty || !available || pickingPhoto || pending.current) return;
     pending.current = true;
     setSaving(true);
-    setError(null);
+    clear();
     const chosenAccount = account ?? savedAccount;
     const accountId = chosenAccount === DEFAULT_PROVIDER_ACCOUNT_ID ? null : chosenAccount;
     const model = edits.model ?? savedModel;
@@ -327,8 +335,7 @@ function AgentForm({
       }
       void haptics.notification("success");
     } catch (cause) {
-      void haptics.notification("error");
-      setError(errorMessage(cause, t("mobile.agent.edit.failed")));
+      fail(cause, errorMessage(cause, t("mobile.agent.edit.failed")));
     } finally {
       pending.current = false;
       setSaving(false);
@@ -446,7 +453,7 @@ function AgentForm({
           }}
           onAccountChange={(value) => {
             setAccount(value);
-            setError(null);
+            clear();
           }}
           fastMode={
             provider === agent.provider && (edits.model ?? savedModel) === agent.model
@@ -514,8 +521,12 @@ function AgentForm({
       page === "routine" ? (
         <AgentInformation agent={agent} available={available} section={page} />
       ) : null}
-      {!available ? <Typography.Paragraph>{t("mobile.agent.edit.unavailable")}</Typography.Paragraph> : null}
-      <SaveError error={error} />
+      {available ? null : showsOnline(host) ? (
+        <Typography.Paragraph>{t("mobile.agent.edit.unavailable")}</Typography.Paragraph>
+      ) : (
+        <UnavailableView cause="offline" message={t("mobile.agent.edit.offlineBody")} />
+      )}
+      <SaveError failure={failure} />
       {page === "info" || page === "appearance" || page === "runtime" ? (
         <SheetSaveAction
           dirty={dirty}

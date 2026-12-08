@@ -55,6 +55,7 @@ export const messages = {
   "mobile.browser.notice.navigateFailed": "Sayfa yanıt vermedi. Tekrar deneyin.",
   "mobile.browser.notice.openTabFailed": "Yeni sekme açılamadı.",
   "mobile.browser.notice.closeTabFailed": "Sekme kapatılamadı.",
+  "mobile.browser.notice.copyLinkFailed": "Bağlantı kopyalanamadı.",
   "mobile.browser.help.title": "Tarayıcıyı kullanma",
   "mobile.browser.help.movingAround": "Gezinme",
   "mobile.browser.help.scroll.title": "Kaydır",

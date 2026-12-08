@@ -48,8 +48,10 @@ import {
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { CoveringMenuView } from "@/shared/components/covering-menu-view";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 const LEAD_SIZE = 32;
@@ -242,21 +244,13 @@ export function NotificationRulesSettings({ servers }: { servers: readonly Mobil
           );
         })}
         {failedServers.flatMap((server) => [
-          <SettingsRow key={`${server.id}:error`}>
-            <Typography.Paragraph className="text-danger-text">
-              {t("mobile.settings.notificationRules.loadFailed", { server: server.name })}
-            </Typography.Paragraph>
-          </SettingsRow>,
-          <SettingsRow
-            key={`${server.id}:retry`}
-            disclosure={false}
-            disabled={loading.has(server.id) || server.state !== "online"}
-            onPress={() => retry(server.id)}
-          >
-            <Typography.Paragraph className="text-accent">
-              {t("mobile.settings.notificationRules.retry")}
-            </Typography.Paragraph>
-          </SettingsRow>,
+          <View key={`${server.id}:error`} className="px-4 py-2">
+            <RetryLine
+              message={t("mobile.settings.notificationRules.loadFailed", { server: server.name })}
+              retrying={loading.has(server.id) || server.state !== "online"}
+              onRetry={() => retry(server.id)}
+            />
+          </View>,
         ])}
         <AddExceptionMenu
           servers={writable}
@@ -305,7 +299,7 @@ function PhoneMutes({ servers }: { servers: readonly MobileServer[] }) {
   const { t } = useText();
   const preference = usePushNotificationPreference();
   const liveActivities = useLiveActivitiesPreference();
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<SaveFailure | null>(null);
   const now = Date.now();
   const muted = servers.filter((server) => mutedUntil(serverNotificationSetting(preference, server.id), now) !== null);
   if (muted.length === 0) return null;
@@ -314,10 +308,17 @@ function PhoneMutes({ servers }: { servers: readonly MobileServer[] }) {
   return (
     <SettingsSection
       title={t("mobile.settings.notificationRules.phoneMuteTitle")}
-      footer={error ?? t("mobile.settings.notificationRules.phoneMuteFooter")}
+      failure={failure}
+      footer={t("mobile.settings.notificationRules.phoneMuteFooter")}
     >
       {muted.map((server) => (
-        <ServerMuteRow key={server.id} serverId={server.id} enabled={enabled} label={server.name} onError={setError} />
+        <ServerMuteRow
+          key={server.id}
+          serverId={server.id}
+          enabled={enabled}
+          label={server.name}
+          onError={setFailure}
+        />
       ))}
     </SettingsSection>
   );

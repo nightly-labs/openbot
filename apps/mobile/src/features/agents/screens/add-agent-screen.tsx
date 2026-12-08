@@ -1,7 +1,6 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { CreateAgentInput } from "@openbot/contracts/ipc";
 import { router } from "expo-router";
-import { Typography } from "heroui-native";
 import { useEffect, useRef, useState } from "react";
 import { AgentAppearancePicker, type AgentColorValue } from "@/features/agents/components/agent-appearance-picker";
 import { AgentRuntimeFields } from "@/features/agents/components/agent-runtime-fields";
@@ -9,11 +8,13 @@ import { InstructionsLimit, instructionsTooLong } from "@/features/agents/compon
 import { newAvatarSeed } from "@/features/agents/model/avatar-candidates";
 import { useMobileWorkspace, useMobileWorkspaceReader } from "@/features/workspace/context/mobile-workspace-context";
 import { showsOnline } from "@/features/workspace/model/server-status";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetCloseAction } from "@/shared/components/sheet-close-action";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 
@@ -32,7 +33,7 @@ export function AddAgentScreen() {
   const pending = useRef(false);
   const [finished, setFinished] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const [triedCreate, setTriedCreate] = useState(false);
   const nameMissing = name.trim().length === 0;
   const valid = !nameMissing && !instructionsTooLong(description);
@@ -59,7 +60,7 @@ export function AddAgentScreen() {
     if (!valid || pending.current || finished) return;
     pending.current = true;
     setSaving(true);
-    setError(null);
+    clear();
     try {
       await workspace().createAgent({
         name: name.trim(),
@@ -72,8 +73,7 @@ export function AddAgentScreen() {
       void haptics.notification("success");
       setFinished(true);
     } catch (cause) {
-      void haptics.notification("error");
-      setError(errorMessage(cause, t("mobile.agent.add.failed")));
+      fail(cause, errorMessage(cause, t("mobile.agent.add.failed")));
       pending.current = false;
       setSaving(false);
     }
@@ -144,11 +144,7 @@ export function AddAgentScreen() {
         onChange={(value) => setRuntime((current) => ({ ...current, ...value }))}
       />
 
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" align="center" className="text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError failure={failure} align="center" />
     </SheetScrollView>
   );
 }
