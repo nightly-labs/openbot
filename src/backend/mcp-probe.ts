@@ -489,14 +489,15 @@ interface ListedTools {
 
 const FUNCTION_NAME = /^[A-Za-z][A-Za-z0-9_-]*$/u;
 
-export const findRecursiveMcpTool = Effect.fnUntraced(function* (server: ResolvedMcpServer, timeoutMs: number) {
-  const listed = yield* Effect.result(connectAndCountEffect(server, timeoutMs, null, () => {}));
-  return Result.isSuccess(listed) ? listed.success.recursive : undefined;
-});
+export type ListedToolFinding = "recursive" | "invalidName";
 
-export const findInvalidMcpToolName = Effect.fnUntraced(function* (server: ResolvedMcpServer, timeoutMs: number) {
+export const findListedMcpTool = Effect.fnUntraced(function* (
+  server: ResolvedMcpServer,
+  timeoutMs: number,
+  finding: ListedToolFinding,
+) {
   const listed = yield* Effect.result(connectAndCountEffect(server, timeoutMs, null, () => {}));
-  return Result.isSuccess(listed) ? listed.success.invalidName : undefined;
+  return Result.isSuccess(listed) ? listed.success[finding] : undefined;
 });
 
 const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient) {
