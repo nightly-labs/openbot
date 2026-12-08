@@ -5063,7 +5063,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       const endpoint = this.options.customEndpoint?.(thread.currentModelId) ?? null;
       const verification =
         turn.accountVerification || this.#flavor.sdkHarness?.accountVerification?.test(detail) === true;
-      if (verification) turn.failureCause ??= "authentication";
+      if (verification) {
+        turn.accountLink ??= this.#flavor.sdkHarness?.accountLink?.(detail, this.options.argv, thread.id) ?? null;
+        turn.failureCause ??= "authentication";
+      }
       const message =
         this.options.savedKeyLimitMessage?.(detail, error) ??
         this.#flavor.turnFailure?.(
