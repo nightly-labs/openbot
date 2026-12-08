@@ -217,7 +217,21 @@ export function createRemoteFileReceiver<E, R>(
       catch: fileTransferError,
     });
     if (frame.type === "file-open") {
-      if (downloads.has(frame.transferId)) return yield* transferFailure("The host repeated an attachment transfer.");
+      const resumed = downloads.get(frame.transferId);
+      if (resumed) {
+        if (resumed.size !== frame.size || resumed.digest !== frame.sha256)
+          return yield* transferFailure("The host repeated an attachment transfer.");
+        touch(frame.transferId);
+        yield* sendFrame(
+          encodeTeamProtocolV2Frame({
+            version: 2,
+            type: "file-ack",
+            transferId: frame.transferId,
+            receivedThrough: resumed.received,
+          }),
+        );
+        return true;
+      }
       if (frame.requestId !== undefined && !isRequestPending(frame.requestId)) {
         yield* sendFrame(
           encodeTeamProtocolV2Frame({
@@ -303,7 +317,7 @@ export function createRemoteFileReceiver<E, R>(
     }
     if (frame.type === "file-complete") {
       const entry = downloads.get(frame.transferId);
-      if (!entry) return true;
+      if (!entry || entry.complete) return true;
       if (entry.received !== entry.size) {
         fail(frame.transferId, sourceText("error.remote.downloadIncomplete"));
         return yield* transferFailure(sourceText("error.remote.downloadIncomplete"));

@@ -8,6 +8,7 @@ import { decodeTeamProtocolV2FileControlFrame, encodeTeamProtocolV2Frame } from 
 import { Effect, Result } from "effect";
 import { createRemoteFileReceiver } from "../packages/team-client/src/file-download";
 import { MOBILE_ATTACHMENT_BYTES } from "../packages/team-client/src/file-upload";
+import { RemoteWorkflowError } from "../src/main/remote-service-effects";
 import type { TeamWebRtcBridge } from "../src/main/team-webrtc-bridge";
 import { TeamWebRtcFileTransfer } from "../src/main/team-webrtc-file-transfer";
 
@@ -19,6 +20,9 @@ const PHONE = "phone";
 const STALE_REQUEST = "request-stale";
 const RETRY_REQUEST = "request-retry";
 const OLD_HOST_REQUEST = "request-old-host";
+const RESUMED_REQUEST = "request-resumed";
+const FAILED_RESUMED_CHUNK = 10;
+const HOST_RESUME_MILLISECONDS = 30_000;
 
 interface StaleDownloadReport {
   status: "failed" | "passed";
@@ -30,6 +34,9 @@ interface StaleDownloadReport {
   progressBeforeRetry: number;
   oldHostResult: string | null;
   oldHostBytesEqual: boolean;
+  resumedOpensSent: number;
+  resumedResult: string | null;
+  resumedBytesEqual: boolean;
   phoneErrors: string[];
   error?: string;
 }
@@ -44,18 +51,25 @@ const report: StaleDownloadReport = {
   progressBeforeRetry: 0,
   oldHostResult: null,
   oldHostBytesEqual: false,
+  resumedOpensSent: 0,
+  resumedResult: null,
+  resumedBytesEqual: false,
   phoneErrors: [],
 };
 
 class HostBridge extends EventEmitter<BridgeEvents> {
   deliver: (data: string | ArrayBuffer) => void = () => {};
-  readonly send: TeamWebRtcBridge["send"] = (_peerId, _channel, data) => Effect.sync(() => this.deliver(data));
+  refuseChunk: () => boolean = () => false;
+  readonly send: TeamWebRtcBridge["send"] = (_peerId, _channel, data) =>
+    typeof data !== "string" && this.refuseChunk()
+      ? Effect.fail(new RemoteWorkflowError({ cause: new Error("The channel did not take the frame.") }))
+      : Effect.sync(() => this.deliver(data));
   readonly disconnectPeer: TeamWebRtcBridge["disconnectPeer"] = () => Effect.void;
 }
 
 const directory = await mkdtemp(join(tmpdir(), "openbot-webrtc-stale-download-"));
 const bridge = new HostBridge();
-const host = new TeamWebRtcFileTransfer(bridge, join(directory, "host"));
+const host = new TeamWebRtcFileTransfer(bridge, join(directory, "host"), HOST_RESUME_MILLISECONDS);
 const pendingRequests = new Set<string>();
 const phone = createRemoteFileReceiver(
   (data) => Effect.sync(() => queueMicrotask(() => bridge.emit("data", PHONE, "files", data))),
@@ -72,6 +86,7 @@ bridge.deliver = (data) => {
       report.staleOpensSent += 1;
       for (const wake of staleOpenWaiters.splice(0)) wake();
     }
+    if (frame.type === "file-open" && frame.name === "resumed.pdf") report.resumedOpensSent += 1;
   }
   if (phoneAway) return;
   phoneQueue = phoneQueue.then(() =>
@@ -188,6 +203,32 @@ try {
   pendingRequests.delete(OLD_HOST_REQUEST);
   releaseOldHost();
 
+  written.length = 0;
+  pendingRequests.add(RESUMED_REQUEST);
+  const releaseResumed = phone.allow(FILE_BYTES, MIME_TYPE, target, RESUMED_REQUEST);
+  let resumedChunks = 0;
+  bridge.refuseChunk = () => {
+    resumedChunks += 1;
+    return resumedChunks === FAILED_RESUMED_CHUNK;
+  };
+  const resumed = await Effect.runPromise(
+    Effect.result(
+      host.sendStream(PHONE, {
+        name: "resumed.pdf",
+        mimeType: MIME_TYPE,
+        body: [bytes],
+        expectedSize: FILE_BYTES,
+        requestId: RESUMED_REQUEST,
+      }),
+    ),
+  );
+  bridge.refuseChunk = () => false;
+  report.resumedResult = describe(resumed);
+  if (Result.isSuccess(resumed))
+    report.resumedBytesEqual = savedBytesEqual(await Effect.runPromise(phone.take(resumed.success.transferId)));
+  pendingRequests.delete(RESUMED_REQUEST);
+  releaseResumed();
+
   assert.ok(report.staleOpensSent >= 2, "The host must send the stale file-open again after the reconnect.");
   assert.equal(report.retryResult, "delivered", "The retried download must not lose its place to the stale one.");
   assert.ok(report.retryBytesEqual, "The phone must save the same bytes for the retried download.");
@@ -199,6 +240,9 @@ try {
   assert.equal(report.progressBeforeRetry, 0, "The stale transfer must not show progress on the retried download.");
   assert.equal(report.oldHostResult, "delivered", "A host that sends no request ID must still deliver.");
   assert.ok(report.oldHostBytesEqual, "The phone must save the same bytes from a host that sends no request ID.");
+  assert.ok(report.resumedOpensSent >= 2, "The host must send the file-open again after a failed chunk.");
+  assert.equal(report.resumedResult, "delivered", "The phone must resume a transfer that it still has.");
+  assert.ok(report.resumedBytesEqual, "The phone must save the same bytes after the resume.");
   assert.deepEqual(report.phoneErrors, [], "The phone must not fail a frame.");
   report.status = "passed";
 } catch (error) {
