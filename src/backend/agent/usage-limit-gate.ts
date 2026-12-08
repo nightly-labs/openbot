@@ -233,7 +233,7 @@ export class UsageLimitGate {
       refused
         ? this.#refusedHold(key, previous?.refused === true && previous.endsAt > Date.now())
         : usageLimit && resetDelayMs === null
-          ? this.#untimedUsageLimitHold(key, previous?.usageLimit === true && previous.endsAt > Date.now())
+          ? this.#untimedUsageLimitHold(key)
           : PROVIDER_FAILURE_HOLD_MS,
       (resetDelayMs ?? 0) + RESET_GRACE_MS,
     );
@@ -269,14 +269,30 @@ export class UsageLimitGate {
     return hold;
   }
 
-  #untimedUsageLimitHold(key: string, held: boolean): number {
+  #untimedUsageLimitHold(key: string): number {
     const now = Date.now();
     const last = this.#untimedUsageLimits.get(key);
+    const held = last !== undefined && last.endsAt > now;
     const count = !last || last.endsAt + UNTIMED_USAGE_LIMIT_HOLD_MAX_MS < now ? 1 : held ? last.count : last.count + 1;
     const hold = Math.min(UNTIMED_USAGE_LIMIT_HOLD_MAX_MS, PROVIDER_FAILURE_HOLD_MS * 2 ** (count - 1));
-    this.#untimedUsageLimits.set(key, { count, failedAt: now, endsAt: Math.max(last?.endsAt ?? 0, now + hold) });
+    this.#untimedUsageLimits.set(key, {
+      count,
+      failedAt: held ? last.failedAt : now,
+      endsAt: Math.max(last?.endsAt ?? 0, now + hold),
+    });
     return hold;
   }
+
+  readonly #forgetUntimedUsageLimits = Effect.fn("UsageLimitGate.forgetUntimedUsageLimits")(function* (
+    this: UsageLimitGate,
+    account: string,
+  ) {
+    for (const key of [...this.#untimedUsageLimits.keys()]) {
+      if (!key.startsWith(account)) continue;
+      this.#untimedUsageLimits.delete(key);
+      if (this.#failures.get(key)?.usageLimit) yield* this.#releaseFailure(key);
+    }
+  });
 
   #armFailure(key: string, endsAt: number): ReturnType<typeof setTimeout> {
     return setTimeout(
@@ -388,7 +404,10 @@ export class UsageLimitGate {
     const key = limitKey(provider, accountOf(agent), model ?? agent.model);
     const untimedLimit = this.#untimedUsageLimits.get(key);
     const startedBeforeLimit =
-      untimedLimit !== undefined && turnStartedAt !== null && turnStartedAt < untimedLimit.failedAt;
+      untimedLimit !== undefined &&
+      turnStartedAt !== null &&
+      turnStartedAt < untimedLimit.failedAt &&
+      this.#failures.get(key)?.usageLimit === true;
     if (!startedBeforeLimit) this.#untimedUsageLimits.delete(key);
     this.#readReleased.delete(key);
     this.#refusals.delete(key);
@@ -413,8 +432,7 @@ export class UsageLimitGate {
   ) {
     const account = limitKey(provider, accountId, "");
     for (const key of [...this.#readReleased.keys()]) if (key.startsWith(account)) this.#readReleased.delete(key);
-    for (const key of [...this.#untimedUsageLimits.keys()])
-      if (key.startsWith(account)) this.#untimedUsageLimits.delete(key);
+    yield* this.#forgetUntimedUsageLimits(account);
     for (const key of [...this.#returnHolds.keys()])
       if (key.startsWith(account) && this.#forgetReturnHold(key))
         yield* this.#hooks.released({ provider, accountId, model: key.slice(account.length) });
@@ -429,8 +447,7 @@ export class UsageLimitGate {
   ) {
     const account = limitKey(provider, accountId, "");
     for (const key of [...this.#refusals.keys()]) if (key.startsWith(account)) this.#refusals.delete(key);
-    for (const key of [...this.#untimedUsageLimits.keys()])
-      if (key.startsWith(account)) this.#untimedUsageLimits.delete(key);
+    yield* this.#forgetUntimedUsageLimits(account);
     for (const [key, failure] of [...this.#failures])
       if ((failure.refused || failure.notOffered || failure.unlicensed) && key.startsWith(account))
         yield* this.#releaseFailure(key);
