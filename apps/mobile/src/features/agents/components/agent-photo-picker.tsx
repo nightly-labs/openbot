@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { pickAvatarPhoto } from "@/shared/lib/pick-avatar-photo";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 export interface AgentPhotoDraft extends RemoteFileUpload {
@@ -30,7 +31,7 @@ export function AgentPhotoPicker({
   const { t, errorMessage } = useText();
   const foreground = useThemeColor("foreground");
   const pending = useRef(false);
-  const [failure, setFailure] = useState<{ message: string; cause: unknown } | null>(null);
+  const [failure, setFailure] = useState<SaveFailure | null>(null);
   async function choose() {
     if (disabled || pending.current) return;
     pending.current = true;
@@ -75,7 +76,7 @@ export function AgentPhotoPicker({
           <Trash2 color={foreground} size={20} />
         </Button>
       ) : null}
-      <SaveError error={failure?.message ?? null} cause={failure?.cause} align="center" className="w-full" />
+      <SaveError failure={failure} align="center" className="w-full" />
     </>
   );
 }

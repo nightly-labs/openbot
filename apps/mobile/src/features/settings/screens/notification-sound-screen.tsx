@@ -12,9 +12,9 @@ import {
   savePushNotificationPreference,
   usePushNotificationPreference,
 } from "@/features/settings/model/push-notifications";
-import { useSaveFailure } from "@/features/settings/model/save-failure";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 export function NotificationSoundScreen() {

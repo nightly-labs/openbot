@@ -27,6 +27,7 @@ import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { LoadFailedView } from "@/shared/components/states/state-views";
 import { backOrConnected } from "@/shared/lib/back-or-connected";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { type MobileText, useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { AgentTemplateNotFoundError, loadAgentTemplate } from "../api/agent-templates";
@@ -65,7 +66,7 @@ function AgentTemplateInstall({ request }: { request?: string }) {
   const serverId = eligible.some((server) => server.id === selectedServerId) ? selectedServerId : null;
   const [installing, setInstalling] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [error, setError] = useState<{ message: string; cause: unknown } | null>(null);
+  const [error, setError] = useState<SaveFailure | null>(null);
   const lock = useRef(false);
   usePreventRemove(installing && !finished, () => {});
   useEffect(() => {
@@ -157,7 +158,7 @@ function AgentTemplateInstall({ request }: { request?: string }) {
           {(label) => <TemplateLoading label={label} />}
         </BlurReveal>
       </View>
-      <SaveError error={error?.message ?? null} cause={error?.cause} align="center" />
+      <SaveError failure={error} align="center" />
     </SheetScrollView>
   );
 }

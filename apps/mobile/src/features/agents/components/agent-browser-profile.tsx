@@ -28,6 +28,7 @@ import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-
 import { SaveError } from "@/shared/components/save-error";
 import { LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 function useChoiceLabel() {
@@ -74,7 +75,7 @@ export function AgentBrowserProfileScreen() {
   const agentProfile = useAgentBrowserProfile(serverId, agentId);
   const list = useServerBrowserProfiles(serverId);
   const [pending, setPending] = useState<AgentBrowserProfile | null>(null);
-  const [failure, setFailure] = useState<{ message: string; cause: unknown } | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const [moved, setMoved] = useState(false);
   const current = agentProfile.query.data;
   const profiles = list.profiles;
@@ -103,7 +104,7 @@ export function AgentBrowserProfileScreen() {
     if (pending || !current || sameAgentBrowserProfile(next, current)) return;
     void haptics.selection();
     setPending(next);
-    setFailure(null);
+    clear();
     agentProfile
       .choose(next)
       .then(() => {
@@ -111,8 +112,7 @@ export function AgentBrowserProfileScreen() {
         setMoved(true);
       })
       .catch((cause: unknown) => {
-        void haptics.notification("error");
-        setFailure({ message: errorMessage(cause, t("mobile.agent.browserProfile.saveFailed")), cause });
+        fail(cause, errorMessage(cause, t("mobile.agent.browserProfile.saveFailed")));
       })
       .finally(() => setPending(null));
   }
@@ -132,7 +132,7 @@ export function AgentBrowserProfileScreen() {
 
   return (
     <SettingsContent>
-      <SaveError error={failure?.message ?? null} cause={failure?.cause} className="px-4" />
+      <SaveError failure={failure} className="px-4" />
       <SettingsSection footer={t("mobile.agent.browserProfile.footer")}>
         {choices.map((choice) => {
           const selected = sameAgentBrowserProfile(choice, current);

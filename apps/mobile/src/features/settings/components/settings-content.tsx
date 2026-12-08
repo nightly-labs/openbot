@@ -9,11 +9,11 @@ import {
   View,
 } from "react-native";
 import { useCSSVariable } from "uniwind";
-import type { SaveFailure } from "@/features/settings/model/save-failure";
 import { SaveError } from "@/shared/components/save-error";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { useFontScale } from "@/shared/lib/font-scale";
 import { haptics } from "@/shared/lib/haptics";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 
 export function SettingsContent({

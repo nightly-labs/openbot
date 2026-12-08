@@ -23,6 +23,7 @@ import {
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 
@@ -55,7 +56,7 @@ export function AgentAccessFields({
   const queryClient = useQueryClient();
   const { theme } = useUniwind();
   const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<{ message: string; cause: unknown } | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const { queryKey, settings } = useAgentAdminSettings(agent, server, available);
   if (!settings) return null;
   const current = agentPermissionLevel(settings);
@@ -64,14 +65,13 @@ export function AgentAccessFields({
 
   async function save(level: AgentPermissionLevel): Promise<void> {
     setSaving(true);
-    setFailure(null);
+    clear();
     try {
       const saved = await workspace.updateAgentAdminSettings(agentPermissionUpdate(agent.id, level), agent.serverId);
       queryClient.setQueryData<AgentAdminSettings | null>(queryKey, saved);
       void haptics.notification("success");
     } catch (cause) {
-      void haptics.notification("error");
-      setFailure({ message: errorMessage(cause, t("mobile.agent.access.failed")), cause });
+      fail(cause, errorMessage(cause, t("mobile.agent.access.failed")));
     } finally {
       setSaving(false);
     }
@@ -123,7 +123,7 @@ export function AgentAccessFields({
           <Typography.Paragraph>{t("mobile.agent.access.label")}</Typography.Paragraph>
         </SettingsRow>
       </SettingsSection>
-      <SaveError error={failure?.message ?? null} cause={failure?.cause} />
+      <SaveError failure={failure} />
     </>
   );
 }

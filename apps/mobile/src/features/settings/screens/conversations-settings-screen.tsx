@@ -21,9 +21,9 @@ import { saveLargeFilePreference, useLargeFilePreference } from "@/features/sett
 import { useMotionPreferences } from "@/features/settings/model/motion";
 import { saveMotionPreference } from "@/features/settings/model/motion-storage";
 import { savePhotoQualityPreference, usePhotoQualityPreference } from "@/features/settings/model/photo-quality";
-import type { SaveFailure } from "@/features/settings/model/save-failure";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 import { END_X } from "@/shared/lib/text-direction";
 

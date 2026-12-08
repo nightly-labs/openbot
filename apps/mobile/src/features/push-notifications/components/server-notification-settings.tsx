@@ -10,8 +10,8 @@ import {
   serverNotificationSetting,
   usePushNotificationPreference,
 } from "@/features/settings/model/push-notifications";
-import type { SaveFailure } from "@/features/settings/model/save-failure";
 import { haptics } from "@/shared/lib/haptics";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
 
 export const NOTIFICATION_LEVEL_KEYS = {

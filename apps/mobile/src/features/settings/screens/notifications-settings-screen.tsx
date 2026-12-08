@@ -17,9 +17,9 @@ import {
   savePushNotificationPreference,
   usePushNotificationPreference,
 } from "@/features/settings/model/push-notifications";
-import { useSaveFailure } from "@/features/settings/model/save-failure";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { isAndroid } from "@/shared/lib/platform";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 

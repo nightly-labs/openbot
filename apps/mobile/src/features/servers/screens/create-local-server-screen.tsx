@@ -19,6 +19,7 @@ import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 export function CreateLocalServerScreen() {
@@ -41,7 +42,7 @@ export function CreateLocalServerScreen() {
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<HostLocalServer | null>(null);
-  const [error, setError] = useState<{ message: string; cause: unknown } | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const pending = useRef(false);
   const trimmed = name.trim();
   const nameTooShort = trimmed.length < INPUT_LIMITS.serverNameMin;
@@ -53,13 +54,12 @@ export function CreateLocalServerScreen() {
     pending.current = true;
     Keyboard.dismiss();
     setCreating(true);
-    setError(null);
+    clear();
     try {
       setCreated(await createLocalServer(serverId, trimmed));
       void haptics.notification("success");
     } catch (cause) {
-      void haptics.notification("error");
-      setError({ message: errorMessage(cause, t("mobile.server.local.createFailed")), cause });
+      fail(cause, errorMessage(cause, t("mobile.server.local.createFailed")));
       pending.current = false;
     }
     setCreating(false);
@@ -152,7 +152,7 @@ export function CreateLocalServerScreen() {
         value={name}
         onChangeText={(value) => {
           setName(value);
-          if (error) setError(null);
+          if (failure) clear();
         }}
         editable={!creating && !limitReached}
         maxLength={INPUT_LIMITS.serverName}
@@ -173,7 +173,7 @@ export function CreateLocalServerScreen() {
       {!available ? (
         <Typography.Paragraph className="text-muted">{t("mobile.server.unavailable")}</Typography.Paragraph>
       ) : null}
-      <SaveError error={error?.message ?? null} cause={error?.cause} />
+      <SaveError failure={failure} />
     </SheetScrollView>
   );
 }

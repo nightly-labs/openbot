@@ -1,7 +1,7 @@
 import type { PropsWithChildren } from "react";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
-import type { SaveFailure } from "@/features/settings/model/save-failure";
 import { RetryLine } from "@/shared/components/states/state-views";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 export function HostSettingSection({

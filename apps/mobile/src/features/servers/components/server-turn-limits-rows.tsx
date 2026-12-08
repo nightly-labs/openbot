@@ -21,10 +21,10 @@ import { HostSettingSection } from "@/features/servers/components/host-setting-s
 import { SettingsRow } from "@/features/settings/components/settings-content";
 import { SettingsPicker } from "@/features/settings/components/settings-controls";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
-import type { SaveFailure } from "@/features/settings/model/save-failure";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { haptics } from "@/shared/lib/haptics";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 type TurnLimitChoice = "default" | HostTurnLimit;

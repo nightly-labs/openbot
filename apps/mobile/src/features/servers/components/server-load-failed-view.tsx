@@ -1,5 +1,5 @@
-import { distinctDetail } from "@/features/settings/model/save-failure";
 import { LoadFailedView } from "@/shared/components/states/state-views";
+import { distinctDetail } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 export function ServerLoadFailedView({

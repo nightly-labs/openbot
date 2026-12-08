@@ -10,9 +10,9 @@ import { CurrentPlanCard } from "@/features/settings/components/current-plan-car
 import { OfferCard } from "@/features/settings/components/offer-card";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useBillingState } from "@/features/settings/model/billing";
-import { distinctDetail } from "@/features/settings/model/save-failure";
 import { LoadFailedView } from "@/shared/components/states/state-views";
 import { useRefreshedMobileFeature } from "@/shared/lib/mobile-features";
+import { distinctDetail } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 const DATE_FORMAT = { dateStyle: "medium" } as const satisfies Intl.DateTimeFormatOptions;

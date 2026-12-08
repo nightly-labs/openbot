@@ -20,6 +20,7 @@ import {
 } from "@/features/settings/components/settings-content";
 import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 export function ServerSignalHomeScreen() {
@@ -28,7 +29,7 @@ export function ServerSignalHomeScreen() {
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const { available, query, save } = useServerSignalHome(serverId);
   const [pending, setPending] = useState<string | null>(null);
-  const [error, setError] = useState<{ message: string; cause: unknown } | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const [changed, setChanged] = useState(false);
   const settings = query.data;
   if (!available)
@@ -73,15 +74,14 @@ export function ServerSignalHomeScreen() {
     if (pending !== null || query.isPlaceholderData || home === settings?.preferred) return;
     void haptics.selection();
     setPending(home ?? "");
-    setError(null);
+    clear();
     save(home)
       .then(() => {
         setChanged(true);
         void haptics.notification("success");
       })
       .catch((cause: unknown) => {
-        void haptics.notification("error");
-        setError({ message: errorMessage(cause, t("mobile.server.settings.signalHomeSaveFailed")), cause });
+        fail(cause, errorMessage(cause, t("mobile.server.settings.signalHomeSaveFailed")));
       })
       .finally(() => setPending(null));
   }
@@ -125,7 +125,7 @@ export function ServerSignalHomeScreen() {
           ),
         )}
       </SettingsSection>
-      <SaveError error={error?.message ?? null} cause={error?.cause} className="px-4" />
+      <SaveError failure={failure} className="px-4" />
     </SettingsContent>
   );
 }

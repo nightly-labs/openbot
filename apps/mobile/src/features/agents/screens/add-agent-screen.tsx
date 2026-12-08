@@ -14,6 +14,7 @@ import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 
@@ -32,7 +33,7 @@ export function AddAgentScreen() {
   const pending = useRef(false);
   const [finished, setFinished] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<{ message: string; cause: unknown } | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const [triedCreate, setTriedCreate] = useState(false);
   const nameMissing = name.trim().length === 0;
   const valid = !nameMissing && !instructionsTooLong(description);
@@ -59,7 +60,7 @@ export function AddAgentScreen() {
     if (!valid || pending.current || finished) return;
     pending.current = true;
     setSaving(true);
-    setFailure(null);
+    clear();
     try {
       await workspace().createAgent({
         name: name.trim(),
@@ -72,8 +73,7 @@ export function AddAgentScreen() {
       void haptics.notification("success");
       setFinished(true);
     } catch (cause) {
-      void haptics.notification("error");
-      setFailure({ message: errorMessage(cause, t("mobile.agent.add.failed")), cause });
+      fail(cause, errorMessage(cause, t("mobile.agent.add.failed")));
       pending.current = false;
       setSaving(false);
     }
@@ -144,7 +144,7 @@ export function AddAgentScreen() {
         onChange={(value) => setRuntime((current) => ({ ...current, ...value }))}
       />
 
-      <SaveError error={failure?.message ?? null} cause={failure?.cause} align="center" />
+      <SaveError failure={failure} align="center" />
     </SheetScrollView>
   );
 }

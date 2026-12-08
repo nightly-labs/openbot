@@ -48,6 +48,7 @@ import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
 import { useNativeLabelFont } from "@/shared/lib/native-label-font";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
@@ -109,20 +110,19 @@ function useRecordAction(
   const client = useQueryClient();
   const lock = useRef(false);
   const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<{ message: string; cause: unknown } | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   async function run(action: () => Promise<void>, done?: () => void) {
     if (lock.current) return;
     lock.current = true;
     setPending(true);
-    setFailure(null);
+    clear();
     try {
       await action();
       void haptics.notification("success");
       done?.();
       void client.invalidateQueries({ queryKey: invalidate });
     } catch (cause) {
-      void haptics.notification("error");
-      setFailure({ message: errorMessage(cause, t(failureKey)), cause });
+      fail(cause, errorMessage(cause, t(failureKey)));
     } finally {
       lock.current = false;
       setPending(false);

@@ -40,11 +40,11 @@ import {
   saveRoutineCollapsePreference,
   useRoutineCollapsePreference,
 } from "@/features/settings/model/routine-collapse";
-import { useSaveFailure } from "@/features/settings/model/save-failure";
 import { saveTextSize, useTextSize } from "@/features/settings/model/text-size";
 import { saveFullVisualPreference, useFullVisualPreference } from "@/features/settings/model/visual-preview";
 import { PauseSlider } from "@/features/voice/components/pause-slider";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 const PRESET_LABELS = {

@@ -24,6 +24,7 @@ import { SaveError } from "@/shared/components/save-error";
 import { APP_FONT } from "@/shared/lib/app-font";
 import { haptics } from "@/shared/lib/haptics";
 import { pickAvatarPhoto } from "@/shared/lib/pick-avatar-photo";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 
@@ -36,7 +37,7 @@ export function ProfileSettingsScreen() {
   const [draftName, setDraftName] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<ProfileAction | null>(null);
   const locked = useRef(false);
-  const [error, setError] = useState<{ message: string; cause: unknown } | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const activity = useProfileActivity();
   const shareColors = {
     surface: String(useCSSVariable("--openbot-paper")),
@@ -69,12 +70,11 @@ export function ProfileSettingsScreen() {
     if (locked.current) return;
     locked.current = true;
     setPendingAction(action);
-    setError(null);
+    clear();
     try {
       await operation();
     } catch (cause) {
-      setError({ message: errorMessage(cause, fallback), cause });
-      void haptics.notification("error");
+      fail(cause, errorMessage(cause, fallback));
     } finally {
       locked.current = false;
       setPendingAction(null);
@@ -178,7 +178,7 @@ export function ProfileSettingsScreen() {
         disabled={busy}
         onNameChange={(value) => {
           setDraftName(value);
-          setError(null);
+          clear();
         }}
         onNameSubmit={() => void saveName()}
         subtitle={
@@ -196,7 +196,7 @@ export function ProfileSettingsScreen() {
           {nameError}
         </Typography.Paragraph>
       ) : (
-        <SaveError error={error?.message ?? null} cause={error?.cause} className="px-1" />
+        <SaveError failure={failure} className="px-1" />
       )}
       <ProfileActivity activity={activity} />
       <SettingsSection title={t("mobile.settings.profile.security")}>

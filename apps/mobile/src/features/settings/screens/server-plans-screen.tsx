@@ -20,7 +20,6 @@ import { SettingsContent } from "@/features/settings/components/settings-content
 import { useBillingState } from "@/features/settings/model/billing";
 import { useCreditsState } from "@/features/settings/model/credits";
 import { localCurrency } from "@/features/settings/model/local-currency";
-import { distinctDetail } from "@/features/settings/model/save-failure";
 import {
   planPrices,
   RECOMMENDED_HOSTED_PLAN,
@@ -28,6 +27,7 @@ import {
   yearlySaving,
 } from "@/features/settings/model/server-checkout";
 import { LoadFailedView } from "@/shared/components/states/state-views";
+import { distinctDetail } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 export function ServerPlansScreen() {

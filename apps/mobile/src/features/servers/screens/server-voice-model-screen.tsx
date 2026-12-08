@@ -15,6 +15,7 @@ import {
 } from "@/features/settings/components/settings-content";
 import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 export function ServerVoiceModelScreen() {
@@ -23,7 +24,7 @@ export function ServerVoiceModelScreen() {
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const { available, query, change } = useServerVoiceModel(serverId);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<{ message: string; cause: unknown } | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const snapshot = query.data;
   if (!available)
     return (
@@ -52,11 +53,10 @@ export function ServerVoiceModelScreen() {
     if (pending) return;
     void haptics.selection();
     setPending(true);
-    setError(null);
+    clear();
     change(next)
       .catch((cause: unknown) => {
-        void haptics.notification("error");
-        setError({ message: errorMessage(cause, t("mobile.server.settings.voiceModelSaveFailed")), cause });
+        fail(cause, errorMessage(cause, t("mobile.server.settings.voiceModelSaveFailed")));
       })
       .finally(() => setPending(false));
   }
@@ -116,7 +116,7 @@ export function ServerVoiceModelScreen() {
           </SettingsRow>
         </SettingsSection>
       ) : null}
-      <SaveError error={error?.message ?? null} cause={error?.cause} className="px-4" />
+      <SaveError failure={failure} className="px-4" />
     </SettingsContent>
   );
 }

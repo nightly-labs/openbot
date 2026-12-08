@@ -50,6 +50,7 @@ import { SaveError } from "@/shared/components/save-error";
 import { devFeatureOverride } from "@/shared/lib/dev-feature-overrides";
 import { haptics } from "@/shared/lib/haptics";
 import { refreshMobileFeatures, useMobileFeature } from "@/shared/lib/mobile-features";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 type Step = "hello" | "server" | "agent" | "look" | "name" | "role" | "task" | "ready";
@@ -185,7 +186,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
   const [customColor, setCustomColor] = useState<AgentColorValue>({ hue: null, color: null });
   const [customDescription, setCustomDescription] = useState("");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<{ message: string; cause: unknown } | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const [nameMissing, setNameMissing] = useState(false);
   const [created, setCreated] = useState<{ agentId: string; withTask: boolean } | null>(null);
   const [openingChat, setOpeningChat] = useState(false);
@@ -376,7 +377,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
     if (creating.current) return;
     creating.current = true;
     setPending(true);
-    setError(null);
+    clear();
     try {
       const agentId = await createAgent({
         name: trimmedName,
@@ -389,8 +390,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
       setCreated({ agentId, withTask: firstTask.trim().length > 0 });
       go("ready", 1);
     } catch (cause) {
-      void haptics.notification("error");
-      setError({ message: errorMessage(cause, t("mobile.onboarding.task.failed")), cause });
+      fail(cause, errorMessage(cause, t("mobile.onboarding.task.failed")));
     } finally {
       creating.current = false;
       setPending(false);
@@ -538,7 +538,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
         disabled={pending}
         action={{ label: t("mobile.onboarding.task.withoutTask"), onPress: () => void create("") }}
       >
-        <SaveError error={error?.message ?? null} cause={error?.cause} align="center" />
+        <SaveError failure={failure} align="center" />
       </ConversationStep>
     ) : step === "ready" && created ? (
       <ReadyStep

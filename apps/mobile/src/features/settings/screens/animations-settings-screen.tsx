@@ -5,8 +5,8 @@ import { SettingsPictureChoice } from "@/features/settings/components/settings-p
 import { MotionPicture } from "@/features/settings/components/settings-pictures";
 import { type MotionPreference, useMotionPreferences } from "@/features/settings/model/motion";
 import { saveMotionPreference } from "@/features/settings/model/motion-storage";
-import { useSaveFailure } from "@/features/settings/model/save-failure";
 import { useReducedMotion } from "@/shared/lib/motion";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 export function AnimationsSettingsScreen() {

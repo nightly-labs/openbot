@@ -33,6 +33,7 @@ import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { type UnavailableCause, UnavailableView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { useChannelAgentPicker } from "../model/channel-agent-picker";
@@ -114,7 +115,7 @@ function ChannelForm({
   const [edits, setEdits] = useState<Partial<ChannelDraft>>({});
   const [saving, setSaving] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [failure, setFailure] = useState<{ message: string; cause: unknown } | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const lock = useRef(false);
   const operation = useRef<{ signature: string; id: string } | null>(null);
   const base = channel ?? EMPTY_DRAFT;
@@ -160,7 +161,7 @@ function ChannelForm({
     if (lock.current || disabled) return;
     lock.current = true;
     setSaving(true);
-    setFailure(null);
+    clear();
     try {
       await action();
       void haptics.notification("success");
@@ -190,8 +191,7 @@ function ChannelForm({
         }),
       create,
       (cause) => {
-        void haptics.notification("error");
-        setFailure({ message: errorMessage(cause, t("mobile.channel.form.saveFailed")), cause });
+        fail(cause, errorMessage(cause, t("mobile.channel.form.saveFailed")));
       },
     );
   }
@@ -403,7 +403,7 @@ function ChannelForm({
       ) : (
         <Typography.Paragraph className="text-text-secondary">{t("mobile.channel.form.gone")}</Typography.Paragraph>
       )}
-      <SaveError error={failure?.message ?? null} cause={failure?.cause} />
+      <SaveError failure={failure} />
     </SheetScrollView>
   );
 }

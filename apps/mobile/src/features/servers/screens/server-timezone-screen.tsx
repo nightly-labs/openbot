@@ -16,6 +16,7 @@ import {
 import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 const MATCH_LIMIT = 50;
@@ -27,7 +28,7 @@ export function ServerTimezoneScreen() {
   const { available, query, save } = useServerTimezone(serverId);
   const [search, setSearch] = useState("");
   const [pending, setPending] = useState<string | null>(null);
-  const [error, setError] = useState<{ message: string; cause: unknown } | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const zones = useMemo(knownTimeZones, []);
   const settings = query.data;
   if (!available)
@@ -55,14 +56,13 @@ export function ServerTimezoneScreen() {
     if (pending !== null || zone === settings?.timezone) return;
     void haptics.selection();
     setPending(zone ?? "");
-    setError(null);
+    clear();
     save(zone)
       .then(() => {
         void haptics.notification("success");
       })
       .catch((cause: unknown) => {
-        void haptics.notification("error");
-        setError({ message: errorMessage(cause, t("mobile.server.settings.timezoneSaveFailed")), cause });
+        fail(cause, errorMessage(cause, t("mobile.server.settings.timezoneSaveFailed")));
       })
       .finally(() => setPending(null));
   }
@@ -120,7 +120,7 @@ export function ServerTimezoneScreen() {
           )}
         </SettingsSection>
       )}
-      <SaveError error={error?.message ?? null} cause={error?.cause} className="px-4" />
+      <SaveError failure={failure} className="px-4" />
     </SettingsContent>
   );
 }

@@ -19,9 +19,9 @@ import { type CreditMoveHighlight, useCreditMoveHighlight } from "@/features/set
 import { formatMinorMoney } from "@/features/settings/model/credit-pack-look";
 import { useCreditsState } from "@/features/settings/model/credits";
 import { localCurrency } from "@/features/settings/model/local-currency";
-import { distinctDetail } from "@/features/settings/model/save-failure";
 import { LoadFailedView } from "@/shared/components/states/state-views";
 import { useRefreshedMobileFeature } from "@/shared/lib/mobile-features";
+import { distinctDetail } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 const HIGHLIGHT_MAX_AGE_MS = 5000;

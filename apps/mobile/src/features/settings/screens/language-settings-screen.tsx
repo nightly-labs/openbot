@@ -5,9 +5,9 @@ import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settin
 import { SettingsPicker } from "@/features/settings/components/settings-controls";
 import { saveAppLanguage, useAppLanguage } from "@/features/settings/model/app-language";
 import { offerLayoutRestart } from "@/features/settings/model/layout-direction";
-import { useSaveFailure } from "@/features/settings/model/save-failure";
 import { useBloubColors } from "@/shared/components/bloub-stage/bloub-look";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 function AppLanguageSection({ dark }: { dark: boolean }) {

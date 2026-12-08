@@ -9,6 +9,7 @@ import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 
@@ -28,7 +29,7 @@ export function SectionFormScreen() {
   const [name, setName] = useState(initialName);
   const [saving, setSaving] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [failure, setFailure] = useState<{ message: string; cause: unknown } | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const pending = useRef(false);
   const dirty = name.trim() !== initialName;
   const available =
@@ -45,7 +46,7 @@ export function SectionFormScreen() {
     if (!available || !valid || !dirty || pending.current || finished) return;
     pending.current = true;
     setSaving(true);
-    setFailure(null);
+    clear();
     try {
       await mutateSidebarLayout(
         serverId,
@@ -61,8 +62,7 @@ export function SectionFormScreen() {
       void haptics.notification("success");
       setFinished(true);
     } catch (cause) {
-      void haptics.notification("error");
-      setFailure({ message: errorMessage(cause, t("mobile.agent.sectionForm.saveFailed")), cause });
+      fail(cause, errorMessage(cause, t("mobile.agent.sectionForm.saveFailed")));
       pending.current = false;
       setSaving(false);
     }
@@ -104,7 +104,7 @@ export function SectionFormScreen() {
       {!available ? (
         <Typography.Paragraph className="text-muted">{t("mobile.agent.sectionForm.unavailable")}</Typography.Paragraph>
       ) : null}
-      <SaveError error={failure?.message ?? null} cause={failure?.cause} />
+      <SaveError failure={failure} />
     </SheetScrollView>
   );
 }

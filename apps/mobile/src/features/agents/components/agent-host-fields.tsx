@@ -34,6 +34,7 @@ import {
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 
@@ -72,7 +73,7 @@ export function useAgentHostRecord<Settings extends object, Input extends Partia
   const queryScope = useQueryScope();
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<{ message: string; cause: unknown } | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const pending = useRef(false);
   const canRead = members || canAdministerServer(server?.role);
   const queryKey = queryKeys.agentRecord(queryScope, agent.serverId, agent.id, part);
@@ -88,7 +89,7 @@ export function useAgentHostRecord<Settings extends object, Input extends Partia
     if (pending.current) return false;
     pending.current = true;
     setSaving(true);
-    setFailure(null);
+    clear();
     await queryClient.cancelQueries({ queryKey, exact: true });
     queryClient.setQueryData<Settings | null>(queryKey, { ...current, ...input });
     try {
@@ -98,8 +99,7 @@ export function useAgentHostRecord<Settings extends object, Input extends Partia
       return true;
     } catch (cause) {
       queryClient.setQueryData<Settings | null>(queryKey, current);
-      void haptics.notification("error");
-      setFailure({ message: errorMessage(cause, t("mobile.agent.host.failed")), cause });
+      fail(cause, errorMessage(cause, t("mobile.agent.host.failed")));
       return false;
     } finally {
       pending.current = false;

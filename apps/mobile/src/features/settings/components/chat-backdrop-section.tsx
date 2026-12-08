@@ -24,9 +24,9 @@ import {
   useChatBackdrop,
 } from "@/features/settings/model/chat-backdrop";
 import { saveMessageColor, useMessageColor } from "@/features/settings/model/message-color";
-import { useSaveFailure } from "@/features/settings/model/save-failure";
 import { PauseSlider } from "@/features/voice/components/pause-slider";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 const SCENE_LABELS = {

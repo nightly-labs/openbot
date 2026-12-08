@@ -26,6 +26,7 @@ import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { RetryLine } from "@/shared/components/states/state-views";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
@@ -74,7 +75,7 @@ function OwnerTransferForm({ server }: { server: MobileServer }) {
   });
   const { action, perform } = useLockedMutation({ success: () => void pending.refetch() });
   const [email, setEmail] = useState("");
-  const [sendError, setSendError] = useState<{ message: string; cause: unknown } | null>(null);
+  const [sendError, setSendError] = useState<SaveFailure | null>(null);
   const normalizedEmail = normalizeEmailAddress(email);
   const transfer = pending.data ?? null;
 
@@ -199,7 +200,7 @@ function OwnerTransferForm({ server }: { server: MobileServer }) {
         }}
         onSubmitEditing={confirmSend}
       />
-      <SaveError error={sendError?.message ?? null} cause={sendError?.cause} className="px-4" />
+      <SaveError failure={sendError} className="px-4" />
       {pending.isError ? (
         <View className="px-4">
           <RetryLine

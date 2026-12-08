@@ -5,7 +5,7 @@ import { saveAnalyticsPreference, useAnalyticsPreference } from "@/features/anal
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
-import { useSaveFailure } from "@/features/settings/model/save-failure";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 export function PrivacySettingsScreen() {

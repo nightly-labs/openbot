@@ -45,13 +45,13 @@ import {
   serverNotificationSetting,
   usePushNotificationPreference,
 } from "@/features/settings/model/push-notifications";
-import type { SaveFailure } from "@/features/settings/model/save-failure";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { CoveringMenuView } from "@/shared/components/covering-menu-view";
 import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 const LEAD_SIZE = 32;

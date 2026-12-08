@@ -25,6 +25,7 @@ import { SheetCloseAction } from "@/shared/components/sheet-close-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { LoadFailedView, type UnavailableCause, UnavailableView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { loadMarketplaceAgent, loadMarketplaceSkill } from "../api/marketplace-catalog";
@@ -182,7 +183,7 @@ function AgentPage({
   const facts = useCatalogFacts(listing, detail.version, detail.updatedAt, detail.installs);
   const [muted] = useThemeColor(["muted"]);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<{ message: string; cause: unknown } | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const lock = useRef(false);
 
   async function install() {
@@ -190,7 +191,7 @@ function AgentPage({
     lock.current = true;
     setPending(true);
     onBusy(true);
-    setError(null);
+    clear();
     try {
       const result = await mobileAnalytics.operation(
         "marketplace_action",
@@ -210,8 +211,7 @@ function AgentPage({
       void haptics.notification("success");
       void refreshServer(serverId).catch(() => undefined);
     } catch (cause) {
-      void haptics.notification("error");
-      setError({ message: errorMessage(cause, t("mobile.marketplace.installFailed")), cause });
+      fail(cause, errorMessage(cause, t("mobile.marketplace.installFailed")));
     } finally {
       lock.current = false;
       setPending(false);
@@ -253,7 +253,7 @@ function AgentPage({
       ) : null}
       {updatable ? <SettingsNote>{t("mobile.marketplace.agent.updateAvailable")}</SettingsNote> : null}
       {block && !addedId ? <InstallBlock cause={block} /> : null}
-      <SaveError error={error?.message ?? null} cause={error?.cause} />
+      <SaveError failure={failure} />
       {detail.skills.length > 0 ? (
         <ListingBlock title={t("mobile.marketplace.agent.skills")}>
           <SettingsSection>

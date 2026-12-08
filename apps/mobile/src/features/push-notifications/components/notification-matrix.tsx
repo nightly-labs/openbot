@@ -25,7 +25,6 @@ import {
   serverNotificationSetting,
   usePushNotificationPreference,
 } from "@/features/settings/model/push-notifications";
-import type { SaveFailure } from "@/features/settings/model/save-failure";
 import { useMobileWorkspace, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
@@ -33,6 +32,7 @@ import { MenuView } from "@/shared/components/menu-view";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isIOS } from "@/shared/lib/platform";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { currentText, useText } from "@/shared/lib/text";
 import { NotificationLevelSegments, SELECTION_RADIUS } from "./notification-level-segments";
 import { ServerMuteRow } from "./server-notification-settings";

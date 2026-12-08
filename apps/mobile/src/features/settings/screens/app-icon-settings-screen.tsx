@@ -43,10 +43,10 @@ import {
   saveAppIcon,
   useAppIcon,
 } from "@/features/settings/model/app-icon";
-import { useSaveFailure } from "@/features/settings/model/save-failure";
 import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 import { clamp, rubberBand } from "@/shared/lib/worklet-math";
 

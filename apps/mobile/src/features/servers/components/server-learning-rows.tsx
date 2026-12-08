@@ -24,10 +24,10 @@ import { RESPONSE_STYLE_LABEL_KEYS, useServerPersonality } from "@/features/serv
 import { SettingsRow } from "@/features/settings/components/settings-content";
 import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
-import type { SaveFailure } from "@/features/settings/model/save-failure";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { haptics } from "@/shared/lib/haptics";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { type MobileText, useText } from "@/shared/lib/text";
 
 export function ServerPersonalityRow({ serverId }: { serverId: string }) {

@@ -26,6 +26,7 @@ import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { readClipboardText } from "@/shared/lib/clipboard";
 import { haptics } from "@/shared/lib/haptics";
 import { isIOS } from "@/shared/lib/platform";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { currentText, useText } from "@/shared/lib/text";
 
 const INVITE_PLACEHOLDER = "https://openbot.run/join?…";
@@ -79,7 +80,7 @@ export function AddServerScreen({
   const reviewedInvite = request?.url ?? null;
   const [preview, setPreview] = useState<RemoteInvitePreview | null>(null);
   const [previewing, setPreviewing] = useState(false);
-  const [error, setError] = useState<{ message: string; cause: unknown } | null>(null);
+  const [error, setError] = useState<SaveFailure | null>(null);
   const [joining, setJoining] = useState(false);
   const joinInFlight = useRef(false);
   usePreventRemove(joining, () => {});
@@ -241,7 +242,7 @@ export function AddServerScreen({
             </View>
           ) : null}
 
-          <SaveError error={error?.message ?? null} cause={error?.cause} align="center" />
+          <SaveError failure={error} align="center" />
 
           {!inviteLink.trim() ? null : preview || !reviewedInvite || previewing ? (
             <Button size="lg" isDisabled={!preview || joining || previewing} onPress={() => void joinServer()}>
