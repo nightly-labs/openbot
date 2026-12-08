@@ -39,6 +39,7 @@ export const messages = {
   "mobile.app.route.usage": "使用量",
   "mobile.app.route.marketplace": "マーケットプレイス",
   "mobile.app.route.library": "ライブラリ",
+  "mobile.app.route.dashboard": "ダッシュボード",
   "mobile.app.quickAction.search": "検索",
   "mobile.app.quickAction.share": "OpenBotを共有",
   "mobile.app.quickAction.support": "待って、削除しないで！",
