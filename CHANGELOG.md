@@ -44,6 +44,10 @@ All notable changes to OpenBot will be documented here. The project follows
 - Choose where an agent keeps its memory in the agent settings: OpenBot, Off, Hindsight or Mem0. For Hindsight or
   Mem0, sign in for that agent; the agent then saves and finds its memories in your account. Memories that OpenBot
   saved stay. A joined server must also be on the new version.
+- Show webhook routine URLs on your own domain. An owner or admin types the domain under the
+  routine URL, and OpenBot checks that a proxy on that domain sends requests to `hooks.openbot.run`.
+  All webhook routines, channel routines and workflow webhook triggers of the server then use the
+  domain. A joined server must also be on the new version.
 
 ### Changed
 
@@ -304,6 +308,12 @@ All notable changes to OpenBot will be documented here. The project follows
 - Give the prompt panel of an Image or Video workflow step the same frosted background as the step
   toolbar when "Transparent window" is on or a backdrop is set. Before, the steps and pictures
   behind the panel showed through its text.
+- Show the download progress on the open, download and Finder buttons of a file preview while the
+  file comes from a joined server. A ring fills as the file downloads. Its tooltip shows a card with
+  the percent, a bar, the size received, the speed and the time left, for example "10.5 of 46.0 MB
+  · 3.0 MB/s · 12 sec left". When the size is not known, a spinner shows. Before, the preview
+  showed no change until the whole file was on this computer. When the file cannot be opened or
+  saved, a message now shows, also in a maximized preview.
 
 ## [0.86.1] - 2026-12-08
 
