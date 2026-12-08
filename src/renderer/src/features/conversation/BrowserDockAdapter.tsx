@@ -205,6 +205,8 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
         return t("browser.dock.held.key");
       case "sending":
         return t("browser.dock.held.sending");
+      case "too-long":
+        return t("error.agent.messageTooLong");
     }
   };
   const changeNote = (kind: "open" | "remove", noteId: string) => {
@@ -229,7 +231,6 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
 
   function send(text: string) {
     setHeldReason(null);
-    setStaleComposerError(null);
     const tab = adapterProps.tab;
     const notes = elementNotes();
     const asked = question();

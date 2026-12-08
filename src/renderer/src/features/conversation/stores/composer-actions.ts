@@ -45,7 +45,7 @@ import type { PendingSend, PendingSendStore } from "./pending-send-store";
 
 const { t, errorMessage } = currentText();
 
-export type ComposerContextHold = "uploading" | "upload-failed" | "voice" | "agent" | "key" | "sending";
+export type ComposerContextHold = "uploading" | "upload-failed" | "voice" | "agent" | "key" | "sending" | "too-long";
 
 export interface VoiceSend {
   recordingDraftId: string | undefined;
@@ -1013,6 +1013,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     const text = draft.text.trim() ? `${draft.text.trimEnd()}\n\n${context}` : context;
     if (expandComposerMentions(text).length > INPUT_LIMITS.messageText) {
       deps.setComposerError(t("error.agent.messageTooLong"), deps.currentTarget());
+      onHeld("too-long");
       return true;
     }
     void submitMessage({ ...draft, text }, undefined, draft, undefined, false, true).then((sent) => {
