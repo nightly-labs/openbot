@@ -506,7 +506,7 @@ export const messages = {
   "error.provider.opencodeSessionRejected":
     "O OpenCode recusou a solicitação e não informou a causa. Isso pode acontecer em um chat longo ou depois de trocar de modelo. O OpenBot iniciou uma nova sessão do OpenCode com o histórico do chat. Tente novamente. Se o erro continuar, escolha outro modelo ou um esforço menor.",
   "error.provider.opencodeRequestRefused":
-    "O provedor do modelo recusou este chat, mesmo depois que o OpenBot enviou sua mensagem de novo em uma nova sessão do OpenCode com o histórico do chat. Envie sua mensagem em um novo tópico ou escolha outro modelo.\n{detail}",
+    "O provedor do modelo recusou este chat. O OpenBot iniciou uma nova sessão do OpenCode com o histórico do chat. Se este erro aparecer de novo, envie sua mensagem em um novo tópico ou escolha outro modelo.\n{detail}",
   "error.provider.opencodeInputRefused":
     "O modelo recusou o conteúdo deste chat e não informou a causa. Um arquivo no chat, como um PDF ou uma imagem, pode causar isso. O OpenBot iniciou uma nova sessão do OpenCode com o histórico do chat. Envie sua mensagem de novo sem o arquivo ou escolha outro modelo.",
   "error.provider.opencodeCompactionFailed":
