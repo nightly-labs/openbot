@@ -3410,30 +3410,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   readonly #checkFinish = Effect.fn("AgentService.checkFinish")(
     function* (this: AgentService, agentId: string, input: FinishCheckInput) {
-      const agent = this.listAgents().find((candidate) => candidate.id === agentId);
-      if (!agent || this.#stopping) return null;
-      yield* this.#providers.ensureProvider(agent.provider);
-      const model = backgroundModel(agent, this.#agentModels(agent));
-      if (!model) return null;
-      yield* Effect.sync(() => this.#stopping || this.#profileClients.hasSpare()).pipe(
-        Effect.repeat({ until: (ready) => ready, schedule: Schedule.spaced(FINISH_CHECK_ABORT_POLL) }),
-      );
-      if (this.#stopping) return null;
-      const client = yield* Effect.try(() =>
-        this.#providers.createProfileClient(agent.provider, agent.providerAccountId),
-      );
-      const answer = yield* this.#profileClients.run(client, (cancelled) =>
-        generateTextWithoutTools(
-          client,
-          withBackgroundEffort(model),
-          finishCheckPrompt(input),
-          cancelled,
-          sideSessionUsageObserver("finish-check", this.#store.database.usage, agent.id, agent.provider, model.id),
-        ),
-      );
-      const json = yield* Effect.try(() => extractJsonObject(answer));
-      const result = yield* Schema.decodeUnknownEffect(FinishCheckResult)(json);
-      logger.info("A finish check answered.", { agentId, verdict: result.verdict, model: model.id });
+      const answer = yield* this.#backgroundJson(agentId, "finish-check", finishCheckPrompt(input), () => true);
+      if (!answer) return null;
+      const result = yield* Schema.decodeUnknownEffect(FinishCheckResult)(answer.json);
+      logger.info("A finish check answered.", { agentId, verdict: result.verdict, model: answer.modelId });
       return result;
     },
     Effect.catchCause((cause) =>
@@ -3467,6 +3447,21 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     taskId: string,
     request: string,
   ) {
+    const answer = yield* this.#backgroundJson(agentId, "thread-title", threadTitlePrompt(request), () =>
+      this.#tasks.isNaming(taskId),
+    );
+    if (!answer) return null;
+    const result = yield* Schema.decodeUnknownEffect(ThreadTitleResult)(answer.json);
+    return cleanThreadTitle(result.title);
+  }).bind(this);
+
+  readonly #backgroundJson = Effect.fn("AgentService.backgroundJson")(function* (
+    this: AgentService,
+    agentId: string,
+    kind: "finish-check" | "thread-title",
+    prompt: string,
+    stillWanted: () => boolean,
+  ) {
     const agent = this.listAgents().find((candidate) => candidate.id === agentId);
     if (!agent || this.#stopping) return null;
     yield* this.#providers.ensureProvider(agent.provider);
@@ -3475,7 +3470,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     yield* Effect.sync(() => this.#stopping || this.#profileClients.hasSpare()).pipe(
       Effect.repeat({ until: (ready) => ready, schedule: Schedule.spaced(FINISH_CHECK_ABORT_POLL) }),
     );
-    if (this.#stopping || !this.#tasks.isNaming(taskId)) return null;
+    if (this.#stopping || !stillWanted()) return null;
     const client = yield* Effect.try(() =>
       this.#providers.createProfileClient(agent.provider, agent.providerAccountId),
     );
@@ -3483,14 +3478,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       generateTextWithoutTools(
         client,
         withBackgroundEffort(model),
-        threadTitlePrompt(request),
+        prompt,
         cancelled,
-        sideSessionUsageObserver("thread-title", this.#store.database.usage, agent.id, agent.provider, model.id),
+        sideSessionUsageObserver(kind, this.#store.database.usage, agent.id, agent.provider, model.id),
       ),
     );
     const json = yield* Effect.try(() => extractJsonObject(answer));
-    const result = yield* Schema.decodeUnknownEffect(ThreadTitleResult)(json);
-    return cleanThreadTitle(result.title);
+    return { json, modelId: model.id };
   }).bind(this);
 
   readonly saveSkillSuggestion = Effect.fn("AgentService.saveSkillSuggestion")(function* (
