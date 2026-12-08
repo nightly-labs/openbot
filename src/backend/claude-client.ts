@@ -449,6 +449,8 @@ interface ThreadRuntime {
   resumedUsage: boolean;
   requestUsage: Map<string, { model: string; usage: unknown }>;
   contextRequest: number;
+  contextBaseline: ClaudeContextBaseline | null;
+  liveContext: { messageId: string; usedTokens: number } | null;
   compacting: boolean;
   config: ThreadConfig;
   appliedEffort: string | undefined;
@@ -2105,6 +2107,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       resumedUsage: resume,
       requestUsage: new Map(),
       contextRequest: 0,
+      contextBaseline: null,
+      liveContext: null,
       compacting: false,
       config,
       appliedEffort,
@@ -2661,6 +2665,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         });
       const cacheTtl = message.parent_tool_use_id ? null : claudeCacheWriteTtlMs(message.message);
       if (cacheTtl !== null) this.#cacheTtls.set(runtime.id, cacheTtl);
+      if (!message.parent_tool_use_id && runtime.activeTurn && !runtime.compacting)
+        this.#emitLiveContextUsage(runtime, message.message);
     }
     if (message.type === "system" && message.subtype === "init") yield* this.#reportFailedMcpServers(runtime, message);
     if (message.type === "system" && message.subtype === "status") {
@@ -3159,6 +3165,29 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       window <= 0
     )
       return;
+    runtime.contextBaseline = { usedTokens: used, windowTokens: window, categories };
+    this.#sendContextUsage(runtime, used, window, categories);
+  }
+
+  #emitLiveContextUsage(runtime: ThreadRuntime, reply: unknown): void {
+    const baseline = runtime.contextBaseline;
+    const messageId = getString(reply, "id");
+    if (!baseline || !messageId || getString(reply, "model") === "<synthetic>" || !isRecord(reply)) return;
+    const used = claudeRequestContextTokens(reply.usage);
+    if (used === null) return;
+    const live = runtime.liveContext;
+    if (live?.messageId === messageId && used <= live.usedTokens) return;
+    runtime.liveContext = { messageId, usedTokens: used };
+    runtime.contextRequest += 1;
+    this.#sendContextUsage(runtime, used, baseline.windowTokens, liveContextCategories(baseline, used));
+  }
+
+  #sendContextUsage(
+    runtime: ThreadRuntime,
+    used: number,
+    window: number,
+    categories: AgentContextCategoryUsage[] | undefined,
+  ): void {
     this.emit("notification", {
       method: "thread/tokenUsage/updated",
       params: {
@@ -4585,6 +4614,39 @@ function droppedClaudeMcpServers(rows: unknown, recovery: ClaudeMcpRecovery, now
 
 function isUuid(value: string): value is UUID {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+interface ClaudeContextBaseline {
+  usedTokens: number;
+  windowTokens: number;
+  categories: AgentContextCategoryUsage[] | undefined;
+}
+
+function claudeRequestContextTokens(usage: unknown): number | null {
+  if (!isDynamicRecord(usage)) return null;
+  const iterations = Array.isArray(usage.iterations) ? usage.iterations : [];
+  const request = iterations.findLast((item) => isDynamicRecord(item) && item.type === "message") ?? usage;
+  if (!isDynamicRecord(request)) return null;
+  const count = (key: string) => {
+    const value = request[key];
+    return isNumber(value) && Number.isFinite(value) && value > 0 ? value : 0;
+  };
+  const input = count("input_tokens") + count("cache_creation_input_tokens") + count("cache_read_input_tokens");
+  return input > 0 ? input + count("output_tokens") : null;
+}
+
+function liveContextCategories(
+  baseline: ClaudeContextBaseline,
+  usedTokens: number,
+): AgentContextCategoryUsage[] | undefined {
+  if (!baseline.categories) return undefined;
+  const growth = usedTokens - baseline.usedTokens;
+  const messages = (baseline.categories.find((row) => row.category === "messages")?.tokens ?? 0) + growth;
+  if (messages < 0) return undefined;
+  return [
+    ...baseline.categories.filter((row) => row.category !== "messages"),
+    { category: "messages", tokens: messages },
+  ];
 }
 
 function withLargerOutputTokens(usage: unknown, other: unknown): DynamicRecord | null {
