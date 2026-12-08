@@ -845,7 +845,9 @@ There are three parts:
   sets `data-openbot-x` on the reply button, and CSS gives the button the OpenBot look and motion. On a
   click (or Cmd/Ctrl+Enter), a capture listener reads the post, the posts above it and the author's
   next posts (no replies by other people), and gives them to the worker. It does not stop the event and
-  does not click for the user: X posts the reply from the user's own click. The X automation rules
+  does not click for the user: X posts the reply from the user's own click or its own Cmd/Ctrl+Enter
+  shortcut. The same request about the same post is not sent again within 5 minutes, so a Reply click
+  after a Cmd/Ctrl+Enter that X did not post makes no second thread. The X automation rules
   forbid scripting the X website, so the extension only reads X pages, and the X agent never opens X.
   Each part has selectors for the earlier X web app (`data-testid`) and for the X web app of November
   2026, which has no test ids: its text box is a `textarea`, so the script reads its value. That app

@@ -225,12 +225,24 @@ function readPayload(composer: Element): XReplyPayload | null {
   };
 }
 
+const REPEAT_MS = 5 * 60 * 1_000;
+let lastSend = { key: "", at: 0 };
+
+function repeated(payload: XReplyPayload): boolean {
+  const key = JSON.stringify([payload.message, payload.posts[payload.replyTo]?.url ?? payload.pageUrl]);
+  const now = Date.now();
+  const same = key === lastSend.key && now - lastSend.at < REPEAT_MS;
+  lastSend = { key, at: now };
+  return same;
+}
+
 function sendFrom(button: HTMLElement) {
   const composer = composers.get(button);
   const payload = composer ? readPayload(composer) : null;
   reset(button);
-  if (payload) void ask({ kind: X_MESSAGE, action: "send", payload }, () => null);
-  else note("The post that the reply answers was not found; X posts the reply alone.");
+  if (!payload) note("The post that the reply answers was not found; X posts the reply alone.");
+  else if (repeated(payload)) note("The X agent already has this request for this post.");
+  else void ask({ kind: X_MESSAGE, action: "send", payload }, () => null);
 }
 
 function armedButtonFrom(target: EventTarget | null): HTMLElement | null {
