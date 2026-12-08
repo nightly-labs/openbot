@@ -89,6 +89,7 @@ export function createTeamProtocolV8Event(
     contextUsage?: boolean;
     backgroundWork?: boolean;
     planSteps?: boolean;
+    channelTurns?: boolean;
     usageTertiary?: boolean;
     usageGroups?: boolean;
     usageReadFailed?: boolean;

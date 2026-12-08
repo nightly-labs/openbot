@@ -163,6 +163,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     setWaitedUsageLimits,
     failedModels,
     queues,
+    channelTurns,
   } = useTurns();
 
   const {
@@ -216,6 +217,13 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
       },
     };
   };
+
+  const channelWork = createMemo(() => {
+    const agentId = activeAgent()?.id;
+    const turn = agentId ? channelTurns()[agentId] : undefined;
+    const channel = turn && channels.state.channels.find((candidate) => candidate.id === turn.channelId);
+    return channel ? { channelId: channel.id, channelName: channel.title.trim() || channel.name } : null;
+  });
 
   const agentWaits = createMemo(() =>
     sidebarAgentWaits({
@@ -569,6 +577,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         loadingOlder={activeAgent() ? conversations[activeAgent()?.id ?? ""]?.olderLoading === true : false}
         olderError={activeAgent() ? (conversations[activeAgent()?.id ?? ""]?.olderError ?? null) : null}
         queue={mainQueue()}
+        channelWork={channelWork()}
         browserTabs={browserTabs()}
         noticedBrowserTabIds={browserTabNoticeShown() ? (noticedBrowserTabIds() ?? undefined) : undefined}
         onNoticeBrowserTabs={noticeBrowserTabs}

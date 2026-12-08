@@ -2662,6 +2662,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         );
     },
   );
+  const selectedChannelWork = createMemo(() => {
+    const agentId = workspace.state.selectedId;
+    const turn = agentId ? workspace.state.channelTurns[agentId] : undefined;
+    const channel = turn && channels.state.channels.find((candidate) => candidate.id === turn.channelId);
+    return channel ? { channelId: channel.id, channelName: channel.title.trim() || channel.name } : null;
+  });
   const sidebarActivity = createMemo(() => {
     const agentThreads = new Map(workspace.state.agents.map((agent) => [agent.id, agent.threadId]));
     const inAgentThread = (item: { agentId: string; threadId?: string }) =>
@@ -4673,6 +4679,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   settingsRequest={settingsRequest()}
                   messageFocusRequest={messageFocusRequest()}
                   queue={workspace.state.selectedId ? workspace.state.queues[workspace.state.selectedId] : undefined}
+                  channelWork={selectedChannelWork()}
                   browserRuntime={workspace.runtime.browser}
                   browserTabs={workspace.state.browserTabs}
                   noticedBrowserTabIds={noticedBrowserTabIds()}
