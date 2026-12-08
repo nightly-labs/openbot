@@ -3,15 +3,12 @@ import { Effect } from "effect";
 import { agentDisplayEnvironment } from "./agent-display";
 
 const XRANDR_TIMEOUT_MS = 3_000;
-const OUTPUT_LINE = /^\S+ (connected|disconnected|unknown connection)\b(.*)$/u;
+const OUTPUT_LINE = /^\S+ (?:connected|disconnected|unknown connection)\b(.*)$/u;
 const OUTPUT_GEOMETRY = /\b\d+x\d+\+\d+\+\d+\b/u;
 
 function xrandrShowsNoActiveOutput(query: string): boolean {
-  const outputs = query.split("\n").flatMap((line) => {
-    const match = OUTPUT_LINE.exec(line);
-    return match ? [{ disconnected: match[1] === "disconnected", details: match[2] ?? "" }] : [];
-  });
-  return outputs.length > 0 && !outputs.some((output) => !output.disconnected && OUTPUT_GEOMETRY.test(output.details));
+  const outputs = query.split("\n").flatMap((line) => OUTPUT_LINE.exec(line)?.slice(1, 2) ?? []);
+  return outputs.length > 0 && !outputs.some((details) => OUTPUT_GEOMETRY.test(details));
 }
 
 function readXrandr(environment: NodeJS.ProcessEnv, signal: AbortSignal): Promise<string> {
