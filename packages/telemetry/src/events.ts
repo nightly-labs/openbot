@@ -267,7 +267,11 @@ export function classifyFailure(error: unknown): CauseCode {
     )
   )
     return "context_too_long";
-  if (/\b(?:content[ _-]?filter(?:ed)?|requires moderation|was flagged|safety (?:filter|block))\b/iu.test(message))
+  if (
+    /\b(?:content[ _-]?filter(?:ed)?|content[_-]blocked|requires moderation|was flagged|safety (?:filter|block))\b/iu.test(
+      message,
+    )
+  )
     return "content_blocked";
   if (
     /\b(?:model[ _]not[ _]found|unknown model|no such model|not a valid model|no endpoints found|model\b(?![.:]\S)(?:[^.,;:\n]|[.:](?=\S)){0,60}\b(?:not found|does not exist|is not supported))\b/iu.test(
