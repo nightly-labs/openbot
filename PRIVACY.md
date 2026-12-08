@@ -1063,7 +1063,9 @@ Before it sends a sign-in code or a team invitation, the account service
 checks that the domain of the recipient address can receive mail. For a domain that is not a common
 mail provider, it asks Cloudflare DNS over HTTPS (`cloudflare-dns.com`) for the MX, A and AAAA
 records of the domain. The query has only the domain, not the address. The service keeps the result
-in memory for up to one hour and does not store it.
+(the domain and whether it can receive mail) in memory and in the Cloudflare cache of the data center
+for up to one hour, and for 5 minutes when the domain cannot receive mail. It does not store it in a
+database.
 
 The contact form on `openbot.run/contact` sends your message to the OpenBot mailbox through the same
 SMTP provider. The message contains the email address, topic and text that you enter, and the name and

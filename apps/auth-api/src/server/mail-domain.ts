@@ -10,6 +10,11 @@ const CHECK_DEADLINE_MS = 2_500;
 const RECEIVING_TTL_MS = 60 * 60_000;
 const REFUSING_TTL_MS = 5 * 60_000;
 const MAX_CACHED_DOMAINS = 2_000;
+const MEMORY_AFTER_EDGE_HIT_MS = 60_000;
+const EDGE_CACHE_NAME = "mail-domains";
+const EDGE_CACHE_URL = "https://openbot.run/__openbot/mail-domains/v1/";
+const RECEIVES = "receives";
+const REFUSES = "refuses";
 const DNS_STATUS_NO_ERROR = 0;
 const DNS_STATUS_NO_SUCH_DOMAIN = 3;
 const DNS_TYPE_A = 1;
@@ -113,24 +118,77 @@ const dnsOverHttpsLookup: DnsLookup = (domain, type) =>
 
 type DomainVerdict = "receives" | "refuses" | "unknown";
 
-export function createMailDomainCheck(lookup: DnsLookup = dnsOverHttpsLookup): MailDomainCheck {
-  const cache = new Map<string, { receives: boolean; until: number }>();
+interface MailDomainCache {
+  readonly get: (domain: string) => Effect.Effect<Option.Option<boolean>>;
+  readonly put: (domain: string, receives: boolean) => Effect.Effect<void>;
+}
+
+export function createMailDomainCheck(
+  lookup: DnsLookup = dnsOverHttpsLookup,
+  cache: MailDomainCache = edgeMailDomainCache(),
+): MailDomainCheck {
   return Effect.fn("MailDomain.check")(function* (email: string) {
     const domain = email.slice(email.lastIndexOf("@") + 1).toLowerCase();
     if (MISTYPED_DOMAINS.has(domain)) return false;
     if (KNOWN_MAIL_DOMAINS.has(domain)) return true;
-    const cached = cache.get(domain);
-    if (cached && cached.until > Date.now()) return cached.receives;
+    const cached = yield* cache.get(domain);
+    if (Option.isSome(cached)) return cached.value;
     const verdict = yield* domainVerdict(lookup, domain).pipe(
       Effect.timeoutOption(CHECK_DEADLINE_MS),
       Effect.map(Option.getOrElse(() => "unknown" as const)),
     );
     if (verdict === "unknown") return true;
     const receives = verdict === "receives";
-    if (cache.size >= MAX_CACHED_DOMAINS) cache.clear();
-    cache.set(domain, { receives, until: Date.now() + (receives ? RECEIVING_TTL_MS : REFUSING_TTL_MS) });
+    yield* cache.put(domain, receives);
     return receives;
   });
+}
+
+function edgeMailDomainCache(): MailDomainCache {
+  const memory = new Map<string, { receives: boolean; until: number }>();
+  const remember = (domain: string, receives: boolean, ttlMs: number) => {
+    if (memory.size >= MAX_CACHED_DOMAINS) memory.clear();
+    memory.set(domain, { receives, until: Date.now() + ttlMs });
+  };
+  const request = (domain: string) => new Request(`${EDGE_CACHE_URL}${encodeURIComponent(domain)}`);
+
+  const get = Effect.fn("MailDomainCache.get")(
+    function* (domain: string) {
+      const known = memory.get(domain);
+      if (known && known.until > Date.now()) return Option.some(known.receives);
+      const edge = yield* openEdgeCache();
+      if (!edge) return Option.none<boolean>();
+      const response = yield* Effect.tryPromise(() => edge.match(request(domain)));
+      if (!response) return Option.none<boolean>();
+      const body = yield* Effect.tryPromise(() => response.text());
+      if (body !== RECEIVES && body !== REFUSES) return Option.none<boolean>();
+      const receives = body === RECEIVES;
+      remember(domain, receives, MEMORY_AFTER_EDGE_HIT_MS);
+      return Option.some(receives);
+    },
+    Effect.orElseSucceed(() => Option.none<boolean>()),
+  );
+
+  const put = Effect.fn("MailDomainCache.put")(
+    function* (domain: string, receives: boolean) {
+      const ttlMs = receives ? RECEIVING_TTL_MS : REFUSING_TTL_MS;
+      remember(domain, receives, ttlMs);
+      const edge = yield* openEdgeCache();
+      if (!edge) return;
+      const response = new Response(receives ? RECEIVES : REFUSES, {
+        headers: { "Cache-Control": `public, max-age=${ttlMs / 1_000}`, "Content-Type": "text/plain" },
+      });
+      yield* Effect.tryPromise(() => edge.put(request(domain), response));
+    },
+    (operation) => Effect.ignore(operation),
+  );
+
+  return { get, put };
+}
+
+function openEdgeCache(): Effect.Effect<Cache | null> {
+  if (typeof caches === "undefined") return Effect.succeed(null);
+  return Effect.tryPromise(() => caches.open(EDGE_CACHE_NAME)).pipe(Effect.orElseSucceed(() => null));
 }
 
 const domainVerdict = Effect.fn("MailDomain.verdict")(function* (lookup: DnsLookup, domain: string) {
