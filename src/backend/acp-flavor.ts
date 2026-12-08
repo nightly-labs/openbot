@@ -98,6 +98,7 @@ export interface AcpFlavor {
     answer: string,
   ): string;
   failureCause?(error: unknown, answer: string, endpoint: AcpCustomEndpoint | null): CauseCode | null;
+  refusedRequest?(error: unknown, message: string, detail: string): boolean;
   failureReport?: RegExp;
   emptyAnswerFailure?(
     turn: { reasoned: boolean; answered: boolean; showedPlanOrCompaction: boolean },
