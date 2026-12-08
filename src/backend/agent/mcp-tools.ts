@@ -328,6 +328,14 @@ const runMcpServerTool = Effect.fn("McpServerTools.handle")(function* (
         });
       if (offer === "offered") {
         yield* call.requestSignIn(config);
+        if (awaitsSignIn(servers, config) || servers.signInFailure(config) !== null)
+          return openBotToolResult({
+            status: "needs_sign_in",
+            server: describeServer(config, servers.signIns()),
+            toolCount: outcome.toolCount,
+            tools: outcome.tools,
+            ...signInNeeded(servers, config),
+          });
         return openBotToolResult({
           status: "ready",
           server: describeServer(config, servers.signIns()),
