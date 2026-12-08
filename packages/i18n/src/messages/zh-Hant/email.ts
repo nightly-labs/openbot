@@ -74,6 +74,7 @@ export const messages = {
   "email.row.count": { other: "{count} 封郵件" },
   "email.row.actions": "{subject} 的操作",
 
+  "email.action.copyAddress": "複製電子郵件地址",
   "email.action.markRead": "標為已讀",
   "email.action.markAllRead": "全部標為已讀",
   "email.action.markUnread": "標為未讀",

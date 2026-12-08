@@ -73,6 +73,7 @@ export const messages = {
   "email.row.count": { one: "הודעה אחת", two: "שתי הודעות", other: "{count} הודעות" },
   "email.row.actions": "פעולות עבור {subject}",
 
+  "email.action.copyAddress": "העתקת כתובת האימייל",
   "email.action.markRead": "סימון כנקרא",
   "email.action.markAllRead": "סימון הכול כנקרא",
   "email.action.markUnread": "סימון כלא נקרא",
