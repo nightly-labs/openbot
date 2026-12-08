@@ -84,6 +84,8 @@ export const messages = {
   "browser.preview.image": "Anteprima di {title}",
   "browser.preview.openLabel": "Apri",
   "browser.preview.close": "Chiudi {title}",
+  "browser.fullView.pageShownElsewhere":
+    "Il browser ora mostra un’altra pagina. Seleziona questa pagina per mostrarla qui.",
   "browser.secret.label": "Autenticazione sicura",
   "browser.secret.title.password": "Inserisci la tua password",
   "browser.secret.title.authenticator": "Inserisci il codice del tuo autenticatore",

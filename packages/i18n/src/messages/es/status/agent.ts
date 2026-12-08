@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpToolApproval": "Usar la app {app}: {tool}",
   "status.agent.claudeWriteOutside":
     "Escribir en {path}, fuera del espacio de trabajo del agente, la carpeta compartida y las carpetas temporales.",
   "status.agent.contextCleared": "Contexto borrado. Aquí empieza un nuevo chat.",
@@ -16,6 +17,7 @@ export const messages = {
   "status.agent.modelSwitchedForNoLicense":
     "Google dice que tu cuenta no puede usar {previous}. Se cambió a {model}. Para volver a intentarlo, selecciónalo.",
   "status.agent.modelReturnedAfterError": "Se volvió a {model} tras el error del proveedor.",
+  "status.agent.modelReturnedWhenListed": "{model} vuelve a estar disponible. Se volvió a este modelo.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} ya no está disponible. Se cambió a {model}.",
   "status.agent.marketplaceSuggested": "Se sugirió una aplicación de Marketplace: {app}.",
   "status.agent.settingShown": "Se mostró un ajuste: {setting}.",
@@ -110,6 +112,7 @@ export const messages = {
   "status.agent.memoriesUpdating": "Actualizando sus recuerdos…",
   "status.agent.skillUsing": "Usando la habilidad {name}…",
   "status.agent.backdropSetting": "Cambiando el fondo…",
+  "status.agent.dashboardUpdating": "Actualizando el Panel…",
   "status.agent.skillReading": "Leyendo una habilidad…",
   "status.agent.toolStepFailed":
     "Un paso de herramienta falló; revisando el resultado y decidiendo qué probar después…",
@@ -148,9 +151,16 @@ export const messages = {
   "status.agent.location.placeholder": "Ciudad, dirección o lugar",
   "status.agent.location.submit": "Compartir",
   "status.agent.location.shared": "Ubicación compartida",
+  "status.agent.health.field": "Salud",
+  "status.agent.health.readPlaceholder": "Abre este chat en tu iPhone para compartir",
+  "status.agent.health.writePlaceholder": "Abre este chat en tu iPhone para guardar",
+  "status.agent.health.submit": "Enviar",
+  "status.agent.health.shared": "Datos de salud compartidos",
+  "status.agent.health.saved": "Guardado en Salud",
   "status.agent.nextStepContinues": "El agente se detuvo antes del siguiente paso. Continúa ({current} de {limit}).",
   "status.agent.planContinues": "El plan tiene pasos pendientes. El agente continúa ({current} de {limit}).",
   "status.agent.planStopped": "El agente se detuvo con pasos pendientes en su plan. Envía un mensaje para continuar.",
+  "status.agent.turnStopped": "El agente se detuvo.",
   "status.agent.continuationLimitReached":
     "El agente se detuvo antes de terminar la solicitud. No puede continuar solo otra vez. Envía un mensaje para continuar.",
   "status.agent.compactionContinues":

@@ -125,12 +125,13 @@ export function reduceAgentActivity(
   }
   if (event.type === "turn-started" || event.type === "turn-progress" || event.type === "conversation-delta") {
     const previous = current[event.agentId];
-    if (event.type === "conversation-delta" && previous?.turnId === event.turnId && previous.phase === "responding")
-      return current;
+    const responding = event.type === "conversation-delta" && event.itemType !== "commentary";
+    if (responding && previous?.turnId === event.turnId && previous.phase === "responding") return current;
+    if (event.type === "conversation-delta" && !responding && previous?.turnId === event.turnId) return current;
     return withActivity(current, event.agentId, {
       turnId: event.turnId,
       threadId: event.threadId,
-      phase: event.type === "conversation-delta" ? "responding" : "working",
+      phase: responding ? "responding" : "working",
       detail:
         event.type === "turn-progress" ? event.detail : previous?.turnId === event.turnId ? previous.detail : null,
     });
@@ -214,6 +215,12 @@ function questionDetail(questions: readonly { question: string }[]): string | nu
   return questions[0]?.question.trim() || null;
 }
 
-function approvalDetail(approval: { command: string | null; reason: string | null }): string | null {
-  return approval.command?.trim() || approval.reason?.trim() || null;
+function approvalDetail(approval: {
+  command: string | null;
+  reason: string | null;
+  permissions: object | null;
+}): string | null {
+  const command = approval.command?.trim() || null;
+  const reason = approval.reason?.trim() || null;
+  return approval.permissions ? reason || command : command || reason;
 }

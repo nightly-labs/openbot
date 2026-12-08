@@ -1,7 +1,11 @@
 import type { AccountLivePresence } from "@openbot/contracts/account-live";
 import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 import { createRemoteAccountRefresh, runTeamEffect } from "@openbot/team-client";
-import { ACCOUNT_LIVE_CHECK_INTERVAL_MS, type AccountLiveClient } from "@openbot/team-client/account-live";
+import {
+  ACCOUNT_LIVE_CHECK_INTERVAL_MS,
+  type AccountLiveClient,
+  type AccountLiveHostList,
+} from "@openbot/team-client/account-live";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import { Effect } from "effect";
 import {
@@ -33,14 +37,19 @@ import {
   validateMobileSession,
 } from "@/features/auth/api/mobile-auth";
 import { startMobileAccountLive } from "@/features/auth/model/mobile-account-live";
+import { dismissSessionNotice, showSessionNotice } from "@/features/auth/model/session-notice";
+import { deleteChatMedia } from "@/features/chat/model/chat-media-folder";
 import { deleteComposerDrafts } from "@/features/chat/model/composer-drafts";
+import { deleteHealthAlwaysAllowed } from "@/features/chat/model/health-always-allowed";
 import { deleteLocationAlwaysAllowed } from "@/features/chat/model/location-always-allowed";
 import { deleteSideQuestions } from "@/features/chat/model/side-questions";
 import { clearPushNotificationInbox } from "@/features/push-notifications/push-notification-inbox";
 import { deleteAgentBackdrops } from "@/features/settings/model/chat-backdrop";
 import { deleteAgentAvatars } from "@/features/workspace/model/agent-avatar-cache";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
+import { deleteSignalHomes } from "@/features/workspace/model/signal-homes";
 import { deleteWorkspaceCaches } from "@/features/workspace/model/workspace-cache";
+import { clearStateLayer } from "@/shared/components/states/state-layer-store";
 import { queryClient } from "@/shared/lib/query-client";
 import { untilForeground } from "@/shared/lib/until-foreground";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
@@ -68,6 +77,7 @@ interface MobileSessionContextValue {
   subscribeAccountLive: (listener: (event: MobileAccountLiveEvent) => void) => () => void;
   subscribeHostPresence: (listener: HostPresenceListener) => () => void;
   requestLiveTicket: (sessionId: string, clientPublicKey: string) => Promise<RemoteSessionTicket | null>;
+  requestLiveHosts: (bookmark: string | null) => Promise<AccountLiveHostList | null>;
 }
 
 const MobileSessionContext = createContext<MobileSessionContextValue | null>(null);
@@ -77,7 +87,11 @@ function deletePhoneCopy() {
   clearPushNotificationInbox();
   deleteAgentBackdrops();
   deleteAgentAvatars();
+  deleteChatMedia();
   deleteLocationAlwaysAllowed();
+  deleteHealthAlwaysAllowed();
+  deleteSignalHomes();
+  clearStateLayer();
 }
 
 export function MobileSessionProvider({ children }: PropsWithChildren) {
@@ -117,6 +131,10 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       accountLive.current?.requestTicket(sessionId, clientPublicKey) ?? Promise.resolve(null),
     [],
   );
+  const requestLiveHosts = useCallback(
+    (bookmark: string | null) => accountLive.current?.requestHosts(bookmark) ?? Promise.resolve(null),
+    [],
+  );
   const notifyAccountLive = useCallback((event: MobileAccountLiveEvent) => {
     for (const listener of accountLiveListeners.current) listener(event);
   }, []);
@@ -136,6 +154,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       deleteSideQuestions();
     }
     if (sessionRef.current && !session) deletePhoneCopy();
+    if (session) dismissSessionNotice();
     mobileAnalytics.setUser(session?.user ?? null);
     sessionRef.current = session;
     setSessionState(session);
@@ -147,8 +166,10 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
         error instanceof MobileSessionExpiredError &&
         sessionRef.current &&
         sameCredential(sessionRef.current, initiatingSession)
-      )
+      ) {
+        showSessionNotice("expired");
         setCurrentSession(null);
+      }
     },
     [setCurrentSession],
   );
@@ -186,7 +207,9 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
           await validateMobileSession(current, (validated) => {
             if (!active) return;
             const next = resolveSessionValidation(sessionRef.current, current, validated);
-            if (next !== sessionRef.current) setCurrentSession(next);
+            if (next === sessionRef.current) return;
+            if (!next) showSessionNotice("expired");
+            setCurrentSession(next);
           });
         }),
       Date.now,
@@ -301,6 +324,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       subscribeAccountLive,
       subscribeHostPresence,
       requestLiveTicket,
+      requestLiveHosts,
     }),
     [
       sessionState,
@@ -314,6 +338,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       subscribeAccountLive,
       subscribeHostPresence,
       requestLiveTicket,
+      requestLiveHosts,
     ],
   );
 

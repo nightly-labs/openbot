@@ -1,10 +1,9 @@
 {
-  "version": "0.82.0",
+  "version": "0.86.1",
   "highlights": [
-    "Update each joined server to this version too, and sign in again once to the websites that you use in the built-in browser.",
-    "Open a Terminal in the side panel of a local agent.",
-    "Dictate in the message box of the web app.",
-    "Set up the NEAR crypto wallet of a joined server.",
-    "Change the plan of a hosted server in Billing."
+    "Update your joined server to 0.86.1 to connect WhatsApp agents there.",
+    "Connect up to 5 WhatsApp agents with their API keys, each with its own OpenBot agent.",
+    "Linking a WhatsApp number as a device is now the legacy way, and a linked number keeps working.",
+    "An agent can check the status of its teammates again when a queued message is damaged."
   ]
 }

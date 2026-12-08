@@ -1,12 +1,14 @@
 import { spawn } from "node:child_process";
 import { link, mkdir, mkdtemp, rm, stat, symlink } from "node:fs/promises";
-import { devNull, tmpdir } from "node:os";
-import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { usageGroupForModel } from "@openbot/contracts/agent-providers";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Option, Schema } from "effect";
+import { UsageReadFailed } from "./agent/account-usage";
 import { ANTIGRAVITY_TOKEN_FILE } from "./antigravity-token-import";
-import { antigravityReportsUsage, cliSpawnTarget } from "./cli";
+import { antigravityHasUsageCommand, antigravityReportsUsage, cliSpawnTarget } from "./cli";
+import { isCrossDeviceError } from "./file-errors";
 import {
   type AccountRateLimitGroupResult,
   type AccountRateLimitsReadResult,
@@ -25,10 +27,15 @@ const FIVE_HOUR_WINDOW_MINS = 300;
 const WEEKLY_WINDOW_MINS = 10_080;
 const EARLIEST_RESET_MS = Date.UTC(2000, 0, 1);
 const UNTOUCHED_RESET_TOLERANCE_MS = 60_000;
-const SIGN_IN_PROMPT = "Authentication required";
+const SIGN_IN_PROMPTS = ["Authentication required", "Please sign in"];
+const VERIFICATION_PROMPT = /Eligibility check failed|Verify your account/u;
 const CLI_STATE_FOLDER = "antigravity-cli";
+const TEMP_HOME_PREFIX = "openbot-agy-usage-";
+const TOKEN_DRIVE_HOME_PREFIX = ".openbot-agy-usage-";
 const LINK_ONLY_SSH_CONNECTION = "127.0.0.1 0 127.0.0.1 0";
-const USAGE_ARGS = ["-p", "/usage", "--output-format", "json", "--print-timeout", "20s", "--log-file", devNull];
+const USAGE_COMMAND_ARGS = ["usage", "--json"];
+const PROMPT_USAGE_ARGS = ["-p", "/usage", "--output-format", "json", "--print-timeout", "20s"];
+const PROMPT_USAGE_LOG_FILE = "agy-usage.log";
 const DROPPED_VARIABLE = /^(?:AGY_|ANTIGRAVITY_|GEMINI_|GOOGLE_|GCLOUD_|CLOUDSDK_|SSH_)/u;
 const DROPPED_VARIABLES = new Set([
   "BROWSER",
@@ -73,6 +80,14 @@ const PromptAnswer = Schema.Struct({
 const decodeUsageAnswer = Schema.decodeUnknownOption(Schema.fromJsonString(UsageAnswer));
 const decodePromptAnswer = Schema.decodeUnknownOption(Schema.fromJsonString(PromptAnswer));
 
+interface UsageRun {
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly exitCode: number | null;
+}
+
+type UsageFailureReason = "sign-in" | "verify-account" | "other";
+
 type UsageWindow = AccountRateLimitWindowResult & { usedPercent: number };
 type QuotaGroup = AccountRateLimitGroupResult & { primary: UsageWindow | null; secondary: UsageWindow | null };
 
@@ -90,6 +105,7 @@ export const readAntigravityUsage = Effect.fn("AntigravityUsage.read")(function*
   readonly version: string;
   readonly appDataDir: string;
   readonly model: string | null;
+  readonly providerVariables: Readonly<Record<string, string>>;
 }) {
   if (!antigravityReportsUsage(options.version) || executablesThatPrompt.has(options.executable)) return NO_USAGE;
   const tokenFile = join(options.appDataDir, ANTIGRAVITY_TOKEN_FILE);
@@ -97,29 +113,63 @@ export const readAntigravityUsage = Effect.fn("AntigravityUsage.read")(function*
   if (Option.isNone(token) || !token.value.isFile()) return NO_USAGE;
   const key = `${tokenFile}:${token.value.ino}:${token.value.mtimeMs}`;
   const kept = keptReadings.get(key);
-  if (kept && Date.now() - kept.at < KEPT_READING_MS) return antigravityRateLimits(kept.groups, options.model);
+  if (kept && Date.now() - kept.at < KEPT_READING_MS && !windowResetSince(kept.groups, kept.at))
+    return antigravityRateLimits(kept.groups, options.model);
   const requestedAt = Date.now();
-  const output = yield* runUsageCommand(options.executable, tokenFile);
+  const run = yield* runUsageCommand(options.executable, options.version, tokenFile, options.providerVariables);
+  const output = run.stdout;
   if (answerRanPrompt(output)) {
     executablesThatPrompt.add(options.executable);
     logger.warn("The Antigravity CLI ran /usage as a prompt, so OpenBot stops reading the Gemini plan usage with it.");
     return NO_USAGE;
   }
   const groups = usageGroups(output, requestedAt);
-  if (!groups)
-    return yield* new AntigravityUsageFailed({ cause: new Error("The Antigravity CLI gave no usage answer.") });
+  if (!groups) return yield* usageFailure(run);
   keptReadings.set(key, { at: requestedAt, groups });
   return antigravityRateLimits(groups, options.model);
 });
+
+function windowResetSince(groups: readonly QuotaGroup[], sinceMs: number): boolean {
+  const now = Date.now() / 1_000;
+  const since = sinceMs / 1_000;
+  return groups.some((group) =>
+    [group.primary, group.secondary].some(
+      (window) => window?.resetsAt != null && window.resetsAt > since && window.resetsAt <= now,
+    ),
+  );
+}
 
 class AntigravityUsageFailed extends Schema.TaggedError<AntigravityUsageFailed>()("AntigravityUsageFailed", {
   cause: Schema.Defect(),
 }) {}
 
-const runUsageCommand = Effect.fn("AntigravityUsage.run")(function* (executable: string, tokenFile: string) {
+function usageFailureReason(run: UsageRun): UsageFailureReason {
+  const text = `${run.stderr}\n${run.stdout}`;
+  if (VERIFICATION_PROMPT.test(text)) return "verify-account";
+  return asksForSignIn(run.stderr) || asksForSignIn(run.stdout) ? "sign-in" : "other";
+}
+
+function usageFailure(run: UsageRun): Effect.Effect<never, AntigravityUsageFailed> {
+  const reason = usageFailureReason(run);
+  logger.warn("The Antigravity usage command gave no usage.", { reason, exitCode: run.exitCode });
+  const cause =
+    reason === "sign-in"
+      ? new Error("The Gemini account is not signed in.")
+      : reason === "verify-account"
+        ? new UsageReadFailed("Google must verify the Gemini account.", "accountVerification")
+        : new UsageReadFailed("The Antigravity CLI gave no usage answer.", null);
+  return Effect.fail(new AntigravityUsageFailed({ cause }));
+}
+
+const runUsageCommand = Effect.fn("AntigravityUsage.run")(function* (
+  executable: string,
+  version: string,
+  tokenFile: string,
+  providerVariables: Readonly<Record<string, string>>,
+) {
   return yield* Effect.acquireUseRelease(
     privateHome(tokenFile),
-    (home) => collectUsageOutput(executable, home),
+    (home) => collectUsageOutput(executable, usageArgs(version, home), home, providerVariables),
     (home) => Effect.promise(() => rm(home, { recursive: true, force: true })),
   );
 });
@@ -127,19 +177,28 @@ const runUsageCommand = Effect.fn("AntigravityUsage.run")(function* (executable:
 function privateHome(tokenFile: string): Effect.Effect<string, AntigravityUsageFailed> {
   return Effect.tryPromise({
     try: async () => {
-      const home = await mkdtemp(join(tmpdir(), "openbot-agy-usage-"));
       try {
-        const state = join(home, ".gemini", CLI_STATE_FOLDER);
-        await mkdir(state, { recursive: true, mode: 0o700 });
-        await linkTokenFile(tokenFile, join(state, ANTIGRAVITY_TOKEN_FILE));
-        return home;
+        return await linkedHome(join(tmpdir(), TEMP_HOME_PREFIX), tokenFile);
       } catch (error) {
-        await rm(home, { recursive: true, force: true });
-        throw error;
+        if (process.platform !== "win32" || !isCrossDeviceError(error)) throw error;
+        return await linkedHome(join(dirname(tokenFile), TOKEN_DRIVE_HOME_PREFIX), tokenFile);
       }
     },
     catch: (cause) => new AntigravityUsageFailed({ cause }),
   });
+}
+
+async function linkedHome(prefix: string, tokenFile: string): Promise<string> {
+  const home = await mkdtemp(prefix);
+  try {
+    const state = join(home, ".gemini", CLI_STATE_FOLDER);
+    await mkdir(state, { recursive: true, mode: 0o700 });
+    await linkTokenFile(tokenFile, join(state, ANTIGRAVITY_TOKEN_FILE));
+    return home;
+  } catch (error) {
+    await rm(home, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 async function linkTokenFile(tokenFile: string, target: string): Promise<void> {
@@ -151,9 +210,19 @@ async function linkTokenFile(tokenFile: string, target: string): Promise<void> {
   }
 }
 
-function usageEnvironment(home: string): NodeJS.ProcessEnv {
+function usageArgs(version: string, home: string): readonly string[] {
+  return antigravityHasUsageCommand(version)
+    ? USAGE_COMMAND_ARGS
+    : [...PROMPT_USAGE_ARGS, "--log-file", join(home, PROMPT_USAGE_LOG_FILE)];
+}
+
+function asksForSignIn(output: string): boolean {
+  return SIGN_IN_PROMPTS.some((prompt) => output.includes(prompt));
+}
+
+function usageEnvironment(home: string, providerVariables: Readonly<Record<string, string>>): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
-  for (const [name, value] of Object.entries(process.env)) {
+  for (const [name, value] of Object.entries({ ...process.env, ...providerVariables })) {
     const upper = name.toUpperCase();
     if (value === undefined || DROPPED_VARIABLE.test(upper) || DROPPED_VARIABLES.has(upper)) continue;
     env[name] = value;
@@ -168,14 +237,19 @@ function usageEnvironment(home: string): NodeJS.ProcessEnv {
   };
 }
 
-function collectUsageOutput(executable: string, home: string): Effect.Effect<string, AntigravityUsageFailed> {
-  const target = cliSpawnTarget(executable, USAGE_ARGS);
+function collectUsageOutput(
+  executable: string,
+  args: readonly string[],
+  home: string,
+  providerVariables: Readonly<Record<string, string>>,
+): Effect.Effect<UsageRun, AntigravityUsageFailed> {
+  const target = cliSpawnTarget(executable, args);
   return Effect.acquireUseRelease(
     Effect.try({
       try: () =>
         spawn(target.command, target.args, {
           cwd: home,
-          env: usageEnvironment(home),
+          env: usageEnvironment(home, providerVariables),
           stdio: ["ignore", "pipe", "pipe"],
           shell: false,
           windowsHide: process.platform === "win32",
@@ -184,24 +258,19 @@ function collectUsageOutput(executable: string, home: string): Effect.Effect<str
       catch: (cause) => new AntigravityUsageFailed({ cause }),
     }),
     (child) =>
-      Effect.callback<string, AntigravityUsageFailed>((resume) => {
+      Effect.callback<UsageRun, AntigravityUsageFailed>((resume) => {
         let stdout = "";
         let stderr = "";
         const readStdout = (chunk: Buffer) => {
           if (stdout.length < MAX_OUTPUT_BYTES) stdout += chunk.toString("utf8");
-          if (stdout.includes(SIGN_IN_PROMPT)) child.kill();
+          if (stopsRun(stdout)) child.kill();
         };
         const readStderr = (chunk: Buffer) => {
           if (stderr.length < MAX_OUTPUT_BYTES) stderr += chunk.toString("utf8");
-          if (stderr.includes(SIGN_IN_PROMPT)) child.kill();
+          if (stopsRun(stderr)) child.kill();
         };
         const failed = (cause: Error) => resume(Effect.fail(new AntigravityUsageFailed({ cause })));
-        const closed = () =>
-          resume(
-            stderr.includes(SIGN_IN_PROMPT) || stdout.includes(SIGN_IN_PROMPT)
-              ? Effect.fail(new AntigravityUsageFailed({ cause: new Error("The Gemini account is not signed in.") }))
-              : Effect.succeed(stdout),
-          );
+        const closed = (exitCode: number | null) => resume(Effect.succeed({ stdout, stderr, exitCode }));
         child.stdout.on("data", readStdout);
         child.stderr.on("data", readStderr);
         child.once("error", failed);
@@ -220,6 +289,10 @@ function collectUsageOutput(executable: string, home: string): Effect.Effect<str
       ),
     (child) => stopProcessTree(child).pipe(Effect.ignore),
   );
+}
+
+function stopsRun(text: string): boolean {
+  return asksForSignIn(text) || VERIFICATION_PROMPT.test(text);
 }
 
 function jsonTexts(output: string): string[] {
@@ -300,13 +373,18 @@ function usageWindow(bucket: UsageBucket, requestedAt: number): UsageWindow | nu
 
 function antigravityRateLimits(groups: readonly QuotaGroup[], model: string | null): AccountRateLimitsReadResult {
   const shown = groups.filter((group) => group.primary || group.secondary);
-  const group = model
-    ? usageGroupForModel(shown, model)
-    : (shown.find((entry) => entry.models.includes("gemini")) ?? shown[0]);
-  if (!group) return NO_USAGE;
+  const group = model ? usageGroupForModel(shown, model) : geminiGroup(shown);
+  if (shown.length === 0 || (model && !group)) return NO_USAGE;
   return {
-    rateLimits: { limitId: "antigravity", primary: group.primary, secondary: group.secondary },
+    rateLimits: { limitId: "antigravity", primary: group?.primary ?? null, secondary: group?.secondary ?? null },
     rateLimitsByLimitId: null,
     groups: shown.map((entry) => ({ ...entry, models: [...entry.models] })),
   };
+}
+
+function geminiGroup(groups: readonly QuotaGroup[]): QuotaGroup | undefined {
+  return (
+    groups.find((group) => group.models.includes("gemini")) ??
+    groups.find((group) => group.models.some((model) => model.startsWith("gemini")))
+  );
 }

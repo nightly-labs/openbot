@@ -19,6 +19,7 @@ import { useServerPlush } from "@/features/servers/model/server-plush";
 import { useLockedAction } from "@/features/servers/model/use-locked-action";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
+import { SaveError } from "@/shared/components/save-error";
 import { useText } from "@/shared/lib/text";
 
 const SHAPE_COLUMNS = 5;
@@ -30,6 +31,7 @@ export function ServerAppearancePicker({ server }: { server: MobileServer }) {
   const { setServerAppearance } = useMobileWorkspace();
   const { busy, error, perform } = useLockedAction();
   const [pending, setPending] = useState<ServerAppearance | null | undefined>();
+  const [errorCause, setErrorCause] = useState<unknown>();
   const shown = pending === undefined ? (server.appearance ?? null) : pending;
 
   function save(choice: ServerAppearance | null): void {
@@ -37,7 +39,10 @@ export function ServerAppearancePicker({ server }: { server: MobileServer }) {
     setPending(next);
     void perform(
       () => setServerAppearance(server.id, next),
-      (caught) => errorMessage(caught, t("mobile.server.settings.appearanceSaveFailed")),
+      (caught) => {
+        setErrorCause(caught);
+        return errorMessage(caught, t("mobile.server.settings.appearanceSaveFailed"));
+      },
     ).finally(() => setPending(undefined));
   }
 
@@ -118,11 +123,7 @@ export function ServerAppearancePicker({ server }: { server: MobileServer }) {
             })}
           </View>
         </AppearanceSection>
-        {error ? (
-          <Typography.Paragraph accessibilityRole="alert" className="px-1 text-danger-text">
-            {error}
-          </Typography.Paragraph>
-        ) : null}
+        <SaveError error={error} cause={errorCause} className="px-1" />
       </View>
     </AppearanceSection>
   );

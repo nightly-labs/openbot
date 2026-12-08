@@ -39,6 +39,7 @@ export const messages = {
   "mobile.app.route.usage": "Utilisation",
   "mobile.app.route.marketplace": "Marketplace",
   "mobile.app.route.library": "Bibliothèque",
+  "mobile.app.route.dashboard": "Tableau de bord",
   "mobile.app.quickAction.search": "Rechercher",
   "mobile.app.quickAction.share": "Partager OpenBot",
   "mobile.app.quickAction.support": "Attends, ne me supprime pas !",

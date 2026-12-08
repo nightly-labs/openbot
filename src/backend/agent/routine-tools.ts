@@ -1,5 +1,6 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
+  isRoutineCheckScriptName,
   isRoutineSchedule,
   ROUTINE_LIMIT_POLICIES,
   ROUTINE_MINIMUM_INTERVAL_MINUTES,
@@ -15,6 +16,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
 import { isRecord } from "../protocol";
 import { routineScheduleZodSchema } from "../routine-tool-schema";
+import { ROUTINE_CHECK_SCRIPT_FOLDER } from "./routine-check-script";
 
 export function routineToolArguments(value: unknown, allowedKeys: readonly string[]): DynamicRecord {
   if (!isRecord(value)) throw new RoutineInputError("Routine tool arguments are required.");
@@ -59,6 +61,26 @@ export function routineToolRunPlace(args: DynamicRecord): { runIn?: RoutineRunPl
     throw new RoutineInputError(`runIn must be one of: ${ROUTINE_RUN_PLACES.join(", ")}.`);
   }
   return { runIn };
+}
+
+function checkScriptName(value: unknown): string {
+  if (!isRoutineCheckScriptName(value)) {
+    throw new RoutineInputError(
+      `checkScript must be the file name of a script in the agent's ${ROUTINE_CHECK_SCRIPT_FOLDER} folder, with no folder part.`,
+    );
+  }
+  return value;
+}
+
+export function routineToolCreatedCheckScript(args: DynamicRecord): { checkScript?: string } {
+  return args.checkScript === undefined ? {} : { checkScript: checkScriptName(args.checkScript) };
+}
+
+export function routineToolCheckScript(args: DynamicRecord): { checkScript?: string | null } {
+  const { checkScript } = args;
+  if (checkScript === undefined) return {};
+  if (checkScript === null || checkScript === "") return { checkScript: null };
+  return { checkScript: checkScriptName(checkScript) };
 }
 
 export function siteToolString(value: unknown, field: string, limit: number): string {

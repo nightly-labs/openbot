@@ -38,6 +38,7 @@ export const messages = {
   "mobile.settings.billing.status.pastDue": "Ödeme başarısız",
   "mobile.settings.billing.status.unpaid": "Ödenmedi",
   "mobile.settings.billing.status.paused": "Duraklatıldı",
+  "mobile.settings.credits.useLoadFailed": "Bu sunucunun kredi ayarları yüklenemedi.",
   "mobile.settings.support.help": "Yardım alın",
   "mobile.settings.support.discord": "Discord'da destek talebi aç",
   "mobile.settings.support.discordHint": "Yardım almanın en hızlı yolu",
@@ -65,7 +66,7 @@ export const messages = {
   "mobile.settings.sessions.title": "Oturum açılmış cihazlar",
   "mobile.settings.sessions.loading": "Oturumlar yükleniyor…",
   "mobile.settings.sessions.refresh": "Oturumları yenile",
-  "mobile.settings.sessions.updateFailed": "Hesap oturumları güncellenemedi. Yenileyin ve tekrar deneyin.",
+  "mobile.settings.sessions.loadFailed": "Oturum açılmış cihazlar yüklenemedi.",
   "mobile.settings.sessions.empty": "Etkin hesap oturumu yok.",
   "mobile.settings.sessions.row": "{kind} · Son etkinlik: {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · Son etkinlik: {date} · Bu cihaz",
@@ -74,6 +75,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectBody":
     "Bu aynı zamanda hesabın etkin uzak bağlantılarını da sonlandırır. Cihaz tekrar oturum açabilir.",
   "mobile.settings.sessions.disconnect": "Bağlantıyı kes",
+  "mobile.settings.sessions.disconnectFailed": "Cihazın bağlantısı kesilemedi.",
   "mobile.settings.dictation.footer":
     "Sesli konuşmada ve dikte ederken telefonun tanıyıcısına konuştuğun dil. Otomatik, yazarken kullandığın klavyenin dilini, sonra telefon ayarlarındaki desteklenen ilk dili kullanır.",
   "mobile.settings.dictation.automatic": "Otomatik",
@@ -198,24 +200,15 @@ export const messages = {
   "mobile.settings.liveUpdates.retry": "Canlı güncellemeler ayarını kaydetmeyi tekrar dene",
   "mobile.settings.notifications.title": "Bildirimler",
   "mobile.settings.notifications.toggle": "Bildirimlere izin ver",
-  "mobile.settings.notifications.footer":
-    "Ajanlar işi bitirdiğinde, bir hatayla durduğunda veya girdinize, bir onaya ya da tarayıcıda bir adıma ihtiyaç duyduğunda size haber verir. OpenBot'u burada veya masaüstü uygulamasında kullanırken bildirim gelmez. Canlı Etkinlik gösterilirken olayı o gösterir.",
-  "mobile.settings.notifications.footerAndroid":
-    "Ajanlar işi bitirdiğinde, bir hatayla durduğunda veya girdinize, bir onaya ya da tarayıcıda bir adıma ihtiyaç duyduğunda size haber verir. OpenBot'u burada veya masaüstü uygulamasında kullanırken bildirim gelmez.",
   "mobile.settings.notifications.denied": "OpenBot bildirimleri iOS Ayarlar'da kapalı.",
   "mobile.settings.notifications.deniedAndroid": "OpenBot bildirimleri Android ayarlarında kapalı.",
   "mobile.settings.notifications.openSettings": "iOS Ayarlar'ı aç",
   "mobile.settings.notifications.openSettingsAndroid": "Android ayarlarını aç",
   "mobile.settings.notifications.preview": "Yanıt önizlemesini göster",
-  "mobile.settings.notifications.previewFooter":
-    "Bir yanıtın başını, bir soruyu veya onaylanacak işlemi gösterir. Apple ve OpenBot hesap hizmeti bunu okuyamaz.",
-  "mobile.settings.notifications.previewFooterAndroid":
-    "Bir yanıtın başını, bir soruyu veya onaylanacak işlemi gösterir. Google ve OpenBot hesap hizmeti bunu okuyamaz.",
   "mobile.settings.notifications.threadReplies": "Dizi yanıtları",
-  "mobile.settings.notifications.threadRepliesFooter":
-    "Dizi yanıtları, bir ajan bir mesaj dizisinde işi bitirdiğinde veya bir hatayla durduğunda size haber verir. Kapalıyken de bir dizi, girdinize veya bir onaya ihtiyaç duyduğunda haber verir.",
   "mobile.settings.notifications.sound": "Ses",
   "mobile.settings.notifications.playSound": "Ses çal",
+  "mobile.settings.notifications.soundOff": "Kapalı",
   "mobile.settings.notifications.sound.openbot": "OpenBot",
   "mobile.settings.notifications.sound.warm": "Sıcak",
   "mobile.settings.notifications.sound.mech": "Mekanik",
@@ -223,10 +216,6 @@ export const messages = {
   "mobile.settings.notifications.sound.press": "Tuşlu",
   "mobile.settings.notifications.sound.default": "iOS varsayılanı",
   "mobile.settings.notifications.sound.defaultAndroid": "Android varsayılanı",
-  "mobile.settings.notifications.soundFooter":
-    "Bildirimler ve Canlı Etkinlik bu sesi çalar. Canlı Etkinlik ekranı da açar. OpenBot sesi, masaüstü uygulamasının bir görev bittiğinde çaldığı sestir. Sonraki dört ses, masaüstü uygulamasının ses temalarının sesleridir.",
-  "mobile.settings.notifications.soundFooterAndroid":
-    "Bildirimler bu sesi çalar. OpenBot sesi, masaüstü uygulamasının bir görev bittiğinde çaldığı sestir. Sonraki dört ses, masaüstü uygulamasının ses temalarının sesleridir.",
   "mobile.settings.notifications.level.all": "Tüm etkinlikler",
   "mobile.settings.notifications.level.needsMe": "Yalnızca bana ihtiyaç duyduğunda",
   "mobile.settings.notifications.level.nothing": "Hiçbir şey",
@@ -262,6 +251,96 @@ export const messages = {
     "Seçimlerin tüm cihazlarında geçerlidir. Sessize alma yalnızca bu telefonda geçerlidir.",
   "mobile.settings.notifications.channel": "Ajan bildirimleri ({sound})",
   "mobile.settings.notifications.channelSilent": "Ajan bildirimleri (sessiz)",
+  "mobile.settings.notificationRules.needsTitle": "Bir ajan bana ihtiyaç duyduğunda",
+  "mobile.settings.notificationRules.needsFooter": "Bunlar seni bekler. Sen yanıt verene kadar ajan bekler.",
+  "mobile.settings.notificationRules.updatesTitle": "Güncellemeler",
+  "mobile.settings.notificationRules.updatesFooter": "Seçimlerin tüm cihazlarında geçerlidir.",
+  "mobile.settings.notificationRules.kind.input": "Sorular",
+  "mobile.settings.notificationRules.kind.inputHint": "Bir ajan sana bir şey sorar ve bekler.",
+  "mobile.settings.notificationRules.kind.approval": "Onaylar",
+  "mobile.settings.notificationRules.kind.approvalHint": "Bir ajan bir komuta izin vermeni bekler.",
+  "mobile.settings.notificationRules.kind.signIn": "Oturum açma istekleri",
+  "mobile.settings.notificationRules.kind.signInHint": "Bir sağlayıcı veya site oturum açmanı istiyor.",
+  "mobile.settings.notificationRules.kind.browser": "Tarayıcı devirleri",
+  "mobile.settings.notificationRules.kind.browserHint": "Bir ajan bir adım için tarayıcıyı sana verir.",
+  "mobile.settings.notificationRules.kind.reply": "Görev yanıtları",
+  "mobile.settings.notificationRules.kind.replyHint": "Bir ajan bir görevi bitirir ve yanıt verir.",
+  "mobile.settings.notificationRules.kind.failed": "Hatalar",
+  "mobile.settings.notificationRules.kind.failedHint": "Bir görev bir hata yüzünden durur.",
+  "mobile.settings.notificationRules.kind.workflow": "Rutin sonuçları",
+  "mobile.settings.notificationRules.kind.workflowHint": "Bir rutin veya iş akışı biter.",
+  "mobile.settings.notificationRules.kind.channel": "Kanal mesajları",
+  "mobile.settings.notificationRules.kind.channelHint": "Katıldığın bir kanalda yeni bir mesaj.",
+  "mobile.settings.notificationRules.kind.thread": "İleti dizisi yanıtları",
+  "mobile.settings.notificationRules.kind.threadHint": "Takip ettiğin bir yan ileti dizisinde bir yanıt.",
+  "mobile.settings.notificationRules.exceptionsTitle": "İstisnalar",
+  "mobile.settings.notificationRules.exceptionsFooter":
+    "Bir ajan, sunucu veya kanalın kendi türleri, cihazları ve sessize alma ayarı olabilir.",
+  "mobile.settings.notificationRules.add": "İstisna ekle",
+  "mobile.settings.notificationRules.agents": "Ajanlar",
+  "mobile.settings.notificationRules.channels": "Kanallar",
+  "mobile.settings.notificationRules.offline": "Çevrimdışı",
+  "mobile.settings.notificationRules.loadFailed": "{server} bildirim ayarları yüklenemedi.",
+  "mobile.settings.notificationRules.devicesTitle": "Cihazlar arasında",
+  "mobile.settings.notificationRules.awayOnly": "Telefonuma yalnızca uzaktayken gönder",
+  "mobile.settings.notificationRules.awayOnlyHint": "Bir bilgisayar kullanırken telefonun sessiz kalır.",
+  "mobile.settings.notificationRules.awayAfter": "Şu süreden sonra uzakta",
+  "mobile.settings.notificationRules.awayFooter": "Bilgisayarda klavye veya fare kullanılmayan süre.",
+  "mobile.settings.notificationRules.away.seconds30": "30 saniye",
+  "mobile.settings.notificationRules.away.minutes1": "1 dakika",
+  "mobile.settings.notificationRules.away.minutes2": "2 dakika",
+  "mobile.settings.notificationRules.away.minutes5": "5 dakika",
+  "mobile.settings.notificationRules.away.minutes10": "10 dakika",
+  "mobile.settings.notificationRules.phoneMuteTitle": "Bu telefonda sessiz",
+  "mobile.settings.notificationRules.phoneMuteFooter":
+    "Bu sessize almaları daha önce ayarladın. Yalnızca bu telefonda geçerlidir. Yeni sessize almayı “İstisnalar” bölümünde ayarla.",
+  "mobile.settings.notificationRules.legacyTitle": "Eski sunucular",
+  "mobile.settings.notificationRules.head.agent": "{server} üzerindeki ajan",
+  "mobile.settings.notificationRules.head.server": "Sunucu",
+  "mobile.settings.notificationRules.head.channel": "{server} üzerindeki kanal",
+  "mobile.settings.notificationRules.level.default": "Varsayılanı kullan",
+  "mobile.settings.notificationRules.level.all": "Tümü",
+  "mobile.settings.notificationRules.level.needsMe": "Bana ihtiyaç var",
+  "mobile.settings.notificationRules.level.needsMeHint": "Sorular, onaylar, oturum açmalar ve tarayıcı devirleri",
+  "mobile.settings.notificationRules.level.nothing": "Hiçbiri",
+  "mobile.settings.notificationRules.level.custom": "Özel",
+  "mobile.settings.notificationRules.level.customHint": "Her türü seç",
+  "mobile.settings.notificationRules.defaultFooter": "Varsayılan, ana bildirim seçimlerini izler.",
+  "mobile.settings.notificationRules.defaultFromServer": "Varsayılan, bu sunucunun istisnasını izler: {summary}.",
+  "mobile.settings.notificationRules.sendTo": "Gönderilecek yer",
+  "mobile.settings.notificationRules.computer": "Bilgisayar",
+  "mobile.settings.notificationRules.phone": "Telefon",
+  "mobile.settings.notificationRules.sendToFooter.agent":
+    "Yalnızca bu ajan için. Diğer ajanlar “Cihazlar arasında” seçimini kullanır.",
+  "mobile.settings.notificationRules.sendToFooter.server":
+    "Yalnızca bu sunucu için. Diğer sunucular “Cihazlar arasında” seçimini kullanır.",
+  "mobile.settings.notificationRules.sendToFooter.channel":
+    "Yalnızca bu kanal için. Diğer kanallar “Cihazlar arasında” seçimini kullanır.",
+  "mobile.settings.notificationRules.mute.untilTomorrow": "Yarına kadar",
+  "mobile.settings.notificationRules.muteFooter.agent":
+    "Sessize alma, bu ajanın bildirimlerini bir süre tüm cihazlarında durdurur.",
+  "mobile.settings.notificationRules.muteFooter.server":
+    "Sessize alma, bu sunucunun bildirimlerini bir süre tüm cihazlarında durdurur.",
+  "mobile.settings.notificationRules.muteFooter.channel":
+    "Sessize alma, bu kanalın bildirimlerini bir süre tüm cihazlarında durdurur.",
+  "mobile.settings.notificationRules.muteExempt": "Sorular ve onaylar yine de sana ulaşır.",
+  "mobile.settings.notificationRules.footerMutedUntil": "{time} saatine kadar sessiz.",
+  "mobile.settings.notificationRules.footerMutedForever": "Sen yeniden açana kadar sessiz.",
+  "mobile.settings.notificationRules.note.agent": "Ajanın ayarlarında da bulunur.",
+  "mobile.settings.notificationRules.note.server": "Bu sunucudaki ajanlar, kendi seçimleri yoksa bu seçimi kullanır.",
+  "mobile.settings.notificationRules.remove": "İstisnayı kaldır",
+  "mobile.settings.notificationRules.removeFooter": "{name} yeniden varsayılanı kullanır.",
+  "mobile.settings.notificationRules.summary.more": "{kinds} +{more}",
+  "mobile.settings.notificationRules.summary.mutedUntil": "{time} saatine kadar sessiz",
+  "mobile.settings.notificationRules.summary.mutedForever": "Yeniden açana kadar sessiz",
+  "mobile.settings.notificationRules.summary.onlyDevice": "Yalnızca {device}",
+  "mobile.settings.notificationRules.summary.noDevices": "Cihaz yok",
+  "mobile.settings.notificationRules.editorOffline":
+    "{server} çevrimdışı. Yeniden çevrimiçi olduğunda bunu değiştirebilirsin.",
+  "mobile.settings.notificationRules.saveFailed": "Bildirim ayarları kaydedilemedi",
+  "mobile.settings.notificationRules.saveFailedBody": "Sunucu bağlantısını kontrol et ve yeniden dene.",
+  "mobile.settings.notificationRules.unsupported":
+    "Bu bildirim ayarlarını kullanmak için bu sunucudaki OpenBot’u güncelle.",
   "mobile.settings.privacy.title": "Gizlilik",
   "mobile.settings.privacy.footer":
     "Bu telefondaki özellik kullanımı ve bağlantı sonuçları her zaman OpenBot analizlerine gönderilir. Açık: hesap kimliğiniz ve e-postanızla birlikte. Kapalı: yalnızca rastgele bir kurulum kimliğiyle. Mesaj içerikleri ve dosyalar gönderilmez.",
@@ -293,9 +372,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "Fotoğrafları tam kalitede gönder",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "Bu kapalıyken uygulama her fotoğrafın daha küçük bir kopyasını gönderir, uzun kenarda en fazla 2048 piksel. Yavaş bağlantıda daha hızlı ulaşır. Orijinal fotoğrafı göndermek için açın.",
-  "mobile.settings.conversations.fullScreenCamera": "Tam ekran kamerayı kullan",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "Açık olduğunda Kamera, yakınlaştırma ve tüm lenslerle sistem kamerasını açar. Kapalı olduğunda sohbette küçük bir kamera açılır.",
   "mobile.settings.profile.nameUnsafe": "Adınızdaki satır sonlarını ve kontrol karakterlerini kaldırın.",
   "mobile.settings.profile.nameLength": "Görünen adınız için 3–20 karakter kullanın.",
   "mobile.settings.profile.saveFailed": "Değişiklikler kaydedilemedi. Tekrar deneyin.",
@@ -360,6 +436,7 @@ export const messages = {
   "mobile.settings.voice.unavailable":
     "Uygulamanın bu sürümü yanıtları sesli okuyamaz. Sesli konuşma için uygulamayı güncelle.",
   "mobile.settings.voice.removeFailed": "Kaldırılamadı. Yeniden dene.",
+  "mobile.settings.voice.models.chooseFailed": "Bu modele geçilemedi. Tekrar deneyin.",
   "mobile.settings.voice.engine.title": "Yanıt sesi",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -508,7 +585,7 @@ export const messages = {
     "Bir ajanla sesli konuşmada GPT Live Voice bu telefonun yerine dinler ve konuşur. Sunucuyu çalıştıran bilgisayarın Codex (ChatGPT) oturumunu kullanır. Sesiniz bu telefon ile OpenAI arasında gider ve OpenAI ajanın yanıtlarını seslendirir. Bunu destekleyen bir sunucu gerekir; diğer sunucular bu telefonun sesini kullanır.",
   "mobile.settings.voice.gptLive.automatic": "Otomatik",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI bir sonraki sesli konuşmanızda bu sesle konuşur. Otomatik seçeneğinde sesi OpenAI seçer.",
+    "OpenAI bir sonraki sesli konuşmanızda bu sesle konuşur. Otomatik seçeneğinde sesi OpenAI seçer. Sesli konuşma ayarında kendi sesi olan bir ajan o sesi kullanır.",
   "mobile.settings.voice.gptLive.serversTitle": "Sunucular",
   "mobile.settings.voice.gptLive.serversFooter":
     "Codex'i bir ChatGPT hesabına bağlamak için oturum açması gereken bir sunucuya dokunun. Bir sunucunun oturumunu yalnızca sahip veya yönetici görür.",
@@ -667,7 +744,8 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "Davet bağlantın yüklenemedi.",
   "mobile.settings.invite.unavailable": "Davet bağlantıları bu hesap sunucusunda kullanılamıyor.",
   "mobile.settings.voice.cues.title": "Başlangıç ve bitiş sesleri",
-  "mobile.settings.voice.cues.footer": "Sesli konuşma başladığında ve bittiğinde kısa bir ses çalar.",
+  "mobile.settings.voice.cues.footer":
+    "Sesli konuşma başladığında, bittiğinde ve her konuşma sırası size geldiğinde kısa bir ses çalar.",
   "mobile.settings.voice.profile.title": "Yalnızca benim sesim",
   "mobile.settings.voice.profile.on": "Açık",
   "mobile.settings.voice.profile.off": "Kapalı",
@@ -698,4 +776,15 @@ export const messages = {
   "mobile.settings.profile.extensionSignIn.snoozedOff": "Siz tekrar açana kadar gizli.",
   "mobile.settings.profile.extensionSignIn.turnOn": "Tekrar aç",
   "mobile.settings.profile.extensionSignIn.failed": "Oturum açma istekleri tekrar açılamadı.",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.androidTitle": "Android Auto",
+  "mobile.settings.voice.carPlay.toggle": "Arabada yalnızca benim sesim",
+  "mobile.settings.voice.carPlay.footer":
+    "{car} üzerindeki sesli konuşmalar için bu gerekir. OpenBot araba mikrofonundan yalnızca senin sesini dinler; böylece hoparlörlerden gelen ajan sesi ve arabadaki diğer kişiler mesajına girmez.",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "Sesini araba mikrofonuyla kaydedene kadar {car} üzerindeki sesli konuşmalar kapalı kalır. Araba mikrofonu sesini telefondan farklı duyar, bu yüzden OpenBot araba için ayrı bir kayıt tutar.",
+  "mobile.settings.voice.carPlay.connect":
+    "Araba mikrofonuyla kaydetmek için bu telefonu {car} ile bağla. Bunu araba park hâlindeyken yap.",
+  "mobile.settings.voice.carPlay.deleteBody":
+    "Sesini arabada yeniden kaydedene kadar {car} üzerindeki sesli konuşmalar kapalı kalır.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -194,6 +194,8 @@ export const messages = {
     "{provider} hizmetine bağlanamıyor. İnternet bağlantınızı kontrol edin. OpenBot tekrar deneyecek.",
   "error.provider.serviceUnreachableRefresh":
     "{provider} hizmetine bağlanamıyor. İnternet bağlantınızı kontrol edin, ardından sağlayıcıları yenileyin.",
+  "error.provider.serviceUnreachableTryAgain":
+    "{provider} hizmetine bağlanamıyor. İnternet bağlantınızı kontrol edin, ardından tekrar deneyin.",
   "error.provider.acpStartTimedOut":
     "{provider} {seconds} sn içinde başlatmayı tamamlamadı. Bilgisayar meşgul olabilir.",
   "error.provider.acpModelsTimedOut":
@@ -240,6 +242,8 @@ export const messages = {
     "OpenCode, bu modelin sağlayıcısında oturum açmamış. Ücretsiz etiketli bir model seçin veya sağlayıcıyı bağlayın: OpenCode ayarlarına bir OpenCode Go anahtarı yapıştırın ya da bir terminalde `opencode auth login` komutunu çalıştırın. Ardından tekrar deneyin.",
   "error.provider.opencodeProviderRefused":
     "\"{provider}\" model sağlayıcısı isteği reddetti. OpenCode'un bu sağlayıcı için bir anahtarı var, bu yüzden neden ağınız olabilir: bazı sağlayıcılar VPN'leri, proxy'leri veya bazı ülkeleri engeller. VPN'i kapatın veya farklı bir ağ kullanın, ardından tekrar deneyin. Hata devam ederse anahtar yanlış olabilir: bir terminalde `opencode auth login` komutunu çalıştırın ve anahtarı yeniden girin.",
+  "error.provider.opencodeProviderKeyRefused":
+    '"{provider}" model sağlayıcısı, OpenCode\'un onun için kayıtlı API anahtarını reddetti. Bir terminalde `opencode auth login` komutunu çalıştırın ve bu sağlayıcının doğru anahtarını girin. Ardından tekrar deneyin.',
   "error.provider.opencodeFreeModelRefused":
     "OpenCode bu ücretsiz modeli reddetti. Bazı ücretsiz modeller her ülkede kullanılamaz. Ücretsiz etiketli başka bir model seçin veya OpenCode ayarlarına bir OpenCode Go anahtarı yapıştırıp bir OpenCode Go modeli seçin.",
   "error.provider.customEndpointKeyRefused":
@@ -250,6 +254,14 @@ export const messages = {
     '"{provider}" uç noktası bir API anahtarı gerektiriyor. Anahtarı Sunucu ayarları → Sağlayıcılar bölümünde ekleyin, ardından tekrar deneyin.',
   "error.provider.customEndpointEffortRefused":
     '"{provider}" uç noktası bu modelin akıl yürütme eforunu reddetti. Sunucu ayarları → Sağlayıcılar bölümünde "{provider}" öğesini düzenleyin. Efor altında yalnızca bu modelin kabul ettiği düzeyleri bırakın veya Akıl yürütme yok seçeneğini seçin. Ardından tekrar deneyin.',
+  "error.provider.customEndpointNotFound":
+    "OpenBot, \"{provider}\" uç noktasının adresi olan {host} adresini bulamıyor. Sunucu ayarları → Sağlayıcılar bölümünde Temel URL'sini kontrol edin. Adres doğruysa OpenBot'u çalıştıran bilgisayarın ağ bağlantısını kontrol edin. Ardından tekrar deneyin.\n{detail}",
+  "error.provider.customEndpointRefused":
+    '{host} adresindeki "{provider}" uç noktası bağlantıyı kabul etmedi veya kapattı. Sunucusunun çalıştığından ve bir güvenlik duvarının ya da proxy\'nin onu engellemediğinden emin olun. Ardından tekrar deneyin.\n{detail}',
+  "error.provider.customEndpointCertificate":
+    'OpenBot\'u çalıştıran bilgisayar, {host} adresindeki "{provider}" uç noktasının güvenlik sertifikasına güvenmiyor. Sunucu ayarları → Sağlayıcılar bölümünde güvenilir sertifikası olan bir adres kullanın veya sertifikayı o bilgisayara ekleyin. Ardından tekrar deneyin.\n{detail}',
+  "error.provider.customEndpointUnreachable":
+    "OpenBot, {host} adresindeki \"{provider}\" uç noktasına bağlanamadı. Sunucu ayarları → Sağlayıcılar bölümünde Temel URL'sini ve OpenBot'u çalıştıran bilgisayarın ağ bağlantısını kontrol edin. Ardından tekrar deneyin.\n{detail}",
   "error.provider.opencodeKeyExpired":
     "OpenCode API anahtarınızın süresi doldu. OpenCode Console'da yeni bir anahtar oluşturun, OpenCode ayarlarına yapıştırın, ardından tekrar deneyin.",
   "error.provider.opencodeKeyRefused":
@@ -260,6 +272,8 @@ export const messages = {
     "OpenCode Go isteği reddetti. Yeni bir API anahtarı bunu düzeltmez. OpenCode Go planınız etkin olmayabilir veya OpenCode Go ağınızı engelliyor olabilir: bazı hizmetler VPN'leri, proxy'leri veya bazı ülkeleri engeller. Planınızın OpenCode Console'da etkin olduğundan emin olun ya da VPN'i kapatın, sonra yeniden deneyin. Başka bir model de seçebilirsiniz.",
   "error.provider.opencodeServiceFailure":
     "Yerel hizmeti başarısız olduğu için OpenCode bu turu tamamlayamadı. Tekrar deneyin. Hata devam ederse Ayarlar'dan OpenCode'a yeniden bağlanın.",
+  "error.provider.opencodeEventTooLarge":
+    "Bir ajan OpenCode için fazla büyük bir dosya açtığı için OpenCode durdu. Bu, tüm OpenCode ajanlarının çalışmasını aynı anda durdurdu. Mesajınızı yeniden gönderin. Ajanlarınıza yaklaşık 7 MB'tan büyük dosyaları açmamalarını söyleyin.",
   "error.provider.opencodeStillStarting": "OpenCode zamanında yüklenmeyi bitiremedi. OpenBot yeniden deneyecek.",
   "error.provider.opencodeRateLimited":
     "Model sağlayıcısı hız sınırı nedeniyle isteği reddetti. Birkaç dakika bekleyin veya başka bir model seçip tekrar deneyin.\n{detail}",
@@ -385,6 +399,8 @@ export const messages = {
     "Grok hizmeti yoğun veya bir hata veriyor. Birkaç dakika sonra yeniden deneyin ya da başka bir model seçin.",
   "error.provider.grokConnectionFailed":
     "Grok hizmetine bağlanamıyor. İnternet bağlantınızı kontrol edin, ardından mesajı yeniden gönderin.",
+  "error.provider.grokRefused":
+    "Grok modeli bu isteği reddetti. İsteği değiştirin veya bu ajan için başka bir model seçin, ardından yeniden deneyin.\n{detail}",
   "error.provider.antigravityRemoteWindowsSignIn":
     "Windows ana bilgisayarında Gemini, Google sayfasını ana bilgisayarın kendisinde açar. Gemini'yi ana bilgisayarda bağlayın.",
   "error.provider.cursorArchivePath": "Cursor arşivi beklenmeyen bir dosya içeriyor.",
@@ -396,6 +412,8 @@ export const messages = {
   "error.provider.cursorSignIn": "Cursor'ı kullanmak için Cursor ile oturum açın veya CURSOR_API_KEY ayarlayın.",
   "error.provider.cursorSignInUnusable":
     "Cursor, oturum bilgilerinizle sunucusuna bağlanamadı. İnternet bağlantınızı kontrol edin, ardından Cursor'da yeniden oturum açın.",
+  "error.provider.copilotAccountRefused":
+    "GitHub bu hesabın Copilot CLI kullanmasına izin vermiyor. Yeniden oturum açmak işe yaramaz. GitHub kuruluşunuzun yöneticisinden Copilot CLI ilkesini açmasını isteyin veya Copilot planınızı kontrol edin.",
   "error.provider.cursorNoModels":
     'Cursor model listesini göndermedi. Cursor’a yeniden giriş yapmak için "Bağlan"ı seçin. Bu mesaj kalırsa Cursor planınızın modelleri içerdiğini kontrol edin.',
   "error.provider.geminiNoModels":
@@ -443,6 +461,10 @@ export const messages = {
   "error.provider.usageLimitReached": "Hesap kullanım sınırına ulaştı.",
   "error.provider.claudeContextFull":
     "Bu sohbet Claude için çok uzun hale geldi. OpenBot sohbet geçmişiyle yeni bir Claude Code oturumu başlattı. Tekrar deneyin.",
+  "error.provider.codexContextFull":
+    "Bu sohbet {provider} için fazla uzun hâle geldi. OpenBot son sohbet geçmişiyle yeni bir {provider} oturumu başlattı. Mesajınızı yeniden gönderin. Bu mesaj yeniden görünürse temsilcinin ayarlarını açın ve yeni bir sohbet başlatın.",
+  "error.provider.codexContextRestarted":
+    "Bu sohbet {provider} için fazla uzun hâle geldi. OpenBot son sohbet geçmişiyle yeni bir {provider} oturumu başlattı ve mesajınızı yeniden gönderdi.",
   "error.provider.claudeApiKeyNoCredit":
     "Anthropic API anahtarında API kredisi yok. Claude planı, API anahtarıyla yapılan istekleri ödemez. Anthropic Console'da kredi ekleyin ya da Ayarlar'da Claude'da oturum açıp ajanın model menüsünde Claude hesabını seçin.",
   "error.provider.claudeAccountNoCredit":
@@ -570,6 +592,7 @@ export const messages = {
   "error.provider.customAgentNotSaved": "Bu özel ajan kayıtlı değil. Listeyi yenileyip tekrar deneyin.",
   "error.provider.customAgentWorkspaceOnly":
     "{reason}. “Yalnızca çalışma alanı” bunu engelliyor. “Tam erişim”i deneyin.",
+  "error.provider.customAgentModelsNotListed": "{agent} modellerini listelemedi. {reason}",
   "error.provider.customAgentTooMany": "En fazla {count} özel ajan kaydedebilirsiniz.",
   "error.provider.customAgentEnvValueMissing": "{name} için bir değer girin.",
   "error.provider.off": "{provider}, OpenBot'ta kapalı. Önce sağlayıcı ayarlarından açın.",

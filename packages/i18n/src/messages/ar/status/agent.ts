@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpToolApproval": "استخدام تطبيق {app}: {tool}",
   "status.agent.claudeWriteOutside": "الكتابة إلى {path}، خارج مساحة عمل الوكيل والمجلد المشترك والمجلدات المؤقتة.",
   "status.agent.contextCleared": "تم مسح السياق. تبدأ دردشة جديدة هنا.",
   "status.agent.instructionsChanged": "حدّث تعليماته",
@@ -15,6 +16,7 @@ export const messages = {
   "status.agent.modelSwitchedForNoLicense":
     "تقول Google إن حسابك لا يمكنه استخدام {previous}. تم التبديل إلى {model}. لتجربته مرة أخرى، اختره.",
   "status.agent.modelReturnedAfterError": "تمت العودة إلى {model} بعد خطأ المزوّد.",
+  "status.agent.modelReturnedWhenListed": "أصبح {model} متاحًا مرة أخرى. تمت العودة إليه.",
   "status.agent.modelSwitchedForRemovedModel": "لم يعد {previous} متاحًا. تم التبديل إلى {model}.",
   "status.agent.marketplaceSuggested": "اقترح تطبيقًا من المتجر: {app}.",
   "status.agent.settingShown": "عرض إعدادًا: {setting}.",
@@ -113,6 +115,7 @@ export const messages = {
   "status.agent.memoriesUpdating": "جارٍ تحديث ذكرياته…",
   "status.agent.skillUsing": "جارٍ استخدام المهارة {name}…",
   "status.agent.backdropSetting": "جارٍ تغيير الخلفية…",
+  "status.agent.dashboardUpdating": "جارٍ تحديث لوحة المعلومات…",
   "status.agent.skillReading": "جارٍ قراءة مهارة…",
   "status.agent.toolStepFailed": "فشلت خطوة أداة؛ جارٍ مراجعة النتيجة وتحديد ما يجب تجربته بعد ذلك…",
   "status.agent.toolResultReviewing": "جارٍ مراجعة آخر نتيجة أداة…",
@@ -166,6 +169,12 @@ export const messages = {
   "status.agent.location.placeholder": "مدينة أو عنوان أو مكان",
   "status.agent.location.submit": "مشاركة",
   "status.agent.location.shared": "تمت مشاركة الموقع",
+  "status.agent.health.field": "صحتي",
+  "status.agent.health.readPlaceholder": "افتح هذه الدردشة على iPhone للمشاركة",
+  "status.agent.health.writePlaceholder": "افتح هذه الدردشة على iPhone للحفظ",
+  "status.agent.health.submit": "إرسال",
+  "status.agent.health.shared": "تمت مشاركة البيانات الصحية",
+  "status.agent.health.saved": "تم الحفظ في «صحتي»",
   "status.agent.vaultExpiryHint": "MM/YY",
   "status.agent.vaultField.website": "موقع الويب",
   "status.agent.vaultField.username": "اسم المستخدم أو البريد الإلكتروني",
@@ -187,6 +196,7 @@ export const messages = {
   "status.agent.nextStepContinues": "توقف الوكيل قبل خطوته التالية. سيتابع ({current} من {limit}).",
   "status.agent.planContinues": "في الخطة خطوات مفتوحة. سيتابع الوكيل ({current} من {limit}).",
   "status.agent.planStopped": "توقف الوكيل وفي خطته خطوات مفتوحة. أرسل رسالة للمتابعة.",
+  "status.agent.turnStopped": "توقف الوكيل.",
   "status.agent.continuationLimitReached":
     "توقف الوكيل قبل أن ينتهي الطلب. لا يمكنه المتابعة وحده مرة أخرى. أرسل رسالة للمتابعة.",
   "status.agent.compactionContinues": "توقف الاتصال أثناء ضغط الوكيل لسياقه. يتابع الوكيل.",

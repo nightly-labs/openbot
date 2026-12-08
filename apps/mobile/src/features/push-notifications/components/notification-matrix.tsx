@@ -32,6 +32,7 @@ import { MenuView } from "@/shared/components/menu-view";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isIOS } from "@/shared/lib/platform";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { currentText, useText } from "@/shared/lib/text";
 import { NotificationLevelSegments, SELECTION_RADIUS } from "./notification-level-segments";
 import { ServerMuteRow } from "./server-notification-settings";
@@ -48,12 +49,20 @@ const EASE_CLOSE = Easing.bezier(0.32, 0.08, 0.24, 1);
 export function NotificationMatrix({
   initialServerId,
   highlightAgentId,
+  serverIds,
+  title,
 }: {
   initialServerId: string | undefined;
   highlightAgentId: string | undefined;
+  serverIds?: readonly string[];
+  title?: string;
 }) {
   const { t } = useText();
-  const { servers, activeServer } = useMobileWorkspace();
+  const workspace = useMobileWorkspace();
+  const { activeServer } = workspace;
+  const servers = serverIds
+    ? workspace.servers.filter((candidate) => serverIds.includes(candidate.id))
+    : workspace.servers;
   const accent = String(useThemeColor("accent"));
   const [chosenId, setChosenId] = useState(initialServerId);
   const server =
@@ -64,7 +73,7 @@ export function NotificationMatrix({
   const header = (
     <>
       <Typography type="body-xs" className="px-4 text-grouped-secondary">
-        {t("mobile.settings.notifications.whatYouHear")}
+        {title ?? t("mobile.settings.notifications.whatYouHear")}
       </Typography>
       {servers.length > 1 ? (
         <ScrollView
@@ -132,8 +141,8 @@ function ServerLevels({
   const liveActivities = useLiveActivitiesPreference();
   const synced = useSyncedNotificationLevels((state) => state.servers[server.id]);
   const [pending, setPending] = useState<{ row: string; level: ServerNotificationLevel | null } | null>(null);
-  const [levelError, setLevelError] = useState<string | null>(null);
-  const [muteError, setMuteError] = useState<string | null>(null);
+  const [levelFailure, setLevelFailure] = useState<SaveFailure | null>(null);
+  const [muteFailure, setMuteFailure] = useState<SaveFailure | null>(null);
   const online = showsOnline(server);
   const keepsLevels = canSetAgentNotificationLevel(server.id);
 
@@ -166,7 +175,6 @@ function ServerLevels({
     try {
       setSyncedNotificationLevels(server.id, await request());
     } catch (cause) {
-      void haptics.notification("error");
       const text = currentText();
       showFailureAlert(
         cause,
@@ -185,7 +193,6 @@ function ServerLevels({
       await updateAgent({ agentId, notifications: true }, server.id);
       void haptics.notification("success");
     } catch (cause) {
-      void haptics.notification("error");
       const text = currentText();
       showFailureAlert(
         cause,
@@ -200,9 +207,9 @@ function ServerLevels({
 
   function selectServerLevel(level: ServerNotificationLevel): void {
     if (!keepsLevels) {
-      setLevelError(null);
-      void saveServerNotificationSetting(server.id, { level }).catch(() => {
-        setLevelError(t("mobile.settings.saveFailed"));
+      setLevelFailure(null);
+      void saveServerNotificationSetting(server.id, { level }).catch((cause: unknown) => {
+        setLevelFailure({ message: t("mobile.settings.saveFailed"), cause });
         void haptics.notification("error");
       });
       return;
@@ -212,26 +219,23 @@ function ServerLevels({
   }
 
   const wholeServer = t("mobile.settings.notifications.wholeServer");
-  const levelsFooter =
-    levelError ??
-    (keepsLevels
-      ? t("mobile.settings.notifications.levelsFooter")
-      : online
-        ? t("mobile.settings.notifications.agentsUnsupported")
-        : t("mobile.settings.notifications.agentsOffline"));
+  const levelsFooter = keepsLevels
+    ? t("mobile.settings.notifications.levelsFooter")
+    : online
+      ? t("mobile.settings.notifications.agentsUnsupported")
+      : t("mobile.settings.notifications.agentsOffline");
   const muteFooter =
-    muteError ??
-    (server.state === "online" && !canSendNotifications(server.id)
+    server.state === "online" && !canSendNotifications(server.id)
       ? t("mobile.settings.notifications.serverUnsupported")
       : keepsLevels
         ? t("mobile.settings.notifications.scopeFooter")
-        : t("mobile.settings.notifications.serverFooter"));
+        : t("mobile.settings.notifications.serverFooter");
 
   return (
     <>
       <View className="gap-2">
         {header}
-        <SettingsSection footer={levelsFooter}>
+        <SettingsSection failure={levelFailure} footer={levelsFooter}>
           <View>
             <SettingsRow
               supportingText={keepsLevels ? undefined : t("mobile.settings.notifications.thisPhoneOnly")}
@@ -327,8 +331,8 @@ function ServerLevels({
           </View>
         </SettingsSection>
       </View>
-      <SettingsSection footer={muteFooter}>
-        <ServerMuteRow serverId={server.id} enabled={phoneEnabled} onError={setMuteError} />
+      <SettingsSection failure={muteFailure} footer={muteFooter}>
+        <ServerMuteRow serverId={server.id} enabled={phoneEnabled} onError={setMuteFailure} />
       </SettingsSection>
     </>
   );

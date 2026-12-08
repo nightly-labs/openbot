@@ -172,6 +172,7 @@ import type {
   InstallAgentTemplateResult,
   PublishAgentTemplateInput,
 } from "./ipc-agent-templates";
+import type { AgentVoiceChanges } from "./ipc-agent-voices";
 import type { AgentWaitsSnapshot, CancelAgentWaitInput } from "./ipc-agent-waits";
 import type {
   AgentDefaults,
@@ -194,9 +195,11 @@ import type {
   ComputerUseHighlightPlacement,
   ComputerUsePermissionApp,
   ComputerUseState,
+  EmailWindowTarget,
   ExportResult,
   ExternalDestination,
   HostDefaultProvider,
+  HostUpdateEarlyAccess,
   HostUpdateSettingsChange,
   HostUpdateStatus,
   IdleRestartTarget,
@@ -316,8 +319,8 @@ import type {
   DeleteChannelMessageInput,
   SetChannelImageInput,
 } from "./ipc-chat-channels";
-import type { ClaudeCompactWindowSetting } from "./ipc-claude-compact-window";
 import type { ClaudeUserSetupSetting } from "./ipc-claude-user-setup";
+import type { ContextCompactionSizes, ContextCompactionSizeUpdate } from "./ipc-context-compaction-sizes";
 import type {
   CancelMessageLinkInput,
   ConversationFileSearchPage,
@@ -371,6 +374,7 @@ import type {
   SaveCustomProviderInput,
   UpdateCustomProviderInput,
 } from "./ipc-custom-providers";
+import type { DashboardAction, DashboardSnapshot, DashboardWindowTarget } from "./ipc-dashboard";
 import type {
   BrowserTakeoverPage,
   DynamicIslandAction,
@@ -395,14 +399,28 @@ import type {
   EmailDraftResult,
   EmailEnhanceInput,
   EmailEnhanceResult,
+  EmailInlinePicture,
   EmailListInput,
   EmailListPage,
   EmailOverview,
+  EmailPictureData,
+  EmailPictureResult,
+  EmailPictureUpload,
+  EmailSaveResult,
   EmailSendInput,
   EmailSendResult,
   EmailSettings,
+  EmailSignatureCardInput,
+  EmailSignatureCardList,
+  EmailSignatureDefault,
+  EmailSignatureInput,
+  EmailSignatureResult,
   EmailSuggestInput,
   EmailSuggestResult,
+  EmailTemplateInput,
+  EmailTemplateLibrary,
+  EmailTemplateRef,
+  EmailTemplateResult,
   EmailThread,
   EmailThreadInput,
 } from "./ipc-email";
@@ -504,6 +522,8 @@ import type {
   AddWhatsAppOrchestratorInput,
   AnswerWhatsAppRequestInput,
   ConnectTelegramChatInput,
+  ConnectWhatsAppAgentInput,
+  ConnectWhatsAppAgentResult,
   DiscordAccess,
   DiscordRoleList,
   HostAddMessagingOrchestratorInput,
@@ -520,6 +540,7 @@ import type {
   SetMessagingEnabledInput,
   SetSlackEnabledInput,
   SetTelegramEnabledInput,
+  SetWhatsAppGroupEveryMessageInput,
   SetWhatsAppOwnNumberInput,
   SetWhatsAppSenderReadOnlyInput,
   SetWhatsAppStatusReactionsInput,
@@ -529,6 +550,8 @@ import type {
   StartWhatsAppLinkInput,
   TelegramChatInput,
   TelegramOverview,
+  WhatsAppAgentOverview,
+  WhatsAppAgentWorkspaceInput,
   WhatsAppGroupList,
   WhatsAppLinkState,
   WhatsAppOverview,
@@ -544,6 +567,12 @@ import type {
   NearWalletCreateInput,
   NearWalletStatus,
 } from "./ipc-near-wallet";
+import type {
+  NotificationRules,
+  RemoveNotificationExceptionInput,
+  SetNotificationDefaultsInput,
+  SetNotificationExceptionInput,
+} from "./ipc-notification-rules";
 import type {
   NotificationOpenedEvent,
   NotificationPreference,
@@ -693,6 +722,7 @@ import type {
   TerminalSnapshot,
   TerminalWriteInput,
 } from "./ipc-terminal";
+import type { RetryTurnInput } from "./ipc-turn-retry";
 import type { VaultImportResult, VaultSaveInput, VaultSecretRequest, VaultState, VaultTwoStepCodes } from "./ipc-vault";
 import type {
   HostVoiceModel,
@@ -772,6 +802,7 @@ import type { PluginCatalog } from "./plugin-catalog";
 import type { ReferralPageRequest, ReferralState } from "./referral";
 import type { AgentActiveQueues } from "./team-protocol/agent-active-queues-v1";
 import type { ChannelCompactAvailability } from "./team-protocol/channel-compact-availability-v1";
+import type { ProviderAccountsReload } from "./team-protocol/provider-accounts-events-v1";
 import type { WorkflowSpotInput } from "./team-protocol/workflow-presence-v1";
 
 declare const payloadType: unique symbol;
@@ -907,6 +938,8 @@ export const IPC_ENDPOINTS = {
     openChatWindow: request<ChatWindowTarget, void>()("app:open-chat-window"),
     getChatWindows: request<undefined, ChatWindowTarget[]>()("app:get-chat-windows"),
     chatWindows: event<ChatWindowTarget[]>()("app:chat-windows"),
+    openEmailWindow: request<EmailWindowTarget, void>()("app:open-email-window"),
+    openDashboardWindow: request<DashboardWindowTarget, void>()("app:open-dashboard-window"),
     quitShortcutHint: event<ClientAgentSummary[] | null>()("app:quit-shortcut-hint"),
   },
   maintenance: {
@@ -1040,7 +1073,7 @@ export const IPC_ENDPOINTS = {
     getPermissionApp: request<undefined, ComputerUsePermissionApp | null>()("computer-use:get-permission-app"),
     startPermissionAppDrag: request<undefined, void>()("computer-use:start-permission-app-drag"),
     revealPermissionApp: request<undefined, void>()("computer-use:reveal-permission-app"),
-    highlightPlacement: event<ComputerUseHighlightPlacement>()("computer-use:highlight-placement"),
+    highlightPlacement: event<readonly ComputerUseHighlightPlacement[]>()("computer-use:highlight-placement"),
   },
   macAutomation: {
     request: request<readonly MacAutomationTarget[], MacAutomationResult[]>()("mac-automation:request"),
@@ -1120,7 +1153,7 @@ export const IPC_ENDPOINTS = {
       "provider-admin:host-sign-in-status",
     ),
     cancelHostSignIn: scopedRequest<AgentProviderId, AgentStatus, "required">()("provider-admin:cancel-host-sign-in"),
-    accounts: scopedQuery<HostProviderAccounts, "required">()("provider-admin:accounts"),
+    accounts: scopedRequest<ProviderAccountsReload, HostProviderAccounts, "required">()("provider-admin:accounts"),
     accountUsage: scopedQuery<AccountUsage, "required">()("provider-admin:account-usage"),
     startAccountSignIn: scopedRequest<ConnectProviderAccountInput, void, "required">()(
       "provider-admin:start-account-sign-in",
@@ -1251,6 +1284,14 @@ export const IPC_ENDPOINTS = {
     setWhatsAppSenderReadOnly: request<SetWhatsAppSenderReadOnlyInput, void>()(
       "messaging:set-whatsapp-sender-read-only",
     ),
+    setWhatsAppGroupEveryMessage: request<SetWhatsAppGroupEveryMessageInput, void>()(
+      "messaging:set-whatsapp-group-every-message",
+    ),
+    getWhatsAppAgentOverview: request<undefined, WhatsAppAgentOverview>()("messaging:get-whatsapp-agent-overview"),
+    connectWhatsAppAgent: request<ConnectWhatsAppAgentInput, ConnectWhatsAppAgentResult>()(
+      "messaging:connect-whatsapp-agent",
+    ),
+    disconnectWhatsAppAgent: request<WhatsAppAgentWorkspaceInput, void>()("messaging:disconnect-whatsapp-agent"),
     hostOverview: scopedRequest<HostMessagingPlatformInput, MessagingOverview, "required">()("messaging:host-overview"),
     hostConnect: scopedRequest<HostMessagingConnectInput, void, "required">()("messaging:host-connect"),
     hostDisconnect: scopedRequest<HostMessagingWorkspaceInput, void, "required">()("messaging:host-disconnect"),
@@ -1308,6 +1349,18 @@ export const IPC_ENDPOINTS = {
     hostSetWhatsAppSenderReadOnly: scopedRequest<SetWhatsAppSenderReadOnlyInput, void, "required">()(
       "messaging:host-set-whatsapp-sender-read-only",
     ),
+    hostSetWhatsAppGroupEveryMessage: scopedRequest<SetWhatsAppGroupEveryMessageInput, void, "required">()(
+      "messaging:host-set-whatsapp-group-every-message",
+    ),
+    hostGetWhatsAppAgentOverview: scopedQuery<WhatsAppAgentOverview, "required">()(
+      "messaging:host-get-whatsapp-agent-overview",
+    ),
+    hostConnectWhatsAppAgent: scopedRequest<ConnectWhatsAppAgentInput, ConnectWhatsAppAgentResult, "required">()(
+      "messaging:host-connect-whatsapp-agent",
+    ),
+    hostDisconnectWhatsAppAgent: scopedRequest<WhatsAppAgentWorkspaceInput, void, "required">()(
+      "messaging:host-disconnect-whatsapp-agent",
+    ),
   },
   hostAdmin: {
     updateIdentity: scopedRequest<UpdateHostIdentityInput, ServerSummary, "required">()("host-admin:update-identity"),
@@ -1321,6 +1374,10 @@ export const IPC_ENDPOINTS = {
     cancelUpdate: scopedQuery<HostUpdateStatus, "required">()("host-admin:cancel-update"),
     setUpdateSettings: scopedRequest<HostUpdateSettingsChange, HostUpdateStatus, "required">()(
       "host-admin:set-update-settings",
+    ),
+    getUpdateEarlyAccess: scopedQuery<HostUpdateEarlyAccess, "required">()("host-admin:get-update-early-access"),
+    setUpdateEarlyAccess: scopedRequest<boolean, HostUpdateEarlyAccess, "required">()(
+      "host-admin:set-update-early-access",
     ),
     getTimezone: scopedQuery<HostTimezoneSettings, "required">()("host-admin:get-timezone"),
     setTimezone: scopedRequest<string | null, HostTimezoneSettings, "required">()("host-admin:set-timezone"),
@@ -1373,11 +1430,11 @@ export const IPC_ENDPOINTS = {
     setClaudeUserSetup: scopedRequest<boolean, ClaudeUserSetupSetting, "required">()(
       "host-admin:set-claude-user-setup",
     ),
-    getClaudeCompactWindow: scopedQuery<ClaudeCompactWindowSetting, "required">()(
-      "host-admin:get-claude-compact-window",
+    getContextCompactionSizes: scopedQuery<ContextCompactionSizes, "required">()(
+      "host-admin:get-context-compaction-sizes",
     ),
-    setClaudeCompactWindow: scopedRequest<number | null, ClaudeCompactWindowSetting, "required">()(
-      "host-admin:set-claude-compact-window",
+    setContextCompactionSize: scopedRequest<ContextCompactionSizeUpdate, ContextCompactionSizes, "required">()(
+      "host-admin:set-context-compaction-size",
     ),
     getProviderEnvironment: scopedRequest<ProviderEnvironmentProvider, ProviderEnvironment, "required">()(
       "host-admin:get-provider-environment",
@@ -1590,7 +1647,7 @@ export const IPC_ENDPOINTS = {
     getMobileConnectLink: request<undefined, MobileConnectLink | null>()("auth:get-mobile-connect-link"),
     createMobileConnectLink: request<undefined, MobileConnectLink>()("auth:create-mobile-connect-link"),
     revokeMobileConnectLink: request<undefined, void>()("auth:revoke-mobile-connect-link"),
-    listMobileConnectedDevices: request<undefined, MobileConnectedDevice[]>()("auth:list-mobile-connected-devices"),
+    listMobileConnectedDevices: request<string, MobileConnectedDevice[]>()("auth:list-mobile-connected-devices"),
     listAccountSessions: request<undefined, AccountSession[]>()("auth:list-account-sessions"),
     revokeAccountSession: request<string, void>()("auth:revoke-account-session"),
     revokeMobileConnectedDevice: request<string, void>()("auth:revoke-mobile-connected-device"),
@@ -1681,6 +1738,16 @@ export const IPC_ENDPOINTS = {
     setAgentNotificationLevel: scopedRequest<SetAgentNotificationLevelInput, AgentNotificationLevelsSnapshot>()(
       "agent:notification-levels:set",
     ),
+    getNotificationRules: scopedQuery<NotificationRules>()("agent:notification-rules:get"),
+    setNotificationDefaults: scopedRequest<SetNotificationDefaultsInput, NotificationRules>()(
+      "agent:notification-rules:set-defaults",
+    ),
+    setNotificationException: scopedRequest<SetNotificationExceptionInput, NotificationRules>()(
+      "agent:notification-rules:set-exception",
+    ),
+    removeNotificationException: scopedRequest<RemoveNotificationExceptionInput, NotificationRules>()(
+      "agent:notification-rules:remove-exception",
+    ),
     generateProfile: scopedRequest<GenerateAgentProfileInput, AgentProfileDraft>()("agent:generate-profile"),
     saveProfile: scopedRequest<SaveAgentProfileInput, SaveAgentProfileResult>()("agent:save-profile"),
     askSideQuestion: scopedRequest<AskSideQuestionInput, string>()("agent:ask-side-question"),
@@ -1691,6 +1758,7 @@ export const IPC_ENDPOINTS = {
     duplicateAgent: scopedRequest<string, DuplicateAgentResult>()("agent:duplicate"),
     updateAgent: scopedRequest<UpdateAgentInput, ClientAgentSummary>()("agent:update"),
     setAvatar: scopedRequest<SetAgentAvatarInput, ClientAgentSummary>()("agent:set-avatar"),
+    setAgentVoices: scopedRequest<AgentVoiceChanges, void>()("agent:set-voices"),
     deleteAgent: scopedRequest<string, void>()("agent:delete"),
     readConversation: scopedRequest<string, ConversationWithReadState>()("agent:read-conversation"),
     readConversationPage: scopedRequest<ReadConversationPageInput, ConversationPage>()("agent:read-conversation-page"),
@@ -1746,6 +1814,7 @@ export const IPC_ENDPOINTS = {
     updateQueuedMessage: scopedRequest<UpdateQueuedMessageInput, void>()("agent:update-queued-message"),
     reorderQueue: scopedRequest<ReorderQueueInput, void>()("agent:reorder-queue"),
     interrupt: scopedRequest<InterruptTurnInput, void>()("agent:interrupt"),
+    retryTurn: scopedRequest<RetryTurnInput, void>()("agent:retry-turn"),
     clearContext: scopedRequest<string, void>()("agent:clear-context"),
     deleteHistory: scopedRequest<string, void>()("agent:delete-history"),
     compactContext: scopedRequest<string, void>()("agent:compact-context"),
@@ -1881,9 +1950,20 @@ export const IPC_ENDPOINTS = {
     apply: scopedRequest<EmailChange, EmailApplyResult>()("email:apply"),
     send: scopedRequest<EmailSendInput, EmailSendResult>()("email:send"),
     saveAttachment: scopedRequest<EmailAttachmentInput, boolean>()("email:save-attachment"),
+    inlinePicture: scopedRequest<EmailAttachmentInput, EmailInlinePicture>()("email:inline-picture"),
     saveDraft: scopedRequest<EmailDraftInput, EmailDraftResult>()("email:save-draft"),
     deleteDraft: scopedRequest<EmailDraftRef, EmailSendResult>()("email:delete-draft"),
     enhance: scopedRequest<EmailEnhanceInput, EmailEnhanceResult>()("email:enhance"),
+    templates: scopedQuery<EmailTemplateLibrary>()("email:templates"),
+    saveTemplate: scopedRequest<EmailTemplateInput, EmailTemplateResult>()("email:save-template"),
+    removeTemplate: scopedRequest<EmailTemplateRef, EmailSaveResult>()("email:remove-template"),
+    saveSignature: scopedRequest<EmailSignatureInput, EmailSignatureResult>()("email:save-signature"),
+    removeSignature: scopedRequest<EmailTemplateRef, EmailSaveResult>()("email:remove-signature"),
+    setDefaultSignature: scopedRequest<EmailSignatureDefault, EmailSaveResult>()("email:set-default-signature"),
+    signatureCards: scopedQuery<EmailSignatureCardList>()("email:signature-cards"),
+    saveSignatureCard: scopedRequest<EmailSignatureCardInput, EmailSignatureResult>()("email:save-signature-card"),
+    addPicture: scopedRequest<EmailPictureUpload, EmailPictureResult>()("email:add-picture"),
+    picture: scopedRequest<EmailTemplateRef, EmailPictureData>()("email:picture"),
     suggest: scopedRequest<EmailSuggestInput, EmailSuggestResult>()("email:suggest"),
   },
   routineResults: {
@@ -2142,6 +2222,8 @@ export const IPC_ENDPOINTS = {
     changeLibraryFolders: scopedRequest<LibraryFolderAction, LibraryFoldersSnapshot, "required">()(
       "storage:change-library-folders",
     ),
+    getDashboard: scopedQuery<DashboardSnapshot | null, "required">()("storage:get-dashboard"),
+    changeDashboard: scopedRequest<DashboardAction, DashboardSnapshot, "required">()("storage:change-dashboard"),
     getRemovableRuntimes: request<undefined, RemovableRuntimes>()("storage:get-removable-runtimes"),
     removeRemovableRuntimes: request<undefined, RemovableRuntimes>()("storage:remove-removable-runtimes"),
   },
@@ -2210,6 +2292,7 @@ export const IPC_ENDPOINTS = {
     listRoutineRuns: scopedRequest<ListEventRoutineRunsInput, EventRoutineRun[], "required">()(
       "events:list-routine-runs",
     ),
+    connectAgain: request<undefined, void>()("events:connect-again"),
   },
 
   remoteDesktop: {

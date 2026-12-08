@@ -353,6 +353,17 @@ export function isNoAnswerNotice(message: ConversationMessage): boolean {
   );
 }
 
+export const TURN_FAILURE_NOTICE_ITEM_TYPE = "turn-failure-notice";
+
+export function isTurnFailureNotice(message: ConversationMessage): boolean {
+  return (
+    message.author === "system" &&
+    message.source === "system" &&
+    message.status === "completed" &&
+    message.itemType === TURN_FAILURE_NOTICE_ITEM_TYPE
+  );
+}
+
 export const SIGN_IN_FAILURE_ITEM_TYPE_PREFIX = "sign-in-failure:";
 
 export function signInFailureProvider(message: ConversationMessage): AgentProviderId | null {

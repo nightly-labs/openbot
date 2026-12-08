@@ -7,6 +7,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import {
   SettingsContent,
@@ -54,13 +55,13 @@ export function ShortcutAgentPickerScreen() {
     if (!apiUrl || !userId || !ready || saving) return;
     if (next?.serverId !== target?.serverId || next?.agentId !== target?.agentId) {
       void haptics.selection();
-      void saveShortcutAgent(apiUrl, userId, next).catch(() => {
-        void haptics.notification("error");
+      void saveShortcutAgent(apiUrl, userId, next).catch((error: unknown) => {
+        showFailureAlert(error, "settings", t("mobile.settings.saveFailed"));
       });
     }
     if (router.canGoBack()) router.back();
   };
-  const mark = <Check size={18} color={ink} strokeWidth={2.2} />;
+  const mark = <Check size={18} color={ink} />;
   const placeholder = t("mobile.settings.shortcuts.search");
 
   return (
@@ -98,7 +99,7 @@ export function ShortcutAgentPickerScreen() {
                 className="items-center justify-center rounded-full bg-grouped-border"
                 style={{ width: ROW_PICTURE, height: ROW_PICTURE }}
               >
-                <AudioWaveform size={16} color={muted} strokeWidth={1.8} />
+                <AudioWaveform size={16} color={muted} />
               </View>
             }
             trailing={target === null ? mark : null}

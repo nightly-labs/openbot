@@ -84,6 +84,7 @@ export const messages = {
   "browser.preview.image": "{title} 的预览",
   "browser.preview.openLabel": "打开",
   "browser.preview.close": "关闭 {title}",
+  "browser.fullView.pageShownElsewhere": "浏览器现在显示的是另一个页面。选择此页面即可在这里显示。",
   "browser.secret.label": "安全认证",
   "browser.secret.title.password": "输入你的密码",
   "browser.secret.title.authenticator": "输入验证器验证码",

@@ -6,6 +6,12 @@ export interface MobileBrowserTab {
   url: string;
   ownerAgentId: string | null;
   ownerThreadId: string | null;
+  popupFailure?: MobileBrowserPopupFailure;
+}
+
+interface MobileBrowserPopupFailure {
+  id: string;
+  message: string;
 }
 
 export interface MobileBrowserTabs {
@@ -21,14 +27,22 @@ export function mobileHttpSignIns(
   return Object.fromEntries(prompts.map(({ tabId, origin, refused }) => [tabId, { origin, refused }]));
 }
 
+function mobileBrowserPopupFailure(value: unknown): MobileBrowserPopupFailure | undefined {
+  if (!isDynamicRecord(value) || !isString(value.id) || !isString(value.message)) return undefined;
+  if (!value.id || !value.message.trim()) return undefined;
+  return { id: value.id, message: value.message };
+}
+
 function mobileBrowserTab(value: unknown): MobileBrowserTab | null {
   if (!isDynamicRecord(value) || !isString(value.id) || !isString(value.title) || !isString(value.url)) return null;
+  const popupFailure = mobileBrowserPopupFailure(value.popupFailure);
   return {
     id: value.id,
     title: value.title,
     url: value.url,
     ownerAgentId: isString(value.ownerAgentId) ? value.ownerAgentId : null,
     ownerThreadId: isString(value.ownerThreadId) ? value.ownerThreadId : null,
+    ...(popupFailure ? { popupFailure } : {}),
   };
 }
 

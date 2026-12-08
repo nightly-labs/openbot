@@ -22,6 +22,7 @@ interface QueuePanelProps {
   onSteer?: ((deliveryId: string) => void) | undefined;
   sendsNow?: boolean | undefined;
   routineRuns?: boolean | undefined;
+  agentRequestRuns?: boolean | undefined;
   onRunAsTask?: ((deliveryId: string) => void) | undefined;
   onCancel: (deliveryId: string) => void;
   onEdit: (delivery: QueueDelivery) => void;
@@ -37,7 +38,13 @@ interface DragSlot {
 export function QueuePanel(props: QueuePanelProps) {
   const { t } = useText();
   const steerFailedReason = () =>
-    t(props.routineRuns ? "queue.item.steerFallback.routineRun" : "queue.item.steerFallback.steerFailed");
+    t(
+      props.routineRuns
+        ? "queue.item.steerFallback.routineRun"
+        : props.agentRequestRuns
+          ? "queue.item.steerFallback.agentRequest"
+          : "queue.item.steerFallback.steerFailed",
+    );
   const [deleteHeldId, setDeleteHeldId] = createSignal<string | null>(null);
   const [draggedId, setDraggedId] = createSignal<string | null>(null);
   const [dragOverId, setDragOverId] = createSignal<string | null>(null);
@@ -511,27 +518,23 @@ export function QueuePanel(props: QueuePanelProps) {
                         </span>
                       </Show>
                       <Show when={props.onSteer}>
-                        {(steer) => (
-                          <LabelTooltip
-                            content={t(
+                        {(steer) => {
+                          const steerWaitsForRoutine = () =>
+                            !props.sendsNow && Boolean(props.routineRuns) && !props.canSteer;
+                          const steerTooltip = () =>
+                            t(
                               props.sendsNow
                                 ? "queue.item.sendNowTooltip"
-                                : props.routineRuns && !props.canSteer
+                                : steerWaitsForRoutine()
                                   ? "queue.item.steerFallback.routineRun"
                                   : "queue.item.steerTooltip",
-                            )}
-                          >
-                            <LabelTooltipTrigger
-                              as={Button}
-                              variant="ghost"
-                              type="button"
-                              class="agent-queue-steer"
-                              disabled={!props.canSteer || !actionable || headEdited()}
-                              aria-label={t(props.sendsNow ? "queue.item.sendNowLabel" : "queue.item.steerLabel", {
-                                position: delivery.position ?? "",
-                              })}
-                              onClick={() => steer()(delivery.id)}
-                            >
+                            );
+                          const steerLabel = () =>
+                            t(props.sendsNow ? "queue.item.sendNowLabel" : "queue.item.steerLabel", {
+                              position: delivery.position ?? "",
+                            });
+                          const steerContent = () => (
+                            <>
                               <SteerIcon />
                               <span>
                                 {props.sendsNow
@@ -540,9 +543,47 @@ export function QueuePanel(props: QueuePanelProps) {
                                     ? t("queue.item.steering")
                                     : t("queue.item.steer")}
                               </span>
-                            </LabelTooltipTrigger>
-                          </LabelTooltip>
-                        )}
+                            </>
+                          );
+                          return (
+                            <LabelTooltip content={steerTooltip()}>
+                              <Show
+                                when={steerWaitsForRoutine()}
+                                fallback={
+                                  <LabelTooltipTrigger
+                                    as={Button}
+                                    variant="ghost"
+                                    type="button"
+                                    class="agent-queue-steer"
+                                    disabled={!props.canSteer || !actionable || headEdited()}
+                                    aria-label={steerLabel()}
+                                    onClick={() => steer()(delivery.id)}
+                                  >
+                                    {steerContent()}
+                                  </LabelTooltipTrigger>
+                                }
+                              >
+                                <LabelTooltipTrigger
+                                  as="span"
+                                  role="group"
+                                  tabindex={0}
+                                  class="agent-queue-steer-reason"
+                                  aria-label={steerTooltip()}
+                                >
+                                  <Button
+                                    variant="ghost"
+                                    type="button"
+                                    class="agent-queue-steer"
+                                    disabled
+                                    aria-label={steerLabel()}
+                                  >
+                                    {steerContent()}
+                                  </Button>
+                                </LabelTooltipTrigger>
+                              </Show>
+                            </LabelTooltip>
+                          );
+                        }}
                       </Show>
                       <Show when={props.onRunAsTask}>
                         {(runAsTask) => (

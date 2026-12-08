@@ -3,6 +3,7 @@ import { constants } from "node:fs";
 import { access, realpath, rm } from "node:fs/promises";
 import { delimiter, isAbsolute, join } from "node:path";
 import type { BitwardenConnectorStatus, BitwardenHostConnectInput } from "@openbot/contracts/ipc";
+import { parseTwoStepKey, twoStepCode } from "@openbot/contracts/two-step-code";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue, toLogValue } from "@openbot/logging";
 import { Effect, Exit, Schema, Scope, Semaphore } from "effect";
@@ -44,7 +45,7 @@ const itemSchema = Schema.Struct({
           Schema.NullOr(
             Schema.Array(
               Schema.Struct({
-                uri: Schema.NullOr(Schema.String),
+                uri: Schema.optionalKey(Schema.NullOr(Schema.String)),
                 match: Schema.optionalKey(Schema.NullOr(Schema.Number)),
               }),
             ),
@@ -57,6 +58,7 @@ const itemSchema = Schema.Struct({
 type Item = typeof itemSchema.Type;
 interface Session {
   executable: string;
+  host: boolean;
   env: Record<string, string>;
   folderId: string;
   abort: AbortController;
@@ -95,6 +97,9 @@ function cliMissing(): PasswordVaultError {
 }
 
 export class BitwardenKeyIdBackfillError extends Error {}
+class BitwardenCliOutdatedError extends Error {}
+
+const OUTDATED_CLI_REPLIES = ["invalid_client_version", "Please update your app to continue using Bitwarden"];
 
 const CLI_TIMEOUT_MS = 30_000;
 
@@ -113,6 +118,7 @@ export const runBitwardenCli: BitwardenCliRunner = (executable, args, extra, sig
     "TMPDIR",
     "PATH",
     "BITWARDENCLI_APPDATA_DIR",
+    "NODE_EXTRA_CA_CERTS",
   ]) {
     if (process.env[name]) env[name] = process.env[name];
   }
@@ -136,6 +142,8 @@ export const runBitwardenCli: BitwardenCliRunner = (executable, args, extra, sig
         if (!error) resolve(stdout);
         else if (stderr.includes("KeyIdBackfillError"))
           reject(new BitwardenKeyIdBackfillError(sourceText("error.connector.bitwardenFailed")));
+        else if (OUTDATED_CLI_REPLIES.some((reply) => stderr.includes(reply)))
+          reject(new BitwardenCliOutdatedError(sourceText("error.connector.bitwardenCliOutdated")));
         else reject(new Error(sourceText("error.connector.bitwardenFailed")));
       },
     );
@@ -151,13 +159,13 @@ async function firstCli(
   names: string[],
   directories: string[],
   resolve: (path: string) => Promise<string> = realpath,
-): Promise<string | null> {
+): Promise<{ path: string; directory: string } | null> {
   for (const directory of new Set(directories.filter(isAbsolute))) {
     for (const name of names) {
       try {
         const path = await resolve(join(directory, name));
         await access(path, constants.X_OK);
-        return path;
+        return { path, directory };
       } catch {}
     }
   }
@@ -176,15 +184,19 @@ const findCli: BitwardenCliFinder = Effect.fn("BitwardenConnector.findCli")(func
   const names = process.platform === "win32" ? ["bw.exe", "bw.cmd"] : ["bw"];
   const directories = [...(process.env.PATH ?? "").split(delimiter), "/opt/homebrew/bin", "/usr/local/bin"];
   const found = yield* Effect.promise(() => firstCli(names, directories));
-  if (found) return { executable: found };
+  if (found && process.platform === "win32") return { executable: found.path };
+  if (found) {
+    const launchFolders = new Set([found.directory, ...(process.env.PATH ?? "").split(delimiter)].filter(isAbsolute));
+    return { executable: found.path, launchPath: [...launchFolders].join(delimiter) };
+  }
   if (process.platform === "win32") {
     const folders = [...(yield* windowsRegistryPathFolders()), ...wingetLinkFolders()];
     const registered = yield* Effect.promise(() => firstCli(names, folders));
-    if (registered) return { executable: registered };
+    if (registered) return { executable: registered.path };
   } else if (searchLoginShell) {
     const folders = (yield* loginSearchPath()).filter(isAbsolute);
     const fromLoginShell = yield* Effect.promise(() => firstCli(names, folders, async (path) => path));
-    if (fromLoginShell) return { executable: fromLoginShell, launchPath: folders.join(delimiter) };
+    if (fromLoginShell) return { executable: fromLoginShell.path, launchPath: folders.join(delimiter) };
   }
   return yield* cliMissing();
 });
@@ -220,6 +232,7 @@ export class BitwardenConnectorService implements PasswordVault {
   readonly #run: BitwardenCliRunner;
   readonly #find: BitwardenCliFinder;
   readonly #host: BitwardenHostOptions | null;
+  readonly #certificateEnvironment: Record<string, string>;
   readonly #running = new Set<Promise<string>>();
   readonly #queue = Semaphore.makeUnsafe(1);
   readonly #unlocking = Semaphore.makeUnsafe(1);
@@ -233,11 +246,24 @@ export class BitwardenConnectorService implements PasswordVault {
   #attempt = 0;
 
   constructor(
-    options: { runCli?: BitwardenCliRunner; findCli?: BitwardenCliFinder; host?: BitwardenHostOptions } = {},
+    options: {
+      runCli?: BitwardenCliRunner;
+      findCli?: BitwardenCliFinder;
+      host?: BitwardenHostOptions;
+      systemCertificatesFile?: string;
+    } = {},
   ) {
     this.#run = options.runCli ?? runBitwardenCli;
     this.#find = options.findCli ?? findCli;
     this.#host = options.host ?? null;
+    this.#certificateEnvironment =
+      options.systemCertificatesFile && !process.env.NODE_EXTRA_CA_CERTS
+        ? { NODE_EXTRA_CA_CERTS: options.systemCertificatesFile }
+        : {};
+  }
+
+  #cliEnvironment(cli: BitwardenCli): Record<string, string> {
+    return { ...cliPathEnvironment(cli), ...this.#certificateEnvironment };
   }
 
   readonly load = Effect.fn("BitwardenConnector.load")(function* (this: BitwardenConnectorService) {
@@ -270,7 +296,8 @@ export class BitwardenConnectorService implements PasswordVault {
     const cli = yield* this.#find({ searchLoginShell: true });
     const session: Session = {
       executable: cli.executable,
-      env: { ...cliPathEnvironment(cli), BW_SESSION: key },
+      host: false,
+      env: { ...this.#cliEnvironment(cli), BW_SESSION: key },
       folderId: "",
       abort: new AbortController(),
     };
@@ -405,7 +432,14 @@ export class BitwardenConnectorService implements PasswordVault {
         });
         if (item.id !== id || !matches(item, session.folderId, origin)) return null;
         if (kind === "password") return item.login?.password ?? null;
-        return item.login?.totp ? (yield* this.#call(session, ["get", "totp", id])).trim() : null;
+        const savedKey = item.login?.totp;
+        if (!savedKey) return null;
+        const key = parseTwoStepKey(savedKey);
+        if (key) return yield* Effect.tryPromise({ try: () => twoStepCode(key, Date.now()), catch: failure });
+        return yield* this.#call(session, ["get", "totp", id]).pipe(
+          Effect.map((code) => code.trim()),
+          Effect.catch(() => Effect.succeed(null)),
+        );
       }),
     );
     if (!value) return null;
@@ -452,15 +486,18 @@ export class BitwardenConnectorService implements PasswordVault {
     const host = this.#host;
     if (!host) return yield* failure();
     const attempt = this.#attempt;
-    const executable = yield* this.#find({ searchLoginShell: false }).pipe(
-      Effect.map((cli) => cli.executable),
-      Effect.catch(() => (host.installCli ? host.installCli(signal) : Effect.fail(failure()))),
+    const cli: BitwardenCli = yield* this.#find({ searchLoginShell: false }).pipe(
+      Effect.catch(() =>
+        host.installCli
+          ? host.installCli(signal).pipe(Effect.map((executable) => ({ executable })))
+          : Effect.fail(failure()),
+      ),
     );
     if (attempt !== this.#attempt || signal.aborted) return yield* failure();
     const abort = new AbortController();
     signal.addEventListener("abort", () => abort.abort(), { once: true });
-    const env = { BITWARDENCLI_APPDATA_DIR: host.dataDirectory };
-    const session: Session = { executable, env, folderId: "", abort };
+    const env = { ...this.#cliEnvironment(cli), BITWARDENCLI_APPDATA_DIR: host.dataDirectory };
+    const session: Session = { executable: cli.executable, host: true, env, folderId: "", abort };
     this.#session = session;
     return yield* Effect.gen({ self: this }, function* () {
       const output = yield* this.#call(session, ["status"]);
@@ -474,7 +511,13 @@ export class BitwardenConnectorService implements PasswordVault {
         yield* this.#call(session, ["login", "--apikey"], {
           BW_CLIENTID: record.clientId,
           BW_CLIENTSECRET: record.clientSecret,
-        }).pipe(Effect.mapError(() => stepFailure("error.connector.bitwardenHostSignInFailed")));
+        }).pipe(
+          Effect.mapError((error) =>
+            error.cause instanceof BitwardenCliOutdatedError
+              ? error
+              : stepFailure("error.connector.bitwardenHostSignInFailed"),
+          ),
+        );
       }
       const unlock = this.#call(session, ["unlock", "--passwordenv", "BW_PASSWORD", "--raw"], {
         BW_PASSWORD: record.masterPassword,
@@ -577,7 +620,9 @@ export class BitwardenConnectorService implements PasswordVault {
           return pending.finally(() => this.#running.delete(pending));
         },
         catch: (error) =>
-          error instanceof BitwardenKeyIdBackfillError ? new PasswordVaultError({ cause: error }) : failure(),
+          error instanceof BitwardenKeyIdBackfillError || (session.host && error instanceof BitwardenCliOutdatedError)
+            ? new PasswordVaultError({ cause: error })
+            : failure(),
       });
       if (this.#session !== session) return yield* failure();
       this.#touch();
@@ -611,6 +656,7 @@ function hostError(cause: unknown): string {
   const named = [
     sourceText("error.connector.bitwardenCliInstallFailed"),
     sourceText("error.connector.bitwardenCliCannotStart"),
+    sourceText("error.connector.bitwardenCliOutdated"),
     sourceText("error.connector.bitwardenHostSignInFailed"),
     sourceText("error.connector.bitwardenHostUnlockFailed"),
     sourceText("error.connector.bitwardenFolderMissing"),

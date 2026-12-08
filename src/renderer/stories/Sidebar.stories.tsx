@@ -704,6 +704,24 @@ export const FoldersClosed: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
+export const FoldersUnreadGroup: Story = {
+  args: {
+    agents: folderAgents,
+    layout: folderLayout,
+    pinnedItems: [],
+    foldersSupported: true,
+    chatOrder: "unread-group",
+    agentStates: {
+      ...agentStates,
+      "stress-agent-2": { kind: "unread", count: 2 },
+      "stress-agent-4": { kind: "unread", count: 1 },
+      "stress-agent-6": { kind: "unread", count: 5 },
+      "stress-agent-7": { kind: "unread", count: 1 },
+    },
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
 export const FolderTabs: Story = {
   args: {
     agents: folderAgents,

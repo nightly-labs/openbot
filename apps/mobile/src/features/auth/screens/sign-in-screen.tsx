@@ -28,6 +28,7 @@ import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { type MobileSession, redeemMobileConnectUrl } from "@/features/auth/api/mobile-auth";
 import type { EmailCodeInputHandle } from "@/features/auth/components/email-code-input";
 import { QrScanner, type ScannerMode, type ScanStatus } from "@/features/auth/components/qr-scanner";
+import { SessionEndedSheet } from "@/features/auth/components/session-ended-sheet";
 import {
   PANE_ENTER_DELAY_MS,
   PANE_SIDE_ENTER_DELAY_MS,
@@ -77,7 +78,7 @@ function SignInNoticeBanner({ notice }: { notice: SignInNotice }) {
   return (
     <View className="flex-row items-start gap-3 rounded-grouped bg-grouped py-3 pr-2 pl-3">
       <View className="size-9 items-center justify-center rounded-full bg-background">
-        <Icon size={18} color={foreground} strokeWidth={1.75} />
+        <Icon size={18} color={foreground} />
       </View>
       <View accessible accessibilityRole="summary" className="min-w-0 flex-1 gap-0.5 py-0.5">
         <Typography.Paragraph className="font-medium">{notice.title}</Typography.Paragraph>
@@ -93,7 +94,7 @@ function SignInNoticeBanner({ notice }: { notice: SignInNotice }) {
         className="size-8 items-center justify-center rounded-full"
         style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
       >
-        <X size={18} color={muted} strokeWidth={1.75} />
+        <X size={18} color={muted} />
       </Pressable>
     </View>
   );
@@ -425,7 +426,6 @@ export function SignInScreen({ notice }: { notice?: SignInNotice }) {
         <View style={StyleSheet.absoluteFill} pointerEvents={scan ? "box-none" : "none"}>
           <QrScanner
             immersive
-            contentInsetTop={compactBottom + 16}
             scanEnabled={scan?.mode === "camera" && !finished}
             onModeChange={onModeChange}
             onStatusChange={onStatusChange}
@@ -454,6 +454,7 @@ export function SignInScreen({ notice }: { notice?: SignInNotice }) {
           />
         </View>
       ) : null}
+      {isFocused ? <SessionEndedSheet /> : null}
     </View>
   );
 }

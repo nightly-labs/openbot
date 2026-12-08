@@ -20,6 +20,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ExecutorService
+import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
@@ -29,6 +30,7 @@ import kotlin.math.sqrt
 internal const val CAPTURE_SAMPLE_RATE = 16_000
 /** One frame of the level meter and of the audio sent to JavaScript: 100 ms. */
 internal const val FRAME_SAMPLES = 1_600
+private const val CAR_READ_BYTES = 512
 /** The loudness that counts as speech, as on desktop. */
 private const val SPEECH_LOUDNESS = 0.3
 /** Speech for this long starts a segment; silence for this long after it ends the segment. */
@@ -40,6 +42,8 @@ private const val MAXIMUM_SEGMENT_SAMPLES = 25 * CAPTURE_SAMPLE_RATE
 private const val LEADING_SILENCE_SAMPLES = 4_800
 /** How often the words of the current segment are recognized again while the user speaks. */
 private const val INTERIM_FRAMES = 10
+private const val RECOGNITION_PEAK = 0.7f
+private const val MAXIMUM_RECOGNITION_GAIN = 10f
 
 /** The speech models of the phone in sherpa-onnx. */
 internal enum class RecognizerModel { PARAKEET, QWEN3_ASR, WHISPER, ZIPFORMER, SENSE_VOICE }
@@ -224,6 +228,7 @@ internal class SpeechCapture(
   private var headphones = false
 
   private var record: AudioRecord? = null
+  private var external: ExternalMicrophone? = null
   private var reader: Thread? = null
   private var meter = LoudnessMeter()
   private val segment = SampleBuffer()
@@ -232,8 +237,8 @@ internal class SpeechCapture(
   private var spoke = false
   private var framesSinceInterim = 0
   private var interimRunning = false
-  /** Each start, finish and cancel makes the work of the session before it stale. */
   @Volatile private var session = 0
+  @Volatile private var reading = 0
   var mode: String? = null
     private set
 
@@ -283,6 +288,11 @@ internal class SpeechCapture(
     } else {
       MediaRecorder.AudioSource.VOICE_RECOGNITION
     }
+    val car = CarMicrophone.open()
+    if (car != null) {
+      startCar(car, interrupted, replying)
+      return
+    }
     val minimum = AudioRecord.getMinBufferSize(CAPTURE_SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT)
     val created = AudioRecord(
       source,
@@ -305,24 +315,70 @@ internal class SpeechCapture(
     created.startRecording()
     record = created
     if (conversation && mode != "monitor" && interrupted.isNotEmpty()) replay(interrupted)
-    val own = session
+    val own = reading
     reader = Thread({
       val frame = FloatArray(FRAME_SAMPLES)
       var filled = 0
-      while (own == session) {
+      while (own == reading) {
         val count = created.read(frame, filled, FRAME_SAMPLES - filled, AudioRecord.READ_BLOCKING)
         if (count < 0) {
-          executor.execute { if (own == session) fail("interrupted") }
+          executor.execute { if (own == reading) fail("interrupted") }
           break
         }
         filled += count
         if (filled == FRAME_SAMPLES) {
           val copy = frame.copyOf()
           filled = 0
-          executor.execute { if (own == session) handle(copy) }
+          executor.execute { if (own == reading) handle(copy) }
         }
       }
     }, "openbot-speech-capture").apply { start() }
+  }
+
+  private fun startCar(car: ExternalMicrophone, interrupted: List<FloatArray>, replying: Boolean) {
+    try {
+      car.start()
+    } catch (error: Throwable) {
+      this.mode = null
+      throw IllegalStateException("The car microphone could not start.")
+    }
+    headphones = replying
+    detector?.reset()
+    gate.reset()
+    speaker?.reset()
+    watch = InterruptionWatch()
+    external = car
+    if (conversation && mode != "monitor" && interrupted.isNotEmpty()) replay(interrupted)
+    val own = reading
+    reader = Thread({
+      val bytes = ByteArray(CAR_READ_BYTES)
+      val frame = FloatArray(FRAME_SAMPLES)
+      var filled = 0
+      var odd: Int? = null
+      while (own == reading) {
+        val count = car.read(bytes, 0, bytes.size)
+        if (count < 0) {
+          executor.execute { if (own == reading) fail("interrupted") }
+          break
+        }
+        for (index in 0 until count) {
+          val value = bytes[index].toInt() and 0xff
+          val low = odd
+          if (low == null) {
+            odd = value
+            continue
+          }
+          odd = null
+          frame[filled] = ((value shl 8) or low).toShort() / 32_768f
+          filled += 1
+          if (filled == FRAME_SAMPLES) {
+            val copy = frame.copyOf()
+            filled = 0
+            executor.execute { if (own == reading) handle(copy) }
+          }
+        }
+      }
+    }, "openbot-speech-car-capture").apply { start() }
   }
 
   private fun attachEffects(sessionId: Int) {
@@ -410,10 +466,18 @@ internal class SpeechCapture(
   }
 
   private fun stopRecord() {
-    // The reader sees the new session, or a read error from the stopped record, and ends.
+    val car = external
+    if (car != null) {
+      external = null
+      reading += 1
+      car.stop()
+      reader?.join(500)
+      reader = null
+      return
+    }
     val current = record ?: return
     record = null
-    session += 1
+    reading += 1
     try {
       current.stop()
     } catch (error: IllegalStateException) {
@@ -508,10 +572,19 @@ internal class SpeechCapture(
 
   private fun decode(samples: FloatArray): String =
     try {
-      recognizer()?.decode(samples) ?: ""
+      recognizer()?.decode(atRecognitionLevel(samples)) ?: ""
     } catch (error: Throwable) {
       ""
     }
+
+  private fun atRecognitionLevel(samples: FloatArray): FloatArray {
+    var peak = 0f
+    for (sample in samples) peak = max(peak, abs(sample))
+    if (peak <= 0f) return samples
+    val gain = min(MAXIMUM_RECOGNITION_GAIN, RECOGNITION_PEAK / peak)
+    if (gain <= 1f) return samples
+    return FloatArray(samples.size) { index -> samples[index] * gain }
+  }
 
   private fun sendAudio(frame: FloatArray) {
     val bytes = ByteBuffer.allocate(frame.size * 2).order(ByteOrder.LITTLE_ENDIAN)

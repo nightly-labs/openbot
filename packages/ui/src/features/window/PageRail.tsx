@@ -2,6 +2,7 @@ import { AppLogo, type AppLogoVariant, ProviderLogo } from "@openbot/brand";
 import type { CreditMediaModel } from "@openbot/contracts/credit-media";
 import { usagePaceRemainingPercent, usageTone } from "@openbot/team-client/plan-limits";
 import {
+  AppWindow,
   Bot,
   BriefcaseBusiness,
   Button,
@@ -14,6 +15,7 @@ import {
   Eye,
   EyeOff,
   GalleryVerticalEnd,
+  LayoutDashboard,
   ListChecks,
   Mail,
   MotionTooltip,
@@ -188,7 +190,9 @@ function UsageRings(props: {
   const rows = () => [props.row, ...props.shared, ...props.accounts];
   const label = () =>
     unavailable()
-      ? t("app.rail.usageUnavailable", { name: format.list(rows().map((row) => row.name)) })
+      ? props.row.verifyAccount
+        ? t("app.rail.usageVerifyAccount", { name: props.row.name })
+        : t("app.rail.usageUnavailable", { name: format.list(rows().map((row) => row.name)) })
       : t("app.rail.usageRings", {
           name: format.list(rows().map((row) => row.name)),
           windows: rows()
@@ -496,6 +500,7 @@ function MediaCreditsButton(props: { row: MediaCreditsRailRow; onOpen: (button: 
 
 export type PageRailPage =
   | "agents"
+  | "dashboard"
   | "workflows"
   | "tasks"
   | "schedule"
@@ -509,6 +514,7 @@ export type PageRailPage =
   | "settings";
 
 export const PAGE_RAIL_PINNABLE_PAGES = [
+  "dashboard",
   "workflows",
   "tasks",
   "schedule",
@@ -534,6 +540,8 @@ export interface PageRailProps {
   mediaCredits?: readonly MediaCreditsRailRow[] | undefined;
   onMediaCredits?: ((provider: MediaCreditsRailRow["provider"]) => void) | undefined;
   onAgents: () => void;
+  onDashboard?: ((button: HTMLElement) => void) | undefined;
+  onDashboardWindow?: (() => void) | undefined;
   onWorkflows?: (() => void) | undefined;
   onPreloadWorkflows?: (() => void) | undefined;
   onTasks?: ((button: HTMLElement) => void) | undefined;
@@ -544,6 +552,7 @@ export interface PageRailProps {
   onCrm?: ((button: HTMLElement) => void) | undefined;
   onCrmConnectors?: ((button: HTMLElement) => void) | undefined;
   onEmail?: ((button: HTMLElement) => void) | undefined;
+  onEmailWindow?: (() => void) | undefined;
   onMarketplace?: (() => void) | undefined;
   onCredits?: (() => void) | undefined;
   creditBalance?: number | undefined;
@@ -755,6 +764,19 @@ export function PageRail(props: PageRailProps) {
   const pages = createMemo((): RailPage[] => {
     const list: RailPage[] = [];
     const { onWorkflows, onTasks, onSchedule } = props;
+    const onDashboard = props.onDashboard;
+    if (onDashboard) {
+      const onDashboardWindow = props.onDashboardWindow;
+      list.push({
+        id: "dashboard",
+        label: t("app.rail.dashboard"),
+        icon: LayoutDashboard,
+        open: onDashboard,
+        menu: onDashboardWindow && [
+          { label: t("dashboard.page.openWindow"), icon: AppWindow, open: () => onDashboardWindow() },
+        ],
+      });
+    }
     if (onWorkflows) {
       list.push({
         id: "workflows",
@@ -797,7 +819,14 @@ export function PageRail(props: PageRailProps) {
     }
     const onEmail = props.onEmail;
     if (onEmail) {
-      list.push({ id: "email", label: t("app.rail.email"), icon: Mail, open: onEmail });
+      const onEmailWindow = props.onEmailWindow;
+      list.push({
+        id: "email",
+        label: t("app.rail.email"),
+        icon: Mail,
+        open: onEmail,
+        menu: onEmailWindow && [{ label: t("email.page.openWindow"), icon: AppWindow, open: () => onEmailWindow() }],
+      });
     }
     return list;
   });

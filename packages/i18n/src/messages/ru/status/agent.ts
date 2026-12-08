@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpToolApproval": "Использовать приложение {app}: {tool}",
   "status.agent.claudeWriteOutside":
     "Запись в {path} — за пределами рабочего пространства агента, общей папки и временных папок.",
   "status.agent.contextCleared": "Контекст очищен. Здесь начинается новый чат.",
@@ -16,6 +17,7 @@ export const messages = {
   "status.agent.modelSwitchedForNoLicense":
     "Google сообщает, что ваш аккаунт не может использовать {previous}. Выполнено переключение на {model}. Чтобы попробовать снова, выберите эту модель.",
   "status.agent.modelReturnedAfterError": "После ошибки провайдера снова используется {model}.",
+  "status.agent.modelReturnedWhenListed": "{model} снова доступна. Снова используется эта модель.",
   "status.agent.modelSwitchedForRemovedModel": "Модель {previous} больше недоступна. Переключено на {model}.",
   "status.agent.marketplaceSuggested": "Предложено приложение из каталога: {app}.",
   "status.agent.settingShown": "Показан параметр: {setting}.",
@@ -112,6 +114,7 @@ export const messages = {
   "status.agent.memoriesUpdating": "Обновление памяти…",
   "status.agent.skillUsing": "Использование навыка {name}…",
   "status.agent.backdropSetting": "Изменение фона…",
+  "status.agent.dashboardUpdating": "Обновление Панели…",
   "status.agent.skillReading": "Чтение навыка…",
   "status.agent.toolStepFailed": "Шаг инструмента завершился ошибкой; просмотр результата и выбор следующего действия…",
   "status.agent.toolResultReviewing": "Просмотр последнего результата инструмента…",
@@ -149,10 +152,17 @@ export const messages = {
   "status.agent.location.placeholder": "Город, адрес или место",
   "status.agent.location.submit": "Поделиться",
   "status.agent.location.shared": "Местоположение отправлено",
+  "status.agent.health.field": "Здоровье",
+  "status.agent.health.readPlaceholder": "Откройте этот чат на iPhone, чтобы поделиться",
+  "status.agent.health.writePlaceholder": "Откройте этот чат на iPhone, чтобы сохранить",
+  "status.agent.health.submit": "Отправить",
+  "status.agent.health.shared": "Данные о здоровье отправлены",
+  "status.agent.health.saved": "Сохранено в «Здоровье»",
   "status.agent.nextStepContinues": "Агент остановился перед следующим шагом. Он продолжает ({current} из {limit}).",
   "status.agent.planContinues": "В плане есть незавершённые шаги. Агент продолжает ({current} из {limit}).",
   "status.agent.planStopped":
     "Агент остановился, в плане остались незавершённые шаги. Отправьте сообщение, чтобы продолжить.",
+  "status.agent.turnStopped": "Агент остановился.",
   "status.agent.continuationLimitReached":
     "Агент остановился, не завершив запрос. Он больше не может продолжить сам. Отправьте сообщение, чтобы продолжить.",
   "status.agent.compactionContinues": "Соединение прервалось, пока агент сжимал контекст. Агент продолжает.",

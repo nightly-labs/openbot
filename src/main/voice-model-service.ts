@@ -7,9 +7,13 @@ import { join } from "node:path";
 import type { LocalSpeechModelId, LocalVoiceModelId, VoiceModelStatus } from "@openbot/contracts/ipc";
 import {
   PARAKEET_MODEL_FILES,
+  PARAKEET_ULTRA_MODEL_FILES,
   PARAKEET_UNIFIED_MODEL_FILES,
+  QWEN3_ASR_MODEL_FILES,
+  SENSE_VOICE_MODEL_FILES,
   SUPERTONIC_MODEL_FILES,
   WHISPER_TURBO_MODEL_FILES,
+  ZIPFORMER_THAI_MODEL_FILES,
 } from "@openbot/contracts/speech-models";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -32,13 +36,17 @@ export const TRANSCRIPTION_SESSION_CONFIGS: Readonly<Record<LocalVoiceModelId, V
   "bark-3.0-plus": "no-arena.cfg",
   "whisper-turbo": "",
   "cohere-transcribe-03-2026": "",
+  "parakeet-ultra": "no-arena.cfg",
+  "qwen3-asr-0.6b": "",
+  "sense-voice-small": "no-arena.cfg",
+  "zipformer-thai": "no-arena.cfg",
 };
 export const SPEECH_SESSION_CONFIG: VoiceSessionConfig = "no-arena.cfg";
 
 export const SPEECH_HOST_THREADS = 4;
 
 export function transcriptionHostThreads(processors = availableParallelism()): number {
-  return Math.min(6, Math.max(4, Math.floor(processors / 2)));
+  return Math.min(processors, 6, Math.max(4, Math.floor(processors / 2)));
 }
 
 export interface VoiceModelFile {
@@ -117,9 +125,13 @@ type DownloadedModelId = LocalVoiceModelId | LocalSpeechModelId;
 export {
   PARAKEET_MODEL_DIRECTORY,
   PARAKEET_MODEL_FILES,
+  PARAKEET_ULTRA_MODEL_DIRECTORY,
   PARAKEET_UNIFIED_MODEL_DIRECTORY,
+  QWEN3_ASR_MODEL_DIRECTORY,
+  SENSE_VOICE_MODEL_DIRECTORY,
   SUPERTONIC_MODEL_DIRECTORY,
   WHISPER_TURBO_MODEL_DIRECTORY,
+  ZIPFORMER_THAI_MODEL_DIRECTORY,
 } from "@openbot/contracts/speech-models";
 
 const VOICE_MODEL_FILES: Record<DownloadedModelId, readonly VoiceModelFile[]> = {
@@ -128,6 +140,10 @@ const VOICE_MODEL_FILES: Record<DownloadedModelId, readonly VoiceModelFile[]> = 
   "bark-3.0-plus": BARK_PLUS_MODEL_FILES,
   "whisper-turbo": WHISPER_TURBO_MODEL_FILES,
   "cohere-transcribe-03-2026": COHERE_TRANSCRIBE_MODEL_FILES,
+  "parakeet-ultra": PARAKEET_ULTRA_MODEL_FILES,
+  "qwen3-asr-0.6b": QWEN3_ASR_MODEL_FILES,
+  "sense-voice-small": SENSE_VOICE_MODEL_FILES,
+  "zipformer-thai": ZIPFORMER_THAI_MODEL_FILES,
   "supertonic-3": SUPERTONIC_MODEL_FILES,
 };
 
@@ -183,6 +199,7 @@ export class VoiceModelService<Id extends DownloadedModelId> extends EventEmitte
 
   readonly getStatus = Effect.fn("VoiceModel.getStatus")(function* (this: VoiceModelService<Id>) {
     if (this.#status.phase === "downloading" || this.#removal) return this.#copyStatus();
+    if (this.#status.phase === "error" && !(yield* this.#isComplete())) return this.#copyStatus();
     return yield* this.#readStatus();
   }).bind(this);
 
@@ -238,11 +255,12 @@ export class VoiceModelService<Id extends DownloadedModelId> extends EventEmitte
         } else if (Result.isFailure(downloaded)) {
           const cause = downloaded.failure.cause;
           const stopped = cause instanceof Error && cause.name === "AbortError";
-          if (!stopped) logger.warn(`Could not download the ${this.modelId} model.`, downloadFailureReason(cause));
+          const reason = downloadFailureReason(cause);
+          if (!stopped) logger.warn(`Could not download the ${this.modelId} model.`, reason);
           this.#setStatus({
             phase: "error",
             progress: null,
-            message: stopped ? sourceText("error.voice.downloadStopped") : sourceText("error.voice.downloadFailed"),
+            message: stopped ? sourceText("error.voice.downloadStopped") : downloadFailureMessage(reason),
           });
         }
         return this.#copyStatus();
@@ -494,6 +512,29 @@ function downloadFailureReason(cause: unknown): string {
       return error.code;
   }
   return "unknown";
+}
+
+const UNREACHABLE_ERROR_CODES = new Set([
+  "EAI_AGAIN",
+  "ECONNABORTED",
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "EHOSTUNREACH",
+  "ENETDOWN",
+  "ENETUNREACH",
+  "ENOTFOUND",
+  "EPIPE",
+  "ETIMEDOUT",
+]);
+
+function downloadFailureMessage(reason: string): string {
+  if (reason === "download-stalled" || reason.startsWith("net::ERR_") || UNREACHABLE_ERROR_CODES.has(reason))
+    return sourceText("error.voice.downloadUnreachable");
+  if (reason === "ENOSPC" || reason === "EDQUOT") return sourceText("error.voice.downloadDiskSpace");
+  if (reason === "download-integrity-failed" || reason === "download-too-large")
+    return sourceText("error.voice.downloadDamaged");
+  if (/^download-status-(429|5\d\d)$/.test(reason)) return sourceText("error.voice.downloadUnavailable");
+  return sourceText("error.voice.downloadFailed");
 }
 
 export const removeLegacyWhisperCache = Effect.fn("VoiceModel.removeLegacyWhisperCache")(function* (directory: string) {

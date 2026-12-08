@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { sourceText } from "@openbot/i18n/source";
+import { AcpAgentClient } from "../src/backend/acp-client";
+import { type AcpFlavor, customAgentFlavor, HERMES_ACP_FLAVOR } from "../src/backend/acp-flavor";
 import { isMissingProviderSessionError } from "../src/backend/agent/thread-items";
 import type { AgentClient } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
 import { CustomAgentStore } from "../src/main/custom-agent-store";
-import { installFakeAgent, readJsonl, startThread, stopClients, xorCipher } from "./provider-fakes/host";
+import { installFakeAgent, readJsonl, runTurn, startThread, stopClients, xorCipher } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-flavor-e2e");
 
@@ -38,13 +41,41 @@ interface CaseResult {
   missingSession: boolean;
 }
 
+const HERMES_FLAVORS: readonly { name: string; provider: "hermes" | "acp"; flavor: AcpFlavor }[] = [
+  { name: "built-in", provider: "hermes", flavor: HERMES_ACP_FLAVOR },
+  { name: "custom", provider: "acp", flavor: customAgentFlavor("hermes") },
+];
+const HERMES_LABEL = "Hermes";
+const NO_ANSWER = sourceText("error.provider.acpNoAnswer", { provider: HERMES_LABEL });
+const PARTIAL_WITH_NOTICE =
+  "The release notes\n\n⚠️ No reply: scripted didn't produce a reply this time, even after retries. Send `continue` to try again, or switch models with /model.";
+const HERMES_TURNS = [
+  { prompt: "NOTICE", answerOptional: false, status: "failed", reply: "", error: NO_ANSWER },
+  { prompt: "GERMAN", answerOptional: false, status: "failed", reply: "", error: NO_ANSWER },
+  { prompt: "PREFIXLESS", answerOptional: false, status: "failed", reply: "", error: NO_ANSWER },
+  { prompt: "TOOL NOTICE", answerOptional: false, status: "failed", reply: "", error: NO_ANSWER },
+  { prompt: "TOOL NOTICE", answerOptional: true, status: "completed", reply: "", error: null },
+  { prompt: "TOOL ANSWER", answerOptional: false, status: "completed", reply: "Done.", error: null },
+  { prompt: "PARTIAL", answerOptional: false, status: "completed", reply: PARTIAL_WITH_NOTICE, error: null },
+] as const;
+
+interface HermesCase {
+  flavor: string;
+  prompt: string;
+  answerOptional: boolean;
+  status: string | null;
+  reply: string;
+  error: string | null;
+}
+
 interface Report {
   passed: boolean;
   cases: CaseResult[];
+  hermesEmptyReply: HermesCase[];
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-acp-flavor-e2e-"));
-const report: Report = { passed: false, cases: [] };
+const report: Report = { passed: false, cases: [], hermesEmptyReply: [] };
 const clients: AgentClient[] = [];
 
 try {
@@ -134,6 +165,39 @@ try {
       agent.missingSession,
       `${agent.id}: the ${agent.loadError} error ${agent.missingSession ? "replaces" : "keeps"} the session.`,
     );
+  }
+
+  const hermes = join(root, "hermes", "bin", "hermes");
+  await installFakeAgent(hermes, "hermes-empty-reply", { FAKE_LOG: join(root, "hermes.jsonl") });
+  for (const entry of HERMES_FLAVORS) {
+    const hermesClient = new AcpAgentClient({ executable: hermes, version: "0.23.3", source: "managed" }, 20_000, {
+      provider: entry.provider,
+      flavor: entry.flavor,
+      argv: ["acp"],
+      env: {},
+      label: HERMES_LABEL,
+      signInMessage: "Sign in to the fake Hermes.",
+    });
+    clients.push(hermesClient);
+    hermesClient.start();
+    const threadId = await startThread(hermesClient, { cwd: workspace });
+    for (const turn of HERMES_TURNS) {
+      const result = await runTurn(hermesClient, threadId, {
+        text: turn.prompt,
+        answerOptional: turn.answerOptional,
+        timeoutMs: 30_000,
+      });
+      report.hermesEmptyReply.push({
+        flavor: entry.name,
+        prompt: turn.prompt,
+        answerOptional: turn.answerOptional,
+        ...result,
+      });
+      const name = `${entry.name} Hermes, ${turn.prompt}${turn.answerOptional ? ", answer optional" : ""}`;
+      assert.equal(result.status, turn.status, `${name}: the turn status.`);
+      assert.equal(result.reply, turn.reply, `${name}: the Hermes empty-reply notice is not the agent's reply.`);
+      assert.equal(result.error, turn.error, `${name}: the turn error.`);
+    }
   }
 
   report.passed = true;

@@ -61,6 +61,7 @@ import {
   type PlanChangeDirection,
   type PlanEndReason,
 } from "./account-analytics";
+import type { BillingWalletCopy } from "./billing-copy";
 import { subscriptionPaysForOwnerSql } from "./billing-entitlement";
 import {
   BillingError,
@@ -87,7 +88,15 @@ import {
   paymentReversal,
   withoutTax,
 } from "./billing-sales";
-import { billingDetailsOf, checkoutCountryMismatch, checkoutTax, setCustomerBillingDetails } from "./billing-tax";
+import {
+  applyStripeVatCheck,
+  billingDetailsOf,
+  type CheckoutTax,
+  checkoutCountryMismatch,
+  checkoutTax,
+  setCustomerBillingDetails,
+  stripeVatCheckOf,
+} from "./billing-tax";
 import { CreditGrants } from "./credit-grants";
 import { CreditService, isCreditCheckoutEvent, isCreditInvoiceEvent } from "./credit-service";
 import type { HostedFailure } from "./hosted-server-service";
@@ -100,6 +109,7 @@ import {
 } from "./license-service";
 import { Referrals } from "./referrals";
 import type { RemoteFailure } from "./remote-control-plane";
+import type { ServerWalletCache } from "./server-wallet-cache";
 import type { StripeTransportError } from "./stripe-client";
 import {
   EARLY_START_METADATA,
@@ -203,6 +213,9 @@ export interface SubscriptionSync {
 export interface BillingServiceOptions {
   database: D1Database;
   billing: D1Database;
+  billingReads?: D1Database | null;
+  walletCopy?: BillingWalletCopy | null;
+  serverWallets?: ServerWalletCache | null;
   secretKey: string;
   webhookSecret: string | null;
   licenseTrialEnd?: number | null;
@@ -355,9 +368,12 @@ export class BillingService {
     this.credits = new CreditService({
       database,
       billing: options.billing,
+      billingReads: options.billingReads ?? null,
+      walletCopy: options.walletCopy ?? null,
+      serverWallets: options.serverWallets ?? null,
       stripe,
       secretKey: options.secretKey,
-      countryRequired: this.#countryRequired,
+      checkoutTax: (customerId) => this.#checkoutTax(customerId).pipe(Effect.provide(this.#layer)),
       now,
       ensureCustomer: (user) => this.ensureCustomer(user),
       analytics: this.#analytics,
@@ -368,7 +384,7 @@ export class BillingService {
       stripe,
       secretKey: options.secretKey,
       trialEnd: options.licenseTrialEnd ?? null,
-      countryRequired: this.#countryRequired,
+      checkoutTax: (customerId) => this.#checkoutTax(customerId).pipe(Effect.provide(this.#layer)),
       now,
       ensureCustomer: (user) => this.ensureCustomer(user),
       referralCoupon: (userId) => this.#referral.couponFor(userId),
@@ -488,14 +504,34 @@ export class BillingService {
         request,
         dependencies.now(),
       );
-      for (const text of saved.vatChanges) {
-        console.warn(`billing: ${text}`);
-        this.#onVatMismatch?.(text);
-      }
+      this.#alertVat(saved.vatChanges);
       return saved.details;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
+
+  #alertVat(texts: readonly string[]): void {
+    for (const text of texts) {
+      console.warn(`billing: ${text}`);
+      this.#onVatMismatch?.(text);
+    }
+  }
+
+  readonly #checkoutTax = Effect.fn("BillingService.checkoutTax")(function* (
+    this: BillingService,
+    customerId: string,
+  ): Effect.fn.Return<CheckoutTax | null, BillingError | BillingOperationError, BillingDependencies> {
+    const dependencies = yield* BillingDependencies;
+    const result = yield* checkoutTax(
+      dependencies.stripe,
+      this.#vies,
+      customerId,
+      this.#countryRequired,
+      dependencies.now(),
+    );
+    this.#alertVat(result.vatChanges);
+    return result.tax;
+  }).bind(this);
 
   readonly createCheckout = Effect.fn("BillingService.createCheckout")(
     function* (
@@ -514,7 +550,7 @@ export class BillingService {
       if (order) yield* this.license.assertCanOrder(request.user.id, order.users);
       yield* this.license.assertCurrency(request.user.id, request.currency);
       const customerId = yield* this.ensureCustomer(request.user);
-      const tax = yield* checkoutTax(dependencies.stripe, customerId, this.#countryRequired);
+      const tax = yield* this.#checkoutTax(customerId);
       const referralCouponId = yield* this.#referral.couponFor(request.user.id);
       const returnUrl = checkoutReturnUrl(request.origin, request.target, request.serverId);
       const returnToken = this.#sales ? crypto.randomUUID() : null;
@@ -634,7 +670,7 @@ export class BillingService {
       const dependencies = yield* BillingDependencies;
       yield* this.license.assertCurrency(request.user.id, request.plan.currency);
       const customerId = yield* this.ensureCustomer(request.user);
-      const tax = yield* checkoutTax(dependencies.stripe, customerId, this.#countryRequired);
+      const tax = yield* this.#checkoutTax(customerId);
       const returnUrl = customServerReturnUrl(request.origin, request.target);
       const session = yield* this.#stripeCall(() =>
         dependencies.stripe.createCheckoutSession({
@@ -1288,8 +1324,17 @@ export class BillingService {
       );
       if (seen) return;
       yield* this.credits.webhook(event);
+      const vatCheck = stripeVatCheckOf(event);
+      if (vatCheck) {
+        this.#alertVat(
+          yield* applyStripeVatCheck(dependencies.stripe, vatCheck.customerId, vatCheck.vatId, vatCheck.status, now),
+        );
+        return yield* this.#recordEvent(event, now);
+      }
       if (isCreditCheckoutEvent(event)) return yield* this.#recordEvent(event, now);
       if (isCreditInvoiceEvent(event)) {
+        if (event.type === "invoice.paid" && this.#sales)
+          yield* this.#sales.paidCreditInvoice(event).pipe(Effect.mapError(() => new BillingOperationError({})));
         if (this.#oss) yield* this.#oss.record(event);
         return yield* this.#recordEvent(event, now);
       }
@@ -1341,10 +1386,7 @@ export class BillingService {
       yield* this.#recordEvent(event, now);
       if (!this.#sales) yield* this.#trackEvent(event, synced?.kind === "custom_server" ? null : synced);
       const mismatch = event.type === "checkout.session.completed" ? checkoutCountryMismatch(event.data.object) : null;
-      if (mismatch) {
-        console.warn(`billing: ${mismatch}`);
-        this.#onVatMismatch?.(mismatch);
-      }
+      if (mismatch) this.#alertVat([mismatch]);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);

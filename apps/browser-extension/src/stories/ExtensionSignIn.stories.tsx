@@ -2,6 +2,7 @@ import type { CentralAuthState } from "@openbot/contracts/ipc";
 import type { JSX } from "@solidjs/web";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { AppSignInFailed, type AppSignInResult, AppSignInWaiting } from "../AppSignInCard";
+import type { ConnectionBlock } from "../account";
 import { MicrophonePage } from "../MicrophonePage";
 import { SignInScreen } from "../SignInScreen";
 import { PanelFrame } from "./story-frame";
@@ -14,11 +15,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function SignIn(props: { login: CentralAuthState }) {
+function SignIn(props: { login: CentralAuthState; connectionBlock?: ConnectionBlock }) {
   return (
     <PanelFrame>
       <SignInScreen
         login={props.login}
+        connectionBlock={props.connectionBlock ?? null}
+        apiHost="api.openbot.run"
         onRetry={async () => undefined}
         onRequestEmailCode={async () => undefined}
         onVerifyEmailCode={async () => undefined}
@@ -69,6 +72,25 @@ export const AccountServiceDown: Story = {
     />
   ),
 };
+
+function ConnectionBlocked(props: { block: ConnectionBlock }) {
+  return (
+    <SignIn
+      login={{
+        status: "error",
+        issue: {
+          code: "auth_api_unavailable",
+          message: "OpenBot cannot connect to api.openbot.run from this browser.",
+        },
+      }}
+      connectionBlock={props.block}
+    />
+  );
+}
+
+export const AccountServiceAccessOff: Story = { render: () => <ConnectionBlocked block="access" /> };
+
+export const AccountServiceBlockedByNetwork: Story = { render: () => <ConnectionBlocked block="network" /> };
 
 function AppSignInPanel(props: { children: JSX.Element }) {
   return (

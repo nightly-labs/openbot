@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS, defaultProviderModel } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, defaultProviderModel, latestTurnAnswer } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
@@ -12,6 +12,7 @@ import type { ClaudeCliInfo } from "../src/backend/cli";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/steer-before-turn-id-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-steer-before-turn-id-"));
@@ -24,6 +25,7 @@ const CLAUDE_MODEL = defaultProviderModel("claude");
 const WORK = "Please refactor the parser.";
 const STEER = "Also keep the old function names.";
 const STEERED_ANSWER = "Done, and the old names stay.";
+const SCRIPT_QUESTION = "Which build runs next?";
 
 process.env.HOME = home;
 process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
@@ -225,6 +227,13 @@ const report: {
   steerStatus?: string | null;
   steerFallback?: string | null;
   failedStop?: { refused: string; standInEvents: string[]; turnStarts: number; steerFallback: string | null };
+  scriptWhileBusy?: {
+    standInEvents: string[];
+    statusWhileStarting: string | null;
+    statusWhileRunning: string[];
+    workTurnId: string;
+    deliveries: { status: string | null; turnId: string | null; answer: string | null }[];
+  };
   passed: boolean;
   error?: string;
 } = { passed: false };
@@ -267,10 +276,7 @@ async function waitFor<T>(
 
 const standInEvents = () =>
   existsSync(standInLog)
-    ? readFileSync(standInLog, "utf8")
-        .trim()
-        .split("\n")
-        .map((line) => String(JSON.parse(line).event))
+    ? completeLines(readFileSync(standInLog, "utf8")).map((line) => String(JSON.parse(line).event))
     : [];
 
 await writeFile(claudeExecutable, STAND_IN_CLAUDE, { mode: 0o755 });
@@ -362,6 +368,59 @@ try {
   };
   assert.deepEqual(report.failedStop.standInEvents, ["work", "steer-during-turn"], "A failed stop keeps steering.");
   assert.equal(report.failedStop.turnStarts, 3, "The message after the failed stop starts no turn of its own.");
+
+  const scriptHeld: HeldStart = { entered: signal(), release: signal() };
+  heldStart = scriptHeld;
+  releaseHeldStart = () => scriptHeld.release.resolve();
+  await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: WORK }));
+  await scriptHeld.entered.promise;
+  const sendScript = async (clientMessageId: string) => {
+    const receipt = await runCauseEffect(
+      agents.sendQueuedMessage({ agentId: agent.id, text: SCRIPT_QUESTION, clientMessageId }),
+    );
+    const id = receipt.deliveries[0]?.id;
+    assert.ok(id, "The script message has a delivery.");
+    return id;
+  };
+  const startingScriptId = await sendScript("script-while-starting");
+  const statusWhileStarting = delivery(startingScriptId)?.status ?? null;
+  scriptHeld.release.resolve();
+  const workTurnId = await waitFor("the script work turn id", async () => (await live()).activeTurnId);
+  const runningScriptId = await sendScript("script-while-running");
+  await waitFor("the work turn to reach the stand-in", () => standInEvents().length === 6);
+  const scriptIds = [startingScriptId, runningScriptId];
+  const statusWhileRunning = scriptIds.map((id) => delivery(id)?.status ?? "gone");
+  await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: STEER }));
+  await waitFor("the script answers and the end of all turns", async () => {
+    return scriptIds.every((id) => delivery(id)?.status === "completed") && (await idle());
+  });
+  const messages = (await live()).messages;
+  report.scriptWhileBusy = {
+    standInEvents: standInEvents().slice(5),
+    statusWhileStarting,
+    statusWhileRunning,
+    workTurnId,
+    deliveries: scriptIds.map((id) => {
+      const turnId = delivery(id)?.turnId ?? null;
+      return {
+        status: delivery(id)?.status ?? null,
+        turnId,
+        answer: turnId ? (latestTurnAnswer(messages, turnId)?.text ?? null) : null,
+      };
+    }),
+  };
+  assert.equal(statusWhileStarting, "queued", "A script message waits while the turn starts.");
+  assert.deepEqual(statusWhileRunning, ["queued", "queued"], "A script message does not join the running turn.");
+  assert.deepEqual(
+    report.scriptWhileBusy.standInEvents,
+    ["work", "steer-during-turn", "other"],
+    "The script messages start a turn of their own after the running turn.",
+  );
+  for (const scriptDelivery of report.scriptWhileBusy.deliveries) {
+    assert.ok(scriptDelivery.turnId, "A script delivery has its own turn.");
+    assert.notEqual(scriptDelivery.turnId, workTurnId, "A script delivery does not take the earlier turn.");
+    assert.equal(scriptDelivery.answer, "Started.", "A script delivery gives the answer of its own turn.");
+  }
   report.passed = true;
 } catch (error) {
   report.standInEvents ??= standInEvents();

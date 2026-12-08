@@ -28,6 +28,12 @@ const ROUTE_NO_HOME = "route-no-home";
 const ROUTE_DEAD_HOME = "route-dead-home";
 const ROUTE_STOPPED_HOME = "route-stopped-home";
 const ROUTE_NOT_HELD = "route-not-held";
+const ROUTE_WORKER = "route-worker";
+const ROUTE_TWIN = "route-twin";
+const ROUTE_TWIN_RELINKED = "route-twin-relinked";
+const WORKER_ID = "a-2";
+const DISCORD_APPLICATION_ID = "123456789012345678";
+const DISCORD_BOT_TOKEN = `${randomBytes(18).toString("base64url")}.${randomBytes(6).toString("base64url")}.${randomBytes(27).toString("base64url")}`;
 const HELD_ROUTES = [ROUTE_FORWARD, ROUTE_REPLAY, ROUTE_NO_HOME, ROUTE_DEAD_HOME, ROUTE_STOPPED_HOME];
 const FORWARD_KEY_DOMAIN = "openbot-signal-ingress-forward-key-v1";
 const FORWARD_SIGNATURE_DOMAIN = "openbot-signal-ingress-forward-v1";
@@ -154,10 +160,11 @@ async function sign(claims: JWTPayload, audience: string) {
     .sign(privateKey);
 }
 
-function hostTicket() {
+function hostTicket(signal?: string) {
   const now = Math.floor(Date.now() / 1_000);
   return sign(
     {
+      ...(signal ? { signal } : {}),
       jti: randomUUID(),
       sessionId: `session-${randomUUID()}`,
       hostId: HOST_ID,
@@ -209,7 +216,7 @@ function startControlPlane(port: number): Promise<Server> {
   return new Promise((resolveServer) => server.listen(port, "127.0.0.1", () => resolveServer(server)));
 }
 
-type HomeId = "a" | "b";
+type HomeId = "a" | "b" | typeof WORKER_ID;
 
 interface Home {
   id: HomeId;
@@ -220,10 +227,24 @@ interface Home {
 
 const serviceOutput: string[] = [];
 
+const discordRequests: Record<string, number> = {};
+
+function startDiscordRecorder(label: string, port: number): Promise<Server> {
+  discordRequests[label] = 0;
+  const server = createServer((request, response) => {
+    discordRequests[label] = (discordRequests[label] ?? 0) + 1;
+    request.resume();
+    response.writeHead(503, { "Content-Type": "application/json" });
+    response.end("{}");
+  });
+  return new Promise((resolveServer) => server.listen(port, "127.0.0.1", () => resolveServer(server)));
+}
+
 function spawnHome(
   id: HomeId,
   publicIpv4: string,
-  ports: { signal: number; health: number; controlPlane: number; turn: number; dns: number },
+  ports: { signal: number; health: number; controlPlane: number; turn: number; dns: number; discord: number },
+  extra: Record<string, string> = {},
 ) {
   const child = spawn("bun", [resolve(ROOT, "remote/api/src/index.ts")], {
     cwd: resolve(ROOT, "remote/api"),
@@ -249,6 +270,10 @@ function spawnHome(
       SIGNAL_ENTRY_TEST_DNS_SERVER: `127.0.0.1:${ports.dns}`,
       SIGNAL_ENTRY_TEST_CHECK_SECONDS: "1",
       SIGNAL_INGRESS_FORWARD_TEST_LOOPBACK: "true",
+      DISCORD_BOT_TOKEN,
+      DISCORD_APPLICATION_ID,
+      DISCORD_TEST_API_ORIGIN: `http://127.0.0.1:${ports.discord}`,
+      ...extra,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -283,6 +308,11 @@ async function waitForEntryState(home: Home, isEntry: boolean) {
   await until(
     async () => {
       if (home.child.exitCode !== null) throw new Error(`Signal ${home.id} exited with code ${home.child.exitCode}.`);
+      const ready = await fetch(`http://127.0.0.1:${home.healthPort}/health/ready`).then(
+        (response) => response.ok,
+        () => false,
+      );
+      if (!ready) return false;
       const text = await metrics(home).catch(() => "");
       return metric(text, `openbot_remote_signal_entry{signal="${home.id}"}`) === (isEntry ? 1 : 0);
     },
@@ -303,6 +333,7 @@ interface IngressHost {
   frames: string[];
   deliveries: Delivery[];
   ready: Promise<void>;
+  closed: Promise<{ code: number; reason: string }>;
 }
 
 function standardSignature(deliveryId: string, timestamp: string, body: string | Uint8Array) {
@@ -318,6 +349,9 @@ function openIngressHost(url: string, hello: string): IngressHost {
   const ready = new Promise<void>((resolveReady) => {
     markReady = resolveReady;
   });
+  const closed = new Promise<{ code: number; reason: string }>((resolveClosed) =>
+    socket.addEventListener("close", (event) => resolveClosed({ code: event.code, reason: event.reason })),
+  );
   socket.addEventListener("open", () => socket.send(hello));
   socket.addEventListener("message", (event) => {
     const text = String(event.data);
@@ -343,7 +377,19 @@ function openIngressHost(url: string, hello: string): IngressHost {
       }),
     );
   });
-  return { socket, frames, deliveries, ready };
+  return { socket, frames, deliveries, ready, closed };
+}
+
+async function refusal(host: IngressHost) {
+  const outcome = await Promise.race([
+    host.closed,
+    host.ready.then(() => ({ code: 0, reason: "ready" })),
+    new Promise<{ code: number; reason: string }>((resolveTimeout) =>
+      setTimeout(() => resolveTimeout({ code: -1, reason: "no close" }), WAIT_MS),
+    ),
+  ]);
+  host.socket.close();
+  return outcome;
 }
 
 function webhookBody(label: string) {
@@ -398,15 +444,39 @@ async function post(home: Home, routeId: string, body: string, headers: Record<s
   };
 }
 
+async function revokeWebhookRoute(home: Home, routeId: string, through: number) {
+  const body = JSON.stringify({ type: "webhook-route-revoked", routeId, through });
+  const timestamp = String(Math.floor(Date.now() / 1_000));
+  const response = await fetch(`http://127.0.0.1:${home.signalPort}/internal/auth-events`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "OpenBot-Timestamp": timestamp,
+      "OpenBot-Signature": hmac(AUTH_WEBHOOK_SECRET, `${timestamp}.${body}`),
+    },
+    body,
+  });
+  await response.arrayBuffer();
+  return response.status;
+}
+
 mkdirSync(OUT, { recursive: true });
 
-const [aSignal, aHealth, bSignal, bHealth, controlPlanePort, deadPort] = await Promise.all([
+const [aSignal, aHealth, bSignal, bHealth, controlPlanePort, deadPort, workerSignal, workerHealth] = await Promise.all([
   freePort(),
   freePort(),
   freePort(),
   freePort(),
   freePort(),
   freePort(),
+  freePort(),
+  freePort(),
+]);
+const [aDiscordPort, bDiscordPort, workerDiscordPort] = await Promise.all([freePort(), freePort(), freePort()]);
+const discordRecorders = await Promise.all([
+  startDiscordRecorder("a", aDiscordPort),
+  startDiscordRecorder("b", bDiscordPort),
+  startDiscordRecorder(WORKER_ID, workerDiscordPort),
 ]);
 const turnServer = await startTurnServer();
 const dnsServer = await startEntryDns();
@@ -423,6 +493,7 @@ const homeA: Home = {
     controlPlane: controlPlanePort,
     turn: turnPort,
     dns: dnsPort,
+    discord: aDiscordPort,
   }),
 };
 const homeB: Home = {
@@ -435,8 +506,28 @@ const homeB: Home = {
     controlPlane: controlPlanePort,
     turn: turnPort,
     dns: dnsPort,
+    discord: bDiscordPort,
   }),
 };
+const workerHome: Home = {
+  id: WORKER_ID,
+  signalPort: workerSignal,
+  healthPort: workerHealth,
+  child: spawnHome(
+    WORKER_ID,
+    ENTRY_IPV4,
+    {
+      signal: workerSignal,
+      health: workerHealth,
+      controlPlane: controlPlanePort,
+      turn: turnPort,
+      dns: dnsPort,
+      discord: workerDiscordPort,
+    },
+    { SIGNAL_ENTRY_ROLE: "never" },
+  ),
+};
+routeHomes.set(ROUTE_WORKER, { id: WORKER_ID, url: `http://127.0.0.1:${workerSignal}` });
 const homeAAnswer: IngressHomeAnswer = { id: "a", url: `http://127.0.0.1:${aSignal}` };
 routeHomes.set(ROUTE_FORWARD, homeAAnswer);
 routeHomes.set(ROUTE_REPLAY, homeAAnswer);
@@ -445,38 +536,116 @@ routeHomes.set(ROUTE_STOPPED_HOME, homeAAnswer);
 routeHomes.set(ROUTE_NOT_HELD, homeAAnswer);
 
 let host: IngressHost | null = null;
+const workerHosts: IngressHost[] = [];
+
+async function ingressHello(routes: string[], signal?: string, linkedAt: Record<string, number> = {}) {
+  return JSON.stringify({
+    type: "hello",
+    version: 1,
+    peer: "ingress",
+    token: await hostTicket(signal),
+    webhookRoute: await sign(
+      { hid: HOST_ID, routes: routes.map((id) => ({ id, linkedAt: linkedAt[id] ?? 1_000 })) },
+      WEBHOOK_ROUTE_AUDIENCE,
+    ),
+    webhookFormats: [STANDARD_WEBHOOKS_FORMAT],
+  });
+}
+
+async function openReadyHost(
+  url: string,
+  routes: string[],
+  signal?: string,
+  linkedAt: Record<string, number> = {},
+): Promise<IngressHost> {
+  const opened = openIngressHost(url, await ingressHello(routes, signal, linkedAt));
+  await Promise.race([
+    opened.ready,
+    opened.closed.then(({ code, reason }) => {
+      throw new Error(`The ingress host was closed before ready: ${code} "${reason}".`);
+    }),
+    new Promise((_, reject) => setTimeout(() => reject(new Error("The ingress host got no ready.")), WAIT_MS)),
+  ]);
+  return opened;
+}
 
 try {
   await waitForEntryState(homeA, true);
   await waitForEntryState(homeB, false);
   logger.info("Signal a is the entry and Signal b is not.");
 
-  host = openIngressHost(
-    `ws://127.0.0.1:${aSignal}/v1/signal`,
-    JSON.stringify({
-      type: "hello",
-      version: 1,
-      peer: "ingress",
-      token: await hostTicket(),
-      webhookRoute: await sign(
-        { hid: HOST_ID, routes: HELD_ROUTES.map((id) => ({ id, linkedAt: 1_000 })) },
-        WEBHOOK_ROUTE_AUDIENCE,
-      ),
-      webhookFormats: [STANDARD_WEBHOOKS_FORMAT],
-    }),
-  );
-  await Promise.race([
-    host.ready,
-    new Promise((_, reject) => setTimeout(() => reject(new Error("The ingress host got no ready.")), WAIT_MS)),
-  ]);
+  host = await openReadyHost(`ws://127.0.0.1:${aSignal}/v1/signal`, HELD_ROUTES);
   const ingress = host;
+
+  await check("A worker on the entry machine is never the entry", async () => {
+    await waitForEntryState(workerHome, false);
+    const text = await metrics(workerHome);
+    const entryA = metric(await metrics(homeA), 'openbot_remote_signal_entry{signal="a"}');
+    expect(entryA === 1, `a entry ${entryA}`);
+    expect(
+      serviceOutput.some((line) => line.startsWith(`[${WORKER_ID}]`) && line.includes("never the entry")),
+      "The worker did not log its role.",
+    );
+    return `DNS names ${ENTRY_IPV4} for both; a entry 1, ${WORKER_ID} entry ${metric(text, `openbot_remote_signal_entry{signal="${WORKER_ID}"}`)}`;
+  });
+
+  await check("A webhook to the entry reaches a host on a worker of the same machine", async () => {
+    const target = await openReadyHost(`ws://127.0.0.1:${workerSignal}/v1/signal`, [ROUTE_WORKER], WORKER_ID);
+    workerHosts.push(target);
+    const before = { a: await forwardCounters(homeA), worker: await forwardCounters(workerHome) };
+    const body = webhookBody("worker");
+    const deliveryId = "msg_worker";
+    const result = await post(homeA, ROUTE_WORKER, body, standardHeaders(deliveryId, body));
+    expect(result.status === 200, `status ${result.status}`);
+    await until(() => target.deliveries.some((delivery) => delivery.deliveryId === deliveryId), "worker delivery");
+    const delivery = target.deliveries.find((item) => item.deliveryId === deliveryId);
+    expect(delivery?.verified === true, "The signature did not verify on the worker host.");
+    const after = { a: await forwardCounters(homeA), worker: await forwardCounters(workerHome) };
+    expect(after.a.forwarded === before.a.forwarded + 1, `a forwarded ${before.a.forwarded} -> ${after.a.forwarded}`);
+    expect(
+      after.worker.received === before.worker.received + 1,
+      `${WORKER_ID} received ${before.worker.received} -> ${after.worker.received}`,
+    );
+    expect(
+      !ingress.deliveries.some((item) => item.deliveryId === deliveryId),
+      "The host on a got the delivery for the worker.",
+    );
+    return `200; a forwarded +1; ${WORKER_ID} received +1; delivered once on ${WORKER_ID}`;
+  });
+
+  await check("A ticket for the worker is refused on the entry worker", async () => {
+    const refused = openIngressHost(
+      `ws://127.0.0.1:${aSignal}/v1/signal`,
+      await ingressHello([ROUTE_WORKER], WORKER_ID),
+    );
+    const closed = await refusal(refused);
+    expect(closed.code > 0, `a accepted the ticket of a-2: ${closed.reason}.`);
+    return `closed ${closed.code} "${closed.reason}"`;
+  });
+
+  await check("A ticket for the entry is refused on the worker", async () => {
+    const refused = openIngressHost(`ws://127.0.0.1:${workerSignal}/v1/signal`, await ingressHello([ROUTE_WORKER]));
+    const closed = await refusal(refused);
+    expect(
+      closed.code === 1013 && closed.reason === "This Signal is not the entry.",
+      `closed ${closed.code} "${closed.reason}"`,
+    );
+    return `closed ${closed.code} "${closed.reason}"`;
+  });
+
+  await check("Only the entry worker calls Discord; the worker and the other home never do", async () => {
+    await until(() => (discordRequests.a ?? 0) > 0, "a Discord call from the entry");
+    expect(discordRequests[WORKER_ID] === 0, `${WORKER_ID} Discord calls ${discordRequests[WORKER_ID]}`);
+    expect(discordRequests.b === 0, `b Discord calls ${discordRequests.b}`);
+    return `a ${discordRequests.a}, b 0, ${WORKER_ID} 0`;
+  });
 
   await check("A webhook to the non-entry home b reaches the host on a, and the signature verifies", async () => {
     const before = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };
     const body = webhookBody("forward");
     const deliveryId = "msg_forward_b";
     const result = await post(homeB, ROUTE_FORWARD, body, standardHeaders(deliveryId, body));
-    expect(result.status === 202, `status ${result.status}`);
+    expect(result.status === 200, `status ${result.status}`);
     const delivery = ingress.deliveries.find((value) => value.deliveryId === deliveryId);
     expect(delivery !== undefined, "The host got no delivery.");
     expect(delivery.verified, "The Standard Webhooks signature did not verify on the host.");
@@ -485,7 +654,7 @@ try {
     const after = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };
     expect(after.b.forwarded === before.b.forwarded + 1, `b forwarded ${before.b.forwarded} -> ${after.b.forwarded}`);
     expect(after.a.received === before.a.received + 1, `a received ${before.a.received} -> ${after.a.received}`);
-    return `202 from b in ${result.milliseconds} ms; host verified v1 signature; body sha256 ${sentHash.slice(0, 16)} same; b forwarded +1, a received +1`;
+    return `200 from b in ${result.milliseconds} ms; host verified v1 signature; body sha256 ${sentHash.slice(0, 16)} same; b forwarded +1, a received +1`;
   });
 
   await check("A forward with a bad HMAC or an old time is refused with 401 and reaches no host", async () => {
@@ -521,13 +690,13 @@ try {
       expect(result.status === 401, `${label}: status ${result.status}`);
       expect(result.refusedMarker === "refused", `${label}: no refused marker`);
     }
-    expect(good.status === 202, `correct forward: status ${good.status}`);
+    expect(good.status === 200, `correct forward: status ${good.status}`);
     const refusedIds = ["msg_bad_hmac", "msg_old_time", "msg_changed_body"];
     const leaked = ingress.deliveries.slice(deliveredBefore).filter((value) => refusedIds.includes(value.deliveryId));
     expect(leaked.length === 0, `refused requests reached the host: ${leaked.map((value) => value.deliveryId)}`);
     const after = await forwardCounters(homeA);
     expect(after.refused === before.refused + 3, `a refused ${before.refused} -> ${after.refused}`);
-    return "bad HMAC 401, 120 s old time 401, changed body 401, all with the refused marker; a correct forward 202; a refused +3";
+    return "bad HMAC 401, 120 s old time 401, changed body 401, all with the refused marker; a correct forward 200; a refused +3";
   });
 
   await check("A forwarded request is never forwarded again", async () => {
@@ -592,12 +761,12 @@ try {
     expect(after.forwarded === before.forwarded && after.failed === before.failed, "b tried a forward.");
     expect(ingress.deliveries.length === deliveredBefore, "The host got the request through b.");
     const direct = await post(homeA, ROUTE_NO_HOME, body, standardHeaders("msg_no_home_a", body));
-    expect(direct.status === 202, `a status ${direct.status}`);
+    expect(direct.status === 200, `a status ${direct.status}`);
     expect(
       routeWakes.some((wake) => wake.routeId === ROUTE_NO_HOME && wake.home === null),
       "Signal b did not ask the control plane.",
     );
-    return `b 503 with no forward (as before: only the entry takes webhooks), a 202 direct`;
+    return `b 503 with no forward (as before: only the entry takes webhooks), a 200 direct`;
   });
 
   await check("A home that does not answer gives 503 at once and no hang", async () => {
@@ -624,6 +793,67 @@ try {
     return `503 in ${result.milliseconds} ms and a wake call, as before`;
   });
 
+  const twinUrl = `ws://127.0.0.1:${aSignal}/v1/signal`;
+  const idleCopy = await openReadyHost(twinUrl, [ROUTE_TWIN]);
+  const olderCopy = await openReadyHost(twinUrl, [ROUTE_TWIN, ROUTE_TWIN_RELINKED]);
+  const relinkRevoked = await revokeWebhookRoute(homeA, ROUTE_TWIN_RELINKED, 1_000);
+  const newerCopy = await openReadyHost(twinUrl, [ROUTE_TWIN, ROUTE_TWIN_RELINKED], undefined, {
+    [ROUTE_TWIN_RELINKED]: 2_000,
+  });
+  workerHosts.push(idleCopy, olderCopy, newerCopy);
+
+  await check("A copy of a host that does not hold a webhook route quits, and the holder keeps the route", async () => {
+    expect(relinkRevoked === 204, `revoke status ${relinkRevoked}`);
+    idleCopy.socket.close();
+    await idleCopy.closed;
+    const body = webhookBody("twin-newer");
+    const deliveryId = "msg_twin_newer";
+    const result = await post(homeA, ROUTE_TWIN, body, standardHeaders(deliveryId, body));
+    expect(result.status === 200, `status ${result.status}`);
+    expect(
+      newerCopy.deliveries.some((delivery) => delivery.deliveryId === deliveryId && delivery.verified),
+      "The newest copy did not get the delivery.",
+    );
+    expect(
+      !olderCopy.deliveries.some((delivery) => delivery.deliveryId === deliveryId),
+      "The older copy got the delivery.",
+    );
+    return "three copies of one host; the oldest copy quit; the newest copy that connected last got the webhook";
+  });
+
+  await check(
+    "When the copy that holds a webhook route quits, the other live copy gets the route at once",
+    async () => {
+      newerCopy.socket.close();
+      await newerCopy.closed;
+      let attempts = 0;
+      await until(async () => {
+        attempts += 1;
+        const body = webhookBody(`twin-older-${attempts}`);
+        const result = await post(homeA, ROUTE_TWIN, body, standardHeaders(`msg_twin_older_${attempts}`, body));
+        return result.status === 200;
+      }, "the older copy takes the webhook route");
+      const deliveryId = `msg_twin_older_${attempts}`;
+      expect(
+        olderCopy.deliveries.some((delivery) => delivery.deliveryId === deliveryId && delivery.verified),
+        "The older copy did not get the delivery.",
+      );
+      return `the newest copy quit; the older copy got webhook ${deliveryId} with a verified signature, with no reconnect`;
+    },
+  );
+
+  await check("A copy with a revoked link of a webhook route does not take the route", async () => {
+    const body = webhookBody("twin-relinked");
+    const deliveryId = "msg_twin_relinked";
+    const result = await post(homeA, ROUTE_TWIN_RELINKED, body, standardHeaders(deliveryId, body));
+    expect(result.status === 503, `status ${result.status}`);
+    expect(
+      !olderCopy.deliveries.some((delivery) => delivery.deliveryId === deliveryId),
+      "The older copy got a delivery for a link that was revoked.",
+    );
+    return "the route was revoked through 1000 and linked again at 2000 on the newest copy; after it quit, the copy with link 1000 got nothing and the sender got 503";
+  });
+
   await check("When the target home is stopped, b answers 503 at once and no hang", async () => {
     ingress.socket.close();
     homeA.child.kill("SIGTERM");
@@ -641,8 +871,11 @@ try {
   record("scenario", false, error instanceof Error ? error.message : String(error));
 } finally {
   host?.socket.close();
+  for (const opened of workerHosts) opened.socket.close();
   homeA.child.kill("SIGTERM");
   homeB.child.kill("SIGTERM");
+  workerHome.child.kill("SIGTERM");
+  for (const recorder of discordRecorders) recorder.close();
   plane.close();
   turnServer.close();
   dnsServer.close();
@@ -654,7 +887,9 @@ const report = {
   passed,
   checks,
   routeWakes,
+  discordRequests,
   deliveries: host?.deliveries ?? [],
+  workerDeliveries: workerHosts.flatMap((opened) => opened.deliveries),
   serviceOutput: passed ? [] : serviceOutput.slice(-80),
 };
 writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);

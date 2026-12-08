@@ -3,6 +3,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpToolApproval": "使用 {app} 應用：{tool}",
   "status.agent.claudeWriteOutside": "寫入 {path}，位置在助手工作區、共享資料夾和臨時資料夾之外。",
   "status.agent.contextCleared": "上下文已清空，將從這裡開始新對話。",
   "status.agent.instructionsChanged": "更新了它的指令",
@@ -16,6 +17,7 @@ export const messages = {
   "status.agent.modelSwitchedForNoLicense":
     "Google 表示你的帳戶無法使用 {previous}。已切換到 {model}。要再次嘗試，請選擇它。",
   "status.agent.modelReturnedAfterError": "供應商出錯後，已切回 {model}。",
+  "status.agent.modelReturnedWhenListed": "{model} 已再次可用，已切回。",
   "status.agent.modelSwitchedForRemovedModel": "{previous} 已不可用，已切換到 {model}。",
   "status.agent.marketplaceSuggested": "推薦了一個市場應用：{app}。",
   "status.agent.settingShown": "顯示了一個設定：{setting}。",
@@ -99,6 +101,7 @@ export const messages = {
   "status.agent.memoriesUpdating": "正在更新記憶…",
   "status.agent.skillUsing": "正在使用技能 {name}…",
   "status.agent.backdropSetting": "正在更改背景…",
+  "status.agent.dashboardUpdating": "正在更新儀表板…",
   "status.agent.skillReading": "正在讀取技能…",
   "status.agent.toolStepFailed": "工具步驟失敗；正在檢視結果並決定下一步…",
   "status.agent.toolResultReviewing": "正在檢視最新的工具結果…",
@@ -152,6 +155,12 @@ export const messages = {
   "status.agent.location.placeholder": "城市、地址或地點",
   "status.agent.location.submit": "共享",
   "status.agent.location.shared": "已共享位置",
+  "status.agent.health.field": "健康",
+  "status.agent.health.readPlaceholder": "在 iPhone 上開啟這個對話即可共享",
+  "status.agent.health.writePlaceholder": "在 iPhone 上開啟這個對話即可儲存",
+  "status.agent.health.submit": "傳送",
+  "status.agent.health.shared": "已共享健康資料",
+  "status.agent.health.saved": "已儲存到「健康」",
   "status.agent.vaultExpiryHint": "MM/YY",
   "status.agent.vaultField.website": "網站",
   "status.agent.vaultField.username": "使用者名稱或電子郵件",
@@ -173,6 +182,7 @@ export const messages = {
   "status.agent.nextStepContinues": "助手在下一步之前停下了。繼續工作（{current}/{limit}）。",
   "status.agent.planContinues": "計劃還有未完成的步驟。助手繼續工作（{current}/{limit}）。",
   "status.agent.planStopped": "助手已停止，但計劃還有未完成的步驟。傳送訊息即可繼續。",
+  "status.agent.turnStopped": "助手已停止。",
   "status.agent.continuationLimitReached": "請求完成前助手已停止，且無法再自動繼續。傳送訊息即可繼續。",
   "status.agent.compactionContinues": "助手壓縮上下文時連線中斷。助手將繼續工作。",
   "status.agent.providerExitContinues": "助手在完成回答前停止了。助手將繼續工作。",

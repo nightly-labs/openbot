@@ -25,6 +25,7 @@ import {
   type ViewInstance,
 } from "react-native";
 import { useCSSVariable } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import {
   answerExtensionSignIn,
   denyExtensionSignIn,
@@ -105,7 +106,7 @@ function OutcomeIcon({ step }: { step: Step }) {
     step === "expired" ? Clock : step === "snoozed" ? BellOff : neutral ? ShieldCheck : good ? CircleCheck : CircleX;
   return (
     <View className="size-14 items-center justify-center rounded-full" style={{ backgroundColor: background }}>
-      <Icon color={color} size={28} strokeWidth={1.8} />
+      <Icon color={color} size={28} />
     </View>
   );
 }
@@ -130,9 +131,9 @@ function SnoozeMenu({ disabled, onSnooze }: { disabled: boolean; onSnooze: (snoo
         className="min-h-11 flex-row items-center gap-1.5 px-3"
         style={{ opacity: disabled ? 0.5 : 1 }}
       >
-        <BellOff color={foreground} size={18} strokeWidth={1.9} />
+        <BellOff color={foreground} size={18} />
         <Typography.Paragraph weight="semibold">{t("mobile.auth.extensionSignIn.snooze")}</Typography.Paragraph>
-        <ChevronDown color={foreground} size={16} strokeWidth={1.9} />
+        <ChevronDown color={foreground} size={16} />
       </View>
     </MenuView>
   );
@@ -201,7 +202,6 @@ export function ExtensionSignInScreen() {
   const [picked, setPicked] = useState<number | null>(null);
   const [snoozedUntil, setSnoozedUntil] = useState<number | null>(null);
   const [undoing, setUndoing] = useState(false);
-  const [undoError, setUndoError] = useState<string | null>(null);
   const [run, setRun] = useState<WaveRun | null>(null);
   const { height: windowHeight } = useWindowDimensions();
   const bodyRef = useRef<ViewInstance>(null);
@@ -378,7 +378,6 @@ export function ExtensionSignInScreen() {
   const undo = async () => {
     if (!session || undoing) return;
     setUndoing(true);
-    setUndoError(null);
     try {
       await turnOnExtensionSignIn(session);
       saveExtensionSignInSnooze(null);
@@ -386,8 +385,9 @@ export function ExtensionSignInScreen() {
       router.back();
     } catch (error) {
       handleSessionError(error, session);
-      setUndoError(errorMessage(error, t("mobile.settings.profile.extensionSignIn.failed")));
-      void haptics.notification("error");
+      const title = t("mobile.settings.profile.extensionSignIn.failed");
+      const message = errorMessage(error, title);
+      showFailureAlert(error, "auth", title, message === title ? undefined : message);
     } finally {
       setUndoing(false);
     }
@@ -467,16 +467,9 @@ export function ExtensionSignInScreen() {
             </View>
           ) : null}
           {step === "snoozed" ? (
-            <View className="gap-2">
-              <Button variant="secondary" isDisabled={undoing} onPress={() => void undo()}>
-                {undoing ? <Spinner /> : <Button.Label>{t("mobile.auth.extensionSignIn.undo")}</Button.Label>}
-              </Button>
-              {undoError ? (
-                <Typography.Paragraph accessibilityRole="alert" align="center" className="text-danger-text">
-                  {undoError}
-                </Typography.Paragraph>
-              ) : null}
-            </View>
+            <Button variant="secondary" isDisabled={undoing} onPress={() => void undo()}>
+              {undoing ? <Spinner /> : <Button.Label>{t("mobile.auth.extensionSignIn.undo")}</Button.Label>}
+            </Button>
           ) : null}
           {step === "failed" ? (
             <Button variant="secondary" onPress={retry}>

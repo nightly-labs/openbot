@@ -90,7 +90,7 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "כש-{model} מגיע למגבלת השימוש שלו לפני ש-{name} מתחיל לכתוב, {name} שואל אותך באיזה מודל להשתמש.",
   "agentSettings.backupModels.introAutomatic":
-    "כש-{model} מגיע למגבלת השימוש שלו, {name} עובר למודל הזמין הראשון לפי הסדר. {name} עובר גם כש-{model} נכשל בשגיאת ספק לפני ש-{name} מתחיל לכתוב.",
+    "כש-{model} מגיע למגבלת השימוש או ההוצאות שלו, {name} עובר למודל הזמין הראשון לפי הסדר. {name} עובר גם כש-{model} נכשל בשגיאת ספק לפני ש-{name} מתחיל לכתוב.",
   "agentSettings.backupModels.ask": "לשאול לפני המעבר",
   "agentSettings.backupModels.order": "סדר",
   "agentSettings.backupModels.listLabel": "מודלי גיבוי, לפי הסדר",
@@ -102,6 +102,7 @@ export const messages = {
   "agentSettings.backupModels.remove": "הסרת {model}",
   "agentSettings.backupModels.limited": "מגבלת השימוש הושגה · מדולג",
   "agentSettings.backupModels.unavailable": "אינו זמין כעת · מדולג",
+  "agentSettings.backupModels.workspaceOnly": "לא עובד עם סביבת עבודה בלבד · מדולג",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
   "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":
@@ -111,6 +112,18 @@ export const messages = {
   "agentSettings.groups.does": "עושה",
   "agentSettings.groups.rules": "כללים",
   "agentSettings.saveFailed": "לא ניתן לשמור את הגדרות הסוכן.",
+  "agentSettings.voice.title": "קול",
+  "agentSettings.voice.default": "ברירת מחדל",
+  "agentSettings.voice.female": "נשי",
+  "agentSettings.voice.male": "גברי",
+  "agentSettings.voice.other": "אחר",
+  "agentSettings.voice.liveFor": "שיחה קולית של {name}",
+  "agentSettings.voice.spokenFor": "תשובות מוקראות של {name}",
+  "agentSettings.voice.list.title": "קולות הסוכנים",
+  "agentSettings.voice.list.search": "חיפוש סוכנים",
+  "agentSettings.voice.list.distinct": "לתת לכל סוכן קול משלו",
+  "agentSettings.voice.list.noMatch": "אין סוכנים תואמים.",
+  "agentSettings.voice.list.saveFailed": "לא ניתן לשמור את קולות הסוכנים. נסו שוב.",
 
   "agentSettings.name": "שם",
   "agentSettings.nameLabel": "שם הסוכן",

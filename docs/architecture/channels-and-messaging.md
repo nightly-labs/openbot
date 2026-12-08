@@ -56,6 +56,17 @@ and opens the agent's chat. The app opens the thread as it opens the thread of a
 route of the agent's chat, and the thread opens when the app can navigate
 (`live-activity-link.ts`).
 
+The host never starts an activity, so a card that the user swipes away stays away while the app is
+closed. The phone remembers the swipe in `live-activity-dismissals.json`. A failed turn stays hidden
+until the host clears it. An unread view does not start again while each agent in it has the same first
+unread reply and no more unread replies than at the swipe; a new reply, a request, a failure or new work
+shows the card again. The phone keeps this through a cold start, while the read state of a server is
+still loading, so an agent that is not in the list yet does not clear the swipe. iOS does not tell a
+swipe from a card that the host ended, and the host can change the card while the app is closed. So
+the phone keeps only the unread view that it showed itself: a card that the host changed to a view the
+phone did not show can come back once after a swipe, but a card that the host ended never hides a new
+reply.
+
 ## iPhone notifications
 
 A host sends an iOS notification when an agent finishes a turn, stops with an error, cannot start a
@@ -530,6 +541,33 @@ started with until it ends, and a task with an active assignment starts no secon
 still waits for channel work on all of the host (`hasActiveWork`). These controls do not restrict
 provider process privileges.
 
+`ChannelService.taskWaits` gives the reason why each queued task waits, and the channel shows it
+above the composer (#6067, #19371). `agent-busy` names the other channel where the owner works.
+`channel-full` names the agents that hold the 2 places (`workingAgentIds`). `resource` names the
+browser, or the last part of the folder path (`folderName`, never the full path), and the agent that
+uses it first (`holderAgentId`): the agent of a running assignment in any channel, or of an older
+queued task that the scheduler lets go first. A peer with `channel-task-waits-v2` (protocol 10) gets
+these fields. A peer with only `channel-task-waits-v1` gets no `resource` wait and a `channel-full`
+wait without names, as before. The host leaves out the names of agents that the viewer cannot see.
+When the active assignments of a channel change, the other channels with a queued task that reserves
+a resource are read again, so the note stays current.
+
+`taskWaits` leaves out a task that waits because its owner, or the lead that must route it, is at a
+usage limit (#24399). Each client makes this note itself, from the agent usage limits that it already
+reads (`agent-usage-limit-v1` on a joined server), with `channelLimitWaits` in
+`@openbot/team-client/channel-limit-waits`: "Waiting - {name} is at its usage limit until {reset}",
+or the form with no time when the reset time is unknown or past. It takes each queued task whose root
+task is not stopped and whose dependencies are all on the page and completed, and the agent of the
+task (or the lead when the task has no owner). The notes above the composer and on the phone show
+each text one time. The desktop shows the note under the request, or above the composer when the
+request is not loaded, and
+hides it only while the usage-limit card of that agent shows, so the note stays after "Wait for the
+reset", with no ready backup model, and on a joined server. The web client shows it in the same
+place. The phone shows it with the other wait notes above the composer. The host, the Team API and
+the wait type do not change, so a host without `agent-usage-limit-v1` shows no note, as before. The
+runtime snapshot lists the agents that wait for a limit; while an agent moves to a ready backup model,
+the note can show for a moment.
+
 A channel turn can use `ask_ui`, the plan card (`acknowledge_request`) and `html_render`. The
 question, the card and the visual reply are copied into the channel, so each member who reads the
 channel sees them and can answer. Screen capture in a channel turn always asks, also with Full
@@ -780,7 +818,8 @@ the answer. Every answer comes from OpenBot.
   can move it to another of its hosts; another account gets `slack_workspace_taken`.
 - **Events.** Slack posts every workspace's events and button presses to one URL,
   `https://hooks.openbot.run/v1/slack/events` (the development app: `signal.openbot.run`). Signal checks Slack's signature with the app's
-  signing secret, answers `url_verification`, and reads only the app ID and the workspace ID. Each
+  signing secret, answers `url_verification`, and reads only the app ID, the workspace ID, the event
+  type and, for `app_uninstalled`, the event time. Each
   signing secret is bound to its app, and a route is one app in one workspace, so the production and
   development apps can share a workspace. It passes the exact body to the `ingress` socket (`SignalIngress` in main, a plain `ws` client: no WebRTC, so no hidden
   window) that holds a route ticket for that workspace, and returns the host's answer within 2.5 s,
@@ -796,6 +835,16 @@ the answer. Every answer comes from OpenBot.
   `/v2/remote/resume/validate`) which links of the ticket D1 still has. A route ticket issued after
   the start gets no extra check. Discord, Telegram and webhook route tickets use the same rule. The host trusts a delivery because Signal checked the signature; no host has the
   signing secret.
+- **Uninstall.** When Slack sends `app_uninstalled`, Signal first passes the event to the host as
+  usual. Then it asks the account service to unlink the
+  workspace (`/v2/remote/slack-route/removed`, signed), also when no host took the event. The
+  account service deletes only a link older than the event time, so a late or repeated event does
+  not remove a new install, and it sends `slack-route-revoked`. When the account service does not
+  confirm, Signal answers 503 and Slack sends the event again. When no host took the event, the
+  answer stays 503 after the release, and the release of a repeated event changes nothing. A release
+  continues when Slack closes the request. An account service without the route
+  answers 404, and Signal keeps the old behavior. So a host that is offline when the app is removed
+  does not keep the workspace, and another account can connect it.
 - **Not linked.** The account service names the workspace IDs beside the ticket, and the host keeps
   them for the open socket (`SignalIngress.onLinkedRoutes`). A workspace connection that is not in them
   reports `not_linked`, not `connected`: Signal sends its events to another host, such as after the
@@ -814,8 +863,12 @@ must not reach any host. Only Signal has it (`TELEGRAM_BOT_TOKENS`), and the con
   (`telegram_chat_routes`, `telegram_link_codes`: hashes only, no chat name), routes the chat to that
   host's socket at once, and passes the update on with `linked: true`; the host makes the
   connection only on that flag, because anyone in a routed chat can send a `/start` with any code.
-  The open code holds the host's socket until the link or its expiry, as no connection may hold it. When
-  the Worker refuses the link (`telegram_chat_taken` for a chat of another account, `telegram_chat_limit`,
+  The open code holds the host's socket until the link or its expiry, as no connection may hold it. In a
+  direct chat only its Telegram user can send the code, so a valid code of another account moves the
+  chat to that account; the Worker sends `telegram-route-revoked` for the old route, and the old host
+  shows the chat as not linked. A stale claim, for example after a Disconnect that could not reach the
+  Worker, then cannot block the user. When
+  the Worker refuses the link (`telegram_chat_taken` for a group of another account, `telegram_chat_limit`,
   `telegram_link_invalid` for an expired or used code) or does not answer, Signal does not pass the
   update on. It posts one `status.messaging.telegramLink*` reply in the chat, at most once in 30 s for
   each chat and reason: a generic text in a group (the try-again text when the Worker did not answer),
@@ -1014,7 +1067,29 @@ the token and does the platform work for the hosts:
   replies to that message, so a reply to an OpenBot post names the conversation through the replied
   post's own reference. A direct message has no guild, so Signal answers it once with a fixed line.
 
-**WhatsApp.** A WhatsApp number links as a device of the host, so the host holds its own session and
+**WhatsApp agent.** The default WhatsApp connection (platform `whatsapp-agent`) uses the WhatsApp
+Agent Platform API with the API key of one WhatsApp agent
+(`src/backend/messaging/whatsapp-agent/`). The key is the stored credential `whatsappAgentToken`. A new
+row gets the workspace id `wa-` and the start of the key's SHA-256, saved in the credentials. A key that
+is already saved connects to its row again, and a new key for a row (`replaceWorkspaceId`) keeps the row,
+its agent and its conversations. A host keeps up to 5 rows (`WHATSAPP_AGENT_LIMIT`), as WhatsApp allows
+5 agents.
+
+- **Agent.** The user selects the OpenBot agent that answers when connecting. It is the connection's
+  `orchestratorAgentId`. Disconnect deletes the key and never deletes the agent.
+- **Transport.** `WhatsAppAgentTransport` long-polls `GET /updates` (first poll with timeout 0, then
+  25 s). The connect step reads the newest offset first, so OpenBot does not answer the backlog. The
+  next offset and the owner's WhatsApp id are saved in the credentials after each page, so a restart
+  goes on from there. 401 stops the connection as `invalid_token`; 409 (a newer poll replaced this
+  one) and 429 wait 60 s; other errors retry with a back-off up to 60 s.
+- **Adapter.** Only the agent's creator can write, so every message is from the owner (`fromOwner`).
+  The API has no edit, no delete and no history: OpenBot posts no status message, marks a message
+  read with a typing indicator in place of 👀, and keeps the last 200 messages in memory for
+  `messaging_history`. Approvals use the "Reply 1 or 2" text of personal WhatsApp.
+- **Files.** Uploads go through `POST /media`, downloads through `GET /media/<id>` and the returned
+  URL, with the key, only from WhatsApp or Meta hosts, without redirects, and up to the size limit.
+
+**WhatsApp (legacy).** A WhatsApp number links as a device of the host, so the host holds its own session and
 no OpenBot service takes part: no Signal route, no account service row, no route ticket. A connection
 is one linked number (`workspace_id` is the number in digits).
 
@@ -1045,11 +1120,15 @@ is one linked number (`workspace_id` is the number in digits).
   that long. After the third stalled handler in an hour, the session drops the socket and shows
   `error` until Reconnect or a wake of the computer. When WhatsApp does not confirm a post within 10
   seconds after the send, and no other post waits for its ack, the session reconnects too; this does
-  not count as a stall. Routine results set `WhatsAppPostNeedsConfirmation`: a part of a routine
-  result that WhatsApp does not confirm in those 10 seconds fails with `WhatsAppPostUnconfirmed` after
-  OpenBot sends the other parts, so the routine run history shows it as uncertain with Send again,
-  not as sent. OpenBot does not send it again by itself, so a result that arrives late is not doubled.
-  Other posts still count as sent after a slow ack. Posts wait up to 5 minutes
+  not count as a stall. Routine results and the agent's `messaging_post` tool set
+  `WhatsAppPostNeedsConfirmation`: a part of such a post that WhatsApp does not confirm in those 10
+  seconds fails with `WhatsAppPostUnconfirmed` (`not_confirmed`) after OpenBot sends the other parts.
+  The routine run history shows it as uncertain with Send again, not as sent, and `messaging_post`
+  tells the agent that WhatsApp did not confirm it, so the agent asks the user to check the chat.
+  OpenBot still keeps the post in the chat history, its thread and the agent's ping, so a post that
+  arrives late is in the agent's context and a reply to it reaches the agent. OpenBot does not send it
+  again by itself, so a post that arrives late is not doubled. File uploads and other posts still count
+  as sent after a slow ack. Posts wait up to 5 minutes
   for the socket, keep at least a second between posts to one chat, and get their message id before
   the send, so an echo in the owner's own chat is never read as a request.
 - **Link.** `WhatsAppConnect` pairs a new device in a new store (QR code, or a pairing code for a
@@ -1079,6 +1158,9 @@ is one linked number (`workspace_id` is the number in digits).
   and its copy, and an edit changes the text, only when the sender is the saved `author_id`: the sender
   chooses the message id. A group admin's delete of another person's message is not followed. `MessagingService` deletes the rows and copies older than 90 days at start and
   each hour, also those of a number that is off; a disconnect deletes all of them for the connection.
+  `messaging_history` gives each WhatsApp message a `direction` from the saved `author_id`: `outgoing`
+  when it is the linked number (the owner's messages from any device and OpenBot's posts), else
+  `incoming`. The number's own chat and a row with an empty `author_id` get none.
 - **Joined servers.** `connectors-v1` and `routine-results-v1` stay as released: a host leaves
   WhatsApp out of both, and the desktop IPC endpoints `messaging:*-whatsapp-*` are local only. A client
   that sends `routine-results-whatsapp-v1` also gets the WhatsApp numbers in the routine-results

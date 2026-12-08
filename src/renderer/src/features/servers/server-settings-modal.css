@@ -207,7 +207,6 @@
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
   flex: 0 0 auto;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .server-settings-invite-hint {
@@ -607,9 +606,20 @@
   }
 }
 
-.server-settings-timezone-pending {
+.ui-skeleton.server-settings-pending-control {
+  width: 168px;
+  height: var(--openbot-control-md);
+  border-radius: var(--openbot-radius-md);
+}
+
+.ui-skeleton.server-settings-pending-wide {
   width: 220px;
-  min-height: var(--openbot-control-sm);
+}
+
+.ui-skeleton.server-settings-pending-line {
+  width: 60%;
+  min-height: var(--openbot-leading-sm);
+  margin-top: var(--openbot-space-1);
 }
 
 .server-settings-credits-field {

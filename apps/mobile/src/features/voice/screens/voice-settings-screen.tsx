@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { UsageSegments } from "@/features/agents/components/usage-segments";
+import { CAR_NAME_KEY, carPlaySupported } from "@/features/car-play/car-play-native";
 import { modelCaptureAvailable } from "@/features/chat/components/use-model-dictation";
 import {
   SettingsContent,
@@ -19,6 +20,7 @@ import {
 } from "@/features/settings/components/settings-content";
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
+import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { DictationLanguageSection } from "../components/dictation-language-section";
@@ -32,7 +34,13 @@ import { canChangeReplySpeed } from "../model/reply-voice";
 import { conversationAudioSupported, speechNative } from "../model/speech-native";
 import { playVoiceCue } from "../model/voice-cues";
 import { chosenModelId, usePreferredLanguages, voiceModel } from "../model/voice-models";
-import { loadVoiceProfile, speakerModelSupported, useVoiceProfile } from "../model/voice-profile";
+import {
+  loadCarVoiceProfile,
+  loadVoiceProfile,
+  speakerModelSupported,
+  useCarVoiceProfile,
+  useVoiceProfile,
+} from "../model/voice-profile";
 import { saveVoiceSettings, TURN_PAUSE_LIMITS, turnPauseMs, useVoiceSettings } from "../model/voice-settings";
 import { languageListText } from "./voice-languages-screen";
 
@@ -69,7 +77,7 @@ export function ChoiceRow({
       disclosure={false}
       disabled={disabled}
       supportingText={supportingText}
-      trailing={checked ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+      trailing={checked ? <Check size={18} color={accent} /> : null}
       onPress={onPress}
     >
       <Typography.Paragraph>{label}</Typography.Paragraph>
@@ -77,7 +85,7 @@ export function ChoiceRow({
   );
 }
 
-function ConversationSection({ onError }: { onError: (message: string) => void }) {
+function ConversationSection({ onError }: { onError: (message: string, cause: unknown) => void }) {
   const { t, format } = useText();
   const { theme } = useUniwind();
   const ready = useVoiceSettings((state) => state.ready);
@@ -86,13 +94,16 @@ function ConversationSection({ onError }: { onError: (message: string) => void }
   const speed = useVoiceSettings((state) => state.speed);
   const onlyMyVoice = useVoiceSettings((state) => state.onlyMyVoice);
   const hasProfile = useVoiceProfile((state) => state.embedding !== null);
+  const carOnlyMyVoice = useVoiceSettings((state) => state.carOnlyMyVoice);
+  const hasCarProfile = useCarVoiceProfile((state) => state.embedding !== null);
   useEffect(() => {
     void loadVoiceProfile();
+    void loadCarVoiceProfile();
   }, []);
   const [dragged, setDragged] = useState<number | null>(null);
   const shown = dragged ?? saved;
   const lastStep = useRef(shown);
-  const failed = () => onError(t("mobile.settings.saveFailed"));
+  const failed = (cause: unknown) => onError(t("mobile.settings.saveFailed"), cause);
   const showsInterruptions = conversationAudioSupported || layoutPreview;
   const showsSpeed = canChangeReplySpeed || layoutPreview;
   return (
@@ -152,6 +163,17 @@ function ConversationSection({ onError }: { onError: (message: string) => void }
           <Typography.Paragraph>{t("mobile.settings.voice.profile.title")}</Typography.Paragraph>
         </SettingsRow>
       ) : null}
+      {showsInterruptions && ((speakerModelSupported && carPlaySupported) || layoutPreview) ? (
+        <SettingsRow
+          value={t(
+            carOnlyMyVoice && hasCarProfile ? "mobile.settings.voice.profile.on" : "mobile.settings.voice.profile.off",
+          )}
+          disabled={!ready}
+          onPress={() => router.push("/settings/voice-carplay")}
+        >
+          <Typography.Paragraph>{t(CAR_NAME_KEY)}</Typography.Paragraph>
+        </SettingsRow>
+      ) : null}
       {showsSpeed ? (
         <View className="gap-3 px-4 py-3">
           <Typography.Paragraph>{t("mobile.settings.voice.speed.title")}</Typography.Paragraph>
@@ -175,7 +197,7 @@ function ConversationSection({ onError }: { onError: (message: string) => void }
   );
 }
 
-function CueSoundsSection({ onError }: { onError: (message: string) => void }) {
+function CueSoundsSection({ onError }: { onError: (message: string, cause: unknown) => void }) {
   const { t } = useText();
   const { theme } = useUniwind();
   const ready = useVoiceSettings((state) => state.ready);
@@ -190,7 +212,9 @@ function CueSoundsSection({ onError }: { onError: (message: string) => void }) {
           dark={theme === "dark"}
           onValueChange={(next) => {
             if (next) void playVoiceCue("start", "separate");
-            void saveVoiceSettings({ cues: next }).catch(() => onError(t("mobile.settings.saveFailed")));
+            void saveVoiceSettings({ cues: next }).catch((cause: unknown) =>
+              onError(t("mobile.settings.saveFailed"), cause),
+            );
           }}
         />
       </SettingsRow>
@@ -214,7 +238,7 @@ export function ListenRow({ enabled, playing, onPress }: { enabled: boolean; pla
   );
 }
 
-function GptLiveSection({ onError }: { onError: (message: string) => void }) {
+function GptLiveSection({ onError }: { onError: (message: string, cause: unknown) => void }) {
   const { t } = useText();
   const { theme } = useUniwind();
   const ready = useVoiceSettings((state) => state.ready);
@@ -230,7 +254,9 @@ function GptLiveSection({ onError }: { onError: (message: string) => void }) {
             label={t("mobile.settings.voice.gptLive.title")}
             dark={theme === "dark"}
             onValueChange={(gptLive) =>
-              void saveVoiceSettings({ gptLive }).catch(() => onError(t("mobile.settings.saveFailed")))
+              void saveVoiceSettings({ gptLive }).catch((cause: unknown) =>
+                onError(t("mobile.settings.saveFailed"), cause),
+              )
             }
           />
         </SettingsRow>
@@ -267,9 +293,9 @@ export function VoiceSettingsScreen() {
   const ready = useVoiceSettings((state) => state.ready);
   const languages = usePreferredLanguages();
   const canRecognize = modelCaptureAvailable() || layoutPreview;
-  const [error, setError] = useState<string | null>(null);
-  const showError = useRef((message: string) => {
-    setError(message);
+  const [error, setError] = useState<{ text: string; cause: unknown } | null>(null);
+  const showError = useRef((text: string, cause: unknown) => {
+    setError({ text, cause });
     void haptics.notification("error");
   }).current;
   useEffect(() => {
@@ -325,11 +351,7 @@ export function VoiceSettingsScreen() {
       <ConversationSection onError={showError} />
       {speechNative || layoutPreview ? <CueSoundsSection onError={showError} /> : null}
       {liveVoiceWebRtc || layoutPreview ? <GptLiveSection onError={showError} /> : null}
-      {error || preview.error ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-          {error ?? preview.error}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError error={error?.text ?? preview.error} cause={error?.cause} className="px-4" />
     </SettingsContent>
   );
 }

@@ -11,6 +11,7 @@ import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, useText } from "@/shared/lib/text";
 import { ChannelAvatar } from "../components/channel-avatar";
@@ -40,7 +41,6 @@ export function DeletedChatsScreen() {
       .command(serverId, { type: "restore", operationId: Crypto.randomUUID(), channelId: channel.id })
       .then(() => haptics.notification())
       .catch((cause: unknown) => {
-        void haptics.notification("error");
         const text = currentText();
         showFailureAlert(
           cause,
@@ -65,14 +65,18 @@ export function DeletedChatsScreen() {
         </Typography.Paragraph>
       </View>
       {state.error ? (
-        <Typography.Paragraph accessibilityRole="alert">
-          {errorMessage(state.error.cause, t("mobile.channel.loadFailed"))}
-        </Typography.Paragraph>
+        <RetryLine
+          message={errorMessage(state.error.cause, t("mobile.channel.list.loadFailed"))}
+          retrying={state.loading}
+          onRetry={() => void state.store.refresh(serverId)}
+        />
       ) : null}
       {!deleted.length ? (
-        <Typography.Paragraph>
-          {t(state.loading ? "mobile.channel.deleted.loading" : "mobile.channel.deleted.empty")}
-        </Typography.Paragraph>
+        state.error ? null : (
+          <Typography.Paragraph>
+            {t(state.loading ? "mobile.channel.deleted.loading" : "mobile.channel.deleted.empty")}
+          </Typography.Paragraph>
+        )
       ) : (
         <View className="overflow-hidden rounded-3xl bg-control">
           {deleted.map((channel) => (
@@ -122,7 +126,7 @@ export function DeletedChatsScreen() {
                   style={{ opacity: restoring !== null && restoring !== channel.id ? 0.5 : 1 }}
                   onPress={() => restore(channel)}
                 >
-                  <RotateCcw color={String(foreground)} size={16} strokeWidth={1.9} />
+                  <RotateCcw color={String(foreground)} size={16} />
                   <Typography.Paragraph type="body-xs" weight="semibold">
                     {t("mobile.channel.deleted.restore")}
                   </Typography.Paragraph>
