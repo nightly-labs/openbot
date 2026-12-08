@@ -1,10 +1,10 @@
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { Schema } from "effect";
 import type { CachedSession, SessionCacheKey } from "../src/server/session-cache";
-import { freePort } from "./local-ports";
 import type { ProbeRequest } from "./session-feed-shared-worker";
 
 const run = promisify(execFile);
@@ -45,6 +45,20 @@ const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
 function check(name: string, passed: boolean, detail?: unknown) {
   checks.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
   console.log(`${passed ? "ok" : "FAIL"} ${name}${passed ? "" : ` ${JSON.stringify(detail ?? null)}`}`);
+}
+
+function freePort(): Promise<number> {
+  return new Promise((resolvePort, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      server.close(() => {
+        if (address && typeof address === "object") resolvePort(address.port);
+        else reject(new Error("No free port."));
+      });
+    });
+  });
 }
 
 function workerConfig(name: string, main: string, mode: Mode, peer: string | null) {
@@ -91,7 +105,7 @@ async function startStack(mode: Mode): Promise<Stack> {
     maxBuffer: 64 * 1024 * 1024,
   });
   const port = await freePort();
-  const inspector = await freePort([port]);
+  const inspector = await freePort();
   const child = spawn(
     WRANGLER,
     [
