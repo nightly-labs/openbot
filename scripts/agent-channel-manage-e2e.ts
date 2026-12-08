@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type ChannelMessage, isChannelChangeMarker } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-channel-manage-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-channel-manage-"));
@@ -199,8 +200,7 @@ function jsonLines<T>(path: string): T[] {
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .slice(0, -1)
     .filter(Boolean)
     .map((line) => JSON.parse(line));

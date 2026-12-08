@@ -306,6 +306,11 @@ async function waitForEntryState(home: Home, isEntry: boolean) {
   await until(
     async () => {
       if (home.child.exitCode !== null) throw new Error(`Signal ${home.id} exited with code ${home.child.exitCode}.`);
+      const ready = await fetch(`http://127.0.0.1:${home.healthPort}/health/ready`).then(
+        (response) => response.ok,
+        () => false,
+      );
+      if (!ready) return false;
       const text = await metrics(home).catch(() => "");
       return metric(text, `openbot_remote_signal_entry{signal="${home.id}"}`) === (isEntry ? 1 : 0);
     },
@@ -533,6 +538,9 @@ async function openReadyHost(url: string, routes: string[], signal?: string): Pr
   const opened = openIngressHost(url, await ingressHello(routes, signal));
   await Promise.race([
     opened.ready,
+    opened.closed.then(({ code, reason }) => {
+      throw new Error(`The ingress host was closed before ready: ${code} "${reason}".`);
+    }),
     new Promise((_, reject) => setTimeout(() => reject(new Error("The ingress host got no ready.")), WAIT_MS)),
   ]);
   return opened;

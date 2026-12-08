@@ -13,6 +13,7 @@ import type { ClaudeCliInfo } from "../src/backend/cli";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const HELD = process.argv.find((arg) => arg.startsWith("--held="))?.slice("--held=".length) ?? null;
 const HELD_TAKEOVER = HELD === "takeover";
@@ -400,10 +401,7 @@ try {
     "the steered answer",
     () => service.shown(agent.id, threadId).includes(STEERED_ANSWER) && service.idle(agent.id),
   );
-  report.priorities = readFileSync(priorityLog, "utf8")
-    .trim()
-    .split("\n")
-    .map((line) => JSON.parse(line));
+  report.priorities = completeLines(readFileSync(priorityLog, "utf8")).map((line) => JSON.parse(line));
   report.turns = service.turns(threadId);
   report.deliveries = service.deliveries(agent.id);
   report.shown = service.shown(agent.id, threadId);

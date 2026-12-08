@@ -134,6 +134,7 @@ async function main() {
   const advance = (milliseconds: number) => probe<{ now: number }>({ op: "advance", milliseconds });
   const read = (isolate: string, mode: D1SplitMode) => probe<ReadResult>({ op: "read", isolate, mode });
   const tick = (isolate: string, mode: D1SplitMode) => probe<TickResult>({ op: "tick", isolate, mode });
+  const freezeClock = (frozen: boolean) => probe<{ now: number }>({ op: "clock", frozen });
   const sql = <T>(database: "main" | "billing", query: string) =>
     probe<{ rows: T[]; now: number }>({ op: "sql", database, sql: query });
   const billingState = async () =>
@@ -148,10 +149,15 @@ async function main() {
 
   const measure = async (label: string, isolate: string, mode: D1SplitMode, tickEveryMinute = false) => {
     let stateReads = 0;
-    for (let second = 0; second < MEASURE_SECONDS; second += 1) {
-      if (tickEveryMinute && second > 0 && second % 60 === 0) await tick("cron", mode);
-      stateReads += (await read(isolate, mode)).stateReads;
-      await advance(SECOND_MS);
+    await freezeClock(true);
+    try {
+      for (let second = 0; second < MEASURE_SECONDS; second += 1) {
+        if (tickEveryMinute && second > 0 && second % 60 === 0) await tick("cron", mode);
+        stateReads += (await read(isolate, mode)).stateReads;
+        await advance(SECOND_MS);
+      }
+    } finally {
+      await freezeClock(false);
     }
     const perMinute = (stateReads * 60) / MEASURE_SECONDS;
     measurements[label] = { stateReads, seconds: MEASURE_SECONDS, perMinute };

@@ -8,6 +8,7 @@ import { AGENT_PROVIDERS, type AgentEvent, PLAN_CONTINUATION_ITEM_TYPE } from "@
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-midturn-compaction-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-midturn-compaction-"));
@@ -216,8 +217,7 @@ interface LoggedEntry {
 
 function logged(): LoggedEntry[] {
   try {
-    return readFileSync(fakeLog, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(fakeLog, "utf8"))
       .filter(Boolean)
       .map((line): LoggedEntry => JSON.parse(line));
   } catch {

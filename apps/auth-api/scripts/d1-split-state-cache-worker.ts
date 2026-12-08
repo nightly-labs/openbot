@@ -13,12 +13,14 @@ export type ProbeRequest =
   | { op: "write"; isolate: string; mode: D1SplitMode; key: string; count: number }
   | { op: "tick"; isolate: string; mode: D1SplitMode }
   | { op: "advance"; milliseconds: number }
+  | { op: "clock"; frozen: boolean }
   | { op: "sql"; database: "main" | "billing"; sql: string };
 
 const STATE_READ = /^\s*SELECT truth\b[^;]*\bFROM billing_d1_state\b/iu;
 const realNow = Date.now.bind(Date);
 let offset = 0;
-Date.now = () => realNow() + offset;
+let frozenAt: number | null = null;
+Date.now = () => frozenAt ?? realNow() + offset;
 
 interface Isolate {
   target: D1Database;
@@ -87,7 +89,15 @@ async function run(request: ProbeRequest, env: ProbeEnv) {
         : { ok: false, error: String(exit.cause), startedAt, endedAt: Date.now() };
     }
     case "advance":
-      offset += request.milliseconds;
+      if (frozenAt === null) offset += request.milliseconds;
+      else frozenAt += request.milliseconds;
+      return { now: Date.now() };
+    case "clock":
+      if (request.frozen) frozenAt ??= Date.now();
+      else if (frozenAt !== null) {
+        offset = frozenAt - realNow();
+        frozenAt = null;
+      }
       return { now: Date.now() };
     case "sql": {
       const database = request.database === "main" ? env.DB : env.BILLING_DB;

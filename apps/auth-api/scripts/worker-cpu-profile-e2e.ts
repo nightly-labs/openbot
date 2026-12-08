@@ -1,9 +1,9 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { Option, Schema } from "effect";
+import { freePort } from "./local-ports";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const APP = join(ROOT, "apps", "auth-api");
@@ -105,19 +105,6 @@ function routes(session: Session): Route[] {
     { name: "GET / (page)", method: "GET", path: "/", page: { lang: "en" }, expectStatus: [200] },
     { name: "GET /de/pricing (page)", method: "GET", path: "/de/pricing", page: { lang: "de" }, expectStatus: [200] },
   ];
-}
-
-async function freePort(): Promise<number> {
-  return await new Promise((resolvePort, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() =>
-        typeof address === "object" && address ? resolvePort(address.port) : reject(new Error("No port.")),
-      );
-    });
-  });
 }
 
 async function run(command: string, args: readonly string[], env: NodeJS.ProcessEnv = process.env): Promise<string> {
@@ -272,7 +259,7 @@ async function startWorker(
   config: string = BUILT_CONFIG,
 ): Promise<Worker> {
   const port = await freePort();
-  const inspectorPort = await freePort();
+  const inspectorPort = await freePort([port]);
   const child = spawn(
     "bunx",
     [

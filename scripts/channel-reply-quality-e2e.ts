@@ -7,6 +7,7 @@ import { agentProviderDescriptor } from "@openbot/contracts/agent-providers";
 import type { ChannelPage, ChannelTask } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { ChannelClient, connectChannelE2e, waitFor, writeReport } from "./channel-e2e-support";
+import { completeLines } from "./complete-lines";
 import { resolveDevelopmentAppDataRoot } from "./development-state-paths";
 
 const REQUEST =
@@ -52,23 +53,19 @@ function packets(channelId: string, agentId: string): string[] {
   const root = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects");
   const directory = readdirSync(root).find((name) => readdirSync(join(root, name)).includes(`${row.id}.jsonl`));
   assert.ok(directory, "The Claude transcript of the resumed member was not found.");
-  return readFileSync(join(root, directory, `${row.id}.jsonl`), "utf8")
-    .split("\n")
-    .flatMap((line) => {
-      if (!line.trim()) return [];
-      const entry = JSON.parse(line);
-      if (!isDynamicRecord(entry) || entry.type !== "user" || !isDynamicRecord(entry.message)) return [];
-      const content = entry.message.content;
-      const text =
-        typeof content === "string"
-          ? content
-          : Array.isArray(content)
-            ? content
-                .map((part) => (isDynamicRecord(part) && typeof part.text === "string" ? part.text : ""))
-                .join("\n")
-            : "";
-      return text.includes("Current assignment:") ? [text] : [];
-    });
+  return completeLines(readFileSync(join(root, directory, `${row.id}.jsonl`), "utf8")).flatMap((line) => {
+    if (!line.trim()) return [];
+    const entry = JSON.parse(line);
+    if (!isDynamicRecord(entry) || entry.type !== "user" || !isDynamicRecord(entry.message)) return [];
+    const content = entry.message.content;
+    const text =
+      typeof content === "string"
+        ? content
+        : Array.isArray(content)
+          ? content.map((part) => (isDynamicRecord(part) && typeof part.text === "string" ? part.text : "")).join("\n")
+          : "";
+    return text.includes("Current assignment:") ? [text] : [];
+  });
 }
 
 try {

@@ -1,11 +1,11 @@
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { cp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { Option, Schema } from "effect";
 import { build, type Plugin } from "esbuild";
+import { freePort } from "./local-ports";
 
 const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -61,20 +61,6 @@ interface Variant {
 
 function tokenHash(token: string): string {
   return createHash("sha256").update(token).digest("base64url");
-}
-
-function freePort(): Promise<number> {
-  return new Promise((resolvePort, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() => {
-        if (address && typeof address === "object") resolvePort(address.port);
-        else reject(new Error("No free port."));
-      });
-    });
-  });
 }
 
 async function baselineVariant(): Promise<Variant> {
@@ -247,7 +233,7 @@ async function startStack(variant: Variant, label: string): Promise<Stack> {
     maxBuffer: 64 * 1024 * 1024,
   });
   const port = await freePort();
-  const inspector = await freePort();
+  const inspector = await freePort([port]);
   const child = spawn(
     WRANGLER,
     [
