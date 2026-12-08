@@ -484,17 +484,26 @@ interface ListedTools {
   count: number;
   names: string[];
   recursive: string | null;
+  invalidName: string | null;
 }
+
+const FUNCTION_NAME = /^[A-Za-z][A-Za-z0-9_-]*$/u;
 
 export const findRecursiveMcpTool = Effect.fnUntraced(function* (server: ResolvedMcpServer, timeoutMs: number) {
   const listed = yield* Effect.result(connectAndCountEffect(server, timeoutMs, null, () => {}));
   return Result.isSuccess(listed) ? listed.success.recursive : undefined;
 });
 
+export const findInvalidMcpToolName = Effect.fnUntraced(function* (server: ResolvedMcpServer, timeoutMs: number) {
+  const listed = yield* Effect.result(connectAndCountEffect(server, timeoutMs, null, () => {}));
+  return Result.isSuccess(listed) ? listed.success.invalidName : undefined;
+});
+
 const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient) {
   const seen = new Set<string>();
   const names: string[] = [];
   let recursive: string | null = null;
+  let invalidName: string | null = null;
   let count = 0;
   let cursor: string | undefined;
   for (;;) {
@@ -504,12 +513,13 @@ const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient) {
     for (const tool of page.tools) {
       if (names.length < MCP_PROBE_TOOL_NAMES) names.push(tool.name.slice(0, 128));
       if (recursive === null && hasSchemaLoop(tool.inputSchema)) recursive = tool.name.slice(0, 128);
+      if (invalidName === null && !FUNCTION_NAME.test(tool.name)) invalidName = tool.name.slice(0, 128);
     }
     count += page.tools.length;
     if (count >= INPUT_LIMITS.mcpToolCount)
-      return { count: INPUT_LIMITS.mcpToolCount, names, recursive } satisfies ListedTools;
+      return { count: INPUT_LIMITS.mcpToolCount, names, recursive, invalidName } satisfies ListedTools;
     cursor = page.nextCursor;
-    if (cursor === undefined || seen.has(cursor)) return { count, names, recursive } satisfies ListedTools;
+    if (cursor === undefined || seen.has(cursor)) return { count, names, recursive, invalidName } satisfies ListedTools;
     seen.add(cursor);
   }
 });
