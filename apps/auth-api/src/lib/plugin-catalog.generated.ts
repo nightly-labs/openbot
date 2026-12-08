@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "2bceff873291240da9b37c3129ba94d7dbdcb4c71e356b4c828e4bb955ade649",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -517,6 +517,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "73507cba964f0b5312541ff84e6b0ac41aa47b2fcfab9c9065ab1b930aaf6f73",
+    },
+    {
+      slug: "calendar0",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "97fde2923e1eb386c78babd68f958d71c84e42115bb4834fe4c29f23f2616587",
     },
     {
       slug: "calendly",
@@ -4737,6 +4743,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://buildkite.com",
     privacyPolicyUrl: "https://buildkite.com/about/legal/privacy-policy/",
     termsUrl: "https://buildkite.com/about/legal/terms-of-service/",
+    skills: [],
+  },
+  calendar0: {
+    slug: "calendar0",
+    name: "calendar0",
+    tagline: "Calendars, tasks and meeting notes",
+    description:
+      "calendar0 lets agents read and change the Google Calendar, Outlook and iCloud calendars you use in calendar0: see what's coming up, find free time and meeting times, and create, move or delete events. Agents can also list, create and update your calendar0 tasks and plan time for them, search your meeting notes and transcripts, and share your booking links. Each user signs in to their own calendar0 account through the browser. A new event with guests sends them invitations, so check it before you approve it.",
+    category: "productivity",
+    creatorName: "calendar0",
+    iconUrl: "https://www.calendar0.app/icons/icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-tomorrow", text: "What's on my calendar tomorrow?" },
+      { id: "prompt-free-time", text: "When am I free on Thursday afternoon?" },
+      { id: "prompt-task", text: "Add a task to renew my passport by Friday and plan an hour for it this week." },
+    ],
+    apps: [
+      {
+        id: "app-calendar0-mcp",
+        name: "calendar0",
+        description:
+          "Events, free time, tasks, meeting notes and booking links, over calendar0's MCP server with browser sign-in.",
+        iconUrl: "https://www.calendar0.app/icons/icon-512.png",
+        server: {
+          name: "calendar0",
+          transport: "http",
+          url: "https://www.calendar0.app/api/mcp",
+          auth: [{ id: "calendar0-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.calendar0.app",
+    privacyPolicyUrl: "https://www.calendar0.app/privacy-policy",
+    termsUrl: "https://www.calendar0.app/terms-of-service",
     skills: [],
   },
   calendly: {
