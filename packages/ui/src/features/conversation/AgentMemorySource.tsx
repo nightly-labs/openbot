@@ -44,8 +44,11 @@ export interface AgentMemorySourceApi {
     agentId: string,
     onRelay?: (relay: AgentMemorySourceRelay | null) => void,
   ): Promise<string>;
+  cancelSignIn?(app: AgentMemoryApp, agentId: string): void;
   subscribe?(agentId: string, listener: () => void): () => void;
 }
+
+class SignInAbandoned extends Error {}
 
 interface MemorySourceState {
   data: AgentMemorySourceSettings | null;
@@ -166,6 +169,7 @@ export function AgentMemorySourceRows(props: {
     const saved = await save(
       async (api, agentId) => {
         const mcpServerId = await api.signIn(app, agentId, onRelay);
+        if (!current()) throw new SignInAbandoned();
         return api.update({ agentId, memory: app, mcpServerId });
       },
       () => !current(),
@@ -176,7 +180,11 @@ export function AgentMemorySourceRows(props: {
       });
   }
   function cancelSignIn() {
+    const app = state.signingIn;
+    const relayed = waiting !== null;
     stopRelay();
+    signInAttempt++;
+    if (app && state.busy && !relayed) props.api.cancelSignIn?.(app, props.agentId);
     setState((s) => {
       s.signingIn = null;
       s.error = null;

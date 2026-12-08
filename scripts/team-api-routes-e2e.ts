@@ -1205,6 +1205,7 @@ const DEFAULT_MEMORY_APP_ROW: McpServerConfig = {
   headers: [],
 };
 const memorySourceAccess = new Map<string, McpServerAccess>();
+const memorySourceSignedOut = new Set<string>();
 
 const agents = [
   agent("agent-ada", "Ada", "claude", "claude-sonnet-4-5"),
@@ -3571,7 +3572,18 @@ try {
         agents: {
           listAgents: () => agents,
           listMcpServers: () => memorySourceMcpServers,
-          listMcpSignIns: () => memorySourceMcpServers.map((config) => ({ mcpServerId: config.id, signedIn: true })),
+          listMcpSignIns: () =>
+            memorySourceMcpServers.map((config) => ({
+              mcpServerId: config.id,
+              signedIn: !memorySourceSignedOut.has(config.id),
+            })),
+          removeMcpServer: ({ mcpServerId }) =>
+            Effect.sync(() => {
+              record("removeMcpServer", mcpServerId);
+              const index = memorySourceMcpServers.findIndex((config) => config.id === mcpServerId);
+              if (index >= 0) memorySourceMcpServers.splice(index, 1);
+              return memorySourceMcpServers;
+            }),
           updateAgent: (input) =>
             Effect.sync(() => {
               record("updateAgent", input);
@@ -8342,7 +8354,7 @@ try {
       adminOff.status === 200 &&
         isDeepStrictEqual(adminOff.body, { memory: false }) &&
         isDeepStrictEqual(readOff.body, { memory: false }) &&
-        isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", memory: false }]),
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", memory: false, memorySource: null }]),
       [summary(adminOff), summary(readOff)],
     );
     const adminOn = await call("POST", AGENT_BUILTIN_MEMORY_ROUTES.update, {
@@ -8464,6 +8476,19 @@ try {
       id: hindsightId,
       url: mcpAccountUrl(AGENT_MEMORY_APP_URLS.hindsight, agentMemoryAppAccountId("agent-ada")),
     });
+    memorySourceSignedOut.add(hindsightId);
+    const signedOut = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memory: "hindsight", mcpServerId: hindsightId },
+      ...v10,
+    });
+    memorySourceSignedOut.delete(hindsightId);
+    check(
+      "the host refuses the agent's own app row while it is not signed in",
+      errorIs(signedOut, 400, sourceText("error.agent.memorySourceAccount")) &&
+        callsOf("updateAgent").length === writes,
+      summary(signedOut),
+    );
     const adminHindsight = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
       token: adaToken,
       json: { agentId: "agent-ada", memory: "hindsight", mcpServerId: hindsightId },
@@ -8505,8 +8530,12 @@ try {
       adminOff.status === 200 &&
         isDeepStrictEqual(adminOff.body, { memory: "off", account: null }) &&
         isDeepStrictEqual(builtinOff.body, { memory: false }) &&
-        isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", memory: false, memorySource: null }]),
-      [summary(adminOff), summary(builtinOff)],
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [
+          { agentId: "agent-ada", memory: false, memorySource: null },
+        ]) &&
+        isDeepStrictEqual(callsOf("removeMcpServer").at(-1), [hindsightId]) &&
+        !memorySourceMcpServers.some((config) => config.id === hindsightId),
+      [summary(adminOff), summary(builtinOff), callsOf("removeMcpServer")],
     );
     const adminOpenBot = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
       token: adaToken,

@@ -7,11 +7,12 @@ import {
 import { isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { redactSecrets } from "@openbot/logging";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import type { McpToolArguments } from "../mcp-probe";
 import { type DynamicToolCallParams, isRecord } from "../protocol";
 import type { AgentMcpServers } from "./mcp-tools";
 import { searchMemoriesArguments } from "./memory-tool-inputs";
+import { profileToolErrorMessage } from "./profile-tools";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "./routine-tools";
 
 const EXTERNAL_MEMORY_TEXT_LIMIT = 4_000;
@@ -52,6 +53,16 @@ export interface ExternalMemoryRequest {
   source: AgentMemorySource;
   servers: AgentMcpServers | null;
   redact: (text: string) => string;
+  signal?: AbortSignal | undefined;
+}
+
+function requestAborted(signal: AbortSignal | undefined) {
+  return Effect.callback<never>((resume) => {
+    const abort = () => resume(Effect.interrupt);
+    if (signal?.aborted) abort();
+    else signal?.addEventListener("abort", abort, { once: true });
+    return Effect.sync(() => signal?.removeEventListener("abort", abort));
+  });
 }
 
 function sentText(text: string, redact: (text: string) => string): string {
@@ -86,7 +97,7 @@ function requestCall(request: ExternalMemoryRequest): ExternalMemoryCall | OpenB
 export const handleExternalMemoryTool = Effect.fn("ExternalMemory.handleTool")(function* (
   request: ExternalMemoryRequest,
 ) {
-  const { params, source, servers, redact } = request;
+  const { params, source, servers, redact, signal } = request;
   const name = AGENT_MEMORY_APP_NAMES[source.app];
   if (!EXTERNAL_MEMORY_SUPPORTED_TOOLS.has(params.tool))
     return openBotToolFailure(
@@ -98,7 +109,12 @@ export const handleExternalMemoryTool = Effect.fn("ExternalMemory.handleTool")(f
     return openBotToolFailure(sourceText("error.backend.memorySourceSignedOut", { name }));
   const call = requestCall(request);
   if ("contentItems" in call) return call;
-  const answer = yield* servers.callTool(config, call.tool, call.arguments);
+  const outcome = yield* Effect.result(servers.callTool(config, call.tool, call.arguments)).pipe(
+    Effect.raceFirst(requestAborted(signal)),
+  );
+  if (Result.isFailure(outcome))
+    return openBotToolFailure(redact(redactSecrets(servers.redact(profileToolErrorMessage(outcome.failure.cause)))));
+  const answer = outcome.success;
   if ("error" in answer) return openBotToolFailure(redact(redactSecrets(answer.error)));
   const text = redact(redactSecrets(answerText(answer.result)));
   const failed = isRecord(answer.result) && answer.result.isError === true;

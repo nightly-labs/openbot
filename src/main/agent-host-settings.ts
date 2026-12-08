@@ -6,6 +6,7 @@ import {
   type AgentFastModeSettings,
   type AgentHostSettings,
   type AgentMemoryApp,
+  type AgentMemorySource,
   type AgentMemorySourceSettings,
   type AgentNewChatSettings,
   type AgentPlanCardSettings,
@@ -19,8 +20,8 @@ import {
   agentMemoryAppOwnsUrl,
   agentMemoryAppServerId,
   agentMemoryChoice,
-  agentMemoryEnabled,
   agentNewChatAllowed,
+  agentOpenBotMemoryActive,
   agentQuickAcknowledgementEnabled,
   agentSpeed,
   isAgentMemoryApp,
@@ -46,7 +47,10 @@ import type { McpAccessControl } from "./mcp-access-store";
 export class MemorySourceAccountError extends Error {}
 
 export interface AgentHostSettingsDependencies {
-  agents: Pick<AgentService, "listAgents" | "listModels" | "updateAgent" | "listMcpServers" | "listMcpSignIns">;
+  agents: Pick<
+    AgentService,
+    "listAgents" | "listModels" | "updateAgent" | "listMcpServers" | "listMcpSignIns" | "removeMcpServer"
+  >;
   busyMessageMode: Pick<BusyMessageModePreferenceStore, "get">;
   agentDefaults: Pick<AgentDefaultsPreferenceStore, "get">;
   mcpAccess: Pick<McpAccessControl, "get" | "set" | "revision">;
@@ -167,7 +171,9 @@ export function createAgentHostSettings({
     const agent = yield* agents.updateAgent({ agentId, quickAcknowledgement }).pipe(toAgentHostSettingsFailure);
     return planCard(agent);
   });
-  const builtinMemory = (agent: AgentSummary): AgentBuiltinMemorySettings => ({ memory: agentMemoryEnabled(agent) });
+  const builtinMemory = (agent: AgentSummary): AgentBuiltinMemorySettings => ({
+    memory: agentOpenBotMemoryActive(agent),
+  });
   const updateBuiltinMemory = Effect.fn("AgentHostSettings.updateBuiltinMemory")(function* ({
     agentId,
     memory,
@@ -176,7 +182,9 @@ export function createAgentHostSettings({
       try: () => requireAgent(agentId),
       catch: (cause) => new AgentHostSettingsFailure({ cause }),
     });
-    const agent = yield* agents.updateAgent({ agentId, memory }).pipe(toAgentHostSettingsFailure);
+    const before = requireAgent(agentId).memorySource;
+    const agent = yield* agents.updateAgent({ agentId, memory, memorySource: null }).pipe(toAgentHostSettingsFailure);
+    yield* removeOldMemoryApp(agentId, before, null);
     return builtinMemory(agent);
   });
   const memorySource = (agent: AgentSummary): AgentMemorySourceSettings => {
@@ -198,14 +206,25 @@ export function createAgentHostSettings({
   };
   function requireMemoryApp(agentId: string, app: AgentMemoryApp, mcpServerId: string | undefined): string {
     const config = agents.listMcpServers().find((candidate) => candidate.id === mcpServerId);
+    const signedIn = agents.listMcpSignIns().some((state) => state.mcpServerId === mcpServerId && state.signedIn);
     if (
       config?.transport !== "http" ||
       config.id !== agentMemoryAppServerId(app, agentId) ||
-      !agentMemoryAppOwnsUrl(app, config.url)
+      !agentMemoryAppOwnsUrl(app, config.url) ||
+      !signedIn
     )
       throw new MemorySourceAccountError(sourceText("error.agent.memorySourceAccount"));
     return config.id;
   }
+  const removeOldMemoryApp = Effect.fn("AgentHostSettings.removeOldMemoryApp")(function* (
+    agentId: string,
+    source: AgentMemorySource | undefined,
+    keep: string | null,
+  ) {
+    if (!source || source.mcpServerId === keep || source.mcpServerId !== agentMemoryAppServerId(source.app, agentId))
+      return;
+    yield* agents.removeMcpServer({ mcpServerId: source.mcpServerId }).pipe(Effect.ignore);
+  });
   const keepAppFromAgents = Effect.fn("AgentHostSettings.keepMemoryAppFromAgents")(function* (mcpServerId: string) {
     const access = mcpAccess.get(mcpServerId);
     if (access.agents !== null && access.agents.length === 0) return;
@@ -223,10 +242,12 @@ export function createAgentHostSettings({
       try: () => requireAgent(agentId),
       catch: (cause) => new AgentHostSettingsFailure({ cause }),
     });
+    const before = requireAgent(agentId).memorySource;
     if (!isAgentMemoryApp(memory)) {
       const agent = yield* agents
         .updateAgent({ agentId, memory: memory === "openbot", memorySource: null })
         .pipe(toAgentHostSettingsFailure);
+      yield* removeOldMemoryApp(agentId, before, null);
       return memorySource(agent);
     }
     const id = yield* Effect.try({
@@ -237,6 +258,7 @@ export function createAgentHostSettings({
     const agent = yield* agents
       .updateAgent({ agentId, memory: true, memorySource: { app: memory, mcpServerId: id } })
       .pipe(toAgentHostSettingsFailure);
+    yield* removeOldMemoryApp(agentId, before, id);
     return memorySource(agent);
   });
   const fastMode = (agent: AgentSummary): AgentFastModeSettings => ({ fastMode: agent.fastMode ?? null });

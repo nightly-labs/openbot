@@ -2753,6 +2753,7 @@ export class OpenBotToolRouter {
         source: externalMemory,
         servers: this.#mcpServers,
         redact: this.#hooks.redactMcpForAgent,
+        signal: request.signal,
       });
     const memoryResult = this.#memories.handleTool(
       params,

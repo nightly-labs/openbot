@@ -49,6 +49,7 @@ export function webMemorySourceApi(request: () => TeamApiRequest, onHostEvent?: 
       await run(saveMcpServer(request(), { config }));
       return config.id;
     },
+    cancelSignIn: (app, agentId) => relay.cancel(agentMemoryAppConfig(app, agentId).url),
     ...(onHostEvent
       ? {
           subscribe: (agentId: string, listener: () => void) => {

@@ -5,12 +5,51 @@ import {
   LOCAL_SERVER_ID,
   type OpenBotDesktopApi,
 } from "@openbot/contracts/ipc";
-import type { AgentMemorySourceApi } from "@openbot/ui/features/conversation/AgentMemorySource";
+import type { AgentMemorySourceApi, AgentMemorySourceRelay } from "@openbot/ui/features/conversation/AgentMemorySource";
 
 type MemorySourceCalls = Pick<
   OpenBotDesktopApi["agent"],
-  "getAgentMemorySource" | "updateAgentMemorySource" | "signInMcpServer" | "saveMcpServer" | "onScopedEvent"
+  | "getAgentMemorySource"
+  | "updateAgentMemorySource"
+  | "signInMcpServer"
+  | "saveMcpServer"
+  | "onScopedEvent"
+  | "mcpSignInRelay"
+  | "openMcpSignInRelay"
+  | "completeMcpSignInRelay"
+  | "cancelMcpSignIn"
 >;
+
+const SIGN_IN_RELAY_POLL_MS = 1_000;
+
+async function followSignInRelay(
+  calls: MemorySourceCalls,
+  url: string,
+  serverId: string,
+  waiting: () => boolean,
+  onRelay: (relay: AgentMemorySourceRelay | null) => void,
+): Promise<void> {
+  let shown: string | null = null;
+  while (waiting()) {
+    const page = await calls.mcpSignInRelay({ url }, serverId).catch(() => null);
+    if (!waiting()) return;
+    const key = page ? `${page.authorizeHost}|${page.url}|${page.listening}|${page.pasteable}` : null;
+    if (key !== shown) {
+      shown = key;
+      onRelay(
+        page
+          ? {
+              page,
+              open: () => calls.openMcpSignInRelay({ url }, serverId),
+              paste: (address) => calls.completeMcpSignInRelay({ url, address }, serverId),
+              cancel: () => void calls.cancelMcpSignIn({ url }, serverId).catch(() => undefined),
+            }
+          : null,
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, SIGN_IN_RELAY_POLL_MS));
+  }
+}
 
 export function memorySourcePort(): MemorySourceCalls {
   return window.openbot.agent;
@@ -32,12 +71,23 @@ export function desktopMemorySourceApi(calls: MemorySourceCalls, serverId: strin
   return {
     read: (agentId) => calls.getAgentMemorySource(agentId, serverId),
     update: (input) => calls.updateAgentMemorySource(input, serverId),
-    signIn: async (app, agentId) => {
+    signIn: async (app, agentId, onRelay) => {
       const config = agentMemoryAppConfig(app, agentId);
-      const result = await calls.signInMcpServer({ config }, mcpServerId);
-      if (result.error) throw new Error(result.error);
+      let waiting = true;
+      if (serverId && onRelay) void followSignInRelay(calls, config.url, serverId, () => waiting, onRelay);
+      try {
+        const result = await calls.signInMcpServer({ config }, mcpServerId);
+        if (result.error) throw new Error(result.error);
+      } finally {
+        waiting = false;
+        onRelay?.(null);
+      }
       await calls.saveMcpServer({ config }, mcpServerId);
       return config.id;
+    },
+    cancelSignIn: (app, agentId) => {
+      const { url } = agentMemoryAppConfig(app, agentId);
+      void calls.cancelMcpSignIn({ url }, mcpServerId).catch(() => undefined);
     },
     subscribe: (agentId, listener) => {
       const changed = memorySourceChanges(agentId, listener);
