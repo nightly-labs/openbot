@@ -1470,7 +1470,11 @@ export class TurnLifecycle {
       dropEmptyAttempts(messages, turnId);
       return false;
     }
-    if (teammateResults && deliveries.every(({ delivery }) => this.#repeatsOrPrecedesResult(delivery))) {
+    if (
+      !running.acted &&
+      teammateResults &&
+      deliveries.every(({ delivery }) => this.#repeatsOrPrecedesResult(delivery))
+    ) {
       logger.info("A turn for a repeated teammate result or a teammate's progress update ended quietly.", {
         agentId,
         turnId,
@@ -1539,8 +1543,6 @@ export class TurnLifecycle {
       severity: "error" as const,
     };
     logger.info("A turn ended with no answer.", { agentId, turnId, provider: source.provider });
-    if (!channelTask && teammateResults)
-      for (const { delivery } of deliveries) keepNewest(this.#emptyResultDeliveries, delivery.id);
     this.#turnErrors.set(turnId, message);
     this.#turnCauses.set(turnId, context.causeCode);
     this.#failoverTurns.set(turnId, { message, context });
@@ -3536,6 +3538,9 @@ export class TurnLifecycle {
           answeredOnly)
       )
         yield* this.#markFailed(agentId, model, failover, yield* this.#spentWindowReset(agentId, model, failover));
+      if (failover?.context.causeCode === "empty_answer" && !channelTask)
+        for (const { delivery } of deliveries)
+          if (teammateReply(delivery)) keepNewest(this.#emptyResultDeliveries, delivery.id);
       if (failover) this.#showFailoverError(agentId, threadId, failover, status === "failed" && !limited);
       if (compactionFailure && compactionContinuation)
         this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...compactionFailure.context });
