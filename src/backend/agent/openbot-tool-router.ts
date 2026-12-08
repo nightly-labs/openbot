@@ -408,6 +408,9 @@ const FEEDBACK_SIGNED_OUT_NEXT =
   "The user is not signed in to OpenBot, so OpenBot did not send it. Give the user this link to the same text on GitHub, to check and submit, or ask them to sign in and try again.";
 const SETTING_CARD_ANSWER_NEXT =
   "The OpenBot phone app shows no setting card, so in one or two sentences, tell the user what the setting does, where it is (from setting.place, in a few words), and what to choose there. Do not describe the card.";
+const X_MARKETPLACE_APP_ID = "x";
+const X_MARKETPLACE_APP_NEXT =
+  "No card shows. The X app in Marketplace adds one agent, also named X, and gives no tools to you or other agents: do not search for X tools, and do not say that Marketplace has no X app. When the user answers a post on X with @openbot_, the OpenBot extension for Chrome sends the post to the X agent, and its answer waits in the X chat in OpenBot. The X agent never posts, likes, follows or sends messages on X. Do the task with the tools that you have, such as the browser or web search. When you answer a task or a teammate, report this to them. Only when the user wants this X flow: an owner or admin of the server sets it up on a computer, in Marketplace > Apps > X.";
 const FEEDBACK_PHONE_FORM_NEXT =
   " This is the form for the phone app. Tell the user to open the link on the phone, to complete the app version and the device when they are empty (Settings > About in the phone app), and to attach the support log (Settings > Support > Save log file).";
 
@@ -2612,6 +2615,12 @@ export class OpenBotToolRouter {
       const args = params.arguments;
       if (!isRecord(args) || !isString(args.app)) throw new Error("app must be a Marketplace app slug.");
       if (!MARKETPLACE_APP_IDS.includes(args.app)) {
+        if (args.app === X_MARKETPLACE_APP_ID)
+          return openBotToolResult({
+            status: "agent_app",
+            app: args.app,
+            next: X_MARKETPLACE_APP_NEXT,
+          });
         return openBotToolResult({
           status: "not_found",
           app: args.app,
