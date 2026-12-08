@@ -131,6 +131,7 @@ type TeamApiAgentMethods = Pick<
   | "getUsage"
   | "getAnalytics"
   | "getHostAnalytics"
+  | "getServerRecap"
   | "listModels"
   | "listAgents"
   | "sidebarChatIds"
@@ -797,6 +798,7 @@ export interface TeamApiOptions {
   browserView?: TeamApiBrowserView | undefined;
   remoteScreen?: TeamApiRemoteScreen | undefined;
   remoteControlAccess?: (() => RemoteControlAccess) | undefined;
+  localReaderId?: (() => string) | undefined;
   redeemCentralTicket?: (
     ticket: string,
     serverId: string,

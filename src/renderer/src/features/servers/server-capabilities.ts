@@ -127,6 +127,7 @@ export function serverSupportsCapability(
       capability === "sidebar-folders-v1" ||
       capability === "library-folders-v1" ||
       capability === "server-audit-v1" ||
+      capability === "server-recap-v1" ||
       capability === "discord-access-v1" ||
       capability === "whatsapp-working-message-v1" ||
       capability === "whatsapp-status-reactions-v1" ||

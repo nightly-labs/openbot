@@ -66,9 +66,10 @@ const X_FIXTURE = `<!doctype html><html><head><meta charset="utf-8"><title>X</ti
 <div data-testid="tweetText">Carol thinks this is nonsense.</div></article>
 </main>
 <script>
-document.querySelector('[data-testid="replyComposerSubmit"]').addEventListener("click", () => {
+document.querySelector('[data-testid="replyComposerSubmit"]').addEventListener("click", (event) => {
   const box = document.querySelector('[data-testid="tweetTextarea_0"]');
   document.body.dataset.posted = box.innerText;
+  document.body.dataset.postedByUser = String(event.isTrusted);
   document.body.dataset.postedAt = String(Date.now());
   box.textContent = "";
 });
@@ -91,9 +92,10 @@ const X_REDESIGN_FIXTURE = `<!doctype html><html><head><meta charset="utf-8"><ti
 </article>
 </main>
 <script>
-document.querySelector("button.bg-btn-primary").addEventListener("click", () => {
+document.querySelector("button.bg-btn-primary").addEventListener("click", (event) => {
   const box = document.querySelector("textarea");
   document.body.dataset.posted = box.value;
+  document.body.dataset.postedByUser = String(event.isTrusted);
   box.value = "";
 });
 </script></body></html>`;
@@ -195,8 +197,9 @@ interface Report {
     messageHasPostThreadAndWords: boolean;
     otherReplyLeftOut: boolean;
     postedAtOnce: boolean;
+    postedByUserClick: boolean;
     queueEmptyAfterSend: boolean;
-    redesign?: { posted: boolean; messageComplete: boolean };
+    redesign?: { posted: boolean; postedByUserClick: boolean; messageComplete: boolean };
     panelStayed?: boolean;
   };
   create?: {
@@ -818,6 +821,7 @@ try {
   const posted = await xPage.evaluate(() => ({
     text: document.body.dataset.posted ?? "",
     at: Number(document.body.dataset.postedAt),
+    byUser: document.body.dataset.postedByUser === "true",
   }));
   await shot(xPage, "8-x-posted");
   const xTasks = await waitFor(
@@ -846,6 +850,7 @@ try {
     !sent.text.includes("@OpenBot_");
   const otherReplyLeftOut = !sent.text.includes("Carol thinks");
   const postedAtOnce = posted.text.includes(xQuestion) && posted.at - clickedAt < 5_000;
+  const postedByUserClick = posted.byUser;
   const outboxKey = "openbot.x-outbox.v1";
   const outbox = () =>
     page.evaluate<number>(
@@ -861,11 +866,13 @@ try {
     messageHasPostThreadAndWords,
     otherReplyLeftOut,
     postedAtOnce,
+    postedByUserClick,
     queueEmptyAfterSend: true,
   };
   assert.ok(messageHasPostThreadAndWords, `The X agent message is not complete: ${sent.text}`);
   assert.ok(otherReplyLeftOut, "The X agent message has the reply of another person.");
   assert.ok(postedAtOnce, "The page did not post the reply at once.");
+  assert.ok(postedByUserClick, "The page posted the reply from a click that the extension made.");
 
   const redesignQuestion = `Is the redesign claim true? ${run}`;
   const redesignTasksBefore = new Set(
@@ -880,6 +887,7 @@ try {
   await redesignReply.click();
   await xPage.waitForFunction(() => document.body.dataset.posted !== undefined, null, { timeout: 5_000 });
   const redesignPosted = (await xPage.evaluate(() => document.body.dataset.posted ?? "")).includes(redesignQuestion);
+  const redesignPostedByUserClick = await xPage.evaluate(() => document.body.dataset.postedByUser === "true");
   const redesignTasks = await waitFor(
     host.page,
     "The X agent has a thread for the redesigned page",
@@ -911,8 +919,16 @@ try {
     redesignSent.text.includes("https://pbs.twimg.com/media/coffee.jpg") &&
     !redesignSent.text.includes("Erin thinks") &&
     !redesignSent.text.includes("@OpenBot_");
-  report.x = { ...report.x, redesign: { posted: redesignPosted, messageComplete: redesignMessageComplete } };
+  report.x = {
+    ...report.x,
+    redesign: {
+      posted: redesignPosted,
+      postedByUserClick: redesignPostedByUserClick,
+      messageComplete: redesignMessageComplete,
+    },
+  };
   assert.ok(redesignPosted, "The redesigned page did not post the reply.");
+  assert.ok(redesignPostedByUserClick, "The redesigned page posted the reply from a click that the extension made.");
   assert.ok(
     redesignMessageComplete,
     `The X agent message from the redesigned page is not complete: ${redesignSent.text}`,
