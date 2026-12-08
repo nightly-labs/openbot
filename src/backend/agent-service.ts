@@ -5364,7 +5364,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       .pipe(
         Effect.catch((failure) =>
           Effect.gen({ self: this }, function* () {
-            this.#emitError("pending_runtime_switch_failed", failure, agentId);
+            const target = this.#store.get(agentId)?.pendingRuntime;
+            this.#emitError(
+              "pending_runtime_switch_failed",
+              this.#pendingRuntimeFailure(agentId, failure),
+              agentId,
+              target ? { provider: target.provider, model: target.model } : undefined,
+            );
             if (this.#runtimeHandoverBusy(agentId)) return false;
             const agent = this.#store.get(agentId);
             const stalePin =
@@ -5383,6 +5389,28 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ),
       );
   });
+
+  #pendingRuntimeFailure(agentId: string, cause: unknown): unknown {
+    const agent = this.#store.get(agentId);
+    const pending = agent?.pendingRuntime;
+    if (!agent || !pending) return cause;
+    const params = {
+      agent: agent.name,
+      current: this.#modelChoiceLabel(agentModelChoice(agent)),
+      next: this.#modelChoiceLabel(pending),
+    };
+    const room = ERROR_TEXT_LIMIT - sourceText("error.agent.pendingRuntimeFailed", { ...params, reason: "" }).length;
+    const reason = failureReason(cause) || sourceText("error.agent.modelUnavailable");
+    const fitted = reason.length <= room ? reason : `${reason.slice(0, Math.max(0, room - 1)).trimEnd()}…`;
+    return new Error(sourceText("error.agent.pendingRuntimeFailed", { ...params, reason: fitted }));
+  }
+
+  #modelChoiceLabel(choice: AgentModelChoice): string {
+    const model = this.#agentModels(choice).find(
+      (option) => option.provider === choice.provider && option.id === choice.model,
+    );
+    return `${providerLabel(choice.provider)} ${model?.name ?? choice.model}`;
+  }
 
   readonly #followUsageLimit = Effect.fn("AgentService.followUsageLimit")(function* (
     this: AgentService,
@@ -9037,6 +9065,18 @@ function usageLimitOf(choice: AgentModelChoice): UsageLimitKey {
 
 function stopKey(agentId: string, taskId: string | null): string {
   return taskId === null ? agentId : `${agentId}\u0000${taskId}`;
+}
+
+const ERROR_TEXT_LIMIT = 400;
+
+function failureReason(failure: unknown): string {
+  let current = failure;
+  for (let depth = 0; depth < 4; depth += 1) {
+    if (current instanceof Error && current.message) return current.message;
+    if (typeof current !== "object" || current === null || !("cause" in current)) break;
+    current = current.cause;
+  }
+  return current instanceof Error ? current.message : typeof current === "string" ? current : "";
 }
 
 function lifecycleStep<A>(operation: string, run: () => A): Effect.Effect<A, AgentLifecycleFailed> {

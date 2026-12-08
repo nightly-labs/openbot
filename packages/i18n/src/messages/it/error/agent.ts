@@ -80,6 +80,8 @@ export const messages = {
     "Il modello dell'agente selezionato «{model}» non è disponibile: {provider} non lo elenca. Usa uno di questi valori che {provider} elenca per questo modello: {models}.",
   "error.agent.modelProviderMismatch": "Il modello selezionato non appartiene a quel provider.",
   "error.agent.modelNotListed": "Il modello «{model}» non è disponibile. Modelli disponibili: {models}.",
+  "error.agent.pendingRuntimeFailed":
+    "Il passaggio a {next} non è partito, quindi {agent} resta su {current}. {reason}",
   "error.agent.providerNotListed":
     "Al momento nessun modello di {provider} è disponibile. Chiama list_models per vedere i modelli disponibili.",
   "error.agent.providerNotReady": "{provider} non può funzionare ora: {reason} L’utente lo risolve in {settings}.",

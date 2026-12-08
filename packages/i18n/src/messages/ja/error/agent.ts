@@ -80,6 +80,8 @@ export const messages = {
     "選択したエージェントのモデル「{model}」を使用できません: {provider} のモデル一覧にありません。{provider} がこのモデルに用意している値を使ってください: {models}",
   "error.agent.modelProviderMismatch": "選択したモデルはそのプロバイダーのものではありません。",
   "error.agent.modelNotListed": "モデル「{model}」は使用できません。使用できるモデル: {models}。",
+  "error.agent.pendingRuntimeFailed":
+    "{next} への切り替えを開始できなかったため、{agent} は {current} のままです。{reason}",
   "error.agent.providerNotListed":
     "現在 {provider} のモデルを使用できません。list_models を呼び出して、使用できるモデルを確認してください。",
   "error.agent.providerNotReady": "{provider} は現在実行できません: {reason} ユーザーが {settings} で解決します。",

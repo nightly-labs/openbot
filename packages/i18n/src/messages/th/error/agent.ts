@@ -66,6 +66,7 @@ export const messages = {
     "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้: {provider} ไม่ได้แสดงโมเดลนี้ ใช้ค่าใดค่าหนึ่งที่ {provider} แสดงไว้สำหรับโมเดลนี้: {models}",
   "error.agent.modelProviderMismatch": "โมเดลที่เลือกไม่ได้เป็นของผู้ให้บริการนั้น",
   "error.agent.modelNotListed": "โมเดล “{model}” ใช้ไม่ได้ โมเดลที่ใช้ได้: {models}",
+  "error.agent.pendingRuntimeFailed": "การสลับไปใช้ {next} ไม่ได้เริ่ม {agent} จึงยังใช้ {current} {reason}",
   "error.agent.providerNotListed": "ตอนนี้ไม่มีโมเดลของ {provider} ที่ใช้ได้ เรียก list_models เพื่อดูโมเดลที่ใช้ได้",
   "error.agent.providerNotReady": "{provider} ทำงานไม่ได้ในขณะนี้: {reason} ผู้ใช้แก้ไขได้ใน {settings}",
   "error.agent.providerOff": "{provider} ปิดอยู่ ผู้ใช้เปิดได้ใน {settings}",
