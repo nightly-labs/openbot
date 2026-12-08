@@ -32,6 +32,7 @@ import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settin
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { type MobileText, useText } from "@/shared/lib/text";
 
 const AVATAR_SIZE = 32;
@@ -114,7 +115,7 @@ export function WhatsAppConnectorPage({
           : "mobile.server.connectors.whatsapp.removeEffectKept",
       ),
     ].join("\n\n");
-    Alert.alert(t("mobile.server.connectors.whatsapp.disconnectTitle", { number }), body, [
+    showConfirmSheet(t("mobile.server.connectors.whatsapp.disconnectTitle", { number }), body, [
       { text: t("mobile.server.connectors.whatsapp.keep"), style: "cancel" },
       {
         text: t("mobile.server.connectors.disconnect"),
@@ -214,7 +215,7 @@ export function WhatsAppConnectorPage({
         attention={attention > 0}
         description={t("mobile.server.connectors.whatsapp.description")}
       />
-      <ConnectorError message={failure} />
+      <ConnectorError message={failure} cause={action.error ?? query.error} />
       {connections.map((connection, index) => {
         const kind = connectionKind(connection);
         const name = whatsappNumberName(connection);
