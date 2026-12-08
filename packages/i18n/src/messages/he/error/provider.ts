@@ -373,6 +373,8 @@ export const messages = {
     "השירות של Grok עמוס או שיש בו שגיאה. יש לנסות שוב בעוד כמה דקות, או לבחור מודל אחר.",
   "error.provider.grokConnectionFailed":
     "Grok לא מצליח להתחבר לשירות שלו. יש לבדוק את החיבור לאינטרנט ואז לשלוח את ההודעה שוב.",
+  "error.provider.grokRefused":
+    "מודל Grok סירב לבקשה הזאת. יש לשנות את הבקשה או לבחור מודל אחר לסוכן הזה, ואז לנסות שוב.\n{detail}",
   "error.provider.antigravityRemoteWindowsSignIn":
     "במארח Windows, ‏Gemini פותח את דף Google במארח עצמו. יש לחבר את Gemini במחשב המארח.",
   "error.provider.cursorArchivePath": "בארכיון של Cursor יש קובץ לא צפוי.",
