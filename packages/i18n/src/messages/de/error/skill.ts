@@ -65,7 +65,7 @@ export const messages = {
   "error.skill.localNameTaken":
     "Eine lokale Fähigkeit mit diesem Namen existiert bereits. Überarbeite sie stattdessen.",
   "error.skill.localNameClash":
-    "Dieser Name und die lokale Fähigkeit „{name}“ ergeben beide „{slug}“. Um diese Fähigkeit zu ändern, überarbeite sie. Für eine neue Fähigkeit ändere die lateinischen Buchstaben oder Ziffern in diesem Namen.",
+    "Die lokale Fähigkeit „{name}“ nutzt schon den Ordnernamen „{slug}“, den dieser Name ergibt. Um diese Fähigkeit zu ändern, überarbeite sie. Für eine neue Fähigkeit verwende andere englische Wörter oder Ziffern im Namen: Nur die Buchstaben a-z und Ziffern bilden den Ordnernamen.",
   "error.skill.localKeepName": "Behalte den Namen der Fähigkeit bei der Überarbeitung bei.",
   "error.skill.localRelativeFolder":
     "Verwende einen relativen Fähigkeitsordner im Arbeitsbereich des aktuellen Agenten.",

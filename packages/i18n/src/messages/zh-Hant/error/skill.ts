@@ -55,7 +55,7 @@ export const messages = {
     "此技能在修訂版本 {revision} 之後已更改。最新的修訂版本是 {latest}。請先閱讀它，再修訂。",
   "error.skill.localNameTaken": "已存在同名本機技能，請改為修訂它。",
   "error.skill.localNameClash":
-    "此名稱與本機技能「{name}」都會變成「{slug}」。要更改該技能，請修訂它。要新增新技能，請更改此名稱中的拉丁字母或數字。",
+    "本機技能「{name}」已在使用此名稱生成的資料夾名稱「{slug}」。要更改該技能，請修訂它。要新增新技能，請在名稱中使用不同的英文單詞或數字：資料夾名稱只由 a-z 字母和數字組成。",
   "error.skill.localKeepName": "修訂技能時請保持技能名稱不變。",
   "error.skill.localRelativeFolder": "請使用目前助手工作區內的相對技能資料夾。",
   "error.skill.localSourceOutside": "技能源必須位於助手工作區內。",

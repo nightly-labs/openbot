@@ -18,6 +18,7 @@ import {
   readSkillArchive,
   SKILL_FRONTMATTER,
   skillZippable,
+  slugify,
 } from "./skill-package";
 
 const logger = createOpenBotLogger("local-skill-library");
@@ -185,6 +186,14 @@ export class LocalSkillLibrary {
         return yield* this.publishNext(yield* this.currentAt(id, expectedRevision), bytes);
       }),
     );
+  }
+
+  canCreate(name: string): Effect.Effect<boolean, LocalSkillFailure> {
+    return Effect.gen({ self: this }, function* () {
+      const slug = yield* localSync(() => slugify(name));
+      if (MANAGED_SKILL_SLUGS.has(slug)) return false;
+      return !(yield* this.list()).some((skill) => skill.slug === slug);
+    });
   }
 
   private publishNew(bytes: Uint8Array): Effect.Effect<MarketplaceSkillDetail, LocalSkillFailure> {

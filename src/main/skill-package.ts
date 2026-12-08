@@ -170,7 +170,7 @@ export function isUnsafeArchivePath(name: string): boolean {
   );
 }
 
-function slugify(name: string): string {
+export function slugify(name: string): string {
   const value = name
     .toLowerCase()
     .normalize("NFKD")

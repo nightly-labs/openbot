@@ -61,7 +61,7 @@ export const messages = {
     "Deze vaardigheid is gewijzigd na revisie {revision}. De nieuwste revisie is {latest}. Lees die voordat je haar herziet.",
   "error.skill.localNameTaken": "Er bestaat al een lokale vaardigheid met deze naam. Herzie die in plaats daarvan.",
   "error.skill.localNameClash":
-    "Deze naam en de lokale vaardigheid “{name}” worden allebei “{slug}”. Herzie die vaardigheid om haar te wijzigen. Wijzig de Latijnse letters of cijfers in deze naam om een nieuwe vaardigheid toe te voegen.",
+    "De lokale vaardigheid “{name}” gebruikt al de mapnaam “{slug}” die deze naam geeft. Herzie die vaardigheid om haar te wijzigen. Gebruik andere Engelse woorden of cijfers in de naam om een nieuwe vaardigheid toe te voegen: alleen de letters a-z en cijfers vormen de mapnaam.",
   "error.skill.localKeepName": "Wijzig de naam van de vaardigheid niet als je haar herziet.",
   "error.skill.localRelativeFolder": "Gebruik een relatieve vaardigheidsmap in de huidige werkruimte van de agent.",
   "error.skill.localSourceOutside": "De bron van de vaardigheid moet in de werkruimte van de agent staan.",
