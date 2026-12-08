@@ -1,7 +1,7 @@
 import { hmac } from "@noble/hashes/hmac.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { utf8ToBytes } from "@noble/hashes/utils.js";
-import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { LIVE_ACTIVITY_SECRET_BYTES, openLiveActivity, sealLiveActivity } from "./live-activity-seal";
 
 export interface PushNotificationKeys {
@@ -36,6 +36,12 @@ export interface PushNotificationContent {
   createdAt?: string;
   previewText?: string;
   previewTruncated?: boolean;
+  /**
+   * The member's total unread count across conversations, when the host knows it at send
+   * time. Additive: a host that omits it seals payloads exactly as before, and a client that
+   * predates it ignores the field, so old and new sides degrade to no badge number.
+   */
+  unreadCount?: number;
 }
 
 export function pushNotificationKeys(secret: Uint8Array): PushNotificationKeys {
@@ -82,5 +88,8 @@ export function openPushNotification(
   if (isString(parsed.createdAt) && parsed.createdAt) content.createdAt = parsed.createdAt;
   if (isString(parsed.previewText) && parsed.previewText) content.previewText = parsed.previewText;
   if (parsed.previewTruncated === true) content.previewTruncated = true;
+  // An invalid count drops the field instead of rejecting the whole notification.
+  if (isNumber(parsed.unreadCount) && Number.isInteger(parsed.unreadCount) && parsed.unreadCount >= 0)
+    content.unreadCount = parsed.unreadCount;
   return content;
 }

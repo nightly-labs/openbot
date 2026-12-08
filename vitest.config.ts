@@ -28,6 +28,7 @@ export default defineConfig({
             "src/renderer/**/*.test.ts",
             "scripts/**/*.test.ts",
             "packages/logging/**/*.test.ts",
+            "packages/team-client/**/*.test.ts",
             "apps/mobile/src/**/*.test.ts",
           ],
           exclude: [...configDefaults.exclude, "**/*.dom.test.ts"],

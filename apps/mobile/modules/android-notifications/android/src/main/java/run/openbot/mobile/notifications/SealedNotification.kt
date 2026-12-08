@@ -14,6 +14,11 @@ internal data class OpenedNotification(
   val kind: String,
   val title: String,
   val body: String,
+  /**
+   * The member's total unread count sealed by the host, when it sent one. Hosts that predate
+   * the field seal payloads without it, so it stays null there and the badge shows no number.
+   */
+  val unreadCount: Int?,
   /** Set when the phone has more than one server, so the notification says which one it is. */
   val serverName: String?,
 ) {
@@ -69,6 +74,7 @@ internal object SealedNotification {
         kind = kind,
         title = title,
         body = text,
+        unreadCount = if (json.has("unreadCount")) json.optInt("unreadCount") else null,
         serverName = if (servers.size > 1) server.name else null,
       )
       return Opening(opened, null)

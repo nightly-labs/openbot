@@ -403,6 +403,11 @@ export class PushNotificationService {
         stored.platform !== "android" && value.preview && subject.kind === "reply" && !subject.sideThread && answer
           ? trimPushPreviewText(redactText(answer.text))
           : undefined;
+      const unreadTotal = this.#unreadCount(
+        memberId,
+        registration.capabilities,
+        thread ? { agentId: subject.agentId, taskId: thread.taskId } : undefined,
+      );
       const content: PushNotificationContent = {
         serverId: value.serverId,
         agentId: notice.agentId,
@@ -410,6 +415,9 @@ export class PushNotificationService {
         kind: subject.kind,
         title: notice.title,
         body: notice.body,
+        // The turn that just finished may not be counted as unread yet, so a reply never
+        // seals a badge count of zero.
+        unreadCount: subject.kind === "reply" ? Math.max(unreadTotal, 1) : unreadTotal,
         ...(preview && answer
           ? {
               messageId: answer.id,
@@ -456,6 +464,7 @@ export class PushNotificationService {
         kind: "sign-in",
         title: content.title,
         body: content.body,
+        unreadCount: this.#unreadCount(memberId, registration.capabilities),
       };
       yield* this.#send(registration, sealedContent, content.body).pipe(
         Effect.forkIn(this.#scope, { startImmediately: true }),
@@ -515,6 +524,7 @@ export class PushNotificationService {
         kind: "workflow",
         title: redactText(value.preview ? notice.workflowTitle : detail.title).trim(),
         body: (value.preview && plainPreview(redactText(notice.text))) || fallback,
+        unreadCount: this.#unreadCount(memberId, registration.capabilities),
       };
       yield* this.#send(registration, content, fallback).pipe(Effect.forkIn(this.#scope, { startImmediately: true }));
     }
@@ -559,6 +569,31 @@ export class PushNotificationService {
       (used !== null && now - used < awayAfterMs) ||
       this.#options.atHostComputer(memberId, delivery.hostEvent, awayAfterMs)
     );
+  }
+
+  // The member's total unread across conversations, plus the unread count of the side
+  // thread this delivery is about when there is one. It seals into the payload as the
+  // badge number the phone shows. Best-effort: a failed read must never stop the push
+  // itself, so it degrades to no count.
+  #unreadCount(
+    memberId: string,
+    capabilities: ReadonlySet<string>,
+    thread?: { agentId: string; taskId: string },
+  ): number {
+    try {
+      const exclusions = markerExclusionsForCapabilities(capabilities);
+      const reads = this.#options.agents.listConversationReads(memberId, exclusions);
+      let total = Object.values(reads).reduce((sum, read) => sum + read.unreadCount, 0);
+      if (thread) {
+        const taskRead = this.#options.agents
+          .listTaskReads(thread.agentId, memberId, exclusions)
+          .find((read) => read.taskId === thread.taskId);
+        total += taskRead?.unreadCount ?? 0;
+      }
+      return total;
+    } catch {
+      return 0;
+    }
   }
 
   #answer = Effect.fn("PushNotifications.answer")(function* (
