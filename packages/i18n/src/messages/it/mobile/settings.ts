@@ -376,9 +376,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "Invia le foto alla massima qualità",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "Se è disattivato, l’app invia una copia più piccola di ogni foto, fino a 2048 pixel sul lato lungo. Arriva prima con una connessione lenta. Attivalo per inviare la foto originale.",
-  "mobile.settings.conversations.fullScreenCamera": "Usa la fotocamera a schermo intero",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "Se è attivo, Fotocamera apre la fotocamera di sistema, con zoom e tutti gli obiettivi. Se è disattivo, si apre una piccola fotocamera nella chat.",
   "mobile.settings.profile.nameUnsafe": "Rimuovi dal nome gli a capo e i caratteri di controllo.",
   "mobile.settings.profile.nameLength": "Usa da 3 a 20 caratteri per il nome visualizzato.",
   "mobile.settings.profile.saveFailed": "Impossibile salvare le modifiche. Riprova.",
@@ -596,7 +593,7 @@ export const messages = {
     "In una conversazione vocale con un agente, GPT Live Voice ascolta e parla al posto di questo telefono. Usa l’accesso Codex (ChatGPT) del computer che esegue il server. La tua voce passa tra questo telefono e OpenAI, e OpenAI pronuncia le risposte dell’agente. Serve un server che lo supporti; gli altri server usano la voce di questo telefono.",
   "mobile.settings.voice.gptLive.automatic": "Automatica",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI parla con questa voce nella prossima conversazione vocale. Con Automatica, OpenAI sceglie la voce.",
+    "OpenAI parla con questa voce nella prossima conversazione vocale. Con Automatica, OpenAI sceglie la voce. Un agente con una propria voce in Conversazione vocale usa quella voce.",
   "mobile.settings.voice.gptLive.serversTitle": "Server",
   "mobile.settings.voice.gptLive.serversFooter":
     "Tocca un server che richiede l’accesso per collegare Codex a un account ChatGPT. Solo un proprietario o un amministratore vede l’accesso di un server.",

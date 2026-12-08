@@ -9,6 +9,8 @@ import {
   type AcpFlavor,
   customAgentFlavor,
   DEFAULT_ACP_FLAVOR,
+  GROK_ACP_FLAVOR,
+  MISTRAL_ACP_FLAVOR,
 } from "../src/backend/acp-flavor";
 import { ANTIGRAVITY_ACP_FLAVOR } from "../src/backend/acp-flavor-antigravity";
 import { OPENCODE_ACP_FLAVOR } from "../src/backend/acp-flavor-opencode";
@@ -42,9 +44,19 @@ interface Report {
   retry?: { status: string | null; reply: string; elapsedMs: number };
   retryForever?: { status: string | null; error: string | null; elapsedMs: number };
   rateLimitRetry?: { status: string | null; reply: string; elapsedMs: number };
+  vibeRetry?: { status: string | null; reply: string; elapsedMs: number; progress: string[] };
   endpointStall?: { status: string | null; error: string | null };
   slowEndpoint?: { status: string | null; reply: string; elapsedMs: number };
   slowFlavor?: { quietStatus: string | null; hangStatus: string | null; hangElapsedMs: number };
+  grokCompaction?: {
+    slowStatus: string | null;
+    slowReply: string;
+    slowElapsedMs: number;
+    failedStatus: string | null;
+    failedError: string | null;
+    failedElapsedMs: number;
+    statuses: string[];
+  };
   tool?: { status: string | null; elapsedMs: number };
   openTool?: { longToolStatus: string | null; hangStatus: string | null; error: string | null; elapsedMs: number };
   stop?: { status: string | null; elapsedMs: number; next: string | null };
@@ -89,7 +101,7 @@ const report: Report = { passed: false };
 const clients: AgentClient[] = [];
 
 async function open(
-  provider: "opencode" | "antigravity" | "cline",
+  provider: "opencode" | "antigravity" | "cline" | "grok" | "mistral",
   flavor: AcpFlavor,
   log: string,
   env: Readonly<Record<string, string>> = {},
@@ -285,6 +297,45 @@ try {
     "The turn went on after the first retry's limit.",
   );
 
+  assert.ok(
+    (MISTRAL_ACP_FLAVOR.turnStallMs ?? 0) > 12 * 60_000,
+    "Mistral waits longer than Vibe's own 12 minutes for a first answer.",
+  );
+  const vibe = await open(
+    "mistral",
+    MISTRAL_ACP_FLAVOR,
+    join(root, "vibe-retry.jsonl"),
+    { FAKE_RATE_RETRY_MS: String(RATE_RETRY_MS) },
+    undefined,
+    undefined,
+    RETRY_STALL_MS,
+  );
+  const vibeThread = await startThread(vibe, { cwd: workspace });
+  const vibeProgress: string[] = [];
+  const onVibeProgress = (notification: AppServerNotification) => {
+    if (notification.method !== "openbot/turn-progress" || !isRecord(notification.params)) return;
+    const detail = getString(notification.params, "detail");
+    if (detail) vibeProgress.push(detail);
+  };
+  vibe.on("notification", onVibeProgress);
+  const vibeRetried = await timed(() =>
+    runTurn(vibe, vibeThread, { text: "vibe-retry", timeoutMs: RETRY_STALL_MS * 10 }),
+  );
+  vibe.off("notification", onVibeProgress);
+  report.vibeRetry = {
+    status: vibeRetried.value.status,
+    reply: vibeRetried.value.reply,
+    elapsedMs: vibeRetried.elapsedMs,
+    progress: vibeProgress,
+  };
+  assert.equal(vibeRetried.value.status, "completed", "Vibe retry notices keep a Mistral turn open.");
+  assert.equal(vibeRetried.value.reply, "ok", "The answer after the Vibe retries is the turn's answer.");
+  assert.ok(vibeRetried.elapsedMs >= RETRY_STALL_MS * 2, "The turn went on past the limit while Vibe retried.");
+  assert.ok(
+    vibeProgress.includes(sourceText("status.provider.retryServerErrorAgain", { provider: "Mistral" })),
+    "The chat says that Mistral tries again, with no attempt count.",
+  );
+
   const endpoint = await open("opencode", OPENCODE_ACP_FLAVOR, join(root, "endpoint.jsonl"), {}, (modelId) =>
     modelId === "fake-alpha" ? { name: "My Lab", hasCredentials: false } : null,
   );
@@ -341,6 +392,48 @@ try {
     "A silent prompt of that flavor names the stall.",
   );
   assert.ok(slowHang.elapsedMs >= STALL_MS * 3, "The silent prompt was ended at the flavor's limit, not before.");
+
+  const grok = await open("grok", GROK_ACP_FLAVOR, join(root, "grok-compaction.jsonl"), {
+    FAKE_COMPACT_MS: String(STALL_MS * 3),
+  });
+  const compactionStatuses: string[] = [];
+  grok.on("notification", (notification: AppServerNotification) => {
+    if (notification.method !== "openbot/context-compaction") return;
+    compactionStatuses.push(getString(notification.params, "status") ?? "");
+  });
+  const grokThread = await startThread(grok, { cwd: workspace });
+  const compacted = await timed(() => runTurn(grok, grokThread, { text: "compact-slow", timeoutMs: STALL_MS * 10 }));
+  const failedThread = await startThread(grok, { cwd: workspace });
+  const compactionFailed = await timed(() =>
+    runTurn(grok, failedThread, { text: "compact-fail-hang", timeoutMs: STALL_MS * 10 }),
+  );
+  report.grokCompaction = {
+    slowStatus: compacted.value.status,
+    slowReply: compacted.value.reply,
+    slowElapsedMs: compacted.elapsedMs,
+    failedStatus: compactionFailed.value.status,
+    failedError: compactionFailed.value.error,
+    failedElapsedMs: compactionFailed.elapsedMs,
+    statuses: compactionStatuses,
+  };
+  assert.equal(compacted.value.status, "completed", "A Grok turn is not ended while Grok compacts its context.");
+  assert.equal(compacted.value.reply, "ok", "The answer after the compaction is the turn's answer.");
+  assert.ok(compacted.elapsedMs >= STALL_MS * 3, "The compaction was silent for longer than the plain limit.");
+  assert.equal(compactionFailed.value.status, "failed", "A silent Grok turn after a failed compaction still fails.");
+  assert.equal(
+    compactionFailed.value.error,
+    sourceText("error.agent.turnStalled", { provider: "Grok" }),
+    "A silent turn after a failed compaction names the stall.",
+  );
+  assert.ok(
+    compactionFailed.elapsedMs < STALL_MS * 3 + STALL_MS * 3,
+    "The plain limit applies again after the compaction fails.",
+  );
+  assert.deepEqual(
+    compactionStatuses,
+    ["running", "completed", "running", "failed"],
+    "Grok's compaction notices show as context compaction.",
+  );
 
   const tool = await timed(() => runTurn(client, thread, { text: "tool" }));
   report.tool = { status: tool.value.status, elapsedMs: tool.elapsedMs };

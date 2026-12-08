@@ -7,6 +7,8 @@ export const messages = {
   "error.backend.creditsHoldAdminOnly":
     "Solo un propietario o administrador de este servidor puede permitir que los agentes usen créditos.",
   "error.backend.creditsHoldShort": "Aún no hay suficientes créditos.",
+  "error.backend.creditsHoldAgentsOff":
+    "Los agentes de este servidor no pueden usar créditos. Pide a un propietario o administrador del servidor que lo active.",
   "error.backend.webhookRouteLimit": "Un host puede tener un máximo de {limit} rutinas de webhook.",
   "error.backend.webhookSettingsInvalid": "Comprueba los ajustes del webhook e inténtalo de nuevo.",
   "error.backend.webhookSenderSecretInvalid":
@@ -175,6 +177,8 @@ export const messages = {
   "error.backend.memoryOperationFailed": "Falló la operación de memoria. Inténtalo de nuevo.",
   "error.backend.memoryGone": "Este recuerdo ya no existe.",
   "error.backend.routineGone": "Esta rutina ya no existe.",
+  "error.backend.routineCheckScriptInvalid":
+    "El script de comprobación debe ser el nombre de un archivo de la carpeta de scripts del agente.",
   "error.backend.routineRunGone": "Esta ejecución de la rutina ya no existe.",
   "error.backend.routineRunFailedNoReason":
     "La ejecución se detuvo con un error, pero no llegó ningún motivo. Abre la ejecución para ver qué hizo el agente.",
@@ -201,7 +205,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Mantén un máximo de {limit} archivos adjuntos en borrador.",
   "error.backend.recipientRequired": "Se requiere al menos un destinatario.",
   "error.backend.recipientLimit": "Un mensaje puede tener un máximo de {limit} destinatarios.",
-  "error.backend.attachmentDraftGone": "El borrador del archivo adjunto ya no existe: {id}",
+  "error.backend.attachmentDraftGone": "Un archivo adjunto ya no está disponible. Quítalo y vuelve a adjuntarlo.",
   "error.backend.attachmentInQueueEdit": "Un archivo adjunto pertenece a una edición de la cola.",
   "error.backend.messageEmpty": "El mensaje no puede estar vacío.",
   "error.backend.attachLimit": "Adjunta un máximo de {limit} archivos.",
@@ -317,6 +321,8 @@ export const messages = {
     "El servidor de inicio de sesión no aceptó a OpenBot al completar el inicio de sesión. Inicia sesión de nuevo: OpenBot se registra otra vez en el servidor.",
   "error.backend.mcpSignInAppRefused":
     "El servidor de inicio de sesión no aceptó la app de inicio de sesión de este servidor. Revisa el ID de cliente y el secreto de cliente de la app de inicio de sesión y vuelve a iniciar sesión.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "El servidor de inicio de sesión necesita un secreto de cliente. Introduce el secreto de cliente en la app de inicio de sesión de este servidor y vuelve a iniciar sesión.",
   "error.backend.mcpCommandNotFound": "No se encontró el comando: {command}",
   "error.backend.mcpProviderLimit":
     "Este agente solo puede usar un número limitado de servidores MCP. Para usar este servidor, desactiva un servidor MCP que el agente no necesite.",
@@ -355,6 +361,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "El servidor no se inició: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot no pudo iniciar el servidor MCP {name}, porque su programa no está instalado en el equipo que ejecuta OpenBot. Instala la aplicación que ofrece {name} en ese equipo, o desactiva {name} en Marketplace, Apps.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} no puede usar el servidor MCP {name}, porque su herramienta {tool} tiene un formato de entrada que {provider} no admite. Los agentes de {provider} funcionan sin {name}. Los agentes con otros proveedores aún pueden usarlo.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} dejó de esperar antes de que el servidor se iniciara, así que sus agentes no reciben las herramientas de este servidor.",
   "error.backend.mcpServerStoppedDuringCall": "El servidor MCP se detuvo antes de responder a esta llamada.",
@@ -526,6 +534,7 @@ export const messages = {
     "El servidor respondió {status}. Comprueba la clave de API u otras credenciales.",
   "error.backend.mcpServerHttpUrl":
     "El servidor respondió {status}. Comprueba la URL. El enlace puede ser incorrecto, haber caducado o haberse eliminado.",
+  "error.backend.mcpServerTemporaryFailure": "{host} tiene un problema ahora. Vuelve a intentarlo en unos minutos.",
   "error.backend.mcpServerBearerKey":
     "Este servidor usa una clave de API, no un inicio de sesión. En los encabezados, pon Authorization como clave y, como valor, Bearer, un espacio y tu clave de API.",
   "error.backend.mcpSignInAppUrl": "La app de inicio de sesión necesita una URL de servidor válida.",

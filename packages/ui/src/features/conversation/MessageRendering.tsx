@@ -38,7 +38,12 @@ import {
 } from "solid-js";
 import type { AgentMessage, AgentProfile } from "../../data";
 import { useText } from "../../text";
-import { AttachmentCards, type AttachmentDownloads, type AttachmentMediaSource } from "./AttachmentCards";
+import {
+  AttachmentCards,
+  type AttachmentDownloads,
+  type AttachmentMediaSource,
+  thumbnailLimitFor,
+} from "./AttachmentCards";
 import { CodeBlock } from "./CodeBlock";
 import { CodePreview } from "./CodePreview";
 import { ComparisonTable } from "./ComparisonTable";
@@ -501,7 +506,8 @@ export function MessageBody(props: {
       source !== undefined &&
       attachment.previewKind === "image" &&
       !attachment.previewUrl &&
-      attachment.size <= (loadLimit(attachment) === "generated" ? source.generatedImageLimit : source.thumbnailLimit) &&
+      attachment.size <=
+        (loadLimit(attachment) === "generated" ? source.generatedImageLimit : thumbnailLimitFor(source, attachment)) &&
       !unloadedImages().has(attachment.id)
     );
   };

@@ -26,6 +26,12 @@ export const messages = {
   "prompt.approval.allow": "Permitir",
   "prompt.approval.alwaysAllow": "Permitir siempre",
   "prompt.approval.deny": "Rechazar",
+  "prompt.inbox.label": "Solicitudes",
+  "prompt.inbox.title": "{agent} te necesita",
+  "prompt.inbox.needsYou": "Te necesita",
+  "prompt.inbox.hint.enter": "Pulsa ↑ en un mensaje vacío para responder con el teclado",
+  "prompt.inbox.hint.keys": "1–9 elegir · Espacio marcar · Enter enviar · Esc volver",
+  "prompt.inbox.count": { one: "{count} solicitud", other: "{count} solicitudes" },
   "prompt.approval.cut":
     "Esta tarjeta muestra solo el inicio de la solicitud, así que solo permite rechazarla. Si Permitir no aparece pronto, actualiza OpenBot en el servidor.",
   "prompt.approval.report.bugHeadline": "¿Encontraste un error? Vamos a corregirlo.",

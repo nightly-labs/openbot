@@ -53,6 +53,7 @@ import { readJsonObject } from "./json-body";
 import { startOwnerTransfer } from "./owner-transfer";
 import { type Referrals, referralPageQuery, referralState } from "./referrals";
 import { type RemoteControlPlane, RemoteControlPlaneError } from "./remote-control-plane";
+import { startSessionWithTicket } from "./session-start-ticket";
 import { sendTeamInviteEmail } from "./team-invite-email";
 import type { AuthUser, OwnerTransferEmailDelivery, SessionReads, TeamInviteEmailDelivery } from "./types";
 
@@ -103,6 +104,7 @@ export interface BrowserApiServices {
     | "acceptOwnerTransfer"
     | "declineOwnerTransfer"
   >;
+  sessionStartTicket: () => boolean;
   companySignIn: () => CompanySignInService;
   extensionSignIn: () => ExtensionSignInService;
   hostLogo: (hostId: string, version: string) => ReturnType<typeof readHostLogo>;
@@ -218,6 +220,16 @@ export function handleBrowserApi(request: Request, services: BrowserApiServices)
   return runApiResponse(handleBrowserOperation(request, path, services), services.errorResponse);
 }
 
+const endPreviousSession = Effect.fn("BrowserApi.endPreviousSession")(
+  function* (request: Request, services: BrowserApiServices) {
+    const previous = browserSessionToken(request);
+    if (!previous) return;
+    const user = yield* services.auth.authenticate(previous);
+    if (user) yield* services.remote.endAccountSession(user.id, yield* sha256(previous));
+  },
+  (effect) => Effect.ignore(effect),
+);
+
 const finishCompanySignIn = Effect.fn("BrowserApi.finishCompanySignIn")(function* (
   request: Request,
   services: BrowserApiServices,
@@ -248,11 +260,7 @@ const finishCompanySignIn = Effect.fn("BrowserApi.finishCompanySignIn")(function
       Effect.catchTag("CompanySignInError", (refusal) => Effect.succeed({ error: refusal.code })),
     );
   if ("error" in result) return back(result.error);
-  const previous = browserSessionToken(request);
-  if (previous) {
-    const user = yield* services.auth.authenticate(previous);
-    if (user) yield* services.remote.endAccountSession(user.id, yield* sha256(previous));
-  }
+  yield* endPreviousSession(request, services);
   cookies.push(`${COOKIE}=${result.session.sessionToken}; ${COOKIE_ATTRIBUTES}; Max-Age=34560000`);
   return back();
 });
@@ -282,11 +290,7 @@ const handleBrowserOperation = Effect.fn("BrowserApi.handleOperation")(function*
       firstTouch: requestFirstTouch(body.firstTouch),
       referralCode: isReferralCode(body.referralCode) ? body.referralCode : null,
     });
-    const previous = browserSessionToken(request);
-    if (previous) {
-      const user = yield* services.auth.authenticate(previous);
-      if (user) yield* services.remote.endAccountSession(user.id, yield* sha256(previous));
-    }
+    yield* endPreviousSession(request, services);
     const response = json({ user: result.user });
     response.headers.set("Set-Cookie", `${COOKIE}=${result.sessionToken}; ${COOKIE_ATTRIBUTES}; Max-Age=34560000`);
     return response;
@@ -448,7 +452,14 @@ const handleBrowserOperation = Effect.fn("BrowserApi.handleOperation")(function*
   const body = yield* readJsonObject(request);
   if (path === "v2/remote/sessions")
     return json(
-      yield* services.remote.startSession(user.id, yield* requiredString(body, "hostId"), yield* sha256(token)),
+      yield* startSessionWithTicket(services.remote, {
+        userId: user.id,
+        hostId: yield* requiredString(body, "hostId"),
+        authSessionHash: yield* sha256(token),
+        clientPublicKey: body.clientPublicKey,
+        boundToAuthSession: true,
+        ticketOn: services.sessionStartTicket(),
+      }),
       201,
     );
   const [, encodedEndedSessionId] = /^v2\/remote\/sessions\/([^/]+)\/end$/u.exec(path) ?? [];

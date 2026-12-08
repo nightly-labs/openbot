@@ -6,6 +6,7 @@ import { Effect, Schema } from "effect";
 import { hmacSha256 } from "./crypto";
 import type { RemoteFailure } from "./remote-control-plane";
 import { authEventStatement } from "./remote-control-plane";
+import { purgeSignalRoutes, routeCacheKey, type SignalRouteCache, signalRouteCache } from "./signal-route-cache";
 import type { AuthUser, WorkerBindings } from "./types";
 
 const STATE_TTL_MS = 10 * 60_000;
@@ -57,11 +58,18 @@ export class DiscordAppService {
   readonly #now: () => number;
   readonly #developmentOrigin: string | null;
   readonly #flushAuthEvents: () => Effect.Effect<void, RemoteFailure>;
+  readonly #routeCache: SignalRouteCache | null;
 
   constructor(
     bindings: Pick<
       WorkerBindings,
-      "DB" | "DISCORD_CLIENT_ID" | "DISCORD_CLIENT_SECRET" | "DISCORD_STATE_SECRET" | "DISCORD_DEV_PUBLIC_ORIGIN"
+      | "DB"
+      | "DISCORD_CLIENT_ID"
+      | "DISCORD_CLIENT_SECRET"
+      | "DISCORD_STATE_SECRET"
+      | "DISCORD_DEV_PUBLIC_ORIGIN"
+      | "SIGNAL_ROUTE_CACHE"
+      | "SIGNAL_ROUTE_CACHE_TTL_S"
     >,
     options: { fetch?: Fetch; now?: () => number; flushAuthEvents?: () => Effect.Effect<void, RemoteFailure> } = {},
   ) {
@@ -79,6 +87,7 @@ export class DiscordAppService {
     this.#now = options.now ?? Date.now;
     this.#developmentOrigin = bindings.DISCORD_DEV_PUBLIC_ORIGIN?.trim() || null;
     this.#flushAuthEvents = options.flushAuthEvents ?? (() => Effect.void);
+    this.#routeCache = signalRouteCache(bindings);
   }
 
   redirectUri(requestUrl: string): string {
@@ -167,6 +176,12 @@ export class DiscordAppService {
         ),
       ]),
     );
+    if (linked?.meta.changes)
+      yield* purgeSignalRoutes(
+        this.#routeCache,
+        [routeCacheKey({ platform: "discord", guildId: guild.id })],
+        this.#now(),
+      );
     yield* this.#flushAuthEvents().pipe(Effect.mapError(() => new DiscordOperationError({})));
     if (!linked || linked.meta.changes === 0) {
       return yield* new DiscordAppError(

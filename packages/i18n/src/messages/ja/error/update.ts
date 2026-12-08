@@ -6,6 +6,8 @@ export const messages = {
   "error.update.notReady": "インストールできるアップデートがありません。",
   "error.update.restartFailed": "アップデートをインストールするための再起動ができませんでした。",
   "error.update.downloadStalled": "アップデートのダウンロードが応答しなくなりました。もう一度お試しください。",
+  "error.update.downloadStopped":
+    "アップデートのダウンロードが止まりました。インターネット接続を確認してから、もう一度お試しください。",
   "error.update.installFailed":
     "アップデートをインストールできませんでした。OpenBot を終了してから開き直し、もう一度お試しください。",
   "error.update.notInstalled":

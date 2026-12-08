@@ -30,8 +30,8 @@ import {
   agentNotificationLevel,
   notificationForAgentEvent,
   notificationForSignInWait,
-  type ProviderSignInWaitNotice,
   plainPreview,
+  type SignInWaitNotice,
   teammateTurnCompleted,
 } from "@openbot/team-client/agent-notifications";
 import {
@@ -48,7 +48,7 @@ import {
   sealPushNotification,
 } from "@openbot/team-client/push-notification-seal";
 import { Effect, Exit, Fiber, Result, Schema, Scope } from "effect";
-import type { ProviderSignInWait, ProviderSignInWaits } from "../backend/agent/provider-sign-in-waits";
+import type { McpSignInWait, ProviderSignInWait, ProviderSignInWaits } from "../backend/agent/provider-sign-in-waits";
 import { isNoUpdateAnswer } from "../backend/agent/routine-quiet-runs";
 import type { AgentService } from "../backend/agent-service";
 import type { WorkflowNotice } from "../backend/workflows/workflows";
@@ -79,7 +79,7 @@ interface WorkflowPushNotice {
   notice: WorkflowNotice;
 }
 
-type PushNotice = AgentEvent | ProviderSignInWaitNotice | WorkflowPushNotice;
+type PushNotice = AgentEvent | SignInWaitNotice | WorkflowPushNotice;
 
 export type WorkflowPushNeed = "view" | "chat";
 
@@ -164,7 +164,11 @@ export class PushNotificationService {
     Effect.runFork(this.#deliver(event).pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
   };
   readonly #signInListener = (wait: ProviderSignInWait) => {
-    const notice: ProviderSignInWaitNotice = { type: "provider-sign-in-wait", ...wait };
+    const notice: SignInWaitNotice = { type: "provider-sign-in-wait", ...wait };
+    Effect.runFork(this.#deliver(notice).pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
+  };
+  readonly #mcpSignInListener = (wait: McpSignInWait) => {
+    const notice: SignInWaitNotice = { type: "mcp-sign-in-wait", ...wait, server: redactText(wait.server) };
     Effect.runFork(this.#deliver(notice).pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
   };
   readonly #workflowListener = (notice: WorkflowNotice) => {
@@ -288,6 +292,7 @@ export class PushNotificationService {
     if (this.#listening) {
       this.#options.agents.off("event", this.#listener);
       this.#options.signInWaits?.off("signInWait", this.#signInListener);
+      this.#options.signInWaits?.off("mcpSignInWait", this.#mcpSignInListener);
       this.#options.workflowNotices?.off("notice", this.#workflowListener);
     }
     this.#listening = false;
@@ -319,7 +324,8 @@ export class PushNotificationService {
     received: PushNotice,
     only?: Registration,
   ) {
-    if (received.type === "provider-sign-in-wait") return yield* this.#deliverSignInWait(received, only);
+    if (received.type === "provider-sign-in-wait" || received.type === "mcp-sign-in-wait")
+      return yield* this.#deliverSignInWait(received, only);
     if (received.type === "workflow-notice") return yield* this.#deliverWorkflowNotice(received, only);
     if (teammateTurnCompleted(received)) return;
     const thread = received.type === "thread-turn-completed" ? received : null;
@@ -419,7 +425,7 @@ export class PushNotificationService {
 
   #deliverSignInWait = Effect.fn("PushNotifications.deliverSignInWait")(function* (
     this: PushNotificationService,
-    notice: ProviderSignInWaitNotice,
+    notice: SignInWaitNotice,
     only?: Registration,
   ) {
     const now = this.#now();
@@ -711,6 +717,7 @@ export class PushNotificationService {
     if (this.#listening) return;
     this.#options.agents.on("event", this.#listener);
     this.#options.signInWaits?.on("signInWait", this.#signInListener);
+    this.#options.signInWaits?.on("mcpSignInWait", this.#mcpSignInListener);
     this.#options.workflowNotices?.on("notice", this.#workflowListener);
     this.#listening = true;
   }

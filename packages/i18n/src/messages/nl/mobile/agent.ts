@@ -12,6 +12,9 @@ export const messages = {
   "mobile.agent.session.pending": "Wijzigingen gelden vanaf de volgende beurt.",
   "mobile.agent.pin.pin": "Vastzetten",
   "mobile.agent.pin.unpin": "Losmaken",
+  "mobile.agent.pin.pinInFolder": "Vastzetten in map",
+  "mobile.agent.pin.unpinFromFolder": "Losmaken uit map",
+  "mobile.agent.pin.pinnedInFolder": "Vastgezet in map",
   "mobile.agent.pin.pinNamed": "{name} vastzetten",
   "mobile.agent.pin.unpinNamed": "{name} losmaken",
   "mobile.agent.pin.limitReached": "Maximum aantal vastgezette chats bereikt. Maak eerst een chat los.",
@@ -287,6 +290,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "Als de server uitstond op het geplande tijdstip",
   "mobile.agent.record.missedPolicy.skip": "Deze run overslaan",
   "mobile.agent.record.missedPolicy.runOnce": "Eenmaal uitvoeren als de server terug is",
+  "mobile.agent.record.checkScript": "Controlescript",
+  "mobile.agent.record.checkScript.help":
+    "Voor elke geplande run voert OpenBot dit script uit de scriptmap van de agent uit. Als het script niets nieuws vindt, eindigt de run zonder het model.",
+  "mobile.agent.record.checkScript.remove": "Script verwijderen",
+  "mobile.agent.record.checkScript.removeFailed": "Het controlescript is niet verwijderd. Probeer het opnieuw.",
   "mobile.agent.record.resultDestination": "Antwoorden sturen naar",
   "mobile.agent.record.resultDestination.none": "Alleen deze chat",
   "mobile.agent.record.resultDestination.unavailable": "{place} (uit)",
@@ -317,6 +325,7 @@ export const messages = {
   "mobile.agent.runtime.provider": "Aanbieder",
   "mobile.agent.runtime.account": "Account",
   "mobile.agent.runtime.accountNumbered": "Account {number}",
+  "mobile.agent.runtime.accountApiKeyNumbered": "API-sleutel {number}",
   "mobile.agent.runtime.accountApiKey": "API-sleutel",
   "mobile.agent.runtime.accountUnsupported": "Deze host kan het agentaccount niet wijzigen vanaf een extern apparaat.",
   "mobile.agent.runtime.model": "Model",
@@ -376,7 +385,7 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "Als {model} de gebruikslimiet bereikt voordat {name} begint te schrijven, vraagt {name} je welk model het moet gebruiken.",
   "mobile.agent.backupModels.introAutomatic":
-    "Als {model} de gebruikslimiet bereikt, schakelt {name} over op het eerste beschikbare model in de volgorde. {name} schakelt ook over als {model} een fout van de aanbieder geeft voordat {name} begint te schrijven.",
+    "Als {model} de gebruiks- of uitgavenlimiet bereikt, schakelt {name} over op het eerste beschikbare model in de volgorde. {name} schakelt ook over als {model} een fout van de aanbieder geeft voordat {name} begint te schrijven.",
   "mobile.agent.backupModels.ask": "Vragen voor overschakelen",
   "mobile.agent.backupModels.order": "Volgorde",
   "mobile.agent.backupModels.empty": "Geen volgorde ingesteld. {name} biedt elk beschikbaar model aan.",
@@ -388,6 +397,7 @@ export const messages = {
   "mobile.agent.backupModels.moveDown": "{model} omlaag",
   "mobile.agent.backupModels.remove": "{model} verwijderen",
   "mobile.agent.backupModels.unavailable": "Nu niet beschikbaar · overgeslagen",
+  "mobile.agent.backupModels.workspaceOnly": "Werkt niet met Alleen werkruimte · overgeslagen",
   "mobile.agent.backupModels.withAccount": "{model} · {account}",
   "mobile.agent.backupModels.withProvider": "{model} · {provider}",
   "mobile.agent.backupModels.note":
@@ -430,6 +440,15 @@ export const messages = {
   "mobile.agent.advanced.chat": "Chat",
   "mobile.agent.notifications.failed": "Kan meldingen niet wijzigen",
   "mobile.agent.notifications.failedBody": "De host kan deze wijziging niet opslaan.",
+  "mobile.agent.voice.title": "Spraakgesprek",
+  "mobile.agent.voice.default": "Standaard",
+  "mobile.agent.voice.footer":
+    "Iedereen die een spraakgesprek met {name} voert, hoort deze stem. Met Standaard hoort iedereen de GPT Live Voice die die persoon in de eigen instellingen koos.",
+  "mobile.agent.voice.footerReadOnly":
+    "Iedereen die een spraakgesprek met {name} voert, hoort deze stem. Met Standaard hoort iedereen de GPT Live Voice die die persoon in de eigen instellingen koos. Alleen iemand die {name} mag beheren, kan dit wijzigen.",
+  "mobile.agent.voice.loadFailed": "Kan de stem niet laden.",
+  "mobile.agent.voice.saveFailed": "Kan de stem niet wijzigen. Probeer het opnieuw.",
+  "mobile.agent.voice.unsupported": "Deze host ondersteunt geen agentstemmen. Werk OpenBot op de host bij.",
   "mobile.agent.notificationLevel.title": "Meld mij over",
   "mobile.agent.notificationLevel.server": "Serverinstelling",
   "mobile.agent.notificationLevel.serverValue": "Serverinstelling ({level})",
@@ -505,6 +524,7 @@ export const messages = {
   "mobile.agent.publish.failedBody": "De host kan deze actie niet voltooien.",
   "mobile.agent.publish.unsupported": "Deze host kan geen agents publiceren vanaf een extern apparaat.",
   "mobile.agent.usage.tokensWithoutCacheReads": "Tokens zonder cache-lezingen",
+  "mobile.agent.usage.cacheHitRate": "{rate} cache-hitrate",
   "mobile.agent.usage.estimatedCost": "Geschatte kosten",
   "mobile.agent.usage.noCostEstimate": "Geen kostenschatting",
   "mobile.agent.usage.daily": "Dagelijks gebruik",
@@ -567,6 +587,10 @@ export const messages = {
   "mobile.agent.list.openPinnedWithTitle": "Open vastgezette chat met {name}, {title}",
   "mobile.agent.list.withState": "{label}. {state}",
   "mobile.agent.list.unread": { one: "{count} ongelezen bericht", other: "{count} ongelezen berichten" },
+  "mobile.agent.list.unreadThreads": {
+    one: "{count} ongelezen bericht in een thread",
+    other: "{count} ongelezen berichten in threads",
+  },
   "mobile.agent.list.waiting.title": "Wacht op jou",
   "mobile.agent.list.waiting.label": {
     one: "Wacht op jou, {count} agent",
@@ -583,7 +607,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Deze server kan niet tonen wat op jou wacht. Werk de server bij naar de nieuwste versie.",
   "mobile.agent.attention.label": "Wacht op jou: {total}",
-  "mobile.agent.attention.loading": "Controleren wat op jou wacht",
   "mobile.agent.attention.loadFailed": "Kan niet laden wat op jou wacht.",
   "mobile.agent.attention.offline": "Opgeslagen kopie. Maak verbinding met de server om te handelen.",
   "mobile.agent.attention.state.reply": "Nieuw antwoord in een thread",
@@ -647,6 +670,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "Breedte van chatlijst",
   "mobile.agent.home.waiting": "Wachten op verbinding",
   "mobile.agent.home.waitingBody": "De lijst met agents wordt geladen zodra deze server verbonden is.",
+  "mobile.agent.home.waitingOwnerBody":
+    "Controleer of de computer van {name} aan staat en OpenBot erop open is. Draait deze server in de OpenBot-desktopapp, controleer dan ook of Publiceer deze server aan staat in Serverinstellingen → Leden.",
   "mobile.agent.home.noAgents": "Geen agents op deze server",
   "mobile.agent.home.noAgentsBody": "Voeg een agent toe om vanaf je telefoon te werken.",
   "mobile.agent.home.chatOptions": "Chatopties",

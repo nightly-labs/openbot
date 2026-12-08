@@ -12,6 +12,7 @@ import {
 import {
   InvalidClientError,
   InvalidGrantError,
+  InvalidRequestError,
   OAuthError,
   ServerError,
   TemporarilyUnavailableError,
@@ -153,6 +154,8 @@ export interface McpOAuthOptions {
 
 export const MCP_TOKEN_TIMEOUT_MS = 10_000;
 
+const MCP_TOKEN_RENEWAL_TIMEOUT_MS = 45_000;
+
 const TOKEN_REFRESH_MARGIN_MS = 60_000;
 
 const MCP_REVOCATION_TIMEOUT_MS = 5_000;
@@ -173,6 +176,7 @@ export interface McpSignIn {
   otherAddress: () => string | null;
   registrationStatus: () => number | null;
   registrationRedirectRefused: () => boolean;
+  signInServerHost: () => string | null;
   watchRegistration: (fetch: FetchLike) => FetchLike;
   cancelled: () => boolean;
   exchangeFailed: () => boolean;
@@ -212,7 +216,10 @@ export class McpOAuth implements McpOAuthAuthority {
   readonly #attempts = new Map<string, Set<SignInAttempt>>();
   readonly #unanswered = new Map<string, { url: string; openedElsewhere: boolean }>();
   readonly #scope = Scope.makeUnsafe();
-  readonly #refreshing = new Map<string, Fiber.Fiber<McpRefreshOutcome>>();
+  readonly #refreshing = new Map<
+    string,
+    { exchange: Fiber.Fiber<McpRefreshOutcome>; refreshToken: string | undefined }
+  >();
   readonly #generations = new Map<string, number>();
 
   constructor(options: McpOAuthOptions) {
@@ -301,21 +308,21 @@ export class McpOAuth implements McpOAuthAuthority {
   });
 
   readonly #refresh = Effect.fn("McpOAuth.refresh")(function* (this: McpOAuth, key: string) {
+    const refreshToken = yield* mcpSync(() => this.#options.storage.read(key)?.tokens?.refresh_token);
     const running = this.#refreshing.get(key);
-    const timeoutMs = this.#options.refreshTimeoutMs ?? MCP_TOKEN_TIMEOUT_MS;
-    if (running) return yield* this.#awaitRefresh(running);
+    if (running && running.refreshToken === refreshToken) return yield* this.#awaitRefresh(running.exchange);
     const controller = new AbortController();
     const operation = this.#provider(key, null)
       .refresh(this.#fetch(key, controller.signal))
       .pipe(
-        Effect.timeoutOrElse({ duration: timeoutMs, orElse: () => Effect.succeed(KEPT) }),
+        Effect.timeoutOrElse({ duration: MCP_TOKEN_RENEWAL_TIMEOUT_MS, orElse: () => Effect.succeed(KEPT) }),
         Effect.catch(() => Effect.succeed(KEPT)),
         Effect.ensuring(Effect.sync(() => controller.abort())),
       );
     const exchange = yield* Effect.forkIn(operation, this.#scope, { startImmediately: true });
-    this.#refreshing.set(key, exchange);
+    this.#refreshing.set(key, { exchange, refreshToken });
     exchange.addObserver(() => {
-      if (this.#refreshing.get(key) === exchange) this.#refreshing.delete(key);
+      if (this.#refreshing.get(key)?.exchange === exchange) this.#refreshing.delete(key);
     });
     return yield* this.#awaitRefresh(exchange);
   });
@@ -458,6 +465,11 @@ export class McpOAuth implements McpOAuthAuthority {
                   fetchFn: this.#fetch(key, controller.signal),
                 }),
               ).pipe(
+                Effect.mapError((error) =>
+                  provider.appSecretMissing(error.cause)
+                    ? mcpFailure(new Error(sourceText("error.backend.mcpSignInAppSecretMissing")))
+                    : error,
+                ),
                 Effect.tapError(() =>
                   Effect.sync(() => {
                     exchangeFailed = true;
@@ -486,6 +498,7 @@ export class McpOAuth implements McpOAuthAuthority {
       otherAddress: () => provider.otherAddress,
       registrationStatus: () => provider.registrationStatus,
       registrationRedirectRefused: () => provider.redirectRefused,
+      signInServerHost: () => provider.signInServerHost,
       watchRegistration: (fetch) => provider.watchRegistration(fetch),
       cancelled: () => cancelled,
       exchangeFailed: () => exchangeFailed,
@@ -1008,6 +1021,11 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     return this.#redirectRefused;
   }
 
+  get signInServerHost(): string | null {
+    const url = this.#discoveryState?.authorizationServerUrl;
+    return (url && URL.parse(url)?.hostname) || null;
+  }
+
   watchRegistration(fetch: FetchLike): FetchLike {
     return async (input, init) => {
       const registrationUrl = this.#registrationUrl();
@@ -1209,8 +1227,11 @@ class McpOAuthClientProvider implements OAuthClientProvider {
       ),
     );
     if (Result.isSuccess(result)) {
+      const replaced = () => this.#record().tokens?.refresh_token !== refreshToken;
+      if (replaced()) return "kept";
       if (typeof client.issuer !== "string")
         yield* mcpCall(() => this.saveClientInformation({ ...client, issuer })).pipe(Effect.catch(() => Effect.void));
+      if (replaced()) return "kept";
       yield* mcpCall(() => this.saveTokens({ ...result.success, issuer }));
       return "refreshed";
     }
@@ -1233,6 +1254,11 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     });
     return "lost";
   });
+
+  appSecretMissing(cause: unknown): boolean {
+    const { app } = this.#record();
+    return cause instanceof InvalidRequestError && app !== undefined && app.clientSecret === undefined;
+  }
 
   recordSecret(value: string | undefined): void {
     if (value) this.#secrets.add(value);
@@ -1908,8 +1934,8 @@ function tokenEndpointAuthMethod(
   methods: string[] | undefined,
 ): Pick<OAuthClientMetadata, "token_endpoint_auth_method"> {
   if (methods?.includes("none")) return { token_endpoint_auth_method: "none" };
-  if (methods?.includes("client_secret_basic")) return { token_endpoint_auth_method: "client_secret_basic" };
   if (methods?.includes("client_secret_post")) return { token_endpoint_auth_method: "client_secret_post" };
+  if (methods?.includes("client_secret_basic")) return { token_endpoint_auth_method: "client_secret_basic" };
   return {};
 }
 

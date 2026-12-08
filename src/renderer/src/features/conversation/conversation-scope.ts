@@ -8,10 +8,12 @@ import {
 } from "@openbot/contracts/chat-tag-references";
 import { isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
 import {
+  type AgentModelChoice,
   AUTOMATIC_VOICE_LANGUAGE,
   customProviderOfModel,
   isCustomProviderHarness,
   type McpSignInRelayPage,
+  type RetryTurnInput,
   relayableSignInLink,
   type UpdateAgentInput,
 } from "@openbot/contracts/ipc";
@@ -356,6 +358,7 @@ export function createConversationViewScope(props: ConversationProps) {
     hideBrowserPanel,
     openFileFromThread,
     previewAttachment,
+    openAttachedCopy,
     attachmentAction,
     attachmentDownloads,
     imageCopies,
@@ -464,6 +467,55 @@ export function createConversationViewScope(props: ConversationProps) {
   const currentChatErrorLink = () => currentChatErrorEntry()?.link ?? null;
   const currentChatErrorDetails = () => currentChatErrorEntry()?.details ?? null;
   const currentChatErrorNotice = () => currentChatErrorEntry()?.notice === true;
+  const retryTurnCall = (): ((input: RetryTurnInput) => Promise<void>) | undefined => {
+    if (props.runtime) return props.runtime.retryTurn;
+    const serverId = props.server?.id;
+    return (input) => conversationPort().agent.retryTurn(input, serverId);
+  };
+  const currentChatErrorRetry = () => (retryTurnCall() ? (currentChatErrorEntry()?.retry ?? null) : null);
+  const currentRetryModels = () =>
+    props.retriesOnOtherModel === true ? (currentChatErrorRetry()?.offer.models ?? []) : [];
+  const [retriedTurn, setRetriedTurn] = createSignal<{ key: string; model: AgentModelChoice | null } | null>(null);
+  const currentRetriedTurn = createMemo(() => {
+    const retried = retriedTurn();
+    const target = currentTarget();
+    return retried && target && retried.key === composerDraftKey(target) ? retried : null;
+  });
+  const [retryingTurn, setRetryingTurn] = createSignal(false);
+  async function retryCurrentTurn(model?: AgentModelChoice): Promise<void> {
+    const target = currentTarget();
+    const agentId = props.agent?.id;
+    const retry = currentChatErrorRetry();
+    const call = retryTurnCall();
+    if (!target || !agentId || !retry || !call || retryingTurn()) return;
+    setRetryingTurn(true);
+    try {
+      await call({ agentId, turnId: retry.offer.turnId, ...(model ? { model } : {}) });
+      clearChatErrors(target);
+      setRetriedTurn({ key: composerDraftKey(target), model: model ?? null });
+    } catch (error) {
+      const { t, errorMessage } = currentText();
+      toast.error(errorMessage(error, t("chat.retry.failed")));
+    } finally {
+      setRetryingTurn(false);
+    }
+  }
+  const dismissRetriedTurn = () => setRetriedTurn(null);
+  let retriedTurnRunning = false;
+  createEffect(
+    () => (retriedTurn() ? Boolean(props.activeTurnId) : null),
+    (running) => {
+      if (running === null) {
+        retriedTurnRunning = false;
+        return;
+      }
+      if (running) retriedTurnRunning = true;
+      else if (retriedTurnRunning) {
+        retriedTurnRunning = false;
+        setRetriedTurn(null);
+      }
+    },
+  );
   const attachmentBusy = (target = currentTarget()) =>
     target !== undefined && importingDrafts().has(composerDraftKey(target));
   const uploadFailed = (target = currentTarget()) =>
@@ -486,7 +538,7 @@ export function createConversationViewScope(props: ConversationProps) {
     const ids = new Set<string>();
     const unanswered: string[] = [];
     for (const send of currentPendingSends()) {
-      if (send.starting && send.messageId) ids.add(send.messageId);
+      if ((send.starting || send.sentDuringWelcome) && send.messageId) ids.add(send.messageId);
       else if (send.state === "sending" && !send.queued) unanswered.push(send.text.trim());
     }
     if (unanswered.length === 0) return ids;
@@ -782,7 +834,7 @@ export function createConversationViewScope(props: ConversationProps) {
     const found = new Map<string, string>();
     if (!channel) return found;
     const sends = currentPendingSends();
-    const waiting = sends.filter((send) => send.state === "sending" && !send.messageId);
+    const waiting = sends.filter((send) => (send.state === "sending" || send.unconfirmed) && !send.messageId);
     for (const id of ownMessagesBefore.keys())
       if (!waiting.some((send) => send.clientMessageId === id)) ownMessagesBefore.delete(id);
     if (waiting.length === 0) return found;
@@ -797,7 +849,7 @@ export function createConversationViewScope(props: ConversationProps) {
       const after = own.filter((message) => !before.has(message.id) && !taken.has(message.id));
       const match =
         after.find((message) => message.body.trim() === send.text.trim()) ??
-        (waiting.length === 1 ? after[0] : undefined);
+        (waiting.length === 1 && !send.unconfirmed ? after[0] : undefined);
       if (!match) continue;
       found.set(send.clientMessageId, match.id);
       taken.add(match.id);
@@ -865,6 +917,19 @@ export function createConversationViewScope(props: ConversationProps) {
     });
     return sent.length ? new Map([...previous, ...sent]) : previous;
   });
+  createEffect(
+    () => ({
+      target: currentTarget(),
+      confirmed: currentPendingSends().flatMap((send) => {
+        const messageId = send.unconfirmed ? channelSentIds().get(send.clientMessageId) : undefined;
+        return messageId ? [{ clientMessageId: send.clientMessageId, messageId }] : [];
+      }),
+    }),
+    ({ target, confirmed }) => {
+      if (!target) return;
+      for (const send of confirmed) pendingSends.confirm(target, send.clientMessageId, send.messageId);
+    },
+  );
   createEffect(
     () => ({
       target: currentTarget(),
@@ -995,6 +1060,7 @@ export function createConversationViewScope(props: ConversationProps) {
   const [activeThreadSearchIndex, setActiveThreadSearchIndex] = createSignal(-1);
   const [threadSearchMessageIds, setThreadSearchMessageIds] = createSignal<string[]>([]);
   const [threadScrollElement, setThreadScrollElement] = createSignal<HTMLElement>();
+  const [threadSearchReveal, setThreadSearchReveal] = createSignal(0);
   const threadSearch = createSearchStore({
     props: {
       get messages() {
@@ -1005,7 +1071,7 @@ export function createConversationViewScope(props: ConversationProps) {
     chatSearchQuery: threadSearchQuery,
     activeChatSearchIndex: activeThreadSearchIndex,
     scrollElement: threadScrollElement,
-    revealMatch: () => undefined,
+    revealMatch: () => setThreadSearchReveal((count) => count + 1),
     setChatSearchOpen: setThreadSearchOpen,
     setChatSearchQuery: setThreadSearchQuery,
     chatSearchMatches: threadSearchMatches,
@@ -1436,6 +1502,7 @@ export function createConversationViewScope(props: ConversationProps) {
     submitComposerWithContext,
     steerComposer,
     composerAnswersPrompt,
+    composerAnswerStep,
     sendSelectionInstruction,
     sendCardMessage,
     sendCardReplyNow,
@@ -1534,6 +1601,8 @@ export function createConversationViewScope(props: ConversationProps) {
   };
   let conversationPanel: HTMLElement | undefined;
   const [browserSurface, setBrowserSurface] = createSignal<HTMLDivElement>();
+  const [requestsInboxBody, setRequestsInboxBody] = createSignal<HTMLDivElement>();
+  const [requestsInboxFocusRequest, setRequestsInboxFocusRequest] = createSignal(0);
   const [browserPaneSurface, setBrowserPaneSurface] = createSignal<HTMLDivElement>();
   const browserWindowShown = () => browserWindowOpen() && props.browserEnabled !== false;
   const shownBrowserSurface = () => {
@@ -2072,7 +2141,7 @@ export function createConversationViewScope(props: ConversationProps) {
   function openTaggedReference(kind: "tab" | "thread", id: string) {
     if (kind === "tab") {
       if (!browserTabs().some((tab) => tab.id === id)) return;
-      if (activeBrowserTab()?.id !== id) activateBrowserTab(id);
+      if (props.activeBrowserTabId !== id) activateBrowserTab(id);
       setActiveRightPanel("browser-expanded");
       return;
     }
@@ -2403,6 +2472,9 @@ export function createConversationViewScope(props: ConversationProps) {
 
   const browserCanDetach = () =>
     !props.runtime && (props.server?.kind !== "remote" || serverSupportsCapability(props.server, "browser-view"));
+  let requestedBrowserTab: string | null = null;
+  let answeredForeignTabs = new Set<string>();
+  const [yieldedBrowserTab, setYieldedBrowserTab] = createSignal<string | null>(null);
   createEffect(
     () => ({
       agentId: props.agent?.id,
@@ -2412,13 +2484,40 @@ export function createConversationViewScope(props: ConversationProps) {
       onActivateBrowserTab: activateBrowserTab,
       suspended: props.browserVisibilitySuspended,
       browserDisabled: untrack(() => props.browserEnabled === false),
+      selectsLocally: props.runtime !== undefined,
     }),
-    ({ activeTab, screenOpen, activeBrowserTabId, onActivateBrowserTab, suspended, browserDisabled }) => {
-      if (browserDisabled || suspended) return;
-      setBrowserAddress(activeTab?.url ?? "https://www.google.com");
-      if (screenOpen && activeTab && activeTab.id !== activeBrowserTabId) {
-        onActivateBrowserTab(activeTab.id);
+    ({
+      agentId,
+      activeTab,
+      screenOpen,
+      activeBrowserTabId,
+      onActivateBrowserTab,
+      suspended,
+      browserDisabled,
+      selectsLocally,
+    }) => {
+      if (browserDisabled || suspended) {
+        requestedBrowserTab = null;
+        answeredForeignTabs = new Set();
+        setYieldedBrowserTab(null);
+        return;
       }
+      setBrowserAddress(activeTab?.url ?? "https://www.google.com");
+      const wanted = screenOpen && activeTab ? `${agentId ?? ""}\n${activeTab.id}` : null;
+      if (wanted !== requestedBrowserTab) answeredForeignTabs = new Set();
+      requestedBrowserTab = wanted;
+      if (!activeTab || !wanted || activeTab.id === activeBrowserTabId) {
+        setYieldedBrowserTab(null);
+        return;
+      }
+      const foreignTab = activeBrowserTabId ?? "";
+      if (!selectsLocally && answeredForeignTabs.has(foreignTab)) {
+        setYieldedBrowserTab(foreignTab);
+        return;
+      }
+      answeredForeignTabs.add(foreignTab);
+      setYieldedBrowserTab(null);
+      onActivateBrowserTab(activeTab.id);
     },
   );
 
@@ -2839,6 +2938,7 @@ export function createConversationViewScope(props: ConversationProps) {
     activeThreadSearchIndex,
     setThreadSearchQuery,
     setThreadScrollElement,
+    threadSearchReveal,
     threadComposer,
     threadQueue,
     threadFocusRequest,
@@ -2894,6 +2994,7 @@ export function createConversationViewScope(props: ConversationProps) {
     providerUpdateRequired,
     agentActivitySpaceReserved,
     activateBrowserTab,
+    yieldedBrowserTab,
     showBrowserTabOf,
     browserTabOwner,
     attachmentAction,
@@ -2938,6 +3039,12 @@ export function createConversationViewScope(props: ConversationProps) {
     currentChatErrorLink,
     currentChatErrorDetails,
     currentChatErrorNotice,
+    currentChatErrorRetry,
+    currentRetryModels,
+    currentRetriedTurn,
+    retryingTurn,
+    retryCurrentTurn,
+    dismissRetriedTurn,
     currentChatConversationKey,
     dismissCurrentChatErrors,
     dismissAwaitingReplies,
@@ -2986,6 +3093,7 @@ export function createConversationViewScope(props: ConversationProps) {
     setSidePanelMaximized,
     openSidePanelPane,
     toggleSidePanel,
+    focusComposer,
     closeSidePanelPane,
     openSidePanelFile,
     moveSidePanelFile,
@@ -3043,6 +3151,7 @@ export function createConversationViewScope(props: ConversationProps) {
     presentedQueueDeliveries,
     openFileFromThread,
     previewAttachment,
+    openAttachedCopy,
     props,
     queuePanelVisible,
     queueOpen,
@@ -3114,6 +3223,10 @@ export function createConversationViewScope(props: ConversationProps) {
     setExpandedEmojiMessageId,
     setOpenReactionMessageId,
     setRequiredInteractionElement,
+    requestsInboxBody,
+    setRequestsInboxBody,
+    requestsInboxFocusRequest,
+    setRequestsInboxFocusRequest,
     registerPromptComposerAnswer,
     keepUnsentPromptAnswer,
     keepUnsavedKey,
@@ -3141,6 +3254,7 @@ export function createConversationViewScope(props: ConversationProps) {
     submitComposerWithContext,
     steerComposer,
     composerAnswersPrompt,
+    composerAnswerStep,
     submitting,
     unreadDividerVisible,
     unreferencedDraftAttachments,

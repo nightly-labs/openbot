@@ -108,6 +108,13 @@ export const messages = {
   "settings.quitGuard.working": "כשסוכנים עובדים",
   "settings.quitGuard.always": "תמיד",
   "settings.quitGuard.never": "אף פעם",
+  "settings.useGpu.title": "שימוש בכרטיס הגרפי",
+  "settings.useGpu.description":
+    "כדאי לכבות אם ב-Dynamic Island או במעגן הסוכנים מופיעים כתמים שחורים. בלי זה האנימציות פחות חלקות.",
+  "settings.useGpu.restartTitle": "נדרשת הפעלה מחדש",
+  "settings.useGpu.restartDescription":
+    "OpenBot ישתמש בבחירה הזו אחרי הפעלה מחדש. ההפעלה מחדש תתבצע כשהסוכנים לא עובדים.",
+  "settings.useGpu.restart": "הפעלה מחדש של OpenBot",
   "settings.externalLinks.title": "פתיחת קישורים חיצוניים ב",
   "settings.externalLinks.description":
     "קישורים בצ'אטים, בעמודי התחברות ובעמודי חיוב נפתחים כאן. עם OpenBot, רק קישורים בצ'אטים של החלון הראשי עם סוכנים במחשב הזה נפתחים ב-OpenBot. קישורים אחרים נפתחים בדפדפן ברירת המחדל.",

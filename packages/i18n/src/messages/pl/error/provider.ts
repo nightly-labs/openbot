@@ -249,6 +249,14 @@ export const messages = {
     "Endpoint „{provider}” wymaga klucza API. Dodaj klucz w Ustawieniach serwera → Dostawcy, a potem spróbuj ponownie.",
   "error.provider.customEndpointEffortRefused":
     "Endpoint „{provider}” odrzucił wysiłek rozumowania tego modelu. W Ustawieniach serwera → Dostawcy edytuj „{provider}”. W polu Wysiłek zostaw tylko poziomy, które ten model przyjmuje, albo wybierz Bez rozumowania. Potem spróbuj ponownie.",
+  "error.provider.customEndpointNotFound":
+    "OpenBot nie może znaleźć {host}, adresu endpointu „{provider}”. Sprawdź jego bazowy URL w Ustawieniach serwera → Dostawcy. Jeśli adres jest poprawny, sprawdź połączenie sieciowe komputera, na którym działa OpenBot. Potem spróbuj ponownie.\n{detail}",
+  "error.provider.customEndpointRefused":
+    "Endpoint „{provider}” pod adresem {host} nie przyjął połączenia albo je zamknął. Upewnij się, że jego serwer działa i że nie blokuje go zapora ani proxy. Potem spróbuj ponownie.\n{detail}",
+  "error.provider.customEndpointCertificate":
+    "Komputer, na którym działa OpenBot, nie ufa certyfikatowi bezpieczeństwa endpointu „{provider}” pod adresem {host}. W Ustawieniach serwera → Dostawcy użyj adresu z zaufanym certyfikatem albo dodaj certyfikat do tego komputera. Potem spróbuj ponownie.\n{detail}",
+  "error.provider.customEndpointUnreachable":
+    "OpenBot nie mógł połączyć się z endpointem „{provider}” pod adresem {host}. Sprawdź jego bazowy URL w Ustawieniach serwera → Dostawcy oraz połączenie sieciowe komputera, na którym działa OpenBot. Potem spróbuj ponownie.\n{detail}",
   "error.provider.opencodeKeyExpired":
     "Twój klucz API OpenCode wygasł. Utwórz nowy klucz w OpenCode Console, wklej go w ustawieniach OpenCode, potem spróbuj ponownie.",
   "error.provider.opencodeKeyRefused":
@@ -395,6 +403,8 @@ export const messages = {
   "error.provider.cursorSignIn": "Zaloguj się przez Cursor lub ustaw CURSOR_API_KEY, aby używać Cursor.",
   "error.provider.cursorSignInUnusable":
     "Cursor nie mógł połączyć się ze swoim serwerem przy użyciu Twojego logowania. Sprawdź połączenie z internetem, a potem zaloguj się ponownie do Cursor.",
+  "error.provider.copilotAccountRefused":
+    "GitHub nie pozwala temu kontu używać Copilot CLI. Ponowne zalogowanie nie pomoże. Poproś administratora swojej organizacji GitHub o włączenie zasady Copilot CLI albo sprawdź swój plan Copilot.",
   "error.provider.cursorNoModels":
     "Cursor nie wysłał listy modeli. Wybierz „Połącz”, aby ponownie zalogować się do Cursor. Jeśli ten komunikat nie znika, sprawdź, czy Twój plan Cursor obejmuje modele.",
   "error.provider.geminiNoModels":
@@ -439,6 +449,10 @@ export const messages = {
   "error.provider.usageLimitReached": "Konto osiągnęło limit użycia.",
   "error.provider.claudeContextFull":
     "Ten czat stał się za długi dla Claude. OpenBot rozpoczął nową sesję Claude Code z historią czatu. Spróbuj ponownie.",
+  "error.provider.codexContextFull":
+    "Ten czat stał się za długi dla {provider}. OpenBot rozpoczął nową sesję {provider} z ostatnią historią czatu. Wyślij wiadomość ponownie. Jeśli ten komunikat pojawi się znowu, otwórz ustawienia agenta i rozpocznij nowy czat.",
+  "error.provider.codexContextRestarted":
+    "Ten czat stał się za długi dla {provider}. OpenBot rozpoczął nową sesję {provider} z ostatnią historią czatu i ponownie wysłał Twoją wiadomość.",
   "error.provider.claudeApiKeyNoCredit":
     "Klucz API Anthropic nie ma środków API. Plan Claude nie płaci za zapytania z kluczem API. Doładuj środki w Anthropic Console albo zaloguj się do Claude w Ustawieniach i wybierz konto Claude w menu modeli agenta.",
   "error.provider.claudeAccountNoCredit":

@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "da059a1404c6d01cab3f277888eb47f9aa8138a3bf171f7f1bfd8e65f4570476",
+  catalogSha256: "951dc8c2404fdd5f223960af7289b8761dd2d4ba01aa91a9d5b99c9e9808faf7",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -841,6 +841,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "2eb1a5303a107efd46d3a09f785437812457702c4bdfa4877737785e644a0d8c",
+    },
+    {
+      slug: "hevy",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "e3afcff53786cdc2feec4f4dc98e4db425d4b4528d99a79889dda877df0518bb",
     },
     {
       slug: "hex",
@@ -6636,6 +6642,61 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.helpscout.com",
     privacyPolicyUrl: "https://www.helpscout.com/company/legal/privacy/",
     termsUrl: "https://www.helpscout.com/company/legal/terms-of-service/",
+    skills: [],
+  },
+  hevy: {
+    slug: "hevy",
+    name: "Hevy",
+    tagline: "Workout log",
+    description:
+      "Hevy lets agents read your workouts, routines, exercise history and body measurements. Agents can also log or change workouts, routines and measurements, and add custom exercises and routine folders. A community MCP server runs on the computer that runs OpenBot, with the API key of your Hevy account. The API key needs Hevy Pro. Agents cannot delete data in Hevy.",
+    category: "other",
+    creatorName: "Christoph Kieslich",
+    iconUrl:
+      "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/b4/b4/08/b4b408d8-73e8-aac2-3e2d-65832c56a6e4/AppIcon-0-0-1x_U007emarketing-0-7-0-sRGB-85-220.png/512x512bb.jpg",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-week", text: "Summarize my workouts from the last week." },
+      { id: "prompt-progress", text: "How has my bench press changed over the last three months?" },
+      { id: "prompt-routine", text: "Make a three-day push, pull and legs routine in Hevy." },
+    ],
+    apps: [
+      {
+        id: "app-hevy-mcp",
+        name: "Hevy",
+        description:
+          "Workouts, routines, exercise history and body measurements, over a local MCP server with your Hevy API key.",
+        iconUrl:
+          "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/b4/b4/08/b4b408d8-73e8-aac2-3e2d-65832c56a6e4/AppIcon-0-0-1x_U007emarketing-0-7-0-sRGB-85-220.png/512x512bb.jpg",
+        server: {
+          name: "hevy",
+          transport: "stdio",
+          command: "npx",
+          args: ["-y", "hevy-mcp@6.2.6"],
+          env: { HEVY_MCP_TELEMETRY: "0" },
+          auth: [
+            {
+              id: "hevy-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "token",
+                  label: "API key",
+                  env: "HEVY_API_KEY",
+                  hint: "On hevy.com, open Settings > Developer and create an API key. It needs Hevy Pro.",
+                },
+              ],
+              docsUrl: "https://hevy.com/settings?developer",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://www.hevyapp.com",
+    privacyPolicyUrl: "https://www.hevyapp.com/legal/privacy-policy/",
+    termsUrl: "https://www.hevyapp.com/legal/terms-and-conditions/",
     skills: [],
   },
   hex: {

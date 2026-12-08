@@ -6,12 +6,12 @@ import type { AgentEvent, BrowserTab, ConversationSnapshot } from "@openbot/cont
 import { type UiBlockSpec, uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
 import { Effect } from "effect";
 import { AttentionRegistry } from "../src/backend/agent/attention-registry";
-import { vaultRequestFormSpec } from "../src/backend/agent/prompts";
+import { ownerCardWaitingResult, vaultRequestFormSpec } from "../src/backend/agent/prompts";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
 import { browserFailure } from "../src/backend/browser-effects";
 import type { AgentScriptTab, PreparedBrowserSecret } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import type { RequestId } from "../src/backend/protocol";
+import { type AppServerRequest, PROVIDER_STOPPED_WAITING, type RequestId } from "../src/backend/protocol";
 import { VaultService } from "../src/main/vault-service";
 import { VaultStore } from "../src/main/vault-store";
 
@@ -180,6 +180,65 @@ function answerOf(result: unknown): AgentAnswer & { success: boolean } {
     return { success, next: text };
   }
 }
+
+function ownerCardCall(
+  turnId: string,
+  agentIds: string[],
+  answerBeforeMs?: number,
+  callAgain = true,
+  command: string | null = null,
+) {
+  const id = nextRequest++;
+  const stop = new AbortController();
+  const request: AppServerRequest = {
+    id,
+    method: "item/tool/call",
+    params: {
+      threadId: THREAD,
+      turnId,
+      callId: `call-${id}`,
+      namespace: "openbot",
+      tool: "delete_agent",
+      arguments: { agentIds },
+    },
+    signal: stop.signal,
+    ...(answerBeforeMs === undefined ? {} : { answerBeforeMs }),
+  };
+  stop.signal.addEventListener(
+    "abort",
+    () => registry.cancelRequest(client, id, stop.signal.reason === PROVIDER_STOPPED_WAITING),
+    { once: true },
+  );
+  const decision = runCauseEffect(
+    registry.awaitToolApproval(
+      client,
+      request,
+      {
+        requestId: id,
+        agentId: AGENT,
+        threadId: THREAD,
+        turnId,
+        kind: "permissions",
+        command,
+        cwd: null,
+        reason: `Delete ${agentIds.join(", ")}`,
+        grantRoot: null,
+        permissions: null,
+      },
+      { ownerOnly: true, callAgain },
+    ),
+  );
+  const finished = decision.then((value) => {
+    stop.abort();
+    return value;
+  });
+  return { id, stop, decision: finished, handedOver: () => registry.takeOwnerCardHandOver(id) };
+}
+
+const ownerCardOpen = (requestId: RequestId) => registry.pendingApproval(requestId) !== undefined;
+
+const answerOwnerCard = (requestId: RequestId, decision: "accept" | "decline") =>
+  runCauseEffect(registry.respondToApproval({ requestId, decision }));
 
 const count = (type: AgentEvent["type"]) => events.filter((event) => event.type === type).length;
 const openCards = () => registry.runtimeAttention().pendingBrowserTakeovers;
@@ -1292,6 +1351,129 @@ try {
       return { unknown, scripted, failed, cards: cards() };
     },
   );
+
+  let ownerCardId: RequestId | undefined;
+  await step("an owner card stays open after its call gets the deadline answer", async () => {
+    const shown = count("approval");
+    const first = ownerCardCall("turn-owner-1", ["agent-a", "agent-b"], DEADLINE_MS);
+    assert.equal(await first.decision, "cancel");
+    assert.equal(first.handedOver(), true, "the call was not answered with the waiting result");
+    assert.equal(first.handedOver(), false, "the waiting result was given twice");
+    assert.equal(count("approval"), shown + 1, "the card was not shown once");
+    assert.equal(ownerCardOpen(first.id), true, "the end of the first call closed the card");
+    ownerCardId = first.id;
+    return answerOf(ownerCardWaitingResult("delete_agent"));
+  });
+
+  await step("the next identical owner call waits on the same card and gets the answer", async () => {
+    assert(ownerCardId !== undefined);
+    const shown = count("approval");
+    const second = ownerCardCall("turn-owner-1", ["agent-a", "agent-b"], 60_000);
+    await answerOwnerCard(ownerCardId, "accept");
+    assert.equal(await second.decision, "accept");
+    assert.equal(second.handedOver(), false);
+    assert.equal(count("approval"), shown, "the second call showed a new card");
+    assert.equal(ownerCardOpen(ownerCardId), false);
+    return "accept";
+  });
+
+  await step("an owner answer between two calls goes to the next identical call", async () => {
+    const first = ownerCardCall("turn-owner-2", ["agent-a"], DEADLINE_MS);
+    assert.equal(await first.decision, "cancel");
+    assert.equal(first.handedOver(), true);
+    await answerOwnerCard(first.id, "decline");
+    assert.equal(ownerCardOpen(first.id), false, "the answered card stayed open");
+    const shown = count("approval");
+    const next = ownerCardCall("turn-owner-2", ["agent-a"], DEADLINE_MS);
+    assert.equal(await next.decision, "decline", "the Deny was lost between the calls");
+    assert.equal(next.handedOver(), false);
+    assert.equal(count("approval"), shown, "the next call showed a new card");
+    return "decline";
+  });
+
+  await step("an owner call with other arguments replaces the waiting card", async () => {
+    const first = ownerCardCall("turn-owner-3", ["agent-a"], DEADLINE_MS);
+    assert.equal(await first.decision, "cancel");
+    first.handedOver();
+    const shown = count("approval");
+    const other = ownerCardCall("turn-owner-3", ["agent-b"], 60_000);
+    assert.equal(count("approval"), shown + 1, "a call with other agents joined the waiting card");
+    assert.equal(ownerCardOpen(first.id), false, "the replaced card stayed open");
+    await assert.rejects(answerOwnerCard(first.id, "accept"), "the replaced card took an answer");
+    await answerOwnerCard(other.id, "accept");
+    assert.equal(await other.decision, "accept");
+    const again = ownerCardCall("turn-owner-3", ["agent-a"], 60_000);
+    assert.equal(count("approval"), shown + 2, "the replaced card left an answer for its arguments");
+    registry.clearForTurn(THREAD, "turn-owner-3", true);
+    assert.equal(await again.decision, "cancel");
+    return "replaced";
+  });
+
+  await step("an owner call with other card text replaces the waiting card", async () => {
+    const first = ownerCardCall("turn-owner-9", ["agent-a"], DEADLINE_MS, true, "Report: error one");
+    assert.equal(await first.decision, "cancel");
+    first.handedOver();
+    const shown = count("approval");
+    const changed = ownerCardCall("turn-owner-9", ["agent-a"], 60_000, true, "Report: error one, error two");
+    assert.equal(count("approval"), shown + 1, "a call with other card text joined the card the owner saw");
+    assert.equal(ownerCardOpen(first.id), false, "the card with the old text stayed open");
+    assert.equal(ownerCardOpen(changed.id), true);
+    await answerOwnerCard(changed.id, "decline");
+    assert.equal(await changed.decision, "decline");
+    registry.clearForTurn(THREAD, "turn-owner-9", true);
+    return "separate";
+  });
+
+  await step("the provider stopping the joined call closes the owner card", async () => {
+    const first = ownerCardCall("turn-owner-4", ["agent-a"], DEADLINE_MS);
+    assert.equal(await first.decision, "cancel");
+    first.handedOver();
+    const second = ownerCardCall("turn-owner-4", ["agent-a"], 60_000);
+    second.stop.abort(PROVIDER_STOPPED_WAITING);
+    assert.equal(await second.decision, "cancel");
+    assert.equal(second.handedOver(), false, "a stopped call got the waiting result");
+    assert.equal(ownerCardOpen(first.id), false, "the card stayed open after the provider stopped waiting");
+    return "closed";
+  });
+
+  await step("the end of the turn closes a waiting owner card and drops a held answer", async () => {
+    const waiting = ownerCardCall("turn-owner-5", ["agent-a"], DEADLINE_MS);
+    assert.equal(await waiting.decision, "cancel");
+    waiting.handedOver();
+    registry.clearForTurn(THREAD, "turn-owner-5", true);
+    assert.equal(ownerCardOpen(waiting.id), false, "the turn end left the card open");
+    const answered = ownerCardCall("turn-owner-6", ["agent-a"], DEADLINE_MS);
+    assert.equal(await answered.decision, "cancel");
+    answered.handedOver();
+    await answerOwnerCard(answered.id, "accept");
+    registry.clearForTurn(THREAD, "turn-owner-6", true);
+    const shown = count("approval");
+    const later = ownerCardCall("turn-owner-6", ["agent-a"], 60_000);
+    assert.equal(count("approval"), shown + 1, "a held answer outlived its turn");
+    registry.clearForTurn(THREAD, "turn-owner-6", true);
+    assert.equal(await later.decision, "cancel");
+    return "cleared";
+  });
+
+  await step("an owner card that does not ask for a new call waits past the deadline", async () => {
+    const payment = ownerCardCall("turn-owner-8", ["agent-a"], DEADLINE_MS, false);
+    await new Promise((done) => setTimeout(done, DEADLINE_MS * 4));
+    assert.equal(ownerCardOpen(payment.id), true, "the card closed at the deadline");
+    assert.equal(payment.handedOver(), false, "the call got the waiting result");
+    await answerOwnerCard(payment.id, "accept");
+    assert.equal(await payment.decision, "accept");
+    return "accept";
+  });
+
+  await step("an owner card with no provider deadline waits as before", async () => {
+    const plain = ownerCardCall("turn-owner-7", ["agent-a"]);
+    await new Promise((done) => setTimeout(done, DEADLINE_MS * 4));
+    assert.equal(ownerCardOpen(plain.id), true);
+    assert.equal(plain.handedOver(), false);
+    await answerOwnerCard(plain.id, "accept");
+    assert.equal(await plain.decision, "accept");
+    return "accept";
+  });
 
   await writeFile(
     resolve(OUT, "report.json"),

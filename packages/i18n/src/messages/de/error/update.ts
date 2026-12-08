@@ -6,6 +6,8 @@ export const messages = {
   "error.update.notReady": "Es ist keine Aktualisierung zur Installation bereit.",
   "error.update.restartFailed": "OpenBot konnte zur Installation der Aktualisierung nicht neu starten.",
   "error.update.downloadStalled": "Der Download der Aktualisierung reagiert nicht mehr. Versuche es erneut.",
+  "error.update.downloadStopped":
+    "Der Download der Aktualisierung wurde unterbrochen. Prüfe die Internetverbindung und versuche es dann erneut.",
   "error.update.installFailed":
     "Die Aktualisierung konnte nicht installiert werden. Beende und öffne OpenBot erneut und versuche es noch einmal.",
   "error.update.notInstalled":

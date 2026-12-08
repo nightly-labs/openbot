@@ -64,13 +64,14 @@ import { useAgentThreads } from "../agent-threads/agent-threads-context";
 import { taskWaitsFor } from "../agent-threads/conversation-threads";
 import { createAgentActivity } from "../agents/agent-activity";
 import { attentionKey } from "../agents/agent-runtime-snapshot";
-import { threadWaitsOf, waitingSideThread } from "../agents/agent-thread-attention";
+import { sideThreadToOpen, threadWaitsOf, waitingSideThread } from "../agents/agent-thread-attention";
 import { useAgents } from "../agents/agents-context";
 import { useBrowserTabs } from "../browser/browser-context";
 import {
   channelConversationRows,
   channelMessageHasContent,
   channelWorkingTurns,
+  laterSentChannelMessageId,
   sentChannelMessageId,
 } from "../channels/channel-conversation-rows";
 import { useChannels } from "../channels/channels-context";
@@ -205,7 +206,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
         )
       : [];
   };
-  const { sidebarLayout, pinnedSidebarItems } = useSidebar();
+  const { sidebarLayout, pinnedSidebarItems, folderPinnedSidebarItems } = useSidebar();
   const channels = useChannels();
   const {
     approvals,
@@ -240,6 +241,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
           sidebarAgentOrder(agentList(), {
             layout: sidebarLayout(),
             pinnedItems: pinnedSidebarItems(),
+            folderPinnedItems: folderPinnedSidebarItems(),
             hiddenAgentIds: userHiddenAgentIds(),
           }).map((agent) => agent.id),
         userHiddenAgentIds(),
@@ -519,7 +521,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
   const usageLimitOf = (seat: AgentDockSeatRef): AgentDockUsageLimit | null => {
     if (seat.kind !== "agent") return null;
     const ask = usageLimitAsk(seat.id);
-    if (!ask) return null;
+    if (!ask || ask.options.length === 0) return null;
     return {
       agentId: seat.id,
       provider: ask.provider,
@@ -754,14 +756,12 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       }
     },
     mainTabOf(agentId: string): string | undefined {
-      const state = agentStates()[agentId];
-      if (state?.kind === "waiting") return waitingThread(agentId)?.id;
-      if (state?.kind !== "unread" || state.count > 0) return undefined;
-      let newest: { id: string; updatedAt: string } | undefined;
-      for (const task of agentTasks.snapshot(agentId)?.tasks ?? []) {
-        if (agentTasks.unreadCount(task) > 0 && (!newest || task.updatedAt > newest.updatedAt)) newest = task;
-      }
-      return newest?.id;
+      return sideThreadToOpen(
+        agentTasks,
+        agentList().find((agent) => agent.id === agentId),
+        threadWaits(),
+        agentStates()[agentId],
+      )?.id;
     },
     add(seat: AgentDockSeatRef) {
       if (!seated(seat)) saveSeats([...seatRefs(), { kind: seat.kind, id: seat.id }]);
@@ -822,7 +822,8 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       failed(answerKey("usage-limit", agentId, usageLimitAsk(agentId)?.resetsAt ?? ""));
     },
     async sendToChannel(channelId: string, text: string): Promise<AgentDockSendResult> {
-      const sequenceBefore = channelPage(channelId)?.throughSequence ?? 0;
+      const baseline = channelPage(channelId)?.throughSequence ?? null;
+      const sequenceBefore = baseline ?? 0;
       const operationId =
         failedSend && failedSend.channelId === channelId && failedSend.text === text
           ? failedSend.operationId
@@ -840,7 +841,11 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
         });
         if (!disposed && openChannelId() === channelId && channels.state.page?.channel.id !== channelId)
           setReadPage(after);
-        const messageId = sentChannelMessageId(after, sequenceBefore, text, isOwnSender);
+        const messageId =
+          sentChannelMessageId(after, sequenceBefore, text, isOwnSender) ??
+          (await channels.laterSentMessage(channelId, (page) =>
+            laterSentChannelMessageId(page, baseline, text, isOwnSender),
+          ));
         if (!messageId) return { error: t("channel.error.action") };
         failedSend = null;
         return { messageId };

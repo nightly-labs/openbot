@@ -508,6 +508,8 @@ export const messages = {
   "connector.whatsapp.senderAccess": "صلاحية {name}",
   "connector.whatsapp.senderReplies": "يمكنه إسناد العمل",
   "connector.whatsapp.senderReadOnly": "للقراءة فقط",
+  "connector.whatsapp.senderMentions": "الإشارات فقط",
+  "connector.whatsapp.senderEveryMessage": "كل رسالة",
   "connector.whatsapp.addContact": "إضافة جهة اتصال",
   "connector.whatsapp.addGroup": "إضافة مجموعة",
   "connector.whatsapp.contactTitle": "إضافة جهة اتصال",

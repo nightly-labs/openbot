@@ -10,6 +10,7 @@ import { TEAM_PROTOCOL_V2_MAX_FILE_BYTES } from "@openbot/contracts/team-protoco
 import { bytesToBase64 } from "@openbot/team-client/base64";
 import { MOBILE_ATTACHMENT_BYTES, type RemoteFileUpload } from "@openbot/team-client/remote-peer";
 import * as Crypto from "expo-crypto";
+import * as Device from "expo-device";
 import * as DocumentPicker from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
@@ -18,14 +19,16 @@ import { attachmentSizeBucket } from "@/features/analytics/events";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { haptics } from "@/shared/lib/haptics";
-import { isAndroid } from "@/shared/lib/platform";
+import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { readFileBase64 } from "@/shared/lib/read-file-base64";
 import { useText } from "@/shared/lib/text";
+import { cropPage, liveDocumentScanAvailable, type ScannedPage, scanDocument } from "../model/document-scanner";
 import { type ImageDimensions, imageDimensions } from "../model/image-dimensions";
 import { fileLimitText } from "../model/large-files";
 import { smallerPhoto } from "../model/smaller-photo";
 
 export interface ChatAttachmentAnchor {
+  camera?: boolean;
   left: number;
   bottom: number;
   size: number;
@@ -41,6 +44,11 @@ export interface ChatAttachment extends RemoteFileUpload {
 }
 
 export const LARGE_TEXT_LENGTH = 4_000;
+
+export interface ScanCrop {
+  source: string;
+  outline: number[][] | null;
+}
 
 let sharedImagesCleared = false;
 
@@ -106,6 +114,7 @@ export function useChatAttachments(
     new Error(t("mobile.chat.attachment.tooLarge", { name, limit: fileLimitText(text, bytes) }));
   const limitMessage = () => t("mobile.chat.attachment.limit", { limit: INPUT_LIMITS.attachments });
   const [menuAnchor, setMenuAnchor] = useState<ChatAttachmentAnchor | null>(null);
+  const [cameraRequest, setCameraRequest] = useState(0);
   const [items, setItems] = useState<ChatAttachment[]>(initialItems);
   const itemsRef = useRef<ChatAttachment[]>(initialItems);
   const preparingCount = useRef(0);
@@ -118,6 +127,7 @@ export function useChatAttachments(
     preparingCount.current = Math.max(0, preparingCount.current - 1);
     if (preparingCount.current === 0) setPreparing(false);
   }
+  const scanCrops = useRef(new Map<string, ScanCrop>());
   const sequence = useRef(initialItems.reduce((max, item) => Math.max(max, Number(item.id.split("-").at(-1)) || 0), 0));
   function replace(next: ChatAttachment[]) {
     itemsRef.current = next;
@@ -177,12 +187,13 @@ export function useChatAttachments(
       size_bucket: attachmentSizeBucket(size),
     });
   }
-  function add(input: RemoteFileUpload & { uri?: string }) {
+  async function add(input: RemoteFileUpload & { uri?: string }) {
     if (itemsRef.current.length >= INPUT_LIMITS.attachments) throw new Error(limitMessage());
     const item = prepare(input);
     const saved = persistItems([...itemsRef.current, item]);
     trackSelected(item.size);
-    return saved;
+    await saved;
+    return item;
   }
   async function readFile(uri: string, name: string): Promise<RemoteFileUpload & { uri: string }> {
     const file = new File(uri);
@@ -201,12 +212,12 @@ export function useChatAttachments(
   }
   async function addFile(uri: string, name: string) {
     if (itemsRef.current.length >= INPUT_LIMITS.attachments) throw new Error(limitMessage());
-    await add(await readFile(uri, name));
+    return await add(await readFile(uri, name));
   }
   async function addPhotoFile(uri: string, name: string) {
     if (itemsRef.current.length >= INPUT_LIMITS.attachments) throw new Error(limitMessage());
     const photo = await smallerPhoto(uri, name);
-    await addFile(photo.uri, photo.name);
+    return await addFile(photo.uri, photo.name);
   }
   function photoName(asset: ImagePicker.ImagePickerAsset) {
     const extension = asset.uri.split(".").at(-1)?.toLowerCase();
@@ -263,6 +274,7 @@ export function useChatAttachments(
   async function requestCamera(): Promise<boolean> {
     try {
       if (itemsRef.current.length >= INPUT_LIMITS.attachments) throw new Error(limitMessage());
+      if (isIOS && !Device.isDevice) throw new Error(t("mobile.chat.attachment.cameraUnavailable"));
       if (!(await ImagePicker.requestCameraPermissionsAsync()).granted)
         throw new Error(t("mobile.chat.attachment.cameraPermission"));
     } catch (error) {
@@ -271,16 +283,47 @@ export function useChatAttachments(
     }
     return true;
   }
-  async function takePhoto() {
+  async function scanPages() {
     if (!(await requestCamera())) return;
-    const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ["images"],
-      quality: 1,
-      preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+    const pages = await scanDocument().catch(() => {
+      throw new Error(t("mobile.chat.camera.scanFailed"));
     });
-    if (result.canceled)
+    if (pages.length === 0) {
       mobileAnalytics.track("attachment_action", { action: "select", result: "cancelled", attachment_count: 0 });
-    else for (const asset of result.assets) await addPhotoFile(asset.uri, photoName(asset));
+      return;
+    }
+    await addScanPages(pages);
+  }
+  async function addScanPages(pages: readonly (string | ScannedPage)[]) {
+    const failures: unknown[] = [];
+    for (const [index, page] of pages.entries()) {
+      try {
+        const scanned = typeof page === "string" ? null : page;
+        const item = await addPhotoFile(
+          scanned?.uri ?? String(page),
+          pages.length === 1 ? "scan.jpg" : `scan-${index + 1}.jpg`,
+        );
+        if (scanned && liveDocumentScanAvailable)
+          scanCrops.current.set(item.id, { source: scanned.source, outline: scanned.outline });
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length > 0) reportFailures(failures);
+  }
+  async function cropScan(id: string, outline: number[][]) {
+    const scan = scanCrops.current.get(id);
+    const current = itemsRef.current.find((item) => item.id === id);
+    if (!scan || !current) return;
+    const uri = await cropPage(scan.source, outline).catch(() => null);
+    if (!uri) throw new Error(t("mobile.chat.scanCrop.failed"));
+    const photo = await smallerPhoto(uri, current.name);
+    const item = prepare(await readFile(photo.uri, current.name));
+    const next = itemsRef.current.map((candidate) => (candidate.id === id ? item : candidate));
+    if (!next.includes(item)) return;
+    await persistItems(next);
+    scanCrops.current.delete(id);
+    scanCrops.current.set(item.id, { source: scan.source, outline });
   }
   async function choosePhotos() {
     if (itemsRef.current.length >= INPUT_LIMITS.attachments) throw new Error(limitMessage());
@@ -386,15 +429,23 @@ export function useChatAttachments(
   const actions = {
     openMenu: (anchor: ChatAttachmentAnchor) => setMenuAnchor(anchor),
     closeMenu: () => setMenuAnchor(null),
-    addPhoto: (uri: string) => report(() => addPhotoFile(uri, "photo.jpg")),
+    openCamera: () => setCameraRequest((request) => request + 1),
+    addPhoto: (uri: string) =>
+      report(async () => {
+        await addPhotoFile(uri, "photo.jpg");
+      }),
     choosePhotos: () => report(choosePhotos),
     requestCamera,
-    takePhoto: () => report(takePhoto),
+    scanDocument: () => report(scanPages),
+    addScans: (pages: readonly (string | ScannedPage)[]) => report(() => addScanPages(pages)),
+    scanCrop: (id: string): ScanCrop | null => scanCrops.current.get(id) ?? null,
+    cropScan: (id: string, outline: number[][]) => report(() => cropScan(id, outline)),
     chooseFiles: () => report(chooseFiles),
     replace: (id: string) => report(() => replaceItem(id)),
     pasteText,
     addShared,
     remove: (id: string) => {
+      scanCrops.current.delete(id);
       void report(() => persistItems(itemsRef.current.filter((item) => item.id !== id)));
       mobileAnalytics.track("attachment_action", { action: "remove", result: "succeeded", attachment_count: 1 });
     },
@@ -410,10 +461,14 @@ export function useChatAttachments(
   const [stableActions] = useState(() => ({
     openMenu: (anchor: ChatAttachmentAnchor) => latestActions.current.openMenu(anchor),
     closeMenu: () => latestActions.current.closeMenu(),
+    openCamera: () => latestActions.current.openCamera(),
     addPhoto: (uri: string) => latestActions.current.addPhoto(uri),
     choosePhotos: () => latestActions.current.choosePhotos(),
     requestCamera: () => latestActions.current.requestCamera(),
-    takePhoto: () => latestActions.current.takePhoto(),
+    scanDocument: () => latestActions.current.scanDocument(),
+    addScans: (pages: readonly (string | ScannedPage)[]) => latestActions.current.addScans(pages),
+    scanCrop: (id: string) => latestActions.current.scanCrop(id),
+    cropScan: (id: string, outline: number[][]) => latestActions.current.cropScan(id, outline),
     chooseFiles: () => latestActions.current.chooseFiles(),
     replace: (id: string) => latestActions.current.replace(id),
     pasteText: (text: string, onText: (text: string) => void) => latestActions.current.pasteText(text, onText),
@@ -424,8 +479,8 @@ export function useChatAttachments(
     restore: (files: readonly ChatAttachment[]) => latestActions.current.restore(files),
   }));
   return useMemo(
-    () => ({ items, preparing, menuAnchor, menuOpen: menuAnchor !== null, ...stableActions }),
-    [items, preparing, menuAnchor, stableActions],
+    () => ({ items, preparing, menuAnchor, menuOpen: menuAnchor !== null, cameraRequest, ...stableActions }),
+    [items, preparing, menuAnchor, cameraRequest, stableActions],
   );
 }
 
