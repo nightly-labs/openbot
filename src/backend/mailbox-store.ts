@@ -2973,6 +2973,7 @@ export class MailboxStore {
     agentExists: (agentId: string) => boolean,
     recovered = false,
     temporary = false,
+    blocked = false,
   ): Effect.fn.Return<string | null, StoredStateFailure> {
     const delivery = this.#deliveryById(deliveryId);
     const request = delivery && this.#messageById(delivery.messageId);
@@ -3008,13 +3009,15 @@ export class MailboxStore {
             ? "Result: OpenBot note, not written by this teammate: the request went into a running turn of the teammate, and that turn ended before the teammate answered."
             : "Result: OpenBot note, not written by this teammate: the teammate's turn stopped when OpenBot or its provider restarted, before the teammate answered. Part of the work can be done.",
         "Evidence: none",
-        outcome === "failed" && temporary
-          ? "Unblock: The failure can be temporary. Send the request again one time if you still need the result. If it fails again, tell the user."
-          : outcome === "failed"
-            ? "Unblock: The user must fix the cause, then ask for the request again."
-            : steered
-              ? "Unblock: Send the request again if you still need the result."
-              : "Unblock: Check what the teammate already did, then send the request again if you still need the result.",
+        outcome === "failed" && blocked
+          ? "Unblock: The model service blocked this request before the teammate answered. Do not send it again unchanged. Tell the user to change the words, or to choose a different model for the teammate. If an ordinary request was blocked by mistake, the user can contact the model provider."
+          : outcome === "failed" && temporary
+            ? "Unblock: The failure can be temporary. Send the request again one time if you still need the result. If it fails again, tell the user."
+            : outcome === "failed"
+              ? "Unblock: The user must fix the cause, then ask for the request again."
+              : steered
+                ? "Unblock: Send the request again if you still need the result."
+                : "Unblock: Check what the teammate already did, then send the request again if you still need the result.",
       ].join("\n"),
       replyToMessageId: request.id,
       ...(taskId ? { taskId } : {}),
