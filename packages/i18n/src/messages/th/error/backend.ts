@@ -107,6 +107,7 @@ export const messages = {
   "error.backend.channelRoutingTooLong": "คำขอนี้เกินขีดจำกัดบริบทของการกำหนดเส้นทาง เลือกสมาชิกหรือส่งคำขอที่สั้นลง",
   "error.backend.channelTaskMemberRequired": "เลือกสมาชิกสำหรับงานนี้",
   "error.backend.channelTaskStopped": "หยุดแล้ว ทำต่อหรือมอบหมายงานนี้ใหม่",
+  "error.backend.channelTaskUnconfirmed": "การทำงานรอบก่อนไม่มีผลลัพธ์ที่ยืนยันแล้ว ตรวจสอบงานก่อนทำต่อ",
   "error.backend.channelRoutingUnreadable": "หัวหน้าช่องกำหนดเส้นทางข้อความนี้ไม่ได้ มอบหมายให้สมาชิกใหม่",
   "error.backend.channelRoutingFailed": "การกำหนดเส้นทางล้มเหลว เลือกสมาชิกหรือลองอีกครั้ง",
   "error.backend.channelLeadTimedOut": "หัวหน้าช่องไม่ตอบภายในเวลาที่กำหนด เลือกสมาชิกหรือลองอีกครั้ง",
