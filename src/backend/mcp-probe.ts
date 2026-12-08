@@ -241,7 +241,7 @@ const probeMcpServerEffect = Effect.fnUntraced(function* (
     if (unexplained.status === 401 && !unexplained.bearer)
       seen.challenge = {
         ...unexplained,
-        bearer: (yield* advertisesOAuth(config.url, lookupMs, ORIGIN_METADATA)) === true,
+        bearer: (yield* advertisesOAuth(config.url, lookupMs, resourceMetadata(config.url))) === true,
       };
     else if (unexplained.status === 401 && !unexplained.resourceMetadata)
       seen.challenge = {
@@ -581,10 +581,13 @@ async function fetchAgainWhenNotConnected(input: string | URL, init?: RequestIni
 
 const ORIGIN_METADATA = ["/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server"];
 
-function signInMetadata(url: string): string[] {
+function resourceMetadata(url: string): string[] {
   const path = new URL(url).pathname.replace(/\/+$/u, "");
-  const resource = path ? [`/.well-known/oauth-protected-resource${path}`] : [];
-  return [...resource, ...ORIGIN_METADATA, "/.well-known/openid-configuration"];
+  return path ? [`/.well-known/oauth-protected-resource${path}`, ...ORIGIN_METADATA] : ORIGIN_METADATA;
+}
+
+function signInMetadata(url: string): string[] {
+  return [...resourceMetadata(url), "/.well-known/openid-configuration"];
 }
 
 const advertisesOAuth = Effect.fnUntraced(function* (url: string, remainingMs: number, paths: readonly string[]) {

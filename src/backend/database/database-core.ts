@@ -5,8 +5,10 @@ import { basename, dirname, join } from "node:path";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { Effect, Result } from "effect";
 import {
+  applyOpenBotMigrations,
+  assertQuickCheck,
   assertQuickCheckResult,
-  migrateOpenBotDatabase,
+  openBotDatabaseHasSchema,
   openBotDatabaseNeedsMigration,
 } from "../openbot-database-schema";
 import { storedIO, storedSync } from "../stored-state-effects";
@@ -25,6 +27,7 @@ export interface OrchestrationEventInput {
 }
 
 const SELECT_RECEIPT_SQL = "SELECT last_sequence, result_json FROM orchestration_command_receipts WHERE command_id = ?";
+const RESERVED_SEQUENCE_BLOCK = 256;
 
 interface ReceiptRow {
   last_sequence: number;
@@ -42,6 +45,8 @@ export class DatabaseCore {
   readonly #checkIntegrity: DatabaseCoreOptions["checkIntegrity"];
   #db: DatabaseSync | null = null;
   #checkpointer: WalCheckpointer | null = null;
+  #sequenceReservedThrough = 0;
+  #lastReservedSequence = 0;
 
   constructor(options: DatabaseCoreOptions) {
     this.path = join(options.userDataPath, "openbot.db");
@@ -65,16 +70,14 @@ export class DatabaseCore {
           db.exec(`PRAGMA wal_autocheckpoint = ${MAIN_THREAD_CHECKPOINT_PAGES}`);
           registerTextFunctions(db);
         });
-        const checkIntegrity = this.#checkIntegrity;
-        const problems =
-          closedCleanly || !checkIntegrity || (yield* storedSync(() => openBotDatabaseNeedsMigration(db)))
-            ? null
-            : yield* checkIntegrity(this.path);
-        if (problems) yield* storedSync(() => assertQuickCheckResult(problems));
-        yield* storedSync(() => {
+        const hadSchema = yield* storedSync(() => openBotDatabaseHasSchema(db));
+        const needsMigration = yield* storedSync(() => openBotDatabaseNeedsMigration(db));
+        if (!closedCleanly && !needsMigration) yield* this.#assertIntact(db);
+        const checkAfterMigration = yield* storedSync(() => {
           this.#db = db;
-          this.#migrate(closedCleanly || problems !== null);
+          return applyOpenBotMigrations(db, { closedCleanly: closedCleanly || !needsMigration });
         });
+        if (checkAfterMigration) yield* hadSchema ? this.#assertIntact(db) : storedSync(() => assertQuickCheck(db));
         yield* storedIO(() => chmod(this.path, 0o600));
         yield* storedSync(() => this.#checkpointOffMainThread(db));
       }),
@@ -88,6 +91,15 @@ export class DatabaseCore {
       return yield* configured.failure;
     }
   }, Effect.uninterruptible);
+
+  #assertIntact(db: DatabaseSync) {
+    const checkIntegrity = this.#checkIntegrity;
+    const path = this.path;
+    return Effect.gen(function* () {
+      const problems = checkIntegrity ? yield* checkIntegrity(path) : null;
+      yield* storedSync(() => (problems ? assertQuickCheckResult(problems) : assertQuickCheck(db)));
+    });
+  }
 
   #checkpointOffMainThread(db: DatabaseSync): void {
     const checkpointer = new WalCheckpointer({ path: this.path, connection: db });
@@ -161,6 +173,31 @@ export class DatabaseCore {
     });
   }
 
+  reserveSequence(): number {
+    const stored = this.#storedSequence();
+    const next = (stored > this.#sequenceReservedThrough ? stored : this.#lastReservedSequence) + 1;
+    if (next > this.#sequenceReservedThrough) {
+      const through = next + RESERVED_SEQUENCE_BLOCK - 1;
+      withTransaction(this.connection, () => {
+        const moved = this.statement("UPDATE sqlite_sequence SET seq = ? WHERE name = 'orchestration_events'").run(
+          through,
+        );
+        if (Number(moved.changes) === 0)
+          this.statement("INSERT INTO sqlite_sequence (name, seq) VALUES ('orchestration_events', ?)").run(through);
+      });
+      this.#sequenceReservedThrough = through;
+    }
+    this.#lastReservedSequence = next;
+    return next;
+  }
+
+  #storedSequence(): number {
+    const row = databaseRow(
+      this.statement("SELECT seq FROM sqlite_sequence WHERE name = 'orchestration_events'").get(),
+    );
+    return row ? requiredNumberColumn(row, "seq") : 0;
+  }
+
   commandResult(commandId: string): unknown | undefined {
     const receipt = decodeReceiptRow(this.statement(SELECT_RECEIPT_SQL).get(commandId));
     return receipt ? JSON.parse(receipt.result_json) : undefined;
@@ -194,10 +231,6 @@ export class DatabaseCore {
         .prepare("SELECT 1 FROM orchestration_events WHERE aggregate_type = ? AND aggregate_id = ? LIMIT 1")
         .get(aggregateType, aggregateId),
     );
-  }
-
-  #migrate(closedCleanly: boolean): void {
-    migrateOpenBotDatabase(this.connection, { closedCleanly });
   }
 }
 

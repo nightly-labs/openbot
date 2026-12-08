@@ -127,6 +127,7 @@ import {
   isMcpSessionClosingDiagnostic,
   isMcpSignInDiagnostic,
   isMcpSubsystemDiagnostic,
+  isNodeProcessWarningDiagnostic,
   isPiWarningDiagnostic,
   isRustLogBelowErrorDiagnostic,
   isTelemetryExportDiagnostic,
@@ -622,6 +623,13 @@ export class ProviderRuntime implements ProviderPort {
               interruptibleStart: true,
               ...(longStart ? { startTimeoutMs: this.#longStartWaitMs(provider) } : {}),
             }).pipe(Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause }))),
+          loginClient: (provider, cli, accountEnvironment) =>
+            this.#clientFactory
+              ? this.#clientFactory(provider, cli, undefined, accountEnvironment)
+              : requireProviderDriver(provider).createClient(cli, this.#requestTimeoutMs, {
+                  ...this.#credentials,
+                  accountEnvironment,
+                }),
           stopClient: (client) =>
             Effect.gen({ self: this }, function* () {
               yield* client.stop().pipe(Effect.ignore);
@@ -648,6 +656,10 @@ export class ProviderRuntime implements ProviderPort {
             ),
           readUsage: (client, model) =>
             this.#refreshUsage(client, model, false).pipe(
+              Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause })),
+            ),
+          readIdleUsage: (provider, accountEnvironment, model) =>
+            this.#idleUsageRead(provider, accountEnvironment, model)?.pipe(
               Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause })),
             ),
           readModels: (client) => {
@@ -1138,10 +1150,12 @@ export class ProviderRuntime implements ProviderPort {
         .sort((left, right) => agentProviderDescriptor(left).pickerOrder - agentProviderDescriptor(right).pickerOrder);
       const collected = new Map<string, AccountUsage["limits"][number]>();
       const logFailure = (provider: AgentProvider) => this.#logUsageFailure(provider);
-      const keptReading = (provider: AgentProvider) =>
-        this.#usageUnreported.has(provider)
-          ? null
-          : (this.#lastUsage.get(provider) ?? (this.#usageReadFailed.has(provider) ? readFailedLimit(provider) : null));
+      const keptReading = (provider: AgentProvider) => {
+        if (this.#usageUnreported.has(provider)) return null;
+        const last = this.#lastUsage.get(provider);
+        if (last && !usageWindowResetSince(last, this.#usageGate(provider).readAt)) return last;
+        return this.#usageReadFailed.has(provider) ? readFailedLimit(provider) : null;
+      };
       const readOwn = (provider: AgentProvider) =>
         Effect.gen({ self: this }, function* () {
           let usage: AccountUsage;
@@ -1167,10 +1181,16 @@ export class ProviderRuntime implements ProviderPort {
             if (codexType === "apiKey" || codexType === CODEX_MODEL_PROVIDER_ACCOUNT_TYPE) return null;
             const released = this.#released.has(provider) && !this.#clients.has(provider);
             const releasedCli = this.#releasedUsageCli(provider);
+            const kept = released ? this.#lastUsage.get(provider) : undefined;
+            const idleRead =
+              released && (kept ? usageWindowHasReset(kept) : !this.#usageUnreported.has(provider))
+                ? this.#idleUsageRead(provider)
+                : undefined;
             if (releasedCli) {
               usage = yield* this.#readReleasedUsage(provider, releasedCli, defaultUsageModel(provider)).pipe(deadline);
+            } else if (idleRead) {
+              usage = yield* idleRead.pipe(deadline);
             } else {
-              const kept = released ? this.#lastUsage.get(provider) : undefined;
               if (kept && !usageWindowHasReset(kept)) return kept;
               if (released && this.#usageUnreported.has(provider)) return null;
               const accounts = ProviderAccounts.support(provider);
@@ -1288,6 +1308,22 @@ export class ProviderRuntime implements ProviderPort {
       !accounts.usageLeavesSession
       ? cli
       : undefined;
+  }
+
+  #idleUsageRead(
+    provider: AgentProvider,
+    accountEnvironment?: Readonly<Record<string, string>>,
+    model = defaultUsageModel(provider),
+  ): Effect.Effect<AccountUsage, ProviderOperationFailed> | undefined {
+    const accounts = ProviderAccounts.support(provider);
+    const read = accounts && !isKeyAccountSupport(accounts) && accounts.usageLeavesSession && accounts.readIdleUsage;
+    const cli = this.#cli.get(provider);
+    if (!read || !cli) return undefined;
+    const context = accountEnvironment ? { ...this.#credentials, accountEnvironment } : this.#credentials;
+    return read(cli, context, model ?? null).pipe(
+      toProviderOperationFailed,
+      Effect.map((rateLimits) => normalizeAccountUsage(rateLimits)),
+    );
   }
 
   #pacedReleasedUsage<E, R>(
@@ -4032,11 +4068,13 @@ export class ProviderRuntime implements ProviderPort {
                 if (stage === "initialize") this.#countSlowStart(provider, startTimeoutMs);
                 if (this.#countStartFailure(provider)) return this.#showStartStopped(provider);
                 const message = this.#retryAfterTimeout(provider, !disposed());
+                const retryWaits = this.#restartTimers.has(provider);
                 this.#setStatus({
                   providers: updateProviderStatus(this.#status.providers, provider, {
                     state: "error",
                     version: cli?.version ?? previousVersions.get(provider) ?? null,
                     message,
+                    ...(retryWaits ? { connectionState: "connecting" as const, signInPending: false } : {}),
                   }),
                 });
                 return message;
@@ -4276,6 +4314,7 @@ export class ProviderRuntime implements ProviderPort {
       if (
         isGlogBelowErrorDiagnostic(message) ||
         isRustLogBelowErrorDiagnostic(message) ||
+        isNodeProcessWarningDiagnostic(message) ||
         ((client.provider === "pi" || isKeyOnlyProvider(client.provider)) && isPiWarningDiagnostic(message))
       ) {
         stderrLogger.info("A provider logged an info or warning record.", { provider: client.provider, message });

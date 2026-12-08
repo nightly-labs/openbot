@@ -286,6 +286,10 @@ export interface TeamApiConnectors {
     | "setWhatsAppWorkingMessage"
     | "setWhatsAppStatusReactions"
     | "setWhatsAppSenderReadOnly"
+    | "setWhatsAppGroupEveryMessage"
+    | "whatsappAgentOverview"
+    | "connectWhatsAppAgent"
+    | "disconnectWhatsAppAgent"
   >;
 }
 
@@ -721,7 +725,7 @@ export interface TeamApiVoiceTranscription {
 
 export type TeamApiClientBrowser = Pick<
   ClientBrowserHub,
-  "setPresence" | "resolve" | "sessionEnded" | "subscribe" | "shares"
+  "setPresence" | "resolve" | "sessionEnded" | "connectionLost" | "connectionBack" | "subscribe" | "shares"
 >;
 
 export interface TeamApiWatchRelay {

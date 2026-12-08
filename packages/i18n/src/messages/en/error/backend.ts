@@ -5,6 +5,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.databaseIntegrity": "OpenBot database failed its integrity check.",
   "error.backend.creditsHoldAdminOnly": "Only an owner or admin of this server can let agents use credits.",
   "error.backend.creditsHoldShort": "There are not enough credits yet.",
+  "error.backend.creditsHoldAgentsOff":
+    "Agents on this server cannot use credits. Ask an owner or admin of the server to turn it on.",
   "error.backend.webhookRouteLimit": "A host can have at most {limit} webhook routines.",
   "error.backend.webhookSettingsInvalid": "Check the webhook settings and try again.",
   "error.backend.webhookSenderSecretInvalid":
@@ -158,6 +160,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.memoryOperationFailed": "The memory operation failed. Try again.",
   "error.backend.memoryGone": "This memory no longer exists.",
   "error.backend.routineGone": "This routine no longer exists.",
+  "error.backend.routineCheckScriptInvalid":
+    "The check script must be the name of a file in the agent's scripts folder.",
   "error.backend.routineRunGone": "This routine run no longer exists.",
   "error.backend.routineRunFailedNoReason":
     "The run stopped with an error, but no reason came with it. Open the run to see what the agent did.",

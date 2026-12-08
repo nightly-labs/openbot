@@ -1,4 +1,4 @@
-import { lstat, readlink, realpath, stat } from "node:fs/promises";
+import { access, constants, lstat, readlink, realpath, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, parse, resolve } from "node:path";
 import { type AgentProviderId, type AgentSummary, workspaceAccessEnforced } from "@openbot/contracts/ipc";
@@ -20,6 +20,7 @@ export function codexApprovalPolicy(agent: Pick<AgentSummary, "access">, asksFir
 }
 
 const foundFolders = new Map<string, boolean>();
+const unwritableFolders = new Set<string>();
 
 type FolderAgent = Pick<AgentSummary, "id" | "additionalFolders">;
 
@@ -47,7 +48,23 @@ export const checkAgentFolders = Effect.fn("checkAgentFolders")(function* (agent
     ),
   );
   for (const [index, folder] of folders.entries()) foundFolders.set(folder, found[index] === true);
+  if (process.platform !== "linux") return;
+  const writable = yield* Effect.promise(() => Promise.all(folders.map(isWritableFolder)));
+  for (const [index, folder] of folders.entries()) {
+    if (writable[index]) unwritableFolders.delete(folder);
+    else unwritableFolders.add(folder);
+  }
 });
+
+const isWritableFolder = (folder: string) =>
+  access(folder, constants.W_OK).then(
+    () => true,
+    () => false,
+  );
+
+export function unwritableAgentFolders(agent: FolderAgent): string[] {
+  return existingAgentFolders(agent).filter((folder) => unwritableFolders.has(folder));
+}
 
 export function existingAgentFolders(agent: FolderAgent): string[] {
   return effectiveAgentFolders(agent).filter((folder) => foundFolders.get(folder) === true);
@@ -168,7 +185,8 @@ export const providerWorkspace = Effect.fn("providerWorkspace")(function* (
   sharedRoot: string,
   writeAreas: readonly string[],
 ) {
-  const given = workspaceWritableRoots(agent, sharedRoot);
+  const given =
+    provider === "codex" ? codexWritableRoots(agent, sharedRoot) : workspaceWritableRoots(agent, sharedRoot);
   const roots = codexNeedsLinkFreeRoots(agent, provider) ? yield* linkFreePaths(given, writeAreas) : given;
   return { cwd: roots[0] ?? agent.workspacePath, sharedRoot: roots[1] ?? sharedRoot, runtimeWorkspaceRoots: roots };
 });
@@ -242,7 +260,18 @@ const sandboxWritableRoots = (
             Effect.map(({ runtimeWorkspaceRoots }) => runtimeWorkspaceRoots),
           )
       ).pipe(Effect.map((roots) => [...new Set(roots)]))
-    : sandboxWritePaths(workspaceWritableRoots(agent, sharedRoot), writeAreas);
+    : sandboxWritePaths(
+        provider === "codex" ? codexWritableRoots(agent, sharedRoot) : workspaceWritableRoots(agent, sharedRoot),
+        writeAreas,
+      );
+
+function codexWritableRoots(agent: WorkspaceAgent, sharedRoot: string): string[] {
+  return [
+    agent.workspacePath,
+    sharedRoot,
+    ...existingAgentFolders(agent).filter((folder) => !unwritableFolders.has(folder)),
+  ];
+}
 
 export const codexSandboxPolicy = Effect.fn("codexSandboxPolicy")(function* (
   agent: SandboxedAgent,

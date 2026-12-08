@@ -64,7 +64,7 @@ export const messages = {
   "mobile.settings.sessions.title": "已登录设备",
   "mobile.settings.sessions.loading": "正在加载会话…",
   "mobile.settings.sessions.refresh": "刷新会话",
-  "mobile.settings.sessions.updateFailed": "无法更新账号会话，请刷新后重试。",
+  "mobile.settings.sessions.loadFailed": "无法加载已登录的设备。",
   "mobile.settings.sessions.empty": "没有活跃的账号会话。",
   "mobile.settings.sessions.row": "{kind} · 最近活跃 {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · 最近活跃 {date} · 这台设备",
@@ -72,6 +72,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectTitle": "断开 {name}？",
   "mobile.settings.sessions.disconnectBody": "这也会结束该账号的活跃远程连接。该设备可以重新登录。",
   "mobile.settings.sessions.disconnect": "断开连接",
+  "mobile.settings.sessions.disconnectFailed": "无法断开该设备。",
   "mobile.settings.dictation.footer":
     "在语音对话和听写中，你对手机语音识别说的语言。“自动”会使用你打字所用键盘的语言，其次是手机设置中第一个受支持的语言。",
   "mobile.settings.dictation.automatic": "自动",
@@ -264,7 +265,6 @@ export const messages = {
   "mobile.settings.notificationRules.channels": "频道",
   "mobile.settings.notificationRules.offline": "离线",
   "mobile.settings.notificationRules.loadFailed": "无法加载 {server} 的通知设置。",
-  "mobile.settings.notificationRules.retry": "重试",
   "mobile.settings.notificationRules.devicesTitle": "设备之间",
   "mobile.settings.notificationRules.awayOnly": "仅在我离开时发送到手机",
   "mobile.settings.notificationRules.awayOnlyHint": "你使用电脑时，手机保持安静。",
@@ -347,9 +347,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "以原始画质发送照片",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "关闭时，应用会发送每张照片的较小副本，长边最多 2048 像素，在慢速连接上更快送达。打开后发送原始照片。",
-  "mobile.settings.conversations.fullScreenCamera": "使用全屏相机",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "开启后，“相机”会打开系统相机，可使用变焦和所有镜头。关闭后，会在聊天中打开一个小相机。",
   "mobile.settings.profile.nameUnsafe": "请去掉名称中的换行和控制字符。",
   "mobile.settings.profile.nameLength": "显示名称请使用 3–20 个字符。",
   "mobile.settings.profile.saveFailed": "无法保存更改，请重试。",
@@ -407,6 +404,7 @@ export const messages = {
   "mobile.settings.voice.stop": "停止",
   "mobile.settings.voice.unavailable": "此版本的应用无法朗读回复。请更新应用以使用语音对话。",
   "mobile.settings.voice.removeFailed": "无法移除，请重试。",
+  "mobile.settings.voice.models.chooseFailed": "无法切换到该模型。请重试。",
   "mobile.settings.voice.engine.title": "回复语音",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -553,7 +551,7 @@ export const messages = {
     "在与智能体的语音对话中，GPT Live Voice 代替这部手机聆听和说话。它使用运行服务器的电脑上的 Codex（ChatGPT）登录。你的声音在这部手机和 OpenAI 之间传输，由 OpenAI 说出智能体的回复。需要支持它的服务器；其他服务器使用这部手机的语音。",
   "mobile.settings.voice.gptLive.automatic": "自动",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI 会在你的下一次语音对话中使用此声音。选择“自动”时由 OpenAI 选择声音。",
+    "OpenAI 会在你的下一次语音对话中使用此声音。选择“自动”时由 OpenAI 选择声音。在“语音对话”中有自己声音的智能体会使用该声音。",
   "mobile.settings.voice.gptLive.serversTitle": "服务器",
   "mobile.settings.voice.gptLive.serversFooter":
     "点按需要登录的服务器，即可将 Codex 连接到 ChatGPT 账户。只有所有者或管理员能看到服务器的登录状态。",
@@ -707,7 +705,7 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "无法加载你的邀请链接。",
   "mobile.settings.invite.unavailable": "此账户服务器不提供邀请链接。",
   "mobile.settings.voice.cues.title": "开始和结束提示音",
-  "mobile.settings.voice.cues.footer": "语音对话开始和结束时播放简短的提示音。",
+  "mobile.settings.voice.cues.footer": "语音对话开始和结束时，以及每次轮到你说话时，播放简短的提示音。",
   "mobile.settings.voice.profile.title": "仅我的声音",
   "mobile.settings.voice.profile.on": "开",
   "mobile.settings.voice.profile.off": "关",

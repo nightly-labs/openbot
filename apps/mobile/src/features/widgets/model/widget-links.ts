@@ -11,6 +11,23 @@ export function widgetChatUrl(serverId: string, agentId: string): string {
   return `${WIDGET_URL}/chat?${params.toString()}`;
 }
 
+const WIDGET_COMPOSE_ACTIONS = ["ask", "camera", "photos", "dictate", "voice"] as const;
+
+export type WidgetComposeAction = (typeof WIDGET_COMPOSE_ACTIONS)[number];
+
+function isComposeAction(value: string | null): value is WidgetComposeAction {
+  return WIDGET_COMPOSE_ACTIONS.some((action) => action === value);
+}
+
+export function widgetComposeUrl(serverId: string, agentId: string, action: WidgetComposeAction): string {
+  const params = new URLSearchParams({ server: serverId, agent: agentId, action });
+  return `${WIDGET_URL}/compose?${params.toString()}`;
+}
+
+export function widgetShortcutSettingsUrl(): string {
+  return `${WIDGET_URL}/shortcuts`;
+}
+
 export function widgetRoutinesUrl(serverId: string): string {
   const params = new URLSearchParams({ server: serverId });
   return `${WIDGET_URL}/routines?${params.toString()}`;
@@ -29,15 +46,23 @@ export function isWidgetLink(path: string): boolean {
   return widgetUrl(path) !== null;
 }
 
-export type WidgetTarget = { type: "chat"; serverId: string; agentId: string } | { type: "routines"; serverId: string };
+export type WidgetTarget =
+  | { type: "chat"; serverId: string; agentId: string }
+  | { type: "compose"; serverId: string; agentId: string; action: WidgetComposeAction }
+  | { type: "routines"; serverId: string }
+  | { type: "shortcutSettings" };
 
 function widgetTarget(path: string): WidgetTarget | null {
   const url = widgetUrl(path);
+  if (url?.pathname === "/shortcuts") return { type: "shortcutSettings" };
   const serverId = url?.searchParams.get("server");
   if (!url || !serverId) return null;
   if (url.pathname === "/routines") return { type: "routines", serverId };
   const agentId = url.searchParams.get("agent");
-  return url.pathname === "/chat" && agentId ? { type: "chat", serverId, agentId } : null;
+  if (!agentId) return null;
+  if (url.pathname === "/chat") return { type: "chat", serverId, agentId };
+  const action = url.searchParams.get("action");
+  return url.pathname === "/compose" && isComposeAction(action) ? { type: "compose", serverId, agentId, action } : null;
 }
 
 const opener = pendingNavigation<WidgetTarget>();

@@ -2212,8 +2212,15 @@ the server as a joined server with `thisComputer: true`. `kind` stays `"remote"`
   and calls `HostService.publishLocalServer`: it gets Signal tickets, meets devices, and sends push
   notifications and Live Activity updates with that token, as a published host does. Its Team API
   stays on loopback for the desktop app. A device ticket names the child's owner member, so the
-  owner's phone acts as the owner. A sign-out or another account sends `unpublish`. A sign-in, and
-  each start, registers again. A start on this computer does not wait for the account service.
+  owner's phone acts as the owner. A sign-out or another account sends `unpublish`. The sign-in
+  state `loading`, and the state `error` with the issue `auth_api_unavailable`, do not: the child
+  keeps its token until the state settles (#19762). A sign-in, and each start, registers again. A
+  start on this computer does not wait for the account service. A failed registration is tried
+  again after 1 s, doubled each time up to 60 s with ±20 % jitter, or after the `Retry-After` of a
+  429 (at most 1 hour, as for the account session retry). A 4xx answer other than 408 and 429 stops
+  the retries. A retry that wakes after the child process ended, after the server was published,
+  or while no account is signed in does nothing. The wait does not hold the account step lock.
+  `bun scripts/local-server-publish-retry-e2e.ts` checks it with a real child process.
 - **Members and invitations.** The child has no account session, so the desktop app sends the member
   and invitation calls of a registered server to the account service with its own session
   (`RemoteTeamDirectory`, `isRegisteredThisComputer`), as for a WebRTC server. Before the

@@ -1,6 +1,11 @@
 import { Effect, Option, Schema } from "effect";
 import type { D1SplitMode } from "./d1-split-mode";
-import { D1_SPLIT_TRUTH_SETTLE_MS, type D1SplitTruth, forgetD1SplitTruth } from "./d1-split-route";
+import {
+  D1_SPLIT_SETTLED_TRUTH_SETTLE_MS,
+  D1_SPLIT_TRUTH_SETTLE_MS,
+  type D1SplitTruth,
+  forgetD1SplitTruth,
+} from "./d1-split-route";
 import {
   type D1Split,
   type D1SplitTable,
@@ -205,6 +210,7 @@ class D1SplitCopy {
   readonly #backfillRows: number;
   readonly #owner = crypto.randomUUID();
   #caughtUp = false;
+  #leasedAt = 0;
 
   constructor(spec: D1Split, main: D1Database, split: D1Database, now: number, backfillRows: number) {
     this.#spec = spec;
@@ -802,10 +808,16 @@ class D1SplitCopy {
     if (gate.enabled === 1) yield* disableCapture(this.#spec, this.#main, this.#now, null);
     let reversed = 0;
     if (lease.closed !== 1) {
+      forgetD1SplitTruth(this.#split);
       const open = yield* this.#reverseDrain(Number.POSITIVE_INFINITY, Date.now() + REVERSE_BUDGET_MS);
       reversed += open.reversed;
       if (!open.caughtUp || lease.hold !== null) return { reversed, done: false };
+      yield* this.#awaitSettledTruthExpiry();
+      const late = yield* this.#reverseDrain(Number.POSITIVE_INFINITY, Date.now() + REVERSE_BUDGET_MS);
+      reversed += late.reversed;
+      if (!late.caughtUp) return { reversed, done: false };
       yield* this.#setSplitClosed("rollback", 1);
+      forgetD1SplitTruth(this.#split);
     }
     reversed += yield* this.#settleRollback().pipe(
       Effect.onError(() => Effect.ignore(this.#setSplitClosed("rollback", 0))),
@@ -826,6 +838,11 @@ class D1SplitCopy {
     yield* Effect.sleep(D1_SPLIT_TRUTH_SETTLE_MS);
     yield* this.#setMainClosed("rollback", 0);
     return { reversed, done: true };
+  }).bind(this);
+
+  readonly #awaitSettledTruthExpiry = Effect.fn("D1SplitCopy.awaitSettledTruthExpiry")(function* (this: D1SplitCopy) {
+    const left = this.#leasedAt + D1_SPLIT_SETTLED_TRUTH_SETTLE_MS - Date.now();
+    if (left > 0) yield* Effect.sleep(left);
   }).bind(this);
 
   readonly #settleRollback = Effect.fn("D1SplitCopy.settleRollback")(function* (this: D1SplitCopy) {
@@ -901,6 +918,7 @@ class D1SplitCopy {
 
   readonly run = Effect.fn("D1SplitCopy.run")(function* (this: D1SplitCopy, mode: D1SplitMode) {
     const lease = yield* this.#acquireLease();
+    this.#leasedAt = Date.now();
     if (!lease) {
       const result: D1SplitCopyResult = { mode, step: "busy", truth: "main", ...NO_COUNTS, busy: true };
       return result;

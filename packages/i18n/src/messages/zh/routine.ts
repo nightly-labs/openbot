@@ -279,6 +279,10 @@ export const messages = {
   "routine.webhook.urlPending": "正在生成端点…",
   "routine.webhook.urlPendingOffline": "主机连接到中继后显示。",
   "routine.webhook.relayOffline": "主机离线。在它连接之前，对该端点的请求都会失败。",
+  "routine.webhook.hostRemoved":
+    "本 OpenBot 已从你的账户中移除，因此该端点已失效。请重新连接以获取新端点，并将其提供给发送方。",
+  "routine.webhook.connectAgain": "重新连接",
+  "routine.webhook.connectAgainFailed": "无法重新连接本 OpenBot。请重试。",
   "routine.webhook.events": "事件",
   "routine.webhook.filterEvents": "筛选事件",
   "routine.webhook.eventsAll": "全部事件",
@@ -348,6 +352,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "OpenBot 启动后运行一次",
   "routine.settings.runInThread": "在单独的话题中运行",
   "routine.settings.runInSaveFailed": "自动化任务已保存，但单独话题设置未保存，请重试。",
+  "routine.settings.checkScript.label": "检查脚本",
+  "routine.settings.checkScript.help":
+    "每次计划运行前，OpenBot 会运行智能体 scripts 文件夹中的此脚本。如果脚本没有发现新内容，本次运行将在不使用模型的情况下结束。",
+  "routine.settings.checkScript.remove": "移除脚本",
+  "routine.settings.checkScript.removeFailed": "未能移除检查脚本，请重试。",
   "routine.settings.resultDestination": "回答发送到",
   "routine.settings.resultDestination.none": "仅该对话",
   "routine.settings.resultDestination.place": "{connection} · {place}",

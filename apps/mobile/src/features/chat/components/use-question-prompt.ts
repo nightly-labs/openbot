@@ -1,6 +1,7 @@
 import type { AgentPromptResolution, RespondToPromptInput } from "@openbot/contracts/ipc";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChatMessage } from "@/features/chat/model/chat-messages";
+import { healthRequestOf } from "@/features/chat/model/health-request";
 import { answeredPromptResolution, nextUnansweredQuestion } from "@/features/chat/model/question-prompt";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText } from "@/shared/lib/text";
@@ -57,6 +58,7 @@ export function useQuestionPrompt(
   const locked = state.pending || Boolean(resolution) || !prompt;
   const disabled = !canSend || locked;
   const messageId = message?.id;
+  const buttonsOnly = healthRequestOf(message?.uiBlock) !== null;
 
   return useMemo(() => {
     const picked = question?.multiSelect
@@ -133,6 +135,7 @@ export function useQuestionPrompt(
       messageId,
       index: state.index,
       question,
+      answers: state.answers,
       resolution,
       disabled,
       pending: state.pending,
@@ -162,8 +165,22 @@ export function useQuestionPrompt(
       submit,
       send,
       automaticAnswer,
+      buttonsOnly,
     };
-  }, [scope, messageId, state, question, resolution, disabled, locked, prompt, respond, agentId, automaticAnswer]);
+  }, [
+    scope,
+    messageId,
+    state,
+    question,
+    resolution,
+    disabled,
+    locked,
+    prompt,
+    respond,
+    agentId,
+    automaticAnswer,
+    buttonsOnly,
+  ]);
 }
 
 export type QuestionPromptController = ReturnType<typeof useQuestionPrompt>;

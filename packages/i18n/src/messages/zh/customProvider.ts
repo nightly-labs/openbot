@@ -6,7 +6,6 @@ export const messages = {
   "customProvider.registry.description": "在这台服务器上安装助手。移除运行时不会删除助手设置、凭据和对话。",
   "customProvider.registry.search": "搜索注册表",
   "customProvider.registry.empty": "没有匹配的助手。",
-  "customProvider.registry.agentId": "自定义助手 ID",
   "customProvider.registry.install": "安装",
   "customProvider.registry.update": "更新",
   "customProvider.registry.remove": "移除运行时",

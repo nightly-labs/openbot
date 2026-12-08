@@ -13,7 +13,6 @@ import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { loadNotificationRules, writeNotificationRules } from "@/features/settings/model/notification-rules";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
-import { haptics } from "@/shared/lib/haptics";
 import { currentText } from "@/shared/lib/text";
 
 export function useNotificationRulesLoader(servers: readonly Pick<MobileServer, "id" | "state">[]) {
@@ -51,7 +50,6 @@ export function useNotificationRulesLoader(servers: readonly Pick<MobileServer, 
 }
 
 function failed(cause: unknown): void {
-  void haptics.notification("error");
   const text = currentText();
   showFailureAlert(
     cause,

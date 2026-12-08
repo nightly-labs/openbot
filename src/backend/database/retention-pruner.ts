@@ -21,6 +21,7 @@ const MAX_ACTIVITIES_PER_THREAD = 500;
 const MAX_SYNC_TOMBSTONES_PER_OWNER = 1_001;
 const OWNERS_PER_BATCH = 25;
 const ROWS_PER_DELETE = 2_000;
+const BATCH_MILLISECONDS = 15;
 
 export const FIRST_RETENTION_PRUNE_CURSOR: RetentionPruneCursor = { scope: "thread", afterOwnerId: null };
 
@@ -41,6 +42,7 @@ export function pruneDatabaseRetentionBatch(core: DatabaseCore, cursor: Retentio
   const owners = ownersAfter(core, cursor);
   const batch: RetentionPruneBatch = { threadActivitiesRemoved: 0, syncTombstonesRemoved: 0, next: null };
   const cutoffIso = new Date(Date.now() - RETENTION_MS).toISOString();
+  const started = performance.now();
   for (const ownerId of owners) {
     const removed = withTransaction(db, () => {
       const activities = cursor.scope === "thread" ? pruneThreadActivities(core, ownerId, cutoffIso) : 0;
@@ -51,6 +53,10 @@ export function pruneDatabaseRetentionBatch(core: DatabaseCore, cursor: Retentio
     batch.syncTombstonesRemoved += removed.tombstones;
     if (removed.activities >= ROWS_PER_DELETE || removed.tombstones >= ROWS_PER_DELETE) {
       batch.next = { scope: cursor.scope, afterOwnerId: ownerBefore(owners, ownerId, cursor.afterOwnerId) };
+      return batch;
+    }
+    if (performance.now() - started >= BATCH_MILLISECONDS) {
+      batch.next = { scope: cursor.scope, afterOwnerId: ownerId };
       return batch;
     }
   }

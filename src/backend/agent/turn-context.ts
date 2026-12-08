@@ -2,17 +2,16 @@ import { AGENT_INSTRUCTION_FILE_NAMES } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import {
   agentContextUpdate,
-  COMPACTION_LANGUAGE_REMINDER,
   type InstructionsFileText,
   instructionsFileUpdate,
   MEMORY_OFF_UPDATE,
   type MemoryContext,
   memoryContextUpdate,
-  NATURAL_TURN_REMINDER,
   type SectionTeammates,
   savedLoginsUpdate,
   sectionTeammatesUpdate,
 } from "./developer-instructions";
+import { COMPACTION_LANGUAGE_REMINDER, NATURAL_TURN_REMINDER } from "./openbot-personality";
 
 export class TurnContext {
   readonly #memories = new Map<string, { current: MemoryContext; delivered: MemoryContext | null }>();

@@ -612,6 +612,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun scripts/release-version-comparator-e2e.ts
 
+      - name: Run the stale WebRTC download E2E test
+        if: ${{ !cancelled() }}
+        run: bun scripts/webrtc-stale-download-e2e.ts
+
       - name: Run the Local scripts CLI E2E test
         if: ${{ !cancelled() }}
         run: bun run test:automation-cli
@@ -638,6 +642,7 @@ jobs:
             .openbot-build/remote-server-sync-e2e/
             .openbot-build/remote-server-sync-webrtc-e2e/
             .openbot-build/release-version-comparator-e2e.json
+            .openbot-build/webrtc-stale-download-e2e.json
           if-no-files-found: ignore
 
       - name: Remember that this job passed
@@ -919,6 +924,10 @@ jobs:
       - name: Run the routine skipped runs report E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:routine-skipped-runs-report
+
+      - name: Run the routine check script E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:routine-check-script
 
       - name: Run the agent webhook routine E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
@@ -1321,6 +1330,7 @@ jobs:
             .openbot-build/routine-fresh-session-e2e/
             .openbot-build/routine-report-failure-e2e/
             .openbot-build/routine-skipped-runs-report-e2e/
+            .openbot-build/routine-check-script-e2e/
             .openbot-build/agent-webhook-routine-e2e/
             .openbot-build/agent-channel-manage-e2e/
             .openbot-build/agent-channel-create-e2e/
@@ -1464,6 +1474,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:acp-flavors
 
+      - name: Run the Kimi Code carry-over E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:kimi-code-carry-over
+
       - name: Run the ACP MCP server names E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:acp-mcp-names
@@ -1591,6 +1605,7 @@ jobs:
             .openbot-build/antigravity-tool-filter-e2e/
             .openbot-build/acp-additional-directories-e2e/
             .openbot-build/acp-flavor-e2e/
+            .openbot-build/kimi-code-carry-over-e2e/
             .openbot-build/acp-mcp-server-names-e2e/
             .openbot-build/copilot-mcp-relay-e2e/
             .openbot-build/acp-turn-stall-e2e/
@@ -1970,6 +1985,18 @@ jobs:
         with:
           name: signal-route-cache-report
           path: .openbot-build/signal-route-cache/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Run the D1 split state cache E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        run: bun run test:d1-split-state-cache
+      - name: Upload the D1 split state cache report
+        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: d1-split-state-cache-report
+          path: .openbot-build/d1-split-state-cache/report.json
           if-no-files-found: ignore
           retention-days: 7
 

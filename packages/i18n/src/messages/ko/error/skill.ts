@@ -52,6 +52,10 @@ export const messages = {
   "error.skill.localNoRevisions": "로컬 스킬에 게시된 수정본이 없어요.",
   "error.skill.localNotFound": "이 로컬 스킬은 없어요. 로컬 스킬 목록에서 ID를 확인해 주세요.",
   "error.skill.localRevisionNotFound": "이 로컬 스킬에는 수정본 {revision}이(가) 없어요. 최신 수정본은 {latest}이에요.",
+  "error.skill.localRevisionAhead":
+    "이 스킬의 수정본 {revision}은(는) 아직 없어요. 최신 수정본은 {latest}이에요. expectedRevision을 {latest}(으)로 설정해 주세요.",
+  "error.skill.localRevisionChanged":
+    "이 스킬은 수정본 {revision} 이후에 바뀌었어요. 최신 수정본은 {latest}이에요. 수정하기 전에 먼저 읽어 주세요.",
   "error.skill.localNameTaken": "이 이름의 로컬 스킬이 이미 있어요. 대신 그 스킬을 수정해 주세요.",
   "error.skill.localNameClash":
     '이 이름과 로컬 스킬 "{name}"은(는) 모두 "{slug}"(으)로 바뀌어요. 그 스킬을 바꾸려면 수정해 주세요. 새 스킬을 추가하려면 이 이름의 영문자나 숫자를 바꿔 주세요.',
