@@ -410,7 +410,7 @@ interface ActiveTurn {
   thinkingSnapshots: Set<string>;
   assistantMessages: Map<string, string>;
   toolCalls: Map<string, { name: string; input: Record<string, string> }>;
-  usageLimit: { resetsAt: number | null; text: string | null; refused?: true } | null;
+  usageLimit: { resetsAt: number | null; text: string | null } | null;
   ranTools: boolean;
   authenticationFailed: boolean;
   accessDenied: boolean;
@@ -470,7 +470,7 @@ interface ThreadRuntime {
   taskTurns: Map<string, string | typeof SUBAGENT_OWNED_TASK>;
   endedTaskTurns: (string | null)[];
   endedTaskReports: { origin: string; text: string }[];
-  subagentLimit: { resetsAt: number | null; text: string; refused?: true } | null;
+  subagentLimit: { resetsAt: number | null; text: string } | null;
   lastOutputAt: number;
   answered: boolean;
   promptIds: Set<string>;
@@ -2483,13 +2483,15 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   #holdSubagentLimit(runtime: ThreadRuntime, message: ClaudeStreamMessage): void {
     const text = messageText(message.message);
     const refusal = claudeUsageLimitRefusal(message);
-    const timed = claudeTimedRefusal(refusal, text);
-    if ((!timed && isSpentBalanceDiagnostic(text)) || (!refusal && !isPlanLimitDiagnostic(text))) return;
+    if (
+      (!claudeTimedRefusal(refusal, text) && isSpentBalanceDiagnostic(text)) ||
+      (!refusal && !isPlanLimitDiagnostic(text))
+    )
+      return;
     if (runtime.activeTurn && !runtime.activeTurn.unprompted) return;
     runtime.subagentLimit = {
       resetsAt: refusal?.resetsAt ?? null,
       text: text || sourceText("error.provider.usageLimitReached"),
-      ...(timed ? { refused: true } : {}),
     };
   }
 
@@ -2795,11 +2797,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       if (!isDynamicRecord(info)) return;
       const turn = runtime.activeTurn;
       if (turn && info.status === "rejected") {
-        turn.usageLimit = {
-          resetsAt: claudeResetSeconds(info.resetsAt),
-          text: turn.usageLimit?.text ?? null,
-          ...(turn.usageLimit?.refused ? { refused: true } : {}),
-        };
+        turn.usageLimit = { resetsAt: claudeResetSeconds(info.resetsAt), text: turn.usageLimit?.text ?? null };
       }
       const windows = claudePushedWindows(info);
       if (windows)
@@ -2892,16 +2890,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       const text = messageText(message.message);
       if (message.error === "rate_limit") {
         const refusal = claudeUsageLimitRefusal(message);
-        const timed = claudeTimedRefusal(refusal, text);
-        if (!timed && isSpentBalanceDiagnostic(text)) {
+        if (!claudeTimedRefusal(refusal ?? turn.usageLimit, text) && isSpentBalanceDiagnostic(text)) {
           turn.usageLimit = null;
           turn.balanceSpent = true;
         } else if (turn.usageLimit || refusal || isPlanLimitDiagnostic(text)) {
-          turn.usageLimit = {
-            resetsAt: refusal?.resetsAt ?? turn.usageLimit?.resetsAt ?? null,
-            text: text || null,
-            ...(timed ? { refused: true } : {}),
-          };
+          turn.usageLimit = { resetsAt: refusal?.resetsAt ?? turn.usageLimit?.resetsAt ?? null, text: text || null };
           return;
         }
       }
@@ -3095,17 +3088,14 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           ? held
           : null;
       const limit = subagentLimit
-        ? {
-            resetsAt: subagentLimit.resetsAt ?? turn.usageLimit?.resetsAt ?? null,
-            text: subagentLimit.text,
-            refused: subagentLimit.refused,
-          }
+        ? { resetsAt: subagentLimit.resetsAt ?? turn.usageLimit?.resetsAt ?? null, text: subagentLimit.text }
         : turn.usageLimit;
+      const limitText = limit?.text ?? `${errors.join("\n")}\n${fallback}`;
       if (
         limit &&
         !interrupted &&
         (limit.text !== null || limitError) &&
-        (limit.refused === true || !isSpentBalanceDiagnostic(limit.text ?? `${errors.join("\n")}\n${fallback}`))
+        (claudeTimedRefusal(limit, limitText) || !isSpentBalanceDiagnostic(limitText))
       ) {
         this.emit("notification", {
           method: USAGE_LIMIT_METHOD,

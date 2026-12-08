@@ -229,13 +229,17 @@ const turn = (message) => {
     return;
   }
   if (input.includes("capped-") && process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(defaultClaudeConfig)}) {
+    const event = input.includes("capped-event");
     const said = input.includes("capped-credits-out") ? ${JSON.stringify(CREDITS_OUT)}
-      : input.includes("capped-frame") ? ${JSON.stringify(SPEND_CAP_WITH_RESET_FRAME)} : ${JSON.stringify(SPEND_CAP_AT_PLAN_LIMIT)};
-    const refusal = input.includes("capped-text") ? {} : { api_error: "usage_limit_reached",
-      api_error_params: { rate_limit_info: { status: "rejected", rateLimitType: "seven_day", resetsAt: Math.floor(Date.now() / 1000) + 3600 } } };
+      : input.includes("capped-frame") || event ? ${JSON.stringify(SPEND_CAP_WITH_RESET_FRAME)} : ${JSON.stringify(SPEND_CAP_AT_PLAN_LIMIT)};
+    const rejected = { status: "rejected", rateLimitType: "seven_day", resetsAt: Math.floor(Date.now() / 1000) + 3600 };
+    const refusal = input.includes("capped-text") || event ? {} : { api_error: "usage_limit_reached", api_error_params: { rate_limit_info: rejected } };
+    const announce = () => write({ type: "rate_limit_event", rate_limit_info: rejected, session_id: sessionId, uuid: randomUUID() });
+    if (input.includes("capped-event-first")) announce();
     write({ type: "assistant", error: "rate_limit", ...refusal, message: { id: "msg_" + randomUUID(), type: "message", role: "assistant", model,
       content: [{ type: "text", text: said }], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } },
       parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
+    if (input.includes("capped-event-after")) announce();
     result({ is_error: true, result: said });
     return;
   }
@@ -2375,25 +2379,31 @@ try {
     return { shown };
   });
 
-  await check("a spend cap refusal with a reset holds the message with no pool and no backup", async () => {
-    const agent = await create("HeldSpender");
-    await waitFor("the first turn of HeldSpender to end", () =>
-      service.listQueue(agent.id).deliveries.every((delivery) => delivery.status === "completed"),
-    );
-    const since = events.length;
-    const before = turns().length;
-    const receipt = await runCauseEffect(service.sendMessage({ agentId: agent.id, text: "capped-frame work" }));
-    const deliveryId = receipt.deliveries[0]?.id;
-    assert.ok(deliveryId, "The message has a delivery.");
-    await waitFor("the usage limit to hold the agent", () => usageLimitNotices(agent.id, since).length > 0);
-    await waitFor(
-      "the message to wait for the reset",
-      () => mailbox.getDelivery(deliveryId)?.delivery.status === "queued",
-    );
-    assert.equal(turns().length - before, 1, "The refused turn ran once.");
-    assert.deepEqual(errorsFor(agent.id, since), [], "No error shows.");
-    return { status: mailbox.getDelivery(deliveryId)?.delivery.status };
-  });
+  for (const [name, form] of [
+    ["HeldSpender", "capped-frame"],
+    ["EventFirstSpender", "capped-event-first"],
+    ["EventAfterSpender", "capped-event-after"],
+  ] as const) {
+    await check(`a spend cap refusal with a reset holds the message with no pool and no backup (${form})`, async () => {
+      const agent = await create(name);
+      await waitFor(`the first turn of ${name} to end`, () =>
+        service.listQueue(agent.id).deliveries.every((delivery) => delivery.status === "completed"),
+      );
+      const since = events.length;
+      const before = turns().length;
+      const receipt = await runCauseEffect(service.sendMessage({ agentId: agent.id, text: `${form} work` }));
+      const deliveryId = receipt.deliveries[0]?.id;
+      assert.ok(deliveryId, "The message has a delivery.");
+      await waitFor("the usage limit to hold the agent", () => usageLimitNotices(agent.id, since).length > 0);
+      await waitFor(
+        "the message to wait for the reset",
+        () => mailbox.getDelivery(deliveryId)?.delivery.status === "queued",
+      );
+      assert.equal(turns().length - before, 1, "The refused turn ran once.");
+      assert.deepEqual(errorsFor(agent.id, since), [], "No error shows.");
+      return { status: mailbox.getDelivery(deliveryId)?.delivery.status };
+    });
+  }
 
   report.passed = true;
 } catch (error) {
