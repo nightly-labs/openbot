@@ -248,7 +248,7 @@ import type {
   HostLocalServerList,
   MessagingConnectorPage,
 } from "@openbot/team-client/team-admin-requests";
-import type { AgentExportParts } from "@openbot/team-client/team-api-requests";
+import type { AgentExportParts, TransferFileParts } from "@openbot/team-client/team-api-requests";
 import type { NewAgentInput } from "@/features/agents/model/agent-initial-message";
 import type { MobileBrowserTab } from "@/features/browser/model/browser-tabs";
 import type { BrowserViewBridgeEvent, RemoteBrowserViewSession } from "@/features/browser/model/browser-view-bridge";
@@ -268,6 +268,10 @@ export interface WorkflowMediaModels {
 }
 
 export interface AgentExportFile extends AgentExportParts {
+  readAll: () => Promise<string>;
+}
+
+export interface TransferZipFile extends TransferFileParts {
   readAll: () => Promise<string>;
 }
 
@@ -576,6 +580,11 @@ export interface MobileWorkspaceContextValue {
   downloadInstanceTransfer: (input: ExportInstanceInput, serverId: string) => Promise<RemoteFileUpload>;
   stageInstanceTransfer: (
     upload: RemoteFileUpload,
+    serverId: string,
+    onProgress?: (fraction: number) => void,
+  ) => Promise<InstanceTransferPreview>;
+  stageInstanceTransferFile: (
+    file: TransferZipFile,
     serverId: string,
     onProgress?: (fraction: number) => void,
   ) => Promise<InstanceTransferPreview>;
