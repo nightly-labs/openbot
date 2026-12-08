@@ -54,6 +54,11 @@ const XRANDR_QUERIES = {
     "   1280x800      60.00*",
   ],
   noOutputs: ["Screen 0: minimum 8 x 8, current 1280 x 800, maximum 32767 x 32767"],
+  unknownConnectionOn: [
+    XRANDR_SCREEN,
+    "VGA-0 unknown connection 1920x1080+0+0 (normal left inverted right x axis y axis) 0mm x 0mm",
+    "HDMI-1 disconnected (normal left inverted right x axis y axis)",
+  ],
 };
 const FAKE_XRANDR = `#!/bin/sh
 printf '%s' "$DISPLAY" > "$OPENBOT_E2E_XRANDR_DISPLAY"
@@ -202,6 +207,7 @@ async function readLinuxOutputs() {
       monitorOn: false,
       virtualDisplay: false,
       noOutputs: false,
+      unknownConnectionOn: false,
     });
     assert.equal(withoutXrandr, false, "A host with no xrandr starts the session as before.");
     assert.equal(readDisplay, ":97", "The probe reads the display that Sunshine records.");
