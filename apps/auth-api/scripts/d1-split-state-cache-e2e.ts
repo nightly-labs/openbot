@@ -148,11 +148,13 @@ async function main() {
 
   const measure = async (label: string, isolate: string, mode: D1SplitMode, tickEveryMinute = false) => {
     let stateReads = 0;
+    await probe({ op: "measurementClock", enabled: true });
     for (let second = 0; second < MEASURE_SECONDS; second += 1) {
       if (tickEveryMinute && second > 0 && second % 60 === 0) await tick("cron", mode);
       stateReads += (await read(isolate, mode)).stateReads;
       await advance(SECOND_MS);
     }
+    await probe({ op: "measurementClock", enabled: false });
     const perMinute = (stateReads * 60) / MEASURE_SECONDS;
     measurements[label] = { stateReads, seconds: MEASURE_SECONDS, perMinute };
     return perMinute;
