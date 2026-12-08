@@ -1,12 +1,13 @@
 import * as Clipboard from "expo-clipboard";
 import { Button, Typography } from "heroui-native";
 import Copy from "lucide-react-native/icons/copy";
-import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, SlideInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
 import { useCSSVariable } from "uniwind";
 import { BloubFace } from "@/shared/components/states/bloub-face";
+import { OverlayModal, SHEET_GAP, sheetBottomSpace, useSettledOverlay } from "@/shared/components/states/overlay-modal";
 import {
   closeStateSheet,
   type StatePermission,
@@ -22,7 +23,6 @@ import { useText } from "@/shared/lib/text";
 
 const ENTER_MS = 120;
 const EXIT_MS = 80;
-const SHEET_GAP = 8;
 const SHEET_RADIUS = isIOS ? 40 : 28;
 
 export function StateLayer({ hidden }: { hidden: boolean }) {
@@ -38,18 +38,13 @@ export function StateLayer({ hidden }: { hidden: boolean }) {
       </FullWindowOverlay>
     );
   return (
-    <Modal
-      visible
-      transparent
-      animationType="none"
-      statusBarTranslucent
-      navigationBarTranslucent
+    <OverlayModal
       onRequestClose={() => {
         if (sheetDismissible(sheet)) dismissSheet(sheet);
       }}
     >
       {sheetView}
-    </Modal>
+    </OverlayModal>
   );
 }
 
@@ -80,9 +75,10 @@ function StateSheetPanel({ sheet }: { sheet: StateSheet }) {
   const extraClose = dismissible && !hasPlain && sheet.actions.some((action) => action.onPress !== undefined);
   const single = sheet.actions.length === 1 && !extraClose;
   const permission = sheet.kind === "permission";
+  const { settled, onLayout } = useSettledOverlay();
 
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <View style={StyleSheet.absoluteFill} onLayout={onLayout}>
       <Animated.View
         entering={reduced ? undefined : FadeIn.duration(ENTER_MS)}
         exiting={reduced ? undefined : FadeOut.duration(EXIT_MS)}
@@ -95,65 +91,67 @@ function StateSheetPanel({ sheet }: { sheet: StateSheet }) {
           onPress={dismissible ? () => dismissSheet(sheet) : undefined}
         />
       </Animated.View>
-      <Animated.View
-        entering={reduced ? undefined : SlideInDown.duration(ENTER_MS).easing(Easing.out(Easing.cubic))}
-        exiting={reduced ? undefined : FadeOut.duration(EXIT_MS)}
-        accessibilityViewIsModal
-        className="bg-sheet"
-        style={[
-          styles.sheet,
-          {
-            marginBottom: Math.max(insets.bottom, SHEET_GAP),
-            borderRadius: SHEET_RADIUS,
-            alignItems: permission ? "stretch" : "center",
-          },
-        ]}
-      >
-        {permission && sheet.permission ? (
-          <PermissionHeader permission={sheet.permission} title={sheet.title} />
-        ) : (
-          <>
-            <BloubFace size={72} mood={sheet.kind === "confirm" ? "meh" : sheet.kind === "warning" ? "down" : "sad"} />
-            <Typography.Heading type="h3" align="center" accessibilityRole="header" className="mt-3">
-              {sheet.title}
-            </Typography.Heading>
-          </>
-        )}
-        {sheet.message ? (
-          <Typography.Paragraph
-            align={permission ? undefined : "center"}
-            className={permission ? "mt-2 text-text-secondary" : "mt-1.5 text-text-secondary"}
-          >
-            {sheet.message}
-          </Typography.Paragraph>
-        ) : null}
-        {sheet.reference ? <ReferenceRow reference={sheet.reference} /> : null}
-        <View className="mt-5 gap-1.5 self-stretch">
-          {sheet.actions.map((action) => (
-            <Button
-              key={action.id}
-              size="lg"
-              variant={
-                action.tone === "destructive" ? "danger" : action.tone === "primary" || single ? "primary" : "ghost"
-              }
-              className="rounded-full"
-              onPress={() => runAction(sheet, action)}
+      {settled ? (
+        <Animated.View
+          entering={reduced ? undefined : SlideInDown.duration(ENTER_MS).easing(Easing.out(Easing.cubic))}
+          exiting={reduced ? undefined : FadeOut.duration(EXIT_MS)}
+          accessibilityViewIsModal
+          className="bg-sheet"
+          style={[
+            styles.sheet,
+            {
+              ...sheetBottomSpace(insets.bottom),
+              borderRadius: SHEET_RADIUS,
+              alignItems: permission ? "stretch" : "center",
+            },
+          ]}
+        >
+          {permission && sheet.permission ? (
+            <PermissionHeader permission={sheet.permission} title={sheet.title} />
+          ) : (
+            <>
+              <BloubFace size={72} mood={sheet.kind === "failure" ? "sorry" : "puzzled"} />
+              <Typography.Heading type="h3" align="center" accessibilityRole="header" className="mt-3">
+                {sheet.title}
+              </Typography.Heading>
+            </>
+          )}
+          {sheet.message ? (
+            <Typography.Paragraph
+              align={permission ? undefined : "center"}
+              className={permission ? "mt-2 text-text-secondary" : "mt-1.5 text-text-secondary"}
             >
-              <Button.Label className="font-sans font-semibold">{action.label}</Button.Label>
+              {sheet.message}
+            </Typography.Paragraph>
+          ) : null}
+          {sheet.reference ? <ReferenceRow reference={sheet.reference} /> : null}
+          <View className="mt-5 gap-1.5 self-stretch">
+            {sheet.actions.map((action) => (
+              <Button
+                key={action.id}
+                size="lg"
+                variant={
+                  action.tone === "destructive" ? "danger" : action.tone === "primary" || single ? "primary" : "ghost"
+                }
+                className="rounded-full"
+                onPress={() => runAction(sheet, action)}
+              >
+                <Button.Label className="font-sans font-semibold">{action.label}</Button.Label>
+              </Button>
+            ))}
+          </View>
+          {extraClose ? (
+            <Button
+              size="lg"
+              variant="ghost"
+              className="mt-1.5 self-stretch rounded-full"
+              onPress={() => dismissSheet(sheet)}
+            >
+              <Button.Label className="font-sans font-semibold">{t("common.close")}</Button.Label>
             </Button>
-          ))}
-        </View>
-        {extraClose ? (
-          <Button
-            size="lg"
-            variant="ghost"
-            className="mt-1.5 self-stretch rounded-full"
-            onPress={() => dismissSheet(sheet)}
-          >
-            <Button.Label className="font-sans font-semibold">{t("common.close")}</Button.Label>
-          </Button>
-        ) : null}
-      </Animated.View>
+          ) : null}
+        </Animated.View>
+      ) : null}
     </View>
   );
 }
@@ -201,7 +199,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingHorizontal: 24,
     paddingTop: 28,
-    paddingBottom: 18,
     borderCurve: "continuous",
   },
 });

@@ -515,7 +515,7 @@ Every state that is not the success path uses one rule for its kind. Use the sha
 | Not available | The row stays visible. Its page names the real cause: no permission, the server needs an update, or the server is offline | `UnavailableView` |
 | Phone permission | Sheet with an icon, the reason and "Open Settings" | `showPermissionSheet` |
 | Blocking | A sheet that the user cannot close, with one action | `BlockingOverlay`, `BlockingSheet` |
-| Confirm | Bottom sheet with a worried Bloub, title, body, the action (red when it deletes) and Cancel | `showConfirmSheet` |
+| Confirm | Bottom sheet with a puzzled Bloub, title, body, the action (red when it deletes) and Cancel | `showConfirmSheet` |
 | Done | No toast or badge. The changed row or screen shows the result, with a success haptic | `haptics` |
 | Message not sent | A line under the bubble with visible Retry and Edit | chat outbox status |
 | Agent problem | A notice on the right edge of the timeline, colored by the cause, with one action under it | chat event rows |
@@ -537,6 +537,12 @@ prompts that are not a confirmation, such as a page dialog in the browser.
 
 State sheets come in fast: the scrim fades in and the sheet slides up in 120 ms with no spring, and
 both fade out in 80 ms. Do not add a longer or springy motion to a state sheet.
+
+A state or blocking sheet floats 8 pt from the sides of the screen. On iOS it is also 8 pt above the
+bottom edge, and its bottom padding clears the home indicator. On Android it stays above the
+navigation bar. On Android the sheet shows only after its `Modal` fills the screen
+(`useSettledOverlay`), because the first frame of the modal is shorter and the sheet jumps down.
+The scrim or backdrop shows at once, so the app lock never shows the app behind it.
 
 ## Haptics
 
