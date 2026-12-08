@@ -18,6 +18,7 @@ import { AGENT_INSTALL_CODECS } from "./agent-install-v1";
 import { AGENT_INSTRUCTIONS_CODECS } from "./agent-instructions-v1";
 import { AGENT_MEMORIES_CODECS } from "./agent-memories-v1";
 import { AGENT_MEMORY_LIMIT_CODECS } from "./agent-memory-limit-v1";
+import { AGENT_MEMORY_SOURCE_CODECS } from "./agent-memory-source-v1";
 import { AGENT_MODEL_INPUTS_CODECS } from "./agent-model-inputs-v1";
 import { AGENT_NEW_CHAT_CODECS } from "./agent-new-chat-v1";
 import { AGENT_NOTIFICATION_LEVELS_CODECS } from "./agent-notification-levels-v1";
@@ -381,6 +382,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...SIDEBAR_PINS_CODECS,
   ...AGENT_PLAN_CARD_CODECS,
   ...AGENT_BUILTIN_MEMORY_CODECS,
+  ...AGENT_MEMORY_SOURCE_CODECS,
   ...AGENT_DEFAULTS_CODECS,
   ...BROWSER_USER_CONTROL_CODECS,
   ...BROWSER_TEACH_CODECS,

@@ -342,6 +342,10 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       ? props.server.id
       : undefined;
   });
+  const memorySourceEditable = createMemo(() => {
+    if (!serverCanAdminister(props.server, "agent-memory-source-v1")) return false;
+    return props.runtime ? props.runtime.admin?.memorySource !== undefined : true;
+  });
   const folderCalls = createMemo(() => {
     if (!props.runtime && props.server?.kind === "local") return localFolderCalls;
     const serverId = folderServerId();
@@ -880,6 +884,8 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               folders={folderCalls()}
               instructionsFile={instructionsCalls()}
               sessionSettingsEditable={serverCanAdminister(props.server, "agent-session-settings-v1")}
+              memorySourceEditable={memorySourceEditable()}
+              serverName={props.server?.name}
               adminCalls={props.runtime?.admin}
               skillCatalog={props.runtime?.skillCatalog}
               skillsMarketplaceOpen={props.skillsMarketplaceOpen}
@@ -907,7 +913,9 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               busyMessageDefaultIsHost={props.server?.kind === "remote"}
               newChatEditable={props.server?.kind === "local" || props.remoteNewChatLoaded === true}
               quickAcknowledgementEditable={props.server?.kind === "local" || props.remotePlanCardLoaded === true}
-              builtinMemoryEditable={props.server?.kind === "local" || props.remoteBuiltinMemoryLoaded === true}
+              builtinMemoryEditable={
+                !memorySourceEditable() && (props.server?.kind === "local" || props.remoteBuiltinMemoryLoaded === true)
+              }
               voiceEditable={
                 props.server?.kind === "local" || serverSupportsCapability(props.server, "agent-voices-v1")
               }

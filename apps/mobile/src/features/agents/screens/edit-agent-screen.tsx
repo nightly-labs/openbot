@@ -54,6 +54,7 @@ import {
 } from "@/features/agents/components/agent-host-fields";
 import { AgentInformation } from "@/features/agents/components/agent-information";
 import { AgentInstructionsFileEditor } from "@/features/agents/components/agent-instructions-file";
+import { AgentMemorySourceField } from "@/features/agents/components/agent-memory-source-field";
 import { type AgentPhotoDraft, AgentPhotoPicker } from "@/features/agents/components/agent-photo-picker";
 import { AgentPublish } from "@/features/agents/components/agent-publish";
 import { AgentRuntimeFields, useProviderAccounts } from "@/features/agents/components/agent-runtime-fields";
@@ -166,6 +167,7 @@ function AgentForm({
     canManageAgentNewChat,
     canManageAgentPlanCard,
     canManageAgentBuiltinMemory,
+    canManageAgentMemorySource,
     canManageBrowserProfiles,
     canManageAgentFolders,
     canSetAgentNotificationLevel,
@@ -186,7 +188,8 @@ function AgentForm({
     canManageAgentTaskLimit(agent.serverId) ||
     canManageAgentNewChat(agent.serverId) ||
     canManageAgentPlanCard(agent.serverId) ||
-    canManageAgentBuiltinMemory(agent.serverId);
+    canManageAgentBuiltinMemory(agent.serverId) ||
+    canManageAgentMemorySource(agent.serverId);
   const showWorkspace = Boolean(agent.workspacePath) || canManageBrowserProfiles(agent.serverId);
   const showNewChat = canStartNewChat(agent.serverId) && accessLevel !== "view";
   const showChatActions = showNewChat || showDeleteHistory;
@@ -480,7 +483,11 @@ function AgentForm({
               <AgentTaskLimitField agent={agent} server={host} available={available} />
               <AgentNewChatAllowedField agent={agent} server={host} available={available} />
               <AgentPlanCardField agent={agent} server={host} available={available} />
-              <AgentBuiltinMemoryField agent={agent} server={host} available={available} />
+              {canManageAgentMemorySource(agent.serverId) ? (
+                <AgentMemorySourceField agent={agent} server={host} available={available} />
+              ) : (
+                <AgentBuiltinMemoryField agent={agent} server={host} available={available} />
+              )}
             </SettingsSection>
           ) : null}
           {showWorkspace ? (

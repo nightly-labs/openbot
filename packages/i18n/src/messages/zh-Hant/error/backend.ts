@@ -501,4 +501,5 @@ export const messages = {
   "error.backend.uiBlockActionRunning": "OpenBot 仍在執行此操作。請等待完成。",
   "error.backend.gmailDraftChanged": "OpenBot 顯示草稿後草稿已更改，因此未傳送。請讓智慧體再次顯示。",
   "error.backend.gmailSendFailed": "Gmail 未傳送草稿：{reason}",
+  "error.backend.memorySourceSignedOut": "此助手尚未登入 {name}。請讓使用者在你的設定中重新登入。",
 } as const satisfies PartialTranslation<typeof source>;

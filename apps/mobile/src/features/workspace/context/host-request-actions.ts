@@ -13,6 +13,7 @@ import {
   decodeAgentFastModeSettings,
   decodeAgentHostSettings,
   decodeAgentInstructionsFileFromMain,
+  decodeAgentMemorySourceSettings,
   decodeAgentNewChatSettings,
   decodeAgentPlanCardSettings,
   decodeAgentSpeedSettings,
@@ -89,6 +90,10 @@ import {
 } from "@openbot/contracts/team-protocol/agent-instructions-v1";
 import { AGENT_MEMORIES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memories-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
+import {
+  AGENT_MEMORY_SOURCE_CAPABILITY,
+  AGENT_MEMORY_SOURCE_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_NEW_CHAT_CAPABILITY, AGENT_NEW_CHAT_ROUTES } from "@openbot/contracts/team-protocol/agent-new-chat-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import {
@@ -575,6 +580,8 @@ type HostRequestActions = Pick<
   | "updateAgentPlanCard"
   | "loadAgentBuiltinMemory"
   | "updateAgentBuiltinMemory"
+  | "loadAgentMemorySource"
+  | "updateAgentMemorySource"
   | "loadAgentDefaults"
   | "updateAgentDefaults"
   | "setAgentDefaultChoice"
@@ -1756,6 +1763,20 @@ export function createHostRequestActions({
         "POST",
         AGENT_BUILTIN_MEMORY_ROUTES.update,
         decodeAgentBuiltinMemorySettings,
+        { ...input },
+        serverId,
+      );
+    },
+    loadAgentMemorySource: async (agentId, serverId) =>
+      has(serverId, AGENT_MEMORY_SOURCE_CAPABILITY)
+        ? request("POST", AGENT_MEMORY_SOURCE_ROUTES.settings, decodeAgentMemorySourceSettings, { agentId }, serverId)
+        : null,
+    updateAgentMemorySource: async (input, serverId) => {
+      requireCapability(capabilities, serverId, AGENT_MEMORY_SOURCE_CAPABILITY, "mobile.agent.host.unsupported");
+      return request(
+        "POST",
+        AGENT_MEMORY_SOURCE_ROUTES.update,
+        decodeAgentMemorySourceSettings,
         { ...input },
         serverId,
       );

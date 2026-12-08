@@ -242,6 +242,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "OpenBot 메모리",
   "agentSettings.builtinMemory.description":
     "에이전트가 자신의 메모리를 저장하고 읽어요. Mem0 같은 메모리 앱만 쓰려면 끄세요. 저장된 메모리는 그대로 남아요.",
+  "agentSettings.memorySource.title": "메모리",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "꺼짐",
+  "agentSettings.memorySource.account": "{name} 계정",
+  "agentSettings.memorySource.signedIn": "로그인됨",
+  "agentSettings.memorySource.signIn": "로그인",
+  "agentSettings.memorySource.signingIn": "로그인 중",
+  "agentSettings.memorySource.signInTitle": "{agent}용 {name} 로그인",
+  "agentSettings.memorySource.signInDescription":
+    "{agent}이(가) {name} 계정에 메모리를 저장하고 찾아요. 에이전트마다 각자 로그인해요. OpenBot이 저장한 메모리는 그대로 남아요.",
+  "agentSettings.memorySource.readFailed": "메모리 설정을 읽지 못했어요.",
   "agentSettings.browserProfile.label": "브라우저 프로필",
   "agentSettings.browserProfile.shared": "공유",
   "agentSettings.browserProfile.agent": "이 에이전트만",
