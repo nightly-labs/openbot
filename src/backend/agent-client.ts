@@ -145,6 +145,8 @@ export class ProviderStoppedError extends Error {
   }
 }
 
+export class ProviderProcessClosedError extends Error {}
+
 export class ProviderModelNotOfferedError extends Error {
   constructor(providerName: string, model: string) {
     super(sourceText("error.provider.acpModelNotOffered", { provider: providerName, model }));
