@@ -409,4 +409,12 @@ export const messages = {
   "routine.settings.discardDescription": "Несохранённые изменения этой регулярной задачи будут потеряны.",
   "routine.settings.discardConfirm": "Отменить изменения",
   "routine.settings.keepEditing": "Продолжить правку",
+  "routine.webhook.domainUse": "Использовать свой домен",
+  "routine.webhook.domainChange": "Изменить домен",
+  "routine.webhook.domainLabel": "Домен вебхука",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "Прокси на этом домене должен отправлять каждый запрос без изменений на hooks.openbot.run. Все конечные точки вебхуков этого сервера используют его. Оставьте пустым, чтобы использовать домен по умолчанию.",
+  "routine.webhook.domainChecking": "Проверка домена…",
+  "routine.webhook.domainFailed": "Не удалось сохранить домен.",
 } as const satisfies PartialTranslation<typeof source>;

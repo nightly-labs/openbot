@@ -220,6 +220,10 @@ export function serverGivesWebhookSecretToAgent(server: ServerSummary | undefine
   return serverCanAdminister(server, "webhook-agent-secret-v1");
 }
 
+export function serverSetsWebhookDomain(server: ServerSummary | undefined): boolean {
+  return serverCanAdminister(server, "webhook-domain-v1");
+}
+
 export function remoteMcpSignIn(server: ServerSummary | undefined): boolean {
   return (
     server?.kind === "remote" && serverCanManageMcp(server) && serverSupportsCapability(server, "sign-in-relay-v1")

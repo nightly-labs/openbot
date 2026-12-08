@@ -47,6 +47,7 @@ import { SIGN_IN_RELAY_CAPABILITY } from "@openbot/contracts/team-protocol/sign-
 import { SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { VOICE_TRANSCRIPTION_CAPABILITY } from "@openbot/contracts/team-protocol/voice-transcription-v1";
 import { WEBHOOK_AGENT_SECRET_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
+import { WEBHOOK_DOMAIN_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-domain-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import {
   deleteSharedTable,
@@ -138,6 +139,7 @@ function webHostAdmin(
   routinePauseReasonsEnabled?: () => boolean,
   webhookAgentSecretEnabled?: () => boolean,
   memorySourceEnabled?: () => boolean,
+  webhookDomainEnabled?: () => boolean,
 ): NonNullable<ConversationRuntime["admin"]> {
   const eventRoutines = webEventRoutinesApi(
     (...args) => request()(...args),
@@ -148,6 +150,7 @@ function webHostAdmin(
     () => routinesOnceEnabled?.() === true,
     () => routinePauseReasonsEnabled?.() === true,
     () => webhookAgentSecretEnabled?.() === true,
+    () => webhookDomainEnabled?.() === true,
   );
   const memorySource = webMemorySourceApi(request, onHostEvent);
   return {
@@ -636,6 +639,7 @@ export function createWebConversationRuntime(
           () =>
             canAdminister?.(AGENT_MEMORY_SOURCE_CAPABILITY) === true &&
             hasCapability?.(SIGN_IN_RELAY_CAPABILITY) === true,
+          () => eventsEnabled?.() === true && hasCapability?.(WEBHOOK_DOMAIN_CAPABILITY) === true,
         )
       : undefined,
   };

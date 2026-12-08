@@ -317,6 +317,7 @@ import { TEAM_VIDEO_GENERATION_CAPABILITY } from "./video-generation-v1";
 import { VOICE_TRANSCRIPTION_CAPABILITY } from "./voice-transcription-v1";
 import { WATCH_RELAY_TEAM_CAPABILITY } from "./watch-relay-v1";
 import { WEBHOOK_AGENT_SECRET_CAPABILITY } from "./webhook-agent-secret-v1";
+import { WEBHOOK_DOMAIN_CAPABILITY } from "./webhook-domain-v1";
 import { WEBHOOK_SENDER_SECRET_CAPABILITY } from "./webhook-sender-secret-v1";
 import { WEBHOOK_TESTS_CAPABILITY } from "./webhook-tests-v1";
 import { FILE_REQUEST_ID_CAPABILITY } from "./webrtc-framing";
@@ -605,6 +606,7 @@ export {
   VAULT_V4_CAPABILITY,
   WATCH_RELAY_TEAM_CAPABILITY,
   WEBHOOK_AGENT_SECRET_CAPABILITY,
+  WEBHOOK_DOMAIN_CAPABILITY,
   WEBHOOK_SENDER_SECRET_CAPABILITY,
   WEBHOOK_TESTS_CAPABILITY,
   WHATSAPP_CONNECTOR_CAPABILITY,
@@ -1024,6 +1026,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [AGENT_THREAD_NAMING_CAPABILITY, V10],
   [INLINE_FILE_BODIES_CAPABILITY, V10],
   [AGENT_MEMORY_SOURCE_CAPABILITY, V10],
+  [WEBHOOK_DOMAIN_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

@@ -5,6 +5,7 @@ import type { CentralAuthOperationError } from "./central-auth-effects";
 import { HostEventsFailure, WebhookRouteConflict } from "./host-events-api";
 import type { HostWebhookRelay } from "./host-events-service";
 import type { SignalIngress } from "./signal-ingress";
+import { webhookDomainUrl } from "./webhook-domain";
 
 interface WebhookRelayAccount {
   registerWebhookRoute(hostId: string, routeId: string): Effect.Effect<void, CentralAuthOperationError>;
@@ -20,6 +21,7 @@ export interface WebhookRelayOptions {
   hostId(): string | null;
   ensureHost(replaceCredential: boolean): Effect.Effect<WebhookHostRegistration>;
   connectAgain(): Effect.Effect<void, { readonly cause: unknown }>;
+  domain(): string | null;
 }
 
 function hasAuthCode(failure: CentralAuthOperationError, code: string): boolean {
@@ -112,6 +114,8 @@ export class WebhookRelay implements HostWebhookRelay {
     );
     this.#removed = false;
     this.#credentialReplaced = false;
+    const domain = this.#options.domain();
+    if (domain !== null) return webhookDomainUrl(domain, routeId);
     if (this.#publicOrigin?.hostId !== hostId) {
       const ticket = yield* this.#options.account.issueRemoteHostTicket(hostId);
       const url = new URL(ticket.signalUrl);
