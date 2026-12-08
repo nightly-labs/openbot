@@ -100,6 +100,7 @@ function isElicitationMultiSelect(property: DynamicRecord): boolean {
 }
 
 export function isElicitationChoiceAnswer(property: DynamicRecord, answer: string): boolean {
+  if (property.type === "boolean") return answer === "Yes" || answer === "No";
   return elicitationChoices(property)?.some(({ text }) => isElicitationOptionAnswer(text, answer)) ?? false;
 }
 
@@ -257,7 +258,9 @@ export function acpElicitationQuestions(
       .map((question) => (questionInTitle ? titleAsQuestion(question, properties[question.id]) : question)),
   );
   const typedTextFields = new Map(
-    [...freeText].filter(([id]) => !id.endsWith("_custom")).map(([id, choice]) => [choice, id]),
+    [...freeText]
+      .filter(([id, choice]) => !id.endsWith("_custom") && !required.has(choice))
+      .map(([id, choice]) => [choice, id]),
   );
   return { questions, typedTextFields };
 }
