@@ -25,8 +25,9 @@ function retryNotice(
   sessionId: string,
   attempt: number | null,
   message = "Timed out waiting for response headers",
+  type?: string,
 ): void {
-  const retry = attempt === null ? null : { attempt, error: { message } };
+  const retry = attempt === null ? null : { attempt, error: { message, ...(type ? { type } : {}) } };
   peer.update(sessionId, { sessionUpdate: "session_info_update", _meta: { "opencode/retry": retry } });
 }
 
@@ -139,7 +140,7 @@ serveFakeAcpAgent(
           setTimeout(
             () => {
               if (attempt > 2) retryNotice(peer, sessionId, null);
-              retryNotice(peer, sessionId, attempt, "Rate limit exceeded");
+              retryNotice(peer, sessionId, attempt, "Rate limit exceeded", "provider.rate-limit");
             },
             rateRetryMs * (attempt - 1),
           );

@@ -20,6 +20,8 @@ export const messages = {
     "El proveedor del modelo está ocupado o tiene un error. {provider} lo intenta de nuevo: intento {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "El servidor del modelo se quedó sin memoria para este chat. {provider} lo intenta de nuevo: intento {attempt}. Un chat nuevo necesita menos memoria.",
+  "status.provider.modelRetryRateLimited":
+    "El proveedor del modelo limita el número de solicitudes. {provider} lo intenta de nuevo: intento {attempt}.",
   "status.provider.endpointRetryNotFound":
     "OpenBot no encuentra {host}, la dirección de «{provider}». Lo intenta de nuevo: intento {attempt}.",
   "status.provider.endpointRetryRefused":
