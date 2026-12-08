@@ -3783,7 +3783,7 @@ export class TurnLifecycle {
             !refused &&
             !limited &&
             (tokenRefused || (failureCause !== undefined && TEMPORARY_REQUEST_CAUSES.has(failureCause)));
-          const blocked = failureCause === "content_blocked";
+          const blocked = failureCause === "content_blocked" || safetyBlock !== null;
           for (const { delivery } of deliveries)
             yield* this.#answerFailedRequest(agentId, delivery.id, temporary, blocked);
           yield* this.#relayTaskResults(
