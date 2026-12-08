@@ -55,7 +55,7 @@ export interface RoutineWebhooksApi {
   readonly webhookDomain?: WebhookDomainApi | undefined;
 }
 
-export interface WebhookDomainApi {
+interface WebhookDomainApi {
   get: () => Promise<WebhookDomainSettings>;
   set: (input: WebhookDomainSettings) => Promise<WebhookDomainSettings>;
 }

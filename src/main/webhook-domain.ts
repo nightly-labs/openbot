@@ -76,10 +76,7 @@ function probeStatus(fetch: WebhookDomainFetch, domain: string, contentType: str
   }).pipe(Effect.timeoutOrElse({ duration: CHECK_TIMEOUT, orElse: () => Effect.fail(unreachable(domain)) }));
 }
 
-export const checkWebhookDomain = Effect.fn("WebhookDomain.check")(function* (
-  fetch: WebhookDomainFetch,
-  domain: string,
-) {
+const checkWebhookDomain = Effect.fn("WebhookDomain.check")(function* (fetch: WebhookDomainFetch, domain: string) {
   const [unsupported, unsigned] = yield* Effect.all(
     [probeStatus(fetch, domain, "text/plain"), probeStatus(fetch, domain, "application/json")],
     { concurrency: 2 },
