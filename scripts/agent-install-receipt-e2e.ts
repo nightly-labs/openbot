@@ -43,6 +43,7 @@ interface ScenarioState {
   skillInstalls: string[];
   skillUninstalls: string[];
   receipts: string[];
+  pictureDownloads: string[];
 }
 
 interface CaseReport {
@@ -118,6 +119,8 @@ const customProfile: AgentProfile = {
   avatarHue: 215,
   avatarUrl: "openbot-avatar://receipt-old-agent?v=custom",
 };
+const LISTING_PICTURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const LISTING_PICTURE_URL = "openbot-avatar://listing-picture";
 const timezone = "UTC";
 const DROPPED_SKILL_ID = "receipt-dropped-skill";
 const report: { status: "running" | "pass" | "fail"; cases: CaseReport[] } = { status: "running", cases: [] };
@@ -181,6 +184,10 @@ async function scenario(
   const skillInstalls: string[] = [];
   const skillUninstalls: string[] = [];
   const receipts: string[] = [];
+  const pictureDownloads: string[] = [];
+  const installProfile = options.listingPicture
+    ? { ...listingProfile, avatarUrl: LISTING_PICTURE_URL }
+    : listingProfile;
   let phase = "service setup";
   let receiptAttempts = 0;
   const listing = options.keptRoutine
@@ -189,6 +196,10 @@ async function scenario(
       ? { ...detail, avatarUrl: `/v1/marketplace/agents/${detail.id}/avatar?v=${detail.versionId}` }
       : detail;
   class ReceiptAuth extends CentralAuthManager {
+    override readonly downloadAuthorized: CentralAuthManager["downloadAuthorized"] = (path) => {
+      pictureDownloads.push(path);
+      return Effect.succeed(LISTING_PICTURE);
+    };
     override requestAuthorized<T>(
       path: string,
       init: RequestInit,
@@ -206,7 +217,7 @@ async function scenario(
         const { receiptId } = decodeReceipt(init.body);
         const saved = [...agents.values()].filter((agent) => agent.marketplaceSource?.listingId === detail.id);
         assert.equal(saved.length, 1);
-        assertSaved({ agents, routines }, saved[0]?.id ?? "");
+        assertSaved({ agents, routines }, saved[0]?.id ?? "", installProfile);
         if (options.receiptDefect) return yield* Effect.die(new Error("Test receipt defect."));
         if (options.receiptInterrupt) return yield* Effect.interrupt;
         receipts.push(receiptId);
@@ -238,10 +249,10 @@ async function scenario(
       }),
     setAvatar: (agentId, image) =>
       Effect.sync(() => {
-        assert.equal(image, null);
+        if (image) assert.equal(image.mimeType, "image/png");
         const agent = agents.get(agentId);
         assert.ok(agent);
-        const next = { ...agent, avatarUrl: null };
+        const next = { ...agent, avatarUrl: image ? LISTING_PICTURE_URL : null };
         agents.set(agentId, next);
         return next;
       }),
@@ -324,7 +335,16 @@ async function scenario(
     }
     phase = "install";
     const result = await Effect.runPromiseExit(service.install(input));
-    const state: ScenarioState = { service, result, agents, routines, skillInstalls, skillUninstalls, receipts };
+    const state: ScenarioState = {
+      service,
+      result,
+      agents,
+      routines,
+      skillInstalls,
+      skillUninstalls,
+      receipts,
+      pictureDownloads,
+    };
     phase = "case checks";
     await check(state, input);
     phase = "receipt attempt count check";
@@ -450,8 +470,15 @@ await scenario(
     assert.ok(Exit.isSuccess(state.result));
     const agent = assertSaved(state, input.agentId ?? "", customProfile);
     assert.equal(agent.marketplaceSource?.versionId, detail.versionId);
+    assert.deepEqual(state.pictureDownloads, []);
   },
 );
+await scenario("install uses the listing picture", { listingPicture: true }, async (state, input) => {
+  assert.ok(Exit.isSuccess(state.result));
+  assertSaved(state, state.result.value.agent.id, { ...listingProfile, avatarUrl: LISTING_PICTURE_URL });
+  assert.equal(state.pictureDownloads.length, 1);
+  assert.deepEqual(state.receipts, [input.receiptId]);
+});
 await scenario("receipt defect", { receiptDefect: true }, async (state) => {
   assert.ok(Exit.hasDies(state.result));
   keptAfterReceiptError(state);
