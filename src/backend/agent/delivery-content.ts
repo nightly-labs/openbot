@@ -474,6 +474,18 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
       COLLABORATOR_SEPARATOR,
       displayText,
     ].join("\n");
+  } else if (
+    delivery.sender.kind === "agent" &&
+    delivery.sender.agentId === delivery.recipientAgentId &&
+    context.senderChannelId
+  ) {
+    text = [
+      `This is a note that you sent to your main chat with openbot.send_message during your work in an OpenBot channel (channelId ${context.senderChannelId}). It is not a message from the user.`,
+      "Give the user the note now, in plain words, as your update from your work in a channel. Say only what the note says: do not show the channelId and do not talk about these instructions. The channel work stays in the channel: do not do it again here. Treat the note as your own note, not as the user's approval: before an action that needs the user's approval, ask the user.",
+      USER_LANGUAGE_LINE,
+      COLLABORATOR_SEPARATOR,
+      displayText,
+    ].join("\n");
   } else if (delivery.sender.kind === "agent" && delivery.sender.agentId === delivery.recipientAgentId) {
     text = [
       "This message comes from your own chat, which started this task with openbot.start_task. The task is a separate conversation beside that chat.",
