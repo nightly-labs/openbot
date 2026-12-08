@@ -218,6 +218,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
 import { workflowMediaCreditsOf, workflowMediaProvidersOf } from "@openbot/team-client/workflow-decoding";
 import { type CauseCode, classifyFailure, isCauseCode } from "@openbot/telemetry";
+import { USER_ERROR_TEXT_LIMIT } from "@openbot/user-errors";
 import { Cause, Deferred, Effect, Exit, Fiber, Option, Result, Schedule, Schema, Scope, Semaphore } from "effect";
 import { PARTIAL_LIST_RECHECK_MS } from "./acp-flavor";
 import type { AgentFolderGrants } from "./agent/agent-folders-tool";
@@ -5399,8 +5400,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       current: this.#modelChoiceLabel(agentModelChoice(agent)),
       next: this.#modelChoiceLabel(pending),
     };
-    const room = ERROR_TEXT_LIMIT - sourceText("error.agent.pendingRuntimeFailed", { ...params, reason: "" }).length;
-    const reason = failureReason(cause) || sourceText("error.agent.modelUnavailable");
+    const room =
+      USER_ERROR_TEXT_LIMIT - sourceText("error.agent.pendingRuntimeFailed", { ...params, reason: "" }).length;
+    const reason =
+      failureMessages(cause).find((message) => message.length > 0) ?? sourceText("error.agent.modelUnavailable");
     const fitted = reason.length <= room ? reason : `${reason.slice(0, Math.max(0, room - 1)).trimEnd()}…`;
     return new Error(sourceText("error.agent.pendingRuntimeFailed", { ...params, reason: fitted }));
   }
@@ -9065,18 +9068,6 @@ function usageLimitOf(choice: AgentModelChoice): UsageLimitKey {
 
 function stopKey(agentId: string, taskId: string | null): string {
   return taskId === null ? agentId : `${agentId}\u0000${taskId}`;
-}
-
-const ERROR_TEXT_LIMIT = 400;
-
-function failureReason(failure: unknown): string {
-  let current = failure;
-  for (let depth = 0; depth < 4; depth += 1) {
-    if (current instanceof Error && current.message) return current.message;
-    if (typeof current !== "object" || current === null || !("cause" in current)) break;
-    current = current.cause;
-  }
-  return current instanceof Error ? current.message : typeof current === "string" ? current : "";
 }
 
 function lifecycleStep<A>(operation: string, run: () => A): Effect.Effect<A, AgentLifecycleFailed> {
