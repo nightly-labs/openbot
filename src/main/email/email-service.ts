@@ -605,7 +605,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       input.password,
       EMAIL_LIMITS.accounts,
     );
-    if (!entry) return { ok: false, error: "duplicate" } satisfies EmailAccountResult;
+    if (typeof entry === "string") return { ok: false, error: entry } satisfies EmailAccountResult;
     states.set(entry.account.id, null);
     yield* restartWatcher();
     yield* detectAliasesLater([entry.account.id]);
