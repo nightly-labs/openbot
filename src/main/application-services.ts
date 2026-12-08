@@ -426,7 +426,7 @@ import {
 import { MemoryReviewPreferenceStore } from "./memory-review-preference-store";
 import { MessagingCredentialStore } from "./messaging-credential-store";
 import { createModelReasoningSupport, MODEL_REASONING_RETRY_WAITS_MS } from "./model-reasoning-probe";
-import { ModelReleaseCatalog, ModelVisibility } from "./model-visibility";
+import { ModelReleaseCatalog, ModelVisibility, modelReadsImages } from "./model-visibility";
 import { createNearIntentsGateway } from "./near-intents-gateway";
 import { NearWalletService } from "./near-wallet-service";
 import { NEAR_PASSKEY_WALLET_ORIGIN, NearOwnerSigning, nearPasskeyPageOrigin } from "./near-wallet-signing";
@@ -2553,6 +2553,8 @@ export async function createApplicationServices({
     browserProfiles: () => agentBrowserProfiles,
     agentFolders: () => agentFolders,
     clientBrowser,
+    modelReadsImages: (provider, model) =>
+      modelReadsImages(modelReleaseCatalog, customProviders.list(), provider, model),
     crm: () => crmHandle,
     crmAgentVisibleToMembers: (agentId) => host.agentVisibleToMembers(agentId),
     personCanAdminister: (personId) => host.personCanAdminister(personId),

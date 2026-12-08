@@ -203,6 +203,7 @@ import {
   type BrowserToolCall,
   parseBrowserToolArguments,
   parseBrowserToolCall,
+  TEXT_ONLY_MODEL_IMAGE_NOTE,
 } from "./browser-tools";
 import { pageHoldsUnsentText, watchUserEdits } from "./browser-unsent-text";
 import { runCauseEffect } from "./effect-boundary";
@@ -2457,6 +2458,7 @@ export class BrowserHost {
     this: BrowserHost,
     tabId: string,
     target?: BrowserTarget,
+    shownToModel = true,
   ): Effect.fn.Return<string, BrowserOperationError> {
     return yield* this.#enqueue(tabId, (tab, keepQueueBlocked) =>
       Effect.gen({ self: this }, function* () {
@@ -2470,7 +2472,7 @@ export class BrowserHost {
           keepQueueBlocked,
         );
         const imageUrl = yield* browserSync(() => boundedCaptureDataUrl(image));
-        if (!target) markImageTaken(tab);
+        if (!target && shownToModel) markImageTaken(tab);
         return imageUrl;
       }),
     );
@@ -2816,14 +2818,15 @@ export class BrowserHost {
         };
         return textResult({ ...this.#toolTabs(params), control });
       }),
-    snapshot: ({ args }, params) =>
+    snapshot: ({ args }, params, hooks) =>
       Effect.gen({ self: this }, function* () {
         const tabId = args.tabId;
         yield* browserSync(() => this.#requireToolTab(params, tabId));
         const mode = args.image ?? "auto";
+        const textOnly = hooks.textOnlyModel === true;
         const capture = yield* this.#enqueue(tabId, (tab, keepQueueBlocked) =>
           Effect.gen({ self: this }, function* () {
-            if (mode === "always") {
+            if (mode === "always" && !textOnly) {
               yield* browserSync(() => this.#requireNoFilledCard(tab, "A snapshot image"));
               yield* browserSync(() => this.#requireNoKeptPassword(tab, "A snapshot image"));
             }
@@ -2838,6 +2841,17 @@ export class BrowserHost {
                 Effect.gen(function* () {
                   const recommended =
                     mode === "auto" && read.recommendImage && !tab.filledCard && !tab.secretShown && !tab.keptSecrets;
+                  if (textOnly) {
+                    if (mode === "always" || recommended) {
+                      read.snapshot.image = {
+                        included: false,
+                        reason: TEXT_ONLY_MODEL_IMAGE_NOTE,
+                        width: read.snapshot.viewport.width,
+                        height: read.snapshot.viewport.height,
+                      };
+                    }
+                    return;
+                  }
                   const imageCurrent = hasCurrentImage(tab);
                   if (mode !== "always" && (!recommended || imageCurrent)) {
                     if (imageCurrent) passImageOn(tab);
@@ -3005,13 +3019,15 @@ export class BrowserHost {
           yield* this.act(args.tabId, args.revision, args.action),
         );
       }),
-    screenshot: ({ args }, params) =>
+    screenshot: ({ args }, params, hooks) =>
       Effect.gen({ self: this }, function* () {
         yield* browserSync(() => this.#requireToolTab(params, args.tabId));
+        const textOnly = hooks.textOnlyModel === true;
+        if (textOnly && args.save !== true) return textResult({ image: TEXT_ONLY_MODEL_IMAGE_NOTE });
         const target: BrowserTarget | undefined = args.ref
           ? { kind: "ref", ref: args.ref, revision: Number(args.ref.split(":", 1)[0]) }
           : undefined;
-        const imageUrl = yield* this.screenshot(args.tabId, target);
+        const imageUrl = yield* this.screenshot(args.tabId, target, !textOnly);
         return { success: true, contentItems: [{ type: "inputImage", imageUrl }] };
       }),
     run_script: ({ args }, params, hooks) =>

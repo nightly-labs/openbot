@@ -21,6 +21,8 @@ import {
 import { repairBrowserStep, repairBrowserToolInput } from "./browser-tool-input";
 
 export const OPENBOT_BROWSER_NAMESPACE = "openbot_browser";
+export const TEXT_ONLY_MODEL_IMAGE_NOTE =
+  "This browser tool sends no images to the current model. Work from the page text that snapshot returns.";
 
 const identifier = z.string().min(1).max(INPUT_LIMITS.identifier);
 const requiredString = (max: number) =>

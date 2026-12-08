@@ -14,6 +14,8 @@ import type {
 } from "@openbot/contracts/ipc";
 import {
   AGENT_MODEL_INPUTS,
+  CUSTOM_PROVIDER_DEFAULT_INPUTS,
+  customProviderOfModel,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   isCustomProviderContextWindow,
   isCustomProviderMaxOutput,
@@ -569,6 +571,23 @@ export class ModelVisibility {
     return { byDefault, hidden: this.#hidden.get(provider) ?? new Set(), released };
   }
 }
+
+export const modelReadsImages = Effect.fn("modelReadsImages")(function* (
+  catalog: ModelReleaseCatalog,
+  endpoints: readonly CustomProviderSummary[],
+  provider: string,
+  modelId: string,
+) {
+  const endpoint = customProviderOfModel(modelId, endpoints);
+  if (endpoint) {
+    const harness = endpoint.harness ?? DEFAULT_CUSTOM_PROVIDER_HARNESS;
+    const model = endpoint.models.find((item) => savedCustomModelId(endpoint.id, harness, item.id) === modelId);
+    if (harness !== provider || !model) return undefined;
+    return (model.inputs ?? CUSTOM_PROVIDER_DEFAULT_INPUTS[harness]).includes("image");
+  }
+  if (provider !== "opencode") return undefined;
+  return (yield* catalog.lookup()).inputs(modelId)?.includes("image");
+});
 
 function withCatalogInputs<Model extends { provider: string; id: string; inputs?: AgentModelInput[] }>(
   model: Model,
