@@ -15,8 +15,34 @@ import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
 import { type NativeHealthWriteEntry, nativeHealth } from "./health-native";
 
 export type HealthOutcome =
-  | { status: "answered"; text: string; denied: boolean }
+  | { status: "answered"; text: string; denied: boolean; saved: boolean }
   | { status: "unavailable" | "needsPermission" | "failed" };
+
+type AnsweredHealth = Extract<HealthOutcome, { status: "answered" }>;
+
+const writtenAnswers = new Map<string, AnsweredHealth>();
+
+function writtenKey(serverId: string, messageId: string): string {
+  return `${serverId}\n${messageId}`;
+}
+
+export function writtenHealthAnswer(serverId: string, messageId: string | undefined): AnsweredHealth | undefined {
+  return messageId ? writtenAnswers.get(writtenKey(serverId, messageId)) : undefined;
+}
+
+export async function answerHealthRequest(
+  serverId: string,
+  messageId: string | undefined,
+  request: UiBlockHealthRequest,
+  mayAsk: boolean,
+): Promise<HealthOutcome> {
+  const written = writtenHealthAnswer(serverId, messageId);
+  if (written) return written;
+  const outcome = await runHealthRequest(request, mayAsk);
+  if (request.action === "write" && outcome.status === "answered" && messageId)
+    writtenAnswers.set(writtenKey(serverId, messageId), outcome);
+  return outcome;
+}
 
 export function healthRequestOf(block: ConversationUiBlock | undefined): UiBlockHealthRequest | null {
   return block?.health && block.spec.type === "form" ? block.health : null;
@@ -52,7 +78,7 @@ async function readHealth(request: HealthReadRequest): Promise<HealthOutcome> {
   });
   const answer = parseHealthReadAnswer(JSON.parse(raw));
   const text = answer ? fitted(answer) : null;
-  return text ? { status: "answered", text, denied: false } : { status: "failed" };
+  return text ? { status: "answered", text, denied: false, saved: true } : { status: "failed" };
 }
 
 function nativeEntry(entry: HealthWriteEntry): NativeHealthWriteEntry {
@@ -81,7 +107,12 @@ async function writeHealth(request: HealthWriteRequest): Promise<HealthOutcome> 
   const results = await nativeHealth.write(request.entries.map(nativeEntry));
   const answer = decodeHealthWriteAnswer(JSON.stringify({ v: 1, results }), request.entries.length);
   if (!answer) return { status: "failed" };
-  return { status: "answered", text: encodeHealthWriteAnswer(answer), denied: answer.results.includes("denied") };
+  return {
+    status: "answered",
+    text: encodeHealthWriteAnswer(answer),
+    denied: answer.results.includes("denied"),
+    saved: answer.results.includes("saved"),
+  };
 }
 
 export async function runHealthRequest(request: UiBlockHealthRequest, mayAsk: boolean): Promise<HealthOutcome> {

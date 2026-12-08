@@ -448,6 +448,15 @@ final class HealthWriter {
     store.authorizationStatus(for: type) == .sharingAuthorized
   }
 
+  private func workoutExtrasAuthorized(_ entry: HealthWriteOptions) -> Bool {
+    let activity = HealthCatalog.activities[entry.activity ?? "other"] ?? .other
+    if entry.energyKcal != nil, !authorized(HKQuantityType(.activeEnergyBurned)) { return false }
+    if entry.distanceMeters != nil, !authorized(HKQuantityType(HealthCatalog.workoutDistance(for: activity))) {
+      return false
+    }
+    return true
+  }
+
   private func workout(_ entry: HealthWriteOptions, start: Date, end: Date) async throws {
     let activity = HealthCatalog.activities[entry.activity ?? "other"] ?? .other
     let configuration = HKWorkoutConfiguration()
@@ -460,13 +469,13 @@ final class HealthWriter {
     }
     var samples: [HKSample] = []
     let energyType = HKQuantityType(.activeEnergyBurned)
-    if let kcal = entry.energyKcal, authorized(energyType) {
+    if let kcal = entry.energyKcal {
       samples.append(
         HKQuantitySample(
           type: energyType, quantity: HKQuantity(unit: .kilocalorie(), doubleValue: kcal), start: start, end: end))
     }
     let distanceType = HKQuantityType(HealthCatalog.workoutDistance(for: activity))
-    if let meters = entry.distanceMeters, authorized(distanceType) {
+    if let meters = entry.distanceMeters {
       samples.append(
         HKQuantitySample(
           type: distanceType, quantity: HKQuantity(unit: .meter(), doubleValue: meters), start: start, end: end))
@@ -526,6 +535,7 @@ final class HealthWriter {
       ? HKWorkoutType.workoutType() : HealthCatalog.shareTypes([entry.type]).first
     guard let required else { return "failed" }
     guard authorized(required) else { return "denied" }
+    if entry.type == "workouts", !workoutExtrasAuthorized(entry) { return "denied" }
     do {
       if entry.type == "workouts" {
         try await workout(entry, start: start, end: end)

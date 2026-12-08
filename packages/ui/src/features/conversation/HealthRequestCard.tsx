@@ -3,6 +3,7 @@ import type { UiBlockStatus } from "@openbot/contracts/ui-blocks";
 import type { AppTextKey } from "@openbot/i18n";
 import { Button, HeartPulse } from "@openbot/ui";
 import { UiBlockCard } from "@openbot/ui/features/conversation/ui-blocks/UiBlockCard";
+import { Show } from "solid-js";
 import { useText } from "../../text";
 
 const TYPE_LABEL = {
@@ -70,7 +71,9 @@ export function HealthRequestCard(props: HealthRequestCardProps) {
         ) : undefined
       }
     >
-      <p class="ui-block-hint">{t(reads() ? "uiBlock.health.onPhoneRead" : "uiBlock.health.onPhoneWrite")}</p>
+      <Show when={props.status === "pending"}>
+        <p class="ui-block-hint">{t(reads() ? "uiBlock.health.onPhoneRead" : "uiBlock.health.onPhoneWrite")}</p>
+      </Show>
     </UiBlockCard>
   );
 }

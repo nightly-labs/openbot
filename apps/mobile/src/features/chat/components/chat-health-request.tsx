@@ -20,7 +20,7 @@ import { useChatCardSurface } from "@/features/chat/components/chat-bubble-fill"
 import type { QuestionPromptController } from "@/features/chat/components/use-question-prompt";
 import { appleHealthIcon } from "@/features/chat/model/apple-health-icon";
 import { setHealthAlwaysAllowed, useHealthAlwaysAllowed } from "@/features/chat/model/health-always-allowed";
-import { healthAvailable, runHealthRequest } from "@/features/chat/model/health-request";
+import { answerHealthRequest, healthAvailable, writtenHealthAnswer } from "@/features/chat/model/health-request";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, useText } from "@/shared/lib/text";
 import { useAppActive } from "@/shared/lib/use-app-active";
@@ -190,9 +190,16 @@ export function ChatHealthRequest({
     prompt.resolution ?? controller?.resolution ?? (controller || onActivate ? null : { status: "expired" as const });
   const open = !resolution && Boolean(controller?.question);
   const busy = working || Boolean(controller?.disabled);
+  const savedAny = writtenHealthAnswer(serverId, controller?.messageId)?.saved ?? Boolean(uiBlock.state.outcome);
   const detail = resolution
     ? resolution.status === "answered"
-      ? t(reads ? "mobile.chat.healthRequest.shared" : "mobile.chat.healthRequest.saved")
+      ? t(
+          reads
+            ? "mobile.chat.healthRequest.shared"
+            : savedAny
+              ? "mobile.chat.healthRequest.saved"
+              : "mobile.chat.healthRequest.notSaved",
+        )
       : resolution.status === "cancelled"
         ? t(reads ? "mobile.chat.healthRequest.declined" : "mobile.chat.healthRequest.notSaved")
         : t("mobile.chat.question.formExpired")
@@ -209,7 +216,7 @@ export function ChatHealthRequest({
     if (mode !== "automatic") void haptics.selection();
     setFailed(false);
     setWorking(true);
-    const outcome = await runHealthRequest(request, mode !== "automatic");
+    const outcome = await answerHealthRequest(serverId, messageId, request, mode !== "automatic");
     setWorking(false);
     const current = controllerRef.current;
     if (!current || current.messageId !== messageId || current.disabled) return;
