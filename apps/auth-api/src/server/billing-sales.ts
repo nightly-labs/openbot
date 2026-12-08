@@ -168,7 +168,7 @@ interface FactRow {
 }
 
 interface FactAttributes {
-  product?: BillingProduct;
+  product?: BillingProduct | "credits";
   plan?: BillingPlanId;
   users?: number;
   entryPoint?: HostedServerEntryPoint;
@@ -408,19 +408,23 @@ export class BillingSales {
     const amount = withoutTax(invoice.amount_paid, invoice.total, invoice.total_excluding_tax);
     if (amount === 0) return;
     const userId = safeId(recordValue(invoice.metadata)?.[CREDIT_METADATA.userId]);
-    const buyer = userId
-      ? yield* d1(this.#database, () =>
-          this.#database.prepare("SELECT id FROM users WHERE id = ?").bind(userId).first<{ id: string }>(),
+    yield* d1(this.#database, () =>
+      this.#database
+        .prepare(
+          `INSERT OR IGNORE INTO billing_sales_facts(
+        source_key, fact_type, source_id, invoice_id, user_id, event_timestamp, attributes_json, created_at
+      ) VALUES (?, 'payment_succeeded', ?, ?, (SELECT id FROM users WHERE id = ?), ?, ?, ?)`,
         )
-      : null;
-    const usd = yield* this.#usd(amount, currency, timestamp);
-    const profileId = buyer?.id ?? null;
-    yield* this.#enqueue(
-      `revenue:invoice:${invoiceId}:paid`,
-      profileId,
-      "revenue",
-      { ...revenueAmounts(amount, currency, usd), product: "credits", ...(yield* this.#firstTouch(profileId)) },
-      timestamp,
+        .bind(
+          `invoice:${invoiceId}:paid`,
+          event.id,
+          invoiceId,
+          userId,
+          timestamp,
+          JSON.stringify({ product: "credits", currency, amount } satisfies FactAttributes),
+          this.#now(),
+        )
+        .run(),
     );
   }).bind(this);
 
@@ -495,15 +499,6 @@ export class BillingSales {
     );
     let failed = 0;
     for (const row of rows.results) {
-      if (!validProfileId(row.user_id)) {
-        yield* d1(this.#database, () =>
-          this.#database
-            .prepare("UPDATE billing_sales_facts SET delivery_enqueued_at = ? WHERE source_key = ?")
-            .bind(this.#now(), row.source_key)
-            .run(),
-        );
-        continue;
-      }
       const succeeded = yield* this.#emitFact(row).pipe(
         Effect.map(() => true),
         Effect.catch(() => Effect.succeed(false)),
@@ -891,24 +886,34 @@ export class BillingSales {
     row: FactRow,
   ): Effect.fn.Return<void, BillingSalesError> {
     const attributes = parseAttributes(row.attributes_json);
-    if (!attributes) return yield* new BillingSalesError({ code: "invalid_input" });
     const profileId = validProfileId(row.user_id) ? row.user_id : null;
     const eventTimestamp = row.event_timestamp;
+    if (attributes?.product === "credits") {
+      if (!attributes.amount || !attributes.currency) return yield* new BillingSalesError({ code: "invalid_input" });
+      const usd = yield* this.#usd(attributes.amount, attributes.currency, eventTimestamp);
+      yield* this.#enqueue(
+        `revenue:${row.source_key}`,
+        profileId,
+        "revenue",
+        {
+          ...revenueAmounts(attributes.amount, attributes.currency, usd),
+          product: "credits",
+          ...(yield* this.#firstTouch(profileId)),
+        },
+        eventTimestamp,
+      );
+      yield* this.#markEnqueued(row.source_key);
+      return;
+    }
     if (
+      !profileId ||
       row.fact_type === "checkout_completed" ||
       (row.fact_type === "refund_failed" && !(yield* this.#refundCounted(row)))
     ) {
-      yield* d1(this.#database, () =>
-        this.#database
-          .prepare(
-            `UPDATE billing_sales_facts SET delivery_enqueued_at = ?
-                WHERE source_key = ? AND delivery_enqueued_at IS NULL`,
-          )
-          .bind(this.#now(), row.source_key)
-          .run(),
-      );
+      yield* this.#markEnqueued(row.source_key);
       return;
     }
+    if (!attributes) return yield* new BillingSalesError({ code: "invalid_input" });
     const product: BillingProduct = attributes.product ?? "server";
     const productProperties = {
       product,
@@ -1017,15 +1022,7 @@ export class BillingSales {
         eventTimestamp,
       );
     }
-    const marked = yield* d1(this.#database, () =>
-      this.#database
-        .prepare(
-          `UPDATE billing_sales_facts SET delivery_enqueued_at = ?
-              WHERE source_key = ? AND delivery_enqueued_at IS NULL`,
-        )
-        .bind(this.#now(), row.source_key)
-        .run(),
-    );
+    const marked = yield* this.#markEnqueued(row.source_key);
     const event = SALE_EVENT_TEXT[row.fact_type];
     if (!this.#saleAlert || !event || marked.meta.changes !== 1) return;
     if (attributes.suppressBillingAction) return;
@@ -1040,6 +1037,18 @@ export class BillingSales {
         ).pipe(Effect.catch(() => Effect.succeed(null)))
       : null;
     yield* this.#saleAlert(saleAlertText(row.fact_type, event, attributes, account?.email ?? null));
+  }).bind(this);
+
+  readonly #markEnqueued = Effect.fn("BillingSales.markEnqueued")(function* (this: BillingSales, sourceKey: string) {
+    return yield* d1(this.#database, () =>
+      this.#database
+        .prepare(
+          `UPDATE billing_sales_facts SET delivery_enqueued_at = ?
+              WHERE source_key = ? AND delivery_enqueued_at IS NULL`,
+        )
+        .bind(this.#now(), sourceKey)
+        .run(),
+    );
   }).bind(this);
 
   readonly #firstTouch = Effect.fn("BillingSales.firstTouch")(function* (this: BillingSales, profileId: string | null) {
@@ -1435,7 +1444,8 @@ function parseAttributes(value: string): FactAttributes | null {
     const record = recordValue(JSON.parse(value));
     if (!record) return null;
     const output: FactAttributes = {};
-    if (record.product === "server" || record.product === "license") output.product = record.product;
+    if (record.product === "server" || record.product === "license" || record.product === "credits")
+      output.product = record.product;
     if (isOneOf(BILLING_PLAN_IDS, record.plan)) output.plan = record.plan;
     if (isAnalyticsLicenseUsers(record.users)) output.users = record.users;
     if (isOneOf(HOSTED_SERVER_ENTRY_POINTS, record.entryPoint)) output.entryPoint = record.entryPoint;
