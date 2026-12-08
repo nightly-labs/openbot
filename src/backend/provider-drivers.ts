@@ -52,6 +52,7 @@ import { readMuseAccount } from "./agent/muse-login";
 import { claudeModelName, modelsAfterOpenCodeDiscoveryFailure, serviceTierFields } from "./agent/provider-models";
 import type { TurnContext } from "./agent/turn-context";
 import type { AgentClient } from "./agent-client";
+import { antigravityStartMethod, namesAgentPlatform } from "./antigravity-agent-platform";
 import { ANTIGRAVITY_TOKEN_FILE, importAntigravityToken, readAntigravityEmail } from "./antigravity-token-import";
 import { readAntigravityUsage } from "./antigravity-usage";
 import { CodexAppServerClient } from "./app-server-client";
@@ -311,12 +312,23 @@ function antigravityUsesSavedKey(context: ProviderClientContext): boolean {
   return Boolean(context.apiKey("antigravity")) && !context.accountEnvironment;
 }
 
+function antigravityUsesAgentPlatform(context: ProviderClientContext): boolean {
+  return (
+    !context.accountEnvironment?.GEMINI_API_KEY &&
+    namesAgentPlatform(context.providerEnvironment?.("antigravity") ?? {})
+  );
+}
+
+function antigravityHasNoPlan(context: ProviderClientContext): boolean {
+  return antigravityUsesSavedKey(context) || antigravityUsesAgentPlatform(context);
+}
+
 function readAntigravityPlanUsage(
   cli: AgentCliInfo,
   context: ProviderClientContext,
   model: string | null,
 ): Effect.Effect<AccountRateLimitsReadResult, ProviderClientOperationError> {
-  if (antigravityUsesSavedKey(context)) return Effect.succeed({ rateLimits: null, rateLimitsByLimitId: null });
+  if (antigravityHasNoPlan(context)) return Effect.succeed({ rateLimits: null, rateLimitsByLimitId: null });
   return readAntigravityUsage({
     executable: cli.executable,
     version: cli.version,
@@ -330,8 +342,9 @@ function antigravityKeyOptions(context: ProviderClientContext, agentEnvironment:
   const account = context.accountEnvironment;
   const variables = () => context.providerEnvironment?.("antigravity") ?? {};
   const accountKey = account?.GEMINI_API_KEY || null;
+  const agentPlatform = () => antigravityUsesAgentPlatform(context);
   const savedKey = () =>
-    account || "AGY_LLM_GATEWAY_URL" in variables() || "GEMINI_API_KEY" in variables()
+    account || agentPlatform() || "AGY_LLM_GATEWAY_URL" in variables() || "GEMINI_API_KEY" in variables()
       ? null
       : context.apiKey("antigravity");
   const key = () => accountKey ?? savedKey();
@@ -351,10 +364,10 @@ function antigravityKeyOptions(context: ProviderClientContext, agentEnvironment:
       const used = key();
       return used ? [used] : [];
     },
-    authenticate: (connection: ClientSideConnection, initialization: InitializeResponse) =>
-      key() && initialization.authMethods?.some((method) => method.id === GEMINI_API_KEY_METHOD)
-        ? providerCall(() => connection.authenticate({ methodId: GEMINI_API_KEY_METHOD })).pipe(Effect.asVoid)
-        : Effect.void,
+    authenticate: (connection: ClientSideConnection, initialization: InitializeResponse) => {
+      const methodId = antigravityStartMethod(initialization, { key: Boolean(key()), agentPlatform: agentPlatform() });
+      return methodId ? providerCall(() => connection.authenticate({ methodId })).pipe(Effect.asVoid) : Effect.void;
+    },
     savedKeyRefusedMessage: () =>
       accountKey
         ? sourceText("error.provider.accountKeySignedOut", {
@@ -403,8 +416,6 @@ function antigravityAccountStatePaths(context: ProviderClientContext) {
     for (const folder of state.writable) mkdirSync(folder, { recursive: true, mode: 0o700 });
   return state;
 }
-
-const GEMINI_API_KEY_METHOD = "gemini-api-key";
 
 export function antigravityTemp(context: Pick<ProviderClientContext, "providerTempDirectory" | "availableDiskBytes">) {
   return context.providerTempDirectory
@@ -1177,7 +1188,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         mcpEndpoint: context.mcpEndpoint,
         history: context.history?.("antigravity"),
         readAccount: () =>
-          antigravityUsesSavedKey(context)
+          antigravityHasNoPlan(context)
             ? Effect.succeed({ email: null })
             : readAntigravityEmail(antigravityTokenFile(context)).pipe(Effect.map((email) => ({ email }))),
         readRateLimits: (_connection, model) => readAntigravityPlanUsage(cli, context, model),

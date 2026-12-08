@@ -10,6 +10,7 @@ export interface AcpParams {
   configId?: string;
   value?: string;
   modelId?: string;
+  methodId?: string;
   text?: string;
   interjectionId?: string;
   content?: { type: string; text?: string; mimeType?: string }[];
