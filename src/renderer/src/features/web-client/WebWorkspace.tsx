@@ -2664,8 +2664,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   );
   const selectedChannelWork = createMemo(() => {
     const agentId = workspace.state.selectedId;
-    const turn = agentId ? workspace.state.channelTurns[agentId] : undefined;
-    const channel = turn && channels.state.channels.find((candidate) => candidate.id === turn.channelId);
+    const turns = agentId ? (workspace.state.channelTurns[agentId] ?? []) : [];
+    const channel = channels.state.channels.find((candidate) => turns.some((turn) => turn.channelId === candidate.id));
     return channel ? { channelId: channel.id, channelName: channel.title.trim() || channel.name } : null;
   });
   const sidebarActivity = createMemo(() => {

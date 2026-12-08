@@ -1,4 +1,5 @@
 import { CHAT_VISUAL_ITEM_TYPE_PREFIX } from "@openbot/contracts/chat-visual";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_RUNTIME_PERMISSION_PATHS_LIMIT,
   AGENT_RUNTIME_QUESTION_DESCRIPTION_LIMIT,
@@ -76,16 +77,16 @@ export function compactRuntimeApproval(approval: AgentApproval): AgentRuntimeSna
   };
 }
 
-function runningChannelTurn(
+function runningChannelTurns(
   conversation: Pick<ConversationRuntime, "workingChannelSnapshots" | "channelForThread">,
   agentId: string,
-): AgentRuntimeChannelTurn | null {
-  for (const snapshot of conversation.workingChannelSnapshots(agentId)) {
+): AgentRuntimeChannelTurn[] {
+  return conversation.workingChannelSnapshots(agentId).flatMap((snapshot) => {
     const channelId = conversation.channelForThread(snapshot.threadId);
-    if (channelId && snapshot.threadId && snapshot.activeTurnId)
-      return { agentId, channelId, threadId: snapshot.threadId, turnId: snapshot.activeTurnId };
-  }
-  return null;
+    return channelId && snapshot.threadId && snapshot.activeTurnId
+      ? [{ agentId, channelId, threadId: snapshot.threadId, turnId: snapshot.activeTurnId }]
+      : [];
+  });
 }
 
 function fitRuntimeSnapshot(snapshot: AgentRuntimeSnapshot): AgentRuntimeSnapshot {
@@ -225,8 +226,7 @@ function buildRuntimeSnapshotNow({
       const step = conversationPlanStep(live?.messages.find((message) => message.id === planId)?.plan);
       if (step) planSteps.push({ agentId: agent.id, turnId: activeTurnId, ...step });
     }
-    const channelTurn = runningChannelTurn(conversation, agent.id);
-    if (channelTurn) channelTurns.push(channelTurn);
+    channelTurns.push(...runningChannelTurns(conversation, agent.id));
     const latest = liveLatest ?? persisted.latestMessage;
     if (latest) {
       latestMessages.push({
@@ -253,7 +253,7 @@ function buildRuntimeSnapshotNow({
     subagentTurns: turn.subagentTurns(agentIds),
     backgroundWork: turn.backgroundWork(agentIds),
     planSteps,
-    channelTurns,
+    channelTurns: channelTurns.slice(0, INPUT_LIMITS.hostAgents),
     ...(contextStates ? { contextStates } : {}),
     ...(threadContextStates ? { threadContextStates } : {}),
   });
