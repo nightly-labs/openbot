@@ -704,7 +704,7 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "无法加载你的邀请链接。",
   "mobile.settings.invite.unavailable": "此账户服务器不提供邀请链接。",
   "mobile.settings.voice.cues.title": "开始和结束提示音",
-  "mobile.settings.voice.cues.footer": "语音对话开始和结束时播放简短的提示音。",
+  "mobile.settings.voice.cues.footer": "语音对话开始和结束时，以及每次轮到你说话时，播放简短的提示音。",
   "mobile.settings.voice.profile.title": "仅我的声音",
   "mobile.settings.voice.profile.on": "开",
   "mobile.settings.voice.profile.off": "关",

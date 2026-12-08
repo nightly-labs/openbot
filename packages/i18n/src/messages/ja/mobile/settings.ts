@@ -746,7 +746,7 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "招待リンクを読み込めませんでした。",
   "mobile.settings.invite.unavailable": "このアカウントサーバーでは招待リンクを使用できません。",
   "mobile.settings.voice.cues.title": "開始音と終了音",
-  "mobile.settings.voice.cues.footer": "音声会話の開始時と終了時に短い音を鳴らします。",
+  "mobile.settings.voice.cues.footer": "音声会話の開始時と終了時、そしてあなたが話す番になるたびに短い音を鳴らします。",
   "mobile.settings.voice.profile.title": "自分の声だけ",
   "mobile.settings.voice.profile.on": "オン",
   "mobile.settings.voice.profile.off": "オフ",
