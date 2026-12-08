@@ -271,7 +271,7 @@ export interface AgentExportFile extends AgentExportParts {
   readAll: () => Promise<string>;
 }
 
-export interface TransferZipFile extends TransferFileParts {
+interface TransferZipFile extends TransferFileParts {
   readAll: () => Promise<string>;
 }
 
