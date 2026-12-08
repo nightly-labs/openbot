@@ -6,13 +6,12 @@ import {
   type SpeechModelStatus,
   VOICE_AUDIO_LIMITS,
   VOICE_MODELS,
-  VOICE_STREAM_LIMITS,
   type VoiceModelId,
   type VoiceModelStatus,
 } from "@openbot/contracts/ipc";
 import type { VoicePhase, VoiceTalkMode } from "@openbot/ui/features/conversation/VoicePill";
 import { currentText } from "@openbot/ui/text";
-import { encodePcm16, recordingToSamples, recordingToWav } from "@openbot/ui/voice-recording";
+import { recordingToWav } from "@openbot/ui/voice-recording";
 import { createEffect, createStore, onCleanup } from "solid-js";
 import { desktopAnalytics } from "../../../analytics";
 import { holdSpeech, releaseSpeech, SPEECH_LEVEL_COUNT, speechReading } from "../../speech/speech-playback";
@@ -131,7 +130,6 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   let talking = false;
   let talkingAt = 0;
   let releaseWhenListening = false;
-  let streamed = false;
   let cloud = false;
   let turnEndSilenceMs: number = DEFAULT_SPEECH_SETTINGS.turnPauseMs;
   let step: VoiceConversationStep = "starting";
@@ -352,7 +350,6 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       const selected = VOICE_MODELS.find((candidate) => candidate.id === settings.modelId);
       ownServer = server?.routes.dictation === true;
       cloud = !ownServer && selected?.kind === "cloud";
-      streamed = selected?.kind === "cloud" && selected.provider === "elevenlabs" && !ownServer;
       ready = true;
       analytics.track("voice_conversation_action", {
         action: "start",
@@ -762,26 +759,8 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   }
 
   async function transcribe(recording: Blob): Promise<string> {
-    const result = streamed
-      ? await transcribeStreamed(recording)
-      : await deps.voice.transcribe({ audio: await recordingToWav(recording) });
+    const result = await deps.voice.transcribe({ audio: await recordingToWav(recording) });
     return result.text.trim();
-  }
-
-  async function transcribeStreamed(recording: Blob): Promise<{ text: string }> {
-    const pcm = encodePcm16(await recordingToSamples(recording));
-    const { streamId } = await deps.voice.startStream();
-    try {
-      for (let offset = 0; offset < pcm.byteLength; offset += VOICE_STREAM_LIMITS.maximumChunkBytes)
-        await deps.voice.appendStream({
-          streamId,
-          pcm: pcm.slice(offset, offset + VOICE_STREAM_LIMITS.maximumChunkBytes),
-        });
-    } catch (error) {
-      void deps.voice.cancelStream({ streamId }).catch(() => {});
-      throw error;
-    }
-    return deps.voice.finishStream({ streamId });
   }
 
   function stopCapture(current: Turn): void {

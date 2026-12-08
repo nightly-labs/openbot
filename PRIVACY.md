@@ -1559,9 +1559,10 @@ Network traffic can also occur when:
   stays on the computer, and the chosen model and language are saved in `voice-preference.json` in
   the same folder;
 - the user selects ElevenLabs Scribe v2 Realtime in **Settings → Voice** and dictates or talks in
-  a voice conversation. While the microphone records, or when a voice conversation turn ends, OpenBot streams the
-  audio and the chosen language to `api.elevenlabs.io` with the user's own API key, and receives the
-  text. Nothing else is sent: no conversation, file or agent instruction. ElevenLabs handles the
+  a voice conversation. While the microphone records, OpenBot streams the audio and the chosen
+  language to `api.elevenlabs.io` with the user's own API key. When a voice conversation turn ends,
+  OpenBot sends the recorded audio of the turn and the chosen language to `api.elevenlabs.io` in one
+  request with the same key. In both cases it receives the text. Nothing else is sent: no conversation, file or agent instruction. ElevenLabs handles the
   audio and the text under its own policy and the user's ElevenLabs plan. The local models send
   nothing;
 - the user selects Groq Whisper large-v3 turbo or Groq Whisper large-v3 in **Settings → Voice** and
