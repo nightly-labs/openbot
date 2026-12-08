@@ -796,7 +796,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       logger,
       hooks: {
         emitError: (code, error) => this.#emitError(code, error),
-        refreshAllAgentRuntimes: (timing) => this.#threads.refreshAllAgentRuntimes(timing),
+        refreshAllAgentRuntimes: (timing) =>
+          this.#threads.refreshAllAgentRuntimes(timing).pipe(Effect.ensuring(this.#restartForRetiredMcpServers())),
       },
     });
     this.#mediaCatalog = new WorkflowMediaCatalogCache({
@@ -3100,7 +3101,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   refreshAllAgentRuntimes(timing: RuntimeRefreshTiming): Effect.Effect<void, AgentLifecycleFailed> {
-    return this.#threads.refreshAllAgentRuntimes(timing);
+    return this.#threads.refreshAllAgentRuntimes(timing).pipe(Effect.ensuring(this.#restartForRetiredMcpServers()));
+  }
+
+  #restartForRetiredMcpServers(): Effect.Effect<void> {
+    return this.#providers
+      .restartForRetiredMcpServers()
+      .pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() =>
+            logger.warn("A provider that keeps removed MCP servers did not restart.", toLogValue(failure.cause)),
+          ),
+        ),
+      );
   }
 
   testMcpServer(
@@ -7212,7 +7225,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #providerRestartHold(agentId: string): QueueHold | null {
     const agent = this.#store.get(agentId);
     const provider = agent ? providerForAgent(agent) : null;
-    return provider && (this.#providers.isReplacingCli(provider) || this.#drain.awaitsEndpointReload(agentId))
+    return provider &&
+      (this.#providers.isReplacingCli(provider) ||
+        this.#drain.retiredAgentProcessInUse(agentId) ||
+        this.#drain.awaitsEndpointReload(agentId))
       ? { reason: "provider-restart", provider }
       : null;
   }
