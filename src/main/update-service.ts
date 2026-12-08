@@ -79,6 +79,8 @@ function startingOutsideOwnMount(Updater: typeof AppImageUpdater): typeof AppIma
   };
 }
 
+let appImageUpdater: AppImageUpdater | null = null;
+
 export async function loadElectronUpdater(): Promise<UpdateAdapter | null> {
   try {
     const updaterModule = await import("electron-updater");
@@ -90,8 +92,11 @@ export async function loadElectronUpdater(): Promise<UpdateAdapter | null> {
     }
     const AppImageUpdaterClass = updaterModule.AppImageUpdater ?? updaterModule.default?.AppImageUpdater;
     if (AppImageUpdaterClass && adapter?.constructor === AppImageUpdaterClass) {
-      const Updater = startingOutsideOwnMount(AppImageUpdaterClass);
-      return new Updater();
+      if (!appImageUpdater) {
+        const Updater = startingOutsideOwnMount(AppImageUpdaterClass);
+        appImageUpdater = new Updater();
+      }
+      return appImageUpdater;
     }
     if (adapter) return adapter;
     logger.warn("OpenBot updates are disabled: electron-updater did not export autoUpdater");
