@@ -8,7 +8,8 @@ import {
   type AgentSummary,
   agentAutomationAllowed,
   agentComputerUseEnabled,
-  agentMemoryEnabled,
+  agentMemoryChoice,
+  agentOpenBotMemoryActive,
   agentProviderDescriptor,
   agentQuickAcknowledgementEnabled,
   COMPUTER_USE_MCP_SERVER_ID,
@@ -1145,7 +1146,7 @@ export class ThreadLifecycle {
           ...(instructionsFile.found?.text ? [["instructions", instructionsFile.found.text]] : []),
           ...(catalogCommands.length > 0 ? [["catalog-commands", ...catalogCommands]] : []),
           "codex-computer-use-off",
-          ...(agentMemoryEnabled(agent) ? [] : ["memory-off"]),
+          ...(agentOpenBotMemoryActive(agent) ? [] : [`memory-${agentMemoryChoice(agent)}`]),
         ]),
       )
       .digest("hex");
@@ -1367,7 +1368,7 @@ export class ThreadLifecycle {
     sharedRoot = this.#store.sharedRoot,
     folders?: readonly string[],
   ): DynamicRecord {
-    const memoryEnabled = agentMemoryEnabled(agent);
+    const memoryEnabled = agentOpenBotMemoryActive(agent);
     const memories = memoryEnabled ? this.#memories.essentialFor(agent.id) : [];
     const mcpToolsByToolCall = mcpToolCallFallback(client, agent.model);
     const options = {

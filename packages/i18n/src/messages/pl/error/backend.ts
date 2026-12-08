@@ -572,4 +572,6 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Wersja robocza zmieniła się po tym, jak OpenBot ją pokazał, więc nie została wysłana. Poproś agenta, aby pokazał ją ponownie.",
   "error.backend.gmailSendFailed": "Gmail nie wysłał wersji roboczej: {reason}",
+  "error.backend.memorySourceSignedOut":
+    "{name} nie jest zalogowany dla tego agenta. Poproś użytkownika, aby zalogował się ponownie w twoich ustawieniach.",
 } as const satisfies PartialTranslation<typeof source>;

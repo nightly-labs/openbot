@@ -67,9 +67,11 @@ import type {
   VideoGenerationInfo,
 } from "@openbot/contracts/ipc";
 import {
+  type AgentMemorySource,
   type AgentPermissionLevel,
   agentAccessRank,
   agentComputerUseEnabled,
+  agentExternalMemory,
   agentMemoryEnabled,
   agentNewChatAllowed,
   agentPermissionLevel,
@@ -215,6 +217,7 @@ import {
   visualReplyMessageId,
 } from "./delivery-content";
 import type { DrainScheduler } from "./drain-scheduler";
+import { handleExternalMemoryTool } from "./external-memory";
 import type { FeedbackWithdrawal } from "./feedback-withdrawal";
 import { HistoryTools, historyCursorThread, isHistoryBrowse, MAIN_CHAT_TASK_ID } from "./history-tools";
 import type { HostedSiteCoordinator } from "./hosted-site-coordinator";
@@ -2053,6 +2056,11 @@ export class OpenBotToolRouter {
     return agent === undefined || agentMemoryEnabled(agent);
   }
 
+  #externalMemory(agentId: string): AgentMemorySource | null {
+    const agent = this.#hooks.listAgents().find((candidate) => candidate.id === agentId);
+    return agent ? agentExternalMemory(agent) : null;
+  }
+
   #permissionLevel(agent: AgentSummary): AgentPermissionLevel {
     return agentPermissionLevel({
       access: workspaceAccessEnforced(agent) ? "workspace" : "full",
@@ -2743,6 +2751,16 @@ export class OpenBotToolRouter {
       return openBotToolFailure(
         "OpenBot memory is off for you, so this tool does not work. Use a connected memory app instead, or tell the user that they can turn on OpenBot memory in your settings.",
       );
+    const externalMemory = AGENT_MEMORY_TOOLS.has(params.tool) ? this.#externalMemory(senderAgentId) : null;
+    if (externalMemory)
+      return yield* handleExternalMemoryTool({
+        params,
+        agentId: senderAgentId,
+        source: externalMemory,
+        servers: this.#mcpServers,
+        redact: this.#hooks.redactMcpForAgent,
+        signal: request.signal,
+      });
     const memoryResult = this.#memories.handleTool(
       params,
       senderAgentId,

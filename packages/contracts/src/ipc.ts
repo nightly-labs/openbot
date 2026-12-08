@@ -17,6 +17,7 @@ export * from "./ipc-agent-identity";
 export * from "./ipc-agent-import";
 export * from "./ipc-agent-instructions";
 export * from "./ipc-agent-memories";
+export * from "./ipc-agent-memory-source";
 export * from "./ipc-agent-notification-levels";
 export * from "./ipc-agent-profile";
 export * from "./ipc-agent-runtime";
