@@ -3091,7 +3091,6 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           });
         }
         if (
-          isError &&
           call.name === "Bash" &&
           runtime.config.workspaceOnly &&
           !turn.sandboxConnectionWarned &&
