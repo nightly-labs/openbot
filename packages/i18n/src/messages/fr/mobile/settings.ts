@@ -78,6 +78,10 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "Impossible de déconnecter l’appareil.",
   "mobile.settings.dictation.footer":
     "La langue que vous parlez à la reconnaissance du téléphone, dans une conversation vocale et en dictée. « Automatique » utilise la langue du clavier avec lequel vous écrivez, sinon la première langue des réglages de votre téléphone qu’elle prend en charge.",
+  "mobile.settings.dictation.modelFooter":
+    "Ce modèle vocal détecte lui-même la langue parlée. S’il écrit dans la mauvaise langue, choisissez votre langue ici. La dictée et les conversations vocales utilisent alors la reconnaissance du téléphone.",
+  "mobile.settings.dictation.modelFooterAndroid":
+    "Ce modèle vocal détecte lui-même la langue parlée. S’il écrit dans la mauvaise langue, choisissez votre langue ici. La dictée et les conversations vocales utilisent alors la reconnaissance du téléphone. Si votre téléphone n’a pas de données vocales hors ligne pour cette langue, il envoie votre voix au service vocal du téléphone.",
   "mobile.settings.dictation.automatic": "Automatique",
   "mobile.settings.appearance.title": "Apparence",
   "mobile.settings.appearance.footer": "« Système » suit l’apparence de votre appareil.",

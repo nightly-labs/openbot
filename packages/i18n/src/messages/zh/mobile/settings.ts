@@ -75,6 +75,10 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "无法断开该设备。",
   "mobile.settings.dictation.footer":
     "在语音对话和听写中，你对手机语音识别说的语言。“自动”会使用你打字所用键盘的语言，其次是手机设置中第一个受支持的语言。",
+  "mobile.settings.dictation.modelFooter":
+    "这个语音模型会自己识别所说的语言。如果它写成了错误的语言，请在这里选择你的语言。之后听写和语音对话会使用手机语音识别。",
+  "mobile.settings.dictation.modelFooterAndroid":
+    "这个语音模型会自己识别所说的语言。如果它写成了错误的语言，请在这里选择你的语言。之后听写和语音对话会使用手机语音识别。如果手机没有该语言的离线语音数据，它会把你的语音发送到手机的语音服务。",
   "mobile.settings.dictation.automatic": "自动",
   "mobile.settings.appearance.title": "外观",
   "mobile.settings.appearance.footer": "“系统”会跟随设备外观。",

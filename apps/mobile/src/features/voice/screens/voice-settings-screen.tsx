@@ -23,7 +23,7 @@ import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
-import { DictationLanguageSection } from "../components/dictation-language-section";
+import { DictationLanguageSection, findsLanguageItself } from "../components/dictation-language-section";
 import { GptLiveServerRows } from "../components/gpt-live-servers";
 import { PauseSlider } from "../components/pause-slider";
 import { useVoicePreview } from "../components/use-voice-preview";
@@ -347,7 +347,9 @@ export function VoiceSettingsScreen() {
           <Typography.Paragraph>{t("mobile.settings.voice.engine.title")}</Typography.Paragraph>
         </SettingsRow>
       </SettingsSection>
-      {canRecognize ? null : <DictationLanguageSection />}
+      {!canRecognize || recognition === "system" || findsLanguageItself(recognition) ? (
+        <DictationLanguageSection />
+      ) : null}
       <ConversationSection onError={showError} />
       {speechNative || layoutPreview ? <CueSoundsSection onError={showError} /> : null}
       {liveVoiceWebRtc || layoutPreview ? <GptLiveSection onError={showError} /> : null}

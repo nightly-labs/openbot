@@ -76,6 +76,10 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "無法斷開該裝置。",
   "mobile.settings.dictation.footer":
     "在語音對話和聽寫中，你對手機語音識別說的語言。「自動」會使用你打字所用鍵盤的語言，其次是手機設定中第一個受支援的語言。",
+  "mobile.settings.dictation.modelFooter":
+    "這個語音模型會自己識別所說的語言。如果它寫成了錯誤的語言，請在這裡選擇你的語言。之後聽寫和語音對話會使用手機語音識別。",
+  "mobile.settings.dictation.modelFooterAndroid":
+    "這個語音模型會自己識別所說的語言。如果它寫成了錯誤的語言，請在這裡選擇你的語言。之後聽寫和語音對話會使用手機語音識別。如果手機沒有該語言的離線語音資料，它會把你的語音傳送到手機的語音服務。",
   "mobile.settings.dictation.automatic": "自動",
   "mobile.settings.appearance.title": "外觀",
   "mobile.settings.appearance.footer": "「系統」會跟隨裝置外觀。",

@@ -175,6 +175,10 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.sessions.disconnectFailed": "Could not disconnect the device.",
   "mobile.settings.dictation.footer":
     "The language you speak to the phone recognizer, in a voice conversation and when you dictate. Automatic uses the language of the keyboard you type with, then the first language in your phone settings that it supports.",
+  "mobile.settings.dictation.modelFooter":
+    "This speech model finds the spoken language itself. If it writes the wrong language, select your language here. Dictation and voice conversations then use the phone recognizer.",
+  "mobile.settings.dictation.modelFooterAndroid":
+    "This speech model finds the spoken language itself. If it writes the wrong language, select your language here. Dictation and voice conversations then use the phone recognizer. If your phone has no offline speech data for that language, it sends your speech to the speech service of the phone.",
   "mobile.settings.dictation.automatic": "Automatic",
   "mobile.settings.appearance.title": "Appearance",
   "mobile.settings.appearance.footer": "System follows your device’s appearance.",

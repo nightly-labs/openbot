@@ -78,6 +78,10 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "기기 연결을 해제할 수 없어요.",
   "mobile.settings.dictation.footer":
     "음성 대화와 받아쓰기에서 휴대폰 음성 인식에 말하는 언어예요. 자동은 입력할 때 쓰는 키보드의 언어를 사용하고, 없으면 휴대전화 설정에서 지원되는 첫 번째 언어를 사용해요.",
+  "mobile.settings.dictation.modelFooter":
+    "이 음성 모델은 말하는 언어를 스스로 찾아요. 다른 언어로 적힌다면 여기에서 언어를 선택하세요. 그러면 받아쓰기와 음성 대화에 휴대폰 음성 인식을 사용해요.",
+  "mobile.settings.dictation.modelFooterAndroid":
+    "이 음성 모델은 말하는 언어를 스스로 찾아요. 다른 언어로 적힌다면 여기에서 언어를 선택하세요. 그러면 받아쓰기와 음성 대화에 휴대폰 음성 인식을 사용해요. 휴대폰에 그 언어의 오프라인 음성 데이터가 없으면 휴대폰의 음성 서비스로 음성을 보내요.",
   "mobile.settings.dictation.automatic": "자동",
   "mobile.settings.appearance.title": "화면 모드",
   "mobile.settings.appearance.footer": "시스템은 기기의 화면 모드를 따라요.",

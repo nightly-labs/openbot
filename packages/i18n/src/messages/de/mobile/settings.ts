@@ -81,6 +81,10 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "Das Gerät konnte nicht getrennt werden.",
   "mobile.settings.dictation.footer":
     "Die Sprache, die du mit der Erkennung des Telefons sprichst, in einem Sprachgespräch und beim Diktieren. Automatisch verwendet die Sprache der Tastatur, mit der du schreibst, und sonst die erste Sprache in den Telefoneinstellungen, die sie unterstützt.",
+  "mobile.settings.dictation.modelFooter":
+    "Dieses Sprachmodell erkennt die gesprochene Sprache selbst. Wenn es die falsche Sprache schreibt, wähle hier deine Sprache. Diktieren und Sprachgespräche verwenden dann die Erkennung des Telefons.",
+  "mobile.settings.dictation.modelFooterAndroid":
+    "Dieses Sprachmodell erkennt die gesprochene Sprache selbst. Wenn es die falsche Sprache schreibt, wähle hier deine Sprache. Diktieren und Sprachgespräche verwenden dann die Erkennung des Telefons. Wenn dein Telefon keine Offline-Sprachdaten für diese Sprache hat, sendet es deine Aufnahme an den Sprachdienst des Telefons.",
   "mobile.settings.dictation.automatic": "Automatisch",
   "mobile.settings.appearance.title": "Darstellung",
   "mobile.settings.appearance.footer": "System folgt der Darstellung deines Geräts.",

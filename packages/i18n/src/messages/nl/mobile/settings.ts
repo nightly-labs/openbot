@@ -78,6 +78,10 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "Kan het apparaat niet loskoppelen.",
   "mobile.settings.dictation.footer":
     "De taal die je tegen de spraakherkenning van de telefoon spreekt, in een spraakgesprek en bij het dicteren. Automatisch gebruikt de taal van het toetsenbord waarmee je typt, en anders de eerste ondersteunde taal uit de instellingen van je telefoon.",
+  "mobile.settings.dictation.modelFooter":
+    "Dit spraakmodel herkent de gesproken taal zelf. Als het de verkeerde taal schrijft, kies hier je taal. Dicteren en spraakgesprekken gebruiken dan de spraakherkenning van de telefoon.",
+  "mobile.settings.dictation.modelFooterAndroid":
+    "Dit spraakmodel herkent de gesproken taal zelf. Als het de verkeerde taal schrijft, kies hier je taal. Dicteren en spraakgesprekken gebruiken dan de spraakherkenning van de telefoon. Als je telefoon geen offline spraakgegevens voor die taal heeft, stuurt hij je spraak naar de spraakdienst van de telefoon.",
   "mobile.settings.dictation.automatic": "Automatisch",
   "mobile.settings.appearance.title": "Weergave",
   "mobile.settings.appearance.footer": "Systeem volgt de weergave van je apparaat.",

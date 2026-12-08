@@ -88,6 +88,10 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "Nie udało się odłączyć urządzenia.",
   "mobile.settings.dictation.footer":
     "Język, w którym mówisz do rozpoznawania telefonu, w rozmowie głosowej i podczas dyktowania. Automatyczny używa języka klawiatury, na której piszesz, a potem pierwszego obsługiwanego języka z ustawień telefonu.",
+  "mobile.settings.dictation.modelFooter":
+    "Ten model mowy sam rozpoznaje język wypowiedzi. Jeśli zapisuje tekst w złym języku, wybierz tutaj swój język. Dyktowanie i rozmowy głosowe będą wtedy używać rozpoznawania telefonu.",
+  "mobile.settings.dictation.modelFooterAndroid":
+    "Ten model mowy sam rozpoznaje język wypowiedzi. Jeśli zapisuje tekst w złym języku, wybierz tutaj swój język. Dyktowanie i rozmowy głosowe będą wtedy używać rozpoznawania telefonu. Jeśli telefon nie ma danych mowy offline dla tego języka, wysyła nagranie do usługi mowy telefonu.",
   "mobile.settings.dictation.automatic": "Automatyczny",
   "mobile.settings.appearance.title": "Wygląd",
   "mobile.settings.appearance.footer": "Systemowy wygląd jest zgodny z ustawieniem urządzenia.",

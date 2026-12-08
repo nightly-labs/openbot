@@ -78,6 +78,10 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "デバイスの接続を解除できませんでした。",
   "mobile.settings.dictation.footer":
     "音声会話や音声入力で、端末の音声認識に話す言語です。「自動」は、入力に使っているキーボードの言語を使い、なければスマートフォンの設定の言語のうち、対応している最初の言語を使います。",
+  "mobile.settings.dictation.modelFooter":
+    "この音声モデルは話している言語を自分で判定します。違う言語で書き起こされる場合は、ここで言語を選んでください。音声入力と音声会話は、その後は端末の音声認識を使います。",
+  "mobile.settings.dictation.modelFooterAndroid":
+    "この音声モデルは話している言語を自分で判定します。違う言語で書き起こされる場合は、ここで言語を選んでください。音声入力と音声会話は、その後は端末の音声認識を使います。その言語のオフライン音声データが端末にない場合は、端末の音声サービスに音声を送ります。",
   "mobile.settings.dictation.automatic": "自動",
   "mobile.settings.appearance.title": "外観",
   "mobile.settings.appearance.footer": "「システム」はデバイスの外観に従います。",

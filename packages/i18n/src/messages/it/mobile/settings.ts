@@ -78,6 +78,10 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "Impossibile disconnettere il dispositivo.",
   "mobile.settings.dictation.footer":
     "La lingua che parli al riconoscimento del telefono, in una conversazione vocale e durante la dettatura. «Automatica» usa la lingua della tastiera con cui scrivi, altrimenti la prima lingua nelle impostazioni del telefono che supporta.",
+  "mobile.settings.dictation.modelFooter":
+    "Questo modello vocale riconosce da solo la lingua parlata. Se scrive nella lingua sbagliata, scegli qui la tua lingua. La dettatura e le conversazioni vocali useranno poi il riconoscimento del telefono.",
+  "mobile.settings.dictation.modelFooterAndroid":
+    "Questo modello vocale riconosce da solo la lingua parlata. Se scrive nella lingua sbagliata, scegli qui la tua lingua. La dettatura e le conversazioni vocali useranno poi il riconoscimento del telefono. Se il telefono non ha dati vocali offline per quella lingua, invia la tua voce al servizio vocale del telefono.",
   "mobile.settings.dictation.automatic": "Automatica",
   "mobile.settings.appearance.title": "Aspetto",
   "mobile.settings.appearance.footer": "«Sistema» segue l'aspetto del dispositivo.",

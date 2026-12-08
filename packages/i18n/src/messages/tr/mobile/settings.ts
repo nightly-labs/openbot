@@ -78,6 +78,10 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "Cihazın bağlantısı kesilemedi.",
   "mobile.settings.dictation.footer":
     "Sesli konuşmada ve dikte ederken telefonun tanıyıcısına konuştuğun dil. Otomatik, yazarken kullandığın klavyenin dilini, sonra telefon ayarlarındaki desteklenen ilk dili kullanır.",
+  "mobile.settings.dictation.modelFooter":
+    "Bu konuşma modeli konuşulan dili kendisi bulur. Yanlış dilde yazarsa dilini buradan seç. Dikte ve sesli konuşmalar bundan sonra telefonun tanıyıcısını kullanır.",
+  "mobile.settings.dictation.modelFooterAndroid":
+    "Bu konuşma modeli konuşulan dili kendisi bulur. Yanlış dilde yazarsa dilini buradan seç. Dikte ve sesli konuşmalar bundan sonra telefonun tanıyıcısını kullanır. Telefonunda bu dil için çevrimdışı konuşma verisi yoksa, telefon sesini kendi konuşma hizmetine gönderir.",
   "mobile.settings.dictation.automatic": "Otomatik",
   "mobile.settings.appearance.title": "Görünüm",
   "mobile.settings.appearance.footer": "Sistem cihazınızın görünümünü takip eder.",
