@@ -48,6 +48,8 @@ export const messages = {
   "mobile.channel.chat.waitPlace": "ממתין - {name} יתחיל כשיתפנה מקום. עובדים עכשיו: {working}",
   "mobile.channel.chat.waitFolder": "ממתין - {holder} משתמש בתיקייה {folder} לפני {name}",
   "mobile.channel.chat.waitBrowser": "ממתין - {holder} משתמש בדפדפן לפני {name}",
+  "mobile.channel.chat.waitLimit": "ממתין - {name} הגיע למגבלת השימוש",
+  "mobile.channel.chat.waitLimitReset": "ממתין - {name} הגיע למגבלת השימוש עד {reset}",
   "mobile.channel.records.loadFailed": "לא ניתן לטעון את הגדרות הערוץ.",
   "mobile.channel.records.gone": "הפריט הזה אינו זמין עוד.",
   "mobile.channel.records.enabled": "פעיל",
