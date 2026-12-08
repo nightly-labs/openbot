@@ -41,7 +41,7 @@ export const messages = defineMessages("update", {
 
   "update.idleRestart.relaunchTitle": "OpenBot restarts when the agents are idle",
   "update.idleRestart.updateTitle": "OpenBot installs the update when the agents are idle",
-  "update.idleRestart.description": "New routine runs wait until the restart.",
+  "update.idleRestart.routineLimit": "New routine runs wait up to 30 minutes, then run as usual until the restart.",
   "update.idleRestart.waitingFor": "Waiting for {reasons}.",
   "update.idleRestart.cancel": "Cancel restart",
   "update.idleRestart.openSettings": "Open update settings",

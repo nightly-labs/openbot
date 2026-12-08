@@ -42,7 +42,8 @@ export const messages = {
 
   "update.idleRestart.relaunchTitle": "OpenBot si riavvia quando gli agenti sono inattivi",
   "update.idleRestart.updateTitle": "OpenBot installa l'aggiornamento quando gli agenti sono inattivi",
-  "update.idleRestart.description": "Le nuove esecuzioni delle routine attendono il riavvio.",
+  "update.idleRestart.routineLimit":
+    "Le nuove esecuzioni delle routine attendono fino a 30 minuti, poi vengono eseguite normalmente fino al riavvio.",
   "update.idleRestart.waitingFor": "In attesa di {reasons}.",
   "update.idleRestart.cancel": "Annulla riavvio",
   "update.idleRestart.openSettings": "Impostazioni aggiornamenti",

@@ -39,7 +39,8 @@ export const messages = {
   "update.scheduled.cancelFailed": "Não foi possível cancelar a atualização.",
   "update.idleRestart.relaunchTitle": "O OpenBot reinicia quando os agentes estiverem ociosos",
   "update.idleRestart.updateTitle": "O OpenBot instala a atualização quando os agentes estiverem ociosos",
-  "update.idleRestart.description": "Novas execuções de rotina aguardam até a reinicialização.",
+  "update.idleRestart.routineLimit":
+    "Novas execuções de rotina aguardam até 30 minutos e depois rodam normalmente até a reinicialização.",
   "update.idleRestart.waitingFor": "Aguardando {reasons}.",
   "update.idleRestart.cancel": "Não reiniciar",
   "update.idleRestart.openSettings": "Configurações de atualização",

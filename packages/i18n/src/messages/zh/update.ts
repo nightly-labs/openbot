@@ -42,7 +42,7 @@ export const messages = {
 
   "update.idleRestart.relaunchTitle": "助手空闲时 OpenBot 会重启",
   "update.idleRestart.updateTitle": "助手空闲时 OpenBot 会安装更新",
-  "update.idleRestart.description": "新的自动化任务运行会等到重启之后。",
+  "update.idleRestart.routineLimit": "新的自动化任务运行最多等待 30 分钟，之后会照常运行，直到重启。",
   "update.idleRestart.waitingFor": "正在等待{reasons}。",
   "update.idleRestart.cancel": "取消重启",
   "update.idleRestart.openSettings": "打开更新设置",
