@@ -96,6 +96,32 @@ export interface ChatContextMenuParams {
 
 const ANGLE_ADDRESS = /<([^<>]+)>/u;
 
+function addressList(value: string): string[] {
+  const parts: string[] = [];
+  let current = "";
+  let quoted = false;
+  let angled = false;
+  for (const character of value) {
+    if (character === '"') quoted = !quoted;
+    else if (!quoted && character === "<") angled = true;
+    else if (!quoted && character === ">") angled = false;
+    if (character === "," && !quoted && !angled) {
+      parts.push(current);
+      current = "";
+    } else current += character;
+  }
+  parts.push(current);
+  return parts.map((part) => (ANGLE_ADDRESS.exec(part)?.[1] ?? part).trim()).filter(Boolean);
+}
+
+function decodedPath(path: string): string {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
 export function mailtoAddress(link: string): string | null {
   let url: URL;
   try {
@@ -104,16 +130,7 @@ export function mailtoAddress(link: string): string | null {
     return null;
   }
   if (url.protocol !== "mailto:") return null;
-  let path = url.pathname;
-  try {
-    path = decodeURIComponent(path);
-  } catch {
-    return null;
-  }
-  const addresses = path
-    .split(",")
-    .map((address) => (ANGLE_ADDRESS.exec(address)?.[1] ?? address).trim())
-    .filter(Boolean);
+  const addresses = [decodedPath(url.pathname), ...url.searchParams.getAll("to")].flatMap(addressList);
   return addresses.length > 0 ? addresses.join(", ") : null;
 }
 

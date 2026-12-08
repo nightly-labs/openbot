@@ -111,19 +111,19 @@ function MessageView(props: {
   const [open, setOpen] = createSignal(untrack(() => !props.collapsed));
   return (
     <article class="email-message" data-open={open() ? "" : undefined}>
-      <Button
-        type="button"
-        variant="ghost"
-        class="email-message-head"
-        aria-expanded={open() ? "true" : "false"}
-        onClick={() => setOpen(!open())}
-      >
-        <EmailAddressMenu address={props.message.from.address}>
+      <EmailAddressMenu address={props.message.from.address}>
+        <Button
+          type="button"
+          variant="ghost"
+          class="email-message-head"
+          aria-expanded={open() ? "true" : "false"}
+          onClick={() => setOpen(!open())}
+        >
           <span class="email-message-from">{senderName(props.message.from)}</span>
           <span class="email-message-address">{props.message.from.address}</span>
-        </EmailAddressMenu>
-        <span class="email-message-at">{time.full(props.message.at)}</span>
-      </Button>
+          <span class="email-message-at">{time.full(props.message.at)}</span>
+        </Button>
+      </EmailAddressMenu>
       <Show when={open()} fallback={<p class="email-message-snippet">{snippetOf(props.message.text)}</p>}>
         <div class="email-message-body">
           <MessagePeople message={props.message} />
