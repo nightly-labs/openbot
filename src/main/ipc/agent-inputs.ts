@@ -985,6 +985,7 @@ export function parseOpenAttachment(value: unknown): OpenAttachmentInput {
     attachmentId: requireString(value.attachmentId, "attachmentId"),
     action: value.action,
     ...(isNumber(value.size) ? { size: value.size } : {}),
+    ...(isString(value.name) ? { name: value.name.slice(0, INPUT_LIMITS.attachmentName) } : {}),
   };
 }
 
