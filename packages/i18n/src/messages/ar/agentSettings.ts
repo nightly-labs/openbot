@@ -310,6 +310,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "ذاكرة OpenBot",
   "agentSettings.builtinMemory.description":
     "يحفظ الوكيل ذكرياته ويقرؤها. أوقفها لاستخدام تطبيق ذاكرة فقط، مثل Mem0. تبقى الذكريات المحفوظة.",
+  "agentSettings.memorySource.title": "الذاكرة",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "متوقفة",
+  "agentSettings.memorySource.account": "حساب {name}",
+  "agentSettings.memorySource.signedIn": "تم تسجيل الدخول",
+  "agentSettings.memorySource.signIn": "تسجيل الدخول",
+  "agentSettings.memorySource.signingIn": "جارٍ تسجيل الدخول",
+  "agentSettings.memorySource.signInTitle": "تسجيل الدخول إلى {name} لـ {agent}",
+  "agentSettings.memorySource.signInDescription":
+    "يحفظ {agent} ذكرياته ويجدها في حساب {name} الخاص بك. يستخدم كل وكيل تسجيل دخول خاصًا به. تبقى الذكريات التي حفظها OpenBot.",
+  "agentSettings.memorySource.readFailed": "تعذّرت قراءة إعداد الذاكرة.",
   "agentSettings.browserProfile.label": "ملف تعريف المتصفح",
   "agentSettings.browserProfile.shared": "مشترك",
   "agentSettings.browserProfile.agent": "هذا الوكيل فقط",

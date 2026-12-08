@@ -260,6 +260,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "Mémoire OpenBot",
   "agentSettings.builtinMemory.description":
     "L’agent enregistre et lit ses propres souvenirs. Désactivez-la pour utiliser seulement une app de mémoire, comme Mem0. Les souvenirs enregistrés restent.",
+  "agentSettings.memorySource.title": "Mémoire",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "Désactivée",
+  "agentSettings.memorySource.account": "Compte {name}",
+  "agentSettings.memorySource.signedIn": "Connecté",
+  "agentSettings.memorySource.signIn": "Se connecter",
+  "agentSettings.memorySource.signingIn": "Connexion",
+  "agentSettings.memorySource.signInTitle": "Se connecter à {name} pour {agent}",
+  "agentSettings.memorySource.signInDescription":
+    "{agent} enregistre et retrouve ses souvenirs dans votre compte {name}. Chaque agent utilise sa propre connexion. Les souvenirs enregistrés par OpenBot restent.",
+  "agentSettings.memorySource.readFailed": "Impossible de lire le réglage de mémoire.",
   "agentSettings.browserProfile.label": "Profil de navigateur",
   "agentSettings.browserProfile.shared": "Partagé",
   "agentSettings.browserProfile.agent": "Cet agent uniquement",
