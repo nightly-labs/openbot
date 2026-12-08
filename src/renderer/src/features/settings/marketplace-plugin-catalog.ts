@@ -8964,6 +8964,51 @@ const SALESLOFT: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/salesloft",
 };
 
+const SALVY: MarketplacePluginDetail = {
+  id: "plugin-salvy",
+  slug: "salvy",
+  name: "Salvy",
+  tagline: "Corporate mobile lines in Brazil",
+  description:
+    "Salvy lets agents manage a company's mobile lines in Brazil: order lines, eSIMs, and virtual numbers, read the SMS messages a line receives, change plans, block or cancel lines, request number portability, and read data usage, invoices, employees, and assets. Each user signs in to their own Salvy account through the browser.",
+  category: "productivity",
+  creatorName: "Salvy",
+  iconUrl: "https://app.salvy.com.br/assets/salvy-app-icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-data-usage", text: "Which lines used more than 80% of their data this month?" },
+    { id: "prompt-new-line", text: "Order a new eSIM line on the 10 GB plan for Jordan." },
+    {
+      id: "prompt-virtual-number",
+      text: "Create a virtual number in area code 11 and show me the SMS messages it receives.",
+    },
+    { id: "prompt-invoice", text: "Summarize last month's invoice by cost center." },
+  ],
+  apps: [
+    {
+      id: "app-salvy-mcp",
+      name: "Salvy",
+      description:
+        "Lines, virtual numbers, SMS, plans, usage, invoices, employees, and assets, over Salvy's MCP server with browser sign-in.",
+      iconUrl: "https://app.salvy.com.br/assets/salvy-app-icon.png",
+      server: {
+        name: "salvy",
+        transport: "http",
+        url: "https://mcp.salvy.com.br/mcp",
+        auth: [{ id: "salvy-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://salvy.com.br",
+  privacyPolicyUrl: "https://salvy.com.br/politica-de-privacidade",
+  termsUrl: "https://salvy.com.br/termos-e-condicoes-linhas-corporativas",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/salvy",
+};
+
 const SANITY: MarketplacePluginDetail = {
   id: "plugin-sanity",
   slug: "sanity",
@@ -11158,6 +11203,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   RUNWAY,
   RYZE,
   SALESLOFT,
+  SALVY,
   SANITY,
   SCRAPECREATORS,
   SEARCHATLAS,

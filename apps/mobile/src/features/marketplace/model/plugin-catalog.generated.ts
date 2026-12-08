@@ -7289,6 +7289,43 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "salvy",
+    name: "Salvy",
+    tagline: "Corporate mobile lines in Brazil",
+    description:
+      "Salvy lets agents manage a company's mobile lines in Brazil: order lines, eSIMs, and virtual numbers, read the SMS messages a line receives, change plans, block or cancel lines, request number portability, and read data usage, invoices, employees, and assets. Each user signs in to their own Salvy account through the browser.",
+    category: "productivity",
+    creatorName: "Salvy",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-data-usage", text: "Which lines used more than 80% of their data this month?" },
+      { id: "prompt-new-line", text: "Order a new eSIM line on the 10 GB plan for Jordan." },
+      {
+        id: "prompt-virtual-number",
+        text: "Create a virtual number in area code 11 and show me the SMS messages it receives.",
+      },
+      { id: "prompt-invoice", text: "Summarize last month's invoice by cost center." },
+    ],
+    websiteUrl: "https://salvy.com.br",
+    privacyPolicyUrl: "https://salvy.com.br/politica-de-privacidade",
+    termsUrl: "https://salvy.com.br/termos-e-condicoes-linhas-corporativas",
+    featured: false,
+    apps: [
+      {
+        id: "app-salvy-mcp",
+        name: "Salvy",
+        description:
+          "Lines, virtual numbers, SMS, plans, usage, invoices, employees, and assets, over Salvy's MCP server with browser sign-in.",
+        server: {
+          name: "salvy",
+          transport: "http",
+          url: "https://mcp.salvy.com.br/mcp",
+          auth: [{ id: "salvy-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "sanity",
     name: "Sanity",
     tagline: "Content queries and documents",

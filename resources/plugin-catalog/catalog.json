@@ -1275,6 +1275,12 @@
       "detailSha256": "1374e86cc438c219b35ba5e8aa3b73381e149c8d865b28614a3b8ee297b76774"
     },
     {
+      "slug": "salvy",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "0019e20601cc37b239f75899eee70992e377c20c7aa9993198d5e46ae4a0b8c0"
+    },
+    {
       "slug": "sanity",
       "version": "1.0.0",
       "featured": false,
