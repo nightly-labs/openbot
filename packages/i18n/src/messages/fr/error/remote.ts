@@ -10,6 +10,8 @@ export const messages = {
   "error.remote.controlSessionNotFound": "Session de contrôle à distance introuvable.",
   "error.remote.controlNotAllowed": "Le propriétaire de cet ordinateur ne permet pas à votre rôle de le contrôler.",
   "error.remote.controlDeclined": "La personne devant cet ordinateur n’a pas autorisé le contrôle à distance.",
+  "error.remote.controlAskUnavailable":
+    "Ce serveur n’a pas de fenêtre pour poser la question, il ne peut donc pas demander avant le contrôle à distance.",
   "error.remote.testRuntimeUpdate": "Mettez à jour le runtime macOS du bureau à distance pour lancer ce test.",
   "error.remote.testOtherSessions": "Terminez les autres sessions de bureau à distance avant de lancer un test.",
   "error.remote.testPermissions":

@@ -290,6 +290,7 @@ import {
   type HostAppearanceEvent,
 } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { HOST_PERSONALITY_CAPABILITY } from "@openbot/contracts/team-protocol/host-personality-v1";
+import { HOST_REMOTE_CONTROL_POLICY_CAPABILITY } from "@openbot/contracts/team-protocol/host-remote-control-policy-v1";
 import { HOST_SHARED_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/host-shared-instructions-v1";
 import { HOST_SIGNAL_HOME_CAPABILITY } from "@openbot/contracts/team-protocol/host-signal-home-v1";
 import { HOST_UPDATE_EARLY_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/host-update-early-access-v1";
@@ -589,6 +590,7 @@ import { routeHostAgentLimit } from "./team-api/route-host-agent-limit";
 import { routeHostAppearance } from "./team-api/route-host-appearance";
 import { routeHostKeyRotation } from "./team-api/route-host-key-rotation";
 import { routeHostPersonality } from "./team-api/route-host-personality";
+import { routeHostRemoteControlPolicy } from "./team-api/route-host-remote-control-policy";
 import { routeHostRestart } from "./team-api/route-host-restart";
 import { routeHostSharedInstructions } from "./team-api/route-host-shared-instructions";
 import { routeHostSignalHome } from "./team-api/route-host-signal-home";
@@ -1764,6 +1766,7 @@ export class TeamApiServer {
       if ((await routeHostRestart(context, this.#options.admin)) === "handled") return;
       if ((await routeHostPersonality(context, this.#options.admin)) === "handled") return;
       if ((await routeHostSharedInstructions(context, this.#options.admin)) === "handled") return;
+      if ((await routeHostRemoteControlPolicy(context, this.#options.admin)) === "handled") return;
       if ((await routeHostKeyRotation(context, this.#options.admin)) === "handled") return;
       if ((await routeLocalServers(context, this.#options.admin)) === "handled") return;
       if ((await routeAgentMemoryLimit(context, this.#options.admin)) === "handled") return;
@@ -3785,6 +3788,8 @@ export class TeamApiServer {
         if (capability === HOST_PERSONALITY_CAPABILITY) return this.#options.admin?.personality !== undefined;
         if (capability === HOST_SHARED_INSTRUCTIONS_CAPABILITY)
           return this.#options.admin?.sharedInstructions !== undefined;
+        if (capability === HOST_REMOTE_CONTROL_POLICY_CAPABILITY)
+          return this.#options.admin?.remoteControlPolicy !== undefined;
         if (capability === HOST_KEY_ROTATION_CAPABILITY) return this.#options.admin?.hostKey !== undefined;
         if (capability === LOCAL_SERVERS_CAPABILITY) return this.#options.admin?.localServers !== undefined;
         if (capability === AGENT_MEMORY_LIMIT_CAPABILITY) return this.#options.admin?.memoryLimit !== undefined;

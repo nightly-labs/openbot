@@ -142,6 +142,7 @@ import {
   decodeProviderRuntimeSnapshotV8,
   decodeProviderUsageResetOutcome,
   decodeProviderUsageResets,
+  decodeRemoteControlPolicySettings,
   decodeRoutineResultConnectionOptions,
   decodeRoutineResultDestinationAnswer,
   decodeServerAuditLog,
@@ -238,6 +239,8 @@ import {
   type ProviderUsageResetOutcome,
   type ProviderUsageResets,
   type PublishAgentTemplateInput,
+  type RemoteControlPolicy,
+  type RemoteControlPolicySettings,
   type RemoveMcpServerInput,
   type RemoveNotificationExceptionInput,
   type RemoveProviderAccountInput,
@@ -390,6 +393,7 @@ import { HOST_KEY_ROTATION_ROUTES } from "@openbot/contracts/team-protocol/host-
 import { HOST_MEMBER_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host-member-update-v1";
 import { HOST_PERSONALITY_ROUTES } from "@openbot/contracts/team-protocol/host-personality-v1";
 import { HOST_RELEASE_ROUTES } from "@openbot/contracts/team-protocol/host-release-v1";
+import { HOST_REMOTE_CONTROL_POLICY_ROUTES } from "@openbot/contracts/team-protocol/host-remote-control-policy-v1";
 import { HOST_RESTART_ROUTES } from "@openbot/contracts/team-protocol/host-restart-v1";
 import { HOST_SHARED_INSTRUCTIONS_ROUTES } from "@openbot/contracts/team-protocol/host-shared-instructions-v1";
 import { HOST_SIGNAL_HOME_ROUTES } from "@openbot/contracts/team-protocol/host-signal-home-v1";
@@ -1019,6 +1023,26 @@ export function setHostSharedInstructions(
       enabled: instructions.enabled,
       aboutUser: instructions.aboutUser,
       rules: instructions.rules,
+    }),
+  );
+}
+
+export function getHostRemoteControlPolicy(
+  request: TeamApiRequest,
+): Effect.Effect<RemoteControlPolicySettings, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", HOST_REMOTE_CONTROL_POLICY_ROUTES.settings, decodeRemoteControlPolicySettings, {}),
+  );
+}
+
+export function setHostRemoteControlPolicy(
+  request: TeamApiRequest,
+  policy: RemoteControlPolicy,
+): Effect.Effect<RemoteControlPolicySettings, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", HOST_REMOTE_CONTROL_POLICY_ROUTES.update, decodeRemoteControlPolicySettings, {
+      access: policy.access,
+      askOnHost: policy.askOnHost,
     }),
   );
 }

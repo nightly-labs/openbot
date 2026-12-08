@@ -9,6 +9,8 @@ export const messages = {
   "error.remote.controlSessionNotFound": "جلسة التحكم عن بُعد غير موجودة.",
   "error.remote.controlNotAllowed": "لا يسمح مالك هذا الحاسوب لدورك بالتحكم فيه.",
   "error.remote.controlDeclined": "لم يسمح الشخص الموجود عند هذا الحاسوب بالتحكم عن بُعد.",
+  "error.remote.controlAskUnavailable":
+    "لا يحتوي هذا الخادم على نافذة للسؤال فيها، لذلك لا يمكنه السؤال قبل التحكم عن بُعد.",
   "error.remote.testRuntimeUpdate": "حدّث بيئة تشغيل سطح المكتب البعيد على macOS لإجراء هذا الاختبار.",
   "error.remote.testOtherSessions": "أنهِ جلسات سطح المكتب البعيد الأخرى قبل بدء الاختبار.",
   "error.remote.testPermissions": "تحقق من الأذونات ومن جلسة الواجهة الرسومية على المضيف قبل بدء الاختبار.",

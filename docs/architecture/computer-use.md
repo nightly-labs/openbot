@@ -370,7 +370,14 @@ The host owner chooses in Server settings › Remote desktop which roles may sta
 (`owner`, `admins` or `members`; `members` by default) and whether the person at the computer must
 allow each session. The section shows for the local server on every platform; the client setup
 steps in it stay macOS only. `remote-control-policy-store.ts` keeps both settings in a JSON file in
-userData, as the Private network setting does. The route checks the role on `sessions`, `setup`,
+userData, as the Private network setting does.
+
+Each server keeps its own policy. The owner of a joined server, an extra server on the same computer
+included, sets it through the optional capability `host-remote-control-policy-v1`
+(`route-host-remote-control-policy.ts`, owner only). The desktop and the web client show the
+selector only when the host has the capability. The host also sends `askAvailable`: a host with no
+question (an extra server, a headless or hosted server) hides the question switch and refuses to
+turn it on. The route checks the role on `sessions`, `setup`,
 `test` and `display`: a new display restarts every open stream.
 
 `remote-control-question.ts` asks with a sheet on the main window. A request is refused when
@@ -389,7 +396,7 @@ or a short reconnect keeps the session. A local test session does not count.
 
 An extra server on the same computer (`local-server-child.ts`) runs its own gateway with its own
 policy file and no question, tray or notification. Its members are not covered by the desktop's
-settings.
+settings; its owner sets its policy as on any joined server.
 
 ### Remote desktop on the phone
 

@@ -8,6 +8,7 @@ export const messages = defineMessages("error.remote", {
   "error.remote.controlSessionNotFound": "Remote control session not found.",
   "error.remote.controlNotAllowed": "The owner of this computer does not let your role control it.",
   "error.remote.controlDeclined": "The person at this computer did not allow remote control.",
+  "error.remote.controlAskUnavailable": "This server has no window to ask in, so it cannot ask before remote control.",
   "error.remote.testRuntimeUpdate": "Update the macOS remote desktop runtime to run this test.",
   "error.remote.testOtherSessions": "End other remote desktop sessions before you start a test.",
   "error.remote.testPermissions": "Check permissions and the GUI session on the host before starting the test.",

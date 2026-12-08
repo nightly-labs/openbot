@@ -441,10 +441,10 @@ export function createMockTeam(
     revokeSession: async (sessionId) => {
       sessions = sessions.filter((session) => session.id !== sessionId);
     },
-    getRemoteControlPolicy: async () => clone(remoteControlPolicy),
+    getRemoteControlPolicy: async () => ({ ...remoteControlPolicy, askAvailable: true }),
     setRemoteControlPolicy: async (policy) => {
       remoteControlPolicy = { access: policy.access, askOnHost: policy.askOnHost };
-      return clone(remoteControlPolicy);
+      return { ...remoteControlPolicy, askAvailable: true };
     },
     stopRemoteControl: async () => {
       hostStatus = { ...hostStatus, remoteDesktopActiveSessions: 0 };

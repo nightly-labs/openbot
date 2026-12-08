@@ -124,6 +124,7 @@ export function serverSupportsCapability(
       capability === "antigravity-code-sign-in-v1" ||
       capability === "host-personality-v1" ||
       capability === "host-shared-instructions-v1" ||
+      capability === "host-remote-control-policy-v1" ||
       capability === "agent-access-v1" ||
       capability === "sidebar-folders-v1" ||
       capability === "library-folders-v1" ||
@@ -254,6 +255,11 @@ export function serverRotatesHostKey(server: ServerSummary | undefined): server 
 
 export function serverRoleCanAdminister(server: Pick<ServerSummary, "kind" | "role"> | undefined): boolean {
   return server?.kind === "local" || canAdministerServer(server?.role);
+}
+
+export function serverManagesRemoteControl(server: ServerSummary): boolean {
+  if (server.kind === "local") return true;
+  return server.role === "owner" && serverSupportsCapability(server, "host-remote-control-policy-v1");
 }
 
 export function serverCanAdminister(

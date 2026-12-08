@@ -162,6 +162,7 @@ import {
   getHostProviderEnvironment,
   getHostReleaseStatus,
   getHostRemoteChatContent,
+  getHostRemoteControlPolicy,
   getHostSharedInstructions,
   getHostSkillLearning,
   getHostTimezone,
@@ -183,6 +184,7 @@ import {
   setHostPromptCacheTtl,
   setHostProviderEnvironment,
   setHostRemoteChatContent,
+  setHostRemoteControlPolicy,
   setHostSharedInstructions,
   setHostSkillLearning,
   setHostTimezone,
@@ -365,6 +367,7 @@ import { createHostedUpsellOffline, HostedServerUpsell } from "../servers/hosted
 import { mcpSignInRecord } from "../servers/mcp-servers";
 import { type HostMediaApprovalCreditsCalls, saveMediaApprovalCredits } from "../servers/media-approval-credits-store";
 import { OwnerTransferPrompt } from "../servers/OwnerTransferPrompt";
+import type { RemoteControlPolicyCalls } from "../servers/RemoteControlPolicySection";
 import { createRemoteChatContent, RemoteChatContentProvider } from "../servers/remote-chat-content";
 import { saveRemoteFrameChannels } from "../servers/remote-workspace-frame";
 import type { HostAgentLimitCalls } from "../servers/ServerAgentLimitSetting";
@@ -2016,6 +2019,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     setPersonality: async (personality, serverId) =>
       runTeamEffect(
         setHostPersonality(hostRequest(serverId), personality).pipe(Effect.mapError((error) => error.cause)),
+      ),
+  };
+  const remoteControlPolicyCalls: RemoteControlPolicyCalls = {
+    getRemoteControlPolicy: async (serverId) =>
+      runTeamEffect(getHostRemoteControlPolicy(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setRemoteControlPolicy: async (policy, serverId) =>
+      runTeamEffect(
+        setHostRemoteControlPolicy(hostRequest(serverId), policy).pipe(Effect.mapError((error) => error.cause)),
       ),
   };
   const hostSharedInstructionsCalls: HostSharedInstructionsCalls = {
@@ -4167,6 +4178,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         onSectionChange={setServerSettingsShownSection}
                         platform="darwin"
                         remoteDesktopSupported={false}
+                        remoteControlPolicyCalls={remoteControlPolicyCalls}
                         server={target()}
                         hostStatus={null}
                         members={serverSettings.state.members}
