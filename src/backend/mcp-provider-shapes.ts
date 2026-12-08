@@ -499,6 +499,14 @@ export function providerMcpServerName(name: string): string {
   return name.replace(/[^A-Za-z0-9_-]/gu, "_");
 }
 
+export function stdioMcpServerNames(servers: readonly UsableMcpServer[]): string[] {
+  return servers.flatMap((server) =>
+    server.error === undefined && server.config.transport === "stdio" && server.config.id !== COMPUTER_USE_MCP_SERVER_ID
+      ? [providerMcpServerName(server.config.name)]
+      : [],
+  );
+}
+
 export function codexMcpServerKey(config: McpServerConfig, own: CodexOwnTransports = {}): string {
   const name = providerMcpServerName(config.name);
   if (config.id === COMPUTER_USE_MCP_SERVER_ID) return name;
