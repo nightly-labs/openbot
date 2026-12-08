@@ -14,7 +14,7 @@ import {
   AgentStack,
   ChatExchangeGroup,
   ChatExchangeMarker,
-  exchangeAgentIds,
+  exchangeParticipants,
   type MarkerContext,
 } from "./chat-exchange-marker";
 import { RoutineGroupsContext, RoutineMarkerRow, RoutineRunGroupRow } from "./chat-routine-marker";
@@ -27,36 +27,40 @@ export function ChatActivityGroup({ group, agents, agentsById }: MarkerContext &
   const [open, setOpen] = useKeptOpen(`activity:${group.id}`, !collapse);
   const runs = activityRuns(group);
   const exchanges = activityExchanges(group);
-  const ids = [...new Set(exchanges.flatMap(({ exchange }) => exchangeAgentIds(exchange)))];
-  const participants = ids.map((id) => agentsById.get(id));
+  const {
+    count: agentCount,
+    agents: participants,
+    label: agentsLabel,
+  } = exchangeParticipants(exchanges, agentsById, t);
   const items = format.list(
     [
       runs.length > 0 ? t("mobile.chat.activityGroup.runs", { count: runs.length }) : null,
       exchanges.length > 0 ? t("mobile.chat.activityGroup.messages", { count: exchanges.length }) : null,
     ].filter((part) => part !== null),
   );
-  const agentsLabel =
-    ids.length === 1
-      ? (participants[0]?.name ?? t("mobile.chat.exchange.unknownAgent"))
-      : t("mobile.chat.exchange.agentCount", { count: ids.length });
-  const failed = runs.some((run) => run.event === "failed");
+  const failedRun = runs.find((run) => run.event === "failed");
   return (
     <View>
       <ChatActivityLine
         icon={
-          failed ? (
+          failedRun ? (
             <CircleX size={ACTIVITY_ICON_SIZE} color={colors.danger} />
           ) : (
             <Layers size={ACTIVITY_ICON_SIZE} color={colors.muted} />
           )
         }
-        label={ids.length > 0 ? t("mobile.chat.activityGroup.group", { items }) : items}
-        name={ids.length > 0 ? agentsLabel : undefined}
+        label={agentCount > 0 ? t("mobile.chat.activityGroup.group", { items }) : items}
+        name={agentCount > 0 ? agentsLabel : undefined}
         nameIcon={<AgentStack agents={participants} />}
-        accessibilityLabel={t(open ? "mobile.chat.activityGroup.hide" : "mobile.chat.activityGroup.show", {
-          items,
-          agents: agentsLabel,
-        })}
+        accessibilityLabel={[
+          t(open ? "mobile.chat.activityGroup.hide" : "mobile.chat.activityGroup.show", {
+            items,
+            agents: agentsLabel,
+          }),
+          failedRun ? t(failedRun.label) : null,
+        ]
+          .filter(Boolean)
+          .join(", ")}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen((value) => !value)}
         trailing={<ExpandChevron open={open} />}
