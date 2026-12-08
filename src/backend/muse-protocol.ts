@@ -71,7 +71,9 @@ export const MuseTerminal = Schema.Struct({
   error: Schema.optional(
     Schema.Struct({
       message: text,
-      quota: Schema.optional(Schema.NullOr(Schema.Struct({ resetsAtMs: Schema.optional(Schema.Number) }))),
+      quota: Schema.optional(
+        Schema.NullOr(Schema.Struct({ resetsAtMs: Schema.optional(Schema.NullOr(Schema.Number)) })),
+      ),
     }),
   ),
 });
@@ -85,7 +87,7 @@ export function museUsageLimitResetsAt(error: MuseTurnError, nowMs: number): num
   if (!error.quota && !(/\b429\b/u.test(error.message) && MUSE_QUOTA_REFUSAL.test(error.message))) return undefined;
   const named = MUSE_NAMED_RESET.exec(error.message)?.[1];
   const resets = [error.quota?.resetsAtMs, named === undefined ? undefined : Date.parse(named)].filter(
-    (ms): ms is number => ms !== undefined && Number.isFinite(ms) && ms > nowMs && ms <= LATEST_DATE_MS,
+    (ms): ms is number => typeof ms === "number" && Number.isFinite(ms) && ms > nowMs && ms <= LATEST_DATE_MS,
   );
   return resets.length > 0 ? Math.ceil(Math.max(...resets) / 1_000) : null;
 }
