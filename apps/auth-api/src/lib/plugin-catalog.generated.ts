@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "cd9ddb3ce7d9e11bf9721056439975ee6dd695d0b6f4767e618f4208d5a8931e",
+  catalogSha256: "cca8305ad145c632505a5fd90ad4a302311c2051f036700408fc0e47d033b3e0",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1327,6 +1327,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "f98860339a343edc924de23e2e12605ee3ebbc047586ce87859c99bdedf5e1b6",
+    },
+    {
+      slug: "shoplist",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "da3d7821bcd6601f734838e56f0782ba2d68817536f2c1377526e8dfbf5acfce",
     },
     {
       slug: "smartlead",
@@ -9537,6 +9543,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.servicem8.com",
     privacyPolicyUrl: "https://www.servicem8.com/privacy-policy",
     termsUrl: "https://www.servicem8.com/terms-of-service",
+    skills: [],
+  },
+  shoplist: {
+    slug: "shoplist",
+    name: "Shoplist",
+    tagline: "Shopify app and store intelligence",
+    description:
+      "Shoplist lets agents find the Shopify stores that run any app, count them exactly, see which stores just installed or dropped an app, and research any Shopify app's rank, reviews, pricing and momentum. Answers come from Shoplist's own dataset of more than 1.48 million Shopify stores and the public Shopify App Store. Each user signs in to their own Shoplist account; contact reveals and other changes wait for that user's approval in Shoplist.",
+    category: "research",
+    creatorName: "Shoplist",
+    iconUrl: "https://shoplist.co/web-app-manifest-512x512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-stores-by-app", text: "Find Shopify stores in the United States that use Klaviyo." },
+      {
+        id: "prompt-app-momentum",
+        text: "How is the Privy app doing? Show its installs, uninstalls and category rank.",
+      },
+      { id: "prompt-store-stack", text: "Which Shopify apps does allbirds.com run?" },
+    ],
+    apps: [
+      {
+        id: "app-shoplist-mcp",
+        name: "Shoplist",
+        description:
+          "Shopify store search and counts, domain enrichment, app installs and uninstalls, and Shopify App Store research, over Shoplist's MCP server with browser sign-in.",
+        iconUrl: "https://shoplist.co/web-app-manifest-512x512.png",
+        server: {
+          name: "shoplist",
+          transport: "http",
+          url: "https://app.shoplist.co/api/mcp",
+          auth: [{ id: "shoplist-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://shoplist.co",
+    privacyPolicyUrl: "https://shoplist.co/privacy",
+    termsUrl: "https://shoplist.co/terms",
     skills: [],
   },
   smartlead: {
