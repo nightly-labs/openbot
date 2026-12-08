@@ -14,7 +14,7 @@ import { HttpError } from "../src/main/team-api/http-error";
 import type { TeamApiRequestContext } from "../src/main/team-api/request-context";
 import { installFakeAgent, readJsonl } from "./provider-fakes/host";
 
-const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-idle-wake-send-e2e");
+const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-background-turn-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-opencode-idle-wake-"));
 const userData = join(root, "user-data");
 const home = join(root, "home");
@@ -296,7 +296,7 @@ try {
   await runCauseEffect(agents.stop()).catch(() => {});
   database.close();
   mkdirSync(OUT, { recursive: true });
-  writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+  writeFileSync(join(OUT, "idle-wake-send-report.json"), `${JSON.stringify(report, null, 2)}\n`);
   await rm(root, { recursive: true, force: true });
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   if (!report.passed) process.exitCode = 1;

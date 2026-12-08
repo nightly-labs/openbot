@@ -923,13 +923,15 @@ export class ProviderRuntime implements ProviderPort {
 
   wakesAfterIdleStop(provider: AgentProvider): boolean {
     return (
+      this.#status.phase === "ready" &&
+      !this.#hooks.isStopping() &&
       this.#stoppedForIdleness.has(provider) &&
       this.#released.has(provider) &&
       !this.#clients.has(provider) &&
       !this.#off.has(provider) &&
       !this.#startFailures.has(provider) &&
       !this.signInRequired(provider) &&
-      !(provider === "acp" && this.#removingCustomRuntime)
+      !(provider === "acp" && (this.#removingCustomRuntime || savedCustomAgents(this.#credentials).length === 0))
     );
   }
 
