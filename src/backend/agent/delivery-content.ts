@@ -357,11 +357,8 @@ function userFramedTeammateText(
     `${teammate} sent you this request through OpenBot:`,
     displayText,
     `Do it, then send the result to ${senderName} with openbot.send_message: recipientAgentIds ["${senderAgentId}"], replyToMessageId "${delivery.messageId}", expectsReply false. ${RESULT_FORMAT}`,
-    steersQuietTurn ? SKIP_REQUEST_LINE : null,
     TEAMMATE_REQUEST_LANGUAGE_LINE,
-  ]
-    .filter(Boolean)
-    .join("\n");
+  ].join("\n");
 }
 
 function escapeRegExp(value: string): string {
@@ -806,7 +803,9 @@ export function combinedPromptInput(
 ): DeliveryInputItem[] {
   const [only] = inputs;
   if (inputs.length === 1 && only && unanswered.length === 0 && stillWorking.length === 0) return only;
-  const texts = inputs.flatMap((items) => items.flatMap((item) => (item.type === "text" ? [item.text] : [])));
+  const texts = inputs.flatMap((items) =>
+    items.flatMap((item) => (item.type === "text" ? [inputs.length > 1 ? withoutSkipLine(item.text) : item.text] : [])),
+  );
   const namesOf = (agentIds: readonly string[]) => agentIds.map((agentId) => agentNames.get(agentId) ?? agentId);
   const names = namesOf(unanswered);
   const working = namesOf(stillWorking);
@@ -819,6 +818,10 @@ export function combinedPromptInput(
     .filter(Boolean)
     .join("\n\n");
   return [{ type: "text", text }, ...inputs.flatMap((items) => items.filter((item) => item.type !== "text"))];
+}
+
+function withoutSkipLine(text: string): string {
+  return text.replace(`\n${SKIP_REQUEST_LINE}`, "");
 }
 
 export function displayMessageReferences(
