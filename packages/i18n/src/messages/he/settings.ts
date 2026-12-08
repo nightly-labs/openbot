@@ -555,6 +555,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "ששת החודשים האחרונים שלי עם OpenBot",
   "settings.profile.activity.title": "פעילות במחשב הזה",
+  "settings.profile.activity.serverTitle": "פעילות ב-{server}",
   "settings.profile.activity.activeDays": {
     one: "יום פעיל אחד בשנה האחרונה",
     two: "שני ימים פעילים בשנה האחרונה",

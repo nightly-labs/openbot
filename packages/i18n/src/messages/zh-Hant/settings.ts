@@ -540,6 +540,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "我與 OpenBot 的過去六個月",
   "settings.profile.activity.title": "這台電腦上的活動",
+  "settings.profile.activity.serverTitle": "{server} 上的活動",
   "settings.profile.activity.activeDays": { other: "過去一年有 {count} 個活躍日" },
   "settings.profile.activity.empty": "暫無活動",
   "settings.profile.activity.loading": "正在載入活動…",
