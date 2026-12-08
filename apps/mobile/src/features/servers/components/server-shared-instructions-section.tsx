@@ -36,12 +36,26 @@ export function ServerSharedInstructionsSection({ serverId }: { serverId: string
     return drafts[field] ?? current?.[field] ?? "";
   }
 
+  function dropDraft(field: SharedInstructionsField, draft: string) {
+    setDrafts((previous) => {
+      if (previous[field] !== draft) return previous;
+      const { [field]: _saved, ...rest } = previous;
+      return rest;
+    });
+  }
+
   function commit(field: SharedInstructionsField) {
     const draft = drafts[field];
     if (!current || draft === undefined) return;
-    setDrafts(({ [field]: _committed, ...rest }) => rest);
-    if (draft !== current[field])
-      setting.save(() => setServerSharedInstructions({ ...current, [field]: draft }, serverId));
+    if (draft === current[field]) {
+      dropDraft(field, draft);
+      return;
+    }
+    setting.save(async () => {
+      const saved = await setServerSharedInstructions({ ...current, [field]: draft }, serverId);
+      dropDraft(field, draft);
+      return saved;
+    });
   }
 
   function toggle(enabled: boolean) {
@@ -59,7 +73,7 @@ export function ServerSharedInstructionsSection({ serverId }: { serverId: string
             className="min-h-28"
             value={text(name)}
             placeholder={placeholder}
-            editable={Boolean(current) && !setting.saving}
+            editable={Boolean(current)}
             maxLength={TEXT_LIMIT}
             onChangeText={(value: string) => setDrafts((previous) => ({ ...previous, [name]: value }))}
             onBlur={() => commit(name)}

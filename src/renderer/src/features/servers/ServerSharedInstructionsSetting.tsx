@@ -89,18 +89,21 @@ export function ServerSharedInstructionsSetting(
     if (current) setDraft({ ...current, [field]: text });
   }
 
-  function save(): void {
+  async function save(): Promise<void> {
     const next = draft();
     const current = saved();
     if (!next || !current || sameText(next, current)) return;
     if (instructionsTooLong(next.aboutUser, TEXT_LIMIT) || instructionsTooLong(next.rules, TEXT_LIMIT)) return;
-    void store({ ...next, enabled: current.enabled });
+    const stored = await store({ ...next, enabled: current.enabled });
+    const latest = draft();
+    if (stored && latest && !sameText(latest, next)) await save();
   }
 
   const enabled = () => draft()?.enabled ?? false;
   const aboutUser = () => draft()?.aboutUser ?? "";
   const rules = () => draft()?.rules ?? "";
-  const unavailable = () => props.disabled || draft() === null;
+  const loading = () => draft() === null;
+  const switchUnavailable = () => props.disabled || loading();
 
   const customBehavior = (
     <Show
@@ -117,7 +120,7 @@ export function ServerSharedInstructionsSetting(
         <SwitchField
           size="default"
           checked={enabled()}
-          disabled={unavailable()}
+          disabled={switchUnavailable()}
           onChange={(next) => void toggle(next)}
           label={t("server.settings.customBehavior")}
           description={t("server.settings.customBehaviorDescription")}
@@ -132,10 +135,10 @@ export function ServerSharedInstructionsSetting(
                 resizeLabel={t("server.settings.aboutUserResize")}
                 placeholder={t("server.settings.aboutUserPlaceholder")}
                 invalid={instructionsTooLong(aboutUser(), TEXT_LIMIT)}
-                disabled={unavailable()}
+                disabled={loading()}
                 value={aboutUser()}
                 onValueChange={(text) => change("aboutUser", text)}
-                onBlur={save}
+                onBlur={() => void save()}
               />
               <InstructionsLimit text={aboutUser()} limit={TEXT_LIMIT} />
             </SettingsField>
@@ -147,10 +150,10 @@ export function ServerSharedInstructionsSetting(
                 resizeLabel={t("server.settings.sharedRulesResize")}
                 placeholder={t("server.settings.sharedRulesPlaceholder")}
                 invalid={instructionsTooLong(rules(), TEXT_LIMIT)}
-                disabled={unavailable()}
+                disabled={loading()}
                 value={rules()}
                 onValueChange={(text) => change("rules", text)}
-                onBlur={save}
+                onBlur={() => void save()}
               />
               <InstructionsLimit text={rules()} limit={TEXT_LIMIT} />
             </SettingsField>

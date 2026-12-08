@@ -1432,7 +1432,8 @@ hidden, the agents get no shared texts, and the texts stay saved for the next ti
 text has a limit of 8,000 characters. Only an owner or admin reads or changes them, because About me
 can hold private facts. `developerInstructionParts` adds them after the agent profile, with
 `redactPostText`, and tells the agent that its profile and its instruction file win where they differ.
-A change unloads the agents' threads, so the next turn uses the new texts. Instance transfer copies
+The side question prompt adds them too. A change of the text that agents get unloads the agents'
+threads, so the next turn uses the new texts. Instance transfer copies
 them. A host without the capability shows no switch, and its agents get no shared texts.
 
 `host-restart-v1` lets an owner or admin restart a self-hosted server from Restart server in the

@@ -20,6 +20,10 @@ function storedSharedInstructions(parsed: unknown): HostSharedInstructions {
   return { enabled: parsed.enabled === true, aboutUser: parsed.aboutUser, rules: parsed.rules };
 }
 
+function promptText(instructions: HostSharedInstructions): string {
+  return instructions.enabled ? `${instructions.aboutUser.trim()}\0${instructions.rules.trim()}` : "\0";
+}
+
 export class ServerSharedInstructionsPreferenceStore {
   readonly #path: string;
   #instructions: HostSharedInstructions = EMPTY_HOST_SHARED_INSTRUCTIONS;
@@ -58,10 +62,7 @@ export class ServerSharedInstructionsPreferenceStore {
           rules: instructions.rules,
         }).pipe(
           Effect.map(() => {
-            const changed =
-              this.#instructions.enabled !== instructions.enabled ||
-              this.#instructions.aboutUser !== instructions.aboutUser ||
-              this.#instructions.rules !== instructions.rules;
+            const changed = promptText(this.#instructions) !== promptText(instructions);
             this.#instructions = {
               enabled: instructions.enabled,
               aboutUser: instructions.aboutUser,
