@@ -627,6 +627,7 @@ function agentCreateKey(sender: ConversationMessageSender | undefined, operation
 }
 const MAX_SECTION_TEAMMATES = 32;
 const TASK_STOP_WAIT_MS = 15_000;
+const TASK_BACKGROUND_STOP_WAIT_MS = 5_000;
 const STOP_TURN_END_WAIT_MS = 2_000;
 const CODEX_SESSION_IDLE_RELEASE_MS = 5 * 60_000;
 const CODEX_IDLE_SESSION_LIMIT = 1;
@@ -7486,11 +7487,33 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         throw new Error(sourceText("error.backend.threadStillRunning"));
       return found;
     });
+    yield* this.#stopTaskBackgroundWork(task.agentId, task.threadId);
     this.#tasks.close(task);
     yield* this.#tasks.releaseHeldRequests(task);
     this.#attention.expireDetached(task.agentId, task.threadId);
     yield* this.#memoryReview.threadClosed(task.agentId, task.threadId);
     this.#drain.scheduleDrain(task.agentId);
+  }).bind(this);
+
+  readonly #stopTaskBackgroundWork = Effect.fn("AgentService.stopTaskBackgroundWork")(function* (
+    this: AgentService,
+    agentId: string,
+    threadId: string,
+  ) {
+    const agent = this.#store.get(agentId);
+    const externalThreadId = agent ? this.#runningSession(agent, threadId) : undefined;
+    const client = externalThreadId ? this.#conversation.openClientFor(externalThreadId) : undefined;
+    if (!externalThreadId || !client?.running || !client.stopBackgroundWork) return;
+    const stopped = yield* Effect.result(
+      client.stopBackgroundWork(externalThreadId).pipe(Effect.timeoutOption(TASK_BACKGROUND_STOP_WAIT_MS)),
+    );
+    if (Result.isFailure(stopped))
+      logger.warn("The provider did not stop the background commands of a closed task.", {
+        agentId,
+        error: stopped.failure.cause,
+      });
+    else if (Option.isNone(stopped.success))
+      logger.warn("The provider did not stop the background commands of a closed task in time.", { agentId });
   }).bind(this);
 
   reopenTask(input: AgentTaskInput): void {
