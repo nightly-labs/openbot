@@ -3701,16 +3701,16 @@ export class TurnLifecycle {
               this.#planContinuation.waitsForCheck(agentId, laneTaskId),
             ))?.gap ?? null)
           : null;
-      const planWaitsForUser =
+      const planStillContinues = () => this.#planContinuation.continuesPlan(agentId, laneTaskId);
+      const planEndsAfterCheck =
         proposed?.kind === "plan" &&
         latestAssistant !== undefined &&
         (finishCheckWaitsForUser(
-          yield* checkTurn(latestAssistant.text, proposed.current - 1, [], () =>
-            this.#planContinuation.continuesPlan(agentId, laneTaskId),
-          ),
+          yield* checkTurn(latestAssistant.text, proposed.current - 1, [], planStillContinues),
         ) ||
+          !planStillContinues() ||
           !this.#mayContinue(agentId, laneTaskId, turnId, deliveries));
-      const considered = planWaitsForUser
+      const considered = planEndsAfterCheck
         ? null
         : proposed?.kind !== "check"
           ? proposed

@@ -1506,7 +1506,41 @@ try {
       assert.equal(stopLines(agent.id).length, stops, `${item.name}: no stop line shows.`);
       results.push({ name: item.name, turns: item.turns, checks: checked.length });
     }
-    return { cases: results };
+    const sided = await createAgent("Hilo");
+    const mark = loggedTurns().length;
+    const checks = loggedChecks().length;
+    const task = await runCauseEffect(
+      current.service.startTask({
+        agentId: sided.id,
+        text: `Publica el anuncio del hilo. ${verdicts({ verdict: "done", delayMs: 20_000 })} ${plan(
+          {
+            steps: [
+              ["Preparar el anuncio del hilo", "completed"],
+              ["Publicar el anuncio del hilo", "pending"],
+            ],
+            answer: "El anuncio está listo.",
+          },
+          {
+            steps: [
+              ["Preparar el anuncio del hilo", "completed"],
+              ["Publicar el anuncio del hilo", "completed"],
+            ],
+            answer: "El anuncio está publicado.",
+          },
+        )}`,
+      }),
+    );
+    await waitFor("the slow plan check", () => loggedChecks().length > checks);
+    const taskDelivery = current.service
+      .readTask(sided.id, task.id)
+      .messages.find((message) => message.delivery !== undefined)?.delivery?.id;
+    const turnId = turnsSince(mark)[0]?.turnId;
+    assert.ok(taskDelivery && turnId, "The side thread ran the request.");
+    await runCauseEffect(current.service.interrupt(sided.id, turnId, task.threadId));
+    assert.ok(ended(await settled(taskDelivery, 8_000)), "The Stop ends the request before the check answers.");
+    assert.equal(turnsSince(mark).length, 1, "No continuation turn runs after the Stop.");
+    assert.equal(continuationLines(sided.id, task.threadId).length, 0, "The side thread shows no continue line.");
+    return { cases: [...results, { name: "Stop in a side thread during the check", turns: 1 }] };
   });
 
   await check("Stop during a continuation ends the chain, and the next message works", async () => {
