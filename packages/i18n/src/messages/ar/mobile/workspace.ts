@@ -12,6 +12,8 @@ export const messages = {
   "mobile.workspace.status.attempt": "المحاولة {attempt}/{limit}",
   "mobile.workspace.status.attemptPrefix": "المحاولة ",
   "mobile.workspace.status.retryIn": "إعادة المحاولة خلال {seconds} ثانية",
+  "mobile.workspace.status.savedCopy": "نسخة محفوظة",
+  "mobile.workspace.status.tryNow": "حاول الآن",
   "mobile.workspace.section.agents": "الوكلاء",
   "mobile.workspace.error.directoryUnavailable": "دليل الخوادم غير متاح.",
   "mobile.workspace.error.sectionsLoadFailed": "تعذّر تحميل المجلدات. حاول مرة أخرى.",

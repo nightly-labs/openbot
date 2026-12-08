@@ -18,14 +18,9 @@ export const messages = {
   "mobile.auth.scanner.keepCentered": "أبقِ رمز QR في وسط الإطار.",
   "mobile.auth.scanner.connectFallback": "تعذّر على OpenBot ربط هذا الهاتف.",
   "mobile.auth.scanner.cameraFailed": "تعذّر تشغيل الكاميرا. أعد المحاولة.",
-  "mobile.auth.camera.title": "يلزم الوصول إلى الكاميرا",
   "mobile.auth.camera.pairingReason":
     "يستخدم OpenBot الكاميرا فقط لمسح رمز QR لمرة واحدة الظاهر في تطبيق الحاسوب المكتبي.",
   "mobile.auth.camera.invitationReason": "يستخدم OpenBot الكاميرا فقط لمسح رمز QR للدعوة.",
-  "mobile.auth.camera.blocked":
-    "الوصول إلى الكاميرا محظور. فعّله لـ OpenBot في إعدادات الجهاز، ثم ارجع إلى هنا لمسح الرمز.",
-  "mobile.auth.camera.allow": "السماح بالوصول إلى الكاميرا",
-  "mobile.auth.camera.openSettings": "فتح الإعدادات",
   "mobile.auth.signIn.title": "وكلاؤك، في أي مكان.",
   "mobile.auth.signIn.subtitle": "اتصل بـ OpenBot على حاسوبك.",
   "mobile.auth.signIn.helpTitle": "أين رمز QR؟",
@@ -72,6 +67,8 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "رموز غير صحيحة كثيرة جدًا. أرسل رمزًا جديدًا.",
   "mobile.auth.email.error.verifyFailed": "تعذّر على OpenBot التحقق من الرمز. أعد المحاولة.",
   "mobile.auth.error.sessionEnded": "انتهت جلستك. سجّل الدخول مرة أخرى.",
+  "mobile.auth.sessionEnded.title": "سجّلت الخروج",
+  "mobile.auth.sessionEnded.signIn": "تسجيل الدخول",
   "mobile.auth.error.connectionInProgress": "يوجد اتصال آخر قيد التقدم. انتظر حتى يكتمل.",
   "mobile.auth.error.invalidCode": "هذا ليس رمز OpenBot Mobile Connect صالحًا.",
   "mobile.auth.error.codeOutdated": "أنشئ رمز Mobile Connect جديدًا في تطبيق مكتبي محدَّث.",

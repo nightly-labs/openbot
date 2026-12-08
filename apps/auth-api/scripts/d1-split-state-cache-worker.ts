@@ -22,9 +22,14 @@ let offset = 0;
 let measurementTime: number | null = null;
 Date.now = () => measurementTime ?? realNow() + offset;
 
+export interface StateRead {
+  at: number;
+  row: unknown;
+}
+
 interface Isolate {
   target: D1Database;
-  stateReads: number[];
+  stateReads: StateRead[];
   readonly database: D1Database;
 }
 
@@ -41,8 +46,17 @@ function isolateDatabase(name: string, target: D1Database): Isolate {
     stateReads: [],
     database: {
       prepare: (sql) => {
-        if (STATE_READ.test(sql)) isolate.stateReads.push(Date.now());
-        return isolate.target.prepare(sql);
+        const statement = isolate.target.prepare(sql);
+        if (!STATE_READ.test(sql)) return statement;
+        const read: StateRead = { at: Date.now(), row: null };
+        isolate.stateReads.push(read);
+        const first = statement.first.bind(statement);
+        return Object.assign(statement, {
+          first: async () => {
+            read.row = await first();
+            return read.row;
+          },
+        });
       },
       batch: (statements) => isolate.target.batch(statements),
       exec: (query) => isolate.target.exec(query),
@@ -67,7 +81,12 @@ async function run(request: ProbeRequest, env: ProbeEnv) {
       const row = await billingD1(routed)
         .prepare("SELECT count(*) AS rows, coalesce(sum(count), 0) AS total FROM credit_code_limits")
         .first<{ rows: number; total: number }>();
-      return { row, stateReads: isolate.stateReads.length - before, now: Date.now() };
+      return {
+        row,
+        stateReads: isolate.stateReads.length - before,
+        reads: isolate.stateReads.slice(before),
+        now: Date.now(),
+      };
     }
     case "write": {
       const { isolate, env: routed } = bindings(env, request.isolate, request.mode);

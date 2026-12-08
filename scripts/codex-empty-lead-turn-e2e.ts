@@ -15,6 +15,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-empty-lead-turn-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-codex-empty-lead-"));
@@ -300,8 +301,7 @@ function fakeTurns(): FakeTurn[] {
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }

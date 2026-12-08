@@ -12,6 +12,8 @@ export const messages = {
   "mobile.workspace.status.attempt": "ניסיון {attempt}/{limit}",
   "mobile.workspace.status.attemptPrefix": "ניסיון ",
   "mobile.workspace.status.retryIn": "ניסיון חוזר בעוד {seconds} שניות",
+  "mobile.workspace.status.savedCopy": "עותק שמור",
+  "mobile.workspace.status.tryNow": "לנסות עכשיו",
   "mobile.workspace.section.agents": "סוכנים",
   "mobile.workspace.error.directoryUnavailable": "ספריית השרתים אינה זמינה.",
   "mobile.workspace.error.sectionsLoadFailed": "לא ניתן לטעון את התיקיות. יש לנסות שוב.",

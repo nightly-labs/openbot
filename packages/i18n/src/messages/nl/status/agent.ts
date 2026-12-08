@@ -17,6 +17,7 @@ export const messages = {
   "status.agent.modelSwitchedForNoLicense":
     "Google zegt dat je account {previous} niet kan gebruiken. Overgeschakeld naar {model}. Selecteer het om het opnieuw te proberen.",
   "status.agent.modelReturnedAfterError": "Teruggeschakeld naar {model} na de fout bij de aanbieder.",
+  "status.agent.modelReturnedWhenListed": "{model} is weer beschikbaar. Teruggeschakeld naar dit model.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} is niet meer beschikbaar. Overgeschakeld naar {model}.",
   "status.agent.marketplaceSuggested": "Een app uit de marktplaats voorgesteld: {app}.",
   "status.agent.settingShown": "Een instelling getoond: {setting}.",

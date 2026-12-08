@@ -2009,14 +2009,19 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       if (status.phase === "online") {
         connectionWaits.settle(hostId, null);
         resendFailedReads(hostId);
-        void queryClient.refetchQueries(
-          {
-            queryKey: queryKeys.chatMediaFiles(hostId),
-            type: "active",
-            predicate: (query) => query.state.status === "error" && isConnectionStop(query.state.error),
-          },
-          { cancelRefetch: false },
-        );
+        for (const queryKey of [
+          queryKeys.chatMediaFiles(hostId),
+          queryKeys.chatAttachments(hostId),
+          queryKeys.chatAttachmentCopies(hostId),
+        ])
+          void queryClient.refetchQueries(
+            {
+              queryKey,
+              type: "active",
+              predicate: (query) => query.state.status === "error" && isConnectionStop(query.state.error),
+            },
+            { cancelRefetch: false },
+          );
       } else if (!resuming && status.phase !== "connecting")
         connectionWaits.settle(
           hostId,

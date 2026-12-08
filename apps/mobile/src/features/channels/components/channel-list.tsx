@@ -5,7 +5,7 @@ import * as Crypto from "expo-crypto";
 import { Link, router } from "expo-router";
 import { Typography } from "heroui-native";
 import { memo, type ReactNode, useMemo, useRef, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { AndroidRowMenu, folderPinAction, OpenRowMenu } from "@/features/agents/components/agent-context-menu";
 import { AgentPinSwipeRow } from "@/features/agents/components/agent-pin-swipe-row";
 import { AgentUnreadBadge } from "@/features/agents/components/agent-unread-badge";
@@ -37,6 +37,7 @@ import { copyWithHaptic } from "@/shared/lib/clipboard";
 import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, longPressDelay } from "@/shared/lib/platform";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
 import { ChannelAvatar } from "./channel-avatar";
@@ -68,37 +69,40 @@ function useChannelMenuActions(channel: ChannelSummary, serverId: string, sectio
     router.push({ pathname: "/channel-info/[channelId]", params: { channelId: channel.id, serverId } });
   const handleCopyId = () => copyWithHaptic(channel.id);
   const handleDelete = () =>
-    Alert.alert(t("mobile.channel.list.deleteTitle", { name: channel.name }), t("mobile.channel.list.deleteBody"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("common.delete"),
-        style: "destructive",
-        onPress: () => {
-          if (deleting.current) return;
-          deleting.current = true;
-          workspace()
-            .channelStore.command(serverId, {
-              type: "archive",
-              operationId: Crypto.randomUUID(),
-              channelId: channel.id,
-            })
-            .then(() => haptics.notification())
-            .catch((cause: unknown) => {
-              void haptics.notification("error");
-              const text = currentText();
-              showFailureAlert(
-                cause,
-                "team",
-                text.t("mobile.channel.list.deleteFailed"),
-                text.errorMessage(cause, text.t("mobile.channel.list.deleteFailedBody")),
-              );
-            })
-            .finally(() => {
-              deleting.current = false;
-            });
+    showConfirmSheet(
+      t("mobile.channel.list.deleteTitle", { name: channel.name }),
+      t("mobile.channel.list.deleteBody"),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("common.delete"),
+          style: "destructive",
+          onPress: () => {
+            if (deleting.current) return;
+            deleting.current = true;
+            workspace()
+              .channelStore.command(serverId, {
+                type: "archive",
+                operationId: Crypto.randomUUID(),
+                channelId: channel.id,
+              })
+              .then(() => haptics.notification())
+              .catch((cause: unknown) => {
+                const text = currentText();
+                showFailureAlert(
+                  cause,
+                  "team",
+                  text.t("mobile.channel.list.deleteFailed"),
+                  text.errorMessage(cause, text.t("mobile.channel.list.deleteFailedBody")),
+                );
+              })
+              .finally(() => {
+                deleting.current = false;
+              });
+          },
         },
-      },
-    ]);
+      ],
+    );
   return {
     isPinned,
     canPin,

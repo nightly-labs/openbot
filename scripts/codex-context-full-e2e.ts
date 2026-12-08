@@ -9,6 +9,7 @@ import { Effect } from "effect";
 import { HANDOFF_START } from "../src/backend/agent/delivery-content";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { getString, isRecord } from "../src/backend/protocol";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-context-full-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-context-full-"));
@@ -168,8 +169,7 @@ const browser: AgentBrowserHost = {
 
 function protocol(): ProtocolEntry[] {
   try {
-    return readFileSync(logPath, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(logPath, "utf8"))
       .filter(Boolean)
       .map((line) => protocolEntry(JSON.parse(line)));
   } catch {

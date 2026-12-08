@@ -15,6 +15,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/routine-report-failure-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-routine-failure-"));
@@ -266,8 +267,7 @@ function fakeEntries(): LogEntry[] {
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }

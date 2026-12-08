@@ -31,7 +31,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Alert, Pressable, ScrollView, View, type ViewStyle } from "react-native";
+import { Pressable, ScrollView, View, type ViewStyle } from "react-native";
 import Animated, {
   cubicBezier,
   Easing,
@@ -69,6 +69,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { refreshMobileFeatures, useMobileFeature } from "@/shared/lib/mobile-features";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isAndroid, longPressDelay } from "@/shared/lib/platform";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
@@ -248,7 +249,7 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
 
   function confirmExit(server: MobileServer, exit: ServerExit) {
     const text = EXIT_TEXT[exit];
-    Alert.alert(t(text.title, { name: server.name }), t(text.body), [
+    showConfirmSheet(t(text.title, { name: server.name }), t(text.body), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t(text.action),
@@ -265,7 +266,6 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
       await (exit === "leave" ? onLeave : exit === "remove" ? onRemove : onDelete)(server.id);
       void haptics.notification("success");
     } catch (error) {
-      void haptics.notification("error");
       const text = currentText();
       showFailureAlert(
         error,
@@ -285,7 +285,6 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
       await onSetHidden(server.id, visibility === "hide");
       void haptics.notification("success");
     } catch (error) {
-      void haptics.notification("error");
       const text = currentText();
       showFailureAlert(
         error,
@@ -728,18 +727,6 @@ function DrawerServerTools({
   const remoteDesktop = useMobileWorkspaceSelector((current) =>
     serverRowState(current, serverId, (checks) => checks.canControlComputer(serverId)),
   );
-  const library = useMobileWorkspaceSelector((current) =>
-    serverRowState(current, serverId, (checks) => checks.canReadServerStorage(serverId)),
-  );
-  const dashboard = useMobileWorkspaceSelector((current) =>
-    serverRowState(current, serverId, (checks) => checks.canUseDashboard(serverId)),
-  );
-  const providers = useMobileWorkspaceSelector((current) =>
-    serverRowState(current, serverId, (checks) => checks.canManageProviders(serverId)),
-  );
-  const tasksRow = useMobileWorkspaceSelector((current) =>
-    serverRowState(current, serverId, (checks) => checks.canUseTasks(serverId)),
-  );
   const workflowsRow = useMobileWorkspaceSelector((current) =>
     serverRowState(current, serverId, (checks) => checks.canUseWorkflows(serverId)),
   );
@@ -759,16 +746,12 @@ function DrawerServerTools({
     [serverId],
   );
   const tools: Record<DrawerToolId, DrawerTool | null> = {
-    tasks: values.tasks
-      ? {
-          icon: ListChecks,
-          label: t("mobile.app.route.threads"),
-          value: values.tasks.value,
-          accentValue: values.tasks.needsYou,
-        }
-      : tasksRow === "disabled"
-        ? { icon: ListChecks, label: t("mobile.app.route.threads"), disabled: true }
-        : null,
+    tasks: {
+      icon: ListChecks,
+      label: t("mobile.app.route.threads"),
+      value: values.tasks?.value,
+      accentValue: values.tasks?.needsYou,
+    },
     routines: { icon: CalendarClock, label: t("mobile.app.route.schedule"), value: values.nextRoutine },
     workflows: workflows.supported
       ? {
@@ -780,20 +763,11 @@ function DrawerServerTools({
       : workflowsRow === "disabled"
         ? { icon: Waypoints, label: t("mobile.app.route.workflows"), disabled: true }
         : null,
-    dashboard:
-      dashboard === "hidden"
-        ? null
-        : { icon: LayoutDashboard, label: t("mobile.app.route.dashboard"), disabled: dashboard === "disabled" },
+    dashboard: { icon: LayoutDashboard, label: t("mobile.app.route.dashboard") },
     marketplace: { icon: Store, label: t("mobile.app.route.marketplace") },
     usage: { icon: ChartArea, label: t("mobile.app.route.usage"), value: values.usage },
-    library:
-      library === "hidden"
-        ? null
-        : { icon: GalleryVerticalEnd, label: t("mobile.app.route.library"), disabled: library === "disabled" },
-    providers:
-      providers === "hidden"
-        ? null
-        : { icon: Sparkles, label: t("mobile.server.route.providers"), disabled: providers === "disabled" },
+    library: { icon: GalleryVerticalEnd, label: t("mobile.app.route.library") },
+    providers: { icon: Sparkles, label: t("mobile.server.route.providers") },
     remoteDesktop:
       remoteDesktop === "hidden"
         ? null

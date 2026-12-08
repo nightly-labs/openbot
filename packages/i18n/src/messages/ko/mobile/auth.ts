@@ -18,14 +18,9 @@ export const messages = {
   "mobile.auth.scanner.keepCentered": "QR 코드를 프레임 중앙에 맞춰 주세요.",
   "mobile.auth.scanner.connectFallback": "OpenBot이 이 휴대폰을 연결할 수 없어요.",
   "mobile.auth.scanner.cameraFailed": "카메라를 시작할 수 없어요. 다시 시도해 주세요.",
-  "mobile.auth.camera.title": "카메라 접근 권한이 필요해요",
   "mobile.auth.camera.pairingReason":
     "OpenBot은 데스크톱 앱에 표시된 일회용 QR 코드를 스캔하는 데만 카메라를 사용해요.",
   "mobile.auth.camera.invitationReason": "OpenBot은 초대 QR 코드를 스캔하는 데만 카메라를 사용해요.",
-  "mobile.auth.camera.blocked":
-    "카메라 접근이 차단되어 있어요. 기기 설정에서 OpenBot의 카메라 접근을 허용한 다음 여기로 돌아와 코드를 스캔해 주세요.",
-  "mobile.auth.camera.allow": "카메라 접근 허용",
-  "mobile.auth.camera.openSettings": "설정 열기",
   "mobile.auth.signIn.title": "어디서나 내 에이전트와 함께.",
   "mobile.auth.signIn.subtitle": "컴퓨터의 OpenBot에 연결하세요.",
   "mobile.auth.signIn.helpTitle": "QR 코드는 어디에 있나요?",
@@ -72,6 +67,8 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "잘못된 코드를 너무 많이 입력했어요. 새 코드를 보내 주세요.",
   "mobile.auth.email.error.verifyFailed": "OpenBot이 코드를 확인할 수 없어요. 다시 시도해 주세요.",
   "mobile.auth.error.sessionEnded": "세션이 종료되었어요. 다시 로그인해 주세요.",
+  "mobile.auth.sessionEnded.title": "로그아웃되었어요",
+  "mobile.auth.sessionEnded.signIn": "로그인",
   "mobile.auth.error.connectionInProgress": "다른 연결이 진행 중이에요. 끝날 때까지 기다려 주세요.",
   "mobile.auth.error.invalidCode": "올바른 OpenBot 모바일 연결 코드가 아니에요.",
   "mobile.auth.error.codeOutdated": "업데이트된 데스크톱 앱에서 새 모바일 연결 코드를 생성해 주세요.",

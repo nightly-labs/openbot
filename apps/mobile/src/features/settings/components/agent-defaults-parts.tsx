@@ -1,10 +1,12 @@
 import type { AgentDefaultChoice, AgentDefaultSetting, AgentDefaultsOverview } from "@openbot/contracts/ipc";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
-import { Typography } from "heroui-native";
 import { View } from "react-native";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { agentDefaultOn, type useAgentDefaults } from "@/features/settings/model/agent-defaults";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
+import { SaveError } from "@/shared/components/save-error";
+import { LoadFailedView, UnavailableView } from "@/shared/components/states/state-views";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 import { SettingsNote } from "./settings-content";
 
@@ -31,23 +33,26 @@ export function AgentDefaultsStatus({ state }: { state: ReturnType<typeof useAge
   const { t, errorMessage } = useText();
   const { overview, online, rowState, query } = state;
   if (overview) return online ? null : <SettingsNote>{t("mobile.settings.agents.offline")}</SettingsNote>;
-  const text =
-    rowState === "hidden" || query.data === null
-      ? t("mobile.agent.host.unsupported")
-      : !online
-        ? t("mobile.settings.agents.offline")
-        : query.isError
-          ? errorMessage(query.error, t("mobile.settings.agents.loadFailed"))
-          : t("common.loading");
-  return <SettingsNote>{text}</SettingsNote>;
+  if (rowState === "hidden" || query.data === null)
+    return <UnavailableView cause="update" message={t("mobile.agent.host.unsupported")} />;
+  if (!online) return <UnavailableView cause="offline" message={t("mobile.settings.agents.offline")} />;
+  if (query.isError) {
+    const message = errorMessage(query.error, t("mobile.settings.agents.loadFailed"));
+    return (
+      <LoadFailedView
+        title={t("mobile.settings.agents.loadFailed")}
+        message={message === t("mobile.settings.agents.loadFailed") ? null : message}
+        error={query.error}
+        retrying={query.isFetching}
+        onRetry={() => void query.refetch()}
+      />
+    );
+  }
+  return <SettingsNote>{t("common.loading")}</SettingsNote>;
 }
 
-export function AgentDefaultsError({ error }: { error: string | null }) {
-  return error ? (
-    <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-      {error}
-    </Typography.Paragraph>
-  ) : null;
+export function AgentDefaultsError({ error }: { error: SaveFailure | null }) {
+  return <SaveError error={error?.message ?? null} cause={error?.cause} className="px-4" />;
 }
 
 export function AgentDefaultsAvatar({ agent }: { agent: MobileAgent }) {
