@@ -35,6 +35,7 @@ export const messages = {
   "error.workflow.modelImageType":
     "ขั้นตอนโมเดลอ่านได้เฉพาะรูปภาพ PNG, JPEG, GIF และ WebP เชื่อมต่อรูปภาพประเภทใดประเภทหนึ่งเหล่านี้",
   "error.workflow.modelUnavailable": "ไม่สามารถใช้โมเดลของขั้นตอนนี้ได้ เลือกโมเดลอื่นสำหรับขั้นตอนนี้",
+  "error.workflow.providerNoSteps": "{provider} เรียกใช้ขั้นตอนของเวิร์กโฟลว์ไม่ได้ เลือกโมเดลจากผู้ให้บริการอื่นสำหรับขั้นตอนนี้",
   "error.workflow.providerBusy": "ผู้ให้บริการไม่ว่าง รอสักครู่ แล้วรันขั้นตอนอีกครั้ง",
   "error.workflow.providerOffline": "OpenBot เชื่อมต่อผู้ให้บริการไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วรันขั้นตอนอีกครั้ง",
   "error.workflow.providerBilling": "บัญชีไม่มีเครดิต หรือแพ็กเกจไม่รวมโมเดลนี้ ตรวจสอบแพ็กเกจ หรือเลือกโมเดลอื่น",

@@ -49,6 +49,8 @@ export const messages = {
     "Ein Modellschritt kann nur PNG-, JPEG-, GIF- und WebP-Bilder lesen. Verbinde ein Bild in einem dieser Formate.",
   "error.workflow.modelUnavailable":
     "Das Modell dieses Schritts ist nicht verfügbar. Wähle ein anderes Modell für diesen Schritt.",
+  "error.workflow.providerNoSteps":
+    "{provider} kann keine Workflow-Schritte ausführen. Wähle für diesen Schritt ein Modell eines anderen Anbieters.",
   "error.workflow.providerBusy":
     "Der Anbieter ist ausgelastet. Warte einige Minuten und führe den Schritt dann erneut aus.",
   "error.workflow.providerOffline":

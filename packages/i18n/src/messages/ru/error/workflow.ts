@@ -45,6 +45,8 @@ export const messages = {
   "error.workflow.modelImageType":
     "Шаг модели читает только изображения PNG, JPEG, GIF и WebP. Подключите изображение одного из этих типов.",
   "error.workflow.modelUnavailable": "Модель этого шага недоступна. Выберите другую модель для этого шага.",
+  "error.workflow.providerNoSteps":
+    "{provider} не может выполнять шаги рабочих процессов. Выберите для этого шага модель другого провайдера.",
   "error.workflow.providerBusy": "Провайдер занят. Подождите несколько минут и запустите шаг снова.",
   "error.workflow.providerOffline":
     "OpenBot не смог связаться с провайдером. Проверьте подключение к интернету и запустите шаг снова.",
