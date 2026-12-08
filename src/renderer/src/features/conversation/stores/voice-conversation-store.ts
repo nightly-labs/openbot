@@ -57,6 +57,12 @@ const MIN_RANGE_DB = 12;
 const REPLY_PART_GRACE_MS = 500;
 const ECHO_MARGIN_DB = -4;
 const ECHO_FALL_DB = 1.5;
+const ECHO_COUPLING_MARGIN_DB = 6;
+const OUTPUT_ACTIVE_DB = -50;
+const ECHO_COUPLING_STEP_DB = 1;
+const ECHO_COUPLING_QUANTILE = 0.75;
+const ECHO_COUPLING_MIN_DB = -60;
+const ECHO_COUPLING_MAX_DB = ECHO_MARGIN_DB - ECHO_COUPLING_MARGIN_DB;
 const RECORDING_TYPE = "audio/webm;codecs=opus";
 const RECORDING_BITS_PER_SECOND = 32_000;
 
@@ -551,6 +557,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     let noiseDb = Number.POSITIVE_INFINITY;
     let peakDb = Number.NEGATIVE_INFINITY;
     let echoDb = Number.NEGATIVE_INFINITY;
+    let echoCouplingDb = ECHO_COUPLING_MAX_DB;
     let shown = 0;
     let loudFor = 0;
     let quietFor = 0;
@@ -564,13 +571,21 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
         const db = 20 * Math.log10(Math.max(Math.sqrt(sum / samples.length), 1e-5));
         const replying = step === "waiting" && reading() !== null;
         const output = replying && !pushToTalk ? speechOutput(target) : null;
-        echoDb = Math.max(
-          output ? 20 * Math.log10(Math.max(output.level, 1e-5)) : Number.NEGATIVE_INFINITY,
-          echoDb - ECHO_FALL_DB,
-        );
-        const echoed =
-          (output !== null && performance.now() - output.playingSince < REPLY_PART_GRACE_MS) ||
-          (replying && !pushToTalk && db < echoDb + ECHO_MARGIN_DB);
+        const outputDb = output ? 20 * Math.log10(Math.max(output.level, 1e-5)) : Number.NEGATIVE_INFINITY;
+        echoDb = Math.max(outputDb, echoDb - ECHO_FALL_DB);
+        const partStarting = output !== null && performance.now() - output.playingSince < REPLY_PART_GRACE_MS;
+        if (output && outputDb > OUTPUT_ACTIVE_DB)
+          echoCouplingDb = Math.min(
+            ECHO_COUPLING_MAX_DB,
+            Math.max(
+              ECHO_COUPLING_MIN_DB,
+              echoCouplingDb +
+                ECHO_COUPLING_STEP_DB *
+                  (db - echoDb > echoCouplingDb ? ECHO_COUPLING_QUANTILE : ECHO_COUPLING_QUANTILE - 1),
+            ),
+          );
+        const echoMarginDb = echoCouplingDb + ECHO_COUPLING_MARGIN_DB;
+        const echoed = partStarting || (replying && !pushToTalk && db < echoDb + echoMarginDb);
         if (db > DIGITAL_SILENCE_DB) {
           const quietSample = output === null || !Number.isFinite(noiseDb);
           if (current.roomNoise) {
