@@ -98,3 +98,6 @@ export const TasksView = lazy(() =>
 export const ServerOnboarding = lazy(() =>
   import("./features/onboarding/ServerOnboarding").then((module) => ({ default: module.ServerOnboarding })),
 );
+export const WrappedDialog = lazy(() =>
+  import("@openbot/ui/features/wrapped/WrappedDialog").then((module) => ({ default: module.WrappedDialog })),
+);
