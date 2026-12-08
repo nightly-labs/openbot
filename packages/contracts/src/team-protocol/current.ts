@@ -24,6 +24,7 @@ import { AGENT_INSTALL_CAPABILITY } from "./agent-install-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "./agent-instructions-v1";
 import { AGENT_MEMORIES_CAPABILITY } from "./agent-memories-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "./agent-memory-limit-v1";
+import { AGENT_MEMORY_SOURCE_CAPABILITY } from "./agent-memory-source-v1";
 import { AGENT_MODEL_INPUTS_CAPABILITY } from "./agent-model-inputs-v1";
 import { AGENT_NEW_CHAT_CAPABILITY } from "./agent-new-chat-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "./agent-notification-levels-v1";
@@ -391,6 +392,7 @@ export {
   AGENT_INSTRUCTIONS_CAPABILITY,
   AGENT_MEMORIES_CAPABILITY,
   AGENT_MEMORY_LIMIT_CAPABILITY,
+  AGENT_MEMORY_SOURCE_CAPABILITY,
   AGENT_MODEL_INPUTS_CAPABILITY,
   AGENT_NEW_CHAT_CAPABILITY,
   AGENT_NOTIFICATION_LEVELS_CAPABILITY,
@@ -1022,6 +1024,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [SERVER_RECAP_CAPABILITY, V10],
   [AGENT_THREAD_NAMING_CAPABILITY, V10],
   [INLINE_FILE_BODIES_CAPABILITY, V10],
+  [AGENT_MEMORY_SOURCE_CAPABILITY, V10],
   [EMAIL_MULTI_ACCOUNT_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 

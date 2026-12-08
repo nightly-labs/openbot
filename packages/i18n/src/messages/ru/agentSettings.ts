@@ -301,6 +301,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "Память OpenBot",
   "agentSettings.builtinMemory.description":
     "Агент сохраняет и читает свою память. Выключите, чтобы использовать только приложение памяти, например Mem0. Сохранённая память остаётся.",
+  "agentSettings.memorySource.title": "Память",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "Выключена",
+  "agentSettings.memorySource.account": "Аккаунт {name}",
+  "agentSettings.memorySource.signedIn": "Вход выполнен",
+  "agentSettings.memorySource.signIn": "Войти",
+  "agentSettings.memorySource.signingIn": "Вход…",
+  "agentSettings.memorySource.signInTitle": "Вход в {name} для {agent}",
+  "agentSettings.memorySource.signInDescription":
+    "{agent} сохраняет и находит свою память в вашем аккаунте {name}. Каждый агент входит отдельно. Память, которую сохранил OpenBot, остаётся.",
+  "agentSettings.memorySource.readFailed": "Не удалось прочитать настройку памяти.",
   "agentSettings.browserProfile.label": "Профиль браузера",
   "agentSettings.browserProfile.shared": "Общий",
   "agentSettings.browserProfile.agent": "Только этот агент",

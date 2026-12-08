@@ -431,6 +431,15 @@ export const messages = {
   "mobile.agent.planCard.label": "Montrer le plan avant les longues tâches",
   "mobile.agent.planCard.footer":
     "Avant une longue tâche, l’agent montre son plan. Il commence après 10 s ou quand vous appuyez sur Démarrer.",
+  "mobile.agent.memorySource.title": "Mémoire",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "Désactivée",
+  "mobile.agent.memorySource.account": "Compte {name}",
+  "mobile.agent.memorySource.signedIn": "Connecté",
+  "mobile.agent.memorySource.signIn": "Se connecter",
+  "mobile.agent.memorySource.signInTitle": "Se connecter à {name} pour {agent}",
+  "mobile.agent.memorySource.signInDescription":
+    "{agent} enregistre et retrouve ses souvenirs dans votre compte {name}. Chaque agent utilise sa propre connexion. Les souvenirs enregistrés par OpenBot restent.",
   "mobile.agent.builtinMemory.label": "Mémoire OpenBot",
   "mobile.agent.builtinMemory.footer":
     "L’agent enregistre et lit ses propres souvenirs. Désactivez-la pour utiliser seulement une app de mémoire, comme Mem0. Les souvenirs enregistrés restent.",

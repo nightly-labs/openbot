@@ -402,6 +402,15 @@ export const messages = {
   "mobile.agent.browserProfile.saveFailed": "OpenBot 無法更改助手的瀏覽器設定檔。",
   "mobile.agent.planCard.label": "長任務開始前顯示計劃",
   "mobile.agent.planCard.footer": "長任務開始前，助手會先顯示計劃。10 秒後或你點按「開始」時，任務開始。",
+  "mobile.agent.memorySource.title": "記憶",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "關閉",
+  "mobile.agent.memorySource.account": "{name} 帳號",
+  "mobile.agent.memorySource.signedIn": "已登入",
+  "mobile.agent.memorySource.signIn": "登入",
+  "mobile.agent.memorySource.signInTitle": "為 {agent} 登入 {name}",
+  "mobile.agent.memorySource.signInDescription":
+    "{agent} 會在你的 {name} 帳號中儲存和查詢記憶。每個助手使用自己的登入。OpenBot 已儲存的記憶會保留。",
   "mobile.agent.builtinMemory.label": "OpenBot 記憶",
   "mobile.agent.builtinMemory.footer":
     "助手會儲存並讀取自己的記憶。關閉後只使用記憶應用，例如 Mem0。已儲存的記憶會保留。",

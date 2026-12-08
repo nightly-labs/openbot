@@ -590,6 +590,7 @@
     "./features/social-follow/social-follow-toast.css": "./src/features/social-follow/social-follow-toast.css",
     "./features/import/agent-import.css": "./src/features/import/agent-import.css",
     "./features/transfer/instance-transfer.css": "./src/features/transfer/instance-transfer.css",
+    "./features/conversation/AgentMemorySource": "./src/features/conversation/AgentMemorySource.tsx",
     "./features/conversation/AgentSessionSettings": "./src/features/conversation/AgentSessionSettings.tsx",
     "./features/conversation/AgentSettingsPanel": "./src/features/conversation/AgentSettingsPanel.tsx",
     "./features/conversation/AgentSettingsUnavailable": "./src/features/conversation/AgentSettingsUnavailable.tsx",
