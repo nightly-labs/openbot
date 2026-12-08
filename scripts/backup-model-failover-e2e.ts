@@ -48,6 +48,10 @@ const REFUSED_MODEL_SWITCH =
 const REFUSED_REQUEST =
   'API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"This model requires Responses for tool calls; this account only supports Chat Completions"}}';
 const SPENDING_LIMIT_ERROR = "API error (status 402 Payment Required): personal-team-blocked:spending-limit";
+const SPEND_CAP_AT_PLAN_LIMIT =
+  "You've hit your individual spend limit \u00b7 run /usage-credits to raise it, or visit https://claude.ai/admin-settings/usage \u00b7 your Fable limit resets 9am (UTC) \u00b7 Switch to another model to continue.";
+const SPEND_CAP_WITH_RESET_FRAME = "You've hit your individual spend limit \u00b7 run /usage-credits to raise it";
+const CREDITS_OUT = "You're out of usage credits. Run /usage-credits to keep using Claude Code.";
 const defaultClaudeConfig = join(home, ".claude");
 const MODEL_NOT_OFFERED = `There's an issue with the selected model (${PRIMARY}). It may not exist or you may not have access to it.`;
 
@@ -222,6 +226,17 @@ const turn = (message) => {
       (model === ${JSON.stringify(PRIMARY)} || input.includes("usage-exhausted"))) {
     if (!input.includes("usage-chain-empty")) assistant("Checkpoint saved. Only the final step remains.");
     result({ is_error: true, result: "You've hit your limit. Try again later." });
+    return;
+  }
+  if (input.includes("capped-") && process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(defaultClaudeConfig)}) {
+    const said = input.includes("capped-credits-out") ? ${JSON.stringify(CREDITS_OUT)}
+      : input.includes("capped-frame") ? ${JSON.stringify(SPEND_CAP_WITH_RESET_FRAME)} : ${JSON.stringify(SPEND_CAP_AT_PLAN_LIMIT)};
+    const refusal = input.includes("capped-text") ? {} : { api_error: "usage_limit_reached",
+      api_error_params: { rate_limit_info: { status: "rejected", rateLimitType: "seven_day", resetsAt: Math.floor(Date.now() / 1000) + 3600 } } };
+    write({ type: "assistant", error: "rate_limit", ...refusal, message: { id: "msg_" + randomUUID(), type: "message", role: "assistant", model,
+      content: [{ type: "text", text: said }], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } },
+      parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
+    result({ is_error: true, result: said });
     return;
   }
   if (input.includes("refused-key") && process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(defaultClaudeConfig)}) {
@@ -2304,6 +2319,80 @@ try {
     assert.deepEqual(nextModels, [BACKUP], "The next message does not try the refused sign-in again.");
     await restart();
     return { models: ran.map((turn) => turn.model), shown, nextModels };
+  });
+
+  await check("a spend cap at a plan limit moves a pooled agent to another account", async () => {
+    const accounts = new ProviderAccountStore(
+      join(userData, "openbot-provider-accounts-v1.json"),
+      join(root, "provider-accounts"),
+    );
+    await runCauseEffect(accounts.load());
+    await runCauseEffect(accounts.setPool("claude", { leftOut: [] }));
+    await restart(accounts);
+    await waitFor("a second Claude account to connect", () =>
+      service
+        .getStatus()
+        .providers?.find((row) => row.id === "claude")
+        ?.accounts?.some((candidate) => candidate.state === "connected"),
+    );
+    const agent = await create("PooledSpender");
+    await waitFor("the first turn of PooledSpender to end", () =>
+      service.listQueue(agent.id).deliveries.every((delivery) => delivery.status === "completed"),
+    );
+    failing([]);
+    const since = events.length;
+    const before = turns().length;
+    const outcome = await send(agent.id, "capped-text work");
+    assert.equal(outcome.status, "completed", `The message completes on another account: ${outcome.error}`);
+    const ran = turns().slice(before);
+    assert.deepEqual(
+      ran.map((turn) => [turn.model, turn.config === defaultClaudeConfig]),
+      [
+        [PRIMARY, true],
+        [PRIMARY, false],
+      ],
+      "The spend cap refuses the first account once, then the same model answers on another account.",
+    );
+    assert.notEqual(agentOf(agent.id).providerAccountId, undefined, "The agent is on another account.");
+    assert.deepEqual(errorsFor(agent.id, since), [], "No error shows.");
+    await runCauseEffect(accounts.setPool("claude", null));
+    await restart();
+    return { models: ran.map((turn) => turn.model) };
+  });
+
+  await check("out of usage credits stays a spent balance and shows the reason", async () => {
+    const agent = await create("CreditsOut");
+    await waitFor("the first turn of CreditsOut to end", () =>
+      service.listQueue(agent.id).deliveries.every((delivery) => delivery.status === "completed"),
+    );
+    const since = events.length;
+    const outcome = await send(agent.id, "capped-credits-out work");
+    assert.equal(outcome.status, "failed", "The message fails.");
+    const shown = errorsFor(agent.id, since).map((event) => (event.type === "error" ? event.message : ""));
+    assert.equal(shown.length, 1, "The chat shows the reason once.");
+    assert.ok(shown[0]?.includes(CREDITS_OUT), "The chat shows Claude's text.");
+    assert.deepEqual(usageLimitNotices(agent.id, since), [], "No usage limit holds the agent.");
+    return { shown };
+  });
+
+  await check("a spend cap refusal with a reset holds the message with no pool and no backup", async () => {
+    const agent = await create("HeldSpender");
+    await waitFor("the first turn of HeldSpender to end", () =>
+      service.listQueue(agent.id).deliveries.every((delivery) => delivery.status === "completed"),
+    );
+    const since = events.length;
+    const before = turns().length;
+    const receipt = await runCauseEffect(service.sendMessage({ agentId: agent.id, text: "capped-frame work" }));
+    const deliveryId = receipt.deliveries[0]?.id;
+    assert.ok(deliveryId, "The message has a delivery.");
+    await waitFor("the usage limit to hold the agent", () => usageLimitNotices(agent.id, since).length > 0);
+    await waitFor(
+      "the message to wait for the reset",
+      () => mailbox.getDelivery(deliveryId)?.delivery.status === "queued",
+    );
+    assert.equal(turns().length - before, 1, "The refused turn ran once.");
+    assert.deepEqual(errorsFor(agent.id, since), [], "No error shows.");
+    return { status: mailbox.getDelivery(deliveryId)?.delivery.status };
   });
 
   report.passed = true;
