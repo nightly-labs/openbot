@@ -34,9 +34,16 @@ function closesLeft(): number {
   return file && existsSync(file) ? Number(readFileSync(file, "utf8").trim()) || 0 : 0;
 }
 
-function closeAtStart(): boolean {
+function closeStep(): string {
+  const file = process.env.FAKE_CLOSE_STEP_FILE;
+  return file && existsSync(file) ? readFileSync(file, "utf8").trim() : "session";
+}
+
+let modelsSet = 0;
+
+function closeAt(step: string): boolean {
   const left = closesLeft();
-  if (left <= 0) return false;
+  if (left <= 0 || closeStep() !== step) return false;
   writeFileSync(String(process.env.FAKE_CLOSES_FILE), String(left - 1));
   log({ event: "closed" });
   process.exit(0);
@@ -44,7 +51,7 @@ function closeAtStart(): boolean {
 
 const handlers: Record<string, (command: RpcRecord) => void> = {
   get_state: (command) => {
-    if (closeAtStart()) return;
+    if (closeAt("session")) return;
     answer(command, { sessionFile, isStreaming: false, isCompacting: false });
   },
   get_session_stats: (command) => answer(command, { tokens: { ...usage } }),
@@ -64,7 +71,11 @@ const handlers: Record<string, (command: RpcRecord) => void> = {
   get_messages: (command) => answer(command, { messages: [] }),
   get_available_models: (command) =>
     answer(command, { models: [{ provider: "openrouter", id: "fake/close", name: "Fake close" }] }),
-  set_model: (command) => answer(command, { provider: "openrouter", id: "fake/close" }),
+  set_model: (command) => {
+    modelsSet += 1;
+    if (modelsSet > 1 && closeAt("turn")) return;
+    answer(command, { provider: "openrouter", id: "fake/close" });
+  },
   set_thinking_level: (command) => answer(command),
 };
 
