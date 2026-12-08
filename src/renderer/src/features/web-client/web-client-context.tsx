@@ -6,6 +6,7 @@ import type {
   AgentContextState,
   AgentEvent,
   AgentRuntimeApproval,
+  AgentRuntimeChannelTurn,
   AgentStatus,
   AgentVoiceEntry,
   AttachmentSummary,
@@ -203,6 +204,7 @@ interface WebWorkspaceState {
   contextStates: Record<string, AgentContextState>;
   threadContextStates: Record<string, AgentContextState>;
   backgroundWork: Record<string, number>;
+  channelTurns: Record<string, AgentRuntimeChannelTurn>;
   browserTabs: BrowserTab[];
   noticedBrowserTabIds: string[] | null;
   activeBrowserTabId: string | null;
@@ -290,6 +292,7 @@ export function createWebWorkspace(
     contextStates: {},
     threadContextStates: {},
     backgroundWork: {},
+    channelTurns: {},
     browserTabs: [],
     noticedBrowserTabIds: null,
     activeBrowserTabId: null,
@@ -601,6 +604,7 @@ export function createWebWorkspace(
             draft.approvals = [];
             draft.contextStates = {};
             draft.backgroundWork = {};
+            draft.channelTurns = {};
             draft.threadContextStates = {};
             draft.prompts = [];
             draft.progress = {};
@@ -690,6 +694,9 @@ export function createWebWorkspace(
             );
             draft.threadContextStates = Object.fromEntries(
               (event.snapshot.threadContextStates ?? []).map((context) => [context.threadId, context]),
+            );
+            draft.channelTurns = Object.fromEntries(
+              (event.snapshot.channelTurns ?? []).map((turn) => [turn.agentId, turn]),
             );
             draft.backgroundWork = Object.fromEntries(
               (event.snapshot.backgroundWork ?? []).map((work) => [
@@ -1206,6 +1213,7 @@ export function createWebWorkspace(
             draft.approvals = [];
             draft.contextStates = {};
             draft.backgroundWork = {};
+            draft.channelTurns = {};
             draft.threadContextStates = {};
             draft.prompts = [];
             draft.progress = {};
@@ -1361,6 +1369,7 @@ export function createWebWorkspace(
       draft.approvals = [];
       draft.contextStates = {};
       draft.backgroundWork = {};
+      draft.channelTurns = {};
       draft.threadContextStates = {};
       draft.prompts = [];
       draft.progress = {};
@@ -1493,6 +1502,7 @@ export function createWebWorkspace(
       draft.approvals = [];
       draft.contextStates = {};
       draft.backgroundWork = {};
+      draft.channelTurns = {};
       draft.threadContextStates = {};
       draft.prompts = [];
       draft.takeovers = [];

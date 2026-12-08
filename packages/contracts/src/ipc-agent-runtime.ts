@@ -243,6 +243,24 @@ export interface AgentRuntimeSnapshot {
   subagentTurns?: Array<{ agentId: string; turnId: string }>;
   backgroundWork?: Array<{ agentId: string; taskId: string | null; since: number }>;
   planSteps?: AgentRuntimePlanStep[];
+  channelTurns?: AgentRuntimeChannelTurn[];
+}
+
+export interface AgentRuntimeChannelTurn {
+  agentId: string;
+  channelId: string;
+  threadId: string;
+  turnId: string;
+}
+
+export function isAgentRuntimeChannelTurn(value: unknown): value is AgentRuntimeChannelTurn {
+  return (
+    isDynamicRecord(value) &&
+    isIdentifier(value.agentId) &&
+    isIdentifier(value.channelId) &&
+    isIdentifier(value.threadId) &&
+    isIdentifier(value.turnId)
+  );
 }
 
 export interface AgentRuntimePlanStep {
@@ -354,7 +372,11 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
     (value.planSteps === undefined ||
       (Array.isArray(value.planSteps) &&
         value.planSteps.length <= INPUT_LIMITS.hostAgents &&
-        value.planSteps.every(isAgentRuntimePlanStep)))
+        value.planSteps.every(isAgentRuntimePlanStep))) &&
+    (value.channelTurns === undefined ||
+      (Array.isArray(value.channelTurns) &&
+        value.channelTurns.length <= INPUT_LIMITS.hostAgents &&
+        value.channelTurns.every(isAgentRuntimeChannelTurn)))
   );
 }
 

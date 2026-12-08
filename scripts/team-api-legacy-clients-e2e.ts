@@ -44,6 +44,7 @@ import {
   teamProtocolV2AuthenticationTranscript,
 } from "@openbot/contracts/team-protocol";
 import { AGENT_BACKGROUND_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/agent-background-work-v1";
+import { AGENT_CHANNEL_TURNS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-channel-turns-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { AGENT_PLAN_STEPS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-plan-steps-v1";
 import { teamProtocolCapabilityLimit } from "@openbot/contracts/team-protocol/capability-limits";
@@ -746,6 +747,12 @@ try {
   const runtimeSnapshot = hostAgents.getRuntimeSnapshot.bind(hostAgents);
   const sourceBackgroundWork = { agentId: source.id, taskId: null, since: 1_700_000_000_000 };
   const sourcePlanStep = { agentId: source.id, turnId: "turn-source", current: 2, total: 4 };
+  const sourceChannelTurn = {
+    agentId: source.id,
+    channelId: "channel-source",
+    threadId: "thread-source-channel",
+    turnId: "turn-source-channel",
+  };
   hostAgents.getRuntimeSnapshot = () => ({
     ...runtimeSnapshot(),
     contextStates: [sourceContext, contextState(duplicate.copyId, "thread-copy")],
@@ -755,6 +762,15 @@ try {
       { agentId: duplicate.copyId, taskId: "thread-copy", since: 1_700_000_000_000 },
     ],
     planSteps: [sourcePlanStep, { agentId: duplicate.copyId, turnId: "turn-copy", current: 1, total: 3 }],
+    channelTurns: [
+      sourceChannelTurn,
+      {
+        agentId: duplicate.copyId,
+        channelId: "channel-copy",
+        threadId: "thread-copy-channel",
+        turnId: "turn-copy-channel",
+      },
+    ],
   });
 
   async function currentRuntimeSnapshot(capabilities: readonly string[]): Promise<JsonObject> {
@@ -928,6 +944,54 @@ try {
     const malformed = {
       ...wire,
       snapshot: { ...snapshot, planSteps: [{ botId: source.id, turnId: "turn-source", current: 5, total: 4 }] },
+    };
+    assert.equal(decodeTeamProtocolV8BaseCurrentEvent(malformed).kind, "invalid");
+    return { relayed: relayed.status, malformed: "invalid" };
+  });
+
+  await step("agent-channel-turns-v1: a v10 client gets the channel turn of each agent that it can see", async () => {
+    const capabilities = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+    assert.ok(capabilities.includes(AGENT_CHANNEL_TURNS_CAPABILITY), "A v10 client does not ask for it.");
+    assert.ok(
+      !teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9).includes(AGENT_CHANNEL_TURNS_CAPABILITY),
+      "A protocol 9 client asks for agent-channel-turns-v1.",
+    );
+    await setCopyAccess("none");
+    try {
+      const wire = await currentRuntimeSnapshot(capabilities);
+      const decoded = decodeTeamProtocolV8BaseCurrentEvent(wire);
+      assert.ok(
+        decoded.kind === "known" && decoded.event.type === "runtime-snapshot",
+        `The v10 snapshot did not decode: ${JSON.stringify(wire)}.`,
+      );
+      assert.deepEqual(decoded.event.snapshot.channelTurns, [sourceChannelTurn], "Not the visible agent only.");
+      const without = await currentRuntimeSnapshot(
+        capabilities.filter((capability) => capability !== AGENT_CHANNEL_TURNS_CAPABILITY),
+      );
+      assert.ok(!Object.hasOwn(record(without.snapshot, "snapshot"), "channelTurns"), "A client without it got it.");
+      const older = await currentRuntimeSnapshot(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9));
+      assert.ok(!Object.hasOwn(record(older.snapshot, "snapshot"), "channelTurns"), "A protocol 9 client got it.");
+      return { channelTurns: decoded.event.snapshot.channelTurns, without: "released", older: "released" };
+    } finally {
+      await setCopyAccess("manage");
+    }
+  });
+
+  await step("agent-channel-turns-v1: a WebRTC event follows the capability; a bad value fails closed", async () => {
+    const wire = await currentRuntimeSnapshot(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10));
+    const relayed = decodeTeamProtocolV8CurrentEvent(createTeamProtocolV8Event(1, wire, { channelTurns: true }));
+    assert.ok(relayed.status === "known" && relayed.event.type === "runtime-snapshot");
+    assert.ok(
+      relayed.event.snapshot.channelTurns?.some(
+        (turn) => turn.agentId === source.id && turn.channelId === sourceChannelTurn.channelId,
+      ),
+    );
+    const without = createTeamProtocolV8Event(2, wire, {});
+    assert.ok(without.type === "event" && !JSON.stringify(without.payload).includes("channelTurns"));
+    const snapshot = record(wire.snapshot, "snapshot");
+    const malformed = {
+      ...wire,
+      snapshot: { ...snapshot, channelTurns: [{ botId: source.id, channelId: "", threadId: "t", turnId: "u" }] },
     };
     assert.equal(decodeTeamProtocolV8BaseCurrentEvent(malformed).kind, "invalid");
     return { relayed: relayed.status, malformed: "invalid" };

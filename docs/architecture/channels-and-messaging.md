@@ -307,6 +307,14 @@ interface (see below).
 execution threads, and human read positions in SQLite. Migration 18 adds these projections without
 changing existing agent data. Channel commands use the orchestration log and command receipts.
 Messages have stable IDs and per-channel sequences. A channel projection can be rebuilt from its events.
+The channel service consumes the `turn-started` and `turn-completed` events of a channel thread, so
+clients do not get them. The runtime snapshot names the running channel turn of each agent in
+`channelTurns` (agent, channel, thread and turn), and the backend sends a new snapshot when a channel
+turn starts or ends. A client on a host with `agent-channel-turns-v1` (protocol 10) gets the field.
+The agent's own chat then shows "Working in {channel}" while the agent works in a channel that the
+client can see. A host without the capability sends no field, and the chat shows the row only for the
+channel-task queue hold, as before.
+
 Archiving stops channel work and retains its records. Restore makes the chat available for new messages again. Neither action removes agents or linked conversations. The sidebar calls archiving "Delete". On desktop and web, the row menu in Deleted channels restores a channel; it shows to the people who can delete one.
 
 A channel can have a picture. `channel_json` keeps an optional icon (`{ name, hue }`) and an
