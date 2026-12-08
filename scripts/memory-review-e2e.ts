@@ -14,7 +14,6 @@ import { Effect } from "effect";
 import type { LearnedSkillDraft, SkillLearner } from "../src/backend/agent/skill-learning";
 import type { LocalSkillTools } from "../src/backend/agent/skill-tools";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
-import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/memory-review-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-memory-review-"));
@@ -252,7 +251,8 @@ function logged(method: string): { text: string; model: string; result: unknown 
   } catch {
     return [];
   }
-  return completeLines(text)
+  return text
+    .split("\n")
     .slice(0, -1)
     .filter(Boolean)
     .map((line): { method: string; text: string; model: string; result: unknown } => JSON.parse(line))
