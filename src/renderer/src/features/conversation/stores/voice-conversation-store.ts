@@ -139,6 +139,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   });
   let generation = 0;
   let disposed = false;
+  let echoCouplingDb = ECHO_COUPLING_MAX_DB;
   let turn: Turn | undefined;
   let ready = false;
   let loading = false;
@@ -557,7 +558,6 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     let noiseDb = Number.POSITIVE_INFINITY;
     let peakDb = Number.NEGATIVE_INFINITY;
     let echoDb = Number.NEGATIVE_INFINITY;
-    let echoCouplingDb = ECHO_COUPLING_MAX_DB;
     let shown = 0;
     let loudFor = 0;
     let quietFor = 0;
