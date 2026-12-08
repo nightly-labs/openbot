@@ -1812,8 +1812,8 @@ export function createRemoteTeamPeer(
         const pending = pendingRequests.get(frame.requestId);
         if (!pending) return;
         pending.profile?.responded(data);
-        const inline =
-          "error" in frame || !isDynamicRecord(frame.result) ? null : readInlineFileBody(frame.result.file);
+        const result = "error" in frame ? null : frame.result;
+        const inline = isDynamicRecord(result) ? yield* peerDecode(() => readInlineFileBody(result.file)) : null;
         if ("error" in frame)
           pending.reject(referenced(frame.error.message, referenceFrom("host", frame.error.status, frame.error.code)));
         else if (!isDynamicRecord(frame.result) || !isNumber(frame.result.status) || !("body" in frame.result)) {

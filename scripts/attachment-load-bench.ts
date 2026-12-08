@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { mkdir, mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, open, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
@@ -18,6 +18,7 @@ const MEGABITS_PER_SECOND = Number(process.env.BENCH_MEGABITS ?? 20);
 const ONE_WAY_MS = ROUND_TRIP_MS / 2;
 const LINK_BYTES_PER_MS = (MEGABITS_PER_SECOND * 1024 * 1024) / 8 / 1000;
 const PIECE_BYTES = 512 * 1024;
+const SETTLED_MS = 2_100;
 const PHOTOS = [
   { name: "aerial", originalBytes: 8_355_508, previewBytes: 58_101 },
   { name: "background", originalBytes: 4_744_778, previewBytes: 79_247 },
@@ -129,6 +130,16 @@ async function pool<T>(items: T[], width: number, work: (item: T) => Promise<unk
   );
 }
 
+async function untilSettled(path: string): Promise<void> {
+  for (;;) {
+    const metadata = await stat(path, { bigint: true });
+    const changed = Number((metadata.mtimeNs > metadata.ctimeNs ? metadata.mtimeNs : metadata.ctimeNs) / 1_000_000n);
+    const remaining = changed + SETTLED_MS - Date.now();
+    if (remaining <= 0) return;
+    await new Promise((done) => setTimeout(done, remaining));
+  }
+}
+
 async function localReads() {
   const root = await mkdtemp(join(tmpdir(), "openbot-attachment-bench-local-"));
   try {
@@ -158,6 +169,7 @@ async function localReads() {
     const photos = committed.slice(0, 20);
     const video = committed[20];
     if (!video) throw new Error("The video was not stored.");
+    for (const attachment of committed) await untilSettled(attachment.path);
     const passes: number[] = [];
     for (let pass = 0; pass < 3; pass += 1)
       passes.push(

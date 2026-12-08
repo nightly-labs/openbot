@@ -556,6 +556,7 @@ export class AttachmentFiles {
 }
 
 const VERIFIED_FILES_LIMIT = 4096;
+const VERIFIED_FILE_SETTLED_MS = 2_000n;
 const verifiedFiles = new Set<string>();
 
 function fileFingerprint(path: string, sha256: string, metadata: BigIntStats): string {
@@ -568,6 +569,11 @@ function fileFingerprint(path: string, sha256: string, metadata: BigIntStats): s
     String(metadata.mtimeNs),
     String(metadata.ctimeNs),
   ]);
+}
+
+function isSettled(metadata: BigIntStats): boolean {
+  const changedMs = (metadata.mtimeNs > metadata.ctimeNs ? metadata.mtimeNs : metadata.ctimeNs) / 1_000_000n;
+  return BigInt(Date.now()) - changedMs > VERIFIED_FILE_SETTLED_MS;
 }
 
 function rememberVerifiedFile(fingerprint: string): void {
@@ -597,7 +603,7 @@ const resolveManagedAttachmentEffect = Effect.fn("Attachments.resolveManagedAtta
           attachment.sha256
         )
           return null;
-        rememberVerifiedFile(fingerprint);
+        if (isSettled(metadata)) rememberVerifiedFile(fingerprint);
       }
       return { path: canonicalPath, mimeType: attachment.mimeType, name: attachment.name };
     } catch {

@@ -185,6 +185,7 @@ const MAXIMUM_BUFFERED_EVENTS = 2_000;
 const MAXIMUM_PENDING_SYNC_CONTROLS = 256;
 const MAXIMUM_BUFFERED_EVENT_CHARACTERS = 32 * 1024 * 1024;
 const MAXIMUM_KEPT_RESPONSES = 1_000;
+const INLINE_FILE_BODY_PEER_BUDGET_BYTES = 256 * 1024;
 const MAXIMUM_KEPT_RESPONSE_CHARACTERS = 4 * 1024 * 1024;
 const MAXIMUM_DESKTOP_STREAMS = 6;
 
@@ -240,6 +241,8 @@ export class TeamWebRtcHostPeer {
   readonly #responses = new Map<string, string>();
   #responseCharacters = 0;
   readonly #responsesInFlight = new Map<string, Fiber.Fiber<string, RemoteWorkflowError>>();
+  readonly #inlineBodies = new Map<string, number>();
+  #inlineBodyBytes = 0;
   readonly #events = new Map<number, string>();
   #eventCharacters = 0;
   #peerCapabilities = new Set<string>();
@@ -689,10 +692,27 @@ export class TeamWebRtcHostPeer {
         if (this.#responsesInFlight.get(inFlightKey) === pending) this.#responsesInFlight.delete(inFlightKey);
       });
     }
-    const response = yield* Fiber.join(responseOperation);
-    if (this.#peerId !== peerId || this.#localSessionId !== sessionId) return;
-    yield* HostPeerTransport.use((transport) => transport.send(peerId, "rpc", response));
+    yield* Effect.gen({ self: this }, function* () {
+      const response = yield* Fiber.join(responseOperation);
+      if (this.#peerId !== peerId || this.#localSessionId !== sessionId) return;
+      yield* HostPeerTransport.use((transport) => transport.send(peerId, "rpc", response));
+    }).pipe(Effect.ensuring(Effect.sync(() => this.#releaseInlineBody(request.requestId))));
   });
+
+  #holdInlineBody(requestId: string, bytes: number): boolean {
+    if (this.#inlineBodies.has(requestId) || this.#inlineBodyBytes + bytes > INLINE_FILE_BODY_PEER_BUDGET_BYTES)
+      return false;
+    this.#inlineBodies.set(requestId, bytes);
+    this.#inlineBodyBytes += bytes;
+    return true;
+  }
+
+  #releaseInlineBody(requestId: string): void {
+    const bytes = this.#inlineBodies.get(requestId);
+    if (bytes === undefined) return;
+    this.#inlineBodies.delete(requestId);
+    this.#inlineBodyBytes -= bytes;
+  }
 
   #keepResponse(requestId: string, response: string): void {
     this.#forgetResponse(requestId);
@@ -931,7 +951,8 @@ export class TeamWebRtcHostPeer {
             if (
               peerCapabilities.has(INLINE_FILE_BODIES_CAPABILITY) &&
               declaredSize !== undefined &&
-              declaredSize <= INLINE_FILE_BODY_MAX_BYTES
+              declaredSize <= INLINE_FILE_BODY_MAX_BYTES &&
+              this.#holdInlineBody(requestId, declaredSize)
             ) {
               const bytes = Buffer.from(yield* remoteCall(() => response.arrayBuffer()));
               const answer: TeamProtocolV2Json = {

@@ -103,7 +103,7 @@ export function createWebAttachmentMedia(
     publish();
   };
   const limited = createDownloadLimit(CONCURRENT_DOWNLOADS);
-  const copyLimited = createDownloadLimit(CONCURRENT_COPY_DOWNLOADS);
+  const copyLimited = createDownloadLimit(CONCURRENT_COPY_DOWNLOADS, true);
 
   const entryFor = (attachment: AttachmentSummary, type: string, bytes: Uint8Array<ArrayBuffer>): Entry => {
     const blob = new Blob([bytes], { type });

@@ -4,7 +4,7 @@ export const INLINE_FILE_BODIES_CAPABILITY = "inline-file-bodies-v1";
 
 export const INLINE_FILE_BODY_MAX_BYTES = 192 * 1024;
 
-const INLINE_FILE_BODY_MAX_BASE64_LENGTH = Math.ceil(INLINE_FILE_BODY_MAX_BYTES / 3) * 4;
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/u;
 
 export interface InlineFileBody {
   name: string;
@@ -14,9 +14,18 @@ export interface InlineFileBody {
 }
 
 export function readInlineFileBody(file: unknown): InlineFileBody | null {
-  if (!isDynamicRecord(file) || !isString(file.inline)) return null;
-  if (!isString(file.name) || !isString(file.mimeType) || !isNumber(file.size)) return null;
-  if (!Number.isSafeInteger(file.size) || file.size < 0 || file.size > INLINE_FILE_BODY_MAX_BYTES) return null;
-  if (file.inline.length > INLINE_FILE_BODY_MAX_BASE64_LENGTH) return null;
+  if (!isDynamicRecord(file) || !Object.hasOwn(file, "inline")) return null;
+  if (
+    !isString(file.inline) ||
+    !isString(file.name) ||
+    !isString(file.mimeType) ||
+    !isNumber(file.size) ||
+    !Number.isSafeInteger(file.size) ||
+    file.size < 0 ||
+    file.size > INLINE_FILE_BODY_MAX_BYTES ||
+    file.inline.length !== Math.ceil(file.size / 3) * 4 ||
+    !BASE64.test(file.inline)
+  )
+    throw new Error("The host sent an invalid inline file.");
   return { name: file.name, mimeType: file.mimeType, size: file.size, inline: file.inline };
 }

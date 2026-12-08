@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { mkdir, mkdtemp, open, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, open, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Effect } from "effect";
@@ -11,6 +11,17 @@ const artifactPath = join(workspace, ".openbot-build", "attachment-resolve-speed
 const FILE_BYTES = 100 * 1024 * 1024;
 const VIDEO_PIECE_BYTES = 512 * 1024;
 const REPEATED_RESOLVES = 200;
+const SETTLED_MS = 2_100;
+
+async function untilSettled(path: string): Promise<void> {
+  for (;;) {
+    const metadata = await stat(path, { bigint: true });
+    const changed = Number((metadata.mtimeNs > metadata.ctimeNs ? metadata.mtimeNs : metadata.ctimeNs) / 1_000_000n);
+    const remaining = changed + SETTLED_MS - Date.now();
+    if (remaining <= 0) return;
+    await new Promise((done) => setTimeout(done, remaining));
+  }
+}
 
 async function timed<T>(work: () => Promise<T>): Promise<{ value: T; ms: number }> {
   const started = performance.now();
@@ -51,6 +62,7 @@ async function run() {
       ),
     );
     assert.ok(attachment);
+    await untilSettled(attachment.path);
 
     const first = await timed(() => Effect.runPromise(files.resolveTransfer(attachment)));
     assert.ok(first.value);

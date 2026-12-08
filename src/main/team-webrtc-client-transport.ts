@@ -671,7 +671,14 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         }
         const fileRecord = isDynamicRecord(envelope.file) ? envelope.file : null;
         const transferId = fileRecord && isString(fileRecord.transferId) ? fileRecord.transferId : null;
-        const inline = readInlineFileBody(envelope.file);
+        const inline = yield* remoteDecode(() => readInlineFileBody(envelope.file)).pipe(
+          Effect.mapError(
+            () =>
+              new RemoteWorkflowError({
+                cause: new TeamWebRtcRequestError(502, "protocol_error", "The host returned an invalid file."),
+              }),
+          ),
+        );
         const file = transferId
           ? yield* this.#files.consume(hostId, transferId)
           : inline
