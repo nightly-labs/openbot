@@ -10,6 +10,7 @@ import {
   type CreditMediaModel,
   type CreditMediaRequestProblem,
   creditMediaCost,
+  creditMediaInputType,
   creditMediaRequestProblem,
   creditMediaSpendable,
 } from "@openbot/contracts/credit-media";
@@ -796,7 +797,12 @@ export class CreditMediaTools {
       const role = roles[index];
       const bytes = files[index];
       return Effect.succeed(
-        role && bytes ? { mimeType: attachmentMimeTypeForName(role.path), bytes: Effect.succeed(bytes) } : null,
+        role && bytes
+          ? {
+              mimeType: creditMediaInputType(bytes) ?? attachmentMimeTypeForName(role.path),
+              bytes: Effect.succeed(bytes),
+            }
+          : null,
       );
     };
     return Effect.suspend(() => {
