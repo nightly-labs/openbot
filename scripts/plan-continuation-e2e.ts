@@ -1461,6 +1461,54 @@ try {
     return { turns: 1 };
   });
 
+  await check("open steps that wait for a human action, in any language, do not continue", async () => {
+    const agent = await createAgent("Handoff");
+    const cases: { name: string; verdict: Verdict; turns: number }[] = [
+      { name: "user", verdict: { verdict: "user" }, turns: 1 },
+      { name: "blocked", verdict: { verdict: "blocked" }, turns: 1 },
+      { name: "done", verdict: { verdict: "done" }, turns: 2 },
+      { name: "no JSON", verdict: "No sé.", turns: 2 },
+    ];
+    const results = [];
+    for (const item of cases) {
+      const mark = loggedTurns().length;
+      const checks = loggedChecks().length;
+      const lines = continuationLines(agent.id).length;
+      const stops = stopLines(agent.id).length;
+      const id = await send(
+        agent.id,
+        `Publica el anuncio, caso ${item.name}. ${verdicts(item.verdict)} ${plan(
+          {
+            steps: [
+              ["Preparar el anuncio", "completed"],
+              [`Publicar el anuncio ${item.name}`, "pending"],
+            ],
+            answer: "El siguiente paso necesita tu acción: inicia sesión en la cuenta en el navegador.",
+          },
+          {
+            steps: [
+              ["Preparar el anuncio", "completed"],
+              [`Publicar el anuncio ${item.name}`, "completed"],
+            ],
+            answer: "El anuncio está publicado.",
+          },
+        )}`,
+      );
+      assert.equal(await settled(id), "completed");
+      const checked = loggedChecks().slice(checks);
+      assert.ok(checked.length >= 1, `${item.name}: the finish check runs before the plan continues.`);
+      assert.ok(
+        checked[0]?.text.includes("inicia sesión en la cuenta"),
+        `${item.name}: the check reads the agent's answer.`,
+      );
+      assert.equal(turnsSince(mark).length, item.turns, `${item.name}: the turn count.`);
+      assert.equal(continuationLines(agent.id).length - lines, item.turns - 1, `${item.name}: the continue lines.`);
+      assert.equal(stopLines(agent.id).length, stops, `${item.name}: no stop line shows.`);
+      results.push({ name: item.name, turns: item.turns, checks: checked.length });
+    }
+    return { cases: results };
+  });
+
   await check("Stop during a continuation ends the chain, and the next message works", async () => {
     const agent = await createAgent("Stopped");
     const mark = loggedTurns().length;

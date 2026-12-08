@@ -83,8 +83,10 @@ import {
   FINISH_CHECK_DEADLINE_MS,
   type FinishCheckChatLine,
   type FinishCheckInput,
+  type FinishCheckOutcome,
   type FinishCheckResult,
   finishCheckGap,
+  finishCheckWaitsForUser,
   namesRoutineOnlyTool,
   ROUTINE_RUN_AUTHOR,
 } from "./finish-check";
@@ -1118,7 +1120,8 @@ export class TurnLifecycle {
     earlierGaps: readonly string[],
     awaitsTeammate: boolean,
     origin: DeliveryContext | null,
-  ): Effect.Effect<string | null> {
+    pending: () => boolean,
+  ): Effect.Effect<FinishCheckOutcome | null> {
     const check = this.#hooks.checkFinish;
     if (!check) return Effect.succeed(null);
     const redact = (text: string) => redactText(this.#hooks.redactMcp(text));
@@ -1198,8 +1201,7 @@ export class TurnLifecycle {
       continuations,
       ...(awaitsTeammate ? { awaitsTeammate } : {}),
     };
-    const mayContinue = () =>
-      this.#planContinuation.waitsForCheck(agentId, taskId) && this.#mayContinue(agentId, taskId, turnId, deliveries);
+    const mayContinue = () => pending() && this.#mayContinue(agentId, taskId, turnId, deliveries);
     const aborted = Effect.sync(() => !mayContinue()).pipe(
       Effect.repeat({ until: (stop) => stop, schedule: Schedule.spaced(FINISH_CHECK_ABORT_POLL) }),
       Effect.as(null),
@@ -1214,12 +1216,12 @@ export class TurnLifecycle {
       Effect.map((result) => {
         if (result === null || !mayContinue()) return null;
         const gap = finishCheckGap(result);
-        if (gap === null || !userTurn || !namesRoutineOnlyTool(gap)) return gap;
+        if (gap === null || !userTurn || !namesRoutineOnlyTool(gap)) return { verdict: result.verdict, gap };
         logger.info("A finish check asked for a routine-only tool in a user's request, so the request ends.", {
           agentId,
           turnId,
         });
-        return null;
+        return { verdict: result.verdict, gap: null };
       }),
       Effect.catchCause((cause) =>
         Effect.sync(() => {
@@ -3671,26 +3673,46 @@ export class TurnLifecycle {
                 step.endedAt === null ? null : (toolOutcomes.get(step.id)?.evidence ?? null),
               ),
             });
+      const checkTurn = (
+        answer: string,
+        continuations: number,
+        earlierGaps: readonly string[],
+        pending: () => boolean,
+      ) =>
+        this.#checkFinish(
+          agentId,
+          laneTaskId,
+          turnId,
+          snapshot,
+          deliveries,
+          toolSteps,
+          toolOutcomes,
+          turnPlan,
+          answer,
+          continuations,
+          earlierGaps,
+          awaitsEarlierRequest,
+          origin,
+          pending,
+        );
       const gap =
         proposed?.kind === "check" && checkedAnswer !== undefined
-          ? yield* this.#checkFinish(
-              agentId,
-              laneTaskId,
-              turnId,
-              snapshot,
-              deliveries,
-              toolSteps,
-              toolOutcomes,
-              turnPlan,
-              checkedAnswer,
-              proposed.continuations,
-              proposed.earlierGaps,
-              awaitsEarlierRequest,
-              origin,
-            )
+          ? ((yield* checkTurn(checkedAnswer, proposed.continuations, proposed.earlierGaps, () =>
+              this.#planContinuation.waitsForCheck(agentId, laneTaskId),
+            ))?.gap ?? null)
           : null;
-      const considered =
-        proposed?.kind !== "check"
+      const planWaitsForUser =
+        proposed?.kind === "plan" &&
+        latestAssistant !== undefined &&
+        (finishCheckWaitsForUser(
+          yield* checkTurn(latestAssistant.text, proposed.current - 1, [], () =>
+            this.#planContinuation.continuesPlan(agentId, laneTaskId),
+          ),
+        ) ||
+          !this.#mayContinue(agentId, laneTaskId, turnId, deliveries));
+      const considered = planWaitsForUser
+        ? null
+        : proposed?.kind !== "check"
           ? proposed
           : gap === null
             ? null

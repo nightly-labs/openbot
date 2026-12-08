@@ -27,6 +27,17 @@ export const FinishCheckResult = Schema.Struct({
 });
 export type FinishCheckResult = typeof FinishCheckResult.Type;
 
+export interface FinishCheckOutcome {
+  verdict: FinishCheckResult["verdict"];
+  gap: string | null;
+}
+
+const WAITS_FOR_USER_VERDICTS: ReadonlySet<FinishCheckResult["verdict"]> = new Set(["user", "blocked"]);
+
+export function finishCheckWaitsForUser(outcome: FinishCheckOutcome | null): boolean {
+  return outcome !== null && WAITS_FOR_USER_VERDICTS.has(outcome.verdict);
+}
+
 interface FinishCheckStep extends ConversationTraceStep {
   tool?: string | undefined;
   result?: string | undefined;

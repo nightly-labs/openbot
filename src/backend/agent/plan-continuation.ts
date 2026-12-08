@@ -465,6 +465,10 @@ export class PlanContinuation {
     return chain?.kind === "finishCheck" && chain.gap === null;
   }
 
+  continuesPlan(agentId: string, taskId: string | null): boolean {
+    return this.#chains.get(laneKey(agentId, taskId))?.kind === "plan";
+  }
+
   afterFailedCompaction(input: {
     agentId: string;
     taskId: string | null;
