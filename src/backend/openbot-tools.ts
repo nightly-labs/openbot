@@ -12,6 +12,13 @@ import {
   FEEDBACK_FINDERS,
   FEEDBACK_SURFACES,
 } from "@openbot/contracts/feedback";
+import {
+  HEALTH_INTERVALS,
+  HEALTH_LIMITS,
+  HEALTH_TYPES,
+  HEALTH_WORKOUT_ACTIVITIES,
+  HEALTH_WRITABLE_TYPES,
+} from "@openbot/contracts/health";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { API_KEY_NAME_PATTERN, CONNECTOR_IDS, VAULT_API_KEY_LIMIT, VAULT_NOTES_LIMIT } from "@openbot/contracts/ipc";
 import { isUiBlockId, UI_BLOCK_LIMITS } from "@openbot/contracts/ui-blocks";
@@ -248,6 +255,35 @@ export const removeApiKeyToolSchema = z.strictObject({ name: apiKeyNameSchema })
 
 export const requestLocationToolSchema = z.strictObject({
   reason: uiTextSchema(UI_BLOCK_LIMITS.title).describe("Why you need it, in the user's language."),
+});
+
+const healthReasonSchema = uiTextSchema(UI_BLOCK_LIMITS.title).describe("Why you need it, in the user's language.");
+const healthTimeSchema = z.iso.datetime({ offset: true });
+
+export const readHealthToolSchema = z.strictObject({
+  reason: healthReasonSchema,
+  types: z.array(z.enum(HEALTH_TYPES)).min(1).max(HEALTH_TYPES.length),
+  start: healthTimeSchema,
+  end: healthTimeSchema.optional().describe("The default is now."),
+  interval: z.enum(HEALTH_INTERVALS).optional().describe("The default is day."),
+});
+
+export const writeHealthToolSchema = z.strictObject({
+  reason: healthReasonSchema,
+  entries: z
+    .array(
+      z.strictObject({
+        type: z.enum(HEALTH_WRITABLE_TYPES),
+        value: z.number().optional(),
+        start: healthTimeSchema.optional(),
+        end: healthTimeSchema.optional(),
+        activity: z.enum(HEALTH_WORKOUT_ACTIVITIES).optional(),
+        energyKcal: z.number().optional(),
+        distanceMeters: z.number().optional(),
+      }),
+    )
+    .min(1)
+    .max(HEALTH_LIMITS.writeEntries),
 });
 
 export const saveApiKeyToolSchema = z.strictObject({
@@ -769,6 +805,25 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     description:
       'Ask the user for their current location when the request needs where they are, such as places near them or local weather. This computer\'s location is not theirs. Result: "shared" with latitude, longitude, accuracyMeters and capturedAt, or with a typed place; "declined"; or "expired". Not in a channel or an external chat.',
     shape: requestLocationToolSchema.shape,
+  },
+  {
+    name: "read_health",
+    description: [
+      "Read the user's Apple Health data on their iPhone when the request needs it. The user allows it on the phone.",
+      "Units: steps count; distance m; activeEnergy, dietaryEnergy kcal; heartRate, restingHeartRate bpm; heartRateVariability ms; sleep, mindfulMinutes min; weight kg; bodyFat %; water mL; caffeine mg; protein, carbohydrates, fat g.",
+      `You get a sum, or average, min and max, for each period; sleep minutes by stage; up to ${HEALTH_LIMITS.workouts} workouts. At most ${HEALTH_LIMITS.values} values (types other than workouts × periods) and ${HEALTH_LIMITS.rangeDays} days.`,
+      'Result: "shared" with data and noData; "declined"; or "expired". Not in a channel or an external chat.',
+    ].join(" "),
+    shape: readHealthToolSchema.shape,
+  },
+  {
+    name: "write_health",
+    description: [
+      "Save entries in the user's Apple Health on their iPhone when the user asks you to log something. The user allows it on the phone.",
+      "value in the units of read_health; start defaults to now. sleep, mindfulMinutes and workouts need start and end, at most 24 hours apart; workouts need activity. No future times.",
+      'Result: "saved" with a status for each entry (saved, denied, failed); "declined"; or "expired". Not in a channel or an external chat.',
+    ].join(" "),
+    shape: writeHealthToolSchema.shape,
   },
   {
     name: "list_api_keys",
