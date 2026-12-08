@@ -464,6 +464,7 @@ async function measure() {
     ["POST", /^\/v2\/remote\/invites\/accept$/u, "v2/remote/invites/accept.ts", []],
     ["POST", /^\/v2\/remote\/resume\/validate-batch$/u, "v2/remote/resume/validate-batch.ts", []],
     ["POST", /^\/v1\/auth\/logout$/u, "v1/auth/logout.ts", []],
+    ["POST", /^\/v1\/team-auth\/ticket$/u, "v1/team-auth/ticket.ts", []],
     ["POST", /^\/v1\/auth\/email\/start$/u, "v1/auth/email/start.ts", []],
     ["POST", /^\/v1\/auth\/email\/verify$/u, "v1/auth/email/verify.ts", []],
     ["POST", /^\/v1\/media\/jobs\/?$/u, "v1/media/jobs/index.ts", []],
@@ -1158,7 +1159,7 @@ async function measure() {
   const sessionReads = (answer: Answer) => answer.statements.filter((entry) => SESSION_USER_SQL.test(entry.sql));
   const insertSession =
     "INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?)";
-  for (const id of ["reader", "revoker", "elsewhere"])
+  for (const id of ["reader", "revoker", "elsewhere", "minter"])
     await seed(
       "INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 1)",
       id,
@@ -1268,6 +1269,28 @@ async function measure() {
       revokedElsewhereReads[0]?.instance === "replica" &&
       revokedElsewhereReads[1]?.instance === "primary",
     { status: revokedElsewhere.status, statements: revokedElsewhere.statements.map(describe) },
+  );
+  await catchUp();
+  world.lag = false;
+
+  const minterToken = "replica-minter-token-0001";
+  await seed(insertSession, "auth-minter", "minter", tokenHash(minterToken), NOW + 30 * DAY_MS, Date.now(), Date.now());
+  await send("/v1/me", { token: minterToken });
+  world.lag = true;
+  await primaryOnly("UPDATE auth_sessions SET revoked_at = ? WHERE id = 'auth-minter'", Date.now());
+  const minterMe = await send("/v1/me", { token: minterToken });
+  const minterTicket = await send("/v1/team-auth/ticket", {
+    ...json("POST", { serverId: "6f1c2b7e-4d3a-4e8b-9c1d-2a3b4c5d6e7f" }),
+    token: minterToken,
+  });
+  const minterTicketReads = sessionReads(minterTicket);
+  check(
+    "POST /v1/team-auth/ticket of a session revoked on the primary is refused while the replica still has the session",
+    minterMe.status === 200 &&
+      minterTicket.status === 401 &&
+      minterTicketReads.length > 0 &&
+      minterTicketReads.every((entry) => entry.instance === "primary"),
+    { me: minterMe.status, status: minterTicket.status, statements: minterTicket.statements.map(describe) },
   );
   await catchUp();
   world.lag = false;
