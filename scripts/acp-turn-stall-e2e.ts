@@ -10,6 +10,7 @@ import {
   customAgentFlavor,
   DEFAULT_ACP_FLAVOR,
   GROK_ACP_FLAVOR,
+  MISTRAL_ACP_FLAVOR,
 } from "../src/backend/acp-flavor";
 import { ANTIGRAVITY_ACP_FLAVOR } from "../src/backend/acp-flavor-antigravity";
 import { OPENCODE_ACP_FLAVOR } from "../src/backend/acp-flavor-opencode";
@@ -43,6 +44,7 @@ interface Report {
   retry?: { status: string | null; reply: string; elapsedMs: number };
   retryForever?: { status: string | null; error: string | null; elapsedMs: number };
   rateLimitRetry?: { status: string | null; reply: string; elapsedMs: number };
+  vibeRetry?: { status: string | null; reply: string; elapsedMs: number; progress: string[] };
   endpointStall?: { status: string | null; error: string | null };
   slowEndpoint?: { status: string | null; reply: string; elapsedMs: number };
   slowFlavor?: { quietStatus: string | null; hangStatus: string | null; hangElapsedMs: number };
@@ -99,7 +101,7 @@ const report: Report = { passed: false };
 const clients: AgentClient[] = [];
 
 async function open(
-  provider: "opencode" | "antigravity" | "cline" | "grok",
+  provider: "opencode" | "antigravity" | "cline" | "grok" | "mistral",
   flavor: AcpFlavor,
   log: string,
   env: Readonly<Record<string, string>> = {},
@@ -293,6 +295,45 @@ try {
   assert.ok(
     rateLimited.elapsedMs >= RATE_RETRY_MS + RETRY_STALL_MS * 1.2,
     "The turn went on after the first retry's limit.",
+  );
+
+  assert.ok(
+    (MISTRAL_ACP_FLAVOR.turnStallMs ?? 0) > 12 * 60_000,
+    "Mistral waits longer than Vibe's own 12 minutes for a first answer.",
+  );
+  const vibe = await open(
+    "mistral",
+    MISTRAL_ACP_FLAVOR,
+    join(root, "vibe-retry.jsonl"),
+    { FAKE_RATE_RETRY_MS: String(RATE_RETRY_MS) },
+    undefined,
+    undefined,
+    RETRY_STALL_MS,
+  );
+  const vibeThread = await startThread(vibe, { cwd: workspace });
+  const vibeProgress: string[] = [];
+  const onVibeProgress = (notification: AppServerNotification) => {
+    if (notification.method !== "openbot/turn-progress" || !isRecord(notification.params)) return;
+    const detail = getString(notification.params, "detail");
+    if (detail) vibeProgress.push(detail);
+  };
+  vibe.on("notification", onVibeProgress);
+  const vibeRetried = await timed(() =>
+    runTurn(vibe, vibeThread, { text: "vibe-retry", timeoutMs: RETRY_STALL_MS * 10 }),
+  );
+  vibe.off("notification", onVibeProgress);
+  report.vibeRetry = {
+    status: vibeRetried.value.status,
+    reply: vibeRetried.value.reply,
+    elapsedMs: vibeRetried.elapsedMs,
+    progress: vibeProgress,
+  };
+  assert.equal(vibeRetried.value.status, "completed", "Vibe retry notices keep a Mistral turn open.");
+  assert.equal(vibeRetried.value.reply, "ok", "The answer after the Vibe retries is the turn's answer.");
+  assert.ok(vibeRetried.elapsedMs >= RETRY_STALL_MS * 2, "The turn went on past the limit while Vibe retried.");
+  assert.ok(
+    vibeProgress.includes(sourceText("status.provider.retryServerErrorAgain", { provider: "Mistral" })),
+    "The chat says that Mistral tries again, with no attempt count.",
   );
 
   const endpoint = await open("opencode", OPENCODE_ACP_FLAVOR, join(root, "endpoint.jsonl"), {}, (modelId) =>

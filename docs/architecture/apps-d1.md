@@ -1,6 +1,6 @@
 # Apps D1
 
-Status: `off` in production, `env.test` and `env.preview` (`APPS_D1_MODE`). The main D1
+Status: `shadow` in production since 2026-12-08, `off` in `env.test` and `env.preview` (`APPS_D1_MODE`). The main D1
 (`openbot-auth`, binding `DB`) is the source of truth for the apps tables in every mode except
 `write`. In `write`, `APPS_DB` is the truth after the cutover.
 

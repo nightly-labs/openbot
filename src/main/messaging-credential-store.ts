@@ -19,7 +19,14 @@ const valuesSchema = z.record(z.string(), z.string());
 
 const MAX_ENVELOPE_BYTES = 256 * 1024;
 
-const DISPLAY_NAMES = new Set(["chatTitle", "botUsername", "guildName"]);
+const DISPLAY_NAMES = new Set([
+  "chatTitle",
+  "botUsername",
+  "guildName",
+  "whatsappAgentWorkspaceId",
+  "whatsappAgentOffset",
+  "whatsappAgentOwnerId",
+]);
 
 function registerSecrets(values: Record<string, string>): void {
   for (const [key, value] of Object.entries(values)) if (!DISPLAY_NAMES.has(key)) registerSecretValue(value);

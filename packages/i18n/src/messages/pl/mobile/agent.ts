@@ -632,6 +632,12 @@ export const messages = {
     many: "{count} nieprzeczytanych wiadomości",
     other: "{count} nieprzeczytanej wiadomości",
   },
+  "mobile.agent.list.unreadThreads": {
+    one: "{count} nieprzeczytana wiadomość w wątku",
+    few: "{count} nieprzeczytane wiadomości w wątkach",
+    many: "{count} nieprzeczytanych wiadomości w wątkach",
+    other: "{count} nieprzeczytanej wiadomości w wątkach",
+  },
   "mobile.agent.list.waiting.title": "Czeka na ciebie",
   "mobile.agent.list.waiting.label": {
     one: "Czeka na ciebie: {count} agent",
@@ -655,7 +661,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Ten serwer nie może pokazać spraw, które czekają na ciebie. Zaktualizuj serwer do najnowszej wersji.",
   "mobile.agent.attention.label": "Czeka na ciebie: {total}",
-  "mobile.agent.attention.loading": "Sprawdzanie, co czeka na ciebie",
   "mobile.agent.attention.loadFailed": "Nie udało się wczytać spraw, które czekają na ciebie.",
   "mobile.agent.attention.offline": "Zapisana kopia. Połącz się z serwerem, aby działać.",
   "mobile.agent.attention.state.reply": "Nowa odpowiedź w wątku",

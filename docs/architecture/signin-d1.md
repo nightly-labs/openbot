@@ -1,8 +1,8 @@
 # Sign-in D1
 
-Status: `off` in production, `env.preview` and `env.test` (`SIGNIN_D1_MODE`). The main D1
+Status: `shadow` in production since 2026-12-07, `off` in `env.preview` and `env.test` (`SIGNIN_D1_MODE`). The main D1
 (`openbot-auth`, binding `DB`) is the source of truth for sign-in codes and rate limits until an
-operator sets another mode.
+operator sets `write`.
 
 The account service moves `email_login_challenges` and `auth_rate_limits` from the main D1 to a
 second database, `openbot-signin` (binding `SIGNIN_DB`, migrations in

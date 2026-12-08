@@ -207,6 +207,7 @@ export interface SignalGoAwayWaves {
 interface SignalDrain {
   withinMs: number;
   hostIds: Set<string>;
+  waitingSessions: Set<string>;
   timers: Set<ReturnType<typeof setTimeout>>;
 }
 
@@ -1856,7 +1857,12 @@ export class SignalService {
 
   goAway(waves: SignalGoAwayWaves): { hosts: number; waves: number; withoutCapability: number } {
     const withinMs = Math.min(Math.max(0, Math.floor(waves.withinMs)), SIGNAL_GO_AWAY_WITHIN_MS_LIMIT);
-    const drain = this.#drain ?? { withinMs, hostIds: new Set<string>(), timers: new Set() };
+    const drain = this.#drain ?? {
+      withinMs,
+      hostIds: new Set<string>(),
+      waitingSessions: new Set<string>(),
+      timers: new Set(),
+    };
     drain.withinMs = withinMs;
     this.#drain = drain;
     const hostIds: string[] = [];
@@ -2358,8 +2364,11 @@ export class SignalService {
             resumeToken,
             ...(peer.goAway && this.#homeWatch ? { capabilities: [SIGNAL_HOME_WATCH_CAPABILITY] } : {}),
           });
-          if (peer.goAway && this.#drain?.hostIds.has(claims.hostId))
-            this.#send(socket, { type: "go-away", version: 1, withinMs: clientGoAwayWindow(this.#drain) });
+          const drain = this.#drain;
+          if (peer.goAway && drain?.hostIds.has(claims.hostId) && !drain.waitingSessions.has(claims.sessionId)) {
+            drain.waitingSessions.add(claims.sessionId);
+            this.#send(socket, { type: "go-away", version: 1, withinMs: clientGoAwayWindow(drain) });
+          }
           return;
         }
         if (!host) {

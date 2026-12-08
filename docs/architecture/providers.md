@@ -517,6 +517,25 @@ does. `bun run test:server-incomplete-codex` (CI runs it in `test:provider-updat
 these decisions with the real runtime manager and resolver. It calls the tracker directly, so it
 does not cover the agent-list event or the server kinds.
 
+The start-up check verifies each installed copy, and a copy that fails is downloaded again. A file
+can also go away while OpenBot runs: a cleanup of AppData or an antivirus program can remove
+`codex-code-mode-host` and leave the `codex` program, which Windows keeps while it runs. Codex then
+fails each command, and the resolver does not check OpenBot's own copy for this file. When an
+agent starts a turn (`turn-started`), and at each provider status event,
+`repairDamagedCopies` checks the files that a descriptor lists in
+`requiredFiles` (Codex: the code-mode host and `rg`), for a ready copy that is in use and has no
+`OPENBOT_*_PATH`. When one is missing, it downloads the same release again, or the newer release
+that the release check knows. It runs the release lookup first when the known release is older,
+and it never installs an older release: without a release that is not older, it only logs. The
+commit puts back only the missing files in the existing folder, each one through a temporary name
+and a rename, so it does not rename a folder whose program runs, and the provider update path
+restarts Codex when it is idle. The turn that starts the repair can still fail its commands. Each
+copy gets one repair attempt per run, so a file that an antivirus program removes again does not
+start a download loop; Settings then shows the copy as ready, or the download error and Retry when
+the download failed, and the next start checks it again. `bun run test:provider-runtime-repair` (CI
+runs it in `test:provider-update-busy`) checks the repair, the folder that stays, the restart and
+the limit.
+
 Installed runtimes live in one store per computer, `appData/OpenBot/provider-runtimes`, which is the
 path the packaged app always used: its `userData` is `appData/OpenBot`. Development profiles differ
 per renderer port and per worktree, so a store inside `userData` started empty in each
@@ -1352,9 +1371,8 @@ lets an owner or admin download the host's Cursor runtime and sign it in from an
 
 The Cline provider (id `cline`) starts the Cline CLI with `cline --acp`. The runtime manager
 downloads the npm platform package `@cline/cli-<os>-<arch>` and stages all of it except
-`package.json`: the CLI finds `extensions/plugin-sandbox-bootstrap.js` next to its `bin` folder. The
-npm packages have no license file, so staging downloads `LICENSE` from the `cli-v<version>` tag and
-checks the pinned hash. `resolveClineCli` refuses a CLI older than 3.0.68.
+`package.json`. OpenBot checks the CLI and its third-party notices against their pinned hashes.
+It also downloads `LICENSE` from the `cli-v<version>` tag and checks its pinned hash. `resolveClineCli` refuses a CLI older than 3.0.68.
 
 By default the CLI runs its sessions in a hub process that it detaches and that other Cline
 processes share. That process outlives OpenBot and is outside a Workspace only sandbox, so every

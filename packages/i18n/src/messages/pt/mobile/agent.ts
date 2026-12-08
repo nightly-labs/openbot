@@ -594,6 +594,10 @@ export const messages = {
   "mobile.agent.list.openPinnedWithTitle": "Abrir chat fixado com {name}, {title}",
   "mobile.agent.list.withState": "{label}. {state}",
   "mobile.agent.list.unread": { one: "{count} mensagem não lida", other: "{count} mensagens não lidas" },
+  "mobile.agent.list.unreadThreads": {
+    one: "{count} mensagem não lida em um tópico",
+    other: "{count} mensagens não lidas em tópicos",
+  },
   "mobile.agent.list.waiting.title": "Precisa de você",
   "mobile.agent.list.waiting.label": {
     one: "Precisa de você, {count} agente",
@@ -610,7 +614,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Este servidor não consegue listar o que precisa de você. Atualize o servidor para a versão mais recente.",
   "mobile.agent.attention.label": "Precisa de você: {total}",
-  "mobile.agent.attention.loading": "Verificando o que precisa de você",
   "mobile.agent.attention.loadFailed": "Não foi possível carregar o que precisa de você.",
   "mobile.agent.attention.offline": "Cópia salva. Conecte-se ao servidor para agir.",
   "mobile.agent.attention.state.reply": "Nova resposta em um tópico",

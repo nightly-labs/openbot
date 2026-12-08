@@ -640,6 +640,14 @@ export const messages = {
     many: "{count} رسالة غير مقروءة",
     other: "{count} رسالة غير مقروءة",
   },
+  "mobile.agent.list.unreadThreads": {
+    zero: "لا رسائل غير مقروءة في السلاسل",
+    one: "رسالة واحدة غير مقروءة في سلسلة",
+    two: "رسالتان غير مقروءتين في السلاسل",
+    few: "{count} رسائل غير مقروءة في السلاسل",
+    many: "{count} رسالة غير مقروءة في السلاسل",
+    other: "{count} رسالة غير مقروءة في السلاسل",
+  },
   "mobile.agent.list.waiting.title": "يحتاج إليك",
   "mobile.agent.list.waiting.label": {
     zero: "يحتاج إليك، لا وكلاء",
@@ -666,7 +674,6 @@ export const messages = {
   "mobile.agent.list.waiting.state.takeover": "في انتظارك في المتصفح",
   "mobile.agent.attention.unsupported": "لا يستطيع هذا الخادم عرض ما يحتاج إليك. حدّث الخادم إلى أحدث إصدار.",
   "mobile.agent.attention.label": "يحتاج إليك: {total}",
-  "mobile.agent.attention.loading": "جارٍ التحقق مما يحتاج إليك",
   "mobile.agent.attention.loadFailed": "تعذّر تحميل ما يحتاج إليك.",
   "mobile.agent.attention.offline": "نسخة محفوظة. اتصل بالخادم لتتخذ إجراءً.",
   "mobile.agent.attention.state.reply": "رد جديد في سلسلة",

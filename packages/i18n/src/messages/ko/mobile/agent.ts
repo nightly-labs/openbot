@@ -578,6 +578,7 @@ export const messages = {
   "mobile.agent.list.openPinnedWithTitle": "{name}과(와) 고정된 채팅 열기, {title}",
   "mobile.agent.list.withState": "{label}. {state}",
   "mobile.agent.list.unread": { other: "읽지 않은 메시지 {count}개" },
+  "mobile.agent.list.unreadThreads": { other: "스레드에 읽지 않은 메시지 {count}개" },
   "mobile.agent.list.waiting.title": "확인 필요",
   "mobile.agent.list.waiting.label": { other: "확인 필요, 에이전트 {count}개" },
   "mobile.agent.list.unreadGroup.title": "읽지 않음",
@@ -591,7 +592,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "이 서버는 확인이 필요한 항목을 표시할 수 없습니다. 서버를 최신 버전으로 업데이트하세요.",
   "mobile.agent.attention.label": "확인 필요: {total}",
-  "mobile.agent.attention.loading": "확인이 필요한 항목을 확인하는 중",
   "mobile.agent.attention.loadFailed": "확인이 필요한 항목을 불러올 수 없습니다.",
   "mobile.agent.attention.offline": "저장된 사본입니다. 작업하려면 서버에 연결하세요.",
   "mobile.agent.attention.state.reply": "스레드에 새 답장",

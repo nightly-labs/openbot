@@ -18,10 +18,14 @@ import { grokMediaItem, grokMediaKind, grokMediaToolKind } from "./grok-media";
 import { grokMcpServerName } from "./mcp-provider-shapes";
 import { isRecord, type ThreadItem } from "./protocol";
 
-interface AcpRetryNotice {
-  readonly sessionId: string;
+interface AcpRetryAttempts {
   readonly attempt: number;
   readonly maxAttempts: number;
+}
+
+export interface AcpRetryNotice {
+  readonly sessionId: string;
+  readonly attempts: AcpRetryAttempts | null;
   readonly unreachable: boolean;
 }
 
@@ -370,7 +374,7 @@ function grokRetryNotice(method: string, params: DynamicRecord): AcpRetryNotice 
   const { attempt, max_retries: maxAttempts } = update;
   if (unreachable === undefined || typeof sessionId !== "string") return null;
   if (typeof attempt !== "number" || typeof maxAttempts !== "number") return null;
-  return { sessionId, attempt, maxAttempts, unreachable };
+  return { sessionId, attempts: { attempt, maxAttempts }, unreachable };
 }
 
 const GROK_COMPACTION_STATUS: ReadonlyMap<string, AcpCompactionNotice["status"]> = new Map([
@@ -590,9 +594,22 @@ const KIMI_TASK_TURNS: AcpTaskTurns = {
   toolCallKey: (toolCallId) => toolCallId.replace(KIMI_CODE_TOOL_CALL_TURN, ""),
 };
 
+function kimiUnknownSession(error: unknown): boolean {
+  return (
+    error instanceof RequestError &&
+    error.code === -32602 &&
+    isRecord(error.data) &&
+    typeof error.data.sessionId === "string" &&
+    error.message.includes("Unknown sessionId")
+  );
+}
+
 export const KIMI_ACP_FLAVOR: AcpFlavor = {
-  sessionNotFound: (error) =>
-    error.code === -32602 ? isRecord(error.data) && error.data.session_id === "Session not found" : null,
+  sessionNotFound: (error, sessionId) =>
+    error.code === -32602
+      ? isRecord(error.data) && (error.data.session_id === "Session not found" || error.data.sessionId === sessionId)
+      : null,
+  restoreFailure: (error) => (kimiUnknownSession(error) ? "confirm-missing" : null),
   modelSetUnsaved: (error) =>
     error.code === -32603 &&
     isRecord(error.data) &&
@@ -632,13 +649,22 @@ export const MISTRAL_ACP_FLAVOR: AcpFlavor = {
   effortCategories: ["thought_level", "thinking"],
   probeCloseDelayMs: 5_000,
   sessionProcesses: true,
+  retryNotice: vibeRetryNotice,
+  turnStallMs: 13 * 60_000,
   openToolStallMs: 30 * 60_000,
 };
 
+function vibeRetryNotice(method: string, params: DynamicRecord): AcpRetryNotice | null {
+  if (method.replace(/^_/u, "") !== "session/retrying") return null;
+  const { sessionId, category } = params;
+  if (typeof sessionId !== "string") return null;
+  return { sessionId, attempts: null, unreachable: category === "connection" };
+}
+
 function ompSessionNotFound(error: RequestError, sessionId: string): boolean | null {
-  return error.code === -32603
-    ? isRecord(error.data) && error.data.details === `Unsupported ACP session: ${sessionId}`
-    : null;
+  if (error.code !== -32603) return null;
+  const details = isRecord(error.data) ? error.data.details : undefined;
+  return details === `Unsupported ACP session: ${sessionId}` || details === `ACP session not found: ${sessionId}`;
 }
 
 function geminiCliSessionNotFound(error: RequestError, sessionId: string): true | null {
@@ -716,7 +742,19 @@ const CUSTOM_ACP_FLAVOR: AcpFlavor = {
   failureCause: customFailureCause,
 };
 
-const CUSTOM_ANTIGRAVITY_FLAVOR: AcpFlavor = { ...CUSTOM_ACP_FLAVOR, toolCallRunsHiddenMcpTools: true };
+function antigravityUsageWithCachedInput({ usage }: PromptResponse): DynamicRecord | null {
+  if (!usage) return null;
+  return {
+    ...usage,
+    inputTokens: usage.inputTokens + (usage.cachedReadTokens ?? 0) + (usage.cachedWriteTokens ?? 0),
+  };
+}
+
+const CUSTOM_ANTIGRAVITY_FLAVOR: AcpFlavor = {
+  ...CUSTOM_ACP_FLAVOR,
+  toolCallRunsHiddenMcpTools: true,
+  promptUsage: antigravityUsageWithCachedInput,
+};
 
 const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   omp: OMP_ACP_FLAVOR,

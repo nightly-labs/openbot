@@ -585,6 +585,10 @@ export const messages = {
   "mobile.agent.list.openPinnedWithTitle": "Abrir el chat fijado con {name}, {title}",
   "mobile.agent.list.withState": "{label}. {state}",
   "mobile.agent.list.unread": { one: "{count} mensaje sin leer", other: "{count} mensajes sin leer" },
+  "mobile.agent.list.unreadThreads": {
+    one: "{count} mensaje sin leer en un hilo",
+    other: "{count} mensajes sin leer en hilos",
+  },
   "mobile.agent.list.waiting.title": "Te necesita",
   "mobile.agent.list.waiting.label": { one: "Te necesita, {count} agente", other: "Te necesitan, {count} agentes" },
   "mobile.agent.list.unreadGroup.title": "No leídos",
@@ -598,7 +602,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Este servidor no puede mostrar lo que te necesita. Actualiza el servidor a la última versión.",
   "mobile.agent.attention.label": "Te necesita: {total}",
-  "mobile.agent.attention.loading": "Comprobando lo que te necesita",
   "mobile.agent.attention.loadFailed": "No se pudo cargar lo que te necesita.",
   "mobile.agent.attention.offline": "Copia guardada. Conéctate al servidor para actuar.",
   "mobile.agent.attention.state.reply": "Nueva respuesta en un hilo",

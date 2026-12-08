@@ -623,6 +623,13 @@ export class ProviderRuntime implements ProviderPort {
               interruptibleStart: true,
               ...(longStart ? { startTimeoutMs: this.#longStartWaitMs(provider) } : {}),
             }).pipe(Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause }))),
+          loginClient: (provider, cli, accountEnvironment) =>
+            this.#clientFactory
+              ? this.#clientFactory(provider, cli, undefined, accountEnvironment)
+              : requireProviderDriver(provider).createClient(cli, this.#requestTimeoutMs, {
+                  ...this.#credentials,
+                  accountEnvironment,
+                }),
           stopClient: (client) =>
             Effect.gen({ self: this }, function* () {
               yield* client.stop().pipe(Effect.ignore);
@@ -1175,7 +1182,10 @@ export class ProviderRuntime implements ProviderPort {
             const released = this.#released.has(provider) && !this.#clients.has(provider);
             const releasedCli = this.#releasedUsageCli(provider);
             const kept = released ? this.#lastUsage.get(provider) : undefined;
-            const idleRead = kept && usageWindowHasReset(kept) ? this.#idleUsageRead(provider) : undefined;
+            const idleRead =
+              released && (kept ? usageWindowHasReset(kept) : !this.#usageUnreported.has(provider))
+                ? this.#idleUsageRead(provider)
+                : undefined;
             if (releasedCli) {
               usage = yield* this.#readReleasedUsage(provider, releasedCli, defaultUsageModel(provider)).pipe(deadline);
             } else if (idleRead) {
@@ -4058,11 +4068,13 @@ export class ProviderRuntime implements ProviderPort {
                 if (stage === "initialize") this.#countSlowStart(provider, startTimeoutMs);
                 if (this.#countStartFailure(provider)) return this.#showStartStopped(provider);
                 const message = this.#retryAfterTimeout(provider, !disposed());
+                const retryWaits = this.#restartTimers.has(provider);
                 this.#setStatus({
                   providers: updateProviderStatus(this.#status.providers, provider, {
                     state: "error",
                     version: cli?.version ?? previousVersions.get(provider) ?? null,
                     message,
+                    ...(retryWaits ? { connectionState: "connecting" as const, signInPending: false } : {}),
                   }),
                 });
                 return message;

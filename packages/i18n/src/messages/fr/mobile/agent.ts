@@ -599,6 +599,10 @@ export const messages = {
   "mobile.agent.list.openPinnedWithTitle": "Ouvrir la discussion épinglée avec {name}, {title}",
   "mobile.agent.list.withState": "{label}. {state}",
   "mobile.agent.list.unread": { one: "{count} message non lu", other: "{count} messages non lus" },
+  "mobile.agent.list.unreadThreads": {
+    one: "{count} message non lu dans un fil",
+    other: "{count} messages non lus dans les fils",
+  },
   "mobile.agent.list.waiting.title": "Besoin de vous",
   "mobile.agent.list.waiting.label": { one: "Besoin de vous, {count} agent", other: "Besoin de vous, {count} agents" },
   "mobile.agent.list.unreadGroup.title": "Non lues",
@@ -615,7 +619,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Ce serveur ne peut pas lister ce qui a besoin de vous. Mettez le serveur à jour vers la dernière version.",
   "mobile.agent.attention.label": "Besoin de vous : {total}",
-  "mobile.agent.attention.loading": "Vérification de ce qui a besoin de vous",
   "mobile.agent.attention.loadFailed": "Impossible de charger ce qui a besoin de vous.",
   "mobile.agent.attention.offline": "Copie enregistrée. Connectez-vous au serveur pour agir.",
   "mobile.agent.attention.state.reply": "Nouvelle réponse dans un fil",

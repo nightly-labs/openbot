@@ -633,6 +633,12 @@ export const messages = {
     many: "{count} непрочитанных сообщений",
     other: "{count} непрочитанных сообщения",
   },
+  "mobile.agent.list.unreadThreads": {
+    one: "{count} непрочитанное сообщение в ветке",
+    few: "{count} непрочитанных сообщения в ветках",
+    many: "{count} непрочитанных сообщений в ветках",
+    other: "{count} непрочитанных сообщения в ветках",
+  },
   "mobile.agent.list.waiting.title": "Нужны вы",
   "mobile.agent.list.waiting.label": {
     one: "Нужны вы: {count} агент",
@@ -656,7 +662,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Этот сервер не может показать, что ждёт вас. Обновите сервер до последней версии.",
   "mobile.agent.attention.label": "Нужны вы: {total}",
-  "mobile.agent.attention.loading": "Проверка, что ждёт вас",
   "mobile.agent.attention.loadFailed": "Не удалось загрузить, что ждёт вас.",
   "mobile.agent.attention.offline": "Сохранённая копия. Подключитесь к серверу, чтобы действовать.",
   "mobile.agent.attention.state.reply": "Новый ответ в ветке",

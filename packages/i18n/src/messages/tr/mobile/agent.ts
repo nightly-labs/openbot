@@ -601,6 +601,10 @@ export const messages = {
     one: "{count} okunmamış mesaj",
     other: "{count} okunmamış mesaj",
   },
+  "mobile.agent.list.unreadThreads": {
+    one: "Mesaj dizilerinde {count} okunmamış mesaj",
+    other: "Mesaj dizilerinde {count} okunmamış mesaj",
+  },
   "mobile.agent.list.waiting.title": "Size ihtiyacı var",
   "mobile.agent.list.waiting.label": {
     one: "Size ihtiyacı var, {count} ajan",
@@ -617,7 +621,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Bu sunucu sizi bekleyen işleri listeleyemiyor. Sunucuyu en yeni sürüme güncelleyin.",
   "mobile.agent.attention.label": "Size ihtiyacı var: {total}",
-  "mobile.agent.attention.loading": "Sizi bekleyenler kontrol ediliyor",
   "mobile.agent.attention.loadFailed": "Sizi bekleyenler yüklenemedi.",
   "mobile.agent.attention.offline": "Kayıtlı kopya. İşlem yapmak için sunucuya bağlanın.",
   "mobile.agent.attention.state.reply": "Mesaj dizisinde yeni yanıt",

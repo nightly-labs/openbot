@@ -595,6 +595,10 @@ export const messages = {
   "mobile.agent.list.openPinnedWithTitle": "Angehefteten Chat mit {name} öffnen, {title}",
   "mobile.agent.list.withState": "{label}. {state}",
   "mobile.agent.list.unread": { one: "{count} ungelesene Nachricht", other: "{count} ungelesene Nachrichten" },
+  "mobile.agent.list.unreadThreads": {
+    one: "{count} ungelesene Nachricht in einem Thread",
+    other: "{count} ungelesene Nachrichten in Threads",
+  },
   "mobile.agent.list.waiting.title": "Braucht dich",
   "mobile.agent.list.waiting.label": { one: "Braucht dich, {count} Agent", other: "Braucht dich, {count} Agenten" },
   "mobile.agent.list.unreadGroup.title": "Ungelesen",
@@ -608,7 +612,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Dieser Server kann nicht auflisten, was dich braucht. Aktualisiere den Server auf die neueste Version.",
   "mobile.agent.attention.label": "Braucht dich: {total}",
-  "mobile.agent.attention.loading": "Prüfe, was dich braucht",
   "mobile.agent.attention.loadFailed": "Konnte nicht laden, was dich braucht.",
   "mobile.agent.attention.offline": "Gespeicherte Kopie. Verbinde dich mit dem Server, um zu handeln.",
   "mobile.agent.attention.state.reply": "Neue Antwort in einem Thread",

@@ -289,6 +289,10 @@ export const messages = defineMessages("routine", {
   "routine.webhook.urlPending": "Making the endpoint…",
   "routine.webhook.urlPendingOffline": "Shown when the host connects to the relay.",
   "routine.webhook.relayOffline": "The host is offline. Requests to this endpoint fail until it connects.",
+  "routine.webhook.hostRemoved":
+    "This OpenBot was removed from your account, so this endpoint stopped working. Connect it again to get a new endpoint, and give it to the sender.",
+  "routine.webhook.connectAgain": "Connect again",
+  "routine.webhook.connectAgainFailed": "This OpenBot could not connect again. Try again.",
   "routine.webhook.events": "Events",
   "routine.webhook.filterEvents": "Filter events",
   "routine.webhook.eventsAll": "All events",

@@ -589,6 +589,7 @@ export const messages = {
   "mobile.agent.list.openPinnedWithTitle": "ピン留めした {name} とのチャットを開く、{title}",
   "mobile.agent.list.withState": "{label}。{state}",
   "mobile.agent.list.unread": { other: "未読メッセージ {count} 件" },
+  "mobile.agent.list.unreadThreads": { other: "スレッドに未読メッセージ {count} 件" },
   "mobile.agent.list.waiting.title": "対応が必要",
   "mobile.agent.list.waiting.label": { other: "対応が必要なエージェント {count} 件" },
   "mobile.agent.list.unreadGroup.title": "未読",
@@ -602,7 +603,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "このサーバーでは対応が必要な項目を一覧にできません。サーバーを最新バージョンに更新してください。",
   "mobile.agent.attention.label": "対応が必要: {total}",
-  "mobile.agent.attention.loading": "対応が必要な項目を確認中",
   "mobile.agent.attention.loadFailed": "対応が必要な項目を読み込めませんでした。",
   "mobile.agent.attention.offline": "保存されたコピーです。操作するにはサーバーに接続してください。",
   "mobile.agent.attention.state.reply": "スレッドに新しい返信",
