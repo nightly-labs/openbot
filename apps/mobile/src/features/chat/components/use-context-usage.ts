@@ -1,6 +1,7 @@
 import type { AgentContextState } from "@openbot/contracts/ipc";
 import { router } from "expo-router";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
+import type { ContextCompactionState } from "@/features/chat/model/chat-messages";
 import {
   type ContextUsageView,
   contextMeterLevel,
@@ -19,7 +20,7 @@ export interface ContextChat {
   task?: { taskId: string; threadId: string | null };
 }
 
-export function useContextUsage(chat: ContextChat): ContextUsageView | undefined {
+function useContextState(chat: ContextChat): AgentContextState | undefined {
   const { serverId, agentId } = chat;
   const threadId = chat.task ? chat.task.threadId : undefined;
   const liveState = useMobileWorkspaceSelector(selectLiveState);
@@ -31,8 +32,17 @@ export function useContextUsage(chat: ContextChat): ContextUsageView | undefined
     const states = liveState.get().contextByServer[serverId];
     return threadId === undefined ? states?.agents[agentId] : states?.threads[threadId];
   }, [liveState, online, serverId, agentId, threadId]);
-  const state = useSyncExternalStore(liveState.subscribe, select);
+  return useSyncExternalStore(liveState.subscribe, select);
+}
+
+export function useContextUsage(chat: ContextChat): ContextUsageView | undefined {
+  const state = useContextState(chat);
   return useMemo(() => contextUsageView(state), [state]);
+}
+
+export function useContextCompaction(chat: ContextChat, threadId: string | null): ContextCompactionState | null {
+  const state = useContextState(chat);
+  return state && state.threadId === threadId ? state.compaction : null;
 }
 
 export function useComposerContextMeter(chat: ContextChat): ComposerContextMeter | undefined {
