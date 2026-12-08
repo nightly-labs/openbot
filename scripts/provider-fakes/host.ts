@@ -5,6 +5,7 @@ import type { AgentClient } from "../../src/backend/agent-client";
 import { runCauseEffect } from "../../src/backend/effect-boundary";
 import { type AppServerNotification, getRecord, getString, isRecord } from "../../src/backend/protocol";
 import type { CustomProviderCipher } from "../../src/main/custom-provider-store";
+import { completeLines } from "../complete-lines";
 
 export async function installFakeAgent(
   executable: string,
@@ -22,8 +23,7 @@ export async function installFakeAgent(
 
 export async function readJsonl<T>(path: string): Promise<T[]> {
   const text = await readFile(path, "utf8").catch(() => "");
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }

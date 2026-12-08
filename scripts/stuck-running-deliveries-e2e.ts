@@ -7,6 +7,7 @@ import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { getRecord, getString, isRecord } from "../src/backend/protocol";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/stuck-running-deliveries-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-stuck-deliveries-"));
@@ -194,8 +195,7 @@ const browser: AgentBrowserHost = {
 
 function codexStarts(): number {
   try {
-    return readFileSync(logPath, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(logPath, "utf8"))
       .filter(Boolean)
       .map((line): unknown => JSON.parse(line))
       .filter((entry) => isRecord(entry) && getString(entry, "method") === "initialize").length;
@@ -607,8 +607,7 @@ try {
       .deliveries[0]?.id;
     if (!nextId) return "The next message has no delivery.";
     await waitFor(() => isTerminal(status(mailbox, nextId)));
-    const starts = readFileSync(logPath, "utf8")
-      .split("\n")
+    const starts = completeLines(readFileSync(logPath, "utf8"))
       .filter(Boolean)
       .map((line): unknown => JSON.parse(line))
       .filter(

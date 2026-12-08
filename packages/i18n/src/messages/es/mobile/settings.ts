@@ -69,8 +69,7 @@ export const messages = {
   "mobile.settings.sessions.title": "Dispositivos con sesión iniciada",
   "mobile.settings.sessions.loading": "Cargando sesiones…",
   "mobile.settings.sessions.refresh": "Actualizar sesiones",
-  "mobile.settings.sessions.updateFailed":
-    "No se pudieron actualizar las sesiones de la cuenta. Actualiza y vuelve a intentarlo.",
+  "mobile.settings.sessions.loadFailed": "No se pudieron cargar los dispositivos con sesión iniciada.",
   "mobile.settings.sessions.empty": "No hay sesiones de cuenta activas.",
   "mobile.settings.sessions.row": "{kind} · Última actividad {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · Última actividad {date} · Este dispositivo",
@@ -79,6 +78,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectBody":
     "Esto también termina las conexiones remotas activas de la cuenta. El dispositivo puede volver a iniciar sesión.",
   "mobile.settings.sessions.disconnect": "Desconectar",
+  "mobile.settings.sessions.disconnectFailed": "No se pudo desconectar el dispositivo.",
   "mobile.settings.dictation.footer":
     "El idioma que hablas al reconocimiento del teléfono, en una conversación de voz y al dictar. «Automático» usa el idioma del teclado con el que escribes y, si no, el primer idioma de los ajustes del teléfono que admite.",
   "mobile.settings.dictation.automatic": "Automático",
@@ -286,7 +286,6 @@ export const messages = {
   "mobile.settings.notificationRules.channels": "Canales",
   "mobile.settings.notificationRules.offline": "Sin conexión",
   "mobile.settings.notificationRules.loadFailed": "No se pudieron cargar los ajustes de notificaciones de {server}.",
-  "mobile.settings.notificationRules.retry": "Reintentar",
   "mobile.settings.notificationRules.devicesTitle": "Entre dispositivos",
   "mobile.settings.notificationRules.awayOnly": "Enviar a mi teléfono solo cuando no estoy",
   "mobile.settings.notificationRules.awayOnlyHint": "Mientras usas una computadora, tu teléfono se queda en silencio.",
@@ -447,6 +446,7 @@ export const messages = {
   "mobile.settings.voice.unavailable":
     "Esta versión de la app no puede leer respuestas en voz alta. Actualiza la app para usar la conversación por voz.",
   "mobile.settings.voice.removeFailed": "No se pudo quitar. Inténtalo de nuevo.",
+  "mobile.settings.voice.models.chooseFailed": "No se pudo cambiar a este modelo. Inténtalo de nuevo.",
   "mobile.settings.voice.engine.title": "Voz de respuesta",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -761,7 +761,7 @@ export const messages = {
   "mobile.settings.invite.unavailable": "Los enlaces de invitación no están disponibles en este servidor de cuentas.",
   "mobile.settings.voice.cues.title": "Sonidos de inicio y fin",
   "mobile.settings.voice.cues.footer":
-    "Reproduce un sonido corto cuando empieza y cuando termina una conversación de voz.",
+    "Reproduce un sonido corto cuando empieza y cuando termina una conversación de voz, y cada vez que te toca hablar.",
   "mobile.settings.voice.profile.title": "Solo mi voz",
   "mobile.settings.voice.profile.on": "Activado",
   "mobile.settings.voice.profile.off": "Desactivado",

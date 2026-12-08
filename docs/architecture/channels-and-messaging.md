@@ -56,6 +56,17 @@ and opens the agent's chat. The app opens the thread as it opens the thread of a
 route of the agent's chat, and the thread opens when the app can navigate
 (`live-activity-link.ts`).
 
+The host never starts an activity, so a card that the user swipes away stays away while the app is
+closed. The phone remembers the swipe in `live-activity-dismissals.json`. A failed turn stays hidden
+until the host clears it. An unread view does not start again while each agent in it has the same first
+unread reply and no more unread replies than at the swipe; a new reply, a request, a failure or new work
+shows the card again. The phone keeps this through a cold start, while the read state of a server is
+still loading, so an agent that is not in the list yet does not clear the swipe. iOS does not tell a
+swipe from a card that the host ended, and the host can change the card while the app is closed. So
+the phone keeps only the unread view that it showed itself: a card that the host changed to a view the
+phone did not show can come back once after a swipe, but a card that the host ended never hides a new
+reply.
+
 ## iPhone notifications
 
 A host sends an iOS notification when an agent finishes a turn, stops with an error, cannot start a
@@ -541,6 +552,22 @@ wait without names, as before. The host leaves out the names of agents that the 
 When the active assignments of a channel change, the other channels with a queued task that reserves
 a resource are read again, so the note stays current.
 
+`taskWaits` leaves out a task that waits because its owner, or the lead that must route it, is at a
+usage limit (#24399). Each client makes this note itself, from the agent usage limits that it already
+reads (`agent-usage-limit-v1` on a joined server), with `channelLimitWaits` in
+`@openbot/team-client/channel-limit-waits`: "Waiting - {name} is at its usage limit until {reset}",
+or the form with no time when the reset time is unknown or past. It takes each queued task whose root
+task is not stopped and whose dependencies are all on the page and completed, and the agent of the
+task (or the lead when the task has no owner). The notes above the composer and on the phone show
+each text one time. The desktop shows the note under the request, or above the composer when the
+request is not loaded, and
+hides it only while the usage-limit card of that agent shows, so the note stays after "Wait for the
+reset", with no ready backup model, and on a joined server. The web client shows it in the same
+place. The phone shows it with the other wait notes above the composer. The host, the Team API and
+the wait type do not change, so a host without `agent-usage-limit-v1` shows no note, as before. The
+runtime snapshot lists the agents that wait for a limit; while an agent moves to a ready backup model,
+the note can show for a moment.
+
 A channel turn can use `ask_ui`, the plan card (`acknowledge_request`) and `html_render`. The
 question, the card and the visual reply are copied into the channel, so each member who reads the
 channel sees them and can answer. Screen capture in a channel turn always asks, also with Full
@@ -791,7 +818,8 @@ the answer. Every answer comes from OpenBot.
   can move it to another of its hosts; another account gets `slack_workspace_taken`.
 - **Events.** Slack posts every workspace's events and button presses to one URL,
   `https://hooks.openbot.run/v1/slack/events` (the development app: `signal.openbot.run`). Signal checks Slack's signature with the app's
-  signing secret, answers `url_verification`, and reads only the app ID and the workspace ID. Each
+  signing secret, answers `url_verification`, and reads only the app ID, the workspace ID, the event
+  type and, for `app_uninstalled`, the event time. Each
   signing secret is bound to its app, and a route is one app in one workspace, so the production and
   development apps can share a workspace. It passes the exact body to the `ingress` socket (`SignalIngress` in main, a plain `ws` client: no WebRTC, so no hidden
   window) that holds a route ticket for that workspace, and returns the host's answer within 2.5 s,
@@ -807,6 +835,16 @@ the answer. Every answer comes from OpenBot.
   `/v2/remote/resume/validate`) which links of the ticket D1 still has. A route ticket issued after
   the start gets no extra check. Discord, Telegram and webhook route tickets use the same rule. The host trusts a delivery because Signal checked the signature; no host has the
   signing secret.
+- **Uninstall.** When Slack sends `app_uninstalled`, Signal first passes the event to the host as
+  usual. Then it asks the account service to unlink the
+  workspace (`/v2/remote/slack-route/removed`, signed), also when no host took the event. The
+  account service deletes only a link older than the event time, so a late or repeated event does
+  not remove a new install, and it sends `slack-route-revoked`. When the account service does not
+  confirm, Signal answers 503 and Slack sends the event again. When no host took the event, the
+  answer stays 503 after the release, and the release of a repeated event changes nothing. A release
+  continues when Slack closes the request. An account service without the route
+  answers 404, and Signal keeps the old behavior. So a host that is offline when the app is removed
+  does not keep the workspace, and another account can connect it.
 - **Not linked.** The account service names the workspace IDs beside the ticket, and the host keeps
   them for the open socket (`SignalIngress.onLinkedRoutes`). A workspace connection that is not in them
   reports `not_linked`, not `connected`: Signal sends its events to another host, such as after the

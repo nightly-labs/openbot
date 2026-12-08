@@ -1,10 +1,10 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Option, Schema } from "effect";
+import { freePort } from "./local-ports";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "worker-cost");
@@ -49,7 +49,8 @@ interface Session {
   sessionId: string;
 }
 
-const PAGE_PATHS = ["/", "/app", "/app-preview"] as const;
+const PAGE_PATHS = ["/", "/app", "/app-preview", "/changelog", "/teams", "/guides/whatsapp-ai-agent"] as const;
+const QUERY_MARKER = "worker-cost-query-marker";
 const MISSING_ASSET = "/assets/worker-cost-missing-0a1b2c3d.js";
 
 function routes(session: Session): Route[] {
@@ -252,19 +253,6 @@ export default {
 };
 `;
 
-async function freePort(): Promise<number> {
-  return await new Promise((resolvePort, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() =>
-        typeof address === "object" && address ? resolvePort(address.port) : reject(new Error("No port.")),
-      );
-    });
-  });
-}
-
 async function run(
   command: string,
   args: readonly string[],
@@ -326,7 +314,7 @@ interface Worker {
 
 async function startWorker(app: string, config: string, state: string): Promise<Worker> {
   const port = await freePort();
-  const inspectorPort = await freePort();
+  const inspectorPort = await freePort([port]);
   const child = spawn(
     "bunx",
     [
@@ -753,6 +741,38 @@ async function pageChecks(worker: Worker, session: Session) {
     "/?ref: a page with a query is not cached",
     referral.status === 200 && referralCounts.cachePuts === 0 && referralCounts.cacheHits === 0,
     referralCounts,
+  );
+  const guide = await viewPage(worker, "/guides/whatsapp-ai-agent", english);
+  await takeCounts(worker);
+  const guideWithQuery = await viewPage(worker, `/guides/whatsapp-ai-agent?page=1&token=${QUERY_MARKER}`, english);
+  const guideQueryCounts = await takeCounts(worker);
+  check(
+    "/guides/:slug: a query that the page does not read gets the cached page",
+    guideWithQuery.status === 200 &&
+      guideQueryCounts.cacheHits === 1 &&
+      guideQueryCounts.cachePuts === 0 &&
+      sameRender(guide, guideWithQuery),
+    guideQueryCounts,
+  );
+  const newsWithQuery = await viewPage(worker, `/news?search=${QUERY_MARKER}`, english);
+  const newsQueryCounts = await takeCounts(worker);
+  const news = await viewPage(worker, "/news", english);
+  const newsCounts = await takeCounts(worker);
+  check(
+    "/news: a query that the page does not read stores the page without the query",
+    newsWithQuery.status === 200 &&
+      newsQueryCounts.cachePuts === 1 &&
+      newsCounts.cacheHits === 1 &&
+      !newsWithQuery.body.includes(QUERY_MARKER) &&
+      sameRender(newsWithQuery, news),
+    { withQuery: newsQueryCounts, withoutQuery: newsCounts },
+  );
+  const mobileChangelog = await viewPage(worker, "/changelog?platform=mobile", english);
+  const mobileChangelogCounts = await takeCounts(worker);
+  check(
+    "/changelog?platform: a query that the page reads is not cached",
+    mobileChangelog.status === 200 && mobileChangelogCounts.cachePuts === 0 && mobileChangelogCounts.cacheHits === 0,
+    mobileChangelogCounts,
   );
   const head = await fetch(`${worker.origin}/app`, { method: "HEAD", headers: english });
   check("HEAD /app still answers", head.status === 200);

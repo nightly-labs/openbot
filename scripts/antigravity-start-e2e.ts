@@ -18,6 +18,7 @@ import {
   requireProviderDriver,
 } from "../src/backend/provider-drivers";
 import { sweepProviderTemp } from "../src/backend/provider-temp";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-start-e2e");
 const WAIT_MS = 15_000;
@@ -186,8 +187,7 @@ process.env.GEMINI_HOME = join(root, "gemini");
 
 async function starts(): Promise<StartEntry[]> {
   const text = await readFile(log, "utf8").catch(() => "");
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }

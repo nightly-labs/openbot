@@ -39,7 +39,7 @@ import { type DynamicRecord, isDynamicRecord, isNumber, isOneOf, isString } from
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { classifyFailure } from "@openbot/telemetry";
-import { Deferred, Effect, Exit, Fiber, Option, Schema, Scope } from "effect";
+import { Deferred, Effect, Exit, Fiber, Option, Schema, Scope, Semaphore } from "effect";
 import { z } from "zod";
 import { advertisedZodShape } from "./agent/advertised-json-schema";
 import { isTurnContextBlock } from "./agent/developer-instructions";
@@ -133,6 +133,7 @@ import {
   LOST_BACKGROUND_WORK_TAG,
 } from "./conversation-snapshots";
 import { runCauseEffect } from "./effect-boundary";
+import { encodedAfterProvider, listedModelValue } from "./encoded-model-id";
 import { skillFolderNames } from "./home-skills";
 import { IdleThreadPool } from "./idle-thread-pool";
 import { MCP_STDIO_PROBE_TIMEOUT_MS } from "./mcp-probe";
@@ -400,6 +401,8 @@ interface ActiveTurn {
   narrationCount: number;
   thinkingBoundary: boolean;
   continuesCutReply: boolean;
+  modelStep: "idle" | "working" | "reply";
+  heldSteers: SDKUserMessage[];
   stopHookBlocked: boolean;
   thinking: string;
   thinkingStarted: boolean;
@@ -475,6 +478,7 @@ interface ThreadRuntime {
   promptIds: Set<string>;
   nextTurnId: string | null;
   unreadSteers: Map<string, { deliveryId: string; turnId: string }>;
+  steers: Semaphore.Semaphore;
   streamMessage: { id: string | null; thinkingBlocks: Map<number, string> };
   mcpConfigFile: string | null;
   settingsFile: string | null;
@@ -507,6 +511,8 @@ const CLAUDE_STOP_CONFIRM_MS = 10_000;
 const CLAUDE_MCP_START_WAIT_MS = 30_000;
 
 const CLAUDE_MCP_STATUS_TIMEOUT_MS = 2_000;
+
+const CLAUDE_STEER_BACKGROUND_WAIT_MS = 5_000;
 
 const CLAUDE_MCP_STATUS_POLL_MS = 500;
 
@@ -699,6 +705,7 @@ interface ClaudeQuery extends AsyncIterable<ClaudeStreamMessage> {
   getContextUsage?(options: { detail: "summary" }): Promise<unknown>;
   initializationResult?(): Promise<unknown>;
   mcpServerStatus?(): Promise<unknown>;
+  backgroundTasks?(toolUseId?: string): Promise<boolean>;
   reconnectMcpServer?(serverName: string): Promise<void>;
   setModel(model?: string): Promise<void>;
   setPermissionMode(mode: PermissionMode): Promise<void>;
@@ -1474,8 +1481,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       const models = new Map<string, (typeof discovered)[number]>();
       for (const model of discovered) {
         const id = model.resolvedModel?.trim() || model.value.trim();
-        if (!id || models.has(id)) continue;
-        models.set(id, model);
+        const listed = id && encodedAfterProvider(id);
+        if (!listed || models.has(listed)) continue;
+        models.set(listed, model);
       }
       const effortCapabilities = new Map<string, ClaudeEffortCapability>();
       const sdkValues = new Map<string, string>();
@@ -1494,10 +1502,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             ? null
             : { supported: supportedReasoningEfforts, defaultEffort: defaultReasoningEffort },
         );
-        sdkValues.set(id, model.value.trim() === "default" ? id : model.value.trim() || id);
+        const value = model.value.trim();
+        const providerId = listedModelValue(id);
+        sdkValues.set(id, value === "default" ? providerId : value || providerId);
         return {
           model: id,
-          displayName: model.displayName,
+          displayName: id === providerId || model.displayName?.trim() ? model.displayName : providerId,
           defaultReasoningEffort,
           supportedReasoningEfforts: supportedReasoningEfforts.map((reasoningEffort) => ({ reasoningEffort })),
           ...(model.supportsFastMode ? { serviceTiers: [{ id: CLAUDE_FAST_SERVICE_TIER, name: "Fast" }] } : {}),
@@ -2131,6 +2141,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       promptIds: (resume && this.#takenPrompts.get(threadId)) || new Set<string>(),
       nextTurnId: null,
       unreadSteers: new Map(),
+      steers: Semaphore.makeUnsafe(1),
       streamMessage: { id: null, thinkingBlocks: new Map<number, string>() },
       mcpConfigFile,
       settingsFile,
@@ -2397,6 +2408,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       narrationCount: 0,
       thinkingBoundary: false,
       continuesCutReply: false,
+      modelStep: "idle",
+      heldSteers: [],
       stopHookBlocked: false,
       thinking: "",
       thinkingStarted: false,
@@ -2501,25 +2514,90 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (!runtime?.activeTurn || runtime.activeTurn.id !== expectedTurnId) {
       return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
     }
+    return yield* runtime.steers.withPermit(this.#takeSteer(runtime, threadId, expectedTurnId, params));
+  });
+
+  readonly #takeSteer = Effect.fn("ClaudeAgentClient.takeSteer")(function* (
+    this: ClaudeAgentClient,
+    runtime: ThreadRuntime,
+    threadId: string,
+    expectedTurnId: string,
+    params: unknown,
+  ): Effect.fn.Return<{ turnId: string }, ProviderClientOperationError> {
+    const expectedTurn = Effect.suspend(() =>
+      runtime.activeTurn?.id === expectedTurnId
+        ? Effect.succeed(runtime.activeTurn)
+        : providerFailure(new Error(sourceText("error.backend.steerTurnChanged"))),
+    );
+    const waitsForRunningTools = isRecord(params) && params.waitsForRunningTools === true;
+    const movingTurn = yield* expectedTurn;
+    if (!waitsForRunningTools && movingTurn.personRequests === 0)
+      yield* this.#backgroundForegroundSubagents(runtime, movingTurn);
+    const turn = yield* expectedTurn;
     const clientId = getString(params, "clientUserMessageId");
     const messageId = promptUuid(runtime, clientId);
     takePrompt(runtime, messageId);
-    runtime.activeTurn.messageIds.add(messageId);
-    if (clientId) runtime.unreadSteers.set(messageId, { deliveryId: clientId, turnId: runtime.activeTurn.id });
-    const waitsForRunningTools = isRecord(params) && params.waitsForRunningTools === true;
-    const stopsRunningTools =
-      !waitsForRunningTools && runtime.activeTurn.toolCalls.size > 0 && runtime.activeTurn.personRequests === 0;
-    if (stopsRunningTools) runtime.activeTurn.untakenSteerIds.add(messageId);
-    runtime.input.push({
+    turn.messageIds.add(messageId);
+    if (clientId) runtime.unreadSteers.set(messageId, { deliveryId: clientId, turnId: turn.id });
+    const steer: SDKUserMessage = {
       type: "user",
       message: { role: "user", content: readInputText(params) },
       parent_tool_use_id: null,
       uuid: messageId,
       session_id: threadId,
-      ...(stopsRunningTools ? { priority: "now" as const } : {}),
-    });
-    return { turnId: runtime.activeTurn.id };
+    };
+    const interrupts = !waitsForRunningTools && turn.personRequests === 0 && turn.toolCalls.size === 0;
+    if (interrupts && turn.modelStep === "reply") turn.heldSteers.push(steer);
+    else this.#pushSteer(runtime, steer, interrupts && turn.modelStep === "working" && !runtime.compacting);
+    return { turnId: turn.id };
   });
+
+  readonly #backgroundForegroundSubagents = Effect.fn("ClaudeAgentClient.backgroundForegroundSubagents")(function* (
+    this: ClaudeAgentClient,
+    runtime: ThreadRuntime,
+    turn: ActiveTurn,
+  ) {
+    const query = runtime.query;
+    const toolUseIds = [...turn.toolCalls.keys()].filter((toolUseId) => {
+      const subagent = subagentFor(runtime.subagents, toolUseId);
+      return subagent?.status === "running" && subagent.background !== true;
+    });
+    if (toolUseIds.length === 0 || !query.backgroundTasks) return;
+    const moves = yield* Effect.promise(() =>
+      Promise.allSettled(toolUseIds.map((toolUseId) => query.backgroundTasks?.(toolUseId))),
+    ).pipe(Effect.timeoutOption(CLAUDE_STEER_BACKGROUND_WAIT_MS));
+    if (Option.isNone(moves)) {
+      queryLogger.warn("Claude did not move its subagents to the background in time for a steer.", {
+        threadId: runtime.id,
+      });
+      return;
+    }
+    if (moves.value.some((move) => move.status === "rejected" || move.value === false))
+      queryLogger.warn("Claude could not move a subagent to the background for a steer.", { threadId: runtime.id });
+  });
+
+  #pushSteer(runtime: ThreadRuntime, steer: SDKUserMessage, now: boolean): void {
+    if (now && steer.uuid) runtime.activeTurn?.untakenSteerIds.add(steer.uuid);
+    runtime.input.push(now ? { ...steer, priority: "now" } : steer);
+  }
+
+  #releaseHeldSteers(runtime: ThreadRuntime, now: boolean): void {
+    const turn = runtime.activeTurn;
+    if (!turn) return;
+    const held = turn.heldSteers.splice(0);
+    if (turn.stopRequested) return;
+    const interrupts = now && turn.personRequests === 0 && turn.toolCalls.size === 0 && !runtime.compacting;
+    try {
+      for (const steer of held) this.#pushSteer(runtime, steer, interrupts);
+    } catch {}
+  }
+
+  #startModelStep(runtime: ThreadRuntime, step: "working" | "reply", keepsCutReply = true): void {
+    const turn = runtime.activeTurn;
+    if (!turn || (keepsCutReply && turn.continuesCutReply)) return;
+    turn.modelStep = step;
+    if (step === "working") this.#releaseHeldSteers(runtime, true);
+  }
 
   readonly #promptLifecycle = Effect.fn("ClaudeAgentClient.promptLifecycle")(function* (
     this: ClaudeAgentClient,
@@ -2826,18 +2904,27 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       if (isRecord(event) && event.type === "message_start") {
         this.#closeBlockedReply(runtime);
         runtime.streamMessage = { id: getString(event.message, "id"), thinkingBlocks: new Map<number, string>() };
+        this.#startModelStep(runtime, "working");
       } else if (isRecord(event) && event.type === "message_delta") {
         const request = runtime.streamMessage.id ? runtime.requestUsage.get(runtime.streamMessage.id) : undefined;
         if (request) request.usage = withLargerOutputTokens(request.usage, event.usage);
         const stopReason = isRecord(delta) ? delta.stop_reason : null;
-        if (runtime.activeTurn && isString(stopReason))
+        if (runtime.activeTurn && isString(stopReason)) {
           runtime.activeTurn.continuesCutReply = stopReason === "max_tokens";
+          if (stopReason !== "max_tokens") {
+            runtime.activeTurn.modelStep = "idle";
+            this.#releaseHeldSteers(runtime, false);
+          }
+        }
+      } else if (isRecord(event) && event.type === "content_block_start" && isRecord(block) && block.type === "text") {
+        this.#startModelStep(runtime, "reply");
       } else if (
         isRecord(event) &&
         event.type === "content_block_start" &&
         isRecord(block) &&
         block.type === "thinking"
       ) {
+        this.#startModelStep(runtime, "working");
         this.#streamThinkingBlock(runtime, event.index, true);
         this.#markThinkingBoundary(runtime);
       } else if (
@@ -2846,6 +2933,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         isRecord(block) &&
         block.type === "redacted_thinking"
       ) {
+        this.#startModelStep(runtime, "working");
         this.#markThinkingBoundary(runtime);
       } else if (
         isRecord(event) &&
@@ -2854,13 +2942,17 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         (block.type === "tool_use" || block.type === "server_tool_use" || block.type === "mcp_tool_use")
       ) {
         this.#flushNarration(runtime);
+        this.#startModelStep(runtime, "working", false);
       } else if (event && isRecord(event) && event.type === "content_block_delta" && isRecord(delta)) {
         if (delta.type === "text_delta" && isString(delta.text)) {
-          this.#outputTurn(runtime).continuesCutReply = false;
+          const turn = this.#outputTurn(runtime);
+          turn.continuesCutReply = false;
+          if (turn.modelStep === "idle") turn.modelStep = "reply";
           this.#closeThinkingBoundary(runtime);
           this.#bufferText(runtime, delta.text);
         } else if (delta.type === "thinking_delta" && isString(delta.thinking)) {
-          this.#outputTurn(runtime);
+          const turn = this.#outputTurn(runtime);
+          if (turn.modelStep === "idle") turn.modelStep = "working";
           this.#appendThinking(runtime, this.#streamThinkingBlock(runtime, event.index, false), delta.thinking);
         }
       }
@@ -2966,6 +3058,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         const call = turn.toolCalls.get(toolCallId);
         if (!call) continue;
         turn.toolCalls.delete(toolCallId);
+        if (turn.toolCalls.size === 0) turn.modelStep = "working";
         this.#emitToolCall(
           runtime,
           toolCallId,
@@ -2995,6 +3088,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
 
     if (message.type !== "result") return;
     runtime.nextTurnId = null;
+    if (runtime.activeTurn) {
+      runtime.activeTurn.modelStep = "idle";
+      this.#releaseHeldSteers(runtime, false);
+    }
     const fastModeDisabledReason =
       runtime.appliedFastMode && isString(message.fast_mode_disabled_reason) ? message.fast_mode_disabled_reason : null;
     if (fastModeDisabledReason && fastModeDisabledReason !== runtime.fastModeDisabledReason) {
@@ -3041,9 +3138,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       queryLogger.info("Claude ended a turn of its own before the message's turn.", { threadId: runtime.id });
       return;
     }
-    if (turn) for (const uuid of takenMessageIds(message)) turn.untakenSteerIds.delete(uuid);
     if (turn && message.subtype === "success" && message.local_command === "clear" && clearsOwnPrompt(turn, message))
       turn.clearedConversation = true;
+    if (turn) for (const uuid of takenMessageIds(message)) turn.untakenSteerIds.delete(uuid);
     if (turn && interrupted && !turn.stopRequested && turn.untakenSteerIds.size > 0) {
       for (const [toolCallId, { name }] of turn.toolCalls) {
         this.#emitToolCall(runtime, toolCallId, name, true);
@@ -3051,7 +3148,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       turn.toolCalls.clear();
       for (const hostToolCall of turn.hostToolCalls) hostToolCall.abort();
       turn.hostToolCalls.clear();
-      queryLogger.info("Claude stopped its running tools to take a steered message.", { threadId: runtime.id });
+      this.#flushNarration(runtime);
+      queryLogger.info("Claude stopped a model step to take a steered message.", { threadId: runtime.id });
       return;
     }
     if (turn?.stopRequested || (!turn?.unprompted && takenMessageIds(message).length === 0))
@@ -3413,6 +3511,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   ) {
     const turn = runtime.activeTurn;
     if (!turn) return;
+    if (processEnds) turn.heldSteers.length = 0;
+    else this.#releaseHeldSteers(runtime, false);
     if (runtime.compacting && status !== "completed") {
       runtime.compacting = false;
       this.emit("notification", {
@@ -3830,7 +3930,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   }
 
   #sdkModel(model: string): string {
-    return this.#modelSdkValues.get(model) ?? (CLAUDE_LISTED_MODELS.has(model) ? model : normalizeClaudeModel(model));
+    const providerModel = listedModelValue(model);
+    return (
+      this.#modelSdkValues.get(model) ??
+      (CLAUDE_LISTED_MODELS.has(model) || providerModel !== model ? providerModel : normalizeClaudeModel(model))
+    );
   }
 }
 

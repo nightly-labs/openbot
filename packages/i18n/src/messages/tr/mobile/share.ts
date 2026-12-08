@@ -6,6 +6,7 @@ export const messages = {
   "mobile.share.signInDescription":
     "Bilgisayarınızdaki OpenBot'ta QR kodunu tarayın. Ardından paylaştığınız içeriği alacak ajanı seçebilirsiniz.",
   "mobile.share.reading": "Paylaştığınız içerik okunuyor…",
+  "mobile.share.readFailedTitle": "Paylaşılan içerik okunamadı",
   "mobile.share.readFailed": "OpenBot paylaştığınız içeriği okuyamadı. Tekrar paylaşın.",
   "mobile.share.content": "Paylaşılacak",
   "mobile.share.footer":

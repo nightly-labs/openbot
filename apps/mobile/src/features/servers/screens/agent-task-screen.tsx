@@ -38,7 +38,7 @@ import {
   useComposerDictation,
   useComposerDictationWithSettings,
 } from "@/features/chat/components/use-composer-dictation";
-import { useComposerContextMeter } from "@/features/chat/components/use-context-usage";
+import { useComposerContextMeter, useContextCompaction } from "@/features/chat/components/use-context-usage";
 import { useLeaveChat } from "@/features/chat/components/use-leave-chat";
 import { useMessageDelete } from "@/features/chat/components/use-message-delete";
 import { useMessagePins } from "@/features/chat/components/use-message-pins";
@@ -51,6 +51,7 @@ import {
   keptIdSet,
   latestReadBoundaryMessage,
   projectChatMessages,
+  withCompactionMarker,
   withQuestionContext,
 } from "@/features/chat/model/chat-messages";
 import type { AgentChatTarget } from "@/features/chat/model/chat-target";
@@ -89,6 +90,7 @@ import { showsOnline } from "@/features/workspace/model/server-status";
 import { addStartedTask, loadNewestTaskConversation } from "@/features/workspace/model/task-cache";
 import { hostAwaitsQuestion } from "@/features/workspace/model/thread-waits";
 import type { MenuAction } from "@/shared/components/menu-view";
+import { InlineAction, LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
@@ -132,7 +134,29 @@ export function AgentTaskScreen() {
   return <TaskNote note={t("mobile.server.threads.notFound")} />;
 }
 
-function TaskNote({ note, retry }: { note: string; retry?: () => void }) {
+function TaskLoadFailed({ error, retrying, onRetry }: { error: unknown; retrying: boolean; onRetry: () => void }) {
+  const { t } = useText();
+  const leaveTask = useLeaveChat();
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      className="flex-1 items-center justify-center bg-background"
+      style={{ paddingLeft: insets.left, paddingRight: insets.right }}
+    >
+      <LoadFailedView
+        title={t("mobile.server.threads.threadLoadFailed")}
+        error={error}
+        retrying={retrying}
+        onRetry={onRetry}
+      />
+      <View className="pb-safe-offset-5">
+        <InlineAction label={t("common.back")} onPress={leaveTask} />
+      </View>
+    </View>
+  );
+}
+
+function TaskNote({ note }: { note: string }) {
   const { t } = useText();
   const leaveTask = useLeaveChat();
   const foreground = useThemeColor("foreground");
@@ -150,12 +174,11 @@ function TaskNote({ note, retry }: { note: string; retry?: () => void }) {
         className="min-h-12 flex-row items-center gap-2 rounded-full bg-control px-5"
         onPress={() => {
           void haptics.impact("soft");
-          if (retry) retry();
-          else leaveTask();
+          leaveTask();
         }}
       >
-        {retry ? null : <ArrowLeft color={String(foreground)} size={20} style={MIRROR_IN_RTL} />}
-        <Typography.Paragraph weight="semibold">{retry ? t("common.retry") : t("common.back")}</Typography.Paragraph>
+        <ArrowLeft color={String(foreground)} size={20} style={MIRROR_IN_RTL} />
+        <Typography.Paragraph weight="semibold">{t("common.back")}</Typography.Paragraph>
       </Pressable>
     </View>
   );
@@ -342,11 +365,10 @@ function AgentTaskChat({
   );
   const answersQuestion = Boolean(questionForm.question && !questionForm.question.isSecret && questionForm.replyInChat);
   const threadId = conversation.data?.threadId ?? null;
-  const contextMeter = useComposerContextMeter({
-    serverId,
-    agentId,
-    task: { taskId, threadId: isDraft ? null : threadId },
-  });
+  const contextChat = { serverId, agentId, task: { taskId, threadId: isDraft ? null : threadId } };
+  const contextMeter = useComposerContextMeter(contextChat);
+  const compaction = useContextCompaction(contextChat, threadId);
+  const listMessages = useMemo(() => withCompactionMarker(messages, compaction), [messages, compaction]);
   const browserRequests = useBrowserRequests(serverId);
   const taskBrowserRequests = useMemo(
     () =>
@@ -463,7 +485,10 @@ function AgentTaskChat({
   const showBrowserRequests = online && foregroundVisit && isFocused;
   const keepsComposer = dictating || attachments.menuOpen;
   const secretRequest = showBrowserRequests && !keepsComposer ? taskBrowserRequests.find(asksForSecret) : undefined;
-  const secretQuestion = !secretRequest && !keepsComposer && questionForm.question?.isSecret ? questionForm : undefined;
+  const secretQuestion =
+    !secretRequest && !keepsComposer && questionForm.question?.isSecret && !questionForm.buttonsOnly
+      ? questionForm
+      : undefined;
   const dark = useColorScheme() === "dark";
   const palette = useMemo(
     () => voicePalette([avatarHeadColor(target.avatarSeed, target.avatarHue, target.avatarColor)], dark),
@@ -653,7 +678,7 @@ function AgentTaskChat({
 
   if (!task && !isDraft) {
     if (list.isError)
-      return <TaskNote note={t("mobile.server.threads.loadFailed")} retry={() => void list.refetch()} />;
+      return <TaskLoadFailed error={list.error} retrying={list.isFetching} onRetry={() => void list.refetch()} />;
     if (!enabled || list.data)
       return <TaskNote note={t(enabled ? "mobile.server.threads.notFound" : "mobile.server.threads.offline")} />;
   }
@@ -714,7 +739,7 @@ function AgentTaskChat({
           readsWholeApprovals={wholeApprovals}
           onLoadWholeApproval={loadWholeListApproval}
           foreground={foreground}
-          messages={messages}
+          messages={listMessages}
           turnSummaries={turnSummaries}
           onOpenTurn={isDraft ? undefined : openTurn}
           messageAliases={NO_ALIASES}

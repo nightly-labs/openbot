@@ -13,6 +13,8 @@ import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import {
   AUDIT_FILTER_KEYS,
   AUDIT_FILTERS,
@@ -108,7 +110,7 @@ function AuditLine({ parts }: { parts: readonly AuditPart[] }) {
 }
 
 export function ServerAuditScreen() {
-  const { t, format, errorMessage } = useText();
+  const { t, format } = useText();
   const { theme } = useUniwind();
   const [foreground, muted] = useThemeColor(["foreground", "muted"]);
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
@@ -133,26 +135,20 @@ export function ServerAuditScreen() {
   }, [rows, filter, search]);
 
   if (!available)
-    return (
-      <SettingsContent>
-        <SettingsNote>{t("mobile.server.audit.unavailable")}</SettingsNote>
-      </SettingsContent>
-    );
+    return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canReadServerAudit(serverId)} />;
   if (!log.data)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {log.isError
-            ? errorMessage(log.error, t("mobile.server.audit.loadFailed"))
-            : t("mobile.server.audit.loading")}
-        </SettingsNote>
         {log.isError ? (
-          <SettingsSection>
-            <SettingsRow disclosure={false} disabled={log.isFetching} onPress={() => void log.refetch()}>
-              <Typography.Paragraph className="text-accent">{t("mobile.server.members.retry")}</Typography.Paragraph>
-            </SettingsRow>
-          </SettingsSection>
-        ) : null}
+          <ServerLoadFailedView
+            title={t("mobile.server.audit.loadFailed")}
+            error={log.error}
+            retrying={log.isFetching}
+            onRetry={() => void log.refetch()}
+          />
+        ) : (
+          <SettingsNote>{t("mobile.server.audit.loading")}</SettingsNote>
+        )}
       </SettingsContent>
     );
 

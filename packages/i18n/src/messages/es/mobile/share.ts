@@ -6,6 +6,7 @@ export const messages = {
   "mobile.share.signInDescription":
     "Escanea el código QR en OpenBot en tu equipo. Después podrás elegir el agente que recibe lo que compartiste.",
   "mobile.share.reading": "Leyendo lo que compartiste…",
+  "mobile.share.readFailedTitle": "No se pudo leer lo compartido",
   "mobile.share.readFailed": "OpenBot no pudo leer lo que compartiste. Vuelve a compartirlo.",
   "mobile.share.content": "Para compartir",
   "mobile.share.footer": "El chat se abre con esto en el campo de mensaje. No se envía nada hasta que lo envíes.",

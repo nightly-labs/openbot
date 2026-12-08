@@ -300,12 +300,14 @@ async function callTool(
   );
   const deliveryId = receipt.deliveries[0]?.id;
   assert.ok(deliveryId, `${name}: no delivery`);
-  const turnId = await waitFor(`${name} turn`, () => mailbox.getDelivery(deliveryId)?.delivery.turnId);
-  const entry = await waitFor(`${name} tool result`, () => toolLogs().find((log) => log.turnId === turnId));
-  await waitFor(`${name} turn end`, () => {
-    const status = mailbox.getDelivery(deliveryId)?.delivery.status;
-    return status === "completed" || status === "failed" || status === "interrupted";
+  const turnId = await waitFor(`${name} turn end`, () => {
+    const delivery = mailbox.getDelivery(deliveryId)?.delivery;
+    const ended =
+      delivery?.status === "completed" || delivery?.status === "failed" || delivery?.status === "interrupted";
+    if (ended && !delivery.turnId) throw new Error(`${name}: the delivery ended as ${delivery.status} without a turn.`);
+    return ended && delivery.turnId;
   });
+  const entry = await waitFor(`${name} tool result`, () => toolLogs().find((log) => log.turnId === turnId));
   const text = entry.result?.contentItems.map((item) => item.text).join("\n") ?? "";
   report.calls.push({ name, turnId: entry.turnId, success: entry.result?.success ?? null, text });
   let body: ProfileToolBody | null = null;

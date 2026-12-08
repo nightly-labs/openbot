@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { type Unstable_DevWorker, unstable_dev } from "wrangler";
 import type { D1SplitMode } from "../src/server/d1-split-mode";
-import type { ProbeRequest } from "./d1-split-state-cache-worker";
+import type { ProbeRequest, StateRead } from "./d1-split-state-cache-worker";
 
 const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -31,7 +31,17 @@ interface StateRow {
 interface ReadResult {
   row: { rows: number; total: number };
   stateReads: number;
+  reads: StateRead[];
   now: number;
+}
+
+interface Measurement {
+  stateReads: number;
+  seconds: number;
+  perMinute: number;
+  clockMs: number;
+  reads: (StateRead & { second: number })[];
+  ticks: (TickResult & { second: number })[];
 }
 
 interface TickResult {
@@ -43,7 +53,7 @@ interface TickResult {
 }
 
 const steps: { name: string; passed: boolean; detail?: unknown }[] = [];
-const measurements: Record<string, { stateReads: number; seconds: number; perMinute: number }> = {};
+const measurements: Record<string, Measurement> = {};
 
 function check(name: string, passed: boolean, detail?: unknown) {
   steps.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
@@ -147,14 +157,26 @@ async function main() {
     (await sql<{ closed: number }>("main", "SELECT closed FROM billing_d1_capture WHERE id = 1")).rows[0]?.closed;
 
   const measure = async (label: string, isolate: string, mode: D1SplitMode, tickEveryMinute = false) => {
-    let stateReads = 0;
+    const reads: Measurement["reads"] = [];
+    const ticks: Measurement["ticks"] = [];
+    const startedAt = (await probe<{ now: number }>({ op: "measurementClock", enabled: true })).now;
+    let endedAt = startedAt;
     for (let second = 0; second < MEASURE_SECONDS; second += 1) {
-      if (tickEveryMinute && second > 0 && second % 60 === 0) await tick("cron", mode);
-      stateReads += (await read(isolate, mode)).stateReads;
-      await advance(SECOND_MS);
+      if (tickEveryMinute && second > 0 && second % 60 === 0) ticks.push({ ...(await tick("cron", mode)), second });
+      reads.push(...(await read(isolate, mode)).reads.map((entry) => ({ ...entry, second })));
+      endedAt = (await advance(SECOND_MS)).now;
     }
+    await probe({ op: "measurementClock", enabled: false });
+    const stateReads = reads.length;
     const perMinute = (stateReads * 60) / MEASURE_SECONDS;
-    measurements[label] = { stateReads, seconds: MEASURE_SECONDS, perMinute };
+    measurements[label] = {
+      stateReads,
+      seconds: MEASURE_SECONDS,
+      perMinute,
+      clockMs: endedAt - startedAt,
+      reads,
+      ticks,
+    };
     return perMinute;
   };
 
@@ -176,11 +198,19 @@ async function main() {
     }
     check("write: the cutover completes and the state is settled", state !== undefined && settled(state), state);
 
-    const completed = await measure("write-completed", "write-completed-isolate", "write", true);
+    await measure("write-completed", "write-completed-isolate", "write", true);
+    const completed = measurements["write-completed"];
+    const completedGaps =
+      completed?.reads.slice(1).map((entry, index) => entry.at - (completed.reads[index]?.at ?? 0)) ?? [];
     check(
-      "write after cutover: the state is read once per 60 s (1 read per minute), cron ticks included",
-      completed === 1,
-      measurements["write-completed"],
+      "write after cutover: the state is read once per 60 s, cron ticks included",
+      completed !== undefined &&
+        completed.reads[0]?.second === 0 &&
+        completed.ticks.length > 0 &&
+        completed.ticks.every((entry) => entry.ok && entry.result?.step === "hold") &&
+        completedGaps.length > 0 &&
+        completedGaps.every((gap) => gap >= SETTLED_TTL_MS && gap <= SETTLED_TTL_MS + SECOND_MS),
+      { gaps: completedGaps, measurement: completed },
     );
 
     const holdAt = (await advance(0)).now;

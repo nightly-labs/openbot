@@ -6,7 +6,7 @@ import { basename } from "node:path";
 import { RequestError } from "@agentclientprotocol/sdk";
 import type {
   AccountUsage,
-  AccountUsageLimit,
+  AccountUsageReadFailedReason,
   AgentEvent,
   AgentModelId,
   AgentModelOption,
@@ -29,6 +29,7 @@ import type {
 import {
   AGENT_PROVIDERS,
   accountUsageCoversModel,
+  accountUsageHasReading,
   agentProviderDescriptor,
   COMPUTER_USE_MCP_SERVER_ID,
   CUSTOM_AGENT_DEFAULT_MODEL,
@@ -106,7 +107,13 @@ import { startProviderTerminalLogin } from "../provider-terminal-login";
 import { recordRestartActivity } from "../restart-activity";
 import { shortenDiagnostic } from "./../stderr-diagnostics";
 import { stopProcessTree } from "../windows-process-tree";
-import { normalizeAccountUsage, usageWindowHasReset, usageWindowResetSince } from "./account-usage";
+import {
+  normalizeAccountUsage,
+  readFailedUsageLimit,
+  UsageReadFailed,
+  usageWindowHasReset,
+  usageWindowResetSince,
+} from "./account-usage";
 import { captureBrowser, signInPageByOpenBot } from "./browser-capture";
 import { CliCodeLoginFailed, type CliCodePrompt, PROMPT_TIMEOUT_MS, startCliCodeLogin } from "./cli-code-login";
 import { CliLoginFailed, CliLoginFlow, type CliLoginProcess, toCliLoginFailed } from "./cli-login-flow";
@@ -274,7 +281,7 @@ function signInForMissingCodexWorkspace(failure: ProviderOperationFailed): Provi
 }
 const PROVIDER_RESTART_POLL_MS = 1_000;
 const REPLACED_CLIENT_STOP_WARN_MS = 30_000;
-const PROVIDER_BACKGROUND_WORK_WAIT_MS = 4 * 60 * 60_000;
+export const PROVIDER_BACKGROUND_WORK_WAIT_MS = 4 * 60 * 60_000;
 const FAILED_MODEL_LIST_RETRY_DELAYS_MS = [2_000, 15_000];
 const MODEL_LIST_REREAD_MS = PROVIDER_IDLE_RELEASE_MS;
 const OPENCODE_NEWER_DATABASE = /\bDatabase is not empty and has no session table\b/u;
@@ -457,7 +464,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #creditsAvailable = new WeakMap<AgentClient, boolean>();
   readonly #codexRoutesToOpenai = new WeakMap<AgentClient, boolean>();
   readonly #usageUnreported = new Set<AgentProvider>();
-  readonly #usageReadFailed = new Set<AgentProvider>();
+  readonly #usageReadFailed = new Map<AgentProvider, AccountUsageReadFailedReason | null>();
   readonly #usageForgets = new Map<AgentProvider, number>();
   readonly #checkedSignedInEmails = new WeakMap<AgentClient, string>();
   readonly #usageGates = new Map<AgentProvider, UsageReadGate>();
@@ -1152,9 +1159,11 @@ export class ProviderRuntime implements ProviderPort {
       const logFailure = (provider: AgentProvider) => this.#logUsageFailure(provider);
       const keptReading = (provider: AgentProvider) => {
         if (this.#usageUnreported.has(provider)) return null;
+        const failure = this.#usageReadFailed.get(provider);
+        if (failure) return readFailedUsageLimit(provider, failure);
         const last = this.#lastUsage.get(provider);
         if (last && !usageWindowResetSince(last, this.#usageGate(provider).readAt)) return last;
-        return this.#usageReadFailed.has(provider) ? readFailedLimit(provider) : null;
+        return failure === null ? readFailedUsageLimit(provider, null) : null;
       };
       const readOwn = (provider: AgentProvider) =>
         Effect.gen({ self: this }, function* () {
@@ -1182,12 +1191,17 @@ export class ProviderRuntime implements ProviderPort {
             const released = this.#released.has(provider) && !this.#clients.has(provider);
             const releasedCli = this.#releasedUsageCli(provider);
             const kept = released ? this.#lastUsage.get(provider) : undefined;
-            const idleRead = kept && usageWindowHasReset(kept) ? this.#idleUsageRead(provider) : undefined;
+            const idleRead =
+              released && (kept ? usageWindowHasReset(kept) : !this.#usageUnreported.has(provider))
+                ? this.#idleUsageRead(provider)
+                : undefined;
             if (releasedCli) {
               usage = yield* this.#readReleasedUsage(provider, releasedCli, defaultUsageModel(provider)).pipe(deadline);
             } else if (idleRead) {
               usage = yield* idleRead.pipe(deadline);
             } else {
+              const failure = released ? this.#usageReadFailed.get(provider) : undefined;
+              if (failure) return readFailedUsageLimit(provider, failure);
               if (kept && !usageWindowHasReset(kept)) return kept;
               if (released && this.#usageUnreported.has(provider)) return null;
               const accounts = ProviderAccounts.support(provider);
@@ -1199,11 +1213,11 @@ export class ProviderRuntime implements ProviderPort {
               usage = yield* this.#refreshUsage(client, defaultUsageModel(provider), false).pipe(deadline);
               const first = usage.limits[0];
               const last = this.#lastUsage.get(provider);
-              if (last && !first?.primary && !first?.secondary && !usageWindowHasReset(last)) return last;
+              if (last && !(first && accountUsageHasReading(first)) && !usageWindowHasReset(last)) return last;
             }
           }
           const limit = usage.limits[0];
-          if (!limit || (!limit.primary && !limit.secondary)) {
+          if (!limit || !accountUsageHasReading(limit)) {
             this.#usageUnreported.add(provider);
             this.#usageReadFailed.delete(provider);
             return null;
@@ -1527,7 +1541,7 @@ export class ProviderRuntime implements ProviderPort {
 
   #keepUsage(provider: AgentProvider, usage: AccountUsage): void {
     const limit = usage.limits[0];
-    if (!limit || (!limit.primary && !limit.secondary)) return;
+    if (!limit || !accountUsageHasReading(limit)) return;
     this.#usageUnreported.delete(provider);
     this.#usageReadFailed.delete(provider);
     this.#lastUsage.set(provider, { ...limit, id: provider });
@@ -1536,7 +1550,13 @@ export class ProviderRuntime implements ProviderPort {
   #noteUsageReadFailure(provider: AgentProvider, error: { readonly cause: unknown }, forgets: number): void {
     if ((this.#usageForgets.get(provider) ?? 0) !== forgets) return;
     if (usageReadRefused(error)) this.#usageReadFailed.delete(provider);
-    else this.#usageReadFailed.add(provider);
+    else this.#usageReadFailed.set(provider, error.cause instanceof UsageReadFailed ? error.cause.reason : null);
+  }
+
+  #keptOrFailedUsage(provider: AgentProvider): AccountUsage["limits"][number] | null {
+    const failure = this.#usageReadFailed.get(provider);
+    if (failure) return readFailedUsageLimit(provider, failure);
+    return this.#lastUsage.get(provider) ?? (failure === null ? readFailedUsageLimit(provider, null) : null);
   }
 
   #forgetUsage(provider: AgentProvider): void {
@@ -3184,10 +3204,9 @@ export class ProviderRuntime implements ProviderPort {
     this.#noteCredits(source, limit);
     const shown = (item: AgentProvider) =>
       !this.#usageUnreported.has(item) && (this.#clients.has(item) || this.#released.has(item));
-    const limits = [
-      ...[...this.#lastUsage].filter(([item]) => shown(item)).map(([, item]) => item),
-      ...[...this.#usageReadFailed].filter((item) => !this.#lastUsage.has(item) && shown(item)).map(readFailedLimit),
-    ];
+    const limits = [...new Set([...this.#lastUsage.keys(), ...this.#usageReadFailed.keys()])]
+      .filter(shown)
+      .flatMap((item) => this.#keptOrFailedUsage(item) ?? []);
     this.#emit({ type: "usage-changed", usage: structuredClone({ limits }) });
   }
 
@@ -5059,10 +5078,6 @@ function accountChanged(
     previous.organization !== next.organization ||
     previous.planType !== next.planType
   );
-}
-
-function readFailedLimit(provider: AgentProvider): AccountUsageLimit {
-  return { id: provider, primary: null, secondary: null, readFailed: true };
 }
 
 function usageReadRefused(error: { readonly cause: unknown }): boolean {
