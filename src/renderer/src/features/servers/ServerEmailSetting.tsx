@@ -12,7 +12,7 @@ import {
   SelectValue,
   Switch,
 } from "@openbot/ui";
-import { EMAIL_ERROR_KEYS } from "@openbot/ui/features/email/email-model";
+import { EMAIL_ERROR_KEYS, senderName } from "@openbot/ui/features/email/email-model";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, Show } from "solid-js";
 import { createEmailEnabled } from "../email/email-enabled";
@@ -53,7 +53,7 @@ export function ServerEmailSetting(props: {
   );
   const labelOf = (accountId: string | null) => {
     const account = accounts().find((entry) => entry.id === accountId);
-    return account ? account.name.trim() || account.address : (accountId ?? "");
+    return account ? senderName(account) : (accountId ?? "");
   };
   const chooseDefault = (accountId: string | null) => {
     if (!accountId || accountId === defaultAccountId()) return;

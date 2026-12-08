@@ -36,8 +36,8 @@ import {
   EMAIL_PLACE_NAMES,
   type EmailPlace,
   type EmailSystemPlace,
-  emailAccountName,
   FOLDER_ICONS,
+  senderName,
   TAG_COLORS,
 } from "./email-model";
 import {
@@ -666,7 +666,7 @@ export function EmailSide(props: {
             <FolderSection
               view={view}
               account={account}
-              title={view.accounts().length > 1 ? emailAccountName(account) : t("email.folders.title")}
+              title={view.accounts().length > 1 ? senderName(account) : t("email.folders.title")}
             />
           )}
         </Show>

@@ -269,10 +269,6 @@ export function senderName(person: { name: string; address: string }): string {
   return person.name.trim() || person.address;
 }
 
-export function emailAccountName(account: { name: string; address: string }): string {
-  return account.name.trim() || account.address;
-}
-
 export function shownMailboxId(overview: EmailOverview | null | undefined, chosen: string | null): string | null {
   const accounts = overview?.accounts ?? [];
   if (chosen !== null && accounts.some((entry) => entry.id === chosen)) return chosen;

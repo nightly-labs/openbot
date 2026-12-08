@@ -3,11 +3,11 @@ import { buttonVariants, Check, ChevronUp, Dialog, DropdownMenu, IconButton, Mai
 import { useText } from "@openbot/ui/text";
 import { createSignal, For, Show } from "solid-js";
 import { ConnectAccount } from "./EmailConnect";
-import { emailAccountName } from "./email-model";
+import { senderName } from "./email-model";
 import type { EmailViewState } from "./email-state";
 
 function addressLine(account: { name: string; address: string }): string | null {
-  const name = emailAccountName(account).trim().toLowerCase();
+  const name = senderName(account).trim().toLowerCase();
   return name === account.address.trim().toLowerCase() ? null : account.address;
 }
 
@@ -21,7 +21,7 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
     view.model.canManage && view.model.multiAccount && view.accounts().length < EMAIL_LIMITS.accounts;
   const label = () => {
     const account = selected();
-    return account ? emailAccountName(account) : "";
+    return account ? senderName(account) : "";
   };
   const pick = (next: string) => {
     if (view.account(next)) view.setScope(next);
@@ -58,7 +58,7 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
                     <DropdownMenu.RadioItem value={account.id} closeOnSelect>
                       <span class="email-account-text">
                         <span class="email-account-line">
-                          <span class="email-account-name">{emailAccountName(account)}</span>
+                          <span class="email-account-name">{senderName(account)}</span>
                           <Show when={account.id === view.data.overview?.defaultAccountId}>
                             <span class="email-account-default">{t("email.accounts.defaultTag")}</span>
                           </Show>
