@@ -101,10 +101,16 @@
 }
 
 .ui-file-name::before {
-  content: attr(data-shown) / "";
+  content: attr(data-shown);
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+@supports (content: "" / "") {
+  .ui-file-name::before {
+    content: attr(data-shown) / "";
+  }
 }
 
 .ui-file-name-full {
