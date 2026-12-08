@@ -45,6 +45,7 @@ export const messages = defineMessages("mobile.channel", {
   "mobile.channel.chat.waitBrowser": "Waiting - {holder} uses the browser before {name}",
   "mobile.channel.chat.waitLimit": "Waiting - {name} is at its usage limit",
   "mobile.channel.chat.waitLimitReset": "Waiting - {name} is at its usage limit until {reset}",
+  "mobile.channel.chat.waitWork": "Waiting - {name} starts when its current work ends",
   "mobile.channel.records.loadFailed": "Could not load channel settings.",
   "mobile.channel.records.gone": "This item is no longer available.",
   "mobile.channel.records.enabled": "Enabled",
