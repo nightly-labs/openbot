@@ -1,3 +1,4 @@
+import type { StdioOptions } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { constants } from "node:fs";
 import { access, appendFile, mkdir, readdir, readFile, realpath, rename, rm, stat } from "node:fs/promises";
@@ -15,9 +16,10 @@ import { isNewerRelease } from "@openbot/contracts/release-version";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Cause, Deferred, Effect, Exit, Fiber, Result, Schema, Scope, Semaphore } from "effect";
-import type { ProgressInfo, UpdateInfo } from "electron-updater";
+import type { AppImageUpdater, ProgressInfo, UpdateInfo } from "electron-updater";
 import type { HostUpdateState } from "../../packages/contracts/src/host-manager";
 import { causeHelpers } from "../backend/effect-boundary";
+import { startOutsideOwnMount } from "./linux-appimage-relaunch";
 import { type NotInstalledUpdate, writeUpdateHandover, writeUpdateInstallRecord } from "./update-install-guard";
 import type { OpenBotSiblingInstance, SiblingScanFailed } from "./update-sibling-instances";
 import { verifyWindowsUpdateSignature } from "./windows-update-signature";
@@ -63,6 +65,20 @@ export function createDisabledUpdateAdapter(): UpdateAdapter {
   };
 }
 
+function startingOutsideOwnMount(Updater: typeof AppImageUpdater): typeof AppImageUpdater {
+  return class extends Updater {
+    protected override spawnLog(
+      cmd: string,
+      args: string[] = [],
+      env?: NodeJS.ProcessEnv,
+      stdio?: StdioOptions,
+    ): Promise<boolean> {
+      const start = startOutsideOwnMount(cmd, args, env);
+      return super.spawnLog(start.command, start.args, start.env, stdio);
+    }
+  };
+}
+
 export async function loadElectronUpdater(): Promise<UpdateAdapter | null> {
   try {
     const updaterModule = await import("electron-updater");
@@ -71,6 +87,11 @@ export async function loadElectronUpdater(): Promise<UpdateAdapter | null> {
     if (NsisUpdater && adapter instanceof NsisUpdater) {
       adapter.verifyUpdateCodeSignature = (publisherNames, file) =>
         Effect.runPromise(verifyWindowsUpdateSignature(publisherNames, file));
+    }
+    const AppImageUpdaterClass = updaterModule.AppImageUpdater ?? updaterModule.default?.AppImageUpdater;
+    if (AppImageUpdaterClass && adapter?.constructor === AppImageUpdaterClass) {
+      const Updater = startingOutsideOwnMount(AppImageUpdaterClass);
+      return new Updater();
     }
     if (adapter) return adapter;
     logger.warn("OpenBot updates are disabled: electron-updater did not export autoUpdater");
