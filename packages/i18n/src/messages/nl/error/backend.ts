@@ -371,7 +371,7 @@ export const messages = {
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} kan de MCP-server {name} niet gebruiken, omdat de tool {tool} een invoerformaat heeft dat {provider} niet ondersteunt. {provider}-agenten werken zonder {name}. Agenten met andere providers kunnen hem nog gebruiken.",
   "error.backend.mcpServerToolNameUnsupported":
-    "{provider} kan de MCP-server {name} niet gebruiken, omdat de naam van de tool {tool} tekens bevat die {provider} niet accepteert. {provider}-agenten werken zonder {name}. Agenten met andere providers kunnen hem nog gebruiken.",
+    "{provider} kan de MCP-server {name} niet gebruiken, omdat {provider} de naam van de tool {tool} niet accepteert. {provider}-agenten werken zonder {name}. Agenten met andere providers kunnen hem nog gebruiken.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} stopte met wachten voordat de server was gestart, dus de agents ervan krijgen de tools van deze server niet.",
   "error.backend.mcpServerStoppedDuringCall": "De MCP-server stopte voordat hij op deze aanroep antwoordde.",

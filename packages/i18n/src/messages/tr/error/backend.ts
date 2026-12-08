@@ -349,7 +349,7 @@ export const messages = {
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider}, {name} MCP sunucusunu kullanamıyor, çünkü {tool} aracının giriş biçimini {provider} desteklemiyor. {provider} ajanları {name} olmadan çalışır. Diğer sağlayıcılara sahip ajanlar onu kullanmaya devam edebilir.",
   "error.backend.mcpServerToolNameUnsupported":
-    "{provider}, {name} MCP sunucusunu kullanamıyor, çünkü {tool} aracının adında {provider} tarafından kabul edilmeyen karakterler var. {provider} ajanları {name} olmadan çalışır. Diğer sağlayıcılara sahip ajanlar onu kullanmaya devam edebilir.",
+    "{provider}, {name} MCP sunucusunu kullanamıyor, çünkü {provider}, {tool} aracının adını kabul etmiyor. {provider} ajanları {name} olmadan çalışır. Diğer sağlayıcılara sahip ajanlar onu kullanmaya devam edebilir.",
   "error.backend.mcpServerStartAbandoned":
     "{provider}, sunucu başlamadan beklemeyi bıraktı. Bu yüzden ajanları bu sunucunun araçlarını almıyor.",
   "error.backend.mcpServerStoppedDuringCall": "MCP sunucusu bu çağrıya yanıt vermeden durdu.",
