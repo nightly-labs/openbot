@@ -484,6 +484,15 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.draft":
     "新しいリリースについての LinkedIn 投稿を下書きしてください。ただし予約はしないでください。",
   "marketplace.plugin.trypost.prompt.analytics": "先月の投稿のうち、エンゲージメントが最も高かったのはどれですか？",
+  "marketplace.plugin.kitful.tagline": "SEO 記事と Search Console",
+  "marketplace.plugin.kitful.description":
+    "Kitful を使うと、エージェントはサイトの文体で SEO 記事を書き、下書きとして保存し、WordPress、Shopify、Ghost、Framer、ヘッドレスブログ、または Webhook に公開できます。Google Search Console のデータについての質問に答え、取り組む価値のあるページを見つけることもできます。ブラウザで Kitful アカウントにサインインしてください。記事は 1 本 20 クレジットです。Kitful は、エージェントが費用を繰り返したときだけ記事を開始し、記事 ID を繰り返したときだけ公開します。そのため、エージェントは先にあなたに確認できます。",
+  "marketplace.plugin.kitful.app":
+    "Kitful の MCP サーバーとブラウザでのサインインによる、記事、公開、Search Console データ。",
+  "marketplace.plugin.kitful.prompt.opportunities": "Google の 1 ページ目に近いページはどれですか？",
+  "marketplace.plugin.kitful.prompt.article":
+    "雨どいをどのくらいの頻度で掃除すべきかについて記事を書き、下書きのままにしてください。",
+  "marketplace.plugin.kitful.prompt.published": "先月公開した記事は検索でどうなっていますか？",
   "marketplace.plugin.composio.tagline": "Gmail、Slack、GitHub など 1,000 以上のアプリ",
   "marketplace.plugin.composio.description":
     "Composio は、1 つの MCP サーバーでエージェントを Gmail、Slack、GitHub など 1,000 以上のアプリに接続します。Composio アカウントでサインインしてください。エージェントがアプリを必要とすると、そのアプリの接続を求めます。",
