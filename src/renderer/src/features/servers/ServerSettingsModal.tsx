@@ -10,7 +10,7 @@ import type {
   UpdateTeamMemberInput,
 } from "@openbot/contracts/ipc";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
-import { EMAIL_CAPABILITY, EMAIL_MULTI_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/email-v1";
+import { EMAIL_CAPABILITY } from "@openbot/contracts/team-protocol/email-v1";
 import type { AppTextKey } from "@openbot/i18n";
 import { classifyFailure } from "@openbot/telemetry";
 import {
@@ -64,6 +64,7 @@ import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack }
 import { actionToast } from "../../action-toast";
 import { type ServerBrowserProfilesOptions, ServerBrowserProfilesPanel } from "../browser/ServerBrowserProfilesPanel";
 import type { CrmHost } from "../crm/crm-port";
+import { serverHasEmailMultiAccount } from "../email/email-access";
 import type { EmailHost } from "../email/email-port";
 import { type ServerStorageOptions, ServerStoragePanel } from "../files/ServerStoragePanel";
 import { hostedPlanStorageGb } from "../files/storage-usage";
@@ -109,12 +110,7 @@ import { type ServerTransferOptions, ServerTransferPanel } from "./ServerTransfe
 import type { ServerTurnLimitsOptions } from "./ServerTurnLimitsSetting";
 import { type ServerUpdateOptions, ServerUpdatePanel } from "./ServerUpdatePanel";
 import type { ServerVoiceModelOptions } from "./ServerVoiceModelSetting";
-import {
-  PROVIDER_SEARCH_NAMES,
-  serverCanAdminister,
-  serverRoleCanAdminister,
-  serverSupportsCapability,
-} from "./server-capabilities";
+import { PROVIDER_SEARCH_NAMES, serverCanAdminister, serverRoleCanAdminister } from "./server-capabilities";
 import type { ServerSettingsSectionHost } from "./server-settings-section";
 
 export interface ServerSettingsModalProps {
@@ -1003,11 +999,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                     <ServerEmailSetting
                       host={email()}
                       disabled={Boolean(busy())}
-                      defaultMailbox={
-                        props.server?.kind === "local" ||
-                        (props.server !== undefined &&
-                          serverSupportsCapability(props.server, EMAIL_MULTI_ACCOUNT_CAPABILITY))
-                      }
+                      defaultMailbox={serverHasEmailMultiAccount(props.server)}
                       run={run}
                     />
                   )}
