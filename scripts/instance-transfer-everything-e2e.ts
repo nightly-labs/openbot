@@ -228,6 +228,7 @@ function profile(name: string) {
   const serverPreferences: {
     timezone: string | null;
     personality: { responseStyle: ResponseStyle };
+    sharedInstructions: { enabled: boolean; aboutUser: string; rules: string };
     busyMessageMode: { mode: BusyMessageMode };
     agentDefaults: AgentDefaults;
     memoryLimit: { limit: AgentMemoryLimit };
@@ -247,6 +248,7 @@ function profile(name: string) {
   } = {
     timezone: null,
     personality: { responseStyle: "natural" },
+    sharedInstructions: { enabled: false, aboutUser: "", rules: "" },
     busyMessageMode: { mode: "queue" },
     agentDefaults: DEFAULT_AGENT_DEFAULTS,
     memoryLimit: { limit: 128 },
@@ -316,6 +318,7 @@ function profile(name: string) {
     serverPreferences: {
       timezone: preference("timezone"),
       personality: preference("personality"),
+      sharedInstructions: preference("sharedInstructions"),
       busyMessageMode: preference("busyMessageMode"),
       agentDefaults: preference("agentDefaults"),
       memoryLimit: preference("memoryLimit"),
@@ -679,6 +682,11 @@ try {
   Object.assign(source.serverPreferences, {
     timezone: "Europe/Warsaw",
     personality: { responseStyle: "classic" },
+    sharedInstructions: {
+      enabled: true,
+      aboutUser: "I am Ada, an editor in Warsaw.",
+      rules: "Write in British English.",
+    },
     busyMessageMode: { mode: "steer" },
     agentDefaults: { ...DEFAULT_AGENT_DEFAULTS, commitCoAuthor: !DEFAULT_AGENT_DEFAULTS.commitCoAuthor },
     memoryLimit: { limit: 256 },
@@ -916,6 +924,7 @@ try {
     "an import without server preferences, as a released client sends, replaces none of them",
     released.serverPreferences.timezone === null &&
       released.serverPreferences.personality.responseStyle === "natural" &&
+      released.serverPreferences.sharedInstructions.rules === "" &&
       released.identity.saved.length === 0 &&
       !released.identity.name.endsWith("source") &&
       !releasedResult.warnings.some((warning) => warning.includes("server preference")),

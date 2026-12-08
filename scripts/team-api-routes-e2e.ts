@@ -411,6 +411,10 @@ import {
 } from "@openbot/contracts/team-protocol/host-key-rotation-v1";
 import { HOST_RESTART_CAPABILITY, HOST_RESTART_ROUTES } from "@openbot/contracts/team-protocol/host-restart-v1";
 import {
+  HOST_SHARED_INSTRUCTIONS_CAPABILITY,
+  HOST_SHARED_INSTRUCTIONS_ROUTES,
+} from "@openbot/contracts/team-protocol/host-shared-instructions-v1";
+import {
   HOST_SIGNAL_HOME_CAPABILITY,
   HOST_SIGNAL_HOME_ROUTES,
 } from "@openbot/contracts/team-protocol/host-signal-home-v1";
@@ -815,6 +819,7 @@ import { RemoteChatContentPreferenceStore } from "../src/main/remote-chat-conten
 import { downloadTransferInParts, uploadTransferInParts } from "../src/main/remote-instance-transfer-chunks";
 import { RemoteRequestError } from "../src/main/remote-server-errors";
 import { RemoteWorkflowError } from "../src/main/remote-service-effects";
+import { ServerSharedInstructionsPreferenceStore } from "../src/main/server-shared-instructions-preference-store";
 import { SidebarPinStore } from "../src/main/sidebar-pin-store";
 import { SkillLearningPreferenceStore } from "../src/main/skill-learning-preference-store";
 import { SkillMarketplaceFailure, SkillMarketplaceService } from "../src/main/skill-marketplace-service";
@@ -3219,6 +3224,10 @@ const ROTATED_HOST_KEY = "-----BEGIN PUBLIC KEY-----\nrotated-e2e\n-----END PUBL
 let refuseHostKeyRotation = false;
 const localServerList: { serverId: string; name: string; published: boolean }[] = [];
 const memoryReview = new MemoryReviewPreferenceStore(memoryReviewFile);
+const sharedInstructionsFile = join(root, "shared-instructions.json");
+const sharedInstructions = new ServerSharedInstructionsPreferenceStore(sharedInstructionsFile);
+const sharedInstructionsChanges: string[] = [];
+sharedInstructions.onChange((instructions) => sharedInstructionsChanges.push(instructions.rules));
 const GITHUB_COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const GITHUB_SKILL_FILES: Record<string, string> = {
   "skills/pdf/SKILL.md": "---\nname: pdf\ndescription: Read and fill PDF forms.\n---\n\n# PDF\n",
@@ -3706,6 +3715,7 @@ try {
         busyMessageMode: busyMessageModePreferences,
       }),
       memoryReview,
+      sharedInstructions,
       skillLearning,
       browsingMemory,
       remoteChatContent,
@@ -9765,6 +9775,99 @@ try {
       "an admin turns the memory review on again at 40 turns",
       on.status === 200 && field(on.body, "interval") === 40 && memoryReview.get().interval === 40,
       summary(on),
+    );
+  }
+
+  {
+    const capabilities = [HOST_SHARED_INSTRUCTIONS_CAPABILITY];
+    const shared = { enabled: true, aboutUser: "I am Ada, an editor in Warsaw.", rules: "Write in British English." };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises host-shared-instructions-v1 on protocol 10 only",
+      list(field(compatibility.body, "capabilities")).includes(HOST_SHARED_INSTRUCTIONS_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(HOST_SHARED_INSTRUCTIONS_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const adminRead = await call("POST", HOST_SHARED_INSTRUCTIONS_ROUTES.settings, {
+      token: adaToken,
+      json: {},
+      capabilities,
+    });
+    check(
+      "an admin reads custom behaviour off, with an empty About me and empty rules",
+      adminRead.status === 200 && isDeepStrictEqual(adminRead.body, { enabled: false, aboutUser: "", rules: "" }),
+      summary(adminRead),
+    );
+    const unsupported = await call("POST", HOST_SHARED_INSTRUCTIONS_ROUTES.settings, { token: adaToken, json: {} });
+    check(
+      "the shared instructions routes without the capability get 400 hostSharedInstructionsUnsupported",
+      errorIs(unsupported, 400, sourceText("error.team.hostSharedInstructionsUnsupported")),
+      summary(unsupported),
+    );
+    const memberRead = await call("POST", HOST_SHARED_INSTRUCTIONS_ROUTES.settings, {
+      token: bobToken,
+      json: {},
+      capabilities,
+    });
+    const memberSet = await call("POST", HOST_SHARED_INSTRUCTIONS_ROUTES.update, {
+      token: bobToken,
+      json: shared,
+      capabilities,
+    });
+    const tooLong = await call("POST", HOST_SHARED_INSTRUCTIONS_ROUTES.update, {
+      token: adaToken,
+      json: { enabled: true, aboutUser: "", rules: "x".repeat(INPUT_LIMITS.sharedInstructionsText + 1) },
+      capabilities,
+    });
+    check(
+      "a member cannot read or set the shared instructions, the host refuses text over the limit, and nothing is saved",
+      errorIs(memberRead, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(memberSet, 403, sourceText("error.team.adminRequired")) &&
+        tooLong.status === 400 &&
+        isDeepStrictEqual(sharedInstructions.get(), { enabled: false, aboutUser: "", rules: "" }) &&
+        sharedInstructionsChanges.length === 0 &&
+        !existsSync(sharedInstructionsFile),
+      [summary(memberRead), summary(memberSet), summary(tooLong)],
+    );
+    const saved = await call("POST", HOST_SHARED_INSTRUCTIONS_ROUTES.update, {
+      token: adaToken,
+      json: shared,
+      capabilities,
+    });
+    const again = await call("POST", HOST_SHARED_INSTRUCTIONS_ROUTES.update, {
+      token: adaToken,
+      json: shared,
+      capabilities,
+    });
+    const reloaded = new ServerSharedInstructionsPreferenceStore(sharedInstructionsFile);
+    await runCauseEffect(reloaded.load());
+    check(
+      "an admin saves About me and the rules; agents reload once, and a restart reads them",
+      saved.status === 200 &&
+        isDeepStrictEqual(saved.body, shared) &&
+        again.status === 200 &&
+        isDeepStrictEqual(sharedInstructions.get(), shared) &&
+        isDeepStrictEqual(sharedInstructionsChanges, [shared.rules]) &&
+        isDeepStrictEqual(reloaded.get(), shared),
+      [summary(saved), summary(again)],
+    );
+    const turnedOff = await call("POST", HOST_SHARED_INSTRUCTIONS_ROUTES.update, {
+      token: adaToken,
+      json: { ...shared, enabled: false },
+      capabilities,
+    });
+    const offRead = await call("POST", HOST_SHARED_INSTRUCTIONS_ROUTES.settings, {
+      token: adaToken,
+      json: {},
+      capabilities,
+    });
+    check(
+      "an admin turns custom behaviour off; agents reload once, and the texts stay saved",
+      turnedOff.status === 200 &&
+        isDeepStrictEqual(offRead.body, { ...shared, enabled: false }) &&
+        isDeepStrictEqual(sharedInstructionsChanges, [shared.rules, shared.rules]),
+      [summary(turnedOff), summary(offRead)],
     );
   }
 

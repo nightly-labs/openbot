@@ -698,6 +698,18 @@ export const messages = {
     "טבעי: הסוכנים שולחים עדכונים קצרים בזמן העבודה, והצ'אט מציג אותם. קלאסי: הסוכנים עונים פעם אחת, כשהם מסיימים.",
   "mobile.server.settings.responseStyleNatural": "טבעי",
   "mobile.server.settings.responseStyleClassic": "קלאסי",
+  "mobile.server.settings.customBehavior": "התנהגות מותאמת",
+  "mobile.server.settings.sharedInstructions": "עליי וכללים",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "כל סוכן בשרת הזה קורא את הטקסטים האלה. כשההוראות של הסוכן עצמו שונות, ההוראות שלו קובעות. הסוכנים משתמשים בהם גם בצ׳אטים של כל חבר בשרת הזה.",
+  "mobile.server.settings.aboutUser": "עליי",
+  "mobile.server.settings.aboutUserPlaceholder": "השם שלך, העבודה שלך ומה שהסוכנים צריכים לדעת עליך.",
+  "mobile.server.settings.sharedRules": "כללים לכל סוכן",
+  "mobile.server.settings.sharedRulesPlaceholder": "לדוגמה: לכתוב באנגלית בריטית. לשאול לפני שליחת אימייל.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "לא ניתן לטעון את עליי ואת הכללים.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "לא ניתן לשמור את הטקסט. אפשר לנסות שוב.",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "יש לעדכן את OpenBot בשרת הזה כדי לשנות כאן את עליי ואת הכללים.",
   "mobile.server.settings.personalityLoadFailed": "לא ניתן לטעון את אישיות השרת.",
   "mobile.server.settings.personalitySaveFailed": "לא ניתן לשמור את סגנון התגובה. אפשר לנסות שוב.",
   "mobile.server.settings.personalityUnsupported": "יש לעדכן את OpenBot בשרת הזה כדי לשנות כאן את סגנון התגובה שלו.",
