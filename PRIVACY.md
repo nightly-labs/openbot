@@ -1812,6 +1812,12 @@ routine's model provider, as other routine input does.
 Change a routine to a schedule, or delete it, to stop its URL. Deleting a routine deletes its
 receipts.
 
+An administrator can set a custom webhook domain. The host keeps the domain in a local preference
+file and puts it in each webhook URL; it does not send it to OpenBot's cloud services. To check the
+domain, the host sends two requests with the body `{}` to `https://<domain>/v1/webhooks/openbot-domain-check`
+and reads only the status codes. Requests to a custom domain pass through the user's own proxy before
+they reach Signal.
+
 ## Workflows
 
 A workflow is a graph of steps that the user draws on a canvas. The host stores each workflow, its
