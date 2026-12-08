@@ -64,6 +64,7 @@ import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack }
 import { actionToast } from "../../action-toast";
 import { type ServerBrowserProfilesOptions, ServerBrowserProfilesPanel } from "../browser/ServerBrowserProfilesPanel";
 import type { CrmHost } from "../crm/crm-port";
+import { serverHasEmailMultiAccount } from "../email/email-access";
 import type { EmailHost } from "../email/email-port";
 import { type ServerStorageOptions, ServerStoragePanel } from "../files/ServerStoragePanel";
 import { hostedPlanStorageGb } from "../files/storage-usage";
@@ -994,7 +995,14 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                   {(crm) => <ServerCrmSetting host={crm()} disabled={Boolean(busy())} run={run} />}
                 </Show>
                 <Show when={emailHost()}>
-                  {(email) => <ServerEmailSetting host={email()} disabled={Boolean(busy())} run={run} />}
+                  {(email) => (
+                    <ServerEmailSetting
+                      host={email()}
+                      disabled={Boolean(busy())}
+                      defaultMailbox={serverHasEmailMultiAccount(props.server)}
+                      run={run}
+                    />
+                  )}
                 </Show>
               </ItemGroup>
             </SettingsSection>
