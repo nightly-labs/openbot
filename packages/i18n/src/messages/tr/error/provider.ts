@@ -140,6 +140,7 @@ export const messages = {
   "error.provider.headerNameTooLong": "Bir üstbilgi adı çok uzun.",
   "error.provider.headerNameDuplicate": "İki üstbilgi aynı ada sahip.",
   "error.provider.headerValueInvalid": "Bir üstbilgi değeri eksik veya çok uzun.",
+  "error.provider.headerValueCharacter": "Bir üstbilgi değeri HTTP'nin izin vermediği bir karaktere sahip.",
   "error.provider.headerValueMissing": "{name} başlığı için bir değer girin.",
   "error.provider.apiKeyTooLong": "API anahtarı çok uzun.",
   "error.provider.localOnly": "Sağlayıcılar yalnızca ajanları çalıştıran bilgisayarda değiştirilebilir.",
