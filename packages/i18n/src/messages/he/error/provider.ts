@@ -134,6 +134,7 @@ export const messages = {
   "error.provider.headerNameTooLong": "שם של כותרת ארוך מדי.",
   "error.provider.headerNameDuplicate": "לשתי כותרות יש אותו שם.",
   "error.provider.headerValueInvalid": "ערך של כותרת חסר או ארוך מדי.",
+  "error.provider.headerValueCharacter": "בערך של כותרת יש תו ש-HTTP לא מאפשר.",
   "error.provider.headerValueMissing": "הכותרת {name} דורשת ערך.",
   "error.provider.apiKeyTooLong": "מפתח ה-API ארוך מדי.",
   "error.provider.localOnly": "אפשר לשנות ספקים רק במחשב שמריץ את הסוכנים.",

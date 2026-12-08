@@ -271,3 +271,11 @@ export function customProviderOfModel<T extends { readonly id: string }>(
 export function isCustomProviderHeaderName(value: unknown): value is string {
   return isString(value) && value.length > 0 && CUSTOM_PROVIDER_HEADER_NAME_PATTERN.test(value);
 }
+
+export function isCustomProviderApiKeyText(value: string): boolean {
+  return /^[\x21-\x7e]+$/u.test(value);
+}
+
+export function isCustomProviderHeaderValueText(value: string): boolean {
+  return !/[\0\n\rĀ-\u{10ffff}]/u.test(value);
+}

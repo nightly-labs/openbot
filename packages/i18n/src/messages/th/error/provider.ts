@@ -127,6 +127,7 @@ export const messages = {
   "error.provider.headerNameTooLong": "ชื่อเฮดเดอร์ยาวเกินไป",
   "error.provider.headerNameDuplicate": "มีสองเฮดเดอร์ที่ใช้ชื่อเดียวกัน",
   "error.provider.headerValueInvalid": "ค่าเฮดเดอร์หายไปหรือยาวเกินไป",
+  "error.provider.headerValueCharacter": "ค่าเฮดเดอร์มีอักขระที่ HTTP ไม่อนุญาต",
   "error.provider.headerValueMissing": "เฮดเดอร์ {name} ต้องมีค่า",
   "error.provider.apiKeyTooLong": "API key ยาวเกินไป",
   "error.provider.localOnly": "เปลี่ยนผู้ให้บริการได้เฉพาะบนคอมพิวเตอร์ที่รันเอเจนต์เท่านั้น",

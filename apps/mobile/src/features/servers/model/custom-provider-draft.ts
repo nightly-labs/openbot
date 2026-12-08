@@ -5,7 +5,9 @@ import {
   composedCustomModelId,
   DEFAULT_MODEL_SERVERS,
   isAgentModel,
+  isCustomProviderApiKeyText,
   isCustomProviderHeaderName,
+  isCustomProviderHeaderValueText,
   isNewCustomProviderId,
   type SaveCustomProviderInput,
   type UpdateCustomProviderInput,
@@ -81,6 +83,7 @@ function blank(pair: PairItem): boolean {
 export interface CustomProviderErrors {
   id?: string;
   baseUrl?: string;
+  apiKey?: string;
   models?: string;
   headers?: string;
 }
@@ -101,6 +104,9 @@ export function customProviderErrors(
 
   const baseUrl = draft.baseUrl.trim();
   if (baseUrl) errors.baseUrl = baseUrlError(baseUrl, t);
+
+  const apiKey = draft.apiKey.trim();
+  if (apiKey && !isCustomProviderApiKeyText(apiKey)) errors.apiKey = t("error.provider.keyInvalidCharacters");
 
   const modelIds = new Set<string>();
   for (const model of draft.models) {
@@ -125,6 +131,8 @@ export function customProviderErrors(
       errors.headers = t("mobile.server.customProviders.headerDuplicate", { name });
     else if (!header.value.trim() && !savedHeader(saved, name))
       errors.headers = t("mobile.server.customProviders.headerValueRequired");
+    else if (!isCustomProviderHeaderValueText(header.value.trim()))
+      errors.headers = t("error.provider.headerValueCharacter");
     headerNames.add(name.toLowerCase());
     if (errors.headers) break;
   }
@@ -150,6 +158,7 @@ export function customProviderReady(draft: CustomProviderDraft, errors: CustomPr
     draft.models.some((model) => model.key.trim()) &&
     !errors.id &&
     !errors.baseUrl &&
+    !errors.apiKey &&
     !errors.models &&
     !errors.headers
   );
