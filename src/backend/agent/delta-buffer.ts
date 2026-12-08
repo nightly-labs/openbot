@@ -62,6 +62,18 @@ export class DeltaBuffer {
     this.#conversation = options.conversation;
     this.#database = options.database;
     this.#hooks = options.hooks;
+    options.conversation.onPublish((published) => this.#markShown(published));
+  }
+
+  #markShown(published: ConversationSnapshot): void {
+    if (this.#messages.size === 0) return;
+    const shownIds = new Set(published.messages.map((message) => message.id));
+    for (const message of this.#messages.values()) {
+      if (!message.unsent || message.agentId !== published.agentId || !shownIds.has(message.messageId)) continue;
+      message.text = "";
+      message.bytes = 0;
+      message.unsent = false;
+    }
   }
 
   buffer(delta: PendingDeltaInput): void {
