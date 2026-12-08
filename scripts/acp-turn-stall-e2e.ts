@@ -63,6 +63,9 @@ interface Report {
   stream?: { deltaBeforeCompletion: boolean; reply: string };
   antigravity?: { stalled: boolean; stopStatus: string | null };
   antigravitySilent?: { status: string | null; error: string | null; elapsedMs: number };
+  antigravityBusyList?: { endedBeforeStop: boolean; lists: number; stopStatus: string | null };
+  antigravityHungList?: { mode: string; status: string | null; error: string | null; elapsedMs: number }[];
+  slowResume?: { status: string | null; reply: string; resumes: number };
   antigravityOpenStep?: {
     longStepStatus: string | null;
     hangStatus: string | null;
@@ -109,6 +112,7 @@ async function open(
   firstUpdateMs?: number,
   turnStallMs: number | null = STALL_MS,
   argv: readonly string[] = ["acp"],
+  requestTimeoutMs = 20_000,
 ): Promise<AgentClient> {
   const executable = join(root, provider, "bin", provider);
   await installFakeAgent(executable, "stall", {
@@ -117,7 +121,7 @@ async function open(
     FAKE_CHUNK_GAP_MS: String(CHUNK_GAP_MS),
     ...env,
   });
-  const client = new AcpAgentClient({ executable, version: "99.0.0", source: "managed" }, 20_000, {
+  const client = new AcpAgentClient({ executable, version: "99.0.0", source: "managed" }, requestTimeoutMs, {
     provider,
     flavor,
     argv,
@@ -539,6 +543,76 @@ try {
   assert.equal(silentTurn.value.status, "failed", "A silent Antigravity prompt ends at its silent limit.");
   assert.ok(silentTurn.elapsedMs >= STALL_MS * 2, "The silent prompt is not ended before its silent limit.");
 
+  const busyListLog = join(root, "antigravity-busy-list.jsonl");
+  const busyList = await open(
+    "antigravity",
+    ANTIGRAVITY_ACP_FLAVOR,
+    busyListLog,
+    { FAKE_LIST: "busy" },
+    undefined,
+    undefined,
+    STALL_MS,
+    ["acp"],
+    STALL_MS,
+  );
+  const busyListThread = await startThread(busyList, { cwd: workspace });
+  const busyListKept = new Promise<void>((settle) => {
+    busyList.on("diagnostic", (message: string) => {
+      if (message.includes("keeping its process")) settle();
+    });
+  });
+  let busyListEnded = false;
+  const busyListTurn = runTurn(busyList, busyListThread, { text: "hang", timeoutMs: STALL_MS * 20 }).finally(() => {
+    busyListEnded = true;
+  });
+  await busyListKept;
+  const busyListEndedBeforeStop = busyListEnded;
+  await runCauseEffect(busyList.request("turn/interrupt", { threadId: busyListThread }, (value) => value));
+  const busyListStop = await busyListTurn;
+  report.antigravityBusyList = {
+    endedBeforeStop: busyListEndedBeforeStop,
+    lists: (await readJsonl<LogEntry>(busyListLog)).filter((entry) => entry.event === "session/list").length,
+    stopStatus: busyListStop.status,
+  };
+  assert.ok(report.antigravityBusyList.lists >= 1, "OpenBot checks the silent Antigravity session.");
+  assert.equal(busyListEndedBeforeStop, false, "A session process that still writes output is kept.");
+  assert.equal(busyListStop.status, "interrupted", "A stop still ends the turn of the busy session.");
+
+  report.antigravityHungList = [];
+  for (const mode of ["hang", "noisy"] as const) {
+    const hungList = await open(
+      "antigravity",
+      ANTIGRAVITY_ACP_FLAVOR,
+      join(root, `antigravity-${mode}-list.jsonl`),
+      { FAKE_LIST: mode },
+      undefined,
+      undefined,
+      STALL_MS,
+      ["acp"],
+      STALL_MS,
+    );
+    const hungListThread = await startThread(hungList, { cwd: workspace });
+    const hungListTurn = await timed(() =>
+      runTurn(hungList, hungListThread, { text: "hang", timeoutMs: STALL_MS * 20 }),
+    );
+    report.antigravityHungList.push({
+      mode,
+      status: hungListTurn.value.status,
+      error: hungListTurn.value.error,
+      elapsedMs: hungListTurn.elapsedMs,
+    });
+    assert.equal(
+      hungListTurn.value.status,
+      "failed",
+      `A session process that does not answer and sends no ACP message is ended (${mode}).`,
+    );
+    assert.equal(
+      hungListTurn.value.error,
+      sourceText("error.provider.acpUnresponsive", { provider: "Gemini" }),
+      "The failure says that Gemini did not answer.",
+    );
+  }
+
   const openStepFlavor: AcpFlavor = { ...silentFlavor, openToolStallMs: TOOL_MS * 2 };
   const openStep = await open("antigravity", openStepFlavor, join(root, "antigravity-open-step.jsonl"));
   const openStepThread = await startThread(openStep, { cwd: workspace });
@@ -664,6 +738,32 @@ try {
   assert.equal(quiet.status, "completed", "A quiet prompt after its first update completes.");
   assert.equal(quiet.reply, "working, done", "The quiet prompt's answer is whole.");
   assert.equal(report.quiet.prompts, 1, "A quiet prompt is not sent again.");
+
+  const slowResumeLog = join(root, "antigravity-slow-resume.jsonl");
+  const slowResume = await open(
+    "antigravity",
+    ANTIGRAVITY_ACP_FLAVOR,
+    slowResumeLog,
+    { FAKE_RESUME: "1", FAKE_RESUME_DELAY_MS: String(FIRST_UPDATE_MS * 2) },
+    undefined,
+    FIRST_UPDATE_MS * 3,
+    STALL_MS,
+    ["acp"],
+    FIRST_UPDATE_MS,
+  );
+  const slowResumeThread = await startThread(slowResume, { cwd: workspace });
+  const slowResumed = await runTurn(slowResume, slowResumeThread, {
+    text: "hang-once",
+    timeoutMs: FIRST_UPDATE_MS * 20,
+  });
+  report.slowResume = {
+    status: slowResumed.status,
+    reply: slowResumed.reply,
+    resumes: (await readJsonl<LogEntry>(slowResumeLog)).filter((entry) => entry.event === "session/resume").length,
+  };
+  assert.equal(slowResumed.status, "completed", "A resume that is slower than a request still continues the prompt.");
+  assert.equal(slowResumed.reply, "ok", "The prompt sent after the slow resume answers.");
+  assert.equal(report.slowResume.resumes, 1, "The session is resumed once.");
 
   const noLoadLog = join(root, "no-load.jsonl");
   const noLoad = await open("cline", DEFAULT_ACP_FLAVOR, noLoadLog, { FAKE_NO_LOAD: "1" });
