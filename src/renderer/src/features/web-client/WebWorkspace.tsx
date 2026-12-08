@@ -307,6 +307,7 @@ import {
   readableAgentError,
   remoteAgentError,
 } from "../agents/agent-error-text";
+import { channelWorkFor } from "../agents/agent-runtime-snapshot";
 import {
   agentTakeoverTabIds,
   createNewestThreadLoading,
@@ -2664,9 +2665,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   );
   const selectedChannelWork = createMemo(() => {
     const agentId = workspace.state.selectedId;
-    const turns = agentId ? (workspace.state.channelTurns[agentId] ?? []) : [];
-    const channel = channels.state.channels.find((candidate) => turns.some((turn) => turn.channelId === candidate.id));
-    return channel ? { channelId: channel.id, channelName: channel.title.trim() || channel.name } : null;
+    return channelWorkFor(agentId ? workspace.state.channelTurns[agentId] : undefined, channels.state.channels);
   });
   const sidebarActivity = createMemo(() => {
     const agentThreads = new Map(workspace.state.agents.map((agent) => [agent.id, agent.threadId]));

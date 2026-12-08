@@ -198,3 +198,11 @@ export function channelTurnsByAgent(
   for (const turn of turns) byAgent[turn.agentId] = [...(byAgent[turn.agentId] ?? []), turn];
   return byAgent;
 }
+
+export function channelWorkFor(
+  turns: readonly AgentRuntimeChannelTurn[] | undefined,
+  channels: readonly { id: string; name: string; title: string }[],
+): { channelId: string; channelName: string } | null {
+  const channel = channels.find((candidate) => turns?.some((turn) => turn.channelId === candidate.id));
+  return channel ? { channelId: channel.id, channelName: channel.title.trim() || channel.name } : null;
+}
