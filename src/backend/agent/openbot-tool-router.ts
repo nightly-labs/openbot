@@ -9,7 +9,7 @@ import {
   withChatBackdropRequesters,
 } from "@openbot/contracts/chat-visual";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
-import { CREDIT_MEDIA_INPUT_LIMIT_BYTES, CREDIT_MEDIA_INPUT_TYPES } from "@openbot/contracts/credit-media";
+import { CREDIT_MEDIA_INPUT_LIMIT_BYTES, creditMediaInputType } from "@openbot/contracts/credit-media";
 import {
   BUG_REPORT_AREAS,
   BUG_REPORT_SEVERITIES,
@@ -3415,12 +3415,12 @@ export class OpenBotToolRouter {
                   throw new CreditMediaToolInputFailed(
                     `${path} is larger than ${CREDIT_MEDIA_INPUT_LIMIT_BYTES / 1024 / 1024} MB. Make a smaller copy first.`,
                   );
-                const mimeType = attachmentMimeTypeForName(path);
-                if (!CREDIT_MEDIA_INPUT_TYPES.some((type) => type === mimeType))
-                  throw new CreditMediaToolInputFailed(`${path} is not a PNG, JPEG or WebP picture.`);
                 const bytes = Buffer.alloc(size);
                 const { bytesRead } = await source.handle.read(bytes, 0, size, 0);
-                return new Uint8Array(bytes.subarray(0, bytesRead));
+                const picture = new Uint8Array(bytes.subarray(0, bytesRead));
+                if (creditMediaInputType(picture) === null)
+                  throw new CreditMediaToolInputFailed(`${path} is not a PNG, JPEG or WebP picture.`);
+                return picture;
               }),
             ),
           catch: (error) =>
