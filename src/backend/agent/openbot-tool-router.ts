@@ -2248,7 +2248,7 @@ export class OpenBotToolRouter {
     }
 
     if (params.tool === "list_agents") {
-      const unresolved = new Set(this.#mailbox.unresolvedDeliveries().map(({ delivery }) => delivery.recipientAgentId));
+      const unresolved = this.#mailbox.unresolvedAgentIds();
       const openWaits = this.#waits.countByAgent();
       const requesterIds = this.#memberRequesters(senderAgentId, params.turnId);
       const agents = this.#reachableAgents(senderAgentId, requesterIds).map((agent) => {
