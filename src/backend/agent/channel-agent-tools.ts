@@ -28,9 +28,27 @@ const agentIds = z
   .max(INPUT_LIMITS.hostAgents)
   .refine((ids) => new Set(ids).size === ids.length, "Pass each agent id once.");
 
+function fitsStoredLength(limit: number) {
+  return (value: string, context: z.RefinementCtx) => {
+    if (value.length > limit && Array.from(value).length <= limit)
+      context.addIssue({ code: "too_big", origin: "string", maximum: limit, inclusive: true, input: value });
+  };
+}
+
 const channelFields = {
-  name: z.string().trim().min(1).max(INPUT_LIMITS.agentName).describe("The channel name the sidebar shows."),
-  title: z.string().trim().max(INPUT_LIMITS.agentTitle).describe("A short line under the name."),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(INPUT_LIMITS.agentName)
+    .superRefine(fitsStoredLength(INPUT_LIMITS.agentName))
+    .describe("The channel name the sidebar shows."),
+  title: z
+    .string()
+    .trim()
+    .max(INPUT_LIMITS.agentTitle)
+    .superRefine(fitsStoredLength(INPUT_LIMITS.agentTitle))
+    .describe("A short line under the name."),
   instructions: z
     .string()
     .trim()
