@@ -48,7 +48,7 @@ export function SheetFormField({
         {trailing}
       </View>
       {error ? (
-        <View className="px-4">
+        <View className="px-1">
           <Typography.Paragraph type="body-xs" accessibilityRole="alert" className="text-danger-text">
             {error}
           </Typography.Paragraph>

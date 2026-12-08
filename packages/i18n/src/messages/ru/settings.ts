@@ -806,8 +806,8 @@ export const messages = {
   "settings.voice.language.description": "Язык, на котором вы говорите. «Автоматически» определяет его по записи.",
   "settings.voice.language.modelLanguages":
     "Язык, на котором вы говорите. Эта модель знает только эти языки и не определяет язык сама.",
-  "settings.voice.language.modelDetects":
-    "Parakeet сам определяет язык речи. Чтобы задать язык, используйте Whisper, Cohere или ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet сам определяет язык речи. Если он пишет не на том языке, выберите здесь свой язык. Тогда диктовка будет использовать Whisper large-v3 turbo ({size}), и текст появится только после остановки.",
   "settings.voice.language.englishOnly":
     "Bark распознаёт только английский. Чтобы задать язык, используйте Whisper, Cohere или ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -1060,6 +1060,8 @@ export const messages = {
   "settings.transfer.copy.new": "Новый",
   "settings.transfer.copy.notCopied":
     "Их каналы, схемы регулярных задач, рабочие процессы и общая папка тоже копируются. Ключи API, входы в аккаунты, коннекторы и история чатов не копируются. Настройте их заново на другом сервере.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Их каналы, схемы регулярных задач и рабочие процессы тоже копируются. Ключи API, входы в аккаунты, коннекторы и история чатов не копируются. Настройте их заново на другом сервере.",
   "settings.transfer.copy.submit": {
     one: "Копировать {count} агента",
     few: "Копировать {count} агентов",

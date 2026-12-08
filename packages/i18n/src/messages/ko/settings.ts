@@ -762,8 +762,8 @@ export const messages = {
   "settings.voice.language.section": "언어",
   "settings.voice.language.description": "말하는 언어예요. 자동을 선택하면 녹음에서 언어를 찾아내요.",
   "settings.voice.language.modelLanguages": "말하는 언어예요. 이 모델은 이 언어들만 알고, 언어를 스스로 찾지 않아요.",
-  "settings.voice.language.modelDetects":
-    "Parakeet는 말하는 언어를 스스로 찾아내요. 언어를 지정하려면 Whisper, Cohere 또는 ElevenLabs를 사용해 주세요.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet는 말하는 언어를 스스로 찾아내요. 다른 언어로 적힌다면 여기에서 언어를 선택해 주세요. 그러면 받아쓰기는 Whisper large-v3 turbo({size})를 사용하고, 텍스트는 멈춘 뒤에만 나타나요.",
   "settings.voice.language.englishOnly":
     "Bark는 영어만 인식해요. 언어를 지정하려면 Whisper, Cohere 또는 ElevenLabs를 사용해 주세요.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -1000,6 +1000,8 @@ export const messages = {
   "settings.transfer.copy.new": "새로 추가",
   "settings.transfer.copy.notCopied":
     "에이전트의 채널, 루틴 흐름, 워크플로, 공유 폴더도 복사돼요. API 키, 로그인, 커넥터, 채팅 기록은 복사되지 않아요. 다른 서버에서 다시 설정하세요.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "에이전트의 채널, 루틴 흐름, 워크플로도 복사돼요. API 키, 로그인, 커넥터, 채팅 기록은 복사되지 않아요. 다른 서버에서 다시 설정하세요.",
   "settings.transfer.copy.submit": { other: "에이전트 {count}개 복사" },
   "settings.transfer.copy.duplicatesTitle": "중복된 에이전트를 복사할까요?",
   "settings.transfer.copy.duplicatesDescription":

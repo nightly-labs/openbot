@@ -809,8 +809,8 @@ export const messages = {
   "settings.voice.language.description": "Język, w którym mówisz. Automatycznie rozpoznaje go z nagrania.",
   "settings.voice.language.modelLanguages":
     "Język, którym mówisz. Ten model zna tylko te języki i nie rozpoznaje języka sam.",
-  "settings.voice.language.modelDetects":
-    "Parakeet sam rozpoznaje język mowy. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet sam rozpoznaje język mowy. Jeśli pisze w złym języku, wybierz tutaj swój język. Dyktowanie użyje wtedy Whisper large-v3 turbo ({size}), a tekst pojawi się dopiero po zatrzymaniu.",
   "settings.voice.language.englishOnly":
     "Bark rozpoznaje tylko angielski. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -1061,6 +1061,8 @@ export const messages = {
   "settings.transfer.copy.new": "Nowy",
   "settings.transfer.copy.notCopied":
     "Ich kanały, przepływy rutyn, przepływy pracy i folder współdzielony też są kopiowane. Klucze API, logowania, konektory i historia czatów nie są kopiowane. Skonfiguruj je ponownie na drugim serwerze.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Ich kanały, przepływy rutyn i przepływy pracy też są kopiowane. Klucze API, logowania, konektory i historia czatów nie są kopiowane. Skonfiguruj je ponownie na drugim serwerze.",
   "settings.transfer.copy.submit": {
     one: "Kopiuj {count} agenta",
     few: "Kopiuj {count} agentów",

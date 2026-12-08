@@ -76,7 +76,7 @@ export const messages = {
   "mobile.settings.sessions.title": "Zalogowane urządzenia",
   "mobile.settings.sessions.loading": "Wczytywanie sesji…",
   "mobile.settings.sessions.refresh": "Odśwież sesje",
-  "mobile.settings.sessions.updateFailed": "Nie udało się zaktualizować sesji konta. Odśwież i spróbuj ponownie.",
+  "mobile.settings.sessions.loadFailed": "Nie udało się wczytać zalogowanych urządzeń.",
   "mobile.settings.sessions.empty": "Brak aktywnych sesji konta.",
   "mobile.settings.sessions.row": "{kind} · Ostatnia aktywność: {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · Ostatnia aktywność: {date} · To urządzenie",
@@ -85,6 +85,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectBody":
     "To kończy także aktywne zdalne połączenia konta. Urządzenie może zalogować się ponownie.",
   "mobile.settings.sessions.disconnect": "Rozłącz",
+  "mobile.settings.sessions.disconnectFailed": "Nie udało się odłączyć urządzenia.",
   "mobile.settings.dictation.footer":
     "Język, w którym mówisz do rozpoznawania telefonu, w rozmowie głosowej i podczas dyktowania. Automatyczny używa języka klawiatury, na której piszesz, a potem pierwszego obsługiwanego języka z ustawień telefonu.",
   "mobile.settings.dictation.automatic": "Automatyczny",
@@ -291,7 +292,6 @@ export const messages = {
   "mobile.settings.notificationRules.channels": "Kanały",
   "mobile.settings.notificationRules.offline": "Offline",
   "mobile.settings.notificationRules.loadFailed": "Nie udało się wczytać ustawień powiadomień serwera {server}.",
-  "mobile.settings.notificationRules.retry": "Ponów",
   "mobile.settings.notificationRules.devicesTitle": "Między urządzeniami",
   "mobile.settings.notificationRules.awayOnly": "Wysyłaj na telefon tylko, gdy mnie nie ma",
   "mobile.settings.notificationRules.awayOnlyHint": "Gdy używasz komputera, telefon pozostaje cicho.",
@@ -459,6 +459,7 @@ export const messages = {
   "mobile.settings.voice.unavailable":
     "Ta wersja aplikacji nie umie czytać odpowiedzi na głos. Zaktualizuj aplikację, aby używać rozmowy głosowej.",
   "mobile.settings.voice.removeFailed": "Nie udało się usunąć. Spróbuj ponownie.",
+  "mobile.settings.voice.models.chooseFailed": "Nie udało się przełączyć na ten model. Spróbuj ponownie.",
   "mobile.settings.voice.engine.title": "Głos odpowiedzi",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -779,7 +780,8 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "Nie udało się wczytać linku z zaproszeniem.",
   "mobile.settings.invite.unavailable": "Linki z zaproszeniem nie są dostępne na tym serwerze kont.",
   "mobile.settings.voice.cues.title": "Dźwięki rozpoczęcia i zakończenia",
-  "mobile.settings.voice.cues.footer": "Odtwarza krótki dźwięk, gdy rozmowa głosowa się zaczyna i gdy się kończy.",
+  "mobile.settings.voice.cues.footer":
+    "Odtwarza krótki dźwięk, gdy rozmowa głosowa się zaczyna, gdy się kończy i za każdym razem, gdy jest Twoja kolej.",
   "mobile.settings.voice.profile.title": "Tylko mój głos",
   "mobile.settings.voice.profile.on": "Włączone",
   "mobile.settings.voice.profile.off": "Wyłączone",

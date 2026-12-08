@@ -114,18 +114,30 @@ export function completedFormLine(message: Pick<ConversationMessage, "questionPr
   );
   const secret = answered.some((question) => question.isSecret);
   if (answered.length === 0 || (block?.apiKey && !secret)) return null;
-  const status = block?.apiKey || block?.vault ? "saved" : block?.location ? "shared" : "answered";
+  const status = block?.health
+    ? block.health.action === "read"
+      ? "shared"
+      : block.state.outcome
+        ? "saved"
+        : "not saved"
+    : block?.apiKey || block?.vault
+      ? "saved"
+      : block?.location
+        ? "shared"
+        : "answered";
   const kind = block?.apiKey
     ? "API key form"
     : block?.vault
       ? "Vault form"
       : block?.location
         ? "location form"
-        : !block
-          ? "question"
-          : secret
-            ? "secure form"
-            : "form";
+        : block?.health
+          ? "Apple Health form"
+          : !block
+            ? "question"
+            : secret
+              ? "secure form"
+              : "form";
   const title = block && "title" in block.spec && block.spec.title ? ` "${oneLine(block.spec.title)}"` : "";
   const fields = answered.map((question) => oneLine(question.header)).join(", ");
   return `${status}: ${kind}${title} (${fields})`;

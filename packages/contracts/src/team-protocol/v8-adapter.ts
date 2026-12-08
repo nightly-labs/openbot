@@ -57,6 +57,7 @@ import {
 import { withConversationSubagents } from "./subagents-v1";
 import { withConversationUiBlocks } from "./ui-blocks-v1";
 import { withUsageGroups } from "./usage-groups-v1";
+import { withUsageReadFailedReason } from "./usage-read-failed-reason-v1";
 import { withUsageReadFailed } from "./usage-read-failed-v1";
 import { isUsageRoute, withUsageTertiary } from "./usage-tertiary-v1";
 import { decodeTeamProtocolV8HttpRequest, decodeTeamProtocolV8HttpResponse } from "./v8";
@@ -202,6 +203,7 @@ export function encodeTeamProtocolV8CurrentHttpResponse(
     usageTertiary?: boolean;
     usageGroups?: boolean;
     usageReadFailed?: boolean;
+    usageReadFailedReason?: boolean;
     agentPendingRuntime?: boolean;
     memoryChanges?: boolean;
     queueHold?: boolean;
@@ -218,6 +220,7 @@ export function encodeTeamProtocolV8CurrentHttpResponse(
     usageTertiary,
     usageGroups,
     usageReadFailed,
+    usageReadFailedReason,
     agentPendingRuntime,
     memoryChanges,
     queueHold,
@@ -259,6 +262,7 @@ export function encodeTeamProtocolV8CurrentHttpResponse(
   if (withUsage) output = withUsageTertiary(output, value, true);
   if (withGroups) output = withUsageGroups(output, value, true);
   if (withReadFailed) output = withUsageReadFailed(output, value, true);
+  if (withReadFailed && usageReadFailedReason) output = withUsageReadFailedReason(output, value);
   if (withExtent) output = withPageHistoryExtent(output, value);
   if (withBlocks) output = withConversationUiBlocks(output, value);
   if (withSubagents) output = withConversationSubagents(output, value);
@@ -336,7 +340,10 @@ export function decodeTeamProtocolV8CurrentHttpResponse(
   if (status >= 400) return decoded;
   if (isAgentListRoute(method, path)) return withAgentPendingRuntimes(decoded, value);
   const withUsage = isUsageRoute(method, path)
-    ? withUsageReadFailed(withUsageGroups(withUsageTertiary(decoded, value), value), value)
+    ? withUsageReadFailedReason(
+        withUsageReadFailed(withUsageGroups(withUsageTertiary(decoded, value), value), value),
+        value,
+      )
     : decoded;
   const withExtent = isHistoryExtentRoute(method, path) ? withPageHistoryExtent(withUsage, value) : withUsage;
   if (!isConversationRoute(method, path)) return withExtent;

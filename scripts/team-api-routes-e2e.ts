@@ -55,6 +55,7 @@ import {
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
   decodeInstalledSkills,
+  decodeServerRecap,
   disconnectedPasswordManager,
   EMAIL_PICTURE_ERROR,
   EMAIL_TEMPLATE_LIMITS,
@@ -87,9 +88,14 @@ import {
   type Routine,
   type RoutineResultConnectionOption,
   type RoutineResultDestination,
+  SERVER_RECAP_EDITION,
+  type ServerRecap,
+  SIGNED_OUT_CHANNEL_MEMBER_ID,
   STORAGE_CAPABILITY,
   type StorageUsage,
   type StoredFileRow,
+  serverRecapDayCount,
+  serverRecapWeekCount,
   type UpdateChannelRoutineInput,
   type UpdateRoutineInput,
   VOICE_AUDIO_LIMITS,
@@ -175,11 +181,16 @@ import {
   AGENT_TASK_LIMIT_CAPABILITY,
   AGENT_TASK_LIMIT_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-task-limit-v1";
-import { AGENT_TASKS_CAPABILITY, AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
+import {
+  AGENT_TASKS_CAPABILITY,
+  AGENT_TASKS_ROUTES,
+  agentTasksEvent,
+} from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import {
   AGENT_THREAD_FILES_CAPABILITY,
   AGENT_THREAD_FILES_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-thread-files-v1";
+import { AGENT_THREAD_NAMING_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-naming-v1";
 import {
   AGENT_THREAD_PAGES_CAPABILITY,
   AGENT_THREAD_PAGES_ROUTES,
@@ -325,6 +336,7 @@ import {
   TEAM_PROMPT_MULTI_SELECT_CAPABILITY,
   TEAM_USAGE_GROUPS_CAPABILITY,
   TEAM_USAGE_READ_FAILED_CAPABILITY,
+  TEAM_USAGE_READ_FAILED_REASON_CAPABILITY,
   teamCapabilitiesForProtocol,
   teamCapabilityHeaders,
 } from "@openbot/contracts/team-protocol/current";
@@ -586,6 +598,7 @@ import {
   ROUTINE_RUN_PLACE_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-run-place-v1";
 import { ROUTINES_ONCE_CAPABILITY, ROUTINES_ONCE_ROUTES } from "@openbot/contracts/team-protocol/routines-once-v1";
+import { SERVER_RECAP_CAPABILITY, SERVER_RECAP_ROUTES } from "@openbot/contracts/team-protocol/server-recap-v1";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
 import {
   SIDE_QUESTION_CAPABILITY,
@@ -1340,6 +1353,7 @@ function accountModelsStatus(): AgentStatus {
   };
 }
 
+let hostReaderId = "";
 let hidden: HiddenAgentsSnapshot = { agents: [{ agentId: "agent-pi", hiddenAt: new Date(0).toISOString() }] };
 
 const agentEventListeners = new Set<(event: AgentEvent, memberId?: string) => void>();
@@ -1620,6 +1634,45 @@ const fakeMediaOffer: MediaApprovalOffer = {
   balance: { available: 10, welcome: 10 },
 };
 
+const RECAP_START = SERVER_RECAP_EDITION.start;
+const RECAP_END = "2026-08-07";
+const RECAP_DAYS = serverRecapDayCount(RECAP_START, RECAP_END);
+const RECAP_WEEKS = serverRecapWeekCount(RECAP_START, RECAP_END);
+const recapSeries = (length: number, value: number) => Array.from({ length }, () => value);
+const SERVER_RECAP_FIXTURE: ServerRecap = {
+  year: SERVER_RECAP_EDITION.year,
+  start: RECAP_START,
+  end: RECAP_END,
+  timeZone: "UTC",
+  daily: recapSeries(RECAP_DAYS, 3),
+  userDaily: recapSeries(RECAP_DAYS, 2),
+  hourly: recapSeries(24, 1),
+  dayparts: {
+    morning: recapSeries(RECAP_WEEKS, 1),
+    afternoon: recapSeries(RECAP_WEEKS, 2),
+    evening: recapSeries(RECAP_WEEKS, 3),
+    night: recapSeries(RECAP_WEEKS, 0),
+  },
+  activeAgents: 2,
+  agents: [
+    { id: "agent-ada", name: "Ada", turns: 12, weekly: recapSeries(RECAP_WEEKS, 6) },
+    { id: "agent-pi", name: "Pia", turns: 4, weekly: recapSeries(RECAP_WEEKS, 2) },
+  ],
+  models: [{ id: "claude-sonnet", turns: 16, tokens: 4200, outputTokens: 900, weekly: recapSeries(RECAP_WEEKS, 8) }],
+  tokens: 4200,
+  outputTokens: 900,
+  otherRuns: 1,
+  routines: [
+    {
+      id: "routine-digest",
+      name: "Morning digest",
+      scheduledRuns: 5,
+      weekly: recapSeries(RECAP_WEEKS, 3),
+      hourly: recapSeries(24, 0).map((_, hour) => (hour === 8 ? 5 : 0)),
+    },
+  ],
+};
+
 const fakeAgents: TeamApiAgents = {
   on: (_event, listener) => {
     agentEventListeners.add(listener);
@@ -1804,6 +1857,13 @@ const fakeAgents: TeamApiAgents = {
     }),
   getAnalytics: unused("getAnalytics"),
   getHostAnalytics: unused("getHostAnalytics"),
+  getServerRecap: (timeZone, person, hiddenAgentIds = [], people = []) => {
+    record("getServerRecap", timeZone, person, hiddenAgentIds, people);
+    return Effect.succeed({
+      ...SERVER_RECAP_FIXTURE,
+      agents: SERVER_RECAP_FIXTURE.agents.filter((agent) => !hiddenAgentIds.includes(agent.id)),
+    });
+  },
   listModels: () => FAST_MODE_MODELS,
   sidebarChatIds: unused("sidebarChatIds"),
   listConversationReads: unused("listConversationReads"),
@@ -2249,6 +2309,7 @@ const fakeAgents: TeamApiAgents = {
 
 let longThreadQueue = false;
 let queuedTaskHold: AgentTaskHold | null = null;
+let namingTaskId: string | null = null;
 const fakeAgentTasks: TeamApiAgentTasks = {
   listAgents: () => agents,
   listTasks: (agentId) => {
@@ -2274,6 +2335,7 @@ const fakeAgentTasks: TeamApiAgentTasks = {
       createdAt: "2026-11-05T07:00:00.000Z",
       updatedAt: "2026-11-05T07:00:00.000Z",
       closedAt: null,
+      ...(id === namingTaskId ? { naming: true } : {}),
     });
     const waiting: QueueDelivery = {
       id: "delivery-thread",
@@ -3030,21 +3092,33 @@ const voiceTranscription: TeamApiVoiceTranscription = {
 };
 
 class ObservedClientBrowserHub extends ClientBrowserHub {
-  readonly #lostWaiters = new Set<() => void>();
+  readonly #sessionMembers = new Map<string, string>();
+  readonly #lostWaiters = new Set<(memberId: string | undefined) => void>();
+
+  override setPresence(
+    memberId: string,
+    sessionId: string,
+    presence: Parameters<ClientBrowserHub["setPresence"]>[2],
+  ): void {
+    super.setPresence(memberId, sessionId, presence);
+    this.#sessionMembers.set(sessionId, memberId);
+  }
 
   override connectionLost(sessionId: string): void {
     super.connectionLost(sessionId);
-    for (const lost of this.#lostWaiters) lost();
-    this.#lostWaiters.clear();
+    const memberId = this.#sessionMembers.get(sessionId);
+    for (const lost of [...this.#lostWaiters]) lost(memberId);
   }
 
-  nextConnectionLost(): Promise<boolean> {
+  nextConnectionLost(memberId: string): Promise<boolean> {
     return new Promise((resolveLost) => {
       const deadline = setTimeout(() => {
         this.#lostWaiters.delete(seen);
         resolveLost(false);
       }, 5_000);
-      const seen = () => {
+      const seen = (lostMemberId: string | undefined) => {
+        if (lostMemberId !== memberId) return;
+        this.#lostWaiters.delete(seen);
         clearTimeout(deadline);
         resolveLost(true);
       };
@@ -3990,6 +4064,7 @@ try {
     },
     routineRunPlaces: fakeRoutineRunPlaces,
     events: fakeEvents,
+    localReaderId: () => hostReaderId,
     hiddenAgents: {
       listHiddenAgents: () => hidden,
       setAgentHidden: (input) =>
@@ -7403,6 +7478,90 @@ try {
   }
 
   {
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises server-recap-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(SERVER_RECAP_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(SERVER_RECAP_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const request = { year: SERVER_RECAP_EDITION.year };
+    hostReaderId = adaId;
+    const reads = callsOf("getServerRecap").length;
+    const unsupported = await call("POST", SERVER_RECAP_ROUTES.recap, { token: bobToken, json: request });
+    const wrongYear = await call("POST", SERVER_RECAP_ROUTES.recap, {
+      token: bobToken,
+      json: { year: SERVER_RECAP_EDITION.year - 1 },
+      capabilities: [SERVER_RECAP_CAPABILITY],
+    });
+    check(
+      "the recap without the capability gets 400 serverRecapUnsupported, another year gets 400 serverRecapUnavailable, and the host reads nothing",
+      errorIs(unsupported, 400, sourceText("error.team.serverRecapUnsupported")) &&
+        errorIs(wrongYear, 400, sourceText("error.team.serverRecapUnavailable")) &&
+        callsOf("getServerRecap").length === reads,
+      [summary(unsupported), summary(wrongYear)],
+    );
+    const member = await call("POST", SERVER_RECAP_ROUTES.recap, {
+      token: bobToken,
+      json: request,
+      capabilities: [SERVER_RECAP_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const admin = await call("POST", SERVER_RECAP_ROUTES.recap, {
+      token: adaToken,
+      json: request,
+      capabilities: [SERVER_RECAP_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const recapReads = callsOf("getServerRecap").slice(reads);
+    check(
+      "a member reads their own server recap, the host owner also gets the messages typed on the host, the host reads all members in one batch, and it decodes",
+      member.status === 200 &&
+        admin.status === 200 &&
+        isDeepStrictEqual(member.body, SERVER_RECAP_FIXTURE) &&
+        isDeepStrictEqual(admin.body, SERVER_RECAP_FIXTURE) &&
+        isDeepStrictEqual(decodeServerRecap(member.body), SERVER_RECAP_FIXTURE) &&
+        recapReads.length === 2 &&
+        recapReads.every(([timeZone]) => typeof timeZone === "string" && timeZone.length > 0) &&
+        isDeepStrictEqual(
+          recapReads.map(([, person]) => person),
+          [
+            { memberIds: [bobId], unsigned: false },
+            { memberIds: [adaId, SIGNED_OUT_CHANNEL_MEMBER_ID], unsigned: true },
+          ],
+        ) &&
+        recapReads.every(
+          ([, , , people]) =>
+            Array.isArray(people) &&
+            people.some((value) => isDeepStrictEqual(value, { memberIds: [bobId], unsigned: false })) &&
+            people.some((value) =>
+              isDeepStrictEqual(value, { memberIds: [adaId, SIGNED_OUT_CHANNEL_MEMBER_ID], unsigned: true }),
+            ),
+        ),
+      [summary(member), summary(admin), recapReads],
+    );
+    const v6 = await call("POST", SERVER_RECAP_ROUTES.recap, {
+      token: bobToken,
+      json: request,
+      capabilities: [SERVER_RECAP_CAPABILITY],
+      protocol: 6,
+    });
+    const v6Read = callsOf("getServerRecap").at(-1);
+    hostReaderId = "";
+    check(
+      "the host reads the recap without the agents that the client protocol does not show",
+      v6.status === 200 &&
+        isDeepStrictEqual(v6Read?.[2], ["agent-pi"]) &&
+        isDeepStrictEqual(
+          list(field(v6.body, "agents")).map((agent) => field(agent, "id")),
+          ["agent-ada"],
+        ),
+      [summary(v6), v6Read],
+    );
+  }
+
+  {
     const colorCapabilities = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY, AGENT_COLORS_CAPABILITY];
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: 8 });
@@ -10316,6 +10475,73 @@ try {
         Array.isArray(plain.body.limits) &&
         plain.body.limits.length === 2,
       [summary(plain), summary(older)],
+    );
+    readFailedUsageLimit = null;
+  }
+
+  {
+    const path = TEAM_API_ROUTES.agents.usage;
+    const failed: AccountUsageLimit = {
+      id: "grok",
+      primary: null,
+      secondary: null,
+      readFailed: true,
+      readFailedReason: "accountVerification",
+    };
+    readFailedUsageLimit = failed;
+    const read = (capabilities: readonly string[]) =>
+      call("GET", path, {
+        token: bobToken,
+        protocol: TEAM_PROTOCOL_V10,
+        headers: teamCapabilityHeaders(TEAM_PROTOCOL_V10, capabilities),
+      });
+    const grokLimit = (body: unknown) =>
+      isDynamicRecord(body) && Array.isArray(body.limits)
+        ? (body.limits.find((limit) => isDynamicRecord(limit) && limit.id === "grok") ?? null)
+        : "no limits";
+    const withReason = await read(TEAM_CURRENT_CAPABILITIES);
+    const withoutReason = await read(
+      TEAM_CURRENT_CAPABILITIES.filter((capability) => capability !== TEAM_USAGE_READ_FAILED_REASON_CAPABILITY),
+    );
+    const decoded =
+      withReason.status === 200 ? decodeTeamProtocolV8CurrentHttpResponse("GET", path, 200, withReason.body) : null;
+    const usage = { limits: [failed] };
+    const eventWith = encodeTeamProtocolV8BaseCurrentEvent(
+      { type: "usage-changed", usage },
+      { usageReadFailed: true, usageReadFailedReason: true },
+    );
+    const eventWithout = encodeTeamProtocolV8BaseCurrentEvent(
+      { type: "usage-changed", usage },
+      { usageReadFailed: true },
+    );
+    const decodedEvent = eventWith ? decodeTeamProtocolV8BaseCurrentEvent(JSON.parse(eventWith)) : null;
+    check(
+      "a client with usage-read-failed-reason-v1 reads why the usage read failed, in the route and in the event",
+      withReason.status === 200 &&
+        isAccountUsage(decoded) &&
+        isDeepStrictEqual(grokLimit(decoded), failed) &&
+        decodedEvent?.kind === "known" &&
+        decodedEvent.event.type === "usage-changed" &&
+        isDeepStrictEqual(decodedEvent.event.usage.limits[0], failed),
+      [summary(withReason), decoded, decodedEvent],
+    );
+    check(
+      "a client with only usage-read-failed-v1 reads the failed read without the reason, as before",
+      withoutReason.status === 200 &&
+        isDeepStrictEqual(grokLimit(withoutReason.body), {
+          id: "grok",
+          primary: null,
+          secondary: null,
+          readFailed: true,
+        }) &&
+        eventWithout !== null &&
+        isDeepStrictEqual(JSON.parse(eventWithout).usage.limits[0], {
+          id: "grok",
+          primary: null,
+          secondary: null,
+          readFailed: true,
+        }),
+      [summary(withoutReason), eventWithout],
     );
     readFailedUsageLimit = null;
   }
@@ -19264,6 +19490,35 @@ try {
         field(signInHold.body, "tasks", 0, "hold") === "sign-in",
       [summary(olderHold), summary(signInHold)],
     );
+    namingTaskId = "task-idle";
+    const naming = await call("POST", AGENT_TASKS_ROUTES.list, {
+      token: bobToken,
+      capabilities: [AGENT_TASKS_CAPABILITY, AGENT_THREAD_NAMING_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+      json: listBody,
+    });
+    const notNaming = await call("POST", AGENT_TASKS_ROUTES.list, {
+      token: bobToken,
+      capabilities: [AGENT_TASKS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+      json: listBody,
+    });
+    namingTaskId = null;
+    const namingEvent = agentTasksEvent({ type: "agent-tasks-changed", snapshot: naming.body });
+    check(
+      "a thread that gets its title shows the naming flag only to a client with agent-thread-naming-v1, and the event decoder keeps it",
+      TEAM_CURRENT_CAPABILITIES.includes(AGENT_THREAD_NAMING_CAPABILITY) &&
+        naming.status === 200 &&
+        field(naming.body, "tasks", 1, "id") === "task-idle" &&
+        field(naming.body, "tasks", 1, "naming") === true &&
+        field(naming.body, "tasks", 0, "naming") === undefined &&
+        namingEvent?.type === "agent-tasks-changed" &&
+        namingEvent.snapshot.tasks[1]?.naming === true &&
+        notNaming.status === 200 &&
+        field(notNaming.body, "tasks", 1, "id") === "task-idle" &&
+        field(notNaming.body, "tasks", 1, "naming") === undefined,
+      [summary(naming), summary(notNaming)],
+    );
   }
 
   {
@@ -20435,7 +20690,7 @@ try {
         socket.addEventListener("close", () => resolveClosed(), { once: true });
         socket.close();
       });
-    const bobLost = clientBrowser.nextConnectionLost();
+    const bobLost = clientBrowser.nextConnectionLost(bobId);
     await Promise.all([socketClosed(bobSocket.socket), socketClosed(bobOld.socket)]);
     const hostSawBobDrop = await bobLost;
     const keptOverDrop = clientBrowser.tabs(bobId) !== null;
@@ -20478,7 +20733,7 @@ try {
       ...v10,
       json: { sharing: true, tabs: [tab] },
     });
-    const adaLost = clientBrowser.nextConnectionLost();
+    const adaLost = clientBrowser.nextConnectionLost(adaId);
     await socketClosed(adaChromeSocket.socket);
     const hostSawAdaDrop = await adaLost;
     const adaKeptOverDrop = clientBrowser.tabs(adaId) !== null;
@@ -21373,4 +21628,8 @@ try {
 const failed = checks.filter((item) => !item.passed);
 writeFileSync(join(OUT, "report.json"), `${JSON.stringify({ passed: failed.length === 0, checks }, null, 2)}\n`);
 for (const item of checks) process.stdout.write(`${item.passed ? "ok" : "FAILED"} ${item.name}\n`);
-assert.equal(failed.length, 0, `${failed.length} checks failed; see ${join(OUT, "report.json")}`);
+assert.equal(
+  failed.length,
+  0,
+  `${failed.length} checks failed: ${failed.map((item) => item.name).join("; ")}; see ${join(OUT, "report.json")}`,
+);

@@ -18,12 +18,14 @@ import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { redactPostText } from "@openbot/logging";
 import { Effect } from "effect";
+import { THREAD_TITLE_MARKER } from "../src/backend/agent/thread-title";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
 import type { ClaudeCliInfo } from "../src/backend/cli";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/backup-model-failover-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-backup-model-failover-"));
@@ -110,9 +112,14 @@ const assistant = (text) =>
     parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
 const turn = (message) => {
   record(message);
+  const input = JSON.stringify(message);
+  if (input.includes(${JSON.stringify(THREAD_TITLE_MARKER)})) {
+    assistant('{"title":"Work"}');
+    result({ is_error: false, result: '{"title":"Work"}' });
+    return;
+  }
   const failing = JSON.parse(fs.readFileSync(${JSON.stringify(failingFile)}, "utf8"));
   const fails = failing.includes(model);
-  const input = JSON.stringify(message);
   const drops = input.includes("drop-then-fail");
   const acts = drops || input.includes("act-then-fail");
   fs.appendFileSync(${JSON.stringify(turnLog)}, JSON.stringify({ model, failed: fails, input, pid: process.pid, config: process.env.CLAUDE_CONFIG_DIR }) + "\\n");
@@ -596,8 +603,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 function turns(): { model: string; failed: boolean; input: string; pid: number; config: string }[] {
   try {
-    return readFileSync(turnLog, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(turnLog, "utf8"))
       .filter(Boolean)
       .map((line) => JSON.parse(line));
   } catch {
@@ -612,8 +618,7 @@ let closeBeforeRunAgain = false;
 
 function readLog<T>(path: string): T[] {
   try {
-    return readFileSync(path, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(path, "utf8"))
       .filter(Boolean)
       .map((line) => JSON.parse(line));
   } catch {

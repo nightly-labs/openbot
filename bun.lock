@@ -330,7 +330,10 @@
       "name": "@openbot/charts",
       "version": "0.0.0",
       "dependencies": {
+        "@fontsource-variable/inter": "catalog:",
+        "@openbot/brand": "workspace:*",
         "@openbot/contracts": "workspace:*",
+        "@openbot/i18n": "workspace:*",
         "@openbot/ui": "workspace:*",
         "d3-array": "catalog:",
         "d3-hierarchy": "catalog:",
@@ -507,6 +510,10 @@
   ],
   "patchedDependencies": {
     "expo-camera@58.0.14": "patches/expo-camera@58.0.14.patch",
+    "expo-network@58.0.5": "patches/expo-network@58.0.5.patch",
+    "expo-router@58.0.31": "patches/expo-router@58.0.31.patch",
+    "expo-sharing@58.0.23": "patches/expo-sharing@58.0.23.patch",
+    "expo-speech-recognition@58.0.1": "patches/expo-speech-recognition@58.0.1.patch",
     "react-native-reanimated@4.7.1": "patches/react-native-reanimated@4.7.1.patch",
     "react-native-reserved-regions@0.2.0": "patches/react-native-reserved-regions@0.2.0.patch",
     "react-native-screens@4.30.1": "patches/react-native-screens@4.30.1.patch",

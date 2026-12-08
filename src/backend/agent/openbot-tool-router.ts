@@ -33,6 +33,16 @@ import {
   withFeedbackPhone,
 } from "@openbot/contracts/feedback";
 import {
+  HEALTH_LIMITS,
+  HEALTH_UNITS,
+  HEALTH_WRITE_RANGES,
+  type HealthWriteEntry,
+  healthReadValueCount,
+  isHealthWritableQuantityType,
+  parseHealthRequest,
+  type UiBlockHealthRequest,
+} from "@openbot/contracts/health";
+import {
   installServerCommand,
   parseHostedServerName,
   type ServerClaim,
@@ -100,7 +110,17 @@ import { OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
 import type { ChannelService } from "../channel-service";
 import type { CrmHandle } from "../crm/crm";
 import type { ProviderSession } from "../database/provider-sessions";
+import {
+  findGmailDraft,
+  GMAIL_SEND_ACTION_ID,
+  type GmailAccountToken,
+  type GmailApi,
+  GmailDraftFailed,
+  gmailSendCardSpec,
+  sendGmailDraft,
+} from "../gmail-drafts";
 import type { MailboxStore, TeammateRequestSender } from "../mailbox-store";
+import type { McpOperationError } from "../mcp-effects";
 import { agentMcpServers, codexDeferredMcpServers, openCodeMcpServers } from "../mcp-provider-shapes";
 import { type MessagingThreads, PLATFORM_NAMES } from "../messaging/messaging-threads";
 import { isMessagingOutboundCall } from "../messaging/messaging-tools";
@@ -112,15 +132,18 @@ import {
   htmlPreviewToolSchema,
   htmlRenderToolSchema,
   MARKETPLACE_APP_IDS,
+  readHealthToolSchema,
   removeApiKeyToolSchema,
   requestApiKeyToolSchema,
   requestLocationToolSchema,
   routineReportFailureToolSchema,
   saveApiKeyToolSchema,
+  sendGmailDraftToolSchema,
   sendToChannelToolSchema,
   serverInstallCommandToolSchema,
   setBackdropToolSchema,
   webSearchToolSchema,
+  writeHealthToolSchema,
 } from "../openbot-tools";
 import { PASSWORD_MANAGER_BRANDS } from "../password-vault";
 import {
@@ -249,6 +272,7 @@ import {
   apiKeyFormSpec,
   BROWSER_TAKEOVER_BLOCKS_TOOLS,
   browserUserControlResult,
+  healthFormSpec,
   locationFormSpec,
   ownerCardWaitingResult,
 } from "./prompts";
@@ -560,11 +584,66 @@ export interface OpenBotToolRouterOptions {
   personCanAdminister?: ((personId: string) => boolean) | undefined;
   mcpServerOwners?: McpServerOwnerHooks | undefined;
   apiKeys?: AgentApiKeys | null | undefined;
+  gmailAccounts?: (() => Effect.Effect<GmailAccountToken[], McpOperationError>) | null | undefined;
+  gmailApi?: GmailApi | undefined;
   vaultItems?: VaultItems | null | undefined;
   codexSubagentParent?: ((childThreadId: string) => CodexSubagentParent | undefined) | undefined;
   clientBrowser?: ClientBrowser | null | undefined;
   fromChrome?: ((deliveryId: string) => boolean) | undefined;
   hooks: OpenBotToolRouterHooks;
+}
+
+type PreparedHealthRequest = { reason: string; health: UiBlockHealthRequest } | { error: string };
+
+function healthReadRequest(params: DynamicToolCallParams): PreparedHealthRequest {
+  const parsed = readHealthToolSchema.safeParse(params.arguments);
+  if (!parsed.success) return { error: z.prettifyError(parsed.error) };
+  const now = Date.now();
+  const start = Date.parse(parsed.data.start);
+  const end = Math.min(parsed.data.end ? Date.parse(parsed.data.end) : now, now);
+  if (start >= end) return { error: "start must be before end and before now." };
+  if (end - start > HEALTH_LIMITS.rangeDays * 86_400_000)
+    return { error: `The range is longer than ${HEALTH_LIMITS.rangeDays} days.` };
+  const candidate = {
+    action: "read" as const,
+    types: parsed.data.types,
+    start: new Date(start).toISOString(),
+    end: new Date(end).toISOString(),
+    interval: parsed.data.interval ?? "day",
+  };
+  const values = healthReadValueCount(candidate);
+  if (values > HEALTH_LIMITS.values)
+    return {
+      error: `This asks for about ${values} values; the most is ${HEALTH_LIMITS.values}. Use fewer types, a longer interval or a shorter range.`,
+    };
+  const health = parseHealthRequest(candidate);
+  return health ? { reason: parsed.data.reason, health } : { error: "types must not repeat." };
+}
+
+function healthEntryRule(entry: HealthWriteEntry | { type: string }): string {
+  if (isHealthWritableQuantityType(entry.type)) {
+    const [min, max] = HEALTH_WRITE_RANGES[entry.type];
+    return `value must be ${min} to ${max} ${HEALTH_UNITS[entry.type]}, and end, when you give it, after start and at most ${HEALTH_LIMITS.entryHours} hours later.`;
+  }
+  if (entry.type === "workouts")
+    return `it needs activity, start and end, at most ${HEALTH_LIMITS.entryHours} hours apart; energyKcal 1 to ${HEALTH_LIMITS.workoutEnergyKcal} and distanceMeters 1 to ${HEALTH_LIMITS.workoutDistanceMeters}.`;
+  return `it needs start and end, at most ${HEALTH_LIMITS.entryHours} hours apart.`;
+}
+
+function healthWriteRequest(params: DynamicToolCallParams): PreparedHealthRequest {
+  const parsed = writeHealthToolSchema.safeParse(params.arguments);
+  if (!parsed.success) return { error: z.prettifyError(parsed.error) };
+  const now = Date.now();
+  const latest = now + HEALTH_LIMITS.futureMs;
+  const entries = parsed.data.entries.map((entry) => ({ ...entry, start: entry.start ?? new Date(now).toISOString() }));
+  for (const [index, entry] of entries.entries()) {
+    if (!parseHealthRequest({ action: "write", entries: [entry] }))
+      return { error: `Entry ${index + 1} (${entry.type}): ${healthEntryRule(entry)}` };
+    if (Date.parse(entry.start) > latest || (entry.end !== undefined && Date.parse(entry.end) > latest))
+      return { error: `Entry ${index + 1} (${entry.type}) is in the future.` };
+  }
+  const health = parseHealthRequest({ action: "write", entries });
+  return health ? { reason: parsed.data.reason, health } : { error: "The entries are not valid." };
 }
 
 export class OpenBotToolRouter {
@@ -625,6 +704,8 @@ export class OpenBotToolRouter {
   readonly #personCanAdminister: (personId: string) => boolean;
   readonly #mcpServerOwners: McpServerOwnerHooks | null;
   readonly #apiKeys: AgentApiKeys | null;
+  readonly #gmailAccounts: (() => Effect.Effect<GmailAccountToken[], McpOperationError>) | null;
+  readonly #gmailApi: GmailApi;
   readonly #vaultItems: VaultItems | null;
   readonly #hooks: OpenBotToolRouterHooks;
   readonly #interruptTool: AgentInterruptTool;
@@ -698,6 +779,8 @@ export class OpenBotToolRouter {
     this.#personCanAdminister = options.personCanAdminister ?? (() => true);
     this.#mcpServerOwners = options.mcpServerOwners ?? null;
     this.#apiKeys = options.apiKeys ?? null;
+    this.#gmailAccounts = options.gmailAccounts ?? null;
+    this.#gmailApi = options.gmailApi ?? {};
     this.#vaultItems = options.vaultItems ?? null;
     this.#hooks = options.hooks;
     this.#interruptTool = new AgentInterruptTool({
@@ -1061,6 +1144,16 @@ export class OpenBotToolRouter {
               if (!toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
               return;
             }
+            if (toolRequest.params.tool === "send_gmail_draft") {
+              const result = yield* this.#sendGmailDraft(client, toolRequest, toolRequest.params);
+              if (result && !toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
+              return;
+            }
+            if (toolRequest.params.tool === "read_health" || toolRequest.params.tool === "write_health") {
+              const result = this.#healthTool(client, toolRequest, toolRequest.params);
+              if (result && !toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
+              return;
+            }
             if (toolRequest.params.tool === "request_location") {
               const result = this.#locationTool(client, toolRequest, toolRequest.params);
               if (result && !toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
@@ -1266,6 +1359,26 @@ export class OpenBotToolRouter {
     return null;
   }
 
+  #healthTool(client: AgentClient, request: AppServerRequest, params: DynamicToolCallParams) {
+    const agentId = this.#conversation.agentForThread(params.threadId);
+    if (!agentId) throw new Error("The calling OpenBot agent is unknown.");
+    const threadId = this.#conversation.publicThreadId(agentId, params.threadId);
+    if (this.#messaging.store.linkForThread(threadId))
+      return openBotToolFailure(
+        `${params.tool} does not work in an external chat. Ask the person for the values in your answer.`,
+      );
+    if (this.#channels.store.channelForThread(threadId))
+      return openBotToolFailure(
+        `${params.tool} does not work in a channel, because all members read it. Ask the person for the values in your answer.`,
+      );
+    const prepared = params.tool === "read_health" ? healthReadRequest(params) : healthWriteRequest(params);
+    if ("error" in prepared) return openBotToolFailure(`${prepared.error}\nCorrect the arguments and retry.`);
+    const spec = healthFormSpec(prepared.reason, prepared.health);
+    if (!spec) return openBotToolFailure("OpenBot could not show this card. Use a shorter reason and retry.");
+    this.#attention.surfaceUiBlock(client, request, { blockId: randomUUID(), spec, health: prepared.health });
+    return null;
+  }
+
   readonly #apiKeyTool = Effect.fn("OpenBotToolRouter.apiKeyTool")(function* (
     this: OpenBotToolRouter,
     client: AgentClient,
@@ -1329,6 +1442,53 @@ export class OpenBotToolRouter {
       blockId: randomUUID(),
       spec,
       apiKey: { name: parsed.data.name, vault },
+    });
+    return null;
+  });
+
+  readonly #sendGmailDraft = Effect.fn("OpenBotToolRouter.sendGmailDraft")(function* (
+    this: OpenBotToolRouter,
+    client: AgentClient,
+    request: AppServerRequest,
+    params: DynamicToolCallParams,
+  ) {
+    const agentId = this.#conversation.agentForThread(params.threadId);
+    if (!agentId) throw new Error("The calling OpenBot agent is unknown.");
+    const parsed = sendGmailDraftToolSchema.safeParse(params.arguments);
+    if (!parsed.success)
+      return openBotToolFailure(`${z.prettifyError(parsed.error)}\nCorrect the arguments and retry.`);
+    if (this.#messaging.store.linkForThread(this.#conversation.publicThreadId(agentId, params.threadId)))
+      return openBotToolFailure("send_gmail_draft does not work in an external chat. Ask the user in OpenBot.");
+    const readAccounts = this.#gmailAccounts;
+    const accounts = readAccounts
+      ? yield* readAccounts().pipe(Effect.catch(() => Effect.succeed<GmailAccountToken[]>([])))
+      : [];
+    if (accounts.length === 0)
+      return openBotToolFailure(
+        "No Gmail account is signed in on this OpenBot server. Ask the user to install Gmail from Apps and sign in.",
+      );
+    const draft = yield* findGmailDraft(accounts, parsed.data.draftId, this.#gmailApi).pipe(
+      Effect.catch((failure) => Effect.succeed(failure)),
+    );
+    if (draft instanceof GmailDraftFailed) return openBotToolFailure(draft.message);
+    if (!draft)
+      return openBotToolFailure(
+        "No signed-in Gmail account has a draft with this id. Use the draft id that create_draft returned.",
+      );
+    const spec = gmailSendCardSpec(draft);
+    if (!spec) return openBotToolFailure("OpenBot could not show this draft.");
+    const api = this.#gmailApi;
+    this.#attention.surfaceUiBlock(client, request, {
+      blockId: randomUUID(),
+      spec,
+      confirmed: {
+        actionId: GMAIL_SEND_ACTION_ID,
+        run: () =>
+          sendGmailDraft(draft, readAccounts ? readAccounts() : Effect.succeed([]), api).pipe(
+            Effect.map((sent) => ({ status: "sent", messageId: sent.messageId, threadId: sent.threadId })),
+            Effect.mapError((failure) => ({ cause: new Error(failure.message) })),
+          ),
+      },
     });
     return null;
   });

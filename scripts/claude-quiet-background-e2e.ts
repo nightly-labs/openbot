@@ -12,6 +12,7 @@ import type { ClaudeCliInfo } from "../src/backend/cli";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-quiet-background-e2e");
 const REPORT = join(OUT, "report.json");
@@ -315,12 +316,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 }
 
 const events = (): Array<{ event: string; sessionId: string; pid: number }> =>
-  existsSync(eventLog)
-    ? readFileSync(eventLog, "utf8")
-        .trim()
-        .split("\n")
-        .map((line) => JSON.parse(line))
-    : [];
+  existsSync(eventLog) ? completeLines(readFileSync(eventLog, "utf8")).map((line) => JSON.parse(line)) : [];
 
 const report: {
   events?: Array<{ event: string; sessionId: string; pid: number }>;

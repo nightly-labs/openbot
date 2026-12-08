@@ -16,11 +16,11 @@ import { Directory, File, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { useMemo, useRef, useState } from "react";
 import { attachmentSizeBucket } from "@/features/analytics/events";
-import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { reportMobileNotification, showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
-import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { readFileBase64 } from "@/shared/lib/read-file-base64";
+import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { cropPage, liveDocumentScanAvailable, type ScannedPage, scanDocument } from "../model/document-scanner";
 import { type ImageDimensions, imageDimensions } from "../model/image-dimensions";
@@ -51,6 +51,14 @@ export interface ScanCrop {
 }
 
 let sharedImagesCleared = false;
+
+const NOT_BASE64_CHARACTER = /[^A-Za-z0-9+/=]/u;
+
+function isPaddedBase64(value: string): boolean {
+  if (value.length % 4 !== 0 || NOT_BASE64_CHARACTER.test(value)) return false;
+  const padding = value.indexOf("=");
+  return padding === -1 || (padding >= value.length - 2 && value.endsWith("="));
+}
 
 function deleteCopy(uri: string) {
   try {
@@ -165,8 +173,7 @@ export function useChatAttachments(
         throw tooLarge(input.name, TEAM_PROTOCOL_V2_MAX_FILE_BYTES);
       return { ...input, size: input.file.size, id: `mobile-draft-attachment-${++sequence.current}` };
     }
-    if (input.base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/u.test(input.base64))
-      throw new Error(t("mobile.chat.attachment.damaged"));
+    if (!isPaddedBase64(input.base64)) throw new Error(t("mobile.chat.attachment.damaged"));
     const size =
       Math.floor((input.base64.length * 3) / 4) -
       (input.base64.endsWith("==") ? 2 : input.base64.endsWith("=") ? 1 : 0);
@@ -275,8 +282,16 @@ export function useChatAttachments(
     try {
       if (itemsRef.current.length >= INPUT_LIMITS.attachments) throw new Error(limitMessage());
       if (isIOS && !Device.isDevice) throw new Error(t("mobile.chat.attachment.cameraUnavailable"));
-      if (!(await ImagePicker.requestCameraPermissionsAsync()).granted)
-        throw new Error(t("mobile.chat.attachment.cameraPermission"));
+      if (!(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+        mobileAnalytics.track("attachment_action", {
+          action: "select",
+          result: "failed",
+          failure_code: "permission_denied",
+        });
+        reportMobileNotification(undefined, "turn", "alert");
+        showPermissionSheet("camera", t("mobile.chat.attachment.cameraPermission"));
+        return false;
+      }
     } catch (error) {
       reportFailures([error]);
       return false;
@@ -355,7 +370,6 @@ export function useChatAttachments(
       result: "failed",
       failure_code: "operation_failed",
     });
-    void haptics.notification("error");
     showFailureAlert(
       failures[0],
       "turn",

@@ -44,10 +44,11 @@ function isOpenCodeAttemptRetry(update: SessionUpdate): boolean {
   return isRecord(retry) && typeof retry.attempt === "number";
 }
 
-const OPENCODE_RETRY_TYPES: ReadonlyMap<string, boolean> = new Map([
-  ["provider.internal", false],
-  ["provider.timeout", false],
-  ["provider.transport", true],
+const OPENCODE_RETRY_CAUSES: ReadonlyMap<string, AcpRetryCause> = new Map([
+  ["provider.internal", "serverError"],
+  ["provider.timeout", "serverError"],
+  ["provider.transport", "unreachable"],
+  ["provider.rate-limit", "rateLimited"],
 ]);
 
 const TEXT_TOOL_CALL_TAG = String.raw`(?:[\w.-]+:|[|｜]DSML[|｜])?(?:function_calls?|tool_calls?|invoke|execute)`;
@@ -82,12 +83,12 @@ function openCodeRetryUpdate(
   const retry = update._meta["opencode/retry"];
   if (!isRecord(retry) || !isRecord(retry.error) || typeof retry.attempt !== "number") return null;
   const type = retry.error.type;
-  const unreachable = typeof type === "string" ? OPENCODE_RETRY_TYPES.get(type) : undefined;
-  if (unreachable === undefined) return null;
+  const cause = typeof type === "string" ? OPENCODE_RETRY_CAUSES.get(type) : undefined;
+  if (cause === undefined) return null;
   const message = String(retry.error.message ?? "");
   const attempt = Math.max(1, retry.attempt - 1);
-  if (unreachable) return { attempt, cause: "unreachable", connection: connectionFailure(message) };
-  return { attempt, cause: OPENCODE_OUT_OF_MEMORY.test(message) ? "outOfMemory" : "serverError" };
+  if (cause === "unreachable") return { attempt, cause, connection: connectionFailure(message) };
+  return { attempt, cause: cause === "serverError" && OPENCODE_OUT_OF_MEMORY.test(message) ? "outOfMemory" : cause };
 }
 
 export function isOpenCodeStarting(error: unknown): boolean {

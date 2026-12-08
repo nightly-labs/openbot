@@ -229,6 +229,10 @@ jobs:
         if: env.CODE == 'true'
         run: bun run marketplace:build:plugins -- --check
 
+      - name: Check the mobile chart view document
+        if: env.CODE == 'true'
+        run: bun run mobile:build:chart-view -- --check
+
       - name: Check Markdown links and anchors
         run: bun run check:doc-links
 
@@ -1232,6 +1236,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:agent-api-keys
 
+      - name: Run the Gmail send draft E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:gmail-send-draft
+
       - name: Run the remote connect analytics E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:remote-connect-analytics
@@ -1401,6 +1409,7 @@ jobs:
             .openbot-build/pi-sign-in-watch-e2e/
             .openbot-build/provider-launch-order-e2e/
             .openbot-build/agent-api-keys-e2e/
+            .openbot-build/gmail-send-draft-e2e/
             .openbot-build/remote-connect-analytics-e2e/
             .openbot-build/mobile-reconnect-e2e/
             .openbot-build/mobile-native-team-transport-e2e/
@@ -1734,6 +1743,18 @@ jobs:
         with:
           name: mobile-share-sender-e2e
           path: .openbot-build/mobile-share-sender-e2e/report.json
+          if-no-files-found: ignore
+
+      - name: Run the mobile chart view E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:mobile-chart-view
+
+      - name: Upload the mobile chart view E2E report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mobile-chart-view-e2e
+          path: .openbot-build/mobile-chart-view-e2e/
           if-no-files-found: ignore
 
       - name: Run the mobile stream reconcile E2E test

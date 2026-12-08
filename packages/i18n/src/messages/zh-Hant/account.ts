@@ -22,6 +22,7 @@ export const messages = {
   "account.usage.value.notReported": "未報告",
   "account.usage.providerNotReported": "無用量資料",
   "account.usage.readFailed": "無法讀取用量",
+  "account.usage.verifyAccount": "Google 需要驗證此帳號。請在瀏覽器中驗證。",
   "account.usage.row.unavailable": "{name}，不可用",
   "account.usage.row.notReported": "{name}，未報告用量",
   "account.usage.row.loading": "{name}，載入中",

@@ -687,6 +687,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
                     channelSeenSubtasks: true,
                     channelTaskWaits: true,
                     channelTaskWaitsV2: true,
+                    channelTaskStarts: true,
                     mcpManyServers: true,
                     providerManyAccounts: true,
                     providerManyAccountsV2: true,
@@ -1795,7 +1796,11 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       }
       const optional =
         frame.type === "event"
-          ? optionalTeamEvent(frame.payload, { agentTaskUiBlocks: true, promptMultiSelect: true })
+          ? optionalTeamEvent(frame.payload, {
+              agentTaskUiBlocks: true,
+              promptMultiSelect: true,
+              deltaItemType: true,
+            })
           : null;
       const decoded = optional
         ? { status: "known" as const, event: optionalTeamEventToCurrent(optional) }

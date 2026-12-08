@@ -5,10 +5,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useEffect, useRef, useState } from "react";
-import { Alert } from "react-native";
+import { View } from "react-native";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { agentContents, IncludeRow, toggledKeys } from "@/features/servers/components/import-parts";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
 import { TransferResult } from "@/features/servers/screens/server-transfer-import-screen";
+import { TransferUnavailablePage } from "@/features/servers/screens/server-transfer-screen";
 import {
   SettingsContent,
   SettingsNote,
@@ -17,7 +20,9 @@ import {
 } from "@/features/settings/components/settings-content";
 import { useMobileWorkspace, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 
 type Phase = "idle" | "exporting" | "sending" | "applying";
@@ -40,9 +45,9 @@ export function ServerTransferCopyScreen() {
   const target =
     chosenTarget === null ? (targets[0] ?? null) : (targets.find((server) => server.id === chosenTarget) ?? null);
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
+  const [files, setFiles] = useState(true);
   const [phase, setPhase] = useState<Phase>("idle");
   const [progress, setProgress] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ server: string; value: RemoteInstanceTransferResult } | null>(null);
 
   const source = useQuery({
@@ -80,12 +85,7 @@ export function ServerTransferCopyScreen() {
       />
     );
 
-  if (!available)
-    return (
-      <SettingsContent>
-        <SettingsNote>{t("mobile.server.transfer.unavailable")}</SettingsNote>
-      </SettingsContent>
-    );
+  if (!available) return <TransferUnavailablePage serverId={serverId} />;
 
   if (targets.length === 0)
     return (
@@ -98,18 +98,16 @@ export function ServerTransferCopyScreen() {
   if (!data)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {source.isError
-            ? errorMessage(source.error, t("mobile.server.transfer.loadFailed"))
-            : t("mobile.server.transfer.loading")}
-        </SettingsNote>
         {source.isError ? (
-          <SettingsSection>
-            <SettingsRow disclosure={false} disabled={source.isFetching} onPress={() => void source.refetch()}>
-              <Typography.Paragraph className="text-accent">{t("mobile.server.transfer.retry")}</Typography.Paragraph>
-            </SettingsRow>
-          </SettingsSection>
-        ) : null}
+          <ServerLoadFailedView
+            title={t("mobile.server.transfer.loadFailed")}
+            error={source.error}
+            retrying={source.isFetching}
+            onRetry={() => void source.refetch()}
+          />
+        ) : (
+          <SettingsNote>{t("mobile.server.transfer.loading")}</SettingsNote>
+        )}
       </SettingsContent>
     );
 
@@ -122,13 +120,12 @@ export function ServerTransferCopyScreen() {
     if (running.current) return;
     running.current = true;
     setPhase("exporting");
-    setError(null);
     setProgress(null);
     let token: string | null = null;
     try {
       const upload = copiedTransferUpload(
         await downloadInstanceTransfer(
-          { agentIds: selected.map((agent) => agent.id), includeFiles: true, includeSettings: true },
+          { agentIds: selected.map((agent) => agent.id), includeFiles: files, includeSettings: true },
           serverId,
         ),
       );
@@ -150,8 +147,12 @@ export function ServerTransferCopyScreen() {
       void haptics.notification("success");
     } catch (caught) {
       if (closed.current) return;
-      setError(errorMessage(caught, t("mobile.server.transfer.copyFailed")));
-      void haptics.notification("error");
+      showFailureAlert(
+        caught,
+        "team",
+        t("mobile.server.transfer.copyFailed"),
+        errorMessage(caught, t("mobile.server.drawer.actionFailed")),
+      );
     } finally {
       if (token) void discardInstanceTransfer(token, to.id).catch(() => undefined);
       running.current = false;
@@ -175,7 +176,7 @@ export function ServerTransferCopyScreen() {
   const confirmAndCopy = (to: { id: string; name: string }) => {
     const duplicates = selected.filter((agent) => usedNames.has(agent.name.toLowerCase()));
     if (duplicates.length === 0) return void copy(to);
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.server.transfer.copyDuplicatesTitle"),
       t("mobile.server.transfer.copyDuplicatesBody", {
         server: to.name,
@@ -207,11 +208,7 @@ export function ServerTransferCopyScreen() {
       </SettingsSection>
       <SettingsSection
         title={t("mobile.server.transfer.copyAgents")}
-        footer={
-          destination.isError
-            ? errorMessage(destination.error, t("mobile.server.transfer.loadFailed"))
-            : t("mobile.server.transfer.copyNotMoved")
-        }
+        footer={t(files ? "mobile.server.transfer.copyNotMoved" : "mobile.server.transfer.copyNotMovedNoFiles")}
       >
         {data.agents.length === 0 ? (
           <SettingsRow disclosure={false}>
@@ -224,7 +221,7 @@ export function ServerTransferCopyScreen() {
             label={agent.name}
             supportingText={[
               agentContents(t, agent),
-              ...(agent.fileBytes > 0 ? [format.fileSize(agent.fileBytes)] : []),
+              ...(files && agent.fileBytes > 0 ? [format.fileSize(agent.fileBytes)] : []),
               ...(usedNames.has(agent.name.toLowerCase()) ? [t("mobile.server.transfer.nameExists")] : []),
             ].join(" · ")}
             value={!excluded.has(agent.id)}
@@ -233,7 +230,24 @@ export function ServerTransferCopyScreen() {
           />
         ))}
       </SettingsSection>
-      <SettingsSection footer={error ?? undefined}>
+      {destination.isError ? (
+        <View className="-mt-4 px-4">
+          <RetryLine
+            message={errorMessage(destination.error, t("mobile.server.transfer.loadFailed"))}
+            retrying={destination.isFetching}
+            onRetry={() => void destination.refetch()}
+          />
+        </View>
+      ) : null}
+      <SettingsSection footer={t("mobile.server.transfer.includeFilesNote")}>
+        <IncludeRow
+          label={t("mobile.server.transfer.includeFiles")}
+          value={files}
+          disabled={busy}
+          onValueChange={setFiles}
+        />
+      </SettingsSection>
+      <SettingsSection>
         <SettingsRow
           disclosure={false}
           disabled={busy || selected.length === 0 || !target || readingDestination}

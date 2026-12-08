@@ -26,6 +26,7 @@ import {
   TEAMMATE_REQUEST_LANGUAGE_LINE,
   USER_LANGUAGE_LINE,
 } from "./openbot-personality";
+import { closedQuestionsNote } from "./prompts";
 import { quietRoutineRun, ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 import { pendingSkillSuggestionNote } from "./skill-suggestion";
 
@@ -126,6 +127,7 @@ export interface DeliveryPromptSources {
   answeredRoutine?: AnsweredRoutine | null;
   liveVoice?: LiveVoiceRelayed | null;
   fromChrome?: boolean;
+  closedQuestions?: readonly string[];
   steerFramedAsUser?: boolean;
   steersQuietTurn?: boolean;
   followsUpOwnAnswer?: boolean;
@@ -647,6 +649,8 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     text = `${continuation}${CURRENT_MESSAGE_SEPARATOR}${text}`;
   }
   if (delivery.sender.kind === "user" && sources.fromChrome) text = `${FROM_CHROME_NOTE}\n\n${text}`;
+  if (delivery.sender.kind === "user" && sources.closedQuestions?.length)
+    text = `${closedQuestionsNote(sources.closedQuestions)}\n\n${text}`;
   return [
     { type: "text", text },
     ...managedAttachments.map(

@@ -72,6 +72,7 @@ export interface ApplyInstanceTransferInput {
 export interface CopyInstanceAgentsInput {
   fromServerId: string;
   agentIds: string[];
+  includeFiles?: boolean;
 }
 
 export interface InstanceTransferUploadProgress {
@@ -158,7 +159,12 @@ export function parseCopyInstanceAgentsInput(value: unknown): CopyInstanceAgents
   if (!isIdentifier(input.fromServerId)) invalid("source server");
   if (!isUniqueList(input.agentIds, INPUT_LIMITS.hostAgents, isIdentifier) || input.agentIds.length === 0)
     invalid("agent selection");
-  return { fromServerId: input.fromServerId, agentIds: input.agentIds };
+  if (input.includeFiles !== undefined && !isBoolean(input.includeFiles)) invalid("copy request");
+  return {
+    fromServerId: input.fromServerId,
+    agentIds: input.agentIds,
+    ...(input.includeFiles === false ? { includeFiles: false } : {}),
+  };
 }
 
 function decodeTransferAgent(value: unknown): InstanceTransferAgent {

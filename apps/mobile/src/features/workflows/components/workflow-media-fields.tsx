@@ -15,6 +15,7 @@ import { useWorkflowDraft, type WorkflowDraft } from "@/features/workflows/model
 import { fieldText } from "@/features/workflows/model/workflow-node-fields";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 
 const FIELD_LIMIT = 20_000;
@@ -117,11 +118,9 @@ export function MediaFields({ node, draft }: { node: WorkflowNode; draft: Workfl
       <SettingsSection
         title={t("mobile.workflow.media.settings")}
         footer={
-          catalog.isError || catalog.data?.partial
-            ? t("mobile.workflow.step.modelsFailed")
-            : short && available !== null
-              ? t("mobile.workflow.media.notEnough", { available: amount(available) })
-              : undefined
+          short && available !== null
+            ? t("mobile.workflow.media.notEnough", { available: amount(available) })
+            : undefined
         }
       >
         <PickerRow<string>
@@ -179,6 +178,15 @@ export function MediaFields({ node, draft }: { node: WorkflowNode; draft: Workfl
             }
           >
             <Typography.Paragraph>{t("mobile.workflow.media.price")}</Typography.Paragraph>
+          </SettingsRow>
+        ) : null}
+        {catalog.isError || catalog.data?.partial ? (
+          <SettingsRow disclosure={false}>
+            <RetryLine
+              message={t("mobile.workflow.step.modelsFailed")}
+              retrying={catalog.isFetching}
+              onRetry={() => void catalog.refetch()}
+            />
           </SettingsRow>
         ) : null}
       </SettingsSection>

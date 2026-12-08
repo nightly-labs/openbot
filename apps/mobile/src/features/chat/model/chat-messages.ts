@@ -1,4 +1,4 @@
-import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
+import type { AgentProviderId, AgentProviderRef } from "@openbot/contracts/agent-providers";
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
 import {
   isNarrationItemId,
@@ -11,6 +11,7 @@ import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import { coordinatorText } from "@openbot/contracts/coordinator-text";
 import { feedbackSentIssue } from "@openbot/contracts/feedback";
 import type {
+  AgentContextState,
   AgentExchangeSummary,
   AttachmentSummary,
   ChannelMessage,
@@ -66,6 +67,8 @@ import { thinkingRowId } from "./turn-thinking";
 
 export type RoutineMarkerEvent = RoutineConversationEventAction | RoutineRunStatus;
 
+export type ContextCompactionState = NonNullable<AgentContextState["compaction"]>;
+
 export type ChatPlanStepState = "pending" | "active" | "done";
 
 export type ChatNoticeKind =
@@ -102,6 +105,13 @@ export type ChatMessage =
       standalone: boolean;
     }
   | { id: string; kind: "context-reset" }
+  | {
+      id: string;
+      kind: "compaction";
+      status: ContextCompactionState["status"];
+      reason?: ContextCompactionState["reason"];
+      tokens?: { before: number; after: number };
+    }
   | { id: string; kind: "no-answer"; text: string }
   | { id: string; kind: "plan-stopped"; text: string }
   | { id: string; kind: "app-suggestion"; appId: string }
@@ -123,7 +133,15 @@ export type ChatMessage =
       name: string;
       url: string | null;
     }
-  | { id: string; kind: "notice"; notice: ChatNoticeKind; text: string; url?: string }
+  | {
+      id: string;
+      kind: "notice";
+      notice: ChatNoticeKind;
+      text: string;
+      url?: string;
+      problem?: true;
+      provider?: AgentProviderId;
+    }
   | {
       id: string;
       kind: "routine";
@@ -561,12 +579,21 @@ function projectSiteEvent(
   }));
 }
 
-function noticeKind(message: ConversationMessage): { notice: ChatNoticeKind; url?: string } | null {
-  if (modelSwitchReason(message)) return { notice: "model-switch" };
+type NoticeKind = { notice: ChatNoticeKind; url?: string; problem?: true; provider?: AgentProviderId };
+
+const RECOVERED_MODEL_SWITCHES: ReadonlySet<string> = new Set(["usage-limit-ended", "provider-error-ended"]);
+
+function noticeKind(message: ConversationMessage): NoticeKind | null {
+  const switchReason = modelSwitchReason(message);
+  if (switchReason)
+    return RECOVERED_MODEL_SWITCHES.has(switchReason)
+      ? { notice: "model-switch" }
+      : { notice: "model-switch", problem: true };
   if (isChannelChangeMarker(message)) return { notice: "channel-change" };
   if (isVaultChangeMarker(message)) return { notice: "vault-change" };
   if (isPlanContinuationMarker(message)) return { notice: "plan-continuation" };
-  if (signInFailureProvider(message)) return { notice: "sign-in-failure" };
+  const signInProvider = signInFailureProvider(message);
+  if (signInProvider) return { notice: "sign-in-failure", problem: true, provider: signInProvider };
   if (message.author === "system" && message.itemType === AGENT_INSTRUCTIONS_CHANGE_ITEM_TYPE)
     return { notice: "instructions-change" };
   const issue = feedbackSentIssue(message);
@@ -584,6 +611,8 @@ function projectNotice(message: ConversationMessage): ChatMessage | "hidden" | n
     notice: kind.notice,
     text: message.text,
     ...(kind.url ? { url: kind.url } : {}),
+    ...(kind.problem ? { problem: true as const } : {}),
+    ...(kind.provider ? { provider: kind.provider } : {}),
   }));
 }
 
@@ -1216,6 +1245,45 @@ function exchangeGroup(first: ExchangeMarker, exchanges: ExchangeMarker[]): Exch
   const group: ExchangeGroup = { id: first.id, kind: "exchange-group", exchanges };
   exchangeGroups.set(first, group);
   return group;
+}
+
+export type CompactionMarker = Extract<ChatMessage, { kind: "compaction" }>;
+
+const compactionMarkers = new WeakMap<ContextCompactionState, CompactionMarker>();
+
+function compactionMarker(compaction: ContextCompactionState): CompactionMarker {
+  const cached = compactionMarkers.get(compaction);
+  if (cached) return cached;
+  const { beforeTokens, afterTokens } = compaction;
+  const marker: CompactionMarker = {
+    id: `compaction:${compaction.id}`,
+    kind: "compaction",
+    status: compaction.status,
+    ...(compaction.reason ? { reason: compaction.reason } : {}),
+    ...(beforeTokens !== undefined && afterTokens !== undefined
+      ? { tokens: { before: beforeTokens, after: afterTokens } }
+      : {}),
+  };
+  compactionMarkers.set(compaction, marker);
+  return marker;
+}
+
+function rowStartedAt(row: ChatMessage): string | undefined {
+  if (row.kind === "thinking") return row.steps[0]?.createdAt;
+  return "createdAt" in row ? row.createdAt : undefined;
+}
+
+export function withCompactionMarker(
+  messages: ChatMessage[],
+  compaction: ContextCompactionState | null | undefined,
+): ChatMessage[] {
+  if (!compaction) return messages;
+  const marker = compactionMarker(compaction);
+  const after = messages.findIndex((row) => {
+    const startedAt = rowStartedAt(row);
+    return startedAt !== undefined && Date.parse(startedAt) > compaction.startedAt;
+  });
+  return after < 0 ? [...messages, marker] : [...messages.slice(0, after), marker, ...messages.slice(after)];
 }
 
 const failedBubbles = new WeakMap<ChatMessage, ChatMessage>();
