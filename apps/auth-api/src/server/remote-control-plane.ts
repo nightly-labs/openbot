@@ -4538,6 +4538,7 @@ export class RemoteControlPlane {
             .bind(teamId, appId, removedAt),
         ]),
       );
+      yield* this.#purgeRouteCache([routeCacheKey({ platform: "slack", appId, teamId })]);
       if (queued?.meta.changes) yield* this.#flushAuthEvents();
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
