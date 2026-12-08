@@ -114,11 +114,11 @@ function addressList(value: string): string[] {
   return parts.map((part) => (ANGLE_ADDRESS.exec(part)?.[1] ?? part).trim()).filter(Boolean);
 }
 
-function decodedPath(path: string): string {
+function decoded(value: string): string {
   try {
-    return decodeURIComponent(path);
+    return decodeURIComponent(value);
   } catch {
-    return path;
+    return value;
   }
 }
 
@@ -130,7 +130,12 @@ function mailtoAddress(link: string): string | null {
     return null;
   }
   if (url.protocol !== "mailto:") return null;
-  const addresses = [decodedPath(url.pathname), ...url.searchParams.getAll("to")].flatMap(addressList);
+  const toFields = url.search
+    .slice(1)
+    .split("&")
+    .filter((pair) => pair.toLowerCase().startsWith("to="))
+    .map((pair) => decoded(pair.slice(3)));
+  const addresses = [decoded(url.pathname), ...toFields].flatMap(addressList);
   return addresses.length > 0 ? addresses.join(", ") : null;
 }
 
