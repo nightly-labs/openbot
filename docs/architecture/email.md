@@ -33,8 +33,24 @@ again.
 
 ## Data
 
-A server has at most one mailbox (`EMAIL_LIMITS.accounts`). An add while a mailbox exists fails with
-`server`. Remove the mailbox to connect another one.
+A server has up to `EMAIL_LIMITS.accounts` (10) mailboxes. Each mailbox is one account in
+`email-accounts.json`. An add beyond the limit fails with `limit`; a duplicate address fails with
+`duplicate`. The Email page shows one mailbox at a time, and the account menu at the bottom of the
+sidebar selects it. The selection only changes the client view: every account keeps syncing in the
+background.
+
+The server has one default mailbox, stored as `defaultAccountId` in `email-preferences.json`. An
+admin chooses it in the account menu of the Email page or in Experimental > Email. When the
+preference is empty or points to a removed account, the first account is the default. The Email
+page opens on it, and shows it again when the selected account is removed. A client reads it from
+`EmailOverview.defaultAccountId`.
+
+The host advertises `email-multi-account-v1`, and a client gates Add account and the default mailbox
+controls on it. A client that does not declare `email-multi-account-v1` in its request capabilities
+is a release from before this change: its decoders accept only one account. The host shows it only
+the default mailbox (`src/main/team-api/email-single-mailbox.ts`): the overview, the signature
+defaults of the templates route and the `email-sync-changed` event keep only that account. The list
+and thread routes already take one `accountId`, so they need no change.
 
 - `email-accounts.json` in the user data folder: a versioned file with the accounts. The password is
   encrypted with the operating system's secret storage and registered for redaction when it is read
