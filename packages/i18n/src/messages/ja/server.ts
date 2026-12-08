@@ -356,6 +356,10 @@ export const messages = {
   "server.settings.experimentalEmail": "メール",
   "server.settings.experimentalEmailDescription":
     "すべてのメンバーにメールページを表示し、メールボックスの新着メールを確認します。オフにしてもアカウントは残ります。",
+  "server.settings.experimentalEmailDefault": "既定のメールボックス",
+  "server.settings.experimentalEmailDefaultDescription":
+    "メールページはこのメールボックスで開きます。以前のリリースのアプリにはこのメールボックスだけが表示されます。",
+  "server.settings.experimentalMailboxEmpty": "先にメールボックスを接続してください。",
   "server.settings.agentDefaultsTitle": "エージェントのデフォルト",
   "server.settings.threadsCard": "スレッドとタイムゾーン",
   "server.settings.creditsCard": "クレジット",

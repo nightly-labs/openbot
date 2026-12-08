@@ -12,6 +12,9 @@ export const messages = {
   "email.side.moveUp": "Yukarı taşı",
   "email.side.moveDown": "Aşağı taşı",
   "email.side.moved": "{total} öğe içinde {position}. sıraya taşındı.",
+  "email.accounts.label": "Posta kutusu hesabı, {account}",
+  "email.accounts.add": "Hesap ekle",
+  "email.accounts.defaultTag": "Varsayılan",
   "email.list.resize": "İleti dizisi listesini yeniden boyutlandır",
   "email.list.label": "İleti dizileri",
   "email.list.empty": "E-posta yok",
@@ -29,6 +32,8 @@ export const messages = {
   "email.place.tag": "Etiket",
 
   "email.scope.label": "{place}, {scope}",
+  "email.scope.isDefault": "Varsayılan posta kutusu",
+  "email.scope.useDefault": "{address} adresini varsayılan posta kutusu yap",
   "email.scope.remove": "{address} adresini kaldır",
   "email.scope.removed": "{address} kaldırıldı",
   "email.scope.removedHint": "E-postalar posta sunucusunda kalır.",

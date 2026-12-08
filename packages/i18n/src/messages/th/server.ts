@@ -349,6 +349,10 @@ export const messages = {
   "server.settings.experimentalEmail": "อีเมล",
   "server.settings.experimentalEmailDescription":
     "แสดงหน้าอีเมลให้สมาชิกทุกคน และตรวจหาอีเมลใหม่ในกล่องจดหมาย เมื่อปิด บัญชีจะยังคงอยู่",
+  "server.settings.experimentalEmailDefault": "กล่องจดหมายเริ่มต้น",
+  "server.settings.experimentalEmailDefaultDescription":
+    "หน้าอีเมลจะเปิดที่กล่องจดหมายนี้ แอปจากรุ่นก่อนหน้าจะแสดงเฉพาะกล่องจดหมายนี้",
+  "server.settings.experimentalMailboxEmpty": "เชื่อมต่อกล่องจดหมายก่อน",
   "server.settings.agentDefaultsTitle": "ค่าเริ่มต้นของเอเจนต์",
   "server.settings.threadsCard": "เธรดและเขตเวลา",
   "server.settings.creditsCard": "เครดิต",
