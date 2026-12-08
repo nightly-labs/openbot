@@ -727,7 +727,8 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "초대 링크를 불러오지 못했습니다.",
   "mobile.settings.invite.unavailable": "이 계정 서버에서는 초대 링크를 사용할 수 없습니다.",
   "mobile.settings.voice.cues.title": "시작 및 종료 소리",
-  "mobile.settings.voice.cues.footer": "음성 대화가 시작되고 끝날 때 짧은 소리를 재생합니다.",
+  "mobile.settings.voice.cues.footer":
+    "음성 대화가 시작되고 끝날 때, 그리고 말할 차례가 될 때마다 짧은 소리를 재생합니다.",
   "mobile.settings.voice.profile.title": "내 목소리만",
   "mobile.settings.voice.profile.on": "켬",
   "mobile.settings.voice.profile.off": "끔",
