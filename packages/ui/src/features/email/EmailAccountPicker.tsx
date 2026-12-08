@@ -55,7 +55,7 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
               <DropdownMenu.RadioGroup value={value()} onChange={pick}>
                 <For each={view.accounts()}>
                   {(account) => (
-                    <DropdownMenu.RadioItem value={account.id}>
+                    <DropdownMenu.RadioItem value={account.id} closeOnSelect>
                       <span class="email-account-text">
                         <span class="email-account-line">
                           <span class="email-account-name">{emailAccountName(account)}</span>

@@ -73,7 +73,6 @@ export interface EmailSender {
 interface EmailViewStore {
   filter: EmailFilter;
   sender: string | null;
-  scope: string | null;
   composing: boolean;
   draft: EmailComposeDraft | null;
   searching: boolean;
@@ -128,7 +127,6 @@ export function createEmailView(
   const [state, setState] = createStore<EmailViewStore>({
     filter: "all",
     sender: null,
-    scope: model.data.accountScope,
     composing: false,
     draft: null,
     searching: false,
@@ -152,7 +150,7 @@ export function createEmailView(
   const tagById = (tagId: string): EmailTag | undefined => overview()?.tags.find((tag) => tag.id === tagId);
   const tagsOf = (item: { tagIds: readonly string[] }) => tags().filter((tag) => item.tagIds.includes(tag.id));
   const account = (accountId: string) => accountById(overview(), accountId);
-  const scope = () => shownMailboxId(overview(), state.scope);
+  const scope = () => shownMailboxId(overview(), data.accountScope);
   const scopeAccount = () => {
     const accountId = scope();
     return accountId === null ? undefined : accountById(overview(), accountId);
@@ -285,13 +283,11 @@ export function createEmailView(
       draft.searching = false;
       draft.composing = false;
       draft.sender = null;
-      if (place.kind === "folder") draft.scope = place.accountId;
     });
     model.setPlace(place);
   };
   const setScope = (accountId: string) => {
     setState((draft) => {
-      draft.scope = accountId;
       draft.sender = null;
     });
     model.setAccountScope(accountId);
