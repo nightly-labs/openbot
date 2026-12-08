@@ -24,9 +24,10 @@ import {
 import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
-import { app, type BrowserWindow, dialog, type OpenDialogOptions, type SaveDialogOptions } from "electron";
+import { type BrowserWindow, dialog, type OpenDialogOptions, type SaveDialogOptions } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { AgentImportService } from "../agent-import-service";
+import { downloadsSaveDialogPath } from "../downloads-folder";
 import { hermesRoot, profileRoot } from "../hermes-import-reader";
 import type { HermesImportService } from "../hermes-import-service";
 import { decodeAgentSummaries } from "../remote-agent-decoding";
@@ -146,7 +147,7 @@ export function agentImportIpcHandlers({
         const mainWindow = getMainWindow();
         const options: SaveDialogOptions = {
           title: translate("dialog.saveExportSkill"),
-          defaultPath: join(app.getPath("downloads"), "SKILL.md"),
+          defaultPath: await downloadsSaveDialogPath("SKILL.md"),
           filters: [{ name: "Markdown", extensions: ["md"] }],
         };
         const result = mainWindow
