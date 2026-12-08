@@ -3235,6 +3235,7 @@ const sharedInstructionsChanges: string[] = [];
 sharedInstructions.onChange((instructions) => sharedInstructionsChanges.push(instructions.rules));
 const remoteControlPolicyFile = join(root, "remote-control-policy.json");
 const remoteControlPolicy = createRemoteControlPolicyStore(remoteControlPolicyFile);
+let remoteControlAskAvailable = false;
 const GITHUB_COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const GITHUB_SKILL_FILES: Record<string, string> = {
   "skills/pdf/SKILL.md": "---\nname: pdf\ndescription: Read and fill PDF forms.\n---\n\n# PDF\n",
@@ -3724,10 +3725,10 @@ try {
       memoryReview,
       sharedInstructions,
       remoteControlPolicy: {
-        get: () => ({ ...remoteControlPolicy.get(), askAvailable: false }),
+        get: () => ({ ...remoteControlPolicy.get(), askAvailable: remoteControlAskAvailable }),
         set: (policy) =>
           remoteControlPolicy.set(policy).pipe(
-            Effect.map((saved) => ({ ...saved, askAvailable: false })),
+            Effect.map((saved) => ({ ...saved, askAvailable: remoteControlAskAvailable })),
             Effect.mapError(({ cause }) => new RemoteWorkflowError({ cause })),
           ),
       },
@@ -9959,6 +9960,27 @@ try {
         isDeepStrictEqual(reloaded.get(), { access: "admins", askOnHost: false }),
       [summary(saved), summary(askRefused)],
     );
+    remoteControlAskAvailable = true;
+    await runCauseEffect(remoteControlPolicy.set({ access: "admins", askOnHost: true }));
+    const turnOff = await call("POST", HOST_REMOTE_CONTROL_POLICY_ROUTES.update, {
+      token: owner.sessionToken,
+      json: { access: "admins", askOnHost: false },
+      capabilities,
+    });
+    const narrowed = await call("POST", HOST_REMOTE_CONTROL_POLICY_ROUTES.update, {
+      token: owner.sessionToken,
+      json: { access: "owner", askOnHost: true },
+      capabilities,
+    });
+    check(
+      "a host that asks keeps the question when the owner turns it off from another device, and still saves an access change",
+      errorIs(turnOff, 403, sourceText("error.remote.controlAskLocalOnly")) &&
+        narrowed.status === 200 &&
+        isDeepStrictEqual(narrowed.body, { access: "owner", askOnHost: true, askAvailable: true }) &&
+        isDeepStrictEqual(remoteControlPolicy.get(), { access: "owner", askOnHost: true }),
+      [summary(turnOff), summary(narrowed)],
+    );
+    remoteControlAskAvailable = false;
   }
 
   {

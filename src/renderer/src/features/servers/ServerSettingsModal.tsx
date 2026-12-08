@@ -895,6 +895,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                 <SettingsSection title={t("server.desktop.accessTitle")}>
                   <RemoteControlPolicySection
                     serverId={props.server.id}
+                    remote={!local()}
                     calls={props.remoteControlPolicyCalls}
                     activeSessions={0}
                     menuMount={modalElement()}

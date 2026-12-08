@@ -536,6 +536,13 @@ export function remoteControlAskRefused(current: RemoteControlPolicySettings, ne
   return next.askOnHost && !current.askOnHost && !current.askAvailable;
 }
 
+export function remoteControlAskLockedRemotely(
+  current: RemoteControlPolicySettings,
+  next: RemoteControlPolicy,
+): boolean {
+  return current.askOnHost && current.askAvailable && !next.askOnHost;
+}
+
 export function remoteControlAllowsRole(access: RemoteControlAccess, role: TeamRole): boolean {
   if (access === "members") return true;
   return access === "admins" ? canAdministerServer(role) : role === "owner";

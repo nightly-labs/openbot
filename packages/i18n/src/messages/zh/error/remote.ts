@@ -10,6 +10,7 @@ export const messages = {
   "error.remote.controlNotAllowed": "此电脑的所有者不允许你的角色控制它。",
   "error.remote.controlDeclined": "此电脑前的人没有允许远程控制。",
   "error.remote.controlAskUnavailable": "此服务器没有可用于询问的窗口，因此无法在远程控制前询问。",
+  "error.remote.controlAskLocalOnly": "只有此电脑前的人可以关闭此询问。",
   "error.remote.testRuntimeUpdate": "请更新 macOS 远程桌面运行时以运行该测试。",
   "error.remote.testOtherSessions": "开始测试前请先结束其他远程桌面会话。",
   "error.remote.testPermissions": "开始测试前请检查主机上的权限和图形会话。",

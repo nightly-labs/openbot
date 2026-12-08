@@ -11,6 +11,7 @@ export const messages = {
   "error.remote.controlDeclined": "Bu bilgisayarın başındaki kişi uzaktan kontrole izin vermedi.",
   "error.remote.controlAskUnavailable":
     "Bu sunucunun soru soracağı bir penceresi yok, bu yüzden uzaktan kontrolden önce soramaz.",
+  "error.remote.controlAskLocalOnly": "Bu soruyu yalnızca bu bilgisayarın başındaki kişi kapatabilir.",
   "error.remote.testRuntimeUpdate": "Bu testi çalıştırmak için macOS uzak masaüstü çalışma zamanını güncelleyin.",
   "error.remote.testOtherSessions": "Bir teste başlamadan önce diğer uzak masaüstü oturumlarını sonlandırın.",
   "error.remote.testPermissions": "Testi başlatmadan önce ana makinedeki izinleri ve GUI oturumunu kontrol edin.",

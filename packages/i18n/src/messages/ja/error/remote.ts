@@ -11,6 +11,7 @@ export const messages = {
   "error.remote.controlDeclined": "このコンピューターの前にいるユーザーがリモート操作を許可しませんでした。",
   "error.remote.controlAskUnavailable":
     "このサーバーには確認を表示するウィンドウがないため、リモート操作の前に確認できません。",
+  "error.remote.controlAskLocalOnly": "この確認をオフにできるのは、このコンピューターの前にいるユーザーだけです。",
   "error.remote.testRuntimeUpdate":
     "このテストを実行するには、macOS のリモートデスクトップのランタイムを更新してください。",
   "error.remote.testOtherSessions": "テストを開始する前に、ほかのリモートデスクトップのセッションを終了してください。",

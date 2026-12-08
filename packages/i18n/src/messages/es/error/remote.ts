@@ -11,6 +11,7 @@ export const messages = {
   "error.remote.controlDeclined": "La persona en este equipo no permitió el control remoto.",
   "error.remote.controlAskUnavailable":
     "Este servidor no tiene una ventana para preguntar, así que no puede preguntar antes del control remoto.",
+  "error.remote.controlAskLocalOnly": "Solo la persona en este equipo puede desactivar esta pregunta.",
   "error.remote.testRuntimeUpdate":
     "Actualiza el entorno de ejecución del escritorio remoto de macOS para ejecutar esta prueba.",
   "error.remote.testOtherSessions": "Finaliza las otras sesiones de escritorio remoto antes de iniciar una prueba.",

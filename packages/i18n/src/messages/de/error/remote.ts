@@ -11,6 +11,7 @@ export const messages = {
   "error.remote.controlDeclined": "Die Person an diesem Computer hat die Fernsteuerung nicht erlaubt.",
   "error.remote.controlAskUnavailable":
     "Dieser Server hat kein Fenster für die Frage und kann daher vor der Fernsteuerung nicht fragen.",
+  "error.remote.controlAskLocalOnly": "Nur die Person an diesem Computer kann diese Frage ausschalten.",
   "error.remote.testRuntimeUpdate": "Aktualisiere die macOS-Remote-Desktop-Laufzeit, um diesen Test auszuführen.",
   "error.remote.testOtherSessions": "Beende andere Remote-Desktop-Sitzungen, bevor du einen Test startest.",
   "error.remote.testPermissions":

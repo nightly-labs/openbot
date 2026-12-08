@@ -11,6 +11,7 @@ export const messages = {
   "error.remote.controlDeclined": "لم يسمح الشخص الموجود عند هذا الحاسوب بالتحكم عن بُعد.",
   "error.remote.controlAskUnavailable":
     "لا يحتوي هذا الخادم على نافذة للسؤال فيها، لذلك لا يمكنه السؤال قبل التحكم عن بُعد.",
+  "error.remote.controlAskLocalOnly": "لا يمكن إيقاف هذا السؤال إلا من قبل الشخص الموجود عند هذا الحاسوب.",
   "error.remote.testRuntimeUpdate": "حدّث بيئة تشغيل سطح المكتب البعيد على macOS لإجراء هذا الاختبار.",
   "error.remote.testOtherSessions": "أنهِ جلسات سطح المكتب البعيد الأخرى قبل بدء الاختبار.",
   "error.remote.testPermissions": "تحقق من الأذونات ومن جلسة الواجهة الرسومية على المضيف قبل بدء الاختبار.",

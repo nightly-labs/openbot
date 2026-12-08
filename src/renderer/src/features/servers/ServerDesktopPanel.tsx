@@ -44,6 +44,8 @@ export function ServerDesktopPanel(props: {
   remoteControlPolicyCalls?: RemoteControlPolicyCalls | undefined;
 }) {
   const { t, sourceText } = useText();
+  const remoteServer = () => props.server.kind !== "local";
+  const activeSessions = () => (remoteServer() ? 0 : (props.hostStatus?.remoteDesktopActiveSessions ?? 0));
 
   function remoteDesktopConnection() {
     const status = () => {
@@ -140,8 +142,9 @@ export function ServerDesktopPanel(props: {
       <Show when={props.remoteControlPolicy}>
         <RemoteControlPolicySection
           serverId={props.server.id}
+          remote={remoteServer()}
           calls={props.remoteControlPolicyCalls}
-          activeSessions={props.server.kind === "local" ? (props.hostStatus?.remoteDesktopActiveSessions ?? 0) : 0}
+          activeSessions={activeSessions()}
           menuMount={props.menuMount}
         />
       </Show>
