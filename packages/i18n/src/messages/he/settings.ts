@@ -108,6 +108,13 @@ export const messages = {
   "settings.quitGuard.working": "כשסוכנים עובדים",
   "settings.quitGuard.always": "תמיד",
   "settings.quitGuard.never": "אף פעם",
+  "settings.useGpu.title": "שימוש בכרטיס הגרפי",
+  "settings.useGpu.description":
+    "כדאי לכבות אם ב-Dynamic Island או במעגן הסוכנים מופיעים כתמים שחורים. בלי זה האנימציות פחות חלקות.",
+  "settings.useGpu.restartTitle": "נדרשת הפעלה מחדש",
+  "settings.useGpu.restartDescription":
+    "OpenBot ישתמש בבחירה הזו אחרי הפעלה מחדש. ההפעלה מחדש תתבצע כשהסוכנים לא עובדים.",
+  "settings.useGpu.restart": "הפעלה מחדש של OpenBot",
   "settings.externalLinks.title": "פתיחת קישורים חיצוניים ב",
   "settings.externalLinks.description":
     "קישורים בצ'אטים, בעמודי התחברות ובעמודי חיוב נפתחים כאן. עם OpenBot, רק קישורים בצ'אטים של החלון הראשי עם סוכנים במחשב הזה נפתחים ב-OpenBot. קישורים אחרים נפתחים בדפדפן ברירת המחדל.",
@@ -757,8 +764,8 @@ export const messages = {
   "settings.voice.language.description": "השפה שבה מדברים. אוטומטי מזהה אותה מההקלטה.",
   "settings.voice.language.modelLanguages":
     "השפה שבה מדברים. המודל הזה מכיר רק את השפות האלה ואינו מזהה את השפה בעצמו.",
-  "settings.voice.language.modelDetects":
-    "Parakeet מזהה בעצמו את השפה המדוברת. כדי להגדיר שפה, יש להשתמש ב-Whisper, ב-Cohere או ב-ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet מזהה בעצמו את השפה המדוברת. אם הוא כותב בשפה הלא נכונה, יש לבחור כאן את השפה שלך. ההכתבה תשתמש אז ב-Whisper large-v3 turbo ({size}), והטקסט יופיע רק אחרי שעוצרים.",
   "settings.voice.language.englishOnly":
     "Bark מזהה אנגלית בלבד. כדי להגדיר שפה, יש להשתמש ב-Whisper, ב-Cohere או ב-ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":

@@ -65,6 +65,7 @@ export const messages = {
   "error.team.channelContextUnsupported": "To połączenie nie obsługuje nowej rozmowy ani kompaktowania w kanale.",
   "error.team.channelPictureUnsupported": "To połączenie nie obsługuje obrazów kanałów.",
   "error.team.channelDeleteUnsupported": "To połączenie nie obsługuje usuwania kanałów.",
+  "error.team.routineCheckScriptsUnsupported": "To połączenie nie obsługuje skryptów sprawdzających rutyn.",
   "error.team.historyDeleteUnsupported": "To połączenie nie obsługuje usuwania historii.",
   "error.team.channelTaskCancelUnsupported": "To połączenie nie obsługuje anulowania zadań kanałów.",
   "error.team.membersCannotDeleteChannels": "Członkowie nie mogą usuwać kanałów.",
@@ -93,6 +94,7 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "To połączenie nie może zatrzymać uruchomienia rutyny.",
   "error.team.sidebarFoldersUnsupported": "To połączenie nie obsługuje folderów w folderach.",
   "error.team.libraryFoldersUnsupported": "To połączenie nie obsługuje folderów Biblioteki.",
+  "error.team.dashboardUnsupported": "To połączenie nie obsługuje Pulpitu.",
   "error.team.workflowFoldersUnsupported": "To połączenie nie obsługuje folderów przepływów pracy.",
   "error.team.agentNotificationLevelsUnsupported":
     "Ten serwer nie może zapisać Twojego poziomu powiadomień dla każdego agenta. Zaktualizuj OpenBot na komputerze, na którym działa.",
@@ -145,6 +147,8 @@ export const messages = {
   "error.team.promptCacheTtlUnsupported": "To połączenie nie obsługuje czasu pamięci podręcznej promptów.",
   "error.team.claudeUserSetupUnsupported": "To połączenie nie obsługuje przełącznika konfiguracji Claude Code.",
   "error.team.claudeCompactWindowUnsupported": "To połączenie nie obsługuje rozmiaru kompaktowania Claude.",
+  "error.team.contextCompactionSizesUnsupported":
+    "To połączenie nie obsługuje rozmiaru kompaktowania dla tego dostawcy.",
   "error.team.cacheExpiryCompactionUnsupported":
     "To połączenie nie obsługuje kompaktowania przed wygaśnięciem pamięci podręcznej.",
   "error.team.mediaApprovalCreditsUnsupported": "To połączenie nie obsługuje progu zatwierdzania kredytów.",
@@ -205,6 +209,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "To połączenie nie obsługuje otwartych oczekiwań.",
   "error.team.pendingApprovalUnsupported": "To połączenie nie pozwala odczytać całej prośby o zgodę.",
   "error.team.pendingPromptsUnsupported": "To połączenie nie obsługuje odczytu otwartych pytań.",
+  "error.team.attentionQueueUnsupported": "To połączenie nie obsługuje odczytu listy spraw, które czekają na ciebie.",
   "error.team.phoneFeedbackUnsupported": "To połączenie nie pozwala wysłać zgłoszenia z aplikacji na telefon.",
   "error.team.messagePinsUnsupported": "To połączenie nie obsługuje przypiętych wiadomości.",
   "error.team.queuedMessageThreadUnsupported":
@@ -218,4 +223,6 @@ export const messages = {
   "error.team.remoteChatContentUnsupported":
     "To połączenie nie obsługuje ustawienia treści zdalnych. Zaktualizuj OpenBot na serwerze.",
   "error.team.remoteChatContentRequired": "Ustawienie treści zdalnych musi być włączone lub wyłączone.",
+  "error.team.turnRetryUnsupported": "Ten serwer nie może ponowić tury. Zaktualizuj OpenBot na serwerze.",
+  "error.team.retryModelInvalid": "Model do ponowienia jest nieprawidłowy.",
 } as const satisfies PartialTranslation<typeof source>;

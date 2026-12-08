@@ -111,6 +111,13 @@ export const messages = {
   "settings.quitGuard.working": "Gdy agenci pracują",
   "settings.quitGuard.always": "Zawsze",
   "settings.quitGuard.never": "Nigdy",
+  "settings.useGpu.title": "Używaj karty graficznej",
+  "settings.useGpu.description":
+    "Wyłącz, jeśli Dynamic Island lub dok agentów pokazuje czarne plamy. Bez niej animacje są mniej płynne.",
+  "settings.useGpu.restartTitle": "Wymagane ponowne uruchomienie",
+  "settings.useGpu.restartDescription":
+    "OpenBot użyje tego wyboru po ponownym uruchomieniu. Uruchomi się ponownie, gdy agenci będą bezczynni.",
+  "settings.useGpu.restart": "Uruchom ponownie OpenBot",
   "settings.externalLinks.title": "Otwieraj linki zewnętrzne w",
   "settings.externalLinks.description":
     "Tu otwierają się linki z czatów, stron logowania i płatności. Gdy wybierzesz OpenBot, w OpenBot otwierają się tylko linki z czatów w głównym oknie z agentami na tym komputerze. Inne linki otwierają się w domyślnej przeglądarce.",
@@ -802,8 +809,8 @@ export const messages = {
   "settings.voice.language.description": "Język, w którym mówisz. Automatycznie rozpoznaje go z nagrania.",
   "settings.voice.language.modelLanguages":
     "Język, którym mówisz. Ten model zna tylko te języki i nie rozpoznaje języka sam.",
-  "settings.voice.language.modelDetects":
-    "Parakeet sam rozpoznaje język mowy. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet sam rozpoznaje język mowy. Jeśli pisze w złym języku, wybierz tutaj swój język. Dyktowanie użyje wtedy Whisper large-v3 turbo ({size}), a tekst pojawi się dopiero po zatrzymaniu.",
   "settings.voice.language.englishOnly":
     "Bark rozpoznaje tylko angielski. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":

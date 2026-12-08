@@ -7,6 +7,8 @@ export const messages = {
   "error.backend.creditsHoldAdminOnly":
     "Alleen een eigenaar of beheerder van deze server kan agents credits laten gebruiken.",
   "error.backend.creditsHoldShort": "Er zijn nog niet genoeg credits.",
+  "error.backend.creditsHoldAgentsOff":
+    "Agents op deze server kunnen geen credits gebruiken. Vraag een eigenaar of beheerder van de server om dit aan te zetten.",
   "error.backend.webhookRouteLimit": "Een host kan maximaal {limit} webhookroutines hebben.",
   "error.backend.webhookSettingsInvalid": "Controleer de webhookinstellingen en probeer het opnieuw.",
   "error.backend.webhookSenderSecretInvalid":
@@ -173,6 +175,8 @@ export const messages = {
   "error.backend.memoryOperationFailed": "De geheugenbewerking is mislukt. Probeer het opnieuw.",
   "error.backend.memoryGone": "Deze herinnering bestaat niet meer.",
   "error.backend.routineGone": "Deze routine bestaat niet meer.",
+  "error.backend.routineCheckScriptInvalid":
+    "Het controlescript moet de naam zijn van een bestand in de scriptmap van de agent.",
   "error.backend.routineRunGone": "Deze routine-uitvoering bestaat niet meer.",
   "error.backend.routineRunFailedNoReason":
     "De run is gestopt met een fout, maar zonder reden. Open de run om te zien wat de agent deed.",
@@ -201,7 +205,8 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Bewaar maximaal {limit} conceptbijlagen.",
   "error.backend.recipientRequired": "Minstens één ontvanger is verplicht.",
   "error.backend.recipientLimit": "Een bericht kan maximaal {limit} ontvangers hebben.",
-  "error.backend.attachmentDraftGone": "Conceptbijlage bestaat niet meer: {id}",
+  "error.backend.attachmentDraftGone":
+    "Een bijgevoegd bestand is niet meer beschikbaar. Verwijder het en voeg het opnieuw toe.",
   "error.backend.attachmentInQueueEdit": "Een bijlage hoort bij een wijziging in de wachtrij.",
   "error.backend.messageEmpty": "Het bericht mag niet leeg zijn.",
   "error.backend.attachLimit": "Voeg maximaal {limit} bestanden toe.",
@@ -318,6 +323,8 @@ export const messages = {
     "De inlogserver heeft OpenBot niet geaccepteerd bij het voltooien van de aanmelding. Meld je opnieuw aan: OpenBot registreert zich dan opnieuw bij de server.",
   "error.backend.mcpSignInAppRefused":
     "De inlogserver heeft de inlog-app van deze server niet geaccepteerd. Controleer de client-ID en het clientgeheim van de inlog-app en log daarna opnieuw in.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "De inlogserver heeft een clientgeheim nodig. Voer het clientgeheim in bij de inlog-app van deze server en log daarna opnieuw in.",
   "error.backend.mcpCommandNotFound": "Opdracht niet gevonden: {command}",
   "error.backend.mcpProviderLimit":
     "Deze agent kan maar een beperkt aantal MCP-servers gebruiken. Zet een MCP-server uit die de agent niet nodig heeft om deze server te gebruiken.",
@@ -355,6 +362,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "De server is niet gestart: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot kon de MCP-server {name} niet starten, omdat het programma ervan niet is geïnstalleerd op de computer waarop OpenBot draait. Installeer de app die {name} levert op die computer, of zet {name} uit in Marktplaats, Apps.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} kan de MCP-server {name} niet gebruiken, omdat de tool {tool} een invoerformaat heeft dat {provider} niet ondersteunt. {provider}-agenten werken zonder {name}. Agenten met andere providers kunnen hem nog gebruiken.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} stopte met wachten voordat de server was gestart, dus de agents ervan krijgen de tools van deze server niet.",
   "error.backend.mcpServerStoppedDuringCall": "De MCP-server stopte voordat hij op deze aanroep antwoordde.",
@@ -416,6 +425,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "De map bestaat niet of is al verwijderd.",
   "error.backend.libraryFolderOtherAgent": "Een bestand kan alleen naar een map van zijn agent.",
   "error.backend.libraryFolderMoveInvalid": "Deze map kan daar niet naartoe worden verplaatst.",
+  "error.backend.dashboardCardLimit": "Het Dashboard kan maar {limit} kaarten bevatten.",
+  "error.backend.dashboardCardGone": "De kaart bestaat niet of is al verwijderd.",
+  "error.backend.dashboardCardSize": "De kaart kan deze grootte niet hebben.",
+  "error.backend.dashboardChart": "De grafiek op de kaart is ongeldig.",
+  "error.backend.dashboardContent": "De titel of inhoud van de kaart is leeg of te lang.",
+  "error.backend.dashboardRefresh":
+    "De automatische update heeft een opdracht en een interval van 10 seconden tot 1 dag nodig.",
   "error.backend.workflowFolderLimit": "Een server kan maximaal {limit} workflowmappen hebben.",
   "error.backend.workflowFolderPlacementLimit": "Er staan te veel workflows in mappen.",
   "error.backend.sectionNameDuplicate": "Namen van secties moeten uniek zijn.",
@@ -523,6 +539,7 @@ export const messages = {
     "De server antwoordde met {status}. Controleer de API-sleutel of andere inloggegevens.",
   "error.backend.mcpServerHttpUrl":
     "De server antwoordde met {status}. Controleer de URL. De link kan onjuist, verlopen of verwijderd zijn.",
+  "error.backend.mcpServerTemporaryFailure": "{host} heeft nu een probleem. Probeer het over een paar minuten opnieuw.",
   "error.backend.mcpServerBearerKey":
     "Deze server gebruikt een API-sleutel, geen aanmelding. Zet bij Headers de sleutel op Authorization en de waarde op Bearer, een spatie en je API-sleutel.",
   "error.backend.mcpSignInAppUrl": "De inlogapp heeft een geldige server-URL nodig.",

@@ -30,6 +30,7 @@
   --window-solid-tabs-bar: var(--openbot-tabs-bar-bg);
   --window-solid-tabs-pill: var(--openbot-tabs-pill-bg);
   --ui-popover-frost: 100%;
+  --ui-popover-frost-filter: none;
 }
 
 :root[data-openbot-window-glass] .app-window {

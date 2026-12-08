@@ -319,8 +319,8 @@ import type {
   DeleteChannelMessageInput,
   SetChannelImageInput,
 } from "./ipc-chat-channels";
-import type { ClaudeCompactWindowSetting } from "./ipc-claude-compact-window";
 import type { ClaudeUserSetupSetting } from "./ipc-claude-user-setup";
+import type { ContextCompactionSizes, ContextCompactionSizeUpdate } from "./ipc-context-compaction-sizes";
 import type {
   CancelMessageLinkInput,
   ConversationFileSearchPage,
@@ -374,6 +374,7 @@ import type {
   SaveCustomProviderInput,
   UpdateCustomProviderInput,
 } from "./ipc-custom-providers";
+import type { DashboardAction, DashboardSnapshot, DashboardWindowTarget } from "./ipc-dashboard";
 import type {
   BrowserTakeoverPage,
   DynamicIslandAction,
@@ -409,6 +410,8 @@ import type {
   EmailSendInput,
   EmailSendResult,
   EmailSettings,
+  EmailSignatureCardInput,
+  EmailSignatureCardList,
   EmailSignatureDefault,
   EmailSignatureInput,
   EmailSignatureResult,
@@ -519,6 +522,8 @@ import type {
   AddWhatsAppOrchestratorInput,
   AnswerWhatsAppRequestInput,
   ConnectTelegramChatInput,
+  ConnectWhatsAppAgentInput,
+  ConnectWhatsAppAgentResult,
   DiscordAccess,
   DiscordRoleList,
   HostAddMessagingOrchestratorInput,
@@ -535,6 +540,7 @@ import type {
   SetMessagingEnabledInput,
   SetSlackEnabledInput,
   SetTelegramEnabledInput,
+  SetWhatsAppGroupEveryMessageInput,
   SetWhatsAppOwnNumberInput,
   SetWhatsAppSenderReadOnlyInput,
   SetWhatsAppStatusReactionsInput,
@@ -544,6 +550,8 @@ import type {
   StartWhatsAppLinkInput,
   TelegramChatInput,
   TelegramOverview,
+  WhatsAppAgentOverview,
+  WhatsAppAgentWorkspaceInput,
   WhatsAppGroupList,
   WhatsAppLinkState,
   WhatsAppOverview,
@@ -714,6 +722,7 @@ import type {
   TerminalSnapshot,
   TerminalWriteInput,
 } from "./ipc-terminal";
+import type { RetryTurnInput } from "./ipc-turn-retry";
 import type { VaultImportResult, VaultSaveInput, VaultSecretRequest, VaultState, VaultTwoStepCodes } from "./ipc-vault";
 import type {
   HostVoiceModel,
@@ -793,6 +802,7 @@ import type { PluginCatalog } from "./plugin-catalog";
 import type { ReferralPageRequest, ReferralState } from "./referral";
 import type { AgentActiveQueues } from "./team-protocol/agent-active-queues-v1";
 import type { ChannelCompactAvailability } from "./team-protocol/channel-compact-availability-v1";
+import type { ProviderAccountsReload } from "./team-protocol/provider-accounts-events-v1";
 import type { WorkflowSpotInput } from "./team-protocol/workflow-presence-v1";
 
 declare const payloadType: unique symbol;
@@ -929,6 +939,7 @@ export const IPC_ENDPOINTS = {
     getChatWindows: request<undefined, ChatWindowTarget[]>()("app:get-chat-windows"),
     chatWindows: event<ChatWindowTarget[]>()("app:chat-windows"),
     openEmailWindow: request<EmailWindowTarget, void>()("app:open-email-window"),
+    openDashboardWindow: request<DashboardWindowTarget, void>()("app:open-dashboard-window"),
     quitShortcutHint: event<ClientAgentSummary[] | null>()("app:quit-shortcut-hint"),
   },
   maintenance: {
@@ -1062,7 +1073,7 @@ export const IPC_ENDPOINTS = {
     getPermissionApp: request<undefined, ComputerUsePermissionApp | null>()("computer-use:get-permission-app"),
     startPermissionAppDrag: request<undefined, void>()("computer-use:start-permission-app-drag"),
     revealPermissionApp: request<undefined, void>()("computer-use:reveal-permission-app"),
-    highlightPlacement: event<ComputerUseHighlightPlacement>()("computer-use:highlight-placement"),
+    highlightPlacement: event<readonly ComputerUseHighlightPlacement[]>()("computer-use:highlight-placement"),
   },
   macAutomation: {
     request: request<readonly MacAutomationTarget[], MacAutomationResult[]>()("mac-automation:request"),
@@ -1142,7 +1153,7 @@ export const IPC_ENDPOINTS = {
       "provider-admin:host-sign-in-status",
     ),
     cancelHostSignIn: scopedRequest<AgentProviderId, AgentStatus, "required">()("provider-admin:cancel-host-sign-in"),
-    accounts: scopedQuery<HostProviderAccounts, "required">()("provider-admin:accounts"),
+    accounts: scopedRequest<ProviderAccountsReload, HostProviderAccounts, "required">()("provider-admin:accounts"),
     accountUsage: scopedQuery<AccountUsage, "required">()("provider-admin:account-usage"),
     startAccountSignIn: scopedRequest<ConnectProviderAccountInput, void, "required">()(
       "provider-admin:start-account-sign-in",
@@ -1273,6 +1284,14 @@ export const IPC_ENDPOINTS = {
     setWhatsAppSenderReadOnly: request<SetWhatsAppSenderReadOnlyInput, void>()(
       "messaging:set-whatsapp-sender-read-only",
     ),
+    setWhatsAppGroupEveryMessage: request<SetWhatsAppGroupEveryMessageInput, void>()(
+      "messaging:set-whatsapp-group-every-message",
+    ),
+    getWhatsAppAgentOverview: request<undefined, WhatsAppAgentOverview>()("messaging:get-whatsapp-agent-overview"),
+    connectWhatsAppAgent: request<ConnectWhatsAppAgentInput, ConnectWhatsAppAgentResult>()(
+      "messaging:connect-whatsapp-agent",
+    ),
+    disconnectWhatsAppAgent: request<WhatsAppAgentWorkspaceInput, void>()("messaging:disconnect-whatsapp-agent"),
     hostOverview: scopedRequest<HostMessagingPlatformInput, MessagingOverview, "required">()("messaging:host-overview"),
     hostConnect: scopedRequest<HostMessagingConnectInput, void, "required">()("messaging:host-connect"),
     hostDisconnect: scopedRequest<HostMessagingWorkspaceInput, void, "required">()("messaging:host-disconnect"),
@@ -1329,6 +1348,18 @@ export const IPC_ENDPOINTS = {
     ),
     hostSetWhatsAppSenderReadOnly: scopedRequest<SetWhatsAppSenderReadOnlyInput, void, "required">()(
       "messaging:host-set-whatsapp-sender-read-only",
+    ),
+    hostSetWhatsAppGroupEveryMessage: scopedRequest<SetWhatsAppGroupEveryMessageInput, void, "required">()(
+      "messaging:host-set-whatsapp-group-every-message",
+    ),
+    hostGetWhatsAppAgentOverview: scopedQuery<WhatsAppAgentOverview, "required">()(
+      "messaging:host-get-whatsapp-agent-overview",
+    ),
+    hostConnectWhatsAppAgent: scopedRequest<ConnectWhatsAppAgentInput, ConnectWhatsAppAgentResult, "required">()(
+      "messaging:host-connect-whatsapp-agent",
+    ),
+    hostDisconnectWhatsAppAgent: scopedRequest<WhatsAppAgentWorkspaceInput, void, "required">()(
+      "messaging:host-disconnect-whatsapp-agent",
     ),
   },
   hostAdmin: {
@@ -1399,11 +1430,11 @@ export const IPC_ENDPOINTS = {
     setClaudeUserSetup: scopedRequest<boolean, ClaudeUserSetupSetting, "required">()(
       "host-admin:set-claude-user-setup",
     ),
-    getClaudeCompactWindow: scopedQuery<ClaudeCompactWindowSetting, "required">()(
-      "host-admin:get-claude-compact-window",
+    getContextCompactionSizes: scopedQuery<ContextCompactionSizes, "required">()(
+      "host-admin:get-context-compaction-sizes",
     ),
-    setClaudeCompactWindow: scopedRequest<number | null, ClaudeCompactWindowSetting, "required">()(
-      "host-admin:set-claude-compact-window",
+    setContextCompactionSize: scopedRequest<ContextCompactionSizeUpdate, ContextCompactionSizes, "required">()(
+      "host-admin:set-context-compaction-size",
     ),
     getProviderEnvironment: scopedRequest<ProviderEnvironmentProvider, ProviderEnvironment, "required">()(
       "host-admin:get-provider-environment",
@@ -1783,6 +1814,7 @@ export const IPC_ENDPOINTS = {
     updateQueuedMessage: scopedRequest<UpdateQueuedMessageInput, void>()("agent:update-queued-message"),
     reorderQueue: scopedRequest<ReorderQueueInput, void>()("agent:reorder-queue"),
     interrupt: scopedRequest<InterruptTurnInput, void>()("agent:interrupt"),
+    retryTurn: scopedRequest<RetryTurnInput, void>()("agent:retry-turn"),
     clearContext: scopedRequest<string, void>()("agent:clear-context"),
     deleteHistory: scopedRequest<string, void>()("agent:delete-history"),
     compactContext: scopedRequest<string, void>()("agent:compact-context"),
@@ -1928,6 +1960,8 @@ export const IPC_ENDPOINTS = {
     saveSignature: scopedRequest<EmailSignatureInput, EmailSignatureResult>()("email:save-signature"),
     removeSignature: scopedRequest<EmailTemplateRef, EmailSaveResult>()("email:remove-signature"),
     setDefaultSignature: scopedRequest<EmailSignatureDefault, EmailSaveResult>()("email:set-default-signature"),
+    signatureCards: scopedQuery<EmailSignatureCardList>()("email:signature-cards"),
+    saveSignatureCard: scopedRequest<EmailSignatureCardInput, EmailSignatureResult>()("email:save-signature-card"),
     addPicture: scopedRequest<EmailPictureUpload, EmailPictureResult>()("email:add-picture"),
     picture: scopedRequest<EmailTemplateRef, EmailPictureData>()("email:picture"),
     suggest: scopedRequest<EmailSuggestInput, EmailSuggestResult>()("email:suggest"),
@@ -2188,6 +2222,8 @@ export const IPC_ENDPOINTS = {
     changeLibraryFolders: scopedRequest<LibraryFolderAction, LibraryFoldersSnapshot, "required">()(
       "storage:change-library-folders",
     ),
+    getDashboard: scopedQuery<DashboardSnapshot | null, "required">()("storage:get-dashboard"),
+    changeDashboard: scopedRequest<DashboardAction, DashboardSnapshot, "required">()("storage:change-dashboard"),
     getRemovableRuntimes: request<undefined, RemovableRuntimes>()("storage:get-removable-runtimes"),
     removeRemovableRuntimes: request<undefined, RemovableRuntimes>()("storage:remove-removable-runtimes"),
   },
@@ -2256,6 +2292,7 @@ export const IPC_ENDPOINTS = {
     listRoutineRuns: scopedRequest<ListEventRoutineRunsInput, EventRoutineRun[], "required">()(
       "events:list-routine-runs",
     ),
+    connectAgain: request<undefined, void>()("events:connect-again"),
   },
 
   remoteDesktop: {

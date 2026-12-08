@@ -116,7 +116,7 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "عندما يبلغ {model} حد الاستخدام قبل أن يبدأ {name} بالكتابة، يسألك {name} عن النموذج الذي يستخدمه.",
   "agentSettings.backupModels.introAutomatic":
-    "عندما يبلغ {model} حد الاستخدام، ينتقل {name} إلى أول نموذج متاح في الترتيب. وينتقل {name} أيضًا عندما يفشل {model} بخطأ من المزوّد قبل أن يبدأ {name} بالكتابة.",
+    "عندما يبلغ {model} حد الاستخدام أو حد الإنفاق، ينتقل {name} إلى أول نموذج متاح في الترتيب. وينتقل {name} أيضًا عندما يفشل {model} بخطأ من المزوّد قبل أن يبدأ {name} بالكتابة.",
   "agentSettings.backupModels.ask": "السؤال قبل التبديل",
   "agentSettings.backupModels.order": "الترتيب",
   "agentSettings.backupModels.listLabel": "النماذج الاحتياطية بالترتيب",
@@ -128,6 +128,7 @@ export const messages = {
   "agentSettings.backupModels.remove": "إزالة {model}",
   "agentSettings.backupModels.limited": "بلغ حد الاستخدام · تم التخطي",
   "agentSettings.backupModels.unavailable": "غير متاح الآن · تم التخطي",
+  "agentSettings.backupModels.workspaceOnly": "لا يعمل مع مساحة العمل فقط · تم التخطي",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
   "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":

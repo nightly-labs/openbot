@@ -86,7 +86,7 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "Quand {model} atteint sa limite d’utilisation avant que {name} commence à écrire, {name} vous demande quel modèle utiliser.",
   "agentSettings.backupModels.introAutomatic":
-    "Quand {model} atteint sa limite d’utilisation, {name} passe au premier modèle disponible dans l’ordre. {name} change aussi de modèle quand {model} échoue sur une erreur du fournisseur avant que {name} commence à écrire.",
+    "Quand {model} atteint sa limite d’utilisation ou de dépenses, {name} passe au premier modèle disponible dans l’ordre. {name} change aussi de modèle quand {model} échoue sur une erreur du fournisseur avant que {name} commence à écrire.",
   "agentSettings.backupModels.ask": "Demander avant de changer",
   "agentSettings.backupModels.order": "Ordre",
   "agentSettings.backupModels.listLabel": "Modèles de secours, dans l’ordre",
@@ -98,6 +98,7 @@ export const messages = {
   "agentSettings.backupModels.remove": "Retirer {model}",
   "agentSettings.backupModels.limited": "Limite d’utilisation atteinte · ignoré",
   "agentSettings.backupModels.unavailable": "Indisponible pour le moment · ignoré",
+  "agentSettings.backupModels.workspaceOnly": "Incompatible avec Espace de travail seul · ignoré",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
   "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":

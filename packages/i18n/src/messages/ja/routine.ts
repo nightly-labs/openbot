@@ -278,6 +278,10 @@ export const messages = {
   "routine.webhook.urlPendingOffline": "ホストがリレーに接続すると表示されます。",
   "routine.webhook.relayOffline":
     "ホストはオフラインです。接続するまで、このエンドポイントへのリクエストは失敗します。",
+  "routine.webhook.hostRemoved":
+    "この OpenBot はアカウントから削除されたため、このエンドポイントは使えなくなりました。もう一度接続して新しいエンドポイントを取得し、送信元に設定してください。",
+  "routine.webhook.connectAgain": "再接続",
+  "routine.webhook.connectAgainFailed": "この OpenBot を再接続できませんでした。もう一度お試しください。",
   "routine.webhook.events": "イベント",
   "routine.webhook.filterEvents": "イベントを絞り込む",
   "routine.webhook.eventsAll": "すべてのイベント",
@@ -331,6 +335,11 @@ export const messages = {
   "routine.settings.runInThread": "別のスレッドで実行",
   "routine.settings.runInSaveFailed":
     "ルーティンは保存されましたが、別スレッドの設定は保存されていません。もう一度お試しください。",
+  "routine.settings.checkScript.label": "チェックスクリプト",
+  "routine.settings.checkScript.help":
+    "予定された各実行の前に、OpenBot はエージェントの scripts フォルダーからこのスクリプトを実行します。新しいものが見つからない場合、実行はモデルを使わずに終了します。",
+  "routine.settings.checkScript.remove": "スクリプトを削除",
+  "routine.settings.checkScript.removeFailed": "チェックスクリプトを削除できませんでした。もう一度お試しください。",
   "routine.settings.resultDestination": "回答の送信先",
   "routine.settings.resultDestination.none": "このチャットのみ",
   "routine.settings.resultDestination.place": "{connection} · {place}",

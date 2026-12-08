@@ -530,6 +530,17 @@ started with until it ends, and a task with an active assignment starts no secon
 still waits for channel work on all of the host (`hasActiveWork`). These controls do not restrict
 provider process privileges.
 
+`ChannelService.taskWaits` gives the reason why each queued task waits, and the channel shows it
+above the composer (#6067, #19371). `agent-busy` names the other channel where the owner works.
+`channel-full` names the agents that hold the 2 places (`workingAgentIds`). `resource` names the
+browser, or the last part of the folder path (`folderName`, never the full path), and the agent that
+uses it first (`holderAgentId`): the agent of a running assignment in any channel, or of an older
+queued task that the scheduler lets go first. A peer with `channel-task-waits-v2` (protocol 10) gets
+these fields. A peer with only `channel-task-waits-v1` gets no `resource` wait and a `channel-full`
+wait without names, as before. The host leaves out the names of agents that the viewer cannot see.
+When the active assignments of a channel change, the other channels with a queued task that reserves
+a resource are read again, so the note stays current.
+
 A channel turn can use `ask_ui`, the plan card (`acknowledge_request`) and `html_render`. The
 question, the card and the visual reply are copied into the channel, so each member who reads the
 channel sees them and can answer. Screen capture in a channel turn always asks, also with Full
@@ -1018,7 +1029,29 @@ the token and does the platform work for the hosts:
   replies to that message, so a reply to an OpenBot post names the conversation through the replied
   post's own reference. A direct message has no guild, so Signal answers it once with a fixed line.
 
-**WhatsApp.** A WhatsApp number links as a device of the host, so the host holds its own session and
+**WhatsApp agent.** The default WhatsApp connection (platform `whatsapp-agent`) uses the WhatsApp
+Agent Platform API with the API key of one WhatsApp agent
+(`src/backend/messaging/whatsapp-agent/`). The key is the stored credential `whatsappAgentToken`. A new
+row gets the workspace id `wa-` and the start of the key's SHA-256, saved in the credentials. A key that
+is already saved connects to its row again, and a new key for a row (`replaceWorkspaceId`) keeps the row,
+its agent and its conversations. A host keeps up to 5 rows (`WHATSAPP_AGENT_LIMIT`), as WhatsApp allows
+5 agents.
+
+- **Agent.** The user selects the OpenBot agent that answers when connecting. It is the connection's
+  `orchestratorAgentId`. Disconnect deletes the key and never deletes the agent.
+- **Transport.** `WhatsAppAgentTransport` long-polls `GET /updates` (first poll with timeout 0, then
+  25 s). The connect step reads the newest offset first, so OpenBot does not answer the backlog. The
+  next offset and the owner's WhatsApp id are saved in the credentials after each page, so a restart
+  goes on from there. 401 stops the connection as `invalid_token`; 409 (a newer poll replaced this
+  one) and 429 wait 60 s; other errors retry with a back-off up to 60 s.
+- **Adapter.** Only the agent's creator can write, so every message is from the owner (`fromOwner`).
+  The API has no edit, no delete and no history: OpenBot posts no status message, marks a message
+  read with a typing indicator in place of 👀, and keeps the last 200 messages in memory for
+  `messaging_history`. Approvals use the "Reply 1 or 2" text of personal WhatsApp.
+- **Files.** Uploads go through `POST /media`, downloads through `GET /media/<id>` and the returned
+  URL, with the key, only from WhatsApp or Meta hosts, without redirects, and up to the size limit.
+
+**WhatsApp (legacy).** A WhatsApp number links as a device of the host, so the host holds its own session and
 no OpenBot service takes part: no Signal route, no account service row, no route ticket. A connection
 is one linked number (`workspace_id` is the number in digits).
 
@@ -1049,11 +1082,15 @@ is one linked number (`workspace_id` is the number in digits).
   that long. After the third stalled handler in an hour, the session drops the socket and shows
   `error` until Reconnect or a wake of the computer. When WhatsApp does not confirm a post within 10
   seconds after the send, and no other post waits for its ack, the session reconnects too; this does
-  not count as a stall. Routine results set `WhatsAppPostNeedsConfirmation`: a part of a routine
-  result that WhatsApp does not confirm in those 10 seconds fails with `WhatsAppPostUnconfirmed` after
-  OpenBot sends the other parts, so the routine run history shows it as uncertain with Send again,
-  not as sent. OpenBot does not send it again by itself, so a result that arrives late is not doubled.
-  Other posts still count as sent after a slow ack. Posts wait up to 5 minutes
+  not count as a stall. Routine results and the agent's `messaging_post` tool set
+  `WhatsAppPostNeedsConfirmation`: a part of such a post that WhatsApp does not confirm in those 10
+  seconds fails with `WhatsAppPostUnconfirmed` (`not_confirmed`) after OpenBot sends the other parts.
+  The routine run history shows it as uncertain with Send again, not as sent, and `messaging_post`
+  tells the agent that WhatsApp did not confirm it, so the agent asks the user to check the chat.
+  OpenBot still keeps the post in the chat history, its thread and the agent's ping, so a post that
+  arrives late is in the agent's context and a reply to it reaches the agent. OpenBot does not send it
+  again by itself, so a post that arrives late is not doubled. File uploads and other posts still count
+  as sent after a slow ack. Posts wait up to 5 minutes
   for the socket, keep at least a second between posts to one chat, and get their message id before
   the send, so an echo in the owner's own chat is never read as a request.
 - **Link.** `WhatsAppConnect` pairs a new device in a new store (QR code, or a pairing code for a

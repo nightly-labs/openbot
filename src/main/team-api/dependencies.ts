@@ -65,8 +65,10 @@ import type { ChannelFolders } from "../channel-folders";
 import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
 import type { ClientBrowserHub } from "../client-browser-hub";
+import type { ContextCompactionSizesControl } from "../context-compaction-sizes-preference-store";
 import type { CustomAgentChanges } from "../custom-agent-changes";
 import type { PeerCustomProviderChanges } from "../custom-provider-changes";
+import type { DashboardService } from "../dashboard-service";
 import type { EmailOperations } from "../email/email-operations";
 import type { GitHubConnectorService } from "../github-connector-service";
 import type { WorkflowGitHubDirectory } from "../github-rest";
@@ -199,6 +201,7 @@ type TeamApiAgentMethods = Pick<
   | "editQueuedMessage"
   | "reorderQueue"
   | "interrupt"
+  | "retryTurn"
   | "clearAgentContext"
   | "deleteAgentHistory"
   | "clearChannelContext"
@@ -212,6 +215,7 @@ type TeamApiAgentMethods = Pick<
   | "pendingMediaApproval"
   | "pendingCreditsHold"
   | "pendingPrompts"
+  | "attentionQueue"
   | "respondToPrompt"
   | "respondToApproval"
   | "respondToMediaApproval"
@@ -282,6 +286,10 @@ export interface TeamApiConnectors {
     | "setWhatsAppWorkingMessage"
     | "setWhatsAppStatusReactions"
     | "setWhatsAppSenderReadOnly"
+    | "setWhatsAppGroupEveryMessage"
+    | "whatsappAgentOverview"
+    | "connectWhatsAppAgent"
+    | "disconnectWhatsAppAgent"
   >;
 }
 
@@ -325,6 +333,7 @@ export type TeamApiLibraryFolders = Pick<
   LibraryFoldersService,
   "snapshot" | "change" | "removeAgent" | "removeFiles" | "workflowFiles"
 >;
+export type TeamApiDashboard = Pick<DashboardService, "snapshot" | "cardCount" | "change" | "removeAgent">;
 export type TeamApiWorkflowFolders = Pick<WorkflowFoldersService, "read" | "change">;
 export type TeamApiMachine = Pick<
   MachineAlertMonitor,
@@ -370,11 +379,13 @@ export interface TeamApiSidebarPins {
     memberId: string,
     items: SidebarPin[],
     hidden: ReadonlySet<string>,
+    folderItems?: SidebarPin[],
   ): Effect.Effect<SidebarPinsSnapshot, PreferenceFileFailure>;
   seed(
     memberId: string,
     items: SidebarPin[],
     hidden: ReadonlySet<string>,
+    folderItems?: SidebarPin[],
   ): Effect.Effect<SidebarPinsSnapshot, PreferenceFileFailure>;
   subscribe(listener: (memberId: string) => void): () => void;
 }
@@ -552,6 +563,7 @@ export interface TeamApiAdmin {
   mediaApprovalCredits?: MediaApprovalCreditsControl;
   creditAsks?: Pick<CreditAsksControl, "setMuted" | "mutedFor">;
   claudeCompactWindow?: ClaudeCompactWindowControl;
+  contextCompactionSizes?: Pick<ContextCompactionSizesControl, "get" | "set">;
   providerEnvironment?: Pick<ProviderEnvironmentControl, "get" | "set">;
   providerDetection?: {
     detection: Pick<ProviderDetection, "scanModelServers" | "scanAgents" | "discoverModels">;
@@ -602,6 +614,7 @@ export type TeamApiMailbox = Pick<MailboxStore, "resolveAttachment"> &
   Partial<Pick<MailboxStore, "attachmentPaths" | "knownAttachmentSizes">>;
 export interface TeamApiAttachmentPreviews {
   file(attachmentId: string, source: PreviewFile): Effect.Effect<PreviewFile | null>;
+  thumbhash?(attachmentId: string, source: PreviewFile): Effect.Effect<string | null, unknown>;
 }
 export type TeamApiSidebarLayout = Pick<
   SidebarLayoutStore,
@@ -712,7 +725,7 @@ export interface TeamApiVoiceTranscription {
 
 export type TeamApiClientBrowser = Pick<
   ClientBrowserHub,
-  "setPresence" | "resolve" | "sessionEnded" | "subscribe" | "shares"
+  "setPresence" | "resolve" | "sessionEnded" | "connectionLost" | "connectionBack" | "subscribe" | "shares"
 >;
 
 export interface TeamApiWatchRelay {
@@ -746,6 +759,7 @@ export interface TeamApiOptions {
   mcpToolRuntimePreparation?: McpToolRuntimePreparation;
   storage?: TeamApiStorage;
   libraryFolders?: TeamApiLibraryFolders;
+  dashboard?: TeamApiDashboard;
   workflowFolders?: TeamApiWorkflowFolders;
   machine?: TeamApiMachine;
   backgroundProcesses?: TeamApiBackgroundProcesses;

@@ -240,9 +240,16 @@ async function waitForPicker(contents: WebContents): Promise<void> {
   );
 }
 
+async function waitForPaintedFrame(contents: WebContents): Promise<void> {
+  await contents.executeJavaScript(
+    "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))",
+  );
+}
+
 const decodePoint = Schema.decodeUnknownSync(Schema.Struct({ x: Schema.Number, y: Schema.Number }));
 
 async function pickAndNote(contents: WebContents, selector: string, text: string): Promise<void> {
+  await waitForPaintedFrame(contents);
   const point = decodePoint(
     await contents.executeJavaScript(
       `(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); const box = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2) }; })()`,

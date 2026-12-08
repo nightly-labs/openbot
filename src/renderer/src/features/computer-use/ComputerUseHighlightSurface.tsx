@@ -1,15 +1,15 @@
 import type { ComputerUseHighlightPlacement } from "@openbot/contracts/ipc";
-import { createSignal, onSettled, Show } from "solid-js";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import { ComputerUseAgentCursor } from "./ComputerUseAgentCursor";
 import { ComputerUseWindowHighlight } from "./ComputerUseWindowHighlight";
 import { computerUsePort } from "./computer-use-port";
 
 export function ComputerUseHighlightSurface() {
-  const [placement, setPlacement] = createSignal<ComputerUseHighlightPlacement | null>(null);
-  onSettled(() => computerUsePort().computerUse.onHighlightPlacement(setPlacement));
+  const [placements, setPlacements] = createSignal<readonly ComputerUseHighlightPlacement[]>([]);
+  onSettled(() => computerUsePort().computerUse.onHighlightPlacement(setPlacements));
   return (
     <div class="computer-use-highlight-surface">
-      <Show when={placement()}>
+      <For each={placements()} keyed={(placement) => placement.id}>
         {(current) => (
           <div
             class="computer-use-highlight-surface-frame"
@@ -33,8 +33,12 @@ export function ComputerUseHighlightSurface() {
             />
           </div>
         )}
-      </Show>
-      <Show when={placement()?.cursor}>{(point) => <ComputerUseAgentCursor x={point().x} y={point().y} />}</Show>
+      </For>
+      <For each={placements()} keyed={(placement) => placement.id}>
+        {(current) => (
+          <Show when={current().cursor}>{(point) => <ComputerUseAgentCursor x={point().x} y={point().y} />}</Show>
+        )}
+      </For>
     </div>
   );
 }

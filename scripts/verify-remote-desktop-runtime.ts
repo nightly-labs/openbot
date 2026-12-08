@@ -33,6 +33,10 @@ const target = runtimeTarget(platform, architecture);
 const names = lock.remoteDesktop.targets[target];
 const sunshinePatch = basename(lock.remoteDesktop.sunshine.patch.path);
 const moonlightPatch = basename(lock.remoteDesktop.moonlightWeb.patch.path);
+const vendoredSources = (lock.remoteDesktop.moonlightWeb.vendoredSources ?? []).flatMap((vendored) => [
+  `sources/${vendored.name}-${vendored.commit}-openbot-source.tar.gz`,
+  `sources/${basename(vendored.patch.path)}`,
+]);
 await Promise.all([
   ...names.map((name) => access(join(root, name))),
   access(join(root, "static/stream.html")),
@@ -49,6 +53,7 @@ await Promise.all([
     ),
   ),
   access(resolve("build/remote-desktop-runtime/sources", moonlightPatch)),
+  ...vendoredSources.map((name) => access(join(distributionRoot, name))),
   access(join(distributionRoot, "DISTRIBUTION-SHA256SUMS.txt")),
 ]);
 
@@ -70,6 +75,7 @@ for (const name of [
   "licenses/moonlight-web-stream-GPL-3.0.txt",
   `sources/${sunshinePatch}`,
   `sources/${moonlightPatch}`,
+  ...vendoredSources,
 ]) {
   if (!distributionChecksumEntries.some((entry) => entry.name === name)) {
     throw new Error(`Missing distribution checksum for ${name}.`);

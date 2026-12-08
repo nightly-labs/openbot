@@ -115,6 +115,13 @@ export const messages = {
   "settings.quitGuard.working": "Quand des agents travaillent",
   "settings.quitGuard.always": "Toujours",
   "settings.quitGuard.never": "Jamais",
+  "settings.useGpu.title": "Utiliser la carte graphique",
+  "settings.useGpu.description":
+    "Désactivez-la si l’îlot dynamique ou le dock des agents affiche des taches noires. Les animations sont moins fluides sans elle.",
+  "settings.useGpu.restartTitle": "Redémarrage nécessaire",
+  "settings.useGpu.restartDescription":
+    "OpenBot applique ce choix après un redémarrage. Il redémarre quand les agents sont inactifs.",
+  "settings.useGpu.restart": "Redémarrer OpenBot",
   "settings.externalLinks.title": "Ouvrir les liens externes dans",
   "settings.externalLinks.description":
     "Les liens des discussions, des pages de connexion et de facturation s’ouvrent ici. Avec OpenBot, seuls les liens des discussions de la fenêtre principale avec des agents de cet ordinateur s’ouvrent dans OpenBot. Les autres liens s’ouvrent dans le navigateur par défaut.",
@@ -788,8 +795,8 @@ export const messages = {
     "La langue que vous parlez. « Automatique » la détecte à partir de l’enregistrement.",
   "settings.voice.language.modelLanguages":
     "La langue que vous parlez. Ce modèle ne connaît que ces langues et ne détecte pas la langue lui-même.",
-  "settings.voice.language.modelDetects":
-    "Parakeet détecte seul la langue parlée. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet détecte seul la langue parlée. S’il écrit dans la mauvaise langue, choisissez votre langue ici. La dictée utilise alors Whisper large-v3 turbo ({size}), et le texte ne s’affiche qu’après l’arrêt.",
   "settings.voice.language.englishOnly":
     "Bark reconnaît uniquement l’anglais. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":

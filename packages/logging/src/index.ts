@@ -51,6 +51,7 @@ const LABEL_MARKER = "__openbot_registered_secret_authorization";
 const MARKERS = new RegExp(`${VALUE_MARKER}|${LABEL_MARKER}`, "gu");
 const registeredSecrets = new Set<string>();
 let registeredSecretPattern: RegExp | null = null;
+let longestSpacedSecret = 0;
 const publicValues = new Set<string>();
 
 export function registerPublicValues(values: Iterable<string>): void {
@@ -108,6 +109,17 @@ function rebuildRegisteredSecretPattern(): void {
     .sort((left, right) => right.length - left.length)
     .map((secret) => secret.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
   registeredSecretPattern = alternatives.length === 0 ? null : new RegExp(alternatives.join("|"), "gu");
+  longestSpacedSecret = longestSpacedValue(secrets);
+}
+
+export function longestSpacedValue(values: Iterable<string>): number {
+  let longest = 0;
+  for (const value of values) if (/\s/u.test(value)) longest = Math.max(longest, value.length);
+  return longest;
+}
+
+export function longestSpacedSecretLength(): number {
+  return longestSpacedSecret;
 }
 
 function uriEncoded(value: string): string | null {
@@ -132,6 +144,16 @@ export function redactSecrets(value: string): string {
 
 export function containsSecret(value: string): boolean {
   return redact(value, true, "keep") !== value;
+}
+
+export function containsSecretBesidesSavedValues(value: string): boolean {
+  const pattern = registeredSecretPattern;
+  registeredSecretPattern = null;
+  try {
+    return containsSecret(value);
+  } finally {
+    registeredSecretPattern = pattern;
+  }
 }
 
 export function redactPostText(value: string): string {

@@ -413,9 +413,11 @@ export const messages = {
   "server.settings.signalHomeNoAnswer": "応答なし",
   "server.settings.signalHomePlaceHelsinki1": "ヘルシンキ 1",
   "server.settings.signalHomePlaceHelsinki2": "ヘルシンキ 2",
-  "server.settings.signalHomePlaceSanJose": "サンノゼ",
+  "server.settings.signalHomePlaceSanJose1": "サンノゼ 1",
+  "server.settings.signalHomePlaceSanJose2": "サンノゼ 2",
   "server.settings.signalHomePlaceSydney": "シドニー",
   "server.settings.signalHomePlaceSingapore": "シンガポール",
+  "server.settings.signalHomePlaceTokyo": "東京",
   "server.settings.voiceModel.section": "音声認識",
   "server.settings.voiceModel.description":
     "このサーバーのエージェントは、字幕のない動画の音声をこのモデルで文字起こしします。",

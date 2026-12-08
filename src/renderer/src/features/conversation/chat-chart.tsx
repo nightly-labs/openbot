@@ -7,7 +7,7 @@ const ChatChart = lazy(() => import("@openbot/charts/chat-chart").then((module) 
 function LazyChatChart(props: ChatChartViewProps): JSX.Element {
   return (
     <Loading>
-      <ChatChart spec={props.spec} title={props.title} />
+      <ChatChart spec={props.spec} title={props.title} fit={props.fit} />
     </Loading>
   );
 }

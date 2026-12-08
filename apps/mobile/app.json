@@ -20,7 +20,12 @@
         },
         "ITSAppUsesNonExemptEncryption": false,
         "UIBackgroundModes": ["fetch", "audio"],
-        "BGTaskSchedulerPermittedIdentifiers": ["run.openbot.mobile.refresh"]
+        "BGTaskSchedulerPermittedIdentifiers": ["run.openbot.mobile.refresh"],
+        "NSHealthShareUsageDescription": "Allow OpenBot to read the Apple Health data that an agent asks for when you allow it. Your phone adds up the data and sends the result to that agent.",
+        "NSHealthUpdateUsageDescription": "Allow OpenBot to save the entries that an agent asks to log in Apple Health, such as a weight, a meal or a workout, when you allow it."
+      },
+      "entitlements": {
+        "com.apple.developer.healthkit": true
       },
       "icon": "./assets/icons/app-icon.icon"
     },
@@ -50,6 +55,7 @@
       "./plugins/with-android-main-handler-first",
       "./plugins/with-android-view-preallocation-off",
       "./plugins/with-android-optional-features",
+      "./plugins/with-android-window-display-metrics",
       "./plugins/with-android-large-screen-rotation",
       "./plugins/with-wear-app",
       "expo-router",
@@ -238,6 +244,7 @@
           "microphonePermission": "Allow OpenBot to use the microphone to dictate messages."
         }
       ],
+      "./plugins/with-widget-intents",
       [
         "expo-widgets",
         {
@@ -334,6 +341,16 @@
                 "resizeMode": "both",
                 "previewImage": "./assets/widgets/routines.png"
               }
+            },
+            {
+              "name": "OpenBotAgentActions",
+              "displayName": "Ask your agent",
+              "description": "Ask the agent that you chose in Settings > Shortcuts, add a photo, dictate or start a voice conversation.",
+              "ios": {
+                "contentMarginsDisabled": true,
+                "supportedFamilies": ["systemSmall", "systemMedium"]
+              },
+              "android": null
             }
           ]
         }

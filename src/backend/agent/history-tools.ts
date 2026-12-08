@@ -177,9 +177,9 @@ function unknownReference(argument: "messageId" | "before", input: string): z.Zo
 }
 
 function readContent(message: ConversationMessage | undefined): string {
-  return JSON.stringify(
-    message?.exchange ? { ...message, exchange: { ...message.exchange, deliveries: [] } } : message,
-  );
+  if (!message) return JSON.stringify(message);
+  const { delivery: _delivery, ...content } = message;
+  return JSON.stringify(content.exchange ? { ...content, exchange: { ...content.exchange, deliveries: [] } } : content);
 }
 
 export function isHistoryBrowse(tool: string, args: unknown): boolean {
@@ -456,7 +456,9 @@ export class HistoryTools {
     const scanLimit = search ? SEARCH_SCAN_ROWS : limit;
     const selection = {
       outgoing: true,
+      notices: true,
       acrossResets: true,
+      activeUserMessages: true,
       limit: read?.messageId ? 1 : scanLimit + 1,
       ...(cursor ? { before: cursor.anchorMessageId } : beforeMessageId ? { before: beforeMessageId } : {}),
       ...(read?.messageId ? { messageId: read.messageId } : {}),
@@ -605,7 +607,9 @@ export class HistoryTools {
         store.database.readAgentHistory(agentId, threadId, {
           messageId: entry.messageId,
           outgoing: true,
+          notices: true,
           acrossResets: true,
+          activeUserMessages: true,
           limit: 1,
         }),
       );

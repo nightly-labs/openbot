@@ -7,6 +7,8 @@ export const messages = {
   "error.update.notReady": "Une mise à jour n’est pas prête à être installée.",
   "error.update.restartFailed": "OpenBot n’a pas pu redémarrer pour installer la mise à jour.",
   "error.update.downloadStalled": "Le téléchargement de la mise à jour ne répond plus. Réessayez.",
+  "error.update.downloadStopped":
+    "Le téléchargement de la mise à jour s’est arrêté. Vérifiez la connexion Internet, puis réessayez.",
   "error.update.installFailed": "Impossible d’installer la mise à jour. Quittez puis rouvrez OpenBot, et réessayez.",
   "error.update.notInstalled": "Le dernier redémarrage n’a pas installé la mise à jour. Redémarrez pour réessayer.",
   "error.update.notInstalledAgain":

@@ -113,6 +113,13 @@ export const messages = {
   "settings.quitGuard.working": "Als agents werken",
   "settings.quitGuard.always": "Altijd",
   "settings.quitGuard.never": "Nooit",
+  "settings.useGpu.title": "Grafische kaart gebruiken",
+  "settings.useGpu.description":
+    "Zet dit uit als de Dynamic Island of het agentdock zwarte vlekken toont. Animaties lopen dan minder soepel.",
+  "settings.useGpu.restartTitle": "Opnieuw starten nodig",
+  "settings.useGpu.restartDescription":
+    "OpenBot gebruikt deze keuze na een herstart. Het start opnieuw als de agents niets doen.",
+  "settings.useGpu.restart": "OpenBot opnieuw starten",
   "settings.externalLinks.title": "Open externe links in",
   "settings.externalLinks.description":
     "Links in chats, inlogpagina’s en betaalpagina’s openen hier. Met OpenBot openen alleen links in chats van het hoofdvenster met agents op deze computer in OpenBot. Andere links openen in de standaardbrowser.",
@@ -771,8 +778,8 @@ export const messages = {
   "settings.voice.language.description": "De taal die je spreekt. Automatisch herkent hem uit de opname.",
   "settings.voice.language.modelLanguages":
     "De taal die je spreekt. Dit model kent alleen deze talen en herkent de taal niet zelf.",
-  "settings.voice.language.modelDetects":
-    "Parakeet herkent zelf de gesproken taal. Gebruik Whisper, Cohere of ElevenLabs om een taal in te stellen.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet herkent zelf de gesproken taal. Schrijft het de verkeerde taal, kies hier dan je taal. Dicteren gebruikt dan Whisper large-v3 turbo ({size}), en de tekst verschijnt pas na het stoppen.",
   "settings.voice.language.englishOnly":
     "Bark herkent alleen Engels. Gebruik Whisper, Cohere of ElevenLabs om een taal in te stellen.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":

@@ -16,6 +16,7 @@ import { useAudioWaveform, WAVEFORM_BARS } from "../model/audio-waveforms";
 import { playbackTime } from "../model/playback-time";
 import type { AttachmentTint } from "./chat-attachment";
 import { shareMediaFile } from "./chat-video.native";
+import { restoreMediaPlaybackAudio } from "./media-playback-audio";
 import { useHistoryShown } from "./use-history-shown";
 import { useListSettled } from "./use-list-settled";
 import { mediaFileErrorText, useMediaFile } from "./use-media-file";
@@ -146,6 +147,7 @@ function AudioCard({
     if (playing && playing !== player) playing.pause();
     playing = player;
     player.playbackRate = speed;
+    restoreMediaPlaybackAudio();
     player.play();
   }
 
@@ -165,6 +167,7 @@ function AudioCard({
     else seek(seconds);
     if (!resumeAfterScrub) return;
     setResumeAfterScrub(false);
+    restoreMediaPlaybackAudio();
     player?.play();
   }
 

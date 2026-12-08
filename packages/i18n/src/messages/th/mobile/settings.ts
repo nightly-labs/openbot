@@ -159,7 +159,7 @@ export const messages = {
   "mobile.settings.sessions.title": "อุปกรณ์ที่ลงชื่อเข้าใช้",
   "mobile.settings.sessions.loading": "กำลังโหลดเซสชัน…",
   "mobile.settings.sessions.refresh": "รีเฟรชเซสชัน",
-  "mobile.settings.sessions.updateFailed": "อัปเดตเซสชันบัญชีไม่สำเร็จ รีเฟรชแล้วลองอีกครั้ง",
+  "mobile.settings.sessions.loadFailed": "โหลดอุปกรณ์ที่ลงชื่อเข้าใช้อยู่ไม่สำเร็จ",
   "mobile.settings.sessions.empty": "ไม่มีเซสชันบัญชีที่ใช้งานอยู่",
   "mobile.settings.sessions.row": "{kind} · ใช้งานล่าสุด {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · ใช้งานล่าสุด {date} · อุปกรณ์นี้",
@@ -167,6 +167,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectTitle": "ยกเลิกการเชื่อมต่อ {name} ไหม",
   "mobile.settings.sessions.disconnectBody": "การดำเนินการนี้จะยุติการเชื่อมต่อระยะไกลที่ใช้งานอยู่ของบัญชีด้วย อุปกรณ์นี้ลงชื่อเข้าใช้อีกครั้งได้",
   "mobile.settings.sessions.disconnect": "ยกเลิกการเชื่อมต่อ",
+  "mobile.settings.sessions.disconnectFailed": "ยกเลิกการเชื่อมต่ออุปกรณ์ไม่สำเร็จ",
   "mobile.settings.dictation.footer":
     "ภาษาที่คุณพูดกับตัวรู้จำเสียงของโทรศัพท์ ทั้งในการสนทนาด้วยเสียงและเมื่อพิมพ์ด้วยเสียง อัตโนมัติจะใช้ภาษาของแป้นพิมพ์ที่คุณใช้ แล้วจึงใช้ภาษาแรกในการตั้งค่าโทรศัพท์ที่รองรับ",
   "mobile.settings.dictation.automatic": "อัตโนมัติ",
@@ -365,7 +366,6 @@ export const messages = {
   "mobile.settings.notificationRules.channels": "ช่อง",
   "mobile.settings.notificationRules.offline": "ออฟไลน์",
   "mobile.settings.notificationRules.loadFailed": "โหลดการตั้งค่าการแจ้งเตือนของ {server} ไม่ได้",
-  "mobile.settings.notificationRules.retry": "ลองอีกครั้ง",
   "mobile.settings.notificationRules.devicesTitle": "ระหว่างอุปกรณ์",
   "mobile.settings.notificationRules.awayOnly": "ส่งไปที่โทรศัพท์เฉพาะเมื่อฉันไม่อยู่",
   "mobile.settings.notificationRules.awayOnlyHint": "ขณะที่คุณใช้คอมพิวเตอร์ โทรศัพท์จะเงียบ",
@@ -448,9 +448,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "ส่งรูปภาพแบบคุณภาพเต็ม",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "เมื่อปิด แอปจะส่งสำเนาที่เล็กลงของรูปภาพแต่ละรูป ด้านยาวไม่เกิน 2048 พิกเซล ซึ่งส่งถึงเร็วกว่าบนการเชื่อมต่อที่ช้า เปิดตัวเลือกนี้เพื่อส่งรูปภาพต้นฉบับ",
-  "mobile.settings.conversations.fullScreenCamera": "ใช้กล้องแบบเต็มหน้าจอ",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "เมื่อเปิด กล้อง จะเปิดกล้องของระบบพร้อมการซูมและเลนส์ทั้งหมด เมื่อปิด กล้องขนาดเล็กจะเปิดในแชท",
   "mobile.settings.profile.nameUnsafe": "ลบการขึ้นบรรทัดใหม่และอักขระควบคุมออกจากชื่อของคุณ",
   "mobile.settings.profile.nameLength": "ใช้ 3–20 อักขระสำหรับชื่อที่แสดง",
   "mobile.settings.profile.saveFailed": "บันทึกการเปลี่ยนแปลงไม่สำเร็จ ลองอีกครั้ง",
@@ -512,6 +509,7 @@ export const messages = {
   "mobile.settings.voice.stop": "หยุด",
   "mobile.settings.voice.unavailable": "แอปเวอร์ชันนี้อ่านคำตอบออกเสียงไม่ได้ อัปเดตแอปเพื่อใช้บทสนทนาด้วยเสียง",
   "mobile.settings.voice.removeFailed": "ลบไม่สำเร็จ ลองอีกครั้ง",
+  "mobile.settings.voice.models.chooseFailed": "เปลี่ยนไปใช้โมเดลนี้ไม่สำเร็จ ลองอีกครั้ง",
   "mobile.settings.voice.engine.title": "เสียงอ่านคำตอบ",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -657,7 +655,7 @@ export const messages = {
     "ในบทสนทนาด้วยเสียงกับเอเจนต์ เสียงสด GPT จะฟังและพูดแทนโทรศัพท์เครื่องนี้ โดยใช้การลงชื่อเข้าใช้ Codex (ChatGPT) ของคอมพิวเตอร์ที่เรียกใช้เซิร์ฟเวอร์ เสียงของคุณส่งระหว่างโทรศัพท์เครื่องนี้กับ OpenAI และ OpenAI จะพูดคำตอบของเอเจนต์ ต้องใช้เซิร์ฟเวอร์ที่รองรับ เซิร์ฟเวอร์อื่นจะใช้เสียงของโทรศัพท์เครื่องนี้",
   "mobile.settings.voice.gptLive.automatic": "อัตโนมัติ",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI จะพูดด้วยเสียงนี้ในบทสนทนาด้วยเสียงครั้งถัดไป เมื่อเลือก อัตโนมัติ OpenAI จะเลือกเสียงเอง",
+    "OpenAI จะพูดด้วยเสียงนี้ในบทสนทนาด้วยเสียงครั้งถัดไป เมื่อเลือก อัตโนมัติ OpenAI จะเลือกเสียงเอง เอเจนต์ที่มีเสียงของตนเองใน บทสนทนาด้วยเสียง จะใช้เสียงนั้น",
   "mobile.settings.voice.gptLive.serversTitle": "เซิร์ฟเวอร์",
   "mobile.settings.voice.gptLive.serversFooter":
     "แตะเซิร์ฟเวอร์ที่ต้องลงชื่อเข้าใช้เพื่อเชื่อมต่อ Codex กับบัญชี ChatGPT เฉพาะเจ้าของหรือผู้ดูแลเท่านั้นที่เห็นการลงชื่อเข้าใช้ของเซิร์ฟเวอร์",
@@ -811,7 +809,7 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "โหลดลิงก์คำเชิญของคุณไม่สำเร็จ",
   "mobile.settings.invite.unavailable": "เซิร์ฟเวอร์บัญชีนี้ไม่มีลิงก์คำเชิญ",
   "mobile.settings.voice.cues.title": "เสียงเริ่มและเสียงจบ",
-  "mobile.settings.voice.cues.footer": "เล่นเสียงสั้น ๆ เมื่อการสนทนาด้วยเสียงเริ่มและเมื่อจบ",
+  "mobile.settings.voice.cues.footer": "เล่นเสียงสั้น ๆ เมื่อการสนทนาด้วยเสียงเริ่มและเมื่อจบ และทุกครั้งที่ถึงตาคุณพูด",
   "mobile.settings.voice.profile.title": "เฉพาะเสียงของฉัน",
   "mobile.settings.voice.profile.on": "เปิด",
   "mobile.settings.voice.profile.off": "ปิด",

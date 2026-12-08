@@ -374,7 +374,6 @@ async function measure() {
     AUTH_EXPOSE_DEVELOPMENT_CODE: "true",
     REMOTE_SIGNAL_URL: "wss://signal.openbot.test",
     REMOTE_SIGNAL_HOMES: SIGNAL_HOMES,
-    SIGNAL_INGRESS_HOME_MODE: "on",
     REMOTE_AUTH_WEBHOOK_SECRET: WEBHOOK_SECRET,
     REMOTE_TICKET_KEY_ID: "ticket-1",
     REMOTE_TICKET_PRIVATE_JWK: JSON.stringify({

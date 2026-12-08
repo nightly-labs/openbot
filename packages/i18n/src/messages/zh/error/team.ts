@@ -63,6 +63,7 @@ export const messages = {
   "error.team.channelContextUnsupported": "此连接不支持在频道中开始新对话或压缩。",
   "error.team.channelPictureUnsupported": "当前连接不支持频道图片。",
   "error.team.channelDeleteUnsupported": "当前连接不支持删除频道。",
+  "error.team.routineCheckScriptsUnsupported": "此连接不支持自动化任务的检查脚本。",
   "error.team.historyDeleteUnsupported": "当前连接不支持删除历史记录。",
   "error.team.channelTaskCancelUnsupported": "当前连接不支持取消频道任务。",
   "error.team.membersCannotDeleteChannels": "成员不能删除频道。",
@@ -91,6 +92,7 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "此连接无法停止自动化任务的运行。",
   "error.team.sidebarFoldersUnsupported": "当前连接不支持文件夹嵌套。",
   "error.team.libraryFoldersUnsupported": "当前连接不支持资料库文件夹。",
+  "error.team.dashboardUnsupported": "当前连接不支持仪表板。",
   "error.team.workflowFoldersUnsupported": "此连接不支持工作流文件夹。",
   "error.team.agentNotificationLevelsUnsupported":
     "此服务器无法为每个助手保存你自己的通知级别。请在运行它的电脑上更新 OpenBot。",
@@ -138,6 +140,7 @@ export const messages = {
   "error.team.promptCacheTtlUnsupported": "当前连接不支持提示缓存时间。",
   "error.team.claudeUserSetupUnsupported": "当前连接不支持 Claude Code 配置开关。",
   "error.team.claudeCompactWindowUnsupported": "此连接不支持 Claude 压缩大小。",
+  "error.team.contextCompactionSizesUnsupported": "此连接不支持此提供商的压缩大小。",
   "error.team.cacheExpiryCompactionUnsupported": "此连接不支持在缓存过期前压缩。",
   "error.team.mediaApprovalCreditsUnsupported": "此连接不支持积分审批额度。",
   "error.team.mediaApprovalCreditsInvalid": "请输入 0 到 100,000 之间的整数积分。",
@@ -200,6 +203,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "此连接不支持未关闭的等待。",
   "error.team.pendingApprovalUnsupported": "此连接不支持读取完整的批准请求。",
   "error.team.pendingPromptsUnsupported": "此连接不支持读取待回答的问题。",
+  "error.team.attentionQueueUnsupported": "此连接不支持读取需要你处理的事项列表。",
   "error.team.phoneFeedbackUnsupported": "此连接不支持从手机应用发送报告。",
   "error.team.messagePinsUnsupported": "此连接不支持置顶消息。",
   "error.team.queuedMessageThreadUnsupported": "此连接不支持将排队的消息作为新线程运行。",
@@ -210,4 +214,6 @@ export const messages = {
   "error.team.mediaApprovalChoiceInvalid": "媒体审批的选择无效。",
   "error.team.remoteChatContentUnsupported": "此连接不支持远程内容设置。请更新服务器上的 OpenBot。",
   "error.team.remoteChatContentRequired": "远程内容设置必须为开启或关闭。",
+  "error.team.turnRetryUnsupported": "此服务器无法重试一轮。请更新服务器上的 OpenBot。",
+  "error.team.retryModelInvalid": "重试模型无效。",
 } as const satisfies PartialTranslation<typeof source>;

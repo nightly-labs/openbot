@@ -27,6 +27,7 @@ export interface RemoteJsonRequestOptions {
   protocol?: number | undefined;
   appVersion?: string | undefined;
   capabilities?: readonly TeamCurrentCapability[] | undefined;
+  queueWelcome?: boolean | undefined;
   preserveSemanticTags?: boolean | undefined;
   agentCreateModel?: boolean | undefined;
   timeoutMs?: number | undefined;
@@ -110,7 +111,16 @@ export const requestJson = Effect.fn("RemoteHttp.requestJson")(function* <T>(
     const input = value;
     value = yield* Effect.try({
       try: () =>
-        decodeRemoteBody(method, path, response.status, input, options.protocol, options.capabilities, (body) => body),
+        decodeRemoteBody(
+          method,
+          path,
+          response.status,
+          input,
+          options.protocol,
+          options.capabilities,
+          (body) => body,
+          options.queueWelcome,
+        ),
       catch: (cause) =>
         new RemoteProtocolError("protocol_error", sourceText("error.remote.unsafeData"), null, { cause }),
     });
@@ -139,6 +149,7 @@ const SIDE_ROUTE_RESPONSE_OPTIONS: TeamSideRouteOptions = {
   channelBrowser: true,
   channelSeenSubtasks: true,
   channelTaskWaits: true,
+  channelTaskWaitsV2: true,
   mcpManyServers: true,
   providerManyAccounts: true,
   providerManyAccountsV2: true,
@@ -154,11 +165,12 @@ export function decodeRemoteBody<T>(
   protocol: number | undefined,
   capabilities: readonly TeamCurrentCapability[] | undefined,
   decoder: ResponseDecoder<T>,
+  queueWelcome = false,
 ): T {
   const sideRoute = teamSideRouteCodec(path);
   const decoded = sideRoute
     ? sideRoute.response(path, status, input, SIDE_ROUTE_RESPONSE_OPTIONS)
-    : teamHttpCodec(protocol).decodeResponse(method, path, status, input);
+    : teamHttpCodec(protocol).decodeResponse(method, path, status, input, queueWelcome);
   if (capabilities?.includes(SKILL_LEARNING_CAPABILITY)) addSkillSuggestionNames(decoded, input);
   if (capabilities?.includes(TEAM_PROMPT_DETAIL_CAPABILITY)) addPromptQuestionDetails(decoded, input);
   addAttachmentDimensions(decoded, input);

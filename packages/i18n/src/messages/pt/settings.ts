@@ -114,6 +114,13 @@ export const messages = {
   "settings.quitGuard.working": "Enquanto agentes trabalham",
   "settings.quitGuard.always": "Sempre",
   "settings.quitGuard.never": "Nunca",
+  "settings.useGpu.title": "Usar a placa de vídeo",
+  "settings.useGpu.description":
+    "Desative se a Dynamic Island ou o dock de agentes mostrar manchas pretas. Sem ela, as animações ficam menos suaves.",
+  "settings.useGpu.restartTitle": "Reinicialização necessária",
+  "settings.useGpu.restartDescription":
+    "O OpenBot usa esta escolha depois de reiniciar. Ele reinicia quando os agentes estiverem ociosos.",
+  "settings.useGpu.restart": "Reiniciar o OpenBot",
   "settings.externalLinks.title": "Abrir links externos em",
   "settings.externalLinks.description":
     "Links de chats, páginas de login e páginas de cobrança abrem aqui. Com o OpenBot, só os links dos chats da janela principal com agentes deste computador abrem no OpenBot. Os outros links abrem no navegador padrão.",
@@ -775,8 +782,8 @@ export const messages = {
   "settings.voice.language.description": "O idioma que você fala. Automático o detecta a partir da gravação.",
   "settings.voice.language.modelLanguages":
     "O idioma que você fala. Este modelo conhece só estes idiomas e não detecta o idioma sozinho.",
-  "settings.voice.language.modelDetects":
-    "O Parakeet detecta sozinho o idioma falado. Para definir um idioma, use o Whisper, o Cohere ou o ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "O Parakeet detecta sozinho o idioma falado. Se ele escrever no idioma errado, escolha seu idioma aqui. O ditado passa a usar o Whisper large-v3 turbo ({size}), e o texto só aparece depois que você para.",
   "settings.voice.language.englishOnly":
     "O Bark reconhece só inglês. Para definir um idioma, use o Whisper, o Cohere ou o ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":

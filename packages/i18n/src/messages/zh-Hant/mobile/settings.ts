@@ -65,7 +65,7 @@ export const messages = {
   "mobile.settings.sessions.title": "已登入裝置",
   "mobile.settings.sessions.loading": "正在載入會話…",
   "mobile.settings.sessions.refresh": "重新整理會話",
-  "mobile.settings.sessions.updateFailed": "無法更新帳號會話，請重新整理後重試。",
+  "mobile.settings.sessions.loadFailed": "無法載入已登入的裝置。",
   "mobile.settings.sessions.empty": "沒有活躍的帳號會話。",
   "mobile.settings.sessions.row": "{kind} · 最近活躍 {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · 最近活躍 {date} · 這台裝置",
@@ -73,6 +73,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectTitle": "斷開 {name}？",
   "mobile.settings.sessions.disconnectBody": "這也會結束該帳號的活躍遠端連線。該裝置可以重新登入。",
   "mobile.settings.sessions.disconnect": "斷開連線",
+  "mobile.settings.sessions.disconnectFailed": "無法斷開該裝置。",
   "mobile.settings.dictation.footer":
     "在語音對話和聽寫中，你對手機語音識別說的語言。「自動」會使用你打字所用鍵盤的語言，其次是手機設定中第一個受支援的語言。",
   "mobile.settings.dictation.automatic": "自動",
@@ -265,7 +266,6 @@ export const messages = {
   "mobile.settings.notificationRules.channels": "頻道",
   "mobile.settings.notificationRules.offline": "離線",
   "mobile.settings.notificationRules.loadFailed": "無法載入 {server} 的通知設定。",
-  "mobile.settings.notificationRules.retry": "重試",
   "mobile.settings.notificationRules.devicesTitle": "裝置之間",
   "mobile.settings.notificationRules.awayOnly": "僅在我離開時傳送到手機",
   "mobile.settings.notificationRules.awayOnlyHint": "你使用電腦時，手機保持安靜。",
@@ -348,9 +348,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "以原始畫質傳送照片",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "關閉時，應用會發送每張照片的較小副本，長邊最多 2048 畫素，在慢速連線上更快送達。開啟後傳送原始照片。",
-  "mobile.settings.conversations.fullScreenCamera": "使用全螢幕相機",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "開啟後，「相機」會開啟系統相機，可使用變焦和所有鏡頭。關閉後，會在聊天中開啟一個小相機。",
   "mobile.settings.profile.nameUnsafe": "請去掉名稱中的換行和控制字元。",
   "mobile.settings.profile.nameLength": "顯示名稱請使用 3–20 個字元。",
   "mobile.settings.profile.saveFailed": "無法儲存更改，請重試。",
@@ -408,6 +405,7 @@ export const messages = {
   "mobile.settings.voice.stop": "停止",
   "mobile.settings.voice.unavailable": "此版本的應用無法朗讀回覆。請更新應用以使用語音對話。",
   "mobile.settings.voice.removeFailed": "無法移除，請重試。",
+  "mobile.settings.voice.models.chooseFailed": "無法切換到該模型。請重試。",
   "mobile.settings.voice.engine.title": "回覆語音",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -554,7 +552,7 @@ export const messages = {
     "在與智慧體的語音對話中，GPT Live Voice 代替這部手機聆聽和說話。它使用執行伺服器的電腦上的 Codex（ChatGPT）登入。你的聲音在這部手機和 OpenAI 之間傳輸，由 OpenAI 說出智慧體的回覆。需要支援它的伺服器；其他伺服器使用這部手機的語音。",
   "mobile.settings.voice.gptLive.automatic": "自動",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI 會在你的下一次語音對話中使用此聲音。選擇「自動」時由 OpenAI 選擇聲音。",
+    "OpenAI 會在你的下一次語音對話中使用此聲音。選擇「自動」時由 OpenAI 選擇聲音。在「語音對話」中有自己聲音的智慧體會使用該聲音。",
   "mobile.settings.voice.gptLive.serversTitle": "伺服器",
   "mobile.settings.voice.gptLive.serversFooter":
     "點按需要登入的伺服器，即可將 Codex 連線到 ChatGPT 帳戶。只有所有者或管理員能看到伺服器的登入狀態。",
@@ -708,7 +706,7 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "無法載入你的邀請連結。",
   "mobile.settings.invite.unavailable": "此帳戶伺服器不提供邀請連結。",
   "mobile.settings.voice.cues.title": "開始和結束提示音",
-  "mobile.settings.voice.cues.footer": "語音對話開始和結束時播放簡短的提示音。",
+  "mobile.settings.voice.cues.footer": "語音對話開始和結束時，以及每次輪到你說話時，播放簡短的提示音。",
   "mobile.settings.voice.profile.title": "僅我的聲音",
   "mobile.settings.voice.profile.on": "開",
   "mobile.settings.voice.profile.off": "關",

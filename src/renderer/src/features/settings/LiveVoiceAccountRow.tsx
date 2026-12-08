@@ -33,7 +33,10 @@ export function LiveVoiceAccountRow(props: {
   const [error, setError] = createSignal<string | null>(null);
   const [saving, setSaving] = createSignal(false);
   const usesKey = (accountId: string) =>
-    isApiKeyAccount(accountId, "codex") || (props.choice.defaultUsesKey && accountId === DEFAULT_PROVIDER_ACCOUNT_ID);
+    isApiKeyAccount(accountId, "codex") ||
+    (accountId === DEFAULT_PROVIDER_ACCOUNT_ID
+      ? props.choice.defaultUsesKey
+      : props.choice.accounts.some((account) => account.id === accountId && account.usesApiKey));
   const chosen = () => {
     const accountId = props.choice.accountId;
     return accountId && !usesKey(accountId) ? accountId : null;

@@ -66,7 +66,7 @@ export const messages = {
   "mobile.settings.sessions.title": "Oturum açılmış cihazlar",
   "mobile.settings.sessions.loading": "Oturumlar yükleniyor…",
   "mobile.settings.sessions.refresh": "Oturumları yenile",
-  "mobile.settings.sessions.updateFailed": "Hesap oturumları güncellenemedi. Yenileyin ve tekrar deneyin.",
+  "mobile.settings.sessions.loadFailed": "Oturum açılmış cihazlar yüklenemedi.",
   "mobile.settings.sessions.empty": "Etkin hesap oturumu yok.",
   "mobile.settings.sessions.row": "{kind} · Son etkinlik: {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · Son etkinlik: {date} · Bu cihaz",
@@ -75,6 +75,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectBody":
     "Bu aynı zamanda hesabın etkin uzak bağlantılarını da sonlandırır. Cihaz tekrar oturum açabilir.",
   "mobile.settings.sessions.disconnect": "Bağlantıyı kes",
+  "mobile.settings.sessions.disconnectFailed": "Cihazın bağlantısı kesilemedi.",
   "mobile.settings.dictation.footer":
     "Sesli konuşmada ve dikte ederken telefonun tanıyıcısına konuştuğun dil. Otomatik, yazarken kullandığın klavyenin dilini, sonra telefon ayarlarındaki desteklenen ilk dili kullanır.",
   "mobile.settings.dictation.automatic": "Otomatik",
@@ -280,7 +281,6 @@ export const messages = {
   "mobile.settings.notificationRules.channels": "Kanallar",
   "mobile.settings.notificationRules.offline": "Çevrimdışı",
   "mobile.settings.notificationRules.loadFailed": "{server} bildirim ayarları yüklenemedi.",
-  "mobile.settings.notificationRules.retry": "Yeniden dene",
   "mobile.settings.notificationRules.devicesTitle": "Cihazlar arasında",
   "mobile.settings.notificationRules.awayOnly": "Telefonuma yalnızca uzaktayken gönder",
   "mobile.settings.notificationRules.awayOnlyHint": "Bir bilgisayar kullanırken telefonun sessiz kalır.",
@@ -372,9 +372,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "Fotoğrafları tam kalitede gönder",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "Bu kapalıyken uygulama her fotoğrafın daha küçük bir kopyasını gönderir, uzun kenarda en fazla 2048 piksel. Yavaş bağlantıda daha hızlı ulaşır. Orijinal fotoğrafı göndermek için açın.",
-  "mobile.settings.conversations.fullScreenCamera": "Tam ekran kamerayı kullan",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "Açık olduğunda Kamera, yakınlaştırma ve tüm lenslerle sistem kamerasını açar. Kapalı olduğunda sohbette küçük bir kamera açılır.",
   "mobile.settings.profile.nameUnsafe": "Adınızdaki satır sonlarını ve kontrol karakterlerini kaldırın.",
   "mobile.settings.profile.nameLength": "Görünen adınız için 3–20 karakter kullanın.",
   "mobile.settings.profile.saveFailed": "Değişiklikler kaydedilemedi. Tekrar deneyin.",
@@ -439,6 +436,7 @@ export const messages = {
   "mobile.settings.voice.unavailable":
     "Uygulamanın bu sürümü yanıtları sesli okuyamaz. Sesli konuşma için uygulamayı güncelle.",
   "mobile.settings.voice.removeFailed": "Kaldırılamadı. Yeniden dene.",
+  "mobile.settings.voice.models.chooseFailed": "Bu modele geçilemedi. Tekrar deneyin.",
   "mobile.settings.voice.engine.title": "Yanıt sesi",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -587,7 +585,7 @@ export const messages = {
     "Bir ajanla sesli konuşmada GPT Live Voice bu telefonun yerine dinler ve konuşur. Sunucuyu çalıştıran bilgisayarın Codex (ChatGPT) oturumunu kullanır. Sesiniz bu telefon ile OpenAI arasında gider ve OpenAI ajanın yanıtlarını seslendirir. Bunu destekleyen bir sunucu gerekir; diğer sunucular bu telefonun sesini kullanır.",
   "mobile.settings.voice.gptLive.automatic": "Otomatik",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI bir sonraki sesli konuşmanızda bu sesle konuşur. Otomatik seçeneğinde sesi OpenAI seçer.",
+    "OpenAI bir sonraki sesli konuşmanızda bu sesle konuşur. Otomatik seçeneğinde sesi OpenAI seçer. Sesli konuşma ayarında kendi sesi olan bir ajan o sesi kullanır.",
   "mobile.settings.voice.gptLive.serversTitle": "Sunucular",
   "mobile.settings.voice.gptLive.serversFooter":
     "Codex'i bir ChatGPT hesabına bağlamak için oturum açması gereken bir sunucuya dokunun. Bir sunucunun oturumunu yalnızca sahip veya yönetici görür.",
@@ -746,7 +744,8 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "Davet bağlantın yüklenemedi.",
   "mobile.settings.invite.unavailable": "Davet bağlantıları bu hesap sunucusunda kullanılamıyor.",
   "mobile.settings.voice.cues.title": "Başlangıç ve bitiş sesleri",
-  "mobile.settings.voice.cues.footer": "Sesli konuşma başladığında ve bittiğinde kısa bir ses çalar.",
+  "mobile.settings.voice.cues.footer":
+    "Sesli konuşma başladığında, bittiğinde ve her konuşma sırası size geldiğinde kısa bir ses çalar.",
   "mobile.settings.voice.profile.title": "Yalnızca benim sesim",
   "mobile.settings.voice.profile.on": "Açık",
   "mobile.settings.voice.profile.off": "Kapalı",

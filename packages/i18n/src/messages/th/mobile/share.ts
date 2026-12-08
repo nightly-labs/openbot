@@ -5,6 +5,7 @@ export const messages = {
   "mobile.share.signInTitle": "ลงชื่อเข้าใช้เพื่อแชร์",
   "mobile.share.signInDescription": "สแกนคิวอาร์โค้ดใน OpenBot บนคอมพิวเตอร์ของคุณ จากนั้นเลือกเอเจนต์ที่จะได้รับสิ่งที่คุณแชร์",
   "mobile.share.reading": "กำลังอ่านสิ่งที่คุณแชร์…",
+  "mobile.share.readFailedTitle": "อ่านสิ่งที่แชร์ไม่ได้",
   "mobile.share.readFailed": "OpenBot อ่านสิ่งที่คุณแชร์ไม่ได้ แชร์อีกครั้ง",
   "mobile.share.content": "สิ่งที่จะแชร์",
   "mobile.share.footer": "แชทจะเปิดขึ้นพร้อมเนื้อหานี้ในช่องข้อความ จะไม่มีการส่งจนกว่าคุณจะกดส่ง",

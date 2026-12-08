@@ -10,6 +10,7 @@ import {
 import { EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_ROUTES,
+  EMAIL_SIGNATURE_CARD_ROUTES,
   EMAIL_TEMPLATE_ROUTES,
   emailEvent,
   emailSyncEvent,
@@ -29,6 +30,7 @@ import {
   decodeRemoteEmailSaveResult,
   decodeRemoteEmailSendResult,
   decodeRemoteEmailSettings,
+  decodeRemoteEmailSignatureCardList,
   decodeRemoteEmailSignatureResult,
   decodeRemoteEmailSuggestResult,
   decodeRemoteEmailTemplateLibrary,
@@ -56,6 +58,7 @@ export interface WebEmailHostOptions {
   importFiles: (data: AttachmentDataInput[]) => Promise<DraftAttachment[]>;
   discardFile: (id: string) => Promise<void>;
   onHostEvent: (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void;
+  onHostResync: (listener: () => void) => () => void;
 }
 
 export function webEmailHost(options: WebEmailHostOptions): EmailHost {
@@ -83,6 +86,8 @@ export function webEmailHost(options: WebEmailHostOptions): EmailHost {
     saveSignature: (input) => post(EMAIL_TEMPLATE_ROUTES.saveSignature, decodeRemoteEmailSignatureResult, input),
     removeSignature: (input) => post(EMAIL_TEMPLATE_ROUTES.removeSignature, decodeRemoteEmailSaveResult, input),
     setDefaultSignature: (input) => post(EMAIL_TEMPLATE_ROUTES.setDefaultSignature, decodeRemoteEmailSaveResult, input),
+    signatureCards: () => post(EMAIL_SIGNATURE_CARD_ROUTES.cards, decodeRemoteEmailSignatureCardList, {}),
+    saveSignatureCard: (input) => post(EMAIL_SIGNATURE_CARD_ROUTES.saveCard, decodeRemoteEmailSignatureResult, input),
     addPicture: (input) => post(EMAIL_TEMPLATE_ROUTES.addPicture, decodeRemoteEmailPictureResult, input),
     picture: (input) => post(EMAIL_TEMPLATE_ROUTES.picture, decodeRemoteEmailPictureData, input),
     suggest: (input) => post(EMAIL_ROUTES.suggest, decodeRemoteEmailSuggestResult, input),
@@ -99,12 +104,17 @@ export function webEmailHost(options: WebEmailHostOptions): EmailHost {
       for (const id of ids) void options.discardFile(id).catch(() => undefined);
     },
     openUrl: (url) => void window.open(url, "_blank", "noopener,noreferrer"),
-    onChanged: (listener) =>
-      options.onHostEvent((event) => {
-        if (event.type === "runtime-snapshot") listener("resync");
-        else if (emailEvent(event)) listener("change");
+    onChanged(listener) {
+      const stopEvents = options.onHostEvent((event) => {
+        if (emailEvent(event)) listener("change");
         else if (emailTemplatesEvent(event)) listener("templates");
-      }),
+      });
+      const stopResync = options.onHostResync(() => listener("resync"));
+      return () => {
+        stopEvents();
+        stopResync();
+      };
+    },
     onSync: (listener) =>
       options.onHostEvent((event) => {
         const sync = emailSyncEvent(event);
