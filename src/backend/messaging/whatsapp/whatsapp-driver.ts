@@ -603,8 +603,13 @@ class WhatsAppAdapter implements MessagingAdapter {
       Effect.orElseSucceed(() => null),
     );
     if (!members) return withMentions(text, userJid);
-    const found = new Map<string, string | null>();
-    for (const digits of tokens) found.set(digits, yield* this.#groupMember(members, digits));
+    const found = new Map(
+      yield* Effect.forEach(
+        tokens,
+        (digits) => this.#groupMember(members, digits).pipe(Effect.map((jid) => [digits, jid] as const)),
+        { concurrency: "unbounded" },
+      ),
+    );
     return withMentions(text, (digits) => found.get(digits) ?? null);
   });
 
@@ -615,13 +620,9 @@ class WhatsAppAdapter implements MessagingAdapter {
   ) {
     const named = membersNamed(members, digits);
     if (named.length) return named.length === 1 ? (named[0] ?? null) : null;
-    const mapping = this.#handle.session.socket()?.signalRepository.lidMapping;
-    if (!mapping || !members.some((member) => isLidUser(member.id) && !member.phoneNumber)) return null;
-    const lid = yield* Effect.tryPromise(() => mapping.getLIDForPN(userJid(digits))).pipe(
-      Effect.timeoutOrElse({ duration: MENTION_LOOKUP_TIMEOUT_MS, orElse: () => Effect.succeed(null) }),
-      Effect.orElseSucceed(() => null),
-    );
-    const lidUser = lid && isLidUser(lid) ? userPart(lid) : null;
+    if (!members.some((member) => isLidUser(member.id) && !member.phoneNumber)) return null;
+    const lid = yield* this.#handle.session.lidOf(userJid(digits));
+    const lidUser = lid ? userPart(lid) : null;
     const byLid = lidUser ? membersNamed(members, lidUser) : [];
     return byLid.length === 1 ? (byLid[0] ?? null) : null;
   });
