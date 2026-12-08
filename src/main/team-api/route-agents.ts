@@ -370,7 +370,7 @@ export async function routeAgents(
     await runCauseEffect(
       agents.respondToApproval(
         { requestId, decision: approvalDecision(body.decision) },
-        { owner: member.role === "owner" },
+        { owner: member.role === "owner", person: { id: member.id, canAdminister: canAdministerServer(member.role) } },
       ),
     ).catch(refusedPromptAnswer);
     return empty(204);

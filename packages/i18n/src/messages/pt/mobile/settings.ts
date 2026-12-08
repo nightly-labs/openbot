@@ -66,8 +66,7 @@ export const messages = {
   "mobile.settings.sessions.title": "Dispositivos conectados",
   "mobile.settings.sessions.loading": "Carregando sessões…",
   "mobile.settings.sessions.refresh": "Atualizar sessões",
-  "mobile.settings.sessions.updateFailed":
-    "Não foi possível atualizar as sessões da conta. Atualize e tente novamente.",
+  "mobile.settings.sessions.loadFailed": "Não foi possível carregar os dispositivos conectados.",
   "mobile.settings.sessions.empty": "Nenhuma sessão ativa da conta.",
   "mobile.settings.sessions.row": "{kind} · Última atividade em {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · Última atividade em {date} · Este dispositivo",
@@ -76,6 +75,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectBody":
     "Isso também encerra as conexões remotas ativas da conta. O dispositivo pode entrar novamente.",
   "mobile.settings.sessions.disconnect": "Desconectar",
+  "mobile.settings.sessions.disconnectFailed": "Não foi possível desconectar o dispositivo.",
   "mobile.settings.dictation.footer":
     "O idioma que você fala ao reconhecimento do celular, em uma conversa por voz e ao ditar. Automático usa o idioma do teclado com que você digita e, depois, o primeiro idioma compatível nas configurações do celular.",
   "mobile.settings.dictation.automatic": "Automático",
@@ -285,7 +285,6 @@ export const messages = {
   "mobile.settings.notificationRules.offline": "Offline",
   "mobile.settings.notificationRules.loadFailed":
     "Não foi possível carregar as configurações de notificação de {server}.",
-  "mobile.settings.notificationRules.retry": "Tentar de novo",
   "mobile.settings.notificationRules.devicesTitle": "Entre dispositivos",
   "mobile.settings.notificationRules.awayOnly": "Enviar ao celular só quando eu estiver ausente",
   "mobile.settings.notificationRules.awayOnlyHint": "Enquanto você usa um computador, o celular fica em silêncio.",
@@ -443,6 +442,7 @@ export const messages = {
   "mobile.settings.voice.unavailable":
     "Esta versão do app não lê respostas em voz alta. Atualize o app para usar a conversa por voz.",
   "mobile.settings.voice.removeFailed": "Não foi possível remover. Tente de novo.",
+  "mobile.settings.voice.models.chooseFailed": "Não foi possível mudar para este modelo. Tente novamente.",
   "mobile.settings.voice.engine.title": "Voz das respostas",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -753,7 +753,8 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "Não foi possível carregar seu link de convite.",
   "mobile.settings.invite.unavailable": "Links de convite não estão disponíveis neste servidor de contas.",
   "mobile.settings.voice.cues.title": "Sons de início e fim",
-  "mobile.settings.voice.cues.footer": "Toca um som curto quando uma conversa por voz começa e quando termina.",
+  "mobile.settings.voice.cues.footer":
+    "Toca um som curto quando uma conversa por voz começa, quando termina e sempre que for a sua vez de falar.",
   "mobile.settings.voice.profile.title": "Só a minha voz",
   "mobile.settings.voice.profile.on": "Ativado",
   "mobile.settings.voice.profile.off": "Desativado",

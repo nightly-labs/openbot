@@ -17,6 +17,7 @@ export const messages = {
   "mobile.link.plugin.view": "查看插件",
   "mobile.link.unavailable.title": "链接不可用",
   "mobile.link.unavailable.description": "该链接无效、已失效，或在手机端不受支持。",
+  "mobile.link.unavailable.home": "返回首页",
   "mobile.link.template.signInTitle": "登录后添加该助手",
   "mobile.link.template.signInDescription": "扫描电脑上 OpenBot 显示的二维码，然后就能在添加前查看该助手。",
   "mobile.link.template.loading": "正在加载助手…",

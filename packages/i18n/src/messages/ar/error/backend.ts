@@ -6,6 +6,8 @@ export const messages = {
   "error.backend.databaseIntegrity": "فشلت قاعدة بيانات OpenBot في فحص السلامة.",
   "error.backend.creditsHoldAdminOnly": "يمكن لمالك هذا الخادم أو مسؤوله فقط السماح للوكلاء باستخدام الأرصدة.",
   "error.backend.creditsHoldShort": "لا توجد أرصدة كافية بعد.",
+  "error.backend.creditsHoldAgentsOff":
+    "لا يمكن للوكلاء على هذا الخادم استخدام الأرصدة. اطلب من مالك الخادم أو مسؤوله تشغيل ذلك.",
   "error.backend.webhookRouteLimit": "يمكن أن يحتوي المضيف على {limit} مهام دورية webhook كحد أقصى.",
   "error.backend.webhookSettingsInvalid": "تحقق من إعدادات webhook وحاول مرة أخرى.",
   "error.backend.webhookSenderSecretInvalid":
@@ -458,6 +460,14 @@ export const messages = {
     "أغلق الموقع أو وكيل ملف تعريف المتصفح هذا الاتصال دون أي رد، لذلك لم تُفتح الصفحة. إذا لم يُفتح أي موقع، فتحقّق من وكيل ملف التعريف.",
   "error.backend.browserProxyComputerUnreachable":
     "الكمبيوتر الذي يستخدمه هذا الملف الشخصي لا يستجيب، لذلك لم تُفتح الصفحة.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "كمبيوتر {name} غير متصل، لذلك لم تُفتح الصفحة. افتح OpenBot على ذلك الكمبيوتر. ويمكن أيضًا للمالك أو المسؤول تغيير وكيل ملف المتصفح هذا إلى «تلقائي».",
+  "error.backend.browserProxyComputerOffline":
+    "الكمبيوتر الذي يستخدمه هذا الملف الشخصي غير متصل، لذلك لم تُفتح الصفحة. افتح OpenBot على ذلك الكمبيوتر. ويمكن أيضًا للمالك أو المسؤول تغيير وكيل ملف المتصفح هذا إلى «تلقائي».",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "لا يجد الكمبيوتر الذي يستخدمه هذا الملف الشخصي هذا الموقع، لذلك لم تُفتح الصفحة. تحقّق من العنوان. إذا لم يُفتح أي موقع، فتحقّق من اتصال ذلك الكمبيوتر بالإنترنت.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "هذا الموقع لا يستجيب للكمبيوتر الذي يستخدمه هذا الملف الشخصي، لذلك لم تُفتح الصفحة. حاول مرة أخرى لاحقًا. إذا لم يُفتح أي موقع، فتحقّق من اتصال ذلك الكمبيوتر بالإنترنت.",
   "error.backend.browserProxyComputerLocalAddress":
     "الكمبيوتر الذي يستخدمه هذا الملف الشخصي يفتح المواقع العامة فقط. ولا يفتح العناوين على شبكة محلية، لذلك لم تُفتح الصفحة.",
   "error.backend.browserCertificateUntrusted": "شهادة الأمان لهذا الموقع غير موثوقة، لذلك لم تُفتح الصفحة.",

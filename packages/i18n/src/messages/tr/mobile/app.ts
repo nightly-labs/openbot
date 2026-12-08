@@ -39,6 +39,7 @@ export const messages = {
   "mobile.app.route.usage": "Kullanım",
   "mobile.app.route.marketplace": "Pazaryeri",
   "mobile.app.route.library": "Kitaplık",
+  "mobile.app.route.dashboard": "Pano",
   "mobile.app.quickAction.search": "Ara",
   "mobile.app.quickAction.share": "OpenBot'u paylaş",
   "mobile.app.quickAction.support": "Dur, beni silme!",

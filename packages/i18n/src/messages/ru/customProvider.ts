@@ -7,7 +7,6 @@ export const messages = {
     "Устанавливайте агентов на этот сервер. При удалении среды выполнения настройки агента, учётные данные и диалоги сохраняются.",
   "customProvider.registry.search": "Поиск в реестре",
   "customProvider.registry.empty": "Нет агентов, подходящих под запрос.",
-  "customProvider.registry.agentId": "ID пользовательского агента",
   "customProvider.registry.install": "Установить",
   "customProvider.registry.update": "Обновить",
   "customProvider.registry.remove": "Удалить среду выполнения",

@@ -7,6 +7,8 @@ export const messages = {
   "error.backend.creditsHoldAdminOnly":
     "Somente um proprietário ou administrador deste servidor pode permitir que os agentes usem créditos.",
   "error.backend.creditsHoldShort": "Ainda não há créditos suficientes.",
+  "error.backend.creditsHoldAgentsOff":
+    "Os agentes deste servidor não podem usar créditos. Peça a um proprietário ou administrador do servidor para ativar.",
   "error.backend.webhookRouteLimit": "Um computador anfitrião pode ter no máximo {limit} rotinas de webhook.",
   "error.backend.webhookSettingsInvalid": "Verifique as configurações do webhook e tente de novo.",
   "error.backend.webhookSenderSecretInvalid":
@@ -503,6 +505,14 @@ export const messages = {
     "O site ou o proxy deste perfil do navegador fechou a conexão sem resposta, por isso a página não abriu. Se nenhum site abrir, verifique o proxy do perfil.",
   "error.backend.browserProxyComputerUnreachable":
     "O computador que este perfil usa não responde, por isso a página não abriu.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "O computador de {name} está offline, por isso a página não abriu. Abra o OpenBot nesse computador. Um proprietário ou administrador também pode mudar o proxy deste perfil do navegador para “Automático”.",
+  "error.backend.browserProxyComputerOffline":
+    "O computador que este perfil usa está offline, por isso a página não abriu. Abra o OpenBot nesse computador. Um proprietário ou administrador também pode mudar o proxy deste perfil do navegador para “Automático”.",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "O computador que este perfil usa não encontra este site, por isso a página não abriu. Verifique o endereço. Se nenhum site abrir, verifique a ligação à internet desse computador.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "Este site não responde ao computador que este perfil usa, por isso a página não abriu. Tente novamente mais tarde. Se nenhum site abrir, verifique a ligação à internet desse computador.",
   "error.backend.browserProxyComputerLocalAddress":
     "O computador que este perfil usa abre apenas sites públicos. Ele não abre endereços de uma rede local, por isso a página não abriu.",
   "error.backend.browserCertificateUntrusted":

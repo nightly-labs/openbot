@@ -28,6 +28,8 @@ const userData = join(root, "user-data");
 const home = join(root, "home");
 const WORKSPACE = "T-ping-e2e";
 const BOT = "UBOT";
+const BOT_ID = "BBOT";
+const OTHER_APP_BOT_ID = "BOTHERAPP";
 const CHANNEL = "C-design";
 const PINGED = "UANNA";
 const OTHER = "UTOM";
@@ -177,7 +179,7 @@ function memoryCredentials(): MessagingCredentials {
   };
 }
 
-function event(type: "message" | "app_mention", user: string, threadTs: string, text: string) {
+function event(type: "message" | "app_mention", user: string, threadTs: string | undefined, text: string) {
   return slackInboundMessage(
     {
       type: "event_callback",
@@ -186,6 +188,7 @@ function event(type: "message" | "app_mention", user: string, threadTs: string, 
     },
     WORKSPACE,
     BOT,
+    BOT_ID,
   );
 }
 
@@ -371,6 +374,22 @@ try {
       "A reply without a mention is told that it mentions the agent.",
     );
     return { mention: "told", reply: "not told" };
+  });
+
+  await step("a mention by the app's bot ID reaches the Orchestrator like a mention (#25883)", async () => {
+    const topLevel = event("message", MENTIONER, undefined, `<@${BOT_ID}> summarize this channel`);
+    assert.ok(topLevel, "A channel message that mentions the app's bot ID was dropped.");
+    assert.equal(topLevel.mentioned, true, "A bot ID mention is not a mention.");
+    assert.equal(topLevel.requiresLink, false, "A bot ID mention needs a linked thread.");
+    assert.equal(topLevel.text, "summarize this channel", "The bot ID stays in the text.");
+    const queued = await waitFor("the delivery of a bot ID mention", () => delivery(deliver(topLevel)));
+    assert.equal(mailbox.messagingOrigin(queued.delivery.id)?.mentioned, true, "The bot ID mention was not stored.");
+    const inThread = event("message", PINGED, thread, `<@${BOT_ID}|OpenBot> also make it bigger`);
+    assert.equal(inThread?.mentioned, true, "A thread reply that starts with the bot ID mention was dropped.");
+    assert.equal(event("message", PINGED, thread, `<@${BOT}> <@${BOT_ID}> again`), null);
+    assert.equal(event("message", MENTIONER, undefined, `<@${OTHER_APP_BOT_ID}> summarize this channel`), null);
+    assert.equal(event("message", PINGED, thread, `<@${OTHER_APP_BOT_ID}> what do you think?`), null);
+    return { topLevel: "delivered", threadReply: "mention", bothForms: "left to app_mention", otherApp: null };
   });
 
   report.passed = true;

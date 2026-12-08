@@ -7,6 +7,8 @@ export const messages = {
   "error.backend.creditsHoldAdminOnly":
     "Alleen een eigenaar of beheerder van deze server kan agents credits laten gebruiken.",
   "error.backend.creditsHoldShort": "Er zijn nog niet genoeg credits.",
+  "error.backend.creditsHoldAgentsOff":
+    "Agents op deze server kunnen geen credits gebruiken. Vraag een eigenaar of beheerder van de server om dit aan te zetten.",
   "error.backend.webhookRouteLimit": "Een host kan maximaal {limit} webhookroutines hebben.",
   "error.backend.webhookSettingsInvalid": "Controleer de webhookinstellingen en probeer het opnieuw.",
   "error.backend.webhookSenderSecretInvalid":
@@ -504,6 +506,14 @@ export const messages = {
     "De site of de proxy van dit browserprofiel heeft de verbinding zonder antwoord gesloten, dus de pagina is niet geopend. Als geen enkele site opent, controleer dan de proxy van het profiel.",
   "error.backend.browserProxyComputerUnreachable":
     "De computer van dit profiel reageert niet, dus de pagina is niet geopend.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "De computer van {name} is offline, dus de pagina is niet geopend. Open OpenBot op die computer. Een eigenaar of beheerder kan de proxy van dit browserprofiel ook op ‘Automatisch’ zetten.",
+  "error.backend.browserProxyComputerOffline":
+    "De computer van dit profiel is offline, dus de pagina is niet geopend. Open OpenBot op die computer. Een eigenaar of beheerder kan de proxy van dit browserprofiel ook op ‘Automatisch’ zetten.",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "De computer van dit profiel vindt deze site niet, dus de pagina is niet geopend. Controleer het adres. Als geen enkele site opent, controleer dan de internetverbinding van die computer.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "Deze site reageert niet op de computer van dit profiel, dus de pagina is niet geopend. Probeer het later opnieuw. Als geen enkele site opent, controleer dan de internetverbinding van die computer.",
   "error.backend.browserProxyComputerLocalAddress":
     "De computer die dit profiel gebruikt, opent alleen openbare sites. Hij opent geen adressen in een lokaal netwerk, dus de pagina is niet geopend.",
   "error.backend.browserCertificateUntrusted":

@@ -44,13 +44,13 @@ import { isFixedSourceText, matchingSourceKeys, type SourceMessages, sourceText 
 import { createOpenBotLogger } from "@openbot/logging";
 import type { CauseCode } from "@openbot/telemetry";
 import { Deferred, Effect, Exit, Fiber, Result, Schema, Scope } from "effect";
+import { CHANNEL_LANGUAGE_RULE } from "./agent/openbot-personality";
 import { isNoUpdateMarkerText, isTextAnswer } from "./agent/routine-quiet-runs";
 import { setChannelFolderSource } from "./agent/workspace-sandbox";
 import { type ChannelOperationError, channelFailure, channelResult, channelSync } from "./channel-effects";
 import {
   assignmentText,
   boundedHistoryPage,
-  CHANNEL_LANGUAGE_RULE,
   ChannelHistory,
   type ChannelTextModel,
   type DeliveredChannelContext,
@@ -2017,7 +2017,30 @@ export class ChannelService {
     if (before !== undefined) return stored;
     const page = { ...stored, tasks: this.store.withSeenDependencies(channelId, stored.tasks) };
     const waits = this.taskWaits(channelId, page.tasks);
-    return waits.length ? { ...page, waits } : page;
+    const startingTaskIds = this.startingTaskIds(channelId, page.tasks);
+    return {
+      ...page,
+      ...(waits.length ? { waits } : {}),
+      ...(startingTaskIds.length ? { startingTaskIds } : {}),
+    };
+  }
+
+  startingTaskIds(channelId: string, tasks: readonly ChannelTask[]): string[] {
+    const starting = new Set(
+      this.store.assignmentsInStates(channelId, ["starting"]).map((assignment) => assignment.taskId),
+    );
+    const stoppedRoots = new Set(
+      tasks.filter((task) => STOPPED_TASK_STATES.includes(task.state)).map((task) => task.id),
+    );
+    return tasks.flatMap((task) =>
+      task.state === "queued" &&
+      task.ownerAgentId &&
+      starting.has(task.id) &&
+      !stoppedRoots.has(task.rootTaskId) &&
+      !this.hooks.usageLimited?.(task.ownerAgentId)
+        ? [task.id]
+        : [],
+    );
   }
 
   taskWaits(channelId: string, tasks: readonly ChannelTask[]): ChannelTaskWait[] {
@@ -2067,6 +2090,7 @@ export class ChannelService {
             workingAgentIds: [...new Set(assignments.map((assignment) => assignment.agentId))],
           },
         ];
+      if (this.hooks.busy(agentId, channelId)) return [{ taskId: task.id, agentId, reason: "agent-working" }];
       if (!task.resources.some(reserves)) return [];
       scheduling ??= this.#scheduling();
       const held = this.#resourceWait(task, scheduling.tasks, scheduling.assignments);
@@ -2421,19 +2445,11 @@ export class ChannelService {
     this.#preparedChanges.set(delivery.delivery.id, this.store.completedMessageChanges(channel.id));
     const delivered = this.#deliveredContext(channel.id, context, agent);
     const budget = this.hooks.contextCharacters?.(agent.id, context.threadId);
-    yield* this.#awaitSummary(channel.id, budget);
     const resumed = this.#resumesAfterSubtasks(assignment);
     if (resumed) this.#resumedDeliveries.add(delivery.delivery.id);
     else this.#resumedDeliveries.delete(delivery.delivery.id);
-    const history = yield* this.#history.prepare(
-      task,
-      agent,
-      this.hooks.agents().find((item) => item.id === channel.leadAgentId),
-      delivered,
-      this.#peers(tasks, task),
-      budget,
-      resumed,
-    );
+    const history = yield* this.#history.prepare(task, agent, delivered, this.#peers(tasks, task), budget, resumed);
+    this.#summarizeAhead(channel.id, { agent, budget });
     if (delivered && history.delta !== null)
       this.#deltas.set(delivery.delivery.id, { sessionId: delivered.sessionId, text: history.delta });
     else this.#deltas.delete(delivery.delivery.id);
@@ -2627,21 +2643,23 @@ export class ChannelService {
     return false;
   }
 
-  #summarizeAhead(channelId: string): void {
+  #summarizeAhead(channelId: string, packet?: { agent: AgentSummary; budget: number | undefined }): void {
     if (this.#stopped || this.#summaries.has(channelId) || this.#deletedChannels.has(channelId)) return;
     const channel = this.store.exists(channelId) ? this.store.get(channelId) : null;
-    const lead = channel ? this.hooks.agents().find((agent) => agent.id === channel.leadAgentId) : undefined;
+    const lead = channel
+      ? (this.hooks.agents().find((agent) => agent.id === channel.leadAgentId) ?? packet?.agent)
+      : undefined;
     if (!channel || channel.archived || !lead) return;
-    if (this.hooks.spareGeneration?.() === false) return;
+    if (!packet && this.hooks.spareGeneration?.() === false) return;
     const fallbacks = this.hooks
       .agents()
       .filter((agent) => agent.id !== lead.id && channel.members.some((member) => member.agentId === agent.id));
     const fiber = Effect.runSync(
       Effect.forkIn(
-        this.#history.summarizeAhead(channelId, lead, fallbacks).pipe(
+        this.#history.summarizeAhead(channelId, lead, fallbacks, packet?.budget).pipe(
           Effect.catch((failure) =>
             Effect.sync(() =>
-              logger.warn("A channel summary after a turn failed.", {
+              logger.warn("A background channel summary failed.", {
                 channelId,
                 reason: failure.cause instanceof Error ? failure.cause.message : String(failure.cause),
               }),
@@ -2656,14 +2674,6 @@ export class ChannelService {
     fiber.addObserver(() => {
       if (this.#summaries.get(channelId) === fiber) this.#summaries.delete(channelId);
     });
-  }
-
-  #awaitSummary(channelId: string, budget: number | undefined): Effect.Effect<void, ChannelOperationError> {
-    const fiber = this.#summaries.get(channelId);
-    if (!fiber) return Effect.void;
-    return channelSync(() => this.#history.needsSummary(channelId, budget)).pipe(
-      Effect.flatMap((needed) => (needed ? Fiber.await(fiber).pipe(Effect.asVoid) : Effect.void)),
-    );
   }
 
   #dispatchEvent(operation: Effect.Effect<void, ChannelOperationError>): void {
@@ -3716,14 +3726,12 @@ export class ChannelService {
     const tasks = yield* channelSync(() => this.store.tasks(channelId));
     let history: Effect.Success<ReturnType<ChannelHistory["prepare"]>>;
     const budget = this.hooks.contextCharacters?.(agent.id, threadId);
-    yield* this.#awaitSummary(channelId, budget);
     try {
       history = channelResult(
         yield* Effect.result(
           this.#history.prepare(
             task,
             agent,
-            this.hooks.agents().find((item) => item.id === this.store.get(channelId).leadAgentId),
             this.#deliveredContext(channelId, context, agent),
             this.#peers(tasks, task),
             budget,
@@ -3733,6 +3741,7 @@ export class ChannelService {
     } catch {
       return false;
     }
+    this.#summarizeAhead(channelId, { agent, budget });
     if (
       (yield* channelSync(() => this.store.tasks(channelId))).find((item) => item.id === task.id)?.revision !==
       task.revision
@@ -4224,6 +4233,7 @@ function terminal(task: ChannelTask): boolean {
   return task.state === "completed" || task.state === "cancelled";
 }
 const ACTIVE_ASSIGNMENT_STATES: readonly ChannelAssignment["state"][] = ["starting", "running", "queued"];
+const STOPPED_TASK_STATES: readonly ChannelTask["state"][] = ["paused", "failed", "cancelled"];
 function channelCandidate(message: ConversationMessage): boolean {
   return (
     message.author === "assistant" ||

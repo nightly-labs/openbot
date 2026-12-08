@@ -5,6 +5,7 @@ import { CHANNEL_PARALLEL_LIMIT, type DynamicIslandPreference } from "@openbot/c
 import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import type { Logger } from "@openbot/logging";
 import type { Browser, Page } from "playwright-core";
+import { completeLines } from "../complete-lines";
 import { NO_SCALE, parseSeedScale, type SeedScale } from "../seed-dev-scale";
 import { type FakeCodexCorpus, writeFakeCodex } from "./bench-fake-codex";
 import type { BenchApp } from "./bench-launch";
@@ -559,7 +560,7 @@ function manyAgents(total: number, channelMembers: number): Scenario {
 async function fakeLogEntries(logPath: string): Promise<DynamicRecord[]> {
   const text = await readFile(logPath, "utf8").catch(() => "");
   const entries: DynamicRecord[] = [];
-  for (const line of text.split("\n")) {
+  for (const line of completeLines(text)) {
     if (!line.trim()) continue;
     const entry = JSON.parse(line);
     if (isDynamicRecord(entry)) entries.push(entry);

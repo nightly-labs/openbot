@@ -51,6 +51,7 @@ export const messages = {
   "mobile.marketplace.loadMore": "Mehr laden",
   "mobile.marketplace.installFailed": "Die Installation wurde nicht abgeschlossen.",
   "mobile.marketplace.listing.notFound": "Dieser Eintrag ist nicht mehr im Marketplace.",
+  "mobile.marketplace.listing.loadFailed": "Dieser Eintrag konnte nicht geladen werden.",
   "mobile.marketplace.listing.creator": "Von {name}",
   "mobile.marketplace.facts.installs": "Installationen",
   "mobile.marketplace.facts.category": "Kategorie",
@@ -64,8 +65,6 @@ export const messages = {
   "mobile.marketplace.facts.accessNone": "Ohne Anmeldung",
   "mobile.marketplace.facts.accessMac": "Nur Mac",
   "mobile.marketplace.permission.admin": "Nur Eigentümer und Administratoren können aus dem Marketplace installieren.",
-  "mobile.marketplace.permission.unavailable":
-    "Dieser Server ist offline, oder sein OpenBot ist dafür zu alt. Aktualisiere OpenBot auf dem Computer, der ihn ausführt.",
   "mobile.marketplace.error.agentUnsupported":
     "Aktualisiere OpenBot auf dem Server, um Agenten aus dem Marketplace hinzuzufügen.",
   "mobile.marketplace.error.agentUpdateUnsupported":
@@ -87,6 +86,7 @@ export const messages = {
   "mobile.marketplace.skill.add": "Fähigkeit hinzufügen",
   "mobile.marketplace.skill.adding": "Fähigkeit wird hinzugefügt",
   "mobile.marketplace.skill.chooseAgents": "Agenten wählen",
+  "mobile.marketplace.skill.loadFailed": "Die Fähigkeit konnte nicht geladen werden.",
   "mobile.marketplace.skill.addNamed": "{name} hinzufügen zu",
   "mobile.marketplace.skill.addToHint": "Wähle die Agenten, die diese Fähigkeit erhalten.",
   "mobile.marketplace.skill.hasIt": "Hinzugefügt",

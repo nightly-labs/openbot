@@ -18,10 +18,14 @@ import { grokMediaItem, grokMediaKind, grokMediaToolKind } from "./grok-media";
 import { grokMcpServerName } from "./mcp-provider-shapes";
 import { isRecord, type ThreadItem } from "./protocol";
 
-interface AcpRetryNotice {
-  readonly sessionId: string;
+interface AcpRetryAttempts {
   readonly attempt: number;
   readonly maxAttempts: number;
+}
+
+export interface AcpRetryNotice {
+  readonly sessionId: string;
+  readonly attempts: AcpRetryAttempts | null;
   readonly unreachable: boolean;
 }
 
@@ -30,7 +34,7 @@ export interface AcpCompactionNotice {
   readonly status: "running" | "completed" | "failed";
 }
 
-export type AcpRetryCause = "unreachable" | "outOfMemory" | "serverError";
+export type AcpRetryCause = "unreachable" | "outOfMemory" | "serverError" | "rateLimited";
 
 export type AcpConnectionFailure = "notFound" | "refused" | "certificate" | "unknown";
 
@@ -113,7 +117,7 @@ export interface AcpFlavor {
   sessionBusy?(error: unknown): boolean;
   sessionStillActive?(error: unknown): boolean;
   configConflict?(error: unknown): boolean;
-  staleSession?(error: unknown): boolean;
+  staleSession?(error: unknown, sessionId: string): boolean;
   keepModelsOnRefreshFailure?: true;
   partialModelsAtStart?: true;
   noModelsAfterRetry?(): string;
@@ -219,6 +223,7 @@ export interface AcpFlavor {
   userQuestions?: AcpUserRequest;
   planApproval?: AcpUserRequest;
   mcpElicitationMethod?: string;
+  elicitationQuestionInTitle?: true;
 }
 
 interface AcpUserRequest {
@@ -313,6 +318,8 @@ export const GROK_ACP_FLAVOR: AcpFlavor = {
     error instanceof RequestError && error.code === -32603 && isRecord(error.data) && error.data.code === "FS_NOT_FOUND"
       ? "confirm-missing"
       : null,
+  sessionNotFound: (error, sessionId) => (error.code === -32602 ? grokSessionNotLoaded(error, sessionId) : null),
+  staleSession: grokSessionNotLoaded,
   userQuestions: {
     method: "x.ai/ask_user_question",
     reply: (questions, answers) => {
@@ -338,7 +345,17 @@ export const GROK_ACP_FLAVOR: AcpFlavor = {
   turnStallMs: 12 * 60_000,
   openToolStallMs: 30 * 60_000,
   turnFailure: grokTurnFailure,
+  failureCause: (error) => (grokModelRefusal(error) ? "content_blocked" : null),
 };
+
+function grokSessionNotLoaded(error: unknown, sessionId: string): boolean {
+  return (
+    error instanceof RequestError &&
+    error.code === -32602 &&
+    typeof error.data === "string" &&
+    error.data.startsWith(`unknown session id: session ${sessionId} is not loaded in this process;`)
+  );
+}
 
 function grokPlanReply(answer: string | undefined): DynamicRecord {
   if (!answer) return { outcome: "abandoned", feedback: PLAN_UNANSWERED };
@@ -347,8 +364,23 @@ function grokPlanReply(answer: string | undefined): DynamicRecord {
   return { outcome: "request_changes", feedback: answer };
 }
 
-function grokTurnFailure(error: unknown, detail: string): string {
+const GROK_MODEL_REFUSAL =
+  /\bstatus 403\b[^:\n]*:\s*permission-denied:\s*((?:I['’]m sorry|I (?:can(?:no|['’])t|won['’]t) (?:help|assist))[^\n]*)/iu;
+
+function grokModelRefusal(error: unknown): string | null {
+  if (!(error instanceof RequestError)) return null;
+  const dataMessage = isRecord(error.data) && typeof error.data.message === "string" ? error.data.message : "";
+  for (const text of [error.message, dataMessage]) {
+    const refusal = GROK_MODEL_REFUSAL.exec(text)?.[1]?.trim();
+    if (refusal) return refusal;
+  }
+  return null;
+}
+
+function grokTurnFailure(error: unknown, detail: string, redact: (text: string) => string): string {
   if (!(error instanceof RequestError)) return detail;
+  const refusal = grokModelRefusal(error);
+  if (refusal) return sourceText("error.provider.grokRefused", { detail: shownFailureDetail(redact(refusal)) });
   const cause = classifyFailure(detail);
   if (cause === "network") return sourceText("error.provider.grokConnectionFailed");
   if (cause === "provider_unavailable" || cause === "timeout") return sourceText("error.provider.grokServiceFailure");
@@ -370,7 +402,7 @@ function grokRetryNotice(method: string, params: DynamicRecord): AcpRetryNotice 
   const { attempt, max_retries: maxAttempts } = update;
   if (unreachable === undefined || typeof sessionId !== "string") return null;
   if (typeof attempt !== "number" || typeof maxAttempts !== "number") return null;
-  return { sessionId, attempt, maxAttempts, unreachable };
+  return { sessionId, attempts: { attempt, maxAttempts }, unreachable };
 }
 
 const GROK_COMPACTION_STATUS: ReadonlyMap<string, AcpCompactionNotice["status"]> = new Map([
@@ -645,13 +677,22 @@ export const MISTRAL_ACP_FLAVOR: AcpFlavor = {
   effortCategories: ["thought_level", "thinking"],
   probeCloseDelayMs: 5_000,
   sessionProcesses: true,
+  retryNotice: vibeRetryNotice,
+  turnStallMs: 13 * 60_000,
   openToolStallMs: 30 * 60_000,
 };
 
+function vibeRetryNotice(method: string, params: DynamicRecord): AcpRetryNotice | null {
+  if (method.replace(/^_/u, "") !== "session/retrying") return null;
+  const { sessionId, category } = params;
+  if (typeof sessionId !== "string") return null;
+  return { sessionId, attempts: null, unreachable: category === "connection" };
+}
+
 function ompSessionNotFound(error: RequestError, sessionId: string): boolean | null {
-  return error.code === -32603
-    ? isRecord(error.data) && error.data.details === `Unsupported ACP session: ${sessionId}`
-    : null;
+  if (error.code !== -32603) return null;
+  const details = isRecord(error.data) ? error.data.details : undefined;
+  return details === `Unsupported ACP session: ${sessionId}` || details === `ACP session not found: ${sessionId}`;
 }
 
 function geminiCliSessionNotFound(error: RequestError, sessionId: string): true | null {
@@ -729,7 +770,20 @@ const CUSTOM_ACP_FLAVOR: AcpFlavor = {
   failureCause: customFailureCause,
 };
 
-const CUSTOM_ANTIGRAVITY_FLAVOR: AcpFlavor = { ...CUSTOM_ACP_FLAVOR, toolCallRunsHiddenMcpTools: true };
+function antigravityUsageWithCachedInput({ usage }: PromptResponse): DynamicRecord | null {
+  if (!usage) return null;
+  return {
+    ...usage,
+    inputTokens: usage.inputTokens + (usage.cachedReadTokens ?? 0) + (usage.cachedWriteTokens ?? 0),
+  };
+}
+
+const CUSTOM_ANTIGRAVITY_FLAVOR: AcpFlavor = {
+  ...CUSTOM_ACP_FLAVOR,
+  toolCallRunsHiddenMcpTools: true,
+  promptUsage: antigravityUsageWithCachedInput,
+  elicitationQuestionInTitle: true,
+};
 
 const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   omp: OMP_ACP_FLAVOR,

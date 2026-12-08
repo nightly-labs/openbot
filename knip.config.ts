@@ -136,6 +136,10 @@ const config: KnipConfig = {
         "@types/ws",
       ],
     },
+    "packages/charts": {
+      entry: ["mobile-view/main.tsx"],
+      project: ["src/**/*.{ts,tsx,css}", "mobile-view/**/*.{ts,tsx,css}"],
+    },
     "packages/*": {
       project: ["src/**/*.{ts,tsx,css}"],
     },

@@ -117,7 +117,7 @@ export const messages = {
   "composer.voice.limitReached": "10 分の上限に達したため録音を停止しました。話した内容はメッセージに入っています。",
   "composer.voice.microphoneStopped": "マイクが停止しました。それまでに話した内容はメッセージに入っています。",
   "composer.voice.languageNotice":
-    "音声入力が認識できるのは英語など 25 のヨーロッパ言語です。ほかの言語には大きなモデル（{size}）が必要で、テキストは停止後に表示されます。",
+    "音声入力は英語など 25 のヨーロッパ言語から言語を自動で判別します。ほかの言語の場合や、違う言語で書かれる場合は、大きなモデル（{size}）を使ってください。その場合、テキストは停止後に表示されます。",
   "composer.voice.languageNotice.action": "別の言語を話す",
   "composer.send.saveQueued": "キューのメッセージを保存",
   "composer.send.voice": "音声メッセージを送信",
@@ -150,6 +150,13 @@ export const messages = {
   "composer.voice.prepareFailed": "音声モデルを準備できませんでした。もう一度お試しください。",
   "composer.voice.noSpeechRecorded": "音声が録音されませんでした。",
   "composer.voice.noSpeechDetected": "音声が検出されませんでした。",
+  "composer.voice.silentMicrophone": "マイク「{microphone}」から音が届いていません。",
+  "composer.voice.silentMicrophoneUnnamed": "マイクから音が届いていません。",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "システム設定 → サウンドを開き、入力でマイクを選んでください。システム設定 → プライバシーとセキュリティ → マイクで許可されていることも確認してください。",
+  "composer.voice.silentMicrophoneHelp.windows": "設定 → システム → サウンドを開き、入力でマイクを選んでください。",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "コンピューターのサウンド設定を開き、入力デバイスとしてマイクを選んでください。",
   "composer.voice.readFailed": "返信を読み上げられませんでした。",
   "composer.voice.languageUnsupported": "返信を読み上げられませんでした。この言語にはまだ対応していません。",
   "composer.error.saveEditTryAgain": "このコンピューターに編集を保存できませんでした。もう一度お試しください。",

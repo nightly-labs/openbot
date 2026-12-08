@@ -20,6 +20,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ExecutorService
+import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
@@ -41,6 +42,8 @@ private const val MAXIMUM_SEGMENT_SAMPLES = 25 * CAPTURE_SAMPLE_RATE
 private const val LEADING_SILENCE_SAMPLES = 4_800
 /** How often the words of the current segment are recognized again while the user speaks. */
 private const val INTERIM_FRAMES = 10
+private const val RECOGNITION_PEAK = 0.7f
+private const val MAXIMUM_RECOGNITION_GAIN = 10f
 
 /** The speech models of the phone in sherpa-onnx. */
 internal enum class RecognizerModel { PARAKEET, QWEN3_ASR, WHISPER, ZIPFORMER, SENSE_VOICE }
@@ -569,10 +572,19 @@ internal class SpeechCapture(
 
   private fun decode(samples: FloatArray): String =
     try {
-      recognizer()?.decode(samples) ?: ""
+      recognizer()?.decode(atRecognitionLevel(samples)) ?: ""
     } catch (error: Throwable) {
       ""
     }
+
+  private fun atRecognitionLevel(samples: FloatArray): FloatArray {
+    var peak = 0f
+    for (sample in samples) peak = max(peak, abs(sample))
+    if (peak <= 0f) return samples
+    val gain = min(MAXIMUM_RECOGNITION_GAIN, RECOGNITION_PEAK / peak)
+    if (gain <= 1f) return samples
+    return FloatArray(samples.size) { index -> samples[index] * gain }
+  }
 
   private fun sendAudio(frame: FloatArray) {
     val bytes = ByteBuffer.allocate(frame.size * 2).order(ByteOrder.LITTLE_ENDIAN)

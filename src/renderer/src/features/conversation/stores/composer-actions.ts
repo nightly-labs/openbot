@@ -21,6 +21,8 @@ import {
   type ComposerPasteResult,
   type ComposerSelection,
   expandComposerMentions,
+  insertAtSelection,
+  insertPastedText,
 } from "@openbot/ui/features/conversation/ComposerEditor";
 import { currentText } from "@openbot/ui/text";
 import { playActionSound } from "../../../action-sounds";
@@ -31,8 +33,6 @@ import {
   copyComposerDraft,
   draftAfterEndedEdit,
   EMPTY_DRAFT,
-  insertAtSelection,
-  insertPastedText,
   QUEUE_EDIT_STORAGE_KEY,
   queueEditChanged,
   type StoredQueueEdit,

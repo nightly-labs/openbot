@@ -51,6 +51,10 @@ export const messages = {
   "error.skill.localNoRevisions": "Yerel becerinin yayımlanmış revizyonu yok.",
   "error.skill.localNotFound": "Bu yerel beceri yok. Kimliğini yerel beceriler listesinden kontrol edin.",
   "error.skill.localRevisionNotFound": "Bu yerel becerinin {revision} revizyonu yok. En son revizyonu {latest}.",
+  "error.skill.localRevisionAhead":
+    "Bu becerinin {revision} revizyonu henüz yok. En son revizyonu {latest}. expectedRevision değerini {latest} yapın.",
+  "error.skill.localRevisionChanged":
+    "Bu beceri {revision} revizyonundan sonra değişti. En son revizyonu {latest}. Revize etmeden önce okuyun.",
   "error.skill.localNameTaken": "Bu ada sahip yerel bir beceri zaten mevcut. Bunun yerine revize edin.",
   "error.skill.localNameClash":
     'Bu ad ve "{name}" yerel becerisi aynı "{slug}" değerine dönüşüyor. O beceriyi değiştirmek için revize edin. Yeni bir beceri eklemek için bu addaki Latin harflerini veya rakamları değiştirin.',

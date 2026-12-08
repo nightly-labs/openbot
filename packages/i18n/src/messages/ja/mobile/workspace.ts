@@ -12,6 +12,8 @@ export const messages = {
   "mobile.workspace.status.attempt": "試行 {attempt}/{limit}",
   "mobile.workspace.status.attemptPrefix": "試行 ",
   "mobile.workspace.status.retryIn": "{seconds} 秒後に再試行します",
+  "mobile.workspace.status.savedCopy": "保存済みのコピー",
+  "mobile.workspace.status.tryNow": "再試行",
   "mobile.workspace.section.agents": "エージェント",
   "mobile.workspace.error.directoryUnavailable": "サーバーディレクトリを利用できません。",
   "mobile.workspace.error.sectionsLoadFailed": "フォルダーを読み込めませんでした。もう一度お試しください。",
