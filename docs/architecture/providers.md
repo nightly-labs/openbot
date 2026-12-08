@@ -1485,8 +1485,8 @@ sign-in state from peers below protocol 8, and `providers-v8` carries it.
 
 The built-in Command Code provider (id `commandcode`) starts the user's Command Code CLI in ACP
 mode (`cmd acp` on macOS and Linux, `cmdc acp` on Windows). OpenBot does not install or manage this
-CLI. Connect runs `cmd login` (`cmdc login` on Windows) in a terminal window, because the CLI's own
-sign-in is an interactive TUI that exits at once without a real console; disconnect runs `cmd logout`
+CLI. Connect runs `cmd login` (`cmdc login` on Windows), because the CLI's own sign-in is an
+interactive TUI that exits at once without a real console; disconnect runs `cmd logout`
 (`cmdc logout`). On Windows that console is created hidden: `Start-Process -WindowStyle Hidden` hides
 the window but still gives the CLI a real console, so Ink keeps its TTY and raw mode, and the browser
 page the CLI opens is the visible surface. The helper waits on that one CLI process
@@ -1494,15 +1494,27 @@ page the CLI opens is the visible surface. The helper waits on that one CLI proc
 because `-Wait` follows the whole process tree: a CLI that leaves an npm update-check child alive
 would keep the login helper running after the CLI itself exited. The terminal on macOS receives the
 same `COMMANDCODE_ENV` as the ACP process, passed through `/usr/bin/env`, so the CLI's update check
-stays off there too. On Linux, Connect picks the first terminal emulator on `PATH` that is installed:
-`x-terminal-emulator`, `gnome-terminal`, `konsole`, `xfce4-terminal`, then `xterm`, each with its own
-"run this command" flag, because a stock GNOME or KDE desktop has no `xterm`. When none is found, the
-Connect button reports `error.provider.terminalLoginFailed` instead of a bare `ENOENT`. If the browser
-does not open, the user can run `cmdc login` in their own
-terminal; Settings shows "Finish the sign-in if a browser page opens" and keeps the connect attempt
-cancellable. A CLI that falls back to printing a login URL or asking for a pasted key cannot show
-that text in a hidden console: OpenBot does not read the console's output, because a pipe would cost
-Ink its TTY, so that fallback stays a known limitation of the hidden window. The CLI owns its authentication in
+stays off there too.
+
+On Linux OpenBot does not look for a terminal emulator at all. It runs the CLI in a pseudo-terminal
+of its own ([`provider-pty-login.ts`](../../src/backend/provider-pty-login.ts)) with the
+`@lydell/node-pty` module that already backs the agent terminal and is already unpacked from the
+asar by `electron-builder.yml`, so a stock GNOME, KDE or headless host needs no `xterm`,
+`gnome-terminal`, `konsole` or `xfce4-terminal` and no display server. The spawned CLI is the leader
+of the pseudo-terminal's session, so Cancel and the login timeout signal the whole group
+(`SIGTERM`, then `SIGKILL` after two seconds) and no `cmd login` outlives OpenBot. OpenBot always
+drains the output, because a pseudo-terminal blocks a chatty CLI once the buffer fills. That read also
+covers the CLI's own fallback: when it cannot start a browser it prints its authorization page and
+waits for a pasted key, and OpenBot opens that page in its own browser surface instead
+([`provider-pty-browser-link.ts`](../../src/backend/provider-pty-browser-link.ts)). Only an `https`
+page on `commandcode.ai` or one of its subdomains is accepted, so text in the login output cannot
+make OpenBot open another site.
+
+If the browser still does not open, the user can run `cmd login` in their own terminal; Settings shows
+"Finish the sign-in if a browser page opens" and keeps the connect attempt cancellable. A CLI that
+falls back to asking for a pasted key cannot read that key from the hidden console on Windows:
+OpenBot does not read the Windows console's output, because a pipe would cost Ink its TTY, so that
+fallback stays a known limitation of the hidden window. The CLI owns its authentication in
 `~/.commandcode/auth.json`; OpenBot reads it to refresh provider state, but it contains `userName`
 rather than an email address. A signed-out ACP session reports authentication required, so OpenBot
 does not offer models until the user signs in. Each agent session gets its own CLI process because

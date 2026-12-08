@@ -255,8 +255,9 @@ describe("Command Code provider", () => {
       sessionProcesses: true,
     });
     const driver = requireProviderDriver("commandcode");
-    // `cmdc login` is an Ink TUI: it needs a real console, so sign-in runs `login` in a terminal window
-    // instead of a detached pipe, which makes Ink throw "Raw mode is not supported" and exit at once.
+    // `cmdc login` is an Ink TUI: it needs a real TTY, so sign-in runs `login` in OpenBot's own
+    // pseudo-terminal instead of a detached pipe, which makes Ink throw "Raw mode is not supported"
+    // and exit at once.
     expect(driver.signIn).toMatchObject({ kind: "terminal", argv: ["login"] });
     expect(driver.signOut).toMatchObject({ argv: ["logout"] });
     // The login spawn must keep the CLI's own update check off: that check spawns an npm child that

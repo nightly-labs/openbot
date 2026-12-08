@@ -254,6 +254,12 @@ type ProviderSignIn =
       argv?: readonly string[];
       env?: Readonly<Record<string, string>>;
       hidden?: boolean;
+      /**
+       * Domains whose authorization page OpenBot opens itself when the CLI says it could not start a
+       * browser. The embedded pseudo-terminal keeps that message invisible, so without this the user
+       * would wait for a link they cannot see.
+       */
+      browserFallbackDomains?: readonly string[];
     }
   | { kind: "muse-device"; timeoutMs: number }
   | AcpAuthenticateSignIn;
@@ -1465,6 +1471,10 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       // The login flow opens the browser itself; hiding the console avoids a stray window while the
       // hidden console still gives Ink the TTY it requires.
       hidden: true,
+      // If the CLI cannot start a browser, it prints its authorization page and waits for a pasted
+      // key. The terminal now belongs to OpenBot, so OpenBot reads that page from the output and opens
+      // it the same way the other providers do.
+      browserFallbackDomains: ["commandcode.ai"],
     },
     signOut: { argv: ["logout"], env: () => ({ ...COMMANDCODE_ENV }), timeoutMs: 30_000 },
     signInFiles: () => [commandCodeAuthFile()],

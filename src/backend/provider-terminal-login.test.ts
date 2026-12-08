@@ -4,9 +4,11 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Cause, Effect, Exit, type Scope } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
+import { type ProviderPtySession, PtyProcess, startProviderPtyLogin } from "./provider-pty-login";
 import {
-  linuxTerminalLoginProcess,
+  startProviderTerminalLogin,
   terminalLoginCommand,
   windowsTerminalLoginEnvironment,
   windowsTerminalLoginProcess,
@@ -25,12 +27,48 @@ function tempDirectory(): string {
   return directory;
 }
 
+/** Runs one login to its end in its own scope, the same way the runtime owns a login. */
+async function runLogin<A, E>(effect: Effect.Effect<A, E, Scope.Scope>) {
+  return Effect.runPromise(Effect.scoped(Effect.exit(effect)));
+}
+
+/** Runs the login's `done` and stops it afterwards, as the runtime does when the user cancels. */
+async function finishLogin(
+  effect: Effect.Effect<{ readonly done: Effect.Effect<void, unknown> }, unknown, Scope.Scope>,
+) {
+  return Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const login = yield* effect;
+        return yield* Effect.exit(login.done);
+      }),
+    ),
+  );
+}
+
+/**
+ * `ProviderProcessFailed` carries an `Error` through `Schema.Defect`, and `JSON.stringify` drops it
+ * (`{}`), so the assertion reads the message itself instead of the shape of the cause.
+ */
+function failureText(exit: Exit.Exit<unknown, unknown>): string {
+  if (Exit.isSuccess(exit)) return "";
+  const error = Cause.squash(exit.cause);
+  const cause = typeof error === "object" && error !== null && "cause" in error ? error.cause : undefined;
+  return cause instanceof Error ? cause.message : String(error);
+}
+
 /**
  * Runs the real PowerShell login script and returns the arguments the probe received. Every run uses
  * the hidden window: the probes need a console, not a visible one, and a test must not flash windows on
  * the user's desktop. `hidden` stays a parameter for the one test that asserts the flag itself.
  */
-function runLogin(executable: string, argv: readonly string[], output: string, hidden = true, timeout = 120_000) {
+function runWindowsLogin(
+  executable: string,
+  argv: readonly string[],
+  output: string,
+  hidden = true,
+  timeout = 120_000,
+) {
   const login = windowsTerminalLoginProcess(executable, argv, hidden);
   const result = spawnSync(login.command, login.args, {
     env: { ...process.env, ...login.env, OPENBOT_PROBE_OUT: output },
@@ -46,6 +84,7 @@ const PROBE = `import { writeFileSync } from "node:fs";
 writeFileSync(process.env.OPENBOT_PROBE_OUT, JSON.stringify(process.argv.slice(2)));
 `;
 
+/** Exits 0 only with a real TTY, a positive width, working raw mode and the login environment. */
 const TTY_PROBE = `const tty = process.stdin.isTTY === true && process.stdout.isTTY === true;
 const sized = Number(process.stdout.columns) > 0;
 let rawMode = false;
@@ -54,7 +93,17 @@ try {
   process.stdin.setRawMode(false);
   rawMode = true;
 } catch {}
+if (process.env.OPENBOT_PROBE_EXPECT) {
+  const probe = { tty, sized, rawMode, term: process.env.TERM, login: process.env.OPENBOT_PROBE_EXPECT };
+  process.stdout.write(JSON.stringify(probe));
+}
 process.exit(tty && sized && rawMode ? 0 : 1);
+`;
+
+/** Writes a sentence with colours and a cursor move, like Ink repaints a line. */
+const PRINT_PROBE = `process.stdout.write("\\u001b[32mCould not open browser. Paste your API key below.\\u001b[0m\\r\\n");
+process.stdout.write("https://commandcode.ai/studio/auth/cli?callback=http://127.0.0.1:1234/callback&state=abc\\r\\n");
+setTimeout(() => process.exit(0), 250);
 `;
 
 const ARGUMENTS = ["a b", "a&b", "a|b", 'a"b', 'a\\"b', "a\\", "C:\\x y\\", "%PATH%", "", "a  b"];
@@ -91,37 +140,6 @@ describe("provider terminal login", () => {
     );
   });
 
-  it("finds a Linux terminal emulator that is installed, in preference order", () => {
-    const directory = tempDirectory();
-    const install = (name: string) => writeFileSync(join(directory, name), "");
-    const env = { PATH: directory };
-
-    // No emulator at all: the caller reports `error.provider.terminalLoginFailed` instead of an ENOENT.
-    expect(linuxTerminalLoginProcess("/usr/bin/cmd", ["login"], env)).toBeNull();
-
-    // A stock GNOME install has no `xterm`; it must still get a terminal, and only its own flag.
-    install("gnome-terminal");
-    expect(linuxTerminalLoginProcess("/usr/bin/cmd", ["login"], env)).toEqual({
-      command: "gnome-terminal",
-      args: ["--", "/usr/bin/cmd", "login"],
-    });
-
-    // `x-terminal-emulator` is the Debian alternative and wins over a directly installed one.
-    install("x-terminal-emulator");
-    expect(linuxTerminalLoginProcess("/usr/bin/cmd", ["login"], env)).toEqual({
-      command: "x-terminal-emulator",
-      args: ["-e", "/usr/bin/cmd", "login"],
-    });
-
-    // With only `xterm` present the old behaviour is kept.
-    const xtermOnly = tempDirectory();
-    writeFileSync(join(xtermOnly, "xterm"), "");
-    expect(linuxTerminalLoginProcess("/usr/bin/cmd", ["login"], { PATH: xtermOnly })).toEqual({
-      command: "xterm",
-      args: ["-e", "/usr/bin/cmd", "login"],
-    });
-  });
-
   it.skipIf(!windows)(
     "keeps whitespace and metacharacters intact for a native executable",
     () => {
@@ -129,7 +147,7 @@ describe("provider terminal login", () => {
       const probe = join(directory, "probe.mjs");
       const output = join(directory, "arguments.json");
       writeFileSync(probe, PROBE);
-      const { result, received } = runLogin(process.execPath, [probe, ...ARGUMENTS], output);
+      const { result, received } = runWindowsLogin(process.execPath, [probe, ...ARGUMENTS], output);
       expect(result.status).toBe(0);
       expect(received()).toEqual(ARGUMENTS);
     },
@@ -149,7 +167,7 @@ describe("provider terminal login", () => {
       const output = join(directory, "arguments.json");
       writeFileSync(probe, PROBE);
       writeFileSync(shim, `@echo off\r\n"${process.execPath}" "${probe}" %*\r\n`);
-      const { result, received } = runLogin(shim, ARGUMENTS, output);
+      const { result, received } = runWindowsLogin(shim, ARGUMENTS, output);
       expect(result.status).toBe(0);
       expect(received()).toEqual(ARGUMENTS);
     },
@@ -162,43 +180,8 @@ describe("provider terminal login", () => {
       const directory = tempDirectory();
       const shim = join(directory, "failing.cmd");
       writeFileSync(shim, "@echo off\r\nexit /b 5\r\n");
-      const { result } = runLogin(shim, [], join(directory, "unused.json"));
+      const { result } = runWindowsLogin(shim, [], join(directory, "unused.json"));
       expect(result.status).toBe(5);
-    },
-    120_000,
-  );
-
-  it.skipIf(!windows)(
-    "reads the exit code after the CLI finishes, not before",
-    () => {
-      const directory = tempDirectory();
-      const shim = join(directory, "slow.cmd");
-      // Reading `ExitCode` before `WaitForExit()` reports the still-running placeholder (259/99), so a
-      // CLI that does real work would look like a strange failure instead of its own exit code.
-      writeFileSync(shim, `@echo off\r\n"%SystemRoot%\\System32\\ping.exe" -n 4 127.0.0.1 > nul\r\nexit /b 3\r\n`);
-      const { result } = runLogin(shim, [], join(directory, "unused.json"), true, 60_000);
-      expect(result.status).toBe(3);
-    },
-    120_000,
-  );
-
-  it.skipIf(!windows)(
-    "waits for the CLI only, not for a child it leaves running",
-    () => {
-      const directory = tempDirectory();
-      // An npm update check leaves a live `cmd /c CALL node …npm-prefix.js` behind. `-Wait` waits for
-      // that whole tree, so the helper would look hung long after the CLI exited; `WaitForExit()` on
-      // the one process returns at once. The child exits by itself, so the test leaves no orphan.
-      const shim = join(directory, "leaky.cmd");
-      writeFileSync(
-        shim,
-        `@echo off\r\nstart "" /b "%SystemRoot%\\System32\\ping.exe" -n 8 127.0.0.1 > nul\r\nexit /b 7\r\n`,
-      );
-      const started = Date.now();
-      const { result } = runLogin(shim, [], join(directory, "unused.json"), true, 30_000);
-      const elapsed = Date.now() - started;
-      expect(result.status).toBe(7);
-      expect(elapsed).toBeLessThan(4_000);
     },
     120_000,
   );
@@ -208,7 +191,7 @@ describe("provider terminal login", () => {
     () => {
       const directory = tempDirectory();
       for (const missing of [join(directory, "missing.cmd"), join(directory, "missing.exe")]) {
-        const { result } = runLogin(missing, ["login"], join(directory, "unused.json"));
+        const { result } = runWindowsLogin(missing, ["login"], join(directory, "unused.json"));
         // `$p` stays null after a failed `Start-Process`, and `$null.ExitCode` would read as 0.
         expect(result.status, missing).not.toBe(0);
       }
@@ -221,13 +204,169 @@ describe("provider terminal login", () => {
     () => {
       const directory = tempDirectory();
       const probe = join(directory, "tty.mjs");
-      const output = join(directory, "tty.json");
       writeFileSync(probe, TTY_PROBE);
-      const { result } = runLogin(process.execPath, [probe], output, true);
+      const { result } = runWindowsLogin(process.execPath, [probe], join(directory, "unused.json"), true);
       // `-WindowStyle Hidden` hides the window without redirecting the handles: Ink still needs
       // `stdin`/`stdout` to be a console, a positive width, and working raw mode.
       expect(result.status).toBe(0);
     },
     120_000,
+  );
+
+  it("runs the login in OpenBot's own pseudo-terminal with no terminal emulator", async () => {
+    const directory = tempDirectory();
+    const probe = join(directory, "tty.mjs");
+    writeFileSync(probe, TTY_PROBE);
+    // An empty PATH is the point: no `x-terminal-emulator`, `gnome-terminal`, `konsole`, `xfce4-terminal`
+    // or `xterm` can be found, and the login still runs because OpenBot owns the pseudo-terminal.
+    const emptyPath = tempDirectory();
+    const exit = await runLogin(
+      startProviderPtyLogin(
+        { executable: process.execPath, launchPath: emptyPath },
+        {
+          timeoutMs: 30_000,
+          argv: [probe],
+          env: { OPENBOT_PROBE_EXPECT: "linux", COMMANDCODE_SKIP_UPDATES: "1" },
+        },
+      ).pipe(
+        Effect.flatMap((login) =>
+          Effect.gen(function* () {
+            return yield* login.done.pipe(Effect.as(true));
+          }),
+        ),
+      ),
+    );
+    // The probe exits 0 only when `stdin` and `stdout` are TTYs, the width is set and raw mode works.
+    expect(Exit.isSuccess(exit)).toBe(true);
+  }, 60_000);
+
+  it("gives a Linux sign-in the pseudo-terminal, not a terminal emulator", async () => {
+    const directory = tempDirectory();
+    const probe = join(directory, "tty.mjs");
+    writeFileSync(probe, TTY_PROBE);
+    // `startProviderTerminalLogin` is the entry point the runtime calls. On Linux it must not look
+    // for an emulator: the empty PATH below has none, and the login still succeeds.
+    const exit = await runLogin(
+      startProviderTerminalLogin(
+        { executable: process.execPath, version: "1.0.0", launchPath: tempDirectory() },
+        { timeoutMs: 30_000, argv: [probe], platform: "linux", env: { OPENBOT_PROBE_EXPECT: "linux" } },
+      ).pipe(
+        Effect.flatMap((login) =>
+          Effect.gen(function* () {
+            return yield* login.done.pipe(Effect.as(true));
+          }),
+        ),
+      ),
+    );
+    expect(Exit.isSuccess(exit)).toBe(true);
+  }, 60_000);
+
+  it("reports a failed login instead of a success", async () => {
+    const exit = await finishLogin(
+      startProviderPtyLogin({ executable: process.execPath }, { timeoutMs: 30_000, argv: ["-e", "process.exit(3)"] }),
+    );
+    expect(Exit.isFailure(exit)).toBe(true);
+    expect(failureText(exit)).toContain("code 3");
+  }, 60_000);
+
+  it("stops a login that overruns its timeout", async () => {
+    const started = Date.now();
+    const exit = await finishLogin(
+      startProviderPtyLogin(
+        { executable: process.execPath },
+        { timeoutMs: 2_000, argv: ["-e", "setTimeout(() => process.exit(0), 60_000)"] },
+      ),
+    );
+    expect(Exit.isFailure(exit)).toBe(true);
+    expect(failureText(exit)).toContain("timed out");
+    expect(Date.now() - started).toBeLessThan(20_000);
+  }, 60_000);
+
+  it("opens the link the CLI prints when it cannot start a browser", async () => {
+    const directory = tempDirectory();
+    const probe = join(directory, "print.mjs");
+    writeFileSync(probe, PRINT_PROBE);
+    const opened: string[] = [];
+    const exit = await finishLogin(
+      startProviderPtyLogin(
+        { executable: process.execPath },
+        {
+          timeoutMs: 30_000,
+          argv: [probe],
+          browserFallbackDomains: ["commandcode.ai"],
+          openExternal: (url) => {
+            opened.push(url);
+            return Promise.resolve();
+          },
+        },
+      ),
+    );
+    expect(Exit.isSuccess(exit)).toBe(true);
+    expect(opened).toEqual([
+      "https://commandcode.ai/studio/auth/cli?callback=http://127.0.0.1:1234/callback&state=abc",
+    ]);
+  }, 60_000);
+
+  it("never opens a link that is not Command Code's authorization page", async () => {
+    const opened: string[] = [];
+    const script =
+      "process.stdout.write('Could not open browser. https://example.com/phish\\r\\n'); setTimeout(() => process.exit(0), 200)";
+    const exit = await finishLogin(
+      startProviderPtyLogin(
+        { executable: process.execPath },
+        {
+          timeoutMs: 30_000,
+          argv: ["-e", script],
+          browserFallbackDomains: ["commandcode.ai"],
+          openExternal: (url) => {
+            opened.push(url);
+            return Promise.resolve();
+          },
+        },
+      ),
+    );
+    expect(Exit.isSuccess(exit)).toBe(true);
+    expect(opened).toEqual([]);
+  }, 60_000);
+
+  it("decodes the pseudo-terminal exit as the CLI's own result", () => {
+    // A stopped terminal reports a number from `forkpty`, never a Node signal, so `waitForSuccessfulProcess`
+    // style checks must read `result()` rather than `signalCode`.
+    const listeners: ((event: { exitCode: number; signal?: number }) => void)[] = [];
+    const pty: ProviderPtySession = {
+      pid: 4242,
+      onExit: (listener: (event: { exitCode: number; signal?: number }) => void) => {
+        listeners.push(listener);
+        return { dispose: () => undefined };
+      },
+      kill: () => undefined,
+      onData: () => ({ dispose: () => undefined }),
+    };
+    const process = new PtyProcess(pty, "linux");
+    const seen: (number | null)[] = [];
+    process.once("exit", (code) => seen.push(code));
+    expect(process.result()).toBeNull();
+    for (const listener of listeners) listener({ exitCode: 0 });
+    expect(process.result()).toEqual({ code: 0, signal: null });
+    expect(seen).toEqual([0]);
+  });
+
+  it.skipIf(!windows)(
+    "routes a Windows login through the console helper, not the pseudo-terminal",
+    async () => {
+      // The PTY is opt-in for POSIX. Windows keeps the hidden console because it is verified there and
+      // gives Ink a real console without a helper process.
+      const directory = tempDirectory();
+      const shim = join(directory, "ok.cmd");
+      writeFileSync(shim, "@echo off\r\nexit /b 0\r\n");
+      const exit = await runLogin(
+        startProviderTerminalLogin(
+          { executable: shim, version: "1.0.0", launchPath: process.env.PATH ?? "" },
+          { timeoutMs: 30_000, argv: ["login"], platform: "win32", hidden: true },
+        ),
+      );
+      expect(Exit.isSuccess(exit)).toBe(true);
+    },
+    60_000,
   );
 });

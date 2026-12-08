@@ -1,6 +1,4 @@
 import { execFile, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, type Scope } from "effect";
@@ -8,6 +6,7 @@ import type { CliLoginProcess } from "./agent/cli-login-flow";
 import { waitForSuccessfulProcess } from "./agent/provider-status";
 import { type AgentCliInfo, batchArgument, cliPathEnvironment, isWindowsLauncherScript } from "./cli";
 import { type ProviderClientOperationError, providerCall, providerSync } from "./provider-client-effects";
+import { startProviderPtyLogin } from "./provider-pty-login";
 import { stopProcessTree } from "./windows-process-tree";
 
 const execute = promisify(execFile);
@@ -81,6 +80,9 @@ export function terminalLoginCommand(
  * `-WindowStyle Hidden` only hides the window: the child still gets a real console, so Ink keeps its
  * TTY and raw mode. Hiding is opt-in, because a CLI that prints a link or asks for a pasted key needs
  * the window to stay visible.
+ *
+ * Windows keeps this console helper. Linux does not use it: `startProviderTerminalLogin` runs the CLI
+ * in OpenBot's own pseudo-terminal there (`provider-pty-login.ts`), so no terminal emulator is needed.
  */
 const WINDOWS_LOGIN_SCRIPT =
   '$windowStyle = if ($env:OPENBOT_LOGIN_WINDOW -eq "hidden") { "Hidden" } else { "Normal" }; ' +
@@ -145,44 +147,10 @@ export function windowsTerminalLoginProcess(
 }
 
 /**
- * Linux has no single terminal emulator. `xterm` is the smallest common one but is missing from a
- * stock GNOME or KDE install, so a hard-coded `spawn("xterm")` turns Connect into ENOENT there.
- * Each entry also carries its own "run this program" flag: `gnome-terminal` separates the command
- * with `--`, and `xfce4-terminal` uses `-x`, so one shared argument list would be wrong.
+ * Linux has no single terminal emulator, and the sign-in does not need one. OpenBot runs the CLI in
+ * its own pseudo-terminal (`provider-pty-login.ts`), which gives Ink a real TTY on every distribution
+ * and on a headless host, without `gnome-terminal`, `konsole` or `xterm` on the machine.
  */
-const LINUX_TERMINALS: readonly {
-  readonly command: string;
-  readonly args: (executable: string, argv: readonly string[]) => string[];
-}[] = [
-  { command: "x-terminal-emulator", args: (executable, argv) => ["-e", executable, ...argv] },
-  { command: "gnome-terminal", args: (executable, argv) => ["--", executable, ...argv] },
-  { command: "konsole", args: (executable, argv) => ["-e", executable, ...argv] },
-  { command: "xfce4-terminal", args: (executable, argv) => ["-x", executable, ...argv] },
-  { command: "xterm", args: (executable, argv) => ["-e", executable, ...argv] },
-];
-
-function onSearchPath(command: string, searchPath: string | undefined): boolean {
-  if (!searchPath) return false;
-  return searchPath.split(delimiter).some((folder) => folder.length > 0 && existsSync(join(folder, command)));
-}
-
-/**
- * Picks the first terminal emulator that exists on `PATH`, in the preference order above, so a
- * GNOME or KDE desktop gets its own terminal instead of failing on a missing `xterm`. Returns null
- * when none is found; the caller then reports `error.provider.terminalLoginFailed` rather than
- * letting the spawn fail with a bare ENOENT.
- */
-export function linuxTerminalLoginProcess(
-  executable: string,
-  argv: readonly string[],
-  env: NodeJS.ProcessEnv = process.env,
-): { command: string; args: string[] } | null {
-  for (const terminal of LINUX_TERMINALS)
-    if (onSearchPath(terminal.command, env.PATH)) {
-      return { command: terminal.command, args: terminal.args(executable, argv) };
-    }
-  return null;
-}
 
 export const startProviderTerminalLogin = Effect.fn("ProviderTerminalLogin.start")(function* (
   cli: AgentCliInfo,
@@ -191,10 +159,24 @@ export const startProviderTerminalLogin = Effect.fn("ProviderTerminalLogin.start
     readonly argv?: readonly string[];
     readonly env?: Readonly<Record<string, string>>;
     readonly hidden?: boolean;
+    /** Test seam: the platform decides the helper, and defaults to the host's own. */
+    readonly platform?: NodeJS.Platform;
+    /** Opens a link the CLI prints when it cannot start a browser itself. */
+    readonly openExternal?: (url: string) => Promise<void>;
+    /** Domains accepted for that link; absent disables the fallback. */
+    readonly browserFallbackDomains?: readonly string[];
   },
 ): Effect.fn.Return<CliLoginProcess, ProviderClientOperationError, Scope.Scope> {
-  const { timeoutMs, argv = [], env = {}, hidden = false } = command;
-  if (process.platform === "darwin") {
+  const {
+    timeoutMs,
+    argv = [],
+    env = {},
+    hidden = false,
+    platform = process.platform,
+    openExternal,
+    browserFallbackDomains,
+  } = command;
+  if (platform === "darwin") {
     const opened = yield* providerCall(() =>
       execute("/usr/bin/osascript", ["-e", OPEN_MAC, terminalLoginCommand(cli.executable, argv, env)], {
         timeout: 30_000,
@@ -217,18 +199,18 @@ export const startProviderTerminalLogin = Effect.fn("ProviderTerminalLogin.start
     );
     return { child, done: waitForSuccessfulProcess(child, timeoutMs) };
   }
+  if (platform !== "win32") {
+    return yield* startProviderPtyLogin(cli, {
+      timeoutMs,
+      argv,
+      env,
+      platform,
+      ...(browserFallbackDomains ? { browserFallbackDomains } : {}),
+      ...(openExternal ? { openExternal: (url: string) => openExternal(url).catch(() => undefined) } : {}),
+    });
+  }
   const child = yield* Effect.acquireRelease(
     providerSync(() => {
-      if (process.platform !== "win32") {
-        // `hidden` is a Windows-only option: a POSIX terminal is a separate program, and hiding its
-        // window is the desktop's decision, not argv OpenBot can pass.
-        const login = linuxTerminalLoginProcess(cli.executable, argv);
-        if (!login) throw new Error(sourceText("error.provider.terminalLoginFailed"));
-        return spawn(login.command, login.args, {
-          stdio: "ignore",
-          env: { ...process.env, ...cliPathEnvironment(cli), ...env },
-        });
-      }
       const login = windowsTerminalLoginProcess(cli.executable, argv, hidden);
       return spawn(login.command, login.args, {
         stdio: "ignore",
