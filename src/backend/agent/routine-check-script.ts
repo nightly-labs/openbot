@@ -5,6 +5,7 @@ import { type AgentSummary, isRoutineCheckScriptName, workspaceAccessEnforced } 
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
+import { cliSpawnTarget } from "../cli";
 import { isPathInside } from "../path-containment";
 import {
   canConfineProcesses,
@@ -17,7 +18,26 @@ import { workspaceExcludedFolders, workspaceWritableRoots } from "./workspace-sa
 export const ROUTINE_CHECK_SCRIPT_FOLDER = "scripts";
 const ROUTINE_CHECK_SCRIPT_TIMEOUT_MS = 60_000;
 const OUTPUT_LIMIT_BYTES = 64 * 1024;
-const PASSED_ENVIRONMENT = ["PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR", "SHELL", "TZ"];
+const PASSED_ENVIRONMENT = [
+  "PATH",
+  "HOME",
+  "USER",
+  "LOGNAME",
+  "LANG",
+  "LC_ALL",
+  "TMPDIR",
+  "SHELL",
+  "TZ",
+  "SystemRoot",
+  "windir",
+  "USERPROFILE",
+  "LOCALAPPDATA",
+  "APPDATA",
+  "TEMP",
+  "TMP",
+  "PATHEXT",
+  "ComSpec",
+];
 
 const logger = createOpenBotLogger("routine-check-script");
 
@@ -65,7 +85,7 @@ const resolveScript = Effect.fn("routineCheckScript.resolve")(function* (workspa
 });
 
 function spawnTarget(run: RoutineCheckScriptRun, script: string): SpawnTarget | null {
-  const target: SpawnTarget = { command: script, args: [], windowsVerbatimArguments: false };
+  const target: SpawnTarget = cliSpawnTarget(script, []);
   if (!workspaceAccessEnforced(run.agent)) return target;
   if (!canConfineProcesses()) return null;
   try {
@@ -98,22 +118,27 @@ function scriptEnvironment(run: RoutineCheckScriptRun): NodeJS.ProcessEnv {
 
 function runTarget(target: SpawnTarget, cwd: string, env: NodeJS.ProcessEnv) {
   return Effect.callback<string, Error>((resume, signal) => {
-    execFile(
-      target.command,
-      target.args,
-      {
-        cwd,
-        env,
-        signal,
-        timeout: ROUTINE_CHECK_SCRIPT_TIMEOUT_MS,
-        maxBuffer: OUTPUT_LIMIT_BYTES,
-        windowsHide: true,
-        encoding: "utf8",
-      },
-      (error, stdout) => {
-        resume(error ? Effect.fail(error) : Effect.succeed(stdout));
-      },
-    );
+    try {
+      execFile(
+        target.command,
+        target.args,
+        {
+          cwd,
+          env,
+          signal,
+          timeout: ROUTINE_CHECK_SCRIPT_TIMEOUT_MS,
+          maxBuffer: OUTPUT_LIMIT_BYTES,
+          windowsHide: true,
+          windowsVerbatimArguments: target.windowsVerbatimArguments,
+          encoding: "utf8",
+        },
+        (error, stdout) => {
+          resume(error ? Effect.fail(error) : Effect.succeed(stdout));
+        },
+      );
+    } catch (error) {
+      resume(Effect.fail(error instanceof Error ? error : new Error(String(error))));
+    }
   });
 }
 
