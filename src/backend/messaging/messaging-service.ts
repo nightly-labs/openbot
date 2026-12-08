@@ -47,6 +47,7 @@ import type { SidebarLayoutStore } from "../sidebar-layout-store";
 import { type DiscordAppPort, DiscordConnect, type DiscordConnectFailed } from "./discord/discord-connect";
 import { discordOrchestratorMemories, discordOrchestratorProfile } from "./discord/discord-orchestrator";
 import { matchesHistoryFilter } from "./messaging-history-store";
+import { messagingIdempotencyKey } from "./messaging-idempotency";
 import { mentionNames, withMentionNames } from "./messaging-mentions";
 import { QUIET_ANSWER } from "./messaging-prompt";
 import { MessagingStatusPosts, type PendingFinal, type StatusPost, type StopButton } from "./messaging-status-posts";
@@ -1617,7 +1618,9 @@ export class MessagingService {
       () =>
         Effect.gen({ self: this }, function* () {
           const delivered = (messageId: string) =>
-            this.#threads.received(`messaging:${live.record.connectionId}:${message.platformChannelId}:${messageId}`);
+            this.#threads.received(
+              messagingIdempotencyKey(live.record.connectionId, `${message.platformChannelId}:${messageId}`),
+            );
           const gave = (messageId: string) => Boolean(existing) && delivered(messageId);
           const quoted =
             quote?.messageId && !gave(quote.messageId)
@@ -1667,7 +1670,7 @@ export class MessagingService {
                 ...(message.mentioned ? { mentioned: true } : {}),
                 ...(replyTo ? { replyTo } : {}),
               },
-              idempotencyKey: `messaging:${live.record.connectionId}:${message.dedupKey}`,
+              idempotencyKey: messagingIdempotencyKey(live.record.connectionId, message.dedupKey),
             })
             .pipe(toMessagingOperationFailed);
           if (result.status === "duplicate") return;
