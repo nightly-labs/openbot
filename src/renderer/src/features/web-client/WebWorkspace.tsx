@@ -2428,6 +2428,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         );
         return;
       }
+      if (event.type === "runtime-snapshot") {
+        if (serverId)
+          errorBanners.clearAfterCompaction(
+            event.snapshot,
+            (agentId) => composerDraftKey({ agentId, serverId }),
+            controller.setConversationErrors,
+            controller.setConversationErrorRuns,
+          );
+        return;
+      }
       if (event.type === "model-switch-error") {
         const agent = workspace.state.agents.find((candidate) => candidate.id === event.agentId);
         if (agent && serverId)

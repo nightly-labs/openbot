@@ -628,6 +628,12 @@ export function AgentEventBridge() {
         Object.fromEntries((snapshot.threadContextStates ?? []).map((state) => [state.threadId, state])),
       ),
     );
+    errorBanners.clearAfterCompaction(
+      snapshot,
+      (agentId) => composerDraftKey({ agentId, serverId: activeServerId() }),
+      setConversationErrors,
+      setConversationErrorRuns,
+    );
     const usageLimits = Object.fromEntries(
       (snapshot.usageLimits ?? []).map((limit) => [limit.agentId, limit.resetsAt]),
     );
