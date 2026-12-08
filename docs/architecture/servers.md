@@ -2234,14 +2234,15 @@ the server as a joined server with `thisComputer: true`. `kind` stays `"remote"`
 - **Logo, shape and color.** The child has no account session, so the desktop app saves them on the
   account for it (#26271). The child writes the line `OPENBOT_LOCAL_SERVER_IDENTITY` with the logo
   (version, type and base64 bytes, or `null` when removed) and the appearance (or `null` when reset)
-  to stdout. It writes the fields that changed after each Server settings change, and its logo and
-  appearance after each `publish` (it leaves out an empty logo and appearance there). The desktop
-  app checks the picture, then calls `PUT`/`DELETE /v2/remote/hosts/:id/logo` with the child's logo
-  version and `PUT /v2/remote/hosts/:id/appearance` for the server ID of the child's ready line, in
-  the account step lock. It writes only while the server is published for the signed-in account.
-  A failed write is tried again up to 5 times (1 s, doubled up to 60 s); a later change replaces
-  a waiting one. A removal while the desktop app is signed out stays on the account until the next
-  logo change.
+  to stdout. It writes the fields that changed after each Server settings change, and both fields
+  after each `publish`, so a change made while the desktop app was signed out reaches the account at
+  the next sign-in or start. The desktop app checks the picture, then calls
+  `PUT`/`DELETE /v2/remote/hosts/:id/logo` with the child's logo version and
+  `PUT /v2/remote/hosts/:id/appearance` for the server ID of the child's ready line, in the account
+  step lock. It writes only while the server is published for the signed-in account. A failed write
+  is tried again as a failed registration is (1 s, doubled up to 60 s, or the `Retry-After` of a
+  429), and a final 4xx answer stops it. A later change replaces a waiting one.
+  `bun scripts/local-server-publish-retry-e2e.ts` checks it with a real child process.
 - **Directory.** The account then lists the server. `reconcileWebRtcHosts` leaves out every server
   that `setThisComputerServers` names, so the desktop app keeps its loopback entry. Other computers
   and phones of the account list it as a WebRTC server.

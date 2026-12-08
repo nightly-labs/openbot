@@ -54,7 +54,6 @@ const RESTART_LIMIT = 3;
 const PUBLISH_RETRY_FIRST_MS = 1_000;
 const PUBLISH_RETRY_MAX_MS = 60_000;
 const PUBLISH_RETRY_AFTER_LIMIT_MS = 60 * 60_000;
-const IDENTITY_RETRY_LIMIT = 5;
 const SESSION_RENEW_AFTER_MS = 7 * 24 * 60 * 60_000;
 const SESSION_CHECK_INTERVAL = Duration.hours(1);
 const PROVIDER_HOMES_FOLDER = "provider-homes";
@@ -601,18 +600,16 @@ export class LocalServers {
     running: RunningChild,
   ) {
     for (let attempt = 0; ; ) {
-      const failed = yield* this.#accountSteps.withPermit(this.#writeIdentity(id, running));
+      const retryAfterMs = yield* this.#accountSteps.withPermit(this.#writeIdentity(id, running));
       if (!this.#identityUpdates.has(running)) {
         this.#identitySyncs.delete(running);
         return;
       }
-      if (!failed) continue;
-      if (attempt >= IDENTITY_RETRY_LIMIT) {
-        this.#identityUpdates.delete(running);
-        this.#identitySyncs.delete(running);
-        return;
+      if (retryAfterMs === null) {
+        attempt = 0;
+        continue;
       }
-      yield* Effect.sleep(Duration.millis(publishRetryDelayMs(attempt, 0)));
+      yield* Effect.sleep(Duration.millis(publishRetryDelayMs(attempt, retryAfterMs)));
       attempt += 1;
     }
   });
@@ -635,28 +632,33 @@ export class LocalServers {
       accountId === null ||
       accountId !== this.#publishedAccountId
     )
-      return false;
-    const failed: LocalServerIdentityUpdate = {};
+      return null;
     const write = (operation: Effect.Effect<void, RemoteWorkflowError>) =>
       operation.pipe(
-        Effect.as(true),
+        Effect.as<number | null>(null),
         Effect.catch(({ cause }) =>
           Effect.sync(() => {
-            this.#options.log.warn("The logo of a server on this computer was not saved to the account.", cause);
-            return false;
+            this.#options.log.warn(
+              "The logo and appearance of a server on this computer were not saved to the account.",
+              cause,
+            );
+            return this.#options.account.registerRetryAfterMs(cause);
           }),
         ),
       );
-    if (update.logo !== undefined && !(yield* write(this.#options.account.updateLogo(ready.serverId, update.logo))))
-      failed.logo = update.logo;
-    if (
-      update.appearance !== undefined &&
-      !(yield* write(this.#options.account.updateAppearance(ready.serverId, update.appearance)))
-    )
-      failed.appearance = update.appearance;
-    if (failed.logo === undefined && failed.appearance === undefined) return false;
-    this.#identityUpdates.set(running, { ...failed, ...this.#identityUpdates.get(running) });
-    return true;
+    const logoRetryMs =
+      update.logo === undefined ? null : yield* write(this.#options.account.updateLogo(ready.serverId, update.logo));
+    const appearanceRetryMs =
+      update.appearance === undefined
+        ? null
+        : yield* write(this.#options.account.updateAppearance(ready.serverId, update.appearance));
+    if (logoRetryMs === null && appearanceRetryMs === null) return null;
+    this.#identityUpdates.set(running, {
+      ...(logoRetryMs === null || update.logo === undefined ? {} : { logo: update.logo }),
+      ...(appearanceRetryMs === null || update.appearance === undefined ? {} : { appearance: update.appearance }),
+      ...this.#identityUpdates.get(running),
+    });
+    return Math.max(logoRetryMs ?? 0, appearanceRetryMs ?? 0);
   });
 
   #send(id: string, command: LocalServerCommand): void {

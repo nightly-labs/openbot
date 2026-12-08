@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import type { ServerSummary } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
-import { formatLocalServerReady } from "../src/main/local-server-child";
+import { formatLocalServerIdentity, formatLocalServerReady } from "../src/main/local-server-child";
 import { LOCAL_SERVERS_FILE } from "../src/main/local-servers/local-server-registry";
 import { LocalServers } from "../src/main/local-servers/local-servers";
 import { RemoteWorkflowError } from "../src/main/remote-service-effects";
@@ -14,6 +14,9 @@ import { completeLines } from "./complete-lines";
 const OUT = resolve(import.meta.dirname, "../.openbot-build/local-server-publish-retry-e2e");
 const CHILD = join(OUT, "fake-local-server-child.mjs");
 const READY_VARIABLE = "OPENBOT_E2E_PUBLISH_READY";
+const IDENTITY_VARIABLE = "OPENBOT_E2E_PUBLISH_IDENTITY";
+const LOGO_VERSION = "5b0f7a52-6f0e-4d1c-9f7e-2a7f8c3d4e10";
+const LOGO_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 const MACHINE_TOKEN = "machine-token-of-the-e2e-server";
 const ACCOUNT = "account-1";
 const STATE_DEADLINE_MS = 30_000;
@@ -35,7 +38,10 @@ import { createInterface } from "node:readline";
 const flag = "--user-data-dir=";
 const userData = process.argv.find((value) => value.startsWith(flag)).slice(flag.length);
 const control = process.platform === "win32" ? createReadStream(null, { fd: 3 }) : process.stdin;
-createInterface({ input: control }).on("line", (line) => appendFileSync(join(userData, "commands.ndjson"), line + "\\n"));
+createInterface({ input: control }).on("line", (line) => {
+  appendFileSync(join(userData, "commands.ndjson"), line + "\\n");
+  if (line.includes('"type":"publish"')) process.stdout.write(process.env.${IDENTITY_VARIABLE} + "\\n");
+});
 control.on("end", () => process.exit(0));
 control.on("close", () => process.exit(0));
 process.stdout.write(process.env.${READY_VARIABLE} + "\\n");
@@ -48,6 +54,8 @@ interface Account {
   pending: boolean;
   outcomes: Outcome[];
   calls: number[];
+  identityOutcomes: Outcome[];
+  identityCalls: string[];
 }
 
 interface Scenario {
@@ -91,6 +99,16 @@ function summary(serverId: string): ServerSummary {
   };
 }
 
+function identityWrite(account: Account, call: string) {
+  return Effect.suspend(() => {
+    account.identityCalls.push(call);
+    const outcome = account.identityOutcomes.shift() ?? "registered";
+    return outcome === "registered"
+      ? Effect.void
+      : Effect.fail(new RemoteWorkflowError({ cause: new RegisterRefused(outcome.retryAfterMs) }));
+  });
+}
+
 function servers(root: string, account: Account): LocalServers {
   return new LocalServers({
     registryPath: join(root, LOCAL_SERVERS_FILE),
@@ -122,8 +140,10 @@ function servers(root: string, account: Account): LocalServers {
       credential: () => MACHINE_TOKEN,
       listMembers: () => Effect.succeed([]),
       remove: () => Effect.void,
-      updateLogo: () => Effect.void,
-      updateAppearance: () => Effect.void,
+      updateLogo: (hostId, logo) =>
+        identityWrite(account, `logo ${hostId} ${logo?.version ?? "none"} ${logo?.image.bytes.byteLength ?? 0}`),
+      updateAppearance: (hostId, appearance) =>
+        identityWrite(account, `appearance ${hostId} ${JSON.stringify(appearance)}`),
       apiOrigin: "https://api.openbot.run",
       requestAuthorized: () => Effect.succeed(null),
       downloadAuthorized: () => Effect.succeed(new Uint8Array()),
@@ -156,10 +176,15 @@ async function until(label: string, check: () => boolean): Promise<void> {
   }
 }
 
-async function scenario(name: string, outcomes: Outcome[], run: (context: Context) => Promise<unknown>) {
+async function scenario(
+  name: string,
+  outcomes: Outcome[],
+  run: (context: Context) => Promise<unknown>,
+  identityOutcomes: Outcome[] = [],
+) {
   process.stdout.write(`- ${name}\n`);
   const root = mkdtempSync(join(tmpdir(), "openbot-publish-retry-"));
-  const account: Account = { id: ACCOUNT, pending: false, outcomes, calls: [] };
+  const account: Account = { id: ACCOUNT, pending: false, outcomes, calls: [], identityOutcomes, identityCalls: [] };
   const local = servers(root, account);
   try {
     await Effect.runPromise(local.load());
@@ -186,6 +211,12 @@ async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(CHILD, CHILD_SOURCE);
   process.env[READY_VARIABLE] = formatLocalServerReady(READY).trim();
+  process.env[IDENTITY_VARIABLE] = formatLocalServerIdentity({
+    logo: { version: LOGO_VERSION, image: { mimeType: "image/png", bytes: LOGO_BYTES } },
+    appearance: { shape: "galet", color: "#112233" },
+  }).trim();
+  const logoCall = `logo ${READY.serverId} ${LOGO_VERSION} ${LOGO_BYTES.byteLength}`;
+  const appearanceCall = `appearance ${READY.serverId} {"shape":"galet","color":"#112233"}`;
 
   await scenario(
     "two temporary failures, then the server gets its credential",
@@ -232,7 +263,30 @@ async function main(): Promise<void> {
     return { commands: commands(context.root), registerCalls: context.account.calls.length };
   });
 
-  report.passed = report.scenarios.length === 4 && report.scenarios.every((entry) => entry.passed);
+  await scenario(
+    "the desktop app saves the server's logo and appearance, and tries a failed logo write again",
+    [],
+    async (context) => {
+      await until("the logo is written again", () => context.account.identityCalls.length === 3);
+      assert.deepEqual(context.account.identityCalls, [logoCall, appearanceCall, logoCall]);
+      return { identityCalls: context.account.identityCalls };
+    },
+    [{ retryAfterMs: 0 }],
+  );
+
+  await scenario(
+    "a refused logo write is not tried again",
+    [],
+    async (context) => {
+      await until("both writes", () => context.account.identityCalls.length === 2);
+      await new Promise((done) => setTimeout(done, NO_RETRY_WINDOW_MS));
+      assert.deepEqual(context.account.identityCalls, [logoCall, appearanceCall]);
+      return { identityCalls: context.account.identityCalls, waitedMs: NO_RETRY_WINDOW_MS };
+    },
+    [{ retryAfterMs: null }],
+  );
+
+  report.passed = report.scenarios.length === 6 && report.scenarios.every((entry) => entry.passed);
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(`${report.passed ? "passed" : "failed"}: ${join(OUT, "report.json")}\n`);
   if (!report.passed) process.exitCode = 1;

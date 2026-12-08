@@ -341,15 +341,13 @@ export function parseLocalServerIdentity(line: string): LocalServerIdentityUpdat
 const readLocalServerIdentity = Effect.fn("LocalServerChild.readIdentity")(function* (
   teamStore: Pick<TeamStore, "getIdentity" | "resolveLogo">,
   fields: { logo: boolean; appearance: boolean },
-  keepEmpty: boolean,
 ) {
   const update: LocalServerIdentityUpdate = {};
-  const appearance = teamStore.getIdentity()?.appearance ?? null;
-  if (fields.appearance && (appearance !== null || keepEmpty)) update.appearance = appearance;
+  if (fields.appearance) update.appearance = teamStore.getIdentity()?.appearance ?? null;
   if (!fields.logo) return update;
   const logo = teamStore.resolveLogo();
   if (!logo) {
-    if (keepEmpty) update.logo = null;
+    update.logo = null;
     return update;
   }
   const bytes = yield* Effect.tryPromise({
@@ -402,9 +400,9 @@ export const startLocalServerChild = Effect.fn("LocalServerChild.start")(functio
     return yield* new RemoteWorkflowError({ cause: new Error("The local server has no identity or API address.") });
   const commands = Semaphore.makeUnsafe(1);
   const identityReports = Semaphore.makeUnsafe(1);
-  const reportIdentity = (fields: { logo: boolean; appearance: boolean }, keepEmpty: boolean) =>
+  const reportIdentity = (fields: { logo: boolean; appearance: boolean }) =>
     identityReports.withPermit(
-      readLocalServerIdentity(teamStore, fields, keepEmpty).pipe(
+      readLocalServerIdentity(teamStore, fields).pipe(
         Effect.flatMap((update) =>
           Effect.sync(() => {
             if (update.logo !== undefined || update.appearance !== undefined)
@@ -412,7 +410,9 @@ export const startLocalServerChild = Effect.fn("LocalServerChild.start")(functio
           }),
         ),
         Effect.catch((error) =>
-          Effect.sync(() => warn("The server on this computer did not send its logo to the desktop app.", error.cause)),
+          Effect.sync(() =>
+            warn("The server on this computer did not send its logo and appearance to the desktop app.", error.cause),
+          ),
         ),
       ),
     );
@@ -421,7 +421,7 @@ export const startLocalServerChild = Effect.fn("LocalServerChild.start")(functio
     const next = identityFields(teamStore.getIdentity());
     const fields = { logo: next.logo !== reported.logo, appearance: next.appearance !== reported.appearance };
     reported = next;
-    if (fields.logo || fields.appearance) Effect.runFork(reportIdentity(fields, true));
+    if (fields.logo || fields.appearance) Effect.runFork(reportIdentity(fields));
   });
   readCommands((line) => {
     const command = parseLocalServerCommand(line);
@@ -449,9 +449,7 @@ export const startLocalServerChild = Effect.fn("LocalServerChild.start")(functio
     }
     const run =
       command.type === "publish"
-        ? publisher
-            .publish(command.machineToken)
-            .pipe(Effect.andThen(reportIdentity({ logo: true, appearance: true }, false)))
+        ? publisher.publish(command.machineToken).pipe(Effect.andThen(reportIdentity({ logo: true, appearance: true })))
         : publisher.unpublish();
     Effect.runFork(
       commands.withPermit(
