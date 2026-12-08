@@ -268,6 +268,7 @@ import { TEAM_SUBAGENTS_CAPABILITY } from "./subagents-v1";
 import { SYNC_CAPABILITY } from "./sync-v1";
 import { THREAD_MESSAGE_SEARCH_CAPABILITY } from "./thread-message-search-v1";
 import { TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY } from "./ui-block-auto-answer-v1";
+import { TEAM_UI_BLOCK_HEALTH_CAPABILITY } from "./ui-block-health-v1";
 import { TEAM_UI_BLOCK_LOCATION_CAPABILITY } from "./ui-block-location-v1";
 import { UI_BLOCK_PREVIEW_EDIT_CAPABILITY } from "./ui-block-preview-edit-v1";
 import { TEAM_UI_BLOCK_VAULT_CAPABILITY } from "./ui-block-vault-v1";
@@ -1003,6 +1004,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [QUEUE_WELCOME_CAPABILITY, V10],
   [FILE_REQUEST_ID_CAPABILITY, V10],
   [WHATSAPP_AGENT_CONNECTOR_CAPABILITY, V10],
+  [TEAM_UI_BLOCK_HEALTH_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

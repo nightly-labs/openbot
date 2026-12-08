@@ -152,6 +152,12 @@ export const messages = {
   "status.agent.location.placeholder": "Stadt, Adresse oder Ort",
   "status.agent.location.submit": "Teilen",
   "status.agent.location.shared": "Standort geteilt",
+  "status.agent.health.field": "Apple Health",
+  "status.agent.health.readPlaceholder": "Öffne diesen Chat auf deinem iPhone, um zu teilen",
+  "status.agent.health.writePlaceholder": "Öffne diesen Chat auf deinem iPhone, um zu speichern",
+  "status.agent.health.submit": "Senden",
+  "status.agent.health.shared": "Gesundheitsdaten geteilt",
+  "status.agent.health.saved": "In Apple Health gespeichert",
   "status.agent.nextStepContinues":
     "Der Agent hat vor dem nächsten Schritt angehalten. Er macht weiter ({current} von {limit}).",
   "status.agent.planContinues": "Der Plan hat offene Schritte. Der Agent macht weiter ({current} von {limit}).",
