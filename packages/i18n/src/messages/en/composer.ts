@@ -115,7 +115,7 @@ export const messages = defineMessages("composer", {
   "composer.voice.limitReached": "Recording stopped at the 10-minute limit. What you said is in the message.",
   "composer.voice.microphoneStopped": "The microphone stopped. What you said until then is in the message.",
   "composer.voice.languageNotice":
-    "Dictation knows 25 European languages, such as English. Other languages need a larger model ({size}), and the text shows after you stop.",
+    "Dictation finds the language itself, in 25 European languages such as English. For another language, or when your words come out in the wrong language, use a larger model ({size}). The text then shows after you stop.",
   "composer.voice.languageNotice.action": "I speak another language",
   "composer.send.saveQueued": "Save queued message",
   "composer.send.voice": "Send voice message",
