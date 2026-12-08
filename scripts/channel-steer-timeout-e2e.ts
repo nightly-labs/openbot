@@ -9,7 +9,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 
-const OUT = resolve(import.meta.dirname, "../.openbot-build/channel-steer-timeout-e2e");
+const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-lost-steer-e2e/channel-steer-timeout");
 const root = await mkdtemp(join(tmpdir(), "openbot-channel-steer-timeout-"));
 const userData = join(root, "user-data");
 const home = join(root, "home");
@@ -83,8 +83,10 @@ const answer = (message) => {
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       running.set(turnId, { threadId: params.threadId });
       log({ event: "turn-start", turnId, hold: hold ? hold[1] : null });
-      if (hold) return holdUntilRelease(turnId, RELEASE + "-" + hold[1]);
-      return setTimeout(() => finish(turnId, "completed"), 50);
+      if (!hold) return setTimeout(() => finish(turnId, "completed"), 50);
+      const note = { type: "agentMessage", id: "note-" + turnId, text: "Working on " + turnId + ".", phase: "commentary" };
+      write({ method: "item/completed", params: { threadId: params.threadId, turnId, item: note } });
+      return holdUntilRelease(turnId, RELEASE + "-" + hold[1]);
     }
     case "turn/steer":
       log({ event: "steer", turnId: params.expectedTurnId });
@@ -255,6 +257,9 @@ async function steerTimesOut(name: string, endTurnFirst: boolean) {
   );
   const held = await waitFor("the held turn", () =>
     fakeEvents().find((event) => event.event === "turn-start" && event.hold === name),
+  );
+  await waitFor("the channel to show the held turn's note", () =>
+    agents.channels.store.messages(channelId).some((message) => message.message.text === `Working on ${held.turnId}.`),
   );
   await send(channelId, "use a blue title");
   const steer = await waitFor("the steer to reach Codex", () =>
