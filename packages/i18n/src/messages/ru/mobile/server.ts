@@ -544,6 +544,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSydney": "Сидней",
   "mobile.server.settings.signalHomePlaceSingapore": "Сингапур",
   "mobile.server.settings.signalHomePlaceTokyo": "Токио",
+  "mobile.server.settings.signalHomePlaceSaoPaulo": "Сан-Паулу",
   "mobile.server.settings.voiceModelDescription":
     "Агенты на этом сервере используют эту модель, чтобы расшифровывать звук видео без субтитров.",
   "mobile.server.settings.voiceModelLoading": "Загрузка распознавания речи…",
