@@ -101,6 +101,7 @@ interface MuseTurn {
   compact: boolean;
   items: Map<string, MuseItem>;
   deltaPending: Map<string, string>;
+  summaryParts: Map<string, number>;
 }
 interface MuseThread {
   id: string;
@@ -726,7 +727,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     }
     const workspaceRoots = compact ? [] : yield* museWorkspaceRoots([thread.cwd, ...thread.roots]);
     const id = host.connection.mintCommandId();
-    thread.turn = { id, compact, items: new Map(), deltaPending: new Map() };
+    thread.turn = { id, compact, items: new Map(), deltaPending: new Map(), summaryParts: new Map() };
     this.#emit("turn/started", { threadId: thread.id, turn: { id, status: "inProgress" } });
     const effort = getString(params, "effort");
     const result = yield* this.#command(
@@ -797,6 +798,14 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     if (held) turn.deltaPending.set(key, text.slice(-held));
     else turn.deltaPending.delete(key);
     return text.slice(0, text.length - held);
+  }
+
+  #startSummaryPart(thread: MuseThread, turn: MuseTurn, itemId: string, field: string): void {
+    const part = Number(/^summary\.(\d+)$/u.exec(field)?.[1] ?? 0);
+    const streaming = turn.summaryParts.get(itemId);
+    turn.summaryParts.set(itemId, part);
+    if (streaming === undefined || streaming === part) return;
+    this.#emit("item/reasoning/summaryPartAdded", { threadId: thread.id, turnId: turn.id, itemId, summaryIndex: part });
   }
 
   #emit(method: string, params: unknown): void {
@@ -945,6 +954,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
       const item = itemId ? thread.turn.items.get(itemId) : undefined;
       if (!item || delta === null) return;
       const field = getString(params, "field") ?? "text";
+      if (item.kind === "reasoning") this.#startSummaryPart(thread, thread.turn, item.itemId, field);
       const event =
         item.kind === "agentMessage" && field === "text"
           ? "item/agentMessage/delta"
