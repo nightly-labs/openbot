@@ -47,6 +47,9 @@ export const messages = {
   "error.skill.localNoRevisions": "สกิลในเครื่องไม่มีฉบับแก้ไขที่เผยแพร่",
   "error.skill.localNotFound": "ไม่มีสกิลในเครื่องนี้ ตรวจสอบ ID ในรายการสกิลในเครื่อง",
   "error.skill.localRevisionNotFound": "สกิลในเครื่องนี้ไม่มีฉบับแก้ไข {revision} ฉบับแก้ไขล่าสุดคือ {latest}",
+  "error.skill.localRevisionAhead":
+    "ยังไม่มีฉบับแก้ไข {revision} ของสกิลนี้ ฉบับแก้ไขล่าสุดคือ {latest} ให้ตั้ง expectedRevision เป็น {latest}",
+  "error.skill.localRevisionChanged": "สกิลนี้เปลี่ยนไปหลังฉบับแก้ไข {revision} ฉบับแก้ไขล่าสุดคือ {latest} ให้อ่านก่อนแก้ไข",
   "error.skill.localNameTaken": "มีสกิลในเครื่องชื่อนี้อยู่แล้ว ให้แก้ไขสกิลนั้นแทน",
   "error.skill.localNameClash":
     "ชื่อนี้และสกิลในเครื่อง “{name}” จะกลายเป็น “{slug}” ทั้งคู่ หากต้องการเปลี่ยนสกิลนั้น ให้แก้ไขสกิลนั้น หากต้องการเพิ่มสกิลใหม่ ให้เปลี่ยนตัวอักษรละตินหรือตัวเลขในชื่อนี้",

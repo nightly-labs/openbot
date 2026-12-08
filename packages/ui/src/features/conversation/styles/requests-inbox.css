@@ -1,0 +1,91 @@
+.requests-inbox {
+  --requests-inbox-max-height: min(40dvh, 460px);
+}
+
+.requests-inbox-inner {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--openbot-queue-border);
+}
+
+.composer-stack > .requests-inbox:first-child > .requests-inbox-inner {
+  border-top: 0;
+}
+
+.requests-inbox-header.ui-button {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: calc(var(--stack-row-height) + var(--stack-row-gutter));
+  gap: var(--stack-row-gap);
+  border-radius: 0;
+  padding-block: 0;
+  padding-inline: calc(var(--stack-row-inset) - 1px);
+  font-weight: 500;
+}
+
+.requests-inbox-mark {
+  flex: none;
+  width: var(--openbot-space-2);
+  height: var(--openbot-space-2);
+  margin-inline: calc((var(--stack-row-glyph) - var(--openbot-space-2)) / 2);
+  border-radius: var(--openbot-radius-pill);
+  background: linear-gradient(to bottom, var(--openbot-felt-amber-top), var(--openbot-felt-amber-bottom));
+}
+
+.requests-inbox-title {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--openbot-text-lg);
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.requests-inbox-count {
+  flex: none;
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+}
+
+.requests-inbox-chevron {
+  flex: none;
+  width: var(--openbot-icon-sm);
+  height: var(--openbot-icon-sm);
+  margin-inline-start: auto;
+  color: var(--openbot-text-muted);
+  transition: transform var(--composer-stack-duration) var(--openbot-ease-out);
+}
+
+.requests-inbox-header[aria-expanded="false"] .requests-inbox-chevron {
+  transform: rotate(-90deg);
+}
+
+.requests-inbox-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openbot-space-2);
+  max-height: var(--requests-inbox-max-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline: var(--openbot-space-2);
+}
+
+.requests-inbox-body[hidden] {
+  display: none;
+}
+
+.requests-inbox-body > :empty {
+  display: none;
+}
+
+.requests-inbox-body :is(.question-prompt-bubble.ui-bubble, .ui-block-card.ui-bubble) {
+  width: 100%;
+}
+
+.requests-inbox-hint {
+  margin: 0;
+  padding: var(--openbot-space-1) var(--stack-row-inset) var(--stack-row-gutter);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  line-height: 16px;
+}

@@ -1,10 +1,9 @@
 {
-  "version": "0.84.0",
+  "version": "0.86.1",
   "highlights": [
-    "Update each joined server to this version too, so that the Dashboard, the new notification settings and Early access work there.",
-    "Ask an agent to put charts, numbers and notes on the new Dashboard page, and let cards update by themselves at no cost.",
-    "Choose which notifications you get on all your servers, with exceptions for a server, an agent or a channel.",
-    "Turn on Early access in Settings to get each release before most computers get it.",
-    "Chats with many code blocks and long group chats open much faster, with no freeze."
+    "Update your joined server to 0.86.1 to connect WhatsApp agents there.",
+    "Connect up to 5 WhatsApp agents with their API keys, each with its own OpenBot agent.",
+    "Linking a WhatsApp number as a device is now the legacy way, and a linked number keeps working.",
+    "An agent can check the status of its teammates again when a queued message is damaged."
   ]
 }

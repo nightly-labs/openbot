@@ -131,6 +131,7 @@ export type AgentTasksEvent =
       delta: string;
       createdAt: string;
       revision: number;
+      itemType?: string;
     };
 
 const delta = fields({

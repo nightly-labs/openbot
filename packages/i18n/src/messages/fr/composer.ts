@@ -129,6 +129,8 @@ export const messages = {
   "composer.send.voice": "Envoyer le message vocal",
   "composer.send.message": "Envoyer le message",
   "composer.send.answer": "Envoyer la réponse",
+  "composer.send.nextQuestion": "Question suivante",
+  "composer.send.answers": "Envoyer les réponses",
   "composer.send.stop": "Arrêter l’agent",
   "composer.send.hint.enter": "Envoyer (Entrée). Maj+Entrée ajoute une nouvelle ligne.",
   "composer.send.hint.modEnterMac": "Envoyer (⌘Entrée). Entrée ajoute une nouvelle ligne.",
@@ -155,6 +157,14 @@ export const messages = {
   "composer.voice.prepareFailed": "Impossible de préparer le modèle vocal. Réessayez.",
   "composer.voice.noSpeechRecorded": "Aucune parole n’a été enregistrée.",
   "composer.voice.noSpeechDetected": "Aucune parole n’a été détectée.",
+  "composer.voice.silentMicrophone": "Le microphone « {microphone} » n’a envoyé aucun son.",
+  "composer.voice.silentMicrophoneUnnamed": "Le microphone n’a envoyé aucun son.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Ouvrez Réglages Système → Son et choisissez votre microphone sous Entrée. Vérifiez aussi que le microphone est autorisé dans Réglages Système → Confidentialité et sécurité → Microphone.",
+  "composer.voice.silentMicrophoneHelp.windows":
+    "Ouvrez Paramètres → Système → Son et choisissez votre microphone sous Entrée.",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Ouvrez les réglages du son de l’ordinateur et choisissez votre microphone comme périphérique d’entrée.",
   "composer.voice.readFailed": "Impossible de lire la réponse à voix haute.",
   "composer.voice.languageUnsupported":
     "Impossible de lire la réponse à voix haute. Cette langue n’est pas encore disponible.",

@@ -16,8 +16,7 @@
 
 .message-entry-with-author,
 .message-author-gutter,
-.chat-visual-with-author,
-.question-prompt-with-author {
+.chat-visual-with-author {
   --message-author-face-size: var(--openbot-space-8);
   --message-author-column: calc(var(--message-author-face-size) + var(--openbot-space-1));
 }
@@ -664,6 +663,7 @@
 }
 
 .agent-activity-entry {
+  position: relative;
   width: 100%;
   display: grid;
   grid-template-rows: 1fr;

@@ -18,11 +18,20 @@ import { grokMediaItem, grokMediaKind, grokMediaToolKind } from "./grok-media";
 import { grokMcpServerName } from "./mcp-provider-shapes";
 import { isRecord, type ThreadItem } from "./protocol";
 
-interface AcpRetryNotice {
-  readonly sessionId: string;
+interface AcpRetryAttempts {
   readonly attempt: number;
   readonly maxAttempts: number;
+}
+
+export interface AcpRetryNotice {
+  readonly sessionId: string;
+  readonly attempts: AcpRetryAttempts | null;
   readonly unreachable: boolean;
+}
+
+export interface AcpCompactionNotice {
+  readonly sessionId: string;
+  readonly status: "running" | "completed" | "failed";
 }
 
 export type AcpRetryCause = "unreachable" | "outOfMemory" | "serverError";
@@ -166,6 +175,7 @@ export interface AcpFlavor {
   childSessionUpdates?: true;
   planTool?: string;
   retryNotice?: (method: string, params: DynamicRecord) => AcpRetryNotice | null;
+  compactionNotice?: (method: string, params: DynamicRecord) => AcpCompactionNotice | null;
   clientMeta?: DynamicRecord;
   replyEvent?: (method: string, params: DynamicRecord) => AcpReplyEvent | null;
   retryUpdate?: (update: SessionUpdate) => AcpRetryUpdate | null;
@@ -231,6 +241,8 @@ export const DEFAULT_ACP_FLAVOR: AcpFlavor = {};
 const COPILOT_PLAN_USED_UP =
   /^\s*(?:Add a payment method to continue\.?|Error: You have exceeded your monthly quota\b[^\n]*)\s*$/u;
 const COPILOT_PLAN_USED_UP_TEXT = /\bAdd a payment method to continue\b|\bexceeded your monthly quota\b/u;
+const COPILOT_ACCOUNT_REFUSED =
+  /\bnot authorized to use this Copilot feature\b|\brequires an enterprise or organization policy to be enabled\b/u;
 
 export const CLINE_ACP_FLAVOR: AcpFlavor = {
   subagentTools: ["spawn_agent"],
@@ -245,6 +257,8 @@ export const COPILOT_ACP_FLAVOR: AcpFlavor = {
   turnFailure: copilotTurnFailure,
   planUsedUpChunk: COPILOT_PLAN_USED_UP,
   failureCause: (error) => (COPILOT_PLAN_USED_UP_TEXT.test(errorText(error)) ? "usage_limit" : null),
+  signInUnusable: (error) =>
+    COPILOT_ACCOUNT_REFUSED.test(errorText(error)) ? sourceText("error.provider.copilotAccountRefused") : null,
   compactsItself: true,
   clientMeta: { "github.com/copilot": { events: ["session.error", "session.info"] } },
   replyEvent: copilotReplyEvent,
@@ -323,6 +337,7 @@ export const GROK_ACP_FLAVOR: AcpFlavor = {
     reply: (questions, answers) => grokPlanReply(answers[questions[0]?.id ?? ""]?.[0]?.trim()),
   },
   retryNotice: grokRetryNotice,
+  compactionNotice: grokCompactionNotice,
   holdsTurnWhileAsking: true,
   turnStallMs: 12 * 60_000,
   openToolStallMs: 30 * 60_000,
@@ -359,7 +374,22 @@ function grokRetryNotice(method: string, params: DynamicRecord): AcpRetryNotice 
   const { attempt, max_retries: maxAttempts } = update;
   if (unreachable === undefined || typeof sessionId !== "string") return null;
   if (typeof attempt !== "number" || typeof maxAttempts !== "number") return null;
-  return { sessionId, attempt, maxAttempts, unreachable };
+  return { sessionId, attempts: { attempt, maxAttempts }, unreachable };
+}
+
+const GROK_COMPACTION_STATUS: ReadonlyMap<string, AcpCompactionNotice["status"]> = new Map([
+  ["auto_compact_started", "running"],
+  ["auto_compact_completed", "completed"],
+  ["auto_compact_failed", "failed"],
+  ["auto_compact_cancelled", "failed"],
+]);
+
+function grokCompactionNotice(method: string, params: DynamicRecord): AcpCompactionNotice | null {
+  if (method.replace(/^_/u, "") !== "x.ai/session_notification") return null;
+  const { sessionId, update } = params;
+  if (typeof sessionId !== "string" || !isRecord(update) || typeof update.sessionUpdate !== "string") return null;
+  const status = GROK_COMPACTION_STATUS.get(update.sessionUpdate);
+  return status ? { sessionId, status } : null;
 }
 
 const HERMES_LOST_TURNS: NonNullable<AcpFlavor["lostTurns"]> = {
@@ -564,9 +594,22 @@ const KIMI_TASK_TURNS: AcpTaskTurns = {
   toolCallKey: (toolCallId) => toolCallId.replace(KIMI_CODE_TOOL_CALL_TURN, ""),
 };
 
+function kimiUnknownSession(error: unknown): boolean {
+  return (
+    error instanceof RequestError &&
+    error.code === -32602 &&
+    isRecord(error.data) &&
+    typeof error.data.sessionId === "string" &&
+    error.message.includes("Unknown sessionId")
+  );
+}
+
 export const KIMI_ACP_FLAVOR: AcpFlavor = {
-  sessionNotFound: (error) =>
-    error.code === -32602 ? isRecord(error.data) && error.data.session_id === "Session not found" : null,
+  sessionNotFound: (error, sessionId) =>
+    error.code === -32602
+      ? isRecord(error.data) && (error.data.session_id === "Session not found" || error.data.sessionId === sessionId)
+      : null,
+  restoreFailure: (error) => (kimiUnknownSession(error) ? "confirm-missing" : null),
   modelSetUnsaved: (error) =>
     error.code === -32603 &&
     isRecord(error.data) &&
@@ -606,13 +649,22 @@ export const MISTRAL_ACP_FLAVOR: AcpFlavor = {
   effortCategories: ["thought_level", "thinking"],
   probeCloseDelayMs: 5_000,
   sessionProcesses: true,
+  retryNotice: vibeRetryNotice,
+  turnStallMs: 13 * 60_000,
   openToolStallMs: 30 * 60_000,
 };
 
+function vibeRetryNotice(method: string, params: DynamicRecord): AcpRetryNotice | null {
+  if (method.replace(/^_/u, "") !== "session/retrying") return null;
+  const { sessionId, category } = params;
+  if (typeof sessionId !== "string") return null;
+  return { sessionId, attempts: null, unreachable: category === "connection" };
+}
+
 function ompSessionNotFound(error: RequestError, sessionId: string): boolean | null {
-  return error.code === -32603
-    ? isRecord(error.data) && error.data.details === `Unsupported ACP session: ${sessionId}`
-    : null;
+  if (error.code !== -32603) return null;
+  const details = isRecord(error.data) ? error.data.details : undefined;
+  return details === `Unsupported ACP session: ${sessionId}` || details === `ACP session not found: ${sessionId}`;
 }
 
 function geminiCliSessionNotFound(error: RequestError, sessionId: string): true | null {
@@ -690,7 +742,19 @@ const CUSTOM_ACP_FLAVOR: AcpFlavor = {
   failureCause: customFailureCause,
 };
 
-const CUSTOM_ANTIGRAVITY_FLAVOR: AcpFlavor = { ...CUSTOM_ACP_FLAVOR, toolCallRunsHiddenMcpTools: true };
+function antigravityUsageWithCachedInput({ usage }: PromptResponse): DynamicRecord | null {
+  if (!usage) return null;
+  return {
+    ...usage,
+    inputTokens: usage.inputTokens + (usage.cachedReadTokens ?? 0) + (usage.cachedWriteTokens ?? 0),
+  };
+}
+
+const CUSTOM_ANTIGRAVITY_FLAVOR: AcpFlavor = {
+  ...CUSTOM_ACP_FLAVOR,
+  toolCallRunsHiddenMcpTools: true,
+  promptUsage: antigravityUsageWithCachedInput,
+};
 
 const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   omp: OMP_ACP_FLAVOR,

@@ -12,6 +12,9 @@ export const messages = {
   "mobile.agent.session.pending": "Zmiany zadziałają w następnej turze.",
   "mobile.agent.pin.pin": "Przypnij",
   "mobile.agent.pin.unpin": "Odepnij",
+  "mobile.agent.pin.pinInFolder": "Przypnij w folderze",
+  "mobile.agent.pin.unpinFromFolder": "Odepnij w folderze",
+  "mobile.agent.pin.pinnedInFolder": "Przypięty w folderze",
   "mobile.agent.pin.pinNamed": "Przypnij: {name}",
   "mobile.agent.pin.unpinNamed": "Odepnij: {name}",
   "mobile.agent.pin.limitReached": "Osiągnięto limit przypiętych czatów. Najpierw odepnij jeden z nich.",
@@ -307,6 +310,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "Gdy serwer był wyłączony w zaplanowanym czasie",
   "mobile.agent.record.missedPolicy.skip": "Pomiń to uruchomienie",
   "mobile.agent.record.missedPolicy.runOnce": "Uruchom raz, gdy serwer wróci",
+  "mobile.agent.record.checkScript": "Skrypt sprawdzający",
+  "mobile.agent.record.checkScript.help":
+    "Przed każdym zaplanowanym uruchomieniem OpenBot uruchamia ten skrypt z folderu skryptów agenta. Gdy skrypt nie znajdzie nic nowego, uruchomienie kończy się bez modelu.",
+  "mobile.agent.record.checkScript.remove": "Usuń skrypt",
+  "mobile.agent.record.checkScript.removeFailed": "Nie usunięto skryptu sprawdzającego. Spróbuj ponownie.",
   "mobile.agent.record.resultDestination": "Wysyłaj odpowiedzi do",
   "mobile.agent.record.resultDestination.none": "Tylko ten czat",
   "mobile.agent.record.resultDestination.unavailable": "{place} (wyłączone)",
@@ -338,6 +346,7 @@ export const messages = {
   "mobile.agent.runtime.provider": "Dostawca",
   "mobile.agent.runtime.account": "Konto",
   "mobile.agent.runtime.accountNumbered": "Konto {number}",
+  "mobile.agent.runtime.accountApiKeyNumbered": "Klucz API {number}",
   "mobile.agent.runtime.accountApiKey": "Klucz API",
   "mobile.agent.runtime.accountUnsupported": "Ten host nie może zmieniać konta agenta ze zdalnego urządzenia.",
   "mobile.agent.runtime.model": "Model",
@@ -402,7 +411,7 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "Gdy {model} osiągnie limit użycia, zanim {name} zacznie pisać, {name} zapyta cię, którego modelu użyć.",
   "mobile.agent.backupModels.introAutomatic":
-    "Gdy {model} osiągnie limit użycia, {name} przełączy się na pierwszy dostępny model w kolejności. {name} przełączy się też, gdy {model} zawiedzie z powodu błędu dostawcy, zanim {name} zacznie pisać.",
+    "Gdy {model} osiągnie limit użycia lub wydatków, {name} przełączy się na pierwszy dostępny model w kolejności. {name} przełączy się też, gdy {model} zawiedzie z powodu błędu dostawcy, zanim {name} zacznie pisać.",
   "mobile.agent.backupModels.ask": "Pytaj przed przełączeniem",
   "mobile.agent.backupModels.order": "Kolejność",
   "mobile.agent.backupModels.empty": "Nie ustawiono kolejności. {name} proponuje każdy dostępny model.",
@@ -456,6 +465,15 @@ export const messages = {
   "mobile.agent.advanced.chat": "Czat",
   "mobile.agent.notifications.failed": "Nie udało się zmienić powiadomień",
   "mobile.agent.notifications.failedBody": "Host nie mógł zapisać tej zmiany.",
+  "mobile.agent.voice.title": "Rozmowa głosowa",
+  "mobile.agent.voice.default": "Domyślny",
+  "mobile.agent.voice.footer":
+    "Każdy, kto prowadzi rozmowę głosową z {name}, słyszy ten głos. Przy opcji Domyślny każdy słyszy GPT Live Voice wybrany we własnych ustawieniach.",
+  "mobile.agent.voice.footerReadOnly":
+    "Każdy, kto prowadzi rozmowę głosową z {name}, słyszy ten głos. Przy opcji Domyślny każdy słyszy GPT Live Voice wybrany we własnych ustawieniach. Zmienić go może tylko osoba, która może zarządzać {name}.",
+  "mobile.agent.voice.loadFailed": "Nie udało się wczytać głosu.",
+  "mobile.agent.voice.saveFailed": "Nie udało się zmienić głosu. Spróbuj ponownie.",
+  "mobile.agent.voice.unsupported": "Ten host nie obsługuje głosów agentów. Zaktualizuj OpenBot na hoście.",
   "mobile.agent.notificationLevel.title": "Powiadamiaj mnie o",
   "mobile.agent.notificationLevel.server": "Ustawienie serwera",
   "mobile.agent.notificationLevel.serverValue": "Ustawienie serwera ({level})",
@@ -541,6 +559,7 @@ export const messages = {
   "mobile.agent.publish.failedBody": "Host nie mógł dokończyć tej akcji.",
   "mobile.agent.publish.unsupported": "Ten host nie może publikować agentów ze zdalnego urządzenia.",
   "mobile.agent.usage.tokensWithoutCacheReads": "Tokeny bez odczytów z pamięci podręcznej",
+  "mobile.agent.usage.cacheHitRate": "{rate} trafień pamięci podręcznej",
   "mobile.agent.usage.estimatedCost": "Szacowany koszt",
   "mobile.agent.usage.noCostEstimate": "Brak szacunku kosztu",
   "mobile.agent.usage.daily": "Dzienne użycie",
@@ -613,6 +632,12 @@ export const messages = {
     many: "{count} nieprzeczytanych wiadomości",
     other: "{count} nieprzeczytanej wiadomości",
   },
+  "mobile.agent.list.unreadThreads": {
+    one: "{count} nieprzeczytana wiadomość w wątku",
+    few: "{count} nieprzeczytane wiadomości w wątkach",
+    many: "{count} nieprzeczytanych wiadomości w wątkach",
+    other: "{count} nieprzeczytanej wiadomości w wątkach",
+  },
   "mobile.agent.list.waiting.title": "Czeka na ciebie",
   "mobile.agent.list.waiting.label": {
     one: "Czeka na ciebie: {count} agent",
@@ -636,7 +661,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Ten serwer nie może pokazać spraw, które czekają na ciebie. Zaktualizuj serwer do najnowszej wersji.",
   "mobile.agent.attention.label": "Czeka na ciebie: {total}",
-  "mobile.agent.attention.loading": "Sprawdzanie, co czeka na ciebie",
   "mobile.agent.attention.loadFailed": "Nie udało się wczytać spraw, które czekają na ciebie.",
   "mobile.agent.attention.offline": "Zapisana kopia. Połącz się z serwerem, aby działać.",
   "mobile.agent.attention.state.reply": "Nowa odpowiedź w wątku",
@@ -698,6 +722,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "Szerokość listy czatów",
   "mobile.agent.home.waiting": "Oczekiwanie na połączenie",
   "mobile.agent.home.waitingBody": "Lista agentów wczyta się po połączeniu z tym serwerem.",
+  "mobile.agent.home.waitingOwnerBody":
+    "Sprawdź, czy komputer serwera {name} jest włączony i czy jest na nim otwarty OpenBot. Jeśli ten serwer działa w aplikacji OpenBot na komputer, sprawdź też, czy opcja Opublikuj ten serwer jest włączona w Ustawienia serwera → Członkowie.",
   "mobile.agent.home.noAgents": "Brak agentów na tym serwerze",
   "mobile.agent.home.noAgentsBody": "Dodaj agenta, aby zacząć pracę z telefonu.",
   "mobile.agent.home.chatOptions": "Opcje czatu",

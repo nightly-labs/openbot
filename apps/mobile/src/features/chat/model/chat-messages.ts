@@ -28,6 +28,7 @@ import type {
   RoutineConversationEventAction,
   RoutineRunStatus,
   SkillConversationEvent,
+  TurnRetryOffer,
   VideoGenerationInfo,
 } from "@openbot/contracts/ipc";
 import {
@@ -159,6 +160,7 @@ export type ChatMessage =
       videoGeneration?: VideoGenerationInfo | undefined;
       failureReason?: string;
       failureLink?: string;
+      failureRetry?: TurnRetryOffer;
       createdAt?: string;
       reactions?: readonly ConversationReaction[] | undefined;
       progress?: true;
@@ -1221,21 +1223,34 @@ const failedBubbles = new WeakMap<ChatMessage, ChatMessage>();
 export function withFailureReasons(
   messages: ChatMessage[],
   deliveries: readonly QueueDelivery[],
-  errorLink?: { message: string; link: string },
+  agentError?: { message: string; link?: string; retry?: TurnRetryOffer },
 ): ChatMessage[] {
-  const reasons = new Map<string, string>();
+  const failures = new Map<string, { reason: string; turnId: string | null }>();
   for (const delivery of deliveries) {
-    if (delivery.status === "failed" && delivery.error) reasons.set(delivery.id, delivery.error);
+    if (delivery.status === "failed" && delivery.error)
+      failures.set(delivery.id, { reason: delivery.error, turnId: delivery.turnId });
   }
-  if (reasons.size === 0) return messages;
+  if (failures.size === 0) return messages;
   return messages.map((message) => {
     if (message.kind !== "message" || message.author !== "user" || message.status !== "failed") return message;
-    const failureReason = reasons.get(message.id);
-    if (!failureReason) return message;
-    const failureLink = errorLink?.message === failureReason ? errorLink.link : undefined;
+    const failure = failures.get(message.id);
+    if (!failure) return message;
+    const failureReason = failure.reason;
+    const failureLink = agentError?.message === failureReason ? agentError.link : undefined;
+    const failureRetry = failure.turnId && agentError?.retry?.turnId === failure.turnId ? agentError.retry : undefined;
     let failed = failedBubbles.get(message);
-    if (failed?.kind !== "message" || failed.failureReason !== failureReason || failed.failureLink !== failureLink) {
-      failed = { ...message, failureReason, ...(failureLink ? { failureLink } : {}) };
+    if (
+      failed?.kind !== "message" ||
+      failed.failureReason !== failureReason ||
+      failed.failureLink !== failureLink ||
+      failed.failureRetry !== failureRetry
+    ) {
+      failed = {
+        ...message,
+        failureReason,
+        ...(failureLink ? { failureLink } : {}),
+        ...(failureRetry ? { failureRetry } : {}),
+      };
       failedBubbles.set(message, failed);
     }
     return failed;

@@ -86,6 +86,9 @@ export interface SidebarProps {
   peopleOrder: string[];
   onPin: (item: SidebarPinnedItem) => void;
   onUnpin: (item: SidebarPinnedItem) => void;
+  folderPinnedItems?: readonly SidebarPinnedItem[] | undefined;
+  onFolderPin?: ((item: SidebarPinnedItem) => void) | undefined;
+  onFolderUnpin?: ((item: SidebarPinnedItem) => void) | undefined;
   onReorderPinned: (items: SidebarPinnedItem[]) => void;
   onReorderPeople: (memberIds: string[]) => void;
   onSelectAgent: (agentId: string) => void;
@@ -155,7 +158,7 @@ export type SidebarAgentState =
   | { kind: "waiting"; reason: SidebarWaitReason; detail: string | null }
   | { kind: "working" }
   | { kind: "responded" }
-  | { kind: "unread"; count: number }
+  | { kind: "unread"; count: number; inThreads?: true }
   | { kind: "routine"; phase: SidebarRoutinePhase; count: number }
   | { kind: "limited"; resetsAt: number | null };
 

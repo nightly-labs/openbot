@@ -126,6 +126,8 @@ export const messages = {
   "composer.send.saveQueued": "Bericht in wachtrij opslaan",
   "composer.send.voice": "Spraakbericht sturen",
   "composer.send.message": "Bericht sturen",
+  "composer.send.nextQuestion": "Volgende vraag",
+  "composer.send.answers": "Antwoorden sturen",
   "composer.send.stop": "Agent stoppen",
   "composer.send.hint.enter": "Sturen (Enter). Shift+Enter voegt een nieuwe regel toe.",
   "composer.send.hint.modEnterMac": "Sturen (⌘Enter). Enter voegt een nieuwe regel toe.",
@@ -152,6 +154,14 @@ export const messages = {
   "composer.voice.prepareFailed": "Kan het spraakmodel niet voorbereiden. Probeer het opnieuw.",
   "composer.voice.noSpeechRecorded": "Er is geen spraak opgenomen.",
   "composer.voice.noSpeechDetected": "Er is geen spraak gedetecteerd.",
+  "composer.voice.silentMicrophone": "De microfoon ‘{microphone}’ stuurde geen geluid.",
+  "composer.voice.silentMicrophoneUnnamed": "De microfoon stuurde geen geluid.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Open Systeeminstellingen → Geluid en kies je microfoon onder Invoer. Controleer ook of de microfoon is toegestaan in Systeeminstellingen → Privacy en beveiliging → Microfoon.",
+  "composer.voice.silentMicrophoneHelp.windows":
+    "Open Instellingen → Systeem → Geluid en kies je microfoon onder Invoer.",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Open de geluidsinstellingen van je computer en kies je microfoon als invoerapparaat.",
   "composer.voice.readFailed": "Kan het antwoord niet voorlezen.",
   "composer.voice.languageUnsupported": "Kan het antwoord niet voorlezen. Deze taal is nog niet beschikbaar.",
   "composer.error.saveEditTryAgain": "Kan deze wijziging niet opslaan op deze computer. Probeer het opnieuw.",

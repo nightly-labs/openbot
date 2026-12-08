@@ -269,6 +269,53 @@ export const CustomTabUnlisted: Story = {
   },
 };
 
+const qwenCodeAgent = {
+  id: "qwen-code",
+  name: "Qwen Code",
+  command: "qwen",
+  args: ["--acp"],
+  envNames: [],
+  resolvedCommand: "/usr/local/bin/qwen",
+};
+
+const qwenCodeModel = {
+  provider: "acp" as const,
+  id: "qwen-code/default",
+  name: "Qwen Code/Default",
+  description: "Custom agent model",
+  defaultReasoningEffort: "medium" as const,
+  supportedReasoningEfforts: ["medium" as const],
+};
+
+const acpStatus = { id: "acp" as const, state: "available" as const, version: null, message: null };
+
+export const CustomTabUnlistedWithAgent: Story = {
+  args: {
+    provider: "acp",
+    value: "qwen-code/default",
+    agentStatus: {
+      ...STORY_AGENT_STATUS,
+      providers: [{ ...openCodeStatus.providers[0], endpointsPending: false }, acpStatus],
+    },
+    customProviders,
+    customAgents: [qwenCodeAgent],
+    onManageProviders: fn(),
+    modelOptions: [qwenCodeModel],
+  },
+};
+
+export const CustomTabOpenCodeMissingWithAgent: Story = {
+  args: {
+    ...CustomTabUnlistedWithAgent.args,
+    agentStatus: {
+      ...STORY_AGENT_STATUS,
+      providers: [{ id: "opencode", state: "not-installed", version: null, message: null }, acpStatus],
+    },
+    runtimeStatuses: { opencode: { phase: "not-downloaded", progress: null, message: null, version: null } },
+    onDownloadProvider: fn(),
+  },
+};
+
 export const OpenCodeTabExcludesCustom: Story = {
   args: {
     ...CustomTabWithModels.args,

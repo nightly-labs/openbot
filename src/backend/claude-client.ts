@@ -28,7 +28,13 @@ import {
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { type AgentContextCategoryUsage, agentProviderName, defaultProviderModel } from "@openbot/contracts/ipc";
+import {
+  type AgentContextCategoryUsage,
+  agentProviderName,
+  defaultProviderModel,
+  isTurnRetryWait,
+  type TurnRetryWait,
+} from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
@@ -36,7 +42,8 @@ import { classifyFailure } from "@openbot/telemetry";
 import { Deferred, Effect, Exit, Fiber, Option, Schema, Scope } from "effect";
 import { z } from "zod";
 import { advertisedZodShape } from "./agent/advertised-json-schema";
-import { isTurnContextBlock, USER_LANGUAGE_LINE } from "./agent/developer-instructions";
+import { isTurnContextBlock } from "./agent/developer-instructions";
+import { USER_LANGUAGE_LINE } from "./agent/openbot-personality";
 import {
   PLAN_APPROVE,
   PLAN_MODE_OFF,
@@ -53,6 +60,7 @@ import {
   PLAN_UPDATED_METHOD,
   type PlanUpdateStep,
   startClaudePlanTurn,
+  UNTRACKED_CLAUDE_PLAN,
 } from "./agent/plan-updates";
 import {
   isBalanceDiagnostic,
@@ -125,6 +133,7 @@ import {
   LOST_BACKGROUND_WORK_TAG,
 } from "./conversation-snapshots";
 import { runCauseEffect } from "./effect-boundary";
+import { encodedAfterProvider, listedModelValue } from "./encoded-model-id";
 import { skillFolderNames } from "./home-skills";
 import { IdleThreadPool } from "./idle-thread-pool";
 import { MCP_STDIO_PROBE_TIMEOUT_MS } from "./mcp-probe";
@@ -391,6 +400,7 @@ interface ActiveTurn {
   lastNarration: { id: string; text: string } | null;
   narrationCount: number;
   thinkingBoundary: boolean;
+  continuesCutReply: boolean;
   stopHookBlocked: boolean;
   thinking: string;
   thinkingStarted: boolean;
@@ -408,6 +418,8 @@ interface ActiveTurn {
   billingFailed: boolean;
   modelNotFound: boolean;
   retrying: boolean;
+  retryStartedAt: number;
+  retryAttempts: number;
   sandboxBlockedWarned: boolean;
   unprompted: boolean;
   prompt: { requestedId: string | null; message: SDKUserMessage; retries: number } | null;
@@ -672,6 +684,7 @@ interface ClaudeStreamMessage {
   resume_reason?: string;
   attempt?: unknown;
   max_retries?: unknown;
+  retry_delay_ms?: unknown;
   error_status?: unknown;
   no_response?: unknown;
   fast_mode_disabled_reason?: unknown;
@@ -853,6 +866,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #threadResumes = new Map<string, Deferred.Deferred<void, ProviderClientOperationError>>();
   readonly #lostWork = new Map<string, { runtime: ThreadRuntime; work: LostBackgroundWork }>();
   readonly #missingSessions = new Set<string>();
+  readonly #sandboxlessThreads = new Set<string>();
   #running = false;
   #scope = Scope.makeUnsafe();
 
@@ -943,6 +957,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     this.#running = false;
     this.#lostWork.clear();
+    this.#sandboxlessThreads.clear();
     const runtimes = this.#threads.clear();
     for (const runtime of runtimes) {
       runtime.input.close();
@@ -1097,6 +1112,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     this.#threads.forget(threadId);
     this.#lostWork.delete(threadId);
+    this.#sandboxlessThreads.delete(threadId);
     if (!resumes) {
       this.#turnContext.forget(threadId);
       this.#takenPrompts.delete(threadId);
@@ -1459,8 +1475,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       const models = new Map<string, (typeof discovered)[number]>();
       for (const model of discovered) {
         const id = model.resolvedModel?.trim() || model.value.trim();
-        if (!id || models.has(id)) continue;
-        models.set(id, model);
+        const listed = id && encodedAfterProvider(id);
+        if (!listed || models.has(listed)) continue;
+        models.set(listed, model);
       }
       const effortCapabilities = new Map<string, ClaudeEffortCapability>();
       const sdkValues = new Map<string, string>();
@@ -1479,10 +1496,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             ? null
             : { supported: supportedReasoningEfforts, defaultEffort: defaultReasoningEffort },
         );
-        sdkValues.set(id, model.value.trim() === "default" ? id : model.value.trim() || id);
+        const value = model.value.trim();
+        const providerId = listedModelValue(id);
+        sdkValues.set(id, value === "default" ? providerId : value || providerId);
         return {
           model: id,
-          displayName: model.displayName,
+          displayName: id === providerId || model.displayName?.trim() ? model.displayName : providerId,
           defaultReasoningEffort,
           supportedReasoningEfforts: supportedReasoningEfforts.map((reasoningEffort) => ({ reasoningEffort })),
           ...(model.supportsFastMode ? { serviceTiers: [{ id: CLAUDE_FAST_SERVICE_TIER, name: "Fast" }] } : {}),
@@ -2381,6 +2400,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       lastNarration: null,
       narrationCount: 0,
       thinkingBoundary: false,
+      continuesCutReply: false,
       stopHookBlocked: false,
       thinking: "",
       thinkingStarted: false,
@@ -2398,6 +2418,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       billingFailed: false,
       modelNotFound: false,
       retrying: false,
+      retryStartedAt: 0,
+      retryAttempts: 0,
       sandboxBlockedWarned: false,
       unprompted,
       prompt: null,
@@ -2585,6 +2607,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     );
     const lost = lostBackgroundWork(runtime);
     if (lost) this.#lostWork.set(runtime.id, { runtime, work: lost });
+    if (noSandbox && !runtime.config.persistSession && !runtime.activeTurn) this.#sandboxlessThreads.add(runtime.id);
     yield* runtime.config.persistSession
       ? this.#threads.releaseNow(runtime)
       : Effect.forkIn(this.#threads.close(runtime), this.#scope, { startImmediately: true });
@@ -2595,10 +2618,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     yield* this.#completeTurn(runtime, "failed", error, true);
   });
 
-  #emitTurnProgress(runtime: ThreadRuntime, turn: ActiveTurn, detail: string): void {
+  #emitTurnProgress(runtime: ThreadRuntime, turn: ActiveTurn, detail: string, retry?: TurnRetryWait): void {
     this.emit("notification", {
       method: "openbot/turn-progress",
-      params: { threadId: runtime.id, turnId: turn.id, detail },
+      params: { threadId: runtime.id, turnId: turn.id, detail, ...(retry ? { retry } : {}) },
     });
   }
 
@@ -2666,7 +2689,17 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (message.type === "system" && message.subtype === "api_retry") {
       const turn = runtime.activeTurn;
       if (!turn || typeof message.attempt !== "number" || typeof message.max_retries !== "number") return;
+      const now = Date.now();
+      if (!turn.retrying) turn.retryStartedAt = now;
       turn.retrying = true;
+      turn.retryAttempts = message.attempt;
+      const wait: TurnRetryWait = {
+        attempt: message.attempt,
+        maxAttempts: message.max_retries,
+        nextAttemptAt:
+          now + (typeof message.retry_delay_ms === "number" ? Math.max(0, Math.round(message.retry_delay_ms)) : 0),
+        startedAt: turn.retryStartedAt,
+      };
       this.#emitTurnProgress(
         runtime,
         turn,
@@ -2680,6 +2713,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             maxAttempts: message.max_retries,
           },
         ),
+        isTurnRetryWait(wait) ? wait : undefined,
       );
       return;
     }
@@ -2799,6 +2833,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       } else if (isRecord(event) && event.type === "message_delta") {
         const request = runtime.streamMessage.id ? runtime.requestUsage.get(runtime.streamMessage.id) : undefined;
         if (request) request.usage = withLargerOutputTokens(request.usage, event.usage);
+        const stopReason = isRecord(delta) ? delta.stop_reason : null;
+        if (runtime.activeTurn && isString(stopReason))
+          runtime.activeTurn.continuesCutReply = stopReason === "max_tokens";
       } else if (
         isRecord(event) &&
         event.type === "content_block_start" &&
@@ -2823,7 +2860,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         this.#flushNarration(runtime);
       } else if (event && isRecord(event) && event.type === "content_block_delta" && isRecord(delta)) {
         if (delta.type === "text_delta" && isString(delta.text)) {
-          this.#outputTurn(runtime);
+          this.#outputTurn(runtime).continuesCutReply = false;
           this.#closeThinkingBoundary(runtime);
           this.#bufferText(runtime, delta.text);
         } else if (delta.type === "thinking_delta" && isString(delta.thinking)) {
@@ -2900,7 +2937,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         turn.toolCalls.set(toolCall.id, { name, input: completedToolInput(toolCall.input) });
         this.#emitToolCall(runtime, toolCall.id, name, false, toolCall.input);
         const plan = foldClaudePlanCall(runtime.plan, toolCall);
-        if (plan) this.#emitPlan(runtime, plan);
+        if (plan === UNTRACKED_CLAUDE_PLAN) this.#emitUntrackedPlan(runtime);
+        else if (plan) this.#emitPlan(runtime, plan);
         this.#emitSubagents(
           runtime,
           foldClaudeSubagentCall(runtime.subagents, turn.id, toolCall, new Date().toISOString()),
@@ -3213,6 +3251,15 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     });
   }
 
+  #emitUntrackedPlan(runtime: ThreadRuntime): void {
+    const turn = runtime.activeTurn;
+    if (!turn) return;
+    this.emit("notification", {
+      method: PLAN_UPDATED_METHOD,
+      params: { threadId: runtime.id, turnId: turn.id, untracked: true },
+    });
+  }
+
   #streamThinkingBlock(runtime: ThreadRuntime, index: unknown, starts: boolean): string {
     const stream = runtime.streamMessage;
     const position = typeof index === "number" ? index : -1;
@@ -3240,7 +3287,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const turn = runtime.activeTurn;
     if (!turn || !text || turn.thinkingBlocks.get(key) === text) return;
     const begins = !turn.thinkingBlocks.has(key);
-    if (streamed && begins) this.#flushNarration(runtime);
+    if (streamed && begins && !turn.continuesCutReply) this.#flushNarration(runtime);
     turn.thinkingBlocks.set(key, text);
     if (begins) turn.thinkingTail = key;
     const thinking = [...turn.thinkingBlocks.values()].join("\n");
@@ -3332,7 +3379,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   }
 
   #markThinkingBoundary(runtime: ThreadRuntime): void {
-    if (runtime.activeTurn) runtime.activeTurn.thinkingBoundary = true;
+    if (runtime.activeTurn && !runtime.activeTurn.continuesCutReply) runtime.activeTurn.thinkingBoundary = true;
   }
 
   #closeThinkingBoundary(runtime: ThreadRuntime): void {
@@ -3439,9 +3486,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
                       ? { causeCode: "provider_exited" }
                       : {}),
           ...(turn.refusedPrompt ? { contentBlocked: true } : {}),
+          ...(turn.retrying && turn.retryAttempts > 0 ? { retryAttempts: turn.retryAttempts } : {}),
         },
       });
     }
+    if (status === "failed" || processEnds) this.#turnContext.resend(runtime.id);
     this.#emitSubagents(runtime, endSubagentTurn(runtime.subagents, turn.id, new Date().toISOString()));
     this.emit("notification", {
       method: "turn/completed",
@@ -3769,8 +3818,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
 
   #requireThread(threadId: string): ThreadRuntime {
     const runtime = this.#threads.get(threadId);
-    if (!runtime) throw new Error(`Unknown Claude thread: ${threadId}`);
-    return runtime;
+    if (runtime) return runtime;
+    if (this.#sandboxlessThreads.has(threadId)) throw new Error(sourceText("error.agent.claudeNoSandbox"));
+    throw new Error(`Unknown Claude thread: ${threadId}`);
   }
 
   #resolveEffort(model: string | undefined, effort: string | undefined): ClaudeEffort | undefined {
@@ -3784,7 +3834,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   }
 
   #sdkModel(model: string): string {
-    return this.#modelSdkValues.get(model) ?? (CLAUDE_LISTED_MODELS.has(model) ? model : normalizeClaudeModel(model));
+    const providerModel = listedModelValue(model);
+    return (
+      this.#modelSdkValues.get(model) ??
+      (CLAUDE_LISTED_MODELS.has(model) || providerModel !== model ? providerModel : normalizeClaudeModel(model))
+    );
   }
 }
 
@@ -4549,10 +4603,18 @@ function withLargerOutputTokens(usage: unknown, other: unknown): DynamicRecord |
     : { ...usage, output_tokens: other.output_tokens };
 }
 
+const CLAUDE_TOKEN_FIELDS = [
+  ["inputTokens", "input_tokens"],
+  ["cacheReadInputTokens", "cache_read_input_tokens"],
+  ["cacheCreationInputTokens", "cache_creation_input_tokens"],
+  ["outputTokens", "output_tokens"],
+] as const;
+type ClaudeTokenCounts = Record<(typeof CLAUDE_TOKEN_FIELDS)[number][0], number | null>;
+
 function claudeTurnModelUsage(
   requests: Iterable<{ model: string; usage: unknown }>,
-): Record<string, Record<string, number | null>> {
-  const models: Record<string, Record<string, number | null>> = {};
+): Record<string, ClaudeTokenCounts & { requests: ClaudeTokenCounts[] }> {
+  const models: Record<string, ClaudeTokenCounts & { requests: ClaudeTokenCounts[] }> = {};
   for (const { model, usage } of requests) {
     if (!isDynamicRecord(usage)) continue;
     const total = models[model] ?? {
@@ -4560,23 +4622,22 @@ function claudeTurnModelUsage(
       cacheReadInputTokens: 0,
       cacheCreationInputTokens: 0,
       outputTokens: 0,
-      smallestRequestInputTokens: Number.POSITIVE_INFINITY,
+      requests: [],
     };
     models[model] = total;
-    let prompt: number | null = 0;
-    for (const [key, field] of [
-      ["inputTokens", "input_tokens"],
-      ["cacheReadInputTokens", "cache_read_input_tokens"],
-      ["cacheCreationInputTokens", "cache_creation_input_tokens"],
-      ["outputTokens", "output_tokens"],
-    ] as const) {
+    const request: ClaudeTokenCounts = {
+      inputTokens: null,
+      cacheReadInputTokens: null,
+      cacheCreationInputTokens: null,
+      outputTokens: null,
+    };
+    for (const [key, field] of CLAUDE_TOKEN_FIELDS) {
       const value = usage[field] ?? 0;
       const sum = total[key];
+      request[key] = isNumber(value) ? value : null;
       total[key] = isNumber(value) && isNumber(sum) ? sum + value : null;
-      if (key !== "outputTokens") prompt = isNumber(value) && prompt !== null ? prompt + value : null;
     }
-    const smallest = total.smallestRequestInputTokens;
-    total.smallestRequestInputTokens = isNumber(smallest) && prompt !== null ? Math.min(smallest, prompt) : null;
+    total.requests.push(request);
   }
   return models;
 }

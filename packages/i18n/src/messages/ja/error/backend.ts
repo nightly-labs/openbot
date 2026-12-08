@@ -7,6 +7,8 @@ export const messages = {
   "error.backend.creditsHoldAdminOnly":
     "エージェントのクレジット使用を許可できるのは、このサーバーのオーナーまたは管理者のみです。",
   "error.backend.creditsHoldShort": "クレジットがまだ足りません。",
+  "error.backend.creditsHoldAgentsOff":
+    "このサーバーのエージェントはクレジットを使えません。サーバーのオーナーまたは管理者にオンにしてもらってください。",
   "error.backend.webhookRouteLimit": "1 つのホストの Webhook ルーティンは最大 {limit} 個です。",
   "error.backend.webhookSettingsInvalid": "Webhook の設定を確認して、もう一度お試しください。",
   "error.backend.webhookSenderSecretInvalid":
@@ -176,6 +178,8 @@ export const messages = {
   "error.backend.memoryOperationFailed": "メモリーの操作に失敗しました。もう一度お試しください。",
   "error.backend.memoryGone": "このメモリーはもう存在しません。",
   "error.backend.routineGone": "このルーティンはもう存在しません。",
+  "error.backend.routineCheckScriptInvalid":
+    "チェックスクリプトは、エージェントの scripts フォルダー内のファイル名である必要があります。",
   "error.backend.routineRunGone": "このルーティンの実行はもう存在しません。",
   "error.backend.routineRunFailedNoReason":
     "実行はエラーで停止しましたが、理由は届いていません。実行を開いて、エージェントが何をしたかを確認してください。",

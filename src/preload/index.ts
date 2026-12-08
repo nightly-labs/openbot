@@ -41,10 +41,10 @@ import {
   decodeChannelRoutineRuns,
   decodeChannelRoutines,
   decodeChannelSummaries,
-  decodeClaudeCompactWindowSetting,
   decodeClaudeUserSetupSetting,
   decodeCompanySignInScimToken,
   decodeCompanySignInSettings,
+  decodeContextCompactionSizes,
   decodeCreditsAskMuted,
   decodeCreditsHoldResult,
   decodeDashboardSnapshot,
@@ -293,7 +293,7 @@ import {
 } from "./browser-dock-decoding";
 import { clipboardFiles } from "./clipboard-files";
 import {
-  decodeComputerUseHighlightPlacement,
+  decodeComputerUseHighlightPlacements,
   decodeComputerUsePermissionApp,
   decodeComputerUseState,
 } from "./computer-use-decoding";
@@ -366,10 +366,12 @@ import { decodeHostReleaseStatusFromMain } from "./host-release-decoding";
 import { decodeMacAutomationResults } from "./mac-automation-decoding";
 import {
   decodeAddOrchestratorReply,
+  decodeConnectWhatsAppAgentReply,
   decodeDiscordAccessReply,
   decodeDiscordRolesReply,
   decodeMessagingOverviewReply,
   decodeTelegramOverviewReply,
+  decodeWhatsAppAgentOverviewReply,
   decodeWhatsAppGroupsReply,
   decodeWhatsAppLinkStateReply,
   decodeWhatsAppOverviewReply,
@@ -753,6 +755,7 @@ const agentGroup = bridgeGroup(IPC_ENDPOINTS.agent, {
   updateQueuedMessage: decodeVoid,
   reorderQueue: decodeVoid,
   interrupt: decodeVoid,
+  retryTurn: decodeVoid,
   clearContext: decodeVoid,
   deleteHistory: decodeVoid,
   compactContext: decodeVoid,
@@ -954,7 +957,7 @@ const openbotApi: OpenBotDesktopApi = {
     getPermissionApp: decodeComputerUsePermissionApp,
     startPermissionAppDrag: decodeVoid,
     revealPermissionApp: decodeVoid,
-    highlightPlacement: decodeComputerUseHighlightPlacement,
+    highlightPlacement: decodeComputerUseHighlightPlacements,
   }),
   macAutomation: bridgeGroup(IPC_ENDPOINTS.macAutomation, {
     request: decodeMacAutomationResults,
@@ -1419,6 +1422,10 @@ const openbotApi: OpenBotDesktopApi = {
     setWhatsAppWorkingMessage: decodeVoid,
     setWhatsAppStatusReactions: decodeVoid,
     setWhatsAppSenderReadOnly: decodeVoid,
+    setWhatsAppGroupEveryMessage: decodeVoid,
+    getWhatsAppAgentOverview: decodeWhatsAppAgentOverviewReply,
+    connectWhatsAppAgent: decodeConnectWhatsAppAgentReply,
+    disconnectWhatsAppAgent: decodeVoid,
     hostOverview: decodeTelegramOverviewReply,
     hostConnect: decodeVoid,
     hostDisconnect: decodeVoid,
@@ -1444,6 +1451,10 @@ const openbotApi: OpenBotDesktopApi = {
     hostSetWhatsAppWorkingMessage: decodeVoid,
     hostSetWhatsAppStatusReactions: decodeVoid,
     hostSetWhatsAppSenderReadOnly: decodeVoid,
+    hostSetWhatsAppGroupEveryMessage: decodeVoid,
+    hostGetWhatsAppAgentOverview: decodeWhatsAppAgentOverviewReply,
+    hostConnectWhatsAppAgent: decodeConnectWhatsAppAgentReply,
+    hostDisconnectWhatsAppAgent: decodeVoid,
   }),
   hostAdmin: bridgeGroup(IPC_ENDPOINTS.hostAdmin, {
     updateIdentity: decodeServer,
@@ -1491,8 +1502,8 @@ const openbotApi: OpenBotDesktopApi = {
     setMediaApprovalCredits: decodeMediaApprovalCreditsSetting,
     getClaudeUserSetup: decodeClaudeUserSetupSetting,
     setClaudeUserSetup: decodeClaudeUserSetupSetting,
-    getClaudeCompactWindow: decodeClaudeCompactWindowSetting,
-    setClaudeCompactWindow: decodeClaudeCompactWindowSetting,
+    getContextCompactionSizes: decodeContextCompactionSizes,
+    setContextCompactionSize: decodeContextCompactionSizes,
     getProviderEnvironment: decodeProviderEnvironment,
     setProviderEnvironment: decodeProviderEnvironment,
     getModelVisibility: decodeProviderModelVisibility,
@@ -1839,6 +1850,7 @@ const openbotApi: OpenBotDesktopApi = {
     sendTestEvent: decodeWebhookTestResult,
     listActivity: decodeEventActivity,
     listRoutineRuns: decodeEventRoutineRuns,
+    connectAgain: decodeVoid,
   }),
   storage: bridgeGroup(IPC_ENDPOINTS.storage, {
     getUsage: decodeOptionalStorageUsage,

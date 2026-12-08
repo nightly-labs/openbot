@@ -11,6 +11,9 @@ export const messages = {
   "mobile.agent.session.pending": "Değişiklikler sonraki turda uygulanır.",
   "mobile.agent.pin.pin": "Sabitle",
   "mobile.agent.pin.unpin": "Sabitlemeyi kaldır",
+  "mobile.agent.pin.pinInFolder": "Klasörde sabitle",
+  "mobile.agent.pin.unpinFromFolder": "Klasörde sabitlemeyi kaldır",
+  "mobile.agent.pin.pinnedInFolder": "Klasörde sabitlendi",
   "mobile.agent.pin.pinNamed": "{name} ajanını sabitle",
   "mobile.agent.pin.unpinNamed": "{name} sabitlemesini kaldır",
   "mobile.agent.pin.limitReached": "Sabitleme sınırına ulaşıldı. Önce bir sohbetin sabitlemesini kaldırın.",
@@ -297,6 +300,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "Planlanan zamanda sunucu kapalıysa",
   "mobile.agent.record.missedPolicy.skip": "Bu çalıştırmayı atla",
   "mobile.agent.record.missedPolicy.runOnce": "Sunucu geri geldiğinde bir kez çalıştır",
+  "mobile.agent.record.checkScript": "Kontrol betiği",
+  "mobile.agent.record.checkScript.help":
+    "OpenBot, planlanan her çalıştırmadan önce bu betiği ajanın betik klasöründen çalıştırır. Betik yeni bir şey bulmazsa çalıştırma model olmadan biter.",
+  "mobile.agent.record.checkScript.remove": "Betiği kaldır",
+  "mobile.agent.record.checkScript.removeFailed": "Kontrol betiği kaldırılmadı. Tekrar deneyin.",
   "mobile.agent.record.resultDestination": "Yanıtları şuraya gönder",
   "mobile.agent.record.resultDestination.none": "Yalnızca bu sohbet",
   "mobile.agent.record.resultDestination.unavailable": "{place} (kapalı)",
@@ -327,6 +335,7 @@ export const messages = {
   "mobile.agent.runtime.provider": "Sağlayıcı",
   "mobile.agent.runtime.account": "Hesap",
   "mobile.agent.runtime.accountNumbered": "Hesap {number}",
+  "mobile.agent.runtime.accountApiKeyNumbered": "API anahtarı {number}",
   "mobile.agent.runtime.accountApiKey": "API anahtarı",
   "mobile.agent.runtime.accountUnsupported": "Bu ana makine uzak bir cihazdan ajan hesabını değiştiremez.",
   "mobile.agent.runtime.model": "Model",
@@ -386,7 +395,7 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "{model}, {name} yazmaya başlamadan önce kullanım sınırına ulaşırsa {name} hangi modelin kullanılacağını size sorar.",
   "mobile.agent.backupModels.introAutomatic":
-    "{model} kullanım sınırına ulaşırsa {name} sıradaki ilk uygun modele geçer. {name} yazmaya başlamadan önce {model} bir sağlayıcı hatasıyla başarısız olursa da {name} geçiş yapar.",
+    "{model} kullanım veya harcama sınırına ulaşırsa {name} sıradaki ilk uygun modele geçer. {name} yazmaya başlamadan önce {model} bir sağlayıcı hatasıyla başarısız olursa da {name} geçiş yapar.",
   "mobile.agent.backupModels.ask": "Değiştirmeden önce sor",
   "mobile.agent.backupModels.order": "Sıra",
   "mobile.agent.backupModels.empty": "Sıra ayarlanmadı. {name} uygun her modeli sunar.",
@@ -441,6 +450,16 @@ export const messages = {
   "mobile.agent.advanced.chat": "Sohbet",
   "mobile.agent.notifications.failed": "Bildirimler değiştirilemedi",
   "mobile.agent.notifications.failedBody": "Ana makine bu değişikliği kaydedemedi.",
+  "mobile.agent.voice.title": "Sesli konuşma",
+  "mobile.agent.voice.default": "Varsayılan",
+  "mobile.agent.voice.footer":
+    "{name} ile sesli konuşma yapan herkes bu sesi duyar. Varsayılan seçeneğinde herkes kendi ayarlarında seçtiği GPT Live Voice sesini duyar.",
+  "mobile.agent.voice.footerReadOnly":
+    "{name} ile sesli konuşma yapan herkes bu sesi duyar. Varsayılan seçeneğinde herkes kendi ayarlarında seçtiği GPT Live Voice sesini duyar. Bunu yalnızca {name} ajanını yönetebilen biri değiştirebilir.",
+  "mobile.agent.voice.loadFailed": "Ses yüklenemedi.",
+  "mobile.agent.voice.saveFailed": "Ses değiştirilemedi. Yeniden deneyin.",
+  "mobile.agent.voice.unsupported":
+    "Bu ana bilgisayar ajan seslerini desteklemiyor. Ana bilgisayardaki OpenBot’u güncelleyin.",
   "mobile.agent.notificationLevel.title": "Şunun hakkında bildir",
   "mobile.agent.notificationLevel.server": "Sunucu ayarı",
   "mobile.agent.notificationLevel.serverValue": "Sunucu ayarı ({level})",
@@ -516,6 +535,7 @@ export const messages = {
   "mobile.agent.publish.failedBody": "Ana makine bu eylemi tamamlayamadı.",
   "mobile.agent.publish.unsupported": "Bu ana makine uzak bir cihazdan ajan yayımlayamaz.",
   "mobile.agent.usage.tokensWithoutCacheReads": "Önbellek okumaları hariç token'lar",
+  "mobile.agent.usage.cacheHitRate": "Önbellek isabet oranı {rate}",
   "mobile.agent.usage.estimatedCost": "Tahmini maliyet",
   "mobile.agent.usage.noCostEstimate": "Maliyet tahmini yok",
   "mobile.agent.usage.daily": "Günlük kullanım",
@@ -581,6 +601,10 @@ export const messages = {
     one: "{count} okunmamış mesaj",
     other: "{count} okunmamış mesaj",
   },
+  "mobile.agent.list.unreadThreads": {
+    one: "Mesaj dizilerinde {count} okunmamış mesaj",
+    other: "Mesaj dizilerinde {count} okunmamış mesaj",
+  },
   "mobile.agent.list.waiting.title": "Size ihtiyacı var",
   "mobile.agent.list.waiting.label": {
     one: "Size ihtiyacı var, {count} ajan",
@@ -597,7 +621,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Bu sunucu sizi bekleyen işleri listeleyemiyor. Sunucuyu en yeni sürüme güncelleyin.",
   "mobile.agent.attention.label": "Size ihtiyacı var: {total}",
-  "mobile.agent.attention.loading": "Sizi bekleyenler kontrol ediliyor",
   "mobile.agent.attention.loadFailed": "Sizi bekleyenler yüklenemedi.",
   "mobile.agent.attention.offline": "Kayıtlı kopya. İşlem yapmak için sunucuya bağlanın.",
   "mobile.agent.attention.state.reply": "Mesaj dizisinde yeni yanıt",
@@ -658,6 +681,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "Sohbet listesi genişliği",
   "mobile.agent.home.waiting": "Bağlantı bekleniyor",
   "mobile.agent.home.waitingBody": "Ajan listesi bu sunucu bağlandığında yüklenecektir.",
+  "mobile.agent.home.waitingOwnerBody":
+    "{name} sunucusunun bilgisayarının açık olduğundan ve üzerinde OpenBot'un açık olduğundan emin olun. Bu sunucu OpenBot masaüstü uygulamasında çalışıyorsa Sunucu ayarları → Üyeler bölümünde “Bu sunucuyu yayımla” seçeneğinin açık olduğunu da kontrol edin.",
   "mobile.agent.home.noAgents": "Bu sunucuda ajan yok",
   "mobile.agent.home.noAgentsBody": "Telefonunuzdan çalışmaya başlamak için bir ajan ekleyin.",
   "mobile.agent.home.chatOptions": "Sohbet seçenekleri",

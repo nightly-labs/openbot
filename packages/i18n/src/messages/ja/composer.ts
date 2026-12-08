@@ -123,6 +123,8 @@ export const messages = {
   "composer.send.voice": "音声メッセージを送信",
   "composer.send.message": "メッセージを送信",
   "composer.send.answer": "回答を送信",
+  "composer.send.nextQuestion": "次の質問",
+  "composer.send.answers": "すべての回答を送信",
   "composer.send.stop": "エージェントを停止",
   "composer.send.hint.enter": "送信 (Enter)。Shift+Enter で改行します。",
   "composer.send.hint.modEnterMac": "送信 (⌘Enter)。Enter で改行します。",
@@ -148,6 +150,13 @@ export const messages = {
   "composer.voice.prepareFailed": "音声モデルを準備できませんでした。もう一度お試しください。",
   "composer.voice.noSpeechRecorded": "音声が録音されませんでした。",
   "composer.voice.noSpeechDetected": "音声が検出されませんでした。",
+  "composer.voice.silentMicrophone": "マイク「{microphone}」から音が届いていません。",
+  "composer.voice.silentMicrophoneUnnamed": "マイクから音が届いていません。",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "システム設定 → サウンドを開き、入力でマイクを選んでください。システム設定 → プライバシーとセキュリティ → マイクで許可されていることも確認してください。",
+  "composer.voice.silentMicrophoneHelp.windows": "設定 → システム → サウンドを開き、入力でマイクを選んでください。",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "コンピューターのサウンド設定を開き、入力デバイスとしてマイクを選んでください。",
   "composer.voice.readFailed": "返信を読み上げられませんでした。",
   "composer.voice.languageUnsupported": "返信を読み上げられませんでした。この言語にはまだ対応していません。",
   "composer.error.saveEditTryAgain": "このコンピューターに編集を保存できませんでした。もう一度お試しください。",

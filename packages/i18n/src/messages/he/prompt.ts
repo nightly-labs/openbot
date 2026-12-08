@@ -26,6 +26,12 @@ export const messages = {
   "prompt.approval.allow": "אישור",
   "prompt.approval.alwaysAllow": "אישור תמיד",
   "prompt.approval.deny": "דחייה",
+  "prompt.inbox.label": "בקשות",
+  "prompt.inbox.title": "{agent} צריך אותך",
+  "prompt.inbox.needsYou": "צריך אותך",
+  "prompt.inbox.hint.enter": "לחצו ↑ בהודעה ריקה כדי לענות במקשים",
+  "prompt.inbox.hint.keys": "1–9 בחירה · רווח סימון · Enter שליחה · Esc חזרה",
+  "prompt.inbox.count": { one: "בקשה אחת", other: "{count} בקשות" },
   "prompt.approval.cut":
     "הכרטיס מציג רק את תחילת הבקשה, ולכן אפשר רק לדחות. אם כפתור האישור לא יופיע בקרוב, יש לעדכן את OpenBot בשרת.",
   "prompt.approval.report.bugHeadline": "מצאת באג? בוא נתקן אותו.",

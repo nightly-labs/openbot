@@ -98,6 +98,7 @@ import { useReducedTransparency } from "@/shared/lib/use-reduced-transparency";
 
 const NO_MESSAGES: never[] = [];
 const PINS_ACTION = "pinned-messages";
+const BROWSER_ACTION = "open-browser";
 const NO_ALIASES: ReadonlyMap<string, string> = new Map();
 const NO_OLDER = () => {};
 const AWAIT_TURN_MS = 10_000;
@@ -462,7 +463,10 @@ function AgentTaskChat({
   const showBrowserRequests = online && foregroundVisit && isFocused;
   const keepsComposer = dictating || attachments.menuOpen;
   const secretRequest = showBrowserRequests && !keepsComposer ? taskBrowserRequests.find(asksForSecret) : undefined;
-  const secretQuestion = !secretRequest && !keepsComposer && questionForm.question?.isSecret ? questionForm : undefined;
+  const secretQuestion =
+    !secretRequest && !keepsComposer && questionForm.question?.isSecret && !questionForm.buttonsOnly
+      ? questionForm
+      : undefined;
   const dark = useColorScheme() === "dark";
   const palette = useMemo(
     () => voicePalette([avatarHeadColor(target.avatarSeed, target.avatarHue, target.avatarColor)], dark),
@@ -622,13 +626,24 @@ function AgentTaskChat({
   }, [isDraft, task, listLimit, t, errorMessage, target.name]);
 
   const { menu: threadMenuActions, run: runThreadAction } = threadActions;
+  const browserShown = browserAllowed && online && browserViewAvailable;
   const actionsMenu = useMemo(() => {
     if (!task) return null;
+    const browserAction: MenuAction = { id: BROWSER_ACTION, title: t("mobile.browser.open"), image: "globe" };
     const pinsAction: MenuAction = { id: PINS_ACTION, title: t("mobile.chat.pins.title"), image: "pin" };
     return {
       label: t("mobile.server.threads.actions"),
-      actions: pinsEnabled && !isDraft ? [...threadMenuActions(task), pinsAction] : threadMenuActions(task),
+      actions: [
+        ...threadMenuActions(task),
+        ...(browserShown ? [browserAction] : []),
+        ...(pinsEnabled && !isDraft ? [pinsAction] : []),
+      ],
       onPressAction: (id: string) => {
+        if (id === BROWSER_ACTION) {
+          void haptics.impact("soft");
+          router.push({ pathname: "/browser/[agentId]", params: { agentId, serverId } });
+          return;
+        }
         if (id !== PINS_ACTION) {
           runThreadAction(task, id);
           return;
@@ -637,7 +652,7 @@ function AgentTaskChat({
         router.push({ pathname: "/pinned-messages", params: { agentId, serverId, taskId } });
       },
     };
-  }, [task, t, pinsEnabled, isDraft, threadMenuActions, runThreadAction, agentId, serverId, taskId]);
+  }, [task, t, browserShown, pinsEnabled, isDraft, threadMenuActions, runThreadAction, agentId, serverId, taskId]);
 
   if (!task && !isDraft) {
     if (list.isError)
@@ -708,6 +723,7 @@ function AgentTaskChat({
           messageAliases={NO_ALIASES}
           referenceMessages={NO_MESSAGES}
           hasOlder={false}
+          olderCursor={null}
           olderLoading={false}
           olderError={false}
           onLoadOlder={NO_OLDER}

@@ -124,7 +124,13 @@ interface Report {
   launchSweep?: { left: string[] };
   lowDisk?: { attempts: number; spawns: number; message: string | null | undefined };
   slowStart?: {
-    timedOut: { state: string | undefined; message: string | null | undefined; lastError: string | null };
+    timedOut: {
+      state: string | undefined;
+      message: string | null | undefined;
+      connectionState: string | undefined;
+      signInPending: boolean | undefined;
+      lastError: string | null;
+    };
     retry: { spawns: number; state: string | undefined };
     keyChange: { spawns: number; state: string | undefined };
     logLines: string[];
@@ -374,10 +380,14 @@ try {
   const timedOut = {
     state: timedOutRow?.state,
     message: timedOutRow?.message,
+    connectionState: timedOutRow?.connectionState,
+    signInPending: timedOutRow?.signInPending,
     lastError: slow.lastError("antigravity"),
   };
   assert.equal(timedOut.state, "error");
   assert.equal(timedOut.message, sourceText("error.provider.cliTimedOut", { provider: "Gemini" }));
+  assert.equal(timedOut.connectionState, "connecting", "the picker keeps Gemini while the retry waits");
+  assert.equal(timedOut.signInPending, false, "a retry opens no sign-in page");
   assert.equal(timedOut.lastError, sourceText("error.provider.acpStartTimedOut", { provider: "Gemini", seconds: "5" }));
   await waitFor(
     "the retry to connect the slow server",

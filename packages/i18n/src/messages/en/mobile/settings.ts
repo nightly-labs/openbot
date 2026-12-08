@@ -468,9 +468,6 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.conversations.fullQualityPhotos": "Send photos at full quality",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "When this is off, the app sends a smaller copy of each photo, up to 2048 pixels on the long side. It arrives faster on a slow connection. Turn this on to send the original photo.",
-  "mobile.settings.conversations.fullScreenCamera": "Use the full-screen camera",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "When this is on, Camera opens the system camera, with zoom and all lenses. When this is off, a small camera opens in the chat.",
   "mobile.settings.profile.nameUnsafe": "Remove line breaks and control characters from your name.",
   "mobile.settings.profile.nameLength": "Use 3–20 characters for your display name.",
   "mobile.settings.profile.saveFailed": "Could not save changes. Try again.",
@@ -686,7 +683,7 @@ export const messages = defineMessages("mobile.settings", {
     "In a voice conversation with an agent, GPT live voice listens and speaks instead of this phone. It uses the Codex (ChatGPT) sign-in of the computer that runs the server. Your voice goes between this phone and OpenAI, and OpenAI speaks the agent's replies. It needs a server that supports it; other servers use the voice of this phone.",
   "mobile.settings.voice.gptLive.automatic": "Automatic",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI speaks with this voice in your next voice conversation. With Automatic, OpenAI chooses the voice.",
+    "OpenAI speaks with this voice in your next voice conversation. With Automatic, OpenAI chooses the voice. An agent that has its own voice in Voice conversation uses that voice.",
   "mobile.settings.voice.gptLive.serversTitle": "Servers",
   "mobile.settings.voice.gptLive.serversFooter":
     "Tap a server that needs a sign-in to connect Codex with a ChatGPT account. Only an owner or admin sees the sign-in of a server.",

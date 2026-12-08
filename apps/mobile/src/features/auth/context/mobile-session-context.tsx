@@ -1,7 +1,11 @@
 import type { AccountLivePresence } from "@openbot/contracts/account-live";
 import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 import { createRemoteAccountRefresh, runTeamEffect } from "@openbot/team-client";
-import { ACCOUNT_LIVE_CHECK_INTERVAL_MS, type AccountLiveClient } from "@openbot/team-client/account-live";
+import {
+  ACCOUNT_LIVE_CHECK_INTERVAL_MS,
+  type AccountLiveClient,
+  type AccountLiveHostList,
+} from "@openbot/team-client/account-live";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import { Effect } from "effect";
 import {
@@ -35,6 +39,7 @@ import {
 import { startMobileAccountLive } from "@/features/auth/model/mobile-account-live";
 import { deleteChatMedia } from "@/features/chat/model/chat-media-folder";
 import { deleteComposerDrafts } from "@/features/chat/model/composer-drafts";
+import { deleteHealthAlwaysAllowed } from "@/features/chat/model/health-always-allowed";
 import { deleteLocationAlwaysAllowed } from "@/features/chat/model/location-always-allowed";
 import { deleteSideQuestions } from "@/features/chat/model/side-questions";
 import { clearPushNotificationInbox } from "@/features/push-notifications/push-notification-inbox";
@@ -70,6 +75,7 @@ interface MobileSessionContextValue {
   subscribeAccountLive: (listener: (event: MobileAccountLiveEvent) => void) => () => void;
   subscribeHostPresence: (listener: HostPresenceListener) => () => void;
   requestLiveTicket: (sessionId: string, clientPublicKey: string) => Promise<RemoteSessionTicket | null>;
+  requestLiveHosts: (bookmark: string | null) => Promise<AccountLiveHostList | null>;
 }
 
 const MobileSessionContext = createContext<MobileSessionContextValue | null>(null);
@@ -81,6 +87,7 @@ function deletePhoneCopy() {
   deleteAgentAvatars();
   deleteChatMedia();
   deleteLocationAlwaysAllowed();
+  deleteHealthAlwaysAllowed();
   deleteSignalHomes();
 }
 
@@ -119,6 +126,10 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
   const requestLiveTicket = useCallback(
     (sessionId: string, clientPublicKey: string) =>
       accountLive.current?.requestTicket(sessionId, clientPublicKey) ?? Promise.resolve(null),
+    [],
+  );
+  const requestLiveHosts = useCallback(
+    (bookmark: string | null) => accountLive.current?.requestHosts(bookmark) ?? Promise.resolve(null),
     [],
   );
   const notifyAccountLive = useCallback((event: MobileAccountLiveEvent) => {
@@ -305,6 +316,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       subscribeAccountLive,
       subscribeHostPresence,
       requestLiveTicket,
+      requestLiveHosts,
     }),
     [
       sessionState,
@@ -318,6 +330,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       subscribeAccountLive,
       subscribeHostPresence,
       requestLiveTicket,
+      requestLiveHosts,
     ],
   );
 
