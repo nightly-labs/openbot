@@ -1,3 +1,4 @@
+import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import {
   AUTH_EVENT_STORE_HEADER,
   AUTH_EVENT_STORE_VERSION,
@@ -87,6 +88,8 @@ import { verifyGitHubSignature, verifySlackSignature, verifyWebhookSignature } f
 import type { TurnRelays } from "./turn-relays";
 
 const SLACK_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;
+const SLACK_BOT_ID_PATTERN = /^B[A-Z0-9]{1,127}$/u;
+const SLACK_BLOCK_DEPTH_LIMIT = 4;
 const SLACK_RETRY_REASON_PATTERN = /^[a-z0-9_]{1,64}$/u;
 const DISCORD_SESSION_PATTERN = /^Bearer ([A-Za-z0-9_-]{43})$/u;
 const DISCORD_JSON_BODY_BYTES_LIMIT = 512 * 1024;
@@ -115,6 +118,7 @@ const slackRequestSchema = z.object({
       thread_ts: z.string().optional(),
       bot_id: z.string().optional(),
       subtype: z.string().optional(),
+      blocks: z.unknown().optional(),
     })
     .optional()
     .catch(undefined),
@@ -771,7 +775,7 @@ function slackRequest(
       !event.bot_id &&
       event.subtype !== "message_changed" &&
       event.subtype !== "message_deleted" &&
-      (event.channel_type === "im" || event.thread_ts !== undefined));
+      (event.channel_type === "im" || event.thread_ts !== undefined || mentionsAppBotId(event.blocks)));
   const removed = kind === "events" && event?.type === "app_uninstalled";
   const eventTime = parsed.data.event_time;
   return teamId && appId && SLACK_ID_PATTERN.test(teamId) && SLACK_ID_PATTERN.test(appId)
@@ -783,6 +787,16 @@ function slackRequest(
         removedAt: removed && eventTime !== undefined ? eventTime * 1_000 : null,
       }
     : null;
+}
+
+function mentionsAppBotId(elements: unknown, depth = 0): boolean {
+  if (depth > SLACK_BLOCK_DEPTH_LIMIT || !Array.isArray(elements)) return false;
+  return elements.some(
+    (element: unknown) =>
+      isDynamicRecord(element) &&
+      ((element.type === "user" && isString(element.user_id) && SLACK_BOT_ID_PATTERN.test(element.user_id)) ||
+        mentionsAppBotId(element.elements, depth + 1)),
+  );
 }
 
 function githubRequest(body: Uint8Array): { installationId: number; repositoryId: number } | null {
