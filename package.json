@@ -853,7 +853,11 @@
     "app-builder-lib@26.18.0": "patches/app-builder-lib@26.18.0.patch",
     "lucide-solid@1.84.0": "patches/lucide-solid@1.84.0.patch",
     "lucide-react-native@1.84.0": "patches/lucide-react-native@1.84.0.patch",
-    "expo-camera@58.0.14": "patches/expo-camera@58.0.14.patch"
+    "expo-camera@58.0.14": "patches/expo-camera@58.0.14.patch",
+    "expo-sharing@58.0.23": "patches/expo-sharing@58.0.23.patch",
+    "expo-router@58.0.31": "patches/expo-router@58.0.31.patch",
+    "expo-speech-recognition@58.0.1": "patches/expo-speech-recognition@58.0.1.patch",
+    "expo-network@58.0.5": "patches/expo-network@58.0.5.patch"
   },
   "trustedDependencies": [
     "electron-winstaller",
