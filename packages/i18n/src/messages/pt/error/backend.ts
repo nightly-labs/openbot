@@ -367,7 +367,7 @@ export const messages = {
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} não pode usar o servidor MCP {name}, porque a ferramenta {tool} tem um formato de entrada que {provider} não suporta. Os agentes de {provider} funcionam sem {name}. Agentes com outros provedores ainda podem usá-lo.",
   "error.backend.mcpServerToolNameUnsupported":
-    "{provider} não pode usar o servidor MCP {name}, porque o nome da ferramenta {tool} tem caracteres que {provider} não aceita. Os agentes de {provider} funcionam sem {name}. Agentes com outros provedores ainda podem usá-lo.",
+    "{provider} não pode usar o servidor MCP {name}, porque {provider} não aceita o nome da ferramenta {tool}. Os agentes de {provider} funcionam sem {name}. Agentes com outros provedores ainda podem usá-lo.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} parou de esperar antes de o servidor iniciar, por isso os agentes dele não recebem as ferramentas deste servidor.",
   "error.backend.mcpServerStoppedDuringCall": "O servidor MCP parou antes de responder a esta chamada.",

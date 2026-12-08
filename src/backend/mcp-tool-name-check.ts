@@ -4,7 +4,6 @@ import type { McpServerDrop, UsableMcpServer } from "./mcp-provider-shapes";
 
 const TOOL_NAME_CHECK_MS = 10_000;
 const TOOL_NAME_CHECK_KEEP_MS = 30 * 60_000;
-const TOOL_NAME_CHECK_RETRY_MS = 5 * 60_000;
 
 interface ToolNameCheck {
   tool: Deferred.Deferred<string | null>;
@@ -44,7 +43,7 @@ export class McpToolNameCheck {
       findInvalidMcpToolName(server, TOOL_NAME_CHECK_MS).pipe(
         Effect.onExit((done) => {
           const found = Exit.isSuccess(done) ? done.value : undefined;
-          check.until = Date.now() + (found === undefined ? TOOL_NAME_CHECK_RETRY_MS : TOOL_NAME_CHECK_KEEP_MS);
+          check.until = Date.now() + TOOL_NAME_CHECK_KEEP_MS;
           return Deferred.succeed(check.tool, found ?? null);
         }),
       ),

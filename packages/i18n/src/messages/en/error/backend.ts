@@ -345,7 +345,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} cannot use the MCP server {name}, because its tool {tool} has an input format that {provider} does not support. {provider} agents work without {name}. Agents with other providers can still use it.",
   "error.backend.mcpServerToolNameUnsupported":
-    "{provider} cannot use the MCP server {name}, because the name of its tool {tool} has characters that {provider} does not accept. {provider} agents work without {name}. Agents with other providers can still use it.",
+    "{provider} cannot use the MCP server {name}, because {provider} does not accept the name of its tool {tool}. {provider} agents work without {name}. Agents with other providers can still use it.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} stopped waiting before the server started, so its agents do not get the tools of this server.",
   "error.backend.mcpServerStoppedDuringCall": "The MCP server stopped before it answered this call.",
