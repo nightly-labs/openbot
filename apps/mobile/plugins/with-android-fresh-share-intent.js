@@ -7,15 +7,24 @@ import expo.modules.sharing.SharingSingleton`;
 const dropBeforeCreate = "    dropReplayedShareIntent(savedInstanceState)";
 
 const freshShareMembers = `  private val shareUnreadState = "run.openbot.mobile.SHARE_UNREAD"
+  private var launchShareReplaced = false
+
+  override fun onNewIntent(intent: Intent) {
+    if (isShareIntent(intent)) launchShareReplaced = true
+    super.onNewIntent(intent)
+  }
 
   override fun onSaveInstanceState(outState: Bundle) {
     super.onSaveInstanceState(outState)
-    outState.putBoolean(shareUnreadState, SharingSingleton.intent != null)
+    outState.putBoolean(shareUnreadState, !launchShareReplaced && SharingSingleton.intent != null)
   }
+
+  private fun isShareIntent(intent: Intent): Boolean =
+    intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE
 
   private fun dropReplayedShareIntent(savedInstanceState: Bundle?) {
     val launch = intent ?: return
-    if (launch.action != Intent.ACTION_SEND && launch.action != Intent.ACTION_SEND_MULTIPLE) return
+    if (!isShareIntent(launch)) return
     val alreadyRead =
       if (savedInstanceState != null) !savedInstanceState.getBoolean(shareUnreadState, false)
       else (launch.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
