@@ -1893,6 +1893,95 @@ try {
       },
     );
 
+    await step(
+      "message kinds: wrapped text, stickers, places and polls read as text, control kinds are skipped, other kinds are labeled in the history only (#25818)",
+      async () => {
+        const chats = new WhatsAppChatState();
+        const context = {
+          me: { number: OWNER, lid: null },
+          openedAt: Date.now(),
+          now: Date.now(),
+          rules: {
+            ownNumber: true,
+            contacts: new Map([[FRIEND, "Friend"]]),
+            groups: new Set([GROUP]),
+            readOnly: new Set([GROUP]),
+            everyMessage: new Set<string>(),
+          },
+          chats,
+          isOwnPost: () => false,
+          threadOf: () => null,
+          numberForLid: async () => null,
+        };
+        const kinds: Record<string, proto.IMessage> = {
+          groupMention: {
+            groupMentionedMessage: { message: { extendedTextMessage: { text: "@everyone meeting at 5" } } },
+          },
+          botInvoke: { botInvokeMessage: { message: { conversation: "@Meta AI what is the weather?" } } },
+          sticker: { stickerMessage: { mimetype: "image/webp" } },
+          place: { locationMessage: { name: "Cafe", degreesLatitude: 52.2, degreesLongitude: 21 } },
+          poll: {
+            pollCreationMessageV3: { name: "Lunch?", options: [{ optionName: "Pizza" }, { optionName: "Sushi" }] },
+          },
+          event: { eventMessage: { name: "Party" } },
+          vote: { pollUpdateMessage: {} },
+          senderKey: { senderKeyDistributionMessage: { groupId: GROUP }, messageContextInfo: {} },
+          wrappedPhoto: {
+            groupMentionedMessage: { message: { imageMessage: { caption: "the menu", mimetype: "image/jpeg" } } },
+          },
+        };
+        const saved: Record<string, string | null> = {};
+        for (const [id, content] of Object.entries(kinds)) {
+          const event = await whatsAppInbound(
+            {
+              key: { remoteJid: GROUP, fromMe: false, id, participant: `${FRIEND}@s.whatsapp.net` },
+              message: content,
+              messageTimestamp: Math.floor(Date.now() / 1_000),
+              pushName: "Friend",
+            },
+            context,
+          );
+          assert.equal(event, null, `A read-only group message (${id}) started work.`);
+          saved[id] = chats.recent(GROUP, null, 50).find((entry) => entry.id === id)?.text ?? null;
+        }
+        assert.deepEqual(saved, {
+          groupMention: "@everyone meeting at 5",
+          botInvoke: "@Meta AI what is the weather?",
+          sticker: "[Sticker]",
+          place: "[Location: Cafe 52.2,21]",
+          poll: "[Poll: Lunch? Options: Pizza, Sushi]",
+          event: "[A WhatsApp message that OpenBot cannot read]",
+          vote: null,
+          senderKey: null,
+          wrappedPhoto: "the menu",
+        });
+        assert.ok(
+          chats.media(`${GROUP}|wrappedPhoto`)?.message?.imageMessage,
+          "A wrapped photo was kept without its opened content, so its download fails.",
+        );
+        const direct = (id: string, content: proto.IMessage) =>
+          whatsAppInbound(
+            {
+              key: { remoteJid: `${FRIEND}@s.whatsapp.net`, fromMe: false, id },
+              message: content,
+              messageTimestamp: Math.floor(Date.now() / 1_000),
+              pushName: "Friend",
+            },
+            context,
+          );
+        const sticker = await direct("DM-STICKER", { stickerMessage: { mimetype: "image/webp" } });
+        assert.ok(sticker?.type === "message", "A sticker from an allowed contact did not reach the agent.");
+        assert.equal(sticker.message.text, "[Sticker]");
+        const unknown = await direct("DM-EVENT", { eventMessage: { name: "Party" } });
+        assert.equal(unknown, null, "A message that OpenBot cannot read started an agent turn.");
+        assert.equal(
+          chats.recent(`${FRIEND}@s.whatsapp.net`, null, 10).find((entry) => entry.id === "DM-EVENT")?.text,
+          "[A WhatsApp message that OpenBot cannot read]",
+        );
+        return { saved, direct: { sticker: sticker.message.text, unknown: null } };
+      },
+    );
+
     await step("LID authors: a LID chat with a phone form, and a LID group member, map to their numbers", async () => {
       const input = parseWhatsAppSenderInput({
         workspaceId: OWNER,
