@@ -1464,15 +1464,17 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; text: 
   }
   if (!element) return { found: false };
   const fields = "input, textarea, select, [contenteditable=''], [contenteditable=true]";
-  const textTypes = ["text", "search", "email", "url", "tel", "password", "number"];
+  const notText = ["hidden", "button", "submit", "reset", "checkbox", "radio", "file", "image", "range", "color"];
   const takesText = (node: Element) =>
     node instanceof HTMLTextAreaElement
       ? !node.disabled && !node.readOnly
       : node instanceof HTMLInputElement
-        ? textTypes.includes(node.type) && !node.disabled && !node.readOnly
+        ? !notText.includes(node.type) && !node.disabled && !node.readOnly
         : node instanceof HTMLElement && node.isContentEditable;
   const usable = (node: Element | null | undefined) => (node && takesText(node) && visible(node) ? node : null);
   const closedHost = (node: Element) => node.tagName.includes("-") && !node.shadowRoot;
+  const embedded = (node: Element) =>
+    node instanceof HTMLIFrameElement || node instanceof HTMLFrameElement || node instanceof HTMLObjectElement;
   const inner = (root: Element | ShadowRoot) =>
     input.text ? ([...root.querySelectorAll(fields)].find(usable) ?? null) : root.querySelector(fields);
   let field = element.matches(fields) ? element : (inner(element) ?? element.closest(fields) ?? element);
@@ -1485,13 +1487,9 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; text: 
   const role = element.getAttribute("role") ?? element.tagName.toLowerCase();
   const name = nameOf(element).slice(0, 80);
   const label = name ? `${role} "${name}"` : role;
-  if (input.text && !takesText(field) && !closedHost(field))
+  if (input.text && !takesText(field) && !closedHost(field) && !embedded(field))
     return { found: false, reason: `${label} does not take text. Type into the text field itself.` };
-  const opaque = (node: Element) =>
-    node instanceof HTMLIFrameElement ||
-    node instanceof HTMLFrameElement ||
-    node instanceof HTMLObjectElement ||
-    (!field.matches(fields) && node.tagName.includes("-") && !node.shadowRoot);
+  const opaque = (node: Element) => embedded(node) || (!field.matches(fields) && closedHost(node));
   const tokens = (field.getAttribute("autocomplete") ?? "").split(/\s+/);
   const link = element.closest("a[href]");
   let x = 0;
@@ -1505,10 +1503,10 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; text: 
     x = box.left + box.width / 2;
     y = box.top + box.height / 2;
   }
-  if (input.focus && field instanceof HTMLElement) {
-    let focusTarget = field;
-    while (field.isContentEditable && focusTarget.parentElement?.isContentEditable)
-      focusTarget = focusTarget.parentElement;
+  let focusTarget = field;
+  while (field instanceof HTMLElement && field.isContentEditable && focusTarget.parentElement?.isContentEditable)
+    focusTarget = focusTarget.parentElement;
+  if (input.focus && field instanceof HTMLElement && focusTarget instanceof HTMLElement) {
     focusTarget.focus();
     if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.select();
     else if (field.isContentEditable) {
@@ -1542,10 +1540,20 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; text: 
   };
   const focused = input.focus && holdsFocus(field);
   const typed = new WeakRef(field);
+  let received = false;
+  if (input.text && focused)
+    focusTarget.addEventListener(
+      "input",
+      () => {
+        received = true;
+      },
+      { capture: true, once: true },
+    );
   if (input.text && input.focus)
     globalThis.openbotTyping = focused
       ? {
           before: textOf(field),
+          received: () => received,
           read: () => {
             const node = typed.deref();
             return node?.isConnected ? textOf(node) : null;
@@ -1568,9 +1576,10 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; text: 
 function pageTyped(input: { text: string }) {
   const state = globalThis.openbotTyping;
   globalThis.openbotTyping = undefined;
-  const after = state?.read() ?? null;
-  if (!state || state.before === null || after === null) return { reached: true };
+  if (!state || state.received()) return { reached: true };
+  const after = state.read();
+  if (state.before === null || after === null) return { reached: true };
   const flat = (value: string) => value.replace(/\s+/g, " ").trim();
-  if (!input.text) return { reached: after === "" || after !== state.before };
+  if (!input.text) return { reached: flat(after) === "" || after !== state.before };
   return { reached: after !== state.before || flat(after).includes(flat(input.text)) };
 }
