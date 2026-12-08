@@ -194,6 +194,8 @@ export const messages = defineMessages("error.team", {
   "error.team.profileGenerationUnsupported": "Profile generation is not supported by this client.",
   "error.team.searchQueryRequired": "A valid search query is required.",
   "error.team.agentAnalyticsUnsupported": "Agent analytics is not supported by this client.",
+  "error.team.serverRecapUnsupported": "Your Year with OpenBot is not supported by this client.",
+  "error.team.serverRecapUnavailable": "Your Year with OpenBot is not available for this year.",
   "error.team.membersCannotDeleteAgents": "Members cannot delete agents.",
   "error.team.membersCannotHideAgents": "Members cannot hide or restore agents.",
   "error.team.avatarType": "Choose a PNG, JPEG, or WebP image.",

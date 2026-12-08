@@ -45,6 +45,7 @@ export function ServerTransferCopyScreen() {
   const target =
     chosenTarget === null ? (targets[0] ?? null) : (targets.find((server) => server.id === chosenTarget) ?? null);
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
+  const [files, setFiles] = useState(true);
   const [phase, setPhase] = useState<Phase>("idle");
   const [progress, setProgress] = useState<number | null>(null);
   const [result, setResult] = useState<{ server: string; value: RemoteInstanceTransferResult } | null>(null);
@@ -124,7 +125,7 @@ export function ServerTransferCopyScreen() {
     try {
       const upload = copiedTransferUpload(
         await downloadInstanceTransfer(
-          { agentIds: selected.map((agent) => agent.id), includeFiles: true, includeSettings: true },
+          { agentIds: selected.map((agent) => agent.id), includeFiles: files, includeSettings: true },
           serverId,
         ),
       );
@@ -205,7 +206,10 @@ export function ServerTransferCopyScreen() {
           </SettingsRow>
         ))}
       </SettingsSection>
-      <SettingsSection title={t("mobile.server.transfer.copyAgents")} footer={t("mobile.server.transfer.copyNotMoved")}>
+      <SettingsSection
+        title={t("mobile.server.transfer.copyAgents")}
+        footer={t(files ? "mobile.server.transfer.copyNotMoved" : "mobile.server.transfer.copyNotMovedNoFiles")}
+      >
         {data.agents.length === 0 ? (
           <SettingsRow disclosure={false}>
             <Typography.Paragraph>{t("mobile.server.transfer.copyNoAgents")}</Typography.Paragraph>
@@ -217,7 +221,7 @@ export function ServerTransferCopyScreen() {
             label={agent.name}
             supportingText={[
               agentContents(t, agent),
-              ...(agent.fileBytes > 0 ? [format.fileSize(agent.fileBytes)] : []),
+              ...(files && agent.fileBytes > 0 ? [format.fileSize(agent.fileBytes)] : []),
               ...(usedNames.has(agent.name.toLowerCase()) ? [t("mobile.server.transfer.nameExists")] : []),
             ].join(" · ")}
             value={!excluded.has(agent.id)}
@@ -235,6 +239,14 @@ export function ServerTransferCopyScreen() {
           />
         </View>
       ) : null}
+      <SettingsSection footer={t("mobile.server.transfer.includeFilesNote")}>
+        <IncludeRow
+          label={t("mobile.server.transfer.includeFiles")}
+          value={files}
+          disabled={busy}
+          onValueChange={setFiles}
+        />
+      </SettingsSection>
       <SettingsSection>
         <SettingsRow
           disclosure={false}
