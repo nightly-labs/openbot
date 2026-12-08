@@ -530,7 +530,12 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
             <strong>{tooLarge() ? t("preview.tooLarge.title") : t("preview.unsupported.title")}</strong>
             <Show when={props.allowExternalOpen !== false}>
               <span>{tooLarge() ? t("preview.tooLarge.description") : t("preview.unsupported.description")}</span>
-              <Button variant="outline" type="button" onClick={props.onOpenExternally}>
+              <Button
+                variant="outline"
+                type="button"
+                loading={busy("open")}
+                onClick={() => runToolbarAction("open", props.onOpenExternally)}
+              >
                 {t("preview.unsupported.openExternally")}
               </Button>
             </Show>
