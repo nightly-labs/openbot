@@ -142,6 +142,13 @@ export function isRustLogBelowErrorDiagnostic(message: string): boolean {
   return RUST_LOG_RECORD.test(message);
 }
 
+const NODE_PROCESS_WARNING_RECORD =
+  /^\(node:\d+\) (?:\[[\w-]+\] )?\w*Warning: |^\(Use `[^`\n]+ --trace-(?:warnings|deprecation) \.\.\.` to show where the warning was created\)$/u;
+
+export function isNodeProcessWarningDiagnostic(message: string): boolean {
+  return NODE_PROCESS_WARNING_RECORD.test(message);
+}
+
 const PI_WARNING_RECORD = /^Warning: /u;
 
 export function isPiWarningDiagnostic(message: string): boolean {

@@ -185,6 +185,10 @@ function MessagePeople(props: { message: EmailMessage }) {
 const FOLD_KEEPS_LAST = 2;
 const FOLLOW_STOPS = ["pointerdown", "wheel", "touchstart", "keydown"] as const;
 
+function messageKey(message: EmailMessage): string {
+  return `${message.ref.folderPath}\u001f${message.ref.uid}`;
+}
+
 function newestMessageTop(scroller: HTMLElement, list: HTMLElement): number | null {
   const articles = list.querySelectorAll<HTMLElement>(":scope > article");
   const newest = articles[articles.length - 1];
@@ -241,7 +245,7 @@ function ThreadMessages(props: { messages: EmailMessage[]; pictureUrl: PictureUr
         list = element;
       }}
     >
-      <For each={props.messages}>
+      <For each={props.messages} keyed={messageKey}>
         {(message, index) => (
           <>
             <Show when={folded() && index() === keptFirst()}>
@@ -252,7 +256,7 @@ function ThreadMessages(props: { messages: EmailMessage[]; pictureUrl: PictureUr
             </Show>
             <Show when={shown(index())}>
               <MessageView
-                message={message}
+                message={message()}
                 collapsed={index() < props.messages.length - 1}
                 pictureUrl={props.pictureUrl}
                 rich={props.rich}

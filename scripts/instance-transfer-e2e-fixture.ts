@@ -1,5 +1,6 @@
 import { dirname, join } from "node:path";
 import {
+  type ContextCompactionSize,
   DEFAULT_AGENT_DEFAULTS,
   DEFAULT_MACHINE_ALERT_SETTINGS,
   DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING,
@@ -169,6 +170,7 @@ export function emptyInstanceTransferService(
     cacheExpiryCompaction: preference("cacheExpiryCompaction", true),
     mediaApprovalCredits: preference("mediaApprovalCredits", DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING),
     claudeCompactWindow: preference<number | null>("claudeCompactWindow", null),
+    contextCompactionSizes: preference<ContextCompactionSize[]>("contextCompactionSizes", []),
     machineAlerts: preference("machineAlerts", DEFAULT_MACHINE_ALERT_SETTINGS),
     modelVisibility: preference<{ provider: string; hidden: string[] }[]>("modelVisibility", []),
     turnLimits: preference<HostTurnLimitsInput>("turnLimits", { turnLimit: null, agentTaskLimit: null }),

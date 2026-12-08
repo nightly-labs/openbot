@@ -7,6 +7,8 @@ export const messages = {
   "error.backend.creditsHoldAdminOnly":
     "Alleen een eigenaar of beheerder van deze server kan agents credits laten gebruiken.",
   "error.backend.creditsHoldShort": "Er zijn nog niet genoeg credits.",
+  "error.backend.creditsHoldAgentsOff":
+    "Agents op deze server kunnen geen credits gebruiken. Vraag een eigenaar of beheerder van de server om dit aan te zetten.",
   "error.backend.webhookRouteLimit": "Een host kan maximaal {limit} webhookroutines hebben.",
   "error.backend.webhookSettingsInvalid": "Controleer de webhookinstellingen en probeer het opnieuw.",
   "error.backend.webhookSenderSecretInvalid":
@@ -173,6 +175,8 @@ export const messages = {
   "error.backend.memoryOperationFailed": "De geheugenbewerking is mislukt. Probeer het opnieuw.",
   "error.backend.memoryGone": "Deze herinnering bestaat niet meer.",
   "error.backend.routineGone": "Deze routine bestaat niet meer.",
+  "error.backend.routineCheckScriptInvalid":
+    "Het controlescript moet de naam zijn van een bestand in de scriptmap van de agent.",
   "error.backend.routineRunGone": "Deze routine-uitvoering bestaat niet meer.",
   "error.backend.routineRunFailedNoReason":
     "De run is gestopt met een fout, maar zonder reden. Open de run om te zien wat de agent deed.",

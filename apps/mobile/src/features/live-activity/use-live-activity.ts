@@ -28,12 +28,12 @@ import {
 } from "@openbot/team-client/live-activity-props";
 import { encodeLiveActivityBytes } from "@openbot/team-client/live-activity-seal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useLiveActivitiesPreference } from "@/features/settings/model/live-activities";
 import {
   effectiveServerNotificationSetting,
+  mutedAgentIds,
   useSyncedNotificationLevels,
 } from "@/features/settings/model/notification-levels";
 import {
@@ -45,6 +45,7 @@ import type { LiveWorkspaceStore } from "@/features/workspace/model/live-workspa
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { isAndroid } from "@/shared/lib/platform";
 import { usePushEnvironment } from "@/shared/lib/push-environment";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentLocale, currentText } from "@/shared/lib/text";
 import { agentLiveActivity } from "./agent-live-activity";
 import type { AgentLiveActivityNative } from "./agent-live-activity.types";
@@ -531,7 +532,7 @@ export function useLiveActivity({
       );
       return;
     }
-    Alert.alert(t("mobile.liveActivity.confirm.title"), command, [
+    showConfirmSheet(t("mobile.liveActivity.confirm.title"), command, [
       { text: t("mobile.liveActivity.confirm.cancel"), style: "cancel" },
       { text: t("mobile.liveActivity.confirm.approve"), onPress: perform },
     ]);
@@ -551,6 +552,19 @@ export function useLiveActivity({
       }),
     [publish],
   );
+
+  useEffect(() => {
+    if (!live) return;
+    const apply = () => {
+      const synced = useSyncedNotificationLevels.getState().servers;
+      for (const serverId of serverIds) live.coordinator.setQuietAgentIds(serverId, mutedAgentIds(synced[serverId]));
+      publish();
+    };
+    apply();
+    return useSyncedNotificationLevels.subscribe((state, previous) => {
+      if (state.servers !== previous.servers) apply();
+    });
+  }, [live, serverIds, publish]);
 
   useEffect(() => {
     let muteEnd: ReturnType<typeof setTimeout> | null = null;

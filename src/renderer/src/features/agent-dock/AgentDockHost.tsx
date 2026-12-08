@@ -64,7 +64,7 @@ import { useAgentThreads } from "../agent-threads/agent-threads-context";
 import { taskWaitsFor } from "../agent-threads/conversation-threads";
 import { createAgentActivity } from "../agents/agent-activity";
 import { attentionKey } from "../agents/agent-runtime-snapshot";
-import { threadWaitsOf, waitingSideThread } from "../agents/agent-thread-attention";
+import { sideThreadToOpen, threadWaitsOf, waitingSideThread } from "../agents/agent-thread-attention";
 import { useAgents } from "../agents/agents-context";
 import { useBrowserTabs } from "../browser/browser-context";
 import {
@@ -206,7 +206,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
         )
       : [];
   };
-  const { sidebarLayout, pinnedSidebarItems } = useSidebar();
+  const { sidebarLayout, pinnedSidebarItems, folderPinnedSidebarItems } = useSidebar();
   const channels = useChannels();
   const {
     approvals,
@@ -241,6 +241,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
           sidebarAgentOrder(agentList(), {
             layout: sidebarLayout(),
             pinnedItems: pinnedSidebarItems(),
+            folderPinnedItems: folderPinnedSidebarItems(),
             hiddenAgentIds: userHiddenAgentIds(),
           }).map((agent) => agent.id),
         userHiddenAgentIds(),
@@ -755,14 +756,12 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       }
     },
     mainTabOf(agentId: string): string | undefined {
-      const state = agentStates()[agentId];
-      if (state?.kind === "waiting") return waitingThread(agentId)?.id;
-      if (state?.kind !== "unread" || state.count > 0) return undefined;
-      let newest: { id: string; updatedAt: string } | undefined;
-      for (const task of agentTasks.snapshot(agentId)?.tasks ?? []) {
-        if (agentTasks.unreadCount(task) > 0 && (!newest || task.updatedAt > newest.updatedAt)) newest = task;
-      }
-      return newest?.id;
+      return sideThreadToOpen(
+        agentTasks,
+        agentList().find((agent) => agent.id === agentId),
+        threadWaits(),
+        agentStates()[agentId],
+      )?.id;
     },
     add(seat: AgentDockSeatRef) {
       if (!seated(seat)) saveSeats([...seatRefs(), { kind: seat.kind, id: seat.id }]);

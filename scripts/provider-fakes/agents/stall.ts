@@ -12,6 +12,7 @@ const chunkGapMs = Number(process.env.FAKE_CHUNK_GAP_MS ?? 0);
 const quietMs = Number(process.env.FAKE_QUIET_MS ?? 0);
 const retryMs = Number(process.env.FAKE_RETRY_MS ?? 0);
 const rateRetryMs = Number(process.env.FAKE_RATE_RETRY_MS ?? 0);
+const compactMs = Number(process.env.FAKE_COMPACT_MS ?? 0);
 const loadSession = process.env.FAKE_NO_LOAD !== "1";
 const silentNew = process.env.FAKE_SILENT_NEW === "1";
 const sessionCapabilities = process.env.FAKE_RESUME === "1" ? { sessionCapabilities: { resume: {} } } : {};
@@ -27,6 +28,10 @@ function retryNotice(
 ): void {
   const retry = attempt === null ? null : { attempt, error: { message } };
   peer.update(sessionId, { sessionUpdate: "session_info_update", _meta: { "opencode/retry": retry } });
+}
+
+function grokCompaction(peer: AcpPeer, sessionId: string, sessionUpdate: string): void {
+  peer.notify("_x.ai/session_notification", { sessionId, update: { sessionUpdate } });
 }
 
 function setup(sessionId: string) {
@@ -115,6 +120,20 @@ serveFakeAcpAgent(
           );
         return;
       }
+      if (text === "compact-slow") {
+        grokCompaction(peer, sessionId, "auto_compact_started");
+        setTimeout(() => {
+          grokCompaction(peer, sessionId, "auto_compact_completed");
+          peer.say(sessionId, "ok");
+          peer.reply(request, { stopReason: "end_turn" });
+        }, compactMs);
+        return;
+      }
+      if (text === "compact-fail-hang") {
+        grokCompaction(peer, sessionId, "auto_compact_started");
+        setTimeout(() => grokCompaction(peer, sessionId, "auto_compact_failed"), compactMs);
+        return;
+      }
       if (text === "retry-rate-limit") {
         for (let attempt = 2; attempt <= 4; attempt += 1)
           setTimeout(
@@ -123,6 +142,18 @@ serveFakeAcpAgent(
               retryNotice(peer, sessionId, attempt, "Rate limit exceeded");
             },
             rateRetryMs * (attempt - 1),
+          );
+        setTimeout(() => {
+          peer.say(sessionId, "ok");
+          peer.reply(request, { stopReason: "end_turn" });
+        }, rateRetryMs * 3.5);
+        return;
+      }
+      if (text === "vibe-retry") {
+        for (let attempt = 1; attempt <= 3; attempt += 1)
+          setTimeout(
+            () => peer.notify("_session/retrying", { sessionId, category: "server_error", detail: "HTTP 503" }),
+            rateRetryMs * attempt,
           );
         setTimeout(() => {
           peer.say(sessionId, "ok");

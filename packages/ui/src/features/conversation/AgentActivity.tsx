@@ -1,4 +1,4 @@
-import type { AgentStepActivity } from "@openbot/contracts/ipc";
+import type { AgentStepActivity, TurnRetryWait } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, createUniqueId, Show } from "solid-js";
@@ -67,8 +67,30 @@ export function AgentActivityIndicator(props: {
   plain?: boolean | undefined;
   outputShown?: boolean | undefined;
   activity?: AgentStepActivity | null | undefined;
+  retry?: TurnRetryWait | undefined;
+  providerName?: string | undefined;
 }) {
   const { t, format } = useText();
+  const retryClock = createElapsed(() => (props.phase === "exiting" ? undefined : props.retry?.startedAt));
+  const duration = (ms: number) => {
+    const total = Math.max(1, Math.ceil(ms / 1_000));
+    const seconds = format.number(total % 60, { style: "unit", unit: "second", unitDisplay: "narrow" });
+    if (total < 60) return seconds;
+    const minutes = format.number(Math.floor(total / 60), { style: "unit", unit: "minute", unitDisplay: "narrow" });
+    return total % 60 === 0 ? minutes : `${minutes} ${seconds}`;
+  };
+  const retryLabel = createMemo(() => {
+    const retry = props.retry;
+    if (!retry) return null;
+    const provider = props.providerName ?? t("chat.activity.retryProviderFallback");
+    const nextInMs = retry.nextAttemptAt - retry.startedAt - retryClock();
+    return nextInMs > 0
+      ? t("chat.activity.retryWait", { provider, time: duration(nextInMs) })
+      : t("chat.activity.retryNow", { provider });
+  });
+  const retryElapsed = createMemo(() =>
+    props.retry ? t("chat.activity.retryingFor", { time: duration(retryClock()) }) : null,
+  );
   let reviewDetail: string | null | undefined;
   const detail = createMemo<string | null | undefined>((previous) => {
     if (!props.plain) return props.detail;
@@ -76,26 +98,31 @@ export function AgentActivityIndicator(props: {
     return previous && props.detail && props.detail === reviewDetail ? previous : props.detail;
   });
   const label = () => {
+    const retry = retryLabel();
+    if (retry) return retry;
     const provider = props.waitingFor;
     if (provider) return t("chat.activity.waitingFor", { provider });
     return detail() ?? t(agentActivityLabelKey(props.label));
   };
-  const plainGeneralLabel = () => props.plain && !props.waitingFor && !detail();
+  const plainGeneralLabel = () => props.plain && !props.retry && !props.waitingFor && !detail();
   const shownLabel = () => (plainGeneralLabel() && props.outputShown ? null : label());
   const statusLabel = () => {
     const name = props.agent?.name ?? t("chat.activity.agentFallback");
-    const provider = props.waitingFor;
+    const provider = props.waitingFor ?? (props.retry ? props.providerName : undefined);
     return provider
       ? t("chat.activity.waitingStatus", { name, provider })
       : t("chat.activity.status", { name, label: label() });
   };
-  const mood = () => (props.waitingFor ? "connecting" : "working");
-  const waiting = () => (props.waitingFor ? "true" : undefined);
+  const providerWait = () => Boolean(props.waitingFor || props.retry);
+  const mood = () => (providerWait() ? "connecting" : "working");
+  const waiting = () => (providerWait() ? "true" : undefined);
   const plain = () => (props.plain ? "true" : undefined);
-  const avatarActivity = () => (props.plain && !props.waitingFor ? (props.activity ?? null) : undefined);
-  const shownSteps = () => (props.plain && !props.stepsOpenByDefault ? undefined : props.steps);
+  const avatarActivity = () => (props.plain && !providerWait() ? (props.activity ?? null) : undefined);
+  const shownSteps = () => props.steps;
   const elapsedMs = createElapsed(() => (props.phase === "exiting" ? undefined : props.since));
   const elapsed = createMemo(() => {
+    const retrying = retryElapsed();
+    if (retrying) return retrying;
     const ms = elapsedMs();
     if (ms < (props.plain ? PLAIN_ELAPSED_VISIBLE_AFTER_MS : ELAPSED_VISIBLE_AFTER_MS)) return null;
     if (props.plain && (plainGeneralLabel() || (!props.waitingFor && detail() !== props.detail))) return null;

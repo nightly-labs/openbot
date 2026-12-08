@@ -33,6 +33,16 @@ import {
   withFeedbackPhone,
 } from "@openbot/contracts/feedback";
 import {
+  HEALTH_LIMITS,
+  HEALTH_UNITS,
+  HEALTH_WRITE_RANGES,
+  type HealthWriteEntry,
+  healthReadValueCount,
+  isHealthWritableQuantityType,
+  parseHealthRequest,
+  type UiBlockHealthRequest,
+} from "@openbot/contracts/health";
+import {
   installServerCommand,
   parseHostedServerName,
   type ServerClaim,
@@ -112,6 +122,7 @@ import {
   htmlPreviewToolSchema,
   htmlRenderToolSchema,
   MARKETPLACE_APP_IDS,
+  readHealthToolSchema,
   removeApiKeyToolSchema,
   requestApiKeyToolSchema,
   requestLocationToolSchema,
@@ -121,6 +132,7 @@ import {
   serverInstallCommandToolSchema,
   setBackdropToolSchema,
   webSearchToolSchema,
+  writeHealthToolSchema,
 } from "../openbot-tools";
 import { PASSWORD_MANAGER_BRANDS } from "../password-vault";
 import {
@@ -245,7 +257,14 @@ import {
   updateProfileToolSchema,
   widensAgentSettings,
 } from "./profile-tools";
-import { apiKeyFormSpec, BROWSER_TAKEOVER_BLOCKS_TOOLS, browserUserControlResult, locationFormSpec } from "./prompts";
+import {
+  apiKeyFormSpec,
+  BROWSER_TAKEOVER_BLOCKS_TOOLS,
+  browserUserControlResult,
+  healthFormSpec,
+  locationFormSpec,
+  ownerCardWaitingResult,
+} from "./prompts";
 import { ROUTINE_NO_UPDATE_MARKER, ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 import type { RoutineScheduler } from "./routine-scheduler";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "./routine-tools";
@@ -499,6 +518,7 @@ export interface OpenBotToolRouterHooks {
   steerAgentMessage(recipientAgentId: string, deliveryId: string): Effect.Effect<AgentMessageSteer>;
   searchWeb(agentId: string, query: string): Effect.Effect<string, ToolOperationFailed>;
   providerVersion(provider: AgentProvider): string | null;
+  mcpSignInRequested(agentId: string, threadId: string, server: string): void;
 }
 
 export interface OpenBotToolRouterOptions {
@@ -558,6 +578,59 @@ export interface OpenBotToolRouterOptions {
   clientBrowser?: ClientBrowser | null | undefined;
   fromChrome?: ((deliveryId: string) => boolean) | undefined;
   hooks: OpenBotToolRouterHooks;
+}
+
+type PreparedHealthRequest = { reason: string; health: UiBlockHealthRequest } | { error: string };
+
+function healthReadRequest(params: DynamicToolCallParams): PreparedHealthRequest {
+  const parsed = readHealthToolSchema.safeParse(params.arguments);
+  if (!parsed.success) return { error: z.prettifyError(parsed.error) };
+  const now = Date.now();
+  const start = Date.parse(parsed.data.start);
+  const end = Math.min(parsed.data.end ? Date.parse(parsed.data.end) : now, now);
+  if (start >= end) return { error: "start must be before end and before now." };
+  if (end - start > HEALTH_LIMITS.rangeDays * 86_400_000)
+    return { error: `The range is longer than ${HEALTH_LIMITS.rangeDays} days.` };
+  const candidate = {
+    action: "read" as const,
+    types: parsed.data.types,
+    start: new Date(start).toISOString(),
+    end: new Date(end).toISOString(),
+    interval: parsed.data.interval ?? "day",
+  };
+  const values = healthReadValueCount(candidate);
+  if (values > HEALTH_LIMITS.values)
+    return {
+      error: `This asks for about ${values} values; the most is ${HEALTH_LIMITS.values}. Use fewer types, a longer interval or a shorter range.`,
+    };
+  const health = parseHealthRequest(candidate);
+  return health ? { reason: parsed.data.reason, health } : { error: "types must not repeat." };
+}
+
+function healthEntryRule(entry: HealthWriteEntry | { type: string }): string {
+  if (isHealthWritableQuantityType(entry.type)) {
+    const [min, max] = HEALTH_WRITE_RANGES[entry.type];
+    return `value must be ${min} to ${max} ${HEALTH_UNITS[entry.type]}, and end, when you give it, after start and at most ${HEALTH_LIMITS.entryHours} hours later.`;
+  }
+  if (entry.type === "workouts")
+    return `it needs activity, start and end, at most ${HEALTH_LIMITS.entryHours} hours apart; energyKcal 1 to ${HEALTH_LIMITS.workoutEnergyKcal} and distanceMeters 1 to ${HEALTH_LIMITS.workoutDistanceMeters}.`;
+  return `it needs start and end, at most ${HEALTH_LIMITS.entryHours} hours apart.`;
+}
+
+function healthWriteRequest(params: DynamicToolCallParams): PreparedHealthRequest {
+  const parsed = writeHealthToolSchema.safeParse(params.arguments);
+  if (!parsed.success) return { error: z.prettifyError(parsed.error) };
+  const now = Date.now();
+  const latest = now + HEALTH_LIMITS.futureMs;
+  const entries = parsed.data.entries.map((entry) => ({ ...entry, start: entry.start ?? new Date(now).toISOString() }));
+  for (const [index, entry] of entries.entries()) {
+    if (!parseHealthRequest({ action: "write", entries: [entry] }))
+      return { error: `Entry ${index + 1} (${entry.type}): ${healthEntryRule(entry)}` };
+    if (Date.parse(entry.start) > latest || (entry.end !== undefined && Date.parse(entry.end) > latest))
+      return { error: `Entry ${index + 1} (${entry.type}) is in the future.` };
+  }
+  const health = parseHealthRequest({ action: "write", entries });
+  return health ? { reason: parsed.data.reason, health } : { error: "The entries are not valid." };
 }
 
 export class OpenBotToolRouter {
@@ -1054,6 +1127,11 @@ export class OpenBotToolRouter {
               if (!toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
               return;
             }
+            if (toolRequest.params.tool === "read_health" || toolRequest.params.tool === "write_health") {
+              const result = this.#healthTool(client, toolRequest, toolRequest.params);
+              if (result && !toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
+              return;
+            }
             if (toolRequest.params.tool === "request_location") {
               const result = this.#locationTool(client, toolRequest, toolRequest.params);
               if (result && !toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
@@ -1114,6 +1192,9 @@ export class OpenBotToolRouter {
                 correctable(failure.cause) ? correctableFailure(failure.cause) : Effect.fail(failure),
               ),
               Effect.catchDefect((defect) => (correctable(defect) ? correctableFailure(defect) : Effect.die(defect))),
+              Effect.map((result) =>
+                this.#attention.takeOwnerCardHandOver(toolRequest.id) ? ownerCardWaitingResult(tool) : result,
+              ),
               Effect.tap((result) =>
                 Effect.sync(() => {
                   if (!result.success) this.#rememberToolFailure(toolRequest.params.threadId, tool, result);
@@ -1253,6 +1334,26 @@ export class OpenBotToolRouter {
     const spec = locationFormSpec(parsed.data.reason);
     if (!spec) return openBotToolFailure("OpenBot could not show this card. Use a shorter reason and retry.");
     this.#attention.surfaceUiBlock(client, request, { blockId: randomUUID(), spec, location: true });
+    return null;
+  }
+
+  #healthTool(client: AgentClient, request: AppServerRequest, params: DynamicToolCallParams) {
+    const agentId = this.#conversation.agentForThread(params.threadId);
+    if (!agentId) throw new Error("The calling OpenBot agent is unknown.");
+    const threadId = this.#conversation.publicThreadId(agentId, params.threadId);
+    if (this.#messaging.store.linkForThread(threadId))
+      return openBotToolFailure(
+        `${params.tool} does not work in an external chat. Ask the person for the values in your answer.`,
+      );
+    if (this.#channels.store.channelForThread(threadId))
+      return openBotToolFailure(
+        `${params.tool} does not work in a channel, because all members read it. Ask the person for the values in your answer.`,
+      );
+    const prepared = params.tool === "read_health" ? healthReadRequest(params) : healthWriteRequest(params);
+    if ("error" in prepared) return openBotToolFailure(`${prepared.error}\nCorrect the arguments and retry.`);
+    const spec = healthFormSpec(prepared.reason, prepared.health);
+    if (!spec) return openBotToolFailure("OpenBot could not show this card. Use a shorter reason and retry.");
+    this.#attention.surfaceUiBlock(client, request, { blockId: randomUUID(), spec, health: prepared.health });
     return null;
   }
 
@@ -1558,7 +1659,12 @@ export class OpenBotToolRouter {
     };
     const answer = phoneReport
       ? yield* this.#attention.awaitPhoneFeedbackApproval(client, request, approval)
-      : { decision: yield* this.#attention.awaitToolApproval(client, request, approval, { ownerOnly: true }) };
+      : {
+          decision: yield* this.#attention.awaitToolApproval(client, request, approval, {
+            ownerOnly: true,
+            callAgain: true,
+          }),
+        };
     if (answer.decision === "cancel")
       return openBotToolResult({
         status: "cancelled",
@@ -1658,7 +1764,7 @@ export class OpenBotToolRouter {
         grantRoot: null,
         permissions: null,
       },
-      { ownerOnly: true },
+      { ownerOnly: true, callAgain: true },
     );
     if (decision === "cancel")
       return openBotToolResult({
@@ -1779,7 +1885,7 @@ export class OpenBotToolRouter {
         grantRoot: null,
         permissions: null,
       },
-      { ownerOnly: true },
+      { ownerOnly: true, callAgain: true },
     );
   }
 
@@ -1824,7 +1930,7 @@ export class OpenBotToolRouter {
         grantRoot: null,
         permissions: null,
       },
-      { ownerOnly: true },
+      { ownerOnly: true, callAgain: true },
     );
     if (decision === "cancel")
       return openBotToolResult({
@@ -2233,7 +2339,7 @@ export class OpenBotToolRouter {
     }
 
     if (params.tool === "list_agents") {
-      const unresolved = new Set(this.#mailbox.unresolvedDeliveries().map(({ delivery }) => delivery.recipientAgentId));
+      const unresolved = this.#mailbox.unresolvedAgentIds();
       const openWaits = this.#waits.countByAgent();
       const requesterIds = this.#memberRequesters(senderAgentId, params.turnId);
       const agents = this.#reachableAgents(senderAgentId, requesterIds).map((agent) => {
@@ -3132,10 +3238,16 @@ export class OpenBotToolRouter {
     request: AppServerRequest,
     params: DynamicToolCallParams,
   ) {
+    const calledAt = Date.now();
     const agentId = this.#conversation.agentForThread(params.threadId);
     const tools = this.#creditMediaTools;
     if (!agentId || !tools) return openBotToolFailure(sourceText("error.billing.mediaSignInRequired"));
     const threadId = this.#conversation.publicThreadId(agentId, params.threadId);
+    const sendLate = request.answerBeforeMs === undefined ? null : this.#attention.lateNoteSender(agentId, threadId);
+    const answerBefore =
+      sendLate && request.answerBeforeMs !== undefined
+        ? { at: calledAt + request.answerBeforeMs, late: sendLate }
+        : undefined;
     const messageId = responseAttachmentMessageId(params.threadId, params.turnId, params.callId);
     if (
       params.tool !== LIST_MEDIA_MODELS_TOOL &&
@@ -3173,6 +3285,7 @@ export class OpenBotToolRouter {
         ),
       hold: (reason, hold) => this.#attention.awaitCreditsHold(client, request, approval(reason), hold),
       requesters: this.#turnRequesters(agentId, params.turnId),
+      ...(answerBefore ? { answerBefore } : {}),
       show: (media: CreditMediaShown) =>
         Effect.uninterruptible(
           this.#addGeneratedMessage({
@@ -3357,6 +3470,7 @@ export class OpenBotToolRouter {
       eventType: "mcp.sign_in_requested",
       detail: { mcpServerId: config.id },
     });
+    this.#hooks.mcpSignInRequested(agentId, threadId, config.name);
   }
 
   #runRoutinePause(
@@ -3904,6 +4018,7 @@ export class OpenBotToolRouter {
               this.#hooks.providerAccounts,
               own,
               statuses,
+              target.backupModels,
             );
       const image =
         avatarPath === undefined

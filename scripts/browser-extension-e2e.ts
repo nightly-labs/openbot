@@ -162,6 +162,7 @@ const captureServer = Bun.serve({
   },
 });
 const ANALYTICS_CHOICE_KEY = "openbot.analytics.v1";
+const PANEL_X_STATUS = `chrome.runtime.sendMessage({ kind: "openbot-x-panel", action: "status" }).catch(() => null)`;
 async function capturedEvent(test: (event: CapturedEvent) => boolean, label: string): Promise<CapturedEvent> {
   const deadline = Date.now() + UI_WAIT_MS;
   for (;;) {
@@ -262,6 +263,7 @@ const launchOptions = {
 };
 let context = await chromium.launchPersistentContext(profile, launchOptions);
 await context.addInitScript((base64) => {
+  if (!navigator.mediaDevices) return;
   navigator.mediaDevices.getUserMedia = async () => {
     const audio = new AudioContext();
     await audio.resume();
@@ -534,7 +536,7 @@ try {
     { timeout: 150_000 },
   );
   const transcript = await composer.inputValue();
-  const draftHasWords = /summar/i.test(transcript) && /page/i.test(transcript);
+  const draftHasWords = /open page/i.test(transcript);
   report.dictation = { micShown: true, transcript, draftHasWords };
   await shot(page, "5-dictation-text");
   assert.ok(draftHasWords, `The draft does not have the spoken words: ${transcript}`);
@@ -772,15 +774,13 @@ try {
   let unchangedWithoutAgent: boolean | null = null;
   if (!(await xAgent())) {
     await writeReply();
-    await waitFor(
+    const status = await waitFor(
       host.page,
-      "the offscreen page is open",
-      () => worker.evaluate<boolean>("chrome.offscreen.hasDocument()"),
-      (open) => open,
+      "the side panel answers the X status",
+      () => worker.evaluate<{ ready?: unknown } | null>(PANEL_X_STATUS),
+      (answer) => answer !== null && typeof answer === "object",
     );
-    const ready = await page.evaluate<boolean>(
-      'chrome.runtime.sendMessage({ kind: "openbot-x-offscreen", action: "status" }).then((value) => value?.ready === true)',
-    );
+    const ready = status?.ready === true;
     await xPage.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     unchangedWithoutAgent = ready !== true && (await reply.getAttribute("data-openbot-x")) === null;
     await shot(xPage, "6-x-without-agent");
@@ -806,8 +806,8 @@ try {
     .locator('[data-testid="replyComposerSubmit"][data-openbot-x="armed"]')
     .waitFor({ timeout: 60_000 })
     .catch(async (error: unknown) => {
-      const known = await page.evaluate<string>(
-        'Promise.all([chrome.runtime.sendMessage({ kind: "openbot-x-offscreen", action: "status" }), chrome.storage.local.get("openbot.x-rules.v1")]).then((value) => JSON.stringify(value))',
+      const known = await worker.evaluate<string>(
+        `Promise.all([${PANEL_X_STATUS}, chrome.storage.local.get("openbot.x-rules.v1")]).then((value) => JSON.stringify(value))`,
       );
       throw new Error(`The reply button did not change. The extension knew: ${known}`, { cause: error });
     });

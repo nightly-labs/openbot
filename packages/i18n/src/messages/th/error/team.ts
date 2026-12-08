@@ -63,6 +63,7 @@ export const messages = {
   "error.team.channelContextUnsupported": "การเชื่อมต่อนี้ไม่รองรับบทสนทนาใหม่หรือการบีบอัดในช่อง",
   "error.team.channelPictureUnsupported": "การเชื่อมต่อนี้ไม่รองรับรูปภาพของช่อง",
   "error.team.channelDeleteUnsupported": "การเชื่อมต่อนี้ไม่รองรับการลบช่อง",
+  "error.team.routineCheckScriptsUnsupported": "การเชื่อมต่อนี้ไม่รองรับสคริปต์ตรวจสอบของงานประจำ",
   "error.team.historyDeleteUnsupported": "การเชื่อมต่อนี้ไม่รองรับการลบประวัติ",
   "error.team.channelTaskCancelUnsupported": "การเชื่อมต่อนี้ไม่รองรับการยกเลิกงานในช่อง",
   "error.team.membersCannotDeleteChannels": "สมาชิกไม่สามารถลบช่อง",
@@ -144,6 +145,7 @@ export const messages = {
   "error.team.promptCacheTtlUnsupported": "การเชื่อมต่อนี้ไม่รองรับเวลาแคชพรอมต์",
   "error.team.claudeUserSetupUnsupported": "การเชื่อมต่อนี้ไม่รองรับสวิตช์การตั้งค่า Claude Code",
   "error.team.claudeCompactWindowUnsupported": "การเชื่อมต่อนี้ไม่รองรับขนาดการบีบอัดของ Claude",
+  "error.team.contextCompactionSizesUnsupported": "การเชื่อมต่อนี้ไม่รองรับขนาดการบีบอัดของผู้ให้บริการนี้",
   "error.team.cacheExpiryCompactionUnsupported": "การเชื่อมต่อนี้ไม่รองรับการบีบอัดก่อนแคชหมดอายุ",
   "error.team.mediaApprovalCreditsUnsupported": "การเชื่อมต่อนี้ไม่รองรับขีดจำกัดการอนุมัติเครดิต",
   "error.team.mediaApprovalCreditsInvalid": "ป้อนจำนวนเครดิตเป็นจำนวนเต็มตั้งแต่ 0 ถึง 100,000",
@@ -217,4 +219,6 @@ export const messages = {
   "error.team.mediaApprovalChoiceInvalid": "ตัวเลือกการอนุมัติสื่อไม่ถูกต้อง",
   "error.team.remoteChatContentUnsupported": "การเชื่อมต่อนี้ไม่รองรับการตั้งค่าเนื้อหาระยะไกล อัปเดต OpenBot บนเซิร์ฟเวอร์",
   "error.team.remoteChatContentRequired": "การตั้งค่าเนื้อหาระยะไกลต้องเปิดหรือปิด",
+  "error.team.turnRetryUnsupported": "เซิร์ฟเวอร์นี้ลองเทิร์นใหม่ไม่ได้ อัปเดต OpenBot บนเซิร์ฟเวอร์",
+  "error.team.retryModelInvalid": "โมเดลสำหรับการลองใหม่ไม่ถูกต้อง",
 } as const satisfies PartialTranslation<typeof source>;

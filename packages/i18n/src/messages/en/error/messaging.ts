@@ -26,5 +26,13 @@ export const messages = defineMessages("error.messaging", {
     "This number has no WhatsApp account. Type it with its country code, such as +44 7700 900123.",
   "error.messaging.whatsappSenderNotFound": "This contact or group is not on the list now.",
   "error.messaging.whatsappRequestEnded": "This request ended. Ask the person to write again for a new code.",
+  "error.messaging.whatsappAgentUnsupported": "This computer cannot connect a WhatsApp agent.",
+  "error.messaging.whatsappAgentAgentMissing": "This agent does not exist now. Pick another agent.",
+  "error.messaging.whatsappAgentTokenRefused":
+    "WhatsApp did not accept this API key. Copy the key again from WhatsApp → Settings → Agents, or make a new key.",
+  "error.messaging.whatsappAgentUnreachable":
+    "OpenBot cannot reach WhatsApp now. Check the internet connection, and try again.",
+  "error.messaging.whatsappAgentLimit":
+    "WhatsApp allows up to 5 agents. Disconnect one here, then connect the new key.",
   "error.messaging.memoryLimit": "A connected workspace can have up to {limit} memories. Delete one first.",
 });

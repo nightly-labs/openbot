@@ -8,8 +8,9 @@ import { useMessageDelete } from "@/features/chat/components/use-message-delete"
 import { useQuestionPrompt } from "@/features/chat/components/use-question-prompt";
 import { projectChannelMessages } from "@/features/chat/model/chat-messages";
 import { appendComposerDraft } from "@/features/chat/model/composer-drafts";
-import { type TurnStepsSummary, unansweredChannelTurnSummaries } from "@/features/chat/model/turn-thinking";
+import { channelTurnSummaries, type TurnStepsSummary } from "@/features/chat/model/turn-thinking";
 import { useProgressUpdates } from "@/features/chat/model/use-progress-updates";
+import { useThinkingDisplayPreference } from "@/features/settings/model/chat-details";
 import { useChatPullPreference } from "@/features/settings/model/chat-swipe";
 import {
   useApprovalRequests,
@@ -189,22 +190,24 @@ function ChannelChat({
     });
     return [...new Set(notes)];
   }, [archived, online, page?.waits, serverAgents, t, format]);
+  const showThinking = useThinkingDisplayPreference((state) => state.enabled);
   const lastTurnSummaries = useRef<ReadonlyMap<string, TurnStepsSummary> | undefined>(undefined);
   const turnSummaries = useMemo(() => {
     const entries = page?.messages ?? [];
     const latestTurns = new Map<string, string>();
     for (const entry of entries)
       if (entry.author.kind === "agent" && entry.message.turnId) latestTurns.set(entry.author.id, entry.message.turnId);
-    lastTurnSummaries.current = unansweredChannelTurnSummaries(
+    lastTurnSummaries.current = channelTurnSummaries(
       entries,
       (turnId, agentId) =>
         memberWork.some(
           (activity) => activity.agentId === agentId && (activity.turnId ?? latestTurns.get(agentId)) === turnId,
         ),
+      showThinking,
       lastTurnSummaries.current,
     );
     return lastTurnSummaries.current;
-  }, [page?.messages, memberWork]);
+  }, [page?.messages, memberWork, showThinking]);
   const [unreadLine, setUnreadLine] = useState<{ messageId: string | null } | null>(null);
   const [freshPage, setFreshPage] = useState<"waiting" | "loaded" | "failed">("waiting");
   const hasUnread = (summary?.unreadCount ?? 0) > 0;
@@ -370,6 +373,7 @@ function ChannelChat({
       markRead={markRead}
       fetchHistory={fetchHistory}
       hasOlder={page?.olderCursor != null}
+      olderCursor={page?.olderCursor ?? null}
       olderLoading={olderLoading}
       olderError={olderError}
       loadOlder={loadOlder}

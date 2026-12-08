@@ -52,6 +52,18 @@ const RECENT_SUBTYPES = new Set(["file_share", "bot_message", "thread_broadcast"
 const CHANNEL_PAGE_LIMIT = 200;
 const PLACES_LIMIT = 500;
 
+function attachedFilesText(files: unknown): string {
+  if (!Array.isArray(files)) return "";
+  const names = files.filter(isDynamicRecord).flatMap(
+    (file) =>
+      [file.name, file.title, file.id]
+        .filter(isString)
+        .map((name) => name.replace(/[\r\n]+/g, " ").trim())
+        .find(Boolean) ?? [],
+  );
+  return names.length ? `(Attached files: ${names.join(", ")})` : "";
+}
+
 const REACTIONS: Record<StatusReaction, string> = {
   received: "eyes",
   done: "white_check_mark",
@@ -352,7 +364,12 @@ class SlackAdapter implements MessagingAdapter {
     for (const [index, message] of messages.entries()) {
       const ts = String(message.ts);
       const replies = withReplyCounts && typeof message.reply_count === "number" ? message.reply_count : 0;
-      const text = withMentionNames(plainText(raw[index] ?? "", this.#botUserId), names);
+      const text = [
+        withMentionNames(plainText(raw[index] ?? "", this.#botUserId), names),
+        attachedFilesText(message.files),
+      ]
+        .filter(Boolean)
+        .join("\n");
       entries.push({
         id: ts,
         authorName: yield* this.#author(message),

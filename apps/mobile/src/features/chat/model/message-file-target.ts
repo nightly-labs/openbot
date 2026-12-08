@@ -37,13 +37,18 @@ export function messageFileDirectory(body: string): MessageFileDirectory | null 
   return folders.size === 1 ? (folders.values().next().value ?? null) : null;
 }
 
+export function isMessageFileReference(text: string): boolean {
+  const written = text.trim();
+  return isFileReference(written) && !webLink(written);
+}
+
 export function messageFileTarget(
   text: string,
   directory: MessageFileDirectory | null,
   agentId: string | undefined,
 ): { file: MessageFileTarget; written: MessageFileTarget | null } | null {
   const written = text.trim();
-  if (!isFileReference(written)) return null;
+  if (!isMessageFileReference(written)) return null;
   const shared = isSharedPath(written);
   if (shared || !directory || /^(?:~[/\\]|[/\\]|[A-Za-z]:[/\\])/u.test(written)) {
     if (shared) return { file: { kind: "shared", path: written }, written: null };

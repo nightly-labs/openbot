@@ -47,8 +47,8 @@ export class ProviderSessions {
 
   activeProviderSession(threadId: string, provider: AgentProviderId): ProviderSession | null {
     const row = decodeSessionRow(
-      this.#core.connection
-        .prepare(
+      this.#core
+        .statement(
           `SELECT id, thread_id, provider, external_session_id, model, effort, state,
                   created_at, updated_at, resume_cursor
            FROM projection_provider_sessions
