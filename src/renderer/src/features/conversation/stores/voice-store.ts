@@ -508,19 +508,25 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         failure_code: "transcription_failed",
       });
       if (resources.voiceDisposed) return;
-      const keptText = transcribed ? "" : shownLiveText;
-      const message = keptText ? currentText().t("composer.voice.endNotTranscribed") : voiceTranscriptionError(error);
+      const keptText = transcribed ? "" : longerText(shownLiveText, segments.text);
+      const message = keptText ? keptTextError(error) : voiceTranscriptionError(error);
       if (threadKey !== undefined) {
         if (keptText) deps.thread?.appendTranscript(threadKey, keptText);
+        if (keptText && notice) deps.thread?.reportStop(notice);
         deps.thread?.reportError(message);
         return;
       }
       const target = { agentId: targetAgentId, serverId: targetServerId };
-      if (keptText)
-        deps.hooks.restoreTranscript(
-          submitRequest ? { agentId: submitRequest.agentId, serverId: submitRequest.serverId } : target,
-          keptText,
-        );
+      if (keptText && submitRequest)
+        deps.hooks.restoreTranscript({ agentId: submitRequest.agentId, serverId: submitRequest.serverId }, keptText);
+      else if (keptText) {
+        const key = composerDraftKey(target);
+        deps.setDrafts((current) => {
+          const draft = current[key] ?? EMPTY_DRAFT;
+          return { ...current, [key]: { ...draft, text: appendVoiceTranscript(draft.text, keptText) } };
+        });
+        if (notice) deps.setVoiceStopNotice?.(target, notice);
+      }
       deps.setConversationErrors((current) => ({ ...current, [composerDraftKey(target)]: message }));
     } finally {
       cloud?.stopTranscript();
@@ -529,6 +535,22 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         deps.setVoicePhase("idle");
       }
     }
+  }
+
+  function longerText(first: string, second: string): string {
+    return second.length > first.length ? second : first;
+  }
+
+  function keptTextError(error: unknown): string {
+    const { t } = currentText();
+    const reason = voiceTranscriptionError(error);
+    const generic = [
+      t("composer.voice.transcribeFailed"),
+      t("composer.voice.noSpeechDetected"),
+      t("error.voice.transcriptionFailed"),
+      t("error.voice.transcriptionTimedOut"),
+    ];
+    return generic.includes(reason) ? t("composer.voice.endNotTranscribed") : reason;
   }
 
   function stopVoiceStream(): void {
