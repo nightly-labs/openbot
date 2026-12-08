@@ -1279,17 +1279,23 @@ export class AttentionRegistry {
   ) {
     const held = this.#approvals.get(input.requestId);
     if (held?.creditsHold) {
+      const turnsAgentsOn =
+        input.decision === "accept" && !held.creditsHold.wallet.agentsAllowed() && respondsAsAdmin(responder);
       const still = yield* this.respondToCreditsHold(
         {
           agentId: held.approval.agentId,
           requestId: input.requestId,
-          action: input.decision === "accept" ? "continue" : "skip",
+          action: input.decision === "accept" ? (turnsAgentsOn ? "enable" : "continue") : "skip",
         },
         responder,
       );
       if (still)
         yield* attentionStep(() => {
-          throw new ForbiddenAttentionAnswer(sourceText("error.backend.creditsHoldShort"));
+          throw new ForbiddenAttentionAnswer(
+            sourceText(
+              still.reason === "agentsOff" ? "error.backend.creditsHoldAgentsOff" : "error.backend.creditsHoldShort",
+            ),
+          );
         });
       return;
     }
