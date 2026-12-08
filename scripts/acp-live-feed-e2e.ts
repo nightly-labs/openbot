@@ -57,12 +57,12 @@ class OpenCodeStandIn extends EventEmitter<ClientEvents> implements AgentClient 
     this.#real.on("diagnostic", (message) => this.emit("diagnostic", message));
   }
 
-  get contextCompaction() {
-    return this.#real.contextCompaction;
+  get contextCompaction(): NonNullable<AgentClient["contextCompaction"]> {
+    return this.#real.contextCompaction ?? "unsupported";
   }
 
-  get provisionalAnswers() {
-    return this.#real.provisionalAnswers;
+  get provisionalAnswers(): boolean {
+    return this.#real.provisionalAnswers ?? false;
   }
 
   get running(): boolean {
