@@ -178,7 +178,8 @@ class WhatsAppAdapter implements MessagingAdapter {
 
   readonly post = Effect.fnUntraced(function* (this: WhatsAppAdapter, target: MessageTarget, body: MessageBody) {
     yield* this.#checkPlace(target.platformChannelId);
-    const sent = yield* this.#send(target, yield* this.#mentions(target.platformChannelId, this.#statusText(body)));
+    const { text, ...mentions } = yield* this.#mentions(target.platformChannelId, body.text);
+    const sent = yield* this.#send(target, { text: this.#statusText({ ...body, text }), ...mentions });
     if (body.buttons?.length)
       this.#handle.chats.rememberMenu(sent, {
         chatJid: target.platformChannelId,
@@ -615,7 +616,7 @@ class WhatsAppAdapter implements MessagingAdapter {
     const named = membersNamed(members, digits);
     if (named.length) return named.length === 1 ? (named[0] ?? null) : null;
     const mapping = this.#handle.session.socket()?.signalRepository.lidMapping;
-    if (!mapping) return null;
+    if (!mapping || !members.some((member) => isLidUser(member.id) && !member.phoneNumber)) return null;
     const lid = yield* Effect.tryPromise(() => mapping.getLIDForPN(userJid(digits))).pipe(
       Effect.timeoutOrElse({ duration: MENTION_LOOKUP_TIMEOUT_MS, orElse: () => Effect.succeed(null) }),
       Effect.orElseSucceed(() => null),
