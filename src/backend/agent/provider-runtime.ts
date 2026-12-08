@@ -1182,7 +1182,10 @@ export class ProviderRuntime implements ProviderPort {
             const released = this.#released.has(provider) && !this.#clients.has(provider);
             const releasedCli = this.#releasedUsageCli(provider);
             const kept = released ? this.#lastUsage.get(provider) : undefined;
-            const idleRead = kept && usageWindowHasReset(kept) ? this.#idleUsageRead(provider) : undefined;
+            const idleRead =
+              released && (kept ? usageWindowHasReset(kept) : !this.#usageUnreported.has(provider))
+                ? this.#idleUsageRead(provider)
+                : undefined;
             if (releasedCli) {
               usage = yield* this.#readReleasedUsage(provider, releasedCli, defaultUsageModel(provider)).pipe(deadline);
             } else if (idleRead) {
