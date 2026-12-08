@@ -305,6 +305,9 @@ All notable changes to OpenBot will be documented here. The project follows
   the answer or in the Antigravity log, and the error often showed only text. Now, when there is no
   such link, the button opens Google's verification page. For an agent on a joined server, the
   server must also be on this version.
+- Give the prompt panel of an Image or Video workflow step the same frosted background as the step
+  toolbar when "Transparent window" is on or a backdrop is set. Before, the steps and pictures
+  behind the panel showed through its text.
 
 ## [0.86.1] - 2026-12-08
 
