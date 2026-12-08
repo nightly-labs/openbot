@@ -278,7 +278,8 @@ export function createTurnSteps(deps: {
     const active = deps.activeTurnId();
     const { answers, silent, thinking } = sources();
     const turns = new Map<string, string>();
-    for (const [turnId, messageId] of answers) if (turnId !== active) turns.set(messageId, turnId);
+    for (const [turnId, messageId] of answers)
+      if (turnId !== active || deps.answerShown?.(messageId)) turns.set(messageId, turnId);
     for (const [turnId, message] of thinking)
       if (turnId !== active && !answers.has(turnId) && !silent.has(turnId)) turns.set(message.id, turnId);
     return turns;
