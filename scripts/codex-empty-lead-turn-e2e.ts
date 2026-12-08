@@ -876,7 +876,10 @@ try {
       await waitFor("both agents to be idle", () =>
         [lead.id, alpha.id].every((id) => agents.listQueue(id).deliveries.every((d) => ended(d.status))),
       );
-      return { progress: progress?.status, turns, results: newResults(lead.id, before).map((d) => d.status) };
+      const results = newResults(lead.id, before);
+      assert.equal(results.length, 1, "The teammate's end sends no second result after its own reply.");
+      assert.deepEqual(errorsFor(lead.id, since), [], "No error shows after the teammate ends.");
+      return { progress: progress?.status, turns, results: results.map((d) => d.status) };
     },
   );
 

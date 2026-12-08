@@ -2976,10 +2976,12 @@ export class MailboxStore {
     if (delivery.sender.kind !== "agent" || !delivery.replyToMessageId) return false;
     const teammateId = delivery.sender.agentId;
     const requestId = delivery.replyToMessageId;
+    const holders = [...(this.#requestHolders().get(`${teammateId}:${requestId}`) ?? [])];
     return this.#deliveriesFor(teammateId).some(
       (request) =>
         request.messageId === requestId &&
-        (isActiveDelivery(request) || (request.status === "completed" && this.heldByTask(teammateId, requestId))),
+        (isActiveDelivery(request) ||
+          (request.status === "completed" && holders.some((taskId) => this.taskStillWorks(teammateId, taskId)))),
     );
   }
 
