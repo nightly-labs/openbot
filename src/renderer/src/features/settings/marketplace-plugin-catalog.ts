@@ -9488,6 +9488,47 @@ const SERVICEM8: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/servicem8",
 };
 
+const SHERPA: MarketplacePluginDetail = {
+  id: "plugin-sherpa",
+  slug: "sherpa",
+  name: "Sherpa",
+  tagline: "Marketing websites",
+  description:
+    "Sherpa makes marketing websites agents can run. Host your site, build and edit pages, manage CMS content, fix SEO and page speed, run A/B tests, and see how people and AI agents use your site, all from chat. Each user signs in to their own Sherpa account through the browser.",
+  category: "design",
+  creatorName: "Sherpa",
+  iconUrl: "https://www.withsherpa.ai/brand/sherpa-logo-square.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-page-speed", text: "Which pages on my site are slowest, and what would make them faster?" },
+    { id: "prompt-ab-test", text: "Start an A/B test of a shorter headline on the pricing page." },
+    { id: "prompt-cms-post", text: "Draft a blog post in the CMS from these notes and send me a preview link." },
+  ],
+  apps: [
+    {
+      id: "app-sherpa-mcp",
+      name: "Sherpa",
+      description:
+        "Website hosting, page editing, CMS content, SEO, A/B tests, and analytics, over Sherpa's MCP server with browser sign-in.",
+      iconUrl: "https://www.withsherpa.ai/brand/sherpa-logo-square.png",
+      server: {
+        name: "sherpa",
+        transport: "http",
+        url: "https://www.withsherpa.ai/mcp",
+        auth: [{ id: "sherpa-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://www.withsherpa.ai",
+  privacyPolicyUrl: "https://www.withsherpa.ai/legal/privacy",
+  termsUrl: "https://www.withsherpa.ai/legal/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/sherpa",
+};
+
 const SMARTLEAD: MarketplacePluginDetail = {
   id: "plugin-smartlead",
   slug: "smartlead",
@@ -11455,6 +11496,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   SEMRUSH,
   SERANKING,
   SERVICEM8,
+  SHERPA,
   SMARTLEAD,
   SNAPTRADE,
   SONARQUBE,
