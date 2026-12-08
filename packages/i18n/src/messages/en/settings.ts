@@ -108,6 +108,13 @@ export const messages = defineMessages("settings", {
   "settings.quitGuard.working": "While agents work",
   "settings.quitGuard.always": "Always",
   "settings.quitGuard.never": "Never",
+  "settings.useGpu.title": "Use the graphics card",
+  "settings.useGpu.description":
+    "Turn this off if the Dynamic Island or the agent dock shows black spots. Animations are less smooth without it.",
+  "settings.useGpu.restartTitle": "Restart needed",
+  "settings.useGpu.restartDescription":
+    "OpenBot uses this choice after a restart. It restarts when the agents are idle.",
+  "settings.useGpu.restart": "Restart OpenBot",
   "settings.externalLinks.title": "Open external links in",
   "settings.externalLinks.description":
     "Links in chats, sign-in pages and billing pages open here. With OpenBot, only links in the main window's chats with agents on this computer open in OpenBot. Other links open in the default browser.",
@@ -555,6 +562,7 @@ export const messages = defineMessages("settings", {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "My last six months with OpenBot",
   "settings.profile.activity.title": "Activity on this computer",
+  "settings.profile.activity.serverTitle": "Activity on {server}",
   "settings.profile.activity.activeDays": {
     one: "{count} active day in the past year",
     other: "{count} active days in the past year",
@@ -759,8 +767,8 @@ export const messages = defineMessages("settings", {
   "settings.voice.language.description": "The language that you speak. Automatic finds it from the recording.",
   "settings.voice.language.modelLanguages":
     "The language that you speak. This model knows only these languages and does not find the language itself.",
-  "settings.voice.language.modelDetects":
-    "Parakeet finds the spoken language itself. To set a language, use Whisper, Cohere or ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet finds the spoken language itself. If it writes the wrong language, select your language here. Dictation then uses Whisper large-v3 turbo ({size}), and the text shows only after you stop.",
   "settings.voice.language.englishOnly":
     "Bark recognizes English only. To set a language, use Whisper, Cohere or ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -1047,6 +1055,8 @@ export const messages = defineMessages("settings", {
   "settings.transfer.copy.new": "New",
   "settings.transfer.copy.notCopied":
     "Their channels, routine flows, workflows, and the Shared folder are copied too. API keys, sign-ins, connectors, and chat history are not copied. Set them up again on the other server.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Their channels, routine flows, and workflows are copied too. API keys, sign-ins, connectors, and chat history are not copied. Set them up again on the other server.",
   "settings.transfer.copy.submit": { one: "Copy {count} agent", other: "Copy {count} agents" },
   "settings.transfer.copy.duplicatesTitle": "Copy duplicate agents?",
   "settings.transfer.copy.duplicatesDescription":

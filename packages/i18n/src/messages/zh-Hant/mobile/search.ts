@@ -41,7 +41,6 @@ export const messages = {
   "mobile.search.loading": "正在搜尋…",
   "mobile.search.failedTitle": "無法載入全部結果",
   "mobile.search.errorBody": "請檢查與這台電腦的連線後重試。",
-  "mobile.search.retry": "重試",
   "mobile.search.showMore": "顯示更多訊息",
   "mobile.search.showMoreFiles": "顯示更多檔案",
   "mobile.search.youWrote": "你：{text}",

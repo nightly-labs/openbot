@@ -106,6 +106,11 @@ export const messages = {
   "settings.quitGuard.working": "助手工作時",
   "settings.quitGuard.always": "始終",
   "settings.quitGuard.never": "從不",
+  "settings.useGpu.title": "使用顯示卡",
+  "settings.useGpu.description": "如果靈動島或智慧體停靠欄出現黑點，請關閉此項。關閉後動畫會不那麼流暢。",
+  "settings.useGpu.restartTitle": "需要重新啟動",
+  "settings.useGpu.restartDescription": "OpenBot 重新啟動後才會使用此選擇。它會在智慧體空閒時重新啟動。",
+  "settings.useGpu.restart": "重新啟動 OpenBot",
   "settings.externalLinks.title": "開啟外部連結的方式",
   "settings.externalLinks.description":
     "聊天、登入頁面和帳單頁面中的連結在這裡開啟。選擇 OpenBot 時，只有主視窗中與這台電腦上的助手聊天時的連結在 OpenBot 中開啟。其他連結在預設瀏覽器中開啟。",
@@ -535,6 +540,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "我與 OpenBot 的過去六個月",
   "settings.profile.activity.title": "這台電腦上的活動",
+  "settings.profile.activity.serverTitle": "{server} 上的活動",
   "settings.profile.activity.activeDays": { other: "過去一年有 {count} 個活躍日" },
   "settings.profile.activity.empty": "暫無活動",
   "settings.profile.activity.loading": "正在載入活動…",
@@ -723,8 +729,8 @@ export const messages = {
   "settings.voice.language.section": "語言",
   "settings.voice.language.description": "你所說的語言。選擇自動會從錄音中識別。",
   "settings.voice.language.modelLanguages": "你說的語言。此模型只支援這些語言，不會自動識別語言。",
-  "settings.voice.language.modelDetects":
-    "Parakeet 會自動識別語言。若需指定語言，請使用 Whisper、Cohere 或 ElevenLabs。",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet 會自動識別語言。如果它寫成了錯誤的語言，請在這裡選擇你的語言。聽寫隨後會使用 Whisper large-v3 turbo（{size}），文字只在你停止後顯示。",
   "settings.voice.language.englishOnly": "Bark 只能識別英語。要指定語言，請使用 Whisper、Cohere 或 ElevenLabs。",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
     "Parakeet Unified 只能識別英語。要指定語言，請使用 Whisper、Cohere 或 ElevenLabs。",
@@ -953,6 +959,8 @@ export const messages = {
   "settings.transfer.copy.new": "新",
   "settings.transfer.copy.notCopied":
     "助手所在的頻道、自動化任務流程、工作流和共享資料夾也會被複制。API 金鑰、登入、聯結器和聊天記錄不會被複制。請在另一台伺服器上重新設定。",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "助手所在的頻道、自動化任務流程和工作流也會被複制。API 金鑰、登入、聯結器和聊天記錄不會被複制。請在另一台伺服器上重新設定。",
   "settings.transfer.copy.submit": { one: "複製 {count} 個助手", other: "複製 {count} 個助手" },
   "settings.transfer.copy.duplicatesTitle": "複製重複的助手？",
   "settings.transfer.copy.duplicatesDescription":

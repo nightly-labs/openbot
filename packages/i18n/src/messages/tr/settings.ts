@@ -112,6 +112,13 @@ export const messages = {
   "settings.quitGuard.working": "Ajanlar çalışırken",
   "settings.quitGuard.always": "Her zaman",
   "settings.quitGuard.never": "Asla",
+  "settings.useGpu.title": "Ekran kartını kullan",
+  "settings.useGpu.description":
+    "Dynamic Island veya ajan yuvasında siyah lekeler görünürse kapatın. Kapalıyken animasyonlar daha az akıcıdır.",
+  "settings.useGpu.restartTitle": "Yeniden başlatma gerekli",
+  "settings.useGpu.restartDescription":
+    "OpenBot bu seçimi yeniden başladıktan sonra kullanır. Ajanlar boştayken yeniden başlar.",
+  "settings.useGpu.restart": "OpenBot'u yeniden başlat",
   "settings.externalLinks.title": "Harici bağlantıları şurada aç",
   "settings.externalLinks.description":
     "Sohbetlerdeki, oturum açma ve faturalandırma sayfalarındaki bağlantılar burada açılır. OpenBot seçiliyken yalnızca ana pencerede bu bilgisayardaki ajanlarla yapılan sohbetlerin bağlantıları OpenBot'ta açılır. Diğer bağlantılar varsayılan tarayıcıda açılır.",
@@ -558,6 +565,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "OpenBot ile son altı ayım",
   "settings.profile.activity.title": "Bu bilgisayardaki etkinlik",
+  "settings.profile.activity.serverTitle": "{server} üzerindeki etkinlik",
   "settings.profile.activity.activeDays": {
     one: "Son bir yılda {count} etkin gün",
     other: "Son bir yılda {count} etkin gün",
@@ -772,8 +780,8 @@ export const messages = {
   "settings.voice.language.description": "Konuştuğunuz dil. Otomatik, dili kayıttan bulur.",
   "settings.voice.language.modelLanguages":
     "Konuştuğunuz dil. Bu model yalnızca bu dilleri bilir ve dili kendisi bulmaz.",
-  "settings.voice.language.modelDetects":
-    "Parakeet konuşulan dili kendisi bulur. Bir dil belirlemek için Whisper, Cohere veya ElevenLabs kullanın.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet konuşulan dili kendisi bulur. Yanlış dilde yazarsa dilinizi buradan seçin. Dikte bundan sonra Whisper large-v3 turbo ({size}) kullanır ve metin yalnızca durduktan sonra görünür.",
   "settings.voice.language.englishOnly":
     "Bark yalnızca İngilizceyi tanır. Bir dil belirlemek için Whisper, Cohere veya ElevenLabs kullanın.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -1015,6 +1023,8 @@ export const messages = {
   "settings.transfer.copy.new": "Yeni",
   "settings.transfer.copy.notCopied":
     "Kanalları, rutin akışları, iş akışları ve paylaşılan klasör de kopyalanır. API anahtarları, oturum açma bilgileri, bağlayıcılar ve sohbet geçmişi kopyalanmaz. Bunları diğer sunucuda yeniden kurun.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Kanalları, rutin akışları ve iş akışları da kopyalanır. API anahtarları, oturum açma bilgileri, bağlayıcılar ve sohbet geçmişi kopyalanmaz. Bunları diğer sunucuda yeniden kurun.",
   "settings.transfer.copy.submit": { one: "{count} ajanı kopyala", other: "{count} ajanı kopyala" },
   "settings.transfer.copy.duplicatesTitle": "Yinelenen ajanlar kopyalansın mı?",
   "settings.transfer.copy.duplicatesDescription":

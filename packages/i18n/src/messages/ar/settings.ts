@@ -108,6 +108,13 @@ export const messages = {
   "settings.quitGuard.working": "أثناء عمل الوكلاء",
   "settings.quitGuard.always": "دائمًا",
   "settings.quitGuard.never": "أبدًا",
+  "settings.useGpu.title": "استخدام بطاقة الرسومات",
+  "settings.useGpu.description":
+    "أوقفه إذا ظهرت بقع سوداء في Dynamic Island أو في شريط الوكلاء. تصبح الحركات أقل سلاسة بدونه.",
+  "settings.useGpu.restartTitle": "يلزم إعادة التشغيل",
+  "settings.useGpu.restartDescription":
+    "يستخدم OpenBot هذا الاختيار بعد إعادة التشغيل. يُعاد تشغيله عندما يكون الوكلاء غير مشغولين.",
+  "settings.useGpu.restart": "إعادة تشغيل OpenBot",
   "settings.externalLinks.title": "فتح الروابط الخارجية في",
   "settings.externalLinks.description":
     "تُفتح هنا الروابط في الدردشات وصفحات تسجيل الدخول وصفحات الفوترة. مع OpenBot، تُفتح في OpenBot فقط روابط دردشات النافذة الرئيسية مع الوكلاء على هذا الكمبيوتر. وتُفتح الروابط الأخرى في المتصفح الافتراضي.",
@@ -561,6 +568,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "أشهري الستة الأخيرة مع OpenBot",
   "settings.profile.activity.title": "النشاط على هذا الحاسوب",
+  "settings.profile.activity.serverTitle": "النشاط على {server}",
   "settings.profile.activity.activeDays": {
     zero: "لا أيام نشطة في السنة الماضية",
     one: "يوم نشط واحد في السنة الماضية",
@@ -797,8 +805,8 @@ export const messages = {
   "settings.voice.language.description": "اللغة التي تتحدث بها. يتعرّف عليها الخيار «تلقائي» من التسجيل.",
   "settings.voice.language.modelLanguages":
     "اللغة التي تتحدث بها. يعرف هذا النموذج هذه اللغات فقط، ولا يكتشف اللغة بنفسه.",
-  "settings.voice.language.modelDetects":
-    "يتعرّف Parakeet على اللغة المنطوقة بنفسه. لتحديد لغة، استخدم Whisper أو Cohere أو ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "يتعرّف Parakeet على اللغة المنطوقة بنفسه. إذا كتب بلغة خاطئة، فاختر لغتك هنا. يستخدم الإملاء الصوتي بعد ذلك Whisper large-v3 turbo ({size})، ولا يظهر النص إلا بعد أن تتوقف.",
   "settings.voice.language.englishOnly":
     "يتعرّف Bark على الإنجليزية فقط. لتحديد لغة، استخدم Whisper أو Cohere أو ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -1077,6 +1085,8 @@ export const messages = {
   "settings.transfer.copy.new": "جديد",
   "settings.transfer.copy.notCopied":
     "تُنسخ قنواتهم وتدفقات المهام الدورية ومسارات العمل والمجلد المشترك أيضًا. لا يتم نسخ مفاتيح API وتسجيلات الدخول والموصلات وسجل المحادثات. أعد إعدادها على الخادم الآخر.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "تُنسخ قنواتهم وتدفقات المهام الدورية ومسارات العمل أيضًا. لا يتم نسخ مفاتيح API وتسجيلات الدخول والموصلات وسجل المحادثات. أعد إعدادها على الخادم الآخر.",
   "settings.transfer.copy.submit": {
     zero: "لا وكلاء للنسخ",
     one: "نسخ وكيل واحد",

@@ -105,6 +105,11 @@ export const messages = {
   "settings.quitGuard.working": "助手工作时",
   "settings.quitGuard.always": "始终",
   "settings.quitGuard.never": "从不",
+  "settings.useGpu.title": "使用显卡",
+  "settings.useGpu.description": "如果灵动岛或智能体停靠栏出现黑点，请关闭此项。关闭后动画会不那么流畅。",
+  "settings.useGpu.restartTitle": "需要重启",
+  "settings.useGpu.restartDescription": "OpenBot 重启后才会使用此选择。它会在智能体空闲时重启。",
+  "settings.useGpu.restart": "重启 OpenBot",
   "settings.externalLinks.title": "打开外部链接的方式",
   "settings.externalLinks.description":
     "聊天、登录页面和账单页面中的链接在这里打开。选择 OpenBot 时，只有主窗口中与这台电脑上的助手聊天时的链接在 OpenBot 中打开。其他链接在默认浏览器中打开。",
@@ -534,6 +539,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "我与 OpenBot 的过去六个月",
   "settings.profile.activity.title": "这台电脑上的活动",
+  "settings.profile.activity.serverTitle": "{server} 上的活动",
   "settings.profile.activity.activeDays": { other: "过去一年有 {count} 个活跃日" },
   "settings.profile.activity.empty": "暂无活动",
   "settings.profile.activity.loading": "正在加载活动…",
@@ -722,8 +728,8 @@ export const messages = {
   "settings.voice.language.section": "语言",
   "settings.voice.language.description": "你所说的语言。选择自动会从录音中识别。",
   "settings.voice.language.modelLanguages": "你说的语言。此模型只支持这些语言，不会自动识别语言。",
-  "settings.voice.language.modelDetects":
-    "Parakeet 会自动识别语言。若需指定语言，请使用 Whisper、Cohere 或 ElevenLabs。",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet 会自动识别语言。如果它写成了错误的语言，请在这里选择你的语言。听写随后会使用 Whisper large-v3 turbo（{size}），文字只在你停止后显示。",
   "settings.voice.language.englishOnly": "Bark 只能识别英语。要指定语言，请使用 Whisper、Cohere 或 ElevenLabs。",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
     "Parakeet Unified 只能识别英语。要指定语言，请使用 Whisper、Cohere 或 ElevenLabs。",
@@ -952,6 +958,8 @@ export const messages = {
   "settings.transfer.copy.new": "新",
   "settings.transfer.copy.notCopied":
     "助手所在的频道、自动化任务流程、工作流和共享文件夹也会被复制。API 密钥、登录、连接器和聊天记录不会被复制。请在另一台服务器上重新设置。",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "助手所在的频道、自动化任务流程和工作流也会被复制。API 密钥、登录、连接器和聊天记录不会被复制。请在另一台服务器上重新设置。",
   "settings.transfer.copy.submit": { one: "复制 {count} 个助手", other: "复制 {count} 个助手" },
   "settings.transfer.copy.duplicatesTitle": "复制重复的助手？",
   "settings.transfer.copy.duplicatesDescription":

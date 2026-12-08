@@ -112,6 +112,13 @@ export const messages = {
   "settings.quitGuard.working": "エージェントの作業中",
   "settings.quitGuard.always": "常に",
   "settings.quitGuard.never": "しない",
+  "settings.useGpu.title": "グラフィックカードを使う",
+  "settings.useGpu.description":
+    "Dynamic Island やエージェントドックに黒い点が出る場合はオフにします。オフにするとアニメーションが少し滑らかでなくなります。",
+  "settings.useGpu.restartTitle": "再起動が必要です",
+  "settings.useGpu.restartDescription":
+    "OpenBot は再起動後にこの設定を使います。エージェントが待機中になると再起動します。",
+  "settings.useGpu.restart": "OpenBot を再起動",
   "settings.externalLinks.title": "外部リンクの開き方",
   "settings.externalLinks.description":
     "チャット、サインインページ、請求ページのリンクをここで開きます。OpenBot を選ぶと、OpenBot で開くのはメインウィンドウで、このコンピューターのエージェントとのチャットにあるリンクだけです。その他のリンクは既定のブラウザーで開きます。",
@@ -562,6 +569,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "OpenBot と過ごした直近 6 か月",
   "settings.profile.activity.title": "このコンピューターでのアクティビティ",
+  "settings.profile.activity.serverTitle": "{server} でのアクティビティ",
   "settings.profile.activity.activeDays": {
     other: "過去 1 年間のアクティブな日: {count} 日",
   },
@@ -769,8 +777,8 @@ export const messages = {
   "settings.voice.language.description": "話す言語です。「自動」は録音から言語を判別します。",
   "settings.voice.language.modelLanguages":
     "話す言語です。このモデルはこれらの言語のみに対応し、言語を自動で判別しません。",
-  "settings.voice.language.modelDetects":
-    "Parakeet は話している言語を自動で判別します。言語を指定するには Whisper、Cohere または ElevenLabs を使用してください。",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet は話している言語を自動で判別します。違う言語で書かれる場合は、ここで言語を選んでください。音声入力は Whisper large-v3 turbo（{size}）を使い、テキストは停止後に表示されます。",
   "settings.voice.language.englishOnly":
     "Bark は英語のみ認識します。言語を指定するには Whisper、Cohere または ElevenLabs を使用してください。",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -1008,6 +1016,8 @@ export const messages = {
   "settings.transfer.copy.new": "新規",
   "settings.transfer.copy.notCopied":
     "エージェントのチャンネル、ルーティンフロー、ワークフロー、共有フォルダーもコピーされます。API キー、サインイン、コネクタ、チャット履歴はコピーされません。別のサーバーで設定し直してください。",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "エージェントのチャンネル、ルーティンフロー、ワークフローもコピーされます。API キー、サインイン、コネクタ、チャット履歴はコピーされません。別のサーバーで設定し直してください。",
   "settings.transfer.copy.submit": { other: "エージェント {count} 件をコピー" },
   "settings.transfer.copy.duplicatesTitle": "重複するエージェントをコピーしますか？",
   "settings.transfer.copy.duplicatesDescription":

@@ -12,11 +12,17 @@ import {
   validateProfileName,
 } from "@openbot/contracts/validation";
 import { Context, Effect, Layer, Result, Schema } from "effect";
-import { type AccessTokenCheck, checkAccessToken, type IssuedAccessToken, issueAccessToken } from "./access-tokens";
+import {
+  type AccessTokenCheck,
+  checkAccessToken,
+  DEFAULT_ACCESS_TOKEN_LIFETIME_MS,
+  type IssuedAccessToken,
+  issueAccessToken,
+} from "./access-tokens";
 import { type AccountAnalytics, type AccountSurface, NO_ACCOUNT_ANALYTICS } from "./account-analytics";
 import type { AccountAttribution } from "./account-attribution";
 import { randomToken, sha256 } from "./crypto";
-import type { AuthStoreError } from "./d1-auth-repository";
+import { AuthStoreError } from "./d1-auth-repository";
 import type { Referrals } from "./referrals";
 import type { RemoteFailure } from "./remote-control-plane";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
@@ -65,6 +71,7 @@ interface AuthServiceOptions {
   referrals?: Referrals;
   usesCompanySignIn?: (email: string) => Effect.Effect<boolean, AuthOperationError>;
   accessTokenSecret?: string | undefined;
+  accessTokenLifetimeMs?: number;
   sourceIpAllowances?: Pick<SourceIpAllowances, "signIn" | "ticket">;
 }
 
@@ -102,6 +109,7 @@ class AuthDependencies extends Context.Service<
     referrals: Referrals | null;
     usesCompanySignIn: (email: string) => Effect.Effect<boolean, AuthOperationError>;
     accessTokenSecret: string | null;
+    accessTokenLifetimeMs: number;
     sourceIpAllowances: Pick<SourceIpAllowances, "signIn" | "ticket">;
   }
 >()("@openbot/auth-api/AuthDependencies") {}
@@ -158,6 +166,7 @@ export class AuthService {
       referrals: options.referrals ?? null,
       usesCompanySignIn: options.usesCompanySignIn ?? (() => Effect.succeed(false)),
       accessTokenSecret: options.accessTokenSecret || null,
+      accessTokenLifetimeMs: options.accessTokenLifetimeMs ?? DEFAULT_ACCESS_TOKEN_LIFETIME_MS,
       sourceIpAllowances: options.sourceIpAllowances ?? { signIn: allowEverySourceIp, ticket: allowEverySourceIp },
     });
     this.#issuesAccessTokens = Boolean(options.accessTokenSecret);
@@ -229,6 +238,7 @@ export class AuthService {
         );
       }
 
+      const resend = latestChallenge !== null && latestChallenge > now - CHALLENGE_TTL_MS;
       const storeReviewCode = storeReviewCodeFor(dependencies.storeReviewSignIn, email);
       const code =
         storeReviewCode ??
@@ -253,7 +263,7 @@ export class AuthService {
       const delivery = dependencies.delivery;
       const deliveryResult = yield* Effect.result(
         delivery && storeReviewCode === null
-          ? delivery.send({ email, code, expiresAt }).pipe(Effect.mapError(safeDeliveryError))
+          ? delivery.send({ email, code, expiresAt }, { resend }).pipe(Effect.mapError(safeDeliveryError))
           : Effect.void,
       );
       if (Result.isFailure(deliveryResult)) {
@@ -494,6 +504,7 @@ export class AuthService {
         dependencies.accessTokenSecret,
         { sessionId: session.sessionId, userId: session.user.id, expiresAt: session.expiresAt },
         now,
+        dependencies.accessTokenLifetimeMs,
       ).pipe(Effect.mapError(() => new AuthOperationError({ message: "Account operation failed." })));
     },
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
@@ -709,7 +720,7 @@ export class AuthService {
     ): Effect.fn.Return<{ ticket: string; expiresAt: number }, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
       yield* authValidate(() => validateTeamServerId(serverId));
-      const user = yield* this.authenticate(sessionToken);
+      const user = yield* this.authenticate(sessionToken, "strict");
       if (!user) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");
       const now = dependencies.now();
       yield* this.#enforceRateLimit(`team-ticket:user:${user.id}`, 30, now);
@@ -762,7 +773,7 @@ export class AuthService {
       host?: MobileConnectHostBinding,
     ): Effect.fn.Return<{ ticket: string; expiresAt: number }, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
-      const user = yield* this.authenticateDesktopSession(sessionToken);
+      const user = yield* this.authenticateDesktopSession(sessionToken, "strict");
       if (!user) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");
       const now = dependencies.now();
       yield* this.#enforceRateLimit(`mobile-ticket:user:${user.id}`, 30, now);
@@ -849,7 +860,7 @@ export class AuthService {
       host: MobileConnectHostBinding,
     ): Effect.fn.Return<{ link: string; createdAt: number }, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
-      const user = yield* this.authenticateDesktopSession(sessionToken);
+      const user = yield* this.authenticateDesktopSession(sessionToken, "strict");
       if (!user) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");
       const now = dependencies.now();
       yield* this.#enforceRateLimit(`mobile-link:user:${user.id}`, 30, now);
@@ -1087,7 +1098,16 @@ function invalidServerClaim(): AuthServiceError {
 }
 
 function authFailure(error: unknown): AuthServiceError | AuthOperationError {
-  return error instanceof AuthServiceError ? error : new AuthOperationError({ message: "Account operation failed." });
+  if (error instanceof AuthServiceError) return error;
+  if (error instanceof AuthStoreError && error.retryAfterSeconds !== undefined) {
+    return new AuthServiceError(
+      503,
+      "session_check_unavailable",
+      "The account service is busy. Try again.",
+      error.retryAfterSeconds,
+    );
+  }
+  return new AuthOperationError({ message: "Account operation failed." });
 }
 
 function authValidate<A>(operation: () => A): Effect.Effect<A, AuthServiceError | AuthOperationError> {

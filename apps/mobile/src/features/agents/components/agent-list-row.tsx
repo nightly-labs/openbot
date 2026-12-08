@@ -16,8 +16,9 @@ import { useChatRowBackground } from "@/features/agents/components/chat-list-pan
 import { CHAT_ROW_AVATAR_SIZE, ChatRowHeading, ChatRowTime } from "@/features/agents/components/chat-row";
 import { useChatRowDormant } from "@/features/agents/components/chat-row-activation";
 import { useAgentChatPrefetch } from "@/features/agents/components/use-agent-chat-prefetch";
+import { useChatFolderPinMark } from "@/features/agents/components/use-chat-folder-pin";
 import { useChatPinToggle } from "@/features/agents/components/use-chat-pin-toggle";
-import { agentOpenHref, useWaitingThreadTaskId } from "@/features/agents/components/use-waiting-thread";
+import { agentOpenHref, useAgentOpenThread } from "@/features/agents/components/use-waiting-thread";
 import { useWaitingChannel, waitingChannelHref } from "@/features/channels/components/use-waiting-channel";
 import {
   agentListWaitReason,
@@ -56,6 +57,7 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
     ({ pinnedAgentIds, pinnedChannelIds }) => !canToggleChatPin(pinnedAgentIds, pinnedChannelIds, agent.id),
   );
   const { toggleAgentPin } = useChatPinToggle();
+  const folderPinned = useChatFolderPinMark(agent.serverId, "agent", agent.id);
   const dormant = useChatRowDormant(`agent:${agent.id}`);
   const [menuKey, setMenuKey] = useState(0);
   const drag = useChatDrag("row", () => ({
@@ -69,18 +71,20 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
   const activity = useAgentListActivity(agent.id);
   const waitingChannel = useWaitingChannel(activity, agent.serverId);
   const lastMessage = useMemo(() => markdownPreviewText(agent.preview), [agent.preview]);
-  const previewLine = waitingChannel
-    ? t("mobile.chat.channelWork.waiting", { channel: waitingChannel.name })
-    : lastMessage;
   const unreadCount = useAgentListUnreadCount(agent.id);
   const unreadThreads = useAgentListUnreadThreadCount(agent.id);
   const unreadTotal = unreadCount + unreadThreads;
   const waitReason = agentListWaitReason(activity);
-  const waitingThreadTaskId = useWaitingThreadTaskId(agent, activity);
-  const opensMainChat = !waitingChannel && !waitingThreadTaskId;
-  const openHref = agentRowHref(agent, waitingChannel?.id, waitingThreadTaskId, activity);
-  const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, opensMainChat);
   const mood = agentActivityMood(activity);
+  const { taskId: openThreadTaskId, unreadInThreads } = useAgentOpenThread(agent, activity, unreadCount, unreadThreads);
+  const previewLine = waitingChannel
+    ? t("mobile.chat.channelWork.waiting", { channel: waitingChannel.name })
+    : unreadInThreads
+      ? t("mobile.agent.list.unreadThreads", { count: unreadThreads })
+      : lastMessage;
+  const opensMainChat = !waitingChannel && !openThreadTaskId;
+  const openHref = agentRowHref(agent, waitingChannel?.id, openThreadTaskId, activity);
+  const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, opensMainChat);
   const bloub = (
     <BloubAvatar
       agentId={agent.id}
@@ -115,8 +119,12 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
 
   const row = (
     <ChatLinkPressable
-      chatId={waitingChannel?.id ?? waitingThreadTaskId ?? agent.id}
-      accessibilityLabel={agentListStateLabel(t, openLabel, waitReason, unreadTotal)}
+      chatId={waitingChannel?.id ?? openThreadTaskId ?? agent.id}
+      accessibilityLabel={
+        folderPinned
+          ? `${agentListStateLabel(t, openLabel, waitReason, unreadTotal, unreadInThreads)}, ${t("mobile.agent.pin.pinnedInFolder")}`
+          : agentListStateLabel(t, openLabel, waitReason, unreadTotal, unreadInThreads)
+      }
       accessibilityRole="button"
       accessibilityActions={[{ name: "pin", label: t("mobile.agent.pin.pinNamed", { name: agent.name }) }]}
       onAccessibilityAction={(event) => {
@@ -144,6 +152,7 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
             <ChatRowHeading
               name={agent.name}
               title={agent.title.trim()}
+              folderPinned={folderPinned}
               trailing={waitReason ? <AgentWaitChip reason={waitReason} /> : <ChatRowTime label={agent.updatedLabel} />}
             />
             <Typography.Paragraph

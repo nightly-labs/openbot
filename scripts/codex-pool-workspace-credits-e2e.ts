@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent, DEFAULT_PROVIDER_ACCOUNT_ID } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-pool-workspace-credits-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-codex-pool-credits-"));
@@ -171,8 +172,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 function turnLogs(): TurnLog[] {
   try {
-    return readFileSync(turnLog, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(turnLog, "utf8"))
       .filter(Boolean)
       .map((line) => JSON.parse(line));
   } catch {

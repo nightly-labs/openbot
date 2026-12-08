@@ -68,6 +68,8 @@ export const messages = {
     "Cette connexion ne prend pas en charge une nouvelle conversation ni la compaction dans un canal.",
   "error.team.channelPictureUnsupported": "Les images de canal ne sont pas prises en charge par cette connexion.",
   "error.team.channelDeleteUnsupported": "La suppression de canaux n’est pas prise en charge par cette connexion.",
+  "error.team.routineCheckScriptsUnsupported":
+    "Cette connexion ne prend pas en charge les scripts de vérification des routines.",
   "error.team.historyDeleteUnsupported":
     "La suppression de l’historique n’est pas prise en charge par cette connexion.",
   "error.team.channelTaskCancelUnsupported":
@@ -171,6 +173,8 @@ export const messages = {
     "Cette connexion ne prend pas en charge l’option de configuration Claude Code.",
   "error.team.claudeCompactWindowUnsupported":
     "Cette connexion ne prend pas en charge la taille de compactage de Claude.",
+  "error.team.contextCompactionSizesUnsupported":
+    "Cette connexion ne prend pas en charge la taille de compactage de ce fournisseur.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Cette connexion ne prend pas en charge le compactage avant l’expiration du cache.",
   "error.team.mediaApprovalCreditsUnsupported":
@@ -232,6 +236,8 @@ export const messages = {
   "error.team.signInRelayUsed": "Cette connexion a déjà été envoyée.",
   "error.team.signInRelayMismatch": "Cette adresse ne vient pas de cette connexion.",
   "error.team.signInRelayLinkUnknown": "Aucun agent de ce serveur n’a affiché ce lien de connexion.",
+  "error.team.hostSharedInstructionsUnsupported":
+    "Cette connexion ne prend pas en charge À propos de moi et les règles.",
   "error.team.hostPersonalityUnsupported": "Cette connexion ne prend pas en charge la personnalité du serveur.",
   "error.team.agentWaitsUnsupported": "Cette connexion ne prend pas en charge les attentes ouvertes.",
   "error.team.pendingApprovalUnsupported": "Cette connexion ne permet pas de lire une approbation complète.",
@@ -252,4 +258,6 @@ export const messages = {
   "error.team.remoteChatContentUnsupported":
     "Cette connexion ne prend pas en charge le réglage du contenu distant. Mettez à jour OpenBot sur le serveur.",
   "error.team.remoteChatContentRequired": "Le réglage du contenu distant doit être activé ou désactivé.",
+  "error.team.turnRetryUnsupported": "Ce serveur ne peut pas relancer un tour. Mettez à jour OpenBot sur le serveur.",
+  "error.team.retryModelInvalid": "Le modèle du nouvel essai n’est pas valide.",
 } as const satisfies PartialTranslation<typeof source>;

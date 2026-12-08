@@ -3,6 +3,7 @@ import type {
   AgentModelOption,
   AgentReasoningEffort,
   AgentSummary,
+  AgentUsageLimitReturn,
   UpdateAgentInput,
 } from "@openbot/contracts/ipc";
 import {
@@ -31,6 +32,10 @@ import { providerForAgent } from "./thread-items";
 
 export interface CustomEndpointsHooks {
   applyAgentUpdate(input: UpdateAgentInput): Effect.Effect<AgentSummary, EndpointChangeFailed>;
+  moveOffRemovedModel(
+    input: UpdateAgentInput,
+    returnTo: AgentUsageLimitReturn,
+  ): Effect.Effect<AgentSummary, EndpointChangeFailed>;
   queueAgentUpdate(input: UpdateAgentInput): Effect.Effect<AgentSummary, EndpointChangeFailed>;
   endpointHarness(endpointId: string): CustomProviderHarness | null;
   savedEndpoints(): ReadonlyMap<string, SavedEndpoint>;
@@ -42,6 +47,8 @@ export interface CustomEndpointsHooks {
   providerAvailable(provider: AgentProvider): boolean;
   preference(): ProviderPreference;
 }
+
+export const MODEL_REMOVED_RETURN_CAUSE = "model-removed";
 
 interface SavedEndpoint {
   readonly harness: CustomProviderHarness;
@@ -546,7 +553,9 @@ export class CustomEndpoints {
         else if (this.#unlistedAtLastStart.get(agent.id) === model) twice.add(agent.id);
         else this.#unlistedAtLastStart.set(agent.id, model);
       }
-      return twice.size ? this.moveAgentsOffUnlistedModels(provider, twice) : Effect.void;
+      if (twice.size === 0) return Effect.void;
+      for (const agentId of twice) this.#unlistedAtLastStart.delete(agentId);
+      return this.moveAgentsOffUnlistedModels(provider, twice, true);
     });
   }
 
@@ -554,6 +563,7 @@ export class CustomEndpoints {
     this: CustomEndpoints,
     provider: AgentProvider,
     agentIds?: ReadonlySet<string>,
+    returnWhenListed = false,
   ) {
     const models = this.available().filter((model) => model.provider === provider);
     const providerFallback = models.find((model) => model.id === defaultProviderModel(provider)) ?? models[0];
@@ -594,7 +604,19 @@ export class CustomEndpoints {
         model: agent.model,
         ...(agent.providerAccountId ? { providerAccountId: agent.providerAccountId } : {}),
       };
-      yield* Effect.firstSuccessOf(moves.map((move) => Effect.suspend(() => this.#hooks.applyAgentUpdate(move))))
+      const returnTo: AgentUsageLimitReturn | null =
+        returnWhenListed && !variant
+          ? {
+              ...removed,
+              reasoningEffort: agent.reasoningEffort,
+              cause: MODEL_REMOVED_RETURN_CAUSE,
+              ...(agent.fastMode ? { fastMode: true } : {}),
+              ...(agent.fastMode && agent.ultrafast ? { ultrafast: true } : {}),
+            }
+          : null;
+      const apply = (move: UpdateAgentInput) =>
+        returnTo ? this.#hooks.moveOffRemovedModel(move, returnTo) : this.#hooks.applyAgentUpdate(move);
+      yield* Effect.firstSuccessOf(moves.map((move) => Effect.suspend(() => apply(move))))
         .pipe(toEndpointChangeFailed)
         .pipe(
           Effect.match({

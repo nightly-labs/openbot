@@ -45,6 +45,10 @@ export function outboxRowId(message: Pick<OutboxMessage, "clientMessageId">): st
   return `${OUTBOX_ROW_PREFIX}${message.clientMessageId}`;
 }
 
+export function isOutboxRowId(id: string): boolean {
+  return id.startsWith(OUTBOX_ROW_PREFIX);
+}
+
 export function outboxChatMessage(
   message: OutboxMessage,
   previewUri: (file: OutboxFile) => string | null,

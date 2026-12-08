@@ -7,7 +7,6 @@ export const messages = {
   "customProvider.registry.description": "在這台伺服器上安裝助手。移除執行環境不會刪除助手設定、憑據和對話。",
   "customProvider.registry.search": "搜尋登錄檔",
   "customProvider.registry.empty": "沒有匹配的助手。",
-  "customProvider.registry.agentId": "自定義助手 ID",
   "customProvider.registry.install": "安裝",
   "customProvider.registry.update": "更新",
   "customProvider.registry.remove": "移除執行環境",

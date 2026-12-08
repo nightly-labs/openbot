@@ -24,6 +24,7 @@ import type {
   DynamicIslandAction,
   DynamicIslandPreference,
   DynamicIslandPresentation,
+  DynamicIslandPublishWake,
   EmailWindowTarget,
   ExternalDestination,
   ExternalLinkPreference,
@@ -91,6 +92,7 @@ import {
   isDynamicIslandInteractive,
   isDynamicIslandPreference,
   isDynamicIslandPresentation,
+  isDynamicIslandPublishWake,
   isMemoryReviewInterval,
   isRemoteNetworkRoute,
   isSkillCategory,
@@ -272,7 +274,13 @@ export function parseIdleRestartTarget(input: unknown): IdleRestartTarget {
   return input;
 }
 
-const APP_BEHAVIOR_SWITCHES = ["launchAtLogin", "keepRunningInBackground", "keepAwake", "keepAwakeOnBattery"] as const;
+const APP_BEHAVIOR_SWITCHES = [
+  "launchAtLogin",
+  "keepRunningInBackground",
+  "keepAwake",
+  "keepAwakeOnBattery",
+  "useGpu",
+] as const;
 
 export function parseAppBehaviorPreferenceChange(input: unknown): AppBehaviorPreferenceChange {
   const message = "The app behavior setting is required.";
@@ -340,6 +348,11 @@ export function parseDynamicIslandInteractive(input: unknown): SetDynamicIslandI
 export function parseDynamicIslandPresentation(input: unknown): DynamicIslandPresentation {
   if (!isDynamicIslandPresentation(input)) throw new Error("Dynamic Island presentation is invalid.");
   return input;
+}
+
+export function parseDynamicIslandPublishWake(input: unknown): DynamicIslandPublishWake {
+  if (isDynamicIslandPublishWake(input)) return input;
+  throw new Error("Dynamic Island publish wake is invalid.");
 }
 
 export function parseDynamicIslandAction(input: unknown): DynamicIslandAction {

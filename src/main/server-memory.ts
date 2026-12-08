@@ -285,8 +285,9 @@ const readUnitMemory = Effect.fn("ServerMemory.readUnit")(function* () {
   const current = Number((yield* memoryIO(() => readFile(`${root}/memory.current`, "utf8"))).trim());
   const stat = yield* memoryIO(() => readFile(`${root}/memory.stat`, "utf8"));
   const statBytes = (name: string): number => Number(new RegExp(`^${name} (\\d+)$`, "m").exec(stat)?.[1] ?? 0);
-  const reclaimable = statBytes("inactive_file") + Math.floor(statBytes("active_file") / 2);
-  return { max: Number(max), current: current - reclaimable };
+  const reclaimable =
+    statBytes("inactive_file") + Math.floor(statBytes("active_file") / 2) + statBytes("slab_reclaimable");
+  return { max: Number(max), current: Math.max(0, current - reclaimable) };
 });
 
 interface ProcessEntry {

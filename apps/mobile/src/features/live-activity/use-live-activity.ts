@@ -28,12 +28,12 @@ import {
 } from "@openbot/team-client/live-activity-props";
 import { encodeLiveActivityBytes } from "@openbot/team-client/live-activity-seal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useLiveActivitiesPreference } from "@/features/settings/model/live-activities";
 import {
   effectiveServerNotificationSetting,
+  mutedAgentIds,
   useSyncedNotificationLevels,
 } from "@/features/settings/model/notification-levels";
 import {
@@ -45,6 +45,7 @@ import type { LiveWorkspaceStore } from "@/features/workspace/model/live-workspa
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { isAndroid } from "@/shared/lib/platform";
 import { usePushEnvironment } from "@/shared/lib/push-environment";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentLocale, currentText } from "@/shared/lib/text";
 import { agentLiveActivity } from "./agent-live-activity";
 import type { AgentLiveActivityNative } from "./agent-live-activity.types";
@@ -52,9 +53,12 @@ import {
   emptyLiveActivityDismissals,
   type LiveActivityDismissals,
   type LiveActivityFailure,
+  type LiveActivityUnread,
   loadLiveActivityDismissals,
   sameLiveActivityFailure,
   saveLiveActivityDismissals,
+  stillDismissedUnread,
+  unreadAllDismissed,
 } from "./model/live-activity-dismissals";
 import { useLiveActivityHost } from "./model/live-activity-host";
 import { liveActivityHostKeys, loadLiveActivitySecret, resetLiveActivitySecret } from "./model/live-activity-keys";
@@ -156,6 +160,7 @@ export function useLiveActivity({
 
   const dismissals = useRef<LiveActivityDismissals | null>(null);
   const shownFailures = useRef(new WeakMap<AgentLiveActivityProps, LiveActivityFailure>());
+  const shownUnread = useRef(new WeakMap<AgentLiveActivityProps, LiveActivityUnread[]>());
   const savedDismissals = useCallback(() => {
     dismissals.current ??= loadLiveActivityDismissals();
     return dismissals.current;
@@ -190,23 +195,31 @@ export function useLiveActivity({
           const pushServer = pushServerRef.current;
           const otherServerPushes = !foregroundRef.current && pushServer !== null && pushServer !== failure?.serverId;
           const shown = failure && startedAt !== null && !otherServerPushes ? { failure, startedAt } : null;
+          const unread = props ? shownUnread.current.get(props) : undefined;
+          const shownUnreadNow = unread && startedAt !== null ? { unread, startedAt } : null;
           const saved = savedDismissals();
-          if (JSON.stringify(shown) === JSON.stringify(saved.shown)) return;
-          updateDismissals({ ...saved, shown });
+          if (JSON.stringify([shown, shownUnreadNow]) === JSON.stringify([saved.shown, saved.shownUnread])) return;
+          updateDismissals({ ...saved, shown, shownUnread: shownUnreadNow });
         },
         dismissed: (startedAt) => {
           if (disposed.current) return;
           const saved = savedDismissals();
+          const swipedAt = (shownAt: number) =>
+            (startedAt === null || startedAt === shownAt) && Date.now() - shownAt < RESTART_AFTER_MS;
           const shown = saved.shown;
-          const swiped =
-            shown !== null &&
-            (startedAt === null || startedAt === shown.startedAt) &&
-            Date.now() - shown.startedAt < RESTART_AFTER_MS;
-          if (swiped) {
-            const known = saved.dismissed.some((failure) => sameLiveActivityFailure(failure, shown.failure));
-            updateDismissals({ shown: null, dismissed: known ? saved.dismissed : [...saved.dismissed, shown.failure] });
-            hideDismissedFailures();
+          const swiped = shown !== null && swipedAt(shown.startedAt);
+          const unread = saved.shownUnread;
+          const swipedUnread = unread !== null && swipedAt(unread.startedAt);
+          if (swiped || swipedUnread) {
+            const known = swiped && saved.dismissed.some((failure) => sameLiveActivityFailure(failure, shown.failure));
+            updateDismissals({
+              shown: swiped ? null : saved.shown,
+              dismissed: swiped && !known ? [...saved.dismissed, shown.failure] : saved.dismissed,
+              shownUnread: swipedUnread ? null : saved.shownUnread,
+              dismissedUnread: swipedUnread ? unread.unread : saved.dismissedUnread,
+            });
           }
+          if (swiped) hideDismissedFailures();
           void Promise.resolve().then(() => publishRef.current());
         },
       });
@@ -287,30 +300,48 @@ export function useLiveActivity({
       if (!force && hostOwnsShownActivity()) return;
       const shownOrder = serverOrder.current.filter((serverId) => !hiddenServers.has(serverId));
       const presentation = live.coordinator.presentation(shownOrder);
-      const { unreadAgentIds, unreadCounts } = liveState.get();
+      const { unreadAgentIds, unreadCounts, firstUnreadMessageIds } = liveState.get();
       const unread = new Set(unreadAgentIds);
       const servers = new Set(shownOrder);
+      const unreadAgents = agentsRef.current
+        .filter(
+          (agent) =>
+            unread.has(agent.id) &&
+            servers.has(agent.serverId) &&
+            !live.coordinator.mutedAgentIds(agent.serverId).has(agent.id),
+        )
+        .map((agent) => ({
+          id: agent.id,
+          serverId: agent.serverId,
+          name: agent.name,
+          avatarSeed: agent.avatarSeed,
+          avatarHue: agent.avatarHue,
+          avatarUrl: agent.avatarUrl ?? null,
+          count: Math.max(1, unreadCounts[agent.id] ?? 1),
+        }));
+      const unreadNow = unreadAgents.map((agent) => ({
+        serverId: agent.serverId,
+        agentId: agent.id,
+        count: agent.count,
+        firstMessageId: firstUnreadMessageIds[agent.id] ?? null,
+      }));
+      const activitySync = syncFor(live.native);
+      const savedSwipes = savedDismissals();
+      const dismissedUnread = stillDismissedUnread(savedSwipes.dismissedUnread, unreadNow);
+      if (JSON.stringify(dismissedUnread) !== JSON.stringify(savedSwipes.dismissedUnread)) {
+        updateDismissals({ ...savedSwipes, dismissedUnread });
+      }
+      const cardShown = live.native.starter.getInstances().some((activity) => activity.isActive());
+      if (presentation.mode === "message" && !cardShown && unreadAllDismissed(dismissedUnread, unreadNow)) {
+        void activitySync.show(null);
+        return;
+      }
       const props = liveActivityView(presentation, {
         t: currentText().t,
         agentColor: (agent) =>
           avatarHeadColor(agent.avatarSeed, agent.avatarHue, agentAvatarColor(presentation.serverId, agent)),
         avatar,
-        unreadAgents: agentsRef.current
-          .filter(
-            (agent) =>
-              unread.has(agent.id) &&
-              servers.has(agent.serverId) &&
-              !live.coordinator.mutedAgentIds(agent.serverId).has(agent.id),
-          )
-          .map((agent) => ({
-            id: agent.id,
-            serverId: agent.serverId,
-            name: agent.name,
-            avatarSeed: agent.avatarSeed,
-            avatarHue: agent.avatarHue,
-            avatarUrl: agent.avatarUrl ?? null,
-            count: Math.max(1, unreadCounts[agent.id] ?? 1),
-          })),
+        unreadAgents,
         actionKey: liveActivityHostKeys(phoneSecret, presentation.serverId).keys.action,
         threadId: live.coordinator.requestThreadId(presentation) ?? workingThread(),
         redact: redactText,
@@ -332,7 +363,8 @@ export function useLiveActivity({
           turnId: presentation.item.turnId,
         });
       }
-      void syncFor(live.native).show(fitted, foregroundRef.current ? undefined : staleDate.current);
+      if (fitted && presentation.mode === "message") shownUnread.current.set(fitted, unreadNow);
+      void activitySync.show(fitted, foregroundRef.current ? undefined : staleDate.current);
 
       function hostOwnsShownActivity(): boolean {
         if (!isAndroid || foregroundRef.current || !live) return false;
@@ -365,7 +397,7 @@ export function useLiveActivity({
         return bloubFile(colored, mood);
       }
     },
-    [live, liveState, syncFor, bloubFile, drawAwayFace, keepAvatars],
+    [live, liveState, syncFor, bloubFile, drawAwayFace, keepAvatars, savedDismissals, updateDismissals],
   );
   publishRef.current = () => {
     if (!foregroundRef.current) publish();
@@ -488,7 +520,11 @@ export function useLiveActivity({
     let shown = liveState.get();
     return liveState.subscribe(() => {
       const next = liveState.get();
-      if (next.unreadAgentIds === shown.unreadAgentIds && next.unreadCounts === shown.unreadCounts) return;
+      const unchanged =
+        next.unreadAgentIds === shown.unreadAgentIds &&
+        next.unreadCounts === shown.unreadCounts &&
+        next.firstUnreadMessageIds === shown.firstUnreadMessageIds;
+      if (unchanged) return;
       shown = next;
       applyUnread();
     });
@@ -531,7 +567,7 @@ export function useLiveActivity({
       );
       return;
     }
-    Alert.alert(t("mobile.liveActivity.confirm.title"), command, [
+    showConfirmSheet(t("mobile.liveActivity.confirm.title"), command, [
       { text: t("mobile.liveActivity.confirm.cancel"), style: "cancel" },
       { text: t("mobile.liveActivity.confirm.approve"), onPress: perform },
     ]);
@@ -551,6 +587,19 @@ export function useLiveActivity({
       }),
     [publish],
   );
+
+  useEffect(() => {
+    if (!live) return;
+    const apply = () => {
+      const synced = useSyncedNotificationLevels.getState().servers;
+      for (const serverId of serverIds) live.coordinator.setQuietAgentIds(serverId, mutedAgentIds(synced[serverId]));
+      publish();
+    };
+    apply();
+    return useSyncedNotificationLevels.subscribe((state, previous) => {
+      if (state.servers !== previous.servers) apply();
+    });
+  }, [live, serverIds, publish]);
 
   useEffect(() => {
     let muteEnd: ReturnType<typeof setTimeout> | null = null;

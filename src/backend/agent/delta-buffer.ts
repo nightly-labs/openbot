@@ -7,16 +7,9 @@ import type { ConversationRuntime } from "./conversation-runtime";
 const logger = createOpenBotLogger("delta-buffer");
 
 const STORAGE_FAILURE_CODES = new Set([5, 6, 10, 13, 14]);
-const SAVE_INTERVAL_MS = 100;
-const SAVE_INTERVAL_PER_MESSAGE_MS = 10;
-const LONGEST_SAVE_INTERVAL_MS = 500;
-
-function saveInterval(messagesInLastSave: number): number {
-  return Math.min(
-    LONGEST_SAVE_INTERVAL_MS,
-    Math.max(SAVE_INTERVAL_MS, messagesInLastSave * SAVE_INTERVAL_PER_MESSAGE_MS),
-  );
-}
+const SEND_INTERVAL_MS = 100;
+const SAVE_INTERVAL_MS = 1000;
+const SEND_AT_ONCE_BYTES = 8 * 1024;
 
 function isStorageFailure(error: unknown): boolean {
   if (!(error instanceof Error) || !("code" in error) || error.code !== "ERR_SQLITE_ERROR") return false;
@@ -31,11 +24,19 @@ export interface PendingDeltaInput {
   messageId: string;
   text: string;
   createdAt: string;
+  itemType?: string;
 }
 
-interface BufferedDelta extends PendingDeltaInput {
+interface StreamingMessage extends PendingDeltaInput {
   bytes: number;
-  retrying?: boolean;
+  unsavedBytes: number;
+  unsent: boolean;
+}
+
+interface SavingMessage {
+  key: string;
+  message: StreamingMessage;
+  snapshot: ConversationSnapshot;
 }
 
 export interface DeltaBufferHooks {
@@ -52,11 +53,10 @@ export class DeltaBuffer {
   readonly #conversation: ConversationRuntime;
   readonly #database: OpenBotDatabase;
   readonly #hooks: DeltaBufferHooks;
-  readonly #pending = new Map<string, BufferedDelta>();
-  #tick: NodeJS.Timeout | null = null;
+  readonly #messages = new Map<string, StreamingMessage>();
+  #sendTick: NodeJS.Timeout | null = null;
+  #saveTick: NodeJS.Timeout | null = null;
   #saveFailing = false;
-  #messagesInLastSave = 0;
-  #lastSaveAt = 0;
 
   constructor(options: DeltaBufferOptions) {
     this.#conversation = options.conversation;
@@ -67,21 +67,17 @@ export class DeltaBuffer {
   buffer(delta: PendingDeltaInput): void {
     perfCount("delta.buffered");
     const key = `${delta.externalThreadId}:${delta.turnId}:${delta.messageId}`;
-    const existing = this.#pending.get(key);
-    if (existing) {
-      existing.text += delta.text;
-      existing.bytes += Buffer.byteLength(delta.text, "utf8");
-      if (!existing.retrying && existing.bytes >= 8 * 1024) this.#flush(key, true);
-      return;
-    }
-    this.#pending.set(key, { ...delta, bytes: Buffer.byteLength(delta.text, "utf8") });
-    this.#schedule();
-  }
-
-  #schedule(): void {
-    if (this.#tick) return;
-    const recentLoad = Date.now() - this.#lastSaveAt <= LONGEST_SAVE_INTERVAL_MS ? this.#messagesInLastSave : 0;
-    this.#tick = setTimeout(() => this.#flushWaiting(), saveInterval(recentLoad));
+    const bytes = Buffer.byteLength(delta.text, "utf8");
+    const message = this.#messages.get(key) ?? { ...delta, text: "", bytes: 0, unsavedBytes: 0, unsent: true };
+    message.text += delta.text;
+    message.bytes += bytes;
+    message.unsavedBytes += bytes;
+    message.unsent = true;
+    if (delta.itemType !== undefined) message.itemType = delta.itemType;
+    this.#messages.set(key, message);
+    if (!this.#saveFailing && message.bytes >= SEND_AT_ONCE_BYTES) this.#sendLive(message);
+    this.#scheduleSend();
+    this.#scheduleSave();
   }
 
   flush(key: string): void {
@@ -89,50 +85,91 @@ export class DeltaBuffer {
   }
 
   #flush(key: string, keepOnFailure: boolean): void {
-    const pending = this.#pending.get(key);
-    if (!pending) return;
-    this.#pending.delete(key);
+    const message = this.#messages.get(key);
+    if (!message) return;
+    this.#messages.delete(key);
     perfCount("delta.flush");
-    perfCount("delta.flushBytes", pending.bytes);
-    const snapshot = this.#conversation.ensureSnapshot(pending.agentId, pending.publicThreadId);
+    perfCount("delta.flushBytes", message.unsavedBytes);
+    const snapshot = this.#conversation.ensureSnapshot(message.agentId, message.publicThreadId);
     let revision: number;
     try {
-      revision = this.#database.persistStreamingMessage(streamingWrite(snapshot, pending));
+      revision = this.#database.persistStreamingMessage(streamingWrite(snapshot, message));
     } catch (error) {
       if (!isStorageFailure(error)) throw error;
       this.#saveFailed(error);
-      if (keepOnFailure) this.#keep(key, pending);
+      if (keepOnFailure) this.#keep(key, message);
       return;
     }
     this.#saved();
-    this.#send(snapshot, pending, revision);
+    if (message.unsent) this.#send(snapshot, message, revision);
   }
 
-  #flushWaiting(): void {
-    this.#tick = null;
-    this.#messagesInLastSave = this.#pending.size;
-    this.#lastSaveAt = Date.now();
-    if (this.#pending.size === 0) return;
-    const waiting = [...this.#pending].map(([key, pending]) => ({
-      key,
-      pending,
-      snapshot: this.#conversation.ensureSnapshot(pending.agentId, pending.publicThreadId),
-    }));
-    this.#pending.clear();
+  flushTurn(turnId: string): void {
+    for (const [key, message] of this.#messages) {
+      if (message.turnId === turnId) this.flush(key);
+    }
+  }
+
+  saveAgent(agentId: string): void {
+    for (const [key, message] of [...this.#messages]) {
+      if (message.agentId === agentId) this.#flush(key, true);
+    }
+  }
+
+  #scheduleSend(): void {
+    if (this.#sendTick) return;
+    this.#sendTick = setTimeout(() => this.#sendWaiting(), SEND_INTERVAL_MS);
+  }
+
+  #scheduleSave(): void {
+    if (this.#saveTick) return;
+    this.#saveTick = setTimeout(() => this.#saveWaiting(), SAVE_INTERVAL_MS);
+  }
+
+  #sendWaiting(): void {
+    this.#sendTick = null;
+    if (this.#saveFailing) return;
+    for (const message of this.#messages.values()) {
+      if (message.unsent && !this.#sendLive(message)) return;
+    }
+  }
+
+  #sendLive(message: StreamingMessage): boolean {
+    let revision: number;
+    try {
+      revision = this.#database.reserveConversationRevision();
+    } catch (error) {
+      if (!isStorageFailure(error)) throw error;
+      this.#saveFailed(error);
+      return false;
+    }
+    perfCount("delta.sent");
+    const snapshot = this.#conversation.ensureSnapshot(message.agentId, message.publicThreadId);
+    this.#send(snapshot, message, revision);
+    message.text = "";
+    message.bytes = 0;
+    return true;
+  }
+
+  #saveWaiting(): void {
+    this.#saveTick = null;
+    if (this.#messages.size === 0) return;
+    const saving = this.#takeAll();
+    perfCount("delta.flush");
     let results: ReturnType<OpenBotDatabase["persistStreamingMessages"]>;
     try {
       results = this.#database.persistStreamingMessages(
-        waiting.map(({ snapshot, pending }) => streamingWrite(snapshot, pending)),
+        saving.map(({ snapshot, message }) => streamingWrite(snapshot, message)),
       );
     } catch (error) {
       if (!isStorageFailure(error)) throw error;
       this.#saveFailed(error);
-      for (const { key, pending } of waiting) this.#keep(key, pending);
+      for (const { key, message } of saving) this.#keep(key, message);
       return;
     }
     let unexpected: { error: unknown } | undefined;
     let failed = false;
-    for (const [index, { key, pending, snapshot }] of waiting.entries()) {
+    for (const [index, { key, message, snapshot }] of saving.entries()) {
       const result = results[index];
       if (!result) continue;
       if ("error" in result) {
@@ -142,19 +179,29 @@ export class DeltaBuffer {
         }
         if (!failed) this.#saveFailed(result.error);
         failed = true;
-        this.#keep(key, pending);
+        this.#keep(key, message);
         continue;
       }
-      this.#send(snapshot, pending, result.revision);
+      perfCount("delta.flushBytes", message.unsavedBytes);
+      if (message.unsent) this.#send(snapshot, message, result.revision);
     }
     if (!failed) this.#saved();
     if (unexpected) throw unexpected.error;
   }
 
-  #keep(key: string, pending: BufferedDelta): void {
-    pending.retrying = true;
-    this.#pending.set(key, pending);
-    this.#schedule();
+  #takeAll(): SavingMessage[] {
+    const saving = [...this.#messages].map(([key, message]) => ({
+      key,
+      message,
+      snapshot: this.#conversation.ensureSnapshot(message.agentId, message.publicThreadId),
+    }));
+    this.#messages.clear();
+    return saving;
+  }
+
+  #keep(key: string, message: StreamingMessage): void {
+    this.#messages.set(key, message);
+    this.#scheduleSave();
   }
 
   #saveFailed(error: unknown): void {
@@ -167,42 +214,52 @@ export class DeltaBuffer {
     this.#saveFailing = false;
   }
 
-  #send(snapshot: ConversationSnapshot, pending: BufferedDelta, revision: number): void {
+  #send(snapshot: ConversationSnapshot, message: StreamingMessage, revision: number): void {
     snapshot.revision = revision;
+    message.unsent = false;
+    const stored = snapshot.messages.find((item) => item.id === message.messageId);
+    const itemType = stored?.itemType ?? message.itemType;
     this.#hooks.emit({
       type: "conversation-delta",
-      agentId: pending.agentId,
-      threadId: pending.publicThreadId,
-      turnId: pending.turnId,
-      messageId: pending.messageId,
-      delta: pending.text,
-      createdAt: snapshot.messages.find((message) => message.id === pending.messageId)?.createdAt ?? pending.createdAt,
+      agentId: message.agentId,
+      threadId: message.publicThreadId,
+      turnId: message.turnId,
+      messageId: message.messageId,
+      delta: message.text,
+      createdAt: stored?.createdAt ?? message.createdAt,
       revision,
+      ...(itemType === undefined ? {} : { itemType }),
     });
   }
 
-  flushTurn(turnId: string): void {
-    for (const [key, pending] of this.#pending) {
-      if (pending.turnId === turnId) this.flush(key);
-    }
-  }
-
   dispose(): void {
-    if (this.#tick) clearTimeout(this.#tick);
-    this.#tick = null;
-    this.#pending.clear();
+    if (this.#sendTick) clearTimeout(this.#sendTick);
+    if (this.#saveTick) clearTimeout(this.#saveTick);
+    this.#sendTick = null;
+    this.#saveTick = null;
+    if (this.#messages.size === 0) return;
+    const saving = this.#takeAll();
+    try {
+      const results = this.#database.persistStreamingMessages(
+        saving.map(({ snapshot, message }) => streamingWrite(snapshot, message)),
+      );
+      const failure = results.find((result) => "error" in result);
+      if (failure && "error" in failure) logger.warn("Unable to save streamed text at stop", toLogValue(failure.error));
+    } catch (error) {
+      logger.warn("Unable to save streamed text at stop", toLogValue(error));
+    }
   }
 }
 
-function streamingWrite(snapshot: ConversationSnapshot, pending: BufferedDelta): StreamingMessageWrite {
+function streamingWrite(snapshot: ConversationSnapshot, message: StreamingMessage): StreamingMessageWrite {
   return {
     snapshot,
-    messageId: pending.messageId,
+    messageId: message.messageId,
     eventType: "response.delta-flushed",
     detail: {
-      turnId: pending.turnId,
-      messageId: pending.messageId,
-      bytes: Buffer.byteLength(pending.text, "utf8"),
+      turnId: message.turnId,
+      messageId: message.messageId,
+      bytes: message.unsavedBytes,
     },
   };
 }

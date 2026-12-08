@@ -110,6 +110,13 @@ export const messages = {
   "settings.quitGuard.working": "에이전트 작업 중",
   "settings.quitGuard.always": "항상",
   "settings.quitGuard.never": "안 함",
+  "settings.useGpu.title": "그래픽 카드 사용",
+  "settings.useGpu.description":
+    "Dynamic Island나 에이전트 독에 검은 얼룩이 보이면 꺼 주세요. 끄면 애니메이션이 덜 부드러워요.",
+  "settings.useGpu.restartTitle": "다시 시작해야 해요",
+  "settings.useGpu.restartDescription":
+    "OpenBot은 다시 시작한 뒤에 이 설정을 사용해요. 에이전트가 쉬고 있을 때 다시 시작해요.",
+  "settings.useGpu.restart": "OpenBot 다시 시작",
   "settings.externalLinks.title": "외부 링크 열기",
   "settings.externalLinks.description":
     "채팅, 로그인 페이지, 결제 페이지의 링크가 여기에서 열려요. OpenBot을 선택하면 메인 창에서 이 컴퓨터의 에이전트와 나눈 채팅 링크만 OpenBot에서 열려요. 다른 링크는 기본 브라우저에서 열려요.",
@@ -554,6 +561,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "OpenBot과 함께한 지난 6개월",
   "settings.profile.activity.title": "이 컴퓨터의 활동",
+  "settings.profile.activity.serverTitle": "{server}의 활동",
   "settings.profile.activity.activeDays": {
     other: "지난 1년간 활동한 날 {count}일",
   },
@@ -755,8 +763,8 @@ export const messages = {
   "settings.voice.language.section": "언어",
   "settings.voice.language.description": "말하는 언어예요. 자동을 선택하면 녹음에서 언어를 찾아내요.",
   "settings.voice.language.modelLanguages": "말하는 언어예요. 이 모델은 이 언어들만 알고, 언어를 스스로 찾지 않아요.",
-  "settings.voice.language.modelDetects":
-    "Parakeet는 말하는 언어를 스스로 찾아내요. 언어를 지정하려면 Whisper, Cohere 또는 ElevenLabs를 사용해 주세요.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet는 말하는 언어를 스스로 찾아내요. 다른 언어로 적힌다면 여기에서 언어를 선택해 주세요. 그러면 받아쓰기는 Whisper large-v3 turbo({size})를 사용하고, 텍스트는 멈춘 뒤에만 나타나요.",
   "settings.voice.language.englishOnly":
     "Bark는 영어만 인식해요. 언어를 지정하려면 Whisper, Cohere 또는 ElevenLabs를 사용해 주세요.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -993,6 +1001,8 @@ export const messages = {
   "settings.transfer.copy.new": "새로 추가",
   "settings.transfer.copy.notCopied":
     "에이전트의 채널, 루틴 흐름, 워크플로, 공유 폴더도 복사돼요. API 키, 로그인, 커넥터, 채팅 기록은 복사되지 않아요. 다른 서버에서 다시 설정하세요.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "에이전트의 채널, 루틴 흐름, 워크플로도 복사돼요. API 키, 로그인, 커넥터, 채팅 기록은 복사되지 않아요. 다른 서버에서 다시 설정하세요.",
   "settings.transfer.copy.submit": { other: "에이전트 {count}개 복사" },
   "settings.transfer.copy.duplicatesTitle": "중복된 에이전트를 복사할까요?",
   "settings.transfer.copy.duplicatesDescription":

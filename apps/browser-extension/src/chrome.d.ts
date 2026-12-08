@@ -125,14 +125,16 @@ declare namespace chrome {
       createProperties?: { windowId: number };
     }): Promise<number>;
     function ungroup(tabIds: number[]): Promise<void>;
+    interface TabChange {
+      url?: string;
+      title?: string;
+      groupId?: number;
+      status?: string;
+    }
+    type TabUpdatedListener = (tabId: number, change: TabChange, tab: Tab) => void;
     const onUpdated: {
-      addListener(
-        listener: (
-          tabId: number,
-          change: { url?: string; title?: string; groupId?: number; status?: string },
-          tab: Tab,
-        ) => void,
-      ): void;
+      addListener(listener: TabUpdatedListener): void;
+      removeListener(listener: TabUpdatedListener): void;
     };
     const onRemoved: {
       addListener(listener: (tabId: number) => void): void;
@@ -163,8 +165,10 @@ declare namespace chrome {
     type Params = { readonly [key: string]: ParamValue };
     function sendCommand(target: Debuggee, method: string, params?: Params): Promise<unknown>;
     const onDetach: { addListener(listener: (source: { tabId?: number }, reason: string) => void): void };
+    type EventListener = (source: Partial<Debuggee>, method: string, params?: unknown) => void;
     const onEvent: {
-      addListener(listener: (source: Partial<Debuggee>, method: string, params?: unknown) => void): void;
+      addListener(listener: EventListener): void;
+      removeListener(listener: EventListener): void;
     };
   }
 
@@ -182,6 +186,14 @@ declare namespace chrome {
       addListener(listener: (item: DownloadItem, suggest: () => void) => boolean | undefined): void;
       removeListener(listener: (item: DownloadItem, suggest: () => void) => boolean | undefined): void;
     };
+  }
+  export namespace permissions {
+    interface Permissions {
+      origins?: string[];
+      permissions?: string[];
+    }
+    function contains(permissions: Permissions): Promise<boolean>;
+    function request(permissions: Permissions): Promise<boolean>;
   }
   export namespace identity {
     function launchWebAuthFlow(details: {

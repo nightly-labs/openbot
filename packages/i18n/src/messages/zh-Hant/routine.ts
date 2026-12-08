@@ -280,6 +280,10 @@ export const messages = {
   "routine.webhook.urlPending": "正在生成端點…",
   "routine.webhook.urlPendingOffline": "主機連線到中繼後顯示。",
   "routine.webhook.relayOffline": "主機離線。在它連線之前，對該端點的請求都會失敗。",
+  "routine.webhook.hostRemoved":
+    "本 OpenBot 已從你的帳戶中移除，因此該端點已失效。請重新連線以取得新端點，並將其提供給傳送方。",
+  "routine.webhook.connectAgain": "重新連線",
+  "routine.webhook.connectAgainFailed": "無法重新連線本 OpenBot。請重試。",
   "routine.webhook.events": "事件",
   "routine.webhook.filterEvents": "篩選事件",
   "routine.webhook.eventsAll": "全部事件",
@@ -349,6 +353,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "OpenBot 啟動後執行一次",
   "routine.settings.runInThread": "在單獨的討論串中執行",
   "routine.settings.runInSaveFailed": "自動化任務已儲存，但單獨討論串設定未儲存，請重試。",
+  "routine.settings.checkScript.label": "檢查指令碼",
+  "routine.settings.checkScript.help":
+    "每次計劃執行前，OpenBot 會執行智慧體 scripts 資料夾中的此指令碼。如果指令碼沒有發現新內容，本次執行將在不使用模型的情況下結束。",
+  "routine.settings.checkScript.remove": "移除指令碼",
+  "routine.settings.checkScript.removeFailed": "未能移除檢查指令碼，請重試。",
   "routine.settings.resultDestination": "回答傳送到",
   "routine.settings.resultDestination.none": "僅該對話",
   "routine.settings.resultDestination.place": "{connection} · {place}",
@@ -360,4 +369,12 @@ export const messages = {
   "routine.settings.discardDescription": "你對該自動化任務未儲存的更改將會丟失。",
   "routine.settings.discardConfirm": "放棄更改",
   "routine.settings.keepEditing": "繼續編輯",
+  "routine.webhook.domainUse": "使用自己的域名",
+  "routine.webhook.domainChange": "更改域名",
+  "routine.webhook.domainLabel": "Webhook 域名",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "此域名上的代理必須將每個請求原樣傳送到 hooks.openbot.run。此伺服器的所有 Webhook 端點都會使用它。留空則使用預設域名。",
+  "routine.webhook.domainChecking": "正在檢查域名…",
+  "routine.webhook.domainFailed": "無法儲存域名。",
 } as const satisfies PartialTranslation<typeof source>;

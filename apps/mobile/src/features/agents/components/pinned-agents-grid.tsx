@@ -24,7 +24,7 @@ import {
 import { ChatLinkPressable } from "@/features/agents/components/chat-link-pressable";
 import { PINNED_AVATAR_SIZE } from "@/features/agents/components/chat-row";
 import { useAgentChatPrefetch } from "@/features/agents/components/use-agent-chat-prefetch";
-import { agentOpenHref, useWaitingThreadTaskId } from "@/features/agents/components/use-waiting-thread";
+import { agentOpenHref, useAgentOpenThread } from "@/features/agents/components/use-waiting-thread";
 import {
   agentListWaitReason,
   useAgentListActivity,
@@ -142,20 +142,20 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent }: { agent: Mobile
   const activity = useAgentListActivity(agent.id);
   const waitReason = agentListWaitReason(activity);
   const mood = agentActivityMood(activity);
-  const waitingThreadTaskId = useWaitingThreadTaskId(agent, activity);
-  const openHref = agentOpenHref(agent, waitingThreadTaskId);
-  const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, !waitingThreadTaskId);
+  const { taskId: openThreadTaskId, unreadInThreads } = useAgentOpenThread(agent, activity, unreadCount, unreadThreads);
+  const openHref = agentOpenHref(agent, openThreadTaskId);
+  const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, !openThreadTaskId);
 
   const openLabel = agent.title.trim()
     ? t("mobile.agent.list.openPinnedWithTitle", { name: agent.name, title: agent.title.trim() })
     : t("mobile.agent.list.openPinned", { name: agent.name });
   const trigger = (
     <ChatLinkPressable
-      chatId={waitingThreadTaskId ?? agent.id}
-      accessibilityLabel={agentListStateLabel(t, openLabel, waitReason, unreadTotal)}
+      chatId={openThreadTaskId ?? agent.id}
+      accessibilityLabel={agentListStateLabel(t, openLabel, waitReason, unreadTotal, unreadInThreads)}
       accessibilityRole="button"
       className="w-full items-center gap-2 px-1"
-      onPressIn={waitingThreadTaskId ? undefined : agentChatPreview.onPressIn}
+      onPressIn={openThreadTaskId ? undefined : agentChatPreview.onPressIn}
       onOpen={prefetchChat}
       delayLongPress={longPressDelay}
       onLongPress={holdMenu.onLongPress}
@@ -215,7 +215,7 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent }: { agent: Mobile
           <AgentContextMenuLink
             agent={agent}
             href={openHref}
-            preview={waitingThreadTaskId ? null : agentChatPreview.preview}
+            preview={openThreadTaskId ? null : agentChatPreview.preview}
           >
             {trigger}
           </AgentContextMenuLink>

@@ -37,7 +37,7 @@ import {
   normalizeResource,
   secureOAuthFetch,
 } from "./mcp-oauth-provider";
-import { insufficientScopeChallenge } from "./mcp-oauth-proxy";
+import { insufficientScopeChallenge, notConnected } from "./mcp-oauth-proxy";
 import {
   clearMcpCommandCache,
   type McpShapeFailed,
@@ -50,6 +50,7 @@ import {
   usableMcpServer,
 } from "./mcp-provider-shapes";
 import { redactMcpSecrets, redactMcpValues } from "./mcp-redaction";
+import { hasSchemaLoop } from "./mcp-schema-loops";
 import { UNTRUSTED_CERTIFICATE_CODES } from "./tls-certificate-errors";
 
 const MCP_PROBE_TIMEOUT_MS = 30_000;
@@ -240,7 +241,7 @@ const probeMcpServerEffect = Effect.fnUntraced(function* (
     if (unexplained.status === 401 && !unexplained.bearer)
       seen.challenge = {
         ...unexplained,
-        bearer: (yield* advertisesOAuth(config.url, lookupMs, ORIGIN_METADATA)) === true,
+        bearer: (yield* advertisesOAuth(config.url, lookupMs, resourceMetadata(config.url))) === true,
       };
     else if (unexplained.status === 401 && !unexplained.resourceMetadata)
       seen.challenge = {
@@ -368,7 +369,7 @@ const connectAndCountEffect = Effect.fnUntraced(function* (
 });
 
 const LISTED_TOOLS_PAGE = z.object({
-  tools: z.array(z.object({ name: z.string() })),
+  tools: z.array(z.object({ name: z.string(), inputSchema: z.unknown().optional() })),
   nextCursor: z.string().optional(),
 });
 
@@ -391,7 +392,7 @@ interface ProbeClient {
   listTools(
     params: { cursor: string } | undefined,
     options: { signal: AbortSignal },
-  ): Promise<{ tools: ReadonlyArray<{ name: string }>; nextCursor?: string | undefined }>;
+  ): Promise<{ tools: ReadonlyArray<{ name: string; inputSchema?: unknown }>; nextCursor?: string | undefined }>;
   close(): Promise<void>;
 }
 
@@ -482,22 +483,33 @@ class TailedStdioTransport extends StdioClientTransport {
 interface ListedTools {
   count: number;
   names: string[];
+  recursive: string | null;
 }
+
+export const findRecursiveMcpTool = Effect.fnUntraced(function* (server: ResolvedMcpServer, timeoutMs: number) {
+  const listed = yield* Effect.result(connectAndCountEffect(server, timeoutMs, null, () => {}));
+  return Result.isSuccess(listed) ? listed.success.recursive : undefined;
+});
 
 const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient) {
   const seen = new Set<string>();
   const names: string[] = [];
+  let recursive: string | null = null;
   let count = 0;
   let cursor: string | undefined;
   for (;;) {
     const page = yield* probeIo((signal) =>
       client.listTools(cursor === undefined ? undefined : { cursor }, { signal }),
     );
-    for (const tool of page.tools) if (names.length < MCP_PROBE_TOOL_NAMES) names.push(tool.name.slice(0, 128));
+    for (const tool of page.tools) {
+      if (names.length < MCP_PROBE_TOOL_NAMES) names.push(tool.name.slice(0, 128));
+      if (recursive === null && hasSchemaLoop(tool.inputSchema)) recursive = tool.name.slice(0, 128);
+    }
     count += page.tools.length;
-    if (count >= INPUT_LIMITS.mcpToolCount) return { count: INPUT_LIMITS.mcpToolCount, names } satisfies ListedTools;
+    if (count >= INPUT_LIMITS.mcpToolCount)
+      return { count: INPUT_LIMITS.mcpToolCount, names, recursive } satisfies ListedTools;
     cursor = page.nextCursor;
-    if (cursor === undefined || seen.has(cursor)) return { count, names } satisfies ListedTools;
+    if (cursor === undefined || seen.has(cursor)) return { count, names, recursive } satisfies ListedTools;
     seen.add(cursor);
   }
 });
@@ -539,7 +551,7 @@ function createTransport(
 
 function challengeRecordingFetch(onChallenge: (challenge: McpChallenge) => void): FetchLike {
   return async (input, init) => {
-    const response = await fetch(input, init);
+    const response = await fetchAgainWhenNotConnected(input, init);
     if (response.status === 401 || response.status === 403) {
       const challenge = response.headers.get("www-authenticate") ?? "";
       const bearer = /(?:^|,)\s*bearer\b/iu.test(challenge);
@@ -558,12 +570,24 @@ function challengeRecordingFetch(onChallenge: (challenge: McpChallenge) => void)
   };
 }
 
+async function fetchAgainWhenNotConnected(input: string | URL, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init);
+  } catch (error) {
+    if (init?.signal?.aborted || !notConnected(error)) throw error;
+    return await fetch(input, init);
+  }
+}
+
 const ORIGIN_METADATA = ["/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server"];
 
-function signInMetadata(url: string): string[] {
+function resourceMetadata(url: string): string[] {
   const path = new URL(url).pathname.replace(/\/+$/u, "");
-  const resource = path ? [`/.well-known/oauth-protected-resource${path}`] : [];
-  return [...resource, ...ORIGIN_METADATA, "/.well-known/openid-configuration"];
+  return path ? [`/.well-known/oauth-protected-resource${path}`, ...ORIGIN_METADATA] : ORIGIN_METADATA;
+}
+
+function signInMetadata(url: string): string[] {
+  return [...resourceMetadata(url), "/.well-known/openid-configuration"];
 }
 
 const advertisesOAuth = Effect.fnUntraced(function* (url: string, remainingMs: number, paths: readonly string[]) {

@@ -4,9 +4,11 @@ The Remote API is the Signal service. It verifies remote tickets, issues resume 
 credentials, and relays WebRTC signalling between peers. It does not carry team chats, files, or
 commands. The exceptions are Slack, Discord, Telegram and GitHub. `POST /v1/slack/events` checks the OpenBot Slack
 app's signature, reads only the app ID (`api_app_id`), the workspace ID (`team_id`), the
-`url_verification` challenge, and the event's `type`, `channel_type`, `thread_ts`, `bot_id` and
-`subtype` (to know whether it addresses OpenBot, never the text), and passes the body to the `ingress`
-socket of the workspace's host in transit. `POST /v1/telegram/updates/<bot ID>` checks the bot's secret header, reads only the chat ID,
+`url_verification` challenge, the event's `type`, `channel_type`, `thread_ts`, `bot_id` and
+`subtype`, and the `user` elements of its rich text blocks that name an app by its bot ID (`B…`) (to
+know whether it addresses OpenBot, never the text), and passes the body to the `ingress`
+socket of the workspace's host in transit. For an `app_uninstalled` event it also reads `event_time`,
+to ask the account service to release the workspace only for links older than the removal. `POST /v1/telegram/updates/<bot ID>` checks the bot's secret header, reads only the chat ID,
 the callback query ID, a `/start <code>` link code, and the chat type, the entity types and whether the
 message replies, is in a thread, or renames or leaves the chat (to know whether it can address
 OpenBot, never the text), and passes the body to the `ingress` socket of
@@ -55,11 +57,17 @@ socket of the guild's host; `src/discord-api.ts` makes the typed Discord calls o
 `discord-session` token, an interaction token, a message's content or Discord's error text. Never
 let a host call Discord in a guild or channel that is not routed to its socket.
 
+Signal also holds the client secret of the OpenBot Google sign-in app (`src/google-oauth.ts`). A host
+sends only its two Google token requests (`POST /v1/google/oauth/token`, with its remote host ticket):
+the code exchange and the refresh. Signal adds the secret and returns Google's answer. Never log the
+request, the code, a token, the secret or Google's answer, never store them, and never accept another
+grant type, another client ID or a redirect that is not the host's loopback `/mcp-auth` address.
+
 - The message shapes come from `@openbot/contracts/signal-protocol`. `src/protocol.ts` only
   re-exports them for the server. Change them there, and keep released messages compatible.
 - `src/tokens.ts` holds the secrets. Compare secrets in constant time (`timingSafeEqual`), and keep
   the TTL limits. Never log a ticket, a token, a Slack, Discord, Telegram or GitHub route ticket, a request
-  or update body, a bot token, a file or upload token, a TURN credential, or a secret from
+  or update body, a bot token, a Google code or token, a file or upload token, a TURN credential, or a secret from
   `src/config.ts`. Log only the error
   message, as `src/app.ts` does.
 - This project uses Bun types. Keep them inside `remote/api`; root `scripts/**` and Electron main

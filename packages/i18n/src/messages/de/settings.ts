@@ -115,6 +115,13 @@ export const messages = {
   "settings.quitGuard.working": "Wenn Agenten arbeiten",
   "settings.quitGuard.always": "Immer",
   "settings.quitGuard.never": "Nie",
+  "settings.useGpu.title": "Grafikkarte verwenden",
+  "settings.useGpu.description":
+    "Schalte das aus, wenn die Dynamic Island oder das Agenten-Dock schwarze Flecken zeigt. Animationen laufen dann weniger flüssig.",
+  "settings.useGpu.restartTitle": "Neustart erforderlich",
+  "settings.useGpu.restartDescription":
+    "OpenBot nutzt diese Wahl nach einem Neustart. Es startet neu, wenn die Agenten nichts tun.",
+  "settings.useGpu.restart": "OpenBot neu starten",
   "settings.externalLinks.title": "Externe Links öffnen in",
   "settings.externalLinks.description":
     "Links in Chats, Anmeldeseiten und Abrechnungsseiten öffnen sich hier. Mit OpenBot öffnen sich nur Links aus Chats im Hauptfenster mit Agenten auf diesem Computer in OpenBot. Andere Links öffnen sich im Standardbrowser.",
@@ -569,6 +576,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "Meine letzten sechs Monate mit OpenBot",
   "settings.profile.activity.title": "Aktivität auf diesem Computer",
+  "settings.profile.activity.serverTitle": "Aktivität auf {server}",
   "settings.profile.activity.activeDays": {
     one: "{count} aktiver Tag im letzten Jahr",
     other: "{count} aktive Tage im letzten Jahr",
@@ -791,8 +799,8 @@ export const messages = {
   "settings.voice.language.description": "Die Sprache, die du sprichst. Automatisch erkennt sie aus der Aufnahme.",
   "settings.voice.language.modelLanguages":
     "Die Sprache, die du sprichst. Dieses Modell kennt nur diese Sprachen und erkennt die Sprache nicht selbst.",
-  "settings.voice.language.modelDetects":
-    "Parakeet erkennt die gesprochene Sprache selbst. Um eine Sprache festzulegen, verwende Whisper, Cohere oder ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet erkennt die gesprochene Sprache selbst. Wenn es die falsche Sprache schreibt, wähle hier deine Sprache. Das Diktat verwendet dann Whisper large-v3 turbo ({size}), und der Text erscheint erst nach dem Stoppen.",
   "settings.voice.language.englishOnly":
     "Bark erkennt nur Englisch. Um eine Sprache festzulegen, verwende Whisper, Cohere oder ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -1038,6 +1046,8 @@ export const messages = {
   "settings.transfer.copy.new": "Neu",
   "settings.transfer.copy.notCopied":
     "Ihre Kanäle, Routinenabläufe, Workflows und der gemeinsame Ordner werden ebenfalls kopiert. API-Schlüssel, Anmeldungen, Connectors und der Chatverlauf werden nicht kopiert. Richte sie auf dem anderen Server neu ein.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Ihre Kanäle, Routinenabläufe und Workflows werden ebenfalls kopiert. API-Schlüssel, Anmeldungen, Connectors und der Chatverlauf werden nicht kopiert. Richte sie auf dem anderen Server neu ein.",
   "settings.transfer.copy.submit": { one: "{count} Agenten kopieren", other: "{count} Agenten kopieren" },
   "settings.transfer.copy.duplicatesTitle": "Doppelte Agenten kopieren?",
   "settings.transfer.copy.duplicatesDescription":

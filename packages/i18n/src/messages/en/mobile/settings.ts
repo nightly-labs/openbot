@@ -163,7 +163,7 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.sessions.title": "Signed-in devices",
   "mobile.settings.sessions.loading": "Loading sessions…",
   "mobile.settings.sessions.refresh": "Refresh sessions",
-  "mobile.settings.sessions.updateFailed": "Could not update account sessions. Refresh and try again.",
+  "mobile.settings.sessions.loadFailed": "Could not load the signed-in devices.",
   "mobile.settings.sessions.empty": "No active account sessions.",
   "mobile.settings.sessions.row": "{kind} · Last active {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · Last active {date} · This device",
@@ -172,6 +172,7 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.sessions.disconnectBody":
     "This also ends the account’s active remote connections. The device can sign in again.",
   "mobile.settings.sessions.disconnect": "Disconnect",
+  "mobile.settings.sessions.disconnectFailed": "Could not disconnect the device.",
   "mobile.settings.dictation.footer":
     "The language you speak to the phone recognizer, in a voice conversation and when you dictate. Automatic uses the language of the keyboard you type with, then the first language in your phone settings that it supports.",
   "mobile.settings.dictation.automatic": "Automatic",
@@ -376,7 +377,6 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.notificationRules.channels": "Channels",
   "mobile.settings.notificationRules.offline": "Offline",
   "mobile.settings.notificationRules.loadFailed": "Could not load the notification settings of {server}.",
-  "mobile.settings.notificationRules.retry": "Retry",
   "mobile.settings.notificationRules.devicesTitle": "Between devices",
   "mobile.settings.notificationRules.awayOnly": "Send to my phone only when I am away",
   "mobile.settings.notificationRules.awayOnlyHint": "While you use a computer, your phone stays quiet.",
@@ -468,9 +468,6 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.conversations.fullQualityPhotos": "Send photos at full quality",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "When this is off, the app sends a smaller copy of each photo, up to 2048 pixels on the long side. It arrives faster on a slow connection. Turn this on to send the original photo.",
-  "mobile.settings.conversations.fullScreenCamera": "Use the full-screen camera",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "When this is on, Camera opens the system camera, with zoom and all lenses. When this is off, a small camera opens in the chat.",
   "mobile.settings.profile.nameUnsafe": "Remove line breaks and control characters from your name.",
   "mobile.settings.profile.nameLength": "Use 3–20 characters for your display name.",
   "mobile.settings.profile.saveFailed": "Could not save changes. Try again.",
@@ -535,6 +532,7 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.voice.unavailable":
     "This version of the app cannot read replies aloud. Update the app to use a voice conversation.",
   "mobile.settings.voice.removeFailed": "Could not remove it. Try again.",
+  "mobile.settings.voice.models.chooseFailed": "Could not switch to this model. Try again.",
   "mobile.settings.voice.engine.title": "Reply voice",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -686,7 +684,7 @@ export const messages = defineMessages("mobile.settings", {
     "In a voice conversation with an agent, GPT live voice listens and speaks instead of this phone. It uses the Codex (ChatGPT) sign-in of the computer that runs the server. Your voice goes between this phone and OpenAI, and OpenAI speaks the agent's replies. It needs a server that supports it; other servers use the voice of this phone.",
   "mobile.settings.voice.gptLive.automatic": "Automatic",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI speaks with this voice in your next voice conversation. With Automatic, OpenAI chooses the voice.",
+    "OpenAI speaks with this voice in your next voice conversation. With Automatic, OpenAI chooses the voice. An agent that has its own voice in Voice conversation uses that voice.",
   "mobile.settings.voice.gptLive.serversTitle": "Servers",
   "mobile.settings.voice.gptLive.serversFooter":
     "Tap a server that needs a sign-in to connect Codex with a ChatGPT account. Only an owner or admin sees the sign-in of a server.",
@@ -843,7 +841,8 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.invite.loadFailed": "Could not load your invite link.",
   "mobile.settings.invite.unavailable": "Invite links are not available on this account server.",
   "mobile.settings.voice.cues.title": "Start and end sounds",
-  "mobile.settings.voice.cues.footer": "Play a short sound when a voice conversation starts and when it ends.",
+  "mobile.settings.voice.cues.footer":
+    "Play a short sound when a voice conversation starts, when it ends, and each time it is your turn to speak.",
   "mobile.settings.voice.profile.title": "Only my voice",
   "mobile.settings.voice.profile.on": "On",
   "mobile.settings.voice.profile.off": "Off",
