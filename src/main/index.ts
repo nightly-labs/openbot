@@ -697,13 +697,13 @@ function updateWindowsTaskbarIcon(icon: NativeImage | null): void {
         userDataPath: app.getPath("userData"),
         appDataPath: app.getPath("appData"),
         desktopPath: app.getPath("desktop"),
-      }).pipe(Effect.tap((iconPath) => Effect.sync(() => showWindowsTaskbarIdentity(iconPath)))),
+      }).pipe(Effect.tap((iconPath) => Effect.sync(() => showWindowsTaskbarIdentity(iconPath, icon === null)))),
     ),
   );
 }
 
-function showWindowsTaskbarIdentity(iconPath: string | null): void {
-  if (iconPath === null) return;
+function showWindowsTaskbarIdentity(iconPath: string | null, defaultIcon: boolean): void {
+  if (iconPath === null || (defaultIcon && !windowsTaskbarIdentity)) return;
   if (!windowsTaskbarIdentity)
     app.on("browser-window-created", (_event, window) => {
       if (windowsTaskbarIdentity) setWindowTaskbarIdentity(window, windowsTaskbarIdentity);

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Schema } from "effect";
@@ -59,14 +59,22 @@ function icoFromImage(image: NativeImage): Buffer {
 }
 
 const writeIconFile = Effect.fn("WindowsTaskbarIcon.writeIconFile")(function* (folder: string, icon: NativeImage) {
-  const bytes = icoFromImage(icon);
+  const bytes = yield* taskbarIconSync(() => icoFromImage(icon));
   const path = join(folder, `${createHash("sha256").update(bytes).digest("hex").slice(0, 16)}.ico`);
+  if (yield* fileExists(path)) return path;
   const temporaryPath = `${path}.${process.pid}.tmp`;
   yield* taskbarIconIO(() => mkdir(folder, { recursive: true }));
   yield* taskbarIconIO(() => writeFile(temporaryPath, bytes));
   yield* taskbarIconIO(() => rename(temporaryPath, path));
   return path;
 });
+
+function fileExists(path: string): Effect.Effect<boolean> {
+  return taskbarIconIO(() => access(path)).pipe(
+    Effect.as(true),
+    Effect.catch(() => Effect.succeed(false)),
+  );
+}
 
 function samePath(left: string, right: string): boolean {
   return resolve(left).toLowerCase() === resolve(right).toLowerCase();
@@ -143,7 +151,6 @@ export const applyWindowsTaskbarIcon = Effect.fn("WindowsTaskbarIcon.apply")(fun
   options: WindowsTaskbarIconOptions,
 ) {
   const iconFolder = join(options.userDataPath, ICON_FOLDER);
-  if (options.icon === null && (yield* iconFileNames(iconFolder)).length === 0) return null;
   const result = yield* Effect.result(
     Effect.gen(function* () {
       const iconPath = options.icon === null ? options.executablePath : yield* writeIconFile(iconFolder, options.icon);
