@@ -3641,7 +3641,7 @@ export class ProviderRuntime implements ProviderPort {
     return (
       this.#customProviderSignInMessage(provider) ??
       (provider === "pi"
-        ? sourceText("error.provider.piSignIn")
+        ? sourceText("error.provider.piSetup")
         : provider === "muse"
           ? sourceText("error.provider.museSignIn")
           : provider === "inception"

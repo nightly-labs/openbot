@@ -649,6 +649,8 @@ export const messages = {
   "error.provider.piModelInvalid": "제공자가 포함된 Pi 모델을 선택하세요.",
   "error.provider.piToolInvalid": "도구가 올바르지 않은 결과를 반환했어요.",
   "error.provider.piSignIn": "호스트 컴퓨터의 Pi에서 /login을 사용하세요. 로그인이 끝나면 Pi를 닫으세요.",
+  "error.provider.piSetup":
+    "Pi에 아직 모델이 없어요. 제공자(서버에서는 서버 설정 > 제공자)를 열고 「사용자 지정 제공자 추가」를 클릭한 다음 「실행 환경」을 Pi로 설정하세요. 서버에서는 소유자 또는 관리자가 데스크톱 앱이나 웹 앱에서 이 작업을 해요. 호스트 컴퓨터의 Pi에서 /login을 사용할 수도 있어요.",
   "error.provider.museBusy": "Muse 세션이 바빠요.",
   "error.provider.museStopped": "Muse 클라이언트가 실행 중이 아니에요.",
   "error.provider.museUnexpectedProvider": "Muse가 예상하지 못한 모델 제공자를 반환했어요.",

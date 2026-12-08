@@ -656,6 +656,8 @@ export const messages = {
   "error.provider.piModelInvalid": "Sağlayıcısını içeren bir Pi modeli seçin.",
   "error.provider.piToolInvalid": "Araç geçersiz bir sonuç döndürdü.",
   "error.provider.piSignIn": "Ana makinede Pi içinde /login komutunu kullanın. Oturum açma tamamlanınca Pi'yi kapatın.",
+  "error.provider.piSetup":
+    "Pi'nin henüz modeli yok. Sağlayıcılar'ı açın (sunucuda Sunucu ayarları > Sağlayıcılar), “Özel sağlayıcı ekle”ye tıklayın ve “Çalıştığı yer” alanını Pi yapın. Sunucuda bunu bir sahip veya yönetici masaüstü ya da web uygulamasında yapar. Ana makinede Pi içinde /login komutunu da kullanabilirsiniz.",
   "error.provider.museBusy": "Muse oturumu meşgul.",
   "error.provider.museStopped": "Muse istemcisi çalışmıyor.",
   "error.provider.museUnexpectedProvider": "Muse beklenmeyen bir model sağlayıcısı döndürdü.",

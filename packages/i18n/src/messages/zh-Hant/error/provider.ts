@@ -573,6 +573,8 @@ export const messages = {
   "error.provider.piModelInvalid": "請選擇包含其供應商的 Pi 模型。",
   "error.provider.piToolInvalid": "工具返回了無效結果。",
   "error.provider.piSignIn": "請在主機電腦的 Pi 中使用 /login。登入完成後關閉 Pi。",
+  "error.provider.piSetup":
+    "Pi 還沒有模型。開啟「供應商」(在伺服器上為「伺服器設定 > 供應商」),點選「新增自定義供應商」,並將「執行於」設為 Pi。在伺服器上,由所有者或管理員在桌面應用或網頁應用中完成此操作。你也可以在主機電腦的 Pi 中使用 /login。",
   "error.provider.museBusy": "Muse 會話正忙。",
   "error.provider.museStopped": "Muse 用戶端未執行。",
   "error.provider.museUnexpectedProvider": "Muse 返回了異常的模型供應商。",

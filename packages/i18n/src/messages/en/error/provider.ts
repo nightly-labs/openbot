@@ -634,6 +634,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.piModelInvalid": "Select a Pi model that includes its provider.",
   "error.provider.piToolInvalid": "The tool returned an invalid result.",
   "error.provider.piSignIn": "Use /login in Pi on the host computer. Close Pi when sign-in is complete.",
+  "error.provider.piSetup":
+    "Pi has no model yet. Open Providers (Server settings > Providers on a server), click “Add custom provider” and set “Runs on” to Pi. On a server, an owner or admin does this in the desktop or web app. You can also use /login in Pi on the host computer.",
   "error.provider.museBusy": "Muse session is busy.",
   "error.provider.museStopped": "Muse client is not running.",
   "error.provider.museUnexpectedProvider": "Muse returned an unexpected model provider.",

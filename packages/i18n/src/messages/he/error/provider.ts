@@ -613,6 +613,8 @@ export const messages = {
   "error.provider.piModelInvalid": "יש לבחור מודל Pi שכולל את הספק שלו.",
   "error.provider.piToolInvalid": "הכלי החזיר תוצאה לא תקינה.",
   "error.provider.piSignIn": "יש להשתמש ב-/login ב-Pi במחשב המארח. יש לסגור את Pi כשההתחברות הושלמה.",
+  "error.provider.piSetup":
+    "ל-Pi עדיין אין מודל. יש לפתוח את ספקים (הגדרות השרת > ספקים בשרת), ללחוץ על „הוספת ספק מותאם אישית” ולהגדיר את „פועל על” ל-Pi. בשרת, בעלים או מנהל עושים זאת באפליקציית שולחן העבודה או באפליקציית הרשת. אפשר גם להשתמש ב-/login ב-Pi במחשב המארח.",
   "error.provider.museBusy": "סשן Muse עסוק.",
   "error.provider.museStopped": "לקוח Muse אינו פועל.",
   "error.provider.museUnexpectedProvider": "Muse החזיר ספק מודלים לא צפוי.",

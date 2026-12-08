@@ -648,6 +648,8 @@ export const messages = {
   "error.provider.piModelInvalid": "Выберите модель Pi с указанием её провайдера.",
   "error.provider.piToolInvalid": "Инструмент вернул некорректный результат.",
   "error.provider.piSignIn": "Выполните /login в Pi на компьютере-хосте. Закройте Pi, когда вход завершится.",
+  "error.provider.piSetup":
+    "У Pi пока нет модели. Откройте «Провайдеры» (на сервере: «Настройки сервера > Провайдеры»), нажмите «Добавить своего провайдера» и выберите Pi в поле «Работает через». На сервере это делает владелец или администратор в настольном или веб-приложении. Также можно выполнить /login в Pi на компьютере-хосте.",
   "error.provider.museBusy": "Сессия Muse занята.",
   "error.provider.museStopped": "Клиент Muse не запущен.",
   "error.provider.museUnexpectedProvider": "Muse вернул неожиданного провайдера модели.",
