@@ -8496,6 +8496,42 @@ const RAMP: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/ramp",
 };
 
+const RANKWISE: MarketplacePluginDetail = {
+  id: "plugin-rankwise",
+  slug: "rankwise",
+  name: "Rankwise",
+  tagline: "Rank on Google and get cited by ChatGPT, from your chat",
+  description:
+    "Rankwise plans keywords, writes articles and publishes them to your CMS. It reads your Search Console data and shows which ChatGPT and Perplexity answers cite you. Without an account, it checks whether AI crawlers can read any site and scores a page for AI citation readiness. With a Rankwise sign-in, it works on your own workspace: select Sign in on the app's page and sign in through the browser. It asks before it spends credits or publishes anything.",
+  category: "productivity",
+  creatorName: "Rankwise",
+  iconUrl: "https://raw.githubusercontent.com/0xrome/rankwise-plugin/main/assets/logo.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-clicks", text: "Which of my pages lost the most clicks in the last 28 days, and why?" },
+    { id: "prompt-plan", text: "Plan next month's articles from keywords I can win, and add them to my calendar." },
+    { id: "prompt-citations", text: "Which questions does ChatGPT answer without citing my site?" },
+  ],
+  apps: [
+    {
+      id: "app-rankwise-mcp",
+      name: "Rankwise",
+      description:
+        "Keywords, articles, CMS publishing, Search Console data and AI citations, over Rankwise's MCP server. Six tools work with no sign-in; the rest need a browser sign-in.",
+      iconUrl: "https://raw.githubusercontent.com/0xrome/rankwise-plugin/main/assets/logo.png",
+      server: { name: "rankwise", transport: "http", url: "https://tryrankwise.com/api/mcp" },
+    },
+  ],
+  websiteUrl: "https://tryrankwise.com",
+  privacyPolicyUrl: "https://tryrankwise.com/privacy",
+  termsUrl: "https://tryrankwise.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/rankwise",
+};
+
 const READAI: MarketplacePluginDetail = {
   id: "plugin-readai",
   slug: "readai",
@@ -11086,6 +11122,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   QUO,
   RAINDROP,
   RAMP,
+  RANKWISE,
   READAI,
   READWISE,
   REFERO,
