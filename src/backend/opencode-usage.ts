@@ -322,13 +322,9 @@ function signInExpired(expires: number, now: number): boolean {
 }
 
 function usageCredential(stored: StoredCredential, now: number): GoUsageCredential | undefined {
+  if (stored.type === "key") return keyCredential(stored.key.trim());
   const orgID = stored.metadata?.orgID;
   const workspace = typeof orgID === "string" ? orgID.trim() : "";
-  if (stored.type === "key") {
-    const token = stored.key.trim();
-    if (!token) return undefined;
-    return workspace ? { token, workspace } : { token };
-  }
   const token = stored.access.trim();
   if (!token || !workspace || signInExpired(stored.expires, now)) return undefined;
   return { token, workspace };

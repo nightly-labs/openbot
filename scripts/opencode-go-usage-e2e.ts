@@ -43,7 +43,8 @@ interface Report {
   signInWithoutWorkspace?: UsageCase;
   signInSelfHosted?: UsageCase;
   signInRefused?: UsageCase;
-  keyWorkspace?: UsageCase;
+  signInAfterSavedKey?: UsageCase;
+  keyWithoutWorkspaceHeader?: UsageCase;
 }
 
 const report: Report = { passed: false };
@@ -292,12 +293,14 @@ try {
   assert.deepEqual(signInRefused.reading.rateLimits, goReading);
 
   const signedInSaved = await readUsage("fake-saved", ["fake-saved", "fake-access"]);
+  report.signInAfterSavedKey = signedInSaved;
   assert.deepEqual(signedInSaved.sent, ["fake-saved"], "the key saved in OpenBot still comes first");
 
   writeDatabase([{ id: "console", value: { type: "key", key: "fake-console", ...workspace }, active: 1, created: 2 }]);
-  const keyWorkspace = await readUsage(null, ["fake-console"]);
-  report.keyWorkspace = keyWorkspace;
-  assert.deepEqual(keyWorkspace.workspaces, ["wrk_fake"], "a Console key with a workspace names it");
+  const keyWithoutWorkspaceHeader = await readUsage(null, ["fake-console"]);
+  report.keyWithoutWorkspaceHeader = keyWithoutWorkspaceHeader;
+  assert.deepEqual(keyWithoutWorkspaceHeader.sent, ["fake-console"]);
+  assert.deepEqual(keyWithoutWorkspaceHeader.workspaces, [null], "a Console key keeps the request it had before");
 
   writeDatabase([{ id: "console", value: { type: "key", key: "fake-console" }, active: 1, created: 2 }]);
   process.env.OPENCODE_AUTH_CONTENT = JSON.stringify({ "opencode-go": { type: "api", key: "fake-inline" } });
