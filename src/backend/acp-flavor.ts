@@ -223,6 +223,7 @@ export interface AcpFlavor {
   userQuestions?: AcpUserRequest;
   planApproval?: AcpUserRequest;
   mcpElicitationMethod?: string;
+  elicitationQuestionInTitle?: true;
 }
 
 interface AcpUserRequest {
@@ -781,6 +782,7 @@ const CUSTOM_ANTIGRAVITY_FLAVOR: AcpFlavor = {
   ...CUSTOM_ACP_FLAVOR,
   toolCallRunsHiddenMcpTools: true,
   promptUsage: antigravityUsageWithCachedInput,
+  elicitationQuestionInTitle: true,
 };
 
 const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
