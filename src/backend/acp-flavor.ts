@@ -648,7 +648,6 @@ export const KIMI_ACP_FLAVOR: AcpFlavor = {
   authRequiredSignsOut: true,
   emptyAnswerFailure: noAnswerUnlessPlanOrCompaction,
   mcpToolsFixedAtStart: true,
-  checksMcpToolNames: true,
   turnStallMs: 12 * 60_000,
   staleSession: kimiStaleSession,
   unsentBackgroundTurns: true,
@@ -656,7 +655,7 @@ export const KIMI_ACP_FLAVOR: AcpFlavor = {
   messagePerId: true,
 };
 
-export const KIMI_CLI_ACP_FLAVOR: AcpFlavor = { ...KIMI_ACP_FLAVOR, toolNameInTitle: true };
+export const KIMI_CLI_ACP_FLAVOR: AcpFlavor = { ...KIMI_ACP_FLAVOR, toolNameInTitle: true, checksMcpToolNames: true };
 
 export const DEVIN_ACP_FLAVOR: AcpFlavor = {
   sessionNotFound: (error) =>
@@ -830,7 +829,6 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   kimi: {
     ...CUSTOM_ACP_FLAVOR,
     mcpToolsFixedAtStart: true,
-    checksMcpToolNames: true,
     staleSession: kimiStaleSession,
     unsentBackgroundTurns: true,
     unsentTaskTurns: KIMI_TASK_TURNS,
