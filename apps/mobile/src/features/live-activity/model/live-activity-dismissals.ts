@@ -19,12 +19,13 @@ export interface LiveActivityDismissals {
   dismissed: LiveActivityFailure[];
   shownUnread: { unread: LiveActivityUnread[]; startedAt: number } | null;
   dismissedUnread: LiveActivityUnread[];
+  adoptUnread: boolean;
 }
 
 const FILE_NAME = "live-activity-dismissals.json";
 
 export function emptyLiveActivityDismissals(): LiveActivityDismissals {
-  return { shown: null, dismissed: [], shownUnread: null, dismissedUnread: [] };
+  return { shown: null, dismissed: [], shownUnread: null, dismissedUnread: [], adoptUnread: false };
 }
 
 export function loadLiveActivityDismissals(): LiveActivityDismissals {
@@ -46,6 +47,7 @@ export function loadLiveActivityDismissals(): LiveActivityDismissals {
           ? { unread: shownUnread.unread.filter(isUnread), startedAt: shownUnread.startedAt }
           : null,
       dismissedUnread: Array.isArray(saved.dismissedUnread) ? saved.dismissedUnread.filter(isUnread) : [],
+      adoptUnread: saved.adoptUnread === true,
     };
   } catch {
     return emptyLiveActivityDismissals();
@@ -59,7 +61,8 @@ export function saveLiveActivityDismissals(dismissals: LiveActivityDismissals): 
       !dismissals.shown &&
       dismissals.dismissed.length === 0 &&
       !dismissals.shownUnread &&
-      dismissals.dismissedUnread.length === 0;
+      dismissals.dismissedUnread.length === 0 &&
+      !dismissals.adoptUnread;
     if (empty) {
       if (file.exists) file.delete();
       return;
@@ -80,6 +83,13 @@ export function stillDismissedUnread(
     const now = current.find((other) => sameUnreadAgent(other, entry));
     return !now || now.firstMessageId === entry.firstMessageId;
   });
+}
+
+export function withCurrentUnread(
+  dismissed: readonly LiveActivityUnread[],
+  current: readonly LiveActivityUnread[],
+): LiveActivityUnread[] {
+  return [...dismissed.filter((entry) => !current.some((other) => sameUnreadAgent(other, entry))), ...current];
 }
 
 export function unreadAllDismissed(
