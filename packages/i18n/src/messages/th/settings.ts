@@ -1011,6 +1011,8 @@ export const messages = {
   "settings.transfer.copy.new": "ใหม่",
   "settings.transfer.copy.notCopied":
     "ช่อง โฟลว์งานประจำ เวิร์กโฟลว์ และโฟลเดอร์ Shared ของเอเจนต์จะถูกคัดลอกด้วย API key การลงชื่อเข้าใช้ ตัวเชื่อมต่อ และประวัติแชทจะไม่ถูกคัดลอก ตั้งค่าอีกครั้งบนเซิร์ฟเวอร์อื่น",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "ช่อง โฟลว์งานประจำ และเวิร์กโฟลว์ของเอเจนต์จะถูกคัดลอกด้วย API key การลงชื่อเข้าใช้ ตัวเชื่อมต่อ และประวัติแชทจะไม่ถูกคัดลอก ตั้งค่าอีกครั้งบนเซิร์ฟเวอร์อื่น",
   "settings.transfer.copy.submit": { other: "คัดลอกเอเจนต์ {count} ตัว" },
   "settings.transfer.copy.duplicatesTitle": "คัดลอกเอเจนต์ที่ซ้ำกันไหม",
   "settings.transfer.copy.duplicatesDescription":
