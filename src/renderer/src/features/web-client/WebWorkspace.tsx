@@ -31,11 +31,13 @@ import {
   decodeHostSignalHomeSettings,
   decodeHostTurnLimits,
   decodeHostVoiceModel,
+  decodeServerRecap,
   LEGACY_RESPONSE_STYLE,
   type McpSignInState,
   mediaApprovalDefaultModelUpdate,
   NO_AGENT_VOICE,
   type RoutineFields,
+  SERVER_RECAP_EDITION,
   type ServerConnectionState,
   type ServerSummary,
   STORAGE_CAPABILITY,
@@ -114,6 +116,7 @@ import { REMOTE_CHAT_CONTENT_CAPABILITY } from "@openbot/contracts/team-protocol
 import { ROUTINE_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/routine-recovery-v1";
 import { ROUTINE_RUN_PLACE_CAPABILITY } from "@openbot/contracts/team-protocol/routine-run-place-v1";
 import { ROUTINES_ONCE_CAPABILITY } from "@openbot/contracts/team-protocol/routines-once-v1";
+import { SERVER_RECAP_CAPABILITY, SERVER_RECAP_ROUTES } from "@openbot/contracts/team-protocol/server-recap-v1";
 import { SIDE_QUESTION_CAPABILITY } from "@openbot/contracts/team-protocol/side-question-v1";
 import { SIDEBAR_FOLDER_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { SIGN_IN_RELAY_CAPABILITY } from "@openbot/contracts/team-protocol/sign-in-relay-v1";
@@ -227,6 +230,7 @@ import type { SettingsPagePlacement } from "@openbot/ui/features/settings/Settin
 import { createSettingsHostedServersStore } from "@openbot/ui/features/settings/stores/hosted-servers-store";
 import { Sidebar } from "@openbot/ui/features/sidebar/Sidebar";
 import { SidebarCommunityCard } from "@openbot/ui/features/sidebar/SidebarCommunityCard";
+import { SidebarPromoDeck } from "@openbot/ui/features/sidebar/SidebarPromoDeck";
 import { sidebarAgentOrder } from "@openbot/ui/features/sidebar/sidebar-agent-order";
 import {
   computeSidebarAgentStates,
@@ -234,6 +238,7 @@ import {
   sidebarChannelWaits,
 } from "@openbot/ui/features/sidebar/sidebar-agent-states";
 import { PageRail, type PageRailPage } from "@openbot/ui/features/window/PageRail";
+import { WrappedPromoCard } from "@openbot/ui/features/wrapped/WrappedEntry";
 import { useText } from "@openbot/ui/text";
 import { Effect } from "effect";
 import {
@@ -272,6 +277,7 @@ import {
   ServerSettingsModal,
   TasksView,
   WorkflowsCanvas,
+  WrappedDialog,
 } from "../../lazy-views";
 import { PlatformProvider } from "../../platform";
 import { deviceSendShortcut } from "../../send-shortcut-preference";
@@ -418,6 +424,7 @@ import type { SettingsKind, WindowPage } from "../window/window-page-context";
 import { useWorkspaceShortcuts } from "../window/workspace-shortcuts";
 import { workflowAgentProgress } from "../workflows/workflow-agent-progress";
 import { createWorkflowMediaCredits } from "../workflows/workflow-media-credits";
+import { createWrappedController } from "../wrapped/wrapped-controller";
 import { WebAgentSettings } from "./WebAgentSettings";
 import { WebConnectComputer } from "./WebConnectComputer";
 import { WebMobileNavigation, type WebMobilePane } from "./WebMobileNavigation";
@@ -1717,6 +1724,19 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   function creditsMenu(): CreditsMenu {
     return { state: creditsSummary.state(), onOpen: openCredits, onRefresh: creditsSummary.refresh };
   }
+  const wrapped = createWrappedController({
+    serverId: () => server()?.id,
+    supported: () =>
+      workspace.state.status === "online" && workspace.state.capabilities.includes(SERVER_RECAP_CAPABILITY),
+    load: (serverId) =>
+      hostRequest(serverId)("POST", SERVER_RECAP_ROUTES.recap, decodeServerRecap, {
+        year: SERVER_RECAP_EDITION.year,
+      }),
+  });
+  const [wrappedMounted, setWrappedMounted] = createSignal(false);
+  createEffect(wrapped.open, (open) => {
+    if (open) setWrappedMounted(true);
+  });
   const billingHostedServers = createSettingsHostedServersStore(
     {
       get open() {
@@ -3423,6 +3443,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     onAdd={() => hostedServers.openAddServer("server_rail")}
                     addCreatesServer={hostedServers.available()}
                     credits={creditsMenu()}
+                    wrapped={wrapped.entry()}
                     {...serverActionCallbacks}
                   />
                   <Show when={movingCredits() ? creditWallet()?.movable : null}>
@@ -3820,6 +3841,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         onAdd: () => hostedServers.openAddServer("server_rail"),
                         addCreatesServer: hostedServers.available(),
                         credits: creditsMenu(),
+                        wrapped: wrapped.entry(),
                         ...serverActionCallbacks,
                       }}
                       agents={workspace.profiles()}
@@ -3922,7 +3944,26 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                             members={workspace.state.presence?.members ?? []}
                             onOpenStorage={(serverId) => void openServerSettings(serverId, null, "storage")}
                           />
-                          <Show when={!alertCards.shown() && !communityCard.dismissed()}>
+                          <Show when={!alertCards.shown() && wrapped.promoShown() ? wrapped.entry() : undefined}>
+                            {(entry) => (
+                              <SidebarPromoDeck
+                                cards={[
+                                  {
+                                    id: "wrapped",
+                                    label: t("wrapped.title"),
+                                    content: () => (
+                                      <WrappedPromoCard
+                                        year={entry().year}
+                                        onOpen={() => entry().onOpen()}
+                                        onDismiss={wrapped.dismissPromo}
+                                      />
+                                    ),
+                                  },
+                                ]}
+                              />
+                            )}
+                          </Show>
+                          <Show when={!alertCards.shown() && !wrapped.promoShown() && !communityCard.dismissed()}>
                             <SidebarCommunityCard
                               onJoinDiscord={() => void openWebDestination("discord")}
                               onFollowX={() => void openWebDestination("x")}
@@ -3950,6 +3991,27 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               after={
                 <>
                   <ServerUpdateDialogHost hosts={workspace.hostViews()} />
+                  <Show when={wrappedMounted() ? server() : undefined}>
+                    {(shown) => (
+                      <Loading>
+                        <WrappedDialog
+                          open={wrapped.open()}
+                          recap={wrapped.recap()}
+                          failed={wrapped.failed()}
+                          server={shown()}
+                          user={account()}
+                          agents={workspace.profiles()}
+                          onClose={wrapped.close}
+                          onRetry={wrapped.retry}
+                          onStartChat={() => {
+                            wrapped.close();
+                            const first = workspace.state.agents[0];
+                            if (first) void select(first.id);
+                          }}
+                        />
+                      </Loading>
+                    )}
+                  </Show>
                   <ServerPlanReminder
                     servers={servers()}
                     planDeletesAt={hostedServers.planDeletesAt}
