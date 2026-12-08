@@ -184,7 +184,7 @@ write the read counters less often and find the cause of the slow reads.
 
 `TRUTH_LOCAL_CACHE` `on` puts a cache of the Workers Cache API (`truth-answers`) in front of two
 object reads in `read` mode: the session read of `SESSION_TRUTH_MODE` and the host credential read
-of `HOST_TRUTH_MODE`. Production and the test environment use `off`. `TRUTH_LOCAL_CACHE_TTL_S` sets
+of `HOST_TRUTH_MODE`. Production uses `on` (from 2026-12-08). The test environment uses `off`. `TRUTH_LOCAL_CACHE_TTL_S` sets
 the life of an entry (default 30 s, at most 60 s). The 2026-11-28 decision permits a revoke delay of
 at most 60 s.
 
@@ -212,7 +212,7 @@ Counters (same path as the other read counters): `cache.hit` (the entry answered
 call) and `cache.miss` (no usable entry, the read asked the object). `off` writes neither.
 
 The session read seldom gets a hit today, because the 10 min session cache in each isolate answers
-first. The host read had no shared cache before. The effect on `read.slow` is not measured yet.
+first. The host read had no shared cache before. Before the switch (2026-12-08), 58% of the session reads were `read.slow`: about 30% of the requests come from Brazil, and their objects run in US East locations, about 110 ms away.
 
 ## Backfill
 
