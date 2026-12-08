@@ -126,8 +126,16 @@ export const DELETE_ACCOUNT_ACTIVE_DAYS_SQL = "DELETE FROM account_active_days W
 
 export const CLOSE_ACCOUNT_USER_SQL = `UPDATE users
   SET email = ?3, identity_key = ?4, name = NULL, avatar_url = NULL, chat_color = NULL, analytics_enabled = 0,
-      deletion_scheduled_at = NULL, deletion_lease_until = NULL, deleted_at = ?2, updated_at = ?2
-  WHERE id = ?1 AND deleted_at IS NULL`;
+      deletion_scheduled_at = NULL, deletion_lease_until = NULL, deletion_attempts = 0, deleted_at = ?2, updated_at = ?2
+  WHERE id = ?1 AND deleted_at IS NULL AND deletion_scheduled_at IS NOT NULL`;
+
+export const STOP_CLOSED_ACCOUNT_EVENTS_SQL = `UPDATE billing_analytics_events
+  SET status = 'rejected', next_attempt_at = 0, claimed_at = NULL, claim_token = NULL,
+      last_error = 'profile_deleted', updated_at = ?2
+  WHERE profile_id = ?1 AND status IN ('pending', 'sending', 'uncertain', 'rejected')`;
+
+export const CLEAR_CLOSED_ACCOUNT_EVENTS_SQL =
+  "UPDATE billing_analytics_events SET profile_id = NULL WHERE profile_id = ?";
 
 export function deletedAccountEmail(userId: string): string {
   return `deleted-${userId}@deleted.openbot.invalid`;
@@ -1382,6 +1390,8 @@ export class D1AuthRepository implements AuthRepository {
             .bind(now, userId),
           database.prepare("DELETE FROM company_sign_in_identities WHERE user_id = ?").bind(userId),
           database.prepare(DELETE_ACCOUNT_ACTIVE_DAYS_SQL).bind(userId),
+          database.prepare(STOP_CLOSED_ACCOUNT_EVENTS_SQL).bind(userId, now),
+          database.prepare(CLEAR_CLOSED_ACCOUNT_EVENTS_SQL).bind(userId),
           database.prepare(CLOSE_ACCOUNT_USER_SQL).bind(userId, now, deletedAccountEmail(userId), `deleted:${userId}`),
         ]),
       );

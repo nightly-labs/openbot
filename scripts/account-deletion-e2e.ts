@@ -23,6 +23,8 @@ const DELAY_MS = ACCOUNT_DELETION_DELAY_DAYS * 24 * 60 * 60_000;
 const CLOCK_SLACK_MS = 60_000;
 const OWNER_EMAIL = "leaving@example.com";
 const PAYER_EMAIL = "payer@example.com";
+const RETRY_EMAIL = "retry@example.com";
+const RETRY_HOST = "retry-rack";
 const FRIEND_ID = "friend";
 const RESEND_COOLDOWN_MS = 2 * 60_000;
 
@@ -66,6 +68,24 @@ function startAccountServer(databasePath: string): Promise<{ child: ChildProcess
       resolvePort({ child, port });
     });
   });
+}
+
+function addCustomOffer(database: DatabaseSync, hostId: string, status: string) {
+  const now = Date.now();
+  database
+    .prepare(
+      `INSERT INTO custom_server_offers(host_id, plan_name, amount, currency, billing_interval, vcpu, memory_gb,
+         storage_gb, personalized_support, subscription_status, created_at, updated_at)
+       VALUES (?, 'Rack', 5000, 'usd', 'month', 4, 8, 100, 0, ?, ?, ?)`,
+    )
+    .run(hostId, status, now, now);
+}
+
+function deletionRow(database: DatabaseSync, userId: string) {
+  const row = database
+    .prepare("SELECT deletion_scheduled_at, deletion_attempts, deleted_at FROM users WHERE id = ?")
+    .get(userId);
+  return isDynamicRecord(row) ? row : {};
 }
 
 function addHost(database: DatabaseSync, hostId: string, ownerId: string, memberIds: readonly string[]) {
@@ -237,11 +257,53 @@ try {
       )
       .run(payer.userId, Date.now());
 
-    const due = await tick(dueAt + CLOCK_SLACK_MS);
+    const retry = await signIn(RETRY_EMAIL);
+    addHost(database, RETRY_HOST, retry.userId, []);
+    addCustomOffer(database, RETRY_HOST, "active");
+    const customPaying = await deletionOverHttp(retry.token, "POST");
     check(
-      "the job deletes one due account and stops one that started to pay",
-      due?.deleted === 1 && due.stopped === 1 && due.failed === 0,
+      "an account that pays for a custom server cannot schedule a deletion",
+      customPaying?.scheduledAt === null && customPaying.blockers.paidPlans === 1,
+      customPaying,
+    );
+    database
+      .prepare(
+        "UPDATE custom_server_offers SET subscription_status = 'canceled', checkout_session_id = 'cs_open', updated_at = ? WHERE host_id = ?",
+      )
+      .run(Date.now(), RETRY_HOST);
+    const retryScheduled = await deletionOverHttp(retry.token, "POST");
+    const retryDueAt = retryScheduled?.scheduledAt ?? null;
+    if (retryDueAt === null) throw new Error("The retry account did not schedule a deletion.");
+    database.prepare("UPDATE users SET deletion_lease_until = ? WHERE id = ?").run(Date.now() + 60_000, retry.userId);
+    const cancelWhileRunning = await deletionOverHttp(retry.token, "DELETE");
+    check(
+      "a cancel waits while the job deletes the account",
+      cancelWhileRunning?.scheduledAt === retryDueAt,
+      cancelWhileRunning,
+    );
+    database.prepare("UPDATE users SET deletion_lease_until = NULL WHERE id = ?").run(retry.userId);
+
+    const dueNow = dueAt + CLOCK_SLACK_MS;
+    const due = await tick(dueNow);
+    check(
+      "the job deletes one due account, stops one that started to pay, and fails one with an open server checkout",
+      due?.deleted === 1 && due.stopped === 1 && due.failed === 1,
       { tick: due, payerScheduled },
+    );
+    const failedRow = deletionRow(database, retry.userId);
+    const retryAt = failedRow.deletion_scheduled_at;
+    check(
+      "the job tries a failed deletion again later and counts the attempt",
+      isNumber(retryAt) && retryAt > dueNow && failedRow.deletion_attempts === 1 && failedRow.deleted_at === null,
+      failedRow,
+    );
+    database.prepare("UPDATE custom_server_offers SET checkout_session_id = NULL WHERE host_id = ?").run(RETRY_HOST);
+    const retried = isNumber(retryAt) ? await tick(retryAt + CLOCK_SLACK_MS) : null;
+    const retriedRow = deletionRow(database, retry.userId);
+    check(
+      "the next try deletes the account",
+      retried?.deleted === 1 && retried.failed === 0 && isNumber(retriedRow.deleted_at),
+      { tick: retried, user: retriedRow },
     );
 
     const closed = database

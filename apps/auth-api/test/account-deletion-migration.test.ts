@@ -2,10 +2,16 @@ import type { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   ACCOUNT_DELETION_DUE_SQL,
+  ACCOUNT_DELETION_MAX_ATTEMPTS,
   ACCOUNT_DELETION_PAID_PLANS_SQL,
   ACCOUNT_DELETION_SHARED_SERVERS_SQL,
 } from "../src/server/account-deletion";
-import { CLOSE_ACCOUNT_USER_SQL, deletedAccountEmail } from "../src/server/d1-auth-repository";
+import {
+  CLEAR_CLOSED_ACCOUNT_EVENTS_SQL,
+  CLOSE_ACCOUNT_USER_SQL,
+  deletedAccountEmail,
+  STOP_CLOSED_ACCOUNT_EVENTS_SQL,
+} from "../src/server/d1-auth-repository";
 import { migratedDatabase, migration } from "./sqlite-d1";
 
 const databases: DatabaseSync[] = [];
@@ -36,10 +42,16 @@ function seed(database: DatabaseSync) {
     INSERT INTO users(id, identity_key, email, name, avatar_url, created_at, updated_at, analytics_enabled, chat_color)
       VALUES ('owner', 'email:owner', 'owner@example.com', 'Ada', 'https://example.com/a.png', 1, 2, 1, '#3366ff'),
              ('member', 'email:member', 'member@example.com', NULL, NULL, 3, 4, NULL, NULL),
-             ('payer', 'email:payer', 'payer@example.com', 'Bo', NULL, 5, 6, 0, NULL);
+             ('payer', 'email:payer', 'payer@example.com', 'Bo', NULL, 5, 6, 0, NULL),
+             ('custom', 'email:custom', 'custom@example.com', NULL, NULL, 7, 8, NULL, NULL);
     INSERT INTO remote_hosts(host_id, owner_user_id, name, auth_epoch, created_at, updated_at)
       VALUES ('office', 'owner', 'Office', 1, 10, 10),
-             ('laptop', 'owner', 'Laptop', 1, 10, 10);
+             ('laptop', 'owner', 'Laptop', 1, 10, 10),
+             ('rack', 'custom', 'Rack', 1, 10, 10),
+             ('old-rack', 'owner', 'Old rack', 1, 10, 10);
+    INSERT INTO custom_server_offers(host_id, plan_name, amount, currency, billing_interval, vcpu, memory_gb, storage_gb, personalized_support, subscription_status, created_at, updated_at)
+      VALUES ('rack', 'Rack', 5000, 'usd', 'month', 4, 8, 100, 0, 'active', 10, 10),
+             ('old-rack', 'Old rack', 5000, 'usd', 'month', 4, 8, 100, 0, 'canceled', 10, 10);
     INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at)
       VALUES ('office-owner', 'office', 'owner', 'owner', 'active', 10, 10),
              ('office-member', 'office', 'member', 'member', 'active', 10, 10),
@@ -47,6 +59,10 @@ function seed(database: DatabaseSync) {
     INSERT INTO billing_subscriptions(stripe_subscription_id, user_id, stripe_customer_id, plan, interval, currency, status, updated_at)
       VALUES ('sub-open', 'payer', 'cus-payer', 'pro', 'month', 'usd', 'active', 20),
              ('sub-ended', 'owner', 'cus-owner', 'pro', 'month', 'usd', 'canceled', 20);
+    INSERT INTO billing_analytics_events(source_key, profile_id, event_name, properties_json, event_timestamp, status, next_attempt_at, created_at, updated_at)
+      VALUES ('member-pending', 'member', 'billing_history', '{}', 30, 'pending', 0, 30, 30),
+             ('member-sent', 'member', 'billing_history', '{}', 31, 'sent', 0, 31, 31),
+             ('owner-pending', 'owner', 'billing_history', '{}', 32, 'pending', 0, 32, 32);
   `);
 }
 
@@ -69,13 +85,19 @@ describe("account deletion migration", () => {
     expect(users(database)).toEqual(kept);
     expect(
       database
-        .prepare("SELECT id, deletion_scheduled_at, deletion_lease_until, deleted_at FROM users ORDER BY id")
+        .prepare(
+          "SELECT id, deletion_scheduled_at, deletion_lease_until, deletion_attempts, deleted_at FROM users ORDER BY id",
+        )
         .all(),
-    ).toEqual([
-      { id: "member", deletion_scheduled_at: null, deletion_lease_until: null, deleted_at: null },
-      { id: "owner", deletion_scheduled_at: null, deletion_lease_until: null, deleted_at: null },
-      { id: "payer", deletion_scheduled_at: null, deletion_lease_until: null, deleted_at: null },
-    ]);
+    ).toEqual(
+      ["custom", "member", "owner", "payer"].map((id) => ({
+        id,
+        deletion_scheduled_at: null,
+        deletion_lease_until: null,
+        deletion_attempts: 0,
+        deleted_at: null,
+      })),
+    );
   });
 
   it("lets the deletion queries use an index and count the blockers", () => {
@@ -93,20 +115,25 @@ describe("account deletion migration", () => {
     expect(shared).toContain("remote_hosts_owner_user_id");
     for (const scan of [due, paid, shared])
       expect(scan).not.toMatch(
-        /SCAN (users|billing_subscriptions|licenses|hosted_servers|remote_hosts|remote_memberships)\b(?! USING)/,
+        /SCAN (users|billing_subscriptions|licenses|hosted_servers|remote_hosts|remote_memberships|custom_server_offers)\b(?! USING)/,
       );
 
     const count = (sql: string, userId: string) => ({ count: Number(database.prepare(sql).get(userId)?.count) });
     expect(count(ACCOUNT_DELETION_PAID_PLANS_SQL, "payer").count).toBe(1);
     expect(count(ACCOUNT_DELETION_PAID_PLANS_SQL, "owner").count).toBe(0);
+    expect(count(ACCOUNT_DELETION_PAID_PLANS_SQL, "custom").count).toBe(1);
     expect(count(ACCOUNT_DELETION_SHARED_SERVERS_SQL, "owner").count).toBe(1);
     expect(count(ACCOUNT_DELETION_SHARED_SERVERS_SQL, "member").count).toBe(0);
 
     database.exec("UPDATE users SET deletion_scheduled_at = 100 WHERE id IN ('member', 'owner')");
     database.exec("UPDATE users SET deletion_scheduled_at = 90, deletion_lease_until = 500 WHERE id = 'owner'");
-    expect(database.prepare(ACCOUNT_DELETION_DUE_SQL).all(200, 20)).toEqual([{ id: "member" }]);
-    expect(database.prepare(ACCOUNT_DELETION_DUE_SQL).all(600, 20)).toEqual([{ id: "owner" }, { id: "member" }]);
-    expect(database.prepare(ACCOUNT_DELETION_DUE_SQL).all(50, 20)).toEqual([]);
+    const dueAt = (now: number) =>
+      database.prepare(ACCOUNT_DELETION_DUE_SQL).all(now, 20, ACCOUNT_DELETION_MAX_ATTEMPTS);
+    expect(dueAt(200)).toEqual([{ id: "member" }]);
+    expect(dueAt(600)).toEqual([{ id: "owner" }, { id: "member" }]);
+    expect(dueAt(50)).toEqual([]);
+    database.prepare("UPDATE users SET deletion_attempts = ? WHERE id = 'owner'").run(ACCOUNT_DELETION_MAX_ATTEMPTS);
+    expect(dueAt(600)).toEqual([{ id: "member" }]);
   });
 
   it("closes an account once and frees its email and identity", () => {
@@ -116,6 +143,9 @@ describe("account deletion migration", () => {
     database.exec("UPDATE users SET deletion_scheduled_at = 100, deletion_lease_until = 200 WHERE id = 'member'");
 
     const close = database.prepare(CLOSE_ACCOUNT_USER_SQL);
+    expect(close.run("owner", 150, deletedAccountEmail("owner"), "deleted:owner").changes).toBe(0);
+    database.prepare(STOP_CLOSED_ACCOUNT_EVENTS_SQL).run("member", 150);
+    database.prepare(CLEAR_CLOSED_ACCOUNT_EVENTS_SQL).run("member");
     expect(close.run("member", 150, deletedAccountEmail("member"), "deleted:member").changes).toBe(1);
     expect(close.run("member", 160, deletedAccountEmail("member"), "deleted:member").changes).toBe(0);
 
@@ -144,5 +174,22 @@ describe("account deletion migration", () => {
       ),
     ).not.toThrow();
     expect(database.prepare("SELECT COUNT(*) AS count FROM billing_subscriptions").get()).toEqual({ count: 2 });
+    expect(
+      database
+        .prepare(
+          "SELECT source_key, profile_id, status, next_attempt_at, last_error FROM billing_analytics_events ORDER BY source_key",
+        )
+        .all(),
+    ).toEqual([
+      {
+        source_key: "member-pending",
+        profile_id: null,
+        status: "rejected",
+        next_attempt_at: 0,
+        last_error: "profile_deleted",
+      },
+      { source_key: "member-sent", profile_id: null, status: "sent", next_attempt_at: 0, last_error: null },
+      { source_key: "owner-pending", profile_id: "owner", status: "pending", next_attempt_at: 0, last_error: null },
+    ]);
   });
 });

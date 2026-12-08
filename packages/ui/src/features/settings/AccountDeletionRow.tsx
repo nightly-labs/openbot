@@ -42,11 +42,7 @@ const KEPT_LINES = [
   "settings.profile.deletion.dialog.keptInvoices",
 ] as const satisfies readonly AppTextKey[];
 
-export function AccountDeletionRow(props: {
-  calls: AccountDeletionCalls;
-  onOpenBilling?: (() => void) | undefined;
-  reloadKey?: unknown;
-}) {
+export function AccountDeletionRow(props: { calls: AccountDeletionCalls; onOpenBilling?: (() => void) | undefined }) {
   const { t, format, errorMessage } = useText();
   const [status, setStatus] = createSignal<AccountDeletionStatus | null>(null);
   const [loadError, setLoadError] = createSignal<string | null>(null);
@@ -57,8 +53,8 @@ export function AccountDeletionRow(props: {
   let revision = 0;
 
   createEffect(
-    () => [props.reloadKey, props.calls] as const,
-    ([, calls]) => {
+    () => props.calls,
+    (calls) => {
       const current = ++revision;
       setLoadError(null);
       calls
