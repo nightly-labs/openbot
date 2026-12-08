@@ -117,7 +117,7 @@ export interface EmailModel {
   reorderTags(tagIds: string[]): void;
   reorderFolders(accountId: string, paths: string[]): void;
   setPlace(place: EmailPlace): void;
-  setAccountScope(accountId: string | null): void;
+  setAccountScope(accountId: string): void;
   setQuery(query: string): void;
   loadMore(): void;
   select(key: string | null): void;
@@ -271,6 +271,14 @@ export function senderName(person: { name: string; address: string }): string {
 
 export function emailAccountName(account: { name: string; address: string }): string {
   return account.name.trim() || account.address;
+}
+
+export function shownMailboxId(overview: EmailOverview | null | undefined, chosen: string | null): string | null {
+  const accounts = overview?.accounts ?? [];
+  if (chosen !== null && accounts.some((entry) => entry.id === chosen)) return chosen;
+  const preferred = overview?.defaultAccountId;
+  if (preferred && accounts.some((entry) => entry.id === preferred)) return preferred;
+  return accounts[0]?.id ?? null;
 }
 
 const GREETING = /^(hi|hello|hey|dear)\b[^.!?]*,$/iu;

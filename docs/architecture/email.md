@@ -35,13 +35,15 @@ again.
 
 A server has up to `EMAIL_LIMITS.accounts` (10) mailboxes. Each mailbox is one account in
 `email-accounts.json`. An add beyond the limit fails with `limit`; a duplicate address fails with
-`duplicate`. The sidebar selects All accounts or one account, and the selection only narrows the
-client view: every account keeps syncing in the background.
+`duplicate`. The Email page shows one mailbox at a time, and the account menu at the bottom of the
+sidebar selects it. The selection only changes the client view: every account keeps syncing in the
+background.
 
 The server has one default mailbox, stored as `defaultAccountId` in `email-preferences.json`. An
 admin chooses it in the account menu of the Email page or in Experimental > Email. When the
-preference is empty or points to a removed account, the first account is the default. Compose in
-All accounts sends from it. A client reads it from `EmailOverview.defaultAccountId`.
+preference is empty or points to a removed account, the first account is the default. The Email
+page opens on it, and shows it again when the selected account is removed. A client reads it from
+`EmailOverview.defaultAccountId`.
 
 The host advertises `email-multi-account-v1`, and a client gates Add account and the default mailbox
 controls on it. A client that does not declare `email-multi-account-v1` in its request capabilities

@@ -11,7 +11,6 @@ export const messages = defineMessages("email", {
   "email.side.moveUp": "Move up",
   "email.side.moveDown": "Move down",
   "email.side.moved": "Moved to position {position} of {total}.",
-  "email.accounts.all": "All accounts",
   "email.accounts.label": "Mailbox account, {account}",
   "email.accounts.add": "Add account",
   "email.accounts.defaultTag": "Default",

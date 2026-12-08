@@ -36,6 +36,7 @@ import {
   sameName,
   samePlace,
   senderName,
+  shownMailboxId,
   sortedTags,
 } from "./email-model";
 
@@ -151,22 +152,12 @@ export function createEmailView(
   const tagById = (tagId: string): EmailTag | undefined => overview()?.tags.find((tag) => tag.id === tagId);
   const tagsOf = (item: { tagIds: readonly string[] }) => tags().filter((tag) => item.tagIds.includes(tag.id));
   const account = (accountId: string) => accountById(overview(), accountId);
-  const scope = () => {
-    const accountId = state.scope;
-    return accountId !== null && accounts().some((entry) => entry.id === accountId) ? accountId : null;
-  };
+  const scope = () => shownMailboxId(overview(), state.scope);
   const scopeAccount = () => {
     const accountId = scope();
     return accountId === null ? undefined : accountById(overview(), accountId);
   };
-  const scopeAccounts = createMemo(() => {
-    const current = scope();
-    return current === null ? accounts() : accounts().filter((entry) => entry.id === current);
-  });
-  const inScope = (accountId: string) => {
-    const current = scope();
-    return current === null || current === accountId;
-  };
+  const inScope = (accountId: string) => scope() === accountId;
   const folder = (accountId: string, path: string): EmailFolder | undefined =>
     overview()?.folders.find((entry) => entry.accountId === accountId && entry.path === path);
   const folderIndexes = createMemo(() => {
@@ -298,7 +289,7 @@ export function createEmailView(
     });
     model.setPlace(place);
   };
-  const setScope = (accountId: string | null) => {
+  const setScope = (accountId: string) => {
     setState((draft) => {
       draft.scope = accountId;
       draft.sender = null;
@@ -607,7 +598,6 @@ export function createEmailView(
     account,
     scope,
     scopeAccount,
-    scopeAccounts,
     folder,
     tree,
     childrenOf,

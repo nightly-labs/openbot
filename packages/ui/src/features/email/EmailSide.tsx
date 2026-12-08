@@ -661,15 +661,15 @@ export function EmailSide(props: {
             )}
           </For>
         </ul>
-        <For each={view.scopeAccounts()} keyed={(account) => account.id}>
+        <Show when={view.scopeAccount()} keyed>
           {(account) => (
             <FolderSection
               view={view}
-              account={account()}
-              title={view.accounts().length > 1 ? emailAccountName(account()) : t("email.folders.title")}
+              account={account}
+              title={view.accounts().length > 1 ? emailAccountName(account) : t("email.folders.title")}
             />
           )}
-        </For>
+        </Show>
         <TagSection view={view} />
         <span class="sr-only" aria-live="polite">
           <Show when={view.state.orderNote} keyed>

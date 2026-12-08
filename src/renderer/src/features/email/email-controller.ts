@@ -42,6 +42,7 @@ import {
   roleFolder,
   ruleOf,
   senderName,
+  shownMailboxId,
 } from "@openbot/ui/features/email/email-model";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createStore, flush, onCleanup, reconcile, snapshot } from "solid-js";
@@ -443,8 +444,7 @@ export function createEmailController(
   }
 
   function activeScope(): string | null {
-    const accountId = data.accountScope;
-    return accountId !== null && data.overview?.accounts.some((entry) => entry.id === accountId) ? accountId : null;
+    return shownMailboxId(data.overview, data.accountScope);
   }
 
   function placeKey(): string | null {
@@ -641,8 +641,11 @@ export function createEmailController(
       setData((draft) => {
         draft.overview = overview;
         draft.failed = false;
-        if (draft.accountScope !== null && !overview.accounts.some((entry) => entry.id === draft.accountScope))
-          draft.accountScope = null;
+        const shown = shownMailboxId(overview, draft.accountScope);
+        if (shown !== draft.accountScope) {
+          draft.accountScope = shown;
+          placeChanged = true;
+        }
         if (!placeInScope(overview, draft.place, draft.accountScope)) {
           draft.place = INBOX;
           placeChanged = true;
@@ -1359,9 +1362,8 @@ export function createEmailController(
     reload();
   }
 
-  function setAccountScope(accountId: string | null): void {
-    const overview = data.overview;
-    const next = accountId !== null && overview?.accounts.some((entry) => entry.id === accountId) ? accountId : null;
+  function setAccountScope(accountId: string): void {
+    const next = shownMailboxId(data.overview, accountId);
     setData((draft) => {
       draft.accountScope = next;
       if (draft.place.kind === "folder" && (next === null || draft.place.accountId !== next)) {

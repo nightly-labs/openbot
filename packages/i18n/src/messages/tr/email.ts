@@ -12,7 +12,6 @@ export const messages = {
   "email.side.moveUp": "Yukarı taşı",
   "email.side.moveDown": "Aşağı taşı",
   "email.side.moved": "{total} öğe içinde {position}. sıraya taşındı.",
-  "email.accounts.all": "Tüm hesaplar",
   "email.accounts.label": "Posta kutusu hesabı, {account}",
   "email.accounts.add": "Hesap ekle",
   "email.accounts.defaultTag": "Varsayılan",

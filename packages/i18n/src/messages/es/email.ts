@@ -12,7 +12,6 @@ export const messages = {
   "email.side.moveUp": "Mover arriba",
   "email.side.moveDown": "Mover abajo",
   "email.side.moved": "Movido a la posición {position} de {total}.",
-  "email.accounts.all": "Todas las cuentas",
   "email.accounts.label": "Cuenta del buzón, {account}",
   "email.accounts.add": "Añadir cuenta",
   "email.accounts.defaultTag": "Predeterminada",

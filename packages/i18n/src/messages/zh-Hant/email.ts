@@ -13,7 +13,6 @@ export const messages = {
   "email.side.moveUp": "上移",
   "email.side.moveDown": "下移",
   "email.side.moved": "已移動到第 {position} 位，共 {total} 個。",
-  "email.accounts.all": "所有帳號",
   "email.accounts.label": "電子郵件帳號，{account}",
   "email.accounts.add": "新增帳號",
   "email.accounts.defaultTag": "預設",

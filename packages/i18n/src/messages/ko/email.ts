@@ -12,7 +12,6 @@ export const messages = {
   "email.side.moveUp": "위로 이동",
   "email.side.moveDown": "아래로 이동",
   "email.side.moved": "{total}개 중 {position}번째로 이동했습니다.",
-  "email.accounts.all": "모든 계정",
   "email.accounts.label": "사서함 계정, {account}",
   "email.accounts.add": "계정 추가",
   "email.accounts.defaultTag": "기본",

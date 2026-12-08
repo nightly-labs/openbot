@@ -358,8 +358,7 @@ export const messages = {
   "server.settings.experimentalEmailDescription":
     "向所有成員顯示郵件頁面，並檢查電子郵件中的新郵件。關閉後帳戶仍會保留。",
   "server.settings.experimentalEmailDefault": "預設電子郵件",
-  "server.settings.experimentalEmailDefaultDescription":
-    "在「所有帳號」中寫的新郵件從此電子郵件傳送。舊版本的應用只顯示此電子郵件。",
+  "server.settings.experimentalEmailDefaultDescription": "郵件頁面開啟時顯示此電子郵件。舊版本的應用只顯示此電子郵件。",
   "server.settings.experimentalMailboxEmpty": "請先連線電子郵件。",
   "server.settings.agentDefaultsTitle": "助手預設值",
   "server.settings.threadsCard": "討論串與時區",

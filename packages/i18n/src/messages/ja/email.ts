@@ -12,7 +12,6 @@ export const messages = {
   "email.side.moveUp": "上へ移動",
   "email.side.moveDown": "下へ移動",
   "email.side.moved": "{total} 件中 {position} 番目に移動しました。",
-  "email.accounts.all": "すべてのアカウント",
   "email.accounts.label": "メールボックスアカウント、{account}",
   "email.accounts.add": "アカウントを追加",
   "email.accounts.defaultTag": "既定",

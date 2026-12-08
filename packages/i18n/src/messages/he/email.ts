@@ -12,7 +12,6 @@ export const messages = {
   "email.side.moveUp": "הזזה למעלה",
   "email.side.moveDown": "הזזה למטה",
   "email.side.moved": "הועבר למיקום {position} מתוך {total}.",
-  "email.accounts.all": "כל החשבונות",
   "email.accounts.label": "חשבון תיבת הדואר, {account}",
   "email.accounts.add": "הוספת חשבון",
   "email.accounts.defaultTag": "ברירת מחדל",

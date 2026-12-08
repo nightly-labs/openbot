@@ -12,7 +12,6 @@ export const messages = {
   "email.side.moveUp": "Переместить вверх",
   "email.side.moveDown": "Переместить вниз",
   "email.side.moved": "Перемещено на позицию {position} из {total}.",
-  "email.accounts.all": "Все аккаунты",
   "email.accounts.label": "Аккаунт почтового ящика, {account}",
   "email.accounts.add": "Добавить аккаунт",
   "email.accounts.defaultTag": "По умолчанию",
