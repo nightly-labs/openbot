@@ -313,7 +313,7 @@ export function createWorkerHandler(
             Effect.exit(tickCreditGrants(bindings, now)),
             Effect.exit(tickCreditBalanceSnapshots(bindings, now)),
             Effect.exit(tickAccountActivity(bindings, now)),
-            Effect.exit(tickAccountDeletion(bindings, now)),
+            Effect.exit(Effect.suspend(() => tickAccountDeletion(bindings, now))),
           ],
           { concurrency: "unbounded" },
         ).pipe(
@@ -650,14 +650,17 @@ function tickAccountDeletion(
   const later = (work: Effect.Effect<void, unknown>) => {
     scheduled.push(work);
   };
-  const remote = new RemoteControlPlane(bindings, { schedule: later });
+  let remote: RemoteControlPlane | null = null;
   const deletion = createAccountDeletion({
     database: bindings.DB,
     repository: new D1AuthRepository(bindings.DB, {
       sessionTruth: sessionTruth(bindings, later),
       remoteSessionEnds: remoteSessionEndPush(bindings, later),
     }),
-    remote: () => remote,
+    remote: () => {
+      remote ??= new RemoteControlPlane(bindings, { schedule: later });
+      return remote;
+    },
     avatars: bindings.AVATARS ?? null,
     profileChanged: (userId) => notifyAccountProfileChanged(bindings, userId, later),
   });
