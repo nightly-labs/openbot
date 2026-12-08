@@ -23,6 +23,7 @@ export const messages = {
   "channel.conversation.waitLimit": "Aguardando - {name} atingiu o limite de uso",
   "channel.conversation.waitLimitReset": "Aguardando - {name} atingiu o limite de uso até {reset}",
   "channel.conversation.askSomeoneElse": "Perguntar a outro",
+  "channel.conversation.waitWork": "Aguardando - {name} começa quando o trabalho atual terminar",
   "channel.conversation.archivedNotice": "Canal excluído. Somente visualização.",
   "channel.composer.label": "Mensagem para o canal",
   "channel.composer.placeholder": "Mensagem para {name}",

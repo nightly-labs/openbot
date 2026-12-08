@@ -50,6 +50,7 @@ export const messages = {
   "mobile.channel.chat.waitBrowser": "ממתין - {holder} משתמש בדפדפן לפני {name}",
   "mobile.channel.chat.waitLimit": "ממתין - {name} הגיע למגבלת השימוש",
   "mobile.channel.chat.waitLimitReset": "ממתין - {name} הגיע למגבלת השימוש עד {reset}",
+  "mobile.channel.chat.waitWork": "ממתין - {name} יתחיל כשהעבודה הנוכחית שלו תסתיים",
   "mobile.channel.records.loadFailed": "לא ניתן לטעון את הגדרות הערוץ.",
   "mobile.channel.records.gone": "הפריט הזה אינו זמין עוד.",
   "mobile.channel.records.enabled": "פעיל",

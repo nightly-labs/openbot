@@ -22,6 +22,7 @@ export const messages = {
   "channel.conversation.waitLimit": "Ожидание — {name} достиг лимита использования",
   "channel.conversation.waitLimitReset": "Ожидание — {name} достиг лимита использования до {reset}",
   "channel.conversation.askSomeoneElse": "Спросить другого",
+  "channel.conversation.waitWork": "Ожидание — {name} начнёт, когда закончит текущую работу",
   "channel.conversation.archivedNotice": "Канал удалён. Только просмотр.",
   "channel.composer.label": "Сообщение в канал",
   "channel.composer.placeholder": "Сообщение: {name}",
