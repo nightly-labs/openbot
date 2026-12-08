@@ -537,6 +537,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "El inicio de sesión no se completó: {reason}",
   "error.provider.acpSignInNetwork":
     "El inicio de sesión no pudo llegar al servidor del proveedor. Revisa la conexión de red y la configuración DNS del equipo que ejecuta OpenBot y vuelve a intentarlo.",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor no pudo abrir la página de inicio de sesión en tu navegador. Elige «Usar código» para abrir la página desde OpenBot, o conéctate con una clave de API de Cursor.",
+  "error.provider.cursorSignInUnfinished":
+    "El inicio de sesión en Cursor no terminó. Vuelve a intentarlo. Si vuelve a fallar, comprueba que una VPN o un antivirus no bloquee Cursor en este equipo.",
   "error.provider.acpSignOutFailed": "El cierre de sesión no se completó.",
   "error.provider.acpSignOutFailedReason": "El cierre de sesión no se completó: {reason}",
   "error.provider.acpSignInMethodMissing":

@@ -550,6 +550,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "La connexion n’a pas abouti : {reason}",
   "error.provider.acpSignInNetwork":
     "La connexion n’a pas pu joindre le serveur du fournisseur. Vérifiez la connexion réseau et les réglages DNS de l’ordinateur qui exécute OpenBot, puis réessayez.",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor n’a pas pu ouvrir la page de connexion dans votre navigateur. Choisissez « Connexion par code » pour ouvrir la page depuis OpenBot, ou connectez-vous avec une clé API Cursor.",
+  "error.provider.cursorSignInUnfinished":
+    "La connexion à Cursor ne s’est pas terminée. Réessayez. Si elle échoue encore, vérifiez qu’un VPN ou un antivirus ne bloque pas Cursor sur cet ordinateur.",
   "error.provider.acpSignOutFailed": "La déconnexion n’a pas abouti.",
   "error.provider.acpSignOutFailedReason": "La déconnexion n’a pas abouti : {reason}",
   "error.provider.acpSignInMethodMissing":

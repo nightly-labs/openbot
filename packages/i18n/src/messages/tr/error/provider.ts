@@ -534,6 +534,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "Oturum açma tamamlanmadı: {reason}",
   "error.provider.acpSignInNetwork":
     "Oturum açma, sağlayıcının sunucusuna ulaşamadı. OpenBot'u çalıştıran bilgisayarın ağ bağlantısını ve DNS ayarlarını kontrol edip yeniden deneyin.",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor oturum açma sayfasını tarayıcınızda açamadı. Sayfayı OpenBot'tan açmak için “Kodla oturum aç”ı seçin veya bir Cursor API anahtarıyla bağlanın.",
+  "error.provider.cursorSignInUnfinished":
+    "Cursor oturum açma işlemi tamamlanmadı. Yeniden deneyin. Yine başarısız olursa bir VPN'in veya virüsten koruma programının bu bilgisayarda Cursor'ı engellemediğinden emin olun.",
   "error.provider.acpSignOutFailed": "Oturum kapatma tamamlanmadı.",
   "error.provider.acpSignOutFailedReason": "Oturum kapatma tamamlanmadı: {reason}",
   "error.provider.acpSignInMethodMissing":

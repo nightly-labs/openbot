@@ -536,6 +536,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "L'accesso non è stato completato: {reason}",
   "error.provider.acpSignInNetwork":
     "L'accesso non è riuscito a raggiungere il server del provider. Controlla la connessione di rete e le impostazioni DNS del computer che esegue OpenBot, poi riprova.",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor non è riuscito ad aprire la pagina di accesso nel browser. Scegli «Accedi con un codice» per aprire la pagina da OpenBot, oppure connettiti con una chiave API di Cursor.",
+  "error.provider.cursorSignInUnfinished":
+    "L’accesso a Cursor non è stato completato. Riprova. Se non riesce di nuovo, controlla che una VPN o un antivirus non blocchi Cursor su questo computer.",
   "error.provider.acpSignOutFailed": "La disconnessione non è stata completata.",
   "error.provider.acpSignOutFailedReason": "La disconnessione non è stata completata: {reason}",
   "error.provider.acpSignInMethodMissing":

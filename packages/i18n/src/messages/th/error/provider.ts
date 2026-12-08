@@ -480,6 +480,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "ลงชื่อเข้าใช้ไม่สำเร็จ: {reason}",
   "error.provider.acpSignInNetwork":
     "การลงชื่อเข้าใช้เชื่อมต่อเซิร์ฟเวอร์ของผู้ให้บริการไม่ได้ ตรวจสอบการเชื่อมต่อเครือข่ายและการตั้งค่า DNS ของคอมพิวเตอร์ที่รัน OpenBot แล้วลองอีกครั้ง",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor เปิดหน้าลงชื่อเข้าใช้ในเบราว์เซอร์ของคุณไม่ได้ เลือก “เข้าสู่ระบบด้วยรหัส” เพื่อเปิดหน้าจาก OpenBot หรือเชื่อมต่อด้วยคีย์ API ของ Cursor",
+  "error.provider.cursorSignInUnfinished":
+    "การลงชื่อเข้าใช้ Cursor ไม่เสร็จสมบูรณ์ ลองอีกครั้ง หากยังไม่สำเร็จ ให้ตรวจสอบว่า VPN หรือโปรแกรมป้องกันไวรัสไม่ได้บล็อก Cursor บนคอมพิวเตอร์เครื่องนี้",
   "error.provider.acpSignOutFailed": "ออกจากระบบไม่สำเร็จ",
   "error.provider.acpSignOutFailedReason": "ออกจากระบบไม่สำเร็จ: {reason}",
   "error.provider.acpSignInMethodMissing": "ผู้ให้บริการนี้ไม่มีวิธีลงชื่อเข้าใช้นี้บนคอมพิวเตอร์เครื่องนี้ อัปเดตผู้ให้บริการ แล้วลองอีกครั้ง",

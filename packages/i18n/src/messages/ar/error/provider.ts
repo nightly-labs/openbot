@@ -501,6 +501,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "لم يكتمل تسجيل الدخول: {reason}",
   "error.provider.acpSignInNetwork":
     "تعذّر على تسجيل الدخول الوصول إلى خادم المزوّد. تحقّق من اتصال الشبكة وإعدادات DNS في الكمبيوتر الذي يشغّل OpenBot، ثم حاول مرة أخرى.",
+  "error.provider.cursorBrowserOpenFailed":
+    "تعذّر على Cursor فتح صفحة تسجيل الدخول في متصفحك. اختر «تسجيل الدخول برمز» لفتح الصفحة من OpenBot، أو اتصل باستخدام مفتاح API من Cursor.",
+  "error.provider.cursorSignInUnfinished":
+    "لم يكتمل تسجيل الدخول إلى Cursor. حاول مرة أخرى. إذا فشل مرة أخرى، فتأكد من أن شبكة VPN أو برنامج مكافحة الفيروسات لا يحظر Cursor على هذا الكمبيوتر.",
   "error.provider.acpSignOutFailed": "لم يكتمل تسجيل الخروج.",
   "error.provider.acpSignOutFailedReason": "لم يكتمل تسجيل الخروج: {reason}",
   "error.provider.acpSignInMethodMissing":

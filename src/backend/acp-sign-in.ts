@@ -29,12 +29,28 @@ export type AcpExtensionMethod = `_${string}`;
 
 function serverText(error: unknown): string | null {
   if (!isDynamicRecord(error)) return null;
-  const details = isDynamicRecord(error.data) ? error.data.details : undefined;
+  const data = isDynamicRecord(error.data) ? error.data : undefined;
+  const details = typeof data?.details === "string" ? data.details : data?.message;
   const text = typeof details === "string" ? details : error.message;
   return typeof text === "string" ? text : null;
 }
 
 const AGY_NO_BROWSER = "No browser is available here";
+
+const CURSOR_SIGN_IN_METHOD = "cursor_login";
+
+const CURSOR_NO_BROWSER = /Failed to open browser|Please visit: https?:\/\//u;
+
+const CURSOR_SIGN_IN_UNFINISHED = "Login failed or timed out";
+
+const WEB_ADDRESS = /https?:\/\/\S+/gu;
+
+function cursorSignInFailure(text: string) {
+  for (const address of text.match(WEB_ADDRESS) ?? []) registerSecretValue(address);
+  if (CURSOR_NO_BROWSER.test(text)) return sourceText("error.provider.cursorBrowserOpenFailed");
+  if (text.includes(CURSOR_SIGN_IN_UNFINISHED)) return sourceText("error.provider.cursorSignInUnfinished");
+  return null;
+}
 
 const NETWORK_FAILURE_TEXT =
   /\blookup [\w-]+(?:\.[\w-]+)+\.? on \S+: |\bdial (?:tcp|udp)[46]?\b|\bconnect: (?:connection refused|connection timed out|network is unreachable|no route to host)\b|\bi\/o timeout\b|\bno such host\b|\bserver misbehaving\b|\berror sending request for url\b|\bdns error\b|\btcp connect error\b|\bgetaddrinfo\b|\bfetch failed\b|\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH)\b/iu;
@@ -194,6 +210,11 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
         }
         if (message.error !== undefined && typeof message.id === "number" && message.id >= 1 && message.id <= 4) {
           const text = serverText(message.error);
+          const cursorFailure =
+            !options.logoutOnly && message.id === 2 && options.methodId === CURSOR_SIGN_IN_METHOD && text
+              ? cursorSignInFailure(text)
+              : null;
+          if (cursorFailure) return signInFailed(cursorFailure);
           const reason = signInReason(text);
           if (options.logoutOnly && reason)
             return fail(
