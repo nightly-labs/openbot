@@ -1009,6 +1009,7 @@ function ServerSettings() {
           hostAgentLimit={{}}
           mediaApprovalCredits={{}}
           hostPersonality={{}}
+          hostSharedInstructions={{}}
           hostMemoryLimit={{}}
           memoryReview={{}}
           skillLearning={{}}

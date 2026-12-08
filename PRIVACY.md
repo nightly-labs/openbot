@@ -208,6 +208,10 @@ tab stays on the same site. **Allow always** holds for that site in all agent ta
 server restarts. On a joined server, it holds only in the tabs of the same agent, and the server keeps the
 location that the member sent in memory for that time and gives it to the site again in those tabs. OpenBot does not store the location or the answer in the SQLite database,
 and does not send it to the account service or analytics.
+An owner or admin can write About me and Rules for every agent in Server settings. The server keeps
+them in a file on that computer and sends them, with known secrets masked, to the provider of each
+agent on that server as part of the agent instructions. They are not sent to the account service or
+analytics. An instance transfer copies them to the new server.
 Channel history keeps its existing membership and task checks. Messaging history stays within its
 current link. The full conversation stays in local SQLite storage. No history text is sent to the
 account service or analytics by these tools.

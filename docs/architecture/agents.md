@@ -1600,7 +1600,7 @@ Claude puts the developer instructions in the system prompt (`systemPrompt.appen
 cache holds the system prompt before the chat history, so one changed byte in it makes the next
 request write the whole history to the cache again (#20432). So for Claude, `ThreadLifecycle` sets
 `agentContextInTurns`, and `developerInstructionParts` takes the lines that depend on the agent's
-state out of the system prompt: the profile, the folders and access, the MCP app lines, the Vault,
+state out of the system prompt: the profile, About me and the rules for every agent, the folders and access, the MCP app lines, the Vault,
 the hosted disk, home skills, Computer Use, automation, quick acknowledgement and the co-author
 trailer. They go in the `agentContext` thread parameter. `TurnContext` sends them in an
 `<openbot_agent_context>` block with the next user message when the text is new or changed, and

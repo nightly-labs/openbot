@@ -455,6 +455,7 @@ import type { HostAgentLimit, HostAgentLimitInput } from "./ipc-host-agent-limit
 import type { HostAnalytics, HostAnalyticsInput } from "./ipc-host-analytics";
 import type { HostPersonality } from "./ipc-host-personality";
 import type { HostReleaseStatus } from "./ipc-host-release";
+import type { HostSharedInstructions } from "./ipc-host-shared-instructions";
 import type { HostSignalHomeSettings } from "./ipc-host-signal-home";
 import type { HostTimezoneSettings } from "./ipc-host-timezone";
 import type { HostTurnLimits, HostTurnLimitsInput } from "./ipc-host-turn-limits";
@@ -1397,6 +1398,10 @@ export const IPC_ENDPOINTS = {
     setAgentLimit: scopedRequest<HostAgentLimitInput, HostAgentLimit, "required">()("host-admin:set-agent-limit"),
     getPersonality: scopedQuery<HostPersonality, "required">()("host-admin:get-personality"),
     setPersonality: scopedRequest<HostPersonality, HostPersonality, "required">()("host-admin:set-personality"),
+    getSharedInstructions: scopedQuery<HostSharedInstructions, "required">()("host-admin:get-shared-instructions"),
+    setSharedInstructions: scopedRequest<HostSharedInstructions, HostSharedInstructions, "required">()(
+      "host-admin:set-shared-instructions",
+    ),
     getAgentMemoryLimit: scopedQuery<HostAgentMemoryLimit, "required">()("host-admin:get-agent-memory-limit"),
     setAgentMemoryLimit: scopedRequest<number, HostAgentMemoryLimit, "required">()("host-admin:set-agent-memory-limit"),
     getMemoryReview: scopedQuery<HostMemoryReview, "required">()("host-admin:get-memory-review"),

@@ -102,6 +102,10 @@ import { createServerOwnerTransferSection, type OwnerTransferCalls } from "./Ser
 import { type ServerPersonalityOptions, ServerPersonalitySetting } from "./ServerPersonalitySetting";
 import { createServerRolesSection, type ServerAgentAccessOptions } from "./ServerRolesSection";
 import { type ServerRoutineFeedOptions, ServerRoutineFeedPanel } from "./ServerRoutineFeedPanel";
+import {
+  type ServerSharedInstructionsOptions,
+  ServerSharedInstructionsSetting,
+} from "./ServerSharedInstructionsSetting";
 import type { ServerSignalHomeOptions } from "./ServerSignalHomeSetting";
 import type { ServerSkillLearningOptions } from "./ServerSkillLearningSetting";
 import type { ServerTimezoneOptions } from "./ServerTimezoneSetting";
@@ -155,6 +159,7 @@ export interface ServerSettingsModalProps {
   hostAgentLimit?: ServerAgentLimitOptions | undefined;
   mediaApprovalCredits?: ServerMediaApprovalOptions | undefined;
   hostPersonality?: ServerPersonalityOptions | undefined;
+  hostSharedInstructions?: ServerSharedInstructionsOptions | undefined;
   hostMemoryLimit?: ServerMemoryLimitOptions | undefined;
   memoryReview?: ServerMemoryReviewOptions | undefined;
   skillLearning?: ServerSkillLearningOptions | undefined;
@@ -373,6 +378,13 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "host-personality-v1")) return undefined;
     return options;
   }
+  function sharedInstructionsOptions(): ServerSharedInstructionsOptions | undefined {
+    const options = props.hostSharedInstructions;
+    if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "host-shared-instructions-v1"))
+      return undefined;
+    return options;
+  }
+  const personalityTabAvailable = () => Boolean(personalityOptions() || sharedInstructionsOptions());
   function crmHost(): CrmHost | undefined {
     if (!props.crm || !actionsAvailable() || !serverCanAdminister(props.server, CRM_CAPABILITY)) return undefined;
     return props.crm;
@@ -433,7 +445,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
       case "members":
         return true;
       case "personality":
-        return Boolean(personalityOptions());
+        return personalityTabAvailable();
       case "agents":
         return agents.available();
       case "memory":
@@ -797,26 +809,43 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
             <memory.Panel />
           </Tabs.Content>
         </Show>
-        <Show when={personalityOptions()}>
-          {(options) => (
-            <Tabs.Content
-              value="personality"
-              class="settings-modal-tab-panel server-settings-panel"
-              data-tab="personality"
-            >
-              <SettingsSection title={t("server.settings.agents")}>
-                <ItemGroup class="settings-modal-card">
-                  <ServerPersonalitySetting
+        <Show when={personalityTabAvailable()}>
+          <Tabs.Content
+            value="personality"
+            class="settings-modal-tab-panel server-settings-panel"
+            data-tab="personality"
+          >
+            <Show when={personalityOptions()}>
+              {(options) => (
+                <SettingsSection title={t("server.settings.agents")}>
+                  <ItemGroup class="settings-modal-card">
+                    <ServerPersonalitySetting
+                      {...options()}
+                      serverId={props.server.id}
+                      disabled={Boolean(busy())}
+                      menuMount={modalElement()}
+                      run={run}
+                    />
+                  </ItemGroup>
+                </SettingsSection>
+              )}
+            </Show>
+            <Show when={sharedInstructionsOptions()}>
+              {(options) => (
+                <SettingsSection
+                  title={t("server.settings.sharedInstructions")}
+                  description={t("server.settings.sharedInstructionsDescription")}
+                >
+                  <ServerSharedInstructionsSetting
                     {...options()}
                     serverId={props.server.id}
                     disabled={Boolean(busy())}
-                    menuMount={modalElement()}
                     run={run}
                   />
-                </ItemGroup>
-              </SettingsSection>
-            </Tabs.Content>
-          )}
+                </SettingsSection>
+              )}
+            </Show>
+          </Tabs.Content>
         </Show>
         <Show when={agents.available()}>
           <Tabs.Content value="agents" class="settings-modal-tab-panel server-settings-panel" data-tab="agents">

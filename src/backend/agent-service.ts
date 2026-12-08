@@ -163,6 +163,7 @@ import {
   DEFAULT_PROVIDER_ACCOUNT_ID,
   DEFAULT_RESPONSE_STYLE,
   GITHUB_CONNECTOR_MCP_SERVER_NAME,
+  type HostSharedInstructions,
   isContextResetMarker,
   isCustomProviderHarness,
   type MacPermissionId,
@@ -571,6 +572,7 @@ export interface AgentServiceOptions {
   approvalAutomation?: ApprovalAutomationPolicy | undefined;
   busyMessageMode?: () => BusyMessageMode;
   responseStyle?: () => ResponseStyle;
+  sharedInstructions?: () => HostSharedInstructions;
   agentMemoryLimit?: () => number;
   memoryReviewInterval?: () => number;
   timezone?: () => string;
@@ -1640,6 +1642,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ...(options.computerUseInputRefused ? { computerUseInputRefused: options.computerUseInputRefused } : {}),
       ...(options.computerUseForegroundInput ? { computerUseForegroundInput: true } : {}),
       ...(options.responseStyle ? { responseStyle: options.responseStyle } : {}),
+      ...(options.sharedInstructions ? { sharedInstructions: options.sharedInstructions } : {}),
       memoryReview: () => this.#memoryReview.running(),
       skillRevision: () => options.skillLearning?.() === "automatic",
       sectionTeammates: (agentId) => this.sectionTeammates(agentId),
@@ -2690,6 +2693,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   responseStyleChanged(): void {
+    for (const agent of this.#store.list()) this.#conversation.unloadAgentThreads(agent.id);
+  }
+
+  sharedInstructionsChanged(): void {
     for (const agent of this.#store.list()) this.#conversation.unloadAgentThreads(agent.id);
   }
 

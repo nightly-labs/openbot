@@ -797,6 +797,17 @@ export const messages = {
     "Естественный: агенты присылают короткие обновления во время работы, и чат их показывает. Классический: агенты отвечают один раз, когда закончат.",
   "server.settings.responseStyleNatural": "Естественный",
   "server.settings.responseStyleClassic": "Классический",
+  "server.settings.sharedInstructions": "Обо мне и правила",
+  "server.settings.sharedInstructionsDescription":
+    "Каждый агент на этом сервере читает этот текст. Если собственные инструкции агента отличаются, действуют его инструкции.",
+  "server.settings.aboutUser": "Обо мне",
+  "server.settings.aboutUserResize": "Изменить размер поля «Обо мне»",
+  "server.settings.aboutUserPlaceholder": "Ваше имя, ваша работа и то, что агентам нужно знать о вас.",
+  "server.settings.sharedRules": "Правила для всех агентов",
+  "server.settings.sharedRulesResize": "Изменить размер правил",
+  "server.settings.sharedRulesPlaceholder":
+    "Например: пиши на британском английском. Спроси, прежде чем отправить письмо.",
+  "server.settings.sharedInstructionsLoadFailed": "Не удалось загрузить «Обо мне» и правила.",
   "server.settings.personalityLoadFailed": "Не удалось загрузить характер сервера.",
   "server.ownerTransfer.title": "Владение",
   "server.ownerTransfer.ownerTitle": "Вы владелец этого сервера",

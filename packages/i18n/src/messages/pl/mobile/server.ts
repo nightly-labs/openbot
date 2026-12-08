@@ -658,6 +658,17 @@ export const messages = {
     "Naturalny: agenci wysyłają krótkie aktualizacje podczas pracy, a czat je pokazuje. Klasyczny: agenci odpowiadają raz, gdy skończą.",
   "mobile.server.settings.responseStyleNatural": "Naturalny",
   "mobile.server.settings.responseStyleClassic": "Klasyczny",
+  "mobile.server.settings.sharedInstructions": "O mnie i zasady",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "Każdy agent na tym serwerze czyta te teksty. Gdy własne instrukcje agenta są inne, obowiązują jego instrukcje.",
+  "mobile.server.settings.aboutUser": "O mnie",
+  "mobile.server.settings.aboutUserPlaceholder": "Twoje imię, praca i to, co agenci muszą o Tobie wiedzieć.",
+  "mobile.server.settings.sharedRules": "Zasady dla każdego agenta",
+  "mobile.server.settings.sharedRulesPlaceholder": "Na przykład: pisz po brytyjsku. Zapytaj, zanim wyślesz e-mail.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "Nie udało się wczytać pola O mnie i zasad.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "Nie udało się zapisać tekstu. Spróbuj ponownie.",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "Zaktualizuj OpenBot na tym serwerze, aby zmienić tu pole O mnie i zasady.",
   "mobile.server.settings.personalityLoadFailed": "Nie udało się wczytać osobowości serwera.",
   "mobile.server.settings.personalitySaveFailed": "Nie udało się zapisać stylu odpowiedzi. Spróbuj ponownie.",
   "mobile.server.settings.personalityUnsupported":

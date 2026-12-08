@@ -13,7 +13,9 @@ import {
   agentQuickAcknowledgementEnabled,
   COMPUTER_USE_MCP_SERVER_ID,
   DEFAULT_RESPONSE_STYLE,
+  EMPTY_HOST_SHARED_INSTRUCTIONS,
   GITHUB_CONNECTOR_MCP_SERVER_ID,
+  type HostSharedInstructions,
   type McpServerConfig,
   type ResponseStyle,
   workspaceAccessEnforced,
@@ -217,6 +219,7 @@ export interface ThreadLifecycleOptions {
   computerUseInputRefused?: () => boolean;
   computerUseForegroundInput?: boolean;
   responseStyle?: () => ResponseStyle;
+  sharedInstructions?: () => HostSharedInstructions;
   memoryReview?: () => boolean;
   skillRevision?: () => boolean;
   sectionTeammates?: (agentId: string) => SectionTeammates | null;
@@ -253,6 +256,7 @@ export class ThreadLifecycle {
   readonly #computerUseInputRefused: () => boolean;
   readonly #computerUseForegroundInput: boolean;
   readonly #responseStyle: () => ResponseStyle;
+  readonly #sharedInstructions: () => HostSharedInstructions;
   readonly #memoryReview: () => boolean;
   readonly #skillRevision: () => boolean;
   readonly #sectionTeammates: (agentId: string) => SectionTeammates | null;
@@ -300,6 +304,7 @@ export class ThreadLifecycle {
     this.#computerUseInputRefused = options.computerUseInputRefused ?? (() => false);
     this.#computerUseForegroundInput = options.computerUseForegroundInput ?? false;
     this.#responseStyle = options.responseStyle ?? (() => DEFAULT_RESPONSE_STYLE);
+    this.#sharedInstructions = options.sharedInstructions ?? (() => EMPTY_HOST_SHARED_INSTRUCTIONS);
     this.#memoryReview = options.memoryReview ?? (() => false);
     this.#skillRevision = options.skillRevision ?? (() => false);
     this.#sectionTeammates = options.sectionTeammates ?? (() => null);
@@ -1385,6 +1390,7 @@ export class ThreadLifecycle {
       computerUseInputRefused: this.#computerUseInputRefused(),
       computerUseForegroundInput: this.#computerUseForegroundInput,
       responseStyle: this.#responseStyle(),
+      sharedInstructions: this.#sharedInstructions(),
       memoryReview: this.#memoryReview(),
       skillRevision: this.#skillRevision(),
       memoryLimit: this.#memories.limit(),

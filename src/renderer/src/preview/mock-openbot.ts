@@ -265,6 +265,7 @@ import { createMockEvents } from "./mock-events";
 import { createMockGitHubConnector } from "./mock-github-connector";
 import { createMockHostAgentLimit } from "./mock-host-agent-limit";
 import { createMockHostPersonality } from "./mock-host-personality";
+import { createMockHostSharedInstructions } from "./mock-host-shared-instructions";
 import { createMockHostSignalHome } from "./mock-host-signal-home";
 import { createMockHostTimezone } from "./mock-host-timezone";
 import { createMockHostTurnLimits } from "./mock-host-turn-limits";
@@ -3840,6 +3841,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       ...hostTurnLimits,
       ...createMockHostAgentLimit(() => agents.length),
       ...createMockHostPersonality(),
+      ...createMockHostSharedInstructions(),
       getAgentMemoryLimit: async () => hostAgentMemoryLimit(agentMemoryLimit),
       setAgentMemoryLimit: async (limit) => {
         if (!isAgentMemoryLimit(limit)) throw new Error("Agent memory limit is required.");

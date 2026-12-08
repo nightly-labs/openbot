@@ -206,6 +206,7 @@ export const messages = {
   "error.team.signInRelayUsed": "أُرسل تسجيل الدخول هذا بالفعل.",
   "error.team.signInRelayMismatch": "هذا العنوان ليس من تسجيل الدخول هذا.",
   "error.team.signInRelayLinkUnknown": "لم يعرض أي وكيل على هذا الخادم رابط تسجيل الدخول هذا.",
+  "error.team.hostSharedInstructionsUnsupported": "هذا الاتصال لا يدعم نبذة عني والقواعد.",
   "error.team.hostPersonalityUnsupported": "هذا الاتصال لا يدعم شخصية الخادم.",
   "error.team.agentWaitsUnsupported": "هذا الاتصال لا يدعم الانتظارات المفتوحة.",
   "error.team.pendingApprovalUnsupported": "هذا الاتصال لا يدعم قراءة طلب الموافقة كاملًا.",

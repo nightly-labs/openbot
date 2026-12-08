@@ -834,6 +834,17 @@ export const messages = {
     "Natuurlijk: agents sturen korte updates terwijl ze werken, en de chat toont ze. Klassiek: agents antwoorden één keer, als ze klaar zijn.",
   "server.settings.responseStyleNatural": "Natuurlijk",
   "server.settings.responseStyleClassic": "Klassiek",
+  "server.settings.sharedInstructions": "Over mij en regels",
+  "server.settings.sharedInstructionsDescription":
+    "Elke agent op deze server leest dit. Waar de eigen instructies van een agent verschillen, gaan die instructies voor.",
+  "server.settings.aboutUser": "Over mij",
+  "server.settings.aboutUserResize": "Grootte van Over mij wijzigen",
+  "server.settings.aboutUserPlaceholder": "Je naam, je werk en wat de agents over je moeten weten.",
+  "server.settings.sharedRules": "Regels voor elke agent",
+  "server.settings.sharedRulesResize": "Grootte van de regels wijzigen",
+  "server.settings.sharedRulesPlaceholder":
+    "Bijvoorbeeld: schrijf in Brits Engels. Vraag het voordat je een e-mail verstuurt.",
+  "server.settings.sharedInstructionsLoadFailed": "Kan Over mij en de regels niet laden.",
   "server.settings.personalityLoadFailed": "Kan de persoonlijkheid van de server niet laden.",
   "server.ownerTransfer.title": "Eigendom",
   "server.ownerTransfer.ownerTitle": "Je bent eigenaar van deze server",

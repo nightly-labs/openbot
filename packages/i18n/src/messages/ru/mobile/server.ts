@@ -656,6 +656,18 @@ export const messages = {
     "Естественный: агенты присылают короткие обновления во время работы, и чат их показывает. Классический: агенты отвечают один раз, когда закончат.",
   "mobile.server.settings.responseStyleNatural": "Естественный",
   "mobile.server.settings.responseStyleClassic": "Классический",
+  "mobile.server.settings.sharedInstructions": "Обо мне и правила",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "Каждый агент на этом сервере читает этот текст. Если собственные инструкции агента отличаются, действуют его инструкции.",
+  "mobile.server.settings.aboutUser": "Обо мне",
+  "mobile.server.settings.aboutUserPlaceholder": "Ваше имя, ваша работа и то, что агентам нужно знать о вас.",
+  "mobile.server.settings.sharedRules": "Правила для всех агентов",
+  "mobile.server.settings.sharedRulesPlaceholder":
+    "Например: пиши на британском английском. Спроси, прежде чем отправить письмо.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "Не удалось загрузить «Обо мне» и правила.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "Не удалось сохранить текст. Повторите попытку.",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "Обновите OpenBot на этом сервере, чтобы изменить здесь «Обо мне» и правила.",
   "mobile.server.settings.personalityLoadFailed": "Не удалось загрузить характер сервера.",
   "mobile.server.settings.personalitySaveFailed": "Не удалось сохранить стиль ответов. Повторите попытку.",
   "mobile.server.settings.personalityUnsupported":

@@ -678,6 +678,17 @@ export const messages = {
     "طبيعي: يرسل الوكلاء تحديثات قصيرة أثناء العمل وتعرضها الدردشة. كلاسيكي: يرد الوكلاء مرة واحدة عند الانتهاء.",
   "mobile.server.settings.responseStyleNatural": "طبيعي",
   "mobile.server.settings.responseStyleClassic": "كلاسيكي",
+  "mobile.server.settings.sharedInstructions": "نبذة عني والقواعد",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "يقرأ كل وكيل على هذا الخادم هذه النصوص. وحيث تختلف تعليمات الوكيل الخاصة، تكون الأولوية لتعليماته.",
+  "mobile.server.settings.aboutUser": "نبذة عني",
+  "mobile.server.settings.aboutUserPlaceholder": "اسمك وعملك وما يجب أن يعرفه الوكلاء عنك.",
+  "mobile.server.settings.sharedRules": "قواعد لكل وكيل",
+  "mobile.server.settings.sharedRulesPlaceholder":
+    "مثال: اكتب بالإنجليزية البريطانية. اسأل قبل أن ترسل بريدًا إلكترونيًا.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "تعذّر تحميل نبذة عني والقواعد.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "تعذّر حفظ النص. أعد المحاولة.",
+  "mobile.server.settings.sharedInstructionsUnsupported": "حدّث OpenBot على هذا الخادم لتغيير نبذة عني والقواعد من هنا.",
   "mobile.server.settings.personalityLoadFailed": "تعذّر تحميل شخصية الخادم.",
   "mobile.server.settings.personalitySaveFailed": "تعذّر حفظ نمط الرد. أعد المحاولة.",
   "mobile.server.settings.personalityUnsupported": "حدّث OpenBot على هذا الخادم لتغيير نمط الرد من هنا.",

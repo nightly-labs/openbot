@@ -1273,6 +1273,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `host-agent-limit-v1` | Read and set the most agents on the host (1 to 500, or the default 100). Owner or admin. Protocol 10 | `hostAdmin` |
 | `large-agent-lists-v1` | The client decodes agent lists of up to 500 agents. Above 100 agents, the host refuses a client without it. Protocol 10 | none |
 | `host-personality-v1` | Read (any member) and set (owner or admin) the response style of the agents | `hostAdmin` |
+| `host-shared-instructions-v1` | Read and set About me and the rules for every agent. Owner or admin. Protocol 10 | `hostAdmin` |
 | `host-key-rotation-v1` | Change the host's key. Owner only: an admin gets 403 | none: only the mobile app sends it |
 | `host-restart-v1` | Restart a self-hosted or hosted server now. Owner or admin. Only a host in server mode or a hosted server advertises it. Protocol 9 only | `hostAdmin` |
 | `owner-transfer-v1` | No routes. The host can take a new owner: the owner gives the server to another account through the account service, and the host applies the change. Only a host in server mode that OpenBot does not host advertises it | none: the client calls the account service |
@@ -1421,6 +1422,15 @@ the agents to send short updates between their steps, and the chat shows them as
 the style, so each client knows what to show; only an owner or admin changes it. A change unloads the
 agents' threads, so the next turn uses the new prompt. A host without the capability reads as
 `classic`. Other clients see a change when they open the server again.
+
+`host-shared-instructions-v1` reads and sets two texts for all agents of a server
+(`openbot-server-shared-instructions-v1.json`, Server settings → Personality → About me and rules):
+**About me**, what the user tells the agents about themselves, and **Rules for every agent**. Each
+text has a limit of 8,000 characters. Only an owner or admin reads or changes them, because About me
+can hold private facts. `developerInstructionParts` adds them after the agent profile, with
+`redactPostText`, and tells the agent that its profile and its instruction file win where they differ.
+A change unloads the agents' threads, so the next turn uses the new texts. Instance transfer copies
+them. A host without the capability shows no section, and its agents get no shared texts.
 
 `host-restart-v1` lets an owner or admin restart a self-hosted server from Restart server in the
 server menu (desktop and web client) or in Server settings (mobile). Only a host in server mode

@@ -595,6 +595,18 @@ export const messages = {
     "Natuurlijk: agents sturen korte updates terwijl ze werken, en de chat toont ze. Klassiek: agents antwoorden één keer, als ze klaar zijn.",
   "mobile.server.settings.responseStyleNatural": "Natuurlijk",
   "mobile.server.settings.responseStyleClassic": "Klassiek",
+  "mobile.server.settings.sharedInstructions": "Over mij en regels",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "Elke agent op deze server leest dit. Waar de eigen instructies van een agent verschillen, gaan die instructies voor.",
+  "mobile.server.settings.aboutUser": "Over mij",
+  "mobile.server.settings.aboutUserPlaceholder": "Je naam, je werk en wat de agents over je moeten weten.",
+  "mobile.server.settings.sharedRules": "Regels voor elke agent",
+  "mobile.server.settings.sharedRulesPlaceholder":
+    "Bijvoorbeeld: schrijf in Brits Engels. Vraag het voordat je een e-mail verstuurt.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "Kan Over mij en de regels niet laden.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "Kan de tekst niet opslaan. Probeer het opnieuw.",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "Werk OpenBot bij op deze server om Over mij en de regels hier te wijzigen.",
   "mobile.server.settings.personalityLoadFailed": "Kan de persoonlijkheid van de server niet laden.",
   "mobile.server.settings.personalitySaveFailed": "Kan de antwoordstijl niet opslaan. Probeer het opnieuw.",
   "mobile.server.settings.personalityUnsupported":

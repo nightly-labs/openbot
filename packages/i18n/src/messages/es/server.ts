@@ -778,6 +778,17 @@ export const messages = {
     "Natural: los agentes envían actualizaciones breves mientras trabajan y el chat las muestra. Clásico: los agentes responden una vez, al terminar.",
   "server.settings.responseStyleNatural": "Natural",
   "server.settings.responseStyleClassic": "Clásico",
+  "server.settings.sharedInstructions": "Sobre mí y reglas",
+  "server.settings.sharedInstructionsDescription":
+    "Todos los agentes de este servidor leen esto. Donde las instrucciones propias de un agente sean distintas, prevalecen sus instrucciones.",
+  "server.settings.aboutUser": "Sobre mí",
+  "server.settings.aboutUserResize": "Cambiar el tamaño de Sobre mí",
+  "server.settings.aboutUserPlaceholder": "Tu nombre, tu trabajo y lo que los agentes deben saber de ti.",
+  "server.settings.sharedRules": "Reglas para todos los agentes",
+  "server.settings.sharedRulesResize": "Cambiar el tamaño de las reglas",
+  "server.settings.sharedRulesPlaceholder":
+    "Por ejemplo: escribe en inglés británico. Pregunta antes de enviar un correo.",
+  "server.settings.sharedInstructionsLoadFailed": "No se pudieron cargar Sobre mí y las reglas.",
   "server.settings.personalityLoadFailed": "No se pudo cargar la personalidad del servidor.",
   "server.ownerTransfer.title": "Propiedad",
   "server.ownerTransfer.ownerTitle": "Eres el propietario de este servidor",
