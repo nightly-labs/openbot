@@ -143,6 +143,7 @@ import {
   CHANNEL_TASK_WAITS_V2_CAPABILITY,
   COMPUTER_ACTIVITY_CAPABILITY,
   CONNECTORS_CAPABILITY,
+  CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY,
   DISCORD_ACCESS_CAPABILITY,
   EVENTS_CAPABILITY,
   encodeTeamCapabilitiesV10,
@@ -397,6 +398,10 @@ import {
   TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY,
   withUiBlockAutoAnswers,
 } from "@openbot/contracts/team-protocol/ui-block-auto-answer-v1";
+import {
+  TEAM_UI_BLOCK_HEALTH_CAPABILITY,
+  withUiBlockHealthRequests,
+} from "@openbot/contracts/team-protocol/ui-block-health-v1";
 import {
   TEAM_UI_BLOCK_LOCATION_CAPABILITY,
   withUiBlockLocationRequests,
@@ -2087,6 +2092,7 @@ export class TeamApiServer {
         queueWelcome: capabilities.has(QUEUE_WELCOME_CAPABILITY),
         errorLink: capabilities.has(AGENT_ERROR_LINK_CAPABILITY),
         turnRetry: capabilities.has(AGENT_TURN_RETRY_CAPABILITY),
+        deltaItemType: capabilities.has(CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY),
         uiBlocks: capabilities.has(TEAM_UI_BLOCKS_CAPABILITY),
         subagents: capabilities.has(TEAM_SUBAGENTS_CAPABILITY),
         promptMultiSelect: capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
@@ -2103,9 +2109,12 @@ export class TeamApiServer {
       const withLocation = capabilities.has(TEAM_UI_BLOCK_LOCATION_CAPABILITY)
         ? withUiBlockLocationRequests(withVault, visible)
         : withVault;
-      const withPayments = capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)
-        ? withNearPayments(withLocation, visible)
+      const withHealth = capabilities.has(TEAM_UI_BLOCK_HEALTH_CAPABILITY)
+        ? withUiBlockHealthRequests(withLocation, visible)
         : withLocation;
+      const withPayments = capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)
+        ? withNearPayments(withHealth, visible)
+        : withHealth;
       const withSkills = capabilities.has(SKILL_LEARNING_CAPABILITY)
         ? withSkillSuggestionNames(withPayments, visible)
         : withPayments;
@@ -2353,6 +2362,7 @@ export class TeamApiServer {
                   {
                     agentTaskUiBlocks: connection.capabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
                     promptMultiSelect: connection.capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
+                    deltaItemType: connection.capabilities.has(CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY),
                   },
                 );
       } catch (error) {
@@ -2461,7 +2471,7 @@ export class TeamApiServer {
           !connection.capabilities.has("hosted-site-event-markers") ||
           event.snapshot.messages.some((message) => !markerSupported(message.itemType, connection.capabilities)))
       ) {
-        const key = `${blockedKey}:${protocol}:${connection.capabilities.has("opencode")}:${connection.capabilities.has("routine-event-markers")}:${connection.capabilities.has("routine-run-event-markers")}:${connection.capabilities.has("hosted-site-event-markers")}:${connection.capabilities.has(SETTING_LINK_MARKERS_CAPABILITY)}:${connection.capabilities.has(ROUTINE_QUIET_ANSWERS_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_VAULT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_LOCATION_CAPABILITY)}:${connection.capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)}:${connection.capabilities.has(SKILL_LEARNING_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)}:${connection.capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY)}:${connection.capabilities.has(ATTACHMENT_THUMBHASH_CAPABILITY)}:${encodingOptions.preserveSemanticTags}`;
+        const key = `${blockedKey}:${protocol}:${connection.capabilities.has("opencode")}:${connection.capabilities.has("routine-event-markers")}:${connection.capabilities.has("routine-run-event-markers")}:${connection.capabilities.has("hosted-site-event-markers")}:${connection.capabilities.has(SETTING_LINK_MARKERS_CAPABILITY)}:${connection.capabilities.has(ROUTINE_QUIET_ANSWERS_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_VAULT_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_LOCATION_CAPABILITY)}:${connection.capabilities.has(TEAM_UI_BLOCK_HEALTH_CAPABILITY)}:${connection.capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)}:${connection.capabilities.has(SKILL_LEARNING_CAPABILITY)}:${connection.capabilities.has(TEAM_PROMPT_DETAIL_CAPABILITY)}:${connection.capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY)}:${connection.capabilities.has(ATTACHMENT_THUMBHASH_CAPABILITY)}:${encodingOptions.preserveSemanticTags}`;
         let filtered = filteredConversationPayloads.get(key);
         if (!filtered) {
           filtered = encodeEvent(
@@ -3202,9 +3212,12 @@ export class TeamApiServer {
     const withLocation = route.capabilities.has(TEAM_UI_BLOCK_LOCATION_CAPABILITY)
       ? withUiBlockLocationRequests(withVault, effortValue)
       : withVault;
-    const withPayments = route.capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)
-      ? withNearPayments(withLocation, effortValue)
+    const withHealth = route.capabilities.has(TEAM_UI_BLOCK_HEALTH_CAPABILITY)
+      ? withUiBlockHealthRequests(withLocation, effortValue)
       : withLocation;
+    const withPayments = route.capabilities.has(TEAM_NEAR_PAYMENT_CAPABILITY)
+      ? withNearPayments(withHealth, effortValue)
+      : withHealth;
     const withSkills = route.capabilities.has(SKILL_LEARNING_CAPABILITY)
       ? withSkillSuggestionNames(withPayments, effortValue)
       : withPayments;
@@ -4123,6 +4136,7 @@ const EVENT_ENCODING_CAPABILITIES = [
   TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY,
   TEAM_UI_BLOCK_VAULT_CAPABILITY,
   TEAM_UI_BLOCK_LOCATION_CAPABILITY,
+  TEAM_UI_BLOCK_HEALTH_CAPABILITY,
   TEAM_NEAR_PAYMENT_CAPABILITY,
   SKILL_LEARNING_CAPABILITY,
   TEAM_PROMPT_DETAIL_CAPABILITY,
@@ -4133,6 +4147,7 @@ const EVENT_ENCODING_CAPABILITIES = [
   TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY,
   ATTACHMENT_THUMBHASH_CAPABILITY,
   AGENT_TURN_RETRY_CAPABILITY,
+  CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY,
 ];
 
 function eventEncodingKey(capabilities: ReadonlySet<string>, options: { preserveSemanticTags?: boolean }): string {

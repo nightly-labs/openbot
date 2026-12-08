@@ -1,5 +1,30 @@
 [
   {
+    "version": "0.86.1",
+    "date": "2026-12-08",
+    "notices": ["Werk je aangesloten server bij naar 0.86.1 om WhatsApp-agents daar te verbinden."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Verbind tot 5 WhatsApp-agents met hun API-sleutels in Marktplaats › Apps › WhatsApp, en kies de OpenBot-agent die op elk antwoordt."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Een WhatsApp-nummer als apparaat koppelen is nu de oude manier. Een nummer dat al gekoppeld is, blijft werken."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Een agent kan de status van zijn teamgenoten weer controleren wanneer een bericht in de wachtrij beschadigd is."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.86.0",
     "date": "2026-12-07",
     "notices": ["Werk je aangesloten server bij naar 0.86.0 om de nieuwe serverfuncties te gebruiken."],

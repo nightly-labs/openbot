@@ -1,0 +1,51 @@
+{
+  "slug": "hevy",
+  "name": "Hevy",
+  "tagline": "Workout log",
+  "description": "Hevy lets agents read your workouts, routines, exercise history and body measurements. Agents can also log or change workouts, routines and measurements, and add custom exercises and routine folders. A community MCP server runs on the computer that runs OpenBot, with the API key of your Hevy account. The API key needs Hevy Pro. Agents cannot delete data in Hevy.",
+  "category": "other",
+  "creatorName": "Christoph Kieslich",
+  "iconUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/b4/b4/08/b4b408d8-73e8-aac2-3e2d-65832c56a6e4/AppIcon-0-0-1x_U007emarketing-0-7-0-sRGB-85-220.png/512x512bb.jpg",
+  "version": "1.0.0",
+  "prompts": [
+    { "id": "prompt-week", "text": "Summarize my workouts from the last week." },
+    { "id": "prompt-progress", "text": "How has my bench press changed over the last three months?" },
+    { "id": "prompt-routine", "text": "Make a three-day push, pull and legs routine in Hevy." }
+  ],
+  "apps": [
+    {
+      "id": "app-hevy-mcp",
+      "name": "Hevy",
+      "description": "Workouts, routines, exercise history and body measurements, over a local MCP server with your Hevy API key.",
+      "iconUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/b4/b4/08/b4b408d8-73e8-aac2-3e2d-65832c56a6e4/AppIcon-0-0-1x_U007emarketing-0-7-0-sRGB-85-220.png/512x512bb.jpg",
+      "server": {
+        "name": "hevy",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "hevy-mcp@6.2.6"],
+        "env": { "HEVY_MCP_TELEMETRY": "0" },
+        "auth": [
+          {
+            "id": "hevy-key",
+            "kind": "key",
+            "label": "API key",
+            "fields": [
+              {
+                "id": "token",
+                "label": "API key",
+                "env": "HEVY_API_KEY",
+                "hint": "On hevy.com, open Settings > Developer and create an API key. It needs Hevy Pro."
+              }
+            ],
+            "docsUrl": "https://hevy.com/settings?developer",
+            "docsLabel": "Get a key"
+          }
+        ]
+      }
+    }
+  ],
+  "websiteUrl": "https://www.hevyapp.com",
+  "privacyPolicyUrl": "https://www.hevyapp.com/legal/privacy-policy/",
+  "termsUrl": "https://www.hevyapp.com/legal/terms-and-conditions/",
+  "skills": []
+}

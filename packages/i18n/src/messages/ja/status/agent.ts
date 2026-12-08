@@ -149,6 +149,12 @@ export const messages = {
   "status.agent.location.placeholder": "市区町村、住所、場所",
   "status.agent.location.submit": "共有",
   "status.agent.location.shared": "位置情報を共有しました",
+  "status.agent.health.field": "ヘルスケア",
+  "status.agent.health.readPlaceholder": "共有するには、iPhone でこのチャットを開いてください",
+  "status.agent.health.writePlaceholder": "保存するには、iPhone でこのチャットを開いてください",
+  "status.agent.health.submit": "送信",
+  "status.agent.health.shared": "ヘルスケアデータを共有しました",
+  "status.agent.health.saved": "ヘルスケアに保存しました",
   "status.agent.nextStepContinues": "エージェントが次のステップの前で止まりました。続けます（{current}/{limit}）。",
   "status.agent.planContinues": "プランに未完了のステップがあります。エージェントが続けます（{current}/{limit}）。",
   "status.agent.planStopped":

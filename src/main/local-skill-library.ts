@@ -212,11 +212,15 @@ export class LocalSkillLibrary {
   private currentAt(id: string, expectedRevision: number): Effect.Effect<MarketplaceSkillDetail, LocalSkillFailure> {
     return Effect.gen({ self: this }, function* () {
       const current = yield* this.get(id);
-      if (current.version !== expectedRevision)
-        return yield* new LocalSkillFailure({
-          cause: new Error("The skill changed. Read its latest revision before revising it."),
-        });
-      return current;
+      if (current.version === expectedRevision) return current;
+      const revisions = { revision: String(expectedRevision), latest: String(current.version) };
+      return yield* new LocalSkillFailure({
+        cause: new Error(
+          expectedRevision > current.version
+            ? sourceText("error.skill.localRevisionAhead", revisions)
+            : sourceText("error.skill.localRevisionChanged", revisions),
+        ),
+      });
     });
   }
 

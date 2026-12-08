@@ -1,5 +1,28 @@
 [
   {
+    "version": "0.86.1",
+    "date": "2026-12-08",
+    "notices": ["Atualize o servidor em que você entrou para a versão 0.86.1 para conectar os agentes do WhatsApp lá."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Conecte até 5 agentes do WhatsApp com as chaves de API deles em Loja › Apps › WhatsApp e escolha o agente do OpenBot que responde a cada um."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Vincular um número do WhatsApp como dispositivo agora é o método antigo. Um número que já está vinculado continua funcionando."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": ["Um agente pode verificar o status dos colegas de novo quando uma mensagem na fila está danificada."]
+      }
+    ]
+  },
+  {
     "version": "0.86.0",
     "date": "2026-12-07",
     "notices": ["Atualize para a versão 0.86.0 o servidor em que você entrou para usar os novos recursos do servidor."],

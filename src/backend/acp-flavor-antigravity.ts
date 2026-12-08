@@ -74,7 +74,7 @@ function geminiMcpLoadFailure(text: string): { name: string; reason: string } | 
 }
 
 const GEMINI_NETWORK_FAILURE =
-  /\bconnection reset by peer\b|\bunexpected EOF\b|\bforcibly closed by the remote host\b/u;
+  /\bconnection reset by peer\b|\bunexpected EOF\b|\bforcibly closed by the remote host\b|\bnetwork issue connecting to the server\b/u;
 
 const GEMINI_REQUEST_FAILURES = [
   ["error.provider.antigravityLocationUnsupported", /\bUser location is not supported\b/iu],

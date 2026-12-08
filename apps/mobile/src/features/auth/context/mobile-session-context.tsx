@@ -39,6 +39,7 @@ import {
 import { startMobileAccountLive } from "@/features/auth/model/mobile-account-live";
 import { deleteChatMedia } from "@/features/chat/model/chat-media-folder";
 import { deleteComposerDrafts } from "@/features/chat/model/composer-drafts";
+import { deleteHealthAlwaysAllowed } from "@/features/chat/model/health-always-allowed";
 import { deleteLocationAlwaysAllowed } from "@/features/chat/model/location-always-allowed";
 import { deleteSideQuestions } from "@/features/chat/model/side-questions";
 import { clearPushNotificationInbox } from "@/features/push-notifications/push-notification-inbox";
@@ -86,6 +87,7 @@ function deletePhoneCopy() {
   deleteAgentAvatars();
   deleteChatMedia();
   deleteLocationAlwaysAllowed();
+  deleteHealthAlwaysAllowed();
   deleteSignalHomes();
 }
 

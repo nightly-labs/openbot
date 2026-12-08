@@ -1333,6 +1333,8 @@ export class BillingService {
       }
       if (isCreditCheckoutEvent(event)) return yield* this.#recordEvent(event, now);
       if (isCreditInvoiceEvent(event)) {
+        if (event.type === "invoice.paid" && this.#sales)
+          yield* this.#sales.paidCreditInvoice(event).pipe(Effect.mapError(() => new BillingOperationError({})));
         if (this.#oss) yield* this.#oss.record(event);
         return yield* this.#recordEvent(event, now);
       }

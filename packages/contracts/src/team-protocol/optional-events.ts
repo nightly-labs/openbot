@@ -16,6 +16,7 @@ import { type BrowserUserControlEvent, browserUserControlEvent } from "./browser
 import { type ChannelEvent, channelEvent } from "./channels-v1";
 import { type ChatColorsEvent, chatColorsEvent } from "./chat-colors-v1";
 import { type ClientBrowserCommandEvent, clientBrowserCommandEvent } from "./client-browser-v1";
+import { withAgentTaskDeltaItemType } from "./conversation-delta-item-type-v1";
 import { type CrmEvent, crmEvent } from "./crm-v1";
 import { type DashboardEvent, dashboardEvent } from "./dashboard-v1";
 import {
@@ -109,6 +110,7 @@ export type OptionalTeamEvent =
 export interface OptionalTeamEventOptions {
   agentTaskUiBlocks?: boolean;
   promptMultiSelect?: boolean;
+  deltaItemType?: boolean;
 }
 
 export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOptions): OptionalTeamEvent | null {
@@ -161,7 +163,11 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     emailSyncEvent(value) ??
     emailTemplatesEvent(value);
   const withBlocks = event && options?.agentTaskUiBlocks ? withAgentTaskEventUiBlocks(event, value) : event;
-  return withBlocks && options?.promptMultiSelect ? withAgentTaskEventPromptMultiSelect(withBlocks, value) : withBlocks;
+  const withMultiSelect =
+    withBlocks && options?.promptMultiSelect ? withAgentTaskEventPromptMultiSelect(withBlocks, value) : withBlocks;
+  return withMultiSelect && options?.deltaItemType
+    ? withAgentTaskDeltaItemType(withMultiSelect, value)
+    : withMultiSelect;
 }
 
 export function optionalTeamEventToCurrent(event: OptionalTeamEvent) {

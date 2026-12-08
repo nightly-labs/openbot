@@ -1,5 +1,28 @@
 [
   {
+    "version": "0.86.1",
+    "date": "2026-12-08",
+    "notices": ["Update your joined server to 0.86.1 to connect WhatsApp agents there."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Connect up to 5 WhatsApp agents with their API keys in Marketplace › Apps › WhatsApp, and select the OpenBot agent that answers each one."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Linking a WhatsApp number as a device is now the legacy way. A number that is already linked keeps working."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": ["An agent can check the status of its teammates again when a queued message is damaged."]
+      }
+    ]
+  },
+  {
     "version": "0.86.0",
     "date": "2026-12-07",
     "notices": ["Update your joined server to 0.86.0 to use the new server features."],
