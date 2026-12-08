@@ -4587,10 +4587,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       ),
     );
     if (!hung || !transport.running) return false;
-    if (transport.lastOutputAt >= probedAt) {
+    if (transport.lastStdoutAt >= probedAt) {
       this.emit(
         "diagnostic",
-        `${this.#label} did not answer session/list in ${Date.now() - probedAt} ms but still writes output; keeping its process.`,
+        `${this.#label} did not answer session/list in ${Date.now() - probedAt} ms but still sends ACP messages; keeping its process.`,
       );
       return false;
     }

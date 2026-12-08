@@ -64,7 +64,7 @@ interface Report {
   antigravity?: { stalled: boolean; stopStatus: string | null };
   antigravitySilent?: { status: string | null; error: string | null; elapsedMs: number };
   antigravityBusyList?: { endedBeforeStop: boolean; lists: number; stopStatus: string | null };
-  antigravityHungList?: { status: string | null; error: string | null; elapsedMs: number };
+  antigravityHungList?: { mode: string; status: string | null; error: string | null; elapsedMs: number }[];
   slowResume?: { status: string | null; reply: string; resumes: number };
   antigravityOpenStep?: {
     longStepStatus: string | null;
@@ -556,12 +556,16 @@ try {
     STALL_MS,
   );
   const busyListThread = await startThread(busyList, { cwd: workspace });
+  const busyListKept = new Promise<void>((settle) => {
+    busyList.on("diagnostic", (message: string) => {
+      if (message.includes("keeping its process")) settle();
+    });
+  });
   let busyListEnded = false;
   const busyListTurn = runTurn(busyList, busyListThread, { text: "hang", timeoutMs: STALL_MS * 20 }).finally(() => {
     busyListEnded = true;
   });
-  await waitForEntry(busyListLog, (entry) => entry.event === "prompt" && entry.text === "hang");
-  await new Promise((settle) => setTimeout(settle, STALL_MS * 5));
+  await busyListKept;
   const busyListEndedBeforeStop = busyListEnded;
   await runCauseEffect(busyList.request("turn/interrupt", { threadId: busyListThread }, (value) => value));
   const busyListStop = await busyListTurn;
@@ -574,30 +578,40 @@ try {
   assert.equal(busyListEndedBeforeStop, false, "A session process that still writes output is kept.");
   assert.equal(busyListStop.status, "interrupted", "A stop still ends the turn of the busy session.");
 
-  const hungList = await open(
-    "antigravity",
-    ANTIGRAVITY_ACP_FLAVOR,
-    join(root, "antigravity-hung-list.jsonl"),
-    { FAKE_LIST: "hang" },
-    undefined,
-    undefined,
-    STALL_MS,
-    ["acp"],
-    STALL_MS,
-  );
-  const hungListThread = await startThread(hungList, { cwd: workspace });
-  const hungListTurn = await timed(() => runTurn(hungList, hungListThread, { text: "hang", timeoutMs: STALL_MS * 20 }));
-  report.antigravityHungList = {
-    status: hungListTurn.value.status,
-    error: hungListTurn.value.error,
-    elapsedMs: hungListTurn.elapsedMs,
-  };
-  assert.equal(hungListTurn.value.status, "failed", "A silent session process that does not answer is ended.");
-  assert.equal(
-    hungListTurn.value.error,
-    sourceText("error.provider.acpUnresponsive", { provider: "Gemini" }),
-    "The failure says that Gemini did not answer.",
-  );
+  report.antigravityHungList = [];
+  for (const mode of ["hang", "noisy"] as const) {
+    const hungList = await open(
+      "antigravity",
+      ANTIGRAVITY_ACP_FLAVOR,
+      join(root, `antigravity-${mode}-list.jsonl`),
+      { FAKE_LIST: mode },
+      undefined,
+      undefined,
+      STALL_MS,
+      ["acp"],
+      STALL_MS,
+    );
+    const hungListThread = await startThread(hungList, { cwd: workspace });
+    const hungListTurn = await timed(() =>
+      runTurn(hungList, hungListThread, { text: "hang", timeoutMs: STALL_MS * 20 }),
+    );
+    report.antigravityHungList.push({
+      mode,
+      status: hungListTurn.value.status,
+      error: hungListTurn.value.error,
+      elapsedMs: hungListTurn.elapsedMs,
+    });
+    assert.equal(
+      hungListTurn.value.status,
+      "failed",
+      `A session process that does not answer and sends no ACP message is ended (${mode}).`,
+    );
+    assert.equal(
+      hungListTurn.value.error,
+      sourceText("error.provider.acpUnresponsive", { provider: "Gemini" }),
+      "The failure says that Gemini did not answer.",
+    );
+  }
 
   const openStepFlavor: AcpFlavor = { ...silentFlavor, openToolStallMs: TOOL_MS * 2 };
   const openStep = await open("antigravity", openStepFlavor, join(root, "antigravity-open-step.jsonl"));

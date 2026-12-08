@@ -64,9 +64,10 @@ function restore(request: AcpRequest, peer: AcpPeer): void {
 function listSessions(request: AcpRequest, peer: AcpPeer): void {
   logEntry({ event: "session/list" });
   if (listAnswer === "answer") peer.reply(request, {});
+  if (listAnswer === "busy") setInterval(() => peer.notify("_fake/working", {}), 100);
 }
 
-if (listAnswer === "busy") setInterval(() => process.stderr.write("working\n"), 100);
+if (listAnswer === "noisy") setInterval(() => process.stderr.write("working\n"), 100);
 
 function promptText(params: AcpParams): string {
   const text = (params.prompt ?? []).map((block) => block.text ?? "").join("");
