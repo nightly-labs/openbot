@@ -246,6 +246,7 @@ interface HistoryEntry {
   createdAt: string;
   answeredBy?: { id: string; name: string };
   status?: "interrupted" | "failed";
+  questionStatus?: "answered" | "cancelled" | "expired" | "unresolved";
   text: string;
   offset: number;
   nextOffset: number | null;
@@ -529,6 +530,9 @@ export class HistoryTools {
         ...(answeredBy ? { answeredBy: { id: answeredBy.id, name: redact(answeredBy.name) } } : {}),
         ...(row.beforeReset ? { beforeNewChat: true as const } : {}),
         ...(message.status === "interrupted" || message.status === "failed" ? { status: message.status } : {}),
+        ...(message.questionPrompt
+          ? { questionStatus: message.questionPrompt.resolution?.status ?? ("unresolved" as const) }
+          : {}),
         text: excerpt,
         offset,
         nextOffset: offset + excerpt.length < text.length ? offset + excerpt.length : null,
