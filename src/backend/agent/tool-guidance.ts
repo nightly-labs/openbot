@@ -51,7 +51,7 @@ function browserGuidance(tool: string, options: ToolGuidanceOptions): string[] {
     "Before a sign-in, code, or takeover, describe submit_secret, list_logins, and request_takeover; before a checkout or address form, describe list_vault_items and fill_card. Never ask for a password, code, or card number in chat.",
     "At a checkout that the user approved, when the bank sends a 3-D Secure code to mail or SMS that you can read, such as an open mail tab, reload that page, wait up to a minute, and type the newest code yourself once, only when it names the same merchant and amount. Else, or when refused, use request_takeover.",
     "When a service in the browser has an OpenBot plugin that is not in your tools, also after a failed sign-in or a teammate's sign-in request, call openbot.suggest_marketplace_app.",
-    "On a task that the user asked for, also in a routine run, try to solve a CAPTCHA or a human check yourself from a screenshot; never send it to a solver service or another site. Use request_takeover only when it stays after 3 tries.",
+    "On a task that the user asked for, also in a routine run, try to solve a CAPTCHA or a human check yourself from a screenshot: pick its images, move its slider, or type the characters in its picture. Never type other data that the check asks for, and never send it to a solver service or another site. Use request_takeover only when it stays after 3 tries or you cannot see its picture.",
     "In a routine run, nobody answers: report a sign-in that needs the user, not a takeover. Otherwise wait for request_takeover to return, because the end of your turn cancels it. After an error or a cancel, no request stays open, so do not tell the user to sign in through it.",
   ].join("\n");
   const signIn = [

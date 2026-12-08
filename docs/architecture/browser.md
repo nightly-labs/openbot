@@ -197,7 +197,7 @@ secret's site. The host checks this when the card opens and again before the fil
 requires human takeover. The site check uses the last two host labels, which can refuse two sites
 under one public suffix but cannot allow one site. Independent tabs remain eligible for secure input. Account selection without secret entry remains automated.
 Agents use `list_tabs` after sign-in actions and inspect the new tab before continuing. Secure input
-and takeover still handle passwords, codes, CAPTCHA, and passkeys. Blocked requests produce a
+and takeover still handle passwords, codes, passkeys, and a CAPTCHA that the agent could not solve. Blocked requests produce a
 reason without including authentication URLs or request data.
 Agent instructions keep the viewport stable during sign-in and require fresh targets after page
 changes or covered-target errors. X Google sign-in starts on the landing page after cookie consent.
@@ -234,11 +234,13 @@ leaves the rest for the next read and reports `checking`, whose `next` asks for 
 check that stays after the full wait reads as `needs-user` at once.
 The snapshot then has a `challenge` field with `status` (`cleared`, `checking`, `click-once`,
 `needs-user` or `blocked`), the vendor, the wait, and `next`, the step that the agent takes. For a check
-that needs a person, the agent first tries to solve it from a screenshot, with click, type, or drag,
-on a task that the user asked for, also in a routine run. After 3 tries that fail, or when a
-screenshot is refused, it asks for `request_takeover` (in a routine run, a report). A block asks for
-a report. Each `next` also tells the agent not to reload or retry the check and not to send it to a
-solver service, so the guidance needs no separate rule.
+that needs a person, the agent first tries to solve it from a screenshot on a task that the user
+asked for, also in a routine run: it picks the images, moves the slider, or types the characters in
+the picture, and never types other data that the page asks for. After 3 tries that fail, when a
+screenshot is refused, or when the model cannot see the picture, it asks for `request_takeover` (in
+a routine run, a report). A block asks for a report. The `next` texts tell the agent not to reload
+the check, and the needs-user text also forbids a solver service, so the guidance needs no separate
+rule.
 
 Many checks of the Turnstile, reCAPTCHA and hCaptcha widgets pass with one click on their checkbox.
 The script finds the frame of a widget of the normal size in the viewport and gives the checkbox
