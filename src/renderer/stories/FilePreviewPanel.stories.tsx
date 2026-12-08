@@ -180,10 +180,39 @@ export const FileFromServer: Story = {
   },
 };
 
+const TRANSFER_TOTAL = 48_234_496;
+const TRANSFER_STEP = 786_432;
+const TRANSFER_TICK_MS = 250;
+
 export const FileFromServerWithProgress: Story = {
   name: "File from a joined server with progress",
-  args: {
-    ...FileFromServer.args,
-    transfer: { received: 2_621_440, total: 4_194_304 },
+  args: FileFromServer.args,
+  render: (args) => {
+    const [received, setReceived] = createSignal<number | null>(null);
+    const transfer = () => {
+      const bytes = received();
+      return bytes === null ? undefined : { received: bytes, total: TRANSFER_TOTAL };
+    };
+    const download = () =>
+      new Promise<void>((resolve) => {
+        setReceived(0);
+        const timer = window.setInterval(() => {
+          const next = Math.min(TRANSFER_TOTAL, (received() ?? 0) + TRANSFER_STEP);
+          setReceived(next);
+          if (next < TRANSFER_TOTAL) return;
+          window.clearInterval(timer);
+          setReceived(null);
+          resolve();
+        }, TRANSFER_TICK_MS);
+      });
+    return meta.render({
+      ...args,
+      onOpenExternally: download,
+      onDownload: download,
+      onReveal: download,
+      get transfer() {
+        return transfer();
+      },
+    });
   },
 };

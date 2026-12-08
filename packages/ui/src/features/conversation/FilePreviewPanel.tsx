@@ -18,6 +18,7 @@ import {
   FolderOpen,
   LabelTooltip,
   LabelTooltipTrigger,
+  Progress,
   RadialProgress,
   WrapText,
   X,
@@ -105,13 +106,27 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
     return Math.min(100, Math.floor((transfer.received / transfer.total) * 100));
   };
   const progress = (action: FileToolbarAction) => (busy(action) ? transferPercent() : undefined);
-  const transferStatus = (action: FileToolbarAction) => {
+  const [transferRate, setTransferRate] = createSignal<number | null>(null);
+  let transferStart: { at: number; received: number } | null = null;
+  createEffect(
+    () => (busyAction() === null ? undefined : props.transfer),
+    (transfer) => {
+      const now = Date.now();
+      if (!transfer || !transferStart || transfer.received < transferStart.received) {
+        transferStart = transfer ? { at: now, received: transfer.received } : null;
+        setTransferRate(null);
+        return;
+      }
+      const seconds = (now - transferStart.at) / 1000;
+      const bytes = transfer.received - transferStart.received;
+      if (seconds >= MIN_RATE_SECONDS && bytes > 0) setTransferRate(bytes / seconds);
+    },
+  );
+  const transferTooltip = (action: FileToolbarAction) => {
     const transfer = props.transfer;
-    if (!transfer || !busy(action) || transfer.total <= 0) return undefined;
-    return t("attachment.downloadProgress", {
-      received: format.fileSizeAmount(transfer.received, transfer.total),
-      total: format.fileSize(transfer.total),
-    });
+    const percent = progress(action);
+    if (!transfer || percent === undefined) return undefined;
+    return <TransferTooltip transfer={transfer} percent={percent} rate={transferRate()} />;
   };
   const runToolbarAction = (action: FileToolbarAction, handler: FileToolbarHandler) => {
     if (busy(action)) return;
@@ -341,7 +356,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
             label={t("preview.panel.openExternally")}
             busy={busy("open")}
             progress={progress("open")}
-            status={transferStatus("open")}
+            tooltip={transferTooltip("open")}
             onClick={() => runToolbarAction("open", props.onOpenExternally)}
           >
             <ExternalLink class="browser-toolbar-icon" />
@@ -353,7 +368,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
               label={t("preview.panel.download")}
               busy={busy("download")}
               progress={progress("download")}
-              status={transferStatus("download")}
+              tooltip={transferTooltip("download")}
               onClick={() => runToolbarAction("download", download())}
             >
               <Download class="browser-toolbar-icon" />
@@ -366,7 +381,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
               label={t("preview.panel.reveal")}
               busy={busy("reveal")}
               progress={progress("reveal")}
-              status={transferStatus("reveal")}
+              tooltip={transferTooltip("reveal")}
               onClick={() => runToolbarAction("reveal", reveal())}
             >
               <FolderOpen class="browser-toolbar-icon" />
@@ -507,13 +522,55 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
   );
 }
 
+const MIN_RATE_SECONDS = 0.5;
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+
+function timeLeftParts(seconds: number): { value: number; unit: "second" | "minute" | "hour" } {
+  if (seconds < SECONDS_PER_MINUTE) return { value: Math.max(1, Math.ceil(seconds)), unit: "second" };
+  const minutes = Math.ceil(seconds / SECONDS_PER_MINUTE);
+  if (minutes < MINUTES_PER_HOUR) return { value: minutes, unit: "minute" };
+  return { value: Math.ceil(minutes / MINUTES_PER_HOUR), unit: "hour" };
+}
+
+function TransferTooltip(props: { transfer: FileTransferProgress; percent: number; rate: number | null }) {
+  const { t, format } = useText();
+  const speed = () => (props.rate === null ? undefined : format.fileSize(Math.round(props.rate)));
+  const timeLeft = () => {
+    const rate = props.rate;
+    const remaining = props.transfer.total - props.transfer.received;
+    if (rate === null || remaining <= 0) return undefined;
+    const { value, unit } = timeLeftParts(remaining / rate);
+    return format.number(value, { style: "unit", unit, unitDisplay: "short" });
+  };
+  return (
+    <div class="file-preview-transfer-card">
+      <div class="file-preview-transfer-head">
+        <span>{t("preview.panel.transfer.title")}</span>
+        <span class="file-preview-transfer-percent">{format.percent(props.percent / 100)}</span>
+      </div>
+      <Progress class="file-preview-transfer-bar" value={props.percent} aria-hidden="true" />
+      <div class="file-preview-transfer-details">
+        <span>
+          {t("attachment.downloadProgress", {
+            received: format.fileSizeAmount(props.transfer.received, props.transfer.total),
+            total: format.fileSize(props.transfer.total),
+          })}
+        </span>
+        <Show when={speed()}>{(size) => <span>{t("preview.panel.transfer.speed", { size: size() })}</span>}</Show>
+        <Show when={timeLeft()}>{(time) => <span>{t("preview.panel.transfer.timeLeft", { time: time() })}</span>}</Show>
+      </div>
+    </div>
+  );
+}
+
 function HeaderButton(props: {
   label: string;
   class?: string;
   pressed?: boolean;
   busy?: boolean;
   progress?: number | undefined;
-  status?: string | undefined;
+  tooltip?: JSX.Element | undefined;
   onClick: () => void;
   "data-cuelume-tap"?: string;
   children: JSX.Element;
@@ -522,7 +579,10 @@ function HeaderButton(props: {
   const spinning = () => props.busy === true && props.progress === undefined;
   const busy = () => (props.busy ? "true" : undefined);
   return (
-    <LabelTooltip content={props.status ?? props.label}>
+    <LabelTooltip
+      content={props.tooltip ?? props.label}
+      class={props.tooltip ? "file-preview-transfer-tooltip" : undefined}
+    >
       <LabelTooltipTrigger
         as={Button}
         variant="ghost"
