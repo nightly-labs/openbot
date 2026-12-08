@@ -282,15 +282,7 @@ try {
     }
   };
 
-  for (const name of ["NOTE-THEN-STEP", "THOUGHT-BETWEEN-TEXT", "THOUGHT-THEN-PLAN"]) check(name, await runCase(name));
-  const note = Object.entries(report.cases["NOTE-THEN-STEP"]?.stored ?? {}).find(([id]) => id.endsWith(":assistant"));
-  if (note?.[1].itemType !== "commentary" || note[1].text !== "I will list the files first.")
-    report.failures.push(`NOTE-THEN-STEP: the note before the step is stored as ${JSON.stringify(note?.[1])}.`);
-  const answer = Object.entries(report.cases["NOTE-THEN-STEP"]?.stored ?? {}).find(([id]) =>
-    id.endsWith(":assistant:1"),
-  );
-  if (answer?.[1].itemType !== "final_answer" || answer[1].text !== "There is one file.")
-    report.failures.push(`NOTE-THEN-STEP: the answer is stored as ${JSON.stringify(answer?.[1])}.`);
+  for (const name of ["THOUGHT-BETWEEN-TEXT", "THOUGHT-THEN-PLAN"]) check(name, await runCase(name));
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

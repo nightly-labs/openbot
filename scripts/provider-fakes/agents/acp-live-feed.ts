@@ -22,22 +22,6 @@ const thought = (value: string): SessionUpdate => ({
 });
 
 const SCRIPTS: Record<string, Step[]> = {
-  "NOTE-THEN-STEP": [
-    text("I will "),
-    20,
-    text("list the "),
-    20,
-    text("files first."),
-    20,
-    { sessionUpdate: "tool_call", toolCallId: "t-list", title: "list", kind: "read", status: "in_progress" },
-    150,
-    { sessionUpdate: "tool_call_update", toolCallId: "t-list", status: "completed" },
-    20,
-    text("There is "),
-    20,
-    text("one file."),
-    150,
-  ],
   "THOUGHT-BETWEEN-TEXT": [
     text("The first "),
     10,

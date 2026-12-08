@@ -4080,7 +4080,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             params: {
               threadId: thread.id,
               turnId: turn.id,
-              item: { id: turn.itemId, type: "agentMessage", phase: "commentary" },
+              item: { id: turn.itemId, type: "agentMessage", phase: "final_answer" },
             },
           });
         this.emit("notification", {
