@@ -2099,6 +2099,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           Boolean(this.#store.get(agentId)?.pendingRuntime) && this.#runtimeHandoverBusy(agentId),
         settleStaleTaskTurns: (agentId) => this.#settleStaleTaskTurnsOnce(agentId),
         signInWait: (agentId, provider) => this.signInWaits.note(agentId, provider),
+        stoppedTurnBlocks: (agentId) => this.#stoppedTurnBlocks(agentId),
+        waitsForStoppedTurn: (agentId) => this.#waitsForStoppedTurn(agentId),
         followUsageLimit: (agentId) => {
           if (this.#startPendingRuntime(agentId)) return true;
           if (!this.#usageLimitMove(agentId)) return this.#returnCheckPending(agentId);
@@ -2754,6 +2756,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const work = this.#activeWork(
       (agentId) => this.#queueWaitsForLimitReset(agentId) || this.#queueWaitsForSignIn(agentId),
     );
+    if (this.#turn.holdsRestartForBackgroundWork(Date.now())) work.push("background-work");
     return this.#attention.hasDetachedQuestionHoldingRestart() ? [...work, "open-question"] : work;
   }
 
@@ -7243,9 +7246,30 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #providerRestartHold(agentId: string): QueueHold | null {
     const agent = this.#store.get(agentId);
     const provider = agent ? providerForAgent(agent) : null;
-    return provider && (this.#providers.isReplacingCli(provider) || this.#drain.awaitsEndpointReload(agentId))
+    return provider &&
+      (this.#providers.isReplacingCli(provider) ||
+        this.#drain.awaitsEndpointReload(agentId) ||
+        this.#stoppedTurnBlocks(agentId))
       ? { reason: "provider-restart", provider }
       : null;
+  }
+
+  #stoppedTurnBlocks(agentId: string): boolean {
+    const agent = this.#store.get(agentId);
+    const blocked = agent ? this.#providers.runningAgentClient(agent)?.blockedThreads?.() : undefined;
+    if (!blocked?.size) return false;
+    const threadId = this.#store.activeProviderSession(agentId)?.externalSessionId;
+    return threadId !== undefined && blocked.has(threadId);
+  }
+
+  #waitsForStoppedTurn(agentId: string): boolean {
+    const agent = this.#store.get(agentId);
+    if (!agent || !this.#stoppedTurnBlocks(agentId)) return false;
+    const provider = providerForAgent(agent);
+    return (
+      this.#providers.runningAgentClient(agent) === this.#providers.currentClient(provider) &&
+      this.#isProviderBusyApartFrom(provider, agentId)
+    );
   }
 
   #signInHold(agentId: string): QueueHold | null {
@@ -7811,20 +7835,21 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ),
       );
     const provider = providerForAgent(agent);
-    yield* this.#providers.ensureProvider(provider).pipe(
-      Effect.catchIf(
-        (failure) =>
-          this.#providers.signInRecheckPending(provider) &&
-          this.#providers.signInRequired(provider) &&
-          failure.cause instanceof Error &&
-          failure.cause.message ===
-            this.#providers.status().providers?.find((status) => status.id === provider)?.message,
-        () => Effect.void,
-      ),
-      Effect.mapError(
-        (failure) => new AgentLifecycleFailed({ operation: "ensure message provider", cause: failure.cause }),
-      ),
-    );
+    if (!this.#providers.wakesAfterIdleStop(provider))
+      yield* this.#providers.ensureProvider(provider).pipe(
+        Effect.catchIf(
+          (failure) =>
+            this.#providers.signInRecheckPending(provider) &&
+            this.#providers.signInRequired(provider) &&
+            failure.cause instanceof Error &&
+            failure.cause.message ===
+              this.#providers.status().providers?.find((status) => status.id === provider)?.message,
+          () => Effect.void,
+        ),
+        Effect.mapError(
+          (failure) => new AgentLifecycleFailed({ operation: "ensure message provider", cause: failure.cause }),
+        ),
+      );
     yield* lifecycleStep("validate message recipient", validateRecipient);
     const taskId = input.taskId;
     const task = taskId

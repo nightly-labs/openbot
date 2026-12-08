@@ -71,21 +71,46 @@ function isElicitationOptionAnswer(text: string, answer: string | undefined): bo
   return text === answer || elicitationOptionLabel(text) === answer;
 }
 
+type ElicitationChoice = { text: string; value: string; description: string };
+
+function titledElicitationChoices(options: unknown): ElicitationChoice[] | null {
+  if (!Array.isArray(options)) return null;
+  return options.filter(isRecord).flatMap((option) => {
+    const value = getString(option, "const");
+    if (!value) return [];
+    return [{ text: getString(option, "title") ?? value, value, description: getString(option, "description") ?? "" }];
+  });
+}
+
+function elicitationChoices(property: DynamicRecord): ElicitationChoice[] | null {
+  const items = getRecord(property, "items");
+  const source = property.type === "array" ? items : property;
+  if (!source) return null;
+  const titled =
+    property.type === "array"
+      ? (titledElicitationChoices(source.anyOf) ?? titledElicitationChoices(source.oneOf))
+      : titledElicitationChoices(source.oneOf);
+  if (titled) return titled;
+  if (!Array.isArray(source.enum)) return null;
+  return source.enum.filter(isString).map((value) => ({ text: value, value, description: "" }));
+}
+
+function isElicitationMultiSelect(property: DynamicRecord): boolean {
+  return property.type === "array" && (elicitationChoices(property)?.length ?? 0) > 0;
+}
+
+export function isElicitationChoiceAnswer(property: DynamicRecord, answer: string): boolean {
+  if (property.type === "boolean") return answer === "Yes" || answer === "No";
+  return elicitationChoices(property)?.some(({ text }) => isElicitationOptionAnswer(text, answer)) ?? false;
+}
+
 function elicitationOptions(property: DynamicRecord): Array<{ label: string; description: string }> | null {
-  if (Array.isArray(property.oneOf)) {
-    return property.oneOf.filter(isRecord).flatMap((option) => {
-      const value = getString(option, "const");
-      if (!value) return [];
-      return [
-        {
-          label: elicitationOptionLabel(getString(option, "title") ?? value),
-          description: (getString(option, "description") ?? "").slice(0, INPUT_LIMITS.promptOptionDescription),
-        },
-      ];
-    });
-  }
-  if (Array.isArray(property.enum)) {
-    return property.enum.filter(isString).map((value) => ({ label: elicitationOptionLabel(value), description: "" }));
+  const choices = elicitationChoices(property);
+  if (choices) {
+    return choices.map(({ text, description }) => ({
+      label: elicitationOptionLabel(text),
+      description: description.slice(0, INPUT_LIMITS.promptOptionDescription),
+    }));
   }
   if (property.type === "boolean") {
     return [
@@ -98,20 +123,13 @@ function elicitationOptions(property: DynamicRecord): Array<{ label: string; des
 
 export function elicitationValue(property: DynamicRecord | undefined, answers: string[]): ElicitationFieldValue {
   if (!property) return answers[0] ?? "";
-  if (property.type === "array") return answers;
+  const choices = elicitationChoices(property);
+  const choiceValue = (answer: string | undefined) =>
+    choices?.find(({ text }) => isElicitationOptionAnswer(text, answer))?.value;
+  if (property.type === "array") return answers.map((answer) => choiceValue(answer) ?? answer);
   if (property.type === "boolean") return /^(yes|true|1)$/i.test(answers[0] ?? "");
-  if (Array.isArray(property.oneOf)) {
-    const selected = property.oneOf
-      .filter(isRecord)
-      .find((option) =>
-        isElicitationOptionAnswer(getString(option, "title") ?? getString(option, "const") ?? "", answers[0]),
-      );
-    if (selected) return getString(selected, "const") ?? answers[0] ?? "";
-  }
-  if (Array.isArray(property.enum)) {
-    const selected = property.enum.filter(isString).find((value) => isElicitationOptionAnswer(value, answers[0]));
-    if (selected !== undefined) return selected;
-  }
+  const selected = choiceValue(answers[0]);
+  if (selected !== undefined) return selected;
   if (property.type === "number" || property.type === "integer") {
     const parsed = Number(answers[0]);
     return Number.isFinite(parsed) ? parsed : (answers[0] ?? "");
@@ -171,7 +189,7 @@ function elicitationConsentQuestion(params: unknown, serverName: string | null):
   };
 }
 
-export function elicitationFieldQuestions(params: unknown, subject: string): AgentPromptQuestion[] {
+function elicitationFieldQuestions(params: unknown, subject: string): AgentPromptQuestion[] {
   const properties = getRecord(getRecord(params, "requestedSchema"), "properties") ?? {};
   const message = getString(params, "message")?.trim() || undefined;
   return Object.entries(properties).flatMap(([id, property], index) => {
@@ -194,9 +212,57 @@ export function elicitationFieldQuestions(params: unknown, subject: string): Age
         ...(detail ? { detail: detail.slice(0, INPUT_LIMITS.promptQuestion) } : {}),
         isSecret: secretElicitationField(id, property),
         options: options?.slice(0, INPUT_LIMITS.promptOptions) ?? null,
+        ...(isElicitationMultiSelect(property) ? { multiSelect: true } : {}),
       },
     ];
   });
+}
+
+const CHOICE_FREE_TEXT_SUFFIXES = ["_custom", "__other", "_other"] as const;
+const NUMBERED_QUESTION_ID = /^q\d+$/u;
+
+function choiceFreeTextFields(fields: AgentPromptQuestion[], required: ReadonlySet<string>): Map<string, string> {
+  const choices = new Set(fields.filter(({ options }) => options?.length).map(({ id }) => id));
+  const freeText = new Map<string, string>();
+  for (const { id, options } of fields) {
+    if (required.has(id) || options) continue;
+    const suffix = CHOICE_FREE_TEXT_SUFFIXES.find((end) => id.endsWith(end) && choices.has(id.slice(0, -end.length)));
+    if (suffix) freeText.set(id, id.slice(0, -suffix.length));
+  }
+  return freeText;
+}
+
+function titleAsQuestion(question: AgentPromptQuestion, property: unknown): AgentPromptQuestion {
+  const title = getString(property, "title")?.trim();
+  if (!title || getString(property, "description")?.trim()) return question;
+  return { ...question, question: title.slice(0, INPUT_LIMITS.promptQuestion) };
+}
+
+function inQuestionNumberOrder(questions: AgentPromptQuestion[]): AgentPromptQuestion[] {
+  if (!questions.every(({ id }) => NUMBERED_QUESTION_ID.test(id))) return questions;
+  return questions.toSorted((left, right) => Number(left.id.slice(1)) - Number(right.id.slice(1)));
+}
+
+export function acpElicitationQuestions(
+  params: unknown,
+  questionInTitle: boolean,
+): { questions: AgentPromptQuestion[]; typedTextFields: Map<string, string> } {
+  const schema = getRecord(params, "requestedSchema");
+  const properties = getRecord(schema, "properties") ?? {};
+  const required = new Set(getArray(schema, "required").filter(isString));
+  const fields = elicitationFieldQuestions(params, "ACP");
+  const freeText = choiceFreeTextFields(fields, required);
+  const questions = inQuestionNumberOrder(
+    fields
+      .filter(({ id }) => !freeText.has(id))
+      .map((question) => (questionInTitle ? titleAsQuestion(question, properties[question.id]) : question)),
+  );
+  const typedTextFields = new Map(
+    [...freeText]
+      .filter(([id, choice]) => !id.endsWith("_custom") && !required.has(choice))
+      .map(([id, choice]) => [choice, id]),
+  );
+  return { questions, typedTextFields };
 }
 
 function mcpSignInPage(params: unknown): { url: string; address: string } | null {

@@ -372,8 +372,11 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   (`IdleThreadPool` in `src/backend/idle-thread-pool.ts`). The client opens it again from the session.
   An Antigravity turn that ends while one of its tool calls still runs, such as a daemon command, holds
   the session's process (`AcpThread.workHold`, #9551). No idle release closes it, and the provider
-  process stays, until the session does not change for 30 minutes, or for 4 hours at most. When memory
-  is low, `releaseQuietBackgroundThreads` closes a held session that did not change for 10 minutes.
+  process stays, until the session does not change for 30 minutes, or for 4 hours at most. A command
+  that is not a daemon holds the session while it runs, also with no output, until Antigravity reports
+  its end, a Stop, or 4 hours after it started (#23225). Its wake in the agent's own chat waits as long.
+  When memory is low, `releaseQuietBackgroundThreads` closes a held session that did not change for
+  10 minutes.
   When Antigravity loads a session again, it can tell the agent that a server restart stopped its
   subagents and background tasks, also when nothing ran (#15853). So when OpenBot stops a session
   with no turn and no held work, the next prompt to that session starts with a note
@@ -394,6 +397,10 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   up to `mcp_optional_startup_grace_ms` (10 s) for each slow server. So `ProviderRuntime` stops an
   idle Codex app server 30 minutes after its last use, not after the 10 minutes of the other
   provider CLIs (#16388). A Workspace only Codex process still stops after 10 minutes.
+- A message to a provider CLI that stopped for idleness is stored at once
+  (`ProviderRuntime.wakesAfterIdleStop`), and the drain starts the CLI again, so the chat shows the
+  agent working during the start. After a failed start, or after any other stop, a send waits for
+  the start and returns its error (#26012). `scripts/opencode-idle-wake-send-e2e.ts` checks both.
 - When the memory of a server is critical, `MemoryHold` releases every idle session of each kind at once.
 - A routine session is ephemeral and is not released.
 - Outside Windows, the Claude, Codex and Pi CLIs start as the leaders of their own process groups
@@ -1012,8 +1019,10 @@ failure or a lost network comes sooner, and each of its notices keeps the turn o
 
 A provider failure, such as the 502 or 504 of an overloaded endpoint, gets 10 attempts in about 90 s.
 `retryUpdate` of `OPENCODE_ACP_FLAVOR` shows each retry after a provider failure (`provider.internal`),
-a timeout or a lost connection as the turn's status, with the attempt number: OpenCode does not say
-how many attempts it makes. The first output after it replaces the status. When OpenCode gives up, a
+a timeout, a lost connection or a rate limit (`provider.rate-limit`) as the turn's status, with the
+attempt number: OpenCode does not say how many attempts it makes. A rate limit can make OpenCode wait
+for the provider's retry-after time, up to 15 minutes for each attempt, so without this status the chat
+showed only that it waited (#22155). The first output after it replaces the status. When OpenCode gives up, a
 `provider.internal` error shows `error.provider.opencodeProviderFailed`, also when its text matches
 no OpenCode 1 pattern (#10129).
 
@@ -1203,7 +1212,15 @@ file. OpenBot does not read or copy the token; the CLI reads its own file. The r
 signed-out CLI prints a sign-in link and opens no browser, and none of the `AGY_*`, `GEMINI_*`,
 `GOOGLE_*` and `SSH_*` variables of the app. A sign-in prompt on stdout or stderr stops the run at
 once. A sign-in prompt, a timeout or an answer with no usage is a failed read, so the usage gate keeps
-the last reading and waits before the next read. The
+the last reading and waits before the next read. The log line names only the failure (`sign-in`,
+`verify-account` or `other`) and the exit code, never the output: a verification answer holds a link
+with a one-time token. When Google must verify the account ("Eligibility check failed", "Verify your
+account"), the account's usage is `readFailed` with `readFailedReason: "accountVerification"`, in
+place of the last reading, and the ring and the usage details say that Google must verify the account.
+Another failed read that is not a sign-in prompt or a timeout shows `readFailed` only when the account
+has no reading. A good reading, a sign-out and the removal of the account clear the failure. The
+reason reaches joined clients with `usage-read-failed-reason-v1`; a peer without it gets only
+`readFailed`. The
 private home is deleted after the run. With no token file in the account's folder (a saved key, or a
 sign-in that the CLI kept in the OS keyring) there is no reading.
 
@@ -1358,6 +1375,11 @@ does not. That merged total is the Grok plan quota, so the reading sets `sharedQ
 hover card lists the Cursor reading too, and the ring draws the reading with the least left. A failed `GetPlanInfo` keeps the split. No token, a 401 or 403, or no percentage gives no reading. The dock poll calls
 `readCursorUsage` directly, as it does for OpenCode, so it does not start the CLI for a reading.
 `scripts/cursor-usage-e2e.ts` covers it.
+
+The Grok reading comes from `_x.ai/billing`, the personal billing of the signed-in account. When
+`_x.ai/auth/info` gives a `teamName`, the team sets the limits and that billing does not apply, so the
+Grok client gives no reading, as the Grok CLI shows no usage for a team account.
+`scripts/grok-team-usage-e2e.ts` covers it.
 
 Team API v1–v5 do not know `cursor`. The host hides Cursor agents, models, status, and sign-in
 state from peers on those versions, and the `providers-v1` to `providers-v3` routes omit it. A route

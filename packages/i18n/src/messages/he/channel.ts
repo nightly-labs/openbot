@@ -18,6 +18,8 @@ export const messages = {
   "channel.conversation.waitFolder": "ממתין - {holder} משתמש בתיקייה {folder} לפני {name}",
   "channel.conversation.waitBrowser": "ממתין - {holder} משתמש בדפדפן לפני {name}",
   "channel.conversation.waitHere": "ממתין - {name} מסיים קודם משימה אחרת",
+  "channel.conversation.waitLimit": "ממתין - {name} הגיע למגבלת השימוש",
+  "channel.conversation.waitLimitReset": "ממתין - {name} הגיע למגבלת השימוש עד {reset}",
   "channel.conversation.askSomeoneElse": "לשאול מישהו אחר",
   "channel.conversation.archivedNotice": "הערוץ נמחק. תצוגה בלבד.",
   "channel.composer.label": "הודעה לערוץ",
