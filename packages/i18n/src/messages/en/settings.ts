@@ -562,6 +562,7 @@ export const messages = defineMessages("settings", {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "My last six months with OpenBot",
   "settings.profile.activity.title": "Activity on this computer",
+  "settings.profile.activity.serverTitle": "Activity on {server}",
   "settings.profile.activity.activeDays": {
     one: "{count} active day in the past year",
     other: "{count} active days in the past year",

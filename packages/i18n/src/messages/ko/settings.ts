@@ -561,6 +561,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "OpenBot과 함께한 지난 6개월",
   "settings.profile.activity.title": "이 컴퓨터의 활동",
+  "settings.profile.activity.serverTitle": "{server}의 활동",
   "settings.profile.activity.activeDays": {
     other: "지난 1년간 활동한 날 {count}일",
   },

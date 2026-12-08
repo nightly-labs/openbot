@@ -541,6 +541,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "หกเดือนล่าสุดของฉันกับ OpenBot",
   "settings.profile.activity.title": "กิจกรรมบนคอมพิวเตอร์นี้",
+  "settings.profile.activity.serverTitle": "กิจกรรมบน {server}",
   "settings.profile.activity.activeDays": { other: "ใช้งาน {count} วันในปีที่ผ่านมา" },
   "settings.profile.activity.empty": "ยังไม่มีกิจกรรม",
   "settings.profile.activity.loading": "กำลังโหลดกิจกรรม…",

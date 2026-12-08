@@ -1151,6 +1151,7 @@ function AppSettings(props: AccountProps) {
         chatWindow={platform.secondaryWindow}
         builtInDisplayGeometry={builtInDisplayGeometry()}
         servers={servers()}
+        activeServer={activeServer()}
         agentDock={agentDockSettings()}
         updateStatus={updates.status()}
         onUpdateAction={updates.runAction}
