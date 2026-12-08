@@ -196,22 +196,25 @@ function McpServerForm({
 
   function act(kind: McpAction, operation: () => Promise<void>): Promise<boolean> {
     lastAction.current = kind;
-    return perform(async () => {
-      try {
-        await operation();
-      } catch (cause) {
-        if (kind !== "save") {
-          const failed = currentText();
-          showFailureAlert(
-            cause,
-            "settings",
-            failed.t(ACTION_FAILED_TITLES[kind], { name: saved?.name ?? "" }),
-            failed.errorMessage(cause, failed.t("mobile.server.mcp.actionFailed")),
-          );
+    return perform(
+      async () => {
+        try {
+          await operation();
+        } catch (cause) {
+          if (kind !== "save") {
+            const failed = currentText();
+            showFailureAlert(
+              cause,
+              "settings",
+              failed.t(ACTION_FAILED_TITLES[kind], { name: saved?.name ?? "" }),
+              failed.errorMessage(cause, failed.t("mobile.server.mcp.actionFailed")),
+            );
+          }
+          throw cause;
         }
-        throw cause;
-      }
-    });
+      },
+      { failureSheet: kind !== "save" },
+    );
   }
 
   function save() {

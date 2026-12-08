@@ -358,6 +358,12 @@ export function ChatView({
     return { agentId, agentIds: memberIds, ...(request ? { tabId: request.tabId } : {}) };
   }, [target, chatBrowserRequests, channelLeadAgentId]);
   const isFocused = useIsFocused();
+  const shownHere = useRef({ focused: isFocused, targetId: target.id });
+  shownHere.current = { focused: isFocused, targetId: target.id };
+  const stillShown = useCallback(
+    (targetId: string) => shownHere.current.focused && shownHere.current.targetId === targetId,
+    [],
+  );
   const foregroundVisit = useAppForeground();
   const [conversationAnalytics] = useState(() => new MobileConversationAnalytics(mobileAnalytics));
   const appActive = useAppActive();
@@ -998,11 +1004,13 @@ export function ChatView({
   const requestStop = useMemo(() => {
     if (!stopTurn || !activeTurnId) return undefined;
     const turnId = activeTurnId;
+    const targetId = target.id;
     return () => {
       setStoppingTurnId(turnId);
       void haptics.impact();
       stopTurn(turnId).catch((error: unknown) => {
         setStoppingTurnId((current) => (current === turnId ? null : current));
+        if (!stillShown(targetId)) return;
         showFailureAlertWithContext(
           error,
           "turn",
@@ -1012,7 +1020,7 @@ export function ChatView({
         );
       });
     };
-  }, [stopTurn, activeTurnId, errorMessage, t, failureContext]);
+  }, [stopTurn, activeTurnId, target.id, errorMessage, t, failureContext, stillShown]);
 
   function sendMessage(value: string): void {
     if (!canSend) return;
@@ -1114,9 +1122,11 @@ export function ChatView({
   const editOutboxMessage = useRef<(clientMessageId: string) => Promise<void>>(async () => {});
   editOutboxMessage.current = async (clientMessageId) => {
     let restored: OutboxDraft | null;
+    const targetId = target.id;
     try {
       restored = await outbox.edit(clientMessageId);
     } catch (error) {
+      if (!stillShown(targetId)) return;
       showFailureAlertWithContext(
         error,
         "turn",

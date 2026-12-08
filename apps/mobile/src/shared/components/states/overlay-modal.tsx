@@ -6,11 +6,19 @@ const SETTLE_FALLBACK_MS = 150;
 
 const InOverlayModal = createContext(false);
 
-export function OverlayModal({ children, onRequestClose }: { children: ReactNode; onRequestClose: () => void }) {
+export function OverlayModal({
+  children,
+  onRequestClose,
+  transparent = true,
+}: {
+  children: ReactNode;
+  onRequestClose: () => void;
+  transparent?: boolean;
+}) {
   return (
     <Modal
       visible
-      transparent
+      transparent={transparent}
       animationType="none"
       statusBarTranslucent
       navigationBarTranslucent

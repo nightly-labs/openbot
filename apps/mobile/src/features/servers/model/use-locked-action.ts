@@ -39,6 +39,7 @@ export function useLockedAction() {
 
 export function useLockedMutation(after: { success?: () => void; settled?: () => void } = {}) {
   const locked = useRef(false);
+  const sheetReportsFailure = useRef(false);
   const action = useMutation({
     mutationFn: (operation: () => Promise<void>) => operation(),
     onSuccess: () => {
@@ -46,7 +47,7 @@ export function useLockedMutation(after: { success?: () => void; settled?: () =>
       after.success?.();
     },
     onError: () => {
-      void haptics.notification("error");
+      if (!sheetReportsFailure.current) void haptics.notification("error");
     },
     onSettled: () => {
       locked.current = false;
@@ -55,9 +56,13 @@ export function useLockedMutation(after: { success?: () => void; settled?: () =>
   });
   return {
     action,
-    perform(operation: () => Promise<void>): Promise<boolean> {
+    perform(
+      operation: () => Promise<void>,
+      { failureSheet = false }: { failureSheet?: boolean } = {},
+    ): Promise<boolean> {
       if (locked.current) return Promise.resolve(false);
       locked.current = true;
+      sheetReportsFailure.current = failureSheet;
       return action.mutateAsync(operation).then(
         () => true,
         () => false,

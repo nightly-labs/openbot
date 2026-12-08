@@ -12,6 +12,7 @@ import { Effect } from "effect";
 import { randomUUID } from "expo-crypto";
 import type { Alert } from "react-native";
 import { Platform } from "react-native";
+import { MobileSessionExpiredError } from "@/features/auth/api/mobile-auth";
 import { nativeApplicationVersion } from "@/shared/lib/native-application";
 import { presentFailureSheet } from "@/shared/lib/state-feedback";
 
@@ -102,6 +103,7 @@ export function showFailureAlertWithContext(
   ...[title, message, buttons, options]: Parameters<typeof Alert.alert>
 ): void {
   reportMobileNotification(error, operation, "alert", context);
+  if (error instanceof MobileSessionExpiredError) return;
   presentFailureSheet({
     title: title ?? "",
     message: message ?? undefined,

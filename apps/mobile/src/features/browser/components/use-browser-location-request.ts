@@ -66,8 +66,12 @@ export function useBrowserLocationRequest({
       void answerBrowserLocation((answer) => answerBrowserPermission(serverId, answer), request, allow, always)
         .then(async (result) => {
           if (result !== "unavailable") return;
-          if (await locationBlocked()) showPermissionSheet("location");
-          else notify(t("mobile.browser.location.unavailable"));
+          if (await locationBlocked()) {
+            showPermissionSheet("location");
+            await answerBrowserLocation((answer) => answerBrowserPermission(serverId, answer), request, false, false);
+            return;
+          }
+          notify(t("mobile.browser.location.unavailable"));
           askAgain();
         })
         .catch(() => {

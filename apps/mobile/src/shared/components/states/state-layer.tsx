@@ -1,6 +1,7 @@
 import * as Clipboard from "expo-clipboard";
 import { Button, Typography } from "heroui-native";
 import Copy from "lucide-react-native/icons/copy";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, SlideInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,8 +28,15 @@ const SHEET_RADIUS = isIOS ? 40 : 28;
 
 export function StateLayer({ hidden }: { hidden: boolean }) {
   const sheet = useStateLayer((state) => state.sheets[0] ?? null);
-  if (!sheet || hidden) return null;
-  const sheetView = <StateSheetPanel key={sheet.id} sheet={sheet} />;
+  const [open, setOpen] = useState(false);
+  if (sheet && !open) setOpen(true);
+  useEffect(() => {
+    if (sheet || !open) return;
+    const timer = setTimeout(() => setOpen(false), EXIT_MS);
+    return () => clearTimeout(timer);
+  }, [sheet, open]);
+  if (!open || hidden) return null;
+  const sheetView = sheet ? <StateSheetPanel key={sheet.id} sheet={sheet} /> : null;
   if (isIOS)
     return (
       <FullWindowOverlay>
@@ -40,7 +48,7 @@ export function StateLayer({ hidden }: { hidden: boolean }) {
   return (
     <OverlayModal
       onRequestClose={() => {
-        if (sheetDismissible(sheet)) dismissSheet(sheet);
+        if (sheet && sheetDismissible(sheet)) dismissSheet(sheet);
       }}
     >
       {sheetView}

@@ -543,6 +543,9 @@ bottom edge, and its bottom padding clears the home indicator. On Android it sta
 navigation bar. On Android the sheet shows only after its `Modal` fills the screen
 (`useSettledOverlay`), because the first frame of the modal is shorter and the sheet jumps down.
 The scrim or backdrop shows at once, so the app lock never shows the app behind it.
+A state sheet hides the keyboard when it opens: on iOS the keyboard window is above the overlay and
+covers the sheet. A failure of a session that ended opens no sheet, because the "Session ended" sheet
+covers it.
 
 ## Haptics
 

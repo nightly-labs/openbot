@@ -111,16 +111,19 @@ function OwnerTransferForm({ server }: { server: MobileServer }) {
   }
 
   function cancelTransfer() {
-    return perform(async () => {
-      try {
-        await runTeamEffect(teamDirectory.cancelOwnerTransfer(server.id));
-      } catch (cause) {
-        const text = currentText();
-        const title = text.t("mobile.server.ownerTransfer.cancelFailed");
-        showFailureAlert(cause, "team", title, text.errorMessage(cause, title));
-        throw cause;
-      }
-    });
+    return perform(
+      async () => {
+        try {
+          await runTeamEffect(teamDirectory.cancelOwnerTransfer(server.id));
+        } catch (cause) {
+          const text = currentText();
+          const title = text.t("mobile.server.ownerTransfer.cancelFailed");
+          showFailureAlert(cause, "team", title, text.errorMessage(cause, title));
+          throw cause;
+        }
+      },
+      { failureSheet: true },
+    );
   }
 
   function confirmCancel(current: OwnerTransfer) {

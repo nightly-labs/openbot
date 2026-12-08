@@ -68,11 +68,13 @@ export function ServerMemberScreen() {
     );
   const reportFailure = (operation: () => Promise<void>, title: string) => {
     let failure: unknown;
-    return perform(() =>
-      operation().catch((cause: unknown) => {
-        failure = cause;
-        throw cause;
-      }),
+    return perform(
+      () =>
+        operation().catch((cause: unknown) => {
+          failure = cause;
+          throw cause;
+        }),
+      { failureSheet: true },
     ).then((done) => {
       if (!done && failure !== undefined) {
         const text = currentText();

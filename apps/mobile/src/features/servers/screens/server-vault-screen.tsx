@@ -137,15 +137,18 @@ export function ServerVaultScreen() {
     }
     const text = csv;
     let failure: unknown;
-    const done = await perform(async () => {
-      try {
-        setImportResult(await importVaultCsv(text, serverId));
-      } catch (caught) {
-        failure = caught;
-        throw caught;
-      }
-      await query.refetch();
-    });
+    const done = await perform(
+      async () => {
+        try {
+          setImportResult(await importVaultCsv(text, serverId));
+        } catch (caught) {
+          failure = caught;
+          throw caught;
+        }
+        await query.refetch();
+      },
+      { failureSheet: true },
+    );
     if (!done && failure !== undefined)
       showFailureAlert(failure, "settings", title, errorMessage(failure, t("mobile.server.vault.importFailed")));
   };

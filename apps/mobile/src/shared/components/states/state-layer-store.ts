@@ -1,3 +1,4 @@
+import { Keyboard } from "react-native";
 import { create } from "zustand";
 
 export type StatePermission = "camera" | "microphone" | "photos" | "notifications" | "location";
@@ -37,6 +38,7 @@ export function pushStateSheet(
   sheet: Omit<StateSheet, "id" | "actions"> & { actions: StateSheetActionInput[] },
 ): number {
   const id = nextId++;
+  Keyboard.dismiss();
   const actions = sheet.actions.map((action) => ({ ...action, id: nextId++ }));
   useStateLayer.setState((state) => ({ sheets: [...state.sheets, { ...sheet, actions, id }] }));
   return id;
