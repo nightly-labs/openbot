@@ -99,12 +99,14 @@ export function waitingSideThread(
   agent: AgentThread | undefined,
   waits: ThreadWaits,
 ): AgentTask | undefined {
-  if (!agent || !tasks?.available()) return undefined;
+  if (!agent || !tasks?.available() || mainThreadWaits(agent, waits)) return undefined;
+  return waitingTasks(tasks, agent.id, waits)[0];
+}
+
+function mainThreadWaits(agent: AgentThread, waits: ThreadWaits): boolean {
   const inMainThread = (request: { agentId: string; threadId?: string | undefined }) =>
     request.agentId === agent.id && request.threadId === agent.threadId;
-  if (waits.prompts.some(inMainThread) || waits.takeovers.some(inMainThread) || waits.approvals.some(inMainThread))
-    return undefined;
-  return waitingTasks(tasks, agent.id, waits)[0];
+  return waits.prompts.some(inMainThread) || waits.takeovers.some(inMainThread) || waits.approvals.some(inMainThread);
 }
 
 function unreadSideThread(
@@ -118,8 +120,8 @@ function unreadSideThread(
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0];
 }
 
-function newestSideThread(tasks: AgentTasks, agent: AgentThread): AgentTask | undefined {
-  if (!opensNewestThread(agent)) return undefined;
+function newestSideThread(tasks: AgentTasks, agent: AgentThread, waits: ThreadWaits): AgentTask | undefined {
+  if (!opensNewestThread(agent) || mainThreadWaits(agent, waits)) return undefined;
   return (tasks.snapshot(agent.id)?.tasks ?? [])
     .filter(isAgentTaskOpen)
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
@@ -133,7 +135,9 @@ export function sideThreadToOpen(
 ): AgentTask | undefined {
   if (!agent || !tasks?.available()) return undefined;
   return (
-    waitingSideThread(tasks, agent, waits) ?? newestSideThread(tasks, agent) ?? unreadSideThread(tasks, agent.id, state)
+    waitingSideThread(tasks, agent, waits) ??
+    newestSideThread(tasks, agent, waits) ??
+    unreadSideThread(tasks, agent.id, state)
   );
 }
 
