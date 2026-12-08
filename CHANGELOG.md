@@ -278,10 +278,11 @@ All notable changes to OpenBot will be documented here. The project follows
   agent then tells you the note in its main chat, and you get a notification. Before, the agent
   refused and said that it can use only channel tools. It can still not send messages to other
   agents from a channel. On a joined server, the server must also be on the new version.
-- When Google must verify your account and Gemini (Antigravity) refuses the message with an error,
-  the error shows the **Verify account** button again. Before, the error showed only the text, and
-  the verification link stayed in the Antigravity log. On a joined server, the server must also be
-  on the new version.
+- When Google must verify your account and Gemini (Antigravity) refuses the message, the error now
+  always shows the **Verify account** button. It opens Google's link from the answer or the
+  Antigravity log, or Google's verification page when there is no link. Before, the error often
+  showed only the text, and the verification link stayed in the Antigravity log. On a joined
+  server, the server must also be on the new version.
 - Run a routine's check script on Windows when it is a `.cmd` or `.bat` file. Before, each run of
   the routine stayed "Queued", the script did not run and the agent did not wake. Now the script
   runs, and when a check script cannot start, the agent wakes as for a failed script. On Windows,
@@ -300,11 +301,6 @@ All notable changes to OpenBot will be documented here. The project follows
 - Show the activity of the server that you have open in Settings > Profile, on the desktop app and
   in the web app. Before, the desktop app showed only the activity of your computer, so it showed 0
   tokens when your agents run on a server, and the web app showed no activity.
-- When Google must verify your account before Gemini can answer, the error now always shows the
-  **Verify account** button. Before, the button showed only when OpenBot found Google's own link in
-  the answer or in the Antigravity log, and the error often showed only text. Now, when there is no
-  such link, the button opens Google's verification page. For an agent on a joined server, the
-  server must also be on this version.
 - Give the prompt panel of an Image or Video workflow step the same frosted background as the step
   toolbar when "Transparent window" is on or a backdrop is set. Before, the steps and pictures
   behind the panel showed through its text.
