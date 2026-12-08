@@ -64,6 +64,10 @@ export function whatsAppNumberForms(number: string): string[] {
   return [number, one ? `52${local}` : `521${local}`];
 }
 
+export function lacksCountryCode(number: string): boolean {
+  return number.startsWith("0");
+}
+
 export function allowsContact(rules: WhatsAppSenderRules, number: string): boolean {
   return whatsAppNumberForms(number).some((form) => rules.contacts.has(form));
 }
