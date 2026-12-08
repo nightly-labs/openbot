@@ -414,7 +414,7 @@ export function AgentDockSurface() {
     };
   const filesFor = (server: string): AgentDockFiles => ({
     accepts: (seat) =>
-      presentation()?.chats.find((chat) => agentDockSeatKey(chat.seat) === agentDockSeatKey(seat))?.files === true,
+      presentation()?.chats.find((chat) => agentDockSeatKey(chat.seat) === agentDockSeatKey(seat))?.files !== false,
     import: (picked, attached) =>
       importPastedFiles(
         picked,

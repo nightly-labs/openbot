@@ -813,7 +813,7 @@ export function AgentDock(props: AgentDockProps) {
             setState((draft) => {
               draft.drafts[id] = text;
             }),
-          send: (text) => void send(id, text),
+          send: () => void send(id),
           showError: (message) =>
             setState((draft) => {
               draft.errors[id] = message;
@@ -1075,6 +1075,11 @@ export function AgentDock(props: AgentDockProps) {
   );
 
   const imports = new Map<string, Set<Promise<unknown>>>();
+  const importing = new Map<string, number>();
+  onCleanup(() => {
+    for (const attachments of Object.values(state.attachments))
+      if (attachments.length) props.files?.discard(attachments);
+  });
 
   async function importsEnded(id: string): Promise<void> {
     for (;;) {
@@ -1090,15 +1095,10 @@ export function AgentDock(props: AgentDockProps) {
     });
   }
 
-  function discardUnreferenced(id: string): void {
+  function attachedCount(id: string): number {
     const referenced = attachmentReferenceIds(state.drafts[id] ?? "");
-    const attachments = state.attachments[id] ?? [];
-    const dropped = attachments.filter((attachment) => !referenced.has(attachment.id));
-    if (dropped.length === 0) return;
-    setState((draft) => {
-      draft.attachments[id] = attachments.filter((attachment) => referenced.has(attachment.id));
-    });
-    props.files?.discard(dropped);
+    const kept = (state.attachments[id] ?? []).filter((attachment) => referenced.has(attachment.id)).length;
+    return kept + (importing.get(id) ?? 0);
   }
 
   async function attachFiles(
@@ -1124,10 +1124,10 @@ export function AgentDock(props: AgentDockProps) {
       if (text === undefined) showError(id, t("conversation.threads.error.files"));
       return fallback();
     }
-    discardUnreferenced(id);
-    const running = port.import(files, (state.attachments[id] ?? []).length);
+    const running = port.import(files, attachedCount(id));
     const tracked = imports.get(id) ?? new Set();
     imports.set(id, tracked.add(running));
+    importing.set(id, (importing.get(id) ?? 0) + files.length);
     try {
       const imported = await running;
       if (imported.length === 0) return fallback();
@@ -1141,7 +1141,6 @@ export function AgentDock(props: AgentDockProps) {
       setState((draft) => {
         draft.drafts[id] = result.value;
         draft.attachments[id] = [...(draft.attachments[id] ?? []), ...imported];
-        draft.errors[id] = null;
       });
       return result;
     } catch (error) {
@@ -1149,14 +1148,15 @@ export function AgentDock(props: AgentDockProps) {
       return fallback();
     } finally {
       tracked.delete(running);
+      importing.set(id, (importing.get(id) ?? 0) - files.length);
     }
   }
 
-  async function send(id = state.open, draft?: string) {
+  async function send(id = state.open) {
     if (!id) return;
     await importsEnded(id);
     if (state.sending[id]) return;
-    const text = (draft ?? state.drafts[id] ?? "").trim();
+    const text = (state.drafts[id] ?? "").trim();
     if (!text) return;
     const key = ++pendingKey;
     const seat = refOfKey(id);
@@ -1174,7 +1174,6 @@ export function AgentDock(props: AgentDockProps) {
       draft.pending[id] = [...(draft.pending[id] ?? []), { key, text, messageId: null, after }];
     });
     const result = await props.onSend(seat, text, attachmentDraftIds);
-    const restore = "error" in result && !state.drafts[id];
     setState((draft) => {
       draft.sending[id] = false;
       const pending = draft.pending[id] ?? [];
@@ -1182,17 +1181,16 @@ export function AgentDock(props: AgentDockProps) {
       if ("error" in result) {
         if (index >= 0) pending.splice(index, 1);
         draft.errors[id] = result.error;
-        if (restore) {
-          draft.drafts[id] = text;
-          draft.attachments[id] = [...attachments, ...(draft.attachments[id] ?? [])];
-        }
+        const typed = draft.drafts[id];
+        draft.drafts[id] = typed ? `${text}\n${typed}` : text;
+        draft.attachments[id] = [...attachments, ...(draft.attachments[id] ?? [])];
         return;
       }
       const sent = pending[index];
       if (sent) sent.messageId = result.messageId;
     });
-    if (restore) return;
-    const unsent = "error" in result ? attachments : attachments.filter((attachment) => !referenced.has(attachment.id));
+    if ("error" in result) return;
+    const unsent = attachments.filter((attachment) => !referenced.has(attachment.id));
     if (unsent.length > 0) props.files?.discard(unsent);
   }
 

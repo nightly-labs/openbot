@@ -683,7 +683,7 @@ export function AgentDockChat(props: {
             if (files.length === 0) return;
             event.preventDefault();
             event.stopPropagation();
-            props.onDropFiles(files);
+            if (!transcribing()) props.onDropFiles(files);
           }}
         >
           <div class="composer-input-label" ref={draftRows.label}>
