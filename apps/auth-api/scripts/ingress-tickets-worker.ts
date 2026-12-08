@@ -39,6 +39,7 @@ const ShimBody = Schema.Struct({
   signalHomes: Schema.optional(Schema.String),
   signalHomeCountries: Schema.optional(Schema.String),
   signalSpreadHomes: Schema.optional(Schema.String),
+  signalRebalanceHomes: Schema.optional(Schema.String),
 });
 type ShimBody = typeof ShimBody.Type;
 const decodeShimBody = Schema.decodeUnknownSync(Schema.fromJsonString(ShimBody));
@@ -170,8 +171,9 @@ const signalHomes = {
   REMOTE_SIGNAL_HOMES: process.env.INGRESS_E2E_SIGNAL_HOMES ?? "",
   REMOTE_SIGNAL_HOME_COUNTRIES: process.env.INGRESS_E2E_SIGNAL_HOME_COUNTRIES ?? "",
   REMOTE_SIGNAL_SPREAD_HOMES: process.env.INGRESS_E2E_SIGNAL_SPREAD_HOMES ?? "",
-  SIGNAL_INGRESS_HOME_MODE: process.env.INGRESS_E2E_INGRESS_HOME_MODE ?? "off",
+  REMOTE_SIGNAL_REBALANCE_HOMES: process.env.INGRESS_E2E_SIGNAL_REBALANCE_HOMES ?? "",
 };
+const servesSignal = process.env.INGRESS_E2E_SIGNAL_SERVICE === "on";
 if (!signalUrl || !telegramBotId)
   throw new Error("INGRESS_E2E_SIGNAL_URL and INGRESS_E2E_TELEGRAM_BOT_ID are required.");
 const database = await migratedDatabase();
@@ -267,6 +269,7 @@ async function control(path: string, body: ShimBody): Promise<Response> {
     if (body.signalHomes !== undefined) signalHomes.REMOTE_SIGNAL_HOMES = body.signalHomes;
     if (body.signalHomeCountries !== undefined) signalHomes.REMOTE_SIGNAL_HOME_COUNTRIES = body.signalHomeCountries;
     if (body.signalSpreadHomes !== undefined) signalHomes.REMOTE_SIGNAL_SPREAD_HOMES = body.signalSpreadHomes;
+    if (body.signalRebalanceHomes !== undefined) signalHomes.REMOTE_SIGNAL_REBALANCE_HOMES = body.signalRebalanceHomes;
     planes = buildPlanes();
     return Response.json({});
   }
@@ -304,7 +307,7 @@ const server = Bun.serve({
   async fetch(request) {
     const path = new URL(request.url).pathname;
     const text = request.method === "POST" ? await request.text() : "";
-    if (signalHomes.SIGNAL_INGRESS_HOME_MODE === "on" && !HOST_ROUTE.test(path) && path.startsWith("/v2/remote/")) {
+    if (servesSignal && !HOST_ROUTE.test(path) && path.startsWith("/v2/remote/")) {
       requests.push(path);
       return signalService(path, text);
     }

@@ -314,7 +314,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "Bu sunucunun istem önbelleği süresi yüklenemedi.",
   "provider.settings.cacheExpiryCompaction": "Önbelleğin süresi dolmadan sıkıştır",
   "provider.settings.cacheExpiryCompactionDescription":
-    "200K veya daha fazla token bağlamı olan bir sohbet 1 saatlik önbellekle boşta olduğunda, ajan önbelleğin süresi dolmadan bağlamı sıkıştırır. Böylece sonraki mesaj tüm bağlamı önbelleksiz yeniden okumaz.",
+    "100K veya daha fazla token bağlamı olan bir sohbet 1 saatlik önbellekle boşta olduğunda, ajan önbelleğin süresi dolmadan bağlamı sıkıştırır. Böylece sonraki mesaj tüm bağlamı önbelleksiz yeniden okumaz.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Bu sunucunun sıkıştırma ayarı yüklenemedi.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Kendi Claude Code kurulumumu kullan",
@@ -327,7 +327,10 @@ export const messages = {
   "provider.settings.compactWindow": "Sohbetleri sıkıştırma boyutu",
   "provider.settings.compactWindowDescription":
     "Sohbet bu boyuta ulaştığında Claude Code eski turları özetler. Düşük değer turları hızlı ve ucuz tutar. Yüksek değer daha fazla ayrıntı tutar. Daha küçük pencereli bir model kendi sınırında sıkıştırır.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "Sohbet bu boyuta ulaştığında OpenBot eski turları özetler. Düşük değer turları hızlı ve ucuz tutar. Yüksek değer daha fazla ayrıntı tutar. Daha küçük pencereli bir model kendi sınırında sıkıştırır.",
   "provider.settings.compactWindowDefault": "Claude Code varsayılanı",
+  "provider.settings.compactWindowModelLimit": "Model sınırı",
   "provider.settings.compactWindowTokens": "{size} token",
   "provider.settings.compactWindowLoadFailed": "Bu sunucunun sıkıştırma boyutu yüklenemedi.",
   "provider.settings.environment": "Ortam",

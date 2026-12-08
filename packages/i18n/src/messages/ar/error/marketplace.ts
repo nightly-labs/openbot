@@ -77,6 +77,16 @@ export const messages = {
   "error.marketplace.secretInInstructions": "أزل السر أو عنوان البريد الإلكتروني من التعليمات قبل النشر.",
   "error.marketplace.secretInRoutine": "أزل السر أو عنوان البريد الإلكتروني من المهمة الدورية «{name}» قبل النشر.",
   "error.marketplace.secretInSkill": "أزل السر أو عنوان البريد الإلكتروني من المهارة «{name}» قبل النشر.",
+  "error.marketplace.savedSecretInName":
+    "كلمة في الاسم هي كلمة مرور أو سر آخر يحتفظ به OpenBot، أو تحتوي على واحد منها. غيّر هذه الكلمة أو هذا السر، ثم انشر مرة أخرى.",
+  "error.marketplace.savedSecretInTitle":
+    "كلمة في العنوان هي كلمة مرور أو سر آخر يحتفظ به OpenBot، أو تحتوي على واحد منها. غيّر هذه الكلمة أو هذا السر، ثم انشر مرة أخرى.",
+  "error.marketplace.savedSecretInInstructions":
+    "كلمة في التعليمات هي كلمة مرور أو سر آخر يحتفظ به OpenBot، أو تحتوي على واحد منها. غيّر هذه الكلمة أو هذا السر، ثم انشر مرة أخرى.",
+  "error.marketplace.savedSecretInRoutine":
+    "كلمة في المهمة الدورية «{name}» هي كلمة مرور أو سر آخر يحتفظ به OpenBot، أو تحتوي على واحد منها. غيّر هذه الكلمة أو هذا السر، ثم انشر مرة أخرى.",
+  "error.marketplace.savedSecretInSkill":
+    "كلمة في المهارة «{name}» هي كلمة مرور أو سر آخر يحتفظ به OpenBot، أو تحتوي على واحد منها. غيّر هذه الكلمة أو هذا السر، ثم انشر مرة أخرى.",
   "error.marketplace.catalogLoadFailed": "تعذّر تحميل المتجر. حاول مرة أخرى.",
   "error.marketplace.templateUnreadable": "تعذّرت قراءة هذا الوكيل المشترك. ربما أزاله مالكه.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -108,8 +108,10 @@ import { CODEX_API_KEY_CAPABILITY } from "./codex-api-key-v1";
 import { COMPUTER_ACTIVITY_CAPABILITY } from "./computer-activity-v1";
 import { CONNECTORS_CAPABILITY } from "./connectors-v1";
 import { CONTEXT_COMPACT_CAPABILITY } from "./context-compact-v1";
+import { CONTEXT_COMPACTION_SIZES_CAPABILITY } from "./context-compaction-sizes-v1";
 import { CONTEXT_RESET_CAPABILITY } from "./context-reset-v1";
 import { TEAM_CONTEXT_USAGE_CAPABILITY } from "./context-usage-v1";
+import { CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY } from "./conversation-delta-item-type-v1";
 import { CONVERSATION_FILE_SEARCH_CAPABILITY } from "./conversation-file-search-v1";
 import { CONVERSATION_UNREAD_FROM_CAPABILITY } from "./conversation-unread-from-v1";
 import { CRM_CAPABILITY } from "./crm-v1";
@@ -229,9 +231,11 @@ import { ANDROID_PUSH_NOTIFICATIONS_CAPABILITY } from "./push-notifications-andr
 import { PUSH_NOTIFICATIONS_CAPABILITY } from "./push-notifications-v1";
 import { TEAM_QUEUE_EDIT_CAPABILITY } from "./queue-edit-v1";
 import { QUEUE_HOLD_CAPABILITY, QUEUE_HOLD_SIGN_IN_CAPABILITY } from "./queue-hold-v1";
+import { QUEUE_WELCOME_CAPABILITY } from "./queue-welcome-v1";
 import { QUIET_TURN_CAPABILITY } from "./quiet-turn-v1";
 import { TEAM_REASONING_EFFORTS_CAPABILITY } from "./reasoning-efforts-v1";
 import { REMOTE_CHAT_CONTENT_CAPABILITY } from "./remote-chat-content-v1";
+import { ROUTINE_CHECK_SCRIPTS_CAPABILITY } from "./routine-check-scripts-v1";
 import { ROUTINE_FLOW_STOP_CAPABILITY } from "./routine-flow-stop-v1";
 import { ROUTINE_FLOWS_CAPABILITY } from "./routine-flows-v1";
 import { ROUTINE_PAUSE_REASONS_CAPABILITY } from "./routine-pause-reasons-v1";
@@ -265,6 +269,7 @@ import { TEAM_SUBAGENTS_CAPABILITY } from "./subagents-v1";
 import { SYNC_CAPABILITY } from "./sync-v1";
 import { THREAD_MESSAGE_SEARCH_CAPABILITY } from "./thread-message-search-v1";
 import { TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY } from "./ui-block-auto-answer-v1";
+import { TEAM_UI_BLOCK_HEALTH_CAPABILITY } from "./ui-block-health-v1";
 import { TEAM_UI_BLOCK_LOCATION_CAPABILITY } from "./ui-block-location-v1";
 import { UI_BLOCK_PREVIEW_EDIT_CAPABILITY } from "./ui-block-preview-edit-v1";
 import { TEAM_UI_BLOCK_VAULT_CAPABILITY } from "./ui-block-vault-v1";
@@ -308,7 +313,10 @@ import { WATCH_RELAY_TEAM_CAPABILITY } from "./watch-relay-v1";
 import { WEBHOOK_AGENT_SECRET_CAPABILITY } from "./webhook-agent-secret-v1";
 import { WEBHOOK_SENDER_SECRET_CAPABILITY } from "./webhook-sender-secret-v1";
 import { WEBHOOK_TESTS_CAPABILITY } from "./webhook-tests-v1";
+import { FILE_REQUEST_ID_CAPABILITY } from "./webrtc-framing";
+import { WHATSAPP_AGENT_CONNECTOR_CAPABILITY } from "./whatsapp-agent-connector-v1";
 import { WHATSAPP_CONNECTOR_CAPABILITY } from "./whatsapp-connector-v1";
+import { WHATSAPP_EVERY_MESSAGE_CAPABILITY } from "./whatsapp-every-message-v1";
 import { WHATSAPP_READ_ONLY_CAPABILITY } from "./whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_CAPABILITY } from "./whatsapp-status-reactions-v1";
 import { WHATSAPP_WORKING_MESSAGE_CAPABILITY } from "./whatsapp-working-message-v1";
@@ -440,6 +448,7 @@ export {
   CONNECTORS_CAPABILITY,
   CONTEXT_COMPACT_CAPABILITY,
   CONTEXT_RESET_CAPABILITY,
+  CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY,
   CONVERSATION_FILE_SEARCH_CAPABILITY,
   CONVERSATION_UNREAD_FROM_CAPABILITY,
   CRM_CAPABILITY,
@@ -517,6 +526,7 @@ export {
   PUSH_NOTIFICATION_THREADS_CAPABILITY,
   PUSH_NOTIFICATIONS_CAPABILITY,
   QUIET_TURN_CAPABILITY,
+  ROUTINE_CHECK_SCRIPTS_CAPABILITY,
   ROUTINE_FLOW_STOP_CAPABILITY,
   ROUTINE_FLOWS_CAPABILITY,
   ROUTINE_PAUSE_REASONS_CAPABILITY,
@@ -990,6 +1000,14 @@ const TEAM_CAPABILITY_REGISTRY = [
   [AGENT_TURN_RETRY_CAPABILITY, V10],
   [PROVIDER_ACCOUNT_API_KEYS_CAPABILITY, V10],
   [SIDEBAR_FOLDER_PINS_CAPABILITY, V10],
+  [CONTEXT_COMPACTION_SIZES_CAPABILITY, V10],
+  [ROUTINE_CHECK_SCRIPTS_CAPABILITY, V10],
+  [WHATSAPP_EVERY_MESSAGE_CAPABILITY, V10],
+  [QUEUE_WELCOME_CAPABILITY, V10],
+  [FILE_REQUEST_ID_CAPABILITY, V10],
+  [WHATSAPP_AGENT_CONNECTOR_CAPABILITY, V10],
+  [CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY, V10],
+  [TEAM_UI_BLOCK_HEALTH_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);
@@ -1018,9 +1036,7 @@ export function isConversationUnreadRoute(method: string, path: string): boolean
   );
 }
 
-export function isQueueSnapshotRoute(method: string, path: string): boolean {
-  return method === "GET" && /^\/v1\/agents\/[^/]+\/queue$/u.test(new URL(path, "http://openbot.invalid").pathname);
-}
+export { isQueueSnapshotRoute } from "./current-adapter-routes";
 
 export function isConversationRoute(method: string, path: string): boolean {
   return (

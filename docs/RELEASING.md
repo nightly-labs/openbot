@@ -315,7 +315,7 @@ archives: Cursor's terms do not allow redistribution.
 `@cline/cli-darwin-arm64` and set `version`. For each target, download the platform package
 `@cline/cli-<os>-<arch>` (`windows-x64` for Windows) from `registry.npmjs.org`, and set the tarball
 SHA-256 and size, the SHA-256 of `bin/cline` (`bin/cline.exe` on Windows) and of
-`extensions/plugin-sandbox-bootstrap.js`, and `installedBytes` above the extracted size. The npm
+`THIRD_PARTY_NOTICES.txt`, and `installedBytes` above the extracted size. The npm
 packages have no license file, so set `licenseSha256` to the SHA-256 of `LICENSE` at the
 `cli-v<version>` tag of `github.com/cline/cline`.
 

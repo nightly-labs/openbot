@@ -329,6 +329,10 @@ export const messages = {
   "routine.webhook.urlPendingOffline": "Pojawi się, gdy host połączy się z przekaźnikiem.",
   "routine.webhook.relayOffline":
     "Host jest offline. Żądania do tego endpointu kończą się błędem, dopóki host się nie połączy.",
+  "routine.webhook.hostRemoved":
+    "Ten OpenBot został usunięty z Twojego konta, więc ten endpoint przestał działać. Połącz go ponownie, aby dostać nowy endpoint, i przekaż go nadawcy.",
+  "routine.webhook.connectAgain": "Połącz ponownie",
+  "routine.webhook.connectAgainFailed": "Nie udało się ponownie połączyć tego OpenBota. Spróbuj jeszcze raz.",
   "routine.webhook.events": "Zdarzenia",
   "routine.webhook.filterEvents": "Filtruj zdarzenia",
   "routine.webhook.eventsAll": "Wszystkie zdarzenia",
@@ -387,6 +391,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "Uruchom raz po otwarciu OpenBot",
   "routine.settings.runInThread": "Uruchamiaj w osobnym wątku",
   "routine.settings.runInSaveFailed": "Rutyna jest zapisana, ale jej ustawienie osobnego wątku nie. Spróbuj ponownie.",
+  "routine.settings.checkScript.label": "Skrypt sprawdzający",
+  "routine.settings.checkScript.help":
+    "Przed każdym zaplanowanym uruchomieniem OpenBot uruchamia ten skrypt z folderu skryptów agenta. Gdy skrypt nie znajdzie nic nowego, uruchomienie kończy się bez modelu.",
+  "routine.settings.checkScript.remove": "Usuń skrypt",
+  "routine.settings.checkScript.removeFailed": "Nie usunięto skryptu sprawdzającego. Spróbuj ponownie.",
   "routine.settings.resultDestination": "Wysyłaj odpowiedzi do",
   "routine.settings.resultDestination.none": "Tylko ten czat",
   "routine.settings.resultDestination.place": "{connection} · {place}",

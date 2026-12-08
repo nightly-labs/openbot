@@ -51,6 +51,10 @@ import {
   type ClearStorageInput,
   type ConnectProviderAccountInput,
   type ConnectProviderAccountKeyInput,
+  type ConnectWhatsAppAgentInput,
+  type ConnectWhatsAppAgentResult,
+  type ContextCompactionSizes,
+  type ContextCompactionSizeUpdate,
   type CustomAgentResult,
   type CustomAgentSummary,
   type CustomProviderResult,
@@ -76,6 +80,7 @@ import {
   decodeChannelFolderChangeFromMain,
   decodeChannelFolderListFromMain,
   decodeChannelStorageUsage,
+  decodeContextCompactionSizes,
   decodeCustomAgentResult,
   decodeCustomAgentSummaries,
   decodeCustomProviderResult,
@@ -112,6 +117,7 @@ import {
   decodeHostVaultImport,
   decodeHostVaultState,
   decodeHostVoiceModel,
+  decodeHostWhatsAppAgentOverview,
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
   decodeInstalledSkills,
@@ -183,12 +189,14 @@ import {
   isAgentSessionSettings,
   isAgentStatus,
   isChatColors,
+  isConnectWhatsAppAgentResult,
   isDiscordAccess,
   isDiscordRoleList,
   isHiddenAgentsSnapshot,
   isNotificationRules,
   isSharedTable,
   isSidebarPinsSnapshot,
+  isWhatsAppEveryMessageList,
   isWhatsAppGroupList,
   isWhatsAppReadOnlyList,
   isWhatsAppStatusReactionsList,
@@ -260,6 +268,7 @@ import {
   type SetProviderAccountPoolInput,
   type SetProviderApiKeyInput,
   type SetRoutineResultDestinationInput,
+  type SetWhatsAppGroupEveryMessageInput,
   type SetWhatsAppOwnNumberInput,
   type SetWhatsAppSenderReadOnlyInput,
   type SetWhatsAppStatusReactionsInput,
@@ -284,6 +293,9 @@ import {
   type VaultSaveInput,
   type VaultState,
   type VaultTwoStepCodes,
+  type WhatsAppAgentOverview,
+  type WhatsAppAgentWorkspaceInput,
+  type WhatsAppEveryMessageList,
   type WhatsAppGroupList,
   type WhatsAppLinkState,
   type WhatsAppOverview,
@@ -355,6 +367,7 @@ import {
   decodeClaudeCompactWindowResponse,
 } from "@openbot/contracts/team-protocol/claude-compact-window-v1";
 import { CONNECTORS_ROUTES } from "@openbot/contracts/team-protocol/connectors-v1";
+import { CONTEXT_COMPACTION_SIZES_ROUTES } from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
 import { CUSTOM_AGENTS_ROUTES } from "@openbot/contracts/team-protocol/custom-agents-v1";
 import { CUSTOM_PROVIDER_EDIT_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
@@ -461,10 +474,13 @@ import { VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
 import { WEBHOOK_AGENT_SECRET_ROUTES } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
 import { WEBHOOK_SENDER_SECRET_ROUTES } from "@openbot/contracts/team-protocol/webhook-sender-secret-v1";
 import { WEBHOOK_TESTS_ROUTES } from "@openbot/contracts/team-protocol/webhook-tests-v1";
+import { WHATSAPP_AGENT_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-agent-connector-v1";
 import { WHATSAPP_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
+import { WHATSAPP_EVERY_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-every-message-v1";
 import { WHATSAPP_READ_ONLY_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-status-reactions-v1";
 import { WHATSAPP_WORKING_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-working-message-v1";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result, Schema } from "effect";
 import { bytesToBase64 } from "./base64";
 import {
@@ -1195,6 +1211,37 @@ export function setHostClaudeCompactWindow(
   return adminCall(() =>
     request("POST", CLAUDE_COMPACT_WINDOW_ROUTES.update, decodeClaudeCompactWindowResponse, { tokens }),
   );
+}
+
+function claudeOnlySizes(setting: ClaudeCompactWindowSetting): ContextCompactionSizes {
+  return { sizes: [{ provider: "claude", tokens: setting.tokens }] };
+}
+
+export function getHostContextCompactionSizes(
+  request: TeamApiRequest,
+  perProvider: boolean,
+): Effect.Effect<ContextCompactionSizes, TeamAdminRequestError> {
+  if (!perProvider) return getHostClaudeCompactWindow(request).pipe(Effect.map(claudeOnlySizes));
+  return adminCall(() => request("POST", CONTEXT_COMPACTION_SIZES_ROUTES.settings, decodeContextCompactionSizes, {}));
+}
+
+export function setHostContextCompactionSize(
+  request: TeamApiRequest,
+  update: ContextCompactionSizeUpdate,
+  perProvider: boolean,
+): Effect.Effect<ContextCompactionSizes, TeamAdminRequestError> {
+  if (perProvider)
+    return adminCall(() =>
+      request("POST", CONTEXT_COMPACTION_SIZES_ROUTES.update, decodeContextCompactionSizes, {
+        provider: update.provider,
+        tokens: update.tokens,
+      }),
+    );
+  if (update.provider !== "claude")
+    return Effect.fail(
+      new TeamAdminRequestError({ cause: new Error(sourceText("error.team.contextCompactionSizesUnsupported")) }),
+    );
+  return setHostClaudeCompactWindow(request, update.tokens).pipe(Effect.map(claudeOnlySizes));
 }
 
 export function getHostProviderEnvironment(
@@ -2870,4 +2917,59 @@ export function whatsappConnectorSetSenderReadOnly(
   input: SetWhatsAppSenderReadOnlyInput,
 ): Effect.Effect<void, TeamAdminRequestError> {
   return adminCall(() => request("POST", WHATSAPP_READ_ONLY_ROUTES.update, ignoreResponse, { ...input }));
+}
+
+export function whatsappConnectorEveryMessage(
+  request: TeamApiRequest,
+): Effect.Effect<WhatsAppEveryMessageList, TeamAdminRequestError> {
+  return adminCall(() =>
+    request(
+      "POST",
+      WHATSAPP_EVERY_MESSAGE_ROUTES.list,
+      (value) => {
+        if (!isWhatsAppEveryMessageList(value)) throw new Error("Invalid WhatsApp every message response.");
+        return value;
+      },
+      {},
+    ),
+  );
+}
+
+export function whatsappConnectorSetGroupEveryMessage(
+  request: TeamApiRequest,
+  input: SetWhatsAppGroupEveryMessageInput,
+): Effect.Effect<void, TeamAdminRequestError> {
+  return adminCall(() => request("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.update, ignoreResponse, { ...input }));
+}
+
+export function whatsappAgentConnectorOverview(
+  request: TeamApiRequest,
+): Effect.Effect<WhatsAppAgentOverview, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.overview, decodeHostWhatsAppAgentOverview, {}),
+  );
+}
+
+export function whatsappAgentConnectorConnect(
+  request: TeamApiRequest,
+  input: ConnectWhatsAppAgentInput,
+): Effect.Effect<ConnectWhatsAppAgentResult, TeamAdminRequestError> {
+  return adminCall(() =>
+    request(
+      "POST",
+      WHATSAPP_AGENT_CONNECTOR_ROUTES.connect,
+      (value) => {
+        if (!isConnectWhatsAppAgentResult(value)) throw new Error("Invalid WhatsApp agent connect response.");
+        return value;
+      },
+      { ...input },
+    ),
+  );
+}
+
+export function whatsappAgentConnectorDisconnect(
+  request: TeamApiRequest,
+  input: WhatsAppAgentWorkspaceInput,
+): Effect.Effect<void, TeamAdminRequestError> {
+  return adminCall(() => request("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.disconnect, ignoreResponse, { ...input }));
 }

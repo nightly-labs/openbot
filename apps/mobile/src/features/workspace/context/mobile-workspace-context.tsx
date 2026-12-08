@@ -115,6 +115,7 @@ import {
   REMOTE_CHAT_CONTENT_CAPABILITY,
   remoteChatContentEvent,
 } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
+import { ROUTINE_CHECK_SCRIPTS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
 import { ROUTINE_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/routine-recovery-v1";
 import { ROUTINE_RESULTS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-results-v1";
 import { ROUTINES_ONCE_CAPABILITY } from "@openbot/contracts/team-protocol/routines-once-v1";
@@ -216,6 +217,7 @@ import { CarPlaySync } from "@/features/car-play/car-play-sync";
 import { MobileChannelStore } from "@/features/channels/model/channel-store";
 import { deleteServerChatMedia, retainChatMediaServers } from "@/features/chat/model/chat-media-folder";
 import { deleteServerDrafts } from "@/features/chat/model/composer-drafts";
+import { forgetHealthAlwaysAllowed, retainHealthAlwaysAllowed } from "@/features/chat/model/health-always-allowed";
 import {
   forgetLocationAlwaysAllowed,
   retainLocationAlwaysAllowed,
@@ -803,6 +805,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           queryKeys.chatQueue(serverId),
           queryKeys.agentUsageLimits(queryScope, serverId),
           queryKeys.serverMembers(queryScope, serverId),
+          queryKeys.agentVoices(queryScope, serverId),
           queryKeys.serverInvites(queryScope, serverId),
           queryKeys.agentAvatar(queryScope, serverId),
           queryKeys.channelImage(queryScope, serverId),
@@ -813,6 +816,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       forgetDrawerSnapshots(serverIds);
       forgetAgentBackdrops(serverIds);
       forgetLocationAlwaysAllowed(serverIds);
+      forgetHealthAlwaysAllowed(serverIds);
       forgetSignalHomes(serverIds);
       setSidebarByServer((current) => withoutKeys(current, serverIds));
       setHostHidden((current) => withoutKeys(current, serverIds));
@@ -853,6 +857,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         retainAgentBackdrops([...available]);
         retainChatMediaServers([...available]);
         retainLocationAlwaysAllowed([...available]);
+        retainHealthAlwaysAllowed([...available]);
         retainSignalHomes([...available]);
         for (const host of hosts) removedServers.current.delete(host.hostId);
         keepHosts(listed);
@@ -2004,14 +2009,19 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       if (status.phase === "online") {
         connectionWaits.settle(hostId, null);
         resendFailedReads(hostId);
-        void queryClient.refetchQueries(
-          {
-            queryKey: queryKeys.chatMediaFiles(hostId),
-            type: "active",
-            predicate: (query) => query.state.status === "error" && isConnectionStop(query.state.error),
-          },
-          { cancelRefetch: false },
-        );
+        for (const queryKey of [
+          queryKeys.chatMediaFiles(hostId),
+          queryKeys.chatAttachments(hostId),
+          queryKeys.chatAttachmentCopies(hostId),
+        ])
+          void queryClient.refetchQueries(
+            {
+              queryKey,
+              type: "active",
+              predicate: (query) => query.state.status === "error" && isConnectionStop(query.state.error),
+            },
+            { cancelRefetch: false },
+          );
       } else if (!resuming && status.phase !== "connecting")
         connectionWaits.settle(
           hostId,
@@ -3465,6 +3475,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           administers(serverId, EVENTS_CAPABILITY) && administers(serverId, ROUTINE_RECOVERY_CAPABILITY),
         canUseOnceRoutines: (serverId) => hasCapability(capabilities, serverId, ROUTINES_ONCE_CAPABILITY),
         canManageRoutineResults: (serverId) => administers(serverId, ROUTINE_RESULTS_CAPABILITY),
+        canManageRoutineCheckScripts: (serverId) => administers(serverId, ROUTINE_CHECK_SCRIPTS_CAPABILITY),
         canGiveWebhookSecretToAgent: (serverId) => administers(serverId, WEBHOOK_AGENT_SECRET_CAPABILITY),
         canManageAgentSkills: (serverId) => administers(serverId, SKILLS_ADMIN_CAPABILITY),
         canManageSharedTables: (serverId) => administers(serverId, SHARED_TABLES_CAPABILITY),

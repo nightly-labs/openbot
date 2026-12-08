@@ -7,6 +7,8 @@ export const messages = {
   "error.backend.creditsHoldAdminOnly":
     "Solo un propietario o administrador de este servidor puede permitir que los agentes usen créditos.",
   "error.backend.creditsHoldShort": "Aún no hay suficientes créditos.",
+  "error.backend.creditsHoldAgentsOff":
+    "Los agentes de este servidor no pueden usar créditos. Pide a un propietario o administrador del servidor que lo active.",
   "error.backend.webhookRouteLimit": "Un host puede tener un máximo de {limit} rutinas de webhook.",
   "error.backend.webhookSettingsInvalid": "Comprueba los ajustes del webhook e inténtalo de nuevo.",
   "error.backend.webhookSenderSecretInvalid":
@@ -175,6 +177,8 @@ export const messages = {
   "error.backend.memoryOperationFailed": "Falló la operación de memoria. Inténtalo de nuevo.",
   "error.backend.memoryGone": "Este recuerdo ya no existe.",
   "error.backend.routineGone": "Esta rutina ya no existe.",
+  "error.backend.routineCheckScriptInvalid":
+    "El script de comprobación debe ser el nombre de un archivo de la carpeta de scripts del agente.",
   "error.backend.routineRunGone": "Esta ejecución de la rutina ya no existe.",
   "error.backend.routineRunFailedNoReason":
     "La ejecución se detuvo con un error, pero no llegó ningún motivo. Abre la ejecución para ver qué hizo el agente.",

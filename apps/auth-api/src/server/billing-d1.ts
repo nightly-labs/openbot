@@ -29,7 +29,7 @@ export function billingD1(bindings: Pick<WorkerBindings, "DB"> & BillingD1ModeBi
     bindings.BILLING_DB,
     bindings.BILLING_D1_COMPARE_SAMPLE,
   );
-  return routedBillingD1(main, bindings.BILLING_DB, mode === "write" ? null : "main");
+  return routedBillingD1(main, bindings.BILLING_DB, mode);
 }
 
 export function billingD1Reads(bindings: Pick<WorkerBindings, "DB"> & BillingD1ModeBindings): D1Database | null {

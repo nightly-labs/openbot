@@ -154,7 +154,12 @@ export const messages = {
     many: "{count} новых ответов",
     other: "{count} нового ответа",
   },
-  "sidebar.state.unreadThreads": "Новые ответы в ветках",
+  "sidebar.state.unreadThreads": {
+    one: "{count} новый ответ в ветке",
+    few: "{count} новых ответа в ветках",
+    many: "{count} новых ответов в ветках",
+    other: "{count} нового ответа в ветках",
+  },
   "sidebar.state.waitingQuestion": "Ждёт вашего ответа",
   "sidebar.state.waitingApproval": "Ждёт вашего подтверждения",
   "sidebar.state.waitingTakeover": "Ждёт вас в браузере",

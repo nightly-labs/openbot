@@ -193,7 +193,12 @@ import { applyServerTimezone, SERVER_TIMEZONE_PREFERENCE_FILE } from "./server-t
 import { configureContentSecurityPolicy, configureRendererPermissions } from "./session-configuration";
 import { OWNER_PIN_KEY } from "./sidebar-pin-store";
 import { singleInstanceExitMessage, singleInstanceOwnerPid } from "./single-instance-owner";
-import { StartAttempts, takeForcedRendererStop, takeForcedStartFailure } from "./start-attempts";
+import {
+  StartAttempts,
+  takeForcedRendererStop,
+  takeForcedShutdownHang,
+  takeForcedStartFailure,
+} from "./start-attempts";
 import { compatiblePreviousRelease, readDatabaseSchemaVersion } from "./start-recovery-release";
 import { openStartRecoveryWindow, type StartRecovery } from "./start-recovery-window";
 import {
@@ -300,6 +305,7 @@ const localServerChildEnvironment = takeLocalServerChildEnvironment(process.env,
 const localServerChild = serverMode || hostedServer ? null : localServerChildEnvironment;
 const forcedStartFailure = takeForcedStartFailure(process.env, app.isPackaged);
 const forcedRendererStop = takeForcedRendererStop(process.env, app.isPackaged);
+const forcedShutdownHang = takeForcedShutdownHang(process.env, app.isPackaged);
 const serverStartGuard =
   serverMode !== null || hostedServer !== null || takeServerStartGuardTest(process.env, app.isPackaged);
 const localServerControl = localServerChild
@@ -597,7 +603,10 @@ const {
     return createFormat(locale, withHourCycle(locale, systemHourCycle()));
   },
   desktopNotificationsEnabled: () =>
-    !localServerChild && (services?.notificationPreference.get().desktopNotifications ?? true),
+    !localServerChild &&
+    !serverMode &&
+    !hostedServer &&
+    (services?.notificationPreference.get().desktopNotifications ?? true),
   notificationPreviewEnabled: () => services?.notificationPreference.get().messagePreview ?? true,
   ownAgentNotificationLevels: () => services?.agentNotificationLevels.levels(OWNER_NOTIFICATION_KEY) ?? new Map(),
   ownNotificationRules: () => services?.notificationRules.savedRules(OWNER_NOTIFICATION_KEY) ?? null,
@@ -743,16 +752,16 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
       void Effect.runPromise(services.providerRuntimes.stop()).catch((error) =>
         logger.warn("Provider runtimes did not stop.", toLogValue(error)),
       );
-    closeDatabaseBeforeSessionEnds();
+    closeDatabaseBeforeExit("The database did not close before Windows ended the session.");
   });
 }
 
-function closeDatabaseBeforeSessionEnds(): void {
+function closeDatabaseBeforeExit(failureMessage: string): void {
   if (!services) return;
   try {
     services.closeDatabase();
   } catch (error) {
-    logger.warn("The database did not close before Windows ended the session.", toLogValue(error));
+    logger.warn(failureMessage, toLogValue(error));
   }
 }
 
@@ -814,7 +823,7 @@ function registerIpcHandlers({
   cacheExpiryCompaction,
   mediaApprovalCredits,
   creditAsks,
-  claudeCompactWindow,
+  contextCompactionSizes,
   providerEnvironment,
   modelVisibility,
   remoteSessionReuse,
@@ -1120,7 +1129,7 @@ function registerIpcHandlers({
       claudeUserSetup,
       cacheExpiryCompaction,
       mediaApprovalCredits,
-      claudeCompactWindow,
+      contextCompactionSizes,
       providerEnvironment,
       modelVisibility,
       agentAccess,
@@ -1766,6 +1775,7 @@ if (!hasSingleInstanceLock) {
       service.on("toolUsage", (usage) => built.analytics.handleToolUsage(usage));
       service.on("workflowRun", (end) => built.analytics.handleWorkflowRun(end));
       service.on("creditMedia", (report) => built.analytics.handleCreditMedia(report));
+      service.on("contextCompaction", (report) => built.analytics.handleContextCompaction(report));
       service.on("liveVoice", forwardVoiceLiveEvent);
       built.browser.onSiteVisited((visit) => built.analytics.handleSiteVisit(visit));
       sidebarLayout.on("changed", (layout) => forwardAgentEvent("local", { type: "sidebar-layout-changed", layout }));
@@ -2207,6 +2217,7 @@ function forceExitAfterShutdownDeadline(deadlineMs: number): void {
   setTimeout(() => {
     logger.error(`OpenBot did not quit within ${deadlineMs} ms and will exit now.`);
     runMarker?.quitTimedOut();
+    closeDatabaseBeforeExit("The database did not close before the forced exit.");
     exitAfterLogFlush();
   }, deadlineMs);
 }
@@ -2254,6 +2265,7 @@ function prepareForShutdown(deadlineMs = SHUTDOWN_DEADLINE_MS): Promise<void> {
       services?.dynamicIsland.destroy();
       services?.agentDock.destroy();
       macHapticFeedback.destroy();
+      if (forcedShutdownHang) await new Promise<never>(() => {});
       await teardown.runAll();
       if (serverSafeMode) await Effect.runPromise(serverSafeMode.stop);
       runMarker?.clean();

@@ -12,6 +12,7 @@ import { restoreBrowserSecretMetadata } from "./browser-secret-v1";
 import { restoreBrowserTakeoverReason } from "./browser-sign-in-v1";
 import { restoreBrowserVaultSkip } from "./browser-vault-skip-v1";
 import { withRuntimeSnapshotContextUsage } from "./context-usage-v1";
+import { withConversationDeltaItemType } from "./conversation-delta-item-type-v1";
 import { eventConversationKey, withConversationPlans } from "./conversation-plan-v4";
 import { withConversationSenders } from "./conversation-sender-v5";
 import {
@@ -23,6 +24,7 @@ import {
 import { withConversationMemoryChanges } from "./memory-changes-v1";
 import { eventHasPromptQuestions, withEventPromptMultiSelect } from "./prompt-multi-select-v1";
 import { withQueueEventHold } from "./queue-hold-v1";
+import { withQueueEventWelcome } from "./queue-welcome-v1";
 import { withConversationSubagents } from "./subagents-v1";
 import { withConversationUiBlocks } from "./ui-blocks-v1";
 import { withUsageEventGroups } from "./usage-groups-v1";
@@ -68,7 +70,10 @@ export function decodeTeamProtocolV8BaseCurrentEvent(value: unknown): TeamProtoc
                           withRuntimeSnapshotPlanSteps(
                             withRuntimeSnapshotBackgroundWork(
                               withRuntimeSnapshotContextUsage(
-                                withAgentTurnRetry(withAgentErrorLink(decodedValue, value), value),
+                                withConversationDeltaItemType(
+                                  withAgentTurnRetry(withAgentErrorLink(decodedValue, value), value),
+                                  value,
+                                ),
                                 value,
                               ),
                               value,
@@ -129,8 +134,10 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
     memoryChanges?: boolean;
     queueHold?: boolean;
     queueHoldSignIn?: boolean;
+    queueWelcome?: boolean;
     errorLink?: boolean;
     turnRetry?: boolean;
+    deltaItemType?: boolean;
   } = {},
 ): string | null {
   if (event.type === "turn-progress") {
@@ -157,8 +164,10 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
   const usageReadFailed = options.usageReadFailed === true && event.type === "usage-changed";
   const pendingRuntime = options.agentPendingRuntime === true && event.type === "agents-changed";
   const queueHold = options.queueHold === true && event.type === "queue-changed";
+  const queueWelcome = options.queueWelcome === true && event.type === "queue-changed";
   const errorLink = options.errorLink === true && event.type === "error";
   const turnRetry = options.turnRetry === true && event.type === "error";
+  const deltaItemType = options.deltaItemType === true && event.type === "conversation-delta";
   if (
     !encoded ||
     (!options.preserveBrowserSecrets &&
@@ -174,8 +183,10 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
       !usageReadFailed &&
       !pendingRuntime &&
       !queueHold &&
+      !queueWelcome &&
       !errorLink &&
-      !turnRetry)
+      !turnRetry &&
+      !deltaItemType)
   )
     return encoded;
   const withPlans = withEventConversationPlans(
@@ -196,14 +207,16 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
   const withGroups = usageGroups ? withUsageEventGroups(withUsage, wireValue, true) : withUsage;
   const withReadFailed = usageReadFailed ? withUsageEventReadFailed(withGroups, wireValue, true) : withGroups;
   const withPending = pendingRuntime ? withEventAgentPendingRuntimes(withReadFailed, wireValue, true) : withReadFailed;
-  const output = queueHold
+  const held = queueHold
     ? withQueueEventHold(withPending, wireValue, true, options.queueHoldSignIn === true)
     : withPending;
+  const output = queueWelcome ? withQueueEventWelcome(held, wireValue) : held;
   const withSecrets = options.preserveBrowserSecrets ? restoreBrowserSecretMetadata(output, wireValue) : output;
   const withReason = options.browserSignIn ? restoreBrowserTakeoverReason(withSecrets, wireValue) : withSecrets;
   const withVaultSkip = options.browserVaultSkip ? restoreBrowserVaultSkip(withReason, wireValue) : withReason;
   const withLink = errorLink ? withAgentErrorLink(withVaultSkip, currentValue, true) : withVaultSkip;
-  return JSON.stringify(turnRetry ? withAgentTurnRetry(withLink, currentValue, true) : withLink);
+  const withRetry = turnRetry ? withAgentTurnRetry(withLink, currentValue, true) : withLink;
+  return JSON.stringify(deltaItemType ? withConversationDeltaItemType(withRetry, currentValue, true) : withRetry);
 }
 
 function withEventConversationPlans(

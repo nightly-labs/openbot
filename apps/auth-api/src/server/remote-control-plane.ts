@@ -648,13 +648,6 @@ const INGRESS_ROUTE_QUERIES: Record<IngressTicketRoute, string> = {
     ORDER BY connected_at DESC LIMIT ?`,
 };
 
-type SignalIngressHomeMode = "off" | "on" | "drain";
-
-function signalIngressHomeMode(value: string | undefined): SignalIngressHomeMode {
-  const mode = value?.trim();
-  return mode === "on" || mode === "drain" ? mode : "off";
-}
-
 interface IngressHomeRow {
   signal_home: string | null;
   ingress_signal_home: string | null;
@@ -662,12 +655,11 @@ interface IngressHomeRow {
 
 function ingressTicketHome(
   signal: RemoteSignalPlan,
-  mode: SignalIngressHomeMode,
   request: IngressHomeRequest | null,
   row: IngressHomeRow,
 ): RemoteSignalHome | null {
   if (request === "keep") return configuredSignalHome(signal, row.ingress_signal_home);
-  if (request === "place" && mode === "on") return configuredSignalHome(signal, row.signal_home);
+  if (request === "place") return configuredSignalHome(signal, row.signal_home);
   return null;
 }
 
@@ -1196,7 +1188,6 @@ export type RemoteAuthEventBindings = Pick<
   | "HOST_TRUTH_SAMPLE"
   | "HOST_TRUTH_SWEEP"
   | "ACCOUNT_LIVE"
-  | "ACCOUNT_LIVE_MODE"
   | "AUTH_EVENT_PUSH"
   | "SERVER_WALLET_CACHE"
 >;
@@ -1207,6 +1198,7 @@ export interface RemoteSignalPlan {
   locations: ReadonlyMap<string, SignalLocation>;
   countries: ReadonlyMap<string, readonly string[]>;
   spread: ReadonlySet<string>;
+  rebalance: ReadonlySet<string>;
 }
 
 interface SignalHostPlace {
@@ -1490,6 +1482,7 @@ const sharedSignalPlan = lastBuilt(
       | "REMOTE_SIGNAL_HOME_LOCATIONS"
       | "REMOTE_SIGNAL_HOME_COUNTRIES"
       | "REMOTE_SIGNAL_SPREAD_HOMES"
+      | "REMOTE_SIGNAL_REBALANCE_HOMES"
     >,
   ) => [
     bindings.REMOTE_SIGNAL_URL,
@@ -1497,6 +1490,7 @@ const sharedSignalPlan = lastBuilt(
     bindings.REMOTE_SIGNAL_HOME_LOCATIONS,
     bindings.REMOTE_SIGNAL_HOME_COUNTRIES,
     bindings.REMOTE_SIGNAL_SPREAD_HOMES,
+    bindings.REMOTE_SIGNAL_REBALANCE_HOMES,
   ],
   remoteSignalPlan,
 );
@@ -1548,7 +1542,6 @@ class RemoteDependencies extends Context.Service<
     schedule: ((delivery: Effect.Effect<void, RemoteFailure>) => void) | null;
     fetch: RemoteFetch;
     signal: RemoteSignalPlan | null;
-    ingressHomeMode: SignalIngressHomeMode;
     routeCache: SignalRouteCache | null;
     hostedAbsence: HostedAbsenceCache | null;
     webhookUrls: readonly string[];
@@ -1591,6 +1584,7 @@ export class RemoteControlPlane {
       | "REMOTE_SIGNAL_HOME_LOCATIONS"
       | "REMOTE_SIGNAL_HOME_COUNTRIES"
       | "REMOTE_SIGNAL_SPREAD_HOMES"
+      | "REMOTE_SIGNAL_REBALANCE_HOMES"
       | "REMOTE_AUTH_WEBHOOK_URL"
       | "REMOTE_AUTH_WEBHOOK_URLS"
       | "REMOTE_AUTH_WEBHOOK_SECRET"
@@ -1607,11 +1601,8 @@ export class RemoteControlPlane {
       | "HOST_TRUTH_SWEEP"
       | "HOST_TRUTH_READ_WAIT_MS"
       | "HOST_TRUTH_SOURCE"
-      | "HOST_LIVE_MODE"
       | "HOST_LIVE_PUSH"
       | "ACCOUNT_LIVE"
-      | "ACCOUNT_LIVE_MODE"
-      | "SIGNAL_INGRESS_HOME_MODE"
       | "SIGNAL_ROUTE_CACHE"
       | "SIGNAL_ROUTE_CACHE_TTL_S"
       | "HOSTED_SERVER_D1_CUTS"
@@ -1709,7 +1700,6 @@ export class RemoteControlPlane {
       schedule,
       fetch: fetcher,
       signal: sharedSignalPlan(bindings),
-      ingressHomeMode: signalIngressHomeMode(bindings.SIGNAL_INGRESS_HOME_MODE),
       routeCache: signalRouteCache(bindings),
       hostedAbsence: hostedAbsenceCache(bindings),
       webhookUrls,
@@ -3733,7 +3723,7 @@ export class RemoteControlPlane {
       if (!signal) return null;
       const url = signalHttpOrigin(signal.entryUrl);
       const entry = url ? { id: null, url } : null;
-      if (dependencies.ingressHomeMode === "off" || hostId === null) return entry;
+      if (hostId === null) return entry;
       const cache = dependencies.routeCache;
       const startedAt = dependencies.now();
       const cached = cache ? yield* cache.lookup<CachedSignalHome>(ingressHomeKey(hostId), startedAt) : null;
@@ -4852,13 +4842,12 @@ export class RemoteControlPlane {
       const statements = reads.map((route) =>
         dependencies.database.prepare(INGRESS_ROUTE_QUERIES[route]).bind(...ingressRouteBindings(route, hostId)),
       );
-      const mode = dependencies.ingressHomeMode;
       const [results, homeRow] = yield* Effect.all(
         [
           statements.length === 0
             ? Effect.succeed([])
             : remoteCall(() => dependencies.database.batch<IngressRouteRow>(statements)),
-          mode === "off" ? Effect.succeed(null) : this.#ingressHomeRow(hostId),
+          this.#ingressHomeRow(hostId),
         ],
         { concurrency: "unbounded" },
       );
@@ -4910,7 +4899,7 @@ export class RemoteControlPlane {
           routes: webhookRoutes.map((route) => route.id),
         };
       }
-      const home = homeRow ? ingressTicketHome(signal, mode, homeRequest, homeRow) : null;
+      const home = homeRow ? ingressTicketHome(signal, homeRequest, homeRow) : null;
       const homeId = home?.id ?? null;
       if (homeRow && homeRequest !== "keep" && homeRow.ingress_signal_home !== homeId)
         yield* remoteCall(() =>
@@ -6250,8 +6239,13 @@ export class RemoteControlPlane {
     const now = dependencies.now();
     const current = configuredSignalHome(signal, host.signal_home);
     const preferred = configuredSignalHome(signal, place.preferred);
-    const failed = signalHomeAtUrl(signal, failedSignalUrl);
-    const avoided = avoidedSignalUrls(signal, host, failedSignalUrl, now);
+    const reported = signalHomeAtUrl(signal, failedSignalUrl);
+    const rebalanced =
+      reported !== null &&
+      signal.rebalance.has(reported.id) &&
+      (yield* signalAnswers(dependencies.fetch, reported.url, SIGNAL_HOME_MOVE_TIMEOUT_MS));
+    const failed = rebalanced ? null : reported;
+    const avoided = avoidedSignalUrls(signal, host, rebalanced ? null : failedSignalUrl, now);
     const store = (chosen: RemoteSignalHome) =>
       this.#storeSignalHome(
         host,
@@ -6575,6 +6569,7 @@ export function remoteSignalPlan(
     | "REMOTE_SIGNAL_HOME_LOCATIONS"
     | "REMOTE_SIGNAL_HOME_COUNTRIES"
     | "REMOTE_SIGNAL_SPREAD_HOMES"
+    | "REMOTE_SIGNAL_REBALANCE_HOMES"
   >,
 ): RemoteSignalPlan | null {
   const entryUrl = bindings.REMOTE_SIGNAL_URL?.trim();
@@ -6594,16 +6589,29 @@ export function remoteSignalPlan(
     if (protocol !== "wss:" && !(permitsWs && protocol === "ws:")) return null;
     homes.set(id, url);
   }
-  if (homes.size === 0) return { entryUrl, homes, locations: new Map(), countries: new Map(), spread: new Set() };
+  if (homes.size === 0)
+    return {
+      entryUrl,
+      homes,
+      locations: new Map(),
+      countries: new Map(),
+      spread: new Set(),
+      rebalance: new Set(),
+    };
   const locations = signalHomeLocations(bindings.REMOTE_SIGNAL_HOME_LOCATIONS ?? "", homes);
   const countries = signalHomeCountries(bindings.REMOTE_SIGNAL_HOME_COUNTRIES ?? "", homes);
-  const spread = new Set(
-    (bindings.REMOTE_SIGNAL_SPREAD_HOMES ?? "")
+  const spread = knownSignalHomeIds(bindings.REMOTE_SIGNAL_SPREAD_HOMES ?? "", homes);
+  const rebalance = knownSignalHomeIds(bindings.REMOTE_SIGNAL_REBALANCE_HOMES ?? "", homes);
+  return locations && countries ? { entryUrl, homes, locations, countries, spread, rebalance } : null;
+}
+
+function knownSignalHomeIds(value: string, homes: ReadonlyMap<string, string>): ReadonlySet<string> {
+  return new Set(
+    value
       .split(",")
       .map((id) => id.trim())
       .filter((id) => homes.has(id)),
   );
-  return locations && countries ? { entryUrl, homes, locations, countries, spread } : null;
 }
 
 function signalHomeCountries(

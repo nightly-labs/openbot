@@ -456,6 +456,8 @@ export const messages = {
   "connector.whatsapp.senderAccess": "{name} のアクセス",
   "connector.whatsapp.senderReplies": "仕事を頼める",
   "connector.whatsapp.senderReadOnly": "読み取り専用",
+  "connector.whatsapp.senderMentions": "メンションのみ",
+  "connector.whatsapp.senderEveryMessage": "すべてのメッセージ",
   "connector.whatsapp.addContact": "連絡先を追加",
   "connector.whatsapp.addGroup": "グループを追加",
   "connector.whatsapp.contactTitle": "連絡先を追加",

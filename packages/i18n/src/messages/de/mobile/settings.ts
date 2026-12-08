@@ -69,8 +69,7 @@ export const messages = {
   "mobile.settings.sessions.title": "Angemeldete Geräte",
   "mobile.settings.sessions.loading": "Sitzungen werden geladen…",
   "mobile.settings.sessions.refresh": "Sitzungen aktualisieren",
-  "mobile.settings.sessions.updateFailed":
-    "Die Kontositzungen konnten nicht aktualisiert werden. Lade sie neu und versuche es erneut.",
+  "mobile.settings.sessions.loadFailed": "Die angemeldeten Geräte konnten nicht geladen werden.",
   "mobile.settings.sessions.empty": "Keine aktiven Kontositzungen.",
   "mobile.settings.sessions.row": "{kind} · Zuletzt aktiv {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · Zuletzt aktiv {date} · Dieses Gerät",
@@ -79,6 +78,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectBody":
     "Dies beendet auch die aktiven Remote-Verbindungen des Kontos. Das Gerät kann sich erneut anmelden.",
   "mobile.settings.sessions.disconnect": "Trennen",
+  "mobile.settings.sessions.disconnectFailed": "Das Gerät konnte nicht getrennt werden.",
   "mobile.settings.dictation.footer":
     "Die Sprache, die du mit der Erkennung des Telefons sprichst, in einem Sprachgespräch und beim Diktieren. Automatisch verwendet die Sprache der Tastatur, mit der du schreibst, und sonst die erste Sprache in den Telefoneinstellungen, die sie unterstützt.",
   "mobile.settings.dictation.automatic": "Automatisch",
@@ -289,7 +289,6 @@ export const messages = {
   "mobile.settings.notificationRules.offline": "Offline",
   "mobile.settings.notificationRules.loadFailed":
     "Die Mitteilungseinstellungen von {server} konnten nicht geladen werden.",
-  "mobile.settings.notificationRules.retry": "Wiederholen",
   "mobile.settings.notificationRules.devicesTitle": "Zwischen Geräten",
   "mobile.settings.notificationRules.awayOnly": "Nur ans Telefon senden, wenn ich weg bin",
   "mobile.settings.notificationRules.awayOnlyHint": "Während du einen Computer benutzt, bleibt dein Telefon still.",
@@ -383,9 +382,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "Fotos in voller Qualität senden",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "Wenn dies aus ist, sendet die App eine kleinere Kopie jedes Fotos, bis zu 2048 Pixel an der langen Seite. Sie kommt bei einer langsamen Verbindung schneller an. Schalte dies ein, um das Originalfoto zu senden.",
-  "mobile.settings.conversations.fullScreenCamera": "Vollbildkamera verwenden",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "Wenn dies an ist, öffnet „Kamera“ die Systemkamera mit Zoom und allen Objektiven. Wenn dies aus ist, öffnet sich eine kleine Kamera im Chat.",
   "mobile.settings.profile.nameUnsafe": "Entferne Zeilenumbrüche und Steuerzeichen aus deinem Namen.",
   "mobile.settings.profile.nameLength": "Verwende 3–20 Zeichen für deinen Anzeigenamen.",
   "mobile.settings.profile.saveFailed": "Die Änderungen konnten nicht gespeichert werden. Versuche es erneut.",
@@ -451,6 +447,7 @@ export const messages = {
   "mobile.settings.voice.unavailable":
     "Diese App-Version kann Antworten nicht vorlesen. Aktualisiere die App für Sprachgespräche.",
   "mobile.settings.voice.removeFailed": "Entfernen fehlgeschlagen. Versuche es erneut.",
+  "mobile.settings.voice.models.chooseFailed": "Der Wechsel zu diesem Modell ist fehlgeschlagen. Versuche es erneut.",
   "mobile.settings.voice.engine.title": "Antwortstimme",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -607,7 +604,7 @@ export const messages = {
     "In einem Sprachgespräch mit einem Agenten hört und spricht GPT Live Voice anstelle dieses Telefons. Es verwendet die Codex-Anmeldung (ChatGPT) des Computers, auf dem der Server läuft. Deine Stimme geht zwischen diesem Telefon und OpenAI hin und her, und OpenAI spricht die Antworten des Agenten. Es braucht einen Server, der es unterstützt; andere Server verwenden die Stimme dieses Telefons.",
   "mobile.settings.voice.gptLive.automatic": "Automatisch",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI spricht im nächsten Sprachgespräch mit dieser Stimme. Bei „Automatisch“ wählt OpenAI die Stimme.",
+    "OpenAI spricht im nächsten Sprachgespräch mit dieser Stimme. Bei „Automatisch“ wählt OpenAI die Stimme. Ein Agent mit eigener Stimme unter „Sprachgespräch“ verwendet diese Stimme.",
   "mobile.settings.voice.gptLive.serversTitle": "Server",
   "mobile.settings.voice.gptLive.serversFooter":
     "Tippe auf einen Server, der eine Anmeldung braucht, um Codex mit einem ChatGPT-Konto zu verbinden. Nur ein Eigentümer oder Admin sieht die Anmeldung eines Servers.",
@@ -770,7 +767,8 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "Einladungslink konnte nicht geladen werden.",
   "mobile.settings.invite.unavailable": "Einladungslinks sind auf diesem Kontoserver nicht verfügbar.",
   "mobile.settings.voice.cues.title": "Start- und Endtöne",
-  "mobile.settings.voice.cues.footer": "Spielt einen kurzen Ton, wenn ein Sprachgespräch beginnt und wenn es endet.",
+  "mobile.settings.voice.cues.footer":
+    "Spielt einen kurzen Ton, wenn ein Sprachgespräch beginnt, wenn es endet und jedes Mal, wenn du an der Reihe bist.",
   "mobile.settings.voice.profile.title": "Nur meine Stimme",
   "mobile.settings.voice.profile.on": "Ein",
   "mobile.settings.voice.profile.off": "Aus",

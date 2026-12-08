@@ -470,6 +470,7 @@ export const messages = {
   "server.settings.signalHomePlaceSanJose2": "סן חוזה 2",
   "server.settings.signalHomePlaceSydney": "סידני",
   "server.settings.signalHomePlaceSingapore": "סינגפור",
+  "server.settings.signalHomePlaceTokyo": "טוקיו",
   "server.settings.voiceModel.section": "זיהוי דיבור",
   "server.settings.voiceModel.description":
     "הסוכנים בשרת הזה משתמשים במודל הזה כדי לתמלל את הקול של סרטונים שאין להם כתוביות.",

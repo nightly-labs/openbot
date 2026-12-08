@@ -1589,14 +1589,32 @@ for a joined server.
 
 `claude-compact-window-v1` reads and sets the size at which Claude Code compacts the chats of the
 host's agents (`openbot-claude-compact-window-v1.json`; `tokens` is a whole number from 100,000 to
-1,000,000, or `null`, the default). With a size the host starts each Claude process with
+1,000,000, or `null`; without a saved file it is 200,000). With a size the host starts each Claude process with
 `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set to it. Claude Code reads this variable before the
 `autoCompactWindow` of the Claude settings, and lowers it to the context window of a smaller model.
-With `null` it sets nothing, so Claude Code uses its own size for each model, and the Claude settings
+The 200,000 default keeps the chats of agents small: Claude Code's own size on a 1M model is 400,000.
+With `null` (the "Claude Code default" choice) it sets nothing, so Claude Code uses its own size for each model, and the Claude settings
 and the environment of the host still apply. An environment value of the agent still wins. Automatic
 compaction stays on. A change applies to the next Claude process, not to a running one. The Context
 section of the Claude page in Server settings → Providers sets it for this computer, for a joined
 server, on the web client and in the mobile app.
+
+`context-compaction-sizes-v1` (protocol 10) reads and sets the context size of each provider that
+OpenBot compacts: `POST /v1/admin/host/context-compaction-sizes` with `{}` answers
+`{ sizes: [{ provider, tokens }] }`, and `POST /v1/admin/host/context-compaction-sizes/update` with
+`{ provider, tokens }` sets one and answers the full list. Owners and admins only. The providers are
+`claude`, `codex`, `opencode`, `antigravity`, `pi`, `inception`, `deepseek` and `openrouter`; other
+providers get 400. `tokens` is a whole number from 100,000 to 1,000,000, or `null`. The Claude size
+is the `claude-compact-window-v1` value: Claude Code compacts by itself. The other sizes are in
+`openbot-context-compaction-sizes-v1.json` (`{ version: 1, sizes: { <provider>: tokens } }`). A
+provider without a saved size uses 200,000; `null` is the model limit. OpenBot compacts a chat when
+its context reaches 80% of `min(model context window, size / 0.8)`, so at the size. The context
+meter shows that share as `autoCompactAt`. A change applies to the next usage report, without a
+restart. The Context section of each of these provider pages in Server settings → Providers sets it
+for this computer, for a joined server, on the web client and in the mobile app. A client gates
+the section for a provider other than Claude on this capability; with only
+`claude-compact-window-v1` it shows the Claude section only. Instance transfer copies the sizes of
+the other providers.
 
 `media-approval-credits-v1` reads and sets the credit approval limit of the host's agents
 (`openbot-media-approval-credits-v1.json`; `credits` is a whole number from 0 to 100,000, default 50).
@@ -2194,8 +2212,15 @@ the server as a joined server with `thisComputer: true`. `kind` stays `"remote"`
   and calls `HostService.publishLocalServer`: it gets Signal tickets, meets devices, and sends push
   notifications and Live Activity updates with that token, as a published host does. Its Team API
   stays on loopback for the desktop app. A device ticket names the child's owner member, so the
-  owner's phone acts as the owner. A sign-out or another account sends `unpublish`. A sign-in, and
-  each start, registers again. A start on this computer does not wait for the account service.
+  owner's phone acts as the owner. A sign-out or another account sends `unpublish`. The sign-in
+  state `loading`, and the state `error` with the issue `auth_api_unavailable`, do not: the child
+  keeps its token until the state settles (#19762). A sign-in, and each start, registers again. A
+  start on this computer does not wait for the account service. A failed registration is tried
+  again after 1 s, doubled each time up to 60 s with ±20 % jitter, or after the `Retry-After` of a
+  429 (at most 1 hour, as for the account session retry). A 4xx answer other than 408 and 429 stops
+  the retries. A retry that wakes after the child process ended, after the server was published,
+  or while no account is signed in does nothing. The wait does not hold the account step lock.
+  `bun scripts/local-server-publish-retry-e2e.ts` checks it with a real child process.
 - **Members and invitations.** The child has no account session, so the desktop app sends the member
   and invitation calls of a registered server to the account service with its own session
   (`RemoteTeamDirectory`, `isRegisteredThisComputer`), as for a WebRTC server. Before the

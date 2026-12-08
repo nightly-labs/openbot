@@ -153,6 +153,12 @@ export const messages = {
   "status.agent.location.placeholder": "Ville, adresse ou lieu",
   "status.agent.location.submit": "Partager",
   "status.agent.location.shared": "Position partagée",
+  "status.agent.health.field": "Santé",
+  "status.agent.health.readPlaceholder": "Ouvrez cette discussion sur votre iPhone pour partager",
+  "status.agent.health.writePlaceholder": "Ouvrez cette discussion sur votre iPhone pour enregistrer",
+  "status.agent.health.submit": "Envoyer",
+  "status.agent.health.shared": "Données de santé partagées",
+  "status.agent.health.saved": "Enregistré dans Santé",
   "status.agent.nextStepContinues": "L’agent s’est arrêté avant l’étape suivante. Il continue ({current} sur {limit}).",
   "status.agent.planContinues": "Le plan a des étapes en cours. L’agent continue ({current} sur {limit}).",
   "status.agent.planStopped":

@@ -522,7 +522,7 @@ export class CreditSpending {
       const due = yield* billingCall(() =>
         this.#billing
           .prepare(
-            `SELECT job_id, provider_job_id, upstream, created_at, expires_at FROM credit_holds
+            `SELECT job_id, provider_job_id, upstream, created_at, expires_at FROM credit_holds INDEXED BY credit_holds_due
               WHERE status = 'held' AND provider_job_id IS NOT NULL AND (check_at <= ?1 OR expires_at <= ?1)
               ORDER BY MIN(check_at, expires_at) LIMIT ?2`,
           )

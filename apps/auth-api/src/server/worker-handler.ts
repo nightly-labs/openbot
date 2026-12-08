@@ -79,9 +79,7 @@ type WorkerFetchBindings = Pick<WorkerBindings, "MARKETPLACE_INGRESS_RATE_LIMITE
       | "SITE_REPORT_HASH_SECRET"
       | "CF_VERSION_METADATA"
       | "ACCOUNT_LIVE"
-      | "ACCOUNT_LIVE_MODE"
       | "HOST_STATE"
-      | "HOST_LIVE_MODE"
       | "HOST_LIVE_PUSH"
     >
   >;
@@ -183,7 +181,7 @@ export function createWorkerHandler(
     const sharedPage = sharedPageCache(request, bindings.CF_VERSION_METADATA?.id, context);
     const cachedPage = await sharedPage?.cached();
     if (cachedPage) return cachedPage;
-    const response = Promise.resolve(fetchHandler(request)).then((result) => {
+    const response = Promise.resolve(fetchHandler(sharedPage?.render ?? request)).then((result) => {
       const finished = withOverloadRetryAfter(permanentTrailingSlashRedirect(request, result));
       sharedPage?.remember(finished);
       return finished;
@@ -416,7 +414,7 @@ const tickReferralCredit = Effect.fn("ReferralCredit.tick")(function* (bindings:
 
 type AnalyticsBindings = Pick<
   WorkerBindings,
-  "DB" | "OPENPANEL_CLIENT_ID" | "OPENPANEL_CLIENT_SECRET" | "ACCOUNT_LIVE" | "ACCOUNT_LIVE_MODE"
+  "DB" | "OPENPANEL_CLIENT_ID" | "OPENPANEL_CLIENT_SECRET" | "ACCOUNT_LIVE"
 >;
 
 function tickAnalytics(bindings: AnalyticsBindings) {

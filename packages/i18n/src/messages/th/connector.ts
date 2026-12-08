@@ -382,6 +382,8 @@ export const messages = {
   "connector.whatsapp.senderAccess": "การเข้าถึงของ {name}",
   "connector.whatsapp.senderReplies": "มอบงานได้",
   "connector.whatsapp.senderReadOnly": "อ่านอย่างเดียว",
+  "connector.whatsapp.senderMentions": "เฉพาะเมื่อถูกกล่าวถึง",
+  "connector.whatsapp.senderEveryMessage": "ทุกข้อความ",
   "connector.whatsapp.addContact": "เพิ่มผู้ติดต่อ",
   "connector.whatsapp.addGroup": "เพิ่มกลุ่ม",
   "connector.whatsapp.contactTitle": "เพิ่มผู้ติดต่อ",
