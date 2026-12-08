@@ -1,4 +1,3 @@
-import { isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import type { AgentMessage } from "@openbot/ui/data";
 import type { RoutineRunToggleMarkerModel } from "@openbot/ui/features/conversation/ChatActionMarker";
@@ -26,11 +25,14 @@ import { groupAgentMessageMarkers, markOpenAgentMessages, teammateTurnAnswers } 
 import type { ConversationProps, ConversationTarget } from "../conversation-types";
 import { summarizeHostedSiteMessages } from "../hosted-site-timeline";
 import {
+  type NarrationItemFilter,
   narrationRows,
   placeTurnRowsByTime,
   placeUpdatesAfterSteers,
+  progressOrVisualUpdate,
   questionContextRows,
   turnAnswerTexts,
+  visualUpdate,
 } from "../narration-rows";
 import {
   expandRoutineRunGroups,
@@ -122,16 +124,18 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     return times;
   });
   const answerTexts = createMemo(() => turnAnswerTexts(deps.props.messages));
-  const progressRows = (thinking: AgentMessage): AgentMessage[] => {
+  const progressRows = (thinking: AgentMessage, shownItem: NarrationItemFilter): AgentMessage[] => {
     const channel = deps.props.channel;
-    if (!channel) return narrationRows(thinking, deps.props.agent?.provider, isProgressBubbleItemId, answerTexts());
+    if (!channel) return narrationRows(thinking, deps.props.agent?.provider, shownItem, answerTexts());
     const answeredAt = thinking.turnId ? channelAnswerTimes().get(thinking.turnId) : undefined;
-    return turnNarration(thinking).filter((row) => !answeredAt || !row.createdAt || row.createdAt <= answeredAt);
+    return turnNarration(thinking, shownItem).filter(
+      (row) => !answeredAt || !row.createdAt || row.createdAt <= answeredAt,
+    );
   };
   const turnProvider = (thinking: AgentMessage) =>
     deps.props.channel ? deps.props.channel.author(thinking).agent?.provider : deps.props.agent?.provider;
-  const turnNarration = (thinking: AgentMessage): AgentMessage[] =>
-    narrationRows(thinking, turnProvider(thinking), isProgressBubbleItemId, answerTexts());
+  const turnNarration = (thinking: AgentMessage, shownItem: NarrationItemFilter): AgentMessage[] =>
+    narrationRows(thinking, turnProvider(thinking), shownItem, answerTexts());
   const turnQuestionContext = (thinking: AgentMessage): AgentMessage[] =>
     questionContextRows(thinking, turnProvider(thinking));
   const channelWriters = createMemo(() => new Set(deps.props.channel?.workers().map((worker) => worker.id) ?? []));
@@ -149,7 +153,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     const turnRowsList: AgentMessage[][] = [];
     const listed = deps.props.messages.flatMap((message) => {
       if (message.kind === "thinking") {
-        const rows = progressUpdates ? progressRows(message) : [];
+        const rows = progressRows(message, progressUpdates ? progressOrVisualUpdate : visualUpdate);
         const showsSteps =
           message.turnId &&
           !thinkingRowHiddenTurns().has(message.turnId) &&

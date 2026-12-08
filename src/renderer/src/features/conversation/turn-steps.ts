@@ -1,3 +1,4 @@
+import { liftsVisualBlock, narrationKey, showsNarration } from "@openbot/contracts/conversation-narration";
 import { analyticsTokens, type ConversationTurnTrace } from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type { AgentMessage } from "@openbot/ui/data";
@@ -171,6 +172,7 @@ export function createTurnSteps(deps: {
     const memory = new Map<string, AgentMessage>();
     const subagents = new Map<string, AgentMessage>();
     const answers = new Map<string, string>();
+    const answerTexts = new Map<string, string[]>();
     const silent = new Set<string>();
     const answerTimes = new Map<string, string>();
     const startTimes = new Map<string, string>();
@@ -186,6 +188,8 @@ export function createTurnSteps(deps: {
         sent.set(turnId, [...(sent.get(turnId) ?? []), message]);
       if (message.createdAt && !startTimes.has(turnId)) startTimes.set(turnId, message.createdAt);
       if (message.trace) traces.set(turnId, message.trace);
+      if (isTurnAnswer(message))
+        answerTexts.set(turnId, [...(answerTexts.get(turnId) ?? []), narrationKey(message.body)]);
       if (message.kind === "thinking") thinking.set(turnId, message);
       else if (message.kind === "memory-changes") memory.set(turnId, message);
       else if (message.kind === "subagents") subagents.set(turnId, message);
@@ -199,18 +203,36 @@ export function createTurnSteps(deps: {
     const lines = deps.lines() ?? {};
     for (const turnId of lists.keys())
       if (!thinking.has(turnId) && !memory.has(turnId) && !lines[turnId] && !traces.has(turnId)) lists.delete(turnId);
-    return { thinking, memory, subagents, answers, silent, answerTimes, startTimes, traces, sent, replies };
+    return {
+      thinking,
+      memory,
+      subagents,
+      answers,
+      answerTexts,
+      silent,
+      answerTimes,
+      startTimes,
+      traces,
+      sent,
+      replies,
+    };
   });
 
   function timedSteps(turnId: string): TimedStep[] {
-    const { thinking } = sources();
+    const { thinking, answerTexts, answerTimes } = sources();
     const now = Date.now();
     const thoughts = thinking.get(turnId);
     const timed: TimedStep[] = [];
+    const shown = new Set(answerTexts.get(turnId));
+    const answeredAt = answerTimes.get(turnId);
     for (const [index, text] of (thoughts?.items ?? []).entries()) {
       if (!markdownPreviewText(text)) continue;
       const id = thoughts?.itemIds?.[index] ?? `${thoughts?.id}:${index}`;
-      const written = Date.parse(thoughts?.itemCreatedAt?.[index] ?? "");
+      const createdAt = thoughts?.itemCreatedAt?.[index];
+      const item = { id, text, streaming: thoughts?.itemStreaming?.[index] === true };
+      const beforeAnswer = !answeredAt || !createdAt || createdAt <= answeredAt;
+      if (beforeAnswer && liftsVisualBlock(item, shown) && showsNarration(text, shown)) continue;
+      const written = Date.parse(createdAt ?? "");
       const at = Number.isFinite(written) ? written : (seenAt.get(id) ?? now);
       seenAt.set(id, at);
       timed.push({ step: { id, kind: "thinking", text }, at });
