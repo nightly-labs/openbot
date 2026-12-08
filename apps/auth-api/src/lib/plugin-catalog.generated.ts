@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "36f324bcf50c3a9bf70239256c13eee091f2ffb025f6b0362281fa4d8087509c",
+  catalogSha256: "cd9ddb3ce7d9e11bf9721056439975ee6dd695d0b6f4767e618f4208d5a8931e",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -840,7 +840,7 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       slug: "hevy",
       version: "1.0.0",
       featured: false,
-      detailSha256: "f047f1ff418ce764dfe15637a2bad3efb0a730b545f9cd309a1662a736717962",
+      detailSha256: "e3afcff53786cdc2feec4f4dc98e4db425d4b4528d99a79889dda877df0518bb",
     },
     {
       slug: "hex",
@@ -6613,7 +6613,7 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     name: "Hevy",
     tagline: "Workout log",
     description:
-      "Hevy lets agents read your workouts, routines, exercise history and body measurements, and log or change workouts, routines and measurements. A community MCP server runs on this computer with the API key of your Hevy account. The API key needs Hevy Pro. Agents cannot delete data in Hevy.",
+      "Hevy lets agents read your workouts, routines, exercise history and body measurements. Agents can also log or change workouts, routines and measurements, and add custom exercises and routine folders. A community MCP server runs on the computer that runs OpenBot, with the API key of your Hevy account. The API key needs Hevy Pro. Agents cannot delete data in Hevy.",
     category: "other",
     creatorName: "Christoph Kieslich",
     iconUrl:

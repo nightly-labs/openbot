@@ -2,7 +2,7 @@
   "slug": "hevy",
   "name": "Hevy",
   "tagline": "Workout log",
-  "description": "Hevy lets agents read your workouts, routines, exercise history and body measurements, and log or change workouts, routines and measurements. A community MCP server runs on this computer with the API key of your Hevy account. The API key needs Hevy Pro. Agents cannot delete data in Hevy.",
+  "description": "Hevy lets agents read your workouts, routines, exercise history and body measurements. Agents can also log or change workouts, routines and measurements, and add custom exercises and routine folders. A community MCP server runs on the computer that runs OpenBot, with the API key of your Hevy account. The API key needs Hevy Pro. Agents cannot delete data in Hevy.",
   "category": "other",
   "creatorName": "Christoph Kieslich",
   "iconUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/b4/b4/08/b4b408d8-73e8-aac2-3e2d-65832c56a6e4/AppIcon-0-0-1x_U007emarketing-0-7-0-sRGB-85-220.png/512x512bb.jpg",
