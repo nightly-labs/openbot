@@ -70,6 +70,7 @@ import {
 } from "./provider-client-effects";
 import type { ReadProviderHistory } from "./provider-history";
 import { createDiagnosticStream } from "./stderr-diagnostics";
+import { TimeoutError } from "./with-timeout";
 
 export interface MuseProviderOptions {
   requestTimeoutMs?: number;
@@ -427,7 +428,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         orElse: () =>
           Effect.fail(
             providerFailure(
-              new Error(
+              new TimeoutError(
                 sourceText("error.provider.acpStartTimedOut", {
                   provider: "Muse",
                   seconds: String(ACP_SESSION_PROCESS_START_TIMEOUT_MS / 1_000),
