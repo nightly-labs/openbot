@@ -582,6 +582,8 @@ export const messages = {
   "error.provider.piModelInvalid": "เลือกโมเดล Pi ที่ระบุผู้ให้บริการ",
   "error.provider.piToolInvalid": "เครื่องมือส่งผลลัพธ์ที่ไม่ถูกต้องกลับมา",
   "error.provider.piSignIn": "ใช้ /login ใน Pi บนคอมพิวเตอร์โฮสต์ ปิด Pi เมื่อลงชื่อเข้าใช้เสร็จ",
+  "error.provider.piSetup":
+    "Pi ยังไม่มีโมเดล เปิด ผู้ให้บริการ (บนเซิร์ฟเวอร์คือ การตั้งค่าเซิร์ฟเวอร์ > ผู้ให้บริการ) คลิก “เพิ่มผู้ให้บริการแบบกำหนดเอง” แล้วตั้ง “ทำงานบน” เป็น Pi บนเซิร์ฟเวอร์ เจ้าของหรือผู้ดูแลทำขั้นตอนนี้ในแอปเดสก์ท็อปหรือเว็บแอป หรือใช้ /login ใน Pi บนคอมพิวเตอร์โฮสต์ก็ได้",
   "error.provider.museBusy": "เซสชัน Muse ไม่ว่าง",
   "error.provider.museStopped": "ไคลเอนต์ Muse ไม่ได้ทำงานอยู่",
   "error.provider.museUnexpectedProvider": "Muse ส่งผู้ให้บริการโมเดลที่ไม่คาดคิดกลับมา",

@@ -572,6 +572,8 @@ export const messages = {
   "error.provider.piModelInvalid": "请选择包含其服务商的 Pi 模型。",
   "error.provider.piToolInvalid": "工具返回了无效结果。",
   "error.provider.piSignIn": "请在主机电脑的 Pi 中使用 /login。登录完成后关闭 Pi。",
+  "error.provider.piSetup":
+    "Pi 还没有模型。打开“服务商”(在服务器上为“服务器设置 > 服务商”),点击“添加自定义服务商”,并将“运行于”设为 Pi。在服务器上,由所有者或管理员在桌面应用或网页应用中完成此操作。你也可以在主机电脑的 Pi 中使用 /login。",
   "error.provider.museBusy": "Muse 会话正忙。",
   "error.provider.museStopped": "Muse 客户端未运行。",
   "error.provider.museUnexpectedProvider": "Muse 返回了异常的模型服务商。",

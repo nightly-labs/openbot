@@ -649,6 +649,8 @@ export const messages = {
   "error.provider.piModelInvalid": "Wybierz model Pi, który zawiera nazwę dostawcy.",
   "error.provider.piToolInvalid": "Narzędzie zwróciło nieprawidłowy wynik.",
   "error.provider.piSignIn": "Użyj /login w Pi na komputerze hosta. Zamknij Pi po zakończeniu logowania.",
+  "error.provider.piSetup":
+    "Pi nie ma jeszcze modelu. Otwórz Dostawcy (na serwerze: Ustawienia serwera > Dostawcy), kliknij „Dodaj własnego dostawcę” i ustaw „Działa w” na Pi. Na serwerze robi to właściciel lub administrator w aplikacji desktopowej lub webowej. Możesz też użyć /login w Pi na komputerze hosta.",
   "error.provider.museBusy": "Sesja Muse jest zajęta.",
   "error.provider.museStopped": "Klient Muse nie działa.",
   "error.provider.museUnexpectedProvider": "Muse zwrócił nieoczekiwanego dostawcę modelu.",

@@ -664,6 +664,8 @@ export const messages = {
   "error.provider.piModelInvalid": "Selecciona un modelo de Pi que incluya su proveedor.",
   "error.provider.piToolInvalid": "La herramienta devolvió un resultado no válido.",
   "error.provider.piSignIn": "Usa /login en Pi en el equipo host. Cierra Pi cuando termines de iniciar sesión.",
+  "error.provider.piSetup":
+    "Pi aún no tiene ningún modelo. Abre Proveedores (Ajustes del servidor > Proveedores en un servidor), haz clic en «Añadir proveedor personalizado» y pon «Se ejecuta en» en Pi. En un servidor, lo hace un propietario o administrador en la app de escritorio o web. También puedes usar /login en Pi en el equipo host.",
   "error.provider.museBusy": "La sesión de Muse está ocupada.",
   "error.provider.museStopped": "El cliente de Muse no se está ejecutando.",
   "error.provider.museUnexpectedProvider": "Muse devolvió un proveedor de modelo inesperado.",

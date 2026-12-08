@@ -680,6 +680,8 @@ export const messages = {
   "error.provider.piToolInvalid": "ツールが無効な結果を返しました。",
   "error.provider.piSignIn":
     "ホストコンピューターの Pi で /login を使用してください。サインインが完了したら Pi を閉じてください。",
+  "error.provider.piSetup":
+    "Pi にはまだモデルがありません。「プロバイダー」(サーバーでは「サーバーの設定 > プロバイダー」)を開き、「カスタムプロバイダーを追加」をクリックして、「実行環境」を Pi にしてください。サーバーでは、オーナーまたは管理者がデスクトップアプリか Web アプリでこれを行います。ホストコンピューターの Pi で /login を使うこともできます。",
   "error.provider.museBusy": "Muse のセッションはビジー状態です。",
   "error.provider.museStopped": "Muse クライアントが実行されていません。",
   "error.provider.museUnexpectedProvider": "Muse が予期しないモデルプロバイダーを返しました。",

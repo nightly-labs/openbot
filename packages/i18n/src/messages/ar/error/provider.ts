@@ -612,6 +612,8 @@ export const messages = {
   "error.provider.piModelInvalid": "اختر نموذج Pi يتضمن مزوّده.",
   "error.provider.piToolInvalid": "أرجعت الأداة نتيجة غير صالحة.",
   "error.provider.piSignIn": "استخدم /login في Pi على الحاسوب المضيف. أغلق Pi عند اكتمال تسجيل الدخول.",
+  "error.provider.piSetup":
+    "لا يملك Pi أي نموذج بعد. افتح المزوّدون (إعدادات الخادم > المزوّدون على الخادم)، وانقر «إضافة مزوّد مخصص»، واضبط «يعمل على» على Pi. على الخادم، يفعل ذلك المالك أو المسؤول في تطبيق سطح المكتب أو تطبيق الويب. يمكنك أيضًا استخدام /login في Pi على الحاسوب المضيف.",
   "error.provider.museBusy": "جلسة Muse مشغولة.",
   "error.provider.museStopped": "عميل Muse لا يعمل.",
   "error.provider.museUnexpectedProvider": "أرجع Muse مزوّد نموذج غير متوقع.",
