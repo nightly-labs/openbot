@@ -2281,6 +2281,7 @@ export const IPC_ENDPOINTS = {
     configure: request<ConfigureHostInput, HostStatus>()("host:configure"),
     updateIdentity: request<UpdateHostIdentityInput, HostStatus>()("host:update-identity"),
     rotateIdentityKey: request<undefined, HostStatus>()("host:rotate-identity-key"),
+    startNewIdentity: request<undefined, HostStatus>()("host:start-new-identity"),
     getPresence: request<undefined, TeamPresenceSnapshot>()("host:get-presence"),
     start: request<undefined, HostStatus>()("host:start"),
     stop: request<undefined, HostStatus>()("host:stop"),

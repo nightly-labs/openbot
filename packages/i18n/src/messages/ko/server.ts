@@ -500,6 +500,14 @@ export const messages = {
   "server.settings.hostKeyChanged": "마지막 변경",
   "server.settings.hostKeyChangedDescription": "{date}. 이전 키와 새 키가 모두 이 변경에 서명했어요.",
   "server.settings.hostKeyOwnerOnly": "서버 키는 소유자만 변경할 수 있어요.",
+  "server.settings.newServerTitle": "새 서버로 만들기",
+  "server.settings.newServerDescription":
+    "이 컴퓨터를 마이그레이션 지원 등으로 다른 컴퓨터에서 복사했고, 두 컴퓨터가 서로의 서버를 보지 못할 때 사용하세요.",
+  "server.settings.newServerAction": "새 서버로 만들기",
+  "server.settings.newServerConfirmTitle": "이 컴퓨터를 새 서버로 만들까요?",
+  "server.settings.newServerConfirmDescription":
+    "이 컴퓨터에 새 서버 ID가 생겨요. 에이전트, 채팅, 파일은 여기에 그대로 남아요. 이전 서버는 멤버, 초대, 크레딧, 웹훅 링크와 함께 다른 컴퓨터에 남아요. 새 서버를 공유하려면 사람들을 다시 초대하세요.",
+  "server.settings.newServerDone": "이 컴퓨터는 이제 새 서버예요",
   "server.settings.removeTitle": "서버 제거",
   "server.settings.removeDescription":
     "모든 멤버에 대해 계정 서비스에서 이 서버를 제거해요. 서버의 컴퓨터를 더 이상 사용할 수 없을 때 사용하세요.",

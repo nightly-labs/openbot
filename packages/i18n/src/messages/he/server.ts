@@ -549,6 +549,14 @@ export const messages = {
   "server.settings.hostKeyChanged": "השינוי האחרון",
   "server.settings.hostKeyChangedDescription": "{date}. המפתח הקודם והמפתח החדש חתמו שניהם על השינוי הזה.",
   "server.settings.hostKeyOwnerOnly": "רק הבעלים יכול להחליף את מפתח השרת.",
+  "server.settings.newServerTitle": "הפיכה לשרת חדש",
+  "server.settings.newServerDescription":
+    "יש להשתמש בזה כשהמחשב הזה הועתק ממחשב אחר, למשל עם מסייע ההעברה, ושני המחשבים לא רואים את השרת זה של זה.",
+  "server.settings.newServerAction": "שרת חדש",
+  "server.settings.newServerConfirmTitle": "להפוך את המחשב הזה לשרת חדש?",
+  "server.settings.newServerConfirmDescription":
+    "המחשב הזה יקבל זהות שרת חדשה. הסוכנים, הצ'אטים והקבצים שלו נשארים כאן. השרת הישן נשאר במחשב האחר עם החברים, ההזמנות, הקרדיטים וקישורי ה-webhook שלו. יש להזמין אנשים שוב כדי לשתף את השרת החדש.",
+  "server.settings.newServerDone": "המחשב הזה הוא עכשיו שרת חדש",
   "server.settings.removeTitle": "הסרת השרת",
   "server.settings.removeDescription": "הסרת השרת הזה משירות החשבונות עבור כל החברים. מתאים כשהמחשב שלו כבר אינו זמין.",
   "server.settings.removeConfirmTitle": "להסיר את {name}?",

@@ -556,6 +556,14 @@ export const messages = defineMessages("server", {
   "server.settings.hostKeyChanged": "Last change",
   "server.settings.hostKeyChangedDescription": "{date}. The previous key and the new key both signed this change.",
   "server.settings.hostKeyOwnerOnly": "Only the owner can change the server key.",
+  "server.settings.newServerTitle": "Make this a new server",
+  "server.settings.newServerDescription":
+    "Use this when this computer was copied from another computer, for example with Migration Assistant, and the two computers do not see each other’s server.",
+  "server.settings.newServerAction": "Make new server",
+  "server.settings.newServerConfirmTitle": "Make this computer a new server?",
+  "server.settings.newServerConfirmDescription":
+    "This computer gets a new server identity. Its agents, chats and files stay here. The old server stays on the other computer with its members, invitations, credits and webhook links. Invite people again to share the new server.",
+  "server.settings.newServerDone": "This computer is now a new server",
   "server.settings.removeTitle": "Remove server",
   "server.settings.removeDescription":
     "Remove this server from the account service for all members. Use this when its computer is no longer available.",

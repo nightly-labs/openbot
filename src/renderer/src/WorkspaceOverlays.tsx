@@ -674,6 +674,7 @@ function ServerSettings() {
     saveServerAppearance,
     recheckScreenRecording,
     rotateHostKey,
+    startNewServer,
     setServerPublished,
     createServerInvite,
     updateServerMember,
@@ -964,6 +965,7 @@ function ServerSettings() {
           onSaveAppearance={saveServerAppearance}
           onSetPublished={setServerPublished}
           onRotateHostKey={serverRotatesHostKey(server()) ? rotateHostKey : undefined}
+          onStartNewServer={server().kind === "local" ? startNewServer : undefined}
           onCreateInvite={createServerInvite}
           license={appPort().license}
           companySignIn={appPort().auth}
