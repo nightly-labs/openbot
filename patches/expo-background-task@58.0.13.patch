@@ -1,0 +1,37 @@
+diff --git a/android/src/main/java/expo/modules/backgroundtask/BackgroundTaskScheduler.kt b/android/src/main/java/expo/modules/backgroundtask/BackgroundTaskScheduler.kt
+index 3c00eae63273a9dd3fc9c9d7fdd17d434f87b0ea..28e17aacdcdcc9f40789f6d093ecee25dcd4b34f 100644
+--- a/android/src/main/java/expo/modules/backgroundtask/BackgroundTaskScheduler.kt
++++ b/android/src/main/java/expo/modules/backgroundtask/BackgroundTaskScheduler.kt
+@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.awaitAll
+ import kotlinx.coroutines.runBlocking
+ import kotlinx.coroutines.withContext
++import kotlinx.coroutines.withTimeoutOrNull
+ import java.time.Duration
+ import java.util.concurrent.TimeUnit
+ 
+@@ -34,6 +35,8 @@ object BackgroundTaskScheduler {
+   // Log tag
+   private val TAG = BackgroundTaskScheduler::class.java.simpleName
+ 
++  private const val TASK_TIMEOUT_MS = 3L * 60L * 1000L
++
+   // Number of active task consumers
+   private var numberOfRegisteredTasksOfThisType = 0
+ 
+@@ -244,11 +247,14 @@ object BackgroundTaskScheduler {
+           }
+         } catch (e: Exception) {
+           Log.e(TAG, "Task failed: ${e.message}")
++          taskCompletion.complete(Unit)
+         }
+         taskCompletion
+       }
+     // Await all tasks to complete
+-    tasks.awaitAll()
++    if (withTimeoutOrNull(TASK_TIMEOUT_MS) { tasks.awaitAll() } == null) {
++      Log.w(TAG, "runTasks: tasks did not finish in $TASK_TIMEOUT_MS ms")
++    }
+ 
+     // Schedule next task
+     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
