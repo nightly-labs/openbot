@@ -1311,6 +1311,12 @@
       "detailSha256": "f98860339a343edc924de23e2e12605ee3ebbc047586ce87859c99bdedf5e1b6"
     },
     {
+      "slug": "shoplist",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "da3d7821bcd6601f734838e56f0782ba2d68817536f2c1377526e8dfbf5acfce"
+    },
+    {
       "slug": "smartlead",
       "version": "1.0.0",
       "featured": false,
