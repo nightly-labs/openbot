@@ -1802,8 +1802,12 @@ client, the route uses the local person, so the messages typed on the host count
 `SERVER_RECAP_EDITION` in `ipc-server-recap.ts`: the 2026 recap starts on 2026-08-01, ends today or on
 2026-12-31, and the client shows it until 2027-02-01. Days and hours use the server timezone of
 `host-timezone-v1`, else UTC. The host reads the recap without each agent that the client protocol
-does not show: its turns, replies, models, tokens and Routines do not count. The host keeps each
-recap for 15 minutes for the same person, timezone and hidden agents. Another year gets 400
+does not show: its turns, replies, models, tokens and Routines do not count. One worker read scans
+the message tables once and makes the recap of each member that is not disabled, and of the person
+who asks (`readServerRecaps`). The host keeps this batch for 15 minutes for the same timezone and
+hidden agents, so more members do not add more scans. One read runs at a time, so clients that ask
+together after a restart share one batch. When the worker fails, the request fails and the client
+tries again later; the recap does not run on the main thread. Another year gets 400
 `serverRecapUnavailable`, and a client without the capability gets 400 `serverRecapUnsupported`. The
 recap goes only to the member's client. The share card is a PNG that the client draws and downloads,
 and Post on X opens an X draft with the card text in the browser; the person sends it. Download video

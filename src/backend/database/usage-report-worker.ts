@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { parentPort, workerData } from "node:worker_threads";
 import { type HostAnalyticsInput, parseHostAnalyticsInput } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
-import { readServerRecap, type ServerRecapPerson, type ServerRecapQuery } from "./server-recap";
+import { readServerRecaps, type ServerRecapPerson, type ServerRecapQuery } from "./server-recap";
 import { readUsageReport } from "./usage-report";
 
 const BUSY_TIMEOUT_MS = 5_000;
@@ -26,12 +26,13 @@ function readRecapQuery(value: unknown): ServerRecapQuery {
     !isString(value.timeZone) ||
     !isString(value.now) ||
     !Array.isArray(value.agents) ||
+    !Array.isArray(value.people) ||
     !Array.isArray(value.hiddenAgentIds) ||
     !value.hiddenAgentIds.every(isString)
   )
     throw new Error("The usage report worker received an invalid recap query.");
   return {
-    person: readRecapPerson(value.person),
+    people: value.people.map(readRecapPerson),
     hiddenAgentIds: value.hiddenAgentIds,
     timeZone: value.timeZone,
     now: value.now,
@@ -62,7 +63,7 @@ try {
   parentPort?.postMessage(
     request.report.kind === "usage"
       ? readUsageReport(connection, request.report.input)
-      : readServerRecap(connection, request.report.query),
+      : readServerRecaps(connection, request.report.query),
   );
 } finally {
   connection.close();

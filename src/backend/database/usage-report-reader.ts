@@ -58,4 +58,9 @@ export const readUsageReportInWorker = (
 export const readServerRecapInWorker = (
   source: UsageReportWorkerSource,
   recap: ServerRecapQuery,
-): Effect.Effect<ServerRecap, UsageReportWorkerFailed> => readInWorker(source, { recap }, decodeServerRecap);
+): Effect.Effect<ServerRecap[], UsageReportWorkerFailed> => readInWorker(source, { recap }, decodeServerRecaps);
+
+function decodeServerRecaps(report: unknown): ServerRecap[] {
+  if (!Array.isArray(report)) throw new Error("The usage report worker returned no recap list.");
+  return report.map(decodeServerRecap);
+}

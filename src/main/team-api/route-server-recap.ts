@@ -1,4 +1,4 @@
-import { parseServerRecapRequest, SIGNED_OUT_CHANNEL_MEMBER_ID } from "@openbot/contracts/ipc";
+import { parseServerRecapRequest, SIGNED_OUT_CHANNEL_MEMBER_ID, type TeamMemberSummary } from "@openbot/contracts/ipc";
 import { SERVER_RECAP_CAPABILITY, SERVER_RECAP_ROUTES } from "@openbot/contracts/team-protocol/server-recap-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
@@ -12,6 +12,7 @@ export async function routeServerRecap(
   agents: Pick<TeamApiAgents, "getServerRecap">,
   recapTimeZone: () => string,
   hiddenAgentIds: ReadonlySet<string>,
+  members: () => readonly Pick<TeamMemberSummary, "id" | "disabled">[],
   localReaderId?: () => string,
 ): Promise<RouteOutcome> {
   const { method, url, capabilities, request, json, member } = context;
@@ -24,9 +25,18 @@ export async function routeServerRecap(
   } catch {
     throw new HttpError(400, sourceText("error.team.serverRecapUnavailable"));
   }
-  const readsAsHost = localReaderId?.() === member.id;
-  const person = readsAsHost
-    ? { memberIds: [member.id, SIGNED_OUT_CHANNEL_MEMBER_ID], unsigned: true }
-    : { memberIds: [member.id], unsigned: false };
-  return json(200, await runCauseEffect(agents.getServerRecap(recapTimeZone(), person, [...hiddenAgentIds].sort())));
+  const hostReaderId = localReaderId?.();
+  const personOf = (memberId: string) =>
+    memberId === hostReaderId
+      ? { memberIds: [memberId, SIGNED_OUT_CHANNEL_MEMBER_ID], unsigned: true }
+      : { memberIds: [memberId], unsigned: false };
+  const people = members()
+    .filter((value) => !value.disabled)
+    .map((value) => personOf(value.id));
+  return json(
+    200,
+    await runCauseEffect(
+      agents.getServerRecap(recapTimeZone(), personOf(member.id), [...hiddenAgentIds].sort(), people),
+    ),
+  );
 }

@@ -631,6 +631,11 @@ const MAX_SECTION_TEAMMATES = 32;
 const TASK_STOP_WAIT_MS = 15_000;
 const SERVER_RECAP_CACHE_MS = 15 * 60 * 1000;
 const SERVER_RECAP_CACHE_SIZE = 64;
+
+function serverRecapPersonKey(person: ServerRecapPerson): string {
+  return JSON.stringify([[...new Set(person.memberIds)].sort(), person.unsigned]);
+}
+
 const STOP_TURN_END_WAIT_MS = 2_000;
 const CODEX_SESSION_IDLE_RELEASE_MS = 5 * 60_000;
 const CODEX_IDLE_SESSION_LIMIT = 1;
@@ -654,7 +659,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly messaging: MessagingThreads;
   readonly #profileSave: ProfileSave;
   readonly #profileClients = new ProfileClients();
-  readonly #serverRecaps = new Map<string, { readAt: number; recap: ServerRecap }>();
+  readonly #serverRecaps = new Map<
+    string,
+    { readAt: number; people: readonly ServerRecapPerson[]; recaps: Map<string, ServerRecap> }
+  >();
+  readonly #serverRecapReads = Semaphore.makeUnsafe(1);
   readonly #warmGenerations = new WarmGenerations({
     ownerFor: (provider) => this.#providers.currentClient(provider),
     createClient: (provider) => this.#providers.createProfileClient(provider),
@@ -2585,34 +2594,43 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     timeZone: string,
     person: ServerRecapPerson,
     hiddenAgentIds: readonly string[] = [],
+    people: readonly ServerRecapPerson[] = [],
   ) {
-    const query = {
-      timeZone,
-      person,
-      hiddenAgentIds,
-      now: new Date().toISOString(),
-      agents: this.listAgents().map((agent) => ({ id: agent.id, name: agent.name })),
-    };
-    const key = JSON.stringify([timeZone, person.memberIds, person.unsigned, hiddenAgentIds]);
-    const cached = this.#serverRecaps.get(key);
-    if (cached && Date.now() - cached.readAt < SERVER_RECAP_CACHE_MS) return cached.recap;
-    const readOnMain = lifecycleStep("read server recap", () => this.#store.database.usage.readRecap(query));
-    const workerPath = this.#usageReportWorkerPath;
-    const recap = workerPath
-      ? yield* readServerRecapInWorker({ databasePath: this.#store.database.path, workerPath }, query).pipe(
-          Effect.catch((failure) =>
-            Effect.sync(() =>
-              logger.warn(
-                "The server recap worker failed. The recap runs on the main thread.",
-                toLogValue(failure.cause),
-              ),
-            ).pipe(Effect.andThen(readOnMain)),
-          ),
-        )
-      : yield* readOnMain;
-    if (this.#serverRecaps.size >= SERVER_RECAP_CACHE_SIZE) this.#serverRecaps.clear();
-    this.#serverRecaps.set(key, { readAt: Date.now(), recap });
-    return recap;
+    const service = this;
+    return yield* this.#serverRecapReads.withPermits(1)(
+      Effect.gen(function* () {
+        const key = JSON.stringify([timeZone, hiddenAgentIds]);
+        const personKey = serverRecapPersonKey(person);
+        const cached = service.#serverRecaps.get(key);
+        const known =
+          cached && Date.now() - cached.readAt < SERVER_RECAP_CACHE_MS ? cached.recaps.get(personKey) : undefined;
+        if (known) return known;
+        const batch = new Map<string, ServerRecapPerson>();
+        for (const value of [...(people.length > 0 ? people : (cached?.people ?? [])), person])
+          batch.set(serverRecapPersonKey(value), value);
+        const query = {
+          timeZone,
+          people: [...batch.values()],
+          hiddenAgentIds,
+          now: new Date().toISOString(),
+          agents: service.listAgents().map((agent) => ({ id: agent.id, name: agent.name })),
+        };
+        const workerPath = service.#usageReportWorkerPath;
+        const read = yield* workerPath
+          ? readServerRecapInWorker({ databasePath: service.#store.database.path, workerPath }, query)
+          : lifecycleStep("read server recap", () => service.#store.database.usage.readRecaps(query));
+        const recaps = new Map<string, ServerRecap>();
+        query.people.forEach((value, index) => {
+          const recap = read[index];
+          if (recap) recaps.set(serverRecapPersonKey(value), recap);
+        });
+        if (service.#serverRecaps.size >= SERVER_RECAP_CACHE_SIZE) service.#serverRecaps.clear();
+        service.#serverRecaps.set(key, { readAt: Date.now(), people: query.people, recaps });
+        const recap = recaps.get(personKey);
+        if (!recap) return yield* Effect.die(new Error("The server recap batch has no recap for the person."));
+        return recap;
+      }),
+    );
   }).bind(this);
 
   getTurnUsage(agentId: string, turnId: string, since: string) {

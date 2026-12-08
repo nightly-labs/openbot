@@ -26,36 +26,34 @@ export interface ServerRecapQuery {
   timeZone: string;
   now: string;
   agents: readonly ServerRecapAgentName[];
-  person: ServerRecapPerson;
+  people: readonly ServerRecapPerson[];
   hiddenAgentIds: readonly string[];
 }
 
-const PERSON_CHAT_MESSAGES_SQL = `SELECT created_at, turn_id FROM projection_thread_messages
+const CHAT_MESSAGES_SQL = `SELECT created_at, turn_id, json_extract(message_json, '$.senderMember.id') AS sender_id
+  FROM projection_thread_messages
   WHERE author = 'user' AND created_at >= ? AND created_at < ?
     AND COALESCE(item_type, '') NOT IN ('routine', 'agent_welcome')
     AND COALESCE(json_extract(message_json, '$.source'), 'user') = 'user'
     AND thread_id NOT IN (SELECT thread_id FROM projection_channel_contexts)
-    AND thread_id NOT IN (SELECT thread_id FROM projection_messaging_threads)
-    AND (
-      json_extract(message_json, '$.senderMember.id') IN (SELECT value FROM json_each(?))
-      OR (? = 1 AND json_extract(message_json, '$.senderMember.id') IS NULL)
-    )`;
+    AND thread_id NOT IN (SELECT thread_id FROM projection_messaging_threads)`;
 
-const PERSON_CHANNEL_MESSAGES_SQL = `SELECT channel_id, json_extract(message_json, '$.message.createdAt') AS created_at
+const CHANNEL_MESSAGES_SQL = `SELECT channel_id,
+    json_extract(message_json, '$.author.id') AS author_id,
+    json_extract(message_json, '$.message.createdAt') AS created_at
   FROM projection_channel_messages
   WHERE json_extract(message_json, '$.author.kind') = 'member'
-    AND json_extract(message_json, '$.author.id') IN (SELECT value FROM json_each(?))
     AND json_extract(message_json, '$.message.itemType') IS NULL
     AND json_extract(message_json, '$.message.createdAt') >= ?
     AND json_extract(message_json, '$.message.createdAt') < ?`;
 
-const PERSON_CHANNEL_TURNS_SQL = `SELECT json_extract(assignment.assignment_json, '$.turnId') AS turn_id
+const CHANNEL_TURNS_SQL = `SELECT json_extract(assignment.assignment_json, '$.turnId') AS turn_id,
+    json_extract(request.message_json, '$.author.id') AS author_id
   FROM projection_channel_assignments AS assignment
   JOIN projection_channel_messages AS request
     ON request.channel_id = assignment.channel_id
     AND request.message_id = json_extract(assignment.assignment_json, '$.requestMessageId')
   WHERE json_extract(request.message_json, '$.author.kind') = 'member'
-    AND json_extract(request.message_json, '$.author.id') IN (SELECT value FROM json_each(?))
     AND json_extract(request.message_json, '$.message.createdAt') >= ?
     AND json_extract(request.message_json, '$.message.createdAt') < ?`;
 
@@ -124,37 +122,65 @@ function recordTokens(row: DynamicRecord): { total: number; output: number } {
 
 interface PersonActivity {
   messages: string[];
-  turns: Set<string>;
   channels: Set<string>;
 }
 
-function readPersonActivity(
+interface PeopleActivity {
+  people: PersonActivity[];
+  turnOwners: Map<string, Set<number>>;
+}
+
+function senderOwners(people: readonly ServerRecapPerson[]): (sender: unknown, unsignedToo: boolean) => number[] {
+  const bySender = new Map<string, number[]>();
+  const unsigned: number[] = [];
+  people.forEach((person, index) => {
+    for (const memberId of new Set(person.memberIds))
+      bySender.set(memberId, [...(bySender.get(memberId) ?? []), index]);
+    if (person.unsigned) unsigned.push(index);
+  });
+  return (sender, unsignedToo) =>
+    isString(sender) ? (bySender.get(sender) ?? []) : unsignedToo && sender === null ? unsigned : [];
+}
+
+function readPeopleActivity(
   connection: DatabaseSync,
-  person: ServerRecapPerson,
+  people: readonly ServerRecapPerson[],
   range: { start: string; end: string },
-): PersonActivity {
-  const memberIds = JSON.stringify(person.memberIds);
-  const activity: PersonActivity = { messages: [], turns: new Set(), channels: new Set() };
-  const chat = connection
-    .prepare(PERSON_CHAT_MESSAGES_SQL)
-    .all(range.start, range.end, memberIds, person.unsigned ? 1 : 0);
+): PeopleActivity {
+  const ownersOf = senderOwners(people);
+  const activity: PeopleActivity = {
+    people: people.map(() => ({ messages: [], channels: new Set() })),
+    turnOwners: new Map(),
+  };
+  const ownTurn = (turnId: string | null, owners: readonly number[]) => {
+    if (!turnId || owners.length === 0) return;
+    const known = activity.turnOwners.get(turnId) ?? new Set<number>();
+    for (const owner of owners) known.add(owner);
+    activity.turnOwners.set(turnId, known);
+  };
+  const chat = connection.prepare(CHAT_MESSAGES_SQL).all(range.start, range.end);
   for (const row of databaseRows(chat)) {
+    const owners = ownersOf(row.sender_id, true);
     const occurred = optionalStringColumn(row, "created_at");
-    if (occurred) activity.messages.push(occurred);
-    const turnId = optionalStringColumn(row, "turn_id");
-    if (turnId) activity.turns.add(turnId);
+    for (const owner of owners) if (occurred) activity.people[owner]?.messages.push(occurred);
+    ownTurn(optionalStringColumn(row, "turn_id"), owners);
   }
-  const channel = connection.prepare(PERSON_CHANNEL_MESSAGES_SQL).all(memberIds, range.start, range.end);
+  const channel = connection.prepare(CHANNEL_MESSAGES_SQL).all(range.start, range.end);
   for (const row of databaseRows(channel)) {
+    const owners = ownersOf(row.author_id, false);
+    if (owners.length === 0) continue;
     const occurred = optionalStringColumn(row, "created_at");
-    if (occurred) activity.messages.push(occurred);
-    activity.channels.add(requiredStringColumn(row, "channel_id"));
+    const channelId = requiredStringColumn(row, "channel_id");
+    for (const owner of owners) {
+      const person = activity.people[owner];
+      if (!person) continue;
+      if (occurred) person.messages.push(occurred);
+      person.channels.add(channelId);
+    }
   }
-  const channelTurns = connection.prepare(PERSON_CHANNEL_TURNS_SQL).all(memberIds, range.start, range.end);
-  for (const row of databaseRows(channelTurns)) {
-    const turnId = optionalStringColumn(row, "turn_id");
-    if (turnId) activity.turns.add(turnId);
-  }
+  const channelTurns = connection.prepare(CHANNEL_TURNS_SQL).all(range.start, range.end);
+  for (const row of databaseRows(channelTurns))
+    ownTurn(optionalStringColumn(row, "turn_id"), ownersOf(row.author_id, false));
   return activity;
 }
 
@@ -164,7 +190,61 @@ function recapEnd(now: string, timeZone: string): string {
   return today < SERVER_RECAP_EDITION.end ? today : SERVER_RECAP_EDITION.end;
 }
 
-export function readServerRecap(connection: DatabaseSync, query: ServerRecapQuery): ServerRecap {
+interface RecapTotals {
+  daily: number[];
+  userDaily: number[];
+  hourly: number[];
+  dayparts: Record<ServerRecapDaypart, number[]>;
+  usedAgents: Set<string>;
+  agents: Map<string, { turns: number; weekly: number[] }>;
+  models: Map<string, { turns: number; tokens: number; outputTokens: number; weekly: number[] }>;
+  tokens: number;
+  outputTokens: number;
+  otherRuns: number;
+  routines: Map<string, { name: string; scheduledRuns: number; weekly: number[]; hourly: number[] }>;
+}
+
+function emptyTotals(dayCount: number, weekCount: number): RecapTotals {
+  return {
+    daily: zeros(dayCount),
+    userDaily: zeros(dayCount),
+    hourly: zeros(24),
+    dayparts: {
+      morning: zeros(weekCount),
+      afternoon: zeros(weekCount),
+      evening: zeros(weekCount),
+      night: zeros(weekCount),
+    },
+    usedAgents: new Set(),
+    agents: new Map(),
+    models: new Map(),
+    tokens: 0,
+    outputTokens: 0,
+    otherRuns: 0,
+    routines: new Map(),
+  };
+}
+
+function modelEntry(totals: RecapTotals, id: string, weekCount: number) {
+  const known = totals.models.get(id);
+  if (known) return known;
+  const created = { turns: 0, tokens: 0, outputTokens: 0, weekly: zeros(weekCount) };
+  totals.models.set(id, created);
+  return created;
+}
+
+function eachOwner(
+  owners: Iterable<number> | undefined,
+  totals: readonly RecapTotals[],
+  apply: (value: RecapTotals) => void,
+) {
+  for (const owner of owners ?? []) {
+    const value = totals[owner];
+    if (value) apply(value);
+  }
+}
+
+export function readServerRecaps(connection: DatabaseSync, query: ServerRecapQuery): ServerRecap[] {
   const start = SERVER_RECAP_EDITION.start;
   const end = recapEnd(query.now, query.timeZone);
   const dayCount = serverRecapDayCount(start, end);
@@ -179,70 +259,59 @@ export function readServerRecap(connection: DatabaseSync, query: ServerRecapQuer
     return { day, week: serverRecapWeekOf(start, day), hour: time.hour };
   };
 
-  const daily = zeros(dayCount);
-  const userDaily = zeros(dayCount);
-  const hourly = zeros(24);
-  const dayparts: Record<ServerRecapDaypart, number[]> = {
-    morning: zeros(weekCount),
-    afternoon: zeros(weekCount),
-    evening: zeros(weekCount),
-    night: zeros(weekCount),
-  };
   const names = new Map(query.agents.map((agent) => [agent.id, agent.name]));
   const hidden = new Set(query.hiddenAgentIds);
-  const agents = new Map<string, { turns: number; weekly: number[] }>();
-  const models = new Map<string, { turns: number; tokens: number; outputTokens: number; weekly: number[] }>();
-  const modelEntry = (id: string) => {
-    const known = models.get(id);
-    if (known) return known;
-    const created = { turns: 0, tokens: 0, outputTokens: 0, weekly: zeros(weekCount) };
-    models.set(id, created);
-    return created;
-  };
+  const totals = query.people.map(() => emptyTotals(dayCount, weekCount));
 
   const range = { start: rangeStart, end: rangeEnd };
-  const person = readPersonActivity(connection, query.person, range);
-  for (const occurred of person.messages) {
-    const at = place(occurred);
-    if (!at) continue;
-    add(daily, at.day);
-    add(userDaily, at.day);
-    add(hourly, at.hour);
-    add(dayparts[daypart(at.hour)], at.week);
-  }
+  const activity = readPeopleActivity(connection, query.people, range);
+  activity.people.forEach((person, index) => {
+    const value = totals[index];
+    if (!value) return;
+    for (const occurred of person.messages) {
+      const at = place(occurred);
+      if (!at) continue;
+      add(value.daily, at.day);
+      add(value.userDaily, at.day);
+      add(value.hourly, at.hour);
+      add(value.dayparts[daypart(at.hour)], at.week);
+    }
+  });
 
-  const usedAgents = new Set<string>();
-  const activity = databaseRows(
+  const usageActivity = databaseRows(
     connection
       .prepare(
         "SELECT agent_id, turn_id, provider, model, kind, occurred_at FROM agent_usage_activity WHERE occurred_at >= ? AND occurred_at < ? AND kind IN ('turn', 'assistant')",
       )
       .all(rangeStart, rangeEnd),
   );
-  for (const row of activity) {
-    if (!person.turns.has(requiredStringColumn(row, "turn_id"))) continue;
+  for (const row of usageActivity) {
+    const owners = activity.turnOwners.get(requiredStringColumn(row, "turn_id"));
+    if (!owners) continue;
     const agentId = requiredStringColumn(row, "agent_id");
     if (hidden.has(agentId)) continue;
     const at = place(requiredStringColumn(row, "occurred_at"));
     if (!at) continue;
-    if (requiredStringColumn(row, "kind") === "assistant") {
-      add(daily, at.day);
-      continue;
-    }
-    usedAgents.add(agentId);
-    if (names.has(agentId)) {
-      const agent = agents.get(agentId) ?? { turns: 0, weekly: zeros(weekCount) };
-      agent.turns += 1;
-      add(agent.weekly, at.week);
-      agents.set(agentId, agent);
-    }
-    const model = modelEntry(requiredStringColumn(row, "model") || requiredStringColumn(row, "provider"));
-    model.turns += 1;
-    add(model.weekly, at.week);
+    const assistant = requiredStringColumn(row, "kind") === "assistant";
+    const modelId = requiredStringColumn(row, "model") || requiredStringColumn(row, "provider");
+    eachOwner(owners, totals, (value) => {
+      if (assistant) {
+        add(value.daily, at.day);
+        return;
+      }
+      value.usedAgents.add(agentId);
+      if (names.has(agentId)) {
+        const agent = value.agents.get(agentId) ?? { turns: 0, weekly: zeros(weekCount) };
+        agent.turns += 1;
+        add(agent.weekly, at.week);
+        value.agents.set(agentId, agent);
+      }
+      const model = modelEntry(value, modelId, weekCount);
+      model.turns += 1;
+      add(model.weekly, at.week);
+    });
   }
 
-  let tokens = 0;
-  let outputTokens = 0;
   const records = databaseRows(
     connection
       .prepare(
@@ -252,19 +321,31 @@ export function readServerRecap(connection: DatabaseSync, query: ServerRecapQuer
   );
   for (const row of records) {
     const turnId = optionalStringColumn(row, "turn_id");
-    if (!turnId || !person.turns.has(turnId)) continue;
+    const owners = turnId ? activity.turnOwners.get(turnId) : undefined;
+    if (!owners) continue;
     if (hidden.has(requiredStringColumn(row, "agent_id"))) continue;
     if (!place(requiredStringColumn(row, "occurred_at"))) continue;
     const used = recordTokens(row);
-    const model = modelEntry(requiredStringColumn(row, "model") || requiredStringColumn(row, "provider"));
-    model.tokens += used.total;
-    model.outputTokens += used.output;
-    tokens += used.total;
-    outputTokens += used.output;
+    const modelId = requiredStringColumn(row, "model") || requiredStringColumn(row, "provider");
+    eachOwner(owners, totals, (value) => {
+      const model = modelEntry(value, modelId, weekCount);
+      model.tokens += used.total;
+      model.outputTokens += used.output;
+      value.tokens += used.total;
+      value.outputTokens += used.output;
+    });
   }
 
-  let otherRuns = 0;
-  const routines = new Map<string, { name: string; scheduledRuns: number; weekly: number[]; hourly: number[] }>();
+  const runOwners = new Map<string, Set<number>>();
+  const ownRuns = (ownerId: string, index: number) => {
+    const known = runOwners.get(ownerId) ?? new Set<number>();
+    known.add(index);
+    runOwners.set(ownerId, known);
+  };
+  totals.forEach((value, index) => {
+    for (const agentId of value.usedAgents) ownRuns(agentId, index);
+    for (const channelId of activity.people[index]?.channels ?? []) ownRuns(channelId, index);
+  });
   const runs = [
     ...databaseRows(
       connection
@@ -281,55 +362,58 @@ export function readServerRecap(connection: DatabaseSync, query: ServerRecapQuer
         .all(rangeStart, rangeEnd),
     ),
   ];
-  const yours = (ownerId: string) => usedAgents.has(ownerId) || person.channels.has(ownerId);
   for (const row of runs) {
-    if (!yours(requiredStringColumn(row, "owner_id"))) continue;
+    const owners = runOwners.get(requiredStringColumn(row, "owner_id"));
+    if (!owners) continue;
     const scheduled = requiredStringColumn(row, "run_kind") === "scheduled";
     const at = place(scheduled ? requiredStringColumn(row, "scheduled_for") : requiredStringColumn(row, "created_at"));
     if (!at) continue;
-    if (!scheduled) {
-      otherRuns += 1;
-      continue;
-    }
     const id = requiredStringColumn(row, "routine_id");
-    const routine = routines.get(id) ?? {
-      name: optionalStringColumn(row, "routine_name") ?? "",
-      scheduledRuns: 0,
-      weekly: zeros(weekCount),
-      hourly: zeros(24),
-    };
-    routine.scheduledRuns += 1;
-    add(routine.weekly, at.week);
-    add(routine.hourly, at.hour);
-    routines.set(id, routine);
+    const routineName = optionalStringColumn(row, "routine_name") ?? "";
+    eachOwner(owners, totals, (value) => {
+      if (!scheduled) {
+        value.otherRuns += 1;
+        return;
+      }
+      const routine = value.routines.get(id) ?? {
+        name: routineName,
+        scheduledRuns: 0,
+        weekly: zeros(weekCount),
+        hourly: zeros(24),
+      };
+      routine.scheduledRuns += 1;
+      add(routine.weekly, at.week);
+      add(routine.hourly, at.hour);
+      value.routines.set(id, routine);
+    });
   }
 
   const name = (value: string) => value.slice(0, SERVER_RECAP_LIMITS.name);
-  return {
+  return totals.map((value) => ({
     year: SERVER_RECAP_EDITION.year,
     start,
     end,
     timeZone: query.timeZone,
-    daily,
-    userDaily,
-    hourly,
-    dayparts,
-    activeAgents: agents.size,
-    agents: [...agents]
+    daily: value.daily,
+    userDaily: value.userDaily,
+    hourly: value.hourly,
+    dayparts: value.dayparts,
+    activeAgents: value.agents.size,
+    agents: [...value.agents]
       .sort(([, a], [, b]) => b.turns - a.turns)
       .slice(0, SERVER_RECAP_LIMITS.agents)
       .map(([id, agent]) => ({ id: name(id), name: name(names.get(id) ?? ""), ...agent })),
-    models: [...models]
+    models: [...value.models]
       .filter(([, model]) => model.turns > 0 || model.tokens > 0)
       .sort(([, a], [, b]) => b.turns - a.turns || b.tokens - a.tokens)
       .slice(0, SERVER_RECAP_LIMITS.models)
       .map(([id, model]) => ({ id: name(id), ...model })),
-    tokens,
-    outputTokens,
-    otherRuns,
-    routines: [...routines]
+    tokens: value.tokens,
+    outputTokens: value.outputTokens,
+    otherRuns: value.otherRuns,
+    routines: [...value.routines]
       .sort(([, a], [, b]) => b.scheduledRuns - a.scheduledRuns)
       .slice(0, SERVER_RECAP_LIMITS.routines)
       .map(([id, routine]) => ({ id: name(id), ...routine })),
-  };
+  }));
 }

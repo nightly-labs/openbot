@@ -1852,8 +1852,8 @@ const fakeAgents: TeamApiAgents = {
     }),
   getAnalytics: unused("getAnalytics"),
   getHostAnalytics: unused("getHostAnalytics"),
-  getServerRecap: (timeZone, person, hiddenAgentIds = []) => {
-    record("getServerRecap", timeZone, person, hiddenAgentIds);
+  getServerRecap: (timeZone, person, hiddenAgentIds = [], people = []) => {
+    record("getServerRecap", timeZone, person, hiddenAgentIds, people);
     return Effect.succeed({
       ...SERVER_RECAP_FIXTURE,
       agents: SERVER_RECAP_FIXTURE.agents.filter((agent) => !hiddenAgentIds.includes(agent.id)),
@@ -7509,7 +7509,7 @@ try {
     });
     const recapReads = callsOf("getServerRecap").slice(reads);
     check(
-      "a member reads their own server recap, the host owner also gets the messages typed on the host, and it decodes",
+      "a member reads their own server recap, the host owner also gets the messages typed on the host, the host reads all members in one batch, and it decodes",
       member.status === 200 &&
         admin.status === 200 &&
         isDeepStrictEqual(member.body, SERVER_RECAP_FIXTURE) &&
@@ -7523,6 +7523,14 @@ try {
             { memberIds: [bobId], unsigned: false },
             { memberIds: [adaId, SIGNED_OUT_CHANNEL_MEMBER_ID], unsigned: true },
           ],
+        ) &&
+        recapReads.every(
+          ([, , , people]) =>
+            Array.isArray(people) &&
+            people.some((value) => isDeepStrictEqual(value, { memberIds: [bobId], unsigned: false })) &&
+            people.some((value) =>
+              isDeepStrictEqual(value, { memberIds: [adaId, SIGNED_OUT_CHANNEL_MEMBER_ID], unsigned: true }),
+            ),
         ),
       [summary(member), summary(admin), recapReads],
     );
