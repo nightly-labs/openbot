@@ -108,7 +108,8 @@ export function ServerLibrary(props: ServerLibraryProps) {
   const filesFromServer = () => props.opensFiles === false || props.server?.kind === "remote";
   const [transfer, setTransfer] = createSignal<AttachmentDownloadProgress | null>(null);
   const stopTransfers = props.calls().onFileTransfer?.((progress) => {
-    if (progress.serverId === untrack(() => props.serverId)) setTransfer(progress);
+    const viewed = untrack(() => ({ serverId: props.serverId, fileId: viewing()?.file.id }));
+    if (progress.serverId === viewed.serverId && progress.attachmentId === viewed.fileId) setTransfer(progress);
   });
   onCleanup(() => stopTransfers?.());
   const viewedTransfer = (): FileTransferProgress | undefined => {
