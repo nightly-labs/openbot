@@ -239,6 +239,7 @@ import {
   modelList,
   type ProviderAccountRows,
   type ProviderStatusRow,
+  providerAccountIdForEmail,
   requestedBackupModels,
   requestedRuntime,
   requestedToolModel,
@@ -3943,7 +3944,8 @@ export class OpenBotToolRouter {
         provider,
         model,
         reasoningEffort,
-        providerAccountId,
+        providerAccountId: requestedAccountId,
+        providerAccountEmail,
         backupModels,
         access,
         computerUse,
@@ -3952,11 +3954,15 @@ export class OpenBotToolRouter {
       if (avatarPath !== undefined && args.avatarSeed !== undefined) {
         throw new Error("Use avatarPath or avatarSeed, not both.");
       }
+      if (requestedAccountId !== undefined && providerAccountEmail !== undefined) {
+        throw new Error("Use providerAccountId or providerAccountEmail, not both.");
+      }
       const runtimeRequest = { provider, model, reasoningEffort };
       if (
         Object.values(fields).every((value) => value === undefined) &&
         Object.values(runtimeRequest).every((value) => value === undefined) &&
-        providerAccountId === undefined &&
+        requestedAccountId === undefined &&
+        providerAccountEmail === undefined &&
         backupModels === undefined &&
         access === undefined &&
         computerUse === undefined &&
@@ -3971,6 +3977,10 @@ export class OpenBotToolRouter {
       if (widensAgentSettings(target, access, computerUse)) {
         return openBotToolFailure(sourceText("error.agent.onlyUserWidensSettings"));
       }
+      const providerAccountId =
+        providerAccountEmail === undefined
+          ? requestedAccountId
+          : providerAccountIdForEmail(this.#hooks.providerAccounts(provider ?? target.provider), providerAccountEmail);
       const accountFor = (ownProvider: AgentProvider) =>
         providerAccountId !== undefined
           ? (providerAccountId ?? undefined)
