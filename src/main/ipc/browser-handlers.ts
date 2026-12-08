@@ -81,6 +81,7 @@ import {
   parseBrowserWindowAction,
   parseBrowserWindowModel,
   parseHttpSignInAnswer,
+  parseLiveViewStart,
   parseLocalSignIn,
   parseLocalSignInFinish,
   parseVisibility,
@@ -544,9 +545,9 @@ export function browserIpcHandlers({
       setVisible: payloadHandler(parseVisibility, async (parsed) => {
         if (remoteServers.activeServerId === LOCAL_SERVER_ID) await runCauseEffect(browser.setVisible(parsed));
       }),
-      startLiveView: eventPayloadHandler(stringPayload("tabId"), (event, tabId) => {
+      startLiveView: eventPayloadHandler(parseLiveViewStart, (event, { tabId, viewport }) => {
         watchLiveViewOwner(event.sender);
-        return runCauseEffect(browserView.start(tabId, event.sender.id));
+        return runCauseEffect(browserView.start(tabId, event.sender.id, viewport));
       }),
       stopLiveView: eventHandler((event) => runCauseEffect(browserView.stop(event.sender.id))),
       openPictureInPicture: payloadHandler(optionalPayload(parseBrowserBounds), (bounds) => {
