@@ -6,18 +6,18 @@ import { ProviderProcessFailed } from "./agent/provider-status";
 import { cliPathEnvironment } from "./cli";
 import type { RunningProcess } from "./process-launch";
 import { type ProviderClientOperationError, providerCall, providerSync } from "./provider-client-effects";
-import { watchAuthorizationLink } from "./provider-pty-browser-link";
-import { stopProcessTree } from "./windows-process-tree";
 
 /**
  * The CLI's sign-in is an interactive TUI: without a real TTY it exits at once with
  * "Raw mode is not supported". On Windows OpenBot hides a real console; on Linux it used to borrow one
  * of the installed terminal emulators, which fails on a stock GNOME or KDE install (no `xterm`) and on
- * a headless host (no display at all).
+ * a server that runs no desktop session.
  *
  * OpenBot already ships `@lydell/node-pty` for its own agent terminal, so the sign-in now owns the
- * pseudo-terminal: a real TTY, the same behaviour on every distribution, and no terminal emulator,
- * display server or extra package on the user's machine.
+ * pseudo-terminal: a real TTY and the same behaviour on every distribution, without a terminal
+ * emulator or an extra package on the user's machine. The CLI still opens its authorization page in
+ * the host's browser, so a host with no browser at all cannot finish the sign-in; there the user runs
+ * `cmd login` in a terminal of their own instead.
  */
 const DEFAULT_COLUMNS = 100;
 const DEFAULT_ROWS = 30;
@@ -44,8 +44,16 @@ export interface ProviderPtyCli {
 /** The part of the pseudo-terminal a login uses; a test double needs only this. */
 export type ProviderPtySession = Pick<IPty, "kill" | "onData" | "onExit" | "pid">;
 
-/** Attaches the login's only reader of the pseudo-terminal, and keeps it until the login ends. */
-type PtyWatcher = (pty: ProviderPtySession) => { dispose(): void };
+/** What stopping a login needs, so a test can model a child that ignores SIGTERM. */
+export interface StopPtyLoginTarget {
+  readonly exitCode: number | null;
+  /** True once OpenBot asked the login to stop, even if the CLI then exits with code 0. */
+  readonly interrupted: boolean;
+  result(): { readonly code: number; readonly signal: number | null } | null;
+  kill(signal: NodeJS.Signals): boolean;
+  once(event: "exit", listener: ExitListener): unknown;
+  off(event: "exit", listener: ExitListener): unknown;
+}
 
 export interface ProviderPtyLoginCommand {
   readonly timeoutMs: number;
@@ -54,11 +62,10 @@ export interface ProviderPtyLoginCommand {
   readonly cwd?: string | undefined;
   readonly size?: { readonly cols: number; readonly rows: number } | undefined;
   readonly platform?: NodeJS.Platform | undefined;
-  /** Opens a link the CLI prints when it cannot start a browser itself. */
-  readonly openExternal?: ((url: string) => Promise<void>) | undefined;
-  /** Domains accepted for that link; an empty list disables the fallback. */
-  readonly browserFallbackDomains?: readonly string[] | undefined;
 }
+
+/** The login's child keeps its pseudo-terminal, so cancel and tests can stop it by type. */
+export type ProviderPtyLogin = CliLoginProcess & { readonly child: PtyProcess };
 
 /**
  * A `RunningProcess` view of one pseudo-terminal, so the existing cancel, timeout and process-tree
@@ -66,20 +73,21 @@ export interface ProviderPtyLoginCommand {
  * `-pid` reaches the CLI and anything it starts; Windows has no process groups, so it keeps the
  * library's own kill.
  */
-export class PtyProcess implements RunningProcess {
+export class PtyProcess implements RunningProcess, StopPtyLoginTarget {
   readonly #pty: ProviderPtySession;
   readonly #platform: NodeJS.Platform;
   readonly #listeners = new Set<ExitListener>();
   readonly #output: { dispose(): void };
   #code: number | null = null;
   #signal: number | null = null;
+  #stopped = false;
 
-  constructor(pty: ProviderPtySession, platform: NodeJS.Platform, watch: PtyWatcher = drain) {
+  constructor(pty: ProviderPtySession, platform: NodeJS.Platform) {
     this.#pty = pty;
     this.#platform = platform;
     // A pseudo-terminal blocks the child once its output buffer fills, so the login must always read
-    // it even though OpenBot does not draw the TUI; the terminal emulator that used to do this is gone.
-    this.#output = watch(pty);
+    // it even though OpenBot does not draw the TUI. Cancelling the login disposes the subscription.
+    this.#output = pty.onData(() => undefined);
     pty.onExit(({ exitCode, signal }) => {
       if (this.#code !== null) return;
       this.#code = exitCode;
@@ -105,6 +113,10 @@ export class PtyProcess implements RunningProcess {
     return null;
   }
 
+  get interrupted(): boolean {
+    return this.#stopped;
+  }
+
   /** The CLI's real result: a stopped pseudo-terminal still reports a number, never `null`. */
   result(): { readonly code: number; readonly signal: number | null } | null {
     return this.#code === null ? null : { code: this.#code, signal: this.#signal };
@@ -115,12 +127,14 @@ export class PtyProcess implements RunningProcess {
     if (this.#platform !== "win32") {
       try {
         process.kill(-this.pid, signal);
+        this.#stopped = true;
         return true;
       } catch {}
     }
     try {
       // Windows signals are not supported by the library: its own kill closes the console.
       this.#pty.kill();
+      this.#stopped = true;
       return true;
     } catch {
       return false;
@@ -144,17 +158,15 @@ function loginFailed(message: string): ProviderProcessFailed {
   return new ProviderProcessFailed({ cause: new Error(message) });
 }
 
-function drain(pty: ProviderPtySession): { dispose(): void } {
-  return pty.onData(() => undefined);
-}
-
-function waitForExit(login: PtyProcess): Effect.Effect<void, ProviderProcessFailed> {
+/** Reads the login's result, so a stop that ends with code 0 is still a cancel, not a sign-in. */
+export function waitForPtyExit(login: StopPtyLoginTarget): Effect.Effect<void, ProviderProcessFailed> {
   return Effect.callback<void, ProviderProcessFailed>((resume) => {
     let settled = false;
     const settle = (result: { readonly code: number; readonly signal: number | null }) => {
       if (settled) return;
       settled = true;
-      if (result.code === 0 && result.signal === null) return resume(Effect.void);
+      if (result.code === 0 && result.signal === null && !login.interrupted) return resume(Effect.void);
+      if (login.interrupted) return resume(Effect.fail(loginFailed("Provider login was cancelled.")));
       const reason = result.signal === null ? `code ${String(result.code)}` : `signal ${String(result.signal)}`;
       resume(Effect.fail(loginFailed(`Provider login stopped with ${reason}.`)));
     };
@@ -171,37 +183,35 @@ function waitForExit(login: PtyProcess): Effect.Effect<void, ProviderProcessFail
 
 /**
  * Stops the login the way the console helper does: a polite signal first, then a forced one when the
- * pseudo-terminal does not close in time, so Cancel never leaves a `cmdc login` behind.
+ * pseudo-terminal does not close in time, so Cancel never leaves a `cmdc login` behind. The CLI's
+ * `SIGTERM` handler calls `process.exit(0)`, so a clean exit after a stop must not read as a
+ * successful sign-in: `interrupted` keeps that distinction in `waitForExit`.
  */
-export const stopPtyLogin = Effect.fn("ProviderPtyLogin.stop")(function* (login: PtyProcess) {
+export const stopPtyLogin = Effect.fn("ProviderPtyLogin.stop")(function* (login: StopPtyLoginTarget) {
   if (login.exitCode !== null) return;
-  if (login.kill("SIGTERM")) {
-    const ended = yield* Effect.promise(
-      () =>
-        new Promise<boolean>((resolve) => {
-          const timer = setTimeout(() => resolve(false), EXIT_GRACE_MS);
-          login.once("exit", () => {
-            clearTimeout(timer);
-            resolve(true);
-          });
-        }),
-    );
-    if (ended) return;
-  }
-  yield* stopProcessTree(login).pipe(Effect.ignore);
+  if (!login.kill("SIGTERM")) return;
+  const ended = yield* Effect.promise(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const timer = setTimeout(() => resolve(false), EXIT_GRACE_MS);
+        login.once("exit", () => {
+          clearTimeout(timer);
+          resolve(true);
+        });
+      }),
+  );
+  if (ended) return;
+  // A CLI stuck in teardown can ignore SIGTERM; SIGKILL is the only signal that cannot be ignored.
+  login.kill("SIGKILL");
 });
 
 export const startProviderPtyLogin = Effect.fn("ProviderPtyLogin.start")(function* (
   cli: ProviderPtyCli,
   command: ProviderPtyLoginCommand,
-): Effect.fn.Return<CliLoginProcess, ProviderClientOperationError, Scope.Scope> {
+): Effect.fn.Return<ProviderPtyLogin, ProviderClientOperationError, Scope.Scope> {
   const { timeoutMs, argv = [], env = {}, cwd = homedir(), platform = process.platform } = command;
   const size = command.size ?? { cols: DEFAULT_COLUMNS, rows: DEFAULT_ROWS };
   const pty = yield* providerCall(() => loadNodePty());
-  const domains = command.browserFallbackDomains ?? [];
-  const openExternal = command.openExternal;
-  const watch: PtyWatcher =
-    openExternal && domains.length > 0 ? (session) => watchAuthorizationLink(session, domains, openExternal) : drain;
   const child = yield* Effect.acquireRelease(
     providerSync(
       () =>
@@ -214,12 +224,11 @@ export const startProviderPtyLogin = Effect.fn("ProviderPtyLogin.start")(functio
             env: { ...process.env, ...cliPathEnvironment(cli), ...env },
           }),
           platform,
-          watch,
         ),
     ),
     (login) => stopPtyLogin(login).pipe(Effect.ignore),
   );
-  const done = waitForExit(child).pipe(
+  const done = waitForPtyExit(child).pipe(
     Effect.timeoutOrElse({
       duration: timeoutMs,
       orElse: () =>

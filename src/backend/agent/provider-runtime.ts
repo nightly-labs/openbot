@@ -1787,11 +1787,6 @@ export class ProviderRuntime implements ProviderPort {
               ...(signIn.argv ? { argv: signIn.argv } : {}),
               ...(signIn.env ? { env: signIn.env } : {}),
               ...(signIn.hidden ? { hidden: true } : {}),
-              ...(signIn.browserFallbackDomains ? { browserFallbackDomains: signIn.browserFallbackDomains } : {}),
-              // The CLI opens its own page whenever it can. This fires only after the CLI reports that
-              // it could not start a browser, and then OpenBot shows the same page through the opener
-              // this call already carries, so the page lands on the device that asked for the sign-in.
-              openExternal,
             }),
           )
           .pipe(toProviderOperationFailed);

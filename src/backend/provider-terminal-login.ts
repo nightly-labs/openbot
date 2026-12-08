@@ -149,7 +149,9 @@ export function windowsTerminalLoginProcess(
 /**
  * Linux has no single terminal emulator, and the sign-in does not need one. OpenBot runs the CLI in
  * its own pseudo-terminal (`provider-pty-login.ts`), which gives Ink a real TTY on every distribution
- * and on a headless host, without `gnome-terminal`, `konsole` or `xterm` on the machine.
+ * without `gnome-terminal`, `konsole` or `xterm` on the machine. The CLI still needs to open its
+ * authorization page in the host's browser; with no browser at all, the user runs `cmd login` in a
+ * terminal of their own.
  */
 
 export const startProviderTerminalLogin = Effect.fn("ProviderTerminalLogin.start")(function* (
@@ -161,21 +163,9 @@ export const startProviderTerminalLogin = Effect.fn("ProviderTerminalLogin.start
     readonly hidden?: boolean;
     /** Test seam: the platform decides the helper, and defaults to the host's own. */
     readonly platform?: NodeJS.Platform;
-    /** Opens a link the CLI prints when it cannot start a browser itself. */
-    readonly openExternal?: (url: string) => Promise<void>;
-    /** Domains accepted for that link; absent disables the fallback. */
-    readonly browserFallbackDomains?: readonly string[];
   },
 ): Effect.fn.Return<CliLoginProcess, ProviderClientOperationError, Scope.Scope> {
-  const {
-    timeoutMs,
-    argv = [],
-    env = {},
-    hidden = false,
-    platform = process.platform,
-    openExternal,
-    browserFallbackDomains,
-  } = command;
+  const { timeoutMs, argv = [], env = {}, hidden = false, platform = process.platform } = command;
   if (platform === "darwin") {
     const opened = yield* providerCall(() =>
       execute("/usr/bin/osascript", ["-e", OPEN_MAC, terminalLoginCommand(cli.executable, argv, env)], {
@@ -200,14 +190,7 @@ export const startProviderTerminalLogin = Effect.fn("ProviderTerminalLogin.start
     return { child, done: waitForSuccessfulProcess(child, timeoutMs) };
   }
   if (platform !== "win32") {
-    return yield* startProviderPtyLogin(cli, {
-      timeoutMs,
-      argv,
-      env,
-      platform,
-      ...(browserFallbackDomains ? { browserFallbackDomains } : {}),
-      ...(openExternal ? { openExternal: (url: string) => openExternal(url).catch(() => undefined) } : {}),
-    });
+    return yield* startProviderPtyLogin(cli, { timeoutMs, argv, env, platform });
   }
   const child = yield* Effect.acquireRelease(
     providerSync(() => {

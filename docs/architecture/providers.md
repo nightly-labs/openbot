@@ -1499,22 +1499,22 @@ stays off there too.
 On Linux OpenBot does not look for a terminal emulator at all. It runs the CLI in a pseudo-terminal
 of its own ([`provider-pty-login.ts`](../../src/backend/provider-pty-login.ts)) with the
 `@lydell/node-pty` module that already backs the agent terminal and is already unpacked from the
-asar by `electron-builder.yml`, so a stock GNOME, KDE or headless host needs no `xterm`,
-`gnome-terminal`, `konsole` or `xfce4-terminal` and no display server. The spawned CLI is the leader
-of the pseudo-terminal's session, so Cancel and the login timeout signal the whole group
-(`SIGTERM`, then `SIGKILL` after two seconds) and no `cmd login` outlives OpenBot. OpenBot always
-drains the output, because a pseudo-terminal blocks a chatty CLI once the buffer fills. That read also
-covers the CLI's own fallback: when it cannot start a browser it prints its authorization page and
-waits for a pasted key, and OpenBot opens that page in its own browser surface instead
-([`provider-pty-browser-link.ts`](../../src/backend/provider-pty-browser-link.ts)). Only an `https`
-page on `commandcode.ai` or one of its subdomains is accepted, so text in the login output cannot
-make OpenBot open another site.
+asar by `electron-builder.yml`, so a stock GNOME or KDE host needs no `xterm`, `gnome-terminal`,
+`konsole` or `xfce4-terminal`. The spawned CLI is the leader of the pseudo-terminal's session, so
+Cancel and the login timeout first signal the whole group with `SIGTERM`, wait two seconds, and then
+send `SIGKILL`, because the CLI's own signal handler can ignore or delay a polite stop. OpenBot
+always drains the output, because a pseudo-terminal blocks a chatty CLI once the buffer fills; it
+does not display or parse the TUI. The sign-in still needs the CLI to open its authorization page in
+the host's browser. On a host with no browser or no desktop session the CLI cannot finish the login,
+so Settings shows the timeout and the user can run `cmd login` in a terminal of their own instead;
+OpenBot does not claim to complete a headless sign-in.
 
-If the browser still does not open, the user can run `cmd login` in their own terminal; Settings shows
+If the browser does not open, the user can run `cmd login` in their own terminal; Settings shows
 "Finish the sign-in if a browser page opens" and keeps the connect attempt cancellable. A CLI that
 falls back to asking for a pasted key cannot read that key from the hidden console on Windows:
-OpenBot does not read the Windows console's output, because a pipe would cost Ink its TTY, so that
-fallback stays a known limitation of the hidden window. The CLI owns its authentication in
+OpenBot does not read the Windows console's output, because a pipe would cost Ink its TTY. On Linux
+the same fallback stays invisible inside the pseudo-terminal, and OpenBot does not write into it,
+so the user runs the CLI directly in that case. The CLI owns its authentication in
 `~/.commandcode/auth.json`; OpenBot reads it to refresh provider state, but it contains `userName`
 rather than an email address. A signed-out ACP session reports authentication required, so OpenBot
 does not offer models until the user signs in. Each agent session gets its own CLI process because

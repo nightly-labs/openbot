@@ -6,7 +6,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Cause, Effect, Exit, type Scope } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
-import { type ProviderPtySession, PtyProcess, startProviderPtyLogin } from "./provider-pty-login";
+import {
+  type ProviderPtySession,
+  PtyProcess,
+  type StopPtyLoginTarget,
+  startProviderPtyLogin,
+  stopPtyLogin,
+  waitForPtyExit,
+} from "./provider-pty-login";
 import {
   startProviderTerminalLogin,
   terminalLoginCommand,
@@ -98,12 +105,6 @@ if (process.env.OPENBOT_PROBE_EXPECT) {
   process.stdout.write(JSON.stringify(probe));
 }
 process.exit(tty && sized && rawMode ? 0 : 1);
-`;
-
-/** Writes a sentence with colours and a cursor move, like Ink repaints a line. */
-const PRINT_PROBE = `process.stdout.write("\\u001b[32mCould not open browser. Paste your API key below.\\u001b[0m\\r\\n");
-process.stdout.write("https://commandcode.ai/studio/auth/cli?callback=http://127.0.0.1:1234/callback&state=abc\\r\\n");
-setTimeout(() => process.exit(0), 250);
 `;
 
 const ARGUMENTS = ["a b", "a&b", "a|b", 'a"b', 'a\\"b', "a\\", "C:\\x y\\", "%PATH%", "", "a  b"];
@@ -261,6 +262,18 @@ describe("provider terminal login", () => {
     expect(Exit.isSuccess(exit)).toBe(true);
   }, 60_000);
 
+  it("drains a chatty login so the pseudo-terminal does not block it", async () => {
+    // A pseudo-terminal stops the child once the output buffer fills; the login succeeds only
+    // because OpenBot keeps reading while the TUI stays invisible.
+    const exit = await finishLogin(
+      startProviderPtyLogin(
+        { executable: process.execPath },
+        { timeoutMs: 20_000, argv: ["-e", "process.stdout.write('x'.repeat(512 * 1024))"] },
+      ),
+    );
+    expect(Exit.isSuccess(exit)).toBe(true);
+  }, 30_000);
+
   it("reports a failed login instead of a success", async () => {
     const exit = await finishLogin(
       startProviderPtyLogin({ executable: process.execPath }, { timeoutMs: 30_000, argv: ["-e", "process.exit(3)"] }),
@@ -282,52 +295,109 @@ describe("provider terminal login", () => {
     expect(Date.now() - started).toBeLessThan(20_000);
   }, 60_000);
 
-  it("opens the link the CLI prints when it cannot start a browser", async () => {
-    const directory = tempDirectory();
-    const probe = join(directory, "print.mjs");
-    writeFileSync(probe, PRINT_PROBE);
-    const opened: string[] = [];
-    const exit = await finishLogin(
-      startProviderPtyLogin(
-        { executable: process.execPath },
-        {
-          timeoutMs: 30_000,
-          argv: [probe],
-          browserFallbackDomains: ["commandcode.ai"],
-          openExternal: (url) => {
-            opened.push(url);
-            return Promise.resolve();
-          },
-        },
-      ),
-    );
-    expect(Exit.isSuccess(exit)).toBe(true);
-    expect(opened).toEqual([
-      "https://commandcode.ai/studio/auth/cli?callback=http://127.0.0.1:1234/callback&state=abc",
-    ]);
-  }, 60_000);
+  it("escalates to SIGKILL when the login ignores SIGTERM", async () => {
+    // A CLI stuck in teardown can ignore SIGTERM; the stop must still end it. The fake models that,
+    // so the escalation is exercised on every platform, including the Windows host used for review.
+    const signals: NodeJS.Signals[] = [];
+    let code: number | null = null;
+    const listeners: ((value: number | null, signal: NodeJS.Signals | null) => void)[] = [];
+    const login: StopPtyLoginTarget = {
+      get exitCode() {
+        return code;
+      },
+      get interrupted() {
+        return signals.length > 0;
+      },
+      result: () => (code === null ? null : { code, signal: null }),
+      kill: (signal) => {
+        signals.push(signal);
+        if (signal === "SIGKILL") {
+          code = 137;
+          for (const listener of listeners.splice(0)) listener(code, null);
+        }
+        return true;
+      },
+      once: (_event, listener) => {
+        listeners.push(listener);
+        return login;
+      },
+      off: (_event, listener) => {
+        const index = listeners.indexOf(listener);
+        if (index >= 0) listeners.splice(index, 1);
+        return login;
+      },
+    };
+    await Effect.runPromise(stopPtyLogin(login));
+    expect(signals).toEqual(["SIGTERM", "SIGKILL"]);
+  }, 20_000);
 
-  it("never opens a link that is not Command Code's authorization page", async () => {
-    const opened: string[] = [];
-    const script =
-      "process.stdout.write('Could not open browser. https://example.com/phish\\r\\n'); setTimeout(() => process.exit(0), 200)";
-    const exit = await finishLogin(
-      startProviderPtyLogin(
-        { executable: process.execPath },
-        {
-          timeoutMs: 30_000,
-          argv: ["-e", script],
-          browserFallbackDomains: ["commandcode.ai"],
-          openExternal: (url) => {
-            opened.push(url);
-            return Promise.resolve();
-          },
-        },
+  it.skipIf(windows)(
+    "stops a real login that ignores SIGTERM after the grace period",
+    async () => {
+      // On POSIX the signal goes to the pseudo-terminal's session, and only SIGKILL can end a CLI
+      // whose handler ignores SIGTERM.
+      const started = Date.now();
+      const exit = await Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const login = yield* startProviderPtyLogin(
+              { executable: process.execPath },
+              {
+                timeoutMs: 30_000,
+                argv: ["-e", "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)"],
+              },
+            );
+            yield* stopPtyLogin(login.child);
+            return yield* Effect.exit(login.done);
+          }),
+        ),
+      );
+      expect(Exit.isFailure(exit)).toBe(true);
+      expect(failureText(exit)).toContain("cancelled");
+      expect(Date.now() - started).toBeGreaterThanOrEqual(1_800);
+    },
+    30_000,
+  );
+
+  it("does not report a stopped login as success", async () => {
+    // The CLI's SIGTERM handler calls `process.exit(0)`, so a stopped login would otherwise look
+    // like a finished one. Cancel and timeout must never grant a sign-in.
+    const exit = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const login = yield* startProviderPtyLogin(
+            { executable: process.execPath },
+            { timeoutMs: 30_000, argv: ["-e", "setInterval(() => {}, 1000)"] },
+          );
+          yield* stopPtyLogin(login.child);
+          return yield* Effect.exit(login.done);
+        }),
       ),
     );
-    expect(Exit.isSuccess(exit)).toBe(true);
-    expect(opened).toEqual([]);
-  }, 60_000);
+    expect(Exit.isFailure(exit)).toBe(true);
+    expect(failureText(exit)).toContain("cancelled");
+  }, 30_000);
+
+  it("treats a stopped login that exits 0 as cancelled", async () => {
+    // The CLI's SIGTERM handler calls `process.exit(0)`. A code-only check would read that as a
+    // finished sign-in, so the PTY records that OpenBot asked it to stop.
+    const exitListeners: ((event: { exitCode: number; signal?: number }) => void)[] = [];
+    const pty: ProviderPtySession = {
+      pid: 7,
+      onData: () => ({ dispose: () => undefined }),
+      onExit: (listener) => {
+        exitListeners.push(listener);
+        return { dispose: () => undefined };
+      },
+      kill: () => undefined,
+    };
+    const child = new PtyProcess(pty, "linux");
+    expect(child.kill("SIGTERM")).toBe(true);
+    for (const listener of exitListeners) listener({ exitCode: 0 });
+    const exit = await Effect.runPromise(Effect.exit(waitForPtyExit(child)));
+    expect(Exit.isFailure(exit)).toBe(true);
+    expect(failureText(exit)).toContain("cancelled");
+  });
 
   it("decodes the pseudo-terminal exit as the CLI's own result", () => {
     // A stopped terminal reports a number from `forkpty`, never a Node signal, so `waitForSuccessfulProcess`
