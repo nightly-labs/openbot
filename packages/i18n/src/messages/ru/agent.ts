@@ -58,6 +58,7 @@ export const messages = {
   "agent.dock.keepOpen": "Не закрывать",
   "agent.dock.closeOnLeave": "Закрывать при щелчке вне чата",
   "agent.dock.openInMain": "Открыть в главном окне",
+  "agent.dock.filesInMain": "Файлы отправляйте из главного окна.",
   "agent.dock.openWindow": "Открыть в новом окне",
   "agent.dock.openPage": "Открыть {title}",
   "agent.dock.openFile": "Открыть {name}",

@@ -53,6 +53,7 @@ export const messages = {
   "agent.dock.keepOpen": "保持開啟",
   "agent.dock.closeOnLeave": "點選別處時關閉",
   "agent.dock.openInMain": "在主視窗中開啟",
+  "agent.dock.filesInMain": "請在主視窗中傳送檔案。",
   "agent.dock.openWindow": "在新視窗中開啟",
   "agent.dock.openPage": "開啟 {title}",
   "agent.dock.openFile": "開啟 {name}",

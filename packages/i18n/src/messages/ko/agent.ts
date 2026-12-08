@@ -58,6 +58,7 @@ export const messages = {
   "agent.dock.keepOpen": "열어 두기",
   "agent.dock.closeOnLeave": "바깥을 클릭하면 닫기",
   "agent.dock.openInMain": "메인 창에서 열기",
+  "agent.dock.filesInMain": "파일은 메인 창에서 보내세요.",
   "agent.dock.openWindow": "새 창에서 열기",
   "agent.dock.openPage": "{title} 열기",
   "agent.dock.openFile": "{name} 열기",

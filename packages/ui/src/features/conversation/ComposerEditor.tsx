@@ -128,6 +128,7 @@ interface ComposerEditorProps {
         text?: string,
       ) => undefined | Promise<ComposerPasteResult | undefined>)
     | undefined;
+  onFilesRefused?: (() => void) | undefined;
   onPasteAttachments?: (
     clipboard: DataTransfer,
     selection: ComposerSelection,
@@ -1047,6 +1048,9 @@ export function ComposerEditor(props: ComposerEditorProps) {
       if (props.onPasteFiles) {
         event.stopPropagation();
         finishPaste(props.onPasteFiles(files, selection));
+      } else if (props.onFilesRefused) {
+        event.stopPropagation();
+        props.onFilesRefused();
       }
       return;
     }

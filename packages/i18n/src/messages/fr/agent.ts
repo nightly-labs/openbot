@@ -60,6 +60,7 @@ export const messages = {
   "agent.dock.keepOpen": "Garder ouvert",
   "agent.dock.closeOnLeave": "Fermer en cliquant ailleurs",
   "agent.dock.openInMain": "Ouvrir dans la fenêtre principale",
+  "agent.dock.filesInMain": "Envoyez les fichiers depuis la fenêtre principale.",
   "agent.dock.openWindow": "Ouvrir dans une fenêtre",
   "agent.dock.openPage": "Ouvrir {title}",
   "agent.dock.openFile": "Ouvrir {name}",

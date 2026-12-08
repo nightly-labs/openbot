@@ -57,6 +57,7 @@ export const messages = defineMessages("agent", {
   "agent.dock.keepOpen": "Keep open",
   "agent.dock.closeOnLeave": "Close when you click away",
   "agent.dock.openInMain": "Open in the main window",
+  "agent.dock.filesInMain": "Send files from the main window.",
   "agent.dock.openWindow": "Open in new window",
   "agent.dock.openPage": "Open {title}",
   "agent.dock.openFile": "Open {name}",

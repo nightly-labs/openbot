@@ -59,6 +59,7 @@ export const messages = {
   "agent.dock.keepOpen": "Açık tut",
   "agent.dock.closeOnLeave": "Dışarı tıklayınca kapat",
   "agent.dock.openInMain": "Ana pencerede aç",
+  "agent.dock.filesInMain": "Dosyaları ana pencereden gönderin.",
   "agent.dock.openWindow": "Yeni pencerede aç",
   "agent.dock.openPage": "{title} sayfasını aç",
   "agent.dock.openFile": "{name} dosyasını aç",

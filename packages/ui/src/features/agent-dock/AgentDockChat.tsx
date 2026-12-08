@@ -24,7 +24,7 @@ import {
   Plus,
   X,
 } from "@openbot/ui";
-import { createMemo, For, onCleanup, Show } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
 import { createScrollFades } from "../../components/createScrollFades";
 import { QuestionPromptBubble } from "../../components/QuestionPromptBubble";
 import { TypingDots } from "../../components/TypingDots";
@@ -273,7 +273,30 @@ export function AgentDockChat(props: {
     props.answers ? props.answers.usageLimitSend(current, option, remember) : Promise.resolve();
   const usageLimitModel = (current: AgentDockUsageLimit) => current.model ?? undefined;
   const usageLimitAgent = (current: AgentDockUsageLimit) => current.agentName ?? undefined;
+  const [filesRefused, setFilesRefused] = createSignal(false);
+  const carriesFiles = (transfer: DataTransfer | null) => Boolean(transfer?.types.includes("Files"));
+  const [chatElement, setChatElement] = createSignal<HTMLDivElement>();
+  onSettled(() => {
+    const element = chatElement();
+    if (!element) return;
+    const allowDrop = (event: DragEvent) => {
+      if (carriesFiles(event.dataTransfer)) event.preventDefault();
+    };
+    const refuseDrop = (event: DragEvent) => {
+      if (!carriesFiles(event.dataTransfer)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setFilesRefused(true);
+    };
+    element.addEventListener("dragover", allowDrop);
+    element.addEventListener("drop", refuseDrop);
+    return () => {
+      element.removeEventListener("dragover", allowDrop);
+      element.removeEventListener("drop", refuseDrop);
+    };
+  });
   function submit(): void {
+    setFilesRefused(false);
     if (recording()) props.voice?.onSend();
     else if (!transcribing()) props.onSend();
   }
@@ -360,7 +383,7 @@ export function AgentDockChat(props: {
   });
 
   return (
-    <div class="agent-dock-chat">
+    <div class="agent-dock-chat" ref={setChatElement}>
       <header class="agent-dock-chat-header">
         <Show
           when={channel()}
@@ -653,6 +676,15 @@ export function AgentDockChat(props: {
 
       <Show when={props.error}>{(error) => <p class="agent-dock-error">{error()}</p>}</Show>
 
+      <Show when={filesRefused()}>
+        <div class="agent-dock-wait" role="status">
+          <span class="agent-dock-wait-title">{t("agent.dock.filesInMain")}</span>
+          <Button variant="secondary" size="sm" onClick={() => props.onOpenInMain()}>
+            {t("agent.dock.openInMain")}
+          </Button>
+        </div>
+      </Show>
+
       <div class="composer-wrap agent-dock-composer-wrap">
         <form
           ref={draftRows.form}
@@ -674,8 +706,12 @@ export function AgentDockChat(props: {
               disabled={transcribing()}
               focusRequest={props.focusRequest}
               dictation={{ text: props.voice?.liveText ?? "", final: transcribing() }}
-              onValueChange={(value) => props.onDraftChange(value)}
+              onValueChange={(value) => {
+                setFilesRefused(false);
+                props.onDraftChange(value);
+              }}
               onSubmit={submit}
+              onFilesRefused={() => setFilesRefused(true)}
             />
           </div>
           <div class="composer-primary-actions">

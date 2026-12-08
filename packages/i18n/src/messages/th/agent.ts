@@ -54,6 +54,7 @@ export const messages = {
   "agent.dock.keepOpen": "เปิดค้างไว้",
   "agent.dock.closeOnLeave": "ปิดเมื่อคุณคลิกที่อื่น",
   "agent.dock.openInMain": "เปิดในหน้าต่างหลัก",
+  "agent.dock.filesInMain": "ส่งไฟล์จากหน้าต่างหลัก",
   "agent.dock.openWindow": "เปิดในหน้าต่างใหม่",
   "agent.dock.openPage": "เปิด {title}",
   "agent.dock.openFile": "เปิด {name}",
