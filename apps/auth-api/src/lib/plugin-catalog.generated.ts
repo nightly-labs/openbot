@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "f953232042de26f12992c6f996e27d7f79233db3b89e8960497216bb84edc44b",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -919,6 +919,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "29c5eecbefdd48504df5d709fd23b914334ee3833afae4515c60ded450ac9715",
+    },
+    {
+      slug: "kandiq",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "37956bd694930a6e2a38feef62aefede2823d4f2f3d54f4b1898e1c128f88183",
     },
     {
       slug: "kensho",
@@ -7131,6 +7137,36 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.kajabi.com",
     privacyPolicyUrl: "https://www.kajabi.com/policies/privacy",
     termsUrl: "https://www.kajabi.com/policies/terms",
+    skills: [],
+  },
+  kandiq: {
+    slug: "kandiq",
+    name: "Kandiq",
+    tagline: "Resume examples and ATS check",
+    description:
+      "Kandiq lets agents search resume and cover letter examples by job in 13 locales, read an example in full, extract the keywords of a job posting, and check a resume against a posting the way applicant tracking systems read it. It needs no account and no key.",
+    category: "productivity",
+    creatorName: "Kandiq",
+    iconUrl: "https://www.kandiq.ai/apple-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-examples", text: "Find resume examples for a data analyst." },
+      { id: "prompt-keywords", text: "Which keywords matter in this job posting?" },
+      { id: "prompt-check", text: "Check my resume against this job posting." },
+    ],
+    apps: [
+      {
+        id: "app-kandiq-mcp",
+        name: "Kandiq",
+        description:
+          "Resume examples, job posting keywords and a text resume check, over the Kandiq MCP server with no sign-in.",
+        iconUrl: "https://www.kandiq.ai/apple-icon.png",
+        server: { name: "kandiq", transport: "http", url: "https://www.kandiq.ai/api/mcp" },
+      },
+    ],
+    websiteUrl: "https://www.kandiq.ai",
+    privacyPolicyUrl: "https://www.kandiq.ai/en-us/privacy",
+    termsUrl: "https://www.kandiq.ai/en-us/terms",
     skills: [],
   },
   kensho: {
