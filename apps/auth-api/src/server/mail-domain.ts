@@ -6,7 +6,9 @@ export const acceptEveryMailDomain: MailDomainCheck = () => Effect.succeed(true)
 
 const DNS_OVER_HTTPS_URL = "https://cloudflare-dns.com/dns-query";
 const LOOKUP_TIMEOUT_MS = 2_000;
-const RESULT_TTL_MS = 60 * 60_000;
+const CHECK_DEADLINE_MS = 2_500;
+const RECEIVING_TTL_MS = 60 * 60_000;
+const REFUSING_TTL_MS = 5 * 60_000;
 const MAX_CACHED_DOMAINS = 2_000;
 const DNS_STATUS_NO_ERROR = 0;
 const DNS_STATUS_NO_SUCH_DOMAIN = 3;
@@ -119,11 +121,14 @@ export function createMailDomainCheck(lookup: DnsLookup = dnsOverHttpsLookup): M
     if (KNOWN_MAIL_DOMAINS.has(domain)) return true;
     const cached = cache.get(domain);
     if (cached && cached.until > Date.now()) return cached.receives;
-    const verdict = yield* domainVerdict(lookup, domain);
+    const verdict = yield* domainVerdict(lookup, domain).pipe(
+      Effect.timeoutOption(CHECK_DEADLINE_MS),
+      Effect.map(Option.getOrElse(() => "unknown" as const)),
+    );
     if (verdict === "unknown") return true;
     const receives = verdict === "receives";
     if (cache.size >= MAX_CACHED_DOMAINS) cache.clear();
-    cache.set(domain, { receives, until: Date.now() + RESULT_TTL_MS });
+    cache.set(domain, { receives, until: Date.now() + (receives ? RECEIVING_TTL_MS : REFUSING_TTL_MS) });
     return receives;
   });
 }
@@ -137,15 +142,21 @@ const domainVerdict = Effect.fn("MailDomain.verdict")(function* (lookup: DnsLook
   if (exchanges.length > 0) {
     return exchanges.some((exchange) => exchange !== ".") ? "receives" : ("refuses" satisfies DomainVerdict);
   }
-  for (const [type, answerType] of [
-    ["A", DNS_TYPE_A],
-    ["AAAA", DNS_TYPE_AAAA],
-  ] as const) {
-    const address = yield* lookup(domain, type);
-    if (Option.isNone(address) || address.value.Status !== DNS_STATUS_NO_ERROR)
-      return "unknown" satisfies DomainVerdict;
-    if (answersOf(address.value, answerType).length > 0) return "receives" satisfies DomainVerdict;
-  }
+  const addresses = yield* Effect.all(
+    [
+      lookup(domain, "A").pipe(Effect.map(Option.map((response) => ({ response, answerType: DNS_TYPE_A })))),
+      lookup(domain, "AAAA").pipe(Effect.map(Option.map((response) => ({ response, answerType: DNS_TYPE_AAAA })))),
+    ],
+    { concurrency: 2 },
+  );
+  if (
+    addresses.some(
+      (address) => Option.isSome(address) && answersOf(address.value.response, address.value.answerType).length > 0,
+    )
+  )
+    return "receives" satisfies DomainVerdict;
+  if (addresses.some((address) => Option.isNone(address) || address.value.response.Status !== DNS_STATUS_NO_ERROR))
+    return "unknown" satisfies DomainVerdict;
   return "refuses" satisfies DomainVerdict;
 });
 
