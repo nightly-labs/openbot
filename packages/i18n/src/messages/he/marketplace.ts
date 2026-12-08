@@ -459,6 +459,14 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.week": "אילו פוסטים מתוזמנים לשבוע הזה?",
   "marketplace.plugin.trypost.prompt.draft": "נסח פוסט ל-LinkedIn על הגרסה החדשה שלנו, אבל אל תתזמן אותו.",
   "marketplace.plugin.trypost.prompt.analytics": "אילו מהפוסטים שלי מהחודש שעבר קיבלו הכי הרבה מעורבות?",
+  "marketplace.plugin.didit.tagline": "אימות זהות ו-KYC",
+  "marketplace.plugin.didit.description":
+    "Didit מאפשר לסוכנים ליצור סשנים של אימות זהות (תעודה מזהה, NFC, בדיקת חיוּת פסיבית והשוואת פנים) ולקרוא את ההחלטות שלהם. סוכנים יכולים גם לאמת עסקים (KYB), לסנן אנשים וחברות לסיכוני AML, לבדוק גיל, לאמת מספרי טלפון וכתובות אימייל, לנטר עסקאות ולנהל חשבונות ותהליכי עבודה בקונסולת Didit. כל משתמש מתחבר דרך הדפדפן לחשבון Didit שלו, והסוכן פועל לפי תפקיד הקונסולה של אותו חשבון. מצב בדיקה זמין. הסשנים מכילים נתונים אישיים, לכן בדקו מה הסוכן יוצר וקורא.",
+  "marketplace.plugin.didit.app":
+    "סשנים של אימות, החלטות, KYB, סינון AML וניהול הקונסולה, דרך שרת ה-MCP של Didit עם התחברות בדפדפן.",
+  "marketplace.plugin.didit.prompt.kycLink": "צור קישור אימות KYC ללקוח חדש ודווח לי על ההחלטה כשהאימות יסתיים.",
+  "marketplace.plugin.didit.prompt.review": "הצג את סשני האימות של היום שדורשים בדיקה ידנית.",
+  "marketplace.plugin.didit.prompt.screen": "סנן חברה לסיכוני AML. שאל אותי קודם מה שמה ובאיזו מדינה היא.",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub ועוד יותר מ-1,000 אפליקציות",
   "marketplace.plugin.composio.description":
     "Composio מחבר את הסוכנים שלך ל-Gmail, Slack, GitHub ולעוד יותר מ-1,000 אפליקציות אחרות דרך שרת MCP אחד. יש להתחבר עם חשבון Composio שלך. כשסוכן צריך אפליקציה, הוא מבקש ממך לחבר אותה.",

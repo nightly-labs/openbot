@@ -486,6 +486,17 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.draft":
     "Scrivi una bozza di post LinkedIn sulla nostra nuova versione, ma non programmarlo.",
   "marketplace.plugin.trypost.prompt.analytics": "Quali dei miei post del mese scorso hanno avuto più interazioni?",
+  "marketplace.plugin.didit.tagline": "Verifica dell'identità e KYC",
+  "marketplace.plugin.didit.description":
+    "Didit permette agli agenti di creare sessioni di verifica dell'identità (documento d'identità, NFC, liveness passiva e confronto del volto) e di leggerne le decisioni. Gli agenti possono anche verificare le aziende (KYB), controllare persone e aziende per il rischio AML, verificare l'età, convalidare numeri di telefono ed e-mail, monitorare le transazioni e gestire account e flussi di lavoro nella console Didit. Ogni utente accede al proprio account Didit dal browser e l'agente lavora con il ruolo di console di quell'account. È disponibile una modalità di test. Le sessioni contengono dati personali, quindi controlla ciò che un agente crea e legge.",
+  "marketplace.plugin.didit.app":
+    "Sessioni di verifica, decisioni, KYB, controlli AML e gestione della console, tramite il server MCP di Didit con accesso dal browser.",
+  "marketplace.plugin.didit.prompt.kycLink":
+    "Crea un link di verifica KYC per un nuovo cliente e dimmi la decisione quando ha finito.",
+  "marketplace.plugin.didit.prompt.review":
+    "Elenca le sessioni di verifica di oggi che richiedono una revisione manuale.",
+  "marketplace.plugin.didit.prompt.screen":
+    "Controlla il rischio AML di un'azienda. Chiedimi prima il nome e il paese.",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub e oltre 1.000 altre app",
   "marketplace.plugin.composio.description":
     "Composio collega i tuoi agenti a Gmail, Slack, GitHub e oltre 1.000 altre app tramite un solo server MCP. Accedi con il tuo account Composio. Quando un agente ha bisogno di un'app, ti chiede di collegarla.",

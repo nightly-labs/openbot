@@ -2031,6 +2031,50 @@ const TRYPOST: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/trypost",
 };
 
+const DIDIT: MarketplacePluginDetail = {
+  id: "plugin-didit",
+  slug: "didit",
+  name: "Didit",
+  tagline: "Identity verification and KYC",
+  description:
+    "Didit lets agents create identity verification sessions (ID document, NFC, passive liveness and face match) and read their decisions. Agents can also verify businesses (KYB), screen people and companies for AML, check age, verify phone numbers and emails, monitor transactions, and manage accounts and workflows in the Didit console. Each user signs in to their own Didit account through the browser, and the agent works with that account's console role. Test mode is available. Sessions hold personal data, so review what an agent creates and reads.",
+  category: "other",
+  creatorName: "Didit",
+  iconUrl: "https://didit.me/apple-touch-icon.png",
+  version: "1.0.0",
+  prompts: [
+    {
+      id: "prompt-kyc-link",
+      text: "Create a KYC verification link for a new customer and report its decision when it is done.",
+    },
+    { id: "prompt-review", text: "List today's verification sessions that need manual review." },
+    { id: "prompt-screen", text: "Screen a company for AML risk. Ask me for its name and country first." },
+  ],
+  apps: [
+    {
+      id: "app-didit-mcp",
+      name: "Didit",
+      description:
+        "Verification sessions, decisions, KYB, AML screening and console management, over Didit's MCP server with browser sign-in.",
+      iconUrl: "https://didit.me/apple-touch-icon.png",
+      server: {
+        name: "didit",
+        transport: "http",
+        url: "https://mcp.didit.me/mcp",
+        auth: [{ id: "didit-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://didit.me",
+  privacyPolicyUrl: "https://didit.me/terms/privacy-policy/",
+  termsUrl: "https://didit.me/terms/business/",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/didit",
+};
+
 const BULKPUBLISH: MarketplacePluginDetail = {
   id: "plugin-bulkpublish",
   slug: "bulkpublish",
@@ -10929,6 +10973,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   OMNISEND,
   POSTIZ,
   TRYPOST,
+  DIDIT,
   BULKPUBLISH,
   COMPOSIO,
   CLICKUP,

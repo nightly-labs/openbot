@@ -419,6 +419,14 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.week": "本周排程了哪些帖子？",
   "marketplace.plugin.trypost.prompt.draft": "起草一篇关于我们新版本的 LinkedIn 帖子，但不要排程。",
   "marketplace.plugin.trypost.prompt.analytics": "上个月我的哪些帖子互动最多？",
+  "marketplace.plugin.didit.tagline": "身份验证与 KYC",
+  "marketplace.plugin.didit.description":
+    "Didit 让智能体可以创建身份验证会话（证件、NFC、被动活体检测和人脸比对）并读取其结果。智能体还可以核验企业（KYB）、对个人和公司进行 AML 筛查、检查年龄、验证手机号和电子邮件、监控交易，并在 Didit 控制台中管理账户和工作流。每位用户通过浏览器登录自己的 Didit 账户，智能体按该账户的控制台角色工作。可使用测试模式。会话包含个人数据，因此请检查智能体创建和读取的内容。",
+  "marketplace.plugin.didit.app":
+    "验证会话、结果、KYB、AML 筛查和控制台管理，通过 Didit 的 MCP 服务器并使用浏览器登录。",
+  "marketplace.plugin.didit.prompt.kycLink": "为新客户创建 KYC 验证链接，并在完成后告诉我结果。",
+  "marketplace.plugin.didit.prompt.review": "列出今天需要人工审核的验证会话。",
+  "marketplace.plugin.didit.prompt.screen": "对一家公司做 AML 风险筛查。请先问我公司名称和国家。",
   "marketplace.plugin.composio.tagline": "Gmail、Slack、GitHub 等 1000 多款应用",
   "marketplace.plugin.composio.description":
     "Composio 通过一个 MCP 服务器把你的助手连接到 Gmail、Slack、GitHub 等 1000 多款应用。使用 Composio 账号登录。助手需要某个应用时，会请你连接该应用。",

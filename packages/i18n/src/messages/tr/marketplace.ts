@@ -486,6 +486,15 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.draft":
     "Yeni sürümümüz hakkında bir LinkedIn gönderisi taslağı hazırla, ama planlama.",
   "marketplace.plugin.trypost.prompt.analytics": "Geçen ayki gönderilerimden hangileri en çok etkileşim aldı?",
+  "marketplace.plugin.didit.tagline": "Kimlik doğrulama ve KYC",
+  "marketplace.plugin.didit.description":
+    "Didit, ajanların kimlik doğrulama oturumları (kimlik belgesi, NFC, pasif canlılık ve yüz eşleştirme) oluşturmasını ve bunların kararlarını okumasını sağlar. Ajanlar ayrıca işletmeleri doğrulayabilir (KYB), kişi ve şirketleri AML riski için tarayabilir, yaşı kontrol edebilir, telefon numaralarını ve e-postaları doğrulayabilir, işlemleri izleyebilir ve Didit konsolunda hesapları ve iş akışlarını yönetebilir. Her kullanıcı tarayıcıdan kendi Didit hesabında oturum açar ve ajan bu hesabın konsol rolüyle çalışır. Test modu kullanılabilir. Oturumlar kişisel veri içerir, bu yüzden ajanın neler oluşturup okuduğunu gözden geçir.",
+  "marketplace.plugin.didit.app":
+    "Doğrulama oturumları, kararlar, KYB, AML taraması ve konsol yönetimi; Didit'in MCP sunucusu üzerinden, tarayıcıda oturum açarak.",
+  "marketplace.plugin.didit.prompt.kycLink":
+    "Yeni bir müşteri için KYC doğrulama bağlantısı oluştur ve işlem bitince kararı bildir.",
+  "marketplace.plugin.didit.prompt.review": "Bugünkü doğrulama oturumlarından manuel inceleme gerektirenleri listele.",
+  "marketplace.plugin.didit.prompt.screen": "Bir şirketi AML riski açısından tara. Önce bana adını ve ülkesini sor.",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub ve 1.000'den fazla uygulama",
   "marketplace.plugin.composio.description":
     "Composio, ajanlarınızı tek bir MCP sunucusu üzerinden Gmail, Slack, GitHub ve 1.000'den fazla başka uygulamaya bağlar. Composio hesabınızla oturum açın. Bir ajanın bir uygulamaya ihtiyacı olduğunda, o uygulamayı bağlamanızı ister.",

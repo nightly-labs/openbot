@@ -443,6 +443,14 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.week": "이번 주에 예약된 게시물은 무엇인가요?",
   "marketplace.plugin.trypost.prompt.draft": "새 릴리스에 대한 LinkedIn 게시물 초안을 작성하되, 예약하지는 마세요.",
   "marketplace.plugin.trypost.prompt.analytics": "지난달 내 게시물 중 참여가 가장 많았던 것은 무엇인가요?",
+  "marketplace.plugin.didit.tagline": "본인 확인 및 KYC",
+  "marketplace.plugin.didit.description":
+    "Didit을 사용하면 에이전트가 본인 확인 세션(신분증, NFC, 패시브 라이브니스, 얼굴 대조)을 만들고 그 결정을 읽을 수 있습니다. 또한 기업 확인(KYB), 개인과 기업의 AML 스크리닝, 연령 확인, 전화번호와 이메일 인증, 거래 모니터링, Didit 콘솔의 계정과 워크플로 관리도 할 수 있습니다. 각 사용자는 브라우저에서 자신의 Didit 계정에 로그인하며, 에이전트는 그 계정의 콘솔 역할로 작동합니다. 테스트 모드를 사용할 수 있습니다. 세션에는 개인 정보가 들어 있으므로 에이전트가 만들고 읽는 내용을 검토하세요.",
+  "marketplace.plugin.didit.app":
+    "인증 세션, 결정, KYB, AML 스크리닝, 콘솔 관리를 브라우저 로그인으로 Didit의 MCP 서버를 통해 사용합니다.",
+  "marketplace.plugin.didit.prompt.kycLink": "신규 고객을 위한 KYC 인증 링크를 만들고, 완료되면 결정을 알려줘.",
+  "marketplace.plugin.didit.prompt.review": "오늘 수동 검토가 필요한 인증 세션을 나열해 줘.",
+  "marketplace.plugin.didit.prompt.screen": "회사의 AML 위험을 스크리닝해 줘. 먼저 회사 이름과 국가를 나에게 물어봐.",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub 외 1,000개 이상의 앱",
   "marketplace.plugin.composio.description":
     "Composio는 MCP 서버 하나로 에이전트를 Gmail, Slack, GitHub 등 1,000개 이상의 앱에 연결해요. Composio 계정으로 로그인하세요. 에이전트에게 앱이 필요하면 그 앱을 연결해 달라고 요청해요.",

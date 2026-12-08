@@ -9,6 +9,7 @@ import { COBRAIN_PLUGIN_GUIDE } from "./cobrain";
 import { COINBASE_PLUGIN_GUIDE } from "./coinbase";
 import { COMPOSIO_PLUGIN_GUIDE } from "./composio";
 import { CONTEXT7_PLUGIN_GUIDE } from "./context7";
+import { DIDIT_PLUGIN_GUIDE } from "./didit";
 import { ELEVENLABS_PLUGIN_GUIDE } from "./elevenlabs";
 import { FIGMA_PLUGIN_GUIDE } from "./figma";
 import { FIRECRAWL_PLUGIN_GUIDE } from "./firecrawl";
@@ -64,6 +65,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   omnisend: OMNISEND_PLUGIN_GUIDE,
   postiz: POSTIZ_PLUGIN_GUIDE,
   trypost: TRYPOST_PLUGIN_GUIDE,
+  didit: DIDIT_PLUGIN_GUIDE,
   bulkpublish: BULKPUBLISH_PLUGIN_GUIDE,
   sentry: SENTRY_PLUGIN_GUIDE,
   gitlab: GITLAB_PLUGIN_GUIDE,

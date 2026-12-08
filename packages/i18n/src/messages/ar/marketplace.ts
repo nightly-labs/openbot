@@ -475,6 +475,14 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.week": "ما المنشورات المجدولة لهذا الأسبوع؟",
   "marketplace.plugin.trypost.prompt.draft": "اكتب مسودة منشور على LinkedIn عن إصدارنا الجديد، لكن لا تجدوله.",
   "marketplace.plugin.trypost.prompt.analytics": "أي من منشوراتي في الشهر الماضي حصل على أكبر تفاعل؟",
+  "marketplace.plugin.didit.tagline": "التحقق من الهوية وKYC",
+  "marketplace.plugin.didit.description":
+    "يتيح Didit للوكلاء إنشاء جلسات للتحقق من الهوية (وثيقة الهوية وNFC والتحقق السلبي من الحيوية ومطابقة الوجه) وقراءة قراراتها. ويمكن للوكلاء أيضًا التحقق من الشركات (KYB)، وفحص الأشخاص والشركات بحثًا عن مخاطر مكافحة غسل الأموال (AML)، والتحقق من العمر، وتأكيد أرقام الهواتف والبريد الإلكتروني، ومراقبة المعاملات، وإدارة الحسابات وسير العمل في لوحة تحكم Didit. يسجّل كل مستخدم الدخول إلى حسابه في Didit عبر المتصفح، ويعمل الوكيل بدور وحدة التحكم لهذا الحساب. يتوفر وضع تجريبي. تحتوي الجلسات على بيانات شخصية، لذا راجع ما ينشئه الوكيل ويقرؤه.",
+  "marketplace.plugin.didit.app":
+    "جلسات التحقق والقرارات وKYB وفحص AML وإدارة لوحة التحكم، عبر خادم MCP الخاص بـ Didit مع تسجيل الدخول في المتصفح.",
+  "marketplace.plugin.didit.prompt.kycLink": "أنشئ رابط تحقق KYC لعميل جديد وأخبرني بالقرار عند اكتمال التحقق.",
+  "marketplace.plugin.didit.prompt.review": "اعرض جلسات التحقق اليوم التي تحتاج إلى مراجعة يدوية.",
+  "marketplace.plugin.didit.prompt.screen": "افحص مخاطر AML لشركة. اسألني أولًا عن اسمها وبلدها.",
   "marketplace.plugin.composio.tagline": "Gmail وSlack وGitHub وأكثر من 1000 تطبيق آخر",
   "marketplace.plugin.composio.description":
     "يربط Composio وكلاءك بـ Gmail وSlack وGitHub وأكثر من 1000 تطبيق آخر عبر خادم MCP واحد. سجّل الدخول بحساب Composio. عندما يحتاج وكيل إلى تطبيق، يطلب منك ربط ذلك التطبيق.",
