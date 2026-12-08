@@ -10,7 +10,7 @@ import type {
   UpdateTeamMemberInput,
 } from "@openbot/contracts/ipc";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
-import { EMAIL_CAPABILITY, EMAIL_DEFAULT_MAILBOX_CAPABILITY } from "@openbot/contracts/team-protocol/email-v1";
+import { EMAIL_CAPABILITY, EMAIL_MULTI_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/email-v1";
 import type { AppTextKey } from "@openbot/i18n";
 import { classifyFailure } from "@openbot/telemetry";
 import {
@@ -1006,7 +1006,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                       defaultMailbox={
                         props.server?.kind === "local" ||
                         (props.server !== undefined &&
-                          serverSupportsCapability(props.server, EMAIL_DEFAULT_MAILBOX_CAPABILITY))
+                          serverSupportsCapability(props.server, EMAIL_MULTI_ACCOUNT_CAPABILITY))
                       }
                       run={run}
                     />

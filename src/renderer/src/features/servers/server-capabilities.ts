@@ -55,7 +55,6 @@ export function serverSupportsCapability(
       capability === "crm-v1" ||
       capability === "email-v1" ||
       capability === "email-multi-account-v1" ||
-      capability === "email-default-mailbox-v1" ||
       capability === "email-templates-v1" ||
       capability === "email-domain-rules-v1" ||
       capability === "email-suggest-v1" ||

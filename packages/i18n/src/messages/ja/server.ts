@@ -358,7 +358,7 @@ export const messages = {
     "すべてのメンバーにメールページを表示し、メールボックスの新着メールを確認します。オフにしてもアカウントは残ります。",
   "server.settings.experimentalEmailDefault": "既定のメールボックス",
   "server.settings.experimentalEmailDefaultDescription":
-    "エージェントとチャンネルは、別のものを選ばない場合にこのメールボックスを使います。",
+    "すべてのアカウントで作成した新しいメールはこのメールボックスから送信されます。以前のリリースのアプリにはこのメールボックスだけが表示されます。",
   "server.settings.experimentalMailboxEmpty": "先にメールボックスを接続してください。",
   "server.settings.agentDefaultsTitle": "エージェントのデフォルト",
   "server.settings.threadsCard": "スレッドとタイムゾーン",

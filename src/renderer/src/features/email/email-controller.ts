@@ -331,7 +331,6 @@ export function createEmailController(
   access: {
     canManage: () => boolean;
     multiAccount: () => boolean;
-    defaultMailbox: () => boolean;
     canReorder: () => boolean;
     drafts: () => boolean;
     templates: () => boolean;
@@ -1386,9 +1385,6 @@ export function createEmailController(
     },
     get multiAccount() {
       return access.multiAccount();
-    },
-    get defaultMailbox() {
-      return access.defaultMailbox();
     },
     get templates() {
       return access.templates();

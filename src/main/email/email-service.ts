@@ -553,17 +553,20 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     return input;
   });
 
+  const defaultAccountId = (): string | null => {
+    const entries = accounts.list();
+    const preferred = preferences.get().defaultAccountId;
+    return entries.some((entry) => entry.account.id === preferred) ? preferred : (entries[0]?.account.id ?? null);
+  };
+
   const overview = Effect.fn("EmailService.overview")(function* () {
     yield* load;
     const entries = accounts.list();
     const folders = yield* Effect.forEach(entries, accountFolders, { concurrency: "unbounded" });
     const prefs = preferences.get();
-    const defaultAccountId = entries.some((entry) => entry.account.id === prefs.defaultAccountId)
-      ? prefs.defaultAccountId
-      : (entries[0]?.account.id ?? null);
     return {
       accounts: entries.map((entry) => view(entry.account)),
-      defaultAccountId,
+      defaultAccountId: defaultAccountId(),
       folders: folders.flat().map((folder) => ({ ...folder, icon: folderIcon(prefs.icons, folder) })),
       tags: prefs.tags,
       rules: prefs.rules,
@@ -1437,6 +1440,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     settings,
     setSettings,
     overview: gated(overview),
+    defaultAccountId,
     detect: gated((input: EmailDetectInput) => detectEmailSettings(input)),
     addAccount: gated(addAccount),
     updateAccount: gated(updateAccount),

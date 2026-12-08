@@ -85,7 +85,6 @@ import { DISCORD_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/disc
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
-  EMAIL_DEFAULT_MAILBOX_CAPABILITY,
   EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
   EMAIL_MULTI_ACCOUNT_CAPABILITY,
@@ -3714,9 +3713,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                               host={emailHost}
                               canManage={() => canAdministerServer(workspace.state.host?.role)}
                               multiAccount={() => workspace.state.capabilities.includes(EMAIL_MULTI_ACCOUNT_CAPABILITY)}
-                              defaultMailbox={() =>
-                                workspace.state.capabilities.includes(EMAIL_DEFAULT_MAILBOX_CAPABILITY)
-                              }
                               canReorder={() => workspace.state.capabilities.includes(EMAIL_ORDER_CAPABILITY)}
                               features={() => ({
                                 suggest: workspace.state.capabilities.includes(EMAIL_SUGGEST_CAPABILITY),

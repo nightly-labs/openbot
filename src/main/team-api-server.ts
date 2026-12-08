@@ -479,6 +479,7 @@ import type {
   TeamApiOptions,
   TeamApiSidebarLayout,
 } from "./team-api/dependencies";
+import { seesEveryMailbox, singleMailboxSync } from "./team-api/email-single-mailbox";
 import { HttpError } from "./team-api/http-error";
 import {
   hiddenAgentView,
@@ -2649,6 +2650,8 @@ export class TeamApiServer {
   }
 
   #eventFor(connection: EventClientState, event: AgentEvent, access?: () => EventAccess): AgentEvent {
+    if (event.type === "email-sync-changed" && !seesEveryMailbox(connection.capabilities))
+      return { ...event, accounts: singleMailboxSync(event.accounts, this.#options.email?.defaultAccountId() ?? null) };
     if (event.type === "usage-changed" && event.usage.limits.some((limit) => limit.accountId !== undefined))
       return {
         ...event,

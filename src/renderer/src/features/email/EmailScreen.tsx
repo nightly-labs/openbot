@@ -13,7 +13,6 @@ export function EmailScreen(props: {
   host: EmailHost;
   canManage: () => boolean;
   multiAccount: () => boolean;
-  defaultMailbox: () => boolean;
   canReorder: () => boolean;
   features: () => EmailFeatures;
   drafts: () => boolean;
@@ -39,7 +38,6 @@ export function EmailScreen(props: {
         {
           canManage: props.canManage,
           multiAccount: props.multiAccount,
-          defaultMailbox: props.defaultMailbox,
           canReorder: props.canReorder,
           drafts: props.drafts,
           templates: props.templates,

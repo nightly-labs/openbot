@@ -379,7 +379,7 @@ export const messages = {
     "Toon de e-mailpagina aan alle leden en controleer de mailboxen op nieuwe mail. Als je het uitzet, blijven de accounts bewaard.",
   "server.settings.experimentalEmailDefault": "Standaardmailbox",
   "server.settings.experimentalEmailDefaultDescription":
-    "Agenten en kanalen gebruiken deze mailbox als ze geen andere kiezen.",
+    "Nieuwe e-mail in Alle accounts wordt vanuit deze mailbox verzonden. Apps van een eerdere release tonen alleen deze mailbox.",
   "server.settings.experimentalMailboxEmpty": "Verbind eerst een mailbox.",
   "server.settings.agentDefaultsTitle": "Standaarden voor agents",
   "server.settings.threadsCard": "Threads en tijdzone",

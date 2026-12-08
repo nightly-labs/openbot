@@ -399,7 +399,7 @@ export const messages = {
     "اعرض صفحة البريد لكل الأعضاء، وافحص صناديق البريد بحثًا عن رسائل جديدة. عند إيقافه تبقى الحسابات.",
   "server.settings.experimentalEmailDefault": "صندوق البريد الافتراضي",
   "server.settings.experimentalEmailDefaultDescription":
-    "يستخدم الوكلاء والقنوات صندوق البريد هذا عندما لا يختارون غيره.",
+    "تُرسل الرسائل الجديدة في كل الحسابات من صندوق البريد هذا. تعرض التطبيقات من إصدار سابق صندوق البريد هذا فقط.",
   "server.settings.experimentalMailboxEmpty": "اربط صندوق بريد أولاً.",
   "server.settings.agentDefaultsTitle": "الإعدادات الافتراضية للوكلاء",
   "server.settings.threadsCard": "السلاسل والمنطقة الزمنية",

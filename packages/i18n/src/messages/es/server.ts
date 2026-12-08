@@ -366,7 +366,8 @@ export const messages = {
   "server.settings.experimentalEmailDescription":
     "Muestra la página de Correo a todos los miembros y revisa los buzones en busca de correo nuevo. Al desactivarlo, las cuentas se conservan.",
   "server.settings.experimentalEmailDefault": "Buzón predeterminado",
-  "server.settings.experimentalEmailDefaultDescription": "Los agentes y canales usan este buzón cuando no eligen otro.",
+  "server.settings.experimentalEmailDefaultDescription":
+    "Los correos nuevos en Todas las cuentas se envían desde este buzón. Las apps de una versión anterior solo muestran este buzón.",
   "server.settings.experimentalMailboxEmpty": "Conecta primero un buzón.",
   "server.settings.agentDefaultsTitle": "Predeterminados de agentes",
   "server.settings.threadsCard": "Hilos y zona horaria",

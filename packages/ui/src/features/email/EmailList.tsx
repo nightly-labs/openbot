@@ -666,7 +666,7 @@ export function ScopeMenu(props: { view: EmailViewState }) {
                     <AtSign aria-hidden="true" />
                     {t("email.aliases.menu")}
                   </DropdownMenu.Item>
-                  <Show when={view.model.defaultMailbox}>
+                  <Show when={view.model.multiAccount}>
                     <DropdownMenu.Item
                       disabled={view.data.overview?.defaultAccountId === mailbox().id}
                       onSelect={() => void view.model.setDefaultAccount(mailbox().id)}

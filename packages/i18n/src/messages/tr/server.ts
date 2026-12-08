@@ -363,7 +363,7 @@ export const messages = {
     "E-posta sayfasını tüm üyelere gösterin ve posta kutularında yeni postaları denetleyin. Kapattığınızda hesaplar kalır.",
   "server.settings.experimentalEmailDefault": "Varsayılan posta kutusu",
   "server.settings.experimentalEmailDefaultDescription":
-    "Ajanlar ve kanallar başka bir tane seçmezse bu posta kutusunu kullanır.",
+    "Tüm hesaplarda yazılan yeni e-postalar bu posta kutusundan gönderilir. Önceki sürümün uygulamaları yalnızca bu posta kutusunu gösterir.",
   "server.settings.experimentalMailboxEmpty": "Önce bir posta kutusu bağla.",
   "server.settings.agentDefaultsTitle": "Ajan varsayılanları",
   "server.settings.threadsCard": "Mesaj dizileri ve saat dilimi",

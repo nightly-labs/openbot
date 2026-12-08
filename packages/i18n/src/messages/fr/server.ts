@@ -369,7 +369,7 @@ export const messages = {
     "Affiche la page E-mail à tous les membres et vérifie les nouveaux messages dans les boîtes. Si vous le désactivez, les comptes restent.",
   "server.settings.experimentalEmailDefault": "Boîte aux lettres par défaut",
   "server.settings.experimentalEmailDefaultDescription":
-    "Les agents et les canaux utilisent cette boîte lorsqu'ils n'en choisissent pas d'autre.",
+    "Les nouveaux e-mails dans Tous les comptes partent de cette boîte. Les apps d'une version antérieure n'affichent que cette boîte.",
   "server.settings.experimentalMailboxEmpty": "Connectez d'abord une boîte aux lettres.",
   "server.settings.agentDefaultsTitle": "Valeurs par défaut des agents",
   "server.settings.threadsCard": "Fils et fuseau horaire",

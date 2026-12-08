@@ -356,7 +356,8 @@ export const messages = {
   "server.settings.experimentalEmail": "邮件",
   "server.settings.experimentalEmailDescription": "向所有成员显示邮件页面，并检查邮箱中的新邮件。关闭后账户仍会保留。",
   "server.settings.experimentalEmailDefault": "默认邮箱",
-  "server.settings.experimentalEmailDefaultDescription": "代理和频道未选择其他邮箱时使用此邮箱。",
+  "server.settings.experimentalEmailDefaultDescription":
+    "在“所有账号”中写的新邮件从此邮箱发送。旧版本的应用只显示此邮箱。",
   "server.settings.experimentalMailboxEmpty": "请先连接邮箱。",
   "server.settings.agentDefaultsTitle": "助手默认值",
   "server.settings.threadsCard": "话题与时区",
