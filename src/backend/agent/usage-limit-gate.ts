@@ -16,6 +16,8 @@ const PROVIDER_FAILURE_HOLD_MS = 10 * 60_000;
 
 const REFUSED_CREDENTIAL_HOLD_MAX_MS = 60 * 60_000;
 
+const UNTIMED_USAGE_LIMIT_HOLD_MAX_MS = 4 * 60 * 60_000;
+
 const MAX_TIMER_MS = 2_147_483_647;
 
 const RETURN_READ_TIMEOUT_MS = 10_000;
@@ -62,6 +64,12 @@ interface Refusal {
   endsAt: number;
 }
 
+interface UntimedUsageLimit {
+  count: number;
+  failedAt: number;
+  endsAt: number;
+}
+
 interface UsageLimit extends UsageLimitKey {
   resetsAt: number | null;
   resetFromUsage: boolean;
@@ -84,6 +92,7 @@ export class UsageLimitGate {
   readonly #announced = new Set<AgentProvider>();
   readonly #failures = new Map<string, ProviderFailure>();
   readonly #refusals = new Map<string, Refusal>();
+  readonly #untimedUsageLimits = new Map<string, UntimedUsageLimit>();
   readonly #tries = new Map<string, string>();
   readonly #readReleased = new Map<string, number>();
   readonly #seen = new Set<string>();
@@ -223,7 +232,9 @@ export class UsageLimitGate {
     const hold = Math.max(
       refused
         ? this.#refusedHold(key, previous?.refused === true && previous.endsAt > Date.now())
-        : PROVIDER_FAILURE_HOLD_MS,
+        : usageLimit && resetDelayMs === null
+          ? this.#untimedUsageLimitHold(key, previous?.usageLimit === true && previous.endsAt > Date.now())
+          : PROVIDER_FAILURE_HOLD_MS,
       (resetDelayMs ?? 0) + RESET_GRACE_MS,
     );
     const endsAt =
@@ -255,6 +266,15 @@ export class UsageLimitGate {
     const count = !last || last.endsAt + REFUSED_CREDENTIAL_HOLD_MAX_MS < now ? 1 : held ? last.count : last.count + 1;
     const hold = Math.min(REFUSED_CREDENTIAL_HOLD_MAX_MS, PROVIDER_FAILURE_HOLD_MS * 2 ** (count - 1));
     this.#refusals.set(key, { count, endsAt: Math.max(last?.endsAt ?? 0, now + hold) });
+    return hold;
+  }
+
+  #untimedUsageLimitHold(key: string, held: boolean): number {
+    const now = Date.now();
+    const last = this.#untimedUsageLimits.get(key);
+    const count = !last || last.endsAt + UNTIMED_USAGE_LIMIT_HOLD_MAX_MS < now ? 1 : held ? last.count : last.count + 1;
+    const hold = Math.min(UNTIMED_USAGE_LIMIT_HOLD_MAX_MS, PROVIDER_FAILURE_HOLD_MS * 2 ** (count - 1));
+    this.#untimedUsageLimits.set(key, { count, failedAt: now, endsAt: Math.max(last?.endsAt ?? 0, now + hold) });
     return hold;
   }
 
@@ -360,17 +380,22 @@ export class UsageLimitGate {
     this: UsageLimitGate,
     agentId: string,
     model: string | null = null,
+    turnStartedAt: number | null = null,
   ) {
     const agent = this.#agent(agentId);
     if (!agent) return;
     const provider = providerForAgent(agent);
     const key = limitKey(provider, accountOf(agent), model ?? agent.model);
+    const untimedLimit = this.#untimedUsageLimits.get(key);
+    const startedBeforeLimit =
+      untimedLimit !== undefined && turnStartedAt !== null && turnStartedAt < untimedLimit.failedAt;
+    if (!startedBeforeLimit) this.#untimedUsageLimits.delete(key);
     this.#readReleased.delete(key);
     this.#refusals.delete(key);
     if (this.#forgetReturnHold(key))
       yield* this.#hooks.released({ provider, accountId: accountOf(agent), model: model ?? agent.model });
     if (this.#limits.has(key)) yield* this.#release(key);
-    if (this.#failures.has(key)) yield* this.#releaseFailure(key);
+    if (this.#failures.has(key) && !startedBeforeLimit) yield* this.#releaseFailure(key);
     if (this.#hooks.signInCoversAccount(provider)) {
       const account = limitKey(provider, accountOf(agent), "");
       for (const refusedKey of [...this.#refusals.keys()])
@@ -388,6 +413,8 @@ export class UsageLimitGate {
   ) {
     const account = limitKey(provider, accountId, "");
     for (const key of [...this.#readReleased.keys()]) if (key.startsWith(account)) this.#readReleased.delete(key);
+    for (const key of [...this.#untimedUsageLimits.keys()])
+      if (key.startsWith(account)) this.#untimedUsageLimits.delete(key);
     for (const key of [...this.#returnHolds.keys()])
       if (key.startsWith(account) && this.#forgetReturnHold(key))
         yield* this.#hooks.released({ provider, accountId, model: key.slice(account.length) });
@@ -402,6 +429,8 @@ export class UsageLimitGate {
   ) {
     const account = limitKey(provider, accountId, "");
     for (const key of [...this.#refusals.keys()]) if (key.startsWith(account)) this.#refusals.delete(key);
+    for (const key of [...this.#untimedUsageLimits.keys()])
+      if (key.startsWith(account)) this.#untimedUsageLimits.delete(key);
     for (const [key, failure] of [...this.#failures])
       if ((failure.refused || failure.notOffered || failure.unlicensed) && key.startsWith(account))
         yield* this.#releaseFailure(key);
@@ -413,6 +442,7 @@ export class UsageLimitGate {
     for (const failure of this.#failures.values()) clearTimeout(failure.timer);
     this.#failures.clear();
     this.#refusals.clear();
+    this.#untimedUsageLimits.clear();
     this.#tries.clear();
     this.#readReleased.clear();
     for (const hold of this.#returnHolds.values()) if (hold.timer) clearTimeout(hold.timer);
