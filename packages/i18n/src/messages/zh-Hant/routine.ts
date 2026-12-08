@@ -369,4 +369,12 @@ export const messages = {
   "routine.settings.discardDescription": "你對該自動化任務未儲存的更改將會丟失。",
   "routine.settings.discardConfirm": "放棄更改",
   "routine.settings.keepEditing": "繼續編輯",
+  "routine.webhook.domainUse": "使用自己的域名",
+  "routine.webhook.domainChange": "更改域名",
+  "routine.webhook.domainLabel": "Webhook 域名",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "此域名上的代理必須將每個請求原樣傳送到 hooks.openbot.run。此伺服器的所有 Webhook 端點都會使用它。留空則使用預設域名。",
+  "routine.webhook.domainChecking": "正在檢查域名…",
+  "routine.webhook.domainFailed": "無法儲存域名。",
 } as const satisfies PartialTranslation<typeof source>;
