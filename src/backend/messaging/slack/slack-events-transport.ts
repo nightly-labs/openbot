@@ -88,7 +88,12 @@ export class SlackEventsTransport implements MessagingTransport {
         if (isDynamicRecord(event.channel) && isString(event.channel.id)) sink.placeCreated?.(event.channel.id);
         return OK;
       }
-      const message = slackInboundMessage(body, this.#identity.workspaceId, this.#identity.botUserId);
+      const message = slackInboundMessage(
+        body,
+        this.#identity.workspaceId,
+        this.#identity.botUserId,
+        this.#identity.botId ?? "",
+      );
       if (message) sink.message(message);
       return OK;
     }),

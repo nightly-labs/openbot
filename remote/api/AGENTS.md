@@ -4,8 +4,9 @@ The Remote API is the Signal service. It verifies remote tickets, issues resume 
 credentials, and relays WebRTC signalling between peers. It does not carry team chats, files, or
 commands. The exceptions are Slack, Discord, Telegram and GitHub. `POST /v1/slack/events` checks the OpenBot Slack
 app's signature, reads only the app ID (`api_app_id`), the workspace ID (`team_id`), the
-`url_verification` challenge, and the event's `type`, `channel_type`, `thread_ts`, `bot_id` and
-`subtype` (to know whether it addresses OpenBot, never the text), and passes the body to the `ingress`
+`url_verification` challenge, the event's `type`, `channel_type`, `thread_ts`, `bot_id` and
+`subtype`, and the `user` elements of its rich text blocks that name an app by its bot ID (`B…`) (to
+know whether it addresses OpenBot, never the text), and passes the body to the `ingress`
 socket of the workspace's host in transit. For an `app_uninstalled` event it also reads `event_time`,
 to ask the account service to release the workspace only for links older than the removal. `POST /v1/telegram/updates/<bot ID>` checks the bot's secret header, reads only the chat ID,
 the callback query ID, a `/start <code>` link code, and the chat type, the entity types and whether the
