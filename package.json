@@ -853,7 +853,11 @@
     "app-builder-lib@26.18.0": "patches/app-builder-lib@26.18.0.patch",
     "lucide-solid@1.84.0": "patches/lucide-solid@1.84.0.patch",
     "lucide-react-native@1.84.0": "patches/lucide-react-native@1.84.0.patch",
-    "expo-camera@58.0.14": "patches/expo-camera@58.0.14.patch"
+    "expo-camera@58.0.14": "patches/expo-camera@58.0.14.patch",
+    "expo-background-task@58.0.13": "patches/expo-background-task@58.0.13.patch",
+    "react-native-gesture-handler@3.3.0": "patches/react-native-gesture-handler@3.3.0.patch",
+    "expo-image-loader@58.0.3": "patches/expo-image-loader@58.0.3.patch",
+    "expo-document-picker@58.0.5": "patches/expo-document-picker@58.0.5.patch"
   },
   "trustedDependencies": [
     "electron-winstaller",
