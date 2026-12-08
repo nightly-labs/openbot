@@ -34,6 +34,7 @@ export function createWebChannelsPort(
   webhookTestsEnabled: () => boolean,
   webhookSenderSecretEnabled: () => boolean,
   routinesOnceEnabled: () => boolean,
+  webhookDomainEnabled: () => boolean,
 ): ChannelsPort {
   const attachmentMedia = createWebAttachmentMedia(remote, hostId);
   onCleanup(() => attachmentMedia.dispose());
@@ -48,6 +49,9 @@ export function createWebChannelsPort(
         webhookSenderSecretEnabled,
         undefined,
         routinesOnceEnabled,
+        undefined,
+        undefined,
+        webhookDomainEnabled,
       )
     : undefined;
   async function importAttachments(chosen: File[]): Promise<AttachmentSummary[]> {

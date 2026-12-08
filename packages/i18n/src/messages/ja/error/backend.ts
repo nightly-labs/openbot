@@ -593,4 +593,9 @@ export const messages = {
   "error.backend.gmailSendFailed": "Gmail は下書きを送信しませんでした: {reason}",
   "error.backend.memorySourceSignedOut":
     "このエージェントは {name} にサインインしていません。あなたの設定でもう一度サインインするようユーザーに依頼してください。",
+  "error.backend.webhookDomainInvalid": "ドメイン名を入力してください。例: hooks.example.com。",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot は https://{domain} に接続できませんでした。DNS レコードと TLS 証明書を確認して、もう一度お試しください。",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} は Webhook リクエストを変更せずに hooks.openbot.run へ送っていません。プロキシを確認して、もう一度お試しください。",
 } as const satisfies PartialTranslation<typeof source>;

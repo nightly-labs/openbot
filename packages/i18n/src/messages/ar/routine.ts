@@ -452,4 +452,12 @@ export const messages = {
   "routine.settings.discardDescription": "ستفقد تغييراتك غير المحفوظة على هذه المهمة الدورية.",
   "routine.settings.discardConfirm": "تجاهل التغييرات",
   "routine.settings.keepEditing": "متابعة التعديل",
+  "routine.webhook.domainUse": "استخدام نطاقك الخاص",
+  "routine.webhook.domainChange": "تغيير النطاق",
+  "routine.webhook.domainLabel": "نطاق الويب هوك",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "يجب أن يرسل الوكيل على هذا النطاق كل طلب دون تغيير إلى hooks.openbot.run. تستخدمه جميع نقاط نهاية الويب هوك على هذا الخادم. اتركه فارغًا لاستخدام النطاق الافتراضي.",
+  "routine.webhook.domainChecking": "جارٍ التحقق من النطاق…",
+  "routine.webhook.domainFailed": "تعذّر حفظ النطاق.",
 } as const satisfies PartialTranslation<typeof source>;
