@@ -2,6 +2,8 @@ import { Schema } from "effect";
 
 export const THREAD_TITLE_DEADLINE = "45 seconds";
 
+export const THREAD_TITLE_MARKER = "OpenBot thread title";
+
 const REQUEST_CHARACTERS = 2_000;
 const TITLE_CHARACTERS = 60;
 
@@ -9,7 +11,7 @@ export const ThreadTitleResult = Schema.Struct({ title: Schema.String });
 
 export function threadTitlePrompt(request: string): string {
   return [
-    "OpenBot thread title. You write a short title for a new chat thread. You do not do the work, and you do not talk to the user. Answer with one JSON object only.",
+    `${THREAD_TITLE_MARKER}. You write a short title for a new chat thread. You do not do the work, and you do not talk to the user. Answer with one JSON object only.`,
     "",
     "The user's first message:",
     "<message>",
