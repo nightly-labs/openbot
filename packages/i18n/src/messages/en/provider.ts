@@ -133,7 +133,7 @@ export const messages = defineMessages("provider", {
   "provider.picker.endpointModelsInCustom": "{name} runs your custom endpoints. Their models are on the Custom tab.",
   "provider.picker.showCustomModels": "Show models",
   "provider.picker.museNoModels":
-    "Muse sent no models for this account. Muse may not be available in the country where this agent runs. Choose a model from another provider.",
+    "Muse Code sent no models for this account. Muse Code may not be available in the country where this agent runs. Choose a model from another provider.",
   "provider.picker.customEmpty":
     "Add an OpenAI-compatible endpoint — a model server on this computer, or any service with a base URL and a key.",
   "provider.picker.customPending":
@@ -175,8 +175,8 @@ export const messages = defineMessages("provider", {
   "provider.effort.max": "Max",
   "provider.effort.ultra": "Ultra",
 
-  "provider.museKey.title": "Meta API key for Muse",
-  "provider.museKey.description": "Save a Meta API key on the host, or use the Muse CLI to sign in.",
+  "provider.museKey.title": "Meta API key for Muse Code",
+  "provider.museKey.description": "Save a Meta API key on the host, or use the Muse Code CLI to sign in.",
   "provider.museKey.label": "Meta API key",
   "provider.geminiKey.title": "Gemini API key",
   "provider.geminiKey.description":
@@ -340,7 +340,7 @@ export const messages = defineMessages("provider", {
   "provider.settings.codexKeyInUse":
     "ChatGPT uses this key, not your ChatGPT plan. OpenAI bills each request to the key. The plan's usage is not shown.",
   "provider.settings.codexKeyAlternative": "Or log in with an OpenAI API key. OpenAI bills each request to the key.",
-  "provider.settings.museKeyInUse": "Muse uses this key, not your sign-in. To use your sign-in, remove the key.",
+  "provider.settings.museKeyInUse": "Muse Code uses this key, not your sign-in. To use your sign-in, remove the key.",
   "provider.settings.addKey": "Add key",
   "provider.settings.changeKey": "Change key",
   "provider.settings.runtime": "Runtime",

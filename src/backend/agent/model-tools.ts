@@ -148,7 +148,7 @@ const FIX_IN = "Server settings > Providers";
 
 function emptyCatalogMessage(provider: AgentProvider): string {
   if (provider === "muse")
-    return "Muse is signed in, but Muse sent no models for this account. Muse may not be available in the country where this agent runs, or this account may have no access to Muse models. The provider settings cannot fix this. Choose a model from another provider.";
+    return "Muse Code is signed in, but Muse Code sent no models for this account. Muse Code may not be available in the country where this agent runs, or this account may have no access to Muse Code models. The provider settings cannot fix this. Choose a model from another provider.";
   return `${providerLabel(provider)} is ready, but it lists no models now. Choose a model from another provider.`;
 }
 

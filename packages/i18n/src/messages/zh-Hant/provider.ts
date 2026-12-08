@@ -133,7 +133,7 @@ export const messages = {
   "provider.picker.endpointModelsInCustom": "{name} 執行你的自定義端點。它們的模型在「自定義」分頁中。",
   "provider.picker.showCustomModels": "檢視模型",
   "provider.picker.museNoModels":
-    "Muse 沒有為此帳號返回任何模型。Muse 可能在此智慧體執行的國家或地區不可用。請選擇其他供應商的模型。",
+    "Muse Code 沒有為此帳號返回任何模型。Muse Code 可能在此智慧體執行的國家或地區不可用。請選擇其他供應商的模型。",
   "provider.picker.customEmpty":
     "新增一個相容 OpenAI 的端點 —— 可以是這台電腦上的模型服務，也可以是任何提供 base URL 和金鑰的服務。",
   "provider.picker.customPending": "端點的模型尚未載入。目前任務結束後供應商會讀取這些模型。",
@@ -174,8 +174,8 @@ export const messages = {
   "provider.effort.max": "最高",
   "provider.effort.ultra": "超高",
 
-  "provider.museKey.title": "Muse 的 Meta API 金鑰",
-  "provider.museKey.description": "在主機上儲存 Meta API 金鑰，或使用 Muse CLI 登入。",
+  "provider.museKey.title": "Muse Code 的 Meta API 金鑰",
+  "provider.museKey.description": "在主機上儲存 Meta API 金鑰，或使用 Muse Code CLI 登入。",
   "provider.museKey.label": "Meta API 金鑰",
   "provider.geminiKey.title": "Gemini API 金鑰",
   "provider.geminiKey.description":
@@ -319,7 +319,7 @@ export const messages = {
   "provider.settings.geminiKeyInUse": "Gemini 使用該金鑰，而不是你的 Google AI 方案。不顯示該方案的用量。",
   "provider.settings.geminiKeyReplacesAccount":
     "已儲存的 Gemini API 金鑰代替 Google 登入使用。要使用 Google 方案及其模型，請刪除該金鑰。",
-  "provider.settings.museKeyInUse": "Muse 使用此金鑰，而不是你的登入。要使用你的登入，請移除該金鑰。",
+  "provider.settings.museKeyInUse": "Muse Code 使用此金鑰，而不是你的登入。要使用你的登入，請移除該金鑰。",
   "provider.settings.addKey": "新增金鑰",
   "provider.settings.changeKey": "更換金鑰",
   "provider.settings.runtime": "執行環境",
