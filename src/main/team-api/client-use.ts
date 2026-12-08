@@ -63,6 +63,7 @@ import { HOST_AGENT_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/host-a
 import { HOST_MEMBER_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host-member-update-v1";
 import { HOST_PERSONALITY_ROUTES } from "@openbot/contracts/team-protocol/host-personality-v1";
 import { HOST_RELEASE_ROUTES } from "@openbot/contracts/team-protocol/host-release-v1";
+import { HOST_SHARED_INSTRUCTIONS_ROUTES } from "@openbot/contracts/team-protocol/host-shared-instructions-v1";
 import { HOST_SIGNAL_HOME_ROUTES } from "@openbot/contracts/team-protocol/host-signal-home-v1";
 import { HOST_TIMEZONE_ROUTES } from "@openbot/contracts/team-protocol/host-timezone-v1";
 import { HOST_TURN_LIMITS_ROUTES } from "@openbot/contracts/team-protocol/host-turn-limits-v1";
@@ -169,6 +170,7 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   HOST_TURN_LIMITS_ROUTES.settings,
   HOST_AGENT_LIMIT_ROUTES.settings,
   HOST_PERSONALITY_ROUTES.settings,
+  HOST_SHARED_INSTRUCTIONS_ROUTES.settings,
   AGENT_MEMORY_LIMIT_ROUTES.settings,
   MEMORY_REVIEW_ROUTES.settings,
   SKILL_LEARNING_ROUTES.settings,

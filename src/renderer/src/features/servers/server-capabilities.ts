@@ -123,6 +123,7 @@ export function serverSupportsCapability(
       capability === "mistral-code-sign-in-v1" ||
       capability === "antigravity-code-sign-in-v1" ||
       capability === "host-personality-v1" ||
+      capability === "host-shared-instructions-v1" ||
       capability === "agent-access-v1" ||
       capability === "sidebar-folders-v1" ||
       capability === "library-folders-v1" ||

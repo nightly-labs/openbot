@@ -95,6 +95,7 @@ import type {
   HostReleaseStatus,
   HostRemoteChatContent,
   HostSetMessagingEnabledInput,
+  HostSharedInstructions,
   HostSignalHomeSettings,
   HostSkillLearning,
   HostTimezoneSettings,
@@ -520,6 +521,12 @@ export interface MobileWorkspaceContextValue {
   servesServerPersonality: (serverId: string) => boolean;
   loadServerPersonality: (serverId: string) => Promise<HostPersonality>;
   setServerPersonality: (personality: HostPersonality, serverId: string) => Promise<HostPersonality>;
+  canManageServerSharedInstructions: (serverId: string) => boolean;
+  loadServerSharedInstructions: (serverId: string) => Promise<HostSharedInstructions>;
+  setServerSharedInstructions: (
+    instructions: HostSharedInstructions,
+    serverId: string,
+  ) => Promise<HostSharedInstructions>;
   canManageServerRoles: (serverId: string) => boolean;
   hasAgentAccessLimits: (serverId: string) => boolean;
   loadServerRoles: (serverId: string) => Promise<AgentAccessSnapshot>;
@@ -1011,6 +1018,7 @@ type ServerCheckKey =
   | "predatesRemoteChatContent"
   | "canManageServerPersonality"
   | "servesServerPersonality"
+  | "canManageServerSharedInstructions"
   | "canManageServerRoles"
   | "canReadServerAudit"
   | "hasAgentAccessLimits"

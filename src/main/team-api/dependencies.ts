@@ -112,6 +112,7 @@ import type { RemoteWorkflowError } from "../remote-service-effects";
 import type { RequestedUpdate } from "../requested-update";
 import type { ServerAuditStore } from "../server-audit-store";
 import type { ServerPersonalityPreferenceStore } from "../server-personality-preference-store";
+import type { ServerSharedInstructionsPreferenceStore } from "../server-shared-instructions-preference-store";
 import type { ServerTimezonePreferenceStore } from "../server-timezone-preference-store";
 import type { SignInRelayHost } from "../sign-in-relay-host";
 import type { SkillLearningPreferenceStore } from "../skill-learning-preference-store";
@@ -547,6 +548,7 @@ export interface TeamApiAdmin {
   turnLimits?: Pick<HostTurnLimitsPreferenceStore, "get" | "set">;
   agentLimit?: Pick<HostAgentLimitSetting, "get" | "set">;
   personality?: Pick<ServerPersonalityPreferenceStore, "get" | "set">;
+  sharedInstructions?: Pick<ServerSharedInstructionsPreferenceStore, "get" | "set">;
   hostKey?: { rotate(): Effect.Effect<{ publicKey: string }, RemoteWorkflowError> };
   localServers?: {
     list(): Effect.Effect<TeamApiLocalServerList, RemoteWorkflowError>;

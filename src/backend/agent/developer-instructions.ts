@@ -20,6 +20,7 @@ import {
   COMPUTER_USE_MCP_SERVER_NAME,
   DEFAULT_AGENT_MEMORY_LIMIT,
   DEFAULT_RESPONSE_STYLE,
+  type HostSharedInstructions,
   OPENBOT_COMMIT_TRAILER,
   type ResponseStyle,
   workspaceAccessEnforced,
@@ -162,6 +163,7 @@ export interface DeveloperInstructionOptions {
   instructionsFileInTurns?: boolean;
   agentContextInTurns?: boolean;
   responseStyle?: ResponseStyle;
+  sharedInstructions?: HostSharedInstructions;
   memoryReview?: boolean;
   skillRevision?: boolean;
 }
@@ -184,6 +186,40 @@ export function instructionsFileSection(file: PromptInstructionsFile | null | un
 }
 
 const INSTRUCTIONS_FILE_BLOCK_START = "<openbot_agent_instructions>";
+
+function sharedInstructionText(text: string): string {
+  return redactPostText(text.trim()).replace(
+    /<(\/?(?:openbot_agent_context|agent_profile|(?:openbot_)?(?:agent_instructions|about_user|rules_for_every_agent)))/giu,
+    "&lt;$1",
+  );
+}
+
+export function sharedInstructionsSection(
+  shared: HostSharedInstructions | undefined,
+  instructionsFileName: AgentInstructionFileName,
+): string[] {
+  if (!shared?.enabled) return [];
+  const aboutUser = shared.aboutUser.trim() ? sharedInstructionText(shared.aboutUser) : "";
+  const rules = shared.rules.trim() ? sharedInstructionText(shared.rules) : "";
+  return [
+    ...(aboutUser
+      ? [
+          "What the owner or an admin of this OpenBot server wrote about themselves. It is about that person: other members of the server can also write to you, so do not take each person who writes to you for that person. Use it when it helps; do not repeat it back:",
+          "<about_user>",
+          aboutUser,
+          "</about_user>",
+        ]
+      : []),
+    ...(rules
+      ? [
+          `The rules for every agent on this OpenBot server. Follow them; where your profile or ${instructionsFileName} differs, your profile and ${instructionsFileName} win:`,
+          "<rules_for_every_agent>",
+          rules,
+          "</rules_for_every_agent>",
+        ]
+      : []),
+  ];
+}
 
 function sameInstructionsFile(a: InstructionsFileText | null, b: InstructionsFileText | null): boolean {
   if (!a || !b) return a === b;
@@ -581,6 +617,7 @@ export function developerInstructionParts(
       "<agent_profile>",
       profile,
       "</agent_profile>",
+      ...sharedInstructionsSection(options.sharedInstructions, instructionsFileName),
     ]),
     ...(options.instructionsFileInTurns ? [] : instructionsFileSection(options.instructionsFile)),
     ...(options.teammatesInTurns
