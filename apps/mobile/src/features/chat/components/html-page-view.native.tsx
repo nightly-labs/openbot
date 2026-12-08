@@ -1,11 +1,12 @@
 import {
+  CHAT_VISUAL_STORAGE_STAND_IN,
   type ChatVisualDocumentOptions,
   chatVisualAppTheme,
   chatVisualDocument,
   chatVisualStaticDocument,
 } from "@openbot/contracts/chat-visual";
 import * as Linking from "expo-linking";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import { WebView } from "react-native-webview";
 import { useUniwind } from "uniwind";
@@ -31,18 +32,24 @@ export function HtmlPageView({
   scripts = false,
   insets = { top: 0, bottom: 0 },
   onHeight,
+  onFailed,
 }: HtmlPageProps) {
   const { theme } = useUniwind();
   const appearance = theme === "dark" ? "dark" : "light";
   const screen = mode === "screen";
   const lastTouch = useRef(0);
+  const [restarted, setRestarted] = useState(false);
+  const processGone = () => {
+    if (restarted) onFailed?.();
+    else setRestarted(true);
+  };
   const html = useMemo(() => {
     const padding = `${insets.top + PAGE_MARGIN_Y}px ${PAGE_MARGIN_X}px ${insets.bottom + PAGE_MARGIN_Y}px`;
     const options: ChatVisualDocumentOptions = {
       theme: { ...chatVisualAppTheme(appearance), "--background": "transparent" },
       appearance,
       bootstrap: false,
-      head: `${FORM_POLICY}${screen ? `<style>:root{padding:${padding}}</style>` : ""}`,
+      head: `${FORM_POLICY}${scripts ? `<script>${CHAT_VISUAL_STORAGE_STAND_IN}</script>` : ""}${screen ? `<style>:root{padding:${padding}}</style>` : ""}`,
     };
     return scripts ? chatVisualDocument(source, options) : chatVisualStaticDocument(source, options);
   }, [source, appearance, screen, scripts, insets.top, insets.bottom]);
@@ -56,7 +63,7 @@ export function HtmlPageView({
       }}
     >
       <WebView
-        key={`${scripts ? "scripts" : "static"}-${measured ? "measured" : "fixed"}`}
+        key={`${scripts ? "scripts" : "static"}-${measured ? "measured" : "fixed"}-${restarted ? "restarted" : "first"}`}
         source={{ html, baseUrl: PAGE_ADDRESS }}
         originWhitelist={["*"]}
         incognito={!ANDROID}
@@ -88,6 +95,8 @@ export function HtmlPageView({
         onOpenWindow={(event) => {
           if (tapped()) openWebLink(event.nativeEvent.targetUrl);
         }}
+        onRenderProcessGone={processGone}
+        onContentProcessDidTerminate={processGone}
         accessibilityLabel={title}
         style={{ flex: 1, backgroundColor: "transparent" }}
       />

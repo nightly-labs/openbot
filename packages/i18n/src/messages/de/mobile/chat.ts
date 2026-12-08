@@ -125,6 +125,8 @@ export const messages = {
   "mobile.chat.preview.previousPart": "Vorheriger Teil",
   "mobile.chat.preview.nextPart": "Nächster Teil",
   "mobile.chat.preview.pdfFailed": "Dieses PDF konnte nicht angezeigt werden.",
+  "mobile.chat.preview.pageFailed":
+    "Diese Seite konnte nicht angezeigt werden. Teile sie, um sie in einer anderen App zu öffnen.",
   "mobile.chat.preview.spreadsheetFailed": "Diese Tabelle konnte nicht gelesen werden.",
   "mobile.chat.preview.spreadsheetTooLarge":
     "Diese Tabelle ist zu groß für die Vorschau. Teile sie, um sie in einer anderen App zu öffnen.",
