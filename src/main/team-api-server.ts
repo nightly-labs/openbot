@@ -143,6 +143,7 @@ import {
   CHANNEL_TASK_WAITS_V2_CAPABILITY,
   COMPUTER_ACTIVITY_CAPABILITY,
   CONNECTORS_CAPABILITY,
+  CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY,
   DISCORD_ACCESS_CAPABILITY,
   EVENTS_CAPABILITY,
   encodeTeamCapabilitiesV10,
@@ -2084,6 +2085,7 @@ export class TeamApiServer {
         queueWelcome: capabilities.has(QUEUE_WELCOME_CAPABILITY),
         errorLink: capabilities.has(AGENT_ERROR_LINK_CAPABILITY),
         turnRetry: capabilities.has(AGENT_TURN_RETRY_CAPABILITY),
+        deltaItemType: capabilities.has(CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY),
         uiBlocks: capabilities.has(TEAM_UI_BLOCKS_CAPABILITY),
         subagents: capabilities.has(TEAM_SUBAGENTS_CAPABILITY),
         promptMultiSelect: capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
@@ -2350,6 +2352,7 @@ export class TeamApiServer {
                   {
                     agentTaskUiBlocks: connection.capabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
                     promptMultiSelect: connection.capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
+                    deltaItemType: connection.capabilities.has(CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY),
                   },
                 );
       } catch (error) {
@@ -4129,6 +4132,7 @@ const EVENT_ENCODING_CAPABILITIES = [
   TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY,
   ATTACHMENT_THUMBHASH_CAPABILITY,
   AGENT_TURN_RETRY_CAPABILITY,
+  CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY,
 ];
 
 function eventEncodingKey(capabilities: ReadonlySet<string>, options: { preserveSemanticTags?: boolean }): string {

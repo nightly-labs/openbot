@@ -699,7 +699,12 @@ const Conversation = createSimpleContext({
           joined.messageId === event.messageId &&
           event.revision > joined.revision
         ) {
-          joined = { ...joined, revision: event.revision, delta: joined.delta + event.delta };
+          joined = {
+            ...joined,
+            revision: event.revision,
+            delta: joined.delta + event.delta,
+            ...(event.itemType === undefined ? {} : { itemType: event.itemType }),
+          };
           continue;
         }
         if (joined) applyDeltaNow(joined);
@@ -751,6 +756,41 @@ const Conversation = createSimpleContext({
           updateStored(thinking, { ...thinking, items, streaming: true });
           return;
         }
+        if (event.itemType === "commentary") {
+          const turnThinking = messages.findLast(
+            (candidate) => candidate.kind === "thinking" && candidate.turnId === event.turnId,
+          );
+          if (turnThinking) {
+            updateStored(turnThinking, {
+              ...turnThinking,
+              streaming: true,
+              items: [...(turnThinking.items ?? []), cleanedBody],
+              itemIds: [...(turnThinking.itemIds ?? []), event.messageId],
+              itemCreatedAt: [...(turnThinking.itemCreatedAt ?? []), event.createdAt],
+              itemStreaming: [...(turnThinking.itemStreaming ?? []), true],
+            });
+            return;
+          }
+          const thinkingMessage = createStoredMessage({
+            id: `thinking:${event.turnId}`,
+            turnId: event.turnId,
+            author: "agent",
+            body: "",
+            time: formatMessageTime(event.createdAt),
+            createdAt: event.createdAt,
+            streaming: true,
+            itemType: "commentary",
+            kind: "thinking",
+            items: [cleanedBody],
+            itemIds: [event.messageId],
+            itemCreatedAt: [event.createdAt],
+            itemStreaming: [true],
+            animate,
+          });
+          conversation.messages = [...messages, thinkingMessage];
+          if (event.agentId !== activeAgentId()) trimToLatestPage(conversation);
+          return;
+        }
         const message = createStoredMessage({
           id: event.messageId,
           turnId: event.turnId,
@@ -759,6 +799,7 @@ const Conversation = createSimpleContext({
           time: formatMessageTime(event.createdAt),
           createdAt: event.createdAt,
           streaming: true,
+          ...(event.itemType === undefined ? {} : { itemType: event.itemType }),
           animate,
           kind: "text",
         });
