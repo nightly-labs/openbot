@@ -1,7 +1,7 @@
 import type { HealthType, HealthWorkoutActivity } from "@openbot/contracts/health";
 import { type NativeModule, requireOptionalNativeModule } from "expo";
 
-export interface NativeHealthReadOptions {
+interface NativeHealthReadOptions {
   types: HealthType[];
   start: number;
   end: number;

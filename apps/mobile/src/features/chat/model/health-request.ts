@@ -115,7 +115,7 @@ async function writeHealth(request: HealthWriteRequest): Promise<HealthOutcome> 
   };
 }
 
-export async function runHealthRequest(request: UiBlockHealthRequest, mayAsk: boolean): Promise<HealthOutcome> {
+async function runHealthRequest(request: UiBlockHealthRequest, mayAsk: boolean): Promise<HealthOutcome> {
   if (!nativeHealth || !healthAvailable()) return { status: "unavailable" };
   const types = healthTypesOf(request);
   const read = request.action === "read" ? types : [];
