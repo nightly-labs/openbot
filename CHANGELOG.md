@@ -300,6 +300,11 @@ All notable changes to OpenBot will be documented here. The project follows
 - Show the activity of the server that you have open in Settings > Profile, on the desktop app and
   in the web app. Before, the desktop app showed only the activity of your computer, so it showed 0
   tokens when your agents run on a server, and the web app showed no activity.
+- When Google must verify your account before Gemini can answer, the error now always shows the
+  **Verify account** button. Before, the button showed only when OpenBot found Google's own link in
+  the answer or in the Antigravity log, and the error often showed only text. Now, when there is no
+  such link, the button opens Google's verification page. For an agent on a joined server, the
+  server must also be on this version.
 
 ## [0.86.1] - 2026-12-08
 
