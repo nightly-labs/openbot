@@ -46,6 +46,8 @@ export const messages = {
     "Live-Sprache hat die Verbindung verloren. Hebe die Stummschaltung des Mikrofons auf, um sie neu zu starten.",
   "error.voice.live.startFailed":
     "Live-Sprache konnte nicht starten. Versuche es später erneut, oder schalte die Live-Sprache in den Einstellungen aus, um per Sprache zu sprechen. Grund: {reason}",
+  "error.voice.live.startFailedNoReason":
+    "Live-Sprache konnte nicht starten. Versuche es später erneut, oder schalte die Live-Sprache in den Einstellungen aus, um per Sprache zu sprechen.",
   "error.voice.live.hostFailed":
     "Der Server konnte Live-Sprache nicht starten. Wenn er eine ältere OpenBot-Version nutzt, bitte den Eigentümer, OpenBot auf diesem Computer zu aktualisieren, und versuche es dann noch einmal. Oder schalte die Live-Sprache in den Einstellungen aus, um per Sprache zu sprechen.",
   "error.voice.live.signIn": "Melde dich mit deinem ChatGPT-Konto bei Codex an, um Live-Sprache zu nutzen.",

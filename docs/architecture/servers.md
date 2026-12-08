@@ -288,7 +288,9 @@ the agent, because each spoken request goes to the agent as the member's message
 open event connection of the same logical session, or it answers 409. A missing Codex sign-in, a
 timeout or a refused call also answers 409 with a sentence for the member. Any other Codex failure
 answers 409 with `error.voice.live.startFailed`: the next step and at most 160 characters of the
-redacted reason. The host log keeps the longer redacted reason. A phone that gets 500 from an older
+redacted reason. When redaction leaves only `[redacted-unscanned]`, it answers
+`error.voice.live.startFailedNoReason`, the next step with no reason. The host log keeps the longer
+redacted reason. A phone that gets 500 from an older
 host shows `error.voice.live.hostFailed`.
 
 Each member has at most one session; a new start ends the earlier one of that member, and the local

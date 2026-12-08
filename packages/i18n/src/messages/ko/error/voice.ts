@@ -40,6 +40,8 @@ export const messages = {
   "error.voice.live.connectionLost": "라이브 음성 연결이 끊어졌어요. 마이크 음소거를 해제하면 다시 시작해요.",
   "error.voice.live.startFailed":
     "라이브 음성을 시작하지 못했어요. 나중에 다시 시도하거나, 음성으로 대화하려면 설정에서 라이브 음성을 끄세요. 이유: {reason}",
+  "error.voice.live.startFailedNoReason":
+    "라이브 음성을 시작하지 못했어요. 나중에 다시 시도하거나, 음성으로 대화하려면 설정에서 라이브 음성을 끄세요.",
   "error.voice.live.hostFailed":
     "서버가 라이브 음성을 시작하지 못했어요. 서버의 OpenBot이 이전 버전이면 소유자에게 그 컴퓨터의 OpenBot을 업데이트해 달라고 요청한 다음 다시 시도하세요. 또는 음성으로 대화하려면 설정에서 라이브 음성을 끄세요.",
   "error.voice.live.signIn": "라이브 음성을 사용하려면 ChatGPT 계정으로 Codex에 로그인하세요.",

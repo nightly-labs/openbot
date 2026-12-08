@@ -44,6 +44,8 @@ export const messages = {
   "error.voice.live.connectionLost": "La voix en direct a perdu la connexion. Réactivez le micro pour la relancer.",
   "error.voice.live.startFailed":
     "La voix en direct n’a pas pu démarrer. Réessayez plus tard, ou désactivez la voix en direct dans Réglages pour parler à la voix. Raison : {reason}",
+  "error.voice.live.startFailedNoReason":
+    "La voix en direct n’a pas pu démarrer. Réessayez plus tard, ou désactivez la voix en direct dans Réglages pour parler à la voix.",
   "error.voice.live.hostFailed":
     "Le serveur n’a pas pu démarrer la voix en direct. S’il utilise une ancienne version d’OpenBot, demandez à son propriétaire de mettre à jour OpenBot sur cet ordinateur, puis réessayez. Ou désactivez la voix en direct dans Réglages pour parler à la voix.",
   "error.voice.live.signIn": "Connectez-vous à Codex avec votre compte ChatGPT pour utiliser la voix en direct.",

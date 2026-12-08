@@ -43,6 +43,8 @@ export const messages = {
   "error.voice.live.connectionLost": "A voz ao vivo perdeu a conexão. Ative o microfone para iniciá-la de novo.",
   "error.voice.live.startFailed":
     "Não foi possível iniciar a voz ao vivo. Tente novamente mais tarde ou desative a voz ao vivo em Definições para falar por voz. Motivo: {reason}",
+  "error.voice.live.startFailedNoReason":
+    "Não foi possível iniciar a voz ao vivo. Tente novamente mais tarde ou desative a voz ao vivo em Definições para falar por voz.",
   "error.voice.live.hostFailed":
     "O servidor não conseguiu iniciar a voz ao vivo. Se ele usar uma versão antiga do OpenBot, peça ao proprietário para atualizar o OpenBot nesse computador e tente novamente. Ou desative a voz ao vivo em Definições para falar por voz.",
   "error.voice.live.signIn": "Inicie sessão no Codex com a sua conta ChatGPT para usar a voz ao vivo.",

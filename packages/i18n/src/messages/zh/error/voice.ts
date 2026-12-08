@@ -38,6 +38,7 @@ export const messages = {
   "error.voice.live.disconnected": "实时语音已断开。",
   "error.voice.live.connectionLost": "实时语音连接已中断。取消麦克风静音以重新开始。",
   "error.voice.live.startFailed": "无法启动实时语音。请稍后重试，或在 设置 中关闭实时语音以用语音对话。原因：{reason}",
+  "error.voice.live.startFailedNoReason": "无法启动实时语音。请稍后重试，或在 设置 中关闭实时语音以用语音对话。",
   "error.voice.live.hostFailed":
     "服务器无法启动实时语音。如果服务器使用的是旧版 OpenBot，请让所有者更新那台电脑上的 OpenBot，然后重试。或者在 设置 中关闭实时语音以用语音对话。",
   "error.voice.live.signIn": "请用 ChatGPT 账号登录 Codex 以使用实时语音。",
