@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "43550111678739bc223afea6fbab19694a2709fb87286cb026240e85d68693cd",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -115,6 +115,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "d527206a8519ea548c3438fa2ee3c4c158a33c85557a650fc62686b257236271",
+    },
+    {
+      slug: "kolbo",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "7fa46dc612afc3aea86f78d9ee3297129684645dabd9b4bd00e5ab6c575b883a",
     },
     {
       slug: "sunra",
@@ -2242,6 +2248,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://higgsfield.ai",
     privacyPolicyUrl: "https://higgsfield.ai/privacy-policy",
     termsUrl: "https://higgsfield.ai/terms-of-use-agreement",
+    skills: [],
+  },
+  kolbo: {
+    slug: "kolbo",
+    name: "Kolbo.AI",
+    tagline: "AI images, video, music and voice",
+    description:
+      "Kolbo.AI lets agents generate and edit images, video, music, speech, sound effects and 3D models with more than 100 models, such as Seedance, Kling, Veo, GPT Image, Suno and ElevenLabs. Agents can keep a character or product consistent with Visual DNA, transcribe audio, check the credit balance, and organize results in the user's Kolbo projects and media library. Sign in to your Kolbo account through the browser. The connection needs an account with a paid plan or purchased credits, and every generation uses credits of that account.",
+    category: "design",
+    creatorName: "Kolbo.AI",
+    iconUrl: "https://kolbo.ai/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-credits", text: "How many Kolbo credits do I have?" },
+      { id: "prompt-product-shot", text: "Make a Kolbo product photo of a ceramic mug on a wooden table." },
+      { id: "prompt-clip", text: "Turn my latest Kolbo image into a 5-second video." },
+    ],
+    apps: [
+      {
+        id: "app-kolbo-mcp",
+        name: "Kolbo.AI",
+        description:
+          "Image, video, music, speech and 3D generation, Visual DNA, projects and media, over Kolbo's MCP server with browser sign-in.",
+        iconUrl: "https://kolbo.ai/apple-touch-icon.png",
+        server: {
+          name: "kolbo",
+          transport: "http",
+          url: "https://api.kolbo.ai/mcp",
+          auth: [{ id: "kolbo-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://kolbo.ai",
+    privacyPolicyUrl: "https://kolbo.ai/privacy-policy",
+    termsUrl: "https://kolbo.ai/terms-of-service",
     skills: [],
   },
   sunra: {
