@@ -209,6 +209,7 @@ export class ChannelService {
   readonly #heldBehind = new Map<string, Set<string>>();
   readonly #waitingForAgents = new Set<string>();
   readonly #providerTurns = new Set<string>();
+  readonly #steeringAssignments = new Set<string>();
   readonly #lateTurns = new Map<string, string>();
   readonly #deletedChannels = new Set<string>();
   readonly #tryTasks = new Set<string>();
@@ -2903,7 +2904,7 @@ export class ChannelService {
         (item) => item.turnId === turnId,
       );
       if (!assignment || !activeAssignment(assignment)) return yield* this.wake();
-      if (assignment.pendingRevision !== null) {
+      if (assignment.pendingRevision !== null && this.#steeringAssignments.has(assignment.id)) {
         yield* channelSync(() =>
           this.store.update(this.store.get(channelId), { assignments: [{ ...assignment, pendingOutcome: status }] }),
         );
@@ -2959,9 +2960,12 @@ export class ChannelService {
               .map((item): ChannelTask => ({ ...item, state: "cancelled", error: null, revision: item.revision + 1 })),
           );
       }
-      updated.push(...releasedParent(tasks, task, state));
+      if (task.revision === assignment.taskRevision) updated.push(...releasedParent(tasks, task, state));
       yield* channelSync(() =>
-        this.store.update(this.store.get(channelId), { assignments: [{ ...assignment, state }], tasks: updated }),
+        this.store.update(this.store.get(channelId), {
+          assignments: [{ ...assignment, state, pendingRevision: null, pendingOutcome: null }],
+          tasks: updated,
+        }),
       );
       this.resolveAssignmentTerminal(assignment.id);
       this.publish(channelId);
@@ -3754,13 +3758,17 @@ export class ChannelService {
     yield* channelSync(() =>
       this.store.update(this.store.get(channelId), { assignments: [{ ...current, pendingRevision: task.revision }] }),
     );
+    this.#steeringAssignments.add(current.id);
     const outcome = yield* steer(
       agent.id,
       threadId,
       turnId,
       task.requestMessageId,
       `The user corrected this task. Apply this current request and do not present earlier work as its completion.\n\n${history.delta ?? history.text}`,
-    ).pipe(Effect.mapError(channelFailure));
+    ).pipe(
+      Effect.mapError(channelFailure),
+      Effect.onError(() => Effect.sync(() => this.#steeringAssignments.delete(current.id))),
+    );
     if (
       (yield* channelSync(() => this.store.tasks(channelId))).find((item) => item.id === task.id)?.revision !==
       task.revision
@@ -3769,19 +3777,22 @@ export class ChannelService {
     const latest = (yield* channelSync(() => this.store.assignments(channelId))).find(
       (item) => item.id === assignment.id,
     );
-    if (!latest) return false;
+    if (!latest) {
+      this.#steeringAssignments.delete(current.id);
+      return false;
+    }
     if (outcome === "uncertain") {
+      this.#steeringAssignments.delete(current.id);
       yield* channelSync(() =>
         this.store.update(this.store.get(channelId), {
-          tasks: [
-            {
-              ...task,
-              state: "paused",
-              error: "The provider has not confirmed the correction. Check its outcome before resuming.",
-            },
-          ],
+          tasks: [{ ...task, state: "paused", error: sourceText("error.backend.channelSteerUnconfirmed") }],
         }),
       );
+      const ended = (yield* channelSync(() => this.store.assignments(channelId))).find(
+        (item) => item.id === assignment.id,
+      );
+      if (ended && activeAssignment(ended) && ended.pendingOutcome)
+        yield* this.complete(channelId, turnId, ended.pendingOutcome);
       this.publish(channelId);
       return true;
     }
@@ -3806,6 +3817,7 @@ export class ChannelService {
         tasks: accepted ? [{ ...task, state: "running" }] : [],
       }),
     );
+    this.#steeringAssignments.delete(current.id);
     if (accepted) {
       const session = yield* channelSync(() => this.store.database.activeProviderSession(threadId, agent.provider));
       if (session)
@@ -3838,6 +3850,7 @@ export class ChannelService {
       if (assignment.pendingRevision !== null) {
         const pendingOutcome = assignment.pendingOutcome;
         assignment = { ...assignment, pendingRevision: null, pendingOutcome: null };
+        this.#steeringAssignments.delete(assignment.id);
         yield* channelSync(() => this.store.update(this.store.get(channelId), { assignments: [assignment] }));
         if (pendingOutcome && assignment.turnId) {
           yield* this.complete(channelId, assignment.turnId, pendingOutcome);
