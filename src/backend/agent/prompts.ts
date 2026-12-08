@@ -189,7 +189,7 @@ function elicitationConsentQuestion(params: unknown, serverName: string | null):
   };
 }
 
-export function elicitationFieldQuestions(params: unknown, subject: string): AgentPromptQuestion[] {
+function elicitationFieldQuestions(params: unknown, subject: string): AgentPromptQuestion[] {
   const properties = getRecord(getRecord(params, "requestedSchema"), "properties") ?? {};
   const message = getString(params, "message")?.trim() || undefined;
   return Object.entries(properties).flatMap(([id, property], index) => {
