@@ -110,6 +110,7 @@ export const messages = {
   "error.backend.channelRoutingTooLong": "該請求超出路由上下文限制。請選擇成員，或傳送更短的請求。",
   "error.backend.channelTaskMemberRequired": "請為該任務選擇一位成員。",
   "error.backend.channelTaskStopped": "已停止。請繼續或重新分派該任務。",
+  "error.backend.channelTaskUnconfirmed": "上一次執行沒有確認的結果。繼續之前，請檢查它完成的工作。",
   "error.backend.channelRoutingUnreadable": "負責人無法分派這條訊息。請將其分派給一位成員。",
   "error.backend.channelRoutingFailed": "分派失敗。請選擇一位成員，或重試。",
   "error.backend.channelLeadTimedOut": "頻道主責沒有及時回答。請選擇一位成員，或重試。",
