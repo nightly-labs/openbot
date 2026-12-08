@@ -183,6 +183,7 @@ import {
 } from "./agent-dock-decoding";
 import { decodeAgentSyncChangedEvent, decodeScopedAgentEvent } from "./agent-event-decoding";
 import {
+  decodeAccountDeletionStatus,
   decodeAccountSessions,
   decodeAgentDefaults,
   decodeAgentImportSkill,
@@ -1125,6 +1126,9 @@ const openbotApi: OpenBotDesktopApi = {
     listMobileConnectedDevices: decodeMobileConnectedDevices,
     listAccountSessions: decodeAccountSessions,
     revokeAccountSession: decodeVoid,
+    getAccountDeletion: decodeAccountDeletionStatus,
+    scheduleAccountDeletion: decodeAccountDeletionStatus,
+    cancelAccountDeletion: decodeAccountDeletionStatus,
     revokeMobileConnectedDevice: decodeVoid,
     logout: decodeCentralAuthState,
     openCompanySignIn: decodeCentralAuthState,

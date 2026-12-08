@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { type AccountDeletionStatus, parseAccountDeletionStatus } from "@openbot/contracts/account-deletion";
 import { ACCOUNT_LIVE_PATH } from "@openbot/contracts/account-live";
 import { companySignInErrorKey } from "@openbot/contracts/company-sign-in";
 import { CREDIT_MEDIA_HOST_HEADER, CREDIT_MEDIA_HOST_TOKEN_HEADER } from "@openbot/contracts/credit-media";
@@ -213,6 +214,12 @@ export interface RemoteHostTicketHome {
 export interface RemoteSignalHomeEntry {
   readonly id: string;
   readonly url: string;
+}
+
+function decodeAccountDeletionStatus(value: unknown): AccountDeletionStatus {
+  const status = parseAccountDeletionStatus(value);
+  if (!status) throw new Error(sourceText("error.auth.invalidAccountDeletion"));
+  return status;
 }
 
 function decodeRemoteSignalHomes(value: unknown): RemoteSignalHomeEntry[] {
@@ -637,6 +644,16 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         { method: "DELETE" },
         () => undefined,
       );
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly accountDeletion = Effect.fn("CentralAuth.accountDeletion")(
+    function* (
+      this: CentralAuthManager,
+      method: "GET" | "POST" | "DELETE",
+    ): Effect.fn.Return<AccountDeletionStatus, CentralAuthOperationError, CentralAuthTransport> {
+      return yield* this.#authorizedRequestEffect("/v1/me/deletion", { method }, decodeAccountDeletionStatus);
     },
     (operation) => this.#owned(operation),
   ).bind(this);

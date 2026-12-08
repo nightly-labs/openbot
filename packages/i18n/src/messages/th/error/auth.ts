@@ -18,6 +18,7 @@ export const messages = {
   "error.auth.serviceStatus": "บริการบัญชีส่งข้อผิดพลาดกลับมา ({status}) ลองอีกครั้งภายหลัง",
   "error.auth.invalidHostedServer": "บริการบัญชีส่งข้อมูลเซิร์ฟเวอร์โฮสต์ที่ไม่ถูกต้องกลับมา",
   "error.auth.invalidServerClaim": "บริการบัญชีส่งการอ้างสิทธิ์เซิร์ฟเวอร์ที่ไม่ถูกต้องกลับมา",
+  "error.auth.invalidAccountDeletion": "บริการบัญชีส่งสถานะการลบบัญชีที่ไม่ถูกต้องกลับมา",
   "error.auth.codeNotSent": "OpenBot ไม่สามารถส่งรหัสลงชื่อเข้าใช้ได้",
   "error.auth.deliveryTimeout": "OpenBot ไม่สามารถยืนยันการส่งได้ทันเวลา รหัสอาจยังมาถึง ตรวจสอบการส่งก่อนส่งอีกครั้ง",
   "error.auth.deliveryInterrupted": "การเชื่อมต่อสิ้นสุดก่อนที่ OpenBot จะยืนยันการส่ง ตรวจสอบการส่งเพื่อไม่ให้ส่งรหัสซ้ำ",
