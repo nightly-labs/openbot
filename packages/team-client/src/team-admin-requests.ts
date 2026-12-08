@@ -319,6 +319,7 @@ import {
   decodeEventRoutines,
   decodeEventStatus,
   decodeSaveEventRoutineResult,
+  decodeWebhookDomainSettings,
   decodeWebhookSecret,
   decodeWebhookTestResult,
   type EventActivity,
@@ -332,6 +333,7 @@ import {
   type SaveEventRoutineInput,
   type SaveEventRoutineResult,
   type SetWebhookSecretInput,
+  type WebhookDomainSettings,
   type WebhookSecret,
   type WebhookTestResult,
 } from "@openbot/contracts/ipc-events";
@@ -472,6 +474,7 @@ import { VAULT_V2_ROUTES } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_ROUTES } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
 import { WEBHOOK_AGENT_SECRET_ROUTES } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
+import { WEBHOOK_DOMAIN_ROUTES } from "@openbot/contracts/team-protocol/webhook-domain-v1";
 import { WEBHOOK_SENDER_SECRET_ROUTES } from "@openbot/contracts/team-protocol/webhook-sender-secret-v1";
 import { WEBHOOK_TESTS_ROUTES } from "@openbot/contracts/team-protocol/webhook-tests-v1";
 import { WHATSAPP_AGENT_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-agent-connector-v1";
@@ -796,6 +799,19 @@ export function giveEventRoutineSecretToAgent(
   input: EventRoutineRef,
 ): Effect.Effect<AgentWebhookSecret, TeamAdminRequestError> {
   return adminCall(() => request("POST", WEBHOOK_AGENT_SECRET_ROUTES.give, decodeAgentWebhookSecret, eventBody(input)));
+}
+
+export function getWebhookDomain(request: TeamApiRequest): Effect.Effect<WebhookDomainSettings, TeamAdminRequestError> {
+  return adminCall(() => request("POST", WEBHOOK_DOMAIN_ROUTES.settings, decodeWebhookDomainSettings, {}));
+}
+
+export function setWebhookDomain(
+  request: TeamApiRequest,
+  input: WebhookDomainSettings,
+): Effect.Effect<WebhookDomainSettings, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", WEBHOOK_DOMAIN_ROUTES.update, decodeWebhookDomainSettings, { domain: input.domain }),
+  );
 }
 
 export function sendEventRoutineTestEvent(

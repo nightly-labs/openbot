@@ -857,6 +857,32 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
     };
   }
 
+  const [domainValue, setDomainValue] = createSignal<string | null | undefined>(undefined);
+  createEffect(
+    () => (draft()?.triggerKind === "webhook" ? props.port.events?.api.webhookDomain : undefined),
+    (api) => {
+      if (!api) return;
+      void api.get().then(
+        (settings) => setDomainValue(settings.domain),
+        () => setDomainValue(undefined),
+      );
+    },
+  );
+
+  function webhookDomain(): RoutineWebhookTriggerProps["domain"] {
+    const api = props.port.events?.api.webhookDomain;
+    const value = domainValue();
+    if (!api || value === undefined) return undefined;
+    return {
+      value,
+      save: async (domain) => {
+        const saved = await api.set({ domain });
+        setDomainValue(saved.domain);
+        reloadRoutines();
+      },
+    };
+  }
+
   const savedRoutine = () => {
     const id = draft()?.id;
     return id ? routines().find((routine) => routine.id === id) : undefined;
@@ -1169,6 +1195,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
                       onRegenerateSecret={regenerateSecret}
                       onUseSenderSecret={senderSecret()}
                       agentSecret={agentSecret()}
+                      domain={webhookDomain()}
                       onSave={() => void saveDraft()}
                       saving={saving()}
                       onSendTest={sendTestEvent()}

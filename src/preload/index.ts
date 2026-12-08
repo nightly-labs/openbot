@@ -126,6 +126,7 @@ import {
   decodeEventRoutines,
   decodeEventStatus,
   decodeSaveEventRoutineResult,
+  decodeWebhookDomainSettings,
   decodeWebhookSecret,
   decodeWebhookTestResult,
 } from "@openbot/contracts/ipc-events";
@@ -1853,6 +1854,8 @@ const openbotApi: OpenBotDesktopApi = {
     setSecret: decodeVoid,
     giveSecretToAgent: decodeAgentWebhookSecret,
     sendTestEvent: decodeWebhookTestResult,
+    getWebhookDomain: decodeWebhookDomainSettings,
+    setWebhookDomain: decodeWebhookDomainSettings,
     listActivity: decodeEventActivity,
     listRoutineRuns: decodeEventRoutineRuns,
     connectAgain: decodeVoid,

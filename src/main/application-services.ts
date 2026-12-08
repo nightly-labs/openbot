@@ -580,6 +580,7 @@ import { visibleWatchChannels, WatchRelayCommands } from "./watch-relay-commands
 import { createWatchRelayWantedStore, loadWatchRelayKey } from "./watch-relay-key";
 import { WatchRelayService } from "./watch-relay-service";
 import { WatchWidgetPushFailure, WatchWidgetPushService } from "./watch-widget-push";
+import { hostWebhookDomain, WEBHOOK_DOMAIN_PREFERENCE_FILE } from "./webhook-domain";
 import { WEBHOOK_EVENT_FILES_DIRECTORY, webhookEventFiles } from "./webhook-event-files";
 import { WebhookRelay } from "./webhook-relay";
 import { windowsGpuChoiceAtStart, windowsGpuRelaunchArguments } from "./windows-gpu-recovery";
@@ -3124,7 +3125,12 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.machineAlerts, "the machine alert check", () => machineAlerts.close());
   ingressHostId = () => teamStore.getIdentity()?.serverId ?? null;
   signalIngress.reconnect();
+  const webhookDomain = hostWebhookDomain(join(app.getPath("userData"), WEBHOOK_DOMAIN_PREFERENCE_FILE), (url, init) =>
+    net.fetch(url, { ...init, credentials: "omit", cache: "no-store" }),
+  );
+  await runCauseEffect(webhookDomain.load());
   const webhookRelay = new WebhookRelay({
+    domain: () => webhookDomain.domain.get(),
     account: centralAuth,
     ingress: signalIngress,
     hostId: () => teamStore.getIdentity()?.serverId ?? null,
@@ -3171,6 +3177,7 @@ export async function createApplicationServices({
     },
     cipher: secretCipher,
     relay: webhookRelay,
+    domain: webhookDomain.domain,
     eventFiles: webhookFiles,
     accountPrincipal: webhookPrincipal,
     onDelivery: (report) => reportWebhookDelivery?.(report),

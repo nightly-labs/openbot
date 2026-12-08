@@ -616,4 +616,9 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Der Entwurf hat sich geändert, nachdem OpenBot ihn gezeigt hat, und wurde nicht gesendet. Bitte den Agenten, ihn erneut zu zeigen.",
   "error.backend.gmailSendFailed": "Gmail hat den Entwurf nicht gesendet: {reason}",
+  "error.backend.webhookDomainInvalid": "Gib einen Domainnamen ein, zum Beispiel hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot konnte https://{domain} nicht erreichen. Prüfe den DNS-Eintrag und das TLS-Zertifikat und versuche es erneut.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} sendet Webhook-Anfragen nicht unverändert an hooks.openbot.run. Prüfe den Proxy und versuche es erneut.",
 } as const satisfies PartialTranslation<typeof source>;

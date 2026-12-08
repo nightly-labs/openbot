@@ -656,6 +656,7 @@ import {
   WEBHOOK_AGENT_SECRET_CAPABILITY,
   WEBHOOK_AGENT_SECRET_ROUTES,
 } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
+import { WEBHOOK_DOMAIN_CAPABILITY, WEBHOOK_DOMAIN_ROUTES } from "@openbot/contracts/team-protocol/webhook-domain-v1";
 import {
   WHATSAPP_AGENT_CONNECTOR_CAPABILITY,
   WHATSAPP_AGENT_CONNECTOR_CODECS,
@@ -1564,6 +1565,7 @@ const fakeRoutineRunPlaces: TeamApiRoutineRunPlaces = {
 };
 
 const notInThisCheck = () => Effect.die(new Error("Not used by this check."));
+let fakeWebhookDomain: string | null = null;
 const fakeEvents: HostEventsApi = {
   getStatus: notInThisCheck,
   listRoutines: notInThisCheck,
@@ -1580,6 +1582,13 @@ const fakeEvents: HostEventsApi = {
   sendTestEvent: notInThisCheck,
   listActivity: notInThisCheck,
   listRoutineRuns: notInThisCheck,
+  getWebhookDomain: () => Effect.sync(() => ({ domain: fakeWebhookDomain })),
+  setWebhookDomain: (input) =>
+    Effect.sync(() => {
+      record("setWebhookDomain", input);
+      fakeWebhookDomain = input.domain;
+      return { domain: fakeWebhookDomain };
+    }),
 };
 
 function pinnedSnapshot(agentId: string, messageIds: string[] = ["message-pinned"]): PinnedMessagesSnapshot {
@@ -16815,6 +16824,56 @@ try {
         isDeepStrictEqual(given.body, { name: "WEBHOOK_SECRET_ROUTINEHOOK" }) &&
         isDeepStrictEqual(callsOf("giveSecretToAgent"), [[json]]),
       summary(given),
+    );
+  }
+
+  {
+    const capabilities = [WEBHOOK_DOMAIN_CAPABILITY];
+    const json = { domain: "hooks.example.com" };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises webhook-domain-v1 to a protocol 10 peer and not to a protocol 9 peer",
+      list(field(compatibility.body, "capabilities")).includes(WEBHOOK_DOMAIN_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(WEBHOOK_DOMAIN_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const unsupported = await call("POST", WEBHOOK_DOMAIN_ROUTES.update, { token: adaToken, json });
+    const member = await call("POST", WEBHOOK_DOMAIN_ROUTES.update, { token: bobToken, json, capabilities });
+    const memberRead = await call("POST", WEBHOOK_DOMAIN_ROUTES.settings, { token: bobToken, json: {}, capabilities });
+    check(
+      "a peer without the capability gets 400 eventsUnavailable, a member cannot read or change the domain",
+      errorIs(unsupported, 400, sourceText("error.backend.eventsUnavailable")) &&
+        member.status === 403 &&
+        memberRead.status === 403 &&
+        callsOf("setWebhookDomain").length === 0,
+      [summary(unsupported), summary(member), summary(memberRead)],
+    );
+    const malformed = await call("POST", WEBHOOK_DOMAIN_ROUTES.update, {
+      token: adaToken,
+      json: { domain: 7 },
+      capabilities,
+    });
+    check(
+      "a domain that is not a string or null gets 400 and does not reach the host",
+      malformed.status === 400 && callsOf("setWebhookDomain").length === 0,
+      summary(malformed),
+    );
+    const saved = await call("POST", WEBHOOK_DOMAIN_ROUTES.update, { token: adaToken, json, capabilities });
+    const read = await call("POST", WEBHOOK_DOMAIN_ROUTES.settings, { token: adaToken, json: {}, capabilities });
+    const cleared = await call("POST", WEBHOOK_DOMAIN_ROUTES.update, {
+      token: adaToken,
+      json: { domain: null },
+      capabilities,
+    });
+    check(
+      "an admin sets the domain, reads it back, and clears it again",
+      saved.status === 200 &&
+        isDeepStrictEqual(saved.body, json) &&
+        isDeepStrictEqual(read.body, json) &&
+        isDeepStrictEqual(cleared.body, { domain: null }) &&
+        isDeepStrictEqual(callsOf("setWebhookDomain"), [[json], [{ domain: null }]]),
+      [summary(saved), summary(read), summary(cleared)],
     );
   }
 

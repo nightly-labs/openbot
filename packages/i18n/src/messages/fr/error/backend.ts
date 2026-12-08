@@ -602,4 +602,9 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Le brouillon a changé après qu'OpenBot l'a affiché, il n'a donc pas été envoyé. Demande à l'agent de l'afficher à nouveau.",
   "error.backend.gmailSendFailed": "Gmail n'a pas envoyé le brouillon : {reason}",
+  "error.backend.webhookDomainInvalid": "Saisissez un nom de domaine, par exemple hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot n’a pas pu joindre https://{domain}. Vérifiez l’enregistrement DNS et le certificat TLS, puis réessayez.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} n’envoie pas les requêtes webhook sans modification à hooks.openbot.run. Vérifiez le proxy, puis réessayez.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -572,4 +572,9 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Wersja robocza zmieniła się po tym, jak OpenBot ją pokazał, więc nie została wysłana. Poproś agenta, aby pokazał ją ponownie.",
   "error.backend.gmailSendFailed": "Gmail nie wysłał wersji roboczej: {reason}",
+  "error.backend.webhookDomainInvalid": "Wpisz nazwę domeny, na przykład hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot nie mógł połączyć się z https://{domain}. Sprawdź rekord DNS i certyfikat TLS, a potem spróbuj ponownie.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} nie wysyła żądań webhooków bez zmian do hooks.openbot.run. Sprawdź proxy, a potem spróbuj ponownie.",
 } as const satisfies PartialTranslation<typeof source>;

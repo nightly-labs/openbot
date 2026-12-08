@@ -535,4 +535,9 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "הטיוטה השתנתה אחרי ש-OpenBot הציג אותה, ולכן היא לא נשלחה. יש לבקש מהסוכן להציג אותה שוב.",
   "error.backend.gmailSendFailed": "Gmail לא שלח את הטיוטה: {reason}",
+  "error.backend.webhookDomainInvalid": "הזן שם דומיין, לדוגמה hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot לא הצליח להגיע אל https://{domain}. בדוק את רשומת ה-DNS ואת אישור ה-TLS, ונסה שוב.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} לא שולח בקשות Webhook ללא שינוי אל hooks.openbot.run. בדוק את הפרוקסי, ונסה שוב.",
 } as const satisfies PartialTranslation<typeof source>;
