@@ -119,6 +119,8 @@ export const messages = {
   "composer.voice.limitSoon": "A gravação para em {seconds} segundos.",
   "composer.voice.limitReached": "A gravação parou no limite de 10 minutos. O que você disse está na mensagem.",
   "composer.voice.microphoneStopped": "O microfone parou. O que você disse até aquele momento está na mensagem.",
+  "composer.voice.endNotTranscribed":
+    "O OpenBot não conseguiu transcrever o final desta gravação. O texto anterior está na mensagem.",
   "composer.voice.languageNotice":
     "O ditado detecta sozinho o idioma, entre 25 idiomas europeus como o inglês. Para outro idioma, ou quando suas palavras saem no idioma errado, use um modelo maior ({size}). O texto então aparece depois que você para.",
   "composer.voice.languageNotice.action": "Falo outro idioma",

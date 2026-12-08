@@ -126,6 +126,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
   let stopNotice: VoiceStopNotice | null = null;
   let usesDefaultParakeet = false;
   let liveSegments: LiveSegments = { samples: 0, text: "" };
+  let shownLiveText = "";
 
   async function startVoiceRecording(threadKey?: string): Promise<void> {
     const agentId = conversationOwnerId(deps.props);
@@ -202,7 +203,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
       resources.voiceChunks = [];
       const segments: LiveSegments = { samples: 0, text: "" };
       liveSegments = segments;
-      deps.setVoiceLiveTranscript(null);
+      showLiveText(null);
       recorder.addEventListener("dataavailable", (event) => {
         if (event.data.size === 0 || resources.voiceRecorder !== recorder) return;
         resources.voiceChunks.push(event.data);
@@ -264,7 +265,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     }
     const stopTranscript = voice.onStreamTranscript((event) => {
       if (event.streamId === streamId && !resources.voiceDisposed)
-        deps.setVoiceLiveTranscript({ ...destination, text: event.text.trim() });
+        showLiveText({ ...destination, text: event.text.trim() });
     });
     const cloud = { streamId, sentSamples: 0, stopTranscript };
     resources.voiceCloudStream = cloud;
@@ -351,8 +352,13 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     recorder.stop();
     stopVoiceStream();
     cancelCloudStream();
-    deps.setVoiceLiveTranscript(null);
+    showLiveText(null);
     deps.setVoicePhase("idle");
+  }
+
+  function showLiveText(transcript: VoiceLiveTranscript | null): void {
+    shownLiveText = transcript?.text ?? "";
+    deps.setVoiceLiveTranscript(transcript);
   }
 
   function startVoiceMeter(stream: MediaStream): void {
@@ -380,8 +386,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         segments.samples = end;
         segments.text = text;
       }
-      if (resources.voiceRecorder === recorder && !resources.voiceDisposed)
-        deps.setVoiceLiveTranscript({ ...destination, text });
+      if (resources.voiceRecorder === recorder && !resources.voiceDisposed) showLiveText({ ...destination, text });
     } catch {}
   }
 
@@ -422,6 +427,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     const analytics = desktopAnalytics.scope();
     const audioDurationSeconds = deps.voiceElapsedSeconds();
     const startedAt = performance.now();
+    let transcribed = false;
     try {
       await resources.voiceLiveRequest;
       const voice = conversationRuntime(deps.props).voice;
@@ -442,6 +448,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         result = { text: joinTranscriptText(segments.text, rest.text.trim()) };
       }
       if (!result.text.trim()) throw new Error(currentText().t("composer.voice.noSpeechDetected"));
+      transcribed = true;
       analytics.track("voice_transcription", {
         result: "succeeded",
         audio_duration_seconds: audioDurationSeconds,
@@ -500,18 +507,25 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         duration_ms: Math.max(0, Math.round(performance.now() - startedAt)),
         failure_code: "transcription_failed",
       });
-      if (!resources.voiceDisposed && threadKey !== undefined) deps.thread?.reportError(voiceTranscriptionError(error));
-      else if (!resources.voiceDisposed) {
-        const target = { agentId: targetAgentId, serverId: targetServerId };
-        deps.setConversationErrors((current) => ({
-          ...current,
-          [composerDraftKey(target)]: voiceTranscriptionError(error),
-        }));
+      if (resources.voiceDisposed) return;
+      const keptText = transcribed ? "" : shownLiveText;
+      const message = keptText ? currentText().t("composer.voice.endNotTranscribed") : voiceTranscriptionError(error);
+      if (threadKey !== undefined) {
+        if (keptText) deps.thread?.appendTranscript(threadKey, keptText);
+        deps.thread?.reportError(message);
+        return;
       }
+      const target = { agentId: targetAgentId, serverId: targetServerId };
+      if (keptText)
+        deps.hooks.restoreTranscript(
+          submitRequest ? { agentId: submitRequest.agentId, serverId: submitRequest.serverId } : target,
+          keptText,
+        );
+      deps.setConversationErrors((current) => ({ ...current, [composerDraftKey(target)]: message }));
     } finally {
       cloud?.stopTranscript();
       if (!resources.voiceDisposed) {
-        deps.setVoiceLiveTranscript(null);
+        showLiveText(null);
         deps.setVoicePhase("idle");
       }
     }

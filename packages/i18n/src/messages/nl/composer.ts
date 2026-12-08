@@ -120,6 +120,8 @@ export const messages = {
   "composer.voice.limitSoon": "De opname stopt over {seconds} seconden.",
   "composer.voice.limitReached": "De opname is gestopt bij de limiet van 10 minuten. Wat je zei staat in het bericht.",
   "composer.voice.microphoneStopped": "De microfoon is gestopt. Wat je tot dan zei, staat in het bericht.",
+  "composer.voice.endNotTranscribed":
+    "OpenBot kon het einde van deze opname niet uitschrijven. De tekst van daarvoor staat in het bericht.",
   "composer.voice.languageNotice":
     "Dicteren herkent zelf de taal, in 25 Europese talen zoals Engels. Voor een andere taal, of als je woorden in de verkeerde taal verschijnen, gebruik je een groter model ({size}). De tekst verschijnt dan pas na het stoppen.",
   "composer.voice.languageNotice.action": "Ik spreek een andere taal",

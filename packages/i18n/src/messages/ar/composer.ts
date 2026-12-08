@@ -118,6 +118,8 @@ export const messages = {
   "composer.voice.limitSoon": "يتوقف التسجيل خلال {seconds} ثانية.",
   "composer.voice.limitReached": "توقف التسجيل عند حد 10 دقائق. ما قلته موجود في الرسالة.",
   "composer.voice.microphoneStopped": "توقف الميكروفون. ما قلته حتى تلك اللحظة موجود في الرسالة.",
+  "composer.voice.endNotTranscribed":
+    "تعذّر على OpenBot تحويل نهاية هذا التسجيل إلى نص. النص الذي سبقها موجود في الرسالة.",
   "composer.voice.languageNotice":
     "يتعرّف الإملاء الصوتي على اللغة بنفسه، في 25 لغة أوروبية مثل الإنجليزية. للغة أخرى، أو عندما يظهر كلامك بلغة خاطئة، استخدم نموذجًا أكبر ({size}). يظهر النص بعد ذلك عندما تتوقف.",
   "composer.voice.languageNotice.action": "أتحدث لغة أخرى",

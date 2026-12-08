@@ -107,6 +107,7 @@ export const messages = {
   "composer.voice.limitSoon": "录音将在 {seconds} 秒后停止。",
   "composer.voice.limitReached": "录音已在 10 分钟上限处停止，你说的内容已放入消息。",
   "composer.voice.microphoneStopped": "麦克风已停止。你在此之前说的内容已放入消息。",
+  "composer.voice.endNotTranscribed": "OpenBot 无法转写这段录音的结尾。之前的文字已放入消息。",
   "composer.voice.languageNotice":
     "听写会在英语等 25 种欧洲语言中自动识别语言。如果你说其他语言，或者文字变成了错误的语言，请使用更大的模型（{size}）。文字随后会在你停止后显示。",
   "composer.voice.languageNotice.action": "我说其他语言",

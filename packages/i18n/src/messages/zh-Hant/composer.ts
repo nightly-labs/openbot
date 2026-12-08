@@ -108,6 +108,7 @@ export const messages = {
   "composer.voice.limitSoon": "錄音將在 {seconds} 秒後停止。",
   "composer.voice.limitReached": "錄音已在 10 分鐘上限處停止，你說的內容已放入訊息。",
   "composer.voice.microphoneStopped": "麥克風已停止。你在此之前說的內容已放入訊息。",
+  "composer.voice.endNotTranscribed": "OpenBot 無法轉寫這段錄音的結尾。之前的文字已放入訊息。",
   "composer.voice.languageNotice":
     "聽寫會在英語等 25 種歐洲語言中自動識別語言。如果你說其他語言，或者文字變成了錯誤的語言，請使用更大的模型（{size}）。文字隨後會在你停止後顯示。",
   "composer.voice.languageNotice.action": "我說其他語言",

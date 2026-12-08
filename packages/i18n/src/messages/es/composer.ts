@@ -118,6 +118,8 @@ export const messages = {
   "composer.voice.limitReached":
     "La grabación se detuvo al llegar al límite de 10 minutos. Lo que dijiste está en el mensaje.",
   "composer.voice.microphoneStopped": "El micrófono se detuvo. Lo que dijiste hasta ese momento está en el mensaje.",
+  "composer.voice.endNotTranscribed":
+    "OpenBot no pudo transcribir el final de esta grabación. El texto anterior está en el mensaje.",
   "composer.voice.languageNotice":
     "El dictado detecta el idioma por sí mismo, en 25 idiomas europeos como el inglés. Para otro idioma, o si tus palabras salen en el idioma equivocado, usa un modelo más grande ({size}). El texto aparece entonces cuando te detienes.",
   "composer.voice.languageNotice.action": "Hablo otro idioma",
