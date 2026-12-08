@@ -577,7 +577,7 @@ export const messages = {
   "mobile.server.settings.customBehavior": "맞춤 행동",
   "mobile.server.settings.sharedInstructions": "내 소개와 규칙",
   "mobile.server.settings.sharedInstructionsDescription":
-    "이 서버의 모든 에이전트가 이 내용을 읽어요. 에이전트의 자체 지침과 다르면 그 지침이 우선해요.",
+    "이 서버의 모든 에이전트가 이 내용을 읽어요. 에이전트의 자체 지침과 다르면 그 지침이 우선해요. 에이전트는 이 서버의 모든 멤버 채팅에서도 이 내용을 사용합니다.",
   "mobile.server.settings.aboutUser": "내 소개",
   "mobile.server.settings.aboutUserPlaceholder": "이름, 하는 일, 에이전트가 알아야 할 내용을 적어 주세요.",
   "mobile.server.settings.sharedRules": "모든 에이전트의 규칙",

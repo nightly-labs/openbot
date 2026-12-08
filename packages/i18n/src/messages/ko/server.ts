@@ -810,7 +810,8 @@ export const messages = {
   "server.settings.responseStyleNatural": "자연형",
   "server.settings.responseStyleClassic": "클래식",
   "server.settings.customBehavior": "맞춤 행동",
-  "server.settings.customBehaviorDescription": "모든 에이전트에게 나에 대해, 그리고 어떻게 행동할지 알려 주세요.",
+  "server.settings.customBehaviorDescription":
+    "모든 에이전트에게 나에 대해, 그리고 어떻게 행동할지 알려 주세요. 에이전트는 이 서버의 모든 멤버 채팅에서도 이 내용을 사용합니다.",
   "server.settings.aboutUser": "내 소개",
   "server.settings.aboutUserResize": "내 소개 크기 조절",
   "server.settings.aboutUserPlaceholder": "이름, 하는 일, 에이전트가 알아야 할 내용을 적어 주세요.",

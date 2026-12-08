@@ -820,7 +820,8 @@ export const messages = {
   "server.settings.responseStyleNatural": "เป็นธรรมชาติ",
   "server.settings.responseStyleClassic": "คลาสสิก",
   "server.settings.customBehavior": "พฤติกรรมที่กำหนดเอง",
-  "server.settings.customBehaviorDescription": "บอกเอเจนต์ทุกตัวเกี่ยวกับตัวคุณและวิธีที่ควรทำตัว",
+  "server.settings.customBehaviorDescription":
+    "บอกเอเจนต์ทุกตัวเกี่ยวกับตัวคุณและวิธีที่ควรทำตัวเอเจนต์ใช้ข้อมูลนี้ในแชทของสมาชิกทุกคนบนเซิร์ฟเวอร์นี้ด้วย",
   "server.settings.aboutUser": "เกี่ยวกับฉัน",
   "server.settings.aboutUserResize": "ปรับขนาดเกี่ยวกับฉัน",
   "server.settings.aboutUserPlaceholder": "ชื่อ งานของคุณ และสิ่งที่เอเจนต์ควรรู้เกี่ยวกับคุณ",

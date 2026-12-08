@@ -871,7 +871,8 @@ export const messages = defineMessages("server", {
   "server.settings.responseStyleNatural": "Natural",
   "server.settings.responseStyleClassic": "Classic",
   "server.settings.customBehavior": "Custom behavior",
-  "server.settings.customBehaviorDescription": "Tell every agent about you and how to behave.",
+  "server.settings.customBehaviorDescription":
+    "Tell every agent about you and how to behave. Agents use these texts in the chats of every member of this server.",
   "server.settings.aboutUser": "About me",
   "server.settings.aboutUserResize": "Resize About me",
   "server.settings.aboutUserPlaceholder": "Your name, your work, and what the agents must know about you.",

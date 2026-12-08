@@ -935,7 +935,8 @@ export const messages = {
   "server.settings.responseStyleNatural": "طبيعي",
   "server.settings.responseStyleClassic": "كلاسيكي",
   "server.settings.customBehavior": "سلوك مخصص",
-  "server.settings.customBehaviorDescription": "أخبر كل وكيل عنك وكيف يتصرف.",
+  "server.settings.customBehaviorDescription":
+    "أخبر كل وكيل عنك وكيف يتصرف. يستخدم الوكلاء هذه النصوص أيضًا في محادثات كل عضو في هذا الخادم.",
   "server.settings.aboutUser": "نبذة عني",
   "server.settings.aboutUserResize": "تغيير حجم نبذة عني",
   "server.settings.aboutUserPlaceholder": "اسمك وعملك وما يجب أن يعرفه الوكلاء عنك.",

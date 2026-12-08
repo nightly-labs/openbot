@@ -598,7 +598,7 @@ export const messages = {
   "mobile.server.settings.customBehavior": "Eigen gedrag",
   "mobile.server.settings.sharedInstructions": "Over mij en regels",
   "mobile.server.settings.sharedInstructionsDescription":
-    "Elke agent op deze server leest dit. Waar de eigen instructies van een agent verschillen, gaan die instructies voor.",
+    "Elke agent op deze server leest dit. Waar de eigen instructies van een agent verschillen, gaan die instructies voor. Agents gebruiken ze ook in de chats van elk lid van deze server.",
   "mobile.server.settings.aboutUser": "Over mij",
   "mobile.server.settings.aboutUserPlaceholder": "Je naam, je werk en wat de agents over je moeten weten.",
   "mobile.server.settings.sharedRules": "Regels voor elke agent",

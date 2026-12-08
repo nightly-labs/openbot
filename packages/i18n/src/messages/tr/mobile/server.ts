@@ -601,7 +601,7 @@ export const messages = {
   "mobile.server.settings.customBehavior": "Özel davranış",
   "mobile.server.settings.sharedInstructions": "Hakkımda ve kurallar",
   "mobile.server.settings.sharedInstructionsDescription":
-    "Bu sunucudaki her ajan bunları okur. Bir ajanın kendi talimatları farklı olduğunda onun talimatları geçerlidir.",
+    "Bu sunucudaki her ajan bunları okur. Bir ajanın kendi talimatları farklı olduğunda onun talimatları geçerlidir. Ajanlar bunları bu sunucudaki her üyenin sohbetlerinde de kullanır.",
   "mobile.server.settings.aboutUser": "Hakkımda",
   "mobile.server.settings.aboutUserPlaceholder": "Adınız, işiniz ve ajanların sizin hakkınızda bilmesi gerekenler.",
   "mobile.server.settings.sharedRules": "Her ajan için kurallar",

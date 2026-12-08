@@ -802,7 +802,8 @@ export const messages = {
   "server.settings.responseStyleNatural": "Естественный",
   "server.settings.responseStyleClassic": "Классический",
   "server.settings.customBehavior": "Своё поведение",
-  "server.settings.customBehaviorDescription": "Расскажите каждому агенту о себе и о том, как себя вести.",
+  "server.settings.customBehaviorDescription":
+    "Расскажите каждому агенту о себе и о том, как себя вести. Агенты используют эти тексты и в чатах каждого участника этого сервера.",
   "server.settings.aboutUser": "Обо мне",
   "server.settings.aboutUserResize": "Изменить размер поля «Обо мне»",
   "server.settings.aboutUserPlaceholder": "Ваше имя, ваша работа и то, что агентам нужно знать о вас.",

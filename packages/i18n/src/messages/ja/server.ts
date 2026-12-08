@@ -760,7 +760,8 @@ export const messages = {
   "server.settings.responseStyleNatural": "ナチュラル",
   "server.settings.responseStyleClassic": "クラシック",
   "server.settings.customBehavior": "カスタムの振る舞い",
-  "server.settings.customBehaviorDescription": "すべてのエージェントに、あなたのことと振る舞い方を伝えます。",
+  "server.settings.customBehaviorDescription":
+    "すべてのエージェントに、あなたのことと振る舞い方を伝えます。このサーバーのすべてのメンバーのチャットでも、エージェントはこのテキストを使います。",
   "server.settings.aboutUser": "自分について",
   "server.settings.aboutUserResize": "「自分について」のサイズを変更",
   "server.settings.aboutUserPlaceholder": "あなたの名前、仕事、エージェントが知っておくべきこと。",

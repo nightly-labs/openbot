@@ -1428,13 +1428,16 @@ agents' threads, so the next turn uses the new prompt. A host without the capabi
 
 `host-shared-instructions-v1` reads and sets the custom behavior of all agents of a server
 (`openbot-server-shared-instructions-v1.json`): an `enabled` switch and two texts, **About me**, what
-the user tells the agents about themselves, and **Rules for every agent**. The **Custom behavior**
+the owner or an admin tells the agents about themselves, and **Rules for every agent**. The **Custom behavior**
 switch is in Server settings → Personality → Agents. While it is on, the two text fields open under
 it in the same card, and each text saves when its field loses focus. While it is off, the fields are
 hidden, the agents get no shared texts, and the texts stay saved for the next time. Each
-text has a limit of 8,000 characters. Only an owner or admin reads or changes them, because About me
-can hold private facts. `developerInstructionParts` adds them after the agent profile, with
+text has a limit of 8,000 characters. Only an owner or admin reads or changes them in Server settings.
+The agents use them in the chats of every member, so a member can learn About me through an agent; the
+switch description says this. `developerInstructionParts` adds them after the agent profile, with
 `redactPostText`, and tells the agent that its profile and its instruction file win where they differ.
+The prompt names the author of About me as the owner or an admin of the server, so the agent does not
+take each member who writes to it for that person.
 The side question prompt adds them too. A change of the text that agents get unloads the agents'
 threads, so the next turn uses the new texts. Instance transfer copies
 them. A host without the capability shows no switch, and its agents get no shared texts.

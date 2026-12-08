@@ -558,7 +558,7 @@ export const messages = {
   "mobile.server.settings.customBehavior": "自定义行为",
   "mobile.server.settings.sharedInstructions": "关于我和规则",
   "mobile.server.settings.sharedInstructionsDescription":
-    "此服务器上的每个智能体都会读取这些内容。如果智能体自己的指令与之不同，则以其自己的指令为准。",
+    "此服务器上的每个智能体都会读取这些内容。如果智能体自己的指令与之不同，则以其自己的指令为准。智能体也会在此服务器每位成员的聊天中使用它们。",
   "mobile.server.settings.aboutUser": "关于我",
   "mobile.server.settings.aboutUserPlaceholder": "你的名字、你的工作，以及智能体需要了解的关于你的信息。",
   "mobile.server.settings.sharedRules": "所有智能体的规则",

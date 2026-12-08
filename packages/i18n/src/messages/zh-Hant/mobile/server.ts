@@ -559,7 +559,7 @@ export const messages = {
   "mobile.server.settings.customBehavior": "自定義行為",
   "mobile.server.settings.sharedInstructions": "關於我和規則",
   "mobile.server.settings.sharedInstructionsDescription":
-    "此伺服器上的每個智慧體都會讀取這些內容。如果智慧體自己的指令與之不同，則以其自己的指令為準。",
+    "此伺服器上的每個智慧體都會讀取這些內容。如果智慧體自己的指令與之不同，則以其自己的指令為準。智慧體也會在此伺服器每位成員的聊天中使用它們。",
   "mobile.server.settings.aboutUser": "關於我",
   "mobile.server.settings.aboutUserPlaceholder": "你的名字、你的工作，以及智慧體需要了解的關於你的資訊。",
   "mobile.server.settings.sharedRules": "所有智慧體的規則",

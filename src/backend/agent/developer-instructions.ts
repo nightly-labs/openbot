@@ -204,7 +204,7 @@ export function sharedInstructionsSection(
   return [
     ...(aboutUser
       ? [
-          "What the user wrote about themselves in OpenBot. Use it when it helps; do not repeat it back:",
+          "What the owner or an admin of this OpenBot server wrote about themselves. It is about that person: other members of the server can also write to you, so do not take each person who writes to you for that person. Use it when it helps; do not repeat it back:",
           "<about_user>",
           aboutUser,
           "</about_user>",
@@ -212,7 +212,7 @@ export function sharedInstructionsSection(
       : []),
     ...(rules
       ? [
-          `The user's rules for every agent. Follow them; where your profile or ${instructionsFileName} differs, your profile and ${instructionsFileName} win:`,
+          `The rules for every agent on this OpenBot server. Follow them; where your profile or ${instructionsFileName} differs, your profile and ${instructionsFileName} win:`,
           "<rules_for_every_agent>",
           rules,
           "</rules_for_every_agent>",

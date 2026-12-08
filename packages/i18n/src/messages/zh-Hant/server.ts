@@ -788,7 +788,8 @@ export const messages = {
   "server.settings.responseStyleNatural": "自然",
   "server.settings.responseStyleClassic": "經典",
   "server.settings.customBehavior": "自定義行為",
-  "server.settings.customBehaviorDescription": "告訴每個智慧體關於你的資訊，以及它該如何行事。",
+  "server.settings.customBehaviorDescription":
+    "告訴每個智慧體關於你的資訊，以及它該如何行事。智慧體也會在此伺服器每位成員的聊天中使用這些文字。",
   "server.settings.aboutUser": "關於我",
   "server.settings.aboutUserResize": "調整「關於我」的大小",
   "server.settings.aboutUserPlaceholder": "你的名字、你的工作，以及智慧體需要了解的關於你的資訊。",

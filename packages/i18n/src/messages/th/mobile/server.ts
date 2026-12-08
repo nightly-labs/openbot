@@ -662,7 +662,7 @@ export const messages = {
   "mobile.server.settings.customBehavior": "พฤติกรรมที่กำหนดเอง",
   "mobile.server.settings.sharedInstructions": "เกี่ยวกับฉันและกฎ",
   "mobile.server.settings.sharedInstructionsDescription":
-    "เอเจนต์ทุกตัวบนเซิร์ฟเวอร์นี้จะอ่านข้อความนี้ หากคำสั่งของเอเจนต์เองต่างออกไป คำสั่งของเอเจนต์จะมีผลก่อน",
+    "เอเจนต์ทุกตัวบนเซิร์ฟเวอร์นี้จะอ่านข้อความนี้ หากคำสั่งของเอเจนต์เองต่างออกไป คำสั่งของเอเจนต์จะมีผลก่อนเอเจนต์ใช้ข้อมูลนี้ในแชทของสมาชิกทุกคนบนเซิร์ฟเวอร์นี้ด้วย",
   "mobile.server.settings.aboutUser": "เกี่ยวกับฉัน",
   "mobile.server.settings.aboutUserPlaceholder": "ชื่อ งานของคุณ และสิ่งที่เอเจนต์ควรรู้เกี่ยวกับคุณ",
   "mobile.server.settings.sharedRules": "กฎสำหรับเอเจนต์ทุกตัว",

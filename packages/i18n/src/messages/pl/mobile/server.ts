@@ -661,7 +661,7 @@ export const messages = {
   "mobile.server.settings.customBehavior": "Własne zachowanie",
   "mobile.server.settings.sharedInstructions": "O mnie i zasady",
   "mobile.server.settings.sharedInstructionsDescription":
-    "Każdy agent na tym serwerze czyta te teksty. Gdy własne instrukcje agenta są inne, obowiązują jego instrukcje.",
+    "Każdy agent na tym serwerze czyta te teksty. Gdy własne instrukcje agenta są inne, obowiązują jego instrukcje. Agenci używają ich też w czatach każdego członka tego serwera.",
   "mobile.server.settings.aboutUser": "O mnie",
   "mobile.server.settings.aboutUserPlaceholder": "Twoje imię, praca i to, co agenci muszą o Tobie wiedzieć.",
   "mobile.server.settings.sharedRules": "Zasady dla każdego agenta",

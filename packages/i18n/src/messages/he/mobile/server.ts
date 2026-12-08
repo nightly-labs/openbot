@@ -701,7 +701,7 @@ export const messages = {
   "mobile.server.settings.customBehavior": "התנהגות מותאמת",
   "mobile.server.settings.sharedInstructions": "עליי וכללים",
   "mobile.server.settings.sharedInstructionsDescription":
-    "כל סוכן בשרת הזה קורא את הטקסטים האלה. כשההוראות של הסוכן עצמו שונות, ההוראות שלו קובעות.",
+    "כל סוכן בשרת הזה קורא את הטקסטים האלה. כשההוראות של הסוכן עצמו שונות, ההוראות שלו קובעות. הסוכנים משתמשים בהם גם בצ׳אטים של כל חבר בשרת הזה.",
   "mobile.server.settings.aboutUser": "עליי",
   "mobile.server.settings.aboutUserPlaceholder": "השם שלך, העבודה שלך ומה שהסוכנים צריכים לדעת עליך.",
   "mobile.server.settings.sharedRules": "כללים לכל סוכן",

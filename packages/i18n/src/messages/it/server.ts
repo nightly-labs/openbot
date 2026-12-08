@@ -771,7 +771,8 @@ export const messages = {
   "server.settings.responseStyleNatural": "Naturale",
   "server.settings.responseStyleClassic": "Classico",
   "server.settings.customBehavior": "Comportamento personalizzato",
-  "server.settings.customBehaviorDescription": "Racconta a ogni agente chi sei e come deve comportarsi.",
+  "server.settings.customBehaviorDescription":
+    "Racconta a ogni agente chi sei e come deve comportarsi. Gli agenti usano questi testi anche nelle chat di ogni membro di questo server.",
   "server.settings.aboutUser": "Su di me",
   "server.settings.aboutUserResize": "Ridimensiona Su di me",
   "server.settings.aboutUserPlaceholder": "Il tuo nome, il tuo lavoro e ciò che gli agenti devono sapere di te.",

@@ -603,7 +603,7 @@ export const messages = {
   "mobile.server.settings.customBehavior": "Comportamiento personalizado",
   "mobile.server.settings.sharedInstructions": "Sobre mí y reglas",
   "mobile.server.settings.sharedInstructionsDescription":
-    "Todos los agentes de este servidor leen esto. Donde las instrucciones propias de un agente sean distintas, prevalecen sus instrucciones.",
+    "Todos los agentes de este servidor leen esto. Donde las instrucciones propias de un agente sean distintas, prevalecen sus instrucciones. Los agentes también los usan en los chats de cada miembro de este servidor.",
   "mobile.server.settings.aboutUser": "Sobre mí",
   "mobile.server.settings.aboutUserPlaceholder": "Tu nombre, tu trabajo y lo que los agentes deben saber de ti.",
   "mobile.server.settings.sharedRules": "Reglas para todos los agentes",

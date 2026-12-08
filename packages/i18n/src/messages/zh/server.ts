@@ -785,7 +785,8 @@ export const messages = {
   "server.settings.responseStyleNatural": "自然",
   "server.settings.responseStyleClassic": "经典",
   "server.settings.customBehavior": "自定义行为",
-  "server.settings.customBehaviorDescription": "告诉每个智能体关于你的信息，以及它该如何行事。",
+  "server.settings.customBehaviorDescription":
+    "告诉每个智能体关于你的信息，以及它该如何行事。智能体也会在此服务器每位成员的聊天中使用这些文本。",
   "server.settings.aboutUser": "关于我",
   "server.settings.aboutUserResize": "调整“关于我”的大小",
   "server.settings.aboutUserPlaceholder": "你的名字、你的工作，以及智能体需要了解的关于你的信息。",

@@ -659,7 +659,7 @@ export const messages = {
   "mobile.server.settings.customBehavior": "Своё поведение",
   "mobile.server.settings.sharedInstructions": "Обо мне и правила",
   "mobile.server.settings.sharedInstructionsDescription":
-    "Каждый агент на этом сервере читает этот текст. Если собственные инструкции агента отличаются, действуют его инструкции.",
+    "Каждый агент на этом сервере читает этот текст. Если собственные инструкции агента отличаются, действуют его инструкции. Агенты используют их и в чатах каждого участника этого сервера.",
   "mobile.server.settings.aboutUser": "Обо мне",
   "mobile.server.settings.aboutUserPlaceholder": "Ваше имя, ваша работа и то, что агентам нужно знать о вас.",
   "mobile.server.settings.sharedRules": "Правила для всех агентов",

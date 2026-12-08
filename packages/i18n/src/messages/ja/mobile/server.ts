@@ -593,7 +593,7 @@ export const messages = {
   "mobile.server.settings.customBehavior": "カスタムの振る舞い",
   "mobile.server.settings.sharedInstructions": "自分についてとルール",
   "mobile.server.settings.sharedInstructionsDescription":
-    "このサーバーのすべてのエージェントがこれを読みます。エージェント自身の指示と異なる場合は、その指示が優先されます。",
+    "このサーバーのすべてのエージェントがこれを読みます。エージェント自身の指示と異なる場合は、その指示が優先されます。このサーバーのすべてのメンバーのチャットでも、エージェントはこれを使います。",
   "mobile.server.settings.aboutUser": "自分について",
   "mobile.server.settings.aboutUserPlaceholder": "あなたの名前、仕事、エージェントが知っておくべきこと。",
   "mobile.server.settings.sharedRules": "すべてのエージェントのルール",

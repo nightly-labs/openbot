@@ -681,7 +681,7 @@ export const messages = {
   "mobile.server.settings.customBehavior": "سلوك مخصص",
   "mobile.server.settings.sharedInstructions": "نبذة عني والقواعد",
   "mobile.server.settings.sharedInstructionsDescription":
-    "يقرأ كل وكيل على هذا الخادم هذه النصوص. وحيث تختلف تعليمات الوكيل الخاصة، تكون الأولوية لتعليماته.",
+    "يقرأ كل وكيل على هذا الخادم هذه النصوص. وحيث تختلف تعليمات الوكيل الخاصة، تكون الأولوية لتعليماته. يستخدمها الوكلاء أيضًا في محادثات كل عضو في هذا الخادم.",
   "mobile.server.settings.aboutUser": "نبذة عني",
   "mobile.server.settings.aboutUserPlaceholder": "اسمك وعملك وما يجب أن يعرفه الوكلاء عنك.",
   "mobile.server.settings.sharedRules": "قواعد لكل وكيل",

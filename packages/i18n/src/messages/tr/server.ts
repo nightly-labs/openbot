@@ -776,7 +776,8 @@ export const messages = {
   "server.settings.responseStyleNatural": "Doğal",
   "server.settings.responseStyleClassic": "Klasik",
   "server.settings.customBehavior": "Özel davranış",
-  "server.settings.customBehaviorDescription": "Her ajana kendinizi ve nasıl davranması gerektiğini anlatın.",
+  "server.settings.customBehaviorDescription":
+    "Her ajana kendinizi ve nasıl davranması gerektiğini anlatın. Ajanlar bu metinleri bu sunucudaki her üyenin sohbetlerinde de kullanır.",
   "server.settings.aboutUser": "Hakkımda",
   "server.settings.aboutUserResize": "Hakkımda alanını yeniden boyutlandır",
   "server.settings.aboutUserPlaceholder": "Adınız, işiniz ve ajanların sizin hakkınızda bilmesi gerekenler.",

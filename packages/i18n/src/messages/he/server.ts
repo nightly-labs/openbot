@@ -867,7 +867,8 @@ export const messages = {
   "server.settings.responseStyleNatural": "טבעי",
   "server.settings.responseStyleClassic": "קלאסי",
   "server.settings.customBehavior": "התנהגות מותאמת",
-  "server.settings.customBehaviorDescription": "ספרו לכל סוכן עליכם ואיך להתנהג.",
+  "server.settings.customBehaviorDescription":
+    "ספרו לכל סוכן עליכם ואיך להתנהג. הסוכנים משתמשים בטקסטים האלה גם בצ׳אטים של כל חבר בשרת הזה.",
   "server.settings.aboutUser": "עליי",
   "server.settings.aboutUserResize": "שינוי גודל של עליי",
   "server.settings.aboutUserPlaceholder": "השם שלך, העבודה שלך ומה שהסוכנים צריכים לדעת עליך.",
