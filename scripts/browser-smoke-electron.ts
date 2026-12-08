@@ -2122,7 +2122,7 @@ async function main(): Promise<void> {
     await runPopupScenario(browser, origin);
     await runAgentTabBackgroundScenario(browser, origin);
     await runSecretHandoffScenario(browser, origin);
-    await runCookieBannerScenario(browser, origin);
+    await trackStep("the cookie banner scenario", () => runCookieBannerScenario(browser, origin));
     if (!controlPhases.includes("open:acting") || !controlPhases.includes("open:waiting")) {
       throw new Error(`Browser control lifecycle was not reported: ${controlPhases.join(", ")}`);
     }
@@ -4429,17 +4429,17 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
     await waitFor(async () => (await output(agent.contents)) === "rejected", "the agent tab to refuse cookies");
     await waitFor(async () => (await output(shadow.contents)) === "rejected", "the shadow banner to be refused");
     await waitFor(async () => (await consentScript(acceptOnly.contents)) !== null, "the script in the accept-only tab");
-    const acceptOnlyOutput = await output(acceptOnly.contents);
+    const acceptOnlyOutput = await trackStep("read the accept-only output", () => output(acceptOnly.contents));
     await waitFor(async () => (await consentScript(takeover.contents)) === true, "the script in the takeover tab");
-    await runCauseEffect(browser.beginTakeover(takeover.tab.id));
+    await trackStep("begin the takeover", () => runCauseEffect(browser.beginTakeover(takeover.tab.id)));
     await waitFor(
       async () => (await consentScript(takeover.contents)) === "stopped",
       "the takeover to stop the script",
     );
     browser.endTakeover(takeover.tab.id);
     await waitFor(async () => !person.isLoading() && person.getURL().endsWith("/cookie-banner"), "the person's tab");
-    const personScript = await consentScript(person);
-    const personOutput = await output(person);
+    const personScript = await trackStep("read the person's consent script", () => consentScript(person));
+    const personOutput = await trackStep("read the person's output", () => output(person));
     const report = {
       status:
         acceptOnlyOutput === "banner" && personScript === null && personOutput === "banner" ? "passed" : "issues_found",
@@ -4453,11 +4453,11 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
     await writeFile(".openbot-build/browser-cookie-banner.json", JSON.stringify(report, null, 2));
     if (report.status !== "passed") throw new Error(`A cookie banner was changed: ${JSON.stringify(report)}`);
   } finally {
-    await runCauseEffect(browser.close(agent.tab.id));
-    await runCauseEffect(browser.close(shadow.tab.id));
-    await runCauseEffect(browser.close(acceptOnly.tab.id));
-    await runCauseEffect(browser.close(takeover.tab.id));
-    await runCauseEffect(browser.close(personTab.id));
+    await trackStep("close the agent cookie banner tab", () => runCauseEffect(browser.close(agent.tab.id)));
+    await trackStep("close the shadow cookie banner tab", () => runCauseEffect(browser.close(shadow.tab.id)));
+    await trackStep("close the accept-only cookie banner tab", () => runCauseEffect(browser.close(acceptOnly.tab.id)));
+    await trackStep("close the takeover cookie banner tab", () => runCauseEffect(browser.close(takeover.tab.id)));
+    await trackStep("close the person's cookie banner tab", () => runCauseEffect(browser.close(personTab.id)));
   }
 }
 
