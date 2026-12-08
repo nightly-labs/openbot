@@ -1,4 +1,5 @@
 import { AGENT_REASONING_EFFORTS, type AgentModelId, type AgentReasoningEffort } from "@openbot/contracts/ipc";
+import type { AppTextKey } from "@openbot/i18n";
 import { Button, Play, Sparkles } from "@openbot/ui";
 import { untrack } from "solid-js";
 import { useText } from "../../text";
@@ -49,20 +50,21 @@ export function LlmNode(props: { id: string; prompt?: string; system?: string })
   );
   const [locked, setLocked] = useLocked(() => props.id);
   const run = useStepRun(untrack(() => props.id));
+  const runReason = (): AppTextKey | undefined => {
+    if (locked()) return "workflow.node.reason.locked";
+    if (!prompt().trim()) return "workflow.node.reason.prompt";
+    return undefined;
+  };
   return (
     <NodeShell
       action={
-        <RunReason
-          reason={
-            locked() ? "workflow.node.reason.locked" : !prompt().trim() ? "workflow.node.reason.prompt" : undefined
-          }
-        >
+        <RunReason reason={runReason()}>
           <Button
             class="wfn-run"
             fullWidth
             loading={run.running()}
             loadingLabel={t("workflow.node.running")}
-            disabled={!prompt().trim() || locked()}
+            disabled={runReason() !== undefined}
             onClick={run.start}
           >
             {t("workflow.node.run")}

@@ -12,6 +12,7 @@ import {
   type WorkflowFoldersSnapshot,
   type WorkflowGraph,
   type WorkflowNodeKind,
+  type WorkflowStep,
   type WorkflowSummary,
   type WorkflowTriggerState,
   type WorkflowVersion,
@@ -380,6 +381,8 @@ const TIDY_LABELS: ReadonlySet<WorkflowNodeKind> = new Set(["text", "note", "sha
 const NEEDS_EARLIER_RESULT: ReadonlySet<WorkflowNodeKind> = new Set(["condition", "output"]);
 const READY_SOURCES: ReadonlySet<WorkflowNodeKind> = new Set(["trigger", "prompt"]);
 const NO_TEXT_SOURCES: ReadonlySet<WorkflowNodeKind> = new Set(["image", "asset"]);
+const byStartThenAttempt = (left: WorkflowStep, right: WorkflowStep) =>
+  (left.startedAt ?? "").localeCompare(right.startedAt ?? "") || left.attempt - right.attempt;
 const TIDY_REACH = 160;
 const TIDY_CLEAR_GAP = 24;
 const TIDY_MOTION_MS = 320;
@@ -2715,9 +2718,10 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     const kind = kindOf(id);
     return kind !== undefined && kind !== "approval" && isWorkflowStepKind(kind) && !running() && !frozen();
   };
-  const doneNodes = createMemo(() => {
+  const latestDone = createMemo(() => {
     const steps = [...props.runs.runs.flatMap((entry) => entry.steps), ...props.runs.soloSteps];
-    return new Set(steps.flatMap((step) => (step.status === "done" ? [step.nodeId] : [])));
+    const done = steps.filter((step) => step.status === "done").sort(byStartThenAttempt);
+    return new Map(done.map((step) => [step.nodeId, step]));
   });
   const historyLoaded = () => props.runs.nextBefore === null && props.runs.soloSteps.length < WORKFLOW_RUN_PAGE;
   const waitsForEarlier = (id: string) => {
@@ -2725,10 +2729,15 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     if (!kind || !NEEDS_EARLIER_RESULT.has(kind) || !historyLoaded()) return false;
     const sources = canvas.edges().flatMap((edge) => {
       const source = edge.to === id && !board.isRemoved(edge.from) ? kindOf(edge.from) : undefined;
-      return source && !NO_TEXT_SOURCES.has(source) ? [{ id: edge.from, kind: source }] : [];
+      return source && !NO_TEXT_SOURCES.has(source) ? [{ kind: source, done: latestDone().get(edge.from), edge }] : [];
     });
     return (
-      sources.length > 0 && sources.every((source) => !READY_SOURCES.has(source.kind) && !doneNodes().has(source.id))
+      sources.length > 0 &&
+      sources.every(
+        (source) =>
+          !READY_SOURCES.has(source.kind) &&
+          (source.done === undefined || (source.kind === "condition" && source.done.branch !== source.edge.branch)),
+      )
     );
   };
   const runNode = (id: string) => {
