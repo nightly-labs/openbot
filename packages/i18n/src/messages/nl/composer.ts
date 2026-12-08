@@ -121,7 +121,7 @@ export const messages = {
   "composer.voice.limitReached": "De opname is gestopt bij de limiet van 10 minuten. Wat je zei staat in het bericht.",
   "composer.voice.microphoneStopped": "De microfoon is gestopt. Wat je tot dan zei, staat in het bericht.",
   "composer.voice.languageNotice":
-    "Dicteren kent 25 Europese talen, zoals Engels. Andere talen hebben een groter model nodig ({size}), en de tekst verschijnt pas na het stoppen.",
+    "Dicteren herkent zelf de taal, in 25 Europese talen zoals Engels. Voor een andere taal, of als je woorden in de verkeerde taal verschijnen, gebruik je een groter model ({size}). De tekst verschijnt dan pas na het stoppen.",
   "composer.voice.languageNotice.action": "Ik spreek een andere taal",
   "composer.send.saveQueued": "Bericht in wachtrij opslaan",
   "composer.send.voice": "Spraakbericht sturen",

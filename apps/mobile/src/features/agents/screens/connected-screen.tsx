@@ -134,6 +134,7 @@ import { useAppLoadingOverlay, useScreenLoadingLabel } from "@/shared/components
 import { CornerSafeArea } from "@/shared/components/corner-safe-area";
 import { LargeTitleBar, useLargeTitleScroll } from "@/shared/components/large-title";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
+import { LoadFailedView, RetryLine } from "@/shared/components/states/state-views";
 import { useChromeGlass } from "@/shared/lib/chrome-glass";
 import { haptics } from "@/shared/lib/haptics";
 import { BAR_BUTTON_SIZE, NATIVE_BAR_HEIGHT, useBarTop } from "@/shared/lib/native-bar";
@@ -288,7 +289,6 @@ function applyChatDrop(workspace: MobileWorkspaceActions, serverId: string, chan
   if (change.pins && !workspace.setChatPins(serverId, change.pins)) return;
   if (!change.move) return;
   workspace.moveSidebarChat(serverId, change.move).catch((error: unknown) => {
-    void haptics.notification("error");
     const text = currentText();
     showFailureAlert(
       error,
@@ -1027,20 +1027,24 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                         ) : null}
                         {hasSelectedServer ? <OtaUpdateSpacer banner={otaBanner} /> : null}
                         {sidebar?.error ? (
-                          <View className="gap-2 px-4">
-                            <Typography.Paragraph className="text-danger-text">
-                              {sourceText(sidebar.error)}
-                            </Typography.Paragraph>
-                            <Button
-                              variant="secondary"
-                              onPress={() =>
+                          <View className="px-4">
+                            <RetryLine
+                              message={sourceText(sidebar.error)}
+                              onRetry={() =>
                                 void workspace()
                                   .refreshServer(activeServer.id)
                                   .catch(() => undefined)
                               }
-                            >
-                              <Button.Label>{t("mobile.agent.home.retrySections")}</Button.Label>
-                            </Button>
+                            />
+                          </View>
+                        ) : null}
+                        {channels.supported && channels.error && !channels.listed ? (
+                          <View className="px-4">
+                            <RetryLine
+                              message={t("mobile.channel.list.loadFailed")}
+                              retrying={channels.loading}
+                              onRetry={() => void channels.store.refresh(activeServer.id)}
+                            />
                           </View>
                         ) : null}
                       </AgentListRowReveal>
@@ -1082,30 +1086,20 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                   }
                   ListEmptyComponent={
                     serverDirectoryState === "error" && servers.length === 0 ? (
-                      <View className="flex-1 items-center justify-center gap-5 px-8 py-16">
-                        <View className="size-16 items-center justify-center rounded-3xl bg-control">
-                          <WifiOff color={mutedColor} size={28} />
-                        </View>
-                        <View className="items-center gap-1.5">
-                          <Typography.Heading type="h4">{t("mobile.agent.home.serversFailed")}</Typography.Heading>
-                          <Typography.Paragraph align="center" className="text-text-secondary">
-                            {serverDirectoryError
-                              ? sourceText(serverDirectoryError)
-                              : t("mobile.agent.home.serversFailedBody")}
-                          </Typography.Paragraph>
-                        </View>
-                        <Button
-                          size="md"
-                          variant="secondary"
-                          onPress={() =>
-                            void workspace()
-                              .refreshServers()
-                              .catch(() => undefined)
-                          }
-                        >
-                          <Button.Label>{t("common.tryAgain")}</Button.Label>
-                        </Button>
-                      </View>
+                      <LoadFailedView
+                        icon={WifiOff}
+                        title={t("mobile.agent.home.serversFailed")}
+                        message={
+                          serverDirectoryError
+                            ? sourceText(serverDirectoryError)
+                            : t("mobile.agent.home.serversFailedBody")
+                        }
+                        onRetry={() =>
+                          void workspace()
+                            .refreshServers()
+                            .catch(() => undefined)
+                        }
+                      />
                     ) : servers.length === 0 ? (
                       <View className="flex-1 items-center justify-center gap-5 px-8 py-16">
                         <View className="size-16 items-center justify-center rounded-3xl bg-control">

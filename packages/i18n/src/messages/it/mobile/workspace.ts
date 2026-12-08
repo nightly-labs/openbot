@@ -12,6 +12,8 @@ export const messages = {
   "mobile.workspace.status.attempt": "Tentativo {attempt}/{limit}",
   "mobile.workspace.status.attemptPrefix": "Tentativo ",
   "mobile.workspace.status.retryIn": "Riprova tra {seconds} secondi",
+  "mobile.workspace.status.savedCopy": "Copia salvata",
+  "mobile.workspace.status.tryNow": "Riprova",
   "mobile.workspace.section.agents": "Agenti",
   "mobile.workspace.error.directoryUnavailable": "L'elenco dei server non è disponibile.",
   "mobile.workspace.error.sectionsLoadFailed": "Impossibile caricare le cartelle. Riprova.",

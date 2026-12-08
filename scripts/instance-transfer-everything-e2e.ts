@@ -29,6 +29,7 @@ import {
 import { copiedTransferUpload } from "@openbot/team-client/team-api-requests";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/instance-transfer-everything-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-transfer-everything-"));
@@ -175,8 +176,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 function codexLog(): Array<{ method: string; params: unknown }> {
   try {
-    return readFileSync(fakeLog, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(fakeLog, "utf8"))
       .filter(Boolean)
       .map((line) => JSON.parse(line));
   } catch {

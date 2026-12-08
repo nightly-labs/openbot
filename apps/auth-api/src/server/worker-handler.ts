@@ -181,7 +181,7 @@ export function createWorkerHandler(
     const sharedPage = sharedPageCache(request, bindings.CF_VERSION_METADATA?.id, context);
     const cachedPage = await sharedPage?.cached();
     if (cachedPage) return cachedPage;
-    const response = Promise.resolve(fetchHandler(request)).then((result) => {
+    const response = Promise.resolve(fetchHandler(sharedPage?.render ?? request)).then((result) => {
       const finished = withOverloadRetryAfter(permanentTrailingSlashRedirect(request, result));
       sharedPage?.remember(finished);
       return finished;

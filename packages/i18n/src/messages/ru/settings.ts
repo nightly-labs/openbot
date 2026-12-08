@@ -806,8 +806,8 @@ export const messages = {
   "settings.voice.language.description": "Язык, на котором вы говорите. «Автоматически» определяет его по записи.",
   "settings.voice.language.modelLanguages":
     "Язык, на котором вы говорите. Эта модель знает только эти языки и не определяет язык сама.",
-  "settings.voice.language.modelDetects":
-    "Parakeet сам определяет язык речи. Чтобы задать язык, используйте Whisper, Cohere или ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet сам определяет язык речи. Если он пишет не на том языке, выберите здесь свой язык. Тогда диктовка будет использовать Whisper large-v3 turbo ({size}), и текст появится только после остановки.",
   "settings.voice.language.englishOnly":
     "Bark распознаёт только английский. Чтобы задать язык, используйте Whisper, Cohere или ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":

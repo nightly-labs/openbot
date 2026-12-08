@@ -305,6 +305,7 @@ import {
 } from "../agents/agent-error-text";
 import {
   agentTakeoverTabIds,
+  createNewestThreadLoading,
   createSideThreadWaitLoading,
   sideThreadToOpen,
   withSideThreadAttention,
@@ -2944,6 +2945,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     agents: () => workspace.state.agents,
     waits: threadWaits,
   });
+  createNewestThreadLoading({ tasks: () => agentThreads()?.tasks, agents: () => workspace.state.agents });
   const hostUsageLimits = createMemo(() => {
     const hostId = workspace.state.host?.hostId;
     if (!hostId) return undefined;
@@ -3095,10 +3097,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     },
   );
   createEffect(
-    () => ({ status: workspace.state.agentStatus, models: workspace.state.models }),
-    (value) => {
-      if (value.status) setStatus(value.status);
-      showModels(++modelsRequest, value.models);
+    () => workspace.state.agentStatus,
+    (agentStatus) => {
+      if (agentStatus) setStatus(agentStatus);
+    },
+  );
+  createEffect(
+    () => workspace.state.models,
+    (list) => {
+      showModels(++modelsRequest, list);
     },
   );
   function select(id: string) {
@@ -4049,6 +4056,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       hostedServers.closeAddServer();
                       setJoinOpen(true);
                     }}
+                    onDownloadApp={() => void window.open("/download", "_blank", "noopener")}
                     onManageServers={() => setBillingOpen(true)}
                   />
                   <Show when={workspace.runtime.ownerTransfers}>
@@ -4444,6 +4452,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       takeovers: () => workspace.state.takeovers,
                       prompts: () => workspace.state.prompts,
                       pausedAgentIds,
+                      usageLimits: () => (usageLimitsShown() ? (hostUsageLimits()?.usageLimits() ?? {}) : {}),
                     });
                     return (
                       <Conversation

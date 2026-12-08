@@ -146,6 +146,16 @@ export function containsSecret(value: string): boolean {
   return redact(value, true, "keep") !== value;
 }
 
+export function containsSecretBesidesSavedValues(value: string): boolean {
+  const pattern = registeredSecretPattern;
+  registeredSecretPattern = null;
+  try {
+    return containsSecret(value);
+  } finally {
+    registeredSecretPattern = pattern;
+  }
+}
+
 export function redactPostText(value: string): string {
   return maskWholeRegisteredSecrets(applyKeyFormatRules(value));
 }

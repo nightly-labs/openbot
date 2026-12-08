@@ -30,8 +30,9 @@ import { router } from "expo-router";
 import { Typography } from "heroui-native";
 import Check from "lucide-react-native/icons/check";
 import { useEffect, useRef, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import {
@@ -47,6 +48,8 @@ import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
 import { useNativeLabelFont } from "@/shared/lib/native-label-font";
+import { useSaveFailure } from "@/shared/lib/save-failure";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 import { type RoutineResultChoice, RoutineResultDestinationSection } from "./routine-result-destination";
@@ -101,32 +104,31 @@ function useRecordDraftGuard(dirty: boolean, pending: boolean) {
 
 function useRecordAction(
   invalidate: QueryKey = queryKeys.agentInfo(),
-  failure: MobileTextKey = "mobile.agent.record.saveFailed",
+  failureKey: MobileTextKey = "mobile.agent.record.saveFailed",
 ) {
   const { t, errorMessage } = useText();
   const client = useQueryClient();
   const lock = useRef(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   async function run(action: () => Promise<void>, done?: () => void) {
     if (lock.current) return;
     lock.current = true;
     setPending(true);
-    setError(null);
+    clear();
     try {
       await action();
       void haptics.notification("success");
       done?.();
       void client.invalidateQueries({ queryKey: invalidate });
     } catch (cause) {
-      void haptics.notification("error");
-      setError(errorMessage(cause, t(failure)));
+      fail(cause, errorMessage(cause, t(failureKey)));
     } finally {
       lock.current = false;
       setPending(false);
     }
   }
-  return { pending, error, run };
+  return { pending, error: failure?.message ?? null, cause: failure?.cause, run };
 }
 
 export function MemoryEditor({
@@ -266,14 +268,14 @@ export function MemoryEditor({
           ))}
         </SettingsSection>
       ) : null}
-      <SaveError error={inclusion.error} />
+      <SaveError error={inclusion.error} cause={inclusion.cause} />
       {memory ? (
         <SettingsSection>
           <SettingsRow
             disclosure={false}
             disabled={disabled}
             onPress={() =>
-              Alert.alert(t("mobile.agent.record.deleteMemoryTitle"), t("mobile.agent.record.deleteMemoryBody"), [
+              showConfirmSheet(t("mobile.agent.record.deleteMemoryTitle"), t("mobile.agent.record.deleteMemoryBody"), [
                 { text: t("common.cancel"), style: "cancel" },
                 {
                   text: t("common.delete"),
@@ -296,7 +298,7 @@ export function MemoryEditor({
           </SettingsRow>
         </SettingsSection>
       ) : null}
-      <SaveError error={action.error} />
+      <SaveError error={action.error} cause={action.cause} />
     </View>
   );
 }
@@ -538,8 +540,10 @@ export function RoutineEditor({
             { agentId: agent.id, routineId: result.routine.id, destination: newDestination },
             agent.serverId,
           )
-          .catch(() =>
-            Alert.alert(
+          .catch((cause: unknown) =>
+            showFailureAlert(
+              cause,
+              "routine",
               t("mobile.agent.record.resultDestination"),
               t("mobile.agent.record.resultDestination.createFailed"),
             ),
@@ -775,23 +779,27 @@ export function RoutineEditor({
             disclosure={false}
             disabled={disabled}
             onPress={() =>
-              Alert.alert(t("mobile.agent.record.deleteRoutineTitle"), t("mobile.agent.record.deleteRoutineBody"), [
-                { text: t("common.cancel"), style: "cancel" },
-                {
-                  text: t("common.delete"),
-                  style: "destructive",
-                  onPress: () =>
-                    void action.run(
-                      () =>
-                        webhookRoutine
-                          ? workspace.deleteEventRoutine({ id: webhookRoutine.id, owner: eventOwner }, agent.serverId)
-                          : port
-                            ? port.delete(routine.id)
-                            : workspace.deleteAgentRoutine(agent.id, routine.id, agent.serverId),
-                      () => setFinished(true),
-                    ),
-                },
-              ])
+              showConfirmSheet(
+                t("mobile.agent.record.deleteRoutineTitle"),
+                t("mobile.agent.record.deleteRoutineBody"),
+                [
+                  { text: t("common.cancel"), style: "cancel" },
+                  {
+                    text: t("common.delete"),
+                    style: "destructive",
+                    onPress: () =>
+                      void action.run(
+                        () =>
+                          webhookRoutine
+                            ? workspace.deleteEventRoutine({ id: webhookRoutine.id, owner: eventOwner }, agent.serverId)
+                            : port
+                              ? port.delete(routine.id)
+                              : workspace.deleteAgentRoutine(agent.id, routine.id, agent.serverId),
+                        () => setFinished(true),
+                      ),
+                  },
+                ],
+              )
             }
           >
             <Typography.Paragraph className="text-danger-text">
@@ -816,16 +824,16 @@ export function RoutineEditor({
           {t("mobile.agent.record.testStarted")}
         </Typography.Paragraph>
       ) : null}
-      <SaveError error={testRun.error} />
-      <SaveError error={rotate.error} />
+      <SaveError error={testRun.error} cause={testRun.cause} />
+      <SaveError error={rotate.error} cause={rotate.cause} />
       {givenTo && !give.error ? (
         <Typography.Paragraph accessibilityLiveRegion="polite" className="text-success-text">
           {t("mobile.agent.webhook.given", { name: givenTo })}
         </Typography.Paragraph>
       ) : null}
-      <SaveError error={give.error} />
-      <SaveError error={toggle.error} />
-      <SaveError error={action.error} />
+      <SaveError error={give.error} cause={give.cause} />
+      <SaveError error={toggle.error} cause={toggle.cause} />
+      <SaveError error={action.error} cause={action.cause} />
       {eventsSupported && routine ? (
         <RoutineWebhookActivity key={routine.id} serverId={agent.serverId} owner={eventOwner} routineId={routine.id} />
       ) : null}

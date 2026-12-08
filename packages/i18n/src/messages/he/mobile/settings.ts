@@ -65,7 +65,7 @@ export const messages = {
   "mobile.settings.sessions.title": "מכשירים מחוברים",
   "mobile.settings.sessions.loading": "טוען סשנים…",
   "mobile.settings.sessions.refresh": "רענון סשנים",
-  "mobile.settings.sessions.updateFailed": "לא ניתן לעדכן את סשני החשבון. יש לרענן ולנסות שוב.",
+  "mobile.settings.sessions.loadFailed": "לא ניתן לטעון את המכשירים המחוברים.",
   "mobile.settings.sessions.empty": "אין סשנים פעילים בחשבון.",
   "mobile.settings.sessions.row": "{kind} · פעיל לאחרונה {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · פעיל לאחרונה {date} · המכשיר הזה",
@@ -74,6 +74,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectBody":
     "הפעולה מסיימת גם את החיבורים המרוחקים הפעילים של החשבון. המכשיר יכול להתחבר שוב.",
   "mobile.settings.sessions.disconnect": "ניתוק",
+  "mobile.settings.sessions.disconnectFailed": "לא ניתן לנתק את המכשיר.",
   "mobile.settings.dictation.footer":
     "השפה שבה מדברים אל מזהה הדיבור של הטלפון, בשיחה קולית ובהכתבה. אוטומטי משתמש בשפת המקלדת שבה מקלידים, ואחריה בשפה הראשונה בהגדרות הטלפון שנתמכת.",
   "mobile.settings.dictation.automatic": "אוטומטי",
@@ -274,7 +275,6 @@ export const messages = {
   "mobile.settings.notificationRules.channels": "ערוצים",
   "mobile.settings.notificationRules.offline": "לא מחובר",
   "mobile.settings.notificationRules.loadFailed": "לא ניתן לטעון את הגדרות ההתראות של {server}.",
-  "mobile.settings.notificationRules.retry": "נסה שוב",
   "mobile.settings.notificationRules.devicesTitle": "בין מכשירים",
   "mobile.settings.notificationRules.awayOnly": "שלח לטלפון שלי רק כשאני לא ליד המחשב",
   "mobile.settings.notificationRules.awayOnlyHint": "כשאתה משתמש במחשב, הטלפון שלך נשאר שקט.",
@@ -424,6 +424,7 @@ export const messages = {
   "mobile.settings.voice.unavailable":
     "הגרסה הזו של האפליקציה אינה יכולה להקריא תשובות. יש לעדכן את האפליקציה כדי להשתמש בשיחה קולית.",
   "mobile.settings.voice.removeFailed": "לא ניתן להסיר. אפשר לנסות שוב.",
+  "mobile.settings.voice.models.chooseFailed": "לא ניתן לעבור למודל הזה. אפשר לנסות שוב.",
   "mobile.settings.voice.engine.title": "קול התשובות",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -727,7 +728,7 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "לא ניתן לטעון את קישור ההזמנה.",
   "mobile.settings.invite.unavailable": "קישורי הזמנה אינם זמינים בשרת החשבונות הזה.",
   "mobile.settings.voice.cues.title": "צלילי התחלה וסיום",
-  "mobile.settings.voice.cues.footer": "השמעת צליל קצר כששיחה קולית מתחילה וכשהיא מסתיימת.",
+  "mobile.settings.voice.cues.footer": "השמעת צליל קצר כששיחה קולית מתחילה, כשהיא מסתיימת ובכל פעם שתורך לדבר.",
   "mobile.settings.voice.profile.title": "רק הקול שלי",
   "mobile.settings.voice.profile.on": "פועל",
   "mobile.settings.voice.profile.off": "כבוי",

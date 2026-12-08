@@ -340,6 +340,7 @@ import {
   decodeDynamicIslandGeometry,
   decodeDynamicIslandPreference,
   decodeDynamicIslandPresentation,
+  decodeDynamicIslandPublishWakeToken,
 } from "./dynamic-island-decoding";
 import {
   decodeEmailAccountResult,
@@ -939,6 +940,8 @@ const openbotApi: OpenBotDesktopApi = {
     getPreference: decodeDynamicIslandPreference,
     setPreference: decodeDynamicIslandPreference,
     publishPresentation: decodeVoid,
+    requestPublishWake: decodeVoid,
+    publishWake: decodeDynamicIslandPublishWakeToken,
     getPresentation: decodeDynamicIslandPresentation,
     preference: decodeDynamicIslandPreference,
     presentation: decodeDynamicIslandPresentation,

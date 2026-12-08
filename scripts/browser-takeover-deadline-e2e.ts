@@ -797,14 +797,17 @@ try {
     return client.answered(id);
   };
 
-  await step("a question in a chat with no late answer target expires at the limit", async () => {
+  await step("a question in a chat with no late answer target stays open past the limit", async () => {
     const routine = limitedRegistry(() => null);
-    const answer = answerOf(await askQuestion(routine, "turn-limit-8", false));
-    assert.equal(answer.success, false);
-    assert.match(answer.next ?? "", /expired/);
-    assert.equal(routine.runtimeAttention().pendingPrompts.length, 0, "the question card stayed open");
-    assert.equal(routine.hasAttentionForTurn(THREAD, "turn-limit-8"), false, "the turn still waits");
-    return answer;
+    const id = nextRequest;
+    const question = askQuestion(routine, "turn-limit-8", false);
+    const limit = answerOf(await callOn(routine, "request_takeover", "turn-limit-8b"));
+    assert.equal(limit.status, "expired");
+    assert.equal(client.answers.has(id), false, "the question got an answer at the limit");
+    assert.equal(routine.runtimeAttention().pendingPrompts.length, 1, "the question card closed at the limit");
+    assert.equal(routine.hasAttentionForTurn(THREAD, "turn-limit-8"), true, "the turn stopped waiting");
+    routine.clearForTurn(THREAD, "turn-limit-8", false);
+    return { afterLimit: "open", afterTurnEnd: answerOf(await question) };
   });
 
   await step("a question of a client with answer notes detaches at the limit and gets the answer late", async () => {
@@ -898,12 +901,17 @@ try {
     return { lateAnswer: releasedAnswers.at(-1) };
   });
 
-  await step("a secret question expires at the limit", async () => {
-    const answer = answerOf(await askQuestion(limited, "turn-limit-9", true));
-    assert.equal(answer.success, false);
-    assert.match(answer.next ?? "", /expired/);
-    assert.equal(limited.runtimeAttention().pendingPrompts.length, 0, "the secret question card stayed open");
-    return answer;
+  await step("a secret question stays open past the limit", async () => {
+    const id = nextRequest;
+    const secret = askQuestion(limited, "turn-limit-9", true);
+    const other = answerOf(await askQuestion(limited, "turn-limit-9b", false));
+    assert.equal(other.status, "waiting");
+    assert.equal(client.answers.has(id), false, "the secret question got an answer at the limit");
+    const open = limited.runtimeAttention().pendingPrompts.map((prompt) => String(prompt.requestId));
+    assert(open.includes(String(id)), "the secret question card closed at the limit");
+    limited.clearForTurn(THREAD, "turn-limit-9", false);
+    limited.expireDetached(AGENT, THREAD);
+    return { afterLimit: "open", afterTurnEnd: answerOf(await secret) };
   });
 
   const failedFill = async (turnId: string, failure: Error) => {

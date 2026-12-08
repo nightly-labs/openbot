@@ -609,6 +609,12 @@ On a server, root runs `openbot-hosted-update`:
    start was 5 minutes ago. Reading is not use. Server Settings shows this wait as "other work",
    because `host-update-v1` has no reason for it. The automatic update switch of a hosted server
    is always on.
+   "When idle" also waits while an agent has background work after its turn, such as a background
+   subagent or a background command (`background-work`, shown as an agent turn). Claude and ACP
+   agents report this work; Codex agents do not. Each background task holds the update for at most
+   4 hours, and after the maximum wait the update ignores it. While the restart waits only for
+   background work, routines run. A process that an agent starts with `setsid` or `nohup` is not
+   background work: the restart stops it with the unit (#18631).
 
 boat saves `/opt` by the paths that change, and it does not look into a directory that a rename
 moves. After the next stop, such a directory is empty or has its old files. So a release gets to
@@ -958,8 +964,9 @@ The unit (`openbot.service`):
 
 The app (`ServerMemory`) reads the memory every 5 s. The free memory is the smaller of
 `MemAvailable` and the free memory of the unit's cgroup (cgroup v2 `memory.max − memory.current`,
-plus `inactive_file` and half of `active_file` from `memory.stat`: the kernel takes that file cache
-back before the OOM killer acts. The other half of the active cache counts as used, because it can
+plus `inactive_file`, half of `active_file` and `slab_reclaimable` from `memory.stat`: the kernel
+takes that file cache and the reclaimable dentry and inode cache back before the OOM killer acts.
+The other half of the active cache counts as used, because it can
 be program code that runs). Each turn that started in the last 60 s counts 300 MB more, so routines that start together
 do not all pass the check before their processes grow. A start that fails counts nothing.
 

@@ -1675,7 +1675,8 @@ export class MessagingService {
           if (result.status === "busy") {
             if (
               !this.#quietEnd(live.record.connectionId, message.target) &&
-              !this.#withoutStatusPost(live.record.connectionId, message.target)
+              (live.record.platform === "whatsapp-agent" ||
+                !this.#withoutStatusPost(live.record.connectionId, message.target))
             )
               yield* adapter
                 .post(message.target, { text: sourceText("status.messaging.busy") })

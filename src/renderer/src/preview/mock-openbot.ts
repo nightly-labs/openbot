@@ -1509,6 +1509,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       publishPresentation: async (presentation) => {
         dynamicIslandPresentation = clone(presentation);
       },
+      requestPublishWake: async () => undefined,
+      onPublishWake: () => () => undefined,
       getPresentation: async () => clone(dynamicIslandPresentation),
       getBuiltInDisplayGeometry: async () => ({ width: 192, height: 32 }),
       openBrowserTakeover: async () => undefined,

@@ -16,11 +16,11 @@ import { Directory, File, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { useMemo, useRef, useState } from "react";
 import { attachmentSizeBucket } from "@/features/analytics/events";
-import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { reportMobileNotification, showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
-import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { readFileBase64 } from "@/shared/lib/read-file-base64";
+import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { cropPage, liveDocumentScanAvailable, type ScannedPage, scanDocument } from "../model/document-scanner";
 import { type ImageDimensions, imageDimensions } from "../model/image-dimensions";
@@ -275,8 +275,16 @@ export function useChatAttachments(
     try {
       if (itemsRef.current.length >= INPUT_LIMITS.attachments) throw new Error(limitMessage());
       if (isIOS && !Device.isDevice) throw new Error(t("mobile.chat.attachment.cameraUnavailable"));
-      if (!(await ImagePicker.requestCameraPermissionsAsync()).granted)
-        throw new Error(t("mobile.chat.attachment.cameraPermission"));
+      if (!(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+        mobileAnalytics.track("attachment_action", {
+          action: "select",
+          result: "failed",
+          failure_code: "permission_denied",
+        });
+        reportMobileNotification(undefined, "turn", "alert");
+        showPermissionSheet("camera", t("mobile.chat.attachment.cameraPermission"));
+        return false;
+      }
     } catch (error) {
       reportFailures([error]);
       return false;
@@ -355,7 +363,6 @@ export function useChatAttachments(
       result: "failed",
       failure_code: "operation_failed",
     });
-    void haptics.notification("error");
     showFailureAlert(
       failures[0],
       "turn",

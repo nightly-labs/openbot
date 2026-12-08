@@ -43,7 +43,7 @@ interface Report {
   toolAfterCancel?: { status: string | null; error: string | null };
   retry?: { status: string | null; reply: string; elapsedMs: number };
   retryForever?: { status: string | null; error: string | null; elapsedMs: number };
-  rateLimitRetry?: { status: string | null; reply: string; elapsedMs: number };
+  rateLimitRetry?: { status: string | null; reply: string; elapsedMs: number; progress: string[] };
   vibeRetry?: { status: string | null; reply: string; elapsedMs: number; progress: string[] };
   endpointStall?: { status: string | null; error: string | null };
   slowEndpoint?: { status: string | null; reply: string; elapsedMs: number };
@@ -282,14 +282,34 @@ try {
   assert.ok(forever.elapsedMs < RETRY_MS * 4, "Later retries did not keep the turn open.");
 
   const rateThread = await startThread(retrying, { cwd: workspace });
+  const rateProgress: string[] = [];
+  const noteRateProgress = (notification: AppServerNotification) => {
+    if (notification.method !== "openbot/turn-progress" || getString(notification.params, "threadId") !== rateThread)
+      return;
+    const detail = getString(notification.params, "detail");
+    if (detail) rateProgress.push(detail);
+  };
+  retrying.on("notification", noteRateProgress);
   const rateLimited = await timed(() =>
     runTurn(retrying, rateThread, { text: "retry-rate-limit", timeoutMs: RETRY_STALL_MS * 10 }),
   );
+  retrying.off("notification", noteRateProgress);
   report.rateLimitRetry = {
     status: rateLimited.value.status,
     reply: rateLimited.value.reply,
     elapsedMs: rateLimited.elapsedMs,
+    progress: rateProgress,
   };
+  assert.deepEqual(
+    rateProgress,
+    [
+      ...[1, 2, 3].map((attempt) =>
+        sourceText("status.provider.modelRetryRateLimited", { provider: "OpenCode", attempt }),
+      ),
+      sourceText("status.provider.modelRetryRecovered"),
+    ],
+    "Each rate limit retry shows its status, and the answer after it shows the recovery.",
+  );
   assert.equal(rateLimited.value.status, "completed", "Rate limit retries keep the turn open.");
   assert.equal(rateLimited.value.reply, "ok", "The answer after the rate limit retries is the turn's answer.");
   assert.ok(

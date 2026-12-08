@@ -25,6 +25,7 @@ import {
   type VoiceModelId,
   type VoiceModelInfo,
   WHISPER_LANGUAGES,
+  whisperModelBytes,
   XAI_SPEECH_VOICES,
 } from "@openbot/contracts/ipc";
 import { shortVoiceServerModel, voiceServerHost } from "@openbot/contracts/voice-server";
@@ -74,7 +75,6 @@ const VOICE_OPTIONS: Record<"local" | SpeechKeyProvider, string[]> = {
 };
 
 const FIXED_LANGUAGE: Partial<Record<VoiceModelInfo["id"], { language: VoiceLanguage; description: AppTextKey }>> = {
-  "parakeet-tdt-0.6b-v3": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.modelDetects" },
   "parakeet-ultra": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.findsItself" },
   "qwen3-asr-0.6b": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.findsItself" },
   "sense-voice-small": { language: AUTOMATIC_VOICE_LANGUAGE, description: "settings.voice.language.findsItself" },
@@ -134,8 +134,10 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
     const model = activeModel();
     return model && !model.supportsLanguage && !serverDictates() ? FIXED_LANGUAGE[model.id] : undefined;
   };
+  const parakeetFindsLanguage = () => !serverDictates() && settings()?.modelId === "parakeet-tdt-0.6b-v3";
   const modelLanguages = createMemo(() => (serverDictates() ? undefined : activeModel()?.languages));
   const shownLanguage = (): VoiceLanguage | null => {
+    if (parakeetFindsLanguage()) return AUTOMATIC_VOICE_LANGUAGE;
     const fixed = fixedLanguage();
     if (fixed) return fixed.language;
     const model = activeModel();
@@ -144,11 +146,18 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
     return model && !serverDictates() ? modelLanguage(model, saved) : saved;
   };
   const languageDescription = (): string => {
+    if (parakeetFindsLanguage())
+      return t("settings.voice.language.parakeetChoose", { size: format.fileSize(whisperModelBytes()) });
     const fixed = fixedLanguage();
     if (fixed) return t(fixed.description);
     return t(modelLanguages() ? "settings.voice.language.modelLanguages" : "settings.voice.language.description");
   };
-  const languageLocked = () => !settings() || (!serverDictates() && activeModel()?.supportsLanguage === false);
+  const languageLocked = () =>
+    !settings() || (!serverDictates() && activeModel()?.supportsLanguage === false && !parakeetFindsLanguage());
+  const chooseLanguage = (language: VoiceLanguage) => {
+    if (parakeetFindsLanguage()) props.store.useModelForLanguage("whisper-turbo", language);
+    else props.store.setLanguage(language);
+  };
   const languageName = (language: VoiceLanguage) =>
     language === AUTOMATIC_VOICE_LANGUAGE ? t("settings.voice.language.automatic") : t(VOICE_LANGUAGE_NAME[language]);
   const languageOptions = createMemo((): VoiceLanguage[] => {
@@ -421,7 +430,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
                 class="settings-modal-select"
                 options={languageOptions()}
                 value={shownLanguage()}
-                onChange={(next) => next && next !== shownLanguage() && props.store.setLanguage(next)}
+                onChange={(next) => next && next !== shownLanguage() && chooseLanguage(next)}
                 disabled={languageLocked()}
                 placement="bottom-end"
                 itemComponent={(selectProps) => (

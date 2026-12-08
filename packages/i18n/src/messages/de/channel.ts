@@ -19,6 +19,8 @@ export const messages = {
   "channel.conversation.waitFolder": "Wartet – {holder} nutzt den Ordner {folder} vor {name}",
   "channel.conversation.waitBrowser": "Wartet – {holder} nutzt den Browser vor {name}",
   "channel.conversation.waitHere": "Wartet – {name} beendet zuerst eine andere Aufgabe",
+  "channel.conversation.waitLimit": "Wartet – {name} hat sein Nutzungslimit erreicht",
+  "channel.conversation.waitLimitReset": "Wartet – {name} hat sein Nutzungslimit bis {reset} erreicht",
   "channel.conversation.askSomeoneElse": "Jemand anderen fragen",
   "channel.conversation.archivedNotice": "Gelöschter Kanal. Nur Vorschau.",
   "channel.composer.label": "Nachricht an den Kanal",

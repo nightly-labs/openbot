@@ -7,6 +7,7 @@ import { createOpenBotLogger } from "@openbot/logging";
 import type { RemoteRequestRecord } from "@openbot/team-client/sync-profile";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
 import { argument, WAIT_MS } from "./channel-e2e-support";
+import { completeLines } from "./complete-lines";
 import { type Spread, spread } from "./dev-automation/bench-stats";
 import { assertMutationAllowed, connectToDevApp } from "./dev-automation/cdp-client";
 import { type DevInstanceRecord, readDevInstanceRecords } from "./dev-automation/instance-registry";
@@ -427,7 +428,7 @@ interface TraceLine {
 function readTrace(path: string): TraceLine[] {
   if (!existsSync(path)) return [];
   const lines: TraceLine[] = [];
-  for (const text of readFileSync(path, "utf8").split("\n")) {
+  for (const text of completeLines(readFileSync(path, "utf8"))) {
     if (!text) continue;
     const value = JSON.parse(text);
     if (isDynamicRecord(value) && isString(value.at) && isString(value.name) && isNumber(value.durationMs))
@@ -452,7 +453,7 @@ function readSyncFile(path: string): SyncFile {
   let started = 0;
   let processLine: SyncFile["process"] = null;
   const text = existsSync(path) ? readFileSync(path, "utf8") : "";
-  for (const line of text.split("\n")) {
+  for (const line of completeLines(text)) {
     if (!line) continue;
     const value = JSON.parse(line);
     if (!isDynamicRecord(value)) continue;
