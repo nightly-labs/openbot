@@ -18,6 +18,8 @@ export const messages = defineMessages("status.agent", {
   "status.agent.contextCleared": "Context cleared. A new chat starts here.",
   "status.agent.instructionsChanged": "Updated its instructions",
   "status.agent.modelSwitchedForLimit": "Usage limit reached. Switched to {model}.",
+  "status.agent.modelSwitchedForLimitStartedWork":
+    "Usage limit reached after the work started, so it continued on {model}, the first available model in the backup order.",
   "status.agent.modelReturnedAfterLimit": "Usage limit ended. Switched back to {model}.",
   "status.agent.routineSkippedRunOpen": "Skipped: the last run had not finished",
   "status.agent.routineSkippedUsageLimit": "Skipped: usage limit reached",

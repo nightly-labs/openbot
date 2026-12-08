@@ -8,6 +8,8 @@ export const messages = {
   "status.agent.contextCleared": "Context gewist. Hier begint een nieuwe chat.",
   "status.agent.instructionsChanged": "Heeft zijn instructies bijgewerkt",
   "status.agent.modelSwitchedForLimit": "Gebruikslimiet bereikt. Overgeschakeld naar {model}.",
+  "status.agent.modelSwitchedForLimitStartedWork":
+    "Gebruikslimiet bereikt nadat het werk begon. Het werk ging verder op {model}, het eerste beschikbare model in de volgorde van reservemodellen.",
   "status.agent.modelReturnedAfterLimit": "Gebruikslimiet voorbij. Teruggeschakeld naar {model}.",
   "status.agent.routineSkippedRunOpen": "Overgeslagen: de vorige uitvoering was nog niet klaar",
   "status.agent.routineSkippedUsageLimit": "Overgeslagen: gebruikslimiet bereikt",
