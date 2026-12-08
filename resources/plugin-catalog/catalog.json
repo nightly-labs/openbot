@@ -933,6 +933,12 @@
       "detailSha256": "ec416ff53473806862f9bf4b3adcfc9bacd45f8d1d31609d9066655b3831c2db"
     },
     {
+      "slug": "invited",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "46e4b7cfb4fa0ecc876e91d56c541d864d7512af3b8cc0bf3923999692772710"
+    },
+    {
       "slug": "jobtread",
       "version": "1.0.0",
       "featured": false,
