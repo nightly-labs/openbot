@@ -42,7 +42,14 @@ async function chipText(page: Page, label: string): Promise<string> {
   return (await page.getByRole("button", { name: label }).first().innerText()).trim();
 }
 
-async function closedChipKey(page: Page, base: URL, story: string, chip: string, key: string): Promise<Check> {
+async function closedChipKey(
+  page: Page,
+  base: URL,
+  story: string,
+  chip: string,
+  key: string,
+  menuExpected = true,
+): Promise<Check> {
   const check: Check = {
     name: `${chip} + ${key}`,
     story,
@@ -56,7 +63,7 @@ async function closedChipKey(page: Page, base: URL, story: string, chip: string,
   try {
     await page.goto(storyUrl(base, story), { waitUntil: "load" });
     const trigger = page.getByRole("button", { name: chip }).first();
-    await trigger.waitFor({ state: "visible" });
+    await trigger.waitFor({ state: "visible", timeout: 120_000 });
     check.before = await chipText(page, chip);
     await trigger.focus();
     await page.keyboard.press(key);
@@ -73,7 +80,7 @@ async function closedChipKey(page: Page, base: URL, story: string, chip: string,
     }
     check.after = await chipText(page, chip);
     assert.equal(check.after, check.before, "A key on a closed chip must not change its value.");
-    assert.ok(check.menuOpened, "A key on a closed chip must open its menu.");
+    if (menuExpected) assert.ok(check.menuOpened, "A key that would change a closed chip must open its menu.");
     check.passed = true;
   } catch (error) {
     check.error = errorText(error);
@@ -97,7 +104,7 @@ async function menuChoice(page: Page, base: URL): Promise<Check> {
   try {
     await page.goto(storyUrl(base, story), { waitUntil: "load" });
     const trigger = page.getByRole("button", { name: chip }).first();
-    await trigger.waitFor({ state: "visible" });
+    await trigger.waitFor({ state: "visible", timeout: 120_000 });
     check.before = await chipText(page, chip);
     await trigger.click();
     await page.getByRole("listbox").waitFor({ state: "visible" });
@@ -135,6 +142,7 @@ async function main() {
     for (const key of ["w", "m", "ArrowRight", "ArrowLeft"]) {
       report.checks.push(await closedChipKey(page, base, card, frequency, key));
     }
+    report.checks.push(await closedChipKey(page, base, card, frequency, "d", false));
     report.checks.push(
       await closedChipKey(page, base, "routines-schedule-picker--monthly", t("routine.picker.dayOfMonth"), "d"),
     );

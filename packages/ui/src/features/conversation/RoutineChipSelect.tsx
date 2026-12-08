@@ -45,7 +45,7 @@ export function RoutineChipSelect(props: RoutineChipSelectProps) {
       onChange={(option) => {
         if (!option || option.value === props.value) return;
         if (!open()) {
-          changeOpen(true);
+          queueMicrotask(() => changeOpen(true));
           return;
         }
         props.onChange(option.value);
