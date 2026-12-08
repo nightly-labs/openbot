@@ -880,14 +880,15 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         {
           ...cliPathEnvironment(cli),
           ...serverEnvironment,
-          ...context.accountEnvironment,
           ...variables,
+          ...context.accountEnvironment,
         },
         context.codexTurnContext,
         overrides,
         overrides.length > 0 ? CODEX_ADDRESS_VARIABLE : undefined,
         context.launchProcess,
         cli.version,
+        context.accountEnvironment?.CODEX_HOME,
       );
     },
     authState: (account) => ({ kind: "chatgpt", email: account?.email ?? null }),

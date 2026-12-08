@@ -350,6 +350,8 @@ export const messages = {
   "error.provider.claudeTurnActive": "Bağlamını yenilemeden önce etkin Claude turunun bitmesini bekleyin.",
   "error.provider.codexLoginRequired":
     "Codex için ChatGPT aboneliğiyle oturum açmanız gerekir. `codex login` komutunu çalıştırın.",
+  "error.provider.codexAccountHomeMismatch":
+    "Codex bu hesabın klasörünü kullanmadı. OpenBot'un yönettiği çalışma ortamını veya CODEX_HOME değerini koruyan bir CLI kullanın.",
   "error.provider.cliUpdateFailed": "OpenBot {provider} CLI'sini güncelleyemedi. {reason}",
   "error.provider.tryAgain": "Tekrar deneyin.",
   "error.provider.noAgentProcess": "{provider} bu ajan için çalışan bir işleme sahip değil.",

@@ -304,6 +304,8 @@ export const messages = {
   "error.provider.noneReady": "沒有可用的助手供應商。",
   "error.provider.claudeTurnActive": "請等待目前 Claude 對話結束，再重新整理其上下文。",
   "error.provider.codexLoginRequired": "Codex 需要 ChatGPT 訂閱登入。請執行 `codex login`。",
+  "error.provider.codexAccountHomeMismatch":
+    "Codex 未使用此帳號的資料夾。請使用由 OpenBot 管理的執行環境，或保留 CODEX_HOME 的 CLI。",
   "error.provider.cliUpdateFailed": "OpenBot 無法更新 {provider} CLI。{reason}",
   "error.provider.tryAgain": "請重試。",
   "error.provider.noAgentProcess": "{provider} 沒有為該助手執行程序。",

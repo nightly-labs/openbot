@@ -326,6 +326,8 @@ export const messages = {
   "error.provider.noneReady": "אין ספק סוכנים מוכן.",
   "error.provider.claudeTurnActive": "יש להמתין לפעולה הפעילה של Claude לפני רענון ההקשר שלו.",
   "error.provider.codexLoginRequired": "Codex דורש התחברות עם מנוי ChatGPT. יש להריץ `codex login`.",
+  "error.provider.codexAccountHomeMismatch":
+    "Codex לא השתמש בתיקייה של החשבון הזה. יש להשתמש בסביבת ההפעלה המנוהלת של OpenBot או ב־CLI ששומר על CODEX_HOME.",
   "error.provider.cliUpdateFailed": "OpenBot לא הצליח לעדכן את ה-CLI של {provider}. {reason}",
   "error.provider.tryAgain": "יש לנסות שוב.",
   "error.provider.noAgentProcess": "ל-{provider} אין תהליך שרץ עבור הסוכן הזה.",

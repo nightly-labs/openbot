@@ -346,6 +346,8 @@ export const messages = {
   "error.provider.noneReady": "준비된 에이전트 제공자가 없어요.",
   "error.provider.claudeTurnActive": "컨텍스트를 새로 고치기 전에 진행 중인 Claude 턴이 끝날 때까지 기다려 주세요.",
   "error.provider.codexLoginRequired": "Codex에는 ChatGPT 구독 로그인이 필요해요. `codex login`을 실행하세요.",
+  "error.provider.codexAccountHomeMismatch":
+    "Codex가 이 계정의 폴더를 사용하지 않았어요. OpenBot 관리 런타임이나 CODEX_HOME을 유지하는 CLI를 사용하세요.",
   "error.provider.cliUpdateFailed": "OpenBot이 {provider} CLI를 업데이트할 수 없었어요. {reason}",
   "error.provider.tryAgain": "다시 시도해 주세요.",
   "error.provider.noAgentProcess": "{provider}에서 이 에이전트를 위해 실행 중인 프로세스가 없어요.",

@@ -91,7 +91,7 @@ const finish = (threadId, turnId) => {
 const answer = (message) => {
   const params = message.params || {};
   switch (message.method) {
-    case "initialize": return write({ id: message.id, result: {} });
+    case "initialize": return write({ id: message.id, result: { codexHome: process.env.CODEX_HOME } });
     case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: process.env.CODEX_HOME.startsWith(${JSON.stringify(accountsRoot)}) ? "team-b@example.com" : "codex@example.com" } } });
     case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
     case "model/list": return write({ id: message.id, result: { data: process.env.CODEX_HOME.startsWith(${JSON.stringify(accountsRoot)}) ? ${JSON.stringify(ACCOUNT_CATALOG)} : ${JSON.stringify(CATALOG)} } });

@@ -349,6 +349,8 @@ export const messages = {
   "error.provider.noneReady": "Er is geen agentaanbieder klaar.",
   "error.provider.claudeTurnActive": "Wacht op de actieve Claude-beurt voordat je de context vernieuwt.",
   "error.provider.codexLoginRequired": "Codex vereist inloggen met een ChatGPT-abonnement. Voer `codex login` uit.",
+  "error.provider.codexAccountHomeMismatch":
+    "Codex heeft de map van dit account niet gebruikt. Gebruik de door OpenBot beheerde runtime of een CLI die CODEX_HOME behoudt.",
   "error.provider.cliUpdateFailed": "OpenBot kon de {provider} CLI niet bijwerken. {reason}",
   "error.provider.tryAgain": "Probeer het opnieuw.",
   "error.provider.noAgentProcess": "{provider} heeft geen proces dat draait voor deze agent.",

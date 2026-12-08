@@ -353,6 +353,8 @@ export const messages = {
   "error.provider.noneReady": "Nessun provider di agenti è pronto.",
   "error.provider.claudeTurnActive": "Attendi il turno attivo di Claude prima di aggiornare il suo contesto.",
   "error.provider.codexLoginRequired": "Codex richiede l'accesso con un abbonamento ChatGPT. Esegui `codex login`.",
+  "error.provider.codexAccountHomeMismatch":
+    "Codex non ha usato la cartella di questo account. Usa il runtime gestito da OpenBot o una CLI che mantenga CODEX_HOME.",
   "error.provider.cliUpdateFailed": "OpenBot non è riuscito ad aggiornare la CLI di {provider}. {reason}",
   "error.provider.tryAgain": "Riprova.",
   "error.provider.noAgentProcess": "{provider} non ha nessun processo in esecuzione per questo agente.",

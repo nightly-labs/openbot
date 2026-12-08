@@ -324,6 +324,8 @@ export const messages = {
   "error.provider.noneReady": "لا يوجد مزوّد وكلاء جاهز.",
   "error.provider.claudeTurnActive": "انتظر انتهاء دور Claude النشط قبل تحديث سياقه.",
   "error.provider.codexLoginRequired": "يتطلب Codex تسجيل الدخول باشتراك ChatGPT. شغّل `codex login`.",
+  "error.provider.codexAccountHomeMismatch":
+    "لم يستخدم Codex مجلد هذا الحساب. استخدم بيئة التشغيل التي يديرها OpenBot أو واجهة أوامر تحافظ على CODEX_HOME.",
   "error.provider.cliUpdateFailed": "تعذّر على OpenBot تحديث واجهة {provider} CLI. {reason}",
   "error.provider.tryAgain": "أعد المحاولة.",
   "error.provider.noAgentProcess": "لا توجد عملية {provider} قيد التشغيل لهذا الوكيل.",

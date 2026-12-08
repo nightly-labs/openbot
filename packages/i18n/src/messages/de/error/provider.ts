@@ -361,6 +361,8 @@ export const messages = {
     "Warte auf den Abschluss des aktiven Claude-Durchlaufs, bevor du seinen Kontext aktualisierst.",
   "error.provider.codexLoginRequired":
     "Codex erfordert eine Anmeldung mit einem ChatGPT-Abonnement. Führe `codex login` aus.",
+  "error.provider.codexAccountHomeMismatch":
+    "Codex hat den Ordner dieses Kontos nicht verwendet. Verwende die von OpenBot verwaltete Laufzeit oder eine CLI, die CODEX_HOME beibehält.",
   "error.provider.cliUpdateFailed": "OpenBot konnte die CLI von {provider} nicht aktualisieren. {reason}",
   "error.provider.tryAgain": "Versuche es erneut.",
   "error.provider.noAgentProcess": "{provider} hat keinen laufenden Prozess für diesen Agenten.",

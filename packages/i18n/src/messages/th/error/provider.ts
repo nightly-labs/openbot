@@ -310,6 +310,8 @@ export const messages = {
   "error.provider.noneReady": "ยังไม่มีผู้ให้บริการเอเจนต์ที่พร้อมใช้งาน",
   "error.provider.claudeTurnActive": "รอให้รอบของ Claude ที่ทำงานอยู่เสร็จก่อนรีเฟรชบริบท",
   "error.provider.codexLoginRequired": "Codex ต้องลงชื่อเข้าใช้ด้วยการสมัครสมาชิก ChatGPT รัน `codex login`",
+  "error.provider.codexAccountHomeMismatch":
+    "Codex ไม่ได้ใช้โฟลเดอร์ของบัญชีนี้ ใช้รันไทม์ที่ OpenBot จัดการหรือ CLI ที่คงค่า CODEX_HOME ไว้",
   "error.provider.cliUpdateFailed": "OpenBot ไม่สามารถอัปเดต {provider} CLI ได้ {reason}",
   "error.provider.tryAgain": "ลองอีกครั้ง",
   "error.provider.noAgentProcess": "{provider} ไม่มีโปรเซสที่ทำงานอยู่สำหรับเอเจนต์นี้",

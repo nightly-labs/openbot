@@ -356,6 +356,8 @@ export const messages = {
   "error.provider.claudeTurnActive": "Espera a que termine el turno activo de Claude antes de actualizar su contexto.",
   "error.provider.codexLoginRequired":
     "Codex requiere iniciar sesión con una suscripción de ChatGPT. Ejecuta `codex login`.",
+  "error.provider.codexAccountHomeMismatch":
+    "Codex no usó la carpeta de esta cuenta. Usa el entorno gestionado por OpenBot o una CLI que conserve CODEX_HOME.",
   "error.provider.cliUpdateFailed": "OpenBot no pudo actualizar la CLI de {provider}. {reason}",
   "error.provider.tryAgain": "Inténtalo de nuevo.",
   "error.provider.noAgentProcess": "{provider} no tiene ningún proceso en ejecución para este agente.",

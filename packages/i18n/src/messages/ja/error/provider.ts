@@ -359,6 +359,8 @@ export const messages = {
   "error.provider.claudeTurnActive": "コンテキストを更新する前に、実行中の Claude のターンが終わるまでお待ちください。",
   "error.provider.codexLoginRequired":
     "Codex には ChatGPT サブスクリプションでのサインインが必要です。`codex login` を実行してください。",
+  "error.provider.codexAccountHomeMismatch":
+    "Codex はこのアカウントのフォルダーを使用しませんでした。OpenBot が管理するランタイムか、CODEX_HOME を維持する CLI を使用してください。",
   "error.provider.cliUpdateFailed": "OpenBot は {provider} CLI を更新できませんでした。{reason}",
   "error.provider.tryAgain": "もう一度お試しください。",
   "error.provider.noAgentProcess": "{provider} には、このエージェント用に実行中のプロセスがありません。",

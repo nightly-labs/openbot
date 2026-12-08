@@ -303,6 +303,8 @@ export const messages = {
   "error.provider.noneReady": "没有可用的助手服务商。",
   "error.provider.claudeTurnActive": "请等待当前 Claude 对话结束，再刷新其上下文。",
   "error.provider.codexLoginRequired": "Codex 需要 ChatGPT 订阅登录。请运行 `codex login`。",
+  "error.provider.codexAccountHomeMismatch":
+    "Codex 未使用此账号的文件夹。请使用由 OpenBot 管理的运行环境，或保留 CODEX_HOME 的 CLI。",
   "error.provider.cliUpdateFailed": "OpenBot 无法更新 {provider} CLI。{reason}",
   "error.provider.tryAgain": "请重试。",
   "error.provider.noAgentProcess": "{provider} 没有为该助手运行进程。",

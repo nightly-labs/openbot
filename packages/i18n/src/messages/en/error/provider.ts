@@ -338,6 +338,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.noneReady": "No agent provider is ready.",
   "error.provider.claudeTurnActive": "Wait for the active Claude turn before refreshing its context.",
   "error.provider.codexLoginRequired": "Codex requires a ChatGPT subscription login. Run `codex login`.",
+  "error.provider.codexAccountHomeMismatch":
+    "Codex did not use this account's folder. Use the OpenBot-managed runtime or a CLI that preserves CODEX_HOME.",
   "error.provider.cliUpdateFailed": "OpenBot could not update the {provider} CLI. {reason}",
   "error.provider.tryAgain": "Try again.",
   "error.provider.noAgentProcess": "{provider} has no process running for this agent.",

@@ -342,6 +342,8 @@ export const messages = {
   "error.provider.noneReady": "Ни один провайдер агентов не готов.",
   "error.provider.claudeTurnActive": "Дождитесь завершения текущего хода Claude, прежде чем обновлять его контекст.",
   "error.provider.codexLoginRequired": "Codex требует входа с подпиской ChatGPT. Выполните `codex login`.",
+  "error.provider.codexAccountHomeMismatch":
+    "Codex не использовал папку этой учётной записи. Используйте среду под управлением OpenBot или CLI, который сохраняет CODEX_HOME.",
   "error.provider.cliUpdateFailed": "OpenBot не смог обновить {provider} CLI. {reason}",
   "error.provider.tryAgain": "Повторите попытку.",
   "error.provider.noAgentProcess": "У {provider} нет запущенного процесса для этого агента.",
