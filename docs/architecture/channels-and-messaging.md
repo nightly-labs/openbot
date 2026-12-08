@@ -582,8 +582,7 @@ the person asks for another member or for help, or when a part clearly needs ano
 | --- | --- | --- |
 | Packet budget | 120,000 characters (`CONTEXT_CHARACTERS`) | `channel-history.ts` |
 | Transcript part | budget / 4 (`TRANSCRIPT_SHARE`), newest first | `newest()` |
-| Summary in `prepare` | when the recent messages are more than the transcript part; it keeps the newest half of that part | `summarize` |
-| Summary after a turn | at 0.75 of that threshold (`AHEAD_SHARE`), in the background | `ChannelService.#summarizeAhead` |
+| Summary | after a turn and after each packet, in the background, when the recent messages are more than 0.75 of the transcript part (`AHEAD_SHARE`); it keeps the newest half of that part | `ChannelService.#summarizeAhead` |
 | Assignment again at the end | when 2,000 characters or less | `REPEATED_ASSIGNMENT_CHARACTERS` |
 | Provider compaction | at 80% of the context window, or before a turn whose input would fill it over 80% | `ContextCompaction` |
 | `channel_history` page | 24,000 characters (`HISTORY_PAGE_CHARACTERS`); a longer message is cut at 16,000 | `boundedHistoryPage` |
@@ -595,9 +594,11 @@ the person asks for another member or for help, or when a part clearly needs ano
 
 - The packet starts with the current assignment. A short assignment comes again at the end, because
   a provider can cut a long message (#3630).
-- The summary keeps the recent messages under the transcript part, so a message is in the summary
-  or in the transcript. Only when the oldest recent message still streams does the summary wait,
-  and the transcript then leaves out older messages with a line that tells how to read them.
+- `prepare` does not wait for a summary: a summary call can take up to 2 minutes (#26039). It uses
+  the last saved summary, and the transcript leaves out the older messages that do not fit, with a
+  line that tells how to read them. The summary keeps the recent messages under the transcript part,
+  so when it is current, a message is in the summary or in the transcript. Only when the oldest
+  recent message still streams does the summary wait.
 - The task facts in the packet have no instruction or expected result: the assignment block gives
   them.
 - The summary block is reference only. The request messages of the task are always in "Referenced
@@ -658,9 +659,8 @@ the person asks for another member or for help, or when a part clearly needs ano
   thread yet, the pane shows only the tabs that exist. The Files pane reads the `channel` storage
   scope: the files of the channel's messages, as the chat Files pane reads one conversation. Voice and
   the side question stay in agent chats.
-- After a turn, a channel starts one background summary. `prepare` waits for it only when its own
-  budget needs a summary (`ChannelHistory.needsSummary`), so a turn does not summarize the same
-  messages again. A deleted channel stops the summary. It does not start when it would take the
+- After a turn and after each packet, a channel starts one background summary when none runs. The
+  next packet uses it when it is saved. A deleted channel stops the summary. It does not start when it would take the
   last generation slot of `ProfileClients`: the next packet makes the summary. It uses the member's
   reasoning effort only on the member's own model.
 - The log line "A channel packet was prepared." gives the size of each part (`packetParts`,

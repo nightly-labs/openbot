@@ -398,7 +398,6 @@ const summarize = Effect.fn("ChannelHistory.summarize")(function* (
   let { reset, recent } = yield* channelSync(() =>
     recentConversation(dependencies.store, channelId, summary.throughSequence),
   );
-  let summaryPasses = 0;
   const limit = Math.floor(characterBudget * TRANSCRIPT_SHARE);
   while (render(recent).length > limit && recent.length > 1) {
     const old: ChannelMessage[] = [];
@@ -417,7 +416,6 @@ const summarize = Effect.fn("ChannelHistory.summarize")(function* (
     if (oversized) old.push(oversized);
     const inputs = oversized ? parts(render([oversized]), Math.floor(characterBudget / 2)) : [render(old)];
     let text = summary.text;
-    summaryPasses += 1;
     for (const input of inputs) {
       text = yield* dependencies.generate(
         lead,
@@ -456,7 +454,7 @@ const summarize = Effect.fn("ChannelHistory.summarize")(function* (
       recentConversation(dependencies.store, channelId, summary.throughSequence),
     ));
   }
-  return { reset, summary, recent, summaryPasses };
+  return { reset, summary, recent };
 });
 
 class ChannelHistoryDependencies extends Context.Service<
@@ -478,13 +476,6 @@ export class ChannelHistory {
     this.#layer = Layer.succeed(ChannelHistoryDependencies, { store, generate, memories });
   }
 
-  needsSummary(channelId: string, requestedBudget = CONTEXT_CHARACTERS): boolean {
-    const limit = Math.floor(Math.min(CONTEXT_CHARACTERS, requestedBudget) * TRANSCRIPT_SHARE);
-    const throughSequence = this.store.summary(channelId).throughSequence;
-    const { recent } = recentConversation(this.store, channelId, throughSequence);
-    return render(recent).length > limit && recent.length > 1;
-  }
-
   readonly summarizeAhead = (
     channelId: string,
     lead: AgentSummary,
@@ -499,7 +490,6 @@ export class ChannelHistory {
     function* (
       task: ChannelTask,
       agent: AgentSummary,
-      lead: AgentSummary | undefined,
       delivered: DeliveredChannelContext | null,
       peers: readonly string[],
       requestedBudget = CONTEXT_CHARACTERS,
@@ -519,28 +509,12 @@ export class ChannelHistory {
       const dependencies = yield* ChannelHistoryDependencies;
       const characterBudget = Math.min(CONTEXT_CHARACTERS, requestedBudget);
       const channel = yield* channelSync(() => dependencies.store.get(task.channelId));
-      const summarized = yield* summarize(
-        channel.id,
-        lead ?? agent,
-        lead && agent.id !== lead.id ? [agent] : [],
-        characterBudget,
-      ).pipe(
-        Effect.catch((failure) =>
-          Effect.gen(function* () {
-            logger.warn("A channel summary failed. The packet gives the newest messages that fit.", {
-              channelId: channel.id,
-              reason: failure.cause instanceof Error ? failure.cause.message : String(failure.cause),
-            });
-            const summary = yield* channelSync(() => dependencies.store.summary(channel.id));
-            const { reset, recent } = yield* channelSync(() =>
-              recentConversation(dependencies.store, channel.id, summary.throughSequence),
-            );
-            return { reset, summary, recent, summaryPasses: 0 };
-          }),
-        ),
+      const summary = yield* channelSync(() => dependencies.store.summary(channel.id));
+      const conversation = yield* channelSync(() =>
+        recentConversation(dependencies.store, channel.id, summary.throughSequence),
       );
-      const { reset, summary, summaryPasses } = summarized;
-      let { recent } = summarized;
+      const { reset } = conversation;
+      let { recent } = conversation;
       const memories = yield* channelSync(() => dependencies.memories.list(channel.id));
       const { request, origin, answered, sources, sourceMessages } = yield* channelSync(() =>
         taskMessages(dependencies.store, channel.id, reset, task),
@@ -777,7 +751,6 @@ export class ChannelHistory {
         recentCharacters: render(recent).length,
         summaryVersion: summary.version,
         summaryThroughSequence: summary.throughSequence,
-        summaryPasses,
         packetCharacters: text.length,
         packetParts: complete.parts,
         deltaCharacters: delta?.length ?? null,
@@ -787,7 +760,7 @@ export class ChannelHistory {
         return yield* channelFailure(new Error(sourceText("error.backend.channelContextTooLong")));
       return { text, delta, throughSequence, summaryVersion: summary.version, channelFacts, channelMemories };
     },
-    (operation, _task, _agent, _lead, _delivered, _peers, _requestedBudget?: number, _resumed?: boolean) =>
+    (operation, _task, _agent, _delivered, _peers, _requestedBudget?: number, _resumed?: boolean) =>
       operation.pipe(Effect.provide(this.#layer)),
   );
 }
