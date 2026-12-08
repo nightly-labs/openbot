@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "33e5144ab81e2cb6eb62928ffd1a293f07333c2732f1bedd9f6515db736f8a82",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1333,6 +1333,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "101192feee1ccd70d263c3bab9cbba042dbabcc102dfd915c59d49aec5b32571",
+    },
+    {
+      slug: "sniptide",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "57b9830f0f749594a4557b2537fb1f0ec939b45c1826e6d300992c0dc9f5eabc",
     },
     {
       slug: "sonarqube",
@@ -9547,6 +9553,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://snaptrade.com",
     privacyPolicyUrl: "https://snaptrade.com/privacy-policy",
     termsUrl: "https://snaptrade.com/terms-and-conditions",
+    skills: [],
+  },
+  sniptide: {
+    slug: "sniptide",
+    name: "Sniptide",
+    tagline: "Search and save code snippets and collections",
+    description:
+      "Sniptide is an open-source, self-hostable pastebin with optional end-to-end encrypted pastes. Agents can search a user's snippets, read one, create or update a snippet, change its visibility, move it to the trash, and list or create collections. Each user signs in to their own Sniptide account, and the agent can do what that account can do. Free on Sniptide Cloud and when self-hosted.",
+    category: "coding",
+    creatorName: "Sniptide",
+    iconUrl: "https://sniptide.com/favicon.ico",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-search", text: "Search my Sniptide snippets for a debounce helper and show me the best match." },
+      { id: "prompt-save", text: "Save this function to Sniptide as a private snippet in my utilities collection." },
+      {
+        id: "prompt-collection",
+        text: "List my Sniptide collections and show me what is in the one for this project.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-sniptide-mcp",
+        name: "Sniptide",
+        description:
+          "Snippet search, read, create and update, visibility settings, trash, and collections, over one MCP server with browser sign-in.",
+        iconUrl: "https://sniptide.com/favicon.ico",
+        server: {
+          name: "sniptide",
+          transport: "http",
+          url: "https://app.sniptide.com/api/mcp",
+          auth: [{ id: "sniptide-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://sniptide.com",
+    privacyPolicyUrl: "https://sniptide.com/privacy",
+    termsUrl: "https://sniptide.com/terms",
     skills: [],
   },
   sonarqube: {
