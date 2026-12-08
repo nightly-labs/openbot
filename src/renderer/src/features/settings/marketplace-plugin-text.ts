@@ -1,5 +1,5 @@
 import type { McpConnectFlow } from "@openbot/contracts/mcp-connect-flows";
-import { type AppTextKey, type AppTranslate, translateFor } from "@openbot/i18n";
+import { type AppTextKey, type AppTranslate, en, type Message } from "@openbot/i18n";
 import type {
   MarketplacePluginDetail,
   MarketplacePluginServer,
@@ -628,16 +628,92 @@ const AUTH_TEXT: Readonly<Record<string, AppTextKey>> = {
   "Create a key at app.honcho.dev.": "marketplace.plugin.honcho.hint.apiKey",
   "Create a key on the Connect page of Hindsight Cloud.": "marketplace.plugin.hindsight.hint.apiKey",
   "In Omnisend, open Store settings > API keys and create a key.": "marketplace.plugin.omnisend.hint.apiKey",
+  "Figma desktop app": "marketplace.plugin.figma.auth.desktopApp",
+  "Render Account settings → API keys": "marketplace.plugin.render.hint.apiKey",
+  "PostHog Project settings → Personal API keys": "marketplace.plugin.posthog.hint.apiKey",
+  "MCP token": "marketplace.auth.mcpToken",
+  "Get a token": "marketplace.auth.getToken",
+  "OpenPanel Settings → API Clients: create a read or root client and copy its MCP token.":
+    "marketplace.plugin.openpanel.hint.mcpToken",
+  "Airtable account page → API": "marketplace.plugin.airtable.hint.apiKey",
+  "Firecrawl dashboard → API keys": "marketplace.plugin.firecrawl.hint.apiKey",
+  "Brave Search API dashboard → API keys": "marketplace.plugin.braveSearch.hint.apiKey",
+  "Resend dashboard → API keys": "marketplace.plugin.resend.hint.apiKey",
+  "Postiz Settings › Developers › Your API key": "marketplace.plugin.postiz.hint.apiKey",
+  "In CoinMarketCap, open API > Dashboard > API Keys and copy your key.":
+    "marketplace.plugin.coinmarketcap.hint.apiKey",
+  "On hevy.com, open Settings > Developer and create an API key. It needs Hevy Pro.":
+    "marketplace.plugin.hevy.hint.apiKey",
+  "Private Integration token": "marketplace.auth.privateIntegrationToken",
+  "Create a token": "marketplace.auth.createToken",
+  "In your HighLevel sub-account, open Settings > Private Integrations and create a token.":
+    "marketplace.plugin.highlevel.hint.token",
+  "Location ID": "marketplace.auth.locationId",
+  "In your HighLevel sub-account, open Settings > Business Profile and copy the Location ID.":
+    "marketplace.plugin.highlevel.hint.locationId",
+  "Service key": "marketplace.auth.serviceKey",
+  "In HubSpot, open Development > Keys > Service keys, create a key with the CRM scopes you need, and copy it. A private app access token also works.":
+    "marketplace.plugin.hubspot.hint.serviceKey",
+  "Access token": "marketplace.auth.accessToken",
+  "In Tessie, open Settings > Developer and create an access token.": "marketplace.plugin.tessie.hint.accessToken",
 };
 
-const english = translateFor("en");
+const englishText: Readonly<Record<string, Message>> = en;
 
-function own(keys: Readonly<Record<string, AppTextKey>>, id: string): AppTextKey | undefined {
+interface PluginTextNames {
+  tagline: string;
+  description: string;
+  apps: Readonly<Record<string, string>>;
+  prompts: Readonly<Record<string, string>>;
+}
+
+function camelCase(value: string): string {
+  return value.replace(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase());
+}
+
+function pluginTextBase(slug: string): string {
+  return `marketplace.plugin.${camelCase(slug)}`;
+}
+
+function promptTextName(base: string, promptId: string): string {
+  return `${base}.prompt.${camelCase(promptId.replace(/^prompt-/, ""))}`;
+}
+
+function pluginTextNames(plugin: MarketplacePluginDetail): PluginTextNames {
+  const base = pluginTextBase(plugin.slug);
+  return {
+    tagline: `${base}.tagline`,
+    description: `${base}.description`,
+    apps: Object.fromEntries(plugin.apps.map((app) => [app.id, `${base}.app`])),
+    prompts: Object.fromEntries(plugin.prompts.map((prompt) => [prompt.id, promptTextName(base, prompt.id)])),
+  };
+}
+
+function isPluginCatalogText(text: string): boolean {
+  return !text.includes("{");
+}
+
+export function pluginCatalogTexts(plugin: MarketplacePluginDetail): [key: string, text: string][] {
+  const base = pluginTextBase(plugin.slug);
+  const texts: [key: string, text: string][] = [
+    [`${base}.tagline`, plugin.tagline],
+    [`${base}.description`, plugin.description],
+    ...plugin.apps.map((app): [string, string] => [`${base}.app`, app.description]),
+    ...plugin.prompts.map((prompt): [string, string] => [promptTextName(base, prompt.id), prompt.text]),
+  ];
+  return texts.filter(([, text]) => isPluginCatalogText(text));
+}
+
+function isCatalogKey(key: string, text: string): key is AppTextKey {
+  return isPluginCatalogText(text) && Object.hasOwn(englishText, key) && englishText[key] === text;
+}
+
+function own(keys: Readonly<Record<string, string>>, id: string): string | undefined {
   return Object.hasOwn(keys, id) ? keys[id] : undefined;
 }
 
-function catalogText(t: AppTranslate, key: AppTextKey | undefined, text: string): string {
-  return key && english(key) === text ? t(key) : text;
+function catalogText(t: AppTranslate, key: string | undefined, text: string): string {
+  return key !== undefined && isCatalogKey(key, text) ? t(key) : text;
 }
 
 function authText(t: AppTranslate, text: string): string {
@@ -667,19 +743,20 @@ function localizedServer(server: MarketplacePluginServer, t: AppTranslate): Mark
 
 export function localizedPlugin(plugin: MarketplacePluginDetail, t: AppTranslate): MarketplacePluginDetail {
   const table: Readonly<Record<string, PluginTextKeys | undefined>> = PLUGIN_TEXT;
-  const keys = Object.hasOwn(table, plugin.slug) ? table[plugin.slug] : undefined;
+  const keys: PluginTextNames =
+    (Object.hasOwn(table, plugin.slug) ? table[plugin.slug] : undefined) ?? pluginTextNames(plugin);
   return {
     ...plugin,
-    tagline: catalogText(t, keys?.tagline, plugin.tagline),
-    description: catalogText(t, keys?.description, plugin.description),
+    tagline: catalogText(t, keys.tagline, plugin.tagline),
+    description: catalogText(t, keys.description, plugin.description),
     apps: plugin.apps.map((app) => ({
       ...app,
-      description: catalogText(t, keys && own(keys.apps, app.id), app.description),
+      description: catalogText(t, own(keys.apps, app.id), app.description),
       server: localizedServer(app.server, t),
     })),
     prompts: plugin.prompts.map((prompt) => ({
       ...prompt,
-      text: catalogText(t, keys && own(keys.prompts, prompt.id), prompt.text),
+      text: catalogText(t, own(keys.prompts, prompt.id), prompt.text),
     })),
   };
 }
