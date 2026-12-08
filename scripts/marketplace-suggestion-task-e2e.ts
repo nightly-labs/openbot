@@ -21,6 +21,7 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/marketplace-suggesti
 const WAIT_MS = 240_000;
 const TASK_APP = "notion";
 const SIDE_THREAD_APP = "zapier";
+const X_APP = "x";
 const argument = (name: string) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(`--${name}=`.length);
 const agentArgument = argument("agent");
 assert.ok(agentArgument, "Pass --agent=<agent id> of an agent whose provider is signed in.");
@@ -30,6 +31,7 @@ interface Report {
   agentId: string;
   agentTask?: { taskId: string; taskCards: string[]; mainChatCards: string[] };
   sideThread?: { taskId: string; cards: string[] };
+  xApp?: { taskId: string; cards: string[]; answer: string };
   passed: boolean;
 }
 
@@ -135,6 +137,26 @@ try {
     [`${MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX}${SIDE_THREAD_APP}`],
     "A side thread that the user opened keeps its card.",
   );
+
+  const xThread = await page.evaluate(
+    ({ id, text }) => window.openbot.agent.startTask({ agentId: id, text, clientMessageId: crypto.randomUUID() }),
+    {
+      id: agentId,
+      text: `Call openbot.suggest_marketplace_app with app ${X_APP}. Then answer with only the status field of its result.`,
+    },
+  );
+  started.push(xThread.id);
+  const xMessages = await waitFor("the X app thread answers", async () => {
+    const task = (await listTasks()).tasks.find((candidate) => candidate.id === xThread.id);
+    if (!task || !idle(task)) return undefined;
+    const { messages } = await readTaskThread(xThread.id);
+    return messages.some((message) => message.itemType === "agentMessage") ? messages : undefined;
+  });
+  const xCards = cardsIn(xMessages, new Set());
+  const xAnswer = xMessages.findLast((message) => message.itemType === "agentMessage")?.text ?? "";
+  report.xApp = { taskId: xThread.id, cards: xCards, answer: xAnswer };
+  assert.deepEqual(xCards, [], "The X app shows no card: it adds the X agent and gives agents no tools.");
+  assert.ok(xAnswer.includes("agent_app"), "The X app is a Marketplace app, not an unknown one.");
   report.passed = true;
 } finally {
   for (const taskId of started) {
