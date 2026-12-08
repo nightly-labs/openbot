@@ -65,6 +65,10 @@ import { CREATE_WEBHOOK_ROUTINE_TOOL, UPDATE_WEBHOOK_ROUTINE_TOOL } from "./agen
 import {
   CLOSE_TASK_TOOL,
   closeTaskToolSchema,
+  DELETE_TASK_TOOL,
+  deleteTaskToolSchema,
+  LIST_TASKS_TOOL,
+  listTasksToolSchema,
   MESSAGE_TASK_TOOL,
   messageTaskToolSchema,
   START_TASK_TOOL,
@@ -711,8 +715,21 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   },
   {
     name: CLOSE_TASK_TOOL,
-    description: "Stop a task that you started and archive it. The user can still read it.",
+    description:
+      "Stop a task that you started and archive it so the user can still read or reopen it. To permanently remove a finished task and free storage, use delete_task.",
     shape: closeTaskToolSchema.shape,
+  },
+  {
+    name: DELETE_TASK_TOOL,
+    description:
+      "Delete a finished agent-started task and its history permanently to free database storage. Give agentId to delete another local agent's finished task when asked. Refuses while the task runs. Keep any needed summary first.",
+    shape: deleteTaskToolSchema.shape,
+  },
+  {
+    name: LIST_TASKS_TOOL,
+    description:
+      "List agent-started tasks (open or archived) for yourself or another local agent (agentId) with taskId, title, state, outcome, and closedAt. Use it to verify completed tasks before deleting them. Read-only.",
+    shape: listTasksToolSchema.shape,
   },
   ...MEMORY_RECALL_TOOL_DEFINITIONS,
   {

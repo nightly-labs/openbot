@@ -53,7 +53,17 @@ export const MESSAGE_TASK_TOOL = "message_task";
 
 export const CLOSE_TASK_TOOL = "close_task";
 
-const TASK_TOOLS: ReadonlySet<string> = new Set([START_TASK_TOOL, MESSAGE_TASK_TOOL, CLOSE_TASK_TOOL]);
+export const DELETE_TASK_TOOL = "delete_task";
+
+export const LIST_TASKS_TOOL = "list_tasks";
+
+const TASK_TOOLS: ReadonlySet<string> = new Set([
+  START_TASK_TOOL,
+  MESSAGE_TASK_TOOL,
+  CLOSE_TASK_TOOL,
+  DELETE_TASK_TOOL,
+  LIST_TASKS_TOOL,
+]);
 
 const TASK_REPORT_ANSWER_LIMIT = 6000;
 
@@ -68,6 +78,13 @@ export const startTaskToolSchema = z.strictObject({
 
 const taskIdSchema = z.string().trim().min(1).max(INPUT_LIMITS.identifier);
 
+const taskOwnerSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(INPUT_LIMITS.identifier)
+  .describe("Stable id from list_agents. Omit it for your own tasks.");
+
 export const messageTaskToolSchema = z.strictObject({
   taskId: taskIdSchema,
   text: z.string().trim().min(1).max(INPUT_LIMITS.messageText),
@@ -75,6 +92,19 @@ export const messageTaskToolSchema = z.strictObject({
 
 export const closeTaskToolSchema = z.strictObject({
   taskId: taskIdSchema,
+});
+
+export const listTasksToolSchema = z.strictObject({
+  agentId: taskOwnerSchema.optional(),
+  state: z.enum(["open", "archived", "all"]).optional(),
+  outcome: z.enum(["completed", "failed", "interrupted", "none"]).optional(),
+  limit: z.number().int().min(1).max(200).optional(),
+  offset: z.number().int().min(0).max(100_000).optional(),
+});
+
+export const deleteTaskToolSchema = z.strictObject({
+  taskId: taskIdSchema,
+  agentId: taskOwnerSchema.optional(),
 });
 
 export interface AgentTasksHooks {
@@ -87,11 +117,13 @@ export interface AgentTasksHooks {
   archived(agentId: string, tasks: readonly AgentThreadRecord[]): Effect.Effect<void>;
   turnAnswer(agentId: string, threadId: string, turnId: string): string | null;
   closeTask(agentId: string, taskId: string): Effect.Effect<void, unknown>;
+  deleteTask?(agentId: string, taskId: string): Effect.Effect<void, unknown>;
   fork(work: Effect.Effect<void>): void;
 }
 
 export interface AgentTaskCaller {
   agentId: string;
+  taskId?: string | null;
   inExecutionThread: boolean;
   requesterIds: readonly string[];
 }
@@ -542,6 +574,16 @@ export class AgentTasks implements TaskLanes {
       if (caller.inExecutionThread) return openBotToolFailure(sourceText("error.backend.taskOwnChatOnly"));
       return yield* this.#close(caller, parsed.data.taskId);
     }
+    if (params.tool === LIST_TASKS_TOOL) {
+      const parsed = listTasksToolSchema.safeParse(params.arguments ?? {});
+      if (!parsed.success) return openBotToolFailure(z.prettifyError(parsed.error));
+      return this.#list(caller, parsed.data);
+    }
+    if (params.tool === DELETE_TASK_TOOL) {
+      const parsed = deleteTaskToolSchema.safeParse(params.arguments);
+      if (!parsed.success) return openBotToolFailure(sourceText("error.backend.taskControlInvalid"));
+      return yield* this.#delete(caller, parsed.data);
+    }
     const parsed = startTaskToolSchema.safeParse(params.arguments);
     if (!parsed.success) return openBotToolFailure(sourceText("error.backend.taskToolInvalid"));
     if (caller.inExecutionThread) return openBotToolFailure(sourceText("error.backend.taskOwnChatOnly"));
@@ -622,6 +664,73 @@ export class AgentTasks implements TaskLanes {
       if (!closed) return openBotToolFailure(sourceText("error.backend.taskStillRunning"));
     }
     return openBotToolResult({ taskId: task.taskId, title: task.title, state: "closed" });
+  });
+
+  #list(caller: AgentTaskCaller, input: z.infer<typeof listTasksToolSchema>): OpenBotToolResponse {
+    const targetAgentId = input.agentId ?? caller.agentId;
+    if (targetAgentId !== caller.agentId && !this.#hooks.agent(targetAgentId))
+      return openBotToolFailure(sourceText("error.backend.taskNotFound"));
+    const limit = input.limit ?? 100;
+    const offset = input.offset ?? 0;
+    const page = this.#store.listStartedTasks(targetAgentId, {
+      state: input.state ?? "all",
+      outcome: input.outcome ?? null,
+      limit,
+      offset,
+    });
+    const work = page.tasks.some((task) => task.closedAt === null)
+      ? this.#mailbox.taskWork(targetAgentId)
+      : new Map<string, TaskWork>();
+    const tasks = page.tasks.map((task) => {
+      const state = this.#publicTask(task, work, []).state;
+      return {
+        taskId: task.taskId,
+        title: fitAgentTaskTitle(task.title),
+        state,
+        outcome: task.outcome,
+        closedAt: task.closedAt,
+        updatedAt: task.updatedAt,
+        deletable: task.taskId !== caller.taskId && state !== "running" && state !== "queued",
+      };
+    });
+    return openBotToolResult({
+      agentId: targetAgentId,
+      total: page.total,
+      returned: tasks.length,
+      hasMore: offset + tasks.length < page.total,
+      tasks,
+    });
+  }
+
+  readonly #delete = Effect.fn("AgentTasks.delete")(function* (
+    this: AgentTasks,
+    caller: AgentTaskCaller,
+    input: z.infer<typeof deleteTaskToolSchema>,
+  ): Effect.fn.Return<OpenBotToolResponse> {
+    const targetAgentId = input.agentId ?? caller.agentId;
+    if (targetAgentId !== caller.agentId && !this.#hooks.agent(targetAgentId))
+      return openBotToolFailure(sourceText("error.backend.taskNotFound"));
+    const task = this.#startedBy(targetAgentId, input.taskId);
+    if (!task) return openBotToolFailure(sourceText("error.backend.taskNotFound"));
+    if (caller.taskId === task.taskId) return openBotToolFailure(sourceText("error.backend.threadStillRunning"));
+    const deleteTask = this.#hooks.deleteTask;
+    if (!deleteTask) return openBotToolFailure(sourceText("error.backend.taskNotFound"));
+    const deleted = yield* deleteTask(targetAgentId, task.taskId).pipe(
+      Effect.as(true),
+      Effect.catch((failure) =>
+        Effect.sync(() => {
+          logger.warn("Could not delete a task for its agent.", { agentId: targetAgentId, error: failure });
+          return false;
+        }),
+      ),
+    );
+    if (!deleted) return openBotToolFailure(sourceText("error.backend.threadStillRunning"));
+    return openBotToolResult({
+      taskId: task.taskId,
+      agentId: targetAgentId,
+      title: task.title,
+      state: "deleted",
+    });
   });
 
   readonly #start = Effect.fn("AgentTasks.start")(function* (

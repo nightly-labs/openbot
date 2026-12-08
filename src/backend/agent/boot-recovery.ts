@@ -46,6 +46,9 @@ const SEARCH_BACKFILL_MIN_PAUSE_MS = 25;
 const SEARCH_BACKFILL_START_DELAY = Duration.seconds(10);
 const SEARCH_BACKFILL_FIRST_RETRY_MS = 1_000;
 const SEARCH_BACKFILL_MAX_RETRY_MS = 5 * 60_000;
+const RECLAIM_PAGES_PER_BATCH = 512;
+const RECLAIM_MAX_BATCHES = 64;
+const RECLAIM_BATCH_PAUSE = Duration.millis(25);
 
 export interface BootRecoveryHooks {
   executionThreads?(): Array<{ id: string; threadId: string; channelId?: string }>;
@@ -678,6 +681,34 @@ export class BootRecovery {
       eventLogger.info("Pruned old database retention records.", toLogValue(pruned));
   });
 
+  readonly #reclaimFreePages = Effect.fn("BootRecovery.reclaimFreePages")(function* (this: BootRecovery) {
+    let totalReclaimed = 0;
+    let freelistRemaining = 0;
+    for (let index = 0; index < RECLAIM_MAX_BATCHES; index++) {
+      const batch = yield* Effect.sync(() => {
+        try {
+          return this.#store.database.reclaimFreePages(RECLAIM_PAGES_PER_BATCH);
+        } catch (error) {
+          eventLogger.warn("Could not reclaim free database pages.", {
+            name: error instanceof Error ? error.name : typeof error,
+          });
+          return null;
+        }
+      });
+      if (!batch) return;
+      totalReclaimed += batch.reclaimedPages;
+      freelistRemaining = batch.freelistAfter;
+      if (batch.mode !== 2 || batch.reclaimedPages <= 0 || batch.freelistAfter <= 0) break;
+      yield* Effect.sleep(RECLAIM_BATCH_PAUSE);
+    }
+    if (totalReclaimed > 0) {
+      eventLogger.info("Reclaimed free database pages.", {
+        reclaimedPages: totalReclaimed,
+        freelistRemaining,
+      });
+    }
+  });
+
   readonly #compactThreadEventsOnce = Effect.fn("BootRecovery.compactThreadEvents")(function* (this: BootRecovery) {
     yield* this.#pruneRetention();
     yield* compactThreadEvents(this.#store.database).pipe(
@@ -696,6 +727,7 @@ export class BootRecovery {
         }),
       ),
     );
+    yield* this.#reclaimFreePages();
   });
 
   #refreshBackfilledConversation(agentId: string, threadId: string): void {

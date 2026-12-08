@@ -19,7 +19,12 @@ import { AgentUsage } from "./database/agent-usage";
 import type { MessageSearchPlan } from "./database/conversation-message-search";
 import { type ConversationMarkerExclusions, ConversationQueries } from "./database/conversation-queries";
 import { ConversationWriter } from "./database/conversation-writer";
-import { DatabaseCore, type DatabaseCoreOptions, type OrchestrationEventInput } from "./database/database-core";
+import {
+  DatabaseCore,
+  type DatabaseCoreOptions,
+  type FreePagesReclaimResult,
+  type OrchestrationEventInput,
+} from "./database/database-core";
 import { deletedThreadMessageIds, threadMessageIds } from "./database/deleted-thread-messages";
 import {
   type ActiveHostedSiteConversationEvent,
@@ -64,7 +69,7 @@ import { ThreadEventCompaction, type ThreadEventCompactionBatch } from "./databa
 import { ThreadReplay } from "./database/thread-replay";
 import { type StoredThreadSummary, ThreadSummaries } from "./database/thread-summaries";
 
-export type { OrchestrationEventInput } from "./database/database-core";
+export type { FreePagesReclaimResult, OrchestrationEventInput } from "./database/database-core";
 export type {
   ActiveHostedSiteConversationEvent,
   PendingHostedSiteTerminalEvent,
@@ -757,6 +762,10 @@ export class OpenBotDatabase {
 
   pruneRetentionBatch(cursor: RetentionPruneCursor): RetentionPruneBatch {
     return pruneDatabaseRetentionBatch(this.#core, cursor);
+  }
+
+  reclaimFreePages(maxPages?: number): FreePagesReclaimResult {
+    return this.#core.reclaimFreePages(maxPages);
   }
 
   backfillMessageSearchBatch(batchSize?: number): number {

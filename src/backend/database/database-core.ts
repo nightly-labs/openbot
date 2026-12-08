@@ -28,6 +28,15 @@ export interface OrchestrationEventInput {
 
 const SELECT_RECEIPT_SQL = "SELECT last_sequence, result_json FROM orchestration_command_receipts WHERE command_id = ?";
 const RESERVED_SEQUENCE_BLOCK = 256;
+const DEFAULT_RECLAIM_PAGES = 512;
+const MAX_RECLAIM_PAGES = 4096;
+
+export interface FreePagesReclaimResult {
+  mode: number;
+  freelistBefore: number;
+  freelistAfter: number;
+  reclaimedPages: number;
+}
 
 interface ReceiptRow {
   last_sequence: number;
@@ -61,7 +70,9 @@ export class DatabaseCore {
     const db = yield* storedSync(() => new DatabaseSync(this.path));
     const configured = yield* Effect.result(
       Effect.gen({ self: this }, function* () {
+        const hadSchema = yield* storedSync(() => openBotDatabaseHasSchema(db));
         yield* storedSync(() => {
+          if (!hadSchema) db.exec("PRAGMA auto_vacuum = INCREMENTAL");
           db.exec("PRAGMA journal_mode = WAL");
           db.exec("PRAGMA foreign_keys = ON");
           db.exec("PRAGMA busy_timeout = 5000");
@@ -70,7 +81,6 @@ export class DatabaseCore {
           db.exec(`PRAGMA wal_autocheckpoint = ${MAIN_THREAD_CHECKPOINT_PAGES}`);
           registerTextFunctions(db);
         });
-        const hadSchema = yield* storedSync(() => openBotDatabaseHasSchema(db));
         const needsMigration = yield* storedSync(() => openBotDatabaseNeedsMigration(db));
         if (!closedCleanly && !needsMigration) yield* this.#assertIntact(db);
         const checkAfterMigration = yield* storedSync(() => {
@@ -232,6 +242,29 @@ export class DatabaseCore {
         .get(aggregateType, aggregateId),
     );
   }
+
+  reclaimFreePages(maxPages = DEFAULT_RECLAIM_PAGES): FreePagesReclaimResult {
+    const db = this.connection;
+    const mode = readPragmaCount(db, "auto_vacuum");
+    const freelistBefore = readPragmaCount(db, "freelist_count");
+    if (mode !== 2 || freelistBefore <= 0) {
+      return { mode, freelistBefore, freelistAfter: freelistBefore, reclaimedPages: 0 };
+    }
+    const pages = Math.max(1, Math.min(MAX_RECLAIM_PAGES, Math.trunc(maxPages)));
+    db.exec(`PRAGMA incremental_vacuum(${pages})`);
+    const freelistAfter = readPragmaCount(db, "freelist_count");
+    return {
+      mode,
+      freelistBefore,
+      freelistAfter,
+      reclaimedPages: Math.max(0, freelistBefore - freelistAfter),
+    };
+  }
+}
+
+function readPragmaCount(db: DatabaseSync, pragma: "auto_vacuum" | "freelist_count"): number {
+  const row = databaseRow(db.prepare(`PRAGMA ${pragma}`).get());
+  return row ? requiredNumberColumn(row, pragma) : 0;
 }
 
 function decodeReceiptRow(value: unknown): ReceiptRow | null {

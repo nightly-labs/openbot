@@ -16,6 +16,7 @@ import {
   databaseRows,
   decodeConversationMessageJson,
   optionalStringColumn,
+  requiredNumberColumn,
   requiredStringColumn,
 } from "../database/database-rows";
 import { cachedStatement } from "../database/statement-cache";
@@ -31,6 +32,18 @@ type AgentThreadTitleSource = (typeof AGENT_THREAD_TITLE_SOURCES)[number];
 export interface ThreadListPosition {
   updatedAt: string;
   threadId: string;
+}
+
+export interface StartedTaskListFilter {
+  state: "open" | "archived" | "all";
+  outcome: AgentTaskOutcome | "none" | null;
+  limit: number;
+  offset: number;
+}
+
+export interface StartedTaskListPage {
+  total: number;
+  tasks: AgentThreadRecord[];
 }
 
 export interface AgentThreadRecord {
@@ -115,6 +128,34 @@ export class AgentThreadStore {
         )
         .all(agentId, INPUT_LIMITS.agentTasks),
     ).map(decodeThread);
+  }
+
+  listStartedTasks(agentId: string, filter: StartedTaskListFilter): StartedTaskListPage {
+    const where = ["agent_id = ?", "origin = 'agent'", "routine_id IS NULL", "branch_source_thread_id IS NULL"];
+    const params: Array<string | number> = [agentId];
+    if (filter.state === "open") where.push("archived_at IS NULL");
+    else if (filter.state === "archived") where.push("archived_at IS NOT NULL");
+    if (filter.outcome === "none") where.push("outcome IS NULL");
+    else if (filter.outcome !== null) {
+      where.push("outcome = ?");
+      params.push(filter.outcome);
+    }
+    const condition = where.join(" AND ");
+    const countRow = databaseRow(
+      this.#database.connection
+        .prepare(`SELECT COUNT(*) AS total FROM projection_agent_threads WHERE ${condition}`)
+        .get(...params),
+    );
+    const total = countRow ? requiredNumberColumn(countRow, "total") : 0;
+    const rows = databaseRows(
+      this.#database.connection
+        .prepare(
+          `${SELECT_THREAD} WHERE ${condition}
+           ORDER BY archived_at IS NOT NULL, updated_at DESC, thread_id LIMIT ? OFFSET ?`,
+        )
+        .all(...params, filter.limit, filter.offset),
+    );
+    return { total, tasks: rows.map(decodeThread) };
   }
 
   archivedPage(agentId: string, last: ThreadListPosition | null, limit: number): AgentThreadRecord[] {
