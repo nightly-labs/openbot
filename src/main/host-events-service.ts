@@ -502,19 +502,26 @@ export class HostEventsService implements HostEventsApi {
     return Effect.sync((): WebhookDomainSettings => ({ domain: this.#options.domain?.get() ?? null }));
   }
 
-  readonly setWebhookDomain = Effect.fn("HostEvents.setWebhookDomain")(
+  readonly setWebhookDomain = Effect.fn("HostEvents.setWebhookDomain")(function* (
+    this: HostEventsService,
+    input: WebhookDomainSettings,
+  ): Effect.fn.Return<WebhookDomainSettings, HostEventsFailure> {
+    const store = this.#options.domain;
+    if (!store) return yield* eventFailure(sourceText("error.backend.eventsUnavailable"));
+    const domain = input.domain === null ? null : normalizeWebhookDomain(input.domain);
+    if (input.domain !== null && domain === null)
+      return yield* eventFailure(sourceText("error.backend.webhookDomainInvalid"));
+    if (domain !== null && domain !== store.get()) yield* store.check(domain);
+    return yield* this.#applyWebhookDomain(store, domain);
+  }).bind(this);
+
+  readonly #applyWebhookDomain = Effect.fn("HostEvents.applyWebhookDomain")(
     function* (
       this: HostEventsService,
-      input: WebhookDomainSettings,
+      store: HostWebhookDomain,
+      domain: string | null,
     ): Effect.fn.Return<WebhookDomainSettings, HostEventsFailure> {
-      const store = this.#options.domain;
-      if (!store) return yield* eventFailure(sourceText("error.backend.eventsUnavailable"));
-      const domain = input.domain === null ? null : normalizeWebhookDomain(input.domain);
-      if (input.domain !== null && domain === null)
-        return yield* eventFailure(sourceText("error.backend.webhookDomainInvalid"));
-      if (domain === store.get()) return { domain };
-      if (domain !== null) yield* store.check(domain);
-      yield* toHostEventsFailure(store.save(domain));
+      if (domain !== store.get()) yield* toHostEventsFailure(store.save(domain));
       if (!(yield* this.syncRoutes({ all: true })))
         return yield* eventFailure(sourceText("error.backend.webhookRouteUnavailable"));
       return { domain };

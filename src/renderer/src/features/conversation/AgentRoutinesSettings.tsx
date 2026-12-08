@@ -861,11 +861,20 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
   createEffect(
     () => (draft()?.triggerKind === "webhook" ? props.port.events?.api.webhookDomain : undefined),
     (api) => {
+      setDomainValue(undefined);
       if (!api) return;
+      let current = true;
       void api.get().then(
-        (settings) => setDomainValue(settings.domain),
-        () => setDomainValue(undefined),
+        (settings) => {
+          if (current) setDomainValue(settings.domain);
+        },
+        () => {
+          if (current) setDomainValue(undefined);
+        },
       );
+      return () => {
+        current = false;
+      };
     },
   );
 
