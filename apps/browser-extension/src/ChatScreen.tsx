@@ -76,7 +76,7 @@ function ChatView(props: ChatScreenProps & { chat: OpenChat; agent: ClientAgentS
   });
   const progressDetail = createMemo(() => {
     const turnId = props.chat.activeTurnId;
-    if (turnId === null) return null;
+    if (turnId === null || prompts().length > 0) return null;
     for (let index = props.chat.messages.length - 1; index >= 0; index -= 1) {
       const message = props.chat.messages[index];
       if (message?.turnId !== turnId || message.itemType !== "commentary") continue;
