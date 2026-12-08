@@ -24,6 +24,8 @@ const GEMINI_VERIFICATION_ANSWER =
   /(?:^|\n)[^\n]*:\s+(https:\/\/accounts\.google\.com\/(?:v\d+\/)?signin\/[^\s]*auth_success_gemini[^\s]*)\s*$/u;
 const GEMINI_ACCOUNT_LINK =
   /https:\/\/accounts\.google\.com\/(?:v\d+\/)?signin\/[^\s<>"'`)\]]*auth_success_gemini[^\s<>"'`)\]]*/u;
+const GEMINI_VERIFICATION_FALLBACK_LINK =
+  "https://accounts.google.com/signin/continue?sarp=1&scc=1&continue=https://developers.google.com/gemini-code-assist/auth/auth_success_gemini";
 const GEMINI_VERIFICATION_LINK = /https:\/\/accounts\.google\.com\/(?:v\d+\/)?signin\/continue\?[^\s<>"'`)\]}\\]*/u;
 const GEMINI_LOG_ACCOUNT_LINK =
   /https:\/\/accounts\.google\.com\/(?:v\d+\/)?signin\/(?:continue\?|[^\s<>"'`)\]}\\]*auth_success_gemini)[^\s<>"'`)\]}\\]*/gu;
@@ -337,7 +339,7 @@ function antigravityAccountLink(text: string, argv: readonly string[]): string |
     const newest = links?.at(-1)?.replace(/[.,;:]+$/u, "");
     if (newest) return newest;
   }
-  return null;
+  return GEMINI_VERIFICATION_FALLBACK_LINK;
 }
 
 function folderNames(folder: string): string[] {
