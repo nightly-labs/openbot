@@ -735,6 +735,22 @@ async function main(): Promise<void> {
     assert.equal(neverCommits.success, false, "A navigation that never committed did not fail.");
     assert.equal(slow.contents.isLoading(), false, "A navigation that never committed kept loading.");
     recordCases("navigate-stops-uncommitted-page");
+
+    phase("user-back-to-slow-page");
+    await runCauseEffect(host.loadUrl(slow.tab.id, `${origin}/form`));
+    const backStartedAt = Date.now();
+    await runCauseEffect(host.navigate(slow.tab.id, "back"));
+    measurements.userBackMs = Date.now() - backStartedAt;
+    assert.equal(slow.contents.getURL(), `${origin}/slow-console`);
+    assert.equal(slow.contents.isLoading(), true, "Back stopped the page that it showed.");
+    const backList = await slow.contents.mainFrame.executeJavaScript(`new Promise((resolve) => {
+      const list = document.querySelector("#list");
+      const read = () => list.textContent !== "Loading instances" && resolve(list.textContent);
+      new MutationObserver(read).observe(list, { childList: true, characterData: true, subtree: true });
+      read();
+    })`);
+    assert.equal(backList, "Instances: vm-1, vm-2", "The page that Back showed did not finish its requests.");
+    recordCases("user-back-keeps-slow-page-loading");
     await close(slow.tab.id);
 
     phase("tab-sleep");
