@@ -8772,13 +8772,26 @@ try {
         afterHide.ids.includes(endpointModel),
       [summary(storedHide), summary(hiddenBefore.response), summary(restored.response), summary(hideAgain)],
     );
+    const resetOpenCode = () =>
+      call("POST", MODEL_VISIBILITY_ROUTES.update, {
+        token: adaToken,
+        json: { provider: "opencode", shown: null },
+        capabilities: visibilityCapabilities,
+      });
+    const resetWithEndpoint = await resetOpenCode();
+    const afterReset = await listedIds();
+    check(
+      "a reset of the OpenCode models while the endpoint exists shows them all and keeps the endpoint model",
+      resetWithEndpoint.status === 200 &&
+        field(resetWithEndpoint.body, "changed") === false &&
+        afterReset.response.status === 200 &&
+        afterReset.ids.includes(endpointModel) &&
+        afterReset.ids.includes("opencode/glm-5.3-flash-free"),
+      [summary(resetWithEndpoint), summary(afterReset.response)],
+    );
     endpointAgentModels = [];
     visibilityEndpoints = [];
-    const reset = await call("POST", MODEL_VISIBILITY_ROUTES.update, {
-      token: adaToken,
-      json: { provider: "opencode", shown: null },
-      capabilities: visibilityCapabilities,
-    });
+    const reset = await resetOpenCode();
     check(
       "a reset of the OpenCode models clears its turned-off list",
       reset.status === 200 && field(reset.body, "changed") === false,
