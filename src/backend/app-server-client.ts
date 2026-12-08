@@ -326,6 +326,14 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     return terminals.data.length > 0;
   });
 
+  readonly stopBackgroundWork = Effect.fn("CodexAppServer.stopBackgroundWork")(function* (
+    this: CodexAppServerClient,
+    threadId: string,
+  ) {
+    if (!this.running) return;
+    yield* this.request("thread/backgroundTerminals/clean", { threadId }, decodeRecordResponse);
+  });
+
   readonly replaceForNextTurn = Effect.fn("CodexAppServer.replaceForNextTurn")(function* (
     this: CodexAppServerClient,
     threadIds: readonly string[],
