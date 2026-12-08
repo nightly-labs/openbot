@@ -2333,9 +2333,9 @@ function isV1RemoteCapabilities(value: unknown): boolean {
   return (
     isDynamicRecord(value) &&
     isBoolean(value.ready) &&
-    isV1OneOf(["darwin", "win32", "linux"], value.platform) &&
+    isV1OneOf(["darwin", "win32", "linux", "android"], value.platform) &&
     isBoolean(value.unattended) &&
-    value.runtime === "sunshine-moonlight" &&
+    isV1OneOf(["sunshine-moonlight", "android-capture"], value.runtime) &&
     value.protocolVersion === 2 &&
     Array.isArray(value.displays) &&
     value.displays.every(isV1RemoteDisplay) &&

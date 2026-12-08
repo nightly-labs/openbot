@@ -478,9 +478,13 @@ export type RemoteDesktopIceServer = IceServer;
 
 export interface RemoteDesktopCapabilities {
   ready: boolean;
-  platform: "darwin" | "win32" | "linux";
+  platform: "darwin" | "win32" | "linux" | "android";
   unattended: boolean;
-  runtime: "sunshine-moonlight";
+  // "sunshine-moonlight" is the desktop Sunshine/Moonlight runtime.
+  // "android-capture" is a host-served viewer (no Sunshine): the host
+  // captures the Android display itself (e.g. SurfaceFlinger) and serves
+  // the viewer page + input injection at viewerUrl.
+  runtime: "sunshine-moonlight" | "android-capture";
   protocolVersion: 2;
   displays: RemoteDesktopDisplay[];
   selectedDisplayId: string | null;

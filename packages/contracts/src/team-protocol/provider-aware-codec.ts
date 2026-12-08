@@ -2498,9 +2498,9 @@ function isProviderAwareRemoteCapabilities(value: unknown): boolean {
   return (
     isDynamicRecord(value) &&
     isBoolean(value.ready) &&
-    isProviderAwareOneOf(["darwin", "win32", "linux"], value.platform) &&
+    isProviderAwareOneOf(["darwin", "win32", "linux", "android"], value.platform) &&
     isBoolean(value.unattended) &&
-    value.runtime === "sunshine-moonlight" &&
+    isProviderAwareOneOf(["sunshine-moonlight", "android-capture"], value.runtime) &&
     value.protocolVersion === 2 &&
     Array.isArray(value.displays) &&
     value.displays.every(isProviderAwareRemoteDisplay) &&
