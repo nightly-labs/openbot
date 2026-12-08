@@ -125,7 +125,9 @@ const runningJobs = new Map<string, boolean>();
 let heldJob: Deferred.Deferred<string> | null = null;
 let signedIn = true;
 let walletBalance = 100;
-const gateway: CreditMediaGateway = {
+let ownBalance: number | null = null;
+const ownSubmits: string[] = [];
+const walletGateway: CreditMediaGateway = {
   available: () => signedIn,
   catalog: () => Effect.sync(() => ({ models: catalogModels, unavailable: [] })),
   balance: () =>
@@ -177,6 +179,18 @@ const gateway: CreditMediaGateway = {
       const request = submits.find((entry) => entry.request.jobId === jobId)?.request;
       return catalogModels.find((entry) => entry.id === request?.model)?.kind === "video" ? MP4 : PNG;
     }),
+};
+const gateway: CreditMediaGateway = {
+  ...walletGateway,
+  personal: {
+    ...walletGateway,
+    available: () => ownBalance !== null,
+    balance: () => Effect.sync(() => ({ wallet: "personal" as const, available: ownBalance ?? 0 })),
+    submit: (request, inputs) => {
+      ownSubmits.push(request.jobId);
+      return walletGateway.submit(request, inputs);
+    },
+  },
 };
 
 let approvalCredits = DEFAULT_MEDIA_APPROVAL_CREDITS;
@@ -254,7 +268,7 @@ interface CallOutcome {
   text: string;
   error: string | undefined;
   approvals: string[];
-  holds: { reason: string; call: CreditsHoldCall; balance: number | null }[];
+  holds: { reason: string; call: CreditsHoldCall; balance: number | null; own: number | null }[];
   offers: MediaApprovalOffer[];
   shown: CreditMediaShown[];
   reads: string[][];
@@ -307,7 +321,7 @@ async function call(
         }),
       hold: (reason, hold) =>
         Effect.sync(() => {
-          holds.push({ reason, call: hold.call, balance: hold.balance });
+          holds.push({ reason, call: hold.call, balance: hold.balance, own: hold.own });
           return options.hold?.(hold.wallet) ?? { action: "skip" as const };
         }),
       requesters: options.requesters ?? ["member-1"],
@@ -556,6 +570,25 @@ async function flow() {
     "when credits arrive during the hold, the same call continues and runs",
     funded.result.success && funded.holds.length === 1 && funded.submitted?.request.resolution === "1080p",
     { text: funded.text, holds: funded.holds },
+  );
+
+  ownBalance = 500;
+  const ownPaid = await call(
+    "generate_video",
+    { prompt: "Waves", duration: 8, resolution: "1080p" },
+    { hold: () => ({ action: "continue", own: true }) },
+  );
+  ownBalance = null;
+  check(
+    "a hold offers the owner's own credits only when the personal wallet can pay, and an own answer runs the same call on the personal wallet",
+    funded.holds[0]?.own === null &&
+      ownPaid.result.success &&
+      ownPaid.holds[0]?.own === 500 &&
+      ownPaid.submitted !== undefined &&
+      ownSubmits.includes(ownPaid.submitted.request.jobId) &&
+      !ownSubmits.includes(funded.submitted?.request.jobId ?? "") &&
+      ownPaid.reports[0]?.hold?.answer === "own",
+    { text: ownPaid.text, holds: ownPaid.holds, report: ownPaid.reports[0] },
   );
 
   check(

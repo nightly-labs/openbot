@@ -71,6 +71,7 @@ import { CONTEXT_COMPACTION_SIZES_CODECS } from "./context-compaction-sizes-v1";
 import { CONTEXT_RESET_CODECS } from "./context-reset-v1";
 import { CONVERSATION_FILE_SEARCH_CODECS } from "./conversation-file-search-v1";
 import { CONVERSATION_UNREAD_FROM_CODECS } from "./conversation-unread-from-v1";
+import { CREDITS_HOLD_OWN_CODECS } from "./credits-hold-own-v1";
 import { CRM_CODECS } from "./crm-v1";
 import { CUSTOM_AGENTS_CODECS } from "./custom-agents-v1";
 import { CUSTOM_PROVIDER_EDIT_CODECS } from "./custom-provider-edit-v1";
@@ -312,6 +313,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...CACHE_EXPIRY_COMPACTION_CODECS,
   ...MEDIA_APPROVAL_CREDITS_CODECS,
   ...MEDIA_APPROVAL_CHOICE_CODECS,
+  ...CREDITS_HOLD_OWN_CODECS,
   ...PROVIDER_ENVIRONMENT_CODECS,
   ...PROVIDER_ACCOUNT_MODELS_CODECS,
   ...PROVIDER_ACCOUNT_POOL_CODECS,

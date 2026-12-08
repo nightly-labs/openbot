@@ -116,8 +116,8 @@ export const messages = {
     "Los agentes de este servidor no pueden usar créditos. Pide a un propietario o administrador del servidor que lo active.",
   "prompt.creditsHold.dontAsk": "No volver a preguntar",
   "prompt.creditsHold.skip": "Omitir",
-  "prompt.creditsHold.move": "Mover {amount} aquí",
-  "prompt.creditsHold.own": "Tus propios créditos: {amount}",
+  "prompt.creditsHold.ownUse": "¿Pagar {cost} con tus propios créditos ({balance})?",
+  "prompt.creditsHold.useOwn": "Usar mis créditos",
   "prompt.creditsHold.turnOn": "Activar",
   "prompt.creditsHold.dontAskServer": "Los agentes de este servidor dejan de pedir créditos a todos los miembros.",
   "prompt.creditsHold.dontAskMember":

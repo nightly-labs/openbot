@@ -54,7 +54,7 @@ interface AgentAnalyticsProperties {
 
 const CREDITS_CARD_ACTIONS = [
   "buy",
-  "move",
+  "own",
   "enable",
   "continue",
   "skip",

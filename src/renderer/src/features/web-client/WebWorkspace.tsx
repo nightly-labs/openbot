@@ -1707,12 +1707,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     return creditWallet()?.movable ? () => setMovingCredits(true) : undefined;
   }
   function creditsMenu(): CreditsMenu {
-    return {
-      state: creditsSummary.state(),
-      onOpen: openCredits,
-      onRefresh: creditsSummary.refresh,
-      onMove: async (request) => creditsSummary.adopt(await creditsCalls.transfer(request)),
-    };
+    return { state: creditsSummary.state(), onOpen: openCredits, onRefresh: creditsSummary.refresh };
   }
   const billingHostedServers = createSettingsHostedServersStore(
     {

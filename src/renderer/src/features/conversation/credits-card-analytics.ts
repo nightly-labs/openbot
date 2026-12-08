@@ -39,13 +39,11 @@ function trackedCreditsHold(hold: CreditsHoldControls, serverKind: () => Credits
       });
       hold.buy();
     },
-    move: (credits) =>
-      trackedStep({ card: "hold", action: "move", server_kind: serverKind() }, () => hold.move(credits)),
     respond: (approval, action) =>
       trackedStep(
         { card: "hold", action, server_kind: serverKind() },
         () => hold.respond(approval, action),
-        (still) => (action === "continue" || action === "enable" ? { still_short: still !== null } : {}),
+        (still) => (action === "skip" || action === "mute" ? {} : { still_short: still !== null }),
       ),
     unmute: () => trackedStep({ card: "hold", action: "unmute", server_kind: serverKind() }, () => hold.unmute()),
   };

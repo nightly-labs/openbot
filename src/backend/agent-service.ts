@@ -2658,8 +2658,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#attention.pendingMediaApproval(agentId, requestId);
   }
 
-  pendingCreditsHold(agentId: string, requestId: string | number, canEnable: boolean): CreditsHold | undefined {
-    return this.#attention.pendingCreditsHold(agentId, requestId, canEnable);
+  pendingCreditsHold(
+    agentId: string,
+    requestId: string | number,
+    canEnable: boolean,
+    owner: boolean,
+  ): CreditsHold | undefined {
+    return this.#attention.pendingCreditsHold(agentId, requestId, canEnable, owner);
   }
 
   recheckCreditsHolds(): void {

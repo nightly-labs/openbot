@@ -125,7 +125,7 @@ export interface CreditMediaToolCall {
   approve: (reason: string, offer: MediaApprovalOffer) => Effect.Effect<CreditMediaApproval>;
   hold: (
     reason: string,
-    hold: { call: CreditsHoldCall; balance: number | null; wallet: CreditsHoldWallet },
+    hold: { call: CreditsHoldCall; balance: number | null; own: number | null; wallet: CreditsHoldWallet },
   ) => Effect.Effect<CreditsHoldAnswer>;
   requesters: readonly string[];
   show: (media: CreditMediaShown) => Effect.Effect<string | null, unknown>;
@@ -156,7 +156,7 @@ export type CreditMediaOutcome =
   | "stopped"
   | "unavailable";
 
-type CreditsHoldOutcome = "continued" | "enabled" | "skipped" | "muted" | "not_asked" | "stopped";
+type CreditsHoldOutcome = "continued" | "own" | "enabled" | "skipped" | "muted" | "not_asked" | "stopped";
 
 export interface CreditMediaReport {
   agentId: string;
@@ -241,6 +241,10 @@ function spendableFor(media: CreditMediaWorkflows, model: CreditMediaModel) {
   return media
     .balance()
     .pipe(Effect.map((balance) => (balance ? creditMediaSpendable(balance, model.welcome === true) : null)));
+}
+
+function ownSpendable(media: CreditMediaWorkflows, model: CreditMediaModel) {
+  return media.own?.available() ? spendableFor(media.own, model) : Effect.succeed(null);
 }
 
 function listedModel(model: CreditMediaModel) {
@@ -557,6 +561,7 @@ function holdOutcome(answer: CreditsHoldAnswer): CreditsHoldOutcome {
   if (answer.stopped) return "stopped";
   if (answer.action === "skip") return "skipped";
   if (answer.action === "mute") return "muted";
+  if (answer.own) return "own";
   return answer.enabled ? "enabled" : "continued";
 }
 
@@ -687,7 +692,8 @@ export class CreditMediaTools {
     const first = free ? { ...free.planned, freeNote: freeNoteText(asked, free.planned) } : asked;
     if (free) notePlan(run, first);
     const held = yield* this.#holdUntilFunded(media, call, run, first.model, first.cost);
-    if (held) return failure(held);
+    if (typeof held === "string") return failure(held);
+    const paying = held ?? media;
     const read = yield* Effect.result(call.readInputs(roles.map(({ path }) => path)));
     if (read._tag === "Failure") {
       run.facts.outcome = "input_failed";
@@ -701,7 +707,7 @@ export class CreditMediaTools {
         kind === "image"
           ? sourceText("status.agent.creditImageApproval", { model: name, credits: first.cost })
           : sourceText("status.agent.creditVideoApproval", { model: name, credits: first.cost });
-      const balance = yield* media.balance();
+      const balance = yield* paying.balance();
       const approval = yield* call.approve(reason, approvalOffer(models, kind, first, defaultModels, balance));
       run.facts.approval = {
         accepted: approval.accepted,
@@ -719,7 +725,7 @@ export class CreditMediaTools {
           return failure(chosen);
         }
         notePlan(run, chosen);
-        const chosenFunded = yield* this.#funded(media, chosen);
+        const chosenFunded = yield* this.#funded(paying, chosen);
         if (chosenFunded) {
           run.facts.outcome = "short";
           return failure(chosenFunded);
@@ -727,7 +733,7 @@ export class CreditMediaTools {
         planned = chosen;
       }
     }
-    return yield* this.#delivered(media, call, run, { jobId: randomUUID(), planned, roles, files, key });
+    return yield* this.#delivered(paying, call, run, { jobId: randomUUID(), planned, roles, files, key });
   });
 
   #resume = Effect.fn("CreditMediaTools.resume")(function* (
@@ -915,11 +921,13 @@ export class CreditMediaTools {
       agentsAllowed: () => this.#options.agentsAllowed(),
       enableAgents: () => this.#options.enableAgents(),
       balance: () => spendableFor(media, model),
+      own: () => ownSpendable(media, model),
     };
-    const answer = yield* call.hold(reason, { call: { kind, cost }, balance: blocked.balance, wallet });
+    const own = blocked.reason === "balance" ? yield* ownSpendable(media, model) : null;
+    const answer = yield* call.hold(reason, { call: { kind, cost }, balance: blocked.balance, own, wallet });
     hold.answer = holdOutcome(answer);
     hold.via = answer.via ?? null;
-    if (answer.action === "continue") return null;
+    if (answer.action === "continue") return answer.own ? media.own : null;
     run.facts.outcome = answer.stopped ? "stopped" : answer.action === "skip" ? "skipped" : "muted";
     if (answer.action === "skip") return `The user skipped this step. ${NOT_AGAIN}`;
     const person = answer.responder?.person ?? null;

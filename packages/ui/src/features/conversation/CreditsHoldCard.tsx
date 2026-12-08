@@ -1,6 +1,6 @@
 import type { AgentApproval, CreditsHold, CreditsHoldAction } from "@openbot/contracts/ipc";
 import { classifyFailure } from "@openbot/telemetry";
-import { ArrowLeftRight, Button, LabelTooltip, LabelTooltipTrigger, toast } from "@openbot/ui";
+import { Button, LabelTooltip, LabelTooltipTrigger, toast } from "@openbot/ui";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import { CreditAmount } from "@openbot/ui/features/credits/CreditIcon";
 import { useText } from "@openbot/ui/text";
@@ -20,15 +20,8 @@ export interface CreditsHoldControls {
   agent: (agentId: string) => CreditsHoldAgent | undefined;
   balance: () => number | null | undefined;
   buy: () => void;
-  movable: (cost: number, balance: number | null) => CreditsHoldMove | null;
-  move: (credits: number) => Promise<void>;
   respond: (approval: AgentApproval, action: CreditsHoldAction) => Promise<CreditsHold | null>;
   unmute: () => Promise<void>;
-}
-
-export interface CreditsHoldMove {
-  credits: number;
-  own: number;
 }
 
 type Phase = "held" | "thanks" | "answering";
@@ -62,28 +55,15 @@ function CostLine(props: { hold: CreditsHold }) {
   return <WithAmounts text={text()} cost={props.hold.cost} balance={props.hold.balance ?? 0} />;
 }
 
-function MoveOffer(props: { offer: CreditsHoldMove; disabled: boolean; onMove: () => void }) {
+function OwnLine(props: { cost: number; own: number }) {
   const { t } = useText();
   return (
-    <span class="credits-hold-offer">
-      <span>
-        <WithAmounts text={t("prompt.creditsHold.own", { amount: COST_MARK })} cost={props.offer.own} balance={0} />
-      </span>
-      <Button
-        variant="secondary"
-        size="xs"
-        type="button"
-        class="credits-hold-move"
-        disabled={props.disabled}
-        onClick={() => props.onMove()}
-      >
-        <ArrowLeftRight aria-hidden="true" />
-        <WithAmounts
-          text={t("prompt.creditsHold.move", { amount: COST_MARK })}
-          cost={props.offer.credits}
-          balance={0}
-        />
-      </Button>
+    <span class="credits-hold-own">
+      <WithAmounts
+        text={t("prompt.creditsHold.ownUse", { cost: COST_MARK, balance: BALANCE_MARK })}
+        cost={props.cost}
+        balance={props.own}
+      />
     </span>
   );
 }
@@ -145,28 +125,13 @@ export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsH
   );
 
   const serverWide = () => hold().canEnable;
-  const [moving, setMoving] = createSignal(false);
-  const movable = () => {
+  const own = () => {
     const current = hold();
-    return current.reason === "balance" ? props.controls.movable(current.cost, current.balance) : null;
-  };
-
-  const move = async (credits: number) => {
-    if (moving() || phase() !== "held") return;
-    setMoving(true);
-    try {
-      await props.controls.move(credits);
-    } catch (error) {
-      toast.error(errorMessage(error, t("billing.credits.moveFailed")), {
-        report: { operation: "other", source: "action", cause_code: classifyFailure(error) },
-      });
-    } finally {
-      setMoving(false);
-    }
+    return current.reason === "balance" ? current.own : undefined;
   };
 
   const answer = async (action: "skip" | "mute") => {
-    if (phase() !== "held" || moving()) return;
+    if (phase() !== "held") return;
     setPhase("answering");
     const still = await respond(action);
     if (still !== null) {
@@ -199,15 +164,7 @@ export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsH
       return (
         <>
           <CostLine hold={current} />
-          <Show when={movable()}>
-            {(offer) => (
-              <MoveOffer
-                offer={offer()}
-                disabled={moving() || phase() !== "held"}
-                onMove={() => void move(offer().credits)}
-              />
-            )}
-          </Show>
+          <Show when={own()}>{(credits) => <OwnLine cost={current.cost} own={credits()} />}</Show>
         </>
       );
     return current.canEnable ? t("prompt.creditsHold.agentsOffAdmin") : t("prompt.creditsHold.agentsOffMember");
@@ -241,7 +198,7 @@ export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsH
               size="sm"
               type="button"
               class="credits-hold-dont-ask"
-              disabled={phase() !== "held" || moving()}
+              disabled={phase() !== "held"}
               onClick={() => void answer("mute")}
             >
               {t("prompt.creditsHold.dontAsk")}
@@ -251,13 +208,18 @@ export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsH
             variant="secondary"
             size="sm"
             type="button"
-            disabled={phase() !== "held" || moving()}
+            disabled={phase() !== "held"}
             onClick={() => void answer("skip")}
           >
             {t("prompt.creditsHold.skip")}
           </Button>
-          <Show when={hold().reason === "balance"}>
+          <Show when={hold().reason === "balance" && own() === undefined}>
             <CreditsBuyButton size="sm" label={t("app.rail.creditsBuy")} onBuy={() => props.controls.buy()} />
+          </Show>
+          <Show when={own() !== undefined}>
+            <Button size="sm" type="button" disabled={phase() !== "held"} onClick={() => thankThen("own")}>
+              {t("prompt.creditsHold.useOwn")}
+            </Button>
           </Show>
           <Show when={hold().reason === "agentsOff" && hold().canEnable}>
             <Button size="sm" type="button" disabled={phase() !== "held"} onClick={() => thankThen("enable")}>
