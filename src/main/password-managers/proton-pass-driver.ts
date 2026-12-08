@@ -39,7 +39,7 @@ const COMMAND_MS = 60_000;
 const SIGN_OUT_MS = 10_000;
 const SIGN_IN_MS = 11 * 60_000;
 const INDEX_MS = 10 * 60_000;
-const MISSED_ORIGIN_INDEX_MS = 30_000;
+const FRESH_INDEX_MS = 30_000;
 const MAX_LOGINS = 500;
 const MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
 const PROTON_ID = /^[A-Za-z0-9_=-]{1,256}$/u;
@@ -312,7 +312,7 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
   #executable: string | null = null;
   #signedIn = false;
   #index: { readAt: number; logins: Map<string, IndexedLogin> } | null = null;
-  #missedOriginReadAt = Number.NEGATIVE_INFINITY;
+  #indexRefreshTriedAt = Number.NEGATIVE_INFINITY;
   #error: string | null = null;
   #errorCode: PasswordManagerErrorCode | null = null;
 
@@ -462,9 +462,10 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
         Effect.mapError(({ cause }) => new PasswordVaultError({ cause })),
       );
     const found = yield* matching(INDEX_MS);
-    if (found.length > 0 || this.#now() - this.#missedOriginReadAt < MISSED_ORIGIN_INDEX_MS) return found;
-    this.#missedOriginReadAt = this.#now();
-    return yield* matching(MISSED_ORIGIN_INDEX_MS).pipe(
+    const lastRead = Math.max(this.#index?.readAt ?? Number.NEGATIVE_INFINITY, this.#indexRefreshTriedAt);
+    if (this.#now() - lastRead < FRESH_INDEX_MS) return found;
+    this.#indexRefreshTriedAt = this.#now();
+    return yield* matching(FRESH_INDEX_MS).pipe(
       Effect.tapError(({ cause }) =>
         Effect.sync(() => logger.warn("The Proton Pass logins could not be read again.", { cause: toLogValue(cause) })),
       ),
