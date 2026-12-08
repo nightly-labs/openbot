@@ -1083,8 +1083,10 @@ its agent and its conversations. A host keeps up to 5 rows (`WHATSAPP_AGENT_LIMI
   goes on from there. 401 stops the connection as `invalid_token`; 409 (a newer poll replaced this
   one) and 429 wait 60 s; other errors retry with a back-off up to 60 s.
 - **Adapter.** Only the agent's creator can write, so every message is from the owner (`fromOwner`).
-  The API has no edit, no delete and no history: OpenBot posts no status message, marks a message
-  read with a typing indicator in place of 👀, and keeps the last 200 messages in memory for
+  The API has no edit, no delete and no history: OpenBot posts no "queued" or "working" status
+  message. It posts only the busy text when it refuses a message because too many messages wait, so
+  a refused message is never lost without a sign. It marks a message read with a typing indicator in
+  place of 👀, and keeps the last 200 messages in memory for
   `messaging_history`. Approvals use the "Reply 1 or 2" text of personal WhatsApp.
 - **Files.** Uploads go through `POST /media`, downloads through `GET /media/<id>` and the returned
   URL, with the key, only from WhatsApp or Meta hosts, without redirects, and up to the size limit.
