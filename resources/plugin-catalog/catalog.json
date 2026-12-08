@@ -801,6 +801,12 @@
       "detailSha256": "82763d5ea20e3d92cbc88492761b12e8bbccd855db2d66ff05925252d529a583"
     },
     {
+      "slug": "gustav",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "c0cc27f79c6d7e81c597826733fedc8c36ebb154f3aa10e94ba18647c325e4d9"
+    },
+    {
       "slug": "harmonic",
       "version": "1.0.0",
       "featured": false,

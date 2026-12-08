@@ -4647,6 +4647,38 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "gustav",
+    name: "Gustav",
+    tagline: "Personal wealth and budget tracking",
+    description:
+      "Gustav brings together a household's bank accounts, savings, investments, and loans. It lets agents read balances, net worth, spending, budgets, and goals. With write access, agents can also create, change, and delete the accounts, transactions, investments, real estate, loans, budget, goals, and household members recorded in Gustav. The AI assistant feature is part of Gustav+, and each user signs in to their own Gustav account through the browser.",
+    category: "other",
+    creatorName: "Gustav",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-net-worth", text: "How has my net worth changed over the last twelve months?" },
+      { id: "prompt-spending", text: "Where did my money go last month, by category?" },
+      { id: "prompt-budget", text: "Suggest a monthly budget I can keep, based on my spending." },
+    ],
+    websiteUrl: "https://get-gustav.com/assistant-ia-finance/",
+    privacyPolicyUrl: "https://get-gustav.com/politique-de-confidentialite/",
+    termsUrl: "https://get-gustav.com/conditions-generales-utilisation/",
+    featured: false,
+    apps: [
+      {
+        id: "app-gustav-mcp",
+        name: "Gustav",
+        description: "Accounts, net worth, spending, and budgets, over Gustav's MCP server with browser sign-in.",
+        server: {
+          name: "gustav",
+          transport: "http",
+          url: "https://app.get-gustav.com/api/mcp",
+          auth: [{ id: "gustav-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "harmonic",
     name: "Harmonic",
     tagline: "Company and investor data",
