@@ -72,7 +72,7 @@ import {
 import type { GeneratedMediaKind } from "./agent/image-generation";
 import type { ImageFitter } from "./agent/image-reader";
 import { acpPlanSteps, acpToolPlanSteps, PLAN_UPDATED_METHOD, type PlanUpdateStep } from "./agent/plan-updates";
-import { elicitationFieldQuestions, elicitationValue } from "./agent/prompts";
+import { acpElicitationQuestions, elicitationValue, isElicitationChoiceAnswer } from "./agent/prompts";
 import {
   isMcpSessionClosingDiagnostic,
   MCP_PROVIDER_FAILURE_TEXT,
@@ -5534,11 +5534,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     params: CreateElicitationRequest,
   ): Effect.fn.Return<CreateElicitationResponse, ProviderClientOperationError> {
     const properties = getRecord(getRecord(params, "requestedSchema"), "properties") ?? {};
-    const fields = elicitationFieldQuestions(params, "ACP");
-    const choices = new Set(fields.filter(({ options }) => options?.length).map(({ id }) => id));
-    const required = new Set(getArray(getRecord(params, "requestedSchema"), "required").filter(isString));
-    const questions = fields.filter(
-      ({ id }) => required.has(id) || !(id.endsWith("_custom") && choices.has(id.slice(0, -"_custom".length))),
+    const { questions, typedTextFields } = acpElicitationQuestions(
+      params,
+      this.#flavor.elicitationQuestionInTitle === true,
     );
     if (questions.length === 0) {
       questions.push({
@@ -5556,7 +5554,16 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     for (const [id, answerValue] of Object.entries(answers)) {
       const answer = isRecord(answerValue) ? getArray(answerValue, "answers").filter(isString) : [];
       if (answer.length === 0) continue;
-      content[id] = elicitationValue(isRecord(properties[id]) ? properties[id] : undefined, answer);
+      const property = isRecord(properties[id]) ? properties[id] : undefined;
+      const typedTextField = property ? typedTextFields.get(id) : undefined;
+      if (!property || !typedTextField) {
+        content[id] = elicitationValue(property, answer);
+        continue;
+      }
+      const picked = answer.filter((text) => isElicitationChoiceAnswer(property, text));
+      const typed = answer.filter((text) => !isElicitationChoiceAnswer(property, text));
+      if (picked.length > 0) content[id] = elicitationValue(property, picked);
+      if (typed.length > 0) content[typedTextField] = typed.join("\n");
     }
     return yield* providerCall(() =>
       Object.keys(content).length > 0 ? { action: "accept", content } : { action: "decline" },
