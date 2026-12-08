@@ -1324,9 +1324,9 @@ try {
       .deliveries.filter((delivery) => notes.some((note) => delivery.replyToMessageId === note.messageId));
     return { failed, notes, echoes };
   };
-  for (const [label, marker, reason] of [
-    ["turn", "HANDOFF-TURN-FAIL", PROVIDER_ERROR],
-    ["start", "HANDOFF-START-FAIL", HANDOFF_START_ERROR],
+  for (const [label, marker, reason, result] of [
+    ["turn", "HANDOFF-TURN-FAIL", PROVIDER_ERROR, "failed before it finished. Part of the work can be done."],
+    ["start", "HANDOFF-START-FAIL", HANDOFF_START_ERROR, "your message did not run"],
   ] as const) {
     const { failed, notes, echoes } = await failedHandoff(label, marker);
     pass(
@@ -1334,7 +1334,7 @@ try {
       failed.status === "failed" &&
         notes.length === 1 &&
         notes[0]?.text.startsWith("Status: blocked\n") === true &&
-        notes[0].text.includes("your message did not run") &&
+        notes[0].text.includes(result) &&
         notes[0].text.includes(reason) &&
         echoes.length === 0,
       { failed, notes, echoes },

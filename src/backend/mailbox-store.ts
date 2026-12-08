@@ -3003,7 +3003,7 @@ export class MailboxStore {
       ...(request.requesterIds ? { requesterIds: request.requesterIds } : {}),
       recipientAgentIds: [requesterId],
       text: failedHandoff
-        ? failedHandoffNote(reason, temporary)
+        ? failedHandoffNote(reason, temporary, delivery.turnId !== null)
         : [
             "Status: blocked",
             outcome === "failed"
@@ -5132,14 +5132,17 @@ function isPlainHandoff(message: StoredMessage): boolean {
   );
 }
 
-function failedHandoffNote(reason: string, temporary: boolean): string {
+function failedHandoffNote(reason: string, temporary: boolean, started: boolean): string {
+  const check = started ? "Check what the teammate already did, then send" : "Send";
   return [
     "Status: blocked",
-    `Result: OpenBot note, not written by this teammate: your message did not run, so the teammate did not act on it. ${reason}`,
+    started
+      ? `Result: OpenBot note, not written by this teammate: the teammate's turn for your message failed before it finished. Part of the work can be done. ${reason}`
+      : `Result: OpenBot note, not written by this teammate: your message did not run, so the teammate did not act on it. ${reason}`,
     "Evidence: none",
     temporary
-      ? "Unblock: The failure can be temporary. Send the message again one time if the work is still needed. If it fails again, tell the user."
-      : "Unblock: Tell the user. The user must fix the cause, then send the message again.",
+      ? `Unblock: The failure can be temporary. ${check} the message again one time if the work is still needed. If it fails again, tell the user.`
+      : `Unblock: Tell the user. The user must fix the cause. ${check} the message again after that.`,
   ].join("\n");
 }
 
