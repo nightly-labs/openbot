@@ -271,6 +271,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "登录服务器需要客户端密钥。请在该服务器的登录应用中输入客户端密钥，然后重新登录。",
   "error.backend.mcpCommandNotFound": "未找到命令：{command}",
+  "error.backend.mcpAppRuntimeNotReady":
+    "OpenBot 还没有此应用所需的运行时。请等待一分钟，然后重试。如果仍然失败，请确认这台电脑或服务器可以连接互联网。",
   "error.backend.mcpProviderLimit":
     "此智能体只能使用有限数量的 MCP 服务器。要使用此服务器，请关闭智能体不需要的 MCP 服务器。",
   "error.backend.mcpRegistrationRefused":

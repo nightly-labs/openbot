@@ -334,6 +334,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "Le serveur de connexion demande un secret client. Saisissez le secret client dans l’app de connexion de ce serveur, puis reconnectez-vous.",
   "error.backend.mcpCommandNotFound": "Commande introuvable : {command}",
+  "error.backend.mcpAppRuntimeNotReady":
+    "OpenBot n’a pas encore l’environnement d’exécution dont cette app a besoin. Attendez une minute, puis réessayez. Si l’erreur revient, vérifiez que cet ordinateur ou ce serveur peut se connecter à Internet.",
   "error.backend.mcpProviderLimit":
     "Cet agent ne peut utiliser qu’un nombre limité de serveurs MCP. Pour utiliser ce serveur, désactivez un serveur MCP dont l’agent n’a pas besoin.",
   "error.backend.mcpRegistrationRefused":

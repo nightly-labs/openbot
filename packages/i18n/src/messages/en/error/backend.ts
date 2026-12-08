@@ -307,6 +307,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpSignInAppSecretMissing":
     "The sign-in server needs a client secret. Enter the client secret in the sign-in app of this server, then sign in again.",
   "error.backend.mcpCommandNotFound": "Command not found: {command}",
+  "error.backend.mcpAppRuntimeNotReady":
+    "OpenBot does not have the runtime that this app needs yet. Wait a minute, then try again. If it fails again, make sure that this computer or server can connect to the internet.",
   "error.backend.mcpProviderLimit":
     "This agent can use only a limited number of MCP servers. To use this server, turn off an MCP server that the agent does not need.",
   "error.backend.mcpRegistrationRefused":

@@ -332,6 +332,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "De inlogserver heeft een clientgeheim nodig. Voer het clientgeheim in bij de inlog-app van deze server en log daarna opnieuw in.",
   "error.backend.mcpCommandNotFound": "Opdracht niet gevonden: {command}",
+  "error.backend.mcpAppRuntimeNotReady":
+    "OpenBot heeft de runtime die deze app nodig heeft nog niet. Wacht een minuut en probeer het daarna opnieuw. Mislukt het weer, controleer dan of deze computer of server verbinding kan maken met internet.",
   "error.backend.mcpProviderLimit":
     "Deze agent kan maar een beperkt aantal MCP-servers gebruiken. Zet een MCP-server uit die de agent niet nodig heeft om deze server te gebruiken.",
   "error.backend.mcpRegistrationRefused":

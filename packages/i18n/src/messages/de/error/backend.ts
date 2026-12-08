@@ -345,6 +345,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "Der Anmeldeserver braucht ein Client-Secret. Gib das Client-Secret in der Anmelde-App dieses Servers ein und melde dich dann erneut an.",
   "error.backend.mcpCommandNotFound": "Befehl nicht gefunden: {command}",
+  "error.backend.mcpAppRuntimeNotReady":
+    "OpenBot hat die Laufzeit für diese App noch nicht. Warte eine Minute und versuche es dann erneut. Wenn es wieder fehlschlägt, prüfe, ob dieser Computer oder Server eine Internetverbindung hat.",
   "error.backend.mcpProviderLimit":
     "Dieser Agent kann nur eine begrenzte Anzahl von MCP-Servern nutzen. Um diesen Server zu nutzen, schalte einen MCP-Server aus, den der Agent nicht braucht.",
   "error.backend.mcpRegistrationRefused":

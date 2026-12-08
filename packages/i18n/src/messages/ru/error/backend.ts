@@ -321,6 +321,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "Серверу входа нужен секрет клиента. Введите секрет клиента в приложении входа этого сервера, затем войдите снова.",
   "error.backend.mcpCommandNotFound": "Команда не найдена: {command}",
+  "error.backend.mcpAppRuntimeNotReady":
+    "У OpenBot пока нет среды выполнения, которая нужна этому приложению. Подождите минуту и попробуйте снова. Если ошибка повторится, проверьте, что этот компьютер или сервер может подключиться к интернету.",
   "error.backend.mcpProviderLimit":
     "Этот агент может использовать только ограниченное число серверов MCP. Чтобы использовать этот сервер, выключите сервер MCP, который агенту не нужен.",
   "error.backend.mcpRegistrationRefused":
