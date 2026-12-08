@@ -11,6 +11,7 @@ export interface LiveActivityUnread {
   serverId: string;
   agentId: string;
   count: number;
+  firstMessageId: string | null;
 }
 
 export interface LiveActivityDismissals {
@@ -75,9 +76,9 @@ export function stillDismissedUnread(
   dismissed: readonly LiveActivityUnread[],
   current: readonly LiveActivityUnread[],
 ): LiveActivityUnread[] {
-  return dismissed.flatMap((entry) => {
+  return dismissed.filter((entry) => {
     const now = current.find((other) => sameUnreadAgent(other, entry));
-    return now ? [{ ...entry, count: Math.min(entry.count, now.count) }] : [];
+    return !now || now.firstMessageId === entry.firstMessageId;
   });
 }
 
@@ -87,7 +88,12 @@ export function unreadAllDismissed(
 ): boolean {
   return (
     current.length > 0 &&
-    current.every((entry) => dismissed.some((other) => sameUnreadAgent(other, entry) && other.count >= entry.count))
+    current.every((entry) =>
+      dismissed.some(
+        (other) =>
+          sameUnreadAgent(other, entry) && other.firstMessageId === entry.firstMessageId && other.count >= entry.count,
+      ),
+    )
   );
 }
 
@@ -109,6 +115,7 @@ function isUnread(value: unknown): value is LiveActivityUnread {
     isDynamicRecord(value) &&
     typeof value.serverId === "string" &&
     typeof value.agentId === "string" &&
-    typeof value.count === "number"
+    typeof value.count === "number" &&
+    (typeof value.firstMessageId === "string" || value.firstMessageId === null)
   );
 }

@@ -58,8 +58,10 @@ route of the agent's chat, and the thread opens when the app can navigate
 
 The host never starts an activity, so a card that the user swipes away stays away while the app is
 closed. The phone remembers the swipe in `live-activity-dismissals.json`. A failed turn stays hidden
-until the host clears it. An unread view stays hidden while each agent in it has no more unread replies
-than at the swipe; a new reply, a request, a failure or new work shows the card again.
+until the host clears it. An unread view does not start again while each agent in it has the same first
+unread reply and no more unread replies than at the swipe; a new reply, a request, a failure or new work
+shows the card again. The phone keeps this through a cold start, while the read state of a server is
+still loading, so an agent that is not in the list yet does not clear the swipe.
 
 ## iPhone notifications
 

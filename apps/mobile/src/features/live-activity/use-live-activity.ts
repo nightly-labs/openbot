@@ -300,7 +300,7 @@ export function useLiveActivity({
       if (!force && hostOwnsShownActivity()) return;
       const shownOrder = serverOrder.current.filter((serverId) => !hiddenServers.has(serverId));
       const presentation = live.coordinator.presentation(shownOrder);
-      const { unreadAgentIds, unreadCounts } = liveState.get();
+      const { unreadAgentIds, unreadCounts, firstUnreadMessageIds } = liveState.get();
       const unread = new Set(unreadAgentIds);
       const servers = new Set(shownOrder);
       const unreadAgents = agentsRef.current
@@ -323,6 +323,7 @@ export function useLiveActivity({
         serverId: agent.serverId,
         agentId: agent.id,
         count: agent.count,
+        firstMessageId: firstUnreadMessageIds[agent.id] ?? null,
       }));
       const activitySync = syncFor(live.native);
       const savedSwipes = savedDismissals();
@@ -330,7 +331,8 @@ export function useLiveActivity({
       if (JSON.stringify(dismissedUnread) !== JSON.stringify(savedSwipes.dismissedUnread)) {
         updateDismissals({ ...savedSwipes, dismissedUnread });
       }
-      if (presentation.mode === "message" && unreadAllDismissed(dismissedUnread, unreadNow)) {
+      const cardShown = live.native.starter.getInstances().some((activity) => activity.isActive());
+      if (presentation.mode === "message" && !cardShown && unreadAllDismissed(dismissedUnread, unreadNow)) {
         void activitySync.show(null);
         return;
       }
