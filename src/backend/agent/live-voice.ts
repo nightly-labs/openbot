@@ -71,7 +71,7 @@ const summaryPrompt = (answer: string) =>
 const SAME_TURN_REPLY = "The agent answered this request together with the previous one.";
 const EMPTY_REQUEST = "The request is empty.";
 const RELAY_DELEGATION = /<realtime_delegation>\s*(?:<source>[^<]*<\/source>\s*)?<input>([^<]*)<\/input>/g;
-const RELAY_CONTEXT = /^(?:# AGENTS\.md instructions|<INSTRUCTIONS>|<environment_context>)/;
+const RELAY_CONTEXT = /^(?:# AGENTS\.md instructions|<[A-Za-z_]+(?: [A-Za-z_]+)?>)/;
 
 function relayRequest(text: string): string {
   const inputs = [...text.matchAll(RELAY_DELEGATION)]

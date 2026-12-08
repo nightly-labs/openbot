@@ -153,6 +153,11 @@ await server.ask(4, "Send the report to Anna.");
 assert.equal(delivered.length, 3);
 assert.equal(delivered[2]?.request, "Send the report to Anna.");
 
+server.userSays("Call Marta at five.");
+await server.ask(5, "<permissions instructions>\nFilesystem sandboxing is read-only.\n</permissions instr");
+assert.equal(delivered.length, 4);
+assert.equal(delivered[3]?.request, "Call Marta at five.");
+
 await Effect.runPromise(voice.dispose());
 
 await mkdir(OUT, { recursive: true });
