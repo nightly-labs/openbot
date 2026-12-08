@@ -1894,12 +1894,17 @@ export class MessagingService {
         error: "A Telegram connection posts only in its own chat. Use the connection of that chat.",
         failure: "refused" as const,
       };
-    const oversize = yield* fileOverLimit(live.adapter, files);
-    if (oversize)
+    const oversize = yield* filesOverLimit(live.adapter, files);
+    if (oversize.length) {
+      const platform = PLATFORM_NAMES[live.record.platform];
+      const named = oversize.map(
+        ({ name, limit }) => `${name} is larger than ${limit / 1024 / 1024} MB, the ${platform} limit for this file`,
+      );
       return {
-        error: `Nothing was posted: ${oversize.name} is larger than ${oversize.limit / 1024 / 1024} MB, the ${PLATFORM_NAMES[live.record.platform]} limit for this file. Make the file smaller or split it, or post a link to it.`,
+        error: `Nothing was posted: ${named.join("; ")}. Make the file smaller or split it, or post a link to it.`,
         failure: "refused" as const,
       };
+    }
     const guildId = live.record.platform === "discord" ? live.identity.workspaceId : null;
     const text = redactPostText(markdown);
     const botUserId = live.identity.botUserId;
@@ -2696,19 +2701,19 @@ interface PostFileUpload {
   reason: string | null;
 }
 
-const fileOverLimit = Effect.fnUntraced(function* (adapter: MessagingAdapter, files: MessagingAnswerFile[]) {
+const filesOverLimit = Effect.fnUntraced(function* (adapter: MessagingAdapter, files: MessagingAnswerFile[]) {
+  const oversize: { name: string; limit: number }[] = [];
   for (const file of files) {
-    const limit = adapter.fileBytesLimit?.(file);
-    if (limit === undefined) continue;
+    const limit = adapter.fileBytesLimit?.(file) ?? ATTACHMENT_LIMITS.fileBytes;
     const size = yield* Effect.promise(() =>
       stat(file.path).then(
         (info) => info.size,
         () => 0,
       ),
     );
-    if (size > limit) return { name: file.name, limit };
+    if (size > limit) oversize.push({ name: file.name, limit });
   }
-  return null;
+  return oversize;
 });
 
 function unconfirmedPostFilesNote(files: MessagingAnswerFile[], skipped: string[]): string {
