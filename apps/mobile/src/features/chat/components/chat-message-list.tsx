@@ -68,6 +68,7 @@ import { type ApprovalDecision, ChatApprovalCard } from "@/features/chat/compone
 import {
   type ChatEventActions,
   ChatEventActionsContext,
+  CompactionRow,
   NoticeRow,
   SiteEventRow,
   SkillEventRow,
@@ -838,6 +839,8 @@ const MessageRow = memo(function MessageRow({
       <SiteEventRow key={message.id} message={message} />
     ) : message.kind === "notice" ? (
       <NoticeRow key={message.id} message={message} />
+    ) : message.kind === "compaction" ? (
+      <CompactionRow key={message.id} message={message} />
     ) : message.kind === "exchange-group" ? (
       <ChatExchangeGroup key={message.id} group={message} agents={agents} agentsById={agentsById} />
     ) : message.kind === "exchange" || message.kind === "channel-routing" ? (
@@ -2175,7 +2178,8 @@ export const ChatMessageList = memo(function ChatMessageList({
   );
   const highlight = useMemo(() => ({ color: highlightColor, shown: highlightShown }), [highlightColor, highlightShown]);
   const lastMessage = messages.findLast(
-    (message) => message.kind !== "skill" && message.kind !== "site" && message.kind !== "notice",
+    (message) =>
+      message.kind !== "skill" && message.kind !== "site" && message.kind !== "notice" && message.kind !== "compaction",
   );
   const keepWorkingRowId =
     onKeepWorking &&

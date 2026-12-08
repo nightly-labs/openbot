@@ -179,6 +179,13 @@ export interface SetDynamicIslandInteractiveInput {
   keyboard?: boolean;
 }
 
+export const DYNAMIC_ISLAND_PUBLISH_WAKE_MAX_MS = 1000;
+
+export interface DynamicIslandPublishWake {
+  token: number;
+  delayMs: number;
+}
+
 export interface DynamicIslandNotchSize {
   width: number;
   height: number;
@@ -231,6 +238,20 @@ export function isDynamicIslandInteractive(value: unknown): value is SetDynamicI
     isDynamicRecord(value) &&
     isBoolean(value.interactive) &&
     (value.keyboard === undefined || isBoolean(value.keyboard))
+  );
+}
+
+export function isDynamicIslandPublishWakeToken(value: unknown): value is number {
+  return isNumber(value) && Number.isSafeInteger(value) && value >= 0;
+}
+
+export function isDynamicIslandPublishWake(value: unknown): value is DynamicIslandPublishWake {
+  return (
+    isDynamicRecord(value) &&
+    isDynamicIslandPublishWakeToken(value.token) &&
+    isNumber(value.delayMs) &&
+    value.delayMs >= 0 &&
+    value.delayMs <= DYNAMIC_ISLAND_PUBLISH_WAKE_MAX_MS
   );
 }
 

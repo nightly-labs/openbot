@@ -69,6 +69,8 @@ import type {
   ConversationSnapshot,
   CreateRoutineInput,
   CreateWorkflowInput,
+  DashboardAction,
+  DashboardSnapshot,
   DecideWorkflowStepInput,
   DeleteBrowserProxyInput,
   DraftAttachment,
@@ -710,6 +712,7 @@ export interface MobileWorkspaceContextValue {
   loadAgentStorage: (agentId: string, serverId: string, force?: boolean) => Promise<StorageUsage | null>;
   canReadServerStorage: (serverId: string) => boolean;
   canOrganizeLibrary: (serverId: string) => boolean;
+  canUseDashboard: (serverId: string) => boolean;
   canReadMachineMetrics: (serverId: string) => boolean;
   loadMachineMetrics: (serverId: string) => Promise<MachineMetrics>;
   canControlComputer: (serverId: string) => boolean;
@@ -717,6 +720,8 @@ export interface MobileWorkspaceContextValue {
   loadServerStorage: (serverId: string, force?: boolean) => Promise<StorageUsage>;
   loadLibraryFolders: (serverId: string) => Promise<LibraryFoldersSnapshot>;
   changeLibraryFolders: (action: LibraryFolderAction, serverId: string) => Promise<LibraryFoldersSnapshot>;
+  loadDashboard: (serverId: string) => Promise<DashboardSnapshot>;
+  changeDashboard: (action: DashboardAction, serverId: string) => Promise<DashboardSnapshot>;
   loadServerDisk: (serverId: string) => Promise<StorageDisk | null>;
   clearServerStorage: (category: ClearableStorageCategory, serverId: string) => Promise<void>;
   loadAgentAdminSettings: (agentId: string, serverId: string) => Promise<AgentAdminSettings | null>;
@@ -965,6 +970,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canPauseWorkflows"
   | "canReadServerStorage"
   | "canOrganizeLibrary"
+  | "canUseDashboard"
   | "canControlComputer"
   | "canSetAgentNotificationLevel"
   | "canSetNotificationRules";
