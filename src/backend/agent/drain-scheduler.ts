@@ -470,7 +470,8 @@ export class DrainScheduler {
     if (!this.#usageLimits.mayDrain(agentId) && !this.#usageLimits.mayTry(agentId)) return "usage-limit";
     if (this.#usageLimits.passesOver(agentId) && this.#hooks.mayFailOver(agentId)) return "usage-limit";
     if (this.#hooks.pendingRuntimeWaits(agentId)) return "pending-runtime";
-    if (taskId === null && this.#hooks.waitsForStoppedTurn(agentId)) return "stopped-turn";
+    if (taskId === null && this.#nextRunsOnMainThread(agentId) && this.#hooks.waitsForStoppedTurn(agentId))
+      return "stopped-turn";
     return null;
   }
 
@@ -799,9 +800,7 @@ export class DrainScheduler {
       if (laneTaskId(lane) === null) {
         const agent = this.#store.get(agentId);
         const assignment = this.#channels?.store.assignmentForDelivery(context.delivery.id);
-        const publicThreadId = assignment
-          ? this.#channels?.store.context(assignment.channelId, assignment.agentId).threadId
-          : (this.#messaging?.threadForDelivery(context.delivery.id) ?? agent?.threadId);
+        const publicThreadId = this.#publicThreadId(context, agent?.threadId);
         if (assignment && publicThreadId)
           this.#conversation.registerChannelThread(agentId, publicThreadId, assignment.channelId);
         const ownSession = this.#runsInOwnSession(context);
@@ -1600,6 +1599,21 @@ export class DrainScheduler {
     if (!available && this.#startRetry.schedule(deliveryId, agentId, provider, !this.#providers.isReady())) return;
     this.scheduleDrain(agentId);
   });
+
+  #publicThreadId(context: DeliveryContext, agentThreadId: string | null | undefined): string | null | undefined {
+    const id = context.delivery.id;
+    const assignment = this.#channels?.store.assignmentForDelivery(id);
+    return assignment
+      ? this.#channels?.store.context(assignment.channelId, assignment.agentId).threadId
+      : (this.#messaging?.threadForDelivery(id) ?? agentThreadId);
+  }
+
+  #nextRunsOnMainThread(agentId: string): boolean {
+    const head = this.#mailbox.nextQueued(agentId, null);
+    const agent = this.#store.get(agentId);
+    if (!head || !agent || this.#runsInOwnSession(head)) return false;
+    return this.#publicThreadId(head, agent.threadId) === agent.threadId;
+  }
 
   #runsInOwnSession(context: DeliveryContext): boolean {
     const id = context.delivery.id;

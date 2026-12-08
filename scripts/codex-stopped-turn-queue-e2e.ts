@@ -92,7 +92,7 @@ const answer = (message) => {
       const item = { type: "userMessage", id: "user-" + (++items), content: params.input };
       write({ method: "item/started", params: { threadId, turnId, item } });
       write({ method: "item/completed", params: { threadId, turnId, item } });
-      const mode = text.includes("Render") ? "busy" : text.includes("Make") ? "ignoresStop" : "answers";
+      const mode = text.includes("Check the mix levels.") ? "answers" : text.includes("Render the video.") ? "busy" : text.includes("Make the audio.") ? "ignoresStop" : "answers";
       if (mode === "answers") {
         setTimeout(() => finishTurn(threadId, turnId, "Answered: " + text.split("\\n").pop(), "completed"), 30);
         return;
@@ -146,7 +146,18 @@ interface CaseReport {
   passed: boolean;
 }
 
-const report: { cases: CaseReport[]; passed: boolean; error?: string } = { cases: [], passed: false };
+interface RoutineReport {
+  holdWhileBlocked: unknown;
+  ranInOwnThread: boolean;
+  startedMs: number | null;
+  renderStillWorking: boolean;
+  passed: boolean;
+}
+
+const report: { cases: CaseReport[]; routineRun?: RoutineReport; passed: boolean; error?: string } = {
+  cases: [],
+  passed: false,
+};
 
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
@@ -219,6 +230,7 @@ const agents = new AgentService({
   busyMessageMode: () => "queue",
 });
 
+const STOPPED_TURN_SLACK_MS = 4_000;
 const activeTurn = async (agentId: string) => (await runCauseEffect(agents.readConversation(agentId))).activeTurnId;
 
 try {
@@ -294,6 +306,65 @@ try {
     }
     result.passed = true;
   }
+  const renderer = await runCauseEffect(
+    agents.createAgent({
+      name: "Renderer routine",
+      description: "Runs a long render job.",
+      avatarSeed: "renderer-routine",
+      avatarHue: null,
+      initialMessage: "Render the video.",
+    }),
+  );
+  const renderTurn = await waitFor("routine: render turn", () => activeTurn(renderer.id));
+  const audio = await runCauseEffect(
+    agents.createAgent({
+      name: "Audio routine",
+      description: "Makes the audio.",
+      avatarSeed: "audio-routine",
+      avatarHue: null,
+      initialMessage: "Make the audio.",
+    }),
+  );
+  const stoppedTurnId = await waitFor("routine: audio turn", () => activeTurn(audio.id));
+  const audioThread = store.activeProviderSession(audio.id)?.externalSessionId;
+  assert.ok(audioThread, "routine: the agent has no thread");
+  await runCauseEffect(agents.interrupt(audio.id, stoppedTurnId));
+  await waitFor("routine: the stopped turn ends in OpenBot", async () => (await activeTurn(audio.id)) === null);
+  const routine = agents.createRoutine({
+    agentId: audio.id,
+    name: "Mix check",
+    instruction: "Check the mix levels.",
+    active: false,
+    timezone: "UTC",
+    schedule: { kind: "daily", time: "09:00" },
+    runIn: "chat",
+  });
+  const routineRun: RoutineReport = {
+    holdWhileBlocked: null,
+    ranInOwnThread: false,
+    startedMs: null,
+    renderStillWorking: false,
+    passed: false,
+  };
+  report.routineRun = routineRun;
+  const queuedAt = Date.now();
+  const run = await runCauseEffect(agents.testRoutine({ agentId: audio.id, routineId: routine.id }));
+  const runId = run.deliveryId;
+  assert.ok(runId, "routine: the run has no delivery");
+  routineRun.holdWhileBlocked = agents.listQueue(audio.id).hold ?? null;
+  await waitFor(
+    "routine: the run ends while the chat is blocked",
+    () => mailbox.getDelivery(runId)?.delivery.status === "completed",
+    STOPPED_TURN_SLACK_MS,
+  );
+  routineRun.startedMs = Date.now() - queuedAt;
+  routineRun.ranInOwnThread = startedThreads().at(-1) !== audioThread;
+  routineRun.renderStillWorking = (await activeTurn(renderer.id)) === renderTurn;
+  assert.equal(routineRun.holdWhileBlocked, null, "routine: the run shows the stopped-turn hold");
+  assert.ok(routineRun.ranInOwnThread, "routine: the run used the blocked thread");
+  assert.ok(routineRun.renderStillWorking, "routine: the render job stopped");
+  await runCauseEffect(agents.interrupt(renderer.id, renderTurn));
+  routineRun.passed = true;
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
