@@ -483,6 +483,7 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
   ): Effect.fn.Return<string | null, PasswordVaultError> {
     if (!this.connected()) return null;
     const value = yield* Effect.gen({ self: this }, function* () {
+      yield* this.#runningReadEnd();
       const login = (yield* this.#loginsWithin(INDEX_MS, false)).get(id);
       if (!login || !matchesOrigin(login, origin) || (kind === "totp" && !login.hasTotp)) return null;
       const item = `pass://${login.shareId}/${login.itemId}`;
@@ -845,6 +846,19 @@ export class ProtonPassDriver implements PasswordManagerDriver, PasswordVault {
             ),
           );
         }),
+      );
+    });
+  }
+
+  #runningReadEnd(): Effect.Effect<void, PasswordManagerError> {
+    return Effect.suspend(() => {
+      const reading = this.#reading;
+      if (!reading) return Effect.void;
+      return Deferred.await(reading).pipe(
+        Effect.timeoutOption(LOOKUP_WAIT_MS),
+        Effect.flatMap((read) =>
+          Option.isSome(read) ? Effect.void : Effect.fail(fail(sourceText("error.connector.protonPassFailed"))),
+        ),
       );
     });
   }
