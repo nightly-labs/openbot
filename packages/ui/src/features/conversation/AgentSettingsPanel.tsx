@@ -122,6 +122,7 @@ import { avatarColorChoiceLabel } from "../agents/avatar-hue-label";
 import { SERVER_NOTIFICATION_LEVEL_LABELS } from "../servers/ServerActionItems";
 import { AgentVoiceRows } from "../settings/AgentVoiceSelect";
 import { AgentChatColorRow } from "../settings/ChatColorSetting";
+import { PlanStartRow } from "../settings/PlanStartRow";
 import { AgentDeleteDialog } from "./AgentDeleteDialog";
 import { AgentDeleteHistoryDialog } from "./AgentDeleteHistoryDialog";
 import { type AgentFolderCalls, AgentFoldersPage, AgentFoldersRow, createAgentFolders } from "./AgentFolders";
@@ -174,6 +175,7 @@ export interface AgentSettingsPanelProps {
   providerFailed?: ((choice: AgentModelChoice) => boolean) | undefined;
   defaultBusyMessageMode?: BusyMessageMode | undefined;
   agentDefaults?: AgentDefaults | undefined;
+  planStart?: AgentPlanStartOptions | undefined;
   providerRuntimeStatuses?: Partial<Record<AgentProviderId, ProviderRuntimeStatus>> | undefined;
   customProviders?: readonly CustomProviderSummary[] | undefined;
   customAgents?: readonly CustomAgentSummary[] | undefined;
@@ -203,6 +205,12 @@ export interface AgentSettingsPanelProps {
   onStartNewChat?: (() => Promise<void>) | undefined;
   onDeleteHistory?: (() => Promise<void>) | undefined;
   onDeleteAgent?: ((agentId: string) => Promise<void>) | undefined;
+}
+
+export interface AgentPlanStartOptions {
+  value: number | null;
+  local: boolean;
+  onChange: (value: number | null) => void;
 }
 
 export interface AgentBrowserProfileOptions {
@@ -1651,7 +1659,11 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                 <div class="agent-settings-notifications">
                   <div>
                     <strong>{t("agentSettings.quickAcknowledgement.title")}</strong>
-                    <span>{t("agentSettings.quickAcknowledgement.description")}</span>
+                    <span>
+                      {props.planStart?.value === null
+                        ? t("agentSettings.quickAcknowledgement.description")
+                        : t("agentSettings.quickAcknowledgement.autoStartDescription")}
+                    </span>
                   </div>
                   <Switch
                     size="sm"
@@ -1660,6 +1672,17 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                     onChange={(next) => void saveQuickAcknowledgement(next)}
                   />
                 </div>
+                <Show when={draft.quickAcknowledgement ? props.planStart : undefined}>
+                  {(planStart) => (
+                    <PlanStartRow
+                      class="agent-settings-notifications"
+                      scope={planStart().local ? "computer" : "server"}
+                      value={planStart().value}
+                      menuMount={undefined}
+                      onChange={planStart().onChange}
+                    />
+                  )}
+                </Show>
               </Show>
               <Show when={props.builtinMemoryEditable}>
                 <div class="agent-settings-notifications">

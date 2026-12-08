@@ -254,6 +254,10 @@ export const messages = {
     "L'agente può avviare una nuova chat quando la sua diventa lunga. Prima salva delle note.",
   "agentSettings.quickAcknowledgement.title": "Mostra il piano prima delle attività lunghe",
   "agentSettings.quickAcknowledgement.description": "Prima di un'attività lunga, l'agente mostra il suo piano.",
+  "agentSettings.quickAcknowledgement.autoStartDescription":
+    "Prima di un'attività lunga, l'agente mostra il suo piano. Il lavoro può iniziare da solo dopo un'attesa.",
+  "agentSettings.planStart.descriptionLocal": "{note} Vale per tutti gli agenti su questo computer.",
+  "agentSettings.planStart.descriptionServer": "{note} Vale per tutti gli agenti su questo server.",
   "agentSettings.builtinMemory.title": "Memoria di OpenBot",
   "agentSettings.builtinMemory.description":
     "L'agente salva e legge le proprie memorie. Disattiva per usare solo un'app di memoria, come Mem0. Le memorie salvate restano.",

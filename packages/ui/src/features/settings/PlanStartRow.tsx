@@ -54,6 +54,8 @@ export interface PlanStartRowProps {
   value: number | null;
   menuMount: HTMLElement | undefined;
   onChange: (value: number | null) => void;
+  class?: string;
+  scope?: "computer" | "server";
 }
 
 export function PlanStartRow(props: PlanStartRowProps) {
@@ -77,6 +79,15 @@ export function PlanStartRow(props: PlanStartRowProps) {
     return t("settings.planStart.after", { time: delayText(Number(choice)) });
   };
   const label = () => choiceText(choiceOf(props.value));
+  const note = () =>
+    props.value === null
+      ? t("settings.planStart.waitNote")
+      : t("settings.planStart.afterNote", { time: delayText(props.value) });
+  const description = () => {
+    if (props.scope === "computer") return t("agentSettings.planStart.descriptionLocal", { note: note() });
+    if (props.scope === "server") return t("agentSettings.planStart.descriptionServer", { note: note() });
+    return note();
+  };
   const draftMs = () => typedMs(state.amount, state.unit);
 
   function openCustom(): void {
@@ -98,14 +109,10 @@ export function PlanStartRow(props: PlanStartRowProps) {
   }
 
   return (
-    <Item class="settings-modal-row">
+    <Item class={props.class ?? "settings-modal-row"}>
       <ItemContent>
         <ItemTitle>{t("settings.planStart.title")}</ItemTitle>
-        <ItemDescription>
-          {props.value === null
-            ? t("settings.planStart.waitNote")
-            : t("settings.planStart.afterNote", { time: delayText(props.value) })}
-        </ItemDescription>
+        <ItemDescription>{description()}</ItemDescription>
       </ItemContent>
       <ItemActions>
         <Select<PlanStartChoice>

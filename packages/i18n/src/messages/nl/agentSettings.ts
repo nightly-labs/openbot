@@ -248,6 +248,10 @@ export const messages = {
     "Laat de agent een nieuwe chat starten als de chat lang wordt. Hij slaat eerst notities op.",
   "agentSettings.quickAcknowledgement.title": "Plan tonen vóór lange taken",
   "agentSettings.quickAcknowledgement.description": "Vóór een lange taak toont de agent zijn plan.",
+  "agentSettings.quickAcknowledgement.autoStartDescription":
+    "Vóór een lange taak toont de agent zijn plan. Het werk kan na een wachttijd vanzelf starten.",
+  "agentSettings.planStart.descriptionLocal": "{note} Dit geldt voor alle agents op deze computer.",
+  "agentSettings.planStart.descriptionServer": "{note} Dit geldt voor alle agents op deze server.",
   "agentSettings.builtinMemory.title": "OpenBot-geheugen",
   "agentSettings.builtinMemory.description":
     "De agent bewaart en leest zijn eigen herinneringen. Zet dit uit om alleen een geheugen-app zoals Mem0 te gebruiken. Bewaarde herinneringen blijven.",

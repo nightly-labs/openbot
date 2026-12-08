@@ -254,6 +254,10 @@ export const messages = {
   "agentSettings.agentNewChat.description": "לאפשר לסוכן להתחיל צ'אט חדש כשהצ'אט שלו מתארך. קודם הוא שומר הערות.",
   "agentSettings.quickAcknowledgement.title": "הצגת התוכנית לפני משימות ארוכות",
   "agentSettings.quickAcknowledgement.description": "לפני משימה ארוכה, הסוכן מציג את התוכנית שלו.",
+  "agentSettings.quickAcknowledgement.autoStartDescription":
+    "לפני משימה ארוכה, הסוכן מציג את התוכנית שלו. העבודה יכולה להתחיל מעצמה אחרי המתנה.",
+  "agentSettings.planStart.descriptionLocal": "{note} חלה על כל הסוכנים במחשב הזה.",
+  "agentSettings.planStart.descriptionServer": "{note} חלה על כל הסוכנים בשרת הזה.",
   "agentSettings.builtinMemory.title": "הזיכרון של OpenBot",
   "agentSettings.builtinMemory.description":
     "הסוכן שומר וקורא את הזיכרונות שלו. כבו כדי להשתמש רק באפליקציית זיכרון, כמו Mem0. הזיכרונות השמורים נשארים.",
