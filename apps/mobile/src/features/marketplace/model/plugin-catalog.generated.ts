@@ -4750,6 +4750,57 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "hevy",
+    name: "Hevy",
+    tagline: "Workout log",
+    description:
+      "Hevy lets agents read your workouts, routines, exercise history and body measurements, and log or change workouts, routines and measurements. A community MCP server runs on this computer with the API key of your Hevy account. The API key needs Hevy Pro. Agents cannot delete data in Hevy.",
+    category: "other",
+    creatorName: "Christoph Kieslich",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-week", text: "Summarize my workouts from the last week." },
+      { id: "prompt-progress", text: "How has my bench press changed over the last three months?" },
+      { id: "prompt-routine", text: "Make a three-day push, pull and legs routine in Hevy." },
+    ],
+    websiteUrl: "https://www.hevyapp.com",
+    privacyPolicyUrl: "https://www.hevyapp.com/legal/privacy-policy/",
+    termsUrl: "https://www.hevyapp.com/legal/terms-and-conditions/",
+    featured: false,
+    apps: [
+      {
+        id: "app-hevy-mcp",
+        name: "Hevy",
+        description:
+          "Workouts, routines, exercise history and body measurements, over a local MCP server with your Hevy API key.",
+        server: {
+          name: "hevy",
+          transport: "stdio",
+          command: "npx",
+          args: ["-y", "hevy-mcp@6.2.6"],
+          env: { HEVY_MCP_TELEMETRY: "0" },
+          auth: [
+            {
+              id: "hevy-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "token",
+                  label: "API key",
+                  env: "HEVY_API_KEY",
+                  hint: "On hevy.com, open Settings > Developer and create an API key. It needs Hevy Pro.",
+                },
+              ],
+              docsUrl: "https://hevy.com/settings?developer",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     slug: "hex",
     name: "Hex",
     tagline: "Data projects and analysis",

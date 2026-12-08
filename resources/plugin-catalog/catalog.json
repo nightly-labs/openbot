@@ -819,6 +819,12 @@
       "detailSha256": "2eb1a5303a107efd46d3a09f785437812457702c4bdfa4877737785e644a0d8c"
     },
     {
+      "slug": "hevy",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "f047f1ff418ce764dfe15637a2bad3efb0a730b545f9cd309a1662a736717962"
+    },
+    {
       "slug": "hex",
       "version": "1.0.0",
       "featured": false,
