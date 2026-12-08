@@ -1,6 +1,7 @@
 import { canPreviewAttachment, type StoredFileRow } from "@openbot/contracts/ipc";
 import type { AgentPickerAgent } from "@openbot/ui/features/agents/AgentPicker";
 import { ConversationFilesPanel } from "@openbot/ui/features/files/ConversationFilesPanel";
+import { withoutMissingFiles } from "@openbot/ui/features/files/files-view";
 import type { JSX } from "@solidjs/web";
 import { type FilesPort, filesPort } from "./files-port";
 import { createStorageUsage } from "./storage-usage";
@@ -35,7 +36,7 @@ export default function ChatFilesPanel(props: {
     const current = usage();
     if (source.scope === "conversation")
       return current?.conversations.find((chat) => chat.id === source.conversationId)?.bytes ?? 0;
-    return current?.files.reduce((total, file) => total + file.size, 0) ?? 0;
+    return withoutMissingFiles(current?.files ?? []).reduce((total, file) => total + file.size, 0);
   };
   const showInChat = {
     onShowInChat: (row: StoredFileRow) => {

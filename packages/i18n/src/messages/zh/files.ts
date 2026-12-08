@@ -100,7 +100,6 @@ export const messages = {
   "files.action.reveal": "在文件管理器中显示",
   "files.action.showInChat": "在对话中显示",
   "files.action.moreActions": "{name} 的更多操作",
-  "files.status.missing": "未找到",
   "files.status.failed": "失败",
   "files.status.remote": "在服务器上",
   "files.delete.titleAvailable": "删除该文件？",

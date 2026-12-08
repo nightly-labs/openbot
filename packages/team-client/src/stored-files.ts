@@ -78,6 +78,10 @@ export function queryFiles(files: readonly StoredFileRow[], query: FileQuery): S
   });
 }
 
+export function withoutMissingFiles(files: readonly StoredFileRow[]): StoredFileRow[] {
+  return files.filter((file) => file.status !== "missing");
+}
+
 export function fileTypeCounts(files: readonly StoredFileRow[]): Record<FileTypeFilter, number> {
   const counts: Record<FileTypeFilter, number> = {
     all: files.length,
