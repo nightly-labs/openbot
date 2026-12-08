@@ -128,7 +128,9 @@ export async function whatsAppInbound(
     return authorNumber && !historyOnly ? { type: "pairing", chatJid, senderId: authorNumber, name } : null;
 
   context.chats.rememberName(authorId, key.fromMe ? null : message.pushName);
-  const contextInfo = contextOf(content);
+  const business = businessMessage(content);
+  const shown = business ?? content;
+  const contextInfo = contextOf(shown);
   const quotedId = contextInfo?.stanzaId ?? null;
   const mentioned = (contextInfo?.mentionedJid ?? []).map((jid) => jidNormalizedUser(jid));
   const mentionsOfMe = await ownMentions(mentioned, context);
@@ -138,11 +140,12 @@ export async function whatsAppInbound(
     quotedId !== null &&
     (repliesToPost ||
       (contextInfo?.participant ? isMe(jidNormalizedUser(contextInfo.participant), context.me) : false));
-  const text = textOf(content);
+  const text = textOf(shown);
   if (isSelfChat && isOtherOpenBotPost(text)) return historyOnly ? null : { type: "otherOpenBot", chatJid };
-  const files = filesOf(content, chatJid, id);
+  const files = filesOf(shown, chatJid, id);
   context.chats.rememberKey(id, { fromMe: Boolean(key.fromMe), participant: key.participant ?? null, text });
-  if (files[0]) context.chats.rememberMedia(files[0].id, message);
+  if (files[0])
+    context.chats.rememberMedia(files[0].id, business ? { ...message, message: mediaOf(business) } : message);
 
   const quotedThread = quotedId ? context.threadOf(quotedId) : null;
   const everyMessage = isGroup && answersEveryMessage(context.rules, chatJid);
@@ -258,8 +261,51 @@ function applyChange(
     return;
   }
   const edited = normalizeMessageContent(protocol.editedMessage);
-  const text = edited ? textOf(edited) : "";
+  const text = edited ? textOf(businessMessage(edited) ?? edited) : "";
   if (text) chats.editMessage(chatJid, messageId, authorId, text);
+}
+
+type BusinessMedia = Pick<proto.IMessage, "imageMessage" | "videoMessage" | "documentMessage">;
+
+function businessMessage(content: proto.IMessage): proto.IMessage | null {
+  const template = content.templateMessage;
+  const hydrated = template?.hydratedTemplate ?? template?.hydratedFourRowTemplate;
+  if (hydrated)
+    return shownBusinessMessage(
+      [hydrated.hydratedTitleText, hydrated.hydratedContentText, hydrated.hydratedFooterText],
+      hydrated,
+      template?.contextInfo,
+    );
+  const interactive = content.interactiveMessage ?? template?.interactiveMessageTemplate;
+  if (interactive)
+    return shownBusinessMessage(
+      [interactive.header?.title, interactive.body?.text, interactive.footer?.text],
+      interactive.header ?? {},
+      interactive.contextInfo ?? template?.contextInfo,
+    );
+  const buttons = content.buttonsMessage;
+  if (buttons)
+    return shownBusinessMessage([buttons.text, buttons.contentText, buttons.footerText], buttons, buttons.contextInfo);
+  return null;
+}
+
+function shownBusinessMessage(
+  lines: ReadonlyArray<string | null | undefined>,
+  media: BusinessMedia,
+  contextInfo: proto.IContextInfo | null | undefined,
+): proto.IMessage {
+  const text = lines
+    .map((line) => line?.trim())
+    .filter(Boolean)
+    .join("\n");
+  return { extendedTextMessage: { ...(text ? { text } : {}), contextInfo: contextInfo ?? null }, ...mediaOf(media) };
+}
+
+function mediaOf(content: BusinessMedia): proto.IMessage {
+  if (content.imageMessage) return { imageMessage: content.imageMessage };
+  if (content.videoMessage) return { videoMessage: content.videoMessage };
+  if (content.documentMessage) return { documentMessage: content.documentMessage };
+  return {};
 }
 
 function contextOf(content: proto.IMessage): proto.IContextInfo | null {
@@ -382,8 +428,10 @@ function quoteOf(
   where: { rawChat: string; chatJid: string; quotedId: string; isGroup: boolean },
   context: WhatsAppInboundContext,
 ) {
-  const quoted = normalizeMessageContent(contextInfo.quotedMessage);
-  if (!quoted) return null;
+  const raw = normalizeMessageContent(contextInfo.quotedMessage);
+  if (!raw) return null;
+  const business = businessMessage(raw);
+  const quoted = business ?? raw;
   const author = contextInfo.participant ? userOf(jidNormalizedUser(contextInfo.participant)) : null;
   const stored = context.chats.media(`${where.chatJid}|${where.quotedId}`);
   const files = filesOf(
@@ -399,7 +447,7 @@ function quoteOf(
         fromMe: false,
         ...(where.isGroup && contextInfo.participant ? { participant: contextInfo.participant } : {}),
       },
-      message: contextInfo.quotedMessage ?? null,
+      message: business ? mediaOf(business) : (contextInfo.quotedMessage ?? null),
     });
   const names = files.length ? `(Attached files: ${files.map((file) => file.name).join(", ")})` : "";
   return {
