@@ -15,6 +15,8 @@ export const messages = {
   "error.remote.controlSessionEnded": "远程控制会话已结束。",
   "error.remote.testPanelFailed": "主机无法打开测试面板。",
   "error.remote.sessionCapacity": "主机已有四个活跃会话。",
+  "error.remote.hostNoActiveDisplay":
+    "主机上没有打开的屏幕，因此没有可共享的画面。请在主机上打开或连接显示器或电视，然后重试。",
   "error.remote.linuxNeedsX11": "Linux 上的远程桌面需要 X11 会话，不支持 Wayland。",
   "error.remote.macosUpdateRequired":
     "远程桌面需要主机运行 macOS {version} 或更高版本。请在主机上更新 macOS，然后重试。",

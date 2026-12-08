@@ -15,6 +15,8 @@ export const messages = {
   "error.remote.controlSessionEnded": "סשן השליטה מרחוק הסתיים.",
   "error.remote.testPanelFailed": "המארח לא הצליח לפתוח את חלונית הבדיקה.",
   "error.remote.sessionCapacity": "במארח כבר יש ארבעה סשנים פעילים.",
+  "error.remote.hostNoActiveDisplay":
+    "אין במארח מסך פועל, ולכן אין תמונה לשיתוף. יש להפעיל או לחבר מסך או טלוויזיה למארח ולנסות שוב.",
   "error.remote.linuxNeedsX11": "שולחן עבודה מרוחק ב-Linux דורש סשן X11. Wayland אינו נתמך.",
   "error.remote.macosUpdateRequired":
     "שולחן עבודה מרוחק דורש macOS {version} ואילך במארח. עדכן את macOS במארח ונסה שוב.",

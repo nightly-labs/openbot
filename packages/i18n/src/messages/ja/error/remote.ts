@@ -16,6 +16,8 @@ export const messages = {
   "error.remote.controlSessionEnded": "リモート操作のセッションが終了しました。",
   "error.remote.testPanelFailed": "ホストがテストパネルを開けませんでした。",
   "error.remote.sessionCapacity": "ホストにはすでに 4 つの有効なセッションがあります。",
+  "error.remote.hostNoActiveDisplay":
+    "ホストでオンになっている画面がないため、共有する映像がありません。ホストでモニターまたはテレビをオンにするか接続してから、再試行してください。",
   "error.remote.linuxNeedsX11":
     "Linux のリモートデスクトップには X11 セッションが必要です。Wayland には対応していません。",
   "error.remote.macosUpdateRequired":

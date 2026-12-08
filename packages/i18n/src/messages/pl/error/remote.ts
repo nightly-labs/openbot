@@ -15,6 +15,8 @@ export const messages = {
   "error.remote.controlSessionEnded": "Sesja zdalnego sterowania zakończyła się.",
   "error.remote.testPanelFailed": "Host nie mógł otworzyć panelu testowego.",
   "error.remote.sessionCapacity": "Host ma już cztery aktywne sesje.",
+  "error.remote.hostNoActiveDisplay":
+    "Na hoście nie jest włączony żaden ekran, więc nie ma obrazu do udostępnienia. Włącz lub podłącz monitor albo telewizor do hosta, a następnie spróbuj ponownie.",
   "error.remote.linuxNeedsX11": "Zdalny pulpit w systemie Linux wymaga sesji X11. Wayland nie jest obsługiwany.",
   "error.remote.macosUpdateRequired":
     "Zdalny pulpit wymaga systemu macOS {version} lub nowszego na hoście. Zaktualizuj macOS na hoście, a następnie spróbuj ponownie.",

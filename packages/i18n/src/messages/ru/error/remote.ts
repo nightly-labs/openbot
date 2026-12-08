@@ -15,6 +15,8 @@ export const messages = {
   "error.remote.controlSessionEnded": "Сессия удалённого управления завершена.",
   "error.remote.testPanelFailed": "Хосту не удалось открыть панель проверки.",
   "error.remote.sessionCapacity": "На хосте уже четыре активные сессии.",
+  "error.remote.hostNoActiveDisplay":
+    "На хосте не включён ни один экран, поэтому нет изображения для показа. Включите или подключите монитор или телевизор к хосту и повторите попытку.",
   "error.remote.linuxNeedsX11": "Для удалённого рабочего стола в Linux нужна сессия X11. Wayland не поддерживается.",
   "error.remote.macosUpdateRequired":
     "Для удалённого рабочего стола на хосте нужна macOS {version} или новее. Обновите macOS на хосте и повторите попытку.",

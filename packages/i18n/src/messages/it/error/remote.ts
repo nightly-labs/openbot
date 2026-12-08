@@ -15,6 +15,8 @@ export const messages = {
   "error.remote.controlSessionEnded": "La sessione di controllo remoto è terminata.",
   "error.remote.testPanelFailed": "L'host non è riuscito ad aprire il pannello di test.",
   "error.remote.sessionCapacity": "L'host ha già quattro sessioni attive.",
+  "error.remote.hostNoActiveDisplay":
+    "L'host non ha nessuno schermo acceso, quindi non c'è un'immagine da condividere. Accendi o collega un monitor o un televisore all'host, poi riprova.",
   "error.remote.linuxNeedsX11": "Il desktop remoto su Linux richiede una sessione X11. Wayland non è supportato.",
   "error.remote.macosUpdateRequired":
     "Il desktop remoto richiede macOS {version} o successivo sull’host. Aggiorna macOS sull’host, poi riprova.",
