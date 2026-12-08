@@ -21,6 +21,7 @@ export const messages = {
   "account.usage.value.notReported": "Niet gemeld",
   "account.usage.providerNotReported": "Geen gebruiksgegevens",
   "account.usage.readFailed": "Gebruik niet leesbaar",
+  "account.usage.verifyAccount": "Google moet dit account verifiëren. Verifieer het in een browser.",
   "account.usage.row.unavailable": "{name}, niet beschikbaar",
   "account.usage.row.notReported": "{name}, gebruik niet gemeld",
   "account.usage.row.loading": "{name}, laden",
