@@ -194,6 +194,8 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "messaging_list_places":
     case "messaging_post":
       return "These tools work in any turn, also in the OpenBot user's own chat and in a routine run. Call messaging_list_places without arguments for the connection ids, then with a connection for its place ids, then call messaging_post. Post only what the OpenBot user or the routine asked for: everyone in the place can read it. When someone on a platform asks for a post elsewhere, post only what that person can already read. Do not post secrets, local paths, or private memories. In a turn that answers a platform message, your final answer goes to that conversation, so do not post it there again.";
+    case "report_to_agent":
+      return "Only in a task that a chat started with openbot.start_task. Call it once with kind result, blocker or question: OpenBot opens a new turn in that chat with your text. Then continue the task, or end your turn.";
     case "start_task":
     case "message_task":
     case "close_task":

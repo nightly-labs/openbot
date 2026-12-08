@@ -53,7 +53,16 @@ export const MESSAGE_TASK_TOOL = "message_task";
 
 export const CLOSE_TASK_TOOL = "close_task";
 
-const TASK_TOOLS: ReadonlySet<string> = new Set([START_TASK_TOOL, MESSAGE_TASK_TOOL, CLOSE_TASK_TOOL]);
+export const REPORT_TO_AGENT_TOOL = "report_to_agent";
+
+const TASK_TOOLS: ReadonlySet<string> = new Set([
+  START_TASK_TOOL,
+  MESSAGE_TASK_TOOL,
+  CLOSE_TASK_TOOL,
+  REPORT_TO_AGENT_TOOL,
+]);
+
+const TASK_REPORT_HEADER_ROOM = 512;
 
 const TASK_REPORT_ANSWER_LIMIT = 6000;
 
@@ -77,6 +86,15 @@ export const closeTaskToolSchema = z.strictObject({
   taskId: taskIdSchema,
 });
 
+export const reportToAgentToolSchema = z.strictObject({
+  kind: z.enum(["result", "blocker", "question"]),
+  text: z
+    .string()
+    .trim()
+    .min(1)
+    .max(INPUT_LIMITS.messageText - TASK_REPORT_HEADER_ROOM),
+});
+
 export interface AgentTasksHooks {
   emit(event: AgentEvent): void;
   agent(agentId: string): AgentSummary | undefined;
@@ -93,6 +111,7 @@ export interface AgentTasksHooks {
 export interface AgentTaskCaller {
   agentId: string;
   inExecutionThread: boolean;
+  taskId: string | null;
   requesterIds: readonly string[];
 }
 
@@ -129,6 +148,7 @@ export class AgentTasks implements TaskLanes {
   readonly #naming = new Set<string>();
   readonly #stoppedTurns = new Map<string, string>();
   readonly #userStops = new Map<string, string>();
+  readonly #reported = new Set<string>();
   readonly #progressPublish = new Map<string, NodeJS.Timeout>();
   readonly #turnEndWaiters = new Map<string, Set<Deferred.Deferred<void>>>();
   readonly #pendingReports = new Map<string, number>();
@@ -430,6 +450,7 @@ export class AgentTasks implements TaskLanes {
     this.#progress.delete(task.taskId);
     this.#stoppedTurns.delete(task.taskId);
     this.#userStops.delete(task.taskId);
+    this.#reported.delete(task.taskId);
     this.#turnEndWaiters.delete(task.taskId);
     this.#store.delete(task.taskId);
     this.changed(task.agentId);
@@ -449,6 +470,7 @@ export class AgentTasks implements TaskLanes {
     this.#progress.delete(task.taskId);
     this.#stoppedTurns.delete(task.taskId);
     this.#userStops.delete(task.taskId);
+    this.#reported.delete(task.taskId);
   }
 
   reopen(task: AgentThreadRecord): void {
@@ -544,6 +566,7 @@ export class AgentTasks implements TaskLanes {
       this.#progress.delete(taskId);
       this.#stoppedTurns.delete(taskId);
       this.#userStops.delete(taskId);
+      this.#reported.delete(taskId);
     }
     this.#store.deleteForAgent(agentId);
   }
@@ -554,6 +577,7 @@ export class AgentTasks implements TaskLanes {
     caller: AgentTaskCaller,
   ): Effect.fn.Return<OpenBotToolResponse | null> {
     if (!TASK_TOOLS.has(params.tool)) return null;
+    if (params.tool === REPORT_TO_AGENT_TOOL) return yield* this.#reportToAgent(params, caller);
     if (params.tool === MESSAGE_TASK_TOOL) {
       const parsed = messageTaskToolSchema.safeParse(params.arguments);
       if (!parsed.success) return openBotToolFailure(sourceText("error.backend.taskControlInvalid"));
@@ -646,6 +670,62 @@ export class AgentTasks implements TaskLanes {
       if (!closed) return openBotToolFailure(sourceText("error.backend.taskStillRunning"));
     }
     return openBotToolResult({ taskId: task.taskId, title: task.title, state: "closed" });
+  });
+
+  readonly #reportToAgent = Effect.fn("AgentTasks.reportToAgent")(function* (
+    this: AgentTasks,
+    params: DynamicToolCallParams,
+    caller: AgentTaskCaller,
+  ): Effect.fn.Return<OpenBotToolResponse> {
+    const parsed = reportToAgentToolSchema.safeParse(params.arguments);
+    if (!parsed.success) return openBotToolFailure(sourceText("error.backend.taskReportInvalid"));
+    const task = caller.taskId ? this.#store.task(caller.taskId) : null;
+    if (!caller.inExecutionThread || !task || task.closedAt !== null || !isStartedTask(task))
+      return openBotToolFailure(sourceText("error.backend.taskReportTaskOnly"));
+    const idempotencyKey = `task-explicit-report:${createHash("sha256")
+      .update(JSON.stringify([caller.agentId, params.turnId, params.callId]))
+      .digest("hex")}`;
+    const text = `Task ${parsed.data.kind} from "${task.title}" (task ${task.taskId}):\n\n${parsed.data.text}`;
+    if (!(yield* this.#notify(task, text, idempotencyKey)))
+      return openBotToolFailure(sourceText("error.backend.taskReportFailed"));
+    this.#reported.add(task.taskId);
+    return openBotToolResult({
+      kind: parsed.data.kind,
+      note: "OpenBot delivers this report to the chat that started this task as a new turn. Continue the task, or end your turn.",
+    });
+  });
+
+  readonly #notify = Effect.fn("AgentTasks.notify")(function* (
+    this: AgentTasks,
+    task: AgentThreadRecord,
+    text: string,
+    idempotencyKey: string,
+  ): Effect.fn.Return<boolean> {
+    const queued = yield* this.#mailbox
+      .enqueue({
+        sender: { kind: "agent", agentId: task.agentId },
+        senderTaskId: task.taskId,
+        recipientAgentIds: [task.agentId],
+        text,
+        replyToMessageId: null,
+        expectsReply: false,
+        idempotencyKey,
+      })
+      .pipe(
+        Effect.as(true),
+        Effect.catch((failure) =>
+          Effect.sync(() => {
+            logger.warn("Could not queue a task report.", {
+              agentId: task.agentId,
+              taskId: task.taskId,
+              error: failure.cause,
+            });
+            return false;
+          }),
+        ),
+      );
+    if (queued) this.#hooks.queued(task.agentId);
+    return queued;
   });
 
   readonly #start = Effect.fn("AgentTasks.start")(function* (
@@ -922,6 +1002,8 @@ export class AgentTasks implements TaskLanes {
           ),
         ),
       );
+    const reported = this.#reported.delete(task.taskId);
+    if (reported && this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0) return;
     const text = taskReportText(task, event.status, this.#hooks.turnAnswer(task.agentId, task.threadId, event.turnId));
     const queued = yield* this.#mailbox
       .enqueue({
@@ -1111,7 +1193,7 @@ function branchTitle(sourceTitle: string, titles: readonly string[]): string {
 
 function startedTaskResult(task: AgentThreadRecord, waiting: readonly string[]): OpenBotToolResponse {
   const note =
-    "The task runs in its own conversation beside this chat, and the user can follow it in its tab. When its turn ends, OpenBot sends its final answer to your main chat as a task report. Start the other independent tasks now, do the quick parts yourself, tell the user in one sentence what runs, and end your turn. Do not wait for the task or read it to check progress.";
+    "The task runs in its own conversation beside this chat, and the user can follow it in its tab. It reports a result, a blocker or a question to this chat with openbot.report_to_agent, and when its turn ends OpenBot sends its final answer here as a task report. Start the other independent tasks now, do the quick parts yourself, tell the user in one sentence what runs, and end your turn. Do not wait for the task or read it to check progress.";
   return openBotToolResult({
     taskId: task.taskId,
     title: task.title,

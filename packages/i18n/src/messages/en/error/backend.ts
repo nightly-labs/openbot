@@ -578,6 +578,10 @@ export const messages = defineMessages("error.backend", {
   "error.backend.taskRemoteUnsupported": "Tasks are only available for agents on this computer.",
   "error.backend.taskMessageFailed": "OpenBot could not send the message to the task. Try again later.",
   "error.backend.taskStartFailed": "OpenBot could not start the task. Do the work in this turn instead.",
+  "error.backend.taskReportInvalid":
+    "Give the report a kind (result, blocker or question) and a short text that says what the task found or needs.",
+  "error.backend.taskReportTaskOnly": "Only an open task that a chat started with start_task can report to that chat.",
+  "error.backend.taskReportFailed": "OpenBot could not send the report. Try again, or end your turn with your answer.",
   "error.backend.uiBlockActionRunning": "OpenBot is still doing this. Wait until it is done.",
   "error.backend.gmailDraftChanged":
     "The draft changed after OpenBot showed it, so it was not sent. Ask the agent to show it again.",

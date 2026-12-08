@@ -925,6 +925,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:routine-report-failure
 
+      - name: Run the task report E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
+        run: bun run test:task-report
+
       - name: Run the routine skipped runs report E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:routine-skipped-runs-report
@@ -1337,6 +1341,7 @@ jobs:
             .openbot-build/usage-read-pacing-e2e/
             .openbot-build/routine-fresh-session-e2e/
             .openbot-build/routine-report-failure-e2e/
+            .openbot-build/task-report-e2e/
             .openbot-build/routine-skipped-runs-report-e2e/
             .openbot-build/routine-check-script-e2e/
             .openbot-build/agent-webhook-routine-e2e/

@@ -490,6 +490,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     text = [
       "This message comes from your own chat, which started this task with openbot.start_task. The task is a separate conversation beside that chat.",
       "Do the work here, and do not end your turn while background work of yours still runs. End with a compact result that has the data your chat needs, without your steps: OpenBot sends your final answer to your chat. Do not send it with openbot.send_message.",
+      "When the task is done, or when it cannot continue without the user, call openbot.report_to_agent once with the result, the blocker or the question for your own chat.",
       COLLABORATOR_SEPARATOR,
       displayText,
     ].join("\n");
