@@ -3030,21 +3030,33 @@ const voiceTranscription: TeamApiVoiceTranscription = {
 };
 
 class ObservedClientBrowserHub extends ClientBrowserHub {
-  readonly #lostWaiters = new Set<() => void>();
+  readonly #sessionMembers = new Map<string, string>();
+  readonly #lostWaiters = new Set<(memberId: string | undefined) => void>();
+
+  override setPresence(
+    memberId: string,
+    sessionId: string,
+    presence: Parameters<ClientBrowserHub["setPresence"]>[2],
+  ): void {
+    super.setPresence(memberId, sessionId, presence);
+    this.#sessionMembers.set(sessionId, memberId);
+  }
 
   override connectionLost(sessionId: string): void {
     super.connectionLost(sessionId);
-    for (const lost of this.#lostWaiters) lost();
-    this.#lostWaiters.clear();
+    const memberId = this.#sessionMembers.get(sessionId);
+    for (const lost of [...this.#lostWaiters]) lost(memberId);
   }
 
-  nextConnectionLost(): Promise<boolean> {
+  nextConnectionLost(memberId: string): Promise<boolean> {
     return new Promise((resolveLost) => {
       const deadline = setTimeout(() => {
         this.#lostWaiters.delete(seen);
         resolveLost(false);
       }, 5_000);
-      const seen = () => {
+      const seen = (lostMemberId: string | undefined) => {
+        if (lostMemberId !== memberId) return;
+        this.#lostWaiters.delete(seen);
         clearTimeout(deadline);
         resolveLost(true);
       };
@@ -20435,7 +20447,7 @@ try {
         socket.addEventListener("close", () => resolveClosed(), { once: true });
         socket.close();
       });
-    const bobLost = clientBrowser.nextConnectionLost();
+    const bobLost = clientBrowser.nextConnectionLost(bobId);
     await Promise.all([socketClosed(bobSocket.socket), socketClosed(bobOld.socket)]);
     const hostSawBobDrop = await bobLost;
     const keptOverDrop = clientBrowser.tabs(bobId) !== null;
@@ -20478,7 +20490,7 @@ try {
       ...v10,
       json: { sharing: true, tabs: [tab] },
     });
-    const adaLost = clientBrowser.nextConnectionLost();
+    const adaLost = clientBrowser.nextConnectionLost(adaId);
     await socketClosed(adaChromeSocket.socket);
     const hostSawAdaDrop = await adaLost;
     const adaKeptOverDrop = clientBrowser.tabs(adaId) !== null;
@@ -21373,4 +21385,8 @@ try {
 const failed = checks.filter((item) => !item.passed);
 writeFileSync(join(OUT, "report.json"), `${JSON.stringify({ passed: failed.length === 0, checks }, null, 2)}\n`);
 for (const item of checks) process.stdout.write(`${item.passed ? "ok" : "FAILED"} ${item.name}\n`);
-assert.equal(failed.length, 0, `${failed.length} checks failed; see ${join(OUT, "report.json")}`);
+assert.equal(
+  failed.length,
+  0,
+  `${failed.length} checks failed: ${failed.map((item) => item.name).join("; ")}; see ${join(OUT, "report.json")}`,
+);

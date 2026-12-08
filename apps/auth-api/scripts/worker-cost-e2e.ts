@@ -1,10 +1,10 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Option, Schema } from "effect";
+import { freePort } from "./local-ports";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "worker-cost");
@@ -253,19 +253,6 @@ export default {
 };
 `;
 
-async function freePort(): Promise<number> {
-  return await new Promise((resolvePort, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() =>
-        typeof address === "object" && address ? resolvePort(address.port) : reject(new Error("No port.")),
-      );
-    });
-  });
-}
-
 async function run(
   command: string,
   args: readonly string[],
@@ -327,7 +314,7 @@ interface Worker {
 
 async function startWorker(app: string, config: string, state: string): Promise<Worker> {
   const port = await freePort();
-  const inspectorPort = await freePort();
+  const inspectorPort = await freePort([port]);
   const child = spawn(
     "bunx",
     [

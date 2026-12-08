@@ -6,6 +6,7 @@ import { AGENT_PROVIDERS, type AgentSummary } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { isRecord } from "../src/backend/protocol";
+import { completeLines } from "./complete-lines";
 import { installFakeAgent } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/kimi-code-carry-over-e2e");
@@ -90,8 +91,7 @@ function kimiLog(): KimiLogEntry[] {
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => kimiLogEntry(JSON.parse(line)));
 }

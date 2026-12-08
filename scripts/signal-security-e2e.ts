@@ -731,6 +731,28 @@ async function metricShows(port: number, sample: string): Promise<string> {
   throw new Error(`metric: ${lines.join(", ") || "absent"}`);
 }
 
+async function signalSockets(port: number): Promise<number> {
+  const page = await fetch(`http://127.0.0.1:${port}/metrics`, {
+    headers: { Authorization: `Bearer ${METRICS_TOKEN}` },
+  }).then((response) => response.text());
+  const value = /^openbot_remote_signal_sockets (\d+)$/m.exec(page)?.[1];
+  if (value === undefined) throw new Error("metric: openbot_remote_signal_sockets absent");
+  return Number(value);
+}
+
+async function closeOnSignal(port: number, peer: Peer, label: string): Promise<void> {
+  const before = await signalSockets(port);
+  peer.socket.close();
+  await withDeadline(peer.closed, label);
+  const deadline = Date.now() + WAIT_MS;
+  let now = await signalSockets(port);
+  while (now >= before) {
+    if (Date.now() > deadline) throw new Error(`Timed out: Signal still counts ${now} sockets after ${label}.`);
+    await new Promise((wake) => setTimeout(wake, 50));
+    now = await signalSockets(port);
+  }
+}
+
 async function authFailureReasons(port: number): Promise<Map<string, number>> {
   const page = await fetch(`http://127.0.0.1:${port}/metrics`, {
     headers: { Authorization: `Bearer ${METRICS_TOKEN}` },
@@ -1349,12 +1371,10 @@ try {
   await check(
     "A GitHub event that every connected host refuses gets 204, so GitHub does not count a failure",
     async () => {
-      githubFirst.socket.close();
-      await withDeadline(githubFirst.closed, "first GitHub socket closed");
+      await closeOnSignal(healthPort, githubFirst, "first GitHub socket closed");
       const refused = await postGitHub(githubEvent(GITHUB_INSTALLATION, GITHUB_REPOSITORY), "github-refused");
       expect(refused.status === 204, `only a host that answers 404: ${refused.status}`);
-      githubSecond.socket.close();
-      await withDeadline(githubSecond.closed, "second GitHub socket closed");
+      await closeOnSignal(healthPort, githubSecond, "second GitHub socket closed");
       const gone = await postGitHub(githubEvent(GITHUB_INSTALLATION, GITHUB_REPOSITORY), "github-gone");
       expect(gone.status === 204, `after both hosts closed: ${gone.status}`);
       return "a host that answers 404 only 204, no host left 204";
