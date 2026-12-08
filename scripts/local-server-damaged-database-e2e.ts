@@ -50,35 +50,46 @@ async function step<T>(name: string, run: () => Promise<T>): Promise<T> {
   }
 }
 
-function childPids(entryId: string): number[] {
+interface ProcessLine {
+  pid: number;
+  command: string;
+}
+
+function processes(): ProcessLine[] {
   const lines = execFileSync("ps", ["-axww", "-o", "pid=,command="], { encoding: "utf8" }).split("\n");
   return lines.flatMap((line) => {
     const match = /^\s*(\d+)\s+(.*)$/.exec(line);
-    const userData = match?.[2] ? /--user-data-dir=(.*?\/local-servers\/[^\s/]+)/.exec(match[2])?.[1] : undefined;
-    if (!match?.[2] || !userData || /\s--type=/.test(match[2]) || basename(userData) !== entryId) return [];
-    return [Number(match[1])];
+    return match?.[2] ? [{ pid: Number(match[1]), command: match[2] }] : [];
   });
 }
 
+function serverUserData(command: string): string | undefined {
+  if (/\s--type=/.test(command)) return undefined;
+  return /--user-data-dir=(.*?\/local-servers\/[^\s/]+)/.exec(command)?.[1];
+}
+
+function childPids(entryId: string): number[] {
+  return processes()
+    .filter(({ command }) => {
+      const userData = serverUserData(command);
+      return userData !== undefined && basename(userData) === entryId;
+    })
+    .map(({ pid }) => pid);
+}
+
 function newChild(before: ReadonlySet<number>): { pid: number; userData: string } {
-  const lines = execFileSync("ps", ["-axww", "-o", "pid=,command="], { encoding: "utf8" }).split("\n");
-  for (const line of lines) {
-    const match = /^\s*(\d+)\s+(.*)$/.exec(line);
-    const userData = match?.[2] ? /--user-data-dir=(.*?\/local-servers\/[^\s/]+)/.exec(match[2])?.[1] : undefined;
-    if (!match?.[2] || !userData || /\s--type=/.test(match[2])) continue;
-    const pid = Number(match[1]);
-    if (!before.has(pid)) return { pid, userData };
+  for (const { pid, command } of processes()) {
+    const userData = serverUserData(command);
+    if (userData && !before.has(pid)) return { pid, userData };
   }
   throw new Error("No child process started for the new server.");
 }
 
 function allChildPids(): Set<number> {
-  const lines = execFileSync("ps", ["-axww", "-o", "pid=,command="], { encoding: "utf8" }).split("\n");
   return new Set(
-    lines.flatMap((line) => {
-      const match = /^\s*(\d+)\s+(.*)$/.exec(line);
-      return match?.[2]?.includes("/local-servers/") ? [Number(match[1])] : [];
-    }),
+    processes()
+      .filter(({ command }) => command.includes("/local-servers/"))
+      .map(({ pid }) => pid),
   );
 }
 
@@ -109,11 +120,9 @@ function damageDatabase(userData: string): void {
 }
 
 function processesOf(userData: string): number[] {
-  const lines = execFileSync("ps", ["-axww", "-o", "pid=,command="], { encoding: "utf8" }).split("\n");
-  return lines.flatMap((line) => {
-    const match = /^\s*(\d+)\s+(.*)$/.exec(line);
-    return match?.[2]?.includes(userData) ? [Number(match[1])] : [];
-  });
+  return processes()
+    .filter(({ command }) => command.includes(userData))
+    .map(({ pid }) => pid);
 }
 
 function databaseOpen(path: string): boolean {
