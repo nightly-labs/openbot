@@ -277,5 +277,5 @@ export function isCustomProviderApiKeyText(value: string): boolean {
 }
 
 export function isCustomProviderHeaderValueText(value: string): boolean {
-  return !/[\0\n\rĀ-\u{10ffff}]/u.test(value);
+  return /^[\t\x20-\x7e\x80-\xff]*$/u.test(value);
 }
