@@ -293,6 +293,7 @@
 
 :root[data-openbot-window-glass] .app-window .wfn-composer {
   --wfn-composer-surface: var(--wfn-glass);
+  backdrop-filter: var(--wfn-glass-blur);
 }
 
 :root[data-openbot-window-glass][data-openbot-color-scheme="light"] .app-window .wfn-stage {

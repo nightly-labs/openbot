@@ -4214,7 +4214,6 @@ svg.wfn-shape-surface {
   color: var(--openbot-text-primary);
   font-size: var(--openbot-text-sm);
   visibility: hidden;
-  backdrop-filter: var(--wfn-glass-blur);
 }
 
 .wfn-composer[data-placed] {
