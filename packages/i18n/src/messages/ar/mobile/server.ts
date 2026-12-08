@@ -2440,4 +2440,8 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "لم يُحفظ تغيير لوحة المعلومات.",
   "mobile.server.dashboard.tryAgain": "حاول مرة أخرى.",
   "mobile.server.providers.updateAllFailedTitle": "لم تبدأ بعض التحديثات",
+  "mobile.server.vault.shortPasswordHint":
+    "كلمة المرور هذه قصيرة جدًا. قد يعرض نص الوكلاء [redacted] بدل الكلمات والأرقام التي تحتويها. كلمة مرور أطول تقلل احتمال ذلك.",
+  "mobile.server.vault.shortKeyHint":
+    "هذا المفتاح قصير جدًا. قد يعرض نص الوكلاء [redacted] بدل الكلمات والأرقام التي تحتويه. مفتاح أطول يقلل احتمال ذلك.",
 } as const satisfies PartialTranslation<typeof source>;

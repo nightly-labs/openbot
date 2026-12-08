@@ -1887,4 +1887,8 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "La modification du tableau de bord n’a pas été enregistrée.",
   "mobile.server.dashboard.tryAgain": "Réessayez.",
   "mobile.server.providers.updateAllFailedTitle": "Certaines mises à jour n’ont pas démarré",
+  "mobile.server.vault.shortPasswordHint":
+    "Ce mot de passe est très court. Le texte des agents peut afficher [redacted] à la place des mots et des nombres qui le contiennent. Un mot de passe plus long rend cela moins probable.",
+  "mobile.server.vault.shortKeyHint":
+    "Cette clé est très courte. Le texte des agents peut afficher [redacted] à la place des mots et des nombres qui la contiennent. Une clé plus longue rend cela moins probable.",
 } as const satisfies PartialTranslation<typeof source>;

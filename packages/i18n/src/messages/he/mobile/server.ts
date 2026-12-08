@@ -2277,4 +2277,8 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "השינוי בלוח המחוונים לא נשמר.",
   "mobile.server.dashboard.tryAgain": "נסו שוב.",
   "mobile.server.providers.updateAllFailedTitle": "חלק מהעדכונים לא התחילו",
+  "mobile.server.vault.shortPasswordHint":
+    "הסיסמה הזו קצרה מאוד. טקסט של סוכנים עלול להציג [redacted] במקום מילים ומספרים שמכילים אותה. סיסמה ארוכה יותר מפחיתה את הסיכוי לכך.",
+  "mobile.server.vault.shortKeyHint":
+    "המפתח הזה קצר מאוד. טקסט של סוכנים עלול להציג [redacted] במקום מילים ומספרים שמכילים אותו. מפתח ארוך יותר מפחית את הסיכוי לכך.",
 } as const satisfies PartialTranslation<typeof source>;

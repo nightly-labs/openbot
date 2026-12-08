@@ -265,4 +265,7 @@ export const messages = {
   "vault.near.paymentFailed": "ล้มเหลว",
   "vault.near.notConfirmed": "ยังไม่ยืนยัน",
   "vault.near.openTransaction": "เปิดธุรกรรม",
+  "vault.shortPasswordHint":
+    "รหัสผ่านนี้สั้นมาก ข้อความของเอเจนต์อาจแสดง [redacted] แทนคำและตัวเลขที่มีรหัสผ่านนี้อยู่ รหัสผ่านที่ยาวขึ้นจะช่วยลดโอกาสนี้",
+  "vault.shortKeyHint": "คีย์นี้สั้นมาก ข้อความของเอเจนต์อาจแสดง [redacted] แทนคำและตัวเลขที่มีคีย์นี้อยู่ คีย์ที่ยาวขึ้นจะช่วยลดโอกาสนี้",
 } as const satisfies PartialTranslation<typeof source>;

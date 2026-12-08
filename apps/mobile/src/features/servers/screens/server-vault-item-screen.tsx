@@ -1,4 +1,5 @@
 import {
+  isShortVaultSecret,
   VAULT_API_KEY_LIMIT,
   VAULT_NOTES_LIMIT,
   VAULT_PASSWORD_LIMIT,
@@ -324,7 +325,9 @@ export function VaultItemForm({
               </View>
               <View className="px-1">
                 <Typography.Paragraph type="body-xs" className="text-text-secondary">
-                  {t("mobile.server.vault.secretHint", { host })}
+                  {isShortVaultSecret("password", draft.password)
+                    ? `${t("mobile.server.vault.secretHint", { host })} ${t("mobile.server.vault.shortPasswordHint")}`
+                    : t("mobile.server.vault.secretHint", { host })}
                 </Typography.Paragraph>
               </View>
             </View>
@@ -390,7 +393,9 @@ export function VaultItemForm({
               secureTextEntry: true,
               placeholder: API_KEY_PLACEHOLDER,
               maxLength: VAULT_API_KEY_LIMIT,
-              hint: t("mobile.server.vault.secretHint", { host }),
+              hint: isShortVaultSecret("key", draft.key)
+                ? `${t("mobile.server.vault.secretHint", { host })} ${t("mobile.server.vault.shortKeyHint")}`
+                : t("mobile.server.vault.secretHint", { host }),
             })}
             {field("notes", t("mobile.server.vault.notes"), {
               multiline: true,

@@ -1856,4 +1856,8 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "Pano değişikliği kaydedilmedi.",
   "mobile.server.dashboard.tryAgain": "Tekrar deneyin.",
   "mobile.server.providers.updateAllFailedTitle": "Bazı güncellemeler başlamadı",
+  "mobile.server.vault.shortPasswordHint":
+    "Bu parola çok kısa. Ajan metninde onu içeren kelimeler ve sayılar [redacted] olarak görünebilir. Daha uzun bir parola bunu daha az olası kılar.",
+  "mobile.server.vault.shortKeyHint":
+    "Bu anahtar çok kısa. Ajan metninde onu içeren kelimeler ve sayılar [redacted] olarak görünebilir. Daha uzun bir anahtar bunu daha az olası kılar.",
 } as const satisfies PartialTranslation<typeof source>;

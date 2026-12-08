@@ -1703,4 +1703,8 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "仪表板更改未保存。",
   "mobile.server.dashboard.tryAgain": "请重试。",
   "mobile.server.providers.updateAllFailedTitle": "部分更新未能开始",
+  "mobile.server.vault.shortPasswordHint":
+    "此密码很短。智能体文本中包含它的单词和数字可能显示为 [redacted]。使用更长的密码可以减少这种情况。",
+  "mobile.server.vault.shortKeyHint":
+    "此密钥很短。智能体文本中包含它的单词和数字可能显示为 [redacted]。使用更长的密钥可以减少这种情况。",
 } as const satisfies PartialTranslation<typeof source>;

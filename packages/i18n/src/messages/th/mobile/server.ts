@@ -2120,4 +2120,8 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "ไม่ได้บันทึกการเปลี่ยนแปลงแดชบอร์ด",
   "mobile.server.dashboard.tryAgain": "ลองอีกครั้ง",
   "mobile.server.providers.updateAllFailedTitle": "อัปเดตบางรายการไม่เริ่มทำงาน",
+  "mobile.server.vault.shortPasswordHint":
+    "รหัสผ่านนี้สั้นมาก ข้อความของเอเจนต์อาจแสดง [redacted] แทนคำและตัวเลขที่มีรหัสผ่านนี้อยู่ รหัสผ่านที่ยาวขึ้นจะช่วยลดโอกาสนี้",
+  "mobile.server.vault.shortKeyHint":
+    "คีย์นี้สั้นมาก ข้อความของเอเจนต์อาจแสดง [redacted] แทนคำและตัวเลขที่มีคีย์นี้อยู่ คีย์ที่ยาวขึ้นจะช่วยลดโอกาสนี้",
 } as const satisfies PartialTranslation<typeof source>;

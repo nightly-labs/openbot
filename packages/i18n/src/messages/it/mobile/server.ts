@@ -1865,4 +1865,8 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "La modifica alla dashboard non è stata salvata.",
   "mobile.server.dashboard.tryAgain": "Riprova.",
   "mobile.server.providers.updateAllFailedTitle": "Alcuni aggiornamenti non sono partiti",
+  "mobile.server.vault.shortPasswordHint":
+    "Questa password è molto corta. Il testo degli agenti può mostrare [redacted] al posto di parole e numeri che la contengono. Una password più lunga lo rende meno probabile.",
+  "mobile.server.vault.shortKeyHint":
+    "Questa chiave è molto corta. Il testo degli agenti può mostrare [redacted] al posto di parole e numeri che la contengono. Una chiave più lunga lo rende meno probabile.",
 } as const satisfies PartialTranslation<typeof source>;

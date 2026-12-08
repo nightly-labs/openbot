@@ -1913,4 +1913,8 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "Die Änderung am Dashboard wurde nicht gespeichert.",
   "mobile.server.dashboard.tryAgain": "Versuche es erneut.",
   "mobile.server.providers.updateAllFailedTitle": "Einige Updates wurden nicht gestartet",
+  "mobile.server.vault.shortPasswordHint":
+    "Dieses Passwort ist sehr kurz. Agententext kann Wörter und Zahlen, die es enthalten, als [redacted] zeigen. Ein längeres Passwort macht das unwahrscheinlicher.",
+  "mobile.server.vault.shortKeyHint":
+    "Dieser Schlüssel ist sehr kurz. Agententext kann Wörter und Zahlen, die ihn enthalten, als [redacted] zeigen. Ein längerer Schlüssel macht das unwahrscheinlicher.",
 } as const satisfies PartialTranslation<typeof source>;

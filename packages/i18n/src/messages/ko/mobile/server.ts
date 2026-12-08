@@ -1798,4 +1798,8 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "대시보드 변경 사항이 저장되지 않았습니다.",
   "mobile.server.dashboard.tryAgain": "다시 시도하세요.",
   "mobile.server.providers.updateAllFailedTitle": "일부 업데이트가 시작되지 않았어요",
+  "mobile.server.vault.shortPasswordHint":
+    "이 비밀번호는 매우 짧습니다. 에이전트 텍스트에서 이 값을 포함한 단어와 숫자가 [redacted]로 표시될 수 있습니다. 비밀번호를 길게 하면 이런 일이 줄어듭니다.",
+  "mobile.server.vault.shortKeyHint":
+    "이 키는 매우 짧습니다. 에이전트 텍스트에서 이 값을 포함한 단어와 숫자가 [redacted]로 표시될 수 있습니다. 키를 길게 하면 이런 일이 줄어듭니다.",
 } as const satisfies PartialTranslation<typeof source>;
