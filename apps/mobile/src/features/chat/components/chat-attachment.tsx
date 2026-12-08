@@ -171,14 +171,7 @@ function ChatVisualAttachment(props: ChatAttachmentProps) {
       >
         <View pointerEvents="none" style={FILL}>
           {settled && historyShown ? (
-            <HtmlPage
-              source={page.source}
-              title={attachment.name}
-              mode="chat"
-              scripts={scripts}
-              onHeight={report}
-              onFailed={() => setFailed(true)}
-            />
+            <HtmlPage source={page.source} title={attachment.name} mode="chat" scripts={scripts} onHeight={report} />
           ) : null}
         </View>
         {scripts ? null : (
