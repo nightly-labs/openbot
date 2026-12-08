@@ -224,6 +224,8 @@ export const messages = {
   "agentSettings.links.routinesCount": { one: "已配置 {count} 个", other: "已配置 {count} 个" },
   "agentSettings.runtime.workspaceNote":
     "“仅工作区”只限制写入该助手的工作区、共享文件夹和临时文件夹，读取与网络仍可用。",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "“仅工作区”只限制写入该助手的工作区、共享文件夹和临时文件夹，读取仍可用，但命令无法直接连接其他电脑，例如通过 ssh 或连接数据库。如需这些连接，请选择完全访问。",
   "agentSettings.runtime.workspaceEnforcedCommand": "需要在外部写入的命令会先询问你。",
   "agentSettings.runtime.workspaceEnforcedClaude": "在工作区外编辑文件会先询问你；命令无法在外部写入。",
   "agentSettings.runtime.workspaceUnlimited":

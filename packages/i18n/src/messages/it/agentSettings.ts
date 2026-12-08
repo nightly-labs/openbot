@@ -239,6 +239,8 @@ export const messages = {
   "agentSettings.links.routinesCount": { one: "{count} configurata", other: "{count} configurate" },
   "agentSettings.runtime.workspaceNote":
     "«Solo workspace» limita le scritture al workspace di questo agente, alla cartella condivisa e alle cartelle temporanee. Lettura e rete restano disponibili.",
+  "agentSettings.runtime.workspaceNoteClaude":
+    "«Solo workspace» limita le scritture al workspace di questo agente, alla cartella condivisa e alle cartelle temporanee. La lettura resta disponibile, ma i comandi non possono connettersi direttamente ad altri computer, per esempio con ssh o a un database. Per queste connessioni, scegli Accesso completo.",
   "agentSettings.runtime.workspaceEnforcedCommand": "Un comando che deve scrivere all'esterno te lo chiede prima.",
   "agentSettings.runtime.workspaceEnforcedClaude":
     "Una modifica a un file all'esterno te la chiede prima. Un comando non può scrivere all'esterno.",
