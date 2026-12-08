@@ -124,6 +124,15 @@ const SESSION_ACTIVITY_WRITES_KEPT = 10_000;
 const sessionActivityWrites = new WeakMap<D1Database, Map<string, number>>();
 export const DELETE_ACCOUNT_ACTIVE_DAYS_SQL = "DELETE FROM account_active_days WHERE account_id = ?";
 
+export const CLOSE_ACCOUNT_USER_SQL = `UPDATE users
+  SET email = ?3, identity_key = ?4, name = NULL, avatar_url = NULL, chat_color = NULL, analytics_enabled = 0,
+      deletion_scheduled_at = NULL, deletion_lease_until = NULL, deleted_at = ?2, updated_at = ?2
+  WHERE id = ?1 AND deleted_at IS NULL`;
+
+export function deletedAccountEmail(userId: string): string {
+  return `deleted-${userId}@deleted.openbot.invalid`;
+}
+
 class AuthDatabase extends Context.Service<AuthDatabase, D1Database>()("auth-api/D1AuthRepository/Database") {}
 export class AuthStoreError extends Schema.TaggedError<AuthStoreError>()("AuthStoreError", {
   message: Schema.String,
@@ -1345,6 +1354,41 @@ export class D1AuthRepository implements AuthRepository {
         yield* this.#sessionsChanged({ subjects: [`session:${result.id}`] }, now);
       }
       return result !== null;
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly closeAccount = Effect.fn("D1AuthRepository.closeAccount")(
+    function* (
+      this: D1AuthRepository,
+      userId: string,
+      now: number,
+    ): Effect.fn.Return<void, AuthStoreError, AuthDatabase> {
+      const database = yield* AuthDatabase;
+      const revoke = database
+        .prepare("UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL RETURNING id")
+        .bind(now, userId);
+      const push = this.#remoteSessionEnds;
+      const revoked = push
+        ? revokedSessionIds(yield* this.#revokeEndingRemoteSessions(push, revoke, "user_id = ?", [userId], now))
+        : ((yield* storeCall(() => revoke.all<{ id: string }>())).results ?? []);
+      yield* storeCall(() =>
+        database.batch([
+          database
+            .prepare("UPDATE watch_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
+            .bind(now, userId),
+          database
+            .prepare("UPDATE mobile_connect_links SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
+            .bind(now, userId),
+          database.prepare("DELETE FROM company_sign_in_identities WHERE user_id = ?").bind(userId),
+          database.prepare(DELETE_ACCOUNT_ACTIVE_DAYS_SQL).bind(userId),
+          database.prepare(CLOSE_ACCOUNT_USER_SQL).bind(userId, now, deletedAccountEmail(userId), `deleted:${userId}`),
+        ]),
+      );
+      yield* this.#sessionsChanged(
+        { subjects: [`user:${userId}`, ...revoked.map(({ id }) => `session:${id}` as const)] },
+        now,
+      );
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);

@@ -1,3 +1,4 @@
+import { type AccountDeletionStatus, parseAccountDeletionStatus } from "@openbot/contracts/account-deletion";
 import { isAgentTemplateId } from "@openbot/contracts/agent-template-links";
 import {
   type BillingPlanChangePreview,
@@ -812,6 +813,12 @@ export function decodeBillingDetails(value: unknown): BillingDetails {
   const details = parseBillingDetails(value);
   if (!details) throw new Error("Invalid billing details response.");
   return details;
+}
+
+export function decodeAccountDeletionStatus(value: unknown): AccountDeletionStatus {
+  const status = parseAccountDeletionStatus(value);
+  if (!status) throw new Error("Invalid account deletion response.");
+  return status;
 }
 
 export function decodeReferralState(value: unknown): ReferralState {

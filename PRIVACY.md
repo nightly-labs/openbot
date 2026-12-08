@@ -130,6 +130,12 @@ the billing period, the currency, the amount and its USD amount, the subscriptio
 the paid period, whether the renewal is cancelled, and the reason that a payment failed or a plan
 ended. It has no email, name, card data or server ID.
 An account deletion clears its profile reference and stops pending account event delivery.
+You can delete your account in Settings > Profile when it pays for no plan, license or hosted server
+and owns no server that has other members. The deletion happens 30 days later, and you can cancel it
+until then. Then the account service deletes your name, picture, chat color, sign-ins, server
+memberships and the servers that you own, and replaces your email with a placeholder. It keeps an
+empty account record with its ID, and your billing records and invoices, because the law requires
+them. Data on your computers and servers stays there.
 Once a day, the account service sends OpenPanel the number of accounts that were active on the
 day before, with no account ID. It counts each account once, on all its computers, phones and
 servers. It does not count an account whose analytics answer is off, an account whose computer has

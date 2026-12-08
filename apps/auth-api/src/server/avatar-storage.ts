@@ -109,12 +109,23 @@ export const removeAccountAvatar = Effect.fn("AvatarStorage.remove")(function* (
   return updated;
 });
 
-const deletePreviousAvatar = Effect.fn("AvatarStorage.deletePrevious")(function* (bucket: R2Bucket, user: AuthUser) {
+const deletePreviousAvatar = Effect.fn("AvatarStorage.deletePrevious")(function* (
+  bucket: R2Bucket,
+  user: Pick<AuthUser, "id" | "avatarUrl">,
+) {
   const previousVersion = avatarVersion(user.avatarUrl, user.id);
   if (previousVersion)
     yield* avatarCall(() => bucket.delete(avatarObjectKey(user.id, previousVersion))).pipe(
       Effect.catch(() => Effect.void),
     );
+});
+
+export const deleteStoredAvatar = Effect.fn("AvatarStorage.deleteStored")(function* (
+  bucket: R2Bucket,
+  userId: string,
+  avatarUrl: string,
+) {
+  yield* deletePreviousAvatar(bucket, { id: userId, avatarUrl });
 });
 
 export function avatarObjectKey(userId: string, version: string): string {

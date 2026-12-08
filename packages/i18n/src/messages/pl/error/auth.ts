@@ -21,6 +21,7 @@ export const messages = {
   "error.auth.serviceStatus": "Usługa kont zwróciła błąd ({status}). Spróbuj ponownie później.",
   "error.auth.invalidHostedServer": "Usługa kont zwróciła nieprawidłowy serwer hostowany.",
   "error.auth.invalidServerClaim": "Usługa kont zwróciła nieprawidłowy kod serwera.",
+  "error.auth.invalidAccountDeletion": "Usługa kont zwróciła nieprawidłowy stan usuwania konta.",
   "error.auth.codeNotSent": "OpenBot nie mógł wysłać kodu logowania.",
   "error.auth.deliveryTimeout":
     "OpenBot nie zdołał na czas potwierdzić dostarczenia. Kod może jeszcze dotrzeć; sprawdź skrzynkę, zanim wyślesz go ponownie.",

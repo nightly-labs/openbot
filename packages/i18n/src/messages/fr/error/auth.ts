@@ -22,6 +22,7 @@ export const messages = {
   "error.auth.serviceStatus": "Le service de compte a renvoyé une erreur ({status}). Réessayez plus tard.",
   "error.auth.invalidHostedServer": "Le service de compte a renvoyé un serveur hébergé invalide.",
   "error.auth.invalidServerClaim": "Le service de compte a renvoyé un code de serveur invalide.",
+  "error.auth.invalidAccountDeletion": "Le service de compte a renvoyé un état de suppression de compte invalide.",
   "error.auth.codeNotSent": "OpenBot n’a pas pu envoyer le code de connexion.",
   "error.auth.deliveryTimeout":
     "OpenBot n’a pas pu confirmer l’envoi à temps. Le code peut encore arriver ; vérifiez sa réception avant de le renvoyer.",

@@ -1,3 +1,4 @@
+export * from "./account-deletion";
 export * from "./acp-agent-presets";
 export * from "./acp-registry-boundary";
 export * from "./agent-providers";
