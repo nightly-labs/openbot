@@ -100,7 +100,8 @@
   white-space: pre;
 }
 
-.ui-file-name-shown {
+.ui-file-name::before {
+  content: attr(data-shown) / "";
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;

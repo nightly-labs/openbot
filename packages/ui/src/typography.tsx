@@ -34,11 +34,18 @@ const FILE_NAME_ELLIPSIS = "…";
 const FILE_NAME_LONGEST_EXTENSION = 8;
 const FILE_NAME_END_SHARE = 0.4;
 const FILE_NAME_SHORTEST_START = 3;
+const FILE_NAME_CUT_SAFETY = 0.5;
+
+interface FileNameBox {
+  width: number;
+  fonts: number;
+}
 
 let fileNameSegmenter: Intl.Segmenter | undefined;
 let fileNameMeasureContext: OffscreenCanvasRenderingContext2D | null | undefined;
 let fileNameObserver: ResizeObserver | undefined;
-const fileNameWidthSetters = new Map<Element, (width: number) => void>();
+let fileNameFontsVersion = 0;
+const fileNameBoxSetters = new Map<Element, (box: FileNameBox) => void>();
 
 function fileNameCharacters(name: string): string[] {
   if (typeof Intl.Segmenter !== "function") return Array.from(name);
@@ -71,6 +78,7 @@ function cutFileName(characters: string[], extensionLength: number, kept: number
 
 function fitFileName(name: string, width: number, measure: (text: string) => number): string {
   if (measure(name) <= width) return name;
+  const cutWidth = width - FILE_NAME_CUT_SAFETY;
   const characters = fileNameCharacters(name);
   const dot = characters.lastIndexOf(".");
   const extensionLength =
@@ -80,7 +88,7 @@ function fitFileName(name: string, width: number, measure: (text: string) => num
   let high = characters.length - 1;
   while (low <= high) {
     const kept = Math.floor((low + high) / 2);
-    if (measure(cutFileName(characters, extensionLength, kept)) <= width) {
+    if (measure(cutFileName(characters, extensionLength, kept)) <= cutWidth) {
       fitting = kept;
       low = kept + 1;
     } else {
@@ -90,40 +98,51 @@ function fitFileName(name: string, width: number, measure: (text: string) => num
   return cutFileName(characters, extensionLength, fitting);
 }
 
-function observeFileNameWidth(element: Element, setWidth: (width: number) => void): () => void {
+function fileNameBox(element: Element): FileNameBox {
+  return { width: Number.parseFloat(getComputedStyle(element).width) || 0, fonts: fileNameFontsVersion };
+}
+
+function sameFileNameBox(previous: FileNameBox, next: FileNameBox): boolean {
+  return previous.width === next.width && previous.fonts === next.fonts;
+}
+
+function observeFileNameBox(element: Element, setBox: (box: FileNameBox) => void): () => void {
   if (typeof ResizeObserver === "undefined") return () => undefined;
   fileNameObserver ??= createFileNameObserver();
-  fileNameWidthSetters.set(element, setWidth);
+  fileNameBoxSetters.set(element, setBox);
   fileNameObserver.observe(element);
   return () => {
-    fileNameWidthSetters.delete(element);
+    fileNameBoxSetters.delete(element);
     fileNameObserver?.unobserve(element);
   };
 }
 
 function createFileNameObserver(): ResizeObserver {
   document.fonts?.addEventListener("loadingdone", () => {
-    for (const [element, setWidth] of fileNameWidthSetters) setWidth(element.getBoundingClientRect().width);
+    fileNameFontsVersion += 1;
+    for (const [element, setBox] of fileNameBoxSetters) setBox(fileNameBox(element));
   });
   return new ResizeObserver((entries) => {
-    for (const entry of entries) fileNameWidthSetters.get(entry.target)?.(entry.target.getBoundingClientRect().width);
+    for (const entry of entries) fileNameBoxSetters.get(entry.target)?.(fileNameBox(entry.target));
   });
+}
+
+export function fileNameHiddenWidth(container: Element): number {
+  const full = container.querySelector(".ui-file-name-full");
+  return full ? Math.max(0, full.scrollWidth - full.clientWidth) : 0;
 }
 
 export function FileNameText(props: { name: string }): JSX.Element {
   let element: HTMLSpanElement | undefined;
-  const [width, setWidth] = createSignal(0, { equals: false });
+  const [box, setBox] = createSignal<FileNameBox>({ width: 0, fonts: 0 }, { equals: sameFileNameBox });
   const shown = createMemo(() => {
-    const available = width();
+    const available = box().width;
     const measure = element && available > 0 ? fileNameMeasurer(element) : undefined;
     return measure ? fitFileName(props.name, available, measure) : props.name;
   });
-  onSettled(() => (element ? observeFileNameWidth(element, setWidth) : undefined));
+  onSettled(() => (element ? observeFileNameBox(element, setBox) : undefined));
   return (
-    <span ref={element} class="ui-file-name">
-      <span class="ui-file-name-shown" aria-hidden="true">
-        {shown()}
-      </span>
+    <span ref={element} class="ui-file-name" data-shown={shown()}>
       <span class="ui-file-name-full">{props.name}</span>
     </span>
   );
