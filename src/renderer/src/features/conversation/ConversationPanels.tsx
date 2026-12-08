@@ -211,6 +211,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     browserCanDetach,
     openBrowserWindow,
     browserTabs,
+    attachmentDownloads,
     closeShownSidePanelFile,
     closeBrowserTab,
     downloadSidebarFile,
@@ -1104,6 +1105,11 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
             const source = file().source;
             return source.kind === "attachment" ? source.attachment : null;
           };
+          const transfer = () => {
+            const attachment = attached();
+            const state = attachment ? attachmentDownloads.state(attachment.id) : undefined;
+            return state?.phase === "downloading" ? state : undefined;
+          };
           return (
             <Loading>
               <FilePreviewPanel
@@ -1140,6 +1146,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
                 onOpenExternally={openSidebarFileExternally}
                 onDownload={downloadSidebarFile}
                 onReveal={props.runtime ? undefined : revealSidebarFile}
+                transfer={transfer()}
                 onClose={closeShownSidePanelFile}
               />
             </Loading>
