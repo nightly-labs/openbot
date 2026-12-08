@@ -44,6 +44,7 @@ import {
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
@@ -112,7 +113,7 @@ function AgentChoice({ node, agents }: { node: WorkflowNode; agents: readonly Mo
               animateIdle={false}
             />
           }
-          trailing={agent.id === selected ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+          trailing={agent.id === selected ? <Check size={18} color={accent} /> : null}
           onPress={() => {
             void haptics.selection();
             setFields(node.id, { agentId: agent.id });
@@ -144,10 +145,7 @@ function ModelChoice({ node, serverId }: { node: WorkflowNode; serverId: string 
   const efforts = current && current.reasoningEffortConfigurable !== false ? current.supportedReasoningEfforts : [];
   const effort = fieldText(node, "effort") || current?.defaultReasoningEffort || "";
   return (
-    <SettingsSection
-      title={t("mobile.workflow.step.model")}
-      footer={models.isError ? t("mobile.workflow.step.modelsFailed") : undefined}
-    >
+    <SettingsSection title={t("mobile.workflow.step.model")}>
       <SettingsRow
         trailing={
           <SettingsPicker<string>
@@ -190,6 +188,15 @@ function ModelChoice({ node, serverId }: { node: WorkflowNode; serverId: string 
           <Typography.Paragraph>{t("mobile.workflow.step.effort")}</Typography.Paragraph>
         </SettingsRow>
       ) : null}
+      {models.isError ? (
+        <SettingsRow disclosure={false}>
+          <RetryLine
+            message={t("mobile.workflow.step.modelsFailed")}
+            retrying={models.isFetching}
+            onRetry={() => void models.refetch()}
+          />
+        </SettingsRow>
+      ) : null}
     </SettingsSection>
   );
 }
@@ -223,7 +230,7 @@ function OutputChoice({ node, draft }: { node: WorkflowNode; draft: WorkflowDraf
   const notify = shown === null && target !== "github" && target !== "telegram" && target !== "slack";
   const telegramOffered = chats.editable && telegramChats(chats.options ?? []).length > 0;
   const slackOffered = chats.editable && slackWorkspaces(chats.options ?? []).length > 0;
-  const check = (on: boolean) => (on ? <Check size={18} color={accent} strokeWidth={2} /> : null);
+  const check = (on: boolean) => (on ? <Check size={18} color={accent} /> : null);
   const choose = (next: "notify" | keyof typeof TARGET_DEFAULTS) => {
     if (next === target || (next === "notify" && notify)) return;
     void haptics.selection();

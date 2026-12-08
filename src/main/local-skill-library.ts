@@ -68,7 +68,7 @@ export class LocalSkillLibrary {
   }
 
   private directory(id: string): string {
-    if (!/^local-skill-[\da-f-]{36}$/u.test(id)) throw new Error("Invalid local skill ID.");
+    if (!isLocalSkillId(id)) throw new Error("Invalid local skill ID.");
     return join(this.root, id);
   }
 
@@ -212,11 +212,15 @@ export class LocalSkillLibrary {
   private currentAt(id: string, expectedRevision: number): Effect.Effect<MarketplaceSkillDetail, LocalSkillFailure> {
     return Effect.gen({ self: this }, function* () {
       const current = yield* this.get(id);
-      if (current.version !== expectedRevision)
-        return yield* new LocalSkillFailure({
-          cause: new Error("The skill changed. Read its latest revision before revising it."),
-        });
-      return current;
+      if (current.version === expectedRevision) return current;
+      const revisions = { revision: String(expectedRevision), latest: String(current.version) };
+      return yield* new LocalSkillFailure({
+        cause: new Error(
+          expectedRevision > current.version
+            ? sourceText("error.skill.localRevisionAhead", revisions)
+            : sourceText("error.skill.localRevisionChanged", revisions),
+        ),
+      });
     });
   }
 
@@ -230,6 +234,17 @@ export class LocalSkillLibrary {
       yield* this.publishEffect(current.id, current.version + 1, bytes);
       return yield* this.get(current.id, current.version + 1);
     });
+  }
+
+  delete(id: string): Effect.Effect<void, LocalSkillFailure> {
+    return this.serialize(
+      Effect.gen({ self: this }, function* () {
+        const directory = yield* localSync(() => this.directory(id));
+        if (!(yield* localIO(() => pathExists(directory)))) return;
+        yield* rejectLinks(this.root, directory);
+        yield* localIO(() => rm(directory, { recursive: true, force: true }));
+      }),
+    );
   }
 
   withdraw(id: string, revision: number): Effect.Effect<void, LocalSkillFailure> {
@@ -320,6 +335,10 @@ function withQuotedFrontmatter(bytes: Uint8Array): Uint8Array {
   return quoted ? zipSync(skillZippable({ ...files, "SKILL.md": quoted }, executable), { level: 6 }) : bytes;
 }
 
+export function isLocalSkillId(id: string): boolean {
+  return /^local-skill-[\da-f-]{36}$/u.test(id);
+}
+
 export function quotedSkillMarkdown(skillFile: Uint8Array): Uint8Array | null {
   const text = new TextDecoder("utf-8", { fatal: true }).decode(skillFile);
   const match = SKILL_FRONTMATTER.exec(text);
@@ -338,6 +357,16 @@ export function quotedSkillMarkdown(skillFile: Uint8Array): Uint8Array | null {
   if (!parsesAsYaml(quoted)) return null;
   const head = match[0].replace(frontmatter, () => quoted);
   return new TextEncoder().encode(`${head}${text.slice(match[0].length)}`);
+}
+
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return true;
+  } catch (error) {
+    if (isDynamicRecord(error) && error.code === "ENOENT") return false;
+    throw error;
+  }
 }
 
 const rejectLinks = Effect.fn("LocalSkill.rejectLinks")(function* (root: string, path: string) {

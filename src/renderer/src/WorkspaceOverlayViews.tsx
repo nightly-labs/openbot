@@ -153,6 +153,7 @@ export function MarketplaceOverlay(props: {
           agentUpdateServerId={remoteAdminServer(props.server, "agent-update-v1")?.id}
           xApp={manage() && serverCanAdminister(props.server, "agent-install-v1")}
           githubSkills={manage() && serverCanAdminister(props.server, "github-skills-v1")}
+          skillLibrary={manage() && serverCanAdminister(props.server, "skill-library-v1")}
           onOpenChange={(open) => {
             if (!open) {
               props.onPluginSlugConsumed();
@@ -249,7 +250,11 @@ export function ServerSettingsOverlay(
         }
         hostUpdate={
           remoteUpdateServer(props.server)
-            ? { ...props.hostUpdate, canManage: serverRoleCanAdminister(props.server) }
+            ? {
+                ...props.hostUpdate,
+                canManage: serverRoleCanAdminister(props.server),
+                earlyAccess: serverCanAdminister(props.server, "host-update-early-access-v1"),
+              }
             : undefined
         }
       />

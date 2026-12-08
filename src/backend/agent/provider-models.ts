@@ -22,6 +22,20 @@ export const PREFERRED_MODEL_ORDER: ReadonlyMap<AgentProvider, (model: AgentMode
   ["opencode", opencodeModelRank],
 ]);
 
+const THINKING_VARIANT_SUFFIX = ",thinking";
+
+export function thinkingVariantsFirst(models: AgentModelOption[]): AgentModelOption[] {
+  const byId = new Map(models.map((model) => [model.id, model]));
+  const placed = new Set<string>();
+  return models.flatMap((model) => {
+    if (placed.has(model.id)) return [];
+    const thinking = byId.get(`${model.id}${THINKING_VARIANT_SUFFIX}`);
+    const pair = thinking && !placed.has(thinking.id) ? [thinking, model] : [model];
+    for (const entry of pair) placed.add(entry.id);
+    return pair;
+  });
+}
+
 function modelVersion(name: string): number[] | null {
   const match = /(?<![\d.])\d+(?:\.\d+)*(?![\d.]|[bkmt]\b)/iu.exec(name);
   return match ? match[0].split(".").map(Number) : null;

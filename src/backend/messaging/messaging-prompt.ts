@@ -17,6 +17,8 @@ export interface MessagingPromptInput {
   place: string;
   authorName: string;
   authorId: string;
+  mentioned: boolean;
+  everyMessage: boolean;
   text: string;
   context: readonly MessagingContextMessage[];
   replyTo: MessagingContextMessage | null;
@@ -25,11 +27,20 @@ export interface MessagingPromptInput {
   guidanceRead: boolean;
 }
 
-const PLATFORM_WORDS: Record<MessagingPlatform, { name: string; workspace: string; conversation: string }> = {
+const PLATFORM_WORDS: Record<
+  MessagingPlatform,
+  { name: string; workspace: string; conversation: string; ownChat?: string }
+> = {
   slack: { name: "Slack", workspace: "Slack workspace", conversation: "in a thread" },
   discord: { name: "Discord", workspace: "Discord server", conversation: "in a chain of replies" },
   telegram: { name: "Telegram", workspace: "Telegram chat", conversation: "in a reply chain" },
   whatsapp: { name: "WhatsApp", workspace: "WhatsApp number", conversation: "in a reply chain" },
+  "whatsapp-agent": {
+    name: "WhatsApp",
+    workspace: "WhatsApp agent",
+    conversation: "in a direct chat",
+    ownChat: "their private WhatsApp chat with you, as a WhatsApp agent",
+  },
 };
 const MENTION_GUIDANCE: Partial<Record<MessagingPlatform, string>> = {
   telegram:
@@ -47,9 +58,11 @@ export function messagingPromptText(input: MessagingPromptInput): string {
   const platform = words.name;
   const lines = input.fromOwner
     ? [
-        `Message from the OpenBot user, in the "Message yourself" chat of their own ${words.workspace}.`,
+        words.ownChat
+          ? `Message from the OpenBot user, in ${words.ownChat}.`
+          : `Message from the OpenBot user, in the "Message yourself" chat of their own ${words.workspace}.`,
         input.workspaceName ? `${words.workspace}: ${input.workspaceName}` : null,
-        `Place: the OpenBot user's own "Message yourself" chat. Only the OpenBot user writes and reads it, so you can answer with their own data, as in the app.`,
+        `Place: ${words.ownChat ?? `the OpenBot user's own "Message yourself" chat`}. Only the OpenBot user writes and reads it, so you can answer with their own data, as in the app.`,
         "Your final answer is posted to this chat.",
       ]
     : [
@@ -84,6 +97,11 @@ export function messagingPromptText(input: MessagingPromptInput): string {
       "--- the message this one replies to (context) ---",
       `[${input.replyTo.sentAt}] ${input.replyTo.authorName}: ${input.replyTo.text.slice(0, REPLY_CHARACTERS)}`,
     );
+  if (input.everyMessage && !input.mentioned)
+    lines.push(
+      `Every message of this group reaches you, also when it does not mention you or reply to you. Answer only when the message asks you or the group for something that you can help with. When it is not for you, or needs no answer, such as people talking to each other, a greeting or thanks, answer only ${QUIET_ANSWER}: nothing is posted.`,
+    );
+  if (input.mentioned) lines.push(`This message mentions you: answer it. Do not answer ${QUIET_ANSWER}.`);
   lines.push("--- message ---", input.text || "(The message has no text.)");
   if (input.skippedFiles.length) lines.push(`Files that were not given to you: ${input.skippedFiles.join(", ")}.`);
   return lines.filter((line) => line !== null).join("\n");
@@ -111,7 +129,7 @@ function guidanceLines(input: MessagingPromptInput, words: (typeof PLATFORM_WORD
     );
   if (input.platform === "slack" && !input.isDirect)
     lines.push(
-      `A reply in this thread can reach you without a mention. When a message needs no answer, such as thanks or people talking to each other, answer only ${QUIET_ANSWER}: nothing is posted.`,
+      `A reply in this thread can reach you without a mention. When such a reply needs no answer, such as thanks or people talking to each other, answer only ${QUIET_ANSWER}: nothing is posted.`,
     );
   if (input.platform === "whatsapp")
     lines.push(

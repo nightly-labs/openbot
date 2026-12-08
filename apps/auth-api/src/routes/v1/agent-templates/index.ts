@@ -9,6 +9,7 @@ import {
   json,
   marketplaceErrorResponse,
   requestAgentTemplates,
+  requestCopyCreatorProfile,
   requestUser,
 } from "../../../server/request-auth";
 
@@ -38,6 +39,7 @@ export const Route = createFileRoute("/v1/agent-templates/")({
             } catch {
               return apiError(400, "invalid_template", "Invalid agent template.");
             }
+            yield* requestCopyCreatorProfile(user.id);
             return json(
               yield* requestAgentTemplates().publish({
                 user,

@@ -7,7 +7,6 @@ export const messages = {
     "このサーバーにエージェントをインストールします。ランタイムを削除しても、エージェントの設定、認証情報、会話は残ります。",
   "customProvider.registry.search": "レジストリを検索",
   "customProvider.registry.empty": "この検索に一致するエージェントはありません。",
-  "customProvider.registry.agentId": "カスタムエージェント ID",
   "customProvider.registry.install": "インストール",
   "customProvider.registry.update": "アップデート",
   "customProvider.registry.remove": "ランタイムを削除",
@@ -117,6 +116,11 @@ export const messages = {
   "customProvider.discovery.selectAll": "すべて選択",
   "customProvider.discovery.deselectAll": "選択を解除",
   "customProvider.discovery.noMatch": "検索に一致するモデルはありません。",
+  "customProvider.discovery.unlisted": {
+    other: "{count} 個のモデルがこのリストにありません: {names}。",
+  },
+  "customProvider.discovery.unlistedMore": { other: "ほか {count} 個" },
+  "customProvider.discovery.removeUnlisted": { other: "{count} 個のモデルを削除" },
 
   "customProvider.preset.title": "プロバイダーまたはエージェントを追加",
   "customProvider.preset.description":

@@ -45,6 +45,7 @@ import { isReleasedRoutine } from "./route-agent-routines";
 import { visibleConversationReads } from "./route-agents";
 import { visiblePeerChannels } from "./route-channels";
 import { crmCustomerPage } from "./route-crm";
+import { peerSidebarPins } from "./route-sidebar-pins";
 import type { SyncEntries, SyncHostCollection } from "./sync-hub";
 import { visibleWorkflowSummaries } from "./workflow-visibility";
 
@@ -118,6 +119,21 @@ async function allCrmCustomers(crm: Pick<TeamApiCrm, "customers">): Promise<CrmC
 export function teamSyncCollections(sources: TeamSyncSources): SyncHostCollection<TeamSyncViewer>[] {
   const encode = (viewer: TeamSyncViewer, method: string, path: string, value: object) =>
     sources.response(viewer, method, path, value);
+  const conversationReadRows = (viewer: TeamSyncViewer, agentIds?: ReadonlySet<string>) => {
+    const reads = visibleConversationReads(
+      sources.agents(),
+      viewer.member.id,
+      viewer.capabilities,
+      viewer.hiddenAgentIds,
+      agentIds,
+    );
+    const body = encode(viewer, "GET", TEAM_API_ROUTES.agents.conversationReads, reads);
+    if (!isDynamicRecord(body)) throw new Error("Team sync conversation reads are not a record.");
+    return listRows(
+      CONVERSATION_READS_SYNC_COLLECTION,
+      Object.entries(body).map(([agentId, state]) => (isDynamicRecord(state) ? { ...state, agentId } : state)),
+    );
+  };
   return [
     {
       name: CHANNELS_SYNC_COLLECTION.name,
@@ -174,7 +190,7 @@ export function teamSyncCollections(sources: TeamSyncSources): SyncHostCollectio
       read(viewer) {
         const pins = sources.sidebarPins();
         if (!pins || !viewer.capabilities.has(SIDEBAR_PINS_CAPABILITY)) return null;
-        const value = pins.snapshot(viewer.member.id, viewer.hiddenAgentIds);
+        const value = peerSidebarPins(pins.snapshot(viewer.member.id, viewer.hiddenAgentIds), viewer.capabilities);
         return snapshotRow(SIDEBAR_PINS_SYNC_COLLECTION, encode(viewer, "POST", SIDEBAR_PINS_ROUTES.read, value));
       },
     },
@@ -203,18 +219,10 @@ export function teamSyncCollections(sources: TeamSyncSources): SyncHostCollectio
     {
       name: CONVERSATION_READS_SYNC_COLLECTION.name,
       read(viewer) {
-        const reads = visibleConversationReads(
-          sources.agents(),
-          viewer.member.id,
-          viewer.capabilities,
-          viewer.hiddenAgentIds,
-        );
-        const body = encode(viewer, "GET", TEAM_API_ROUTES.agents.conversationReads, reads);
-        if (!isDynamicRecord(body)) throw new Error("Team sync conversation reads are not a record.");
-        return listRows(
-          CONVERSATION_READS_SYNC_COLLECTION,
-          Object.entries(body).map(([agentId, state]) => (isDynamicRecord(state) ? { ...state, agentId } : state)),
-        );
+        return conversationReadRows(viewer);
+      },
+      readKeys(viewer, _param, keys) {
+        return conversationReadRows(viewer, new Set(keys));
       },
     },
     {

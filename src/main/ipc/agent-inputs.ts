@@ -30,6 +30,7 @@ import {
   isAgentAccess,
   isAgentBackupModels,
   isAgentModel,
+  isAgentModelChoice,
   isAgentProvider,
   isAgentTaskLimit,
   isArchivedAgentTasksCursor,
@@ -37,11 +38,13 @@ import {
   isAvatarHue,
   isAvatarSeed,
   isBusyMessageMode,
+  isCodexLiveVoice,
   isFilePreviewPageUrl,
   isMessageReaction,
   isProviderAccountId,
   isReasoningEffort,
   isRoutineSchedule,
+  isSpeechVoice,
   type ListArchivedAgentTasksInput,
   type ListChannelRoutineRunsInput,
   type ListRoutineRunsInput,
@@ -64,6 +67,7 @@ import {
   type RespondToApprovalInput,
   type RespondToBrowserTakeoverInput,
   type RespondToPromptInput,
+  type RetryTurnInput,
   ROUTINE_LIMIT_POLICIES,
   ROUTINE_MISSED_POLICIES,
   ROUTINE_RUN_PLACES,
@@ -335,6 +339,10 @@ export function parseUpdateRoutine(value: unknown): UpdateRoutineInput {
     optionalMissedPolicy(value.missedPolicy),
     optionalRunPlace(value.runIn),
   );
+  if (value.checkScript !== undefined) {
+    if (value.checkScript !== null) throw new Error("checkScript can only be removed.");
+    parsed.checkScript = null;
+  }
   if (Object.keys(parsed).length === 2) throw new Error("A routine update is required.");
   return parsed;
 }
@@ -844,10 +852,11 @@ export function parseUpdateAgent(value: unknown): UpdateAgentInput {
       throw new Error("Invalid backup models.");
     result.backupModels = value.backupModels && {
       automatic: value.backupModels.automatic,
-      order: value.backupModels.order.map(({ provider, model, providerAccountId }) => ({
+      order: value.backupModels.order.map(({ provider, model, providerAccountId, reasoningEffort }) => ({
         provider,
         model,
         ...(providerAccountId === undefined ? {} : { providerAccountId }),
+        ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
       })),
     };
   }
@@ -872,6 +881,14 @@ export function parseUpdateAgent(value: unknown): UpdateAgentInput {
   if (value.chatColor !== undefined) {
     if (value.chatColor !== null && !isAvatarColor(value.chatColor)) throw new Error("Invalid chat color.");
     result.chatColor = value.chatColor;
+  }
+  if (value.liveVoice !== undefined) {
+    if (value.liveVoice !== null && !isCodexLiveVoice(value.liveVoice)) throw new Error("Invalid live voice.");
+    result.liveVoice = value.liveVoice;
+  }
+  if (value.spokenVoice !== undefined) {
+    if (value.spokenVoice !== null && !isSpeechVoice(value.spokenVoice)) throw new Error("Invalid spoken voice.");
+    result.spokenVoice = value.spokenVoice;
   }
   return result;
 }
@@ -1092,6 +1109,16 @@ export function parseInterrupt(value: unknown): InterruptTurnInput {
   return {
     agentId: requireString(value.agentId, "agentId"),
     turnId: requireString(value.turnId, "turnId"),
+  };
+}
+
+export function parseRetryTurn(value: unknown): RetryTurnInput {
+  if (!isObject(value)) throw new Error("Invalid retry request.");
+  if (value.model !== undefined && !isAgentModelChoice(value.model)) throw new Error("Invalid retry model.");
+  return {
+    agentId: requireString(value.agentId, "agentId"),
+    turnId: requireString(value.turnId, "turnId"),
+    ...(value.model ? { model: value.model } : {}),
   };
 }
 

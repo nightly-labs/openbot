@@ -5,16 +5,18 @@ import { FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AgentUnreadBadge } from "@/features/agents/components/agent-unread-badge";
 import { AgentWaitBadge, agentListStateLabel } from "@/features/agents/components/agent-wait-badge";
+import { AgentWorkingBadge } from "@/features/agents/components/agent-working-badge";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { ChatLinkPressable } from "@/features/agents/components/chat-link-pressable";
 import { useChatRowBackground } from "@/features/agents/components/chat-list-pane-context";
 import { useAgentChatPrefetch } from "@/features/agents/components/use-agent-chat-prefetch";
+import { agentOpenHref, useAgentOpenThread } from "@/features/agents/components/use-waiting-thread";
 import { ChannelAvatar } from "@/features/channels/components/channel-avatar";
 import {
   agentListWaitReason,
   useAgentListActivity,
   useAgentListUnreadCount,
-  useAgentListUnreadThreads,
+  useAgentListUnreadThreadCount,
 } from "@/features/workspace/components/use-agent-activity";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood } from "@/features/workspace/model/agent-activity";
@@ -82,18 +84,21 @@ const RailAgent = memo(function RailAgent({ agent }: { agent: MobileAgent }) {
   const { t } = useText();
   const background = useChatRowBackground(agent.id);
   const unreadCount = useAgentListUnreadCount(agent.id);
-  const unreadThreads = useAgentListUnreadThreads(agent.id);
+  const unreadThreads = useAgentListUnreadThreadCount(agent.id);
+  const unreadTotal = unreadCount + unreadThreads;
   const openLabel = t("mobile.agent.list.open", { name: agent.name });
   const activity = useAgentListActivity(agent.id);
   const waitReason = agentListWaitReason(activity);
-  const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId);
+  const mood = agentActivityMood(activity);
+  const { taskId: openThreadTaskId, unreadInThreads } = useAgentOpenThread(agent, activity, unreadCount, unreadThreads);
+  const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, !openThreadTaskId);
   return (
-    <Link href={{ pathname: "/chat/[agentId]", params: { agentId: agent.id, serverId: agent.serverId } }} asChild>
+    <Link href={agentOpenHref(agent, openThreadTaskId)} asChild>
       <ChatLinkPressable
-        chatId={agent.id}
+        chatId={openThreadTaskId ?? agent.id}
         onOpen={prefetchChat}
         accessibilityRole="button"
-        accessibilityLabel={agentListStateLabel(t, openLabel, undefined, unreadCount, unreadThreads)}
+        accessibilityLabel={agentListStateLabel(t, openLabel, undefined, unreadTotal, unreadInThreads)}
         className="size-14 items-center justify-center rounded-2xl"
         style={{ backgroundColor: background, borderCurve: "continuous" }}
       >
@@ -108,12 +113,15 @@ const RailAgent = memo(function RailAgent({ agent }: { agent: MobileAgent }) {
             size={AVATAR_SIZE}
             animateIdle={false}
             rings
-            activityMood={agentActivityMood(activity)}
+            thinkingDots={false}
+            activityMood={mood}
           />
           {waitReason ? (
             <AgentWaitBadge reason={waitReason} size={16} />
-          ) : unreadCount > 0 || unreadThreads ? (
-            <AgentUnreadBadge count={unreadCount} avatarSize={AVATAR_SIZE} ringColor={background} />
+          ) : mood === "working" ? (
+            <AgentWorkingBadge avatarSize={AVATAR_SIZE} ringColor={background} />
+          ) : unreadTotal > 0 ? (
+            <AgentUnreadBadge count={unreadTotal} avatarSize={AVATAR_SIZE} ringColor={background} />
           ) : null}
         </View>
       </ChatLinkPressable>

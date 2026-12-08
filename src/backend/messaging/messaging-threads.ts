@@ -36,6 +36,7 @@ import {
   type InboundFile,
   type MessageTarget,
   type MessagingPlace,
+  WhatsAppPostNeedsConfirmation,
 } from "./messaging-types";
 
 export interface MessagingAnswerFile {
@@ -142,10 +143,11 @@ export interface MessagingOutbound {
         messageId: string;
         url?: string;
         skippedFiles?: string[];
+        skippedReasons?: Record<string, string>;
         ping?: MessagingPostPing;
       }
     | { posted: true; messageId?: string; skippedFiles?: string[]; ping?: MessagingPostPing }
-    | { error: string; failure: Exclude<MessagingPostFailure, "gone"> }
+    | { error: string; failure: Exclude<MessagingPostFailure, "gone">; ping?: MessagingPostPing }
   >;
   discord(
     connectionId: string,
@@ -253,6 +255,8 @@ function historyResult(history: MessagingHistory, scope: "channel" | "conversati
 }
 const FINISHED_TURN_LIMIT = 256;
 export const MESSAGING_NOT_RUNNING = "This connection does not run now.";
+export const TELEGRAM_LINKED_CHATS =
+  "Each Telegram connection is one chat that the user linked in OpenBot. A group where somebody added the bot in Telegram is not linked, and a mention or /start there does not link it. For a Telegram chat that is not here, tell the user to open Marketplace > Apps > Telegram, select Link a chat, then Add to a group or Open a direct chat, and select the chat in Telegram. It then shows as a new connection.";
 
 function stoppedConnectionText(platform: MessagingPlatform, reason: MessagingStopReason): string {
   const name = PLATFORM_NAMES[platform];
@@ -272,6 +276,7 @@ export const PLATFORM_NAMES: Record<MessagingPlatform, string> = {
   discord: "Discord",
   telegram: "Telegram",
   whatsapp: "WhatsApp",
+  "whatsapp-agent": "WhatsApp",
 };
 
 export class MessagingThreads {
@@ -303,6 +308,7 @@ export class MessagingThreads {
       ) => Effect.Effect<MessagingPromptContext, MessagingOperationFailed>)
     | null = null;
   #ownerPosts: ((link: MessagingLink) => boolean) | null = null;
+  #everyMessage: ((link: MessagingLink) => boolean) | null = null;
   #historySource:
     | ((
         link: MessagingLink,
@@ -343,6 +349,10 @@ export class MessagingThreads {
 
   setOwnerPostSource(source: ((link: MessagingLink) => boolean) | null): void {
     this.#ownerPosts = source;
+  }
+
+  setEveryMessageSource(source: ((link: MessagingLink) => boolean) | null): void {
+    this.#everyMessage = source;
   }
 
   setHistorySource(
@@ -461,6 +471,7 @@ export class MessagingThreads {
             ...(reason ? { stopped: stoppedConnectionText(record.platform, reason) } : {}),
           };
         }),
+        ...(enabled.some((record) => record.platform === "telegram") ? { note: TELEGRAM_LINKED_CHATS } : {}),
       });
     const record = enabled.find((candidate) => candidate.connectionId === call.connection);
     if (!record)
@@ -483,18 +494,19 @@ export class MessagingThreads {
             Effect.timeout(HISTORY_TIMEOUT_MS),
             Effect.catch(() => Effect.succeed({ error: "The platform did not answer. Try again in a minute." })),
           )
-        : yield* outbound.post(
-            record.connectionId,
-            { platformChannelId: call.place, replyThreadId: call.replyTo },
-            call.text,
-            call.files.length ? yield* openFiles(call.files) : [],
-            call.embeds,
-          );
-    if ("error" in answer) return openBotToolFailure(answer.error);
-    if (!("posted" in answer) || !answer.ping) return openBotToolResult(answer);
-    const { ping, ...result } = answer;
-    const threadKey = call.tool === "messaging_post" ? (ping.threadKey ?? call.replyTo ?? result.messageId) : null;
-    if (call.tool === "messaging_post" && threadKey)
+        : yield* outbound
+            .post(
+              record.connectionId,
+              { platformChannelId: call.place, replyThreadId: call.replyTo },
+              call.text,
+              call.files.length ? yield* openFiles(call.files) : [],
+              call.embeds,
+            )
+            .pipe(Effect.provideService(WhatsAppPostNeedsConfirmation, true));
+    const ping = "ping" in answer ? answer.ping : undefined;
+    const messageId = "posted" in answer ? answer.messageId : undefined;
+    const threadKey = call.tool === "messaging_post" && ping ? (ping.threadKey ?? call.replyTo ?? messageId) : null;
+    if (call.tool === "messaging_post" && ping && threadKey)
       yield* this.recordPings({
         connectionId: record.connectionId,
         platformChannelId: ping.platformChannelId ?? call.place,
@@ -503,6 +515,9 @@ export class MessagingThreads {
         agentId,
         text: ping.text,
       });
+    if ("error" in answer) return openBotToolFailure(answer.error);
+    if (!("posted" in answer) || !answer.ping) return openBotToolResult(answer);
+    const { ping: _sentPing, ...result } = answer;
     return openBotToolResult(result);
   });
 
@@ -726,11 +741,15 @@ export class MessagingThreads {
       platform: connection?.platform ?? "slack",
       workspaceName: prompt.workspaceName ?? connection?.workspaceName ?? null,
       isDirect: link.isDirect,
-      fromOwner: connection?.platform === "whatsapp" && link.isDirect && origin.authorId === connection.workspaceId,
+      fromOwner:
+        connection?.platform === "whatsapp-agent" ||
+        (connection?.platform === "whatsapp" && link.isDirect && origin.authorId === connection.workspaceId),
       postsAsOwner: this.#ownerPosts?.(link) === true,
       place: prompt.place,
       authorName: origin.authorName,
       authorId: origin.authorId,
+      mentioned: origin.mentioned === true,
+      everyMessage: !link.isDirect && this.#everyMessage?.(link) === true,
       text: context.delivery.text,
       context: prompt.messages,
       replyTo: origin.replyTo ?? null,

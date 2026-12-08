@@ -77,11 +77,18 @@ const secret = randomBytes(32);
 const sessionTokens = new Set<string>();
 const sent: SentRequest[] = [];
 const issued: string[] = [];
-const state: { mode: IssueMode; expireNextAccess: boolean; refuseNextAccess: boolean; clock: number | null } = {
+const state: {
+  mode: IssueMode;
+  expireNextAccess: boolean;
+  refuseNextAccess: boolean;
+  clock: number | null;
+  lifetimeMs: number;
+} = {
   mode: "present",
   expireNextAccess: false,
   refuseNextAccess: false,
   clock: null,
+  lifetimeMs: ACCESS_LIFETIME_MS,
 };
 const now = () => state.clock ?? Date.now();
 
@@ -128,6 +135,7 @@ async function control(request: Request): Promise<Response> {
   if (typeof body.expireNextAccess === "boolean") state.expireNextAccess = body.expireNextAccess;
   if (typeof body.refuseNextAccess === "boolean") state.refuseNextAccess = body.refuseNextAccess;
   if (isNumber(body.clock) || body.clock === null) state.clock = body.clock;
+  if (isNumber(body.lifetimeMs) && body.lifetimeMs > 0) state.lifetimeMs = body.lifetimeMs;
   if (Array.isArray(body.addSessions)) for (const token of body.addSessions) if (isString(token)) addSession(token);
   return Response.json({ ok: true });
 }
@@ -155,7 +163,7 @@ async function account(request: Request, url: URL): Promise<Response> {
     if (state.mode === "missing") return answer(404, errorBody("not_found", "Not found."));
     if (state.mode === "failing") return answer(503, errorBody("unavailable", "Unavailable."));
     if (bearer !== "session" || !(await sessionUser())) return answer(401, errorBody("unauthorized", "Sign in again."));
-    const expiresAt = now() + ACCESS_LIFETIME_MS;
+    const expiresAt = now() + state.lifetimeMs;
     const accessToken = mint(hashOf(token), expiresAt);
     issued.push(accessToken);
     return answer(200, { accessToken, expiresAt });

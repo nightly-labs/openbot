@@ -1,0 +1,52 @@
+.email-window-page {
+  display: grid;
+  height: 100%;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.email-window-page > * {
+  grid-row: 1;
+  grid-column: 1;
+  min-height: 0;
+}
+
+@media (min-width: 721px) {
+  .app-window > .app-frame-edge .email-page > :is(.email-side, .email-full) {
+    border-start-start-radius: calc(var(--openbot-radius-card) - 1px);
+    border-end-start-radius: calc(var(--openbot-radius-card) - 1px);
+  }
+
+  .app-window > .app-frame-edge .email-page > :is(.email-main, .email-full),
+  .app-window > .app-frame-edge .email-page > .email-main > .email-reading {
+    border-start-end-radius: calc(var(--openbot-radius-card) - 1px);
+    border-end-end-radius: calc(var(--openbot-radius-card) - 1px);
+  }
+
+  .app-frame-edge[data-window-page-kind="titled"] > .window-page > .email-window-page .email-head {
+    margin-inline-start: max(0px, calc(var(--top-row-tabs-start, var(--left-panel-width)) - var(--email-side)));
+    -webkit-app-region: drag;
+  }
+
+  .app-frame-edge[data-window-page-kind="titled"]
+    > .window-page
+    > .email-window-page
+    .email-head
+    :is(button, input, a) {
+    -webkit-app-region: no-drag;
+  }
+
+  .app-frame-edge.app-frame-email-window[data-window-page-kind="titled"]
+    > .window-page
+    > .email-window-page
+    .email-head {
+    margin-inline-start: 0;
+  }
+}
+
+.app-frame-email-window .email-page::before {
+  content: "";
+  grid-row: 1;
+  grid-column: 1;
+  -webkit-app-region: drag;
+}

@@ -70,6 +70,7 @@ import { Route as HealthReadyRouteImport } from './routes/health/ready'
 import { Route as MarketplaceIndexRouteImport } from './routes/marketplace/index'
 import { Route as MarketplaceAppsRouteImport } from './routes/marketplace/apps'
 import { Route as NearSignRouteImport } from './routes/near/sign'
+import { Route as NearSignedRouteImport } from './routes/near/signed'
 import { Route as NewsIndexRouteImport } from './routes/news/index'
 import { Route as NewsSlugRouteImport } from './routes/news/$slug'
 import { Route as NewsOpenbotVsGrokbotRouteImport } from './routes/news/openbot-vs-grokbot'
@@ -145,6 +146,9 @@ import { Route as V1AuthAccessTokenRouteImport } from './routes/v1/auth/access-t
 import { Route as V1AuthLogoutRouteImport } from './routes/v1/auth/logout'
 import { Route as V1AvatarsUserIdRouteImport } from './routes/v1/avatars/$userId'
 import { Route as V1BrowserExtensionXRulesRouteImport } from './routes/v1/browser-extension/x-rules'
+import { Route as V1ExtensionSignInPollRouteImport } from './routes/v1/extension-sign-in/poll'
+import { Route as V1ExtensionSignInSnoozeRouteImport } from './routes/v1/extension-sign-in/snooze'
+import { Route as V1ExtensionSignInStartRouteImport } from './routes/v1/extension-sign-in/start'
 import { Route as V1FeedbackSimilarRouteImport } from './routes/v1/feedback/similar'
 import { Route as V1FeedbackWithdrawRouteImport } from './routes/v1/feedback/withdraw'
 import { Route as V1GithubInstallationTokensRouteImport } from './routes/v1/github/installation-tokens'
@@ -180,6 +184,7 @@ import { Route as V1TeamHostsIceServersRouteImport } from './routes/v1/team-host
 import { Route as V1TeamInvitationsEmailRouteImport } from './routes/v1/team-invitations/email'
 import { Route as V1TeamTunnelsProvisionRouteImport } from './routes/v1/team-tunnels/provision'
 import { Route as V2AdminServerClaimsRouteImport } from './routes/v2/admin/server-claims'
+import { Route as V2AdminTruthObjectsRouteImport } from './routes/v2/admin/truth-objects'
 import { Route as V2DiscordAuthorizeRouteImport } from './routes/v2/discord/authorize'
 import { Route as V2DiscordCallbackRouteImport } from './routes/v2/discord/callback'
 import { Route as V2HostingPlansRouteImport } from './routes/v2/hosting/plans'
@@ -199,6 +204,7 @@ import { Route as V1AuthCompanyExchangeRouteImport } from './routes/v1/auth/comp
 import { Route as V1AuthCompanyStartRouteImport } from './routes/v1/auth/company/start'
 import { Route as V1AuthEmailStartRouteImport } from './routes/v1/auth/email/start'
 import { Route as V1AuthEmailVerifyRouteImport } from './routes/v1/auth/email/verify'
+import { Route as V1ExtensionSignInRequestsIndexRouteImport } from './routes/v1/extension-sign-in/requests/index'
 import { Route as V1MarketplaceAgentsIndexRouteImport } from './routes/v1/marketplace/agents/index'
 import { Route as V1MarketplaceAgentsAgentIdRouteImport } from './routes/v1/marketplace/agents/$agentId'
 import { Route as V1MarketplaceAgentsMineRouteImport } from './routes/v1/marketplace/agents/mine'
@@ -249,11 +255,16 @@ import { Route as V2RemoteTelegramRouteLinkRouteImport } from './routes/v2/remot
 import { Route as V2RemoteTelegramRouteValidateRouteImport } from './routes/v2/remote/telegram-route/validate'
 import { Route as V2RemoteWatchTicketRouteImport } from './routes/v2/remote/watch/ticket'
 import { Route as V2RemoteWebhookRouteValidateRouteImport } from './routes/v2/remote/webhook-route/validate'
+import { Route as V1ExtensionSignInRequestsIdAnswerRouteImport } from './routes/v1/extension-sign-in/requests/$id/answer'
+import { Route as V1ExtensionSignInRequestsIdDenyRouteImport } from './routes/v1/extension-sign-in/requests/$id/deny'
 import { Route as V1MarketplaceAgentsAgentIdAvatarRouteImport } from './routes/v1/marketplace/agents/$agentId/avatar'
 import { Route as V1MarketplaceAgentsAgentIdCardRouteImport } from './routes/v1/marketplace/agents/$agentId/card'
 import { Route as V1MarketplaceAgentsAgentIdInstallRouteImport } from './routes/v1/marketplace/agents/$agentId/install'
 import { Route as V1MarketplaceAgentsAgentIdListingRouteImport } from './routes/v1/marketplace/agents/$agentId/listing'
 import { Route as V1MarketplaceAgentsAdminSubmissionsRouteImport } from './routes/v1/marketplace/agents/admin/submissions'
+import { Route as V1MeBillingPlanIndexRouteImport } from './routes/v1/me/billing/plan/index'
+import { Route as V1MeBillingPlanMoveRouteImport } from './routes/v1/me/billing/plan/move'
+import { Route as V1MeBillingPlanPreviewRouteImport } from './routes/v1/me/billing/plan/preview'
 import { Route as V1MediaJobsJobIdIndexRouteImport } from './routes/v1/media/jobs/$jobId/index'
 import { Route as V1SitesAdminSiteIdBlockRouteImport } from './routes/v1/sites/admin/$siteId/block'
 import { Route as V1SitesUploadsUploadIdActivateRouteImport } from './routes/v1/sites/uploads/$uploadId/activate'
@@ -271,6 +282,7 @@ import { Route as V2HostingServersServerIdRestartRouteImport } from './routes/v2
 import { Route as V2HostingServersServerIdStatusRouteImport } from './routes/v2/hosting/servers/$serverId/status'
 import { Route as V2HostingServersServerIdWakeRouteImport } from './routes/v2/hosting/servers/$serverId/wake'
 import { Route as V2RemoteHostsHostIdIndexRouteImport } from './routes/v2/remote/hosts/$hostId/index'
+import { Route as V2RemoteHostsHostIdAndroidLiveUpdateRouteImport } from './routes/v2/remote/hosts/$hostId/android-live-update'
 import { Route as V2RemoteHostsHostIdAndroidNotificationRouteImport } from './routes/v2/remote/hosts/$hostId/android-notification'
 import { Route as V2RemoteHostsHostIdAppearanceRouteImport } from './routes/v2/remote/hosts/$hostId/appearance'
 import { Route as V2RemoteHostsHostIdCheckoutRouteImport } from './routes/v2/remote/hosts/$hostId/checkout'
@@ -616,6 +628,11 @@ const MarketplaceAppsRoute = MarketplaceAppsRouteImport.update({
 const NearSignRoute = NearSignRouteImport.update({
   id: '/near/sign',
   path: '/near/sign',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NearSignedRoute = NearSignedRouteImport.update({
+  id: '/near/signed',
+  path: '/near/signed',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NewsIndexRoute = NewsIndexRouteImport.update({
@@ -997,6 +1014,21 @@ const V1BrowserExtensionXRulesRoute =
     path: '/v1/browser-extension/x-rules',
     getParentRoute: () => rootRouteImport,
   } as any)
+const V1ExtensionSignInPollRoute = V1ExtensionSignInPollRouteImport.update({
+  id: '/v1/extension-sign-in/poll',
+  path: '/v1/extension-sign-in/poll',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const V1ExtensionSignInSnoozeRoute = V1ExtensionSignInSnoozeRouteImport.update({
+  id: '/v1/extension-sign-in/snooze',
+  path: '/v1/extension-sign-in/snooze',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const V1ExtensionSignInStartRoute = V1ExtensionSignInStartRouteImport.update({
+  id: '/v1/extension-sign-in/start',
+  path: '/v1/extension-sign-in/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const V1FeedbackSimilarRoute = V1FeedbackSimilarRouteImport.update({
   id: '/similar',
   path: '/similar',
@@ -1174,6 +1206,11 @@ const V2AdminServerClaimsRoute = V2AdminServerClaimsRouteImport.update({
   path: '/v2/admin/server-claims',
   getParentRoute: () => rootRouteImport,
 } as any)
+const V2AdminTruthObjectsRoute = V2AdminTruthObjectsRouteImport.update({
+  id: '/v2/admin/truth-objects',
+  path: '/v2/admin/truth-objects',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const V2DiscordAuthorizeRoute = V2DiscordAuthorizeRouteImport.update({
   id: '/v2/discord/authorize',
   path: '/v2/discord/authorize',
@@ -1271,6 +1308,12 @@ const V1AuthEmailVerifyRoute = V1AuthEmailVerifyRouteImport.update({
   path: '/v1/auth/email/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const V1ExtensionSignInRequestsIndexRoute =
+  V1ExtensionSignInRequestsIndexRouteImport.update({
+    id: '/v1/extension-sign-in/requests/',
+    path: '/v1/extension-sign-in/requests/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const V1MarketplaceAgentsIndexRoute =
   V1MarketplaceAgentsIndexRouteImport.update({
     id: '/v1/marketplace/agents/',
@@ -1537,6 +1580,18 @@ const V2RemoteWebhookRouteValidateRoute =
     path: '/v2/remote/webhook-route/validate',
     getParentRoute: () => rootRouteImport,
   } as any)
+const V1ExtensionSignInRequestsIdAnswerRoute =
+  V1ExtensionSignInRequestsIdAnswerRouteImport.update({
+    id: '/v1/extension-sign-in/requests/$id/answer',
+    path: '/v1/extension-sign-in/requests/$id/answer',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const V1ExtensionSignInRequestsIdDenyRoute =
+  V1ExtensionSignInRequestsIdDenyRouteImport.update({
+    id: '/v1/extension-sign-in/requests/$id/deny',
+    path: '/v1/extension-sign-in/requests/$id/deny',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const V1MarketplaceAgentsAgentIdAvatarRoute =
   V1MarketplaceAgentsAgentIdAvatarRouteImport.update({
     id: '/avatar',
@@ -1567,6 +1622,21 @@ const V1MarketplaceAgentsAdminSubmissionsRoute =
     path: '/v1/marketplace/agents/admin/submissions',
     getParentRoute: () => rootRouteImport,
   } as any)
+const V1MeBillingPlanIndexRoute = V1MeBillingPlanIndexRouteImport.update({
+  id: '/billing/plan/',
+  path: '/billing/plan/',
+  getParentRoute: () => V1MeRoute,
+} as any)
+const V1MeBillingPlanMoveRoute = V1MeBillingPlanMoveRouteImport.update({
+  id: '/billing/plan/move',
+  path: '/billing/plan/move',
+  getParentRoute: () => V1MeRoute,
+} as any)
+const V1MeBillingPlanPreviewRoute = V1MeBillingPlanPreviewRouteImport.update({
+  id: '/billing/plan/preview',
+  path: '/billing/plan/preview',
+  getParentRoute: () => V1MeRoute,
+} as any)
 const V1MediaJobsJobIdIndexRoute = V1MediaJobsJobIdIndexRouteImport.update({
   id: '/v1/media/jobs/$jobId/',
   path: '/v1/media/jobs/$jobId/',
@@ -1665,6 +1735,12 @@ const V2RemoteHostsHostIdIndexRoute =
   V2RemoteHostsHostIdIndexRouteImport.update({
     id: '/v2/remote/hosts/$hostId/',
     path: '/v2/remote/hosts/$hostId/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const V2RemoteHostsHostIdAndroidLiveUpdateRoute =
+  V2RemoteHostsHostIdAndroidLiveUpdateRouteImport.update({
+    id: '/v2/remote/hosts/$hostId/android-live-update',
+    path: '/v2/remote/hosts/$hostId/android-live-update',
     getParentRoute: () => rootRouteImport,
   } as any)
 const V2RemoteHostsHostIdAndroidNotificationRoute =
@@ -1984,6 +2060,7 @@ export interface FileRoutesByFullPath {
   '/health/ready': typeof HealthReadyRoute
   '/marketplace/apps': typeof MarketplaceAppsRoute
   '/near/sign': typeof NearSignRoute
+  '/near/signed': typeof NearSignedRoute
   '/news/$slug': typeof NewsSlugRoute
   '/news/openbot-vs-grokbot': typeof NewsOpenbotVsGrokbotRoute
   '/news/rss.xml': typeof NewsRssDotxmlRoute
@@ -2062,6 +2139,9 @@ export interface FileRoutesByFullPath {
   '/v1/auth/logout': typeof V1AuthLogoutRoute
   '/v1/avatars/$userId': typeof V1AvatarsUserIdRoute
   '/v1/browser-extension/x-rules': typeof V1BrowserExtensionXRulesRoute
+  '/v1/extension-sign-in/poll': typeof V1ExtensionSignInPollRoute
+  '/v1/extension-sign-in/snooze': typeof V1ExtensionSignInSnoozeRoute
+  '/v1/extension-sign-in/start': typeof V1ExtensionSignInStartRoute
   '/v1/feedback/similar': typeof V1FeedbackSimilarRoute
   '/v1/feedback/withdraw': typeof V1FeedbackWithdrawRoute
   '/v1/github/installation-tokens': typeof V1GithubInstallationTokensRoute
@@ -2095,6 +2175,7 @@ export interface FileRoutesByFullPath {
   '/v1/team-invitations/email': typeof V1TeamInvitationsEmailRoute
   '/v1/team-tunnels/provision': typeof V1TeamTunnelsProvisionRoute
   '/v2/admin/server-claims': typeof V2AdminServerClaimsRoute
+  '/v2/admin/truth-objects': typeof V2AdminTruthObjectsRoute
   '/v2/discord/authorize': typeof V2DiscordAuthorizeRoute
   '/v2/discord/callback': typeof V2DiscordCallbackRoute
   '/v2/hosting/plans': typeof V2HostingPlansRoute
@@ -2159,6 +2240,7 @@ export interface FileRoutesByFullPath {
   '/v2/remote/watch/ticket': typeof V2RemoteWatchTicketRoute
   '/v2/remote/webhook-route/validate': typeof V2RemoteWebhookRouteValidateRoute
   '/scim/v2/Users/': typeof ScimV2UsersIndexRoute
+  '/v1/extension-sign-in/requests/': typeof V1ExtensionSignInRequestsIndexRoute
   '/v1/marketplace/agents/': typeof V1MarketplaceAgentsIndexRoute
   '/v1/me/billing/': typeof V1MeBillingIndexRoute
   '/v1/me/credits/': typeof V1MeCreditsIndexRoute
@@ -2168,11 +2250,15 @@ export interface FileRoutesByFullPath {
   '/v2/remote/hosts/': typeof V2RemoteHostsIndexRoute
   '/v2/remote/owner-transfers/': typeof V2RemoteOwnerTransfersIndexRoute
   '/v2/remote/sessions/': typeof V2RemoteSessionsIndexRoute
+  '/v1/extension-sign-in/requests/$id/answer': typeof V1ExtensionSignInRequestsIdAnswerRoute
+  '/v1/extension-sign-in/requests/$id/deny': typeof V1ExtensionSignInRequestsIdDenyRoute
   '/v1/marketplace/agents/$agentId/avatar': typeof V1MarketplaceAgentsAgentIdAvatarRoute
   '/v1/marketplace/agents/$agentId/card': typeof V1MarketplaceAgentsAgentIdCardRoute
   '/v1/marketplace/agents/$agentId/install': typeof V1MarketplaceAgentsAgentIdInstallRoute
   '/v1/marketplace/agents/$agentId/listing': typeof V1MarketplaceAgentsAgentIdListingRoute
   '/v1/marketplace/agents/admin/submissions': typeof V1MarketplaceAgentsAdminSubmissionsRouteWithChildren
+  '/v1/me/billing/plan/move': typeof V1MeBillingPlanMoveRoute
+  '/v1/me/billing/plan/preview': typeof V1MeBillingPlanPreviewRoute
   '/v1/sites/admin/$siteId/block': typeof V1SitesAdminSiteIdBlockRoute
   '/v1/sites/uploads/$uploadId/activate': typeof V1SitesUploadsUploadIdActivateRoute
   '/v1/sites/uploads/$uploadId/file': typeof V1SitesUploadsUploadIdFileRoute
@@ -2187,6 +2273,7 @@ export interface FileRoutesByFullPath {
   '/v2/hosting/servers/$serverId/restart': typeof V2HostingServersServerIdRestartRoute
   '/v2/hosting/servers/$serverId/status': typeof V2HostingServersServerIdStatusRoute
   '/v2/hosting/servers/$serverId/wake': typeof V2HostingServersServerIdWakeRoute
+  '/v2/remote/hosts/$hostId/android-live-update': typeof V2RemoteHostsHostIdAndroidLiveUpdateRoute
   '/v2/remote/hosts/$hostId/android-notification': typeof V2RemoteHostsHostIdAndroidNotificationRoute
   '/v2/remote/hosts/$hostId/appearance': typeof V2RemoteHostsHostIdAppearanceRoute
   '/v2/remote/hosts/$hostId/checkout': typeof V2RemoteHostsHostIdCheckoutRoute
@@ -2219,6 +2306,7 @@ export interface FileRoutesByFullPath {
   '/v2/remote/sessions/$sessionId/end': typeof V2RemoteSessionsSessionIdEndRoute
   '/v2/remote/sessions/$sessionId/ticket': typeof V2RemoteSessionsSessionIdTicketRoute
   '/v2/remote/watch/sessions/$watchSessionId': typeof V2RemoteWatchSessionsWatchSessionIdRoute
+  '/v1/me/billing/plan/': typeof V1MeBillingPlanIndexRoute
   '/v1/media/jobs/$jobId/': typeof V1MediaJobsJobIdIndexRoute
   '/v2/hosting/servers/$serverId/': typeof V2HostingServersServerIdIndexRoute
   '/v2/remote/hosts/$hostId/': typeof V2RemoteHostsHostIdIndexRoute
@@ -2288,6 +2376,7 @@ export interface FileRoutesByTo {
   '/health/ready': typeof HealthReadyRoute
   '/marketplace/apps': typeof MarketplaceAppsRoute
   '/near/sign': typeof NearSignRoute
+  '/near/signed': typeof NearSignedRoute
   '/news/$slug': typeof NewsSlugRoute
   '/news/openbot-vs-grokbot': typeof NewsOpenbotVsGrokbotRoute
   '/news/rss.xml': typeof NewsRssDotxmlRoute
@@ -2366,6 +2455,9 @@ export interface FileRoutesByTo {
   '/v1/auth/logout': typeof V1AuthLogoutRoute
   '/v1/avatars/$userId': typeof V1AvatarsUserIdRoute
   '/v1/browser-extension/x-rules': typeof V1BrowserExtensionXRulesRoute
+  '/v1/extension-sign-in/poll': typeof V1ExtensionSignInPollRoute
+  '/v1/extension-sign-in/snooze': typeof V1ExtensionSignInSnoozeRoute
+  '/v1/extension-sign-in/start': typeof V1ExtensionSignInStartRoute
   '/v1/feedback/similar': typeof V1FeedbackSimilarRoute
   '/v1/feedback/withdraw': typeof V1FeedbackWithdrawRoute
   '/v1/github/installation-tokens': typeof V1GithubInstallationTokensRoute
@@ -2399,6 +2491,7 @@ export interface FileRoutesByTo {
   '/v1/team-invitations/email': typeof V1TeamInvitationsEmailRoute
   '/v1/team-tunnels/provision': typeof V1TeamTunnelsProvisionRoute
   '/v2/admin/server-claims': typeof V2AdminServerClaimsRoute
+  '/v2/admin/truth-objects': typeof V2AdminTruthObjectsRoute
   '/v2/discord/authorize': typeof V2DiscordAuthorizeRoute
   '/v2/discord/callback': typeof V2DiscordCallbackRoute
   '/v2/hosting/plans': typeof V2HostingPlansRoute
@@ -2463,6 +2556,7 @@ export interface FileRoutesByTo {
   '/v2/remote/watch/ticket': typeof V2RemoteWatchTicketRoute
   '/v2/remote/webhook-route/validate': typeof V2RemoteWebhookRouteValidateRoute
   '/scim/v2/Users': typeof ScimV2UsersIndexRoute
+  '/v1/extension-sign-in/requests': typeof V1ExtensionSignInRequestsIndexRoute
   '/v1/marketplace/agents': typeof V1MarketplaceAgentsIndexRoute
   '/v1/me/billing': typeof V1MeBillingIndexRoute
   '/v1/me/credits': typeof V1MeCreditsIndexRoute
@@ -2472,11 +2566,15 @@ export interface FileRoutesByTo {
   '/v2/remote/hosts': typeof V2RemoteHostsIndexRoute
   '/v2/remote/owner-transfers': typeof V2RemoteOwnerTransfersIndexRoute
   '/v2/remote/sessions': typeof V2RemoteSessionsIndexRoute
+  '/v1/extension-sign-in/requests/$id/answer': typeof V1ExtensionSignInRequestsIdAnswerRoute
+  '/v1/extension-sign-in/requests/$id/deny': typeof V1ExtensionSignInRequestsIdDenyRoute
   '/v1/marketplace/agents/$agentId/avatar': typeof V1MarketplaceAgentsAgentIdAvatarRoute
   '/v1/marketplace/agents/$agentId/card': typeof V1MarketplaceAgentsAgentIdCardRoute
   '/v1/marketplace/agents/$agentId/install': typeof V1MarketplaceAgentsAgentIdInstallRoute
   '/v1/marketplace/agents/$agentId/listing': typeof V1MarketplaceAgentsAgentIdListingRoute
   '/v1/marketplace/agents/admin/submissions': typeof V1MarketplaceAgentsAdminSubmissionsRouteWithChildren
+  '/v1/me/billing/plan/move': typeof V1MeBillingPlanMoveRoute
+  '/v1/me/billing/plan/preview': typeof V1MeBillingPlanPreviewRoute
   '/v1/sites/admin/$siteId/block': typeof V1SitesAdminSiteIdBlockRoute
   '/v1/sites/uploads/$uploadId/activate': typeof V1SitesUploadsUploadIdActivateRoute
   '/v1/sites/uploads/$uploadId/file': typeof V1SitesUploadsUploadIdFileRoute
@@ -2491,6 +2589,7 @@ export interface FileRoutesByTo {
   '/v2/hosting/servers/$serverId/restart': typeof V2HostingServersServerIdRestartRoute
   '/v2/hosting/servers/$serverId/status': typeof V2HostingServersServerIdStatusRoute
   '/v2/hosting/servers/$serverId/wake': typeof V2HostingServersServerIdWakeRoute
+  '/v2/remote/hosts/$hostId/android-live-update': typeof V2RemoteHostsHostIdAndroidLiveUpdateRoute
   '/v2/remote/hosts/$hostId/android-notification': typeof V2RemoteHostsHostIdAndroidNotificationRoute
   '/v2/remote/hosts/$hostId/appearance': typeof V2RemoteHostsHostIdAppearanceRoute
   '/v2/remote/hosts/$hostId/checkout': typeof V2RemoteHostsHostIdCheckoutRoute
@@ -2523,6 +2622,7 @@ export interface FileRoutesByTo {
   '/v2/remote/sessions/$sessionId/end': typeof V2RemoteSessionsSessionIdEndRoute
   '/v2/remote/sessions/$sessionId/ticket': typeof V2RemoteSessionsSessionIdTicketRoute
   '/v2/remote/watch/sessions/$watchSessionId': typeof V2RemoteWatchSessionsWatchSessionIdRoute
+  '/v1/me/billing/plan': typeof V1MeBillingPlanIndexRoute
   '/v1/media/jobs/$jobId': typeof V1MediaJobsJobIdIndexRoute
   '/v2/hosting/servers/$serverId': typeof V2HostingServersServerIdIndexRoute
   '/v2/remote/hosts/$hostId': typeof V2RemoteHostsHostIdIndexRoute
@@ -2596,6 +2696,7 @@ export interface FileRoutesById {
   '/health/ready': typeof HealthReadyRoute
   '/marketplace/apps': typeof MarketplaceAppsRoute
   '/near/sign': typeof NearSignRoute
+  '/near/signed': typeof NearSignedRoute
   '/news/$slug': typeof NewsSlugRoute
   '/news/openbot-vs-grokbot': typeof NewsOpenbotVsGrokbotRoute
   '/news/rss.xml': typeof NewsRssDotxmlRoute
@@ -2675,6 +2776,9 @@ export interface FileRoutesById {
   '/v1/auth/logout': typeof V1AuthLogoutRoute
   '/v1/avatars/$userId': typeof V1AvatarsUserIdRoute
   '/v1/browser-extension/x-rules': typeof V1BrowserExtensionXRulesRoute
+  '/v1/extension-sign-in/poll': typeof V1ExtensionSignInPollRoute
+  '/v1/extension-sign-in/snooze': typeof V1ExtensionSignInSnoozeRoute
+  '/v1/extension-sign-in/start': typeof V1ExtensionSignInStartRoute
   '/v1/feedback/similar': typeof V1FeedbackSimilarRoute
   '/v1/feedback/withdraw': typeof V1FeedbackWithdrawRoute
   '/v1/github/installation-tokens': typeof V1GithubInstallationTokensRoute
@@ -2708,6 +2812,7 @@ export interface FileRoutesById {
   '/v1/team-invitations/email': typeof V1TeamInvitationsEmailRoute
   '/v1/team-tunnels/provision': typeof V1TeamTunnelsProvisionRoute
   '/v2/admin/server-claims': typeof V2AdminServerClaimsRoute
+  '/v2/admin/truth-objects': typeof V2AdminTruthObjectsRoute
   '/v2/discord/authorize': typeof V2DiscordAuthorizeRoute
   '/v2/discord/callback': typeof V2DiscordCallbackRoute
   '/v2/hosting/plans': typeof V2HostingPlansRoute
@@ -2772,6 +2877,7 @@ export interface FileRoutesById {
   '/v2/remote/watch/ticket': typeof V2RemoteWatchTicketRoute
   '/v2/remote/webhook-route/validate': typeof V2RemoteWebhookRouteValidateRoute
   '/scim/v2/Users/': typeof ScimV2UsersIndexRoute
+  '/v1/extension-sign-in/requests/': typeof V1ExtensionSignInRequestsIndexRoute
   '/v1/marketplace/agents/': typeof V1MarketplaceAgentsIndexRoute
   '/v1/me/billing/': typeof V1MeBillingIndexRoute
   '/v1/me/credits/': typeof V1MeCreditsIndexRoute
@@ -2781,11 +2887,15 @@ export interface FileRoutesById {
   '/v2/remote/hosts/': typeof V2RemoteHostsIndexRoute
   '/v2/remote/owner-transfers/': typeof V2RemoteOwnerTransfersIndexRoute
   '/v2/remote/sessions/': typeof V2RemoteSessionsIndexRoute
+  '/v1/extension-sign-in/requests/$id/answer': typeof V1ExtensionSignInRequestsIdAnswerRoute
+  '/v1/extension-sign-in/requests/$id/deny': typeof V1ExtensionSignInRequestsIdDenyRoute
   '/v1/marketplace/agents/$agentId/avatar': typeof V1MarketplaceAgentsAgentIdAvatarRoute
   '/v1/marketplace/agents/$agentId/card': typeof V1MarketplaceAgentsAgentIdCardRoute
   '/v1/marketplace/agents/$agentId/install': typeof V1MarketplaceAgentsAgentIdInstallRoute
   '/v1/marketplace/agents/$agentId/listing': typeof V1MarketplaceAgentsAgentIdListingRoute
   '/v1/marketplace/agents/admin/submissions': typeof V1MarketplaceAgentsAdminSubmissionsRouteWithChildren
+  '/v1/me/billing/plan/move': typeof V1MeBillingPlanMoveRoute
+  '/v1/me/billing/plan/preview': typeof V1MeBillingPlanPreviewRoute
   '/v1/sites/admin/$siteId/block': typeof V1SitesAdminSiteIdBlockRoute
   '/v1/sites/uploads/$uploadId/activate': typeof V1SitesUploadsUploadIdActivateRoute
   '/v1/sites/uploads/$uploadId/file': typeof V1SitesUploadsUploadIdFileRoute
@@ -2800,6 +2910,7 @@ export interface FileRoutesById {
   '/v2/hosting/servers/$serverId/restart': typeof V2HostingServersServerIdRestartRoute
   '/v2/hosting/servers/$serverId/status': typeof V2HostingServersServerIdStatusRoute
   '/v2/hosting/servers/$serverId/wake': typeof V2HostingServersServerIdWakeRoute
+  '/v2/remote/hosts/$hostId/android-live-update': typeof V2RemoteHostsHostIdAndroidLiveUpdateRoute
   '/v2/remote/hosts/$hostId/android-notification': typeof V2RemoteHostsHostIdAndroidNotificationRoute
   '/v2/remote/hosts/$hostId/appearance': typeof V2RemoteHostsHostIdAppearanceRoute
   '/v2/remote/hosts/$hostId/checkout': typeof V2RemoteHostsHostIdCheckoutRoute
@@ -2832,6 +2943,7 @@ export interface FileRoutesById {
   '/v2/remote/sessions/$sessionId/end': typeof V2RemoteSessionsSessionIdEndRoute
   '/v2/remote/sessions/$sessionId/ticket': typeof V2RemoteSessionsSessionIdTicketRoute
   '/v2/remote/watch/sessions/$watchSessionId': typeof V2RemoteWatchSessionsWatchSessionIdRoute
+  '/v1/me/billing/plan/': typeof V1MeBillingPlanIndexRoute
   '/v1/media/jobs/$jobId/': typeof V1MediaJobsJobIdIndexRoute
   '/v2/hosting/servers/$serverId/': typeof V2HostingServersServerIdIndexRoute
   '/v2/remote/hosts/$hostId/': typeof V2RemoteHostsHostIdIndexRoute
@@ -2903,6 +3015,7 @@ export interface FileRouteTypes {
     | '/health/ready'
     | '/marketplace/apps'
     | '/near/sign'
+    | '/near/signed'
     | '/news/$slug'
     | '/news/openbot-vs-grokbot'
     | '/news/rss.xml'
@@ -2981,6 +3094,9 @@ export interface FileRouteTypes {
     | '/v1/auth/logout'
     | '/v1/avatars/$userId'
     | '/v1/browser-extension/x-rules'
+    | '/v1/extension-sign-in/poll'
+    | '/v1/extension-sign-in/snooze'
+    | '/v1/extension-sign-in/start'
     | '/v1/feedback/similar'
     | '/v1/feedback/withdraw'
     | '/v1/github/installation-tokens'
@@ -3014,6 +3130,7 @@ export interface FileRouteTypes {
     | '/v1/team-invitations/email'
     | '/v1/team-tunnels/provision'
     | '/v2/admin/server-claims'
+    | '/v2/admin/truth-objects'
     | '/v2/discord/authorize'
     | '/v2/discord/callback'
     | '/v2/hosting/plans'
@@ -3078,6 +3195,7 @@ export interface FileRouteTypes {
     | '/v2/remote/watch/ticket'
     | '/v2/remote/webhook-route/validate'
     | '/scim/v2/Users/'
+    | '/v1/extension-sign-in/requests/'
     | '/v1/marketplace/agents/'
     | '/v1/me/billing/'
     | '/v1/me/credits/'
@@ -3087,11 +3205,15 @@ export interface FileRouteTypes {
     | '/v2/remote/hosts/'
     | '/v2/remote/owner-transfers/'
     | '/v2/remote/sessions/'
+    | '/v1/extension-sign-in/requests/$id/answer'
+    | '/v1/extension-sign-in/requests/$id/deny'
     | '/v1/marketplace/agents/$agentId/avatar'
     | '/v1/marketplace/agents/$agentId/card'
     | '/v1/marketplace/agents/$agentId/install'
     | '/v1/marketplace/agents/$agentId/listing'
     | '/v1/marketplace/agents/admin/submissions'
+    | '/v1/me/billing/plan/move'
+    | '/v1/me/billing/plan/preview'
     | '/v1/sites/admin/$siteId/block'
     | '/v1/sites/uploads/$uploadId/activate'
     | '/v1/sites/uploads/$uploadId/file'
@@ -3106,6 +3228,7 @@ export interface FileRouteTypes {
     | '/v2/hosting/servers/$serverId/restart'
     | '/v2/hosting/servers/$serverId/status'
     | '/v2/hosting/servers/$serverId/wake'
+    | '/v2/remote/hosts/$hostId/android-live-update'
     | '/v2/remote/hosts/$hostId/android-notification'
     | '/v2/remote/hosts/$hostId/appearance'
     | '/v2/remote/hosts/$hostId/checkout'
@@ -3138,6 +3261,7 @@ export interface FileRouteTypes {
     | '/v2/remote/sessions/$sessionId/end'
     | '/v2/remote/sessions/$sessionId/ticket'
     | '/v2/remote/watch/sessions/$watchSessionId'
+    | '/v1/me/billing/plan/'
     | '/v1/media/jobs/$jobId/'
     | '/v2/hosting/servers/$serverId/'
     | '/v2/remote/hosts/$hostId/'
@@ -3207,6 +3331,7 @@ export interface FileRouteTypes {
     | '/health/ready'
     | '/marketplace/apps'
     | '/near/sign'
+    | '/near/signed'
     | '/news/$slug'
     | '/news/openbot-vs-grokbot'
     | '/news/rss.xml'
@@ -3285,6 +3410,9 @@ export interface FileRouteTypes {
     | '/v1/auth/logout'
     | '/v1/avatars/$userId'
     | '/v1/browser-extension/x-rules'
+    | '/v1/extension-sign-in/poll'
+    | '/v1/extension-sign-in/snooze'
+    | '/v1/extension-sign-in/start'
     | '/v1/feedback/similar'
     | '/v1/feedback/withdraw'
     | '/v1/github/installation-tokens'
@@ -3318,6 +3446,7 @@ export interface FileRouteTypes {
     | '/v1/team-invitations/email'
     | '/v1/team-tunnels/provision'
     | '/v2/admin/server-claims'
+    | '/v2/admin/truth-objects'
     | '/v2/discord/authorize'
     | '/v2/discord/callback'
     | '/v2/hosting/plans'
@@ -3382,6 +3511,7 @@ export interface FileRouteTypes {
     | '/v2/remote/watch/ticket'
     | '/v2/remote/webhook-route/validate'
     | '/scim/v2/Users'
+    | '/v1/extension-sign-in/requests'
     | '/v1/marketplace/agents'
     | '/v1/me/billing'
     | '/v1/me/credits'
@@ -3391,11 +3521,15 @@ export interface FileRouteTypes {
     | '/v2/remote/hosts'
     | '/v2/remote/owner-transfers'
     | '/v2/remote/sessions'
+    | '/v1/extension-sign-in/requests/$id/answer'
+    | '/v1/extension-sign-in/requests/$id/deny'
     | '/v1/marketplace/agents/$agentId/avatar'
     | '/v1/marketplace/agents/$agentId/card'
     | '/v1/marketplace/agents/$agentId/install'
     | '/v1/marketplace/agents/$agentId/listing'
     | '/v1/marketplace/agents/admin/submissions'
+    | '/v1/me/billing/plan/move'
+    | '/v1/me/billing/plan/preview'
     | '/v1/sites/admin/$siteId/block'
     | '/v1/sites/uploads/$uploadId/activate'
     | '/v1/sites/uploads/$uploadId/file'
@@ -3410,6 +3544,7 @@ export interface FileRouteTypes {
     | '/v2/hosting/servers/$serverId/restart'
     | '/v2/hosting/servers/$serverId/status'
     | '/v2/hosting/servers/$serverId/wake'
+    | '/v2/remote/hosts/$hostId/android-live-update'
     | '/v2/remote/hosts/$hostId/android-notification'
     | '/v2/remote/hosts/$hostId/appearance'
     | '/v2/remote/hosts/$hostId/checkout'
@@ -3442,6 +3577,7 @@ export interface FileRouteTypes {
     | '/v2/remote/sessions/$sessionId/end'
     | '/v2/remote/sessions/$sessionId/ticket'
     | '/v2/remote/watch/sessions/$watchSessionId'
+    | '/v1/me/billing/plan'
     | '/v1/media/jobs/$jobId'
     | '/v2/hosting/servers/$serverId'
     | '/v2/remote/hosts/$hostId'
@@ -3514,6 +3650,7 @@ export interface FileRouteTypes {
     | '/health/ready'
     | '/marketplace/apps'
     | '/near/sign'
+    | '/near/signed'
     | '/news/$slug'
     | '/news/openbot-vs-grokbot'
     | '/news/rss.xml'
@@ -3593,6 +3730,9 @@ export interface FileRouteTypes {
     | '/v1/auth/logout'
     | '/v1/avatars/$userId'
     | '/v1/browser-extension/x-rules'
+    | '/v1/extension-sign-in/poll'
+    | '/v1/extension-sign-in/snooze'
+    | '/v1/extension-sign-in/start'
     | '/v1/feedback/similar'
     | '/v1/feedback/withdraw'
     | '/v1/github/installation-tokens'
@@ -3626,6 +3766,7 @@ export interface FileRouteTypes {
     | '/v1/team-invitations/email'
     | '/v1/team-tunnels/provision'
     | '/v2/admin/server-claims'
+    | '/v2/admin/truth-objects'
     | '/v2/discord/authorize'
     | '/v2/discord/callback'
     | '/v2/hosting/plans'
@@ -3690,6 +3831,7 @@ export interface FileRouteTypes {
     | '/v2/remote/watch/ticket'
     | '/v2/remote/webhook-route/validate'
     | '/scim/v2/Users/'
+    | '/v1/extension-sign-in/requests/'
     | '/v1/marketplace/agents/'
     | '/v1/me/billing/'
     | '/v1/me/credits/'
@@ -3699,11 +3841,15 @@ export interface FileRouteTypes {
     | '/v2/remote/hosts/'
     | '/v2/remote/owner-transfers/'
     | '/v2/remote/sessions/'
+    | '/v1/extension-sign-in/requests/$id/answer'
+    | '/v1/extension-sign-in/requests/$id/deny'
     | '/v1/marketplace/agents/$agentId/avatar'
     | '/v1/marketplace/agents/$agentId/card'
     | '/v1/marketplace/agents/$agentId/install'
     | '/v1/marketplace/agents/$agentId/listing'
     | '/v1/marketplace/agents/admin/submissions'
+    | '/v1/me/billing/plan/move'
+    | '/v1/me/billing/plan/preview'
     | '/v1/sites/admin/$siteId/block'
     | '/v1/sites/uploads/$uploadId/activate'
     | '/v1/sites/uploads/$uploadId/file'
@@ -3718,6 +3864,7 @@ export interface FileRouteTypes {
     | '/v2/hosting/servers/$serverId/restart'
     | '/v2/hosting/servers/$serverId/status'
     | '/v2/hosting/servers/$serverId/wake'
+    | '/v2/remote/hosts/$hostId/android-live-update'
     | '/v2/remote/hosts/$hostId/android-notification'
     | '/v2/remote/hosts/$hostId/appearance'
     | '/v2/remote/hosts/$hostId/checkout'
@@ -3750,6 +3897,7 @@ export interface FileRouteTypes {
     | '/v2/remote/sessions/$sessionId/end'
     | '/v2/remote/sessions/$sessionId/ticket'
     | '/v2/remote/watch/sessions/$watchSessionId'
+    | '/v1/me/billing/plan/'
     | '/v1/media/jobs/$jobId/'
     | '/v2/hosting/servers/$serverId/'
     | '/v2/remote/hosts/$hostId/'
@@ -3805,6 +3953,7 @@ export interface RootRouteChildren {
   HealthReadyRoute: typeof HealthReadyRoute
   MarketplaceAppsRoute: typeof MarketplaceAppsRoute
   NearSignRoute: typeof NearSignRoute
+  NearSignedRoute: typeof NearSignedRoute
   NewsSlugRoute: typeof NewsSlugRoute
   NewsOpenbotVsGrokbotRoute: typeof NewsOpenbotVsGrokbotRoute
   NewsRssDotxmlRoute: typeof NewsRssDotxmlRoute
@@ -3838,6 +3987,9 @@ export interface RootRouteChildren {
   V1AuthLogoutRoute: typeof V1AuthLogoutRoute
   V1AvatarsUserIdRoute: typeof V1AvatarsUserIdRoute
   V1BrowserExtensionXRulesRoute: typeof V1BrowserExtensionXRulesRoute
+  V1ExtensionSignInPollRoute: typeof V1ExtensionSignInPollRoute
+  V1ExtensionSignInSnoozeRoute: typeof V1ExtensionSignInSnoozeRoute
+  V1ExtensionSignInStartRoute: typeof V1ExtensionSignInStartRoute
   V1GithubInstallationTokensRoute: typeof V1GithubInstallationTokensRoute
   V1GithubPublicRepositoriesRoute: typeof V1GithubPublicRepositoriesRoute
   V1MediaBalanceRoute: typeof V1MediaBalanceRoute
@@ -3862,6 +4014,7 @@ export interface RootRouteChildren {
   V1TeamInvitationsEmailRoute: typeof V1TeamInvitationsEmailRoute
   V1TeamTunnelsProvisionRoute: typeof V1TeamTunnelsProvisionRoute
   V2AdminServerClaimsRoute: typeof V2AdminServerClaimsRoute
+  V2AdminTruthObjectsRoute: typeof V2AdminTruthObjectsRoute
   V2DiscordAuthorizeRoute: typeof V2DiscordAuthorizeRoute
   V2DiscordCallbackRoute: typeof V2DiscordCallbackRoute
   V2HostingPlansRoute: typeof V2HostingPlansRoute
@@ -3908,12 +4061,15 @@ export interface RootRouteChildren {
   V2RemoteWatchTicketRoute: typeof V2RemoteWatchTicketRoute
   V2RemoteWebhookRouteValidateRoute: typeof V2RemoteWebhookRouteValidateRoute
   ScimV2UsersIndexRoute: typeof ScimV2UsersIndexRoute
+  V1ExtensionSignInRequestsIndexRoute: typeof V1ExtensionSignInRequestsIndexRoute
   V1MarketplaceAgentsIndexRoute: typeof V1MarketplaceAgentsIndexRoute
   V1MediaJobsIndexRoute: typeof V1MediaJobsIndexRoute
   V2HostingServersIndexRoute: typeof V2HostingServersIndexRoute
   V2RemoteHostsIndexRoute: typeof V2RemoteHostsIndexRoute
   V2RemoteOwnerTransfersIndexRoute: typeof V2RemoteOwnerTransfersIndexRoute
   V2RemoteSessionsIndexRoute: typeof V2RemoteSessionsIndexRoute
+  V1ExtensionSignInRequestsIdAnswerRoute: typeof V1ExtensionSignInRequestsIdAnswerRoute
+  V1ExtensionSignInRequestsIdDenyRoute: typeof V1ExtensionSignInRequestsIdDenyRoute
   V1MarketplaceAgentsAdminSubmissionsRoute: typeof V1MarketplaceAgentsAdminSubmissionsRouteWithChildren
   V1SitesAdminSiteIdBlockRoute: typeof V1SitesAdminSiteIdBlockRoute
   V1SitesUploadsUploadIdActivateRoute: typeof V1SitesUploadsUploadIdActivateRoute
@@ -3927,6 +4083,7 @@ export interface RootRouteChildren {
   V2HostingServersServerIdRestartRoute: typeof V2HostingServersServerIdRestartRoute
   V2HostingServersServerIdStatusRoute: typeof V2HostingServersServerIdStatusRoute
   V2HostingServersServerIdWakeRoute: typeof V2HostingServersServerIdWakeRoute
+  V2RemoteHostsHostIdAndroidLiveUpdateRoute: typeof V2RemoteHostsHostIdAndroidLiveUpdateRoute
   V2RemoteHostsHostIdAndroidNotificationRoute: typeof V2RemoteHostsHostIdAndroidNotificationRoute
   V2RemoteHostsHostIdAppearanceRoute: typeof V2RemoteHostsHostIdAppearanceRoute
   V2RemoteHostsHostIdCheckoutRoute: typeof V2RemoteHostsHostIdCheckoutRoute
@@ -4401,6 +4558,13 @@ declare module '@tanstack/solid-router' {
       path: '/near/sign'
       fullPath: '/near/sign'
       preLoaderRoute: typeof NearSignRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/near/signed': {
+      id: '/near/signed'
+      path: '/near/signed'
+      fullPath: '/near/signed'
+      preLoaderRoute: typeof NearSignedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/news/': {
@@ -4928,6 +5092,27 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V1BrowserExtensionXRulesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/v1/extension-sign-in/poll': {
+      id: '/v1/extension-sign-in/poll'
+      path: '/v1/extension-sign-in/poll'
+      fullPath: '/v1/extension-sign-in/poll'
+      preLoaderRoute: typeof V1ExtensionSignInPollRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v1/extension-sign-in/snooze': {
+      id: '/v1/extension-sign-in/snooze'
+      path: '/v1/extension-sign-in/snooze'
+      fullPath: '/v1/extension-sign-in/snooze'
+      preLoaderRoute: typeof V1ExtensionSignInSnoozeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v1/extension-sign-in/start': {
+      id: '/v1/extension-sign-in/start'
+      path: '/v1/extension-sign-in/start'
+      fullPath: '/v1/extension-sign-in/start'
+      preLoaderRoute: typeof V1ExtensionSignInStartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/v1/feedback/similar': {
       id: '/v1/feedback/similar'
       path: '/similar'
@@ -5173,6 +5358,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V2AdminServerClaimsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/v2/admin/truth-objects': {
+      id: '/v2/admin/truth-objects'
+      path: '/v2/admin/truth-objects'
+      fullPath: '/v2/admin/truth-objects'
+      preLoaderRoute: typeof V2AdminTruthObjectsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/v2/discord/authorize': {
       id: '/v2/discord/authorize'
       path: '/v2/discord/authorize'
@@ -5304,6 +5496,13 @@ declare module '@tanstack/solid-router' {
       path: '/v1/auth/email/verify'
       fullPath: '/v1/auth/email/verify'
       preLoaderRoute: typeof V1AuthEmailVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v1/extension-sign-in/requests/': {
+      id: '/v1/extension-sign-in/requests/'
+      path: '/v1/extension-sign-in/requests'
+      fullPath: '/v1/extension-sign-in/requests/'
+      preLoaderRoute: typeof V1ExtensionSignInRequestsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/v1/marketplace/agents/': {
@@ -5656,6 +5855,20 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V2RemoteWebhookRouteValidateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/v1/extension-sign-in/requests/$id/answer': {
+      id: '/v1/extension-sign-in/requests/$id/answer'
+      path: '/v1/extension-sign-in/requests/$id/answer'
+      fullPath: '/v1/extension-sign-in/requests/$id/answer'
+      preLoaderRoute: typeof V1ExtensionSignInRequestsIdAnswerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v1/extension-sign-in/requests/$id/deny': {
+      id: '/v1/extension-sign-in/requests/$id/deny'
+      path: '/v1/extension-sign-in/requests/$id/deny'
+      fullPath: '/v1/extension-sign-in/requests/$id/deny'
+      preLoaderRoute: typeof V1ExtensionSignInRequestsIdDenyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/v1/marketplace/agents/$agentId/avatar': {
       id: '/v1/marketplace/agents/$agentId/avatar'
       path: '/avatar'
@@ -5690,6 +5903,27 @@ declare module '@tanstack/solid-router' {
       fullPath: '/v1/marketplace/agents/admin/submissions'
       preLoaderRoute: typeof V1MarketplaceAgentsAdminSubmissionsRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/v1/me/billing/plan/': {
+      id: '/v1/me/billing/plan/'
+      path: '/billing/plan'
+      fullPath: '/v1/me/billing/plan/'
+      preLoaderRoute: typeof V1MeBillingPlanIndexRouteImport
+      parentRoute: typeof V1MeRoute
+    }
+    '/v1/me/billing/plan/move': {
+      id: '/v1/me/billing/plan/move'
+      path: '/billing/plan/move'
+      fullPath: '/v1/me/billing/plan/move'
+      preLoaderRoute: typeof V1MeBillingPlanMoveRouteImport
+      parentRoute: typeof V1MeRoute
+    }
+    '/v1/me/billing/plan/preview': {
+      id: '/v1/me/billing/plan/preview'
+      path: '/billing/plan/preview'
+      fullPath: '/v1/me/billing/plan/preview'
+      preLoaderRoute: typeof V1MeBillingPlanPreviewRouteImport
+      parentRoute: typeof V1MeRoute
     }
     '/v1/media/jobs/$jobId/': {
       id: '/v1/media/jobs/$jobId/'
@@ -5808,6 +6042,13 @@ declare module '@tanstack/solid-router' {
       path: '/v2/remote/hosts/$hostId'
       fullPath: '/v2/remote/hosts/$hostId/'
       preLoaderRoute: typeof V2RemoteHostsHostIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v2/remote/hosts/$hostId/android-live-update': {
+      id: '/v2/remote/hosts/$hostId/android-live-update'
+      path: '/v2/remote/hosts/$hostId/android-live-update'
+      fullPath: '/v2/remote/hosts/$hostId/android-live-update'
+      preLoaderRoute: typeof V2RemoteHostsHostIdAndroidLiveUpdateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/v2/remote/hosts/$hostId/android-notification': {
@@ -6319,6 +6560,9 @@ interface V1MeRouteChildren {
   V1MeBillingIndexRoute: typeof V1MeBillingIndexRoute
   V1MeCreditsIndexRoute: typeof V1MeCreditsIndexRoute
   V1MeLicenseIndexRoute: typeof V1MeLicenseIndexRoute
+  V1MeBillingPlanMoveRoute: typeof V1MeBillingPlanMoveRoute
+  V1MeBillingPlanPreviewRoute: typeof V1MeBillingPlanPreviewRoute
+  V1MeBillingPlanIndexRoute: typeof V1MeBillingPlanIndexRoute
 }
 
 const V1MeRouteChildren: V1MeRouteChildren = {
@@ -6343,6 +6587,9 @@ const V1MeRouteChildren: V1MeRouteChildren = {
   V1MeBillingIndexRoute: V1MeBillingIndexRoute,
   V1MeCreditsIndexRoute: V1MeCreditsIndexRoute,
   V1MeLicenseIndexRoute: V1MeLicenseIndexRoute,
+  V1MeBillingPlanMoveRoute: V1MeBillingPlanMoveRoute,
+  V1MeBillingPlanPreviewRoute: V1MeBillingPlanPreviewRoute,
+  V1MeBillingPlanIndexRoute: V1MeBillingPlanIndexRoute,
 }
 
 const V1MeRouteWithChildren = V1MeRoute._addFileChildren(V1MeRouteChildren)
@@ -6503,6 +6750,7 @@ const rootRouteChildren: RootRouteChildren = {
   HealthReadyRoute: HealthReadyRoute,
   MarketplaceAppsRoute: MarketplaceAppsRoute,
   NearSignRoute: NearSignRoute,
+  NearSignedRoute: NearSignedRoute,
   NewsSlugRoute: NewsSlugRoute,
   NewsOpenbotVsGrokbotRoute: NewsOpenbotVsGrokbotRoute,
   NewsRssDotxmlRoute: NewsRssDotxmlRoute,
@@ -6536,6 +6784,9 @@ const rootRouteChildren: RootRouteChildren = {
   V1AuthLogoutRoute: V1AuthLogoutRoute,
   V1AvatarsUserIdRoute: V1AvatarsUserIdRoute,
   V1BrowserExtensionXRulesRoute: V1BrowserExtensionXRulesRoute,
+  V1ExtensionSignInPollRoute: V1ExtensionSignInPollRoute,
+  V1ExtensionSignInSnoozeRoute: V1ExtensionSignInSnoozeRoute,
+  V1ExtensionSignInStartRoute: V1ExtensionSignInStartRoute,
   V1GithubInstallationTokensRoute: V1GithubInstallationTokensRoute,
   V1GithubPublicRepositoriesRoute: V1GithubPublicRepositoriesRoute,
   V1MediaBalanceRoute: V1MediaBalanceRoute,
@@ -6560,6 +6811,7 @@ const rootRouteChildren: RootRouteChildren = {
   V1TeamInvitationsEmailRoute: V1TeamInvitationsEmailRoute,
   V1TeamTunnelsProvisionRoute: V1TeamTunnelsProvisionRoute,
   V2AdminServerClaimsRoute: V2AdminServerClaimsRoute,
+  V2AdminTruthObjectsRoute: V2AdminTruthObjectsRoute,
   V2DiscordAuthorizeRoute: V2DiscordAuthorizeRoute,
   V2DiscordCallbackRoute: V2DiscordCallbackRoute,
   V2HostingPlansRoute: V2HostingPlansRoute,
@@ -6607,12 +6859,16 @@ const rootRouteChildren: RootRouteChildren = {
   V2RemoteWatchTicketRoute: V2RemoteWatchTicketRoute,
   V2RemoteWebhookRouteValidateRoute: V2RemoteWebhookRouteValidateRoute,
   ScimV2UsersIndexRoute: ScimV2UsersIndexRoute,
+  V1ExtensionSignInRequestsIndexRoute: V1ExtensionSignInRequestsIndexRoute,
   V1MarketplaceAgentsIndexRoute: V1MarketplaceAgentsIndexRoute,
   V1MediaJobsIndexRoute: V1MediaJobsIndexRoute,
   V2HostingServersIndexRoute: V2HostingServersIndexRoute,
   V2RemoteHostsIndexRoute: V2RemoteHostsIndexRoute,
   V2RemoteOwnerTransfersIndexRoute: V2RemoteOwnerTransfersIndexRoute,
   V2RemoteSessionsIndexRoute: V2RemoteSessionsIndexRoute,
+  V1ExtensionSignInRequestsIdAnswerRoute:
+    V1ExtensionSignInRequestsIdAnswerRoute,
+  V1ExtensionSignInRequestsIdDenyRoute: V1ExtensionSignInRequestsIdDenyRoute,
   V1MarketplaceAgentsAdminSubmissionsRoute:
     V1MarketplaceAgentsAdminSubmissionsRouteWithChildren,
   V1SitesAdminSiteIdBlockRoute: V1SitesAdminSiteIdBlockRoute,
@@ -6628,6 +6884,8 @@ const rootRouteChildren: RootRouteChildren = {
   V2HostingServersServerIdRestartRoute: V2HostingServersServerIdRestartRoute,
   V2HostingServersServerIdStatusRoute: V2HostingServersServerIdStatusRoute,
   V2HostingServersServerIdWakeRoute: V2HostingServersServerIdWakeRoute,
+  V2RemoteHostsHostIdAndroidLiveUpdateRoute:
+    V2RemoteHostsHostIdAndroidLiveUpdateRoute,
   V2RemoteHostsHostIdAndroidNotificationRoute:
     V2RemoteHostsHostIdAndroidNotificationRoute,
   V2RemoteHostsHostIdAppearanceRoute: V2RemoteHostsHostIdAppearanceRoute,

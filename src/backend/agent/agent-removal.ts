@@ -206,7 +206,9 @@ export class AgentRemoval {
   ) {
     yield* this.#deleteWithRevokedApproval(agent.id, () => this.#removeAgentDataEffect(agent)).pipe(
       Effect.mapError((failure) =>
-        failure.cause instanceof AgentFolderInUse || failure.cause instanceof AgentFolderLocked
+        failure.cause instanceof AgentFolderInUse ||
+        failure.cause instanceof AgentFolderLocked ||
+        failure.cause instanceof AgentFolderNotPermitted
           ? failure
           : new AgentRemovalFailed({ cause: new Error(sourceText("error.agent.deleteIncomplete")) }),
       ),
@@ -292,6 +294,10 @@ export class AgentRemoval {
               cause: new AgentFolderLocked(sourceText("error.agent.deleteFolderLocked")),
             });
         }
+        if (stage === "agent-files-and-record" && process.platform !== "win32" && isPermissionRefusal(code.code))
+          return new AgentRemovalFailed({
+            cause: new AgentFolderNotPermitted(sourceText("error.agent.deleteFolderNoPermission")),
+          });
         return new AgentRemovalFailed({ cause: new Error(sourceText("error.agent.deleteIncomplete")) });
       }),
     );
@@ -346,6 +352,10 @@ const { sync: removalStep, rewrap: toAgentRemovalFailed } = causeHelpers(AgentRe
 class AgentFolderInUse extends Error {}
 
 class AgentFolderLocked extends Error {}
+
+class AgentFolderNotPermitted extends Error {}
+
+const isPermissionRefusal = (code: string | undefined): boolean => code === "EACCES" || code === "EPERM";
 
 const isFolderInUse = (failure: unknown): boolean =>
   failure instanceof AgentRemovalFailed && failure.cause instanceof AgentFolderInUse;

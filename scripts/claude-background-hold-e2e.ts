@@ -13,6 +13,7 @@ import type { HostMemory, HostMemoryLevel } from "../src/backend/host-memory";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-background-hold-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-background-hold-"));
@@ -271,8 +272,7 @@ interface ProcessEntry {
 }
 function entries(): ProcessEntry[] {
   try {
-    return readFileSync(processLog, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(processLog, "utf8"))
       .filter(Boolean)
       .map((line) => JSON.parse(line));
   } catch {

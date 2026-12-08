@@ -39,6 +39,7 @@ export function NewTaskScreen() {
   const [saving, setSaving] = useState(false);
   const [finished, setFinished] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCause, setErrorCause] = useState<unknown>();
   const pending = useRef(false);
   const chosen = agents.find((agent) => agent.id === chosenId);
   const title = plainTaskTitle(draft);
@@ -65,6 +66,7 @@ export function NewTaskScreen() {
       attempt.failed();
       void haptics.notification("error");
       setError(errorMessage(cause, t("mobile.server.threads.error.start")));
+      setErrorCause(cause);
       pending.current = false;
       setSaving(false);
     }
@@ -115,7 +117,7 @@ export function NewTaskScreen() {
               disclosure={false}
               leading={<TaskAgentAvatar agent={agent} />}
               supportingText={agent.title.trim() || undefined}
-              trailing={agent.id === chosenId ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+              trailing={agent.id === chosenId ? <Check size={18} color={accent} /> : null}
               onPress={() => {
                 void haptics.selection();
                 setChosenId(agent.id);
@@ -133,7 +135,7 @@ export function NewTaskScreen() {
           {t(online ? "mobile.server.threads.unsupported" : "mobile.server.threads.offline")}
         </Typography.Paragraph>
       ) : null}
-      <SaveError error={error} />
+      <SaveError error={error} cause={errorCause} />
     </SheetScrollView>
   );
 }

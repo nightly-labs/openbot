@@ -7,7 +7,6 @@ export const messages = {
     "Installez des agents sur ce serveur. « Désinstaller » conserve les réglages, les identifiants et les conversations de l’agent.",
   "customProvider.registry.search": "Rechercher dans le registre",
   "customProvider.registry.empty": "Aucun agent ne correspond à cette recherche.",
-  "customProvider.registry.agentId": "ID de l’agent personnalisé",
   "customProvider.registry.install": "Installer",
   "customProvider.registry.update": "Mettre à jour",
   "customProvider.registry.remove": "Désinstaller",
@@ -119,6 +118,12 @@ export const messages = {
   "customProvider.discovery.selectAll": "Tout sélectionner",
   "customProvider.discovery.deselectAll": "Tout désélectionner",
   "customProvider.discovery.noMatch": "Aucun modèle ne correspond à votre recherche.",
+  "customProvider.discovery.unlisted": {
+    one: "{count} modèle n’est pas dans cette liste : {names}.",
+    other: "{count} modèles ne sont pas dans cette liste : {names}.",
+  },
+  "customProvider.discovery.unlistedMore": { one: "{count} autre", other: "{count} autres" },
+  "customProvider.discovery.removeUnlisted": { one: "Retirer {count} modèle", other: "Retirer {count} modèles" },
 
   "customProvider.preset.title": "Ajouter un fournisseur ou un agent",
   "customProvider.preset.description":

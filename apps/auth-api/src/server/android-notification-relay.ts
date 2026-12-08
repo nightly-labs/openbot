@@ -1,3 +1,4 @@
+import { type AndroidLiveUpdateRelayPush, LIVE_ACTIVITY_SEALED_LIMIT } from "@openbot/contracts/live-activity-relay";
 import {
   type AndroidNotificationRelayPush,
   NOTIFICATION_SEALED_LIMIT,
@@ -30,6 +31,8 @@ const TOKEN_MARGIN_SECONDS = 5 * 60;
 const NOTIFICATION_LIFETIME = "86400s";
 const WEAR_PUSH_LIFETIME = "3600s";
 const WEAR_PUSH_COLLAPSE_KEY = "openbot-watch-refresh";
+const LIVE_UPDATE_LIFETIME = "900s";
+const LIVE_UPDATE_COLLAPSE_KEY = "openbot-live-update";
 const REQUEST_TIMEOUT_MS = 5_000;
 const GONE_ERRORS = new Set(["UNREGISTERED", "SENDER_ID_MISMATCH"]);
 
@@ -62,6 +65,13 @@ export class FcmRelaySender {
     push: AndroidNotificationRelayPush,
   ): Effect.fn.Return<FcmRelayResult> {
     return yield* this.#deliver(notificationMessage(push));
+  }).bind(this);
+
+  readonly sendLiveUpdate = Effect.fn("FcmRelaySender.sendLiveUpdate")(function* (
+    this: FcmRelaySender,
+    push: AndroidLiveUpdateRelayPush,
+  ): Effect.fn.Return<FcmRelayResult> {
+    return yield* this.#deliver(liveUpdateMessage(push));
   }).bind(this);
 
   readonly sendWearPush = Effect.fn("FcmRelaySender.sendWearPush")(function* (
@@ -166,6 +176,57 @@ function notificationMessage(push: AndroidNotificationRelayPush) {
       android: { priority: "HIGH", ttl: NOTIFICATION_LIFETIME },
     },
   };
+}
+
+function liveUpdateMessage(push: AndroidLiveUpdateRelayPush) {
+  return {
+    message: {
+      token: push.token,
+      data: {
+        liveUpdate: push.event,
+        timestamp: String(push.timestamp),
+        ...(push.sealed === null ? {} : { sealed: push.sealed }),
+        ...(push.staleAt === null ? {} : { staleAt: String(push.staleAt) }),
+      },
+      android: {
+        priority: push.urgent ? "HIGH" : "NORMAL",
+        ttl: LIVE_UPDATE_LIFETIME,
+        collapse_key: LIVE_UPDATE_COLLAPSE_KEY,
+      },
+    },
+  };
+}
+
+export function readAndroidLiveUpdateRelayPush(body: DynamicRecord): AndroidLiveUpdateRelayPush | null {
+  const { token, sessionId, event, sealed, timestamp, staleAt, urgent } = body;
+  if (!isString(token) || !ANDROID_PUSH_TOKEN_PATTERN.test(token)) return null;
+  if (!isString(sessionId) || !sessionId || sessionId.length > 128) return null;
+  if (event !== "update" && event !== "end") return null;
+  if (event === "update") {
+    if (
+      !isString(sealed) ||
+      !sealed ||
+      sealed.length > LIVE_ACTIVITY_SEALED_LIMIT ||
+      !/^[A-Za-z0-9_-]+$/u.test(sealed)
+    ) {
+      return null;
+    }
+  } else if (sealed !== null) return null;
+  if (!isSeconds(timestamp) || (staleAt !== null && !isSeconds(staleAt))) return null;
+  if (typeof urgent !== "boolean") return null;
+  return {
+    token,
+    sessionId,
+    event,
+    sealed: event === "update" && isString(sealed) ? sealed : null,
+    timestamp,
+    staleAt,
+    urgent,
+  };
+}
+
+function isSeconds(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
 function wearPushMessage(push: WearRelayPush) {

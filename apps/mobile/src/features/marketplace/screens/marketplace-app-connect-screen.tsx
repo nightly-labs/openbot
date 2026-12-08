@@ -12,6 +12,7 @@ import { useMobileSession } from "@/features/auth/context/mobile-session-context
 import { RELAY_PASTE_PLACEHOLDER } from "@/features/servers/model/use-mcp-sign-in-relay";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
@@ -183,13 +184,9 @@ export function MarketplaceAppConnectScreen() {
           )}
         </View>
       )}
-      {connect.error ? (
-        <Typography.Paragraph accessibilityRole="alert" className="px-1 text-danger-text">
-          {connect.error}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError error={connect.error} cause={connect.errorCause} className="px-1" />
       <View className="flex-row items-start justify-center gap-2 px-4">
-        <Lock color={String(muted)} size={14} strokeWidth={2} style={{ marginTop: 2 }} />
+        <Lock color={String(muted)} size={14} style={{ marginTop: 2 }} />
         <Typography.Paragraph type="body-xs" className="shrink text-grouped-secondary">
           {method.kind === "key" ? t("mobile.marketplace.app.keySecure") : t("mobile.marketplace.app.signInIntro")}
         </Typography.Paragraph>
@@ -210,7 +207,7 @@ function ConnectStep({ index, current, label }: { index: number; current: number
           style={{ backgroundColor: done || active ? String(accent) : String(control) }}
         >
           {done ? (
-            <Check color="#ffffff" size={15} strokeWidth={2.8} />
+            <Check color="#ffffff" size={15} />
           ) : (
             <Typography.Paragraph
               className="font-semibold"

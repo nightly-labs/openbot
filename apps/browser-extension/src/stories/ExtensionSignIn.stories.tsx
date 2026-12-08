@@ -1,5 +1,8 @@
 import type { CentralAuthState } from "@openbot/contracts/ipc";
+import type { JSX } from "@solidjs/web";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { AppSignInFailed, type AppSignInResult, AppSignInWaiting } from "../AppSignInCard";
+import type { ConnectionBlock } from "../account";
 import { MicrophonePage } from "../MicrophonePage";
 import { SignInScreen } from "../SignInScreen";
 import { PanelFrame } from "./story-frame";
@@ -12,19 +15,19 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function SignIn(props: { login: CentralAuthState }) {
+function SignIn(props: { login: CentralAuthState; connectionBlock?: ConnectionBlock }) {
   return (
     <PanelFrame>
-      <div class="ext-login">
-        <SignInScreen
-          login={props.login}
-          onRetry={async () => undefined}
-          onRequestEmailCode={async () => undefined}
-          onVerifyEmailCode={async () => undefined}
-          onReset={async () => undefined}
-          onSignedIn={async () => undefined}
-        />
-      </div>
+      <SignInScreen
+        login={props.login}
+        connectionBlock={props.connectionBlock ?? null}
+        apiHost="api.openbot.run"
+        onRetry={async () => undefined}
+        onRequestEmailCode={async () => undefined}
+        onVerifyEmailCode={async () => undefined}
+        onReset={async () => undefined}
+        onSignedIn={async () => undefined}
+      />
     </PanelFrame>
   );
 }
@@ -69,6 +72,57 @@ export const AccountServiceDown: Story = {
     />
   ),
 };
+
+function ConnectionBlocked(props: { block: ConnectionBlock }) {
+  return (
+    <SignIn
+      login={{
+        status: "error",
+        issue: {
+          code: "auth_api_unavailable",
+          message: "OpenBot cannot connect to api.openbot.run from this browser.",
+        },
+      }}
+      connectionBlock={props.block}
+    />
+  );
+}
+
+export const AccountServiceAccessOff: Story = { render: () => <ConnectionBlocked block="access" /> };
+
+export const AccountServiceBlockedByNetwork: Story = { render: () => <ConnectionBlocked block="network" /> };
+
+function AppSignInPanel(props: { children: JSX.Element }) {
+  return (
+    <PanelFrame>
+      <div class="ext-login">
+        <div class="account-login-screen ext-app-signin-compact">
+          <div class="account-login-shell">{props.children}</div>
+        </div>
+      </div>
+    </PanelFrame>
+  );
+}
+
+export const AppApprovalWaiting: Story = {
+  render: () => (
+    <AppSignInPanel>
+      <AppSignInWaiting email="person@example.com" number={47} onCancel={() => undefined} />
+    </AppSignInPanel>
+  ),
+};
+
+function AppResult(props: { result: AppSignInResult }) {
+  return (
+    <AppSignInPanel>
+      <AppSignInFailed result={props.result} onRetry={() => undefined} />
+    </AppSignInPanel>
+  );
+}
+
+export const AppApprovalDenied: Story = { render: () => <AppResult result="denied" /> };
+export const AppApprovalWrongNumber: Story = { render: () => <AppResult result="blocked" /> };
+export const AppApprovalExpired: Story = { render: () => <AppResult result="expired" /> };
 
 function Microphone(props: { answer: "asking" | "allowed" | "blocked" }) {
   const media = navigator.mediaDevices;

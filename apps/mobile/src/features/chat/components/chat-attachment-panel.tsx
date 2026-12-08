@@ -1,3 +1,4 @@
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { GlassView } from "expo-glass-effect";
 import { Typography } from "heroui-native";
 import type { LucideIcon } from "lucide-react-native";
@@ -20,16 +21,17 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
-import { useFullScreenCameraPreference } from "@/features/settings/model/camera-mode";
 import { useColumnWidth } from "@/shared/components/adaptive-split";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
+import { NATIVE_BAR_HEIGHT } from "@/shared/lib/native-bar";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { END_X } from "@/shared/lib/text-direction";
+import { saveCameraPreviewSize, useCameraPreferences } from "../model/camera-preferences";
+import { documentScannerAvailable, type ScannedPage } from "../model/document-scanner";
 import { ChatCameraContent } from "./chat-camera-panel";
 import { type ComposerContextMeter, ComposerContextRing } from "./composer-context-ring";
-import { FullScreenCameraTip } from "./full-screen-camera-tip";
 import type { ChatAttachmentAnchor, ChatAttachments } from "./use-chat-attachments";
 
 const OPTION_ROW = 48;
@@ -49,6 +51,8 @@ const SURFACE_RADIUS = 28;
 const MORPH = { duration: 320, dampingRatio: 1, reduceMotion: ReduceMotion.System };
 const CAMERA_TOP_GAP = 12;
 const MIN_CAMERA_HEIGHT = 240;
+const DEFAULT_CAMERA_SHARE = 0.58;
+const MIN_RESIZED_CAMERA_HEIGHT = 300;
 const GLASS_FADE = 0.22;
 const PRESS_FADE = 120;
 const PRESS_EASING = cubicBezier(0.23, 1, 0.32, 1);
@@ -119,7 +123,7 @@ function AttachmentOption({
           onPressOut={() => setPressed(false)}
           onPress={onPress}
         >
-          {glyph ?? (Icon ? <Icon color={String(foreground)} size={ROW_ICON} strokeWidth={1.9} /> : null)}
+          {glyph ?? (Icon ? <Icon color={String(foreground)} size={ROW_ICON} /> : null)}
           <Typography.Paragraph className="min-w-0 shrink">{label}</Typography.Paragraph>
           {value ? (
             <Typography.Paragraph className="ms-auto text-muted" style={{ fontVariant: ["tabular-nums"] }}>
@@ -170,8 +174,8 @@ export function ChatAttachmentPanel({
   const busyRef = useRef(false);
   const reduceMotion = useReducedMotion();
   const [glassLit, setGlassLit] = useState(true);
-  const [cameraFailed, setCameraFailed] = useState(false);
   const captured = useRef<string | null>(null);
+  const scannedPages = useRef<ScannedPage[]>([]);
   const morph = useSharedValue(0);
   const cameraWidth = Math.min(440, safeWidth - BAR_INSET * 2);
   const [keyboardInset] = useState(() => Math.max(0, (Keyboard.metrics()?.height ?? 0) - keyboardOffset));
@@ -185,7 +189,18 @@ export function ChatAttachmentPanel({
     ),
   );
   const rise = openBottom - anchor.bottom;
-  const cameraHeight = Math.min(height * 0.58, roomTop - openBottom);
+  const cameraMaxHeight = Math.max(
+    Math.min(MIN_CAMERA_HEIGHT, roomTop - openBottom),
+    roomTop - NATIVE_BAR_HEIGHT - openBottom,
+  );
+  const cameraMinHeight = Math.min(MIN_RESIZED_CAMERA_HEIGHT, cameraMaxHeight);
+  const [cameraInitialHeight] = useState(() =>
+    Math.min(
+      cameraMaxHeight,
+      Math.max(cameraMinHeight, useCameraPreferences.getState().height ?? height * DEFAULT_CAMERA_SHARE),
+    ),
+  );
+  const cameraHeight = useSharedValue(cameraInitialHeight);
   const optionsShift = anchor.barStart - anchor.left;
   const cameraShift = startInset + (safeWidth - cameraWidth) / 2 - anchor.left;
   const maxListWidth = Math.max(
@@ -207,11 +222,18 @@ export function ChatAttachmentPanel({
   const listHeight = useSharedValue(optionsHeight(rowCount, Boolean(context)));
   const openedRef = useRef(false);
 
+  const keepScannedPages = useCallback((pages: ScannedPage[]) => {
+    scannedPages.current = pages;
+  }, []);
+
   const finish = useCallback(() => {
     const uri = captured.current;
+    const pages = scannedPages.current;
     captured.current = null;
+    scannedPages.current = [];
     onClose();
     if (uri) void attachments.addPhoto(uri);
+    if (pages.length > 0) void attachments.addScans(pages);
   }, [attachments, onClose]);
 
   const dismiss = useCallback(() => {
@@ -245,7 +267,7 @@ export function ChatAttachmentPanel({
     const presented = progress.get();
     const shape = morph.get();
     const openWidth = interpolate(shape, [0, 1], [listWidth ?? OPTIONS_MIN_WIDTH, cameraWidth]);
-    const openHeight = interpolate(shape, [0, 1], [listHeight.get(), cameraHeight]);
+    const openHeight = interpolate(shape, [0, 1], [listHeight.get(), cameraHeight.get()]);
     return {
       width: interpolate(presented, [0, 1], [anchor.size, openWidth]),
       height: interpolate(presented, [0, 1], [anchor.size, openHeight]),
@@ -271,10 +293,6 @@ export function ChatAttachmentPanel({
   }
 
   async function chooseCamera() {
-    if (useFullScreenCameraPreference.getState().fullScreen) {
-      choose(attachments.takePhoto);
-      return;
-    }
     if (!(await attachments.requestCamera())) {
       dismiss();
       return;
@@ -332,7 +350,7 @@ export function ChatAttachmentPanel({
               left: 0,
               bottom: 0,
               width: cameraWidth,
-              height: cameraHeight,
+              height: cameraMaxHeight,
               backgroundColor: liquidGlassAvailable ? "transparent" : fallbackBackground,
             }}
           />
@@ -343,6 +361,7 @@ export function ChatAttachmentPanel({
               if (openedRef.current || closingRef.current) return;
               openedRef.current = true;
               progress.set(withSpring(1, MORPH));
+              if (anchor.camera) void chooseCamera();
             }}
             style={[
               {
@@ -423,28 +442,34 @@ export function ChatAttachmentPanel({
           <Animated.View
             pointerEvents={mode === "camera" && !closing && appActive ? "auto" : "none"}
             style={[
-              { position: "absolute", left: 0, bottom: 0, width: cameraWidth, height: cameraHeight },
+              { position: "absolute", left: 0, bottom: 0, width: cameraWidth, height: cameraMaxHeight },
               cameraStyle,
             ]}
           >
             {mode === "camera" && !closing && appActive ? (
               <ChatCameraContent
+                initialHeight={cameraInitialHeight}
+                liquidGlassAvailable={liquidGlassAvailable}
+                maxHeight={cameraMaxHeight}
+                minHeight={cameraMinHeight}
+                previewHeight={cameraHeight}
                 onBusyChange={(busy) => {
                   busyRef.current = busy;
                 }}
                 onCancel={showOptions}
-                onFailedChange={setCameraFailed}
                 onCaptured={(uri) => {
                   captured.current = uri;
                   dismiss();
                 }}
-              />
-            ) : null}
-            {mode === "camera" && !closing && appActive && !cameraFailed ? (
-              <FullScreenCameraTip
-                outerRadius={SURFACE_RADIUS}
-                canSwitch={() => !busyRef.current && !closingRef.current}
-                onUseFullScreen={() => choose(attachments.takePhoto)}
+                onResizeEnd={(value) => void saveCameraPreviewSize(value).catch(() => undefined)}
+                onScan={documentScannerAvailable ? () => choose(attachments.scanDocument) : undefined}
+                onScanned={(pages) => {
+                  scannedPages.current = pages;
+                  dismiss();
+                }}
+                onScanPagesChange={keepScannedPages}
+                restoredPages={scannedPages.current}
+                pageRoom={INPUT_LIMITS.attachments - attachments.items.length}
               />
             ) : null}
           </Animated.View>

@@ -173,6 +173,7 @@ export const messages = {
   "conversation.voice.end": "Sesli konuşmayı bitir",
   "conversation.voice.error": "Sesli konuşma başlatılamadı.",
   "conversation.voice.notSent": "Mesaj gönderilmedi. Yeniden konuş.",
+  "conversation.voice.replyFailed": "Ajan yanıt veremedi. Nedeni sohbette görünüyor.",
   "conversation.voice.offline": "Sunucu bağlı değil. Yeniden bağlandığında konuşma devam eder.",
   "conversation.speech.label": "{name} yanıtı sesli okuyor",
   "conversation.speech.stop": "Okumayı durdur",

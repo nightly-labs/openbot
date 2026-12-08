@@ -173,6 +173,7 @@ import {
   workflowWebhookPayload,
 } from "./workflow-triggers";
 import {
+  type AnswerBasis,
   agentFileInputs,
   agentHandoffText,
   agentStepText,
@@ -1399,10 +1400,10 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             new Set([...latest.values()].filter((step) => step.status === "done").map((step) => step.nodeId)),
           );
 
-        const answerGraphs = () => {
+        const answerBases = () => {
           const read = new Map<string, { graph: WorkflowGraph; steps: StoredWorkflowStep[] } | null>();
-          return (step: StoredWorkflowStep) => {
-            if (step.runId === null) return undefined;
+          return (step: StoredWorkflowStep): AnswerBasis | undefined => {
+            if (step.runId === null) return { kind: "alone" };
             let run = read.get(step.runId);
             if (run === undefined) {
               const found = runs.run(step.runId);
@@ -1415,7 +1416,8 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                 earlier.attempt === step.attempt - 1 &&
                 (earlier.status === "failed" || earlier.status === "stopped"),
             );
-            return run && !retry ? run.graph : undefined;
+            if (!run) return undefined;
+            return { kind: retry ? "retry" : "run", graph: run.graph };
           };
         };
 
@@ -1649,7 +1651,12 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           };
           if (detail.needsNewerApp) return yield* refuse("refused", sourceText("error.workflow.newerSteps"));
           const workflowId = detail.summary.id;
-          const answered = currentAnswers(detail.graph, earlier, answerGraphs());
+          const answered = currentAnswers(
+            detail.graph,
+            earlier,
+            answerBases(),
+            (stepId) => runs.step(stepId) ?? undefined,
+          );
           const scope = runScope(detail.graph, start, new Set(answered.keys()));
           if (detail.graph.nodes.some((node) => scope.nodes.has(node.id) && unsupportedNode(node)))
             return yield* refuse("refused", sourceText("error.workflow.nodeUnsupported"));
@@ -2160,6 +2167,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               const node = detail.graph.nodes.find((candidate) => candidate.id === input.nodeId);
               if (!node) return yield* refuse("missing", sourceText("error.workflow.nodeMissing"));
               if (unsupportedNode(node)) return yield* refuse("refused", sourceText("error.workflow.nodeUnsupported"));
+              if (node.kind === "approval") return yield* refuse("refused", sourceText("error.workflow.approvalAlone"));
               const settled = runs.latestSettled(input.workflowId);
               const sourceIds = [
                 ...detail.graph.edges.flatMap((edge) => (edge.to === node.id ? [edge.from] : [])),

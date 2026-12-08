@@ -65,7 +65,7 @@ body[data-browser-full-view] .app-frame {
 }
 
 .browser-full-view-mac-controls .browser-full-top {
-  padding-inline-start: calc(82px - var(--browser-full-edge));
+  padding-inline-start: calc(82px * var(--window-buttons-scale, 1) - var(--browser-full-edge));
 }
 
 .browser-full-card {
@@ -139,6 +139,25 @@ body[data-browser-full-view] .app-frame {
   min-height: 0;
   flex: 1;
   overflow: hidden;
+}
+
+.browser-page-elsewhere {
+  display: grid;
+  height: 100%;
+  place-content: center;
+  gap: var(--openbot-space-3);
+}
+
+.browser-page-elsewhere > span {
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  text-align: center;
+}
+
+.browser-page-elsewhere .browser-preview-card {
+  width: 360px;
+  max-width: 100%;
+  margin: 0 auto;
 }
 
 .browser-teach-bar[data-recording] {
@@ -323,6 +342,11 @@ body[data-browser-full-view] .app-frame {
 .browser-full-address-row svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
+}
+
+.browser-full-address-row .browser-element-notes-toggle[aria-pressed="true"] {
+  background: var(--openbot-accent-soft);
+  color: var(--openbot-accent-text);
 }
 
 .browser-full-capsule-anchor {

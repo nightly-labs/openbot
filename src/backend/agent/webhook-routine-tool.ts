@@ -62,7 +62,7 @@ const WEBHOOK_REQUEST_FORMAT = {
     "503": "the host is offline or busy; retry later",
   },
   standardWebhooks:
-    "The URL also accepts Standard Webhooks requests, such as Composio and Svix send: webhook-id, webhook-timestamp and webhook-signature headers, and a JSON object body with a type field. The whole body becomes data, so filters can read /metadata/trigger_slug. The person pastes the sender's signing secret in the routine's settings.",
+    "The URL also accepts Standard Webhooks requests, such as Composio, Svix and AgentMail send: webhook-id, webhook-timestamp and webhook-signature headers, or the same headers with the svix- prefix, and a JSON object body with a type field. The whole body becomes data, so filters can read /metadata/trigger_slug. These senders make their own signing secret, and the routine keeps its OpenBot secret until the person selects \"Use the sender's secret\" on the routine in the desktop app or the web client and pastes the sender's secret. A 401 for a signed request means the routine does not have the sender's secret, or the host clock is more than 5 minutes wrong.",
 };
 
 export interface WebhookRoutineWriter {
@@ -146,8 +146,8 @@ export function webhookRoutineToolResult(routine: EventRoutine, cardInChat: bool
     secret: updated
       ? "The signing secret did not change."
       : cardInChat
-        ? "You do not have the signing secret. In the desktop app, a person who manages this host's webhook routines sees a card in this chat with buttons that make it, or give it to you. Anyone else gets it from that person, who can also do this in the routine's settings."
-        : "You do not have the signing secret. A person who manages this host's webhook routines makes it, or gives it to you, in the routine's settings in the desktop app.",
+        ? "You do not have the signing secret. In the desktop app, a person who manages this host's webhook routines sees a card in this chat with buttons that make it, or give it to you. In the phone app, they tap the routine in this chat to open its settings, which have the same buttons. Anyone else gets it from that person, who can also do this in the routine's settings."
+        : "You do not have the signing secret. A person who manages this host's webhook routines makes it, or gives it to you, in the routine's settings in the desktop app or the phone app.",
     secretKey: `When a person gives you the secret, you have the API key ${webhookSecretKeyName(routine.id)}: list_api_keys gives the path of its file. Do not show the secret in the chat.`,
   };
 }

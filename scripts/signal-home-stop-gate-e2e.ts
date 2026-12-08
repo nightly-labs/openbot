@@ -2,7 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createSocket, type Socket } from "node:dgram";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -84,15 +84,17 @@ interface SenderResult {
 const output: string[] = [];
 const children: ChildProcess[] = [];
 
+const heldPorts: Server[] = [];
+
 function freePort(): Promise<number> {
   return new Promise((resolvePort, reject) => {
     const server = createServer();
     server.once("error", reject);
     server.listen(0, "127.0.0.1", () => {
+      heldPorts.push(server);
       const address = server.address();
-      server.close(() =>
-        typeof address === "object" && address ? resolvePort(address.port) : reject(new Error("No port.")),
-      );
+      if (typeof address === "object" && address) resolvePort(address.port);
+      else reject(new Error("No port."));
     });
   });
 }
@@ -158,6 +160,7 @@ const ports = {
   b: { signal: await freePort(), health: await freePort() },
   c: { signal: await freePort(), health: await freePort() },
 };
+await Promise.all(heldPorts.map((server) => new Promise((closed) => server.close(closed))));
 const homeUrl = (id: HomeId) => `ws://127.0.0.1:${ports[id].signal}/v1/signal`;
 const turnServer = await startTurnServer();
 const dnsServer = await startEntryDns();
@@ -172,7 +175,7 @@ const shim = spawn("bun", [resolve(ROOT, "apps/auth-api/scripts/ingress-tickets-
     INGRESS_E2E_TELEGRAM_BOT_ID: TELEGRAM_BOT_ID,
     INGRESS_E2E_SIGNAL_HOMES: (["a", "b", "c"] as const).map((id) => `${id}=${homeUrl(id)}`).join(","),
     INGRESS_E2E_SIGNAL_HOME_COUNTRIES: `${COUNTRY}=b+c`,
-    INGRESS_E2E_INGRESS_HOME_MODE: "on",
+    INGRESS_E2E_SIGNAL_SERVICE: "on",
   },
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -247,7 +250,15 @@ async function forwardCounters(home: Home) {
 
 async function waitForEntryState(home: Home, isEntry: boolean) {
   await waitFor(async () => {
-    if (home.child.exitCode !== null) throw new Error(`Signal ${home.id} exited with code ${home.child.exitCode}.`);
+    if (home.child.exitCode !== null) {
+      const homeOutput = output.filter((chunk) => chunk.startsWith(`[${home.id}] `)).join("");
+      throw new Error(`Signal ${home.id} exited with code ${home.child.exitCode}: ${homeOutput.slice(-800)}`);
+    }
+    const ready = await fetch(`http://127.0.0.1:${home.healthPort}/health/ready`).then(
+      (response) => response.ok,
+      () => false,
+    );
+    if (!ready) return false;
     const text = await metrics(home).catch(() => "");
     return metric(text, `openbot_remote_signal_entry{signal="${home.id}"}`) === (isEntry ? 1 : 0);
   }, `Signal ${home.id} entry state ${isEntry}`);
@@ -641,5 +652,8 @@ const report = {
 };
 mkdirSync(OUT, { recursive: true });
 writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-for (const entry of checks) process.stdout.write(`${entry.passed ? "PASS" : "FAIL"} ${entry.name}\n`);
+for (const entry of checks)
+  process.stdout.write(
+    entry.passed ? `PASS ${entry.name}\n` : `FAIL ${entry.name}: ${JSON.stringify(entry.detail ?? null)}\n`,
+  );
 process.exit(passed ? 0 : 1);

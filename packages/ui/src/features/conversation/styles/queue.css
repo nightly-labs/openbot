@@ -144,13 +144,12 @@
 }
 
 .agent-queue-icon svg {
-  width: 15px;
-  height: 15px;
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .agent-queue-attachment {
@@ -183,7 +182,6 @@
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .agent-queue-message {
@@ -229,6 +227,17 @@
   background: var(--openbot-bg-control-hover);
   color: var(--openbot-text-primary);
   outline: 0;
+}
+
+.agent-queue-steer-reason {
+  display: inline-flex;
+  flex: none;
+  border-radius: var(--openbot-radius-md);
+  outline: 0;
+}
+
+.agent-queue-steer-reason:focus-visible {
+  box-shadow: 0 0 0 2px var(--openbot-border-focus);
 }
 
 .agent-queue-steer:disabled,

@@ -9,10 +9,18 @@ export const messages = {
   "status.provider.confirmCancel": "ยกเลิก",
   "status.provider.retryUnreachable": "{provider} ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ของตน ลองใหม่ครั้งที่ {attempt} จาก {maxAttempts}",
   "status.provider.retryServerError": "เซิร์ฟเวอร์ของ {provider} ไม่ว่างหรือมีข้อผิดพลาด ลองใหม่ครั้งที่ {attempt} จาก {maxAttempts}",
+  "status.provider.retryUnreachableAgain": "{provider} ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ของตน กำลังลองอีกครั้ง",
+  "status.provider.retryServerErrorAgain": "เซิร์ฟเวอร์ของ {provider} ไม่ว่างหรือมีข้อผิดพลาด {provider} กำลังลองอีกครั้ง",
   "status.provider.modelRetryUnreachable": "{provider} ไม่สามารถเชื่อมต่อกับผู้ให้บริการโมเดล กำลังลองอีกครั้ง: ครั้งที่ {attempt}",
   "status.provider.modelRetryServerError": "ผู้ให้บริการโมเดลไม่ว่างหรือมีข้อผิดพลาด {provider} กำลังลองอีกครั้ง: ครั้งที่ {attempt}",
   "status.provider.modelRetryOutOfMemory":
     "เซิร์ฟเวอร์โมเดลมีหน่วยความจำไม่พอสำหรับแชทนี้ {provider} กำลังลองอีกครั้ง: ครั้งที่ {attempt} แชทใหม่ใช้หน่วยความจำน้อยกว่า",
+  "status.provider.endpointRetryNotFound": "OpenBot ไม่พบ {host} ซึ่งเป็นที่อยู่ของ “{provider}” กำลังลองอีกครั้ง: ครั้งที่ {attempt}",
+  "status.provider.endpointRetryRefused": "“{provider}” ที่ {host} ไม่ยอมรับการเชื่อมต่อ OpenBot กำลังลองอีกครั้ง: ครั้งที่ {attempt}",
+  "status.provider.endpointRetryCertificate":
+    "ใบรับรองความปลอดภัยของ “{provider}” ที่ {host} ไม่น่าเชื่อถือ OpenBot กำลังลองอีกครั้ง: ครั้งที่ {attempt}",
+  "status.provider.endpointRetryUnreachable":
+    "OpenBot เชื่อมต่อกับ “{provider}” ที่ {host} ไม่ได้ กำลังลองอีกครั้ง: ครั้งที่ {attempt}",
   "status.provider.modelRetryRecovered": "ผู้ให้บริการโมเดลตอบกลับอีกครั้งแล้ว",
   "status.provider.modelAttemptRetried": "โมเดลหยุดก่อนทำงานเสร็จ {provider} ลองอีกครั้งแล้ว",
   "status.provider.retryRecovered": "{provider} ได้รับคำตอบจากเซิร์ฟเวอร์ของตนอีกครั้งแล้ว",

@@ -106,7 +106,7 @@ export function WorkflowEditorHeader({
           >
             <View accessible accessibilityRole="button" accessibilityLabel={moreLabel}>
               <AndroidBarIcon>
-                <EllipsisVertical color={foreground} size={22} strokeWidth={2} />
+                <EllipsisVertical color={foreground} size={22} />
               </AndroidBarIcon>
             </View>
           </MenuView>
@@ -121,7 +121,7 @@ export function WorkflowEditorHeader({
               onPress={() => latest.current.runSave()}
             >
               <AndroidBarIcon>
-                <Check color={foreground} size={22} strokeWidth={2} />
+                <Check color={foreground} size={22} />
               </AndroidBarIcon>
             </Pressable>
           ) : null}

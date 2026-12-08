@@ -473,8 +473,9 @@ async function watchKeys(): Promise<WatchKeys> {
 function watchTicket(
   hostId: string,
   keys: WatchKeys,
-  overrides: Partial<Pick<WatchTicketClaims, "authEpoch" | "watchSessionId">> = {},
+  overrides: Partial<Pick<WatchTicketClaims, "authEpoch" | "watchSessionId" | "membershipId">> = {},
   audience: string = WATCH_TICKET_AUDIENCE,
+  issuedAt?: number,
 ) {
   return sign(
     {
@@ -489,6 +490,8 @@ function watchTicket(
       ...overrides,
     },
     audience,
+    privateKey,
+    issuedAt,
   );
 }
 
@@ -732,6 +735,28 @@ async function metricShows(port: number, sample: string): Promise<string> {
     await new Promise((wake) => setTimeout(wake, 200));
   }
   throw new Error(`metric: ${lines.join(", ") || "absent"}`);
+}
+
+async function signalSockets(port: number): Promise<number> {
+  const page = await fetch(`http://127.0.0.1:${port}/metrics`, {
+    headers: { Authorization: `Bearer ${METRICS_TOKEN}` },
+  }).then((response) => response.text());
+  const value = /^openbot_remote_signal_sockets (\d+)$/m.exec(page)?.[1];
+  if (value === undefined) throw new Error("metric: openbot_remote_signal_sockets absent");
+  return Number(value);
+}
+
+async function closeOnSignal(port: number, peer: Peer, label: string): Promise<void> {
+  const before = await signalSockets(port);
+  peer.socket.close();
+  await withDeadline(peer.closed, label);
+  const deadline = Date.now() + WAIT_MS;
+  let now = await signalSockets(port);
+  while (now >= before) {
+    if (Date.now() > deadline) throw new Error(`Timed out: Signal still counts ${now} sockets after ${label}.`);
+    await new Promise((wake) => setTimeout(wake, 50));
+    now = await signalSockets(port);
+  }
 }
 
 async function authFailureReasons(port: number): Promise<Map<string, number>> {
@@ -1198,7 +1223,7 @@ try {
           JSON.stringify({ type: "webhook-delivery-result", version: 1, requestId: frame.requestId, status: 202 }),
         );
         const answered = await response;
-        expect(answered.status === 202, `${prefix} status: ${answered.status}`);
+        expect(answered.status === 200, `${prefix} status: ${answered.status}`);
         statuses.push(`${prefix}-* ${answered.status}`);
       }
     } finally {
@@ -1352,12 +1377,10 @@ try {
   await check(
     "A GitHub event that every connected host refuses gets 204, so GitHub does not count a failure",
     async () => {
-      githubFirst.socket.close();
-      await withDeadline(githubFirst.closed, "first GitHub socket closed");
+      await closeOnSignal(healthPort, githubFirst, "first GitHub socket closed");
       const refused = await postGitHub(githubEvent(GITHUB_INSTALLATION, GITHUB_REPOSITORY), "github-refused");
       expect(refused.status === 204, `only a host that answers 404: ${refused.status}`);
-      githubSecond.socket.close();
-      await withDeadline(githubSecond.closed, "second GitHub socket closed");
+      await closeOnSignal(healthPort, githubSecond, "second GitHub socket closed");
       const gone = await postGitHub(githubEvent(GITHUB_INSTALLATION, GITHUB_REPOSITORY), "github-gone");
       expect(gone.status === 204, `after both hosts closed: ${gone.status}`);
       return "a host that answers 404 only 204, no host left 204";
@@ -1792,6 +1815,70 @@ try {
     expect(response.status === 401 && body.error === "unauthorized", `${response.status} ${JSON.stringify(body)}`);
     return `${response.status} ${JSON.stringify(body)}`;
   });
+
+  await check(
+    "A revoked membership gets 401, the same member after a new join and another member reach the host",
+    async () => {
+      const removedMembershipId = `${WATCH_HOST_ID}:removed`;
+      const revokedAt = Math.floor(Date.now() / 1_000) - 2;
+      const event = JSON.stringify({
+        type: "remote-membership-revoked",
+        hostId: WATCH_HOST_ID,
+        membershipId: removedMembershipId,
+        revokedAt,
+      });
+      const timestamp = nowSeconds();
+      const revoked = await postAuthEvent(
+        event,
+        timestamp,
+        hmac(AUTH_WEBHOOK_SECRET, `${timestamp}.${event}`, "base64url"),
+      );
+      expect(revoked.status === 204, `auth event: ${revoked.status}`);
+      const removedKeys = await watchKeys();
+      const removedTicket = await watchTicket(WATCH_HOST_ID, removedKeys, { membershipId: removedMembershipId });
+      const removedRequest = await watchBody(
+        hostWatchKey.publicKey,
+        WATCH_HOST_ID,
+        removedTicket,
+        removedKeys,
+        sendCommand,
+      );
+      const before = watchDeliveries.length;
+      const removed = await postWatch(removedTicket, removedRequest.body);
+      const removedBody = await removed.json();
+      expect(
+        removed.status === 401 && removedBody.error === "unauthorized",
+        `removed member: ${removed.status} ${JSON.stringify(removedBody)}`,
+      );
+      expect(watchDeliveries.length === before, "The host got the request of the removed member.");
+      const keys = await watchKeys();
+      const ticket = await watchTicket(WATCH_HOST_ID, keys);
+      const request = await watchBody(hostWatchKey.publicKey, WATCH_HOST_ID, ticket, keys, sendCommand);
+      const kept = await postWatch(ticket, request.body);
+      expect(kept.status === 200, `other member: ${kept.status} ${(await kept.text()).slice(0, 200)}`);
+      const rejoinedKeys = await watchKeys();
+      const rejoinedTicket = await watchTicket(
+        WATCH_HOST_ID,
+        rejoinedKeys,
+        { membershipId: removedMembershipId },
+        WATCH_TICKET_AUDIENCE,
+        revokedAt + 1,
+      );
+      const rejoinedRequest = await watchBody(
+        hostWatchKey.publicKey,
+        WATCH_HOST_ID,
+        rejoinedTicket,
+        rejoinedKeys,
+        sendCommand,
+      );
+      const rejoined = await postWatch(rejoinedTicket, rejoinedRequest.body);
+      expect(
+        rejoined.status === 200,
+        `member after a new join: ${rejoined.status} ${(await rejoined.text()).slice(0, 200)}`,
+      );
+      return `removed member ${removed.status}; other member ${kept.status}; member after a new join ${rejoined.status}`;
+    },
+  );
 
   await check("A watch request larger than the limit gets 413", async () => {
     const keys = await watchKeys();

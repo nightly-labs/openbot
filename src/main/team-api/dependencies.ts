@@ -7,7 +7,11 @@ import type {
   DirectMessageRealtimeEvent,
   DirectTypingRealtimeEvent,
   McpAccessLevel,
+  NotificationDefaults,
+  NotificationException,
+  NotificationRules,
   RemoteControlAccess,
+  RemoveNotificationExceptionInput,
   RoutineResultConnectionOption,
   RoutineResultDestination,
   RoutineResultRoutineInput,
@@ -61,8 +65,11 @@ import type { ChannelFolders } from "../channel-folders";
 import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
 import type { ClientBrowserHub } from "../client-browser-hub";
+import type { ContextCompactionSizesControl } from "../context-compaction-sizes-preference-store";
 import type { CustomAgentChanges } from "../custom-agent-changes";
 import type { PeerCustomProviderChanges } from "../custom-provider-changes";
+import type { DashboardService } from "../dashboard-service";
+import type { EmailOperations } from "../email/email-operations";
 import type { GitHubConnectorService } from "../github-connector-service";
 import type { WorkflowGitHubDirectory } from "../github-rest";
 import type { HermesImportService } from "../hermes-import-service";
@@ -86,6 +93,7 @@ import type { McpServerOwnersStore } from "../mcp-server-owners-store";
 import type { CreditAsksControl, MediaApprovalCreditsControl } from "../media-approval-credits-preference-store";
 import type { MemoryReviewPreferenceStore } from "../memory-review-preference-store";
 import type { ModelVisibility } from "../model-visibility";
+import type { NearWalletService } from "../near-wallet-service";
 import type { OnePasswordConnectorService } from "../onepassword-connector-service";
 import type { PasswordManagersService } from "../password-managers/password-managers-service";
 import type { PreferenceFileFailure } from "../preference-file";
@@ -193,6 +201,7 @@ type TeamApiAgentMethods = Pick<
   | "editQueuedMessage"
   | "reorderQueue"
   | "interrupt"
+  | "retryTurn"
   | "clearAgentContext"
   | "deleteAgentHistory"
   | "clearChannelContext"
@@ -206,6 +215,7 @@ type TeamApiAgentMethods = Pick<
   | "pendingMediaApproval"
   | "pendingCreditsHold"
   | "pendingPrompts"
+  | "attentionQueue"
   | "respondToPrompt"
   | "respondToApproval"
   | "respondToMediaApproval"
@@ -276,6 +286,10 @@ export interface TeamApiConnectors {
     | "setWhatsAppWorkingMessage"
     | "setWhatsAppStatusReactions"
     | "setWhatsAppSenderReadOnly"
+    | "setWhatsAppGroupEveryMessage"
+    | "whatsappAgentOverview"
+    | "connectWhatsAppAgent"
+    | "disconnectWhatsAppAgent"
   >;
 }
 
@@ -319,6 +333,7 @@ export type TeamApiLibraryFolders = Pick<
   LibraryFoldersService,
   "snapshot" | "change" | "removeAgent" | "removeFiles" | "workflowFiles"
 >;
+export type TeamApiDashboard = Pick<DashboardService, "snapshot" | "cardCount" | "change" | "removeAgent">;
 export type TeamApiWorkflowFolders = Pick<WorkflowFoldersService, "read" | "change">;
 export type TeamApiMachine = Pick<
   MachineAlertMonitor,
@@ -341,17 +356,36 @@ export interface TeamApiAgentNotificationLevels {
   subscribe(listener: (memberId: string) => void): () => void;
 }
 
+export interface TeamApiNotificationRules {
+  rules(memberId: string): NotificationRules;
+  setDefaults(
+    memberId: string,
+    defaults: NotificationDefaults,
+  ): Effect.Effect<NotificationRules, PreferenceFileFailure>;
+  setException(
+    memberId: string,
+    exception: NotificationException,
+  ): Effect.Effect<NotificationRules, PreferenceFileFailure>;
+  removeException(
+    memberId: string,
+    input: RemoveNotificationExceptionInput,
+  ): Effect.Effect<NotificationRules, PreferenceFileFailure>;
+  subscribe(listener: (memberId: string) => void): () => void;
+}
+
 export interface TeamApiSidebarPins {
   snapshot(memberId: string, hidden: ReadonlySet<string>): SidebarPinsSnapshot;
   set(
     memberId: string,
     items: SidebarPin[],
     hidden: ReadonlySet<string>,
+    folderItems?: SidebarPin[],
   ): Effect.Effect<SidebarPinsSnapshot, PreferenceFileFailure>;
   seed(
     memberId: string,
     items: SidebarPin[],
     hidden: ReadonlySet<string>,
+    folderItems?: SidebarPin[],
   ): Effect.Effect<SidebarPinsSnapshot, PreferenceFileFailure>;
   subscribe(listener: (memberId: string) => void): () => void;
 }
@@ -436,6 +470,8 @@ export type TeamApiWorkflows = Pick<
 
 export type TeamApiCrm = CrmPeopleOperations;
 
+export type TeamApiEmail = EmailOperations;
+
 interface TeamApiDefaultProvider {
   get(): Effect.Effect<ProviderDefaultSetting, { readonly cause: unknown }>;
   set(input: SaveSetupInput): Effect.Effect<ProviderDefaultSetting, { readonly cause: unknown }>;
@@ -475,13 +511,33 @@ export interface TeamApiAdmin {
     AgentService,
     "readAgentSessionSettings" | "setAgentSessionSetting" | "resetAgentSessionSetting"
   >;
-  skills?: Pick<SkillMarketplaceService, "listInstalled" | "install" | "uninstall" | "setEnabled" | "readGithub">;
+  skills?: Pick<
+    SkillMarketplaceService,
+    | "listInstalled"
+    | "install"
+    | "uninstall"
+    | "setEnabled"
+    | "readGithub"
+    | "listLibrary"
+    | "deleteLibrarySkills"
+    | "localLibrary"
+  >;
   sharedTables?: Pick<AgentService, "listTables" | "deleteTable">;
   marketplaceAgents?: Pick<AgentMarketplaceService, "install">;
   agentTemplates?: Pick<AgentTemplateService, "install" | "preview" | "publish" | "unpublish">;
   providers?: TeamApiProviders;
   identity?: TeamApiHostIdentity;
-  update?: Pick<RequestedUpdate, "snapshot" | "check" | "start" | "requestWhenIdle" | "cancel" | "changeSettings">;
+  update?: Pick<
+    RequestedUpdate,
+    | "snapshot"
+    | "check"
+    | "start"
+    | "requestWhenIdle"
+    | "cancel"
+    | "changeSettings"
+    | "earlyAccess"
+    | "changeEarlyAccess"
+  >;
   restart?: { request(memberId: string): void };
   ownerTransfer?: true;
   timezone?: Pick<ServerTimezonePreferenceStore, "get" | "set">;
@@ -507,6 +563,7 @@ export interface TeamApiAdmin {
   mediaApprovalCredits?: MediaApprovalCreditsControl;
   creditAsks?: Pick<CreditAsksControl, "setMuted" | "mutedFor">;
   claudeCompactWindow?: ClaudeCompactWindowControl;
+  contextCompactionSizes?: Pick<ContextCompactionSizesControl, "get" | "set">;
   providerEnvironment?: Pick<ProviderEnvironmentControl, "get" | "set">;
   providerDetection?: {
     detection: Pick<ProviderDetection, "scanModelServers" | "scanAgents" | "discoverModels">;
@@ -557,6 +614,7 @@ export type TeamApiMailbox = Pick<MailboxStore, "resolveAttachment"> &
   Partial<Pick<MailboxStore, "attachmentPaths" | "knownAttachmentSizes">>;
 export interface TeamApiAttachmentPreviews {
   file(attachmentId: string, source: PreviewFile): Effect.Effect<PreviewFile | null>;
+  thumbhash?(attachmentId: string, source: PreviewFile): Effect.Effect<string | null, unknown>;
 }
 export type TeamApiSidebarLayout = Pick<
   SidebarLayoutStore,
@@ -589,6 +647,8 @@ export type TeamApiBrowser = Pick<
   | "answerPermission"
   | "importSignIn"
   | "answerHttpSignIn"
+  | "changeElementNotes"
+  | "takeElementNotes"
   | "startView"
   | "dispatchViewInput"
   | "copyViewSelection"
@@ -634,6 +694,27 @@ export type TeamApiPasswordManagers = Pick<
 
 export type TeamApiVault = VaultService;
 
+export type TeamApiNearWallet = Pick<
+  NearWalletService,
+  | "status"
+  | "refresh"
+  | "createAndWait"
+  | "setBudget"
+  | "setAgents"
+  | "renewGrant"
+  | "freeze"
+  | "unfreeze"
+  | "deposit"
+  | "saveRule"
+  | "removeRule"
+  | "allowPayment"
+  | "cancelSigning"
+  | "checkBackup"
+  | "disconnect"
+  | "signingPage"
+  | "receiveSignature"
+>;
+
 export type TeamApiLiveVoice = Pick<AgentService, "startLiveVoice" | "stopLiveVoice"> & {
   subscribe(listener: (event: VoiceLiveEvent, memberId: string | null) => void): () => void;
 };
@@ -644,7 +725,7 @@ export interface TeamApiVoiceTranscription {
 
 export type TeamApiClientBrowser = Pick<
   ClientBrowserHub,
-  "setPresence" | "resolve" | "sessionEnded" | "subscribe" | "shares"
+  "setPresence" | "resolve" | "sessionEnded" | "connectionLost" | "connectionBack" | "subscribe" | "shares"
 >;
 
 export interface TeamApiWatchRelay {
@@ -670,6 +751,7 @@ export interface TeamApiOptions {
   bitwardenConnector?: TeamApiBitwardenConnector | undefined;
   passwordManagers?: TeamApiPasswordManagers | undefined;
   vault?: TeamApiVault | undefined;
+  nearWallet?: TeamApiNearWallet | undefined;
   providerHostSignIns?: TeamApiProviderHostSignIns | undefined;
   providerAccounts?: TeamApiProviderAccounts | undefined;
   providerUsageResets?: TeamApiProviderUsageResets | undefined;
@@ -677,6 +759,7 @@ export interface TeamApiOptions {
   mcpToolRuntimePreparation?: McpToolRuntimePreparation;
   storage?: TeamApiStorage;
   libraryFolders?: TeamApiLibraryFolders;
+  dashboard?: TeamApiDashboard;
   workflowFolders?: TeamApiWorkflowFolders;
   machine?: TeamApiMachine;
   backgroundProcesses?: TeamApiBackgroundProcesses;
@@ -690,9 +773,11 @@ export interface TeamApiOptions {
   routineFlows?: TeamApiRoutineFlows;
   workflows?: TeamApiWorkflows;
   crm?: TeamApiCrm;
+  email?: TeamApiEmail;
   hiddenAgents?: TeamApiHiddenAgents;
   routineRunPlaces?: TeamApiRoutineRunPlaces;
   agentNotificationLevels?: TeamApiAgentNotificationLevels;
+  notificationRules?: TeamApiNotificationRules;
   sidebarPins?: TeamApiSidebarPins;
   agentAccess?: TeamApiAgentAccess;
   serverAudit?: TeamApiServerAudit;

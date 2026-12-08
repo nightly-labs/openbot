@@ -207,6 +207,7 @@ export interface SignalGoAwayWaves {
 interface SignalDrain {
   withinMs: number;
   hostIds: Set<string>;
+  waitingSessions: Set<string>;
   timers: Set<ReturnType<typeof setTimeout>>;
 }
 
@@ -577,6 +578,7 @@ export class SignalService {
   readonly #usedTicketIds = new Map<string, number>();
   readonly #revokedEpochs = new Map<string, number>();
   readonly #revokedSessions = new Map<string, number>();
+  readonly #revokedMemberships = new Map<string, number>();
   readonly #endedHostSessions = new Map<string, Map<string, number>>();
   readonly #rateWindows = new Map<string, { startedAt: number; count: number }>();
   #ticketsIssuedBeforeStartUntil = Math.floor(Date.now() / 1_000) + TICKET_CLOCK_SKEW_SECONDS;
@@ -693,6 +695,7 @@ export class SignalService {
       usedTicketIds: [...this.#usedTicketIds],
       revokedEpochs: [...this.#revokedEpochs],
       revokedSessions: [...this.#revokedSessions],
+      revokedMemberships: [...this.#revokedMemberships],
       endedHostSessions: [...this.#endedHostSessions].map(([hostId, sessions]) => [hostId, [...sessions]] as const),
       slackRouteFloors: [...this.#slackRouteFloor],
       telegramRouteFloors: [...this.#telegramRouteFloor],
@@ -701,7 +704,15 @@ export class SignalService {
     };
   }
 
-  importRefusals(refusals: SignalRefusals): void {
+  *importRefusalSteps(parts: readonly SignalRefusals[]): Generator<void> {
+    for (const refusals of parts) {
+      this.#raiseRefusals(refusals);
+      yield;
+    }
+    this.#settleRefusals();
+  }
+
+  #raiseRefusals(refusals: SignalRefusals): void {
     const raise = (target: Map<string, number>, entries: readonly (readonly [string, number])[]) => {
       for (const [key, value] of entries)
         if (value > (target.get(key) ?? Number.NEGATIVE_INFINITY)) target.set(key, value);
@@ -709,6 +720,7 @@ export class SignalService {
     raise(this.#usedTicketIds, refusals.usedTicketIds);
     for (const [hostId, authEpoch] of refusals.revokedEpochs) this.#revokeEpoch(hostId, authEpoch);
     raise(this.#revokedSessions, refusals.revokedSessions);
+    raise(this.#revokedMemberships, refusals.revokedMemberships ?? []);
     for (const [hostId, sessions] of refusals.endedHostSessions) {
       for (const [sessionId, expiresAt] of sessions) this.#rememberEndedHostSession(hostId, sessionId, expiresAt);
     }
@@ -716,6 +728,9 @@ export class SignalService {
     raise(this.#telegramRouteFloor, refusals.telegramRouteFloors);
     raise(this.#discordRouteFloor, refusals.discordRouteFloors);
     raise(this.#webhookRouteFloor, refusals.webhookRouteFloors);
+  }
+
+  #settleRefusals(): void {
     this.#pruneReplayCache();
     this.#tokens.revokeRefusedTrust?.((token) => this.refusesTrust(token));
   }
@@ -1285,6 +1300,16 @@ export class SignalService {
     }
   }
 
+  revokeMembership(hostId: string, membershipId: string, revokedAt: number): void {
+    const key = membershipKey(hostId, membershipId);
+    this.#revokedMemberships.set(key, Math.max(this.#revokedMemberships.get(key) ?? 0, revokedAt));
+    for (const peer of this.#hostPeers(hostId)) {
+      if (peer.peer !== "client" || peer.claims.membershipId !== membershipId || peer.claims.iat > revokedAt) continue;
+      if (peer.connectionId) this.#dropConnection(peer.connectionId, peer.socket.id);
+      this.#fail(peer.socket, "session_revoked", "Remote access was revoked.", 1008);
+    }
+  }
+
   #rememberEndedHostSession(hostId: string, sessionId: string, expiresAt: number): void {
     const sessions = this.#endedHostSessions.get(hostId) ?? new Map<string, number>();
     sessions.delete(sessionId);
@@ -1443,6 +1468,8 @@ export class SignalService {
       this.#isRevoked({
         hostId: claims.hostId,
         sessionId: claims.watchSessionId,
+        membershipId: claims.membershipId,
+        iat: claims.iat,
         role: claims.role,
         authEpoch: claims.authEpoch,
       })
@@ -1830,7 +1857,12 @@ export class SignalService {
 
   goAway(waves: SignalGoAwayWaves): { hosts: number; waves: number; withoutCapability: number } {
     const withinMs = Math.min(Math.max(0, Math.floor(waves.withinMs)), SIGNAL_GO_AWAY_WITHIN_MS_LIMIT);
-    const drain = this.#drain ?? { withinMs, hostIds: new Set<string>(), timers: new Set() };
+    const drain = this.#drain ?? {
+      withinMs,
+      hostIds: new Set<string>(),
+      waitingSessions: new Set<string>(),
+      timers: new Set(),
+    };
     drain.withinMs = withinMs;
     this.#drain = drain;
     const hostIds: string[] = [];
@@ -2332,8 +2364,11 @@ export class SignalService {
             resumeToken,
             ...(peer.goAway && this.#homeWatch ? { capabilities: [SIGNAL_HOME_WATCH_CAPABILITY] } : {}),
           });
-          if (peer.goAway && this.#drain?.hostIds.has(claims.hostId))
-            this.#send(socket, { type: "go-away", version: 1, withinMs: clientGoAwayWindow(this.#drain) });
+          const drain = this.#drain;
+          if (peer.goAway && drain?.hostIds.has(claims.hostId) && !drain.waitingSessions.has(claims.sessionId)) {
+            drain.waitingSessions.add(claims.sessionId);
+            this.#send(socket, { type: "go-away", version: 1, withinMs: clientGoAwayWindow(drain) });
+          }
           return;
         }
         if (!host) {
@@ -2894,6 +2929,16 @@ export class SignalService {
     return expiresAt !== undefined && expiresAt > nowSeconds;
   }
 
+  #membershipRevoked(
+    hostId: string,
+    membershipId: string,
+    issuedAt: number,
+    nowSeconds = Math.floor(Date.now() / 1_000),
+  ): boolean {
+    const revokedAt = this.#revokedMemberships.get(membershipKey(hostId, membershipId));
+    return revokedAt !== undefined && issuedAt <= revokedAt && revokedAt + ENDED_SESSION_MEMORY_SECONDS > nowSeconds;
+  }
+
   #sessionRevoked(sessionId: string, nowSeconds = Math.floor(Date.now() / 1_000)): boolean {
     const expiresAt = this.#revokedSessions.get(sessionId);
     return expiresAt !== undefined && expiresAt > nowSeconds;
@@ -2909,6 +2954,9 @@ export class SignalService {
     for (const [jti, expiresAt] of this.#usedTicketIds) if (expiresAt <= nowSeconds) this.#usedTicketIds.delete(jti);
     for (const [sessionId, expiresAt] of this.#revokedSessions) {
       if (expiresAt <= nowSeconds) this.#revokedSessions.delete(sessionId);
+    }
+    for (const [membership, revokedAt] of this.#revokedMemberships) {
+      if (revokedAt + ENDED_SESSION_MEMORY_SECONDS <= nowSeconds) this.#revokedMemberships.delete(membership);
     }
     for (const [hostId, sessions] of this.#endedHostSessions) {
       for (const [sessionId, expiresAt] of sessions) if (expiresAt <= nowSeconds) sessions.delete(sessionId);
@@ -2928,9 +2976,23 @@ export class SignalService {
     socket.send(encodeSignalServerMessage(message));
   }
 
-  #isRevoked(claims: { hostId: string; sessionId: string; role: string; authEpoch: number }): boolean {
+  #isRevoked(claims: {
+    hostId: string;
+    sessionId: string;
+    membershipId?: string;
+    iat?: number;
+    role: string;
+    authEpoch: number;
+  }): boolean {
     if ((this.#revokedEpochs.get(claims.hostId) ?? 0) > claims.authEpoch) return true;
-    return claims.role !== "host" && this.#sessionRevoked(claims.sessionId);
+    if (claims.role === "host") return false;
+    if (
+      claims.membershipId !== undefined &&
+      claims.iat !== undefined &&
+      this.#membershipRevoked(claims.hostId, claims.membershipId, claims.iat)
+    )
+      return true;
+    return this.#sessionRevoked(claims.sessionId);
   }
 
   #fail(socket: SignalSocket, code: SignalErrorCode, message: string, closeCode?: number): void {
@@ -2980,6 +3042,10 @@ function ingressResumeState(kinds: ReadonlySet<IngressResumeRouteKind>): Ingress
     github: kinds.has("github") ? new Map() : null,
     telegram: kinds.has("telegram") ? new Map() : null,
   };
+}
+
+function membershipKey(hostId: string, membershipId: string): string {
+  return JSON.stringify([hostId, membershipId]);
 }
 
 function slackRouteKey(appId: string, teamId: string): string {

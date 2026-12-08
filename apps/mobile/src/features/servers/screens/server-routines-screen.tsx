@@ -22,6 +22,7 @@ import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useChannels } from "@/features/channels/components/use-channels";
 import { DAY_STRIP_LENGTH, DayStrip } from "@/features/servers/components/day-strip";
+import { ServerUnavailableView } from "@/features/servers/components/server-unavailable-view";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import {
   useMobileWorkspaceActions,
@@ -31,6 +32,7 @@ import { queryKeys } from "@/features/workspace/model/query-keys";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { LargeTitleScrollView } from "@/shared/components/large-title";
 import { MenuView } from "@/shared/components/menu-view";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
@@ -171,7 +173,13 @@ export function ServerRoutinesScreen() {
   })();
 
   const entriesByDay = new Map<CalendarDay, Entry[]>();
+  const pausedDays = new Set<string>();
   for (const entry of entries) {
+    if (entry.status === "paused") {
+      const pausedDay = `${entry.routine.id}@${entry.day}`;
+      if (pausedDays.has(pausedDay)) continue;
+      pausedDays.add(pausedDay);
+    }
     const list = entriesByDay.get(entry.day);
     if (list) list.push(entry);
     else entriesByDay.set(entry.day, [entry]);
@@ -286,7 +294,7 @@ export function ServerRoutinesScreen() {
               <Typography.Paragraph>
                 {t(view === "week" ? "mobile.server.routines.viewWeek" : "mobile.server.routines.viewDay")}
               </Typography.Paragraph>
-              <ChevronDown color={foreground} size={18} strokeWidth={1.9} />
+              <ChevronDown color={foreground} size={18} />
             </View>
           </MenuView>
         ),
@@ -360,18 +368,17 @@ export function ServerRoutinesScreen() {
         </View>
 
         {!online && !ready ? (
-          <SettingsNote>{t("mobile.server.routines.offline")}</SettingsNote>
+          <ServerUnavailableView serverId={server.id} cause="offline" message={t("mobile.server.routines.offline")} />
         ) : needed.some((week) => week.isError) ? (
-          <SettingsSection footer={t("mobile.server.routines.loadFailed")}>
-            <SettingsRow
-              disclosure={false}
-              onPress={() => {
+          <View className="px-4">
+            <RetryLine
+              message={t("mobile.server.routines.loadFailed")}
+              retrying={needed.some((week) => week.isFetching)}
+              onRetry={() => {
                 for (const week of needed) if (week.isError) void week.refetch();
               }}
-            >
-              <Typography.Paragraph>{t("common.retry")}</Typography.Paragraph>
-            </SettingsRow>
-          </SettingsSection>
+            />
+          </View>
         ) : !ready ? (
           <SettingsNote>{t("mobile.server.routines.loading")}</SettingsNote>
         ) : neededData.every((data) => data.routines.length === 0) ? (
@@ -462,11 +469,11 @@ function StatusMark({ status }: { status: RunStatus }) {
   return (
     <View className="size-4 items-center justify-center">
       {status === "paused" ? (
-        <CirclePause color={muted} size={16} strokeWidth={1.8} />
+        <CirclePause color={muted} size={16} />
       ) : status === "failed" ? (
-        <X color={danger} size={16} strokeWidth={2} />
+        <X color={danger} size={16} />
       ) : status === "completed" ? (
-        <Check color={success} size={16} strokeWidth={2} />
+        <Check color={success} size={16} />
       ) : (
         <View className="size-2 rounded-full" style={{ backgroundColor: accent }} />
       )}

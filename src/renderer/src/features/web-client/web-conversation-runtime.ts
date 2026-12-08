@@ -1,4 +1,5 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import type { NearWalletDesktopApi } from "@openbot/contracts/ipc";
 import {
   type AgentEvent,
   type AskSideQuestionInput,
@@ -6,6 +7,7 @@ import {
   type AttachmentImportEvent,
   type AttachmentSummary,
   decodeSaveSkillSuggestionResult,
+  type RetryTurnInput,
   type SaveSkillSuggestionInput,
   STORAGE_CAPABILITY,
   type TeamRealtimeEvent,
@@ -14,12 +16,15 @@ import {
 import { AGENT_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-folders-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-instructions-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
+import { AGENT_TURN_RETRY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
 import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
   FEEDBACK_WITHDRAW_ROUTES,
 } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
 import { LIVE_VOICE_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-v1";
+import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
+import { ROUTINE_CHECK_SCRIPTS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
 import {
   ROUTINE_PAUSE_REASONS_CAPABILITY,
   ROUTINE_PAUSE_REASONS_ROUTES,
@@ -57,7 +62,12 @@ import {
   uninstallAgentSkill,
   unpublishAgentTemplate,
 } from "@openbot/team-client/team-admin-requests";
-import { listInstalledSkills, type TeamApiRequest, teamAgentRoutinesApi } from "@openbot/team-client/team-api-requests";
+import {
+  listInstalledSkills,
+  retryAgentTurn,
+  type TeamApiRequest,
+  teamAgentRoutinesApi,
+} from "@openbot/team-client/team-api-requests";
 import { currentText } from "@openbot/ui/text";
 import { Effect } from "effect";
 import { onCleanup } from "solid-js";
@@ -78,6 +88,7 @@ import { webBrowserProfileCalls } from "./web-browser-profiles";
 import { webDictationPort } from "./web-dictation";
 import { useWebLiveVoice, webLiveVoicePort } from "./web-live-voice";
 import { openWebMessageLink, webMessageLinks } from "./web-message-link-relay";
+import { webNearWalletApi } from "./web-near-wallet";
 import type { WebWorkspaceRuntime } from "./web-runtime";
 
 type HostEvents = (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void;
@@ -216,6 +227,7 @@ export function createWebConversationRuntime(
   const routineRequest = adminRequest ? sharedRoutineReads(adminRequest, onHostEvent) : undefined;
   const routinesOnceEnabled = () => hasCapability?.(ROUTINES_ONCE_CAPABILITY) === true;
   const routinePauseReasonsEnabled = () => hasCapability?.(ROUTINE_PAUSE_REASONS_CAPABILITY) === true;
+  const routineCheckScriptsEnabled = () => canAdminister?.(ROUTINE_CHECK_SCRIPTS_CAPABILITY) === true;
   const webLiveVoice = useWebLiveVoice();
   const listeners = new Set<(event: AttachmentImportEvent) => void>();
   const downloadListeners = new Set<(progress: AttachmentDownloadProgress) => void>();
@@ -354,6 +366,7 @@ export function createWebConversationRuntime(
   const routineResults = adminRequest ? webRoutineResultsCalls(adminRequest) : undefined;
   const agentMemoryLimit = adminRequest ? webAgentMemoryLimit(adminRequest) : undefined;
   const administers = (capability: string) => canAdminister?.(capability) === true;
+  let nearWallet: NearWalletDesktopApi | undefined;
   return {
     agent: {
       ...messageLinks,
@@ -467,6 +480,8 @@ export function createWebConversationRuntime(
         throw new Error(currentText().t("error.backend.browserPermissionsUnsupported"));
       },
       answerHttpSignIn: (input) => remote.answerBrowserHttpSignIn(input),
+      changeElementNotes: (change) => remote.changeBrowserElementNotes(change),
+      takeElementNotes: (tabId) => remote.takeBrowserElementNotes(tabId),
       takeControl: (tabId) => remote.takeBrowserControl(tabId),
       releaseControl: (tabId) => remote.releaseBrowserControl(tabId),
       startTeach: (tabId) => remote.startBrowserTeach(tabId),
@@ -522,6 +537,16 @@ export function createWebConversationRuntime(
           agentId: input.agentId,
           messageId: input.messageId,
         });
+    },
+    get nearWallet() {
+      if (!adminRequest || !onHostEvent || !administers(NEAR_WALLET_CAPABILITY)) return undefined;
+      nearWallet ??= webNearWalletApi(adminRequest, onHostEvent);
+      return nearWallet;
+    },
+    get retryTurn() {
+      if (!adminRequest || hasCapability?.(AGENT_TURN_RETRY_CAPABILITY) !== true) return undefined;
+      return (input: RetryTurnInput) =>
+        runTeamEffect(retryAgentTurn(adminRequest(), input).pipe(Effect.mapError((error) => error.cause)));
     },
     get saveSkillSuggestion() {
       if (!adminRequest || skillLearningEnabled?.() !== true) return undefined;
@@ -579,6 +604,7 @@ export function createWebConversationRuntime(
             () => routineRunPlaceEnabled?.() === true,
             routinesOnceEnabled,
             routinePauseReasonsEnabled,
+            routineCheckScriptsEnabled,
           ),
           onEvent: (listener) =>
             onHostEvent?.((event) => {

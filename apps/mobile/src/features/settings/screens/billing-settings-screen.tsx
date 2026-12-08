@@ -1,6 +1,6 @@
 import type { BillingServerPlan, BillingSubscriptionStatus } from "@openbot/contracts/billing";
 import { router, useFocusEffect } from "expo-router";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import Cloud from "lucide-react-native/icons/cloud";
 import { useCallback } from "react";
@@ -10,7 +10,9 @@ import { CurrentPlanCard } from "@/features/settings/components/current-plan-car
 import { OfferCard } from "@/features/settings/components/offer-card";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useBillingState } from "@/features/settings/model/billing";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { useRefreshedMobileFeature } from "@/shared/lib/mobile-features";
+import { distinctDetail } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 const DATE_FORMAT = { dateStyle: "medium" } as const satisfies Intl.DateTimeFormatOptions;
@@ -32,14 +34,16 @@ export function BillingSettingsScreen() {
   if (billing.isError && !billing.data) {
     return (
       <SettingsContent>
-        <View className="items-center gap-4 px-4 pt-10">
-          <Typography.Paragraph accessibilityRole="alert" align="center" className="text-danger-text">
-            {errorMessage(billing.error, t("mobile.settings.billing.loadFailed"))}
-          </Typography.Paragraph>
-          <Button size="lg" isDisabled={billing.isFetching} onPress={() => void refetch()}>
-            <Button.Label className="font-sans font-semibold">{t("common.tryAgain")}</Button.Label>
-          </Button>
-        </View>
+        <LoadFailedView
+          title={t("mobile.settings.billing.loadFailed")}
+          message={distinctDetail(
+            errorMessage(billing.error, t("mobile.settings.billing.loadFailed")),
+            t("mobile.settings.billing.loadFailed"),
+          )}
+          error={billing.error}
+          retrying={billing.isFetching}
+          onRetry={() => void refetch()}
+        />
       </SettingsContent>
     );
   }
@@ -118,7 +122,7 @@ function PlansLink() {
       <SettingsRow
         leading={
           <View className="mr-1">
-            <Cloud color={foreground} size={22} strokeWidth={1.8} />
+            <Cloud color={foreground} size={22} />
           </View>
         }
         onPress={() => router.push("/settings/server-plans")}

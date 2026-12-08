@@ -1,4 +1,19 @@
 import { randomUUID } from "node:crypto";
+import {
+  decodeHealthReadAnswer,
+  decodeHealthWriteAnswer,
+  HEALTH_UNITS,
+  type HealthInterval,
+  type HealthReadAnswer,
+  type HealthReadRequest,
+  type HealthType,
+  type HealthUnit,
+  type HealthWorkoutActivity,
+  type HealthWriteResult,
+  isHealthRangeType,
+  isHealthTotalType,
+  type UiBlockHealthRequest,
+} from "@openbot/contracts/health";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AgentApprovalPermissions,
@@ -19,6 +34,7 @@ import {
   UI_API_KEY_SCOPE_FIELD_ID,
   UI_CONFIRM_ACTION_QUESTION_ID,
   UI_CONFIRM_EDIT_ACTION_ID,
+  UI_HEALTH_FIELD_ID,
   UI_LOCATION_FIELD_ID,
   UI_VAULT_REQUEST_FIELDS,
   UI_VAULT_SECRET_FIELDS,
@@ -445,6 +461,19 @@ export function editedPreviewQuestions(
   );
 }
 
+const API_KEY_WAITING_NOTE =
+  "The user has not saved the key yet. The form stays open in the chat. When the user saves the key, its name and file path arrive as the user's next message, which quotes the form title. Do not call request_api_key again before that message, also not for another key: a new form in this chat closes this one. End your turn unless other work does not need the key.";
+
+export function apiKeyWaitingResult(blockId: string): DynamicToolResult {
+  const value = { status: "waiting", blockId, next: API_KEY_WAITING_NOTE };
+  return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
+}
+
+export function apiKeyLateAnswerText(title: string, saved: SavedApiKey | null): string {
+  if (saved === null) return "";
+  return [title ? quoted(title) : "", `\`${saved.name}\``, `\`${saved.path}\``].filter(Boolean).join("\n\n");
+}
+
 export function vaultLateAnswerText(title: string, savedName: string | null): string {
   if (savedName === null) return "";
   return [title ? quoted(title) : "", savedName].filter(Boolean).join("\n\n");
@@ -607,6 +636,190 @@ export function locationPromptResult(blockId: string, response: UiBlockResponse 
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
 }
 
+export function healthFormSpec(reason: string, request: UiBlockHealthRequest): UiBlockSpec | null {
+  return normalizeUiBlockSpec({
+    type: "form",
+    title: reason,
+    fields: [
+      {
+        id: UI_HEALTH_FIELD_ID,
+        kind: "text",
+        label: sourceText("status.agent.health.field"),
+        placeholder: sourceText(
+          request.action === "read" ? "status.agent.health.readPlaceholder" : "status.agent.health.writePlaceholder",
+        ),
+        secret: true,
+      },
+    ],
+    submit: sourceText("status.agent.health.submit"),
+  });
+}
+
+const HEALTH_READ_USE =
+  "A missing type has no data or no read access: Apple Health does not say which. Use the data for this request only. Do not save it to memory, files or messages unless the user asks.";
+
+type HealthRow =
+  | { date: string; sum: number }
+  | { date: string; average: number; min: number; max: number }
+  | { date: string; asleep: number; inBed: number; awake: number; core: number; deep: number; rem: number };
+
+interface HealthSeriesResult {
+  unit: HealthUnit;
+  values: HealthRow[];
+  latest?: { value: number; at: string };
+}
+
+interface HealthWorkoutRow {
+  activity: HealthWorkoutActivity;
+  start: string;
+  minutes: number;
+  energyKcal?: number;
+  distanceMeters?: number;
+}
+
+type HealthReadData = Partial<Record<Exclude<HealthType, "workouts">, HealthSeriesResult>> & {
+  workouts?: { list: HealthWorkoutRow[]; more?: true };
+};
+
+type HealthToolResult =
+  | { status: "declined"; next: string }
+  | { status: "notSaved"; text: string; next: string }
+  | { status: "saved"; entries: { type: HealthType; status: HealthWriteResult | undefined }[]; next: string }
+  | { status: "shared"; text: string; next: string }
+  | {
+      status: "shared";
+      timeZone: string;
+      interval: HealthInterval;
+      start: string;
+      end: string;
+      data: HealthReadData;
+      noData?: HealthType[];
+      next: string;
+    };
+
+function datedRows<T>(
+  buckets: readonly string[],
+  values: readonly (T | null)[] | undefined,
+  row: (date: string, value: T) => HealthRow,
+): HealthRow[] | null {
+  if (!values) return null;
+  const rows = buckets.flatMap((date, index) => {
+    const value = values[index];
+    return value === null || value === undefined ? [] : [row(date, value)];
+  });
+  return rows.length > 0 ? rows : null;
+}
+
+function healthSeries(type: Exclude<HealthType, "workouts">, answer: HealthReadAnswer): HealthRow[] | null {
+  if (type === "sleep")
+    return datedRows(answer.buckets, answer.sleep, (date, [asleep, inBed, awake, core, deep, rem]) => ({
+      date,
+      asleep,
+      inBed,
+      awake,
+      core,
+      deep,
+      rem,
+    }));
+  if (type === "mindfulMinutes" || isHealthTotalType(type))
+    return datedRows(answer.buckets, answer.totals[type], (date, sum) => ({ date, sum }));
+  return datedRows(answer.buckets, answer.ranges[type], (date, [average, min, max]) => ({ date, average, min, max }));
+}
+
+function healthWorkouts(answer: HealthReadAnswer): HealthWorkoutRow[] {
+  return (answer.workouts ?? []).map(([activity, start, minutes, energyKcal, distanceMeters]) => ({
+    activity,
+    start,
+    minutes,
+    ...(energyKcal === null ? {} : { energyKcal }),
+    ...(distanceMeters === null ? {} : { distanceMeters }),
+  }));
+}
+
+function healthReadData(request: HealthReadRequest, answer: HealthReadAnswer) {
+  const data: HealthReadData = {};
+  const noData: HealthType[] = [];
+  for (const type of request.types) {
+    if (type === "workouts") {
+      const list = healthWorkouts(answer);
+      if (list.length === 0) noData.push(type);
+      else data.workouts = answer.moreWorkouts ? { list, more: true } : { list };
+      continue;
+    }
+    const values = healthSeries(type, answer);
+    if (!values) {
+      noData.push(type);
+      continue;
+    }
+    const latest = isHealthRangeType(type) ? answer.latest[type] : undefined;
+    data[type] = {
+      unit: HEALTH_UNITS[type],
+      values,
+      ...(latest ? { latest: { value: latest[0], at: latest[1] } } : {}),
+    };
+  }
+  return { data, noData };
+}
+
+function healthAnswerText(response: UiBlockResponse | null): string {
+  const answer = response?.values?.[UI_HEALTH_FIELD_ID];
+  return typeof answer === "string" ? answer.trim() : "";
+}
+
+export function healthAnswered(request: UiBlockHealthRequest, response: UiBlockResponse | null): boolean {
+  const text = healthAnswerText(response);
+  if (!text) return false;
+  if (request.action === "read") return true;
+  return decodeHealthWriteAnswer(text, request.entries.length)?.results.includes("saved") === true;
+}
+
+function healthToolResult(blockId: string, value: HealthToolResult): DynamicToolResult {
+  return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify({ blockId, ...value }) }] };
+}
+
+function healthResultValue(request: UiBlockHealthRequest, text: string): HealthToolResult {
+  if (!text)
+    return {
+      status: "declined",
+      next: "Do not ask again in this turn. Ask the user for the values in your answer if you still need them.",
+    };
+  if (request.action === "write") {
+    const written = decodeHealthWriteAnswer(text, request.entries.length);
+    if (!written)
+      return {
+        status: "notSaved",
+        text,
+        next: "The user typed an answer and nothing was saved. Read it before you continue.",
+      };
+    return {
+      status: "saved",
+      entries: request.entries.map((entry, index) => ({ type: entry.type, status: written.results[index] })),
+      next: "denied: the user did not allow OpenBot to save this type in Apple Health. Tell the user which entries were not saved.",
+    };
+  }
+  const read = decodeHealthReadAnswer(text);
+  if (!read) return { status: "shared", text, next: HEALTH_READ_USE };
+  const { data, noData } = healthReadData(request, read);
+  return {
+    status: "shared",
+    timeZone: read.timeZone,
+    interval: request.interval,
+    start: request.start,
+    end: request.end,
+    data,
+    ...(noData.length > 0 ? { noData } : {}),
+    next: HEALTH_READ_USE,
+  };
+}
+
+export function healthPromptResult(
+  blockId: string,
+  request: UiBlockHealthRequest,
+  response: UiBlockResponse | null,
+): DynamicToolResult {
+  return healthToolResult(blockId, healthResultValue(request, healthAnswerText(response)));
+}
+
 type VaultRequestArguments = BrowserToolArguments<"request_vault_item">;
 
 const VAULT_REQUEST_PREFILL: Record<VaultRequestArguments["kind"], readonly string[]> = {
@@ -685,6 +898,9 @@ export function vaultPromptResult(
 const TAKEOVER_SIGN_IN_MISSING_NEXT =
   "No sign-in came from the user's own device. Take a fresh snapshot. If the page still asks for a sign-in, tell the user in one short sentence that this site accepts only a sign-in from the OpenBot desktop app on their computer, then call request_takeover with reason sign-in-blocked once more so that they can answer the card there. If this result comes again, do not ask again: tell the user and end your turn.";
 
+const TAKEOVER_SIGN_IN_UNCHECKED_NEXT =
+  "OpenBot cannot tell if the site accepted this sign-in. Take a fresh snapshot. If the page still asks for a sign-in, tell the user in one short sentence that the site did not accept the sign-in, and wait for the user. Otherwise continue the task.";
+
 const TAKEOVER_USER_CANCELLED_NEXT =
   "The user selected Cancel. Do not call submit_secret or request_takeover again for this step, and do not try to get the same result another way. Say in your reply that the user cancelled it, and wait for the user before you try again.";
 
@@ -717,10 +933,17 @@ export function browserTakeoverLateNotes(
   signInMissing: boolean,
   secureInputFailed: string | undefined,
   pageReloaded: boolean,
+  signInUnchecked = false,
 ): string {
   const notes = browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded);
-  if (Object.keys(notes).length === 0) return "";
-  return JSON.stringify(signInMissing ? { ...notes, next: TAKEOVER_SIGN_IN_MISSING_NEXT } : notes);
+  const next = signInMissing || signInUnchecked ? completedTakeoverNext(signInMissing, signInUnchecked) : undefined;
+  if (Object.keys(notes).length === 0 && next === undefined) return "";
+  return JSON.stringify(next === undefined ? notes : { ...notes, next });
+}
+
+function completedTakeoverNext(signInMissing: boolean, signInUnchecked: boolean) {
+  if (signInMissing) return TAKEOVER_SIGN_IN_MISSING_NEXT;
+  return signInUnchecked ? TAKEOVER_SIGN_IN_UNCHECKED_NEXT : "Take a fresh snapshot and continue the task.";
 }
 
 export function browserTakeoverResult(
@@ -731,6 +954,7 @@ export function browserTakeoverResult(
   userCancelled = false,
   secureInputFailed?: string,
   pageReloaded = false,
+  signInUnchecked = false,
 ): DynamicToolResult {
   return {
     success: true,
@@ -741,7 +965,7 @@ export function browserTakeoverResult(
           status: decision === "complete" ? "completed" : "cancelled",
           ...browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded),
           ...(decision === "complete"
-            ? { next: signInMissing ? TAKEOVER_SIGN_IN_MISSING_NEXT : "Take a fresh snapshot and continue the task." }
+            ? { next: completedTakeoverNext(signInMissing, signInUnchecked) }
             : userCancelled
               ? { next: TAKEOVER_USER_CANCELLED_NEXT }
               : {}),
@@ -751,10 +975,21 @@ export function browserTakeoverResult(
   };
 }
 
+export const BROWSER_TAKEOVER_BLOCKS_TOOLS =
+  "Browser tools are unavailable during user takeover. A browser card waits for the user in one of your chats. Tell the user in one short sentence to finish the browser step and select “I’m done” on that card, or “Cancel” to stop it. Do not call browser tools again until the user answers the card.";
+
 export function browserTakeoverWaitingResult(tool: string, tabId: string): DynamicToolResult {
   const value = {
     status: "waiting",
     next: `The user has not finished yet. The card stays open. Call ${tool} again now with tabId "${tabId}" to keep waiting for it; that call does not show a new card. Do not end your turn: the card closes when the turn ends.`,
+  };
+  return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
+}
+
+export function ownerCardWaitingResult(tool: string): DynamicToolResult {
+  const value = {
+    status: "waiting",
+    next: `The owner has not answered the card yet. The card stays open. Call ${tool} again now with the same arguments to keep waiting for the answer; that call does not show a new card. Do not end your turn: the card closes when the turn ends.`,
   };
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
 }

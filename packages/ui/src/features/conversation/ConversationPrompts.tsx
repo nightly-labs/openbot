@@ -6,6 +6,7 @@ import type {
   BrowserTakeoverRequest,
   LocalBrowserSecretResponse,
   MediaApprovalChoice,
+  MediaApprovalOffer,
   MediaApprovalRead,
 } from "@openbot/contracts/ipc";
 import { browserPermissionSite } from "@openbot/contracts/team-protocol/browser-permissions-v1";
@@ -23,8 +24,20 @@ import {
 } from "@openbot/ui/features/conversation/MediaApprovalCard";
 import { type TextValue, useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { createAnswerHold, type HoldAnswer } from "./answer-hold";
+import { type AppToolInputField, appToolCall, appToolInputFields } from "./app-tool-approval";
 import { CreditsHoldCard } from "./CreditsHoldCard";
+import { ResultWave } from "./ResultWave";
+import { type AnswerStep, answerTransition } from "./result-waves";
 import { UiBlockCard } from "./ui-blocks/UiBlockCard";
+
+const APPROVAL_KEY_DECISIONS: Record<string, "accept" | "decline"> = { "1": "accept", "2": "decline" };
+
+function typingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
+  return target instanceof HTMLInputElement && target.type !== "radio" && target.type !== "checkbox";
+}
 
 export function ApprovalCard(props: {
   approval: AgentApproval;
@@ -34,6 +47,7 @@ export function ApprovalCard(props: {
   agentName?: string | undefined;
   sending?: boolean | undefined;
   media?: MediaApprovalControls | undefined;
+  onHold?: HoldAnswer;
 }) {
   const { t, errorMessage, sourceText } = useText();
   const [submitting, setSubmitting] = createSignal(false);
@@ -42,6 +56,17 @@ export function ApprovalCard(props: {
   let alwaysAllowButton: HTMLButtonElement | undefined;
   const report = createMemo(() => feedbackApproval(props.approval));
   const cut = () => approvalIsCut(props.approval);
+  const appTool = createMemo(() => appToolCall(props.approval));
+  const appToolFields = createMemo(() => (appTool() ? appToolInputFields(props.approval.command) : null));
+  const cardTitle = () => {
+    const call = appTool();
+    return call ? t("prompt.approval.title.appTool", { ...call }) : t(approvalTitle(props.approval));
+  };
+  const cardSubtitle = () => {
+    if (!appTool()) return props.approval.reason ? sourceText(props.approval.reason) : undefined;
+    const agent = props.agentName;
+    return agent ? t("prompt.approval.appTool.agentAsks", { agent }) : t("prompt.approval.appTool.asks");
+  };
   const mediaSource = () => {
     const media = props.media;
     const approval = props.approval;
@@ -71,6 +96,7 @@ export function ApprovalCard(props: {
     };
   });
   const mediaOffer = () => mediaRead()?.media ?? null;
+  const hold = createAnswerHold(() => (mediaOffer() ? props.onHold : undefined));
   const creditsHold = () => {
     const hold = mediaRead()?.hold;
     const controls = props.media?.hold;
@@ -87,6 +113,7 @@ export function ApprovalCard(props: {
     if (submitting()) return;
     setSubmitting(true);
     setAccepting(decision === "accept");
+    hold.begin();
     const allowMedia = props.media?.allow;
     try {
       const completed = await (decision === "decline"
@@ -94,13 +121,27 @@ export function ApprovalCard(props: {
         : choice && allowMedia
           ? allowMedia(props.approval, choice)
           : props.onApprove());
-      if (!completed) setSubmitting(false);
+      if (completed) {
+        hold.answered(decision === "accept" ? "accepted" : "declined");
+        return;
+      }
+      setSubmitting(false);
+      hold.release();
     } catch (error) {
       toast.error(errorMessage(error, t("prompt.approval.answerFailed")), {
         report: { operation: "turn", source: "system", cause_code: classifyFailure(error) },
       });
       setSubmitting(false);
+      hold.release();
     }
+  };
+  const answerKey = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || submitting() || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (typingTarget(event.target)) return;
+    const decision = APPROVAL_KEY_DECISIONS[event.key];
+    if (!decision || (decision === "accept" && cut())) return;
+    event.preventDefault();
+    void submit(decision);
   };
   const alwaysAllow = async () => {
     const grant = props.onAlwaysAllow;
@@ -129,23 +170,34 @@ export function ApprovalCard(props: {
             )}
           </Show>
           <Show when={mediaOffer()}>
-            {(offer) => (
-              <MediaApprovalCard
-                offer={offer()}
-                agentName={props.agentName}
-                submitting={submitting()}
-                onDeny={() => void submit("decline")}
-                onAllow={(choice) => void submit("accept", choice)}
-                onSetDefault={setMediaDefault()}
-              />
-            )}
+            {(offer) => {
+              const card = (step: () => AnswerStep) => {
+                const answered = () => <MediaAnswerCard offer={offer()} accepted={step() === "accepted"} />;
+                return (
+                  <Show when={step() === "pending"} fallback={answered()}>
+                    <MediaApprovalCard
+                      offer={offer()}
+                      agentName={props.agentName}
+                      submitting={submitting()}
+                      onDeny={() => void submit("decline")}
+                      onAllow={(choice) => void submit("accept", choice)}
+                      onSetDefault={setMediaDefault()}
+                    />
+                  </Show>
+                );
+              };
+              return (
+                <ResultWave step={hold.step()} transition={answerTransition} render={card} onSettle={hold.settle} />
+              );
+            }}
           </Show>
           <Show when={genericCard()}>
             <UiBlockCard
               class="approval-card"
+              elementRef={(element) => element.addEventListener("keydown", answerKey)}
               status="pending"
-              title={t(approvalTitle(props.approval))}
-              subtitle={props.approval.reason ? sourceText(props.approval.reason) : undefined}
+              title={cardTitle()}
+              subtitle={cardSubtitle()}
               busy={submitting()}
               waiting
               actions={
@@ -157,6 +209,7 @@ export function ApprovalCard(props: {
                     disabled={submitting()}
                     data-cuelume-tap="close"
                     data-cuelume-emphasis="normal"
+                    aria-keyshortcuts="2"
                     onClick={() => void submit("decline")}
                   >
                     {t("prompt.approval.deny")}
@@ -179,6 +232,7 @@ export function ApprovalCard(props: {
                       size="sm"
                       type="button"
                       disabled={submitting()}
+                      aria-keyshortcuts="1"
                       onClick={() => void submit("accept")}
                     >
                       {t("prompt.approval.allow")}
@@ -187,15 +241,22 @@ export function ApprovalCard(props: {
                 </>
               }
             >
-              <Show when={props.approval.command}>
-                {(command) => (
-                  <div class="approval-command-block">
-                    <Show when={props.approval.cwd}>
-                      <div class="approval-cwd">{props.approval.cwd}</div>
-                    </Show>
-                    <code>{command()}</code>
-                  </div>
-                )}
+              <Show
+                when={appToolFields()}
+                fallback={
+                  <Show when={props.approval.command}>
+                    {(command) => (
+                      <div class="approval-command-block">
+                        <Show when={props.approval.cwd}>
+                          <div class="approval-cwd">{props.approval.cwd}</div>
+                        </Show>
+                        <code>{command()}</code>
+                      </div>
+                    )}
+                  </Show>
+                }
+              >
+                {(fields) => <AppToolInput fields={fields()} />}
               </Show>
               <Show when={props.approval.kind === "file-change"}>
                 <div class="approval-detail-row">
@@ -550,6 +611,22 @@ function approvalTitle(approval: AgentApproval | undefined) {
   return "prompt.approval.title.permissions";
 }
 
+function AppToolInput(props: { fields: readonly AppToolInputField[] }) {
+  const { t } = useText();
+  return (
+    <dl class="approval-input-fields" aria-label={t("prompt.approval.appTool.input")}>
+      <For each={props.fields}>
+        {(field) => (
+          <div class="approval-input-field">
+            <dt>{field.name}</dt>
+            <dd>{field.value}</dd>
+          </div>
+        )}
+      </For>
+    </dl>
+  );
+}
+
 function PermissionDetails(props: { permissions: AgentApproval["permissions"] }) {
   const { t } = useText();
   const details = createMemo(() => {
@@ -613,6 +690,22 @@ export function BrowserLocationCard(props: {
           </Button>
         </>
       }
+    />
+  );
+}
+
+function MediaAnswerCard(props: { offer: MediaApprovalOffer; accepted: boolean }) {
+  const { t } = useText();
+  const title = () =>
+    props.offer.kind === "image" ? t("prompt.mediaApproval.imageTitle") : t("prompt.mediaApproval.videoTitle");
+  return (
+    <UiBlockCard
+      class="approval-card"
+      status={props.accepted ? "answered" : "closed"}
+      outcome={props.accepted ? t("prompt.mediaApproval.allowed") : t("prompt.mediaApproval.denied")}
+      outcomeBadge
+      title={title()}
+      subtitle={props.offer.prompt}
     />
   );
 }

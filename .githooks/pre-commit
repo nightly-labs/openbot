@@ -21,6 +21,9 @@ hash_partly_staged() {
 hash_partly_staged >"$work/before"
 echo "Running staged format and lint checks..."
 bun run check:staged
+if grep -Fxq .github/workflows/ci.yml "$work/staged"; then
+  bun run check:ci-shards --fix
+fi
 hash_partly_staged >"$work/after"
 
 if [ -s "$work/fully-staged" ]; then

@@ -2,7 +2,6 @@ import { type InviteLinkOptions, parseInviteUrl, selfHostedApiOrigin } from "@op
 import type { AppFormat, MobileTranslate } from "@openbot/i18n/mobile";
 import { runTeamEffect } from "@openbot/team-client";
 import type { RemoteInvitePreview } from "@openbot/team-client/remote-directory";
-import type { UserErrorDetails } from "@openbot/user-errors";
 import * as Clipboard from "expo-clipboard";
 import { type Href, router } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
@@ -21,11 +20,13 @@ import { SERVER_ROLE_KEYS } from "@/features/servers/model/server-role";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { useLiveServerRecovery } from "@/features/workspace/context/server-recovery-countdown";
 import { ErrorReference } from "@/shared/components/error-reference";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { readClipboardText } from "@/shared/lib/clipboard";
 import { haptics } from "@/shared/lib/haptics";
 import { isIOS } from "@/shared/lib/platform";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { currentText, useText } from "@/shared/lib/text";
 
 const INVITE_PLACEHOLDER = "https://openbot.run/join?…";
@@ -64,7 +65,7 @@ export function AddServerScreen({
   underHeader?: boolean;
   localServerPathname?: LocalServerPathname;
 } = {}) {
-  const { t, format, errorDetails, sourceText } = useText();
+  const { t, format, errorMessage, sourceText } = useText();
   const [foreground, accentForeground, success] = useThemeColor(["foreground", "accent-foreground", "success"]);
   const { addRemoteServer, servers, teamDirectory } = useMobileWorkspace();
   const { session } = useMobileSession();
@@ -79,7 +80,7 @@ export function AddServerScreen({
   const reviewedInvite = request?.url ?? null;
   const [preview, setPreview] = useState<RemoteInvitePreview | null>(null);
   const [previewing, setPreviewing] = useState(false);
-  const [error, setError] = useState<UserErrorDetails | null>(null);
+  const [error, setError] = useState<SaveFailure | null>(null);
   const [joining, setJoining] = useState(false);
   const joinInFlight = useRef(false);
   usePreventRemove(joining, () => {});
@@ -102,7 +103,7 @@ export function AddServerScreen({
       (cause) => {
         if (!active) return;
         const text = currentText();
-        setError(text.errorDetails(cause, text.t("mobile.server.invite.loadFailed")));
+        setError({ message: text.errorMessage(cause, text.t("mobile.server.invite.loadFailed")), cause });
         setPreviewing(false);
       },
     );
@@ -129,7 +130,7 @@ export function AddServerScreen({
       setJoinedId(serverId);
       void haptics.notification("success");
     } catch (cause) {
-      setError(errorDetails(cause, t("mobile.server.invite.joinFailed")));
+      setError({ message: errorMessage(cause, t("mobile.server.invite.joinFailed")), cause });
       void haptics.notification("error");
       joinInFlight.current = false;
     }
@@ -154,11 +155,7 @@ export function AddServerScreen({
       <View className="items-center gap-2 px-4">
         {joinedId ? (
           <View className="mb-2 size-16 items-center justify-center rounded-full bg-control">
-            {connected ? (
-              <CircleCheck size={34} strokeWidth={1.8} color={success} />
-            ) : (
-              <Spinner size="md" color={String(foreground)} />
-            )}
+            {connected ? <CircleCheck size={34} color={success} /> : <Spinner size="md" color={String(foreground)} />}
           </View>
         ) : null}
         <Typography.Heading type="h3" align="center">
@@ -213,7 +210,7 @@ export function AddServerScreen({
               <QuickAction
                 accessibilityLabel={t("mobile.server.join.scan")}
                 disabled={joining}
-                icon={<ScanLine size={18} strokeWidth={1.8} color={foreground} />}
+                icon={<ScanLine size={18} color={foreground} />}
                 label={t("mobile.server.join.scanShort")}
                 onPress={() => {
                   Keyboard.dismiss();
@@ -226,7 +223,7 @@ export function AddServerScreen({
           {reviewedInvite ? (
             <View className="flex-row items-center gap-3 rounded-grouped bg-grouped px-4 py-3.5">
               <View className="size-11 items-center justify-center rounded-xl bg-accent">
-                <Server color={accentForeground} size={21} strokeWidth={1.8} />
+                <Server color={accentForeground} size={21} />
               </View>
               <View className="min-w-0 flex-1 gap-0.5">
                 <Typography.Paragraph weight="semibold" numberOfLines={1}>
@@ -245,14 +242,7 @@ export function AddServerScreen({
             </View>
           ) : null}
 
-          {error ? (
-            <View className="items-center gap-1">
-              <Typography.Paragraph accessibilityRole="alert" align="center" className="text-danger-text">
-                {error.message}
-              </Typography.Paragraph>
-              <ErrorReference reference={error.reference} align="center" />
-            </View>
-          ) : null}
+          <SaveError failure={error} align="center" />
 
           {!inviteLink.trim() ? null : preview || !reviewedInvite || previewing ? (
             <Button size="lg" isDisabled={!preview || joining || previewing} onPress={() => void joinServer()}>
@@ -331,7 +321,7 @@ function PasteInviteButton({ disabled, onPaste }: { disabled: boolean; onPaste: 
   return (
     <QuickAction
       disabled={disabled || !pasteable}
-      icon={<ClipboardPaste size={18} strokeWidth={1.8} color={foreground} />}
+      icon={<ClipboardPaste size={18} color={foreground} />}
       label={t("mobile.server.join.paste")}
       onPress={() => {
         void readClipboardText().then(

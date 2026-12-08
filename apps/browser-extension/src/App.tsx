@@ -9,6 +9,8 @@ import { useText } from "@openbot/ui/text";
 import { createSignal, createStore, Match, onSettled, Show, Switch } from "solid-js";
 import { AgentSettingsScreen } from "./AgentSettingsScreen";
 import {
+  accountApiHost,
+  type ConnectionBlock,
   endSession,
   readAccount,
   SignInIssue,
@@ -26,6 +28,7 @@ import { type ClientBrowserLink, createClientBrowserLink } from "./client-browse
 import {
   clearSession,
   type ExtensionSession,
+  forgetHostList,
   readServerId,
   readSession,
   saveServerId,
@@ -47,6 +50,7 @@ import {
   OPEN_X_CHAT_MESSAGE,
   OUTBOX_FLUSH_MESSAGE,
   PANEL_PORT,
+  PANEL_WINDOW_MESSAGE,
   X_PANEL_MESSAGE,
   type XSendResult,
   type XStatusAnswer,
@@ -70,6 +74,7 @@ function createSlowStep() {
 export function App() {
   const [session, setSession] = createSignal<ExtensionSession | null>(null);
   const [login, setLogin] = createSignal<CentralAuthState>({ status: "loading" });
+  const [connectionBlock, setConnectionBlock] = createSignal<ConnectionBlock | null>(null);
   let emailStart: { email: string; key: string; at: number } | null = null;
   let openTracked = false;
   const sessionCheck = createSlowStep();
@@ -81,6 +86,7 @@ export function App() {
   }
 
   async function signedIn(next: ExtensionSession, method: SignInMethod) {
+    await forgetHostList();
     await saveSession(next);
     setSession(next);
     void track("account_sign_in_completed", { method, result: "succeeded" });
@@ -89,6 +95,7 @@ export function App() {
 
   async function checkSession() {
     setLogin({ status: "loading" });
+    setConnectionBlock(null);
     sessionCheck.start();
     const saved = await readSession();
     if (!saved) {
@@ -109,10 +116,14 @@ export function App() {
       setSession(current);
       trackOpened(true);
       void identify(current);
-    } catch {
+    } catch (error) {
+      setConnectionBlock(error instanceof SignInIssue ? error.block : null);
       setLogin({
         status: "error",
-        issue: { code: "auth_api_unavailable", message: sourceText("error.auth.serviceUnavailable") },
+        issue:
+          error instanceof SignInIssue
+            ? error.issue
+            : { code: "auth_api_unavailable", message: sourceText("error.auth.serviceUnreachable") },
       });
     }
   }
@@ -174,19 +185,19 @@ export function App() {
         keyed
         fallback={
           <Show when={login().status !== "loading" || sessionCheck.slow()}>
-            <div class="ext-login">
-              <SignInScreen
-                login={login()}
-                onRetry={checkSession}
-                onRequestEmailCode={requestCode}
-                onVerifyEmailCode={verify}
-                onReset={async () => {
-                  emailStart = null;
-                  setLogin({ status: "signed_out" });
-                }}
-                onSignedIn={(next) => signedIn(next, "web")}
-              />
-            </div>
+            <SignInScreen
+              login={login()}
+              connectionBlock={connectionBlock()}
+              apiHost={accountApiHost()}
+              onRetry={checkSession}
+              onRequestEmailCode={requestCode}
+              onVerifyEmailCode={verify}
+              onReset={async () => {
+                emailStart = null;
+                setLogin({ status: "signed_out" });
+              }}
+              onSignedIn={signedIn}
+            />
           </Show>
         }
       >
@@ -212,6 +223,12 @@ interface ServerState {
   status: "listing" | "connecting" | "ready" | "failed" | "empty";
   message: string | null;
   offline: boolean;
+}
+
+async function reportPanelWindow(port: chrome.runtime.Port): Promise<void> {
+  if (await chrome.tabs.getCurrent()) return;
+  const { id } = await chrome.windows.getCurrent();
+  if (id !== undefined) port.postMessage(`${PANEL_WINDOW_MESSAGE}${id}`);
 }
 
 function ServerView(props: { session: ExtensionSession; onSignOut: () => void; onSessionEnded: () => void }) {
@@ -370,6 +387,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
   }
 
   async function listServers(current: HostConnection) {
+    await forgetHostList();
     const hosts = await current.listHosts();
     setView((draft) => {
       draft.hosts = hosts;
@@ -419,6 +437,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
     const holdPort = () => {
       if (closed) return;
       port = chrome.runtime.connect({ name: PANEL_PORT });
+      void reportPanelWindow(port).catch(() => undefined);
       port.onMessage.addListener((message: unknown) => {
         if (message === OPEN_X_CHAT_MESSAGE && view.status === "ready") void openChatFromX();
       });
@@ -451,7 +470,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
       return true;
     };
     chrome.runtime.onMessage.addListener(fromX);
-    const leave = () => void connection?.dispose();
+    const leave = () => void connection?.abandon();
     const networkBack = () => reconnects.networkRestored(view.hostId);
     window.addEventListener("pagehide", leave);
     window.addEventListener("online", networkBack);

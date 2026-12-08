@@ -8,6 +8,7 @@ import {
 import { supportedAttachmentExtensions } from "@openbot/contracts/attachment-files";
 import {
   type AccountUsageLimit,
+  type AgentModelChoice,
   type AgentWait,
   type ClientAgentModelOption,
   CUSTOM_PROVIDER_DEFAULT_INPUTS,
@@ -18,11 +19,12 @@ import {
   customProviderOfModel,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   DEFAULT_PROVIDER_ACCOUNT_ID,
+  isTeammateRequest,
   type QueueSnapshot,
   queueHoldWorker,
   routineRunsTurn,
   savedCustomModelId,
-  VOICE_MODELS,
+  whisperModelBytes,
 } from "@openbot/contracts/ipc";
 import {
   TEAM_ANY_FILE_ATTACHMENTS_CAPABILITY,
@@ -34,7 +36,7 @@ import {
 } from "@openbot/contracts/team-protocol/current";
 import { sourceText } from "@openbot/i18n/source";
 import { spentUsageWindow } from "@openbot/team-client/plan-limits";
-import { Button, CopyButton, Input, toast } from "@openbot/ui";
+import { Button, buttonVariants, CopyButton, DropdownMenu, Input, toast } from "@openbot/ui";
 import { findModelOption } from "@openbot/ui/components/provider-accounts";
 import { splitServiceName } from "@openbot/ui/components/provider-model-options";
 import { AwaitingReplies } from "@openbot/ui/features/conversation/AwaitingReplies";
@@ -49,7 +51,11 @@ import {
   ComposerUsageLimitNotice,
 } from "@openbot/ui/features/conversation/ComposerNotice";
 import { ComposerReplyPreview } from "@openbot/ui/features/conversation/ComposerReplyPreview";
-import { ComposerSendControl, type ComposerSendVoice } from "@openbot/ui/features/conversation/ComposerSendControl";
+import {
+  ComposerSendControl,
+  type ComposerSendVoice,
+  ComposerVoiceCallButton,
+} from "@openbot/ui/features/conversation/ComposerSendControl";
 import { ComposerStackCard } from "@openbot/ui/features/conversation/ComposerStackCard";
 import {
   ComposerCompactionNotice,
@@ -57,11 +63,16 @@ import {
   contextUsageView,
 } from "@openbot/ui/features/conversation/ContextUsage";
 import { type OpenWaitItem, OpenWaits } from "@openbot/ui/features/conversation/OpenWaits";
+import {
+  countOpenRequests,
+  RequestsInbox,
+  type RequestsInboxExit,
+} from "@openbot/ui/features/conversation/requests/RequestsInbox";
 import { SpeakingBar } from "@openbot/ui/features/conversation/SpeakingBar";
 import { ComposerVoiceControls } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
 import { useText } from "@openbot/ui/text";
 import { usesTouchLayout } from "@openbot/ui/utils";
-import { createEffect, createMemo, createSignal, createStore, Loading, lazy, Show, snapshot } from "solid-js";
+import { createEffect, createMemo, createSignal, createStore, For, Loading, lazy, Show, snapshot } from "solid-js";
 import { reportErrorBanner, reportNotification } from "../../error-reports";
 import { deviceSendShortcut, sendShortcutAriaKey, sendShortcutHintKey } from "../../send-shortcut-preference";
 import { readableAgentError } from "../agents/agent-error-text";
@@ -103,6 +114,12 @@ export function ConversationComposer() {
     currentChatErrorLink,
     currentChatErrorDetails,
     currentChatErrorNotice,
+    currentChatErrorRetry,
+    currentRetryModels,
+    currentRetriedTurn,
+    retryingTurn,
+    retryCurrentTurn,
+    dismissRetriedTurn,
     currentDraft,
     dismissCurrentChatErrors,
     installedSkills,
@@ -131,6 +148,10 @@ export function ConversationComposer() {
     reorderPresentedQueue,
     replyTarget,
     setComposerFocusRequest,
+    requestsInboxBody,
+    setRequestsInboxBody,
+    requestsInboxFocusRequest,
+    setRequestsInboxFocusRequest,
     setAttachmentPickerElement,
     setShowComposerActions,
     showComposerActions,
@@ -140,6 +161,7 @@ export function ConversationComposer() {
     submitComposer,
     steerComposer,
     composerAnswersPrompt,
+    composerAnswerStep,
     submitting,
     rowDraftAttachments,
     currentPastePreviews,
@@ -161,7 +183,6 @@ export function ConversationComposer() {
     voiceConversationAvailable,
     voiceConversationOpen,
     toggleVoiceConversation,
-    sendStarting,
     channel,
     providerSilentMinutes,
     providerOffline,
@@ -196,14 +217,12 @@ export function ConversationComposer() {
   };
   const openVoiceConversation = () =>
     voiceConversationAvailable() && !voiceConversationOpen() ? toggleVoiceConversation : undefined;
-  const sendVoice = (): ComposerSendVoice | undefined => {
-    if (!(props.agent || channel) || !voiceConversationAvailable()) return undefined;
-    if (composerHasContent() || editingDeliveryId() || sharedVoicePhase() !== "idle") return undefined;
-    if (attachmentBusy() || uploadFailed() || submitting() || !agentReady() || providerUpdateRequired())
-      return undefined;
-    if (voiceConversationOpen()) return "end";
-    return sendStarting() ? undefined : "start";
+  const callVoice = (): ComposerSendVoice | undefined => {
+    if (!(props.agent || channel) || !voiceConversationAvailable() || voicePhase() === "recording") return undefined;
+    return voiceConversationOpen() ? "end" : "start";
   };
+  const callBlocked = () =>
+    callVoice() === "start" && (!agentReady() || Boolean(providerUpdateRequired()) || sharedVoicePhase() !== "idle");
   const savePending = () => Boolean(editingDeliveryId() && editingPendingSave());
   const uploadFiles = createMemo(() =>
     currentUploads().flatMap((upload) =>
@@ -283,13 +302,78 @@ export function ConversationComposer() {
     );
     return keyError ? props.onManageProviders : undefined;
   };
+  const errorBannerHasAction = () =>
+    Boolean(updateOpenCodeKey() || currentChatErrorRetry() || currentChatErrorLink() || currentChatErrorDetails());
+  const retryModelName = (choice: AgentModelChoice) =>
+    findModelOption(props.modelOptions, props.agentStatus.providers, choice.provider, choice.model)?.name ??
+    choice.model;
+  const chatErrorTitle = () => {
+    const retry = currentChatErrorRetry();
+    if (!retry) return currentChatErrorRun() ?? undefined;
+    return t("chat.retry.title", {
+      provider: retry.provider ?? t("chat.activity.retryProviderFallback"),
+      count: retry.offer.attempts,
+    });
+  };
+  const retriedText = () => {
+    const retried = currentRetriedTurn();
+    if (!retried) return null;
+    return retried.model
+      ? t("chat.retry.retriedOn", { model: retryModelName(retried.model) })
+      : t("chat.retry.retried");
+  };
+  const retryActions = (models: readonly AgentModelChoice[]) => (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        type="button"
+        loading={retryingTurn()}
+        loadingLabel={t("chat.retry.pending")}
+        onClick={() => void retryCurrentTurn()}
+      >
+        {t("common.retry")}
+      </Button>
+      <Show when={models.length === 1 ? models[0] : undefined}>
+        {(model) => (
+          <Button
+            variant="outline"
+            size="sm"
+            type="button"
+            disabled={retryingTurn()}
+            onClick={() => void retryCurrentTurn(model())}
+          >
+            {t("chat.retry.retryOn", { model: retryModelName(model()) })}
+          </Button>
+        )}
+      </Show>
+      <Show when={models.length > 1}>
+        <DropdownMenu.Root placement="top-end">
+          <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "sm" })} disabled={retryingTurn()}>
+            {t("chat.retry.retryOnMenu")}
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content>
+              <For each={models}>
+                {(model) => (
+                  <DropdownMenu.Item onSelect={() => void retryCurrentTurn(model)}>
+                    {retryModelName(model)}
+                  </DropdownMenu.Item>
+                )}
+              </For>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      </Show>
+    </>
+  );
   const errorInChat = (error: string) => {
     for (let index = props.messages.length - 1; index >= 0; index -= 1) {
       const message = props.messages[index];
       if (message?.author === "you") return false;
       const marker = message?.actionMarker;
       if (
-        (marker?.kind === "sign-in-failure" || marker?.kind === "no-answer") &&
+        (marker?.kind === "sign-in-failure" || (marker?.kind === "no-answer" && !errorBannerHasAction())) &&
         readableAgentError(marker.text) === error
       )
         return true;
@@ -297,6 +381,7 @@ export function ConversationComposer() {
     return false;
   };
   const errorBannerAction = () => {
+    if (currentChatErrorRetry()) return retryActions(currentRetryModels());
     const updateKey = updateOpenCodeKey();
     if (updateKey)
       return (
@@ -493,7 +578,10 @@ export function ConversationComposer() {
   const sendLabel = () => {
     if (editingDeliveryId()) return t("composer.send.saveQueued");
     if (voicePhase() === "recording") return t("composer.send.voice");
-    return composerAnswersPrompt() ? t("composer.send.answer") : t("composer.send.message");
+    const step = composerAnswerStep();
+    if (!step) return t("composer.send.message");
+    if (step.total === 1) return t("composer.send.answer");
+    return step.current < step.total ? t("composer.send.nextQuestion") : t("composer.send.answers");
   };
   const sendKeyShortcuts = () =>
     voicePhase() === "recording" ? undefined : sendShortcutAriaKey(deviceSendShortcut(props.platform));
@@ -514,8 +602,6 @@ export function ConversationComposer() {
           voicePhase() !== "recording",
       )}
       onStop={props.onStop}
-      voice={sendVoice()}
-      onVoice={toggleVoiceConversation}
       label={sendLabel()}
       keyShortcuts={sendKeyShortcuts()}
       title={sendTitle()}
@@ -533,6 +619,35 @@ export function ConversationComposer() {
       busy={submitting()}
       onSend={sendFromButton}
     />
+  );
+  const [openRequests, setOpenRequests] = createSignal(0);
+  const [requestsTakeFocus, setRequestsTakeFocus] = createSignal(false);
+  const [requestsArrivalFocus, setRequestsArrivalFocus] = createSignal(0);
+  createEffect(currentChatConversationKey, () => {
+    setRequestsTakeFocus(true);
+  });
+  createEffect(composerHasContent, (content) => {
+    if (content) setRequestsTakeFocus(false);
+  });
+  createEffect(
+    () => requestsTakeFocus() && openRequests() > 0 && !composerHasContent() && !sideThreadOpen() && !usesTouchLayout(),
+    (ready) => {
+      if (!ready) return;
+      const take = () => {
+        if (!focusIsFreeForRequests()) return;
+        setRequestsTakeFocus(false);
+        setRequestsArrivalFocus((current) => current + 1);
+      };
+      const keepComposer = () => setRequestsTakeFocus(false);
+      const frame = requestAnimationFrame(take);
+      document.addEventListener("focusin", take);
+      document.addEventListener("pointerdown", keepComposer, true);
+      return () => {
+        cancelAnimationFrame(frame);
+        document.removeEventListener("focusin", take);
+        document.removeEventListener("pointerdown", keepComposer, true);
+      };
+    },
   );
   return (
     <Show
@@ -566,6 +681,25 @@ export function ConversationComposer() {
       </Show>
     );
   }
+  function focusRequestsInbox(): boolean {
+    const body = requestsInboxBody();
+    if (!body || countOpenRequests(body) === 0) return false;
+    setRequestsInboxFocusRequest((current) => current + 1);
+    return true;
+  }
+  function focusIsFreeForRequests(): boolean {
+    const active = document.activeElement;
+    return !active || active === document.body || active.closest(".composer-wrap") !== null;
+  }
+  function leaveRequestsInbox(exit: RequestsInboxExit): void {
+    setRequestsTakeFocus(exit === "answered");
+    setComposerFocusRequest((current) => current + 1);
+  }
+  function typeIntoComposer(text: string): void {
+    setRequestsTakeFocus(false);
+    updateCurrentDraft({ text });
+    setComposerFocusRequest((current) => current + 1);
+  }
   function ComposerBody() {
     return (
       <div class={["composer-wrap", { "conversation-covered": sideThreadOpen() }]} inert={sideThreadOpen()}>
@@ -581,6 +715,17 @@ export function ConversationComposer() {
           )}
         </Show>
         <div class="composer-stack">
+          <RequestsInbox
+            agentName={channel ? undefined : props.agent?.name}
+            focusRequest={requestsInboxFocusRequest()}
+            arrivalFocusRequest={requestsArrivalFocus()}
+            onLeave={leaveRequestsInbox}
+            onType={typeIntoComposer}
+            onCountChange={setOpenRequests}
+            bodyRef={(element, attached) =>
+              setRequestsInboxBody((current) => (attached ? element : current === element ? undefined : current))
+            }
+          />
           <ComposerStackCard when={awaitingVisible() && awaitingReplies()}>
             {(items) => (
               <AwaitingReplies
@@ -634,6 +779,11 @@ export function ConversationComposer() {
                       routineRuns={props.queue?.deliveries.some(
                         (delivery) =>
                           delivery.sender.kind === "routine" &&
+                          (delivery.status === "starting" || delivery.status === "running"),
+                      )}
+                      agentRequestRuns={props.queue?.deliveries.some(
+                        (delivery) =>
+                          isTeammateRequest(delivery) &&
                           (delivery.status === "starting" || delivery.status === "running"),
                       )}
                       onRunAsTask={props.threads?.onRunQueuedMessage}
@@ -847,7 +997,7 @@ export function ConversationComposer() {
             {(message) => (
               <ComposerErrorBanner
                 message={message()}
-                title={currentChatErrorRun() ?? undefined}
+                title={chatErrorTitle()}
                 tone={chatErrorTone()}
                 reference={currentChatErrorReference()}
                 onShown={() => reportErrorBanner(message(), "turn")}
@@ -859,6 +1009,9 @@ export function ConversationComposer() {
                 action={errorBannerAction()}
               />
             )}
+          </ComposerStackCard>
+          <ComposerStackCard when={currentChatError() ? null : retriedText()}>
+            {(text) => <ComposerNotice tone="info" body={text()} onDismiss={dismissRetriedTurn} />}
           </ComposerStackCard>
         </div>
         <div
@@ -898,7 +1051,7 @@ export function ConversationComposer() {
                 !agentReady()
                   ? props.agentsConnecting
                     ? t("common.connecting")
-                    : props.runtime
+                    : props.runtime || props.server?.kind === "remote"
                       ? props.server?.state === "online"
                         ? t("composer.placeholder.hostSetup")
                         : props.server?.hostedSleep === "sleeping"
@@ -928,6 +1081,7 @@ export function ConversationComposer() {
               }}
               onSubmit={submitComposer}
               onSteer={steerOnTab()}
+              onArrowUpWhenEmpty={focusRequestsInbox}
               sendShortcut={deviceSendShortcut(props.platform)}
               dictation={{ text: voiceLiveText(), final: voicePhase() === "transcribing" }}
               onPasteFiles={(files, selection, text) => pasteFiles(files, selection, undefined, text)}
@@ -987,6 +1141,16 @@ export function ConversationComposer() {
                   </Button>
                 )}
               </Show>
+              <Show when={callVoice()}>
+                {(voice) => (
+                  <ComposerVoiceCallButton
+                    voice={voice()}
+                    class={voice() === "end" ? "voice-button voice-button-active" : "dictation-button"}
+                    disabled={callBlocked()}
+                    onVoice={toggleVoiceConversation}
+                  />
+                )}
+              </Show>
               <Show when={voiceAvailable()} fallback={<SendControl />}>
                 <ComposerVoiceControls
                   phase={voicePhase()}
@@ -1029,13 +1193,6 @@ function openWaitItems(waits: readonly AgentWait[], queue: QueueSnapshot | undef
 const QueuePanel = lazy(() =>
   import("@openbot/ui/features/conversation/QueuePanel").then((module) => ({ default: module.QueuePanel })),
 );
-
-function whisperModelBytes(): number {
-  return (
-    VOICE_MODELS.flatMap((model) => (model.kind === "local" && model.id === "whisper-turbo" ? [model.bytes] : []))[0] ??
-    0
-  );
-}
 
 function opencodeModelName(option: ClientAgentModelOption): string {
   return splitServiceName("opencode", option.name).name;

@@ -121,11 +121,13 @@ export const messages = {
   "composer.voice.limitReached": "De opname is gestopt bij de limiet van 10 minuten. Wat je zei staat in het bericht.",
   "composer.voice.microphoneStopped": "De microfoon is gestopt. Wat je tot dan zei, staat in het bericht.",
   "composer.voice.languageNotice":
-    "Dicteren kent 25 Europese talen, zoals Engels. Andere talen hebben een groter model nodig ({size}), en de tekst verschijnt pas na het stoppen.",
+    "Dicteren herkent zelf de taal, in 25 Europese talen zoals Engels. Voor een andere taal, of als je woorden in de verkeerde taal verschijnen, gebruik je een groter model ({size}). De tekst verschijnt dan pas na het stoppen.",
   "composer.voice.languageNotice.action": "Ik spreek een andere taal",
   "composer.send.saveQueued": "Bericht in wachtrij opslaan",
   "composer.send.voice": "Spraakbericht sturen",
   "composer.send.message": "Bericht sturen",
+  "composer.send.nextQuestion": "Volgende vraag",
+  "composer.send.answers": "Antwoorden sturen",
   "composer.send.stop": "Agent stoppen",
   "composer.send.hint.enter": "Sturen (Enter). Shift+Enter voegt een nieuwe regel toe.",
   "composer.send.hint.modEnterMac": "Sturen (⌘Enter). Enter voegt een nieuwe regel toe.",
@@ -152,6 +154,14 @@ export const messages = {
   "composer.voice.prepareFailed": "Kan het spraakmodel niet voorbereiden. Probeer het opnieuw.",
   "composer.voice.noSpeechRecorded": "Er is geen spraak opgenomen.",
   "composer.voice.noSpeechDetected": "Er is geen spraak gedetecteerd.",
+  "composer.voice.silentMicrophone": "De microfoon ‘{microphone}’ stuurde geen geluid.",
+  "composer.voice.silentMicrophoneUnnamed": "De microfoon stuurde geen geluid.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Open Systeeminstellingen → Geluid en kies je microfoon onder Invoer. Controleer ook of de microfoon is toegestaan in Systeeminstellingen → Privacy en beveiliging → Microfoon.",
+  "composer.voice.silentMicrophoneHelp.windows":
+    "Open Instellingen → Systeem → Geluid en kies je microfoon onder Invoer.",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Open de geluidsinstellingen van je computer en kies je microfoon als invoerapparaat.",
   "composer.voice.readFailed": "Kan het antwoord niet voorlezen.",
   "composer.voice.languageUnsupported": "Kan het antwoord niet voorlezen. Deze taal is nog niet beschikbaar.",
   "composer.error.saveEditTryAgain": "Kan deze wijziging niet opslaan op deze computer. Probeer het opnieuw.",

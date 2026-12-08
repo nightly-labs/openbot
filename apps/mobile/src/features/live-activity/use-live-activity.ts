@@ -2,6 +2,10 @@ import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
 import type { AgentEvent, AvatarColor, DynamicIslandAgentIdentity, TeamRealtimeEvent } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
+  ANDROID_LIVE_ACTIVITY_PUSH_ROUTES,
+  type AndroidLiveActivityPushRegistration,
+} from "@openbot/contracts/team-protocol/live-activity-push-android-v1";
+import {
   LIVE_ACTIVITY_PUSH_ROUTES,
   type LiveActivityPushRegistration,
 } from "@openbot/contracts/team-protocol/live-activity-push-v1";
@@ -24,12 +28,12 @@ import {
 } from "@openbot/team-client/live-activity-props";
 import { encodeLiveActivityBytes } from "@openbot/team-client/live-activity-seal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useLiveActivitiesPreference } from "@/features/settings/model/live-activities";
 import {
   effectiveServerNotificationSetting,
+  mutedAgentIds,
   useSyncedNotificationLevels,
 } from "@/features/settings/model/notification-levels";
 import {
@@ -39,7 +43,9 @@ import {
 } from "@/features/settings/model/push-notifications";
 import type { LiveWorkspaceStore } from "@/features/workspace/model/live-workspace-store";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
+import { isAndroid } from "@/shared/lib/platform";
 import { usePushEnvironment } from "@/shared/lib/push-environment";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentLocale, currentText } from "@/shared/lib/text";
 import { agentLiveActivity } from "./agent-live-activity";
 import type { AgentLiveActivityNative } from "./agent-live-activity.types";
@@ -69,6 +75,7 @@ const BACKGROUND_PUBLISH_INTERVAL_MS = 1000;
 const BLOUBS_PER_PAUSE = 4;
 const AWAY_COLOR_MOOD: LiveActivityMood = "idle";
 const MAX_TIMER_MS = 2_147_483_647;
+const PUSH_ROUTES = isAndroid ? ANDROID_LIVE_ACTIVITY_PUSH_ROUTES : LIVE_ACTIVITY_PUSH_ROUTES;
 
 type BloubAgent = Pick<DynamicIslandAgentIdentity, "avatarSeed" | "avatarHue" | "avatarColor">;
 
@@ -141,6 +148,7 @@ export function useLiveActivity({
   const [request, setRequest] = useState<LiveActivityRequest | null>(null);
   const disposed = useRef(false);
   const registered = useRef<{ serverId: string; key: string } | null>(null);
+  const hostRegistered = useRef<string | null>(null);
   const registrationQueue = useRef<Promise<void>>(Promise.resolve());
   const enqueueRegistration = useCallback((run: () => Promise<void>) => {
     registrationQueue.current = registrationQueue.current.then(run).catch(() => undefined);
@@ -277,6 +285,7 @@ export function useLiveActivity({
       if (!hiddenServers) return;
       const phoneSecret = secretRef.current;
       if (!phoneSecret) return;
+      if (!force && hostOwnsShownActivity()) return;
       const shownOrder = serverOrder.current.filter((serverId) => !hiddenServers.has(serverId));
       const presentation = live.coordinator.presentation(shownOrder);
       const { unreadAgentIds, unreadCounts } = liveState.get();
@@ -325,6 +334,13 @@ export function useLiveActivity({
         });
       }
       void syncFor(live.native).show(fitted, foregroundRef.current ? undefined : staleDate.current);
+
+      function hostOwnsShownActivity(): boolean {
+        if (!isAndroid || foregroundRef.current || !live) return false;
+        const hostServer = hostRegistered.current;
+        if (hostServer === null || hostServer !== pushServerRef.current) return false;
+        return live.native.starter.getInstances().length > 0;
+      }
 
       function workingThread(): string | null {
         const working = live?.coordinator.workingTurn(presentation);
@@ -516,7 +532,7 @@ export function useLiveActivity({
       );
       return;
     }
-    Alert.alert(t("mobile.liveActivity.confirm.title"), command, [
+    showConfirmSheet(t("mobile.liveActivity.confirm.title"), command, [
       { text: t("mobile.liveActivity.confirm.cancel"), style: "cancel" },
       { text: t("mobile.liveActivity.confirm.approve"), onPress: perform },
     ]);
@@ -536,6 +552,19 @@ export function useLiveActivity({
       }),
     [publish],
   );
+
+  useEffect(() => {
+    if (!live) return;
+    const apply = () => {
+      const synced = useSyncedNotificationLevels.getState().servers;
+      for (const serverId of serverIds) live.coordinator.setQuietAgentIds(serverId, mutedAgentIds(synced[serverId]));
+      publish();
+    };
+    apply();
+    return useSyncedNotificationLevels.subscribe((state, previous) => {
+      if (state.servers !== previous.servers) apply();
+    });
+  }, [live, serverIds, publish]);
 
   useEffect(() => {
     let muteEnd: ReturnType<typeof setTimeout> | null = null;
@@ -604,9 +633,7 @@ export function useLiveActivity({
       storage: liveActivityRegistrationFile,
       remove: (serverId) =>
         new Promise<void>((resolve, reject) => {
-          void enqueueRegistration(() =>
-            postRef.current(serverId, LIVE_ACTIVITY_PUSH_ROUTES.remove, {}).then(resolve, reject),
-          );
+          void enqueueRegistration(() => postRef.current(serverId, PUSH_ROUTES.remove, {}).then(resolve, reject));
         }),
     });
     removals.current = created;
@@ -651,6 +678,7 @@ export function useLiveActivity({
     const previous = registered.current;
     if (previous && previous.serverId !== pushServerId) {
       registered.current = null;
+      hostRegistered.current = null;
       void removals.current?.remove(previous.serverId);
     }
     if (!pushServerOnline && registered.current) registered.current = { ...registered.current, key: "" };
@@ -671,10 +699,9 @@ export function useLiveActivity({
         }
       }
       keepAvatars();
-      const registration: LiveActivityPushRegistration = {
+      const common: AndroidLiveActivityPushRegistration = {
         serverId: pushServerId,
         token: pushToken,
-        environment,
         secret: encodeLiveActivityBytes(liveActivityHostKeys(secret, pushServerId).secret),
         locale: currentLocale(),
         away: !foreground,
@@ -688,18 +715,22 @@ export function useLiveActivity({
           return file ? [{ agentId: agent.id, file }] : [];
         }),
       };
+      const registration: AndroidLiveActivityPushRegistration | LiveActivityPushRegistration = isAndroid
+        ? common
+        : { ...common, environment };
       const key = JSON.stringify(registration);
       await enqueueRegistration(async () => {
         if (cancelled || disposed.current || registered.current?.key === key) return;
         registered.current = { serverId: pushServerId, key: "" };
         removals.current?.register(pushServerId);
         try {
-          await post(pushServerId, LIVE_ACTIVITY_PUSH_ROUTES.register, { ...registration });
+          await post(pushServerId, PUSH_ROUTES.register, { ...registration });
         } catch {
           return;
         }
         if (!cancelled && registered.current?.serverId === pushServerId) {
           registered.current = { serverId: pushServerId, key };
+          hostRegistered.current = pushServerId;
           removals.current?.register(pushServerId);
         }
       });
@@ -732,11 +763,13 @@ export function useLiveActivity({
       resetLiveActivityActions();
       const previous = registered.current;
       registered.current = null;
+      hostRegistered.current = null;
       if (previous) {
-        void enqueueRegistration(() => postRef.current(previous.serverId, LIVE_ACTIVITY_PUSH_ROUTES.remove, {}));
+        void enqueueRegistration(() => postRef.current(previous.serverId, PUSH_ROUTES.remove, {}));
       }
       void resetLiveActivitySecret().catch(() => undefined);
       if (!live) return;
+      live.native.setSealKeys(null, unreadableProps(currentText().t));
       live.native.removeAvatars(new Set());
       avatars.current.clear();
       keptAvatars.current = 0;

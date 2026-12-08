@@ -3,8 +3,18 @@ import { LICENSE_TIERS, licenseMonthlyCredits } from "@openbot/contracts/license
 import { isOneOf } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import { type AccountAnalytics, NO_ACCOUNT_ANALYTICS } from "./account-analytics";
-import { type BillingError, type BillingOperationError, billingCall } from "./billing-errors";
+import { billingWalletChanged } from "./billing-copy-notice";
+import { type BillingError, BillingOperationError, billingCall } from "./billing-errors";
 import { ledgerTenthsSql } from "./credit-balance-snapshots";
+import { replicaFirstRow } from "./token-owner-reads";
+
+function welcomeEmailStatement(database: D1Database, userId: string): D1PreparedStatement {
+  return database.prepare("SELECT lower(email) AS email FROM users WHERE id = ?1").bind(userId);
+}
+
+export function serverOwnerStatement(database: D1Database, serverId: string): D1PreparedStatement {
+  return database.prepare("SELECT owner_user_id FROM remote_hosts WHERE host_id = ?1").bind(serverId);
+}
 
 export function welcomeGrantId(userId: string): string {
   return `${WELCOME_SOURCE}:${userId}`;
@@ -25,6 +35,22 @@ const EXPIRE_BATCH = 50;
 const WELCOME_TENTHS = creditTenths(CREDIT_WELCOME);
 const WELCOME_SOURCE = "welcome";
 const WELCOME_ENDS_AT = Date.UTC(9999, 11, 31);
+const WELCOME_KNOWN_LIMIT = 5_000;
+const welcomeGrantedUsers = new WeakMap<D1Database, Set<string>>();
+
+function welcomeGranted(database: D1Database, userId: string): boolean {
+  return welcomeGrantedUsers.get(database)?.has(userId) ?? false;
+}
+
+function rememberWelcomeGranted(database: D1Database, userId: string): void {
+  let users = welcomeGrantedUsers.get(database);
+  if (!users) {
+    users = new Set();
+    welcomeGrantedUsers.set(database, users);
+  }
+  if (users.size >= WELCOME_KNOWN_LIMIT) users.clear();
+  users.add(userId);
+}
 
 function gmailInboxSql(email: string): string {
   const plus = `CASE WHEN instr(${email}, '+') BETWEEN 1 AND instr(${email}, '@') THEN instr(${email}, '+') ELSE instr(${email}, '@') END`;
@@ -43,6 +69,7 @@ export interface CreditGrantsOptions {
   billing: D1Database;
   now: () => number;
   analytics?: AccountAnalytics;
+  replicaOwnerReads?: boolean;
 }
 
 interface ExpiredGrantRow {
@@ -72,6 +99,7 @@ interface LicenseRow {
 
 interface DueGrantRow {
   grant_id: string;
+  user_id: string | null;
 }
 
 interface WelcomeUser {
@@ -110,8 +138,10 @@ function licenseGrantTenths(row: LicenseRow): number {
   );
 }
 
+export const LICENSE_GRANT_PREFIX = "license:";
+
 function licenseSource(subscriptionId: string): string {
-  return `license:${subscriptionId}`;
+  return `${LICENSE_GRANT_PREFIX}${subscriptionId}`;
 }
 
 function orderedGrantsSql(spent: string): string {
@@ -178,12 +208,14 @@ export class CreditGrants {
   readonly #billing: D1Database;
   readonly #now: () => number;
   readonly #analytics: AccountAnalytics;
+  readonly #replicaOwnerReads: boolean;
 
   constructor(options: CreditGrantsOptions) {
     this.#database = options.database;
     this.#billing = options.billing;
     this.#now = options.now;
     this.#analytics = options.analytics ?? NO_ACCOUNT_ANALYTICS;
+    this.#replicaOwnerReads = options.replicaOwnerReads === true;
   }
 
   readonly issue = Effect.fn("CreditGrants.issue")(function* (
@@ -251,6 +283,7 @@ export class CreditGrants {
       );
       if (inserted?.meta.changes !== 1) continue;
       issued += 1;
+      billingWalletChanged(license.user_id);
       this.#analytics.track(license.user_id, {
         name: "credit_action",
         action: "granted",
@@ -265,29 +298,37 @@ export class CreditGrants {
     this: CreditGrants,
     userId: string,
   ): Effect.fn.Return<boolean, Failure> {
-    const user = yield* this.#welcomeUser(userId);
+    if (welcomeGranted(this.#database, userId)) return false;
+    const user = this.#replicaOwnerReads ? yield* this.#replicaWelcomeUser(userId) : yield* this.#welcomeUser(userId);
     if (!user) return false;
     const known = yield* billingCall(() =>
       this.#billing
         .prepare(
-          `SELECT CASE WHEN EXISTS (SELECT 1 FROM credit_grants WHERE grant_id = ?1) THEN 1
+          `SELECT CASE WHEN EXISTS (SELECT 1 FROM credit_grants WHERE grant_id = ?1) THEN 2
                        WHEN ${welcomeInboxTakenSql("?2", "?3")} THEN 1
                        ELSE 0 END AS closed`,
         )
         .bind(welcomeGrantId(userId), userId, user.email)
         .first<{ closed: number }>(),
     );
+    if (known?.closed === 2) rememberWelcomeGranted(this.#database, userId);
     if (known?.closed) return false;
-    return yield* this.#issueWelcome(user);
+    return this.#replicaOwnerReads ? yield* this.issueWelcome(userId) : yield* this.#issueWelcome(user);
   }).bind(this);
 
   #welcomeUser(userId: string): Effect.Effect<WelcomeUser | null, Failure> {
-    return billingCall(() =>
-      this.#database
-        .prepare("SELECT lower(email) AS email FROM users WHERE id = ?1")
-        .bind(userId)
-        .first<{ email: string }>(),
-    ).pipe(Effect.map((row) => (row ? { userId, email: row.email } : null)));
+    return billingCall(() => welcomeEmailStatement(this.#database, userId).first<{ email: string }>()).pipe(
+      Effect.map((row) => (row ? { userId, email: row.email } : null)),
+    );
+  }
+
+  #replicaWelcomeUser(userId: string): Effect.Effect<WelcomeUser | null, Failure> {
+    return replicaFirstRow<{ email: string }>(this.#database, (database) =>
+      welcomeEmailStatement(database, userId),
+    ).pipe(
+      Effect.mapError(() => new BillingOperationError({})),
+      Effect.map((row) => (row ? { userId, email: row.email } : null)),
+    );
   }
 
   readonly issueWelcome = Effect.fn("CreditGrants.issueWelcome")(function* (
@@ -339,6 +380,8 @@ export class CreditGrants {
       ]),
     );
     if (!inserted?.results.length) return false;
+    rememberWelcomeGranted(this.#database, userId);
+    billingWalletChanged(userId);
     this.#analytics.track(userId, {
       name: "credit_action",
       action: "granted",
@@ -353,7 +396,7 @@ export class CreditGrants {
     const due = yield* billingCall(() =>
       this.#billing
         .prepare(
-          `SELECT g.grant_id FROM credit_grants g
+          `SELECT g.grant_id, g.user_id FROM credit_grants g
             WHERE g.status = 'active' AND g.expires_at <= ?1
               AND NOT EXISTS (
                 SELECT 1 FROM credit_holds h
@@ -369,6 +412,7 @@ export class CreditGrants {
         .all<DueGrantRow>(),
     );
     let expired = 0;
+    const changed: string[] = [];
     for (const row of due.results) {
       const [lost, closed] = yield* billingCall(() =>
         this.#billing.batch<ExpiredGrantRow>([
@@ -410,8 +454,10 @@ export class CreditGrants {
       );
       if (closed?.meta.changes !== 1) continue;
       expired += 1;
+      if (row.user_id !== null) changed.push(row.user_id);
       for (const entry of lost?.results ?? []) this.#trackExpired(yield* this.#withAccount(entry));
     }
+    billingWalletChanged(...changed);
     return expired;
   }).bind(this);
 
@@ -419,13 +465,13 @@ export class CreditGrants {
     const serverId = entry.server_id;
     if (entry.account_id !== null || serverId === null || this.#analytics === NO_ACCOUNT_ANALYTICS)
       return Effect.succeed(entry);
-    return billingCall(() =>
-      this.#database
-        .prepare("SELECT owner_user_id FROM remote_hosts WHERE host_id = ?1")
-        .bind(serverId)
-        .first<{ owner_user_id: string }>(),
-    ).pipe(
-      Effect.map((owner) => ({ ...entry, account_id: owner?.owner_user_id ?? null })),
+    const owner = this.#replicaOwnerReads
+      ? replicaFirstRow<{ owner_user_id: string }>(this.#database, (database) =>
+          serverOwnerStatement(database, serverId),
+        ).pipe(Effect.mapError(() => new BillingOperationError({})))
+      : billingCall(() => serverOwnerStatement(this.#database, serverId).first<{ owner_user_id: string }>());
+    return owner.pipe(
+      Effect.map((row) => ({ ...entry, account_id: row?.owner_user_id ?? null })),
       Effect.orElseSucceed(() => entry),
     );
   }

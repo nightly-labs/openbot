@@ -1,6 +1,6 @@
 {
   "platforms": ["android"],
   "android": {
-    "modules": ["run.openbot.mobile.notifications.PushKeysModule"]
+    "modules": ["run.openbot.mobile.notifications.PushKeysModule", "run.openbot.mobile.notifications.LiveUpdatesModule"]
   }
 }

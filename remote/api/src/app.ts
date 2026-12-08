@@ -1,4 +1,9 @@
-import type { RemoteAuthEvent } from "@openbot/contracts/signal-protocol/auth-events";
+import {
+  AUTH_EVENT_STORE_HEADER,
+  AUTH_EVENT_STORE_VERSION,
+  AUTH_EVENT_STORED_HEADER,
+  type RemoteAuthEvent,
+} from "@openbot/contracts/signal-protocol/auth-events";
 import {
   DISCORD_UPLOAD_BYTES_LIMIT,
   type DiscordApiErrorBody,
@@ -157,6 +162,12 @@ const authEventSchema = z.discriminatedUnion("type", [
     sessionId: z.string().min(1),
   }),
   z.object({
+    type: z.literal("remote-membership-revoked"),
+    hostId: z.string().min(1),
+    membershipId: z.string().min(1),
+    revokedAt: z.number().int().nonnegative(),
+  }),
+  z.object({
     type: z.literal("slack-route-revoked"),
     appId: z.string().min(1),
     teamId: z.string().min(1),
@@ -198,12 +209,17 @@ export interface RemoteApiAppOptions {
   ingressForward?: IngressForward | null;
   authEventApplied?: () => void;
   slackWorkspaceRemoved?: (removal: SlackWorkspaceRemoval) => Effect.Effect<void, { readonly message: string }>;
+  authEventStore?: AuthEventStore | null;
 }
 
 export interface SlackWorkspaceRemoval {
   appId: string;
   teamId: string;
   removedAt: number;
+}
+
+export interface AuthEventStore {
+  append(body: string): Effect.Effect<boolean>;
 }
 
 export function applyAuthEvent(signal: SignalService, event: RemoteAuthEvent): void {
@@ -215,6 +231,8 @@ export function applyAuthEvent(signal: SignalService, event: RemoteAuthEvent): v
     signal.revokeTelegramRoute(event.botId, event.chatId, event.through);
   else if (event.type === "discord-route-revoked") signal.revokeDiscordRoute(event.guildId, event.through);
   else if (event.type === "webhook-route-revoked") signal.revokeWebhookRoute(event.routeId, event.through);
+  else if (event.type === "remote-membership-revoked")
+    signal.revokeMembership(event.hostId, event.membershipId, event.revokedAt);
   else signal.revokeSession(event.sessionId, event.hostId);
 }
 
@@ -324,13 +342,20 @@ export function createRemoteApiApp(
         set.status = 400;
         return { error: { code: "invalid_event", message: "The auth event is invalid." } };
       }
+      const stored =
+        options.authEventStore && request.headers.get(AUTH_EVENT_STORE_HEADER) === AUTH_EVENT_STORE_VERSION
+          ? await runtime.runPromise(options.authEventStore.append(body))
+          : false;
       applyAuthEvent(signal, event);
       options.authEventApplied?.();
       if (handoff?.linked() && !(await handoff.authEvent(body))) {
         set.status = 503;
         return { error: { code: "handoff_unavailable", message: "The other Signal process did not take the event." } };
       }
-      return new Response(null, { status: 204 });
+      return new Response(null, {
+        status: 204,
+        ...(stored ? { headers: { [AUTH_EVENT_STORED_HEADER]: AUTH_EVENT_STORE_VERSION } } : {}),
+      });
     })
     .post(
       SLACK_EVENTS_PATH,
@@ -446,7 +471,8 @@ export function createRemoteApiApp(
         const result = await runtime.runPromise(signal.deliverWebhook(routeId, { ...signed, body }), {
           signal: request.signal,
         });
-        return answer(result.status);
+        const standardSenderAccepted = signed.format === STANDARD_WEBHOOKS_FORMAT && result.status === 202;
+        return answer(standardSenderAccepted ? 200 : result.status);
       },
       { parse: "none" },
     )
@@ -1041,6 +1067,7 @@ export function prometheusMetrics(
   turnRelays: TurnRelays,
   entry: SignalEntry,
   ingressForward: IngressForward | null = null,
+  processLines: readonly string[] = [],
 ): string {
   const metrics = signal.metrics();
   const relays = turnRelays.states().filter((relay) => relay.available !== null);
@@ -1124,6 +1151,7 @@ export function prometheusMetrics(
           `openbot_remote_ingress_forwards_received_total{result="refused"} ${ingressForward.metrics.refused}`,
         ]
       : []),
+    ...processLines,
     "",
   ].join("\n");
 }

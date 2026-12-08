@@ -139,7 +139,6 @@ export function ChatApprovalCard({
       await respond(decision);
       void haptics.notification("success");
     } catch (error) {
-      void haptics.notification("error");
       if (error instanceof InactiveRequestError) {
         showWarningAlert("turn", t("mobile.chat.approval.inactiveTitle"), error.message);
         return;
@@ -241,7 +240,7 @@ export function ChatApprovalCard({
         ) : (
           <View className="gap-1">
             <View className="flex-row items-center gap-2">
-              <ShieldAlert color={String(warningText)} size={16} strokeWidth={2.2} />
+              <ShieldAlert color={String(warningText)} size={16} />
               <Typography.Paragraph weight="semibold" className="min-w-0 flex-1" accessibilityRole="header">
                 {approvalTitle(approval, t)}
               </Typography.Paragraph>

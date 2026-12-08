@@ -3,12 +3,12 @@ import { base64ToBytes } from "@openbot/team-client/base64";
 import { referenceFrom } from "@openbot/user-errors";
 import { CodedError } from "expo";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking } from "react-native";
 import { useSharedValue, withTiming } from "react-native-reanimated";
-import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { reportMobileNotification, showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { AUTOMATIC_DICTATION_LANGUAGE, useDictationLanguage } from "@/features/settings/model/dictation-language";
 import { ElevenLabsError, scribeToken } from "@/features/voice/model/elevenlabs";
+import { GroqError, transcribeWithGroq } from "@/features/voice/model/groq";
 import { type LocalRecognition, loadLocalRecognizer } from "@/features/voice/model/recognition-models";
 import { type ScribeFailure, ScribeRealtimeSession } from "@/features/voice/model/scribe-realtime";
 import { speechNative } from "@/features/voice/model/speech-native";
@@ -16,6 +16,7 @@ import { transcribeWithVoiceServer, useVoiceServer, VoiceServerError } from "@/f
 import { readElevenLabsKey, useVoiceSettings } from "@/features/voice/model/voice-settings";
 import { haptics } from "@/shared/lib/haptics";
 import { speechRecognition } from "@/shared/lib/speech-recognition";
+import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { currentText } from "@/shared/lib/text";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import {
@@ -32,18 +33,27 @@ import {
 } from "../model/voice-dictation";
 import type { VoiceDictation } from "./use-voice-dictation";
 
-export type ModelRecognition = LocalRecognition | "elevenlabs" | "voice-server" | "speech";
+export type ModelRecognition = LocalRecognition | "elevenlabs" | "voice-server" | "groq" | "speech";
 
 const LOCAL_MODEL_THREADS = 4;
 const STOP_TIMEOUT_MS = {
   parakeet: 8_000,
   "parakeet-unified": 8_000,
   "qwen3-asr": 20_000,
+  "whisper-turbo": 30_000,
+  "parakeet-ultra": 8_000,
+  "zipformer-thai": 8_000,
+  "sense-voice": 8_000,
   elevenlabs: 12_000,
   "voice-server": 125_000,
+  groq: 65_000,
   speech: 8_000,
 } as const;
 const MODEL_LOAD_TIMEOUT_MS = 30_000;
+const groqKeyNotice: DictationNotice = {
+  title: "mobile.chat.dictation.stopped",
+  message: "mobile.settings.voice.groq.keyRefused",
+};
 
 const SCRIBE_NOTICES: Record<ScribeFailure | ElevenLabsError["code"], DictationNotice> = {
   network: { title: "mobile.chat.dictation.stopped", message: "mobile.chat.liveVoice.networkNeeded" },
@@ -97,7 +107,6 @@ interface CaptureSession {
 }
 
 function showVoiceServerNotice(error: VoiceServerError): void {
-  void haptics.notification("error");
   const text = currentText();
   showFailureAlert(
     error,
@@ -124,20 +133,13 @@ function voiceServerLanguage(): string | null {
 }
 
 export function showNotice(notice: DictationNotice, error?: unknown): void {
-  void haptics.notification("error");
   const { t } = currentText();
-  showFailureAlert(
-    error,
-    "voice",
-    t(notice.title),
-    t(notice.message),
-    notice.openSettings
-      ? [
-          { text: t("common.cancel"), style: "cancel" },
-          { text: t("mobile.chat.dictation.openSettings"), onPress: () => void Linking.openSettings() },
-        ]
-      : undefined,
-  );
+  if (notice.openSettings) {
+    reportMobileNotification(error, "voice", "alert");
+    showPermissionSheet("microphone", t(notice.message));
+    return;
+  }
+  showFailureAlert(error, "voice", t(notice.title), t(notice.message));
 }
 
 export function trackTurn(
@@ -169,15 +171,23 @@ export const speechCaptureAvailable = (): boolean =>
 
 function captureTranscription(engine: ModelRecognition): "cloud" | "local" | undefined {
   if (engine === "speech") return undefined;
-  return engine === "elevenlabs" || engine === "voice-server" ? "cloud" : "local";
+  return engine === "elevenlabs" || engine === "voice-server" || engine === "groq" ? "cloud" : "local";
+}
+
+function recordsUntilEnd(engine: ModelRecognition | null): boolean {
+  return engine === "voice-server" || engine === "groq";
 }
 
 function captureMode(engine: ModelRecognition): "transcribe" | "stream" | "speech" {
   if (engine === "speech") return "speech";
-  return engine === "elevenlabs" || engine === "voice-server" ? "stream" : "transcribe";
+  return engine === "elevenlabs" || engine === "voice-server" || engine === "groq" ? "stream" : "transcribe";
 }
 
 let owner: symbol | null = null;
+
+export function modelDictationRunning(): boolean {
+  return owner !== null;
+}
 
 export function useModelDictation({
   engine,
@@ -268,7 +278,13 @@ export function useModelDictation({
       }),
       module.addListener("onCaptureText", ({ text, final }) => {
         const current = session.current;
-        if (owner !== id || !current?.native || current.engine === "elevenlabs" || current.engine === "voice-server")
+        if (
+          owner !== id ||
+          !current?.native ||
+          current.engine === "elevenlabs" ||
+          current.engine === "voice-server" ||
+          current.engine === "groq"
+        )
           return;
         current.transcript = applyDictationResult(current.transcript, { isFinal: final, text });
         showText(current, spokenText(current.transcript));
@@ -302,7 +318,8 @@ export function useModelDictation({
             settle();
             return;
           }
-          void transcribeWithVoiceServer(pcm, voiceServerLanguage(), current.abort.signal).then(
+          const transcribe = current.engine === "groq" ? transcribeWithGroq : transcribeWithVoiceServer;
+          void transcribe(pcm, voiceServerLanguage(), current.abort.signal).then(
             (text) => {
               if (session.current !== current) return;
               showText(current, text);
@@ -313,6 +330,7 @@ export function useModelDictation({
               current.ending = "operation_failed";
               settle();
               if (failure instanceof VoiceServerError) showVoiceServerNotice(failure);
+              else if (failure instanceof GroqError && failure.code === "invalid-key") showNotice(groqKeyNotice);
               else showNotice(dictationFailedNotice, failure);
             },
           );
@@ -339,7 +357,7 @@ export function useModelDictation({
         base,
         transcript: emptyDictationTranscript,
         scribe: null,
-        recording: engine === "voice-server" ? [] : null,
+        recording: recordsUntilEnd(engine) ? [] : null,
         spokeAt: null,
         abort: new AbortController(),
         ready: Promise.resolve(null),
@@ -371,6 +389,8 @@ export function useModelDictation({
           else if (engine === "voice-server") {
             if (!useVoiceServer.getState().server?.routes.dictation)
               throw new VoiceServerError("address", sourceText("error.voice.server.routeOff"));
+          } else if (engine === "groq") {
+            if (!useVoiceSettings.getState().hasGroqKey) throw new GroqError("invalid-key");
           } else if (engine !== "elevenlabs") {
             current.loading = true;
             current.ready = loadLocalRecognizer(engine, LOCAL_MODEL_THREADS)
@@ -416,6 +436,7 @@ export function useModelDictation({
           if (error instanceof ElevenLabsError)
             showNotice(SCRIBE_NOTICES[error.code], { reference: referenceFrom("speech", error.code) });
           else if (error instanceof VoiceServerError) showVoiceServerNotice(error);
+          else if (error instanceof GroqError && error.code === "invalid-key") showNotice(groqKeyNotice);
           else if (error instanceof CodedError && error.code === "ERR_CAPTURE_PERMISSION")
             showNotice(microphoneOffNotice);
           else showNotice(dictationFailedNotice, error);
@@ -488,5 +509,5 @@ export function useModelDictation({
     [cancelNative, id],
   );
 
-  return { available, capture: true, phase, level, start, finish, cancel };
+  return { available, capture: true, liveText: !recordsUntilEnd(engine), phase, level, start, finish, cancel };
 }

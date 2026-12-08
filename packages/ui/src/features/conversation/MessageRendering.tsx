@@ -1,7 +1,6 @@
 import { fileReferenceName } from "@openbot/brand/file-reference";
 import { attachmentMimeTypeForName, playableMediaKind } from "@openbot/contracts/attachment-files";
 import { removeAttachmentReferences } from "@openbot/contracts/attachment-references";
-import { chatPreviewKind } from "@openbot/contracts/chat-preview";
 import type { AttachmentSummary, InstalledSkill, MessageReaction } from "@openbot/contracts/ipc";
 import { canPreviewAttachment, MESSAGE_REACTIONS, MORE_MESSAGE_REACTIONS } from "@openbot/contracts/ipc";
 import { markdownImageName } from "@openbot/contracts/markdown-preview-text";
@@ -39,7 +38,12 @@ import {
 } from "solid-js";
 import type { AgentMessage, AgentProfile } from "../../data";
 import { useText } from "../../text";
-import { AttachmentCards, type AttachmentDownloads, type AttachmentMediaSource } from "./AttachmentCards";
+import {
+  AttachmentCards,
+  type AttachmentDownloads,
+  type AttachmentMediaSource,
+  thumbnailLimitFor,
+} from "./AttachmentCards";
 import { CodeBlock } from "./CodeBlock";
 import { CodePreview } from "./CodePreview";
 import { ComparisonTable } from "./ComparisonTable";
@@ -53,6 +57,7 @@ import {
   ReplyIcon,
   StopIcon,
 } from "./ConversationIcons";
+import { useCodePreviewKind } from "./chat-chart-view";
 import { createSmoothHeightResize } from "./createSmoothHeightResize";
 import { DataTable, type MessageContentBlock, messageContentBlocks, reuseUnchangedBlocks } from "./DataTable";
 import { messageFileReferences } from "./FileReference";
@@ -71,7 +76,10 @@ import {
   type MessageImageFile,
   messageImageFiles,
 } from "./MarkdownMessageText";
+import { emptyEndedAnswerLabel } from "./new-message-tally";
 import { ReplyQuote } from "./ReplyQuote";
+import { ResultWave } from "./ResultWave";
+import { type MediaStep, mediaTransition } from "./result-waves";
 import {
   nextStreamingReveal,
   type StreamingRevealChunk,
@@ -91,6 +99,7 @@ function sharedContentBlocks(body: string, streaming: boolean): MessageContentBl
 }
 
 const LONG_MESSAGE_CHARACTERS = 20_000;
+const MEDIA_ARRIVAL_MS = 4000;
 const MESSAGE_PREVIEW_CHARACTERS = 3_000;
 const expandedLongMessages = new Set<string>();
 
@@ -324,11 +333,22 @@ export function MessageBody(props: {
   remoteContent?: boolean | undefined;
 }) {
   const { t } = useText();
+  const codePreviewKind = useCodePreviewKind();
   const streamingBody = createStreamingBody(
     () => props.message,
     untrack(() => props.animate),
   );
   const streamedBody = streamingBody.body;
+  const generationStep = () => imageGenerationStatus(props.message.streaming, props.message.status);
+  const [mediaLate, setMediaLate] = createSignal(untrack(generationStep) !== "generating");
+  const awaitingMedia = () => generationStep() === "completed" && !props.message.attachments?.length && !mediaLate();
+  createEffect(awaitingMedia, (waiting) => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setMediaLate(true), MEDIA_ARRIVAL_MS);
+    return () => clearTimeout(timer);
+  });
+  const mediaStep = (): MediaStep => (awaitingMedia() ? "generating" : generationStep());
+  const mediaEnterFrom = untrack(() => (props.animate === true ? "generating" : undefined));
   const referenceOpens = () => Boolean(props.onOpenReference);
   const referenceTextId = `message-reply-${createUniqueId()}`;
   const selectionInstruction = createMemo(() =>
@@ -486,7 +506,8 @@ export function MessageBody(props: {
       source !== undefined &&
       attachment.previewKind === "image" &&
       !attachment.previewUrl &&
-      attachment.size <= (loadLimit(attachment) === "generated" ? source.generatedImageLimit : source.thumbnailLimit) &&
+      attachment.size <=
+        (loadLimit(attachment) === "generated" ? source.generatedImageLimit : thumbnailLimitFor(source, attachment)) &&
       !unloadedImages().has(attachment.id)
     );
   };
@@ -726,6 +747,9 @@ export function MessageBody(props: {
       <Show when={props.message.kind === "error" && props.message.status}>
         {(status) => <p class="message-error-label">{status()}</p>}
       </Show>
+      <Show when={emptyEndedAnswerLabel(props.message)}>
+        {(label) => <p class="message-ended-label">{t(label())}</p>}
+      </Show>
       <Show when={props.referencedMessage}>
         {(referenced) => (
           <div
@@ -801,7 +825,7 @@ export function MessageBody(props: {
                           data-selection-message-id={props.message.streaming !== true ? props.message.id : undefined}
                         >
                           <Show
-                            when={chatPreviewKind(code().language)}
+                            when={codePreviewKind(code().language)}
                             fallback={
                               <CodeBlock
                                 block={code()}
@@ -874,31 +898,47 @@ export function MessageBody(props: {
       </div>
       <Show when={generatedImageShown() && props.message.imageGeneration}>
         {(imageGeneration) => (
-          <ImageGeneration
-            status={imageGenerationStatus(props.message.streaming, props.message.status)}
-            prompt={imageGeneration().prompt}
-            resolution={imageGeneration().resolution}
-            aspectRatio={imageGeneration().aspectRatio}
-            attachment={props.message.attachments?.[0]}
-            error={imageGeneration().error}
-            onPreview={openAttachment}
-            onDownload={props.onDownload}
+          <ResultWave
+            media
+            step={mediaStep()}
+            enterFrom={mediaEnterFrom}
+            transition={mediaTransition}
+            render={(step) => (
+              <ImageGeneration
+                status={step()}
+                prompt={imageGeneration().prompt}
+                resolution={imageGeneration().resolution}
+                aspectRatio={imageGeneration().aspectRatio}
+                attachment={mediaAttachment(step(), props.message.attachments)}
+                error={mediaError(step(), imageGeneration().error)}
+                onPreview={openAttachment}
+                onDownload={props.onDownload}
+              />
+            )}
           />
         )}
       </Show>
       <Show when={generatedVideoShown() && props.message.videoGeneration}>
         {(videoGeneration) => (
-          <VideoGeneration
-            status={imageGenerationStatus(props.message.streaming, props.message.status)}
-            prompt={videoGeneration().prompt}
-            aspectRatio={videoGeneration().aspectRatio}
-            durationSeconds={videoGeneration().durationSeconds}
-            resolution={videoGeneration().resolution}
-            attachment={props.message.attachments?.[0]}
-            error={videoGeneration().error}
-            mediaSource={props.mediaSource}
-            onOpen={(attachment) => openAttachment(attachment)}
-            onDownload={props.onDownload}
+          <ResultWave
+            media
+            step={mediaStep()}
+            enterFrom={mediaEnterFrom}
+            transition={mediaTransition}
+            render={(step) => (
+              <VideoGeneration
+                status={step()}
+                prompt={videoGeneration().prompt}
+                aspectRatio={videoGeneration().aspectRatio}
+                durationSeconds={videoGeneration().durationSeconds}
+                resolution={videoGeneration().resolution}
+                attachment={mediaAttachment(step(), props.message.attachments)}
+                error={mediaError(step(), videoGeneration().error)}
+                mediaSource={props.mediaSource}
+                onOpen={(attachment) => openAttachment(attachment)}
+                onDownload={props.onDownload}
+              />
+            )}
           />
         )}
       </Show>
@@ -971,10 +1011,15 @@ export function MessageBody(props: {
   );
 }
 
-function imageGenerationStatus(
-  streaming: boolean | undefined,
-  status: string | undefined,
-): "generating" | "completed" | "failed" | "interrupted" {
+function mediaAttachment(step: MediaStep, attachments: readonly AttachmentSummary[] | undefined) {
+  return step === "generating" ? undefined : attachments?.[0];
+}
+
+function mediaError(step: MediaStep, error: string | undefined) {
+  return step === "generating" ? undefined : error;
+}
+
+function imageGenerationStatus(streaming: boolean | undefined, status: string | undefined): MediaStep {
   if (streaming || status === "streaming") return "generating";
   if (status === "Failed" || status === "failed") return "failed";
   if (status === "Stopped" || status === "interrupted") return "interrupted";
@@ -1287,7 +1332,7 @@ export function MessageMenuItems(props: MessageMenuItemsProps) {
         {(onDelete) => (
           <>
             <ContextMenu.Separator />
-            <ContextMenu.Item class="ui-action-menu-danger" onSelectAfterClose={onDelete()}>
+            <ContextMenu.Item class="ui-action-menu-danger" textValue="" onSelectAfterClose={onDelete()}>
               <Trash2 aria-hidden="true" />
               <span>{t("chat.menu.delete")}</span>
             </ContextMenu.Item>

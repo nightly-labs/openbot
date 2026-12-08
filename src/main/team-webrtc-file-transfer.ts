@@ -68,9 +68,11 @@ interface OutgoingTransfer {
   sha256: string;
   acknowledged: number;
   acknowledgementGeneration: number;
+  awaitingOpenReply: boolean;
   lastProgressAt: number;
   cancelled: Error | null;
   onProgress?: ((acknowledged: number, size: number) => void) | undefined;
+  requestId?: string | undefined;
 }
 
 interface IncomingWatch {
@@ -191,6 +193,7 @@ export class TeamWebRtcFileTransfer {
       mimeType: string;
       body: AsyncIterable<Uint8Array> | Iterable<Uint8Array>;
       expectedSize?: number | undefined;
+      requestId?: string | undefined;
     },
   ): Effect.fn.Return<{ transferId: string; size: number }, RemoteWorkflowError> {
     return yield* this.#owned(
@@ -244,6 +247,7 @@ export class TeamWebRtcFileTransfer {
                   mimeType: input.mimeType,
                   size,
                   sha256: hash.digest("hex"),
+                  requestId: input.requestId,
                   read: async (offset, length) => {
                     const bytes = new Uint8Array(length);
                     const { bytesRead } = await source.read(bytes, 0, length, offset);
@@ -312,7 +316,7 @@ export class TeamWebRtcFileTransfer {
   readonly #sendOutgoingEffect = Effect.fn("TeamFileTransfer.sendOutgoing")(function* (
     this: TeamWebRtcFileTransfer,
     peerId: string,
-    input: Pick<OutgoingTransfer, "name" | "mimeType" | "size" | "sha256" | "read" | "onProgress">,
+    input: Pick<OutgoingTransfer, "name" | "mimeType" | "size" | "sha256" | "read" | "onProgress" | "requestId">,
     deadline?: number,
   ): Effect.fn.Return<string, RemoteWorkflowError> {
     const transferId = randomUUID();
@@ -326,9 +330,11 @@ export class TeamWebRtcFileTransfer {
       sha256: input.sha256,
       acknowledged: 0,
       acknowledgementGeneration: 0,
+      awaitingOpenReply: false,
       lastProgressAt: Date.now(),
       cancelled: null,
       onProgress: input.onProgress,
+      requestId: input.requestId,
     };
     return yield* Effect.gen({ self: this }, function* () {
       yield* this.#waitUntilEffect(
@@ -588,8 +594,10 @@ export class TeamWebRtcFileTransfer {
         yield* this.#startIncoming(peerId, frame);
       } else if (frame.type === "file-ack") {
         const outgoing = this.#outgoing.get(key);
-        if (!outgoing || frame.receivedThrough < outgoing.acknowledged || frame.receivedThrough > outgoing.size) return;
+        if (!outgoing || frame.receivedThrough > outgoing.size) return;
+        if (frame.receivedThrough < outgoing.acknowledged && !outgoing.awaitingOpenReply) return;
         if (frame.receivedThrough > outgoing.acknowledged) outgoing.lastProgressAt = Date.now();
+        outgoing.awaitingOpenReply = false;
         outgoing.acknowledged = frame.receivedThrough;
         outgoing.acknowledgementGeneration += 1;
         outgoing.onProgress?.(outgoing.acknowledged, outgoing.size);
@@ -817,19 +825,24 @@ export class TeamWebRtcFileTransfer {
         transfer.lastProgressAt + this.#resumeMilliseconds,
       );
       const generation = transfer.acknowledgementGeneration;
+      transfer.awaitingOpenReply = true;
       const attempt = yield* Effect.gen({ self: this }, function* () {
         yield* this.#bridge.send(
           transfer.peerId,
           "files",
-          encodeTeamProtocolV2Frame({
-            version: 2,
-            type: "file-open",
-            transferId: transfer.transferId,
-            name: transfer.name,
-            size: transfer.size,
-            mimeType: transfer.mimeType,
-            sha256: transfer.sha256,
-          }),
+          encodeTeamProtocolV2Frame(
+            {
+              version: 2,
+              type: "file-open",
+              transferId: transfer.transferId,
+              name: transfer.name,
+              size: transfer.size,
+              mimeType: transfer.mimeType,
+              sha256: transfer.sha256,
+              ...(transfer.requestId === undefined ? {} : { requestId: transfer.requestId }),
+            },
+            transfer.requestId !== undefined,
+          ),
         );
         yield* this.#waitUntilEffect(
           () =>
