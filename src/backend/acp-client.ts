@@ -3228,7 +3228,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             ? (yield* this.#explainSessionEnd(transport, error, lost)).cause
             : this.#transport.explainClose(error);
       if (lost && failure instanceof AgentProcessExitError) {
-        if (transport) yield* this.#endAgentProcess(failure.message);
+        if (!transport) return;
+        if (this.#othersBusy(thread.id, false)) {
+          yield* this.#completeTurn(thread, turn, "failed", error);
+          return;
+        }
+        yield* this.#endAgentProcess(failure.message);
         return;
       }
       if (!turn.stopped && this.#flavor.emptyAnswerError?.test(failureText(failure))) {
@@ -3263,15 +3268,18 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
   });
 
+  #othersBusy(threadId: string, answeredFirst: boolean): boolean {
+    return (
+      (answeredFirst && !this.#promptAnswered) ||
+      this.#startingThreads.size > 0 ||
+      [...this.#openingTurns.keys()].some((id) => id !== threadId) ||
+      [...this.#threads.ids()].some((id) => id !== threadId && this.#threads.get(id)?.activeTurn)
+    );
+  }
+
   #endFailingProcess(threadId: string, message: string, answeredFirst: boolean): Effect.Effect<void> {
     return Effect.suspend(() => {
-      if (
-        (answeredFirst && !this.#promptAnswered) ||
-        this.#startingThreads.size > 0 ||
-        [...this.#openingTurns.keys()].some((id) => id !== threadId) ||
-        [...this.#threads.ids()].some((id) => id !== threadId && this.#threads.get(id)?.activeTurn)
-      )
-        return Effect.void;
+      if (this.#othersBusy(threadId, answeredFirst)) return Effect.void;
       this.#promptAnswered = false;
       return this.#endAgentProcess(message);
     });
