@@ -410,6 +410,7 @@ async function transcribe(request: VoiceTranscriptionRequest, partDone: () => vo
   const speech = loaded.engine === "whisper" ? speechOnly(recording) : undefined;
   const samples = speech ?? recording;
   const parts = splitIntoParts(samples, partsFor(loaded.engine));
+  if (parts.length > 1) partDone();
   let text = "";
   for (const [index, part] of parts.entries()) {
     text = joinText(text, await decode(loaded, speech ? withEndSilence(part) : part));

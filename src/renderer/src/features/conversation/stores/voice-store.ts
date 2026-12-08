@@ -123,6 +123,7 @@ interface VoiceThreadHooks {
 export interface KeptVoiceRecording {
   target: ConversationTarget;
   threadKey: string | undefined;
+  voice: ReturnType<typeof conversationRuntime>["voice"];
   audio: Uint8Array;
   earlierText: string;
   message: string;
@@ -155,8 +156,8 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
       deps.setVoiceStopNotice?.(target, null);
       deps.clearConversationError(target);
       deps.setComposerError(null);
-      forgetKeptRecording(target);
     }
+    forgetKeptRecording(target, threadKey);
     resources.voiceSubmitRequest = undefined;
     const generation = ++resources.voiceRequestGeneration;
     deps.setVoicePhase("preparing");
@@ -453,6 +454,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         retryable = {
           target: { agentId: targetAgentId, serverId: targetServerId },
           threadKey,
+          voice,
           audio,
           earlierText: segments.text,
         };
@@ -541,35 +543,34 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
   function reportFailure(recording: Omit<KeptVoiceRecording, "message">, error: unknown, keep = true): void {
     if (resources.voiceDisposed) return;
     const message = voiceTranscriptionError(error);
-    if (keep) setKeptRecording({ ...recording, message });
+    const kept = { ...recording, message };
+    if (keep) setKeptRecording(kept);
     if (recording.threadKey !== undefined) {
-      deps.thread?.reportError(message, keep ? () => void retryKeptRecording() : undefined);
+      deps.thread?.reportError(message, keep ? () => void retryKeptRecording(kept) : undefined);
       return;
     }
     deps.setConversationErrors((current) => ({ ...current, [composerDraftKey(recording.target)]: message }));
   }
 
-  function forgetKeptRecording(target: ConversationTarget): void {
+  function forgetKeptRecording(target: ConversationTarget, threadKey?: string): void {
     const kept = keptRecording();
-    if (kept && kept.threadKey === undefined && composerDraftKey(kept.target) === composerDraftKey(target))
+    if (kept && kept.threadKey === threadKey && composerDraftKey(kept.target) === composerDraftKey(target))
       setKeptRecording(null);
   }
 
-  async function retryKeptRecording(): Promise<void> {
+  async function retryKeptRecording(recording: KeptVoiceRecording | null = keptRecording()): Promise<void> {
     const kept = keptRecording();
-    if (!kept || deps.voicePhase() !== "idle") return;
+    if (!kept || kept !== recording || deps.voicePhase() !== "idle") return;
     setKeptRecording(null);
     const { target, threadKey } = kept;
     if (threadKey === undefined) deps.clearConversationError(target);
     deps.setVoiceThreadKey(threadKey);
     deps.setVoicePhase("transcribing");
     try {
-      const rest = await conversationRuntime(deps.props)
-        .voice.transcribe({ audio: kept.audio })
-        .catch((error: unknown) => {
-          reportFailure(kept, error);
-          return null;
-        });
+      const rest = await kept.voice.transcribe({ audio: kept.audio }).catch((error: unknown) => {
+        reportFailure(kept, error);
+        return null;
+      });
       if (!rest || resources.voiceDisposed) return;
       const text = joinTranscriptText(kept.earlierText, rest.text.trim());
       if (!text.trim()) {

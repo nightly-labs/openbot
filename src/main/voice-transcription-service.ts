@@ -585,6 +585,7 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
       const waitForPart = () => {
         clearTimeout(partTimer);
         partTimer = setTimeout(() => {
+          settled = true;
           if (this.#pending?.id === id) this.#pending = null;
           this.#stopHost();
           resume(transcriptionTimedOut());

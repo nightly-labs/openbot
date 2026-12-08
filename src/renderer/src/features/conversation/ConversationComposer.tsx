@@ -386,7 +386,13 @@ export function ConversationComposer() {
     const retryVoice = currentVoiceRetry();
     if (retryVoice)
       return (
-        <Button variant="outline" size="sm" type="button" onClick={() => void retryVoice()}>
+        <Button
+          variant="outline"
+          size="sm"
+          type="button"
+          disabled={sharedVoicePhase() !== "idle"}
+          onClick={() => void retryVoice()}
+        >
           {t("common.tryAgain")}
         </Button>
       );
