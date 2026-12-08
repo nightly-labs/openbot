@@ -75,6 +75,7 @@ export const messages = {
     'Seçilen ajan modeli "{model}" kullanılamıyor: {provider} bu modeli listelemiyor. {provider} bu model için şu değerleri listeliyor: {models}.',
   "error.agent.modelProviderMismatch": "Seçilen model o sağlayıcıya ait değil.",
   "error.agent.modelNotListed": '"{model}" modeli mevcut değil. Kullanılabilir modeller: {models}.',
+  "error.agent.pendingRuntimeFailed": "{next} geçişi başlamadı, bu yüzden {agent} {current} ile devam ediyor. {reason}",
   "error.agent.providerNotListed":
     "Şu anda hiçbir {provider} modeli mevcut değil. Kullanılabilir modelleri görmek için list_models çağrısı yapın.",
   "error.agent.providerNotReady":

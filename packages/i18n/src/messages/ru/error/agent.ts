@@ -73,6 +73,8 @@ export const messages = {
     "Выбранная модель агента «{model}» недоступна: {provider} её не перечисляет. Используйте одно из значений, которые {provider} перечисляет для этой модели: {models}.",
   "error.agent.modelProviderMismatch": "Выбранная модель не принадлежит этому провайдеру.",
   "error.agent.modelNotListed": "Модель «{model}» недоступна. Доступные модели: {models}.",
+  "error.agent.pendingRuntimeFailed":
+    "Переключение на {next} не началось, поэтому {agent} остаётся на {current}. {reason}",
   "error.agent.providerNotListed":
     "Сейчас нет доступных моделей {provider}. Вызовите list_models, чтобы увидеть доступные модели.",
   "error.agent.providerNotReady":
