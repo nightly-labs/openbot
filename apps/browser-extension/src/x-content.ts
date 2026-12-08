@@ -9,7 +9,6 @@ import {
 import { decodeXRules, decodeXStatus, X_MESSAGE, type XRequest, type XStatus } from "./x-messages";
 
 const STATE = "data-openbot-x";
-const PASS = "data-openbot-x-pass";
 const READY_MS = 30_000;
 const NOT_READY_MS = 5_000;
 const BUTTON_DEPTH = 40;
@@ -229,31 +228,21 @@ function readPayload(composer: Element): XReplyPayload | null {
 function sendFrom(button: HTMLElement) {
   const composer = composers.get(button);
   const payload = composer ? readPayload(composer) : null;
+  reset(button);
   if (payload) void ask({ kind: X_MESSAGE, action: "send", payload }, () => null);
   else note("The post that the reply answers was not found; X posts the reply alone.");
-  post(button);
-}
-
-function post(button: HTMLElement) {
-  reset(button);
-  button.setAttribute(PASS, "");
-  button.click();
-  button.removeAttribute(PASS);
 }
 
 function armedButtonFrom(target: EventTarget | null): HTMLElement | null {
-  const button = target instanceof Element ? target.closest(`[${STATE}]`) : null;
-  return button instanceof HTMLElement && !button.hasAttribute(PASS) ? button : null;
+  const button = target instanceof Element ? target.closest(`[${STATE}="armed"]`) : null;
+  return button instanceof HTMLElement ? button : null;
 }
 
 document.addEventListener(
   "click",
   (event) => {
     const button = armedButtonFrom(event.target);
-    if (!button) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    if (button.getAttribute(STATE) === "armed") sendFrom(button);
+    if (button) sendFrom(button);
   },
   true,
 );
@@ -261,11 +250,9 @@ document.addEventListener(
   "keydown",
   (event) => {
     if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || !(event.target instanceof Element)) return;
-    for (const button of document.querySelectorAll<HTMLElement>(`[${STATE}]`)) {
+    for (const button of document.querySelectorAll<HTMLElement>(`[${STATE}="armed"]`)) {
       if (!composers.get(button)?.contains(event.target)) continue;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (button.getAttribute(STATE) === "armed") sendFrom(button);
+      sendFrom(button);
       return;
     }
   },
