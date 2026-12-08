@@ -480,8 +480,9 @@ export class ChannelHistory {
     channelId: string,
     lead: AgentSummary,
     fallbacks: readonly AgentSummary[],
+    requestedBudget = CONTEXT_CHARACTERS,
   ): Effect.Effect<void, ChannelOperationError> =>
-    summarize(channelId, lead, fallbacks, Math.floor(CONTEXT_CHARACTERS * AHEAD_SHARE)).pipe(
+    summarize(channelId, lead, fallbacks, Math.floor(Math.min(CONTEXT_CHARACTERS, requestedBudget) * AHEAD_SHARE)).pipe(
       Effect.asVoid,
       Effect.provide(this.#layer),
     );

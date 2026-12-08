@@ -582,7 +582,7 @@ the person asks for another member or for help, or when a part clearly needs ano
 | --- | --- | --- |
 | Packet budget | 120,000 characters (`CONTEXT_CHARACTERS`) | `channel-history.ts` |
 | Transcript part | budget / 4 (`TRANSCRIPT_SHARE`), newest first | `newest()` |
-| Summary | after a turn and after each packet, in the background, when the recent messages are more than 0.75 of the transcript part (`AHEAD_SHARE`); it keeps the newest half of that part | `ChannelService.#summarizeAhead` |
+| Summary | after a turn and after each packet, in the background, when the recent messages are more than 0.75 of the transcript part (`AHEAD_SHARE`) of the agent's budget; it keeps the newest half of that part | `ChannelService.#summarizeAhead` |
 | Assignment again at the end | when 2,000 characters or less | `REPEATED_ASSIGNMENT_CHARACTERS` |
 | Provider compaction | at 80% of the context window, or before a turn whose input would fill it over 80% | `ContextCompaction` |
 | `channel_history` page | 24,000 characters (`HISTORY_PAGE_CHARACTERS`); a longer message is cut at 16,000 | `boundedHistoryPage` |
@@ -594,7 +594,8 @@ the person asks for another member or for help, or when a part clearly needs ano
 
 - The packet starts with the current assignment. A short assignment comes again at the end, because
   a provider can cut a long message (#3630).
-- `prepare` does not wait for a summary: a summary call can take up to 2 minutes (#26039). It uses
+- `prepare` does not wait for a summary: a summary call can take up to 2 minutes, and a start could
+  wait for two of them (#26039). It uses
   the last saved summary, and the transcript leaves out the older messages that do not fit, with a
   line that tells how to read them. The summary keeps the recent messages under the transcript part,
   so when it is current, a message is in the summary or in the transcript. Only when the oldest
@@ -660,8 +661,9 @@ the person asks for another member or for help, or when a part clearly needs ano
   scope: the files of the channel's messages, as the chat Files pane reads one conversation. Voice and
   the side question stay in agent chats.
 - After a turn and after each packet, a channel starts one background summary when none runs. The
-  next packet uses it when it is saved. A deleted channel stops the summary. It does not start when it would take the
-  last generation slot of `ProfileClients`: the next packet makes the summary. It uses the member's
+  next packet uses it when it is saved. After a turn, it does not start when it would take the last
+  generation slot of `ProfileClients`. A packet starts it also then, with the budget of its agent,
+  and with that agent when the channel has no lead. A deleted channel stops the summary. It uses the member's
   reasoning effort only on the member's own model.
 - The log line "A channel packet was prepared." gives the size of each part (`packetParts`,
   `deltaParts`): assignment, memories, summary, referenced messages, transcript, and the count of

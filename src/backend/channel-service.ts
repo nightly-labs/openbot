@@ -2425,7 +2425,7 @@ export class ChannelService {
     if (resumed) this.#resumedDeliveries.add(delivery.delivery.id);
     else this.#resumedDeliveries.delete(delivery.delivery.id);
     const history = yield* this.#history.prepare(task, agent, delivered, this.#peers(tasks, task), budget, resumed);
-    this.#summarizeAhead(channel.id);
+    this.#summarizeAhead(channel.id, { agent, budget });
     if (delivered && history.delta !== null)
       this.#deltas.set(delivery.delivery.id, { sessionId: delivered.sessionId, text: history.delta });
     else this.#deltas.delete(delivery.delivery.id);
@@ -2619,21 +2619,23 @@ export class ChannelService {
     return false;
   }
 
-  #summarizeAhead(channelId: string): void {
+  #summarizeAhead(channelId: string, packet?: { agent: AgentSummary; budget: number | undefined }): void {
     if (this.#stopped || this.#summaries.has(channelId) || this.#deletedChannels.has(channelId)) return;
     const channel = this.store.exists(channelId) ? this.store.get(channelId) : null;
-    const lead = channel ? this.hooks.agents().find((agent) => agent.id === channel.leadAgentId) : undefined;
+    const lead = channel
+      ? (this.hooks.agents().find((agent) => agent.id === channel.leadAgentId) ?? packet?.agent)
+      : undefined;
     if (!channel || channel.archived || !lead) return;
-    if (this.hooks.spareGeneration?.() === false) return;
+    if (!packet && this.hooks.spareGeneration?.() === false) return;
     const fallbacks = this.hooks
       .agents()
       .filter((agent) => agent.id !== lead.id && channel.members.some((member) => member.agentId === agent.id));
     const fiber = Effect.runSync(
       Effect.forkIn(
-        this.#history.summarizeAhead(channelId, lead, fallbacks).pipe(
+        this.#history.summarizeAhead(channelId, lead, fallbacks, packet?.budget).pipe(
           Effect.catch((failure) =>
             Effect.sync(() =>
-              logger.warn("A channel summary after a turn failed.", {
+              logger.warn("A background channel summary failed.", {
                 channelId,
                 reason: failure.cause instanceof Error ? failure.cause.message : String(failure.cause),
               }),
@@ -3715,6 +3717,7 @@ export class ChannelService {
     } catch {
       return false;
     }
+    this.#summarizeAhead(channelId, { agent, budget });
     if (
       (yield* channelSync(() => this.store.tasks(channelId))).find((item) => item.id === task.id)?.revision !==
       task.revision
