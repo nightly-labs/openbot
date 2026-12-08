@@ -543,7 +543,7 @@ export function mockEmailTwoAccounts(now = Date.now()): MockEmailSeed {
   );
   return {
     ...demo,
-    defaultAccountId: demo.accounts?.[0]?.id,
+    defaultAccountId: base.id,
     accounts: [...(demo.accounts ?? []), account],
     folders: [...(demo.folders ?? []), ...folders],
     messages,
