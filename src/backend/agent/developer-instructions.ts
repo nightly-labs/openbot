@@ -6,13 +6,16 @@ import {
 } from "@openbot/contracts/agent-memory-context";
 import { agentProviderDescriptor, isKeyOnlyProvider } from "@openbot/contracts/agent-providers";
 import {
+  AGENT_MEMORY_APP_NAMES,
   type AgentDefaults,
   type AgentInstructionFileName,
   type AgentMemory,
+  type AgentMemoryChoice,
   type AgentSummary,
   agentAutomationAllowed,
   agentComputerUseEnabled,
-  agentMemoryEnabled,
+  agentMemoryChoice,
+  agentOpenBotMemoryActive,
   agentQuickAcknowledgementEnabled,
   COMPUTER_USE_MCP_SERVER_NAME,
   DEFAULT_AGENT_MEMORY_LIMIT,
@@ -570,7 +573,7 @@ export function developerInstructionParts(
     OPENBOT_GROUP_CHAT_RULE,
     `Attach files you created with openbot.attach_files_to_response before the final answer, except an image from your image generation tool: the chat already shows it; use absolute paths in file links and for files outside your workspace. To sort attached files into Library folders, describe openbot.organize_library. ${OPENBOT_REACTION_RULE}`,
     `${openBotPlanRule(style)} Write links as [label](url) or [label](<path>), and commands, paths, and code in code spans. The chat opens those paths as files: write a path that is no local file, such as a notes app path, as plain text. List things to open or buy one per line: - [Name](url), price, short note; links are better than screenshots. Use Markdown tables and fenced mermaid blocks for comparisons and diagrams; a feature comparison has three or more columns and exactly ✓ or — in each option cell. To show numbers as a trend, share, ranking, flow, calendar or schedule, draw a \`\`\`chart block, not a table, text art or a page:\n\`\`\`chart\ntype: bar\ntitle: Revenue\nunit: USD\nmonth,Web,App\nJan,120,80\n\`\`\`\nTypes: line, area, bar, pie, radar, funnel, scatter, heatmap, sankey, gauge, candlestick, gantt; optional stacked: true, horizontal: true. Columns: labels or YYYY-MM-DD dates, then up to 8 numbers; scatter x,y[,group]; heatmap date,value; sankey from,to,value; gantt task,start,end[,group]; candlestick date,open,high,low,close[,volume]; gauge one row value[,max]. It has a table view: do not repeat its values in a table or a list. To keep a chart on the user's Dashboard, describe openbot.dashboard. Keep runnable code in a block of its own language. A fenced html block is a static page: inline CSS, inline SVG, and data: URLs, with no scripts or network loads; for more, describe openbot.html_render. For a window backdrop, describe openbot.set_backdrop. Host with OpenBot site tools, never ChatGPT Sites. Keep structured persistent data in OpenBot tables (describe openbot.list_tables first); never move or delete the shared database with shell commands.`,
-    ...memoryInstructions(agentMemoryEnabled(agent), options),
+    ...memoryInstructions(agentMemoryChoice(agent), options),
     ...(agentContextInTurns ? [AGENT_CONTEXT_IN_TURNS] : []),
     ...agentState([
       ...(agentContextInTurns ? [openBotIdentity(agent.name, agent.title)] : []),
@@ -642,7 +645,7 @@ export function developerInstructionParts(
           ]
         : []),
     ]),
-    ...(!agentMemoryEnabled(agent)
+    ...(!agentOpenBotMemoryActive(agent)
       ? []
       : options.memoriesInTurns
         ? [
@@ -665,13 +668,20 @@ export function developerInstructions(
 }
 
 function memoryInstructions(
-  enabled: boolean,
+  choice: AgentMemoryChoice,
   options: Pick<DeveloperInstructionOptions, "memoryReview" | "skillRevision">,
 ): string[] {
   const skills = options.skillRevision
     ? "Keep reusable procedures in skills, with generic steps and no personal data; confirm before you uninstall a shared skill. When the user corrects how you follow one of your local skills (id local-skill-…), or you fix a failed step of one, revise it in the same turn with openbot.revise_skill: change only that step, keep it generic, and tell the user in one sentence. Not for a one-time preference; to undo, publish the revision before."
     : "Save skills only if the user asks or agrees; generic steps, no private data; confirm before you uninstall a shared skill.";
-  if (!enabled)
+  if (choice === "hindsight" || choice === "mem0") {
+    const name = AGENT_MEMORY_APP_NAMES[choice];
+    return [
+      `Your memory is in ${name}, in your own ${name} account: OpenBot keeps no saved memories for you. Call openbot.search_memories when a past preference, decision, or fact could help, and before you ask the user to repeat one; it searches ${name}. Save durable preferences and facts with openbot.remember; it saves them in ${name}. openbot.list_memories, openbot.set_memory_inclusion and openbot.forget_memory do not work with ${name}: when the user asks to change or delete one memory, say that they can do it in ${name}. Do not announce routine memory calls.`,
+      skills,
+    ];
+  }
+  if (choice === "off")
     return [
       "The user turned OpenBot memory off for you: you have no OpenBot saved memories, and openbot.search_memories, openbot.remember and openbot.forget_memory do not work. When an MCP app with memory tools is connected, such as Mem0, search it when a past preference, decision, or fact could help and before you ask the user to repeat one, and save durable preferences and facts there. When no memory app is connected and the user asks you to remember something, say that memory is off and that the user can turn on OpenBot memory in your settings or connect a memory app.",
       skills,

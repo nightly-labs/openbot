@@ -64,7 +64,15 @@ export interface AgentHostFieldsProps {
 
 export function useAgentHostRecord<Settings extends object, Input extends Partial<Settings>>(
   { agent, server, available }: AgentHostFieldsProps,
-  part: "host" | "task-limit" | "new-chat" | "plan-card" | "builtin-memory" | "backup-models" | "fast-mode",
+  part:
+    | "host"
+    | "task-limit"
+    | "new-chat"
+    | "plan-card"
+    | "builtin-memory"
+    | "memory-source"
+    | "backup-models"
+    | "fast-mode",
   load: (agentId: string, serverId: string) => Promise<Settings | null>,
   update: (input: Input & { agentId: string }, serverId: string) => Promise<Settings>,
   members = false,

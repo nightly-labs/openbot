@@ -602,4 +602,6 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Le brouillon a changé après qu'OpenBot l'a affiché, il n'a donc pas été envoyé. Demande à l'agent de l'afficher à nouveau.",
   "error.backend.gmailSendFailed": "Gmail n'a pas envoyé le brouillon : {reason}",
+  "error.backend.memorySourceSignedOut":
+    "{name} n’est pas connecté pour cet agent. Demandez à l’utilisateur de se reconnecter dans vos réglages.",
 } as const satisfies PartialTranslation<typeof source>;

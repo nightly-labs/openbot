@@ -451,6 +451,15 @@ export const messages = {
   "mobile.agent.browserProfile.saveFailed": "تعذّر على OpenBot تغيير ملف تعريف المتصفح للوكيل.",
   "mobile.agent.planCard.label": "عرض الخطة قبل المهام الطويلة",
   "mobile.agent.planCard.footer": "قبل مهمة طويلة، يعرض الوكيل خطته. يبدأ بعد 10 ث، أو عندما تضغط «بدء».",
+  "mobile.agent.memorySource.title": "الذاكرة",
+  "mobile.agent.memorySource.openbot": "OpenBot",
+  "mobile.agent.memorySource.off": "متوقفة",
+  "mobile.agent.memorySource.account": "حساب {name}",
+  "mobile.agent.memorySource.signedIn": "تم تسجيل الدخول",
+  "mobile.agent.memorySource.signIn": "تسجيل الدخول",
+  "mobile.agent.memorySource.signInTitle": "تسجيل الدخول إلى {name} لـ {agent}",
+  "mobile.agent.memorySource.signInDescription":
+    "يحفظ {agent} ذكرياته ويجدها في حساب {name} الخاص بك. يستخدم كل وكيل تسجيل دخول خاصًا به. تبقى الذكريات التي حفظها OpenBot.",
   "mobile.agent.builtinMemory.label": "ذاكرة OpenBot",
   "mobile.agent.builtinMemory.footer":
     "يحفظ الوكيل ذكرياته ويقرؤها. أوقفها لاستخدام تطبيق ذاكرة فقط، مثل Mem0. تبقى الذكريات المحفوظة.",

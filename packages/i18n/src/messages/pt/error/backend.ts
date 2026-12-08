@@ -598,4 +598,6 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "O rascunho mudou depois que o OpenBot o mostrou, então não foi enviado. Peça ao agente para mostrá-lo de novo.",
   "error.backend.gmailSendFailed": "O Gmail não enviou o rascunho: {reason}",
+  "error.backend.memorySourceSignedOut":
+    "O {name} não está conectado para este agente. Peça ao usuário para entrar de novo nas suas configurações.",
 } as const satisfies PartialTranslation<typeof source>;
