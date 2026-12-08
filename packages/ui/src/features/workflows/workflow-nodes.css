@@ -291,6 +291,15 @@
   font-weight: var(--openbot-weight-semibold);
 }
 
+.wfn-run-reason {
+  display: flex;
+  border-radius: var(--wfn-radius-run);
+}
+
+.wfn-run-reason > .wfn-run {
+  pointer-events: none;
+}
+
 .wfn-ports {
   --wfn-port-zoom: clamp(1, 1 / var(--wfn-scale, 1), 2);
   --wfn-port-offset: calc(var(--openbot-space-3) * var(--wfn-port-zoom));
