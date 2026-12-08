@@ -804,6 +804,40 @@ try {
     return { agreedCharacters: agreed.length };
   });
 
+  await check("after a restart, a side thread review still sees the question that the main chat asked", async () => {
+    await restart();
+    control({ operations: [] });
+    await send(learner.id, "Back after the restart.");
+    const count = reviews().length;
+    const task = await startTask(learner.id, "Deploy the Worker again.");
+    await runCauseEffect(service.closeTask({ agentId: learner.id, taskId: task.id }));
+    await reviewed(count + 1);
+    const prompt = reviews().at(-1) ?? "";
+    assert.ok(prompt.includes("Deploy the Worker again."), "The review reads the side thread.");
+    assert.ok(prompt.includes(question), "The review sees the earlier question from the host.");
+    return { promptCharacters: prompt.length };
+  });
+
+  await check("deleting the agent's history deletes its asked skill questions", async () => {
+    const forgetful = await createAgent("Forgetful");
+    const count = reviews().length;
+    const asked = "Should I save the invoice export as the skill Invoice exports?";
+    control({
+      operations: [],
+      skill: { action: "create", signal: "technique", name: "Invoice exports", message: asked },
+    });
+    await chat(forgetful.id, 2, "Forgetful invoice");
+    await reviewed(count + 1);
+    await waitFor("the skill question", () => suggestionLines(forgetful.id)[0]);
+    control({ operations: [] });
+    const stored = () => readFileSync(join(userData, "memory-review-skill-questions.json"), "utf8");
+    await waitFor("the question in the host file", () => stored().includes(asked));
+    await runCauseEffect(service.deleteAgentHistory(forgetful.id));
+    assert.ok(!stored().includes(asked), "The host deleted the question with the history.");
+    assert.ok(stored().includes(question), "The questions of other agents stay.");
+    return { deleted: true };
+  });
+
   await check("a suggestion that does not fit is dropped, and the memory changes apply", async () => {
     const answers = [
       {
