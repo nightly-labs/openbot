@@ -94,6 +94,7 @@
     "BILLING_OBJECT_MODE": "off",
     "BILLING_OBJECT_COMPARE_SAMPLE": "10",
     "SIGNIN_D1_MODE": "write",
+    "SIGNIN_D1_MAIN_READS": "off",
     "SESSION_TRUTH_MODE": "read",
     "SESSION_TRUTH_SOURCE": "d1",
     "ACTIVITY_TRUTH_MODE": "off",
