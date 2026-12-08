@@ -1,9 +1,10 @@
 {
-  "version": "0.86.1",
+  "version": "0.87.0",
   "highlights": [
-    "Update your joined server to 0.86.1 to connect WhatsApp agents there.",
-    "Connect up to 5 WhatsApp agents with their API keys, each with its own OpenBot agent.",
-    "Linking a WhatsApp number as a device is now the legacy way, and a linked number keeps working.",
-    "An agent can check the status of its teammates again when a queued message is damaged."
+    "Update your joined server to 0.87.0 to use the new server features.",
+    "Connect Gmail, Google Drive, Docs, Sheets, Slides and Calendar with your Google account, with no Google Cloud setup.",
+    "Open Your Year with OpenBot to see your year on a server and share it as a picture or a video.",
+    "Agents now try to solve a CAPTCHA themselves before they ask you to take over the browser.",
+    "A message to a busy Claude agent no longer makes it stop its task."
   ]
 }
