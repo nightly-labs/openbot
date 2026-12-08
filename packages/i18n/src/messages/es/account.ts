@@ -21,6 +21,7 @@ export const messages = {
   "account.usage.value.notReported": "No informado",
   "account.usage.providerNotReported": "Sin datos de uso",
   "account.usage.readFailed": "No se pudo leer el uso",
+  "account.usage.verifyAccount": "Google debe verificar esta cuenta. Verifícala en un navegador.",
   "account.usage.row.unavailable": "{name}, no disponible",
   "account.usage.row.notReported": "{name}, uso no informado",
   "account.usage.row.loading": "{name}, cargando",
