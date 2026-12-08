@@ -267,6 +267,8 @@ export const messages = {
     "伺服器拒絕了你登入所用的帳號。請確認該帳號可以使用此服務。要使用其他帳號，請先登出，再重新登入。",
   "error.backend.mcpSignInClientRefused":
     "完成登入時，登入伺服器未接受 OpenBot。請重新登入，OpenBot 會重新向伺服器註冊。",
+  "error.backend.googleSignInNeedsAccount": "請先登入你的 OpenBot 帳戶。OpenBot 需要它來完成 Google 登入。",
+  "error.backend.googleSignInUnavailable": "OpenBot 無法完成 Google 登入。請稍後重試。",
   "error.backend.mcpSignInAppRefused":
     "登入伺服器未接受該伺服器的登入應用。請檢查登入應用的用戶端 ID 和用戶端金鑰，然後重新登入。",
   "error.backend.mcpSignInAppSecretMissing":
@@ -496,4 +498,7 @@ export const messages = {
   "error.backend.taskRemoteUnsupported": "任務僅適用於本電腦上的助手。",
   "error.backend.taskMessageFailed": "OpenBot 無法將訊息傳送給該任務，請稍後重試。",
   "error.backend.taskStartFailed": "OpenBot 無法啟動該任務，請改為在本輪對話中完成。",
+  "error.backend.uiBlockActionRunning": "OpenBot 仍在執行此操作。請等待完成。",
+  "error.backend.gmailDraftChanged": "OpenBot 顯示草稿後草稿已更改，因此未傳送。請讓智慧體再次顯示。",
+  "error.backend.gmailSendFailed": "Gmail 未傳送草稿：{reason}",
 } as const satisfies PartialTranslation<typeof source>;
