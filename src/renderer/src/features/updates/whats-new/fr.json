@@ -1,5 +1,32 @@
 [
   {
+    "version": "0.86.1",
+    "date": "2026-12-08",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint vers la version 0.86.1 pour y connecter les agents WhatsApp."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Connectez jusqu’à 5 agents WhatsApp avec leurs clés API dans Marketplace › Apps › WhatsApp, et sélectionnez l’agent OpenBot qui répond à chacun."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Associer un numéro WhatsApp comme appareil est désormais l’ancienne méthode. Un numéro déjà associé continue de fonctionner."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un agent peut de nouveau vérifier le statut de ses coéquipiers quand un message en file d’attente est endommagé."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.86.0",
     "date": "2026-12-07",
     "notices": [
