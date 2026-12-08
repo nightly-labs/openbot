@@ -109,7 +109,10 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
   const [transferRate, setTransferRate] = createSignal<number | null>(null);
   let transferStart: { at: number; received: number } | null = null;
   createEffect(
-    () => (busyAction() === null ? undefined : props.transfer),
+    (): FileTransferProgress | undefined => {
+      const transfer = busyAction() === null ? undefined : props.transfer;
+      return transfer ? { received: transfer.received, total: transfer.total } : undefined;
+    },
     (transfer) => {
       const now = Date.now();
       if (!transfer || !transferStart || transfer.received < transferStart.received) {
