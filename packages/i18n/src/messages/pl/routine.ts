@@ -408,4 +408,12 @@ export const messages = {
   "routine.settings.discardDescription": "Niezapisane zmiany w tej rutynie zostaną utracone.",
   "routine.settings.discardConfirm": "Odrzuć zmiany",
   "routine.settings.keepEditing": "Edytuj dalej",
+  "routine.webhook.domainUse": "Użyj własnej domeny",
+  "routine.webhook.domainChange": "Zmień domenę",
+  "routine.webhook.domainLabel": "Domena webhooka",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "Proxy w tej domenie musi wysyłać każde żądanie bez zmian do hooks.openbot.run. Wszystkie endpointy webhooków na tym serwerze jej używają. Zostaw puste, aby użyć domyślnej.",
+  "routine.webhook.domainChecking": "Sprawdzanie domeny…",
+  "routine.webhook.domainFailed": "Nie udało się zapisać domeny.",
 } as const satisfies PartialTranslation<typeof source>;

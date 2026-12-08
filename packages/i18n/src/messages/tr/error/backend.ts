@@ -567,4 +567,9 @@ export const messages = {
   "error.backend.gmailSendFailed": "Gmail taslağı göndermedi: {reason}",
   "error.backend.memorySourceSignedOut":
     "Bu ajan için {name} oturumu açık değil. Kullanıcıdan ayarlarınızda yeniden oturum açmasını isteyin.",
+  "error.backend.webhookDomainInvalid": "Bir alan adı girin, örneğin hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot https://{domain} adresine ulaşamadı. DNS kaydını ve TLS sertifikasını denetleyip yeniden deneyin.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain}, webhook isteklerini değiştirmeden hooks.openbot.run adresine göndermiyor. Proxy'yi denetleyip yeniden deneyin.",
 } as const satisfies PartialTranslation<typeof source>;

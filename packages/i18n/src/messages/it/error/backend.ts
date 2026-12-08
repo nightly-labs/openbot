@@ -594,4 +594,9 @@ export const messages = {
   "error.backend.gmailSendFailed": "Gmail non ha inviato la bozza: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} non ha l'accesso per questo agente. Chiedi all'utente di accedere di nuovo nelle tue impostazioni.",
+  "error.backend.webhookDomainInvalid": "Inserisci un nome di dominio, ad esempio hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot non è riuscito a raggiungere https://{domain}. Controlla il record DNS e il certificato TLS, poi riprova.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} non invia le richieste webhook senza modifiche a hooks.openbot.run. Controlla il proxy, poi riprova.",
 } as const satisfies PartialTranslation<typeof source>;

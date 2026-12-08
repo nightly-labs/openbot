@@ -254,6 +254,7 @@
     "./team-protocol/routine-results-whatsapp-v1": "./src/team-protocol/routine-results-whatsapp-v1.ts",
     "./team-protocol/webhook-tests-v1": "./src/team-protocol/webhook-tests-v1.ts",
     "./team-protocol/webhook-agent-secret-v1": "./src/team-protocol/webhook-agent-secret-v1.ts",
+    "./team-protocol/webhook-domain-v1": "./src/team-protocol/webhook-domain-v1.ts",
     "./team-protocol/webhook-sender-secret-v1": "./src/team-protocol/webhook-sender-secret-v1.ts",
     "./team-protocol/workflows-channels-v1": "./src/team-protocol/workflows-channels-v1.ts",
     "./team-protocol/workflows-chats-v1": "./src/team-protocol/workflows-chats-v1.ts",
