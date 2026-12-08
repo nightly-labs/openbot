@@ -28,6 +28,7 @@ import {
   CHANNEL_SEEN_SUBTASKS_CAPABILITY,
   CHANNEL_TASK_WAITS_CAPABILITY,
   CHANNEL_TASK_WAITS_V2_CAPABILITY,
+  CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY,
   encodeTeamCapabilitiesV10,
   expandTeamCapabilitiesV10,
   isAgentProfileRoute,
@@ -1014,6 +1015,7 @@ export class TeamWebRtcHostPeer {
           optionalTeamEvent(event, {
             agentTaskUiBlocks: this.#peerCapabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
             promptMultiSelect: this.#peerCapabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
+            deltaItemType: this.#peerCapabilities.has(CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY),
           });
         frame = encodeTeamProtocolV2Frame(
           channel
@@ -1050,6 +1052,7 @@ export class TeamWebRtcHostPeer {
                 queueWelcome: this.#peerCapabilities.has(QUEUE_WELCOME_CAPABILITY),
                 errorLink: this.#peerCapabilities.has(AGENT_ERROR_LINK_CAPABILITY),
                 turnRetry: this.#peerCapabilities.has(AGENT_TURN_RETRY_CAPABILITY),
+                deltaItemType: this.#peerCapabilities.has(CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY),
                 uiBlocks: this.#peerCapabilities.has(TEAM_UI_BLOCKS_CAPABILITY),
                 subagents: this.#peerCapabilities.has(TEAM_SUBAGENTS_CAPABILITY),
                 promptMultiSelect: this.#peerCapabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),

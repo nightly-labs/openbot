@@ -1795,7 +1795,11 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       }
       const optional =
         frame.type === "event"
-          ? optionalTeamEvent(frame.payload, { agentTaskUiBlocks: true, promptMultiSelect: true })
+          ? optionalTeamEvent(frame.payload, {
+              agentTaskUiBlocks: true,
+              promptMultiSelect: true,
+              deltaItemType: true,
+            })
           : null;
       const decoded = optional
         ? { status: "known" as const, event: optionalTeamEventToCurrent(optional) }
