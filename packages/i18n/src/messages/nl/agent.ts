@@ -61,7 +61,6 @@ export const messages = {
   "agent.dock.keepOpen": "Open houden",
   "agent.dock.closeOnLeave": "Sluiten bij klikken ernaast",
   "agent.dock.openInMain": "Openen in het hoofdvenster",
-  "agent.dock.filesInMain": "Stuur bestanden vanuit het hoofdvenster.",
   "agent.dock.openWindow": "Openen in nieuw venster",
   "agent.dock.openPage": "{title} openen",
   "agent.dock.openFile": "{name} openen",

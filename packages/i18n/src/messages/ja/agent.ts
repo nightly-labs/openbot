@@ -58,7 +58,6 @@ export const messages = {
   "agent.dock.keepOpen": "開いたままにする",
   "agent.dock.closeOnLeave": "外をクリックしたら閉じる",
   "agent.dock.openInMain": "メインウィンドウで開く",
-  "agent.dock.filesInMain": "ファイルはメインウィンドウから送信してください。",
   "agent.dock.openWindow": "新しいウインドウで開く",
   "agent.dock.openPage": "{title} を開く",
   "agent.dock.openFile": "{name} を開く",

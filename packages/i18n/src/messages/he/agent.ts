@@ -58,7 +58,6 @@ export const messages = {
   "agent.dock.keepOpen": "להשאיר פתוח",
   "agent.dock.closeOnLeave": "לסגור בלחיצה בחוץ",
   "agent.dock.openInMain": "פתיחה בחלון הראשי",
-  "agent.dock.filesInMain": "שליחת קבצים מתבצעת מהחלון הראשי.",
   "agent.dock.openWindow": "פתיחה בחלון חדש",
   "agent.dock.openPage": "פתיחת {title}",
   "agent.dock.openFile": "פתיחת {name}",

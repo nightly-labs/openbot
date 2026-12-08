@@ -1,3 +1,3 @@
-### Fixed
+### Added
 
-- A picture that you paste or drop in the agent dock no longer goes to the chat box of another agent in the main window, and the dock no longer sends your text without it. The dock now says to send files from the main window and gives an "Open in the main window" button. Your typed text stays.
+- You can now paste or drop files and pictures in the agent dock. They show as file chips in the dock's message box and go with your message, in an agent's chat, a thread or a channel. Before, a picture that you pasted in the dock went to the chat box of another agent in the main window, and the dock sent your text without it.

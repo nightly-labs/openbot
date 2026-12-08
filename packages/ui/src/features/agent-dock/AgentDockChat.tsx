@@ -1,3 +1,4 @@
+import { expandAttachmentReferences } from "@openbot/contracts/attachment-references";
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
 import type {
   AgentApproval,
@@ -6,6 +7,7 @@ import type {
   AgentDockTakeover,
   AgentDockUsageLimit,
   BrowserTab,
+  DraftAttachment,
   LocalBrowserSecretResponse,
 } from "@openbot/contracts/ipc";
 import {
@@ -24,7 +26,7 @@ import {
   Plus,
   X,
 } from "@openbot/ui";
-import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import { createMemo, For, onCleanup, Show } from "solid-js";
 import { createScrollFades } from "../../components/createScrollFades";
 import { QuestionPromptBubble } from "../../components/QuestionPromptBubble";
 import { TypingDots } from "../../components/TypingDots";
@@ -34,7 +36,7 @@ import { AgentAvatar } from "../agents/AgentAvatar";
 import { ChannelAvatar } from "../channels/ChannelAvatar";
 import { chatBubbleColor } from "../conversation/BackdropBubbles";
 import { UsageLimitAskCard } from "../conversation/BackupModels";
-import { ComposerEditor } from "../conversation/ComposerEditor";
+import { ComposerEditor, type ComposerPasteResult, type ComposerSelection } from "../conversation/ComposerEditor";
 import { ApprovalCard, BrowserTakeoverCard } from "../conversation/ConversationPrompts";
 import { createComposerRowsResize } from "../conversation/createComposerRowsResize";
 import { MarkdownMessageText } from "../conversation/MarkdownMessageText";
@@ -148,13 +150,23 @@ function AgentDockFileRow(props: { names: readonly string[]; onOpen: () => void 
 export function pendingMessageDelivered(pending: AgentDockPendingMessage, messages: readonly AgentMessage[]): boolean {
   if (pending.messageId !== null && messages.some((message) => message.id === pending.messageId)) return true;
   const start = pending.after === null ? 0 : messages.findIndex((message) => message.id === pending.after) + 1;
-  return messages.slice(start).some((message) => isOwn(message) && message.body.trim() === pending.text);
+  const text = expandAttachmentReferences(pending.text);
+  return messages
+    .slice(start)
+    .some((message) => isOwn(message) && expandAttachmentReferences(message.body.trim()) === text);
 }
 
 export function AgentDockChat(props: {
   seat: AgentDockSeat;
   chat: AgentDockChatModel;
   draft: string;
+  attachments: DraftAttachment[];
+  onPasteFiles: (
+    files: File[],
+    selection: ComposerSelection,
+    text?: string,
+  ) => Promise<ComposerPasteResult | undefined>;
+  onDropFiles: (files: File[]) => void;
   pending: readonly AgentDockPendingMessage[];
   error: string | null;
   sending: boolean;
@@ -273,10 +285,7 @@ export function AgentDockChat(props: {
     props.answers ? props.answers.usageLimitSend(current, option, remember) : Promise.resolve();
   const usageLimitModel = (current: AgentDockUsageLimit) => current.model ?? undefined;
   const usageLimitAgent = (current: AgentDockUsageLimit) => current.agentName ?? undefined;
-  const [filesRefused, setFilesRefused] = createSignal(false);
-  const carriesFiles = (transfer: DataTransfer | null) => Boolean(transfer?.types.includes("Files"));
   function submit(): void {
-    setFilesRefused(false);
     if (recording()) props.voice?.onSend();
     else if (!transcribing()) props.onSend();
   }
@@ -541,7 +550,7 @@ export function AgentDockChat(props: {
                 {(message) => (
                   <Bubble align="end" variant="secondary" class="agent-dock-bubble" data-pending="">
                     <BubbleContent>
-                      <p class="agent-dock-text">{message.text}</p>
+                      <p class="agent-dock-text">{expandAttachmentReferences(message.text)}</p>
                     </BubbleContent>
                   </Bubble>
                 )}
@@ -656,15 +665,6 @@ export function AgentDockChat(props: {
 
       <Show when={props.error}>{(error) => <p class="agent-dock-error">{error()}</p>}</Show>
 
-      <Show when={filesRefused()}>
-        <div class="agent-dock-wait" role="status">
-          <span class="agent-dock-wait-title">{t("agent.dock.filesInMain")}</span>
-          <Button variant="secondary" size="sm" onClick={() => props.onOpenInMain()}>
-            {t("agent.dock.openInMain")}
-          </Button>
-        </div>
-      </Show>
-
       <div class="composer-wrap agent-dock-composer-wrap">
         <form
           ref={draftRows.form}
@@ -676,13 +676,14 @@ export function AgentDockChat(props: {
             submit();
           }}
           onDragOver={(event: DragEvent) => {
-            if (carriesFiles(event.dataTransfer)) event.preventDefault();
+            if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
           }}
           onDrop={(event: DragEvent) => {
-            if (!carriesFiles(event.dataTransfer)) return;
+            const files = [...(event.dataTransfer?.files ?? [])];
+            if (files.length === 0) return;
             event.preventDefault();
             event.stopPropagation();
-            setFilesRefused(true);
+            props.onDropFiles(files);
           }}
         >
           <div class="composer-input-label" ref={draftRows.label}>
@@ -695,12 +696,10 @@ export function AgentDockChat(props: {
               disabled={transcribing()}
               focusRequest={props.focusRequest}
               dictation={{ text: props.voice?.liveText ?? "", final: transcribing() }}
-              onValueChange={(value) => {
-                setFilesRefused(false);
-                props.onDraftChange(value);
-              }}
+              attachments={props.attachments}
+              onValueChange={(value) => props.onDraftChange(value)}
               onSubmit={submit}
-              onFilesRefused={() => setFilesRefused(true)}
+              onPasteFiles={props.onPasteFiles}
             />
           </div>
           <div class="composer-primary-actions">
