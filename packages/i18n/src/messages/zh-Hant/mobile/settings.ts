@@ -705,7 +705,7 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "無法載入你的邀請連結。",
   "mobile.settings.invite.unavailable": "此帳戶伺服器不提供邀請連結。",
   "mobile.settings.voice.cues.title": "開始和結束提示音",
-  "mobile.settings.voice.cues.footer": "語音對話開始和結束時播放簡短的提示音。",
+  "mobile.settings.voice.cues.footer": "語音對話開始和結束時，以及每次輪到你說話時，播放簡短的提示音。",
   "mobile.settings.voice.profile.title": "僅我的聲音",
   "mobile.settings.voice.profile.on": "開",
   "mobile.settings.voice.profile.off": "關",

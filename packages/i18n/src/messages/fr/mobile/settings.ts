@@ -767,7 +767,7 @@ export const messages = {
   "mobile.settings.invite.unavailable": "Les liens d’invitation ne sont pas disponibles sur ce serveur de comptes.",
   "mobile.settings.voice.cues.title": "Sons de début et de fin",
   "mobile.settings.voice.cues.footer":
-    "Joue un son court quand une conversation vocale commence et quand elle se termine.",
+    "Joue un son court quand une conversation vocale commence, quand elle se termine et chaque fois que c'est à vous de parler.",
   "mobile.settings.voice.profile.title": "Seulement ma voix",
   "mobile.settings.voice.profile.on": "Activé",
   "mobile.settings.voice.profile.off": "Désactivé",

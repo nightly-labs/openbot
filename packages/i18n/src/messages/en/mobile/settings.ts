@@ -840,7 +840,8 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.invite.loadFailed": "Could not load your invite link.",
   "mobile.settings.invite.unavailable": "Invite links are not available on this account server.",
   "mobile.settings.voice.cues.title": "Start and end sounds",
-  "mobile.settings.voice.cues.footer": "Play a short sound when a voice conversation starts and when it ends.",
+  "mobile.settings.voice.cues.footer":
+    "Play a short sound when a voice conversation starts, when it ends, and each time it is your turn to speak.",
   "mobile.settings.voice.profile.title": "Only my voice",
   "mobile.settings.voice.profile.on": "On",
   "mobile.settings.voice.profile.off": "Off",
