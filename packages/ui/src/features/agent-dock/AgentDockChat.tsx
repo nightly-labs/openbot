@@ -24,7 +24,7 @@ import {
   Plus,
   X,
 } from "@openbot/ui";
-import { createMemo, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { createScrollFades } from "../../components/createScrollFades";
 import { QuestionPromptBubble } from "../../components/QuestionPromptBubble";
 import { TypingDots } from "../../components/TypingDots";
@@ -275,26 +275,6 @@ export function AgentDockChat(props: {
   const usageLimitAgent = (current: AgentDockUsageLimit) => current.agentName ?? undefined;
   const [filesRefused, setFilesRefused] = createSignal(false);
   const carriesFiles = (transfer: DataTransfer | null) => Boolean(transfer?.types.includes("Files"));
-  const [chatElement, setChatElement] = createSignal<HTMLDivElement>();
-  onSettled(() => {
-    const element = chatElement();
-    if (!element) return;
-    const allowDrop = (event: DragEvent) => {
-      if (carriesFiles(event.dataTransfer)) event.preventDefault();
-    };
-    const refuseDrop = (event: DragEvent) => {
-      if (!carriesFiles(event.dataTransfer)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      setFilesRefused(true);
-    };
-    element.addEventListener("dragover", allowDrop);
-    element.addEventListener("drop", refuseDrop);
-    return () => {
-      element.removeEventListener("dragover", allowDrop);
-      element.removeEventListener("drop", refuseDrop);
-    };
-  });
   function submit(): void {
     setFilesRefused(false);
     if (recording()) props.voice?.onSend();
@@ -383,7 +363,7 @@ export function AgentDockChat(props: {
   });
 
   return (
-    <div class="agent-dock-chat" ref={setChatElement}>
+    <div class="agent-dock-chat">
       <header class="agent-dock-chat-header">
         <Show
           when={channel()}
@@ -694,6 +674,15 @@ export function AgentDockChat(props: {
           onSubmit={(event: SubmitEvent) => {
             event.preventDefault();
             submit();
+          }}
+          onDragOver={(event: DragEvent) => {
+            if (carriesFiles(event.dataTransfer)) event.preventDefault();
+          }}
+          onDrop={(event: DragEvent) => {
+            if (!carriesFiles(event.dataTransfer)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            setFilesRefused(true);
           }}
         >
           <div class="composer-input-label" ref={draftRows.label}>
