@@ -31,7 +31,6 @@ import {
   placeUpdatesAfterSteers,
   progressOrVisualUpdate,
   questionContextRows,
-  turnAnswerTexts,
   visualUpdate,
 } from "../narration-rows";
 import {
@@ -45,7 +44,7 @@ import {
   summarizeRoutineRunMessages,
 } from "../routine-run-timeline";
 import { groupSkillInstallMarkers } from "../skill-install-timeline";
-import { isTurnAnswer } from "../turn-steps";
+import { isTurnAnswer, turnAnswers } from "../turn-steps";
 import { createTurnStreamHold, heldWhileWritten } from "../turn-stream-hold";
 import { conversationOwnerId } from "./composer-store";
 
@@ -123,7 +122,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
         times.set(message.turnId, message.createdAt);
     return times;
   });
-  const answerTexts = createMemo(() => turnAnswerTexts(deps.props.messages));
+  const answerTexts = createMemo(() => turnAnswers(deps.props.messages));
   const progressRows = (thinking: AgentMessage, shownItem: NarrationItemFilter): AgentMessage[] => {
     const channel = deps.props.channel;
     if (!channel) return narrationRows(thinking, deps.props.agent?.provider, shownItem, answerTexts());

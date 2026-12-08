@@ -58,17 +58,36 @@ function visualBlocks(text: string): string[] {
     if (end < 0) break;
     const language = opening[2]?.trim().split(/\s+/u)[0] ?? "";
     const code = lines.slice(start + 1, end).join("\n");
-    if (drawsVisual(language, code)) blocks.push(code);
+    if (code.trim() && drawsVisual(language, code)) blocks.push(code);
     start = end;
   }
   return blocks;
 }
 
 export function liftsVisualBlock(item: NarrationItem, shown: ReadonlySet<string>): boolean {
-  if (item.streaming || !(NARRATION_ITEM_ID.test(item.id) || CODEX_MESSAGE_ITEM_ID.test(item.id))) return false;
+  if (item.streaming || !item.text.includes("```")) return false;
+  if (!(NARRATION_ITEM_ID.test(item.id) || CODEX_MESSAGE_ITEM_ID.test(item.id))) return false;
   const known = [...shown];
   return visualBlocks(item.text).some((code) => {
     const key = narrationKey(code);
     return !known.some((text) => text.includes(key));
   });
+}
+
+export interface TimedNarrationItem extends NarrationItem {
+  readonly createdAt: string | undefined;
+}
+
+export function liftedVisualItemIds(
+  items: readonly TimedNarrationItem[],
+  answers: Iterable<string>,
+  answeredAt: string | undefined,
+): Set<string> {
+  const shown = new Set(answers);
+  const lifted = new Set<string>();
+  for (const item of items) {
+    const beforeAnswer = !answeredAt || !item.createdAt || item.createdAt <= answeredAt;
+    if (beforeAnswer && liftsVisualBlock(item, shown) && showsNarration(item.text, shown)) lifted.add(item.id);
+  }
+  return lifted;
 }

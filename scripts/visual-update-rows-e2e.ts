@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,16 +10,35 @@ import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/visual-update-rows-e2e");
-const root = await mkdtemp(join(tmpdir(), "openbot-visual-update-rows-"));
+const ROOT_VARIABLE = "OPENBOT_VISUAL_UPDATE_ROWS_ROOT";
+
+if (process.env[ROOT_VARIABLE] === undefined) {
+  const tempRoot = await mkdtemp(join(tmpdir(), "openbot-visual-update-rows-"));
+  const tempHome = join(tempRoot, "home");
+  mkdirSync(tempHome, { recursive: true });
+  const child = spawnSync(process.execPath, [import.meta.filename], {
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      [ROOT_VARIABLE]: tempRoot,
+      HOME: tempHome,
+      XDG_CONFIG_HOME: join(tempHome, ".config"),
+      XDG_DATA_HOME: join(tempHome, ".local/share"),
+      XDG_STATE_HOME: join(tempHome, ".local/state"),
+      XDG_CACHE_HOME: join(tempHome, ".cache"),
+      OPENBOT_OPENCODE_PATH: join(tempRoot, "opencode"),
+      FAKE_OPENCODE_CASES: join(tempRoot, "cases.json"),
+    },
+  });
+  await rm(tempRoot, { recursive: true, force: true });
+  process.exit(child.status ?? 1);
+}
+
+const root = process.env[ROOT_VARIABLE] ?? "";
 const userData = join(root, "user-data");
 const home = join(root, "home");
 const fakeOpenCode = join(root, "opencode");
 const casesPath = join(root, "cases.json");
-
-process.env.HOME = home;
-process.env.OPENBOT_OPENCODE_PATH = fakeOpenCode;
-process.env.FAKE_OPENCODE_CASES = casesPath;
-mkdirSync(home, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
@@ -260,7 +280,6 @@ try {
   database.close();
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
   process.stdout.write(`${report.passed ? "PASS" : "FAIL"} ${join(OUT, "report.json")}\n`);
   if (report.error) process.stdout.write(`${report.error}\n`);
 }
