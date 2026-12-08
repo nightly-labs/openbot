@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -1404,6 +1404,23 @@ try {
             order.map((sent) => ("image" in sent.content ? "file" : "text")),
             ["text", "file"],
           );
+
+          const archive = join(folder, "archive.zip");
+          writeFileSync(archive, "");
+          truncateSync(archive, 85 * 1024 * 1024);
+          from = phone.sent.length;
+          const oversize = await runCauseEffect(
+            agents.messaging.outboundTool(
+              "agent-whatsapp-e2e",
+              { threadId: "thread-whatsapp-e2e", turnId: "turn-whatsapp-e2e" },
+              "messaging_post",
+              { connection: connectionId(agents), place: GROUP, text: "The archive", files: ["archive.zip"] },
+              () => Effect.succeed([{ name: "archive.zip", path: archive, mimeType: "application/zip" }]),
+            ),
+          );
+          assert.equal(oversize.success, false, oversize.contentItems[0]?.text);
+          assert.match(oversize.contentItems[0]?.text ?? "", /archive\.zip is larger than 64 MB, the WhatsApp limit/);
+          assert.equal(toGroup(from).length, 0, "A part of a post with a file over the limit was sent.");
 
           phone.refused.set(GROUP, "463");
           from = phone.sent.length;
