@@ -49,7 +49,8 @@ interface Session {
   sessionId: string;
 }
 
-const PAGE_PATHS = ["/", "/app", "/app-preview"] as const;
+const PAGE_PATHS = ["/", "/app", "/app-preview", "/changelog", "/teams", "/guides/whatsapp-ai-agent"] as const;
+const QUERY_MARKER = "worker-cost-query-marker";
 const MISSING_ASSET = "/assets/worker-cost-missing-0a1b2c3d.js";
 
 function routes(session: Session): Route[] {
@@ -753,6 +754,38 @@ async function pageChecks(worker: Worker, session: Session) {
     "/?ref: a page with a query is not cached",
     referral.status === 200 && referralCounts.cachePuts === 0 && referralCounts.cacheHits === 0,
     referralCounts,
+  );
+  const guide = await viewPage(worker, "/guides/whatsapp-ai-agent", english);
+  await takeCounts(worker);
+  const guideWithQuery = await viewPage(worker, `/guides/whatsapp-ai-agent?page=1&token=${QUERY_MARKER}`, english);
+  const guideQueryCounts = await takeCounts(worker);
+  check(
+    "/guides/:slug: a query that the page does not read gets the cached page",
+    guideWithQuery.status === 200 &&
+      guideQueryCounts.cacheHits === 1 &&
+      guideQueryCounts.cachePuts === 0 &&
+      sameRender(guide, guideWithQuery),
+    guideQueryCounts,
+  );
+  const newsWithQuery = await viewPage(worker, `/news?search=${QUERY_MARKER}`, english);
+  const newsQueryCounts = await takeCounts(worker);
+  const news = await viewPage(worker, "/news", english);
+  const newsCounts = await takeCounts(worker);
+  check(
+    "/news: a query that the page does not read stores the page without the query",
+    newsWithQuery.status === 200 &&
+      newsQueryCounts.cachePuts === 1 &&
+      newsCounts.cacheHits === 1 &&
+      !newsWithQuery.body.includes(QUERY_MARKER) &&
+      sameRender(newsWithQuery, news),
+    { withQuery: newsQueryCounts, withoutQuery: newsCounts },
+  );
+  const mobileChangelog = await viewPage(worker, "/changelog?platform=mobile", english);
+  const mobileChangelogCounts = await takeCounts(worker);
+  check(
+    "/changelog?platform: a query that the page reads is not cached",
+    mobileChangelog.status === 200 && mobileChangelogCounts.cachePuts === 0 && mobileChangelogCounts.cacheHits === 0,
+    mobileChangelogCounts,
   );
   const head = await fetch(`${worker.origin}/app`, { method: "HEAD", headers: english });
   check("HEAD /app still answers", head.status === 200);
