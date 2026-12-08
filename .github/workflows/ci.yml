@@ -2157,7 +2157,6 @@ jobs:
         env:
           # This output is not published. Skip Solid's per-component docgen analysis.
           OPENBOT_STORYBOOK_CHECK: "true"
-          NODE_OPTIONS: --max-old-space-size=4096
 
       - name: Remember that this job passed
         if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
