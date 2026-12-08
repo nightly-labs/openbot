@@ -9,17 +9,27 @@ function openChannels(state: ChannelState): readonly ChannelSummary[] {
   return state.supported ? state.channels.filter((channel) => !channel.archived) : [];
 }
 
+function channelsKnown(state: ChannelState): boolean {
+  return state.listed || state.channels.length > 0;
+}
+
+function sameChannels(before: ChannelState | undefined, after: ChannelState): boolean {
+  return before?.channels === after.channels && before.listed === after.listed && before.supported === after.supported;
+}
+
 export function useShareChannels(channelStore: MobileChannelStore, serverIds: readonly string[]): ShareChannels {
   const [channels, setChannels] = useState<ShareChannels>(NO_CHANNELS);
   const serverKey = serverIds.join("\n");
   useEffect(() => {
     const ids = serverKey ? serverKey.split("\n") : [];
-    const sources = new Map<string, ChannelState["channels"]>();
+    const sources = new Map<string, ChannelState>();
     const read = () => {
       const states = ids.map((id) => [id, channelStore.get(id)] as const);
-      if (states.every(([id, state]) => sources.get(id) === state.channels)) return;
-      for (const [id, state] of states) sources.set(id, state.channels);
-      setChannels(new Map(states.map(([id, state]) => [id, openChannels(state)])));
+      if (states.every(([id, state]) => sameChannels(sources.get(id), state))) return;
+      for (const [id, state] of states) sources.set(id, state);
+      setChannels(
+        new Map(states.filter(([, state]) => channelsKnown(state)).map(([id, state]) => [id, openChannels(state)])),
+      );
     };
     read();
     const stops = ids.map((id) => channelStore.subscribe(id, read));

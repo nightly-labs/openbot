@@ -91,9 +91,9 @@ export function ShareExtensionSync({
             }))
           : saved.agents.filter((agent) => agent.serverId === server.id);
       offeredAgents.push(...current);
-      const loadedChannels = channels.get(server.id) ?? [];
+      const loadedChannels = channels.get(server.id);
       offeredChannels.push(
-        ...(server.state === "online" || loadedChannels.length > 0
+        ...(loadedChannels
           ? loadedChannels.map((channel) => ({ serverId: server.id, id: channel.id, name: channel.name }))
           : saved.channels.filter((channel) => channel.serverId === server.id)),
       );

@@ -8,7 +8,7 @@
  * and it gives each file only when the page asks for it, so one file at a time is in memory.
  */
 
-import { CHANNEL_CHATS_CAPABILITY, isChannel, isQueuedMessageReceipt } from "@openbot/contracts/ipc";
+import { CHANNEL_CHATS_CAPABILITY, decodeChannel, isQueuedMessageReceipt } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
@@ -165,6 +165,15 @@ function failure(error: unknown): Extract<ShareSendResult, { ok: false }> {
   };
 }
 
+function isChannelAnswer(answer: unknown): boolean {
+  try {
+    decodeChannel(answer);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function messageRequest(
   request: ShareSendRequest,
   attachmentDraftIds: string[],
@@ -182,7 +191,7 @@ function messageRequest(
         replyToMessageId: null,
         attachmentDraftIds,
       },
-      accepted: isChannel,
+      accepted: isChannelAnswer,
     };
   }
   if (!request.agentId) throw new ShareStageError("message", "The share has no chat.");
