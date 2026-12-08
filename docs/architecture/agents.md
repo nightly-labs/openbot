@@ -1265,17 +1265,28 @@ keeps running, its tool call returns `async_launched`, and its result reaches th
 subagent that Claude started in the background. The steer then goes with no priority and reaches the
 model at its next step. When the moves fail or do not answer in time, the steer still goes, and waits
 for the running tool call. If the turn ended during the wait, the steer fails as a steer to a changed
-turn, and the queue runs it as a turn of its own. OpenBot never sends a steer with `priority: "now"`:
-Claude Code then stops the running tools and gives each one its refusal text ("The user doesn't want
-to take this action right now. STOP what you are doing..."), and the agent read that as an order from
-the person to drop its task (#25605). While a question, an elicitation, a write approval, or a browser
+turn, and the queue runs it as a turn of its own. While a tool call runs, OpenBot never sends a steer
+with `priority: "now"`: Claude Code then stops the running tools and gives each one its refusal text
+("The user doesn't want to take this action right now. STOP what you are doing..."), and the agent read
+that as an order from the person to drop its task (#25605). While no tool call runs and Claude thinks
+or writes a tool call (`modelStep`, from the stream events), the steer goes with `priority: "now"`:
+Claude Code stops only the model step (`aborted_streaming`), gives no refusal text, and starts the
+request again with the steer. The aborted result does not list the steer's uuid (`untakenSteerIds`),
+so the client keeps the OpenBot turn open, and the result of the steer's turn completes it. Before,
+the steer waited until the step and the tool that it started were done (#23815). While Claude writes a
+visible reply, the client holds the steer (`heldSteers`), so the reply is not cut. It sends the steer
+with `priority: "now"` when Claude starts a thinking block or a tool call after the text, and with no
+priority when the step ends. A reply that continues after the output limit stays protected until its
+text continues or it starts a tool call. When the person stops the turn, the client drops a held steer,
+as it does with an unread steer, so Claude does not start a new turn after the stop. While a question, an elicitation, a write approval, or a browser
 sign-in or secret card (`request_takeover`, `submit_secret`) waits for the person (`personRequests`),
 the client moves nothing: the open card stays the one that Claude waits for, and the steer arrives
 after the answer (#15776). A message from another agent or a routine that the busy-message mode steers
 moves nothing either (`waitsForRunningTools`, #15730): it waits until the running tool call ends. A
 shell command that runs one script cannot change its plan: the steer reaches the model when the script
 is done. `scripts/claude-steer-now-e2e.ts` checks the move with a stand-in CLI, and with
-`--held=takeover` it checks that a sign-in card stays open, `scripts/question-steer-order-e2e.ts` checks the order during a question, and
+`--held=takeover` it checks that a sign-in card stays open, with `--held=thinking` and `--held=reply` it
+checks a steer during a model step, `scripts/question-steer-order-e2e.ts` checks the order during a question, and
 `scripts/steer-framing-bench.ts` measures the real CLIs.
 
 A message from another agent follows the recipient's busy-message mode, as a message from the person
