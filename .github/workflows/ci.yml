@@ -1236,6 +1236,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:agent-api-keys
 
+      - name: Run the Gmail send draft E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:gmail-send-draft
+
       - name: Run the remote connect analytics E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:remote-connect-analytics
@@ -1405,6 +1409,7 @@ jobs:
             .openbot-build/pi-sign-in-watch-e2e/
             .openbot-build/provider-launch-order-e2e/
             .openbot-build/agent-api-keys-e2e/
+            .openbot-build/gmail-send-draft-e2e/
             .openbot-build/remote-connect-analytics-e2e/
             .openbot-build/mobile-reconnect-e2e/
             .openbot-build/mobile-native-team-transport-e2e/

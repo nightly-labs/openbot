@@ -172,4 +172,16 @@ export const messages = {
   "status.agent.providerExitContinues":
     "Der Agent hat aufgehört, bevor seine Antwort fertig war. Der Agent macht weiter.",
   "status.agent.branchTitle": "Abgezweigter Chat",
+  "status.agent.gmailSend.title": "Diese E-Mail senden?",
+  "status.agent.gmailSend.from": "Von",
+  "status.agent.gmailSend.to": "An",
+  "status.agent.gmailSend.cc": "Cc",
+  "status.agent.gmailSend.bcc": "Bcc",
+  "status.agent.gmailSend.subject": "Betreff",
+  "status.agent.gmailSend.attachments": "Anhänge",
+  "status.agent.gmailSend.noSubject": "(kein Betreff)",
+  "status.agent.gmailSend.bodyCut": "Die E-Mail ist länger. Öffne den Entwurf in Gmail, um alles zu lesen.",
+  "status.agent.gmailSend.textVersion": "Mail-Apps, die nur reinen Text zeigen, zeigen diese Version:",
+  "status.agent.gmailSend.send": "E-Mail senden",
+  "status.agent.gmailSend.cancel": "Nicht senden",
 } as const satisfies PartialTranslation<typeof source>;
