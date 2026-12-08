@@ -124,6 +124,7 @@ export const messages = {
   "mobile.chat.preview.previousPart": "前のパート",
   "mobile.chat.preview.nextPart": "次のパート",
   "mobile.chat.preview.pdfFailed": "この PDF を表示できませんでした。",
+  "mobile.chat.preview.pageFailed": "このページを表示できませんでした。共有して別のアプリで開いてください。",
   "mobile.chat.preview.spreadsheetFailed": "このスプレッドシートを読み込めませんでした。",
   "mobile.chat.preview.spreadsheetTooLarge":
     "このスプレッドシートは大きすぎてプレビューできません。共有して別のアプリで開いてください。",
