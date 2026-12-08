@@ -116,7 +116,7 @@ in those 5 minutes, by HTTP status, and the average time it waited for a host. I
 address, session, route, or message content.
 
 The account service also records a return from Checkout without payment and later payment
-recovery. Verified paid invoices produce a revenue event in USD, with the original amount,
+recovery. Verified paid invoices for servers, licenses and OpenBot credits produce a revenue event in USD, with the original amount,
 currency, and dated exchange rate. Refunds and disputes produce an event with the same USD amount,
 currency, and dated exchange rate. Daily totals contain recurring revenue, overdue recurring
 revenue, paid accounts, paid servers, scheduled cancellations, and license recurring revenue,
