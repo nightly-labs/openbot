@@ -5,7 +5,10 @@ import { sourceText } from "@openbot/i18n/source";
 import { WhatsAppStoreUnreadable } from "@openbot/whatsapp/auth-store";
 import {
   type AnyMessageContent,
+  type GroupMetadata,
   isJidGroup,
+  isLidUser,
+  jidNormalizedUser,
   type MiscMessageGenerationOptions,
   type WAMessage,
   type WAMessageKey,
@@ -61,6 +64,8 @@ const WHATSAPP_POST_STOPS = new Set([
 const EDIT_WINDOW_MS = 14 * 60_000;
 const PLACE_NAME_TIMEOUT_MS = 5_000;
 const ACCOUNT_CHECK_TIMEOUT_MS = 5_000;
+const MENTION_LOOKUP_TIMEOUT_MS = 5_000;
+const MENTION_TOKENS = /```[\s\S]*?(?:```|$)|`[^`\n]+`|(?<![\w@])@([0-9]{5,20})\b/gu;
 const SAVED_HISTORY_NOTE =
   "WhatsApp sends no older messages to OpenBot. OpenBot has only the messages that it received after the number was linked and the chat was allowed, for 90 days, also those that the user sent from the phone or another linked device. An outgoing message is from this number: the user, or OpenBot. Fewer messages here does not mean that the connection has a problem: tell the user what OpenBot can read.";
 
@@ -173,10 +178,7 @@ class WhatsAppAdapter implements MessagingAdapter {
 
   readonly post = Effect.fnUntraced(function* (this: WhatsAppAdapter, target: MessageTarget, body: MessageBody) {
     yield* this.#checkPlace(target.platformChannelId);
-    const sent = yield* this.#send(target, {
-      text: this.#statusText(body),
-      ...this.#mentions(body.text),
-    });
+    const sent = yield* this.#send(target, yield* this.#mentions(target.platformChannelId, this.#statusText(body)));
     if (body.buttons?.length)
       this.#handle.chats.rememberMenu(sent, {
         chatJid: target.platformChannelId,
@@ -237,12 +239,15 @@ class WhatsAppAdapter implements MessagingAdapter {
   ) {
     yield* this.#checkPlace(target.platformChannelId);
     const [first = "", ...rest] = whatsAppChunks(markdown);
-    const firstMentions = this.#mentions(first);
+    const firstMentions = yield* this.#mentions(target.platformChannelId, first);
     let firstId: string | null = null;
     const sentAt = replaceMessageId ? this.#sentAt.get(replaceMessageId) : undefined;
     if (replaceMessageId && !firstMentions.mentions && sentAt !== undefined && Date.now() - sentAt <= EDIT_WINDOW_MS) {
       const edited = yield* Effect.result(
-        this.#session().send(target.platformChannelId, { text: first, edit: this.#ownKey(target, replaceMessageId) }),
+        this.#session().send(target.platformChannelId, {
+          text: firstMentions.text,
+          edit: this.#ownKey(target, replaceMessageId),
+        }),
       );
       if (Result.isSuccess(edited)) firstId = replaceMessageId;
     }
@@ -254,11 +259,11 @@ class WhatsAppAdapter implements MessagingAdapter {
       return Effect.succeed(messageId);
     });
     if (firstId === null) {
-      firstId = yield* this.#send(target, { text: first, ...firstMentions }).pipe(keepUnconfirmed);
+      firstId = yield* this.#send(target, firstMentions).pipe(keepUnconfirmed);
       if (replaceMessageId) yield* this.remove(target, replaceMessageId).pipe(Effect.catch(() => Effect.void));
     }
     for (const chunk of rest)
-      yield* this.#send(target, { text: chunk, ...this.#mentions(chunk) }).pipe(
+      yield* this.#send(target, yield* this.#mentions(target.platformChannelId, chunk)).pipe(
         keepUnconfirmed,
         Effect.mapError((failure) =>
           replaceMessageId
@@ -308,7 +313,8 @@ class WhatsAppAdapter implements MessagingAdapter {
     const content = yield* this.#fileContent(file).pipe(Effect.catch(() => Effect.succeed(null)));
     if (!content) return null;
     yield* this.#checkPlace(target.platformChannelId);
-    return yield* this.#send(target, { ...content, caption, ...this.#mentions(caption) }).pipe(
+    const { text, ...mentions } = yield* this.#mentions(target.platformChannelId, caption);
+    return yield* this.#send(target, { ...content, caption: text, ...mentions }).pipe(
       Effect.catch((failure) => {
         const cause = failure.cause;
         const stops =
@@ -587,11 +593,55 @@ class WhatsAppAdapter implements MessagingAdapter {
     return [whatsAppText(body.text), ...menu].join("\n\n");
   }
 
-  #mentions(text: string): { mentions?: string[] } {
-    const prose = text.replace(/```[\s\S]*?(?:```|$)|`[^`\n]+`/gu, "");
-    const numbers = [...prose.matchAll(/(?<![\w@])@([0-9]{5,20})\b/gu)].map((match) => userJid(match[1] ?? ""));
-    return numbers.length ? { mentions: [...new Set(numbers)] } : {};
-  }
+  readonly #mentions = Effect.fnUntraced(function* (this: WhatsAppAdapter, chatJid: string, text: string) {
+    const tokens = new Set([...text.matchAll(MENTION_TOKENS)].flatMap((match) => match[1] ?? []));
+    if (!tokens.size || !isJidGroup(chatJid)) return withMentions(text, userJid);
+    const members = yield* this.#handle.session.groupMetadata(chatJid).pipe(
+      Effect.map((metadata) => metadata.participants),
+      Effect.timeoutOrElse({ duration: MENTION_LOOKUP_TIMEOUT_MS, orElse: () => Effect.succeed(null) }),
+      Effect.orElseSucceed(() => null),
+    );
+    if (!members) return withMentions(text, userJid);
+    const found = new Map<string, string | null>();
+    for (const digits of tokens) found.set(digits, yield* this.#groupMember(members, digits));
+    return withMentions(text, (digits) => found.get(digits) ?? null);
+  });
+
+  readonly #groupMember = Effect.fnUntraced(function* (
+    this: WhatsAppAdapter,
+    members: GroupMetadata["participants"],
+    digits: string,
+  ) {
+    const named = membersNamed(members, digits);
+    if (named.length) return named.length === 1 ? (named[0] ?? null) : null;
+    const mapping = this.#handle.session.socket()?.signalRepository.lidMapping;
+    if (!mapping) return null;
+    const lid = yield* Effect.tryPromise(() => mapping.getLIDForPN(userJid(digits))).pipe(
+      Effect.timeoutOrElse({ duration: MENTION_LOOKUP_TIMEOUT_MS, orElse: () => Effect.succeed(null) }),
+      Effect.orElseSucceed(() => null),
+    );
+    const lidUser = lid && isLidUser(lid) ? userPart(lid) : null;
+    const byLid = lidUser ? membersNamed(members, lidUser) : [];
+    return byLid.length === 1 ? (byLid[0] ?? null) : null;
+  });
+}
+
+function membersNamed(members: GroupMetadata["participants"], user: string): string[] {
+  const named = members.filter((member) =>
+    [member.id, member.lid, member.phoneNumber].some((jid) => jid && userPart(jid) === user),
+  );
+  return [...new Set(named.map((member) => jidNormalizedUser(member.id)))];
+}
+
+function withMentions(text: string, jidOf: (digits: string) => string | null): { text: string; mentions?: string[] } {
+  const mentions = new Set<string>();
+  const written = text.replace(MENTION_TOKENS, (token, digits: string | undefined) => {
+    const jid = digits ? jidOf(digits) : null;
+    if (!jid) return token;
+    mentions.add(jid);
+    return `@${userPart(jid) ?? digits}`;
+  });
+  return mentions.size ? { text: written, mentions: [...mentions] } : { text: written };
 }
 
 export interface WhatsAppDriverOptions {

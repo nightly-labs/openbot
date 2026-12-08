@@ -77,6 +77,10 @@ const MEXICO_TYPED = "525512345678";
 const MEXICO_ACCOUNT = "5215512345678";
 const GROUP = "120363000000000001@g.us";
 const OTHER_GROUP = "120363000000000002@g.us";
+const MEMBER = "48600100900";
+const MEMBER_LID = "888001";
+const FRIEND_LID = "888002";
+const HIDDEN_LID = "200123456789012";
 const PAIRING_CODE: string = "ABCD1234";
 const lidDirectId = "IN-LID-DIRECT";
 const DAY_MS = 24 * 60 * 60_000;
@@ -248,11 +252,14 @@ class FakeSocket implements WhatsAppSocket {
   }
 
   async groupFetchAllParticipating() {
-    return { [GROUP]: group(GROUP, "Team"), [OTHER_GROUP]: group(OTHER_GROUP, "Family") };
+    return {
+      [GROUP]: group(GROUP, "Team", this.#phone.members),
+      [OTHER_GROUP]: group(OTHER_GROUP, "Family"),
+    };
   }
 
   async groupMetadata(jid: string): Promise<GroupMetadata> {
-    return group(jid, jid === GROUP ? "Team" : "Family");
+    return jid === GROUP ? group(GROUP, "Team", this.#phone.members) : group(jid, "Family");
   }
 
   async onWhatsApp(...phoneNumbers: string[]) {
@@ -275,6 +282,7 @@ class FakePhone {
   readonly refused = new Map<string, string>();
   readonly noAccount = new Set<string>();
   readonly lookups: string[] = [];
+  members: GroupMetadata["participants"] = [];
   lookupFails = false;
   dropNext: string | null = null;
   dropText: string | null = null;
@@ -317,8 +325,8 @@ class FakePhone {
   }
 }
 
-function group(id: string, subject: string): GroupMetadata {
-  return { id, owner: undefined, subject, participants: [] };
+function group(id: string, subject: string, participants: GroupMetadata["participants"] = []): GroupMetadata {
+  return { id, owner: undefined, subject, participants };
 }
 
 let counter = 0;
@@ -2313,6 +2321,51 @@ try {
       assert.deepEqual(answer.content.mentions, [`${FRIEND}@s.whatsapp.net`], "The answer did not list the person.");
       return { mentions: answer.content.mentions };
     });
+
+    await step(
+      "adapter: a group mention by phone number or LID notifies the member with the group's id (#26278)",
+      async () => {
+        const values = credentials.get(connectionId(agents));
+        assert.ok(values);
+        const adapter = whatsAppDriver({ runtime }).createAdapter(values, {
+          connectionId: "whatsapp-e2e",
+          rateLimited: () => {},
+        });
+        await runCauseEffect(adapter.identify());
+        phone.members = [
+          { id: `${MEMBER_LID}@lid`, phoneNumber: `${MEMBER}@s.whatsapp.net` },
+          { id: `${HIDDEN_LID}@lid` },
+          { id: LID_FRIEND_CHAT },
+          { id: `${FRIEND}@s.whatsapp.net`, lid: `${FRIEND_LID}@lid` },
+        ];
+        await runCauseEffect(messaging.listWhatsAppGroups(OWNER));
+        try {
+          const target = { platformChannelId: GROUP, replyThreadId: null };
+          const sentFrom = phone.sent.length;
+          const text = `Hi @${MEMBER}, @${HIDDEN_LID}, @${LID_FRIEND}, @${FRIEND_LID} and @${STRANGER}. Run \`ping @${HIDDEN_LID}\`.`;
+          const postId = await runCauseEffect(adapter.post(target, { text }));
+          const answerId = await runCauseEffect(adapter.postAnswer(target, text, null));
+          const expectedText = `Hi @${MEMBER_LID}, @${HIDDEN_LID}, @999123, @${FRIEND} and @${STRANGER}. Run \`ping @${HIDDEN_LID}\`.`;
+          const expectedMentions = [
+            `${MEMBER_LID}@lid`,
+            `${HIDDEN_LID}@lid`,
+            LID_FRIEND_CHAT,
+            `${FRIEND}@s.whatsapp.net`,
+          ];
+          const sent = phone.sent.slice(sentFrom);
+          for (const id of [postId, answerId]) {
+            const entry = sent.find((candidate) => candidate.id === id);
+            assert.ok(entry && "text" in entry.content && "mentions" in entry.content, "The group post was not sent.");
+            assert.equal(entry.content.text, expectedText, "The tags do not show the ids that the group uses.");
+            assert.deepEqual(entry.content.mentions, expectedMentions, "The group post did not notify each member.");
+          }
+          return { text: expectedText, mentions: expectedMentions };
+        } finally {
+          phone.members = [];
+          await runCauseEffect(messaging.listWhatsAppGroups(OWNER));
+        }
+      },
+    );
 
     await step(
       "unconfirmed post: messaging_post fails, its files still go, the chat history keeps it, a reply finds it (#17557)",
