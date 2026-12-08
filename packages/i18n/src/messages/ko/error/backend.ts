@@ -554,4 +554,9 @@ export const messages = {
   "error.backend.gmailSendFailed": "Gmail이 초안을 보내지 않았습니다: {reason}",
   "error.backend.memorySourceSignedOut":
     "이 에이전트는 {name}에 로그인되어 있지 않습니다. 사용자에게 설정에서 다시 로그인해 달라고 요청하세요.",
+  "error.backend.webhookDomainInvalid": "도메인 이름을 입력하세요. 예: hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot이 https://{domain}에 연결하지 못했습니다. DNS 레코드와 TLS 인증서를 확인한 후 다시 시도하세요.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain}이(가) 웹훅 요청을 변경하지 않고 hooks.openbot.run으로 보내지 않습니다. 프록시를 확인한 후 다시 시도하세요.",
 } as const satisfies PartialTranslation<typeof source>;

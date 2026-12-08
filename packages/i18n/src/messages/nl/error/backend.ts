@@ -600,4 +600,9 @@ export const messages = {
   "error.backend.gmailSendFailed": "Gmail heeft het concept niet verzonden: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} is niet ingelogd voor deze agent. Vraag de gebruiker om opnieuw in te loggen in je instellingen.",
+  "error.backend.webhookDomainInvalid": "Voer een domeinnaam in, bijvoorbeeld hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot kon https://{domain} niet bereiken. Controleer het DNS-record en het TLS-certificaat en probeer het opnieuw.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} stuurt webhookverzoeken niet ongewijzigd naar hooks.openbot.run. Controleer de proxy en probeer het opnieuw.",
 } as const satisfies PartialTranslation<typeof source>;
