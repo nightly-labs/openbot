@@ -544,7 +544,7 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
   },
   {
     title: "Custom provider",
-    place: `On a computer: ${SERVER_SETTINGS} > Providers > Custom provider > Endpoints > Add. When OpenCode is off, the page first shows Use OpenCode or a download. On the phone app: Server settings > Providers > Custom providers > Add custom provider.`,
+    place: `On a computer: ${SERVER_SETTINGS} > Providers > Custom provider > Endpoints > Add > OpenAI-compatible endpoint, or Ollama or LM Studio for a model server on that computer. When OpenCode is off, the page first shows Use OpenCode or a download. On the phone app: Server settings > Providers > Custom providers > Add custom provider > the same choices.`,
     about:
       "Only the owner or an admin; a member asks the owner. Adds an OpenAI-compatible API, such as a company LLM gateway or a local model server such as Ollama or LM Studio, with its Base URL, an optional API key that OpenBot sends as Authorization: Bearer, and optional headers. On a computer, Find models lists the models of the endpoint; on the phone, the user enters the model IDs. It runs on OpenCode or Pi, not on Claude Code: the agent uses it when its model is chosen on the Custom tab of the model picker.",
     words:
