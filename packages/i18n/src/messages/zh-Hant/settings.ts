@@ -728,8 +728,8 @@ export const messages = {
   "settings.voice.language.section": "語言",
   "settings.voice.language.description": "你所說的語言。選擇自動會從錄音中識別。",
   "settings.voice.language.modelLanguages": "你說的語言。此模型只支援這些語言，不會自動識別語言。",
-  "settings.voice.language.modelDetects":
-    "Parakeet 會自動識別語言。若需指定語言，請使用 Whisper、Cohere 或 ElevenLabs。",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet 會自動識別語言。如果它寫成了錯誤的語言，請在這裡選擇你的語言。聽寫隨後會使用 Whisper large-v3 turbo（{size}），文字只在你停止後顯示。",
   "settings.voice.language.englishOnly": "Bark 只能識別英語。要指定語言，請使用 Whisper、Cohere 或 ElevenLabs。",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
     "Parakeet Unified 只能識別英語。要指定語言，請使用 Whisper、Cohere 或 ElevenLabs。",

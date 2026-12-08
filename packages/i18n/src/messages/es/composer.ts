@@ -119,7 +119,7 @@ export const messages = {
     "La grabación se detuvo al llegar al límite de 10 minutos. Lo que dijiste está en el mensaje.",
   "composer.voice.microphoneStopped": "El micrófono se detuvo. Lo que dijiste hasta ese momento está en el mensaje.",
   "composer.voice.languageNotice":
-    "El dictado conoce 25 idiomas europeos, como el inglés. Otros idiomas necesitan un modelo más grande ({size}), y el texto aparece cuando te detienes.",
+    "El dictado detecta el idioma por sí mismo, en 25 idiomas europeos como el inglés. Para otro idioma, o si tus palabras salen en el idioma equivocado, usa un modelo más grande ({size}). El texto aparece entonces cuando te detienes.",
   "composer.voice.languageNotice.action": "Hablo otro idioma",
   "composer.send.saveQueued": "Guardar mensaje en cola",
   "composer.send.voice": "Enviar mensaje de voz",
