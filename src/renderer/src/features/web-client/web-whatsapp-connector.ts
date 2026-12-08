@@ -11,6 +11,9 @@ import { WHATSAPP_WORKING_MESSAGE_CAPABILITY } from "@openbot/contracts/team-pro
 import { runTeamEffect } from "@openbot/team-client";
 import {
   type TeamAdminRequestError,
+  whatsappAgentConnectorConnect,
+  whatsappAgentConnectorDisconnect,
+  whatsappAgentConnectorOverview,
   whatsappConnectorAddOrchestrator,
   whatsappConnectorAddSender,
   whatsappConnectorAnswerRequest,
@@ -35,7 +38,23 @@ import {
 } from "@openbot/team-client/team-admin-requests";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
 import { Effect } from "effect";
-import type { HostWhatsAppApi } from "../connectors/whatsapp-connector";
+import type { HostWhatsAppAgentApi, HostWhatsAppApi } from "../connectors/whatsapp-connector";
+
+const runAdmin = <T>(
+  request: (serverId: string) => TeamApiRequest,
+  serverId: string,
+  call: (target: TeamApiRequest) => Effect.Effect<T, TeamAdminRequestError>,
+) => runTeamEffect(Effect.suspend(() => call(request(serverId))).pipe(Effect.mapError((error) => error.cause)));
+
+export function webHostWhatsAppAgent(request: (serverId: string) => TeamApiRequest): HostWhatsAppAgentApi {
+  return {
+    hostGetWhatsAppAgentOverview: (serverId) => runAdmin(request, serverId, whatsappAgentConnectorOverview),
+    hostConnectWhatsAppAgent: (input, serverId) =>
+      runAdmin(request, serverId, (target) => whatsappAgentConnectorConnect(target, input)),
+    hostDisconnectWhatsAppAgent: (input, serverId) =>
+      runAdmin(request, serverId, (target) => whatsappAgentConnectorDisconnect(target, input)),
+  };
+}
 
 export function webHostWhatsApp(
   request: (serverId: string) => TeamApiRequest,

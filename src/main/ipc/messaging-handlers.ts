@@ -1,12 +1,15 @@
 import {
   type AddMessagingOrchestratorResult,
   type ConnectorMessagingPlatform,
+  type ConnectWhatsAppAgentResult,
   type DiscordAccess,
   type DiscordRoleList,
   decodeHostMessagingOverview,
+  decodeHostWhatsAppAgentOverview,
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
   isAddMessagingOrchestratorResult,
+  isConnectWhatsAppAgentResult,
   isDiscordAccess,
   isDiscordRoleList,
   isWhatsAppEveryMessageList,
@@ -30,6 +33,10 @@ import { CONNECTORS_CAPABILITY, CONNECTORS_ROUTES } from "@openbot/contracts/tea
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { DISCORD_ACCESS_CAPABILITY, DISCORD_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/discord-access-v1";
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
+import {
+  WHATSAPP_AGENT_CONNECTOR_CAPABILITY,
+  WHATSAPP_AGENT_CONNECTOR_ROUTES,
+} from "@openbot/contracts/team-protocol/whatsapp-agent-connector-v1";
 import {
   WHATSAPP_CONNECTOR_CAPABILITY,
   WHATSAPP_CONNECTOR_ROUTES,
@@ -64,6 +71,7 @@ import {
   parseAddTelegramOrchestratorInput,
   parseAnswerWhatsAppRequestInput,
   parseConnectTelegramChatInput,
+  parseConnectWhatsAppAgentInput,
   parseHostAddMessagingOrchestratorInput,
   parseHostMessagingConnectInput,
   parseHostMessagingPlatformInput,
@@ -117,6 +125,9 @@ interface MessagingIpcDependencies {
     | "setWhatsAppStatusReactions"
     | "setWhatsAppSenderReadOnly"
     | "setWhatsAppGroupEveryMessage"
+    | "whatsappAgentOverview"
+    | "connectWhatsAppAgent"
+    | "disconnectWhatsAppAgent"
   >;
   remoteServers: {
     supportsCapability(serverId: string, capability: TeamCurrentCapability): boolean;
@@ -173,6 +184,10 @@ const decodeWhatsAppGroups = (value: unknown): WhatsAppGroupList => {
   if (!isWhatsAppGroupList(value)) throw new Error("Invalid WhatsApp groups response.");
   return value;
 };
+const decodeWhatsAppAgentConnect = (value: unknown): ConnectWhatsAppAgentResult => {
+  if (!isConnectWhatsAppAgentResult(value)) throw new Error("Invalid WhatsApp response.");
+  return value;
+};
 
 export function messagingIpcHandlers({
   messaging,
@@ -188,6 +203,11 @@ export function messagingIpcHandlers({
   function postAccess<T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: TeamProtocolV2Json) {
     if (!remoteServers.supportsCapability(serverId, DISCORD_ACCESS_CAPABILITY))
       throw new Error(sourceText("error.team.discordAccessUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, path, decoder, { method: "POST", body }));
+  }
+  function postWhatsAppAgent<T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: TeamProtocolV2Json) {
+    if (!remoteServers.supportsCapability(serverId, WHATSAPP_AGENT_CONNECTOR_CAPABILITY))
+      throw new Error(sourceText("error.team.connectorsUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, path, decoder, { method: "POST", body }));
   }
   function postWhatsApp<T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: TeamProtocolV2Json = {}) {
@@ -320,6 +340,13 @@ export function messagingIpcHandlers({
         parseSetWhatsAppStatusReactionsInput,
         ({ workspaceId, statusReactions }) =>
           runCauseEffect(messaging.setWhatsAppStatusReactions(workspaceId, statusReactions)),
+      ),
+      getWhatsAppAgentOverview: handler(() => messaging.whatsappAgentOverview()),
+      connectWhatsAppAgent: payloadHandler(parseConnectWhatsAppAgentInput, (input) =>
+        runCauseEffect(messaging.connectWhatsAppAgent(input)),
+      ),
+      disconnectWhatsAppAgent: payloadHandler(parseMessagingWorkspaceInput, ({ workspaceId }) =>
+        runCauseEffect(messaging.disconnectWhatsAppAgent(workspaceId)),
       ),
       hostOverview: scopedHandler(parseHostMessagingPlatformInput, {
         local: ({ platform }) => overview(platform),
@@ -538,6 +565,26 @@ export function messagingIpcHandlers({
             senderId,
             readOnly,
           });
+        },
+      }),
+      hostGetWhatsAppAgentOverview: scopedQueryHandler({
+        local: () => messaging.whatsappAgentOverview(),
+        remote: (serverId) =>
+          postWhatsAppAgent(serverId, WHATSAPP_AGENT_CONNECTOR_ROUTES.overview, decodeHostWhatsAppAgentOverview, {}),
+      }),
+      hostConnectWhatsAppAgent: scopedHandler(parseConnectWhatsAppAgentInput, {
+        local: (input) => runCauseEffect(messaging.connectWhatsAppAgent(input)),
+        remote: ({ token, agentId, replaceWorkspaceId }, serverId) =>
+          postWhatsAppAgent(serverId, WHATSAPP_AGENT_CONNECTOR_ROUTES.connect, decodeWhatsAppAgentConnect, {
+            token,
+            agentId,
+            replaceWorkspaceId,
+          }),
+      }),
+      hostDisconnectWhatsAppAgent: scopedHandler(parseMessagingWorkspaceInput, {
+        local: ({ workspaceId }) => runCauseEffect(messaging.disconnectWhatsAppAgent(workspaceId)),
+        remote: async ({ workspaceId }, serverId) => {
+          await postWhatsAppAgent(serverId, WHATSAPP_AGENT_CONNECTOR_ROUTES.disconnect, decodeEmpty, { workspaceId });
         },
       }),
       hostSetWhatsAppGroupEveryMessage: scopedHandler(parseSetWhatsAppGroupEveryMessageInput, {

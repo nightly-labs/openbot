@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { constants } from "node:fs";
+import { constants, realpath as realpathByPathParts } from "node:fs";
 import {
   copyFile,
   type FileHandle,
@@ -650,10 +650,19 @@ const retryHeldFile = Effect.fn("Attachments.retryHeldFile")(function* (
   }
 });
 
+function realpathWithoutNativeResolver(path: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    realpathByPathParts(path, (error, resolved) => (error ? reject(error) : resolve(resolved)));
+  });
+}
+
 const inspectSourceEffect = Effect.fn("Attachments.inspectSource")(function* (
   sourcePath: string,
 ): Effect.fn.Return<{ path: string; size: number }, AttachmentOperationError> {
-  const path = yield* attachmentCall(() => realpath(sourcePath));
+  const path = yield* attachmentCall(() => realpath(sourcePath)).pipe(
+    Effect.catch(() => attachmentCall(() => realpathWithoutNativeResolver(sourcePath))),
+    Effect.orElseSucceed(() => sourcePath),
+  );
   const metadata = yield* attachmentCall(() => stat(path));
   if (!metadata.isFile())
     return yield* attachmentFailure(
