@@ -361,6 +361,15 @@ function savedEndpointModels(endpoints: readonly CustomProviderSummary[]): Set<M
   );
 }
 
+function endpointHarnesses(endpoints: readonly CustomProviderSummary[]): ReadonlyMap<string, string> {
+  return new Map(endpoints.map((endpoint) => [endpoint.id, endpoint.harness ?? DEFAULT_CUSTOM_PROVIDER_HARNESS]));
+}
+
+function isEndpointModel(provider: string, id: string, harnesses: ReadonlyMap<string, string>): boolean {
+  const separator = id.indexOf("/");
+  return separator > 0 && harnesses.get(id.slice(0, separator)) === provider;
+}
+
 function modelsInUse(agents: readonly AgentSummary[]): Set<ModelKey> {
   const keys = new Set<ModelKey>();
   for (const agent of agents) {
@@ -389,6 +398,7 @@ export interface ModelVisibilityOptions {
 export class ModelVisibility {
   readonly #options: ModelVisibilityOptions;
   #hidden = new Map<string, ReadonlySet<string>>();
+  #ownHidden = new Map<string, { source: ReadonlySet<string>; endpoints: string; hidden: ReadonlySet<string> }>();
   #writes = Semaphore.makeUnsafe(1);
 
   constructor(options: ModelVisibilityOptions) {
@@ -414,7 +424,15 @@ export class ModelVisibility {
   }
 
   hiddenIn(provider: string): ReadonlySet<string> | undefined {
-    return this.#hidden.get(provider);
+    const source = this.#hidden.get(provider);
+    if (!source) return undefined;
+    const harnesses = endpointHarnesses(this.#options.customEndpoints());
+    const endpoints = [...harnesses].flatMap(([id, harness]) => (harness === provider ? [id] : [])).join("\u0000");
+    const cached = this.#ownHidden.get(provider);
+    if (cached?.source === source && cached.endpoints === endpoints) return cached.hidden;
+    const hidden = new Set([...source].filter((id) => !isEndpointModel(provider, id, harnesses)));
+    this.#ownHidden.set(provider, { source, endpoints, hidden });
+    return hidden;
   }
 
   hiddenModels(): { provider: string; hidden: string[] }[] {
@@ -477,8 +495,11 @@ export class ModelVisibility {
     this: ModelVisibility,
     provider: AgentProviderRef,
   ) {
-    const models = this.#options.listModels().filter((model) => model.provider === provider);
-    const hidden = this.#hidden.get(provider);
+    const harnesses = endpointHarnesses(this.#options.customEndpoints());
+    const models = this.#options
+      .listModels()
+      .filter((model) => model.provider === provider && !isEndpointModel(provider, model.id, harnesses));
+    const hidden = this.hiddenIn(provider);
     const visibility: ProviderModelVisibility = {
       provider,
       models: models.map((model) => ({ id: model.id, name: model.name })),
@@ -497,20 +518,25 @@ export class ModelVisibility {
         Effect.gen({ self: this }, function* () {
           const next = new Map(this.#hidden);
           const requested = change.shown;
-          if (requested === null) next.delete(change.provider);
-          else {
-            const listed = new Set(
-              this.#options
-                .listModels()
-                .filter((model) => model.provider === change.provider)
-                .map((model) => model.id),
-            );
+          const harnesses = endpointHarnesses(this.#options.customEndpoints());
+          const ofEndpoint = (id: string) => isEndpointModel(change.provider, id, harnesses);
+          const listed = new Set(
+            this.#options
+              .listModels()
+              .filter((model) => model.provider === change.provider && !ofEndpoint(model.id))
+              .map((model) => model.id),
+          );
+          const hidden = new Set(
+            [...(this.#hidden.get(change.provider) ?? [])].filter((id) =>
+              requested === null ? ofEndpoint(id) : !listed.has(id),
+            ),
+          );
+          if (requested !== null) {
             const on = new Set(requested);
-            const hidden = new Set([...(this.#hidden.get(change.provider) ?? [])].filter((id) => !listed.has(id)));
             for (const id of listed) if (!on.has(id)) hidden.add(id);
-            if (hidden.size > 0) next.set(change.provider, hidden);
-            else next.delete(change.provider);
           }
+          if (hidden.size > 0) next.set(change.provider, hidden);
+          else next.delete(change.provider);
           yield* writePreferenceFile(this.#options.path, encodeHidden(next));
           this.#hidden = next;
         }),
@@ -566,7 +592,7 @@ export class ModelVisibility {
       const date = matchCatalog(model.id, lookup).release?.date;
       if (date) released.set(model.id, date);
     }
-    return { byDefault, hidden: this.#hidden.get(provider) ?? new Set(), released };
+    return { byDefault, hidden: this.hiddenIn(provider) ?? new Set(), released };
   }
 }
 

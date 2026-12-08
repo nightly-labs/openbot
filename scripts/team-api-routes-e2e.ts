@@ -1087,6 +1087,9 @@ const FAST_MODE_MODELS: AgentModelOption[] = [
   },
 ];
 
+let endpointAgentModels: AgentModelOption[] = [];
+let visibilityEndpoints: CustomProviderSummary[] = [];
+
 const OPENCODE_CATALOG = {
   opencode: {
     models: {
@@ -1804,7 +1807,7 @@ const fakeAgents: TeamApiAgents = {
     }),
   getAnalytics: unused("getAnalytics"),
   getHostAnalytics: unused("getHostAnalytics"),
-  listModels: () => FAST_MODE_MODELS,
+  listModels: () => [...FAST_MODE_MODELS, ...endpointAgentModels],
   sidebarChatIds: unused("sidebarChatIds"),
   listConversationReads: unused("listConversationReads"),
   generateProfile: unused("generateProfile"),
@@ -3434,9 +3437,9 @@ try {
       modelVisibility: new ModelVisibility({
         path: join(root, "model-visibility.json"),
         catalog: new ModelReleaseCatalog({ XDG_CACHE_HOME: join(root, "cache") }, root),
-        listModels: () => FAST_MODE_MODELS,
+        listModels: () => [...FAST_MODE_MODELS, ...endpointAgentModels],
         listAgents: () => agents,
-        customEndpoints: () => [],
+        customEndpoints: () => visibilityEndpoints,
         modelsChanged: () => {},
       }),
       customAgents: {
@@ -8710,6 +8713,76 @@ try {
       "after a reset no model is kept",
       reset.status === 200 && none.status === 200 && isDeepStrictEqual(none.body, { models: [] }),
       [summary(reset), summary(none)],
+    );
+  }
+
+  {
+    const visibilityCapabilities = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY, MODEL_VISIBILITY_CAPABILITY];
+    const endpointModel = "lake/qwen3-coder";
+    endpointAgentModels = [
+      {
+        provider: "opencode",
+        id: endpointModel,
+        name: "Qwen3 Coder",
+        description: "",
+        defaultReasoningEffort: "medium",
+        supportedReasoningEfforts: ["medium"],
+      },
+    ];
+    const listedIds = async () => {
+      const response = await call("GET", TEAM_API_ROUTES.agents.models, {
+        token: bobToken,
+        capabilities: visibilityCapabilities,
+      });
+      return { response, ids: list(response.body).map((model) => field(model, "id")) };
+    };
+    const hideAll = () =>
+      call("POST", MODEL_VISIBILITY_ROUTES.update, {
+        token: adaToken,
+        json: { provider: "opencode", shown: [] },
+        capabilities: visibilityCapabilities,
+      });
+    const storedHide = await hideAll();
+    const hiddenBefore = await listedIds();
+    visibilityEndpoints = [
+      {
+        id: "lake",
+        name: "Lake",
+        baseUrl: "http://lake.local/v1",
+        hasApiKey: false,
+        models: [{ id: "qwen3-coder", name: "Qwen3 Coder" }],
+        harness: "opencode",
+      },
+    ];
+    const restored = await listedIds();
+    const hideAgain = await hideAll();
+    const afterHide = await listedIds();
+    const pageIds = list(field(hideAgain.body, "models")).map((model) => field(model, "id"));
+    check(
+      "a saved custom endpoint model shows although Hide all of its provider turned it off, and its provider's Models page does not list it",
+      storedHide.status === 200 &&
+        hiddenBefore.response.status === 200 &&
+        !hiddenBefore.ids.includes(endpointModel) &&
+        restored.response.status === 200 &&
+        restored.ids.includes(endpointModel) &&
+        hideAgain.status === 200 &&
+        pageIds.length > 0 &&
+        !pageIds.includes(endpointModel) &&
+        afterHide.response.status === 200 &&
+        afterHide.ids.includes(endpointModel),
+      [summary(storedHide), summary(hiddenBefore.response), summary(restored.response), summary(hideAgain)],
+    );
+    endpointAgentModels = [];
+    visibilityEndpoints = [];
+    const reset = await call("POST", MODEL_VISIBILITY_ROUTES.update, {
+      token: adaToken,
+      json: { provider: "opencode", shown: null },
+      capabilities: visibilityCapabilities,
+    });
+    check(
+      "a reset of the OpenCode models clears its turned-off list",
+      reset.status === 200 && field(reset.body, "changed") === false,
+      summary(reset),
     );
   }
 
