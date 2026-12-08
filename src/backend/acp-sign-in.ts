@@ -27,12 +27,11 @@ type AcpMessage =
 
 export type AcpExtensionMethod = `_${string}`;
 
-function serverText(error: unknown): string | null {
-  if (!isDynamicRecord(error)) return null;
+function serverTexts(error: unknown): string[] {
+  if (!isDynamicRecord(error)) return [];
   const data = isDynamicRecord(error.data) ? error.data : undefined;
   const details = typeof data?.details === "string" ? data.details : data?.message;
-  const text = typeof details === "string" ? details : error.message;
-  return typeof text === "string" ? text : null;
+  return [details, error.message].filter((text): text is string => typeof text === "string");
 }
 
 const AGY_NO_BROWSER = "No browser is available here";
@@ -43,12 +42,15 @@ const CURSOR_NO_BROWSER = /Failed to open browser|Please visit: https?:\/\//u;
 
 const CURSOR_SIGN_IN_UNFINISHED = "Login failed or timed out";
 
-const WEB_ADDRESS = /https?:\/\/\S+/gu;
+const SIGN_IN_ADDRESS = /https?:\/\/[^\s?]+\?\S+/gu;
+
+const ADDRESS_END_PUNCTUATION = /[.,;:!)\]}'"]+$/u;
 
 function cursorSignInFailure(text: string) {
-  for (const address of text.match(WEB_ADDRESS) ?? []) registerSecretValue(address);
-  if (CURSOR_NO_BROWSER.test(text)) return sourceText("error.provider.cursorBrowserOpenFailed");
+  for (const address of text.match(SIGN_IN_ADDRESS) ?? [])
+    registerSecretValue(address.replace(ADDRESS_END_PUNCTUATION, ""));
   if (text.includes(CURSOR_SIGN_IN_UNFINISHED)) return sourceText("error.provider.cursorSignInUnfinished");
+  if (CURSOR_NO_BROWSER.test(text)) return sourceText("error.provider.cursorBrowserOpenFailed");
   return null;
 }
 
@@ -209,7 +211,8 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
           return;
         }
         if (message.error !== undefined && typeof message.id === "number" && message.id >= 1 && message.id <= 4) {
-          const text = serverText(message.error);
+          const texts = serverTexts(message.error);
+          const text = texts[0] ?? null;
           const cursorFailure =
             !options.logoutOnly && message.id === 2 && options.methodId === CURSOR_SIGN_IN_METHOD && text
               ? cursorSignInFailure(text)
@@ -220,9 +223,9 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
             return fail(
               new ProviderSignInError({ message: sourceText("error.provider.acpSignOutFailedReason", { reason }) }),
             );
-          if (!options.logoutOnly && text?.includes(AGY_NO_BROWSER))
+          if (!options.logoutOnly && texts.some((serverText) => serverText.includes(AGY_NO_BROWSER)))
             return signInFailed(sourceText("error.provider.geminiNoBrowserUseCode"));
-          if (!options.logoutOnly && text && NETWORK_FAILURE_TEXT.test(text)) {
+          if (!options.logoutOnly && texts.some((serverText) => NETWORK_FAILURE_TEXT.test(serverText))) {
             logger.warn("An ACP sign-in could not reach the provider's service.", { reason });
             return signInFailed(sourceText("error.provider.acpSignInNetwork"));
           }
