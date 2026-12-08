@@ -430,6 +430,14 @@ export const messages = {
   "error.backend.browserProfileProxyOrSiteClosed":
     "網站或此瀏覽器設定檔的代理沒有應答就關閉了連線，因此頁面沒有開啟。如果所有網站都打不開，請檢查該設定檔的代理。",
   "error.backend.browserProxyComputerUnreachable": "此設定檔使用的電腦沒有響應，因此頁面沒有開啟。",
+  "error.backend.browserProxyMemberComputerOffline":
+    "{name} 的電腦已離線，因此頁面沒有開啟。請在那台電腦上開啟 OpenBot。所有者或管理員也可以把此瀏覽器設定檔的代理改為「自動」。",
+  "error.backend.browserProxyComputerOffline":
+    "此設定檔使用的電腦已離線，因此頁面沒有開啟。請在那台電腦上開啟 OpenBot。所有者或管理員也可以把此瀏覽器設定檔的代理改為「自動」。",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "此設定檔使用的電腦找不到此網站，因此頁面沒有開啟。請檢查地址。如果沒有任何網站能開啟，請檢查那台電腦的網際網路連線。",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "此網站沒有響應此設定檔使用的電腦，因此頁面沒有開啟。請稍後再試。如果沒有任何網站能開啟，請檢查那台電腦的網際網路連線。",
   "error.backend.browserProxyComputerLocalAddress":
     "此設定檔使用的電腦只開啟公共網站。它不開啟本機網路上的地址，因此頁面沒有開啟。",
   "error.backend.browserCertificateUntrusted": "此網站的安全證書不受信任，因此頁面沒有開啟。",
