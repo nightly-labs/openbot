@@ -140,6 +140,13 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
                 />
               </ItemActions>
             </Item>
+            <SwitchField
+              data-settings-row="settings.htmlFilesInBrowser.title"
+              checked={props.value.htmlFilesInBrowser}
+              onChange={(checked) => props.onUpdateSetting("htmlFilesInBrowser", checked)}
+              label={i18n.t("settings.htmlFilesInBrowser.title")}
+              description={i18n.t("settings.htmlFilesInBrowser.description")}
+            />
           </ItemGroup>
         </SettingsSection>
 

@@ -119,6 +119,9 @@ export const messages = {
   "settings.useGpu.restartDescription":
     "OpenBot bu seçimi yeniden başladıktan sonra kullanır. Ajanlar boştayken yeniden başlar.",
   "settings.useGpu.restart": "OpenBot'u yeniden başlat",
+  "settings.htmlFilesInBrowser.title": "HTML dosyalarını tarayıcıda aç",
+  "settings.htmlFilesInBrowser.description":
+    "Sohbetlerdeki HTML dosyaları yan panelde değil, varsayılan tarayıcıda açılır.",
   "settings.externalLinks.title": "Harici bağlantıları şurada aç",
   "settings.externalLinks.description":
     "Sohbetlerdeki, oturum açma ve faturalandırma sayfalarındaki bağlantılar burada açılır. OpenBot seçiliyken yalnızca ana pencerede bu bilgisayardaki ajanlarla yapılan sohbetlerin bağlantıları OpenBot'ta açılır. Diğer bağlantılar varsayılan tarayıcıda açılır.",

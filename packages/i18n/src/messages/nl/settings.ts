@@ -120,6 +120,9 @@ export const messages = {
   "settings.useGpu.restartDescription":
     "OpenBot gebruikt deze keuze na een herstart. Het start opnieuw als de agents niets doen.",
   "settings.useGpu.restart": "OpenBot opnieuw starten",
+  "settings.htmlFilesInBrowser.title": "HTML-bestanden openen in de browser",
+  "settings.htmlFilesInBrowser.description":
+    "HTML-bestanden uit chats openen in de standaardbrowser, niet in het zijpaneel.",
   "settings.externalLinks.title": "Open externe links in",
   "settings.externalLinks.description":
     "Links in chats, inlogpagina’s en betaalpagina’s openen hier. Met OpenBot openen alleen links in chats van het hoofdvenster met agents op deze computer in OpenBot. Andere links openen in de standaardbrowser.",

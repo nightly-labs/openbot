@@ -895,6 +895,9 @@ function registerIpcHandlers({
 }: ApplicationServices): void {
   const getDialogParent = () =>
     windows.getSecondaryWindows().find((window) => window.isFocused()) ?? windowHolder.current;
+  const attachmentOpenOptions = () => ({
+    htmlFilesInBrowser: externalLinkPreference.get().htmlFilesInBrowser,
+  });
 
   registerIpcGroups({
     ...appIpcHandlers({
@@ -1176,6 +1179,7 @@ function registerIpcHandlers({
       remoteServers,
       getMainWindow: getDialogParent,
       translate: language.translate,
+      attachmentOpenOptions,
     }),
     ...storageIpcHandlers({
       storage: storageUsage,
@@ -1187,6 +1191,7 @@ function registerIpcHandlers({
       remoteServers,
       getMainWindow: getDialogParent,
       translate: language.translate,
+      attachmentOpenOptions,
       agents: () => service.listAgents(),
       openPath: (path) => shell.openPath(path),
     }),

@@ -110,6 +110,8 @@ export const messages = {
   "settings.useGpu.restartTitle": "ต้องรีสตาร์ต",
   "settings.useGpu.restartDescription": "OpenBot จะใช้ตัวเลือกนี้หลังรีสตาร์ต และจะรีสตาร์ตเมื่อเอเจนต์ว่าง",
   "settings.useGpu.restart": "รีสตาร์ต OpenBot",
+  "settings.htmlFilesInBrowser.title": "เปิดไฟล์ HTML ในเบราว์เซอร์",
+  "settings.htmlFilesInBrowser.description": "ไฟล์ HTML จากแชทจะเปิดในเบราว์เซอร์เริ่มต้น ไม่ใช่ในแผงด้านข้าง",
   "settings.externalLinks.title": "เปิดลิงก์ภายนอกใน",
   "settings.externalLinks.description":
     "ลิงก์ในแชท หน้าลงชื่อเข้าใช้ และหน้าการเรียกเก็บเงินจะเปิดที่นี่ หากเลือก OpenBot จะมีเพียงลิงก์ในแชทของหน้าต่างหลักกับเอเจนต์บนคอมพิวเตอร์นี้ที่เปิดใน OpenBot ลิงก์อื่นจะเปิดในเบราว์เซอร์เริ่มต้น",

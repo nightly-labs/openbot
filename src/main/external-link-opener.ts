@@ -27,7 +27,7 @@ export function createExternalLinkPreferenceStore(path: string): ExternalLinkPre
     decode: (parsed) => {
       if (!isDynamicRecord(parsed) || parsed.version !== 1) return null;
       const target = decodeExternalLinkTarget(parsed.target);
-      return target ? { target } : null;
+      return target ? { target, htmlFilesInBrowser: parsed.htmlFilesInBrowser === true } : null;
     },
   });
 }

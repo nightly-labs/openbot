@@ -115,6 +115,9 @@ export const messages = {
   "settings.useGpu.restartDescription":
     "يستخدم OpenBot هذا الاختيار بعد إعادة التشغيل. يُعاد تشغيله عندما يكون الوكلاء غير مشغولين.",
   "settings.useGpu.restart": "إعادة تشغيل OpenBot",
+  "settings.htmlFilesInBrowser.title": "فتح ملفات HTML في المتصفح",
+  "settings.htmlFilesInBrowser.description":
+    "تُفتح ملفات HTML من المحادثات في المتصفح الافتراضي، وليس في اللوحة الجانبية.",
   "settings.externalLinks.title": "فتح الروابط الخارجية في",
   "settings.externalLinks.description":
     "تُفتح هنا الروابط في الدردشات وصفحات تسجيل الدخول وصفحات الفوترة. مع OpenBot، تُفتح في OpenBot فقط روابط دردشات النافذة الرئيسية مع الوكلاء على هذا الكمبيوتر. وتُفتح الروابط الأخرى في المتصفح الافتراضي.",

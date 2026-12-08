@@ -118,6 +118,9 @@ export const messages = {
   "settings.useGpu.restartDescription":
     "OpenBot применит этот выбор после перезапуска. Он перезапустится, когда агенты будут свободны.",
   "settings.useGpu.restart": "Перезапустить OpenBot",
+  "settings.htmlFilesInBrowser.title": "Открывать HTML-файлы в браузере",
+  "settings.htmlFilesInBrowser.description":
+    "HTML-файлы из чатов открываются в браузере по умолчанию, а не на боковой панели.",
   "settings.externalLinks.title": "Открывать внешние ссылки в",
   "settings.externalLinks.description":
     "Здесь открываются ссылки из чатов, страниц входа и оплаты. При выборе OpenBot в OpenBot открываются только ссылки из чатов главного окна с агентами на этом компьютере. Остальные ссылки открываются в основном браузере.",

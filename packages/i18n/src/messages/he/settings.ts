@@ -115,6 +115,8 @@ export const messages = {
   "settings.useGpu.restartDescription":
     "OpenBot ישתמש בבחירה הזו אחרי הפעלה מחדש. ההפעלה מחדש תתבצע כשהסוכנים לא עובדים.",
   "settings.useGpu.restart": "הפעלה מחדש של OpenBot",
+  "settings.htmlFilesInBrowser.title": "פתיחת קובצי HTML בדפדפן",
+  "settings.htmlFilesInBrowser.description": "קובצי HTML מצ׳אטים נפתחים בדפדפן ברירת המחדל, לא בחלונית הצד.",
   "settings.externalLinks.title": "פתיחת קישורים חיצוניים ב",
   "settings.externalLinks.description":
     "קישורים בצ'אטים, בעמודי התחברות ובעמודי חיוב נפתחים כאן. עם OpenBot, רק קישורים בצ'אטים של החלון הראשי עם סוכנים במחשב הזה נפתחים ב-OpenBot. קישורים אחרים נפתחים בדפדפן ברירת המחדל.",

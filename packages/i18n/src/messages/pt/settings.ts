@@ -121,6 +121,9 @@ export const messages = {
   "settings.useGpu.restartDescription":
     "O OpenBot usa esta escolha depois de reiniciar. Ele reinicia quando os agentes estiverem ociosos.",
   "settings.useGpu.restart": "Reiniciar o OpenBot",
+  "settings.htmlFilesInBrowser.title": "Abrir arquivos HTML no navegador",
+  "settings.htmlFilesInBrowser.description":
+    "Arquivos HTML dos chats abrem no navegador padrão, não no painel lateral.",
   "settings.externalLinks.title": "Abrir links externos em",
   "settings.externalLinks.description":
     "Links de chats, páginas de login e páginas de cobrança abrem aqui. Com o OpenBot, só os links dos chats da janela principal com agentes deste computador abrem no OpenBot. Os outros links abrem no navegador padrão.",

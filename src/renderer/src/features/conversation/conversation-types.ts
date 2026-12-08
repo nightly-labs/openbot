@@ -188,6 +188,7 @@ export interface ConversationProps {
   isOwnSender: (senderId: string) => boolean;
   browserEnabled?: boolean | undefined;
   openLinksInBrowser?: boolean | undefined;
+  htmlFilesInBrowser?: boolean | undefined;
   remoteDesktopEnabled?: boolean | undefined;
   remoteDesktopSessionActive: boolean;
   remoteDesktopVisible: boolean;

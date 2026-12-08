@@ -118,6 +118,9 @@ export const messages = {
   "settings.useGpu.restartDescription":
     "OpenBot użyje tego wyboru po ponownym uruchomieniu. Uruchomi się ponownie, gdy agenci będą bezczynni.",
   "settings.useGpu.restart": "Uruchom ponownie OpenBot",
+  "settings.htmlFilesInBrowser.title": "Otwieraj pliki HTML w przeglądarce",
+  "settings.htmlFilesInBrowser.description":
+    "Pliki HTML z czatów otwierają się w domyślnej przeglądarce, a nie w panelu bocznym.",
   "settings.externalLinks.title": "Otwieraj linki zewnętrzne w",
   "settings.externalLinks.description":
     "Tu otwierają się linki z czatów, stron logowania i płatności. Gdy wybierzesz OpenBot, w OpenBot otwierają się tylko linki z czatów w głównym oknie z agentami na tym komputerze. Inne linki otwierają się w domyślnej przeglądarce.",

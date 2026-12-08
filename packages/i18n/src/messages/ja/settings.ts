@@ -119,6 +119,9 @@ export const messages = {
   "settings.useGpu.restartDescription":
     "OpenBot は再起動後にこの設定を使います。エージェントが待機中になると再起動します。",
   "settings.useGpu.restart": "OpenBot を再起動",
+  "settings.htmlFilesInBrowser.title": "HTML ファイルをブラウザーで開く",
+  "settings.htmlFilesInBrowser.description":
+    "チャットの HTML ファイルをサイドパネルではなく既定のブラウザーで開きます。",
   "settings.externalLinks.title": "外部リンクの開き方",
   "settings.externalLinks.description":
     "チャット、サインインページ、請求ページのリンクをここで開きます。OpenBot を選ぶと、OpenBot で開くのはメインウィンドウで、このコンピューターのエージェントとのチャットにあるリンクだけです。その他のリンクは既定のブラウザーで開きます。",

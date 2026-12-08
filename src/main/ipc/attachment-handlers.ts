@@ -4,6 +4,7 @@ import { chmod, copyFile, mkdir, readFile, rename, rm, stat, writeFile } from "n
 import { basename, extname, join } from "node:path";
 import {
   ARCHIVE_ATTACHMENT_EXTENSIONS,
+  type AttachmentOpenOptions,
   assertSupportedAttachmentName,
   attachmentFileExtension,
   IMAGE_ATTACHMENT_EXTENSIONS,
@@ -96,6 +97,7 @@ export interface AttachmentIpcDependencies {
   >;
   getMainWindow: () => BrowserWindow | null;
   translate: AppTranslate;
+  attachmentOpenOptions: () => AttachmentOpenOptions;
 }
 
 export function attachmentIpcHandlers({
@@ -104,6 +106,7 @@ export function attachmentIpcHandlers({
   remoteServers,
   getMainWindow,
   translate,
+  attachmentOpenOptions,
 }: AttachmentIpcDependencies): Pick<IpcGroupHandlers, "agentAttachments" | "attachmentImports"> {
   async function deliverLocalFile(
     path: string,
@@ -136,7 +139,7 @@ export function attachmentIpcHandlers({
     }
     const cached = await cacheRemoteFile(directory, cacheKey, downloaded);
     if (action === "reveal") shell.showItemInFolder(cached);
-    else await openOrRevealPath(cached);
+    else await openOrRevealPath(cached, attachmentOpenOptions());
   }
 
   return {
@@ -234,7 +237,11 @@ export function attachmentIpcHandlers({
         );
       }),
       openAttachment: payloadHandler(agentRequest(parseOpenAttachment), (scoped) =>
-        openAttachmentForServer({ mailbox, remoteServers, getMainWindow, translate }, scoped.serverId, scoped.payload),
+        openAttachmentForServer(
+          { mailbox, remoteServers, getMainWindow, translate, attachmentOpenOptions },
+          scoped.serverId,
+          scoped.payload,
+        ),
       ),
       stopAttachmentDownload: scopedHandler(parseAttachmentId, {
         local: async () => undefined,
@@ -246,7 +253,7 @@ export function attachmentIpcHandlers({
             service.resolveSharedFile(parsed.path, { allowDirectory: parsed.action === "reveal", followLinks: true }),
           );
           await deliverLocalFile(sharedFile.path, sharedFile.name, parsed.action, () =>
-            openOrRevealPath(sharedFile.path),
+            openOrRevealPath(sharedFile.path, attachmentOpenOptions()),
           );
         },
         remote: async (parsed, serverId) => {
@@ -327,13 +334,16 @@ export function attachmentIpcHandlers({
   };
 }
 
-export type OpenAttachmentDependencies = Pick<AttachmentIpcDependencies, "getMainWindow" | "translate"> & {
+export type OpenAttachmentDependencies = Pick<
+  AttachmentIpcDependencies,
+  "getMainWindow" | "translate" | "attachmentOpenOptions"
+> & {
   mailbox: Pick<MailboxStore, "resolveAttachment">;
   remoteServers: Pick<RemoteServerManager, "downloadAttachment">;
 };
 
 export function openAttachmentForServer(
-  { mailbox, remoteServers, getMainWindow, translate }: OpenAttachmentDependencies,
+  { mailbox, remoteServers, getMainWindow, translate, attachmentOpenOptions }: OpenAttachmentDependencies,
   serverId: string,
   input: Omit<OpenAttachmentInput, "action"> & { action: OpenStoredFileInput["action"] },
 ): Promise<void> {
@@ -357,7 +367,7 @@ export function openAttachmentForServer(
         shell.showItemInFolder(attachment.path);
         return;
       }
-      await openOrRevealPath(attachment.path);
+      await openOrRevealPath(attachment.path, attachmentOpenOptions());
     },
     remote: async (target) => {
       const downloaded = await runCauseEffect(
@@ -383,7 +393,7 @@ export function openAttachmentForServer(
         bytes: downloaded.bytes,
       });
       if (input.action === "reveal") shell.showItemInFolder(cached);
-      else await openOrRevealPath(cached);
+      else await openOrRevealPath(cached, attachmentOpenOptions());
     },
   });
 }
@@ -414,8 +424,8 @@ async function openPath(path: string): Promise<void> {
   if (error) throw new Error(error);
 }
 
-async function openOrRevealPath(path: string): Promise<void> {
-  if (isOpenableAttachmentName(path)) await openPath(path);
+async function openOrRevealPath(path: string, options: AttachmentOpenOptions): Promise<void> {
+  if (isOpenableAttachmentName(path, options)) await openPath(path);
   else shell.showItemInFolder(path);
 }
 

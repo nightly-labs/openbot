@@ -117,6 +117,8 @@ export const messages = {
   "settings.useGpu.restartDescription":
     "OpenBot은 다시 시작한 뒤에 이 설정을 사용해요. 에이전트가 쉬고 있을 때 다시 시작해요.",
   "settings.useGpu.restart": "OpenBot 다시 시작",
+  "settings.htmlFilesInBrowser.title": "HTML 파일을 브라우저에서 열기",
+  "settings.htmlFilesInBrowser.description": "채팅의 HTML 파일을 사이드 패널 대신 기본 브라우저에서 엽니다.",
   "settings.externalLinks.title": "외부 링크 열기",
   "settings.externalLinks.description":
     "채팅, 로그인 페이지, 결제 페이지의 링크가 여기에서 열려요. OpenBot을 선택하면 메인 창에서 이 컴퓨터의 에이전트와 나눈 채팅 링크만 OpenBot에서 열려요. 다른 링크는 기본 브라우저에서 열려요.",

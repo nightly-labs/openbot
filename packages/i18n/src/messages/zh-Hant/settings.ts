@@ -111,6 +111,8 @@ export const messages = {
   "settings.useGpu.restartTitle": "需要重新啟動",
   "settings.useGpu.restartDescription": "OpenBot 重新啟動後才會使用此選擇。它會在智慧體空閒時重新啟動。",
   "settings.useGpu.restart": "重新啟動 OpenBot",
+  "settings.htmlFilesInBrowser.title": "在瀏覽器中開啟 HTML 檔案",
+  "settings.htmlFilesInBrowser.description": "聊天中的 HTML 檔案會在預設瀏覽器中開啟，而不是在側邊欄中。",
   "settings.externalLinks.title": "開啟外部連結的方式",
   "settings.externalLinks.description":
     "聊天、登入頁面和帳單頁面中的連結在這裡開啟。選擇 OpenBot 時，只有主視窗中與這台電腦上的助手聊天時的連結在 OpenBot 中開啟。其他連結在預設瀏覽器中開啟。",

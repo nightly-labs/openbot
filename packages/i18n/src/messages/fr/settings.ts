@@ -122,6 +122,9 @@ export const messages = {
   "settings.useGpu.restartDescription":
     "OpenBot applique ce choix après un redémarrage. Il redémarre quand les agents sont inactifs.",
   "settings.useGpu.restart": "Redémarrer OpenBot",
+  "settings.htmlFilesInBrowser.title": "Ouvrir les fichiers HTML dans le navigateur",
+  "settings.htmlFilesInBrowser.description":
+    "Les fichiers HTML des discussions s’ouvrent dans le navigateur par défaut, pas dans le panneau latéral.",
   "settings.externalLinks.title": "Ouvrir les liens externes dans",
   "settings.externalLinks.description":
     "Les liens des discussions, des pages de connexion et de facturation s’ouvrent ici. Avec OpenBot, seuls les liens des discussions de la fenêtre principale avec des agents de cet ordinateur s’ouvrent dans OpenBot. Les autres liens s’ouvrent dans le navigateur par défaut.",

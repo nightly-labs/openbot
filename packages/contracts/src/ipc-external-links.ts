@@ -6,9 +6,13 @@ export type ExternalLinkTarget = { kind: "default" } | { kind: "openbot" } | { k
 
 export interface ExternalLinkPreference {
   target: ExternalLinkTarget;
+  htmlFilesInBrowser: boolean;
 }
 
-export const DEFAULT_EXTERNAL_LINK_PREFERENCE: ExternalLinkPreference = { target: { kind: "default" } };
+export const DEFAULT_EXTERNAL_LINK_PREFERENCE: ExternalLinkPreference = {
+  target: { kind: "default" },
+  htmlFilesInBrowser: false,
+};
 
 export interface ExternalLinkBrowser {
   name: string;

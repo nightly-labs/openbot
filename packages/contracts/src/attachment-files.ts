@@ -108,6 +108,12 @@ export const OPENABLE_ATTACHMENT_EXTENSIONS = [
   "log",
 ] as const;
 
+export const HTML_ATTACHMENT_EXTENSIONS = ["htm", "html"] as const;
+
+export interface AttachmentOpenOptions {
+  htmlFilesInBrowser: boolean;
+}
+
 export interface AttachmentSupport {
   eml: boolean;
   media: boolean;
@@ -151,10 +157,12 @@ export function isSupportedAttachmentName(name: string): boolean {
 }
 
 const OPENABLE_EXTENSIONS = new Set<string>(OPENABLE_ATTACHMENT_EXTENSIONS);
+const HTML_EXTENSIONS = new Set<string>(HTML_ATTACHMENT_EXTENSIONS);
 
-export function isOpenableAttachmentName(name: string): boolean {
+export function isOpenableAttachmentName(name: string, options?: AttachmentOpenOptions): boolean {
   const extension = attachmentFileExtension(name);
-  return extension !== null && OPENABLE_EXTENSIONS.has(extension);
+  if (extension === null) return false;
+  return OPENABLE_EXTENSIONS.has(extension) || (options?.htmlFilesInBrowser === true && HTML_EXTENSIONS.has(extension));
 }
 
 export function rasterImageMimeType(name: string): string | null {

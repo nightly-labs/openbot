@@ -188,7 +188,7 @@ const Settings = createSimpleContext({
     let agentDefaultsChanged = false;
     let agentMemoryLimitChanged = false;
     let keepRemoteSessionsChanged = false;
-    let externalLinkTargetChanged = false;
+    let externalLinkPreferenceChanged = false;
     let launchAtLoginChanged = false;
     let keepRunningInBackgroundChanged = false;
     let keepAwakeChanged = false;
@@ -383,13 +383,17 @@ const Settings = createSimpleContext({
           (preference) => preference.useGpu,
         );
       }
-      if (!sameExternalLinkTarget(previous.externalLinkTarget, value.externalLinkTarget)) {
-        externalLinkTargetChanged = true;
-        persistField(
-          "externalLinkTarget",
-          settingsPort().setExternalLinkPreference({ target: value.externalLinkTarget }),
-          (preference) => preference.target,
-        );
+      const externalLinkTargetChanged = !sameExternalLinkTarget(previous.externalLinkTarget, value.externalLinkTarget);
+      const htmlFilesInBrowserChanged = previous.htmlFilesInBrowser !== value.htmlFilesInBrowser;
+      if (externalLinkTargetChanged || htmlFilesInBrowserChanged) {
+        externalLinkPreferenceChanged = true;
+        const saved = settingsPort().setExternalLinkPreference({
+          target: value.externalLinkTarget,
+          htmlFilesInBrowser: value.htmlFilesInBrowser,
+        });
+        if (externalLinkTargetChanged) persistField("externalLinkTarget", saved, (preference) => preference.target);
+        if (htmlFilesInBrowserChanged)
+          persistField("htmlFilesInBrowser", saved, (preference) => preference.htmlFilesInBrowser);
       }
       if (previous.keepRemoteSessions !== value.keepRemoteSessions) {
         keepRemoteSessionsChanged = true;
@@ -650,8 +654,12 @@ const Settings = createSimpleContext({
         settingsPort()
           .getExternalLinkPreference()
           .then((preference) => {
-            if (externalLinkTargetChanged) return;
-            setGeneralSettings((current) => ({ ...current, externalLinkTarget: preference.target }));
+            if (externalLinkPreferenceChanged) return;
+            setGeneralSettings((current) => ({
+              ...current,
+              externalLinkTarget: preference.target,
+              htmlFilesInBrowser: preference.htmlFilesInBrowser,
+            }));
           }),
         settingsPort()
           .getRemoteSessionReusePreference()

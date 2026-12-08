@@ -90,6 +90,7 @@ export function storageIpcHandlers({
   remoteServers,
   getMainWindow,
   translate,
+  attachmentOpenOptions,
   agents,
   openPath,
 }: StorageIpcDependencies): Pick<IpcGroupHandlers, "storage"> {
@@ -169,10 +170,14 @@ export function storageIpcHandlers({
       }),
       openFile: payloadHandler(agentRequest(parseOpenStoredFileInput), (scoped) => {
         const parsed = scoped.payload;
-        return openAttachmentForServer({ mailbox, remoteServers, getMainWindow, translate }, scoped.serverId, {
-          attachmentId: parsed.fileId,
-          action: parsed.action,
-        });
+        return openAttachmentForServer(
+          { mailbox, remoteServers, getMainWindow, translate, attachmentOpenOptions },
+          scoped.serverId,
+          {
+            attachmentId: parsed.fileId,
+            action: parsed.action,
+          },
+        );
       }),
       getLibraryFolders: scopedQueryHandler({
         local: () => libraryFolders.snapshot(),

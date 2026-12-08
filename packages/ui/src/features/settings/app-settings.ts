@@ -30,6 +30,7 @@ export interface GeneralSettingsValue {
   useGpu: boolean | null;
   useGpuAtStart: boolean | null;
   externalLinkTarget: ExternalLinkTarget;
+  htmlFilesInBrowser: boolean;
   desktopNotifications: boolean;
   notificationPreview: boolean;
   macBookNotch: boolean;
@@ -67,6 +68,7 @@ export const DEFAULT_GENERAL_SETTINGS: GeneralSettingsValue = {
   useGpu: null,
   useGpuAtStart: null,
   externalLinkTarget: DEFAULT_EXTERNAL_LINK_PREFERENCE.target,
+  htmlFilesInBrowser: DEFAULT_EXTERNAL_LINK_PREFERENCE.htmlFilesInBrowser,
   desktopNotifications: true,
   notificationPreview: true,
   macBookNotch: true,

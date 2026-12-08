@@ -543,7 +543,10 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
   }
 
   function previewsInsteadOfReveal(attachment: AttachmentSummary) {
-    return canPreviewAttachment(attachment) && !isOpenableAttachmentName(attachment.name);
+    return (
+      canPreviewAttachment(attachment) &&
+      !isOpenableAttachmentName(attachment.name, { htmlFilesInBrowser: deps.props.htmlFilesInBrowser === true })
+    );
   }
 
   function attachmentFileAction(attachment: AttachmentSummary, action: FileAction) {

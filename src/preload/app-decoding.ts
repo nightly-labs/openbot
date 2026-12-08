@@ -539,9 +539,10 @@ function decodeQuitGuard(value: unknown): AppBehaviorPreference["quitGuard"] {
 }
 
 export function decodeExternalLinkPreference(value: unknown): ExternalLinkPreference {
-  const target = decodeExternalLinkTarget(decodeRecord(value, "external link preference").target);
+  const preference = decodeRecord(value, "external link preference");
+  const target = decodeExternalLinkTarget(preference.target);
   if (!target) throw new Error("Invalid external link target.");
-  return { target };
+  return { target, htmlFilesInBrowser: requiredBoolean(preference, "htmlFilesInBrowser") };
 }
 
 function decodeExternalLinkBrowser(value: unknown): ExternalLinkBrowser {

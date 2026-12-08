@@ -198,9 +198,10 @@ export function parseDashboardWindowTarget(input: unknown): DashboardWindowTarge
 }
 
 export function parseExternalLinkPreference(input: unknown): ExternalLinkPreference {
-  const target = isDynamicRecord(input) ? decodeExternalLinkTarget(input.target) : null;
-  if (!target) throw new Error("The external link setting is required.");
-  return { target };
+  if (!isDynamicRecord(input)) throw new Error("The external link setting is required.");
+  const target = decodeExternalLinkTarget(input.target);
+  if (!target || !isBoolean(input.htmlFilesInBrowser)) throw new Error("The external link setting is required.");
+  return { target, htmlFilesInBrowser: input.htmlFilesInBrowser };
 }
 
 export function parseRemoteSessionReusePreference(input: unknown): RemoteSessionReusePreference {
