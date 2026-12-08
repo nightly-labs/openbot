@@ -361,15 +361,6 @@ function savedEndpointModels(endpoints: readonly CustomProviderSummary[]): Set<M
   );
 }
 
-function endpointHarnesses(endpoints: readonly CustomProviderSummary[]): ReadonlyMap<string, string> {
-  return new Map(endpoints.map((endpoint) => [endpoint.id, endpoint.harness ?? DEFAULT_CUSTOM_PROVIDER_HARNESS]));
-}
-
-function isEndpointModel(provider: string, id: string, harnesses: ReadonlyMap<string, string>): boolean {
-  const separator = id.indexOf("/");
-  return separator > 0 && harnesses.get(id.slice(0, separator)) === provider;
-}
-
 function modelsInUse(agents: readonly AgentSummary[]): Set<ModelKey> {
   const keys = new Set<ModelKey>();
   for (const agent of agents) {
@@ -426,11 +417,11 @@ export class ModelVisibility {
   hiddenIn(provider: string): ReadonlySet<string> | undefined {
     const source = this.#hidden.get(provider);
     if (!source) return undefined;
-    const harnesses = endpointHarnesses(this.#options.customEndpoints());
-    const endpoints = [...harnesses].flatMap(([id, harness]) => (harness === provider ? [id] : [])).join("\u0000");
+    const saved = savedEndpointModels(this.#options.customEndpoints());
+    const endpoints = [...saved].join("\n");
     const cached = this.#ownHidden.get(provider);
     if (cached?.source === source && cached.endpoints === endpoints) return cached.hidden;
-    const hidden = new Set([...source].filter((id) => !isEndpointModel(provider, id, harnesses)));
+    const hidden = new Set([...source].filter((id) => !saved.has(modelKey(provider, id))));
     this.#ownHidden.set(provider, { source, endpoints, hidden });
     return hidden;
   }
@@ -495,10 +486,10 @@ export class ModelVisibility {
     this: ModelVisibility,
     provider: AgentProviderRef,
   ) {
-    const harnesses = endpointHarnesses(this.#options.customEndpoints());
+    const saved = savedEndpointModels(this.#options.customEndpoints());
     const models = this.#options
       .listModels()
-      .filter((model) => model.provider === provider && !isEndpointModel(provider, model.id, harnesses));
+      .filter((model) => model.provider === provider && !saved.has(modelKey(provider, model.id)));
     const hidden = this.hiddenIn(provider);
     const visibility: ProviderModelVisibility = {
       provider,
@@ -518,8 +509,8 @@ export class ModelVisibility {
         Effect.gen({ self: this }, function* () {
           const next = new Map(this.#hidden);
           const requested = change.shown;
-          const harnesses = endpointHarnesses(this.#options.customEndpoints());
-          const ofEndpoint = (id: string) => isEndpointModel(change.provider, id, harnesses);
+          const saved = savedEndpointModels(this.#options.customEndpoints());
+          const ofEndpoint = (id: string) => saved.has(modelKey(change.provider, id));
           const listed = new Set(
             this.#options
               .listModels()
