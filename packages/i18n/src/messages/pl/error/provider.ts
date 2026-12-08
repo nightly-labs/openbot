@@ -419,6 +419,9 @@ export const messages = {
   "error.provider.devinSignIn": "Zaloguj się do Devin, aby z niego korzystać.",
   "error.provider.copilotSignIn": "Zaloguj się przez GitHub lub ustaw COPILOT_GITHUB_TOKEN, aby używać GitHub Copilot.",
   "error.provider.mistralSignIn": "Zaloguj się przez Mistral lub ustaw MISTRAL_API_KEY, aby używać Mistral.",
+  "error.provider.commandCodeSignIn": "Zaloguj się przez Command Code, aby używać Command Code.",
+  "error.provider.commandCodeTasteLearningLocalOnly":
+    "Ustawienia Command Code są dostępne tylko na komputerze, na którym działa Command Code.",
   "error.provider.hermesMissing": "Hermes Agent nie jest zainstalowany. Zainstaluj go i spróbuj ponownie.",
   "error.provider.hermesNotStarted": "Nie udało się uruchomić Hermes Agent. Uruchom `hermes --version` w terminalu.",
   "error.provider.hermesVersionUnreadable": "Nie można odczytać wersji Hermes Agent.",

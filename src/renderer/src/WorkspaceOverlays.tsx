@@ -979,6 +979,7 @@ function ServerSettings() {
           browsingMemory={{}}
           hostPromptCacheTtl={{}}
           claudeUserSetup={{}}
+          commandCodeTasteLearning={{}}
           claudeCompactWindow={{}}
           providerEnvironment={{}}
           hostModelVisibility={{}}

@@ -54,6 +54,7 @@ import {
 import {
   type ProviderClaudeCompactWindow,
   type ProviderClaudeUserSetup,
+  type ProviderCommandCodeTasteLearning,
   type ProviderDefaultChoice,
   type ProviderEnvironmentControl,
   type ProviderModelVisibilityControl,
@@ -73,6 +74,10 @@ import {
   type ProviderClaudeCompactWindowSource,
 } from "./provider-claude-compact-window";
 import { createProviderClaudeUserSetup, type ProviderClaudeUserSetupSource } from "./provider-claude-user-setup";
+import {
+  createProviderCommandCodeTasteLearning,
+  type ProviderCommandCodeTasteLearningSource,
+} from "./provider-command-code-taste";
 import { createProviderEnvironment, type ProviderEnvironmentSource } from "./provider-environment";
 import { createHostDefaultProvider, type HostDefaultProviderSource } from "./provider-host-default";
 import { createProviderModelVisibility, type ProviderModelVisibilitySource } from "./provider-model-visibility";
@@ -118,6 +123,7 @@ interface ProviderSettingsSectionProps {
   onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
   promptCache?: ProviderPromptCache | undefined;
   claudeUserSetup?: ProviderClaudeUserSetup | undefined;
+  commandCodeTasteLearning?: ProviderCommandCodeTasteLearning | undefined;
   claudeCompactWindow?: ProviderClaudeCompactWindow | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
@@ -296,6 +302,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
         onDetailChange={props.onDetailChange}
         promptCache={props.promptCache}
         claudeUserSetup={props.claudeUserSetup}
+        commandCodeTasteLearning={props.commandCodeTasteLearning}
         claudeCompactWindow={props.claudeCompactWindow}
         environment={props.environment}
         modelVisibility={props.modelVisibility}
@@ -538,6 +545,7 @@ export function HostProviderSettingsPanel(
     onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
     promptCache?: ProviderPromptCacheSource | undefined;
     claudeUserSetup?: ProviderClaudeUserSetupSource | undefined;
+    commandCodeTasteLearning?: ProviderCommandCodeTasteLearningSource | undefined;
     claudeCompactWindow?: ProviderClaudeCompactWindowSource | undefined;
     providerEnvironment?: ProviderEnvironmentSource | undefined;
     modelVisibility?: ProviderModelVisibilitySource | undefined;
@@ -555,6 +563,10 @@ export function HostProviderSettingsPanel(
   );
   const claudeUserSetup = createProviderClaudeUserSetup(
     () => props.claudeUserSetup,
+    () => props.agentStatus,
+  );
+  const commandCodeTasteLearning = createProviderCommandCodeTasteLearning(
+    () => props.commandCodeTasteLearning,
     () => props.agentStatus,
   );
   const claudeCompactWindow = createProviderClaudeCompactWindow(
@@ -636,6 +648,7 @@ export function HostProviderSettingsPanel(
         onDetailChange={props.onDetailChange}
         promptCache={promptCache()}
         claudeUserSetup={claudeUserSetup()}
+        commandCodeTasteLearning={commandCodeTasteLearning()}
         claudeCompactWindow={claudeCompactWindow()}
         environment={environment()}
         modelVisibility={modelVisibility()}

@@ -2,8 +2,8 @@ import type { ChildProcess } from "node:child_process";
 import type { AgentProviderStatus } from "@openbot/contracts/ipc";
 import { redactText } from "@openbot/logging";
 import { Effect, Schema } from "effect";
-import { type AgentProvider, RequestTimeoutError } from "../agent-client";
-import { CodexCliError } from "../cli";
+import { AgentProcessExitError, type AgentProvider, RequestTimeoutError } from "../agent-client";
+import { CodexCliError, rewriteLoginHint } from "../cli";
 import { ProviderSignInError } from "../provider-client-effects";
 import { stopProcessTree } from "../windows-process-tree";
 import { TimeoutError } from "../with-timeout";
@@ -41,8 +41,14 @@ export function providerFailureStatus(
   provider: AgentProvider,
   error: unknown,
   version: string | null | undefined,
+  platform: NodeJS.Platform = process.platform,
 ): Omit<AgentProviderStatus, "id"> {
-  const message = redactText(error instanceof Error ? error.message : String(error));
+  // Command Code's own text tells Windows users to run `cmd login`, which names the shell there.
+  const message = rewriteLoginHint(
+    redactText(error instanceof Error ? error.message : String(error)),
+    provider,
+    platform,
+  );
   if (error instanceof ProviderSignInError) return { state: "sign-in-required", version: version ?? null, message };
   if (error instanceof CodexCliError) {
     if (error.code === "timeout") return { state: "error", version: version ?? null, message };
@@ -59,6 +65,29 @@ export function providerFailureStatus(
 export class ProviderProcessFailed extends Schema.TaggedError<ProviderProcessFailed>()("ProviderProcessFailed", {
   cause: Schema.Defect(),
 }) {}
+
+/**
+ * The error text an emitted provider event shows. `#recordProviderError` and `providerFailureStatus`
+ * already rewrite the login hint; the toast and the in-chat error read the raw event message instead,
+ * so the rewrite has to happen before the event is emitted as well. Only the displayed text changes:
+ * the caller keeps classifying the original error, so the structured cause and the log stay the same.
+ */
+export function emittedProviderError(provider: AgentProvider, error: string, platform?: NodeJS.Platform): string;
+export function emittedProviderError(provider: AgentProvider, error: Error, platform?: NodeJS.Platform): Error;
+export function emittedProviderError(
+  provider: AgentProvider,
+  error: string | Error,
+  platform: NodeJS.Platform = process.platform,
+): string | Error {
+  const rewritten = rewriteLoginHint(error instanceof Error ? error.message : error, provider, platform);
+  if (error instanceof Error) {
+    if (rewritten === error.message) return error;
+    // Keep the exit-detail subclass: other code checks for it when it classifies the failure.
+    if (error instanceof AgentProcessExitError) return error.withMessage(rewritten);
+    return new Error(rewritten, { cause: error });
+  }
+  return rewritten;
+}
 
 export const waitForSuccessfulProcess = Effect.fnUntraced(function* (
   child: ChildProcess,

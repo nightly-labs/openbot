@@ -78,6 +78,7 @@ import {
   type ClientAgentSummary,
   CONTEXT_RESET_ITEM_TYPE,
   CONVERSATION_MEMORY_CHANGES_ITEM_TYPE,
+  type CommandCodeTasteLearningSetting,
   type ComputerUseState,
   type ConversationMessage,
   type ConversationReadState,
@@ -99,6 +100,7 @@ import {
   DEFAULT_CACHE_EXPIRY_COMPACTION,
   DEFAULT_CLAUDE_COMPACT_WINDOW,
   DEFAULT_CLAUDE_USER_SETUP,
+  DEFAULT_COMMAND_CODE_TASTE_LEARNING,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   DEFAULT_DYNAMIC_ISLAND_PREFERENCE,
   DEFAULT_EXTERNAL_LINK_PREFERENCE,
@@ -529,6 +531,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let machineAlerts: MachineAlertSettings = { ...DEFAULT_MACHINE_ALERT_SETTINGS, diskPercent: 80 };
   let promptCacheTtl: PromptCacheTtlSetting = { ...DEFAULT_PROMPT_CACHE_TTL };
   let claudeUserSetup: ClaudeUserSetupSetting = { ...DEFAULT_CLAUDE_USER_SETUP };
+  let commandCodeTasteLearning: CommandCodeTasteLearningSetting = { ...DEFAULT_COMMAND_CODE_TASTE_LEARNING };
   let cacheExpiryCompaction: CacheExpiryCompactionSetting = { ...DEFAULT_CACHE_EXPIRY_COMPACTION };
   let mediaApprovalCredits: MediaApprovalCreditsSetting = { ...DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING };
   let claudeCompactWindow: ClaudeCompactWindowSetting = { ...DEFAULT_CLAUDE_COMPACT_WINDOW };
@@ -3818,6 +3821,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         if (!isClaudeCompactWindowTokens(tokens)) throw new Error("Invalid Claude compaction size.");
         claudeCompactWindow = { tokens };
         return clone(claudeCompactWindow);
+      },
+      getCommandCodeTasteLearning: async () => clone(commandCodeTasteLearning),
+      setCommandCodeTasteLearning: async (enabled) => {
+        if (typeof enabled !== "boolean") throw new Error("Invalid Command Code taste learning setting.");
+        commandCodeTasteLearning = { enabled };
+        return clone(commandCodeTasteLearning);
       },
       getProviderEnvironment: async (provider): Promise<ProviderEnvironment> => ({
         provider,

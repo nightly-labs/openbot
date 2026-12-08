@@ -73,6 +73,10 @@ import type {
   ProviderClaudeCompactWindowSource,
 } from "../settings/provider-claude-compact-window";
 import type { HostClaudeUserSetupOptions, ProviderClaudeUserSetupSource } from "../settings/provider-claude-user-setup";
+import type {
+  HostCommandCodeTasteLearningOptions,
+  ProviderCommandCodeTasteLearningSource,
+} from "../settings/provider-command-code-taste";
 import type { HostProviderEnvironmentOptions, ProviderEnvironmentSource } from "../settings/provider-environment";
 import type { HostDefaultProviderOptions, HostDefaultProviderSource } from "../settings/provider-host-default";
 import type { HostModelVisibilityOptions, ProviderModelVisibilitySource } from "../settings/provider-model-visibility";
@@ -161,6 +165,7 @@ export interface ServerSettingsModalProps {
   browsingMemory?: ServerBrowsingMemoryOptions | undefined;
   hostPromptCacheTtl?: HostPromptCacheTtlOptions | undefined;
   claudeUserSetup?: HostClaudeUserSetupOptions | undefined;
+  commandCodeTasteLearning?: HostCommandCodeTasteLearningOptions | undefined;
   claudeCompactWindow?: HostClaudeCompactWindowOptions | undefined;
   providerEnvironment?: HostProviderEnvironmentOptions | undefined;
   hostModelVisibility?: HostModelVisibilityOptions | undefined;
@@ -343,6 +348,11 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     const options = props.claudeUserSetup;
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "claude-user-setup-v1")) return undefined;
     return { ...options, serverId: props.server.id, remote: !local() };
+  }
+  function commandCodeTasteLearningSource(): ProviderCommandCodeTasteLearningSource | undefined {
+    const options = props.commandCodeTasteLearning;
+    if (!options || !local() || !actionsAvailable()) return undefined;
+    return { ...options, serverId: props.server.id };
   }
   function claudeCompactWindowSource(): ProviderClaudeCompactWindowSource | undefined {
     const options = props.claudeCompactWindow;
@@ -909,6 +919,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                   onDetailChange={setProviderDetail}
                   promptCache={promptCacheSource()}
                   claudeUserSetup={claudeUserSetupSource()}
+                  commandCodeTasteLearning={commandCodeTasteLearningSource()}
                   claudeCompactWindow={claudeCompactWindowSource()}
                   providerEnvironment={providerEnvironmentSource()}
                   modelVisibility={modelVisibilitySource()}

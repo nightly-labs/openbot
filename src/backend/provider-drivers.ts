@@ -20,6 +20,7 @@ import { Effect } from "effect";
 import { AcpAgentClient, type AcpHistoryPersistence } from "./acp-client";
 import {
   CLINE_ACP_FLAVOR,
+  COMMAND_CODE_ACP_FLAVOR,
   COPILOT_ACP_FLAVOR,
   CURSOR_ACP_FLAVOR,
   customAgentFlavor,
@@ -51,6 +52,7 @@ import {
   type AgentCliInfo,
   ANTIGRAVITY_UPDATE_ENV,
   antigravityTakesStateFolders,
+  COMMANDCODE_ENV,
   COPILOT_ENV,
   cliPathEnvironment,
   kimiLoginArgs,
@@ -58,6 +60,7 @@ import {
   resolveClaudeCli,
   resolveClineCli,
   resolveCodexCli,
+  resolveCommandCodeCli,
   resolveCopilotCli,
   resolveCursorCli,
   resolveDevinCli,
@@ -124,6 +127,8 @@ import {
   COPILOT_CONFINED_ENV,
   clineStatePaths,
   codexHomeDirectory,
+  commandCodeAuthFile,
+  commandCodeStatePaths,
   confineSpawnTarget,
   copilotHomeDirectory,
   copilotStatePaths,
@@ -243,7 +248,13 @@ type ProviderSignIn =
   | { kind: "browser" }
   | { kind: "cli-command"; command: ProviderSignInCommand }
   | { kind: "external" }
-  | { kind: "terminal"; timeoutMs: number }
+  | {
+      kind: "terminal";
+      timeoutMs: number;
+      argv?: readonly string[];
+      env?: Readonly<Record<string, string>>;
+      hidden?: boolean;
+    }
   | { kind: "muse-device"; timeoutMs: number }
   | AcpAuthenticateSignIn;
 
@@ -438,6 +449,7 @@ function confineWithState(
 ): SpawnTarget {
   const state = statePaths({ ...process.env, ...agentEnvironment });
   for (const folder of state.writable) mkdirSync(folder, { recursive: true, mode: 0o700 });
+  for (const file of state.writableFiles ?? []) mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   return confineSpawnTarget(target, confinement, state);
 }
 
@@ -582,8 +594,18 @@ export interface BuiltInProviderDriver {
     context: ProviderClientContext,
     confinement?: ProcessConfinement,
   ): AgentClient;
-  createProfileClient?(cli: AgentCliInfo, requestTimeoutMs: number, context: ProviderClientContext): AgentClient;
-  createMediaClient?(cli: AgentCliInfo, requestTimeoutMs: number, context: ProviderClientContext): AgentClient;
+  createProfileClient?(
+    cli: AgentCliInfo,
+    requestTimeoutMs: number,
+    context: ProviderClientContext,
+    confinement?: ProcessConfinement,
+  ): AgentClient;
+  createMediaClient?(
+    cli: AgentCliInfo,
+    requestTimeoutMs: number,
+    context: ProviderClientContext,
+    confinement?: ProcessConfinement,
+  ): AgentClient;
   authState(account: AccountReadResult["account"]): AgentAuthState;
   validateAccount(account: NonNullable<AccountReadResult["account"]>): void;
 }
@@ -1430,6 +1452,77 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     authState: (account) => ({ kind: "mistral", email: account?.email ?? null }),
     validateAccount: () => undefined,
     catalog: { partialListAtStart: true, relistAfterStart: true },
+  },
+  {
+    id: "commandcode",
+    signIn: {
+      // `cmdc login` is an interactive Ink flow: it needs a real terminal, because a pipe without a TTY
+      // makes Ink throw "Raw mode is not supported" and the CLI exits before it opens the OAuth page.
+      kind: "terminal",
+      timeoutMs: CLI_LOGIN_TIMEOUT_MS,
+      argv: ["login"],
+      env: { ...COMMANDCODE_ENV },
+      // The login flow opens the browser itself; hiding the console avoids a stray window while the
+      // hidden console still gives Ink the TTY it requires.
+      hidden: true,
+    },
+    signOut: { argv: ["logout"], env: () => ({ ...COMMANDCODE_ENV }), timeoutMs: 30_000 },
+    signInFiles: () => [commandCodeAuthFile()],
+    resolveCli: resolveCommandCodeCli,
+    createClient: (cli, timeout, context, confinement) =>
+      new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
+        provider: "commandcode",
+        flavor: COMMAND_CODE_ACP_FLAVOR,
+        argv: ["acp"],
+        env: { ...COMMANDCODE_ENV },
+        ...(confinement
+          ? {
+              confine: (target) =>
+                confineWithState(target, confinement, commandCodeStatePaths, context.agentEnvironment?.()),
+            }
+          : {}),
+        extraEnv: () => ({ ...context.agentEnvironment?.() }),
+        signInMessage: sourceText("error.provider.commandCodeSignIn"),
+        noModelsWhenSignedOut: true,
+        servesModel: context.servesModel,
+        mcpServers: context.mcpServers,
+        fitImage: context.fitImage,
+        reportMcpDrops: context.reportMcpDrops,
+        mcpToolRuntimes: context.mcpToolRuntimes,
+        mcpEndpoint: context.mcpEndpoint,
+        history: context.history?.("commandcode"),
+        readAccount: () =>
+          Effect.sync(() => {
+            try {
+              JSON.parse(readFileSync(commandCodeAuthFile(), "utf8"));
+              return { email: null };
+            } catch {
+              return { email: null };
+            }
+          }),
+      }),
+    createProfileClient: (cli, timeout, context, confinement) =>
+      new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
+        provider: "commandcode",
+        flavor: COMMAND_CODE_ACP_FLAVOR,
+        argv: ["acp"],
+        profileGeneration: true,
+        env: { ...COMMANDCODE_ENV },
+        ...(confinement
+          ? {
+              confine: (target) =>
+                confineWithState(target, confinement, commandCodeStatePaths, context.agentEnvironment?.()),
+            }
+          : {}),
+        extraEnv: () => ({ ...context.agentEnvironment?.() }),
+        signInMessage: sourceText("error.provider.commandCodeSignIn"),
+        noModelsWhenSignedOut: true,
+        servesModel: context.servesModel,
+      }),
+    authState: () => ({ kind: "commandcode", email: null }),
+    validateAccount: () => undefined,
   },
   {
     id: "hermes",

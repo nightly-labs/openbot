@@ -22,7 +22,17 @@ const NOT_COVERED = ["codex", "claude", "pi", "inception", "deepseek", "openrout
 
 interface DriverCase {
   provider: AgentProviderId;
-  missing: "protocol" | "opencode" | "antigravity" | "cursor" | "cline" | "kimi" | "devin" | "hermes" | "mistral";
+  missing:
+    | "none"
+    | "protocol"
+    | "opencode"
+    | "antigravity"
+    | "cursor"
+    | "cline"
+    | "kimi"
+    | "devin"
+    | "hermes"
+    | "mistral";
   modelSet?: "kimi" | "mistral";
   noSignIn?: string;
 }
@@ -36,6 +46,7 @@ const DRIVERS: readonly DriverCase[] = [
   { provider: "devin", missing: "devin" },
   { provider: "copilot", missing: "protocol" },
   { provider: "mistral", missing: "mistral", modelSet: "mistral" },
+  { provider: "commandcode", missing: "none" },
   { provider: "grok", missing: "protocol" },
   { provider: "hermes", missing: "hermes" },
   {
@@ -182,7 +193,11 @@ async function conform(driver: DriverCase): Promise<DriverResult> {
     () => false,
     (error: unknown) => isMissingProviderSessionError(error, driver.provider),
   );
-  assert.equal(missingSession, true, `${label}: the agent's missing-session error is a missing session.`);
+  assert.equal(
+    missingSession,
+    driver.missing !== "none",
+    `${label}: the agent's missing-session behavior matches its declared conformance case.`,
+  );
 
   let signInRequired: boolean | string = driver.noSignIn ?? false;
   if (!driver.noSignIn) {

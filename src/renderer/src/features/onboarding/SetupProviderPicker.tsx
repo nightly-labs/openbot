@@ -95,6 +95,7 @@ const PROVIDER_DESCRIPTION_KEYS: Readonly<Record<string, AppTextKey>> = {
   "Many models with a Devin account": "onboarding.provider.devinAccount",
   "Many models with a Copilot plan": "onboarding.provider.copilotAccount",
   "Mistral models with a Mistral account": "onboarding.provider.mistralAccount",
+  "Many models with a Command Code plan": "onboarding.provider.commandCodeAccount",
   "Mercury models with an Inception API key": "onboarding.provider.inceptionKey",
   "DeepSeek models with a DeepSeek API key": "onboarding.provider.deepseekKey",
   "Many models with an OpenRouter API key": "onboarding.provider.openrouterKey",

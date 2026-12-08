@@ -319,6 +319,7 @@ import type {
 } from "./ipc-chat-channels";
 import type { ClaudeCompactWindowSetting } from "./ipc-claude-compact-window";
 import type { ClaudeUserSetupSetting } from "./ipc-claude-user-setup";
+import type { CommandCodeTasteLearningSetting } from "./ipc-command-code-taste";
 import type {
   CancelMessageLinkInput,
   ConversationFileSearchPage,
@@ -1391,6 +1392,12 @@ export const IPC_ENDPOINTS = {
     ),
     setClaudeCompactWindow: scopedRequest<number | null, ClaudeCompactWindowSetting, "required">()(
       "host-admin:set-claude-compact-window",
+    ),
+    getCommandCodeTasteLearning: scopedQuery<CommandCodeTasteLearningSetting, "required">()(
+      "host-admin:get-command-code-taste-learning",
+    ),
+    setCommandCodeTasteLearning: scopedRequest<boolean, CommandCodeTasteLearningSetting, "required">()(
+      "host-admin:set-command-code-taste-learning",
     ),
     getProviderEnvironment: scopedRequest<ProviderEnvironmentProvider, ProviderEnvironment, "required">()(
       "host-admin:get-provider-environment",

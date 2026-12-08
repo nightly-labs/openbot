@@ -580,6 +580,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   get provider(): AgentProvider {
     return this.options.provider;
   }
+  providerEnvironment(): Readonly<Record<string, string>> {
+    return this.#launchEnvironment();
+  }
   readonly mcpToolsFixedAtStart = (): boolean => this.#flavor.mcpToolsFixedAtStart === true;
   readonly quietAnswerMarker = (): boolean => this.#flavor.quietAnswerMarker === true;
   readonly catalogAsMcpTools = (): boolean => this.#flavor.catalogAsMcpTools === true;
@@ -2229,11 +2232,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       Effect.forEach(used.splice(0), release, { discard: true, concurrency: "unbounded" }),
     );
     const byName = new Map<string, StdioMcpRelay>();
-    const environment = () => {
-      const values: Record<string, string> = {};
-      for (const [key, value] of Object.entries(process.env)) if (value !== undefined) values[key] = value;
-      return Object.assign(values, cliPathEnvironment(this.#cli), this.options.env, this.options.extraEnv?.());
-    };
+    const environment = () => this.#launchEnvironment();
     const relayed = yield* Effect.forEach(servers, (server) =>
       Effect.gen({ self: this }, function* () {
         if ("type" in server) return server;
@@ -5376,6 +5375,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #requireConnection(): ClientSideConnection {
     return this.#transport.requireConnection();
+  }
+
+  #launchEnvironment(): Readonly<Record<string, string>> {
+    const values: Record<string, string> = {};
+    for (const [key, value] of Object.entries(process.env)) if (value !== undefined) values[key] = value;
+    return Object.assign(values, cliPathEnvironment(this.#cli), this.options.env, this.options.extraEnv?.());
   }
 }
 

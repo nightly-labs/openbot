@@ -32,6 +32,8 @@ export interface DiagnosticOrigin {
 export interface AgentClient {
   readonly provider: AgentProvider;
   readonly cliVersion?: string;
+  /** Environment the provider process runs with, when it differs from the app's own environment. */
+  readonly providerEnvironment?: () => Readonly<Record<string, string>>;
   readonly contextCompaction?: "events" | "request" | "native" | "handoff" | "unsupported";
   readonly compactsOnDemand?: boolean;
   promptCacheTtlMs?(externalThreadId: string): number | null;
