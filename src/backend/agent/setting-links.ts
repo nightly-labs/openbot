@@ -458,6 +458,7 @@ export type ServerPlace = Omit<SettingLinkEntry, "words">;
 
 interface ServerPlaceEntry extends SettingLinkEntry {
   foundWithoutServerWord?: readonly string[];
+  foundWithWordFromEach?: readonly (readonly string[])[];
   answersProviderAccountQuestion?: true;
 }
 
@@ -542,6 +543,19 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     answersProviderAccountQuestion: true,
   },
   {
+    title: "Custom provider",
+    place: `On a computer: ${SERVER_SETTINGS} > Providers > Custom provider > Endpoints > Add. When OpenCode is off, the page first shows Use OpenCode or a download. On the phone app: Server settings > Providers > Custom providers > Add custom provider.`,
+    about:
+      "Only the owner or an admin; a member asks the owner. Adds an OpenAI-compatible API, such as a company LLM gateway or a local model server such as Ollama or LM Studio, with its Base URL, an optional API key that OpenBot sends as Authorization: Bearer, and optional headers. On a computer, Find models lists the models of the endpoint; on the phone, the user enters the model IDs. It runs on OpenCode or Pi, not on Claude Code: the agent uses it when its model is chosen on the Custom tab of the model picker.",
+    words:
+      "custom provider providers endpoint endpoints gateway openai compatible base url bearer model llm ollama vllm litellm",
+    foundWithoutServerWord: ["ollama", "vllm", "litellm"],
+    foundWithWordFromEach: [
+      ["custom", "gateway", "compatible"],
+      ["provider", "model", "llm", "llms", "openai", "endpoint"],
+    ],
+  },
+  {
     title: "Parallel threads",
     place: `For one agent, on the phone app: the agent's settings > Advanced > Behavior > Parallel threads. For all agents, on a computer: ${SERVER_SETTINGS} > Agent defaults > Parallel threads per agent and Threads at the same time. On the phone app: the server's Server settings > Agents.`,
     about:
@@ -609,8 +623,9 @@ export function searchServerPlaces(query: string, limit = 2): ServerPlace[] {
   const places = queryTerms.some((term) => hits(term, SERVER_TERMS))
     ? SERVER_PLACES
     : SERVER_PLACES.filter(
-        ({ foundWithoutServerWord, answersProviderAccountQuestion }) =>
+        ({ foundWithoutServerWord, foundWithWordFromEach, answersProviderAccountQuestion }) =>
           (foundWithoutServerWord && queryTerms.some((term) => hits(term, foundWithoutServerWord))) ||
+          foundWithWordFromEach?.every((group) => queryTerms.some((term) => hits(term, group))) ||
           (answersProviderAccountQuestion && asksAboutProviderAccount),
       );
   if (places.length === 0) return [];
