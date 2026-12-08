@@ -603,6 +603,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSydney": "סידני",
   "mobile.server.settings.signalHomePlaceSingapore": "סינגפור",
   "mobile.server.settings.signalHomePlaceTokyo": "טוקיו",
+  "mobile.server.settings.signalHomePlaceSaoPaulo": "סאו פאולו",
   "mobile.server.settings.voiceModelDescription":
     "הסוכנים בשרת הזה משתמשים במודל הזה כדי לתמלל את הקול של סרטונים שאין להם כתוביות.",
   "mobile.server.settings.voiceModelLoading": "טוען את זיהוי הדיבור…",
