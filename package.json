@@ -211,7 +211,7 @@
     "perf:joined-stream": "bun scripts/joined-stream-perf-e2e.ts",
     "preview": "bun scripts/preview.ts",
     "storybook": "bun scripts/dev-storybook.ts",
-    "build-storybook": "storybook build",
+    "build-storybook": "NODE_OPTIONS=--max-old-space-size=4096 storybook build",
     "typecheck:node": "bun scripts/type-checker.ts --noEmit -p tsconfig.node.json",
     "typecheck:renderer": "bun scripts/type-checker.ts --noEmit -p tsconfig.web.json",
     "typecheck:storybook": "bun scripts/type-checker.ts --noEmit -p tsconfig.storybook.json",
