@@ -1806,13 +1806,7 @@ export class MessagingService {
     const messages = yield* live.adapter
       .history(link.platformChannelId, link.threadKey, link.historyCursor, origin.platformMessageId)
       .pipe(Effect.catch(() => Effect.succeed([])));
-    return {
-      workspaceName,
-      place,
-      messages,
-      cursor: origin.mergedMessageIds?.at(-1) ?? origin.platformMessageId,
-      skippedFiles: [],
-    };
+    return { workspaceName, place, messages, cursor: origin.platformMessageId, skippedFiles: [] };
   });
 
   readonly #recentMessages = Effect.fn("MessagingService.recentMessages")(function* (
