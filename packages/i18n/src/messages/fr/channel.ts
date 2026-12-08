@@ -19,6 +19,8 @@ export const messages = {
   "channel.conversation.waitFolder": "En attente – {holder} utilise le dossier {folder} avant {name}",
   "channel.conversation.waitBrowser": "En attente – {holder} utilise le navigateur avant {name}",
   "channel.conversation.waitHere": "En attente – {name} termine d'abord une autre tâche",
+  "channel.conversation.waitLimit": "En attente – {name} a atteint sa limite d'utilisation",
+  "channel.conversation.waitLimitReset": "En attente – {name} a atteint sa limite d'utilisation jusqu'à {reset}",
   "channel.conversation.askSomeoneElse": "Demander à un autre",
   "channel.conversation.archivedNotice": "Canal supprimé. Aperçu uniquement.",
   "channel.composer.label": "Message au canal",

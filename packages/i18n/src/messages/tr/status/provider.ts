@@ -19,6 +19,8 @@ export const messages = {
     "Model sağlayıcısı meşgul veya bir hata verdi. {provider} yeniden deniyor: deneme {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "Model sunucusunun belleği bu sohbet için yetmedi. {provider} yeniden deniyor: deneme {attempt}. Yeni bir sohbet daha az bellek gerektirir.",
+  "status.provider.modelRetryRateLimited":
+    "Model sağlayıcısı istek sayısını sınırlıyor. {provider} yeniden deniyor: deneme {attempt}.",
   "status.provider.endpointRetryNotFound":
     'OpenBot, "{provider}" adresi olan {host} adresini bulamıyor. Yeniden deniyor: deneme {attempt}.',
   "status.provider.endpointRetryRefused":

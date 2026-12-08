@@ -16,6 +16,7 @@ export const messages = {
   "status.provider.modelRetryServerError": "模型供應商繁忙或出錯。{provider} 正在重試：第 {attempt} 次。",
   "status.provider.modelRetryOutOfMemory":
     "模型伺服器的記憶體不足以處理此聊天。{provider} 正在重試：第 {attempt} 次。新的聊天需要的記憶體更少。",
+  "status.provider.modelRetryRateLimited": "模型供應商限制了請求次數。{provider} 正在重試：第 {attempt} 次。",
   "status.provider.endpointRetryNotFound": "OpenBot 找不到「{provider}」的地址 {host}。正在重試：第 {attempt} 次。",
   "status.provider.endpointRetryRefused": "{host} 上的「{provider}」不接受連線。OpenBot 正在重試：第 {attempt} 次。",
   "status.provider.endpointRetryCertificate":

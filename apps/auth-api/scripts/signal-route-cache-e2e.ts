@@ -58,6 +58,7 @@ function seedSql(): string {
   rows.push(
     `INSERT INTO slack_workspace_routes(team_id, host_id, account_id, app_id, bot_user_id, connected_at) VALUES ('T0OFF', 'h-off', ${quote(OWNER)}, ${quote(SLACK_APP)}, 'U0BOT', 1);`,
     `INSERT INTO slack_workspace_routes(team_id, host_id, account_id, app_id, bot_user_id, connected_at) VALUES ('T0ON', 'h-on', ${quote(OWNER)}, ${quote(SLACK_APP)}, 'U0BOT', 1);`,
+    `INSERT INTO slack_workspace_routes(team_id, host_id, account_id, app_id, bot_user_id, connected_at) VALUES ('T0GONE', 'h-on', ${quote(OWNER)}, ${quote(SLACK_APP)}, 'U0BOT', 1);`,
     `INSERT INTO discord_guild_routes(guild_id, host_id, account_id, connected_at) VALUES ('111', 'h-on', ${quote(OWNER)}, 1);`,
     `INSERT INTO telegram_chat_routes(bot_id, chat_id, host_id, account_id, linked_at) VALUES (${quote(TELEGRAM_BOT)}, ${quote(TELEGRAM_CHAT)}, 'h-on', ${quote(OWNER)}, 1);`,
     `INSERT INTO webhook_routes(route_id, host_id, account_id, connected_at) VALUES ('wh-on', 'h-on', ${quote(OWNER)}, 1);`,
@@ -146,6 +147,7 @@ const hostCall = (hostId: string) => ({ hostId, token: tokenOf(hostId) });
 
 const ROUTES: Record<string, IngressRoute> = {
   slack: { platform: "slack", appId: SLACK_APP, teamId: "T0ON" },
+  "slack uninstall": { platform: "slack", appId: SLACK_APP, teamId: "T0GONE" },
   discord: { platform: "discord", guildId: "111" },
   telegram: { platform: "telegram", botId: TELEGRAM_BOT, chatId: TELEGRAM_CHAT },
   webhook: { platform: "webhook", routeId: "wh-on" },
@@ -175,6 +177,7 @@ async function offKeepsOldReads(probe: ReturnType<typeof caller>) {
 async function onAnswersRepeatsFromCache(probe: ReturnType<typeof caller>) {
   const expected: Record<string, string | null> = {
     slack: "h-on",
+    "slack uninstall": "h-on",
     discord: "h-on",
     telegram: "h-on",
     webhook: "h-on",
@@ -204,6 +207,7 @@ async function onAnswersRepeatsFromCache(probe: ReturnType<typeof caller>) {
 async function unlinkAndLinkPurge(probe: ReturnType<typeof caller>) {
   const unlinks: [string, ProbeRequest][] = [
     ["slack", { op: "slack-unlink", ...hostCall("h-on"), teamId: "T0ON" }],
+    ["slack uninstall", { op: "slack-uninstall", appId: SLACK_APP, teamId: "T0GONE", removedAt: Date.now() }],
     ["discord", { op: "discord-unlink", ...hostCall("h-on"), guildId: "111" }],
     ["webhook", { op: "webhook-unlink", ...hostCall("h-on"), routeId: "wh-on" }],
   ];

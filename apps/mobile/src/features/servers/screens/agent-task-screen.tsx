@@ -38,7 +38,7 @@ import {
   useComposerDictation,
   useComposerDictationWithSettings,
 } from "@/features/chat/components/use-composer-dictation";
-import { useComposerContextMeter } from "@/features/chat/components/use-context-usage";
+import { useComposerContextMeter, useContextCompaction } from "@/features/chat/components/use-context-usage";
 import { useLeaveChat } from "@/features/chat/components/use-leave-chat";
 import { useMessageDelete } from "@/features/chat/components/use-message-delete";
 import { useMessagePins } from "@/features/chat/components/use-message-pins";
@@ -51,6 +51,7 @@ import {
   keptIdSet,
   latestReadBoundaryMessage,
   projectChatMessages,
+  withCompactionMarker,
   withQuestionContext,
 } from "@/features/chat/model/chat-messages";
 import type { AgentChatTarget } from "@/features/chat/model/chat-target";
@@ -364,11 +365,10 @@ function AgentTaskChat({
   );
   const answersQuestion = Boolean(questionForm.question && !questionForm.question.isSecret && questionForm.replyInChat);
   const threadId = conversation.data?.threadId ?? null;
-  const contextMeter = useComposerContextMeter({
-    serverId,
-    agentId,
-    task: { taskId, threadId: isDraft ? null : threadId },
-  });
+  const contextChat = { serverId, agentId, task: { taskId, threadId: isDraft ? null : threadId } };
+  const contextMeter = useComposerContextMeter(contextChat);
+  const compaction = useContextCompaction(contextChat, threadId);
+  const listMessages = useMemo(() => withCompactionMarker(messages, compaction), [messages, compaction]);
   const browserRequests = useBrowserRequests(serverId);
   const taskBrowserRequests = useMemo(
     () =>
@@ -739,7 +739,7 @@ function AgentTaskChat({
           readsWholeApprovals={wholeApprovals}
           onLoadWholeApproval={loadWholeListApproval}
           foreground={foreground}
-          messages={messages}
+          messages={listMessages}
           turnSummaries={turnSummaries}
           onOpenTurn={isDraft ? undefined : openTurn}
           messageAliases={NO_ALIASES}

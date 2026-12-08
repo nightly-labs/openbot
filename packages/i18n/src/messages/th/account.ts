@@ -21,6 +21,7 @@ export const messages = {
   "account.usage.value.notReported": "ไม่มีการรายงาน",
   "account.usage.providerNotReported": "ไม่มีข้อมูลการใช้งาน",
   "account.usage.readFailed": "อ่านการใช้งานไม่สำเร็จ",
+  "account.usage.verifyAccount": "Google ต้องยืนยันบัญชีนี้ ยืนยันบัญชีในเบราว์เซอร์",
   "account.usage.row.unavailable": "{name}, ไม่พร้อมใช้งาน",
   "account.usage.row.notReported": "{name}, ไม่มีการรายงานการใช้งาน",
   "account.usage.row.loading": "{name}, กำลังโหลด",

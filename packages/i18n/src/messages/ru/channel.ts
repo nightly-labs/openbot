@@ -19,6 +19,8 @@ export const messages = {
   "channel.conversation.waitFolder": "Ожидание — сначала папку {folder} использует {holder}, затем {name}",
   "channel.conversation.waitBrowser": "Ожидание — сначала браузер использует {holder}, затем {name}",
   "channel.conversation.waitHere": "Ожидание — {name} сначала завершит другую задачу",
+  "channel.conversation.waitLimit": "Ожидание — {name} достиг лимита использования",
+  "channel.conversation.waitLimitReset": "Ожидание — {name} достиг лимита использования до {reset}",
   "channel.conversation.askSomeoneElse": "Спросить другого",
   "channel.conversation.archivedNotice": "Канал удалён. Только просмотр.",
   "channel.composer.label": "Сообщение в канал",

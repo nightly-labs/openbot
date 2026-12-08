@@ -17,6 +17,8 @@ export const messages = defineMessages("status.provider", {
     "The model provider is busy or has an error. {provider} tries again: attempt {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "The model server ran out of memory for this chat. {provider} tries again: attempt {attempt}. A new chat needs less memory.",
+  "status.provider.modelRetryRateLimited":
+    "The model provider limits the number of requests. {provider} tries again: attempt {attempt}.",
   "status.provider.endpointRetryNotFound":
     'OpenBot cannot find {host}, the address of "{provider}". It tries again: attempt {attempt}.',
   "status.provider.endpointRetryRefused":
