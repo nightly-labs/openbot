@@ -4,7 +4,7 @@ import { useThemeColor } from "heroui-native/hooks";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
 import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import TriangleAlert from "lucide-react-native/icons/triangle-alert";
-import { memo, type ReactNode, useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { type AccessibilityActionInfo, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { ChatMarkdown } from "@/features/chat/components/chat-markdown";
@@ -193,7 +193,7 @@ function CardFrame({ card, children }: { card: DashboardCard; children: ReactNod
   );
 }
 
-export const DashboardCardView = memo(function DashboardCardView({
+export function DashboardCardView({
   card,
   actions,
   titleAccessibility,
@@ -213,4 +213,4 @@ export const DashboardCardView = memo(function DashboardCardView({
       <CardBody card={card} />
     </CardFrame>
   );
-});
+}

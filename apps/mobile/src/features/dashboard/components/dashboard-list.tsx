@@ -30,7 +30,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { scheduleOnRN } from "react-native-worklets";
+import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import type { LargeTitleScrollProps } from "@/shared/components/large-title";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
@@ -143,6 +143,29 @@ function retarget(shared: ReorderShared, id: string): void {
   scheduleOnRN(selectionHaptic);
 }
 
+function liftOnUI(
+  shared: ReorderShared,
+  cardId: string,
+  frame: { y: number; height: number },
+  positions: Positions,
+  show: (cardId: string) => void,
+  abort: (cardId: string) => void,
+): void {
+  "worklet";
+  if (!shared.pressed.get()) {
+    scheduleOnRN(abort, cardId);
+    return;
+  }
+  shared.viewTop.set(frame.y);
+  shared.viewHeight.set(frame.height);
+  shared.positions.set(positions);
+  shared.listTop.set(shared.fingerY.get() - frame.y - COMPACT_HEIGHT / 2 - (positions[cardId] ?? 0) * COMPACT_STEP);
+  shared.settleY.set(0);
+  shared.lifted.set(true);
+  shared.active.set(cardId);
+  scheduleOnRN(show, cardId);
+}
+
 function measureTop(view: SlotView): Promise<number | null> {
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(null), MEASURE_TIMEOUT_MS);
@@ -222,6 +245,21 @@ function useReorder({
     retarget(shared, id);
   }, false);
 
+  const show = useCallback(
+    (cardId: string) => {
+      const pending = sessionRef.current;
+      if (pending?.dragId !== cardId) return;
+      setSession(pending);
+      void haptics.longPress();
+      autoScroll.setActive(true);
+    },
+    [autoScroll],
+  );
+
+  const abort = useCallback((cardId: string) => {
+    if (sessionRef.current?.dragId === cardId) sessionRef.current = null;
+  }, []);
+
   const begin = useCallback(
     (cardId: string) => {
       if (starting.current || sessionRef.current) return;
@@ -238,25 +276,15 @@ function useReorder({
         ),
       ]).then(([frame, tops]) => {
         starting.current = false;
-        if (!frame || !shared.pressed.get()) return;
-        const index = Math.max(0, ids.indexOf(cardId));
+        if (!frame) return;
         const from: Record<string, number> = {};
         for (const [id, top] of tops) if (top !== null) from[id] = top - frame.y;
         startOrder.current = ids;
-        shared.viewTop.set(frame.y);
-        shared.viewHeight.set(frame.height);
-        shared.positions.set(positionsOf(ids));
-        shared.listTop.set(shared.fingerY.get() - frame.y - COMPACT_HEIGHT / 2 - index * COMPACT_STEP);
-        shared.settleY.set(0);
-        shared.lifted.set(true);
-        shared.active.set(cardId);
         sessionRef.current = { dragId: cardId, order: ids, from };
-        setSession(sessionRef.current);
-        void haptics.longPress();
-        autoScroll.setActive(true);
+        scheduleOnUI(liftOnUI, shared, cardId, frame, positionsOf(ids), show, abort);
       });
     },
-    [autoScroll, shared],
+    [abort, shared, show],
   );
 
   const endSession = useCallback(() => {
