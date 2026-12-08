@@ -1,3 +1,27 @@
+diff --git a/Common/cpp/reanimated/Fabric/updates/UpdatesRegistry.cpp b/Common/cpp/reanimated/Fabric/updates/UpdatesRegistry.cpp
+index 0faac4e2f824dd4f1f2cf1cfa9c9e11bb8d1f488..2885f2f1713b80a5cf2ccdf48a5983c0aeba60ed 100644
+--- a/Common/cpp/reanimated/Fabric/updates/UpdatesRegistry.cpp
++++ b/Common/cpp/reanimated/Fabric/updates/UpdatesRegistry.cpp
+@@ -189,9 +189,16 @@ UpdatesBatch UpdatesRegistry::getPendingUpdates() {
+   flushUpdatesToRegistry(updatesBatch_);
+ 
+   UpdatesBatch updatesBatch;
+-  for (const auto &[tag, pair] : updatesRegistry_) {
+-    const auto &[shadowNodeFamily, props] = pair;
+-    updatesBatch.emplace_back(shadowNodeFamily, props);
++  std::unordered_set<Tag> collectedTags;
++  for (const auto &[shadowNodeFamily, _] : updatesBatch_) {
++    const auto tag = shadowNodeFamily->getTag();
++    if (!collectedTags.insert(tag).second) {
++      continue;
++    }
++    const auto it = updatesRegistry_.find(tag);
++    if (it != updatesRegistry_.end()) {
++      updatesBatch.emplace_back(it->second.first, it->second.second);
++    }
+   }
+   return updatesBatch;
+ }
 diff --git a/Common/cpp/reanimated/RuntimeDecorators/RNRuntimeDecorator.cpp b/Common/cpp/reanimated/RuntimeDecorators/RNRuntimeDecorator.cpp
 index c1f2a8fd902926ae2490879bf565277d79ed1d9e..2506a47a14dc1592b43e95ce369ae43805d2f1de 100644
 --- a/Common/cpp/reanimated/RuntimeDecorators/RNRuntimeDecorator.cpp
