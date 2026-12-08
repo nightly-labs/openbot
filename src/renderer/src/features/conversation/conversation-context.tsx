@@ -699,7 +699,12 @@ const Conversation = createSimpleContext({
           joined.messageId === event.messageId &&
           event.revision > joined.revision
         ) {
-          joined = { ...joined, revision: event.revision, delta: joined.delta + event.delta };
+          joined = {
+            ...joined,
+            revision: event.revision,
+            delta: joined.delta + event.delta,
+            ...(event.itemType === undefined ? {} : { itemType: event.itemType }),
+          };
           continue;
         }
         if (joined) applyDeltaNow(joined);
@@ -737,18 +742,69 @@ const Conversation = createSimpleContext({
         rawAgentMessageBodies.set(messageKey, rawBody);
         const cleanedBody = cleanAgentMessageText(rawBody);
         rendererPerfCount("conversation.cleanTextChars", rawBody.length);
+        const foldCommentary = (baseMessages: typeof messages, replaceMessages: boolean) => {
+          const turnThinking = baseMessages.findLast(
+            (candidate) => candidate.kind === "thinking" && candidate.turnId === event.turnId,
+          );
+          if (turnThinking) {
+            const existingItems = turnThinking.items ?? [];
+            updateStored(turnThinking, {
+              ...turnThinking,
+              streaming: true,
+              items: [...existingItems, cleanedBody],
+              itemIds: [...(turnThinking.itemIds ?? []), event.messageId],
+              itemCreatedAt: [...(turnThinking.itemCreatedAt ?? []), event.createdAt],
+              itemStreaming: [...existingItems.map((_, index) => turnThinking.itemStreaming?.[index] ?? false), true],
+            });
+            if (replaceMessages) conversation.messages = baseMessages;
+          } else {
+            const thinkingMessage = createStoredMessage({
+              id: `thinking:${event.turnId}`,
+              turnId: event.turnId,
+              author: "agent",
+              body: "",
+              time: formatMessageTime(event.createdAt),
+              createdAt: event.createdAt,
+              streaming: true,
+              itemType: "commentary",
+              kind: "thinking",
+              items: [cleanedBody],
+              itemIds: [event.messageId],
+              itemCreatedAt: [event.createdAt],
+              itemStreaming: [true],
+              animate,
+            });
+            conversation.messages = [...baseMessages, thinkingMessage];
+          }
+          if (event.agentId !== activeAgentId()) trimToLatestPage(conversation);
+        };
         if (existing) {
+          if (event.itemType === "commentary") {
+            foldCommentary(
+              messages.filter((message) => message !== existing),
+              true,
+            );
+            return;
+          }
           updateStored(existing, {
             ...existing,
             body: cleanedBody,
             streaming: true,
+            ...(event.itemType !== undefined && existing.itemType === undefined ? { itemType: event.itemType } : {}),
           });
           return;
         }
         if (thinking && thinkingItemIndex >= 0) {
           const items = [...(thinking.items ?? [])];
           items[thinkingItemIndex] = cleanedBody;
-          updateStored(thinking, { ...thinking, items, streaming: true });
+          const itemStreaming = items.map((_, index) =>
+            index === thinkingItemIndex ? true : (thinking.itemStreaming?.[index] ?? false),
+          );
+          updateStored(thinking, { ...thinking, items, itemStreaming, streaming: true });
+          return;
+        }
+        if (event.itemType === "commentary") {
+          foldCommentary(messages, false);
           return;
         }
         const message = createStoredMessage({
@@ -759,6 +815,7 @@ const Conversation = createSimpleContext({
           time: formatMessageTime(event.createdAt),
           createdAt: event.createdAt,
           streaming: true,
+          ...(event.itemType === undefined ? {} : { itemType: event.itemType }),
           animate,
           kind: "text",
         });
