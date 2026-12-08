@@ -601,9 +601,1684 @@ export const messages = {
   "marketplace.plugin.huggingface.prompt.models": "หาโมเดลแบบเปิดขนาดเล็กสำหรับการรู้จำเสียงพูดบน Hugging Face",
   "marketplace.plugin.huggingface.prompt.papers": "งานวิจัยใดบ้างที่กำลังเป็นที่นิยมบน Hugging Face วันนี้",
   "marketplace.plugin.huggingface.prompt.dataset": "หาชุดข้อมูลอนุกรมเวลาสภาพอากาศและแสดงคอลัมน์ของชุดข้อมูลนั้น",
+  "marketplace.plugin.mem0.tagline": "เลเยอร์ความจำสำหรับเอเจนต์ AI",
+  "marketplace.plugin.mem0.description":
+    "Mem0 ให้เอเจนต์มีความจำระยะยาวในบัญชี Mem0 ของคุณ เอเจนต์เพิ่มข้อเท็จจริงและความชอบ ค้นหาตามความหมาย และอัปเดตหรือลบได้ เครื่องมือ AI อื่นที่คุณเชื่อมต่อกับ Mem0 ใช้ความจำชุดเดียวกัน หากต้องการให้ Mem0 เป็นความจำเดียวของเอเจนต์ ให้ปิดความจำของ OpenBot ในการตั้งค่าของเอเจนต์ สิ่งที่เอเจนต์บันทึกจะไปอยู่ในบัญชี Mem0 ของคุณ",
+  "marketplace.plugin.mem0.app":
+    "เพิ่ม ค้นหา อัปเดต และลบความจำในบัญชี Mem0 ของคุณผ่านเซิร์ฟเวอร์ MCP ของ Mem0 โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.mem0.prompt.recall": "ค้นหาใน Mem0 ว่าคุณรู้อะไรเกี่ยวกับโปรเจกต์ปัจจุบันของฉันบ้างก่อนเริ่มงาน",
+  "marketplace.plugin.mem0.prompt.save": "เพิ่มลงใน Mem0 ว่าฉันชอบรายงานสถานะสั้น ๆ ที่เริ่มด้วยคำถามที่ยังค้างอยู่",
+  "marketplace.plugin.mem0.prompt.clean": "แสดงรายการความจำใน Mem0 ของฉันเกี่ยวกับออฟฟิศเก่า และลบรายการที่ล้าสมัยแล้ว",
+  "marketplace.plugin.appsignal.tagline": "ข้อผิดพลาด ประสิทธิภาพ และล็อก",
+  "marketplace.plugin.appsignal.description":
+    "AppSignal ให้เอเจนต์ค้นหาเหตุการณ์ข้อผิดพลาดและ stack trace หา action และ trace ที่ช้า อ่านล็อก เมตริก check-in และมอนิเตอร์ uptime รวมถึงสร้างแดชบอร์ด ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี AppSignal ของตัวเองผ่านเบราว์เซอร์ การลงชื่อเข้าใช้ให้เครื่องมืออ่านและเขียนทั้งหมด เอเจนต์จึงเปลี่ยนสถานะ ระดับความรุนแรง และผู้รับผิดชอบของเหตุการณ์ และเพิ่มโน้ตได้ด้วย",
+  "marketplace.plugin.appsignal.app":
+    "เหตุการณ์ข้อผิดพลาด ประสิทธิภาพ ล็อก เมตริก และแดชบอร์ด ผ่านเซิร์ฟเวอร์ MCP ของ AppSignal โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.appsignal.prompt.newErrors": "แอป production ของฉันมีข้อผิดพลาดใหม่อะไรบ้างตั้งแต่การ deploy ครั้งล่าสุด",
+  "marketplace.plugin.appsignal.prompt.slowActions": "action ไหนช้าที่สุดในสัปดาห์นี้ และเพราะอะไร",
+  "marketplace.plugin.appsignal.prompt.uptime": "มีมอนิเตอร์ uptime หรือ check-in ไหนล้มเหลวใน 24 ชั่วโมงที่ผ่านมาไหม",
+  "marketplace.plugin.cloud66.tagline": "แอปพลิเคชัน การ deploy และเซิร์ฟเวอร์",
+  "marketplace.plugin.cloud66.description":
+    "Cloud 66 ให้เอเจนต์แสดงรายการบัญชี แอปพลิเคชัน เซิร์ฟเวอร์ และคลาวด์ อ่านการ deploy และล็อก เริ่มการ deploy จัดการโปรไฟล์การ deploy และสร้างคลัสเตอร์ Deploy v3 ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Cloud 66 ของตัวเองผ่านเบราว์เซอร์ และเลือกสิทธิ์ในหน้ายินยอม เอเจนต์ทำได้ไม่เกินสิทธิ์ตามบทบาท Cloud 66 ของผู้ใช้ การ deploy และการสร้างเซิร์ฟเวอร์อาจมีค่าใช้จ่าย หากจะลบแอปพลิเคชันหรือโปรไฟล์การ deploy หรือเพิ่มคลาวด์ Cloud 66 จะให้เอเจนต์แสดงลิงก์ยืนยัน หากแชทแสดงลิงก์นี้ไม่ได้ ให้ทำการเหล่านี้ในแดชบอร์ด Cloud 66",
+  "marketplace.plugin.cloud66.app":
+    "แอปพลิเคชัน การ deploy เซิร์ฟเวอร์ คลาวด์ และคลัสเตอร์ ผ่านเซิร์ฟเวอร์ MCP ของ Cloud 66 โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.cloud66.prompt.applications": "บัญชี Cloud 66 ของฉันมีแอปพลิเคชันอะไรบ้าง",
+  "marketplace.plugin.cloud66.prompt.failedDeploy": "ทำไมการ deploy ครั้งล่าสุดของแอปฉันจึงล้มเหลว ช่วยอ่านล็อกของมัน",
+  "marketplace.plugin.cloud66.prompt.deploy": "deploy แอปพลิเคชัน staging ของฉัน แล้วบอกฉันเมื่อเสร็จ",
+  "marketplace.plugin.openpanel.tagline": "การวิเคราะห์เว็บและผลิตภัณฑ์แบบโอเพนซอร์ส",
+  "marketplace.plugin.openpanel.description":
+    "OpenPanel ให้เอเจนต์สืบค้นอีเวนต์ เซสชัน โปรไฟล์ ฟันเนล รีเทนชัน หน้ายอดนิยม และแหล่งที่มา รวมถึงอ่านแดชบอร์ดและรายงานใน OpenPanel ไคลเอนต์แบบอ่านดูได้หนึ่งโปรเจกต์ ไคลเอนต์แบบ root ดูได้ทุกโปรเจกต์ขององค์กร และแก้ไขแดชบอร์ดและรายงานได้ด้วย โทเค็น MCP จาก Settings → API Clients ใส่ในส่วนหัว Authorization หนึ่งรายการ",
+  "marketplace.plugin.openpanel.app":
+    "อีเวนต์ เซสชัน โปรไฟล์ ฟันเนล รีเทนชัน และแดชบอร์ด ผ่านเซิร์ฟเวอร์ MCP ของ OpenPanel ด้วยโทเค็น MCP",
+  "marketplace.plugin.openpanel.prompt.overview": "7 วันที่ผ่านมามีผู้เข้าชมและเซสชันเท่าไร เทียบกับสัปดาห์ก่อนหน้า",
+  "marketplace.plugin.openpanel.prompt.funnel": "แสดงฟันเนลการสมัครใน 30 วันที่ผ่านมา และขั้นตอนที่คนหลุดออกมากที่สุด",
+  "marketplace.plugin.openpanel.prompt.retention": "รีเทนชันรายสัปดาห์ของผู้ใช้ที่สมัครเดือนนี้เป็นเท่าไร",
+  "marketplace.plugin.bulkpublish.tagline": "ตั้งเวลาโพสต์โซเชียลมีเดีย",
+  "marketplace.plugin.bulkpublish.description":
+    "BulkPublish ให้เอเจนต์แสดงรายการช่องโซเชียลมีเดียที่เชื่อมต่อ อัปโหลดรูปภาพและวิดีโอ และร่าง ตั้งเวลา หรือเผยแพร่โพสต์บน 15 เครือข่าย เช่น Instagram, TikTok, YouTube, LinkedIn, X และ Pinterest เอเจนต์ยังอ่านสถิติของโพสต์ และอ่านและตอบความคิดเห็น ข้อความส่วนตัว และรีวิวใน Inbox ได้ด้วย ลงชื่อเข้าใช้บัญชี BulkPublish ของคุณผ่านเบราว์เซอร์ เอเจนต์เผยแพร่โพสต์ได้ทันที จึงควรตรวจแต่ละโพสต์ก่อนอนุมัติ",
+  "marketplace.plugin.bulkpublish.app":
+    "ช่อง โพสต์ สื่อ สถิติ และ Inbox ผ่านเซิร์ฟเวอร์ MCP ของ BulkPublish โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.bulkpublish.prompt.channels": "ช่องโซเชียลมีเดียไหนเชื่อมต่อกับ BulkPublish อยู่บ้าง",
+  "marketplace.plugin.bulkpublish.prompt.week": "สัปดาห์หน้ามีโพสต์ไหนตั้งเวลาไว้บ้าง",
+  "marketplace.plugin.bulkpublish.prompt.draft": "ร่างโพสต์ LinkedIn เกี่ยวกับรุ่นใหม่ของเรา แต่ยังไม่ต้องตั้งเวลา",
+  "marketplace.plugin.1inch.tagline": "เอกสาร API และตัวอย่าง SDK",
+  "marketplace.plugin.1inch.description":
+    "1inch ให้เอเจนต์ค้นหาเอกสาร 1inch Business API และอ่านตัวอย่างโค้ด SDK สำหรับการสลับเหรียญ คำสั่ง limit order และการเชื่อมต่ออื่น ๆ การค้นหาเอกสารและตัวอย่าง SDK ไม่ต้องมีบัญชีและไม่ต้องใช้คีย์",
+  "marketplace.plugin.1inch.app": "ค้นหาเอกสาร 1inch และตัวอย่าง SDK ผ่านเซิร์ฟเวอร์ MCP ของ 1inch โดยไม่ต้องลงชื่อเข้าใช้",
+  "marketplace.plugin.1inch.prompt.swapApi": "ฉันจะขอราคา swap ด้วย 1inch API ได้อย่างไร ช่วยแสดงพารามิเตอร์ของคำขอ",
+  "marketplace.plugin.1inch.prompt.sdkExample": "แสดงตัวอย่าง SDK สำหรับสร้าง limit order",
+  "marketplace.plugin.1inch.prompt.chains": "1inch Swap API รองรับเชนอะไรบ้าง",
+  "marketplace.plugin.21st.tagline": "แคตตาล็อกคอมโพเนนต์ UI ของ React",
+  "marketplace.plugin.21st.description":
+    "21st ให้เอเจนต์ค้นหาแคตตาล็อกคอมโพเนนต์ UI ของ React และเพิ่มคอมโพเนนต์ที่เลือกลงในโปรเจกต์ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี 21st ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.21st.app": "ค้นหาและติดตั้งคอมโพเนนต์ UI ผ่านเซิร์ฟเวอร์ MCP ของ 21st โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.21st.prompt.pricingTable": "หาคอมโพเนนต์ตารางราคาที่เหมาะกับหน้า landing page นี้",
+  "marketplace.plugin.21st.prompt.navbar": "เพิ่มคอมโพเนนต์แถบนำทางแบบ responsive ในส่วนหัว",
+  "marketplace.plugin.21st.prompt.compare": "แสดงคอมโพเนนต์ date picker สามแบบและเปรียบเทียบ props ของมัน",
+  "marketplace.plugin.2chat.tagline": "WhatsApp, SMS และเสียง",
+  "marketplace.plugin.2chat.description":
+    "2Chat ให้เอเจนต์อ่านบทสนทนา WhatsApp และ SMS ค้นหาและเพิ่มรายชื่อติดต่อ และร่างข้อความตอบกลับบนหมายเลข 2Chat ของบัญชีที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี 2Chat ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.2chat.app":
+    "เครื่องมือ WhatsApp, SMS, รายชื่อติดต่อ และการโทร ผ่านเซิร์ฟเวอร์ MCP ของ 2Chat โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.2chat.prompt.unread": "สรุปบทสนทนา WhatsApp ที่ยังไม่มีการตอบกลับ",
+  "marketplace.plugin.2chat.prompt.contact": "เพิ่มรายชื่อติดต่อของ Ana Ruiz พร้อมหมายเลขโทรศัพท์และบริษัทของเธอ",
+  "marketplace.plugin.2chat.prompt.draftReply": "ร่างข้อความตอบกลับข้อความล่าสุดของลูกค้ารายนี้เรื่องวันที่จัดส่ง",
+  "marketplace.plugin.adobeAnalytics.tagline": "รายงานและเซกเมนต์การวิเคราะห์เว็บ",
+  "marketplace.plugin.adobeAnalytics.description":
+    "Adobe Analytics ให้เอเจนต์หา report suite ดิมเมนชัน เมตริก เซกเมนต์ และโปรเจกต์ Workspace และรันรายงานแบบจัดอันดับและแบบแนวโน้ม ผู้ใช้แต่ละคนลงชื่อเข้าใช้ด้วย Adobe ID ของตัวเองผ่านเบราว์เซอร์ และเลือกองค์กร ผู้ดูแลระบบ Adobe ต้องให้สิทธิ์ MCP Read-only Access หรือ MCP Full Access กับบัญชีก่อน เมื่อมี MCP Full Access เอเจนต์สร้างและอัปเดตเซกเมนต์ เมตริกที่คำนวณ ช่วงวันที่ และโปรเจกต์ Workspace ได้ด้วย",
+  "marketplace.plugin.adobeAnalytics.app":
+    "report suite รายงาน เซกเมนต์ และโปรเจกต์ Workspace ผ่านเซิร์ฟเวอร์ MCP ของ Adobe โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.adobeAnalytics.prompt.topPages": "สัปดาห์ที่แล้วหน้าไหนมีผู้เข้าชมมากที่สุด",
+  "marketplace.plugin.adobeAnalytics.prompt.trend": "แสดงคำสั่งซื้อรายวันของเดือนนี้ และเปรียบเทียบกับเดือนที่แล้ว",
+  "marketplace.plugin.adobeAnalytics.prompt.segment": "เรามีเซกเมนต์อะไรสำหรับผู้เข้าชมบนมือถือ และกำหนดไว้อย่างไร",
+  "marketplace.plugin.adspirer.tagline": "รายงานแคมเปญโฆษณา",
+  "marketplace.plugin.adspirer.description":
+    "Adspirer ให้เอเจนต์อ่านผลลัพธ์แคมเปญและร่างการแก้ไขแคมเปญในบัญชี Google Ads, Meta Ads, LinkedIn Ads และ TikTok Ads ที่ผู้ใช้เชื่อมต่อใน Adspirer ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Adspirer ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.adspirer.app":
+    "รายงานบัญชีโฆษณาและการจัดการแคมเปญ ผ่านเซิร์ฟเวอร์ MCP ของ Adspirer โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.adspirer.prompt.weekly": "แคมเปญ Google Ads ของฉันสัปดาห์ที่แล้วเป็นอย่างไรเมื่อเทียบกับสัปดาห์ก่อนหน้า",
+  "marketplace.plugin.adspirer.prompt.waste": "คีย์เวิร์ดไหนใช้งบมากที่สุดในเดือนนี้โดยไม่มีคอนเวอร์ชันเลย",
+  "marketplace.plugin.adspirer.prompt.draftAds": "ร่างพาดหัวโฆษณาใหม่สามแบบสำหรับแคมเปญลดราคาฤดูใบไม้ผลิ",
+  "marketplace.plugin.affinity.tagline": "CRM ความสัมพันธ์สำหรับการปิดดีล",
+  "marketplace.plugin.affinity.description":
+    "Affinity ให้เอเจนต์ค้นหาบุคคล บริษัท และโอกาสทางธุรกิจ อ่านโน้ตและประวัติการติดต่อ และอัปเดตลิสต์ใน CRM ของบัญชีที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Affinity ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.affinity.app":
+    "ค้นหาใน CRM โน้ต และการอัปเดตลิสต์ ผ่านเซิร์ฟเวอร์ MCP ของ Affinity โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.affinity.prompt.whoKnows": "ใครในทีมของฉันมีความสัมพันธ์แน่นแฟ้นที่สุดกับบริษัทนี้",
+  "marketplace.plugin.affinity.prompt.pipeline": "สรุปดีลในลิสต์ pipeline ของฉันที่ไม่มีการติดต่อมา 30 วัน",
+  "marketplace.plugin.affinity.prompt.meetingPrep": "เตรียมสรุปสั้น ๆ เกี่ยวกับผู้ก่อตั้งคนนี้จากโน้ตและอีเมลที่ผ่านมาของเรา",
+  "marketplace.plugin.agentmail.tagline": "กล่องอีเมลสำหรับเอเจนต์",
+  "marketplace.plugin.agentmail.description":
+    "AgentMail ให้เอเจนต์สร้างกล่องอีเมล อ่านเธรด และร่างและส่งข้อความจากกล่องอีเมลเหล่านั้น ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี AgentMail ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.agentmail.app":
+    "เครื่องมือกล่องอีเมล เธรด และข้อความ ผ่านเซิร์ฟเวอร์ MCP ของ AgentMail โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.agentmail.prompt.newInbox": "สร้างกล่องอีเมลสำหรับเอเจนต์ซัพพอร์ต",
+  "marketplace.plugin.agentmail.prompt.summarize": "สรุปเธรดที่ยังไม่ได้อ่านในกล่องอีเมลซัพพอร์ต",
+  "marketplace.plugin.agentmail.prompt.draft": "ร่างข้อความตอบกลับข้อความล่าสุดในเธรดการเรียกเก็บเงิน",
+  "marketplace.plugin.ahrefs.tagline": "ข้อมูล SEO และคีย์เวิร์ด",
+  "marketplace.plugin.ahrefs.description":
+    "Ahrefs ให้เอเจนต์ค้นคว้าคีย์เวิร์ด แบ็กลิงก์ ทราฟฟิกออร์แกนิก และเว็บไซต์คู่แข่งด้วยข้อมูลของ Ahrefs ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Ahrefs ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.ahrefs.app": "ค้นคว้าคีย์เวิร์ด แบ็กลิงก์ และเว็บไซต์ ผ่านเซิร์ฟเวอร์ MCP ของ Ahrefs โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.ahrefs.prompt.keywords": "หาคีย์เวิร์ดที่แข่งขันต่ำเกี่ยวกับเครื่องชงเอสเปรสโซสำหรับใช้ที่บ้าน",
+  "marketplace.plugin.ahrefs.prompt.competitors": "หน้าไหนของคู่แข่งรายนี้ได้ทราฟฟิกออร์แกนิกมากที่สุด",
+  "marketplace.plugin.ahrefs.prompt.backlinks": "แสดงรายการแบ็กลิงก์ใหม่ไปยังเว็บไซต์ของเราใน 30 วันที่ผ่านมา",
+  "marketplace.plugin.airwallex.tagline": "บัญชีธุรกิจและบัตร",
+  "marketplace.plugin.airwallex.description":
+    "Airwallex ให้เอเจนต์อ่านยอดคงเหลือและธุรกรรม สร้างรายงานกระแสเงินสด สร้างผู้รับเงิน และออกบัตรในบัญชี production ของผู้ใช้ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Airwallex ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.airwallex.app":
+    "ยอดคงเหลือ ธุรกรรม รายงาน ผู้รับเงิน และบัตร ผ่านเซิร์ฟเวอร์ MCP ของ Airwallex โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.airwallex.prompt.balances": "วันนี้ยอดคงเหลือของฉันในแต่ละสกุลเงินเป็นเท่าไร",
+  "marketplace.plugin.airwallex.prompt.cashflow": "สร้างรายงานกระแสเงินสดของเดือนที่แล้ว",
+  "marketplace.plugin.airwallex.prompt.cardSpend": "บัตรใบไหนใช้จ่ายมากที่สุดในไตรมาสนี้",
+  "marketplace.plugin.akiflow.tagline": "งานและการวางแผนปฏิทิน",
+  "marketplace.plugin.akiflow.description":
+    "Akiflow ให้เอเจนต์อ่านและเพิ่มงาน วางแผนวัน และตรวจสอบกิจกรรมในปฏิทินของบัญชีที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Akiflow ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.akiflow.app": "เครื่องมืองาน ปฏิทิน และการวางแผน ผ่านเซิร์ฟเวอร์ MCP ของ Akiflow โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.akiflow.prompt.today": "วันนี้ฉันมีแผนอะไรบ้าง",
+  "marketplace.plugin.akiflow.prompt.addTask": "เพิ่มงานตรวจร่างสัญญาในเช้าวันศุกร์",
+  "marketplace.plugin.akiflow.prompt.freeTime": "สัปดาห์นี้ฉันมีช่วงว่างสองชั่วโมงสำหรับทำงานที่ต้องใช้สมาธิตรงไหนบ้าง",
+  "marketplace.plugin.aleph.tagline": "ข้อมูลการเงินสำหรับ FP&A",
+  "marketplace.plugin.aleph.description":
+    "Aleph ให้เอเจนต์สืบค้นข้อมูลการเงิน รายงาน และโมเดลในเวิร์กสเปซ Aleph ของผู้ใช้ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Aleph ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.aleph.app": "สืบค้นข้อมูลการเงินและรายงาน ผ่านเซิร์ฟเวอร์ MCP ของ Aleph โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.aleph.prompt.variance": "อธิบายผลต่างระหว่างงบประมาณกับตัวเลขจริงของไตรมาสที่แล้ว",
+  "marketplace.plugin.aleph.prompt.burn": "burn rate รายเดือนของเราใน 6 เดือนที่ผ่านมาเป็นเท่าไร",
+  "marketplace.plugin.aleph.prompt.boardSummary": "ร่างสรุปแนวโน้มรายได้และอัตรากำไรสำหรับเอกสารประชุมบอร์ด",
+  "marketplace.plugin.algolia.tagline": "การจัดการดัชนีการค้นหา",
+  "marketplace.plugin.algolia.description":
+    "Algolia ให้เอเจนต์ค้นหาในดัชนี อ่านและอัปเดตการตั้งค่าดัชนี และตรวจสอบสถิติการค้นหาในแอปพลิเคชันที่ผู้ใช้ที่ลงชื่อเข้าใช้เข้าถึงได้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Algolia ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.algolia.app": "ค้นหาดัชนี การตั้งค่า และสถิติ ผ่านเซิร์ฟเวอร์ MCP ของ Algolia โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.algolia.prompt.noResults": "คำค้นหาไหนไม่มีผลลัพธ์เลยในสัปดาห์ที่แล้ว",
+  "marketplace.plugin.algolia.prompt.settings": "แสดง searchable attributes และการตั้งค่าการจัดอันดับของดัชนี products",
+  "marketplace.plugin.algolia.prompt.testQuery": "ค้นหา 'running shoes' ในดัชนี products และอธิบายการจัดอันดับ",
+  "marketplace.plugin.allo.tagline": "โทรศัพท์และ SMS สำหรับธุรกิจ",
+  "marketplace.plugin.allo.description":
+    "Allo ให้เอเจนต์อ่านบทถอดเสียงการโทรและ SMS ค้นหาและอัปเดตรายชื่อติดต่อ และร่างข้อความในเวิร์กสเปซที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Allo ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.allo.app": "เครื่องมือการโทร SMS และรายชื่อติดต่อ ผ่านเซิร์ฟเวอร์ MCP ของ Allo โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.allo.prompt.missed": "วันนี้ฉันพลาดสายไหนบ้าง และผู้โทรต้องการอะไร",
+  "marketplace.plugin.allo.prompt.transcript": "สรุปสายล่าสุดของฉันกับลูกค้ารายนี้",
+  "marketplace.plugin.allo.prompt.contact": "อัปเดตรายชื่อติดต่อของ Tom Becker ด้วยชื่อบริษัทใหม่ของเขา",
+  "marketplace.plugin.alphavantage.tagline": "ข้อมูลหุ้นและตลาด",
+  "marketplace.plugin.alphavantage.description":
+    "Alpha Vantage ให้เอเจนต์ค้นหาราคาหุ้น ข้อมูลพื้นฐานของบริษัท อัตราแลกเปลี่ยนและคริปโต ตัวชี้วัดเศรษฐกิจ และตัวชี้วัดทางเทคนิค ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Alpha Vantage ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.alphavantage.app":
+    "ราคาตลาด ข้อมูลพื้นฐาน และตัวชี้วัด ผ่านเซิร์ฟเวอร์ MCP ของ Alpha Vantage โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.alphavantage.prompt.quote": "ราคาล่าสุดและการเปลี่ยนแปลงรายวันของ MSFT เป็นเท่าไร",
+  "marketplace.plugin.alphavantage.prompt.earnings": "เปรียบเทียบผลประกอบการสี่ไตรมาสล่าสุดของ AAPL และ GOOGL",
+  "marketplace.plugin.alphavantage.prompt.rsi": "แสดง RSI 14 วันของ NVDA ในช่วงหนึ่งเดือนที่ผ่านมา",
+  "marketplace.plugin.amplemarket.tagline": "การหาลูกค้าและเพิ่มข้อมูลสำหรับงานขาย",
+  "marketplace.plugin.amplemarket.description":
+    "Amplemarket ให้เอเจนต์หาและค้นคว้าลีด เพิ่มข้อมูลของบริษัทและรายชื่อติดต่อ ตรวจสอบกิจกรรมการติดต่อ และเพิ่มลีดลงในลิสต์ของบัญชีที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Amplemarket ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.amplemarket.app":
+    "ค้นหาลีด เพิ่มข้อมูล และข้อมูลการติดต่อ ผ่านเซิร์ฟเวอร์ MCP ของ Amplemarket โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.amplemarket.prompt.findLeads": "หาหัวหน้าฝ่ายการเงินของบริษัทโลจิสติกส์ในเยอรมนีที่มีพนักงาน 200 ถึง 1,000 คน",
+  "marketplace.plugin.amplemarket.prompt.account": "ค้นคว้าบริษัทนี้ ได้แก่ tech stack การจ้างงานล่าสุด และเงินทุน",
+  "marketplace.plugin.amplemarket.prompt.touchpoints": "เราเคยติดต่ออีเมลนี้ผ่านช่องทางไหนบ้าง",
+  "marketplace.plugin.amplitude.tagline": "การวิเคราะห์ผลิตภัณฑ์",
+  "marketplace.plugin.amplitude.description":
+    "Amplitude ให้เอเจนต์สืบค้นอีเวนต์ แผนภูมิ แดชบอร์ด และการทดลองในโปรเจกต์ที่ผู้ใช้ที่ลงชื่อเข้าใช้เข้าถึงได้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Amplitude ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.amplitude.app":
+    "สืบค้นและแผนภูมิการวิเคราะห์ผลิตภัณฑ์ ผ่านเซิร์ฟเวอร์ MCP ของ Amplitude โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.amplitude.prompt.retention": "รีเทนชันสัปดาห์แรกเปลี่ยนไปอย่างไรหลังรุ่นล่าสุด",
+  "marketplace.plugin.amplitude.prompt.funnel": "ผู้ใช้หลุดออกจากฟันเนลการสมัครตรงไหน",
+  "marketplace.plugin.amplitude.prompt.experiment": "สรุปผลของการทดลอง checkout ที่กำลังรันอยู่",
+  "marketplace.plugin.ando.tagline": "แชททีมที่มีเอเจนต์ร่วมด้วย",
+  "marketplace.plugin.ando.description":
+    "Ando ให้เอเจนต์เข้าร่วมเวิร์กสเปซในฐานะสมาชิก อ่านช่องและเธรด และโพสต์ข้อความ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Ando ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.ando.app": "เครื่องมือช่อง เธรด และข้อความ ผ่านเซิร์ฟเวอร์ MCP ของ Ando โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.ando.prompt.catchUp": "สรุปสิ่งที่เกิดขึ้นในช่องผลิตภัณฑ์วันนี้",
+  "marketplace.plugin.ando.prompt.mentions": "เธรดไหนกล่าวถึงฉันและยังต้องการคำตอบ",
+  "marketplace.plugin.ando.prompt.draftUpdate": "ร่างอัปเดตสถานะสำหรับเธรดการเปิดตัว",
+  "marketplace.plugin.apify.tagline": "การดึงข้อมูลเว็บและระบบอัตโนมัติ",
+  "marketplace.plugin.apify.description":
+    "Apify ให้เอเจนต์ค้นหา Apify Store รัน Actor ที่ดึงและสกัดข้อมูลเว็บ และอ่านผลลัพธ์ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Apify ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.apify.app": "ค้นหา Actor การรัน และผลลัพธ์ชุดข้อมูล ผ่านเซิร์ฟเวอร์ MCP ของ Apify โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.apify.prompt.findActor": "หา Actor ที่ดึงรีวิวจาก Google Maps",
+  "marketplace.plugin.apify.prompt.scrape": "ดึงชื่อสินค้าและราคาจากหน้าหมวดหมู่นี้",
+  "marketplace.plugin.apify.prompt.lastRun": "แสดงผลลัพธ์ของการรัน Actor ครั้งล่าสุดของฉัน",
+  "marketplace.plugin.apollo.tagline": "รายชื่อติดต่อ B2B และการหาลูกค้า",
+  "marketplace.plugin.apollo.description":
+    "Apollo ให้เอเจนต์ค้นหารายชื่อติดต่อและบริษัท B2B เพิ่มข้อมูลของระเบียน และตรวจสอบ sequence ในบัญชีที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Apollo ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.apollo.app":
+    "ค้นหารายชื่อติดต่อ เพิ่มข้อมูล และ sequence ผ่านเซิร์ฟเวอร์ MCP ของ Apollo โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.apollo.prompt.findContacts": "หา VP ฝ่ายวิศวกรรมของบริษัทฟินเทคในลอนดอน",
+  "marketplace.plugin.apollo.prompt.enrich": "เพิ่มข้อมูลขนาด อุตสาหกรรม และที่ตั้งให้รายชื่อบริษัทนี้",
+  "marketplace.plugin.apollo.prompt.sequences": "sequence ไหนของฉันมีอัตราการตอบกลับดีที่สุดในเดือนนี้",
+  "marketplace.plugin.artie.tagline": "ไปป์ไลน์ข้อมูลแบบเรียลไทม์",
+  "marketplace.plugin.artie.description":
+    "Artie ให้เอเจนต์สร้าง ตรวจสอบ และจัดการไปป์ไลน์การจำลองฐานข้อมูลแบบเรียลไทม์ของบัญชีที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Artie ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.artie.app": "ตั้งค่า ดูสถานะ และจัดการไปป์ไลน์ ผ่านเซิร์ฟเวอร์ MCP ของ Artie โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.artie.prompt.status": "ตอนนี้ไปป์ไลน์ไหนของฉันมีข้อผิดพลาดหรือล่าช้าบ้าง",
+  "marketplace.plugin.artie.prompt.tables": "แสดงรายการตารางที่ไปป์ไลน์ Postgres จำลองไปยัง Snowflake",
+  "marketplace.plugin.artie.prompt.newPipeline": "ช่วยฉันตั้งค่าไปป์ไลน์จากฐานข้อมูล MySQL ของเราไปยัง BigQuery",
+  "marketplace.plugin.atlan.tagline": "แคตตาล็อกข้อมูลและ lineage",
+  "marketplace.plugin.atlan.description":
+    "Atlan ให้เอเจนต์ค้นหาแอสเซ็ตข้อมูล อ่าน lineage และความเป็นเจ้าของ และอัปเดตเมตาดาตาของแอสเซ็ตตามสิทธิ์ของผู้ใช้ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Atlan ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.atlan.app": "ค้นหาแอสเซ็ต lineage และเมตาดาตา ผ่านเซิร์ฟเวอร์ MCP ของ Atlan โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.atlan.prompt.findTable": "ตารางไหนเก็บตัวเลขรายได้ที่รับรองแล้ว",
+  "marketplace.plugin.atlan.prompt.lineage": "แสดง lineage ต้นทางของแดชบอร์ด churn รายเดือน",
+  "marketplace.plugin.atlan.prompt.owner": "ใครเป็นเจ้าของตาราง orders และแดชบอร์ดไหนใช้ตารางนี้",
+  "marketplace.plugin.attio.tagline": "ระเบียน CRM และดีล",
+  "marketplace.plugin.attio.description":
+    "Attio ให้เอเจนต์ค้นหาระเบียน อัปเดตดีล บันทึกโน้ต และสร้างงานในเวิร์กสเปซของบัญชีที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Attio ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.attio.app": "ค้นหาระเบียน อัปเดตดีล โน้ต และงาน ผ่านเซิร์ฟเวอร์ MCP ของ Attio โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.attio.prompt.staleDeals": "ดีลที่เปิดอยู่ดีลไหนไม่มีความเคลื่อนไหวในสองสัปดาห์ที่ผ่านมา",
+  "marketplace.plugin.attio.prompt.logNote": "บันทึกโน้ตในดีล Acme ด้วยประเด็นจากการคุยวันนี้",
+  "marketplace.plugin.attio.prompt.followUp": "สร้างงานติดตามผลกับผู้ติดต่อคนนี้ในวันอังคารหน้า",
+  "marketplace.plugin.awsKnowledge.tagline": "ค้นหาเอกสาร AWS",
+  "marketplace.plugin.awsKnowledge.description":
+    "AWS Knowledge ให้เอเจนต์ค้นหาและอ่านเอกสาร AWS ฉบับปัจจุบัน และตรวจสอบว่าบริการและฟีเจอร์ใดใช้ได้ใน AWS Region แต่ละแห่ง ไม่ต้องมีบัญชีและไม่ต้องใช้คีย์",
+  "marketplace.plugin.awsKnowledge.app":
+    "ค้นหาเอกสาร AWS และความพร้อมใช้งานตามภูมิภาค ผ่านเซิร์ฟเวอร์ MCP ของ AWS Knowledge โดยไม่ต้องลงชื่อเข้าใช้",
+  "marketplace.plugin.awsKnowledge.prompt.region": "Amazon Bedrock ใช้ได้ใน eu-central-1 ไหม",
+  "marketplace.plugin.awsKnowledge.prompt.bestPractice": "เอกสาร AWS แนะนำอะไรสำหรับการควบคุมการเข้าถึง S3 bucket",
+  "marketplace.plugin.awsKnowledge.prompt.limits": "ขีดจำกัด concurrency เริ่มต้นของ Lambda คือเท่าไร และฉันจะขอเพิ่มได้อย่างไร",
+  "marketplace.plugin.base44.tagline": "เครื่องมือสร้างแอปด้วย AI",
+  "marketplace.plugin.base44.description":
+    "Base44 ให้เอเจนต์สร้างและจัดการโปรเจกต์ Base44 แก้ไขโค้ดของแอปใน sandbox และเรียกใช้ API ของแพลตฟอร์ม Base44 ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Base44 ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.base44.app":
+    "เครื่องมือโปรเจกต์ โค้ดแอป และแพลตฟอร์ม ผ่านเซิร์ฟเวอร์ MCP ของ Base44 โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.base44.prompt.listApps": "แสดงรายการแอป Base44 ของฉัน และเวลาที่แต่ละแอปเปลี่ยนล่าสุด",
+  "marketplace.plugin.base44.prompt.newApp": "สร้างแอป Base44 สำหรับจองห้องประชุม",
+  "marketplace.plugin.base44.prompt.fix": "แก้การตรวจสอบฟอร์มในหน้าสมัครของแอปฉัน",
+  "marketplace.plugin.basecamp.tagline": "โปรเจกต์ รายการงาน และข้อความ",
+  "marketplace.plugin.basecamp.description":
+    "Basecamp ให้เอเจนต์อ่านโปรเจกต์และเธรดข้อความ เพิ่มรายการงาน และโพสต์อัปเดตด้วยสิทธิ์ที่ผู้ใช้ที่ลงชื่อเข้าใช้มีอยู่แล้ว ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Basecamp ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.basecamp.app":
+    "เครื่องมือโปรเจกต์ รายการงาน และข้อความ ผ่านเซิร์ฟเวอร์ MCP ของ Basecamp โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.basecamp.prompt.catchUp": "สรุปความคืบหน้าของโปรเจกต์ออกแบบเว็บไซต์ใหม่ในสัปดาห์นี้ให้ฉัน",
+  "marketplace.plugin.basecamp.prompt.overdue": "รายการงานไหนที่มอบหมายให้ฉันเลยกำหนดแล้ว",
+  "marketplace.plugin.basecamp.prompt.addTodo": "เพิ่มรายการงานตรวจรายการตรวจสอบการเปิดตัวภายในวันพฤหัสบดี",
+  "marketplace.plugin.beehiiv.tagline": "โพสต์จดหมายข่าวและผู้ติดตาม",
+  "marketplace.plugin.beehiiv.description":
+    "beehiiv ให้เอเจนต์อ่านโพสต์ ผู้ติดตาม และข้อมูลผลลัพธ์ และร่างโพสต์ในสิ่งพิมพ์ของบัญชีที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี beehiiv ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.beehiiv.app": "เครื่องมือโพสต์ ผู้ติดตาม และสถิติ ผ่านเซิร์ฟเวอร์ MCP ของ beehiiv โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.beehiiv.prompt.topPosts": "ในสิบโพสต์ล่าสุดของฉัน โพสต์ไหนมีอัตราการเปิดและการคลิกดีที่สุด",
+  "marketplace.plugin.beehiiv.prompt.growth": "จำนวนผู้ติดตามของฉันเปลี่ยนไปอย่างไรในเดือนนี้ และมาจากแหล่งไหนบ้าง",
+  "marketplace.plugin.beehiiv.prompt.draftPost": "ร่างโพสต์ประกาศราคาใหม่ของเรา",
+  "marketplace.plugin.betterstack.tagline": "Uptime ล็อก และเหตุการณ์",
+  "marketplace.plugin.betterstack.description":
+    "Better Stack ให้เอเจนต์ตรวจสอบมอนิเตอร์และเหตุการณ์ สืบค้นล็อกและเมตริก และอ่านตารางเวรของทีมที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Better Stack ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.betterstack.app":
+    "เครื่องมือมอนิเตอร์ เหตุการณ์ และล็อก ผ่านเซิร์ฟเวอร์ MCP ของ Better Stack โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.betterstack.prompt.incidents": "ตอนนี้มีเหตุการณ์ไหนเปิดอยู่บ้าง และสาเหตุคืออะไร",
+  "marketplace.plugin.betterstack.prompt.errors": "หาข้อผิดพลาดที่เกิดบ่อยที่สุดในล็อก API ในช่วงหนึ่งชั่วโมงที่ผ่านมา",
+  "marketplace.plugin.betterstack.prompt.onCall": "สุดสัปดาห์นี้ใครเข้าเวร",
+  "marketplace.plugin.bird.tagline": "API อีเมล SMS และ WhatsApp",
+  "marketplace.plugin.bird.description":
+    "Bird ให้เอเจนต์ส่งอีเมล SMS และข้อความ WhatsApp ยืนยันโดเมน จัดการหมายเลข และตรวจสอบการส่งข้อความในเวิร์กสเปซของบัญชีที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Bird ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.bird.app":
+    "เครื่องมือการส่งข้อความ โดเมน หมายเลข และการส่ง ผ่านเซิร์ฟเวอร์ MCP ของ Bird โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.bird.prompt.delivery": "ทำไมอีเมลรีเซ็ตรหัสผ่านฉบับล่าสุดที่ส่งไปยังที่อยู่นี้จึงล้มเหลว",
+  "marketplace.plugin.bird.prompt.domain": "ตรวจสอบเรกคอร์ด DNS ของโดเมนที่ใช้ส่งของเรา แล้วบอกฉันว่าขาดอะไร",
+  "marketplace.plugin.bird.prompt.testSms": "ส่ง SMS ทดสอบไปยังหมายเลขของฉันเองด้วยเทมเพลตใหม่",
+  "marketplace.plugin.blotato.tagline": "การเผยแพร่โซเชียลมีเดีย",
+  "marketplace.plugin.blotato.description":
+    "Blotato ให้เอเจนต์ร่าง ตั้งเวลา และเผยแพร่โพสต์ไปยังบัญชีโซเชียลที่ผู้ใช้เชื่อมต่อใน Blotato ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Blotato ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.blotato.app": "ร่าง ตั้งเวลา และเผยแพร่โพสต์ ผ่านเซิร์ฟเวอร์ MCP ของ Blotato โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.blotato.prompt.draftThread": "ร่างโพสต์ LinkedIn จากบทความบล็อกนี้",
+  "marketplace.plugin.blotato.prompt.schedule": "ตั้งเวลาโพสต์นี้ไว้วันอังคารเวลา 9:00 บนบัญชี X ของฉัน",
+  "marketplace.plugin.blotato.prompt.queue": "สัปดาห์นี้มีโพสต์ไหนตั้งเวลาไว้บ้าง",
+  "marketplace.plugin.brex.tagline": "ค่าใช้จ่าย บัตร และบิล",
+  "marketplace.plugin.brex.description":
+    "Brex ให้เอเจนต์ค้นหาค่าใช้จ่าย ผู้ใช้ บัตร ธุรกรรมธนาคาร และบิลในบัญชีของผู้ใช้ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Brex ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.brex.app": "ค้นหาค่าใช้จ่าย บัตร ธุรกรรม และบิล ผ่านเซิร์ฟเวอร์ MCP ของ Brex โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.brex.prompt.missingReceipts": "ค่าใช้จ่ายของฉันในเดือนนี้รายการไหนยังไม่มีใบเสร็จ",
+  "marketplace.plugin.brex.prompt.teamSpend": "สรุปการใช้จ่ายด้วยบัตรแยกตามทีมของไตรมาสที่แล้ว",
+  "marketplace.plugin.brex.prompt.bills": "บิลไหนครบกำหนดภายในสองสัปดาห์ข้างหน้า",
+  "marketplace.plugin.brightdata.tagline": "ค้นหาเว็บและดึงข้อมูลเว็บ",
+  "marketplace.plugin.brightdata.description":
+    "Bright Data ให้เอเจนต์ค้นหาเว็บ อ่านหน้าเว็บเป็น Markdown และเก็บข้อมูลที่มีโครงสร้างจากเว็บไซต์สาธารณะผ่านโครงสร้างพื้นฐานการปลดบล็อกและเบราว์เซอร์ของ Bright Data ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Bright Data ของตัวเองผ่านเบราว์เซอร์ และคำขอจะใช้โควตาของบัญชีนั้น",
+  "marketplace.plugin.brightdata.app":
+    "ค้นหาเว็บ ดึงข้อมูลหน้าเว็บ และข้อมูลเว็บที่มีโครงสร้าง ผ่านเซิร์ฟเวอร์ MCP ของ Bright Data โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.brightdata.prompt.search": "ค้นหารีวิวล่าสุดของสินค้านี้บนเว็บ แล้วสรุปให้ฉัน",
+  "marketplace.plugin.brightdata.prompt.scrape": "อ่านหน้านี้เป็น Markdown แล้วแสดงรายการราคาที่ปรากฏ",
+  "marketplace.plugin.brightdata.prompt.compare": "เก็บหน้าราคาสาธารณะของคู่แข่งสามรายนี้ แล้วเปรียบเทียบแพ็กเกจ",
+  "marketplace.plugin.browserless.tagline": "เบราว์เซอร์บนคลาวด์สำหรับเอเจนต์",
+  "marketplace.plugin.browserless.description":
+    "Browserless ให้เอเจนต์เปิดหน้าเว็บในเบราว์เซอร์ที่โฮสต์ไว้ อ่านเนื้อหา ถ่ายภาพหน้าจอ และสร้าง PDF รวมถึงบนเว็บไซต์ที่ต้องใช้ JavaScript ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Browserless ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.browserless.app":
+    "เซสชันเบราว์เซอร์ที่โฮสต์ไว้ เนื้อหาหน้าเว็บ ภาพหน้าจอ และ PDF ผ่านเซิร์ฟเวอร์ MCP ของ Browserless โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.browserless.prompt.readPage": "เปิดหน้านี้ในเบราว์เซอร์ แล้วให้ข้อความหลักของหน้ากับฉัน",
+  "marketplace.plugin.browserless.prompt.screenshot": "ถ่ายภาพหน้าจอเต็มหน้าของหน้าราคาของเรา",
+  "marketplace.plugin.browserless.prompt.pdf": "สร้าง PDF ของบทความนี้",
+  "marketplace.plugin.buffer.tagline": "ตั้งเวลาโพสต์โซเชียลมีเดีย",
+  "marketplace.plugin.buffer.description":
+    "Buffer ให้เอเจนต์อ่านช่องที่เชื่อมต่อ คิวโพสต์ ฉบับร่างและไอเดีย อ่านสถิติของโพสต์ และร่าง ตั้งเวลา หรือแก้ไขโพสต์ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Buffer ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.buffer.app": "ช่อง คิว ฉบับร่าง ไอเดีย และสถิติโพสต์ ผ่านเซิร์ฟเวอร์ MCP ของ Buffer โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.buffer.prompt.queue": "สัปดาห์นี้คิว Buffer ของฉันมีอะไรบ้าง",
+  "marketplace.plugin.buffer.prompt.draft": "ร่างโพสต์ LinkedIn เกี่ยวกับรุ่นใหม่ของเรา แล้วบันทึกเป็นฉบับร่างใน Buffer",
+  "marketplace.plugin.buffer.prompt.analytics": "ในโพสต์เดือนที่แล้วของฉัน โพสต์ไหนมีการมีส่วนร่วมมากที่สุด",
+  "marketplace.plugin.buildkite.tagline": "ไปป์ไลน์และบิลด์ CI",
+  "marketplace.plugin.buildkite.description":
+    "Buildkite ให้เอเจนต์อ่านไปป์ไลน์ บิลด์ งาน ล็อก และผลการทดสอบ และหาสาเหตุที่บิลด์ล้มเหลว ในองค์กรของบัญชีที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Buildkite ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.buildkite.app":
+    "ไปป์ไลน์ บิลด์ ล็อกของงาน และผลการทดสอบ ผ่านเซิร์ฟเวอร์ MCP ของ Buildkite โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.buildkite.prompt.failedBuild": "ทำไมบิลด์ล่าสุดบน main จึงล้มเหลว",
+  "marketplace.plugin.buildkite.prompt.flaky": "การทดสอบไหนล้มเหลวบ่อยที่สุดในบิลด์ของสัปดาห์ที่ผ่านมา",
+  "marketplace.plugin.buildkite.prompt.status": "แสดงสถานะของบิลด์ที่เปิดอยู่ของสาขานี้",
+  "marketplace.plugin.calendly.tagline": "การนัดหมายและช่วงเวลาว่าง",
+  "marketplace.plugin.calendly.description":
+    "Calendly ให้เอเจนต์ตรวจสอบช่วงเวลาว่าง ค้นหากิจกรรมที่นัดไว้และผู้ได้รับเชิญ และจัดการประเภทกิจกรรมและลิงก์จอง ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Calendly ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.calendly.app":
+    "ช่วงเวลาว่าง กิจกรรมที่นัดไว้ และลิงก์จอง ผ่านเซิร์ฟเวอร์ MCP ของ Calendly โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.calendly.prompt.week": "สัปดาห์นี้ฉันมีการประชุม Calendly อะไรบ้าง",
+  "marketplace.plugin.calendly.prompt.availability": "วันพฤหัสบดีฉันว่างประชุม 30 นาทีตอนไหน",
+  "marketplace.plugin.calendly.prompt.link": "ขอลิงก์จองของกิจกรรมประเภทสายแนะนำตัวของฉัน",
+  "marketplace.plugin.cartesia.tagline": "เสียงพูดและเสียงสังเคราะห์",
+  "marketplace.plugin.cartesia.description":
+    "Cartesia ให้เอเจนต์แปลงข้อความเป็นเสียงพูด ถอดความเสียง และแสดงรายการ โคลน และปรับเสียงให้เข้ากับภาษาท้องถิ่น ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Cartesia ของตัวเองผ่านเบราว์เซอร์ และการสร้างแต่ละครั้งใช้เครดิตของบัญชีนั้น",
+  "marketplace.plugin.cartesia.app":
+    "แปลงข้อความเป็นเสียงพูด ถอดความเสียง และจัดการเสียง ผ่านเซิร์ฟเวอร์ MCP ของ Cartesia โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.cartesia.prompt.speech": "อ่านย่อหน้านี้ออกเสียงด้วยเสียง Cartesia ที่อบอุ่น แล้วส่งไฟล์เสียงให้ฉัน",
+  "marketplace.plugin.cartesia.prompt.voices": "แสดงรายการเสียง Cartesia ที่พูดภาษาเยอรมัน",
+  "marketplace.plugin.cartesia.prompt.transcribe": "ถอดความไฟล์เสียงนี้",
+  "marketplace.plugin.circleback.tagline": "บันทึกและบทถอดเสียงการประชุม",
+  "marketplace.plugin.circleback.description":
+    "Circleback ให้เอเจนต์ค้นหาการประชุม อ่านบันทึก บทถอดเสียง และรายการสิ่งที่ต้องทำ และค้นหาผู้คนและบริษัทที่อยู่ในการประชุมเหล่านั้น ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Circleback ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.circleback.app":
+    "การประชุม บันทึก บทถอดเสียง และรายการสิ่งที่ต้องทำ ผ่านเซิร์ฟเวอร์ MCP ของ Circleback โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.circleback.prompt.lastMeeting": "สรุปการประชุมล่าสุดของฉันกับ Acme และรายการสิ่งที่ต้องทำ",
+  "marketplace.plugin.circleback.prompt.mentions": "หาว่าเรื่องราคาถูกพูดถึงตรงไหนในบทถอดเสียงการประชุมของเดือนนี้",
+  "marketplace.plugin.circleback.prompt.openItems": "รายการสิ่งที่ต้องทำไหนที่มอบหมายให้ฉันยังไม่เสร็จ",
+  "marketplace.plugin.clarify.tagline": "ข้อมูลและสัญญาณอุตสาหกรรม",
+  "marketplace.plugin.clarify.description":
+    "Clarify ให้เอเจนต์อ่านสัญญาณ อนุกรมเวลา และอีเวนต์จากข้อมูลอุตสาหกรรมขององค์กร Clarify ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Clarify ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.clarify.app":
+    "สัญญาณอุตสาหกรรม อนุกรมเวลา และอีเวนต์ ผ่านเซิร์ฟเวอร์ MCP ของ Clarify โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.clarify.prompt.trend": "สัญญาณอุณหภูมิที่ไซต์นี้เปลี่ยนไปอย่างไรใน 24 ชั่วโมงที่ผ่านมา",
+  "marketplace.plugin.clarify.prompt.anomalies": "สัญญาณไหนเคลื่อนออกนอกช่วงปกติในสัปดาห์นี้",
+  "marketplace.plugin.clarify.prompt.find": "หาสัญญาณที่วัดแรงดันของปั๊ม",
+  "marketplace.plugin.clerk.tagline": "การยืนยันตัวตนและผู้ใช้",
+  "marketplace.plugin.clerk.description":
+    "Clerk ให้เอเจนต์สร้างและตั้งค่าแอปพลิเคชัน Clerk ดูการตั้งค่าการยืนยันตัวตน จัดการผู้ใช้ และตรวจสอบเรกคอร์ด DNS ของอินสแตนซ์ production ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Clerk ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.clerk.app":
+    "แอปพลิเคชัน การตั้งค่าการยืนยันตัวตน และผู้ใช้ ผ่านเซิร์ฟเวอร์ MCP ของ Clerk โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.clerk.prompt.apps": "แสดงรายการแอปพลิเคชัน Clerk ของฉันและอินสแตนซ์ของแต่ละแอป",
+  "marketplace.plugin.clerk.prompt.signups": "สัปดาห์นี้ใครสมัครใช้อินสแตนซ์ development ของฉันบ้าง",
+  "marketplace.plugin.clerk.prompt.dns": "อินสแตนซ์ production ของฉันยังต้องมีเรกคอร์ด DNS อะไรอีก",
+  "marketplace.plugin.clickhouse.tagline": "คิวรี ClickHouse Cloud แบบอ่านอย่างเดียว",
+  "marketplace.plugin.clickhouse.description":
+    "ClickHouse Cloud ให้เอเจนต์แสดงรายการเซอร์วิส ฐานข้อมูล และตาราง รันคิวรี SELECT แบบอ่านอย่างเดียว และอ่านข้อมูลสำรอง ClickPipes และค่าใช้จ่าย ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี ClickHouse Cloud ของตัวเองผ่านเบราว์เซอร์ และต้องเปิดเซิร์ฟเวอร์ MCP ระยะไกลสำหรับแต่ละเซอร์วิส",
+  "marketplace.plugin.clickhouse.app":
+    "เซอร์วิส สคีมา คิวรีแบบอ่านอย่างเดียว และค่าใช้จ่าย ผ่านเซิร์ฟเวอร์ MCP ของ ClickHouse Cloud โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.clickhouse.prompt.tables": "ฐานข้อมูล analytics ของเซอร์วิส production ของฉันมีตารางอะไรบ้าง",
+  "marketplace.plugin.clickhouse.prompt.query": "สัปดาห์ที่แล้วเราเก็บอีเวนต์ได้วันละกี่รายการ",
+  "marketplace.plugin.clickhouse.prompt.cost": "องค์กร ClickHouse Cloud ของฉันมีค่าใช้จ่ายเท่าไรในเดือนที่แล้ว",
+  "marketplace.plugin.close.tagline": "CRM สำหรับงานขาย",
+  "marketplace.plugin.close.description":
+    "Close ให้เอเจนต์ค้นหาลีด รายชื่อติดต่อ และโอกาสทางธุรกิจ อ่านประวัติกิจกรรม และบันทึกโน้ตและงาน ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Close ของตัวเองผ่านเบราว์เซอร์ และผู้ใช้เลือกขอบเขตการเข้าถึงตอนลงชื่อเข้าใช้",
+  "marketplace.plugin.close.app":
+    "ลีด รายชื่อติดต่อ โอกาสทางธุรกิจ และกิจกรรม ผ่านเซิร์ฟเวอร์ MCP ของ Close โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.close.prompt.stale": "โอกาสทางธุรกิจที่เปิดอยู่ไหนไม่มีกิจกรรมในสองสัปดาห์ที่ผ่านมา",
+  "marketplace.plugin.close.prompt.lead": "สรุปประวัติของลีด Acme",
+  "marketplace.plugin.close.prompt.note": "บันทึกโน้ตในลีดนี้ด้วยประเด็นจากการคุยวันนี้",
+  "marketplace.plugin.cloudinary.tagline": "แอสเซ็ตรูปภาพและวิดีโอ",
+  "marketplace.plugin.cloudinary.description":
+    "Cloudinary ให้เอเจนต์ค้นหา อัปโหลด แท็ก และจัดระเบียบรูปภาพ วิดีโอ และไฟล์ และสร้าง URL สำหรับการแปลงภาพ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Cloudinary ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.cloudinary.app":
+    "ค้นหา อัปโหลด แท็ก และโฟลเดอร์ของแอสเซ็ต ผ่านเซิร์ฟเวอร์ MCP ของ Cloudinary โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.cloudinary.prompt.find": "หารูปสินค้าที่ติดแท็ก summer ในบัญชี Cloudinary ของฉัน",
+  "marketplace.plugin.cloudinary.prompt.upload": "อัปโหลดรูปนี้ไปยังโฟลเดอร์ marketing",
+  "marketplace.plugin.cloudinary.prompt.resize": "ขอ URL ของรูปนี้ที่ปรับความกว้างเป็น 800 พิกเซล",
+  "marketplace.plugin.coda.tagline": "เอกสาร หน้า และตาราง",
+  "marketplace.plugin.coda.description":
+    "Coda ให้เอเจนต์อ่านและเขียนเอกสาร หน้า และตารางในเวิร์กสเปซของบัญชีที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Coda ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.coda.app": "เอกสาร หน้า และตาราง ผ่านเซิร์ฟเวอร์ MCP ของ Coda โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.coda.prompt.summary": "สรุปเอกสารแผนโปรเจกต์ใน Coda",
+  "marketplace.plugin.coda.prompt.table": "แถวไหนในตารางติดตามการเปิดตัวที่ยังไม่เสร็จ",
+  "marketplace.plugin.coda.prompt.page": "ร่างหน้าใหม่ในเอกสารนี้ด้วยบันทึกการประชุมวันนี้",
+  "marketplace.plugin.coingecko.tagline": "ข้อมูลตลาดคริปโต",
+  "marketplace.plugin.coingecko.description":
+    "CoinGecko ให้เอเจนต์อ่านราคาคริปโตปัจจุบันและย้อนหลัง มูลค่าตลาด ปริมาณการซื้อขาย และข้อมูลโทเค็นจาก CoinGecko API เซิร์ฟเวอร์สาธารณะไม่ต้องมีบัญชีและไม่ต้องใช้คีย์",
+  "marketplace.plugin.coingecko.app": "ราคาคริปโตและข้อมูลตลาด ผ่านเซิร์ฟเวอร์ MCP ของ CoinGecko โดยไม่ต้องลงชื่อเข้าใช้",
+  "marketplace.plugin.coingecko.prompt.price": "ราคาปัจจุบันของ Bitcoin และ Ethereum เป็นสกุลเงิน EUR เท่าไร",
+  "marketplace.plugin.coingecko.prompt.topMovers": "ในเหรียญ 100 อันดับแรก เหรียญไหนเคลื่อนไหวมากที่สุดใน 24 ชั่วโมงที่ผ่านมา",
+  "marketplace.plugin.coingecko.prompt.history": "แสดงราคาปิดรายวันของ Solana ใน 30 วันที่ผ่านมา",
+  "marketplace.plugin.coinmarketcap.tagline": "ข้อมูลตลาดและข่าวคริปโต",
+  "marketplace.plugin.coinmarketcap.description":
+    "CoinMarketCap ให้เอเจนต์อ่านราคาคริปโต ข้อมูลตลาด ตัวชี้วัดทางเทคนิค เมตริกออนเชน ความรู้สึกของตลาด และข่าวคริปโตจาก CoinMarketCap ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี CoinMarketCap ของตัวเองผ่านเบราว์เซอร์ หรือเชื่อมต่อด้วยคีย์ API บัญชีฟรีมีเครดิตรายเดือน เครื่องมืออ่านข้อมูลได้อย่างเดียว ซื้อขายหรือโอนเงินไม่ได้",
+  "marketplace.plugin.coinmarketcap.app":
+    "ราคาคริปโต ข้อมูลตลาด ตัวชี้วัด และข่าว ผ่านเซิร์ฟเวอร์ MCP ของ CoinMarketCap โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์หรือใช้คีย์ API",
+  "marketplace.plugin.coinmarketcap.prompt.price":
+    "ราคาปัจจุบันของ Bitcoin และ Ethereum เป็นเท่าไร และเปลี่ยนไปอย่างไรใน 7 วันที่ผ่านมา",
+  "marketplace.plugin.coinmarketcap.prompt.market":
+    "สรุปภาพรวมตลาด ได้แก่ มูลค่าตลาดรวม สัดส่วนของ Bitcoin และดัชนี Fear and Greed",
+  "marketplace.plugin.coinmarketcap.prompt.rsi": "แสดง RSI 14 วันและ MACD ของ Solana แล้วบอกว่าสื่อถึงอะไร",
+  "marketplace.plugin.convex.tagline": "คู่มือตั้งค่าแอป Convex",
+  "marketplace.plugin.convex.description":
+    "Convex ให้เอเจนต์ใช้ runbook ของ Convex สำหรับเริ่มแอปใหม่หรือเพิ่ม Convex ในโปรเจกต์ที่มีอยู่ พร้อมคำแนะนำเรื่องดัชนี การแบ่งหน้า และการปรับขนาด เครื่องมือคำแนะนำเหล่านี้ไม่ต้องมีบัญชีและไม่ต้องใช้คีย์",
+  "marketplace.plugin.convex.app": "คำแนะนำการตั้งค่าและการปรับขนาดแอป Convex ผ่านเซิร์ฟเวอร์ MCP ของ Convex โดยไม่ต้องลงชื่อเข้าใช้",
+  "marketplace.plugin.convex.prompt.newApp": "เริ่มแอป Convex ใหม่สำหรับรายการสิ่งที่ต้องทำที่ใช้ร่วมกัน พร้อมการลงชื่อเข้าใช้",
+  "marketplace.plugin.convex.prompt.addConvex": "เพิ่ม Convex เป็นแบ็กเอนด์ของโปรเจกต์ React ที่มีอยู่นี้",
+  "marketplace.plugin.convex.prompt.scaling": "ฉันควรทำดัชนีและแบ่งหน้าตารางข้อความที่โตถึงหลายล้านแถวอย่างไร",
+  "marketplace.plugin.craft.tagline": "โน้ต เอกสาร และงาน",
+  "marketplace.plugin.craft.description":
+    "Craft ให้เอเจนต์อ่าน ค้นหา และอัปเดตเอกสารและงานในพื้นที่ Craft ที่ผู้ใช้อนุมัติ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Craft ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.craft.app": "เอกสาร การค้นหา และงาน ผ่านเซิร์ฟเวอร์ MCP ของ Craft โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.craft.prompt.search": "หาโน้ต Craft ของฉันเกี่ยวกับโรดแมป Q3",
+  "marketplace.plugin.craft.prompt.summary": "สรุปโน้ตรายวันของสัปดาห์นี้",
+  "marketplace.plugin.craft.prompt.tasks": "เพิ่มรายการสิ่งที่ต้องทำเหล่านี้เป็นงานใน Craft",
+  "marketplace.plugin.crustdata.tagline": "ข้อมูลบริษัทและบุคคล",
+  "marketplace.plugin.crustdata.description":
+    "Crustdata ให้เอเจนต์ค้นหาและเพิ่มข้อมูลของบริษัทและบุคคล ค้นหาประกาศรับสมัครงาน และติดตามโพสต์โซเชียล ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Crustdata ของตัวเองผ่านเบราว์เซอร์ และแต่ละคำขอใช้เครดิตของบัญชีนั้น",
+  "marketplace.plugin.crustdata.app":
+    "ค้นหาและเพิ่มข้อมูลบริษัทและบุคคล งาน และโพสต์ ผ่านเซิร์ฟเวอร์ MCP ของ Crustdata โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.crustdata.prompt.companies": "หาบริษัทฟินเทคระดับ Series A ในเบอร์ลินที่มีพนักงาน 50 ถึง 200 คน",
+  "marketplace.plugin.crustdata.prompt.profile": "ขอโปรไฟล์ของบริษัทนี้ ได้แก่ จำนวนพนักงาน เงินทุน และการจ้างงานล่าสุด",
+  "marketplace.plugin.crustdata.prompt.jobs": "ตอนนี้บริษัทนี้รับสมัครตำแหน่งวิศวกรรมอะไรบ้าง",
+  "marketplace.plugin.customerio.tagline": "ข้อมูลการส่งข้อความถึงลูกค้า",
+  "marketplace.plugin.customerio.description":
+    "Customer.io ให้เอเจนต์อ่านบุคคล เซกเมนต์ แคมเปญ บรอดแคสต์ และเมตริกข้อความในเวิร์กสเปซที่ผู้ใช้เลือก ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Customer.io ของตัวเองผ่านเบราว์เซอร์ และผู้ดูแลต้องเปิด MCP ให้บัญชีก่อน",
+  "marketplace.plugin.customerio.app":
+    "บุคคล เซกเมนต์ แคมเปญ และเมตริกข้อความ ผ่านเซิร์ฟเวอร์ MCP ของ Customer.io โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.customerio.prompt.campaigns": "แคมเปญ Customer.io ที่ใช้งานอยู่ของฉันทำผลงานได้อย่างไรในเดือนที่แล้ว",
+  "marketplace.plugin.customerio.prompt.segment": "เซกเมนต์ผู้ใช้ทดลองใช้มีกี่คน",
+  "marketplace.plugin.customerio.prompt.person": "แสดงโปรไฟล์และข้อความล่าสุดของลูกค้ารายนี้",
+  "marketplace.plugin.dart.tagline": "งานและเอกสารโปรเจกต์",
+  "marketplace.plugin.dart.description":
+    "Dart ให้เอเจนต์อ่าน สร้าง และอัปเดตงาน โปรเจกต์ และเอกสารในเวิร์กสเปซของบัญชีที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Dart ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.dart.app": "งาน โปรเจกต์ และเอกสาร ผ่านเซิร์ฟเวอร์ MCP ของ Dart โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.dart.prompt.mine": "สัปดาห์นี้งาน Dart ไหนมอบหมายให้ฉันบ้าง",
+  "marketplace.plugin.dart.prompt.create": "สร้างงาน Dart สำหรับแต่ละขั้นตอนของแผนนี้",
+  "marketplace.plugin.dart.prompt.doc": "สรุปเอกสารสรุปโปรเจกต์ใน Dart",
+  "marketplace.plugin.datadog.tagline": "การมอนิเตอร์ ล็อก และ trace",
+  "marketplace.plugin.datadog.description":
+    "Datadog ให้เอเจนต์ค้นหาล็อก เมตริก trace มอนิเตอร์ แดชบอร์ด และเหตุการณ์ในองค์กรของบัญชีที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Datadog ของตัวเองบนไซต์ US1 ผ่านเบราว์เซอร์",
+  "marketplace.plugin.datadog.app":
+    "ล็อก เมตริก trace มอนิเตอร์ และเหตุการณ์ ผ่านเซิร์ฟเวอร์ MCP ของ Datadog โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.datadog.prompt.errors": "เซอร์วิสไหนมีข้อผิดพลาดมากที่สุดในชั่วโมงที่ผ่านมา",
+  "marketplace.plugin.datadog.prompt.monitor": "ทำไมมอนิเตอร์ความหน่วงของ checkout จึงแจ้งเตือน",
+  "marketplace.plugin.datadog.prompt.incident": "สรุปเหตุการณ์ที่เปิดอยู่และสถานะของเหตุการณ์เหล่านั้น",
+  "marketplace.plugin.datadogEu.tagline": "การมอนิเตอร์ ล็อก และ trace",
+  "marketplace.plugin.datadogEu.description":
+    "Datadog EU ให้เอเจนต์ค้นหาล็อก เมตริก trace มอนิเตอร์ แดชบอร์ด และเหตุการณ์ในองค์กรของบัญชีที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Datadog ของตัวเองบนไซต์ EU (datadoghq.eu) ผ่านเบราว์เซอร์",
+  "marketplace.plugin.datadogEu.app":
+    "ล็อก เมตริก trace มอนิเตอร์ และเหตุการณ์ ผ่านเซิร์ฟเวอร์ MCP ของ Datadog EU โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.datadogEu.prompt.errors": "เซอร์วิสไหนมีข้อผิดพลาดมากที่สุดในชั่วโมงที่ผ่านมา",
+  "marketplace.plugin.datadogEu.prompt.monitor": "ทำไมมอนิเตอร์ความหน่วงของ checkout จึงแจ้งเตือน",
+  "marketplace.plugin.datadogEu.prompt.incident": "สรุปเหตุการณ์ที่เปิดอยู่และสถานะของเหตุการณ์เหล่านั้น",
+  "marketplace.plugin.dataforseo.tagline": "ข้อมูล SEO และการค้นหา",
+  "marketplace.plugin.dataforseo.description":
+    "DataForSEO ให้เอเจนต์อ่านผลการค้นหา ปริมาณการค้นหาคีย์เวิร์ด แบ็กลิงก์ อันดับ และข้อมูลบนหน้าเว็บ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี DataForSEO ของตัวเองผ่านเบราว์เซอร์ และแต่ละคำขอตัดเงินจากยอดคงเหลือของบัญชีนั้น",
+  "marketplace.plugin.dataforseo.app":
+    "ผลการค้นหา คีย์เวิร์ด แบ็กลิงก์ และอันดับ ผ่านเซิร์ฟเวอร์ MCP ของ DataForSEO โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.dataforseo.prompt.keywords": "คีย์เวิร์ดเหล่านี้มีปริมาณการค้นหารายเดือนในสหรัฐฯ เท่าไร",
+  "marketplace.plugin.dataforseo.prompt.serp": "ใครติดสิบอันดับแรกบน Google สำหรับคำค้นหานี้",
+  "marketplace.plugin.dataforseo.prompt.backlinks": "สรุปโปรไฟล์แบ็กลิงก์ของโดเมนนี้",
+  "marketplace.plugin.dealroom.tagline": "ข้อมูลสตาร์ตอัปและนักลงทุน",
+  "marketplace.plugin.dealroom.description":
+    "Dealroom ให้เอเจนต์ค้นหาบริษัท นักลงทุน รอบระดมทุน และผู้ก่อตั้ง และวิเคราะห์นักลงทุนและผู้ร่วมลงทุน ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Dealroom ของตัวเองผ่านเบราว์เซอร์ และการเข้าถึง MCP ต้องมีที่นั่ง Dealroom Premium",
+  "marketplace.plugin.dealroom.app":
+    "บริษัท นักลงทุน รอบระดมทุน และผู้ก่อตั้ง ผ่านเซิร์ฟเวอร์ MCP ของ Dealroom โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.dealroom.prompt.rounds": "สตาร์ตอัปด้านเทคโนโลยีสภาพภูมิอากาศในยุโรปรายไหนระดมทุน Series A ได้ในไตรมาสนี้",
+  "marketplace.plugin.dealroom.prompt.investor": "นักลงทุนรายนี้สนับสนุนบริษัทไหนบ้างในสองปีที่ผ่านมา",
+  "marketplace.plugin.dealroom.prompt.company": "ขอโปรไฟล์ของสตาร์ตอัปนี้ ได้แก่ เงินทุน นักลงทุน และจำนวนพนักงาน",
+  "marketplace.plugin.deepledger.tagline": "การทำบัญชีสำหรับ QuickBooks และ Xero",
+  "marketplace.plugin.deepledger.description":
+    "DeepLedger ให้เอเจนต์อ่านและบันทึกธุรกรรม รายงาน ลูกหนี้ และเจ้าหนี้ใน QuickBooks Online, Xero และ Bill.com และช่วยเรื่องการกระทบยอดและการปิดบัญชีสิ้นเดือน ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี DeepLedger ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.deepledger.app":
+    "การทำบัญชี รายงาน และการปิดบัญชีสิ้นเดือน ผ่านเซิร์ฟเวอร์ MCP ของ DeepLedger โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.deepledger.prompt.pnl": "แสดงรายงานกำไรขาดทุนของเดือนที่แล้ว",
+  "marketplace.plugin.deepledger.prompt.uncategorized": "ธุรกรรมธนาคารไหนยังไม่ได้จัดหมวดหมู่",
+  "marketplace.plugin.deepledger.prompt.receivables": "ใบแจ้งหนี้ไหนเกินกำหนดมากกว่า 30 วัน",
+  "marketplace.plugin.deepwiki.tagline": "เอกสารของ repo GitHub สาธารณะ",
+  "marketplace.plugin.deepwiki.description":
+    "DeepWiki ให้เอเจนต์อ่านเอกสารที่สร้างขึ้นสำหรับ repository GitHub สาธารณะ และถามคำถามเกี่ยวกับโค้ดของ repository เหล่านั้น ไม่ต้องมีบัญชีและไม่ต้องใช้คีย์",
+  "marketplace.plugin.deepwiki.app":
+    "เอกสารของ repository และคำถามเกี่ยวกับโค้ด ผ่านเซิร์ฟเวอร์ MCP ของ DeepWiki โดยไม่ต้องลงชื่อเข้าใช้",
+  "marketplace.plugin.deepwiki.prompt.architecture": "อธิบายสถาปัตยกรรมของ repository facebook/react",
+  "marketplace.plugin.deepwiki.prompt.whereDefined": "ใน vercel/next.js router cache ถูก implement ไว้ตรงไหน",
+  "marketplace.plugin.deepwiki.prompt.topics": "แสดงรายการหัวข้อเอกสารของ repository tokio-rs/tokio",
+  "marketplace.plugin.dida365.tagline": "งานและรายการ",
+  "marketplace.plugin.dida365.description":
+    "DIDA (滴答清单) ให้เอเจนต์อ่าน เพิ่ม และอัปเดตงานและรายการ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี DIDA ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.dida365.app": "งานและรายการ ผ่านเซิร์ฟเวอร์ MCP ของ DIDA โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.dida365.prompt.today": "งาน DIDA ไหนครบกำหนดวันนี้",
+  "marketplace.plugin.dida365.prompt.capture": "เพิ่มรายการสิ่งที่ต้องทำเหล่านี้ลงใน Inbox ของ DIDA ของฉัน",
+  "marketplace.plugin.dida365.prompt.week": "สัปดาห์ที่แล้วฉันทำงาน DIDA ไหนเสร็จบ้าง",
+  "marketplace.plugin.digitalocean.tagline": "ทรัพยากรคลาวด์และแอป",
+  "marketplace.plugin.digitalocean.description":
+    "DigitalOcean ให้เอเจนต์ค้นหาและรันเครื่องมือสำหรับ App Platform, Droplets, ฐานข้อมูล, Kubernetes, Spaces และเครือข่ายผ่านที่อยู่ router เดียว ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี DigitalOcean ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.digitalocean.app":
+    "แอป Droplets ฐานข้อมูล และทรัพยากรคลาวด์อื่น ๆ ผ่านเซิร์ฟเวอร์ MCP ของ DigitalOcean โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.digitalocean.prompt.droplets": "แสดงรายการ Droplets ของฉัน พร้อมภูมิภาคและขนาด",
+  "marketplace.plugin.digitalocean.prompt.deploy": "ทำไมการ deploy ครั้งล่าสุดของแอป App Platform ของฉันจึงล้มเหลว",
+  "marketplace.plugin.digitalocean.prompt.databases": "ฉันมีฐานข้อมูลแบบ managed อะไรบ้าง และแต่ละอันใช้แพ็กเกจอะไร",
+  "marketplace.plugin.dropbox.tagline": "ไฟล์และโฟลเดอร์",
+  "marketplace.plugin.dropbox.description":
+    "Dropbox ให้เอเจนต์แสดงรายการ ค้นหา อ่าน และอัปโหลดไฟล์และโฟลเดอร์ และสร้างลิงก์แชร์ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Dropbox ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.dropbox.app": "ค้นหา อ่าน อัปโหลด และแชร์ไฟล์ ผ่านเซิร์ฟเวอร์ MCP ของ Dropbox โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.dropbox.prompt.find": "หารายงาน Q3 เวอร์ชันล่าสุดใน Dropbox ของฉัน",
+  "marketplace.plugin.dropbox.prompt.summary": "สรุปไฟล์ PDF ในโฟลเดอร์ Contracts ของฉัน",
+  "marketplace.plugin.dropbox.prompt.save": "บันทึกฉบับร่างนี้ลงในโฟลเดอร์ Drafts ใน Dropbox ของฉัน",
+  "marketplace.plugin.eden.tagline": "คอนเทนต์และโพสต์ของครีเอเตอร์",
+  "marketplace.plugin.eden.description":
+    "Eden ให้เอเจนต์ค้นคว้าโพสต์โซเชียล อ่านสถิติข้ามแพลตฟอร์ม และร่างและตั้งเวลาโพสต์ ซึ่งจะรอการอนุมัติจากผู้ใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Eden ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.eden.app": "ค้นคว้าโพสต์ สถิติ ฉบับร่าง และการตั้งเวลา ผ่านเซิร์ฟเวอร์ MCP ของ Eden โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.eden.prompt.trends": "สัปดาห์นี้โพสต์ไหนในสายของฉันทำผลงานได้ดีที่สุด",
+  "marketplace.plugin.eden.prompt.analytics": "เดือนที่แล้วโพสต์ของฉันทำผลงานข้ามแพลตฟอร์มได้อย่างไร",
+  "marketplace.plugin.eden.prompt.draft": "ร่างไอเดียโพสต์สามแบบจากบทความนี้ แล้วบันทึกไว้ใน Eden",
+  "marketplace.plugin.era.tagline": "การเงินส่วนบุคคล",
+  "marketplace.plugin.era.description":
+    "Era ให้เอเจนต์อ่านบัญชี ธุรกรรม และข้อมูลเชิงลึกของบัญชีธนาคารที่ผู้ใช้เชื่อมต่อกับ Era ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Era ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.era.app": "บัญชี ธุรกรรม และข้อมูลเชิงลึก ผ่านเซิร์ฟเวอร์ MCP ของ Era โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.era.prompt.spending": "เดือนที่แล้วฉันใช้จ่ายกับร้านอาหารไปเท่าไร",
+  "marketplace.plugin.era.prompt.subscriptions": "ฉันจ่ายค่าสมาชิกรายครั้งแบบประจำอะไรอยู่บ้าง",
+  "marketplace.plugin.era.prompt.balances": "สรุปยอดคงเหลือในบัญชีของฉัน",
+  "marketplace.plugin.etoro.tagline": "พอร์ตและข้อมูลตลาด",
+  "marketplace.plugin.etoro.description":
+    "eToro ให้เอเจนต์อ่านพอร์ต สถานะการถือครอง และข้อมูลตลาดของผู้ใช้ผ่าน eToro Public API และค้นหา route ของ API ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี eToro ของตัวเองผ่านเบราว์เซอร์ และเซิร์ฟเวอร์ยังเรียก route ของ API ที่เปลี่ยนแปลงบัญชีได้ เช่น คำสั่งซื้อขาย",
+  "marketplace.plugin.etoro.app":
+    "พอร์ต สถานะการถือครอง และ route ของ Public API ผ่านเซิร์ฟเวอร์ MCP ของ eToro โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.etoro.prompt.portfolio": "สรุปพอร์ต eToro ของฉันและการเคลื่อนไหวของวันนี้",
+  "marketplace.plugin.etoro.prompt.copied": "ฉันคัดลอกเทรดเดอร์คนไหนอยู่บ้าง และเขาทำผลงานได้อย่างไร",
+  "marketplace.plugin.etoro.prompt.routes": "route ของ eToro Public API ไหนให้ข้อมูลตลาด",
+  "marketplace.plugin.evernote.tagline": "โน้ตและสมุดบันทึก",
+  "marketplace.plugin.evernote.description":
+    "Evernote ให้เอเจนต์อ่าน ค้นหา และสร้างโน้ต ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Evernote ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.evernote.app": "ค้นหา อ่าน และสร้างโน้ต ผ่านเซิร์ฟเวอร์ MCP ของ Evernote โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.evernote.prompt.search": "หาโน้ต Evernote ของฉันเกี่ยวกับการรีโนเวตครัว",
+  "marketplace.plugin.evernote.prompt.summary": "สรุปโน้ตที่ฉันบันทึกไว้เมื่อสัปดาห์ที่แล้ว",
+  "marketplace.plugin.evernote.prompt.create": "สร้างโน้ต Evernote ด้วยบันทึกการประชุมนี้",
+  "marketplace.plugin.exa.tagline": "ค้นหาเว็บสำหรับเอเจนต์",
+  "marketplace.plugin.exa.description": "Exa ให้เอเจนต์ค้นหาเว็บและอ่านหน้าเว็บเป็นข้อความที่สะอาด ไม่ต้องมีบัญชีและไม่ต้องใช้คีย์",
+  "marketplace.plugin.exa.app": "ค้นหาเว็บและอ่านหน้าเว็บ ผ่านเซิร์ฟเวอร์ MCP ของ Exa โดยไม่ต้องลงชื่อเข้าใช้",
+  "marketplace.plugin.exa.prompt.findPapers": "หางานวิจัยล่าสุดเกี่ยวกับการประเมิน retrieval-augmented generation",
+  "marketplace.plugin.exa.prompt.companyResearch": "หาหน้าเอกสารทางการของ Stripe Billing API",
+  "marketplace.plugin.exa.prompt.readPage": "อ่านโพสต์บล็อกนี้แล้วสรุปประเด็นสำคัญเป็นรายการ",
+  "marketplace.plugin.excalidraw.tagline": "ไดอะแกรมแบบวาดด้วยมือ",
+  "marketplace.plugin.excalidraw.description":
+    "Excalidraw ให้เอเจนต์วาดไดอะแกรมสไตล์วาดด้วยมือในแชท และส่งออกไปยัง excalidraw.com เป็นลิงก์ที่แชร์ได้ ไม่ต้องมีบัญชีและไม่ต้องใช้คีย์",
+  "marketplace.plugin.excalidraw.app": "วาดและส่งออกไดอะแกรม ผ่านเซิร์ฟเวอร์ MCP ของ Excalidraw โดยไม่ต้องลงชื่อเข้าใช้",
+  "marketplace.plugin.excalidraw.prompt.architecture":
+    "วาดไดอะแกรมเว็บแอปที่มี load balancer เซิร์ฟเวอร์ API สองตัว และฐานข้อมูล",
+  "marketplace.plugin.excalidraw.prompt.flow": "ร่างขั้นตอนการสมัครตั้งแต่หน้า landing page จนถึงการลงชื่อเข้าใช้ครั้งแรก",
+  "marketplace.plugin.excalidraw.prompt.export": "ส่งออกไดอะแกรมนี้ไปยัง Excalidraw แล้วส่งลิงก์ให้ฉัน",
+  "marketplace.plugin.extend.tagline": "บัตรเสมือนและการใช้จ่าย",
+  "marketplace.plugin.extend.description":
+    "Extend ให้เอเจนต์ค้นหาบัตรเสมือน ธุรกรรมบัตร และใบเสร็จในบัญชี Extend ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Extend ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.extend.app": "ค้นหาบัตรเสมือน ธุรกรรม และใบเสร็จ ผ่านเซิร์ฟเวอร์ MCP ของ Extend โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.extend.prompt.cardSpend": "บัตรเสมือนใบไหนใช้จ่ายมากที่สุดในเดือนนี้",
+  "marketplace.plugin.extend.prompt.missingReceipts": "แสดงรายการธุรกรรมของสัปดาห์ที่แล้วที่ไม่มีใบเสร็จ",
+  "marketplace.plugin.extend.prompt.cardSummary": "สรุปวงเงินและยอดคงเหลือของบัตรเสมือนที่ใช้งานอยู่ของฉัน",
+  "marketplace.plugin.fal.tagline": "โมเดลสร้างสื่อ",
+  "marketplace.plugin.fal.description":
+    "fal ให้เอเจนต์ค้นหาโมเดลสร้างรูปภาพ วิดีโอ และเสียง และรันโมเดลเหล่านั้นด้วยบัญชี fal ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี fal ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.fal.app": "ค้นหาโมเดลและสร้างรูปภาพ วิดีโอ และเสียง ผ่านเซิร์ฟเวอร์ MCP ของ fal โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.fal.prompt.findModel": "โมเดล fal ตัวไหนเปลี่ยนรูปถ่ายสินค้าเป็นวิดีโอสั้นได้",
+  "marketplace.plugin.fal.prompt.generateImage": "สร้างรูปภาพสี่เหลี่ยมจัตุรัสของประภาคารยามรุ่งอรุณในสไตล์ภาพประกอบแบบแฟลต",
+  "marketplace.plugin.fal.prompt.modelInputs": "โมเดลรูปภาพ FLUX บน fal รับอินพุตและตัวเลือกอะไรบ้าง",
+  "marketplace.plugin.fanvue.tagline": "ข้อมูลเชิงลึกของบัญชีครีเอเตอร์",
+  "marketplace.plugin.fanvue.description":
+    "Fanvue ให้เอเจนต์อ่านรายได้ ผู้ติดตาม ข้อความ และโพสต์ในบัญชีครีเอเตอร์ Fanvue ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Fanvue ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.fanvue.app":
+    "เข้าถึงรายได้ ผู้ติดตาม ข้อความ และโพสต์ ผ่านเซิร์ฟเวอร์ MCP ของ Fanvue โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.fanvue.prompt.earnings": "รายได้ของฉันเดือนนี้เทียบกับเดือนที่แล้วเป็นอย่างไร",
+  "marketplace.plugin.fanvue.prompt.unread": "ข้อความจากผู้ติดตามไหนที่ยังรอการตอบกลับ",
+  "marketplace.plugin.fanvue.prompt.draftPost": "ร่างแคปชันสำหรับโพสต์ที่ประกาศตารางประจำสัปดาห์ใหม่ของฉัน",
+  "marketplace.plugin.fastmail.tagline": "อีเมล ปฏิทิน และรายชื่อติดต่อ",
+  "marketplace.plugin.fastmail.description":
+    "Fastmail ให้เอเจนต์ค้นหาและอ่านอีเมล ตรวจสอบปฏิทิน และค้นหารายชื่อติดต่อในบัญชี Fastmail ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้ผ่านเบราว์เซอร์และเลือกสิทธิ์การเข้าถึงที่จะให้ รวมถึงการส่งอีเมล",
+  "marketplace.plugin.fastmail.app":
+    "เข้าถึงอีเมล ปฏิทิน และรายชื่อติดต่อ ผ่านเซิร์ฟเวอร์ MCP ของ Fastmail โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.fastmail.prompt.inboxSummary": "สรุปอีเมลที่ยังไม่ได้อ่านในกล่องจดหมายของฉันตั้งแต่วันนี้",
+  "marketplace.plugin.fastmail.prompt.calendar": "พรุ่งนี้ปฏิทินของฉันมีอะไรบ้าง",
+  "marketplace.plugin.fastmail.prompt.draftReply": "ร่างข้อความตอบกลับอีเมลล่าสุดจากเจ้าของที่พักของฉัน",
+  "marketplace.plugin.fathom.tagline": "บันทึกและบทถอดเสียงการประชุม",
+  "marketplace.plugin.fathom.description":
+    "Fathom ให้เอเจนต์ค้นหาการประชุมที่บันทึกไว้ และอ่านสรุป บทถอดเสียง และรายการสิ่งที่ต้องทำในบัญชี Fathom ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Fathom ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.fathom.app":
+    "ค้นหาการประชุม สรุป บทถอดเสียง และรายการสิ่งที่ต้องทำ ผ่านเซิร์ฟเวอร์ MCP ของ Fathom โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.fathom.prompt.lastCall": "สรุปสายล่าสุดของฉันกับลูกค้า และแสดงรายการสิ่งที่ต้องทำ",
+  "marketplace.plugin.fathom.prompt.searchMeetings": "หาการประชุมในเดือนนี้ที่มีการพูดถึงเรื่องราคา",
+  "marketplace.plugin.fathom.prompt.followUp": "ร่างอีเมลติดตามผลจากการประชุมเมื่อวานกับทีมออกแบบ",
+  "marketplace.plugin.feishu.tagline": "เอกสาร ข้อความ และกลุ่ม",
+  "marketplace.plugin.feishu.description":
+    "Feishu ให้เอเจนต์อ่านและแก้ไขเอกสารบนคลาวด์ และอ่านข้อความและกลุ่มในบัญชี Feishu ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Feishu ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.feishu.app":
+    "เข้าถึงเอกสารบนคลาวด์ ข้อความ และกลุ่ม ผ่านเซิร์ฟเวอร์ MCP ของ Feishu โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.feishu.prompt.docSummary": "สรุปเอกสาร Feishu เกี่ยวกับแผนการเปิดตัว Q3",
+  "marketplace.plugin.feishu.prompt.groupCatchup": "วันนี้กลุ่มโปรเจกต์คุยเรื่องอะไรกันบ้าง",
+  "marketplace.plugin.feishu.prompt.draftDoc": "ร่างเอกสาร Feishu ที่มีวาระการประชุมทีมของสัปดาห์หน้า",
+  "marketplace.plugin.fellow.tagline": "บันทึกการประชุมและสิ่งที่ต้องทำ",
+  "marketplace.plugin.fellow.description":
+    "Fellow ให้เอเจนต์ค้นหาการประชุมและอ่านสรุป บทถอดเสียง และรายการสิ่งที่ต้องทำในเวิร์กสเปซ Fellow ที่ลงชื่อเข้าใช้ ผู้ดูแลเวิร์กสเปซต้องเปิดเซิร์ฟเวอร์ MCP และผู้ใช้แต่ละคนลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.fellow.app":
+    "สรุปการประชุม บทถอดเสียง และรายการสิ่งที่ต้องทำ ผ่านเซิร์ฟเวอร์ MCP ของ Fellow โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.fellow.prompt.openActions": "รายการสิ่งที่ต้องทำจากการประชุมของฉันในสัปดาห์นี้รายการไหนยังไม่เสร็จ",
+  "marketplace.plugin.fellow.prompt.meetingSummary": "สรุปการประชุมทบทวนผลิตภัณฑ์ครั้งล่าสุด",
+  "marketplace.plugin.fellow.prompt.prep": "เตรียมประเด็นที่จะพูดสำหรับการคุยตัวต่อตัวครั้งถัดไปของฉันจากการประชุมที่ผ่านมา",
+  "marketplace.plugin.fireflies.tagline": "บทถอดเสียงและการค้นหาการประชุม",
+  "marketplace.plugin.fireflies.description":
+    "Fireflies.ai ให้เอเจนต์ค้นหาบทถอดเสียงการประชุม และอ่านสรุปและรายการสิ่งที่ต้องทำในบัญชี Fireflies ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Fireflies ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.fireflies.app":
+    "ค้นหาบทถอดเสียง สรุป และรายการสิ่งที่ต้องทำ ผ่านเซิร์ฟเวอร์ MCP ของ Fireflies.ai โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.fireflies.prompt.recentMeetings": "แสดงรายการการประชุมของฉันในสัปดาห์นี้ พร้อมสรุปหนึ่งบรรทัดของแต่ละครั้ง",
+  "marketplace.plugin.fireflies.prompt.searchTopic": "หาว่าในสายของฉันกับ Acme มีการพูดอะไรเกี่ยวกับวันต่อสัญญา",
+  "marketplace.plugin.fireflies.prompt.actionItems": "รวบรวมรายการสิ่งที่ต้องทำที่มอบหมายให้ฉันในการประชุมเมื่อวาน",
+  "marketplace.plugin.floot.tagline": "สร้างและแก้ไขเว็บแอป",
+  "marketplace.plugin.floot.description":
+    "Floot ให้เอเจนต์สร้าง แก้ไข รัน และเผยแพร่แอป Floot ในบัญชี Floot ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Floot ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.floot.app": "สร้าง แก้ไข รัน และเผยแพร่แอป ผ่านเซิร์ฟเวอร์ MCP ของ Floot โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.floot.prompt.newApp": "สร้างแอป Floot ที่ติดตามเป้าหมายรายสัปดาห์ของทีมฉัน",
+  "marketplace.plugin.floot.prompt.listApps": "แสดงรายการแอป Floot ของฉัน และเวลาที่แต่ละแอปเปลี่ยนล่าสุด",
+  "marketplace.plugin.floot.prompt.editApp": "เพิ่มสวิตช์โหมดมืดในแอปติดตามนิสัยของฉัน",
+  "marketplace.plugin.folk.tagline": "CRM ความสัมพันธ์",
+  "marketplace.plugin.folk.description":
+    "folk ให้เอเจนต์ค้นหาและอัปเดตบุคคล บริษัท โน้ต และดีลในเวิร์กสเปซ folk ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี folk ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.folk.app": "เข้าถึงบุคคล บริษัท โน้ต และดีล ผ่านเซิร์ฟเวอร์ MCP ของ folk โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.folk.prompt.findContact": "หาคนที่ Acme ในเวิร์กสเปซ folk ของฉัน และครั้งล่าสุดที่ฉันคุยกับพวกเขา",
+  "marketplace.plugin.folk.prompt.addNote": "เพิ่มโน้ตในโปรไฟล์ folk ของ Jane Doe เกี่ยวกับสายแนะนำตัววันนี้",
+  "marketplace.plugin.folk.prompt.staleDeals": "ดีลไหนไม่มีความเคลื่อนไหวมานานกว่า 30 วัน",
+  "marketplace.plugin.freee.tagline": "บัญชี HR และใบแจ้งหนี้",
+  "marketplace.plugin.freee.description":
+    "freee ให้เอเจนต์อ่านและอัปเดตข้อมูลบัญชี ใบแจ้งหนี้ HR และเงินเดือน และการบันทึกเวลาในบัญชี freee ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี freee ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.freee.app":
+    "เข้าถึงบัญชี ใบแจ้งหนี้ HR และการบันทึกเวลา ผ่านเซิร์ฟเวอร์ MCP ของ freee โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.freee.prompt.monthlyPl": "สรุปรายรับและรายจ่ายของเดือนนี้ใน freee accounting",
+  "marketplace.plugin.freee.prompt.unpaidInvoices": "แสดงรายการใบแจ้งหนี้ที่เลยกำหนดชำระ",
+  "marketplace.plugin.freee.prompt.draftInvoice": "ร่างใบแจ้งหนี้ค่าที่ปรึกษา 10 ชั่วโมงถึง Example Co.",
+  "marketplace.plugin.futu.tagline": "ข้อมูลตลาดและพอร์ต",
+  "marketplace.plugin.futu.description":
+    "Futu ให้เอเจนต์อ่านราคาหุ้น ข้อมูลตลาด และสถานะการถือครองในพอร์ตของบัญชี Futu ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Futu ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.futu.app": "เข้าถึงราคา ข้อมูลตลาด และพอร์ต ผ่านเซิร์ฟเวอร์ MCP ของ Futu โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.futu.prompt.quote": "ราคาล่าสุดและช่วงราคาของวันนี้ของ Tencent (00700) เป็นเท่าไร",
+  "marketplace.plugin.futu.prompt.positions": "สรุปสถานะการถือครองปัจจุบันของฉันและกำไรขาดทุนของแต่ละรายการ",
+  "marketplace.plugin.futu.prompt.watchlist": "เปรียบเทียบผลงาน 30 วันของหุ้นใน watchlist ของฉัน",
+  "marketplace.plugin.gitbook.tagline": "พื้นที่เอกสาร",
+  "marketplace.plugin.gitbook.description":
+    "GitBook ให้เอเจนต์ค้นหาและอ่านหน้าในพื้นที่เอกสารขององค์กร GitBook ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี GitBook ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.gitbook.app": "ค้นหาเอกสารและเข้าถึงหน้า ผ่านเซิร์ฟเวอร์ MCP ของ GitBook โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.gitbook.prompt.searchDocs": "ค้นหาในเอกสาร GitBook ของเราว่าหมุนเวียนคีย์ API อย่างไร",
+  "marketplace.plugin.gitbook.prompt.outdated": "หน้าไหนในพื้นที่ API reference กล่าวถึง endpoint v1 แบบเก่า",
+  "marketplace.plugin.gitbook.prompt.draftPage": "ร่างหน้าเริ่มต้นใช้งานจากเอกสารการติดตั้งที่มีอยู่",
+  "marketplace.plugin.godaddy.tagline": "ค้นหาชื่อโดเมน",
+  "marketplace.plugin.godaddy.description":
+    "GoDaddy ให้เอเจนต์ตรวจสอบว่าชื่อโดเมนว่างหรือไม่ และแนะนำชื่อจากคีย์เวิร์ดหรือคำอธิบายธุรกิจ อ่านเฉพาะข้อมูลโดเมนสาธารณะ ซื้อโดเมนหรือเปลี่ยน DNS ไม่ได้ ไม่ต้องมีบัญชีและไม่ต้องใช้คีย์",
+  "marketplace.plugin.godaddy.app": "ตรวจสอบโดเมนที่ว่างและแนะนำชื่อ ผ่านเซิร์ฟเวอร์ MCP ของ GoDaddy โดยไม่ต้องลงชื่อเข้าใช้",
+  "marketplace.plugin.godaddy.prompt.availability": "northwind-bakery.com ว่างไหม ช่วยตรวจชื่อ .com, .co และ .shop ด้วย",
+  "marketplace.plugin.godaddy.prompt.suggest": "แนะนำชื่อโดเมนสั้น ๆ สิบชื่อสำหรับธุรกิจตัดขนสุนัขเคลื่อนที่",
+  "marketplace.plugin.godaddy.prompt.compare":
+    "ในห้าชื่อนี้ ชื่อไหนยังว่างอยู่ ได้แก่ brightdesk, deskly, workbay, tasknest, plannr",
+  "marketplace.plugin.gojiberry.tagline": "สัญญาณลีด B2B",
+  "marketplace.plugin.gojiberry.description":
+    "Gojiberry ให้เอเจนต์อ่านสัญญาณลีด B2B ข้อมูลลีดที่เพิ่มแล้ว และผลลัพธ์แคมเปญในบัญชี Gojiberry ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Gojiberry ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.gojiberry.app":
+    "เข้าถึงสัญญาณลีด การเพิ่มข้อมูล และแคมเปญ ผ่านเซิร์ฟเวอร์ MCP ของ Gojiberry โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.gojiberry.prompt.newLeads": "ลีดไหนแสดงสัญญาณพร้อมซื้อในสัปดาห์นี้",
+  "marketplace.plugin.gojiberry.prompt.leadProfile": "สรุปสิ่งที่ Gojiberry รู้เกี่ยวกับลีดจาก Acme",
+  "marketplace.plugin.gojiberry.prompt.campaignResults": "แคมเปญที่ใช้งานอยู่ของฉันได้อัตราการตอบกลับเป็นอย่างไร",
+  "marketplace.plugin.grafana.tagline": "แดชบอร์ด เมตริก และล็อก",
+  "marketplace.plugin.grafana.description":
+    "Grafana Cloud ให้เอเจนต์ค้นหาแดชบอร์ด สืบค้นเมตริกและล็อก และอ่านการแจ้งเตือนและเหตุการณ์ใน Grafana Cloud stack ที่ลงชื่อเข้าใช้ ผู้ใช้ต้องมีบทบาท Cloud MCP User และลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.grafana.app":
+    "เข้าถึงแดชบอร์ด เมตริก ล็อก และการแจ้งเตือน ผ่านเซิร์ฟเวอร์ MCP ของ Grafana Labs โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.grafana.prompt.firingAlerts": "ตอนนี้มีการแจ้งเตือนไหนทำงานอยู่ และตั้งแต่เมื่อไร",
+  "marketplace.plugin.grafana.prompt.errorLogs": "แสดงล็อกข้อผิดพลาดของเซอร์วิส checkout ในชั่วโมงที่ผ่านมา",
+  "marketplace.plugin.grafana.prompt.findDashboard": "หาแดชบอร์ดความหน่วงของ API และสรุป 24 ชั่วโมงที่ผ่านมา",
+  "marketplace.plugin.granola.tagline": "ค้นหาบันทึกการประชุม",
+  "marketplace.plugin.granola.description":
+    "Granola ให้เอเจนต์ค้นหาและอ่านบันทึกและบทถอดเสียงการประชุมในบัญชี Granola ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Granola ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.granola.app": "ค้นหาบันทึกและบทถอดเสียงการประชุม ผ่านเซิร์ฟเวอร์ MCP ของ Granola โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.granola.prompt.weekRecap": "สรุปการประชุมของฉันในสัปดาห์นี้และการตัดสินใจที่เราทำ",
+  "marketplace.plugin.granola.prompt.findNote": "หาโน้ตของฉันจากสายที่เราคุยเรื่องแผนการจ้างงาน",
+  "marketplace.plugin.granola.prompt.followUp": "ร่างอีเมลติดตามผลจากบันทึกการประชุมล่าสุดของฉัน",
+  "marketplace.plugin.greenhouse.tagline": "การสรรหาและผู้สมัคร",
+  "marketplace.plugin.greenhouse.description":
+    "Greenhouse ให้เอเจนต์อ่านตำแหน่งงาน ผู้สมัคร ใบสมัคร และความเห็นจากการสัมภาษณ์ในบัญชี Greenhouse ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Greenhouse ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.greenhouse.app":
+    "เข้าถึงตำแหน่งงาน ผู้สมัคร ใบสมัคร และความเห็น ผ่านเซิร์ฟเวอร์ MCP ของ Greenhouse โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.greenhouse.prompt.openJobs":
+    "แสดงรายการตำแหน่งงานที่เปิดอยู่ของฉัน และจำนวนผู้สมัครที่ยังดำเนินการอยู่ของแต่ละตำแหน่ง",
+  "marketplace.plugin.greenhouse.prompt.candidateSummary": "สรุปความเห็นจากการสัมภาษณ์ของผู้สมัครวิศวกรแบ็กเอนด์คนล่าสุด",
+  "marketplace.plugin.greenhouse.prompt.stuck": "ใบสมัครไหนอยู่ในขั้นตอนเดิมมานานกว่าสองสัปดาห์",
+  "marketplace.plugin.guru.tagline": "ค้นหาความรู้ของบริษัท",
+  "marketplace.plugin.guru.description":
+    "Guru ให้เอเจนต์ค้นหาความรู้ของบริษัทที่ตรวจสอบแล้ว ตอบคำถามจากความรู้นั้น และร่างการ์ดใหม่ในเวิร์กสเปซ Guru ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Guru ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.guru.app": "ค้นหาความรู้ คำตอบ และร่างการ์ด ผ่านเซิร์ฟเวอร์ MCP ของ Guru โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.guru.prompt.policy": "นโยบายค่าเดินทางของเราตาม Guru เป็นอย่างไร",
+  "marketplace.plugin.guru.prompt.onboarding": "หาการ์ด Guru ที่เจ้าหน้าที่ซัพพอร์ตใหม่ควรอ่านก่อน",
+  "marketplace.plugin.guru.prompt.draftCard": "ร่างการ์ด Guru ที่อธิบายวิธีรีเซ็ตรหัสผ่านของลูกค้า",
+  "marketplace.plugin.harmonic.tagline": "ข้อมูลบริษัทและนักลงทุน",
+  "marketplace.plugin.harmonic.description":
+    "Harmonic ให้เอเจนต์ค้นหาบริษัท บุคคล และนักลงทุน และอ่านข้อมูลเงินทุนและจำนวนพนักงานด้วยบัญชี Harmonic ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Harmonic ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.harmonic.app": "ค้นหาบริษัท บุคคล และนักลงทุน ผ่านเซิร์ฟเวอร์ MCP ของ Harmonic โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.harmonic.prompt.findStartups": "หาสตาร์ตอัปด้านสภาพภูมิอากาศระดับ seed ในยุโรปที่ระดมทุนได้ในหกเดือนที่ผ่านมา",
+  "marketplace.plugin.harmonic.prompt.companyProfile": "สรุปประวัติการระดมทุนและการเติบโตของจำนวนพนักงานของ Acme Robotics",
+  "marketplace.plugin.harmonic.prompt.founders": "ใครคือผู้ก่อตั้ง Acme Robotics และพวกเขาเคยทำงานที่ไหนมาก่อน",
+  "marketplace.plugin.helium10.tagline": "การวิจัยผู้ขายบน Amazon",
+  "marketplace.plugin.helium10.description":
+    "Helium 10 ให้เอเจนต์ค้นคว้าสินค้าและคีย์เวิร์ดบน Amazon และอ่านข้อมูลผู้ขายด้วยบัญชี Helium 10 ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Helium 10 ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.helium10.app":
+    "เข้าถึงข้อมูลสินค้า คีย์เวิร์ด และผู้ขาย ผ่านเซิร์ฟเวอร์ MCP ของ Helium 10 โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.helium10.prompt.keywords": "หาคีย์เวิร์ดที่มีปริมาณการค้นหาสูงสำหรับขวดน้ำสแตนเลสบน Amazon US",
+  "marketplace.plugin.helium10.prompt.productResearch": "เปรียบเทียบ 10 รายการสินค้าอันดับต้นของเสื่อโยคะตามยอดขายและรีวิว",
+  "marketplace.plugin.helium10.prompt.listingDraft": "ร่างชื่อสินค้าและหัวข้อย่อยห้าข้อสำหรับเขียงไม้ไผ่ของฉัน",
+  "marketplace.plugin.helpscout.tagline": "บทสนทนาซัพพอร์ตและรายงาน",
+  "marketplace.plugin.helpscout.description":
+    "Help Scout ให้เอเจนต์ค้นหาบทสนทนาซัพพอร์ต ดึงรายงาน และค้นหาบทความ Docs ในบัญชี Help Scout ที่ลงชื่อเข้าใช้ การเข้าถึงเป็นแบบอ่านอย่างเดียว และผู้ใช้แต่ละคนลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.helpscout.app":
+    "ค้นหาบทสนทนา รายงาน และค้นหา Docs ผ่านเซิร์ฟเวอร์ MCP ของ Help Scout โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.helpscout.prompt.topIssues": "ปัญหาที่ลูกค้าพบบ่อยที่สุดในสัปดาห์นี้คืออะไร",
+  "marketplace.plugin.helpscout.prompt.report": "ดึงรายงานเวลาตอบกลับของเดือนที่แล้ว",
+  "marketplace.plugin.helpscout.prompt.findConversation": "หาบทสนทนาที่ลูกค้าถามเรื่องการคืนเงินของแพ็กเกจรายปี",
+  "marketplace.plugin.hevy.tagline": "บันทึกการออกกำลังกาย",
+  "marketplace.plugin.hevy.description":
+    "Hevy ให้เอเจนต์อ่านการออกกำลังกาย รูทีน ประวัติท่าออกกำลังกาย และการวัดสัดส่วนร่างกายของคุณ เอเจนต์ยังบันทึกหรือเปลี่ยนการออกกำลังกาย รูทีน และการวัดสัดส่วน และเพิ่มท่าออกกำลังกายแบบกำหนดเองและโฟลเดอร์รูทีนได้ด้วย เซิร์ฟเวอร์ MCP จากชุมชนทำงานบนคอมพิวเตอร์ที่รัน OpenBot ด้วยคีย์ API ของบัญชี Hevy ของคุณ คีย์ API ต้องใช้ Hevy Pro เอเจนต์ลบข้อมูลใน Hevy ไม่ได้",
+  "marketplace.plugin.hevy.app":
+    "การออกกำลังกาย รูทีน ประวัติท่าออกกำลังกาย และการวัดสัดส่วนร่างกาย ผ่านเซิร์ฟเวอร์ MCP บนเครื่องด้วยคีย์ API Hevy ของคุณ",
+  "marketplace.plugin.hevy.prompt.week": "สรุปการออกกำลังกายของฉันในสัปดาห์ที่ผ่านมา",
+  "marketplace.plugin.hevy.prompt.progress": "การเบนช์เพรสของฉันเปลี่ยนไปอย่างไรในสามเดือนที่ผ่านมา",
+  "marketplace.plugin.hevy.prompt.routine": "สร้างรูทีน push, pull และ legs สามวันใน Hevy",
+  "marketplace.plugin.hex.tagline": "โปรเจกต์ข้อมูลและการวิเคราะห์",
+  "marketplace.plugin.hex.description":
+    "Hex ให้เอเจนต์ค้นหาโปรเจกต์ อ่านผลลัพธ์ และถามคำถามเกี่ยวกับข้อมูลในเวิร์กสเปซ Hex ที่ลงชื่อเข้าใช้ ต้องใช้แพ็กเกจ Team หรือ Enterprise และผู้ใช้แต่ละคนลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.hex.app": "ค้นหาโปรเจกต์ ผลลัพธ์ และคำถามเกี่ยวกับข้อมูล ผ่านเซิร์ฟเวอร์ MCP ของ Hex โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.hex.prompt.findProject": "หาโปรเจกต์ Hex ที่ติดตามผู้ใช้ที่ใช้งานรายสัปดาห์",
+  "marketplace.plugin.hex.prompt.question": "รายได้แยกตามภูมิภาคเปลี่ยนไปอย่างไรในไตรมาสที่แล้ว",
+  "marketplace.plugin.hex.prompt.explain": "อธิบายว่าโปรเจกต์วิเคราะห์ churn คำนวณอะไร และใช้ตารางไหนบ้าง",
+  "marketplace.plugin.heyreach.tagline": "แคมเปญติดต่อลูกค้าผ่าน LinkedIn",
+  "marketplace.plugin.heyreach.description":
+    "HeyReach ให้เอเจนต์อ่านแคมเปญติดต่อลูกค้าผ่าน LinkedIn ลิสต์ลีด และบทสนทนาในเวิร์กสเปซ HeyReach ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี HeyReach ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.heyreach.app":
+    "เข้าถึงแคมเปญ ลิสต์ลีด และบทสนทนา ผ่านเซิร์ฟเวอร์ MCP ของ HeyReach โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.heyreach.prompt.campaignStats": "แคมเปญที่ใช้งานอยู่ของฉันได้อัตราการตอบรับและการตอบกลับเป็นอย่างไร",
+  "marketplace.plugin.heyreach.prompt.replies": "แสดงรายการลีดที่ตอบกลับในสัปดาห์นี้และสิ่งที่พวกเขาพูด",
+  "marketplace.plugin.heyreach.prompt.draftMessage": "ร่างข้อความติดตามผลสั้น ๆ บน LinkedIn สำหรับลีดที่ตอบรับแต่ไม่ตอบกลับ",
+  "marketplace.plugin.highlevel.tagline": "เวิร์กสเปซ CRM และการตลาด",
+  "marketplace.plugin.highlevel.description":
+    "HighLevel ให้เอเจนต์อ่านและอัปเดตรายชื่อติดต่อ บทสนทนา โอกาสทางธุรกิจ และปฏิทินใน sub-account ของ HighLevel หนึ่งรายการ ผู้ใช้แต่ละคนเชื่อมต่อด้วยโทเค็น Private Integration และ location ID ของ sub-account ของตัวเอง",
+  "marketplace.plugin.highlevel.app":
+    "เข้าถึงรายชื่อติดต่อ บทสนทนา โอกาสทางธุรกิจ และปฏิทิน ผ่านเซิร์ฟเวอร์ MCP ของ HighLevel ด้วยโทเค็น Private Integration",
+  "marketplace.plugin.highlevel.prompt.newLeads": "แสดงรายการรายชื่อติดต่อที่เพิ่มในสัปดาห์นี้",
+  "marketplace.plugin.highlevel.prompt.pipeline": "สรุปโอกาสทางธุรกิจใน sales pipeline ของฉันแยกตามขั้นตอน",
+  "marketplace.plugin.highlevel.prompt.appointments": "พรุ่งนี้ปฏิทินของฉันมีนัดหมายอะไรบ้าง",
+  "marketplace.plugin.hospitable.tagline": "การดำเนินงานที่พักให้เช่าระยะสั้น",
+  "marketplace.plugin.hospitable.description":
+    "Hospitable ให้เอเจนต์อ่านที่พัก การจอง ปฏิทิน และธุรกรรม และร่างข้อความตอบกลับแขกในบัญชีโฮสต์ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Hospitable ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.hospitable.app":
+    "ที่พัก การจอง ปฏิทิน และข้อความจากแขก ผ่านเซิร์ฟเวอร์ MCP ของ Hospitable โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.hospitable.prompt.checkIns": "แขกคนไหนเช็กอินในสัปดาห์นี้ และที่ที่พักไหน",
+  "marketplace.plugin.hospitable.prompt.guestInbox": "สรุปข้อความจากแขกที่ยังต้องตอบกลับ",
+  "marketplace.plugin.hospitable.prompt.draftReply": "ร่างข้อความตอบคำถามล่าสุดของแขกเรื่องที่จอดรถ",
+  "marketplace.plugin.hostinger.tagline": "โฮสติ้ง โดเมน และ DNS",
+  "marketplace.plugin.hostinger.description":
+    "Hostinger ให้เอเจนต์อ่านและจัดการเว็บไซต์ โดเมน เรกคอร์ด DNS และอินสแตนซ์ VPS ในบัญชี Hostinger ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Hostinger ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.hostinger.app":
+    "จัดการโฮสติ้ง โดเมน DNS และ VPS ผ่านเซิร์ฟเวอร์ MCP ของ Hostinger โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.hostinger.prompt.domains": "แสดงรายการโดเมนของฉัน และบอกว่าโดเมนไหนหมดอายุใน 60 วันข้างหน้า",
+  "marketplace.plugin.hostinger.prompt.dns": "แสดงเรกคอร์ด DNS ของโดเมนหลักของฉัน",
+  "marketplace.plugin.hostinger.prompt.vps": "อินสแตนซ์ VPS แต่ละตัวของฉันมีสถานะและแพ็กเกจอะไร",
+  "marketplace.plugin.hubspot.tagline": "ระเบียน CRM ดีล และโน้ต",
+  "marketplace.plugin.hubspot.description":
+    "HubSpot ให้เอเจนต์ค้นหาและอ่านรายชื่อติดต่อ บริษัท ดีล และทิกเก็ต และสร้างหรืออัปเดตระเบียน ความเชื่อมโยง โน้ต และงาน เซิร์ฟเวอร์ในเครื่องของ HubSpot เองทำงานด้วย service key จากบัญชี HubSpot ของคุณ สโคปของคีย์กำหนดว่าเอเจนต์อ่านและเปลี่ยนอะไรได้ เซิร์ฟเวอร์ไม่มีเครื่องมือลบ",
+  "marketplace.plugin.hubspot.app":
+    "ค้นหา CRM อัปเดตระเบียนและความเชื่อมโยง โน้ต และงาน ผ่านเซิร์ฟเวอร์ MCP ในเครื่องของ HubSpot ด้วย service key",
+  "marketplace.plugin.hubspot.prompt.deals": "สรุปดีลที่เปิดอยู่ของฉันตามขั้นตอนและจำนวนเงิน",
+  "marketplace.plugin.hubspot.prompt.contact": "เรารู้อะไรเกี่ยวกับรายชื่อติดต่อที่บริษัทนี้บ้าง",
+  "marketplace.plugin.hubspot.prompt.note": "เพิ่มโน้ตเกี่ยวกับสายวันนี้ให้ผู้ติดต่อคนนี้ใน HubSpot",
+  "marketplace.plugin.ibkr.tagline": "ข้อมูลบัญชีนายหน้าซื้อขาย",
+  "marketplace.plugin.ibkr.description":
+    "IBKR ให้เอเจนต์อ่านสถานะการถือครอง ยอดคงเหลือ คำสั่งซื้อขาย และข้อมูลตลาดของบัญชี Interactive Brokers ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Interactive Brokers ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.ibkr.app":
+    "สถานะการถือครอง ยอดคงเหลือ คำสั่งซื้อขาย และข้อมูลตลาด ผ่านเซิร์ฟเวอร์ MCP ของ Interactive Brokers โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.ibkr.prompt.positions": "สรุปสถานะการถือครองปัจจุบันของฉันและกำไรขาดทุนที่ยังไม่รับรู้",
+  "marketplace.plugin.ibkr.prompt.balances": "ยอดเงินสดและกำลังซื้อของฉันเป็นเท่าไร",
+  "marketplace.plugin.ibkr.prompt.quote": "แสดงราคาล่าสุดและช่วงราคาของวันนี้ของ AAPL",
+  "marketplace.plugin.ifttt.tagline": "เชื่อมต่อแอปและอุปกรณ์",
+  "marketplace.plugin.ifttt.description":
+    "IFTTT ให้เอเจนต์รันการทำงานในบริการและอุปกรณ์ที่เชื่อมต่อกับบัญชี IFTTT ที่ลงชื่อเข้าใช้ เช่น ข้อความ Slack หรือไฟอัจฉริยะ และสร้างแอปเพล็ต ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี IFTTT ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.ifttt.app":
+    "การทำงานในบริการที่เชื่อมต่อและการสร้างแอปเพล็ต ผ่านเซิร์ฟเวอร์ MCP ของ IFTTT โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.ifttt.prompt.services": "คุณใช้บริการที่ฉันเชื่อมต่อไว้อันไหนผ่าน IFTTT ได้บ้าง",
+  "marketplace.plugin.ifttt.prompt.ideas": "แนะนำแอปเพล็ตที่บันทึกไฟล์แนบอีเมลใหม่ลงที่เก็บข้อมูลบนคลาวด์",
+  "marketplace.plugin.ifttt.prompt.draftApplet": "ตั้งค่าแอปเพล็ตที่เปิดไฟหน้าบ้านของฉันตอนพระอาทิตย์ตก",
+  "marketplace.plugin.incidentio.tagline": "เหตุการณ์และเวรเฝ้าระบบ",
+  "marketplace.plugin.incidentio.description":
+    "incident.io ให้เอเจนต์อ่านเหตุการณ์ การแจ้งเตือน ตารางเวร และรายการแคตตาล็อก และอัปเดตเหตุการณ์ในองค์กรที่ลงชื่อเข้าใช้ ผู้ดูแลต้องเปิดเซิร์ฟเวอร์ MCP ใน Settings และผู้ใช้แต่ละคนลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.incidentio.app":
+    "เหตุการณ์ การแจ้งเตือน ตารางเวร และแคตตาล็อก ผ่านเซิร์ฟเวอร์ MCP ของ incident.io โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.incidentio.prompt.openIncidents": "แสดงรายการเหตุการณ์ที่เปิดอยู่และระดับความรุนแรง",
+  "marketplace.plugin.incidentio.prompt.onCall": "ตอนนี้ใครเข้าเวรของทีมแพลตฟอร์ม",
+  "marketplace.plugin.incidentio.prompt.incidentSummary": "ร่างสรุปเหตุการณ์ฐานข้อมูลเมื่อวานสำหรับ postmortem",
+  "marketplace.plugin.instantly.tagline": "แคมเปญอีเมลหาลูกค้าใหม่",
+  "marketplace.plugin.instantly.description":
+    "Instantly ให้เอเจนต์อ่านแคมเปญ ลีด และสถิติ และร่างแคมเปญและลิสต์ลีดในเวิร์กสเปซที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Instantly ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.instantly.app": "แคมเปญ ลีด และสถิติ ผ่านเซิร์ฟเวอร์ MCP ของ Instantly โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.instantly.prompt.campaignStats": "เปรียบเทียบอัตราการเปิดและการตอบกลับของแคมเปญที่ใช้งานอยู่ของฉัน",
+  "marketplace.plugin.instantly.prompt.leads": "ลีดไหนตอบกลับในสัปดาห์นี้ และตอบแคมเปญไหน",
+  "marketplace.plugin.instantly.prompt.draftSequence": "ร่างลำดับการติดตามผลสามขั้นตอนสำหรับลิสต์ลีด SaaS ใหม่ แต่ยังไม่ต้องเริ่มส่ง",
+  "marketplace.plugin.intercom.tagline": "บทสนทนาซัพพอร์ตลูกค้า",
+  "marketplace.plugin.intercom.description":
+    "Intercom ให้เอเจนต์ค้นหาและอ่านบทสนทนา ทิกเก็ต และรายชื่อติดต่อในเวิร์กสเปซที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Intercom ของตัวเองผ่านเบราว์เซอร์ ที่อยู่นี้ใช้กับเวิร์กสเปซที่โฮสต์ในสหรัฐฯ",
+  "marketplace.plugin.intercom.app":
+    "ค้นหาบทสนทนา ทิกเก็ต และรายชื่อติดต่อ ผ่านเซิร์ฟเวอร์ MCP ของ Intercom โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.intercom.prompt.openConversations": "สรุปบทสนทนาที่เปิดอยู่ใน 24 ชั่วโมงที่ผ่านมา",
+  "marketplace.plugin.intercom.prompt.customer": "แสดงบทสนทนาและทิกเก็ตล่าสุดของอีเมลลูกค้ารายนี้",
+  "marketplace.plugin.intercom.prompt.themes": "หัวข้อไหนพบบ่อยที่สุดในบทสนทนาซัพพอร์ตของสัปดาห์นี้",
+  "marketplace.plugin.invideo.tagline": "สร้างวิดีโอด้วย AI",
+  "marketplace.plugin.invideo.description":
+    "invideo ให้เอเจนต์สร้างวิดีโอจากสคริปต์หรือพรอมต์ในบัญชี invideo ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี invideo ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.invideo.app": "สร้างวิดีโอจากสคริปต์และพรอมต์ ผ่านเซิร์ฟเวอร์ MCP ของ invideo โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.invideo.prompt.explainer": "ทำวิดีโออธิบายความยาว 60 วินาทีเกี่ยวกับวิธีที่แอปของเราซิงก์ไฟล์",
+  "marketplace.plugin.invideo.prompt.script": "เปลี่ยนโพสต์บล็อกนี้เป็นวิดีโอสั้นพร้อมเสียงบรรยาย",
+  "marketplace.plugin.invideo.prompt.social": "สร้างวิดีโอแนวตั้งความยาว 30 วินาทีที่ประกาศโปรโมชันลดราคาฤดูใบไม้ผลิของเรา",
+  "marketplace.plugin.jobtread.tagline": "การจัดการงานก่อสร้าง",
+  "marketplace.plugin.jobtread.description":
+    "JobTread ให้เอเจนต์อ่านและอัปเดตงาน งบประมาณ บันทึกประจำวัน งานย่อย และเอกสารในองค์กร JobTread ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี JobTread ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.jobtread.app":
+    "งาน งบประมาณ บันทึกประจำวัน และงานย่อย ผ่านเซิร์ฟเวอร์ MCP ของ JobTread โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.jobtread.prompt.activeJobs": "แสดงรายการงานที่ดำเนินอยู่ของฉันและสถานะปัจจุบัน",
+  "marketplace.plugin.jobtread.prompt.budget": "เปรียบเทียบงบประมาณกับต้นทุนจริงของงานรีโนเวตครัวของ Smith",
+  "marketplace.plugin.jobtread.prompt.dailyLog": "ร่างบันทึกประจำวันของวันนี้สำหรับงาน Main Street จากโน้ตเหล่านี้",
+  "marketplace.plugin.kajabi.tagline": "คอร์สและธุรกิจครีเอเตอร์",
+  "marketplace.plugin.kajabi.description":
+    "Kajabi ให้เอเจนต์อ่านและจัดการผลิตภัณฑ์ คอร์ส รายชื่อติดต่อ และข้อเสนอในไซต์ Kajabi ที่ลงชื่อเข้าใช้ รับชำระเงินหรือส่งอีเมลบรอดแคสต์ไม่ได้",
+  "marketplace.plugin.kajabi.app":
+    "ผลิตภัณฑ์ คอร์ส รายชื่อติดต่อ และข้อเสนอ ผ่านเซิร์ฟเวอร์ MCP ของ Kajabi โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.kajabi.prompt.products": "แสดงรายการผลิตภัณฑ์และคอร์สของฉัน และจำนวนสมาชิกของแต่ละรายการ",
+  "marketplace.plugin.kajabi.prompt.contacts": "รายชื่อติดต่อไหนเข้าร่วมใน 30 วันที่ผ่านมา",
+  "marketplace.plugin.kajabi.prompt.courseOutline": "ร่างโครงร่างของโมดูลคอร์สใหม่เกี่ยวกับการตั้งราคา",
+  "marketplace.plugin.kensho.tagline": "ข้อมูลการเงิน S&P Global",
+  "marketplace.plugin.kensho.description":
+    "Kensho ให้เอเจนต์อ่านข้อมูลการเงินของบริษัท บทถอดเสียงการประชุมผลประกอบการ และข้อมูลตลาดของ S&P Global ผ่าน Kensho LLM-ready API ต้องมีการสมัครสมาชิก S&P Global หรือ Kensho และผู้ใช้แต่ละคนลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.kensho.app":
+    "ข้อมูลการเงินของบริษัท บทถอดเสียง และข้อมูลตลาด ผ่านเซิร์ฟเวอร์ MCP ของ Kensho โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.kensho.prompt.financials": "แสดงรายได้และอัตรากำไรจากการดำเนินงานของ Microsoft ในห้าปีที่ผ่านมา",
+  "marketplace.plugin.kensho.prompt.transcript": "สรุปการประชุมผลประกอบการล่าสุดของ Nvidia",
+  "marketplace.plugin.kensho.prompt.compare": "เปรียบเทียบหนี้สินสุทธิของสายการบินสหรัฐฯ สามรายใหญ่ที่สุด",
+  "marketplace.plugin.kit.tagline": "จดหมายข่าวอีเมลสำหรับครีเอเตอร์",
+  "marketplace.plugin.kit.description":
+    "Kit ให้เอเจนต์อ่านผู้ติดตาม แท็ก เซกเมนต์ sequence และบรอดแคสต์ จัดการผู้ติดตาม และร่างบรอดแคสต์ในบัญชี Kit ที่ลงชื่อเข้าใช้ เอเจนต์ไม่ส่งบรอดแคสต์เอง และต้องใช้แพ็กเกจ Kit แบบเสียเงิน",
+  "marketplace.plugin.kit.app":
+    "ผู้ติดตาม แท็ก sequence และฉบับร่างบรอดแคสต์ ผ่านเซิร์ฟเวอร์ MCP ของ Kit โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.kit.prompt.growth": "เดือนนี้ฉันได้ผู้ติดตามเพิ่มกี่คน และมาจากฟอร์มไหน",
+  "marketplace.plugin.kit.prompt.broadcastStats": "เปรียบเทียบอัตราการเปิดและการคลิกของห้าบรอดแคสต์ล่าสุดของฉัน",
+  "marketplace.plugin.kit.prompt.draftBroadcast": "ร่างบรอดแคสต์ที่ประกาศเวิร์กช็อปใหม่ของฉัน",
+  "marketplace.plugin.klaviyo.tagline": "การตลาดทางอีเมลและ SMS",
+  "marketplace.plugin.klaviyo.description":
+    "Klaviyo ให้เอเจนต์อ่านแคมเปญ โฟลว์ ลิสต์ เซกเมนต์ โปรไฟล์ และรายงานผลลัพธ์ และร่างแคมเปญในบัญชี Klaviyo ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้ผ่านเบราว์เซอร์ด้วยบทบาท Owner, Admin หรือ Manager",
+  "marketplace.plugin.klaviyo.app":
+    "แคมเปญ โฟลว์ เซกเมนต์ และรายงาน ผ่านเซิร์ฟเวอร์ MCP ของ Klaviyo โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.klaviyo.prompt.campaignReport": "แคมเปญอีเมลไหนทำรายได้สูงสุดในเดือนที่แล้ว",
+  "marketplace.plugin.klaviyo.prompt.flows": "สรุปผลงานของโฟลว์ต้อนรับและโฟลว์ตะกร้าที่ถูกทิ้งของฉัน",
+  "marketplace.plugin.klaviyo.prompt.draftCampaign": "ร่างแคมเปญอีเมลสำหรับคอลเลกชันฤดูร้อนใหม่ แต่ยังไม่ต้องตั้งเวลา",
+  "marketplace.plugin.knowify.tagline": "การจัดการงานสำหรับผู้รับเหมา",
+  "marketplace.plugin.knowify.description":
+    "Knowify ให้เอเจนต์อ่านงาน ลูกค้า ใบประเมินราคา ใบแจ้งหนี้ และบันทึกเวลาในบัญชี Knowify ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Knowify ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.knowify.app":
+    "งาน ลูกค้า ใบประเมินราคา และใบแจ้งหนี้ ผ่านเซิร์ฟเวอร์ MCP ของ Knowify โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.knowify.prompt.activeJobs": "แสดงรายการงานที่ดำเนินอยู่ของฉัน และงบประมาณที่ใช้ไปแล้วของแต่ละงาน",
+  "marketplace.plugin.knowify.prompt.unpaid": "ใบแจ้งหนี้ไหนเลยกำหนด และของลูกค้ารายไหน",
+  "marketplace.plugin.knowify.prompt.estimate": "ร่างใบประเมินราคาสำหรับงานรีโนเวตห้องน้ำจากโน้ตเหล่านี้",
+  "marketplace.plugin.krisp.tagline": "บันทึกและบทถอดเสียงการประชุม",
+  "marketplace.plugin.krisp.description":
+    "Krisp ให้เอเจนต์ค้นหาและอ่านบทถอดเสียงการประชุม สรุป รายการสิ่งที่ต้องทำ และการประชุมที่กำลังจะมาถึงในบัญชี Krisp ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Krisp ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.krisp.app":
+    "บทถอดเสียงการประชุม สรุป และรายการสิ่งที่ต้องทำ ผ่านเซิร์ฟเวอร์ MCP ของ Krisp โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.krisp.prompt.actionItems": "แสดงรายการสิ่งที่ต้องทำจากการประชุมของฉันในสัปดาห์นี้",
+  "marketplace.plugin.krisp.prompt.meetingSummary": "สรุปสายเมื่อวานกับทีมออกแบบ",
+  "marketplace.plugin.krisp.prompt.upcoming": "พรุ่งนี้ฉันมีประชุมอะไรบ้าง และครั้งที่แล้วเราคุยอะไรกับแต่ละกลุ่ม",
+  "marketplace.plugin.lark.tagline": "เอกสารและการส่งข้อความของทีม",
+  "marketplace.plugin.lark.description":
+    "Lark ให้เอเจนต์ค้นหา อ่าน สร้าง และแสดงความเห็นในเอกสาร อ่านแชทกลุ่มและข้อความ และค้นหาผู้ใช้ในเวิร์กสเปซ Lark ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Lark ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.lark.app": "เอกสาร แชทกลุ่ม และการค้นหาผู้ใช้ ผ่านเซิร์ฟเวอร์ MCP ของ Lark โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.lark.prompt.findDoc": "หาเอกสารโรดแมปผลิตภัณฑ์ล่าสุดและสรุป",
+  "marketplace.plugin.lark.prompt.chatSummary": "สรุปข้อความวันนี้ในแชทกลุ่มโปรเจกต์",
+  "marketplace.plugin.lark.prompt.draftDoc": "สร้างเอกสารบันทึกการประชุมจากหัวข้อย่อยเหล่านี้",
+  "marketplace.plugin.launchdarkly.tagline": "Feature flag และการทดลอง",
+  "marketplace.plugin.launchdarkly.description":
+    "LaunchDarkly ให้เอเจนต์อ่าน สร้าง และอัปเดต feature flag เซกเมนต์ และ AI config ในบัญชี LaunchDarkly ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้ผ่านเบราว์เซอร์ ไม่รองรับอินสแตนซ์ EU และ Federal",
+  "marketplace.plugin.launchdarkly.app":
+    "feature flag เซกเมนต์ และ AI config ผ่านเซิร์ฟเวอร์ MCP ของ LaunchDarkly โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.launchdarkly.prompt.staleFlags": "feature flag ไหนไม่เปลี่ยนมา 90 วันและลบทิ้งได้อย่างปลอดภัย",
+  "marketplace.plugin.launchdarkly.prompt.flagStatus": "แสดงกฎการกำหนดเป้าหมายของ flag new-checkout ใน production",
+  "marketplace.plugin.launchdarkly.prompt.newFlag": "สร้าง flag แบบบูลีนสำหรับการเปิดตัวโหมดมืด โดยปิดไว้ในทุกสภาพแวดล้อม",
+  "marketplace.plugin.lemlist.tagline": "แคมเปญติดต่อลูกค้าเพื่อการขาย",
+  "marketplace.plugin.lemlist.description":
+    "lemlist ให้เอเจนต์อ่านแคมเปญ ลีด และสถิติแคมเปญ และร่าง sequence และลิสต์ลีดในทีมที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี lemlist ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.lemlist.app": "แคมเปญ ลีด และสถิติ ผ่านเซิร์ฟเวอร์ MCP ของ lemlist โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.lemlist.prompt.campaignStats": "เปรียบเทียบอัตราการตอบกลับของแคมเปญที่ใช้งานอยู่ของฉัน",
+  "marketplace.plugin.lemlist.prompt.interested": "ลีดไหนถูกทำเครื่องหมายว่าสนใจในสัปดาห์นี้",
+  "marketplace.plugin.lemlist.prompt.draftSequence": "ร่าง sequence สี่ขั้นตอนสำหรับผู้ก่อตั้งเอเจนซี แต่ยังไม่ต้องเริ่มส่ง",
+  "marketplace.plugin.littlebird.tagline": "ความจำการทำงานส่วนตัว",
+  "marketplace.plugin.littlebird.description":
+    "Littlebird ให้เอเจนต์ค้นหาความจำ Littlebird ของผู้ใช้ที่ลงชื่อเข้าใช้เกี่ยวกับการประชุม การตัดสินใจ และงานที่ผ่านมา ต้องใช้แพ็กเกจ Littlebird Power ขึ้นไป และผู้ใช้แต่ละคนลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.littlebird.app":
+    "ค้นหาการประชุม การตัดสินใจ และงานที่ผ่านมา ผ่านเซิร์ฟเวอร์ MCP ของ Littlebird โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.littlebird.prompt.decisions": "สัปดาห์ที่แล้วเราตัดสินใจอะไรเกี่ยวกับการเปลี่ยนราคา",
+  "marketplace.plugin.littlebird.prompt.recap": "สรุปสิ่งที่ฉันทำเมื่อวาน",
+  "marketplace.plugin.littlebird.prompt.context": "หาว่าฉันคุยอะไรกับ Anna เกี่ยวกับแผนการเปิดตัว",
+  "marketplace.plugin.localmcp.tagline": "แอปบนคอมพิวเตอร์ของคุณ",
+  "marketplace.plugin.localmcp.description":
+    "LMCP ให้เอเจนต์ใช้อีเมล ปฏิทิน ไฟล์ และแอปอื่นบนคอมพิวเตอร์ Mac หรือ Windows ของผู้ใช้เองผ่านรีเลย์ของ LMCP ผู้ใช้ต้องติดตั้งแอป LMCP และเปิด Cloud Data Forwarding แล้วลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.localmcp.app":
+    "อีเมล ปฏิทิน และไฟล์บนคอมพิวเตอร์ของผู้ใช้ ผ่านเซิร์ฟเวอร์ MCP ของ Colibird โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.localmcp.prompt.calendar": "พรุ่งนี้ปฏิทินของฉันมีอะไรบ้าง",
+  "marketplace.plugin.localmcp.prompt.unreadMail": "สรุปอีเมลที่ฉันยังไม่ได้อ่านตั้งแต่วันนี้",
+  "marketplace.plugin.localmcp.prompt.draftMail": "ร่างข้อความตอบอีเมลล่าสุดจากหัวหน้าของฉัน แต่ยังไม่ต้องส่ง",
+  "marketplace.plugin.longbridge.tagline": "นายหน้าซื้อขายและข้อมูลตลาด",
+  "marketplace.plugin.longbridge.description":
+    "Longbridge ให้เอเจนต์อ่านราคา ข้อมูลตลาด สถานะการถือครอง และยอดคงเหลือของบัญชี Longbridge ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Longbridge ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.longbridge.app":
+    "ราคา ข้อมูลตลาด สถานะการถือครอง และยอดคงเหลือ ผ่านเซิร์ฟเวอร์ MCP ของ Longbridge โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.longbridge.prompt.positions": "สรุปสถานะการถือครองของฉันและกำไรขาดทุนของวันนี้",
+  "marketplace.plugin.longbridge.prompt.quote": "แสดงราคาล่าสุดและปริมาณการซื้อขายของ TSLA",
+  "marketplace.plugin.longbridge.prompt.watch": "เปรียบเทียบการเปลี่ยนแปลงราคาในเดือนนี้ของ AAPL, MSFT และ NVDA",
+  "marketplace.plugin.lovable.tagline": "สร้างแอปจากพรอมต์",
+  "marketplace.plugin.lovable.description":
+    "Lovable ให้เอเจนต์สร้างโปรเจกต์ ส่งคำขอสร้าง อ่านสถิติโปรเจกต์ และเผยแพร่โปรเจกต์ในเวิร์กสเปซ Lovable ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Lovable ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.lovable.app": "สร้างโปรเจกต์ คำขอสร้าง และสถิติ ผ่านเซิร์ฟเวอร์ MCP ของ Lovable โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.lovable.prompt.projects": "แสดงรายการโปรเจกต์ Lovable ของฉัน และเวลาที่แต่ละโปรเจกต์เปลี่ยนล่าสุด",
+  "marketplace.plugin.lovable.prompt.newApp": "เริ่มโปรเจกต์ใหม่สำหรับแอปติดตามนิสัยแบบง่ายที่มีหน้าลงชื่อเข้าใช้",
+  "marketplace.plugin.lovable.prompt.change": "ในโปรเจกต์ landing page ของฉัน เพิ่มส่วนราคาที่มีสามแพ็กเกจ",
+  "marketplace.plugin.lusha.tagline": "ข้อมูลรายชื่อติดต่อและบริษัท B2B",
+  "marketplace.plugin.lusha.description":
+    "Lusha ให้เอเจนต์ค้นหาและเพิ่มข้อมูลของรายชื่อติดต่อและบริษัทด้วยข้อมูล B2B จากบัญชี Lusha ที่ลงชื่อเข้าใช้ การเพิ่มข้อมูลใช้เครดิต Lusha ของบัญชี",
+  "marketplace.plugin.lusha.app": "ค้นหาและเพิ่มข้อมูลรายชื่อติดต่อและบริษัท ผ่านเซิร์ฟเวอร์ MCP ของ Lusha โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.lusha.prompt.company": "หาขนาด อุตสาหกรรม และที่ตั้งของบริษัท Acme Robotics",
+  "marketplace.plugin.lusha.prompt.prospects": "หาหัวหน้าฝ่ายการตลาดของบริษัทซอฟต์แวร์ในเบอร์ลินที่มีพนักงาน 50 ถึง 200 คน",
+  "marketplace.plugin.lusha.prompt.enrich": "เพิ่มตำแหน่งงานและบริษัทให้รายชื่อติดต่อห้ารายการนี้",
+  "marketplace.plugin.magicpatterns.tagline": "ต้นแบบ UI ด้วย AI",
+  "marketplace.plugin.magicpatterns.description":
+    "Magic Patterns ให้เอเจนต์สร้างและอ่านดีไซน์ UI และต้นแบบในบัญชี Magic Patterns ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Magic Patterns ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.magicpatterns.app":
+    "สร้างดีไซน์ UI และต้นแบบ ผ่านเซิร์ฟเวอร์ MCP ของ Magic Patterns โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.magicpatterns.prompt.dashboard": "ออกแบบหน้าการตั้งค่าสำหรับแอปจัดการโปรเจกต์",
+  "marketplace.plugin.magicpatterns.prompt.iterate": "ทำให้ดีไซน์การเริ่มต้นใช้งานง่ายขึ้นและใช้ขั้นตอนน้อยลง",
+  "marketplace.plugin.magicpatterns.prompt.code": "ขอโค้ดของดีไซน์ล่าสุดของฉัน เพื่อให้ฉันนำไปใส่ในแอป",
+  "marketplace.plugin.magnific.tagline": "เครื่องมือรูปภาพและวิดีโอด้วย AI",
+  "marketplace.plugin.magnific.description":
+    "Magnific ให้เอเจนต์สร้าง อัปสเกล และแก้ไขรูปภาพและวิดีโอด้วยบัญชี Magnific ที่ลงชื่อเข้าใช้ ต้องใช้แพ็กเกจ Magnific แบบเสียเงินและใช้เครดิตของบัญชี",
+  "marketplace.plugin.magnific.app": "สร้างและอัปสเกลรูปภาพและวิดีโอ ผ่านเซิร์ฟเวอร์ MCP ของ Magnific โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.magnific.prompt.heroImage": "สร้างภาพ hero ของพื้นที่ทำงานที่สงบยามพระอาทิตย์ขึ้น",
+  "marketplace.plugin.magnific.prompt.upscale": "อัปสเกลรูปถ่ายสินค้านี้เป็น 4K",
+  "marketplace.plugin.magnific.prompt.variations": "ทำสามรูปแบบสไตล์ของภาพร่างโลโก้นี้",
+  "marketplace.plugin.mailerlite.tagline": "การตลาดทางอีเมล",
+  "marketplace.plugin.mailerlite.description":
+    "MailerLite ให้เอเจนต์อ่านผู้ติดตาม กลุ่ม แคมเปญ และระบบอัตโนมัติ และร่างแคมเปญในบัญชี MailerLite ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี MailerLite ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.mailerlite.app":
+    "ผู้ติดตาม กลุ่ม แคมเปญ และระบบอัตโนมัติ ผ่านเซิร์ฟเวอร์ MCP ของ MailerLite โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.mailerlite.prompt.campaignStats": "เปรียบเทียบอัตราการเปิดและการคลิกของห้าแคมเปญล่าสุดของฉัน",
+  "marketplace.plugin.mailerlite.prompt.groups": "แต่ละกลุ่มมีผู้ติดตามที่ใช้งานอยู่กี่คน",
+  "marketplace.plugin.mailerlite.prompt.draftCampaign": "ร่างจดหมายข่าวเกี่ยวกับฟีเจอร์ใหม่ของเรา แต่ยังไม่ต้องส่ง",
+  "marketplace.plugin.make.tagline": "ระบบอัตโนมัติแบบเวิร์กโฟลว์ภาพ",
+  "marketplace.plugin.make.description":
+    "Make ให้เอเจนต์แสดงรายการ อ่าน และรันสถานการณ์ (scenario) ในองค์กร Make ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Make ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.make.app": "ค้นหาและรัน scenario ผ่านเซิร์ฟเวอร์ MCP ของ Make โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.make.prompt.scenarios": "แสดงรายการ scenario ที่ใช้งานอยู่ของฉัน และอันไหนล้มเหลวในสัปดาห์นี้",
+  "marketplace.plugin.make.prompt.explain": "อธิบายทีละขั้นว่า scenario รับลีดของฉันทำอะไร",
+  "marketplace.plugin.make.prompt.inputs": "scenario รายงานรายสัปดาห์ของฉันต้องใช้อินพุตอะไรบ้าง",
+  "marketplace.plugin.massive.tagline": "ข้อมูลตลาดหุ้นและคริปโต",
+  "marketplace.plugin.massive.description":
+    "Massive ให้เอเจนต์อ่านข้อมูลตลาดหุ้น ออปชัน ฟอเร็กซ์ และคริปโต เช่น ราคา ข้อมูลรวม และรายละเอียดบริษัท ด้วยบัญชี Massive ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Massive ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.massive.app":
+    "ข้อมูลตลาดหุ้น ออปชัน ฟอเร็กซ์ และคริปโต ผ่านเซิร์ฟเวอร์ MCP ของ Massive โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.massive.prompt.dailyBars": "แสดงราคาปิดรายวันของ AAPL ในเดือนที่ผ่านมา",
+  "marketplace.plugin.massive.prompt.compare": "เปรียบเทียบผลตอบแทนตั้งแต่ต้นปีของ SPY, QQQ และ IWM",
+  "marketplace.plugin.massive.prompt.crypto": "ราคาปัจจุบันและปริมาณการซื้อขาย 24 ชั่วโมงของ Bitcoin เป็นเท่าไร",
+  "marketplace.plugin.mem.tagline": "โน้ตและคอลเลกชัน",
+  "marketplace.plugin.mem.description":
+    "Mem ให้เอเจนต์ค้นหา อ่าน และสร้างโน้ต และจัดระเบียบโน้ตในคอลเลกชัน ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Mem ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.mem.app": "ค้นหา อ่าน และสร้างโน้ต และคอลเลกชัน ผ่านเซิร์ฟเวอร์ MCP ของ Mem โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.mem.prompt.findNotes": "หาโน้ตของฉันเกี่ยวกับการประชุมวางแผน Q3 แล้วสรุป",
+  "marketplace.plugin.mem.prompt.newNote": "สร้างโน้ตที่มีรายการสิ่งที่ต้องทำจากบทสนทนานี้",
+  "marketplace.plugin.mem.prompt.collection": "แสดงรายการโน้ตในคอลเลกชัน Research ของฉันจากเดือนที่ผ่านมา",
+  "marketplace.plugin.mercury.tagline": "บัญชีธนาคารธุรกิจและธุรกรรม",
+  "marketplace.plugin.mercury.description":
+    "Mercury ให้เอเจนต์อ่านยอดคงเหลือ ธุรกรรม บัตร และผู้รับเงิน และร่างคำขอชำระเงินที่ต้องได้รับอนุมัติใน Mercury ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Mercury ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.mercury.app":
+    "ยอดคงเหลือ ธุรกรรม บัตร และคำขอชำระเงิน ผ่านเซิร์ฟเวอร์ MCP ของ Mercury โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.mercury.prompt.balances": "ตอนนี้ยอดคงเหลือในบัญชี Mercury ของฉันเป็นเท่าไร",
+  "marketplace.plugin.mercury.prompt.spend": "สรุปการใช้จ่ายด้วยบัตรของเดือนที่แล้วแยกตามหมวดหมู่",
+  "marketplace.plugin.mercury.prompt.receipts": "ธุรกรรมไหนในเดือนนี้ยังไม่มีใบเสร็จหรือโน้ต",
+  "marketplace.plugin.metaAds.tagline": "แคมเปญโฆษณา Facebook และ Instagram",
+  "marketplace.plugin.metaAds.description":
+    "Meta Ads ให้เอเจนต์อ่านผลลัพธ์ของแคมเปญ ชุดโฆษณา และโฆษณา และร่างการแก้ไขแคมเปญในบัญชีโฆษณาที่ผู้ใช้จัดการได้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Meta ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.metaAds.app": "รายงานและจัดการแคมเปญ ผ่านเซิร์ฟเวอร์ MCP ของ Meta โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.metaAds.prompt.performance":
+    "แคมเปญของฉันสัปดาห์ที่แล้วทำผลงานได้อย่างไร แสดงค่าใช้จ่าย ผลลัพธ์ และต้นทุนต่อผลลัพธ์",
+  "marketplace.plugin.metaAds.prompt.underperform": "ชุดโฆษณาไหนมีต้นทุนต่อผลลัพธ์สูงที่สุดในเดือนนี้",
+  "marketplace.plugin.metaAds.prompt.draftAd": "ร่างพาดหัวและข้อความหลักสามแบบสำหรับโฆษณาลดราคาฤดูใบไม้ผลิชิ้นใหม่",
+  "marketplace.plugin.metricool.tagline": "การวิเคราะห์และวางแผนโซเชียลมีเดีย",
+  "marketplace.plugin.metricool.description":
+    "Metricool ให้เอเจนต์อ่านสถิติโซเชียลมีเดียและโฆษณาของแบรนด์ที่เชื่อมต่อ และวางแผนโพสต์ในปฏิทินคอนเทนต์ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Metricool ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.metricool.app":
+    "สถิติโซเชียลและการวางแผนโพสต์ ผ่านเซิร์ฟเวอร์ MCP ของ Metricool โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.metricool.prompt.bestPosts": "โพสต์ Instagram ไหนของฉันมีการมีส่วนร่วมมากที่สุดในเดือนที่แล้ว",
+  "marketplace.plugin.metricool.prompt.bestTime": "ช่วงเวลาไหนเหมาะที่สุดในการโพสต์บน LinkedIn สำหรับแบรนด์ของฉัน",
+  "marketplace.plugin.metricool.prompt.draftPost": "ร่างโพสต์สำหรับวันอังคารหน้าเกี่ยวกับการอัปเดตผลิตภัณฑ์ของเรา แต่ยังไม่ต้องตั้งเวลา",
+  "marketplace.plugin.miro.tagline": "บอร์ด ไดอะแกรม และเอกสาร",
+  "marketplace.plugin.miro.description":
+    "Miro ให้เอเจนต์อ่านเนื้อหาบนบอร์ดและสร้างไดอะแกรม เอกสาร และตารางบนบอร์ดที่ผู้ใช้เข้าถึงได้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Miro ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.miro.app": "อ่านบอร์ดและสร้างไดอะแกรม ผ่านเซิร์ฟเวอร์ MCP ของ Miro โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.miro.prompt.summarizeBoard": "สรุปโน้ตสติกกี้บนบอร์ดย้อนทบทวนของฉัน",
+  "marketplace.plugin.miro.prompt.flowchart": "สร้างผังงานขั้นตอนการสมัครของผู้ใช้บนบอร์ดใหม่",
+  "marketplace.plugin.miro.prompt.boardToSpec": "เปลี่ยนไอเดียบนบอร์ดนี้เป็นสเปกผลิตภัณฑ์สั้น ๆ",
+  "marketplace.plugin.mixpanel.tagline": "การวิเคราะห์ผลิตภัณฑ์และรายงาน",
+  "marketplace.plugin.mixpanel.description":
+    "Mixpanel ให้เอเจนต์สืบค้นอีเวนต์ ฟันเนล รีเทนชัน และรายงานที่บันทึกไว้ในโปรเจกต์ที่ผู้ใช้เข้าถึงได้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Mixpanel ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.mixpanel.app": "สืบค้นอีเวนต์ ฟันเนล และรีเทนชัน ผ่านเซิร์ฟเวอร์ MCP ของ Mixpanel โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.mixpanel.prompt.signups": "ไตรมาสนี้เรามีผู้สมัครกี่คนในแต่ละสัปดาห์",
+  "marketplace.plugin.mixpanel.prompt.funnel": "ผู้ใช้หลุดออกจากฟันเนลการเริ่มต้นใช้งานตรงไหน",
+  "marketplace.plugin.mixpanel.prompt.retention": "เปรียบเทียบรีเทนชัน 30 วันของผู้ใช้จากสองรุ่นล่าสุด",
+  "marketplace.plugin.mobbin.tagline": "ตัวอย่าง UI ของแอปจริง",
+  "marketplace.plugin.mobbin.description":
+    "Mobbin ให้เอเจนต์ค้นหาหน้าจอ ขั้นตอน และองค์ประกอบ UI จากแอปมือถือและเว็บจริงเพื่อใช้เป็นแนวทางการออกแบบ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Mobbin ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.mobbin.app":
+    "ค้นหาหน้าจอ ขั้นตอน และองค์ประกอบ UI ผ่านเซิร์ฟเวอร์ MCP ของ Mobbin โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.mobbin.prompt.onboarding": "แสดงขั้นตอนการเริ่มต้นใช้งานจากแอปการเงินยอดนิยมให้ฉันดู",
+  "marketplace.plugin.mobbin.prompt.paywall": "หาตัวอย่างหน้าจอ paywall บน iOS",
+  "marketplace.plugin.mobbin.prompt.compare": "เปรียบเทียบวิธีที่แอปท่องเที่ยวสามแอปออกแบบหน้าจอค้นหา",
+  "marketplace.plugin.monarch.tagline": "การเงินส่วนบุคคลและงบประมาณ",
+  "marketplace.plugin.monarch.description":
+    "Monarch ให้เอเจนต์อ่านบัญชี ธุรกรรม งบประมาณ และกระแสเงินสดในบัญชี Monarch ของผู้ใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Monarch ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.monarch.app":
+    "บัญชี ธุรกรรม งบประมาณ และกระแสเงินสด ผ่านเซิร์ฟเวอร์ MCP ของ Monarch โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.monarch.prompt.spending": "เดือนที่แล้วฉันใช้จ่ายกับการกินข้าวนอกบ้านไปเท่าไร",
+  "marketplace.plugin.monarch.prompt.budget": "เดือนนี้ฉันใช้เกินงบในหมวดไหนบ้าง",
+  "marketplace.plugin.monarch.prompt.cashFlow": "สรุปรายรับและรายจ่ายของฉันในสามเดือนที่ผ่านมา",
+  "marketplace.plugin.monday.tagline": "บอร์ด รายการ และอัปเดต",
+  "marketplace.plugin.monday.description":
+    "monday.com ให้เอเจนต์อ่านบอร์ดและรายการ สร้างและอัปเดตรายการ และโพสต์อัปเดตในเวิร์กสเปซที่ผู้ใช้เข้าถึงได้ ผู้ดูแลบัญชีอาจต้องติดตั้งแอป monday MCP ก่อน",
+  "marketplace.plugin.monday.app":
+    "อ่านบอร์ดและรายการ สร้างรายการ และอัปเดต ผ่านเซิร์ฟเวอร์ MCP ของ monday.com โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.monday.prompt.myItems": "รายการไหนมอบหมายให้ฉันและครบกำหนดในสัปดาห์นี้",
+  "marketplace.plugin.monday.prompt.stuck": "รายการไหนบนบอร์ดโรดแมปผลิตภัณฑ์ที่ติดขัด",
+  "marketplace.plugin.monday.prompt.newItem": "สร้างรายการบนบอร์ดการตลาดสำหรับการเปิดตัวจดหมายข่าว โดยกำหนดส่งวันศุกร์",
+  "marketplace.plugin.moomoo.tagline": "ราคาตลาดและบัญชีนายหน้าซื้อขาย",
+  "marketplace.plugin.moomoo.description":
+    "moomoo ให้เอเจนต์อ่านราคาตลาด สถานะการถือครอง และคำสั่งซื้อขาย และส่งคำสั่งซื้อขายในบัญชีนายหน้าที่ลงชื่อเข้าใช้ คำสั่งซื้อขายใช้เงินจริง",
+  "marketplace.plugin.moomoo.app":
+    "ข้อมูลตลาด สถานะการถือครอง และคำสั่งซื้อขาย ผ่านเซิร์ฟเวอร์ MCP ของ moomoo โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.moomoo.prompt.quote": "ราคาล่าสุดของ AAPL เป็นเท่าไร และวันนี้เคลื่อนไหวอย่างไร",
+  "marketplace.plugin.moomoo.prompt.positions": "สรุปสถานะการถือครองปัจจุบันของฉันและกำไรขาดทุนที่ยังไม่รับรู้",
+  "marketplace.plugin.moomoo.prompt.orders": "แสดงรายการคำสั่งซื้อขายที่เปิดอยู่และรายการที่จับคู่ล่าสุดของฉัน",
+  "marketplace.plugin.mural.tagline": "แคนวาส สติกกี้ และไดอะแกรม",
+  "marketplace.plugin.mural.description":
+    "Mural ให้เอเจนต์อ่าน mural และเพิ่มโน้ตสติกกี้ ข้อความ และไดอะแกรมในเวิร์กสเปซที่ผู้ใช้เข้าถึงได้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Mural ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.mural.app": "อ่าน Mural และแก้ไขแคนวาส ผ่านเซิร์ฟเวอร์ MCP ของ Mural โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.mural.prompt.summarize": "สรุปไอเดียบน mural ระดมสมองของฉัน",
+  "marketplace.plugin.mural.prompt.cluster": "จัดกลุ่มโน้ตสติกกี้บน mural นี้เป็นหัวข้อ",
+  "marketplace.plugin.mural.prompt.journey": "สร้างแผนผังเส้นทางลูกค้าของขั้นตอน checkout ของเราบน mural ใหม่",
+  "marketplace.plugin.navan.tagline": "ข้อมูลการเดินทางและค่าใช้จ่าย",
+  "marketplace.plugin.navan.description":
+    "Navan ให้เอเจนต์อ่านข้อมูลการเดินทางและค่าใช้จ่าย เช่น สรุปการใช้จ่าย ธุรกรรม และรายละเอียดนโยบาย ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Navan ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.navan.app": "รายงานการเดินทางและค่าใช้จ่าย ผ่านเซิร์ฟเวอร์ MCP ของ Navan โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.navan.prompt.travelSpend": "ไตรมาสที่แล้วทีมของเราใช้จ่ายกับการเดินทางไปเท่าไร",
+  "marketplace.plugin.navan.prompt.outOfPolicy": "แสดงรายการค่าใช้จ่ายของเดือนที่แล้วที่ไม่เป็นไปตามนโยบาย",
+  "marketplace.plugin.navan.prompt.topVendors": "ปีนี้เราใช้จ่ายกับโรงแรมและสายการบินไหนมากที่สุด",
+  "marketplace.plugin.northbeam.tagline": "ข้อมูลการระบุที่มาของการตลาด",
+  "marketplace.plugin.northbeam.description":
+    "Northbeam ให้เอเจนต์อ่านรายได้ที่ระบุที่มา ค่าใช้จ่าย และผลตอบแทนจากค่าโฆษณาข้ามช่องทางและแคมเปญการตลาด ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Northbeam ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.northbeam.app":
+    "รายงานการระบุที่มาและผลงานของแต่ละช่องทาง ผ่านเซิร์ฟเวอร์ MCP ของ Northbeam โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.northbeam.prompt.roas": "ROAS แยกตามช่องทางใน 30 วันที่ผ่านมาเป็นเท่าไร",
+  "marketplace.plugin.northbeam.prompt.campaigns": "แคมเปญ Meta ไหนสร้างรายได้ที่ระบุที่มาได้มากที่สุดในสัปดาห์ที่แล้ว",
+  "marketplace.plugin.northbeam.prompt.spendTrend": "เปรียบเทียบค่าใช้จ่ายและรายได้ของเดือนนี้กับเดือนที่แล้ว",
+  "marketplace.plugin.omneky.tagline": "สร้างงานโฆษณาด้วย AI",
+  "marketplace.plugin.omneky.description":
+    "Omneky ให้เอเจนต์อ่านข้อมูลแบรนด์และสร้างงานโฆษณาแบบรูปภาพและวิดีโอ การสร้างใช้เครดิต Omneky",
+  "marketplace.plugin.omneky.app": "ข้อมูลแบรนด์และการสร้างงานโฆษณา ผ่านเซิร์ฟเวอร์ MCP ของ Omneky โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.omneky.prompt.brand": "สรุปแนวทางแบรนด์ที่บันทึกไว้ในบัญชี Omneky ของฉัน",
+  "marketplace.plugin.omneky.prompt.imageAds": "สร้างโฆษณาแบบรูปภาพสามแบบสำหรับโปรโมชันลดราคาฤดูร้อนของเรา",
+  "marketplace.plugin.omneky.prompt.adCopy": "ร่างพาดหัวสำหรับโฆษณาวิดีโอเกี่ยวกับผลิตภัณฑ์ใหม่ของเรา",
+  "marketplace.plugin.openart.tagline": "รูปภาพและวิดีโอด้วย AI",
+  "marketplace.plugin.openart.description": "OpenArt ให้เอเจนต์สร้างและแก้ไขรูปภาพและวิดีโอด้วยโมเดล AI การสร้างใช้เครดิต OpenArt",
+  "marketplace.plugin.openart.app": "สร้างรูปภาพและวิดีโอ ผ่านเซิร์ฟเวอร์ MCP ของ OpenArt โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.openart.prompt.image": "สร้างภาพประกอบสีน้ำของประภาคารยามพระอาทิตย์ตก",
+  "marketplace.plugin.openart.prompt.video": "ทำวิดีโอสั้นของรูปถ่ายสินค้านี้ที่หมุนช้า ๆ",
+  "marketplace.plugin.openart.prompt.variations": "สร้างสามรูปแบบสไตล์ของภาพล่าสุดของฉัน",
+  "marketplace.plugin.opusclip.tagline": "คลิปสั้นจากวิดีโอยาว",
+  "marketplace.plugin.opusclip.description":
+    "OpusClip ให้เอเจนต์เปลี่ยนวิดีโอยาวเป็นคลิปสั้น และอ่านคลิปและโปรเจกต์ในบัญชีของผู้ใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี OpusClip ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.opusclip.app": "สร้างคลิปและเข้าถึงโปรเจกต์ ผ่านเซิร์ฟเวอร์ MCP ของ OpusClip โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.opusclip.prompt.clip": "ทำคลิปสั้นจากลิงก์ตอนพอดแคสต์นี้",
+  "marketplace.plugin.opusclip.prompt.projects": "แสดงรายการโปรเจกต์ล่าสุดของฉันและสถานะ",
+  "marketplace.plugin.opusclip.prompt.bestClips": "คลิปไหนจากโปรเจกต์ล่าสุดของฉันมีคะแนนความไวรัลสูงที่สุด",
+  "marketplace.plugin.otter.tagline": "บทถอดเสียงและบันทึกการประชุม",
+  "marketplace.plugin.otter.description":
+    "Otter.ai ให้เอเจนต์ค้นหาและอ่านบทถอดเสียงและสรุปการประชุมในบัญชี Otter ของผู้ใช้ การเข้าถึงเป็นแบบอ่านอย่างเดียว",
+  "marketplace.plugin.otter.app": "ค้นหาการประชุมและอ่านบทถอดเสียง ผ่านเซิร์ฟเวอร์ MCP ของ Otter.ai โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.otter.prompt.lastMeeting": "สรุปการประชุมล่าสุดของฉันและแสดงรายการสิ่งที่ต้องทำ",
+  "marketplace.plugin.otter.prompt.search": "หาการประชุมในเดือนนี้ที่มีการพูดคุยเรื่องราคา",
+  "marketplace.plugin.otter.prompt.followUp": "ร่างอีเมลติดตามผลจากสายลูกค้าเมื่อวาน",
+  "marketplace.plugin.pandadoc.tagline": "เอกสาร ข้อเสนอ และลายเซ็นอิเล็กทรอนิกส์",
+  "marketplace.plugin.pandadoc.description":
+    "PandaDoc ให้เอเจนต์แสดงรายการเอกสารและเทมเพลต ตรวจสอบสถานะเอกสาร และสร้างเอกสารจากเทมเพลต ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี PandaDoc ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.pandadoc.app":
+    "เข้าถึงเอกสารและเทมเพลตและสร้างเอกสาร ผ่านเซิร์ฟเวอร์ MCP ของ PandaDoc โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.pandadoc.prompt.status": "เอกสารไหนของฉันกำลังรอลายเซ็น",
+  "marketplace.plugin.pandadoc.prompt.templates": "แสดงรายการเทมเพลตข้อเสนอของฉัน",
+  "marketplace.plugin.pandadoc.prompt.draft": "สร้างฉบับร่างข้อเสนอสำหรับ Acme Corp จากเทมเพลตมาตรฐานของฉัน",
+  "marketplace.plugin.parallel.tagline": "ค้นหาเว็บและดึงเนื้อหา",
+  "marketplace.plugin.parallel.description":
+    "Parallel ให้เอเจนต์ค้นหาเว็บ ดึงเนื้อหาจากหน้าเว็บ และตอบคำถามจากหลักฐานบนเว็บปัจจุบัน การค้นหาและการดึงเนื้อหาหน้าเว็บไม่ต้องมีบัญชีและไม่ต้องใช้คีย์",
+  "marketplace.plugin.parallel.app":
+    "ค้นหาเว็บ ดึงเนื้อหาหน้าเว็บ และคำตอบที่อิงข้อมูลบนเว็บ ผ่านเซิร์ฟเวอร์ MCP ของ Parallel โดยไม่ต้องลงชื่อเข้าใช้",
+  "marketplace.plugin.parallel.prompt.search": "หาบันทึกประจำรุ่นล่าสุดของ PostgreSQL แล้วสรุปฟีเจอร์ใหม่",
+  "marketplace.plugin.parallel.prompt.extract": "ดึงตารางราคาจากหน้านี้",
+  "marketplace.plugin.parallel.prompt.question":
+    "ตอนนี้ประเทศในยุโรปประเทศไหนบ้างที่ใช้กระเป๋าดิจิทัล eIDAS 2.0 แล้ว ช่วยอ้างอิงแหล่งที่มาด้วย",
+  "marketplace.plugin.pennylane.tagline": "บัญชีและใบแจ้งหนี้",
+  "marketplace.plugin.pennylane.description":
+    "Pennylane ให้เอเจนต์อ่านข้อมูลบัญชี เช่น ใบแจ้งหนี้ ธุรกรรม และรายการในบัญชีแยกประเภท การเข้าถึงเป็นแบบอ่านอย่างเดียว",
+  "marketplace.plugin.pennylane.app":
+    "อ่านใบแจ้งหนี้ ธุรกรรม และบัญชีแยกประเภท ผ่านเซิร์ฟเวอร์ MCP ของ Pennylane โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.pennylane.prompt.unpaid": "แสดงรายการใบแจ้งหนี้ลูกค้าที่เลยกำหนด",
+  "marketplace.plugin.pennylane.prompt.expenses": "สรุปค่าใช้จ่ายซัพพลายเออร์ของไตรมาสที่แล้วแยกตามหมวดหมู่",
+  "marketplace.plugin.pennylane.prompt.revenue": "รายได้เดือนนี้เทียบกับเดือนเดียวกันของปีที่แล้วเป็นอย่างไร",
+  "marketplace.plugin.picsart.tagline": "เครื่องมือรูปภาพ วิดีโอ และเสียงด้วย AI",
+  "marketplace.plugin.picsart.description":
+    "Picsart ให้เอเจนต์สร้างและแก้ไขรูปภาพ วิดีโอ และเสียงด้วยเครื่องมือ AI เช่น การลบพื้นหลังและการอัปสเกล เครื่องมือบางตัวใช้เครดิต Picsart",
+  "marketplace.plugin.picsart.app":
+    "สร้างและแก้ไขรูปภาพ วิดีโอ และเสียง ผ่านเซิร์ฟเวอร์ MCP ของ Picsart โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.picsart.prompt.removeBg": "ลบพื้นหลังของรูปถ่ายสินค้านี้",
+  "marketplace.plugin.picsart.prompt.upscale": "อัปสเกลรูปนี้ให้ใหญ่ขึ้นสองเท่า",
+  "marketplace.plugin.picsart.prompt.generate": "สร้างภาพแบนเนอร์สำหรับการเปิดร้านกาแฟ",
+  "marketplace.plugin.pipedrive.tagline": "ดีลและรายชื่อติดต่อใน CRM การขาย",
+  "marketplace.plugin.pipedrive.description":
+    "Pipedrive ให้เอเจนต์ค้นหาและอ่านดีล รายชื่อติดต่อ และกิจกรรม และสร้างและอัปเดตระเบียนใน CRM ของผู้ใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Pipedrive ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.pipedrive.app":
+    "จัดการดีล รายชื่อติดต่อ และกิจกรรม ผ่านเซิร์ฟเวอร์ MCP ของ Pipedrive โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.pipedrive.prompt.pipeline": "สรุปดีลที่เปิดอยู่ของฉันตามขั้นตอนและมูลค่า",
+  "marketplace.plugin.pipedrive.prompt.stale": "ดีลไหนไม่มีความเคลื่อนไหวในสองสัปดาห์ที่ผ่านมา",
+  "marketplace.plugin.pipedrive.prompt.activity": "เพิ่มกิจกรรมโทรติดตามผลสำหรับดีล Acme ในวันจันทร์หน้า",
+  "marketplace.plugin.planetscale.tagline": "ฐานข้อมูล แบรนช์ และข้อมูลเชิงลึกของคิวรี",
+  "marketplace.plugin.planetscale.description":
+    "PlanetScale ให้เอเจนต์แสดงรายการฐานข้อมูลและแบรนช์ อ่านสคีมาและข้อมูลเชิงลึกของคิวรี และรันคิวรีตามที่ผู้ดูแลองค์กรอนุญาต ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี PlanetScale ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.planetscale.app":
+    "เข้าถึงฐานข้อมูล แบรนช์ สคีมา และข้อมูลเชิงลึกของคิวรี ผ่านเซิร์ฟเวอร์ MCP ของ PlanetScale โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.planetscale.prompt.databases": "แสดงรายการฐานข้อมูลของฉันและแบรนช์ของแต่ละฐานข้อมูล",
+  "marketplace.plugin.planetscale.prompt.slowQueries": "คิวรีไหนช้าที่สุดบนแบรนช์ main ในสัปดาห์นี้",
+  "marketplace.plugin.planetscale.prompt.schema": "แสดงสคีมาของตาราง users บนแบรนช์ main",
+  "marketplace.plugin.planningcenter.tagline": "ผู้คน พิธี และกลุ่มของโบสถ์",
+  "marketplace.plugin.planningcenter.description":
+    "Planning Center ให้เอเจนต์อ่านข้อมูลบุคคล แผนพิธี กลุ่ม การลงทะเบียน การเช็กอิน ปฏิทิน และการถวายในองค์กรของผู้ใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Planning Center ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.planningcenter.app":
+    "ข้อมูลบุคคล พิธี กลุ่ม และการถวาย ผ่านเซิร์ฟเวอร์ MCP ของ Planning Center โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.planningcenter.prompt.sunday": "ใครมีคิวทำหน้าที่ในวันอาทิตย์นี้ และใครยังไม่ยืนยัน",
+  "marketplace.plugin.planningcenter.prompt.checkins": "จำนวนผู้เช็กอินเปลี่ยนไปอย่างไรในสองเดือนที่ผ่านมา",
+  "marketplace.plugin.planningcenter.prompt.groups": "แสดงรายการกลุ่มที่พบกันในช่วงเย็นวันธรรมดา",
+  "marketplace.plugin.plaud.tagline": "การบันทึกเสียง บทถอดเสียง และสรุป",
+  "marketplace.plugin.plaud.description":
+    "Plaud ให้เอเจนต์ค้นหาการบันทึกเสียงและอ่านบทถอดเสียงและสรุปจาก AI ในบัญชี Plaud ของผู้ใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Plaud ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.plaud.app": "ค้นหาการบันทึกเสียง บทถอดเสียง และสรุป ผ่านเซิร์ฟเวอร์ MCP ของ Plaud โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.plaud.prompt.latest": "สรุปการบันทึกเสียงล่าสุดของฉัน",
+  "marketplace.plugin.plaud.prompt.search": "หาการบันทึกเสียงของสัปดาห์นี้ที่พูดถึงงบประมาณ",
+  "marketplace.plugin.plaud.prompt.notes": "ร่างบันทึกการประชุมจากการบันทึกเสียงเมื่อวาน พร้อมการตัดสินใจและรายการสิ่งที่ต้องทำ",
+  "marketplace.plugin.postman.tagline": "คอลเลกชัน API และเวิร์กสเปซ",
+  "marketplace.plugin.postman.description":
+    "Postman ให้เอเจนต์อ่านและอัปเดตเวิร์กสเปซ คอลเลกชัน environment และสเปก API ในบัญชี Postman ของผู้ใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Postman ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.postman.app":
+    "เข้าถึงเวิร์กสเปซ คอลเลกชัน environment และสเปก ผ่านเซิร์ฟเวอร์ MCP ของ Postman โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.postman.prompt.collections": "แสดงรายการคอลเลกชันในเวิร์กสเปซทีมของฉัน",
+  "marketplace.plugin.postman.prompt.document": "เขียนเอกสารสำหรับคำขอในคอลเลกชัน Payments API ของฉัน",
+  "marketplace.plugin.profound.tagline": "การวิเคราะห์การมองเห็นในการค้นหาด้วย AI",
+  "marketplace.plugin.profound.description":
+    "Profound ให้เอเจนต์อ่านว่าแบรนด์ปรากฏในเครื่องมือตอบคำถามด้วย AI อย่างไร รวมถึงการมองเห็น การอ้างอิง และข้อมูลพรอมต์ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Profound ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.profound.app":
+    "รายงานการมองเห็น การอ้างอิง และพรอมต์ ผ่านเซิร์ฟเวอร์ MCP ของ Profound โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.profound.prompt.visibility": "การมองเห็นแบรนด์ของเราในคำตอบของ AI เปลี่ยนไปอย่างไรในเดือนนี้",
+  "marketplace.plugin.profound.prompt.citations": "โดเมนไหนถูกอ้างอิงบ่อยที่สุดในคำตอบเกี่ยวกับหมวดหมู่ของเรา",
+  "marketplace.plugin.profound.prompt.competitors": "เปรียบเทียบการมองเห็นของเรากับคู่แข่งสามรายแรก",
+  "marketplace.plugin.public.tagline": "บัญชีนายหน้าซื้อขายและการเทรด",
+  "marketplace.plugin.public.description":
+    "Public ให้เอเจนต์อ่านบัญชี พอร์ต ประวัติคำสั่งซื้อขาย และราคาตลาดของลูกค้า Public และดูตัวอย่างและส่งคำสั่งซื้อขาย ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Public ของตัวเองผ่านเบราว์เซอร์ และคำสั่งซื้อขายที่ส่งผ่านบัญชีนี้เป็นคำสั่งจริงที่ใช้เงินจริง",
+  "marketplace.plugin.public.app": "บัญชี พอร์ต ข้อมูลตลาด และคำสั่งซื้อขาย ผ่านเซิร์ฟเวอร์ MCP ของ Public โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.public.prompt.portfolio": "สรุปพอร์ต Public ของฉันและการเคลื่อนไหวของวันนี้",
+  "marketplace.plugin.public.prompt.quotes": "ราคาล่าสุดของ AAPL และ MSFT เป็นเท่าไร",
+  "marketplace.plugin.public.prompt.orders": "คำสั่งซื้อขายไหนของฉันจับคู่สำเร็จในสัปดาห์นี้",
+  "marketplace.plugin.pylon.tagline": "ปัญหาซัพพอร์ตลูกค้า",
+  "marketplace.plugin.pylon.description":
+    "Pylon ให้เอเจนต์ค้นหาและอัปเดตปัญหาซัพพอร์ต บัญชี และรายชื่อติดต่อในเวิร์กสเปซ Pylon ของผู้ใช้ที่ลงชื่อเข้าใช้ ผู้ดูแล Pylon ต้องเปิดการเข้าถึง MCP สำหรับเวิร์กสเปซก่อน",
+  "marketplace.plugin.pylon.app": "ปัญหาซัพพอร์ต บัญชี และรายชื่อติดต่อ ผ่านเซิร์ฟเวอร์ MCP ของ Pylon โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.pylon.prompt.waiting": "ปัญหาที่มีความสำคัญสูงไหนที่ยังรอคำตอบจากเรา",
+  "marketplace.plugin.pylon.prompt.accountIssues": "สรุปปัญหาที่เปิดอยู่ของบัญชี Acme",
+  "marketplace.plugin.pylon.prompt.draftReply": "ร่างข้อความตอบปัญหาล่าสุดเกี่ยวกับข้อผิดพลาดในการลงชื่อเข้าใช้",
+  "marketplace.plugin.qonto.tagline": "บริการธนาคารธุรกิจและบัตร",
+  "marketplace.plugin.qonto.description":
+    "Qonto ให้เอเจนต์อ่านบัญชีธุรกิจ ยอดคงเหลือ บัตร และธุรกรรม และดำเนินการกับข้อมูล Qonto ภายในสิทธิ์ของผู้ใช้ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Qonto ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.qonto.app": "บัญชี บัตร และธุรกรรม ผ่านเซิร์ฟเวอร์ MCP ของ Qonto โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.qonto.prompt.balances": "ยอดคงเหลือของแต่ละบัญชี Qonto ของฉันเป็นเท่าไร",
+  "marketplace.plugin.qonto.prompt.missingReceipts": "แสดงรายการธุรกรรมบัตรของเดือนที่แล้วที่ไม่มีใบเสร็จ",
+  "marketplace.plugin.qonto.prompt.spendCategories": "สรุปการใช้จ่ายของเราในไตรมาสนี้แยกตามหมวดหมู่",
+  "marketplace.plugin.quo.tagline": "สายโทรศัพท์และข้อความสำหรับธุรกิจ",
+  "marketplace.plugin.quo.description":
+    "Quo (เดิมชื่อ OpenPhone) ให้เอเจนต์อ่านสายโทร ข้อความ บทถอดเสียงการโทร และรายชื่อติดต่อในเวิร์กสเปซ Quo ของผู้ใช้ที่ลงชื่อเข้าใช้ และส่งข้อความ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Quo ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.quo.app": "สายโทร ข้อความ บทถอดเสียง และรายชื่อติดต่อ ผ่านเซิร์ฟเวอร์ MCP ของ Quo โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.quo.prompt.missedCalls": "สรุปสายที่ฉันพลาดเมื่อวาน",
+  "marketplace.plugin.quo.prompt.lastCall": "ลูกค้าพูดอะไรในสายล่าสุดของฉันกับ Jordan",
+  "marketplace.plugin.quo.prompt.draftText": "ร่างข้อความตอบกลับข้อความที่ยังไม่ได้อ่านล่าสุด",
+  "marketplace.plugin.raindrop.tagline": "บุ๊กมาร์กและไฮไลต์",
+  "marketplace.plugin.raindrop.description":
+    "Raindrop.io ให้เอเจนต์ค้นหา บันทึก และจัดระเบียบบุ๊กมาร์ก คอลเลกชัน แท็ก และไฮไลต์ของผู้ใช้ที่ลงชื่อเข้าใช้ เซิร์ฟเวอร์ MCP อยู่ในช่วงเบต้าและต้องใช้แพ็กเกจ Raindrop.io Pro",
+  "marketplace.plugin.raindrop.app":
+    "บุ๊กมาร์ก คอลเลกชัน แท็ก และไฮไลต์ ผ่านเซิร์ฟเวอร์ MCP ของ Raindrop.io โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.raindrop.prompt.findSaved": "หาบทความที่ฉันบันทึกไว้เกี่ยวกับประสิทธิภาพของ TypeScript",
+  "marketplace.plugin.raindrop.prompt.untagged": "บุ๊กมาร์กไหนในคอลเลกชัน Unsorted ของฉันที่ไม่มีแท็ก",
+  "marketplace.plugin.raindrop.prompt.highlights": "สรุปไฮไลต์ที่ฉันบันทึกไว้ในเดือนนี้",
+  "marketplace.plugin.ramp.tagline": "การใช้จ่าย บัตร และบิล",
+  "marketplace.plugin.ramp.description":
+    "Ramp ให้เอเจนต์ทำงานกับข้อมูลการใช้จ่าย เช่น ธุรกรรม บัตร และบิล ในฐานะผู้ใช้ที่ลงชื่อเข้าใช้ ภายในสิทธิ์ของผู้ใช้นั้น ตอนลงชื่อเข้าใช้ ผู้ใช้เลือกการเข้าถึงแบบเต็มหรือแบบอ่านอย่างเดียว",
+  "marketplace.plugin.ramp.app": "ธุรกรรม บัตร และบิล ผ่านเซิร์ฟเวอร์ MCP ของ Ramp โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.ramp.prompt.missingReceipts": "ธุรกรรมบัตรของฉันในเดือนนี้รายการไหนยังไม่มีใบเสร็จ",
+  "marketplace.plugin.ramp.prompt.departmentSpend": "สรุปการใช้จ่ายด้วยบัตรบริษัทของไตรมาสที่แล้วแยกตามแผนก",
+  "marketplace.plugin.ramp.prompt.bills": "บิลไหนครบกำหนดภายในสองสัปดาห์ข้างหน้า",
+  "marketplace.plugin.readai.tagline": "รายงานและบทถอดเสียงการประชุม",
+  "marketplace.plugin.readai.description":
+    "Read AI ให้เอเจนต์ค้นหาและอ่านรายงานการประชุม สรุป บทถอดเสียง และรายการสิ่งที่ต้องทำของผู้ใช้ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Read AI ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.readai.app":
+    "รายงานการประชุม บทถอดเสียง และรายการสิ่งที่ต้องทำ ผ่านเซิร์ฟเวอร์ MCP ของ Read AI โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.readai.prompt.yesterday": "สรุปการประชุมของฉันเมื่อวาน",
+  "marketplace.plugin.readai.prompt.actionItems": "สัปดาห์นี้มีรายการสิ่งที่ต้องทำอะไรมอบหมายให้ฉันบ้าง",
+  "marketplace.plugin.readai.prompt.decision": "ในการซิงก์ผลิตภัณฑ์ครั้งล่าสุด เราตัดสินใจอะไรเกี่ยวกับวันเปิดตัว",
+  "marketplace.plugin.readwise.tagline": "ไฮไลต์และบทความที่บันทึกไว้",
+  "marketplace.plugin.readwise.description":
+    "Readwise ให้เอเจนต์ค้นหาไฮไลต์ของผู้ใช้ที่ลงชื่อเข้าใช้ และอ่านเอกสารที่บันทึกไว้ใน Readwise Reader ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Readwise ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.readwise.app": "ไฮไลต์และเอกสารใน Reader ผ่านเซิร์ฟเวอร์ MCP ของ Readwise โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.readwise.prompt.topicHighlights": "หาไฮไลต์ของฉันเกี่ยวกับการสร้างนิสัย",
+  "marketplace.plugin.readwise.prompt.unread": "สัปดาห์นี้ฉันบันทึกอะไรลง Reader ไว้ที่ยังไม่ได้อ่านบ้าง",
+  "marketplace.plugin.readwise.prompt.bookSummary": "สรุปไฮไลต์จากหนังสือเล่มล่าสุดที่ฉันอ่านจบ",
+  "marketplace.plugin.refero.tagline": "ตัวอย่างการออกแบบ UI",
+  "marketplace.plugin.refero.description":
+    "Refero ให้เอเจนต์ค้นหาคลังหน้าจอ ขั้นตอน และสไตล์จากแอปและเว็บไซต์จริงเพื่อใช้เป็นแนวทางการออกแบบ ต้องมีการสมัครสมาชิก Refero Pro",
+  "marketplace.plugin.refero.app": "ค้นหาตัวอย่างการออกแบบ ผ่านเซิร์ฟเวอร์ MCP ของ Refero โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.refero.prompt.onboarding": "หาหน้าจอการเริ่มต้นใช้งานจากแอปฟินเทค",
+  "marketplace.plugin.refero.prompt.pricing": "แสดงหน้าราคาที่มีสวิตช์สลับรายเดือนและรายปีให้ฉันดู",
+  "marketplace.plugin.refero.prompt.emptyStates": "หาดีไซน์สถานะว่างสำหรับแอปจัดการงาน",
+  "marketplace.plugin.restream.tagline": "ไลฟ์สตรีมและการบันทึก",
+  "marketplace.plugin.restream.description":
+    "Restream ให้เอเจนต์อ่านและจัดการอีเวนต์สตรีม ปลายทาง การบันทึก คลิป และสถิติสตรีมในบัญชีของผู้ใช้ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Restream ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.restream.app":
+    "อีเวนต์ ปลายทาง การบันทึก และสถิติ ผ่านเซิร์ฟเวอร์ MCP ของ Restream โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.restream.prompt.upcoming": "แสดงรายการสตรีมที่ตั้งเวลาไว้ในเร็ว ๆ นี้ของฉัน",
+  "marketplace.plugin.restream.prompt.viewers": "ปลายทางไหนของฉันมีผู้ชมมากที่สุดในสตรีมล่าสุด",
+  "marketplace.plugin.restream.prompt.recordings": "หาการบันทึกสตรีมของฉันจากสัปดาห์ที่แล้ว",
+  "marketplace.plugin.riverside.tagline": "การบันทึก คลิป และบทถอดเสียง",
+  "marketplace.plugin.riverside.description":
+    "Riverside ให้เอเจนต์ค้นหาบทถอดเสียงของการบันทึก ทำคลิป และแก้ไขการบันทึกในสตูดิโอของผู้ใช้ที่ลงชื่อเข้าใช้ ต้องใช้แพ็กเกจ Riverside Grow ขึ้นไป",
+  "marketplace.plugin.riverside.app": "การบันทึก คลิป และบทถอดเสียง ผ่านเซิร์ฟเวอร์ MCP ของ Riverside โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.riverside.prompt.findTopic": "หาช่วงที่แขกของฉันพูดเรื่องราคาในตอนของสัปดาห์ที่แล้ว",
+  "marketplace.plugin.riverside.prompt.clipIdeas": "แนะนำคลิปสั้นสามคลิปจากการบันทึกล่าสุดของฉัน",
+  "marketplace.plugin.riverside.prompt.transcriptSummary": "สรุปบทถอดเสียงของการบันทึกล่าสุดของฉัน",
+  "marketplace.plugin.roam.tagline": "โน้ตและหน้าแบบกราฟ",
+  "marketplace.plugin.roam.description":
+    "Roam Research ให้เอเจนต์ค้นหา อ่าน และเพิ่มบล็อกและหน้าในกราฟ Roam ของผู้ใช้ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Roam ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.roam.app": "ค้นหากราฟ หน้า และบล็อก ผ่านเซิร์ฟเวอร์ MCP ของ Roam Research โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.roam.prompt.dailyNotes": "สัปดาห์นี้ฉันเขียนอะไรไว้ในโน้ตรายวันบ้าง",
+  "marketplace.plugin.roam.prompt.backlinks": "หาบล็อกทั้งหมดที่ลิงก์ไปยัง [[Project Atlas]]",
+  "marketplace.plugin.roam.prompt.addNotes": "เพิ่มบล็อกที่มีบันทึกการประชุมวันนี้ลงในหน้ารายวันของฉัน",
+  "marketplace.plugin.runpod.tagline": "GPU pod และ serverless",
+  "marketplace.plugin.runpod.description":
+    "Runpod ให้เอเจนต์แสดงรายการและจัดการ pod, serverless endpoint, เทมเพลต และ network volume ในบัญชีของผู้ใช้ที่ลงชื่อเข้าใช้ pod และ endpoint ที่เอเจนต์สร้างใช้เครดิตของบัญชี",
+  "marketplace.plugin.runpod.app":
+    "pod, serverless endpoint, เทมเพลต และ volume ผ่านเซิร์ฟเวอร์ MCP ของ Runpod โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.runpod.prompt.runningPods": "แสดงรายการ pod ที่กำลังรันของฉันและประเภท GPU",
+  "marketplace.plugin.runpod.prompt.volumes": "ฉันมี network volume อะไรบ้าง และอยู่ในดาต้าเซ็นเตอร์ไหน",
+  "marketplace.plugin.runpod.prompt.templates": "แสดงเทมเพลตที่ฉันสร้างไว้",
+  "marketplace.plugin.runway.tagline": "สร้างรูปภาพและวิดีโอด้วย AI",
+  "marketplace.plugin.runway.description":
+    "Runway ให้เอเจนต์สร้างรูปภาพและวิดีโอด้วยโมเดล Runway ในบัญชีของผู้ใช้ที่ลงชื่อเข้าใช้ การสร้างแต่ละครั้งใช้เครดิตของบัญชี",
+  "marketplace.plugin.runway.app": "สร้างรูปภาพและวิดีโอ ผ่านเซิร์ฟเวอร์ MCP ของ Runway โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.runway.prompt.productImage": "สร้างภาพสินค้าสี่เหลี่ยมจัตุรัสของแก้วมักเซรามิกบนโต๊ะไม้",
+  "marketplace.plugin.runway.prompt.shortVideo": "ทำวิดีโอยาว 5 วินาทีของเรือกระดาษในสายฝน",
+  "marketplace.plugin.runway.prompt.imageToVideo": "เปลี่ยนภาพนี้เป็นวิดีโอสั้นที่กล้องแพนช้า ๆ",
+  "marketplace.plugin.ryze.tagline": "การวิเคราะห์แคมเปญโฆษณา",
+  "marketplace.plugin.ryze.description":
+    "Ryze AI ให้เอเจนต์อ่านและวิเคราะห์ผลลัพธ์แคมเปญ Google Ads และ Meta Ads ในบัญชีโฆษณาที่ผู้ใช้ที่ลงชื่อเข้าใช้เชื่อมต่อกับ Ryze AI",
+  "marketplace.plugin.ryze.app":
+    "การวิเคราะห์ Google Ads และ Meta Ads ผ่านเซิร์ฟเวอร์ MCP ของ Ryze AI โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.ryze.prompt.costPerConversion": "แคมเปญ Google Ads ไหนมีต้นทุนต่อคอนเวอร์ชันสูงที่สุดในสัปดาห์ที่แล้ว",
+  "marketplace.plugin.ryze.prompt.metaRoas": "เปรียบเทียบค่าใช้จ่ายและ ROAS ของ Meta Ads ใน 30 วันที่ผ่านมา",
+  "marketplace.plugin.ryze.prompt.lowPerformers": "ชุดโฆษณาไหนทำผลงานแย่จนฉันควรตรวจสอบ",
+  "marketplace.plugin.salesloft.tagline": "ไปป์ไลน์การขายและ cadence",
+  "marketplace.plugin.salesloft.description":
+    "Salesloft ให้เอเจนต์อ่านข้อมูลบุคคล บัญชี cadence สายโทร และดีลในเวิร์กสเปซ Salesloft ของผู้ใช้ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Salesloft ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.salesloft.app":
+    "บุคคล บัญชี cadence สายโทร และดีล ผ่านเซิร์ฟเวอร์ MCP ของ Salesloft โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.salesloft.prompt.staleDeals": "ดีลไหนของฉันไม่มีความเคลื่อนไหวมาสองสัปดาห์",
+  "marketplace.plugin.salesloft.prompt.callSummary": "สรุปสายล่าสุดของฉันกับบัญชี Acme",
+  "marketplace.plugin.salesloft.prompt.replies": "ใครใน cadence ของฉันตอบกลับในสัปดาห์นี้",
+  "marketplace.plugin.sanity.tagline": "คิวรีคอนเทนต์และเอกสาร",
+  "marketplace.plugin.sanity.description":
+    "Sanity ให้เอเจนต์รันคิวรี GROQ อ่านและแก้ไขเอกสาร และค้นหาเอกสาร Sanity ในโปรเจกต์ของผู้ใช้ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Sanity ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.sanity.app":
+    "คิวรี GROQ เอกสาร และค้นหาเอกสารคู่มือ ผ่านเซิร์ฟเวอร์ MCP ของ Sanity โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.sanity.prompt.recentPosts": "แสดงรายการโพสต์บล็อกที่เผยแพร่ในเดือนนี้ในชุดข้อมูล production ของฉัน",
+  "marketplace.plugin.sanity.prompt.groq": "เขียนคิวรี GROQ สำหรับสินค้าทั้งหมดที่ไม่มีรูปภาพ",
+  "marketplace.plugin.sanity.prompt.draftDoc": "ร่างเอกสารบทความใหม่ชื่อ “Spring release notes”",
+  "marketplace.plugin.scrapecreators.tagline": "ข้อมูลโซเชียลมีเดียสาธารณะ",
+  "marketplace.plugin.scrapecreators.description":
+    "Scrape Creators ให้เอเจนต์อ่านโปรไฟล์ โพสต์ และความคิดเห็นสาธารณะจากแพลตฟอร์มโซเชียล เช่น TikTok, Instagram และ YouTube ตอนลงชื่อเข้าใช้ ผู้ใช้ใส่คีย์ API ของ Scrape Creators ในเบราว์เซอร์ และแต่ละคำขอใช้เครดิตของบัญชี",
+  "marketplace.plugin.scrapecreators.app":
+    "โปรไฟล์และโพสต์โซเชียลมีเดียสาธารณะ ผ่านเซิร์ฟเวอร์ MCP ของ Scrape Creators โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.scrapecreators.prompt.latestPosts": "ดึงโพสต์ล่าสุด 10 โพสต์จากบัญชี Instagram @nasa",
+  "marketplace.plugin.scrapecreators.prompt.followers": "เปรียบเทียบจำนวนผู้ติดตาม TikTok ของ @nike และ @adidas",
+  "marketplace.plugin.scrapecreators.prompt.channelVideos": "สรุปวิดีโอล่าสุดในช่อง YouTube MKBHD",
+  "marketplace.plugin.searchatlas.tagline": "ข้อมูล SEO คอนเทนต์ และโฆษณา",
+  "marketplace.plugin.searchatlas.description":
+    "Search Atlas ให้เอเจนต์อ่านข้อมูล SEO การตรวจสอบไซต์ คอนเทนต์ และ PPC ในบัญชี Search Atlas ของผู้ใช้ที่ลงชื่อเข้าใช้",
+  "marketplace.plugin.searchatlas.app":
+    "ข้อมูล SEO การตรวจสอบไซต์ คอนเทนต์ และ PPC ผ่านเซิร์ฟเวอร์ MCP ของ Search Atlas โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.searchatlas.prompt.lostRank": "คีย์เวิร์ดไหนของเว็บไซต์ฉันที่อันดับตกในสัปดาห์นี้",
+  "marketplace.plugin.searchatlas.prompt.audit": "สรุปปัญหาสำคัญจากการตรวจสอบไซต์ล่าสุดของฉัน",
+  "marketplace.plugin.searchatlas.prompt.outline": "ร่างโครงร่างโพสต์บล็อกเกี่ยวกับ SEO ท้องถิ่น",
+  "marketplace.plugin.semrush.tagline": "ข้อมูล SEO และทราฟฟิก",
+  "marketplace.plugin.semrush.description":
+    "Semrush ให้เอเจนต์อ่านข้อมูลคีย์เวิร์ด โดเมน แบ็กลิงก์ และทราฟฟิกด้วยบัญชี Semrush ของผู้ใช้ที่ลงชื่อเข้าใช้ คำขอใช้หน่วย API ของบัญชีนั้น",
+  "marketplace.plugin.semrush.app":
+    "ข้อมูลคีย์เวิร์ด โดเมน แบ็กลิงก์ และทราฟฟิก ผ่านเซิร์ฟเวอร์ MCP ของ Semrush โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.semrush.prompt.competitors": "โดเมนไหนแข่งกับ notion.so ในการค้นหาออร์แกนิก",
+  "marketplace.plugin.semrush.prompt.longTail": "หาคีย์เวิร์ด long-tail เกี่ยวกับรองเท้าวิ่งที่แข่งขันต่ำ",
+  "marketplace.plugin.semrush.prompt.backlinks": "เปรียบเทียบโปรไฟล์แบ็กลิงก์ของ asana.com และ monday.com",
+  "marketplace.plugin.seranking.tagline": "ข้อมูล SEO และการตรวจสอบไซต์",
+  "marketplace.plugin.seranking.description":
+    "SE Ranking ให้เอเจนต์อ่านข้อมูลคีย์เวิร์ด แบ็กลิงก์ คู่แข่ง และการตรวจสอบไซต์ด้วยบัญชี SE Ranking ของผู้ใช้ที่ลงชื่อเข้าใช้",
+  "marketplace.plugin.seranking.app":
+    "ข้อมูลคีย์เวิร์ด แบ็กลิงก์ คู่แข่ง และการตรวจสอบ ผ่านเซิร์ฟเวอร์ MCP ของ SE Ranking โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.seranking.prompt.rankings": "คีย์เวิร์ดที่ฉันติดตามเคลื่อนไหวอย่างไรในสัปดาห์นี้",
+  "marketplace.plugin.seranking.prompt.competitorKeywords": "คู่แข่งอันดับต้นของฉันติดอันดับคีย์เวิร์ดไหนที่ฉันไม่ติด",
+  "marketplace.plugin.seranking.prompt.auditErrors": "แสดงรายการข้อผิดพลาดที่ร้ายแรงที่สุดจากการตรวจสอบไซต์ล่าสุดของฉัน",
+  "marketplace.plugin.servicem8.tagline": "งานบริการภาคสนาม",
+  "marketplace.plugin.servicem8.description":
+    "ServiceM8 ให้เอเจนต์ค้นหาและอัปเดตงาน ลูกค้า ใบเสนอราคา และตารางงานในบัญชี ServiceM8 ของผู้ใช้ที่ลงชื่อเข้าใช้",
+  "marketplace.plugin.servicem8.app":
+    "งาน ลูกค้า ใบเสนอราคา และการจัดตาราง ผ่านเซิร์ฟเวอร์ MCP ของ ServiceM8 โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.servicem8.prompt.tomorrow": "พรุ่งนี้มีงานไหนตั้งเวลาไว้บ้าง",
+  "marketplace.plugin.servicem8.prompt.openQuotes": "แสดงรายการใบเสนอราคาที่ส่งในเดือนนี้ที่ยังไม่ได้รับการยอมรับ",
+  "marketplace.plugin.servicem8.prompt.jobNote": "ร่างโน้ตงานสำหรับการซ่อมท่อน้ำที่ 12 King Street",
+  "marketplace.plugin.smartlead.tagline": "แคมเปญอีเมลหาลูกค้าใหม่",
+  "marketplace.plugin.smartlead.description":
+    "Smartlead ให้เอเจนต์อ่านและจัดการแคมเปญอีเมล ลีด และบัญชีผู้ส่ง และตรวจสอบสถิติแคมเปญและอัตราการส่งถึงกล่องจดหมายในบัญชี Smartlead ของผู้ใช้ที่ลงชื่อเข้าใช้",
+  "marketplace.plugin.smartlead.app":
+    "แคมเปญ ลีด และอัตราการส่งถึงกล่องจดหมาย ผ่านเซิร์ฟเวอร์ MCP ของ Smartlead โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.smartlead.prompt.replyRates": "แคมเปญไหนมีอัตราการตอบกลับสูงที่สุดในสัปดาห์ที่แล้ว",
+  "marketplace.plugin.smartlead.prompt.warmup": "บัญชีอีเมลไหนของฉันมีปัญหาการ warmup",
+  "marketplace.plugin.smartlead.prompt.draftSequence": "ร่างลำดับการติดตามผลสามขั้นตอนสำหรับแคมเปญใหม่ แต่ยังไม่ต้องเริ่ม",
+  "marketplace.plugin.snaptrade.tagline": "ข้อมูลพอร์ตนายหน้าซื้อขาย",
+  "marketplace.plugin.snaptrade.description":
+    "SnapTrade ให้เอเจนต์อ่านยอดคงเหลือ สถานะการถือครอง คำสั่งซื้อขาย และความเคลื่อนไหวของบัญชีจากบัญชีนายหน้าที่ผู้ใช้ที่ลงชื่อเข้าใช้เชื่อมต่อกับ SnapTrade เซิร์ฟเวอร์นี้เป็นแบบอ่านอย่างเดียวและส่งคำสั่งซื้อขายไม่ได้",
+  "marketplace.plugin.snaptrade.app":
+    "ยอดคงเหลือ สถานะการถือครอง คำสั่งซื้อขาย และความเคลื่อนไหว ผ่านเซิร์ฟเวอร์ MCP ของ SnapTrade โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.snaptrade.prompt.positions": "สรุปสถานะการถือครองของฉันในบัญชีนายหน้าที่เชื่อมต่อทั้งหมด",
+  "marketplace.plugin.snaptrade.prompt.balances": "แต่ละบัญชีนายหน้าของฉันมีเงินสดเท่าไร",
+  "marketplace.plugin.snaptrade.prompt.activity": "เดือนที่แล้วฉันได้รับเงินปันผลอะไรบ้าง",
+  "marketplace.plugin.sonarqube.tagline": "ปัญหาคุณภาพโค้ดและความปลอดภัย",
+  "marketplace.plugin.sonarqube.description":
+    "SonarQube Cloud ให้เอเจนต์อ่านปัญหา security hotspot สถานะ quality gate และเมตริกของโปรเจกต์ในองค์กรของผู้ใช้ที่ลงชื่อเข้าใช้ ที่อยู่นี้ใช้กับภูมิภาค EU ของ SonarQube Cloud",
+  "marketplace.plugin.sonarqube.app":
+    "ปัญหา security hotspot และ quality gate ผ่านเซิร์ฟเวอร์ MCP ของ SonarQube Cloud โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.sonarqube.prompt.qualityGate": "quality gate ผ่านบนแบรนช์ main ของโปรเจกต์ฉันไหม",
+  "marketplace.plugin.sonarqube.prompt.criticalIssues": "แสดงรายการปัญหาระดับวิกฤตในโปรเจกต์ของฉันที่ยังเปิดอยู่",
+  "marketplace.plugin.sonarqube.prompt.hotspot": "อธิบาย security hotspot ล่าสุดในโปรเจกต์ของฉันและแนะนำวิธีแก้",
+  "marketplace.plugin.spacefast.tagline": "เผยแพร่หน้าเว็บเป็น Space",
+  "marketplace.plugin.spacefast.description":
+    "Spacefast ให้เอเจนต์เผยแพร่เว็บไซต์ รายงาน และแดชบอร์ดเป็น Space และแสดงรายการและอัปเดต Space ของผู้ใช้ที่ลงชื่อเข้าใช้",
+  "marketplace.plugin.spacefast.app": "เผยแพร่และอัปเดต Space ผ่านเซิร์ฟเวอร์ MCP ของ Spacefast โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.spacefast.prompt.publishReport": "เผยแพร่รายงานนี้เป็น Space",
+  "marketplace.plugin.spacefast.prompt.listSpaces": "แสดงรายการ Space ของฉันและเวลาที่แต่ละอันอัปเดตล่าสุด",
+  "marketplace.plugin.spacefast.prompt.bakerySite": "ทำเว็บไซต์หน้าเดียวสำหรับร้านเบเกอรีของฉัน แล้วเผยแพร่เป็น Space",
+  "marketplace.plugin.speko.tagline": "เอเจนต์เสียง AI",
+  "marketplace.plugin.speko.description":
+    "Speko ให้เอเจนต์สร้างและจัดการเอเจนต์เสียง AI และอ่านสายโทร เซสชัน ฐานความรู้ และการประเมินของเอเจนต์เหล่านั้นในบัญชี Speko ของผู้ใช้ที่ลงชื่อเข้าใช้",
+  "marketplace.plugin.speko.app": "เอเจนต์เสียง สายโทร และฐานความรู้ ผ่านเซิร์ฟเวอร์ MCP ของ Speko โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.speko.prompt.listAgents": "แสดงรายการเอเจนต์เสียงของฉันและหมายเลขโทรศัพท์",
+  "marketplace.plugin.speko.prompt.todayCalls": "สรุปสายที่เอเจนต์ซัพพอร์ตของฉันรับในวันนี้",
+  "marketplace.plugin.speko.prompt.draftPrompt": "ร่างพรอมต์ระบบสำหรับเอเจนต์เสียงที่จองนัดทำฟัน",
+  "marketplace.plugin.square.tagline": "การชำระเงิน คำสั่งซื้อ และแคตตาล็อก",
+  "marketplace.plugin.square.description":
+    "Square ให้เอเจนต์อ่านและจัดการการชำระเงิน คำสั่งซื้อ รายการในแคตตาล็อก ลูกค้า และสินค้าคงคลังในบัญชี Square ของผู้ขายที่ลงชื่อเข้าใช้",
+  "marketplace.plugin.square.app":
+    "การชำระเงิน คำสั่งซื้อ แคตตาล็อก และลูกค้า ผ่านเซิร์ฟเวอร์ MCP ของ Square โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.square.prompt.sales": "เมื่อวานยอดขายรวมของฉันเป็นเท่าไร",
+  "marketplace.plugin.square.prompt.lowStock": "รายการไหนในแคตตาล็อกที่สต็อกเหลือน้อย",
+  "marketplace.plugin.square.prompt.regulars": "ลูกค้าคนไหนมาเกินห้าครั้งในเดือนนี้",
+  "marketplace.plugin.statsig.tagline": "Feature gate และการทดลอง",
+  "marketplace.plugin.statsig.description":
+    "Statsig ให้เอเจนต์ค้นหา feature gate, dynamic config, การทดลอง และเมตริกในโปรเจกต์ Statsig และร่างการเปลี่ยนแปลงที่ยังต้องผ่านกฎการตรวจสอบของโปรเจกต์ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Statsig ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.statsig.app":
+    "ค้นหาและแก้ไข feature gate การทดลอง และเมตริก ผ่านเซิร์ฟเวอร์ MCP ของ Statsig โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.statsig.prompt.staleGates": "feature gate ไหนเปิดให้ทุกคนใช้เต็มรูปแบบมานานกว่าหนึ่งเดือนและลบทิ้งได้",
+  "marketplace.plugin.statsig.prompt.experimentResults": "สรุปผลการทดลอง checkout จนถึงตอนนี้",
+  "marketplace.plugin.statsig.prompt.gateDraft": "ร่าง feature gate ใหม่สำหรับหน้าค้นหาเบต้าที่กำหนดเป้าหมายเฉพาะผู้ใช้ภายใน",
+  "marketplace.plugin.sunsama.tagline": "การวางแผนรายวันและงาน",
+  "marketplace.plugin.sunsama.description":
+    "Sunsama ให้เอเจนต์อ่านแผนรายวัน สร้างและอัปเดตงานและงานย่อย และจัดระเบียบเป็นช่อง ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Sunsama ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.sunsama.app": "จัดการแผนรายวัน งาน และงานย่อย ผ่านเซิร์ฟเวอร์ MCP ของ Sunsama โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.sunsama.prompt.today": "วันนี้ฉันมีแผนอะไรบ้าง และวางแผนเวลาไว้เท่าไร",
+  "marketplace.plugin.sunsama.prompt.backlog": "งานไหนใน backlog ของฉันที่ยังไม่มีการประเมินเวลา",
+  "marketplace.plugin.sunsama.prompt.addTask": "เพิ่มงานสำหรับพรุ่งนี้เพื่อตรวจงบประมาณรายไตรมาส ประเมินเวลา 30 นาที",
+  "marketplace.plugin.superhuman.tagline": "อีเมลและปฏิทิน",
+  "marketplace.plugin.superhuman.description":
+    "Superhuman Mail ให้เอเจนต์ค้นหากล่องจดหมาย อ่านเธรด ร่างข้อความตอบกลับ และค้นหากิจกรรมในปฏิทินในบัญชี Superhuman ที่ลงชื่อเข้าใช้ ฉบับร่างจะแสดงใน Superhuman Mail ให้ผู้ใช้ตรวจสอบ",
+  "marketplace.plugin.superhuman.app":
+    "ค้นหากล่องจดหมาย อ่านเธรด ร่างข้อความตอบกลับ และค้นหาปฏิทิน ผ่านเซิร์ฟเวอร์ MCP ของ Superhuman โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.superhuman.prompt.inboxSummary": "สรุปอีเมลที่ยังไม่ได้อ่านตั้งแต่เช้านี้ที่ต้องตอบกลับ",
+  "marketplace.plugin.superhuman.prompt.findThread": "หาเธรดล่าสุดกับเอเจนซีออกแบบเรื่องวันเปิดตัว",
+  "marketplace.plugin.superhuman.prompt.draftReply": "ร่างข้อความตอบ Anna โดยเสนอให้ประชุมบ่ายวันพฤหัสบดี",
+  "marketplace.plugin.superme.tagline": "คำแนะนำจากผู้มีประสบการณ์",
+  "marketplace.plugin.superme.description":
+    "SuperMe ให้เอเจนต์ถามคำถามกับโปรไฟล์ AI ที่ผู้เชี่ยวชาญฝึกจากงานเขียนและผลงานของตัวเอง และรับคำตอบที่อิงจากประสบการณ์ของพวกเขา ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี SuperMe ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.superme.app":
+    "ถามคำถามกับโปรไฟล์ AI ของผู้เชี่ยวชาญ ผ่านเซิร์ฟเวอร์ MCP ของ SuperMe โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.superme.prompt.pricingAdvice": "ถามคนที่เคยทำสตาร์ตอัป B2B ว่าพวกเขาตั้งราคาแรกอย่างไร",
+  "marketplace.plugin.superme.prompt.hiring": "ผู้จัดการวิศวกรรมที่มีประสบการณ์พูดอย่างไรเกี่ยวกับการจ้างวิศวกรแพลตฟอร์มคนแรก",
+  "marketplace.plugin.superme.prompt.fundraise": "หาคนที่เคยระดมทุนรอบ seed และสรุปคำแนะนำของพวกเขาเรื่องการอัปเดตนักลงทุน",
+  "marketplace.plugin.supermemory.tagline": "ความจำข้ามบทสนทนา",
+  "marketplace.plugin.supermemory.description":
+    "Supermemory ให้เอเจนต์บันทึกข้อเท็จจริงและความชอบ และเรียกคืนภายหลังในบทสนทนาและเครื่องมืออื่น ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Supermemory ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.supermemory.app": "บันทึกและเรียกคืนความจำ ผ่านเซิร์ฟเวอร์ MCP ของ Supermemory โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.supermemory.prompt.recall": "คุณจำอะไรได้บ้างเกี่ยวกับความชอบของฉันในการรีวิวโค้ด",
+  "marketplace.plugin.supermemory.prompt.save": "จำไว้ว่าฐานข้อมูล staging จะย้ายไปภูมิภาคใหม่ในสัปดาห์หน้า",
+  "marketplace.plugin.supermemory.prompt.project": "เดือนที่แล้วเราตัดสินใจอะไรเกี่ยวกับโปรเจกต์การเริ่มต้นใช้งาน",
+  "marketplace.plugin.svelte.tagline": "เอกสาร Svelte และ SvelteKit",
+  "marketplace.plugin.svelte.description":
+    "Svelte ให้เอเจนต์ใช้เอกสาร Svelte 5 และ SvelteKit ล่าสุด ตรวจคอมโพเนนต์ Svelte หาปัญหา และสร้างลิงก์ Playground ไม่ต้องมีบัญชีและไม่ต้องใช้คีย์",
+  "marketplace.plugin.svelte.app":
+    "เอกสาร Svelte การตรวจคอมโพเนนต์ และลิงก์ Playground ผ่านเซิร์ฟเวอร์ MCP ของ Svelte โดยไม่ต้องลงชื่อเข้าใช้",
+  "marketplace.plugin.svelte.prompt.runes": "ฉันจะย้ายคอมโพเนนต์นี้จาก store ไปใช้ rune ได้อย่างไร",
+  "marketplace.plugin.svelte.prompt.autofix": "ตรวจคอมโพเนนต์ Svelte นี้หาปัญหา แล้วแนะนำวิธีแก้",
+  "marketplace.plugin.svelte.prompt.load": "ฉันจะโหลดข้อมูลบนเซิร์ฟเวอร์ในหน้า SvelteKit ได้อย่างไร",
+  "marketplace.plugin.syncro.tagline": "ทิกเก็ตและแอสเซ็ตของ MSP",
+  "marketplace.plugin.syncro.description":
+    "Syncro ให้เอเจนต์อ่านและอัปเดตทิกเก็ต ลูกค้า แอสเซ็ต และใบแจ้งหนี้ในบัญชี Syncro PSA และ RMM ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Syncro ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.syncro.app":
+    "เข้าถึงทิกเก็ต ลูกค้า แอสเซ็ต และใบแจ้งหนี้ ผ่านเซิร์ฟเวอร์ MCP ของ Syncro โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.syncro.prompt.openTickets": "ทิกเก็ตที่เปิดอยู่ไหนไม่มีการอัปเดตมาสามวัน",
+  "marketplace.plugin.syncro.prompt.customerAssets": "แสดงรายการแอสเซ็ตของลูกค้า Acme Dental และการเช็กอินล่าสุด",
+  "marketplace.plugin.syncro.prompt.ticketNote": "ร่างโน้ตในทิกเก็ตเครื่องพิมพ์ที่สรุปขั้นตอนที่ทำไปแล้ว",
+  "marketplace.plugin.tableau.tagline": "การวิเคราะห์ Tableau Cloud",
+  "marketplace.plugin.tableau.description":
+    "Tableau ให้เอเจนต์ค้นหาแหล่งข้อมูลที่เผยแพร่ สืบค้นแหล่งข้อมูลเหล่านั้น และอ่านเวิร์กบุ๊ก วิว และเมตริก Pulse บน Tableau Cloud ตามสิทธิ์ของผู้ใช้ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้ไซต์ Tableau Cloud ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.tableau.app":
+    "สืบค้นแหล่งข้อมูล ค้นหาเวิร์กบุ๊กและวิว และเมตริก Pulse ผ่านเซิร์ฟเวอร์ MCP ของ Tableau โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.tableau.prompt.salesRegion": "ภูมิภาคไหนมียอดขายสูงที่สุดในไตรมาสที่แล้วในแหล่งข้อมูล Superstore",
+  "marketplace.plugin.tableau.prompt.findDashboard": "หาแดชบอร์ดเกี่ยวกับ churn ของลูกค้า และบอกว่าใครเป็นเจ้าของ",
+  "marketplace.plugin.tableau.prompt.metricTrend": "เมตริกผู้ใช้ที่ใช้งานรายสัปดาห์เปลี่ยนไปอย่างไรในเดือนที่ผ่านมา",
+  "marketplace.plugin.tavily.tagline": "ค้นหาเว็บสำหรับเอเจนต์",
+  "marketplace.plugin.tavily.description":
+    "Tavily ให้เอเจนต์ค้นหาเว็บ ดึงเนื้อหาของหน้าเว็บ และ crawl หรือทำแผนผังไซต์ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Tavily ของตัวเองผ่านเบราว์เซอร์ และการค้นหาใช้เครดิตของบัญชีนั้น",
+  "marketplace.plugin.tavily.app":
+    "ค้นหาเว็บ ดึงเนื้อหาหน้าเว็บ และ crawl ไซต์ ผ่านเซิร์ฟเวอร์ MCP ของ Tavily โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.tavily.prompt.news": "ค้นหาข่าวของสัปดาห์นี้เกี่ยวกับกฎระเบียบ AI ของ EU แล้วสรุปพร้อมแหล่งที่มา",
+  "marketplace.plugin.tavily.prompt.extract": "ดึงตารางราคาจากหน้าราคาของผู้ขาย",
+  "marketplace.plugin.tavily.prompt.siteMap": "ทำแผนผังไซต์เอกสาร และแสดงรายการหน้าที่เกี่ยวกับการยืนยันตัวตน",
+  "marketplace.plugin.tessie.tagline": "ข้อมูลรถยนต์ Tesla",
+  "marketplace.plugin.tessie.description":
+    "Tessie ให้เอเจนต์อ่านสถานะของรถ Tesla ของผู้ใช้ เช่น แบตเตอรี่ การชาร์จ ตำแหน่ง และประวัติการขับขี่ และส่งคำสั่งรถที่บัญชีอนุญาต ผู้ใช้แต่ละคนเชื่อมต่อด้วยโทเค็นการเข้าถึงจากบัญชี Tessie ของตัวเอง โทเค็นนี้ควบคุมรถได้ จึงควรให้เฉพาะเอเจนต์ที่คุณไว้ใจ",
+  "marketplace.plugin.tessie.app": "สถานะรถ ประวัติการขับขี่ และคำสั่งรถ ผ่านเซิร์ฟเวอร์ MCP ของ Tessie ด้วยโทเค็นการเข้าถึง",
+  "marketplace.plugin.tessie.prompt.battery": "ตอนนี้แบตเตอรี่และระยะทางที่วิ่งได้ของรถฉันเหลือเท่าไร",
+  "marketplace.plugin.tessie.prompt.drives": "สรุปการขับขี่ของฉันในสัปดาห์ที่แล้ว พร้อมระยะทางและพลังงานที่ใช้",
+  "marketplace.plugin.tessie.prompt.charging": "เดือนนี้ฉันชาร์จที่บ้านไปเท่าไร",
+  "marketplace.plugin.tinyfish.tagline": "ค้นหาและท่องเว็บ",
+  "marketplace.plugin.tinyfish.description":
+    "TinyFish ให้เอเจนต์ค้นหาเว็บ ดึงหน้าเว็บ และรันเอเจนต์เบราว์เซอร์ที่เปิดไปตามเว็บไซต์และดึงข้อมูล ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี TinyFish ของตัวเองผ่านเบราว์เซอร์ และการรันเบราว์เซอร์และเอเจนต์ใช้เครดิตของบัญชีนั้น",
+  "marketplace.plugin.tinyfish.app":
+    "ค้นหาเว็บ ดึงหน้าเว็บ และเอเจนต์เบราว์เซอร์ ผ่านเซิร์ฟเวอร์ MCP ของ TinyFish โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.tinyfish.prompt.comparePrices": "เปรียบเทียบราคาที่แสดงของแล็ปท็อปรุ่นนี้บนเว็บไซต์ร้านค้าสามแห่ง",
+  "marketplace.plugin.tinyfish.prompt.extractList": "รวบรวมชื่อและวันที่ของงานที่กำลังจะมาถึงจากเว็บไซต์งานประชุมนี้",
+  "marketplace.plugin.tinyfish.prompt.search": "ค้นหารีวิวล่าสุดของโต๊ะยืนทำงาน แล้วสรุปให้ฉัน",
+  "marketplace.plugin.tradingview.tagline": "ข้อมูลตลาดและการวิเคราะห์",
+  "marketplace.plugin.tradingview.description":
+    "TradingView ให้เอเจนต์อ่านข้อมูลตลาดและการวิเคราะห์ของสัญลักษณ์ เช่น ราคาและตัวชี้วัดทางเทคนิค ด้วยบัญชี TradingView ที่ลงชื่อเข้าใช้ ไม่ส่งคำสั่งซื้อขาย",
+  "marketplace.plugin.tradingview.app":
+    "ข้อมูลตลาดและการวิเคราะห์ทางเทคนิค ผ่านเซิร์ฟเวอร์ MCP ของ TradingView โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.tradingview.prompt.symbolOverview": "สรุปภาพรวมความเคลื่อนไหวของราคา AAPL ในเดือนที่ผ่านมา",
+  "marketplace.plugin.tradingview.prompt.indicators": "RSI และเส้นค่าเฉลี่ยเคลื่อนที่แสดงอะไรสำหรับ BTCUSD บนกราฟรายวัน",
+  "marketplace.plugin.tradingview.prompt.compare": "เปรียบเทียบผลงานตั้งแต่ต้นปีของ S&P 500 และ Nasdaq 100",
+  "marketplace.plugin.transcriptapi.tagline": "บทถอดเสียง YouTube",
+  "marketplace.plugin.transcriptapi.description":
+    "TranscriptAPI ให้เอเจนต์ดึงบทถอดเสียงของวิดีโอ YouTube และค้นหาวิดีโอและช่อง YouTube ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี TranscriptAPI ของตัวเองผ่านเบราว์เซอร์ และคำขอใช้เครดิตของบัญชีนั้น",
+  "marketplace.plugin.transcriptapi.app":
+    "บทถอดเสียง YouTube และการค้นหาวิดีโอ ผ่านเซิร์ฟเวอร์ MCP ของ TranscriptAPI โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.transcriptapi.prompt.summarizeVideo": "ดึงบทถอดเสียงของวิดีโอ YouTube นี้ แล้วสรุปประเด็นหลัก",
+  "marketplace.plugin.transcriptapi.prompt.quotes": "หาว่าผู้พูดในการบรรยายนี้พูดอะไรเกี่ยวกับราคา พร้อมเวลาอ้างอิง",
+  "marketplace.plugin.transcriptapi.prompt.channelVideos": "แสดงรายการวิดีโอล่าสุดจากช่องนี้และหัวข้อของแต่ละวิดีโอ",
+  "marketplace.plugin.truthifi.tagline": "ข้อมูลเชิงลึกของบัญชีลงทุน",
+  "marketplace.plugin.truthifi.description":
+    "Truthifi ให้เอเจนต์อ่านบัญชีลงทุนที่ผู้ใช้เชื่อมต่อ สินทรัพย์ที่ถือ ค่าธรรมเนียม และผลตอบแทน การเข้าถึงเป็นแบบอ่านอย่างเดียว และผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Truthifi ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.truthifi.app": "ข้อมูลบัญชีลงทุนแบบอ่านอย่างเดียว ผ่านเซิร์ฟเวอร์ MCP ของ Truthifi โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.truthifi.prompt.allocation": "ตอนนี้การจัดสรรสินทรัพย์ของฉันในทุกบัญชีเป็นอย่างไร",
+  "marketplace.plugin.truthifi.prompt.fees": "กองทุนไหนของฉันมีค่าธรรมเนียมสูงที่สุด",
+  "marketplace.plugin.truthifi.prompt.performance": "ปีนี้พอร์ตของฉันทำผลงานได้อย่างไรเมื่อเทียบกับปีที่แล้ว",
+  "marketplace.plugin.turso.tagline": "ฐานข้อมูล Turso Cloud",
+  "marketplace.plugin.turso.description":
+    "Turso ให้เอเจนต์แสดงรายการและจัดการฐานข้อมูลในบัญชี Turso Cloud และรัน SQL กับฐานข้อมูลเหล่านั้น ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Turso ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.turso.app": "จัดการฐานข้อมูลและคิวรี SQL ผ่านเซิร์ฟเวอร์ MCP ของ Turso โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.turso.prompt.listDbs": "แสดงรายการฐานข้อมูล Turso ของฉันและภูมิภาคที่รัน",
+  "marketplace.plugin.turso.prompt.schema": "แสดงสคีมาของตารางในฐานข้อมูล app",
+  "marketplace.plugin.turso.prompt.query": "จากตาราง users มีผู้ใช้สมัครกี่คนใน 7 วันที่ผ่านมา",
+  "marketplace.plugin.twilioDocs.tagline": "เอกสาร Twilio API",
+  "marketplace.plugin.twilioDocs.description":
+    "Twilio Docs ให้เอเจนต์ค้นหาเอกสาร Twilio และอ่านสคีมาพารามิเตอร์แบบเต็มของการทำงานของ Twilio API เช่น Messaging, Voice และ Verify ไม่ต้องมีบัญชีและไม่ต้องใช้คีย์",
+  "marketplace.plugin.twilioDocs.app": "ค้นหาเอกสาร Twilio และสคีมา API ผ่านเซิร์ฟเวอร์ MCP ของ Twilio โดยไม่ต้องลงชื่อเข้าใช้",
+  "marketplace.plugin.twilioDocs.prompt.sendSms": "Twilio API ต้องใช้พารามิเตอร์อะไรในการส่ง SMS พร้อม status callback",
+  "marketplace.plugin.twilioDocs.prompt.verify": "ฉันจะเริ่มและตรวจสอบการยืนยันโทรศัพท์ด้วย Twilio Verify ได้อย่างไร",
+  "marketplace.plugin.twilioDocs.prompt.a2p": "ฉันต้องลงทะเบียนอะไรสำหรับการส่งข้อความ A2P 10DLC ในสหรัฐฯ",
+  "marketplace.plugin.typeform.tagline": "ฟอร์มและคำตอบ",
+  "marketplace.plugin.typeform.description":
+    "Typeform ให้เอเจนต์สร้างและแก้ไขฟอร์ม และอ่านและวิเคราะห์คำตอบของฟอร์มในบัญชีที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Typeform ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.typeform.app": "สร้างฟอร์มและวิเคราะห์คำตอบ ผ่านเซิร์ฟเวอร์ MCP ของ Typeform โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.typeform.prompt.summarizeResponses": "สรุปคำตอบของฟอร์มความคิดเห็นจากลูกค้าในเดือนนี้",
+  "marketplace.plugin.typeform.prompt.draftForm": "ร่างฟอร์มลงทะเบียนงานอีเวนต์ห้าคำถาม",
+  "marketplace.plugin.typeform.prompt.lowScores": "ผู้ตอบคนไหนให้คะแนนต่ำกว่า 6 และพวกเขาพูดว่าอะไร",
+  "marketplace.plugin.typefully.tagline": "ฉบับร่างโพสต์โซเชียล",
+  "marketplace.plugin.typefully.description":
+    "Typefully ให้เอเจนต์เขียนและแก้ไขฉบับร่าง จัดการคิวโพสต์ และตั้งเวลาโพสต์สำหรับบัญชีโซเชียลของผู้ใช้ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Typefully ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.typefully.app":
+    "เขียนฉบับร่าง จัดการคิว และตั้งเวลา ผ่านเซิร์ฟเวอร์ MCP ของ Typefully โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.typefully.prompt.threadDraft": "ร่างเธรดเกี่ยวกับสิ่งที่เราปล่อยในสัปดาห์นี้จากบันทึกประจำรุ่นเหล่านี้",
+  "marketplace.plugin.typefully.prompt.queue": "ใน 7 วันข้างหน้าคิวของฉันมีโพสต์อะไรบ้าง",
+  "marketplace.plugin.typefully.prompt.rewrite": "เขียนฉบับร่างล่าสุดของฉันใหม่ให้สั้นลงและชัดเจนขึ้น",
+  "marketplace.plugin.ubersuggest.tagline": "การค้นคว้าคีย์เวิร์ด SEO",
+  "marketplace.plugin.ubersuggest.description":
+    "Ubersuggest ให้เอเจนต์อ่านไอเดียคีย์เวิร์ด ปริมาณการค้นหา ทราฟฟิกของโดเมน แบ็กลิงก์ และข้อมูลการตรวจสอบไซต์ การเข้าถึงเป็นแบบอ่านอย่างเดียว และผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Ubersuggest ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.ubersuggest.app":
+    "ข้อมูลคีย์เวิร์ด ทราฟฟิก แบ็กลิงก์ และการตรวจสอบไซต์ ผ่านเซิร์ฟเวอร์ MCP ของ NP Digital โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.ubersuggest.prompt.keywords": "หาไอเดียคีย์เวิร์ดสำหรับซอฟต์แวร์จัดการโปรเจกต์พร้อมปริมาณการค้นหา",
+  "marketplace.plugin.ubersuggest.prompt.competitor": "หน้าอันดับต้นของโดเมนคู่แข่งตามทราฟฟิกที่ประเมินคือหน้าไหน",
+  "marketplace.plugin.ubersuggest.prompt.backlinks": "สรุปแบ็กลิงก์ของเว็บไซต์ฉันและโดเมนที่ลิงก์มาแข็งแกร่งที่สุด",
+  "marketplace.plugin.upwork.tagline": "งานฟรีแลนซ์และผู้มีความสามารถ",
+  "marketplace.plugin.upwork.description":
+    "Upwork ให้เอเจนต์ค้นหางานและฟรีแลนซ์ ร่างประกาศงาน และตรวจสอบข้อเสนอและสัญญาในบัญชี Upwork ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Upwork ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.upwork.app":
+    "ค้นหางานและผู้มีความสามารถ ร่างประกาศงาน และตรวจสอบข้อเสนอ ผ่านเซิร์ฟเวอร์ MCP ของ Upwork โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.upwork.prompt.findTalent": "หานักพัฒนา React ฟรีแลนซ์ที่มีรีวิวดีและอัตราต่ำกว่า $80 ต่อชั่วโมง",
+  "marketplace.plugin.upwork.prompt.draftJob": "ร่างประกาศงานสำหรับโปรเจกต์ออกแบบโลโก้สองสัปดาห์",
+  "marketplace.plugin.upwork.prompt.proposals": "สรุปข้อเสนอในงานคีย์ข้อมูลของฉัน แล้วจัดอันดับ",
+  "marketplace.plugin.videogen.tagline": "สร้างวิดีโอด้วย AI",
+  "marketplace.plugin.videogen.description":
+    "VideoGen ให้เอเจนต์สร้างวิดีโอ รูปภาพ เสียงบรรยาย และเพลงจากสคริปต์หรือพรอมต์ในบัญชี VideoGen ที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี VideoGen ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.videogen.app":
+    "สร้างวิดีโอ รูปภาพ และเสียงบรรยาย ผ่านเซิร์ฟเวอร์ MCP ของ VideoGen โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.videogen.prompt.explainer": "ทำวิดีโออธิบายความยาว 60 วินาทีจากคำอธิบายสินค้านี้",
+  "marketplace.plugin.videogen.prompt.voiceover": "สร้างเสียงบรรยายสำหรับสคริปต์นี้ด้วยเสียงที่สงบและชัดเจน",
+  "marketplace.plugin.videogen.prompt.socialClip": "เปลี่ยนโพสต์บล็อกนี้เป็นวิดีโอแนวตั้งสั้น ๆ สำหรับโซเชียลมีเดีย",
+  "marketplace.plugin.vidiq.tagline": "การค้นคว้าและวิเคราะห์ YouTube",
+  "marketplace.plugin.vidiq.description":
+    "vidIQ ให้เอเจนต์อ่านสถิติช่องและวิดีโอ YouTube ข้อมูลคีย์เวิร์ด และเทรนด์ การเข้าถึงเป็นแบบอ่านอย่างเดียว และผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี vidIQ ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.vidiq.app":
+    "การวิเคราะห์ช่อง YouTube และการค้นคว้าคีย์เวิร์ด ผ่านเซิร์ฟเวอร์ MCP ของ vidIQ โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.vidiq.prompt.topVideos": "วิดีโอไหนของฉันมียอดดูมากที่สุดใน 90 วันที่ผ่านมา",
+  "marketplace.plugin.vidiq.prompt.keywords": "หาไอเดียคีย์เวิร์ดสำหรับวิดีโอเกี่ยวกับเอสเปรสโซที่บ้านพร้อมระดับการแข่งขัน",
+  "marketplace.plugin.vidiq.prompt.competitors": "เปรียบเทียบการเติบโตของช่องฉันกับช่องที่คล้ายกันสองช่อง",
+  "marketplace.plugin.webflow.tagline": "ไซต์และเนื้อหา CMS",
+  "marketplace.plugin.webflow.description":
+    "Webflow ให้เอเจนต์อ่านและอัปเดตไซต์ หน้า และคอลเลกชัน CMS ในเวิร์กสเปซ Webflow ที่ผู้ใช้ที่ลงชื่อเข้าใช้อนุญาต ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Webflow ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.webflow.app": "จัดการไซต์ หน้า และ CMS ผ่านเซิร์ฟเวอร์ MCP ของ Webflow โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.webflow.prompt.cmsItems": "แสดงรายการฉบับร่างในคอลเลกชันบล็อกและเวลาที่แก้ไขล่าสุด",
+  "marketplace.plugin.webflow.prompt.seoCheck": "หน้าไหนในเว็บไซต์ของฉันไม่มี meta description",
+  "marketplace.plugin.webflow.prompt.draftPost": "สร้างฉบับร่างโพสต์บล็อกใน CMS จากโน้ตเหล่านี้",
+  "marketplace.plugin.wellnessproject.tagline": "ข้อมูลฟิตเนสและสุขภาพ",
+  "marketplace.plugin.wellnessproject.description":
+    "Wellness Project ให้เอเจนต์อ่านและบันทึกการออกกำลังกาย โภชนาการ การนอนหลับ ค่าร่างกาย และข้อมูลจากอุปกรณ์สวมใส่ในบัญชีที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Wellness Project ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.wellnessproject.app":
+    "ข้อมูลการออกกำลังกาย โภชนาการ การนอนหลับ และอุปกรณ์สวมใส่ ผ่านเซิร์ฟเวอร์ MCP ของ Wellness Project โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.wellnessproject.prompt.trainingWeek": "สรุปปริมาณการฝึกของฉันในสัปดาห์นี้เทียบกับสัปดาห์ที่แล้ว",
+  "marketplace.plugin.wellnessproject.prompt.sleepTrend": "การนอนของฉันเปลี่ยนไปอย่างไรในเดือนที่ผ่านมา",
+  "marketplace.plugin.wellnessproject.prompt.logWorkout": "บันทึกการออกกำลังกายวันนี้ สควอต 5 เซ็ต เซ็ตละ 5 ครั้ง ที่ 100 กก.",
+  "marketplace.plugin.whop.tagline": "ผลิตภัณฑ์ดิจิทัลและสมาชิก",
+  "marketplace.plugin.whop.description":
+    "Whop ให้เอเจนต์อ่านและเปลี่ยนข้อมูลสดในบัญชี Whop ที่ลงชื่อเข้าใช้ เช่น ผลิตภัณฑ์ สมาชิก และการชำระเงิน และค้นหาเอกสารสำหรับนักพัฒนา Whop ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Whop ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.whop.app": "ข้อมูลสดของ Whop และการค้นหาเอกสาร ผ่านเซิร์ฟเวอร์ MCP ของ Whop โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.whop.prompt.members": "ผลิตภัณฑ์แต่ละรายการของฉันมีสมาชิกที่ใช้งานอยู่กี่คน",
+  "marketplace.plugin.whop.prompt.revenue": "สรุปการชำระเงินใน 30 วันที่ผ่านมาแยกตามผลิตภัณฑ์",
+  "marketplace.plugin.whop.prompt.apiDocs": "ฉันจะตรวจสอบ webhook ของ Whop ในแอปของฉันได้อย่างไร ช่วยดูในเอกสาร",
+  "marketplace.plugin.windsor.tagline": "ข้อมูลการตลาดจากหลายแหล่ง",
+  "marketplace.plugin.windsor.description":
+    "Windsor.ai ให้เอเจนต์สืบค้นข้อมูลการตลาดและการวิเคราะห์จากแหล่งที่เชื่อมต่อกับบัญชี Windsor.ai ของผู้ใช้ เช่น Google Ads, Meta Ads, GA4 และ HubSpot ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Windsor.ai ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.windsor.app":
+    "สืบค้นข้อมูลการตลาดและการวิเคราะห์ ผ่านเซิร์ฟเวอร์ MCP ของ Windsor.ai โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.windsor.prompt.adSpend": "เปรียบเทียบค่าโฆษณาและคอนเวอร์ชันระหว่าง Google Ads และ Meta Ads ในเดือนที่แล้ว",
+  "marketplace.plugin.windsor.prompt.campaigns": "แคมเปญไหนมีต้นทุนต่อการได้ลูกค้าสูงที่สุดในไตรมาสนี้",
+  "marketplace.plugin.windsor.prompt.traffic": "สรุปเซสชัน GA4 แยกตามช่องทางใน 30 วันที่ผ่านมา",
+  "marketplace.plugin.withings.tagline": "การวัดค่าสุขภาพ",
+  "marketplace.plugin.withings.description":
+    "Withings ให้เอเจนต์อ่านข้อมูลน้ำหนัก องค์ประกอบร่างกาย ความดันโลหิต การนอนหลับ และกิจกรรมของผู้ใช้ และบันทึกค่าที่วัดหลังจากผู้ใช้อนุมัติ ต้องมีสมาชิก Withings+ ที่ใช้งานอยู่ และผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Withings ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.withings.app":
+    "ข้อมูลน้ำหนัก ความดันโลหิต การนอนหลับ และกิจกรรม ผ่านเซิร์ฟเวอร์ MCP ของ Withings โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.withings.prompt.weightTrend": "น้ำหนักของฉันเปลี่ยนไปอย่างไรในสามเดือนที่ผ่านมา",
+  "marketplace.plugin.withings.prompt.bloodPressure": "สรุปค่าความดันโลหิตของฉันในเดือนที่ผ่านมาเพื่อให้แพทย์ดู",
+  "marketplace.plugin.withings.prompt.sleepSteps": "ฉันนอนหลับดีขึ้นในวันที่เดินมากกว่า 8,000 ก้าวไหม",
+  "marketplace.plugin.wix.tagline": "ไซต์ Wix และเอกสารสำหรับนักพัฒนา",
+  "marketplace.plugin.wix.description":
+    "Wix ให้เอเจนต์ค้นหาเอกสารสำหรับนักพัฒนา Wix แสดงรายการไซต์ในบัญชีที่ลงชื่อเข้าใช้ และเรียกใช้ Wix API บนไซต์ที่เลือก ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Wix ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.wix.app":
+    "ค้นหาเอกสาร Wix ค้นหาไซต์ และเรียก API ของไซต์ ผ่านเซิร์ฟเวอร์ MCP ของ Wix โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.wix.prompt.listSites": "แสดงรายการไซต์ในบัญชี Wix ของฉันและเวลาที่แต่ละไซต์เผยแพร่ล่าสุด",
+  "marketplace.plugin.wix.prompt.apiDocs": "ฉันจะค้นหาสินค้าในร้านด้วย Wix REST API ได้อย่างไร ช่วยแสดงตัวอย่างคำขอ",
+  "marketplace.plugin.wix.prompt.bookings": "ไซต์ของฉันมีบริการ Bookings อะไรบ้าง และแต่ละบริการราคาเท่าไร",
+  "marketplace.plugin.wordpress.tagline": "ไซต์และโพสต์ WordPress.com",
+  "marketplace.plugin.wordpress.description":
+    "WordPress.com ให้เอเจนต์อ่านโพสต์ หน้า ความคิดเห็น และการตั้งค่าไซต์ และร่างเนื้อหาบนไซต์ของบัญชีที่ลงชื่อเข้าใช้ ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี WordPress.com ของตัวเองผ่านเบราว์เซอร์ และเลือกการเข้าถึงแบบเต็มหรือแบบอ่านอย่างเดียว",
+  "marketplace.plugin.wordpress.app":
+    "เข้าถึงไซต์ โพสต์ และความคิดเห็น ผ่านเซิร์ฟเวอร์ MCP ของ WordPress.com โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.wordpress.prompt.recentPosts": "แสดงรายการสิบโพสต์ล่าสุดของฉันและสถานะการเผยแพร่",
+  "marketplace.plugin.wordpress.prompt.comments": "ความคิดเห็นไหนบนไซต์ของฉันรอการตรวจสอบ",
+  "marketplace.plugin.wordpress.prompt.draftPost": "ร่างโพสต์เกี่ยวกับเวลาเปิดทำการช่วงฤดูใบไม้ผลิของเรา แต่ยังไม่ต้องเผยแพร่",
+  "marketplace.plugin.workable.tagline": "ไปป์ไลน์การจ้างงานและ HR",
+  "marketplace.plugin.workable.description":
+    "Workable ให้เอเจนต์ค้นหางาน ผู้สมัคร และขั้นตอนในไปป์ไลน์ และอ่านระเบียนพนักงานและการลาในบัญชีที่ลงชื่อเข้าใช้ สิทธิ์ Workable ของผู้ใช้ที่ลงชื่อเข้าใช้จำกัดสิ่งที่เอเจนต์เห็นและทำได้",
+  "marketplace.plugin.workable.app":
+    "เข้าถึงงาน ผู้สมัคร และระเบียน HR ผ่านเซิร์ฟเวอร์ MCP ของ Workable โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.workable.prompt.openJobs": "แสดงรายการตำแหน่งงานที่เปิดอยู่ของเราและจำนวนผู้สมัครในแต่ละขั้นตอน",
+  "marketplace.plugin.workable.prompt.candidateSummary": "สรุปผู้สมัครในขั้นตอนสัมภาษณ์สำหรับตำแหน่งวิศวกรแบ็กเอนด์",
+  "marketplace.plugin.workable.prompt.timeOff": "ใครในทีมลาในสัปดาห์หน้า",
+  "marketplace.plugin.workos.tagline": "การดูแลระบบ Auth และ SSO",
+  "marketplace.plugin.workos.description":
+    "WorkOS ให้เอเจนต์จัดการองค์กร ผู้ใช้ การเชื่อมต่อ SSO และไดเรกทอรี และตรวจสอบกิจกรรมการลงชื่อเข้าใช้ล่าสุดในเวิร์กสเปซ WorkOS ที่ลงชื่อเข้าใช้ เอเจนต์ทำงานด้วยบทบาทแดชบอร์ดของผู้ใช้เองและใช้สภาพแวดล้อม sandbox เป็นค่าเริ่มต้น",
+  "marketplace.plugin.workos.app": "จัดการองค์กร ผู้ใช้ SSO และไดเรกทอรี ผ่านเซิร์ฟเวอร์ MCP ของ WorkOS โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.workos.prompt.draftSso": "การเชื่อมต่อ SSO ไหนยังเป็นฉบับร่าง และขององค์กรไหน",
+  "marketplace.plugin.workos.prompt.directorySync": "ไดเรกทอรีไหนไม่ได้ซิงก์ในสัปดาห์ที่ผ่านมา",
+  "marketplace.plugin.workos.prompt.signInActivity": "แสดงความพยายามลงชื่อเข้าใช้ที่น่าสงสัยใน 24 ชั่วโมงที่ผ่านมา",
+  "marketplace.plugin.wpvibe.tagline": "การจัดการ WordPress ที่โฮสต์เอง",
+  "marketplace.plugin.wpvibe.description":
+    "WPVibe ให้เอเจนต์อ่านและแก้ไขโพสต์ สื่อ ฟิลด์ SEO ข้อมูล WooCommerce และไฟล์ธีมบนไซต์ WordPress ที่โฮสต์เองซึ่งรันปลั๊กอิน WPVibe ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี WPVibe ของตัวเองผ่านเบราว์เซอร์และอนุญาตไซต์ของตัวเอง",
+  "marketplace.plugin.wpvibe.app":
+    "เข้าถึงเนื้อหา สื่อ และร้านค้า WordPress ผ่านเซิร์ฟเวอร์ MCP ของ WPVibe โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.wpvibe.prompt.seoAudit": "โพสต์ที่เผยแพร่แล้วไหนไม่มี meta description",
+  "marketplace.plugin.wpvibe.prompt.draftPage": "ร่างหน้า About จากโน้ตเหล่านี้ แล้วบันทึกเป็นฉบับร่าง",
+  "marketplace.plugin.wpvibe.prompt.lowStock": "แสดงรายการสินค้า WooCommerce ที่มีสต็อกน้อยกว่าห้าชิ้น",
+  "marketplace.plugin.ynab.tagline": "ตรวจสอบงบประมาณและการใช้จ่าย",
+  "marketplace.plugin.ynab.description":
+    "YNAB ให้เอเจนต์อ่านงบประมาณ หมวดหมู่ บัญชี และธุรกรรมของบัญชีที่ลงชื่อเข้าใช้ เพื่อตอบคำถามเกี่ยวกับการใช้จ่ายและแผน ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี YNAB ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.ynab.app": "ค้นหางบประมาณ หมวดหมู่ และธุรกรรม ผ่านเซิร์ฟเวอร์ MCP ของ YNAB โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.ynab.prompt.overspent": "เดือนนี้หมวดหมู่ไหนใช้จ่ายเกินงบ",
+  "marketplace.plugin.ynab.prompt.dining": "ในแต่ละเดือนของสามเดือนที่ผ่านมา ฉันใช้จ่ายกับการกินข้าวนอกบ้านไปเท่าไร",
+  "marketplace.plugin.ynab.prompt.uncategorized": "แสดงรายการธุรกรรมในสองสัปดาห์ที่ผ่านมาที่ไม่มีหมวดหมู่",
+  "marketplace.plugin.you.tagline": "ค้นหาเว็บและการค้นคว้า",
+  "marketplace.plugin.you.description":
+    "You.com ให้เอเจนต์ค้นหาเว็บ อ่านเนื้อหาหน้าเว็บ และทำการค้นคว้าหลายขั้นตอนพร้อมแหล่งอ้างอิง ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี You.com ของตัวเองผ่านเบราว์เซอร์",
+  "marketplace.plugin.you.app": "ค้นหาเว็บ เนื้อหาหน้าเว็บ และการค้นคว้า ผ่านเซิร์ฟเวอร์ MCP ของ You.com โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.you.prompt.news": "เดือนนี้กฎระเบียบ AI ของ EU เปลี่ยนไปอย่างไร ช่วยอ้างอิงแหล่งที่มา",
+  "marketplace.plugin.you.prompt.compare": "เปรียบเทียบราคาปัจจุบันของผู้ให้บริการ Postgres แบบ managed รายใหญ่ที่สุดสามราย",
+  "marketplace.plugin.you.prompt.readPage": "อ่านบทความนี้แล้วสรุปข้อกล่าวอ้างหลัก",
+  "marketplace.plugin.zapier.tagline": "การทำงานข้ามแอปที่เชื่อมต่อ",
+  "marketplace.plugin.zapier.description":
+    "Zapier ให้เอเจนต์รันการทำงานในแอปที่ผู้ใช้ที่ลงชื่อเข้าใช้เชื่อมต่อไว้ใน Zapier เช่น หาแถวในสเปรดชีตหรือร่างอีเมล ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี Zapier ของตัวเองผ่านเบราว์เซอร์ และเลือกการทำงานที่เอเจนต์ใช้ได้",
+  "marketplace.plugin.zapier.app": "การทำงานในแอปที่เชื่อมต่อ ผ่านเซิร์ฟเวอร์ MCP ของ Zapier โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.zapier.prompt.listActions": "ตอนนี้คุณใช้การทำงานของ Zapier อะไรให้ฉันได้บ้าง",
+  "marketplace.plugin.zapier.prompt.findRow": "หาแถวของคำสั่งซื้อ 1042 ในสเปรดชีตคำสั่งซื้อของฉัน",
+  "marketplace.plugin.zapier.prompt.draftEmail": "ร่างข้อความตอบกลับใน Gmail สำหรับข้อความล่าสุดจากทีมออกแบบ แต่ยังไม่ต้องส่ง",
+  "marketplace.plugin.zoominfo.tagline": "ข้อมูลบริษัทและรายชื่อติดต่อ B2B",
+  "marketplace.plugin.zoominfo.description":
+    "ZoomInfo ให้เอเจนต์ค้นหาบริษัทและรายชื่อติดต่อ เพิ่มข้อมูลของระเบียนบัญชี และหาสัญญาณการซื้อในข้อมูล ZoomInfo ผู้ใช้แต่ละคนลงชื่อเข้าใช้บัญชี ZoomInfo ของตัวเองผ่านเบราว์เซอร์ และแพ็กเกจและสิทธิ์ของบัญชีจำกัดข้อมูลที่เข้าถึงได้",
+  "marketplace.plugin.zoominfo.app":
+    "ค้นหาและเพิ่มข้อมูลบริษัทและรายชื่อติดต่อ ผ่านเซิร์ฟเวอร์ MCP ของ ZoomInfo โดยลงชื่อเข้าใช้ผ่านเบราว์เซอร์",
+  "marketplace.plugin.zoominfo.prompt.companyProfile": "ขอโปรไฟล์ของ Acme Robotics ได้แก่ ขนาด อุตสาหกรรม และเงินทุนล่าสุด",
+  "marketplace.plugin.zoominfo.prompt.findContacts": "หาหัวหน้าฝ่าย IT ของบริษัทโลจิสติกส์ในโปแลนด์ที่มีพนักงานมากกว่า 500 คน",
+  "marketplace.plugin.zoominfo.prompt.intent": "บัญชีไหนในลิสต์ของฉันแสดงความสนใจในเครื่องมือ data warehouse",
+  "marketplace.plugin.figma.auth.desktopApp": "แอป Figma บนเดสก์ท็อป",
+  "marketplace.plugin.render.hint.apiKey": "Render Account settings → API keys",
+  "marketplace.plugin.posthog.hint.apiKey": "PostHog Project settings → Personal API keys",
+  "marketplace.plugin.openpanel.hint.mcpToken":
+    "OpenPanel Settings → API Clients สร้างไคลเอนต์แบบอ่านหรือแบบ root แล้วคัดลอกโทเค็น MCP ของไคลเอนต์นั้น",
+  "marketplace.plugin.airtable.hint.apiKey": "Airtable account page → API",
+  "marketplace.plugin.firecrawl.hint.apiKey": "Firecrawl dashboard → API keys",
+  "marketplace.plugin.braveSearch.hint.apiKey": "Brave Search API dashboard → API keys",
+  "marketplace.plugin.resend.hint.apiKey": "Resend dashboard → API keys",
+  "marketplace.plugin.postiz.hint.apiKey": "Postiz Settings › Developers › Your API key",
+  "marketplace.plugin.coinmarketcap.hint.apiKey": "ใน CoinMarketCap ให้เปิด API > Dashboard > API Keys แล้วคัดลอกคีย์ของคุณ",
+  "marketplace.plugin.hevy.hint.apiKey": "บน hevy.com ให้เปิด Settings > Developer แล้วสร้างคีย์ API ต้องใช้ Hevy Pro",
+  "marketplace.plugin.highlevel.hint.token":
+    "ใน sub-account HighLevel ของคุณ ให้เปิด Settings > Private Integrations แล้วสร้างโทเค็น",
+  "marketplace.plugin.highlevel.hint.locationId":
+    "ใน sub-account HighLevel ของคุณ ให้เปิด Settings > Business Profile แล้วคัดลอก Location ID",
+  "marketplace.plugin.hubspot.hint.serviceKey":
+    "ใน HubSpot ให้เปิด Development > Keys > Service keys สร้างคีย์ที่มีสโคป CRM ที่ต้องการ แล้วคัดลอก โทเค็นการเข้าถึงของ private app ก็ใช้ได้เช่นกัน",
+  "marketplace.plugin.tessie.hint.accessToken": "ใน Tessie ให้เปิด Settings > Developer แล้วสร้างโทเค็นการเข้าถึง",
   "marketplace.auth.apiKey": "คีย์ API",
   "marketplace.auth.personalApiKey": "คีย์ API ส่วนตัว",
   "marketplace.auth.createKey": "สร้างคีย์",
+  "marketplace.auth.mcpToken": "โทเค็น MCP",
+  "marketplace.auth.getToken": "รับโทเค็น",
+  "marketplace.auth.privateIntegrationToken": "โทเค็น Private Integration",
+  "marketplace.auth.createToken": "สร้างโทเค็น",
+  "marketplace.auth.locationId": "Location ID",
+  "marketplace.auth.serviceKey": "Service key",
+  "marketplace.auth.accessToken": "โทเค็นการเข้าถึง",
   "marketplace.skill.doc": "SKILL.md",
   "marketplace.try.in": "ลองใน {name}",
   "marketplace.skills.yours": "สกิลของคุณ",
