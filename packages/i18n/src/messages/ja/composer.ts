@@ -117,7 +117,7 @@ export const messages = {
   "composer.voice.limitReached": "10 分の上限に達したため録音を停止しました。話した内容はメッセージに入っています。",
   "composer.voice.microphoneStopped": "マイクが停止しました。それまでに話した内容はメッセージに入っています。",
   "composer.voice.languageNotice":
-    "音声入力が認識できるのは英語など 25 のヨーロッパ言語です。ほかの言語には大きなモデル（{size}）が必要で、テキストは停止後に表示されます。",
+    "音声入力は英語など 25 のヨーロッパ言語から言語を自動で判別します。ほかの言語の場合や、違う言語で書かれる場合は、大きなモデル（{size}）を使ってください。その場合、テキストは停止後に表示されます。",
   "composer.voice.languageNotice.action": "別の言語を話す",
   "composer.send.saveQueued": "キューのメッセージを保存",
   "composer.send.voice": "音声メッセージを送信",

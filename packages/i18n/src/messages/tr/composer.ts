@@ -121,7 +121,7 @@ export const messages = {
   "composer.voice.limitReached": "Kayıt 10 dakika sınırında durdu. Söyledikleriniz mesajda.",
   "composer.voice.microphoneStopped": "Mikrofon durdu. O ana kadar söyledikleriniz mesajda.",
   "composer.voice.languageNotice":
-    "Dikte, İngilizce gibi 25 Avrupa dilini tanır. Diğer diller daha büyük bir model ({size}) gerektirir ve metin durdurduktan sonra görünür.",
+    "Dikte, İngilizce gibi 25 Avrupa dilinde dili kendisi bulur. Başka bir dil için ya da sözleriniz yanlış dilde çıkarsa daha büyük bir model ({size}) kullanın. Metin o zaman durduktan sonra görünür.",
   "composer.voice.languageNotice.action": "Başka bir dil konuşuyorum",
   "composer.send.saveQueued": "Kuyruktaki mesajı kaydet",
   "composer.send.voice": "Sesli mesaj gönder",

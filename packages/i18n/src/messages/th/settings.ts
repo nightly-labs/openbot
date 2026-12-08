@@ -734,8 +734,8 @@ export const messages = {
   "settings.voice.language.section": "ภาษา",
   "settings.voice.language.description": "ภาษาที่คุณพูด “อัตโนมัติ” จะตรวจหาจากการบันทึกเสียง",
   "settings.voice.language.modelLanguages": "ภาษาที่คุณพูด โมเดลนี้รู้จักเฉพาะภาษาเหล่านี้และตรวจหาภาษาเองไม่ได้",
-  "settings.voice.language.modelDetects":
-    "Parakeet ตรวจหาภาษาที่พูดเองได้ หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet ตรวจหาภาษาที่พูดเองได้ หากเขียนออกมาเป็นภาษาที่ไม่ถูกต้อง ให้เลือกภาษาของคุณที่นี่ จากนั้นการพิมพ์ด้วยเสียงจะใช้ Whisper large-v3 turbo ({size}) และข้อความจะแสดงหลังจากหยุดพูดเท่านั้น",
   "settings.voice.language.englishOnly": "Bark รู้จักเฉพาะภาษาอังกฤษ หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
     "Parakeet Unified รู้จักเฉพาะภาษาอังกฤษ หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
