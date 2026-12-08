@@ -829,7 +829,7 @@ accepts versionCodes up to `2100000000`. The Wear OS build stops when the phone 
 
 With `wear` selected, the workflow also builds the Wear OS app (`wear-production` profile) and
 uploads it to the Wear OS track of the same testing track:
-`wear:qa` for `internal` and `wear:alpha` for `alpha`. The Wear OS form factor and that track must
+`wear:internal` for `internal` and `wear:alpha` for `alpha`. The Wear OS form factor and that track must
 exist in Play Console first; else Google Play answers `Track not found`. A failed Wear OS upload does
 not stop the build record or the APK of the phone bundle. Upload the `android-wear-*` artifact in Play
 Console, on the Wear OS track, to avoid a new build.
