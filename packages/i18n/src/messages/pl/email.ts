@@ -78,6 +78,7 @@ export const messages = {
   },
   "email.row.actions": "Działania dla {subject}",
 
+  "email.action.copyAddress": "Kopiuj adres e-mail",
   "email.action.markRead": "Oznacz jako przeczytane",
   "email.action.markAllRead": "Oznacz wszystkie jako przeczytane",
   "email.action.markUnread": "Oznacz jako nieprzeczytane",

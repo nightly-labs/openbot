@@ -73,6 +73,7 @@ export const messages = {
   "email.row.count": { other: "{count} 件のメッセージ" },
   "email.row.actions": "{subject} の操作",
 
+  "email.action.copyAddress": "メールアドレスをコピー",
   "email.action.markRead": "既読にする",
   "email.action.markAllRead": "すべて既読にする",
   "email.action.markUnread": "未読にする",
