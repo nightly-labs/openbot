@@ -25,6 +25,7 @@ export const messages = {
   "uiBlock.form.invalid": "חלק מהתשובות אינן תקינות. יש לבדוק אותן ולנסות שוב.",
   "uiBlock.form.hiddenValue": "מוסתר",
   "uiBlock.skip": "דילוג",
+  "uiBlock.closeWithoutAnswer": "סגירה בלי לענות",
   "uiBlock.error.answerFailed": "לא ניתן לשלוח את התשובה. אפשר לנסות שוב.",
   "uiBlock.health.summary": "בריאות · {types}",
   "uiBlock.health.onPhoneRead": "כדי לשתף את הנתונים האלה, יש לפתוח את הצ'אט הזה ב-OpenBot ב-iPhone.",

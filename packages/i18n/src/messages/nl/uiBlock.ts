@@ -26,6 +26,7 @@ export const messages = {
   "uiBlock.form.invalid": "Sommige antwoorden kloppen niet. Controleer ze en probeer het opnieuw.",
   "uiBlock.form.hiddenValue": "Verborgen",
   "uiBlock.skip": "Overslaan",
+  "uiBlock.closeWithoutAnswer": "Sluiten zonder antwoord",
   "uiBlock.error.answerFailed": "Kan je antwoord niet versturen. Probeer het opnieuw.",
   "uiBlock.health.summary": "Gezondheid · {types}",
   "uiBlock.health.onPhoneRead": "Open deze chat in OpenBot op je iPhone om deze gegevens te delen.",

@@ -25,6 +25,7 @@ export const messages = {
   "uiBlock.form.invalid": "คำตอบบางข้อไม่ถูกต้อง ตรวจสอบแล้วลองอีกครั้ง",
   "uiBlock.form.hiddenValue": "ซ่อนอยู่",
   "uiBlock.skip": "ข้าม",
+  "uiBlock.closeWithoutAnswer": "ปิดโดยไม่ตอบ",
   "uiBlock.error.answerFailed": "ส่งคำตอบไม่สำเร็จ ลองอีกครั้ง",
   "uiBlock.health.summary": "แอปสุขภาพ · {types}",
   "uiBlock.health.onPhoneRead": "หากต้องการแชร์ข้อมูลนี้ ให้เปิดแชทนี้ใน OpenBot บน iPhone",

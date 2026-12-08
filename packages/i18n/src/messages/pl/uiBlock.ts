@@ -25,6 +25,7 @@ export const messages = {
   "uiBlock.form.invalid": "Niektóre odpowiedzi są nieprawidłowe. Sprawdź je i spróbuj ponownie.",
   "uiBlock.form.hiddenValue": "Ukryte",
   "uiBlock.skip": "Pomiń",
+  "uiBlock.closeWithoutAnswer": "Zamknij bez odpowiedzi",
   "uiBlock.error.answerFailed": "Nie udało się wysłać odpowiedzi. Spróbuj ponownie.",
   "uiBlock.health.summary": "Zdrowie · {types}",
   "uiBlock.health.onPhoneRead": "Aby udostępnić te dane, otwórz ten czat w OpenBot na iPhonie.",
