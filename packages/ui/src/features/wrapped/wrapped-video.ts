@@ -9,7 +9,7 @@ export interface WrappedVideoText {
   site: string;
 }
 
-export interface WrappedVideoLook {
+interface WrappedVideoLook {
   start: string;
   middle: string;
   end: string;
@@ -310,7 +310,7 @@ function drawEnd(context: CanvasRenderingContext2D, input: WrappedVideoInput, ti
   }
 }
 
-export function drawWrappedVideoFrame(context: CanvasRenderingContext2D, input: WrappedVideoInput, time: number) {
+function drawWrappedVideoFrame(context: CanvasRenderingContext2D, input: WrappedVideoInput, time: number) {
   context.save();
   drawBackground(context, input.look, time);
   context.fillStyle = input.look.ink;

@@ -12,7 +12,7 @@ import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@openbo
 import { databaseRows, optionalStringColumn, requiredStringColumn } from "./database-rows";
 import { TOKEN_KEYS } from "./usage-report";
 
-export interface ServerRecapAgentName {
+interface ServerRecapAgentName {
   id: string;
   name: string;
 }
