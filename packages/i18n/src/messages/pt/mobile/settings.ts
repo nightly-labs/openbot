@@ -753,7 +753,8 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "Não foi possível carregar seu link de convite.",
   "mobile.settings.invite.unavailable": "Links de convite não estão disponíveis neste servidor de contas.",
   "mobile.settings.voice.cues.title": "Sons de início e fim",
-  "mobile.settings.voice.cues.footer": "Toca um som curto quando uma conversa por voz começa e quando termina.",
+  "mobile.settings.voice.cues.footer":
+    "Toca um som curto quando uma conversa por voz começa, quando termina e sempre que for a sua vez de falar.",
   "mobile.settings.voice.profile.title": "Só a minha voz",
   "mobile.settings.voice.profile.on": "Ativado",
   "mobile.settings.voice.profile.off": "Desativado",

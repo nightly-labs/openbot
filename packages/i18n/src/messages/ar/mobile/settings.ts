@@ -765,7 +765,8 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "تعذّر تحميل رابط دعوتك.",
   "mobile.settings.invite.unavailable": "روابط الدعوة غير متاحة على خادم الحسابات هذا.",
   "mobile.settings.voice.cues.title": "أصوات البدء والانتهاء",
-  "mobile.settings.voice.cues.footer": "شغّل صوتًا قصيرًا عند بدء المحادثة الصوتية وعند انتهائها.",
+  "mobile.settings.voice.cues.footer":
+    "شغّل صوتًا قصيرًا عند بدء المحادثة الصوتية وعند انتهائها، وفي كل مرة يحين فيها دورك للتحدث.",
   "mobile.settings.voice.profile.title": "صوتي فقط",
   "mobile.settings.voice.profile.on": "تشغيل",
   "mobile.settings.voice.profile.off": "إيقاف",
