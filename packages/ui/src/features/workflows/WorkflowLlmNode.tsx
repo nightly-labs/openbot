@@ -15,6 +15,7 @@ import {
   NodeToolbar,
   oneOf,
   ResultField,
+  RunReason,
   useField,
   useLocked,
   useStepRun,
@@ -51,17 +52,23 @@ export function LlmNode(props: { id: string; prompt?: string; system?: string })
   return (
     <NodeShell
       action={
-        <Button
-          class="wfn-run"
-          fullWidth
-          loading={run.running()}
-          loadingLabel={t("workflow.node.running")}
-          disabled={!prompt().trim() || locked()}
-          onClick={run.start}
+        <RunReason
+          reason={
+            locked() ? "workflow.node.reason.locked" : !prompt().trim() ? "workflow.node.reason.prompt" : undefined
+          }
         >
-          {t("workflow.node.run")}
-          <Play aria-hidden="true" />
-        </Button>
+          <Button
+            class="wfn-run"
+            fullWidth
+            loading={run.running()}
+            loadingLabel={t("workflow.node.running")}
+            disabled={!prompt().trim() || locked()}
+            onClick={run.start}
+          >
+            {t("workflow.node.run")}
+            <Play aria-hidden="true" />
+          </Button>
+        </RunReason>
       }
       id={props.id}
       label={t("workflow.llm.title")}

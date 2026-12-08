@@ -227,6 +227,7 @@ import {
   indexRunView,
   isOpenRun,
   sameNodeRunState,
+  WORKFLOW_RUN_PAGE,
   type WorkflowNodeRunState,
   type WorkflowRunView,
 } from "./workflow-run-view";
@@ -376,6 +377,9 @@ const NEW_NODE = { width: 300, height: 240 };
 const PICTURE_ROW = 4;
 const PLACE_STEP = 40;
 const TIDY_LABELS: ReadonlySet<WorkflowNodeKind> = new Set(["text", "note", "shape"]);
+const NEEDS_EARLIER_RESULT: ReadonlySet<WorkflowNodeKind> = new Set(["condition", "output"]);
+const READY_SOURCES: ReadonlySet<WorkflowNodeKind> = new Set(["trigger", "prompt"]);
+const NO_TEXT_SOURCES: ReadonlySet<WorkflowNodeKind> = new Set(["image", "asset"]);
 const TIDY_REACH = 160;
 const TIDY_CLEAR_GAP = 24;
 const TIDY_MOTION_MS = 320;
@@ -724,6 +728,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     },
     rotateWebhookSecret: untrack(() => props.onRotateWebhookSecret),
     runStep: (id) => runNode(id),
+    waitsForEarlier: (id) => waitsForEarlier(id),
     stopStep: (id) => {
       const pending = runStateOf(id)?.pending ?? [];
       if (pending.length === 0) {
@@ -2710,8 +2715,24 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     const kind = kindOf(id);
     return kind !== undefined && kind !== "approval" && isWorkflowStepKind(kind) && !running() && !frozen();
   };
+  const doneNodes = createMemo(() => {
+    const steps = [...props.runs.runs.flatMap((entry) => entry.steps), ...props.runs.soloSteps];
+    return new Set(steps.flatMap((step) => (step.status === "done" ? [step.nodeId] : [])));
+  });
+  const historyLoaded = () => props.runs.nextBefore === null && props.runs.soloSteps.length < WORKFLOW_RUN_PAGE;
+  const waitsForEarlier = (id: string) => {
+    const kind = kindOf(id);
+    if (!kind || !NEEDS_EARLIER_RESULT.has(kind) || !historyLoaded()) return false;
+    const sources = canvas.edges().flatMap((edge) => {
+      const source = edge.to === id && !board.isRemoved(edge.from) ? kindOf(edge.from) : undefined;
+      return source && !NO_TEXT_SOURCES.has(source) ? [{ id: edge.from, kind: source }] : [];
+    });
+    return (
+      sources.length > 0 && sources.every((source) => !READY_SOURCES.has(source.kind) && !doneNodes().has(source.id))
+    );
+  };
   const runNode = (id: string) => {
-    if (board.creditsShort(id)) return;
+    if (board.creditsShort(id) || waitsForEarlier(id)) return;
     if (kindOf(id) === "trigger") props.onRun({ fromNodeId: id });
     else props.onRunStep(id, takesOf(id));
   };
@@ -3991,7 +4012,10 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
                 {(id) => (
                   <>
                     <Show when={runnable(id())}>
-                      <ContextMenu.Item disabled={board.creditsShort(id())} onSelect={() => board.runStep(id())}>
+                      <ContextMenu.Item
+                        disabled={board.creditsShort(id()) || waitsForEarlier(id())}
+                        onSelect={() => board.runStep(id())}
+                      >
                         <Play aria-hidden="true" />
                         <span class="wfn-menu-text">
                           {kindOf(id()) === "trigger"
