@@ -1,5 +1,15 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { type HostStatus, LOCAL_SERVER_ID, type ServerSummary } from "@openbot/contracts/ipc";
+import {
+  decodeRemoteControlPolicySettings,
+  type HostStatus,
+  LOCAL_SERVER_ID,
+  type RemoteControlPolicy,
+  type ServerSummary,
+} from "@openbot/contracts/ipc";
+import {
+  HOST_REMOTE_CONTROL_POLICY_CAPABILITY,
+  HOST_REMOTE_CONTROL_POLICY_ROUTES,
+} from "@openbot/contracts/team-protocol/host-remote-control-policy-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/owner-transfer-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
@@ -60,6 +70,13 @@ export function teamIpcHandlers({
   const ownerTransferHost = (serverId: string): string => {
     if (!remoteServers.supportsCapability(serverId, OWNER_TRANSFER_CAPABILITY)) ownerTransferUnsupported();
     return serverId;
+  };
+  const remoteControlPolicy = (serverId: string, route: string, body: Record<string, never> | RemoteControlPolicy) => {
+    if (!remoteServers.supportsCapability(serverId, HOST_REMOTE_CONTROL_POLICY_CAPABILITY))
+      throw new Error(sourceText("error.remote.controlUnavailable"));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodeRemoteControlPolicySettings, { method: "POST", body }),
+    );
   };
   return {
     servers: {
@@ -209,10 +226,14 @@ export function teamIpcHandlers({
       revokeSession: payloadHandler(stringPayload("sessionId"), (sessionId) =>
         runCauseEffect(host.revokeSession(sessionId)),
       ),
-      getRemoteControlPolicy: handler(() => host.getRemoteControlPolicy()),
-      setRemoteControlPolicy: payloadHandler(parseRemoteControlPolicy, (policy) =>
-        runCauseEffect(host.setRemoteControlPolicy(policy)),
-      ),
+      getRemoteControlPolicy: scopedQueryHandler({
+        local: () => host.getRemoteControlPolicy(),
+        remote: (serverId) => remoteControlPolicy(serverId, HOST_REMOTE_CONTROL_POLICY_ROUTES.settings, {}),
+      }),
+      setRemoteControlPolicy: scopedHandler(parseRemoteControlPolicy, {
+        local: (policy) => runCauseEffect(host.setRemoteControlPolicy(policy)),
+        remote: (policy, serverId) => remoteControlPolicy(serverId, HOST_REMOTE_CONTROL_POLICY_ROUTES.update, policy),
+      }),
       stopRemoteControl: handler(() => runCauseEffect(host.stopRemoteControl())),
       listInvites: handler(() => runCauseEffect(host.listInvites())),
       revokeInvite: payloadHandler(stringPayload("inviteId"), (inviteId) =>

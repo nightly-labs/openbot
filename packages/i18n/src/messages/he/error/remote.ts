@@ -9,6 +9,7 @@ export const messages = {
   "error.remote.controlSessionNotFound": "סשן השליטה מרחוק לא נמצא.",
   "error.remote.controlNotAllowed": "בעל המחשב הזה לא מאפשר לתפקיד שלך לשלוט בו.",
   "error.remote.controlDeclined": "האדם שליד המחשב הזה לא אישר שליטה מרחוק.",
+  "error.remote.controlAskUnavailable": "לשרת הזה אין חלון לשאול בו, ולכן הוא לא יכול לשאול לפני שליטה מרחוק.",
   "error.remote.testRuntimeUpdate": "יש לעדכן את סביבת הריצה של שולחן עבודה מרוחק ב-macOS כדי להריץ את הבדיקה.",
   "error.remote.testOtherSessions": "יש לסיים סשנים אחרים של שולחן עבודה מרוחק לפני תחילת בדיקה.",
   "error.remote.testPermissions": "יש לבדוק את ההרשאות ואת סשן ה-GUI במארח לפני תחילת הבדיקה.",

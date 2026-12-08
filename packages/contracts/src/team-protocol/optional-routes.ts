@@ -93,6 +93,7 @@ import { HOST_KEY_ROTATION_CODECS } from "./host-key-rotation-v1";
 import { HOST_MEMBER_UPDATE_CODECS } from "./host-member-update-v1";
 import { HOST_PERSONALITY_CODECS } from "./host-personality-v1";
 import { HOST_RELEASE_CODECS } from "./host-release-v1";
+import { HOST_REMOTE_CONTROL_POLICY_CODECS } from "./host-remote-control-policy-v1";
 import { HOST_RESTART_CODECS } from "./host-restart-v1";
 import { HOST_SHARED_INSTRUCTIONS_CODECS } from "./host-shared-instructions-v1";
 import { HOST_SIGNAL_HOME_CODECS } from "./host-signal-home-v1";
@@ -252,6 +253,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...ATTENTION_QUEUE_CODECS,
   ...HOST_PERSONALITY_CODECS,
   ...HOST_SHARED_INSTRUCTIONS_CODECS,
+  ...HOST_REMOTE_CONTROL_POLICY_CODECS,
   ...HOST_KEY_ROTATION_CODECS,
   ...LOCAL_SERVERS_CODECS,
   ...AGENT_MEMORY_LIMIT_CODECS,

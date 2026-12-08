@@ -10,6 +10,7 @@ export const messages = {
   "error.remote.controlSessionNotFound": "未找到遠端控制會話。",
   "error.remote.controlNotAllowed": "此電腦的所有者不允許你的角色控制它。",
   "error.remote.controlDeclined": "此電腦前的人沒有允許遠端控制。",
+  "error.remote.controlAskUnavailable": "此伺服器沒有可用於詢問的視窗，因此無法在遠端控制前詢問。",
   "error.remote.testRuntimeUpdate": "請更新 macOS 遠端桌面執行環境以執行該測試。",
   "error.remote.testOtherSessions": "開始測試前請先結束其他遠端桌面會話。",
   "error.remote.testPermissions": "開始測試前請檢查主機上的權限和圖形會話。",

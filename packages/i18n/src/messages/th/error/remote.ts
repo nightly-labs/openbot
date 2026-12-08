@@ -9,6 +9,7 @@ export const messages = {
   "error.remote.controlSessionNotFound": "ไม่พบเซสชันการควบคุมระยะไกล",
   "error.remote.controlNotAllowed": "เจ้าของคอมพิวเตอร์นี้ไม่อนุญาตให้บทบาทของคุณควบคุมคอมพิวเตอร์นี้",
   "error.remote.controlDeclined": "ผู้ใช้ที่คอมพิวเตอร์นี้ไม่อนุญาตการควบคุมระยะไกล",
+  "error.remote.controlAskUnavailable": "เซิร์ฟเวอร์นี้ไม่มีหน้าต่างสำหรับถาม จึงถามก่อนการควบคุมระยะไกลไม่ได้",
   "error.remote.testRuntimeUpdate": "อัปเดตรันไทม์รีโมตเดสก์ท็อปของ macOS เพื่อเรียกใช้การทดสอบนี้",
   "error.remote.testOtherSessions": "สิ้นสุดเซสชันรีโมตเดสก์ท็อปอื่นก่อนเริ่มการทดสอบ",
   "error.remote.testPermissions": "ตรวจสอบสิทธิ์และเซสชัน GUI บนโฮสต์ก่อนเริ่มการทดสอบ",
