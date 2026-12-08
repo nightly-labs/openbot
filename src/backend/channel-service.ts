@@ -3283,7 +3283,10 @@ export class ChannelService {
   ) {
     const { task, tasks } = yield* this.#runningTask(channelId, agentId, turnId);
     const message = (messageId: string) => this.store.message(channelId, messageId);
-    const people = [channelRequester(task, tasks, message), requestPerson(message(task.requestMessageId))];
+    const people = [
+      channelRequester(task, tasks, message),
+      ...[task.requestMessageId, ...task.sourceMessageIds].map((messageId) => requestPerson(message(messageId))),
+    ];
     return [
       ...new Set(
         people.flatMap((person) => (person && (this.hooks.remotePerson?.(person.id) ?? false) ? [person.id] : [])),

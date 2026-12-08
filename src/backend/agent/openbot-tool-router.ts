@@ -4170,11 +4170,12 @@ export class OpenBotToolRouter {
       channelId: string,
     ): Effect.fn.Return<OpenBotToolResponse, ToolOperationFailed> {
       const args = isRecord(params.arguments) ? params.arguments : {};
-      if (!isString(args.text) || args.text.trim().length === 0) throw new Error("text is required.");
       const paths = args.paths ?? [];
       if (!Array.isArray(paths) || !paths.every((item) => isString(item))) {
         throw new Error("paths must be an array of local file paths.");
       }
+      if (!isString(args.text) || (args.text.trim().length === 0 && paths.length === 0))
+        throw new Error("text is required.");
       const requesterIds = yield* this.#channels
         .remoteRequesterIds(channelId, senderAgentId, params.turnId)
         .pipe(toToolOperationFailed);
@@ -4357,7 +4358,7 @@ function sendsOnlyToSelf(args: unknown, senderAgentId: string): boolean {
 }
 
 const OWN_CHAT_NOTE_SENT =
-  "OpenBot sent this note to your main chat. A turn there gives it to the user. Continue the channel work here.";
+  "OpenBot sent this note to your main chat. A turn there gives it to the user. The note gets no reply: do not wait for one. Continue the channel work here.";
 
 type SentDelivery = QueuedMessageReceipt["deliveries"][number] & {
   outcome?: "steered" | "queued";
