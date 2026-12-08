@@ -641,6 +641,7 @@ import { routeRoutineRunCommand } from "./team-api/route-routine-run-command";
 import { routeRoutineRunPlace } from "./team-api/route-routine-run-place";
 import { routeRoutinesOnce } from "./team-api/route-routines-once";
 import { routeServerAudit } from "./team-api/route-server-audit";
+import { routeServerRecap } from "./team-api/route-server-recap";
 import { routeSharedTables } from "./team-api/route-shared-tables";
 import { routeSideQuestion } from "./team-api/route-side-question";
 import { routeSidebarFolders } from "./team-api/route-sidebar-folders";
@@ -1782,6 +1783,15 @@ export class TeamApiServer {
       if (
         (await routeServerAudit(context, this.#options.serverAudit, this.#options.store.getIdentity()?.serverId)) ===
         "handled"
+      )
+        return;
+      if (
+        (await routeServerRecap(
+          context,
+          this.#options.agents,
+          () => this.#options.admin?.timezone?.get().timezone ?? "UTC",
+          hidden,
+        )) === "handled"
       )
         return;
       if ((await routeContextReset(context, this.#options.agents, hidden)) === "handled") return;

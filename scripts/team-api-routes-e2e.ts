@@ -55,6 +55,7 @@ import {
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
   decodeInstalledSkills,
+  decodeServerRecap,
   disconnectedPasswordManager,
   EMAIL_PICTURE_ERROR,
   EMAIL_TEMPLATE_LIMITS,
@@ -87,9 +88,13 @@ import {
   type Routine,
   type RoutineResultConnectionOption,
   type RoutineResultDestination,
+  SERVER_RECAP_EDITION,
+  type ServerRecap,
   STORAGE_CAPABILITY,
   type StorageUsage,
   type StoredFileRow,
+  serverRecapDayCount,
+  serverRecapWeekCount,
   type UpdateChannelRoutineInput,
   type UpdateRoutineInput,
   VOICE_AUDIO_LIMITS,
@@ -586,6 +591,7 @@ import {
   ROUTINE_RUN_PLACE_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-run-place-v1";
 import { ROUTINES_ONCE_CAPABILITY, ROUTINES_ONCE_ROUTES } from "@openbot/contracts/team-protocol/routines-once-v1";
+import { SERVER_RECAP_CAPABILITY, SERVER_RECAP_ROUTES } from "@openbot/contracts/team-protocol/server-recap-v1";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
 import {
   SIDE_QUESTION_CAPABILITY,
@@ -1620,6 +1626,45 @@ const fakeMediaOffer: MediaApprovalOffer = {
   balance: { available: 10, welcome: 10 },
 };
 
+const RECAP_START = SERVER_RECAP_EDITION.start;
+const RECAP_END = "2026-08-07";
+const RECAP_DAYS = serverRecapDayCount(RECAP_START, RECAP_END);
+const RECAP_WEEKS = serverRecapWeekCount(RECAP_START, RECAP_END);
+const recapSeries = (length: number, value: number) => Array.from({ length }, () => value);
+const SERVER_RECAP_FIXTURE: ServerRecap = {
+  year: SERVER_RECAP_EDITION.year,
+  start: RECAP_START,
+  end: RECAP_END,
+  timeZone: "UTC",
+  daily: recapSeries(RECAP_DAYS, 3),
+  userDaily: recapSeries(RECAP_DAYS, 2),
+  hourly: recapSeries(24, 1),
+  dayparts: {
+    morning: recapSeries(RECAP_WEEKS, 1),
+    afternoon: recapSeries(RECAP_WEEKS, 2),
+    evening: recapSeries(RECAP_WEEKS, 3),
+    night: recapSeries(RECAP_WEEKS, 0),
+  },
+  activeAgents: 2,
+  agents: [
+    { id: "agent-ada", name: "Ada", turns: 12, weekly: recapSeries(RECAP_WEEKS, 6) },
+    { id: "agent-pi", name: "Pia", turns: 4, weekly: recapSeries(RECAP_WEEKS, 2) },
+  ],
+  models: [{ id: "claude-sonnet", turns: 16, tokens: 4200, outputTokens: 900, weekly: recapSeries(RECAP_WEEKS, 8) }],
+  tokens: 4200,
+  outputTokens: 900,
+  otherRuns: 1,
+  routines: [
+    {
+      id: "routine-digest",
+      name: "Morning digest",
+      scheduledRuns: 5,
+      weekly: recapSeries(RECAP_WEEKS, 3),
+      hourly: recapSeries(24, 0).map((_, hour) => (hour === 8 ? 5 : 0)),
+    },
+  ],
+};
+
 const fakeAgents: TeamApiAgents = {
   on: (_event, listener) => {
     agentEventListeners.add(listener);
@@ -1804,6 +1849,10 @@ const fakeAgents: TeamApiAgents = {
     }),
   getAnalytics: unused("getAnalytics"),
   getHostAnalytics: unused("getHostAnalytics"),
+  getServerRecap: (timeZone, person) => {
+    record("getServerRecap", timeZone, person);
+    return Effect.succeed(SERVER_RECAP_FIXTURE);
+  },
   listModels: () => FAST_MODE_MODELS,
   sidebarChatIds: unused("sidebarChatIds"),
   listConversationReads: unused("listConversationReads"),
@@ -7399,6 +7448,79 @@ try {
       errorIs(missing, 404, sourceText("error.team.agentNotFound")) &&
         errorIs(hidden, 404, sourceText("error.team.agentNotFound")),
       [summary(missing), summary(hidden)],
+    );
+  }
+
+  {
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises server-recap-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(SERVER_RECAP_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(SERVER_RECAP_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const request = { year: SERVER_RECAP_EDITION.year };
+    const reads = callsOf("getServerRecap").length;
+    const unsupported = await call("POST", SERVER_RECAP_ROUTES.recap, { token: bobToken, json: request });
+    const wrongYear = await call("POST", SERVER_RECAP_ROUTES.recap, {
+      token: bobToken,
+      json: { year: SERVER_RECAP_EDITION.year - 1 },
+      capabilities: [SERVER_RECAP_CAPABILITY],
+    });
+    check(
+      "the recap without the capability gets 400 serverRecapUnsupported, another year gets 400 serverRecapUnavailable, and the host reads nothing",
+      errorIs(unsupported, 400, sourceText("error.team.serverRecapUnsupported")) &&
+        errorIs(wrongYear, 400, sourceText("error.team.serverRecapUnavailable")) &&
+        callsOf("getServerRecap").length === reads,
+      [summary(unsupported), summary(wrongYear)],
+    );
+    const member = await call("POST", SERVER_RECAP_ROUTES.recap, {
+      token: bobToken,
+      json: request,
+      capabilities: [SERVER_RECAP_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const admin = await call("POST", SERVER_RECAP_ROUTES.recap, {
+      token: adaToken,
+      json: request,
+      capabilities: [SERVER_RECAP_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const recapReads = callsOf("getServerRecap").slice(reads);
+    check(
+      "a member and an admin read their own server recap, and it decodes",
+      member.status === 200 &&
+        admin.status === 200 &&
+        isDeepStrictEqual(member.body, SERVER_RECAP_FIXTURE) &&
+        isDeepStrictEqual(admin.body, SERVER_RECAP_FIXTURE) &&
+        isDeepStrictEqual(decodeServerRecap(member.body), SERVER_RECAP_FIXTURE) &&
+        recapReads.length === 2 &&
+        recapReads.every(([timeZone]) => typeof timeZone === "string" && timeZone.length > 0) &&
+        isDeepStrictEqual(
+          recapReads.map(([, person]) => person),
+          [
+            { memberIds: [bobId], unsigned: false },
+            { memberIds: [adaId], unsigned: false },
+          ],
+        ),
+      [summary(member), summary(admin), recapReads],
+    );
+    const v6 = await call("POST", SERVER_RECAP_ROUTES.recap, {
+      token: bobToken,
+      json: request,
+      capabilities: [SERVER_RECAP_CAPABILITY],
+      protocol: 6,
+    });
+    check(
+      "the recap leaves out an agent that the client protocol does not show, and keeps the active agent count",
+      v6.status === 200 &&
+        isDeepStrictEqual(
+          list(field(v6.body, "agents")).map((agent) => field(agent, "id")),
+          ["agent-ada"],
+        ) &&
+        field(v6.body, "activeAgents") === SERVER_RECAP_FIXTURE.activeAgents,
+      summary(v6),
     );
   }
 

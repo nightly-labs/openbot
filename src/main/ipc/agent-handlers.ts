@@ -20,6 +20,7 @@ import {
   decodeCreditsAskMuted,
   decodeSaveAgentProfileResult,
   decodeSaveSkillSuggestionResult,
+  decodeServerRecap,
   hostAnalyticsQuery,
   isAgentModelOption,
   LOCAL_SERVER_ID,
@@ -40,6 +41,7 @@ import {
   parseRespondToMediaApprovalInput,
   parseSaveAgentProfile,
   parseSaveSkillSuggestion,
+  parseServerRecapRequest,
   parseSetAgentHiddenInput,
   parseSetAgentNotificationLevelInput,
   parseSetAgentSessionSetting,
@@ -48,6 +50,7 @@ import {
   parseSetSidebarPinsInput,
   remoteBrowserSecretResponse,
   type SetSidebarPinsInput,
+  SIGNED_OUT_CHANNEL_MEMBER_ID,
   type SidebarLayoutAction,
   type SidebarLayoutSnapshot,
   withFastServiceTiers,
@@ -205,6 +208,7 @@ import {
   PROVIDER_ACCOUNTS_CAPABILITY,
   PROVIDER_ACCOUNTS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-accounts-v1";
+import { SERVER_RECAP_CAPABILITY, SERVER_RECAP_ROUTES } from "@openbot/contracts/team-protocol/server-recap-v1";
 import {
   decodeSideQuestionResponse,
   SIDE_QUESTION_CAPABILITY,
@@ -384,6 +388,7 @@ export interface AgentIpcDependencies {
   modelVisibility: Pick<ModelVisibility, "picker">;
   closeChatNotifications: (serverId: string, chat: NotificationChat) => void;
   creditAsks: Pick<CreditAsksControl, "setMuted" | "mutedFor">;
+  recapTimeZone: () => string;
 }
 
 export function agentIpcHandlers({
@@ -400,6 +405,7 @@ export function agentIpcHandlers({
   modelVisibility,
   closeChatNotifications,
   creditAsks,
+  recapTimeZone,
 }: AgentIpcDependencies): Pick<IpcGroupHandlers, "agent"> {
   const remoteTaskRequest = <T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: RemoteTaskBody) => {
     if (!remoteServers.supportsCapability(serverId, AGENT_TASKS_CAPABILITY)) taskRemoteUnsupported();
@@ -515,6 +521,24 @@ export function agentIpcHandlers({
                 remoteServers.request(serverId, `${TEAM_API_ROUTES.analytics}?${hostAnalyticsQuery(input)}`, (value) =>
                   assertHostAnalyticsScope(decodeHostAnalyticsFromHost(value), input),
                 ),
+              )
+            : null,
+      }),
+      getServerRecap: scopedHandler(parseServerRecapRequest, {
+        local: () =>
+          runCauseEffect(
+            service.getServerRecap(recapTimeZone(), {
+              memberIds: [...new Set([host.channelActor().id, SIGNED_OUT_CHANNEL_MEMBER_ID])],
+              unsigned: true,
+            }),
+          ),
+        remote: (input, serverId) =>
+          remoteServers.supportsCapability(serverId, SERVER_RECAP_CAPABILITY)
+            ? runCauseEffect(
+                remoteServers.request(serverId, SERVER_RECAP_ROUTES.recap, decodeServerRecap, {
+                  method: "POST",
+                  body: { year: input.year },
+                }),
               )
             : null,
       }),

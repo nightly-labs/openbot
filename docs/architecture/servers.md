@@ -1287,6 +1287,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `provider-default-v1` | Read and set the provider that a new agent of the host starts on | none: only the mobile app sends it |
 | `agent-access-v1` | Read and set the roles that give members access to agents (see [Roles](#roles)) | `hostAdmin` |
 | `server-audit-v1` | Read the changes to the members, roles and agent access of the server (see [Audit log](#audit-log)). Protocol 9 only | `hostAdmin` |
+| `server-recap-v1` | Read the Your Year with OpenBot recap of the server (see [Server recap](#server-recap)). Every member. Protocol 10 only | `agent` |
 | `discord-access-v1` | Read and set which Discord roles can use OpenBot in a Discord server; list its roles | `messaging` |
 | `events-v1` | Manage webhook routines, their secrets, and activity | `events` |
 | `routine-recovery-v1` | Read and set a routine's missed-run policy; read its runs with the missed occurrences | `events` |
@@ -1757,6 +1758,50 @@ event encoders at each hop (host peer, client transport, `remote-peer.ts`, SSE s
 loses the host while a restart waits treats it as the restart: desktop keeps the fast WebRTC retry
 instead of the `host_unavailable` wait for 10 minutes, and web tries again every 5 s for 3 minutes.
 `host-restart-toast.ts` shows the notice until the host is back, for 10 minutes at most.
+
+### Server recap
+
+`server-recap-v1` adds `POST /v1/recap` (`team-protocol/server-recap-v1.ts`, body `{ year }`). It is
+a passive route, and every member can read it. Each member gets a recap of their own use, not of the
+whole server. The host reads it from the host database in the usage report worker
+(`src/backend/database/server-recap.ts`):
+
+- Messages: the agent chat messages of the person (`senderMember` in `projection_thread_messages`,
+  with no routine, welcome, channel or chat app thread messages) and their channel posts (`author.id`
+  in `projection_channel_messages`). They give `userDaily`, `hourly` and `dayparts`.
+- Turns: the turns that these messages started. A chat message gives its `turn_id`, and a channel
+  post gives the `turnId` of each assignment with that post as `requestMessageId`
+  (`projection_channel_assignments`). Agents and models come from the `turn` rows of these turns in
+  `agent_usage_activity`, and tokens from their `agent_usage_records`. `daily` is the messages of
+  the person plus the agent replies (`assistant` rows) in these turns.
+- Routines have no owner, so the recap counts the successful runs of the routines of the agents that
+  the person had turns with (`projection_routine_runs`) and of the channels where the person posted
+  (`projection_channel_routine_runs`).
+
+On the local desktop, the person is the signed-in reader (`channelActor`) or the signed-out `local`,
+and agent chat messages with no `senderMember` count too. Through the Team API, the person is the
+member of the session. The edition is
+`SERVER_RECAP_EDITION` in `ipc-server-recap.ts`: the 2026 recap starts on 2026-08-01, ends today or on
+2026-12-31, and the client shows it until 2027-02-01. Days and hours use the server timezone of
+`host-timezone-v1`, else UTC. The host removes from `agents` each agent that the client protocol does
+not show; `activeAgents` still counts it. Another year gets 400
+`serverRecapUnavailable`, and a client without the capability gets 400 `serverRecapUnsupported`. The
+recap goes only to the member's client. The share card is a PNG that the client draws and downloads,
+and Post on X opens an X draft with the card text in the browser; the person sends it. Download video
+records a 15-second 1080 × 1920 animation of the recap on a canvas with `MediaRecorder`, in real
+time, and downloads it as MP4, or as WebM when the browser cannot record MP4
+(`packages/ui/src/features/wrapped/wrapped-video.ts`). The button is hidden when the browser has no
+`MediaRecorder`. A switch on the card removes the agent and Routine names from the card, the video
+and the text.
+
+The desktop app (`features/wrapped/`) and the web client show a sidebar card and a Server menu row
+only while the edition is open, the selected server has the capability, and the person used it on at
+least 3 days before today in the server timezone: 3 days of `userDaily` with a message
+(`recapShownFor` in `wrapped-story.ts`). The client loads the recap to decide, so neither entry shows before the recap
+loads or when it fails to load. Dismiss hides the card for that server and edition in local storage.
+The menu row stays.
+The deck and its cards are shared UI in `packages/ui/src/features/wrapped/`. Mobile does not show the
+recap yet.
 
 ### Roles
 

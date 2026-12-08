@@ -408,7 +408,8 @@ import {
 } from "./conversation-search";
 import type { CrmHandle } from "./crm/crm";
 import type { ProviderSession } from "./database/provider-sessions";
-import { readUsageReportInWorker } from "./database/usage-report-reader";
+import type { ServerRecapPerson } from "./database/server-recap";
+import { readServerRecapInWorker, readUsageReportInWorker } from "./database/usage-report-reader";
 import { reportOriginalFailure } from "./effect-boundary";
 import type { HostMemory } from "./host-memory";
 import type { SignInRegion } from "./kimi-region";
@@ -2564,6 +2565,29 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       Effect.catch((failure) =>
         Effect.sync(() =>
           logger.warn("The usage report worker failed. The report runs on the main thread.", toLogValue(failure.cause)),
+        ).pipe(Effect.andThen(readOnMain)),
+      ),
+    );
+  }).bind(this);
+
+  readonly getServerRecap = Effect.fn("AgentService.getServerRecap")(function* (
+    this: AgentService,
+    timeZone: string,
+    person: ServerRecapPerson,
+  ) {
+    const query = {
+      timeZone,
+      person,
+      now: new Date().toISOString(),
+      agents: this.listAgents().map((agent) => ({ id: agent.id, name: agent.name })),
+    };
+    const readOnMain = lifecycleStep("read server recap", () => this.#store.database.usage.readRecap(query));
+    const workerPath = this.#usageReportWorkerPath;
+    if (!workerPath) return yield* readOnMain;
+    return yield* readServerRecapInWorker({ databasePath: this.#store.database.path, workerPath }, query).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() =>
+          logger.warn("The server recap worker failed. The recap runs on the main thread.", toLogValue(failure.cause)),
         ).pipe(Effect.andThen(readOnMain)),
       ),
     );

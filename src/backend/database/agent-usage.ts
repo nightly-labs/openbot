@@ -9,11 +9,13 @@ import {
   type HostAnalytics,
   type HostAnalyticsInput,
   parseAgentAnalyticsInput,
+  type ServerRecap,
   type UsageTokens,
 } from "@openbot/contracts/ipc";
 import { estimateUsageCost } from "../agent/usage-pricing";
 import { type DatabaseCore, supersedeAggregateEvents } from "./database-core";
 import { databaseRow, databaseRows, requiredStringColumn } from "./database-rows";
+import { readServerRecap, type ServerRecapQuery } from "./server-recap";
 import { readUsageReport, recordCost, TOKEN_KEYS, usageCollectionStartedAt } from "./usage-report";
 
 export interface UsageSample {
@@ -300,6 +302,10 @@ export class AgentUsage {
 
   readHost(raw: HostAnalyticsInput): HostAnalytics {
     return readUsageReport(this.#core.connection, raw);
+  }
+
+  readRecap(query: ServerRecapQuery): ServerRecap {
+    return readServerRecap(this.#core.connection, query);
   }
 }
 
