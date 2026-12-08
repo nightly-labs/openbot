@@ -93,7 +93,22 @@ access to its agent. A card of an agent that they cannot see, or that the host d
 404; each other refused change is 400. Each route answers the full snapshot that the member can see.
 The same capability sends the `dashboard-changed` event with the number of cards that the member can see. The read is a passive route. A
 deleted agent loses its cards. A host without the capability reads as null, and a change is refused
-before any request. Mobile does not show the Dashboard. The instance transfer does not carry the cards.
+before any request. The instance transfer does not carry the cards.
+
+Mobile shows the Dashboard as a drawer tool (`apps/mobile/src/features/dashboard/`) when the host has
+the capability: one column, with two number cards in a row. A long press lifts a card: all cards
+collapse to one row with their title, the user drags the row to a new place, and the drop sends a
+`move` action. Moving, removing a card and "Ask the agent to
+update" show only with more than `view` access. The phone draws each chart card with the desktop
+`@openbot/charts` code in a WebView, so all chart types look the same as on the computer.
+`scripts/build-mobile-chart-view.ts` bundles `packages/charts/mobile-view/` into one HTML document
+with all CSS, JavaScript, the Inter font and the chart text of each language, and writes it to
+`chart-view-document.generated.ts`. The page has a Content Security Policy that permits no network
+request, and the WebView opens no link. The page reports its content height, so a legend below a chart
+is not cut. A touch does not end the hover state of a chart: a tap shows the tooltip of that point and
+keeps it until the next tap, a scroll, or a tap in another chart. The `check` CI job fails when the generated document is out of
+date; run `bun run mobile:build:chart-view` after a change to the charts, their text, the brand tokens
+or the shared UI styles. `bun run test:mobile-chart-view` draws each chart type in Chrome.
 
 The optional `machine-resources-v1` capability (`team-protocol/machine-resources-v1.ts`) adds the
 machine part at the top of Server settings › Storage, for an owner or admin only. `POST

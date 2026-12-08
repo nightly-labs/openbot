@@ -1838,4 +1838,25 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "Réessayez plus tard.",
   "mobile.server.providers.updateAll": "Tout mettre à jour",
   "mobile.server.providers.updateAllFailed": "Certaines mises à jour n’ont pas démarré. Réessayez.",
+  "mobile.server.dashboard.unsupported":
+    "Ce serveur n’a pas de tableau de bord. Mettez le serveur à jour pour l’utiliser.",
+  "mobile.server.dashboard.reconnect": "Reconnectez-vous pour charger le tableau de bord.",
+  "mobile.server.dashboard.loading": "Chargement du tableau de bord…",
+  "mobile.server.dashboard.loadFailed": "Impossible de charger le tableau de bord.",
+  "mobile.server.dashboard.retry": "Réessayer",
+  "mobile.server.dashboard.empty":
+    "Demandez à un agent d’ajouter un graphique, un nombre ou une note au tableau de bord.",
+  "mobile.server.dashboard.options": "Options de {title}",
+  "mobile.server.dashboard.askUpdate": "Demander à {agent} de mettre à jour",
+  "mobile.server.dashboard.remove": "Retirer",
+  "mobile.server.dashboard.moveUp": "Monter",
+  "mobile.server.dashboard.moveDown": "Descendre",
+  "mobile.server.dashboard.chartUnavailable": "Le graphique ne peut pas être affiché.",
+  "mobile.server.dashboard.autoUpdate": "Se met à jour automatiquement",
+  "mobile.server.dashboard.autoUpdateFailed": "La dernière mise à jour automatique a échoué",
+  "mobile.server.dashboard.source": "{agent} · « {request} »",
+  "mobile.server.dashboard.askUpdatePrompt":
+    "Mets à jour la carte du tableau de bord « {title} » (ID {id}) avec des données actuelles.",
+  "mobile.server.dashboard.changeFailed": "La modification du tableau de bord n’a pas été enregistrée.",
+  "mobile.server.dashboard.tryAgain": "Réessayez.",
 } as const satisfies PartialTranslation<typeof source>;
