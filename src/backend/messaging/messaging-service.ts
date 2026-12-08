@@ -2725,7 +2725,7 @@ const DISCORD_NOT_LINKED =
 const DISCORD_RELAY_CODES = new Set(["unreachable", "unavailable", "unauthorized"]);
 
 const DISCORD_RELAY_REFUSAL =
-  "OpenBot did not get a usable answer from the OpenBot service for this Discord call. Discord calls go through that service, so Discord did not refuse this call, and the connection and place ids are not the cause. Try again in a few minutes. When a Discord call fails again then, tell the user that OpenBot cannot get an answer from its service, and that the computer that runs OpenBot must be online and signed in to OpenBot.";
+  "OpenBot did not get a usable answer from the OpenBot service for this Discord call. Discord calls go through that service, so Discord did not refuse this call, and the connection and place ids are not the cause. When a Discord call fails again in a few minutes, tell the user that OpenBot cannot get an answer from its service, and that the computer that runs OpenBot must be online and signed in to OpenBot.";
 
 function isDiscordRelayFailure(failure: MessagingAdapterError): boolean {
   const cause = failure.cause;
