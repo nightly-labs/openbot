@@ -621,6 +621,60 @@ export const messages = {
   "settings.profile.account.title": "Konto",
   "settings.profile.email.title": "E-mail",
   "settings.profile.email.description": "Służy do logowania w OpenBot.",
+  "settings.profile.deletion.title": "Usuń konto",
+  "settings.profile.deletion.description":
+    "OpenBot usunie Twoje konto {days} dni po potwierdzeniu. Do tego czasu możesz to anulować.",
+  "settings.profile.deletion.paidPlans": {
+    one: "Płacisz za {count} plan. Anuluj go w sekcji Rozliczenia i poczekaj, aż skończy się opłacony okres.",
+    few: "Płacisz za {count} plany. Anuluj je w sekcji Rozliczenia i poczekaj, aż skończą się opłacone okresy.",
+    many: "Płacisz za {count} planów. Anuluj je w sekcji Rozliczenia i poczekaj, aż skończą się opłacone okresy.",
+    other: "Płacisz za {count} planu. Anuluj je w sekcji Rozliczenia i poczekaj, aż skończą się opłacone okresy.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "Masz {count} serwer, z którego korzystają inne osoby. Usuń inne osoby lub przekaż serwer nowemu właścicielowi.",
+    few: "Masz {count} serwery, z których korzystają inne osoby. Usuń inne osoby lub przekaż serwery nowym właścicielom.",
+    many: "Masz {count} serwerów, z których korzystają inne osoby. Usuń inne osoby lub przekaż serwery nowym właścicielom.",
+    other:
+      "Masz {count} serwera, z których korzystają inne osoby. Usuń inne osoby lub przekaż serwery nowym właścicielom.",
+  },
+  "settings.profile.deletion.openBilling": "Otwórz Rozliczenia",
+  "settings.profile.deletion.action": "Usuń konto",
+  "settings.profile.deletion.scheduledTitle": "Usunięcie zaplanowane",
+  "settings.profile.deletion.daysLeft": {
+    one: "Za {count} dzień",
+    few: "Za {count} dni",
+    many: "Za {count} dni",
+    other: "Za {count} dnia",
+  },
+  "settings.profile.deletion.scheduledDescription": "OpenBot usunie Twoje konto {date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "Jeśli w tym dniu nadal będziesz płacić za plan lub mieć serwer, z którego korzystają inne osoby, OpenBot anuluje usunięcie.",
+  "settings.profile.deletion.cancel": "Anuluj usunięcie",
+  "settings.profile.deletion.cancelled": "Usunięcie konta zostało anulowane. Twoje konto zostaje.",
+  "settings.profile.deletion.loadFailed": "Nie udało się wczytać stanu usuwania konta.",
+  "settings.profile.deletion.scheduleFailed": "Nie udało się zaplanować usunięcia konta. Spróbuj ponownie.",
+  "settings.profile.deletion.scheduleBlocked":
+    "Nie możesz teraz usunąć konta. Płacisz za plan lub masz serwer, z którego korzystają inne osoby.",
+  "settings.profile.deletion.cancelFailed": "Nie udało się anulować usunięcia konta. Spróbuj ponownie.",
+  "settings.profile.deletion.dialog.title": "Usunąć konto?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot usunie Twoje konto {days} dni po potwierdzeniu. Do tego czasu możesz to anulować.",
+  "settings.profile.deletion.dialog.timeline": "Co się stanie",
+  "settings.profile.deletion.dialog.today": "Dzisiaj",
+  "settings.profile.deletion.dialog.todayDetail":
+    "Usunięcie zostanie zaplanowane. Twoje logowanie pozostaje aktywne, a usunięcie możesz anulować w Ustawieniach.",
+  "settings.profile.deletion.dialog.endDetail": "OpenBot usuwa konto. Po tej dacie nie można go odzyskać.",
+  "settings.profile.deletion.dialog.deleted": "Usunięte",
+  "settings.profile.deletion.dialog.deletedProfile": "Twój profil, nazwa i zdjęcie",
+  "settings.profile.deletion.dialog.deletedSessions": "Twoje logowania na wszystkich komputerach i telefonach",
+  "settings.profile.deletion.dialog.deletedServers":
+    "Połączenie Twoich serwerów z OpenBot, Twoje członkostwa i otwarte zaproszenia",
+  "settings.profile.deletion.dialog.kept": "Zachowane",
+  "settings.profile.deletion.dialog.keptLocal":
+    "Agenci, czaty i pliki na Twoich komputerach i serwerach. Nigdy ich nie opuściły.",
+  "settings.profile.deletion.dialog.keptInvoices": "Faktury, ponieważ wymaga tego prawo.",
+  "settings.profile.deletion.dialog.hold": "Przytrzymaj, aby usunąć konto",
+  "settings.profile.deletion.dialog.holdHint": "Przytrzymaj przycisk przez 2 sekundy.",
   "settings.profile.sessions.title": "Sesje konta",
   "settings.profile.sessions.description":
     "Sesje pozostają zalogowane, dopóki się nie wylogujesz lub ich nie odłączysz. Odłączenie kończy też aktywne zdalne połączenia tego konta.",
