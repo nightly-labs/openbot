@@ -2306,9 +2306,10 @@ async function runSlowScriptPageScenario(origin: string, root: string): Promise<
   slowScriptDelayMs = 0;
   const savingWindow = new BrowserWindow({ show: false });
   const saving = new BrowserHost(savingWindow, join(root, "downloads"), statePath);
-  const saved = await runCauseEffect(saving.open(restoredUrl, "smoke-thread", "smoke-bot"));
-  await runCauseEffect(saving.destroy());
-  savingWindow.destroy();
+  const saved = await runCauseEffect(saving.open(restoredUrl, "smoke-thread", "smoke-bot")).finally(async () => {
+    await runCauseEffect(saving.destroy());
+    savingWindow.destroy();
+  });
   slowScriptDelayMs = SLOW_SCRIPT_MS;
   const sentBefore = slowScriptsSent;
   const bothScriptsSent = new Promise<void>((resolve) => {

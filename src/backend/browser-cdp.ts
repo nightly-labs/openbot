@@ -438,6 +438,7 @@ export class BrowserCdpEngine {
   #readyDocument = -1;
   #committedDocument = 0;
   #settleTimedOutDocument = -1;
+  #readyWaitTimedOutDocument = -1;
   #emptyWaitedDocument = -1;
   readonly #cardScrub: CardValueScrub;
   readonly #pageRequests: BrowserPageRequests;
@@ -3328,11 +3329,14 @@ export class BrowserCdpEngine {
 
   #waitForDocumentReady(deadline: number): Effect.Effect<void, BrowserOperationError> {
     return Effect.gen({ self: this }, function* () {
-      if (this.#documentReady()) return;
+      if (this.#documentReady() || this.#readyWaitTimedOutDocument === this.#documentGeneration) return;
+      const documentGeneration = this.#documentGeneration;
       const ready = yield* waitForDocumentSignal(this.#contents, Math.max(1, deadline - Date.now()), () =>
         this.#documentReady(),
       );
-      if (!ready) yield* this.#waitForLoadingKeepingCommittedDocument(1);
+      if (ready) return;
+      this.#readyWaitTimedOutDocument = documentGeneration;
+      yield* this.#waitForLoadingKeepingCommittedDocument(1);
     });
   }
 
