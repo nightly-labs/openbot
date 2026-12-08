@@ -575,6 +575,32 @@ try {
       assert.equal(received(agents, "wamid.old"), false, "A message older than one day reached the agent.");
       return { skipped: "wamid.old" };
     });
+
+    await step("busy: a third message while two wait gets the busy text, not silence", async () => {
+      clearQueue(agents, mailbox);
+      const busy = sourceText("status.messaging.busy");
+      const sent = platform.sent.length;
+      platform.text("wamid.busy-1", "first quick message");
+      platform.text("wamid.busy-2", "second quick message");
+      await until(
+        () => received(agents, "wamid.busy-1") && received(agents, "wamid.busy-2"),
+        "the first two messages in the mailbox",
+      );
+      platform.text("wamid.busy-3", "third quick message");
+      await until(
+        () => platform.sent.slice(sent).some((entry) => entry.text?.body === busy),
+        "the busy text to the owner",
+      );
+      const texts = platform.sent.slice(sent).map((entry) => entry.text?.body ?? "");
+      assert.equal(received(agents, "wamid.busy-3"), false, "The third message reached the agent.");
+      assert.deepEqual(texts, [busy], "OpenBot posted a different status message.");
+      assert.ok(
+        !platform.statuses.some((status) => status.message_id === "wamid.busy-3"),
+        "The refused message got a read mark.",
+      );
+      clearQueue(agents, mailbox);
+      return { texts };
+    });
   });
 
   await step("restart: the poll goes on from the saved offset, without a second delivery", async () => {
