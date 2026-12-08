@@ -911,7 +911,7 @@ of each file in its app cache until the chat that you choose has read it, or unt
 share sheet. Nothing is sent until you send the message. On iPhone, the OpenBot share extension can
 send the message itself, without the app. It uses the same encrypted connection to the host and the
 same account service as the app. For this, the app gives the extension its session in a keychain
-item that only the app and the extension can read, and writes the names of your servers and agents,
+item that only the app and the extension can read, and writes the names of your servers, agents and channels,
 the agents' pictures and the servers' public keys to storage that only the app and its extensions share. These stay on
 the phone, and sign-out removes them. The app tells iOS which agents you send messages to, so the
 iOS share sheet can offer those agents first. iOS keeps this on the phone, and sign-out removes it. To find out whether a shared link points to
