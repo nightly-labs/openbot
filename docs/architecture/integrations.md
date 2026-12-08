@@ -842,10 +842,13 @@ There are three parts:
 
 - **Content script** (`src/x-content.ts`, built as one IIFE file, `x-content.js`). It finds the parts of
   an X page with CSS selectors only. When a reply mentions @OpenBot_ and the server answers `ready`, it
-  sets `data-openbot-x` on the reply button, and CSS gives the button the OpenBot look and motion. A
-  click (or Cmd/Ctrl+Enter) is stopped in the capture phase. The script reads the post, the posts above
-  it and the author's next posts (no replies by other people), gives them to the worker, and clicks the
-  button again with `data-openbot-x-pass`, so X posts the reply at once.
+  sets `data-openbot-x` on the reply button, and CSS gives the button the OpenBot look and motion. On a
+  click (or Cmd/Ctrl+Enter), a capture listener reads the post, the posts above it and the author's
+  next posts (no replies by other people), and gives them to the worker. It does not stop the event and
+  does not click for the user: X posts the reply from the user's own click or its own Cmd/Ctrl+Enter
+  shortcut. The same request about the same post is not sent again within 5 minutes, so a Reply click
+  after a Cmd/Ctrl+Enter that X did not post makes no second thread. The X automation rules
+  forbid scripting the X website, so the extension only reads X pages, and the X agent never opens X.
   Each part has selectors for the earlier X web app (`data-testid`) and for the X web app of November
   2026, which has no test ids: its text box is a `textarea`, so the script reads its value. That app
   shows no `<time datetime>`, so the time comes from the status ID in the post link (an X ID holds its
