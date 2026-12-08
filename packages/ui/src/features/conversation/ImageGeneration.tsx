@@ -147,10 +147,18 @@ export function ImageGeneration(props: ImageGenerationProps) {
     if (props.attachment) props.onPreview?.(props.attachment, event.currentTarget);
   };
   const showsMeta = () => !pending() && (!hasImage() || !isAttachment());
+  const windowFittedSize = () => {
+    if (isAttachment() || props.status !== "completed" || hasFailure()) return null;
+    return frameSize();
+  };
   const stageStyle = () => {
-    const tile = fittedTile();
     const ratio = `--image-generation-ratio: ${stageRatio()}`;
-    return tile ? `${ratio}; --image-generation-width: ${tile.width}px` : ratio;
+    const tile = fittedTile();
+    if (tile) return `${ratio}; --image-generation-width: ${tile.width}px`;
+    const generated = windowFittedSize();
+    if (!generated) return ratio;
+    const width = fitTile(generated).width;
+    return `${ratio}; --image-generation-width: ${width}px; --image-generation-shape: ${generated.width / generated.height}`;
   };
 
   return (
@@ -161,6 +169,7 @@ export function ImageGeneration(props: ImageGenerationProps) {
           "image-generation-ready": hasImage(),
           "image-generation-failed": hasFailure(),
           "image-generation-fitted": fittedTile() !== null,
+          "image-generation-window-fitted": windowFittedSize() !== null,
         },
       ]}
       data-status={props.status}
