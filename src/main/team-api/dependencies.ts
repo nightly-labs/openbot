@@ -22,6 +22,8 @@ import type {
   SidebarLayoutSnapshot,
   SidebarPin,
   SidebarPinsSnapshot,
+  SpeechAudio,
+  SpeechInput,
   TeamPresenceSnapshot,
   UpdateHostIdentityInput,
   VoiceLiveEvent,
@@ -726,6 +728,10 @@ export interface TeamApiVoiceTranscription {
   transcribe(audio: Uint8Array): Effect.Effect<VoiceTranscriptionResult, VoiceOperationError>;
 }
 
+export interface TeamApiVoiceSpeech {
+  speak(input: SpeechInput): Effect.Effect<SpeechAudio, VoiceOperationError>;
+}
+
 export type TeamApiClientBrowser = Pick<
   ClientBrowserHub,
   "setPresence" | "resolve" | "sessionEnded" | "connectionLost" | "connectionBack" | "subscribe" | "shares"
@@ -768,6 +774,7 @@ export interface TeamApiOptions {
   backgroundProcesses?: TeamApiBackgroundProcesses;
   liveVoice?: TeamApiLiveVoice;
   voiceTranscription?: TeamApiVoiceTranscription;
+  voiceSpeech?: TeamApiVoiceSpeech;
   clientBrowser?: TeamApiClientBrowser;
   hostedSites?: TeamApiHostedSites;
   agentImport?: TeamApiAgentImport;

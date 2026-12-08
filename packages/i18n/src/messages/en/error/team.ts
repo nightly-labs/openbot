@@ -115,6 +115,8 @@ export const messages = defineMessages("error.team", {
     "This server does not support Codex live voice. Update OpenBot on the computer that runs it.",
   "error.team.voiceTranscriptionUnsupported":
     "This server does not support dictation. Update OpenBot on the computer that runs it.",
+  "error.team.voiceSpeechUnsupported":
+    "This server does not support speech. Update OpenBot on the computer that runs it.",
   "error.team.clientBrowserUnsupported":
     "This server does not support shared Chrome tabs. Update OpenBot on the computer that runs it.",
   "error.team.clientBrowserCommandUnknown": "The agent no longer waits for this Chrome action.",

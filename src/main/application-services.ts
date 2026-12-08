@@ -3815,6 +3815,9 @@ export async function createApplicationServices({
         );
       },
     },
+    voiceSpeech: {
+      speak: (input) => (voiceServer.speaks() ? voiceServer.speak(input.text) : speech.speak(input)),
+    },
     hostedSites,
     agentImport,
     hermesImport: {

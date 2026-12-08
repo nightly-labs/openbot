@@ -420,6 +420,7 @@
     "./team-protocol/live-voice-v1": "./src/team-protocol/live-voice-v1.ts",
     "./team-protocol/live-voice-account-v1": "./src/team-protocol/live-voice-account-v1.ts",
     "./team-protocol/host-voice-model-v1": "./src/team-protocol/host-voice-model-v1.ts",
+    "./team-protocol/voice-speech-v1": "./src/team-protocol/voice-speech-v1.ts",
     "./team-protocol/voice-transcription-v1": "./src/team-protocol/voice-transcription-v1.ts",
     "./team-protocol/client-browser-v1": "./src/team-protocol/client-browser-v1.ts",
     "./team-protocol/reasoning-efforts-v1": "./src/team-protocol/reasoning-efforts-v1.ts",
