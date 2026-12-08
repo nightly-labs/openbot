@@ -601,7 +601,7 @@ try {
     assert.equal(details.threadHasAnswer, false, "The archived side thread also shows the answer.");
   });
 
-  await step("notice and request steer the recipient's running turn", async (details) => {
+  await step("notice steers and request waits for the recipient's running turn", async (details) => {
     const provider = toAgentInfo.provider;
     if (!isAgentProvider(provider) || agentProviderDescriptor(provider).steer !== "native") {
       details.skipped = `${provider} cannot steer a running turn.`;
@@ -705,17 +705,28 @@ try {
       details.turnRunsBeforeRequest = (await bridge.main(to)).activeTurnId === turnId;
       assert.equal(details.turnRunsBeforeRequest, true, "B's turn ended before A sent the request.");
       await bridge.send(from, ask(word, "What is 9+8?", toAgentInfo.name));
-      const joinedRequest = await waitFor(
+      const waitingRequest = await waitFor(
         page,
-        "the request leaves B's queue",
+        "the request reaches B's queue",
         () => fromA(word),
-        (entry) => entry !== null && entry.status !== "queued",
+        (entry) => entry !== null,
         TURN_MS,
       );
-      details.requestStatus = joinedRequest?.status;
-      details.requestJoinedRunningTurn = joinedRequest?.turnId === turnId;
-      assert.equal(details.requestJoinedRunningTurn, true, "The request waited for a new turn of B.");
+      details.turnRunsAfterRequest = (await bridge.main(to)).activeTurnId === turnId;
+      assert.equal(details.turnRunsAfterRequest, true, "B's turn ended before the request reached B.");
+      details.requestStatusWhileBusy = waitingRequest?.status;
+      assert.equal(details.requestStatusWhileBusy, "queued", "The request joined B's running turn.");
       await waitFor(page, "B's turn ends", () => bridge.main(to), idle, TURN_MS);
+      const ranRequest = await waitFor(
+        page,
+        "the request runs in a turn of B",
+        () => fromA(word),
+        (entry) => entry !== null && entry.status !== "queued" && Boolean(entry.turnId),
+        TURN_MS,
+      );
+      details.requestStatus = ranRequest?.status;
+      details.requestRanInOwnTurn = ranRequest?.turnId !== turnId;
+      assert.equal(details.requestRanInOwnTurn, true, "The request ran in the running turn of B.");
       await waitFor(
         page,
         "A gets the result in its own chat",

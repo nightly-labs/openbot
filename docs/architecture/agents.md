@@ -1289,14 +1289,18 @@ is done. `scripts/claude-steer-now-e2e.ts` checks the move with a stand-in CLI, 
 checks a steer during a model step, `scripts/question-steer-order-e2e.ts` checks the order during a question, and
 `scripts/steer-framing-bench.ts` measures the real CLIs.
 
-A message from another agent follows the recipient's busy-message mode, as a message from the person
-does: a request, an answer, a requested result, or a notice. When the mode is "steer", the provider
-steers natively and the recipient runs a chat turn, `send_message` and the result relay take the
-message into that turn (`AgentService.#steerAgentMessage`). A request that joins a running turn keeps
-its result separate from the answer to the person: the request text tells the recipient to send the
-result with `send_message`. The turn's answer is for the person or another request, so the turn end
-never relays it for a steered request, and sends no "no reply" note: Claude can still answer a late
-steer in a turn of its own (`moveSteerToTurn`). Until a result or a `command_lifecycle` start lists a steer's uuid, `ClaudeAgentClient` keeps it in
+A message from another agent that expects no reply follows the recipient's busy-message mode, as a
+message from the person does: an answer, a requested result, or a notice. When the mode is "steer",
+the provider steers natively and the recipient runs a chat turn, `send_message` and the result relay
+take the message into that turn (`AgentService.#steerAgentMessage`). A message that expects a reply (a
+request, or a question back) never steers by itself (`MailboxStore.joinsRunningTurn`): it waits for its
+own turn, and the answer of that turn goes back to the sender. Before, a request joined the running
+turn, and when the recipient read it but did not call `send_message`, the turn ended as completed and
+the sender got no result and no note (#26639). A manual Steer of a queued request still takes it into
+the running turn. Such a request keeps its result separate from the answer to the person: the request
+text tells the recipient to send the result with `send_message`. The turn's answer is for the person or
+another request, so the turn end never relays it for a steered request, and sends no "no reply" note:
+Claude can still answer a late steer in a turn of its own (`moveSteerToTurn`). Until a result or a `command_lifecycle` start lists a steer's uuid, `ClaudeAgentClient` keeps it in
 `unreadSteers`. A turn that ends with one waits for Claude's own turn (`awaitOwnTurn`), so the idle
 limit does not close the thread before Claude answers it (#16361). A result that lists no uuids, or a
 stop, clears the list. When the thread closes with a steer that is still unread, `restoreUnsteered` puts

@@ -2534,7 +2534,7 @@ export class MailboxStore {
     if (delivery?.status !== "queued") return false;
     const message = this.#requireMessage(delivery.messageId);
     if (message.channelId || message.messaging) return false;
-    if (message.replyToMessageId !== null && message.expectsReply !== false) return false;
+    if (message.expectsReply !== false) return false;
     return !isAnswer(message) || this.#deliveriesOfMessage(message.replyToMessageId).length < 2;
   }
 
