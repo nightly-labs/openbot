@@ -64,7 +64,10 @@ shows the card again. The phone keeps this through a cold start, while the read 
 still loading, so an agent that is not in the list yet does not clear the swipe. While the app is
 closed, the host can change the card, so the user can swipe a view that the phone never showed. When
 the phone's last view of the swiped card had no unread replies (work, a request or a failure), the
-first unread view after the swipe, with no card up, joins the swipe.
+unread replies of the next views, with no card up, join the swipe until the read state of each online
+server has loaded. iOS does not tell a swipe from a card that the host ended, so a host end can count
+as a swipe; when the loaded read state has no unread reply, nothing joins, and a later reply shows the
+card again.
 
 ## iPhone notifications
 

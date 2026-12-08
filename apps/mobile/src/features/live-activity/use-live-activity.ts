@@ -142,6 +142,8 @@ export function useLiveActivity({
   const [photos, setPhotos] = useState<Readonly<Record<string, string>>>({});
   const agentsRef = useRef(agents);
   agentsRef.current = agents;
+  const serversRef = useRef(servers);
+  serversRef.current = servers;
   const loadAvatarRef = useRef(loadAgentAvatar);
   loadAvatarRef.current = loadAgentAvatar;
   const loadPhotoRef = useRef<(serverId: string, agentId: string, avatarUrl: string) => void>(() => undefined);
@@ -333,7 +335,15 @@ export function useLiveActivity({
       const adopt = savedSwipes.adoptUnread && !cardShown && presentation.mode === "message" && unreadNow.length > 0;
       const keptUnread = stillDismissedUnread(savedSwipes.dismissedUnread, unreadNow);
       const dismissedUnread = adopt ? withCurrentUnread(keptUnread, unreadNow) : keptUnread;
-      const adoptUnread = savedSwipes.adoptUnread && !adopt && !cardShown;
+      const onlineServers = new Set(
+        serversRef.current
+          .filter((server) => server.state === "online" && servers.has(server.id))
+          .map((server) => server.id),
+      );
+      const onlineAgents = agentsRef.current.filter((agent) => onlineServers.has(agent.serverId));
+      const readsLoaded =
+        onlineAgents.length > 0 && onlineAgents.every((agent) => unreadCounts[agent.id] !== undefined);
+      const adoptUnread = savedSwipes.adoptUnread && !cardShown && !readsLoaded;
       const swipes = [dismissedUnread, adoptUnread];
       if (JSON.stringify(swipes) !== JSON.stringify([savedSwipes.dismissedUnread, savedSwipes.adoptUnread])) {
         updateDismissals({ ...savedSwipes, dismissedUnread, adoptUnread });
