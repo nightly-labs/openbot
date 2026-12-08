@@ -1244,7 +1244,11 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                                   fallback={
                                     <span>
                                       {props.customProviders?.length
-                                        ? t("provider.picker.customPending")
+                                        ? t(
+                                            endpointsWaitForBackground()
+                                              ? "provider.picker.customPendingBackground"
+                                              : "provider.picker.customPending",
+                                          )
                                         : t("provider.picker.customEmpty")}
                                     </span>
                                   }

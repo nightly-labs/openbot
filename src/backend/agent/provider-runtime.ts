@@ -976,7 +976,8 @@ export class ProviderRuntime implements ProviderPort {
     if (this.#hooks.isStopping() || this.#status.phase !== "ready") return;
     if (this.#customAgentsReloadPending && !this.#hooks.isProviderBusy("acp")) yield* this.reloadCustomAgents();
     for (const provider of [...this.#environmentReloadPending]) {
-      if (!this.#hooks.isProviderBusy(provider)) yield* this.#reloadAgentEnvironment(provider);
+      if (this.#hooks.isProviderBusy(provider)) this.#showEndpointWait(provider);
+      else yield* this.#reloadAgentEnvironment(provider);
     }
     const now = Date.now();
     for (const [provider, client] of this.#clients) {
@@ -1087,7 +1088,7 @@ export class ProviderRuntime implements ProviderPort {
   }
 
   #endpointsWaitFor(provider: AgentProvider): string[] | null {
-    if (!this.#environmentReloadPending.has(provider) || this.#hooks.isProviderBusy(provider)) return null;
+    if (!this.#environmentReloadPending.has(provider)) return null;
     if (!this.#holdsBackgroundWork(provider, this.#environmentReloadWaitsSince.get(provider) ?? Date.now()))
       return null;
     const threads = this.#clients.get(provider)?.backgroundWorkThreads?.() ?? [];

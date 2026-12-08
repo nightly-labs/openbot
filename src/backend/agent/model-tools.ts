@@ -202,7 +202,7 @@ interface CustomEndpointModels {
 
 function endpointWaitMessage(runner: string, agents: readonly string[]): string {
   const owners = agents.length > 0 ? `the chats of ${agents.join(", ")}` : "its chats";
-  return `No turn runs, but ${runner} still has background work (a background command or subagent) in ${owners}. ${runner} reads the last change of this endpoint when that work stops, up to 30 minutes after it goes quiet. A restart of ${runner} in ${FIX_IN} reads it now and stops that work.`;
+  return `${runner} still has background work (a background command or subagent) in ${owners}. ${runner} reads the last change of this endpoint when that work stops, up to 30 minutes after it goes quiet. A restart of ${runner} in ${FIX_IN} reads it now and stops that work.`;
 }
 
 function customEndpointModels(
