@@ -2437,6 +2437,7 @@ export class ProviderRuntime implements ProviderPort {
   ): Effect.fn.Return<CustomProviderRestart> {
     this.#environmentReloadPending.delete(harness);
     this.#environmentReloadWaitsSince.delete(harness);
+    this.#endpointWaitShown.delete(harness);
     if (!this.#clients.has(harness)) {
       if (this.#released.has(harness))
         yield* this.ensureProvider(harness).pipe(Effect.ignore, Effect.forkIn(this.#scope));
@@ -2763,6 +2764,7 @@ export class ProviderRuntime implements ProviderPort {
           this.cancelProviderRestart(provider);
           this.#environmentReloadPending.delete(provider);
           this.#environmentReloadWaitsSince.delete(provider);
+          this.#endpointWaitShown.delete(provider);
           this.#installedFallback.delete(provider);
           if (this.#installedChosen.delete(provider))
             yield* this.#saveInstalledChoice(provider, false).pipe(
