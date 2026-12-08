@@ -59,7 +59,8 @@ import type {
 
 const logger = createOpenBotLogger("voice-transcription-service");
 
-const TRANSCRIPTION_TIMEOUT_MS = 180_000;
+const TRANSCRIPTION_PART_TIMEOUT_MS = 180_000;
+const TRANSCRIPTION_MAXIMUM_TIMEOUT_MS = 600_000;
 const TRANSCRIPTION_TIMEOUT_PER_AUDIO_SECOND_MS = 1_500;
 const SPEECH_CHECK_TIMEOUT_MS = 30_000;
 const SPEECH_CHECK_TIMEOUT_PER_AUDIO_SECOND_MS = 100;
@@ -137,13 +138,19 @@ class HostFailure extends Error {
   }
 }
 
-type HostAnswer = Exclude<VoiceTranscriptionResponse, { error: VoiceTranscriptionFailure }>;
+type HostAnswer = Exclude<VoiceTranscriptionResponse, { error: VoiceTranscriptionFailure } | { partDone: true }>;
+
+interface HostDeadline {
+  partMs: number;
+  totalMs: number;
+}
 
 type HostQuestion = Omit<VoiceTranscriptionRequest, "id"> | Omit<VoiceSpeechCheckRequest, "id">;
 
 interface PendingRequest {
   id: number;
   settle: (result: Effect.Effect<HostAnswer, VoiceOperationError>) => void;
+  partDone: () => void;
 }
 
 export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEvents> {
@@ -526,10 +533,13 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
         pcm,
       },
       modelId,
-      Math.max(
-        TRANSCRIPTION_TIMEOUT_MS,
-        (pcm.byteLength / BYTES_PER_SECOND) * TRANSCRIPTION_TIMEOUT_PER_AUDIO_SECOND_MS,
-      ),
+      {
+        partMs: TRANSCRIPTION_PART_TIMEOUT_MS,
+        totalMs: Math.max(
+          TRANSCRIPTION_MAXIMUM_TIMEOUT_MS,
+          (pcm.byteLength / BYTES_PER_SECOND) * TRANSCRIPTION_TIMEOUT_PER_AUDIO_SECOND_MS,
+        ),
+      },
     ).pipe(
       Effect.flatMap((answer) =>
         "text" in answer
@@ -541,11 +551,14 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
 
   #hasSpeech(pcm: Uint8Array): Effect.Effect<boolean> {
     if (!existsSync(this.#addonPath) || !existsSync(this.#speechDetector)) return Effect.succeed(true);
-    return this.#ask(
-      { addonPath: this.#addonPath, speechDetector: this.#speechDetector, pcm },
-      null,
-      Math.max(SPEECH_CHECK_TIMEOUT_MS, (pcm.byteLength / BYTES_PER_SECOND) * SPEECH_CHECK_TIMEOUT_PER_AUDIO_SECOND_MS),
-    ).pipe(
+    const timeoutMs = Math.max(
+      SPEECH_CHECK_TIMEOUT_MS,
+      (pcm.byteLength / BYTES_PER_SECOND) * SPEECH_CHECK_TIMEOUT_PER_AUDIO_SECOND_MS,
+    );
+    return this.#ask({ addonPath: this.#addonPath, speechDetector: this.#speechDetector, pcm }, null, {
+      partMs: timeoutMs,
+      totalMs: timeoutMs,
+    }).pipe(
       Effect.map((answer) => !("speech" in answer) || answer.speech),
       Effect.tapError((error) =>
         Effect.sync(() =>
@@ -559,7 +572,7 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
   #ask(
     question: HostQuestion,
     modelId: LocalVoiceModelId | null,
-    timeoutMs: number,
+    deadline: HostDeadline,
   ): Effect.Effect<HostAnswer, VoiceOperationError> {
     return Effect.callback<HostAnswer, VoiceOperationError>((resume) => {
       this.#cancelIdleStop();
@@ -568,24 +581,33 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
       if (modelId !== null) this.#hostModelId = modelId;
       const id = this.#nextRequestId++;
       let settled = false;
+      let partTimer: NodeJS.Timeout | undefined;
+      const waitForPart = () => {
+        clearTimeout(partTimer);
+        partTimer = setTimeout(() => {
+          if (this.#pending?.id === id) this.#pending = null;
+          this.#stopHost();
+          resume(transcriptionTimedOut());
+        }, deadline.partMs);
+      };
       this.#pending = {
         id,
         settle: (result) => {
           settled = true;
+          clearTimeout(partTimer);
           resume(result);
         },
+        partDone: waitForPart,
       };
       host.send({ ...question, id });
+      waitForPart();
       return Effect.sync(() => {
+        clearTimeout(partTimer);
         if (this.#pending?.id === id) this.#pending = null;
         if (!settled) this.#stopHost();
       });
     }).pipe(
-      Effect.timeoutOrElse({
-        duration: timeoutMs,
-        orElse: () =>
-          Effect.fail(new VoiceOperationError({ cause: new Error(sourceText("error.voice.transcriptionTimedOut")) })),
-      }),
+      Effect.timeoutOrElse({ duration: deadline.totalMs, orElse: transcriptionTimedOut }),
       Effect.ensuring(Effect.sync(() => this.#scheduleIdleStop())),
     );
   }
@@ -596,6 +618,10 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
     this.#host = host;
     host.onResponse((response) => {
       if (this.#host !== host) return;
+      if ("partDone" in response) {
+        if (this.#pending?.id === response.id) this.#pending.partDone();
+        return;
+      }
       this.#settle(response.id, responseResult(response));
     });
     host.onExit(() => {
@@ -661,7 +687,13 @@ function cloudProvider(modelId: CloudVoiceModelId): DictationKeyProvider {
   return CLOUD_MODELS.find((model) => model.id === modelId)?.provider ?? "elevenlabs";
 }
 
-function responseResult(response: VoiceTranscriptionResponse): Effect.Effect<HostAnswer, VoiceOperationError> {
+function transcriptionTimedOut(): Effect.Effect<never, VoiceOperationError> {
+  return Effect.fail(new VoiceOperationError({ cause: new Error(sourceText("error.voice.transcriptionTimedOut")) }));
+}
+
+function responseResult(
+  response: Exclude<VoiceTranscriptionResponse, { partDone: true }>,
+): Effect.Effect<HostAnswer, VoiceOperationError> {
   if ("error" in response) return Effect.fail(new VoiceOperationError({ cause: new HostFailure(response.error) }));
   return Effect.succeed(response);
 }

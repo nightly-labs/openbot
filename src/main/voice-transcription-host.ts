@@ -396,7 +396,7 @@ function toSamples(pcm: Uint8Array, leadingSilence: number): Float32Array {
   return samples;
 }
 
-async function transcribe(request: VoiceTranscriptionRequest): Promise<string> {
+async function transcribe(request: VoiceTranscriptionRequest, partDone: () => void): Promise<string> {
   const recording = toSamples(request.pcm, request.leadingSilenceSamples);
   if (
     request.pcm.byteLength >= 2 &&
@@ -411,7 +411,10 @@ async function transcribe(request: VoiceTranscriptionRequest): Promise<string> {
   const samples = speech ?? recording;
   const parts = splitIntoParts(samples, partsFor(loaded.engine));
   let text = "";
-  for (const part of parts) text = joinText(text, await decode(loaded, speech ? withEndSilence(part) : part));
+  for (const [index, part] of parts.entries()) {
+    text = joinText(text, await decode(loaded, speech ? withEndSilence(part) : part));
+    if (index < parts.length - 1) partDone();
+  }
   return text;
 }
 
@@ -561,7 +564,7 @@ function accept(value: unknown, respond: (response: VoiceTranscriptionResponse) 
   }
   queue = queue.then(async () => {
     try {
-      respond({ id: value.id, text: await transcribe(value) });
+      respond({ id: value.id, text: await transcribe(value, () => respond({ id: value.id, partDone: true })) });
     } catch (error) {
       respond({ id: value.id, error: error instanceof HostFailure ? error.category : "inference-failed" });
     }

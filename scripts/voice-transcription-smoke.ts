@@ -153,6 +153,7 @@ function spawnHost(): VoiceTranscriptionHostProcess {
 function responseFromJson(message: unknown): VoiceTranscriptionResponse {
   if (typeof message !== "object" || message === null || !("id" in message) || typeof message.id !== "number")
     throw new Error("The host sent a message with no id.");
+  if ("partDone" in message) return { id: message.id, partDone: true };
   if ("error" in message) {
     const failure = FAILURES.find((category) => category === message.error);
     if (!failure) throw new Error("The host sent an unknown error.");

@@ -1174,7 +1174,11 @@ export function createConversationViewScope(props: ConversationProps) {
         } else await threadComposer.send(destination, threadComposer.draft(key).text.trim(), key);
         requestDraftFocus(key);
       },
-      reportError: (message) => actionToast.error(message),
+      reportError: (message, retry) =>
+        actionToast.error(
+          message,
+          retry ? { action: { label: currentText().t("common.tryAgain"), onClick: retry } } : undefined,
+        ),
       reportStop: (notice) => toast.warning(voiceStopNoticeText(notice)),
     },
   });
@@ -2734,12 +2738,19 @@ export function createConversationViewScope(props: ConversationProps) {
     const target = currentTarget();
     if (!target) return;
     clearChatErrors(target);
+    voice.forgetKeptRecording(target);
   }
 
   const currentChatConversationKey = createMemo(() => {
     const target = currentTarget();
     return target ? composerDraftKey(target) : null;
   });
+
+  const currentVoiceRetry = () => {
+    const kept = voice.keptRecording();
+    if (!kept || kept.threadKey !== undefined || kept.message !== currentChatError()) return null;
+    return composerDraftKey(kept.target) === currentChatConversationKey() ? voice.retryKeptRecording : null;
+  };
 
   const setConversationPanelElement = (element: HTMLElement) => {
     conversationPanel = element;
@@ -3046,6 +3057,7 @@ export function createConversationViewScope(props: ConversationProps) {
     retryCurrentTurn,
     dismissRetriedTurn,
     currentChatConversationKey,
+    currentVoiceRetry,
     dismissCurrentChatErrors,
     dismissAwaitingReplies,
     stopAwaitingReply,
