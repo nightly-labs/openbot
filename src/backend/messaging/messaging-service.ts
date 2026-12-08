@@ -1866,7 +1866,11 @@ export class MessagingService {
       return { history: { platform, place: place.name, ...recent } };
     }).pipe(
       Effect.catch((failure) =>
-        Effect.succeed({ error: `${refusal(failure)} When the platform limits reads, try again in a minute.` }),
+        Effect.succeed({
+          error: isDiscordRelayFailure(failure)
+            ? DISCORD_RELAY_REFUSAL
+            : `${refusal(failure)} When the platform limits reads, try again in a minute.`,
+        }),
       ),
     );
   });
@@ -2718,6 +2722,20 @@ const WHATSAPP_LOCAL_REFUSALS = new Map([
 const DISCORD_NOT_LINKED =
   "This Discord server is not linked to this OpenBot server now. Another OpenBot server of the user may answer there. Tell the user to open Marketplace, then Apps, then Discord, and to select Reconnect for this Discord server if this server must answer there.";
 
+const DISCORD_RELAY_CODES = new Set(["unreachable", "unavailable", "unauthorized"]);
+
+const DISCORD_RELAY_REFUSAL =
+  "OpenBot did not get a usable answer from the OpenBot service for this Discord call. Discord calls go through that service, so Discord did not refuse this call, and the connection and place ids are not the cause. Try again in a few minutes. When a Discord call fails again then, tell the user that OpenBot cannot get an answer from its service, and that the computer that runs OpenBot must be online and signed in to OpenBot.";
+
+function isDiscordRelayFailure(failure: MessagingAdapterError): boolean {
+  const cause = failure.cause;
+  return (
+    cause instanceof DiscordApiError &&
+    cause.op !== "download" &&
+    (DISCORD_RELAY_CODES.has(cause.code) || /^http_5\d\d$/u.test(cause.code))
+  );
+}
+
 const TELEGRAM_RELAY_REFUSALS = new Map([
   [
     "telegram_503 relay_unavailable",
@@ -2748,6 +2766,7 @@ function refusal(failure: MessagingAdapterError): string {
   const local = cause instanceof Error ? WHATSAPP_LOCAL_REFUSALS.get(cause.message) : undefined;
   if (local) return local;
   if (cause instanceof DiscordApiError && cause.code === "unknown_guild") return DISCORD_NOT_LINKED;
+  if (isDiscordRelayFailure(failure)) return DISCORD_RELAY_REFUSAL;
   const relay =
     cause instanceof TelegramCallError ? TELEGRAM_RELAY_REFUSALS.get(`${cause.code} ${cause.message}`) : undefined;
   if (relay) return relay;
