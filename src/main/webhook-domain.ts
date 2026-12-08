@@ -80,8 +80,10 @@ export const checkWebhookDomain = Effect.fn("WebhookDomain.check")(function* (
   fetch: WebhookDomainFetch,
   domain: string,
 ) {
-  const unsupported = yield* probeStatus(fetch, domain, "text/plain");
-  const unsigned = yield* probeStatus(fetch, domain, "application/json");
+  const [unsupported, unsigned] = yield* Effect.all(
+    [probeStatus(fetch, domain, "text/plain"), probeStatus(fetch, domain, "application/json")],
+    { concurrency: 2 },
+  );
   if (unsupported !== SIGNAL_UNSUPPORTED_MEDIA_TYPE || unsigned !== SIGNAL_UNSIGNED) return yield* notForwarded(domain);
 });
 

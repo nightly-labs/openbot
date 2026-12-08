@@ -67,6 +67,7 @@ import { handler, type IpcGroupHandlers } from "./define-ipc-group";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 
 const runPlaceLogger = createOpenBotLogger("routine-run-place");
+const WEBHOOK_DOMAIN_REQUEST_TIMEOUT_MS = 60_000;
 
 interface EventsRemoteServers {
   supportsCapability(
@@ -134,7 +135,13 @@ export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependenci
   function domainRemote<T>(serverId: string, path: string, decoder: (value: unknown) => T, body: unknown = {}) {
     if (!remoteServers.supportsCapability(serverId, WEBHOOK_DOMAIN_CAPABILITY))
       throw new Error(sourceText("error.backend.eventsUnavailable"));
-    return remote(serverId, path, decoder, body);
+    return runCauseEffect(
+      remoteServers.request(serverId, path, decoder, {
+        method: "POST",
+        body,
+        timeoutMs: WEBHOOK_DOMAIN_REQUEST_TIMEOUT_MS,
+      }),
+    );
   }
   function onceSend(serverId: string): RoutinesOncePost | null {
     if (!remoteServers.supportsCapability(serverId, ROUTINES_ONCE_CAPABILITY)) return null;
