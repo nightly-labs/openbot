@@ -2373,8 +2373,15 @@ the owner runs it:
 - The computer registers the new host, and starts it again when it was published. The other
   computer keeps the old host with its members, invitations, credits and webhook routes: the account
   service refuses a webhook route that another host holds (`webhook_route_conflict`).
+- The computer uploads the stored logo and appearance for the new host. A failed upload leaves a
+  log line and does not stop the change.
+- A start that comes in while the identity changes cannot keep the old identity online: the host
+  runtime stops again after the write. When the write fails, only the same server starts again, and
+  only when it was published.
 - Agents, chats, files and `openbot.db` do not change. The action is only for this computer's own
-  server, because the copied files are on this computer.
+  server, because the copied files are on this computer. It changes only the server of the
+  signed-in account: a copied server of another account on the same computer needs the action again
+  after that account signs in.
 
 ## macOS Host Manager
 
