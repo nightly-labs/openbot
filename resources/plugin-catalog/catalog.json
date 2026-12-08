@@ -99,6 +99,12 @@
       "detailSha256": "d527206a8519ea548c3438fa2ee3c4c158a33c85557a650fc62686b257236271"
     },
     {
+      "slug": "kolbo",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "7fa46dc612afc3aea86f78d9ee3297129684645dabd9b4bd00e5ab6c575b883a"
+    },
+    {
       "slug": "sunra",
       "version": "1.0.0",
       "featured": false,

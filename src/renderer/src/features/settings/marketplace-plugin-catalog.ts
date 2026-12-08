@@ -745,6 +745,47 @@ const HIGGSFIELD: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/higgsfield",
 };
 
+const KOLBO: MarketplacePluginDetail = {
+  id: "plugin-kolbo",
+  slug: "kolbo",
+  name: "Kolbo.AI",
+  tagline: "AI images, video, music and voice",
+  description:
+    "Kolbo.AI lets agents generate and edit images, video, music, speech, sound effects and 3D models with more than 100 models, such as Seedance, Kling, Veo, GPT Image, Suno and ElevenLabs. Agents can keep a character or product consistent with Visual DNA, transcribe audio, check the credit balance, and organize results in the user's Kolbo projects and media library. Sign in to your Kolbo account through the browser. The connection needs an account with a paid plan or purchased credits, and every generation uses credits of that account.",
+  category: "design",
+  creatorName: "Kolbo.AI",
+  iconUrl: "https://kolbo.ai/apple-touch-icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-credits", text: "How many Kolbo credits do I have?" },
+    { id: "prompt-product-shot", text: "Make a Kolbo product photo of a ceramic mug on a wooden table." },
+    { id: "prompt-clip", text: "Turn my latest Kolbo image into a 5-second video." },
+  ],
+  apps: [
+    {
+      id: "app-kolbo-mcp",
+      name: "Kolbo.AI",
+      description:
+        "Image, video, music, speech and 3D generation, Visual DNA, projects and media, over Kolbo's MCP server with browser sign-in.",
+      iconUrl: "https://kolbo.ai/apple-touch-icon.png",
+      server: {
+        name: "kolbo",
+        transport: "http",
+        url: "https://api.kolbo.ai/mcp",
+        auth: [{ id: "kolbo-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://kolbo.ai",
+  privacyPolicyUrl: "https://kolbo.ai/privacy-policy",
+  termsUrl: "https://kolbo.ai/terms-of-service",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/kolbo",
+};
+
 const SUNRA: MarketplacePluginDetail = {
   id: "plugin-sunra",
   slug: "sunra",
@@ -10901,6 +10942,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   FIGMA,
   PAPER,
   HIGGSFIELD,
+  KOLBO,
   SUNRA,
   ELEVENLABS,
   APPLE_APPS,
