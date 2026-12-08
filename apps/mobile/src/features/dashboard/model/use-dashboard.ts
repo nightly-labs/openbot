@@ -62,7 +62,7 @@ export function beforeCardId(ids: readonly string[], id: string): string | null 
   return at < 0 ? null : (ids[at + 1] ?? null);
 }
 
-export function dashboardUpdatePrompt(card: DashboardCard): string {
+function dashboardUpdatePrompt(card: DashboardCard): string {
   return currentText().t("mobile.server.dashboard.askUpdatePrompt", { title: card.title, id: card.id });
 }
 
