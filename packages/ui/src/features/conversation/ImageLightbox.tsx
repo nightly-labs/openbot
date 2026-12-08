@@ -766,6 +766,10 @@ export function ImageLightbox(props: {
     const neighbour = count === 2 || distance === (offset > 0 ? 1 : count - 1);
     const stride = slideSpacing(next);
     const from = motion && track ? new DOMMatrixReadOnly(getComputedStyle(track).transform).m41 : 0;
+    const fading = [previous, images()[next]].flatMap((photo) => {
+      const frame = photo && imageElements.get(photo.id)?.closest<HTMLElement>(".image-lightbox-photo-frame");
+      return frame?.isConnected ? [{ frame, opacity: getComputedStyle(frame).opacity }] : [];
+    });
     cancelWheel?.();
     slide?.cancel();
     move(FIT);
@@ -782,6 +786,7 @@ export function ImageLightbox(props: {
     if (!motion || !track) return;
     const travel = neighbour ? stride : Math.min(stride, track.clientWidth / 3);
     slide = track.animate([{ transform: `translateX(${from + offset * travel}px)` }, { transform: "none" }], timing);
+    for (const { frame, opacity } of fading) frame.animate([{ opacity, offset: 0 }], timing);
     return slide;
   };
 
