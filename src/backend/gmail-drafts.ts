@@ -30,7 +30,7 @@ export interface GmailDraft {
   attachments: string[];
 }
 
-export interface GmailSent {
+interface GmailSent {
   messageId: string;
   threadId: string;
 }
