@@ -407,7 +407,7 @@ function taskReportFraming(taskId: string, report: TaskReportState | null, waiti
     status,
     `The user can read the whole task in its tab. When the text ends with "${TASK_REPORT_CUT_MARK}", it is cut: openbot.history_read with this taskId gives the rest.`,
     ...running,
-    "While other tasks still run, tell the user in one line what is done, and give all results together after the last report. To continue a task, call openbot.message_task with {taskId, text}. To stop one, call openbot.close_task with {taskId}.",
+    "While other tasks still run, tell the user in one line what is done, and give all results together after the last report. To continue a task, call openbot.message_task with {taskId, text}. When a task is done and no longer needed, call openbot.delete_task with {taskId} to remove it and free storage. To stop or archive a task for later reading, call openbot.close_task with {taskId}.",
     ...(waiting.length === 0
       ? []
       : [

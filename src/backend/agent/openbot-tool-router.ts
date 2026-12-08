@@ -102,7 +102,7 @@ import { type AgentApiKeys, apiKeyFailureLog, type SavedApiKey } from "../agent-
 import type { AgentClient, AgentProvider } from "../agent-client";
 import type { AgentTables } from "../agent-data/agent-tables";
 import type { AgentStore } from "../agent-store";
-import type { AgentTasks } from "../agent-tasks/agent-tasks";
+import { type AgentTasks, DELETE_TASK_TOOL, LIST_TASKS_TOOL } from "../agent-tasks/agent-tasks";
 import type { AgentWaits } from "../agent-waits/agent-waits";
 import { attachmentCall, attachmentFailure } from "../attachment-effects";
 import { repairBrowserToolInput } from "../browser-tool-input";
@@ -2680,6 +2680,7 @@ export class OpenBotToolRouter {
     const callerTaskId = this.#tasks.taskForThread(callerThreadId);
     const caller = {
       agentId: senderAgentId,
+      taskId: callerTaskId,
       inExecutionThread:
         this.#conversation.isExecutionThread(callerThreadId) &&
         !(callerTaskId !== null && this.#tasks.isRoutineThread(callerTaskId)),
@@ -2693,7 +2694,9 @@ export class OpenBotToolRouter {
     if (waitResult) return waitResult;
 
     const taskResult = yield* this.#tasks.handleTool(params, caller);
-    if (taskResult?.success) this.#hooks.startedTask(params.turnId);
+    if (taskResult?.success && params.tool !== LIST_TASKS_TOOL && params.tool !== DELETE_TASK_TOOL) {
+      this.#hooks.startedTask(params.turnId);
+    }
     if (taskResult) return taskResult;
 
     const tableResult = yield* handleDataTool(params.tool, params.arguments, senderAgentId, this.#tables);

@@ -880,6 +880,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         }).bind(this),
         turnAnswer: (agentId, threadId, turnId) => this.#turnAnswer(agentId, turnId, threadId),
         closeTask: (agentId, taskId) => this.closeTask({ agentId, taskId }),
+        deleteTask: (agentId, taskId) => this.deleteTask({ agentId, taskId }),
         fork: (work) => {
           Effect.runFork(work.pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
         },
@@ -7559,6 +7560,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         throw new Error(sourceText("error.backend.threadStillRunning"));
       this.#tasks.delete(task);
     });
+    try {
+      this.#store.database.reclaimFreePages();
+    } catch (error) {
+      logger.warn("Could not reclaim free database pages after task deletion.", {
+        agentId: task.agentId,
+        taskId: task.taskId,
+        error,
+      });
+    }
     this.#messagePins.messagesDeleted(task.agentId);
     this.#browser.unshareThread(task.threadId);
     this.#drain.scheduleDrain(task.agentId);
