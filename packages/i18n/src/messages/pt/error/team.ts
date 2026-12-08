@@ -67,6 +67,7 @@ export const messages = {
   "error.team.channelContextUnsupported": "Esta conexão não suporta uma nova conversa nem compactação em um canal.",
   "error.team.channelPictureUnsupported": "Esta conexão não oferece suporte a imagens de canal.",
   "error.team.channelDeleteUnsupported": "Esta conexão não oferece suporte à exclusão de canais.",
+  "error.team.routineCheckScriptsUnsupported": "Esta conexão não oferece suporte a scripts de verificação de rotinas.",
   "error.team.historyDeleteUnsupported": "Esta conexão não oferece suporte à exclusão do histórico.",
   "error.team.channelTaskCancelUnsupported": "Esta conexão não oferece suporte ao cancelamento de tarefas de canais.",
   "error.team.membersCannotDeleteChannels": "Membros não podem excluir canais.",
@@ -98,9 +99,12 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "Esta conexão não pode parar a execução de uma rotina.",
   "error.team.sidebarFoldersUnsupported": "Esta conexão não oferece suporte a pastas dentro de pastas.",
   "error.team.libraryFoldersUnsupported": "Esta conexão não oferece suporte a pastas da Biblioteca.",
+  "error.team.dashboardUnsupported": "Esta conexão não oferece suporte ao Painel.",
   "error.team.workflowFoldersUnsupported": "Esta conexão não oferece suporte a pastas de fluxos de trabalho.",
   "error.team.agentNotificationLevelsUnsupported":
     "Este servidor não pode guardar seu próprio nível de notificações para cada agente. Atualize o OpenBot no computador que o executa.",
+  "error.team.notificationRulesUnsupported":
+    "Este servidor não pode guardar suas regras de notificações. Atualize o OpenBot no computador que o executa.",
   "error.team.sidebarPinsUnsupported":
     "Este servidor não consegue guardar as suas conversas fixadas para todos os seus dispositivos. Atualize o OpenBot no computador que o executa.",
   "error.team.agentInstructionsUnsupported": "Esta conexão não oferece suporte à edição das instruções dos agentes.",
@@ -150,6 +154,8 @@ export const messages = {
   "error.team.promptCacheTtlUnsupported": "Esta conexão não oferece suporte à duração do cache de prompts.",
   "error.team.claudeUserSetupUnsupported": "Esta conexão não suporta a opção de configuração do Claude Code.",
   "error.team.claudeCompactWindowUnsupported": "Esta conexão não oferece suporte ao tamanho de compactação do Claude.",
+  "error.team.contextCompactionSizesUnsupported":
+    "Esta conexão não oferece suporte ao tamanho de compactação deste provedor.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Esta conexão não oferece suporte à compactação antes de o cache expirar.",
   "error.team.mediaApprovalCreditsUnsupported": "Esta conexão não oferece suporte ao limite de aprovação de créditos.",
@@ -212,6 +218,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "Esta conexão não suporta esperas abertas.",
   "error.team.pendingApprovalUnsupported": "Esta conexão não permite ler uma aprovação completa.",
   "error.team.pendingPromptsUnsupported": "Esta conexão não permite ler as perguntas abertas.",
+  "error.team.attentionQueueUnsupported": "Esta conexão não permite ler a lista do que precisa de você.",
   "error.team.phoneFeedbackUnsupported": "Esta conexão não permite enviar um relato pelo app do celular.",
   "error.team.messagePinsUnsupported": "Esta conexão não oferece suporte a mensagens fixadas.",
   "error.team.queuedMessageThreadUnsupported":
@@ -225,4 +232,6 @@ export const messages = {
   "error.team.remoteChatContentUnsupported":
     "Esta conexão não oferece suporte à configuração de conteúdo remoto. Atualize o OpenBot no servidor.",
   "error.team.remoteChatContentRequired": "A configuração de conteúdo remoto deve estar ativada ou desativada.",
+  "error.team.turnRetryUnsupported": "Este servidor não consegue repetir um turno. Atualize o OpenBot no servidor.",
+  "error.team.retryModelInvalid": "O modelo da nova tentativa não é válido.",
 } as const satisfies PartialTranslation<typeof source>;

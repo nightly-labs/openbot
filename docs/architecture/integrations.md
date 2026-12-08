@@ -570,6 +570,15 @@ client uses the same WhatsApp page through `hostWhatsAppPort`
 ([`whatsapp-connector.ts`](../../src/renderer/src/features/connectors/whatsapp-connector.ts)). No route
 carries a stored key; the QR code text holds the one-use secret of its link.
 
+The optional capability `whatsapp-agent-connector-v1`
+([`whatsapp-agent-connector-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-agent-connector-v1.ts),
+host route [`route-whatsapp-agent-connector.ts`](../../src/main/team-api/route-whatsapp-agent-connector.ts))
+carries the host's WhatsApp agents (platform `whatsapp-agent`, the WhatsApp Agent Platform API). Admin
+only. `overview` reads the connections, `connect` takes an API key and the id of the agent that
+answers, and `disconnect` deletes the key. The key goes from the client to the host once and never
+back. The client gates the default WhatsApp page on this capability (`hostWhatsAppAgentPort`); with a
+host that does not have it, the page shows only the linked-device (legacy) flow.
+
 The optional capability `whatsapp-working-message-v1`
 ([`whatsapp-working-message-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-working-message-v1.ts),
 host route [`route-whatsapp-working-message.ts`](../../src/main/team-api/route-whatsapp-working-message.ts))
@@ -613,6 +622,23 @@ host route [`route-whatsapp-read-only.ts`](../../src/main/team-api/route-whatsap
 lists the read-only sender ids of each number and sets the mode of one sender; owners and admins
 only. A client merges the list into the released overview (`withWhatsAppReadOnly`), and shows the
 mode only while the host has the capability. Only protocol 10 peers get it.
+
+An allowed group can also be set to “Every message”, in the `every_message` column of
+`projection_messaging_allowed_senders` (migration 76). Read only wins: setting a group read only
+clears `every_message`, and setting a group to every message sets its mode to `reply`. Each message of
+such a group starts the orchestrator, also without a mention or a reply to an OpenBot post
+(`answersEveryMessage` in `whatsapp-senders.ts`, `whatsapp-events.ts`). A message that quotes an
+OpenBot post continues that thread; all other messages of the group share one conversation, as a
+direct chat does. The owner's own messages in the group still get the `save` decision, because on a
+personal number OpenBot posts as the owner. Each turn prompt in such a group tells the agent to answer
+`NO_REPLY` when the message is not for it (`messaging-prompt.ts`), and OpenBot shows no status
+reactions there, so the group does not see 👀 on each message. The optional capability
+`whatsapp-every-message-v1`
+([`whatsapp-every-message-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-every-message-v1.ts),
+host route [`route-whatsapp-every-message.ts`](../../src/main/team-api/route-whatsapp-every-message.ts))
+lists the every-message group ids of each number and sets the value of one group; owners and admins
+only. A client merges the list into the released overview (`withWhatsAppEveryMessage`), and shows the
+“Every message” option only while the host has the capability. Only protocol 10 peers get it.
 
 The phone uses the same routes in Marketplace › Apps › WhatsApp
 (`apps/mobile/src/features/servers/components/whatsapp-connector-page.tsx`). It links only with a
@@ -882,8 +908,21 @@ The extension is a remote client, so no new data channel is necessary:
   person's newest shared Chrome. A message from the OpenBot app or the web app, a routine run, or a
   message from another agent reaches no Chrome, and the agent instructions do not mention Chrome.
   On a Chrome tab, only `snapshot`, `screenshot`, `navigate`, `click`, `type`, `press`, `scroll`,
-  `wait_for` and `close_tab` run; each other tool (Vault, secrets, takeover, uploads, `evaluate`,
-  `run_script`) gets a refusal, and so do a role target and `nth`.
+  `wait_for`, `run_script` and `close_tab` run; each other tool (Vault, secrets, takeover, uploads,
+  `evaluate`) gets a refusal, and so do a role target and `nth`.
+- **Fewer turns.** Each model turn costs more time than the command in Chrome, so the host saves
+  turns with the released commands only; the wire does not change. `open`, `navigate`
+  and `wait_for` send a `snapshot` command after the action and return the page in the same call, as
+  their tool descriptions say (`open` reads the new tab). `click`, `type`, `press` and `scroll` do the
+  same with `snapshot: true`. When that read fails, the call still succeeds with `snapshotError`,
+  because the action happened and the agent must not do it again. `run_script` runs in the same
+  QuickJS sandbox as for the OpenBot browser (`runBrowserScript`). Each `navigate`, `click`, `type`,
+  `press`, `scroll`, `waitFor` with text and `snapshot` step is one Chrome command; `sleep` and
+  `waitFor(ms)` stay on the host; another step (`evaluate`, `hover`, `selectOption`, `setChecked`, a
+  page function) throws in the script and sends nothing. A `snapshot()` step gives the page text to
+  the script. The result is the script summary and one final snapshot. When the last step was a
+  `snapshot()`, the host uses that read and sends no other command. The time that a person takes
+  to approve a site counts in the script's `timeoutMs`.
 
 ### The extension side
 
@@ -916,7 +955,18 @@ window.
   agent to ask the person to answer it in Chrome, says whether it opened while the command ran, then
   gives the tab title and the dialog type and text (at most 500 characters). The tab stays attached
   until the dialog closes or the top frame navigates. The host redacts the failure text before the
-  agent gets it. `scripts/browser-extension-dialog-e2e.ts` checks this in Chromium. The X agent's chat of each post is kept for its notification (`openbot.x-chats.v1`,
+  agent gets it. `scripts/browser-extension-dialog-e2e.ts` checks this in Chromium.
+  After `open`, `navigate`, `click`, `press` and `type` with `submit`, the executor does not wait for
+  the full `load` (images, ads) or a fixed time. It watches the tab with `Network.enable` (no bodies
+  kept) only while the command runs, and answers when the page is calm: no document, XHR or fetch
+  request open for 100 ms, or 800 ms after the last change when the page never stops. A request to an
+  address that already finished in this wait is polling, and does not hold the answer. When the top
+  frame navigates, it also waits for `DOMContentLoaded`. The limit stays 15 s, and a dialog ends the
+  wait at once. A new tab that it cannot attach to waits for `load` as before. `scroll` answers when
+  the position stops, at most 1 s. The cursor moves in 150 ms, and `click` and `type` do not wait for it; the click ripple shows when
+  the cursor arrives. A click also waits until 500 ms after
+  the click starts (3 s on a download link) to see whether a download starts. This wait runs at the
+  same time as the page wait, so a click takes about 0.5 s, not 1.2 to 1.4 s. The X agent's chat of each post is kept for its notification (`openbot.x-chats.v1`,
   the newest 20), and becomes the chat to open only when the user clicks that notification.
 - **Approvals.** Before a command, the worker checks the site (origin) of the tab or address. A site
   that is not in `openbot.client-browser.sites.v1` gets a card in the side panel (Allow once / Always
@@ -935,6 +985,11 @@ window.
   for 30 s after an agent acts on a site, Chrome holds each new download from that site (by referrer or
   address) until the person answers. Allow once lets it go on; Deny or no answer cancels it. A download
   link asks before the click. A download that the person starts on such a site in those 30 s asks too.
+  The worker adds the listener only while such a 30 s window is open or a download waits for an
+  answer, and removes it after: Chrome counts each answer of a listener, also an empty `suggest()`, as
+  a filename choice, so a listener that stays on replaces the name and folder that other extensions
+  and download managers give their downloads. At start, the worker adds and removes the listener once
+  to clear a registration that a stopped worker left.
   A browser that Playwright drives skips the listener, so this check runs in a Chrome that Playwright
   only connects to.
 
@@ -960,4 +1015,5 @@ Chrome Web Store permission notes (for the store listing):
 
 The Team API E2E (`scripts/team-api-routes-e2e.ts`, "A member's shared Chrome tabs") checks the
 capability, presence, delivery to one session, foreign and late answers, denial, timeout, refusals,
-and the end of a presence.
+the snapshot after `open` and `navigate`, a failed read after a click, `run_script` steps, and the end
+of a presence.

@@ -17,6 +17,7 @@ export const messages = {
   "status.agent.modelSwitchedForNoLicense":
     "Google indique que votre compte ne peut pas utiliser {previous}. Passage à {model}. Pour réessayer, sélectionnez-le.",
   "status.agent.modelReturnedAfterError": "Retour à {model} après l’erreur du fournisseur.",
+  "status.agent.modelReturnedWhenListed": "{model} est de nouveau disponible. Retour à ce modèle.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} n'est plus disponible. Passage à {model}.",
   "status.agent.marketplaceSuggested": "Application de la Marketplace suggérée : {app}.",
   "status.agent.settingShown": "Réglage montré : {setting}.",
@@ -114,6 +115,7 @@ export const messages = {
   "status.agent.memoriesUpdating": "Mise à jour de ses souvenirs…",
   "status.agent.skillUsing": "Utilisation de la compétence {name}…",
   "status.agent.backdropSetting": "Changement de l’arrière-plan…",
+  "status.agent.dashboardUpdating": "Mise à jour du Tableau de bord…",
   "status.agent.skillReading": "Lecture d’une compétence…",
   "status.agent.toolStepFailed":
     "Une étape d’outil a échoué ; analyse du résultat et recherche de la prochaine tentative…",
@@ -152,6 +154,12 @@ export const messages = {
   "status.agent.location.placeholder": "Ville, adresse ou lieu",
   "status.agent.location.submit": "Partager",
   "status.agent.location.shared": "Position partagée",
+  "status.agent.health.field": "Santé",
+  "status.agent.health.readPlaceholder": "Ouvrez cette discussion sur votre iPhone pour partager",
+  "status.agent.health.writePlaceholder": "Ouvrez cette discussion sur votre iPhone pour enregistrer",
+  "status.agent.health.submit": "Envoyer",
+  "status.agent.health.shared": "Données de santé partagées",
+  "status.agent.health.saved": "Enregistré dans Santé",
   "status.agent.nextStepContinues": "L’agent s’est arrêté avant l’étape suivante. Il continue ({current} sur {limit}).",
   "status.agent.planContinues": "Le plan a des étapes en cours. L’agent continue ({current} sur {limit}).",
   "status.agent.planStopped":

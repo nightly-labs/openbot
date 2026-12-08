@@ -18,7 +18,12 @@ import type { WhatsAppHistory } from "./whatsapp-archive";
 import { maskedNumber, whatsAppCredentials, whatsAppIdentity } from "./whatsapp-driver";
 import { userJid } from "./whatsapp-events";
 import type { WhatsAppConnectionHandle, WhatsAppPolicy, WhatsAppRuntime } from "./whatsapp-runtime";
-import { WhatsAppPairingRequests, type WhatsAppSenderRules, whatsAppNumberForms } from "./whatsapp-senders";
+import {
+  answersEveryMessage,
+  WhatsAppPairingRequests,
+  type WhatsAppSenderRules,
+  whatsAppNumberForms,
+} from "./whatsapp-senders";
 
 export class WhatsAppConnectFailed extends Schema.TaggedError<WhatsAppConnectFailed>()("WhatsAppConnectFailed", {
   cause: Schema.Defect(),
@@ -136,7 +141,8 @@ export class WhatsAppConnect implements WhatsAppPolicy {
 
   rules(workspaceId: string): WhatsAppSenderRules {
     const record = this.#store.connectionForWorkspace("whatsapp", workspaceId);
-    if (!record) return { ownNumber: true, contacts: new Map(), groups: new Set(), readOnly: new Set() };
+    if (!record)
+      return { ownNumber: true, contacts: new Map(), groups: new Set(), readOnly: new Set(), everyMessage: new Set() };
     const senders = this.#store.allowedSenders(record.connectionId);
     return {
       ownNumber: this.#ownNumber(record.connectionId),
@@ -145,6 +151,11 @@ export class WhatsAppConnect implements WhatsAppPolicy {
       ),
       groups: new Set(senders.filter((sender) => sender.kind === "group").map((sender) => sender.id)),
       readOnly: new Set(senders.filter((sender) => sender.readOnly).map((sender) => sender.id)),
+      everyMessage: new Set(
+        senders
+          .filter((sender) => sender.kind === "group" && sender.everyMessage && !sender.readOnly)
+          .map((sender) => sender.id),
+      ),
     };
   }
 
@@ -234,6 +245,17 @@ export class WhatsAppConnect implements WhatsAppPolicy {
   ) {
     const connectionId = yield* this.#connectionId(workspaceId);
     if (!this.#store.setAllowedSenderReadOnly(connectionId, senderId, readOnly))
+      return yield* failure("error.messaging.whatsappSenderNotFound");
+  });
+
+  readonly setGroupEveryMessage = Effect.fn("WhatsAppConnect.setGroupEveryMessage")(function* (
+    this: WhatsAppConnect,
+    workspaceId: string,
+    groupId: string,
+    everyMessage: boolean,
+  ) {
+    const connectionId = yield* this.#connectionId(workspaceId);
+    if (!this.#store.setAllowedGroupEveryMessage(connectionId, groupId, everyMessage))
       return yield* failure("error.messaging.whatsappSenderNotFound");
   });
 
@@ -403,6 +425,12 @@ export class WhatsAppConnect implements WhatsAppPolicy {
   postsStatus(connectionId: string, platformChannelId: string): boolean {
     if (this.#store.connection(connectionId)?.platform !== "whatsapp") return true;
     return this.workingMessage(connectionId) && !isJidGroup(platformChannelId);
+  }
+
+  everyMessageGroup(connectionId: string, platformChannelId: string): boolean {
+    const record = this.#store.connection(connectionId);
+    if (record?.platform !== "whatsapp" || !isJidGroup(platformChannelId)) return false;
+    return answersEveryMessage(this.rules(record.workspaceId), platformChannelId);
   }
 
   statusReactions(connectionId: string): boolean {

@@ -8,6 +8,7 @@ import {
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import {
+  Button,
   Item,
   ItemActions,
   ItemContent,
@@ -35,7 +36,7 @@ import { LogoColorPicker } from "@openbot/ui/features/settings/LogoColorPicker";
 import { SendShortcutSelect } from "@openbot/ui/features/settings/SendShortcutSelect";
 import { SidebarChatOrderSelect } from "@openbot/ui/features/settings/SidebarChatOrderSelect";
 import { useText } from "@openbot/ui/text";
-import { createUniqueId, Show } from "solid-js";
+import { createSignal, createUniqueId, Show } from "solid-js";
 import { useInstalledFonts } from "../../app-fonts";
 import { useAppearanceChoice } from "../../appearance-choice";
 import { setChatBubbleStyle, useChatBubbleStyle } from "../../chat-bubble-style-preference";
@@ -43,6 +44,7 @@ import { useI18n } from "../../i18n-context";
 import { useInterfaceSizeChoice } from "../../interface-size";
 import { useLayout } from "../../layout";
 import { useLogoColorChoice } from "../../logo-color";
+import { idleRestartTarget, updatesPort } from "../updates/updates-port";
 import { ChatBackdropSetting } from "./ChatBackdropSetting";
 import { ExternalLinkSelect } from "./ExternalLinkSelect";
 import { MotionSwitches } from "./MotionSwitches";
@@ -211,6 +213,18 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
                 </Item>
               )}
             </Show>
+            <Show when={props.value.useGpu !== null}>
+              <SwitchField
+                data-settings-row="settings.useGpu.title"
+                checked={props.value.useGpu === true}
+                onChange={(checked) => props.onUpdateSetting("useGpu", checked)}
+                label={i18n.t("settings.useGpu.title")}
+                description={i18n.t("settings.useGpu.description")}
+              />
+              <Show when={props.value.useGpuAtStart !== null && props.value.useGpu !== props.value.useGpuAtStart}>
+                <GpuRestartRow />
+              </Show>
+            </Show>
           </ItemGroup>
         </SettingsSection>
         <Show when={props.value.keepRunningInBackground !== null || props.value.keepAwake !== null}>
@@ -247,6 +261,36 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
         </Show>
       </Show>
     </>
+  );
+}
+
+function GpuRestartRow() {
+  const i18n = useI18n();
+  const { errorMessage } = useText();
+  const [restarting, setRestarting] = createSignal(false);
+  async function restart(): Promise<void> {
+    setRestarting(true);
+    try {
+      const update = updatesPort().update;
+      await update.restartWhenIdle(idleRestartTarget(await update.getStatus()));
+    } catch (error) {
+      toast.error(errorMessage(error, i18n.t("update.idleRestart.requestFailed")), { error });
+    } finally {
+      setRestarting(false);
+    }
+  }
+  return (
+    <Item class="settings-modal-row">
+      <ItemContent>
+        <ItemTitle>{i18n.t("settings.useGpu.restartTitle")}</ItemTitle>
+        <ItemDescription>{i18n.t("settings.useGpu.restartDescription")}</ItemDescription>
+      </ItemContent>
+      <ItemActions>
+        <Button type="button" size="sm" variant="outline" disabled={restarting()} onClick={() => void restart()}>
+          {i18n.t("settings.useGpu.restart")}
+        </Button>
+      </ItemActions>
+    </Item>
   );
 }
 

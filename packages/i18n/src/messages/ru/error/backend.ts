@@ -7,6 +7,8 @@ export const messages = {
   "error.backend.creditsHoldAdminOnly":
     "Только владелец или администратор этого сервера может разрешить агентам использовать кредиты.",
   "error.backend.creditsHoldShort": "Кредитов пока недостаточно.",
+  "error.backend.creditsHoldAgentsOff":
+    "Агенты на этом сервере не могут использовать кредиты. Попросите владельца или администратора сервера включить это.",
   "error.backend.webhookRouteLimit": "На хосте может быть не более {limit} регулярных задач с вебхуком.",
   "error.backend.webhookSettingsInvalid": "Проверьте настройки вебхука и повторите попытку.",
   "error.backend.webhookSenderSecretInvalid":
@@ -170,6 +172,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "Операция с памятью не удалась. Повторите попытку.",
   "error.backend.memoryGone": "Этой записи памяти больше нет.",
   "error.backend.routineGone": "Этой регулярной задачи больше нет.",
+  "error.backend.routineCheckScriptInvalid": "Скрипт проверки должен быть именем файла в папке скриптов агента.",
   "error.backend.routineRunGone": "Этого запуска регулярной задачи больше нет.",
   "error.backend.routineRunFailedNoReason":
     "Запуск остановился с ошибкой, но причина не пришла. Откройте запуск, чтобы увидеть, что сделал агент.",
@@ -197,7 +200,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Оставьте не более {limit} вложений в черновике.",
   "error.backend.recipientRequired": "Нужен хотя бы один получатель.",
   "error.backend.recipientLimit": "В сообщении может быть не более {limit} получателей.",
-  "error.backend.attachmentDraftGone": "Черновика вложения больше нет: {id}",
+  "error.backend.attachmentDraftGone": "Прикреплённый файл больше недоступен. Удалите его и прикрепите снова.",
   "error.backend.attachmentInQueueEdit": "Вложение относится к изменению очереди.",
   "error.backend.messageEmpty": "Сообщение не может быть пустым.",
   "error.backend.attachLimit": "Прикрепите не более {limit} файлов.",
@@ -310,6 +313,8 @@ export const messages = {
     "Сервер входа не принял OpenBot при завершении входа. Войдите снова: OpenBot заново зарегистрируется на сервере.",
   "error.backend.mcpSignInAppRefused":
     "Сервер входа не принял приложение входа этого сервера. Проверьте ID клиента и секрет клиента приложения входа, затем войдите снова.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "Серверу входа нужен секрет клиента. Введите секрет клиента в приложении входа этого сервера, затем войдите снова.",
   "error.backend.mcpCommandNotFound": "Команда не найдена: {command}",
   "error.backend.mcpProviderLimit":
     "Этот агент может использовать только ограниченное число серверов MCP. Чтобы использовать этот сервер, выключите сервер MCP, который агенту не нужен.",
@@ -346,6 +351,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "Сервер не запустился: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot не может запустить MCP-сервер {name}, потому что его программа не установлена на компьютере, где работает OpenBot. Установите на этот компьютер приложение, которое даёт {name}, или выключите {name} в разделе Каталог, Приложения.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} не может использовать MCP-сервер {name}, потому что у его инструмента {tool} формат входных данных, который {provider} не поддерживает. Агенты {provider} работают без {name}. Агенты с другими провайдерами могут по-прежнему его использовать.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} перестал ждать до запуска сервера, поэтому его агенты не получают инструменты этого сервера.",
   "error.backend.mcpServerStoppedDuringCall": "MCP-сервер остановился, не ответив на этот вызов.",
@@ -405,6 +412,12 @@ export const messages = {
   "error.backend.libraryFolderGone": "Папка не существует или уже удалена.",
   "error.backend.libraryFolderOtherAgent": "Файл можно поместить только в папку его агента.",
   "error.backend.libraryFolderMoveInvalid": "Эту папку нельзя туда переместить.",
+  "error.backend.dashboardCardLimit": "На Панели может быть только {limit} карточек.",
+  "error.backend.dashboardCardGone": "Карточка не существует или уже удалена.",
+  "error.backend.dashboardCardSize": "Карточка не может быть такого размера.",
+  "error.backend.dashboardChart": "Диаграмма на карточке недопустима.",
+  "error.backend.dashboardContent": "Заголовок или содержимое карточки пустые или слишком длинные.",
+  "error.backend.dashboardRefresh": "Для автоматического обновления нужны команда и интервал от 10 секунд до 1 дня.",
   "error.backend.workflowFolderLimit": "На сервере может быть не более {limit} папок рабочих процессов.",
   "error.backend.workflowFolderPlacementLimit": "В папках слишком много рабочих процессов.",
   "error.backend.sectionNameDuplicate": "Названия разделов должны быть уникальными.",
@@ -414,6 +427,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "Граница прочитанного больше недоступна.",
   "error.backend.sharedFileOutside": "Общий файл должен находиться внутри общего каталога.",
   "error.backend.sharedPathIsFolder": "Общий путь — это папка, а не файл.",
+  "error.backend.pathIsFolder":
+    "Эта ссылка ведёт на папку, а не на файл. Попросите агента дать ссылку на файл в этой папке.",
   "error.backend.sharedPathNotFile": "Общий путь не является файлом.",
   "error.backend.workspaceFileOutside":
     "Файл рабочего пространства должен находиться внутри рабочего пространства агента.",
@@ -475,6 +490,14 @@ export const messages = {
     "Сайт или прокси этого профиля браузера закрыл подключение без ответа, поэтому страница не открылась. Если не открывается ни один сайт, проверьте прокси профиля.",
   "error.backend.browserProxyComputerUnreachable":
     "Компьютер этого профиля не отвечает, поэтому страница не открылась.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "Компьютер пользователя {name} не в сети, поэтому страница не открылась. Откройте OpenBot на этом компьютере. Владелец или администратор также может переключить прокси этого профиля браузера на «Автоматически».",
+  "error.backend.browserProxyComputerOffline":
+    "Компьютер этого профиля не в сети, поэтому страница не открылась. Откройте OpenBot на этом компьютере. Владелец или администратор также может переключить прокси этого профиля браузера на «Автоматически».",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "Компьютер этого профиля не может найти этот сайт, поэтому страница не открылась. Проверьте адрес. Если не открывается ни один сайт, проверьте подключение этого компьютера к интернету.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "Этот сайт не отвечает компьютеру этого профиля, поэтому страница не открылась. Попробуйте позже. Если не открывается ни один сайт, проверьте подключение этого компьютера к интернету.",
   "error.backend.browserProxyComputerLocalAddress":
     "Компьютер, который использует этот профиль, открывает только общедоступные сайты. Он не открывает адреса в локальной сети, поэтому страница не открылась.",
   "error.backend.browserCertificateUntrusted":
@@ -504,6 +527,7 @@ export const messages = {
   "error.backend.mcpServerHttpCredentials": "Сервер ответил {status}. Проверьте API-ключ или другие учётные данные.",
   "error.backend.mcpServerHttpUrl":
     "Сервер ответил {status}. Проверьте URL. Ссылка может быть неверной, устаревшей или удалённой.",
+  "error.backend.mcpServerTemporaryFailure": "У {host} сейчас проблема. Повторите попытку через несколько минут.",
   "error.backend.mcpServerBearerKey":
     "Этот сервер использует ключ API, а не вход. В разделе «Заголовки» укажите ключ Authorization, а в значении — Bearer, пробел и ваш ключ API.",
   "error.backend.mcpSignInAppUrl": "Для приложения входа нужен правильный URL сервера.",

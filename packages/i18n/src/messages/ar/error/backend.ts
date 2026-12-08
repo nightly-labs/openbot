@@ -6,6 +6,8 @@ export const messages = {
   "error.backend.databaseIntegrity": "فشلت قاعدة بيانات OpenBot في فحص السلامة.",
   "error.backend.creditsHoldAdminOnly": "يمكن لمالك هذا الخادم أو مسؤوله فقط السماح للوكلاء باستخدام الأرصدة.",
   "error.backend.creditsHoldShort": "لا توجد أرصدة كافية بعد.",
+  "error.backend.creditsHoldAgentsOff":
+    "لا يمكن للوكلاء على هذا الخادم استخدام الأرصدة. اطلب من مالك الخادم أو مسؤوله تشغيل ذلك.",
   "error.backend.webhookRouteLimit": "يمكن أن يحتوي المضيف على {limit} مهام دورية webhook كحد أقصى.",
   "error.backend.webhookSettingsInvalid": "تحقق من إعدادات webhook وحاول مرة أخرى.",
   "error.backend.webhookSenderSecretInvalid":
@@ -153,6 +155,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "فشلت عملية الذاكرة. حاول مرة أخرى.",
   "error.backend.memoryGone": "هذه الذكرى لم تعد موجودة.",
   "error.backend.routineGone": "هذه المهمة الدورية لم تعد موجودة.",
+  "error.backend.routineCheckScriptInvalid": "يجب أن يكون نص الفحص اسم ملف في مجلد السكربتات الخاص بالوكيل.",
   "error.backend.routineRunGone": "تشغيل المهمة الدورية هذا لم يعد موجودًا.",
   "error.backend.routineRunFailedNoReason":
     "توقف التشغيل بسبب خطأ، لكن لم يصل معه أي سبب. افتح التشغيل لترى ما فعله الوكيل.",
@@ -177,7 +180,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "احتفظ بـ {limit} مرفقات مسودة كحد أقصى.",
   "error.backend.recipientRequired": "يلزم مستلم واحد على الأقل.",
   "error.backend.recipientLimit": "يمكن أن تحتوي الرسالة على {limit} مستلمين كحد أقصى.",
-  "error.backend.attachmentDraftGone": "مسودة المرفق لم تعد موجودة: {id}",
+  "error.backend.attachmentDraftGone": "لم يعد أحد الملفات المرفقة متاحًا. أزله ثم أرفقه مرة أخرى.",
   "error.backend.attachmentInQueueEdit": "ينتمي أحد المرفقات إلى تعديل في قائمة الانتظار.",
   "error.backend.messageEmpty": "لا يمكن أن تكون الرسالة فارغة.",
   "error.backend.attachLimit": "أرفق {limit} ملفات كحد أقصى.",
@@ -284,6 +287,8 @@ export const messages = {
     "لم يقبل خادم تسجيل الدخول OpenBot عند إكمال تسجيل الدخول. سجّل الدخول مرة أخرى: سيسجّل OpenBot لدى الخادم مرة أخرى.",
   "error.backend.mcpSignInAppRefused":
     "لم يقبل خادم تسجيل الدخول تطبيق تسجيل الدخول لهذا الخادم. تحقّق من Client ID وClient secret لتطبيق تسجيل الدخول، ثم سجّل الدخول مرة أخرى.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "يحتاج خادم تسجيل الدخول إلى Client secret. أدخل Client secret في تطبيق تسجيل الدخول لهذا الخادم، ثم سجّل الدخول مرة أخرى.",
   "error.backend.mcpCommandNotFound": "لم يتم العثور على الأمر: {command}",
   "error.backend.mcpProviderLimit":
     "يمكن لهذا الوكيل استخدام عدد محدود فقط من خوادم MCP. لاستخدام هذا الخادم، أوقف خادم MCP لا يحتاجه الوكيل.",
@@ -319,6 +324,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "لم يبدأ الخادم: {reason}",
   "error.backend.mcpServerProgramMissing":
     "تعذّر على OpenBot تشغيل خادم MCP {name}، لأن برنامجه غير مثبّت على الكمبيوتر الذي يشغّل OpenBot. ثبّت التطبيق الذي يوفّر {name} على ذلك الكمبيوتر، أو أوقف {name} في المتجر، التطبيقات.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "لا يمكن لـ {provider} استخدام خادم MCP {name}، لأن أداته {tool} لها تنسيق إدخال لا يدعمه {provider}. يعمل وكلاء {provider} بدون {name}. ولا يزال بإمكان الوكلاء مع مزوّدين آخرين استخدامه.",
   "error.backend.mcpServerStartAbandoned":
     "توقف {provider} عن الانتظار قبل أن يبدأ الخادم، لذلك لا يحصل وكلاؤه على أدوات هذا الخادم.",
   "error.backend.mcpServerStoppedDuringCall": "توقف خادم MCP قبل أن يرد على هذا الاستدعاء.",
@@ -378,6 +385,12 @@ export const messages = {
   "error.backend.libraryFolderGone": "المجلد غير موجود أو حُذف بالفعل.",
   "error.backend.libraryFolderOtherAgent": "يمكن وضع الملف في مجلد تابع لوكيله فقط.",
   "error.backend.libraryFolderMoveInvalid": "لا يمكن نقل هذا المجلد إلى هناك.",
+  "error.backend.dashboardCardLimit": "يمكن أن تحتوي لوحة المعلومات على {limit} بطاقة فقط.",
+  "error.backend.dashboardCardGone": "البطاقة غير موجودة أو تمت إزالتها بالفعل.",
+  "error.backend.dashboardCardSize": "لا يمكن أن تكون البطاقة بهذا الحجم.",
+  "error.backend.dashboardChart": "المخطط في البطاقة غير صالح.",
+  "error.backend.dashboardContent": "عنوان البطاقة أو محتواها فارغ أو طويل جدًا.",
+  "error.backend.dashboardRefresh": "يحتاج التحديث التلقائي إلى أمر وفاصل زمني من 10 ثوانٍ إلى يوم واحد.",
   "error.backend.workflowFolderLimit": "يمكن أن يحتوي الخادم على {limit} من مجلدات مسارات العمل كحد أقصى.",
   "error.backend.workflowFolderPlacementLimit": "توجد مسارات عمل كثيرة جدًا في المجلدات.",
   "error.backend.sectionNameDuplicate": "يجب أن تكون أسماء الأقسام فريدة.",
@@ -387,6 +400,7 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "حد القراءة لم يعد متاحًا.",
   "error.backend.sharedFileOutside": "يجب أن يكون الملف المشترك داخل الدليل المشترك.",
   "error.backend.sharedPathIsFolder": "المسار المشترك مجلد، وليس ملفًا.",
+  "error.backend.pathIsFolder": "يشير هذا الرابط إلى مجلد، وليس إلى ملف. اطلب من الوكيل رابطًا إلى ملف داخل المجلد.",
   "error.backend.sharedPathNotFile": "المسار المشترك ليس ملفًا.",
   "error.backend.workspaceFileOutside": "يجب أن يكون ملف مساحة العمل داخل مساحة عمل الوكيل.",
   "error.backend.workspacePathNotFile": "مسار مساحة العمل ليس ملفًا.",
@@ -446,6 +460,14 @@ export const messages = {
     "أغلق الموقع أو وكيل ملف تعريف المتصفح هذا الاتصال دون أي رد، لذلك لم تُفتح الصفحة. إذا لم يُفتح أي موقع، فتحقّق من وكيل ملف التعريف.",
   "error.backend.browserProxyComputerUnreachable":
     "الكمبيوتر الذي يستخدمه هذا الملف الشخصي لا يستجيب، لذلك لم تُفتح الصفحة.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "كمبيوتر {name} غير متصل، لذلك لم تُفتح الصفحة. افتح OpenBot على ذلك الكمبيوتر. ويمكن أيضًا للمالك أو المسؤول تغيير وكيل ملف المتصفح هذا إلى «تلقائي».",
+  "error.backend.browserProxyComputerOffline":
+    "الكمبيوتر الذي يستخدمه هذا الملف الشخصي غير متصل، لذلك لم تُفتح الصفحة. افتح OpenBot على ذلك الكمبيوتر. ويمكن أيضًا للمالك أو المسؤول تغيير وكيل ملف المتصفح هذا إلى «تلقائي».",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "لا يجد الكمبيوتر الذي يستخدمه هذا الملف الشخصي هذا الموقع، لذلك لم تُفتح الصفحة. تحقّق من العنوان. إذا لم يُفتح أي موقع، فتحقّق من اتصال ذلك الكمبيوتر بالإنترنت.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "هذا الموقع لا يستجيب للكمبيوتر الذي يستخدمه هذا الملف الشخصي، لذلك لم تُفتح الصفحة. حاول مرة أخرى لاحقًا. إذا لم يُفتح أي موقع، فتحقّق من اتصال ذلك الكمبيوتر بالإنترنت.",
   "error.backend.browserProxyComputerLocalAddress":
     "الكمبيوتر الذي يستخدمه هذا الملف الشخصي يفتح المواقع العامة فقط. ولا يفتح العناوين على شبكة محلية، لذلك لم تُفتح الصفحة.",
   "error.backend.browserCertificateUntrusted": "شهادة الأمان لهذا الموقع غير موثوقة، لذلك لم تُفتح الصفحة.",
@@ -480,6 +502,7 @@ export const messages = {
   "error.backend.mcpServerHttpCredentials": "أجاب الخادم بـ {status}. تحقق من مفتاح API أو بيانات الاعتماد الأخرى.",
   "error.backend.mcpServerHttpUrl":
     "أجاب الخادم بـ {status}. تحقق من URL. قد يكون الرابط خاطئًا أو منتهي الصلاحية أو محذوفًا.",
+  "error.backend.mcpServerTemporaryFailure": "يواجه {host} مشكلة الآن. حاول مرة أخرى بعد بضع دقائق.",
   "error.backend.mcpServerBearerKey":
     "يستخدم هذا الخادم مفتاح API، وليس تسجيل الدخول. في الترويسات، اجعل المفتاح Authorization والقيمة Bearer ثم مسافة ثم مفتاح API.",
   "error.backend.mcpSignInAppUrl": "يحتاج تطبيق تسجيل الدخول إلى URL خادم صالح.",

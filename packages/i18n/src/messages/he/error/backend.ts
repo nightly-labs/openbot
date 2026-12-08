@@ -6,6 +6,8 @@ export const messages = {
   "error.backend.databaseIntegrity": "מסד הנתונים של OpenBot נכשל בבדיקת השלמות.",
   "error.backend.creditsHoldAdminOnly": "רק בעלים או מנהל של השרת הזה יכולים לאפשר לסוכנים להשתמש בקרדיטים.",
   "error.backend.creditsHoldShort": "עדיין אין מספיק קרדיטים.",
+  "error.backend.creditsHoldAgentsOff":
+    "סוכנים בשרת הזה לא יכולים להשתמש בקרדיטים. יש לבקש מבעלים או ממנהל של השרת להפעיל אותה.",
   "error.backend.webhookRouteLimit": "במארח אחד יכולות להיות לכל היותר {limit} שגרות webhook.",
   "error.backend.webhookSettingsInvalid": "יש לבדוק את הגדרות ה-webhook ולנסות שוב.",
   "error.backend.webhookSenderSecretInvalid":
@@ -148,6 +150,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "פעולת הזיכרון נכשלה. יש לנסות שוב.",
   "error.backend.memoryGone": "הזיכרון הזה כבר אינו קיים.",
   "error.backend.routineGone": "השגרה הזו כבר אינה קיימת.",
+  "error.backend.routineCheckScriptInvalid": "סקריפט הבדיקה חייב להיות שם של קובץ בתיקיית הסקריפטים של הסוכן.",
   "error.backend.routineRunGone": "הרצת השגרה הזו כבר אינה קיימת.",
   "error.backend.routineRunFailedNoReason":
     "ההרצה נעצרה עם שגיאה, אך לא התקבלה סיבה. פתחו את ההרצה כדי לראות מה הסוכן עשה.",
@@ -173,7 +176,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "אפשר לשמור עד {limit} קבצים מצורפים בטיוטה.",
   "error.backend.recipientRequired": "נדרש לפחות נמען אחד.",
   "error.backend.recipientLimit": "להודעה אחת יכולים להיות לכל היותר {limit} נמענים.",
-  "error.backend.attachmentDraftGone": "טיוטת הקובץ המצורף כבר אינה קיימת: {id}",
+  "error.backend.attachmentDraftGone": "קובץ מצורף כבר לא זמין. יש להסיר אותו ולצרף אותו שוב.",
   "error.backend.attachmentInQueueEdit": "קובץ מצורף שייך לעריכה בתור.",
   "error.backend.messageEmpty": "ההודעה אינה יכולה להיות ריקה.",
   "error.backend.attachLimit": "אפשר לצרף לכל היותר {limit} קבצים.",
@@ -280,6 +283,8 @@ export const messages = {
     "שרת ההתחברות לא קיבל את OpenBot כשהתחברות הושלמה. יש להתחבר שוב: OpenBot ירשום את עצמו שוב בשרת.",
   "error.backend.mcpSignInAppRefused":
     "שרת ההתחברות לא קיבל את אפליקציית ההתחברות של השרת הזה. יש לבדוק את ה-Client ID ואת ה-Client secret של אפליקציית ההתחברות, ואז להתחבר שוב.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "שרת ההתחברות צריך Client secret. יש להזין את ה-Client secret באפליקציית ההתחברות של השרת הזה, ואז להתחבר שוב.",
   "error.backend.mcpCommandNotFound": "הפקודה לא נמצאה: {command}",
   "error.backend.mcpProviderLimit":
     "הסוכן הזה יכול להשתמש רק במספר מוגבל של שרתי MCP. כדי להשתמש בשרת הזה, כבו שרת MCP שהסוכן לא צריך.",
@@ -313,6 +318,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "השרת לא התחיל: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot לא הצליח להפעיל את שרת ה-MCP {name}, כי התוכנה שלו לא מותקנת במחשב שמריץ את OpenBot. יש להתקין את האפליקציה שמספקת את {name} במחשב הזה, או לכבות את {name} בחנות, אפליקציות.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} לא יכול להשתמש בשרת ה-MCP {name}, כי לכלי {tool} שלו יש פורמט קלט ש-{provider} לא תומך בו. הסוכנים של {provider} עובדים בלי {name}. סוכנים עם ספקים אחרים עדיין יכולים להשתמש בו.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} הפסיק לחכות לפני שהשרת התחיל, ולכן הסוכנים שלו לא מקבלים את הכלים של השרת הזה.",
   "error.backend.mcpServerStoppedDuringCall": "שרת ה-MCP נעצר לפני שענה לקריאה הזו.",
@@ -371,6 +378,12 @@ export const messages = {
   "error.backend.libraryFolderGone": "התיקייה אינה קיימת או שכבר נמחקה.",
   "error.backend.libraryFolderOtherAgent": "אפשר להעביר קובץ רק לתיקייה של הסוכן שלו.",
   "error.backend.libraryFolderMoveInvalid": "אי אפשר להעביר את התיקייה הזו לשם.",
+  "error.backend.dashboardCardLimit": "לוח המחוונים יכול להכיל רק {limit} כרטיסים.",
+  "error.backend.dashboardCardGone": "הכרטיס לא קיים או שכבר הוסר.",
+  "error.backend.dashboardCardSize": "הכרטיס לא יכול להיות בגודל הזה.",
+  "error.backend.dashboardChart": "התרשים בכרטיס אינו תקין.",
+  "error.backend.dashboardContent": "הכותרת או התוכן של הכרטיס ריקים או ארוכים מדי.",
+  "error.backend.dashboardRefresh": "עדכון אוטומטי צריך פקודה ומרווח זמן בין 10 שניות ליום אחד.",
   "error.backend.workflowFolderLimit": "בשרת יכולות להיות לכל היותר {limit} תיקיות של תהליכי עבודה.",
   "error.backend.workflowFolderPlacementLimit": "יש יותר מדי תהליכי עבודה בתיקיות.",
   "error.backend.sectionNameDuplicate": "שמות החלקים חייבים להיות ייחודיים.",
@@ -380,6 +393,7 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "גבול הקריאה אינו זמין עוד.",
   "error.backend.sharedFileOutside": "קובץ משותף חייב להיות בתוך התיקייה המשותפת.",
   "error.backend.sharedPathIsFolder": "הנתיב המשותף הוא תיקייה, לא קובץ.",
+  "error.backend.pathIsFolder": "הקישור הזה מוביל לתיקייה, לא לקובץ. בקשו מהסוכן קישור לקובץ בתוך התיקייה.",
   "error.backend.sharedPathNotFile": "הנתיב המשותף אינו קובץ.",
   "error.backend.workspaceFileOutside": "קובץ בסביבת עבודה חייב להיות בתוך סביבת העבודה של הסוכן.",
   "error.backend.workspacePathNotFile": "נתיב סביבת העבודה אינו קובץ.",
@@ -437,6 +451,14 @@ export const messages = {
   "error.backend.browserProfileProxyOrSiteClosed":
     "האתר או הפרוקסי של פרופיל הדפדפן הזה סגרו את החיבור בלי תשובה, ולכן הדף לא נפתח. אם אף אתר לא נפתח, בדקו את הפרוקסי של הפרופיל.",
   "error.backend.browserProxyComputerUnreachable": "המחשב שהפרופיל הזה משתמש בו אינו עונה, ולכן הדף לא נפתח.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "המחשב של {name} לא מחובר, ולכן הדף לא נפתח. פתחו את OpenBot במחשב הזה. בעלים או מנהל יכולים גם לשנות את ה־proxy של פרופיל הדפדפן הזה ל„אוטומטי”.",
+  "error.backend.browserProxyComputerOffline":
+    "המחשב שהפרופיל הזה משתמש בו לא מחובר, ולכן הדף לא נפתח. פתחו את OpenBot במחשב הזה. בעלים או מנהל יכולים גם לשנות את ה־proxy של פרופיל הדפדפן הזה ל„אוטומטי”.",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "המחשב שהפרופיל הזה משתמש בו לא מוצא את האתר, ולכן הדף לא נפתח. בדקו את הכתובת. אם אף אתר לא נפתח, בדקו את חיבור האינטרנט של המחשב הזה.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "האתר לא עונה למחשב שהפרופיל הזה משתמש בו, ולכן הדף לא נפתח. נסו שוב מאוחר יותר. אם אף אתר לא נפתח, בדקו את חיבור האינטרנט של המחשב הזה.",
   "error.backend.browserProxyComputerLocalAddress":
     "המחשב שהפרופיל הזה משתמש בו פותח רק אתרים ציבוריים. הוא לא פותח כתובות ברשת מקומית, ולכן הדף לא נפתח.",
   "error.backend.browserCertificateUntrusted": "תעודת האבטחה של האתר הזה אינה מהימנה, ולכן הדף לא נפתח.",
@@ -468,6 +490,7 @@ export const messages = {
     "הטקסט נמצא בשדה, אבל הדף העביר את המוקד, ולכן Enter לא נשלח. אין להקליד את הטקסט שוב. יש לצלם snapshot חדש.",
   "error.backend.mcpServerHttpCredentials": "השרת ענה {status}. יש לבדוק את מפתח ה-API או פרטי גישה אחרים.",
   "error.backend.mcpServerHttpUrl": "השרת ענה {status}. יש לבדוק את ה-URL. ייתכן שהקישור שגוי, פג תוקפו או נמחק.",
+  "error.backend.mcpServerTemporaryFailure": "ל-{host} יש בעיה כרגע. יש לנסות שוב בעוד כמה דקות.",
   "error.backend.mcpServerBearerKey":
     "השרת הזה משתמש במפתח API, לא בהתחברות. בכותרות, הגדר את המפתח ל-Authorization ואת הערך ל-Bearer, רווח, ומפתח ה-API שלך.",
   "error.backend.mcpSignInAppUrl": "אפליקציית ההתחברות דורשת כתובת שרת תקינה.",

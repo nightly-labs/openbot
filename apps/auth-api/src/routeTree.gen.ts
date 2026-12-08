@@ -184,6 +184,7 @@ import { Route as V1TeamHostsIceServersRouteImport } from './routes/v1/team-host
 import { Route as V1TeamInvitationsEmailRouteImport } from './routes/v1/team-invitations/email'
 import { Route as V1TeamTunnelsProvisionRouteImport } from './routes/v1/team-tunnels/provision'
 import { Route as V2AdminServerClaimsRouteImport } from './routes/v2/admin/server-claims'
+import { Route as V2AdminTruthObjectsRouteImport } from './routes/v2/admin/truth-objects'
 import { Route as V2DiscordAuthorizeRouteImport } from './routes/v2/discord/authorize'
 import { Route as V2DiscordCallbackRouteImport } from './routes/v2/discord/callback'
 import { Route as V2HostingPlansRouteImport } from './routes/v2/hosting/plans'
@@ -248,6 +249,7 @@ import { Route as V2RemoteResumeValidateRouteImport } from './routes/v2/remote/r
 import { Route as V2RemoteResumeValidateBatchRouteImport } from './routes/v2/remote/resume/validate-batch'
 import { Route as V2RemoteSessionsIndexRouteImport } from './routes/v2/remote/sessions/index'
 import { Route as V2RemoteSignalHostsHomedElsewhereRouteImport } from './routes/v2/remote/signal-hosts/homed-elsewhere'
+import { Route as V2RemoteSlackRouteRemovedRouteImport } from './routes/v2/remote/slack-route/removed'
 import { Route as V2RemoteSlackRouteValidateRouteImport } from './routes/v2/remote/slack-route/validate'
 import { Route as V2RemoteTelegramRouteLinkRouteImport } from './routes/v2/remote/telegram-route/link'
 import { Route as V2RemoteTelegramRouteValidateRouteImport } from './routes/v2/remote/telegram-route/validate'
@@ -1204,6 +1206,11 @@ const V2AdminServerClaimsRoute = V2AdminServerClaimsRouteImport.update({
   path: '/v2/admin/server-claims',
   getParentRoute: () => rootRouteImport,
 } as any)
+const V2AdminTruthObjectsRoute = V2AdminTruthObjectsRouteImport.update({
+  id: '/v2/admin/truth-objects',
+  path: '/v2/admin/truth-objects',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const V2DiscordAuthorizeRoute = V2DiscordAuthorizeRouteImport.update({
   id: '/v2/discord/authorize',
   path: '/v2/discord/authorize',
@@ -1536,6 +1543,12 @@ const V2RemoteSignalHostsHomedElsewhereRoute =
   V2RemoteSignalHostsHomedElsewhereRouteImport.update({
     id: '/v2/remote/signal-hosts/homed-elsewhere',
     path: '/v2/remote/signal-hosts/homed-elsewhere',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const V2RemoteSlackRouteRemovedRoute =
+  V2RemoteSlackRouteRemovedRouteImport.update({
+    id: '/v2/remote/slack-route/removed',
+    path: '/v2/remote/slack-route/removed',
     getParentRoute: () => rootRouteImport,
   } as any)
 const V2RemoteSlackRouteValidateRoute =
@@ -2162,6 +2175,7 @@ export interface FileRoutesByFullPath {
   '/v1/team-invitations/email': typeof V1TeamInvitationsEmailRoute
   '/v1/team-tunnels/provision': typeof V1TeamTunnelsProvisionRoute
   '/v2/admin/server-claims': typeof V2AdminServerClaimsRoute
+  '/v2/admin/truth-objects': typeof V2AdminTruthObjectsRoute
   '/v2/discord/authorize': typeof V2DiscordAuthorizeRoute
   '/v2/discord/callback': typeof V2DiscordCallbackRoute
   '/v2/hosting/plans': typeof V2HostingPlansRoute
@@ -2219,6 +2233,7 @@ export interface FileRoutesByFullPath {
   '/v2/remote/resume/validate': typeof V2RemoteResumeValidateRoute
   '/v2/remote/resume/validate-batch': typeof V2RemoteResumeValidateBatchRoute
   '/v2/remote/signal-hosts/homed-elsewhere': typeof V2RemoteSignalHostsHomedElsewhereRoute
+  '/v2/remote/slack-route/removed': typeof V2RemoteSlackRouteRemovedRoute
   '/v2/remote/slack-route/validate': typeof V2RemoteSlackRouteValidateRoute
   '/v2/remote/telegram-route/link': typeof V2RemoteTelegramRouteLinkRoute
   '/v2/remote/telegram-route/validate': typeof V2RemoteTelegramRouteValidateRoute
@@ -2476,6 +2491,7 @@ export interface FileRoutesByTo {
   '/v1/team-invitations/email': typeof V1TeamInvitationsEmailRoute
   '/v1/team-tunnels/provision': typeof V1TeamTunnelsProvisionRoute
   '/v2/admin/server-claims': typeof V2AdminServerClaimsRoute
+  '/v2/admin/truth-objects': typeof V2AdminTruthObjectsRoute
   '/v2/discord/authorize': typeof V2DiscordAuthorizeRoute
   '/v2/discord/callback': typeof V2DiscordCallbackRoute
   '/v2/hosting/plans': typeof V2HostingPlansRoute
@@ -2533,6 +2549,7 @@ export interface FileRoutesByTo {
   '/v2/remote/resume/validate': typeof V2RemoteResumeValidateRoute
   '/v2/remote/resume/validate-batch': typeof V2RemoteResumeValidateBatchRoute
   '/v2/remote/signal-hosts/homed-elsewhere': typeof V2RemoteSignalHostsHomedElsewhereRoute
+  '/v2/remote/slack-route/removed': typeof V2RemoteSlackRouteRemovedRoute
   '/v2/remote/slack-route/validate': typeof V2RemoteSlackRouteValidateRoute
   '/v2/remote/telegram-route/link': typeof V2RemoteTelegramRouteLinkRoute
   '/v2/remote/telegram-route/validate': typeof V2RemoteTelegramRouteValidateRoute
@@ -2795,6 +2812,7 @@ export interface FileRoutesById {
   '/v1/team-invitations/email': typeof V1TeamInvitationsEmailRoute
   '/v1/team-tunnels/provision': typeof V1TeamTunnelsProvisionRoute
   '/v2/admin/server-claims': typeof V2AdminServerClaimsRoute
+  '/v2/admin/truth-objects': typeof V2AdminTruthObjectsRoute
   '/v2/discord/authorize': typeof V2DiscordAuthorizeRoute
   '/v2/discord/callback': typeof V2DiscordCallbackRoute
   '/v2/hosting/plans': typeof V2HostingPlansRoute
@@ -2852,6 +2870,7 @@ export interface FileRoutesById {
   '/v2/remote/resume/validate': typeof V2RemoteResumeValidateRoute
   '/v2/remote/resume/validate-batch': typeof V2RemoteResumeValidateBatchRoute
   '/v2/remote/signal-hosts/homed-elsewhere': typeof V2RemoteSignalHostsHomedElsewhereRoute
+  '/v2/remote/slack-route/removed': typeof V2RemoteSlackRouteRemovedRoute
   '/v2/remote/slack-route/validate': typeof V2RemoteSlackRouteValidateRoute
   '/v2/remote/telegram-route/link': typeof V2RemoteTelegramRouteLinkRoute
   '/v2/remote/telegram-route/validate': typeof V2RemoteTelegramRouteValidateRoute
@@ -3111,6 +3130,7 @@ export interface FileRouteTypes {
     | '/v1/team-invitations/email'
     | '/v1/team-tunnels/provision'
     | '/v2/admin/server-claims'
+    | '/v2/admin/truth-objects'
     | '/v2/discord/authorize'
     | '/v2/discord/callback'
     | '/v2/hosting/plans'
@@ -3168,6 +3188,7 @@ export interface FileRouteTypes {
     | '/v2/remote/resume/validate'
     | '/v2/remote/resume/validate-batch'
     | '/v2/remote/signal-hosts/homed-elsewhere'
+    | '/v2/remote/slack-route/removed'
     | '/v2/remote/slack-route/validate'
     | '/v2/remote/telegram-route/link'
     | '/v2/remote/telegram-route/validate'
@@ -3425,6 +3446,7 @@ export interface FileRouteTypes {
     | '/v1/team-invitations/email'
     | '/v1/team-tunnels/provision'
     | '/v2/admin/server-claims'
+    | '/v2/admin/truth-objects'
     | '/v2/discord/authorize'
     | '/v2/discord/callback'
     | '/v2/hosting/plans'
@@ -3482,6 +3504,7 @@ export interface FileRouteTypes {
     | '/v2/remote/resume/validate'
     | '/v2/remote/resume/validate-batch'
     | '/v2/remote/signal-hosts/homed-elsewhere'
+    | '/v2/remote/slack-route/removed'
     | '/v2/remote/slack-route/validate'
     | '/v2/remote/telegram-route/link'
     | '/v2/remote/telegram-route/validate'
@@ -3743,6 +3766,7 @@ export interface FileRouteTypes {
     | '/v1/team-invitations/email'
     | '/v1/team-tunnels/provision'
     | '/v2/admin/server-claims'
+    | '/v2/admin/truth-objects'
     | '/v2/discord/authorize'
     | '/v2/discord/callback'
     | '/v2/hosting/plans'
@@ -3800,6 +3824,7 @@ export interface FileRouteTypes {
     | '/v2/remote/resume/validate'
     | '/v2/remote/resume/validate-batch'
     | '/v2/remote/signal-hosts/homed-elsewhere'
+    | '/v2/remote/slack-route/removed'
     | '/v2/remote/slack-route/validate'
     | '/v2/remote/telegram-route/link'
     | '/v2/remote/telegram-route/validate'
@@ -3989,6 +4014,7 @@ export interface RootRouteChildren {
   V1TeamInvitationsEmailRoute: typeof V1TeamInvitationsEmailRoute
   V1TeamTunnelsProvisionRoute: typeof V1TeamTunnelsProvisionRoute
   V2AdminServerClaimsRoute: typeof V2AdminServerClaimsRoute
+  V2AdminTruthObjectsRoute: typeof V2AdminTruthObjectsRoute
   V2DiscordAuthorizeRoute: typeof V2DiscordAuthorizeRoute
   V2DiscordCallbackRoute: typeof V2DiscordCallbackRoute
   V2HostingPlansRoute: typeof V2HostingPlansRoute
@@ -4028,6 +4054,7 @@ export interface RootRouteChildren {
   V2RemoteResumeValidateRoute: typeof V2RemoteResumeValidateRoute
   V2RemoteResumeValidateBatchRoute: typeof V2RemoteResumeValidateBatchRoute
   V2RemoteSignalHostsHomedElsewhereRoute: typeof V2RemoteSignalHostsHomedElsewhereRoute
+  V2RemoteSlackRouteRemovedRoute: typeof V2RemoteSlackRouteRemovedRoute
   V2RemoteSlackRouteValidateRoute: typeof V2RemoteSlackRouteValidateRoute
   V2RemoteTelegramRouteLinkRoute: typeof V2RemoteTelegramRouteLinkRoute
   V2RemoteTelegramRouteValidateRoute: typeof V2RemoteTelegramRouteValidateRoute
@@ -5331,6 +5358,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V2AdminServerClaimsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/v2/admin/truth-objects': {
+      id: '/v2/admin/truth-objects'
+      path: '/v2/admin/truth-objects'
+      fullPath: '/v2/admin/truth-objects'
+      preLoaderRoute: typeof V2AdminTruthObjectsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/v2/discord/authorize': {
       id: '/v2/discord/authorize'
       path: '/v2/discord/authorize'
@@ -5777,6 +5811,13 @@ declare module '@tanstack/solid-router' {
       path: '/v2/remote/signal-hosts/homed-elsewhere'
       fullPath: '/v2/remote/signal-hosts/homed-elsewhere'
       preLoaderRoute: typeof V2RemoteSignalHostsHomedElsewhereRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/v2/remote/slack-route/removed': {
+      id: '/v2/remote/slack-route/removed'
+      path: '/v2/remote/slack-route/removed'
+      fullPath: '/v2/remote/slack-route/removed'
+      preLoaderRoute: typeof V2RemoteSlackRouteRemovedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/v2/remote/slack-route/validate': {
@@ -6770,6 +6811,7 @@ const rootRouteChildren: RootRouteChildren = {
   V1TeamInvitationsEmailRoute: V1TeamInvitationsEmailRoute,
   V1TeamTunnelsProvisionRoute: V1TeamTunnelsProvisionRoute,
   V2AdminServerClaimsRoute: V2AdminServerClaimsRoute,
+  V2AdminTruthObjectsRoute: V2AdminTruthObjectsRoute,
   V2DiscordAuthorizeRoute: V2DiscordAuthorizeRoute,
   V2DiscordCallbackRoute: V2DiscordCallbackRoute,
   V2HostingPlansRoute: V2HostingPlansRoute,
@@ -6810,6 +6852,7 @@ const rootRouteChildren: RootRouteChildren = {
   V2RemoteResumeValidateBatchRoute: V2RemoteResumeValidateBatchRoute,
   V2RemoteSignalHostsHomedElsewhereRoute:
     V2RemoteSignalHostsHomedElsewhereRoute,
+  V2RemoteSlackRouteRemovedRoute: V2RemoteSlackRouteRemovedRoute,
   V2RemoteSlackRouteValidateRoute: V2RemoteSlackRouteValidateRoute,
   V2RemoteTelegramRouteLinkRoute: V2RemoteTelegramRouteLinkRoute,
   V2RemoteTelegramRouteValidateRoute: V2RemoteTelegramRouteValidateRoute,

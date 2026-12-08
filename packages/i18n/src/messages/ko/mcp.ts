@@ -96,8 +96,7 @@ export const messages = {
   "mcp.panel.key": "키",
   "mcp.panel.value": "값",
   "mcp.panel.testTitle": "테스트",
-  "mcp.panel.testDescription":
-    "이 설정으로 한 번 연결해 제공하는 도구를 알려줘요. 아무것도 저장되거나 보관되지 않아요.",
+  "mcp.panel.testDescription": "이 설정으로 한 번 연결해 제공하는 도구를 알려줘요. 서버 설정은 저장되지 않아요.",
   "mcp.panel.testConnection": "연결 테스트",
   "mcp.panel.notTested": "아직 테스트하지 않았어요.",
   "mcp.panel.signIn": "로그인",

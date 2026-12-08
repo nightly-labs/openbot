@@ -91,6 +91,8 @@ export const messages = {
     "Impossibile installare la CLI di Bitwarden su questo server. Controlla la sua connessione di rete, poi connetti di nuovo.",
   "error.connector.bitwardenCliCannotStart":
     "La CLI di Bitwarden non si è avviata su questo server. Connetti di nuovo. Se ancora non si avvia, scegli Aiuto > Segnala un problema.",
+  "error.connector.bitwardenCliOutdated":
+    "Bitwarden ha rifiutato la CLI di Bitwarden su questo server perché è troppo vecchia. Aggiorna OpenBot su questo server, poi connettiti di nuovo. Se hai installato bw su questo server da solo, aggiorna anche quello.",
   "error.connector.bitwardenFileUnreadable": "Il file di connessione di Bitwarden non è leggibile.",
   "error.connector.passwordManagerUnknown": "OpenBot non conosce questo gestore di password.",
   "error.connector.passwordManagerMethod": "Questo gestore di password non può connettersi in questo modo.",

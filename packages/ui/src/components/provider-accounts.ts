@@ -39,6 +39,7 @@ export interface ProviderAccountActions {
   setLiveVoiceAccount?: ((accountId: string | null) => Promise<void>) | undefined;
   maxAccounts?: number | undefined;
   local?: boolean | undefined;
+  apiKeyAccounts?: boolean | undefined;
 }
 
 export function providerAccountName(
@@ -55,9 +56,24 @@ export function providerAccountName(
   return (
     account?.label ||
     (sharesEmail ? null : account?.email) ||
-    (account && (account.usesApiKey || isApiKeyAccount(account.id)) ? t("provider.account.apiKey") : null) ||
+    (account && usesKey(account) ? keyAccountName(t, accounts, account) : null) ||
     t("provider.account.numbered", { number: index + 1 })
   );
+}
+
+function usesKey(account: Pick<ProviderAccountStatus, "id" | "usesApiKey">): boolean {
+  return Boolean(account.usesApiKey) || isApiKeyAccount(account.id);
+}
+
+function keyAccountName(
+  t: AppTranslate,
+  accounts: readonly Pick<ProviderAccountStatus, "id" | "usesApiKey">[],
+  account: Pick<ProviderAccountStatus, "id" | "usesApiKey">,
+): string {
+  const keyAccounts = accounts.filter(usesKey);
+  return keyAccounts.length > 1
+    ? t("provider.account.apiKeyNumbered", { number: keyAccounts.indexOf(account) + 1 })
+    : t("provider.account.apiKey");
 }
 
 export function earlierAccountWithSameEmail<Account extends Pick<ProviderAccountStatus, "id" | "email">>(
@@ -97,6 +113,14 @@ export function accountCodeSignInOffered(provider: string, actions: ProviderAcco
     (codeSignIn === "paste" && actions.pasteCodeSignIn === true) ||
     (descriptor.windowsCodeSignIn === "paste" && actions.windowsCodeSignIn === true) ||
     (descriptor.localCodeSignIn === "paste" && actions.local === true && actions.pasteCodeSignIn === true)
+  );
+}
+
+export function accountApiKeySignInOffered(provider: string, actions: ProviderAccountActions | undefined): boolean {
+  return (
+    Boolean(actions?.connectKey && actions.apiKeyAccounts) &&
+    isAgentProvider(provider) &&
+    agentProviderDescriptor(provider).accountApiKeySignIn === true
   );
 }
 

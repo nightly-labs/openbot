@@ -10,6 +10,7 @@ import {
   type ConversationMessage,
   type ConversationPage,
   decodeChannelSummaries,
+  isQueueSnapshot,
 } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
@@ -469,6 +470,7 @@ const sidebar = new SidebarLayoutStore(join(userData, "sidebar-layout.json"));
 const team = new TeamStore(join(userData, "openbot-team-server-v2.json"));
 let manager: Manager | undefined;
 let link: LoopbackLink | undefined;
+let clientTransport: InstanceType<typeof TeamWebRtcClientTransport> | undefined;
 let agents: AgentService | undefined;
 let server: InstanceType<typeof TeamApiServer> | undefined;
 let hostAgentCount = 1;
@@ -589,6 +591,33 @@ try {
         controlPlaneUrl: "https://account.invalid/",
         downloadHostLogo: unused,
         transferDirectory: join(root, "client-transfers"),
+      });
+      clientTransport = transport;
+      transport.pinHostKey(serverId, identity.publicKey);
+      await step("A queue read after reconnect keeps the host's welcome state", async () => {
+        const receipt = await runCauseEffect(
+          mailbox.enqueue({
+            sender: { kind: "user" },
+            recipientAgentIds: [agent.id],
+            text: "Welcome to OpenBot.",
+            welcome: true,
+          }),
+        );
+        const delivery = receipt.deliveries[0];
+        assert.ok(delivery);
+        const path = TEAM_API_ROUTES.agent.queue(agent.id);
+        await runCauseEffect(transport.requestResponse(serverId, TEAM_API_ROUTES.compatibility));
+        await runCauseEffect(transport.requestResponse(serverId, TEAM_API_ROUTES.compatibility));
+        await runCauseEffect(transport.disconnect(serverId));
+        const dialsBefore = loopback.counts.dials;
+        const queue = await runCauseEffect(transport.requestResponse(serverId, path));
+        assert.ok(loopback.counts.dials > dialsBefore, "The queue read did not reconnect.");
+        assert.equal(queue.status, 200);
+        assert.ok(isQueueSnapshot(queue.body));
+        assert.equal(queue.body.welcome, true);
+        await runCauseEffect(mailbox.cancel(agent.id, delivery.id));
+        await runCauseEffect(transport.disconnect(serverId));
+        return { welcome: queue.body.welcome, dials: loopback.counts.dials };
       });
       const target = new RemoteServerManager(join(userData, "remote-servers.json"), cipher, centralAccount, {
         appVersion: APP_VERSION,
@@ -869,6 +898,7 @@ try {
   for (const stop of [...openWaits]) stop();
   globalThis.fetch = realFetch;
   if (manager) await runCauseEffect(manager.stop()).catch(() => undefined);
+  else if (clientTransport) await runCauseEffect(clientTransport.stop()).catch(() => undefined);
   if (link) await link.close();
   if (server) await Effect.runPromise(server.stop()).catch(() => undefined);
   if (agents) await runCauseEffect(agents.stop()).catch(() => undefined);

@@ -98,7 +98,7 @@ export const messages = {
   "mcp.panel.value": "Değer",
   "mcp.panel.testTitle": "Test",
   "mcp.panel.testDescription":
-    "Bu ayarlarla bir kez bağlanır ve sunduğu araçları bildirir. Hiçbir şey kaydedilmez veya saklanmaz.",
+    "Bu ayarlarla bir kez bağlanır ve sunduğu araçları bildirir. Sunucu ayarlarını kaydetmez.",
   "mcp.panel.testConnection": "Bağlantıyı test et",
   "mcp.panel.notTested": "Henüz test edilmedi.",
   "mcp.panel.signIn": "Oturum aç",

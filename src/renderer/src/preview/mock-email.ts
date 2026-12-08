@@ -1,3 +1,4 @@
+import { signatureCardText } from "@openbot/brand/email-designs";
 import {
   canSendFromEmailAddress,
   EMAIL_PICTURE_ERROR,
@@ -8,6 +9,7 @@ import {
   type EmailAttachment,
   type EmailChange,
   type EmailDetectResult,
+  type EmailDomainRule,
   type EmailDraftResult,
   type EmailErrorCode,
   type EmailFolder,
@@ -23,6 +25,8 @@ import {
   type EmailRule,
   type EmailServer,
   type EmailSignature,
+  type EmailSignatureCard,
+  type EmailSignatureCardEntry,
   type EmailSignatureDefault,
   type EmailSuggestedReply,
   type EmailSyncStatus,
@@ -32,6 +36,7 @@ import {
   type OpenBotDesktopApi,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import demoCardLogoUrl from "../assets/openbot-logo-production.png?inline";
 
 export interface MockEmailMessage extends EmailMessage {
   accountId: string;
@@ -47,9 +52,12 @@ export interface MockEmailSeed {
   folders?: MockEmailFolder[];
   tags?: EmailTag[];
   rules?: EmailRule[];
+  domainRules?: EmailDomainRule[];
   messages?: MockEmailMessage[];
   templates?: EmailTemplate[];
   signatures?: EmailSignature[];
+  cards?: EmailSignatureCardEntry[];
+  pictures?: MockEmailPicture[];
   defaults?: EmailSignatureDefault[];
   sync?: EmailSyncStatus[];
 }
@@ -128,6 +136,13 @@ function demoRules(): EmailRule[] {
     { accountId: NORTHWIND, address: "booking@flytap.com", folderPath: "Travel" },
     { accountId: NORTHWIND, address: "billing@figma.com", folderPath: "Invoices" },
     { accountId: NORTHWIND, address: "aws-billing@amazon.com", folderPath: "Invoices" },
+  ];
+}
+
+function demoDomainRules(): EmailDomainRule[] {
+  return [
+    { accountId: NORTHWIND, domain: "lumen.design", folderPath: "Clients/Lumen" },
+    { accountId: NORTHWIND, domain: "stripe.com", folderPath: "Invoices" },
   ];
 }
 
@@ -483,6 +498,27 @@ function demoMessages(now: number): MockEmailMessage[] {
   });
 }
 
+interface MockEmailPicture {
+  id: string;
+  type: EmailPictureType;
+  data: string;
+}
+
+const DEMO_CARD_LOGO: MockEmailPicture = {
+  id: "demo-card-logo",
+  type: "image/png",
+  data: demoCardLogoUrl.slice(demoCardLogoUrl.indexOf(",") + 1),
+};
+
+const DEMO_CARD: EmailSignatureCard = {
+  color: "#1f6feb",
+  logo: { id: DEMO_CARD_LOGO.id, width: 1600, height: 1600 },
+  fullName: "Anna Kowalska",
+  jobTitle: "Head of Operations",
+  lines: ["Mobile: +48 600 100 200"],
+  links: [{ label: "Schedule a meeting", url: "https://example.com/meet" }],
+};
+
 export function mockEmailDemo(now = Date.now()): MockEmailSeed {
   return {
     enabled: true,
@@ -490,11 +526,20 @@ export function mockEmailDemo(now = Date.now()): MockEmailSeed {
     folders: demoFolders(),
     tags: demoTags(),
     rules: demoRules(),
+    domainRules: demoDomainRules(),
     messages: demoMessages(now),
     signatures: [
       { id: "signature-studio", name: "Studio", text: "Anna Kowalska\nNorthwind Studio", updatedAt: now },
       { id: "signature-short", name: "Short", text: "Anna", updatedAt: now },
+      {
+        id: "signature-card",
+        name: "Card",
+        text: signatureCardText(DEMO_CARD),
+        updatedAt: now,
+      },
     ],
+    cards: [{ signatureId: "signature-card", card: DEMO_CARD }],
+    pictures: [DEMO_CARD_LOGO],
     defaults: [{ accountId: NORTHWIND, signatureId: "signature-studio" }],
   };
 }
@@ -557,12 +602,16 @@ export function mockEmail(
   let folders: MockEmailFolder[] = structuredClone(seed.folders ?? []);
   let tags: EmailTag[] = structuredClone(seed.tags ?? []);
   let rules: EmailRule[] = structuredClone(seed.rules ?? []);
+  let domainRules: EmailDomainRule[] = structuredClone(seed.domainRules ?? []);
   const order: EmailOrder = { tags: [], folders: [] };
   let messages: MockEmailMessage[] = structuredClone(seed.messages ?? []);
   let templates: EmailTemplate[] = structuredClone(seed.templates ?? []);
   let signatures: EmailSignature[] = structuredClone(seed.signatures ?? []);
   let defaults: EmailSignatureDefault[] = structuredClone(seed.defaults ?? []);
-  const pictures = new Map<string, { type: EmailPictureType; data: string }>();
+  let cards: EmailSignatureCardEntry[] = structuredClone(seed.cards ?? []);
+  const pictures = new Map<string, { type: EmailPictureType; data: string }>(
+    (seed.pictures ?? []).map((picture) => [picture.id, { type: picture.type, data: picture.data }]),
+  );
 
   const failure = (error: EmailErrorCode): { ok: false; error: EmailErrorCode } => ({ ok: false, error });
   const findAccount = (accountId: string) => accounts.find((account) => account.id === accountId);
@@ -618,6 +667,7 @@ export function mockEmail(
     }),
     tags: structuredClone(tags),
     rules: structuredClone(rules),
+    domainRules: structuredClone(domainRules),
     order: structuredClone(order),
     sync: accounts.map(
       (account) =>
@@ -744,6 +794,9 @@ export function mockEmail(
         rules = rules.map((rule) =>
           rule.accountId === change.accountId ? { ...rule, folderPath: renamed(rule.folderPath) } : rule,
         );
+        domainRules = domainRules.map((rule) =>
+          rule.accountId === change.accountId ? { ...rule, folderPath: renamed(rule.folderPath) } : rule,
+        );
         order.folders = order.folders.map((place) =>
           place.accountId === change.accountId ? { ...place, path: renamed(place.path) } : place,
         );
@@ -770,6 +823,7 @@ export function mockEmail(
           (message) => message.accountId !== change.accountId || !removed(message.ref.folderPath),
         );
         rules = rules.filter((rule) => rule.accountId !== change.accountId || !removed(rule.folderPath));
+        domainRules = domainRules.filter((rule) => rule.accountId !== change.accountId || !removed(rule.folderPath));
         order.folders = order.folders.filter((place) => place.accountId !== change.accountId || !removed(place.path));
         return done(null);
       }
@@ -827,6 +881,16 @@ export function mockEmail(
             message.from.address.toLowerCase() === address,
         );
         return done(null, moveTo(change.accountId, selected, target.path));
+      }
+      case "domain-rule-set": {
+        if (!findAccount(change.accountId)) return failure("missing");
+        const domain = change.domain.toLowerCase();
+        domainRules = domainRules.filter((rule) => rule.accountId !== change.accountId || rule.domain !== domain);
+        if (change.folderPath === null) return done(null);
+        const target = findFolder(change.accountId, change.folderPath);
+        if (!target?.selectable) return failure("missing");
+        domainRules.push({ accountId: change.accountId, domain, folderPath: target.path });
+        return done(null);
       }
     }
   };
@@ -892,6 +956,7 @@ export function mockEmail(
       folders = folders.filter((entry) => entry.accountId !== input.accountId);
       messages = messages.filter((message) => message.accountId !== input.accountId);
       rules = rules.filter((rule) => rule.accountId !== input.accountId);
+      domainRules = domainRules.filter((rule) => rule.accountId !== input.accountId);
       defaults = defaults.filter((entry) => entry.accountId !== input.accountId);
       return done(null);
     },
@@ -1039,12 +1104,34 @@ export function mockEmail(
       const signature: EmailSignature = { ...fields, id: id ?? crypto.randomUUID(), updatedAt: Date.now() };
       signatures =
         id === null ? [...signatures, signature] : signatures.map((entry) => (entry.id === id ? signature : entry));
+      cards = cards.filter((entry) => entry.signatureId !== signature.id);
+      return templatesChanged({ ok: true, signature: structuredClone(signature) });
+    },
+    signatureCards: async () => ({ cards: structuredClone(cards) }),
+    saveSignatureCard: async (input) => {
+      const { id, name, card } = input;
+      if (id !== null && !signatures.some((signature) => signature.id === id)) return failure("missing");
+      if (id === null && signatures.length >= EMAIL_TEMPLATE_LIMITS.signatures) return failure("server");
+      if (card.logo && !pictures.has(card.logo.id)) return failure("missing");
+      const signature: EmailSignature = {
+        id: id ?? crypto.randomUUID(),
+        name,
+        text: signatureCardText(card).slice(0, EMAIL_TEMPLATE_LIMITS.signature),
+        updatedAt: Date.now(),
+      };
+      signatures =
+        id === null ? [...signatures, signature] : signatures.map((entry) => (entry.id === id ? signature : entry));
+      cards = [
+        ...cards.filter((entry) => entry.signatureId !== signature.id),
+        { signatureId: signature.id, card: structuredClone(card) },
+      ];
       return templatesChanged({ ok: true, signature: structuredClone(signature) });
     },
     removeSignature: async (input) => {
       if (!signatures.some((signature) => signature.id === input.id)) return failure("missing");
       signatures = signatures.filter((signature) => signature.id !== input.id);
       defaults = defaults.filter((entry) => entry.signatureId !== input.id);
+      cards = cards.filter((entry) => entry.signatureId !== input.id);
       return templatesChanged({ ok: true });
     },
     setDefaultSignature: async (input) => {

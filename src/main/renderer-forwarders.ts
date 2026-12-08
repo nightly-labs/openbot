@@ -14,6 +14,7 @@ import {
   IPC_ENDPOINTS,
   LOCAL_SERVER_ID,
   latestTurnAnswer,
+  type NotificationRules,
   type ServerNotificationLevel,
   type SpeechModelStatus,
   type VoiceLiveEvent,
@@ -30,6 +31,7 @@ import {
   TEAM_CHANNEL_ATTENTION_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
 import type { MachineAlertEvent } from "@openbot/contracts/team-protocol/machine-resources-v1";
+import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import type { AppFormat, AppTranslate } from "@openbot/i18n";
 import { redactText } from "@openbot/logging";
 import {
@@ -49,6 +51,7 @@ import {
   channelReplyNotifications,
   newChannelReplies,
 } from "@openbot/team-client/channel-notifications";
+import { notificationRulesAllow } from "@openbot/team-client/notification-rules";
 import { BrowserWindow, Notification } from "electron";
 import { isNoUpdateAnswer } from "../backend/agent/routine-quiet-runs";
 import type { AgentService } from "../backend/agent-service";
@@ -58,6 +61,7 @@ import type { HostAnalytics } from "./analytics";
 import {
   closeRetainedNotification,
   desktopAgentEventLevel,
+  desktopRulesAgentEventLevel,
   forgetRetainedNotifications,
   type NotificationChat,
   RETAINED_NOTIFICATION_LIMIT,
@@ -77,6 +81,7 @@ import { sendToRenderer } from "./renderer-ipc";
 type NotifyLevel = (
   agentLevels: ReadonlyMap<string, ServerNotificationLevel> | null,
   hiddenAgentIds?: ReadonlySet<string> | null,
+  channelId?: string | null,
 ) => ServerNotificationLevel | null;
 
 export interface RendererForwarderDependencies {
@@ -95,10 +100,13 @@ export interface RendererForwarderDependencies {
     | "notificationLevels"
     | "cachedNotificationLevels"
     | "knownNotificationLevels"
+    | "knownNotificationRules"
+    | "notificationRules"
     | "supportsCapability"
     | "sync"
   > | null;
   ownAgentNotificationLevels: () => ReadonlyMap<string, ServerNotificationLevel>;
+  ownNotificationRules: () => NotificationRules | null;
   showMainWindow: (window: BrowserWindow) => void;
   getTranslate: () => AppTranslate;
   getFormat: () => AppFormat;
@@ -124,6 +132,7 @@ export function createRendererForwarders({
   desktopNotificationsEnabled,
   notificationPreviewEnabled,
   ownAgentNotificationLevels,
+  ownNotificationRules,
 }: RendererForwarderDependencies) {
   function appWindows(): BrowserWindow[] {
     const window = getMainWindow();
@@ -211,9 +220,29 @@ export function createRendererForwarders({
     return server.notificationLevel;
   }
 
+  function knownSavedRules(serverId: string): NotificationRules | null {
+    if (serverId === LOCAL_SERVER_ID) return ownNotificationRules();
+    const known = getRemoteServerManager()?.knownNotificationRules(serverId);
+    return known?.saved ? known : null;
+  }
+
+  function savedNotificationRules(serverId: string): NotificationRules | null | Promise<NotificationRules | null> {
+    if (serverId === LOCAL_SERVER_ID) return ownNotificationRules();
+    const remoteManager = getRemoteServerManager();
+    if (!remoteManager?.supportsCapability(serverId, NOTIFICATION_RULES_CAPABILITY)) return null;
+    const known = remoteManager.knownNotificationRules(serverId);
+    if (known) return known.saved ? known : null;
+    return runCauseEffect(remoteManager.notificationRules(serverId)).then(
+      (rules) => (rules.saved ? rules : null),
+      () => null,
+    );
+  }
+
   function refreshChannels(serverId: string): void {
-    if (replyLevel(serverId) !== "all") {
+    const level = replyLevel(serverId);
+    if (level !== "all" && (level === null || !knownSavedRules(serverId))) {
       channelLists.delete(serverId);
+      if (level !== null) void Promise.resolve(savedNotificationRules(serverId)).catch(() => undefined);
       return;
     }
     if (channelReads.has(serverId)) {
@@ -255,20 +284,33 @@ export function createRendererForwarders({
       if (!window || window.isDestroyed() || appFocused(window)) return null;
       return replyLevel(serverId);
     };
-    if (level() !== "all" || newChannelReplies(previous, next).length === 0) return;
+    if (level() === null || newChannelReplies(previous, next).length === 0) return;
+    const rulesLookup = savedNotificationRules(serverId);
+    const rules = rulesLookup instanceof Promise ? await rulesLookup : rulesLookup;
+    if (!rules && level() !== "all") return;
     const agentLookup = notificationAgents(serverId);
     const agents = agentLookup instanceof Promise ? await agentLookup : agentLookup;
-    const levelLookup = agentNotificationLevels(serverId);
+    const levelLookup = rules ? null : agentNotificationLevels(serverId);
     const agentLevels = levelLookup instanceof Promise ? await levelLookup : levelLookup;
     const current = level();
     if (!current) return;
+    const now = Date.now();
     const replies = channelReplyNotifications(previous, next, {
       agents,
       translate: getTranslate(),
-      level: current,
+      level: rules ? "all" : current,
       agentLevels,
       redact: notificationPreviewEnabled() ? redactText : null,
-    });
+    }).filter(
+      (reply) =>
+        !rules ||
+        notificationRulesAllow(
+          rules,
+          { kind: "channel", agentId: reply.agentId, channelId: reply.channelId },
+          "computer",
+          now,
+        ),
+    );
     for (const reply of replies) {
       const key = `${serverId}\n${reply.channelId}`;
       const notification = new Notification({ title: reply.title, body: reply.body });
@@ -378,27 +420,43 @@ export function createRendererForwarders({
 
   async function notifyAgentEvent(serverId: string, received: AgentEvent): Promise<void> {
     withdrawResolvedNotification(serverId, received);
-    if (received.type === "thread-turn-completed" && !received.routine) return;
     if (teammateTurnCompleted(received)) return;
-    const routineTaskId = received.type === "thread-turn-completed" ? received.taskId : null;
+    const sideThread = received.type === "thread-turn-completed" && !received.routine;
+    const taskId = received.type === "thread-turn-completed" ? received.taskId : null;
     const event = received.type === "thread-turn-completed" ? received.turn : received;
     if (!agentEventCanNotify(event) && event.type !== "usage-limit-reached" && event.type !== "subagent-failed") return;
-    const notifyLevel: NotifyLevel = (agentLevels, hiddenAgentIds = null) => {
+    if (sideThread && teammateTurnCompleted(event)) return;
+    const shownServer = () => {
       const window = getMainWindow();
-      const server = getRemoteServerManager()
+      if (!window || window.isDestroyed() || appFocused(window)) return undefined;
+      return getRemoteServerManager()
         ?.list()
         .find((candidate) => candidate.id === serverId);
-      if (!window || window.isDestroyed() || appFocused(window) || !server) return null;
-      return desktopAgentEventLevel(event, server, desktopNotificationsEnabled(), agentLevels, hiddenAgentIds);
+    };
+    if (!shownServer() || !desktopNotificationsEnabled() || !Notification.isSupported()) return;
+    const rulesLookup = savedNotificationRules(serverId);
+    const rules = rulesLookup instanceof Promise ? await rulesLookup : rulesLookup;
+    if (sideThread && !rules) return;
+    const notifyLevel: NotifyLevel = (agentLevels, hiddenAgentIds = null, channelId = null) => {
+      const server = shownServer();
+      if (!server) return null;
+      return rules
+        ? desktopRulesAgentEventLevel(event, server, desktopNotificationsEnabled(), rules, {
+            now: Date.now(),
+            channelId,
+            hiddenAgentIds,
+            sideThread,
+          })
+        : desktopAgentEventLevel(event, server, desktopNotificationsEnabled(), agentLevels, hiddenAgentIds);
     };
     const agentId = event.type === "usage-limit-reached" ? null : agentEventAgentId(event);
     const mostOpen = agentId === null ? null : new Map([[agentId, "all" as const]]);
-    if (!notifyLevel(mostOpen) || !Notification.isSupported()) return;
+    if (!rules && !notifyLevel(mostOpen)) return;
     const requestKey = notificationRequestKey(serverId, event);
-    if (!requestKey) return showAgentNotification(serverId, event, notifyLevel, null, routineTaskId);
+    if (!requestKey) return showAgentNotification(serverId, event, notifyLevel, null, taskId, rules !== null);
     if (!requestNotifications.has(requestKey)) requestNotifications.set(requestKey, null);
     try {
-      await showAgentNotification(serverId, event, notifyLevel, requestKey, null);
+      await showAgentNotification(serverId, event, notifyLevel, requestKey, null, rules !== null);
     } finally {
       if (requestNotifications.get(requestKey) === null) requestNotifications.delete(requestKey);
     }
@@ -410,6 +468,7 @@ export function createRendererForwarders({
     notifyLevel: NotifyLevel,
     requestKey: string | null,
     routineTaskId: string | null,
+    byRules: boolean,
   ): Promise<void> {
     const preview = notificationPreviewEnabled();
     const answer =
@@ -423,9 +482,10 @@ export function createRendererForwarders({
     const reply = answer ? await answer : null;
     const lookup = eventChannel(serverId, event);
     const channel = lookup instanceof Promise ? await lookup : lookup;
-    const levelLookup = agentNotificationLevels(serverId);
+    const levelLookup = byRules ? null : agentNotificationLevels(serverId);
     const levels = levelLookup instanceof Promise ? await levelLookup : levelLookup;
-    const open = notifyLevel(levels);
+    const channelId = channel?.id ?? null;
+    const open = notifyLevel(levels, null, channelId);
     const hiddenLookup =
       open === "all" && event.type !== "usage-limit-reached" && !agentEventNeedsUser(event)
         ? userHiddenAgentIds(serverId)
@@ -433,7 +493,7 @@ export function createRendererForwarders({
     const level =
       hiddenLookup === null
         ? open
-        : notifyLevel(levels, hiddenLookup instanceof Promise ? await hiddenLookup : hiddenLookup);
+        : notifyLevel(levels, hiddenLookup instanceof Promise ? await hiddenLookup : hiddenLookup, channelId);
     const content = !level
       ? null
       : event.type === "usage-limit-reached"
@@ -524,6 +584,13 @@ export function createRendererForwarders({
 
   function forwardWorkflowNotice(notice: WorkflowNotice): void {
     if (!desktopNotificationsEnabled()) return;
+    const rules = ownNotificationRules();
+    const target = {
+      kind: notice.kind === "approval" ? ("approval" as const) : ("workflow" as const),
+      agentId: null,
+      channelId: null,
+    };
+    if (rules && !notificationRulesAllow(rules, target, "computer", Date.now())) return;
     const translate = getTranslate();
     const preview = notificationPreviewEnabled() ? redactText(notice.text).trim() : "";
     const fallback =

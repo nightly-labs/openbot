@@ -7,6 +7,7 @@ export const messages = {
   "error.backend.databaseIntegrity": "OpenBot 資料庫未通過完整性校驗。",
   "error.backend.creditsHoldAdminOnly": "只有此伺服器的所有者或管理員可以允許助手使用點數。",
   "error.backend.creditsHoldShort": "點數還不夠。",
+  "error.backend.creditsHoldAgentsOff": "此伺服器上的助手無法使用點數。請讓伺服器的所有者或管理員開啟。",
   "error.backend.webhookRouteLimit": "一台主機最多可有 {limit} 個 Webhook 自動化任務。",
   "error.backend.webhookSettingsInvalid": "請檢查 Webhook 設定後重試。",
   "error.backend.webhookSenderSecretInvalid": "請貼上傳送方提供的完整簽名金鑰。它包含 16 到 1024 個字元，且沒有空格。",
@@ -73,7 +74,7 @@ export const messages = {
   "error.backend.contextCompactionStopped":
     "此對話的壓縮連續失敗了兩次，因此 OpenBot 停止自動壓縮它。每次嘗試都會把整個對話傳送給模型，並消耗你的方案額度。選擇「立即壓縮」重試，或開始新對話。",
   "error.backend.contextCompactionRetrying":
-    "提供方未能壓縮此對話，正在重試。此對話中的新訊息會等待壓縮結束。如果壓縮不能很快結束，OpenBot 會停止它併發送你的訊息。",
+    "提供方未能壓縮此對話，正在重試。此對話中的新訊息會等待壓縮結束。如果壓縮不能很快結束，OpenBot 會停止它並發送你的訊息。",
   "error.backend.contextCompactionFailed": "壓縮此對話失敗。對話沒有變化。等待中的訊息現在會發送給智慧體。",
   "error.backend.contextCompactionTimedOut":
     "壓縮此對話超時，因此 OpenBot 已停止它。對話沒有變化。等待中的訊息現在會發送給智慧體。",
@@ -140,6 +141,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "記憶操作失敗，請重試。",
   "error.backend.memoryGone": "該記憶已不存在。",
   "error.backend.routineGone": "該自動化任務已不存在。",
+  "error.backend.routineCheckScriptInvalid": "檢查指令碼必須是智慧體 scripts 資料夾中的檔名。",
   "error.backend.routineRunGone": "該自動化任務的此次執行已不存在。",
   "error.backend.routineRunFailedNoReason": "執行因錯誤而停止，但沒有收到原因。開啟這次執行，檢視智慧體做了什麼。",
   "error.backend.turnNotStarted": "供應商未啟動本輪對話。",
@@ -163,7 +165,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "草稿附件最多保留 {limit} 個。",
   "error.backend.recipientRequired": "至少需要一個收件人。",
   "error.backend.recipientLimit": "一條訊息最多可有 {limit} 個收件人。",
-  "error.backend.attachmentDraftGone": "附件草稿已不存在：{id}",
+  "error.backend.attachmentDraftGone": "某個附件已不可用。請將其移除後重新新增。",
   "error.backend.attachmentInQueueEdit": "有附件屬於某次佇列編輯。",
   "error.backend.messageEmpty": "訊息不能為空。",
   "error.backend.attachLimit": "最多附加 {limit} 個檔案。",
@@ -265,6 +267,8 @@ export const messages = {
     "完成登入時，登入伺服器未接受 OpenBot。請重新登入，OpenBot 會重新向伺服器註冊。",
   "error.backend.mcpSignInAppRefused":
     "登入伺服器未接受該伺服器的登入應用。請檢查登入應用的用戶端 ID 和用戶端金鑰，然後重新登入。",
+  "error.backend.mcpSignInAppSecretMissing":
+    "登入伺服器需要用戶端金鑰。請在該伺服器的登入應用中輸入用戶端金鑰，然後重新登入。",
   "error.backend.mcpCommandNotFound": "未找到命令：{command}",
   "error.backend.mcpProviderLimit":
     "此智慧體只能使用有限數量的 MCP 伺服器。要使用此伺服器，請關閉智慧體不需要的 MCP 伺服器。",
@@ -296,6 +300,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "伺服器沒有啟動：{reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot 無法啟動 MCP 伺服器 {name}，因為執行 OpenBot 的電腦上沒有安裝它的程式。請在那台電腦上安裝提供 {name} 的應用，或在 市場、應用 中關閉 {name}。",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} 無法使用 MCP 伺服器 {name}，因為它的工具 {tool} 的輸入格式不受 {provider} 支援。{provider} 智慧體會在沒有 {name} 的情況下工作。使用其他提供方的智慧體仍可使用它。",
   "error.backend.mcpServerStartAbandoned": "伺服器啟動前 {provider} 已停止等待，因此其智慧體無法獲得此伺服器的工具。",
   "error.backend.mcpServerStoppedDuringCall": "MCP 伺服器在響應此次呼叫前停止了。",
   "error.backend.mcpToolSchemaRefused":
@@ -351,6 +357,12 @@ export const messages = {
   "error.backend.libraryFolderGone": "該資料夾不存在或已被刪除。",
   "error.backend.libraryFolderOtherAgent": "檔案只能放入其所屬助手的資料夾。",
   "error.backend.libraryFolderMoveInvalid": "無法將此資料夾移到那裡。",
+  "error.backend.dashboardCardLimit": "儀表板最多隻能有 {limit} 張卡片。",
+  "error.backend.dashboardCardGone": "卡片不存在或已被移除。",
+  "error.backend.dashboardCardSize": "卡片不能使用這個尺寸。",
+  "error.backend.dashboardChart": "卡片上的圖表無效。",
+  "error.backend.dashboardContent": "卡片標題或內容為空或過長。",
+  "error.backend.dashboardRefresh": "自動更新需要一個命令，以及 10 秒到 1 天之間的間隔。",
   "error.backend.workflowFolderLimit": "一台伺服器最多可有 {limit} 個工作流資料夾。",
   "error.backend.workflowFolderPlacementLimit": "資料夾中的工作流過多。",
   "error.backend.sectionNameDuplicate": "分區名稱必須唯一。",
@@ -360,6 +372,7 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "讀取邊界已不可用。",
   "error.backend.sharedFileOutside": "共享檔案必須位於共享目錄內。",
   "error.backend.sharedPathIsFolder": "共享路徑是資料夾，不是檔案。",
+  "error.backend.pathIsFolder": "此連結指向資料夾，而不是檔案。請讓助手提供資料夾中某個檔案的連結。",
   "error.backend.sharedPathNotFile": "共享路徑不是檔案。",
   "error.backend.workspaceFileOutside": "工作區檔案必須位於助手工作區內。",
   "error.backend.workspacePathNotFile": "工作區路徑不是檔案。",
@@ -417,6 +430,14 @@ export const messages = {
   "error.backend.browserProfileProxyOrSiteClosed":
     "網站或此瀏覽器設定檔的代理沒有應答就關閉了連線，因此頁面沒有開啟。如果所有網站都打不開，請檢查該設定檔的代理。",
   "error.backend.browserProxyComputerUnreachable": "此設定檔使用的電腦沒有響應，因此頁面沒有開啟。",
+  "error.backend.browserProxyMemberComputerOffline":
+    "{name} 的電腦已離線，因此頁面沒有開啟。請在那台電腦上開啟 OpenBot。所有者或管理員也可以把此瀏覽器設定檔的代理改為「自動」。",
+  "error.backend.browserProxyComputerOffline":
+    "此設定檔使用的電腦已離線，因此頁面沒有開啟。請在那台電腦上開啟 OpenBot。所有者或管理員也可以把此瀏覽器設定檔的代理改為「自動」。",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "此設定檔使用的電腦找不到此網站，因此頁面沒有開啟。請檢查地址。如果沒有任何網站能開啟，請檢查那台電腦的網際網路連線。",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "此網站沒有響應此設定檔使用的電腦，因此頁面沒有開啟。請稍後再試。如果沒有任何網站能開啟，請檢查那台電腦的網際網路連線。",
   "error.backend.browserProxyComputerLocalAddress":
     "此設定檔使用的電腦只開啟公共網站。它不開啟本機網路上的地址，因此頁面沒有開啟。",
   "error.backend.browserCertificateUntrusted": "此網站的安全證書不受信任，因此頁面沒有開啟。",
@@ -439,6 +460,7 @@ export const messages = {
   "error.backend.browserInputProtected": "驗證期間瀏覽器輸入受保護。",
   "error.backend.mcpServerHttpCredentials": "伺服器返回 {status}。請檢查 API 金鑰或其他憑據。",
   "error.backend.mcpServerHttpUrl": "伺服器返回 {status}。請檢查地址，連結可能錯誤、過期或已刪除。",
+  "error.backend.mcpServerTemporaryFailure": "{host} 目前出現問題。請幾分鐘後再試。",
   "error.backend.mcpServerBearerKey":
     "此伺服器使用 API 金鑰，而不是登入。在「請求標頭」中，將鍵設為 Authorization，將值設為 Bearer、一個空格和你的 API 金鑰。",
   "error.backend.mcpSignInAppUrl": "登入應用需要有效的伺服器地址。",

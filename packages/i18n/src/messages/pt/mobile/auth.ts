@@ -18,14 +18,9 @@ export const messages = {
   "mobile.auth.scanner.keepCentered": "Mantenha o código QR centralizado dentro do quadro.",
   "mobile.auth.scanner.connectFallback": "O OpenBot não conseguiu conectar este celular.",
   "mobile.auth.scanner.cameraFailed": "Não foi possível iniciar a câmera. Tente novamente.",
-  "mobile.auth.camera.title": "É necessário permitir o acesso à câmera",
   "mobile.auth.camera.pairingReason":
     "O OpenBot usa a câmera apenas para ler o código QR de uso único mostrado no app para computador.",
   "mobile.auth.camera.invitationReason": "O OpenBot usa a câmera apenas para ler o código QR do convite.",
-  "mobile.auth.camera.blocked":
-    "O acesso à câmera está bloqueado. Ative-o para o OpenBot nas configurações do dispositivo e volte aqui para ler o código.",
-  "mobile.auth.camera.allow": "Permitir acesso à câmera",
-  "mobile.auth.camera.openSettings": "Abrir configurações",
   "mobile.auth.signIn.title": "Seus agentes, em qualquer lugar.",
   "mobile.auth.signIn.subtitle": "Conecte-se ao OpenBot no seu computador.",
   "mobile.auth.signIn.helpTitle": "Onde está o código QR?",
@@ -72,6 +67,8 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "Muitos códigos incorretos. Envie um novo código.",
   "mobile.auth.email.error.verifyFailed": "O OpenBot não conseguiu verificar o código. Tente novamente.",
   "mobile.auth.error.sessionEnded": "Sua sessão terminou. Entre novamente.",
+  "mobile.auth.sessionEnded.title": "Você saiu",
+  "mobile.auth.sessionEnded.signIn": "Entrar",
   "mobile.auth.error.connectionInProgress": "Outra conexão está em andamento. Aguarde a conclusão.",
   "mobile.auth.error.invalidCode": "Este não é um código válido de Conectar celular do OpenBot.",
   "mobile.auth.error.codeOutdated": "Gere um novo código de Conectar celular no app para computador atualizado.",

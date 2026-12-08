@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { type AgentProviderId, type QueueDelivery, ROUTINE_QUIET_ANSWER_ITEM_TYPE } from "@openbot/contracts/ipc";
+import { redactPostText } from "@openbot/logging";
 import { Duration, Effect } from "effect";
 import { AgentStore } from "../src/backend/agent-store";
 import { compactedItemJson } from "../src/backend/database/provider-history-store";
@@ -152,6 +153,7 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
                         ? fillerResultDelivery
                         : null,
           findMessageDelivery: () => null,
+          redactModelText: redactPostText,
           quietRoutineDelivery: (deliveryId) => deliveryId === QUIET_DELIVERY_ID || deliveryId === FAILED_DELIVERY_ID,
           quietTeammateThread: true,
           requestAnswered: (deliveryId) =>

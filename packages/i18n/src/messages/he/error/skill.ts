@@ -49,6 +49,10 @@ export const messages = {
   "error.skill.localNoRevisions": "למיומנות מקומית אין גרסאות שפורסמו.",
   "error.skill.localNotFound": "המיומנות המקומית הזו לא קיימת. יש לבדוק את המזהה שלה ברשימת המיומנויות המקומיות.",
   "error.skill.localRevisionNotFound": "למיומנות המקומית הזו אין גרסה {revision}. הגרסה האחרונה שלה היא {latest}.",
+  "error.skill.localRevisionAhead":
+    "גרסה {revision} של המיומנות הזו עדיין לא קיימת. הגרסה האחרונה שלה היא {latest}. יש להגדיר את expectedRevision ל-{latest}.",
+  "error.skill.localRevisionChanged":
+    "המיומנות הזו השתנתה אחרי גרסה {revision}. הגרסה האחרונה שלה היא {latest}. יש לקרוא אותה לפני שעורכים אותה.",
   "error.skill.localNameTaken": "כבר קיימת מיומנות מקומית בשם הזה. יש לערוך אותה במקום זאת.",
   "error.skill.localNameClash":
     'השם הזה והמיומנות המקומית "{name}" הופכים שניהם ל-"{slug}". כדי לשנות את המיומנות הזו, יש לערוך אותה. כדי להוסיף מיומנות חדשה, יש לשנות את האותיות הלטיניות או הספרות בשם הזה.',

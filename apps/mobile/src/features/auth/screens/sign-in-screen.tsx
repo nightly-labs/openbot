@@ -28,6 +28,7 @@ import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { type MobileSession, redeemMobileConnectUrl } from "@/features/auth/api/mobile-auth";
 import type { EmailCodeInputHandle } from "@/features/auth/components/email-code-input";
 import { QrScanner, type ScannerMode, type ScanStatus } from "@/features/auth/components/qr-scanner";
+import { SessionEndedSheet } from "@/features/auth/components/session-ended-sheet";
 import {
   PANE_ENTER_DELAY_MS,
   PANE_SIDE_ENTER_DELAY_MS,
@@ -425,7 +426,6 @@ export function SignInScreen({ notice }: { notice?: SignInNotice }) {
         <View style={StyleSheet.absoluteFill} pointerEvents={scan ? "box-none" : "none"}>
           <QrScanner
             immersive
-            contentInsetTop={compactBottom + 16}
             scanEnabled={scan?.mode === "camera" && !finished}
             onModeChange={onModeChange}
             onStatusChange={onStatusChange}
@@ -454,6 +454,7 @@ export function SignInScreen({ notice }: { notice?: SignInNotice }) {
           />
         </View>
       ) : null}
+      {isFocused ? <SessionEndedSheet /> : null}
     </View>
   );
 }

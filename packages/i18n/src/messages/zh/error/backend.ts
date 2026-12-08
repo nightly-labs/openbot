@@ -6,6 +6,7 @@ export const messages = {
   "error.backend.databaseIntegrity": "OpenBot 数据库未通过完整性校验。",
   "error.backend.creditsHoldAdminOnly": "只有此服务器的所有者或管理员可以允许助手使用积分。",
   "error.backend.creditsHoldShort": "积分还不够。",
+  "error.backend.creditsHoldAgentsOff": "此服务器上的助手无法使用积分。请让服务器的所有者或管理员开启。",
   "error.backend.webhookRouteLimit": "一台主机最多可有 {limit} 个 Webhook 自动化任务。",
   "error.backend.webhookSettingsInvalid": "请检查 Webhook 设置后重试。",
   "error.backend.webhookSenderSecretInvalid": "请粘贴发送方提供的完整签名密钥。它包含 16 到 1024 个字符，且没有空格。",
@@ -137,6 +138,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "记忆操作失败，请重试。",
   "error.backend.memoryGone": "该记忆已不存在。",
   "error.backend.routineGone": "该自动化任务已不存在。",
+  "error.backend.routineCheckScriptInvalid": "检查脚本必须是智能体 scripts 文件夹中的文件名。",
   "error.backend.routineRunGone": "该自动化任务的此次运行已不存在。",
   "error.backend.routineRunFailedNoReason": "运行因错误而停止，但没有收到原因。打开这次运行，查看智能体做了什么。",
   "error.backend.turnNotStarted": "服务商未启动本轮对话。",
@@ -160,7 +162,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "草稿附件最多保留 {limit} 个。",
   "error.backend.recipientRequired": "至少需要一个收件人。",
   "error.backend.recipientLimit": "一条消息最多可有 {limit} 个收件人。",
-  "error.backend.attachmentDraftGone": "附件草稿已不存在：{id}",
+  "error.backend.attachmentDraftGone": "某个附件已不可用。请将其移除后重新添加。",
   "error.backend.attachmentInQueueEdit": "有附件属于某次队列编辑。",
   "error.backend.messageEmpty": "消息不能为空。",
   "error.backend.attachLimit": "最多附加 {limit} 个文件。",
@@ -262,6 +264,8 @@ export const messages = {
     "完成登录时，登录服务器未接受 OpenBot。请重新登录，OpenBot 会重新向服务器注册。",
   "error.backend.mcpSignInAppRefused":
     "登录服务器未接受该服务器的登录应用。请检查登录应用的客户端 ID 和客户端密钥，然后重新登录。",
+  "error.backend.mcpSignInAppSecretMissing":
+    "登录服务器需要客户端密钥。请在该服务器的登录应用中输入客户端密钥，然后重新登录。",
   "error.backend.mcpCommandNotFound": "未找到命令：{command}",
   "error.backend.mcpProviderLimit":
     "此智能体只能使用有限数量的 MCP 服务器。要使用此服务器，请关闭智能体不需要的 MCP 服务器。",
@@ -293,6 +297,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "服务器没有启动：{reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot 无法启动 MCP 服务器 {name}，因为运行 OpenBot 的电脑上没有安装它的程序。请在那台电脑上安装提供 {name} 的应用，或在 市场、应用 中关闭 {name}。",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} 无法使用 MCP 服务器 {name}，因为它的工具 {tool} 的输入格式不受 {provider} 支持。{provider} 智能体会在没有 {name} 的情况下工作。使用其他提供方的智能体仍可使用它。",
   "error.backend.mcpServerStartAbandoned": "服务器启动前 {provider} 已停止等待，因此其智能体无法获得此服务器的工具。",
   "error.backend.mcpServerStoppedDuringCall": "MCP 服务器在响应此次调用前停止了。",
   "error.backend.mcpToolSchemaRefused":
@@ -348,6 +354,12 @@ export const messages = {
   "error.backend.libraryFolderGone": "该文件夹不存在或已被删除。",
   "error.backend.libraryFolderOtherAgent": "文件只能放入其所属助手的文件夹。",
   "error.backend.libraryFolderMoveInvalid": "无法将此文件夹移到那里。",
+  "error.backend.dashboardCardLimit": "仪表板最多只能有 {limit} 张卡片。",
+  "error.backend.dashboardCardGone": "卡片不存在或已被移除。",
+  "error.backend.dashboardCardSize": "卡片不能使用这个尺寸。",
+  "error.backend.dashboardChart": "卡片上的图表无效。",
+  "error.backend.dashboardContent": "卡片标题或内容为空或过长。",
+  "error.backend.dashboardRefresh": "自动更新需要一个命令，以及 10 秒到 1 天之间的间隔。",
   "error.backend.workflowFolderLimit": "一台服务器最多可有 {limit} 个工作流文件夹。",
   "error.backend.workflowFolderPlacementLimit": "文件夹中的工作流过多。",
   "error.backend.sectionNameDuplicate": "分区名称必须唯一。",
@@ -357,6 +369,7 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "读取边界已不可用。",
   "error.backend.sharedFileOutside": "共享文件必须位于共享目录内。",
   "error.backend.sharedPathIsFolder": "共享路径是文件夹，不是文件。",
+  "error.backend.pathIsFolder": "此链接指向文件夹，而不是文件。请让助手提供文件夹中某个文件的链接。",
   "error.backend.sharedPathNotFile": "共享路径不是文件。",
   "error.backend.workspaceFileOutside": "工作区文件必须位于助手工作区内。",
   "error.backend.workspacePathNotFile": "工作区路径不是文件。",
@@ -414,6 +427,14 @@ export const messages = {
   "error.backend.browserProfileProxyOrSiteClosed":
     "网站或此浏览器配置文件的代理没有应答就关闭了连接，因此页面没有打开。如果所有网站都打不开，请检查该配置文件的代理。",
   "error.backend.browserProxyComputerUnreachable": "此配置文件使用的计算机没有响应，因此页面没有打开。",
+  "error.backend.browserProxyMemberComputerOffline":
+    "{name} 的计算机已离线，因此页面没有打开。请在那台计算机上打开 OpenBot。所有者或管理员也可以把此浏览器配置文件的代理改为“自动”。",
+  "error.backend.browserProxyComputerOffline":
+    "此配置文件使用的计算机已离线，因此页面没有打开。请在那台计算机上打开 OpenBot。所有者或管理员也可以把此浏览器配置文件的代理改为“自动”。",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "此配置文件使用的计算机找不到此网站，因此页面没有打开。请检查地址。如果没有任何网站能打开，请检查那台计算机的互联网连接。",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "此网站没有响应此配置文件使用的计算机，因此页面没有打开。请稍后再试。如果没有任何网站能打开，请检查那台计算机的互联网连接。",
   "error.backend.browserProxyComputerLocalAddress":
     "此配置文件使用的计算机只打开公共网站。它不打开本地网络上的地址，因此页面没有打开。",
   "error.backend.browserCertificateUntrusted": "此网站的安全证书不受信任，因此页面没有打开。",
@@ -436,6 +457,7 @@ export const messages = {
   "error.backend.browserInputProtected": "验证期间浏览器输入受保护。",
   "error.backend.mcpServerHttpCredentials": "服务器返回 {status}。请检查 API 密钥或其他凭据。",
   "error.backend.mcpServerHttpUrl": "服务器返回 {status}。请检查地址，链接可能错误、过期或已删除。",
+  "error.backend.mcpServerTemporaryFailure": "{host} 当前出现问题。请几分钟后再试。",
   "error.backend.mcpServerBearerKey":
     "此服务器使用 API 密钥，而不是登录。在“请求头”中，将键设为 Authorization，将值设为 Bearer、一个空格和你的 API 密钥。",
   "error.backend.mcpSignInAppUrl": "登录应用需要有效的服务器地址。",

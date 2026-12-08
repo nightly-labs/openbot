@@ -7,6 +7,8 @@ export const messages = {
   "error.backend.creditsHoldAdminOnly":
     "Ajanların kredi kullanmasına yalnızca bu sunucunun sahibi veya yöneticisi izin verebilir.",
   "error.backend.creditsHoldShort": "Henüz yeterli kredi yok.",
+  "error.backend.creditsHoldAgentsOff":
+    "Bu sunucudaki ajanlar kredi kullanamaz. Sunucunun bir sahibinden veya yöneticisinden bunu açmasını isteyin.",
   "error.backend.webhookRouteLimit": "Bir ana makinede en fazla {limit} webhook rutini olabilir.",
   "error.backend.webhookSettingsInvalid": "Webhook ayarlarını kontrol edin ve tekrar deneyin.",
   "error.backend.webhookSenderSecretInvalid":
@@ -165,6 +167,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "Bellek işlemi başarısız oldu. Tekrar deneyin.",
   "error.backend.memoryGone": "Bu bellek artık mevcut değil.",
   "error.backend.routineGone": "Bu rutin artık mevcut değil.",
+  "error.backend.routineCheckScriptInvalid": "Kontrol betiği, ajanın betik klasöründeki bir dosyanın adı olmalıdır.",
   "error.backend.routineRunGone": "Bu rutin çalıştırması artık mevcut değil.",
   "error.backend.routineRunFailedNoReason":
     "Çalıştırma bir hatayla durdu, ancak bir neden gelmedi. Ajanın ne yaptığını görmek için çalıştırmayı açın.",
@@ -190,7 +193,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "En fazla {limit} taslak ek tutun.",
   "error.backend.recipientRequired": "En az bir alıcı gereklidir.",
   "error.backend.recipientLimit": "Bir mesaj en fazla {limit} alıcıya sahip olabilir.",
-  "error.backend.attachmentDraftGone": "Ek taslağı artık mevcut değil: {id}",
+  "error.backend.attachmentDraftGone": "Eklenen bir dosya artık kullanılamıyor. Dosyayı kaldırıp yeniden ekleyin.",
   "error.backend.attachmentInQueueEdit": "Bir ek bir kuyruk düzenlemesine ait.",
   "error.backend.messageEmpty": "Mesaj boş olamaz.",
   "error.backend.attachLimit": "En fazla {limit} dosya ekleyin.",
@@ -299,6 +302,8 @@ export const messages = {
     "Oturum açma sunucusu, oturum açma tamamlanırken OpenBot'u kabul etmedi. Yeniden oturum açın: OpenBot sunucuya yeniden kaydolur.",
   "error.backend.mcpSignInAppRefused":
     "Oturum açma sunucusu bu sunucunun oturum açma uygulamasını kabul etmedi. Oturum açma uygulamasının istemci kimliğini ve istemci gizli anahtarını kontrol edip yeniden oturum açın.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "Oturum açma sunucusu bir istemci gizli anahtarı istiyor. Bu sunucunun oturum açma uygulamasına istemci gizli anahtarını girip yeniden oturum açın.",
   "error.backend.mcpCommandNotFound": "Komut bulunamadı: {command}",
   "error.backend.mcpProviderLimit":
     "Bu ajan yalnızca sınırlı sayıda MCP sunucusu kullanabilir. Bu sunucuyu kullanmak için ajanın ihtiyaç duymadığı bir MCP sunucusunu kapatın.",
@@ -336,6 +341,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "Sunucu başlamadı: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot, {name} MCP sunucusunu başlatamadı, çünkü programı OpenBot'un çalıştığı bilgisayarda yüklü değil. {name} sağlayan uygulamayı o bilgisayara yükleyin veya Pazaryeri, Uygulamalar bölümünde {name} öğesini kapatın.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider}, {name} MCP sunucusunu kullanamıyor, çünkü {tool} aracının giriş biçimini {provider} desteklemiyor. {provider} ajanları {name} olmadan çalışır. Diğer sağlayıcılara sahip ajanlar onu kullanmaya devam edebilir.",
   "error.backend.mcpServerStartAbandoned":
     "{provider}, sunucu başlamadan beklemeyi bıraktı. Bu yüzden ajanları bu sunucunun araçlarını almıyor.",
   "error.backend.mcpServerStoppedDuringCall": "MCP sunucusu bu çağrıya yanıt vermeden durdu.",
@@ -396,6 +403,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "Klasör yok veya zaten silinmiş.",
   "error.backend.libraryFolderOtherAgent": "Bir dosya yalnızca kendi ajanının klasörüne konabilir.",
   "error.backend.libraryFolderMoveInvalid": "Bu klasör oraya taşınamaz.",
+  "error.backend.dashboardCardLimit": "Pano yalnızca {limit} kart tutabilir.",
+  "error.backend.dashboardCardGone": "Kart yok veya zaten kaldırılmış.",
+  "error.backend.dashboardCardSize": "Kart bu boyutta olamaz.",
+  "error.backend.dashboardChart": "Karttaki grafik geçerli değil.",
+  "error.backend.dashboardContent": "Kartın başlığı veya içeriği boş ya da çok uzun.",
+  "error.backend.dashboardRefresh":
+    "Otomatik güncelleme için bir komut ve 10 saniye ile 1 gün arasında bir aralık gerekir.",
   "error.backend.workflowFolderLimit": "Bir sunucuda en fazla {limit} iş akışı klasörü olabilir.",
   "error.backend.workflowFolderPlacementLimit": "Klasörlerde çok fazla iş akışı var.",
   "error.backend.sectionNameDuplicate": "Bölüm adları benzersiz olmalıdır.",
@@ -405,6 +419,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "Okuma sınırı artık mevcut değil.",
   "error.backend.sharedFileOutside": "Paylaşılan dosya paylaşılan dizinin içinde olmalıdır.",
   "error.backend.sharedPathIsFolder": "Paylaşılan yol bir dosya değil, bir klasör.",
+  "error.backend.pathIsFolder":
+    "Bu bağlantı bir dosyayı değil, bir klasörü gösteriyor. Ajandan klasördeki bir dosyanın bağlantısını isteyin.",
   "error.backend.sharedPathNotFile": "Paylaşılan yol bir dosya değil.",
   "error.backend.workspaceFileOutside": "Çalışma alanı dosyası ajan çalışma alanının içinde olmalıdır.",
   "error.backend.workspacePathNotFile": "Çalışma alanı yolu bir dosya değil.",
@@ -460,6 +476,14 @@ export const messages = {
     "Site veya bu tarayıcı profilinin proxy'si bağlantıyı yanıt vermeden kapattı, bu yüzden sayfa açılmadı. Hiçbir site açılmıyorsa profilin proxy'sini kontrol edin.",
   "error.backend.browserProxyComputerUnreachable":
     "Bu profilin kullandığı bilgisayar yanıt vermiyor, bu yüzden sayfa açılmadı.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "{name} adlı kişinin bilgisayarı çevrimdışı, bu yüzden sayfa açılmadı. O bilgisayarda OpenBot’u açın. Bir sahip veya yönetici bu tarayıcı profilinin proxy’sini “Otomatik” olarak da değiştirebilir.",
+  "error.backend.browserProxyComputerOffline":
+    "Bu profilin kullandığı bilgisayar çevrimdışı, bu yüzden sayfa açılmadı. O bilgisayarda OpenBot’u açın. Bir sahip veya yönetici bu tarayıcı profilinin proxy’sini “Otomatik” olarak da değiştirebilir.",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "Bu profilin kullandığı bilgisayar bu siteyi bulamıyor, bu yüzden sayfa açılmadı. Adresi kontrol edin. Hiçbir site açılmazsa o bilgisayarın internet bağlantısını kontrol edin.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "Bu site, bu profilin kullandığı bilgisayara yanıt vermiyor, bu yüzden sayfa açılmadı. Daha sonra tekrar deneyin. Hiçbir site açılmazsa o bilgisayarın internet bağlantısını kontrol edin.",
   "error.backend.browserProxyComputerLocalAddress":
     "Bu profilin kullandığı bilgisayar yalnızca herkese açık siteleri açar. Yerel ağdaki adresleri açmaz, bu yüzden sayfa açılmadı.",
   "error.backend.browserCertificateUntrusted":
@@ -491,6 +515,7 @@ export const messages = {
     "Sunucu {status} yanıtı verdi. API anahtarını veya diğer kimlik bilgilerini denetleyin.",
   "error.backend.mcpServerHttpUrl":
     "Sunucu {status} yanıtı verdi. URL'yi denetleyin. Bağlantı yanlış, süresi dolmuş veya silinmiş olabilir.",
+  "error.backend.mcpServerTemporaryFailure": "{host} şu anda bir sorun yaşıyor. Birkaç dakika sonra yeniden deneyin.",
   "error.backend.mcpServerBearerKey":
     "Bu sunucu oturum açma değil, API anahtarı kullanır. Başlıklar altında anahtarı Authorization, değeri ise Bearer, bir boşluk ve API anahtarınız olarak ayarlayın.",
   "error.backend.mcpSignInAppUrl": "Oturum açma uygulaması için geçerli bir sunucu URL'si gerekir.",

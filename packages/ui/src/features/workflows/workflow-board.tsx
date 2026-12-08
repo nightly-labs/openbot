@@ -244,6 +244,7 @@ export interface WfnBoard {
   duplicate?: ((id: string) => void) | undefined;
   status: (id: string) => WfnRunStatus | undefined;
   waiting: (id: string) => boolean;
+  startedAt: (id: string) => string | undefined;
   progress: (id: string) => WorkflowAgentProgress | undefined;
   error: (id: string) => string | undefined;
   retry?: ((id: string) => void) | undefined;
@@ -257,6 +258,7 @@ export interface WfnBoard {
   endScheduleEdit: () => void;
   rotateWebhookSecret?: ((id: string) => Promise<string>) | undefined;
   runStep: (id: string) => void;
+  waitsForEarlier: (id: string) => boolean;
   stopStep?: ((id: string) => void) | undefined;
   running: () => boolean;
   toolbarBelow: (id: string, bar: { width: number; height: number }) => boolean;
@@ -321,6 +323,7 @@ export interface BoardOptions {
   dropFiles?: (id: string, files: readonly File[]) => void;
   status?: (id: string) => WfnRunStatus | undefined;
   waiting?: (id: string) => boolean;
+  startedAt?: (id: string) => string | undefined;
   progress?: (id: string) => WorkflowAgentProgress | undefined;
   error?: (id: string) => string | undefined;
   retry?: (id: string) => void;
@@ -331,6 +334,7 @@ export interface BoardOptions {
   endScheduleEdit?: () => void;
   rotateWebhookSecret?: ((id: string) => Promise<string>) | undefined;
   runStep?: (id: string) => void;
+  waitsForEarlier?: (id: string) => boolean;
   stopStep?: (id: string) => void;
   running?: () => boolean;
   toolbarBelow?: (id: string, bar: { width: number; height: number }) => boolean;
@@ -1014,6 +1018,7 @@ export function createBoard(options: BoardOptions) {
     github: () => options.github?.(),
     status: (id) => options.status?.(id),
     waiting: (id) => options.waiting?.(id) ?? false,
+    startedAt: (id) => options.startedAt?.(id),
     progress: (id) => options.progress?.(id),
     error: (id) => options.error?.(id),
     retry: options.retry,
@@ -1027,6 +1032,7 @@ export function createBoard(options: BoardOptions) {
       unpick(id);
       options.runStep?.(id);
     },
+    waitsForEarlier: (id) => options.waitsForEarlier?.(id) ?? false,
     stopStep: options.stopStep,
     running: () => options.running?.() ?? false,
     toolbarBelow: (id, bar) => options.toolbarBelow?.(id, bar) ?? false,

@@ -93,6 +93,8 @@ export const messages = {
     "ติดตั้ง Bitwarden CLI บนเซิร์ฟเวอร์นี้ไม่ได้ ตรวจสอบการเชื่อมต่อเครือข่ายของเซิร์ฟเวอร์ แล้วเชื่อมต่ออีกครั้ง",
   "error.connector.bitwardenCliCannotStart":
     "Bitwarden CLI ไม่เริ่มทำงานบนเซิร์ฟเวอร์นี้ เชื่อมต่ออีกครั้ง หากยังไม่เริ่มทำงาน ให้เลือก วิธีใช้ > รายงานปัญหา",
+  "error.connector.bitwardenCliOutdated":
+    "Bitwarden ปฏิเสธ Bitwarden CLI บนเซิร์ฟเวอร์นี้เพราะเก่าเกินไป อัปเดต OpenBot บนเซิร์ฟเวอร์นี้ แล้วเชื่อมต่ออีกครั้ง หากคุณติดตั้ง bw บนเซิร์ฟเวอร์นี้เอง ให้อัปเดตด้วย",
   "error.connector.bitwardenFileUnreadable": "อ่านไฟล์การเชื่อมต่อ Bitwarden ไม่ได้",
   "error.connector.passwordManagerUnknown": "OpenBot ไม่รู้จักโปรแกรมจัดการรหัสผ่านนี้",
   "error.connector.passwordManagerMethod": "โปรแกรมจัดการรหัสผ่านนี้เชื่อมต่อด้วยวิธีนี้ไม่ได้",

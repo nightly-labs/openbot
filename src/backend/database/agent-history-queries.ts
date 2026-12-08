@@ -5,6 +5,8 @@ import {
   CONTEXT_RESET_ITEM_TYPE,
   type ConversationTurnTrace,
   isConversationTurnTrace,
+  NO_ANSWER_NOTICE_ITEM_TYPE,
+  TURN_FAILURE_NOTICE_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import { ORDER_KEY_COLUMNS, ORDER_KEY_DESC, ORDERED_THREAD_MESSAGES } from "./conversation-queries";
 import type { DatabaseCore } from "./database-core";
@@ -22,7 +24,9 @@ export interface AgentHistorySelection {
   messageId?: string;
   author?: string;
   outgoing?: boolean;
+  notices?: boolean;
   acrossResets?: boolean;
+  activeUserMessages?: boolean;
   limit: number;
 }
 
@@ -84,9 +88,12 @@ export class AgentHistoryQueries {
         COALESCE((${ORDER_KEY_COLUMNS}) < (SELECT ${ORDER_KEY_COLUMNS} FROM boundary), 0) AS before_reset,
         (SELECT provider_session_id FROM projection_turns WHERE thread_id = ? AND turn_id = json_extract(allowed.message_json, '$.turnId')) AS provider_session_id
       FROM allowed WHERE (author IN ('user', 'assistant', 'agent') OR (? AND author = 'system'
-          AND item_type = '${AGENT_EXCHANGE_ITEM_TYPE}' AND json_extract(message_json, '$.exchange.direction') = 'outgoing'))
+          AND item_type = '${AGENT_EXCHANGE_ITEM_TYPE}' AND json_extract(message_json, '$.exchange.direction') = 'outgoing')
+          OR (? AND author = 'system' AND item_type IN ('${NO_ANSWER_NOTICE_ITEM_TYPE}', '${TURN_FAILURE_NOTICE_ITEM_TYPE}')))
         AND COALESCE(item_type, '') NOT IN ('commentary', '${AGENT_WELCOME_ITEM_TYPE}', '${CHANNEL_RESUME_ITEM_TYPE}')
-        AND COALESCE(json_extract(message_json, '$.delivery.status'), 'completed') IN ('completed', 'failed', 'interrupted')
+        AND (COALESCE(json_extract(message_json, '$.delivery.status'), 'completed') IN ('completed', 'failed', 'interrupted')
+          OR (? AND author = 'user' AND json_extract(message_json, '$.source') = 'user'
+            AND json_extract(message_json, '$.delivery.status') IN ('starting', 'running')))
         AND (? IS NULL OR author = ?)
         AND (? IS NULL OR message_id = ?)
         AND (? IS NULL OR (${ORDER_KEY_COLUMNS}) < (SELECT ${ORDER_KEY_COLUMNS} FROM allowed WHERE message_id = ?))
@@ -95,6 +102,8 @@ export class AgentHistoryQueries {
           ...bindings,
           threadId,
           selection.outgoing ? 1 : 0,
+          selection.notices ? 1 : 0,
+          selection.activeUserMessages ? 1 : 0,
           selection.author ?? null,
           selection.author ?? null,
           messageId,

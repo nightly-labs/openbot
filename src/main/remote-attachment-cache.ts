@@ -148,6 +148,11 @@ export class RemoteAttachmentCache {
     };
   }
 
+  has(serverId: string, attachmentId: string): boolean {
+    this.#removeExpired();
+    return this.#entries.has(JSON.stringify([serverId, attachmentId]));
+  }
+
   forget(serverId: string): void {
     this.#generations.set(serverId, (this.#generations.get(serverId) ?? 0) + 1);
     for (const [key, entry] of this.#entries) if (entry.serverId === serverId) this.#delete(key, entry);

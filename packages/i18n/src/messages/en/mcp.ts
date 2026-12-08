@@ -97,7 +97,7 @@ export const messages = defineMessages("mcp", {
   "mcp.panel.value": "Value",
   "mcp.panel.testTitle": "Test",
   "mcp.panel.testDescription":
-    "Connects once with these settings and reports the tools it offers. Nothing is saved or kept.",
+    "Connects once with these settings and reports the tools it offers. It does not save the server settings.",
   "mcp.panel.testConnection": "Test connection",
   "mcp.panel.notTested": "Not tested yet.",
   "mcp.panel.signIn": "Sign in",

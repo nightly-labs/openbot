@@ -477,7 +477,7 @@ export function TemplateItems(props: { full: boolean; onDuplicate: () => void; o
   );
 }
 
-function ColorField(props: { value: string; onChange: (color: string) => void }) {
+export function ColorField(props: { value: string; onChange: (color: string) => void }) {
   const { t } = useText();
   const name = useChatColorName();
   const current = (): AvatarColor | null => (isAvatarColor(props.value) ? props.value : null);
@@ -507,7 +507,7 @@ function ColorField(props: { value: string; onChange: (color: string) => void })
   );
 }
 
-function PictureField(props: {
+export function PictureField(props: {
   label: string;
   removeLabel: string;
   picture: EmailTemplatePicture | null;

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { CHAT_CHART_TYPES, type ChatChartType, parseChatChart } from "@openbot/contracts/chat-chart";
+import {
+  CHAT_CHART_TYPES,
+  type ChatChartType,
+  isChatChartLanguage,
+  parseChatChart,
+} from "@openbot/contracts/chat-chart";
 import type { ConversationMessage } from "@openbot/contracts/ipc";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Schema } from "effect";
@@ -14,9 +19,13 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/chat-chart-e2e");
 const SEED_FILE = join(OUT, "seed.json");
 const WAIT_MS = 30_000;
 const HEADING = "Chart block check.";
+const REPLIES_HEADING = "Agent chart replies.";
+const CHART_FENCE = /^(`{3,}|~{3,})([^\n]*)\n[\s\S]*?\n[ \t]*\1[ \t]*$/gmu;
 const INVALID_TEXT = "Cannot draw the chart.";
 
-const SeedSchema = Schema.Struct({ agentId: Schema.String, agentName: Schema.String });
+const SeedSchema = Schema.Struct({ agentId: Schema.String, agentName: Schema.String, agentCharts: Schema.Number });
+const BenchReportSchema = Schema.Struct({ results: Schema.Array(Schema.Struct({ reply: Schema.String })) });
+const decodeBenchReport = Schema.decodeUnknownSync(Schema.fromJsonString(BenchReportSchema));
 type Seed = typeof SeedSchema.Type;
 const decodeSeed = Schema.decodeUnknownSync(Schema.fromJsonString(SeedSchema));
 
@@ -121,6 +130,7 @@ const SAMPLES: Readonly<Record<ChatChartType, readonly string[]>> = {
 };
 
 const INVALID_SAMPLE = ["type: pie", "title: Broken pie", "agent,Tokens", "Scout,lots"];
+const TYPED_FENCE_CODE = "let bar = foo.bar();";
 
 const titleOf = (type: ChatChartType) => parseChatChart(SAMPLES[type].join("\n"))?.title ?? type;
 
@@ -129,9 +139,23 @@ function fenced(lines: readonly string[]): string {
 }
 
 function messageBody(): string {
-  return [HEADING, "", ...CHAT_CHART_TYPES.flatMap((type) => [fenced(SAMPLES[type]), ""]), fenced(INVALID_SAMPLE)].join(
-    "\n",
-  );
+  return [
+    HEADING,
+    "",
+    ...CHAT_CHART_TYPES.flatMap((type) => [fenced(SAMPLES[type]), ""]),
+    fenced(INVALID_SAMPLE),
+    "",
+    ["```bar", TYPED_FENCE_CODE, "```"].join("\n"),
+  ].join("\n");
+}
+
+function benchReplies(): readonly string[] {
+  const file = argument("replies");
+  return file ? decodeBenchReport(readFileSync(file, "utf8")).results.map((result) => result.reply) : [];
+}
+
+function chartCount(text: string): number {
+  return [...text.matchAll(CHART_FENCE)].filter((match) => isChatChartLanguage(match[2])).length;
 }
 
 function argument(name: string): string | undefined {
@@ -153,25 +177,29 @@ async function seed(): Promise<void> {
     const threadId = agent.threadId;
     assert.ok(threadId, "The agent has no chat thread.");
     const now = Date.now();
-    const message: ConversationMessage = {
-      id: `chat-chart-e2e-${now}`,
-      author: "assistant",
-      source: "assistant",
-      text: messageBody(),
-      createdAt: new Date(now).toISOString(),
-      status: "completed",
-    };
-    database.appendConversationMessage({
-      agentId: agent.id,
-      threadId,
-      activeTurnId: null,
-      message,
-      eventType: "dev-seed.chat-chart-e2e",
-    });
+    const replies = benchReplies();
+    const bodies = replies.length > 0 ? [messageBody(), [REPLIES_HEADING, ...replies].join("\n\n")] : [messageBody()];
+    for (const [index, text] of bodies.entries()) {
+      const message: ConversationMessage = {
+        id: `chat-chart-e2e-${now}-${index}`,
+        author: "assistant",
+        source: "assistant",
+        text,
+        createdAt: new Date(now + index).toISOString(),
+        status: "completed",
+      };
+      database.appendConversationMessage({
+        agentId: agent.id,
+        threadId,
+        activeTurnId: null,
+        message,
+        eventType: "dev-seed.chat-chart-e2e",
+      });
+    }
     mkdirSync(OUT, { recursive: true });
-    const result: Seed = { agentId: agent.id, agentName: agent.name };
+    const result: Seed = { agentId: agent.id, agentName: agent.name, agentCharts: chartCount(bodies[1] ?? "") };
     writeFileSync(SEED_FILE, `${JSON.stringify(result, null, 2)}\n`);
-    process.stdout.write(`Seeded one chart message for ${agent.name}.\n`);
+    process.stdout.write(`Seeded ${bodies.length} chart messages for ${agent.name}.\n`);
   } finally {
     database.close();
   }
@@ -207,6 +235,27 @@ function checkSamples(check: (name: string, passed: boolean, detail: unknown) =>
       edges.wideHeatmap === null,
     edges,
   );
+  const agentForms = {
+    fenceType: parseChatChart("value,max\n73,100", "gauge")?.type ?? null,
+    otherFence: parseChatChart("day,Runs\n2026-11-01,3", "java"),
+    unknownOption: parseChatChart("type: scatter\nx: height (cm)\nheight,weight\n165,58\n180,82")?.rows.length ?? 0,
+    gaugeLabel: parseChatChart('type: gauge\nlabel,value,max\nCPU,"1,073",2000'),
+    headerlessGantt:
+      parseChatChart("type: gantt\nDesign,2026-12-01,2026-12-10\nBuild,2026-12-08,2026-12-24")?.rows.length ?? 0,
+    headerlessPie: parseChatChart("type: pie\nbrowser,2026\nChrome,65")?.columns ?? null,
+  };
+  check(
+    "a chart type as fence name, unknown option lines, a gauge label column and a gantt with no header parse",
+    agentForms.fenceType === "gauge" &&
+      agentForms.otherFence === null &&
+      agentForms.unknownOption === 2 &&
+      agentForms.gaugeLabel?.title === "CPU" &&
+      agentForms.gaugeLabel.rows[0]?.[0] === 1073 &&
+      agentForms.gaugeLabel.columns.join() === "CPU,max" &&
+      agentForms.headerlessGantt === 2 &&
+      agentForms.headerlessPie?.join() === "browser,2026",
+    agentForms,
+  );
 }
 
 async function checkMobileTables(check: (name: string, passed: boolean, detail: unknown) => void): Promise<void> {
@@ -215,16 +264,19 @@ async function checkMobileTables(check: (name: string, passed: boolean, detail: 
   const formatNumber = (value: number) => new Intl.NumberFormat("en").format(value);
   const closed = withChatChartTables(parseChatMarkdownDocument(fenced(SAMPLES.pie)), formatNumber);
   const open = withChatChartTables(parseChatMarkdownDocument(["```chart", ...SAMPLES.pie].join("\n")), formatNumber);
+  const typedFence = withChatChartTables(parseChatMarkdownDocument("```gauge\nvalue,max\n73,100\n```"), formatNumber);
   const table = closed.find((token): token is Tokens.Table => token.type === "table");
   const detail = {
     closed: closed.map((token) => token.type),
     open: open.map((token) => token.type),
+    typedFence: typedFence.map((token) => token.type),
     firstRow: table?.rows[0]?.map((cell) => cell.text) ?? null,
   };
   check(
     "mobile shows a closed chart block as its title and a table, and an open one as code",
     detail.closed.join() === "paragraph,table" &&
       detail.open.join() === "code" &&
+      detail.typedFence.join() === "table" &&
       detail.firstRow?.join() === "Scout,42,000",
     detail,
   );
@@ -310,7 +362,17 @@ async function run(): Promise<void> {
       .waitFor()
       .then(() => true)
       .catch(() => false);
-    check("a chart block that does not parse shows the failure line and its code", failureShown, null);
+    const failureCount = await failure.count();
+    const typedFenceCode = await article
+      .getByText(TYPED_FENCE_CODE)
+      .waitFor()
+      .then(() => true)
+      .catch(() => false);
+    check(
+      "a chart block that does not parse shows the failure line, and a bar fence with code shows only the code",
+      failureShown && failureCount === 1 && typedFenceCode,
+      { failureShown, failureCount, typedFenceCode },
+    );
 
     const firstChart = article.getByRole("img", { name: new RegExp(`^${titleOf("line")}`) }).first();
     await firstChart.scrollIntoViewIfNeeded();
@@ -339,6 +401,29 @@ async function run(): Promise<void> {
       .catch(() => false);
     check("the Code tab shows the chart block source", codeShown, null);
     await card.getByRole("tab", { name: "Preview" }).click();
+
+    if (seedData.agentCharts > 0) {
+      const replies = page
+        .getByRole("main", { name: "Conversation" })
+        .getByRole("article")
+        .filter({ hasText: REPLIES_HEADING })
+        .last();
+      await replies.scrollIntoViewIfNeeded();
+      const charts = replies.getByRole("img");
+      await charts.nth(seedData.agentCharts - 1).waitFor();
+      const count = await charts.count();
+      for (let index = 0; index < count; index += 1) {
+        const chart = charts.nth(index);
+        await chart.scrollIntoViewIfNeeded();
+        await shot(`agent-chart-${index + 1}`, chart.locator("xpath=ancestor::figure[1]"));
+      }
+      const failures = await replies.getByRole("status").filter({ hasText: INVALID_TEXT }).count();
+      check("each chart block that a model wrote draws", count === seedData.agentCharts && failures === 0, {
+        expected: seedData.agentCharts,
+        drawn: count,
+        failures,
+      });
+    }
   } catch (error) {
     check("the run finished", false, error instanceof Error ? error.message : String(error));
   } finally {
