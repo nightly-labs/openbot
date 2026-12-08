@@ -616,6 +616,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun scripts/release-version-comparator-e2e.ts
 
+      - name: Run the comment moderation E2E test
+        if: ${{ !cancelled() }}
+        run: bun scripts/comment-moderation-e2e.ts
+
       - name: Run the stale WebRTC download E2E test
         if: ${{ !cancelled() }}
         run: bun scripts/webrtc-stale-download-e2e.ts
