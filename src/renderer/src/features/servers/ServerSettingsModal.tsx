@@ -134,6 +134,7 @@ export interface ServerSettingsModalProps {
   onSaveAppearance?: ((appearance: ServerAppearance | null) => Promise<void>) | undefined;
   onSetPublished: (published: boolean) => Promise<void>;
   onRotateHostKey?: (() => Promise<void>) | undefined;
+  onStartNewServer?: (() => Promise<void>) | undefined;
   onCreateInvite: (input: { role: "admin" | "member"; email?: string; permanent?: boolean }) => Promise<InviteSummary>;
   license?: Pick<LicenseCalls, "getState" | "setUsers" | "changePlan"> | undefined;
   companySignIn?: CompanySignInCalls | undefined;
@@ -1045,6 +1046,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
       <ownerTransfer.Dialogs />
       <general.LeaveDialog />
       <general.RotateKeyDialog />
+      <general.NewServerDialog />
     </Tabs.Root>
   );
 }

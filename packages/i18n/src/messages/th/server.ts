@@ -519,6 +519,14 @@ export const messages = {
   "server.settings.hostKeyChanged": "การเปลี่ยนครั้งล่าสุด",
   "server.settings.hostKeyChangedDescription": "{date} ทั้งคีย์ก่อนหน้าและคีย์ใหม่ได้ลงนามการเปลี่ยนแปลงนี้",
   "server.settings.hostKeyOwnerOnly": "เฉพาะเจ้าของเท่านั้นที่เปลี่ยนคีย์เซิร์ฟเวอร์ได้",
+  "server.settings.newServerTitle": "ทำให้เป็นเซิร์ฟเวอร์ใหม่",
+  "server.settings.newServerDescription":
+    "ใช้ตัวเลือกนี้เมื่อคอมพิวเตอร์เครื่องนี้ถูกคัดลอกมาจากคอมพิวเตอร์อีกเครื่อง เช่น ด้วยผู้ช่วยการย้ายข้อมูล และคอมพิวเตอร์ทั้งสองเครื่องมองไม่เห็นเซิร์ฟเวอร์ของกันและกัน",
+  "server.settings.newServerAction": "เซิร์ฟเวอร์ใหม่",
+  "server.settings.newServerConfirmTitle": "ทำให้คอมพิวเตอร์เครื่องนี้เป็นเซิร์ฟเวอร์ใหม่ไหม",
+  "server.settings.newServerConfirmDescription":
+    "คอมพิวเตอร์เครื่องนี้จะได้รับข้อมูลประจำตัวเซิร์ฟเวอร์ใหม่ เอเจนต์ แชท และไฟล์ยังอยู่ที่นี่ เซิร์ฟเวอร์เดิมยังอยู่บนคอมพิวเตอร์อีกเครื่องพร้อมสมาชิก คำเชิญ เครดิต และลิงก์ webhook เชิญผู้คนอีกครั้งเพื่อแชร์เซิร์ฟเวอร์ใหม่",
+  "server.settings.newServerDone": "คอมพิวเตอร์เครื่องนี้เป็นเซิร์ฟเวอร์ใหม่แล้ว",
   "server.settings.removeTitle": "นำเซิร์ฟเวอร์ออก",
   "server.settings.removeDescription":
     "นำเซิร์ฟเวอร์นี้ออกจากบริการบัญชีสำหรับสมาชิกทุกคน ใช้เมื่อคอมพิวเตอร์ของเซิร์ฟเวอร์ไม่พร้อมใช้งานแล้ว",

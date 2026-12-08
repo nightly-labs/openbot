@@ -503,6 +503,14 @@ export const messages = {
   "server.settings.hostKeyChanged": "Último cambio",
   "server.settings.hostKeyChangedDescription": "{date}. La clave anterior y la clave nueva firmaron este cambio.",
   "server.settings.hostKeyOwnerOnly": "Solo el propietario puede cambiar la clave del servidor.",
+  "server.settings.newServerTitle": "Convertir en un servidor nuevo",
+  "server.settings.newServerDescription":
+    "Úsalo cuando este equipo se copió de otro equipo, por ejemplo con el Asistente de migración, y los dos equipos no ven el servidor del otro.",
+  "server.settings.newServerAction": "Servidor nuevo",
+  "server.settings.newServerConfirmTitle": "¿Convertir este equipo en un servidor nuevo?",
+  "server.settings.newServerConfirmDescription":
+    "Este equipo recibe una nueva identidad de servidor. Sus agentes, chats y archivos se quedan aquí. El servidor anterior se queda en el otro equipo con sus miembros, invitaciones, créditos y enlaces de webhook. Vuelve a invitar a las personas para compartir el servidor nuevo.",
+  "server.settings.newServerDone": "Este equipo ahora es un servidor nuevo",
   "server.settings.removeTitle": "Eliminar servidor",
   "server.settings.removeDescription":
     "Elimina este servidor del servicio de cuentas para todos los miembros. Úsalo cuando su equipo ya no esté disponible.",

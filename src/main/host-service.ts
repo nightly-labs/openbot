@@ -992,6 +992,43 @@ export class HostService extends EventEmitter<HostEvents> {
     (operation) => this.#provide(operation),
   ).bind(this);
 
+  readonly startNewIdentity = Effect.fn("HostService.startNewIdentity")(
+    function* (this: HostService): Effect.fn.Return<HostStatus, RemoteWorkflowError> {
+      yield* remoteDecode(() => this.#options.store.assertOwnerAccount(this.#options.getSignedInUser()));
+      const previousServerId = this.#status.serverId;
+      this.#runtimeGeneration += 1;
+      yield* this.#stopRuntime();
+      if (this.#startOperation) yield* Fiber.join(this.#startOperation);
+      yield* this.#stopRuntime();
+      const created = yield* this.#hostKeyLock
+        .withPermit(this.#memberWrites.withPermit(this.#options.store.startNewIdentity()))
+        .pipe(Effect.result);
+      if (Result.isFailure(created)) {
+        this.#setStatus({ phase: "idle", apiOnline: false, apiUrl: null });
+        if (this.#options.store.getIdentity()?.enabledOnLaunch) yield* this.start().pipe(Effect.ignore);
+        return yield* created.failure;
+      }
+      const identity = created.success;
+      this.#options.agents.adoptConversationReads(identity.previousOwnerId, identity.ownerId);
+      this.#options.channels?.store.adoptReads(identity.previousOwnerId, identity.ownerId);
+      this.#publishActiveHost(previousServerId);
+      this.#options.onKeyRotated?.();
+      if (identity.enabledOnLaunch) return yield* this.start();
+      const register = this.#options.registerRemoteHost;
+      if (!register) return this.getStatus();
+      const registered = yield* this.#registerRemoteHost(register, identity.ownerId).pipe(Effect.result);
+      if (Result.isFailure(registered)) {
+        const error = registered.failure.cause;
+        this.#setStatus({
+          phase: "error",
+          message: error instanceof Error ? error.message : sourceText("error.host.reserveAddressFailed"),
+        });
+      }
+      return this.getStatus();
+    },
+    (operation) => this.#provide(operation),
+  ).bind(this);
+
   readonly #rotateIdentityKeyForOwner = Effect.fn("HostService.rotateIdentityKeyForOwner")(
     function* (this: HostService): Effect.fn.Return<{ publicKey: string }, RemoteWorkflowError> {
       return { publicKey: yield* this.#rotateKey() };

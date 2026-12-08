@@ -410,6 +410,11 @@ export function createMockTeam(
       emitHostStatus(hostStatus);
       return clone(hostStatus);
     },
+    startNewIdentity: async () => {
+      hostStatus = { ...hostStatus, serverId: crypto.randomUUID() };
+      emitHostStatus(hostStatus);
+      return clone(hostStatus);
+    },
     getPresence: async () => clone(presence),
     start: async () => {
       hostStatus = { ...hostStatus, phase: "online", apiOnline: true, remoteDesktopReady: true };

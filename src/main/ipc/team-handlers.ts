@@ -196,6 +196,7 @@ export function teamIpcHandlers({
       configure: payloadHandler(parseHostConfig, (config) => runCauseEffect(host.configure(config))),
       updateIdentity: payloadHandler(parseHostIdentity, (identity) => runCauseEffect(host.updateIdentity(identity))),
       rotateIdentityKey: handler(() => runCauseEffect(host.rotateIdentityKey())),
+      startNewIdentity: handler(() => runCauseEffect(host.startNewIdentity())),
       getPresence: handler(() => host.getPresence()),
       start: handler(() => runCauseEffect(host.start())),
       stop: handler(() => runCauseEffect(host.stop())),

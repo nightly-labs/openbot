@@ -514,6 +514,14 @@ export const messages = {
   "server.settings.hostKeyChanged": "Последнее изменение",
   "server.settings.hostKeyChangedDescription": "{date}. Предыдущий и новый ключи подписали это изменение.",
   "server.settings.hostKeyOwnerOnly": "Сменить ключ сервера может только владелец.",
+  "server.settings.newServerTitle": "Сделать новым сервером",
+  "server.settings.newServerDescription":
+    "Используйте это, если этот компьютер скопирован с другого компьютера, например Ассистентом миграции, и два компьютера не видят серверы друг друга.",
+  "server.settings.newServerAction": "Новый сервер",
+  "server.settings.newServerConfirmTitle": "Сделать этот компьютер новым сервером?",
+  "server.settings.newServerConfirmDescription":
+    "Этот компьютер получит новую идентификацию сервера. Его агенты, чаты и файлы останутся здесь. Старый сервер останется на другом компьютере вместе с участниками, приглашениями, кредитами и ссылками вебхуков. Пригласите людей снова, чтобы поделиться новым сервером.",
+  "server.settings.newServerDone": "Этот компьютер теперь новый сервер",
   "server.settings.removeTitle": "Удалить сервер",
   "server.settings.removeDescription":
     "Удалить этот сервер из сервиса аккаунтов для всех участников. Используйте, когда его компьютер больше недоступен.",

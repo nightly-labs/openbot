@@ -501,6 +501,14 @@ export const messages = {
   "server.settings.hostKeyChanged": "Última alteração",
   "server.settings.hostKeyChangedDescription": "{date}. A chave anterior e a chave nova assinaram esta alteração.",
   "server.settings.hostKeyOwnerOnly": "Só o proprietário pode alterar a chave do servidor.",
+  "server.settings.newServerTitle": "Transformar em um novo servidor",
+  "server.settings.newServerDescription":
+    "Use isto quando este computador foi copiado de outro computador, por exemplo com o Assistente de Migração, e os dois computadores não veem o servidor um do outro.",
+  "server.settings.newServerAction": "Novo servidor",
+  "server.settings.newServerConfirmTitle": "Transformar este computador em um novo servidor?",
+  "server.settings.newServerConfirmDescription":
+    "Este computador recebe uma nova identidade de servidor. Os agentes, chats e arquivos dele ficam aqui. O servidor antigo fica no outro computador com os membros, convites, créditos e links de webhook. Convide as pessoas de novo para compartilhar o novo servidor.",
+  "server.settings.newServerDone": "Este computador agora é um novo servidor",
   "server.settings.removeTitle": "Remover servidor",
   "server.settings.removeDescription":
     "Remova este servidor do serviço de contas para todos os membros. Use quando o computador dele não estiver mais disponível.",

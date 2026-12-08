@@ -586,6 +586,14 @@ export const messages = {
   "server.settings.hostKeyChanged": "آخر تغيير",
   "server.settings.hostKeyChangedDescription": "{date}. وقّع المفتاح السابق والمفتاح الجديد كلاهما على هذا التغيير.",
   "server.settings.hostKeyOwnerOnly": "يمكن للمالك فقط تغيير مفتاح الخادم.",
+  "server.settings.newServerTitle": "اجعل هذا خادمًا جديدًا",
+  "server.settings.newServerDescription":
+    "استخدم هذا عندما يكون هذا الحاسوب منسوخًا من حاسوب آخر، مثلًا باستخدام مساعد الترحيل، ولا يرى كل من الحاسوبين خادم الآخر.",
+  "server.settings.newServerAction": "خادم جديد",
+  "server.settings.newServerConfirmTitle": "هل تريد جعل هذا الحاسوب خادمًا جديدًا؟",
+  "server.settings.newServerConfirmDescription":
+    "يحصل هذا الحاسوب على هوية خادم جديدة. يبقى وكلاؤه ودردشاته وملفاته هنا. يبقى الخادم القديم على الحاسوب الآخر مع أعضائه ودعواته ورصيده وروابط webhook. ادعُ الأشخاص مرة أخرى لمشاركة الخادم الجديد.",
+  "server.settings.newServerDone": "أصبح هذا الحاسوب خادمًا جديدًا",
   "server.settings.removeTitle": "إزالة الخادم",
   "server.settings.removeDescription":
     "أزل هذا الخادم من خدمة الحساب لكل الأعضاء. استخدم هذا عندما لا يعود حاسوبه متاحًا.",

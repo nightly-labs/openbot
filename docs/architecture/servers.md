@@ -2354,6 +2354,28 @@ Limits:
 - Not confirmed: the memory of each child, the agent browser in a child with no window, and which
   process gets an `openbot://` link on macOS.
 
+### Copied server identity
+
+The server ID and key pair of "Local" are in `openbot-team-server-v2.json`. A full copy of the
+computer (Migration Assistant, a disk image) copies them, so two computers run one server. Each
+computer then hides the other from its server list, because the list leaves out the host with this
+computer's own server ID (`reconcileWebRtcHosts`). Server settings > General > "Make this a new
+server" (`HostService.startNewIdentity`, `host:start-new-identity`) fixes this on the computer where
+the owner runs it:
+
+- It stops the host runtime, then `TeamStore.startNewIdentity` writes a new server ID, a new key
+  pair and a new owner member ID. It keeps the name, logo, appearance and the publish preference,
+  and removes the other members, the invitations and the sessions. A failed write restores the old
+  identity.
+- The account service keys memberships by a global ID, so the owner gets a new member ID. The
+  owner's conversation and channel read state moves to it. Pins and notification settings use the
+  owner key and do not change.
+- The computer registers the new host, and starts it again when it was published. The other
+  computer keeps the old host with its members, invitations, credits and webhook routes: the account
+  service refuses a webhook route that another host holds (`webhook_route_conflict`).
+- Agents, chats, files and `openbot.db` do not change. The action is only for this computer's own
+  server, because the copied files are on this computer.
+
 ## macOS Host Manager
 
 `scripts/macos-tenant-setup.swift` is a separate administrator command for new Standard accounts.

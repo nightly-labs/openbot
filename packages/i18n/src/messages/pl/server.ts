@@ -519,6 +519,14 @@ export const messages = {
   "server.settings.hostKeyChanged": "Ostatnia zmiana",
   "server.settings.hostKeyChangedDescription": "{date}. Poprzedni i nowy klucz podpisały tę zmianę.",
   "server.settings.hostKeyOwnerOnly": "Tylko właściciel może zmienić klucz serwera.",
+  "server.settings.newServerTitle": "Utwórz z tego nowy serwer",
+  "server.settings.newServerDescription":
+    "Użyj tego, gdy ten komputer skopiowano z innego komputera, na przykład Asystentem migracji, i oba komputery nie widzą nawzajem swoich serwerów.",
+  "server.settings.newServerAction": "Nowy serwer",
+  "server.settings.newServerConfirmTitle": "Zrobić z tego komputera nowy serwer?",
+  "server.settings.newServerConfirmDescription":
+    "Ten komputer otrzyma nową tożsamość serwera. Jego agenci, czaty i pliki pozostaną tutaj. Stary serwer pozostanie na drugim komputerze wraz z członkami, zaproszeniami, kredytami i linkami webhooków. Zaproś osoby ponownie, aby udostępnić nowy serwer.",
+  "server.settings.newServerDone": "Ten komputer jest teraz nowym serwerem",
   "server.settings.removeTitle": "Usuń serwer",
   "server.settings.removeDescription":
     "Usuń ten serwer z usługi kont dla wszystkich członków. Użyj tej opcji, gdy jego komputer nie jest już dostępny.",

@@ -151,6 +151,12 @@ export interface TeamIdentity {
   appearance: ServerAppearance | null;
 }
 
+export interface NewHostIdentity {
+  previousOwnerId: string;
+  ownerId: string;
+  enabledOnLaunch: boolean;
+}
+
 export interface CreatedInvite {
   id: string;
   role: Exclude<TeamRole, "owner">;
@@ -720,6 +726,42 @@ export class TeamStore {
         state.pendingKeyRotation = pending;
         return yield* attempt.failure;
       }
+    },
+    Effect.provide(TeamStoreFiles.layer),
+    Effect.uninterruptible,
+  ).bind(this);
+
+  readonly startNewIdentity = Effect.fn("TeamStore.startNewIdentity")(
+    function* (this: TeamStore): Effect.fn.Return<NewHostIdentity, RemoteWorkflowError, TeamStoreFiles> {
+      const state = yield* remoteDecode(() => this.#requireState());
+      const owner = hostOwner(state);
+      if (!owner)
+        return yield* new RemoteWorkflowError({ cause: new TeamStoreError(sourceText("error.team.ownerNotLinked")) });
+      const { publicKey, privateKey } = yield* remoteDecode(() =>
+        generateKeyPairSync("ed25519", {
+          publicKeyEncoding: { type: "spki", format: "pem" },
+          privateKeyEncoding: { type: "pkcs8", format: "pem" },
+        }),
+      );
+      const previous = structuredClone(state);
+      const previousSessions = new Map(this.#remoteSessions);
+      const previousOwnerId = owner.id;
+      state.serverId = randomUUID();
+      state.publicKey = publicKey;
+      state.privateKey = privateKey;
+      delete state.pendingKeyRotation;
+      owner.id = randomUUID();
+      state.members = [owner];
+      state.invites = [];
+      state.sessions = [];
+      this.#remoteSessions.clear();
+      const attempt = yield* this.#persistStateEffect(state).pipe(Effect.result);
+      if (Result.isFailure(attempt)) {
+        Object.assign(state, previous);
+        for (const [tokenHash, session] of previousSessions) this.#remoteSessions.set(tokenHash, session);
+        return yield* attempt.failure;
+      }
+      return { previousOwnerId, ownerId: owner.id, enabledOnLaunch: state.enabledOnLaunch };
     },
     Effect.provide(TeamStoreFiles.layer),
     Effect.uninterruptible,

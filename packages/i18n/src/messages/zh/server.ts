@@ -488,6 +488,14 @@ export const messages = {
   "server.settings.hostKeyChanged": "上次更改",
   "server.settings.hostKeyChangedDescription": "{date}。之前的密钥和新密钥都为这次更改签了名。",
   "server.settings.hostKeyOwnerOnly": "只有所有者可以更改服务器密钥。",
+  "server.settings.newServerTitle": "设为新服务器",
+  "server.settings.newServerDescription":
+    "如果这台电脑是从另一台电脑复制而来（例如使用迁移助理），并且两台电脑看不到对方的服务器，请使用此项。",
+  "server.settings.newServerAction": "设为新服务器",
+  "server.settings.newServerConfirmTitle": "将这台电脑设为新服务器？",
+  "server.settings.newServerConfirmDescription":
+    "这台电脑会获得新的服务器身份。它的智能体、聊天和文件保留在这里。旧服务器及其成员、邀请、点数和 webhook 链接保留在另一台电脑上。要共享新服务器，请重新邀请成员。",
+  "server.settings.newServerDone": "这台电脑现在是新服务器",
   "server.settings.removeTitle": "移除服务器",
   "server.settings.removeDescription": "为所有成员从账号服务中移除该服务器。当它的电脑已不可用时使用该项。",
   "server.settings.removeConfirmTitle": "移除 {name}？",
