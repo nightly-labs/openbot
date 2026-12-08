@@ -69,21 +69,31 @@ export function ChatOutboxStatus({ status }: { status: OutboxRowStatus }) {
   if (message.state === "failed") {
     const retryable = outboxRetrySafe(message, Date.now());
     const text = retryable ? t("mobile.chat.outbox.failed") : t("mobile.chat.outbox.unconfirmed");
+    const reason = retryable && message.error && message.error !== text ? message.error : null;
     return (
-      <View className="max-w-[88%] flex-row flex-wrap items-center justify-end gap-x-3 self-end px-1">
-        <View
-          accessible
-          accessibilityRole="alert"
-          accessibilityLabel={text}
-          className="shrink flex-row items-start gap-1"
-        >
-          <CircleX size={12} color={String(danger)} style={{ marginTop: 2 }} />
-          <Typography.Paragraph type="body-xs" numberOfLines={3} className="shrink text-danger-text">
-            {text}
-          </Typography.Paragraph>
+      <View className="max-w-[88%] items-end self-end px-1">
+        <View className="flex-row flex-wrap items-center justify-end gap-x-3">
+          <View
+            accessible
+            accessibilityRole="alert"
+            accessibilityLabel={reason ? `${text}. ${reason}` : text}
+            className="shrink flex-row items-start gap-1"
+          >
+            <CircleX size={12} color={String(danger)} style={{ marginTop: 2 }} />
+            <Typography.Paragraph type="body-xs" numberOfLines={3} className="shrink text-danger-text">
+              {text}
+            </Typography.Paragraph>
+          </View>
+          {retryable ? <InlineAction label={t("common.retry")} onPress={status.retry} /> : null}
+          <InlineAction label={t("common.edit")} onPress={status.edit} />
         </View>
-        {retryable ? <InlineAction label={t("common.retry")} onPress={status.retry} /> : null}
-        <InlineAction label={t("common.edit")} onPress={status.edit} />
+        {reason ? (
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Typography.Paragraph type="body-xs" numberOfLines={3} className="text-right text-muted">
+              {reason}
+            </Typography.Paragraph>
+          </View>
+        ) : null}
       </View>
     );
   }
