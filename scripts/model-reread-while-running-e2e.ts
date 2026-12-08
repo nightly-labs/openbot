@@ -19,6 +19,8 @@ const PI_ADDED = "fake/added-model";
 const OPENCODE_ENDPOINT = "local";
 const OPENCODE_BEFORE = "first-model";
 const OPENCODE_ADDED = "added-model";
+const GROK_KEPT = "grok-4.6";
+const GROK_DROPPED = "grok-4.7";
 const REREAD_DEADLINE_MS = 30_000;
 
 interface ProviderCase {
@@ -34,6 +36,7 @@ interface Report {
   passed: boolean;
   pi?: ProviderCase;
   opencode?: ProviderCase;
+  grok?: ProviderCase;
   failure?: string;
 }
 
@@ -77,7 +80,7 @@ async function rereadUntil(catalog: ModelCatalog, provider: AgentProvider, shows
     await runCauseEffect(catalog.relist(provider, { quiet: true }));
     if (shows(listed(catalog, provider))) return rereads;
   }
-  throw new Error(`${provider} did not list the added model before the deadline.`);
+  throw new Error(`${provider} did not show the changed model list before the deadline.`);
 }
 
 async function checkPi(): Promise<void> {
@@ -181,9 +184,42 @@ async function checkOpenCode(): Promise<void> {
   assert.equal(result.providerErrors, 0, "No OpenCode read records a provider error.");
 }
 
+async function checkGrok(): Promise<void> {
+  const result: ProviderCase = {
+    relistWhileRunning: requireProviderDriver("grok").catalog?.relistWhileRunning === true,
+  };
+  report.grok = result;
+  assert.ok(result.relistWhileRunning, "The Grok list is read again while Grok runs.");
+  const executable = join(root, "grok", "bin", "grok");
+  const modelFile = join(root, "grok-models.txt");
+  process.env.GROK_HOME = join(root, "grok-home");
+  await mkdir(process.env.GROK_HOME, { recursive: true });
+  await writeFile(modelFile, `${GROK_DROPPED}\n${GROK_KEPT}\n`);
+  await installFakeAgent(executable, "grok-model-file", { FAKE_MODEL_FILE: modelFile });
+  const client = requireProviderDriver("grok").createClient(
+    { executable, version: "1.0.70", source: "managed" },
+    60_000,
+    NO_PROVIDER_CREDENTIALS,
+  );
+  clients.push(client);
+  client.start();
+  const errors: unknown[] = [];
+  const catalog = catalogFor("grok", client, errors);
+  await runCauseEffect(catalog.refresh());
+  result.atStart = listed(catalog, "grok");
+  assert.ok(result.atStart.includes(GROK_DROPPED), "The start lists the model that Grok offers then.");
+  await writeFile(modelFile, `${GROK_KEPT}\n`);
+  result.rereads = await rereadUntil(catalog, "grok", (ids) => !ids.includes(GROK_DROPPED));
+  result.afterReread = listed(catalog, "grok");
+  assert.ok(result.afterReread.includes(GROK_KEPT), "The re-read keeps the model that Grok still offers.");
+  result.providerErrors = errors.length;
+  assert.equal(result.providerErrors, 0, "No Grok read records a provider error.");
+}
+
 try {
   await checkPi();
   await checkOpenCode();
+  await checkGrok();
   report.passed = true;
 } catch (error) {
   report.failure = error instanceof Error ? (error.stack ?? error.message) : String(error);
