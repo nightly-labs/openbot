@@ -748,6 +748,7 @@ export function ConversationTimeline() {
     messages: () => props.messages,
     lines: () => props.turnStepLines,
     activeTurnId: () => props.activeTurnId,
+    answerShown: (messageId) => timelineIndexById().has(messageId),
   });
   const showAgentSteps = useShowAgentSteps();
   const compactActions = useCompactMessageActions();

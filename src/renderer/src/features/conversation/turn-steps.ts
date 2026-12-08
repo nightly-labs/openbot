@@ -163,6 +163,7 @@ export function createTurnSteps(deps: {
   messages: () => readonly AgentMessage[];
   lines: () => TurnStepLines | undefined;
   activeTurnId: () => string | null | undefined;
+  answerShown?: (messageId: string) => boolean;
 }) {
   const seenAt = new Map<string, number>();
   const lists = new Map<string, AgentStep[]>();
@@ -286,7 +287,9 @@ export function createTurnSteps(deps: {
   return {
     activeSteps: createMemo(() => {
       const turnId = deps.activeTurnId();
-      return turnId && sources().answers.has(turnId) ? NO_STEPS : stepsOf(turnId);
+      const answerId = turnId ? sources().answers.get(turnId) : undefined;
+      const answered = answerId !== undefined && (deps.answerShown?.(answerId) ?? true);
+      return answered ? NO_STEPS : stepsOf(turnId);
     }),
     workingSteps(turnIds: readonly string[]): AgentStep[] {
       const { answers } = sources();
