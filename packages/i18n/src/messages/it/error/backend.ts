@@ -578,6 +578,9 @@ export const messages = {
     "Dai all'attività un titolo di al massimo 120 caratteri e una descrizione che dica cosa fare.",
   "error.backend.taskControlInvalid":
     "Indica il taskId di un'attività che hai avviato. Un messaggio richiede anche un testo.",
+  "error.backend.taskReportInvalid":
+    "Chiamalo solo in un'attività avviata dal tuo agente, con un tipo (result, blocker o question) e un testo.",
+  "error.backend.taskReportFailed": "OpenBot non è riuscito a inviare il resoconto. Riprova più tardi.",
   "error.backend.taskOwnChatOnly":
     "Avvia un'attività solo dalla tua chat. Un canale, una conversazione di messaggistica o un'altra attività non possono avviarne una.",
   "error.backend.taskUnfinishedLimit":

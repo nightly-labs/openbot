@@ -2777,6 +2777,7 @@ export class OpenBotToolRouter {
         this.#conversation.isExecutionThread(callerThreadId) &&
         !(callerTaskId !== null && this.#tasks.isRoutineThread(callerTaskId)),
       requesterIds: this.#memberRequesters(senderAgentId, params.turnId),
+      taskId: callerTaskId,
     };
     const waitResult = this.#waits.handleTool(params, {
       agentId: senderAgentId,

@@ -589,6 +589,9 @@ export const messages = {
     "Donnez à la tâche un titre de 120 caractères au plus et des consignes qui disent quoi faire.",
   "error.backend.taskControlInvalid":
     "Indiquez le taskId d’une tâche que vous avez lancée. Un message doit aussi contenir du texte.",
+  "error.backend.taskReportInvalid":
+    "Appelez ceci uniquement dans une tâche lancée par votre agent, avec un type (result, blocker ou question) et un texte.",
+  "error.backend.taskReportFailed": "OpenBot n'a pas pu envoyer le rapport. Réessayez plus tard.",
   "error.backend.taskOwnChatOnly":
     "Lancez une tâche uniquement depuis votre propre discussion. Un canal, une conversation de messagerie ou une autre tâche ne peut pas en lancer.",
   "error.backend.taskUnfinishedLimit":

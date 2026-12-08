@@ -67,6 +67,8 @@ import {
   closeTaskToolSchema,
   MESSAGE_TASK_TOOL,
   messageTaskToolSchema,
+  REPORT_TO_AGENT_TOOL,
+  reportToAgentToolSchema,
   START_TASK_TOOL,
   startTaskToolSchema,
 } from "./agent-tasks/agent-tasks";
@@ -720,6 +722,12 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     name: CLOSE_TASK_TOOL,
     description: "Stop a task that you started and archive it. The user can still read it.",
     shape: closeTaskToolSchema.shape,
+  },
+  {
+    name: REPORT_TO_AGENT_TOOL,
+    description:
+      "Only in a task that your agent started with openbot.start_task: send a result, a blocker or a question to your agent's own chat now, while you keep working. Your agent gets it in a new turn, marked with its kind. Your final answer is still reported when your turn ends, so do not repeat it here.",
+    shape: reportToAgentToolSchema.shape,
   },
   ...MEMORY_RECALL_TOOL_DEFINITIONS,
   {

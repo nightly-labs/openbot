@@ -578,6 +578,9 @@ export const messages = {
   "error.backend.taskTitleRequired": "タスクに短いタイトルを付けてください。",
   "error.backend.taskToolInvalid": "タスクには 120 文字以内のタイトルと、何をするかを説明する指示を付けてください。",
   "error.backend.taskControlInvalid": "開始したタスクの taskId を指定してください。メッセージにはテキストも必要です。",
+  "error.backend.taskReportInvalid":
+    "これは、エージェントが開始したタスクの中でのみ、種類（result、blocker、question）とテキストを付けて呼び出してください。",
+  "error.backend.taskReportFailed": "OpenBot はレポートを送信できませんでした。後でもう一度お試しください。",
   "error.backend.taskOwnChatOnly":
     "タスクは自分のチャットからのみ開始してください。チャンネル、メッセージングの会話、別のタスクからは開始できません。",
   "error.backend.taskUnfinishedLimit":

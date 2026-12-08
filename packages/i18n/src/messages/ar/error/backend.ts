@@ -535,6 +535,9 @@ export const messages = {
   "error.backend.taskTitleRequired": "امنح المهمة عنوانًا قصيرًا.",
   "error.backend.taskToolInvalid": "امنح المهمة عنوانًا من 120 حرفًا كحد أقصى ووصفًا موجزًا يوضح ما يجب فعله.",
   "error.backend.taskControlInvalid": "أدخل taskId لمهمة بدأتها. تحتاج الرسالة أيضًا إلى نص.",
+  "error.backend.taskReportInvalid":
+    "استدعِ هذه الأداة فقط داخل مهمة بدأها وكيلك، مع نوع (result أو blocker أو question) ونص.",
+  "error.backend.taskReportFailed": "تعذّر على OpenBot إرسال التقرير. حاول مرة أخرى لاحقًا.",
   "error.backend.taskOwnChatOnly": "ابدأ مهمة من دردشتك فقط. لا يمكن لقناة أو محادثة مراسلة أو مهمة أخرى بدء مهمة.",
   "error.backend.taskUnfinishedLimit":
     "لدى هذا الوكيل بالفعل {count} مهام غير مكتملة. ابدأ مهمة أخرى عند انتهاء إحداها.",

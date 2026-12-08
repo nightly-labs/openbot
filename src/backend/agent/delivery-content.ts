@@ -420,6 +420,38 @@ function taskReportFraming(taskId: string, report: TaskReportState | null, waiti
 
 export const TASK_REPORT_CUT_MARK = "[…]";
 
+export const TASK_UPDATE_KINDS = ["result", "blocker", "question"] as const;
+
+type TaskUpdateKind = (typeof TASK_UPDATE_KINDS)[number];
+
+const TASK_UPDATE_PATTERN = /^\[task update: (result|blocker|question)\]\n/;
+
+export function taskUpdateText(kind: TaskUpdateKind, text: string): string {
+  return `[task update: ${kind}]\n${text}`;
+}
+
+export function withoutTaskUpdateMark(text: string): string {
+  return taskUpdate(text)?.text ?? text;
+}
+
+function taskUpdate(text: string): { kind: TaskUpdateKind; text: string } | null {
+  const match = TASK_UPDATE_PATTERN.exec(text);
+  const kind = TASK_UPDATE_KINDS.find((one) => one === match?.[1]);
+  return match && kind ? { kind, text: text.slice(match[0].length) } : null;
+}
+
+function taskUpdateFraming(taskId: string, report: TaskReportState | null, kind: TaskUpdateKind): string[] {
+  const name = report ? `"${report.title}" (taskId ${taskId})` : `taskId ${taskId}`;
+  const started = `Task update from OpenBot: task ${name}, which you started with openbot.start_task, called openbot.report_to_agent while it still works.`;
+  const next =
+    kind === "result"
+      ? "The text below is a result that it sends before its turn ends. Its final answer still comes as a task report."
+      : kind === "blocker"
+        ? "The text below says what blocks it. Unblock it with openbot.message_task with {taskId, text}, ask the user when only the user can, or stop it with openbot.close_task with {taskId}."
+        : "The text below is its question to you. Answer it with openbot.message_task with {taskId, text}; the answer reaches the task after its current turn. Ask the user first when only the user knows the answer.";
+  return [started, next, USER_LANGUAGE_LINE];
+}
+
 const FROM_CHROME_NOTE =
   'The person sent this message from their own Chrome, through the OpenBot extension. For web work in this turn, use that Chrome, not the OpenBot browser: openbot_browser list_tabs lists its open tabs (ids start with "chrome:", the first is the tab that the person looks at), and open with browser "chrome" opens a page there.';
 
@@ -453,14 +485,17 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     delivery.sender.agentId === delivery.recipientAgentId &&
     context.senderTaskId
   ) {
+    const update = taskUpdate(displayText);
     text = [
-      ...taskReportFraming(
-        context.senderTaskId,
-        sources.taskReport ?? null,
-        (sources.taskReportWaiting ?? []).map((agentId) => agentNames.get(agentId) ?? agentId),
-      ),
+      ...(update
+        ? taskUpdateFraming(context.senderTaskId, sources.taskReport ?? null, update.kind)
+        : taskReportFraming(
+            context.senderTaskId,
+            sources.taskReport ?? null,
+            (sources.taskReportWaiting ?? []).map((agentId) => agentNames.get(agentId) ?? agentId),
+          )),
       COLLABORATOR_SEPARATOR,
-      displayText,
+      update?.text ?? displayText,
     ].join("\n");
   } else if (
     delivery.sender.kind === "agent" &&

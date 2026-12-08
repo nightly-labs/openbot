@@ -516,6 +516,9 @@ export const messages = {
   "error.backend.taskTitleRequired": "ตั้งชื่อสั้น ๆ ให้งาน",
   "error.backend.taskToolInvalid": "ตั้งชื่องานไม่เกิน 120 อักขระ และใส่คำอธิบายสั้น ๆ ว่าต้องทำอะไร",
   "error.backend.taskControlInvalid": "ระบุ taskId ของงานที่คุณเริ่ม ข้อความต้องมีเนื้อหาด้วย",
+  "error.backend.taskReportInvalid":
+    "เรียกใช้สิ่งนี้เฉพาะในงานที่เอเจนต์ของคุณเริ่ม พร้อมประเภท (result, blocker หรือ question) และข้อความ",
+  "error.backend.taskReportFailed": "OpenBot ส่งรายงานไม่ได้ ลองอีกครั้งในภายหลัง",
   "error.backend.taskOwnChatOnly": "เริ่มงานได้จากแชทของคุณเองเท่านั้น ช่อง บทสนทนาในแอปส่งข้อความ หรืองานอื่นเริ่มงานไม่ได้",
   "error.backend.taskUnfinishedLimit": "เอเจนต์นี้มีงานที่ยังไม่เสร็จ {count} งานแล้ว เริ่มงานอื่นเมื่องานใดงานหนึ่งสิ้นสุด",
   "error.backend.taskOpenLimitReached": "เอเจนต์นี้มีงานที่เปิดอยู่ {count} งาน ปิดงานหนึ่ง แล้วเริ่มหรือเปิดงานอื่น",

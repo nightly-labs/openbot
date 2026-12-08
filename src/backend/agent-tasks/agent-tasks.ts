@@ -27,7 +27,13 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect, Schema, Semaphore } from "effect";
 import { z } from "zod";
 import type { ConversationRuntime } from "../agent/conversation-runtime";
-import { TASK_REPORT_CUT_MARK, type TaskReportState, visualReplyMessageId } from "../agent/delivery-content";
+import {
+  TASK_REPORT_CUT_MARK,
+  TASK_UPDATE_KINDS,
+  type TaskReportState,
+  taskUpdateText,
+  visualReplyMessageId,
+} from "../agent/delivery-content";
 import type { TaskLanes } from "../agent/drain-scheduler";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "../agent/routine-tools";
 import {
@@ -53,7 +59,14 @@ export const MESSAGE_TASK_TOOL = "message_task";
 
 export const CLOSE_TASK_TOOL = "close_task";
 
-const TASK_TOOLS: ReadonlySet<string> = new Set([START_TASK_TOOL, MESSAGE_TASK_TOOL, CLOSE_TASK_TOOL]);
+export const REPORT_TO_AGENT_TOOL = "report_to_agent";
+
+const TASK_TOOLS: ReadonlySet<string> = new Set([
+  START_TASK_TOOL,
+  MESSAGE_TASK_TOOL,
+  CLOSE_TASK_TOOL,
+  REPORT_TO_AGENT_TOOL,
+]);
 
 const TASK_REPORT_ANSWER_LIMIT = 6000;
 
@@ -77,6 +90,11 @@ export const closeTaskToolSchema = z.strictObject({
   taskId: taskIdSchema,
 });
 
+export const reportToAgentToolSchema = z.strictObject({
+  kind: z.enum(TASK_UPDATE_KINDS),
+  text: z.string().trim().min(1).max(INPUT_LIMITS.messageText),
+});
+
 export interface AgentTasksHooks {
   emit(event: AgentEvent): void;
   agent(agentId: string): AgentSummary | undefined;
@@ -94,6 +112,7 @@ export interface AgentTaskCaller {
   agentId: string;
   inExecutionThread: boolean;
   requesterIds: readonly string[];
+  taskId?: string | null;
 }
 
 export class AgentTaskBranchFailed extends Schema.TaggedError<AgentTaskBranchFailed>()("AgentTaskBranchFailed", {
@@ -554,6 +573,13 @@ export class AgentTasks implements TaskLanes {
     caller: AgentTaskCaller,
   ): Effect.fn.Return<OpenBotToolResponse | null> {
     if (!TASK_TOOLS.has(params.tool)) return null;
+    if (params.tool === REPORT_TO_AGENT_TOOL) {
+      const parsed = reportToAgentToolSchema.safeParse(params.arguments);
+      const task = caller.inExecutionThread && caller.taskId ? this.#startedBy(caller.agentId, caller.taskId) : null;
+      if (!parsed.success || !task || task.closedAt !== null)
+        return openBotToolFailure(sourceText("error.backend.taskReportInvalid"));
+      return yield* this.#reportUpdate(params, task, parsed.data);
+    }
     if (params.tool === MESSAGE_TASK_TOOL) {
       const parsed = messageTaskToolSchema.safeParse(params.arguments);
       if (!parsed.success) return openBotToolFailure(sourceText("error.backend.taskControlInvalid"));
@@ -576,6 +602,39 @@ export class AgentTasks implements TaskLanes {
     const task = this.#store.task(taskId);
     return task && isStartedTask(task) && task.agentId === agentId ? task : null;
   }
+
+  readonly #reportUpdate = Effect.fn("AgentTasks.reportUpdate")(function* (
+    this: AgentTasks,
+    params: DynamicToolCallParams,
+    task: AgentThreadRecord,
+    input: z.infer<typeof reportToAgentToolSchema>,
+  ): Effect.fn.Return<OpenBotToolResponse> {
+    const queued = yield* this.#mailbox
+      .enqueue({
+        sender: { kind: "agent", agentId: task.agentId },
+        requesterIds: this.#mailbox.taskRequesterIds(task.taskId),
+        senderTaskId: task.taskId,
+        recipientAgentIds: [task.agentId],
+        text: taskUpdateText(input.kind, input.text),
+        replyToMessageId: null,
+        expectsReply: false,
+        idempotencyKey: `task-update:${createHash("sha256")
+          .update(JSON.stringify([task.taskId, params.turnId, params.callId]))
+          .digest("hex")}`,
+      })
+      .pipe(
+        Effect.as(true),
+        Effect.catch((failure) =>
+          Effect.sync(() => {
+            logger.warn("Could not queue a task update.", { agentId: task.agentId, error: failure.cause });
+            return false;
+          }),
+        ),
+      );
+    if (!queued) return openBotToolFailure(sourceText("error.backend.taskReportFailed"));
+    this.#hooks.queued(task.agentId);
+    return openBotToolResult({ status: "sent", kind: input.kind, taskId: task.taskId });
+  });
 
   readonly #message = Effect.fn("AgentTasks.message")(function* (
     this: AgentTasks,

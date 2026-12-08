@@ -559,6 +559,9 @@ export const messages = {
     "Nadaj zadaniu tytuł o długości maksymalnie 120 znaków i opis, który mówi, co zrobić.",
   "error.backend.taskControlInvalid":
     "Podaj taskId zadania, które zostało przez Ciebie uruchomione. Wiadomość wymaga też tekstu.",
+  "error.backend.taskReportInvalid":
+    "Wywołaj to tylko w zadaniu rozpoczętym przez twojego agenta, z rodzajem (result, blocker lub question) i tekstem.",
+  "error.backend.taskReportFailed": "OpenBot nie mógł wysłać raportu. Spróbuj ponownie później.",
   "error.backend.taskOwnChatOnly":
     "Zadanie możesz rozpocząć tylko z własnego czatu. Kanał, rozmowa w komunikatorze ani inne zadanie nie mogą go rozpocząć.",
   "error.backend.taskUnfinishedLimit":

@@ -492,6 +492,9 @@ export const messages = {
   "error.backend.taskTitleRequired": "請給任務起一個簡短的標題。",
   "error.backend.taskToolInvalid": "標題不超過 120 個字元，並寫明要做什麼。",
   "error.backend.taskControlInvalid": "請提供你啟動的任務的 taskId。訊息還需要文字。",
+  "error.backend.taskReportInvalid":
+    "只能在你的助手啟動的任務中呼叫此工具，並提供型別（result、blocker 或 question）和文字。",
+  "error.backend.taskReportFailed": "OpenBot 無法傳送報告。請稍後重試。",
   "error.backend.taskOwnChatOnly": "只能在自己的對話中啟動任務。頻道、訊息對話或其他任務都無法啟動任務。",
   "error.backend.taskUnfinishedLimit": "該助手已有 {count} 個未完成的任務。請等其中一個結束後再啟動新任務。",
   "error.backend.taskOpenLimitReached": "該助手有 {count} 個未關閉的任務。請關閉一個任務，再啟動或開啟其他任務。",

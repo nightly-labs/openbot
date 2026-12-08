@@ -585,6 +585,9 @@ export const messages = {
     "Geef de taak een titel van maximaal 120 tekens en een korte opdracht die zegt wat er moet gebeuren.",
   "error.backend.taskControlInvalid":
     "Geef de taskId van een taak die je hebt gestart. Een bericht heeft ook tekst nodig.",
+  "error.backend.taskReportInvalid":
+    "Roep dit alleen aan in een taak die je agent heeft gestart, met een soort (result, blocker of question) en tekst.",
+  "error.backend.taskReportFailed": "OpenBot kon het verslag niet versturen. Probeer het later opnieuw.",
   "error.backend.taskOwnChatOnly":
     "Start een taak alleen vanuit je eigen chat. Een kanaal, een berichtengesprek of een andere taak kan er geen starten.",
   "error.backend.taskUnfinishedLimit":

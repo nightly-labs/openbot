@@ -584,6 +584,9 @@ export const messages = {
     "Dê à tarefa um título de no máximo 120 caracteres e uma instrução que diga o que fazer.",
   "error.backend.taskControlInvalid":
     "Informe o taskId de uma tarefa que você iniciou. Uma mensagem também precisa de texto.",
+  "error.backend.taskReportInvalid":
+    "Chame isto só numa tarefa que o seu agente iniciou, com um tipo (result, blocker ou question) e um texto.",
+  "error.backend.taskReportFailed": "O OpenBot não conseguiu enviar o relatório. Tente novamente mais tarde.",
   "error.backend.taskOwnChatOnly":
     "Inicie uma tarefa só a partir do seu próprio chat. Um canal, uma conversa de mensagens ou outra tarefa não pode iniciar uma.",
   "error.backend.taskUnfinishedLimit":

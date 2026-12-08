@@ -563,6 +563,9 @@ export const messages = {
   "error.backend.taskTitleRequired": "Дайте задаче короткое название.",
   "error.backend.taskToolInvalid": "Дайте задаче название не длиннее 120 символов и описание того, что нужно сделать.",
   "error.backend.taskControlInvalid": "Укажите taskId задачи, которую вы запустили. Сообщению также нужен текст.",
+  "error.backend.taskReportInvalid":
+    "Вызывайте это только в задаче, которую начал ваш агент, с типом (result, blocker или question) и текстом.",
+  "error.backend.taskReportFailed": "OpenBot не удалось отправить отчёт. Повторите попытку позже.",
   "error.backend.taskOwnChatOnly":
     "Задачу можно начать только из своего чата. Канал, диалог в мессенджере или другая задача не может её начать.",
   "error.backend.taskUnfinishedLimit":

@@ -569,6 +569,9 @@ export const messages = defineMessages("error.backend", {
   "error.backend.taskTitleRequired": "Give the task a short title.",
   "error.backend.taskToolInvalid": "Give the task a title of at most 120 characters and a brief that says what to do.",
   "error.backend.taskControlInvalid": "Give the taskId of a task that you started. A message also needs text.",
+  "error.backend.taskReportInvalid":
+    "Call this only in a task that your agent started, with a kind (result, blocker or question) and text.",
+  "error.backend.taskReportFailed": "OpenBot could not send the report. Try again later.",
   "error.backend.taskOwnChatOnly":
     "Start a task only from your own chat. A channel, a messaging conversation or another task cannot start one.",
   "error.backend.taskUnfinishedLimit":

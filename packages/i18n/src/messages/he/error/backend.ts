@@ -523,6 +523,9 @@ export const messages = {
   "error.backend.taskTitleRequired": "יש לתת למשימה כותרת קצרה.",
   "error.backend.taskToolInvalid": "יש לתת למשימה כותרת של עד 120 תווים ותקציר שאומר מה לעשות.",
   "error.backend.taskControlInvalid": "יש לציין taskId של משימה שהתחלת. הודעה צריכה גם טקסט.",
+  "error.backend.taskReportInvalid":
+    "יש לקרוא לכלי הזה רק בתוך משימה שהסוכן שלך התחיל, עם סוג (result, blocker או question) וטקסט.",
+  "error.backend.taskReportFailed": "OpenBot לא הצליח לשלוח את הדיווח. יש לנסות שוב מאוחר יותר.",
   "error.backend.taskOwnChatOnly":
     "יש להתחיל משימה רק מהצ'אט שלך. ערוץ, שיחת הודעות או משימה אחרת אינם יכולים להתחיל משימה.",
   "error.backend.taskUnfinishedLimit":

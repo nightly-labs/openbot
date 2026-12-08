@@ -41,6 +41,7 @@ import {
   restatedContinuationInput,
   type TagReferenceSource,
   type TaskReportState,
+  withoutTaskUpdateMark,
 } from "./delivery-content";
 import type { StopNote } from "./developer-instructions";
 import type { DuplicationGate } from "./duplication-gate";
@@ -1138,7 +1139,7 @@ export class DrainScheduler {
           replyToMessageId: item.replyToMessageId,
           attachments: item.attachments,
           delivery: { id: item.id, status: "starting", position: null },
-          text: item.text,
+          text: senderTaskId ? withoutTaskUpdateMark(item.text) : item.text,
           createdAt: item.createdAt,
           status: "completed",
           ...(item.sender.kind === "agent"
