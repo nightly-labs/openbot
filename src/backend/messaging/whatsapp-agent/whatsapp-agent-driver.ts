@@ -267,6 +267,10 @@ class WhatsAppAgentAdapter implements MessagingAdapter {
     return firstId ?? "";
   });
 
+  fileBytesLimit(file: MessagingAnswerFile): number {
+    return outboundFile(file).limit;
+  }
+
   readonly upload = Effect.fnUntraced(function* (
     this: WhatsAppAgentAdapter,
     target: MessageTarget,

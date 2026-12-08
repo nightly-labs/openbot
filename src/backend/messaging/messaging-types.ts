@@ -169,6 +169,7 @@ export interface MessagingAdapter {
     embeds: DiscordEmbed[],
   ): Effect.Effect<string, MessagingAdapterError>;
   rememberPost?(target: MessageTarget, postId: string, text: string): void;
+  fileBytesLimit?(file: MessagingAnswerFile): number;
   upload(
     target: MessageTarget,
     files: MessagingAnswerFile[],
