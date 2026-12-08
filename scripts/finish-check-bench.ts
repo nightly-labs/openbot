@@ -17,6 +17,7 @@ import {
   finishCheckGap,
   finishCheckPrompt,
   ROUTINE_RUN_AUTHOR,
+  routineResultSummary,
 } from "../src/backend/agent/finish-check";
 import { generateTextWithoutTools, startToolless, stopToolless } from "../src/backend/agent/profile-generation";
 import type { AgentClient } from "../src/backend/agent-client";
@@ -112,6 +113,7 @@ const ROUTINE_CLOCK = {
   now: "2026-11-18T16:41:00.000Z",
   requestedAt: "2026-11-18T16:40:00.000Z",
   timezone: "Europe/Warsaw",
+  userTimezone: true,
 };
 function routineStep(
   name: string,
@@ -127,24 +129,28 @@ function routineStep(
     ...(failed
       ? {}
       : {
-          result: JSON.stringify({
-            id: "5f0c2a9e-7b1d-4c3e-9a8f-2d6b1e4c7a90",
-            name,
-            instruction,
-            active: true,
-            timezone: ROUTINE_CLOCK.timezone,
-            trigger: {
-              id: "8c1d3e5f-2a4b-4c6d-8e0f-1a3b5c7d9e2f",
-              routineId: "5f0c2a9e-7b1d-4c3e-9a8f-2d6b1e4c7a90",
-              schedule,
-              nextRunAt,
-              createdAt: at,
-              updatedAt: at,
-            },
-            createdAt: at,
-            updatedAt: at,
-            agentId: "3b7e9d1f-6c2a-4e8b-a0d4-9f1e3c5b7a2d",
-          }),
+          result:
+            routineResultSummary(
+              "openbot.create_routine",
+              JSON.stringify({
+                id: "5f0c2a9e-7b1d-4c3e-9a8f-2d6b1e4c7a90",
+                name,
+                instruction,
+                active: true,
+                timezone: ROUTINE_CLOCK.timezone,
+                trigger: {
+                  id: "8c1d3e5f-2a4b-4c6d-8e0f-1a3b5c7d9e2f",
+                  routineId: "5f0c2a9e-7b1d-4c3e-9a8f-2d6b1e4c7a90",
+                  schedule,
+                  nextRunAt,
+                  createdAt: at,
+                  updatedAt: at,
+                },
+                createdAt: at,
+                updatedAt: at,
+                agentId: "3b7e9d1f-6c2a-4e8b-a0d4-9f1e3c5b7a2d",
+              }),
+            ) ?? "",
         }),
   };
 }

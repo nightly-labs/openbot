@@ -87,6 +87,7 @@ import {
   finishCheckGap,
   namesRoutineOnlyTool,
   ROUTINE_RUN_AUTHOR,
+  routineResultSummary,
 } from "./finish-check";
 import { readCapturedSteps } from "./handoff-tool-steps";
 import type { ImageGenRuntime } from "./image-gen-runtime";
@@ -334,7 +335,7 @@ export interface TurnHooks {
   redactMcp(text: string): string;
   modelTextMask(): ModelTextMask;
   checkFinish?(agentId: string, input: FinishCheckInput): Effect.Effect<FinishCheckResult | null>;
-  requestTimezone?(deliveryId: string): string;
+  requestTimezone?(deliveryId: string): { timezone: string; userTimezone: boolean };
   awaitsChannelResult(agentId: string, taskId: string | null): boolean;
   routineRunEndedQuiet?(turnId: string): void;
   emitToolUsage(usage: ToolUsageSignal): void;
@@ -1132,7 +1133,7 @@ export class TurnLifecycle {
     const requestDeliveries = linked && origin ? [origin] : deliveries;
     const requestFromUser = requestDeliveries.every(({ delivery }) => delivery.sender.kind === "user");
     const firstRequest = requestDeliveries[0]?.delivery;
-    const timezone = firstRequest && this.#hooks.requestTimezone?.(firstRequest.id);
+    const zone = firstRequest && this.#hooks.requestTimezone?.(firstRequest.id);
     const userTurn =
       requestFromUser && deliveries.length > 0 && deliveries.every(({ delivery }) => delivery.sender.kind === "user");
     const lineAuthor = (message: ConversationMessage): FinishCheckChatLine["author"] =>
@@ -1199,8 +1200,8 @@ export class TurnLifecycle {
       ...(completedForms.length > 0 ? { completedForms } : {}),
       continuations,
       ...(awaitsTeammate ? { awaitsTeammate } : {}),
-      ...(firstRequest && timezone
-        ? { clock: { now: new Date().toISOString(), requestedAt: firstRequest.createdAt, timezone } }
+      ...(firstRequest && zone
+        ? { clock: { now: new Date().toISOString(), requestedAt: firstRequest.createdAt, ...zone } }
         : {}),
     };
     const mayContinue = () =>
@@ -4870,7 +4871,13 @@ export class TurnLifecycle {
           ? {}
           : {
               tool: toolCallName(item),
-              result: completed ? toolResultText(item, (text) => redactText(this.#hooks.redactMcp(text))) : null,
+              result: completed
+                ? toolResultText(
+                    item,
+                    (text) => redactText(this.#hooks.redactMcp(text)),
+                    (text) => routineResultSummary(toolCallName(item), text),
+                  )
+                : null,
               evidence: completed ? toolEvidence(item) : null,
             }),
       });

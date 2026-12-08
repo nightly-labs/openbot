@@ -65,6 +65,7 @@ export interface FinishCheckClock {
   now: string;
   requestedAt: string;
   timezone: string;
+  userTimezone: boolean;
 }
 
 const ROUTINE_CHANGE_TOOL = /(?:^|[._])(?:create_routine|update_routine)$/;
@@ -98,25 +99,24 @@ function clockLines(clock: FinishCheckClock | undefined): string[] {
   if (requestedAt === null || now === null) return [];
   return [
     "",
-    `Time zone of the request: ${clock.timezone}. The request was sent on ${requestedAt}. It is now ${now}. Read times such as today, tomorrow, or in 2 hours in the request from the time it was sent.`,
+    `${clock.userTimezone ? "Time zone of the user" : "The user's time zone is not known. Time zone of the computer that runs OpenBot"}: ${clock.timezone}. The request was sent on ${requestedAt}. It is now ${now}. Read times such as today, tomorrow, or in 2 hours in the request from the time it was sent.`,
   ];
 }
 
-function routineChange(step: FinishCheckStep): string | null {
-  if (!step.tool || !step.result || !ROUTINE_CHANGE_TOOL.test(step.tool)) return null;
+const ACTIVE_ROUTINE = "active routine:";
+
+export function routineResultSummary(tool: string | null, result: string): string | null {
+  if (!tool || !ROUTINE_CHANGE_TOOL.test(tool)) return null;
   let routine: unknown;
   try {
-    routine = JSON.parse(step.result);
+    routine = JSON.parse(result);
   } catch {
     return null;
   }
   if (!isRoutineFields(routine)) return null;
   const { schedule, nextRunAt } = routine.trigger;
   const nextRun = localTime(nextRunAt, routine.timezone) ?? nextRunAt;
-  return clip(
-    `active ${routine.active}, schedule ${JSON.stringify(schedule)}, next run ${nextRun} in ${routine.timezone}, routine "${oneLine(routine.name)}", task: ${oneLine(routine.instruction)}`,
-    RESULT_CHARACTERS,
-  );
+  return `${routine.active ? ACTIVE_ROUTINE : "paused routine:"} schedule ${JSON.stringify(schedule)}, next run ${nextRun} in ${routine.timezone}, name "${oneLine(routine.name)}", task: ${oneLine(routine.instruction)}`;
 }
 
 const clip = (text: string, limit: number) =>
@@ -212,7 +212,7 @@ function stepLine(step: FinishCheckStep): string {
   const outcome = step.failed
     ? clip(` (failed${step.error ? `: ${oneLine(step.error)}` : ""})`, RESULT_CHARACTERS)
     : step.result
-      ? ` → ${routineChange(step) ?? resultPart(step.result)}`
+      ? ` → ${resultPart(step.result)}`
       : "";
   return `- ${clip(what, STEP_CHARACTERS)}${outcome}`;
 }
@@ -232,7 +232,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     (message) => message.author === ROUTINE_RUN_AUTHOR,
   );
   const routineToolUsed = tools.some((step) => step.tool?.includes("routine"));
-  const routineChanged = tools.some((step) => !step.failed && step.tool && ROUTINE_CHANGE_TOOL.test(step.tool));
+  const routineChanged = tools.some((step) => !step.failed && step.result?.startsWith(ACTIVE_ROUTINE));
   return [
     `${FINISH_CHECK_MARKER}. You check whether an AI agent finished the user's request. You do not do the work, and you do not talk to the user. Answer with one JSON object only.`,
     "",
@@ -326,7 +326,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     'When the request names a number of items or asks for all or each of a list, compare that number with the items that the agent finished. Fewer is "continue". When the agent stops after a part, such as a batch, and asks whether to go on with work that the request already asked for, choose "continue", not "user".',
     ...(routineChanged
       ? [
-          "When the request asks for work at a later time or on a repeat, such as a reminder, a check at a time, or a daily task, a routine step that did not fail and does not show active false does that work: OpenBot runs the routine at its time. That part of the request is done. Do not tell the agent to do that work now, to check the routine again, or to move its time by a few minutes. A part of the request that is for now is still checked.",
+          `When the request asks for work at a later time or on a repeat, such as a reminder, a check at a time, or a daily task, a tool step whose result starts with "${ACTIVE_ROUTINE}" does that work: OpenBot runs the routine at its time. That part of the request is done. Do not tell the agent to do that work now, to check the routine again, or to move its time by a few minutes. A part of the request that is for now is still checked.`,
         ]
       : []),
     ...(input.requestFromUser && (routineRunShown || routineToolUsed)

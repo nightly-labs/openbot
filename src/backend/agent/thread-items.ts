@@ -641,8 +641,15 @@ export function toolEvidence(item: ThreadItem): string | null {
     .digest("base64url");
 }
 
-export function toolResultText(item: ThreadItem, redact: (text: string) => string): string | null {
-  return toolFailed(item) ? null : boundedResultText(item, resultParts(item), redact);
+export function toolResultText(
+  item: ThreadItem,
+  redact: (text: string) => string,
+  summary: (text: string) => string | null = () => null,
+): string | null {
+  if (toolFailed(item)) return null;
+  const parts = resultParts(item);
+  const summarized = summary(parts.join("\n"));
+  return boundedResultText(item, summarized === null ? parts : [summarized], redact);
 }
 
 export function toolCallName(item: ThreadItem): string | null {
