@@ -593,6 +593,19 @@ export const messages = {
     "Naturale: gli agenti inviano brevi aggiornamenti mentre lavorano e la chat li mostra. Classico: gli agenti rispondono una sola volta, alla fine.",
   "mobile.server.settings.responseStyleNatural": "Naturale",
   "mobile.server.settings.responseStyleClassic": "Classico",
+  "mobile.server.settings.customBehavior": "Comportamento personalizzato",
+  "mobile.server.settings.sharedInstructions": "Su di me e regole",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "Ogni agente su questo server legge questi testi. Dove le istruzioni proprie di un agente sono diverse, valgono le sue istruzioni. Gli agenti li usano anche nelle chat di ogni membro di questo server.",
+  "mobile.server.settings.aboutUser": "Su di me",
+  "mobile.server.settings.aboutUserPlaceholder": "Il tuo nome, il tuo lavoro e ciò che gli agenti devono sapere di te.",
+  "mobile.server.settings.sharedRules": "Regole per ogni agente",
+  "mobile.server.settings.sharedRulesPlaceholder":
+    "Ad esempio: scrivi in inglese britannico. Chiedi prima di inviare un’email.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "Impossibile caricare Su di me e le regole.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "Impossibile salvare il testo. Riprova.",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "Aggiorna OpenBot su questo server per cambiare qui Su di me e le regole.",
   "mobile.server.settings.personalityLoadFailed": "Impossibile caricare la personalità del server.",
   "mobile.server.settings.personalitySaveFailed": "Impossibile salvare lo stile di risposta. Riprova.",
   "mobile.server.settings.personalityUnsupported":
