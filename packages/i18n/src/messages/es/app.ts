@@ -63,6 +63,8 @@ export const messages = {
   "app.rail.dashboard": "Panel",
   "app.rail.marketplace": "Marketplace",
   "app.rail.settings": "Ajustes",
+  "app.rail.removeBackdrop": "Quitar fondo",
+  "app.rail.backdropRemoved": "El fondo se quitó.",
   "app.rail.hideItem": "Ocultar {name}",
   "app.rail.showItem": "Mostrar {name}",
   "app.rail.itemHidden": "Elemento oculto: {name}",

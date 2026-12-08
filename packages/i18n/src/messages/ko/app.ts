@@ -62,6 +62,8 @@ export const messages = {
   "app.rail.dashboard": "대시보드",
   "app.rail.marketplace": "마켓플레이스",
   "app.rail.settings": "설정",
+  "app.rail.removeBackdrop": "배경 제거",
+  "app.rail.backdropRemoved": "배경을 제거했습니다.",
   "app.rail.hideItem": "{name} 숨기기",
   "app.rail.showItem": "{name} 표시",
   "app.rail.itemHidden": "{name}을(를) 숨겼어요",

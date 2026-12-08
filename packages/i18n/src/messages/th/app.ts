@@ -69,6 +69,8 @@ export const messages = {
   "app.rail.dashboard": "แดชบอร์ด",
   "app.rail.marketplace": "มาร์เก็ตเพลส",
   "app.rail.settings": "การตั้งค่า",
+  "app.rail.removeBackdrop": "เอาพื้นหลังออก",
+  "app.rail.backdropRemoved": "เอาพื้นหลังออกแล้ว",
   "app.rail.hideItem": "ซ่อน {name}",
   "app.rail.showItem": "แสดง {name}",
   "app.rail.itemHidden": "ซ่อน {name} แล้ว",

@@ -71,6 +71,8 @@ export const messages = defineMessages("app", {
   "app.rail.dashboard": "Dashboard",
   "app.rail.marketplace": "Marketplace",
   "app.rail.settings": "Settings",
+  "app.rail.removeBackdrop": "Remove backdrop",
+  "app.rail.backdropRemoved": "The backdrop is removed.",
   "app.rail.hideItem": "Hide {name}",
   "app.rail.showItem": "Show {name}",
   "app.rail.itemHidden": "{name} is hidden",

@@ -152,6 +152,7 @@ function RailPreview(props: {
   onCreditMove?: () => void;
   hiddenItems?: readonly PageRailHideableItem[];
   crm?: boolean;
+  backdrop?: boolean;
 }) {
   const { t } = useText();
   const [current, setCurrent] = createSignal<PageRailPage | null>("agents");
@@ -160,6 +161,7 @@ function RailPreview(props: {
   const [creditAsk, setCreditAsk] = createSignal(props.creditAsk);
   const [hidden, setHidden] = createSignal<readonly PageRailHideableItem[]>(props.hiddenItems ?? []);
   const [paceShown, setPaceShown] = createSignal<readonly string[]>([]);
+  const [backdrop, setBackdrop] = createSignal(props.backdrop ?? false);
   function crmAction(): (() => void) | undefined {
     if (!props.crm) return undefined;
     return () => setCurrent("crm");
@@ -238,6 +240,7 @@ function RailPreview(props: {
               onSendFeedback={fn()}
             />
           }
+          onRemoveBackdrop={backdrop() ? () => setBackdrop(false) : undefined}
         />
       </div>
     </div>
@@ -353,6 +356,10 @@ export const CreditsAgentsOff: Story = {
 
 export const CreditsLarge: Story = {
   args: { creditBalance: 48_250.5, creditAgents: true },
+};
+
+export const BackdropShown: Story = {
+  args: { backdrop: true },
 };
 
 export const HiddenItems: Story = {
