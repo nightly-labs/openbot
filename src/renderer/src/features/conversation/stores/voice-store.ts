@@ -107,6 +107,7 @@ export interface VoiceStoreDeps {
   viewIsMounted: () => boolean;
   setVoiceStopNotice?: (target: ConversationTarget, notice: VoiceStopNotice | null) => void;
   offerVoiceLanguageChoice?: (target: ConversationTarget, reason: VoiceLanguageChoiceReason) => void;
+  withdrawNoSpeechLanguageChoice?: (target: ConversationTarget) => void;
   hooks: VoiceSubmitHooks;
   thread?: VoiceThreadHooks;
 }
@@ -146,6 +147,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         (threadKey !== undefined && deps.thread?.besideDraftKey?.() === threadKey));
     if (threadKey === undefined) {
       deps.setVoiceStopNotice?.(target, null);
+      deps.withdrawNoSpeechLanguageChoice?.(target);
       deps.clearConversationError(target);
       deps.setComposerError(null);
     }

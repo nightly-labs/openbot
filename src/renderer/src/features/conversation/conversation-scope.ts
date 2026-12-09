@@ -1148,6 +1148,12 @@ export function createConversationViewScope(props: ConversationProps) {
     offerVoiceLanguageChoice: (target, reason) => {
       if (reason === "noSpeech" || claimVoiceLanguageNotice()) setVoiceLanguageChoice({ ...target, reason });
     },
+    withdrawNoSpeechLanguageChoice: (target) =>
+      setVoiceLanguageChoice((current) =>
+        current?.reason === "noSpeech" && current.agentId === target.agentId && current.serverId === target.serverId
+          ? null
+          : current,
+      ),
     hooks: {
       saveEdit: (...args) => actions.saveQueuedMessageEdit(...args),
       submit: (...args) => actions.submitMessage(...args),
@@ -1303,9 +1309,13 @@ export function createConversationViewScope(props: ConversationProps) {
     const voice = conversationRuntime(props).voice;
     const { t, errorMessage } = currentText();
     try {
-      const { saved, preferredLanguages } = await voice.getSettings();
-      if (saved) return;
-      await voice.setSettings({ modelId: "whisper-turbo", language: AUTOMATIC_VOICE_LANGUAGE, preferredLanguages });
+      const settings = await voice.getSettings();
+      if (!settings.saved || settings.modelId !== "whisper-turbo")
+        await voice.setSettings({
+          modelId: "whisper-turbo",
+          language: AUTOMATIC_VOICE_LANGUAGE,
+          preferredLanguages: settings.preferredLanguages,
+        });
     } catch (error) {
       setConversationError(target, errorMessage(error, t("settings.voice.saveFailed")));
       return;
