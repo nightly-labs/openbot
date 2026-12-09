@@ -413,7 +413,7 @@ function keepBounded<V>(map: Map<string, V>, key: string, value: V): void {
 }
 
 type FinishCheckOutcome =
-  | { kind: "verdict"; gap: string | null; continues: boolean }
+  | { kind: "verdict"; gap: string | null; needsUser: boolean }
   | { kind: "aborted" }
   | { kind: "unavailable" };
 
@@ -422,7 +422,7 @@ const CHECK_UNAVAILABLE: FinishCheckOutcome = { kind: "unavailable" };
 
 function planCheckOutcome(checked: FinishCheckOutcome): PlanCheckOutcome {
   if (checked.kind === "aborted") return "aborted";
-  return checked.kind === "unavailable" || checked.continues ? "continue" : "pause";
+  return checked.kind === "verdict" && checked.needsUser ? "pause" : "continue";
 }
 
 interface HeldNoAnswerNotice {
@@ -1235,13 +1235,13 @@ export class TurnLifecycle {
         if (!mayContinue()) return CHECK_ABORTED;
         if (result === null) return CHECK_UNAVAILABLE;
         const gap = finishCheckGap(result);
-        if (gap === null || !userTurn || !namesRoutineOnlyTool(gap))
-          return { kind: "verdict", gap, continues: result.verdict === "continue" };
+        const needsUser = result.verdict === "user" || result.verdict === "blocked";
+        if (gap === null || !userTurn || !namesRoutineOnlyTool(gap)) return { kind: "verdict", gap, needsUser };
         logger.info("A finish check asked for a routine-only tool in a user's request, so the request ends.", {
           agentId,
           turnId,
         });
-        return { kind: "verdict", gap: null, continues: false };
+        return { kind: "verdict", gap: null, needsUser };
       }),
       Effect.catchCause((cause) =>
         Effect.sync(() => {
@@ -3701,10 +3701,16 @@ export class TurnLifecycle {
       const heldNoAnswerNotice = turnShowsResult ? undefined : this.#heldNoAnswerNotice(requestTurnIds);
       const checkedAnswer =
         latestAssistant?.text ?? (heldNoAnswerNotice !== undefined && toolSteps.length > 0 ? "" : undefined);
+      const checksOpenPlan =
+        continueMode === "allowed" && turnPlan?.steps.some((step) => step.status !== "completed") === true;
       const finishCheck: FinishCheckMode =
         checkedAnswer === undefined ||
         this.#hooks.checkFinish === undefined ||
-        (toolSteps.length === 0 && !leavesWorkUndone(checkedAnswer) && !awaitsEarlierRequest && origin === null)
+        (toolSteps.length === 0 &&
+          !leavesWorkUndone(checkedAnswer) &&
+          !awaitsEarlierRequest &&
+          origin === null &&
+          !checksOpenPlan)
           ? "no"
           : continueMode;
       const proposed =
