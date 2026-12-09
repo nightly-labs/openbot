@@ -92,6 +92,7 @@ import { useChannels } from "@/features/channels/components/use-channels";
 import { OnboardingFlow } from "@/features/onboarding/components/onboarding-flow";
 import { useHomeOnboarding } from "@/features/onboarding/context/home-onboarding-context";
 import { useRatingAskGate } from "@/features/rating-ask/model/use-rating-ask-gate";
+import { workloadProbe } from "@/features/screen-metrics/workload-probe";
 import {
   HOME_SEARCH_HEIGHT,
   HomeSearchBar,
@@ -988,6 +989,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                   }}
                   onContentSizeChange={(_width, height) => {
                     dragScroll.current.content = height;
+                    if (rows.length > 0) workloadProbe?.listShown();
                   }}
                   itemLayoutAnimation={
                     listReveal.finished && sidebar?.layout !== collapseLayout ? LIST_REFLOW : undefined
