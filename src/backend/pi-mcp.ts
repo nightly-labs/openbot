@@ -85,8 +85,11 @@ export interface PiMcpExtension {
   path: string;
   environment: Record<string, string>;
   secrets: string[];
-  replySecrets: string[];
   close: () => Effect.Effect<void, import("./provider-client-effects").ProviderClientOperationError>;
+}
+
+export interface PiMcpServerExtension extends PiMcpExtension {
+  replySecrets: string[];
 }
 
 export interface PiStdioRelayOptions {
@@ -182,5 +185,5 @@ export const createPiMcpExtension = Effect.fn("PiMcp.createExtension")(function*
         closeRelays,
         providerCall(() => rm(folder, { recursive: true, force: true })),
       ),
-  } satisfies PiMcpExtension;
+  } satisfies PiMcpServerExtension;
 });
