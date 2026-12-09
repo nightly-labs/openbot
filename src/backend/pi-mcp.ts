@@ -11,6 +11,9 @@ import { OPENBOT_DYNAMIC_TOOLS } from "./openbot-tools";
 import { COMPUTER_USE_GUIDE_URI, piMcpServerName } from "./pi-mcp-names";
 import { providerCall } from "./provider-client-effects";
 
+const PI_RESTORED_MCP_WAIT_MS = 10_000;
+const PI_RESTORED_MCP_POLL_MS = 100;
+
 const EXTENSION = String.raw`export default function (pi) {
   pi.on("tool_result", (event) => {
     if (event.toolName !== "tool_search" || event.isError) return undefined;
@@ -25,6 +28,29 @@ const EXTENSION = String.raw`export default function (pi) {
   globalThis[slot] ??= JSON.parse(process.env.OPENBOT_PI_MCP_SERVERS || "[]");
   delete process.env.OPENBOT_PI_MCP_SERVERS;
   for (const server of globalThis[slot]) pi.registerMcpServer(server.name, server.config);
+  const deferredPrefixes = globalThis[slot]
+    .filter((server) => server.config.exposure === "deferred")
+    .map((server) => "mcp__" + server.name + "__");
+  let restoreChecked = false;
+  pi.on("before_agent_start", async (_event, ctx) => {
+    if (restoreChecked || deferredPrefixes.length === 0 || typeof pi.getAllTools !== "function") return undefined;
+    restoreChecked = true;
+    const restored = new Set();
+    for (const entry of ctx.sessionManager?.getBranch?.() ?? []) {
+      const message = entry.type === "message" ? entry.message : undefined;
+      if (message?.role !== "system") continue;
+      for (const tool of message.toolsRemoved ?? []) restored.delete(tool.name);
+      for (const tool of message.toolsAdded ?? []) restored.add(tool.name);
+    }
+    const waiting = [...restored].filter((name) => deferredPrefixes.some((prefix) => name.startsWith(prefix)));
+    const deadline = Date.now() + ${PI_RESTORED_MCP_WAIT_MS};
+    while (waiting.length > 0 && Date.now() < deadline && !ctx.signal?.aborted) {
+      const registered = new Set(pi.getAllTools().map((tool) => tool.name));
+      if (waiting.every((name) => registered.has(name))) return undefined;
+      await new Promise((resolve) => setTimeout(resolve, ${PI_RESTORED_MCP_POLL_MS}));
+    }
+    return undefined;
+  });
   const workspace = Symbol.for("openbot.pi.workspace");
   pi.on("project_trust", (event) => {
     globalThis[workspace] ??= event.cwd;
