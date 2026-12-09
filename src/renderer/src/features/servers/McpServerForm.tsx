@@ -200,7 +200,9 @@ export function McpServerForm(props: McpServerFormProps) {
     let saved: McpServerConfig | null = null;
     try {
       if ((await signInAppReady()) && (!connects || (await connectBeforeSave(tested)))) {
+        const shown = test();
         saved = await props.tools.save(submitted());
+        if (props.id === null && shown && asksForSignInApp(shown)) holdSignInAppNeed(saved, shown);
       }
     } catch (error) {
       setState((current) => {
@@ -211,10 +213,7 @@ export function McpServerForm(props: McpServerFormProps) {
         current.saving = false;
       });
     }
-    if (!saved) return;
-    const shown = test();
-    if (props.id === null && shown && asksForSignInApp(shown)) holdSignInAppNeed(saved, shown);
-    props.onClose(saved);
+    if (saved) props.onClose(saved);
   }
 
   async function connectBeforeSave(tested: McpTestState | null): Promise<boolean> {
