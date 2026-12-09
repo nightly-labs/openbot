@@ -134,6 +134,10 @@ export const messages = {
     "{provider} a répété de nombreuses fois la même étape, donc OpenBot a arrêté ce tour. Renvoyez le message ou choisissez un autre modèle.",
   "error.agent.answerCutOff":
     "L’agent s’est arrêté avant de terminer sa réponse, donc la réponse n’est pas complète. Renvoyez le message.",
+  "error.agent.routineProviderStopped":
+    "Cette routine s’est arrêtée, car {provider} s’est arrêté de façon inattendue. Son travail n’est peut-être pas terminé. Demandez à l’agent de le terminer ou relancez la routine.",
+  "error.agent.routineRestarted":
+    "Cette routine s’est arrêtée, car OpenBot a redémarré. Son travail n’est peut-être pas terminé. Demandez à l’agent de le terminer ou relancez la routine.",
   "error.agent.compactionConnectionLost":
     "La connexion s’est interrompue pendant que l’agent compactait son contexte, la tâche s’est donc arrêtée. Vérifiez votre connexion internet, puis envoyez un message pour continuer.",
   "error.agent.compactionConnectionLostAddress":

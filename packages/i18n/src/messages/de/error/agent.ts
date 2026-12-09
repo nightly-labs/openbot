@@ -139,6 +139,10 @@ export const messages = {
     "{provider} hat denselben Schritt viele Male wiederholt, daher hat OpenBot diesen Durchgang beendet. Sende die Nachricht erneut oder wähle ein anderes Modell.",
   "error.agent.answerCutOff":
     "Der Agent hat angehalten, bevor er seine Antwort beendet hat, daher ist die Antwort nicht vollständig. Sende die Nachricht erneut.",
+  "error.agent.routineProviderStopped":
+    "Diese Routine wurde angehalten, weil {provider} unerwartet beendet wurde. Ihre Arbeit ist eventuell nicht vollständig. Bitte den Agenten, sie fertigzustellen, oder führe die Routine erneut aus.",
+  "error.agent.routineRestarted":
+    "Diese Routine wurde angehalten, weil OpenBot neu gestartet wurde. Ihre Arbeit ist eventuell nicht vollständig. Bitte den Agenten, sie fertigzustellen, oder führe die Routine erneut aus.",
   "error.agent.compactionConnectionLost":
     "Die Verbindung brach ab, während der Agent seinen Kontext komprimierte. Daher wurde die Aufgabe angehalten. Prüfe deine Internetverbindung und sende dann eine Nachricht, um fortzufahren.",
   "error.agent.compactionConnectionLostAddress":

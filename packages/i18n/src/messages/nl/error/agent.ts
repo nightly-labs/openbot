@@ -134,6 +134,10 @@ export const messages = {
     "{provider} herhaalde dezelfde stap vele keren, dus OpenBot heeft deze beurt gestopt. Stuur het bericht opnieuw of kies een ander model.",
   "error.agent.answerCutOff":
     "De agent stopte voordat het antwoord klaar was, dus het antwoord is niet volledig. Stuur het bericht opnieuw.",
+  "error.agent.routineProviderStopped":
+    "Deze routine is gestopt omdat {provider} onverwacht stopte. Het werk is misschien niet klaar. Vraag de agent om het af te maken, of voer de routine opnieuw uit.",
+  "error.agent.routineRestarted":
+    "Deze routine is gestopt omdat OpenBot opnieuw is gestart. Het werk is misschien niet klaar. Vraag de agent om het af te maken, of voer de routine opnieuw uit.",
   "error.agent.compactionConnectionLost":
     "De verbinding viel weg terwijl de agent zijn context comprimeerde, dus de taak is gestopt. Controleer je internetverbinding en stuur dan een bericht om verder te gaan.",
   "error.agent.compactionConnectionLostAddress":

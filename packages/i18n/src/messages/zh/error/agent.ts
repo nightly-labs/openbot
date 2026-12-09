@@ -103,6 +103,10 @@ export const messages = {
   "error.agent.repeatedStepStopped":
     "{provider} 多次重复了同一个步骤，因此 OpenBot 停止了该轮次。请重新发送消息，或选择其他模型。",
   "error.agent.answerCutOff": "智能体在完成回答之前停止了，因此回答不完整。请重新发送消息。",
+  "error.agent.routineProviderStopped":
+    "由于 {provider} 意外停止，此自动化任务已停止。它的工作可能没有完成。请让智能体完成它，或再次运行此自动化任务。",
+  "error.agent.routineRestarted":
+    "由于 OpenBot 已重新启动，此自动化任务已停止。它的工作可能没有完成。请让智能体完成它，或再次运行此自动化任务。",
   "error.agent.compactionConnectionLost":
     "助手压缩上下文时连接中断，因此任务已停止。请检查网络连接，然后发送消息以继续。",
   "error.agent.compactionConnectionLostAddress":

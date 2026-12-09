@@ -110,6 +110,10 @@ export const messages = {
   "error.agent.repeatedStepStopped":
     "كرر {provider} الخطوة نفسها مرات كثيرة، لذلك أوقف OpenBot هذا الدور. أرسل الرسالة مرة أخرى، أو اختر نموذجًا آخر.",
   "error.agent.answerCutOff": "توقف الوكيل قبل أن ينهي إجابته، لذلك الإجابة غير كاملة. أرسل الرسالة مرة أخرى.",
+  "error.agent.routineProviderStopped":
+    "توقفت هذه المهمة الدورية لأن {provider} توقف بشكل غير متوقع. قد لا يكون عملها مكتملًا. اطلب من الوكيل إكماله، أو شغّل المهمة الدورية مرة أخرى.",
+  "error.agent.routineRestarted":
+    "توقفت هذه المهمة الدورية لأن OpenBot أُعيد تشغيله. قد لا يكون عملها مكتملًا. اطلب من الوكيل إكماله، أو شغّل المهمة الدورية مرة أخرى.",
   "error.agent.compactionConnectionLost":
     "توقف الاتصال أثناء ضغط الوكيل لسياقه، لذلك توقفت المهمة. تحقق من اتصالك بالإنترنت، ثم أرسل رسالة للمتابعة.",
   "error.agent.compactionConnectionLostAddress":
