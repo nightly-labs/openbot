@@ -246,6 +246,10 @@ describe("mcpReplyValues", () => {
       { key: "API_TOKEN", value: "plainword" },
       { key: "DB_PASS", value: "sunshine" },
       { key: "NOTION", value: "ntn_4f8a2b9c" },
+      { key: "X_AUTH", value: "AbCdEfGhIjKlMnOpQrStUv" },
+      { key: "HMAC", value: "/qL8x3+Zk9w==" },
+      { key: "LANGUAGE", value: "Polski" },
+      { key: "STAGE", value: "PRODUCTION" },
     ],
     envPassthrough: [],
     workingDirectory: "",
@@ -258,7 +262,14 @@ describe("mcpReplyValues", () => {
 
   it("shows plain setting values in a reply and still hides the keys of the agent's apps (#27001)", () => {
     const values = mcpReplyValues([server]);
-    expect(values).toEqual(["plainword", "sunshine", "ntn_4f8a2b9c", "a1b2c3d4"]);
+    expect(values).toEqual([
+      "plainword",
+      "sunshine",
+      "ntn_4f8a2b9c",
+      "AbCdEfGhIjKlMnOpQrStUv",
+      "/qL8x3+Zk9w==",
+      "a1b2c3d4",
+    ]);
     expect(mcpSecretValues([server])).toContain("test");
     expect(
       redactMcpModelText(
@@ -275,7 +286,7 @@ describe("mcpReplyValues", () => {
     const handoff = new McpHandoffLog();
     handoff.record([server]);
     handoff.recordSecret("signinword");
-    expect(handoff.replyValues()).toEqual(["plainword", "sunshine", "ntn_4f8a2b9c", "a1b2c3d4", "signinword"]);
+    expect(handoff.replyValues()).toEqual([...mcpReplyValues([server]), "signinword"]);
     expect(handoff.values()).toContain("test");
   });
 });
