@@ -29,8 +29,11 @@ stop the poll.
 
 `SESSION_TRUTH_SWEEP_USERS` (default 100) sets the number of users in one sweep run.
 `SESSION_TRUTH_READ_WAIT_MS` (default 150) sets the time that a read waits for the object before it
-also starts the D1 read. Production sets 50: with 150, 41 % of the reads on 2026-12-04 waited
-the full 150 ms (`read.slow`), and a D1 replica read is faster for these users. The mode needs
+also starts the D1 read. Production set 50 on 2026-12-04: with 150, 41 % of the reads waited the
+full 150 ms (`read.slow`). With 50, 58 % of the reads on 2026-12-08 also started the D1 read. About
+30 % of the requests come from São Paulo and Rio de Janeiro. Their objects run in US East and answer
+in 113-133 ms (p50), and a D1 read from there also takes about 120 ms. So production sets 150 again
+since 2026-12-09. The mode needs
 the `ACCOUNT_LIVE` binding. `env.preview` has no binding, so the copy is off there in all modes.
 
 Production sets `SESSION_TRUTH_COMPARE_SAMPLE` to 100 since 2026-12-08 (10 during the backfill). Each
