@@ -190,6 +190,18 @@ export const messages = {
   "provider.claudeKey.description":
     'Ana bilgisayara bir Anthropic API anahtarı kaydedin. Anthropic her isteği Claude planınıza değil, anahtarın API kredisine faturalar. Bir ajan için kullanmak üzere ajanın model menüsünde "API anahtarı" hesabını seçin. Claude\'da oturum açık değilse tüm ajanlar anahtarı kullanır.',
   "provider.claudeKey.label": "Anthropic API anahtarı",
+  "provider.codexAccountKey.description":
+    "Codex anahtarı yalnızca bu hesap için bu bilgisayara kaydeder. OpenAI her isteği bir ChatGPT planına değil, anahtara faturalandırır. Diğer hesaplarınız değişmez.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex anahtarı yalnızca bu hesap için ana makineye kaydeder. OpenAI her isteği bir ChatGPT planına değil, anahtara faturalandırır. Diğer hesaplarınız değişmez.",
+  "provider.claudeAccountKey.description":
+    "Claude anahtarı yalnızca bu hesap için bu bilgisayara kaydeder. Anthropic her isteği bir Claude planına değil, anahtara faturalandırır. Diğer hesaplarınız değişmez.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude anahtarı yalnızca bu hesap için ana makineye kaydeder. Anthropic her isteği bir Claude planına değil, anahtara faturalandırır. Diğer hesaplarınız değişmez.",
+  "provider.geminiAccountKey.description":
+    "Gemini anahtarı yalnızca bu hesap için bu bilgisayara kaydeder. Google her isteği bir Google AI planına değil, anahtara faturalandırır. Diğer hesaplarınız değişmez.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini anahtarı yalnızca bu hesap için ana makineye kaydeder. Google her isteği bir Google AI planına değil, anahtara faturalandırır. Diğer hesaplarınız değişmez.",
   "provider.cursorKey.title": "Cursor API anahtarı",
   "provider.cursorKey.description":
     "İlkinden sonraki her Cursor hesabı bir API anahtarı kullanır. Cursor panelinde, Integrations bölümünde bir anahtar oluşturun ve buraya yapıştırın. Anahtar bu bilgisayara kaydedilir.",
@@ -230,8 +242,10 @@ export const messages = {
   "provider.account.add": "Hesap ekle",
   "provider.account.addLabel": "Başka bir {name} hesabı ekle",
   "provider.account.addWithCode": "Kodla hesap ekle",
+  "provider.account.addWithKey": "API anahtarıyla hesap ekle",
   "provider.account.count": { one: "{count} hesap", other: "{count} hesap" },
   "provider.account.numbered": "Hesap {number}",
+  "provider.account.apiKeyNumbered": "API anahtarı {number}",
   "provider.account.apiKey": "API anahtarı",
   "provider.account.listLabel": "{name} hesapları",
   "provider.account.usedBy": "Kullanan: {agents}",
@@ -300,7 +314,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "Bu sunucunun istem önbelleği süresi yüklenemedi.",
   "provider.settings.cacheExpiryCompaction": "Önbelleğin süresi dolmadan sıkıştır",
   "provider.settings.cacheExpiryCompactionDescription":
-    "200K veya daha fazla token bağlamı olan bir sohbet 1 saatlik önbellekle boşta olduğunda, ajan önbelleğin süresi dolmadan bağlamı sıkıştırır. Böylece sonraki mesaj tüm bağlamı önbelleksiz yeniden okumaz.",
+    "100K veya daha fazla token bağlamı olan bir sohbet 1 saatlik önbellekle boşta olduğunda, ajan önbelleğin süresi dolmadan bağlamı sıkıştırır. Böylece sonraki mesaj tüm bağlamı önbelleksiz yeniden okumaz.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Bu sunucunun sıkıştırma ayarı yüklenemedi.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Kendi Claude Code kurulumumu kullan",
@@ -313,7 +327,10 @@ export const messages = {
   "provider.settings.compactWindow": "Sohbetleri sıkıştırma boyutu",
   "provider.settings.compactWindowDescription":
     "Sohbet bu boyuta ulaştığında Claude Code eski turları özetler. Düşük değer turları hızlı ve ucuz tutar. Yüksek değer daha fazla ayrıntı tutar. Daha küçük pencereli bir model kendi sınırında sıkıştırır.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "Sohbet bu boyuta ulaştığında OpenBot eski turları özetler. Düşük değer turları hızlı ve ucuz tutar. Yüksek değer daha fazla ayrıntı tutar. Daha küçük pencereli bir model kendi sınırında sıkıştırır.",
   "provider.settings.compactWindowDefault": "Claude Code varsayılanı",
+  "provider.settings.compactWindowModelLimit": "Model sınırı",
   "provider.settings.compactWindowTokens": "{size} token",
   "provider.settings.compactWindowLoadFailed": "Bu sunucunun sıkıştırma boyutu yüklenemedi.",
   "provider.settings.environment": "Ortam",

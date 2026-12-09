@@ -7,18 +7,25 @@ always a `*-store.ts`, and `central-auth-manager.ts`, `main-window-state.ts` and
 `skill-marketplace-service.ts` are three that are not:
 
 ```bash
-git grep -liE 'version *(!==|===) *[0-9]|version: *z\.literal' <tag> HEAD -- \
-  'src/main/*.ts' 'src/backend/*.ts' ':(exclude)*.test.ts' | sed 's/^[^:]*://' | sort -u
+owners() { git grep -liE 'version *(!==|===) *[0-9]|version: *(z|Schema)\.[Ll]iteral|versioned-json-store|LockedKeychain' "$@" -- \
+  'src/main/*.ts' 'src/backend/*.ts' 'apps/mobile/src/*.ts' 'packages/team-client/src/*.ts' \
+  ':(exclude)*.test.ts' | sed 's/^[^:]*://' | sort -u; }
+owners <tag> HEAD
 ```
 
-The gate fires if the release diff touches any file that prints. Four deliberate details:
+The gate fires if the release diff touches any file that prints. Five deliberate details:
 
 - **Both revisions, unioned.** Searching `HEAD` alone means *removing* a version guard removes the
   file from the result, hiding the change most worth auditing. The tag alone misses an owner the
   release adds, and the tag side carries the pre-rename filename you need to spot a rename.
-- **`z.literal` is a second spelling** — a store that pins its version by schema
-  (`z.literal(1)`) matches no comparison operator. Widen the pattern when you meet a third spelling rather than
-  trusting this one.
+- **Four more spellings than the comparison.** A store that pins its version by schema matches no
+  comparison operator: `z.literal(1)` in older code, `Schema.Literal(1)` (Effect) in newer code. A
+  store on `src/backend/versioned-json-store.ts` names no `version` field at all: its format has
+  `current` and one reader per released version in `releases`, so a removed `releases` entry
+  strands the files of that release. On mobile, a store on
+  `apps/mobile/src/shared/lib/locked-keychain.ts` (`LockedKeychain`) wraps `SecureStore` and names
+  neither. Widen the pattern when you meet another spelling rather than trusting this one.
+- **The pathspecs include mobile and `team-client`.** Many mobile stores pin `Schema.Literal(1)`.
 - **No `\b`** — `git grep -E` is POSIX ERE, where it matches nothing and the list comes back empty.
 - **`-i`** — a prefixed field such as `layoutVersion !== 2` (`sidebar-layout-store.ts`) has a
   capital `V`, and a case-sensitive search skips it.
@@ -35,9 +42,9 @@ storage interface both of them supply. All three outlive the build that wrote th
 file under `userData` does, and the query above reaches none of them — it is scoped to `src/main`
 and `src/backend`, and these keep state under a string key rather than guarding a `version` field.
 
-Widen the first query's pathspec to include `'apps/mobile/src/*.ts'` and
-`'packages/team-client/src/*.ts'` — that is what catches `workspace-preferences.ts`, which does
-guard `value.version !== 1`. Then run the key inventory as a second derived list:
+The first query already includes `'apps/mobile/src/*.ts'` and `'packages/team-client/src/*.ts'`:
+that is what catches `workspace-preferences.ts`, which guards `value.version !== 1`. Then run the
+key inventory as a second derived list:
 
 ```bash
 keys() { git grep -hoE '"openbot[.:][a-zA-Z0-9.:_-]+"' "$1" -- \
@@ -69,7 +76,7 @@ an enum member renamed, an id format rewritten. Derive the owners the same way, 
 revisions, and read the hunks of any that the release touched:
 
 ```bash
-git grep -lE '"openbot[.:]|localStorage|SecureStore|AsyncStorage' <tag> HEAD -- \
+git grep -lE '"openbot[.:]|localStorage|SecureStore|LockedKeychain|AsyncStorage' <tag> HEAD -- \
   'src/renderer/src/**' 'apps/mobile/src/**' 'packages/team-client/src/**' \
   ':(exclude)*.test.ts' ':(exclude)*.test.tsx' | sed 's/^[^:]*://' | sort -u
 ```

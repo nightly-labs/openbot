@@ -64,6 +64,7 @@ export interface HostedPricingPageProps {
   onManageServers?: (() => void) | undefined;
   onCreateLocal?: (() => void) | undefined;
   onInstallServer?: (() => void) | undefined;
+  onDownloadApp?: (() => void) | undefined;
   onJoinWithInvite?: (() => void) | undefined;
 }
 
@@ -96,7 +97,8 @@ export function HostedPricingPage(props: HostedPricingPageProps) {
     const step = size + LICENSE_RARITY_STEPS[order().license ?? "none"];
     return RARITY[Math.min(RARITY.length - 1, step)] ?? RARITY[0];
   };
-  const otherOptions = () => Boolean(props.onCreateLocal || props.onInstallServer || props.onJoinWithInvite);
+  const otherOptions = () =>
+    Boolean(props.onCreateLocal || props.onInstallServer || props.onDownloadApp || props.onJoinWithInvite);
   const action = (current: Accessor<OrderFormOrder>) => (
     <OrderAction
       order={current}
@@ -156,6 +158,7 @@ export function HostedPricingPage(props: HostedPricingPageProps) {
             disabled={props.busy}
             onCreateLocal={props.onCreateLocal}
             onInstallServer={props.onInstallServer}
+            onDownloadApp={props.onDownloadApp}
             onJoinWithInvite={props.onJoinWithInvite}
           />
         </Show>

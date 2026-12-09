@@ -77,6 +77,7 @@ fun ReviewScreen(recipient: Recipient, target: ComposeTarget, initial: String, n
   val scope = LocalActionScope.current
   var draft by rememberSaveable { mutableStateOf(initial) }
   var messageId by rememberSaveable { mutableStateOf(WatchStore.newMessageId()) }
+  val lines = rememberTextLines()
   val again =
     rememberDictation { value ->
       if (value != draft) {
@@ -150,7 +151,7 @@ fun ReviewScreen(recipient: Recipient, target: ComposeTarget, initial: String, n
         }
       }
     }
-    item { TextCard(draft, lines = null) }
+    longText(spec, lines, "draft", draft)
     item { ActionButton(spec, text(TextKey.AGAIN), R.drawable.ui_mic, again) }
   }
 }

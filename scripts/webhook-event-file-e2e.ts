@@ -9,6 +9,7 @@ import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { WEBHOOK_DELIVERY_BODY_BYTES_LIMIT } from "@openbot/contracts/signal-protocol/messages";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/webhook-event-file-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-webhook-event-file-"));
@@ -162,8 +163,7 @@ function eventTurns(): string[] {
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => Buffer.from(line, "base64").toString())
     .filter((turn) => turn.includes(EXTERNAL_EVENT_START));
@@ -204,6 +204,8 @@ const events = new HostEventsService({
     setAccountActive: () => {},
     refresh: () => {},
     ensureHost: () => Effect.void,
+    removed: () => false,
+    connectAgain: () => Effect.void,
     registerRoute: (routeId) => Effect.succeed(`${RELAY_ORIGIN}/v1/webhooks/${routeId}`),
     revokeRoute: () => Effect.void,
   },

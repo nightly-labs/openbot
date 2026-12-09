@@ -65,7 +65,7 @@ export const messages = {
   "mobile.settings.sessions.title": "מכשירים מחוברים",
   "mobile.settings.sessions.loading": "טוען סשנים…",
   "mobile.settings.sessions.refresh": "רענון סשנים",
-  "mobile.settings.sessions.updateFailed": "לא ניתן לעדכן את סשני החשבון. יש לרענן ולנסות שוב.",
+  "mobile.settings.sessions.loadFailed": "לא ניתן לטעון את המכשירים המחוברים.",
   "mobile.settings.sessions.empty": "אין סשנים פעילים בחשבון.",
   "mobile.settings.sessions.row": "{kind} · פעיל לאחרונה {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · פעיל לאחרונה {date} · המכשיר הזה",
@@ -74,6 +74,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectBody":
     "הפעולה מסיימת גם את החיבורים המרוחקים הפעילים של החשבון. המכשיר יכול להתחבר שוב.",
   "mobile.settings.sessions.disconnect": "ניתוק",
+  "mobile.settings.sessions.disconnectFailed": "לא ניתן לנתק את המכשיר.",
   "mobile.settings.dictation.footer":
     "השפה שבה מדברים אל מזהה הדיבור של הטלפון, בשיחה קולית ובהכתבה. אוטומטי משתמש בשפת המקלדת שבה מקלידים, ואחריה בשפה הראשונה בהגדרות הטלפון שנתמכת.",
   "mobile.settings.dictation.automatic": "אוטומטי",
@@ -274,7 +275,6 @@ export const messages = {
   "mobile.settings.notificationRules.channels": "ערוצים",
   "mobile.settings.notificationRules.offline": "לא מחובר",
   "mobile.settings.notificationRules.loadFailed": "לא ניתן לטעון את הגדרות ההתראות של {server}.",
-  "mobile.settings.notificationRules.retry": "נסה שוב",
   "mobile.settings.notificationRules.devicesTitle": "בין מכשירים",
   "mobile.settings.notificationRules.awayOnly": "שלח לטלפון שלי רק כשאני לא ליד המחשב",
   "mobile.settings.notificationRules.awayOnlyHint": "כשאתה משתמש במחשב, הטלפון שלך נשאר שקט.",
@@ -358,9 +358,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "שליחת תמונות באיכות מלאה",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "כשהאפשרות כבויה, האפליקציה שולחת עותק קטן יותר של כל תמונה, עד 2048 פיקסלים בצלע הארוכה. הוא מגיע מהר יותר בחיבור איטי. הפעילו אותה כדי לשלוח את התמונה המקורית.",
-  "mobile.settings.conversations.fullScreenCamera": "שימוש במצלמה במסך מלא",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "כשהאפשרות פועלת, ״מצלמה״ פותחת את מצלמת המערכת, עם זום וכל העדשות. כשהיא כבויה, נפתחת מצלמה קטנה בתוך הצ׳אט.",
   "mobile.settings.profile.nameUnsafe": "יש להסיר מהשם מעברי שורה ותווי בקרה.",
   "mobile.settings.profile.nameLength": "שם התצוגה חייב להכיל 3–20 תווים.",
   "mobile.settings.profile.saveFailed": "לא ניתן לשמור את השינויים. אפשר לנסות שוב.",
@@ -427,6 +424,7 @@ export const messages = {
   "mobile.settings.voice.unavailable":
     "הגרסה הזו של האפליקציה אינה יכולה להקריא תשובות. יש לעדכן את האפליקציה כדי להשתמש בשיחה קולית.",
   "mobile.settings.voice.removeFailed": "לא ניתן להסיר. אפשר לנסות שוב.",
+  "mobile.settings.voice.models.chooseFailed": "לא ניתן לעבור למודל הזה. אפשר לנסות שוב.",
   "mobile.settings.voice.engine.title": "קול התשובות",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -574,7 +572,7 @@ export const messages = {
     "בשיחה קולית עם סוכן, GPT Live Voice מאזין ומדבר במקום הטלפון הזה. הוא משתמש בכניסה ל-Codex (ChatGPT) של המחשב שמריץ את השרת. הקול שלכם עובר בין הטלפון הזה ל-OpenAI, ו-OpenAI מקריא את תשובות הסוכן. נדרש שרת שתומך בזה; שרתים אחרים משתמשים בקול של הטלפון הזה.",
   "mobile.settings.voice.gptLive.automatic": "אוטומטי",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI ידבר בקול הזה בשיחה הקולית הבאה שלכם. במצב אוטומטי, OpenAI בוחר את הקול.",
+    "OpenAI ידבר בקול הזה בשיחה הקולית הבאה שלכם. במצב אוטומטי, OpenAI בוחר את הקול. סוכן שיש לו קול משלו ב״שיחה קולית״ משתמש בקול הזה.",
   "mobile.settings.voice.gptLive.serversTitle": "שרתים",
   "mobile.settings.voice.gptLive.serversFooter":
     "הקישו על שרת שצריך כניסה כדי לחבר את Codex לחשבון ChatGPT. רק בעלים או מנהל רואים את הכניסה של שרת.",
@@ -730,7 +728,7 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "לא ניתן לטעון את קישור ההזמנה.",
   "mobile.settings.invite.unavailable": "קישורי הזמנה אינם זמינים בשרת החשבונות הזה.",
   "mobile.settings.voice.cues.title": "צלילי התחלה וסיום",
-  "mobile.settings.voice.cues.footer": "השמעת צליל קצר כששיחה קולית מתחילה וכשהיא מסתיימת.",
+  "mobile.settings.voice.cues.footer": "השמעת צליל קצר כששיחה קולית מתחילה, כשהיא מסתיימת ובכל פעם שתורך לדבר.",
   "mobile.settings.voice.profile.title": "רק הקול שלי",
   "mobile.settings.voice.profile.on": "פועל",
   "mobile.settings.voice.profile.off": "כבוי",

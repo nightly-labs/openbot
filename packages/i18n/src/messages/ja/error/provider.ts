@@ -409,6 +409,8 @@ export const messages = {
     "Grok のサービスが混み合っているか、エラーが発生しています。数分後にもう一度お試しいただくか、別のモデルを選んでください。",
   "error.provider.grokConnectionFailed":
     "Grok がサービスに接続できません。インターネット接続を確認してから、メッセージをもう一度送信してください。",
+  "error.provider.grokRefused":
+    "Grok のモデルがこのリクエストを拒否しました。リクエストを変更するか、このエージェントに別のモデルを選んでから、もう一度お試しください。\n{detail}",
   "error.provider.antigravityRemoteWindowsSignIn":
     "Windows ホストでは、Gemini は Google のページをホスト上で開きます。ホストのコンピューターで Gemini を接続してください。",
   "error.provider.cursorArchivePath": "Cursor のアーカイブに予期しないファイルがあります。",
@@ -421,6 +423,8 @@ export const messages = {
   "error.provider.cursorSignIn": "Cursor を使うには Cursor でサインインするか、CURSOR_API_KEY を設定してください。",
   "error.provider.cursorSignInUnusable":
     "Cursor がサインイン情報でサーバーに接続できませんでした。インターネット接続を確認してから、もう一度 Cursor にサインインしてください。",
+  "error.provider.copilotAccountRefused":
+    "GitHub はこのアカウントでの Copilot CLI の使用を許可していません。もう一度サインインしても解決しません。GitHub 組織の管理者に Copilot CLI のポリシーを有効にするよう依頼するか、Copilot のプランを確認してください。",
   "error.provider.cursorNoModels":
     "Cursor からモデルの一覧が届きませんでした。「接続」を選んで、もう一度 Cursor にサインインしてください。このメッセージが消えない場合は、Cursor のプランでモデルを使えるか確認してください。",
   "error.provider.geminiNoModels":
@@ -469,6 +473,10 @@ export const messages = {
   "error.provider.usageLimitReached": "アカウントが使用量の上限に達しました。",
   "error.provider.claudeContextFull":
     "このチャットは Claude には長くなりすぎました。OpenBot はチャット履歴を引き継いだ新しい Claude Code セッションを開始しました。もう一度お試しください。",
+  "error.provider.codexContextFull":
+    "このチャットは {provider} には長くなりすぎました。OpenBot は最近のチャット履歴を引き継いだ新しい {provider} セッションを開始しました。メッセージをもう一度送信してください。このメッセージが再び表示される場合は、エージェントの設定を開いて新しいチャットを開始してください。",
+  "error.provider.codexContextRestarted":
+    "このチャットは {provider} には長くなりすぎました。OpenBot は最近のチャット履歴を引き継いだ新しい {provider} セッションを開始し、メッセージをもう一度送信しました。",
   "error.provider.claudeApiKeyNoCredit":
     "Anthropic API キーに API クレジットがありません。Claude のプランは API キーでのリクエストには使われません。Anthropic Console でクレジットを追加するか、設定で Claude にサインインして、エージェントのモデルメニューで Claude アカウントを選択してください。",
   "error.provider.claudeAccountNoCredit":

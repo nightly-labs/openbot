@@ -123,6 +123,42 @@ session is live. When the agent has named no window yet, no rim shows. OpenBot n
 front window as a guess: on a shared desktop that is often the user's own window, also on another
 display (#17288).
 
+### One session for each agent
+
+Each agent gets its own MCP configuration (`mcpServerConfig(agentId)`) and its own tap socket
+(`tap-<first 12 hex of sha256(agentId)>.sock`), so the tap knows which agent sends each call.
+`computerUseSessions()` lists the agents with a call in the past 60 s. `onComputerUseSessionsChanged`
+tells the listeners when an agent starts or ends a session.
+
+`chooseTargets` gives one rim and one cursor to each active session, newest first, up to
+`COMPUTER_USE_HIGHLIGHT_LIMIT` (8). It reads `list_windows` once for all sessions, so 100 agents
+cost one read. The highlight event sends a list of placements, each with the agent ID as `id`. When
+no agent session is known (a provider that uses the shared configuration), the old single rim of
+`chooseTarget` shows.
+
+The tray or menu bar menu shows a "Computer Use" heading and a "Stop <agent name>" item for each
+active session, up to `COMPUTER_USE_TRAY_LIMIT` (10). The other sessions go in a "More agents"
+submenu. "Stop all Computer Use" shows when 2 or more agents work. The tray stays while a session is
+active, also when the app does not keep running in the background.
+
+A stop (`stopAgentComputerUse`) does not stop the turn and does not reset the agent or its thread.
+The tap sends `session_end` for the agent's driver sessions on a separate connection, and keeps the
+proxy's sockets open: when the tap closes them, the proxy stops and the provider gets
+"Not connected". Each later tool call of that agent gets a local refusal
+(`error.computerUse.stoppedByUser`) in answer order, and does not reach the driver. The agent
+reads the refusal and continues without Computer Use. The tap follows the agent's running threads
+from the `turn-started` and `turn-completed` events. A stop applies to the threads that run at the
+time of the stop, and ends when the last of them completes without a continuation. Another thread
+of the same agent that ends does not end the stop. When the agent runs no turn, a stop does nothing,
+so a late menu click cannot refuse the next turn. When the stop ends, at the
+agent's next tool call, the tap first sends `start_session` with the old session ID on the proxy's
+connection, which revives the session, and drops that answer. A `session_begin` from another
+connection does not revive it.
+
+A stop stays on the host. A joined server's agent uses the server's display, which the client user
+does not see. The chat Stop of the client already stops that turn through the Team API. A client
+tray item would need a new Team API capability for a display that the client does not show.
+
 On macOS, drivers 0.52.9 and 0.69.1 keep no screenshot frame after a read that ends in
 `ax_window_unresolved`: the window exists, but no accessibility window claims it, as with Premiere
 Pro. Every pixel action on that window is then refused as `window_never_read`, also in the

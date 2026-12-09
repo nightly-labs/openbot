@@ -1,6 +1,8 @@
+import type { ActivityKind, ActivityRow } from "./activity-truth";
 import { laterUtcDay, SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
 
 export const SESSION_TRUTH_SETTLE_MS = 60_000;
+const SESSION_TRUTH_PRUNE_AFTER_MS = 2 * 24 * 60 * 60_000;
 const SESSION_TRUTH_IDLE_SLACK_MS = 2 * 24 * 60 * 60_000;
 
 export interface SessionTruthAuthRow {
@@ -48,7 +50,7 @@ export interface SessionTruthSnapshot {
 export type SessionTruthTouch = "updated" | "same" | "missing" | "unsynced";
 
 export type SessionTruthRead =
-  | { readonly state: "unsynced" | "stale" | "invalid" | "uncertain" }
+  | { readonly state: "unsynced" | "stale" | "missing" | "invalid" | "uncertain" }
   | {
       readonly state: "valid";
       readonly syncedAt: number;
@@ -56,6 +58,16 @@ export type SessionTruthRead =
       readonly expiresAt: number;
       readonly usedAt: number;
       readonly mobile: boolean;
+    };
+
+export type SessionTruthWatchRead =
+  | { readonly state: "unsynced" | "stale" | "missing" | "invalid" }
+  | {
+      readonly state: "valid";
+      readonly syncedAt: number;
+      readonly watchSessionId: string;
+      readonly publicKey: string;
+      readonly expiresAt: number;
     };
 
 export interface SessionTruthTicketInput {
@@ -116,6 +128,20 @@ type ProfileRow = SessionTruthUser & { read_at: number; stale_at: number | null 
 const SESSIONS_EXIST = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'truth_sessions'";
 const DIFFERENCES_EXIST = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'truth_differences'";
 const PROFILE_EXISTS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'truth_profile'";
+const ACTIVITY_EXISTS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'truth_activity'";
+const ACTIVITY_SCHEMA = `CREATE TABLE IF NOT EXISTS truth_activity (
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL,
+  used_at INTEGER NOT NULL,
+  queued_at INTEGER NOT NULL,
+  PRIMARY KEY (kind, id)
+) WITHOUT ROWID`;
+const QUEUE_ACTIVITY = `INSERT INTO truth_activity(kind, id, used_at, queued_at) VALUES (?, ?, ?, ?)
+ON CONFLICT(kind, id) DO UPDATE SET used_at = excluded.used_at, queued_at = excluded.queued_at`;
+const ACTIVITY_DUE = "SELECT MIN(queued_at) AS queued_at FROM truth_activity";
+const ACTIVITY_ROWS = "SELECT kind, id, used_at FROM truth_activity ORDER BY queued_at LIMIT ?";
+const ACTIVITY_COPIED = "DELETE FROM truth_activity WHERE kind = ? AND id = ? AND used_at = ?";
+const DELETE_ACTIVITY = "DELETE FROM truth_activity";
 const SESSIONS_SCHEMA = `CREATE TABLE IF NOT EXISTS truth_sessions (
   kind TEXT NOT NULL,
   id TEXT NOT NULL,
@@ -175,8 +201,15 @@ const MARK_STALE = "UPDATE truth_profile SET stale_at = MAX(COALESCE(stale_at, 0
 const DELETE_ALL = "DELETE FROM truth_sessions";
 const AUTH_ROW_BY_TOKEN = `SELECT kind, id, token_hash, parent_hash, public_key, created_at, expires_at, used_at, revoked_at,
   device_id, device_name, platform, link_host_id FROM truth_sessions WHERE kind = 'auth' AND token_hash = ? LIMIT 1`;
+const WATCH_ROW_BY_TOKEN = `SELECT kind, id, token_hash, parent_hash, public_key, created_at, expires_at, used_at, revoked_at,
+  device_id, device_name, platform, link_host_id FROM truth_sessions WHERE kind = 'watch' AND token_hash = ? LIMIT 1`;
+const PRUNE_ROWS = `DELETE FROM truth_sessions
+WHERE (revoked_at IS NOT NULL AND revoked_at <= ?1) OR expires_at <= ?1`;
+const ROWS_LEFT = "SELECT 1 FROM truth_sessions LIMIT 1";
 const AUTH_USED_AT = "SELECT used_at FROM truth_sessions WHERE kind = 'auth' AND id = ?";
 const UPDATE_USED_AT = "UPDATE truth_sessions SET used_at = ? WHERE kind = 'auth' AND id = ?";
+const USED_AT = "SELECT used_at FROM truth_sessions WHERE kind = ? AND id = ?";
+const SET_USED_AT = "UPDATE truth_sessions SET used_at = ? WHERE kind = ? AND id = ?";
 const COUNT_DIFFERENCE = `INSERT INTO truth_differences(kind, count, last_at) VALUES (?, 1, ?)
 ON CONFLICT(kind) DO UPDATE SET count = truth_differences.count + 1, last_at = excluded.last_at`;
 
@@ -296,6 +329,7 @@ export class SessionTruthStore {
   #sessions: boolean | null = null;
   #differences: boolean | null = null;
   #profiles: boolean | null = null;
+  #activity: boolean | null = null;
 
   constructor(storage: DurableObjectStorage) {
     this.#storage = storage;
@@ -314,6 +348,11 @@ export class SessionTruthStore {
   #profilesExist(): boolean {
     this.#profiles ??= this.#storage.sql.exec(PROFILE_EXISTS).toArray().length > 0;
     return this.#profiles;
+  }
+
+  #activityExists(): boolean {
+    this.#activity ??= this.#storage.sql.exec(ACTIVITY_EXISTS).toArray().length > 0;
+    return this.#activity;
   }
 
   #profile(): ProfileRow | null {
@@ -342,6 +381,7 @@ export class SessionTruthStore {
       if (!snapshot.userExists) {
         this.#storage.sql.exec(DELETE_ALL);
         this.#storage.sql.exec(DELETE_PROFILE);
+        if (this.#activityExists()) this.#storage.sql.exec(DELETE_ACTIVITY);
         return;
       }
       const existing = this.#rows();
@@ -387,8 +427,9 @@ export class SessionTruthStore {
     if (!profile) return { state: "unsynced" };
     if (profile.stale_at !== null) return { state: "stale" };
     const row = this.#storage.sql.exec<TruthRow>(AUTH_ROW, id).toArray()[0];
+    if (!row) return { state: "missing" };
     const state = authState(row, now);
-    if (!row || state !== "valid") return { state: state === "valid" ? "invalid" : state };
+    if (state !== "valid") return { state };
     return {
       state: "valid",
       syncedAt: profile.read_at,
@@ -404,6 +445,34 @@ export class SessionTruthStore {
       usedAt: row.used_at ?? row.created_at,
       mobile: row.device_id !== null,
     };
+  }
+
+  watchRead(tokenHash: string, now: number): SessionTruthWatchRead {
+    if (!this.#sessionsExist()) return { state: "unsynced" };
+    const profile = this.#profile();
+    if (!profile) return { state: "unsynced" };
+    if (profile.stale_at !== null) return { state: "stale" };
+    const row = this.#storage.sql.exec<TruthRow>(WATCH_ROW_BY_TOKEN, tokenHash).toArray()[0];
+    if (!row) return { state: "missing" };
+    const parent =
+      row.parent_hash === null
+        ? undefined
+        : this.#storage.sql.exec<TruthRow>(AUTH_ROW_BY_TOKEN, row.parent_hash).toArray()[0];
+    if (watchState(row, parent, now) !== "valid" || row.public_key === null) return { state: "invalid" };
+    return {
+      state: "valid",
+      syncedAt: profile.read_at,
+      watchSessionId: row.id,
+      publicKey: row.public_key,
+      expiresAt: row.expires_at,
+    };
+  }
+
+  prune(now: number): boolean {
+    if (!this.#sessionsExist()) return false;
+    const ended = now - SESSION_TRUTH_PRUNE_AFTER_MS;
+    this.#storage.sql.exec(PRUNE_ROWS, ended);
+    return this.#storage.sql.exec(ROWS_LEFT).toArray().length > 0;
   }
 
   ticketRead(input: SessionTruthTicketInput, now: number): SessionTruthTicketRead {
@@ -444,6 +513,40 @@ export class SessionTruthStore {
     if (!laterUtcDay(row.used_at, usedAt)) return "same";
     this.#storage.sql.exec(UPDATE_USED_AT, usedAt, id);
     return "updated";
+  }
+
+  use(kind: ActivityKind, id: string, usedAt: number): SessionTruthTouch {
+    if (!this.#sessionsExist()) return "unsynced";
+    const [row] = this.#storage.sql.exec<{ used_at: number | null }>(USED_AT, kind, id).toArray();
+    if (!row) return "missing";
+    if (!laterUtcDay(row.used_at, usedAt)) return "same";
+    this.#storage.transactionSync(() => {
+      if (!this.#activityExists()) {
+        this.#storage.sql.exec(ACTIVITY_SCHEMA);
+        this.#activity = true;
+      }
+      this.#storage.sql.exec(SET_USED_AT, usedAt, kind, id);
+      this.#storage.sql.exec(QUEUE_ACTIVITY, kind, id, usedAt, usedAt);
+    });
+    return "updated";
+  }
+
+  activityQueuedAt(): number | null {
+    if (!this.#activityExists()) return null;
+    const [row] = this.#storage.sql.exec<{ queued_at: number | null }>(ACTIVITY_DUE).toArray();
+    return row?.queued_at ?? null;
+  }
+
+  activityRows(limit: number): ActivityRow[] {
+    if (!this.#activityExists()) return [];
+    return this.#storage.sql.exec<{ kind: ActivityKind; id: string; used_at: number }>(ACTIVITY_ROWS, limit).toArray();
+  }
+
+  activityCopied(rows: readonly ActivityRow[]): void {
+    if (!this.#activityExists() || rows.length === 0) return;
+    this.#storage.transactionSync(() => {
+      for (const row of rows) this.#storage.sql.exec(ACTIVITY_COPIED, row.kind, row.id, row.used_at);
+    });
   }
 
   check(input: SessionTruthCheckInput): SessionTruthCheckResult {

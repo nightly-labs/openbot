@@ -121,12 +121,14 @@ export const messages = {
   "composer.voice.microphoneStopped":
     "Il microfono si è fermato. Quello che hai detto fino a quel momento è nel messaggio.",
   "composer.voice.languageNotice":
-    "La dettatura conosce 25 lingue europee, come l’inglese. Le altre lingue richiedono un modello più grande ({size}) e il testo appare dopo lo stop.",
+    "La dettatura riconosce da sola la lingua, tra 25 lingue europee come l’inglese. Per un’altra lingua, o se le tue parole escono nella lingua sbagliata, usa un modello più grande ({size}). Il testo appare poi dopo lo stop.",
   "composer.voice.languageNotice.action": "Parlo un’altra lingua",
   "composer.send.saveQueued": "Salva messaggio in coda",
   "composer.send.voice": "Invia messaggio vocale",
   "composer.send.message": "Invia messaggio",
   "composer.send.answer": "Invia risposta",
+  "composer.send.nextQuestion": "Domanda successiva",
+  "composer.send.answers": "Invia risposte",
   "composer.send.stop": "Ferma l'agente",
   "composer.send.hint.enter": "Invia (Invio). Maiusc+Invio va a capo.",
   "composer.send.hint.modEnterMac": "Invia (⌘Invio). Invio va a capo.",
@@ -153,6 +155,13 @@ export const messages = {
   "composer.voice.prepareFailed": "Impossibile preparare il modello vocale. Riprova.",
   "composer.voice.noSpeechRecorded": "Nessuna voce registrata.",
   "composer.voice.noSpeechDetected": "Nessuna voce rilevata.",
+  "composer.voice.silentMicrophone": "Il microfono «{microphone}» non ha inviato alcun suono.",
+  "composer.voice.silentMicrophoneUnnamed": "Il microfono non ha inviato alcun suono.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Apri Impostazioni di Sistema → Suono e scegli il microfono in Ingresso. Controlla anche che il microfono sia consentito in Impostazioni di Sistema → Privacy e sicurezza → Microfono.",
+  "composer.voice.silentMicrophoneHelp.windows": "Apri Impostazioni → Sistema → Audio e scegli il microfono in Input.",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Apri le impostazioni audio del computer e scegli il microfono come dispositivo di ingresso.",
   "composer.voice.readFailed": "Impossibile leggere la risposta ad alta voce.",
   "composer.voice.languageUnsupported":
     "Impossibile leggere la risposta ad alta voce. Questa lingua non è ancora disponibile.",

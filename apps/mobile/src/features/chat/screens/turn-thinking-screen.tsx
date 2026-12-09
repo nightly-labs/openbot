@@ -1,4 +1,4 @@
-import type { AgentTasksSnapshot, ConversationSnapshot } from "@openbot/contracts/ipc";
+import type { AgentTasksSnapshot, ConversationMessage, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
@@ -6,7 +6,17 @@ import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import ArrowDown from "lucide-react-native/icons/arrow-down";
 import Puzzle from "lucide-react-native/icons/puzzle";
-import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, View } from "react-native";
 import type { KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import Animated, {
@@ -19,9 +29,13 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { channelTaskActivities } from "@/features/channels/model/channel-task-actions";
 import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
 import { useTurnStepLinesOf } from "@/features/workspace/components/use-agent-activity";
-import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
+import {
+  useMobileWorkspaceActions,
+  useMobileWorkspaceSelector,
+} from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { useReducedMotion } from "@/shared/lib/motion";
@@ -142,7 +156,7 @@ const TimelineStep = memo(
               streaming={step.streaming}
               finished={!step.streaming}
               animationEnabled={step.streaming}
-              selectable
+              selectable={isIOS || !step.streaming}
               linkFavicons={false}
               remoteContent={remoteContent}
             />
@@ -168,9 +182,78 @@ const TimelineStep = memo(
     left.onLayout === right.onLayout,
 );
 
-function useTurnConversation(agentId: string, serverId: string, taskId: string | undefined) {
+interface TurnConversation {
+  messages: readonly ConversationMessage[];
+  activeTurnId: string | null;
+  hasOlder: boolean;
+  olderLoading: boolean;
+  olderError: boolean;
+  loadOlder: () => Promise<unknown>;
+  agentId?: string;
+}
+
+function useChannelTurnConversation(
+  serverId: string,
+  channelId: string | undefined,
+  turnId: string,
+): TurnConversation | null {
+  const { channelStore } = useMobileWorkspaceActions();
+  const subscribe = useCallback(
+    (listener: () => void) => (channelId === undefined ? () => undefined : channelStore.subscribe(serverId, listener)),
+    [channelStore, serverId, channelId],
+  );
+  const view = useSyncExternalStore(
+    subscribe,
+    useCallback(
+      () => (channelId === undefined ? undefined : channelStore.channelView(serverId, channelId)),
+      [channelStore, serverId, channelId],
+    ),
+  );
+  useEffect(
+    () => (channelId === undefined ? undefined : channelStore.observe(serverId, channelId)),
+    [channelStore, serverId, channelId],
+  );
+  const [older, setOlder] = useState<"idle" | "loading" | "failed">("idle");
+  const loadOlder = useCallback(async () => {
+    if (channelId === undefined) return;
+    setOlder("loading");
+    try {
+      await channelStore.older(serverId, channelId);
+      setOlder("idle");
+    } catch (error) {
+      setOlder("failed");
+      throw error;
+    }
+  }, [channelStore, serverId, channelId]);
+  const page = view?.page;
+  const leadAgentId = (view?.summary ?? page?.channel)?.leadAgentId ?? null;
+  return useMemo(() => {
+    if (channelId === undefined) return null;
+    const entries = page?.messages ?? [];
+    const shown = entries.filter((entry) => !(entry.superseded && entry.message.itemType === "commentary"));
+    const agentId = entries.find((entry) => entry.author.kind === "agent" && entry.message.turnId === turnId)?.author
+      .id;
+    const latestTurn = entries.findLast((entry) => entry.author.id === agentId && entry.message.turnId)?.message.turnId;
+    const running = channelTaskActivities(page?.tasks ?? [], entries, leadAgentId).some(
+      (activity) => activity.agentId === agentId && (activity.turnId ?? latestTurn) === turnId,
+    );
+    return {
+      messages: shown.map((entry) => entry.message),
+      activeTurnId: agentId && running ? turnId : null,
+      hasOlder: page?.olderCursor != null,
+      olderLoading: older === "loading",
+      olderError: older === "failed",
+      loadOlder,
+      agentId,
+    };
+  }, [channelId, page, leadAgentId, turnId, older, loadOlder]);
+}
+
+function useTurnConversation(agentId: string, serverId: string, taskId: string | undefined): TurnConversation {
   const queryScope = useQueryScope();
   const conversation = useAgentConversation(agentId);
+  const loadOlderMessages = useMobileWorkspaceSelector((current) => current.loadOlderMessages);
+  const loadOlder = useCallback(() => loadOlderMessages(agentId, serverId), [loadOlderMessages, agentId, serverId]);
   const taskConversation = useQuery<ConversationSnapshot>({
     queryKey: queryKeys.agentTaskConversation(queryScope, serverId, taskId ?? ""),
     queryFn: skipToken,
@@ -186,6 +269,7 @@ function useTurnConversation(agentId: string, serverId: string, taskId: string |
       hasOlder: Boolean(conversation?.pageInfo.hasOlder && !conversation.detached),
       olderLoading: conversation?.olderLoading ?? false,
       olderError: conversation?.olderError ?? false,
+      loadOlder,
     };
   return {
     messages: taskConversation.data?.messages ?? NO_MESSAGES,
@@ -193,6 +277,7 @@ function useTurnConversation(agentId: string, serverId: string, taskId: string |
     hasOlder: false,
     olderLoading: false,
     olderError: false,
+    loadOlder,
   };
 }
 
@@ -204,11 +289,18 @@ interface StepWindow {
 export function TurnThinkingScreen() {
   const text = useText();
   const { t } = text;
-  const params = useLocalSearchParams<{ agentId: string; turnId: string; serverId?: string; taskId?: string }>();
-  const agentId = firstParam(params.agentId) ?? "";
+  const params = useLocalSearchParams<{
+    agentId?: string;
+    turnId: string;
+    serverId?: string;
+    taskId?: string;
+    channelId?: string;
+  }>();
   const turnId = firstParam(params.turnId) ?? "";
   const taskId = firstParam(params.taskId);
   const serverParam = firstParam(params.serverId);
+  const channelConversation = useChannelTurnConversation(serverParam ?? "", firstParam(params.channelId), turnId);
+  const agentId = firstParam(params.agentId) ?? channelConversation?.agentId ?? "";
   const agent = useMobileWorkspaceSelector((current) =>
     current.agents.find(
       (candidate) => candidate.id === agentId && (serverParam === undefined || candidate.serverId === serverParam),
@@ -216,8 +308,9 @@ export function TurnThinkingScreen() {
   );
   const serverId = serverParam ?? agent?.serverId ?? "";
   const remoteContent = useRemoteChatContent(serverId);
-  const { messages, activeTurnId, hasOlder, olderLoading, olderError } = useTurnConversation(agentId, serverId, taskId);
-  const loadOlderMessages = useMobileWorkspaceSelector((current) => current.loadOlderMessages);
+  const agentConversation = useTurnConversation(channelConversation ? "" : agentId, serverId, taskId);
+  const { messages, activeTurnId, hasOlder, olderLoading, olderError, loadOlder } =
+    channelConversation ?? agentConversation;
   const shownTurnIds = useMemo(() => [turnId], [turnId]);
   const lines = useTurnStepLinesOf(serverId, shownTurnIds)[turnId];
   const steps = useMemo(() => turnThinkingSteps(messages, turnId, lines), [messages, turnId, lines]);
@@ -283,7 +376,7 @@ export function TurnThinkingScreen() {
   const loadEarlier = () => {
     if (topIndex !== 0 || !needsEarlier || olderLoading || olderError) return;
     holdFirstStep();
-    void loadOlderMessages(agentId, serverId).catch(() => undefined);
+    void loadOlder().catch(() => undefined);
   };
   const showEarlier = () => {
     if (topIndex === 0) return loadEarlier();

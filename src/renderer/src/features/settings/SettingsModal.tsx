@@ -39,6 +39,7 @@ import { CreditsSection } from "@openbot/ui/features/credits/CreditsSection";
 import { createCreditsStore } from "@openbot/ui/features/credits/credits-store";
 import { ReferralPanel } from "@openbot/ui/features/referral/ReferralPanel";
 import { createReferralStore } from "@openbot/ui/features/referral/referral-store";
+import type { AccountDeletionCalls } from "@openbot/ui/features/settings/AccountDeletionRow";
 import type { GeneralSettingsValue } from "@openbot/ui/features/settings/app-settings";
 import type { ExtensionSignInSnoozeCalls } from "@openbot/ui/features/settings/ExtensionSignInSnoozeRow";
 import {
@@ -84,6 +85,7 @@ export interface SettingsModalProps {
   builtInDisplayGeometry?: DynamicIslandGeometry | undefined;
   agentDock?: AgentDockSettingsModel | undefined;
   servers?: readonly ServerSummary[];
+  activeServer?: ServerSummary | undefined;
   onSetServerNotificationLevel?: ((serverId: string, level: ServerNotificationLevel) => Promise<void>) | undefined;
   onSetServerMuted?: ((serverId: string, muted: boolean, durationMs?: number) => Promise<void>) | undefined;
   notificationFocusRequest?: { serverId: string; nonce: number } | null | undefined;
@@ -109,6 +111,7 @@ export interface SettingsModalProps {
   onSetRemoteNetworkRoute?: (route: RemoteNetworkRoute) => Promise<RemoteNetworkRouteState>;
   onListAccountSessions?: () => Promise<AccountSession[]>;
   onRevokeAccountSession?: (sessionId: string) => Promise<void>;
+  accountDeletion?: AccountDeletionCalls | undefined;
   onSignOut?: (() => Promise<void>) | undefined;
   extensionSignIn?: ExtensionSignInSnoozeCalls | undefined;
   extensionSignInReloadKey?: unknown;
@@ -146,6 +149,7 @@ export function SettingsModal(props: SettingsModalProps) {
   const profile = createSettingsProfileStore(props, () => activeTab() === "profile");
   const profileActivity = createProfileActivityStore(
     () => props.open && activeTab() === "profile",
+    () => props.activeServer,
     (stats) => renderProfileShareImage(props.account, stats),
   );
   const mobileConnect = createSettingsMobileConnectStore(props, () => activeTab() === "mobile-connect");
@@ -432,6 +436,8 @@ export function SettingsModal(props: SettingsModalProps) {
             onSignOut={props.onSignOut}
             extensionSignIn={props.extensionSignIn}
             extensionSignInReloadKey={props.extensionSignInReloadKey}
+            accountDeletion={props.accountDeletion}
+            onOpenBilling={() => setActiveTab("billing")}
           />
         </Tabs.Content>
 

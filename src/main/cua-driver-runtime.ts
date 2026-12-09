@@ -17,7 +17,12 @@ import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Exit, Result, Semaphore } from "effect";
 import { agentDisplayEnvironment } from "./agent-display";
-import { CuaDriverActionTap, type ObservedAction, type ObservedPointer } from "./cua-driver-action-tap";
+import {
+  type ComputerUseAgentSession,
+  CuaDriverActionTap,
+  type ObservedAction,
+  type ObservedPointer,
+} from "./cua-driver-action-tap";
 import { CUA_DRIVER_VENDOR_CALLS_OFF } from "./cua-driver-artifact";
 import { CuaDriverFailure, cuaIO, cuaSync, toCuaDriverFailure } from "./cua-driver-effects";
 import { LifecycleGate } from "./lifecycle-gate";
@@ -217,16 +222,46 @@ export class CuaDriverRuntime {
     this.#tap.onToolCall(listener);
   }
 
-  mcpServerConfig(): McpServerConfig | null {
+  computerUseSessions(): ComputerUseAgentSession[] {
+    return this.#tap.sessions();
+  }
+
+  onComputerUseSessionsChanged(listener: (sessions: readonly ComputerUseAgentSession[]) => void): () => void {
+    return this.#tap.onSessionsChanged(listener);
+  }
+
+  stopAgentComputerUse(agentId: string): Effect.Effect<void> {
+    return this.#tap.stopAgent(agentId);
+  }
+
+  agentTurnStarted(agentId: string, threadId: string): void {
+    this.#tap.turnStarted(agentId, threadId);
+  }
+
+  agentTurnEnded(agentId: string, threadId: string): void {
+    this.#tap.turnEnded(agentId, threadId);
+  }
+
+  #agentTapAddress(agentId: string): string | null {
+    const endpoint = this.#options.endpoint;
+    const suffix = createHash("sha256").update(agentId).digest("hex").slice(0, 12);
+    if (endpoint.kind === "windows-pipe") return `${endpoint.name}-tap-${suffix}`;
+    const address = join(endpoint.directory, `tap-${suffix}.sock`);
+    const limit = MAX_SOCKET_PATH_LENGTH[this.#options.platform];
+    return limit !== undefined && address.length > limit ? null : address;
+  }
+
+  mcpServerConfig(agentId?: string): McpServerConfig | null {
     const command = this.#command ?? this.#executable;
     if (!command || !this.running()) return null;
+    const tap = agentId === undefined ? null : this.#tap.addressFor(agentId);
     return {
       id: COMPUTER_USE_MCP_SERVER_ID,
       name: COMPUTER_USE_MCP_SERVER_NAME,
       transport: "stdio",
       enabled: true,
       command,
-      args: ["mcp", "--socket", this.tapAddress()],
+      args: ["mcp", "--socket", tap ?? this.tapAddress()],
       env: [
         { key: EMBEDDED_ENV, value: "1" },
         ...Object.entries(CUA_DRIVER_VENDOR_CALLS_OFF).map(([key, value]) => ({ key, value })),
@@ -238,8 +273,8 @@ export class CuaDriverRuntime {
     };
   }
 
-  mcpServerForProviders(): McpServerConfig | null {
-    return this.#state.status === "ready" ? this.mcpServerConfig() : null;
+  mcpServerForProviders(agentId?: string): McpServerConfig | null {
+    return this.#state.status === "ready" ? this.mcpServerConfig(agentId) : null;
   }
 
   onStateChanged(listener: (state: ComputerUseState) => void): () => void {
@@ -437,7 +472,14 @@ export class CuaDriverRuntime {
       endpoint.kind === "windows-pipe" ? `${endpoint.name}-tap` : join(endpoint.directory, TAP_SOCKET_FILE);
     yield* this.#tap.close();
     if (endpoint.kind === "unix-socket") yield* cuaIO(() => rm(address, { force: true }).catch(() => undefined));
-    const listening = yield* Effect.result(this.#tap.listen({ upstream: socketPath, tap: address }));
+    const listening = yield* Effect.result(
+      this.#tap.listen({
+        upstream: socketPath,
+        tap: address,
+        agentAddress: (agentId) => this.#agentTapAddress(agentId),
+        removeStaleAgentAddress: endpoint.kind === "unix-socket",
+      }),
+    );
     if (Result.isFailure(listening))
       this.#options.onDiagnostic?.(
         `OpenBot: the Computer Use tap could not listen. ${describe(listening.failure.cause)}\n`,

@@ -62,7 +62,7 @@ const WEBHOOK_REQUEST_FORMAT = {
     "503": "the host is offline or busy; retry later",
   },
   standardWebhooks:
-    "The URL also accepts Standard Webhooks requests, such as Composio and Svix send: webhook-id, webhook-timestamp and webhook-signature headers, and a JSON object body with a type field. The whole body becomes data, so filters can read /metadata/trigger_slug. The person pastes the sender's signing secret in the routine's settings.",
+    "The URL also accepts Standard Webhooks requests, such as Composio, Svix and AgentMail send: webhook-id, webhook-timestamp and webhook-signature headers, or the same headers with the svix- prefix, and a JSON object body with a type field. The whole body becomes data, so filters can read /metadata/trigger_slug. These senders make their own signing secret, and the routine keeps its OpenBot secret until the person selects \"Use the sender's secret\" on the routine in the desktop app or the web client and pastes the sender's secret. A 401 for a signed request means the routine does not have the sender's secret, or the host clock is more than 5 minutes wrong.",
 };
 
 export interface WebhookRoutineWriter {

@@ -112,6 +112,7 @@ export const messages = defineMessages("app", {
   "app.socialFollow.redditTitle": "How I use OpenBot",
   "app.rail.usageRings": "{name} usage: {windows}. Open usage",
   "app.rail.usageUnavailable": "{name} usage unavailable. Open usage",
+  "app.rail.usageVerifyAccount": "Google must verify {name}. Open usage",
   "app.rail.customAgentUsage": "{name} usage. Open usage",
   "app.rail.moreUsage": { one: "{count} more account. Open usage", other: "{count} more accounts. Open usage" },
   "app.rail.moreUsageCount": "+{count}",

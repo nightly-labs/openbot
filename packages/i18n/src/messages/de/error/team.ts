@@ -69,6 +69,8 @@ export const messages = {
     "Diese Verbindung unterstützt keine neue Unterhaltung und kein Komprimieren in einem Kanal.",
   "error.team.channelPictureUnsupported": "Diese Verbindung unterstützt keine Kanalbilder.",
   "error.team.channelDeleteUnsupported": "Diese Verbindung unterstützt das Löschen von Kanälen nicht.",
+  "error.team.routineCheckScriptsUnsupported":
+    "Prüfskripte für Routinen werden von dieser Verbindung nicht unterstützt.",
   "error.team.historyDeleteUnsupported": "Diese Verbindung unterstützt das Löschen des Verlaufs nicht.",
   "error.team.channelTaskCancelUnsupported": "Diese Verbindung unterstützt das Abbrechen von Kanalaufgaben nicht.",
   "error.team.membersCannotDeleteChannels": "Mitglieder können keine Kanäle löschen.",
@@ -159,6 +161,8 @@ export const messages = {
   "error.team.claudeUserSetupUnsupported":
     "Diese Verbindung unterstützt den Schalter für die Claude-Code-Einrichtung nicht.",
   "error.team.claudeCompactWindowUnsupported": "Diese Verbindung unterstützt die Claude-Komprimierungsgröße nicht.",
+  "error.team.contextCompactionSizesUnsupported":
+    "Diese Verbindung unterstützt die Komprimierungsgröße für diesen Anbieter nicht.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Diese Verbindung unterstützt das Komprimieren vor Ablauf des Caches nicht.",
   "error.team.mediaApprovalCreditsUnsupported": "Diese Verbindung unterstützt die Credit-Freigabegrenze nicht.",
@@ -219,6 +223,7 @@ export const messages = {
   "error.team.signInRelayUsed": "Diese Anmeldung wurde bereits gesendet.",
   "error.team.signInRelayMismatch": "Diese Adresse gehört nicht zu dieser Anmeldung.",
   "error.team.signInRelayLinkUnknown": "Kein Agent auf diesem Server hat diesen Anmeldelink angezeigt.",
+  "error.team.hostSharedInstructionsUnsupported": "Diese Verbindung unterstützt „Über mich“ und die Regeln nicht.",
   "error.team.hostPersonalityUnsupported": "Diese Verbindung unterstützt die Server-Persönlichkeit nicht.",
   "error.team.agentWaitsUnsupported": "Offene Wartevorgänge werden von dieser Verbindung nicht unterstützt.",
   "error.team.pendingApprovalUnsupported": "Diese Verbindung kann keine vollständige Freigabe lesen.",
@@ -238,4 +243,7 @@ export const messages = {
   "error.team.remoteChatContentUnsupported":
     "Diese Verbindung unterstützt die Einstellung für externe Inhalte nicht. Aktualisiere OpenBot auf dem Server.",
   "error.team.remoteChatContentRequired": "Die Einstellung für externe Inhalte muss an oder aus sein.",
+  "error.team.turnRetryUnsupported":
+    "Dieser Server kann keinen Durchgang wiederholen. Aktualisiere OpenBot auf dem Server.",
+  "error.team.retryModelInvalid": "Das Modell für die Wiederholung ist ungültig.",
 } as const satisfies PartialTranslation<typeof source>;

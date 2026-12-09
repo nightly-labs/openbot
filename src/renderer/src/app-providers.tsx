@@ -51,6 +51,7 @@ import { UpdatesProvider } from "./features/updates/updates-context";
 import { WhatsNewProvider } from "./features/updates/whats-new-context";
 import { UsageProvider } from "./features/usage/usage-context";
 import { WindowPageProvider } from "./features/window/window-page-context";
+import { WrappedProvider } from "./features/wrapped/wrapped-context";
 import { I18nProvider } from "./i18n-context";
 import { LayoutProvider } from "./layout";
 import { NavigationProvider } from "./navigation";
@@ -182,7 +183,7 @@ function ScopedProviders(props: ParentProps<ScopedConversationProps>): JSX.Eleme
                                       <DynamicIslandBridge />
                                       <ServerBrowserWindowBridge />
                                     </Show>
-                                    {props.children}
+                                    <WrappedProvider>{props.children}</WrappedProvider>
                                   </ServerScopeProvider>
                                 </AgentActionsProvider>
                               </ServerSelectionProvider>

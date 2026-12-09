@@ -6,7 +6,6 @@ export const messages = {
   "customProvider.registry.description": "ติดตั้งเอเจนต์บนเซิร์ฟเวอร์นี้ การนำรันไทม์ออกจะเก็บการตั้งค่าเอเจนต์ ข้อมูลรับรอง และบทสนทนาไว้",
   "customProvider.registry.search": "ค้นหาในรีจิสทรี",
   "customProvider.registry.empty": "ไม่มีเอเจนต์ที่ตรงกับการค้นหานี้",
-  "customProvider.registry.agentId": "ID เอเจนต์ที่กำหนดเอง",
   "customProvider.registry.install": "ติดตั้ง",
   "customProvider.registry.update": "อัปเดต",
   "customProvider.registry.remove": "นำรันไทม์ออก",

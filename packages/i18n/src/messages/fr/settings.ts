@@ -583,6 +583,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "Mes six derniers mois avec OpenBot",
   "settings.profile.activity.title": "Activité sur cet ordinateur",
+  "settings.profile.activity.serverTitle": "Activité sur {server}",
   "settings.profile.activity.activeDays": {
     one: "{count} jour actif sur un an",
     other: "{count} jours actifs sur un an",
@@ -620,6 +621,52 @@ export const messages = {
   "settings.profile.account.title": "Compte",
   "settings.profile.email.title": "E-mail",
   "settings.profile.email.description": "Utilisé pour vous connecter à OpenBot.",
+  "settings.profile.deletion.title": "Supprimer le compte",
+  "settings.profile.deletion.description":
+    "OpenBot supprime votre compte {days} jours après votre confirmation. Vous pouvez annuler la suppression d’ici là.",
+  "settings.profile.deletion.paidPlans": {
+    one: "Vous payez {count} offre. Résiliez-la dans « Facturation », puis attendez la fin de sa période payée.",
+    other: "Vous payez {count} offres. Résiliez-les dans « Facturation », puis attendez la fin de leur période payée.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "Vous possédez {count} serveur que d’autres personnes utilisent. Retirez ces personnes ou transférez le serveur à un nouveau propriétaire.",
+    other:
+      "Vous possédez {count} serveurs que d’autres personnes utilisent. Retirez ces personnes ou transférez les serveurs à de nouveaux propriétaires.",
+  },
+  "settings.profile.deletion.openBilling": "Ouvrir Facturation",
+  "settings.profile.deletion.action": "Supprimer le compte",
+  "settings.profile.deletion.scheduledTitle": "Suppression planifiée",
+  "settings.profile.deletion.daysLeft": { one: "Dans {count} jour", other: "Dans {count} jours" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot supprimera votre compte le {date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "Si, à cette date, vous payez encore une offre ou possédez un serveur que d’autres personnes utilisent, OpenBot annule la suppression.",
+  "settings.profile.deletion.cancel": "Annuler la suppression",
+  "settings.profile.deletion.cancelled": "La suppression du compte est annulée. Votre compte est conservé.",
+  "settings.profile.deletion.loadFailed": "Impossible de charger l’état de la suppression du compte.",
+  "settings.profile.deletion.scheduleFailed": "Impossible de planifier la suppression du compte. Veuillez réessayer.",
+  "settings.profile.deletion.scheduleBlocked":
+    "Vous ne pouvez pas supprimer le compte maintenant. Vous payez une offre ou possédez un serveur que d’autres personnes utilisent.",
+  "settings.profile.deletion.cancelFailed": "Impossible d’annuler la suppression du compte. Veuillez réessayer.",
+  "settings.profile.deletion.dialog.title": "Supprimer votre compte ?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot supprime votre compte {days} jours après votre confirmation. D’ici là, vous pouvez annuler la suppression.",
+  "settings.profile.deletion.dialog.timeline": "Ce qui se passe",
+  "settings.profile.deletion.dialog.today": "Aujourd’hui",
+  "settings.profile.deletion.dialog.todayDetail":
+    "La suppression est planifiée. Vous restez connecté et pouvez l’annuler dans Réglages.",
+  "settings.profile.deletion.dialog.endDetail":
+    "OpenBot supprime le compte. Après cette date, vous ne pourrez plus le récupérer.",
+  "settings.profile.deletion.dialog.deleted": "Supprimé",
+  "settings.profile.deletion.dialog.deletedProfile": "Votre profil, votre nom et votre photo",
+  "settings.profile.deletion.dialog.deletedSessions": "Vos connexions sur tous les ordinateurs et téléphones",
+  "settings.profile.deletion.dialog.deletedServers":
+    "La connexion de vos serveurs à OpenBot, vos adhésions et vos invitations en attente",
+  "settings.profile.deletion.dialog.kept": "Conservé",
+  "settings.profile.deletion.dialog.keptLocal":
+    "Les agents, discussions et fichiers sur vos ordinateurs et serveurs. Ils ne les ont jamais quittés.",
+  "settings.profile.deletion.dialog.keptInvoices": "Les factures, car la loi les exige.",
+  "settings.profile.deletion.dialog.hold": "Maintenir pour supprimer le compte",
+  "settings.profile.deletion.dialog.holdHint": "Maintenez le bouton enfoncé pendant 2 secondes.",
   "settings.profile.sessions.title": "Sessions du compte",
   "settings.profile.sessions.description":
     "Les sessions restent connectées jusqu’à ce que vous vous déconnectiez ou que vous les déconnectiez. La déconnexion met aussi fin aux connexions distantes actives de ce compte.",
@@ -795,8 +842,8 @@ export const messages = {
     "La langue que vous parlez. « Automatique » la détecte à partir de l’enregistrement.",
   "settings.voice.language.modelLanguages":
     "La langue que vous parlez. Ce modèle ne connaît que ces langues et ne détecte pas la langue lui-même.",
-  "settings.voice.language.modelDetects":
-    "Parakeet détecte seul la langue parlée. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet détecte seul la langue parlée. S’il écrit dans la mauvaise langue, choisissez votre langue ici. La dictée utilise alors Whisper large-v3 turbo ({size}), et le texte ne s’affiche qu’après l’arrêt.",
   "settings.voice.language.englishOnly":
     "Bark reconnaît uniquement l’anglais. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -1036,6 +1083,8 @@ export const messages = {
   "settings.transfer.copy.new": "Nouveau",
   "settings.transfer.copy.notCopied":
     "Leurs canaux, flux de routines, workflows et le dossier partagé sont aussi copiés. Les clés d’API, les connexions, les connecteurs et l’historique des chats ne sont pas copiés. Configurez-les à nouveau sur l’autre serveur.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Leurs canaux, flux de routines et workflows sont aussi copiés. Les clés d’API, les connexions, les connecteurs et l’historique des chats ne sont pas copiés. Configurez-les à nouveau sur l’autre serveur.",
   "settings.transfer.copy.submit": { one: "Copier {count} agent", other: "Copier {count} agents" },
   "settings.transfer.copy.duplicatesTitle": "Copier des agents en double ?",
   "settings.transfer.copy.duplicatesDescription":

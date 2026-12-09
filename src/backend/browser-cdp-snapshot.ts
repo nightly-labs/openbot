@@ -95,6 +95,7 @@ export interface TargetRecord {
   visibleText: string;
   drawnOnly?: true;
   ownFrame?: true;
+  unchangedSince?: number;
 }
 
 export interface SnapshotTarget {

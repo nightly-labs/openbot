@@ -60,7 +60,6 @@ export function useChatSectionMenu(serverId: string, chatId: string, menuMounted
       });
       void haptics.notification("success");
     } catch (error) {
-      void haptics.notification("error");
       const text = currentText();
       showFailureAlert(
         error,

@@ -26,6 +26,7 @@ export interface TicketTruthBindings extends TruthCounterBindings {
   readonly TICKET_TRUTH_MODE?: string | undefined;
   readonly TICKET_TRUTH_SAMPLE?: string | undefined;
   readonly TICKET_TRUTH_READ_WAIT_MS?: string | undefined;
+  readonly SESSION_FEED_SHARED?: string | undefined;
 }
 
 type TicketTruthAccount = { authSessionHash: string } | { authSessionId: string; userId: string };
@@ -204,7 +205,7 @@ const storeDirectory = Effect.fn("TicketTruth.storeDirectory")(
   (operation) => Effect.ignore(operation),
 );
 
-const readDirectory = Effect.fn("TicketTruth.readDirectory")(
+export const readSessionDirectory = Effect.fn("TicketTruth.readDirectory")(
   function* (sessionId: string) {
     const known = directory.get(sessionId);
     if (known) return known;
@@ -274,7 +275,7 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
   if (!TRUTH_MODES.has(bindings.HOST_TRUTH_MODE?.trim() ?? "")) return null;
   if (!TRUTH_MODES.has(bindings.SESSION_TRUTH_MODE?.trim() ?? "")) return null;
   const database = bindings.DB;
-  const changes = new SessionCache(database);
+  const changes = new SessionCache(database, bindings.SESSION_FEED_SHARED);
   const sample = positive(bindings.TICKET_TRUTH_SAMPLE, DEFAULT_SAMPLE, Number.MAX_SAFE_INTEGER);
   const random = options.random ?? Math.random;
   const count = (kind: string, now: number) => options.schedule(countLater(bindings, database, now, kind));
@@ -294,7 +295,7 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
   };
 
   const session = Effect.fn("TicketTruth.session")(function* ({ account, sessionId, bound, now }: TicketSessionInput) {
-    const entry = yield* readDirectory(sessionId);
+    const entry = yield* readSessionDirectory(sessionId);
     if (!entry) return miss("ticket", "directory", now);
     if ("userId" in account && account.userId !== entry.userId) return miss("ticket", "user", now);
     if (bound && entry.authSessionHash === null) return miss("ticket", "unbound", now);

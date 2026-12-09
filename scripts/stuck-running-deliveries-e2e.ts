@@ -7,6 +7,7 @@ import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { getRecord, getString, isRecord } from "../src/backend/protocol";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/stuck-running-deliveries-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-stuck-deliveries-"));
@@ -16,6 +17,7 @@ const logPath = join(root, "protocol.jsonl");
 const controlPath = join(root, "control.json");
 const fakeCodex = join(root, "codex");
 const SETTLE_MS = 10_000;
+const STALLED_START_MS = 7 * 60_000;
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -193,8 +195,7 @@ const browser: AgentBrowserHost = {
 
 function codexStarts(): number {
   try {
-    return readFileSync(logPath, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(logPath, "utf8"))
       .filter(Boolean)
       .map((line): unknown => JSON.parse(line))
       .filter((entry) => isRecord(entry) && getString(entry, "method") === "initialize").length;
@@ -606,8 +607,7 @@ try {
       .deliveries[0]?.id;
     if (!nextId) return "The next message has no delivery.";
     await waitFor(() => isTerminal(status(mailbox, nextId)));
-    const starts = readFileSync(logPath, "utf8")
-      .split("\n")
+    const starts = completeLines(readFileSync(logPath, "utf8"))
       .filter(Boolean)
       .map((line): unknown => JSON.parse(line))
       .filter(
@@ -673,6 +673,44 @@ try {
   });
   await control({ holdTurns: false, turnMs: 100 });
 
+  await runCase("j: a start that no turn holds after an interrupt frees the queue", async (details) => {
+    const mailbox = second.mailbox;
+    await control({ holdTurns: true, turnMs: 0 });
+    const target = await agentWithRunningTurn(second, "Unstarted after stop");
+    const stuckId = await queueSecond(second, target.agentId);
+    const markRunning = mailbox.markRunning;
+    let stuckTurnId: string | null = null;
+    mailbox.markRunning = (deliveryId, turnId) => {
+      if (deliveryId !== stuckId) return markRunning(deliveryId, turnId);
+      stuckTurnId = turnId;
+      return Effect.fail(new StoredStateFailure({ cause: injected("start record") }));
+    };
+    try {
+      await runCauseEffect(second.agents.interrupt(target.agentId, target.turnId));
+      const turnId = await need("the turn of the stuck message", () => stuckTurnId);
+      await runCauseEffect(second.agents.interrupt(target.agentId, turnId));
+      await need("the end of the stuck message's turn", () => turnRow(second.database, turnId)?.completedAt);
+    } finally {
+      mailbox.markRunning = markRunning;
+    }
+    await new Promise((done) => setTimeout(done, SETTLE_MS));
+    details.beforeGrace = status(mailbox, stuckId);
+    if (details.beforeGrace !== "starting") return "The interrupted start did not stay unstarted.";
+    await control({ holdTurns: false, turnMs: 100 });
+    await waitFor(() => isTerminal(status(mailbox, stuckId)), STALLED_START_MS);
+    details.afterGrace = status(mailbox, stuckId);
+    if (details.afterGrace !== "interrupted") return "The unstarted message still holds the queue.";
+    details.afterGraceError = mailbox.getDelivery(stuckId)?.delivery.error ?? null;
+    if (details.afterGraceError !== null) return "A message whose turn ran is shown as not started.";
+    const nextId = (await runCauseEffect(second.agents.sendMessage({ agentId: target.agentId, text: "Third." })))
+      .deliveries[0]?.id;
+    if (!nextId) return "The next message has no delivery.";
+    await waitFor(() => status(mailbox, nextId) === "completed");
+    details.next = status(mailbox, nextId);
+    if (details.next !== "completed") return "The next message did not run.";
+    return null;
+  });
+
   await runCase("h: a running turn row that no thread names is closed at restart", async (details) => {
     const agent = second.store.list()[0];
     if (!agent?.threadId) return "No agent thread survived the restart.";
@@ -727,7 +765,7 @@ try {
     return null;
   });
 
-  report.passed = report.cases.length === 10 && report.cases.every((entry) => entry.passed);
+  report.passed = report.cases.length === 11 && report.cases.every((entry) => entry.passed);
   if (!report.passed) process.exitCode = 1;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

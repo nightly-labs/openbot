@@ -35,12 +35,14 @@ import { usePlanLimitRows } from "../usage/plan-limit-rows";
 import { useUsage } from "../usage/usage-context";
 import { createWorkflowMediaCredits } from "../workflows/workflow-media-credits";
 import { desktopMediaCredits } from "../workflows/workflows-port";
+import { useWrapped } from "../wrapped/wrapped-context";
 import { RailHelpMenu } from "./RailHelpMenu";
 import { useWindowPage } from "./window-page-context";
 
 export function WorkspacePageRail(props: { hidden: boolean }) {
   const text = useText();
   const windowPage = useWindowPage();
+  const wrapped = useWrapped();
   const { openAppSettings, setSkillsMarketplaceOpen, setPendingPluginSlug, setPendingPluginConnect } = useSettings();
   const usage = useUsage();
   const creditModels = useCreditModels();
@@ -206,6 +208,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
               addCreatesServer={serverActions.addCreatesServer()}
               hiddenServers={serverActions.hiddenServers()}
               credits={windowPage.creditsMenu()}
+              wrapped={wrapped.entry()}
               {...serverActions.callbacks}
             />
           </Show>

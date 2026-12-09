@@ -1,0 +1,17 @@
+diff --git a/ios/SharingModule.swift b/ios/SharingModule.swift
+index eb952f1680a7a1ed2a8439e88e4473092def16bd..702684f7ab1a4bea4eb8f2c5b9e904492e5dd454 100644
+--- a/ios/SharingModule.swift
++++ b/ios/SharingModule.swift
+@@ -100,8 +100,10 @@ public final class SharingModule: Module {
+     from viewController: UIViewController,
+     anchor: SharingOptions.Rect?
+   ) {
+-    // Popovers are a regular-width behavior, not an iPad one.
+-    guard viewController.traitCollection.horizontalSizeClass == .regular else {
++    let regularWidth =
++      viewController.traitCollection.horizontalSizeClass == .regular
++      || viewController.view.window?.traitCollection.horizontalSizeClass == .regular
++    guard regularWidth || UIDevice.current.userInterfaceIdiom == .pad else {
+       return
+     }
+ 

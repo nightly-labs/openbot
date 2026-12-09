@@ -78,7 +78,7 @@ export const messages = {
   "agentSettings.backupModels.valueCount": { one: "{mode} · {count}", other: "{mode} · {count}" },
   "agentSettings.backupModels.intro": "如果 {model} 在 {name} 開始輸出之前就用完了額度，{name} 會詢問你要用哪個模型。",
   "agentSettings.backupModels.introAutomatic":
-    "如果 {model} 用完了額度，{name} 會按順序切換到第一個可用模型。如果 {model} 在 {name} 開始輸出之前出現供應商錯誤，{name} 也會切換。",
+    "如果 {model} 用完了額度或達到支出上限，{name} 會按順序切換到第一個可用模型。如果 {model} 在 {name} 開始輸出之前出現供應商錯誤，{name} 也會切換。",
   "agentSettings.backupModels.ask": "切換前詢問",
   "agentSettings.backupModels.order": "順序",
   "agentSettings.backupModels.listLabel": "備用模型（按順序）",
@@ -240,6 +240,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "OpenBot 記憶",
   "agentSettings.builtinMemory.description":
     "助手會儲存並讀取自己的記憶。關閉後只使用記憶應用，例如 Mem0。已儲存的記憶會保留。",
+  "agentSettings.memorySource.title": "記憶",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "關閉",
+  "agentSettings.memorySource.account": "{name} 帳號",
+  "agentSettings.memorySource.signedIn": "已登入",
+  "agentSettings.memorySource.signIn": "登入",
+  "agentSettings.memorySource.signingIn": "正在登入",
+  "agentSettings.memorySource.signInTitle": "為 {agent} 登入 {name}",
+  "agentSettings.memorySource.signInDescription":
+    "{agent} 會在你的 {name} 帳號中儲存和查詢記憶。每個助手使用自己的登入。OpenBot 已儲存的記憶會保留。",
+  "agentSettings.memorySource.readFailed": "無法讀取記憶設定。",
   "agentSettings.browserProfile.label": "瀏覽器設定檔",
   "agentSettings.browserProfile.shared": "共享",
   "agentSettings.browserProfile.agent": "僅該助手",

@@ -194,6 +194,18 @@ export const messages = defineMessages("provider", {
   "provider.codexKey.descriptionHost":
     "Codex saves the key on the host. OpenAI bills each request to the key, not to your ChatGPT plan. To use the plan again, disconnect the account and connect ChatGPT.",
   "provider.codexKey.label": "OpenAI API key",
+  "provider.codexAccountKey.description":
+    "Codex saves the key on this computer for this account only. OpenAI bills each request to the key, not to a ChatGPT plan. Your other accounts do not change.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex saves the key on the host for this account only. OpenAI bills each request to the key, not to a ChatGPT plan. Your other accounts do not change.",
+  "provider.claudeAccountKey.description":
+    "Claude saves the key on this computer for this account only. Anthropic bills each request to the key, not to a Claude plan. Your other accounts do not change.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude saves the key on the host for this account only. Anthropic bills each request to the key, not to a Claude plan. Your other accounts do not change.",
+  "provider.geminiAccountKey.description":
+    "Gemini saves the key on this computer for this account only. Google bills each request to the key, not to a Google AI plan. Your other accounts do not change.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini saves the key on the host for this account only. Google bills each request to the key, not to a Google AI plan. Your other accounts do not change.",
   "provider.cursorKey.title": "Cursor API key",
   "provider.cursorKey.description":
     "Each Cursor account after the first uses an API key. Make a key in the Cursor dashboard, under Integrations, and paste it here. The key is saved on this computer.",
@@ -234,8 +246,10 @@ export const messages = defineMessages("provider", {
   "provider.account.add": "Add account",
   "provider.account.addLabel": "Add another {name} account",
   "provider.account.addWithCode": "Add account with code",
+  "provider.account.addWithKey": "Add account with API key",
   "provider.account.count": { one: "{count} account", other: "{count} accounts" },
   "provider.account.numbered": "Account {number}",
+  "provider.account.apiKeyNumbered": "API key {number}",
   "provider.account.apiKey": "API key",
   "provider.account.listLabel": "{name} accounts",
   "provider.account.usedBy": "Used by {agents}",
@@ -352,7 +366,7 @@ export const messages = defineMessages("provider", {
   "provider.settings.promptCacheLoadFailed": "Could not load the prompt cache time of this server.",
   "provider.settings.cacheExpiryCompaction": "Compact before the cache expires",
   "provider.settings.cacheExpiryCompactionDescription":
-    "When a chat with 200K or more tokens of context is idle with a 1 hour cache, the agent compacts the context before the cache expires. Then the next message does not read the full context again with no cache.",
+    "When a chat with 100K or more tokens of context is idle with a 1 hour cache, the agent compacts the context before the cache expires. Then the next message does not read the full context again with no cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Could not load the compaction setting of this server.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Use my Claude Code setup",
@@ -365,7 +379,10 @@ export const messages = defineMessages("provider", {
   "provider.settings.compactWindow": "Compact chats at",
   "provider.settings.compactWindowDescription":
     "Claude Code sums up the older turns of a chat when the chat reaches this size. Lower keeps turns fast and cheap. Higher keeps more detail. A model with a smaller window compacts at its own limit.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "OpenBot sums up the older turns of a chat when the chat reaches this size. Lower keeps turns fast and cheap. Higher keeps more detail. A model with a smaller window compacts at its own limit.",
   "provider.settings.compactWindowDefault": "Claude Code default",
+  "provider.settings.compactWindowModelLimit": "Model limit",
   "provider.settings.compactWindowTokens": "{size} tokens",
   "provider.settings.compactWindowLoadFailed": "Could not load the compaction size of this server.",
   "provider.settings.environment": "Environment",

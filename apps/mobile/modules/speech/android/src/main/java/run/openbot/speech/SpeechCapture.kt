@@ -20,6 +20,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ExecutorService
+import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
@@ -41,6 +42,8 @@ private const val MAXIMUM_SEGMENT_SAMPLES = 25 * CAPTURE_SAMPLE_RATE
 private const val LEADING_SILENCE_SAMPLES = 4_800
 /** How often the words of the current segment are recognized again while the user speaks. */
 private const val INTERIM_FRAMES = 10
+private const val RECOGNITION_PEAK = 0.7f
+private const val MAXIMUM_RECOGNITION_GAIN = 10f
 
 /** The speech models of the phone in sherpa-onnx. */
 internal enum class RecognizerModel { PARAKEET, QWEN3_ASR, WHISPER, ZIPFORMER, SENSE_VOICE }
@@ -234,8 +237,8 @@ internal class SpeechCapture(
   private var spoke = false
   private var framesSinceInterim = 0
   private var interimRunning = false
-  /** Each start, finish and cancel makes the work of the session before it stale. */
   @Volatile private var session = 0
+  @Volatile private var reading = 0
   var mode: String? = null
     private set
 
@@ -312,21 +315,21 @@ internal class SpeechCapture(
     created.startRecording()
     record = created
     if (conversation && mode != "monitor" && interrupted.isNotEmpty()) replay(interrupted)
-    val own = session
+    val own = reading
     reader = Thread({
       val frame = FloatArray(FRAME_SAMPLES)
       var filled = 0
-      while (own == session) {
+      while (own == reading) {
         val count = created.read(frame, filled, FRAME_SAMPLES - filled, AudioRecord.READ_BLOCKING)
         if (count < 0) {
-          executor.execute { if (own == session) fail("interrupted") }
+          executor.execute { if (own == reading) fail("interrupted") }
           break
         }
         filled += count
         if (filled == FRAME_SAMPLES) {
           val copy = frame.copyOf()
           filled = 0
-          executor.execute { if (own == session) handle(copy) }
+          executor.execute { if (own == reading) handle(copy) }
         }
       }
     }, "openbot-speech-capture").apply { start() }
@@ -346,16 +349,16 @@ internal class SpeechCapture(
     watch = InterruptionWatch()
     external = car
     if (conversation && mode != "monitor" && interrupted.isNotEmpty()) replay(interrupted)
-    val own = session
+    val own = reading
     reader = Thread({
       val bytes = ByteArray(CAR_READ_BYTES)
       val frame = FloatArray(FRAME_SAMPLES)
       var filled = 0
       var odd: Int? = null
-      while (own == session) {
+      while (own == reading) {
         val count = car.read(bytes, 0, bytes.size)
         if (count < 0) {
-          executor.execute { if (own == session) fail("interrupted") }
+          executor.execute { if (own == reading) fail("interrupted") }
           break
         }
         for (index in 0 until count) {
@@ -371,7 +374,7 @@ internal class SpeechCapture(
           if (filled == FRAME_SAMPLES) {
             val copy = frame.copyOf()
             filled = 0
-            executor.execute { if (own == session) handle(copy) }
+            executor.execute { if (own == reading) handle(copy) }
           }
         }
       }
@@ -466,16 +469,15 @@ internal class SpeechCapture(
     val car = external
     if (car != null) {
       external = null
-      session += 1
+      reading += 1
       car.stop()
       reader?.join(500)
       reader = null
       return
     }
-    // The reader sees the new session, or a read error from the stopped record, and ends.
     val current = record ?: return
     record = null
-    session += 1
+    reading += 1
     try {
       current.stop()
     } catch (error: IllegalStateException) {
@@ -570,10 +572,19 @@ internal class SpeechCapture(
 
   private fun decode(samples: FloatArray): String =
     try {
-      recognizer()?.decode(samples) ?: ""
+      recognizer()?.decode(atRecognitionLevel(samples)) ?: ""
     } catch (error: Throwable) {
       ""
     }
+
+  private fun atRecognitionLevel(samples: FloatArray): FloatArray {
+    var peak = 0f
+    for (sample in samples) peak = max(peak, abs(sample))
+    if (peak <= 0f) return samples
+    val gain = min(MAXIMUM_RECOGNITION_GAIN, RECOGNITION_PEAK / peak)
+    if (gain <= 1f) return samples
+    return FloatArray(samples.size) { index -> samples[index] * gain }
+  }
 
   private fun sendAudio(frame: FloatArray) {
     val bytes = ByteBuffer.allocate(frame.size * 2).order(ByteOrder.LITTLE_ENDIAN)
