@@ -9,6 +9,9 @@ export const messages = {
   "error.remote.controlSessionNotFound": "Nie znaleziono sesji zdalnego sterowania.",
   "error.remote.controlNotAllowed": "Właściciel tego komputera nie pozwala twojej roli na sterowanie nim.",
   "error.remote.controlDeclined": "Osoba przy tym komputerze nie zezwoliła na zdalne sterowanie.",
+  "error.remote.controlAskUnavailable":
+    "Ten serwer nie ma okna, w którym może zapytać, więc nie może pytać przed zdalnym sterowaniem.",
+  "error.remote.controlAskLocalOnly": "Tylko osoba przy tym komputerze może wyłączyć to pytanie.",
   "error.remote.testRuntimeUpdate": "Zaktualizuj środowisko zdalnego pulpitu macOS, aby uruchomić ten test.",
   "error.remote.testOtherSessions": "Zakończ inne sesje zdalnego pulpitu, zanim rozpoczniesz test.",
   "error.remote.testPermissions": "Przed rozpoczęciem testu sprawdź uprawnienia i sesję GUI na hoście.",

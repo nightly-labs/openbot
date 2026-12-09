@@ -9,6 +9,9 @@ export const messages = {
   "error.remote.controlSessionNotFound": "Sessione di controllo remoto non trovata.",
   "error.remote.controlNotAllowed": "Il proprietario di questo computer non consente al tuo ruolo di controllarlo.",
   "error.remote.controlDeclined": "La persona a questo computer non ha consentito il controllo remoto.",
+  "error.remote.controlAskUnavailable":
+    "Questo server non ha una finestra in cui chiedere, quindi non può chiedere prima del controllo remoto.",
+  "error.remote.controlAskLocalOnly": "Solo la persona a questo computer può disattivare questa domanda.",
   "error.remote.testRuntimeUpdate": "Aggiorna il runtime del desktop remoto per macOS per eseguire questo test.",
   "error.remote.testOtherSessions": "Termina le altre sessioni di desktop remoto prima di avviare un test.",
   "error.remote.testPermissions": "Controlla i permessi e la sessione grafica sull'host prima di avviare il test.",

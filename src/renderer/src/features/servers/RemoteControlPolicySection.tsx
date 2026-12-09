@@ -1,7 +1,9 @@
 import {
+  type OpenBotDesktopApi,
   REMOTE_CONTROL_ACCESS_LEVELS,
   type RemoteControlAccess,
   type RemoteControlPolicy,
+  type RemoteControlPolicySettings,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import {
@@ -23,7 +25,7 @@ import {
   SwitchField,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createStore, onSettled, Show } from "solid-js";
+import { createEffect, createStore, Show } from "solid-js";
 import { serversPort } from "./servers-port";
 
 const ACCESS_LABELS = {
@@ -32,32 +34,58 @@ const ACCESS_LABELS = {
   members: "server.desktop.accessMembers",
 } as const satisfies Record<RemoteControlAccess, AppTextKey>;
 
+export type RemoteControlPolicyCalls = Pick<
+  OpenBotDesktopApi["host"],
+  "getRemoteControlPolicy" | "setRemoteControlPolicy"
+>;
+
 interface PolicyState {
-  policy: RemoteControlPolicy | null;
+  policy: RemoteControlPolicySettings | null;
   busy: boolean;
   error: string | null;
 }
 
-export function RemoteControlPolicySection(props: { activeSessions: number; menuMount: HTMLElement | undefined }) {
+export function RemoteControlPolicySection(props: {
+  serverId: string;
+  remote: boolean;
+  calls?: RemoteControlPolicyCalls | undefined;
+  activeSessions: number;
+  menuMount: HTMLElement | undefined;
+}) {
   const { t, errorMessage } = useText();
   const [state, setState] = createStore<PolicyState>({ policy: null, busy: false, error: null });
+  const calls = (): RemoteControlPolicyCalls => props.calls ?? serversPort().host;
+  let loadedServerId: string | null = null;
+  const askLocked = () => props.remote && state.policy?.askAvailable === true && state.policy.askOnHost;
+  const askDisabled = () => state.busy || askLocked();
 
-  onSettled(() => {
-    serversPort()
-      .host.getRemoteControlPolicy()
-      .then(
-        (policy) =>
-          setState((draft) => {
-            draft.policy = policy;
-          }),
-        (error: unknown) =>
-          setState((draft) => {
-            draft.error = errorMessage(error, t("server.desktop.policyLoadFailed"));
-          }),
-      );
-  });
+  createEffect(
+    () => props.serverId,
+    (serverId) => {
+      if (serverId === loadedServerId) return;
+      loadedServerId = serverId;
+      setState((draft) => {
+        draft.policy = null;
+        draft.busy = false;
+        draft.error = null;
+      });
+      calls()
+        .getRemoteControlPolicy(serverId)
+        .then(
+          (policy) =>
+            setState((draft) => {
+              if (serverId === props.serverId) draft.policy = policy;
+            }),
+          (error: unknown) =>
+            setState((draft) => {
+              if (serverId === props.serverId) draft.error = errorMessage(error, t("server.desktop.policyLoadFailed"));
+            }),
+        );
+    },
+  );
 
   async function run(action: () => Promise<void>, fallback: AppTextKey): Promise<void> {
+    const serverId = props.serverId;
     setState((draft) => {
       draft.busy = true;
       draft.error = null;
@@ -66,22 +94,26 @@ export function RemoteControlPolicySection(props: { activeSessions: number; menu
       await action();
     } catch (error) {
       setState((draft) => {
-        draft.error = errorMessage(error, t(fallback));
+        if (serverId === props.serverId) draft.error = errorMessage(error, t(fallback));
       });
     } finally {
       setState((draft) => {
-        draft.busy = false;
+        if (serverId === props.serverId) draft.busy = false;
       });
     }
   }
 
   function save(change: Partial<RemoteControlPolicy>): void {
-    const current = state.policy;
-    if (!current) return;
+    if (!state.policy) return;
+    const serverId = props.serverId;
     void run(async () => {
-      const saved = await serversPort().host.setRemoteControlPolicy({ ...current, ...change });
+      const latest = await calls().getRemoteControlPolicy(serverId);
+      const saved = await calls().setRemoteControlPolicy(
+        { access: latest.access, askOnHost: latest.askOnHost, ...change },
+        serverId,
+      );
       setState((draft) => {
-        draft.policy = saved;
+        if (serverId === props.serverId) draft.policy = saved;
       });
     }, "server.desktop.policySaveFailed");
   }
@@ -132,13 +164,15 @@ export function RemoteControlPolicySection(props: { activeSessions: number; menu
                   </Select>
                 </ItemActions>
               </Item>
-              <SwitchField
-                checked={policy().askOnHost}
-                disabled={state.busy}
-                onChange={(askOnHost) => save({ askOnHost })}
-                label={t("server.desktop.askLabel")}
-                description={t("server.desktop.askDescription")}
-              />
+              <Show when={policy().askAvailable || policy().askOnHost}>
+                <SwitchField
+                  checked={policy().askOnHost}
+                  disabled={askDisabled()}
+                  onChange={(askOnHost) => save({ askOnHost })}
+                  label={t("server.desktop.askLabel")}
+                  description={t("server.desktop.askDescription")}
+                />
+              </Show>
             </>
           )}
         </Show>

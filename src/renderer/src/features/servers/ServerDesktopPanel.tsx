@@ -15,7 +15,7 @@ import {
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { Show } from "solid-js";
-import { RemoteControlPolicySection } from "./RemoteControlPolicySection";
+import { type RemoteControlPolicyCalls, RemoteControlPolicySection } from "./RemoteControlPolicySection";
 import { RemoteDesktopSetup } from "./RemoteDesktopSetup";
 import { serverSupportsCapability } from "./server-capabilities";
 
@@ -40,8 +40,12 @@ export function ServerDesktopPanel(props: {
   platform: "darwin" | "win32" | "linux";
   hostStatus: HostStatus | null | undefined;
   menuMount?: HTMLElement | undefined;
+  remoteControlPolicy: boolean;
+  remoteControlPolicyCalls?: RemoteControlPolicyCalls | undefined;
 }) {
   const { t, sourceText } = useText();
+  const remoteServer = () => props.server.kind !== "local";
+  const activeSessions = () => (remoteServer() ? 0 : (props.hostStatus?.remoteDesktopActiveSessions ?? 0));
 
   function remoteDesktopConnection() {
     const status = () => {
@@ -135,9 +139,12 @@ export function ServerDesktopPanel(props: {
           </Item>
         </Show>
       </ItemGroup>
-      <Show when={props.server.kind === "local"}>
+      <Show when={props.remoteControlPolicy}>
         <RemoteControlPolicySection
-          activeSessions={props.hostStatus?.remoteDesktopActiveSessions ?? 0}
+          serverId={props.server.id}
+          remote={remoteServer()}
+          calls={props.remoteControlPolicyCalls}
+          activeSessions={activeSessions()}
           menuMount={props.menuMount}
         />
       </Show>

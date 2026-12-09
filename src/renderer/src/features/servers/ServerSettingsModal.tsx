@@ -80,6 +80,7 @@ import type { HostDefaultProviderOptions, HostDefaultProviderSource } from "../s
 import type { HostModelVisibilityOptions, ProviderModelVisibilitySource } from "../settings/provider-model-visibility";
 import type { HostPromptCacheTtlOptions, ProviderPromptCacheSource } from "../settings/provider-prompt-cache";
 import { type ServerVaultOptions, ServerVaultPanel } from "../vault/ServerVaultPanel";
+import { type RemoteControlPolicyCalls, RemoteControlPolicySection } from "./RemoteControlPolicySection";
 import type { ServerAgentLimitOptions } from "./ServerAgentLimitSetting";
 import { createServerAgentsSection, type ServerAgentDefaultsOptions } from "./ServerAgentsSection";
 import { createServerAuditSection, type ServerAuditOptions } from "./ServerAuditSection";
@@ -115,13 +116,19 @@ import { type ServerTransferOptions, ServerTransferPanel } from "./ServerTransfe
 import type { ServerTurnLimitsOptions } from "./ServerTurnLimitsSetting";
 import { type ServerUpdateOptions, ServerUpdatePanel } from "./ServerUpdatePanel";
 import type { ServerVoiceModelOptions } from "./ServerVoiceModelSetting";
-import { PROVIDER_SEARCH_NAMES, serverCanAdminister, serverRoleCanAdminister } from "./server-capabilities";
+import {
+  PROVIDER_SEARCH_NAMES,
+  serverCanAdminister,
+  serverManagesRemoteControl,
+  serverRoleCanAdminister,
+} from "./server-capabilities";
 import type { ServerSettingsSectionHost } from "./server-settings-section";
 
 export interface ServerSettingsModalProps {
   open: boolean;
   platform: "darwin" | "win32" | "linux";
   remoteDesktopSupported?: boolean;
+  remoteControlPolicyCalls?: RemoteControlPolicyCalls | undefined;
   server: ServerSummary;
   hostStatus?: HostStatus | null;
   members: TeamPresenceMember[];
@@ -330,6 +337,9 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   const local = () => props.server.kind === "local";
   const hostName = () => (local() ? undefined : props.server.name);
   const remoteDesktopSection = () => props.remoteDesktopSupported !== false && (props.platform === "darwin" || local());
+  const remoteControlPolicy = () =>
+    (local() || props.server.state === "online") && serverManagesRemoteControl(props.server);
+  const desktopTab = () => remoteDesktopSection() || remoteControlPolicy();
   const configured = () => (local() ? Boolean(props.hostStatus?.configured) : true);
   const actionsAvailable = () => local() || props.server.state === "online";
   const hermesFolderPlace = (): HermesFolderPlace | undefined => {
@@ -479,7 +489,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
       case "audit":
         return audit.available();
       case "desktop":
-        return remoteDesktopSection();
+        return desktopTab();
       case "storage":
         return Boolean(props.storage);
       case "sites":
@@ -877,14 +887,31 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
             <audit.Panel />
           </Tabs.Content>
         </Show>
-        <Show when={remoteDesktopSection()}>
+        <Show when={desktopTab()}>
           <Tabs.Content value="desktop" class="settings-modal-tab-panel server-settings-panel" data-tab="desktop">
-            <ServerDesktopPanel
-              server={props.server}
-              platform={props.platform}
-              hostStatus={props.hostStatus}
-              menuMount={modalElement()}
-            />
+            <Show
+              when={remoteDesktopSection()}
+              fallback={
+                <SettingsSection title={t("server.desktop.accessTitle")}>
+                  <RemoteControlPolicySection
+                    serverId={props.server.id}
+                    remote={!local()}
+                    calls={props.remoteControlPolicyCalls}
+                    activeSessions={0}
+                    menuMount={modalElement()}
+                  />
+                </SettingsSection>
+              }
+            >
+              <ServerDesktopPanel
+                server={props.server}
+                platform={props.platform}
+                hostStatus={props.hostStatus}
+                menuMount={modalElement()}
+                remoteControlPolicy={remoteControlPolicy()}
+                remoteControlPolicyCalls={props.remoteControlPolicyCalls}
+              />
+            </Show>
           </Tabs.Content>
         </Show>
         <Show when={props.storage}>

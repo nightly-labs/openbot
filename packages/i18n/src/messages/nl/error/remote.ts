@@ -9,6 +9,9 @@ export const messages = {
   "error.remote.controlSessionNotFound": "Sessie voor bediening op afstand niet gevonden.",
   "error.remote.controlNotAllowed": "De eigenaar van deze computer staat je rol niet toe om hem te bedienen.",
   "error.remote.controlDeclined": "De persoon bij deze computer heeft bediening op afstand niet toegestaan.",
+  "error.remote.controlAskUnavailable":
+    "Deze server heeft geen venster om de vraag te tonen, dus hij kan niet vragen vóór bediening op afstand.",
+  "error.remote.controlAskLocalOnly": "Alleen de persoon bij deze computer kan deze vraag uitzetten.",
   "error.remote.testRuntimeUpdate": "Werk de macOS-runtime voor extern bureaublad bij om deze test uit te voeren.",
   "error.remote.testOtherSessions": "Beëindig andere sessies van extern bureaublad voordat je een test start.",
   "error.remote.testPermissions": "Controleer de toestemmingen en de GUI-sessie op de host voordat je de test start.",
