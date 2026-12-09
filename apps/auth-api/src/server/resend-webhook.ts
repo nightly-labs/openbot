@@ -42,7 +42,7 @@ export interface ResendWebhookDependencies {
   readonly now: () => number;
 }
 
-export type ResendWebhookOutcome = "recorded" | "ignored";
+type ResendWebhookOutcome = "recorded" | "ignored";
 
 export const handleResendWebhook = Effect.fn("ResendWebhook.handle")(function* (
   dependencies: ResendWebhookDependencies,

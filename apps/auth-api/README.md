@@ -297,8 +297,8 @@ before.
   one UTC day (`mail_recipient_days`).
 - The cron at minute 5 counts the events of the last 24 hours. With 50 sends or more, it posts to
   `HOSTED_POOL_ALERT_WEBHOOK_URL` at 2.4% bounces (near), 3% (warning) and 5% (critical), and at
-  0.1% and 0.3% spam reports. It repeats a warning after 6 hours, and posts again when the rate is
-  normal. It does not stop the sending.
+  0.1% and 0.3% spam reports. It repeats a warning after 6 hours, and posts again when the rate goes
+  below the warning level. It does not stop the sending.
 - A D1 error in these checks lets the email go.
 
 To add the webhook, create it in Resend with the three events, then set the secret with

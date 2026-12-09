@@ -7,7 +7,7 @@ const BOUNCE_SUPPRESSION_MS = 30 * DAY_MS;
 const DAILY_SIGN_IN_CODE_LIMIT = 10;
 const ADDRESS_HASH_LABEL = "openbot-mail-guard-v1";
 
-export type MailAdmission =
+type MailAdmission =
   | { readonly kind: "allowed" }
   | { readonly kind: "suppressed" }
   | { readonly kind: "daily_limit"; readonly retryAfterSeconds: number };
@@ -44,7 +44,7 @@ export const COUNT_SIGN_IN_CODE_SQL = `INSERT INTO mail_recipient_days(address_h
   ON CONFLICT(address_hash, day) DO UPDATE SET sends = sends + 1
   RETURNING sends`;
 
-export const RELEASE_SIGN_IN_CODE_SQL = `UPDATE mail_recipient_days SET sends = sends - 1
+const RELEASE_SIGN_IN_CODE_SQL = `UPDATE mail_recipient_days SET sends = sends - 1
   WHERE address_hash = ?1 AND day = ?2 AND sends > 0`;
 
 export const SUPPRESS_SQL = `INSERT INTO mail_suppressions(address_hash, reason, created_at, updated_at)
@@ -53,7 +53,7 @@ export const SUPPRESS_SQL = `INSERT INTO mail_suppressions(address_hash, reason,
     reason = CASE WHEN mail_suppressions.reason = 'complaint' THEN 'complaint' ELSE excluded.reason END,
     updated_at = excluded.updated_at`;
 
-export function isActiveSuppression(row: { reason: string; updated_at: number }, now: number): boolean {
+function isActiveSuppression(row: { reason: string; updated_at: number }, now: number): boolean {
   return row.reason === "complaint" || row.updated_at > now - BOUNCE_SUPPRESSION_MS;
 }
 

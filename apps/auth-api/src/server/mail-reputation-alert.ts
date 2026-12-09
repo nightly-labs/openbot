@@ -45,21 +45,24 @@ function levelFor(rate: number, enoughEvents: boolean, threshold: { warning: num
   return "ok";
 }
 
+function isRecovery(previous: Level, next: Level): boolean {
+  return LEVEL_RANK[previous] >= LEVEL_RANK.warning && LEVEL_RANK[next] < LEVEL_RANK.warning;
+}
+
 function shouldAlert(previous: MetricState, next: Level, now: number): boolean {
   const cooledDown = now - previous.alertedAt >= REMINDER_MS;
+  if (isRecovery(previous.level, next)) return true;
   if (next === "near" && previous.level === "ok") return cooledDown;
   if (LEVEL_RANK[next] > LEVEL_RANK[previous.level]) return true;
-  if (next === "ok") return LEVEL_RANK[previous.level] >= LEVEL_RANK.warning;
   return LEVEL_RANK[next] >= LEVEL_RANK.warning && cooledDown;
 }
 
-function alertText(metric: Metric, level: Level, events: number, sent: number): string {
+function alertText(metric: Metric, previous: Level, level: Level, events: number, sent: number): string {
   const threshold = THRESHOLDS[metric];
   const rate = ((events / sent) * 100).toFixed(2);
-  const head =
-    level === "ok"
-      ? `Account email ${threshold.label} rate is normal again`
-      : `Account email ${threshold.label} rate is ${level}`;
+  const head = isRecovery(previous, level)
+    ? `Account email ${threshold.label} rate is below the warning level again`
+    : `Account email ${threshold.label} rate is ${level}`;
   return `${head}: ${rate}% (${events} of ${sent} sends in 24 h). Warning at ${threshold.warning * 100}%, critical at ${threshold.critical * 100}%.`;
 }
 
@@ -90,7 +93,7 @@ export const checkMailReputation = Effect.fn("MailReputation.check")(function* (
     const next = nextLevel(metric, events / sent, events, previous.level);
     const send = alert !== null && shouldAlert(previous, next, now);
     if (!send && next === previous.level) continue;
-    if (send && alert) yield* alert(alertText(metric, next, events, sent));
+    if (send && alert) yield* alert(alertText(metric, previous.level, next, events, sent));
     yield* Effect.tryPromise(() =>
       database
         .prepare(SAVE_MAIL_ALERT_SQL)

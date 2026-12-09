@@ -428,13 +428,16 @@ try {
   const reminder = await tick(now);
   check("a reminder after 6 hours while still critical", reminder.length === 1, reminder);
   now += 60 * 60_000;
-  await resetEvents(200, 0, 0, now);
+  await resetEvents(1000, 25, 0, now);
   const recovered = await tick(now);
   check(
-    "an alert when the rate is normal again",
-    recovered.length === 1 && /normal again/u.test(recovered[0] ?? ""),
+    "an alert when the rate goes from critical down to the near band",
+    recovered.length === 1 && /below the warning level again/u.test(recovered[0] ?? ""),
     recovered,
   );
+  now += 60 * 60_000;
+  await resetEvents(200, 0, 0, now);
+  check("no second alert when the rate goes from near to normal", (await tick(now)).length === 0);
   now += 60 * 60_000;
   await resetEvents(1000, 0, 4, now);
   const complaintAlert = await tick(now);
