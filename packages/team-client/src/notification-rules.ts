@@ -127,19 +127,6 @@ export function notificationAllowed(
   return effectiveNotificationKinds(rules, target).includes(target.kind);
 }
 
-export function notificationRulesAllowMutableKind(
-  rules: NotificationRules,
-  agentId: string | null,
-  device: NotificationDevice,
-  now: number,
-): boolean {
-  return NOTIFICATION_KINDS.some(
-    (kind) =>
-      !MUTE_EXEMPT_NOTIFICATION_KINDS.includes(kind) &&
-      notificationAllowed(rules, { kind, agentId, channelId: null }, device, now),
-  );
-}
-
 export function notificationRulesAllow(
   rules: NotificationRules,
   target: NotificationTarget,

@@ -1,5 +1,5 @@
 ### Fixed
 
-- Show a browser notification in the web app when an agent's provider account reaches its usage limit
-  and the agents wait. Before, only the desktop app and the phone showed it, and the web app stayed
-  silent.
+- Show a notification in the web app and in the desktop app with a joined server when an agent's
+  provider account reaches its usage limit and the agents wait. Before, only the desktop app on the
+  same computer as the agents and the phone showed it. The server must also be on this version.

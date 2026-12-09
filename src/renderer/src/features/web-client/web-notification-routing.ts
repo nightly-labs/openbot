@@ -4,6 +4,8 @@ import {
   agentNotificationLevelMap,
   type ChannelSummary,
   type ClientAgentSummary,
+  MUTE_EXEMPT_NOTIFICATION_KINDS,
+  NOTIFICATION_KINDS,
   type NotificationRules,
   type ServerNotificationLevel,
 } from "@openbot/contracts/ipc";
@@ -20,7 +22,6 @@ import { channelReplyNotifications } from "@openbot/team-client/channel-notifica
 import {
   notificationAllowed,
   notificationRulesAllow,
-  notificationRulesAllowMutableKind,
   notificationTargetForAgentEvent,
 } from "@openbot/team-client/notification-rules";
 import type { TextValue } from "@openbot/ui/text";
@@ -152,7 +153,13 @@ export function createWebNotificationRouting(options: {
         const current = untrack(() => notifications.state(hostId));
         if (current.muted) return;
         if (!rules) show(hostId, event, agents, current.level);
-        else if (notificationRulesAllowMutableKind(rules, null, "computer", Date.now()))
+        else if (
+          NOTIFICATION_KINDS.some(
+            (kind) =>
+              !MUTE_EXEMPT_NOTIFICATION_KINDS.includes(kind) &&
+              notificationAllowed(rules, { kind, agentId: null, channelId: null }, "computer", Date.now()),
+          )
+        )
           show(hostId, event, agents, "all");
       });
       return;
