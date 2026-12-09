@@ -110,6 +110,7 @@ function countdownClock(totalSeconds: number): string {
 export function UiConfirmBlock(props: UiConfirmBlockProps) {
   const { t } = useText();
   const hintId = createUniqueId();
+  const refusedId = createUniqueId();
   const state = () => uiBlockState(props);
   const frozen = () => state().status !== "pending";
   const locked = () => frozen() || props.disabled === true || props.busy === true;
@@ -222,7 +223,7 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
                 holdMs={holdMs()}
                 variant={BUTTON_VARIANT[actionStyle(action)]}
                 disabled={locked() || blankDraft() || !allowed(action)}
-                describedBy={hintId}
+                describedBy={allowed(action) ? hintId : refusedId}
                 ref={(element) => actionButtons.set(action.id, element)}
                 onComplete={() => respond(action)}
                 onClickWithoutHold={() => askAgain(action)}
@@ -236,6 +237,7 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
                 size="sm"
                 variant={BUTTON_VARIANT[actionStyle(action)]}
                 disabled={locked() || blankDraft() || !allowed(action)}
+                aria-describedby={allowed(action) ? undefined : refusedId}
                 ref={(element: HTMLButtonElement) => {
                   actionButtons.set(action.id, element);
                 }}
@@ -343,7 +345,9 @@ export function UiConfirmBlock(props: UiConfirmBlockProps) {
         )}
       </Show>
       <Show when={!frozen() && anyRefused()}>
-        <p class="ui-block-hint">{t("error.backend.uiBlockActionNotAllowed")}</p>
+        <p id={refusedId} class="ui-block-hint">
+          {t("error.backend.uiBlockActionNotAllowed")}
+        </p>
       </Show>
       <Show when={!frozen() && !confirming() && anyHeld()}>
         <p id={hintId} class="ui-block-hint">

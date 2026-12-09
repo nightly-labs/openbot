@@ -127,7 +127,7 @@ export function PromptStatus({ controller, canSend }: { controller: QuestionProm
           {refusal}
         </Typography>
       ) : null}
-      {failedAnswers ? (
+      {failedAnswers && !refusal ? (
         <View className="flex-row items-center gap-2">
           <Typography type="body-xs" className="flex-1" accessibilityRole="alert">
             {t("mobile.chat.question.sendFailed")}
