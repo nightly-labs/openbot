@@ -92,6 +92,8 @@ export interface VoiceConversationDeps {
   progressUpdate: (message: ConversationMessage) => boolean;
   keepsRecording: boolean;
   inChannel: boolean;
+  keepUnsent: (text: string) => void;
+  showFailure: (message: string) => void;
 }
 
 interface Recording {
@@ -124,6 +126,8 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   });
   let generation = 0;
   let disposed = false;
+  let endedGeneration: number | undefined;
+  let finishing: Promise<void> = Promise.resolve();
   let turn: Turn | undefined;
   let ready = false;
   let loading = false;
@@ -156,6 +160,8 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     return cloud ? "cloud" : "local";
   };
   const elapsedMs = (since: number) => Math.max(0, Math.round(performance.now() - since));
+  const stale = (own: number) => (disposed ? own !== endedGeneration : own !== generation);
+  const speaking = (current: Turn) => current.spoke || releaseWhenListening || (pushToTalk && talking);
 
   function setStep(next: VoiceConversationStep): void {
     step = next;
@@ -447,7 +453,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   }
 
   async function listenWhileWaiting(own: number): Promise<void> {
-    if (turn?.spoke) holdReply();
+    if (turn && speaking(turn)) holdReply();
     else if (!turn) await openTurn(own);
   }
 
@@ -514,7 +520,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       if (turn !== current || current.recorder !== recorder) return;
       const ended = currentRecording(current);
       releaseTurn();
-      if (step === "listening") void finishTurn(ended, current.own);
+      if (step === "listening") finishing = finishTurn(ended, current.own);
     });
     recorder.start(RECORDING_SLICE_MS);
   }
@@ -641,7 +647,13 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       draft.levels = quietLevels();
     });
     const own = current.own;
-    ended.recorder.addEventListener("stop", () => void finishTurn(ended, own), { once: true });
+    ended.recorder.addEventListener(
+      "stop",
+      () => {
+        finishing = finishTurn(ended, own);
+      },
+      { once: true },
+    );
     ended.recorder.stop();
   }
 
@@ -662,13 +674,17 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       recording = new Blob(current.chunks, { type: mimeType });
       text = await transcribe(recording);
     } catch (error) {
-      if (own !== generation || disposed) return;
+      if (stale(own)) return;
       analytics.track("voice_turn", {
         ...turnProperties,
         result: "failed",
         duration_ms: elapsedMs(transcribingAt),
         failure_code: "transcription_failed",
       });
+      if (disposed) {
+        deps.showFailure(voiceTranscriptionError(error));
+        return;
+      }
       if (held) await resumeReply();
       else resumeListening();
       setState((draft) => {
@@ -676,7 +692,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       });
       return;
     }
-    if (own !== generation || disposed) return;
+    if (stale(own)) return;
     const transcribedMs = elapsedMs(transcribingAt);
     if (!WORD.test(text)) {
       analytics.track("voice_turn", {
@@ -685,6 +701,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
         duration_ms: transcribedMs,
         failure_code: "no_speech",
       });
+      if (disposed) return;
       if (held) await resumeReply();
       else resumeListening();
       return;
@@ -711,15 +728,16 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     let delivered: boolean;
     try {
       recordingId = await keepRecording(recording);
-      if (own !== generation || disposed) {
+      if (stale(own)) {
         discardRecording(recordingId);
         return;
       }
-      noteDictatedMessage(target, text, {
-        always: true,
-        progressUpdate: deps.progressUpdate,
-        channel: deps.inChannel,
-      });
+      if (!disposed)
+        noteDictatedMessage(target, text, {
+          always: true,
+          progressUpdate: deps.progressUpdate,
+          channel: deps.inChannel,
+        });
       delivered = await deps.submit({ ...EMPTY_DRAFT, text }, target, EMPTY_DRAFT, {
         recordingDraftId: recordingId,
         onFailed: notSent,
@@ -740,7 +758,37 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       return;
     }
     discardRecording(recordingId);
-    notSent();
+    if (disposed) deps.keepUnsent(text);
+    else notSent();
+  }
+
+  async function keepOpenTurn(current: Recording): Promise<void> {
+    try {
+      await current.heldCheck;
+      if (current.chunks.length === 0) return;
+      const text = await transcribe(new Blob(current.chunks, { type: current.recorder.mimeType }));
+      if (WORD.test(text)) deps.keepUnsent(text);
+    } catch (error) {
+      deps.showFailure(voiceTranscriptionError(error));
+    }
+  }
+
+  function finishOpenTurn(): void {
+    const current = turn;
+    const released = releaseWhenListening;
+    if (current?.recorder.state !== "recording" || !speaking(current)) return;
+    releaseWhenListening = false;
+    const open = currentRecording(current);
+    const own = current.own;
+    const before = finishing;
+    const finish = () => (released ? finishTurn(open, own) : keepOpenTurn(open));
+    open.recorder.addEventListener(
+      "stop",
+      () => {
+        finishing = before.then(finish, finish);
+      },
+      { once: true },
+    );
   }
 
   async function keepRecording(recording: Blob): Promise<string | undefined> {
@@ -837,7 +885,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     }
     const current = turn;
     const long = performance.now() - talkingAt >= PUSH_TO_TALK_MIN_MS;
-    if (long && current?.spoke && (step === "transcribing" || step === "waiting")) {
+    if (long && current && (step === "transcribing" || step === "waiting")) {
       releaseWhenListening = true;
       return;
     }
@@ -873,6 +921,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   }
 
   function applyMute(next: boolean): void {
+    if (disposed) return;
     setMuted(next);
     if (!muted)
       setState((draft) => {
@@ -926,10 +975,12 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       duration_ms: elapsedMs(startedAt),
       turn_count: sentTurns,
     });
+    endedGeneration = generation;
     generation += 1;
     stopReplyStart();
     stopReplyEnd();
     removeDownloadListeners();
+    finishOpenTurn();
     releaseTurn();
     dropReply();
   }
