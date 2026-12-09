@@ -126,6 +126,7 @@ export interface AgentMcpServers {
   remove(mcpServerId: string): Effect.Effect<unknown, ToolOperationFailed>;
   inspect(config: McpServerConfig, tested?: boolean): Effect.Effect<McpProbeOutcome, ToolOperationFailed>;
   signInOffer(config: McpServerConfig): Effect.Effect<McpSignInOffer>;
+  awaitsNewSession?(config: McpServerConfig, agentId: string): boolean;
   redact(text: string): string;
   forAgent(agentId: string): McpServerConfig[];
   allowsAgent(mcpServerId: string, agentId: string): boolean;
@@ -216,6 +217,7 @@ export function mcpServersFromGateway(
     inspect: (config, tested) =>
       prepared(config).pipe(Effect.andThen(gateway.inspect(config, tested).pipe(toToolFailure))),
     signInOffer: (config) => gateway.signInOffer(config),
+    awaitsNewSession: (config, agentId) => gateway.awaitsNewSession(config, agentId),
     redact: (text) => gateway.redact(text),
     forAgent,
     allowsAgent,
@@ -336,7 +338,7 @@ const runMcpServerTool = Effect.fn("McpServerTools.handle")(function* (
           next: `The server offers a sign-in, which some tools can need. When the user's request needs such a tool: ${SIGN_IN_NEXT}`,
         });
       }
-      return yield* report(servers, call, config, outcome, false);
+      return yield* report(servers, call, config, outcome, false, servers.awaitsNewSession?.(config, call.agentId));
     }
     case "save_mcp_server": {
       registerHeaderSecrets(call.arguments);
@@ -426,6 +428,9 @@ const findServer = (servers: AgentMcpServers, name: string) => {
 const SIGN_IN_NEXT =
   "A Sign in card is in this conversation. Only the user sees it: do not check it, and do not test again in this turn. Tell the user to press Sign in on it, end your turn, and test again when the user says it is done. Another needs_sign_in means only that the sign-in is not done; it is not an OpenBot fault. If the user sees no card, tell them to sign in from Marketplace, Apps, the server's page, and end your turn. Do not send openbot.send_feedback about the card unless the user asks for it, or says that the sign-in there failed too.";
 
+const NEW_SESSION_NEXT =
+  "The server answers now, but your session still has the connection that failed when it started, so its tools fail in this turn. They reach you from the next message. Do not call them again now: tell the user that the app is ready, ask them to send the request again, and end your turn.";
+
 const NO_TOOLS_NEXT =
   "The server answers, but it lists no tools. Tell the user this in plain words: check which tools are turned on for this connection in the service's own settings, then test it again. It is not an OpenBot fault.";
 
@@ -497,6 +502,7 @@ const report = Effect.fnUntraced(function* (
   config: McpServerConfig,
   outcome: McpProbeOutcome,
   justSaved: boolean,
+  awaitsNewSession = false,
 ): Effect.fn.Return<OpenBotToolResponse, ToolOperationFailed> {
   const saved = servers.list().find((candidate) => candidate.name === config.name) ?? config;
   const server = describeServer(saved, servers.signIns());
@@ -507,7 +513,7 @@ const report = Effect.fnUntraced(function* (
       toolCount: outcome.toolCount,
       tools: outcome.tools,
       ...(justSaved ? { appliesFrom: "the next turn of each agent" } : {}),
-      ...(outcome.toolCount === 0 ? { next: NO_TOOLS_NEXT } : {}),
+      ...(outcome.toolCount === 0 ? { next: NO_TOOLS_NEXT } : awaitsNewSession ? { next: NEW_SESSION_NEXT } : {}),
     });
   if (outcome.error === null || outcome.needs === "sign_in") {
     const appNeeded = yield* signInAppNeeded(servers, saved, outcome);

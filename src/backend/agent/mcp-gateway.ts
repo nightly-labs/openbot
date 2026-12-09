@@ -198,6 +198,13 @@ export class McpGateway {
       .sort();
   }
 
+  awaitsNewSession(config: McpServerConfig, agentId: string): boolean {
+    return (
+      this.#proxied(config) &&
+      this.#proxy.awaitsNewSession(mcpOAuthProxyRoute(config.id, config.url), mcpOAuthProxyAgentKey(agentId))
+    );
+  }
+
   recordFailedStart(config: McpServerConfig): void {
     this.#providerFailedStarts.add(config.id);
   }
