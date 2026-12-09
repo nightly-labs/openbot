@@ -5686,49 +5686,86 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this: AgentService,
     agentId: string,
   ) {
+    yield* lifecycleStep("compact agent context", () => this.#mainChatSessionToCompact(agentId));
+    yield* this.#startStoppedClientToCompact(agentId);
     const externalThreadId = yield* lifecycleStep("compact agent context", () => {
-      const agent = this.#conversation.requireKnownAgent(agentId);
-      const activeTurn =
-        this.#conversation.workingSnapshot(agentId)?.activeTurnId ??
-        (agent.threadId ? this.#store.database.readActiveTurnId(agentId, agent.threadId) : null);
-      if (
-        activeTurn ||
-        this.#mailbox.hasUnfinishedDeliveryOutsideTasks(agentId, this.#tasks.oneTurnAtATime(agentId)) ||
-        this.#threads.mainContextBusy(agent)
-      )
-        throw new ContextCompactRefusedError(sourceText("error.agent.waitBeforeCompactContext"));
-      const session = agent.threadId
-        ? this.#store.database.activeProviderSession(agent.threadId, agent.provider)
-        : null;
-      if (!session || !this.#compaction.reserve(agentId, session.externalSessionId, true))
+      const externalSessionId = this.#mainChatSessionToCompact(agentId);
+      if (!this.#compaction.reserve(agentId, externalSessionId, true))
         throw new ContextCompactRefusedError(sourceText("error.agent.compactContextUnavailable"));
-      return session.externalSessionId;
+      return externalSessionId;
     });
     yield* this.#compaction.request(agentId, externalThreadId);
   }, Effect.uninterruptible).bind(this);
+
+  #mainChatSessionToCompact(agentId: string): string {
+    const agent = this.#conversation.requireKnownAgent(agentId);
+    const activeTurn =
+      this.#conversation.workingSnapshot(agentId)?.activeTurnId ??
+      (agent.threadId ? this.#store.database.readActiveTurnId(agentId, agent.threadId) : null);
+    if (
+      activeTurn ||
+      this.#mailbox.hasUnfinishedDeliveryOutsideTasks(agentId, this.#tasks.oneTurnAtATime(agentId)) ||
+      this.#threads.mainContextBusy(agent)
+    )
+      throw new ContextCompactRefusedError(sourceText("error.agent.waitBeforeCompactContext"));
+    const session = agent.threadId ? this.#store.database.activeProviderSession(agent.threadId, agent.provider) : null;
+    if (!session) throw new ContextCompactRefusedError(sourceText("error.agent.compactContextUnavailable"));
+    return session.externalSessionId;
+  }
 
   readonly compactTaskContext = Effect.fn("AgentService.compactTaskContext")(function* (
     this: AgentService,
     input: AgentTaskInput,
   ) {
+    yield* lifecycleStep("compact task context", () => this.#taskSessionToCompact(input));
+    yield* this.#startStoppedClientToCompact(input.agentId);
     const externalThreadId = yield* lifecycleStep("compact task context", () => {
-      const agent = this.#conversation.requireKnownAgent(input.agentId);
-      const task = this.#tasks.requireOpen(input.agentId, input.taskId);
-      const session = this.#store.database.activeProviderSession(task.threadId, agent.provider);
-      if (
-        this.#conversation.loadedExecutionSnapshot(task.threadId)?.activeTurnId ||
-        this.#store.database.readActiveTurnId(agent.id, task.threadId) ||
-        this.#mailbox.taskBusy(agent.id, task.taskId) ||
-        (session && this.#compaction.heldThreads(agent.id).includes(session.externalSessionId))
-      )
-        throw new ContextCompactRefusedError(sourceText("error.agent.waitBeforeCompactContext"));
-      if (!session || !this.#compaction.reserve(agent.id, session.externalSessionId, true))
+      const { agentId, threadId, externalSessionId } = this.#taskSessionToCompact(input);
+      if (!this.#compaction.reserve(agentId, externalSessionId, true))
         throw new ContextCompactRefusedError(sourceText("error.agent.compactContextUnavailable"));
-      this.#conversation.bindThread(session.externalSessionId, agent.id, task.threadId);
-      return session.externalSessionId;
+      this.#conversation.bindThread(externalSessionId, agentId, threadId);
+      return externalSessionId;
     });
     yield* this.#compaction.request(input.agentId, externalThreadId);
   }, Effect.uninterruptible).bind(this);
+
+  #taskSessionToCompact(input: AgentTaskInput): { agentId: string; threadId: string; externalSessionId: string } {
+    const agent = this.#conversation.requireKnownAgent(input.agentId);
+    const task = this.#tasks.requireOpen(input.agentId, input.taskId);
+    const session = this.#store.database.activeProviderSession(task.threadId, agent.provider);
+    if (
+      this.#conversation.loadedExecutionSnapshot(task.threadId)?.activeTurnId ||
+      this.#store.database.readActiveTurnId(agent.id, task.threadId) ||
+      this.#mailbox.taskBusy(agent.id, task.taskId) ||
+      (session && this.#compaction.heldThreads(agent.id).includes(session.externalSessionId))
+    )
+      throw new ContextCompactRefusedError(sourceText("error.agent.waitBeforeCompactContext"));
+    if (!session) throw new ContextCompactRefusedError(sourceText("error.agent.compactContextUnavailable"));
+    return { agentId: agent.id, threadId: task.threadId, externalSessionId: session.externalSessionId };
+  }
+
+  readonly #startStoppedClientToCompact = Effect.fn("AgentService.startStoppedClientToCompact")(function* (
+    this: AgentService,
+    agentId: string,
+  ) {
+    const agent = this.#store.get(agentId);
+    if (
+      this.#stopping ||
+      !agent ||
+      !this.#mayCompactOnRequest(agent) ||
+      this.#providers.agentClientRunning(agent) ||
+      !this.#providers.agentClientCurrent(agent)
+    )
+      return;
+    yield* this.#providers.ensureAgentClient(agent).pipe(
+      Effect.asVoid,
+      Effect.catch((failure) =>
+        Effect.sync(() =>
+          logger.warn("The provider did not start to compact the context.", { agentId, error: failure.cause }),
+        ),
+      ),
+    );
+  }).bind(this);
 
   readonly #compactBeforeCacheExpiry = Effect.fn("AgentService.compactBeforeCacheExpiry")(function* (
     this: AgentService,
@@ -5887,27 +5924,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     channelId: string,
   ) {
     const contexts = yield* this.channels.compactTargets(channelId);
-    const { agents: members, candidates: found } = yield* lifecycleStep("find channel compact members", () =>
+    const { candidates: found } = yield* lifecycleStep("find channel compact members", () =>
       this.#channelCompactCandidates(channelId, contexts),
     );
-    const stoppedMembers = [...new Set(found.map(({ agentId }) => members.get(agentId)))].filter(
-      (agent): agent is AgentSummary =>
-        agent !== undefined &&
-        this.#mayCompactOnRequest(agent) &&
-        !this.#providers.agentClientRunning(agent) &&
-        this.#providers.agentClientCurrent(agent),
-    );
     yield* Effect.forEach(
-      stoppedMembers,
-      (agent) =>
-        this.#providers.ensureAgentClient(agent).pipe(
-          Effect.asVoid,
-          Effect.catch(() =>
-            Effect.sync(() =>
-              logger.warn("A channel member's provider did not start to compact.", { agentId: agent.id }),
-            ),
-          ),
-        ),
+      new Set(found.map(({ agentId }) => agentId)),
+      (agentId) => this.#startStoppedClientToCompact(agentId),
       { discard: true },
     );
     const sessions = yield* lifecycleStep("compact channel context", () => {
