@@ -286,6 +286,9 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "יש להתחבר קודם לחשבון OpenBot. OpenBot צריך אותו כדי להשלים התחברות עם Google.",
   "error.backend.googleSignInUnavailable": "OpenBot לא הצליח להשלים את ההתחברות עם Google. יש לנסות שוב מאוחר יותר.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} הגיע למגבלה היומית של OpenBot עבור חשבון Google הזה. השירות יפעל שוב מחר.",
+  "error.backend.googleMcpLimited": "Google הגבילה את השימוש ב-{service} לעת עתה. יש לנסות שוב מאוחר יותר.",
   "error.backend.mcpSignInAppRefused":
     "שרת ההתחברות לא קיבל את אפליקציית ההתחברות של השרת הזה. יש לבדוק את ה-Client ID ואת ה-Client secret של אפליקציית ההתחברות, ואז להתחבר שוב.",
   "error.backend.mcpSignInAppSecretMissing":
