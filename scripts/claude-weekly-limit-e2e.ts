@@ -15,11 +15,18 @@ interface Bucket {
   resets_at: string;
 }
 
+interface ExtraUsage {
+  is_enabled: boolean;
+  monthly_limit: number | null;
+  used_credits: number | null;
+  utilization: number | null;
+}
+
 interface Case {
   name: string;
   model: string;
-  rateLimits: Record<string, Bucket | null>;
-  expected: { usedPercent: number; resetsAt: string };
+  rateLimits: Record<string, Bucket | ExtraUsage | null>;
+  expected: { usedPercent: number; resetsAt: string; credits?: boolean };
 }
 
 const weekReset = iso(30);
@@ -98,6 +105,56 @@ const cases: Case[] = [
     },
     expected: { usedPercent: 100, resetsAt: opusReset },
   },
+  {
+    name: "extra usage that is on with credit left lets a spent weekly window keep working",
+    model: "claude-opus-5-5",
+    rateLimits: {
+      five_hour: { utilization: 20, resets_at: fiveHourReset },
+      seven_day: { utilization: 100, resets_at: weekReset },
+      extra_usage: { is_enabled: true, monthly_limit: 50, used_credits: 12.5, utilization: 25 },
+    },
+    expected: { usedPercent: 100, resetsAt: weekReset, credits: true },
+  },
+  {
+    name: "extra usage with no monthly limit has credit left",
+    model: "claude-opus-5-5",
+    rateLimits: {
+      five_hour: { utilization: 20, resets_at: fiveHourReset },
+      seven_day: { utilization: 100, resets_at: weekReset },
+      extra_usage: { is_enabled: true, monthly_limit: null, used_credits: 80, utilization: null },
+    },
+    expected: { usedPercent: 100, resetsAt: weekReset, credits: true },
+  },
+  {
+    name: "extra usage at its monthly limit gives no credit",
+    model: "claude-opus-5-5",
+    rateLimits: {
+      five_hour: { utilization: 20, resets_at: fiveHourReset },
+      seven_day: { utilization: 100, resets_at: weekReset },
+      extra_usage: { is_enabled: true, monthly_limit: 50, used_credits: 50, utilization: 100 },
+    },
+    expected: { usedPercent: 100, resetsAt: weekReset, credits: false },
+  },
+  {
+    name: "a zero monthly limit gives no credit",
+    model: "claude-opus-5-5",
+    rateLimits: {
+      five_hour: { utilization: 20, resets_at: fiveHourReset },
+      seven_day: { utilization: 100, resets_at: weekReset },
+      extra_usage: { is_enabled: true, monthly_limit: 0, used_credits: 0, utilization: null },
+    },
+    expected: { usedPercent: 100, resetsAt: weekReset, credits: false },
+  },
+  {
+    name: "extra usage that is off gives no credit",
+    model: "claude-opus-5-5",
+    rateLimits: {
+      five_hour: { utilization: 20, resets_at: fiveHourReset },
+      seven_day: { utilization: 100, resets_at: weekReset },
+      extra_usage: { is_enabled: false, monthly_limit: 50, used_credits: 0, utilization: 0 },
+    },
+    expected: { usedPercent: 100, resetsAt: weekReset, credits: false },
+  },
 ];
 
 let answer: unknown = null;
@@ -129,7 +186,7 @@ const client = new ClaudeAgentClient(
 );
 client.start();
 
-const results: { name: string; secondary: unknown; passed: boolean }[] = [];
+const results: { name: string; secondary: unknown; credits: unknown; passed: boolean }[] = [];
 try {
   for (const testCase of cases) {
     answer = { rate_limits_available: true, rate_limits: testCase.rateLimits };
@@ -137,10 +194,12 @@ try {
       client.request("account/rateLimits/read", { model: testCase.model }, decodeAccountRateLimitsReadResult),
     );
     const secondary = read.rateLimits?.secondary;
+    const credits = read.rateLimits?.credits;
     const passed =
       secondary?.usedPercent === testCase.expected.usedPercent &&
-      secondary.resetsAt === seconds(testCase.expected.resetsAt);
-    results.push({ name: testCase.name, secondary, passed });
+      secondary.resetsAt === seconds(testCase.expected.resetsAt) &&
+      credits?.available === testCase.expected.credits;
+    results.push({ name: testCase.name, secondary, credits, passed });
   }
 } finally {
   await runCauseEffect(client.stop());
@@ -151,5 +210,5 @@ writeFileSync(join(OUT, "report.json"), `${JSON.stringify({ results }, null, 2)}
 for (const result of results) process.stdout.write(`${result.passed ? "PASS" : "FAIL"} ${result.name}\n`);
 assert.ok(
   results.every((result) => result.passed),
-  "A Claude weekly usage reading did not report the window that blocks.",
+  "A Claude weekly usage reading did not report the window that blocks or the extra usage credit.",
 );
