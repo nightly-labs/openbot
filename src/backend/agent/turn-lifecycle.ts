@@ -1193,7 +1193,7 @@ export class TurnLifecycle {
           ...(step.command === undefined ? {} : { command: redact(step.command) }),
           ...(step.error === undefined ? {} : { error: redact(step.error) }),
           ...(outcome?.tool ? { tool: outcome.tool } : {}),
-          ...(outcome?.result ? { result: redact(outcome.result) } : {}),
+          ...(outcome?.result ? { result: outcome.result } : {}),
         };
       }),
       plan: plan && { ...plan, steps: plan.steps.map((step) => ({ ...step, text: redact(step.text) })) },

@@ -3,6 +3,7 @@ import { redactText } from "@openbot/logging";
 import { describe, expect, it } from "vitest";
 import { redactMcpValues } from "../mcp-redaction";
 import type { ThreadItem } from "../protocol";
+import { finishCheckPrompt } from "./finish-check";
 import { toolFailureText, toolResultText } from "./thread-items";
 
 const secret = "tok_9f8e7d6c5b4a3210";
@@ -100,6 +101,27 @@ describe("toolResultText", () => {
     expect(text).not.toContain(secret);
     expect(text).not.toContain("plain-value-that-is-a-key");
     expect(text?.length).toBe(CONVERSATION_TRACE_TEXT_LIMIT);
+    const prompt = finishCheckPrompt({
+      request: ["Turn on my Morning briefing routine at 10:00."],
+      context: [],
+      steps: [
+        {
+          id: "step-1",
+          kind: "tool",
+          startedAt: "2026-12-09T10:00:00.000Z",
+          endedAt: "2026-12-09T10:00:01.000Z",
+          tool: "openbot.update_routine",
+          result: text ?? undefined,
+        },
+      ],
+      plan: null,
+      answer: "The routine is on at 10:00.",
+      continuations: 0,
+    });
+    expect(prompt).toContain('- openbot.update_routine → {"routine":{"id":"routine-1","active":true,"schedule":');
+    expect(prompt).not.toContain("[redacted-unscanned]");
+    expect(prompt).not.toContain(secret);
+    expect(prompt).not.toContain("plain-value-that-is-a-key");
   });
 
   it("keeps the end of a long command output", () => {
