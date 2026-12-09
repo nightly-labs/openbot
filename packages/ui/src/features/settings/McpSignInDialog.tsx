@@ -102,7 +102,10 @@ export function McpSignInLinkCopy(props: {
               size="sm"
               class="mcp-sign-in-other-device"
               aria-expanded={pasteOpen() ? "true" : "false"}
-              onClick={() => setPasteOpen((open) => !open)}
+              onClick={() => {
+                setPasteError(null);
+                setPasteOpen((open) => !open);
+              }}
             >
               {t("mcp.signIn.otherDevice")}
             </Button>
