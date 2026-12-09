@@ -29,6 +29,8 @@ interface CaseReport {
   name: string;
   status: string | undefined;
   prompts: number;
+  models: string[];
+  model: string | undefined;
   heldAtLimit: boolean;
   errors: number;
   passed: boolean;
@@ -82,13 +84,15 @@ const agents = new AgentService({
 const events: AgentEvent[] = [];
 agents.on("event", (event) => events.push(event));
 
-const prompts = async () => (await readJsonl<{ event: string }>(logPath)).filter((line) => line.event === "prompt");
+const BACKUP = "grok-4.6";
+const prompts = async () =>
+  (await readJsonl<{ event: string; model: string }>(logPath)).filter((line) => line.event === "prompt");
 const idle = (agentId: string) =>
   !agents.listQueue(agentId).deliveries.some((delivery) => ["queued", "starting", "running"].includes(delivery.status));
 const heldAtLimit = (agentId: string) =>
   agents.getRuntimeSnapshot().usageLimits?.some((entry) => entry.agentId === agentId) === true;
 
-async function createAgent(name: string) {
+async function createAgent(name: string, automaticBackup: boolean) {
   const agent = await runCauseEffect(
     agents.createAgent({
       name,
@@ -101,11 +105,23 @@ async function createAgent(name: string) {
     }),
   );
   await waitFor(`${name}: the first turn to end`, async () => idle(agent.id));
+  if (automaticBackup)
+    await runCauseEffect(
+      agents.updateAgent({
+        agentId: agent.id,
+        backupModels: { automatic: true, order: [{ provider: "grok", model: BACKUP }] },
+      }),
+    );
   return agent;
 }
 
-async function send(name: string, text: string, settled: (agentId: string, status: string | undefined) => boolean) {
-  const agent = await createAgent(name);
+async function send(
+  name: string,
+  text: string,
+  settled: (agentId: string, status: string | undefined) => boolean,
+  automaticBackup = false,
+) {
+  const agent = await createAgent(name, automaticBackup);
   const before = (await prompts()).length;
   const since = events.length;
   const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text }));
@@ -119,6 +135,8 @@ async function send(name: string, text: string, settled: (agentId: string, statu
     name,
     status,
     prompts: (await prompts()).length - before,
+    models: (await prompts()).slice(before).map((prompt) => prompt.model),
+    model: store.list().find((candidate) => candidate.id === agent.id)?.model,
     heldAtLimit: heldAtLimit(agent.id),
     errors: events.slice(since).filter((event) => event.type === "error" && event.agentId === agent.id).length,
     passed: false,
@@ -142,6 +160,20 @@ try {
     assert.equal(result.prompts, 1, `${name}: the message runs once`);
     assert.equal(result.errors, 0, `${name}: work that waits for the limit shows no error`);
     await runCauseEffect(agents.cancelQueuedMessage(agent.id, deliveryId));
+    result.passed = true;
+  }
+
+  {
+    const name = "usage limit moves to the automatic backup";
+    const { result } = await send(
+      name,
+      "LIMIT-NOW",
+      (agentId, status) => status === "completed" && !heldAtLimit(agentId),
+      true,
+    );
+    assert.deepEqual(result.models, ["grok-4.7", BACKUP], `${name}: the message runs again on the backup`);
+    assert.equal(result.model, BACKUP, `${name}: the agent is on the backup model`);
+    assert.equal(result.errors, 0, `${name}: no error shows`);
     result.passed = true;
   }
 
