@@ -4,6 +4,7 @@ import {
   type AgentEvent,
   type AgentSummary,
   type ConversationMessage,
+  type ConversationPage,
   type ConversationSnapshot,
   modelSwitchReason,
   type QueueDeliveryStatus,
@@ -156,9 +157,24 @@ export class MailboxSync {
       if (before.get(agentId) !== requests.get(agentId)) this.#hooks.threadRequestsChanged(agentId);
   }
 
-  refreshPageMessages(messages: readonly ConversationMessage[]): void {
-    for (const message of messages) this.#refreshOpenRequest(message);
-    this.#refreshQueuePositions(messages);
+  refreshPage(page: Pick<ConversationPage, "agentId" | "threadId" | "activeTurnId" | "revision" | "messages">): void {
+    const stored = new Map(page.messages.map((message) => [message.id, { ...message }]));
+    for (const message of page.messages) this.#refreshOpenRequest(message);
+    const refreshed = page.messages.filter((message) => message.exchange !== stored.get(message.id)?.exchange);
+    const changedMessages =
+      page.threadId && refreshed.length > 0
+        ? this.#database.changedConversationMessages(page.threadId, refreshed, stored)
+        : [];
+    if (page.threadId && changedMessages.length > 0)
+      page.revision = this.#database.persistConversationChanges({
+        agentId: page.agentId,
+        threadId: page.threadId,
+        activeTurnId: page.activeTurnId,
+        changedMessages,
+        eventType: "conversation.mailbox-reconciled",
+        detail: { messageCount: changedMessages.length },
+      });
+    this.#refreshQueuePositions(page.messages);
   }
 
   #refreshQueuePositions(messages: readonly ConversationMessage[]): void {

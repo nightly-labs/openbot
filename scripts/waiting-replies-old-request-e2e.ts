@@ -24,6 +24,8 @@ interface CaseResult {
   name: string;
   storedStatus: string;
   aroundPageStatus: string;
+  storedStatusAfterRead: string;
+  syncChangeMovedByRead: boolean;
   olderPageStatus: string;
 }
 
@@ -213,10 +215,23 @@ async function answeredOldRequest(name: string, expectsAnswer: boolean): Promise
     }
 
     const outboxId = `outbox-${request.messageId}`;
-    const stored = database.readConversationPage(lead.id, threadId, { type: "around", messageId: outboxId }, 1);
+    const storedRow = () =>
+      database.readConversationPage(lead.id, threadId, { type: "around", messageId: outboxId }, 1);
+    const syncChanges = () =>
+      Number(
+        database.connection
+          .prepare(
+            "SELECT MAX(sequence) AS sequence FROM sync_message_changes WHERE scope = 'thread' AND message_id = ?",
+          )
+          .get(outboxId)?.sequence ?? 0,
+      );
+    const stored = storedRow();
+    const changesBefore = syncChanges();
     const around = await runCauseEffect(
       runtime.reader.readPageFor(lead.id, "member-1", { type: "around", messageId: outboxId }, 1),
     );
+    const storedAfterRead = storedRow();
+    const syncChangeMovedByRead = syncChanges() > changesBefore;
     const latest = await runCauseEffect(runtime.reader.readPageFor(lead.id, "member-1", { type: "latest" }, 50));
     assert.equal(exchangeStatus(latest.messages, outboxId), "not on page", "The request is outside the newest page.");
     let olderPageStatus = "not on page";
@@ -232,11 +247,19 @@ async function answeredOldRequest(name: string, expectsAnswer: boolean): Promise
       name,
       storedStatus: exchangeStatus(stored.messages, outboxId),
       aroundPageStatus: exchangeStatus(around.messages, outboxId),
+      storedStatusAfterRead: exchangeStatus(storedAfterRead.messages, outboxId),
+      syncChangeMovedByRead,
       olderPageStatus,
     };
     report.cases.push(result);
     const expected = expectsAnswer ? "completed" : "running";
     assert.equal(result.aroundPageStatus, expected, `${name}: the page around the request shows ${expected}.`);
+    assert.equal(result.storedStatusAfterRead, expected, `${name}: the saved row shows ${expected} after the read.`);
+    assert.equal(
+      result.syncChangeMovedByRead,
+      expectsAnswer,
+      `${name}: the read records a sync change only for a corrected row.`,
+    );
     assert.equal(result.olderPageStatus, expected, `${name}: an older page shows ${expected}.`);
   } finally {
     runtime?.dispose();
