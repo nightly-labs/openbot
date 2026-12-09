@@ -97,18 +97,34 @@ function pruneThreadActivities(core: DatabaseCore, threadId: string, cutoffIso: 
   );
   if (!boundary) return 0;
   const cutoffSequence = requiredNumberColumn(boundary, "last_event_sequence");
+  const expired = oldestExpiredActivities(core, threadId, cutoffSequence, cutoffIso);
+  if (expired.length === 0) return 0;
   return Number(
     core
-      .statement(
-        `DELETE FROM projection_thread_activities
-         WHERE rowid IN (
-           SELECT rowid FROM projection_thread_activities
-           WHERE thread_id = ? AND last_event_sequence < ? AND created_at < ?
-           LIMIT ?
-         )`,
-      )
-      .run(threadId, cutoffSequence, cutoffIso, ROWS_PER_DELETE).changes,
+      .statement("DELETE FROM projection_thread_activities WHERE rowid IN (SELECT value FROM json_each(?))")
+      .run(JSON.stringify(expired)).changes,
   );
+}
+
+function oldestExpiredActivities(
+  core: DatabaseCore,
+  threadId: string,
+  cutoffSequence: number,
+  cutoffIso: string,
+): number[] {
+  const oldest = core.connection.prepare(
+    `SELECT rowid AS row_id, created_at FROM projection_thread_activities
+     WHERE thread_id = ? AND last_event_sequence < ?
+     ORDER BY last_event_sequence
+     LIMIT ?`,
+  );
+  const expired: number[] = [];
+  for (const value of oldest.iterate(threadId, cutoffSequence, ROWS_PER_DELETE)) {
+    const row = databaseRow(value);
+    if (!row || requiredStringColumn(row, "created_at") >= cutoffIso) break;
+    expired.push(requiredNumberColumn(row, "row_id"));
+  }
+  return expired;
 }
 
 function pruneSyncTombstones(core: DatabaseCore, scope: "thread" | "channel", ownerId: string): number {

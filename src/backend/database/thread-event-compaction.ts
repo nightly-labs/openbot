@@ -3,7 +3,14 @@ import type { ConversationMessage, ConversationSnapshot } from "@openbot/contrac
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { CONVERSATION_UPDATED, GENERATED_UPDATE_COMMAND } from "./conversation-writer";
 import { type DatabaseCore, deleteReceiptsOf } from "./database-core";
-import { databaseRow, objectValue, requiredNumberColumn, requiredStringColumn } from "./database-rows";
+import {
+  databaseRow,
+  databaseRows,
+  objectValue,
+  optionalNumberColumn,
+  requiredNumberColumn,
+  requiredStringColumn,
+} from "./database-rows";
 import { withTransaction } from "./sqlite-transaction";
 import {
   mergeReplayedLiveMessage,
@@ -44,6 +51,10 @@ const BATCH_BYTES = 4 * 1024 * 1024;
 const BATCH_MILLISECONDS = 25;
 const MAX_RESTARTS = 3;
 const RECENTLY_COMPACTED_MILLISECONDS = 5 * 60 * 60 * 1000;
+const PICKED_THREADS_PER_BATCH = 25;
+const NEW_THREAD_EVENTS_SQL =
+  "SELECT 1 FROM orchestration_events WHERE aggregate_type = 'thread' AND aggregate_id = ? AND sequence > ?";
+const THREAD_MESSAGES_SQL = "SELECT 1 FROM projection_thread_messages WHERE thread_id = ?";
 
 interface ThreadProgress {
   threadId: string;
@@ -84,6 +95,7 @@ export class ThreadEventCompaction {
       failedThread: null,
     };
     const current = this.#current ?? this.#startNextThread(db);
+    if (current === "pending") return empty;
     if (!current) {
       this.#afterThreadId = "";
       return { ...empty, done: true };
@@ -97,34 +109,37 @@ export class ThreadEventCompaction {
     }
   }
 
-  #startNextThread(db: DatabaseSync): ThreadProgress | null {
+  #startNextThread(db: DatabaseSync): ThreadProgress | "pending" | null {
     const now = Date.now();
-    const row = databaseRow(
+    const started = performance.now();
+    const candidates = databaseRows(
       db
         .prepare(
-          `SELECT t.thread_id, t.agent_id FROM projection_threads t
+          `SELECT t.thread_id, t.agent_id, c.through_sequence,
+             c.thread_id IS NOT NULL AND c.compacted_at BETWEEN ? AND ? AS recent
+           FROM projection_threads t
+           LEFT JOIN thread_event_compaction c ON c.thread_id = t.thread_id
            WHERE t.thread_id > ?
-             AND NOT EXISTS (
-               SELECT 1 FROM thread_event_compaction c
-               WHERE c.thread_id = t.thread_id AND (
-                 c.compacted_at BETWEEN ? AND ? OR (
-                   SELECT count(*) FROM orchestration_events e
-                   WHERE e.aggregate_type = 'thread' AND e.aggregate_id = t.thread_id AND e.sequence > c.through_sequence
-                 ) < max(?, (SELECT count(*) FROM projection_thread_messages m WHERE m.thread_id = t.thread_id))
-               )
-             )
-           ORDER BY t.thread_id LIMIT 1`,
+           ORDER BY t.thread_id LIMIT ?`,
         )
-        .get(
-          this.#afterThreadId,
+        .all(
           new Date(now - RECENTLY_COMPACTED_MILLISECONDS).toISOString(),
           new Date(now).toISOString(),
-          REFOLD_MIN_NEW_EVENTS,
+          this.#afterThreadId,
+          PICKED_THREADS_PER_BATCH,
         ),
     );
-    if (!row) return null;
+    let row: DynamicRecord | undefined;
+    for (const candidate of candidates) {
+      this.#afterThreadId = requiredStringColumn(candidate, "thread_id");
+      if (compactionDue(db, candidate)) {
+        row = candidate;
+        break;
+      }
+      if (performance.now() - started >= BATCH_MILLISECONDS) return "pending";
+    }
+    if (!row) return candidates.length === PICKED_THREADS_PER_BATCH ? "pending" : null;
     const threadId = requiredStringColumn(row, "thread_id");
-    this.#afterThreadId = threadId;
     const lastSequence = threadLastSequence(db, threadId);
     return {
       threadId,
@@ -351,6 +366,25 @@ function deleteSupersededUpdates(db: DatabaseSync, progress: ThreadProgress, seq
   }
   deleteReceiptsOf(db, commandIds);
   return commandIds.length;
+}
+
+function compactionDue(db: DatabaseSync, candidate: DynamicRecord): boolean {
+  const through = optionalNumberColumn(candidate, "through_sequence");
+  if (through === null) return true;
+  if (requiredNumberColumn(candidate, "recent") === 1) return false;
+  const threadId = requiredStringColumn(candidate, "thread_id");
+  for (let limit = REFOLD_MIN_NEW_EVENTS; ; limit *= 2) {
+    const newEvents = cappedCount(db, NEW_THREAD_EVENTS_SQL, limit, threadId, through);
+    if (newEvents < REFOLD_MIN_NEW_EVENTS) return false;
+    const messages = cappedCount(db, THREAD_MESSAGES_SQL, limit, threadId);
+    if (newEvents < limit) return messages <= newEvents;
+    if (messages < limit) return true;
+  }
+}
+
+function cappedCount(db: DatabaseSync, rowsSql: string, limit: number, ...parameters: Array<string | number>): number {
+  const row = databaseRow(db.prepare(`SELECT count(*) AS n FROM (${rowsSql} LIMIT ?)`).get(...parameters, limit));
+  return row ? requiredNumberColumn(row, "n") : 0;
 }
 
 function countIds(messages: readonly ConversationMessage[]): Map<string, number> {
