@@ -82,7 +82,7 @@ interface SessionTruthWatchInput {
   readonly createdAt: number;
 }
 
-export interface SessionTruthReadWait {
+interface SessionTruthReadWait {
   readonly ms: number;
   readonly far: boolean;
 }
