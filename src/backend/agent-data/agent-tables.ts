@@ -7,7 +7,9 @@ import { Effect, Schema, Semaphore } from "effect";
 import {
   AGENT_DATABASE_LIMITS,
   AGENT_DATABASE_METADATA_TABLE,
+  type AgentDatabaseCutCell,
   type AgentDatabaseParameter,
+  type AgentDatabaseRowStop,
   type AgentDatabaseRows,
   type AgentDatabaseStatement,
   type AgentDatabaseValue,
@@ -31,6 +33,8 @@ export interface AgentDatabaseQueryResult {
   columns: string[];
   rows: AgentDatabaseValue[][];
   truncated: boolean;
+  cutCells: AgentDatabaseCutCell[];
+  rowsStoppedBy: AgentDatabaseRowStop | null;
 }
 
 export interface AgentDatabaseWriteResult {
@@ -110,8 +114,8 @@ export class AgentTables {
       if (!checked.ok) return checked;
       const result = yield* this.#send({ mode: "read", sql: checked.value, parameters });
       if (!result.ok) return { ok: false, message: result.message };
-      const { columns, rows, truncated } = result.value;
-      return { ok: true, value: { columns, rows, truncated } };
+      const { columns, rows, truncated, cutCells, rowsStoppedBy } = result.value;
+      return { ok: true, value: { columns, rows, truncated, cutCells, rowsStoppedBy } };
     });
   }
 

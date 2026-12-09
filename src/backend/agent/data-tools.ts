@@ -1,7 +1,11 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { Effect } from "effect";
 import { z } from "zod";
-import { AGENT_DATABASE_LIMITS } from "../agent-data/agent-database-protocol";
+import {
+  AGENT_DATABASE_LIMITS,
+  type AgentDatabaseCutCell,
+  type AgentDatabaseRowStop,
+} from "../agent-data/agent-database-protocol";
 import { checkAgentParameters } from "../agent-data/agent-database-rules";
 import type { AgentDatabaseQueryResult, AgentTables } from "../agent-data/agent-tables";
 import { openBotToolFailure, openBotToolResult } from "./routine-tools";
@@ -78,12 +82,29 @@ export const handleDataTool = Effect.fn("DataTools.handle")(function* (
   }
 });
 
-function readResult(
-  result: AgentDatabaseQueryResult,
-): AgentDatabaseQueryResult | (AgentDatabaseQueryResult & { note: string }) {
-  if (!result.truncated) return result;
+type ReadAnswer = Omit<AgentDatabaseQueryResult, "cutCells" | "rowsStoppedBy"> & {
+  cutCells?: AgentDatabaseCutCell[];
+  note?: string;
+};
+
+function readResult({ cutCells, rowsStoppedBy, ...answer }: AgentDatabaseQueryResult): ReadAnswer {
+  if (!answer.truncated) return answer;
+  const notes = [rowStopNote(rowsStoppedBy, answer.rows.length), cutCells.length > 0 ? CUT_CELLS_NOTE : null];
   return {
-    ...result,
-    note: `This answer stops at the first ${AGENT_DATABASE_LIMITS.maxRows} rows. Count with SELECT count(*), or narrow the query with WHERE, LIMIT, and OFFSET.`,
+    ...answer,
+    ...(cutCells.length > 0 ? { cutCells } : {}),
+    note: notes.filter((note) => note !== null).join(" "),
   };
 }
+
+function rowStopNote(stop: AgentDatabaseRowStop | null, rows: number): string | null {
+  if (stop === "row-limit") {
+    return `This answer stops at the first ${AGENT_DATABASE_LIMITS.maxRows} rows. Count with SELECT count(*), or narrow the query with WHERE, LIMIT, and OFFSET.`;
+  }
+  if (stop === "size-limit") {
+    return `This answer stops after ${rows} rows because one answer holds at most ${AGENT_DATABASE_LIMITS.maxResultBytes} bytes. Select fewer columns, narrow the query with WHERE, LIMIT, and OFFSET, or read long text in parts with substr().`;
+  }
+  return null;
+}
+
+const CUT_CELLS_NOTE = `A text value longer than ${AGENT_DATABASE_LIMITS.maxCellChars} characters stops after that many characters and ends in "…". cutCells gives the row (from 0), the column, and the full length of each one. Read the rest with SELECT substr(<column>, ${AGENT_DATABASE_LIMITS.maxCellChars + 1}, ${AGENT_DATABASE_LIMITS.maxCellChars}) and a WHERE on the key of that row; for a computed column, put the same expression in substr(). Never write a cut value back: it replaces the full text.`;

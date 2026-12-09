@@ -1,9 +1,11 @@
+import { Buffer } from "node:buffer";
 import { accessSync, chmodSync, existsSync, constants as fileAccess, statSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { createInterface } from "node:readline";
 import { constants, DatabaseSync, type StatementSync } from "node:sqlite";
 import { Context, Effect, Layer, ManagedRuntime, Result, Schema } from "effect";
 import type {
+  AgentDatabaseCutCell,
   AgentDatabaseFailure,
   AgentDatabaseHostReady,
   AgentDatabaseLimits,
@@ -11,6 +13,7 @@ import type {
   AgentDatabaseParameter,
   AgentDatabaseRequest,
   AgentDatabaseResponse,
+  AgentDatabaseRowStop,
   AgentDatabaseRows,
   AgentDatabaseStatement,
   AgentDatabaseValue,
@@ -193,15 +196,37 @@ class HostFailure extends Schema.TaggedError<HostFailure>()("AgentDatabaseHostFa
   }
 }
 
-function cellValue(value: unknown, maxCellChars: number): AgentDatabaseValue {
+interface CutText {
+  text: string;
+  length: number;
+}
+
+function cutText(text: string, maxCellChars: number): CutText | null {
+  if (text.length <= maxCellChars) return null;
+  let end = 0;
+  let kept = 0;
+  while (end < text.length && kept < maxCellChars) {
+    end += (text.codePointAt(end) ?? 0) > 0xffff ? 2 : 1;
+    kept += 1;
+  }
+  if (end >= text.length) return null;
+  let length = kept;
+  let index = end;
+  while (index < text.length) {
+    index += (text.codePointAt(index) ?? 0) > 0xffff ? 2 : 1;
+    length += 1;
+  }
+  return { text: `${text.slice(0, end)}…`, length };
+}
+
+function cellValue(value: unknown): AgentDatabaseValue {
   if (value === null || value === undefined) return null;
   if (value instanceof Uint8Array) return { blobBytes: value.byteLength };
   if (typeof value === "bigint") {
     return Number.isSafeInteger(Number(value)) ? Number(value) : value.toString();
   }
   if (typeof value === "number") return value;
-  const text = String(value);
-  return text.length > maxCellChars ? `${text.slice(0, maxCellChars)}…` : text;
+  return String(value);
 }
 
 function readRows(
@@ -212,19 +237,42 @@ function readRows(
   const columns = statement.columns().map((column, index) => column.name ?? column.column ?? `column${index + 1}`);
   statement.setReturnArrays(true);
   const rows: AgentDatabaseValue[][] = [];
+  const cutCells: AgentDatabaseCutCell[] = [];
   let bytes = 0;
-  let truncated = false;
+  let rowsStoppedBy: AgentDatabaseRowStop | null = null;
   for (const raw of statement.iterate(...parameters)) {
-    if (rows.length >= limits.maxRows || bytes >= limits.maxResultBytes) {
-      truncated = true;
+    if (rows.length >= limits.maxRows) {
+      rowsStoppedBy = "row-limit";
       break;
     }
     const cells: unknown[] = Array.isArray(raw) ? raw : Object.values(raw);
-    const row = cells.map((value) => cellValue(value, limits.maxCellChars));
-    bytes += JSON.stringify(row).length;
+    const rowCuts: AgentDatabaseCutCell[] = [];
+    const row = cells.map((value, index) => {
+      const cell = cellValue(value);
+      if (typeof cell !== "string") return cell;
+      const cut = cutText(cell, limits.maxCellChars);
+      if (!cut) return cell;
+      rowCuts.push({ row: rows.length, column: columns[index] ?? `column${index + 1}`, length: cut.length });
+      return cut.text;
+    });
+    const rowBytes = Buffer.byteLength(JSON.stringify(row));
+    if (bytes + rowBytes > limits.maxResultBytes) {
+      rowsStoppedBy = "size-limit";
+      break;
+    }
+    bytes += rowBytes;
     rows.push(row);
+    cutCells.push(...rowCuts);
   }
-  return { columns, rows, truncated, changes: 0, lastInsertRowid: null };
+  return {
+    columns,
+    rows,
+    truncated: rowsStoppedBy !== null || cutCells.length > 0,
+    cutCells,
+    rowsStoppedBy,
+    changes: 0,
+    lastInsertRowid: null,
+  };
 }
 
 function runStatement(statement: StatementSync, parameters: readonly AgentDatabaseParameter[]): AgentDatabaseRows {
@@ -234,6 +282,8 @@ function runStatement(statement: StatementSync, parameters: readonly AgentDataba
     columns: [],
     rows: [],
     truncated: false,
+    cutCells: [],
+    rowsStoppedBy: null,
     changes: Number(result.changes),
     lastInsertRowid: typeof rowid === "bigint" ? (Number.isSafeInteger(Number(rowid)) ? Number(rowid) : null) : rowid,
   };
@@ -291,7 +341,15 @@ function checkIntegrity(databasePath: string): Effect.Effect<AgentDatabaseRows, 
           .prepare("PRAGMA quick_check(20)")
           .all()
           .map((row): AgentDatabaseValue[] => [String(row.quick_check)]);
-        return { columns: ["quick_check"], rows, truncated: false, changes: 0, lastInsertRowid: null };
+        return {
+          columns: ["quick_check"],
+          rows,
+          truncated: false,
+          cutCells: [],
+          rowsStoppedBy: null,
+          changes: 0,
+          lastInsertRowid: null,
+        };
       } finally {
         database.close();
       }
@@ -359,7 +417,15 @@ class AgentDatabaseHost extends Context.Service<
       const execute = Effect.fn("AgentDatabaseHost.execute")(function* (request: AgentDatabaseRequest) {
         if (request.kind === "close") {
           yield* Effect.sync(() => closePath(request.databasePath));
-          return { columns: [], rows: [], truncated: false, changes: 0, lastInsertRowid: null };
+          return {
+            columns: [],
+            rows: [],
+            truncated: false,
+            cutCells: [],
+            rowsStoppedBy: null,
+            changes: 0,
+            lastInsertRowid: null,
+          };
         }
         if (request.kind === "integrity-check") return yield* checkIntegrity(request.databasePath);
         return yield* Effect.acquireUseRelease(

@@ -40,10 +40,20 @@ export type AgentDatabaseRequest = AgentDatabaseStatement | AgentDatabaseClose |
 
 export type AgentDatabaseRequestInput = Omit<AgentDatabaseStatement, "id"> | Omit<AgentDatabaseClose, "id">;
 
+export interface AgentDatabaseCutCell {
+  row: number;
+  column: string;
+  length: number;
+}
+
+export type AgentDatabaseRowStop = "row-limit" | "size-limit";
+
 export interface AgentDatabaseRows {
   columns: string[];
   rows: AgentDatabaseValue[][];
   truncated: boolean;
+  cutCells: AgentDatabaseCutCell[];
+  rowsStoppedBy: AgentDatabaseRowStop | null;
   changes: number;
   lastInsertRowid: number | null;
 }
@@ -70,7 +80,7 @@ export const AGENT_DATABASE_LIMITS = {
   maxParameterBytes: 1_000_000,
   maxRows: 500,
   maxResultBytes: 256_000,
-  maxCellChars: 2_000,
+  maxCellChars: 32_000,
   maxPageCount: 65_536,
   statementDeadlineMs: 5_000,
   hostStartDeadlineMs: 15_000,
