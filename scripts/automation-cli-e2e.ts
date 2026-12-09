@@ -105,7 +105,8 @@ const options: ConstructorParameters<typeof AutomationServer>[0] = {
     choice.provider === "codex" && choice.providerAccountId === "a1111111111111111"
       ? [...models, ...secondAccountModels]
       : models,
-  poolModel: () => undefined,
+  poolModel: (provider, id) =>
+    provider === "codex" && id === "gpt-pool-1" ? model("codex", "gpt-pool-1", "medium", ["low", "medium"]) : undefined,
   providerStatuses: () => [{ id: "opencode", state: "not-installed", message: null }],
   listRoutines: () => [],
   runRoutine: () => Effect.die(new Error("No routine runs in this test.")),
@@ -325,6 +326,12 @@ try {
     const update = updates.at(-1);
     return update?.provider === "codex" && update.model === "gpt-5.5" && update.reasoningEffort === "medium";
   });
+  await check(
+    "set-model accepts a model of a pooled account",
+    ["agent", "set-model", "Ada", "gpt-pool-1", "--provider", "codex"],
+    0,
+    () => updates.at(-1)?.provider === "codex" && updates.at(-1)?.model === "gpt-pool-1",
+  );
   const effortStatus = await postSettings("agent-cy", { reasoningEffort: "max" });
   checks.push({
     name: "an effort change checks the models of the agent's own account",
