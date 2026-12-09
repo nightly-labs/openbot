@@ -141,7 +141,7 @@ try {
 
   await tool("execute_data", "CREATE TABLE docs (id INTEGER PRIMARY KEY, body TEXT NOT NULL)");
   const short = "A short note.";
-  const ascii = Array.from({ length: 40_000 }, (_, index) => String.fromCharCode(97 + (index % 26))).join("");
+  const ascii = Array.from({ length: 100_000 }, (_, index) => String.fromCharCode(97 + (index % 26))).join("");
   const emoji = `x${"😀é".repeat(16_500)}`;
   await tool("execute_data", "INSERT INTO docs (id, body) VALUES (1, ?), (2, ?), (3, ?)", [short, ascii, emoji]);
 
@@ -157,7 +157,8 @@ try {
     const fullLength = [...original].length;
     assert.equal(answer.truncated, true, "a cut value did not set truncated");
     assert.deepEqual(answer.cutCells, [{ row: 0, column: "body", length: fullLength }]);
-    assert.match(answer.note ?? "", /substr\(<column>, 32001, 32000\)/);
+    assert.match(answer.note ?? "", /substr\(<column>, <start>, 32000\)/);
+    assert.match(answer.note ?? "", /start 32001, then 64001, and so on, until you have the full length/);
     assert.match(answer.note ?? "", /Never write a cut value back/);
     const cell = String(answer.rows[0]?.[1]);
     assert.ok(cell.endsWith("…"));
