@@ -539,9 +539,14 @@ export class WhatsAppSession {
   async #waVersion(): Promise<WAVersion> {
     if (this.#version) return this.#version;
     const fetched = await this.#fetchVersion().catch(() => null);
-    const saved = newestVersion(parseVersion(this.#store.getMeta(VERSION_META)), this.#serverVersion?.read() ?? null);
-    const version = fetched ?? saved ?? DEFAULT_CONNECTION_CONFIG.version;
-    this.#fetchedVersion = fetched;
+    const candidates = [
+      fetched,
+      parseVersion(this.#store.getMeta(VERSION_META)),
+      this.#serverVersion?.read() ?? null,
+      DEFAULT_CONNECTION_CONFIG.version,
+    ];
+    const version = candidates.reduce(newestVersion, null) ?? DEFAULT_CONNECTION_CONFIG.version;
+    this.#fetchedVersion = version === fetched ? fetched : null;
     this.#version = version;
     return version;
   }
