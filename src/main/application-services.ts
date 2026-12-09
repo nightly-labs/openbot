@@ -435,6 +435,7 @@ import { NEAR_PASSKEY_WALLET_ORIGIN, NearOwnerSigning, nearPasskeyPageOrigin } f
 import { NearWalletStore } from "./near-wallet-store";
 import { NotificationPreferenceStore } from "./notification-preference-store";
 import { NotificationRulesStore } from "./notification-rules-store";
+import { checkNotificationServiceOnLinux, notificationServiceUsable } from "./notification-service-health";
 import { OnePasswordConnectorService } from "./onepassword-connector-service";
 import { OnePasswordConnectorStore } from "./onepassword-connector-store";
 import { routeOnePasswordFetchThroughSession } from "./onepassword-fetch";
@@ -1844,6 +1845,7 @@ export async function createApplicationServices({
   void Effect.runPromise(appBehavior.refreshLoginItem()).catch((error) =>
     logger.warn("The login item did not refresh.", toLogValue(error)),
   );
+  checkNotificationServiceOnLinux(notificationPreference.get().desktopNotifications && !localServerChild);
   const remoteSessionCache = new RemoteSessionCache({
     path: join(app.getPath("userData"), REMOTE_SESSIONS_FILE),
     enabled: remoteSessionReuse.get().keepBetweenRuns,
@@ -4018,7 +4020,7 @@ export async function createApplicationServices({
       if (powerMonitor.getSystemIdleState(Math.ceil(away / 1_000)) !== "active") return false;
       if (computerIdle.seconds() * 1_000 >= away) return false;
       if (window.isFocused()) return true;
-      if (!event || !Notification.isSupported()) return false;
+      if (!event || !Notification.isSupported() || !notificationServiceUsable()) return false;
       const local = remoteServers.list().find((server) => server.id === LOCAL_SERVER_ID);
       const rules = notificationRules.savedRules(OWNER_NOTIFICATION_KEY);
       if (rules) {
@@ -4409,6 +4411,7 @@ export async function createApplicationServices({
                   return true;
                 return (
                   Notification.isSupported() &&
+                  notificationServiceUsable() &&
                   notificationPreference.get().desktopNotifications &&
                   !server.notificationsMuted &&
                   server.notificationLevel !== "nothing"
