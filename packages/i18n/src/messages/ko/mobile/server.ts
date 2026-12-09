@@ -142,7 +142,7 @@ export const messages = {
   "mobile.server.drawer.settings": "설정",
   "mobile.server.drawer.credits.yours": "내 크레딧 {amount}",
   "mobile.server.drawer.credits.server": "이 서버 {amount}",
-  "mobile.server.drawer.credits.label": "크레딧: 내 크레딧 {personal}, {name} {server}",
+  "mobile.server.drawer.credits.label": "크레딧: 내 크레딧 {personal}, {name}에 {server}",
   "mobile.server.drawer.credits.labelPersonal": "크레딧: 내 크레딧 {personal}",
   "mobile.server.drawer.credits.hint": "내 크레딧과 서버의 크레딧을 열어요",
   "mobile.server.drawer.close": "서버 목록 닫기",

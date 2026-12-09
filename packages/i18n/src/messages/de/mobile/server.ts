@@ -146,7 +146,7 @@ export const messages = {
   "mobile.server.drawer.settings": "Einstellungen",
   "mobile.server.drawer.credits.yours": "Deine: {amount}",
   "mobile.server.drawer.credits.server": "Dieser Server: {amount}",
-  "mobile.server.drawer.credits.label": "Credits: deine {personal}, auf {name} {server}",
+  "mobile.server.drawer.credits.label": "Credits: deine {personal}, {server} auf {name}",
   "mobile.server.drawer.credits.labelPersonal": "Credits: deine {personal}",
   "mobile.server.drawer.credits.hint": "Öffnet deine Credits und die Credits deiner Server",
   "mobile.server.drawer.close": "Serverleiste schließen",
