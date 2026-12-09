@@ -421,7 +421,8 @@ export class LicenseService {
               if (subscriptionLicenseItem(after)?.quantity === users) return { updated: after, readAt };
             }
             if (error instanceof StripeRequestError && error.status === 402) {
-              if (!PAYMENT_ACTION_CODES.has(error.code ?? "")) return yield* restoreAndFail(licensePaymentFailed());
+              if (!PAYMENT_ACTION_CODES.has(error.code ?? "") || quantity !== paid)
+                return yield* restoreAndFail(licensePaymentFailed());
               if (confirmPayment) return null;
               return yield* restoreAndFail(
                 new BillingError(
