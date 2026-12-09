@@ -31,7 +31,7 @@ export class LicenseDesktopService {
   }
 
   setUsers(request: LicenseUsersRequest): Effect.Effect<LicenseState, AccountServiceFailure> {
-    return postLicense("/v1/me/license/users", request).pipe(Effect.provide(this.#platform));
+    return setLicenseUsers(request).pipe(Effect.provide(this.#platform));
   }
 
   changePlan(request: LicensePlanRequest): Effect.Effect<LicenseState, AccountServiceFailure> {
@@ -52,6 +52,13 @@ const openLicenseCheckout = Effect.fn("LicenseDesktop.openCheckout")(function* (
   const platform = yield* AccountServicePlatform;
   const url = yield* platform.request("/v1/me/license/checkout", jsonPost(request), decodeCheckoutUrl);
   yield* platform.openPage(url);
+});
+
+const setLicenseUsers = Effect.fn("LicenseDesktop.setUsers")(function* (request: LicenseUsersRequest) {
+  const platform = yield* AccountServicePlatform;
+  const state = yield* postLicense("/v1/me/license/users", { ...request, confirmPayment: true });
+  if (state.paymentUrl) yield* platform.openPage(state.paymentUrl);
+  return state;
 });
 
 const postLicense = Effect.fn("LicenseDesktop.post")(function* (

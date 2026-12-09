@@ -194,6 +194,8 @@ export const messages = {
   },
   "billing.license.change.increase": "تدفع الآن مقابل المستخدمين المضافين لبقية هذا الشهر.",
   "billing.license.change.increaseYear": "تدفع الآن مقابل المستخدمين المضافين لبقية هذه السنة.",
+  "billing.license.change.confirmPayment":
+    "يجب أن يؤكد مصرفك الدفع. أكّده في الصفحة التي فُتحت. بعد ذلك يُضاف المستخدمون الجدد إلى الترخيص.",
   "billing.license.plan.teamDescription": "Team من {min} إلى {max} مستخدمين.",
   "billing.license.plan.yearDescription": "ادفع سنويًا ووفّر {percent}%.",
   "billing.license.plan.confirm": "تغيير الخطة",

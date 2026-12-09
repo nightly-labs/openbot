@@ -158,6 +158,8 @@ export const messages = {
     other: "Voor meer dan {count} gebruikers spreken we de prijs en de voorwaarden met je af.",
   },
   "billing.license.change.increase": "Je betaalt nu voor de toegevoegde gebruikers voor de rest van deze maand.",
+  "billing.license.change.confirmPayment":
+    "Je bank moet de betaling bevestigen. Bevestig die op de geopende pagina. Daarna krijgt de licentie de nieuwe gebruikers.",
   "billing.license.change.decrease": "De lagere prijs gaat in op de volgende factuur. Er is geen terugbetaling.",
   "billing.license.users.title": "Licentiegebruikers",
   "billing.license.users.description":

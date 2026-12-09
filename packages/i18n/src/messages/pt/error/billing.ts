@@ -21,6 +21,8 @@ export const messages = {
   "error.billing.licenseUsersInUse": "A licença não pode ter menos usuários do que as pessoas que a usam agora.",
   "error.billing.licensePaymentFailed":
     "O pagamento dos usuários adicionados falhou. Atualize a forma de pagamento e tente novamente.",
+  "error.billing.licensePaymentConfirmation":
+    "Seu banco precisa confirmar o pagamento dos usuários adicionados. Atualize o OpenBot e tente novamente.",
   "error.billing.licenseUnavailable": "As licenças não estão disponíveis agora.",
   "error.billing.mediaContentRefused":
     "A verificação de segurança do modelo recusou o prompt ou as imagens. Ela costuma recusar pessoas reais, personagens famosos, marcas, violência e conteúdo adulto. Altere-os e tente de novo. Nenhum crédito foi usado.",

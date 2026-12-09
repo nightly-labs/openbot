@@ -2730,6 +2730,29 @@ const scenarios: Record<Scenario, (account: Account) => Promise<void>> = {
         extraInvoices[0].amount < (moreInvoices[0]?.amount ?? 0),
       { status: extra.status, invoices: extraInvoices },
     );
+    await account.useCard("pm_card_authenticationRequired");
+    const oldClient = await account.request("POST", "v1/me/license/users", { users: 10 });
+    const afterOldClient = await account.license();
+    record(
+      "license-users",
+      "an increase that the bank must confirm, from a client without the payment page: 402 license_payment_confirmation, and the license keeps 9 users",
+      oldClient.status === 402 &&
+        oldClient.code === "license_payment_confirmation" &&
+        afterOldClient.license?.users === 9,
+      { status: oldClient.status, code: oldClient.code, users: afterOldClient.license?.users },
+    );
+    const confirm = await account.request("POST", "v1/me/license/users", { users: 10, confirmPayment: true });
+    const paymentUrl = z.object({ paymentUrl: z.string() }).safeParse(confirm.body).data?.paymentUrl ?? null;
+    const confirmInvoices = await invoices(sub);
+    record(
+      "license-users",
+      "an increase that the bank must confirm: 200 with the Stripe invoice page, an open invoice, and the license keeps 9 users until the payment",
+      confirm.status === 200 &&
+        paymentUrl?.startsWith("https://invoice.stripe.com/") === true &&
+        licenseStateSchema.parse(confirm.body).license?.users === 9 &&
+        confirmInvoices[0]?.status === "open",
+      { status: confirm.status, paymentUrl, invoices: confirmInvoices },
+    );
   },
 
   async "license-limit"(account) {

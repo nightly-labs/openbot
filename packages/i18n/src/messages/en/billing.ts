@@ -171,6 +171,8 @@ export const messages = defineMessages("billing", {
   },
   "billing.license.change.increase": "You pay for the added users for the rest of this month now.",
   "billing.license.change.increaseYear": "You pay for the added users for the rest of this year now.",
+  "billing.license.change.confirmPayment":
+    "Your bank must confirm the payment. Confirm it on the page that opened. Then the license gets the new users.",
   "billing.license.plan.teamDescription": "Team is for {min} to {max} users.",
   "billing.license.plan.yearDescription": "Pay for a year and save {percent}%.",
   "billing.license.plan.confirm": "Change plan",

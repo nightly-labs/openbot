@@ -22,6 +22,8 @@ export const messages = {
     "De licentie kan niet minder gebruikers hebben dan het aantal mensen dat hem nu gebruikt.",
   "error.billing.licensePaymentFailed":
     "De betaling voor de toegevoegde gebruikers is mislukt. Werk de betaalmethode bij en probeer het opnieuw.",
+  "error.billing.licensePaymentConfirmation":
+    "Je bank moet de betaling voor de toegevoegde gebruikers bevestigen. Werk OpenBot bij en probeer het opnieuw.",
   "error.billing.licenseUnavailable": "Licenties zijn nu niet beschikbaar.",
   "error.billing.mediaContentRefused":
     "De veiligheidscontrole van het model heeft de prompt of de afbeeldingen geweigerd. Die weigert vaak echte personen, bekende personages, merken, geweld en inhoud voor volwassenen. Pas ze aan en probeer het opnieuw. Er zijn geen credits gebruikt.",

@@ -18,6 +18,8 @@ export const messages = defineMessages("error.billing", {
   "error.billing.licenseUsersInUse": "The license cannot have fewer users than the people who use it now.",
   "error.billing.licensePaymentFailed":
     "The payment for the added users failed. Update the payment method and try again.",
+  "error.billing.licensePaymentConfirmation":
+    "Your bank must confirm the payment for the added users. Update OpenBot, then try again.",
   "error.billing.licenseUnavailable": "Licenses are not available now.",
   "error.billing.creditsUnavailable": "Credits are not available now.",
   "error.billing.creditsNotEnough": "There are not enough credits for this move.",
