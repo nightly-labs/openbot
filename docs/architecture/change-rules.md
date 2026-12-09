@@ -81,7 +81,10 @@ safe to replay. Keep domain retry and recovery rules at their existing owners.
     environment names that look secret) do this. The Vault uses `replaceSecretValueGroup` instead: each
     change replaces its set of values, so a deleted item is no longer masked. The reply and thinking
     text of every agent in the chat use `redactPostText` and the values of the agent's apps
-    (`ReplyMask`, `src/backend/agent/reply-mask.ts`), also while the text streams and when OpenBot imports
+    (`ReplyMask`, `src/backend/agent/reply-mask.ts`). A plain setting value of an app (one word, a
+    number, a host name, a path or a MIME type, under a name that is not secret and with no key shape,
+    `isPlainMcpSetting`) is not masked there, so a value such as `NODE_ENV=test` does not hide the word
+    "test"; logs and tool output still mask it. The reply mask works also while the text streams and when OpenBot imports
     the provider history at start (`src/backend/provider-history-import.ts`). `info` and above is written by default; `OPENBOT_LOG_LEVEL` changes the
     threshold. Machine-readable stdout (piped JSON, tags, harness URLs) uses
     `process.stdout.write` instead. Dev automation
