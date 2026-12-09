@@ -15,6 +15,20 @@ const WIDGET_CORNER_FILL = 0.86;
 const WIDGET_CORNER_ALPHA = 24;
 
 const cornerWrites = new Set<string>();
+// Each lookup checks several files synchronously; widget props ask for the same agents many times.
+const pictures = new Map<string, WidgetPicture>();
+
+function pictureKey(dir: string, agent: AvatarFileAgent): string {
+  return [
+    dir,
+    agent.serverId,
+    agent.id,
+    agent.avatarUrl ?? "",
+    agent.avatarSeed,
+    agent.avatarHue,
+    agent.avatarColor ?? "",
+  ].join("|");
+}
 
 function pictureFolder(dir: string): Directory | null {
   return dir ? new Directory(dir, WIDGET_PICTURE_FOLDER) : null;
@@ -116,6 +130,7 @@ function syncWidgetCorners(dir: string, agents: readonly AvatarFileAgent[]): voi
 }
 
 export function syncWidgetPictures(dir: string, agents: readonly AvatarFileAgent[]): void {
+  pictures.clear();
   const folder = pictureFolder(dir);
   if (!folder) return;
   const named = new Set(agents.map((agent) => agentAvatarFile(agent, WIDGET_PICTURE_PIXELS).name));
@@ -128,6 +143,9 @@ export function syncWidgetPictures(dir: string, agents: readonly AvatarFileAgent
 }
 
 export function widgetPicture(dir: string, agent: AvatarFileAgent): WidgetPicture | null {
+  const key = pictureKey(dir, agent);
+  const known = pictures.get(key);
+  if (known) return known;
   const folder = pictureFolder(dir);
   if (!folder) return null;
   const name = agentAvatarFile(agent, WIDGET_PICTURE_PIXELS).name;
@@ -138,10 +156,14 @@ export function widgetPicture(dir: string, agent: AvatarFileAgent): WidgetPictur
     !photo && corners && new File(corners, cornerName(agent)).exists
       ? `${WIDGET_CORNER_FOLDER}/${cornerName(agent)}`
       : "";
-  return { file: `${WIDGET_PICTURE_FOLDER}/${name}`, photo, corner };
+  const picture = { file: `${WIDGET_PICTURE_FOLDER}/${name}`, photo, corner };
+  // Android corners are written later, so only remember a finished picture.
+  if (corner || photo || !corners) pictures.set(key, picture);
+  return picture;
 }
 
 export function removeWidgetPictures(dir: string): void {
+  pictures.clear();
   try {
     for (const folder of [pictureFolder(dir), cornerFolder(dir)]) if (folder?.exists) folder.delete();
   } catch (error) {
