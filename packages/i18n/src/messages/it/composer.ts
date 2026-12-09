@@ -123,6 +123,8 @@ export const messages = {
   "composer.voice.languageNotice":
     "La dettatura riconosce da sola la lingua, tra 25 lingue europee come l’inglese. Per un’altra lingua, o se le tue parole escono nella lingua sbagliata, usa un modello più grande ({size}). Il testo appare poi dopo lo stop.",
   "composer.voice.languageNotice.action": "Parlo un’altra lingua",
+  "composer.voice.noSpeechLanguageNotice":
+    "Nessuna voce rilevata. La dettatura conosce solo 25 lingue europee, come l’inglese. Se hai parlato un’altra lingua, usa un modello più grande ({size}). Il testo appare poi dopo lo stop.",
   "composer.send.saveQueued": "Salva messaggio in coda",
   "composer.send.voice": "Invia messaggio vocale",
   "composer.send.message": "Invia messaggio",

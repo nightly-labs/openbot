@@ -124,6 +124,8 @@ export const messages = {
   "composer.voice.languageNotice":
     "Das Diktat erkennt die Sprache selbst, in 25 europäischen Sprachen wie Englisch. Für eine andere Sprache, oder wenn deine Worte in der falschen Sprache erscheinen, verwende ein größeres Modell ({size}). Der Text erscheint dann erst nach dem Stoppen.",
   "composer.voice.languageNotice.action": "Ich spreche eine andere Sprache",
+  "composer.voice.noSpeechLanguageNotice":
+    "Es wurde keine Sprache erkannt. Das Diktat kennt nur 25 europäische Sprachen wie Englisch. Wenn du eine andere Sprache gesprochen hast, verwende ein größeres Modell ({size}). Der Text erscheint dann erst nach dem Stoppen.",
   "composer.send.saveQueued": "Nachricht in der Warteschlange speichern",
   "composer.send.voice": "Sprachnachricht senden",
   "composer.send.message": "Nachricht senden",

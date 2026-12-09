@@ -115,6 +115,8 @@ export const messages = {
   "composer.voice.languageNotice":
     "받아쓰기는 영어 등 25개 유럽 언어 중에서 언어를 스스로 찾아내요. 다른 언어를 쓰거나 말이 다른 언어로 적힌다면 더 큰 모델({size})을 사용해 주세요. 그러면 텍스트는 멈춘 뒤에 나타나요.",
   "composer.voice.languageNotice.action": "다른 언어로 말해요",
+  "composer.voice.noSpeechLanguageNotice":
+    "음성이 감지되지 않았어요. 받아쓰기는 영어 등 25개 유럽 언어만 알아요. 다른 언어로 말했다면 더 큰 모델({size})을 사용해 주세요. 그러면 텍스트는 멈춘 뒤에 나타나요.",
   "composer.send.saveQueued": "대기열 메시지 저장",
   "composer.send.voice": "음성 메시지 보내기",
   "composer.send.message": "메시지 보내기",

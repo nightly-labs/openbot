@@ -900,10 +900,14 @@ export function ConversationComposer() {
             )}
           </ComposerStackCard>
           <ComposerStackCard when={voiceLanguageNotice()}>
-            {() => (
+            {(reason) => (
               <ComposerNotice
                 tone="info"
-                body={t("composer.voice.languageNotice", { size: format.fileSize(whisperModelBytes()) })}
+                body={
+                  reason() === "noSpeech"
+                    ? t("composer.voice.noSpeechLanguageNotice", { size: format.fileSize(whisperModelBytes()) })
+                    : t("composer.voice.languageNotice", { size: format.fileSize(whisperModelBytes()) })
+                }
                 action={
                   <Button type="button" size="sm" onClick={() => void chooseOtherVoiceLanguage()}>
                     {t("composer.voice.languageNotice.action")}

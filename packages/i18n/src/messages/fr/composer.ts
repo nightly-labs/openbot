@@ -125,6 +125,8 @@ export const messages = {
   "composer.voice.languageNotice":
     "La dictée détecte seule la langue, parmi 25 langues européennes comme l’anglais. Pour une autre langue, ou si vos mots sortent dans la mauvaise langue, utilisez un modèle plus grand ({size}). Le texte s’affiche alors après l’arrêt.",
   "composer.voice.languageNotice.action": "Je parle une autre langue",
+  "composer.voice.noSpeechLanguageNotice":
+    "Aucune parole n’a été détectée. La dictée ne connaît que 25 langues européennes, comme l’anglais. Si vous avez parlé une autre langue, utilisez un modèle plus grand ({size}). Le texte s’affiche alors après l’arrêt.",
   "composer.send.saveQueued": "Enregistrer le message en attente",
   "composer.send.voice": "Envoyer le message vocal",
   "composer.send.message": "Envoyer le message",

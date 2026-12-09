@@ -1145,8 +1145,8 @@ export function createConversationViewScope(props: ConversationProps) {
             ? null
             : current,
       ),
-    offerVoiceLanguageChoice: (target) => {
-      if (claimVoiceLanguageNotice()) setVoiceLanguageChoice(target);
+    offerVoiceLanguageChoice: (target, reason) => {
+      if (reason === "noSpeech" || claimVoiceLanguageNotice()) setVoiceLanguageChoice({ ...target, reason });
     },
     hooks: {
       saveEdit: (...args) => actions.saveQueuedMessageEdit(...args),
@@ -1289,9 +1289,11 @@ export function createConversationViewScope(props: ConversationProps) {
   const dismissVoiceStopNotice = () => setVoiceStopNotice(null);
   const voiceLanguageNotice = () => {
     const offered = voiceLanguageChoice();
-    return Boolean(
-      offered && offered.agentId === conversationOwnerId(props) && offered.serverId === (props.server?.id ?? "local"),
-    );
+    return offered &&
+      offered.agentId === conversationOwnerId(props) &&
+      offered.serverId === (props.server?.id ?? "local")
+      ? offered.reason
+      : null;
   };
   const dismissVoiceLanguageNotice = () => setVoiceLanguageChoice(null);
   const chooseOtherVoiceLanguage = async () => {
@@ -1301,7 +1303,8 @@ export function createConversationViewScope(props: ConversationProps) {
     const voice = conversationRuntime(props).voice;
     const { t, errorMessage } = currentText();
     try {
-      const { preferredLanguages } = await voice.getSettings();
+      const { saved, preferredLanguages } = await voice.getSettings();
+      if (saved) return;
       await voice.setSettings({ modelId: "whisper-turbo", language: AUTOMATIC_VOICE_LANGUAGE, preferredLanguages });
     } catch (error) {
       setConversationError(target, errorMessage(error, t("settings.voice.saveFailed")));
