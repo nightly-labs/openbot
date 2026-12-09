@@ -63,6 +63,7 @@ export interface BootRecoveryHooks {
   turnFailed?(agentId: string, turnId: string): void;
   continuesAfterProviderExit?(agentId: string, turnId: string, deliveryIds: readonly string[]): boolean;
   retriesAfterRestart?(deliveryId: string): boolean;
+  routineRunDelivery?(deliveryId: string): boolean;
   questionsClosed?(agentId: string, threadId: string, titles: readonly string[]): void;
 }
 
@@ -360,7 +361,7 @@ export class BootRecovery {
       () => new Set(deliveryIds.filter((id) => this.#hooks.retriesAfterRestart?.(id) === true)),
     );
     const routineIds = yield* recoveryStep(
-      () => new Set(deliveryIds.filter((id) => this.#mailbox.getDelivery(id)?.delivery.sender.kind === "routine")),
+      () => new Set(deliveryIds.filter((id) => this.#hooks.routineRunDelivery?.(id) === true)),
     );
     const routineStopReason =
       terminal !== "interrupted" || target === null || routineIds.size === 0

@@ -348,6 +348,7 @@ export interface TurnHooks {
   requeueChannelDelivery(deliveryId: string, continueWork?: boolean): Effect.Effect<boolean>;
   keepChannelDelivery(deliveryId: string): Effect.Effect<boolean>;
   quietRoutineDelivery(deliveryId: string): boolean;
+  routineRunDelivery?(deliveryId: string): boolean;
   taskForThread(threadId: string): string | null;
   inMessagingLane(agentId: string, threadId: string): boolean;
   isRoutineThread(threadId: string): boolean;
@@ -3576,7 +3577,7 @@ export class TurnLifecycle {
         providerExited &&
         status === "interrupted" &&
         stoppedProvider !== undefined &&
-        deliveries.some(({ delivery }) => delivery.sender.kind === "routine")
+        deliveries.some(({ delivery }) => this.#hooks.routineRunDelivery?.(delivery.id) === true)
           ? sourceText("error.agent.routineProviderStopped", { provider: agentProviderName(stoppedProvider) })
           : null;
       const ownLane = !taskTurn && this.#conversation.channelForThread(snapshot.threadId) === null;
@@ -3781,7 +3782,7 @@ export class TurnLifecycle {
                   reportedFailure !== undefined &&
                   (delivery.delivery.sender.kind === "routine" || delivery.channelId !== undefined)
                 ? this.#hooks.redactMcp(reportedFailure)
-                : terminal === "interrupted" && delivery.delivery.sender.kind === "routine"
+                : terminal === "interrupted" && this.#hooks.routineRunDelivery?.(delivery.delivery.id) === true
                   ? routineStopReason
                   : null;
           yield* this.#mailbox.markTerminal(delivery.delivery.id, terminal, reason).pipe(toTurnOperationFailed);
