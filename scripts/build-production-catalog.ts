@@ -588,6 +588,11 @@ function parseAgentSpec(value: unknown): AgentSpec {
     throw new Error("Production catalog contains an invalid agent.");
   }
   const routines = value.routines ?? [];
+  if (value.description.trim().length > INPUT_LIMITS.agentDescription) {
+    throw new Error(
+      `Production catalog agent ${value.slug} description is longer than ${INPUT_LIMITS.agentDescription} characters.`,
+    );
+  }
   if (
     !Array.isArray(routines) ||
     routines.length > INPUT_LIMITS.agentRoutines ||

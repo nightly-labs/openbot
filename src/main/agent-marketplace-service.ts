@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AgentPublicationPreview,
   AgentSubmission,
@@ -241,7 +242,7 @@ export class AgentMarketplaceService {
           .createAgentProfile({
             name: detail.name,
             title: detail.title,
-            description: detail.description,
+            description: descriptionWithinLimit(detail.description),
             avatarSeed: detail.avatarSeed,
             avatarHue: detail.avatarHue,
           })
@@ -299,7 +300,7 @@ export class AgentMarketplaceService {
                   agentId: agent.id,
                   name: detail.name,
                   title: detail.title,
-                  description: detail.description,
+                  description: descriptionWithinLimit(detail.description),
                   avatarSeed: detail.avatarSeed,
                   avatarHue: detail.avatarHue,
                 })
@@ -397,6 +398,24 @@ export function imageMimeType(bytes: Uint8Array): AvatarImageInput["mimeType"] |
 function decodeAgentSubmissions(value: unknown): AgentSubmission[] {
   if (!Array.isArray(value) || !value.every(isAgentSubmissionWire)) throw new Error("Invalid agent submissions.");
   return value.map(toCurrentSubmission);
+}
+
+function descriptionWithinLimit(value: string): string {
+  const text = value.trim();
+  const limit = INPUT_LIMITS.agentDescription;
+  if (text.length <= limit) return text;
+  const split = text.lastIndexOf("\n\n");
+  const tail = split > 0 ? text.slice(split) : "";
+  if (tail.length > 1 && tail.length < limit) {
+    const room = limit - tail.length;
+    const head = text.slice(0, split).slice(0, room);
+    const sentence = head.lastIndexOf(". ");
+    const kept = (sentence > room / 2 ? head.slice(0, sentence + 1) : head).trimEnd();
+    const fitted = `${kept}${tail}`.trim();
+    if (fitted.length > 0 && fitted.length <= limit) return fitted;
+  }
+  const cut = text.slice(0, limit);
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
 }
 
 function decodeAgentSubmission(value: unknown): AgentSubmission {
