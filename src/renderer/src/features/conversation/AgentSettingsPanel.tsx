@@ -20,6 +20,7 @@ import {
   type AgentInstructionsCalls,
   AgentInstructionsView,
 } from "@openbot/ui/features/conversation/AgentInstructionsView";
+import { type AgentMemorySourceApi, AgentMemorySourceRows } from "@openbot/ui/features/conversation/AgentMemorySource";
 import {
   AgentSessionSettings,
   type AgentSessionSettingsApi,
@@ -48,6 +49,7 @@ import { AgentSkillsModal, type AgentSkillsMode, type SkillDetail } from "./Agen
 import { conversationPort, type SharedTableCalls } from "./conversation-port";
 import type { AgentNotificationLevelCalls, ConversationRuntime } from "./conversation-runtime";
 import { type AgentMemoriesApi, agentMemoriesPort, type MemoriesPort } from "./memories-port";
+import { desktopMemorySourceApi, memorySourcePort } from "./memory-source-port";
 import type { EventRoutinesApi } from "./routine-webhooks-api";
 import {
   type AgentRoutinesApi,
@@ -75,6 +77,8 @@ interface AgentSettingsPanelProps
   skillCatalog?: SkillCatalogCalls | undefined;
   localHost?: boolean;
   sessionSettingsEditable?: boolean;
+  memorySourceEditable?: boolean;
+  serverName?: string | undefined;
   memoryLimit?: number | undefined;
   adminCalls?: ConversationRuntime["admin"] | undefined;
   onPublish?: (() => void) | undefined;
@@ -101,6 +105,7 @@ interface AgentSettingsPanelProps
   routines?: AgentRoutinesApi | undefined;
   routineRunPlace?: boolean | undefined;
   routinesOnce?: boolean | undefined;
+  routineCheckScripts?: boolean | undefined;
   routineRunCommand?: ((input: TestRoutineInput) => Promise<string>) | undefined;
   routineResultsServerId?: string | RoutineResultsCalls | undefined;
   memoriesApi?: AgentMemoriesApi | undefined;
@@ -151,6 +156,11 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
             listener();
         }),
     };
+  });
+  const memorySource = createMemo((): AgentMemorySourceApi | undefined => {
+    if (!props.memorySourceEditable) return undefined;
+    if (props.remoteClient) return props.adminCalls?.memorySource;
+    return desktopMemorySourceApi(memorySourcePort(), props.skillsServerId);
   });
   const [panelWidth, setPanelWidth] = createSidePanelWidth();
   const [draft, setDraft] = createStore({
@@ -230,6 +240,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
       props.localHost === true || props.routineRunPlace === true,
       props.routineResultsServerId,
       props.localHost === true || props.routinesOnce === true,
+      props.localHost === true || props.routineCheckScripts === true,
     ),
   );
   const routinesPort = createMemo(() => {
@@ -506,6 +517,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
           </Show>
           <Show
             when={
+              memorySource() ||
               memoriesShown() ||
               skillsMode() !== "hidden" ||
               props.tablesVisible !== false ||
@@ -524,6 +536,16 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                     })
                   }
                 />
+              </Show>
+              <Show when={memorySource()}>
+                {(api) => (
+                  <AgentMemorySourceRows
+                    agentId={props.agent.id}
+                    agentName={props.agent.name}
+                    hostName={props.serverName}
+                    api={api()}
+                  />
+                )}
               </Show>
               <Show when={memoriesShown()}>
                 <SettingsLinkRow

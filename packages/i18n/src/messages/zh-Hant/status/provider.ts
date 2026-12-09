@@ -10,10 +10,19 @@ export const messages = {
   "status.provider.confirmCancel": "取消",
   "status.provider.retryUnreachable": "{provider} 無法連線到其伺服器。第 {attempt}/{maxAttempts} 次重試。",
   "status.provider.retryServerError": "{provider} 伺服器繁忙或出錯。第 {attempt}/{maxAttempts} 次重試。",
+  "status.provider.retryUnreachableAgain": "{provider} 無法連線到其伺服器，正在重試。",
+  "status.provider.retryServerErrorAgain": "{provider} 伺服器繁忙或出錯。{provider} 正在重試。",
   "status.provider.modelRetryUnreachable": "{provider} 無法連線到模型供應商。正在重試：第 {attempt} 次。",
   "status.provider.modelRetryServerError": "模型供應商繁忙或出錯。{provider} 正在重試：第 {attempt} 次。",
   "status.provider.modelRetryOutOfMemory":
     "模型伺服器的記憶體不足以處理此聊天。{provider} 正在重試：第 {attempt} 次。新的聊天需要的記憶體更少。",
+  "status.provider.modelRetryRateLimited": "模型供應商限制了請求次數。{provider} 正在重試：第 {attempt} 次。",
+  "status.provider.endpointRetryNotFound": "OpenBot 找不到「{provider}」的地址 {host}。正在重試：第 {attempt} 次。",
+  "status.provider.endpointRetryRefused": "{host} 上的「{provider}」不接受連線。OpenBot 正在重試：第 {attempt} 次。",
+  "status.provider.endpointRetryCertificate":
+    "{host} 上的「{provider}」的安全證書不受信任。OpenBot 正在重試：第 {attempt} 次。",
+  "status.provider.endpointRetryUnreachable":
+    "OpenBot 無法連線到 {host} 上的「{provider}」。正在重試：第 {attempt} 次。",
   "status.provider.modelRetryRecovered": "模型供應商已恢復響應。",
   "status.provider.modelAttemptRetried": "模型在完成前停止了。{provider} 已重新嘗試。",
   "status.provider.retryRecovered": "{provider} 已重新從其伺服器收到響應。",

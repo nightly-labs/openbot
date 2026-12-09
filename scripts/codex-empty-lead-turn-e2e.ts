@@ -14,7 +14,9 @@ import {
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
+import { THREAD_TITLE_MARKER } from "../src/backend/agent/thread-title";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-empty-lead-turn-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-codex-empty-lead-"));
@@ -144,7 +146,9 @@ const callNext = (turn) => {
     params: { threadId: turn.threadId, turnId: turn.turnId, callId: "call-" + id, namespace: "openbot", tool: call.tool, arguments: call.arguments || {} },
   });
 };
+const EMPTY_NOTE = "ended with no text and no step";
 const decide = (text, model) => {
+  if (text.includes(${JSON.stringify(THREAD_TITLE_MARKER)})) return { kind: "title", calls: [], empty: false, reply: '{"title":"Work"}' };
   const taskReport = /Task report from OpenBot[\\s\\S]*REPORT-SILENT mode:([a-z-]+)/.exec(text);
   if (taskReport) return { kind: "report", mode: taskReport[1], calls: [], empty: true, reply: "" };
   const result = /TEAM-RESULT mode:([a-z-]+)/.exec(text);
@@ -153,7 +157,7 @@ const decide = (text, model) => {
     const run = nextRun(mode);
     if (mode === "channel-narration-only" || mode === "channel-narration-after-step") return { kind: "narration", mode, after: true, only: mode === "channel-narration-only", calls: [], empty: false, reply: "" };
     if (mode === "late-quiet" || mode === "late-user" || mode === "thread-ack-quiet") return { kind: "result", mode, calls: [{ tool: "routine_no_update", arguments: {} }], empty: true, reply: "" };
-    const empty = mode === "empty-always" || mode === "pending-empty" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || (mode === "empty-on-primary" && model === PRIMARY) || (mode === "restart-replay" && run > 1);
+    const empty = (mode === "empty-until-note" && !text.includes(EMPTY_NOTE)) || mode === "empty-always" || mode === "pending-empty" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || (mode === "empty-on-primary" && model === PRIMARY) || (mode === "restart-replay" && run > 1);
     return { kind: "result", mode, calls: [], empty, crash: mode === "restart-replay" && run === 1, reply: "Team done." };
   }
   const named = /<<CALLS([\\s\\S]*?)CALLS>>/.exec(text);
@@ -162,8 +166,11 @@ const decide = (text, model) => {
   if (question) return { kind: "question", mode: question[1], calls: [], empty: false, hold: question[1] === "pending-hold" ? RELEASE : ["late-quiet", "late-user"].includes(question[1]) ? RELEASE + "-" + question[1] : null, reply: "TEAM-RESULT mode:" + question[1] };
   const narration = /NARRATION-(AFTER|BEFORE)-STEP/.exec(text);
   if (narration) return { kind: "narration", after: narration[1] === "AFTER", calls: [], empty: false, reply: "" };
+  if (text.includes("ended its turn without a reply")) return { kind: "empty", calls: [], empty: true, reply: "" };
   if (text.includes("SELF-START-NARRATION")) return { kind: "chat", calls: [], empty: false, reply: "Started.", selfStart: "narration" };
   if (text.includes("SELF-START-THEN-EMPTY")) return { kind: "chat", calls: [], empty: false, reply: "Started.", selfStart: "empty" };
+  const startTasks = /ASK-LEAD-TASKS mode:([a-z-]+)/.exec(text);
+  if (startTasks) return { kind: "start", mode: startTasks[1], calls: ["first", "second"].map((name) => ({ tool: "start_task", arguments: { title: "REPORT-SILENT mode:" + startTasks[1] + " " + name, brief: "REPORT-SILENT mode:" + startTasks[1] } })), empty: false, hold: RELEASE + "-" + startTasks[1], reply: "Started." };
   const startTask = /ASK-LEAD-TASK mode:([a-z-]+)/.exec(text);
   if (startTask) return { kind: "start", mode: startTask[1], calls: [{ tool: "start_task", arguments: { title: "REPORT-SILENT mode:" + startTask[1], brief: "REPORT-SILENT mode:" + startTask[1] } }], empty: false, reply: "Started." };
   if (text.includes("STEP-THEN-EMPTY")) return { kind: "step-empty", calls: [], empty: true, step: true, reply: "" };
@@ -190,7 +197,7 @@ const answer = (message) => {
       const turnId = "turn-" + process.pid + "-" + (++turns);
       const text = (params.input || []).map((item) => item.text || "").join("\\n");
       const turn = { threadId: params.threadId, turnId, ...decide(text, params.model) };
-      appendFileSync(LOG, JSON.stringify({ turnId, model: params.model, kind: turn.kind, mode: turn.mode ?? null, empty: turn.empty, repeatFraming: text.includes("already sent you a result for it") }) + "\\n");
+      if (turn.kind !== "title") appendFileSync(LOG, JSON.stringify({ turnId, model: params.model, kind: turn.kind, mode: turn.mode ?? null, empty: turn.empty, repeatFraming: text.includes("already sent you a result for it"), emptyNote: text.includes(EMPTY_NOTE) }) + "\\n");
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       if (turn.crash) {
@@ -245,6 +252,7 @@ interface FakeTurn {
   mode: string | null;
   empty: boolean;
   repeatFraming?: boolean;
+  emptyNote?: boolean;
 }
 
 const report: {
@@ -295,8 +303,7 @@ function fakeTurns(): FakeTurn[] {
   } catch {
     return [];
   }
-  return text
-    .split("\n")
+  return completeLines(text)
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }
@@ -656,6 +663,11 @@ try {
       ],
     );
     assert.deepEqual(
+      outcome.turns.map((turn) => turn.emptyNote === true),
+      [false, true],
+      "Only the second run tells the lead that its last turn had no answer.",
+    );
+    assert.deepEqual(
       outcome.results.map((result) => result.status),
       ["completed", "completed"],
     );
@@ -668,10 +680,33 @@ try {
     const outcome = await askTeam(lead.id, [alpha.id, beta.id], "empty-always");
     assert.equal(outcome.turns.length, 2, `The results run again only once: ${JSON.stringify(outcome)}`);
     assert.deepEqual(
+      outcome.turns.map((turn) => turn.emptyNote === true),
+      [false, true],
+    );
+    assert.deepEqual(
       outcome.results.map((result) => result.status),
       ["failed", "failed"],
     );
     assert.deepEqual(outcome.errors, [TEAMMATE_NO_ANSWER]);
+    return outcome;
+  });
+
+  await check("a lead that answers only after the empty-turn note completes with no error", async () => {
+    const outcome = await askTeam(lead.id, [alpha.id, beta.id], "empty-until-note");
+    assert.deepEqual(
+      outcome.turns.map((turn) => [turn.empty, turn.emptyNote === true]),
+      [
+        [true, false],
+        [false, true],
+      ],
+      JSON.stringify(outcome),
+    );
+    assert.deepEqual(
+      outcome.results.map((result) => result.status),
+      ["completed", "completed"],
+    );
+    assert.deepEqual(outcome.errors, [], "No error shows when the noted run answers.");
+    assert.equal(await lastAnswer(lead.id), "Team done.");
     return outcome;
   });
 
@@ -906,6 +941,11 @@ try {
       JSON.stringify(outcome),
     );
     assert.deepEqual(
+      outcome.turns.map((turn) => turn.emptyNote === true),
+      [false, true],
+      "The run on the backup model also gets the empty-turn note.",
+    );
+    assert.deepEqual(
       outcome.results.map((result) => result.status),
       ["completed", "completed"],
     );
@@ -934,6 +974,129 @@ try {
     assert.equal(fakeTurns().filter((turn) => turn.kind === "empty").length, emptyBefore + 1);
     assert.deepEqual(errorsFor(alpha.id, since), []);
     return { status: update.status };
+  });
+
+  await check(
+    "an empty turn on a teammate's unasked report ends quietly and the teammate is told not to resend",
+    async () => {
+      const since = events.length;
+      const leadBefore = new Set(agents.listQueue(lead.id).deliveries.map((delivery) => delivery.id));
+      const alphaBefore = new Set(agents.listQueue(alpha.id).deliveries.map((delivery) => delivery.id));
+      await runCauseEffect(
+        agents.sendMessage({
+          agentId: alpha.id,
+          text: `Report to the lead. ${calls({
+            tool: "send_message",
+            arguments: { recipientAgentIds: [lead.id], text: "EMPTY-TURN done report", expectsReply: true },
+          })}`,
+        }),
+      );
+      const report = await waitFor("the report to end", () =>
+        agents
+          .listQueue(lead.id)
+          .deliveries.find(
+            (delivery) => !leadBefore.has(delivery.id) && delivery.sender.kind === "agent" && ended(delivery.status),
+          ),
+      );
+      const note = await waitFor("the note to the teammate to end", () =>
+        agents
+          .listQueue(alpha.id)
+          .deliveries.find(
+            (delivery) =>
+              !alphaBefore.has(delivery.id) &&
+              delivery.sender.kind === "agent" &&
+              delivery.replyToMessageId === report.messageId &&
+              ended(delivery.status),
+          ),
+      );
+      await waitFor("both agents to be idle", () =>
+        [lead.id, alpha.id].every((id) => agents.listQueue(id).deliveries.every((d) => ended(d.status))),
+      );
+      const notes = agents
+        .listQueue(alpha.id)
+        .deliveries.filter((delivery) => !alphaBefore.has(delivery.id) && delivery.sender.kind === "agent");
+      assert.equal(report.status, "completed", "The report does not fail.");
+      assert.deepEqual(errorsFor(lead.id, since), [], "The lead's chat shows no error.");
+      assert.equal(notes.length, 1, `The teammate gets one note: ${JSON.stringify(notes.map((d) => d.text))}`);
+      assert.match(note.text, /^Status: no reply/u);
+      assert.match(note.text, /Do not send this message again\./u);
+      assert.equal(note.status, "completed");
+      assert.deepEqual(errorsFor(alpha.id, since), [], "The teammate's empty turn on the note shows no error.");
+      return { report: report.status, note: note.status, text: note.text };
+    },
+  );
+
+  await check("an empty turn on a second new request from the same teammate still fails", async () => {
+    const since = events.length;
+    const leadBefore = new Set(agents.listQueue(lead.id).deliveries.map((delivery) => delivery.id));
+    await runCauseEffect(
+      agents.sendMessage({
+        agentId: alpha.id,
+        text: `Ask the lead. ${calls({
+          tool: "send_message",
+          arguments: { recipientAgentIds: [lead.id], text: "EMPTY-TURN new question", expectsReply: true },
+        })}`,
+      }),
+    );
+    const request = await waitFor("the request to end", () =>
+      agents
+        .listQueue(lead.id)
+        .deliveries.find(
+          (delivery) => !leadBefore.has(delivery.id) && delivery.sender.kind === "agent" && ended(delivery.status),
+        ),
+    );
+    await waitFor("both agents to be idle", () =>
+      [lead.id, alpha.id].every((id) => agents.listQueue(id).deliveries.every((d) => ended(d.status))),
+    );
+    const note = agents
+      .listQueue(alpha.id)
+      .deliveries.find(
+        (delivery) => delivery.sender.kind === "agent" && delivery.replyToMessageId === request.messageId,
+      );
+    assert.equal(request.status, "failed", "Only the first new message after a request ends quietly.");
+    assert.deepEqual(errorsFor(lead.id, since), [NO_ANSWER]);
+    assert.match(note?.text ?? "", /^Status: blocked/u);
+    return { request: request.status, note: note?.text };
+  });
+
+  await check("an empty turn on a first request from a teammate that the agent never asked still fails", async () => {
+    const since = events.length;
+    const alphaBefore = new Set(agents.listQueue(alpha.id).deliveries.map((delivery) => delivery.id));
+    const betaBefore = new Set(agents.listQueue(beta.id).deliveries.map((delivery) => delivery.id));
+    await runCauseEffect(
+      agents.sendMessage({
+        agentId: beta.id,
+        text: `Ask Anchor. ${calls({
+          tool: "send_message",
+          arguments: { recipientAgentIds: [alpha.id], text: "EMPTY-TURN first question", expectsReply: true },
+        })}`,
+      }),
+    );
+    const request = await waitFor("the request to end", () =>
+      agents
+        .listQueue(alpha.id)
+        .deliveries.find(
+          (delivery) => !alphaBefore.has(delivery.id) && delivery.sender.kind === "agent" && ended(delivery.status),
+        ),
+    );
+    const note = await waitFor("the note to the asker to end", () =>
+      agents
+        .listQueue(beta.id)
+        .deliveries.find(
+          (delivery) =>
+            !betaBefore.has(delivery.id) &&
+            delivery.sender.kind === "agent" &&
+            delivery.replyToMessageId === request.messageId &&
+            ended(delivery.status),
+        ),
+    );
+    await waitFor("both agents to be idle", () =>
+      [alpha.id, beta.id].every((id) => agents.listQueue(id).deliveries.every((d) => ended(d.status))),
+    );
+    assert.equal(request.status, "failed", "The first request still fails.");
+    assert.deepEqual(errorsFor(alpha.id, since), [NO_ANSWER]);
+    assert.match(note.text, /^Status: blocked/u);
+    return { request: request.status, note: note.text };
   });
 
   await check("in a thread, an empty lead turn after a teammate result runs once more", async () => {
@@ -1139,6 +1302,11 @@ try {
       ],
       JSON.stringify(outcome),
     );
+    assert.deepEqual(
+      outcome.turns.map((turn) => turn.emptyNote === true),
+      [false, false],
+      "A channel task keeps its own second run, with no empty-turn note.",
+    );
     assert.equal(outcome.state, "completed", JSON.stringify(outcome));
     assert.equal(outcome.error, null);
     assert.equal(outcome.reply, "Team done.");
@@ -1242,6 +1410,43 @@ try {
       `The waiting teammate gets the OpenBot note: ${JSON.stringify(outcome)}`,
     );
     return outcome;
+  });
+
+  await check("two task reports that wait for the busy lead start one quiet turn", async () => {
+    const mode = "report-batch";
+    const before = new Set(agents.listQueue(lead.id).deliveries.map((delivery) => delivery.id));
+    const waitingReports = () =>
+      agents
+        .listQueue(lead.id)
+        .deliveries.filter(
+          (delivery) =>
+            delivery.sender.kind === "agent" && delivery.sender.agentId === lead.id && !before.has(delivery.id),
+        );
+    const outcome = await taskReportTurn(lead.id, mode, async () => {
+      await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: `ASK-LEAD-TASKS mode:${mode}` }));
+      await waitFor("both task reports to wait for the lead", () => {
+        const reports = waitingReports();
+        return reports.length === 2 && reports.every((delivery) => delivery.status === "queued");
+      });
+      writeFileSync(`${releaseFile}-${mode}`, "");
+    });
+    const reports = waitingReports();
+    assert.equal(outcome.turns.length, 1, `One turn reads both reports: ${JSON.stringify(outcome)}`);
+    assert.deepEqual(
+      reports.map((delivery) => [delivery.status, delivery.turnId]),
+      [
+        ["completed", outcome.completed.turnId],
+        ["completed", outcome.completed.turnId],
+      ],
+      `Both reports complete in that turn: ${JSON.stringify(reports)}`,
+    );
+    assert.ok(
+      outcome.completed.status === "completed" && outcome.completed.quiet === true,
+      `The report turn completes quietly: ${JSON.stringify(outcome)}`,
+    );
+    assert.deepEqual(outcome.errors, [], `No error shows: ${JSON.stringify(outcome)}`);
+    assert.deepEqual(outcome.rows, [], `The main chat gets no new row: ${JSON.stringify(outcome)}`);
+    return { ...outcome, reports: reports.map((delivery) => delivery.id) };
   });
 
   report.passed = true;

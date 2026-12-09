@@ -2,7 +2,6 @@ import { NOTIFICATION_SOUNDS } from "@openbot/contracts/notification-relay";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import Check from "lucide-react-native/icons/check";
-import { useState } from "react";
 import { useUniwind } from "uniwind";
 import { pushNotificationsNative } from "@/features/push-notifications/push-notifications-native";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
@@ -15,6 +14,7 @@ import {
 } from "@/features/settings/model/push-notifications";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
 export function NotificationSoundScreen() {
@@ -23,22 +23,19 @@ export function NotificationSoundScreen() {
   const accent = String(useThemeColor("accent"));
   const preference = usePushNotificationPreference();
   const liveActivities = useLiveActivitiesPreference();
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const dark = theme === "dark";
   const busy = !preference.ready || preference.saving;
   const soundAvailable = !busy && (preference.enabled || (!isAndroid && liveActivities.enabled));
 
   function save(change: Parameters<typeof savePushNotificationPreference>[0]) {
-    setError(null);
-    void savePushNotificationPreference(change).catch(() => {
-      setError(t("mobile.settings.saveFailed"));
-      void haptics.notification("error");
-    });
+    clear();
+    void savePushNotificationPreference(change).catch(fail);
   }
 
   return (
     <SettingsContent>
-      <SettingsSection footer={error ?? undefined}>
+      <SettingsSection failure={failure}>
         <SettingsRow>
           <SettingsSwitch
             value={preference.playSound}

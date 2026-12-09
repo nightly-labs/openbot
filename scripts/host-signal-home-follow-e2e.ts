@@ -13,6 +13,7 @@ const HOST_ID = "host-signal-home-follow-e2e";
 const SIGNAL_URLS = { a: "wss://signal-a.e2e.invalid", b: "wss://signal-b.e2e.invalid" };
 const MOVE_WAIT_MS = 30_000;
 const POLL_MS = 50;
+const HEALTH_CHECK_MS = 100;
 
 type SignalHome = keyof typeof SIGNAL_URLS;
 
@@ -111,8 +112,13 @@ class ScriptedBridge extends TeamWebRtcBridge {
   }
 }
 
-async function main(): Promise<void> {
-  mkdirSync(OUT, { recursive: true });
+interface ScenarioTrace {
+  ticketRequests: TicketRequest[];
+  bridgeCommands: string[];
+  healthChecks?: string[];
+}
+
+async function followScenario(): Promise<ScenarioTrace> {
   const work = mkdtempSync(join(tmpdir(), "openbot-host-signal-home-"));
   const account = new AccountService();
   const bridge = new ScriptedBridge();
@@ -180,13 +186,84 @@ async function main(): Promise<void> {
     await Effect.runPromise(gateway.dispose().pipe(Effect.catch(() => Effect.void)));
     rmSync(work, { recursive: true, force: true });
   }
+  return { ticketRequests: account.requests, bridgeCommands: bridge.commands };
+}
+
+async function healthScenario(): Promise<ScenarioTrace> {
+  const work = mkdtempSync(join(tmpdir(), "openbot-host-signal-health-"));
+  const account = new AccountService();
+  const bridge = new ScriptedBridge();
+  const answering = new Map<string, boolean>([
+    [SIGNAL_URLS.a, true],
+    [SIGNAL_URLS.b, false],
+  ]);
+  const healthChecks: string[] = [];
+  const checksOf = (url: string) => healthChecks.filter((checked) => checked === url).length;
+  const gateway = new TeamWebRtcHostGateway({
+    bridge,
+    store: new TeamStore(join(work, "team.json")),
+    appVersion: "0.0.0-e2e",
+    transferDirectory: join(work, "transfers"),
+    renewSignal: account.renewSignal,
+    signalUrlAnswers: (signalUrl) =>
+      Effect.sync(() => {
+        healthChecks.push(signalUrl);
+        return answering.get(signalUrl) === true;
+      }),
+    signalHealthCheckMs: HEALTH_CHECK_MS,
+  });
+  try {
+    await Effect.runPromise(
+      gateway.start({ hostId: HOST_ID, signalUrl: SIGNAL_URLS.a, ticket: hostTicket("a"), localApiPort: 1 }),
+    );
+    await until(() => checksOf(SIGNAL_URLS.a) >= 3, "Three health checks of home a");
+    record(
+      "a host whose home answers its health checks keeps its home",
+      account.requests.length === 0 && bridge.signalUrl === SIGNAL_URLS.a,
+      `requests ${account.requests.length}, bridge ${bridge.signalUrl}`,
+    );
+
+    answering.set(SIGNAL_URLS.a, false);
+    const answeredChecks = checksOf(SIGNAL_URLS.a);
+    await until(() => bridge.signalUrl === SIGNAL_URLS.b, "The move away from home a");
+    const move = account.requests[0];
+    record(
+      "while its Signal socket stays ready, the host leaves a home that fails 3 health checks",
+      account.requests.length === 1 &&
+        move?.failedSignalUrl === SIGNAL_URLS.a &&
+        checksOf(SIGNAL_URLS.a) - answeredChecks === 3 &&
+        gateway.signalHome() === "b" &&
+        bridge.commands.includes(`move ${SIGNAL_URLS.b}`) &&
+        !bridge.commands.some((command) => command.startsWith("disconnect")),
+      `requests ${JSON.stringify(account.requests)}, failed checks ${checksOf(SIGNAL_URLS.a) - answeredChecks}, commands ${bridge.commands.join(" | ")}`,
+    );
+
+    await until(() => checksOf(SIGNAL_URLS.b) >= 5, "Five health checks of home b");
+    record(
+      "on a new home that never answered a health check, the host does not move again",
+      account.requests.length === 1 && gateway.signalHome() === "b",
+      `requests ${account.requests.length}, gateway home ${gateway.signalHome()}`,
+    );
+  } catch (error) {
+    record("health scenario", false, error instanceof Error ? error.message : String(error));
+  } finally {
+    await Effect.runPromise(gateway.dispose().pipe(Effect.catch(() => Effect.void)));
+    rmSync(work, { recursive: true, force: true });
+  }
+  return { ticketRequests: account.requests, bridgeCommands: bridge.commands, healthChecks };
+}
+
+async function main(): Promise<void> {
+  mkdirSync(OUT, { recursive: true });
+  const follow = await followScenario();
+  const health = await healthScenario();
   const passed = checks.every((check) => check.passed);
   const report = {
     generatedAt: new Date().toISOString(),
     passed,
     checks,
-    ticketRequests: account.requests,
-    bridgeCommands: bridge.commands,
+    follow,
+    health,
   };
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   logger.info(`Report: ${join(OUT, "report.json")}`);

@@ -176,10 +176,12 @@ protocol VoiceStartingIntent: AudioRecordingIntent, LiveActivityIntent {}
 
 @available(iOS 26.0, *)
 extension VoiceStartingIntent {
-  func openApp(_ screen: String) async throws -> IntentResultContainer<Never, Never, Never, Never> {
+  func openApp(
+    _ screen: String, with extra: [String: String] = [:]
+  ) async throws -> IntentResultContainer<Never, Never, Never, Never> {
     voiceIntentLog.notice("Voice shortcut opens the app: screen=\(screen, privacy: .public)")
     try await continueInForeground(alwaysConfirm: false)
-    ShortcutBridge.shared.open(shortcutPayload(["screen": screen]))
+    ShortcutBridge.shared.open(shortcutPayload(extra.merging(["screen": screen]) { _, screen in screen }))
     ShortcutVoiceActivity.releaseAudioWithoutCall()
     return .result()
   }
@@ -189,11 +191,16 @@ extension VoiceStartingIntent {
   ) async throws -> IntentResultContainer<Never, Never, Never, Never> {
     guard let directory = ShortcutDirectory.read(), !directory.locked else { return try await openApp("home") }
     guard let agent = agentOf(directory) else { return try await openApp("settings") }
+    let voiceScreen = ["agentId": agent.id, "serverId": agent.serverId]
+    guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+      voiceIntentLog.notice("Live Activities are off: the call starts in the app")
+      return try await openApp("voice", with: voiceScreen)
+    }
     guard ShortcutBridge.shared.listensForSends else {
       voiceIntentLog.notice("No JavaScript listener: the app starts the call when it runs")
-      let activity = ShortcutVoiceActivity.start(for: agent, in: directory)
-      let activityState =
-        activity != nil ? "started" : ActivityAuthorizationInfo().areActivitiesEnabled ? "failed" : "off"
+      guard let activity = ShortcutVoiceActivity.start(for: agent, in: directory) else {
+        return try await openApp("voice", with: voiceScreen)
+      }
       let microphone = ShortcutMicrophoneHold.shared.start(showing: activity)
       await ShortcutVoiceActivity.keepAppRunning()
       ShortcutBridge.shared.open(
@@ -201,13 +208,25 @@ extension VoiceStartingIntent {
           "screen": "voice",
           "agentId": agent.id,
           "serverId": agent.serverId,
-          "activity": activityState,
+          "activity": "started",
           "microphone": microphone,
         ])
       )
       return .result()
     }
     try await startVoice(agent, in: directory)
+    return try liveCallResult(agent, in: directory)
+  }
+
+  func liveCallResult(
+    _ agent: ShortcutDirectory.Agent, in directory: ShortcutDirectory
+  ) throws -> IntentResultContainer<Never, Never, Never, Never> {
+    if !ShortcutVoiceActivity.callRunning { ShortcutVoiceActivity.start(for: agent, in: directory) }
+    guard ShortcutVoiceActivity.callRunning else {
+      voiceIntentLog.error("Voice shortcut has no Live Activity at its end")
+      ShortcutVoiceActivity.releaseAudioWithoutCall()
+      throw ShortcutVoiceError("mobile.settings.shortcuts.voice.failed", in: directory)
+    }
     return .result()
   }
 

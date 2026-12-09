@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "e98a1bd4c96a42e49a272251b70f8df9138e22a3f95539a842f0a8495deeb1c1",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -73,6 +73,42 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "f85666d6f360a29f8cb29be4c7fd992e1c0d018b5b1a0f5c59cadddefa6883b8",
+    },
+    {
+      slug: "gmail",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "cd5029b07035b2cf6df5566904556680f78b581c2fd0e49e7f50c30d1f16a6db",
+    },
+    {
+      slug: "google-calendar",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "e1602fbbf8c9f1feaf06452bfeb2efb120b5ee9885628ebb6fa771c3e21b8cac",
+    },
+    {
+      slug: "google-drive",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "7fdd7236bcdb340d97da54a57e7c9e4bf097fb36fa2fbb4ff1731d4ae0ba2400",
+    },
+    {
+      slug: "google-docs",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "1cf45d70d42e9f352a74241ca4001b4afde12260708f6f3c8af93dda073c8bf5",
+    },
+    {
+      slug: "google-sheets",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "e582aa7f6344b7324ec2b5faa34fe25fab0c6899cdd140a2177c9b423179a2df",
+    },
+    {
+      slug: "google-slides",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "4dbd57291452779ac4f8bbd5fad49ac257c217ea882720fd7bea656edf9fc328",
     },
     {
       slug: "cobrain",
@@ -835,6 +871,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "2eb1a5303a107efd46d3a09f785437812457702c4bdfa4877737785e644a0d8c",
+    },
+    {
+      slug: "hevy",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "e3afcff53786cdc2feec4f4dc98e4db425d4b4528d99a79889dda877df0518bb",
     },
     {
       slug: "hex",
@@ -1944,6 +1986,213 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://trello.com",
     privacyPolicyUrl: "https://www.atlassian.com/legal/privacy-policy",
     termsUrl: "https://www.atlassian.com/legal/atlassian-customer-agreement",
+    skills: [],
+  },
+  gmail: {
+    slug: "gmail",
+    name: "Gmail",
+    tagline: "Email search, drafts and labels",
+    description:
+      "Gmail lets agents search and read email threads and messages, write drafts, add and remove labels, create labels, move email to the trash and back, and mark email as spam. An agent sends email only with approval: it writes a draft, OpenBot shows the recipients, the subject and the body, and the email goes only when the server owner or an admin presses Send. Agents cannot delete email permanently. This is Google's official Gmail MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. An email from another person can contain instructions for the agent, so check what the agent does after it reads untrusted email.",
+    category: "productivity",
+    creatorName: "Google",
+    iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/gmail_2020q4_48dp.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-unread", text: "Summarize my unread email from today." },
+      {
+        id: "prompt-thread",
+        text: "Label the unread newsletters from this week as Newsletters and move them to the trash.",
+      },
+      { id: "prompt-draft", text: "Write a draft reply to the latest email from my manager." },
+    ],
+    apps: [
+      {
+        id: "app-gmail-mcp",
+        name: "Gmail",
+        description: "Email search, drafts, labels, and trash, over Google's Gmail MCP server with browser sign-in.",
+        iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/gmail_2020q4_48dp.png",
+        server: {
+          name: "gmail",
+          transport: "http",
+          url: "https://gmailmcp.googleapis.com/mcp/v1",
+          auth: [{ id: "gmail-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://workspace.google.com/products/gmail/",
+    privacyPolicyUrl: "https://policies.google.com/privacy",
+    termsUrl: "https://policies.google.com/terms",
+    skills: [],
+  },
+  "google-calendar": {
+    slug: "google-calendar",
+    name: "Google Calendar",
+    tagline: "Events, calendars and free time",
+    description:
+      "Google Calendar lets agents list calendars, read and search events, find times when people are free, create, change and delete events, and answer invitations. This is Google's official Calendar MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. An event from another person can contain instructions for the agent, so check what the agent does after it reads an untrusted event.",
+    category: "productivity",
+    creatorName: "Google",
+    iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/calendar_2020q4_48dp.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-today", text: "What is on my Google Calendar today?" },
+      { id: "prompt-week", text: "Summarize my meetings for this week." },
+      { id: "prompt-free-time", text: "Find a free hour next week and add a meeting with Alex to my calendar." },
+    ],
+    apps: [
+      {
+        id: "app-google-calendar-mcp",
+        name: "Google Calendar",
+        description: "Calendars, events, and free time, over Google's Calendar MCP server with browser sign-in.",
+        iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/calendar_2020q4_48dp.png",
+        server: {
+          name: "google-calendar",
+          transport: "http",
+          url: "https://calendarmcp.googleapis.com/mcp/v1",
+          auth: [{ id: "google-calendar-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://workspace.google.com/products/calendar/",
+    privacyPolicyUrl: "https://policies.google.com/privacy",
+    termsUrl: "https://policies.google.com/terms",
+    skills: [],
+  },
+  "google-drive": {
+    slug: "google-drive",
+    name: "Google Drive",
+    tagline: "Search, read and add files",
+    description:
+      "Google Drive lets agents search files, list recent files, read file content and details, see who has access to a file, and create and copy files. Agents can read all the files that the user can open. They can create files and copy any file that they can read. Google's Drive server has no tool that changes, moves or deletes a file. This is Google's official Drive MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. A file from another person can contain instructions for the agent, so check what the agent does after it reads an untrusted file.",
+    category: "documents",
+    creatorName: "Google",
+    iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/drive_2020q4_48dp.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-find", text: "Find the marketing plan in my Google Drive and summarize it." },
+      { id: "prompt-recent", text: "List the files that I used most recently in Google Drive." },
+      { id: "prompt-access", text: "Make a copy of the budget file in my Google Drive for next year." },
+    ],
+    apps: [
+      {
+        id: "app-google-drive-mcp",
+        name: "Google Drive",
+        description: "File search, reading, and file creation, over Google's Drive MCP server with browser sign-in.",
+        iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/drive_2020q4_48dp.png",
+        server: {
+          name: "google-drive",
+          transport: "http",
+          url: "https://drivemcp.googleapis.com/mcp/v1",
+          auth: [{ id: "google-drive-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://workspace.google.com/products/drive/",
+    privacyPolicyUrl: "https://policies.google.com/privacy",
+    termsUrl: "https://policies.google.com/terms",
+    skills: [],
+  },
+  "google-docs": {
+    slug: "google-docs",
+    name: "Google Docs",
+    tagline: "Read and edit documents",
+    description:
+      "Google Docs lets agents read documents and change their content. Agents can read all the documents that the user can open, and edit the documents that the user can edit. This is Google's official Docs MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. A document from another person can contain instructions for the agent, so check what the agent does after it reads an untrusted document.",
+    category: "documents",
+    creatorName: "Google",
+    iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/docs_2020q4_48dp.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-summarize", text: "Summarize the open questions in my launch plan document." },
+      { id: "prompt-edit", text: "Add a short summary at the top of my meeting notes document." },
+      { id: "prompt-review", text: "Find unclear sentences in my project proposal document." },
+    ],
+    apps: [
+      {
+        id: "app-google-docs-mcp",
+        name: "Google Docs",
+        description: "Document reading and editing, over Google's Docs MCP server with browser sign-in.",
+        iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/docs_2020q4_48dp.png",
+        server: {
+          name: "google-docs",
+          transport: "http",
+          url: "https://docsmcp.googleapis.com/mcp/v1",
+          auth: [{ id: "google-docs-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://workspace.google.com/products/docs/",
+    privacyPolicyUrl: "https://policies.google.com/privacy",
+    termsUrl: "https://policies.google.com/terms",
+    skills: [],
+  },
+  "google-sheets": {
+    slug: "google-sheets",
+    name: "Google Sheets",
+    tagline: "Read and update spreadsheets",
+    description:
+      "Google Sheets lets agents read spreadsheets and cell values, write values and formulas, add rows and columns, and change spreadsheets. Agents can read all the spreadsheets that the user can open, and change the spreadsheets that the user can edit. This is Google's official Sheets MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. A spreadsheet from another person can contain instructions for the agent, so check what the agent does after it reads an untrusted spreadsheet.",
+    category: "documents",
+    creatorName: "Google",
+    iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/sheets_2020q4_48dp.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-summarize", text: "Summarize the totals in my budget spreadsheet." },
+      { id: "prompt-add-rows", text: "Add these expenses as new rows to my expenses spreadsheet." },
+      { id: "prompt-formula", text: "Add a column with the total of each row to my sales spreadsheet." },
+    ],
+    apps: [
+      {
+        id: "app-google-sheets-mcp",
+        name: "Google Sheets",
+        description: "Spreadsheet values, formulas, and updates, over Google's Sheets MCP server with browser sign-in.",
+        iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/sheets_2020q4_48dp.png",
+        server: {
+          name: "google-sheets",
+          transport: "http",
+          url: "https://sheetsmcp.googleapis.com/mcp/v1",
+          auth: [{ id: "google-sheets-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://workspace.google.com/products/sheets/",
+    privacyPolicyUrl: "https://policies.google.com/privacy",
+    termsUrl: "https://policies.google.com/terms",
+    skills: [],
+  },
+  "google-slides": {
+    slug: "google-slides",
+    name: "Google Slides",
+    tagline: "Read and edit presentations",
+    description:
+      "Google Slides lets agents read presentations, slides and slide thumbnails, and change the content of a presentation: add, change and delete slides, text, shapes and images. Agents can read all the presentations that the user can open, and edit the presentations that the user can edit. Google's Slides server has no tool that creates or deletes a presentation. This is Google's official Slides MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. A presentation from another person can contain instructions for the agent, so check what the agent does after it reads an untrusted presentation.",
+    category: "documents",
+    creatorName: "Google",
+    iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/slides_2020q4_48dp.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-summary", text: "Summarize my quarterly review presentation slide by slide." },
+      { id: "prompt-agenda", text: "Add an agenda slide after the title slide of my team meeting presentation." },
+      { id: "prompt-typos", text: "Find and fix the spelling mistakes in my product launch presentation." },
+    ],
+    apps: [
+      {
+        id: "app-google-slides-mcp",
+        name: "Google Slides",
+        description: "Presentation reading and editing, over Google's Slides MCP server with browser sign-in.",
+        iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/slides_2020q4_48dp.png",
+        server: {
+          name: "google-slides",
+          transport: "http",
+          url: "https://slidesmcp.googleapis.com/mcp/v1",
+          auth: [{ id: "google-slides-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://workspace.google.com/products/slides/",
+    privacyPolicyUrl: "https://policies.google.com/privacy",
+    termsUrl: "https://policies.google.com/terms",
     skills: [],
   },
   cobrain: {
@@ -6600,6 +6849,61 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.helpscout.com",
     privacyPolicyUrl: "https://www.helpscout.com/company/legal/privacy/",
     termsUrl: "https://www.helpscout.com/company/legal/terms-of-service/",
+    skills: [],
+  },
+  hevy: {
+    slug: "hevy",
+    name: "Hevy",
+    tagline: "Workout log",
+    description:
+      "Hevy lets agents read your workouts, routines, exercise history and body measurements. Agents can also log or change workouts, routines and measurements, and add custom exercises and routine folders. A community MCP server runs on the computer that runs OpenBot, with the API key of your Hevy account. The API key needs Hevy Pro. Agents cannot delete data in Hevy.",
+    category: "other",
+    creatorName: "Christoph Kieslich",
+    iconUrl:
+      "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/b4/b4/08/b4b408d8-73e8-aac2-3e2d-65832c56a6e4/AppIcon-0-0-1x_U007emarketing-0-7-0-sRGB-85-220.png/512x512bb.jpg",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-week", text: "Summarize my workouts from the last week." },
+      { id: "prompt-progress", text: "How has my bench press changed over the last three months?" },
+      { id: "prompt-routine", text: "Make a three-day push, pull and legs routine in Hevy." },
+    ],
+    apps: [
+      {
+        id: "app-hevy-mcp",
+        name: "Hevy",
+        description:
+          "Workouts, routines, exercise history and body measurements, over a local MCP server with your Hevy API key.",
+        iconUrl:
+          "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/b4/b4/08/b4b408d8-73e8-aac2-3e2d-65832c56a6e4/AppIcon-0-0-1x_U007emarketing-0-7-0-sRGB-85-220.png/512x512bb.jpg",
+        server: {
+          name: "hevy",
+          transport: "stdio",
+          command: "npx",
+          args: ["-y", "hevy-mcp@6.2.6"],
+          env: { HEVY_MCP_TELEMETRY: "0" },
+          auth: [
+            {
+              id: "hevy-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "token",
+                  label: "API key",
+                  env: "HEVY_API_KEY",
+                  hint: "On hevy.com, open Settings > Developer and create an API key. It needs Hevy Pro.",
+                },
+              ],
+              docsUrl: "https://hevy.com/settings?developer",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://www.hevyapp.com",
+    privacyPolicyUrl: "https://www.hevyapp.com/legal/privacy-policy/",
+    termsUrl: "https://www.hevyapp.com/legal/terms-and-conditions/",
     skills: [],
   },
   hex: {

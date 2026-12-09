@@ -92,8 +92,9 @@ export function visibleConversationReads(
   memberId: string,
   capabilities: ReadonlySet<string>,
   hiddenAgentIds: ReadonlySet<string>,
+  agentIds?: ReadonlySet<string>,
 ): Record<string, ConversationReadState> {
-  const reads = agents.listConversationReads(memberId, markerExclusionsForCapabilities(capabilities));
+  const reads = agents.listConversationReads(memberId, markerExclusionsForCapabilities(capabilities), agentIds);
   return Object.fromEntries(Object.entries(reads).filter(([agentId]) => !hiddenAgentIds.has(agentId)));
 }
 
@@ -187,8 +188,9 @@ export async function routeAgents(
     const cursor = url.searchParams.get("cursor") ?? undefined;
     return json(
       200,
-      searchPageWithinFrame(
-        (limit) => agents.searchConversationMessages(query, agentId, cursor, limit, false, hiddenAgentIds),
+      await searchPageWithinFrame(
+        (limit, budget) =>
+          agents.searchConversationMessages(query, agentId, cursor, limit, false, hiddenAgentIds, budget),
         pageLimit(url),
       ),
     );
@@ -368,7 +370,7 @@ export async function routeAgents(
     await runCauseEffect(
       agents.respondToApproval(
         { requestId, decision: approvalDecision(body.decision) },
-        { owner: member.role === "owner" },
+        { owner: member.role === "owner", person: { id: member.id, canAdminister: canAdministerServer(member.role) } },
       ),
     ).catch(refusedPromptAnswer);
     return empty(204);
@@ -421,6 +423,7 @@ const CHAT_ACTIONS = new Set([
   "messages",
   "reactions",
   "interrupt",
+  "retry-turn",
   "failures/acknowledge",
   "queue/edit",
   "queue/cancel",

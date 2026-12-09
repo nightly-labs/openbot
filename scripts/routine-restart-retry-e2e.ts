@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { AGENT_PROVIDERS, type RoutineRun } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/routine-restart-retry-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-routine-restart-retry-"));
@@ -180,8 +181,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 function turns(instruction: string): TurnEntry[] {
   if (!existsSync(fakeLog)) return [];
-  return readFileSync(fakeLog, "utf8")
-    .split("\n")
+  return completeLines(readFileSync(fakeLog, "utf8"))
     .filter(Boolean)
     .map((line): unknown => JSON.parse(line))
     .filter((entry): entry is TurnEntry => isTurnStart(entry) && entry.text.includes(instruction));

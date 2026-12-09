@@ -11,12 +11,22 @@ import {
   ONE_TIME_CODE_LENGTH,
   validateProfileName,
 } from "@openbot/contracts/validation";
+import { sourceText } from "@openbot/i18n/source";
 import { Context, Effect, Layer, Result, Schema } from "effect";
-import { type AccessTokenCheck, checkAccessToken, type IssuedAccessToken, issueAccessToken } from "./access-tokens";
+import {
+  type AccessTokenCheck,
+  checkAccessToken,
+  DEFAULT_ACCESS_TOKEN_LIFETIME_MS,
+  type IssuedAccessToken,
+  issueAccessToken,
+} from "./access-tokens";
 import { type AccountAnalytics, type AccountSurface, NO_ACCOUNT_ANALYTICS } from "./account-analytics";
 import type { AccountAttribution } from "./account-attribution";
 import { randomToken, sha256 } from "./crypto";
-import type { AuthStoreError } from "./d1-auth-repository";
+import { AuthStoreError } from "./d1-auth-repository";
+import { acceptEveryMailDomain, type MailDomainCheck } from "./mail-domain";
+import { allowEveryRecipient, type MailGuard } from "./mail-guard";
+import { mailDomainTypo } from "./mail-typo";
 import type { Referrals } from "./referrals";
 import type { RemoteFailure } from "./remote-control-plane";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
@@ -64,7 +74,10 @@ interface AuthServiceOptions {
   attribution?: AccountAttribution;
   referrals?: Referrals;
   usesCompanySignIn?: (email: string) => Effect.Effect<boolean, AuthOperationError>;
+  receivesMail?: MailDomainCheck | undefined;
+  mailGuard?: MailGuard | undefined;
   accessTokenSecret?: string | undefined;
+  accessTokenLifetimeMs?: number;
   sourceIpAllowances?: Pick<SourceIpAllowances, "signIn" | "ticket">;
 }
 
@@ -101,7 +114,10 @@ class AuthDependencies extends Context.Service<
     attribution: AccountAttribution | null;
     referrals: Referrals | null;
     usesCompanySignIn: (email: string) => Effect.Effect<boolean, AuthOperationError>;
+    receivesMail: MailDomainCheck;
+    mailGuard: MailGuard;
     accessTokenSecret: string | null;
+    accessTokenLifetimeMs: number;
     sourceIpAllowances: Pick<SourceIpAllowances, "signIn" | "ticket">;
   }
 >()("@openbot/auth-api/AuthDependencies") {}
@@ -124,7 +140,11 @@ export function readChatColor(body: DynamicRecord): AvatarColor | null | undefin
   return isAvatarColor(body.chatColor) ? body.chatColor : undefined;
 }
 
-const STRICT_ACCOUNT_PATHS = [/^\/v1\/me\/(?:billing|license|credits)(?:\/|$)/u, /\/checkout(?:\/|$)/u];
+const STRICT_ACCOUNT_PATHS = [
+  /^\/v1\/me\/(?:billing|license|credits)(?:\/|$)/u,
+  /^\/v1\/me\/deletion$/u,
+  /\/checkout(?:\/|$)/u,
+];
 
 export function isStrictAccountWrite(method: string, pathname: string): boolean {
   if (method === "GET" || method === "HEAD") return false;
@@ -157,7 +177,10 @@ export class AuthService {
       attribution: options.attribution ?? null,
       referrals: options.referrals ?? null,
       usesCompanySignIn: options.usesCompanySignIn ?? (() => Effect.succeed(false)),
+      receivesMail: options.receivesMail ?? acceptEveryMailDomain,
+      mailGuard: options.mailGuard ?? allowEveryRecipient,
       accessTokenSecret: options.accessTokenSecret || null,
+      accessTokenLifetimeMs: options.accessTokenLifetimeMs ?? DEFAULT_ACCESS_TOKEN_LIFETIME_MS,
       sourceIpAllowances: options.sourceIpAllowances ?? { signIn: allowEverySourceIp, ticket: allowEverySourceIp },
     });
     this.#issuesAccessTokens = Boolean(options.accessTokenSecret);
@@ -229,7 +252,9 @@ export class AuthService {
         );
       }
 
+      const resend = latestChallenge !== null && latestChallenge > now - CHALLENGE_TTL_MS;
       const storeReviewCode = storeReviewCodeFor(dependencies.storeReviewSignIn, email);
+      if (!storeReviewCode) yield* admitSignInCode(dependencies, email, now);
       const code =
         storeReviewCode ??
         (dependencies.exposeDevelopmentCode ? yield* developmentOneTimeCode(challengeId) : generateOneTimeCode());
@@ -253,7 +278,7 @@ export class AuthService {
       const delivery = dependencies.delivery;
       const deliveryResult = yield* Effect.result(
         delivery && storeReviewCode === null
-          ? delivery.send({ email, code, expiresAt }).pipe(Effect.mapError(safeDeliveryError))
+          ? delivery.send({ email, code, expiresAt }, { resend }).pipe(Effect.mapError(safeDeliveryError))
           : Effect.void,
       );
       if (Result.isFailure(deliveryResult)) {
@@ -272,6 +297,7 @@ export class AuthService {
           );
         }
         yield* dependencies.repository.completeEmailChallengeDelivery(challengeHash, "failed", dependencies.now());
+        yield* dependencies.mailGuard.releaseSignInCode(email, now);
         return yield* emailDeliveryFailure(deliveryError, "OpenBot could not send the sign-in code.");
       }
       yield* dependencies.repository.completeEmailChallengeDelivery(challengeHash, "sent", dependencies.now());
@@ -494,6 +520,7 @@ export class AuthService {
         dependencies.accessTokenSecret,
         { sessionId: session.sessionId, userId: session.user.id, expiresAt: session.expiresAt },
         now,
+        dependencies.accessTokenLifetimeMs,
       ).pipe(Effect.mapError(() => new AuthOperationError({ message: "Account operation failed." })));
     },
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
@@ -610,6 +637,16 @@ export class AuthService {
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
   ).bind(this);
 
+  readonly ensureReceivesMail = Effect.fn("AuthService.ensureReceivesMail")(
+    function* (recipientEmail: string): Effect.fn.Return<void, AuthWorkflowFailure, AuthDependencies> {
+      const dependencies = yield* AuthDependencies;
+      const email = yield* authValidate(() => normalizeEmail(recipientEmail));
+      yield* ensureMailDomain(dependencies, email);
+      if (yield* dependencies.mailGuard.isSuppressed(email, dependencies.now())) return yield* undeliverableEmail();
+    },
+    (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
+  );
+
   readonly enforceTeamTunnelRateLimit = Effect.fn("AuthService.enforceTeamTunnelRateLimit")(
     function* (
       this: AuthService,
@@ -709,7 +746,7 @@ export class AuthService {
     ): Effect.fn.Return<{ ticket: string; expiresAt: number }, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
       yield* authValidate(() => validateTeamServerId(serverId));
-      const user = yield* this.authenticate(sessionToken);
+      const user = yield* this.authenticate(sessionToken, "strict");
       if (!user) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");
       const now = dependencies.now();
       yield* this.#enforceRateLimit(`team-ticket:user:${user.id}`, 30, now);
@@ -762,7 +799,7 @@ export class AuthService {
       host?: MobileConnectHostBinding,
     ): Effect.fn.Return<{ ticket: string; expiresAt: number }, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
-      const user = yield* this.authenticateDesktopSession(sessionToken);
+      const user = yield* this.authenticateDesktopSession(sessionToken, "strict");
       if (!user) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");
       const now = dependencies.now();
       yield* this.#enforceRateLimit(`mobile-ticket:user:${user.id}`, 30, now);
@@ -849,7 +886,7 @@ export class AuthService {
       host: MobileConnectHostBinding,
     ): Effect.fn.Return<{ link: string; createdAt: number }, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
-      const user = yield* this.authenticateDesktopSession(sessionToken);
+      const user = yield* this.authenticateDesktopSession(sessionToken, "strict");
       if (!user) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");
       const now = dependencies.now();
       yield* this.#enforceRateLimit(`mobile-link:user:${user.id}`, 30, now);
@@ -1034,6 +1071,33 @@ export class AuthService {
   });
 }
 
+const ensureMailDomain = Effect.fn("AuthService.ensureMailDomain")(function* (
+  dependencies: Pick<AuthDependencies["Service"], "receivesMail">,
+  email: string,
+) {
+  const typo = mailDomainTypo(email);
+  if (typo?.known) return yield* invalidEmail(typo.suggestion);
+  if (!(yield* dependencies.receivesMail(email))) return yield* invalidEmail(typo?.suggestion);
+});
+
+const admitSignInCode = Effect.fn("AuthService.admitSignInCode")(function* (
+  dependencies: Pick<AuthDependencies["Service"], "receivesMail" | "mailGuard">,
+  email: string,
+  now: number,
+) {
+  yield* ensureMailDomain(dependencies, email);
+  const admission = yield* dependencies.mailGuard.admitSignInCode(email, now);
+  if (admission.kind === "suppressed") return yield* undeliverableEmail();
+  if (admission.kind === "daily_limit") {
+    return yield* new AuthServiceError(
+      429,
+      "rate_limited",
+      "Too many sign-in attempts. Try again later.",
+      admission.retryAfterSeconds,
+    );
+  }
+});
+
 const enforceSourceIpLimit = Effect.fn("AuthService.enforceSourceIpLimit")(function* (
   allow: SourceIpAllowance,
   key: string,
@@ -1072,9 +1136,10 @@ export class AuthServiceError extends Schema.TaggedError<AuthServiceError>()("Au
   code: Schema.String,
   message: Schema.String,
   retryAfterSeconds: Schema.optional(Schema.Number),
+  suggestion: Schema.optional(Schema.String),
 }) {
-  constructor(status: number, code: string, message: string, retryAfterSeconds?: number) {
-    super({ status, code, message, retryAfterSeconds });
+  constructor(status: number, code: string, message: string, retryAfterSeconds?: number, suggestion?: string) {
+    super({ status, code, message, retryAfterSeconds, suggestion });
   }
 }
 
@@ -1087,7 +1152,16 @@ function invalidServerClaim(): AuthServiceError {
 }
 
 function authFailure(error: unknown): AuthServiceError | AuthOperationError {
-  return error instanceof AuthServiceError ? error : new AuthOperationError({ message: "Account operation failed." });
+  if (error instanceof AuthServiceError) return error;
+  if (error instanceof AuthStoreError && error.retryAfterSeconds !== undefined) {
+    return new AuthServiceError(
+      503,
+      "session_check_unavailable",
+      "The account service is busy. Try again.",
+      error.retryAfterSeconds,
+    );
+  }
+  return new AuthOperationError({ message: "Account operation failed." });
 }
 
 function authValidate<A>(operation: () => A): Effect.Effect<A, AuthServiceError | AuthOperationError> {
@@ -1135,11 +1209,17 @@ function normalizeOneTimeCode(value: string): string {
   return normalized;
 }
 
+function invalidEmail(suggestion?: string): AuthServiceError {
+  return new AuthServiceError(400, "invalid_email", "Enter a valid email address.", undefined, suggestion);
+}
+
+function undeliverableEmail(): AuthServiceError {
+  return new AuthServiceError(422, "email_undeliverable", sourceText("error.auth.emailUndeliverable"));
+}
+
 export function normalizeEmail(value: string): string {
   const normalized = normalizeEmailAddress(value);
-  if (!normalized) {
-    throw new AuthServiceError(400, "invalid_email", "Enter a valid email address.");
-  }
+  if (!normalized) throw invalidEmail();
   return normalized;
 }
 
