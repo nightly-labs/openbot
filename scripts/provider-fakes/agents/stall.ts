@@ -3,8 +3,23 @@ import { type AcpParams, type AcpPeer, type AcpRequest, logEntry, serveFakeAcpAg
 interface HeldPrompt {
   request: AcpRequest;
   peer: AcpPeer;
-  onCancel: "answer" | "confirm" | "tool";
+  onCancel: HeldOnCancel;
 }
+
+type HeldOnCancel = "answer" | "confirm" | "tool" | "notice" | "translated-notice";
+
+const HELD_PROMPTS: Readonly<Record<string, HeldOnCancel>> = {
+  "answer-after-cancel": "answer",
+  "confirm-cancel": "confirm",
+  "tool-after-cancel": "tool",
+  "notice-after-cancel": "notice",
+  "translated-notice-after-cancel": "translated-notice",
+};
+
+const INTERRUPTED_NOTICE =
+  "⚠️ Your message was interrupted before processing started (likely by a recent /stop). Please send it again.";
+const TRANSLATED_INTERRUPTED_NOTICE =
+  "⚠️ Ihre Nachricht wurde unterbrochen, bevor die Verarbeitung begonnen hat (wahrscheinlich durch ein kürzliches /stop). Bitte senden Sie sie erneut.";
 
 const MODELS = [{ modelId: "fake-alpha", name: "Fake Alpha" }];
 const toolMs = Number(process.env.FAKE_TOOL_MS ?? 0);
@@ -102,8 +117,8 @@ serveFakeAcpAgent(
       const text = promptText(request.params).trim();
       logEntry({ event: "prompt", sessionId, text });
       if (text === "hang") return;
-      if (text === "answer-after-cancel" || text === "confirm-cancel" || text === "tool-after-cancel") {
-        const onCancel = text === "confirm-cancel" ? "confirm" : text === "tool-after-cancel" ? "tool" : "answer";
+      const onCancel = HELD_PROMPTS[text];
+      if (onCancel) {
         held.set(sessionId, { request, peer, onCancel });
         return;
       }
@@ -228,6 +243,16 @@ serveFakeAcpAgent(
       held.delete(sessionId);
       if (prompt.onCancel === "confirm") {
         prompt.peer.reply(prompt.request, { stopReason: "cancelled" });
+        return;
+      }
+      if (prompt.onCancel === "notice") {
+        prompt.peer.say(sessionId, INTERRUPTED_NOTICE);
+        prompt.peer.reply(prompt.request, { stopReason: "cancelled" });
+        return;
+      }
+      if (prompt.onCancel === "translated-notice") {
+        prompt.peer.say(sessionId, TRANSLATED_INTERRUPTED_NOTICE);
+        prompt.peer.reply(prompt.request, { stopReason: "end_turn" });
         return;
       }
       if (prompt.onCancel === "tool")

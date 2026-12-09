@@ -3967,6 +3967,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
     if (update.sessionUpdate === "agent_message_chunk" && update.content.type === "text") {
       if (this.#flavor.noiseChunk?.test(update.content.text)) return;
+      if (turn.stallCancel !== null && this.#flavor.stallCancelNotice?.test(update.content.text)) return;
       if (this.#flavor.signInLostChunk?.test(update.content.text)) {
         turn.receivedOutput = true;
         turn.signInLost = true;

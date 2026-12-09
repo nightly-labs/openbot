@@ -213,6 +213,7 @@ export interface AcpFlavor {
   planUsedUpChunk?: RegExp;
   connectionLostChunk?: RegExp;
   emptyReplyChunk?: RegExp;
+  stallCancelNotice?: RegExp;
   approvedEditSweep?: RegExp;
   mcpCallInputNamesServer?: true;
   bridgeToolsWithoutCard?: true;
@@ -566,6 +567,8 @@ function hermesSessionNotFound(error: RequestError): boolean | null {
 
 const HERMES_EMPTY_REPLY_NOTICE = /^\s*⚠[^\n]*`continue`[^\n]*\/model[^\n]*\s*$/u;
 
+const HERMES_INTERRUPTED_NOTICE = /^\s*⚠[^\n]*\/stop[^\n]*\s*$/u;
+
 const HERMES_MCP_SERVER_LIMIT = 16;
 
 const HERMES_SESSION_MCP_SINCE = "0.22.3";
@@ -589,6 +592,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   failureCause: hermesFailureCause,
   failureReport: HERMES_FAILURE_SUMMARY,
   emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
+  stallCancelNotice: HERMES_INTERRUPTED_NOTICE,
   catalogAsMcpTools: true,
   quietAnswerMarker: true,
 };
@@ -831,6 +835,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     failureCause: (error, answer) => customFailureCause(error) ?? hermesFailureCause(error, answer),
     failureReport: HERMES_FAILURE_SUMMARY,
     emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
+    stallCancelNotice: HERMES_INTERRUPTED_NOTICE,
     catalogAsMcpTools: true,
     quietAnswerMarker: true,
   },
