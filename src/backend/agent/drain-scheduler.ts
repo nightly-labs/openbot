@@ -1483,7 +1483,11 @@ export class DrainScheduler {
             yield* this.#threads.closeRoutineThread(routineThreadId);
           releaseRuntimeRefresh();
           if (!confirmedTurnId && !turnMayRun) releaseReservation();
-          if (shownThread && !confirmedTurnId && !turnMayRun) this.#settleShownTaskMessages(shownThread);
+          if (shownThread)
+            this.#settleShownTaskMessages(
+              shownThread,
+              confirmedTurnId || turnMayRun ? new Set(batch.map(({ delivery: item }) => item.id)) : new Set(),
+            );
           for (const provider of claimed) this.#startingDeliveries.set(provider, this.#starting(provider) - 1);
           const ids = batch.map(({ delivery: item }) => item.id);
           const unstarted = ids.filter((id) => this.#stillUnstarted(id, attempt));
@@ -1726,9 +1730,14 @@ export class DrainScheduler {
     return { snapshot, deliveryIds };
   }
 
-  #settleShownTaskMessages(shown: { snapshot: ConversationSnapshot; deliveryIds: string[] }): void {
+  #settleShownTaskMessages(
+    shown: { snapshot: ConversationSnapshot; deliveryIds: string[] },
+    started: ReadonlySet<string>,
+  ): void {
     const { snapshot, deliveryIds } = shown;
-    for (const deliveryId of deliveryIds) {
+    const settled = deliveryIds.filter((deliveryId) => !started.has(deliveryId));
+    if (settled.length === 0) return;
+    for (const deliveryId of settled) {
       const status = this.#mailbox.getDelivery(deliveryId)?.delivery.status;
       const index = snapshot.messages.findIndex((message) => message.id === deliveryId);
       if (index < 0) continue;
