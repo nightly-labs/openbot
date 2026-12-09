@@ -165,7 +165,7 @@ import {
 } from "./thread-items";
 import { type ToolOutcome, TurnTraces, traceMessage } from "./turn-traces";
 import { collectProviderUsage } from "./usage-collection";
-import { USAGE_LIMIT_METHOD, type UsageLimitGate } from "./usage-limit-gate";
+import { type RunAccount, USAGE_LIMIT_METHOD, type UsageLimitGate } from "./usage-limit-gate";
 import { codexSandboxMode } from "./workspace-sandbox";
 
 const logger = createOpenBotLogger("turn-lifecycle");
@@ -338,6 +338,7 @@ export interface TurnHooks {
   routineRunEndedQuiet?(turnId: string): void;
   emitToolUsage(usage: ToolUsageSignal): void;
   turnModel(agentId: string, turnId: string): string | null;
+  turnAccount(agentId: string, turnId: string): RunAccount | undefined;
   mayFailOver(agentId: string): boolean;
   backupReadyAt(agentId: string): number | null;
   blockedBackups(agentId: string): BlockedBackups | null;
@@ -1837,19 +1838,27 @@ export class TurnLifecycle {
     };
   }
 
-  #spentWindowReset(agentId: string, model: string | null, failover: HeldProviderError): Effect.Effect<number | null> {
+  #spentWindowReset(
+    agentId: string,
+    model: string | null,
+    run: RunAccount | undefined,
+    failover: HeldProviderError,
+  ): Effect.Effect<number | null> {
     const { spent, refused, notOffered } = this.#failureFlags(failover);
-    return spent && !refused && !notOffered ? this.#usageLimits.spentWindowReset(agentId, model) : Effect.succeed(null);
+    return spent && !refused && !notOffered
+      ? this.#usageLimits.spentWindowReset(agentId, model, run)
+      : Effect.succeed(null);
   }
 
   readonly #markFailed = Effect.fn("TurnLifecycle.markFailed")(function* (
     this: TurnLifecycle,
     agentId: string,
     model: string | null,
+    run: RunAccount | undefined,
     failover: HeldProviderError,
     windowReset: number | null,
   ) {
-    if (windowReset !== null) return yield* this.#usageLimits.reached(agentId, windowReset, model);
+    if (windowReset !== null) return yield* this.#usageLimits.reached(agentId, windowReset, model, run);
     const { resetDelayMs, spent, refused, notOffered, unlicensed, usageLimit } = this.#failureFlags(failover);
     this.#usageLimits.failed(
       agentId,
@@ -1861,6 +1870,7 @@ export class TurnLifecycle {
       failover.message,
       unlicensed,
       usageLimit,
+      run,
     );
   });
 
@@ -2596,7 +2606,13 @@ export class TurnLifecycle {
             this.#runningTurns.has(errorTurnId) &&
             this.#hooks.poolMovesOffAccount(agentId)
           )
-            yield* this.#markFailed(agentId, context.model, { message, context, quiet: true }, null);
+            yield* this.#markFailed(
+              agentId,
+              context.model,
+              this.#hooks.turnAccount(agentId, errorTurnId),
+              { message, context, quiet: true },
+              null,
+            );
           if (
             notification.method === "error" &&
             agentId &&
@@ -2679,7 +2695,13 @@ export class TurnLifecycle {
           ((context.causeCode === "authentication" && this.#hooks.mayFailOver(agentId)) ||
             this.#hooks.poolHasOtherAccount(agentId))
         )
-          yield* this.#markFailed(agentId, context.model, { message, context }, null);
+          yield* this.#markFailed(
+            agentId,
+            context.model,
+            errorTurnId ? this.#hooks.turnAccount(agentId, errorTurnId) : undefined,
+            { message, context },
+            null,
+          );
         if (
           notification.method === "error" &&
           agentId &&
@@ -3358,6 +3380,7 @@ export class TurnLifecycle {
           ? this.#backgroundWork(agentId, turnId, snapshot, running)
           : null;
       const model = this.#hooks.turnModel(agentId, turnId);
+      const run = this.#hooks.turnAccount(agentId, turnId);
       const failedKey = this.#usageLimits.failureKey(agentId, model);
       const channelTask = this.#channelTask(snapshot.threadId, deliveries);
       const backupTakes = () =>
@@ -3462,7 +3485,7 @@ export class TurnLifecycle {
           undefined,
           resumed.continuations,
         );
-        yield* this.#usageLimits.reached(agentId, resetsAt, model);
+        yield* this.#usageLimits.reached(agentId, resetsAt, model, run);
         this.#hooks.scheduleDrain(agentId);
         return;
       }
@@ -3481,7 +3504,7 @@ export class TurnLifecycle {
           continuing ? yield* continuedWork : undefined,
           running?.failureReports,
         );
-        yield* this.#usageLimits.reached(agentId, resetsAt, model);
+        yield* this.#usageLimits.reached(agentId, resetsAt, model, run);
         this.#hooks.scheduleDrain(agentId);
         return;
       }
@@ -3499,7 +3522,7 @@ export class TurnLifecycle {
         }
         if (failedOver) yield* this.#closeAnswered(snapshot, answeredDeliveries);
         const marksFailure = failedOver || (channelRunsAgain && backupTakes());
-        const windowReset = marksFailure ? yield* this.#spentWindowReset(agentId, model, failover) : null;
+        const windowReset = marksFailure ? yield* this.#spentWindowReset(agentId, model, run, failover) : null;
         yield* this.#requeueTurn(
           agentId,
           threadId,
@@ -3511,7 +3534,7 @@ export class TurnLifecycle {
             : undefined,
           running?.failureReports,
         );
-        if (marksFailure) yield* this.#markFailed(agentId, model, failover, windowReset);
+        if (marksFailure) yield* this.#markFailed(agentId, model, run, failover, windowReset);
         if (failingSession) yield* this.#dropFailingSession(agentId, threadId, running.client.provider);
         if (failingSession && freshAfterLoop) this.#markLoopRestart(agentId, publicThreadId);
         this.#hooks.scheduleDrain(agentId);
@@ -3524,14 +3547,20 @@ export class TurnLifecycle {
           (channelTask && backupTakes()) ||
           answeredOnly)
       )
-        yield* this.#markFailed(agentId, model, failover, yield* this.#spentWindowReset(agentId, model, failover));
+        yield* this.#markFailed(
+          agentId,
+          model,
+          run,
+          failover,
+          yield* this.#spentWindowReset(agentId, model, run, failover),
+        );
       if (failover) this.#showFailoverError(agentId, threadId, failover, status === "failed" && !limited);
       if (compactionFailure && compactionContinuation)
         this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...compactionFailure.context });
       else if (compactionFailure && status === "failed" && !failover)
         this.#showFailoverError(agentId, threadId, compactionFailure);
-      if (limited) yield* this.#usageLimits.reached(agentId, resetsAt, model);
-      else if (status === "completed") yield* this.#usageLimits.completed(agentId, model);
+      if (limited) yield* this.#usageLimits.reached(agentId, resetsAt, model, run);
+      else if (status === "completed") yield* this.#usageLimits.completed(agentId, model, run);
       let requeued = repeatable && channelTurn;
       for (const { delivery } of requeued ? deliveries : []) {
         if (yield* this.#hooks.requeueChannelDelivery(delivery.id)) continue;
