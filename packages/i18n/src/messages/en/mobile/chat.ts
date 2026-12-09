@@ -585,6 +585,7 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.activity.waitingForBrowser": "Waiting for you in the browser",
   "mobile.chat.activity.responding": "Responding…",
   "mobile.chat.activity.thinking": "Thinking…",
+  "mobile.chat.activity.starting": "Starting {provider}…",
   "mobile.chat.thinking.titleLive": "Thinking",
   "mobile.chat.thinking.titleDone": "Thought for {duration}",
   "mobile.chat.thinking.summary": "Thought for {duration} · {steps}",

@@ -14,6 +14,7 @@ export const messages = {
   "chat.activity.cookingUp": "Iets nuttigs aan het bedenken…",
   "chat.activity.status": "{name} is bezig: {label}",
   "chat.activity.waitingFor": "Wachten op {provider}…",
+  "chat.activity.startingProvider": "{provider} wordt gestart…",
   "chat.activity.backgroundWork": "Wachten op achtergrondwerk…",
   "chat.activity.waitingStatus": "{name} wacht op {provider}",
   "chat.activity.retryWait": "{provider} is bezet. Volgende poging over {time}",

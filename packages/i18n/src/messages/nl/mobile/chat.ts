@@ -559,6 +559,7 @@ export const messages = {
   "mobile.chat.activity.waitingForBrowser": "Wacht op jou in de browser",
   "mobile.chat.activity.responding": "Antwoorden…",
   "mobile.chat.activity.thinking": "Nadenken…",
+  "mobile.chat.activity.starting": "{provider} wordt gestart…",
   "mobile.chat.thinking.titleLive": "Nadenken",
   "mobile.chat.thinking.titleDone": "{duration} nagedacht",
   "mobile.chat.thinking.summary": "{duration} nagedacht · {steps}",
