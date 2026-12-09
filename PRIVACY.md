@@ -1426,7 +1426,7 @@ that they can see. Cookies and site data of a profile do not leave the host. Cle
 remove the cookies and site data of a profile.
 Websites receive the browser's Chromium user agent. HTTPS sites and local loopback HTTP sites also
 receive basic client hints with the Chromium major version, operating-system name, and desktop flag.
-Google account requests retain the Electron version token for sign-in compatibility.
+Google account requests also receive the OpenBot version for sign-in compatibility.
 
 ## Remote Team API
 
