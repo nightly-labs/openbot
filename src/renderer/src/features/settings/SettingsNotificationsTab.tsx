@@ -17,27 +17,24 @@ import {
   TASK_SOUND_CHOICES,
 } from "@openbot/ui/features/settings/app-settings";
 import { NotificationMatrix, NotificationScopeTitle } from "@openbot/ui/features/settings/NotificationMatrix";
+import { NotificationRules } from "@openbot/ui/features/settings/NotificationRules";
 import { SoundChoiceSelect } from "@openbot/ui/features/settings/SoundChoiceSelect";
 import { Show } from "solid-js";
 import { playSoundChoice } from "../../completion-sound";
 import { useI18n } from "../../i18n-context";
 import type { NotificationLevelsStore } from "./notification-levels-store";
+import type { NotificationRulesStore } from "./notification-rules-store";
 
 interface SettingsNotificationsTabProps {
   value: GeneralSettingsValue;
   onUpdateSetting: <Key extends keyof GeneralSettingsValue>(key: Key, value: GeneralSettingsValue[Key]) => void;
   onUpdateSettings: (patch: Partial<GeneralSettingsValue>) => void;
-  /** Shows one desktop notification now. Absent where there is no operating system to show it. */
   onTestNotification?: (() => void | Promise<void>) | undefined;
-  /** Opens the operating system notification settings. Absent where the system has no such page. */
   onOpenNotificationSettings?: (() => void | Promise<void>) | undefined;
-  /** The agents and levels of each server. */
   levels: NotificationLevelsStore;
-  /** Writes the level of a server for all devices of the user, or for this computer on an older host. */
+  rules: NotificationRulesStore;
   onSetServerLevel: (serverId: string, level: ServerNotificationLevel) => Promise<void>;
-  /** Mutes a server on this computer. No duration mutes until the user unmutes. */
   onSetServerMuted: (serverId: string, muted: boolean, durationMs?: number) => Promise<void>;
-  /** Moves the tab to one server. Each nonce moves once. */
   focusRequest?: { serverId: string; nonce: number } | null | undefined;
   menuMount?: HTMLElement | undefined;
 }
@@ -54,33 +51,56 @@ export function SettingsNotificationsTab(props: SettingsNotificationsTabProps) {
         toast.error(i18n.t(failed), { report: { operation: "settings", source: "system", cause_code: "unknown" } }),
       );
   };
+  const rulesFocus = () => {
+    const request = props.focusRequest;
+    return request && !props.rules.legacyServerIds().has(request.serverId) ? request : null;
+  };
+  const matrixFocus = () => {
+    const request = props.focusRequest;
+    return request && props.rules.legacyServerIds().has(request.serverId) ? request : null;
+  };
   return (
     <>
-      <SettingsSection
-        title={
-          <NotificationScopeTitle
-            title={i18n.t("settings.notifications.whatYouHear")}
-            scope="settings.notifications.allDevices"
-          />
-        }
-      >
-        <NotificationMatrix
-          data-settings-row="settings.notifications.whatYouHear"
-          servers={props.levels.matrixServers()}
-          device="computer"
-          onSetServerLevel={props.onSetServerLevel}
-          onSetAgentLevel={props.levels.setAgentLevel}
-          onMute={(serverId, durationMs) =>
-            durationMs === null
-              ? props.onSetServerMuted(serverId, true)
-              : props.onSetServerMuted(serverId, true, durationMs)
-          }
-          onUnmute={(serverId) => props.onSetServerMuted(serverId, false)}
-          onRetry={props.levels.retry}
-          focusRequest={props.focusRequest}
+      <Show when={props.rules.hasRulesServers()}>
+        <NotificationRules
+          servers={props.rules.servers()}
+          defaults={props.rules.defaults()}
+          onSetDefaults={props.rules.setDefaults}
+          onSetException={props.rules.setException}
+          onRemoveException={props.rules.removeException}
+          onRetry={props.rules.retry}
+          focusRequest={rulesFocus()}
           menuMount={props.menuMount}
         />
-      </SettingsSection>
+      </Show>
+      <Show when={props.levels.matrixServers().length > 0}>
+        <SettingsSection
+          title={
+            <NotificationScopeTitle
+              title={i18n.t("settings.notifications.whatYouHear")}
+              scope="settings.notifications.allDevices"
+            />
+          }
+          description={props.rules.hasRulesServers() ? i18n.t("settings.notificationRules.olderServers") : undefined}
+        >
+          <NotificationMatrix
+            data-settings-row={props.rules.hasRulesServers() ? undefined : "settings.notifications.whatYouHear"}
+            servers={props.levels.matrixServers()}
+            device="computer"
+            onSetServerLevel={props.onSetServerLevel}
+            onSetAgentLevel={props.levels.setAgentLevel}
+            onMute={(serverId, durationMs) =>
+              durationMs === null
+                ? props.onSetServerMuted(serverId, true)
+                : props.onSetServerMuted(serverId, true, durationMs)
+            }
+            onUnmute={(serverId) => props.onSetServerMuted(serverId, false)}
+            onRetry={props.levels.retry}
+            focusRequest={matrixFocus()}
+            menuMount={props.menuMount}
+          />
+        </SettingsSection>
+      </Show>
 
       <SettingsSection title={i18n.t("settings.notifications.thisComputer")}>
         <ItemGroup class="settings-modal-card">

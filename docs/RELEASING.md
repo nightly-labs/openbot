@@ -4,7 +4,10 @@ For iOS builds uploaded to TestFlight through GitHub Actions, see
 [the mobile release guide](../apps/mobile/README.md#github-actions-testflight-release). For Android
 builds uploaded to Google Play, see
 [the Google Play release guide](../apps/mobile/README.md#github-actions-google-play-release).
-The mobile workflows are separate from the desktop tag release described below.
+The mobile workflows are separate from the desktop tag release described below. A request to release
+OpenBot is a desktop release only. An agent does not start `release-ios.yml` or `release-android.yml`
+and does not run `mobile:ios:release:testflight` or `mobile:android:release:play`: a maintainer
+releases mobile by hand. A mobile version bump and mobile notes in the preparation PR are permitted.
 
 OpenBot updates are published through GitHub Releases and installed with `electron-updater`.
 macOS requires every auto-updatable build to be signed with a Developer ID Application certificate.
@@ -26,7 +29,8 @@ Installed apps do not wait for a release to get a new provider CLI: they offer t
 release (see [Provider CLI updates](architecture/providers.md#provider-cli-updates)). The pinned version is the
 first-install fallback. To stop a broken upstream release, add its version to the provider's list in
 `provider-runtime-blocklist.json` and merge it to `main`. Apps read the list at their next check. A
-blocked version is no longer offered, but it stays on the computers that already installed it.
+blocked version is no longer offered. An OpenBot copy that already runs a blocked version moves to the
+newest version that is not blocked, also when that version is older. A CLI that the user installed stays.
 
 ## One-time GitHub setup
 
@@ -44,6 +48,11 @@ Create the `release` environment in `nightly-labs/openbot`, then add these envir
 
 Do not use an Apple Development certificate. Direct distribution and native macOS updates require a
 Developer ID Application certificate. Never commit signing credentials to the repository.
+
+Only the Account Holder of the Apple developer team can make a Developer ID Installer certificate,
+at developer.apple.com, not from a command line. An agent stops and asks at this step. Keep the
+private key of each Developer ID certificate in safe storage outside the repository: Apple allows a
+team only 5 Developer ID Installer certificates.
 
 ### Docker package access
 
@@ -156,6 +165,22 @@ validation therefore stops auto-updates for every signed install: ship a release
 in `publisherName` before the certificate changes. An unsigned install has no `publisherName` and
 accepts the first signed update.
 
+`patches/app-builder-lib@26.18.0.patch` changes the running-app check of the NSIS installer
+(`FIND_PROCESS`): it counts the processes with `@(...)`. Without it, Windows PowerShell 5.1 does not
+find one remaining OpenBot process, the installer does not stop it, and the update fails with
+"Failed to uninstall old application files"
+([electron-builder#10454](https://github.com/electron-userland/electron-builder/issues/10454)). When you upgrade
+electron-builder, keep this patch until the new version has the fix. Then delete it.
+
+When the earlier uninstaller fails during an update that OpenBot started, the installer starts the
+earlier copy again (`openBotStartRestoredApp` in `build/installer.nsh`). It reads the folder from
+the `InstallLocation` registry value: the template declares `$installationDir` after
+`customUnInstallCheck`, so that variable is unknown there. When the same update is ready again, the
+copy shows "Install failed" with Restart, from the install record `update-install.json` (macOS and
+Windows). An automatic install does not try that version again, also when it is a required update:
+the restored copy would otherwise close and open again at each failed attempt. Restart in the app,
+or a newer version, installs it.
+
 The signature removes the Unknown publisher warning. SmartScreen can still warn until the new
 certificate builds download reputation.
 
@@ -163,7 +188,10 @@ certificate builds download reputation.
 
 `native-runtime.lock.json` pins the upstream source for Sunshine `v2026.516.143833` and Moonlight Web
 `v2.10.0` by full commit and source archive SHA-256. Each entry also records the reviewable OpenBot
-patch applied to that source. Build on the target platform:
+patch applied to that source. Moonlight Web also lists `vendoredSources`: the build downloads the
+pinned webrtc-rs source next to the Moonlight Web source, checks its SHA-256, applies its OpenBot
+patch, and Cargo uses it in place of the git dependency. The runtime sources include it as a separate
+archive. Build on the target platform:
 
 ```bash
 bun run build:remote-desktop-runtime
@@ -287,7 +315,7 @@ archives: Cursor's terms do not allow redistribution.
 `@cline/cli-darwin-arm64` and set `version`. For each target, download the platform package
 `@cline/cli-<os>-<arch>` (`windows-x64` for Windows) from `registry.npmjs.org`, and set the tarball
 SHA-256 and size, the SHA-256 of `bin/cline` (`bin/cline.exe` on Windows) and of
-`extensions/plugin-sandbox-bootstrap.js`, and `installedBytes` above the extracted size. The npm
+`THIRD_PARTY_NOTICES.txt`, and `installedBytes` above the extracted size. The npm
 packages have no license file, so set `licenseSha256` to the SHA-256 of `LICENSE` at the
 `cli-v<version>` tag of `github.com/cline/cline`.
 
@@ -452,9 +480,10 @@ A store that a newer version replaced is `Skipped (Android)`, and `/changelog` s
 
 A fix with no native change can go to the phones of a store version with no store review, as an
 over-the-air update: `bun run mobile:ota:publish`. Its notes get a section with a fourth number, such
-as `1.5.0.1`, from `bun run mobile:release:ota`; the store version and `app.json` do not change. The
-steps, the limits and the rollback are in
-[the mobile README](../apps/mobile/README.md#over-the-air-updates).
+as `1.5.0.1`, from `bun run mobile:release:ota`; the store version and `app.json` do not change.
+Merge the notes before the publish, so that the update banner shows them. The steps, the limits and
+the rollback are in [the mobile README](../apps/mobile/README.md#over-the-air-updates). The
+`release-mobile-ota` skill does the full delivery with its checks.
 
 The same step sets that version for the store in `MOBILE_LATEST_VERSIONS` and in the `upTo` of each
 feature in `apps/auth-api/src/server/mobile-features-config.ts`. The merge deploys the account
@@ -495,7 +524,11 @@ The dialog shows the notes in the app language. Each translated language has
 you add a release to the English file, add its translation to each of these files: the same version
 and date, the same notices, groups and item order, and one item for each English item. Write the
 first sentence of each item as its headline, as in English; Chinese and Japanese end it with `。`.
+Thai has no full stop: put a line break (`\n`) between the headline and the rest of the item, and
+no line break in an item whose English text is one sentence.
 Use the tone, the terms, and the screen names of the app catalogs in [i18n.md](i18n.md#terms).
+Do not translate `zh-Hant.json`: `bun run i18n:check --fix` makes it from `zh.json`
+([Traditional Chinese](i18n.md#traditional-chinese)).
 An agent gives these translations to small-model subagents, as the
 [release-upgrade-safety skill](../.agents/skills/release-upgrade-safety/SKILL.md#subagents-and-models) says.
 `bun scripts/whats-new-translations.ts <version>` checks the files; `release:preflight` and the
@@ -599,6 +632,9 @@ Before the merge of the preparation, the release-upgrade-safety skill starts the
 workflow on that branch (Step 2c). It sends one real message to each provider
 ([Live provider test](provider-live-e2e.md)). Do not push the tag when it has a stop.
 
+The tag must point to a commit on `origin/main` (`Require release commit on main`). When `main` moved
+after the preparation merged, tag the merge commit of the preparation.
+
 Pushing the version tag runs `.github/workflows/release.yml`.
 The tag workflow builds nothing until `https://openbot.run/join` and the Apple association file return
 direct `200` responses: `/join` with `Cache-Control: no-store`, and the association file as
@@ -609,11 +645,13 @@ The workflow:
 
 1. verifies the tag matches `package.json`;
 2. installs and verifies the pinned remote desktop runtime without CMake or Cargo;
-3. runs the complete offline repository check;
+3. runs the complete offline repository check on its own macOS runner, in parallel with the builds;
 4. builds signed and notarized ARM64 DMG and ZIP artifacts plus a separately signed/notarized Host PKG on a GitHub Apple silicon runner,
    and signed and notarized x64 DMG and ZIP artifacts on a GitHub Intel runner (`macos-15-intel`). Each
    architecture builds on its own runner, because the voice runtime and the remote desktop runtime
-   are prepared for the architecture of the build machine. The Host PKG is ARM64 only.
+   are prepared for the architecture of the build machine. The Host PKG is ARM64 only. The x64 job
+   does not run on an Apple silicon runner under Rosetta: there, the packaged app checks take about
+   ten times longer, and the upgrade check does not finish.
    When `hdiutil create` fails with "Device not configured" or "Resource busy", or a network
    connection drops, the app build of each architecture starts again, up to 3 attempts, because
    these runner errors are not caused by the app;
@@ -639,6 +677,34 @@ The workflow:
 
 Users can verify a downloaded artifact with
 `gh attestation verify <file> --repo nightly-labs/openbot`.
+
+### When the tag run fails
+
+The publish jobs wait for every platform job, so a failed attempt publishes nothing.
+
+1. Read only the failed log: `gh run view <run-id> --log-failed`. Search for ` FAIL ` and `Z error: `.
+   A search for a tool name such as `hdiutil` also finds the text of the workflow script.
+2. When the cause is transient (a download that failed after its retries, a runner or GitHub
+   Actions error), wait until the run ends, then run `gh run rerun <run-id> --failed` once. It keeps
+   the platform jobs that passed.
+3. When the same step fails again, or the cause is a build, package-check or signing error, find the
+   cause. A rerun uses the workflow and the code at the tag, so a fix must merge to `main` first.
+   Then a new tag is necessary. To use the same version, the old tag must be deleted
+   (`release:preflight` reports `tag vX.Y.Z already exists` until then). Ask the developer before you
+   delete a pushed tag.
+4. `gh run watch --exit-status` can exit with 1 while the `discord-announce` job still runs. Read
+   the job states before you act.
+
+### After the tag run
+
+- The `nix-sources` job opens a `build(nix)` PR and turns on auto-merge. Only some maintainers can
+  push to `main`, and GitHub cannot add GitHub Actions to that list, so a maintainer merges the PR
+  when its checks pass. First compare its hashes with the `SHA256SUMS*.txt` files of the release.
+- When the release changed the database schema, run `bun scripts/released-schema-fixtures.ts` with
+  the tags fetched, and open a PR with `src/backend/released-schemas/releases.json` and the
+  `no-changelog` label. Do it before a Worker change that must deploy. Until it merges,
+  `Check released database schemas` fails on each push to `main`, so `Deploy Cloudflare production`
+  does not run, also for a PR that was green.
 
 Before a tag, run the release path without publishing:
 
@@ -669,7 +735,7 @@ It logs in to Azure, then signs a throwaway executable once immediately and once
 the delay between login and signing in a release build. It uploads and publishes nothing. Run it once
 after a change to the Azure setup or to `electron-builder.windows-signing.yml`, before the next tag.
 
-Installed OpenBot builds check for updates shortly after launch and every four minutes. A new version
+Installed OpenBot builds check for updates shortly after launch and roughly every hour (60 minutes ±25%). A new version
 goes to a part of the installs first (see [Staged rollout](#staged-rollout)). New versions
 download automatically while **Automatically download updates** is on, which is the default and is
 persisted per user in `openbot-update-preference-v1.json`; with the setting off, a download starts
@@ -681,14 +747,21 @@ stage the user waits on is bounded by a timeout and recorded in `logs/update/upd
 check, download, or restart reports an actionable error and can be retried in place.
 
 The voice runtime (the sherpa-onnx N-API addon and ONNX Runtime, from the pinned `sherpa-onnx-*`
-npm packages) is part of the macOS, Windows and Linux applications, in `voice/runtime`. Each Linux
+npm packages) is part of the macOS, Windows and Linux applications, in `voice/runtime`. The runtime
+also holds the pinned Silero VAD v5 speech detector (`silero_vad_v5.onnx`, 2.3 MB, MIT, notice in
+`NOTICE`), which `scripts/prepare-voice.ts` downloads and checks. Before a Whisper model (local or
+Groq) transcribes a recording, the transcription host runs the detector, and a recording with no
+speech gives an empty text and is not uploaded. When the file is missing, transcription works as
+before. Each Linux
 AppImage carries the runtime of its architecture. The Linux arm64 AppImage ships no remote desktop
 runtime. The NVIDIA Parakeet TDT 0.6B v3 int8 model is not part of an application or update
 artifact. OpenBot downloads its four pinned files on first voice use, checks the size and SHA-256 of
 each, and keeps the verified files in `runtimes/parakeet-tdt-0.6b-v3-int8` in the user data directory
-for later offline use. The optional Whisper large-v3 turbo int8 model, which takes a fixed dictation
-language, is downloaded the same way only when the user selects Download in Settings > Voice. Its
-three pinned files go in `runtimes/whisper-turbo-int8`. The Underdog Bark 3.0 Plus int8 model,
+for later offline use. The Whisper large-v3 turbo model (an int8 encoder and a full-precision
+decoder), which takes a fixed dictation language, is downloaded the same way when the user selects
+Download in Settings > Voice or dictates with it. Its three pinned files go in
+`runtimes/whisper-turbo-int8`. The int8 decoder of earlier versions in that directory is deleted
+after the three files are verified. The Underdog Bark 3.0 Plus int8 model,
 which recognizes English only, is no longer offered: Settings > Voice shows it only while it is in
 use or downloaded, and a saved choice of it still works. Its four pinned files go in
 `runtimes/bark-3.0-plus-int8`. They come from an
@@ -763,11 +836,14 @@ such as the SHA-512 or the size of a file.
    You can go to 50 first. Add `-f dry-run=true` to see the change in the run summary and upload
    nothing.
 
+Decide the rollout of a release before you push the next tag. electron-updater reads only the
+latest release, so a percentage change on an older release has no effect after a newer one is out.
+
 `release-rollout.yml` downloads the four manifests, changes only `stagingPercentage`, and checks
 that each other value is the same. It uploads only these four `.yml` files, downloads them again and
 compares them. It never uploads, replaces or deletes a binary. It refuses a draft, and only a run
 from `main` uploads. At 100 it removes the field, so the manifests are the same as before the stage.
-Installs read the new percentage at their next check, which is at most four minutes later.
+Installs read the new percentage at their next check, which is at most 75 minutes later.
 
 ### Pause a release
 
@@ -811,7 +887,11 @@ Servers do not use the stage. Hosted and self-installed Linux servers update wit
 `scripts/hosting/openbot-hosted-update` and `HostedUpdateAdapter`. They read `latest-linux.yml` or
 `latest-linux-arm64.yml`, check for an update 5 minutes after start and then every 6 hours, and
 install a downloaded release at the next boot or when an owner, an admin or a permitted member installs
-it in Server Settings > Updates. The `docker-publish` job moves the Docker `latest` tag when the
+it in Server Settings > Updates. A hosted server also installs it when it is idle and no client uses
+it, because its automatic update switch is always on. A self-installed server or a container
+installs it when idle only when an owner turns on the switch (it is off by default). The version check is
+`isNewerRelease` in `packages/contracts/src/release-version.ts`, and the `newer()` of the update
+script gives the same result for each X.Y.Z release (`scripts/release-version-comparator-e2e.ts`). The `docker-publish` job moves the Docker `latest` tag when the
 release is published, and the `hosted-release` job selects the release for new hosted servers. So
 all servers get a new release in about 6 hours, and a pause does not stop them.
 
@@ -822,6 +902,75 @@ all servers get a new release in about 6 hours, and a pause does not stop them.
 - `gh release upload --clobber` deletes each manifest and then uploads it again. A check in that
   short time gets no manifest. Settings > Updates can then show a check error until the next check.
 
+## Minimum app version
+
+Each surface has a minimum app version: the desktop app, the server, iOS and Android. A version below
+it shows **Update required**. The web client has no minimum: the Worker serves it, so it is always
+current. The values are in `APP_MINIMUM_VERSIONS` (`apps/auth-api/src/server/app-minimum-version.ts`).
+They are `null` (nothing blocked) until we raise one.
+
+To raise a minimum:
+
+1. Raise it only in a PR that deletes old code or needs the newer client. The support window is 2
+   months (see [Team API support window](../AGENTS.md#non-negotiable)).
+2. Set the value to a released version that is 60 days old or older: the date in `CHANGELOG.md` for
+   `desktop` and `host`, the store date in `apps/mobile/CHANGELOG.md` for `ios` and `android`.
+   Over-the-air versions do not count.
+3. `bun run check:app-minimum-version` (in the CI `Check` job) fails for a newer or unknown version.
+4. The value is live when the account service Worker deploys.
+
+How the apps use it:
+
+- `GET /v1/app/minimum-version?surface=desktop|host|ios|android` answers `{ minimumVersion }`
+  (`null` for none or an unknown surface). `GET /v1/mobile/features` has the same field for the phone
+  platform.
+- A packaged desktop app or server asks 15 seconds after start and every 6 hours
+  (`src/main/required-update.ts`). Below the minimum, the desktop app shows **Update required** in
+  place of the workspace. The update downloads and installs when the agents are idle
+  (`RequestedUpdate`: agent turns, routines, browser control and transfers), or at once with the
+  button. A server does the same without the screen. A tenant whose Host Manager manages updates, a
+  development build and a local server child do not ask.
+- A signed-in phone below the minimum shows **Update required** with the store link.
+- A failed check never blocks. A failed request (offline, timeout, error status) keeps the last
+  confirmed state. An answer with no readable minimum removes the block.
+- An install that cannot update itself (a Linux package, Nix) shows only the download page.
+
+## Browser extension
+
+Each release tag also releases the Chrome extension. `.github/workflows/release-extension.yml` runs
+on the tag push, builds the zip from the tag, and `scripts/chrome-web-store-release.ts` uploads it to
+the Chrome Web Store and submits it with automatic publish. The store reviews the version, then
+publishes it to all users. Chrome updates each install within a few hours. The extension version is
+the release version.
+
+The workflow does not upload, and the job summary says why, when:
+
+- the package asks for a permission, a host or a match pattern that the public version does not
+  have. Chrome can disable the extension for each user until the user accepts the new warning.
+  Confirm the change, then run the workflow by hand on the tag with `publish` and
+  `allow_new_permissions`;
+- an earlier version is still in review. The next release uploads after the review. To replace the
+  version in review, run the workflow by hand on the tag with `publish` and `replace_pending`;
+- the store already has this version or a newer one, for example after a patch of an older release.
+
+It also stops on a development build, a source map, or a manifest version that is not the tag. A run
+by hand on a branch only builds and checks the zip. The `release-extension-safely` skill audits a
+range for the hazards that the script cannot see: stored state, host capability gates and account
+service routes. Use it on a pull request that changes the extension.
+
+### One-time Chrome Web Store setup
+
+1. In Google Cloud, enable the **Chrome Web Store API** in a project, create a service account with
+   no roles, and create a JSON key for it.
+2. In the Chrome Web Store Developer Dashboard of the "Nightly" publisher, add the service account
+   email in **Account**. A publisher has one service account. Copy the publisher ID from
+   **Publisher > Settings**.
+3. In `nightly-labs/openbot`, create the `chrome-web-store` environment. Limit its deployments to
+   `v*.*.*` tags. Add the secret `CHROME_WEB_STORE_SERVICE_ACCOUNT_KEY` (the JSON key) and the
+   variable `CHROME_WEB_STORE_PUBLISHER_ID`.
+4. In the dashboard, set the distribution and the rollout percentage. The API publishes with the
+   saved settings. After a change of visibility in the dashboard, publish once by hand.
+
 ## Release health after publishing
 
 Before a staged rollout goes to 100%, run the release health check. It compares how the new release
@@ -831,20 +980,46 @@ skill (`.agents/skills/openpanel/SKILL.md`):
 
 ```sh
 MAIN="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
-./node_modules/.bin/dotenvx run -q -f apps/auth-api/.env.dev -fk "$MAIN/.env.keys" -- \
+GH_TOKEN="$(gh auth token)" ./node_modules/.bin/dotenvx run -q -f apps/auth-api/.env.dev -fk "$MAIN/.env.keys" -- \
   bun scripts/release-health.ts <version>
 ```
 
 It prints a table per platform and for servers, and writes `.openbot-build/release-health/report.json`.
-The metrics are finished starts, crashes, startup crashes, quit hangs, and update arrivals: the share
-of the computers that started an update install and then started the new release. The thresholds are
-in the script header.
+The metrics are finished starts (only starts with a known start kind: the first start after a fresh install has the kind `unknown`, mostly stops at sign-in, and a new Latest release gets all new installs at once), the share of the computers with a crash, with a startup crash and
+with a quit hang, and update arrivals: the share of the computers that started an update install and
+then started a version other than the one that installed it, before the end of the window. The crash
+and hang metrics count each computer once, so one computer that crashes again and again does not stop
+a rollout. They skip an unclean exit when the next start has a different version: on Windows the
+installer stops a running OpenBot that did not start the install, and that is not a crash of the
+release. The table also shows crashes, startup crashes and quit hangs per 100 starts, for
+information only. An install of an older release that a computer downloaded
+earlier counts for the window in which it started. The thresholds are in the script header.
+
+The check removes three causes of false alarms:
+
+- New installs. Only computers that were seen in the 60 days before the window can fail the check.
+  The number and the mix of new installs change with each release (0.82.0 turned analytics on by
+  default outside Europe, so many more new installs became visible), and a new install that closes
+  OpenBot during onboarding sends an unclean exit but no start. New installs have their own crash
+  row, which shows only "?". Finished starts count computers that are not new, and weight the new
+  release by the start kinds (`cold`, `warm`, `updated`) of the previous one.
+- Rollout speed. Each computer counts for the same hours after its first start of the release: half
+  the window, from 1 to 12 hours. Only computers that started early enough for all of these hours
+  count ("computers measured"). A rollout that reaches most computers early would otherwise give
+  them more time to crash. OpenBot reports a crash at its next start, so a crash counts when that
+  report comes in these hours. The rule is the same for both releases.
+- Calendar events. The previous release is scaled by how much the same share changed for the
+  computers that ran neither of the two releases in the same hours ("other versions", measured from
+  their first start in the window). A problem that hits all versions at once, such as the Windows
+  crash dumps of 25 November, then does not count. A row marked `*` is not scaled, because fewer
+  than 200 other computers were measured.
 
 - Exit code 0: no metric is clearly worse. Raise the rollout.
 - Exit code 1: a metric is clearly worse. Keep the rollout where it is, find the cause, and publish a
   patch version if the release is bad.
 - Exit code 3: not enough data yet. Run it again later. The previous release gets the same number of
-  hours, so a check soon after the release is fair, but it needs 200 starts in each group.
+  hours, so a check soon after the release is fair, but it needs 200 starts in each group, and 200
+  computers that are not new and started the release early enough for the crash and hang shares.
 
 `.github/workflows/release-health.yml` runs the check for the newest release every two hours in its
 first 72 hours. When a metric is worse, or the check fails, it posts to the private release regression
@@ -861,7 +1036,11 @@ Before creating the first tag or any later release:
 
 0. run the Team API compatibility matrix for every protocol that remains in the adapter registry. The matrix must cover an older client with the new host, the new client with an older host, matching versions, no shared protocol, capability omission, unknown optional events, and malformed known events. Do not reduce this matrix because a protocol is old or because many application versions separate the peers. Confirm that each supported protocol still has unchanged client and host fixtures;
 
-1. run `bun run release:preflight` and resolve every reported release-secret or repository gate;
+1. run `bun run release:preflight` and resolve every reported release-secret or repository gate.
+   In a checkout with more than one GitHub remote, set `GH_REPO=nightly-labs/openbot`: without it,
+   `gh` cannot select a repository, and the preflight reports every secret as missing.
+   It also stops when the live Marketplace does not have the catalog of `main`: publish it as
+   [the catalog README](../marketplace/production-catalog/README.md#prepare-and-publish) says;
 2. confirm the `release` environment contains all eight macOS secrets above; Windows signs through
    the Azure federated credential and needs no secret; Linux remains unsigned;
 3. confirm the production `/join` page and Apple association file pass the deployment checks in CI;
@@ -925,6 +1104,13 @@ starts it on the same profile, and checks the version, the schema version, every
 column, `PRAGMA integrity_check`, the foreign keys, and that the seeded data is still there. A failure
 stops the release before `publish`. The report is `.openbot-build/release-upgrade-e2e/report.json`,
 with counts only. The script does not use the real `electron-updater` download: its header says why.
+
+`Release upgrade history` (`.github/workflows/release-upgrade-history.yml`) runs the same script each
+week and on demand, outside the release time. It installs the newest public release over the oldest
+public release with a database (`v0.1.14`) and over the newest release that is at least 60 days old,
+on macOS ARM64. `--history` seeds only what the old release has, compares the row count of each table,
+and records a forced end of the old release as a warning. A red run means that an install that skipped
+releases cannot upgrade; fix it in the next release.
 
 The unsigned local macOS package is a development artifact. It does not prove Gatekeeper,
 notarization, or auto-update readiness. Those are proven only by the signed release workflow's

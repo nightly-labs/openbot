@@ -9,8 +9,10 @@ import { useEffect, useState } from "react";
 import { Linking, View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
+import { RELAY_PASTE_PLACEHOLDER } from "@/features/servers/model/use-mcp-sign-in-relay";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
@@ -19,22 +21,17 @@ import { typeScale } from "@/shared/lib/type-scale";
 import { ListingIcon } from "../components/marketplace-parts";
 import { appListings } from "../model/marketplace-listings";
 import { pluginConnectMethod } from "../model/plugin-connect";
+import { useMobilePlugins } from "../model/use-mobile-plugins";
 import { usePluginConnect } from "../model/use-plugin-connect";
 
-/** The address that the sign-in page opens at its end: a local address with the code. */
-const PASTE_PLACEHOLDER = "http://localhost/callback?code=…";
-
-/**
- * The second page of an app's sheet: the key the app asks for, or its browser sign-in. The server
- * tests the key before it saves the app; a sign-in ends on the server, which keeps the grant.
- */
 export function MarketplaceAppConnectScreen() {
   const { t } = useText();
   const [muted] = useThemeColor(["muted"]);
   const actionForeground = String(useCSSVariable("--openbot-action-foreground"));
   const { serverId, slug } = useLocalSearchParams<{ serverId: string; slug: string }>();
   const { session } = useMobileSession();
-  const listing = session?.apiUrl ? appListings(session.apiUrl).find((item) => item.id === slug) : undefined;
+  const plugins = useMobilePlugins(serverId);
+  const listing = session?.apiUrl ? appListings(session.apiUrl, plugins).find((item) => item.id === slug) : undefined;
   const plugin = listing?.kind === "app" && listing.source === "plugin" ? listing.plugin : null;
   const app = plugin?.apps[0] ?? null;
   const canRelay = useMobileWorkspaceSelector((workspace) => workspace.canRelayMcpSignIn(serverId));
@@ -45,7 +42,6 @@ export function MarketplaceAppConnectScreen() {
   const phase = connect.state.phase;
   const working = phase === "working" || phase === "waiting";
   usePreventRemove(phase === "working", () => undefined);
-  // Back to the listing, which now shows the app as connected, after the guard is released.
   useEffect(() => {
     if (phase === "done") router.back();
   }, [phase]);
@@ -63,7 +59,6 @@ export function MarketplaceAppConnectScreen() {
 
   const ready = method.kind === "link" || mcpFlowComplete(method.flow, values);
   const signingIn = connect.state.phase === "signIn" ? connect.state : null;
-  // The step the browser sign-in is on: 0 before the page opens, 1 while the user signs in.
   const step = signingIn ? 1 : 0;
 
   return (
@@ -136,33 +131,36 @@ export function MarketplaceAppConnectScreen() {
               label={t("mobile.marketplace.app.stepOpen", { name: listing.name })}
             />
             <ConnectStep index={1} current={step} label={t("mobile.marketplace.app.stepAllow")} />
-            <ConnectStep
-              index={2}
-              current={step}
-              label={t("mobile.marketplace.app.stepReturn", { name: listing.name })}
-            />
+            {signingIn?.paste ? (
+              <>
+                <ConnectStep index={2} current={step} label={t("mobile.marketplace.app.stepBlank")} />
+                <ConnectStep index={3} current={step} label={t("mobile.marketplace.app.stepCopy")} />
+                <ConnectStep index={4} current={step} label={t("mobile.marketplace.app.stepPaste")} />
+              </>
+            ) : (
+              <ConnectStep
+                index={2}
+                current={step}
+                label={t("mobile.marketplace.app.stepReturn", { name: listing.name })}
+              />
+            )}
           </SettingsSection>
           {signingIn?.paste ? (
-            <View className="gap-3">
-              <Typography.Paragraph type="body-sm" className="px-1 text-grouped-secondary">
-                {t("mobile.marketplace.app.pasteHint")}
-              </Typography.Paragraph>
-              <SheetFormField
-                label={t("mobile.marketplace.app.pasteLabel")}
-                placeholder={PASTE_PLACEHOLDER}
-                value={address}
-                autoCapitalize="none"
-                autoCorrect={false}
-                inputMode="url"
-                onChangeText={setAddress}
-              />
-            </View>
+            <SheetFormField
+              label={t("mobile.marketplace.app.pasteLabel")}
+              placeholder={RELAY_PASTE_PLACEHOLDER}
+              value={address}
+              autoCapitalize="none"
+              autoCorrect={false}
+              inputMode="url"
+              onChangeText={setAddress}
+            />
           ) : null}
           {signingIn?.paste ? (
             <Button
               className="bg-action"
               feedbackVariant="scale"
-              isDisabled={!address.trim()}
+              isDisabled={!address.trim() || connect.pasting}
               onPress={() => void connect.paste(address)}
             >
               <Button.Label className="text-action-foreground">{t("mobile.marketplace.app.finishSignIn")}</Button.Label>
@@ -186,13 +184,9 @@ export function MarketplaceAppConnectScreen() {
           )}
         </View>
       )}
-      {connect.error ? (
-        <Typography.Paragraph accessibilityRole="alert" className="px-1 text-danger-text">
-          {connect.error}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError error={connect.error} cause={connect.errorCause} className="px-1" />
       <View className="flex-row items-start justify-center gap-2 px-4">
-        <Lock color={String(muted)} size={14} strokeWidth={2} style={{ marginTop: 2 }} />
+        <Lock color={String(muted)} size={14} style={{ marginTop: 2 }} />
         <Typography.Paragraph type="body-xs" className="shrink text-grouped-secondary">
           {method.kind === "key" ? t("mobile.marketplace.app.keySecure") : t("mobile.marketplace.app.signInIntro")}
         </Typography.Paragraph>
@@ -201,7 +195,6 @@ export function MarketplaceAppConnectScreen() {
   );
 }
 
-/** One step of a browser sign-in: a done step has a check, the current one the accent, the rest wait. */
 function ConnectStep({ index, current, label }: { index: number; current: number; label: string }) {
   const [accent, muted, control] = useThemeColor(["accent", "muted", "surface-secondary"]);
   const done = index < current;
@@ -214,7 +207,7 @@ function ConnectStep({ index, current, label }: { index: number; current: number
           style={{ backgroundColor: done || active ? String(accent) : String(control) }}
         >
           {done ? (
-            <Check color="#ffffff" size={15} strokeWidth={2.8} />
+            <Check color="#ffffff" size={15} />
           ) : (
             <Typography.Paragraph
               className="font-semibold"

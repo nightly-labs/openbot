@@ -2,11 +2,9 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/settings";
 
 export const messages = {
-  // The language setting itself.
   "settings.language.title": "Langue",
   "settings.language.description": "OpenBot affiche les menus, les boutons et les messages dans cette langue.",
   "settings.language.system": "Langue du système",
-  // The logo color setting, General tab.
   "settings.appearance.title": "Apparence",
   "settings.appearance.theme.title": "Thème",
   "settings.appearance.theme.description":
@@ -26,6 +24,15 @@ export const messages = {
   "settings.codeFont.title": "Police du code",
   "settings.codeFont.description": "La police du code, des terminaux et des chemins de fichier.",
   "settings.codeFont.default": "Par défaut",
+  "settings.motion.title": "Mouvement",
+  "settings.backgroundBlur.title": "Flou d’arrière-plan",
+  "settings.backgroundBlur.description":
+    "Flou derrière les menus et les dialogues. Désactivé au départ sur un ordinateur sans GPU.",
+  "settings.movingFaces.title": "Visages d’agents animés",
+  "settings.movingFaces.description":
+    "Les visages des agents clignent et bougent. Immobiles au départ sur un ordinateur sans GPU.",
+  "settings.startupAnimation.title": "Animation de démarrage",
+  "settings.startupAnimation.description": "Affiche l’animation des agents pendant l’ouverture d’OpenBot.",
   "settings.logoColor.title": "Couleur du logo",
   "settings.logoColor.description": "Affichée dans le Dock, la barre des tâches et l’îlot dynamique.",
   "settings.logoColor.buildNote":
@@ -48,15 +55,17 @@ export const messages = {
   "settings.chatBackground.default": "Par défaut",
   "settings.chatBackdrop.title": "Arrière-plan de la fenêtre",
   "settings.chatBackdrop.description":
-    "Une scène, une image ou un GIF derrière toute la fenêtre sur cet appareil. Demandez une scène à un agent, puis choisissez « Utiliser comme arrière-plan » sur sa réponse.",
+    "Une scène, une image, un GIF ou une vidéo derrière toute la fenêtre sur cet appareil. Demandez une scène à un agent, puis choisissez « Utiliser comme arrière-plan » sur sa réponse.",
   "settings.chatBackdrop.none": "Aucun",
   "settings.chatBackdrop.pond": "Bassin à koïs",
   "settings.chatBackdrop.jellyfish": "Méduses",
   "settings.chatBackdrop.sunset": "Coucher de soleil rétro",
   "settings.chatBackdrop.snowfall": "Chute de neige",
   "settings.chatBackdrop.fireflies": "Lucioles",
-  "settings.chatBackdrop.upload": "Importer une image…",
-  "settings.chatBackdrop.uploadRefused": "Utilisez une image PNG, JPEG, GIF, WebP ou AVIF de 20 Mo au plus.",
+  "settings.chatBackdrop.coast": "Côte néon",
+  "settings.chatBackdrop.upload": "Importer…",
+  "settings.chatBackdrop.uploadRefused":
+    "Utilisez une image PNG, JPEG, GIF, WebP ou AVIF de 20 Mo au plus, ou une vidéo MP4 ou WebM de 100 Mo au plus.",
   "settings.chatBackdrop.saveFailed": "L’arrière-plan n’a pas été enregistré.",
   "settings.chatBackdrop.removeFailed": "L’arrière-plan n’a pas été supprimé.",
   "settings.chatColor.title": "Couleur du chat",
@@ -84,7 +93,6 @@ export const messages = {
   "settings.bubbleStyle.solid": "Plein",
   "settings.bubbleStyle.tint": "Teinte",
   "settings.bubbleStyle.classic": "Classique",
-  // The Settings window, General tab.
   "settings.appBehavior.title": "Comportement de l’application",
   "settings.conversations.title": "Conversations",
   "settings.launchAtLogin.title": "Lancer OpenBot à l’ouverture de session",
@@ -107,10 +115,16 @@ export const messages = {
   "settings.quitGuard.working": "Quand des agents travaillent",
   "settings.quitGuard.always": "Toujours",
   "settings.quitGuard.never": "Jamais",
+  "settings.useGpu.title": "Utiliser la carte graphique",
+  "settings.useGpu.description":
+    "Désactivez-la si l’îlot dynamique ou le dock des agents affiche des taches noires. Les animations sont moins fluides sans elle.",
+  "settings.useGpu.restartTitle": "Redémarrage nécessaire",
+  "settings.useGpu.restartDescription":
+    "OpenBot applique ce choix après un redémarrage. Il redémarre quand les agents sont inactifs.",
+  "settings.useGpu.restart": "Redémarrer OpenBot",
   "settings.externalLinks.title": "Ouvrir les liens externes dans",
   "settings.externalLinks.description":
-    "Les liens des discussions, des pages de connexion et de facturation s’ouvrent ici.",
-  // The two link targets. The saved value stays in English; only the label is translated.
+    "Les liens des discussions, des pages de connexion et de facturation s’ouvrent ici. Avec OpenBot, seuls les liens des discussions de la fenêtre principale avec des agents de cet ordinateur s’ouvrent dans OpenBot. Les autres liens s’ouvrent dans le navigateur par défaut.",
   "settings.externalLinks.defaultBrowser": "Navigateur par défaut",
   "settings.externalLinks.openbot": "OpenBot",
   "settings.externalLinks.defaultBrowserNamed": "Navigateur par défaut ({name})",
@@ -214,6 +228,87 @@ export const messages = {
   "settings.notificationMatrix.updateServer": "Mettez à jour OpenBot sur ce serveur pour choisir des agents",
   "settings.notificationMatrix.loading": "Chargement des agents…",
   "settings.notificationMatrix.loadFailed": "Impossible de charger les agents de ce serveur.",
+  "settings.notificationRules.defaultsDescription":
+    "Activez chaque type de notification que vous voulez. C'est le réglage par défaut pour tous les serveurs, agents et canaux.",
+  "settings.notificationRules.groupNeedsMe": "Quand un agent a besoin de moi",
+  "settings.notificationRules.groupUpdates": "Mises à jour",
+  "settings.notificationRules.kindInput": "Questions",
+  "settings.notificationRules.kindInputDetail": "Un agent vous pose une question et attend.",
+  "settings.notificationRules.kindApproval": "Validations",
+  "settings.notificationRules.kindApprovalDetail": "Un agent attend que vous autorisiez une commande.",
+  "settings.notificationRules.kindSignIn": "Connexions",
+  "settings.notificationRules.kindSignInDetail": "Un fournisseur ou un site vous demande de vous connecter.",
+  "settings.notificationRules.kindBrowser": "Passages du navigateur",
+  "settings.notificationRules.kindBrowserDetail": "Un agent vous donne le navigateur pour une étape.",
+  "settings.notificationRules.kindReply": "Réponses aux tâches",
+  "settings.notificationRules.kindReplyDetail": "Un agent termine une tâche et répond.",
+  "settings.notificationRules.kindFailed": "Échecs",
+  "settings.notificationRules.kindFailedDetail": "Une tâche s'arrête à cause d'une erreur.",
+  "settings.notificationRules.kindWorkflow": "Résultats de routines",
+  "settings.notificationRules.kindWorkflowDetail": "Une routine ou un workflow se termine.",
+  "settings.notificationRules.kindChannel": "Messages de canal",
+  "settings.notificationRules.kindChannelDetail": "Un nouveau message dans un canal que vous avez rejoint.",
+  "settings.notificationRules.kindThread": "Réponses de fil",
+  "settings.notificationRules.kindThreadDetail": "Une réponse dans un fil secondaire que vous suivez.",
+  "settings.notificationRules.exceptions": "Exceptions",
+  "settings.notificationRules.exceptionsDescription":
+    "Serveurs, agents et canaux avec leurs propres notifications, appareils ou mode muet.",
+  "settings.notificationRules.editFor": "Modifier les notifications de {name}",
+  "settings.notificationRules.addException": "Ajouter une exception",
+  "settings.notificationRules.wholeServer": "Tout le serveur",
+  "settings.notificationRules.offline": "Hors ligne. Vous pourrez le modifier quand le serveur sera de retour.",
+  "settings.notificationRules.loadFailed": "Impossible de charger les notifications de ce serveur.",
+  "settings.notificationRules.unknownAgent": "Agent supprimé",
+  "settings.notificationRules.unknownChannel": "Canal supprimé",
+  "settings.notificationRules.usesServer": "Suit {server} : {summary}",
+  "settings.notificationRules.deviceOnly": "{device} uniquement",
+  "settings.notificationRules.noDevices": "Aucun appareil",
+  "settings.notificationRules.betweenDevices": "Entre appareils",
+  "settings.notificationRules.phoneWhenAway": "Envoyer à mon téléphone seulement quand je suis absent",
+  "settings.notificationRules.phoneWhenAwayDetail":
+    "Quand vous utilisez OpenBot sur un ordinateur, votre téléphone et votre montre restent silencieux. Ils reçoivent la notification quand vous êtes absent.",
+  "settings.notificationRules.awayAfter": "Absent après",
+  "settings.notificationRules.awayAfterDetail": "Temps sans clavier ni souris sur l'ordinateur.",
+  "settings.notificationRules.awaySeconds": "{seconds} s",
+  "settings.notificationRules.awayMinutes": "{minutes} min",
+  "settings.notificationRules.kindServer": "Serveur",
+  "settings.notificationRules.kindAgentOn": "Agent sur {server}",
+  "settings.notificationRules.kindChannelOn": "Canal sur {server}",
+  "settings.notificationRules.notifications": "Notifications",
+  "settings.notificationRules.levelsOf": "Notifications de {name}",
+  "settings.notificationRules.defaultFollows": "Par défaut, suit « Ce qui vous est signalé ».",
+  "settings.notificationRules.defaultUses": "Par défaut : suit {server} : {summary}.",
+  "settings.notificationRules.useDefault": "Par défaut",
+  "settings.notificationRules.levelDefault": "Par défaut",
+  "settings.notificationRules.levelAll": "Tout",
+  "settings.notificationRules.levelNeedsMe": "Si besoin",
+  "settings.notificationRules.levelNeedsMeDetail": "Questions, validations, connexions et passages du navigateur",
+  "settings.notificationRules.levelNothing": "Rien",
+  "settings.notificationRules.levelCustom": "Personnalisé",
+  "settings.notificationRules.levelCustomDetail": "Choisir chaque type",
+  "settings.notificationRules.sendTo": "Envoyer à",
+  "settings.notificationRules.sendToServer": "Les appareils qui reçoivent les notifications de ce serveur.",
+  "settings.notificationRules.sendToAgent": "Les appareils qui reçoivent les notifications de cet agent.",
+  "settings.notificationRules.sendToChannel": "Les appareils qui reçoivent les notifications de ce canal.",
+  "settings.notificationRules.deviceComputer": "Ordinateur",
+  "settings.notificationRules.deviceComputerDetail": "L'app de bureau et le navigateur",
+  "settings.notificationRules.devicePhone": "Téléphone",
+  "settings.notificationRules.devicePhoneDetail": "L'app mobile et la montre",
+  "settings.notificationRules.mute": "Muet",
+  "settings.notificationRules.muteFor": "Rendre {name} muet",
+  "settings.notificationRules.muteServer":
+    "Le mode muet arrête un temps les autres notifications de ce serveur sur tous vos appareils. Les questions et validations vous arrivent toujours.",
+  "settings.notificationRules.muteAgent":
+    "Le mode muet arrête un temps les autres notifications de cet agent sur tous vos appareils. Les questions et validations vous arrivent toujours.",
+  "settings.notificationRules.muteChannel":
+    "Le mode muet arrête un temps les autres notifications de ce canal sur tous vos appareils. Les questions et validations vous arrivent toujours.",
+  "settings.notificationRules.muteOff": "Non",
+  "settings.notificationRules.muteUntilTomorrow": "Jusqu'à demain",
+  "settings.notificationRules.noteServer": "Les agents de ce serveur suivent ce choix s'ils n'ont pas le leur.",
+  "settings.notificationRules.noteAgent": "Aussi dans les réglages de l'agent.",
+  "settings.notificationRules.removeException": "Supprimer l'exception",
+  "settings.notificationRules.olderServers":
+    "Ces serveurs ont besoin d'une mise à jour d'OpenBot pour les choix ci-dessus.",
   "settings.desktopNotifications.title": "Notifications de bureau",
   "settings.desktopNotifications.description": "Afficher une notification lorsqu’un agent a besoin de votre attention.",
   "settings.notificationPreview.title": "Afficher l’aperçu du message",
@@ -247,7 +342,7 @@ export const messages = {
   "settings.notch.xwayland.description":
     "Sous Wayland, OpenBot doit utiliser XWayland pour afficher l’îlot dynamique au-dessus des autres apps. D’ici là, l’îlot ne s’affiche pas.",
   "settings.notch.xwayland.unsupported":
-    "Sous Wayland sans XWayland, l’îlot dynamique ne peut pas s’afficher au-dessus des autres apps.",
+    "Sur ce bureau Wayland, l’îlot dynamique ne peut pas s’afficher au-dessus des autres apps.",
   "settings.notch.xwayland.restart": "Redémarrer",
   "settings.notch.idle.title": "Afficher l’îlot au repos",
   "settings.notch.idle.description": "Afficher le logo OpenBot et un message d’accueil lorsqu’aucun état n’est actif.",
@@ -278,8 +373,11 @@ export const messages = {
   "settings.agentDock.xwayland.description":
     "Sous Wayland, OpenBot doit utiliser XWayland pour afficher le dock au-dessus des autres apps. D’ici là, le dock s’affiche dans la fenêtre OpenBot.",
   "settings.agentDock.xwayland.unsupported":
-    "Sous Wayland sans XWayland, le dock ne peut pas s’afficher au-dessus des autres apps. Il s’affiche dans la fenêtre OpenBot.",
+    "Sur ce bureau Wayland, le dock ne peut pas s’afficher au-dessus des autres apps. Il s’affiche dans la fenêtre OpenBot.",
   "settings.agentDock.xwayland.restart": "Redémarrer",
+  "settings.agentDock.noCompositor.title": "Dans la fenêtre OpenBot",
+  "settings.agentDock.noCompositor.description":
+    "Votre bureau ne peut pas afficher de fenêtres transparentes : le dock s’affiche donc dans la fenêtre OpenBot. Pour l’afficher au-dessus des autres apps, activez les effets de bureau (un compositeur) dans les réglages du système, puis redémarrez OpenBot.",
   "settings.agentDock.display.title": "Écran",
   "settings.agentDock.display.description":
     "Si cet écran n’est pas connecté, le dock passe sur l’écran de la fenêtre OpenBot.",
@@ -314,7 +412,6 @@ export const messages = {
     "Activé : les métadonnées d’utilisation et de fiabilité sont envoyées aux services analytiques auto-hébergés d’OpenBot avec l’identifiant et l’e-mail de votre compte, ainsi que les sites web que vous et vos agents visitez, l’utilisation des outils et un résumé quotidien de votre configuration. Désactivé : seule l’utilisation de base, comme les tours et le nombre de tokens, est envoyée avec un identifiant d’installation aléatoire. Les conversations, fichiers et prompts ne sont jamais envoyés.",
   "settings.analytics.webDescription":
     "Activé : les métadonnées d’utilisation et de fiabilité sont envoyées aux services analytiques auto-hébergés d’OpenBot avec l’identifiant et l’e-mail de votre compte. Désactivé : les mêmes métadonnées sont envoyées avec un identifiant d’installation aléatoire uniquement. Les conversations, fichiers et prompts ne sont jamais envoyés. Ce réglage s’applique à ce navigateur.",
-  // The Settings window shell: its tab list, headers and save bar.
   "settings.tab.general.title": "Général",
   "settings.tab.general.description": "Choisir le fonctionnement des discussions et ce qu’OpenBot partage.",
   "settings.tab.agents.title": "Agents",
@@ -484,9 +581,9 @@ export const messages = {
   "settings.profile.share.copyFailed": "Impossible de copier l’image.",
   "settings.profile.share.createFailed": "Impossible de créer l’image.",
   "settings.profile.share.fileName": "openbot-activity.png",
-  // The text in the image to share.
   "settings.profile.share.caption": "Mes six derniers mois avec OpenBot",
   "settings.profile.activity.title": "Activité sur cet ordinateur",
+  "settings.profile.activity.serverTitle": "Activité sur {server}",
   "settings.profile.activity.activeDays": {
     one: "{count} jour actif sur un an",
     other: "{count} jours actifs sur un an",
@@ -494,7 +591,6 @@ export const messages = {
   "settings.profile.activity.empty": "Aucune activité pour l’instant",
   "settings.profile.activity.loading": "Chargement de l’activité…",
   "settings.profile.activity.loadFailed": "Impossible de charger votre activité.",
-  // {tokens} is a short number, such as 1.2M.
   "settings.profile.activity.heatmapLabel": {
     one: "{tokens} jetons en {count} jour actif sur un an",
     other: "{tokens} jetons en {count} jours actifs sur un an",
@@ -525,6 +621,52 @@ export const messages = {
   "settings.profile.account.title": "Compte",
   "settings.profile.email.title": "E-mail",
   "settings.profile.email.description": "Utilisé pour vous connecter à OpenBot.",
+  "settings.profile.deletion.title": "Supprimer le compte",
+  "settings.profile.deletion.description":
+    "OpenBot supprime votre compte {days} jours après votre confirmation. Vous pouvez annuler la suppression d’ici là.",
+  "settings.profile.deletion.paidPlans": {
+    one: "Vous payez {count} offre. Résiliez-la dans « Facturation », puis attendez la fin de sa période payée.",
+    other: "Vous payez {count} offres. Résiliez-les dans « Facturation », puis attendez la fin de leur période payée.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "Vous possédez {count} serveur que d’autres personnes utilisent. Retirez ces personnes ou transférez le serveur à un nouveau propriétaire.",
+    other:
+      "Vous possédez {count} serveurs que d’autres personnes utilisent. Retirez ces personnes ou transférez les serveurs à de nouveaux propriétaires.",
+  },
+  "settings.profile.deletion.openBilling": "Ouvrir Facturation",
+  "settings.profile.deletion.action": "Supprimer le compte",
+  "settings.profile.deletion.scheduledTitle": "Suppression planifiée",
+  "settings.profile.deletion.daysLeft": { one: "Dans {count} jour", other: "Dans {count} jours" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot supprimera votre compte le {date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "Si, à cette date, vous payez encore une offre ou possédez un serveur que d’autres personnes utilisent, OpenBot annule la suppression.",
+  "settings.profile.deletion.cancel": "Annuler la suppression",
+  "settings.profile.deletion.cancelled": "La suppression du compte est annulée. Votre compte est conservé.",
+  "settings.profile.deletion.loadFailed": "Impossible de charger l’état de la suppression du compte.",
+  "settings.profile.deletion.scheduleFailed": "Impossible de planifier la suppression du compte. Veuillez réessayer.",
+  "settings.profile.deletion.scheduleBlocked":
+    "Vous ne pouvez pas supprimer le compte maintenant. Vous payez une offre ou possédez un serveur que d’autres personnes utilisent.",
+  "settings.profile.deletion.cancelFailed": "Impossible d’annuler la suppression du compte. Veuillez réessayer.",
+  "settings.profile.deletion.dialog.title": "Supprimer votre compte ?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot supprime votre compte {days} jours après votre confirmation. D’ici là, vous pouvez annuler la suppression.",
+  "settings.profile.deletion.dialog.timeline": "Ce qui se passe",
+  "settings.profile.deletion.dialog.today": "Aujourd’hui",
+  "settings.profile.deletion.dialog.todayDetail":
+    "La suppression est planifiée. Vous restez connecté et pouvez l’annuler dans Réglages.",
+  "settings.profile.deletion.dialog.endDetail":
+    "OpenBot supprime le compte. Après cette date, vous ne pourrez plus le récupérer.",
+  "settings.profile.deletion.dialog.deleted": "Supprimé",
+  "settings.profile.deletion.dialog.deletedProfile": "Votre profil, votre nom et votre photo",
+  "settings.profile.deletion.dialog.deletedSessions": "Vos connexions sur tous les ordinateurs et téléphones",
+  "settings.profile.deletion.dialog.deletedServers":
+    "La connexion de vos serveurs à OpenBot, vos adhésions et vos invitations en attente",
+  "settings.profile.deletion.dialog.kept": "Conservé",
+  "settings.profile.deletion.dialog.keptLocal":
+    "Les agents, discussions et fichiers sur vos ordinateurs et serveurs. Ils ne les ont jamais quittés.",
+  "settings.profile.deletion.dialog.keptInvoices": "Les factures, car la loi les exige.",
+  "settings.profile.deletion.dialog.hold": "Maintenir pour supprimer le compte",
+  "settings.profile.deletion.dialog.holdHint": "Maintenez le bouton enfoncé pendant 2 secondes.",
   "settings.profile.sessions.title": "Sessions du compte",
   "settings.profile.sessions.description":
     "Les sessions restent connectées jusqu’à ce que vous vous déconnectiez ou que vous les déconnectiez. La déconnexion met aussi fin aux connexions distantes actives de ce compte.",
@@ -544,12 +686,14 @@ export const messages = {
   "settings.profile.sessions.disconnectConfirm.description":
     "Cet appareil est déconnecté de votre compte. Il doit se connecter à nouveau pour accéder au compte.",
   "settings.updates.title": "Mises à jour d’OpenBot",
-  "settings.updates.track.title": "Canal de mise à jour",
-  "settings.updates.track.description": "Le canal Stable reçoit les versions testées d’OpenBot.",
-  "settings.updates.track.stable": "Stable",
+  "settings.updates.earlyAccess.title": "Accès anticipé",
+  "settings.updates.earlyAccess.description":
+    "OpenBot reçoit chaque version pendant son déploiement, avant la plupart des ordinateurs.",
   "settings.updates.version": "Version {version}",
   "settings.updates.versionUnknown": "Inconnue",
+  "settings.updates.earlyAccess.unstable": "Peut être instable",
   "settings.updates.followsStable": "Les mises à jour suivent le canal Stable.",
+  "settings.updates.followsEarlyAccess": "Les mises à jour suivent le canal Accès anticipé.",
   "settings.updates.unavailable": "Mises à jour indisponibles",
   "settings.updates.autoDownload.title": "Télécharger automatiquement les mises à jour",
   "settings.updates.autoDownload.description": "Télécharger les nouvelles versions dès qu’elles sont disponibles.",
@@ -564,12 +708,16 @@ export const messages = {
   "settings.updates.host.failed": "La mise à jour gérée a échoué. Contactez l’administrateur de ce Mac.",
   "settings.updates.status.idle": "Recherchez les mises à jour pour obtenir la dernière version Stable.",
   "settings.updates.status.checking": "Recherche de mises à jour sur le canal Stable…",
+  "settings.updates.status.idleEarlyAccess":
+    "Recherchez les mises à jour pour trouver la dernière version du canal Accès anticipé.",
+  "settings.updates.status.checkingEarlyAccess": "Recherche de mises à jour sur le canal Accès anticipé…",
   "settings.updates.status.available": "{target} est disponible au téléchargement.",
   "settings.updates.status.downloading": "Téléchargement de {target}…",
   "settings.updates.status.downloadingProgress": "Téléchargement de {target} · {progress}",
   "settings.updates.status.ready": "{target} est prête. Redémarrez pour l’appliquer.",
   "settings.updates.status.installing": "Redémarrage pour appliquer {target}…",
   "settings.updates.status.upToDate": "OpenBot est à jour sur le canal Stable.",
+  "settings.updates.status.upToDateEarlyAccess": "OpenBot est à jour sur le canal Accès anticipé.",
   "settings.updates.status.staged":
     "{target} est déployé progressivement. Recherchez les mises à jour pour l'obtenir maintenant.",
   "settings.updates.status.checkFailed": "OpenBot n’a pas pu rechercher les mises à jour. Réessayez.",
@@ -619,6 +767,8 @@ export const messages = {
   "settings.hostedServers.state.planEnded": "Forfait terminé",
   "settings.hostedServers.state.creating": "Création",
   "settings.hostedServers.state.starting": "Démarrage",
+  "settings.hostedServers.state.restoring": "Restauration des données",
+  "settings.hostedServers.state.moving": "Déplacement vers {plan}",
   "settings.hostedServers.state.running": "En marche",
   "settings.hostedServers.state.stopping": "Arrêt en cours",
   "settings.hostedServers.state.stopped": "Arrêté",
@@ -629,6 +779,8 @@ export const messages = {
   "settings.hostedServers.paymentDescription": "La configuration commence quand Stripe confirme le paiement.",
   "settings.hostedServers.planEndedDescription":
     "Le forfait a pris fin, donc le serveur s’est arrêté. Ses données sont conservées. Renouvelez le forfait pour le démarrer.",
+  "settings.hostedServers.planEndedKeptUntil":
+    "Le forfait a pris fin, donc le serveur s’est arrêté. Ses données sont conservées jusqu’au {date}. Renouvelez le forfait avant cette date pour le démarrer.",
   "settings.hostedServers.pay": "Ouvrir la page de paiement",
   "settings.hostedServers.payLabel": "Ouvrir la page de paiement de {name}",
   "settings.hostedServers.renew": "Renouveler le forfait",
@@ -668,7 +820,6 @@ export const messages = {
   "settings.hostedServers.plan.standard.summary": "Pour une petite équipe avec des routines quotidiennes.",
   "settings.hostedServers.plan.pro.name": "Pro",
   "settings.hostedServers.plan.pro.summary": "Pour de nombreux agents et un usage intensif du navigateur.",
-  // The Voice tab: dictation models and the dictation language.
   "settings.voice.dictation.section": "Dictée",
   "settings.voice.model.parakeet.description": "Rapide. Détecte seul la langue parlée, parmi 25 langues européennes.",
   "settings.voice.model.parakeetUnified.description":
@@ -691,8 +842,8 @@ export const messages = {
     "La langue que vous parlez. « Automatique » la détecte à partir de l’enregistrement.",
   "settings.voice.language.modelLanguages":
     "La langue que vous parlez. Ce modèle ne connaît que ces langues et ne détecte pas la langue lui-même.",
-  "settings.voice.language.modelDetects":
-    "Parakeet détecte seul la langue parlée. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet détecte seul la langue parlée. S’il écrit dans la mauvaise langue, choisissez votre langue ici. La dictée utilise alors Whisper large-v3 turbo ({size}), et le texte ne s’affiche qu’après l’arrêt.",
   "settings.voice.language.englishOnly":
     "Bark reconnaît uniquement l’anglais. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -737,7 +888,98 @@ export const messages = {
   "settings.voice.speech.sample": "Bonjour. Voici comment vos réponses sonneront.",
   "settings.voice.speech.listenFailed": "Impossible de lire l’extrait.",
   "settings.voice.live.section": "Voix en direct",
+  "settings.voice.talk.section": "Conversation vocale",
+  "settings.voice.talkKey.title": "Touche pour parler",
+  "settings.voice.talkKey.description": "Maintenez ces touches enfoncées pour parler dans une conversation vocale.",
+  "settings.voice.talkKey.change": "Changer la touche pour parler",
+  "settings.voice.talkKey.recording": "Appuyez sur les touches",
+  "settings.voice.talkKey.refused": "Ajoutez une autre touche",
+  "settings.voice.talkKey.reset": "Rétablir",
+  "settings.tab.keyboard.title": "Clavier",
+  "settings.tab.keyboard.description": "Modifiez les raccourcis clavier sur cet appareil.",
+  "settings.shortcuts.section": "Raccourcis",
+  "settings.shortcuts.fixed.section": "Raccourcis fixes",
+  "settings.shortcuts.command.newThread": "Nouveau fil",
+  "settings.shortcuts.command.previousThread": "Fil précédent",
+  "settings.shortcuts.command.nextThread": "Fil suivant",
+  "settings.shortcuts.command.newAgent": "Nouvel agent",
+  "settings.shortcuts.command.globalSearch": "Tout rechercher",
+  "settings.shortcuts.command.searchChat": "Rechercher dans le chat",
+  "settings.shortcuts.command.focusComposer": "Aller à la zone de message",
+  "settings.shortcuts.command.back": "Précédent",
+  "settings.shortcuts.command.forward": "Suivant",
+  "settings.shortcuts.command.toggleSidebar": "Afficher ou masquer la barre latérale",
+  "settings.shortcuts.command.showShortcuts": "Afficher les raccourcis clavier",
+  "settings.shortcuts.command.openSettings": "Ouvrir les réglages",
+  "settings.shortcuts.command.stopAllAgents": "Arrêter tous les agents",
+  "settings.shortcuts.command.switchServer": "Changer de serveur",
+  "settings.shortcuts.command.zoom": "Zoom",
+  "settings.shortcuts.refused.invalid": "Ajoutez une touche de modification",
+  "settings.shortcuts.refused.reserved": "Le système utilise ce raccourci",
+  "settings.shortcuts.refused.taken": "Utilisé par {command}",
+  "settings.shortcuts.recording": "Appuyez sur les touches",
+  "settings.shortcuts.change": "Modifier le raccourci de {command}",
+  "settings.shortcuts.reset": "Rétablir",
+  "settings.shortcuts.resetAll": "Tout rétablir",
   "settings.voice.live.signIn": "Connectez-vous à Codex avec votre compte ChatGPT pour utiliser la voix en direct.",
+  "settings.voice.live.account": "Compte",
+  "settings.voice.live.accountAutomatic": "Automatique",
+  "settings.voice.live.accountDescription":
+    "Le compte ChatGPT qu'utilise la voix en direct. Choisissez un compte dont l'abonnement inclut la voix.",
+  "settings.voice.recognition.title": "Reconnaissance vocale",
+  "settings.voice.recognition.changeLabel": "Modifier le modèle de reconnaissance vocale",
+  "settings.voice.replyVoice.title": "Voix des réponses",
+  "settings.voice.replyVoice.changeLabel": "Modifier le modèle de voix des réponses",
+  "settings.voice.model.change": "Modifier",
+  "settings.voice.model.badge.recommended": "Recommandé",
+  "settings.voice.model.badge.fastest": "Plus rapide",
+  "settings.voice.model.badge.accurate": "Plus précis",
+  "settings.voice.model.badge.new": "Nouveau",
+  "settings.voice.model.speed": "Vitesse",
+  "settings.voice.model.speedLabel": "Vitesse : {speed}",
+  "settings.voice.model.speed.slow": "Lente",
+  "settings.voice.model.speed.medium": "Moyenne",
+  "settings.voice.model.speed.fast": "Rapide",
+  "settings.voice.model.speed.fastest": "La plus rapide",
+  "settings.voice.model.gradeLabel": "{language} : {grade}",
+  "settings.voice.model.notSupported": "non pris en charge",
+  "settings.voice.model.allLanguages": "Toutes",
+  "settings.voice.model.inUse": "Utilisé",
+  "settings.voice.model.useNamed": "Utiliser {name}",
+  "settings.voice.model.search": "Rechercher des modèles",
+  "settings.voice.model.filter": "Afficher",
+  "settings.voice.model.filter.all": "Tous",
+  "settings.voice.model.filter.local": "Cet ordinateur",
+  "settings.voice.model.filter.cloud": "Cloud",
+  "settings.voice.model.suggested": "Suggérés pour {languages}",
+  "settings.voice.model.changeLanguages": "Modifier les langues",
+  "settings.voice.model.other": "Autres modèles",
+  "settings.voice.model.results": "Résultats",
+  "settings.voice.model.noMatches": "Aucun modèle ne correspond à la recherche.",
+  "settings.voice.model.noSuggested": "Aucun modèle ici ne connaît bien toutes vos langues.",
+  "settings.voice.model.gradeHelp":
+    "Les notes sont l’estimation d’OpenBot de la façon dont un modèle connaît chacune de vos langues, de A (la meilleure) à C. Avec 3 langues ou plus, la ligne affiche la note la plus faible. Un tiret signifie que le modèle ne prend pas en charge la langue.",
+  "settings.voice.model.parakeetUltra.description":
+    "Moins d’erreurs que Parakeet TDT, dans les mêmes 25 langues européennes. Détecte seul la langue parlée.",
+  "settings.voice.model.qwen.description":
+    "Plus lent. 30 langues, aussi le chinois mélangé à l’anglais. Détecte seul la langue parlée.",
+  "settings.voice.model.senseVoice.description": "Rapide. Chinois, cantonais, japonais, coréen et anglais.",
+  "settings.voice.model.zipformerThai.description": "Rapide. Thaï uniquement. Téléchargement léger.",
+  "settings.voice.language.findsItself":
+    "Ce modèle détecte seul la langue parlée. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
+  "settings.voice.language.thaiOnly":
+    "Zipformer Thai reconnaît uniquement le thaï. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
+  "settings.voice.languages.title": "Langues préférées",
+  "settings.voice.languages.description":
+    "Les modèles qui connaissent bien ces langues s’affichent en premier, comme suggestions.",
+  "settings.voice.languages.edit": "Modifier les langues préférées",
+  "settings.voice.languages.dialogDescription":
+    "OpenBot suggère les modèles vocaux qui connaissent le mieux ces langues.",
+  "settings.voice.languages.search": "Rechercher des langues",
+  "settings.voice.languages.chosen": "Vos langues",
+  "settings.voice.languages.all": "Toutes les langues",
+  "settings.voice.languages.noMatches": "Aucune langue ne correspond à la recherche.",
+  "settings.voice.languages.limit": "Vous pouvez choisir jusqu’à {limit} langues.",
   "settings.transfer.title": "Déplacer ce serveur vers un autre ordinateur",
   "settings.transfer.lede":
     "Vos agents, leurs compétences, routines, souvenirs et fichiers sont réunis dans un seul fichier.",
@@ -796,6 +1038,13 @@ export const messages = {
   "settings.transfer.import.lede": "Choisissez le fichier exporté depuis l’autre serveur. Son nom se termine par .zip.",
   "settings.transfer.import.choose": "Choisir un fichier…",
   "settings.transfer.import.reading": "Lecture du fichier…",
+  "settings.transfer.upload.label": "Envoi vers le serveur",
+  "settings.transfer.upload.sending": "Envoi du fichier…",
+  "settings.transfer.upload.sent": "{sent} sur {total} envoyés",
+  "settings.transfer.upload.serverReading": "Le serveur lit le fichier…",
+  "settings.transfer.upload.etaSoon": "Moins d’une minute restante",
+  "settings.transfer.upload.etaMinutes": "Environ {minutes} min restantes",
+  "settings.transfer.upload.etaHours": "Environ {hours} h {minutes} min restantes",
   "settings.transfer.import.openFailed": "Impossible d’ouvrir le fichier",
   "settings.transfer.import.contains": "Ce fichier contient",
   "settings.transfer.import.source": "OpenBot {version} · exporté le {date}",
@@ -833,8 +1082,14 @@ export const messages = {
   "settings.transfer.copy.noAgents": "Ce serveur n’a aucun agent.",
   "settings.transfer.copy.new": "Nouveau",
   "settings.transfer.copy.notCopied":
-    "Leurs canaux et le dossier partagé sont aussi copiés. Les clés d’API, les connexions, les connecteurs et l’historique des chats ne sont pas copiés. Configurez-les à nouveau sur l’autre serveur.",
+    "Leurs canaux, flux de routines, workflows et le dossier partagé sont aussi copiés. Les clés d’API, les connexions, les connecteurs et l’historique des chats ne sont pas copiés. Configurez-les à nouveau sur l’autre serveur.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Leurs canaux, flux de routines et workflows sont aussi copiés. Les clés d’API, les connexions, les connecteurs et l’historique des chats ne sont pas copiés. Configurez-les à nouveau sur l’autre serveur.",
   "settings.transfer.copy.submit": { one: "Copier {count} agent", other: "Copier {count} agents" },
+  "settings.transfer.copy.duplicatesTitle": "Copier des agents en double ?",
+  "settings.transfer.copy.duplicatesDescription":
+    "{server} a déjà des agents avec ces noms : {names}. La copie ajoute un deuxième agent pour chacun. Chaque copie est un agent distinct, avec ses propres discussions, fichiers et souvenirs.",
+  "settings.transfer.copy.duplicatesConfirm": "Copier les doublons",
   "settings.transfer.copy.copying": "Copie…",
   "settings.transfer.copy.done": {
     one: "{count} agent copié vers {server}.",
@@ -843,4 +1098,9 @@ export const messages = {
   "settings.transfer.copy.open": "Ouvrir {server}",
   "settings.transfer.copy.loadFailed": "Les agents n’ont pas pu être lus",
   "settings.transfer.copy.failed": "La copie n’a pas abouti",
+  "settings.profile.extensionSignIn.title": "Demandes de connexion de l’extension",
+  "settings.profile.extensionSignIn.snoozed": "Masquées jusqu’à {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Masquées jusqu’à ce que vous les réactiviez.",
+  "settings.profile.extensionSignIn.turnOn": "Réactiver",
+  "settings.profile.extensionSignIn.failed": "Impossible de réactiver les demandes de connexion.",
 } as const satisfies PartialTranslation<typeof source>;

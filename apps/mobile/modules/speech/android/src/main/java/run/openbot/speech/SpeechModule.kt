@@ -9,8 +9,11 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.PlaybackParams
+import android.media.audiofx.AcousticEchoCanceler
 import android.net.Uri
 import android.os.Build
+import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.InputMethodSubtype
 import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
@@ -24,16 +27,24 @@ import expo.modules.kotlin.typedarray.Uint8Array
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /** One part of a reply that waits to play. A null id is the signal that ends the playback thread. */
 private class SpeechPart(val id: String?, val samples: FloatArray, val sampleRate: Int, val generation: Int)
 
+private class WrittenPart(val id: String, val end: Long, val duration: Long, val generation: Int)
+
 private class SpeechModelException : CodedException("ERR_SPEECH_MODEL", "The speech model could not load.", null)
 
 private class CapturePermissionException : CodedException("ERR_CAPTURE_PERMISSION", "Microphone access is off.", null)
+
+private class SpeakerModelException : CodedException("ERR_SPEAKER_MODEL", "The speaker model is not loaded.", null)
+
+private class SpeakerEmbeddingException : CodedException("ERR_SPEAKER_EMBEDDING", "The voice was too short.", null)
 
 private class CaptureException : CodedException("ERR_CAPTURE", "The microphone could not start.", null)
 
@@ -45,6 +56,13 @@ private val CALL_HEADSETS = setOf(
   AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
   AudioDeviceInfo.TYPE_BLE_HEADSET,
 )
+
+private fun keyboardLocale(subtype: InputMethodSubtype): Locale {
+  if (subtype.languageTag.isNotEmpty()) return Locale.forLanguageTag(subtype.languageTag)
+  @Suppress("DEPRECATION")
+  val legacy = subtype.locale
+  return Locale.forLanguageTag(legacy.split('_').take(2).joinToString("-"))
+}
 
 /** A path from a `file://` URI, as the app's file system API names its files, or a plain path. */
 private fun pathOf(location: String): String =
@@ -64,11 +82,16 @@ class SpeechModule : Module() {
   @Volatile private var track: AudioTrack? = null
   /** The speed of every part. 1 is normal speed; the pitch stays the same. */
   @Volatile private var speed = 1f
+  @Volatile private var paused = false
+  @Volatile private var conversationCall = false
+  private var trackCall = false
   private var playback: Thread? = null
   /** The audio mode before GPT live voice set the call mode; null while no call runs. */
   private var callModeBefore: Int? = null
+  private var callBluetoothScoStarted = false
   /** Only the recognition executor reads and writes it. */
   private var recognizer: OfflineSpeechRecognizer? = null
+  private var speakerModel: SpeakerModel? = null
   private val recognition = Executors.newSingleThreadExecutor()
   private val captureExecutor = Executors.newSingleThreadExecutor()
   private val capture = SpeechCapture(
@@ -76,12 +99,44 @@ class SpeechModule : Module() {
     recognition = recognition,
     recognizer = { recognizer },
     send = { name, body -> sendEvent(name, body) },
+    interrupt = {
+      pausePlayback()
+      sendEvent("onInterruption", emptyMap<String, Any?>())
+    },
+    assets = { appContext.reactContext?.assets },
+    replyInHeadphones = { replyInHeadphones() },
   )
+
+  private fun audioManager(): AudioManager? =
+    appContext.reactContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+
+  private fun replyInHeadphones(): Boolean {
+    val audio = audioManager() ?: return false
+    val outputs = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type }
+    return outputs.any { it in CALL_HEADSETS || it == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+  }
+
+  private fun pausePlayback() {
+    paused = true
+    try {
+      track?.pause()
+    } catch (error: IllegalStateException) {
+    }
+  }
 
   override fun definition() = ModuleDefinition {
     Name("OpenBotSpeech")
 
-    Events("onSpeechStart", "onSpeechDone", "onSpeechError", "onCaptureLevel", "onCaptureAudio", "onCaptureText", "onCaptureEnd")
+    Events(
+      "onSpeechStart",
+      "onSpeechDone",
+      "onSpeechError",
+      "onCaptureLevel",
+      "onCaptureAudio",
+      "onCaptureText",
+      "onCaptureEnd",
+      "onInterruption",
+    )
 
     OnCreate {
       playback = Thread({ playLoop() }, "openbot-speech-playback").apply { start() }
@@ -148,6 +203,18 @@ class SpeechModule : Module() {
       loadRecognizer(location, RecognizerModel.QWEN3_ASR, threads, promise)
     }
 
+    AsyncFunction("loadWhisperRecognizer") { location: String, threads: Int, promise: Promise ->
+      loadRecognizer(location, RecognizerModel.WHISPER, threads, promise)
+    }
+
+    AsyncFunction("loadZipformerRecognizer") { location: String, threads: Int, promise: Promise ->
+      loadRecognizer(location, RecognizerModel.ZIPFORMER, threads, promise)
+    }
+
+    AsyncFunction("loadSenseVoiceRecognizer") { location: String, threads: Int, promise: Promise ->
+      loadRecognizer(location, RecognizerModel.SENSE_VOICE, threads, promise)
+    }
+
     /** Frees the recognizer, such as before its files are deleted. */
     AsyncFunction("unloadRecognizer") { promise: Promise ->
       recognition.execute {
@@ -157,7 +224,56 @@ class SpeechModule : Module() {
       }
     }
 
-    /** Opens the microphone: `transcribe` recognizes speech with the loaded recognizer, `stream` sends the audio. */
+    AsyncFunction("loadSpeakerModel") { location: String, threads: Int, promise: Promise ->
+      recognition.execute {
+        val model = SpeakerModel.load(pathOf(location), threads)
+        if (model == null) {
+          promise.reject(SpeakerModelException())
+          return@execute
+        }
+        val previous = speakerModel
+        speakerModel = model
+        captureExecutor.execute {
+          capture.useSpeakerModel(model)
+          previous?.release()
+        }
+        promise.resolve(null)
+      }
+    }
+
+    AsyncFunction("unloadSpeakerModel") { promise: Promise ->
+      recognition.execute {
+        val model = speakerModel
+        speakerModel = null
+        captureExecutor.execute {
+          capture.useSpeakerModel(null)
+          model?.release()
+        }
+        promise.resolve(null)
+      }
+    }
+
+    AsyncFunction("speakerEmbedding") { pcm: Uint8Array, promise: Promise ->
+      val bytes = ByteArray(pcm.byteLength).also { pcm.read(it, 0, pcm.byteLength) }
+      recognition.execute {
+        val model = speakerModel
+        if (model == null) {
+          promise.reject(SpeakerModelException())
+          return@execute
+        }
+        val shorts = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        val samples = FloatArray(shorts.remaining()) { shorts.get(it) / 32_768f }
+        val embedding = profileEmbedding(model, capture.speechOnlySamples(samples), CAPTURE_SAMPLE_RATE * 3 / 2)
+        if (embedding == null) promise.reject(SpeakerEmbeddingException())
+        else promise.resolve(embedding.map { it.toDouble() })
+      }
+    }
+
+    Function("setVoiceProfile") { embedding: List<Double>?, threshold: Double ->
+      val profile = embedding?.let { values -> unitVector(FloatArray(values.size) { values[it].toFloat() }) }
+      captureExecutor.execute { capture.useVoiceProfile(profile, threshold.toFloat()) }
+    }
+
     AsyncFunction("startCapture") { mode: String, promise: Promise ->
       val context = appContext.reactContext
       if (context?.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -166,7 +282,7 @@ class SpeechModule : Module() {
       }
       captureExecutor.execute {
         try {
-          capture.start(if (mode == "stream") "stream" else "transcribe")
+          capture.start(if (mode == "stream" || mode == "monitor") mode else "transcribe")
           promise.resolve(null)
         } catch (error: Throwable) {
           capture.cancel()
@@ -185,37 +301,38 @@ class SpeechModule : Module() {
       captureExecutor.execute { capture.cancel() }
     }
 
+    AsyncFunction("keyboardLanguage") {
+      val keyboard = appContext.reactContext?.getSystemService(InputMethodManager::class.java)
+      val subtype = keyboard?.currentInputMethodSubtype ?: return@AsyncFunction null
+      if (subtype.mode != "keyboard") return@AsyncFunction null
+      keyboardLocale(subtype).toLanguageTag().takeUnless { it == "und" }
+    }
+
     /**
      * GPT live voice: WebRTC plays the reply as a call, which Android puts on the earpiece. The call
      * mode keeps echo cancellation on, and the reply goes to the loudspeaker, or to a headset that is
      * connected. `false` gives the audio back to the mode from before the call.
      */
-    Function("setCallAudio") { active: Boolean ->
-      val audio = appContext.reactContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-        ?: return@Function
-      if (active) {
-        if (callModeBefore == null) callModeBefore = audio.mode
-        audio.mode = AudioManager.MODE_IN_COMMUNICATION
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-          val devices = audio.availableCommunicationDevices
-          val output = devices.firstOrNull { it.type in CALL_HEADSETS }
-            ?: devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-          if (output != null) audio.setCommunicationDevice(output)
-        } else {
-          val headset = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in CALL_HEADSETS }
-          @Suppress("DEPRECATION")
-          audio.isSpeakerphoneOn = !headset
-        }
-      } else {
-        val before = callModeBefore ?: return@Function
-        callModeBefore = null
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-          audio.clearCommunicationDevice()
-        } else {
-          @Suppress("DEPRECATION")
-          audio.isSpeakerphoneOn = false
-        }
-        audio.mode = before
+    Function("setCallAudio") { active: Boolean -> callAudio(active) }
+
+    Function("setConversation") { active: Boolean, voiceProcessing: Boolean ->
+      val call = active && voiceProcessing && AcousticEchoCanceler.isAvailable() && !CarMicrophone.active
+      if (call != conversationCall) {
+        conversationCall = call
+        callAudio(call)
+      }
+      captureExecutor.execute { capture.converse(active, call) }
+    }
+
+    Function("conversationDuplex") { conversationCall || replyInHeadphones() || CarMicrophone.active }
+
+    Function("pausePlayback") { pausePlayback() }
+
+    Function("resumePlayback") {
+      paused = false
+      try {
+        track?.let { if (it.playState == AudioTrack.PLAYSTATE_PAUSED) it.play() }
+      } catch (error: IllegalStateException) {
       }
     }
 
@@ -284,6 +401,7 @@ class SpeechModule : Module() {
     /** Stops the part that plays and drops the parts that wait. */
     Function("stop") {
       generation.incrementAndGet()
+      paused = false
       parts.clear()
       track?.let {
         it.pause()
@@ -292,6 +410,10 @@ class SpeechModule : Module() {
     }
 
     OnDestroy {
+      if (conversationCall) {
+        conversationCall = false
+        callAudio(false)
+      }
       generation.incrementAndGet()
       parts.clear()
       parts.put(SpeechPart(null, FloatArray(0), 0, -1))
@@ -307,6 +429,51 @@ class SpeechModule : Module() {
         recognizer = null
       }
       recognition.shutdown()
+    }
+  }
+
+  private fun callAudio(active: Boolean) {
+    val audio = audioManager() ?: return
+    if (active) {
+      if (callModeBefore == null) callModeBefore = audio.mode
+      audio.mode = AudioManager.MODE_IN_COMMUNICATION
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val devices = audio.availableCommunicationDevices
+        val output = devices.firstOrNull { it.type in CALL_HEADSETS }
+          ?: devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+        if (output != null) audio.setCommunicationDevice(output)
+      } else {
+        val outputs = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type }
+        val headset = outputs.any { it in CALL_HEADSETS }
+        val bluetoothOnly = AudioDeviceInfo.TYPE_BLUETOOTH_SCO in outputs &&
+          outputs.none { it in CALL_HEADSETS && it != AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
+        @Suppress("DEPRECATION")
+        audio.isSpeakerphoneOn = !headset
+        if (bluetoothOnly && !callBluetoothScoStarted) {
+          callBluetoothScoStarted = true
+          @Suppress("DEPRECATION")
+          audio.startBluetoothSco()
+          @Suppress("DEPRECATION")
+          audio.isBluetoothScoOn = true
+        }
+      }
+    } else {
+      val before = callModeBefore ?: return
+      callModeBefore = null
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        audio.clearCommunicationDevice()
+      } else {
+        @Suppress("DEPRECATION")
+        audio.isSpeakerphoneOn = false
+        if (callBluetoothScoStarted) {
+          callBluetoothScoStarted = false
+          @Suppress("DEPRECATION")
+          audio.isBluetoothScoOn = false
+          @Suppress("DEPRECATION")
+          audio.stopBluetoothSco()
+        }
+      }
+      audio.mode = before
     }
   }
 
@@ -329,56 +496,102 @@ class SpeechModule : Module() {
     }
   }
 
-  /** Plays the parts in order, one at a time, on one audio track for each sample rate. */
   private fun playLoop() {
     while (true) {
-      val part = parts.take()
-      val id = part.id ?: break
-      if (part.generation != generation.get()) continue
-      sendEvent("onSpeechStart", mapOf("id" to id))
-      val completed = try {
-        play(part)
-      } catch (error: Throwable) {
-        sendEvent("onSpeechError", mapOf("id" to id, "code" to "playback-failed"))
-        continue
+      val part = if (written.isEmpty()) parts.take() else parts.poll(20, TimeUnit.MILLISECONDS)
+      if (part != null) {
+        val id = part.id ?: break
+        if (part.generation == generation.get()) {
+          try {
+            write(id, part)
+          } catch (error: Throwable) {
+            written.clear()
+            val failed = track
+            track = null
+            failed?.release()
+            sendEvent("onSpeechError", mapOf("id" to id, "code" to "playback-failed"))
+          }
+        }
       }
-      if (completed) sendEvent("onSpeechDone", mapOf("id" to id))
+      advance()
     }
     track?.release()
     track = null
   }
 
   private var trackRate = 0
+  private val written = ArrayDeque<WrittenPart>()
+  private var writtenEnd = 0L
+  private var partDeadline = 0L
+  private var lastAdvance = 0L
 
-  /** Writes the part and waits until it has played. False when a stop came first. */
-  private fun play(part: SpeechPart): Boolean {
+  // The head counts from the last flush: `stop` flushes the track, also while no part plays.
+  private fun head(audio: AudioTrack): Long = audio.playbackHeadPosition.toLong() and 0xffffffffL
+
+  private fun write(id: String, part: SpeechPart) {
+    dropStale()
+    if (written.isNotEmpty() && !trackFits(part.sampleRate)) drain()
+    if (part.generation != generation.get()) return
     val audio = trackFor(part.sampleRate)
-    val stale = { part.generation != generation.get() }
-    // The head counts from the last flush: `stop` flushes the track, also while no part plays.
-    val head = { audio.playbackHeadPosition.toLong() and 0xffffffffL }
-    val end = head() + part.samples.size
-    if (audio.playState != AudioTrack.PLAYSTATE_PLAYING) audio.play()
+    val first = written.isEmpty()
+    if (first) writtenEnd = head(audio)
+    writtenEnd += part.samples.size
+    val next = WrittenPart(id, writtenEnd, part.samples.size * 1_000_000_000L / part.sampleRate, part.generation)
+    written.addLast(next)
+    if (first) startPart(next)
+    if (audio.playState != AudioTrack.PLAYSTATE_PLAYING && !paused) audio.play()
     var offset = 0
     // Non-blocking: a write to a track that `stop` paused would otherwise wait for ever.
-    while (offset < part.samples.size && !stale()) {
+    while (offset < part.samples.size && part.generation == generation.get()) {
       val count = audio.write(part.samples, offset, part.samples.size - offset, AudioTrack.WRITE_NON_BLOCKING)
-      if (count < 0) break
-      if (count == 0) Thread.sleep(10)
+      check(count >= 0) { "AudioTrack write failed: $count" }
+      if (count == 0) {
+        Thread.sleep(10)
+        advance()
+      }
       offset += count
     }
-    // The track plays what was written after `write` returns: wait for its head to reach the end,
-    // and no longer than the part lasts at the slowest speed and a little more, in case the track stalls.
-    val deadline = System.nanoTime() + (part.samples.size * 1_000_000_000L / part.sampleRate * 4 / 3) + 2_000_000_000L
-    while (!stale() && offset == part.samples.size && head() < end) {
-      if (System.nanoTime() > deadline) break
-      Thread.sleep(20)
-    }
-    return !stale() && offset == part.samples.size
   }
+
+  private fun startPart(part: WrittenPart) {
+    lastAdvance = System.nanoTime()
+    partDeadline = lastAdvance + part.duration * 4 / 3 + 2_000_000_000L
+    sendEvent("onSpeechStart", mapOf("id" to part.id))
+  }
+
+  private fun advance() {
+    dropStale()
+    val now = System.nanoTime()
+    if (paused) partDeadline += now - lastAdvance
+    lastAdvance = now
+    val audio = track ?: return
+    while (true) {
+      val first = written.firstOrNull() ?: return
+      if (head(audio) < first.end && System.nanoTime() <= partDeadline) return
+      written.removeFirst()
+      sendEvent("onSpeechDone", mapOf("id" to first.id))
+      written.firstOrNull()?.let { startPart(it) }
+    }
+  }
+
+  private fun dropStale() {
+    if (written.firstOrNull()?.let { it.generation != generation.get() } == true) written.clear()
+  }
+
+  private fun drain() {
+    while (written.isNotEmpty()) {
+      Thread.sleep(20)
+      advance()
+    }
+  }
+
+  private fun trackFits(sampleRate: Int): Boolean =
+    track != null && trackRate == sampleRate && trackCall == conversationCall
 
   private fun trackFor(sampleRate: Int): AudioTrack {
     val current = track
-    if (current != null && trackRate == sampleRate) {
+    val call = conversationCall
+    if (current != null && trackRate == sampleRate && trackCall == call) {
       return current
     }
     current?.release()
@@ -386,7 +599,7 @@ class SpeechModule : Module() {
     val created = AudioTrack.Builder()
       .setAudioAttributes(
         AudioAttributes.Builder()
-          .setUsage(AudioAttributes.USAGE_ASSISTANT)
+          .setUsage(if (call) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_ASSISTANT)
           .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
           .build(),
       )
@@ -403,6 +616,7 @@ class SpeechModule : Module() {
     applySpeed(created)
     track = created
     trackRate = sampleRate
+    trackCall = call
     return created
   }
 

@@ -4,6 +4,8 @@ import type { messages as source } from "../../en/error/auth";
 export const messages = {
   "error.auth.serviceUnavailable":
     "OpenBot не смог связаться со службой аккаунтов. Убедитесь, что API работает, и повторите попытку.",
+  "error.auth.sessionTimeout":
+    "OpenBot не ответил вовремя. Проверьте подключение к интернету, затем повторите попытку.",
   "error.auth.networkBlocked":
     "Брандмауэр или прокси в этой сети не дал OpenBot подключиться к {host}. Попросите сетевого администратора разрешить {host} и повторите попытку.",
   "error.auth.signInFirst": "Сначала войдите в OpenBot.",
@@ -20,7 +22,9 @@ export const messages = {
   "error.auth.serviceStatus": "Служба аккаунтов вернула ошибку ({status}). Повторите попытку позже.",
   "error.auth.invalidHostedServer": "Служба аккаунтов вернула некорректный облачный сервер.",
   "error.auth.invalidServerClaim": "Служба аккаунтов вернула некорректный код сервера.",
+  "error.auth.invalidAccountDeletion": "Служба аккаунтов вернула некорректный статус удаления аккаунта.",
   "error.auth.codeNotSent": "OpenBot не смог отправить код входа.",
+  "error.auth.emailUndeliverable": "Письмо на этот адрес не доставлено. Проверьте адрес или используйте другую почту.",
   "error.auth.deliveryTimeout":
     "OpenBot не успел подтвердить доставку. Код всё же может прийти; проверьте доставку, прежде чем отправлять снова.",
   "error.auth.deliveryInterrupted":

@@ -51,6 +51,7 @@ export const messages = {
   "mobile.marketplace.loadMore": "Daha fazla yükle",
   "mobile.marketplace.installFailed": "Kurulum tamamlanmadı.",
   "mobile.marketplace.listing.notFound": "Bu öğe artık pazaryerinde değil.",
+  "mobile.marketplace.listing.loadFailed": "Bu öğe yüklenemedi.",
   "mobile.marketplace.listing.creator": "{name} tarafından",
   "mobile.marketplace.facts.installs": "Kurulum",
   "mobile.marketplace.facts.category": "Kategori",
@@ -64,8 +65,6 @@ export const messages = {
   "mobile.marketplace.facts.accessNone": "Oturum gerekmez",
   "mobile.marketplace.facts.accessMac": "Yalnızca Mac",
   "mobile.marketplace.permission.admin": "Pazaryerinden yalnızca sahipler ve yöneticiler kurulum yapabilir.",
-  "mobile.marketplace.permission.unavailable":
-    "Bu sunucu çevrimdışı veya OpenBot sürümü bunun için çok eski. OpenBot'u, sunucuyu çalıştıran bilgisayarda güncelleyin.",
   "mobile.marketplace.error.agentUnsupported": "Pazaryerinden ajan eklemek için sunucudaki OpenBot'u güncelleyin.",
   "mobile.marketplace.error.agentUpdateUnsupported":
     "Pazaryerindeki ajanları güncellemek için sunucudaki OpenBot’u güncelleyin.",
@@ -85,6 +84,7 @@ export const messages = {
   "mobile.marketplace.skill.add": "Beceri ekle",
   "mobile.marketplace.skill.adding": "Beceri ekleniyor",
   "mobile.marketplace.skill.chooseAgents": "Ajan seçin",
+  "mobile.marketplace.skill.loadFailed": "Beceri yüklenemedi.",
   "mobile.marketplace.skill.addNamed": "{name} eklenecek ajanlar",
   "mobile.marketplace.skill.addToHint": "Bu beceriyi alacak ajanları seçin.",
   "mobile.marketplace.skill.hasIt": "Eklendi",
@@ -95,6 +95,7 @@ export const messages = {
   "mobile.marketplace.skill.doc": "SKILL.md",
   "mobile.marketplace.skill.examplePrompt": "Bu beceriyi kullanmama yardım et.",
   "mobile.marketplace.app.add": "Uygulama ekle",
+  "mobile.marketplace.app.addCustom": "Özel ekle",
   "mobile.marketplace.app.connect": "Bağlan",
   "mobile.marketplace.app.connectTitle": "{name} uygulamasını bağla",
   "mobile.marketplace.app.keyIntro":
@@ -103,6 +104,9 @@ export const messages = {
   "mobile.marketplace.app.stepOpen": "{name} giriş sayfasını açın.",
   "mobile.marketplace.app.stepAllow": "Giriş yapın ve erişime izin verin.",
   "mobile.marketplace.app.stepReturn": "Buraya dönün. {name} sunucunuzda bağlanır.",
+  "mobile.marketplace.app.stepBlank": "Son sayfa yüklenmez. Bu doğrudur.",
+  "mobile.marketplace.app.stepCopy": "Adres çubuğuna dokunun ve adresin tamamını kopyalayın.",
+  "mobile.marketplace.app.stepPaste": "OpenBot'a dönün ve adresi aşağıya yapıştırın.",
   "mobile.marketplace.app.openSignIn": "Giriş sayfasını aç",
   "mobile.marketplace.app.keySecure": "Anahtar yalnızca sunucunuza, şifreli bir bağlantıyla gider.",
   "mobile.marketplace.app.connecting": "Bağlanıyor",
@@ -120,8 +124,6 @@ export const messages = {
     "Bu uygulama tarayıcıda oturum açmayı gerektirir. Sunucudaki OpenBot'u güncelleyin veya uygulamayı bilgisayarda bağlayın.",
   "mobile.marketplace.app.waiting": "Oturum açma sayfası bekleniyor…",
   "mobile.marketplace.app.openAgain": "Oturum açma sayfasını yeniden aç",
-  "mobile.marketplace.app.pasteHint":
-    "Sonunda sayfa, yüklenmeyen bir adres açar. Bu adresi kopyalayıp aşağıya yapıştırın.",
   "mobile.marketplace.app.pasteLabel": "Oturum açma sonrası adres",
   "mobile.marketplace.app.pasteInvalid": "Bu adres, bu oturum açma işleminin sonu değil.",
   "mobile.marketplace.app.finishSignIn": "Oturum açmayı bitir",

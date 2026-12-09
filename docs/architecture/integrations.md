@@ -20,7 +20,7 @@ computer of the user who signs in. A sign-in uses one of these kinds:
 
 | Kind | Example | On this computer | On a joined server |
 | --- | --- | --- | --- |
-| Loopback callback | URL MCP servers (`McpOAuth`), Codex browser sign-in, a page that an agent's CLI prints | The page sends the browser to `http://127.0.0.1:<port>/...`. The MCP listener uses port 28417 and path `/mcp-auth` ([`mcp-oauth-redirect-server.ts`](../../src/main/mcp-oauth-redirect-server.ts)). | The [callback relay](#remote-sign-in-the-callback-relay) (`sign-in-relay-v1`). MCP on an older host: the host's live view (`mcp-sign-in-v1`). |
+| Loopback callback | URL MCP servers (`McpOAuth`), Codex browser sign-in, a page that an agent's CLI prints | The page sends the browser to `http://127.0.0.1:<port>/...`. The MCP listener uses port 28417 and takes the paths `/mcp-auth` and `/callback` ([`mcp-oauth-redirect-server.ts`](../../src/main/mcp-oauth-redirect-server.ts)). A sign-in on this computer registers `/callback` first: New Relic accepts a loopback page only on a common path such as `/callback` (#13216). A client that never finished a sign-in at `/mcp-auth` registers again. A sign-in that another computer opens (relay or live view) keeps `/mcp-auth`, because clients older than 0.70.0 take only that path. A server that refuses one path at registration gets the other. | The [callback relay](#remote-sign-in-the-callback-relay) (`sign-in-relay-v1`). MCP on an older host: the host's live view (`mcp-sign-in-v1`). |
 | Device code | Codex (`codex-device`), Grok, Cline, Kimi, Muse, the GitHub connector | The user types a short code on the provider's page. Nothing comes back to OpenBot. | The host starts it and the client shows the code (`providers-v1` to `providers-v5`; Kimi `providers-v8` only). Muse: the relay opens its device page with no callback. GitHub: `connectors-v1`. |
 | Pasted code | Claude on Linux (`cli` / `paste`), Cursor (`cli` / `link`) | The page shows a code, and the user pastes it into OpenBot. | The host starts it and the client takes the code (`providers-v3` to `providers-v5`). |
 | CLI-owned browser login | Claude (`auth login`), Codex, Gemini (`acp-authenticate`) | The provider's CLI opens the browser and takes its own callback. | The relay (`provider/start`): the host captures the page, and the client sends the callback query to the CLI's listener on the host. Grok, Cursor and Cline: a code kind. Mistral: the host takes the page from Vibe (`acp-delegated`) and the client shows it as a link (`providers-v8` with `mistral-code-sign-in-v1`). |
@@ -76,10 +76,12 @@ message tags the account with `@<row name>`.
 | Address | The first account keeps the listing URL and name, so a released client still finds it. Add account adds `#account-<id>` to the URL ([`mcp-accounts.ts`](../../packages/contracts/src/mcp-accounts.ts)). A row from before accounts has no fragment and keeps its sign-in. |
 | Sign-in | `McpOAuth` keeps one record for each address with its fragment (`mcpOAuthAccountKey`). Discovery, registration, tokens and revocation use the address without the fragment, so the fragment never leaves the computer. |
 | Provider | `McpGateway.endpoint` removes the fragment. The proxy target keeps it, so a token refresh reads the sign-in of that account, and the proxy removes it before each request. The proxy route is a digest of the row id and its URL, so each account has its own route. |
+| Own sign-in | A new row on an address that another row signs in with gets its own `#account-<id>`, so it never takes the sign-in of the other row. The MCP server form and the Marketplace install add it to the draft before the first test or sign-in (`withOwnMcpAccount`). `McpGateway.accountConfig` applies the same rule at each save and before the agent tool `save_mcp_server` tests a server, so a plain address from an older client also gets its own account. An edit keeps the account of the row unless the row moves to an address that another row uses. Rows that already share an address keep their shared sign-in. To split them, edit one row and add `#account-<name>` to its address. |
 | Catalog | `isPluginAppConfig` gives each row with an account fragment to the catalog app, whatever its name. A row with no fragment needs the catalog name, so it has no Rename. Disconnect removes all accounts of the app. |
 | Joined server | The client offers Add account only when the host sends `mcp-accounts-v1`. An older host keys sign-ins by the address without the fragment, so two accounts would share one sign-in. |
 
-Run `bun scripts/mcp-oauth-store-e2e.ts` to check that two accounts keep separate sign-ins.
+Run `bun scripts/mcp-oauth-store-e2e.ts` to check that two accounts keep separate sign-ins, and
+`bun run test:mcp-own-sign-in` to check that a new row on a used address gets its own account.
 
 ### Members and the MCP servers of a joined server
 
@@ -90,10 +92,11 @@ The host checks each request in [`mcp-member-access.ts`](../../src/main/team-api
 | Part | Rule |
 | --- | --- |
 | Client | The host lets a member in only when the client also sends the capability. A released client stays admin-only. `serverCanManageMcp` decides what the desktop and web clients offer, and `canManageMcpServers` what the phone offers. |
-| Read and add | A member reads the whole list, with its `env` and header values, tests a server, and adds a server, a stdio command too. |
+| Read and add | A member reads the list, tests a server, and adds a server, a stdio command too. On each row where the member's level is below `manage`, the host replaces each `env` and header value that is not empty with `MASKED_MCP_SECRET` (`••••••••`). The keys and names stay. |
+| Masked values | A test of a saved row where the member's level is below `manage` uses the stored row on the host, not the sent config, so the test has the real values and a changed command or address cannot get them. When a save or a test of a saved row sends `MASKED_MCP_SECRET` for a key that the row has, the host keeps the stored value. A member below `manage` cannot save the row (403), so a mask never replaces a stored value. |
 | Change | A member changes, turns on or off, or removes only a server that the member added. Any other row gets 403 `error.team.mcpServerNotYours`. Owners and admins change every row. |
 | Owners | `McpServerOwnersStore` keeps the member ID of each row that a joined server added, in `openbot-mcp-server-owners-v1.json`. A row with no entry, such as one added on the host, counts as an admin's. A damaged file reads as empty. |
-| Sign-in | A sign-in belongs to an address (`mcpOAuthAccountKey`), not to a row. A member starts, cancels or signs out a sign-in, or changes a sign-in app, only when each row on that address is the member's. Each server keeps one sign-in, which every agent of the host uses. |
+| Sign-in | A sign-in belongs to an address with its account fragment (`mcpOAuthAccountKey`), not to a row. A member starts, cancels or signs out a sign-in, or changes a sign-in app, only when each row with that sign-in is the member's. A new member row on the address of another person gets its own account, so the member signs it in. Each server keeps one sign-in, which every agent of the host uses. |
 | Providers | Provider sign-ins, account starts and agent links on the relay stay with owners and admins. |
 
 Run `bun run test:mcp-member-access` to check these rules on a real host.
@@ -106,14 +109,16 @@ A host with `mcp-access-v1` keeps one entry for each MCP server in
 | Part | Rule |
 | --- | --- |
 | Agents | `agents: null` gives the server to each agent, also to a new one. A list gives it only to those agents. `AgentService` applies the list when it gives the enabled servers to a provider session. |
+| New member server | When a member adds a server through the Team API, the host first saves it off, then writes an entry with `agents` set to the agents where that member has `manage` at that time (`McpAccessStore.limitNewServer`), then turns it on when the member asked for that. So the server never starts in an agent that the member cannot manage, and a later agent does not get it. An owner or admin can widen the list. A server that an owner or admin adds keeps `agents: null`. |
+| Earlier member server | One time, at the first start on this version, the host limits each server that a member added before the rule above (`TeamApiServer.limitEarlierMemberMcpServers`, `McpAccessStore.limitMemberServers`). It reads the person who added the server from `openbot-mcp-server-owners-v1.json`. When that person is still a member (not an owner or admin) and the entry is missing or has `agents: null`, it sets `agents` to the agents where that member has `manage` now and keeps the other fields of the entry. It skips a server of a removed member, an entry that has a list, and all servers while the roles file is closed. It never deletes a server, an owner record or an entry, and never widens an entry. It runs after the agent roster loads and before the providers start. It then writes `memberServersLimited: true` to `openbot-mcp-access-v1.json`, so a later admin choice of `agents: null` stays. When it fails, the host logs a warning, starts as usual and tries again at the next start. |
 | Members | `everyone` and each role have a level: `none` hides the server and refuses it, `use` gives the rights on a server of another person, `manage` gives the rights of the person who added it. A member gets the highest level. An owner, an admin and the person who added the server always manage. |
-| `none` | The host leaves the server out of the list and out of the sign-in states, and it refuses a change, a test, a sign-in and a sign-in status for the server. The sign-in belongs to the address, so the host also refuses the member each saved row (new or moved), test, sign-in status and sign-in state on that address, the member's own rows included. |
-| Routes | `POST /v1/mcp-access` reads and `POST /v1/mcp-access/set` replaces one entry ([`route-mcp-access.ts`](../../src/main/team-api/route-mcp-access.ts)). Only an owner or admin reads the entries and sets them; a member reads `mine`. |
+| `none` | The host leaves the server out of the list and out of the sign-in states, and it refuses a change, a test, a sign-in and a sign-in status for the server. The host also refuses the member each saved row (new or moved), test, sign-in status and sign-in state on that address, with any account fragment, the member's own rows included. |
+| Routes | `POST /v1/mcp-access` reads and `POST /v1/mcp-access/set` replaces one entry ([`route-mcp-access.ts`](../../src/main/team-api/route-mcp-access.ts)). Only an owner or admin reads the entries and sets them; a member reads `mine` and cannot change the agents of a server, also of a server that the member added. |
 | Revision | The snapshot has a `revision`, and a replace names the one that the client read. Each replace adds 1. When another admin saved first, the host answers 409 `error.team.mcpAccessStale` and changes nothing; the client reads again. |
 | Sessions | A replace that changes the agents of a server gives each agent a new provider session. A replace of the levels only does not. |
 | Client | The Marketplace page of a connected app or custom server shows the Agents and Roles sections when `serverCanAdminister(server, "mcp-access-v1")` is true. |
 | Damaged file | Each server is closed to agents and members until an owner or admin saves its access. |
-| Not covered | Access for each tool. The built-in entries (Computer Use, the GitHub connector) have no MCP row, so each agent gets them, also after a damaged file. The MCP management tools of an agent do not apply the agent list. |
+| Not covered | Access for each tool. The built-in entries (Computer Use, the GitHub connector) have no MCP row, so each agent gets them, also after a damaged file. The MCP management tools of an agent do not apply the agent list, and a server that an agent adds for a member keeps `agents: null`. |
 
 Run `bun run test:mcp-member-access` to check the routes and the levels through the Team API.
 
@@ -180,6 +185,7 @@ three start routes, and `provider-account-relay-v1` and `-v2` add one more each.
 | --- | --- | --- |
 | `mcp/start` | A URL MCP server, from the Marketplace | It gives the code to `McpOAuth` (owned flow). |
 | `provider/start` | The CLI of a provider in `SIGN_IN_RELAY_PROVIDERS`: Codex, Claude, Gemini (`antigravity`) and Muse | It replays the query to the CLI's own loopback listener on the host. A Muse device page has no callback: the client only opens it. |
+| `provider/v2/start` | The CLI of a provider in `PROVIDER_SIGN_IN_RELAY_V2_PROVIDERS`: Devin. The separate capability `provider-sign-in-relay-v2` adds this route ([`provider-sign-in-relay-v2.ts`](../../packages/contracts/src/team-protocol/provider-sign-in-relay-v2.ts)). Only a Linux host advertises it, with v1: on macOS the CLI runs `/usr/bin/open` by its absolute path, and on Windows OpenBot has no `open` command that the CLI uses, so OpenBot cannot take the page there. `provider-sign-in-relays.ts` gives a client the route that takes a provider | As for `provider/start`. |
 | `link/start` | A sign-in page that an agent of the host printed in its conversation | It replays the query to the loopback address of that page. |
 | `provider-account/start` | An account after the first of Codex or Claude (`PROVIDER_ACCOUNT_RELAY_PROVIDERS`), new or signed out. The separate capability `provider-account-relay-v1` adds this route ([`provider-account-relay-v1.ts`](../../packages/contracts/src/team-protocol/provider-account-relay-v1.ts)) | It replays the query to the loopback listener of the account's CLI on the host, as for `provider/start`. |
 | `provider-account/v2/start` | An account after the first of Codex, Claude or Gemini (`PROVIDER_ACCOUNT_RELAY_V2_PROVIDERS`), new or signed out. The separate capability `provider-account-relay-v2` adds this route ([`provider-account-relay-v2.ts`](../../packages/contracts/src/team-protocol/provider-account-relay-v2.ts)). A host advertises it with v1, and a client uses the newest one that the host advertises | As for `provider-account/start`. |
@@ -411,7 +417,7 @@ only when the smoke passes for it:
 | `auth` | The server must |
 | --- | --- |
 | None | Answer `initialize` with no credential. |
-| `link` | Refuse `initialize` with a 401 and a `Bearer` challenge. Publish protected-resource metadata that names an authorization server. That server's metadata lists a `registration_endpoint` or sets `client_id_metadata_document_supported`, and lists `S256` in `code_challenge_methods_supported` and the `code` response type. Its endpoints use https and public addresses. |
+| `link` | Refuse `initialize` with a 401 and a `Bearer` challenge, or answer it with no credential and publish the protected-resource metadata at its well-known address (Affinity, Clerk and Outer do this: OpenBot reads that metadata before it signs in). Publish protected-resource metadata that names an authorization server. That server's metadata lists a `registration_endpoint` or sets `client_id_metadata_document_supported`, and lists `S256` in `code_challenge_methods_supported` and the `code` response type. Its endpoints use https and public addresses. |
 
 A `link` server with neither fails: each user would have to register a sign-in app first. Use a `key`
 flow for it, or leave it out. The smoke reads metadata only. It never registers a client and never
@@ -425,6 +431,63 @@ OpenBot's client metadata document (CIMD, SEP-991) as the `client_id`:
 also lists a custom scheme such as `openbot://mcp-auth` (#5748). A server that
 offers registration keeps it. ElevenLabs accepts only the document. When port 28417 is in use, the
 loopback address has another port, and a server that compares ports refuses it.
+
+A server that registers only the clients it approved, and that approved OpenBot's own app, gets a
+**built-in client** (`BUILT_IN_MCP_CLIENTS` in
+[`mcp-oauth-provider.ts`](../../src/backend/mcp-oauth-provider.ts)), chosen by the MCP server
+address and the issuer that discovery finds. Both must match: any server can name an issuer in its
+metadata, and the token goes to the server that asked for it. Meta Ads (`https://www.facebook.com/ads`) is one: its registration endpoint answers
+"Dynamic registration is not available for this client", and it refuses every `http` redirect,
+loopback too. Its client is the OpenBot Meta app 1479376854168579, with no secret. Its redirect is
+`https://openbot.run/oauth/mcp-callback`
+([`mcp-callback.ts`](../../apps/auth-api/src/routes/oauth/mcp-callback.ts)), which answers 302 to
+`http://127.0.0.1:28417/mcp-auth` with the query unchanged. So the grant still arrives at the MCP
+listener of the computer where the browser runs, and a joined server uses the
+[callback relay](#remote-sign-in-the-callback-relay) as before. The relay always names port 28417:
+when another program holds that port, the sign-in cannot finish. A sign-in app that the admin saves
+replaces the built-in client, but it keeps the built-in client's redirect: Meta refuses the loopback
+address for every app (#13663). The "Sign-in app" section shows that redirect as its callback URL.
+The Meta app must list the relay address in "Valid OAuth Redirect URIs", and a user who has no role on the app can sign in only after Meta's
+App Review puts the app in Live mode. `bun run test:mcp-sign-in-https-relay` checks the Meta page,
+the relay, and that another server that names Meta's issuer does not get the app.
+
+The one exception is Google's MCP servers (Gmail, Drive, Docs, Sheets, Slides, Calendar). OpenBot brings its
+own Google sign-in app for them ([`google-mcp-sign-in.ts`](../../src/backend/google-mcp-sign-in.ts)):
+`GOOGLE_MCP_SCOPES` names each server URL and its scopes, and the smoke skips the registration check
+for these URLs. A Google server with no sign-in app that the user saved gets the OpenBot app. The
+client ID is public ([`google-token-broker.ts`](../../src/main/google-token-broker.ts)); the client
+secret is only in Signal. So the code exchange and the refresh go to Signal
+(`POST /v1/google/oauth/token`, with the host's remote ticket), which adds the secret and returns
+Google's answer. The tokens stay on the host, and the MCP traffic goes to Google directly. A host
+with no OpenBot account cannot use the OpenBot app; it can still save its own sign-in app. To add a
+Google server, add its URL and scopes to `GOOGLE_MCP_SCOPES` and its scopes to the OAuth consent
+screen of the OpenBot Google Cloud project. `bun run test:mcp-google-broker` checks the sign-in.
+
+All accounts that use the OpenBot app share the daily quota of that project, and Google bills each
+call of the Scaled Tier. So [`google-mcp-usage.ts`](../../src/backend/google-mcp-usage.ts) gives each
+account with the OpenBot app a number of units a day for each Google server, counted on the host and
+reset at midnight Pacific time, as Google does. Gmail `search_threads` and `list_drafts` count 10,
+as at Google; other tools count 1. The sign-in proxy and `McpGateway.callTool` answer a call over
+the limit with a plain tool error, and do not send it to Google. They also replace Google's HTTP 429
+answer with a plain message and give back the units of that call (also of a call that fails before
+Google answers), also for an account with its own sign-in app, which has no OpenBot
+limit. `bun run test:mcp-google-usage-limit` checks it.
+
+The limit comes from the account service, so the user cannot change it on the host. When it issues a
+host ticket, the account service reads the server plan and puts `googleMcpDailyUnits` in the ticket
+when that plan has a limit other than `GOOGLE_MCP_FREE_DAILY_UNITS` (500). The units of each plan
+are in `GOOGLE_MCP_PLAN_DAILY_UNITS` (`packages/contracts/src/billing.ts`); all plans have 500 now,
+so the account service does not read the plan, and no screen shows the limit. Each token request
+of the host sends `usage`: a 32-character SHA-256 prefix of the account key (never the address), the
+Pacific day and the units used. Signal keeps the highest count of each host and account for the
+day, in memory, and answers with the `OpenBot-Google-Daily-Units` and `OpenBot-Google-Units-Today`
+headers. The host takes the limit from the first header and keeps the higher of the two counts, so a
+restart of the host gets the count back at its next token request (at the latest when the access
+token ends, within an hour). Signal refuses a token request with `429 daily_limit` only when a count
+that is already at or over the limit grows, which an unchanged host never sends. So a user at the
+limit keeps the sign-in, also when a lower plan limit comes after more use on that day. A Signal that does not know `usage` refuses it as `invalid_request`; the host then sends the
+request again without it. A plan change takes effect with the next host ticket (3 minutes) and the
+next token request. `bun run test:mcp-google-broker` checks this with a real Signal.
 
 A server that does not register OpenBot by itself needs a **sign-in app**: an OAuth app that the
 admin registers with the provider. The user enters its client ID in the "Sign-in app" section of the
@@ -545,6 +608,15 @@ client uses the same WhatsApp page through `hostWhatsAppPort`
 ([`whatsapp-connector.ts`](../../src/renderer/src/features/connectors/whatsapp-connector.ts)). No route
 carries a stored key; the QR code text holds the one-use secret of its link.
 
+The optional capability `whatsapp-agent-connector-v1`
+([`whatsapp-agent-connector-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-agent-connector-v1.ts),
+host route [`route-whatsapp-agent-connector.ts`](../../src/main/team-api/route-whatsapp-agent-connector.ts))
+carries the host's WhatsApp agents (platform `whatsapp-agent`, the WhatsApp Agent Platform API). Admin
+only. `overview` reads the connections, `connect` takes an API key and the id of the agent that
+answers, and `disconnect` deletes the key. The key goes from the client to the host once and never
+back. The client gates the default WhatsApp page on this capability (`hostWhatsAppAgentPort`); with a
+host that does not have it, the page shows only the linked-device (legacy) flow.
+
 The optional capability `whatsapp-working-message-v1`
 ([`whatsapp-working-message-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-working-message-v1.ts),
 host route [`route-whatsapp-working-message.ts`](../../src/main/team-api/route-whatsapp-working-message.ts))
@@ -572,6 +644,39 @@ quiet chat of a personal number, a failed or stopped request then shows nothing 
 off, only the answer shows that OpenBot read the message. A client reads this list and merges it into
 the released overview (`withWhatsAppStatusReactions`), and hides the switch while the host does not
 have the capability. Only protocol 9 peers get it.
+
+Each allowed contact and group has a mode: “Can give work” (`reply`, the default) or “Read only”
+(`read`), in the `mode` column of `projection_messaging_allowed_senders` (migration 69). A message
+from a read-only chat gets the `save` sender decision (`whatsapp-senders.ts`): OpenBot saves it, with
+its author and files, for `messaging_history`, and starts no turn, also for a mention or a reply to
+an OpenBot post. `WhatsAppSession` refuses each send to a read-only chat (`place_read_only`) right
+before the socket sends it, so a reply, a reaction, a “Working on it…” line, a deletion, a
+`messaging_post` and a send that waited in the chat queue when the mode changed all stay out of the
+chat. `messaging_list_places` marks the place with `readOnly`, and `messaging_post` tells the agent
+to answer in its own conversation. An older release refuses a database at version 69, so a downgrade
+cannot make a read-only chat answer again. The optional capability `whatsapp-read-only-v1`
+([`whatsapp-read-only-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-read-only-v1.ts),
+host route [`route-whatsapp-read-only.ts`](../../src/main/team-api/route-whatsapp-read-only.ts))
+lists the read-only sender ids of each number and sets the mode of one sender; owners and admins
+only. A client merges the list into the released overview (`withWhatsAppReadOnly`), and shows the
+mode only while the host has the capability. Only protocol 10 peers get it.
+
+An allowed group can also be set to “Every message”, in the `every_message` column of
+`projection_messaging_allowed_senders` (migration 76). Read only wins: setting a group read only
+clears `every_message`, and setting a group to every message sets its mode to `reply`. Each message of
+such a group starts the orchestrator, also without a mention or a reply to an OpenBot post
+(`answersEveryMessage` in `whatsapp-senders.ts`, `whatsapp-events.ts`). A message that quotes an
+OpenBot post continues that thread; all other messages of the group share one conversation, as a
+direct chat does. The owner's own messages in the group still get the `save` decision, because on a
+personal number OpenBot posts as the owner. Each turn prompt in such a group tells the agent to answer
+`NO_REPLY` when the message is not for it (`messaging-prompt.ts`), and OpenBot shows no status
+reactions there, so the group does not see 👀 on each message. The optional capability
+`whatsapp-every-message-v1`
+([`whatsapp-every-message-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-every-message-v1.ts),
+host route [`route-whatsapp-every-message.ts`](../../src/main/team-api/route-whatsapp-every-message.ts))
+lists the every-message group ids of each number and sets the value of one group; owners and admins
+only. A client merges the list into the released overview (`withWhatsAppEveryMessage`), and shows the
+“Every message” option only while the host has the capability. Only protocol 10 peers get it.
 
 The phone uses the same routes in Marketplace › Apps › WhatsApp
 (`apps/mobile/src/features/servers/components/whatsapp-connector-page.tsx`). It links only with a
@@ -646,26 +751,76 @@ pins, with a SHA-256 per target, into `<userData>/provider-state/protonpass-cli`
 the record and the session; the agent access key stays on the Proton account until it ends or the
 user removes it there.
 
+## NEAR Intents wallet
+
+The Crypto tab of the Vault connects one NEAR Intents agent account (Agent API, SDK
+`@near-intents-agent-api/sdk`) for agent payments. Main owns it:
+[`near-wallet-service.ts`](../../src/main/near-wallet-service.ts) and
+[`near-wallet-store.ts`](../../src/main/near-wallet-store.ts). The renderer, the backend and the
+agent processes never get the partner key, the grant token or a signature.
+
+- **Owner.** A passkey. OpenBot does not support an EVM wallet owner. Each owner action (register, create, grant, budget, freeze,
+  unfreeze, auto-pay, a vote on a payment) opens `/near/sign` of the account service in the system
+  browser ([`near-wallet-signing.ts`](../../src/main/near-wallet-signing.ts)). The request is in the
+  URL fragment, which no server gets. The page returns the signature with
+  `openbot://near-signature?nonce=…&data=…`; a development build uses a loopback listener. Main takes
+  only the result of the one waiting nonce (32 random bytes, used once) and checks its shape and the
+  passkey key type.
+- **Paused state.** Pause marks the wallet paused on the host first, so payments stop at once, then
+  signs `agent_freeze`. When NEAR answers `wallet_already_frozen` or `wallet_already_unfrozen` at
+  `generate-intent`, OpenBot takes the action as done. So a pause that NEAR did not apply can be
+  turned off again.
+- **Joined servers (`near-wallet-v1`).** The owner and admins of a server manage its wallet from the
+  desktop client and the web client. The host runs the wallet and keeps its file and grant; a client
+  gets only the status. Routes are in
+  [`route-near-wallet.ts`](../../src/main/team-api/route-near-wallet.ts). A member's owner action runs
+  with `NearMemberSigning`: the host does not open its own browser, and the route answers when the
+  signing page is ready (or after 60 s). The client then asks `signing-page` and opens it in its own
+  browser:
+  - **Desktop client:** `returnTo: "app"`. The page returns `openbot://near-signature`, and
+    [`relayed-near-signatures.ts`](../../src/main/relayed-near-signatures.ts) sends it to the server
+    that gave that nonce.
+  - **Web client:** `returnTo: "web"`. The page opens `/near/signed` on the OpenBot site, which gives
+    the result to the open `/app` tab through a `BroadcastChannel` (`openbot:near-signature`). That
+    tab sends it to the host with the `signature` route. A web owner action opens a blank tab in the
+    click, so that the browser does not block the page.
+
+  A client opens a page from the host only when it is `/near/sign` of its signing origin. The host
+  takes a signature only for its one waiting nonce, as on this computer. A vote on a payment from a
+  remote chat card still starts on the host; the card's "Open signing page" button opens the page on
+  the client. Mobile has no wallet screen.
+- **Grant.** OpenBot holds an agent grant for 30 days. Payments use it; Renew signs a new one.
+- **Payments.** An agent calls `request_near_payment`
+  ([`attention-registry.ts`](../../src/backend/agent/attention-registry.ts)). All agents can ask, also
+  agents made later, until the owner chooses a list on the wallet page; a wallet stored with a list
+  keeps it. A new wallet's daily budget is $25. A request from a Slack, Discord or Telegram chat is
+  refused. A payment that no rule allows waits for the owner on the chat card. A rule of "Pay without asking" allows a
+  recipient for a domain up to a daily USD limit; the first rule turns off `owner_approval` with one
+  signature. The Agent API keeps the daily budget of all payments.
+- **No double payment.** A payment is stored with its idempotency key before it is sent. A lost
+  answer is `uncertain`: OpenBot sends it again with the same key, also after a restart, for one hour.
+- **Test.** `bun run test:near-wallet-e2e` runs the service against a fake Agent API on 127.0.0.1
+  with a real P-256 passkey owner key. The real Agent API has no test network; do not run payments
+  against it without the owner's consent.
+
 ## Add a Team API capability
 
 A new remote feature is a new optional capability. Do not change a shipped capability: released
-Team API adapters are permanent (see [Team API compatibility](team-api.md)). Worked example:
+Team API adapters stay while a release in the support window speaks them (see [Team API compatibility](team-api.md)). Worked example:
 `sign-in-relay-v1`, which follows `mcp-sign-in-app-v1`.
 
 1. **Frozen codec.** Add `packages/contracts/src/team-protocol/<name>-v1.ts`. Build each route with
    the helpers of [`admin-wire.ts`](../../packages/contracts/src/team-protocol/admin-wire.ts)
    (`adminRoute`, `fields`, `string(max)`, `nullable`). Export the capability name, the routes and
-   the codec map. Write the header comment as the contract: what each route does and who can use it.
+   the codec map. Write the contract in the PR: what each route does and who can use it.
 2. **Package export.** Add `"./team-protocol/<name>-v1"` to
    [`packages/contracts/package.json`](../../packages/contracts/package.json).
 3. **Codecs.** Spread the codec map into `CODECS` in
    [`optional-routes.ts`](../../packages/contracts/src/team-protocol/optional-routes.ts).
-4. **Capability list.** Add the capability to `TEAM_CURRENT_CAPABILITIES` in
-   [`current.ts`](../../packages/contracts/src/team-protocol/current.ts), and exclude it from
-   `TEAM_BOOTSTRAP_CAPABILITIES` and `legacyTeamCapabilities`. Older peers read a limited number of
-   bootstrap capabilities, so a new optional one stays out of bootstrap. Protocols 7 and 8 read at
-   most 128 capabilities and their lists are full, so add it to `TEAM_PROTOCOL_V9_ONLY_CAPABILITIES`
-   too: only a protocol 9 peer then sends or gets it.
+4. **Capability list.** Add the capability at the end of `TEAM_CAPABILITY_REGISTRY` in
+   [`current.ts`](../../packages/contracts/src/team-protocol/current.ts), with the `V10` placement.
+   Every capability list comes from this table. Protocols 7 to 9 read a limited number of
+   capabilities and their lists are full, so only a protocol 10 peer sends or gets a new capability.
 5. **Host route.** Add `src/main/team-api/route-<name>.ts`. Return `"unmatched"` for other paths,
    refuse with `400` when the capability is off, and call `requireAdmin` for admin routes. Register
    it in `TeamApiServer.#handle` in [`team-api-server.ts`](../../src/main/team-api-server.ts), and
@@ -709,3 +864,197 @@ Use `bun run dev:automation` for snapshots and screenshots. Do not drive another
 | An agent link in a command, tool output or commentary | The host relays only a link that the text of an agent message holds. |
 | A CLI that opens its own browser and honors no `BROWSER` | The host never gets the page address. Grok, Cursor and Cline use a code kind. |
 | The iPhone app | It does not take relayed sign-ins. It keeps its current behavior. |
+
+## The browser extension on X
+
+The extension (`apps/browser-extension`) sends a post from X to the user's X agent
+(`X_AGENT_LISTING_ID` in `packages/contracts/src/browser-extension-x.ts`, a Marketplace Agent in
+`marketplace/production-catalog`). On desktop and web, the user adds this agent with the X app of
+the Marketplace (`MarketplaceXAppPage` in `packages/ui/src/features/marketplace`), not from the Agents
+tab. Its setup has two steps, as a chat app has: get the extension (`X_EXTENSION_URL`), then add the
+agent through the usual Marketplace install. `X_EXTENSION_URL` is the Chrome Web Store page of the
+extension (ID `eggdpikcggoicfcfdpdihfkinajchpfj`, also in `BROWSER_EXTENSION_IDS` of
+`apps/auth-api/wrangler.jsonc`). The X app shows on this computer, and on a joined server only for an
+admin that can install agents (`agent-install-v1`), as Discord and the other chat apps do.
+There are three parts:
+
+- **Content script** (`src/x-content.ts`, built as one IIFE file, `x-content.js`). It finds the parts of
+  an X page with CSS selectors only. When a reply mentions @OpenBot_ and the server answers `ready`, it
+  sets `data-openbot-x` on the reply button, and CSS gives the button the OpenBot look and motion. On a
+  click (or Cmd/Ctrl+Enter), a capture listener reads the post, the posts above it and the author's
+  next posts (no replies by other people), and gives them to the worker. It does not stop the event and
+  does not click for the user: X posts the reply from the user's own click or its own Cmd/Ctrl+Enter
+  shortcut. The same request about the same post is not sent again within 5 minutes, so a Reply click
+  after a Cmd/Ctrl+Enter that X did not post makes no second thread. The X automation rules
+  forbid scripting the X website, so the extension only reads X pages, and the X agent never opens X.
+  Each part has selectors for the earlier X web app (`data-testid`) and for the X web app of November
+  2026, which has no test ids: its text box is a `textarea`, so the script reads its value. That app
+  shows no `<time datetime>`, so the time comes from the status ID in the post link (an X ID holds its
+  creation time). In the reply dialog the post has no link; the script then takes the ID from
+  `in_reply_to` in the page address when the address has one.
+- **Worker** (`src/background.ts`). It answers the selectors, and keeps each post in a queue
+  (`src/x-outbox.ts`, `chrome.storage.local`) until the server has it. Each post keeps one
+  `clientMessageId`, and the host answers a repeated id with the first receipt for a day, so a retry
+  makes no second thread. A failed send waits 30 s, then longer, up to 30 minutes (`chrome.alarms`
+  wakes the worker). A browser start (`onStartup`, or `onInstalled` for an extension that Chrome loads
+  again) and a side panel that has connected send every waiting post at once. Each failure says whether it may have
+  reached the server (`XSendResult.reached`): a post that no attempt can have sent waits up to 7 days,
+  and one that an attempt may have sent is tried only for 23 hours after that attempt. Nothing of
+  OpenBot shows on X for a post that waits; a post that arrives after a failed attempt, or that is
+  dropped, gets a browser notification. The worker cannot load a language, so it keeps the texts that the last
+  `status` answer brought. The side panel shows the posts that wait, with "Send now". The selectors come from the account service (`X_PAGE_RULES_ROUTE`, at most once an
+  hour, by hash) and stay in `chrome.storage.local`. A copy whose hash does not match is dropped. The
+  content script tries the served selectors first, then the built-in ones (`X_PAGE_RULES_DEFAULT`).
+- **One connection at a time.** The account service gives a sign-in one logical session per server
+  (`startSession` in `apps/auth-api/src/server/remote-control-plane.ts`), and the server keeps one
+  connection per session, so a second connection of the same sign-in takes the session of the first.
+  Each open side panel holds a port (`PANEL_PORT`) to the worker. While a panel is open, the worker
+  passes `status` and `send` to it (`src/x-agent.ts` with the panel's connection), closes the offscreen
+  page, and does not open a second panel. With no panel, the offscreen page (`offscreen.html`,
+  `src/offscreen.tsx`) makes the connection. Chrome gives an offscreen page `chrome.runtime` only, so it
+  reads and writes storage through the worker, which takes these requests only from that page. It
+  closes after 10 minutes with no work. Two panels in two windows still take the session from each
+  other.
+
+The E2E (`scripts/browser-extension-e2e.ts`, step 7) uses a local copy of an X post page whose reply
+button has a test id that only the served selectors know, then a local page in the markup of the new X
+web app that only the new selectors find.
+
+## Agents on the member's Chrome (host side)
+
+A member can share tabs of the member's own Chrome with the agents of a server, through the OpenBot
+Chrome extension (`client-browser-v1`, `packages/contracts/src/team-protocol/client-browser-v1.ts`).
+The extension is a remote client, so no new data channel is necessary:
+
+- **Presence.** The extension sends `POST /v1/client-browser/presence` (`{ sharing, tabs }`, at most 50
+  tabs) when sharing starts or changes, and every 30 s. `ClientBrowserHub` (`src/main/client-browser-hub.ts`)
+  keeps it per member and logical session. It ends at `sharing: false`, when the last event connection
+  of the session closes (`team-api-server.ts`), or after 75 s with no presence. The newest session of a
+  member that started to share gets the commands.
+- **Commands.** The hub sends each command as the `client-browser-command` event to the event
+  connections of that session that read the capability, and to no other member. The extension answers
+  with `POST /v1/client-browser/result`. The hub accepts the answer only from the same member and
+  session, waits at most 120 s (the person's approval included), and stops waiting when the tool call
+  is cancelled. A command that the contract decoder refuses never leaves the host, because the client
+  closes its event stream on a malformed event.
+- **Tools** (`src/backend/agent/client-browser-tools.ts`). A shared tab has the id
+  `chrome:<member key>:<Chrome key>:<tab id>`; the member key is a short hash of the member id, and the
+  Chrome key a short hash of the session that shares the tab, so a command reaches only the Chrome that
+  listed the tab (else `not-found`). Only a turn with a message from a session that shares Chrome tabs
+  reaches a Chrome: the Team API request context sets `fromChrome` from the hub, the routes pass it to
+  `sendMessage` and `startTask`, and the agent service keeps those delivery ids in memory (the newest
+  200; a message that waits through a host restart counts as an app message). Such a turn gets a note
+  in its prompt to work in that Chrome, and `list_tabs` adds the shared tabs of each Chrome of the one
+  person who requested it (`#turnRequesters`). `open` with `browser: "chrome"` opens a tab in that
+  person's newest shared Chrome. A message from the OpenBot app or the web app, a routine run, or a
+  message from another agent reaches no Chrome, and the agent instructions do not mention Chrome.
+  On a Chrome tab, only `snapshot`, `screenshot`, `navigate`, `click`, `type`, `press`, `scroll`,
+  `wait_for`, `run_script` and `close_tab` run; each other tool (Vault, secrets, takeover, uploads,
+  `evaluate`) gets a refusal, and so do a role target and `nth`.
+- **Fewer turns.** Each model turn costs more time than the command in Chrome, so the host saves
+  turns with the released commands only; the wire does not change. `open`, `navigate`
+  and `wait_for` send a `snapshot` command after the action and return the page in the same call, as
+  their tool descriptions say (`open` reads the new tab). `click`, `type`, `press` and `scroll` do the
+  same with `snapshot: true`. When that read fails, the call still succeeds with `snapshotError`,
+  because the action happened and the agent must not do it again. `run_script` runs in the same
+  QuickJS sandbox as for the OpenBot browser (`runBrowserScript`). Each `navigate`, `click`, `type`,
+  `press`, `scroll`, `waitFor` with text and `snapshot` step is one Chrome command; `sleep` and
+  `waitFor(ms)` stay on the host; another step (`evaluate`, `hover`, `selectOption`, `setChecked`, a
+  page function) throws in the script and sends nothing. A `snapshot()` step gives the page text to
+  the script. The result is the script summary and one final snapshot. When the last step was a
+  `snapshot()`, the host uses that read and sends no other command. The time that a person takes
+  to approve a site counts in the script's `timeoutMs`.
+
+### The extension side
+
+The extension (`apps/browser-extension`) shares the user's open web tabs while the user is signed in
+and the "Share browser tabs" switch in Settings is on. The switch is stored in
+`openbot.client-browser.sharing-enabled.v1`; only a stored `false` turns sharing off, so sharing stays
+on after an update until the user turns it off. While it is off, the presence has no tabs, a command
+gets `not-shared`, and the offscreen page closes when it is idle. A tab that an agent works in joins the Chrome tab group "OpenBot" of its
+window.
+
+- **Worker** (`src/client-browser-worker.ts`). Only the worker can use `chrome.debugger`, so it owns the
+  group, the approvals and the commands. `openbot.client-browser.sharing.v1` keeps
+  only the ID of the OpenBot group, and the worker ignores an `{ off: true }` that an older version
+  stored. The worker
+  answers the presence (the open web tabs, the active tab first, at most 50), and tells the page with
+  the connection when a tab opens, closes or changes. A command groups its tab on attach, unless the tab
+  is in another group.
+- **Connection** (`src/client-browser-link.ts`). The page that holds the server connection (the side
+  panel, else the offscreen page) sends the presence when it changes (at most once in 5 s, and an
+  unchanged presence only every 30 s) and at once after a reconnection. It passes each `client-browser-command` event to the worker and posts the worker's
+  answer to `/v1/client-browser/result`. While sharing is on, the offscreen page does not close when it
+  is idle, and the worker opens it when the last panel closes or the browser starts.
+- **Commands** (`src/client-browser-executor.ts`). CDP 1.3 on any open web tab: it attaches on demand,
+  puts the tab into the OpenBot group of its window, and detaches after 30 s with no command. Page
+  scripts run in one isolated world per tab, made again after a navigation. `snapshot` keeps a map from
+  each `ref` to its element in that world, where page scripts cannot change it. A command gets `not-found` for a closed tab.
+  A page dialog (`alert`, `confirm`, `prompt`, `beforeunload`, also from a frame) stops the tab. The
+  executor never answers it: each command on that tab except `close_tab` then fails at once, also a
+  `navigate`, which would close the dialog for the person. The text first tells the
+  agent to ask the person to answer it in Chrome, says whether it opened while the command ran, then
+  gives the tab title and the dialog type and text (at most 500 characters). The tab stays attached
+  until the dialog closes or the top frame navigates. The host redacts the failure text before the
+  agent gets it. `scripts/browser-extension-dialog-e2e.ts` checks this in Chromium.
+  After `open`, `navigate`, `click`, `press` and `type` with `submit`, the executor does not wait for
+  the full `load` (images, ads) or a fixed time. It watches the tab with `Network.enable` (no bodies
+  kept) only while the command runs, and answers when the page is calm: no document, XHR or fetch
+  request open for 100 ms, or 800 ms after the last change when the page never stops. A request to an
+  address that already finished in this wait is polling, and does not hold the answer. When the top
+  frame navigates, it also waits for `DOMContentLoaded`. The limit stays 15 s, and a dialog ends the
+  wait at once. A new tab that it cannot attach to waits for `load` as before. `scroll` answers when
+  the position stops, at most 1 s. The cursor moves in 150 ms, and `click` and `type` do not wait for it; the click ripple shows when
+  the cursor arrives. A click also waits until 500 ms after
+  the click starts (3 s on a download link) to see whether a download starts. This wait runs at the
+  same time as the page wait, so a click takes about 0.5 s, not 1.2 to 1.4 s. The X agent's chat of each post is kept for its notification (`openbot.x-chats.v1`,
+  the newest 20), and becomes the chat to open only when the user clicks that notification.
+- **Approvals.** Before a command, the worker checks the site (origin) of the tab or address. A site
+  that is not in `openbot.client-browser.sites.v1` gets a card in the side panel (Allow once / Always
+  for this site / Deny). When no side panel is open in the focused Chrome window, the worker also sends
+  a notification that stays until the card is answered or ends; a click on it opens the side panel.
+  Chrome does not give the window of a side panel, so each side panel sends its window ID over its
+  `openbot-panel` port; a panel without one, or a panel page in a tab, counts as not in view.
+  While a card waits, the OpenBot toolbar icon shows the badge "!". The card waits 100 s, then the
+  command fails with `timeout`. A command also has a deadline 10 s before the host gives up on it
+  (120 s from its arrival): after the deadline it does not act, so the agent is never told "timeout"
+  for an action that then runs. These ask every time, also on an allowed site, and have no "Always":
+  typing into a password field, a field with `autocomplete="cc-*"`, or a field inside a frame or a closed shadow root, which the extension cannot see into (card and login fields are often there); fields in an open shadow root are checked as usual; a download; and a click, key,
+  `navigate` or `open` on an address whose path has `oauth` or `authorize` and that has a `client_id`
+  parameter. `chrome.debugger` cannot stop downloads (`Page.setDownloadBehavior` is a browser-level
+  command that an extension may not send), so the worker uses `chrome.downloads.onDeterminingFilename`:
+  for 30 s after an agent acts on a site, Chrome holds each new download from that site (by referrer or
+  address) until the person answers. Allow once lets it go on; Deny or no answer cancels it. A download
+  link asks before the click. A download that the person starts on such a site in those 30 s asks too.
+  The worker adds the listener only while such a 30 s window is open or a download waits for an
+  answer, and removes it after: Chrome counts each answer of a listener, also an empty `suggest()`, as
+  a filename choice, so a listener that stays on replaces the name and folder that other extensions
+  and download managers give their downloads. At start, the worker adds and removes the listener once
+  to clear a registration that a stopped worker left.
+  A browser that Playwright drives skips the listener, so this check runs in a Chrome that Playwright
+  only connects to.
+
+While an agent works in a tab, the executor draws an overlay in the page (`pageOverlay`): a glow
+around the page with "<agent> is using this tab", and a cursor that glides to each click or field
+(350 ms) with a ripple on the click. It is a shadow root on `<html>` with `pointer-events: none`, so
+snapshots (which read `document.body`) and clicks do not see it, and it is hidden while the agent takes
+a screenshot. Styles go through the CSSOM and motion through the Web Animations API, which a page's
+CSP and Trusted Types allow. It is removed when the debugger detaches, and fades out by itself 36 s
+after the last command, also when Chrome's Cancel bar detached the debugger first.
+
+The extension E2E (`scripts/browser-extension-e2e.ts`, step 6b) shares a local page and lets the agent
+click its button through the card.
+
+Chrome Web Store permission notes (for the store listing):
+
+| Permission | Justification |
+| --- | --- |
+| `debugger` | When the user shares tabs, the user's own agents read and use the user's open tabs (page text, screenshots, clicks and typing), after the user allows each site. Chrome shows its debugging bar while it is attached. |
+| `tabs` | Lists the address and title of the user's open tabs for the user's agents, and opens or closes a tab when an agent asks. |
+| `tabGroups` | Puts the tabs that an agent works in into the "OpenBot" tab group, so the user sees them. |
+| `downloads` | Holds a download that starts on a site where the user's agent works until the user allows it in the side panel, and cancels it when the user denies it. The extension does not read, open or list the user's files. |
+
+The Team API E2E (`scripts/team-api-routes-e2e.ts`, "A member's shared Chrome tabs") checks the
+capability, presence, delivery to one session, foreign and late answers, denial, timeout, refusals,
+the snapshot after `open` and `navigate`, a failed read after a click, `run_script` steps, and the end
+of a presence.

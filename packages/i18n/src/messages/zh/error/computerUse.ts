@@ -2,7 +2,6 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/computerUse";
 
 export const messages = {
-  // Computer Use driver and permission window errors.
   "error.computerUse.noAppToDrag": "该版本的 OpenBot 没有可拖动的应用。",
   "error.computerUse.helpWindowChanged": "权限帮助窗口在拖动开始前发生了变化。",
   "error.computerUse.noAppToShow": "该版本的 OpenBot 没有可显示的应用。",
@@ -12,4 +11,5 @@ export const messages = {
   "error.computerUse.socketDirectoryOtherOwner": "Computer Use 套接字目录 {path} 属于其他用户。",
   "error.computerUse.socketDirectoryShared": "Computer Use 套接字目录 {path} 对其他用户开放。",
   "error.computerUse.socketNotReady": "它在 {seconds} 秒内没有接受连接。{reason}",
+  "error.computerUse.stoppedByUser": "用户已停止此助手的 Computer Use。本轮中不要再使用 Computer Use。",
 } as const satisfies PartialTranslation<typeof source>;

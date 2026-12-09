@@ -45,12 +45,17 @@ export const messages = {
   "error.skill.publishUntracked":
     "{name} установлен до появления отслеживания точных версий. Обновите или исправьте его, прежде чем публиковать.",
   "error.skill.tooManySkills": "У агента может быть не более {limit} навыков.",
-  "error.skill.unmanagedExists": "Неуправляемый навык уже существует по пути {path}.",
+  "error.skill.ownSkillExists":
+    "У этого агента уже есть собственный навык с именем {slug}. Попросите агента переименовать или удалить этот навык, а затем снова добавьте этот навык.",
   "error.skill.managedSlug": "OpenBot даёт каждому агенту свой навык {slug}. Дайте этому навыку другое имя.",
   "error.skill.templateMarkdownTooLarge": "{name}: SKILL.md больше 64 КБ. Сократите его, прежде чем публиковать.",
   "error.skill.localNoRevisions": "У локального навыка нет опубликованных ревизий.",
   "error.skill.localNotFound": "Этого локального навыка нет. Проверьте его ID в списке локальных навыков.",
   "error.skill.localRevisionNotFound": "У этого локального навыка нет ревизии {revision}. Последняя ревизия: {latest}.",
+  "error.skill.localRevisionAhead":
+    "Ревизии {revision} у этого навыка ещё нет. Последняя ревизия: {latest}. Укажите expectedRevision {latest}.",
+  "error.skill.localRevisionChanged":
+    "Этот навык изменился после ревизии {revision}. Последняя ревизия: {latest}. Прочитайте её, прежде чем изменять навык.",
   "error.skill.localNameTaken": "Локальный навык с таким именем уже существует. Измените его вместо этого.",
   "error.skill.localNameClash":
     "Это имя и локальный навык «{name}» оба дают «{slug}». Чтобы изменить этот навык, отредактируйте его. Чтобы добавить новый навык, измените латинские буквы или цифры в этом имени.",

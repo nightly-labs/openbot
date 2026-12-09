@@ -45,8 +45,7 @@
 }
 
 .remote-desktop-workspace-darwin .remote-desktop-header {
-  /* The macOS traffic lights are at the inline start in every language. */
-  padding-inline-start: 84px;
+  padding-inline-start: calc(84px * var(--window-buttons-scale, 1));
 }
 
 .remote-desktop-actions {
@@ -174,13 +173,12 @@
 }
 
 .remote-desktop-empty-mark svg {
-  width: 19px;
-  height: 19px;
+  width: var(--openbot-icon-lg);
+  height: var(--openbot-icon-lg);
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .remote-desktop-overlay > button {

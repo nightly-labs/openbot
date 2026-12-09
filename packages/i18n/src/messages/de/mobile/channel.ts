@@ -23,7 +23,6 @@ export const messages = {
   "mobile.channel.task.resume": "Fortsetzen",
   "mobile.channel.task.reassign": "Neu zuweisen",
   "mobile.channel.task.cancel": "Aufgabe abbrechen",
-  "mobile.channel.loadFailed": "Die Kanäle konnten nicht geladen werden. Versuche es erneut.",
   "mobile.channel.actions.historyStale":
     "Die Aufgabe wurde geändert, aber der Chatverlauf konnte nicht aktualisiert werden.",
   "mobile.channel.actions.refreshFailed": "Der Aufgabenverlauf konnte nicht aktualisiert werden. Versuche es erneut.",
@@ -44,7 +43,12 @@ export const messages = {
   "mobile.channel.chat.deletedNotice": "Gelöschter Kanal. Nur Vorschau.",
   "mobile.channel.chat.waitBusy": "Wartet – {name} arbeitet in {channel}",
   "mobile.channel.chat.waitFull": "Wartet – {name} beginnt, wenn eine laufende Aufgabe endet",
-  "mobile.channel.records.connect": "Verbinde dich mit dem Server, um diesen Kanal zu bearbeiten.",
+  "mobile.channel.chat.waitPlace": "Wartet – {name} beginnt, wenn ein Platz frei ist. Arbeiten gerade: {working}",
+  "mobile.channel.chat.waitFolder": "Wartet – {holder} nutzt den Ordner {folder} vor {name}",
+  "mobile.channel.chat.waitBrowser": "Wartet – {holder} nutzt den Browser vor {name}",
+  "mobile.channel.chat.waitLimit": "Wartet – {name} hat sein Nutzungslimit erreicht",
+  "mobile.channel.chat.waitLimitReset": "Wartet – {name} hat sein Nutzungslimit bis {reset} erreicht",
+  "mobile.channel.chat.waitWork": "Wartet – {name} beginnt, wenn die aktuelle Arbeit endet",
   "mobile.channel.records.loadFailed": "Die Kanaleinstellungen konnten nicht geladen werden.",
   "mobile.channel.records.gone": "Dieses Element ist nicht mehr verfügbar.",
   "mobile.channel.records.enabled": "Aktiviert",
@@ -79,6 +83,9 @@ export const messages = {
   "mobile.channel.form.deselectAll": "Auswahl aufheben",
   "mobile.channel.form.memories": "Erinnerungen",
   "mobile.channel.form.routines": "Routinen",
+  "mobile.channel.folders.description":
+    "Alle Mitglieder von {channel} können in diesen Ordnern Dateien ändern und Befehle ausführen.",
+  "mobile.channel.folders.removeBody": "Mitglieder von {channel} können Dateien in {folder} nicht mehr ändern",
   "mobile.channel.form.deleteTitle": "Kanal löschen?",
   "mobile.channel.form.deleteBody":
     "Dies stoppt den Kanal. Sein Verlauf bleibt unter „Gelöschte Kanäle“ nur zur Ansicht erhalten. Dort kannst du ihn wiederherstellen. Die zugehörigen Agenten bleiben erhalten.",
@@ -111,8 +118,6 @@ export const messages = {
   "mobile.channel.deleteHistory.confirm": "Verlauf löschen",
   "mobile.channel.deleteHistory.failed": "Der Verlauf konnte nicht gelöscht werden",
   "mobile.channel.deleteHistory.failedBody": "Der Host konnte den Verlauf nicht löschen.",
-  "mobile.channel.form.unavailable":
-    "Verbinde dich mit einem Desktop-Server, der Kanäle unterstützt, um Änderungen vorzunehmen.",
   "mobile.channel.form.invalidName": "Gib einen gültigen Kanalnamen ein.",
   "mobile.channel.picture.title": "Kanalbild",
   "mobile.channel.picture.photo": "Bild",
@@ -142,4 +147,8 @@ export const messages = {
   "mobile.channel.picture.icon.store": "Laden",
   "mobile.channel.picture.icon.workflow": "Workflow",
   "mobile.channel.picture.icon.card": "Karte",
+  "mobile.channel.list.loadFailed": "Die Kanäle konnten nicht geladen werden.",
+  "mobile.channel.actions.loadFailed": "Die Aufgabenaktionen konnten nicht geladen werden.",
+  "mobile.channel.actions.refreshFailedTitle": "Der Verlauf konnte nicht aktualisiert werden",
+  "mobile.channel.actions.changeFailedTitle": "Die Aufgabe konnte nicht geändert werden",
 } as const satisfies PartialTranslation<typeof source>;

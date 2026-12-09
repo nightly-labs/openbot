@@ -10,9 +10,11 @@ import {
 } from "@openbot/contracts/ipc";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
+import { View } from "react-native";
 import { useUniwind } from "uniwind";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
+import { ValueRow } from "@/features/workflows/components/workflow-value-row";
 import { useWorkflowGitHubCatalog } from "@/features/workflows/model/use-workflows";
 import { draftGraph, useWorkflowDraft, type WorkflowDraft } from "@/features/workflows/model/workflow-draft";
 import {
@@ -31,26 +33,20 @@ import {
 } from "@/features/workflows/model/workflow-github";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 
-/** Words that the title of a pull request or issue contains. */
 const TITLE_PLACEHOLDER = "fix:";
 
-/** The longest text of a filter field that `workflows-v1` carries. */
 const FILTER_LIMIT = 200;
 
 export type GitHubPickField = "repository" | "labels" | "person";
 
-/** Opens the list of repositories, labels or people of a GitHub step. */
 function openGitHubPick(nodeId: string, field: GitHubPickField) {
   router.push({ pathname: "/workflow-editor/github-pick", params: { nodeId, field } });
 }
 
-/**
- * Who may change a GitHub step on this server, and the host's GitHub connection. The host takes a
- * change of a GitHub step only from an owner or admin, and gives the catalog only to them.
- */
 export function useGitHubAccess(draft: Pick<WorkflowDraft, "serverId" | "mode"> | null) {
   const serverId = draft?.serverId ?? "";
   const admin = useMobileWorkspaceSelector((current) =>
@@ -61,27 +57,41 @@ export function useGitHubAccess(draft: Pick<WorkflowDraft, "serverId" | "mode"> 
     admin,
     catalog: catalog.data,
     catalogFailed: catalog.isError,
+    catalogRetrying: catalog.isFetching,
+    retryCatalog: () => void catalog.refetch(),
     editable: admin && draft !== null && draft.mode !== "read-only",
   };
 }
 
-/** A note that tells why the person cannot change the step, or what GitHub needs. */
 function GitHubNotes({
   admin,
   catalog,
   catalogFailed,
+  catalogRetrying,
+  retryCatalog,
   repository,
   need,
 }: {
   admin: boolean;
   catalog: WorkflowGitHubCatalog | undefined;
   catalogFailed: boolean;
+  catalogRetrying: boolean;
+  retryCatalog: () => void;
   repository: string;
   need: { write: boolean; events: boolean };
 }) {
   const { t } = useText();
   if (!admin) return <SettingsNote>{t("mobile.workflow.github.adminOnly")}</SettingsNote>;
-  if (catalogFailed) return <SettingsNote>{t("mobile.workflow.github.catalogFailed")}</SettingsNote>;
+  if (catalogFailed)
+    return (
+      <View className="px-4">
+        <RetryLine
+          message={t("mobile.workflow.github.catalogFailed")}
+          retrying={catalogRetrying}
+          onRetry={retryCatalog}
+        />
+      </View>
+    );
   if (catalog && !catalog.connected) return <SettingsNote>{t("mobile.workflow.github.notConnected")}</SettingsNote>;
   const problem = githubAccessProblem(catalog, repository, need);
   return problem ? (
@@ -91,33 +101,6 @@ function GitHubNotes({
   ) : null;
 }
 
-function PickRow({
-  label,
-  value,
-  disabled,
-  onPress,
-}: {
-  label: string;
-  value: string;
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <SettingsRow
-      disabled={disabled}
-      onPress={onPress}
-      trailing={
-        <Typography.Paragraph className="text-grouped-secondary" numberOfLines={1}>
-          {value}
-        </Typography.Paragraph>
-      }
-    >
-      <Typography.Paragraph>{label}</Typography.Paragraph>
-    </SettingsRow>
-  );
-}
-
-/** The settings of a GitHub trigger: its repository, its event, its labels and its filters. */
 export function GitHubTriggerFields({ node, draft }: { node: WorkflowNode; draft: WorkflowDraft }) {
   const { t } = useText();
   const { theme } = useUniwind();
@@ -137,9 +120,17 @@ export function GitHubTriggerFields({ node, draft }: { node: WorkflowNode; draft
   return (
     <>
       <SettingsSection title={t("mobile.workflow.trigger.github")}>
-        <PickRow
-          label={t("mobile.workflow.github.repository")}
-          value={settings.repository || t("mobile.workflow.github.chooseRepository")}
+        <ValueRow
+          label={t(
+            settings.repositories.length > 1
+              ? "mobile.workflow.github.repositories"
+              : "mobile.workflow.github.repository",
+          )}
+          value={
+            settings.repositories.length > 0
+              ? settings.repositories.join(", ")
+              : settings.repository || t("mobile.workflow.github.chooseRepository")
+          }
           disabled={!editable}
           onPress={() => openGitHubPick(node.id, "repository")}
         />
@@ -157,7 +148,7 @@ export function GitHubTriggerFields({ node, draft }: { node: WorkflowNode; draft
         >
           <Typography.Paragraph>{t("mobile.workflow.github.trigger.event")}</Typography.Paragraph>
         </SettingsRow>
-        <PickRow
+        <ValueRow
           label={labelsName}
           value={settings.labels.length > 0 ? settings.labels.join(", ") : t("mobile.workflow.github.trigger.anyLabel")}
           disabled={!editable || !settings.repository}
@@ -206,6 +197,8 @@ export function GitHubTriggerFields({ node, draft }: { node: WorkflowNode; draft
         admin={access.admin}
         catalog={access.catalog}
         catalogFailed={access.catalogFailed}
+        catalogRetrying={access.catalogRetrying}
+        retryCatalog={access.retryCatalog}
         repository={settings.repository}
         need={{ write: false, events: true }}
       />
@@ -213,7 +206,6 @@ export function GitHubTriggerFields({ node, draft }: { node: WorkflowNode; draft
   );
 }
 
-/** The settings of a GitHub output: the repository, the item, the action and what the action needs. */
 export function GitHubOutputFields({ node, draft }: { node: WorkflowNode; draft: WorkflowDraft }) {
   const { t } = useText();
   const { theme } = useUniwind();
@@ -248,7 +240,7 @@ export function GitHubOutputFields({ node, draft }: { node: WorkflowNode; draft:
   return (
     <>
       <SettingsSection title={t("mobile.workflow.output.github")}>
-        <PickRow
+        <ValueRow
           label={t("mobile.workflow.github.repository")}
           value={repositoryValue}
           disabled={!editable}
@@ -285,7 +277,7 @@ export function GitHubOutputFields({ node, draft }: { node: WorkflowNode; draft:
           <Typography.Paragraph>{t("mobile.workflow.github.output.action")}</Typography.Paragraph>
         </SettingsRow>
         {settings.usesLabels ? (
-          <PickRow
+          <ValueRow
             label={t("mobile.workflow.github.output.labels")}
             value={labelsValue}
             disabled={!editable || !settings.target}
@@ -293,7 +285,7 @@ export function GitHubOutputFields({ node, draft }: { node: WorkflowNode; draft:
           />
         ) : null}
         {settings.usesPerson ? (
-          <PickRow
+          <ValueRow
             label={t("mobile.workflow.github.output.person")}
             value={personValue}
             disabled={!editable || !settings.target}
@@ -345,6 +337,8 @@ export function GitHubOutputFields({ node, draft }: { node: WorkflowNode; draft:
         admin={access.admin}
         catalog={access.catalog}
         catalogFailed={access.catalogFailed}
+        catalogRetrying={access.catalogRetrying}
+        retryCatalog={access.retryCatalog}
         repository={settings.target}
         need={{ write: true, events: false }}
       />

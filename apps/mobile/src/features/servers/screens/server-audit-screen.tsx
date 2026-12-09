@@ -13,6 +13,8 @@ import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import {
   AUDIT_FILTER_KEYS,
   AUDIT_FILTERS,
@@ -37,7 +39,6 @@ import { useText } from "@/shared/lib/text";
 
 type Tone = "success" | "danger" | "accent";
 
-/** The icon and its tone for one change, as on desktop: green adds, red takes away, blue changes. */
 function changeMark(change: ServerAuditChange): { Icon: typeof Crown; tone: Tone } {
   switch (change.kind) {
     case "member-joined":
@@ -59,7 +60,6 @@ function changeMark(change: ServerAuditChange): { Icon: typeof Crown; tone: Tone
   }
 }
 
-/** Less access is red, chat is green and full control is orange, as on desktop. */
 const LEVEL_CLASS = {
   none: "text-danger-text",
   view: "text-foreground",
@@ -82,7 +82,7 @@ function ChangeMark({ change }: { change: ServerAuditChange }) {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Icon color={String(color)} size={16} strokeWidth={2} />
+      <Icon color={String(color)} size={16} />
     </View>
   );
 }
@@ -109,12 +109,8 @@ function AuditLine({ parts }: { parts: readonly AuditPart[] }) {
   );
 }
 
-/**
- * Server sheet > Server settings > Audit log (`server-audit-v1`): the changes to the members, roles and
- * agent access of the server, newest first, with a filter by kind and a search. Owners and admins only.
- */
 export function ServerAuditScreen() {
-  const { t, format, errorMessage } = useText();
+  const { t, format } = useText();
   const { theme } = useUniwind();
   const [foreground, muted] = useThemeColor(["foreground", "muted"]);
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
@@ -139,40 +135,31 @@ export function ServerAuditScreen() {
   }, [rows, filter, search]);
 
   if (!available)
-    return (
-      <SettingsContent>
-        <SettingsNote>{t("mobile.server.audit.unavailable")}</SettingsNote>
-      </SettingsContent>
-    );
+    return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canReadServerAudit(serverId)} />;
   if (!log.data)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {log.isError
-            ? errorMessage(log.error, t("mobile.server.audit.loadFailed"))
-            : t("mobile.server.audit.loading")}
-        </SettingsNote>
         {log.isError ? (
-          <SettingsSection>
-            <SettingsRow disclosure={false} disabled={log.isFetching} onPress={() => void log.refetch()}>
-              <Typography.Paragraph className="text-accent">{t("mobile.server.members.retry")}</Typography.Paragraph>
-            </SettingsRow>
-          </SettingsSection>
-        ) : null}
+          <ServerLoadFailedView
+            title={t("mobile.server.audit.loadFailed")}
+            error={log.error}
+            retrying={log.isFetching}
+            onRetry={() => void log.refetch()}
+          />
+        ) : (
+          <SettingsNote>{t("mobile.server.audit.loading")}</SettingsNote>
+        )}
       </SettingsContent>
     );
 
   const agent = (agentId: string) => agents.find((item) => item.serverId === serverId && item.id === agentId);
   return (
-    // The native header holds the search field, which the Android blur header cannot draw.
     <SettingsContent androidNativeHeader>
       <Stack.SearchBar
         placeholder={t("mobile.server.audit.search")}
         autoCapitalize="none"
         hideWhenScrolling={false}
-        // In a sheet, the header and its back button stay while the search has focus.
         hideNavigationBar={false}
-        // The native Android search view draws black icons and text in both themes.
         {...(isAndroid
           ? { headerIconColor: String(foreground), textColor: String(foreground), hintTextColor: String(muted) }
           : {})}
@@ -217,7 +204,6 @@ export function ServerAuditScreen() {
               supportingText={actor ? `${actor} · ${time}` : time}
               leading={
                 change.kind === "agent-level" ? (
-                  // A deleted agent keeps a face made from its ID, as on desktop.
                   <BloubAvatar
                     agentId={change.agent.id}
                     serverId={serverId}

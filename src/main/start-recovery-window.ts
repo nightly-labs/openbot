@@ -1,53 +1,57 @@
-// The window that shows before the start when one version did not finish its start several times
-// in a row (`start-attempts.ts`). It must work when the normal start does not: it has no preload, no
-// IPC, no renderer bundle and no database. The main process writes the page as a `data:` URL, and
-// its buttons are links to fixed URLs that the main process stops and handles.
-import type { AppTranslate, TranslatedLocale } from "@openbot/i18n";
+import type { AppTextKey, AppTranslate, TranslatedLocale } from "@openbot/i18n";
 import { localeDirection } from "@openbot/i18n";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
-import { app, BrowserWindow, nativeTheme, session, shell } from "electron";
+import { app, BrowserWindow, dialog, nativeTheme, shell } from "electron";
 import { runCauseEffect } from "../backend/effect-boundary";
+import { DOWNLOAD_URL, RELEASES_URL } from "./download-url";
+import { escapeHtml, lockedDataPagePreferences } from "./locked-data-page";
 import { exportStartDiagnostics } from "./maintenance-service";
 import type { StartAttemptsSummary } from "./start-attempts";
 import { recoveryPlushSvg } from "./start-recovery-plush";
-import { isValidSemver } from "./update-service";
 
 const logger = createOpenBotLogger("start-recovery");
-const RELEASES_URL = "https://github.com/nightly-labs/openbot/releases";
-// `.invalid` never resolves (RFC 2606), so a link that the handler did not stop goes nowhere.
 const ACTION_ORIGIN = "https://openbot.invalid";
-const ACTIONS = ["retry", "previous-version", "export-diagnostics", "open-data-folder", "quit"] as const;
+const ACTIONS = [
+  "retry",
+  "previous-version",
+  "latest-version",
+  "export-diagnostics",
+  "open-data-folder",
+  "quit",
+] as const;
 type RecoveryAction = (typeof ACTIONS)[number];
-// In memory only: the page keeps no cookies, cache or storage on the disk.
+const ACTION_LABELS: Record<RecoveryAction, AppTextKey> = {
+  retry: "startup.recoveryRetry",
+  "previous-version": "startup.recoveryPreviousVersion",
+  "latest-version": "startup.recoveryLatestVersion",
+  "export-diagnostics": "startup.recoveryExportDiagnostics",
+  "open-data-folder": "startup.recoveryOpenDataFolder",
+  quit: "startup.recoveryQuit",
+};
 const PARTITION = "openbot-start-recovery";
+const WINDOW_SHOW_TIMEOUT_MS = 15_000;
+const REPLACED_LOAD_ERROR = -3;
 
 type RecoveryChoice = "retry" | "quit";
 
 interface StartRecoveryOptions {
   summary: StartAttemptsSummary;
+  previousRelease: string | null;
   locale: TranslatedLocale;
   translate: AppTranslate;
   iconPath: string;
+  showWithoutFocus: boolean;
+  stopsRenderer: boolean;
 }
 
 export interface StartRecovery {
   choice: Promise<RecoveryChoice>;
-  /** Closes the window after "retry", when the main window exists. A close then does not quit. */
+  present(): void;
   close(): void;
 }
 
-/** Opens the recovery window. `choice` resolves when the user tries again or quits. */
 export function openStartRecoveryWindow(options: StartRecoveryOptions): StartRecovery {
-  const recoverySession = session.fromPartition(PARTITION);
-  recoverySession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
-  recoverySession.setPermissionCheckHandler(() => false);
-  // The page is one `data:` document. Nothing else loads, and nothing goes to the network.
-  recoverySession.webRequest.onBeforeRequest((details, callback) =>
-    callback({ cancel: !details.url.startsWith("data:") }),
-  );
   const window = new BrowserWindow({
-    // The content size: the plush, five buttons, the texts of a long language and the notice after an
-    // export.
     width: 520,
     height: 640,
     useContentSize: true,
@@ -59,21 +63,14 @@ export function openStartRecoveryWindow(options: StartRecoveryOptions): StartRec
     icon: options.iconPath,
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#1c1c1e" : "#ffffff",
     autoHideMenuBar: true,
-    webPreferences: {
-      session: recoverySession,
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-      webSecurity: true,
-      spellcheck: false,
-      devTools: !app.isPackaged,
-    },
+    webPreferences: lockedDataPagePreferences(PARTITION),
   });
   window.setMenuBarVisibility(false);
-  window.once("ready-to-show", () => window.show());
 
   let settled = false;
   let busy = false;
+  let shown = false;
+  let dialogShown = false;
   let resolveChoice: (choice: RecoveryChoice) => void = () => {};
   const choice = new Promise<RecoveryChoice>((resolve) => {
     resolveChoice = resolve;
@@ -81,23 +78,51 @@ export function openStartRecoveryWindow(options: StartRecoveryOptions): StartRec
   const settle = (next: RecoveryChoice) => {
     if (settled) return;
     settled = true;
+    clearTimeout(showDeadline);
     resolveChoice(next);
   };
+  const showDialogInstead = (reason: string) => {
+    if (settled || dialogShown) return;
+    dialogShown = true;
+    clearTimeout(showDeadline);
+    logger.warn(`The recovery window cannot show (${reason}). Showing the recovery dialog.`);
+    if (!window.isDestroyed()) window.hide();
+    runRecoveryDialog(options).then(settle, (error: unknown) => {
+      logger.error("The recovery dialog failed:", toLogValue(error));
+      settle("quit");
+    });
+  };
+  const showDeadline = setTimeout(() => {
+    if (!shown) showDialogInstead("it did not load in time");
+  }, WINDOW_SHOW_TIMEOUT_MS);
+  window.once("ready-to-show", () => {
+    if (dialogShown || settled) return;
+    shown = true;
+    clearTimeout(showDeadline);
+    if (options.showWithoutFocus) window.showInactive();
+    else window.show();
+  });
   const plush = recoveryPlushSvg();
   const render = (notice: Notice | null) => {
     const page = recoveryPage(options, plush, notice);
-    void window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`);
+    void window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`).catch(() => undefined);
   };
 
   const contents = window.webContents;
+  contents.on("render-process-gone", (_event, details) =>
+    showDialogInstead(`its renderer stopped: ${details.reason}, exit code ${details.exitCode}`),
+  );
+  contents.on("did-fail-load", (_event, code, description, _url, isMainFrame) => {
+    if (isMainFrame && code !== REPLACED_LOAD_ERROR) showDialogInstead(`${description} (${code})`);
+  });
+  if (options.stopsRenderer) contents.once("did-navigate", () => contents.forcefullyCrashRenderer());
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
   contents.on("will-attach-webview", (event) => event.preventDefault());
   contents.on("will-redirect", (event) => event.preventDefault());
   contents.on("will-navigate", (event) => {
-    // Every navigation stops here. Only an exact action URL from this page's main frame runs.
     event.preventDefault();
     if (!event.isMainFrame || event.frame !== contents.mainFrame) return;
-    const action = readAction(event.url);
+    const action = readAction(event.url, options.previousRelease);
     if (!action || busy || settled) return;
     if (action === "retry" || action === "quit") {
       if (action === "retry") window.hide();
@@ -119,7 +144,14 @@ export function openStartRecoveryWindow(options: StartRecoveryOptions): StartRec
 
   return {
     choice,
+    present: () => {
+      if (dialogShown || !shown || window.isDestroyed()) return;
+      if (window.isMinimized()) window.restore();
+      window.show();
+      window.focus();
+    },
     close: () => {
+      clearTimeout(showDeadline);
       if (!window.isDestroyed()) window.destroy();
     },
   };
@@ -127,14 +159,62 @@ export function openStartRecoveryWindow(options: StartRecoveryOptions): StartRec
 
 type Notice = "diagnosticsSaved" | "actionFailed";
 
+async function runRecoveryDialog(options: StartRecoveryOptions): Promise<RecoveryChoice> {
+  const t = options.translate;
+  const actions: RecoveryAction[] = [
+    "retry",
+    options.previousRelease ? "previous-version" : "latest-version",
+    "export-diagnostics",
+    "open-data-folder",
+    "quit",
+  ];
+  let notice: Notice | null = null;
+  for (;;) {
+    const { body, hint } = recoveryText(options);
+    const shownNotice = noticeText(t, notice);
+    const { response } = await dialog.showMessageBox({
+      type: "warning",
+      title: t("startup.recoveryWindowTitle"),
+      message: t("startup.recoveryTitle"),
+      detail: shownNotice ? `${body}\n\n${hint}\n\n${shownNotice}` : `${body}\n\n${hint}`,
+      buttons: actions.map((action) => t(ACTION_LABELS[action])),
+      defaultId: 0,
+      cancelId: actions.length - 1,
+      noLink: true,
+    });
+    const action = actions[response] ?? "quit";
+    if (action === "retry" || action === "quit") return action;
+    notice = await runAction(action, options, null);
+  }
+}
+
+function recoveryText(options: StartRecoveryOptions): { body: string; hint: string } {
+  const t = options.translate;
+  return {
+    body: t("startup.recoveryBody", {
+      version: options.summary.appVersion,
+      count: options.summary.consecutiveFailures,
+    }),
+    hint: t(options.previousRelease ? "startup.recoveryHint" : "startup.recoveryHintLatest"),
+  };
+}
+
+function noticeText(t: AppTranslate, notice: Notice | null): string | null {
+  if (notice === "diagnosticsSaved") return t("startup.recoveryDiagnosticsSaved");
+  if (notice === "actionFailed") return t("startup.recoveryActionFailed");
+  return null;
+}
+
 async function runAction(
   action: Exclude<RecoveryAction, "retry" | "quit">,
-  { summary, translate }: StartRecoveryOptions,
-  window: BrowserWindow,
+  { summary, previousRelease, translate }: StartRecoveryOptions,
+  window: BrowserWindow | null,
 ): Promise<Notice | null> {
   try {
-    if (action === "previous-version") {
-      await shell.openExternal(previousVersionUrl(summary));
+    if (action === "previous-version" || action === "latest-version") {
+      await shell.openExternal(
+        previousRelease ? `${RELEASES_URL}/tag/v${encodeURIComponent(previousRelease)}` : DOWNLOAD_URL,
+      );
       return null;
     }
     if (action === "open-data-folder") {
@@ -153,16 +233,9 @@ async function runAction(
   }
 }
 
-/** The release page of the last version that finished a start, or the list of releases. */
-function previousVersionUrl(summary: StartAttemptsSummary): string {
-  const version = summary.lastGoodVersion;
-  if (version && version !== summary.appVersion && isValidSemver(version))
-    return `${RELEASES_URL}/tag/v${encodeURIComponent(version)}`;
-  return RELEASES_URL;
-}
-
-function readAction(url: string): RecoveryAction | null {
-  for (const action of ACTIONS) if (url === actionUrl(action)) return action;
+function readAction(url: string, previousRelease: string | null): RecoveryAction | null {
+  const hidden: RecoveryAction = previousRelease ? "latest-version" : "previous-version";
+  for (const action of ACTIONS) if (action !== hidden && url === actionUrl(action)) return action;
   return null;
 }
 
@@ -170,26 +243,13 @@ function actionUrl(action: RecoveryAction): string {
   return `${ACTION_ORIGIN}/recovery/${action}`;
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
 function recoveryPage(options: StartRecoveryOptions, plush: string | null, notice: Notice | null): string {
   const t = options.translate;
   const text = (value: string) => escapeHtml(value).replaceAll("\n", "<br>");
-  const link = (action: RecoveryAction, label: string, primary = false) =>
-    `<a class="button${primary ? " primary" : ""}" href="${escapeHtml(actionUrl(action))}">${text(label)}</a>`;
-  const noticeText =
-    notice === "diagnosticsSaved"
-      ? t("startup.recoveryDiagnosticsSaved")
-      : notice === "actionFailed"
-        ? t("startup.recoveryActionFailed")
-        : null;
+  const link = (action: RecoveryAction, primary = false) =>
+    `<a class="button${primary ? " primary" : ""}" href="${escapeHtml(actionUrl(action))}">${text(t(ACTION_LABELS[action]))}</a>`;
+  const { body, hint } = recoveryText(options);
+  const shownNotice = noticeText(t, notice);
   return `<!doctype html>
 <html lang="${escapeHtml(options.locale)}" dir="${localeDirection(options.locale)}">
 <head>
@@ -225,15 +285,15 @@ p { margin: 0; }
 <body${notice ? "" : ' class="intro"'}>
 ${plush ?? ""}
 <h1>${text(t("startup.recoveryTitle"))}</h1>
-<p>${text(t("startup.recoveryBody", { version: options.summary.appVersion, count: options.summary.consecutiveFailures }))}</p>
-<p class="muted">${text(t("startup.recoveryHint"))}</p>
-${noticeText ? `<p class="notice" role="status">${text(noticeText)}</p>` : ""}
+<p>${text(body)}</p>
+<p class="muted">${text(hint)}</p>
+${shownNotice ? `<p class="notice" role="status">${text(shownNotice)}</p>` : ""}
 <div class="actions">
-${link("retry", t("startup.recoveryRetry"), true)}
-${link("previous-version", t("startup.recoveryPreviousVersion"))}
-${link("export-diagnostics", t("startup.recoveryExportDiagnostics"))}
-${link("open-data-folder", t("startup.recoveryOpenDataFolder"))}
-${link("quit", t("startup.recoveryQuit"))}
+${link("retry", true)}
+${link(options.previousRelease ? "previous-version" : "latest-version")}
+${link("export-diagnostics")}
+${link("open-data-folder")}
+${link("quit")}
 </div>
 </body>
 </html>`;

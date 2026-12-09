@@ -9,10 +9,6 @@ export interface ScanAgainButtonProps {
   onPress: () => void;
 }
 
-/**
- * The retry over the camera. Android has no Liquid Glass, so it is a light capsule in the style of
- * the status pill above it.
- */
 export function ScanAgainButton({ label, onPress }: ScanAgainButtonProps) {
   return (
     <Pressable
@@ -30,7 +26,7 @@ export function ScanAgainButton({ label, onPress }: ScanAgainButtonProps) {
         transform: [{ scale: pressed ? 0.97 : 1 }],
       })}
     >
-      <RotateCw size={16} color="#ffffff" strokeWidth={2.2} />
+      <RotateCw size={16} color="#ffffff" />
       <Typography.Paragraph className="font-semibold text-white">{label}</Typography.Paragraph>
     </Pressable>
   );

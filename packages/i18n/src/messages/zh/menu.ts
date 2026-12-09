@@ -2,14 +2,14 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/menu";
 
 export const messages = {
-  // The native application menu. Electron localizes its own `role:` entries from the operating
-  // system, so only the custom items are here.
   "menu.stopAllAgents": "停止所有助手",
   "menu.checkForUpdates": "检查更新…",
   "menu.preferences": "设置…",
   "menu.actualSize": "实际大小",
   "menu.zoomIn": "放大",
   "menu.zoomOut": "缩小",
+  "menu.closeDeveloperTools": "关闭开发者工具",
+  "menu.copyEmailAddress": "复制邮箱地址",
   "menu.copyLink": "复制链接",
   "menu.copyImage": "复制图片",
   "menu.quit": "退出 OpenBot",
@@ -24,6 +24,10 @@ export const messages = {
   "menu.trayOpen": "打开 OpenBot",
   "menu.trayQuit": "退出 OpenBot",
   "menu.trayTooltip": "OpenBot",
+  "menu.trayComputerUse": "Computer Use",
+  "menu.trayStopComputerUse": "停止 {name}",
+  "menu.trayStopAllComputerUse": "停止所有 Computer Use",
+  "menu.trayMoreComputerUse": "更多助手",
   "menu.hideDynamicIsland": "隐藏灵动岛",
   "menu.undo": "撤销",
   "menu.redo": "重做",

@@ -30,17 +30,22 @@ import {
   isAgentAccess,
   isAgentBackupModels,
   isAgentModel,
+  isAgentModelChoice,
   isAgentProvider,
   isAgentTaskLimit,
+  isArchivedAgentTasksCursor,
   isAvatarColor,
   isAvatarHue,
   isAvatarSeed,
   isBusyMessageMode,
+  isCodexLiveVoice,
   isFilePreviewPageUrl,
   isMessageReaction,
   isProviderAccountId,
   isReasoningEffort,
   isRoutineSchedule,
+  isSpeechVoice,
+  type ListArchivedAgentTasksInput,
   type ListChannelRoutineRunsInput,
   type ListRoutineRunsInput,
   type MarkAgentTaskReadInput,
@@ -62,6 +67,7 @@ import {
   type RespondToApprovalInput,
   type RespondToBrowserTakeoverInput,
   type RespondToPromptInput,
+  type RetryTurnInput,
   ROUTINE_LIMIT_POLICIES,
   ROUTINE_MISSED_POLICIES,
   ROUTINE_RUN_PLACES,
@@ -92,6 +98,7 @@ import {
   type WithdrawFeedbackInput,
 } from "@openbot/contracts/ipc";
 import { isBoolean, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
+import { AGENT_ACTIVE_QUEUES_LIMIT } from "@openbot/contracts/team-protocol/agent-active-queues-v1";
 import { decodeQueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { sourceText } from "@openbot/i18n/source";
 import type { PayloadDecoder } from "../trusted-ipc";
@@ -106,7 +113,6 @@ function parseAgentRequest(value: unknown): AgentIpcRequest {
   };
 }
 
-/** Checks the server scope first, then decodes the payload inside it. */
 export function agentRequest<Payload>(decode: PayloadDecoder<Payload>): PayloadDecoder<AgentIpcRequest<Payload>> {
   return (value) => {
     const scoped = parseAgentRequest(value);
@@ -114,13 +120,16 @@ export function agentRequest<Payload>(decode: PayloadDecoder<Payload>): PayloadD
   };
 }
 
-/** Checks the server scope of a request that carries nothing else. The preload sends `null`. */
 export function agentScope(value: unknown): AgentIpcRequest<null> {
   return { serverId: parseAgentRequest(value).serverId, payload: null };
 }
 
 export function parseAgentId(value: unknown): string {
   return requireString(value, "agentId", INPUT_LIMITS.identifier);
+}
+
+export function parseAgentIdList(value: unknown): string[] {
+  return parseIdentifierList(value, "agent IDs", AGENT_ACTIVE_QUEUES_LIMIT);
 }
 
 export function parseChannelId(value: unknown): string {
@@ -131,7 +140,6 @@ export function parseAttachmentId(value: unknown): string {
   return requireString(value, "attachmentId", INPUT_LIMITS.identifier);
 }
 
-/** HTML that the renderer holds. Main bounds it again by bytes when it keeps the page. */
 export function parsePreviewPageHtml(value: unknown): string {
   if (typeof value !== "string" || value.length > CHAT_VISUAL_PAGE_LIMIT) throw new Error("Invalid preview page.");
   return value;
@@ -147,7 +155,6 @@ export function parseOptionalAgentId(value: unknown): string | undefined {
   return parseAgentId(value);
 }
 
-/** An action of the renderer or of `sidebar-folders-v1`: it can nest a folder in a folder. */
 export function parseSidebarFolderAction(value: unknown): SidebarLayoutAction {
   if (!isObject(value) || !isString(value.type)) throw new Error("Invalid sidebar layout action.");
   if (value.type === "nest") {
@@ -168,7 +175,6 @@ export function parseSidebarFolderAction(value: unknown): SidebarLayoutAction {
   return { ...action, parentId: requireString(value.parentId, "parentId", INPUT_LIMITS.identifier) };
 }
 
-/** An action of the released `/v1/sidebar-layout/actions` route: every folder is at the top level. */
 export function parseSidebarLayoutAction(value: unknown): SidebarLayoutAction {
   if (!isObject(value) || !isString(value.type)) throw new Error("Invalid sidebar layout action.");
   switch (value.type) {
@@ -333,6 +339,10 @@ export function parseUpdateRoutine(value: unknown): UpdateRoutineInput {
     optionalMissedPolicy(value.missedPolicy),
     optionalRunPlace(value.runIn),
   );
+  if (value.checkScript !== undefined) {
+    if (value.checkScript !== null) throw new Error("checkScript can only be removed.");
+    parsed.checkScript = null;
+  }
   if (Object.keys(parsed).length === 2) throw new Error("A routine update is required.");
   return parsed;
 }
@@ -367,7 +377,6 @@ export function parseTestRoutine(value: unknown): TestRoutineInput {
   return parseDeleteRoutine(value);
 }
 
-/** The range is a whole number of instants the host reads in one pass, so its length is limited. */
 export function parseRoutineCalendar(value: unknown): RoutineCalendarInput {
   if (!isObject(value)) throw new Error("Invalid routine calendar request.");
   const from = new Date(requireString(value.from, "from"));
@@ -394,11 +403,6 @@ function parseRoutineSchedule(value: unknown): CreateRoutineInput["schedule"] {
   return structuredClone(value);
 }
 
-/**
- * The channel twins of the agent parsers above. They read `channelId` where the agent ones read
- * `agentId` and reuse every other limit, because a channel memory and a channel routine hold the
- * same fields as an agent one.
- */
 export function parseCreateChannelMemory(value: unknown): CreateChannelMemoryInput {
   if (!isObject(value)) throw new Error("Invalid memory creation request.");
   return {
@@ -529,7 +533,6 @@ export function parseSearchConversationMessages(value: unknown): SearchConversat
   };
 }
 
-/** An empty query is allowed: it lists the newest files. */
 export function parseSearchConversationFiles(value: unknown): SearchConversationFilesInput {
   if (!isObject(value) || !isString(value.query)) throw new Error("Invalid conversation file search request.");
   if (value.query.length > INPUT_LIMITS.attachmentName) throw new Error("query is too long.");
@@ -636,13 +639,22 @@ export function parseAgentTask(value: unknown): AgentTaskInput {
   };
 }
 
+export function parseListArchivedAgentTasks(value: unknown): ListArchivedAgentTasksInput {
+  if (!isObject(value)) throw new Error("Invalid task request.");
+  if (value.before !== null && !isArchivedAgentTasksCursor(value.before))
+    throw new Error("Invalid archived thread place.");
+  return {
+    agentId: requireString(value.agentId, "agentId", INPUT_LIMITS.identifier),
+    before: value.before === null ? null : { updatedAt: value.before.updatedAt, threadId: value.before.threadId },
+  };
+}
+
 export function parseReadAgentTaskPage(value: unknown): ReadAgentTaskPageInput {
   if (!isObject(value)) throw new Error("Invalid task request.");
   return {
     agentId: requireString(value.agentId, "agentId", INPUT_LIMITS.identifier),
     taskId: requireString(value.taskId, "taskId", INPUT_LIMITS.identifier),
     beforeMessageId: requireString(value.beforeMessageId, "beforeMessageId", INPUT_LIMITS.identifier),
-    // 0 asks only whether the thread has older messages.
     limit: value.limit === 0 ? 0 : parsePageLimit(value.limit),
   };
 }
@@ -794,7 +806,6 @@ export function parseUpdateAgent(value: unknown): UpdateAgentInput {
     if (!isBoolean(value.computerUse)) throw new Error("Invalid Computer Use value.");
     result.computerUse = value.computerUse;
   }
-  // `null` returns the agent to the account default.
   if (value.allowAutomation !== undefined) {
     if (value.allowAutomation !== null && !isBoolean(value.allowAutomation))
       throw new Error("Invalid automation value.");
@@ -803,6 +814,10 @@ export function parseUpdateAgent(value: unknown): UpdateAgentInput {
   if (value.allowNewChat !== undefined) {
     if (value.allowNewChat !== null && !isBoolean(value.allowNewChat)) throw new Error("Invalid new chat value.");
     result.allowNewChat = value.allowNewChat;
+  }
+  if (value.memory !== undefined) {
+    if (!isBoolean(value.memory)) throw new Error("Invalid memory value.");
+    result.memory = value.memory;
   }
   if (value.quickAcknowledgement !== undefined) {
     if (value.quickAcknowledgement !== null && !isBoolean(value.quickAcknowledgement))
@@ -837,10 +852,11 @@ export function parseUpdateAgent(value: unknown): UpdateAgentInput {
       throw new Error("Invalid backup models.");
     result.backupModels = value.backupModels && {
       automatic: value.backupModels.automatic,
-      order: value.backupModels.order.map(({ provider, model, providerAccountId }) => ({
+      order: value.backupModels.order.map(({ provider, model, providerAccountId, reasoningEffort }) => ({
         provider,
         model,
         ...(providerAccountId === undefined ? {} : { providerAccountId }),
+        ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
       })),
     };
   }
@@ -865,6 +881,14 @@ export function parseUpdateAgent(value: unknown): UpdateAgentInput {
   if (value.chatColor !== undefined) {
     if (value.chatColor !== null && !isAvatarColor(value.chatColor)) throw new Error("Invalid chat color.");
     result.chatColor = value.chatColor;
+  }
+  if (value.liveVoice !== undefined) {
+    if (value.liveVoice !== null && !isCodexLiveVoice(value.liveVoice)) throw new Error("Invalid live voice.");
+    result.liveVoice = value.liveVoice;
+  }
+  if (value.spokenVoice !== undefined) {
+    if (value.spokenVoice !== null && !isSpeechVoice(value.spokenVoice)) throw new Error("Invalid spoken voice.");
+    result.spokenVoice = value.spokenVoice;
   }
   return result;
 }
@@ -917,7 +941,6 @@ export function parseImportAttachments(value: unknown): ImportAttachmentsInput {
   };
 }
 
-/** A renderer can provide file bytes, but it cannot ask main to read a disk path. */
 export function parseAttachmentData(value: unknown): ImportAttachmentsInput["data"] {
   if (!Array.isArray(value)) throw new Error("Invalid attachment data.");
   return parseImportAttachments({ paths: [], data: value }).data;
@@ -1086,6 +1109,16 @@ export function parseInterrupt(value: unknown): InterruptTurnInput {
   return {
     agentId: requireString(value.agentId, "agentId"),
     turnId: requireString(value.turnId, "turnId"),
+  };
+}
+
+export function parseRetryTurn(value: unknown): RetryTurnInput {
+  if (!isObject(value)) throw new Error("Invalid retry request.");
+  if (value.model !== undefined && !isAgentModelChoice(value.model)) throw new Error("Invalid retry model.");
+  return {
+    agentId: requireString(value.agentId, "agentId"),
+    turnId: requireString(value.turnId, "turnId"),
+    ...(value.model ? { model: value.model } : {}),
   };
 }
 

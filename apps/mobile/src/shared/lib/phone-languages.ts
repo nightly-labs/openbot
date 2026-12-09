@@ -1,15 +1,24 @@
 import { requireOptionalNativeModule } from "expo";
-import type { Locale } from "expo-localization";
+import type { Calendar, Locale } from "expo-localization";
+import { Platform } from "react-native";
 
-// Loaded like the speech module: the package entry requires the native module
-// and would crash a build without it on import.
-const localization = requireOptionalNativeModule<{ getLocales(): Locale[] }>("ExpoLocalization");
+const localization = requireOptionalNativeModule<{ getLocales(): Locale[]; getCalendars(): Calendar[] }>(
+  "ExpoLocalization",
+);
 
-/** The phone's languages in the user's order, such as `["pl-PL", "en-US"]`. Empty when unknown. */
 export function phoneLanguages(): string[] {
   try {
     return localization?.getLocales().map((locale) => locale.languageTag) ?? [];
   } catch {
     return [];
+  }
+}
+
+export function phoneCalendar(): string | null {
+  if (Platform.OS !== "ios") return null;
+  try {
+    return localization?.getCalendars()[0]?.calendar ?? null;
+  } catch {
+    return null;
   }
 }

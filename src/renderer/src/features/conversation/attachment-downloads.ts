@@ -4,10 +4,11 @@ import type {
   FileAction,
   OpenAttachmentInput,
 } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import type { AttachmentDownloadState, AttachmentDownloads } from "@openbot/ui/features/conversation/AttachmentCards";
+import { normalizeMessage } from "@openbot/user-errors/reference";
 import { createStore, onCleanup } from "solid-js";
 
-/** The bridge calls of attachment downloads. Without `stop` and `subscribe`, a card shows no download state. */
 export interface AttachmentDownloadCalls {
   open(input: OpenAttachmentInput): Promise<void>;
   stop?: ((attachmentId: string) => Promise<void>) | undefined;
@@ -16,33 +17,33 @@ export interface AttachmentDownloadCalls {
 
 interface TrackedDownload {
   state: AttachmentDownloadState;
-  /** The action that the retry repeats. */
   action: FileAction;
 }
 
 const LOCAL_SERVER_ID = "local";
 
+const NO_APP_OPENED_FILE = sourceText("error.attachment.noApp");
+
 function downloadKey(serverId: string, attachmentId: string): string {
   return JSON.stringify([serverId, attachmentId]);
 }
 
-/**
- * Opens attachments and keeps the download state of each one from a joined server. A local file needs
- * no download, so it gets no state. The owner reports a failure to the `target` of the click; the card
- * also shows it.
- */
 export function createAttachmentDownloads<Target>(options: {
   serverId: () => string;
   calls: () => AttachmentDownloadCalls;
   target: () => Target;
   onError: (error: unknown, target: Target) => void;
-}): { downloads: AttachmentDownloads; open(attachment: AttachmentSummary, action: FileAction): void } {
+}): {
+  downloads: AttachmentDownloads;
+  open(attachment: AttachmentSummary, action: FileAction, onError?: (error: unknown) => void): Promise<void>;
+} {
   const [tracked, setTracked] = createStore<Record<string, TrackedDownload>>({});
-  const unsubscribe = options.calls().subscribe?.((progress) => {
+  const running = new Map<string, Promise<void>>();
+  const initial = options.calls();
+  const unsubscribe = initial.subscribe?.((progress) => {
     const key = downloadKey(progress.serverId, progress.attachmentId);
     setTracked((draft) => {
       const state = draft[key]?.state;
-      // The cache also loads previews and other clicks of the same file; only a click shows progress.
       if (state?.phase !== "downloading") return;
       state.received = progress.received;
       state.total = progress.total;
@@ -50,48 +51,63 @@ export function createAttachmentDownloads<Target>(options: {
   });
   onCleanup(() => unsubscribe?.());
 
-  function open(attachment: AttachmentSummary, action: FileAction): void {
+  function open(attachment: AttachmentSummary, action: FileAction, onError?: (error: unknown) => void): Promise<void> {
     const serverId = options.serverId();
     const calls = options.calls();
     const target = options.target();
     const key = downloadKey(serverId, attachment.id);
-    const running = tracked[key];
-    // The running download delivers the file; a second click does not start another. A different
-    // action shares the download, and the card keeps the state of the first one.
-    if (running?.state.phase === "downloading" && running.action === action) return;
-    const shows = serverId !== LOCAL_SERVER_ID && calls.stop !== undefined && running?.state.phase !== "downloading";
+    const current = tracked[key];
+    if (current?.state.phase === "downloading" && current.action === action)
+      return running.get(key) ?? Promise.resolve();
+    const shows =
+      serverId !== LOCAL_SERVER_ID && calls.subscribe !== undefined && current?.state.phase !== "downloading";
     if (shows) {
       setTracked((draft) => {
         draft[key] = { action, state: { phase: "downloading", received: 0, total: attachment.size } };
       });
     }
-    calls.open({ attachmentId: attachment.id, action, ...(shows ? { size: attachment.size } : {}) }).then(
-      () => {
-        if (!shows) return;
-        setTracked((draft) => {
-          delete draft[key];
-        });
-      },
-      (error: unknown) => {
-        if (shows)
+    const request = calls
+      .open({ attachmentId: attachment.id, action, ...(shows ? { size: attachment.size } : {}) })
+      .then(
+        () => {
+          if (!shows) return;
           setTracked((draft) => {
-            const entry = draft[key];
-            if (entry) entry.state = { phase: "failed" };
-            else draft[key] = { action, state: { phase: "failed" } };
+            delete draft[key];
           });
-        options.onError(error, target);
-      },
-    );
+        },
+        (error: unknown) => {
+          if (shows)
+            setTracked((draft) => {
+              if (normalizeMessage(error) === NO_APP_OPENED_FILE) {
+                delete draft[key];
+                return;
+              }
+              const entry = draft[key];
+              if (entry) entry.state = { phase: "failed" };
+              else draft[key] = { action, state: { phase: "failed" } };
+            });
+          if (onError) onError(error);
+          else options.onError(error, target);
+        },
+      );
+    if (!shows) return request;
+    running.set(key, request);
+    void request.then(() => {
+      if (running.get(key) === request) running.delete(key);
+    });
+    return request;
   }
 
   const downloads: AttachmentDownloads = {
     state: (attachmentId) => tracked[downloadKey(options.serverId(), attachmentId)]?.state,
-    stop: (attachment) => {
-      void options
-        .calls()
-        .stop?.(attachment.id)
-        .catch((error: unknown) => options.onError(error, options.target()));
-    },
+    stop: initial.stop
+      ? (attachment) => {
+          void options
+            .calls()
+            .stop?.(attachment.id)
+            .catch((error: unknown) => options.onError(error, options.target()));
+        }
+      : undefined,
     retry: (attachment) =>
       open(attachment, tracked[downloadKey(options.serverId(), attachment.id)]?.action ?? "download"),
   };

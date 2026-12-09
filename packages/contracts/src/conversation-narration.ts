@@ -1,23 +1,93 @@
 import type { AgentProviderRef } from "./agent-providers";
+import { isChatChartLanguage, parseChatChart } from "./chat-chart";
+import { chatPreviewKind } from "./chat-preview";
 
-/**
- * The ids of the text an agent writes between its steps (its narration), beside its thinking:
- * Claude `<turn>:narration:<n>`, the ACP agents `<turn>:assistant` and `<turn>:assistant:<n>`, and
- * Pi `<message>:text:<n>`. An id that is not one of these, such as a thinking id, stays in the
- * steps, so no thinking shows as a message. Grok thoughts (`<turn>:thought:<n>`) are its reasoning,
- * such as tests of a shell error, so they also stay there.
- */
 const NARRATION_ITEM_ID = /:(?:narration:\d+|assistant(?::\d+)?|text:\d+)$/u;
 
-/**
- * Codex sends its reasoning and its short messages to the user both as commentary. Only the
- * Responses item id tells them apart: `rs_<hex>` is reasoning, `msg_<hex>` is a message.
- */
 const CODEX_MESSAGE_ITEM_ID = /^msg_[0-9a-f]+$/u;
 
-/** Whether a commentary item is the agent's narration, which a person can read, not its thinking. */
 export function isNarrationItemId(id: string | undefined, provider: AgentProviderRef | undefined): boolean {
   if (id === undefined) return false;
   if (NARRATION_ITEM_ID.test(id)) return true;
   return provider === "codex" && CODEX_MESSAGE_ITEM_ID.test(id);
+}
+
+const ACP_TEXT_BEFORE_STEP_ITEM_ID = /:assistant:\d+$/u;
+
+const TURN_ANSWER_ITEM_ID = /:assistant$/u;
+
+export function isProgressBubbleItemId(id: string | undefined, provider: AgentProviderRef | undefined): boolean {
+  if (id === undefined || !isNarrationItemId(id, provider) || ACP_TEXT_BEFORE_STEP_ITEM_ID.test(id)) return false;
+  return provider === "claude" || !TURN_ANSWER_ITEM_ID.test(id);
+}
+
+const CONTENT_CHARACTER = /[\p{L}\p{N}]/gu;
+
+export function narrationKey(text: string): string {
+  return text.replace(/\s+/gu, " ").trim();
+}
+
+export function showsNarration(text: string, shown: Set<string>): boolean {
+  const key = narrationKey(text);
+  if ((key.match(CONTENT_CHARACTER)?.length ?? 0) < 2 || shown.has(key)) return false;
+  shown.add(key);
+  return true;
+}
+
+export interface NarrationItem {
+  readonly id: string;
+  readonly text: string;
+  readonly streaming: boolean;
+}
+
+const CODE_FENCE_OPENING = /^ {0,3}(`{3,})([^`]*)$/u;
+
+function drawsVisual(language: string, code: string): boolean {
+  if (isChatChartLanguage(language)) return parseChatChart(code, language) !== null;
+  return chatPreviewKind(language) !== null;
+}
+
+function visualBlocks(text: string): string[] {
+  const lines = text.split("\n");
+  const blocks: string[] = [];
+  for (let start = 0; start < lines.length; start += 1) {
+    const opening = CODE_FENCE_OPENING.exec(lines[start] ?? "");
+    if (!opening) continue;
+    const closing = new RegExp(`^ {0,3}\`{${opening[1]?.length ?? 3},}\\s*$`, "u");
+    const end = lines.findIndex((line, index) => index > start && closing.test(line));
+    if (end < 0) break;
+    const language = opening[2]?.trim().split(/\s+/u)[0] ?? "";
+    const code = lines.slice(start + 1, end).join("\n");
+    if (code.trim() && drawsVisual(language, code)) blocks.push(code);
+    start = end;
+  }
+  return blocks;
+}
+
+export function liftsVisualBlock(item: NarrationItem, shown: ReadonlySet<string>): boolean {
+  if (item.streaming || !item.text.includes("```")) return false;
+  if (!(NARRATION_ITEM_ID.test(item.id) || CODEX_MESSAGE_ITEM_ID.test(item.id))) return false;
+  const known = [...shown];
+  return visualBlocks(item.text).some((code) => {
+    const key = narrationKey(code);
+    return !known.some((text) => text.includes(key));
+  });
+}
+
+export interface TimedNarrationItem extends NarrationItem {
+  readonly createdAt: string | undefined;
+}
+
+export function liftedVisualItemIds(
+  items: readonly TimedNarrationItem[],
+  answers: Iterable<string>,
+  answeredAt: string | undefined,
+): Set<string> {
+  const shown = new Set(answers);
+  const lifted = new Set<string>();
+  for (const item of items) {
+    const beforeAnswer = !answeredAt || !item.createdAt || item.createdAt <= answeredAt;
+    if (beforeAnswer && liftsVisualBlock(item, shown) && showsNarration(item.text, shown)) lifted.add(item.id);
+  }
+  return lifted;
 }

@@ -10,25 +10,33 @@ import {
 import {
   REMOTE_PEER_LOST_AFTER_MS,
   type RemoteTeamConnectionUpdate,
+  type RemoteTeamDiagnostic,
   type RemoteTeamEvent,
 } from "@openbot/team-client/remote-peer";
 import { errorReference } from "@openbot/user-errors/reference";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { MobileConnectionAnalytics } from "@/features/analytics/connection";
+import { type ConnectPhase, MobileConnectionAnalytics } from "@/features/analytics/connection";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
+import { useMobileSession } from "@/features/auth/context/mobile-session-context";
+import { phoneVpn } from "@/features/support/model/phone-network-capture";
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
 import { referencedError } from "@/features/workspace/model/referenced-error";
+import { nativeTransportFailed, useWebViewTeamTransport } from "@/features/workspace/model/team-transport-mode";
+import type { MobileServerSync } from "@/features/workspace/sync/server-sync";
+import { type NetworkChange, strongerChange } from "@/shared/lib/network-change";
 import { subscribeNetworkMoves } from "@/shared/lib/network-path";
+import {
+  createNativeTeamTransport,
+  type NativeTeamTransport,
+  type NativeTeamTransportHandlers,
+  nativeTeamTransportAvailable,
+} from "./native-team-transport";
 import { RemoteTeamTransport, type RemoteTeamTransportRef } from "./remote-team-transport";
 
-/**
- * How long the first attempt after a return to the app runs without a reconnect status. The app
- * stops its connection work in the background on iOS and Android, so the connection must come back
- * on each return. Most returns are online again in this time, and the app looks as the user left it.
- */
 const QUIET_RESUME_MS = 5_000;
+const HANDOVER_RESUME_MS = 10_000;
+const GATHERING_STALLS_BEFORE_WEB_VIEW = 2;
 
-/** A failed attempt or a stop ends the quiet return: the user then sees the reconnect status. */
 function endsQuietResume(status: RemoteRecoveryStatus): boolean {
   return (
     status.phase === "online" ||
@@ -41,31 +49,30 @@ function endsQuietResume(status: RemoteRecoveryStatus): boolean {
 export interface ServerConnectionHandle {
   client: RemoteTeamTransportRef;
   refresh(): void;
-  /**
-   * The phone shows this server from its cache, so the first attempt after the start runs in a quiet
-   * time, as a return to the app does. Only once, and only before that attempt ends.
-   */
+  reconnect(): void;
   quietStart(): void;
+  hostPresence(online: boolean): void;
+  hostPresenceCleared(): void;
 }
 
 export interface ServerLoadContext {
   isCurrent(): boolean;
   stage: RemoteConnectionStage;
-  /**
-   * The first attempt after a return to the app with an online connection. When the peer kept that
-   * connection, its event stream continued, and a check of the path is enough: no full load.
-   */
   check: boolean;
+  phase(phase: ConnectPhase): void;
 }
 
 interface Props {
   hostId: string;
   publicKey: string;
   active: boolean;
+  handover: boolean;
+  background: boolean;
+  fullLoad?: boolean;
   directory: RemoteTeamDirectoryClient;
+  sync: MobileServerSync;
   register(hostId: string, handle: ServerConnectionHandle | null): void;
   load(hostId: string, publicKey: string, client: RemoteTeamTransportRef, context: ServerLoadContext): Promise<void>;
-  /** `resuming` is true while a return to the app connects again in its quiet time. */
   onStatus(
     hostId: string,
     status: RemoteRecoveryStatus,
@@ -74,19 +81,18 @@ interface Props {
   ): void;
   onMembershipChanged?(): Promise<void>;
   onTeamEvent(hostId: string, event: RemoteTeamEvent): void;
-  /** An attempt of this server failed in the foreground, or Signal says that its host is offline. */
   onUnavailable?(hostId: string): void;
 }
 
-/**
- * Each mounted membership owns its transport; selection does not change its lifetime. Memoized: a
- * render of the transport sends its props to its hidden page, so a workspace render must not reach it.
- */
 export const ServerConnection = memo(function ServerConnection({
   hostId,
   publicKey,
   active,
+  handover,
+  background,
+  fullLoad = false,
   directory,
+  sync,
   register,
   load,
   onStatus,
@@ -94,25 +100,32 @@ export const ServerConnection = memo(function ServerConnection({
   onMembershipChanged,
   onUnavailable,
 }: Props) {
+  const { refreshProfile } = useMobileSession();
+  const refreshProfileRef = useRef(refreshProfile);
+  refreshProfileRef.current = refreshProfile;
+  const webViewTransport = useWebViewTeamTransport(hostId);
+  const nativeForeground = nativeTeamTransportAvailable && !webViewTransport;
+  const wantsNative = nativeForeground || handover;
   const onUnavailableRef = useRef(onUnavailable);
   onUnavailableRef.current = onUnavailable;
   const [client, setClient] = useState<RemoteTeamTransportRef | null>(null);
   const controller = useRef<ReturnType<typeof createRemoteConnectionRecovery> | null>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
+  const backgroundRef = useRef(background);
+  backgroundRef.current = background;
+  const fullLoadRef = useRef(fullLoad);
+  fullLoadRef.current = fullLoad;
   const generation = useRef(0);
-  const [analytics] = useState(() => new MobileConnectionAnalytics(mobileAnalytics));
+  const [analytics] = useState(() => new MobileConnectionAnalytics(mobileAnalytics, phoneVpn));
   const membershipRefreshPending = useRef(false);
-  /** When this connection last became inactive, such as when the app went to the background. */
   const inactiveSince = useRef<number | null>(null);
   const lastStatus = useRef<{ status: RemoteRecoveryStatus; failure: RemoteConnectionFailure | null } | null>(null);
   const resuming = useRef(false);
   const resumeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  /** Set when the connection becomes inactive online, or in its quiet return. */
   const resumeOnReturn = useRef(false);
   const onStatusRef = useRef(onStatus);
   onStatusRef.current = onStatus;
-  /** Shows the status that the quiet time held back, such as an attempt that still connects. */
   const endResume = useCallback(() => {
     clearTimeout(resumeTimer.current);
     resumeTimer.current = undefined;
@@ -133,31 +146,35 @@ export const ServerConnection = memo(function ServerConnection({
     if (last) onStatusRef.current(hostId, last.status, last.failure, true);
   }, [hostId, endResume]);
   const attach = useCallback((value: RemoteTeamTransportRef | null) => setClient(value), []);
+  const [nativeClient, setNativeClient] = useState<RemoteTeamTransportRef | null>(null);
+  const current = nativeClient ?? client;
   const onMembershipChangedRef = useRef(onMembershipChanged);
   onMembershipChangedRef.current = onMembershipChanged;
   const handleNetworkRestored = useCallback(() => {
     supportLog.add("info", "connection", `${hostId} network restored`);
     controller.current?.networkRestored();
   }, [hostId]);
-  // A move to another network can leave the path and the Signal socket open with no data. The peer
-  // renews them at once, and its `onNetworkRestored` ends a wait of the recovery.
-  // A move seen before the app is active again, such as in the read at the return, waits for the return.
-  const networkMoved = useRef(false);
-  const clientRef = useRef(client);
-  clientRef.current = client;
+  const networkMoved = useRef<NetworkChange | null>(null);
+  const clientRef = useRef(current);
+  clientRef.current = current;
   useEffect(() => {
-    if (!client) return;
-    return subscribeNetworkMoves(() => {
-      supportLog.add("info", "connection", `${hostId} network changed${activeRef.current ? "" : " while inactive"}`);
-      if (activeRef.current) client.networkChanged();
-      else networkMoved.current = true;
+    if (!current) return;
+    return subscribeNetworkMoves((change) => {
+      supportLog.add("info", "connection", `${hostId} network ${change}${activeRef.current ? "" : " while inactive"}`);
+      if (activeRef.current) current.networkChanged(change);
+      else networkMoved.current = strongerChange(networkMoved.current, change);
     });
-  }, [client, hostId]);
-  /** From the last online update: after this long in the background, the host has dropped the connection. */
+  }, [current, hostId]);
+  const handleDiagnostic = useCallback(
+    (step: RemoteTeamDiagnostic["step"], detail: string | undefined) => analytics.diagnostic(step, detail),
+    [analytics],
+  );
+  const handlePhase = useCallback((phase: ConnectPhase) => analytics.phase(phase), [analytics]);
   const lostAfterMs = useRef(REMOTE_PEER_LOST_AFTER_MS);
   const handleConnectionUpdate = useCallback(
     (update: RemoteTeamConnectionUpdate) => {
       if (update.hostId !== hostId) return;
+      sync.connection(hostId, update);
       supportLog.add(
         update.state === "offline" ? "warn" : "info",
         "connection",
@@ -166,7 +183,7 @@ export const ServerConnection = memo(function ServerConnection({
       if (update.hostOffline && activeRef.current) onUnavailableRef.current?.(hostId);
       if (update.state === "online" && update.lostAfterMs !== undefined) lostAfterMs.current = update.lostAfterMs;
       if (update.state === "offline") {
-        if (activeRef.current) analytics.lost();
+        if (activeRef.current && !backgroundRef.current) analytics.lost();
         if (update.code === "session_revoked") {
           if (activeRef.current) void onMembershipChangedRef.current?.().catch(() => undefined);
           else membershipRefreshPending.current = true;
@@ -177,35 +194,149 @@ export const ServerConnection = memo(function ServerConnection({
       }
       if (update.resync) controller.current?.refresh();
     },
-    [hostId, analytics],
+    [hostId, analytics, sync],
   );
+  const handleSyncEvent = useCallback(
+    (id: string, value: unknown) => {
+      if (id === hostId) sync.receive(hostId, value);
+    },
+    [sync, hostId],
+  );
+  const handleNewPage = useCallback(() => sync.transportReset(hostId), [sync, hostId]);
+  useEffect(() => sync.setActive(hostId, active), [sync, hostId, active]);
+
+  const nativeActive = useRef(false);
+  nativeActive.current = nativeClient !== null;
+  const nativeForegroundRef = useRef(nativeForeground);
+  nativeForegroundRef.current = nativeForeground;
+  const gatheringStalls = useRef(0);
+  const switchToWebView = useCallback(
+    (reason: string) => {
+      if (!nativeForegroundRef.current) return;
+      supportLog.add("warn", "connection", `${hostId} native transport ${reason}, web view from now on`);
+      nativeTransportFailed(hostId);
+    },
+    [hostId],
+  );
+  const handlers: NativeTeamTransportHandlers = {
+    onTeamEvent: (id, event) => {
+      if (nativeActive.current) onTeamEvent(id, event);
+    },
+    onSyncEvent: (id, value) => {
+      if (nativeActive.current) handleSyncEvent(id, value);
+    },
+    onConnectionUpdate: (update) => {
+      if (nativeActive.current) handleConnectionUpdate(update);
+    },
+    onDiagnostic: (step, detail) => {
+      handleDiagnostic(step, detail);
+      if (step === "authenticated") gatheringStalls.current = 0;
+      if (step === "ice-gathering-stalled" && ++gatheringStalls.current >= GATHERING_STALLS_BEFORE_WEB_VIEW)
+        switchToWebView("stalled in ICE gathering");
+    },
+    onPhase: handlePhase,
+    onMembershipChanged: async () => onMembershipChangedRef.current?.(),
+    onAccountProfileChanged: () => refreshProfileRef.current(),
+    onNetworkRestored: handleNetworkRestored,
+    onNewPage: handleNewPage,
+  };
+  const nativeHandlers = useRef(handlers);
+  nativeHandlers.current = handlers;
+  const webTeamEvent = useCallback(
+    (id: string, event: RemoteTeamEvent) => {
+      if (!nativeActive.current) onTeamEvent(id, event);
+    },
+    [onTeamEvent],
+  );
+  const webSyncEvent = useCallback(
+    (id: string, value: unknown) => {
+      if (!nativeActive.current) handleSyncEvent(id, value);
+    },
+    [handleSyncEvent],
+  );
+  const webConnectionUpdate = useCallback(
+    (update: RemoteTeamConnectionUpdate) => {
+      if (!nativeActive.current) handleConnectionUpdate(update);
+    },
+    [handleConnectionUpdate],
+  );
+  const nativeTransport = useRef<NativeTeamTransport | null>(null);
+  useEffect(() => {
+    if (!wantsNative) return;
+    let transport: NativeTeamTransport | null;
+    try {
+      transport = createNativeTeamTransport(hostId, directory, nativeHandlers, { endsSession: nativeForeground });
+    } catch (error) {
+      supportLog.add("warn", "connection", `${hostId} native transport failed to start: ${supportLogValue(error)}`);
+      nativeTransportFailed(hostId);
+      return;
+    }
+    if (!transport) return;
+    transport.setActive(activeRef.current);
+    nativeTransport.current = transport;
+    gatheringStalls.current = 0;
+    setNativeClient(transport.client);
+    return () => {
+      nativeTransport.current = null;
+      setNativeClient(null);
+      transport.close();
+    };
+  }, [wantsNative, nativeForeground, hostId, directory]);
+  useEffect(() => {
+    nativeTransport.current?.setActive(active);
+  }, [active]);
+  useEffect(() => analytics.usesTransport(nativeClient ? "native" : "web_view"), [analytics, nativeClient]);
+
+  const shownClient = useRef(current);
+  useEffect(() => {
+    if (!current) return;
+    const previous = shownClient.current;
+    shownClient.current = current;
+    if (!previous || previous === current) return;
+    supportLog.add("info", "connection", `${hostId} transport ${nativeClient ? "native" : "web view"}`);
+    sync.transportReset(hostId);
+    clearTimeout(resumeTimer.current);
+    resuming.current = true;
+    resumeTimer.current = setTimeout(endResume, HANDOVER_RESUME_MS);
+  }, [current, nativeClient, hostId, sync, endResume]);
 
   useEffect(() => {
-    if (!client) return;
+    if (!current) return;
+    const client = current;
     let disposed = false;
     let failure: RemoteConnectionFailure | null = null;
     let loggedStatus = "";
-    let context: ServerLoadContext = { stage: "connection", isCurrent: () => false, check: false };
+    let context: ServerLoadContext = {
+      stage: "connection",
+      isCurrent: () => false,
+      check: false,
+      phase: () => undefined,
+    };
     const recovery = createRemoteConnectionRecovery(
-      (check) => {
+      (quickCheck) => {
         const attempt = ++generation.current;
+        const check = quickCheck && !fullLoadRef.current;
+        const isCurrent = () => !disposed && activeRef.current && attempt === generation.current;
         context = {
           stage: "connection",
-          isCurrent: () => !disposed && activeRef.current && attempt === generation.current,
+          isCurrent,
           check,
+          phase: (phase) => {
+            if (isCurrent()) analytics.phase(phase);
+          },
         };
-        const finish = analytics.attempt();
+        const finish = backgroundRef.current ? null : analytics.attempt();
         const initiatingContext = context;
         const started = Date.now();
         supportLog.add("info", "connection", `${hostId} attempt ${attempt} started${check ? ", check" : ""}`);
         return load(hostId, publicKey, client, initiatingContext).then(
           () => {
-            if (initiatingContext.isCurrent()) finish("succeeded", initiatingContext.stage);
+            if (initiatingContext.isCurrent()) finish?.("succeeded", initiatingContext.stage);
             supportLog.add("info", "connection", `${hostId} attempt ${attempt} loaded (${Date.now() - started} ms)`);
           },
           (error) => {
             if (initiatingContext.isCurrent()) {
-              finish("failed", initiatingContext.stage);
+              finish?.("failed", initiatingContext.stage);
               onUnavailableRef.current?.(hostId);
             }
             const reference = errorReference(error);
@@ -223,7 +354,6 @@ export const ServerConnection = memo(function ServerConnection({
       },
       (status) => {
         if (disposed) return;
-        // The status repeats each second for its countdown. Log only a new phase or attempt.
         const logged = `${status.phase}:${status.attempt}`;
         if (logged !== loggedStatus) {
           loggedStatus = logged;
@@ -244,7 +374,20 @@ export const ServerConnection = memo(function ServerConnection({
       },
     );
     controller.current = recovery;
-    register(hostId, { client, refresh: () => recovery.refresh(), quietStart });
+    register(hostId, {
+      client,
+      refresh: () => recovery.refresh(),
+      reconnect: () => {
+        if (activeRef.current && lastStatus.current && lastStatus.current.status.phase !== "online") client.newPage();
+        recovery.refresh();
+      },
+      quietStart,
+      hostPresence: (online) => {
+        if (online) recovery.hostOnline();
+        else recovery.hostOffline();
+      },
+      hostPresenceCleared: () => recovery.hostPresenceCleared(),
+    });
     recovery.setActive(activeRef.current);
     return () => {
       disposed = true;
@@ -253,7 +396,7 @@ export const ServerConnection = memo(function ServerConnection({
       controller.current = null;
       register(hostId, null);
     };
-  }, [client, hostId, publicKey, register, load, onStatus, analytics, quietStart]);
+  }, [current, hostId, publicKey, register, load, onStatus, analytics, quietStart]);
 
   useEffect(() => {
     const returned = active && inactiveSince.current !== null;
@@ -261,53 +404,57 @@ export const ServerConnection = memo(function ServerConnection({
       generation.current += 1;
       analytics.background();
       inactiveSince.current ??= Date.now();
-      // The workspace keeps the server as the user left it. The next return starts a new quiet time.
       resumeOnReturn.current ||= resuming.current || lastStatus.current?.status.phase === "online";
       clearTimeout(resumeTimer.current);
       resumeTimer.current = undefined;
       resuming.current = false;
     } else if (inactiveSince.current !== null) {
-      // Set before the controller starts the attempt, so its first status is already quiet.
       if (resumeOnReturn.current) {
         resumeOnReturn.current = false;
         resuming.current = true;
         resumeTimer.current = setTimeout(endResume, QUIET_RESUME_MS);
-        // An attempt that still runs from the last visit sends no new status, so repeat the last one.
         const last = lastStatus.current;
         if (last && last.status.phase !== "online") onStatusRef.current(hostId, last.status, last.failure, true);
       }
-      // After this long the peer replaces its connection when it becomes active, so the first attempt
-      // shows that it connects instead of an online server whose requests fail. In the quiet time
-      // the server still shows online, and its requests wait for the new connection.
       if (Date.now() - inactiveSince.current >= lostAfterMs.current) controller.current?.offline();
       inactiveSince.current = null;
     }
     controller.current?.setActive(active);
-    // After the peer knows that it is active: the transport sends that in its own effect, which runs first.
-    if (active && networkMoved.current) {
-      networkMoved.current = false;
-      clientRef.current?.networkChanged();
+    const moved = networkMoved.current;
+    if (active && moved) {
+      networkMoved.current = null;
+      clientRef.current?.networkChanged(moved);
     }
-    // The user opened the app to use this server. A wait from before, such as the cooldown after five
-    // failed attempts, does not continue: one attempt starts now, and a failure starts the backoff again.
     const phase = lastStatus.current?.status.phase;
-    if (returned && (phase === "waiting" || phase === "cooldown")) controller.current?.refresh();
+    if (returned && (phase === "waiting" || phase === "cooldown")) controller.current?.resume();
     if (active && membershipRefreshPending.current) {
       membershipRefreshPending.current = false;
       void onMembershipChanged?.().catch(() => undefined);
     }
   }, [active, hostId, onMembershipChanged, analytics, endResume]);
 
+  const wasBackground = useRef(background);
+  useEffect(() => {
+    const opened = wasBackground.current && !background;
+    wasBackground.current = background;
+    if (opened) controller.current?.resetBackoff();
+  }, [background]);
+
+  if (nativeForeground) return null;
   return (
     <RemoteTeamTransport
       ref={attach}
       hostId={hostId}
-      active={active}
+      active={active && !nativeClient}
       directory={directory}
       onMembershipChanged={onMembershipChanged}
       onNetworkRestored={handleNetworkRestored}
-      onTeamEvent={onTeamEvent}
-      onConnectionUpdate={handleConnectionUpdate}
+      onTeamEvent={webTeamEvent}
+      onConnectionUpdate={webConnectionUpdate}
+      onDiagnostic={handleDiagnostic}
+      onPhase={handlePhase}
+      onSyncEvent={webSyncEvent}
+      onNewPage={handleNewPage}
     />
   );
 });

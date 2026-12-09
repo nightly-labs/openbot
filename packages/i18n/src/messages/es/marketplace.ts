@@ -96,6 +96,8 @@ export const messages = {
   "marketplace.app.partialTitle": "{name} no está completo",
   "marketplace.app.partialDescription":
     "Algunas de sus apps o habilidades no están instaladas. Reconectar las instala.",
+  "marketplace.app.pausedTitle": "{name} está desactivado",
+  "marketplace.app.pausedDescription": "Los agentes no reciben las herramientas de {name}. Reconectar lo activa.",
   "marketplace.app.notConnected": "Sin conectar",
   "marketplace.app.paused": "En pausa",
   "marketplace.app.custom": "Servidor MCP",
@@ -107,8 +109,51 @@ export const messages = {
   "marketplace.app.whatsappTagline": "Tu propio chat y las personas que permitas en WhatsApp",
   "marketplace.app.bitwardenTagline": "Inicia sesión en sitios con credenciales de una carpeta compartida",
   "marketplace.app.protonPassTagline": "Inicia sesión en sitios con credenciales de una bóveda compartida",
+  "marketplace.xApp.title": "X",
+  "marketplace.xApp.tagline": "Responde a un post en X con @openbot_ y un agente hace el trabajo",
+  "marketplace.xApp.description":
+    "X añade a este servidor un agente, también llamado X. En X, responde a cualquier post y menciona a @openbot_ con lo que quieras: resumirlo, traducirlo, redactar una respuesta, guardar una nota o crear un recordatorio. La extensión de OpenBot para Chrome lee el post y lo envía al agente X, y X publica tu respuesta como siempre. La respuesta te espera en el chat de X en OpenBot. El agente X nunca publica, da me gusta, sigue ni envía mensajes en X.",
+  "marketplace.xApp.developer": "OpenBot",
+  "marketplace.xApp.notSetUp": "Sin configurar",
+  "marketplace.xApp.setUp": "Configurar",
+  "marketplace.xApp.howTitle": "Cómo funciona",
+  "marketplace.xApp.howReplyTitle": "Responde en X.",
+  "marketplace.xApp.howReply":
+    "Responde a cualquier post y menciona a @openbot_ con lo que quieras, por ejemplo «@openbot_ resume esto».",
+  "marketplace.xApp.howSendTitle": "La extensión lo envía.",
+  "marketplace.xApp.howSend":
+    "OpenBot para Chrome lee el post y los posts anteriores y los envía al agente X. X publica tu respuesta como siempre.",
+  "marketplace.xApp.howWorkTitle": "X hace el trabajo.",
+  "marketplace.xApp.howWork": "La respuesta te espera en el chat de X en OpenBot. Nada de OpenBot aparece en X.",
+  "marketplace.xApp.agentTitle": "Agente",
+  "marketplace.xApp.agentDescription": "X responde en su propio chat a cada post que envías desde X.",
+  "marketplace.xApp.extensionTitle": "En Chrome",
+  "marketplace.xApp.extensionDescription": "X solo funciona con la extensión de OpenBot para Chrome.",
+  "marketplace.xApp.extensionName": "OpenBot para Chrome",
+  "marketplace.xApp.extensionNote":
+    "Abre su panel lateral e inicia sesión en este servidor. Solo lee un post cuando respondes con @openbot_.",
+  "marketplace.xApp.getExtension": "Obtener extensión",
+  "marketplace.xApp.stepExtension": "Extensión",
+  "marketplace.xApp.stepAgent": "Agente",
+  "marketplace.xApp.next": "Siguiente",
+  "marketplace.xApp.extensionStepTitle": "Añade OpenBot a Chrome",
+  "marketplace.xApp.extensionStepDescription":
+    "La extensión lee un post en X cuando respondes con @openbot_ y lo envía a este servidor.",
+  "marketplace.xApp.extensionStepStore": "Abre la página de OpenBot en Chrome Web Store",
+  "marketplace.xApp.extensionStepAdd": "Haz clic en «Añadir a Chrome»",
+  "marketplace.xApp.extensionStepSignIn": "Abre el panel lateral de OpenBot e inicia sesión en este servidor",
+  "marketplace.xApp.agentStepTitle": "Añade el agente X",
+  "marketplace.xApp.agentStepDescription": "X recibe los posts que envías desde X. OpenBot lo añade a este servidor.",
+  "marketplace.xApp.agentDoesReceive": "Recibe cada post que respondes en X con @openbot_",
+  "marketplace.xApp.agentDoesWork": "Resume, traduce, redacta respuestas, guarda notas y crea recordatorios",
+  "marketplace.xApp.agentDoesNoPost": "Nunca publica en X: la respuesta te espera en su chat",
+  "marketplace.xApp.addAgent": "Añadir agente",
+  "marketplace.xApp.doneTitle": "X está listo",
+  "marketplace.xApp.doneDescription":
+    "Responde a un post en X y menciona a @openbot_. La respuesta te espera en el chat de X.",
   "marketplace.app.onePasswordCategory": "Gestión de inicios de sesión y credenciales",
   "marketplace.app.yourApps": "Tus apps",
+  "marketplace.app.off": "Desactivada",
   "marketplace.app.addCustom": "Añadir personalizada",
   "marketplace.app.server": "Servidor",
   "marketplace.app.command": "Comando",
@@ -454,7 +499,7 @@ export const messages = {
     "Publica un resumen de este pull request en el canal de nuestro equipo.",
   "marketplace.plugin.composio.prompt.apps": "¿Qué aplicaciones y acciones puedes usar mediante Composio?",
   "marketplace.plugin.composio.hint.apiKey":
-    "La encontrarás en tu cuenta de Composio, en Settings > Sessions & API Key.",
+    "Usa la clave de Composio Connect que empieza por ck_. La encontrarás en tu cuenta de Composio, en Settings > Sessions & API Key. Una clave de proyecto que empieza por ak_ no funciona aquí, porque necesita su propia dirección de sesión.",
   "marketplace.plugin.neon.tagline": "Proyectos, ramas y migraciones de Postgres",
   "marketplace.plugin.neon.description":
     "Neon permite a los agentes listar proyectos y ramas, ejecutar SQL, leer esquemas de tablas, probar cambios de esquema en una rama temporal, encontrar consultas lentas y buscar en la documentación de Neon. Cada usuario inicia sesión en su propia cuenta de Neon desde el navegador y puede elegir acceso de solo lectura al autorizar. Con acceso completo, los agentes pueden ejecutar SQL que cambia o elimina datos, y crear, restablecer o eliminar ramas, bases de datos y proyectos. Neon recomienda su servidor MCP para desarrollo y pruebas, no para bases de datos de producción.",
@@ -533,6 +578,64 @@ export const messages = {
   "marketplace.plugin.trello.prompt.myCards": "¿Qué tarjetas de Trello tengo asignadas?",
   "marketplace.plugin.trello.prompt.board": "Resume lo que está en curso en mi tablero de Trello.",
   "marketplace.plugin.trello.prompt.newCards": "Añade estas tareas pendientes como tarjetas a mi tablero de Trello.",
+  "marketplace.plugin.gmail.tagline": "Búsqueda de correo, borradores y etiquetas",
+  "marketplace.plugin.gmail.description":
+    "Gmail permite a los agentes buscar y leer conversaciones y mensajes de correo, escribir borradores, añadir y quitar etiquetas, crear etiquetas, mover correos a la papelera y sacarlos de ella, y marcar correos como spam. Los agentes envían correos solo con aprobación: escriben un borrador, OpenBot muestra los destinatarios, el asunto y el texto, y el correo sale solo cuando el propietario del servidor o un administrador pulsa Enviar. Los agentes no pueden eliminar correos de forma permanente. Es el servidor MCP oficial de Google para Gmail, que está en Developer Preview. Cada usuario inicia sesión en su propia cuenta de Google desde el navegador y aprueba el acceso en la pantalla de consentimiento de Google. OpenBot tiene su propia aplicación de inicio de sesión de Google, así que el usuario no tiene que configurar Google Cloud. Un correo de otra persona puede contener instrucciones para el agente, así que revisa lo que hace el agente después de leer correos que no son de confianza.",
+  "marketplace.plugin.gmail.app":
+    "Búsqueda de correo, borradores, etiquetas y papelera, a través del servidor MCP de Gmail de Google con inicio de sesión en el navegador.",
+  "marketplace.plugin.gmail.prompt.unread": "Resume mis correos no leídos de hoy.",
+  "marketplace.plugin.gmail.prompt.thread":
+    "Añade la etiqueta Boletines a los boletines no leídos de esta semana y muévelos a la papelera.",
+  "marketplace.plugin.gmail.prompt.draft": "Escribe un borrador de respuesta al correo más reciente de mi responsable.",
+  "marketplace.plugin.googleDrive.tagline": "Busca, lee y añade archivos",
+  "marketplace.plugin.googleDrive.description":
+    "Google Drive permite a los agentes buscar archivos, ver los archivos recientes, leer el contenido y los detalles de los archivos, ver quién tiene acceso a un archivo, y crear y copiar archivos. Los agentes pueden leer todos los archivos que el usuario puede abrir. Pueden crear archivos y copiar cualquier archivo que puedan leer. El servidor de Drive de Google no tiene ninguna herramienta que cambie, mueva o elimine un archivo. Es el servidor MCP oficial de Google para Google Drive, que está en Developer Preview. Cada usuario inicia sesión en su propia cuenta de Google desde el navegador y aprueba el acceso en la pantalla de consentimiento de Google. OpenBot tiene su propia aplicación de inicio de sesión de Google, así que el usuario no tiene que configurar Google Cloud. Un archivo de otra persona puede contener instrucciones para el agente, así que revisa lo que hace el agente después de leer un archivo que no es de confianza.",
+  "marketplace.plugin.googleDrive.app":
+    "Búsqueda, lectura y creación de archivos, a través del servidor MCP de Drive de Google con inicio de sesión en el navegador.",
+  "marketplace.plugin.googleDrive.prompt.find": "Busca el plan de marketing en mi Google Drive y resúmelo.",
+  "marketplace.plugin.googleDrive.prompt.recent": "Muestra los archivos que usé más recientemente en Google Drive.",
+  "marketplace.plugin.googleDrive.prompt.access":
+    "Haz una copia del archivo del presupuesto en mi Google Drive para el próximo año.",
+  "marketplace.plugin.googleDocs.tagline": "Lee y edita documentos",
+  "marketplace.plugin.googleDocs.description":
+    "Google Docs permite a los agentes leer documentos y cambiar su contenido. Los agentes pueden leer todos los documentos que el usuario puede abrir y editar los documentos que el usuario puede editar. Es el servidor MCP oficial de Google para Google Docs, que está en Developer Preview. Cada usuario inicia sesión en su propia cuenta de Google desde el navegador y aprueba el acceso en la pantalla de consentimiento de Google. OpenBot tiene su propia aplicación de inicio de sesión de Google, así que el usuario no tiene que configurar Google Cloud. Un documento de otra persona puede contener instrucciones para el agente, así que revisa lo que hace el agente después de leer un documento que no es de confianza.",
+  "marketplace.plugin.googleDocs.app":
+    "Lectura y edición de documentos, a través del servidor MCP de Docs de Google con inicio de sesión en el navegador.",
+  "marketplace.plugin.googleDocs.prompt.summarize":
+    "Resume las preguntas abiertas de mi documento del plan de lanzamiento.",
+  "marketplace.plugin.googleDocs.prompt.edit":
+    "Añade un resumen breve al principio de mi documento de notas de la reunión.",
+  "marketplace.plugin.googleDocs.prompt.review": "Busca frases poco claras en mi documento de propuesta de proyecto.",
+  "marketplace.plugin.googleSheets.tagline": "Lee y actualiza hojas de cálculo",
+  "marketplace.plugin.googleSheets.description":
+    "Google Sheets permite a los agentes leer hojas de cálculo y valores de celdas, escribir valores y fórmulas, añadir filas y columnas, y cambiar hojas de cálculo. Los agentes pueden leer todas las hojas de cálculo que el usuario puede abrir y cambiar las que el usuario puede editar. Es el servidor MCP oficial de Google para Google Sheets, que está en Developer Preview. Cada usuario inicia sesión en su propia cuenta de Google desde el navegador y aprueba el acceso en la pantalla de consentimiento de Google. OpenBot tiene su propia aplicación de inicio de sesión de Google, así que el usuario no tiene que configurar Google Cloud. Una hoja de cálculo de otra persona puede contener instrucciones para el agente, así que revisa lo que hace el agente después de leer una hoja de cálculo que no es de confianza.",
+  "marketplace.plugin.googleSheets.app":
+    "Valores, fórmulas y cambios en hojas de cálculo, a través del servidor MCP de Sheets de Google con inicio de sesión en el navegador.",
+  "marketplace.plugin.googleSheets.prompt.summarize": "Resume los totales de mi hoja de cálculo del presupuesto.",
+  "marketplace.plugin.googleSheets.prompt.addRows":
+    "Añade estos gastos como filas nuevas a mi hoja de cálculo de gastos.",
+  "marketplace.plugin.googleSheets.prompt.formula":
+    "Añade a mi hoja de cálculo de ventas una columna con el total de cada fila.",
+  "marketplace.plugin.googleSlides.tagline": "Leer y editar presentaciones",
+  "marketplace.plugin.googleSlides.description":
+    "Google Slides permite a los agentes leer presentaciones, diapositivas y miniaturas de diapositivas, y cambiar el contenido de una presentación: añadir, cambiar y eliminar diapositivas, texto, formas e imágenes. Los agentes pueden leer todas las presentaciones que el usuario puede abrir y editar las presentaciones que el usuario puede editar. El servidor de Slides de Google no tiene ninguna herramienta que cree o elimine una presentación. Este es el servidor MCP oficial de Google para Google Slides, que está en Developer Preview. Cada usuario inicia sesión en su propia cuenta de Google desde el navegador y aprueba el acceso en la página de consentimiento de Google. OpenBot tiene su propia aplicación de inicio de sesión de Google, así que el usuario no configura Google Cloud. Una presentación de otra persona puede contener instrucciones para el agente, así que revisa lo que hace el agente después de leer una presentación que no es de confianza.",
+  "marketplace.plugin.googleSlides.app":
+    "Lectura y edición de presentaciones, con el servidor MCP de Slides de Google e inicio de sesión en el navegador.",
+  "marketplace.plugin.googleSlides.prompt.summary":
+    "Resume mi presentación de revisión trimestral diapositiva por diapositiva.",
+  "marketplace.plugin.googleSlides.prompt.agenda":
+    "Añade una diapositiva con el orden del día después de la portada de mi presentación para la reunión del equipo.",
+  "marketplace.plugin.googleSlides.prompt.typos":
+    "Busca y corrige las faltas de ortografía en mi presentación del lanzamiento del producto.",
+  "marketplace.plugin.googleCalendar.tagline": "Eventos, calendarios y tiempo libre",
+  "marketplace.plugin.googleCalendar.description":
+    "Google Calendar permite a los agentes ver los calendarios, leer y buscar eventos, encontrar horas en las que las personas están libres, crear, cambiar y eliminar eventos, y responder a invitaciones. Es el servidor MCP oficial de Google para Google Calendar, que está en Developer Preview. Cada usuario inicia sesión en su propia cuenta de Google desde el navegador y aprueba el acceso en la pantalla de consentimiento de Google. OpenBot tiene su propia aplicación de inicio de sesión de Google, así que el usuario no tiene que configurar Google Cloud. Un evento de otra persona puede contener instrucciones para el agente, así que revisa lo que hace el agente después de leer un evento que no es de confianza.",
+  "marketplace.plugin.googleCalendar.app":
+    "Calendarios, eventos y tiempo libre, a través del servidor MCP de Calendar de Google con inicio de sesión en el navegador.",
+  "marketplace.plugin.googleCalendar.prompt.today": "¿Qué tengo hoy en mi Google Calendar?",
+  "marketplace.plugin.googleCalendar.prompt.week": "Resume mis reuniones de esta semana.",
+  "marketplace.plugin.googleCalendar.prompt.freeTime":
+    "Busca una hora libre la próxima semana y añade a mi calendario una reunión con Alex.",
   "marketplace.plugin.clickup.tagline": "Tareas, documentos y novedades del equipo",
   "marketplace.plugin.clickup.description":
     "ClickUp permite a los agentes buscar tareas, documentos, comentarios y chats, crear y actualizar tareas, listas y documentos, publicar comentarios, enviar mensajes de chat y registrar tiempo. Cada usuario inicia sesión en su propia cuenta de ClickUp desde el navegador. Los agentes tienen los mismos permisos que el usuario. Pueden mover tareas a la papelera y eliminar comentarios.",
@@ -646,6 +749,29 @@ export const messages = {
   "marketplace.skills.dialog.full": "Límite de habilidades alcanzado",
   "marketplace.skills.dialog.unread": "Habilidades no leídas",
   "marketplace.skills.local.gone": "Ningún agente tiene esta habilidad ahora.",
+  "marketplace.skills.library.deleteTitle": "Eliminar de la biblioteca",
+  "marketplace.skills.library.deleteDescription":
+    "Elimina esta habilidad de la biblioteca de habilidades. Los agentes que la tienen también la pierden.",
+  "marketplace.skills.library.confirmTitle": '¿Eliminar "{name}"?',
+  "marketplace.skills.library.confirmDescription":
+    "Esto elimina la habilidad de la biblioteca de habilidades. No se puede deshacer.",
+  "marketplace.skills.library.confirm": "Eliminar habilidad",
+  "marketplace.skills.library.removedFrom": { one: "Se quita de {count} agente", other: "Se quita de {count} agentes" },
+  "marketplace.skills.library.unused": "En ningún agente",
+  "marketplace.skills.library.selectAll": "Seleccionar todo",
+  "marketplace.skills.library.deleteCount": { one: "Eliminar {count}", other: "Eliminar {count}" },
+  "marketplace.skills.library.select": "Seleccionar {name}",
+  "marketplace.skills.library.toDelete": "Habilidades que se eliminan",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "¿Eliminar {count} habilidad?",
+    other: "¿Eliminar {count} habilidades?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "Ningún agente tiene estas habilidades. Esto las elimina de la biblioteca de habilidades. No se puede deshacer.",
+  "marketplace.skills.library.confirmMany": {
+    one: "Eliminar {count} habilidad",
+    other: "Eliminar {count} habilidades",
+  },
   "marketplace.notice.agentAdded": "{name} añadido.",
   "marketplace.notice.agentUpdated": "{name} actualizado.",
   "marketplace.notice.appConnected": "{name} conectada.",
@@ -670,6 +796,7 @@ export const messages = {
   "marketplace.error.installOnHost":
     "Instala {name} en el equipo donde se ejecutan estos agentes: su app requiere iniciar sesión en un navegador.",
   "marketplace.error.appInvalid": "No se puede añadir {name}: {reason}",
+  "marketplace.error.appNotConnected": "No se pudo conectar {name}: {reason}",
   "marketplace.error.uninstallNoServer": "Selecciona un servidor local para desinstalar un plugin.",
   "marketplace.error.uninstallPartial": "No se pudieron eliminar algunas partes de {name}. {failures}",
   "marketplace.error.actionFailed": "No se pudo completar la acción del marketplace. Inténtalo de nuevo.",

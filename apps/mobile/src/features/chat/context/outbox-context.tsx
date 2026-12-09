@@ -13,10 +13,16 @@ import { reportMobileNotification } from "@/features/analytics/failure-reports";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { ChannelHistoryRefreshError } from "@/features/channels/model/channel-store";
 import { donateShareTarget } from "@/features/share/model/share-extension";
-import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
+import { supportLog } from "@/features/support/model/support-log";
+import { useVoiceCall, voiceCallRunsInBackground } from "@/features/voice/model/voice-call";
+import {
+  useMobileWorkspaceReader,
+  useMobileWorkspaceSelector,
+} from "@/features/workspace/context/mobile-workspace-context";
 import { withUploadCancel } from "@/features/workspace/model/upload-cancels";
 import type { MobileWorkspaceContextValue } from "@/features/workspace/model/workspace-types";
 import { currentText } from "@/shared/lib/text";
+import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import type { OutboxMessage } from "../model/outbox";
 import { createOutboxFiles } from "../model/outbox-files";
 import {
@@ -32,12 +38,9 @@ const NO_SERVERS: ReadonlySet<string> = new Set();
 
 interface AccountOutbox {
   store: OutboxStore;
-  /** The workspace that sends now. A send in flight keeps the one that started it. */
-  workspace: { current: MobileWorkspaceContextValue | null };
+  workspace: { current: (() => MobileWorkspaceContextValue) | null };
 }
 
-// One outbox per account for the whole run. A sign-out and a sign-in to the same account use it
-// again: a second store would read the same file while the first one still writes it.
 const accountOutboxes = new Map<string, AccountOutbox>();
 
 function createAccountOutbox(scope: string | null): AccountOutbox {
@@ -46,20 +49,40 @@ function createAccountOutbox(scope: string | null): AccountOutbox {
     storage: scope ? createOutboxFiles(scope) : null,
     deliver: async (message, delivery) => {
       if (!workspace.current) throw new Error(currentText().t("mobile.workspace.error.transportNotReady"));
-      return deliverOutboxMessage(workspace.current, message, delivery);
+      return deliverOutboxMessage(workspace.current(), message, delivery);
     },
     describeError: (error) => {
       const { t, errorMessage } = currentText();
       return errorMessage(error, t("mobile.chat.outbox.failed"));
     },
-    reportFailure: (error) => reportMobileNotification({ code: classifyFailure(error) }, "turn", "banner"),
+    reportFailure: (error, message) => {
+      const code = classifyFailure(error);
+      const errorName = error instanceof Error ? error.name : typeof error;
+      const bytes = message.files.reduce((total, file) => total + file.size, 0);
+      supportLog.add(
+        "warn",
+        "app",
+        `Chat message not sent: ${code}, ${errorName}, ${message.files.length} files, ${bytes} bytes`,
+      );
+      reportMobileNotification({ code }, "turn", "banner");
+    },
+    discardUploads: (message, ids) => {
+      const current = workspace.current?.();
+      if (!current) return;
+      const { target } = message;
+      for (const id of ids)
+        void (
+          target.kind === "agent"
+            ? current.discardAttachment(target.agentId, id, target.serverId)
+            : current.channelStore.discard(target.serverId, id)
+        ).catch(() => undefined);
+    },
     randomId: Crypto.randomUUID,
   });
   return { store, workspace };
 }
 
 function accountOutbox(scope: string | null): AccountOutbox {
-  // Signed out: nothing to keep, and nothing to send.
   if (!scope) return createAccountOutbox(null);
   let outbox = accountOutboxes.get(scope);
   if (!outbox) {
@@ -69,30 +92,36 @@ function accountOutbox(scope: string | null): AccountOutbox {
   return outbox;
 }
 
-/**
- * The messages of this account that wait for their server. It sends them while the app runs, in any
- * screen, and the phone keeps them over a restart.
- */
 export function OutboxProvider({ children }: PropsWithChildren) {
-  const workspace = useMobileWorkspace();
+  const readWorkspace = useMobileWorkspaceReader();
   const { session } = useMobileSession();
   const [{ store, workspace: current }] = useState(() =>
     accountOutbox(session ? `${session.apiUrl}:${session.user.id}` : null),
   );
-  current.current = workspace;
-  const onlineKey = workspace.servers
-    .filter((server) => server.state === "online")
-    .map((server) => server.id)
-    .sort()
-    .join("\n");
-  const online = useMemo(() => new Set(onlineKey ? onlineKey.split("\n") : []), [onlineKey]);
+  current.current = readWorkspace;
+  const onlineKey = useMobileWorkspaceSelector((workspace) =>
+    workspace.servers
+      .filter((server) => server.state === "online")
+      .map((server) => server.id)
+      .sort()
+      .join("\n"),
+  );
+  const foreground = useAppForeground();
+  const callServerId = useVoiceCall((state) =>
+    voiceCallRunsInBackground && state.live?.open ? (state.request?.target.serverId ?? null) : null,
+  );
+  const online = useMemo(() => {
+    if (!onlineKey) return NO_SERVERS;
+    const servers = onlineKey.split("\n");
+    if (foreground) return new Set(servers);
+    return callServerId && servers.includes(callServerId) ? new Set([callServerId]) : NO_SERVERS;
+  }, [foreground, onlineKey, callServerId]);
   useEffect(() => {
     void store.load();
   }, [store]);
   useEffect(() => {
     store.setOnline(online);
   }, [store, online]);
-  // After sign-out nothing starts. A send in flight still saves its result for this account.
   useEffect(() => () => store.setOnline(NO_SERVERS), [store]);
   return <OutboxContext value={store}>{children}</OutboxContext>;
 }
@@ -110,7 +139,13 @@ async function deliverOutboxMessage(
   delivery: OutboxDelivery,
 ): Promise<OutboxDeliveryResult> {
   const { target } = message;
-  const control = { cancelled: delivery.cancelled, progress: delivery.progress, fileProgress: delivery.fileProgress };
+  const control = {
+    cancelled: delivery.cancelled,
+    progress: delivery.progress,
+    fileProgress: delivery.fileProgress,
+    uploaded: delivery.uploaded,
+    keepUploaded: delivery.keepUploaded,
+  };
   if (target.kind === "agent") {
     const repeatSafe = workspace.canRetryMessage(target.serverId);
     const messageId = await uploadChatAttachments(delivery.files, {
@@ -142,18 +177,15 @@ async function deliverOutboxMessage(
     upload: (file, onProgress) => channelStore.upload(target.serverId, file, onProgress),
     discard: (id) => channelStore.discard(target.serverId, id),
     send: async (ids) => {
-      // The host keeps the receipt of a channel operation with the channel, so a repeat is always safe.
       await delivery.beforeStore(true);
       try {
         await channelStore.command(
           target.serverId,
           {
             type: "send",
-            // The outbox id, so a repeat after a lost answer stores the message once.
             operationId: message.clientMessageId,
             channelId: target.channelId,
             text: message.text,
-            // The member that the message names at its start, as the person saw the channel.
             recipientAgentId: target.recipientAgentId,
             replyToMessageId: message.replyToMessageId,
             attachmentDraftIds: ids,
@@ -161,8 +193,6 @@ async function deliverOutboxMessage(
           { waitForRefresh: true },
         );
       } catch (error) {
-        // The host stored the message. The next channel read shows it, so a failed read is not a
-        // failed send, and its drafts must not be discarded.
         if (!(error instanceof ChannelHistoryRefreshError)) throw error;
       }
       return "";

@@ -13,7 +13,7 @@ import { type RemoteControlPlane, RemoteControlPlaneError } from "./remote-contr
 import type { AuthUser, TeamInviteEmailDelivery } from "./types";
 
 export interface TeamInviteEmailServices {
-  auth: Pick<AuthService, "enforceTeamInviteRateLimit">;
+  auth: Pick<AuthService, "enforceTeamInviteRateLimit" | "ensureReceivesMail">;
   remote: Pick<RemoteControlPlane, "emailableInvite">;
   delivery: () => TeamInviteEmailDelivery | null;
 }
@@ -38,8 +38,6 @@ export const sendTeamInviteEmail = Effect.fn("TeamInviteEmail.send")(function* (
     try: () => normalizeEmail(body.email),
     catch: (error) => (error instanceof AuthServiceError ? error : invalid()),
   });
-  // Only an owner or admin of the host can email an open invitation of that host, for that recipient.
-  // Released clients create the invitation in D1 before they ask for the email.
   const invite = yield* services.remote
     .emailableInvite(user.id, { hostId: link.serverId, token: link.token, email, role: body.role })
     .pipe(
@@ -49,13 +47,12 @@ export const sendTeamInviteEmail = Effect.fn("TeamInviteEmail.send")(function* (
           : new AuthOperationError({ message: "Account operation failed." }),
       ),
     );
-  yield* services.auth
-    .enforceTeamInviteRateLimit(user.id, email, sourceIp)
-    .pipe(
-      Effect.mapError((error) =>
-        error instanceof AuthServiceError ? error : new AuthOperationError({ message: "Account operation failed." }),
-      ),
-    );
+  yield* services.auth.enforceTeamInviteRateLimit(user.id, email, sourceIp).pipe(
+    Effect.andThen(services.auth.ensureReceivesMail(email)),
+    Effect.mapError((error) =>
+      error instanceof AuthServiceError ? error : new AuthOperationError({ message: "Account operation failed." }),
+    ),
+  );
   const delivery = services.delivery();
   if (!delivery)
     return yield* new AuthServiceError(503, "email_delivery_not_configured", "Email delivery is unavailable.");
@@ -63,7 +60,6 @@ export const sendTeamInviteEmail = Effect.fn("TeamInviteEmail.send")(function* (
     .send({
       email,
       inviterEmail: user.email,
-      // The email subject is one line. The host registration does not reject line breaks in the name.
       serverName: invite.hostName.replace(/[\r\n]+/gu, " "),
       inviteUrl: body.inviteUrl,
       role: body.role,
@@ -76,8 +72,6 @@ export const sendTeamInviteEmail = Effect.fn("TeamInviteEmail.send")(function* (
       ),
     );
 });
-
-/** The bearer and cookie routes share the same invitation workflow. */
 
 function inviteLink(value: string): InviteLinkPayload | null {
   if (value.length > 4_096 || /[\r\n]/u.test(value)) return null;

@@ -316,7 +316,7 @@ export const messages = {
   "connector.telegram.chatsTitle": "الدردشات",
   "connector.telegram.groupDescription": "يذكر الأشخاص البوت أو يردّون على رسائله.",
   "connector.telegram.directDescription": "تذهب كل رسالة في هذه الدردشة إلى Telegram Orchestrator.",
-  "connector.telegram.helpRemoved": "لم يعد بوت OpenBot في هذه الدردشة. اقطع اتصال الدردشة، ثم أضف البوت مرة أخرى.",
+  "connector.telegram.helpRemoved": "أُزيل البوت، أو أصبحت المجموعة مجموعة خارقة. اربطها مجددًا عبر “ربط دردشة”.",
   "connector.telegram.helpRelayUnavailable":
     "لا يستطيع OpenBot استقبال رسائل Telegram على هذا الحاسوب. سجّل الدخول، وأعطِ هذا الحاسوب اسمًا في إعدادات الخادم، وأبقِ OpenBot مفتوحًا.",
   "connector.telegram.helpRelayUnavailableHost":
@@ -408,7 +408,8 @@ export const messages = {
   "connector.whatsapp.numbersTitle": "الأرقام",
   "connector.whatsapp.linkNumber": "ربط رقم",
   "connector.whatsapp.ownNumberNote": "تصل دردشة «مراسلة نفسك» والأشخاص الذين تسمح لهم إلى OpenBot.",
-  "connector.whatsapp.dedicatedNote": "يصل الأشخاص الذين تسمح لهم إلى OpenBot. يحصل الآخرون على رمز ليعطوه لك.",
+  "connector.whatsapp.dedicatedNote":
+    "تصل دردشة «مراسلة نفسك» والأشخاص الذين تسمح لهم إلى OpenBot. يحصل الآخرون على رمز ليعطوه لك.",
   "connector.whatsapp.helpLoggedOut": "أزال WhatsApp هذا الحاسوب من الأجهزة المرتبطة. اربط الرقم مرة أخرى.",
   "connector.whatsapp.helpLoggedOutHost": "أزال WhatsApp هذا الخادم من الأجهزة المرتبطة. اربط الرقم مرة أخرى.",
   "connector.whatsapp.helpError":
@@ -431,7 +432,7 @@ export const messages = {
     "يمكن فقط لدردشة «مراسلة نفسك» والأشخاص الذين تسمح لهم المراسلة. لا يتلقى الآخرون أي رد. عند إيقافه، يرد OpenBot على الأشخاص غير المعروفين برمز.",
   "connector.whatsapp.workingMessage": "رسالة «جارٍ العمل على ذلك…»",
   "connector.whatsapp.workingMessageDescription":
-    "يرسلها OpenBot أثناء عمل الوكيل، ثم يستبدلها بالإجابة. أوقفها لإرسال الإجابة فقط.",
+    "يرسلها OpenBot أثناء عمل الوكيل، ثم يستبدلها بالإجابة. ويرسل أيضًا رسالة انتظار عندما ينتظر طلبٌ طلبًا سابقًا. على الرقم الشخصي، تصل هذه الرسائل إلى دردشة «مراسلة نفسك» فقط. أوقفها لإرسال الإجابة فقط.",
   "connector.whatsapp.statusReactions": "تفاعلات الحالة",
   "connector.whatsapp.statusReactionsDescription":
     "يتفاعل OpenBot بـ 👀 عند وصول رسالة، وبـ ✅ عندما تصبح الإجابة جاهزة. أوقفها لعدم إرسال أي تفاعلات.",
@@ -504,6 +505,11 @@ export const messages = {
   "connector.whatsapp.sendersLimit": "يمكن لرقم واحد أن يسمح بما يصل إلى {count} من جهات الاتصال والمجموعات.",
   "connector.whatsapp.senderGroup": "مجموعة",
   "connector.whatsapp.removeSender": "إزالة",
+  "connector.whatsapp.senderAccess": "صلاحية {name}",
+  "connector.whatsapp.senderReplies": "يمكنه إسناد العمل",
+  "connector.whatsapp.senderReadOnly": "للقراءة فقط",
+  "connector.whatsapp.senderMentions": "الإشارات فقط",
+  "connector.whatsapp.senderEveryMessage": "كل رسالة",
   "connector.whatsapp.addContact": "إضافة جهة اتصال",
   "connector.whatsapp.addGroup": "إضافة مجموعة",
   "connector.whatsapp.contactTitle": "إضافة جهة اتصال",
@@ -512,7 +518,8 @@ export const messages = {
   "connector.whatsapp.contactNameDescription": "اختياري. إذا تُرك فارغًا، تعرض القائمة رقم الهاتف.",
   "connector.whatsapp.add": "إضافة",
   "connector.whatsapp.groupTitle": "إضافة مجموعة",
-  "connector.whatsapp.groupDescription": "يمكن للأشخاص في هذه المجموعة إسناد أعمال إلى وكلائك.",
+  "connector.whatsapp.groupDescription":
+    "يمكن للأشخاص في هذه المجموعة إسناد أعمال إلى وكلائك عندما يذكرون الرقم أو يردّون على رسائله.",
   "connector.whatsapp.groupSearch": "بحث في المجموعات",
   "connector.whatsapp.groupsLoading": "جارٍ قراءة المجموعات…",
   "connector.whatsapp.groupsLoadFailed": "تعذّرت قراءة المجموعات على OpenBot",
@@ -669,8 +676,9 @@ export const messages = {
   "connector.protonPass.expiredDescription":
     "لا يستطيع الوكلاء تسجيل الدخول ببيانات الدخول المشتركة حتى تسجّل الدخول مرة أخرى.",
   "connector.protonPass.reconnect": "إعادة الاتصال",
-  "connector.protonPass.planTitle": "يحتاج Proton Pass إلى خطة مدفوعة",
-  "connector.protonPass.planDescription": "تعمل Proton Pass CLI مع خطة Proton مدفوعة فقط. غيّر خطتك، ثم اتصل مرة أخرى.",
+  "connector.protonPass.planTitle": "يحتاج Proton Pass إلى خطة تتضمن Pass Plus",
+  "connector.protonPass.planDescription":
+    "تحتاج Proton Pass CLI إلى خطة Proton تتضمن Pass Plus. لا تتضمنها الخطط المدفوعة الأخرى، مثل Mail Plus. غيّر خطتك، ثم اتصل مرة أخرى.",
   "connector.protonPass.vaultTitle": "الخزنة المشتركة",
   "connector.protonPass.vaultDescription":
     "يستطيع الوكلاء تسجيل الدخول ببيانات الدخول في هذه الخزنة. انقل بيانات دخول إليها لمشاركتها.",

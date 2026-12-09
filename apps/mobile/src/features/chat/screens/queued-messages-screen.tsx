@@ -8,6 +8,7 @@ import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import { useText } from "@/shared/lib/text";
 import { AwaitingRepliesSection } from "../components/awaiting-replies-section";
@@ -55,12 +56,10 @@ function UploadRow({ pending }: { pending: QueuedUpload }) {
   );
 }
 
-/** The route name of an agent chat in the app stack, `app/(app)/chat/[agentId].tsx`. */
 const CHAT_ROUTE = "chat/[agentId]";
 
 export function QueuedMessagesScreen() {
   const { t, format } = useText();
-  // The stack that presents this sheet. The sheet has its own stack inside.
   const sheetStack = useNavigation().getParent();
   const { chat } = useLocalSearchParams<{ chat: string }>();
   const { queue, pending } = useQueuedChat(chat);
@@ -78,16 +77,9 @@ export function QueuedMessagesScreen() {
   return (
     <SettingsContent>
       {queue?.error ? (
-        <>
-          <Typography.Paragraph accessibilityRole="alert" className="px-4 text-danger-text">
-            {queue.error}
-          </Typography.Paragraph>
-          <SettingsSection>
-            <SettingsRow disclosure={false} disabled={queue.busy || queue.loading} onPress={() => queue.refresh()}>
-              <Typography>{t("common.tryAgain")}</Typography>
-            </SettingsRow>
-          </SettingsSection>
-        </>
+        <View className="px-4">
+          <RetryLine message={queue.error} onRetry={queue.refresh} retrying={queue.busy || queue.loading} />
+        </View>
       ) : null}
       <AwaitingRepliesSection
         rows={waiting}
@@ -95,17 +87,13 @@ export function QueuedMessagesScreen() {
         self={serverAgents.find((agent) => agent.id === agentId)}
         onHide={() => {
           queue?.hideWaiting();
-          // With nothing else to show, the sheet would only say that the queue is empty.
           if (count === 0 && !queue?.error) router.back();
         }}
-        // Steer is the only action of an answer, so the row opens it only while a turn runs, and only
-        // for an agent that steers, as on desktop.
         onOpenReply={
           queue?.activeTurnId && queue.steers
             ? (deliveryId) => router.push({ pathname: "/queued-messages/actions", params: { chat, deliveryId } })
             : undefined
         }
-        // The teammate's chat takes the place of the sheet, so Back returns to this agent's chat.
         onOpenAgent={(teammateId) => sheetStack?.dispatch(StackActions.replace(CHAT_ROUTE, { agentId: teammateId }))}
       />
       {count > 0 ? (
@@ -122,7 +110,7 @@ export function QueuedMessagesScreen() {
               }
               onPress={() => open(item)}
             >
-              <Typography numberOfLines={2}>{queuedMessagePreview(item)}</Typography>
+              <Typography numberOfLines={2}>{queuedMessagePreview(item, t)}</Typography>
             </SettingsRow>
           ))}
         </SettingsSection>

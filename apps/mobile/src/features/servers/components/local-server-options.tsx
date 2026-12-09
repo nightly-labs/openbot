@@ -7,35 +7,46 @@ import { SettingsRow, SettingsSection } from "@/features/settings/components/set
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { useText } from "@/shared/lib/text";
 
-/** The create page of the sheet that shows these rows. */
 export type LocalServerPathname = "/add-server/local" | "/hosted-server/local";
 
-/**
- * One row for each computer where the owner can make another server (`local-servers-v1`): an online
- * server of the OpenBot desktop app that this account owns. Nothing when there is none.
- */
-export function LocalServerOptions({ pathname }: { pathname: LocalServerPathname }) {
+export function useLocalServerComputers() {
+  const { servers, canCreateLocalServers } = useMobileWorkspace();
+  return servers.filter((server) => canCreateLocalServers(server.id));
+}
+
+export function LocalServerRow({
+  serverId,
+  serverName,
+  pathname,
+}: {
+  serverId: string;
+  serverName: string;
+  pathname: LocalServerPathname;
+}) {
   const { t } = useText();
   const [foreground] = useThemeColor(["foreground"]);
-  const { servers, canCreateLocalServers } = useMobileWorkspace();
-  const computers = servers.filter((server) => canCreateLocalServers(server.id));
+  return (
+    <SettingsRow
+      leading={
+        <View className="mr-1">
+          <Monitor color={foreground} size={22} />
+        </View>
+      }
+      supportingText={t("mobile.server.local.optionHint", { name: serverName })}
+      onPress={() => router.push({ pathname, params: { serverId } })}
+    >
+      <Typography.Paragraph numberOfLines={1}>{t("mobile.server.local.option")}</Typography.Paragraph>
+    </SettingsRow>
+  );
+}
+
+export function LocalServerOptions({ pathname }: { pathname: LocalServerPathname }) {
+  const computers = useLocalServerComputers();
   if (!computers.length) return null;
   return (
     <SettingsSection>
       {computers.map((server) => (
-        <SettingsRow
-          key={server.id}
-          // The row keeps 12 points between its parts. Beside two lines of text, the icon gets 16.
-          leading={
-            <View className="mr-1">
-              <Monitor color={foreground} size={22} strokeWidth={1.8} />
-            </View>
-          }
-          supportingText={t("mobile.server.local.optionHint", { name: server.name })}
-          onPress={() => router.push({ pathname, params: { serverId: server.id } })}
-        >
-          <Typography.Paragraph numberOfLines={1}>{t("mobile.server.local.option")}</Typography.Paragraph>
-        </SettingsRow>
+        <LocalServerRow key={server.id} serverId={server.id} serverName={server.name} pathname={pathname} />
       ))}
     </SettingsSection>
   );

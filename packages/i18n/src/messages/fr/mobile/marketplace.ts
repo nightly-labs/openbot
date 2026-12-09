@@ -51,6 +51,7 @@ export const messages = {
   "mobile.marketplace.loadMore": "Charger plus",
   "mobile.marketplace.installFailed": "L’installation n’a pas abouti.",
   "mobile.marketplace.listing.notFound": "Cet élément n’est plus dans la Marketplace.",
+  "mobile.marketplace.listing.loadFailed": "Impossible de charger cet élément.",
   "mobile.marketplace.listing.creator": "Par {name}",
   "mobile.marketplace.facts.installs": "Installations",
   "mobile.marketplace.facts.category": "Catégorie",
@@ -65,8 +66,6 @@ export const messages = {
   "mobile.marketplace.facts.accessMac": "Mac uniquement",
   "mobile.marketplace.permission.admin":
     "Seuls les propriétaires et les administrateurs peuvent installer depuis la Marketplace.",
-  "mobile.marketplace.permission.unavailable":
-    "Ce serveur est hors ligne, ou son OpenBot est trop ancien pour cela. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
   "mobile.marketplace.error.agentUnsupported":
     "Mettez à jour OpenBot sur le serveur pour ajouter des agents depuis la Marketplace.",
   "mobile.marketplace.error.agentUpdateUnsupported":
@@ -88,6 +87,7 @@ export const messages = {
   "mobile.marketplace.skill.add": "Ajouter",
   "mobile.marketplace.skill.adding": "Ajout de la compétence",
   "mobile.marketplace.skill.chooseAgents": "Choisir des agents",
+  "mobile.marketplace.skill.loadFailed": "Impossible de charger la compétence.",
   "mobile.marketplace.skill.addNamed": "Ajouter {name} à",
   "mobile.marketplace.skill.addToHint": "Sélectionnez les agents qui reçoivent cette compétence.",
   "mobile.marketplace.skill.hasIt": "Ajoutée",
@@ -98,6 +98,7 @@ export const messages = {
   "mobile.marketplace.skill.doc": "SKILL.md",
   "mobile.marketplace.skill.examplePrompt": "Aidez-moi à utiliser cette compétence.",
   "mobile.marketplace.app.add": "Ajouter l’app",
+  "mobile.marketplace.app.addCustom": "Ajout personnalisé",
   "mobile.marketplace.app.connect": "Connecter",
   "mobile.marketplace.app.connectTitle": "Connecter {name}",
   "mobile.marketplace.app.keyIntro": "Collez la clé de votre compte. Le serveur la teste avant d’enregistrer l’app.",
@@ -106,6 +107,9 @@ export const messages = {
   "mobile.marketplace.app.stepOpen": "Ouvrez la page de connexion de {name}.",
   "mobile.marketplace.app.stepAllow": "Connectez-vous et autorisez l’accès.",
   "mobile.marketplace.app.stepReturn": "Revenez ici. {name} se connecte sur votre serveur.",
+  "mobile.marketplace.app.stepBlank": "La dernière page ne se charge pas. C'est normal.",
+  "mobile.marketplace.app.stepCopy": "Touchez la barre d'adresse et copiez l'adresse complète.",
+  "mobile.marketplace.app.stepPaste": "Revenez dans OpenBot et collez l'adresse ci-dessous.",
   "mobile.marketplace.app.openSignIn": "Ouvrir la connexion",
   "mobile.marketplace.app.keySecure": "La clé va uniquement à votre serveur, par une connexion chiffrée.",
   "mobile.marketplace.app.connecting": "Connexion",
@@ -123,8 +127,6 @@ export const messages = {
     "Cette app demande une connexion dans le navigateur. Mettez à jour OpenBot sur le serveur ou connectez l’app sur l’ordinateur.",
   "mobile.marketplace.app.waiting": "En attente de la page de connexion…",
   "mobile.marketplace.app.openAgain": "Rouvrir la page de connexion",
-  "mobile.marketplace.app.pasteHint":
-    "À la fin, la page ouvre une adresse qui ne se charge pas. Copiez cette adresse et collez-la ci-dessous.",
   "mobile.marketplace.app.pasteLabel": "Adresse après la connexion",
   "mobile.marketplace.app.pasteInvalid": "Cette adresse n’est pas la fin de cette connexion.",
   "mobile.marketplace.app.finishSignIn": "Terminer",

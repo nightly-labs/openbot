@@ -1,6 +1,3 @@
-/* Mobile Connect: the phones as cards, with the permanent link as one more card. "Add phone" and
- * the permanent link open a dialog that shows one code at a time, so a phone camera cannot catch
- * the wrong code. */
 .settings-mobile-app-tab {
   display: inline-flex;
   align-items: center;
@@ -25,7 +22,6 @@
   flex: 0 0 auto;
 }
 
-/* A code and the tag that says what it does. */
 .settings-mobile-qr {
   display: grid;
   justify-items: center;
@@ -37,7 +33,6 @@
   border-radius: var(--openbot-radius-md);
 }
 
-/* A new code settles in, so a change of code reads as a new code. */
 .settings-mobile-qr-code {
   animation: settings-mobile-qr-in var(--openbot-duration-overlay) var(--openbot-ease-out);
 }
@@ -149,13 +144,12 @@
   border-radius: var(--openbot-radius-pill);
   background: var(--openbot-bg-surface-raised);
   filter: drop-shadow(0 6px 16px var(--openbot-shadow-popover-ambient));
-  stroke-width: var(--openbot-icon-stroke);
   animation: settings-mobile-connect-success-pop 420ms var(--openbot-ease-out) both;
 }
 
 .settings-mobile-connect-success-mark > svg path {
-  stroke-dasharray: 24;
-  stroke-dashoffset: 24;
+  stroke-dasharray: 15;
+  stroke-dashoffset: 15;
   animation: settings-mobile-connect-check-draw 360ms var(--openbot-duration-fast) var(--openbot-ease-out) forwards;
 }
 
@@ -212,7 +206,6 @@
   border: 1px solid var(--openbot-border);
   border-radius: var(--openbot-radius-lg);
   background: var(--openbot-bg-surface);
-  /* A phone that signs in while the tab is open fades into the grid. */
   transition: opacity var(--openbot-duration-overlay) var(--openbot-ease-out);
 }
 
@@ -269,7 +262,6 @@
   gap: var(--openbot-space-1);
 }
 
-/* No permanent link yet: a dashed card that opens the explanation. */
 .settings-mobile-link-card.ui-button {
   height: auto;
   justify-content: flex-start;
@@ -290,7 +282,6 @@
   gap: var(--openbot-space-1);
 }
 
-/* How devices connect: the current route as a chip, and both routes in a popover. */
 .settings-mobile-route-chip.ui-button > svg:last-child {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
@@ -317,7 +308,6 @@
   font-size: var(--openbot-text-sm);
 }
 
-/* The dialogs: one code per screen. */
 .settings-mobile-dialog.ui-dialog-content {
   width: min(460px, 100%);
   display: grid;
@@ -525,7 +515,6 @@
   }
 }
 
-/* How devices connect: two cards with a radio dot, as in the sound theme picker. */
 .settings-mobile-route-choice {
   display: grid;
   gap: var(--openbot-space-2);
@@ -566,7 +555,6 @@
     0 1px 3px var(--openbot-shadow-popover-ambient);
 }
 
-/* A ring, filled when the route is selected. */
 .settings-mobile-route-dot {
   display: grid;
   flex: 0 0 auto;

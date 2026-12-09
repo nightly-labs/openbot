@@ -1,8 +1,7 @@
-// Slug to provider page for /providers. Eager, for the reason given in content/news/index.ts.
-
 import { CLAUDE_CODE_PROVIDER } from "./claude-code";
 import { CLINE_PROVIDER } from "./cline";
 import { CODEX_PROVIDER } from "./codex";
+import { COPILOT_PROVIDER } from "./copilot";
 import { CURSOR_PROVIDER } from "./cursor";
 import { CUSTOM_AGENTS_PROVIDER } from "./custom-agents";
 import { GEMINI_PROVIDER } from "./gemini";
@@ -20,6 +19,7 @@ export const PROVIDER_PAGES: Readonly<Record<string, ProviderPage>> = {
   gemini: GEMINI_PROVIDER,
   grok: GROK_PROVIDER,
   cursor: CURSOR_PROVIDER,
+  copilot: COPILOT_PROVIDER,
   opencode: OPENCODE_PROVIDER,
   cline: CLINE_PROVIDER,
   "muse-code": MUSE_CODE_PROVIDER,
@@ -29,7 +29,6 @@ export const PROVIDER_PAGES: Readonly<Record<string, ProviderPage>> = {
   "local-models": LOCAL_MODELS_PROVIDER,
 };
 
-/** The slug of the provider page about a plan's provider, for a link from a comparison. */
 export function providerPageSlug(provider: ProviderPage["provider"]): string | undefined {
   return Object.keys(PROVIDER_PAGES).find((slug) => PROVIDER_PAGES[slug]?.provider === provider);
 }

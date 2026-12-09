@@ -1,7 +1,6 @@
 import { defineMessages } from "../../../message";
 
 export const messages = defineMessages("error.marketplace", {
-  // Agent marketplace and agent link errors.
   "error.marketplace.timezoneInvalid": "The local timezone is invalid.",
   "error.marketplace.installedAgentMissing": "The installed agent no longer exists.",
   "error.marketplace.differentListing": "This local agent was installed from a different marketplace agent.",
@@ -39,7 +38,6 @@ export const messages = defineMessages("error.marketplace", {
     one: 'The routine "{name}" needs a name of up to {count} characters and an instruction.',
     other: 'The routine "{name}" needs a name of up to {count} characters and an instruction.',
   },
-  // Fills `{name}` above when the routine has no name.
   "error.marketplace.templateRoutineNoName": "without a name",
   "error.marketplace.templateTooLarge":
     "This agent is too large to publish. Shorten its instructions, skills or routines.",
@@ -54,6 +52,16 @@ export const messages = defineMessages("error.marketplace", {
   "error.marketplace.secretInRoutine":
     'Remove the secret or email address from the routine "{name}" before publishing.',
   "error.marketplace.secretInSkill": 'Remove the secret or email address from the skill "{name}" before publishing.',
+  "error.marketplace.savedSecretInName":
+    "A word in the name is, or contains, a password or other secret that OpenBot keeps. Change that word or that secret, then publish again.",
+  "error.marketplace.savedSecretInTitle":
+    "A word in the title is, or contains, a password or other secret that OpenBot keeps. Change that word or that secret, then publish again.",
+  "error.marketplace.savedSecretInInstructions":
+    "A word in the instructions is, or contains, a password or other secret that OpenBot keeps. Change that word or that secret, then publish again.",
+  "error.marketplace.savedSecretInRoutine":
+    'A word in the routine "{name}" is, or contains, a password or other secret that OpenBot keeps. Change that word or that secret, then publish again.',
+  "error.marketplace.savedSecretInSkill":
+    'A word in the skill "{name}" is, or contains, a password or other secret that OpenBot keeps. Change that word or that secret, then publish again.',
   "error.marketplace.catalogLoadFailed": "The marketplace could not be loaded. Try again.",
   "error.marketplace.templateUnreadable": "This shared agent could not be read. Its owner may have removed it.",
 });

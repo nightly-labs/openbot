@@ -2,13 +2,21 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/update";
 
 export const messages = {
-  // Kullanıcının okuduğu güncelleyici durumu.
   "error.update.unsupported": "Güncellemeler yüklü masaüstü derlemelerinde kullanılabilir.",
   "error.update.notReady": "Bir güncelleme yüklenmeye hazır değil.",
   "error.update.restartFailed": "OpenBot güncellemeyi yüklemek için yeniden başlatılamadı.",
   "error.update.downloadStalled": "Güncelleme indirmesi yanıt vermeyi durdurdu. Tekrar deneyin.",
+  "error.update.downloadStopped":
+    "Güncelleme indirmesi durdu. İnternet bağlantısını kontrol edin, ardından yeniden deneyin.",
   "error.update.installFailed": "Güncelleme yüklenemedi. OpenBot'tan çıkıp yeniden açın, ardından tekrar deneyin.",
+  "error.update.notInstalled": "Son yeniden başlatma güncellemeyi yüklemedi. Tekrar denemek için yeniden başlatın.",
+  "error.update.notInstalledAgain":
+    "Güncelleme yine yüklenmedi. İndirme sayfasını açmak için yeniden başlatın ve OpenBot'u oradan yükleyin.",
+  "error.update.needsAdministrator":
+    "macOS, OpenBot'u değiştirmek için yönetici parolası istediğinden OpenBot güncellemeyi kendisi yükleyemedi. Bu bilgisayarda Yeniden başlat'a tıklayın, ardından parolayı girin.",
   "error.update.downloadFailed": "Güncelleme indirilemedi. Tekrar deneyin.",
+  "error.update.signatureNotConfirmed":
+    "OpenBot güncellemeyi doğrulayamadı. Tekrar deneyin. Bu hata sürerse OpenBot'u openbot.run/download adresinden indirin.",
   "error.update.checkFailed": "Güncellemeler denetlenemedi. Tekrar deneyin.",
   "error.update.checkStalled": "Güncelleme denetimi yanıt vermeyi durdurdu. Tekrar deneyin.",
   "error.update.checkOffline":
@@ -31,7 +39,6 @@ export const messages = {
     "AppImage dosyası taşındığı, yeniden adlandırıldığı veya değiştirildiği için OpenBot güncellemeyi yükleyemiyor. OpenBot'tan çıkın, sonra AppImage dosyasını yeniden açın.",
   "error.update.appImageReadOnly":
     "OpenBot, AppImage dosyasının bulunduğu klasöre güncelleme yükleyemiyor. OpenBot'tan çıkın, AppImage dosyasını ana klasörünüzdeki bir klasöre taşıyın, sonra dosyayı açıp güncellemeyi yeniden yükleyin.",
-  // Katılınan bir sunucunun yöneticisi bunları ana makineden okur.
   "error.update.remoteDisabled": "Sunucu yöneticilerinden gelen güncellemeler bu bilgisayarda kapalı.",
   "error.update.restartStarted": "OpenBot, güncellemeyi yüklemek için zaten yeniden başlatılıyor.",
   "error.update.alreadyRestarting": "OpenBot zaten yeniden başlatılıyor.",

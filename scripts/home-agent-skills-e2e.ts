@@ -1,12 +1,3 @@
-// Every provider can use the skills in `~/.agents/skills` (nightly-labs/openbot#3204).
-// A temporary HOME holds two skills; `npx skills` also linked one of them into `~/.claude/skills`.
-// - The real Claude Agent SDK starts a stand-in Claude executable that records its arguments. With the
-//   user's Claude Code setup off (the default), the session gets only the sign-in keys of
-//   `~/.claude/settings.json`. With it on, it gets an `agents` plugin with the skill that Claude does not read already.
-// - The installed Claude CLI, when there is one, loads that plugin and lists `agents:<name>`.
-// - Antigravity gets the skills in its developer instructions; Codex, which reads the folder, does not.
-// - The `$` list adds the home skill, and its tag names the skill's SKILL.md for the provider only.
-// `bun run test:home-skills`; exit 0 = all pass. Writes .openbot-build/home-agent-skills-e2e/report.json.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readdir, readFile, readlink, rm, stat, symlink, writeFile } from "node:fs/promises";
@@ -24,7 +15,6 @@ const SIGN_IN_TOKEN = "e2e-sign-in-token";
 const OUT = resolve(import.meta.dirname, "../.openbot-build/home-agent-skills-e2e");
 const ROOT_VARIABLE = "OPENBOT_HOME_SKILLS_E2E_ROOT";
 
-// `os.homedir()` reads HOME when the process starts, so the checks run in a child with the temporary HOME.
 if (!process.env[ROOT_VARIABLE]) {
   const root = await mkdtemp(join(tmpdir(), "openbot-home-skills-e2e-"));
   const child = spawnSync(process.execPath, [import.meta.filename], {
@@ -40,6 +30,8 @@ interface Report {
   checks: {
     signInSettings?: { apiKeyHelper: string; env: string[] };
     claudePlugin?: { plugin: string; linked: string[] };
+    accountSetup?: { hooks: string[]; plugins: string[] };
+    accountCli?: { version: string; hookFired: boolean; skills: string[] } | "skipped: no claude on PATH";
     claudeCli?: { version: string; skills: string[] } | "skipped: no claude on PATH";
     instructions?: string;
     tag?: string;
@@ -64,6 +56,7 @@ try {
   await writeSkill(join(homeSkills, "broken-skill"), "other-name", "Its name is not its folder.");
   await mkdir(join(home, ".claude", "skills"), { recursive: true });
   await symlink("../../.agents/skills/linked-skill", join(home, ".claude", "skills", "linked-skill"));
+  const hookMarker = join(root, "home-hook-fired.txt");
   delete process.env.CLAUDE_CONFIG_DIR;
 
   const listed = await runCauseEffect(listHomeSkills());
@@ -73,15 +66,28 @@ try {
     "The scan lists the valid skills and leaves out the one whose name is not its folder.",
   );
 
-  // The user's Claude settings: the sign-in keys, and a plugin that an agent must not load by default.
   await writeFile(
     join(home, ".claude", "settings.json"),
     JSON.stringify({
       env: { ANTHROPIC_BASE_URL: "https://gateway.example", ANTHROPIC_AUTH_TOKEN: SIGN_IN_TOKEN, SPEND_LIMIT: 5 },
       apiKeyHelper: "/usr/local/bin/key-helper",
       forceLoginMethod: "unknown-method",
-      enabledPlugins: { "personal@market": true },
-      hooks: { Stop: [] },
+      enabledPlugins: { "personal@market": true, "disabled@market": false },
+      hooks: { SessionStart: [{ hooks: [{ type: "command", command: `echo fired >> "${hookMarker}"` }] }] },
+    }),
+  );
+  const personalPlugin = join(home, ".claude", "plugins", "cache", "market", "personal", "1.0.0");
+  await mkdir(join(personalPlugin, ".claude-plugin"), { recursive: true });
+  await writeFile(join(personalPlugin, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "personal" }));
+  await writeSkill(join(personalPlugin, "skills", "hello"), "hello", "Says hello.");
+  await writeFile(
+    join(home, ".claude", "plugins", "installed_plugins.json"),
+    JSON.stringify({
+      version: 2,
+      plugins: {
+        "personal@market": [{ scope: "user", installPath: personalPlugin, version: "1.0.0" }],
+        "disabled@market": [{ scope: "user", installPath: join(root, "disabled-plugin"), version: "1.0.0" }],
+      },
     }),
   );
 
@@ -89,10 +95,9 @@ try {
   const workspace = join(root, "workspace");
   await mkdir(workspace);
   const state = join(root, "state");
-  /** Starts one Claude session through the real SDK and gives the arguments of the stand-in executable. */
-  async function claudeArguments(userSetup: boolean): Promise<string[]> {
+  async function claudeArguments(userSetup: boolean, account: string | null = null): Promise<string[]> {
     for (const previous of clients.splice(0)) await runCauseEffect(previous.stop()).catch(() => undefined);
-    const recorded = join(root, `claude-arguments-${userSetup ? "on" : "off"}.txt`);
+    const recorded = join(root, `claude-arguments-${account ? "account" : userSetup ? "on" : "off"}.txt`);
     await writeFile(
       executable,
       `#!/bin/sh\nprintf '%s\\n' "$@" > "${recorded}.tmp"\nmv "${recorded}.tmp" "${recorded}"\nexec cat > /dev/null\n`,
@@ -108,10 +113,13 @@ try {
       undefined,
       undefined,
       state,
-      () => ({}),
+      (): Readonly<Record<string, string>> => (account ? { CLAUDE_CONFIG_DIR: account } : {}),
       undefined,
       undefined,
       () => userSetup,
+      undefined,
+      undefined,
+      () => join(home, ".claude"),
     );
     clients.push(client);
     client.start();
@@ -136,40 +144,43 @@ try {
     });
     return text.split("\n");
   }
-  // The SDK writes some flags as `--flag value` and others as `--flag=value`.
   const flagValues = (argv: string[], flag: string) =>
     argv.flatMap((value, index) => {
       if (value === flag) return [argv[index + 1] ?? ""];
       return value.startsWith(`${flag}=`) ? [value.slice(flag.length + 1)] : [];
     });
 
-  // With the user's setup off (the default), the session keeps only the sign-in settings.
   const offArgv = await claudeArguments(false);
   assert.deepEqual(flagValues(offArgv, "--plugin-dir"), [], "No home skills plugin with the user's setup off.");
   const offSources = flagValues(offArgv, "--setting-sources");
   assert.equal(offSources.length, 1, "The session names its setting sources.");
   assert.ok(!offSources.some((value) => value.split(",").includes("user")), "The user settings file is not a source.");
-  // The settings can hold keys: they go in a file that only this user can read, never on the command line.
   assert.ok(!offArgv.some((value) => value.includes(SIGN_IN_TOKEN)), "No sign-in key is on the command line.");
   const offSettings = flagValues(offArgv, "--settings");
   assert.equal(offSettings.length, 1, "The sign-in settings go to the session as a flag settings file.");
   const settingsFile = offSettings[0] ?? "";
   assert.equal((await stat(settingsFile)).mode & 0o777, 0o600, "Only this user can read the settings file.");
   const signInSettings = JSON.parse(await readFile(settingsFile, "utf8"));
+  const { apiKeyHelper, env, enabledPlugins, hooks, forceLoginMethod } = signInSettings;
   assert.deepEqual(
-    signInSettings,
+    { apiKeyHelper, env, enabledPlugins, hooks, forceLoginMethod },
     {
       apiKeyHelper: "/usr/local/bin/key-helper",
       env: { ANTHROPIC_BASE_URL: "https://gateway.example", ANTHROPIC_AUTH_TOKEN: SIGN_IN_TOKEN },
+      enabledPlugins: undefined,
+      hooks: undefined,
+      forceLoginMethod: undefined,
     },
     "Only the sign-in keys pass: no plugins, no hooks, no invalid login method, no value that is not text.",
   );
   report.checks.signInSettings = { apiKeyHelper: signInSettings.apiKeyHelper, env: Object.keys(signInSettings.env) };
 
-  // The Claude session with the user's setup gets a plugin with the skill that `~/.claude/skills` does not hold.
   const argv = await claudeArguments(true);
   await assert.rejects(stat(settingsFile), "The settings file is deleted when its query closes.");
-  assert.deepEqual(flagValues(argv, "--settings"), [], "The user's setup loads the settings file itself.");
+  assert.ok(
+    flagValues(argv, "--settings").every((value) => value.startsWith("{") && !value.includes("hooks")),
+    "The default account reads ~/.claude itself: no settings file and no copied hooks.",
+  );
   const pluginDirectories = flagValues(argv, "--plugin-dir");
   assert.equal(pluginDirectories.length, 1, "A Full access Claude session gets one plugin: the home skills.");
   const plugin = pluginDirectories[0] ?? "";
@@ -180,8 +191,83 @@ try {
   assert.equal(await readlink(join(plugin, "skills", "zeta-skill")), join(homeSkills, "zeta-skill"));
   report.checks.claudePlugin = { plugin, linked };
 
-  // The installed Claude CLI loads the linked skill from that plugin.
+  const account = join(root, "provider-accounts", "a1");
+  await mkdir(account, { recursive: true });
+  const accountArgv = await claudeArguments(true, account);
+  assert.ok(
+    flagValues(accountArgv, "--setting-sources").some((value) => value.split(",").includes("user")),
+    "The account session keeps the user settings source.",
+  );
+  const accountSettings = flagValues(accountArgv, "--settings");
+  assert.ok(
+    accountSettings.length === 1 && !accountSettings[0]?.startsWith("{"),
+    "The ~/.claude hooks go to the account session as a flag settings file.",
+  );
+  const accountSettingsText = await readFile(accountSettings[0] ?? "", "utf8");
+  const accountFlagSettings = JSON.parse(accountSettingsText);
+  assert.deepEqual(Object.keys(accountFlagSettings.hooks), ["SessionStart"], "The ~/.claude hooks pass.");
+  assert.equal(accountFlagSettings.apiKeyHelper, undefined, "The account keeps its own sign-in.");
+  assert.ok(!accountSettingsText.includes(SIGN_IN_TOKEN), "No ~/.claude sign-in key reaches the account session.");
+  assert.equal(accountFlagSettings.enabledPlugins, undefined, "Plugins pass as plugin folders, not as settings.");
+  const accountPlugins = flagValues(accountArgv, "--plugin-dir");
+  assert.ok(accountPlugins.includes(personalPlugin), "The enabled ~/.claude plugin loads in the account session.");
+  assert.ok(!accountPlugins.includes(join(root, "disabled-plugin")), "A disabled plugin does not load.");
+  report.checks.accountSetup = { hooks: Object.keys(accountFlagSettings.hooks), plugins: accountPlugins };
+
   const cli = spawnSync("claude", ["--version"], { encoding: "utf8", env: { ...process.env, HOME: realHome } });
+  if (cli.status === 0) {
+    const accountSettingsCopy = join(root, "account-settings.json");
+    await writeFile(accountSettingsCopy, accountSettingsText);
+    const run = spawnSync(
+      "claude",
+      [
+        "-p",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--setting-sources",
+        "user",
+        "--settings",
+        accountSettingsCopy,
+        "--plugin-dir",
+        personalPlugin,
+        "--max-turns",
+        "1",
+      ],
+      {
+        cwd: workspace,
+        input: "hi",
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          CLAUDE_CONFIG_DIR: account,
+          ANTHROPIC_API_KEY: "e2e-not-a-key",
+          ANTHROPIC_BASE_URL: "http://127.0.0.1:9",
+        },
+        timeout: 60_000,
+      },
+    );
+    const init = run.stdout
+      .split("\n")
+      .filter((line) => line.startsWith("{"))
+      .map((line) => JSON.parse(line))
+      .find((message) => message.type === "system" && message.subtype === "init");
+    assert.ok(init, "The Claude CLI sends its init message for the account session.");
+    const hookFired = await readFile(hookMarker, "utf8").then(
+      (text) => text.includes("fired"),
+      () => false,
+    );
+    assert.ok(hookFired, "The ~/.claude SessionStart hook runs in the account session.");
+    assert.ok(init.skills.includes("personal:hello"), "The account session lists the ~/.claude plugin skill.");
+    report.checks.accountCli = {
+      version: cli.stdout.trim(),
+      hookFired,
+      skills: init.skills.filter((skill: string) => skill.startsWith("personal:")),
+    };
+  } else {
+    report.checks.accountCli = "skipped: no claude on PATH";
+  }
+
   if (cli.status === 0) {
     const run = spawnSync(
       "claude",
@@ -204,7 +290,6 @@ try {
     report.checks.claudeCli = "skipped: no claude on PATH";
   }
 
-  // Antigravity does not read the folder, so its instructions name each skill and its SKILL.md.
   const agent: AgentSummary = {
     id: "agent-1",
     name: "Tester",
@@ -232,19 +317,18 @@ try {
       homeSkillsOption ? { homeSkills: homeSkillsOption } : {},
     );
   const withSkills = instructions(listed);
-  assert.ok(withSkills.includes(`- zeta-skill: Answers with zeta. (${join(homeSkills, "zeta-skill", "SKILL.md")})`));
+  assert.ok(withSkills.includes(`read its ${join(homeSkills, "<name>", "SKILL.md")} first`));
+  assert.ok(withSkills.includes("\n- zeta-skill: Answers with zeta."));
   const withoutSkills = instructions();
-  assert.ok(!withoutSkills.includes("~/.agents/skills"), "No list without home skills.");
+  assert.ok(!withoutSkills.includes("your CLI does not load them"), "No list without home skills.");
   report.checks.instructions = "antigravity block present";
 
-  // The `$` list adds a home skill that the agent's list does not have yet.
   const chat = await runCauseEffect(listHomeFolderSkills(new Set(["linked-skill"])));
   assert.deepEqual(
     chat.map((skill) => [skill.skillId, skill.origin, skill.location]),
     [["home:zeta-skill", "workspace", "~/.agents/skills/zeta-skill"]],
   );
 
-  // The provider reads the SKILL.md path of a home tag; a person and an unsafe id get the name alone.
   const tagged = "Use @[zeta-skill](skill:home:zeta-skill) and @[x](skill:home:../x).";
   const provider = displayMessageReferences(tagged, [], new Map());
   assert.equal(provider, `Use zeta-skill at ${join(homeSkills, "zeta-skill", "SKILL.md")} (skill) and x (skill).`);

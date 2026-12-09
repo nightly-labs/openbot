@@ -1,4 +1,6 @@
 import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isString } from "../runtime-values";
+import { TEAM_PROTOCOL_CAPABILITY_LIMITS } from "./capability-limits";
+import { teamRoutePathname } from "./route-pathname";
 
 export const TEAM_PROTOCOL_V1 = 1;
 export const TEAM_PROTOCOL_VERSION_HEADER = "OpenBot-Protocol-Version";
@@ -274,7 +276,6 @@ function isTeamProtocolV1EventType(value: string): value is keyof typeof TEAM_PR
   return TEAM_PROTOCOL_V1_EVENT_TYPE_SET.has(value);
 }
 
-// This is the frozen v1 wire validator. Do not replace its nested checks with current IPC validators.
 function isTeamProtocolV1KnownEvent(value: DynamicRecord): value is TeamProtocolV1Event {
   switch (value.type) {
     case "status":
@@ -998,7 +999,7 @@ export function decodeTeamProtocolSupportV1(value: unknown): TeamProtocolSupport
     !isProtocolVersion(protocol.maximum) ||
     protocol.minimum > protocol.maximum ||
     !Array.isArray(value.capabilities) ||
-    value.capabilities.length > 64 ||
+    value.capabilities.length > TEAM_PROTOCOL_CAPABILITY_LIMITS[1] ||
     !value.capabilities.every(isCapability)
   ) {
     throw new Error("Invalid Team API compatibility response.");
@@ -1044,7 +1045,6 @@ interface TeamProtocolV1HttpContract {
   response: TeamProtocolV1HttpPayloadKind;
 }
 
-// This registry is the frozen v1 HTTP surface. A new route or a changed payload must use a new protocol.
 const TEAM_PROTOCOL_V1_HTTP_CONTRACTS = {
   "GET compatibility": { request: "none", response: "object" },
   "GET identity": { request: "none", response: "nullable-object" },
@@ -1898,11 +1898,8 @@ function projectV1RoutineSchedule(value: DynamicRecord): TeamProtocolV1JsonObjec
   }
 }
 
-// The host encodes every JSON response through this adapter, so a path `TEAM_API_ROUTES` builds that this
-// frozen list cannot name is a route no client can be answered on. Classification only: it reads the
-// list below and decides nothing, so exporting it leaves every released response meaning what it did.
 export function teamProtocolV1HttpRoute(method: string, path: string): TeamProtocolV1HttpRoute | null {
-  const pathname = new URL(path, "http://openbot.invalid").pathname;
+  const pathname = teamRoutePathname(path);
   const exact: Record<string, TeamProtocolV1HttpRoute> = {
     "GET /v1/compatibility": "GET compatibility",
     "GET /v1/identity": "GET identity",

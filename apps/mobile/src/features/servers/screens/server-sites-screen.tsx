@@ -3,16 +3,16 @@ import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useRef, useState } from "react";
 import { Alert, Linking } from "react-native";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
+import { useServerUnavailableCause } from "@/features/servers/model/server-unavailable-cause";
 import { useServerSites } from "@/features/servers/model/use-server-sites";
-import {
-  SettingsContent,
-  SettingsNote,
-  SettingsRow,
-  SettingsSection,
-} from "@/features/settings/components/settings-content";
+import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
-import { showsOnline } from "@/features/workspace/model/server-status";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
 const DATE_FORMAT = { year: "numeric", month: "short", day: "numeric" } as const;
@@ -26,10 +26,6 @@ function httpsLink(href: string): string | null {
   }
 }
 
-/**
- * Server sheet > Sites: the openbot.site sites that agents on the server published. Every member
- * opens a site; an owner or admin also deletes it, as on desktop.
- */
 export function ServerSitesScreen() {
   const { t, format, errorMessage } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
@@ -37,30 +33,28 @@ export function ServerSitesScreen() {
   const { available, canDelete, query, remove } = useServerSites(serverId);
   const locked = useRef(false);
   const [deleting, setDeleting] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const unavailable = useServerUnavailableCause(serverId, (checks) => checks.canViewHostedSites(serverId), "member");
   const server = servers.find((item) => item.id === serverId);
-  if (!server)
+  if (!server || !available)
     return (
-      <SettingsContent>
-        <SettingsNote>{t("mobile.server.unavailable")}</SettingsNote>
-      </SettingsContent>
-    );
-  if (!available)
-    return (
-      <SettingsContent>
-        <SettingsNote>
-          {t(showsOnline(server) ? "mobile.server.sites.unsupported" : "mobile.server.sites.offline")}
-        </SettingsNote>
-      </SettingsContent>
+      <ServerUnavailablePage
+        serverId={serverId}
+        cause={server ? unavailable : null}
+        message={
+          unavailable === "update"
+            ? t("mobile.server.sites.unsupported")
+            : unavailable === "offline"
+              ? t("mobile.server.sites.offline")
+              : undefined
+        }
+      />
     );
   const list = query.data;
 
   function openSite(site: HostedSiteSummary) {
-    const failed = () => {
-      void haptics.notification("error");
-      setError(currentText().t("mobile.server.sites.openFailed"));
+    const failed = (cause?: unknown) => {
+      showFailureAlert(cause, "other", currentText().t("mobile.server.sites.openFailed"));
     };
-    // The host sends the URL. Open only a web page, never another scheme or an app link.
     const url = httpsLink(site.url);
     if (!url) return failed();
     void Linking.openURL(url).catch(failed);
@@ -70,13 +64,16 @@ export function ServerSitesScreen() {
     if (locked.current) return;
     locked.current = true;
     setDeleting(site.id);
-    setError(null);
     remove(site.id)
       .then(() => void haptics.notification("success"))
       .catch((cause: unknown) => {
-        void haptics.notification("error");
         const text = currentText();
-        setError(text.errorMessage(cause, text.t("mobile.server.sites.deleteFailed")));
+        showFailureAlert(
+          cause,
+          "other",
+          text.t("mobile.server.sites.deleteFailed"),
+          text.errorMessage(cause, text.t("mobile.server.drawer.actionFailed")),
+        );
       })
       .finally(() => {
         locked.current = false;
@@ -85,8 +82,7 @@ export function ServerSitesScreen() {
   }
 
   function confirmDelete(site: HostedSiteSummary) {
-    void haptics.notification("warning");
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.server.sites.deleteTitle", { hostname: site.hostname }),
       t("mobile.server.sites.deleteDescription"),
       [
@@ -109,16 +105,22 @@ export function ServerSitesScreen() {
     ]);
   }
 
+  if (!list && query.isError)
+    return (
+      <SettingsContent>
+        <ServerLoadFailedView
+          title={t("mobile.server.sites.loadFailed")}
+          error={query.error}
+          retrying={query.isFetching}
+          onRetry={() => void query.refetch()}
+        />
+      </SettingsContent>
+    );
   return (
     <SettingsContent>
       <SettingsSection
         title={list ? t("mobile.server.sites.usage", { used: list.used, count: list.limit }) : undefined}
-        footer={
-          error ??
-          (query.isError
-            ? errorMessage(query.error, t("mobile.server.sites.loadFailed"))
-            : t("mobile.server.sites.expiryNote"))
-        }
+        footer={t("mobile.server.sites.expiryNote")}
       >
         {query.isPending && !query.isError ? (
           <SettingsRow disclosure={false}>
@@ -160,8 +162,12 @@ export function ServerSitesScreen() {
           </SettingsRow>
         ) : null}
         {query.isError ? (
-          <SettingsRow disclosure={false} disabled={query.isFetching} onPress={() => void query.refetch()}>
-            <Typography.Paragraph className="text-accent">{t("mobile.server.sites.retry")}</Typography.Paragraph>
+          <SettingsRow disclosure={false}>
+            <RetryLine
+              message={errorMessage(query.error, t("mobile.server.sites.loadFailed"))}
+              retrying={query.isFetching}
+              onRetry={() => void query.refetch()}
+            />
           </SettingsRow>
         ) : null}
       </SettingsSection>

@@ -1,7 +1,3 @@
-// The agents of `acp-instructions-once-e2e.ts`. Each prompt logs whether its first block carries the
-// OpenBot instructions, and which turn-context blocks (memories, section-mates) come with it. `FAKE_MODE` picks one: "context" reports its context size after each prompt,
-// as OpenCode does; "silent" reports none. A prompt that says "compact-now" shrinks the context,
-// "compaction-update" reports a completed compaction, and "fail-now" fails.
 import { randomUUID } from "node:crypto";
 import { type AcpHandler, logEntry, serveFakeAcpAgent } from "../acp-agent";
 
@@ -9,9 +5,18 @@ const INSTRUCTIONS_TAG = "<openbot-developer-instructions>";
 const mode = process.env.FAKE_MODE;
 const contexts = new Map<string, number>();
 
+const models = process.env.FAKE_MODEL
+  ? {
+      models: {
+        availableModels: [{ modelId: process.env.FAKE_MODEL, name: "Fake" }],
+        currentModelId: process.env.FAKE_MODEL,
+      },
+    }
+  : {};
+
 const session: AcpHandler = (request, peer) => {
-  if (request.method === "session/new") peer.reply(request, { sessionId: randomUUID() });
-  else peer.reply(request, {});
+  if (request.method === "session/new") peer.reply(request, { sessionId: randomUUID(), ...models });
+  else peer.reply(request, request.method === "session/close" ? {} : models);
 };
 
 serveFakeAcpAgent({
@@ -19,11 +24,15 @@ serveFakeAcpAgent({
     peer.reply(request, {
       protocolVersion: 1,
       agentInfo: { name: "fake", title: mode, version: "1.0.0" },
-      agentCapabilities: { loadSession: true, sessionCapabilities: { resume: {} } },
+      agentCapabilities: {
+        loadSession: true,
+        sessionCapabilities: process.env.FAKE_CLOSE === "1" ? { resume: {}, close: {} } : { resume: {} },
+      },
     }),
   "session/new": session,
   "session/load": session,
   "session/resume": session,
+  "session/close": session,
   "session/prompt": (request, peer) => {
     const sessionId = request.params.sessionId ?? "";
     const blocks = request.params.prompt ?? [];

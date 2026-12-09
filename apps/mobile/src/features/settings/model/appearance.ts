@@ -13,7 +13,7 @@ export const useAppearance = create<{ value: Appearance; ready: boolean; saving:
 
 export async function loadAppearance(): Promise<void> {
   try {
-    const stored = await SecureStore.getItemAsync(key);
+    const stored = SecureStore.getItem(key);
     const value = stored === "light" || stored === "dark" ? stored : "system";
     Uniwind.setTheme(value);
     useAppearance.setState({ value });
@@ -31,8 +31,6 @@ export async function saveAppearance(value: Appearance): Promise<void> {
       Uniwind.setTheme(value);
       useAppearance.setState({ value });
     };
-    // A light or dark choice that the screen already shows has nothing to animate. "System" can
-    // only tell its theme after the change.
     if (value !== "system" && value === Uniwind.currentTheme) apply();
     else await sweepTheme(apply);
   } finally {

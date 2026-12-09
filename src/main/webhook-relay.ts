@@ -5,6 +5,7 @@ import type { CentralAuthOperationError } from "./central-auth-effects";
 import { HostEventsFailure, WebhookRouteConflict } from "./host-events-api";
 import type { HostWebhookRelay } from "./host-events-service";
 import type { SignalIngress } from "./signal-ingress";
+import { webhookDomainUrl } from "./webhook-domain";
 
 interface WebhookRelayAccount {
   registerWebhookRoute(hostId: string, routeId: string): Effect.Effect<void, CentralAuthOperationError>;
@@ -12,28 +13,28 @@ interface WebhookRelayAccount {
   issueRemoteHostTicket(hostId: string): Effect.Effect<{ signalUrl: string }, CentralAuthOperationError>;
 }
 
+type WebhookHostRegistration = "registered" | "removed" | "unchanged";
+
 export interface WebhookRelayOptions {
   account: WebhookRelayAccount;
   ingress: SignalIngress;
   hostId(): string | null;
-  /**
-   * Registers this host for the account when it has no ID or no machine token, without publishing
-   * it. A failure leaves the route without a URL for the next sync.
-   */
-  ensureHost(): Effect.Effect<void>;
+  ensureHost(replaceCredential: boolean): Effect.Effect<WebhookHostRegistration>;
+  connectAgain(): Effect.Effect<void, { readonly cause: unknown }>;
+  domain(): string | null;
 }
 
-/** The account service keeps a revoked route ID, and one that another host or account owns, for good. */
-function isRouteConflict(failure: CentralAuthOperationError): boolean {
+function hasAuthCode(failure: CentralAuthOperationError, code: string): boolean {
   const { cause } = failure;
-  return cause instanceof Error && "code" in cause && cause.code === "webhook_route_conflict";
+  return cause instanceof Error && "code" in cause && cause.code === code;
 }
 
-/** Owns route metadata calls and the ingress lease. Payloads never enter the account service. */
 export class WebhookRelay implements HostWebhookRelay {
   readonly #options: WebhookRelayOptions;
   #release: (() => void) | null = null;
   #publicOrigin: { hostId: string; url: string } | null = null;
+  #removed = false;
+  #credentialReplaced = false;
 
   constructor(options: WebhookRelayOptions) {
     this.#options = options;
@@ -43,8 +44,33 @@ export class WebhookRelay implements HostWebhookRelay {
     return this.#options.ingress.webhookReady();
   }
 
+  removed(): boolean {
+    return this.#removed && !this.connected();
+  }
+
   ensureHost(): Effect.Effect<void> {
-    return this.#options.ensureHost();
+    return this.#ensureHost(false);
+  }
+
+  connectAgain(): Effect.Effect<void, { readonly cause: unknown }> {
+    return this.#options.connectAgain().pipe(
+      Effect.tap(() =>
+        Effect.sync(() => {
+          this.#credentialReplaced = false;
+          this.refresh();
+        }),
+      ),
+    );
+  }
+
+  #ensureHost(replaceCredential: boolean): Effect.Effect<void> {
+    return this.#options.ensureHost(replaceCredential).pipe(
+      Effect.flatMap((registration) =>
+        Effect.sync(() => {
+          if (registration !== "unchanged") this.#removed = registration === "removed";
+        }),
+      ),
+    );
   }
 
   setEnabled(enabled: boolean): void {
@@ -56,17 +82,12 @@ export class WebhookRelay implements HostWebhookRelay {
   }
 
   setAccountActive(active: boolean): void {
-    // Reconnect before releasing the webhook hold. Signal then builds its next hello with the
-    // current principal and route set. Releasing afterwards closes the socket when no other
-    // ingress consumer holds it.
+    this.#removed = false;
+    this.#credentialReplaced = false;
     if (this.#release) this.#options.ingress.reconnect();
     if (!active) this.setEnabled(false);
   }
 
-  /**
-   * Opens a new socket, so Signal issues a route ticket with the current routes. Without the hold,
-   * `setEnabled(true)` opens that socket, so a second reconnect here is not necessary.
-   */
   refresh(): void {
     if (this.#release) this.#options.ingress.reconnect();
   }
@@ -78,9 +99,23 @@ export class WebhookRelay implements HostWebhookRelay {
 
   readonly registerRoute = Effect.fn("WebhookRelay.registerRoute")(function* (this: WebhookRelay, routeId: string) {
     const hostId = yield* this.#host();
-    yield* this.#options.account
-      .registerWebhookRoute(hostId, routeId)
-      .pipe(Effect.mapError((failure) => (isRouteConflict(failure) ? new WebhookRouteConflict() : failure)));
+    const register = this.#options.account.registerWebhookRoute(hostId, routeId);
+    yield* register.pipe(
+      Effect.catch((failure) => {
+        if (!hasAuthCode(failure, "host_unauthorized") || this.#removed || this.#credentialReplaced)
+          return Effect.fail(failure);
+        return Effect.sync(() => {
+          this.#credentialReplaced = true;
+        }).pipe(Effect.andThen(this.#ensureHost(true)), Effect.andThen(register));
+      }),
+      Effect.mapError((failure) =>
+        hasAuthCode(failure, "webhook_route_conflict") ? new WebhookRouteConflict() : failure,
+      ),
+    );
+    this.#removed = false;
+    this.#credentialReplaced = false;
+    const domain = this.#options.domain();
+    if (domain !== null) return webhookDomainUrl(domain, routeId);
     if (this.#publicOrigin?.hostId !== hostId) {
       const ticket = yield* this.#options.account.issueRemoteHostTicket(hostId);
       const url = new URL(ticket.signalUrl);

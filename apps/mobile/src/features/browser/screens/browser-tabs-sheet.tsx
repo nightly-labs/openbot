@@ -15,6 +15,7 @@ import Share2 from "lucide-react-native/icons/share-2";
 import X from "lucide-react-native/icons/x";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, Share, TextInput, type TextInputInstance, View } from "react-native";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useAgentBrowserTabs } from "@/features/workspace/components/use-live-workspace";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
@@ -28,10 +29,6 @@ import { browserAddressUrl, browserTabHost, browserTabTitle } from "../model/bro
 
 const COPIED_MS = 1_500;
 
-/**
- * The sheet of the browser's tab button: the address of the tab on screen with its page actions,
- * and the agent's tabs. The browser screen under it does the work.
- */
 export function BrowserTabsSheet() {
   const { agentId, serverId } = useLocalSearchParams<{ agentId: string; serverId: string }>();
   const { t } = useText();
@@ -54,7 +51,6 @@ export function BrowserTabsSheet() {
     return () => clearTimeout(timer);
   }, [copied]);
 
-  /** Runs an action on the browser screen. A page action closes the sheet, so the page shows. */
   const run = (action: (screen: NonNullable<typeof controls>) => void, close = true) => {
     const screen = latestBrowserSheetControls(serverId, agentId);
     if (!screen) return;
@@ -68,8 +64,8 @@ export function BrowserTabsSheet() {
       await Clipboard.setStringAsync(tab.url);
       void haptics.notification("success");
       setCopied(true);
-    } catch {
-      void haptics.notification("error");
+    } catch (error) {
+      showFailureAlert(error, "browser", t("mobile.browser.notice.copyLinkFailed"));
     }
   };
 
@@ -86,7 +82,6 @@ export function BrowserTabsSheet() {
     run((screen) => screen.loadUrl(browserAddressUrl(text)));
   };
 
-  // A page address shows only its site, as the tab list does. The full address is there to edit.
   const shownAddress = tab ? browserTabHost(tab) || tab.url : "";
 
   return (
@@ -102,7 +97,7 @@ export function BrowserTabsSheet() {
               isDisabled={!canUseTab}
               onPress={() => run((screen) => screen.navigate("back"))}
             >
-              <ChevronLeft color={iconColor} size={20} strokeWidth={2} style={MIRROR_IN_RTL} />
+              <ChevronLeft color={iconColor} size={20} style={MIRROR_IN_RTL} />
             </Button>
             <Button
               isIconOnly
@@ -112,7 +107,7 @@ export function BrowserTabsSheet() {
               isDisabled={!canUseTab}
               onPress={() => run((screen) => screen.navigate("forward"))}
             >
-              <ChevronRight color={iconColor} size={20} strokeWidth={2} style={MIRROR_IN_RTL} />
+              <ChevronRight color={iconColor} size={20} style={MIRROR_IN_RTL} />
             </Button>
           </>
         )}
@@ -139,7 +134,6 @@ export function BrowserTabsSheet() {
             const url = tab?.url ?? "";
             setDraft(url);
             setEditing(true);
-            // The field shows the site until it has focus, so the whole address is selected after it shows.
             requestAnimationFrame(() => addressField.current?.setSelection(0, url.length));
           }}
           onBlur={() => setEditing(false)}
@@ -154,7 +148,7 @@ export function BrowserTabsSheet() {
               accessibilityLabel={t("mobile.browser.address.clear")}
               onPress={() => setDraft("")}
             >
-              <CircleX color={String(muted)} size={18} strokeWidth={2} />
+              <CircleX color={String(muted)} size={18} />
             </Button>
           ) : null
         ) : (
@@ -167,11 +161,7 @@ export function BrowserTabsSheet() {
               isDisabled={!tab}
               onPress={() => void copyLink()}
             >
-              {copied ? (
-                <Check color={String(accent)} size={18} strokeWidth={2} />
-              ) : (
-                <Link2 color={iconColor} size={18} strokeWidth={2} />
-              )}
+              {copied ? <Check color={String(accent)} size={18} /> : <Link2 color={iconColor} size={18} />}
             </Button>
             <Button
               isIconOnly
@@ -181,7 +171,7 @@ export function BrowserTabsSheet() {
               isDisabled={!canUseTab}
               onPress={() => run((screen) => screen.reload())}
             >
-              <RotateCw color={iconColor} size={18} strokeWidth={2} />
+              <RotateCw color={iconColor} size={18} />
             </Button>
           </>
         )}
@@ -243,7 +233,7 @@ export function BrowserTabsSheet() {
                         {unseen ? (
                           <View className="size-2.5 rounded-full bg-accent" />
                         ) : (
-                          <Globe color={String(muted)} size={20} strokeWidth={1.8} />
+                          <Globe color={String(muted)} size={20} />
                         )}
                       </View>
                       <View className="min-w-0 flex-1">
@@ -267,7 +257,7 @@ export function BrowserTabsSheet() {
                         }, false)
                       }
                     >
-                      <X color={String(muted)} size={18} strokeWidth={2} />
+                      <X color={String(muted)} size={18} />
                     </Button>
                   </View>
                 </View>
@@ -307,7 +297,7 @@ function SheetTile({
         className="h-18 w-full items-center justify-center rounded-3xl bg-control"
         style={{ borderCurve: "continuous" }}
       >
-        <Icon color={iconColor} size={24} strokeWidth={1.9} />
+        <Icon color={iconColor} size={24} />
       </View>
       <Typography.Paragraph type="body-xs" className="text-muted" numberOfLines={1}>
         {label}

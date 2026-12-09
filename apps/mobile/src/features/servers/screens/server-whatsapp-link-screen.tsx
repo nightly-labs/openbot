@@ -7,12 +7,14 @@ import Check from "lucide-react-native/icons/check";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import {
   groupedPairingCode,
   telegramOrchestrator,
   whatsappNumberName,
   whatsappPhoneNumber,
 } from "@/features/servers/model/connectors";
+import { useServerUnavailableCause } from "@/features/servers/model/server-unavailable-cause";
 import { useConnectorAction, useServerConnectors } from "@/features/servers/model/use-server-connectors";
 import {
   SettingsContent,
@@ -21,14 +23,13 @@ import {
   SettingsSection,
 } from "@/features/settings/components/settings-content";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 
-/** A phone number with its country code. */
 const PHONE_PLACEHOLDER = "+44 7700 900123";
 
-/** How often the page reads the link while it waits for the phone, as on the desktop. */
 const LINK_POLL_MS = 1_000;
 
 const LINK_ERROR = {
@@ -38,14 +39,6 @@ const LINK_ERROR = {
   unavailable: "mobile.server.connectors.whatsapp.failedUnavailable",
 } as const satisfies Record<NonNullable<WhatsAppLinkState["error"]>, MobileTextKey>;
 
-/**
- * Marketplace › Apps › WhatsApp › Link: links a number to the host. The user selects what
- * the number is and types its phone number. The host's session gets a pairing code from WhatsApp, and
- * the user types it in WhatsApp › Linked devices. A phone links only by pairing code: the WhatsApp app
- * on the same phone cannot scan a QR code on its own screen. The page reads the link every second
- * while it waits, and leaving the page before `linked` cancels the link on the host, so nobody can use
- * its code. After the link, the page adds the WhatsApp Orchestrator when no orchestrator exists.
- */
 export function ServerWhatsAppLinkScreen() {
   const { t, errorMessage } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
@@ -57,16 +50,14 @@ export function ServerWhatsAppLinkScreen() {
   const [ownNumber, setOwnNumber] = useState(true);
   const [phone, setPhone] = useState("");
   const [invalid, setInvalid] = useState(false);
-  /** The link that this page started; null while the user chooses. */
   const [link, setLink] = useState<WhatsAppLinkState | null>(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
-  /** True after this page added the orchestrator, until the agent list shows it. */
+  const [startCause, setStartCause] = useState<unknown>();
+  const whatsappCause = useServerUnavailableCause(serverId, (checks) => checks.canManageWhatsAppConnector(serverId));
   const [added, setAdded] = useState(false);
 
-  /** Each start replaces the one before it, so a slow answer never overwrites a newer link. */
   const links = useRef(0);
-  /** True from a start until the link ends in `linked` or the page cancels it. */
   const started = useRef(false);
   const mounted = useRef(true);
   const cancel = useRef<() => void>(() => undefined);
@@ -75,7 +66,6 @@ export function ServerWhatsAppLinkScreen() {
     started.current = false;
     void cancelWhatsAppLink(serverId).catch(() => undefined);
   };
-  // A link that did not end in `linked` is cancelled when the page goes away.
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -104,7 +94,6 @@ export function ServerWhatsAppLinkScreen() {
     if (!waiting) return;
     const current = links.current;
     const timer = setInterval(() => {
-      // A failed read is tried again at the next tick; the link ends on its own when it times out.
       loadWhatsAppLinkState(serverId).then(
         (next) => followRef.current(next, current),
         () => undefined,
@@ -115,9 +104,11 @@ export function ServerWhatsAppLinkScreen() {
 
   if (!server || !whatsappAvailable)
     return (
-      <SettingsContent>
-        <SettingsNote>{t(server ? "mobile.server.connectors.unavailable" : "mobile.server.unavailable")}</SettingsNote>
-      </SettingsContent>
+      <ServerUnavailablePage
+        serverId={serverId}
+        cause={whatsappCause}
+        message={whatsappCause === "permission" ? t("mobile.server.connectors.unavailable") : undefined}
+      />
     );
 
   const start = () => {
@@ -131,10 +122,10 @@ export function ServerWhatsAppLinkScreen() {
     started.current = true;
     setStarting(true);
     setStartError(null);
+    setStartCause(undefined);
     startWhatsAppLink({ method: "code", phoneNumber, ownNumber }, serverId)
       .then(
         (state) => {
-          // The page went away while the start was on its way: the link stops there too.
           if (!mounted.current) {
             if (state.status !== "linked") void cancelWhatsAppLink(serverId).catch(() => undefined);
             return;
@@ -144,6 +135,7 @@ export function ServerWhatsAppLinkScreen() {
         (cause: unknown) => {
           if (!mounted.current || current !== links.current) return;
           void haptics.notification("error");
+          setStartCause(cause);
           setStartError(errorMessage(cause, t("mobile.server.connectors.whatsapp.failedUnavailable")));
         },
       )
@@ -175,19 +167,22 @@ export function ServerWhatsAppLinkScreen() {
       return (
         <SettingsContent>
           <SettingsNote>{t("mobile.server.connectors.whatsapp.agentStepDescription", { number: name })}</SettingsNote>
-          {action.error ? (
-            <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-              {errorMessage(
-                action.error,
-                t("mobile.server.connectors.actionFailed", { name: t("mobile.server.connectors.whatsapp.title") }),
-              )}
-            </Typography.Paragraph>
-          ) : null}
+          <SaveError
+            error={
+              action.error
+                ? errorMessage(
+                    action.error,
+                    t("mobile.server.connectors.actionFailed", { name: t("mobile.server.connectors.whatsapp.title") }),
+                  )
+                : null
+            }
+            cause={action.error ?? undefined}
+            className="px-4"
+          />
           <SettingsSection footer={t("mobile.server.connectors.whatsapp.orchestratorDescription")}>
             <SettingsRow
               disclosure={false}
               disabled={action.busy}
-              // The host starts it on its default provider and model.
               onPress={() =>
                 void action
                   .perform(async () => {
@@ -273,7 +268,6 @@ export function ServerWhatsAppLinkScreen() {
             <SettingsSection>
               <SettingsRow
                 disclosure={false}
-                // Read one character at a time: the user types it in WhatsApp.
                 accessibilityLabel={t("mobile.server.connectors.whatsapp.codeLabel", {
                   code: code.split("").join(" "),
                 })}
@@ -285,7 +279,10 @@ export function ServerWhatsAppLinkScreen() {
                 onPress={() =>
                   void Clipboard.setStringAsync(code).then(
                     () => haptics.notification("success"),
-                    () => setStartError(t("mobile.server.providers.copyFailed")),
+                    (cause: unknown) => {
+                      setStartCause(cause);
+                      setStartError(t("mobile.server.providers.copyFailed"));
+                    },
                   )
                 }
               >
@@ -296,18 +293,13 @@ export function ServerWhatsAppLinkScreen() {
             </SettingsSection>
           </>
         ) : null}
-        {startError ? (
-          <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-            {startError}
-          </Typography.Paragraph>
-        ) : null}
+        <SaveError error={startError} cause={startCause} className="px-4" />
         <SettingsSection>
           <SettingsRow disclosure={false} trailing={<Spinner size="sm" color={accent} />}>
             <Typography.Paragraph className="text-grouped-secondary">
               {t(code ? "mobile.server.connectors.whatsapp.codeWaiting" : "mobile.server.connectors.whatsapp.starting")}
             </Typography.Paragraph>
           </SettingsRow>
-          {/* Leaving the page cancels the link on the host. */}
           <SettingsRow disclosure={false} onPress={close}>
             <Typography.Paragraph className="text-danger-text">{t("common.cancel")}</Typography.Paragraph>
           </SettingsRow>
@@ -325,7 +317,7 @@ export function ServerWhatsAppLinkScreen() {
           ? "mobile.server.connectors.whatsapp.kindPersonalDescription"
           : "mobile.server.connectors.whatsapp.kindDedicatedDescription",
       )}
-      trailing={ownNumber === own ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+      trailing={ownNumber === own ? <Check size={18} color={accent} /> : null}
       onPress={() => setOwnNumber(own)}
     >
       <Typography.Paragraph>
@@ -336,11 +328,7 @@ export function ServerWhatsAppLinkScreen() {
   return (
     <SettingsContent>
       <SettingsNote>{t("mobile.server.connectors.whatsapp.linkDescription")}</SettingsNote>
-      {startError ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="-mt-4 px-4 text-danger-text">
-          {startError}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError error={startError} cause={startCause} className="-mt-4 px-4" />
       <SettingsSection title={t("mobile.server.connectors.whatsapp.kindLabel")}>
         {choice(true)}
         {choice(false)}
@@ -375,7 +363,6 @@ export function ServerWhatsAppLinkScreen() {
   );
 }
 
-/** The steps in WhatsApp, in the order that the user does them. */
 function LinkSteps({ steps }: { steps: readonly string[] }) {
   return (
     <View className="gap-3 px-4 py-3">

@@ -1,9 +1,7 @@
-/* Question prompt: one bubble, one question at a time. The open page moves and fades in; the others
-   wait to the start (done) or to the end (later). The stage height follows the open page. */
-
 .question-prompt-bubble.ui-bubble {
   width: min(540px, 100%);
   max-width: 100%;
+  scroll-margin-top: var(--openbot-space-2);
 }
 
 .question-prompt-bubble[data-entrance] {
@@ -55,8 +53,6 @@
     visibility 0s linear var(--page-slide-dur);
 }
 
-/* Only the open page sizes the stage. A chat that opens with an answered card lays it out at its
-   summary height at once, so the rows under it do not move when the stage height is set. */
 .question-prompt-page[data-pos="prev"],
 .question-prompt-page[data-pos="next"] {
   position: absolute;
@@ -87,7 +83,6 @@
   transition-delay: 0s, 0s, 0s, 0s;
 }
 
-/* The footer folds away when the answers are sent. */
 .question-prompt-fold {
   display: grid;
   grid-template-rows: 0fr;
@@ -117,8 +112,6 @@
     filter var(--acc-expand) var(--acc-ease);
 }
 
-/* Question ------------------------------------------------------------------------------------ */
-
 .question-prompt-header {
   display: grid;
   gap: var(--openbot-space-0-5);
@@ -142,6 +135,37 @@
 .question-prompt-detail {
   font-size: var(--openbot-text-md);
   line-height: var(--openbot-leading-md);
+  white-space: pre-line;
+}
+
+.question-prompt-given {
+  display: grid;
+  gap: var(--openbot-space-0-5);
+  margin: 0;
+  padding: 0 var(--openbot-space-8) var(--openbot-space-2) var(--openbot-space-2);
+  list-style: none;
+}
+
+.question-prompt-given-answer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--openbot-space-2);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-sm);
+  overflow-wrap: anywhere;
+}
+
+.question-prompt-given-value {
+  color: var(--openbot-text-primary);
+  font-weight: var(--openbot-weight-medium);
+}
+
+.question-prompt-position {
+  margin-inline-start: var(--openbot-space-1);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  white-space: nowrap;
 }
 
 .question-prompt-options {
@@ -178,7 +202,6 @@
   background: var(--openbot-question-option-pressed);
 }
 
-/* The stage clips, so the keyboard ring sits inside the row. */
 .question-prompt-option.ui-questionnaire-choice:focus-within {
   outline: 0;
 }
@@ -204,7 +227,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Letter badge: a question tint; solid when picked, with a small pop; success tint once answered. */
 .question-prompt-letter.ui-kbd {
   width: 22px;
   min-width: 22px;
@@ -220,7 +242,8 @@
     color var(--openbot-duration-fast) ease-out;
 }
 
-.question-prompt-answer-skipped .question-prompt-letter.ui-kbd {
+.question-prompt-answer-skipped .question-prompt-letter.ui-kbd,
+.question-prompt-answer-closed .question-prompt-letter.ui-kbd {
   background: var(--openbot-bg-control-active);
   color: var(--openbot-text-muted);
 }
@@ -274,10 +297,14 @@
   box-shadow: none;
 }
 
-/* Footer: progress, then Back, Skip and Next. ------------------------------------------------ */
+.question-prompt-open {
+  display: block;
+  padding-inline: var(--openbot-space-2);
+}
 
 .question-prompt-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--openbot-space-2);
   padding-block: var(--openbot-space-3) var(--openbot-space-1);
@@ -306,7 +333,6 @@
   opacity: 0.55;
 }
 
-/* The current question is a wide pill. It moves along as the questions open. */
 .question-prompt-dot[data-state="current"] {
   width: 18px;
   background: var(--openbot-question-option);
@@ -324,8 +350,6 @@
   padding-inline: var(--openbot-space-4);
   font-size: var(--openbot-text-md);
 }
-
-/* Summary ------------------------------------------------------------------------------------- */
 
 .question-prompt-summary {
   display: grid;
@@ -366,7 +390,12 @@
   overflow-wrap: anywhere;
 }
 
-.question-prompt-answer-skipped {
+.question-prompt-answer[data-plain] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.question-prompt-answer-skipped,
+.question-prompt-answer-closed {
   color: var(--openbot-text-muted);
 }
 
@@ -413,10 +442,6 @@
 @media (max-width: 520px) {
   .question-prompt-bubble.ui-bubble {
     width: 100%;
-  }
-
-  .question-prompt-footer {
-    flex-wrap: wrap;
   }
 
   .question-prompt-pill.ui-button {

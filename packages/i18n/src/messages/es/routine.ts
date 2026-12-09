@@ -115,12 +115,12 @@ export const messages = {
   "routine.history.ignored.filter": "Ignorada: los filtros no coinciden",
   "routine.history.ignored.inactive": "Ignorada: rutina en pausa",
   "routine.history.skipped": {
-    one: "Omitida: OpenBot estaba cerrado",
-    other: "{count} omitidas: OpenBot estaba cerrado",
+    one: "Omitida: no se ejecutó a la hora programada",
+    other: "{count} omitidas: no se ejecutaron a la hora programada",
   },
   "routine.history.skippedMore": {
-    one: "Más de {count} omitida: OpenBot estaba cerrado",
-    other: "Más de {count} omitidas: OpenBot estaba cerrado",
+    one: "Más de {count} omitida: no se ejecutaron a la hora programada",
+    other: "Más de {count} omitidas: no se ejecutaron a la hora programada",
   },
   "routine.history.ranLate": "Se ejecutó tarde a las {time}",
   "routine.history.range": "{from} – {until}",
@@ -159,6 +159,7 @@ export const messages = {
   "routine.card.webhookCreated": "Rutina de webhook creada",
   "routine.card.webhookSecretNote":
     "Para obtener el secreto de firma, vuelve a generarlo. El agente no recibe el secreto.",
+  "routine.card.webhookSecretAgentNote": "Para obtener el secreto de firma, vuelve a generarlo o dáselo a {name}.",
   "routine.card.webhookUpdated": "Rutina de webhook actualizada",
   "routine.card.webhookChanged": "Cambios sin guardar",
   "routine.card.webhookSaveFailed": "No se pudieron guardar los eventos.",
@@ -287,6 +288,10 @@ export const messages = {
   "routine.webhook.urlPendingOffline": "Se muestra cuando el host se conecta al servidor de retransmisión.",
   "routine.webhook.relayOffline":
     "El host está desconectado. Las solicitudes a este endpoint fallan hasta que se conecte.",
+  "routine.webhook.hostRemoved":
+    "Este OpenBot se quitó de tu cuenta, así que este endpoint dejó de funcionar. Vuelve a conectarlo para obtener un endpoint nuevo y dáselo al remitente.",
+  "routine.webhook.connectAgain": "Volver a conectar",
+  "routine.webhook.connectAgainFailed": "No se pudo volver a conectar este OpenBot. Inténtalo de nuevo.",
   "routine.webhook.events": "Eventos",
   "routine.webhook.filterEvents": "Filtrar eventos",
   "routine.webhook.eventsAll": "Todos los eventos",
@@ -322,7 +327,13 @@ export const messages = {
   "routine.webhook.senderSecretLabel": "Secreto del remitente",
   "routine.webhook.senderSecretConfirm": "Usar secreto",
   "routine.webhook.senderSecretFailed": "No se pudo guardar el secreto del remitente.",
-  "routine.webhook.statusFailed": "No se pudo comprobar si el host está conectado al servidor de retransmisión.",
+  "routine.webhook.giveSecret": "Dar el secreto de firma a {name}",
+  "routine.webhook.giveSecretTitle": "¿Dar un nuevo secreto de firma a {name}?",
+  "routine.webhook.giveSecretDescription":
+    "El secreto actual deja de funcionar de inmediato. {name} guarda el nuevo secreto como clave de API y puede añadirlo al remitente. No necesitas copiarlo.",
+  "routine.webhook.giveSecretConfirm": "Dar secreto",
+  "routine.webhook.giveSecretFailed": "No se pudo dar el secreto de firma a {name}.",
+  "routine.webhook.secretGiven": "{name} tiene el nuevo secreto de firma.",
   "routine.settings.instruction": "Instrucción",
   "routine.settings.instructionPlaceholderAgent": "Describe lo que debe hacer este agente.",
   "routine.settings.instructionPlaceholderChannel": "Describe lo que debe hacer este canal.",
@@ -336,6 +347,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "Ejecutar una vez al abrir OpenBot",
   "routine.settings.runInThread": "Ejecutar en un hilo aparte",
   "routine.settings.runInSaveFailed": "La rutina está guardada, pero su ajuste de hilo aparte no. Inténtalo de nuevo.",
+  "routine.settings.checkScript.label": "Script de comprobación",
+  "routine.settings.checkScript.help":
+    "Antes de cada ejecución programada, OpenBot ejecuta este script de la carpeta de scripts del agente. Si el script no encuentra nada nuevo, la ejecución termina sin el modelo.",
+  "routine.settings.checkScript.remove": "Quitar script",
+  "routine.settings.checkScript.removeFailed": "No se quitó el script de comprobación. Inténtalo de nuevo.",
   "routine.settings.resultDestination": "Enviar respuestas a",
   "routine.settings.resultDestination.none": "Solo este chat",
   "routine.settings.resultDestination.place": "{connection} · {place}",
@@ -348,4 +364,12 @@ export const messages = {
   "routine.settings.discardDescription": "Se perderán los cambios no guardados de esta rutina.",
   "routine.settings.discardConfirm": "Descartar cambios",
   "routine.settings.keepEditing": "Seguir editando",
+  "routine.webhook.domainUse": "Usar tu propio dominio",
+  "routine.webhook.domainChange": "Cambiar dominio",
+  "routine.webhook.domainLabel": "Dominio del webhook",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "Un proxy en este dominio debe enviar cada solicitud sin cambios a hooks.openbot.run. Todos los endpoints de webhook de este servidor lo usan. Déjalo vacío para usar el predeterminado.",
+  "routine.webhook.domainChecking": "Comprobando el dominio…",
+  "routine.webhook.domainFailed": "No se pudo guardar el dominio.",
 } as const satisfies PartialTranslation<typeof source>;

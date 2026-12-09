@@ -10,7 +10,6 @@ import { untilForeground } from "../../../shared/lib/until-foreground";
 
 const key = "openbot.mobile.live-activity-secret.v1";
 
-/** The secret and keys that one host has. */
 export interface LiveActivityHostKeys {
   secret: Uint8Array;
   keys: LiveActivityKeys;
@@ -18,51 +17,63 @@ export interface LiveActivityHostKeys {
 
 let loaded: Uint8Array | null = null;
 let loading: Promise<Uint8Array> | null = null;
-const hosts = new Map<string, LiveActivityHostKeys>();
+let storage: Promise<void> = Promise.resolve();
+let generation = 0;
+const hosts = new Map<string, { phoneSecret: Uint8Array; value: LiveActivityHostKeys }>();
 
-/**
- * The phone secret. Each host gets its own secret made from it, which seals the Live Activity
- * content and signs its button links. So Apple and the OpenBot relay cannot read or change an
- * update, and one host cannot sign an action for another.
- */
 export function loadLiveActivitySecret(): Promise<Uint8Array> {
   if (loaded) return Promise.resolve(loaded);
-  loading ??= (async () => {
-    try {
-      // A locked phone does not open the secret. A read that failed as missing would replace it.
-      await untilForeground();
-      const stored = await SecureStore.getItemAsync(key);
-      const secret = stored ? fromHex(stored) : null;
-      loaded = secret?.length === LIVE_ACTIVITY_SECRET_BYTES ? secret : await createSecret();
-      return loaded;
-    } finally {
-      loading = null;
-    }
-  })();
-  return loading;
+  if (loading) return loading;
+  const current: Promise<Uint8Array> = readSecret(generation).finally(() => {
+    if (loading === current) loading = null;
+  });
+  loading = current;
+  return current;
 }
 
-/** The secret and keys of one host, made from the phone secret. */
+async function readSecret(started: number): Promise<Uint8Array> {
+  await untilForeground();
+  const secret = await inOrder(() => storedSecret(started));
+  if (!secret || started !== generation) return loadLiveActivitySecret();
+  loaded = secret;
+  return secret;
+}
+
+async function storedSecret(started: number): Promise<Uint8Array | null> {
+  if (started !== generation) return null;
+  const stored = await SecureStore.getItemAsync(key);
+  const secret = stored ? fromHex(stored) : null;
+  if (secret?.length === LIVE_ACTIVITY_SECRET_BYTES) return secret;
+  if (started !== generation) return null;
+  const created = Crypto.getRandomBytes(LIVE_ACTIVITY_SECRET_BYTES);
+  await SecureStore.setItemAsync(key, toHex(created));
+  return created;
+}
+
+function inOrder<T>(operation: () => Promise<T>): Promise<T> {
+  const result = storage.then(operation);
+  storage = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+}
+
 export function liveActivityHostKeys(phoneSecret: Uint8Array, serverId: string): LiveActivityHostKeys {
   const cached = hosts.get(serverId);
-  if (cached) return cached;
+  if (cached?.phoneSecret === phoneSecret) return cached.value;
   const secret = liveActivityHostSecret(phoneSecret, serverId);
   const value = { secret, keys: liveActivityKeys(secret) };
-  hosts.set(serverId, value);
+  hosts.set(serverId, { phoneSecret, value });
   return value;
 }
 
-/** Sign-out makes a new secret, so a host of the removed workspace cannot update the next activity. */
-export async function resetLiveActivitySecret(): Promise<void> {
+export function resetLiveActivitySecret(): Promise<void> {
+  generation += 1;
   loaded = null;
+  loading = null;
   hosts.clear();
-  await SecureStore.deleteItemAsync(key);
-}
-
-async function createSecret(): Promise<Uint8Array> {
-  const secret = Crypto.getRandomBytes(LIVE_ACTIVITY_SECRET_BYTES);
-  await SecureStore.setItemAsync(key, toHex(secret));
-  return secret;
+  return inOrder(() => SecureStore.deleteItemAsync(key));
 }
 
 function toHex(bytes: Uint8Array): string {

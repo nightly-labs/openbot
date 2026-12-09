@@ -13,16 +13,14 @@ export interface MarkdownFilePreviewProps {
   renderedClass: string;
   statusClass: string;
   truncatedClass: string;
-  /** The quote id of the file. With it, a selection in the text opens the selection actions. */
   selectionQuoteId?: string | undefined;
   onSelectAgent: (agentId: string) => void;
   onOpenLink: (url: string) => void;
   onOpenSharedFile: (path: string) => void;
-  /** Absent when no agent workspace can resolve a path, so a path stays text. */
   onOpenWorkspaceFile?: ((path: string) => void) | undefined;
+  remoteContent?: boolean | undefined;
 }
 
-/** The text limit of the callers that set `truncated`. */
 const TRUNCATED_AFTER = 1_000_000;
 
 export function MarkdownFilePreview(props: MarkdownFilePreviewProps) {
@@ -41,6 +39,7 @@ export function MarkdownFilePreview(props: MarkdownFilePreviewProps) {
       >
         <article class={props.renderedClass} data-selection-file-quote={props.selectionQuoteId}>
           <MarkdownMessageText
+            document
             body={props.body}
             agents={props.agents}
             attachments={[]}
@@ -50,6 +49,7 @@ export function MarkdownFilePreview(props: MarkdownFilePreviewProps) {
             onOpenLink={props.onOpenLink}
             onOpenSharedFile={props.onOpenSharedFile}
             onOpenWorkspaceFile={props.onOpenWorkspaceFile}
+            remoteContent={props.remoteContent}
           />
         </article>
         <Show when={props.truncated}>

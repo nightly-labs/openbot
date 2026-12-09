@@ -37,15 +37,13 @@ import {
   telegramOrchestrator,
 } from "../settings/TelegramIntegrationPanel";
 import {
-  WhatsAppIntegrationPanel,
-  type WhatsAppIntegrationPanelProps,
-  whatsappIntegrationState,
-  whatsappOrchestrator,
-} from "../settings/WhatsAppIntegrationPanel";
+  WhatsAppConnectorPanel,
+  type WhatsAppConnectorPanelProps,
+  whatsappAgentAnswerers,
+  whatsappAgentState,
+} from "../settings/WhatsAppAgentPanel";
+import { whatsappIntegrationState, whatsappOrchestrator } from "../settings/WhatsAppIntegrationPanel";
 
-/**
- * The page of one connector, with its live state and actions, as Marketplace › Apps shows it. Read the props through getters, so the page follows them.
- */
 export type ConnectorDetail =
   | { id: "github"; props: GitHubConnectorPanelProps }
   | { id: "onepassword"; props: OnePasswordConnectorPanelProps }
@@ -53,18 +51,15 @@ export type ConnectorDetail =
   | { id: "protonpass"; props: ProtonPassConnectorPanelProps }
   | { id: "slack" | "discord"; props: SlackIntegrationPanelProps }
   | { id: "telegram"; props: TelegramIntegrationPanelProps }
-  | { id: "whatsapp"; props: WhatsAppIntegrationPanelProps };
+  | { id: "whatsapp"; props: WhatsAppConnectorPanelProps };
 
-/** What a list of connectors shows for one connector: its status and one line about it. */
 export interface ConnectorSummary {
   status: IntegrationStatus;
   statusLabel: string;
   summary: string;
-  /** The agents that answer through the connector, when some agents do and the others do not. */
   agents?: IntegrationAgent[] | undefined;
 }
 
-/** What a list shows for a connector whose state OpenBot could not read. */
 function unknownSummary(t: TextValue["t"]): ConnectorSummary {
   return { status: UNKNOWN_STATUS.status, statusLabel: t(UNKNOWN_STATUS.label), summary: t("connector.readFailed") };
 }
@@ -190,6 +185,23 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
       };
     }
     case "whatsapp": {
+      const setup = detail.props.agentSetup;
+      if (setup && (setup.connections.length > 0 || detail.props.connections.length === 0)) {
+        if (messagingStateUnknown(setup)) return unknownSummary(t);
+        const state = whatsappAgentState(setup.connections, setup.loadError);
+        const count = setup.connections.length;
+        return {
+          status: state.status,
+          statusLabel: t(state.label),
+          summary:
+            state.attention > 0
+              ? t("connector.whatsappAgent.attentionTitle", { count: state.attention })
+              : count === 0
+                ? t("connector.whatsappAgent.description")
+                : t("connector.whatsappAgent.summary", { count }),
+          agents: whatsappAgentAnswerers(setup.connections, setup.agents),
+        };
+      }
       if (messagingStateUnknown(detail.props)) return unknownSummary(t);
       const { connections, agents } = detail.props;
       const state = whatsappIntegrationState(connections, agents);
@@ -212,7 +224,6 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
   }
 }
 
-/** What the connector gives, for its information: the text that its page header shows without a tagline. */
 export function connectorDescription(detail: ConnectorDetail, t: TextValue["t"]): string {
   switch (detail.id) {
     case "github": {
@@ -237,15 +248,13 @@ export function connectorDescription(detail: ConnectorDetail, t: TextValue["t"])
     case "telegram":
       return t("connector.telegram.description");
     case "whatsapp":
-      return t("connector.whatsapp.description");
+      return detail.props.agentSetup ? t("connector.whatsappAgent.description") : t("connector.whatsapp.description");
   }
 }
 
-/**
- * The page of the connector that `detail` names. `intro` and `details` are what the page that shows it adds,
- * such as the Marketplace information.
- */
-export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & IntegrationPageSlots) {
+export function ConnectorDetailPanel(
+  props: { detail: ConnectorDetail; setup?: boolean | undefined } & IntegrationPageSlots,
+) {
   const github = () => (props.detail.id === "github" ? props.detail : undefined);
   const onePassword = () => (props.detail.id === "onepassword" ? props.detail : undefined);
   const bitwarden = () => (props.detail.id === "bitwarden" ? props.detail : undefined);
@@ -300,6 +309,7 @@ export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & Integr
           <SlackIntegrationPanel
             {...detail().props}
             platform={detail().id}
+            setup={props.setup}
             tagline={props.tagline}
             intro={props.intro}
             details={props.details}
@@ -318,7 +328,7 @@ export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & Integr
       </Match>
       <Match when={whatsapp()}>
         {(detail) => (
-          <WhatsAppIntegrationPanel
+          <WhatsAppConnectorPanel
             {...detail().props}
             tagline={props.tagline}
             intro={props.intro}

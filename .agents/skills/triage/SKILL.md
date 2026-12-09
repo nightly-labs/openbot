@@ -93,7 +93,7 @@ an issue, a `path:line`, or a command output.
 
 | Verdict | Evidence that proves it |
 | --- | --- |
-| `duplicate` | An open or closed issue or PR for the same root cause, or, for a feature request, for the same need and the same solution. A request for the same need with a different solution is related, not a duplicate: use it as demand in Step 2a. Search with `gh issue list --state all --search` and `gh pr list --state all --search`. |
+| `duplicate` | An open issue or an open PR for the same root cause, or, for a feature request, for the same need and the same solution. A request for the same need with a different solution is related, not a duplicate: use it as demand in Step 2a. Search with `gh issue list --state all --search` and `gh pr list --state all --search`. A closed issue is never the original of a duplicate: when it was fixed, check `already fixed`; when it was closed with no fix (no reply, not planned, stale), decide this issue on its own data and link the closed issue as related. |
 | `already fixed` | A commit on `origin/main` that fixes it, or that adds the requested feature, from `git log origin/main --grep` or `git log -S`. Give the first release tag that holds it: `git tag --contains <sha> --list 'v*' --sort=v:refname \| head -n 1`. |
 | `works as intended` | The code, a test, or a doc that defines the current behavior as correct, **and** a casual user can understand the behavior and continue without help. When the behavior is correct but confusing (a silent failure, a technical error text, a control that they cannot find, a dead end), the verdict is `valid`: the bug is the UX. For a feature request: the feature exists, a casual user can find and use it, and it was in the release that the reporter used. Show where it is. |
 | `out of scope` | A product constraint or a non-negotiable rule in `AGENTS.md` that the requested change breaks. Example: chats or files that leave the user's computer, or a change to a released Team API meaning. |
@@ -237,7 +237,7 @@ A `defer` or `decline` that the user approves does not close the issue.
 The user closes it.
 
 For `build` and `build smaller`, name the next step: `$prototype` for a UI
-direction, or a plan for the user to approve. The `approved` label shows
+direction (`$prototype-mobile` for the phone app), or a plan for the user to approve. The `approved` label shows
 that a maintainer accepts the issue. Do not add it; recommend it to the
 user.
 
@@ -297,7 +297,7 @@ Introduced by: <commit and PR>, or "unknown".
 When Step 3 proves the root cause, continue to the fix. Do not wait for
 the user. Stop and ask the user before you fix only when the fix:
 
-- changes a database migration or the latest schema,
+- changes a database migration,
 - changes a released Team API adapter or a wire protocol,
 - touches the renderer-to-main trust boundary or a security test,
 - needs a product decision, or has more than one reasonable behavior.
@@ -399,7 +399,7 @@ Feature request:
 | Value | `<n>/15` |
 | Priority | `P1`, `P2`, or `P3` |
 | Recommendation | The recommendation, and the smallest version or the general mechanism |
-| Next step | `$prototype`, a plan, the `approved` label, or the draft comment |
+| Next step | `$prototype` or `$prototype-mobile`, a plan, the `approved` label, or the draft comment |
 
 For several feature requests, one row for each issue: issue, scope, UX,
 value, priority, recommendation.

@@ -1,19 +1,3 @@
-// Checks that a message sent while Codex compacts the context waits in the queue and runs after the
-// compaction, and that no message fails because of a compaction (#1766). Runs the real agent
-// service on a temporary profile with a fake Codex app-server that, like Codex 0.160.1, refuses
-// `turn/start` with `ActiveTurnNotSteerable { turn_kind: Compact }` while a compaction turn runs.
-// Four cases: a compaction that ends after a memory edit marked the session for reload (#5857), one
-// that runs past the start deadline and ends by itself (#3466), one that the run deadline stops, and
-// one that does not stop, so that OpenBot sends a turn that Codex refuses. A turn end that fails after
-// it reserved a compaction does not hold the next message (#4960). Then a side thread: the runtime
-// snapshot carries its context, and `compactTaskContext` compacts its session and not the agent's own chat (#3503), and a side thread
-// deleted while it compacts does not hold the agent's own chat. Then a chat whose compactions fail
-// and whose turns grow it each time: OpenBot stops after 2 failures in a row and says so, and the
-// messages still run. One such chat compacted every 19 seconds for 7 hours and used up the plan
-// limit. Then a chat that each compaction leaves full, while Codex reports a small estimate during each
-// compaction: OpenBot stops after 2 such compactions and says so (#6845). Last, a usage
-// report that Codex sends while the stop ends it does not reach the closed database (#3808).
-// `bun scripts/codex-compaction-queue-e2e.ts`. Writes .openbot-build/codex-compaction-queue-e2e/report.json.
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -23,6 +7,7 @@ import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { getString, isRecord } from "../src/backend/protocol";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-compaction-queue-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-compaction-queue-"));
@@ -32,10 +17,8 @@ const logPath = join(root, "protocol.jsonl");
 const controlPath = join(root, "control.json");
 const memorySaved = join(root, "memory-saved");
 const fakeCodex = join(root, "codex");
-// Codex must start the compaction in 1 s; a started compaction runs for 10 s at most.
 const COMPACTION_TIMEOUT_MS = 1_000;
 
-// Before the service modules load: the Codex process and the stores read the home folder.
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
@@ -51,11 +34,6 @@ const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { StoredStateFailure } = await import("../src/backend/stored-state-effects");
 
-/**
- * A Codex app-server with the methods that the service calls. Each normal turn reports 90% of the
- * context window, so the next message starts a compaction. `control.json` sets how long the next
- * compaction runs and whether it ignores `turn/interrupt`.
- */
 const FAKE_CODEX = `#!/usr/bin/env node
 const fs = require("node:fs");
 if (process.argv.includes("--version")) {
@@ -69,16 +47,13 @@ const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", f
 let buffer = "";
 let threads = 0;
 let turns = 0;
-/** threadId -> turns started, for \`growUsage\`. */
 const threadTurns = new Map();
-/** threadId -> { turnId, finish } of the compaction turn that runs. */
 const compacting = new Map();
 process.stdout.on("error", (error) => {
   if (error.code === "EPIPE") process.exit(0);
   throw error;
 });
 const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
-// Like a Codex in the middle of a turn, it can report usage while OpenBot stops it (#3808).
 process.on("SIGTERM", () => {
   if (!control().usageOnStop) process.exit(0);
   for (let thread = 1; thread <= threads; thread++) {
@@ -105,7 +80,6 @@ const answer = (message) => {
     case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
-      // Codex 0.160.1 \`start_or_steer_turn\`: an active compaction turn cannot take input.
       if (compacting.has(params.threadId)) {
         log({ refused: params.threadId });
         return write({ id: message.id, error: { code: -32603, message: "failed to submit turn input: ActiveTurnNotSteerable { turn_kind: Compact }" } });
@@ -113,14 +87,13 @@ const answer = (message) => {
       const turnId = "turn-" + (++turns);
       const { editMemory } = control();
       const memoryWasEdited = editMemory && fs.existsSync(memorySaved);
-      const usedTokens = memoryWasEdited ? 16000 : 90000;
+      const usedTokens = memoryWasEdited ? 16000 : (control().usedTokens ?? 90000);
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
-      // \`growUsage\`: each turn adds 6% of the window, more than the growth that allows a new compaction.
       const count = (threadTurns.get(params.threadId) ?? 0) + 1;
       threadTurns.set(params.threadId, count);
       const used = control().growUsage ? 84000 + 6000 * (count - 1) : usedTokens;
-      write({ method: "thread/tokenUsage/updated", params: { threadId: params.threadId, turnId, tokenUsage: { total: { totalTokens: used }, last: { totalTokens: used }, modelContextWindow: 100000 } } });
+      write({ method: "thread/tokenUsage/updated", params: { threadId: params.threadId, turnId, tokenUsage: { total: { totalTokens: used }, last: { totalTokens: used }, modelContextWindow: control().contextWindow ?? 100000 } } });
       const finish = () => {
         const item = { type: "agentMessage", id: "message-" + turnId, text: "Done.", phase: "final_answer" };
         write({ method: "item/completed", params: { threadId: params.threadId, turnId, item } });
@@ -157,7 +130,6 @@ const answer = (message) => {
           const tokenUsage = { total: { totalTokens: 90000 }, last, modelContextWindow: 100000 };
           write({ method: "thread/tokenUsage/updated", params: { threadId: params.threadId, turnId, tokenUsage } });
         }
-        // Like Codex 0.167.0: an estimate of the compacted session, with no request behind it (#6845).
         if (status === "completed" && estimate) {
           const last = { totalTokens: 6000, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0 };
           const tokenUsage = { total: { totalTokens: 90000 }, last, modelContextWindow: 100000 };
@@ -200,7 +172,6 @@ process.stdin.on("data", (chunk) => {
 });
 `;
 
-/** One line of the fake Codex log: a message that OpenBot sent, or a fact that the fake reports. */
 interface ProtocolEntry {
   method: string | null;
   threadId: string | null;
@@ -236,6 +207,7 @@ const report: { compactionTimeoutMs: number; cases: CaseReport[]; passed: boolea
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
   listTabs: () => [],
+  toolCanUseTab: () => false,
   beginTakeover: unused,
   endTakeover: () => {},
   resolveUploadTarget: unused,
@@ -256,8 +228,7 @@ const browser: AgentBrowserHost = {
 
 function protocol(): ProtocolEntry[] {
   try {
-    return readFileSync(logPath, "utf8")
-      .split("\n")
+    return completeLines(readFileSync(logPath, "utf8"))
       .filter(Boolean)
       .map((line) => protocolEntry(JSON.parse(line)));
   } catch {
@@ -280,7 +251,6 @@ function protocolEntry(value: unknown): ProtocolEntry {
   };
 }
 
-/** Waits for a state of the service or of the fake Codex. */
 async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
@@ -295,6 +265,7 @@ await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
+let compactionSize: number | null = null;
 const agents = new AgentService({
   store,
   mailbox,
@@ -302,6 +273,7 @@ const agents = new AgentService({
   preferredProvider: "codex",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   contextCompactionTimeoutMs: COMPACTION_TIMEOUT_MS,
+  contextCompactionSize: () => compactionSize,
 });
 let stopped = false;
 agents.on("event", (event: AgentEvent) => {
@@ -354,14 +326,12 @@ try {
         initialMessage: "First message.",
       }),
     );
-    // The first turn reports 90% of the context window.
     if ("editMemory" in entry) {
       await waitFor("the first usage report", () =>
         agents
           .getRuntimeSnapshot()
           .contextStates?.some((state) => state.agentId === agent.id && state.usage?.usedTokens === 90000),
       );
-      // A memory change marks the session for reload, but Codex still owns it and can compact it.
       agents.createMemory({ agentId: agent.id, text: "A test memory." });
       await writeFile(memorySaved, "");
     }
@@ -399,7 +369,6 @@ try {
         "turn/start",
         "memory edit: the queue started another compaction instead of the message",
       );
-      // The memory edit marked the session for reload, so the message opened it again.
       assert.ok(
         protocol().some((line) => line.method === "thread/resume" && line.threadId === threadId),
         "memory edit: the session was not marked for reload",
@@ -437,13 +406,10 @@ try {
     result.passed = true;
   }
 
-  // The end of a turn reserves the compaction, then saves the turn, and only then asks Codex. A save
-  // that failed between the two kept the hold until a restart, and each next message waited (#4960).
   await writeFile(controlPath, JSON.stringify({ compactionMs: 200, ignoreInterrupt: false }));
   const updatePreview = store.updatePreview;
   let previewFailures = 0;
   store.updatePreview = (id, preview) => {
-    // Each turn of the fake Codex answers "Done."; the message itself is the preview of a send.
     if (preview !== "Done." || previewFailures > 0) return updatePreview(id, preview);
     previewFailures += 1;
     return Effect.fail(new StoredStateFailure({ cause: new Error("disk I/O error") }));
@@ -479,7 +445,6 @@ try {
   Object.assign(report, { failedTurnEnd });
   assert.equal(failedTurnEnd.nextMessageStatus, "completed", "failed turn end: the compaction hold stayed");
 
-  // A side thread shows its own context, and Compact compacts only its session (#3503).
   await writeFile(controlPath, JSON.stringify({ compactionMs: 200, ignoreInterrupt: false }));
   const owner = await runCauseEffect(
     agents.createAgent({
@@ -499,7 +464,6 @@ try {
     agents.getRuntimeSnapshot().contextStates?.find((state) => state.agentId === owner.id) ?? null;
   const mainCompactStarts = () =>
     protocol().filter((line) => line.method === "thread/compact/start" && line.threadId === mainSession).length;
-  // The agent's own first turn reports 90% too, so its chat compacts first.
   const mainBefore = await waitFor(
     "the agent's own compaction",
     () => mainContext()?.compaction?.status === "completed" && mainContext(),
@@ -513,7 +477,6 @@ try {
   const threadContext = () =>
     agents.getRuntimeSnapshot().threadContextStates?.find((state) => state.threadId === task.threadId) ?? null;
   const compactions = () => protocol().filter((line) => line.compactionEnded && line.threadId === taskSession);
-  // The thread's turn reports 90% of the window, so the thread compacts at the end of the turn.
   const automatic = await waitFor("the thread's automatic compaction", () => {
     const state = threadContext();
     const idle = agents.listTasks(owner.id).tasks.find((candidate) => candidate.id === task.id)?.state === "idle";
@@ -540,8 +503,6 @@ try {
   assert.equal(sideThread.mainCompactStarts, 0, "side thread: the agent's own chat compacted");
   assert.ok(sideThread.mainContextUnchanged, "side thread: the agent's own context changed");
 
-  // A side thread deleted while Codex compacts its session. No turn of the deleted session ends the
-  // compaction for OpenBot, so its hold stayed, and the agent's own chat waited until a restart.
   await writeFile(controlPath, JSON.stringify({ compactionMs: 5_000, ignoreInterrupt: false }));
   const deleted = await runCauseEffect(agents.startTask({ agentId: owner.id, text: "Thread message." }));
   const deletedSession = await waitFor(
@@ -566,8 +527,6 @@ try {
   Object.assign(report, { deletedThread });
   assert.equal(deletedThread.ownChatStatus, "completed", "deleted thread: the agent's own chat stayed held");
 
-  // Each compaction of this chat fails, and each turn grows the chat by 6% of its window, so the
-  // growth rule allows a new compaction after each turn. Without a limit, each turn compacted again.
   await writeFile(
     controlPath,
     JSON.stringify({ compactionMs: 200, ignoreInterrupt: false, compactionStatus: "failed", growUsage: true }),
@@ -591,7 +550,6 @@ try {
   });
   const failedEnds = () =>
     protocol().filter((line) => line.compactionEnded && line.threadId === failingSession && line.status === "failed");
-  // Each message waits for the compaction that the turn before it started.
   for (const text of ["Second message.", "Third message.", "Fourth message."]) {
     await waitFor(
       "the failing chat to settle",
@@ -621,9 +579,6 @@ try {
   assert.equal(failedCompactions.failedEnds, 2, "failed compactions: the compactions did not fail");
   assert.equal(failedCompactions.stoppedNotices, 1, "failed compactions: one notice");
 
-  // Each compaction completes, but the chat stays full: each turn grows it by 6% of its window. Codex
-  // reports a small estimate before the compaction ends. The estimate reset the count of compactions
-  // that left the chat almost full, so each turn compacted again, without a notice (#6845).
   await writeFile(
     controlPath,
     JSON.stringify({ compactionMs: 200, ignoreInterrupt: false, growUsage: true, estimate: true }),
@@ -670,8 +625,54 @@ try {
   assert.equal(ineffectiveCompactions.compactStarts, 2, "ineffective compactions: OpenBot did not stop after 2");
   assert.equal(ineffectiveCompactions.notices, 1, "ineffective compactions: one notice");
 
-  // Codex reports usage while the stop ends it. The quit closes the database next, and a late
-  // usage snapshot then failed with "OpenBot database is not initialized." (#3808).
+  await writeFile(
+    controlPath,
+    JSON.stringify({ compactionMs: 200, ignoreInterrupt: false, contextWindow: 1_000_000, usedTokens: 110_000 }),
+  );
+  const sizeCase = async (size: number | null) => {
+    compactionSize = size;
+    const sized = await runCauseEffect(
+      agents.createAgent({
+        name: `Context size ${size ?? "model limit"}`,
+        description: "Checks the OpenBot context size.",
+        avatarSeed: `compaction-size-${size ?? "model"}`,
+        avatarHue: null,
+        initialMessage: "First message.",
+      }),
+    );
+    const sizedIdle = () =>
+      !agents
+        .listQueue(sized.id)
+        .deliveries.some((delivery) => ["queued", "starting", "running"].includes(delivery.status));
+    const sizedSession = await waitFor("the first turn of the sized chat", () => {
+      const session = store.activeProviderSession(sized.id)?.externalSessionId;
+      return session && sizedIdle() ? session : null;
+    });
+    await runCauseEffect(agents.sendMessage({ agentId: sized.id, text: "Second message." }));
+    await waitFor(
+      "the second message of the sized chat to end",
+      () =>
+        sizedIdle() &&
+        protocol().filter((line) => line.method === "turn/start" && line.threadId === sizedSession).length === 2,
+    );
+    const usage = agents.getRuntimeSnapshot().contextStates?.find((state) => state.agentId === sized.id)?.usage;
+    return {
+      size,
+      compactStarts: protocol().filter(
+        (line) => line.method === "thread/compact/start" && line.threadId === sizedSession,
+      ).length,
+      usedTokens: usage?.usedTokens ?? null,
+      autoCompactAt: usage?.autoCompactAt ?? null,
+    };
+  };
+  const contextSizes = { modelLimit: await sizeCase(null), capped: await sizeCase(100_000) };
+  compactionSize = null;
+  Object.assign(report, { contextSizes });
+  assert.equal(contextSizes.modelLimit.compactStarts, 0, "context size: 11% of the model limit started a compaction");
+  assert.equal(contextSizes.modelLimit.autoCompactAt, 0.8, "context size: the model limit share");
+  assert.ok(contextSizes.capped.compactStarts > 0, "context size: 110K of a 100K size started no compaction");
+  assert.equal(contextSizes.capped.autoCompactAt, 0.1, "context size: the capped share");
+
   await writeFile(controlPath, JSON.stringify({ compactionMs: 200, ignoreInterrupt: false, usageOnStop: true }));
   const lateErrors: string[] = [];
   const collect = (error: unknown) => lateErrors.push(error instanceof Error ? error.message : String(error));
@@ -679,8 +680,6 @@ try {
   await runCauseEffect(agents.stop());
   database.close();
   stopped = true;
-  // Not a guessed delay: timers of the same delay fire in creation order, so a usage timer that the
-  // stop started fires before this one.
   await new Promise((done) => setTimeout(done, USAGE_CHANGE_DELAY_MS));
   process.off("uncaughtException", collect);
   const usageOnStop = {

@@ -22,28 +22,30 @@ import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useChannels } from "@/features/channels/components/use-channels";
 import { DAY_STRIP_LENGTH, DayStrip } from "@/features/servers/components/day-strip";
+import { ServerUnavailableView } from "@/features/servers/components/server-unavailable-view";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
-import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
+import {
+  useMobileWorkspaceActions,
+  useMobileWorkspaceSelector,
+} from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { LargeTitleScrollView } from "@/shared/components/large-title";
 import { MenuView } from "@/shared/components/menu-view";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 
 const DAY = 86_400_000;
-/** As on desktop: a week day shows this many runs. The rest are one step away, in the day view. */
 const WEEK_DAY_LIMIT = 4;
 const UPCOMING_LIMIT = 6;
 const AVATAR_LIMIT = 3;
 const AVATAR_SIZE = 26;
-/** The grouped content of the settings sheets, under the big header. */
 const PAGE_CONTENT = "gap-7 px-4 pt-3";
 
 type CalendarView = "week" | "day";
 
-/** As on desktop: `active` or `paused` before a run, `completed` or `failed` after it. */
 type RunStatus = "active" | "paused" | "failed" | "completed";
 
 const STATUS_LABEL = {
@@ -62,7 +64,6 @@ interface Entry {
   owner: string | undefined;
 }
 
-/** Before a run, the routine state says what happens; after it, the outcome does. */
 function runStatus(status: RoutineCalendarRunStatus, routineActive: boolean): RunStatus {
   switch (status) {
     case "scheduled":
@@ -80,10 +81,6 @@ function runStatus(status: RoutineCalendarRunStatus, routineActive: boolean): Ru
   }
 }
 
-/**
- * The runs of the shown days in instants. A calendar day in the viewer's zone can start up to 14 hours
- * either side of UTC midnight, so each end takes one more day; the list drops the days it does not show.
- */
 function rangeAround(first: CalendarDay, last: CalendarDay) {
   return {
     from: new Date(Date.parse(first) - DAY).toISOString(),
@@ -97,23 +94,21 @@ export function ServerRoutinesScreen() {
   const foreground = String(useCSSVariable("--openbot-text-primary"));
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const queryScope = useQueryScope();
-  const { servers, agents, loadRoutineCalendar } = useMobileWorkspace();
+  const server = useMobileWorkspaceSelector((workspace) => workspace.servers.find((item) => item.id === serverId));
+  const agents = useMobileWorkspaceSelector((workspace) => workspace.agents);
+  const { loadRoutineCalendar } = useMobileWorkspaceActions();
   const { channels } = useChannels(serverId);
-  const server = servers.find((item) => item.id === serverId);
   const online = server?.state === "online";
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [now, setNow] = useState(() => new Date());
   const today = calendarDayOf(now, timeZone);
   const [view, setView] = useState<CalendarView>("week");
   const [anchor, setAnchor] = useState(today);
-  // The first of the seven days on screen. A swipe stops on any day, not only on a Monday.
   const [start, setStart] = useState(() => calendarWeekStart(today, 1));
   const shownDays = calendarDays(start, DAY_STRIP_LENGTH);
   const lastDay = shownDays.at(-1) ?? start;
   const days = view === "week" ? shownDays : [anchor];
 
-  // Runs load by calendar week, so a swipe of one day asks the host only when it reaches a new week.
-  // The weeks on each side load too, so their days are marked before the swipe reaches them.
   const firstWeek = calendarWeekStart(start, 1);
   const lastWeek = calendarWeekStart(lastDay, 1);
   const neededWeeks = firstWeek === lastWeek ? [firstWeek] : [firstWeek, lastWeek];
@@ -125,7 +120,6 @@ export function ServerRoutinesScreen() {
         queryKey: queryKeys.serverRoutines(queryScope, serverId, range.from, range.to),
         enabled: online,
         retry: false,
-        // Host events refresh a week; a swipe back to a loaded week does not ask the host again.
         staleTime: 60_000,
         queryFn: () => loadRoutineCalendar(range, serverId),
       };
@@ -135,17 +129,14 @@ export function ServerRoutinesScreen() {
   const neededData = needed.flatMap((week) => (week.data ? [week.data] : []));
   const ready = neededData.length === needed.length;
 
-  // A planned run that passes without a result keeps its place; the clock only moves "now".
   useEffect(() => {
     const clock = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(clock);
   }, []);
 
-  // A few weeks of runs: building the list on each render costs less than keeping it in step.
   const entries = (() => {
     const routines = new Map<string, RoutineCalendarRoutine>();
     const runs: RoutineCalendarRun[] = [];
-    // Each loaded range reaches into the next week, so a run counts only in the week of its own day.
     loadedWeeks.forEach((weekStart, index) => {
       const data = weeks[index]?.data;
       if (!data) return;
@@ -182,7 +173,13 @@ export function ServerRoutinesScreen() {
   })();
 
   const entriesByDay = new Map<CalendarDay, Entry[]>();
+  const pausedDays = new Set<string>();
   for (const entry of entries) {
+    if (entry.status === "paused") {
+      const pausedDay = `${entry.routine.id}@${entry.day}`;
+      if (pausedDays.has(pausedDay)) continue;
+      pausedDays.add(pausedDay);
+    }
     const list = entriesByDay.get(entry.day);
     if (list) list.push(entry);
     else entriesByDay.set(entry.day, [entry]);
@@ -231,7 +228,6 @@ export function ServerRoutinesScreen() {
     setView(nextView);
   }
 
-  /** Moves the days on screen. The open day keeps its place among them. */
   function moveStart(next: CalendarDay) {
     const shift = Math.round((Date.parse(next) - Date.parse(start)) / DAY);
     setStart(next);
@@ -298,7 +294,7 @@ export function ServerRoutinesScreen() {
               <Typography.Paragraph>
                 {t(view === "week" ? "mobile.server.routines.viewWeek" : "mobile.server.routines.viewDay")}
               </Typography.Paragraph>
-              <ChevronDown color={foreground} size={18} strokeWidth={1.9} />
+              <ChevronDown color={foreground} size={18} />
             </View>
           </MenuView>
         ),
@@ -372,18 +368,17 @@ export function ServerRoutinesScreen() {
         </View>
 
         {!online && !ready ? (
-          <SettingsNote>{t("mobile.server.routines.offline")}</SettingsNote>
+          <ServerUnavailableView serverId={server.id} cause="offline" message={t("mobile.server.routines.offline")} />
         ) : needed.some((week) => week.isError) ? (
-          <SettingsSection footer={t("mobile.server.routines.loadFailed")}>
-            <SettingsRow
-              disclosure={false}
-              onPress={() => {
+          <View className="px-4">
+            <RetryLine
+              message={t("mobile.server.routines.loadFailed")}
+              retrying={needed.some((week) => week.isFetching)}
+              onRetry={() => {
                 for (const week of needed) if (week.isError) void week.refetch();
               }}
-            >
-              <Typography.Paragraph>{t("common.retry")}</Typography.Paragraph>
-            </SettingsRow>
-          </SettingsSection>
+            />
+          </View>
         ) : !ready ? (
           <SettingsNote>{t("mobile.server.routines.loading")}</SettingsNote>
         ) : neededData.every((data) => data.routines.length === 0) ? (
@@ -422,7 +417,6 @@ export function ServerRoutinesScreen() {
                   : emptyRow("mobile.server.routines.dayEmpty")}
               </SettingsSection>
             )}
-            {/* Next to another day, the next runs read as runs of that day, so only today shows them. */}
             {view === "day" && anchor === today ? (
               <SettingsSection title={t("mobile.server.routines.upcoming")}>
                 {upcoming.length > 0
@@ -440,7 +434,6 @@ export function ServerRoutinesScreen() {
   );
 }
 
-/** The agents of a run, as on desktop: the agent of an agent routine, or the members of a channel. */
 function AgentStack({ agents, serverId }: { agents: MobileAgent[]; serverId: string }) {
   const shown = agents.slice(0, AVATAR_LIMIT);
   const hidden = agents.length - shown.length;
@@ -468,7 +461,6 @@ function AgentStack({ agents, serverId }: { agents: MobileAgent[]; serverId: str
   );
 }
 
-/** As on desktop: a dot for a planned run, and a mark for a paused, failed or completed one. */
 function StatusMark({ status }: { status: RunStatus }) {
   const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));
   const accent = String(useCSSVariable("--openbot-accent-text"));
@@ -477,11 +469,11 @@ function StatusMark({ status }: { status: RunStatus }) {
   return (
     <View className="size-4 items-center justify-center">
       {status === "paused" ? (
-        <CirclePause color={muted} size={16} strokeWidth={1.8} />
+        <CirclePause color={muted} size={16} />
       ) : status === "failed" ? (
-        <X color={danger} size={16} strokeWidth={2} />
+        <X color={danger} size={16} />
       ) : status === "completed" ? (
-        <Check color={success} size={16} strokeWidth={2} />
+        <Check color={success} size={16} />
       ) : (
         <View className="size-2 rounded-full" style={{ backgroundColor: accent }} />
       )}

@@ -1,21 +1,19 @@
-import { DEFAULT_VOICE_SETTINGS, isVoiceLanguage, isVoiceModelId, type VoiceSettings } from "@openbot/contracts/ipc";
+import {
+  DEFAULT_VOICE_SETTINGS,
+  isPreferredVoiceLanguages,
+  isVoiceLanguage,
+  isVoiceModelId,
+  type VoiceSettings,
+  type VoiceSettingsState,
+} from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect, Result, Semaphore } from "effect";
 import { isMissingFileError } from "../backend/file-errors";
 import { type PreferenceFileFailure, readPreferenceFile, writePreferenceFile } from "./preference-file";
 
-/**
- * The dictation model and language. Transcription reads it about once per second while the user
- * speaks, so it is held in memory after `load`.
- *
- * A file that is missing, unreadable as JSON or names an unknown model or language reads as
- * `defaults`, which the app makes from the user's language. They are not saved, so a later change of
- * that language changes them.
- */
 export class VoicePreferenceStore {
   readonly #path: string;
   readonly #defaults: () => VoiceSettings;
-  /** The user's choice, or null before they make one. */
   #settings: VoiceSettings | null = null;
   #writes = Semaphore.makeUnsafe(1);
 
@@ -32,7 +30,13 @@ export class VoicePreferenceStore {
           parsed.version === 1 &&
           isVoiceModelId(parsed.modelId) &&
           isVoiceLanguage(parsed.language)
-            ? { modelId: parsed.modelId, language: parsed.language }
+            ? {
+                modelId: parsed.modelId,
+                language: parsed.language,
+                preferredLanguages: isPreferredVoiceLanguages(parsed.preferredLanguages)
+                  ? [...parsed.preferredLanguages]
+                  : null,
+              }
             : null,
         ),
       );
@@ -43,20 +47,26 @@ export class VoicePreferenceStore {
     });
   }
 
-  get(): VoiceSettings {
-    return { ...(this.#settings ?? this.#defaults()) };
+  get(): VoiceSettingsState {
+    return { ...(this.#settings ?? this.#defaults()), saved: this.#settings !== null };
   }
 
   readonly set = Effect.fn("VoicePreference.set")(function* (
     this: VoicePreferenceStore,
-    { modelId, language }: VoiceSettings,
+    { modelId, language, preferredLanguages }: VoiceSettings,
   ) {
+    const saved = { modelId, language, preferredLanguages: preferredLanguages ? [...preferredLanguages] : null };
     yield* this.#writes.withPermit(
       Effect.uninterruptible(
-        writePreferenceFile(this.#path, { version: 1, modelId, language }).pipe(
+        writePreferenceFile(this.#path, {
+          version: 1,
+          modelId,
+          language,
+          ...(saved.preferredLanguages ? { preferredLanguages: saved.preferredLanguages } : {}),
+        }).pipe(
           Effect.tap(() =>
             Effect.sync(() => {
-              this.#settings = { modelId, language };
+              this.#settings = saved;
             }),
           ),
         ),

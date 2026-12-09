@@ -23,7 +23,6 @@ export const messages = {
   "mobile.channel.task.resume": "Riprendi",
   "mobile.channel.task.reassign": "Riassegna",
   "mobile.channel.task.cancel": "Annulla attività",
-  "mobile.channel.loadFailed": "Impossibile caricare i canali. Riprova.",
   "mobile.channel.actions.historyStale":
     "L'attività è stata modificata, ma non è stato possibile aggiornare la cronologia della chat.",
   "mobile.channel.actions.refreshFailed": "Impossibile aggiornare la cronologia dell'attività. Riprova.",
@@ -44,7 +43,12 @@ export const messages = {
   "mobile.channel.chat.deletedNotice": "Canale eliminato. Solo anteprima.",
   "mobile.channel.chat.waitBusy": "In attesa - {name} sta lavorando in {channel}",
   "mobile.channel.chat.waitFull": "In attesa - {name} inizia quando termina un'attività in corso",
-  "mobile.channel.records.connect": "Connettiti al server per modificare questo canale.",
+  "mobile.channel.chat.waitPlace": "In attesa - {name} inizia quando si libera un posto. Al lavoro ora: {working}",
+  "mobile.channel.chat.waitFolder": "In attesa - {holder} usa la cartella {folder} prima di {name}",
+  "mobile.channel.chat.waitBrowser": "In attesa - {holder} usa il browser prima di {name}",
+  "mobile.channel.chat.waitLimit": "In attesa - {name} ha raggiunto il limite di utilizzo",
+  "mobile.channel.chat.waitLimitReset": "In attesa - {name} ha raggiunto il limite di utilizzo fino a {reset}",
+  "mobile.channel.chat.waitWork": "In attesa - {name} inizia quando termina il lavoro in corso",
   "mobile.channel.records.loadFailed": "Impossibile caricare le impostazioni del canale.",
   "mobile.channel.records.gone": "Questo elemento non è più disponibile.",
   "mobile.channel.records.enabled": "Attiva",
@@ -79,6 +83,9 @@ export const messages = {
   "mobile.channel.form.deselectAll": "Deseleziona tutto",
   "mobile.channel.form.memories": "Memorie",
   "mobile.channel.form.routines": "Routine",
+  "mobile.channel.folders.description":
+    "Tutti i membri di {channel} possono modificare file ed eseguire comandi in queste cartelle.",
+  "mobile.channel.folders.removeBody": "I membri di {channel} non possono più modificare i file in {folder}",
   "mobile.channel.form.deleteTitle": "Eliminare il canale?",
   "mobile.channel.form.deleteBody":
     "Questo interrompe il canale. La sua cronologia resta in «Canali eliminati», solo per l'anteprima. Puoi ripristinarlo da lì. Gli agenti membri vengono mantenuti.",
@@ -110,7 +117,6 @@ export const messages = {
   "mobile.channel.deleteHistory.confirm": "Elimina cronologia",
   "mobile.channel.deleteHistory.failed": "Impossibile eliminare la cronologia",
   "mobile.channel.deleteHistory.failedBody": "L'host non ha potuto eliminare la cronologia.",
-  "mobile.channel.form.unavailable": "Connettiti a un server desktop che supporta i canali per apportare modifiche.",
   "mobile.channel.form.invalidName": "Inserisci un nome di canale valido.",
   "mobile.channel.picture.title": "Immagine del canale",
   "mobile.channel.picture.photo": "Immagine",
@@ -140,4 +146,8 @@ export const messages = {
   "mobile.channel.picture.icon.store": "Negozio",
   "mobile.channel.picture.icon.workflow": "Flusso di lavoro",
   "mobile.channel.picture.icon.card": "Carta",
+  "mobile.channel.list.loadFailed": "Impossibile caricare i canali.",
+  "mobile.channel.actions.loadFailed": "Impossibile caricare le azioni dell'attività.",
+  "mobile.channel.actions.refreshFailedTitle": "Impossibile aggiornare la cronologia",
+  "mobile.channel.actions.changeFailedTitle": "Impossibile cambiare l'attività",
 } as const satisfies PartialTranslation<typeof source>;

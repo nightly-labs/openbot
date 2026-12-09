@@ -21,14 +21,16 @@ import Trash2 from "lucide-react-native/icons/trash";
 import UserMinus from "lucide-react-native/icons/user-minus";
 import UserPlus from "lucide-react-native/icons/user-plus";
 import { useEffect, useRef, useState } from "react";
-import { Alert } from "react-native";
 import { useProviderAccountName } from "@/features/agents/components/agent-runtime-fields";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import {
-  isProviderKeyAccount,
   type ProviderAdmin,
   providerAccountStateKey,
   providerSignOutOffered,
+  usesAccountKey,
 } from "@/features/servers/model/provider-admin";
 import { useOpenSignIn } from "@/features/servers/model/use-open-sign-in";
 import { useServerProviderAccounts, useServerProviders } from "@/features/servers/model/use-server-providers";
@@ -40,9 +42,11 @@ import {
 } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
 const RESET_OUTCOME_KEYS = {
@@ -52,14 +56,8 @@ const RESET_OUTCOME_KEYS = {
   alreadyRedeemed: "mobile.server.providers.resetUsageAlreadyRedeemed",
 } as const satisfies Record<ProviderUsageResetOutcome, string>;
 
-/**
- * Server settings > Providers > a provider > one of its accounts on the host: its name, its sign-in,
- * its place in the pool and its removal. A sign-in runs on the provider page, which has the relayed
- * sign-in. An account that is an API key, such as a Cursor account after the first, has a new key in
- * place of a sign-in, and no usage reset and no place in the pool.
- */
 export function ServerProviderAccountScreen() {
-  const { t, errorMessage } = useText();
+  const { t } = useText();
   const params = useLocalSearchParams<{ serverId: string; provider: string; accountId: string }>();
   const provider = isAgentProvider(params.provider) ? params.provider : null;
   const { available, admin, rows, refreshStatus } = useServerProviders(params.serverId);
@@ -67,22 +65,36 @@ export function ServerProviderAccountScreen() {
   const list = accounts.list.data?.providers.find((entry) => entry.provider === provider)?.accounts ?? [];
   const index = list.findIndex((account) => account.id === params.accountId);
   const account = list[index];
-  // The host lists a pool only while it is on, and an older host has no pool.
   const pool = admin?.accounts?.setPool
     ? accounts.list.data?.pools?.find((entry) => entry.provider === provider)?.pool
     : undefined;
-  if (!available || !admin?.accounts || !provider || !account)
+  const offRow = rows.find((row) => row.id === provider && row.status?.off === true);
+  if (!available)
+    return (
+      <ServerUnavailablePage
+        serverId={params.serverId}
+        permits={(checks) => checks.canManageProviders(params.serverId)}
+      />
+    );
+  if (!admin?.accounts || !provider || !account)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!available || !admin || !provider
-            ? t("mobile.server.providers.unavailable")
-            : accounts.list.isError
-              ? errorMessage(accounts.list.error, t("mobile.server.providers.loadFailed"))
+        {admin?.accounts && provider && accounts.list.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.providers.loadFailed")}
+            error={accounts.list.error}
+            retrying={accounts.list.isFetching}
+            onRetry={() => void accounts.list.refetch()}
+          />
+        ) : (
+          <SettingsNote>
+            {!admin || !provider
+              ? t("mobile.server.providers.unavailable")
               : accounts.list.isPending
                 ? t("mobile.server.providers.loading")
                 : t("mobile.server.providers.accountGone")}
-        </SettingsNote>
+          </SettingsNote>
+        )}
       </SettingsContent>
     );
   return (
@@ -92,16 +104,23 @@ export function ServerProviderAccountScreen() {
       provider={provider}
       account={account}
       index={index}
+      list={list}
       accounts={admin.accounts}
       pool={pool}
       usageResets={admin.usageResets}
-      // The provider's own sign-in signs out on the host, as the desktop account menu offers it.
       signOut={
         account.id === DEFAULT_PROVIDER_ACCOUNT_ID &&
         account.state === "connected" &&
         admin.signOut &&
         rows.some((row) => row.id === provider && providerSignOutOffered(row))
           ? admin.signOut
+          : null
+      }
+      offNote={
+        offRow
+          ? admin.providerUse
+            ? t("mobile.server.providers.turnOnToUse", { name: offRow.name })
+            : t("mobile.server.providers.turnOnOnComputer")
           : null
       }
       onChanged={accounts.refresh}
@@ -115,10 +134,12 @@ function AccountPage({
   provider,
   account,
   index,
+  list,
   accounts,
   pool,
   usageResets,
   signOut,
+  offNote,
   onChanged,
   onStatusChanged,
 }: {
@@ -126,23 +147,22 @@ function AccountPage({
   provider: AgentProviderId;
   account: ProviderAccountStatus;
   index: number;
+  list: readonly ProviderAccountStatus[];
   accounts: NonNullable<ProviderAdmin["accounts"]>;
-  /** The pool of the provider's accounts, while it is on. */
   pool: ProviderAccountPool | undefined;
   usageResets: ProviderAdmin["usageResets"];
   signOut: ProviderAdmin["signOut"];
+  offNote: string | null;
   onChanged: () => Promise<void>;
   onStatusChanged: () => Promise<void>;
 }) {
-  const { t, sourceText, errorMessage } = useText();
+  const { t, sourceText } = useText();
   const accountName = useProviderAccountName();
-  const name = accountName(account, index);
+  const name = accountName(account, index, list);
   const [label, setLabel] = useState(account.label ?? "");
   const [pending, setPending] = useState<"rename" | "remove" | "reset" | "sign-out" | "pool" | null>(null);
-  /** How the last usage reset ended, when it did not fail. */
   const [notice, setNotice] = useState<string | null>(null);
-  // An API key has no browser sign-in, no plan usage and no place in a pool.
-  const keyAccount = isProviderKeyAccount(provider, account.id);
+  const keyAccount = usesAccountKey(provider, account);
   const queryScope = useQueryScope();
   const credits = useQuery({
     queryKey: queryKeys.providerUsageResets(queryScope, serverId, provider),
@@ -155,9 +175,8 @@ function AccountPage({
       ? (credits.data?.find((reading) => reading.accountId === account.id)?.available ?? 0)
       : 0;
   const openSignIn = useOpenSignIn();
-  const [error, setError] = useState<string | null>(null);
+  const [renameError, setRenameError] = useState<{ text: string; cause: unknown } | null>(null);
   const locked = useRef(false);
-  // A removed account leaves the page before the list without it shows, so the page does not say "gone".
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     if (!leaving) return;
@@ -169,22 +188,33 @@ function AccountPage({
     if (locked.current) return;
     locked.current = true;
     setPending(kind);
-    setError(null);
+    setRenameError(null);
     setNotice(null);
     try {
       await operation();
       void haptics.notification("success");
       if (kind === "remove") setLeaving(true);
-      // A reset changes no account; it reads its credits again.
       else if (kind !== "reset") await onChanged();
     } catch (cause) {
-      setError(
-        errorMessage(
+      const failed = currentText();
+      if (kind === "rename") {
+        setRenameError({ text: failed.errorMessage(cause, failed.t("mobile.server.providers.accountFailed")), cause });
+      } else
+        showFailureAlert(
           cause,
-          t(kind === "reset" ? "mobile.server.providers.resetUsageFailed" : "mobile.server.providers.accountFailed"),
-        ),
-      );
-      void haptics.notification("error");
+          "provider",
+          failed.t(
+            kind === "reset"
+              ? "mobile.server.providers.resetUsageFailedTitle"
+              : "mobile.server.providers.accountFailedTitle",
+          ),
+          failed.errorMessage(
+            cause,
+            failed.t(
+              kind === "reset" ? "mobile.server.providers.resetUsageFailed" : "mobile.server.providers.accountFailed",
+            ),
+          ),
+        );
     } finally {
       locked.current = false;
       setPending(null);
@@ -193,13 +223,10 @@ function AccountPage({
 
   const trimmed = label.trim();
   const dirty = trimmed !== (account.label ?? "");
-  // The host keeps the provider's own sign-in, and only the key page removes the Claude API key account.
   const setPool = accounts.setPool;
   const apiKeyAccount = provider === "claude" && account.id === CLAUDE_API_KEY_ACCOUNT_ID;
-  // A saved key has no plan limit, so it is not a pool member.
   const inPool = pool !== undefined && !apiKeyAccount && !keyAccount && !pool.leftOut.includes(account.id);
   const removable = account.id !== DEFAULT_PROVIDER_ACCOUNT_ID && !apiKeyAccount;
-  // As on desktop: the code sign-in is for an account after the first that is signed out or failed.
   const codeSignIn =
     account.id !== DEFAULT_PROVIDER_ACCOUNT_ID &&
     !apiKeyAccount &&
@@ -219,11 +246,6 @@ function AccountPage({
         pending={pending === "rename"}
         onSave={() => void run("rename", () => accounts.rename(provider, account.id, trimmed || null))}
       />
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
       <SheetFormField
         label={t("mobile.server.providers.accountName")}
         placeholder={account.email ?? t("mobile.agent.runtime.accountNumbered", { number: index + 1 })}
@@ -233,9 +255,10 @@ function AccountPage({
         hint={t("mobile.server.providers.accountNameHint")}
         onChangeText={(next) => {
           setLabel(next);
-          setError(null);
+          setRenameError(null);
         }}
       />
+      <SaveError error={renameError?.text ?? null} cause={renameError?.cause} className="px-4" />
       <SettingsSection footer={account.message ? sourceText(account.message) : undefined}>
         <SettingsRow disclosure={false} trailing={value(t(providerAccountStateKey(account.state)))}>
           <Typography.Paragraph>{t("mobile.server.providers.statusLabel")}</Typography.Paragraph>
@@ -247,7 +270,6 @@ function AccountPage({
         ) : null}
       </SettingsSection>
       {keyAccount ? (
-        // Hidden on a host that cannot take the key (`provider-account-keys-v1`).
         accounts.connectKey ? (
           <SettingsSection>
             <SettingsRow
@@ -266,6 +288,8 @@ function AccountPage({
             </SettingsRow>
           </SettingsSection>
         ) : null
+      ) : offNote && (accounts.canSignIn(provider) || codeSignIn) ? (
+        <SettingsNote>{offNote}</SettingsNote>
       ) : accounts.canSignIn(provider) || codeSignIn ? (
         <SettingsSection footer={t("mobile.server.providers.relayHint")}>
           {accounts.canSignIn(provider) ? (
@@ -273,10 +297,7 @@ function AccountPage({
               disclosure={false}
               disabled={pending !== null}
               leading={<RowIcon icon={RefreshCw} tone="accent" />}
-              onPress={() =>
-                // The sign-in page runs the relayed sign-in and comes back here when it ends.
-                openSignIn({ serverId, provider, method: "relay", account: account.id })
-              }
+              onPress={() => openSignIn({ serverId, provider, method: "relay", account: account.id })}
             >
               <Typography.Paragraph className="text-accent">
                 {t("mobile.server.providers.accountSignInAgain")}
@@ -304,7 +325,7 @@ function AccountPage({
             disabled={pending !== null}
             leading={<RowIcon icon={RotateCcw} tone="accent" />}
             onPress={() =>
-              Alert.alert(
+              showConfirmSheet(
                 t("mobile.server.providers.resetUsageTitle", { name }),
                 t("mobile.server.providers.resetUsageBody"),
                 [
@@ -362,7 +383,7 @@ function AccountPage({
             disabled={pending !== null}
             leading={<RowIcon icon={LogOut} tone="danger" />}
             onPress={() =>
-              Alert.alert(
+              showConfirmSheet(
                 t("mobile.server.providers.disconnectTitle", { name }),
                 t("mobile.server.providers.disconnectBody", { provider: agentProviderName(provider) }),
                 [
@@ -393,7 +414,7 @@ function AccountPage({
             disabled={pending !== null}
             leading={<RowIcon icon={Trash2} tone="danger" />}
             onPress={() =>
-              Alert.alert(
+              showConfirmSheet(
                 t("mobile.server.providers.removeAccountTitle", { name }),
                 t("mobile.server.providers.removeAccountBody"),
                 [

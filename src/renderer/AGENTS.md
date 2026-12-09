@@ -1,7 +1,7 @@
 # `src/renderer`
 
-The UI stack sits on prerelease channels your training data does not cover: `solid-js@2.0.0-rc.18`
-with `@solidjs/signals` and `@solidjs/web` at the same RC, `@kobalte/core@2.0.0-alpha.0` (patched
+The UI stack sits on releases your training data does not cover: `solid-js@2.0.0` (stable)
+with `@solidjs/signals` and `@solidjs/web` at the same version, `@kobalte/core@2.0.0-alpha.0` (patched
 here), plus patched `lucide-solid` and `solid-sonner`. Read props in the compute function of a
 `createEffect`, not in its callback. The compiler makes a conditional prop (`a() && b`, `x.y ? a : b`)
 a getter that creates a memo, and a memo created in an effect callback throws
@@ -35,6 +35,24 @@ skills for the component patterns, not the imports.
 - Never verify UI with `dist/`, a packaged `.app`, a production build, or an ad-hoc preview — those
   are for release verification the user asked for. If the dev app will not start, report the blocker
   instead of falling back to one.
+
+## Solid traps
+
+Typecheck, Biome and Storybook do not find these. They occur only in the real app with live data.
+
+- Put a conditional prop value in a named function (`const mood = () => (busy() ? "working" : "idle")`,
+  then `mood={mood()}`). A child that reads the inline form in a tracked effect halts the UI. On an
+  SSR page of `apps/auth-api`, a conditional or JSX in a component prop moves the hydration keys,
+  and the nodes after it do not hydrate. Native element attributes are safe.
+- Give an effect callback a block body. An expression arrow that returns a setter's value is an
+  invalid cleanup value and halts the UI.
+- Do not give a `Select` a new options array from a memo that reads the store its `onChange` writes:
+  it loops forever. Keep option arrays as module constants, and skip the write when the value is the same.
+- A `<Show>` or `<Match>` child that can stay after its condition goes must not read the narrowed
+  accessor: the read throws a stale-read error. Read a held memo, as `SidebarAgentIndicator.tsx` does:
+  `createMemo((previous) => source() ?? previous)`.
+- When the UI stops updating, read the renderer console (CDP or `bun run dev:automation`) for
+  `REACTIVITY_HALTED` first. The `bun run dev` log does not show it.
 
 ## Where a file goes
 
@@ -72,7 +90,7 @@ of the IPC surface and belong beside `mock-openbot.ts` — and the base styleshe
 (`base.css`, `transitions.css`; `action-menu.css` and `sliding-tabs.css` are now in
 `packages/ui/src/styles/`, and `otp-input.css` is in `packages/ui/src/features/account/`) —
 plus `styles/app-shell.css`, which ends in a theme layer that assigns the palette across every domain
-at once and cannot be split until that layer is lifted out; its header says so. Stories stay in
+at once and cannot be split until that layer is lifted out. Stories stay in
 `src/renderer/stories/`, where the test rules relax.
 
 A cluster earns a directory when the feature is the only thing that reads it. That test applies to
@@ -120,7 +138,7 @@ design when the app changes. Delete a concept or prototype story when its decisi
 ## Design system
 
 Use `lucide-solid` icons, and reuse a suitable one before adding an inline SVG or a local icon
-component — document the exception next to any custom icon. The `:root` properties in
+component — give the reason for a custom icon in the PR. The `:root` properties in
 `packages/brand/src/tokens.css` are the palette, shared with the web and mobile apps: use the
 closest semantic `--openbot-*` token, including opacity variants, instead of a colour literal, and
 add a token only for a new semantic role — there, not in a renderer stylesheet. A token whose dark
@@ -128,6 +146,25 @@ value does not read on a light canvas also needs a value in `tokens-light.css`; 
 light in both themes uses the `paper-*` tokens, not the inverted `*-on-light` ones. Keep compatibility
 aliases that are in use, and isolate fixed integration, generated-asset, SVG and platform colours at
 their boundaries.
+
+- No drop shadows on dialogs, popovers, headers or demos. A dialog has only the 1px ring of
+  `.ui-dialog-content`. Only a panel that slides over content can cast a shadow onto that content.
+- Focus is neutral: `--openbot-border-focus` and `--openbot-focus-ring`, never an accent colour or a
+  3px halo. A focused text field changes only its border colour. An invalid field keeps its danger ring.
+- Do not size a Lucide icon in a text `Button` with feature CSS or a `size` prop: the default
+  `.ui-button > svg[width="24"]` rule in `packages/ui/src/styles/primitives.css` makes it 16px
+  (14px for `xs` and `sm`).
+- When a primitive looks wrong in one feature, fix its base rule in `packages/ui/src/styles/` and
+  remove the local copies. If you find the same fix in another feature, the bug is in the base.
+- Do not add a muted caption that explains a control, says why it is off, puts a price under an
+  action, or repeats a count that a tab already shows. Labels, disabled states and accessible names
+  carry the meaning. Add a caption only for a fact that the UI cannot show.
+- A list of agents (rows, switches, columns, avatar stacks) must work with 100 agents. Use the
+  Marketplace skill page pattern: "All N agents", one row per agent, and `MarketplaceAgentsDialog`
+  with search. Do not add a column or an always-visible row for each agent. Stories use
+  `MANY_AGENTS` from `src/renderer/stories/marketplace-story-support.tsx`.
+- Before you show a screenshot, read the computed `box-shadow`, `outline` and `border` of dialogs,
+  popovers and focused fields, and the size of each button icon.
 
 ## Waiting in a renderer test
 

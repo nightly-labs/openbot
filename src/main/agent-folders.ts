@@ -1,7 +1,3 @@
-// The folders a local agent can change besides its workspace and the shared folder, and the folders in
-// them that it must not change. The desktop settings (`agentFolders` IPC) and an owner or admin on
-// another device (`agent-folders-v1`) change them through the same checks.
-
 import { readdir, realpath, stat } from "node:fs/promises";
 import { homedir, userInfo } from "node:os";
 import { dirname, join, parse, resolve } from "node:path";
@@ -13,37 +9,36 @@ import {
   type AgentFolderBrowse,
   type AgentFolderBrowseEntry,
   type AgentFolderChange,
+  type AgentFolderCoverage,
   type AgentFolderList,
   type AgentSummary,
   agentExclusionCoverage,
   agentFolderCoverage,
   folderInside,
 } from "@openbot/contracts/ipc";
+import type { AgentFolderCheck } from "../backend/agent/agent-folders-tool";
+import { effectiveAgentFolders } from "../backend/agent/workspace-sandbox";
 import type { AgentService } from "../backend/agent-service";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { oneAtATimePerKey } from "./ipc/one-at-a-time";
 
 export interface AgentFoldersDependencies {
   service: Pick<AgentService, "listAgents" | "updateAgent" | "sharedRoot">;
-  /** The app's own data, with `openbot.db`. */
   userDataPath: string;
 }
 
-async function isDirectory(path: string): Promise<boolean> {
+export async function isDirectory(path: string): Promise<boolean> {
   return (await stat(path).catch(() => null))?.isDirectory() === true;
 }
 
-/** The real path, so a sandbox profile and the coverage checks compare the same text. */
-async function realFolder(path: string): Promise<string> {
+export async function realFolder(path: string): Promise<string> {
   return realpath(path).catch(() => resolve(path));
 }
 
-/** The folders in `folder` that are folders or links to folders, without hidden ones. Null when unreadable. */
 async function subfolders(folder: string): Promise<string[] | null> {
   const items = await readdir(folder, { withFileTypes: true }).catch(() => null);
   if (!items) return null;
   const visible = items.filter((item) => !item.name.startsWith("."));
-  // A link to a folder is a folder for the picker too. The links are checked at the same time.
   const kept = await Promise.all(
     visible.map(
       async (item) => item.isDirectory() || (item.isSymbolicLink() && (await isDirectory(join(folder, item.name)))),
@@ -61,10 +56,6 @@ function userName(): string {
   }
 }
 
-/**
- * The disks of this computer, with the start disk first: the drive letters on Windows, `/Volumes` on
- * macOS, and the root with the usual mount folders on Linux.
- */
 async function volumes(): Promise<AgentFolderBrowseEntry[]> {
   let found: AgentFolderBrowseEntry[];
   if (process.platform === "win32") {
@@ -82,11 +73,8 @@ async function volumes(): Promise<AgentFolderBrowseEntry[]> {
         ((await subfolders(holder)) ?? []).map((name) => ({ name, path: join(holder, name) })),
       ),
     );
-    // `/media/<user>` holds disks; it is not one.
     found = [{ name: "/", path: "/" }, ...listed.flat().filter((volume) => !holders.includes(volume.path))];
   }
-  // Real paths, and each disk once. On macOS the start disk is also a link to the root in
-  // `/Volumes`; the root takes the name of that link.
   const seen = new Map<string, AgentFolderBrowseEntry>();
   for (const volume of found) {
     const path = await realFolder(volume.path);
@@ -96,20 +84,37 @@ async function volumes(): Promise<AgentFolderBrowseEntry[]> {
   return [...seen.values()].slice(0, AGENT_FOLDER_VOLUME_LIMIT);
 }
 
-/** How long one list of the disks serves the browse steps after it. */
 const VOLUMES_TTL_MS = 30_000;
 
+function newAgentFolderCoverage(path: string, shared: string, folders: readonly string[]): AgentFolderCoverage | null {
+  if (folders.includes(path)) return { reason: "already-added", folder: path };
+  if (folderInside(shared, path)) return { reason: "in-shared", folder: shared };
+  const parent = folders.find((folder) => folderInside(folder, path));
+  return parent === undefined ? null : { reason: "in-folder", folder: parent };
+}
+
+export async function isProtectedFolder(
+  path: string,
+  roots: readonly string[],
+  sharedRoot: string,
+  userDataPath: string,
+): Promise<boolean> {
+  const [openbot, userData] = await Promise.all([realFolder(dirname(sharedRoot)), realFolder(userDataPath)]);
+  return (
+    parse(path).root === path ||
+    folderInside(userData, path) ||
+    folderInside(openbot, path) ||
+    [openbot, userData, ...roots].some((root) => folderInside(path, root))
+  );
+}
+
 export function createAgentFolders({ service, userDataPath }: AgentFoldersDependencies) {
-  // Each browse step sends the disks, and a missing network drive can make the list slow, so the
-  // steps of one browse share one list.
   let disks: { at: number; list: Promise<AgentFolderBrowseEntry[]> } | null = null;
   function currentVolumes(): Promise<AgentFolderBrowseEntry[]> {
     if (!disks || Date.now() - disks.at > VOLUMES_TTL_MS) disks = { at: Date.now(), list: volumes() };
     return disks.list;
   }
 
-  // Each change reads the list, checks the disk, then saves the whole list. One change at a time for
-  // each agent, so an Undo during a remove does not save over it.
   const oneAtATime = oneAtATimePerKey();
 
   function requireAgent(agentId: string): AgentSummary {
@@ -125,7 +130,6 @@ export function createAgentFolders({ service, userDataPath }: AgentFoldersDepend
       realFolder(agent.workspacePath),
       realFolder(service.sharedRoot),
     ]);
-    // Real paths, so a covered folder flashes the row that the coverage check named.
     return {
       workspace,
       shared,
@@ -142,38 +146,52 @@ export function createAgentFolders({ service, userDataPath }: AgentFoldersDepend
     return list(await runCauseEffect(service.updateAgent({ agentId: agent.id, excludedFolders: excluded })));
   }
 
-  /**
-   * A folder in or around OpenBot's own data or the OpenBot folder, or one that holds this agent's
-   * workspace or the shared folder. The OpenBot folder holds the workspaces of the other agents; the
-   * home folder and a disk root hold it too.
-   */
-  async function isProtected(path: string, roots: readonly string[]): Promise<boolean> {
-    // The shared folder is in the OpenBot folder, beside the agent workspaces.
-    const [openbot, userData] = await Promise.all([realFolder(dirname(service.sharedRoot)), realFolder(userDataPath)]);
-    return (
-      parse(path).root === path ||
-      folderInside(userData, path) ||
-      folderInside(openbot, path) ||
-      [openbot, userData, ...roots].some((root) => folderInside(path, root))
-    );
+  function isProtected(path: string, roots: readonly string[]): Promise<boolean> {
+    return isProtectedFolder(path, roots, service.sharedRoot, userDataPath);
+  }
+
+  async function checkAdd(
+    agent: AgentSummary | null,
+    picked: string,
+    others: readonly string[],
+  ): Promise<AgentFolderCheck> {
+    if (!(await isDirectory(picked))) return { outcome: "refused", path: picked, refusal: "missing" };
+    const path = await realFolder(picked);
+    const [workspace, shared] = await Promise.all([
+      agent ? realFolder(agent.workspacePath) : null,
+      realFolder(service.sharedRoot),
+    ]);
+    const coverage = workspace
+      ? agentFolderCoverage(path, { workspace, shared, folders: others })
+      : newAgentFolderCoverage(path, shared, others);
+    if (coverage) return { outcome: "covered", path, coverage };
+    if (await isProtected(path, workspace ? [workspace, shared] : [shared]))
+      return { outcome: "refused", path, refusal: "protected" };
+    if (others.filter((folder) => !folderInside(path, folder)).length >= AGENT_FOLDER_LIMIT)
+      return { outcome: "refused", path, refusal: "limit" };
+    return { outcome: "ready", path };
+  }
+
+  async function checkAll(agent: AgentSummary | null, picked: readonly string[]): Promise<AgentFolderCheck[]> {
+    let planned = agent?.additionalFolders ?? [];
+    const checks: AgentFolderCheck[] = [];
+    for (const path of picked) {
+      const checked = await checkAdd(agent, path, planned);
+      if (checked.outcome === "ready")
+        planned = [...planned.filter((folder) => !folderInside(checked.path, folder)), checked.path];
+      checks.push(checked);
+    }
+    return checks;
   }
 
   async function addNow(agentId: string, picked: string, replace?: string): Promise<AgentFolderChange> {
     const agent = requireAgent(agentId);
     const current = agent.additionalFolders ?? [];
     const others = current.filter((folder) => folder !== replace);
-    if (!(await isDirectory(picked)))
-      return { outcome: "refused", path: picked, refusal: "missing", list: await list(agent) };
-    const path = await realFolder(picked);
-    const [workspace, shared] = await Promise.all([realFolder(agent.workspacePath), realFolder(service.sharedRoot)]);
-    const coverage = agentFolderCoverage(path, { workspace, shared, folders: others });
-    if (coverage) return { outcome: "covered", path, coverage, list: await list(agent) };
-    if (await isProtected(path, [workspace, shared]))
-      return { outcome: "refused", path, refusal: "protected", list: await list(agent) };
-    // A folder that holds folders already added takes their place.
+    const checked = await checkAdd(agent, picked, others);
+    if (checked.outcome !== "ready") return { ...checked, list: await list(agent) };
+    const path = checked.path;
     const kept = others.filter((folder) => !folderInside(path, folder));
-    if (kept.length >= AGENT_FOLDER_LIMIT)
-      return { outcome: "refused", path, refusal: "limit", list: await list(agent) };
     const replacing = replace !== undefined && current.includes(replace);
     const next = replacing
       ? current.flatMap((folder) => (folder === replace ? [path] : kept.includes(folder) ? [folder] : []))
@@ -189,13 +207,12 @@ export function createAgentFolders({ service, userDataPath }: AgentFoldersDepend
       return { outcome: "refused", path: picked, refusal: "missing", list: await list(agent) };
     const path = await realFolder(picked);
     const current = await list(agent);
-    const roots = [current.workspace, current.shared, ...current.folders.map((folder) => folder.path)];
+    const roots = [current.workspace, current.shared, ...effectiveAgentFolders(agent)];
     if (roots.includes(path)) return { outcome: "refused", path, refusal: "root", list: current };
     if (!roots.some((root) => folderInside(root, path)))
       return { outcome: "refused", path, refusal: "outside", list: current };
     const folder = agentExclusionCoverage(path, current.excluded);
     if (folder) return { outcome: "covered", path, folder, list: current };
-    // A folder that holds folders already excluded takes their place.
     const kept = current.excluded.filter((excluded) => !folderInside(path, excluded));
     if (kept.length >= AGENT_FOLDER_LIMIT) return { outcome: "refused", path, refusal: "limit", list: current };
     return {
@@ -210,7 +227,8 @@ export function createAgentFolders({ service, userDataPath }: AgentFoldersDepend
     requireAgent,
     listAgents: () => service.listAgents(),
     list: (agentId: string) => list(requireAgent(agentId)),
-    /** Adds `picked`, or puts it in the place of `replace`. */
+    check: (agentId: string | null, picked: readonly string[]): Promise<AgentFolderCheck[]> =>
+      agentId === null ? checkAll(null, picked) : oneAtATime(agentId, () => checkAll(requireAgent(agentId), picked)),
     add: (agentId: string, picked: string, replace?: string) =>
       oneAtATime(agentId, () => addNow(agentId, picked, replace)),
     remove: (agentId: string, path: string) =>
@@ -227,7 +245,6 @@ export function createAgentFolders({ service, userDataPath }: AgentFoldersDepend
           ),
         };
       }),
-    /** Excludes `picked`, a folder in the workspace, the shared folder or an added folder. */
     exclude: (agentId: string, picked: string) => oneAtATime(agentId, () => excludeNow(agentId, picked)),
     include: (agentId: string, path: string) =>
       oneAtATime(agentId, async (): Promise<AgentExclusionChange> => {
@@ -243,11 +260,6 @@ export function createAgentFolders({ service, userDataPath }: AgentFoldersDepend
           ),
         };
       }),
-    /**
-     * The folders in `path`, or in the home folder, sorted by name, for a device that cannot open the
-     * folder picker of this computer. Hidden folders stay out, as the picker hides them. Null when
-     * the folder is not there or this computer does not let OpenBot read it.
-     */
     async browse(path: string | null): Promise<AgentFolderBrowse | null> {
       const folder = await realFolder(path ?? homedir());
       const names = await subfolders(folder);

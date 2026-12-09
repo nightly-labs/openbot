@@ -1,42 +1,7 @@
-import { AGENT_COLORS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-colors-v1";
-import {
-  AGENT_FAST_MODE_CAPABILITY,
-  AGENT_FAST_MODE_ROUTES,
-} from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
-import { AGENT_HIDDEN_CAPABILITY, AGENT_HIDDEN_ROUTES } from "@openbot/contracts/team-protocol/agent-hidden-v1";
-import {
-  AGENT_PENDING_RUNTIME_CAPABILITY,
-  AGENT_PENDING_RUNTIME_ROUTES,
-  pendingRuntimeUpdateBody,
-} from "@openbot/contracts/team-protocol/agent-pending-runtime-v1";
-import {
-  AGENT_SESSION_SETTINGS_CAPABILITY,
-  AGENT_SESSION_SETTINGS_ROUTES,
-} from "@openbot/contracts/team-protocol/agent-session-settings-v1";
-import { AGENT_SPEED_CAPABILITY, AGENT_SPEED_ROUTES } from "@openbot/contracts/team-protocol/agent-speed-v1";
-import {
-  BROWSER_SECRET_VAULT_CAPABILITY,
-  BROWSER_SECRET_VAULT_ROUTES,
-} from "@openbot/contracts/team-protocol/browser-secret-vault-v1";
-import { CHAT_COLORS_CAPABILITY } from "@openbot/contracts/team-protocol/chat-colors-v1";
-import { MODEL_STEERING_CAPABILITY, MODEL_STEERING_ROUTES } from "@openbot/contracts/team-protocol/model-steering-v1";
-import {
-  MODEL_VISIBILITY_CAPABILITY,
-  MODEL_VISIBILITY_ROUTES,
-} from "@openbot/contracts/team-protocol/model-visibility-v1";
-import {
-  SIDEBAR_FOLDERS_CAPABILITY,
-  SIDEBAR_FOLDERS_ROUTES,
-} from "@openbot/contracts/team-protocol/sidebar-folders-v1";
-import { SIDEBAR_PINS_CAPABILITY, SIDEBAR_PINS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
-import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-only-process-limit-v1";
-// An agent's core surface: status, agents, conversations, the queue and the prompts
-// a turn can raise. Memories, routines and attachments are their own registrars.
-// Every one of these routes to the local service or to a remote server by the
-// `serverId` in the request.
-
+import { randomUUID } from "node:crypto";
 import {
   type AgentTaskInput,
+  agentVoiceUpdateOf,
   analyticsQuery,
   assertAnalyticsScope,
   assertHostAnalyticsScope,
@@ -45,36 +10,52 @@ import {
   type ClientAgentSummary,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   decodeAgentFastModels,
+  decodeAgentModelInputs,
   decodeAgentModelListings,
   decodeAgentProfileDraft,
   decodeAgentSteeringModels,
   decodeChannel,
   decodeChannelPage,
   decodeChannelSummaries,
+  decodeCreditsAskMuted,
   decodeSaveAgentProfileResult,
   decodeSaveSkillSuggestionResult,
+  decodeServerRecap,
   hostAnalyticsQuery,
   isAgentModelOption,
   LOCAL_SERVER_ID,
+  type NotificationScope,
   parseAgentAnalyticsInput,
+  parseAgentVoiceChanges,
   parseAskSideQuestion,
   parseChannelCommand,
   parseChannelRead,
+  parseCreditsAskMutedInput,
   parseGenerateAgentProfile,
   parseHostAnalyticsInput,
   parseLocalBrowserSecretResponse,
+  parseReadMediaApprovalInput,
+  parseRemoveNotificationExceptionInput,
   parseResetAgentSessionSetting,
+  parseRespondToCreditsHoldInput,
+  parseRespondToMediaApprovalInput,
   parseSaveAgentProfile,
   parseSaveSkillSuggestion,
+  parseServerRecapRequest,
   parseSetAgentHiddenInput,
   parseSetAgentNotificationLevelInput,
   parseSetAgentSessionSetting,
+  parseSetNotificationDefaultsInput,
+  parseSetNotificationExceptionInput,
   parseSetSidebarPinsInput,
   remoteBrowserSecretResponse,
   type SetSidebarPinsInput,
+  SIGNED_OUT_CHANNEL_MEMBER_ID,
   type SidebarLayoutAction,
   type SidebarLayoutSnapshot,
   withFastServiceTiers,
+  withKeptModels,
+  withModelInputs,
   withModelListings,
   withSteeringModels,
   withUsageCredits,
@@ -83,9 +64,39 @@ import {
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
+  AGENT_ACTIVE_QUEUES_CAPABILITY,
+  AGENT_ACTIVE_QUEUES_ROUTES,
+  decodeAgentActiveQueues,
+} from "@openbot/contracts/team-protocol/agent-active-queues-v1";
+import {
+  AGENT_ARCHIVED_THREADS_CAPABILITY,
+  AGENT_ARCHIVED_THREADS_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
+import { AGENT_COLORS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-colors-v1";
+import { AGENT_CREATE_OPERATION_CAPABILITY } from "@openbot/contracts/team-protocol/agent-create-operation-v1";
+import {
+  AGENT_FAST_MODE_CAPABILITY,
+  AGENT_FAST_MODE_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
+import { AGENT_HIDDEN_CAPABILITY, AGENT_HIDDEN_ROUTES } from "@openbot/contracts/team-protocol/agent-hidden-v1";
+import {
+  AGENT_MODEL_INPUTS_CAPABILITY,
+  AGENT_MODEL_INPUTS_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-model-inputs-v1";
+import {
+  AGENT_PENDING_RUNTIME_CAPABILITY,
+  AGENT_PENDING_RUNTIME_ROUTES,
+  pendingRuntimeUpdateBody,
+} from "@openbot/contracts/team-protocol/agent-pending-runtime-v1";
+import {
   AGENT_QUEUE_TASK_CAPABILITY,
   AGENT_QUEUE_TASK_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-queue-task-v1";
+import {
+  AGENT_SESSION_SETTINGS_CAPABILITY,
+  AGENT_SESSION_SETTINGS_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-session-settings-v1";
+import { AGENT_SPEED_CAPABILITY, AGENT_SPEED_ROUTES } from "@openbot/contracts/team-protocol/agent-speed-v1";
 import { AGENT_TASKS_CAPABILITY, AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import {
   AGENT_THREAD_BRANCHES_CAPABILITY,
@@ -113,17 +124,34 @@ import {
   AGENT_THREAD_REPLIES_CAPABILITY,
   AGENT_THREAD_REPLIES_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-thread-replies-v1";
+import {
+  AGENT_THREAD_REQUESTS_CAPABILITY,
+  AGENT_THREAD_REQUESTS_ROUTES,
+  withAgentThreadRequests,
+} from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
 import { AGENT_THREADS_CAPABILITY, AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
+import { AGENT_TURN_RETRY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
 import {
   AGENT_USAGE_LIMIT_CAPABILITY,
   AGENT_USAGE_LIMIT_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
+import { AGENT_VOICES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import {
   AGENT_WAITS_CAPABILITY,
   AGENT_WAITS_ROUTES,
   decodeAgentWaitsResponse,
 } from "@openbot/contracts/team-protocol/agent-waits-v1";
+import {
+  BROWSER_SECRET_VAULT_CAPABILITY,
+  BROWSER_SECRET_VAULT_ROUTES,
+} from "@openbot/contracts/team-protocol/browser-secret-vault-v1";
+import {
+  CHANNEL_COMPACT_AVAILABILITY_CAPABILITY,
+  CHANNEL_COMPACT_AVAILABILITY_ROUTE,
+  decodeChannelCompactAvailability,
+} from "@openbot/contracts/team-protocol/channel-compact-availability-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
+import { CHAT_COLORS_CAPABILITY } from "@openbot/contracts/team-protocol/chat-colors-v1";
 import { CHAT_HISTORY_CAPABILITY, CHAT_HISTORY_ROUTES } from "@openbot/contracts/team-protocol/chat-history-v1";
 import {
   CONTEXT_COMPACT_CAPABILITY,
@@ -140,45 +168,85 @@ import {
   CONVERSATION_UNREAD_FROM_ROUTE,
 } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
 import {
+  CREDITS_HOLD_OWN_CAPABILITY,
+  CREDITS_HOLD_OWN_ROUTES,
+} from "@openbot/contracts/team-protocol/credits-hold-own-v1";
+import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
   FEEDBACK_WITHDRAW_ROUTES,
 } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
+import {
+  decodeCreditsHoldResponse,
+  decodeMediaApprovalReadResponse,
+  MEDIA_APPROVAL_CHOICE_CAPABILITY,
+  MEDIA_APPROVAL_CHOICE_ROUTES,
+} from "@openbot/contracts/team-protocol/media-approval-choice-v1";
 import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@openbot/contracts/team-protocol/message-delete-v1";
 import {
   decodeMessagePinsResponse,
   MESSAGE_PINS_CAPABILITY,
   MESSAGE_PINS_ROUTES,
 } from "@openbot/contracts/team-protocol/message-pins-v1";
+import { MODEL_STEERING_CAPABILITY, MODEL_STEERING_ROUTES } from "@openbot/contracts/team-protocol/model-steering-v1";
+import {
+  MODEL_VISIBILITY_KEPT_CAPABILITY,
+  MODEL_VISIBILITY_KEPT_ROUTES,
+} from "@openbot/contracts/team-protocol/model-visibility-kept-v1";
+import {
+  MODEL_VISIBILITY_CAPABILITY,
+  MODEL_VISIBILITY_ROUTES,
+} from "@openbot/contracts/team-protocol/model-visibility-v1";
 import {
   decodePendingApprovalResponse,
   PENDING_APPROVAL_CAPABILITY,
   PENDING_APPROVAL_ROUTES,
 } from "@openbot/contracts/team-protocol/pending-approval-v1";
 import {
+  decodePendingPromptsResponse,
+  PENDING_PROMPTS_CAPABILITY,
+  PENDING_PROMPTS_ROUTES,
+  pendingPromptsWithinLimits,
+} from "@openbot/contracts/team-protocol/pending-prompts-v1";
+import {
   PROVIDER_ACCOUNTS_CAPABILITY,
   PROVIDER_ACCOUNTS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-accounts-v1";
+import { SERVER_RECAP_CAPABILITY, SERVER_RECAP_ROUTES } from "@openbot/contracts/team-protocol/server-recap-v1";
 import {
   decodeSideQuestionResponse,
   SIDE_QUESTION_CAPABILITY,
   SIDE_QUESTION_ROUTES,
+  SIDE_QUESTION_THREADS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/side-question-v1";
+import {
+  SIDEBAR_FOLDERS_CAPABILITY,
+  SIDEBAR_FOLDERS_ROUTES,
+} from "@openbot/contracts/team-protocol/sidebar-folders-v1";
+import {
+  SIDEBAR_FOLDER_PINS_CAPABILITY,
+  SIDEBAR_PINS_CAPABILITY,
+  SIDEBAR_PINS_ROUTES,
+} from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { SKILL_LEARNING_CAPABILITY, SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { USAGE_CREDITS_CAPABILITY, USAGE_CREDITS_ROUTES } from "@openbot/contracts/team-protocol/usage-credits-v1";
+import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-only-process-limit-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
+import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
 import { Effect } from "effect";
 import { duplicateAgentIntoLayout } from "../../backend/agent/duplication-gate";
 import type { AgentService } from "../../backend/agent-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { canConfineProcesses } from "../../backend/process-confinement";
 import type { SidebarLayoutStore } from "../../backend/sidebar-layout-store";
+import type { DashboardService } from "../dashboard-service";
 import type { NotificationChat } from "../desktop-notifications";
 import type { HostService } from "../host-service";
 import type { LibraryFoldersService } from "../library-folders-service";
+import type { CreditAsksControl } from "../media-approval-credits-preference-store";
 import { runMessageDelete } from "../message-delete-refusal";
-import { type MessageLinkRelay, openHttpLink } from "../message-link-relay";
+import { type MessageLinkRelay, openMessageLink } from "../message-link-relay";
 import { runMessagePin } from "../message-pin-refusal";
 import type { ModelVisibility } from "../model-visibility";
 import {
@@ -197,6 +265,8 @@ import {
   decodeRemoteAgentTasks,
   decodeRemoteAgentThreadBranches,
   decodeRemoteAgentThreadQueues,
+  decodeRemoteAgentThreadRequests,
+  decodeRemoteArchivedAgentTasks,
   decodeRemoteTaskConversation,
   decodeRemoteTaskPage,
   decodeRemoteTaskReadState,
@@ -209,11 +279,13 @@ import {
 import { decodeConversationReadState } from "../remote-conversation-decoding";
 import { acceptEmpty, decodeVoid, type ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteServerManager } from "../remote-server-manager";
+import { syncedOrRequest } from "../remote-server-sync";
 import { OWNER_PIN_KEY, type SidebarPinStore } from "../sidebar-pin-store";
 import type { SkillMarketplaceService } from "../skill-marketplace-service";
 import {
   parseAcknowledgeFailedTurn,
   parseAgentId,
+  parseAgentIdList,
   parseAgentTask,
   parseApprovalResponse,
   parseBranchAgentTask,
@@ -226,6 +298,7 @@ import {
   parseDeleteChannelMessage,
   parseDeleteConversationMessage,
   parseInterrupt,
+  parseListArchivedAgentTasks,
   parseMarkAgentTaskRead,
   parseMarkConversationRead,
   parseMarkConversationUnread,
@@ -241,6 +314,7 @@ import {
   parseReadPendingApprovalInput,
   parseRenameAgentTask,
   parseReorderQueue,
+  parseRetryTurn,
   parseRunQueuedMessageAsTask,
   parseSearchConversationFiles,
   parseSearchConversationMessages,
@@ -259,7 +333,6 @@ import type { IpcGroupHandlers } from "./define-ipc-group";
 import { readRemoteAgentStatus } from "./remote-agent-status";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 
-/** The fields of a move to another model at a usage limit. */
 const USAGE_LIMIT_MOVE_FIELDS: ReadonlySet<string> = new Set([
   "agentId",
   "provider",
@@ -269,21 +342,15 @@ const USAGE_LIMIT_MOVE_FIELDS: ReadonlySet<string> = new Set([
   "leaveUsageLimit",
 ]);
 
-/** Its lines also go to the provider log. See `PROVIDER_LOG_PREFIXES`. */
 const modelLogger = createOpenBotLogger("provider-models");
 const colorLogger = createOpenBotLogger("agent-colors");
+const createOperationId = retryOperationIds(randomUUID);
 const accountLogger = createOpenBotLogger("provider-accounts");
 
-/** A joined server without `agent-tasks-v1`, or a task request that it cannot carry, fails with a reason. */
 function taskRemoteUnsupported(): never {
   throw new Error(sourceText("error.backend.threadRemoteUnsupported"));
 }
 
-/**
- * The body of an `agent-tasks-v1` request: the agent, with the task, the text of a start or message, or
- * both. Only the `agent-thread-files-v1` and `agent-thread-replies-v1` routes carry `attachmentDraftIds`,
- * and only `agent-thread-replies-v1` carries `replyToMessageId`.
- */
 interface RemoteTaskBody {
   agentId: string;
   taskId?: string;
@@ -291,7 +358,6 @@ interface RemoteTaskBody {
   attachmentDraftIds?: string[];
   replyToMessageId?: string;
   clientMessageId?: string;
-  /** `agent-queue-task-v1`: the queued message to move into a task. */
   deliveryId?: string;
 }
 
@@ -299,11 +365,6 @@ function agentTaskBody(input: AgentTaskInput): AgentTaskInput {
   return { agentId: input.agentId, taskId: input.taskId };
 }
 
-/**
- * Names each member of a model list that fails `isAgentModelOption`, and returns the list unchanged.
- * The preload refuses the whole list for one such member and has no log of its own, so without this
- * the window shows "Invalid agent model response." and nothing records which model it was.
- */
 function logRejectedModels<T>(models: T, source: "local" | "remote"): T {
   if (!Array.isArray(models)) return models;
   for (const model of models) {
@@ -320,24 +381,25 @@ function logRejectedModels<T>(models: T, source: "local" | "remote"): T {
 export interface AgentIpcDependencies {
   service: AgentService;
   sidebarLayout: SidebarLayoutStore;
-  /** The Library folders of this computer: a deleted agent takes its folders with it. */
   libraryFolders: Pick<LibraryFoldersService, "removeAgent">;
+  dashboard: Pick<DashboardService, "removeAgent">;
   sidebarPins: SidebarPinStore;
   host: HostService;
   remoteServers: RemoteServerManager;
   skills: SkillMarketplaceService;
   messageLinks: MessageLinkRelay;
   openExternal: (url: string) => Promise<void>;
-  /** The models that the model picker shows. Only the local list is filtered here; a host filters its own. */
   modelVisibility: Pick<ModelVisibility, "picker">;
-  /** Closes the shown notifications of a chat that the user read while an app window has focus. */
   closeChatNotifications: (serverId: string, chat: NotificationChat) => void;
+  creditAsks: Pick<CreditAsksControl, "setMuted" | "mutedFor">;
+  recapTimeZone: () => string;
 }
 
 export function agentIpcHandlers({
   service,
   sidebarLayout,
   libraryFolders,
+  dashboard,
   sidebarPins,
   host,
   remoteServers,
@@ -346,10 +408,11 @@ export function agentIpcHandlers({
   openExternal,
   modelVisibility,
   closeChatNotifications,
+  creditAsks,
+  recapTimeZone,
 }: AgentIpcDependencies): Pick<IpcGroupHandlers, "agent"> {
   const remoteTaskRequest = <T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: RemoteTaskBody) => {
     if (!remoteServers.supportsCapability(serverId, AGENT_TASKS_CAPABILITY)) taskRemoteUnsupported();
-    // `agent-tasks-v1` carries text only; a host with `agent-thread-files-v1` takes files on its own routes.
     if (body.attachmentDraftIds?.length && !remoteServers.supportsCapability(serverId, AGENT_THREAD_FILES_CAPABILITY))
       taskRemoteUnsupported();
     if (body.replyToMessageId && !remoteServers.supportsCapability(serverId, AGENT_THREAD_REPLIES_CAPABILITY))
@@ -359,15 +422,20 @@ export function agentIpcHandlers({
   const saveRemoteSidebarPins = (serverId: string, path: string, body: SetSidebarPinsInput) => {
     if (!remoteServers.supportsCapability(serverId, SIDEBAR_PINS_CAPABILITY))
       throw new Error(sourceText("error.team.sidebarPinsUnsupported"));
-    return runCauseEffect(remoteServers.request(serverId, path, decodeSidebarPinsFromHost, { method: "POST", body }));
+    const { folderItems, ...rest } = body;
+    const sent =
+      folderItems !== undefined && remoteServers.supportsCapability(serverId, SIDEBAR_FOLDER_PINS_CAPABILITY)
+        ? body
+        : rest;
+    return runCauseEffect(
+      remoteServers.request(serverId, path, decodeSidebarPinsFromHost, { method: "POST", body: sent }),
+    );
   };
-  // The context-compact-v1 codec has already checked the empty reply.
   const remoteCompact = async (serverId: string, path: string, body: AgentTaskInput | { agentId: string }) => {
     if (!remoteServers.supportsCapability(serverId, CONTEXT_COMPACT_CAPABILITY))
       throw new Error(sourceText("error.team.contextCompactUnsupported"));
     await runCauseEffect(remoteServers.request(serverId, path, acceptEmpty, { method: "POST", body }));
   };
-  // The chat-history-v1 codec has already checked the empty reply. The host says why it refuses.
   const remoteChatHistory = async (
     serverId: string,
     path: string,
@@ -377,7 +445,6 @@ export function agentIpcHandlers({
     if (!remoteServers.supportsCapability(serverId, CHAT_HISTORY_CAPABILITY)) throw new Error(sourceText(unsupported));
     await runCauseEffect(remoteServers.request(serverId, path, acceptEmpty, { method: "POST", body }));
   };
-  // The message-delete-v1 codec has already checked the empty reply. The host says why it refuses.
   const remoteMessageDelete = async (
     serverId: string,
     path: string,
@@ -391,8 +458,6 @@ export function agentIpcHandlers({
     if (!remoteServers.supportsCapability(serverId, AGENT_THREADS_CAPABILITY)) taskRemoteUnsupported();
     return runCauseEffect(remoteServers.request(serverId, path, acceptEmpty, { method: "POST", body }));
   };
-  // `sidebar-folders-v1` reads the layout with the parent of each folder. A released route answers it
-  // without them, so a result of one is read again: the renderer would show the folders flat.
   const remoteFolderLayout = (serverId: string, body: SidebarLayoutAction | Record<string, never>) =>
     runCauseEffect(
       remoteServers.request(
@@ -402,16 +467,10 @@ export function agentIpcHandlers({
         { method: "POST", body },
       ),
     );
-  // The save or the copy is done when the second read starts. A failed read keeps the layout of the
-  // answer, so the caller does not try again and make a second agent; the next layout event has the parents.
   const withRemoteFolders = async <T extends { layout: SidebarLayoutSnapshot }>(serverId: string, result: T) =>
     remoteServers.supportsCapability(serverId, SIDEBAR_FOLDERS_CAPABILITY)
       ? { ...result, layout: await remoteFolderLayout(serverId, {}).catch(() => result.layout) }
       : result;
-  /**
-   * Puts a new remote agent on the account that the user chose. The agent exists, so a failed or
-   * unsupported account change does not fail the create: the agent starts on the provider's own sign-in.
-   */
   const withCreatedAgentAccount = async (
     serverId: string,
     agent: ClientAgentSummary,
@@ -436,6 +495,15 @@ export function agentIpcHandlers({
       return agent;
     }
   };
+  const requireLocalNotificationTarget = (scope: NotificationScope, id: string): void => {
+    if (scope === "agent" && !service.listAgents().some((agent) => agent.id === id))
+      throw new Error(sourceText("error.team.agentNotFound"));
+    if (
+      scope === "channel" &&
+      !service.channels.store.list(host.channelActor().id, true).some((channel) => channel.id === id)
+    )
+      throw new Error(sourceText("error.backend.channelNotFound"));
+  };
   return {
     agent: {
       getStatus: scopedQueryHandler({
@@ -450,13 +518,31 @@ export function agentIpcHandlers({
         },
       }),
       getHostAnalytics: scopedHandler(parseHostAnalyticsInput, {
-        local: (input) => service.getHostAnalytics(input),
+        local: (input) => runCauseEffect(service.getHostAnalytics(input)),
         remote: (input, serverId) =>
           remoteServers.supportsCapability(serverId, "host-analytics")
             ? runCauseEffect(
                 remoteServers.request(serverId, `${TEAM_API_ROUTES.analytics}?${hostAnalyticsQuery(input)}`, (value) =>
                   assertHostAnalyticsScope(decodeHostAnalyticsFromHost(value), input),
                 ),
+              )
+            : null,
+      }),
+      getServerRecap: scopedHandler(parseServerRecapRequest, {
+        local: () =>
+          runCauseEffect(
+            service.getServerRecap(recapTimeZone(), {
+              memberIds: [...new Set([host.channelActor().id, SIGNED_OUT_CHANNEL_MEMBER_ID])],
+              unsigned: true,
+            }),
+          ),
+        remote: (input, serverId) =>
+          remoteServers.supportsCapability(serverId, SERVER_RECAP_CAPABILITY)
+            ? runCauseEffect(
+                remoteServers.request(serverId, SERVER_RECAP_ROUTES.recap, decodeServerRecap, {
+                  method: "POST",
+                  body: { year: input.year },
+                }),
               )
             : null,
       }),
@@ -482,8 +568,6 @@ export function agentIpcHandlers({
             agentId ? TEAM_API_ROUTES.agent.usage(agentId) : TEAM_API_ROUTES.agents.usage,
             decodeAccountUsageFromHost,
           );
-          // The released usage routes do not say whether an account works on credits. `usage-credits-v1`
-          // does, and it is optional: when its read fails, the reading shows as from a host without it.
           if (!remoteServers.supportsCapability(serverId, USAGE_CREDITS_CAPABILITY)) return runCauseEffect(usage);
           const credits = remoteServers
             .request(serverId, USAGE_CREDITS_ROUTES.list, decodeUsageCreditsList, { method: "POST", body: {} })
@@ -505,10 +589,6 @@ export function agentIpcHandlers({
           const models = remoteServers.request(serverId, TEAM_API_ROUTES.agents.models, (value) =>
             decodeAgentModelOptions(logRejectedModels(value, "remote")),
           );
-          // The released model list drops the fast tiers and the picker listing, so a host with
-          // `agent-speed-v1` (or the older `agent-fast-mode-v1`) or `model-visibility-v1` gives them on
-          // their own routes. Both are optional: when a route fails, the picker gets the models with
-          // no Speed select or listing. Only `agent-speed-v1` lists Ultrafast tiers and Claude models.
           const fastRoute = remoteServers.supportsCapability(serverId, AGENT_SPEED_CAPABILITY)
             ? AGENT_SPEED_ROUTES.models
             : remoteServers.supportsCapability(serverId, AGENT_FAST_MODE_CAPABILITY)
@@ -532,8 +612,6 @@ export function agentIpcHandlers({
                     })
                     .pipe(Effect.orElseSucceed(() => []))
                 : Effect.succeed([]);
-              // `model-steering-v1` lists the custom agent models that steer. A host without it, or a
-              // failed read, leaves them unmarked: the composer then shows Send now for them.
               const steering = remoteServers.supportsCapability(serverId, MODEL_STEERING_CAPABILITY)
                 ? remoteServers
                     .request(serverId, MODEL_STEERING_ROUTES.list, decodeAgentSteeringModels, {
@@ -542,12 +620,34 @@ export function agentIpcHandlers({
                     })
                     .pipe(Effect.orElseSucceed(() => []))
                 : Effect.succeed([]);
-              // The four requests go to the same host at the same time.
-              const [options, fastModels, listed, steered] = yield* Effect.all([models, fast, listings, steering], {
-                concurrency: "unbounded",
-              });
+              const kept = remoteServers.supportsCapability(serverId, MODEL_VISIBILITY_KEPT_CAPABILITY)
+                ? remoteServers
+                    .request(serverId, MODEL_VISIBILITY_KEPT_ROUTES.list, decodeAgentSteeringModels, {
+                      method: "POST",
+                      body: {},
+                    })
+                    .pipe(Effect.orElseSucceed(() => []))
+                : Effect.succeed([]);
+              const inputs = remoteServers.supportsCapability(serverId, AGENT_MODEL_INPUTS_CAPABILITY)
+                ? remoteServers
+                    .request(serverId, AGENT_MODEL_INPUTS_ROUTES.list, decodeAgentModelInputs, {
+                      method: "POST",
+                      body: {},
+                    })
+                    .pipe(Effect.orElseSucceed(() => []))
+                : Effect.succeed([]);
+              const [options, fastModels, listed, steered, keptModels, modelInputs] = yield* Effect.all(
+                [models, fast, listings, steering, kept, inputs],
+                { concurrency: "unbounded" },
+              );
               return withWorkspaceOnlyLimit(
-                withSteeringModels(withModelListings(withFastServiceTiers(options, fastModels), listed), steered),
+                withModelInputs(
+                  withSteeringModels(
+                    withKeptModels(withModelListings(withFastServiceTiers(options, fastModels), listed), keptModels),
+                    steered,
+                  ),
+                  modelInputs,
+                ),
                 remoteServers.supportsCapability(serverId, WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY),
               );
             }),
@@ -595,9 +695,10 @@ export function agentIpcHandlers({
       }),
       listHiddenAgents: scopedQueryHandler({
         local: () => service.listHiddenAgents(),
-        // A server without `agent-hidden-v1` cannot hide an agent, so it has no hidden agents.
         remote: (serverId) => {
           if (!remoteServers.supportsCapability(serverId, AGENT_HIDDEN_CAPABILITY)) return { agents: [] };
+          const synced = remoteServers.sync.hiddenAgents.value(serverId);
+          if (synced) return synced;
           return runCauseEffect(
             remoteServers.request(serverId, AGENT_HIDDEN_ROUTES.read, decodeHiddenAgentsFromHost, {
               method: "POST",
@@ -619,7 +720,6 @@ export function agentIpcHandlers({
           );
         },
       }),
-      // The manager keeps the levels of each server, so the server list shows the level that they set.
       listAgentNotificationLevels: scopedQueryHandler({
         local: () => remoteServers.cachedNotificationLevels(LOCAL_SERVER_ID),
         remote: (serverId) => runCauseEffect(remoteServers.notificationLevels(serverId)),
@@ -628,27 +728,44 @@ export function agentIpcHandlers({
         local: (input) => runCauseEffect(remoteServers.setAgentNotificationLevel(LOCAL_SERVER_ID, input)),
         remote: (input, serverId) => runCauseEffect(remoteServers.setAgentNotificationLevel(serverId, input)),
       }),
+      getNotificationRules: scopedQueryHandler({
+        local: () => runCauseEffect(remoteServers.notificationRules(LOCAL_SERVER_ID)),
+        remote: (serverId) => runCauseEffect(remoteServers.notificationRules(serverId)),
+      }),
+      setNotificationDefaults: scopedHandler(parseSetNotificationDefaultsInput, {
+        local: (input) => runCauseEffect(remoteServers.setNotificationDefaults(LOCAL_SERVER_ID, input)),
+        remote: (input, serverId) => runCauseEffect(remoteServers.setNotificationDefaults(serverId, input)),
+      }),
+      setNotificationException: scopedHandler(parseSetNotificationExceptionInput, {
+        local: (input) => {
+          requireLocalNotificationTarget(input.exception.scope, input.exception.id);
+          return runCauseEffect(remoteServers.setNotificationException(LOCAL_SERVER_ID, input));
+        },
+        remote: (input, serverId) => runCauseEffect(remoteServers.setNotificationException(serverId, input)),
+      }),
+      removeNotificationException: scopedHandler(parseRemoveNotificationExceptionInput, {
+        local: (input) => runCauseEffect(remoteServers.removeNotificationException(LOCAL_SERVER_ID, input)),
+        remote: (input, serverId) => runCauseEffect(remoteServers.removeNotificationException(serverId, input)),
+      }),
       listAgents: scopedQueryHandler({
         local: () => service.listAgents(),
-        // The released agent list has no exact colour and no chat colour, so `agent-colors-v1` and
-        // `chat-colors-v1` give them on their own routes.
         remote: (serverId) =>
           runCauseEffect(
             Effect.all(
               [
-                remoteServers.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries),
-                // A failed read keeps the last colours. An agent without a colour shows its hue.
+                syncedOrRequest(remoteServers.sync.agents.values(serverId), () =>
+                  remoteServers.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries),
+                ),
                 remoteServers.readAgentColors(serverId).pipe(Effect.catch(() => Effect.void)),
-                // A failed read keeps the last chat colours.
                 remoteServers.readChatColors(serverId).pipe(Effect.catch(() => Effect.void)),
+                remoteServers.readAgentVoices(serverId).pipe(Effect.catch(() => Effect.void)),
               ],
               { concurrency: "unbounded" },
             ).pipe(Effect.map(([agents]) => remoteServers.withAgentColors(serverId, agents))),
           ),
       }),
       listInstalledSkills: scopedHandler(parseAgentId, {
-        local: (agentId) => runCauseEffect(skills.listInstalledForChatTags(agentId)),
-        // A server too old to know the endpoint would answer 404, so ask its advertised capabilities first.
+        local: (agentId) => runCauseEffect(skills.listInstalledForChatTags(agentId, { problems: true })),
         remote: (agentId, serverId) =>
           remoteServers
             .list()
@@ -660,17 +777,25 @@ export function agentIpcHandlers({
             : Promise.resolve([]),
       }),
       listChannels: scopedQueryHandler({
-        // The reader here is the host user of this computer, so messages they wrote before they
-        // signed in are their own.
         local: () => service.channels.store.list(host.channelActor().id, true),
         remote: (serverId) =>
+          remoteServers.sync.channels.values(serverId) ??
           runCauseEffect(remoteServers.request(serverId, CHANNEL_ROUTES.list, decodeChannelSummaries)),
       }),
       readChannel: scopedHandler(parseChannelRead, {
         local: (input) => service.channels.page(input.channelId, input.beforeSequence),
         remote: (input, serverId) =>
           runCauseEffect(
-            remoteServers.request(serverId, CHANNEL_ROUTES.read, decodeChannelPage, { method: "POST", body: input }),
+            syncedOrRequest(
+              input.beforeSequence === undefined
+                ? remoteServers.sync.latestChannelPage(serverId, input.channelId)
+                : null,
+              () =>
+                remoteServers.request(serverId, CHANNEL_ROUTES.read, decodeChannelPage, {
+                  method: "POST",
+                  body: input,
+                }),
+            ),
           ),
       }),
       channelCommand: scopedHandler(parseChannelCommand, {
@@ -678,11 +803,13 @@ export function agentIpcHandlers({
           if (input.type === "read") closeChatNotifications(LOCAL_SERVER_ID, { channelId: input.channelId });
           return runCauseEffect(service.channels.command(input, host.channelActor()));
         },
-        remote: (input, serverId) => {
+        remote: async (input, serverId) => {
           if (input.type === "read") closeChatNotifications(serverId, { channelId: input.channelId });
-          return runCauseEffect(
+          const channel = await runCauseEffect(
             remoteServers.request(serverId, CHANNEL_ROUTES.command, decodeChannel, { method: "POST", body: input }),
           );
+          remoteServers.sync.noteChannelRevision(serverId, channel.id, channel.revision);
+          return channel;
         },
       }),
       deleteChannel: scopedHandler(parseChannelId, {
@@ -698,7 +825,6 @@ export function agentIpcHandlers({
           );
         },
       }),
-      // The user of this computer can delete any message of a local channel.
       deleteChannelMessage: scopedHandler(parseDeleteChannelMessage, {
         local: (input) => runMessageDelete(service.channels.deleteMessage(input, { memberId: null, deleteAny: true })),
         remote: (input, serverId) =>
@@ -709,11 +835,9 @@ export function agentIpcHandlers({
       }),
       setChannelImage: scopedHandler(parseSetChannelImage, {
         local: (input) => runCauseEffect(service.channels.setImage(input.channelId, input.image)),
-        // The channel editor offers an image only for a host with `channel-picture-v1`.
         remote: (input, serverId) =>
           runCauseEffect(remoteServers.setChannelImage(input.channelId, input.image, serverId)),
       }),
-      // A joined server serves these with `chat-history-v1`.
       clearChannelContext: scopedHandler(parseChannelId, {
         local: (channelId) => runCauseEffect(service.clearChannelContext(channelId, host.channelActor())),
         remote: (channelId, serverId) =>
@@ -744,21 +868,33 @@ export function agentIpcHandlers({
             "error.team.channelContextUnsupported",
           ),
       }),
+      channelCompactAvailability: scopedHandler(parseChannelId, {
+        local: (channelId) => ({ available: service.channelCompactAvailable(channelId) }),
+        remote: (channelId, serverId) =>
+          remoteServers.supportsCapability(serverId, CHANNEL_COMPACT_AVAILABILITY_CAPABILITY)
+            ? runCauseEffect(
+                remoteServers.request(serverId, CHANNEL_COMPACT_AVAILABILITY_ROUTE, decodeChannelCompactAvailability, {
+                  method: "POST",
+                  body: { channelId },
+                }),
+              )
+            : { available: true },
+      }),
       getSidebarLayout: scopedQueryHandler({
         local: () => sidebarLayout.getSnapshot(),
         remote: (serverId) =>
-          remoteServers.supportsCapability(serverId, SIDEBAR_FOLDERS_CAPABILITY)
+          remoteServers.sync.sidebarLayout.value(serverId) ??
+          (remoteServers.supportsCapability(serverId, SIDEBAR_FOLDERS_CAPABILITY)
             ? remoteFolderLayout(serverId, {})
             : runCauseEffect(
                 remoteServers.request(serverId, TEAM_API_ROUTES.sidebarLayout.state, decodeSidebarLayoutSnapshot),
-              ),
+              )),
       }),
       mutateSidebarLayout: scopedHandler(parseSidebarFolderAction, {
         local: (action) => runCauseEffect(sidebarLayout.mutate(action, service.sidebarChatIds())),
         remote: (action, serverId) => {
           if (remoteServers.supportsCapability(serverId, SIDEBAR_FOLDERS_CAPABILITY))
             return remoteFolderLayout(serverId, action);
-          // The released route has every folder at the top: it refuses `nest`, and would drop a parent.
           if (action.type === "nest" || (action.type === "create" && action.parentId !== undefined))
             throw new Error(sourceText("error.team.sidebarFoldersUnsupported"));
           return runCauseEffect(
@@ -769,12 +905,13 @@ export function agentIpcHandlers({
           );
         },
       }),
-      // The owner of this computer shares the pins of this server with their phones.
       getSidebarPins: scopedQueryHandler({
         local: () => sidebarPins.snapshot(OWNER_PIN_KEY),
         remote: (serverId) => {
           if (!remoteServers.supportsCapability(serverId, SIDEBAR_PINS_CAPABILITY))
             throw new Error(sourceText("error.team.sidebarPinsUnsupported"));
+          const synced = remoteServers.sync.sidebarPins.value(serverId);
+          if (synced) return synced;
           return runCauseEffect(
             remoteServers.request(serverId, SIDEBAR_PINS_ROUTES.read, decodeSidebarPinsFromHost, {
               method: "POST",
@@ -784,11 +921,13 @@ export function agentIpcHandlers({
         },
       }),
       setSidebarPins: scopedHandler(parseSetSidebarPinsInput, {
-        local: ({ items }) => runCauseEffect(sidebarPins.set(OWNER_PIN_KEY, items)),
+        local: ({ items, folderItems }) =>
+          runCauseEffect(sidebarPins.set(OWNER_PIN_KEY, items, new Set(), folderItems)),
         remote: (input, serverId) => saveRemoteSidebarPins(serverId, SIDEBAR_PINS_ROUTES.set, input),
       }),
       seedSidebarPins: scopedHandler(parseSetSidebarPinsInput, {
-        local: ({ items }) => runCauseEffect(sidebarPins.seed(OWNER_PIN_KEY, items)),
+        local: ({ items, folderItems }) =>
+          runCauseEffect(sidebarPins.seed(OWNER_PIN_KEY, items, new Set(), folderItems)),
         remote: (input, serverId) => saveRemoteSidebarPins(serverId, SIDEBAR_PINS_ROUTES.seed, input),
       }),
       generateProfile: scopedHandler(parseGenerateAgentProfile, {
@@ -805,16 +944,20 @@ export function agentIpcHandlers({
       askSideQuestion: scopedHandler(parseAskSideQuestion, {
         local: (input) => runCauseEffect(service.askSideQuestion(input)),
         remote: (input, serverId) => {
-          if (!remoteServers.supportsCapability(serverId, SIDE_QUESTION_CAPABILITY))
+          if (
+            !remoteServers.supportsCapability(serverId, SIDE_QUESTION_CAPABILITY) ||
+            (input.taskId !== undefined &&
+              !remoteServers.supportsCapability(serverId, SIDE_QUESTION_THREADS_CAPABILITY))
+          )
             throw new Error(sourceText("error.team.sideQuestionUnsupported"));
           return runCauseEffect(
             remoteServers.request(serverId, SIDE_QUESTION_ROUTES.ask, decodeSideQuestionResponse, {
               method: "POST",
-              // The wire fields only, so that a new IPC field does not cross the frozen contract.
               body: {
                 agentId: input.agentId,
                 question: input.question,
                 earlier: input.earlier.map(({ question, answer }) => ({ question, answer })),
+                ...(input.taskId === undefined ? {} : { taskId: input.taskId }),
               },
               timeoutMs: 150_000,
             }),
@@ -824,7 +967,6 @@ export function agentIpcHandlers({
       saveSkillSuggestion: scopedHandler(parseSaveSkillSuggestion, {
         local: (input) => runCauseEffect(service.saveSkillSuggestion(input)),
         remote: async (input, serverId) => {
-          // An older host has no route: the card then sends the user's yes to the agent.
           if (!remoteServers.supportsCapability(serverId, SKILL_LEARNING_CAPABILITY)) return { saved: false };
           return runCauseEffect(
             remoteServers.request(serverId, SKILL_LEARNING_ROUTES.save, decodeSaveSkillSuggestionResult, {
@@ -849,23 +991,24 @@ export function agentIpcHandlers({
           ),
       }),
       createAgent: scopedHandler(parseCreateAgent, {
-        // The renderer always sends a setup message to its own host.
         local: (parsed) =>
           runCauseEffect(service.createAgent(parsed, undefined, undefined, host.conversationSender(), true)),
         remote: async (parsed, serverId) => {
-          // The released route keeps the nearest hue. The exact colour goes on `agent-colors-v1` after it.
-          // The released route does not carry the account either, so it goes on `provider-accounts-v1`
-          // after it. A host without that capability starts the agent on the provider's own sign-in.
           const { avatarColor, providerAccountId, ...input } = parsed;
+          const operation = remoteServers.supportsCapability(serverId, AGENT_CREATE_OPERATION_CAPABILITY)
+            ? createOperationId([serverId, input])
+            : null;
           const created = await runCauseEffect(
             remoteServers.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummary, {
               method: "POST",
-              body: input,
+              body: operation ? { ...input, operationId: operation.id } : input,
             }),
-          );
+          ).catch((error: unknown) => {
+            operation?.failed();
+            throw error;
+          });
           const agent = await withCreatedAgentAccount(serverId, created, providerAccountId);
           if (!avatarColor || !remoteServers.supportsCapability(serverId, AGENT_COLORS_CAPABILITY)) return agent;
-          // The agent exists, so a failed colour change does not fail the create: the agent keeps its hue.
           await runCauseEffect(
             remoteServers
               .setAgentColor(serverId, { agentId: agent.id, color: avatarColor })
@@ -893,7 +1036,6 @@ export function agentIpcHandlers({
       updateAgent: scopedHandler(parseUpdateAgent, {
         local: (input) => runCauseEffect(service.updateAgent(input)),
         remote: async (input, serverId) => {
-          // The Team API does not carry access, and a team member must not be able to widen it.
           if (input.access !== undefined) {
             throw new Error(sourceText("error.agent.accessLocalOnly"));
           }
@@ -906,27 +1048,21 @@ export function agentIpcHandlers({
           if (input.allowNewChat !== undefined) {
             throw new Error(sourceText("error.agent.newChatLocalOnly"));
           }
-          // The released agent route does not carry it; the renderer sends it on `agent-plan-card-v1`.
           if (input.quickAcknowledgement !== undefined) {
             throw new Error(sourceText("error.agent.quickAcknowledgementLocalOnly"));
           }
-          if (input.fastMode !== undefined || input.ultrafast !== undefined) {
+          if (input.fastMode !== undefined || input.ultrafast !== undefined || input.memory !== undefined) {
             throw new Error(sourceText("error.agent.settingsLocalOnly"));
           }
           if (input.busyMessageMode !== undefined) {
             throw new Error(sourceText("error.agent.busyMessageModeLocalOnly"));
           }
-          // The released agent route does not carry the task limit; mobile sets it on `agent-task-limit-v1`.
           if (input.taskLimit !== undefined) {
             throw new Error(sourceText("error.agent.taskLimitLocalOnly"));
           }
-          // The released agent route does not carry backup models; the renderer sends them on
-          // `agent-backup-models-v1`.
           if (input.backupModels !== undefined) {
             throw new Error(sourceText("error.agent.backupModelsLocalOnly"));
           }
-          // A move at a usage limit also sends the held message, so it goes on `agent-usage-limit-v1`. The
-          // move carries only the model fields.
           if (input.leaveUsageLimit !== undefined) {
             const { agentId, provider, model, reasoningEffort, providerAccountId } = input;
             if (
@@ -959,9 +1095,6 @@ export function agentIpcHandlers({
               ? { ...agent, providerAccountId }
               : agent;
           }
-          // While the agent works, the released agent route refuses a provider change. A change of the
-          // runtime alone goes on `agent-pending-runtime-v1`, which keeps it for the next turn, with the
-          // account in the same change.
           const runtimeChange = remoteServers.supportsCapability(serverId, AGENT_PENDING_RUNTIME_CAPABILITY)
             ? pendingRuntimeUpdateBody(input)
             : null;
@@ -978,22 +1111,19 @@ export function agentIpcHandlers({
             ).find((agent) => agent.id === agentId);
             if (!changed) throw new Error(sourceText("error.team.agentNotFound"));
             const agent = remoteServers.agentWithColor(serverId, changed);
-            // The released agent list does not carry the account. A queued account is in `pendingRuntime`.
             return !agent.pendingRuntime && providerAccountId && providerAccountId !== DEFAULT_PROVIDER_ACCOUNT_ID
               ? { ...agent, providerAccountId }
               : agent;
           }
-          // The released agent route does not carry the account, so it changes on its own route after
-          // the rest: a provider change on the host returns the agent to the new provider's own sign-in.
-          const { providerAccountId, avatarColor, chatColor, ...fields } = input;
+          const { providerAccountId, avatarColor, chatColor, liveVoice, spokenVoice, ...fields } = input;
+          const voiceChanged = liveVoice !== undefined || spokenVoice !== undefined;
+          if (voiceChanged && !remoteServers.supportsCapability(serverId, AGENT_VOICES_CAPABILITY))
+            throw new Error(sourceText("error.team.agentVoicesUnsupported"));
           if (
             providerAccountId !== undefined &&
             !remoteServers.supportsCapability(serverId, PROVIDER_ACCOUNTS_CAPABILITY)
           )
             throw new Error(sourceText("error.team.providersUnsupported"));
-          // The released agent route does not carry the chat colour, so it goes on `chat-colors-v1` first.
-          // Without the capability, a change of only the chat colour fails. With other fields, they change
-          // and the chat colour stays.
           const chatColors = remoteServers.supportsCapability(serverId, CHAT_COLORS_CAPABILITY);
           if (
             chatColor !== undefined &&
@@ -1003,24 +1133,23 @@ export function agentIpcHandlers({
             )
           )
             throw new Error(sourceText("error.team.chatColorsUnsupported"));
+          if (voiceChanged)
+            await runCauseEffect(
+              remoteServers.setAgentVoices(serverId, {
+                agents: [{ agentId: input.agentId, live: liveVoice, spoken: spokenVoice }],
+              }),
+            );
           if (chatColors && chatColor !== undefined)
             await runCauseEffect(
               remoteServers.setAgentChatColor(serverId, { agentId: input.agentId, color: chatColor }),
             );
-          // The released agent route does not carry the exact colour. With `agent-colors-v1` it goes on
-          // its own route first. That route also sets the nearest hue, so the profile change then leaves
-          // the hue out: on the released route a hue removes the colour. A removed colour keeps the hue,
-          // which then sets the colour that the user chose. The released route removes the colour only
-          // when the hue changes, so a removed colour always goes on the colour route. Without the
-          // capability, only the hue goes.
           const colors = remoteServers.supportsCapability(serverId, AGENT_COLORS_CAPABILITY);
           const { avatarHue, ...rest } = fields;
           const update = colors && avatarColor ? rest : fields;
           if (colors && avatarColor !== undefined)
             await runCauseEffect(remoteServers.setAgentColor(serverId, { agentId: input.agentId, color: avatarColor }));
-          // The released agent route refuses a change without a profile field. When a colour went on its
-          // own route above and nothing else changed, the agent is read again instead (#5708).
-          const colourRouted = (chatColors && chatColor !== undefined) || (colors && avatarColor !== undefined);
+          const colourRouted =
+            voiceChanged || (chatColors && chatColor !== undefined) || (colors && avatarColor !== undefined);
           const profileChanged =
             !colourRouted || Object.entries(update).some(([key, value]) => key !== "agentId" && value !== undefined);
           const patched = profileChanged
@@ -1034,7 +1163,6 @@ export function agentIpcHandlers({
                 await runCauseEffect(remoteServers.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries))
               ).find((agent) => agent.id === input.agentId);
           if (!patched) throw new Error(sourceText("error.team.agentNotFound"));
-          // A hue alone removes the colour on the host. Read the colours again, so the answer has none.
           if (colors && avatarColor === undefined && avatarHue !== undefined)
             await runCauseEffect(remoteServers.readAgentColors(serverId).pipe(Effect.catch(() => Effect.void)));
           const agent = remoteServers.agentWithColor(serverId, patched);
@@ -1050,6 +1178,13 @@ export function agentIpcHandlers({
             : { ...agent, providerAccountId };
         },
       }),
+      setAgentVoices: scopedHandler(parseAgentVoiceChanges, {
+        local: (input) =>
+          runCauseEffect(
+            Effect.forEach(input.agents, (entry) => service.updateAgent(agentVoiceUpdateOf(entry)), { discard: true }),
+          ),
+        remote: (input, serverId) => runCauseEffect(remoteServers.setAgentVoices(serverId, input)),
+      }),
       setAvatar: scopedHandler(parseSetAgentAvatar, {
         local: (parsed) => runCauseEffect(service.setAvatar(parsed.agentId, parsed.image)),
         remote: (parsed, serverId) =>
@@ -1060,6 +1195,7 @@ export function agentIpcHandlers({
           await runCauseEffect(service.deleteAgent(agentId));
           await runCauseEffect(sidebarLayout.removeAgent(agentId));
           await runCauseEffect(libraryFolders.removeAgent(agentId));
+          await runCauseEffect(dashboard.removeAgent(agentId));
         },
         remote: async (agentId, serverId) => {
           await runCauseEffect(
@@ -1075,12 +1211,17 @@ export function agentIpcHandlers({
         local: (parsed) => runCauseEffect(host.readAgentConversationPage(parsed.agentId, parsed.anchor, parsed.limit)),
         remote: (parsed, serverId) =>
           runCauseEffect(
-            remoteServers.readAgentConversationPage(parsed.agentId, parsed.anchor, parsed.limit, serverId),
+            syncedOrRequest(
+              parsed.anchor === undefined || parsed.anchor.type === "latest"
+                ? remoteServers.sync.latestConversationPage(serverId, parsed.agentId, parsed.limit)
+                : null,
+              () => remoteServers.readAgentConversationPage(parsed.agentId, parsed.anchor, parsed.limit, serverId),
+            ),
           ),
       }),
       openMessageLink: scopedHandler(parseOpenMessageLink, {
         local: async ({ url }) => {
-          await openHttpLink(url, openExternal);
+          await openMessageLink(url, openExternal);
           return null;
         },
         remote: ({ agentId, url }, serverId) => runCauseEffect(messageLinks.open(serverId, agentId, url)),
@@ -1095,12 +1236,14 @@ export function agentIpcHandlers({
       }),
       searchConversationMessages: scopedHandler(parseSearchConversationMessages, {
         local: (parsed) =>
-          host.searchAgentConversationMessages(
-            parsed.query,
-            parsed.agentId,
-            parsed.cursor,
-            parsed.limit,
-            parsed.includeSideThreads,
+          runCauseEffect(
+            host.searchAgentConversationMessages(
+              parsed.query,
+              parsed.agentId,
+              parsed.cursor,
+              parsed.limit,
+              parsed.includeSideThreads,
+            ),
           ),
         remote: (parsed, serverId) =>
           runCauseEffect(
@@ -1116,7 +1259,6 @@ export function agentIpcHandlers({
       }),
       searchConversationFiles: scopedHandler(parseSearchConversationFiles, {
         local: (parsed) => host.searchAgentConversationFiles(parsed.query, parsed.cursor, parsed.limit),
-        // The renderer hides the Files filter while the host does not serve `conversation-file-search-v1`.
         remote: (parsed, serverId) => {
           if (!remoteServers.supportsCapability(serverId, CONVERSATION_FILE_SEARCH_CAPABILITY))
             throw new Error(sourceText("error.team.conversationFileSearchUnsupported"));
@@ -1153,7 +1295,6 @@ export function agentIpcHandlers({
       }),
       markConversationUnread: scopedHandler(parseMarkConversationUnread, {
         local: (parsed) => runCauseEffect(host.markAgentConversationUnread(parsed)),
-        // A joined server marks one message unread through `conversation-unread-from-v1`.
         remote: (parsed, serverId) => {
           if (!remoteServers.supportsCapability(serverId, CONVERSATION_UNREAD_FROM_CAPABILITY))
             throw new Error(sourceText("error.backend.markUnreadRemoteUnsupported"));
@@ -1165,7 +1306,6 @@ export function agentIpcHandlers({
           );
         },
       }),
-      // The user of this computer can delete any message of a local agent.
       deleteConversationMessage: scopedHandler(parseDeleteConversationMessage, {
         local: (input) =>
           runMessageDelete(service.deleteConversationMessage(input, { memberId: null, deleteAny: true })),
@@ -1181,8 +1321,6 @@ export function agentIpcHandlers({
                 messageId: input.messageId,
               }),
       }),
-      // The account of the host that sent the report removes it. An older host has no route, so its
-      // agent removes the report with `withdraw_feedback`; the card asks it in the composer.
       withdrawFeedback: scopedHandler(parseWithdrawFeedback, {
         local: (input) => runCauseEffect(service.withdrawFeedback(input)),
         remote: (input, serverId) => {
@@ -1227,7 +1365,6 @@ export function agentIpcHandlers({
           return runCauseEffect(
             remoteServers.request(serverId, TEAM_API_ROUTES.agent.messages(input.agentId), decodeQueuedMessageReceipt, {
               method: "POST",
-              // The host uses this computer's zone for a routine the agent creates from the message.
               body: { ...input, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
             }),
           );
@@ -1246,10 +1383,24 @@ export function agentIpcHandlers({
       listQueue: scopedHandler(parseAgentId, {
         local: (agentId) => service.listQueue(agentId),
         remote: (agentId, serverId) =>
+          remoteServers.sync.queues.value(serverId, agentId) ??
           runCauseEffect(remoteServers.request(serverId, TEAM_API_ROUTES.agent.queue(agentId), decodeQueueSnapshot)),
       }),
-      // A joined server has open waits through `agent-waits-v1`. An older host has no route for them, so
-      // the composer shows none there and keeps working.
+      listActiveQueues: scopedHandler(parseAgentIdList, {
+        local: (agentIds) => {
+          const known = new Set(service.listAgents().map((agent) => agent.id));
+          return { queues: service.listActiveQueues(agentIds.filter((id) => known.has(id))), omitted: [] };
+        },
+        remote: (agentIds, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, AGENT_ACTIVE_QUEUES_CAPABILITY)) return null;
+          return runCauseEffect(
+            remoteServers.request(serverId, AGENT_ACTIVE_QUEUES_ROUTES.list, decodeAgentActiveQueues, {
+              method: "POST",
+              body: { agentIds },
+            }),
+          );
+        },
+      }),
       listWaits: scopedHandler(parseAgentId, {
         local: (agentId) => service.listWaits(agentId),
         remote: (agentId, serverId) => {
@@ -1262,8 +1413,6 @@ export function agentIpcHandlers({
           );
         },
       }),
-      // A joined server has pinned messages through `message-pins-v1`. An older host has no route for
-      // them, so the chat shows none there and the renderer hides Pin.
       listPinnedMessages: scopedHandler(parseAgentId, {
         local: (agentId) => service.listPinnedMessages(agentId),
         remote: (agentId, serverId) => {
@@ -1276,7 +1425,6 @@ export function agentIpcHandlers({
           );
         },
       }),
-      // The user of this computer pins as the person with no sender, as the messages they send have none.
       setMessagePinned: scopedHandler(parseSetMessagePinned, {
         local: (input) => runMessagePin(service.setMessagePinned(input, { kind: "person", sender: null })),
         remote: (input, serverId) => {
@@ -1295,7 +1443,6 @@ export function agentIpcHandlers({
           );
         },
       }),
-      // The agent-waits-v1 codec has already checked the empty reply. The host says why it refuses.
       cancelWait: scopedHandler(parseCancelAgentWait, {
         local: (parsed) => service.cancelWait(parsed.agentId, parsed.waitId),
         remote: async (parsed, serverId) => {
@@ -1309,10 +1456,6 @@ export function agentIpcHandlers({
           );
         },
       }),
-      // A joined server has tasks through `agent-tasks-v1`. A server without it shows no task. A server
-      // with `agent-thread-branches-v1` also gives the branch links, and a server with
-      // `agent-thread-queue-v1` the full queue of each thread. Both are read after the tasks, so that each
-      // listed task has them.
       listTasks: scopedHandler(parseAgentId, {
         local: (agentId) => service.listTasks(agentId),
         remote: (agentId, serverId) => {
@@ -1321,6 +1464,7 @@ export function agentIpcHandlers({
           const init = { method: "POST", body: { agentId } } as const;
           const branched = remoteServers.supportsCapability(serverId, AGENT_THREAD_BRANCHES_CAPABILITY);
           const queued = remoteServers.supportsCapability(serverId, AGENT_THREAD_QUEUE_CAPABILITY);
+          const requested = remoteServers.supportsCapability(serverId, AGENT_THREAD_REQUESTS_CAPABILITY);
           return runCauseEffect(
             Effect.gen(function* () {
               let snapshot = yield* remoteServers.request(
@@ -1338,6 +1482,15 @@ export function agentIpcHandlers({
                 );
                 snapshot = withAgentThreadBranches(snapshot, links.branches);
               }
+              if (requested) {
+                const requests = yield* remoteServers.request(
+                  serverId,
+                  AGENT_THREAD_REQUESTS_ROUTES.list,
+                  decodeRemoteAgentThreadRequests,
+                  init,
+                );
+                snapshot = withAgentThreadRequests(snapshot, requests);
+              }
               if (!queued) return snapshot;
               const queues = yield* remoteServers.request(
                 serverId,
@@ -1354,6 +1507,18 @@ export function agentIpcHandlers({
         local: (parsed) => service.readTask(parsed.agentId, parsed.taskId),
         remote: (parsed, serverId) =>
           remoteTaskRequest(serverId, AGENT_TASKS_ROUTES.read, decodeRemoteTaskConversation, agentTaskBody(parsed)),
+      }),
+      listArchivedTasks: scopedHandler(parseListArchivedAgentTasks, {
+        local: (input) => service.listArchivedTasks(input),
+        remote: (input, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, AGENT_ARCHIVED_THREADS_CAPABILITY)) taskRemoteUnsupported();
+          return runCauseEffect(
+            remoteServers.request(serverId, AGENT_ARCHIVED_THREADS_ROUTES.list, decodeRemoteArchivedAgentTasks, {
+              method: "POST",
+              body: { agentId: input.agentId, before: input.before },
+            }),
+          );
+        },
       }),
       readTaskPage: scopedHandler(parseReadAgentTaskPage, {
         local: (parsed) => service.readTaskPage(parsed),
@@ -1375,7 +1540,6 @@ export function agentIpcHandlers({
       readTaskAround: scopedHandler(parseReadAgentTaskAround, {
         local: (parsed) => service.readTaskAround(parsed),
         remote: (parsed, serverId) => {
-          // The client opens a pin of a side thread only on a host with pins, which reads around a message.
           if (!remoteServers.supportsCapability(serverId, MESSAGE_PINS_CAPABILITY)) taskRemoteUnsupported();
           return runCauseEffect(
             remoteServers.request(serverId, MESSAGE_PINS_ROUTES.readThread, decodeRemoteTaskWindow, {
@@ -1407,7 +1571,6 @@ export function agentIpcHandlers({
           );
         },
       }),
-      // A joined server moves a queued message into a task through `agent-queue-task-v1`.
       runQueuedMessageAsTask: scopedHandler(parseRunQueuedMessageAsTask, {
         local: (parsed) => runCauseEffect(service.runQueuedMessageAsTask(parsed)),
         remote: (parsed, serverId) => {
@@ -1419,7 +1582,6 @@ export function agentIpcHandlers({
           });
         },
       }),
-      // A joined server branches through `agent-thread-branches-v1`; an older one cannot branch.
       branchTask: scopedHandler(parseBranchAgentTask, {
         local: (parsed) => runCauseEffect(host.branchAgentTask(parsed)),
         remote: (parsed, serverId) => {
@@ -1453,7 +1615,6 @@ export function agentIpcHandlers({
         remote: (parsed, serverId) =>
           remoteTaskRequest(serverId, AGENT_TASKS_ROUTES.reopen, acceptEmpty, agentTaskBody(parsed)),
       }),
-      // A joined server renames and deletes through `agent-threads-v1`; `agent-tasks-v1` has neither.
       renameTask: scopedHandler(parseRenameAgentTask, {
         local: (parsed) => service.renameTask(parsed, parsed.title),
         remote: (parsed, serverId) =>
@@ -1467,8 +1628,6 @@ export function agentIpcHandlers({
         local: (parsed) => runCauseEffect(service.deleteTask(parsed)),
         remote: (parsed, serverId) => remoteThreadRequest(serverId, AGENT_THREADS_ROUTES.delete, agentTaskBody(parsed)),
       }),
-      // A joined server keeps the member's read marks through `agent-thread-reads-v1`. A server
-      // without it has no marks, so no thread shows as unread.
       listTaskReads: scopedHandler(parseAgentId, {
         local: (agentId) => host.listAgentTaskReads(agentId),
         remote: (agentId, serverId) => {
@@ -1552,8 +1711,6 @@ export function agentIpcHandlers({
       reorderQueue: scopedHandler(parseReorderQueue, {
         local: (parsed) => runCauseEffect(service.reorderQueue(parsed)),
         remote: (parsed, serverId) => {
-          // `agent-tasks-v1` sends no thread queue. A server with `agent-thread-queue-v1` sends it and
-          // changes its order.
           if (parsed.taskId !== undefined) {
             if (!remoteServers.supportsCapability(serverId, AGENT_THREAD_QUEUE_CAPABILITY))
               throw new Error(sourceText("error.team.threadQueueUnsupported"));
@@ -1582,12 +1739,31 @@ export function agentIpcHandlers({
             }),
           ),
       }),
+      retryTurn: scopedHandler(parseRetryTurn, {
+        local: (parsed) => runCauseEffect(service.retryTurn(parsed)),
+        remote: (parsed, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, AGENT_TURN_RETRY_CAPABILITY))
+            throw new Error(sourceText("error.team.turnRetryUnsupported"));
+          return runCauseEffect(
+            remoteServers.request(
+              serverId,
+              parsed.model
+                ? TEAM_API_ROUTES.agent.retryTurnOnModel(parsed.agentId)
+                : TEAM_API_ROUTES.agent.retryTurn(parsed.agentId),
+              decodeVoid,
+              {
+                method: "POST",
+                body: parsed.model ? { turnId: parsed.turnId, model: parsed.model } : { turnId: parsed.turnId },
+              },
+            ),
+          );
+        },
+      }),
       clearContext: scopedHandler(parseAgentId, {
         local: (agentId) => runCauseEffect(service.clearAgentContext(agentId)),
         remote: async (agentId, serverId) => {
           if (!remoteServers.supportsCapability(serverId, CONTEXT_RESET_CAPABILITY))
             throw new Error(sourceText("error.team.contextResetUnsupported"));
-          // The context-reset-v1 codec has already checked the empty reply.
           await runCauseEffect(
             remoteServers.request(serverId, CONTEXT_RESET_ROUTES.clear, () => undefined, {
               method: "POST",
@@ -1596,7 +1772,6 @@ export function agentIpcHandlers({
           );
         },
       }),
-      // A joined server deletes an agent's history with `chat-history-v1`.
       deleteHistory: scopedHandler(parseAgentId, {
         local: (agentId) => runCauseEffect(service.deleteAgentHistory(agentId)),
         remote: (agentId, serverId) =>
@@ -1607,7 +1782,6 @@ export function agentIpcHandlers({
             "error.team.historyDeleteUnsupported",
           ),
       }),
-      // A joined server compacts with `context-compact-v1`.
       compactContext: scopedHandler(parseAgentId, {
         local: (agentId) => runCauseEffect(service.compactAgentContext(agentId)),
         remote: (agentId, serverId) => remoteCompact(serverId, CONTEXT_COMPACT_ROUTES.compact, { agentId }),
@@ -1618,7 +1792,10 @@ export function agentIpcHandlers({
           remoteCompact(serverId, CONTEXT_COMPACT_ROUTES.compactTask, { agentId, taskId }),
       }),
       respondToPrompt: scopedHandler(parsePromptResponse, {
-        local: (parsed) => runCauseEffect(service.respondToPrompt(parsed)),
+        local: (parsed) => {
+          const sender = host.conversationSender();
+          return runCauseEffect(service.respondToPrompt(parsed, { ...(sender ? { sender } : {}), privileged: true }));
+        },
         remote: (parsed, serverId) =>
           runCauseEffect(
             remoteServers.request(serverId, TEAM_API_ROUTES.respond.prompt, decodeVoid, {
@@ -1637,8 +1814,6 @@ export function agentIpcHandlers({
             }),
           ),
       }),
-      // A joined server sends the whole copy through `pending-approval-v1`. An older host cannot, so the
-      // card keeps the cut copy and offers only Deny.
       readPendingApproval: scopedHandler(parseReadPendingApprovalInput, {
         local: ({ agentId, requestId }) => {
           const approval = service.pendingApproval(requestId);
@@ -1654,10 +1829,97 @@ export function agentIpcHandlers({
           );
         },
       }),
+      readMediaApproval: scopedHandler(parseReadMediaApprovalInput, {
+        local: ({ agentId, requestId }) => ({
+          media: service.pendingMediaApproval(agentId, requestId) ?? null,
+          hold: service.pendingCreditsHold(agentId, requestId, true, true) ?? null,
+        }),
+        remote: (parsed, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, MEDIA_APPROVAL_CHOICE_CAPABILITY))
+            return { media: null, hold: null };
+          return runCauseEffect(
+            remoteServers.request(serverId, MEDIA_APPROVAL_CHOICE_ROUTES.read, decodeMediaApprovalReadResponse, {
+              method: "POST",
+              body: { ...parsed },
+            }),
+          );
+        },
+      }),
+      respondToMediaApproval: scopedHandler(parseRespondToMediaApprovalInput, {
+        local: (parsed) => runCauseEffect(service.respondToMediaApproval(parsed)),
+        remote: (parsed, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, MEDIA_APPROVAL_CHOICE_CAPABILITY))
+            throw new Error(sourceText("error.team.mediaApprovalChoiceUnsupported"));
+          return runCauseEffect(
+            remoteServers.request(serverId, MEDIA_APPROVAL_CHOICE_ROUTES.respond, decodeVoid, {
+              method: "POST",
+              body: { ...parsed },
+            }),
+          );
+        },
+      }),
+      respondToCreditsHold: scopedHandler(parseRespondToCreditsHoldInput, {
+        local: (parsed) => runCauseEffect(service.respondToCreditsHold(parsed)),
+        remote: ({ action, ...read }, serverId) => {
+          const own = action === "own";
+          if (
+            !remoteServers.supportsCapability(
+              serverId,
+              own ? CREDITS_HOLD_OWN_CAPABILITY : MEDIA_APPROVAL_CHOICE_CAPABILITY,
+            )
+          )
+            throw new Error(sourceText("error.team.mediaApprovalChoiceUnsupported"));
+          return runCauseEffect(
+            remoteServers.request(
+              serverId,
+              own ? CREDITS_HOLD_OWN_ROUTES.use : MEDIA_APPROVAL_CHOICE_ROUTES.hold,
+              decodeCreditsHoldResponse,
+              { method: "POST", body: own ? read : { ...read, action } },
+            ),
+          );
+        },
+      }),
+      setCreditsAskMuted: scopedHandler(parseCreditsAskMutedInput, {
+        local: ({ muted }) => runCauseEffect(creditAsks.setMuted(null, muted)),
+        remote: ({ muted }, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, MEDIA_APPROVAL_CHOICE_CAPABILITY))
+            throw new Error(sourceText("error.team.mediaApprovalChoiceUnsupported"));
+          return runCauseEffect(
+            remoteServers.request(serverId, MEDIA_APPROVAL_CHOICE_ROUTES.muted, decodeVoid, {
+              method: "POST",
+              body: { muted },
+            }),
+          );
+        },
+      }),
+      readCreditsAskMuted: scopedQueryHandler({
+        local: () => ({ muted: creditAsks.mutedFor(null) }),
+        remote: (serverId) => {
+          if (!remoteServers.supportsCapability(serverId, MEDIA_APPROVAL_CHOICE_CAPABILITY))
+            throw new Error(sourceText("error.team.mediaApprovalChoiceUnsupported"));
+          return runCauseEffect(
+            remoteServers.request(serverId, MEDIA_APPROVAL_CHOICE_ROUTES.mutedRead, decodeCreditsAskMuted, {
+              method: "POST",
+              body: {},
+            }),
+          );
+        },
+      }),
+      listPendingPrompts: scopedQueryHandler({
+        local: () => pendingPromptsWithinLimits(service.pendingPrompts()),
+        remote: (serverId) => {
+          if (!remoteServers.supportsCapability(serverId, PENDING_PROMPTS_CAPABILITY)) return [];
+          return runCauseEffect(
+            remoteServers.request(serverId, PENDING_PROMPTS_ROUTES.list, decodePendingPromptsResponse, {
+              method: "POST",
+              body: {},
+            }),
+          );
+        },
+      }),
       respondToBrowserSecret: scopedHandler(parseLocalBrowserSecretResponse, {
         local: (parsed) => runCauseEffect(service.respondToBrowserSecret(parsed)),
         remote: (parsed, serverId) => {
-          // A save goes to the Vault of the joined server, on the route that only its owner or an admin can use.
           if (parsed.decision !== "submit" || !parsed.saveToVault)
             return runCauseEffect(
               remoteServers.request(serverId, BROWSER_SECRET_RESPONSE_PATH, decodeVoid, {

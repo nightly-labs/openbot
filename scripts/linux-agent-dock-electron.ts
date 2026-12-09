@@ -1,29 +1,22 @@
-// Electron side of `scripts/linux-agent-dock-e2e.ts`. It runs the real agent dock of the app: the window
-// controller, the dock window of `main-window.ts`, the agent dock IPC handlers, the preload and the
-// built dock renderer. This process plays the main renderer: it publishes a presentation, and its own
-// full-screen window lies under the dock and counts the clicks that go through the dock.
-//
-// It reads one JSON command for each line of stdin and writes one answer line, `@@{...}`, to stdout.
-// The end of stdin quits the app.
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import { extname, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import type { AgentDockAgent, AgentDockInputRect, AgentDockPresentation } from "@openbot/contracts/ipc";
 import { IPC_ENDPOINTS } from "@openbot/contracts/ipc";
 import { Effect, Schema } from "effect";
 import { app, BrowserWindow, ipcMain, screen } from "electron";
+import type * as Koffi from "koffi";
 import { AgentDockWindowController } from "../src/main/agent-dock-window";
 import { agentDockIpcHandlers } from "../src/main/ipc/agent-dock-handlers";
 import { registerIpcGroup } from "../src/main/ipc/define-ipc-group";
 import { aboveAppsWindowKind, usesX11Windows } from "../src/main/linux-wayland-output";
 import { createAgentDockWindow, loadAgentDockRenderer } from "../src/main/main-window";
 
-// A closed output must not stop the test app with an error dialog.
 process.stdout.on("error", () => undefined);
 process.stderr.on("error", () => undefined);
 
-// The bundle is `out/linux-agent-dock-e2e/harness.cjs`: the dock window loads `out/preload/index.cjs`.
 const RENDERER_ROOT = resolve(__dirname, "..", "renderer");
 const CONTENT_TYPES: Record<string, string> = {
   ".html": "text/html",
@@ -51,6 +44,16 @@ function agent(id: string, name: string): AgentDockAgent {
 }
 
 const AGENTS = [agent("agent-1", "Ada"), agent("agent-2", "Grace"), agent("agent-3", "Linus")];
+const CHART_REPLY = [
+  "```chart",
+  "type: bar",
+  "title: Dock chart",
+  "unit: tasks",
+  "Day,Done",
+  "Mon,3",
+  "Tue,5",
+  "```",
+].join("\n");
 const PRESENTATION: AgentDockPresentation = {
   serverId: "local",
   display: { kind: "primary" },
@@ -75,6 +78,15 @@ const PRESENTATION: AgentDockPresentation = {
         body: `Hello from ${item.name}.`,
         attachments: [],
       },
+      {
+        id: `${item.id}-m2`,
+        author: "agent",
+        senderAgentId: item.id,
+        senderMember: null,
+        kind: "text",
+        body: CHART_REPLY,
+        attachments: [],
+      },
     ],
     working: false,
     wait: null,
@@ -86,12 +98,47 @@ const PRESENTATION: AgentDockPresentation = {
   results: [],
 };
 
+const SHAPE_BOUNDING = 0;
+const SHAPE_INPUT = 2;
+const requireModule = createRequire(import.meta.url);
+let readShapeAfterFirstUse: ((xid: number, kind: number) => unknown[]) | undefined;
+
+function readShape(xid: number, kind: number): unknown[] {
+  readShapeAfterFirstUse ??= (() => {
+    const koffi: typeof Koffi = requireModule("koffi");
+    const x11 = koffi.load("libX11.so.6");
+    const xext = koffi.load("libXext.so.6");
+    const rectangle = koffi.struct("E2EXShapeRectangle", {
+      x: "short",
+      y: "short",
+      width: "unsigned short",
+      height: "unsigned short",
+    });
+    const display = x11.func("void *XOpenDisplay(const char *name)")(null);
+    if (!display) throw new Error("The harness cannot open the X display to read the dock shapes.");
+    const free = x11.func("int XFree(void *data)");
+    const sync = x11.func("int XSync(void *display, int discard)");
+    const rectangles = xext.func(
+      "E2EXShapeRectangle *XShapeGetRectangles(void *display, unsigned long window, int kind, _Out_ int *count, _Out_ int *ordering)",
+    );
+    return (window: number, shapeKind: number) => {
+      sync(display, 0);
+      const count = [0];
+      const first = rectangles(display, window, shapeKind, count, [0]);
+      if (!count[0]) return [];
+      const shape = koffi.decode(first, rectangle, count[0]);
+      free(first);
+      return shape;
+    };
+  })();
+  return readShapeAfterFirstUse(xid, kind);
+}
+
 const sent: string[] = [];
 const regions: { at: number; rects: AgentDockInputRect[] }[] = [];
 const rendererErrors: string[] = [];
 const unhandled = new Set<string>();
 
-/** Serves the built renderer as the development server does, so the trusted-origin check applies. */
 function serveRenderer(): Promise<string> {
   const server = createServer((request, response) => {
     const path = decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname);
@@ -111,10 +158,6 @@ function serveRenderer(): Promise<string> {
   );
 }
 
-/**
- * The helper renderer also reads the language: the answer that a fresh profile gets. Other calls fail,
- * and the report lists them.
- */
 function registerOtherHandlers(): void {
   ipcMain.handle(IPC_ENDPOINTS.app.getAppLanguagePreference.channel, () => ({ language: "en" }));
 }
@@ -126,7 +169,6 @@ function dockWindow(): BrowserWindow | undefined {
   return BrowserWindow.getAllWindows().find((window) => window !== mainWindow && !window.isDestroyed());
 }
 
-/** The windows of the controller: the dock windows of all displays. */
 function aboveAppsWindows(): number {
   return BrowserWindow.getAllWindows().filter((window) => window !== mainWindow && !window.isDestroyed()).length;
 }
@@ -144,19 +186,21 @@ const CommandSchema = Schema.Union([
 type Command = typeof CommandSchema.Type;
 const decodeCommand = Schema.decodeUnknownSync(Schema.fromJsonString(CommandSchema));
 
-/** Answers one command of the driver. */
 async function run(command: Command): Promise<void> {
   switch (command.op) {
     case "dock": {
       const window = dockWindow();
+      const xid = window?.getNativeWindowHandle().readUInt32LE(0) ?? 0;
       answer(
         command.id,
         window && {
           bounds: window.getBounds(),
-          xid: window.getNativeWindowHandle().readUInt32LE(0),
+          xid,
           visible: window.isVisible(),
           allWorkspaces: window.isVisibleOnAllWorkspaces(),
           mainPid: process.pid,
+          boundingShape: readShape(xid, SHAPE_BOUNDING),
+          inputShape: readShape(xid, SHAPE_INPUT),
         },
       );
       return;
@@ -184,7 +228,6 @@ function answer(id: number, value: unknown): void {
   process.stdout.write(`@@${JSON.stringify({ id, ok: true, value: value ?? null })}\n`);
 }
 
-// No top-level await: Electron does not get ready until the main module has run to its end.
 void app
   .whenReady()
   .then(start)
@@ -197,7 +240,6 @@ async function start(): Promise<void> {
   process.env.ELECTRON_RENDERER_URL = await serveRenderer();
   registerOtherHandlers();
   const primary = screen.getPrimaryDisplay();
-  // The "other app" under the dock: it counts the clicks that the dock lets through.
   mainWindow = new BrowserWindow({ ...primary.bounds, frame: false, show: false, backgroundColor: "#3b4252" });
   await mainWindow.loadURL(
     `data:text/html,${encodeURIComponent(
@@ -208,7 +250,6 @@ async function start(): Promise<void> {
   );
   mainWindow.showInactive();
   controller = new AgentDockWindowController({
-    // `OPENBOT_E2E_SERVER=1` plays a self-hosted or hosted server: no window may open.
     windowKind: aboveAppsWindowKind(process.env.OPENBOT_E2E_SERVER === "1"),
     createWindow: (bounds) => {
       const window = createAgentDockWindow(bounds);
@@ -246,6 +287,7 @@ async function start(): Promise<void> {
         regions.push({ at: Date.now(), rects });
         controller.setInputRegion(rendererId, rects);
       },
+      setExtent: (rendererId, extent) => controller.setExtent(rendererId, extent),
       listDisplays: () => controller.listDisplays(),
       drag: (rendererId, phase) => controller.drag(rendererId, phase),
     },

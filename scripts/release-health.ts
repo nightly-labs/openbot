@@ -7,46 +7,6 @@ import { Schema } from "effect";
 import { connectClickHouse, credentials, type QueryResult, runQuery } from "./openpanel-sql";
 import { readScriptArguments } from "./script-arguments";
 
-// Do the computers that get a new desktop release start it and keep it running as well as the
-// release before it? This is the check before a staged rollout goes to 100% (docs/RELEASING.md).
-//
-// It compares the two releases over the same hours after each GitHub Release was published: the new
-// release from its publish time to now, and the previous release over the same number of hours from
-// its own publish time. It reads production analytics in the OpenPanel ClickHouse with the read-only
-// user (scripts/openpanel-sql.ts) and writes .openbot-build/release-health/report.json.
-//
-// Events (ANALYTICS.md):
-// - system_startup: one start of the main process that loaded its window. `workspace_ready_ms` is a
-//   finished start; `start_kind = updated` is the first start after an update install.
-// - system_unclean_exit: sent at the next start; `previous_app_version` is the release that stopped.
-// - update_action install succeeded: the renderer of the old release handed over to the installer.
-//   It has no target version: after a release is published, an install goes to that release.
-//
-// Groups: darwin, win32 and linux desktops, `server` (host_kind server on any platform), and `all`.
-//
-// Metrics and thresholds. "Worse" stops the rollout; "watch" only shows in the table.
-// - finished starts: desktop starts with a ready workspace, per start. A start that waits at sign-in
-//   or setup also counts as not finished, in both releases. Worse when the share is 3 percentage
-//   points lower and the drop is significant (one-sided z >= 3.09, p < 0.001). Watch at 1.5 points
-//   and z >= 1.645 (p < 0.05). Servers have no workspace in a window, so this metric is desktop only.
-// - crashes: unclean exits of the release in phase `running` (a crash, a force quit or a kill),
-//   without an OS restart and not while asleep, per 100 starts. Worse when 1 more per 100 starts,
-//   1.5 times as many, and z >= 3.09 (Poisson). Watch at 0.5, 1.2 times and z >= 1.645.
-// - startup crashes: the crashes in the first minute of a run. Worse at 0.5 more per 100 starts,
-//   1.5 times and z >= 3.09. Watch at 0.25, 1.2 times and z >= 1.645.
-// - quit hangs: unclean exits in phase `quitting` or `quit_timeout`, per 100 starts. Worse at 3 more,
-//   1.25 times and z >= 3.09. Watch at 1.5, 1.1 times and z >= 1.645.
-// - update arrivals: of the desktop computers that started an update install in the window, the
-//   share that then started the release. A brick shows here first. Worse when 5 points lower and
-//   z >= 3.09, or below 50% with 20 installs or more whatever the previous release did. Watch at
-//   2.5 points and z >= 1.645. Installs in the last 15 minutes of the window do not count yet.
-// - starts, computers, update installs (computers with an `updated` start) and the start time p50
-//   are not judged: they depend on the rollout share and on the hour of the day.
-// A rate needs 200 starts and an arrival share 50 installs in both releases in that group, else the
-// row is "waiting".
-//
-// Exit code: 0 when no row is worse and every metric of group `all` has enough data; 1 when a row is
-// worse; 2 for an error or a wrong argument; 3 when no row is worse but `all` is still waiting.
 const USAGE = `Usage:
   bun scripts/release-health.ts <version | latest> [options]
 Options:
@@ -60,8 +20,8 @@ Options:
 const REPOSITORY = "nightly-labs/openbot";
 const MAX_WINDOW_HOURS = 72;
 const MIN_STARTS = 200;
+const MIN_COMPUTERS = 200;
 const MIN_INSTALLS = 50;
-/** Installs this close to the end of the window can still be on their way to the new release. */
 const ARRIVAL_MARGIN_MINUTES = 15;
 const BRICK_SHARE = 0.5;
 const BRICK_MIN_INSTALLS = 20;
@@ -72,14 +32,15 @@ const DESKTOP_GROUPS = new Set(["all", "darwin", "win32", "linux"]);
 const VERSION = /^v?(\d+\.\d+\.\d+)$/u;
 const DISCORD_WEBHOOK = /^https:\/\/(?:discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[\w-]+$/u;
 const NETWORK_TIMEOUT_MS = 30_000;
+const LOOKBACK_DAYS = 60;
+const MIN_EXPOSURE_HOURS = 1;
+const MAX_EXPOSURE_HOURS = 12;
 
 type Status = "worse" | "watch" | "ok" | "waiting" | "info";
 type Unit = "count" | "share" | "per100" | "ms";
 
-/** A judged metric: how much worse counts, in its unit, and how sure the change must be. */
 interface Limit {
   readonly floor: number;
-  /** The ratio new/previous that also counts; 1 for shares, which use the floor only. */
   readonly ratio: number;
   readonly z: number;
 }
@@ -87,11 +48,11 @@ interface Limit {
 interface MetricSpec {
   readonly metric: string;
   readonly unit: Unit;
-  /** True when a lower value is worse. */
   readonly lowerIsWorse: boolean;
   readonly worse: Limit;
   readonly watch: Limit;
   readonly minN: number;
+  readonly gates: boolean;
 }
 
 const METRICS = {
@@ -102,30 +63,34 @@ const METRICS = {
     worse: { floor: 0.03, ratio: 1, z: WORSE_Z },
     watch: { floor: 0.015, ratio: 1, z: WATCH_Z },
     minN: MIN_STARTS,
+    gates: true,
   },
   crashes: {
-    metric: "crashes",
-    unit: "per100",
+    metric: "computers with a crash",
+    unit: "share",
     lowerIsWorse: false,
-    worse: { floor: 1, ratio: 1.5, z: WORSE_Z },
-    watch: { floor: 0.5, ratio: 1.2, z: WATCH_Z },
-    minN: MIN_STARTS,
+    worse: { floor: 0.01, ratio: 1.5, z: WORSE_Z },
+    watch: { floor: 0.005, ratio: 1.2, z: WATCH_Z },
+    minN: MIN_COMPUTERS,
+    gates: true,
   },
   startupCrashes: {
-    metric: "startup crashes (< 1 min)",
-    unit: "per100",
+    metric: "computers with a startup crash (< 1 min)",
+    unit: "share",
     lowerIsWorse: false,
-    worse: { floor: 0.5, ratio: 1.5, z: WORSE_Z },
-    watch: { floor: 0.25, ratio: 1.2, z: WATCH_Z },
-    minN: MIN_STARTS,
+    worse: { floor: 0.005, ratio: 1.5, z: WORSE_Z },
+    watch: { floor: 0.0025, ratio: 1.2, z: WATCH_Z },
+    minN: MIN_COMPUTERS,
+    gates: true,
   },
   quitHangs: {
-    metric: "quit hangs",
-    unit: "per100",
+    metric: "computers with a quit hang",
+    unit: "share",
     lowerIsWorse: false,
-    worse: { floor: 3, ratio: 1.25, z: WORSE_Z },
-    watch: { floor: 1.5, ratio: 1.1, z: WATCH_Z },
-    minN: MIN_STARTS,
+    worse: { floor: 0.03, ratio: 1.25, z: WORSE_Z },
+    watch: { floor: 0.015, ratio: 1.1, z: WATCH_Z },
+    minN: MIN_COMPUTERS,
+    gates: true,
   },
   arrivals: {
     metric: "update arrivals",
@@ -134,6 +99,16 @@ const METRICS = {
     worse: { floor: 0.05, ratio: 1, z: WORSE_Z },
     watch: { floor: 0.025, ratio: 1, z: WATCH_Z },
     minN: MIN_INSTALLS,
+    gates: true,
+  },
+  newInstallCrashes: {
+    metric: "new installs with a crash",
+    unit: "share",
+    lowerIsWorse: false,
+    worse: { floor: 0.01, ratio: 1.5, z: WORSE_Z },
+    watch: { floor: 0.005, ratio: 1.2, z: WATCH_Z },
+    minN: MIN_COMPUTERS,
+    gates: false,
   },
 } as const satisfies Record<string, MetricSpec>;
 
@@ -146,7 +121,6 @@ interface Window {
   readonly version: string;
   readonly from: string;
   readonly to: string;
-  /** The end of the install window for arrivals: earlier when a newer release came out before `to`. */
   readonly installsTo: string;
 }
 
@@ -156,11 +130,11 @@ interface Row {
   readonly unit: Unit;
   readonly previous: number | null;
   readonly next: number | null;
-  /** The sample of the metric: starts, or installs for arrivals. */
   readonly previousN: number;
   readonly nextN: number;
   readonly z: number | null;
   readonly status: Status;
+  readonly unscaled?: true;
 }
 
 interface Report {
@@ -168,6 +142,7 @@ interface Report {
   readonly next: Release;
   readonly previous: Release;
   readonly hours: number;
+  readonly exposureHours: number;
   readonly windows: { readonly previous: Window; readonly next: Window };
   readonly thresholds: typeof METRICS;
   readonly rows: readonly Row[];
@@ -175,8 +150,6 @@ interface Report {
   readonly result: "pass" | "worse" | "waiting";
   readonly exitCode: 0 | 1 | 3;
 }
-
-// --- GitHub releases --------------------------------------------------------------------------------
 
 const decodeReleases = Schema.decodeUnknownSync(
   Schema.fromJsonString(
@@ -235,7 +208,6 @@ async function publishedReleases(): Promise<Release[]> {
 interface Pair {
   readonly next: Release;
   readonly previous: Release;
-  /** When the first release newer than `next` was published, if one is. */
   readonly nextFollowedAt: string | undefined;
   readonly previousFollowedAt: string | undefined;
 }
@@ -251,19 +223,15 @@ function pickReleases(releases: readonly Release[], wanted: string, wantedPrevio
   if (compareVersions(previous.version, next.version) >= 0) {
     throw new Error(`--previous must be older than ${next.version}.`);
   }
-  // After a newer release is out, an install goes to that release, so it ends the install window.
   const followedAt = (release: Release) =>
     sorted.findLast((other) => compareVersions(other.version, release.version) > 0)?.publishedAt;
   return { next, previous, nextFollowedAt: followedAt(next), previousFollowedAt: followedAt(previous) };
 }
 
-// --- SQL --------------------------------------------------------------------------------------------
-
 const environment = "properties['environment'] = 'production'";
 const group = "if(properties['host_kind'] = 'server', 'server', properties['platform'])";
 const number = (key: string) => `toFloat64OrNull(properties['${key}'])`;
 
-/** ClickHouse DateTime literal from an ISO time, in whole seconds (the column is UTC). */
 function at(iso: string): string {
   return `toDateTime('${iso.slice(0, 19).replace("T", " ")}', 'UTC')`;
 }
@@ -272,13 +240,13 @@ function inWindow(window: Window, versionColumn: string, end = window.to): strin
   return `(${versionColumn} = '${window.version}' AND created_at >= ${at(window.from)} AND created_at < ${at(end)})`;
 }
 
+const knownDesktopStart = "properties['host_kind'] != 'server' AND properties['start_kind'] != 'unknown'";
+
 const startsSql = (windows: readonly Window[]) => `SELECT
   properties['app_version'] AS version,
   ${group} AS grp,
   count() AS starts,
   uniqExact(profile_id) AS computers,
-  countIf(properties['host_kind'] != 'server') AS desktop_starts,
-  countIf(properties['host_kind'] != 'server' AND isNotNull(${number("workspace_ready_ms")})) AS finished,
   uniqExactIf(profile_id, properties['start_kind'] = 'updated') AS updated_computers,
   quantileExactIf(0.5)(${number("workspace_ready_ms")}, properties['host_kind'] != 'server') AS ready_p50
 FROM events
@@ -289,35 +257,132 @@ GROUP BY version, grp WITH ROLLUP`;
 const crash =
   "properties['phase'] = 'running' AND properties['os_restarted'] != 'true' AND properties['ended_asleep'] != 'true'";
 
+const startupCrash = `${crash} AND properties['uptime_class'] = 'lt1m'`;
+const quitHang = "properties['phase'] IN ('quitting', 'quit_timeout')";
+const sameVersion = "properties['app_version'] = properties['previous_app_version']";
+
 const exitsSql = (windows: readonly Window[]) => `SELECT
   properties['previous_app_version'] AS version,
   ${group} AS grp,
   countIf(${crash}) AS crashes,
-  countIf(${crash} AND properties['uptime_class'] = 'lt1m') AS startup_crashes,
-  countIf(properties['phase'] IN ('quitting', 'quit_timeout')) AS quit_hangs
+  countIf(${startupCrash}) AS startup_crashes,
+  countIf(${quitHang}) AS quit_hangs
 FROM events
 WHERE name = 'system_unclean_exit' AND ${environment}
+  AND ${sameVersion}
   AND (${windows.map((window) => inWindow(window, "properties['previous_app_version']")).join(" OR ")})
 GROUP BY version, grp WITH ROLLUP`;
 
-// One row per computer and target release: the first install it started in the window. It arrived
-// when it sent a start of that release at or after the install. The profile is an account for a user
-// who shares analytics, so "at or after" also keeps another computer of the account from counting.
+function earlierSql(window: Window): string {
+  return `SELECT DISTINCT profile_id FROM events
+    WHERE name IN ('system_startup', 'desktop_app_opened', 'system_unclean_exit') AND ${environment}
+      AND created_at >= ${at(window.from)} - INTERVAL ${LOOKBACK_DAYS} DAY AND created_at < ${at(window.from)}`;
+}
+
+const exposureSql = (windows: readonly Window[], exposureHours: number) =>
+  windows
+    .map((window) => {
+      const exposure = `INTERVAL ${Math.round(exposureHours * 3600)} SECOND`;
+      const compared = windows.map((other) => `'${other.version}'`).join(", ");
+      return `SELECT '${window.version}' AS version, role, grp, cohort, count() AS computers,
+  countIf(crashed > 0) AS crashed_computers,
+  countIf(startup_crashed > 0) AS startup_crashed_computers,
+  countIf(quit_hung > 0) AS quit_hung_computers
+FROM (
+  WITH activity AS (
+    SELECT profile_id, created_at, toUInt8(name != 'system_unclean_exit') AS opened,
+      toUInt8(properties['host_kind'] = 'server') AS server, properties['platform'] AS platform,
+      if(name = 'system_unclean_exit', properties['previous_app_version'], properties['app_version']) AS ran_version,
+      toUInt8(ran_version = '${window.version}') AS tested,
+      toUInt8(ran_version IN (${compared})) AS compared,
+      toUInt8(name = 'system_unclean_exit' AND ${sameVersion} AND ${crash}) AS crashed,
+      toUInt8(name = 'system_unclean_exit' AND ${sameVersion} AND ${startupCrash}) AS startup_crashed,
+      toUInt8(name = 'system_unclean_exit' AND ${sameVersion} AND ${quitHang}) AS quit_hung
+    FROM events
+    WHERE name IN ('system_startup', 'desktop_app_opened', 'system_unclean_exit') AND ${environment}
+      AND created_at >= ${at(window.from)} AND created_at < ${at(window.to)}
+  ),
+  computers AS (
+    SELECT profile_id,
+      multiIf(max(server) = 1, 'server', anyIf(platform, platform != '') = '', 'unknown', anyIf(platform, platform != '')) AS grp,
+      max(tested) AS ran_tested,
+      max(compared) AS ran_compared,
+      if(ran_tested = 1, minIf(created_at, tested = 1), minIf(created_at, opened = 1)) AS started_at
+    FROM activity
+    GROUP BY profile_id
+    HAVING (ran_tested = 1 OR ran_compared = 0)
+      AND started_at >= ${at(window.from)} AND started_at < ${at(window.to)} - ${exposure}
+  ),
+  earlier AS (${earlierSql(window)}),
+  exits AS (
+    SELECT activity.profile_id AS profile_id,
+      max(activity.crashed) AS crashed, max(activity.startup_crashed) AS startup_crashed, max(activity.quit_hung) AS quit_hung
+    FROM activity INNER JOIN computers ON activity.profile_id = computers.profile_id
+    WHERE activity.tested = computers.ran_tested
+      AND activity.created_at >= computers.started_at AND activity.created_at < computers.started_at + ${exposure}
+    GROUP BY activity.profile_id
+  )
+  SELECT computers.grp AS grp,
+    if(computers.ran_tested = 1, 'release', 'other') AS role,
+    if(computers.profile_id IN (SELECT profile_id FROM earlier), 'existing', 'new') AS cohort,
+    exits.crashed AS crashed, exits.startup_crashed AS startup_crashed, exits.quit_hung AS quit_hung
+  FROM computers LEFT JOIN exits ON computers.profile_id = exits.profile_id
+)
+GROUP BY GROUPING SETS ((role, grp, cohort), (role, cohort))`;
+    })
+    .join("\nUNION ALL\n");
+
+const finishedSql = (windows: readonly Window[]) =>
+  windows
+    .map(
+      (window) => `SELECT '${window.version}' AS version, grp, kind, count() AS starts, countIf(finished) AS finished
+FROM (
+  SELECT if(properties['platform'] = '', 'unknown', properties['platform']) AS grp,
+    properties['start_kind'] AS kind, isNotNull(${number("workspace_ready_ms")}) AS finished
+  FROM events
+  WHERE name = 'system_startup' AND ${environment} AND ${knownDesktopStart}
+    AND ${inWindow(window, "properties['app_version']")}
+    AND profile_id IN (${earlierSql(window)})
+)
+GROUP BY GROUPING SETS ((grp, kind), (kind))`,
+    )
+    .join("\nUNION ALL\n");
+
 const arrivalsSql = (windows: readonly Window[]) => {
   const target = `multiIf(${windows
     .map((window) => `created_at >= ${at(window.from)} AND created_at < ${at(window.installsTo)}, '${window.version}'`)
     .join(", ")}, '')`;
-  return `SELECT
-  installs.version AS version,
-  installs.grp AS grp,
-  count() AS installs,
-  countIf(starts.last_start >= installs.installed_at) AS arrived
+  const deadline = `multiIf(${windows
+    .map((window) => `installs.version = '${window.version}', ${at(window.to)}`)
+    .join(", ")}, ${at(windows[0]?.from ?? "")})`;
+  const firstFrom = at(windows.map((window) => window.from).sort()[0] ?? "");
+  const lastTo = at(
+    windows
+      .map((window) => window.to)
+      .sort()
+      .at(-1) ?? "",
+  );
+  return `SELECT version, grp, count() AS installs, countIf(arrived) AS arrived
 FROM (
-  SELECT profile_id, ${target} AS version, any(properties['platform']) AS grp, min(created_at) AS installed_at
+  SELECT
+    installs.version AS version,
+    installs.grp AS grp,
+    max(
+      starts.started_at >= installs.installed_at
+      AND starts.started_at < ${deadline}
+      AND starts.version != installs.from_version
+    ) AS arrived
+  FROM (
+  SELECT
+    profile_id,
+    ${target} AS version,
+    any(properties['platform']) AS grp,
+    min(created_at) AS installed_at,
+    argMin(properties['app_version'], created_at) AS from_version
   FROM events
   WHERE name = 'update_action' AND ${environment}
     AND properties['action'] = 'install' AND properties['result'] = 'succeeded'
-    AND created_at >= ${at(windows.map((window) => window.from).sort()[0] ?? "")}
+    AND created_at >= ${firstFrom}
     AND created_at < ${at(
       windows
         .map((window) => window.installsTo)
@@ -326,18 +391,17 @@ FROM (
     )}
     AND version != '' AND properties['app_version'] != version
   GROUP BY profile_id, version
-) AS installs
-LEFT JOIN (
-  SELECT profile_id, properties['app_version'] AS version, max(created_at) AS last_start
-  FROM events
-  WHERE name = 'system_startup' AND ${environment}
-    AND (${windows.map((window) => inWindow(window, "properties['app_version']")).join(" OR ")})
-  GROUP BY profile_id, version
-) AS starts ON installs.profile_id = starts.profile_id AND installs.version = starts.version
+  ) AS installs
+  LEFT JOIN (
+    SELECT profile_id, properties['app_version'] AS version, created_at AS started_at
+    FROM events
+    WHERE name = 'system_startup' AND ${environment}
+      AND created_at >= ${firstFrom} AND created_at < ${lastTo}
+  ) AS starts ON installs.profile_id = starts.profile_id
+  GROUP BY installs.profile_id, installs.version, installs.grp
+)
 GROUP BY version, grp WITH ROLLUP`;
 };
-
-// --- Comparison -------------------------------------------------------------------------------------
 
 type ResultRow = QueryResult["data"][number];
 
@@ -347,26 +411,31 @@ function value(row: ResultRow | undefined, column: string): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-/** The row of a version and group. WITH ROLLUP gives the version total an empty group: `all`. */
+function inGroup(row: ResultRow, groupName: string): boolean {
+  return groupName === "all" ? row.grp === "" : row.grp === groupName;
+}
+
 function find(result: QueryResult, version: string, groupName: string): ResultRow | undefined {
+  return result.data.find((row) => row.version === version && inGroup(row, groupName));
+}
+
+function findExposed(
+  result: QueryResult,
+  version: string,
+  groupName: string,
+  role: "release" | "other",
+  cohort: "existing" | "new",
+): ResultRow | undefined {
   return result.data.find(
-    (row) => row.version === version && (groupName === "all" ? row.grp === "" : row.grp === groupName),
+    (row) => row.version === version && inGroup(row, groupName) && row.role === role && row.cohort === cohort,
   );
 }
 
-/** One-sided two-proportion z: how sure the share fell. */
 function shareDropZ(previous: number, previousN: number, next: number, nextN: number): number {
   const pooled = (previous * previousN + next * nextN) / (previousN + nextN);
   const error = Math.sqrt(pooled * (1 - pooled) * (1 / previousN + 1 / nextN));
   if (error === 0) return previous > next ? Number.POSITIVE_INFINITY : 0;
   return (previous - next) / error;
-}
-
-/** One-sided Poisson z for two event counts per start: how sure the rate rose. */
-function rateRiseZ(previousCount: number, previousStarts: number, nextCount: number, nextStarts: number): number {
-  const error = Math.sqrt(previousCount / previousStarts ** 2 + nextCount / nextStarts ** 2);
-  if (error === 0) return 0;
-  return (nextCount / nextStarts - previousCount / previousStarts) / error;
 }
 
 function judge(spec: MetricSpec, previous: number, next: number, z: number): Status {
@@ -375,71 +444,190 @@ function judge(spec: MetricSpec, previous: number, next: number, z: number): Sta
     if (spec.lowerIsWorse) return previous - next >= limit.floor;
     return next - previous >= limit.floor && next >= previous * limit.ratio;
   };
-  if (meets(spec.worse)) return "worse";
+  if (meets(spec.worse)) return spec.gates ? "worse" : "watch";
   return meets(spec.watch) ? "watch" : "ok";
 }
 
-function shareRow(
-  groupName: string,
-  spec: MetricSpec,
-  counts: { previous: number; previousN: number; next: number; nextN: number },
-  brick = false,
-): Row {
-  const previous = counts.previousN > 0 ? counts.previous / counts.previousN : null;
-  const next = counts.nextN > 0 ? counts.next / counts.nextN : null;
+interface KindCounts {
+  readonly previousStarts: number;
+  readonly previousFinished: number;
+  readonly nextStarts: number;
+  readonly nextFinished: number;
+}
+
+function adjustedVariance(successes: number, total: number): number {
+  const share = (successes + 1) / (total + 2);
+  return (share * (1 - share)) / total;
+}
+
+function kindWeightedFinishedRow(groupName: string, kinds: readonly KindCounts[]): Row {
+  const spec = METRICS.finished;
+  const shared = kinds.filter((kind) => kind.previousStarts > 0 && kind.nextStarts > 0);
+  const previousN = shared.reduce((total, kind) => total + kind.previousStarts, 0);
+  const nextN = shared.reduce((total, kind) => total + kind.nextStarts, 0);
+  const base = { group: groupName, metric: spec.metric, unit: spec.unit, previousN, nextN };
+  if (previousN === 0 || nextN === 0) return { ...base, previous: null, next: null, z: null, status: "waiting" };
+  const previousFinished = shared.reduce((total, kind) => total + kind.previousFinished, 0);
+  const previous = previousFinished / previousN;
+  let next = 0;
+  let nextVariance = 0;
+  for (const kind of shared) {
+    const weight = kind.previousStarts / previousN;
+    next += weight * (kind.nextFinished / kind.nextStarts);
+    nextVariance += weight * weight * adjustedVariance(kind.nextFinished, kind.nextStarts);
+  }
+  if (previousN < spec.minN || nextN < spec.minN) return { ...base, previous, next, z: null, status: "waiting" };
+  const error = Math.sqrt(adjustedVariance(previousFinished, previousN) + nextVariance);
+  const z = (previous - next) / error;
+  return { ...base, previous, next, z, status: judge(spec, previous, next, z) };
+}
+
+function shareRow(groupName: string, spec: MetricSpec, counts: ShareCounts, brick = false): Row {
+  const previous = counts.previousN > 0 ? Math.min(1, counts.previous / counts.previousN) : null;
+  const next = counts.nextN > 0 ? Math.min(1, counts.next / counts.nextN) : null;
   const base = { group: groupName, metric: spec.metric, unit: spec.unit, previous, next };
   const sizes = { previousN: counts.previousN, nextN: counts.nextN };
-  // A release that most updating computers do not reach is a brick, whatever the previous release did.
   if (brick && next !== null && counts.nextN >= BRICK_MIN_INSTALLS && next < BRICK_SHARE) {
     return { ...base, ...sizes, z: null, status: "worse" };
   }
   if (previous === null || next === null || counts.previousN < spec.minN || counts.nextN < spec.minN) {
     return { ...base, ...sizes, z: null, status: "waiting" };
   }
-  const z = shareDropZ(previous, counts.previousN, next, counts.nextN);
+  const drop = shareDropZ(previous, counts.previousN, next, counts.nextN);
+  const z = spec.lowerIsWorse ? drop : -drop;
   return { ...base, ...sizes, z, status: judge(spec, previous, next, z) };
 }
 
-function rateRow(
-  groupName: string,
-  spec: MetricSpec,
-  counts: { previous: number; previousN: number; next: number; nextN: number },
-): Row {
-  const previous = counts.previousN > 0 ? (counts.previous / counts.previousN) * 100 : null;
-  const next = counts.nextN > 0 ? (counts.next / counts.nextN) * 100 : null;
-  const base = { group: groupName, metric: spec.metric, unit: spec.unit, previous, next };
-  const sizes = { previousN: counts.previousN, nextN: counts.nextN };
-  if (previous === null || next === null || counts.previousN < spec.minN || counts.nextN < spec.minN) {
-    return { ...base, ...sizes, z: null, status: "waiting" };
+interface ShareCounts {
+  readonly previous: number;
+  readonly previousN: number;
+  readonly next: number;
+  readonly nextN: number;
+}
+
+function smoothedShare(count: number, total: number): number {
+  return (count + 0.5) / (total + 1);
+}
+
+function logVariance(count: number, total: number): number {
+  const share = smoothedShare(count, total);
+  return (1 - share) / ((total + 1) * share);
+}
+
+function calendarAdjustedRow(groupName: string, spec: MetricSpec, counts: ShareCounts, reference: ShareCounts): Row {
+  if (
+    counts.previousN < spec.minN ||
+    counts.nextN < spec.minN ||
+    reference.previousN < MIN_COMPUTERS ||
+    reference.nextN < MIN_COMPUTERS
+  ) {
+    return { ...shareRow(groupName, spec, counts), unscaled: true };
   }
-  const z = rateRiseZ(counts.previous, counts.previousN, counts.next, counts.nextN);
-  return { ...base, ...sizes, z, status: judge(spec, previous, next, z) };
+  const factor =
+    smoothedShare(reference.next, reference.nextN) / smoothedShare(reference.previous, reference.previousN);
+  const previous = Math.min(1, (counts.previous / counts.previousN) * factor);
+  const next = Math.min(1, counts.next / counts.nextN);
+  const logChange =
+    Math.log(smoothedShare(counts.next, counts.nextN)) -
+    Math.log(smoothedShare(counts.previous, counts.previousN)) -
+    Math.log(factor);
+  const error = Math.sqrt(
+    logVariance(counts.next, counts.nextN) +
+      logVariance(counts.previous, counts.previousN) +
+      logVariance(reference.next, reference.nextN) +
+      logVariance(reference.previous, reference.previousN),
+  );
+  const z = logChange / error;
+  return {
+    group: groupName,
+    metric: spec.metric,
+    unit: spec.unit,
+    previous,
+    next,
+    previousN: counts.previousN,
+    nextN: counts.nextN,
+    z,
+    status: judge(spec, previous, next, z),
+  };
 }
 
-function infoRow(groupName: string, metric: string, unit: Unit, previous: number, next: number): Row {
+function perStartRow(groupName: string, metric: string, events: Counts, starts: Counts): Row {
+  const per100 = (count: number, total: number) => (total > 0 ? (count / total) * 100 : 0);
+  return infoRow(
+    groupName,
+    metric,
+    "per100",
+    per100(events.previous, starts.previous),
+    per100(events.next, starts.next),
+  );
+}
+
+function infoRow(groupName: string, metric: string, unit: Unit, previous: number | null, next: number | null): Row {
   return { group: groupName, metric, unit, previous, next, previousN: 0, nextN: 0, z: null, status: "info" };
 }
 
-function compare(
+interface Counts {
+  readonly previous: number;
+  readonly next: number;
+}
+
+interface Results {
+  readonly starts: QueryResult;
+  readonly exits: QueryResult;
+  readonly arrivals: QueryResult;
+  readonly exposed: QueryResult;
+  readonly finished: QueryResult;
+}
+
+function finishedKinds(
+  finished: QueryResult,
   versions: { previous: string; next: string },
-  starts: QueryResult,
-  exits: QueryResult,
-  arrivals: QueryResult,
-): Row[] {
+  groupName: string,
+): KindCounts[] {
+  const kinds = new Set(finished.data.filter((row) => inGroup(row, groupName)).map((row) => String(row.kind)));
+  return [...kinds].map((kind) => {
+    const pick = (version: string) =>
+      finished.data.find((row) => row.version === version && inGroup(row, groupName) && row.kind === kind);
+    return {
+      previousStarts: value(pick(versions.previous), "starts"),
+      previousFinished: value(pick(versions.previous), "finished"),
+      nextStarts: value(pick(versions.next), "starts"),
+      nextFinished: value(pick(versions.next), "finished"),
+    };
+  });
+}
+
+function compare(versions: { previous: string; next: string }, results: Results): Row[] {
+  const { starts, exits, arrivals, exposed } = results;
   return GROUPS.flatMap((groupName) => {
     const pick = (result: QueryResult, column: string) => ({
       previous: value(find(result, versions.previous, groupName), column),
       next: value(find(result, versions.next, groupName), column),
     });
-    const startCount = pick(starts, "starts");
-    const desktopStarts = pick(starts, "desktop_starts");
-    const per = (column: string, total: { previous: number; next: number }) => {
-      const events = pick(exits, column);
-      return { previous: events.previous, previousN: total.previous, next: events.next, nextN: total.next };
+    const ofExposed = (role: "release" | "other", cohort: "existing" | "new", column: string): ShareCounts => {
+      const previousRow = findExposed(exposed, versions.previous, groupName, role, cohort);
+      const nextRow = findExposed(exposed, versions.next, groupName, role, cohort);
+      return {
+        previous: value(previousRow, column),
+        previousN: value(previousRow, "computers"),
+        next: value(nextRow, column),
+        nextN: value(nextRow, "computers"),
+      };
     };
+    const startCount = pick(starts, "starts");
+    const existing = ofExposed("release", "existing", "computers");
+    const fresh = ofExposed("release", "new", "computers");
     const rows: Row[] = [
       infoRow(groupName, "starts", "count", startCount.previous, startCount.next),
       infoRow(groupName, "computers", "count", pick(starts, "computers").previous, pick(starts, "computers").next),
+      infoRow(
+        groupName,
+        "computers measured",
+        "count",
+        existing.previousN + fresh.previousN,
+        existing.nextN + fresh.nextN,
+      ),
+      infoRow(groupName, "new installs", "count", fresh.previousN, fresh.nextN),
       infoRow(
         groupName,
         "update installs",
@@ -449,22 +637,33 @@ function compare(
       ),
     ];
     if (DESKTOP_GROUPS.has(groupName)) {
-      const finished = pick(starts, "finished");
       const ready = pick(starts, "ready_p50");
       rows.push(infoRow(groupName, "start time p50", "ms", ready.previous, ready.next));
-      rows.push(
-        shareRow(groupName, METRICS.finished, {
-          previous: finished.previous,
-          previousN: desktopStarts.previous,
-          next: finished.next,
-          nextN: desktopStarts.next,
-        }),
-      );
+      rows.push(kindWeightedFinishedRow(groupName, finishedKinds(results.finished, versions, groupName)));
     }
+    const referenceCrashes = ofExposed("other", "existing", "crashed_computers");
+    const adjusted = (spec: MetricSpec, column: string) =>
+      calendarAdjustedRow(
+        groupName,
+        spec,
+        ofExposed("release", "existing", column),
+        ofExposed("other", "existing", column),
+      );
     rows.push(
-      rateRow(groupName, METRICS.crashes, per("crashes", startCount)),
-      rateRow(groupName, METRICS.startupCrashes, per("startup_crashes", startCount)),
-      rateRow(groupName, METRICS.quitHangs, per("quit_hangs", startCount)),
+      infoRow(
+        groupName,
+        "other versions: computers with a crash",
+        "share",
+        referenceCrashes.previousN > 0 ? referenceCrashes.previous / referenceCrashes.previousN : null,
+        referenceCrashes.nextN > 0 ? referenceCrashes.next / referenceCrashes.nextN : null,
+      ),
+      adjusted(METRICS.crashes, "crashed_computers"),
+      perStartRow(groupName, "crashes per 100 starts", pick(exits, "crashes"), startCount),
+      adjusted(METRICS.startupCrashes, "startup_crashed_computers"),
+      perStartRow(groupName, "startup crashes per 100 starts", pick(exits, "startup_crashes"), startCount),
+      adjusted(METRICS.quitHangs, "quit_hung_computers"),
+      perStartRow(groupName, "quit hangs per 100 starts", pick(exits, "quit_hangs"), startCount),
+      shareRow(groupName, METRICS.newInstallCrashes, ofExposed("release", "new", "crashed_computers")),
     );
     if (DESKTOP_GROUPS.has(groupName)) {
       const installs = pick(arrivals, "installs");
@@ -480,6 +679,10 @@ function compare(
     }
     return rows;
   });
+}
+
+function exposureHours(hours: number): number {
+  return Math.min(MAX_EXPOSURE_HOURS, Math.max(MIN_EXPOSURE_HOURS, hours / 2));
 }
 
 function windows(pair: Pair, hours: number): { previous: Window; next: Window } {
@@ -507,31 +710,33 @@ async function buildReport(releases: Pair, requestedHours: number | undefined, n
   const both = [pair.previous, pair.next];
   const { user, password } = await credentials();
   const connection = await connectClickHouse();
-  let results: { starts: QueryResult; exits: QueryResult; arrivals: QueryResult };
+  let results: Results;
   try {
     const query = (sql: string) => runQuery(connection, { user, password, sql, showIdentifiers: false });
-    // The read-only user may run 2 queries at a time, and a person can be using one.
     const starts = await query(startsSql(both));
     const exits = await query(exitsSql(both));
     const arrivals = await query(arrivalsSql(both));
-    results = { starts, exits, arrivals };
+    const exposed = await query(exposureSql(both, exposureHours(hours)));
+    const finished = await query(finishedSql(both));
+    results = { starts, exits, arrivals, exposed, finished };
   } finally {
     connection.close();
   }
-  const rows = compare(
-    { previous: previous.version, next: next.version },
-    results.starts,
-    results.exits,
-    results.arrivals,
-  );
+  const rows = compare({ previous: previous.version, next: next.version }, results);
   const worse = rows.filter((row) => row.status === "worse");
-  const allWaiting = rows.some((row) => row.group === "all" && row.status === "waiting");
+  const gating = new Set<string>(
+    Object.values(METRICS)
+      .filter((spec) => spec.gates)
+      .map((spec) => spec.metric),
+  );
+  const allWaiting = rows.some((row) => row.group === "all" && row.status === "waiting" && gating.has(row.metric));
   const result = worse.length > 0 ? "worse" : allWaiting ? "waiting" : "pass";
   return {
     generatedAt: new Date(now).toISOString(),
     next,
     previous,
     hours,
+    exposureHours: exposureHours(hours),
     windows: pair,
     thresholds: METRICS,
     rows,
@@ -541,11 +746,13 @@ async function buildReport(releases: Pair, requestedHours: number | undefined, n
   };
 }
 
-// --- Output -----------------------------------------------------------------------------------------
+function shareDigits(amount: number): 1 | 2 {
+  return amount < 0.1 ? 2 : 1;
+}
 
 function format(unit: Unit, amount: number | null): string {
   if (amount === null) return "-";
-  if (unit === "share") return `${(amount * 100).toFixed(1)}%`;
+  if (unit === "share") return `${(amount * 100).toFixed(shareDigits(amount))}%`;
   if (unit === "per100") return amount.toFixed(2);
   if (unit === "ms") return amount === 0 ? "-" : `${(amount / 1000).toFixed(1)} s`;
   return String(Math.round(amount));
@@ -555,7 +762,8 @@ function change(row: Row): string {
   if (row.previous === null || row.next === null) return "-";
   if (row.unit === "share") {
     const points = (row.next - row.previous) * 100;
-    return `${points > 0 ? "+" : ""}${points.toFixed(1)} pp`;
+    const digits = shareDigits(Math.max(row.previous, row.next));
+    return `${points > 0 ? "+" : ""}${points.toFixed(digits)} pp`;
   }
   if (row.unit === "per100") {
     const difference = row.next - row.previous;
@@ -575,7 +783,7 @@ function table(report: Report): string[] {
     format(row.unit, row.previous),
     format(row.unit, row.next),
     change(row),
-    row.status === "info" ? "" : `${row.previousN}/${row.nextN}`,
+    row.status === "info" ? "" : `${row.previousN}/${row.nextN}${row.unscaled ? " *" : ""}`,
   ]);
   const widths = header.map((name, index) => Math.max(name.length, ...rows.map((row) => row[index]?.length ?? 0)));
   const line = (cells: readonly string[]) =>
@@ -597,7 +805,7 @@ function verdict(report: Report): string {
 function summary(report: Report): string {
   return `Release health: ${report.next.version} against ${report.previous.version}, the first ${report.hours.toFixed(1)} h after each release (production)
 ${verdict(report)}
-"!" worse, "?" to watch, "~" not enough data. Rates are per 100 starts; n is starts, or installs for arrivals.`;
+"!" worse, "?" to watch, "~" not enough data. A new install is a computer not seen in the ${LOOKBACK_DAYS} days before the window; new installs only show "?", because their number and mix change with each release. n is starts of computers that are not new, with a known start kind, for finished starts (the new release weighted by the start kinds of the previous one); computers that are not new for crash and hang shares ("computers measured"), each measured for the ${report.exposureHours.toFixed(1)} h after its first start of the release (a crash counts when its report, sent at the next start, comes in these hours), with the previous release scaled by how much the same share changed for the computers that are not new and ran neither release ("other versions", measured from their first start in the window), so a change that hits all versions at that time does not count ("*": not scaled, fewer than ${MIN_COMPUTERS} other computers); new installs for their crash share; and installs for arrivals. Rows per 100 starts are for information only.`;
 }
 
 function buildDirectory(): string {
@@ -627,7 +835,6 @@ async function sendDiscord(title: string, description: string): Promise<void> {
       signal: AbortSignal.timeout(NETWORK_TIMEOUT_MS),
     });
   } catch {
-    // The error text can contain the URL, which holds the webhook token.
     throw new Error("Cannot reach the Discord webhook, or it did not answer in time.");
   }
   if (!response.ok) throw new Error(`The Discord webhook returned HTTP ${response.status}.`);
@@ -645,10 +852,6 @@ function discordText(report: Report): string {
   ].join("\n");
 }
 
-/**
- * The state is in the GitHub Actions cache, which pull requests of this public repository can read.
- * It is an HMAC of the worse rows, keyed by the private webhook URL, so it shows nothing.
- */
 function fingerprint(report: Report): string {
   const rows = report.worse.map((row) => `${row.group}|${row.metric}`).sort();
   return createHmac("sha256", process.env.RELEASE_REGRESSION_WEBHOOK_URL ?? "")
@@ -701,7 +904,6 @@ async function main(): Promise<void> {
     const path = await writeReport(report);
     let sent = false;
     if (discord && report.result !== "worse" && parsed.values.state) {
-      // The release is good again: a later worse result posts again, also with the same rows.
       await mkdir(dirname(parsed.values.state), { recursive: true });
       await writeFile(parsed.values.state, "\n");
     }
@@ -719,7 +921,6 @@ async function main(): Promise<void> {
       }
     }
     if (quiet) {
-      // Public log: the result word only, no numbers.
       process.stdout.write(`Release health: ${report.result}${sent ? "; sent to Discord" : ""}.\n`);
     } else {
       process.stdout.write(`${summary(report)}\n\n${table(report).join("\n")}\n\n${path}\n`);

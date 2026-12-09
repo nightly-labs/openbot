@@ -9,6 +9,7 @@ import { messages as attachment } from "./attachment";
 import { messages as billing } from "./billing";
 import { messages as browser } from "./browser";
 import { messages as channel } from "./channel";
+import { messages as chart } from "./chart";
 import { messages as chat } from "./chat";
 import { messages as composer } from "./composer";
 import { messages as computerUse } from "./computerUse";
@@ -16,8 +17,10 @@ import { messages as connector } from "./connector";
 import { messages as conversation } from "./conversation";
 import { messages as crm } from "./crm";
 import { messages as customProvider } from "./customProvider";
-import { messages as diagram } from "./diagram";
+import { messages as dashboard } from "./dashboard";
 import { messages as dialog } from "./dialog";
+import { messages as email } from "./email";
+import { messages as extension } from "./extension";
 import { messages as files } from "./files";
 import { messages as importAgent } from "./import";
 import { messages as island } from "./island";
@@ -52,19 +55,8 @@ import { messages as vault } from "./vault";
 import { messages as webClient } from "./webClient";
 import { messages as window } from "./window";
 import { messages as workflow } from "./workflow";
+import { messages as wrapped } from "./wrapped";
 
-/**
- * Italian. Written from the English source: a key that is missing here renders its English source.
- *
- * Notes for a reviewer. The text addresses the user with the informal *tu*, and buttons and menu
- * items use the imperative («Apri», «Salva»), as Apple's Italian interface does. Labels stay short.
- * Typography follows Italian convention: quoted words use «caporali», and the ellipsis is the
- * single character …. Plurals fill the one and other forms. Product names stay as they are, and so
- * do the English words an Italian user already reads in this kind of app: skill, routine, provider,
- * server, host, chat, plugin, prompt, token, tool, workspace.
- *
- * This is the desktop catalog: shared keys, source text, and every desktop area.
- */
 export const it = {
   ...shared,
   ...source,
@@ -100,12 +92,13 @@ export const it = {
   ...mcp,
   ...messaging,
   ...webClient,
+  ...extension,
   ...account,
   ...onboarding,
   ...usage,
   ...sidebar,
   ...channel,
-  ...diagram,
+  ...chart,
   ...workflow,
   ...agent,
   ...agentTemplate,
@@ -118,4 +111,7 @@ export const it = {
   ...uiBlock,
   ...sitePage,
   ...crm,
+  ...dashboard,
+  ...email,
+  ...wrapped,
 } as const satisfies PartialTranslation<AppMessages>;

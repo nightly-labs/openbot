@@ -1,11 +1,10 @@
-// The messaging payloads. No message here quotes the input.
-
 import type {
   AddMessagingOrchestratorInput,
   AddTelegramOrchestratorInput,
   AnswerWhatsAppRequestInput,
   ConnectorMessagingPlatform,
   ConnectTelegramChatInput,
+  ConnectWhatsAppAgentInput,
   HostAddMessagingOrchestratorInput,
   HostMessagingConnectInput,
   HostMessagingPlatformInput,
@@ -15,7 +14,9 @@ import type {
   RemoveWhatsAppSenderInput,
   SetDiscordAccessInput,
   SetMessagingEnabledInput,
+  SetWhatsAppGroupEveryMessageInput,
   SetWhatsAppOwnNumberInput,
+  SetWhatsAppSenderReadOnlyInput,
   SetWhatsAppStatusReactionsInput,
   SetWhatsAppWorkingMessageInput,
   StartWhatsAppLinkInput,
@@ -28,10 +29,12 @@ import {
   isReasoningEffort,
   isWhatsAppSender,
   parseDiscordAllowedRoles,
+  parseWhatsAppAgentToken,
   parseWhatsAppPhoneNumber,
   parseWhatsAppRequestCode,
 } from "@openbot/contracts/ipc";
 import { isBoolean, isOneOf } from "@openbot/contracts/runtime-values";
+import { sourceText } from "@openbot/i18n/source";
 import { isObject, requireString } from "./validation";
 
 export function parseMessagingWorkspaceInput(value: unknown): MessagingWorkspaceInput {
@@ -73,7 +76,6 @@ export function parseAddTelegramOrchestratorInput(value: unknown): AddTelegramOr
   return result;
 }
 
-/** A platform that a joined server's `connectors-v1` carries. WhatsApp uses `whatsapp-connector-v1`. */
 function parsePlatform(value: unknown): ConnectorMessagingPlatform {
   if (!isOneOf(CONNECTOR_MESSAGING_PLATFORMS, value)) throw new Error("A messaging request is invalid.");
   return value;
@@ -116,6 +118,20 @@ export function parseSetDiscordAccessInput(value: unknown): SetDiscordAccessInpu
   return { workspaceId: requireString(value.workspaceId, "Workspace id"), allowedRoles };
 }
 
+export function parseConnectWhatsAppAgentInput(value: unknown): ConnectWhatsAppAgentInput {
+  if (!isObject(value)) throw new Error("A messaging request is invalid.");
+  const token = parseWhatsAppAgentToken(value.token);
+  if (!token) throw new Error(sourceText("error.messaging.whatsappAgentTokenRefused"));
+  const replace = value.replaceWorkspaceId;
+  if (replace !== undefined && replace !== null && typeof replace !== "string")
+    throw new Error("A messaging request is invalid.");
+  return {
+    token,
+    agentId: requireString(value.agentId, "Agent id"),
+    replaceWorkspaceId: typeof replace === "string" && replace ? replace : null,
+  };
+}
+
 export function parseStartWhatsAppLinkInput(value: unknown): StartWhatsAppLinkInput {
   if (!isObject(value) || (value.method !== "qr" && value.method !== "code") || !isBoolean(value.ownNumber))
     throw new Error("A messaging request is invalid.");
@@ -127,7 +143,6 @@ export function parseStartWhatsAppLinkInput(value: unknown): StartWhatsAppLinkIn
 
 export function parseWhatsAppSenderInput(value: unknown): WhatsAppSenderInput {
   if (!isObject(value)) throw new Error("A messaging request is invalid.");
-  // A contact can be typed with spaces, a plus or brackets; it is stored in digits.
   const sender =
     isObject(value.sender) && value.sender.kind === "contact"
       ? { ...value.sender, id: parseWhatsAppPhoneNumber(value.sender.id) ?? "" }
@@ -167,4 +182,22 @@ export function parseSetWhatsAppWorkingMessageInput(value: unknown): SetWhatsApp
 export function parseSetWhatsAppStatusReactionsInput(value: unknown): SetWhatsAppStatusReactionsInput {
   if (!isObject(value) || !isBoolean(value.statusReactions)) throw new Error("A messaging request is invalid.");
   return { workspaceId: requireString(value.workspaceId, "Workspace id"), statusReactions: value.statusReactions };
+}
+
+export function parseSetWhatsAppGroupEveryMessageInput(value: unknown): SetWhatsAppGroupEveryMessageInput {
+  if (!isObject(value) || !isBoolean(value.everyMessage)) throw new Error("A messaging request is invalid.");
+  return {
+    workspaceId: requireString(value.workspaceId, "Workspace id"),
+    groupId: requireString(value.groupId, "Group id"),
+    everyMessage: value.everyMessage,
+  };
+}
+
+export function parseSetWhatsAppSenderReadOnlyInput(value: unknown): SetWhatsAppSenderReadOnlyInput {
+  if (!isObject(value) || !isBoolean(value.readOnly)) throw new Error("A messaging request is invalid.");
+  return {
+    workspaceId: requireString(value.workspaceId, "Workspace id"),
+    senderId: requireString(value.senderId, "Sender id"),
+    readOnly: value.readOnly,
+  };
 }

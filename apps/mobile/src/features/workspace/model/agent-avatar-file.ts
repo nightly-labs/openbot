@@ -1,4 +1,6 @@
+import type { AvatarMood } from "@openbot/brand/bloub-avatar-motion";
 import { type Directory, File } from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import { nameHash, PLUSH_STYLE, renderPlushPicture } from "@/features/agents/model/plush/plush-picture";
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
 import { savedAgentAvatar } from "./agent-avatar-cache";
@@ -11,19 +13,29 @@ export type AvatarFileAgent = Pick<
 
 interface AvatarFile {
   name: string;
-  /**
-   * Writes the picture, or starts to draw it. A drawn plush is written later, and only while `wanted`
-   * is true; its promise ends when it is written.
-   */
   write: (file: File, wanted: () => boolean) => Promise<void> | null;
 }
 
-/**
- * The agent's photo when this phone has saved it, else its plush drawn at `pixels`, as a file that a
- * native extension or service can read. The name changes when the picture changes.
- */
-export function agentAvatarFile(agent: AvatarFileAgent, pixels: number): AvatarFile {
+const AVATAR_FILE_CACHE_LIMIT = 4_000;
+const avatarFiles = new Map<string, AvatarFile>();
+
+export function agentAvatarFile(agent: AvatarFileAgent, pixels: number, mood: AvatarMood = "idle"): AvatarFile {
   const photo = agent.avatarUrl ? savedAgentAvatar(agent.serverId, agent.id, agent.avatarUrl) : null;
+  const key = photo ?? `${agent.avatarSeed}|${agent.avatarHue}|${agent.avatarColor}|${mood}|${pixels}`;
+  const known = avatarFiles.get(key);
+  if (known) return known;
+  if (avatarFiles.size >= AVATAR_FILE_CACHE_LIMIT) avatarFiles.clear();
+  const file = describeAvatarFile(agent, photo, pixels, mood);
+  avatarFiles.set(key, file);
+  return file;
+}
+
+function describeAvatarFile(
+  agent: AvatarFileAgent,
+  photo: string | null,
+  pixels: number,
+  mood: AvatarMood,
+): AvatarFile {
   if (photo) {
     const source = new File(photo);
     return {
@@ -35,14 +47,13 @@ export function agentAvatarFile(agent: AvatarFileAgent, pixels: number): AvatarF
     };
   }
   return {
-    // An agent without a colour keeps the name of an older build.
-    name: `${nameHash(`${PLUSH_STYLE}|${agent.avatarSeed}|${agent.avatarHue}${agent.avatarColor ? `|${agent.avatarColor}` : ""}`)}.png`,
+    name: `${nameHash(`${PLUSH_STYLE}|${agent.avatarSeed}|${agent.avatarHue}${agent.avatarColor ? `|${agent.avatarColor}` : ""}${mood === "idle" ? "" : `|${mood}`}`)}.png`,
     write: async (file, wanted) => {
       const data = await renderPlushPicture({
         seed: agent.avatarSeed,
         hue: agent.avatarHue,
         color: agent.avatarColor,
-        mood: "idle",
+        mood,
         pixels,
         saturation: 1,
       });
@@ -51,39 +62,69 @@ export function agentAvatarFile(agent: AvatarFileAgent, pixels: number): AvatarF
   };
 }
 
-/** The names that each folder must hold, from its latest sync. */
 const wantedNames = new Map<string, ReadonlySet<string>>();
-/** The files that are being drawn. */
-const writing = new Set<string>();
+const writing = new Map<string, Promise<unknown>>();
 
-/**
- * Writes the pictures of `agents` that `named` holds and `folder` does not have, and deletes the
- * files that `named` does not hold. A picture that fails is logged as `label` and left out. A plush
- * picture is drawn in the background; its file shows up when it is drawn.
- */
+const listings = new Map<string, Promise<void>>();
+
 export function syncAvatarFolder(
   folder: Directory,
   named: ReadonlySet<string>,
   agents: readonly AvatarFileAgent[],
   pixels: number,
   label: string,
+  moods: readonly AvatarMood[] = ["idle"],
 ): void {
   folder.create({ intermediates: true, idempotent: true });
   wantedNames.set(folder.uri, named);
   const fail = (error: unknown) => supportLog.add("warn", "app", `${label} not saved: ${supportLogValue(error)}`);
-  for (const agent of agents) {
-    const source = agentAvatarFile(agent, pixels);
-    const file = new File(folder, source.name);
-    if (!named.has(source.name) || file.exists || writing.has(file.uri)) continue;
-    try {
-      // Sign-out deletes the folder; a picture drawn after it is not written.
-      const written = source.write(file, () => folder.exists && wantedNames.get(folder.uri)?.has(source.name) === true);
-      if (!written) continue;
-      writing.add(file.uri);
-      void written.catch(fail).finally(() => writing.delete(file.uri));
-    } catch (error) {
-      fail(error);
+  const listing = FileSystem.readDirectoryAsync(folder.uri)
+    .then((names) => {
+      const present = new Set(names);
+      writeMissingAvatars(folder, present, agents, pixels, moods, fail);
+      const wanted = wantedNames.get(folder.uri) ?? named;
+      for (const name of present) if (!wanted.has(name)) new File(folder, name).delete();
+    })
+    .catch(fail)
+    .finally(() => {
+      if (listings.get(folder.uri) === listing) listings.delete(folder.uri);
+    });
+  listings.set(folder.uri, listing);
+}
+
+function writeMissingAvatars(
+  folder: Directory,
+  present: ReadonlySet<string>,
+  agents: readonly AvatarFileAgent[],
+  pixels: number,
+  moods: readonly AvatarMood[],
+  fail: (error: unknown) => void,
+): void {
+  const named = wantedNames.get(folder.uri);
+  for (const agent of agents)
+    for (const mood of moods) {
+      const source = agentAvatarFile(agent, pixels, mood);
+      if (!named?.has(source.name) || present.has(source.name)) continue;
+      const file = new File(folder, source.name);
+      if (writing.has(file.uri)) continue;
+      try {
+        const written = source.write(
+          file,
+          () => folder.exists && wantedNames.get(folder.uri)?.has(source.name) === true,
+        );
+        if (!written) continue;
+        writing.set(
+          file.uri,
+          written.catch(fail).finally(() => writing.delete(file.uri)),
+        );
+      } catch (error) {
+        fail(error);
+      }
     }
-  }
-  for (const entry of folder.list()) if (!named.has(entry.name)) entry.delete();
+}
+
+export async function avatarFolderWritten(folder: Directory): Promise<void> {
+  await listings.get(folder.uri);
+  const prefix = folder.uri.endsWith("/") ? folder.uri : `${folder.uri}/`;
+  await Promise.allSettled([...writing].filter(([uri]) => uri.startsWith(prefix)).map(([, write]) => write));
 }

@@ -8,6 +8,7 @@ import type {
   DynamicIslandFailureItem,
   DynamicIslandPresentation,
   DynamicIslandPromptItem,
+  DynamicIslandQuestionItem,
   DynamicIslandTakeoverItem,
 } from "@openbot/contracts/ipc";
 import {
@@ -56,6 +57,7 @@ import {
   untrack,
 } from "solid-js";
 import { AmbientMotion, useAmbientMotion } from "../../ambient-motion";
+import { ScrollEdges } from "../../components/ScrollEdges";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { StopIcon } from "../conversation/ConversationIcons";
 import { playIdleGreetingMotion } from "./idle-greeting-motion";
@@ -78,22 +80,18 @@ export interface OpenBotDynamicIslandProps {
   presentation: DynamicIslandPresentation;
   state: DynamicIslandViewState;
   displayMode?: "notch" | "island";
+  builtInDisplay?: boolean;
   notchSize?: DynamicIslandNotchSize | undefined;
-  /** The build that draws the island. Its logo color tells a dev or preview build from a release. */
   variant?: AppVariant;
-  /** The user-chosen compact width, as a percent of the default. The physical notch never shrinks. */
   widthPercent?: number;
-  /** The user-chosen compact height, as a percent of the default. */
   heightPercent?: number;
   extendedHoverArea?: boolean;
+  idleInsideNotch?: boolean;
   suppressInitialHover?: boolean;
   onStateChange: (state: DynamicIslandViewState, reason: DynamicIslandStateChangeReason) => void;
-  /** Resolves `false` when the action failed, so a reply field keeps its draft. */
   onAction: (action: DynamicIslandAction) => Promise<boolean> | undefined;
-  /** Shown next to the actions of an attention panel when the last action failed. */
   actionError?: UserErrorDetails | undefined;
   onHaptic?: () => void;
-  /** Lets the user reply to, answer and stop an agent on the island, so the main window stays where it is. */
   inlineReply?: boolean | undefined;
 }
 
@@ -101,18 +99,12 @@ const COMPACT_INDICES = [0, 1, 2] as const;
 const ROW_INDICES = [0, 1, 2] as const;
 const IDLE_GREETING_EMOJIS = ["👋", "😊", "🙌", "✨"] as const;
 type IdleGreetingEmoji = (typeof IDLE_GREETING_EMOJIS)[number];
-/** Each greeting has a small motion of its own when it shows; the CSS finds it by this name. */
 const IDLE_GREETING_NAMES = {
   "👋": "wave",
   "😊": "smile",
   "🙌": "cheer",
   "✨": "sparkles",
 } as const satisfies Record<IdleGreetingEmoji, string>;
-/**
- * The emoji on the back of a greeting's 3D card. The card turns to it as the greeting moves: the
- * wave turns into heart hands, the smile spins into a grin, and the raised hands turn to clap.
- * Heart hands, not a thumbs up or an OK hand: those two are rude in some places.
- */
 const IDLE_GREETING_BACKS: Record<IdleGreetingEmoji, string | undefined> = {
   "👋": "🫶",
   "😊": "😄",
@@ -141,17 +133,13 @@ const STATUS_COMPACT_AVATAR_OVERLAP = 6;
 const STATUS_COMPACT_NOTCH_EDGE_PADDING = 12;
 const STATUS_COMPACT_ISLAND_INLINE_PADDING = 8;
 const STATUS_COMPACT_BADGE_CHROME_WIDTH = 32;
+const STATUS_COMPACT_BADGE_FONT_SIZE = 13;
+const STATUS_COMPACT_NAME_FONT_SIZE = 11;
 const STATUS_COMPACT_NOTCH_MIN_WIDTH = 360;
 const STATUS_COMPACT_ISLAND_MIN_WIDTH = 212;
 const STATUS_COMPACT_NAME_MAX_WIDTH = { notch: 72, island: 96 } as const;
-/** The narrowest idle ear beside a notch: the 20px logo, its 16px edge inset and a 4px gap. */
 const IDLE_COMPACT_NOTCH_EAR_MIN_WIDTH = COMPACT_LEADING_SIZE + 20;
-/**
- * The narrowest idle island on a built-in display with no notch: the 20px logo and the 16px greeting,
- * each 16px from its edge, with a 16px gap between them.
- */
 const IDLE_COMPACT_NO_NOTCH_MIN_WIDTH = 16 + COMPACT_LEADING_SIZE + 16 + 16 + 16;
-/** The narrowest idle capsule: the logo and the greeting with their insets and a gap between them. */
 const IDLE_COMPACT_ISLAND_MIN_WIDTH = 74;
 
 interface SharedLeadingMotion {
@@ -160,7 +148,6 @@ interface SharedLeadingMotion {
 }
 
 interface StatusCompactGeometry {
-  /** `minimum` is the narrowest width that still shows all compact content. */
   notch: { width: number; minimum: number };
   island: { width: number; minimum: number };
 }
@@ -305,8 +292,10 @@ function compactStatusGeometry(
 
   const badge = OPENBOT_ISLAND_MODE_CONFIG[mode].badge;
   if (!badge) return undefined;
-  const badgeWidth = Math.ceil(measureCompactText(t(badge.label), 600) + STATUS_COMPACT_BADGE_CHROME_WIDTH);
-  const measuredNameWidth = agent ? measureCompactText(agent.name, 600) : 0;
+  const badgeWidth = Math.ceil(
+    measureCompactText(t(badge.label), 600, STATUS_COMPACT_BADGE_FONT_SIZE) + STATUS_COMPACT_BADGE_CHROME_WIDTH,
+  );
+  const measuredNameWidth = agent ? measureCompactText(agent.name, 600, STATUS_COMPACT_NAME_FONT_SIZE) : 0;
   const notchNameWidth = Math.min(STATUS_COMPACT_NAME_MAX_WIDTH.notch, Math.ceil(measuredNameWidth));
   const islandNameWidth = Math.min(STATUS_COMPACT_NAME_MAX_WIDTH.island, Math.ceil(measuredNameWidth));
   const workingAvatarStackWidth =
@@ -322,18 +311,10 @@ function compactStatusGeometry(
   const notchTrailingWidth = STATUS_COMPACT_NOTCH_EDGE_PADDING + badgeWidth;
   const notchWidthDelta = physicalNotchWidth - STATUS_COMPACT_NOTCH_WIDTH;
   const notchContentWidth = physicalNotchWidth + 2 * Math.max(notchLeadingWidth, notchTrailingWidth);
-  const notchWidth = clampCompactWidth(
-    notchContentWidth,
-    STATUS_COMPACT_NOTCH_MIN_WIDTH + notchWidthDelta,
-    STATUS_COMPACT_BASE_WIDTH.notch + notchWidthDelta,
-  );
+  const notchWidth = compactWidthAtLeast(notchContentWidth, STATUS_COMPACT_NOTCH_MIN_WIDTH + notchWidthDelta);
   const islandSideWidth = Math.max(islandLeadingContentWidth, badgeWidth);
   const islandContentWidth = STATUS_COMPACT_ISLAND_INLINE_PADDING * 2 + islandSideWidth * 2;
-  const islandWidth = clampCompactWidth(
-    islandContentWidth,
-    STATUS_COMPACT_ISLAND_MIN_WIDTH,
-    STATUS_COMPACT_BASE_WIDTH.island,
-  );
+  const islandWidth = compactWidthAtLeast(islandContentWidth, STATUS_COMPACT_ISLAND_MIN_WIDTH);
 
   return {
     notch: { width: notchWidth, minimum: Math.min(notchWidth, Math.ceil(notchContentWidth / 2) * 2) },
@@ -359,19 +340,10 @@ function adjustSharedMotion(
   };
 }
 
-/**
- * Scales the ears beside the notch and keeps the notch itself: `floor` is the part that stays.
- * The result never gets narrower than `minimum`, so a small percent cannot clip the content, and
- * `minimum` never makes it wider than `width`, so a small percent never grows the island.
- */
 function scaleCompactWidth(width: number, floor: number, percent: number, minimum = 0): number {
   return Math.max(Math.min(minimum, width), Math.ceil((floor + ((width - floor) * percent) / 100) / 2) * 2);
 }
 
-/**
- * The idle compact width for a width setting, or undefined for the default width. The Settings
- * preview reads it to scale the widest setting into its frame.
- */
 export function openBotIdleCompactWidth(
   displayMode: "notch" | "island" | undefined,
   notchSize: DynamicIslandNotchSize | undefined,
@@ -391,8 +363,6 @@ export function openBotIdleCompactWidth(
       percent,
     );
   }
-  // A built-in display with no notch reports no size. Its gap is only a style, so it shrinks with
-  // the width; a physical notch is hardware and keeps its width.
   const notchWidth = notchSize?.width ?? scaleCompactWidth(STATUS_COMPACT_NOTCH_WIDTH, 0, percent);
   return scaleCompactWidth(
     notchWidth + DYNAMIC_ISLAND_COMPACT_EAR_TRACK_WIDTH * 2,
@@ -402,42 +372,35 @@ export function openBotIdleCompactWidth(
   );
 }
 
-/**
- * An idle width below 100%, on a line from the smallest width at the lowest setting to the default
- * width at 100%. Each step of the setting then changes the island. A scale from zero reached the
- * smallest width at about 30%, so the lowest steps gave the same island.
- */
 function interpolateIdleWidth(defaultWidth: number, minimum: number, percent: number): number {
   const lowest = DYNAMIC_ISLAND_SIZE_LIMITS.widthPercent.min;
   const progress = Math.max(0, (percent - lowest) / (DEFAULT_DYNAMIC_ISLAND_PREFERENCE.widthPercent - lowest));
   return Math.ceil((minimum + (defaultWidth - minimum) * progress) / 2) * 2;
 }
 
-function clampCompactWidth(width: number, minimum: number, maximum: number): number {
-  const evenWidth = Math.ceil(width / 2) * 2;
-  return Math.min(maximum, Math.max(minimum, evenWidth));
+function compactWidthAtLeast(width: number, minimum: number): number {
+  return Math.max(minimum, Math.ceil(width / 2) * 2);
 }
 
-function measureCompactText(text: string, weight: number): number {
+function measureCompactText(text: string, weight: number, fontSize: number): number {
   const hasCanvas = !navigator.userAgent.includes("jsdom");
   if (hasCanvas) {
     try {
       const canvas = document.createElement("canvas");
       const context = canvas.getContext("2d");
       if (context) {
-        context.font = `${weight} 11px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
+        context.font = `${weight} ${fontSize}px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
         return context.measureText(text).width;
       }
-    } catch {
-      // Test renderers can omit the Canvas 2D context. The estimate below keeps geometry deterministic.
-    }
+    } catch {}
   }
-  return Array.from(text).reduce((width, character) => {
+  const estimatedWidth = Array.from(text).reduce((width, character) => {
     if (character === " ") return width + 3;
     if (/[ilI1.,'`]/.test(character)) return width + 3.5;
     if (/[mwMW@%]/.test(character)) return width + 8.5;
     return width + 6;
   }, 0);
+  return (estimatedWidth * fontSize) / STATUS_COMPACT_NAME_FONT_SIZE;
 }
 
 export function OpenBotDynamicIsland(props: OpenBotDynamicIslandProps): JSX.Element {
@@ -449,9 +412,8 @@ export function OpenBotDynamicIsland(props: OpenBotDynamicIslandProps): JSX.Elem
   const [outgoingPresentation, setOutgoingPresentation] = createSignal<DynamicIslandPresentation>();
   const [modeTransitioning, setModeTransitioning] = createSignal(false);
   const [hovered, setHovered] = createSignal(false);
-  // The island is on screen all day, above every app. Work moves on it only while the pointer is on it:
-  // an island that a click expanded stays open after the user goes back to another app.
-  const ambientMotion = hovered;
+  const windowMotion = useAmbientMotion();
+  const ambientMotion = () => windowMotion() && hovered();
   let transitionRoot: HTMLDivElement | undefined;
   let modeAnimations: Animation[] = [];
   let modeTransitionVersion = 0;
@@ -459,22 +421,17 @@ export function OpenBotDynamicIsland(props: OpenBotDynamicIslandProps): JSX.Elem
   let modeTransitionDisposed = false;
   const widthPercent = () => props.widthPercent ?? DEFAULT_DYNAMIC_ISLAND_PREFERENCE.widthPercent;
   const heightPercent = () => props.heightPercent ?? DEFAULT_DYNAMIC_ISLAND_PREFERENCE.heightPercent;
-  // A built-in display with no notch reports no size. Its gap is only a style, so it shrinks with
-  // the width; a physical notch is hardware and keeps its width.
   const physicalNotchWidth = () =>
     props.notchSize?.width ?? scaleCompactWidth(STATUS_COMPACT_NOTCH_WIDTH, 0, widthPercent());
   const islandNotchSize = (): DynamicIslandNotchSize | undefined => {
     if (props.notchSize || props.displayMode === "island") return props.notchSize;
     if (widthPercent() === DEFAULT_DYNAMIC_ISLAND_PREFERENCE.widthPercent) return undefined;
-    // The gap is only a style here, so it gives way before an ear gets narrower than its content.
     const earRoom = (compactWidth() ?? Number.POSITIVE_INFINITY) - IDLE_COMPACT_NOTCH_EAR_MIN_WIDTH * 2;
     return {
       width: Math.max(0, Math.min(physicalNotchWidth(), earRoom)),
       height: DYNAMIC_ISLAND_DEFAULT_COMPACT_HEIGHT,
     };
   };
-  // The shared motion below is placed from these widths, so the size is applied here rather than
-  // in the island primitive: the avatar and badge then land on the resized ears.
   const compactGeometry = createMemo(() => {
     const geometry = compactStatusGeometry(t, compactLayoutPresentation(), physicalNotchWidth());
     const percent = widthPercent();
@@ -490,9 +447,16 @@ export function OpenBotDynamicIsland(props: OpenBotDynamicIslandProps): JSX.Elem
       },
     };
   });
+  const idleFoldedIntoNotch = () =>
+    props.idleInsideNotch === true &&
+    props.displayMode !== "island" &&
+    props.notchSize !== undefined &&
+    compactLayoutPresentation().mode === "idle" &&
+    !hovered();
   const compactWidth = () => {
     const geometry = compactGeometry();
     if (geometry) return props.displayMode === "island" ? geometry.island.width : geometry.notch.width;
+    if (idleFoldedIntoNotch()) return props.notchSize?.width;
     return openBotIdleCompactWidth(props.displayMode, props.notchSize, widthPercent());
   };
   const compactHeight = () => {
@@ -521,8 +485,6 @@ export function OpenBotDynamicIsland(props: OpenBotDynamicIslandProps): JSX.Elem
     },
   );
 
-  // Only a new presentation from the props starts a change. This effect is the one writer of
-  // `visiblePresentation`, so it reads it untracked and does not run again on its own write.
   createEffect(
     () => props.presentation,
     (nextPresentation) => {
@@ -634,7 +596,7 @@ export function OpenBotDynamicIsland(props: OpenBotDynamicIslandProps): JSX.Elem
       <AmbientMotion when={ambientMotion()}>
         <DynamicIsland
           label={
-            props.displayMode === "island"
+            props.displayMode === "island" && props.builtInDisplay !== true
               ? t("island.label.externalDisplay", { label: t(config().label) })
               : t(config().label)
           }
@@ -647,7 +609,6 @@ export function OpenBotDynamicIsland(props: OpenBotDynamicIslandProps): JSX.Elem
           onStateChange={changeState}
           compactWidth={compactWidth()}
           compactHeight={compactHeight()}
-          // A mode change moves its own layers from the old place to the new one, in step with the surface.
           compactContentFollowsResize={!modeTransitioning()}
           sharedMotion={{
             leading: sharedLeading()?.[props.displayMode === "island" ? "island" : "notch"],
@@ -661,6 +622,7 @@ export function OpenBotDynamicIsland(props: OpenBotDynamicIslandProps): JSX.Elem
             "openbot-dynamic-island",
             `dynamic-island-${visiblePresentation().mode === "message" ? "message-first" : visiblePresentation().mode}`,
             config().badge ? "dynamic-island-status" : undefined,
+            idleFoldedIntoNotch() ? "dynamic-island-idle-in-notch" : undefined,
             visiblePresentation().mode !== "idle" && visiblePresentation().mode !== "working"
               ? "dynamic-island-panel-wide"
               : undefined,
@@ -770,7 +732,6 @@ function CompactLeading(props: {
 }): JSX.Element {
   const statusAgent = () => compactStatusAgent(props.presentation);
   const working = () => (props.presentation.mode === "working" ? props.presentation.working : []);
-  // The logo blinks only while the pointer is on the island: each blink draws frames all day.
   const ambientMotion = useAmbientMotion();
   const logoAnimation = () => (ambientMotion() ? "blink" : "none");
   return (
@@ -881,11 +842,6 @@ function CompactStatusBadge(props: { mode: StatusMode }): JSX.Element {
   );
 }
 
-/** A greeting as a card with a front and a back face, so its motion can turn it in 3D. */
-/**
- * The sparkles glyph drawn three times, each copy masked to one star, so each star can light up and
- * twinkle on its own. Together the three copies are the whole glyph.
- */
 const SPARKLE_STAR_CLASSES = [
   "dynamic-island-surface-idle-greeting-sparkle dynamic-island-surface-idle-greeting-sparkle-large",
   "dynamic-island-surface-idle-greeting-sparkle dynamic-island-surface-idle-greeting-sparkle-upper",
@@ -911,12 +867,6 @@ function IdleGreetingCard(props: { emoji: IdleGreetingEmoji }): JSX.Element {
   );
 }
 
-/**
- * While a pointer is on the island, the greetings change every few seconds and each one moves. Away from
- * it, the greeting stays as it is. A motion or a crossfade makes the island window draw a frame on every
- * display refresh, and the island is on screen all day: moving at rest cost about a fifth of a core, in
- * the renderers and the GPU process, and the crossfades alone cost about 1% of a core on Linux.
- */
 function IdleGreetingEmoji(props: { moving: boolean }): JSX.Element {
   const [index, setIndex] = createSignal(0);
   const [activeSlot, setActiveSlot] = createSignal<0 | 1>(0);
@@ -924,7 +874,6 @@ function IdleGreetingEmoji(props: { moving: boolean }): JSX.Element {
   const [secondEmoji, setSecondEmoji] = createSignal<IdleGreetingEmoji>(IDLE_GREETING_EMOJIS[0]);
   let animationFrame: number | undefined;
   const layers: [HTMLSpanElement | undefined, HTMLSpanElement | undefined] = [undefined, undefined];
-  // Each layer keeps its motion until it shows again, so the one that fades out keeps its last pose.
   const motions: [Animation[], Animation[]] = [[], []];
 
   function playMotion(slot: 0 | 1, emoji: IdleGreetingEmoji, moving: boolean): void {
@@ -935,12 +884,9 @@ function IdleGreetingEmoji(props: { moving: boolean }): JSX.Element {
     motions[slot] = playIdleGreetingMotion(IDLE_GREETING_NAMES[emoji], layer);
   }
 
-  // A pointer that reaches the island starts the motion of the greeting on show, unless it still moves.
-  // A pointer that leaves lets a motion end, so the greeting does not jump to rest.
   createEffect(
     () => props.moving,
     (moving) => {
-      // A pending greeting change starts its own motion on the next frame.
       if (!moving || animationFrame !== undefined) return;
       const slot = untrack(activeSlot);
       if (motions[slot].some((motion) => motion.playState === "running")) return;
@@ -1091,7 +1037,6 @@ function ExpandedContent(props: {
               />
             </IslandContentSwap>
             <Show when={props.inlineReply}>
-              {/* Each recipient gets a new field, so a draft for one agent is not sent to another. */}
               <Show keyed when={`${props.presentation.serverId}:${message().agent.id}`}>
                 {(_recipient) => (
                   <IslandReplyField
@@ -1361,6 +1306,7 @@ function QuestionContent(props: {
   const { t } = useText();
   const [questionIndex, setQuestionIndex] = createSignal(0);
   const [answers, setAnswers] = createSignal<Record<string, string[]>>({});
+  const [picks, setPicks] = createSignal<Record<string, string[]>>({});
   const [questionTransitioning, setQuestionTransitioning] = createSignal(false);
   let questionPrompt: HTMLSpanElement | undefined;
   let questionStep: HTMLDivElement | undefined;
@@ -1376,6 +1322,7 @@ function QuestionContent(props: {
       setQuestionTransitioning(false);
       setQuestionIndex(0);
       setAnswers({});
+      setPicks({});
     },
   );
   const questions = () => props.item.questions;
@@ -1388,7 +1335,6 @@ function QuestionContent(props: {
           Boolean(question.options && question.options.length > 0 && question.options.length <= 3),
       ),
   );
-  // A typed answer works for every question that is not secret, with or without options.
   const typedAnswerAvailable = createMemo(
     () => Boolean(props.inlineReply) && questions().length > 0 && questions().every((question) => !question.isSecret),
   );
@@ -1400,6 +1346,19 @@ function QuestionContent(props: {
       : undefined;
   };
   const questionText = () => currentQuestion()?.question ?? props.item.detail ?? props.item.title;
+  const choosingSeveral = () => directAnswerAvailable() && currentQuestion()?.multiSelect === true;
+  const pickedLabels = (question: DynamicIslandQuestionItem): string[] => {
+    const picked = picks()[question.id] ?? [];
+    return (question.options ?? []).map((option) => option.label).filter((label) => picked.includes(label));
+  };
+  const currentPickCount = () => {
+    const question = currentQuestion();
+    return question ? pickedLabels(question).length : 0;
+  };
+  const isPicked = (label: string) => {
+    const question = currentQuestion();
+    return question ? pickedLabels(question).includes(label) : false;
+  };
   const openInOpenBot = () =>
     props.onAction({
       type: "review-attention",
@@ -1408,11 +1367,32 @@ function QuestionContent(props: {
       requestId: props.item.requestId,
     });
 
+  function togglePick(label: string): void {
+    const question = currentQuestion();
+    if (!question || questionTransitioning()) return;
+    const picked = picks()[question.id] ?? [];
+    setPicks({
+      ...picks(),
+      [question.id]: picked.includes(label) ? picked.filter((item) => item !== label) : [...picked, label],
+    });
+  }
+
   function answerWith(label: string): boolean | Promise<boolean> | undefined {
     const question = currentQuestion();
-    // The field keeps a typed answer that did not go anywhere.
-    if (!question || !(directAnswerAvailable() || typedAnswerAvailable()) || questionTransitioning()) return false;
-    const nextAnswers = { ...answers(), [question.id]: [label] };
+    if (!question) return false;
+    return submitAnswer(question, question.multiSelect ? [...pickedLabels(question), label] : [label]);
+  }
+
+  function submitPicks(): boolean | Promise<boolean> | undefined {
+    const question = currentQuestion();
+    if (!question) return false;
+    const labels = pickedLabels(question);
+    return labels.length > 0 ? submitAnswer(question, labels) : false;
+  }
+
+  function submitAnswer(question: DynamicIslandQuestionItem, answer: string[]): boolean | Promise<boolean> | undefined {
+    if (!(directAnswerAvailable() || typedAnswerAvailable()) || questionTransitioning()) return false;
+    const nextAnswers = { ...answers(), [question.id]: answer };
     if (questionIndex() < questions().length - 1) {
       props.onHaptic?.();
       void showNextQuestion(nextAnswers);
@@ -1495,6 +1475,13 @@ function QuestionContent(props: {
       />
       <div data-island-motion-content>
         <div ref={questionStep} class="dynamic-island-surface-question-step">
+          <Show when={currentQuestion()?.detail}>
+            {(detail) => (
+              <ScrollEdges axis="y" class="dynamic-island-surface-question-detail">
+                <p>{detail()}</p>
+              </ScrollEdges>
+            )}
+          </Show>
           <Show when={directAnswerAvailable()}>
             <ul class="dynamic-island-surface-question-options" aria-label={t("island.question.suggestedAnswers")}>
               <For each={currentQuestion()?.options ?? []}>
@@ -1503,7 +1490,13 @@ function QuestionContent(props: {
                     <Button
                       variant="ghost"
                       aria-label={t("island.question.option", { label: option.label, description: option.description })}
-                      onClick={() => answerWith(option.label)}
+                      aria-pressed={
+                        currentQuestion()?.multiSelect ? (isPicked(option.label) ? "true" : "false") : undefined
+                      }
+                      data-checked={isPicked(option.label) ? "" : undefined}
+                      onClick={() =>
+                        currentQuestion()?.multiSelect ? togglePick(option.label) : answerWith(option.label)
+                      }
                     >
                       <span class="dynamic-island-surface-question-option-index" aria-hidden="true">
                         {index() + 1}
@@ -1518,7 +1511,6 @@ function QuestionContent(props: {
               </For>
             </ul>
           </Show>
-          {/* Each question gets a new field, so a draft for one question is not sent as the answer to another. */}
           <Show keyed when={typedAnswerAvailable() ? answerFieldKey() : undefined}>
             {(_questionId) => (
               <IslandReplyField
@@ -1538,21 +1530,25 @@ function QuestionContent(props: {
         <Show when={!props.actionError && props.remainingCount > 0}>
           <small class="dynamic-island-surface-more">{t("island.moreRequests", { count: props.remainingCount })}</small>
         </Show>
+        <Show when={!props.actionError && props.remainingCount === 0 && choosingSeveral()}>
+          <small class="dynamic-island-surface-more">{t("prompt.question.chooseAll")}</small>
+        </Show>
         <Button size="sm" variant="ghost" onClick={props.onClose}>
           {t("island.action.later")}
         </Button>
-        <Button size="sm" onClick={openInOpenBot}>
+        <Button size="sm" variant={choosingSeveral() ? "ghost" : "default"} onClick={openInOpenBot}>
           {t("island.action.answerInOpenBot")}
         </Button>
+        <Show when={choosingSeveral()}>
+          <Button size="sm" disabled={currentPickCount() === 0} onClick={submitPicks}>
+            {questionIndex() < questions().length - 1 ? t("prompt.question.next") : t("common.done")}
+          </Button>
+        </Show>
       </div>
     </div>
   );
 }
 
-/**
- * A one-line reply. Enter sends it. The draft stays when `onSend` resolves `false`, so the user can
- * try again, and a retry of the same text keeps its `clientMessageId`, so the agent gets it once.
- */
 function IslandReplyField(props: {
   label: string;
   onSend: (text: string, clientMessageId: string) => boolean | Promise<boolean> | undefined;
@@ -1599,7 +1595,6 @@ function IslandReplyField(props: {
         placeholder={props.label}
         aria-label={props.label}
         maxlength={INPUT_LIMITS.directMessageText}
-        // Read-only, not disabled: a disabled field loses focus, and the panel collapses with it.
         readonly={sending()}
         autocomplete="off"
       />
@@ -1815,15 +1810,6 @@ function IslandAvatar(props: { agent: DynamicIslandAgentIdentity; working?: bool
   return (
     <AgentAvatar
       agent={props.agent}
-      // `"idle"` here meant a morph that never stops. bloub's `autoPause` cannot
-      // help an overlay pinned over the notch - Chromium always calls it visible -
-      // and every drawn frame rewrites 64 bezier segments per path, which costs a
-      // style recalculation and a layout, not just a paint. Measured on one of the
-      // two notch windows: 4.1% of a core and 115 layouts per five seconds with the
-      // avatar, 0.5% and one layout without, all day, whatever application the user
-      // is actually in. `"hover"` holds the resting pose and brings the agent back the
-      // moment a pointer reaches the island, so the motion is there when someone is
-      // looking at it. Work animates on its own only while the island is looked at: see `AmbientMotion`.
       motion="hover"
       mood={props.working ? "working" : "idle"}
       class="dynamic-island-surface-avatar"

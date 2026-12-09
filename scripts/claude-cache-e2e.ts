@@ -1,29 +1,14 @@
-// Measures how much of each Claude request reads the prompt cache after the events that OpenBot
-// causes between turns. Runs the real Claude CLI with the user's Claude login, on Claude Haiku, in
-// a temporary git workspace. Each variant runs these turns in one session:
-//   1. the first turn of a new process,
-//   2. a second turn in the same process (the baseline: it reads the cache),
-//   3. a turn after an idle release, with no change in the workspace,
-//   4. a turn after a file change in the git workspace and another idle release,
-//   5. a turn with another effort,
-//   6. a turn after `thread/resume` with other section-mates (a sidebar move): the list goes in the
-//      turn, so the query stays and the prompt reads the cache,
-//   7. a turn after `thread/resume` with other developer instructions (a profile edit),
-//   8. the first turn of a new session in the same workspace (a runtime refresh),
-//   9. and 10. two routine runs: each in an ephemeral session of its own, as `startRoutineThread`
-//      starts them.
-// The variants change the system prompt options the way `ClaudeAgentClient` could. Measured on
-// 2026-10-24 with CLI 2.1.305: the variants keep the same cache as `current`. A routine session reads
-// the prefix that another session of the agent wrote, so the 1-hour cache is the better one for runs
-// less than an hour apart.
-// Costs a few Haiku turns. `bun run test:claude-cache`; `--variant=<name>` runs one variant.
-// Writes .openbot-build/claude-cache-e2e/report.json.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { type Options, query } from "@anthropic-ai/claude-agent-sdk";
+import { type AgentSummary, DEFAULT_AGENT_DEFAULTS } from "@openbot/contracts/ipc";
+import {
+  type DeveloperInstructionOptions,
+  developerInstructionParts,
+} from "../src/backend/agent/developer-instructions";
 import { ClaudeAgentClient } from "../src/backend/claude-client";
 import { resolveClaudeCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -32,6 +17,69 @@ import { type AppServerNotification, getRecord, getString } from "../src/backend
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-cache-e2e");
 const MODEL = "claude-haiku-5-5";
 const PROMPT = "Reply with the single word OK. Do not use any tool.";
+
+const AGENT: AgentSummary = {
+  id: "agent-cache",
+  name: "Ada",
+  title: "Writer",
+  description: "Writes short notes.",
+  notifications: false,
+  provider: "claude",
+  model: MODEL,
+  reasoningEffort: "medium",
+  threadId: null,
+  workspacePath: "/workspace",
+  preview: "",
+  updatedAt: null,
+  avatarSeed: "agent-cache",
+  avatarHue: null,
+  avatarUrl: null,
+};
+
+const AGENT_OPTIONS: DeveloperInstructionOptions = {
+  memoriesInTurns: true,
+  teammatesInTurns: true,
+  savedLoginsInTurns: true,
+  instructionsFileInTurns: true,
+  agentContextInTurns: true,
+  folders: [],
+  mcpApps: true,
+  httpMcpServers: true,
+  vaultItems: { available: true, cards: false, contacts: true },
+};
+
+const { vaultItems: _vaultItems, ...AGENT_OPTIONS_WITHOUT_VAULT } = AGENT_OPTIONS;
+
+const AGENT_CONTEXT_CHANGES: Array<{ name: string; agent: AgentSummary; options: DeveloperInstructionOptions }> = [
+  { name: "profile title", agent: { ...AGENT, title: "Proofreader" }, options: AGENT_OPTIONS },
+  { name: "MCP apps", agent: { ...AGENT, title: "Proofreader" }, options: { ...AGENT_OPTIONS, mcpApps: false } },
+  {
+    name: "Vault items",
+    agent: { ...AGENT, title: "Proofreader" },
+    options: { ...AGENT_OPTIONS_WITHOUT_VAULT, mcpApps: false },
+  },
+  {
+    name: "skills",
+    agent: { ...AGENT, title: "Proofreader" },
+    options: {
+      ...AGENT_OPTIONS_WITHOUT_VAULT,
+      mcpApps: false,
+      homeSkills: [
+        {
+          slug: "notes",
+          description: "Keep meeting notes.",
+          directory: "/home/.agents/skills/notes",
+          file: "/home/.agents/skills/notes/SKILL.md",
+        },
+      ],
+    },
+  },
+];
+
+function agentParams(agent: AgentSummary, options: DeveloperInstructionOptions) {
+  const parts = developerInstructionParts(agent, "/shared", [], "/automation", DEFAULT_AGENT_DEFAULTS, options);
+  return { developerInstructions: parts.instructions, agentContext: parts.agentContext.join("\n") };
+}
 
 interface Variant {
   name: string;
@@ -69,7 +117,6 @@ interface RequestUsage {
   input: number;
   cacheRead: number;
   cacheWrite: number;
-  /** The part of the cache write that lives one hour. It costs twice the input price, not 1.25 times. */
   cacheWriteOneHour: number;
   output: number;
 }
@@ -78,7 +125,6 @@ interface TurnReport {
   step: string;
   processes: number;
   requests: RequestUsage[];
-  /** The share of the first request's prompt that came from the cache. */
   firstRequestCacheShare: number;
 }
 
@@ -92,8 +138,9 @@ const report: {
   cli: { executable: string; version: string };
   model: string;
   variants: Array<{ name: string; description: string; turns: TurnReport[]; error?: string }>;
-  /** Whether the session transcripts hold the changed section-mates in a turn block. */
   teammatesBlockSent?: boolean;
+  agentContextBlockSent?: boolean;
+  agentContextCacheKept?: boolean;
 } = { cli: { executable: cli.executable, version: cli.version }, model: MODEL, variants: [] };
 
 function startedThreadId(value: unknown): string {
@@ -106,6 +153,8 @@ function git(cwd: string, ...args: string[]): void {
   execFileSync("git", ["-c", "user.name=OpenBot", "-c", "user.email=e2e@openbot.invalid", ...args], { cwd });
 }
 
+let agentContextCacheMissed = false;
+
 for (const variant of variants) {
   const workspace = join(root, variant.name);
   mkdirSync(workspace, { recursive: true });
@@ -114,8 +163,6 @@ for (const variant of variants) {
   git(workspace, "add", ".");
   git(workspace, "commit", "-q", "-m", "Start");
 
-  // The real SDK, with the variant's options and a copy of each request's usage. A message repeats
-  // its request once per content block; the last copy has the final count.
   let requests = new Map<string, RequestUsage>();
   let processes = 0;
   const createQuery = (params: Parameters<typeof query>[0]) => {
@@ -163,7 +210,7 @@ for (const variant of variants) {
   const threadParams = {
     cwd: workspace,
     model: MODEL,
-    developerInstructions: "You are Ada, a careful assistant in an end-to-end cache test.",
+    ...agentParams(AGENT, AGENT_OPTIONS),
     sectionTeammates: { name: "Research", members: [{ id: "agent-1", name: "Ben", title: "Analyst" }] },
   };
   const runTurn = async (threadId: string, step: string, effort?: string) => {
@@ -214,6 +261,20 @@ for (const variant of variants) {
       ),
     );
     await runTurn(threadId, "6 after a section teammates change");
+    for (const change of AGENT_CONTEXT_CHANGES) {
+      await runCauseEffect(
+        client.request(
+          "thread/resume",
+          { ...threadParams, ...agentParams(change.agent, change.options), threadId },
+          (value) => value,
+        ),
+      );
+      const previous = turns.at(-1)?.requests[0];
+      await runTurn(threadId, `6 agent context: ${change.name}`);
+      const first = turns.at(-1)?.requests[0];
+      const previousPrompt = previous ? previous.input + previous.cacheRead + previous.cacheWrite : 0;
+      if (!first || first.cacheRead < previousPrompt * 0.95) agentContextCacheMissed = true;
+    }
     await runCauseEffect(
       client.request(
         "thread/resume",
@@ -245,18 +306,31 @@ for (const variant of variants) {
   }
 }
 
-// The CLI keeps each session under ~/.claude/projects in a folder named after the workspace path.
-// Only the folders of this run's temporary workspaces are removed.
 const projects = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects");
 const runName = basename(root);
 let transcripts = "";
+const variantTranscripts = new Map<string, string>();
 for (const entry of await readdir(projects).catch(() => [])) {
   if (!entry.includes(runName)) continue;
-  for (const file of await readdir(join(projects, entry)).catch(() => []))
-    if (file.endsWith(".jsonl")) transcripts += await readFile(join(projects, entry, file), "utf8");
+  const variant = variants.find((candidate) => entry.endsWith(`-${candidate.name}`));
+  for (const file of await readdir(join(projects, entry)).catch(() => [])) {
+    if (!file.endsWith(".jsonl")) continue;
+    const text = await readFile(join(projects, entry, file), "utf8");
+    transcripts += text;
+    if (variant) variantTranscripts.set(variant.name, (variantTranscripts.get(variant.name) ?? "") + text);
+  }
   await rm(join(projects, entry), { recursive: true, force: true });
 }
 report.teammatesBlockSent = transcripts.includes("<openbot_section_teammates>") && transcripts.includes("Cleo");
+report.agentContextBlockSent = variants.every((variant) => {
+  const text = variantTranscripts.get(variant.name) ?? "";
+  return (
+    text.split("<openbot_agent_context>").length - 1 >= AGENT_CONTEXT_CHANGES.length + 1 &&
+    text.includes("Proofreader") &&
+    text.includes("Keep meeting notes.")
+  );
+});
+report.agentContextCacheKept = !agentContextCacheMissed;
 await rm(root, { recursive: true, force: true });
 
 mkdirSync(OUT, { recursive: true });
@@ -273,5 +347,15 @@ for (const variant of report.variants) {
     );
   }
 }
-process.stdout.write(`\nteammatesBlockSent=${report.teammatesBlockSent}\n`);
-process.exit(report.variants.some((variant) => variant.error) || !report.teammatesBlockSent ? 1 : 0);
+process.stdout.write(
+  `\nteammatesBlockSent=${report.teammatesBlockSent} agentContextBlockSent=${report.agentContextBlockSent} ` +
+    `agentContextCacheKept=${report.agentContextCacheKept}\n`,
+);
+process.exit(
+  report.variants.some((variant) => variant.error) ||
+    !report.teammatesBlockSent ||
+    !report.agentContextBlockSent ||
+    !report.agentContextCacheKept
+    ? 1
+    : 0,
+);

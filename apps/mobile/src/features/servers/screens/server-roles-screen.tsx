@@ -2,6 +2,8 @@ import * as Crypto from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { HeaderAddAction } from "@/features/servers/components/header-add-action";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { everyoneLevel, roleLevel, useServerRoles } from "@/features/servers/model/use-server-roles";
 import {
   SettingsContent,
@@ -11,35 +13,25 @@ import {
 } from "@/features/settings/components/settings-content";
 import { useText } from "@/shared/lib/text";
 
-/**
- * Server sheet > Server settings > Roles: Everyone, then the roles that add agents for their members. An
- * owner or admin opens a role to set its agents, and creates a role with the header "+".
- */
 export function ServerRolesScreen() {
-  const { t, errorMessage } = useText();
+  const { t } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const { available, roles, action, everyone, list, agents, save } = useServerRoles(serverId);
   if (!available)
-    return (
-      <SettingsContent>
-        <SettingsNote>{t("mobile.server.roles.unavailable")}</SettingsNote>
-      </SettingsContent>
-    );
+    return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageServerRoles(serverId)} />;
   if (!everyone || !list)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {roles.isError
-            ? errorMessage(roles.error, t("mobile.server.roles.loadFailed"))
-            : t("mobile.server.roles.loading")}
-        </SettingsNote>
         {roles.isError ? (
-          <SettingsSection>
-            <SettingsRow disclosure={false} disabled={roles.isFetching} onPress={() => void roles.refetch()}>
-              <Typography.Paragraph className="text-accent">{t("mobile.server.members.retry")}</Typography.Paragraph>
-            </SettingsRow>
-          </SettingsSection>
-        ) : null}
+          <ServerLoadFailedView
+            title={t("mobile.server.roles.loadFailed")}
+            error={roles.error}
+            retrying={roles.isFetching}
+            onRetry={() => void roles.refetch()}
+          />
+        ) : (
+          <SettingsNote>{t("mobile.server.roles.loading")}</SettingsNote>
+        )}
       </SettingsContent>
     );
   const agentCount = (count: number) => t("mobile.server.roles.agentCount", { count });
@@ -68,14 +60,7 @@ export function ServerRolesScreen() {
           <Typography.Paragraph>{t("mobile.server.roles.everyone")}</Typography.Paragraph>
         </SettingsRow>
       </SettingsSection>
-      <SettingsSection
-        title={t("mobile.server.roles.title")}
-        footer={
-          action.error
-            ? errorMessage(action.error, t("mobile.server.roles.saveFailed"))
-            : t("mobile.server.roles.assignHint")
-        }
-      >
+      <SettingsSection title={t("mobile.server.roles.title")} footer={t("mobile.server.roles.assignHint")}>
         {list.length === 0 ? (
           <SettingsRow disclosure={false}>
             <Typography.Paragraph className="text-grouped-secondary">

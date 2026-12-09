@@ -2,9 +2,10 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/auth";
 
 export const messages = {
-  // Errors from the OpenBot account service.
   "error.auth.serviceUnavailable":
     "OpenBot がアカウントサービスに接続できませんでした。API が動作していることを確認してから、再試行してください。",
+  "error.auth.sessionTimeout":
+    "OpenBot が時間内に応答しませんでした。インターネット接続を確認してから、もう一度お試しください。",
   "error.auth.networkBlocked":
     "このネットワークのファイアウォールまたはプロキシが、OpenBot から {host} への接続をブロックしました。ネットワーク管理者に {host} の許可を依頼してから、再試行してください。",
   "error.auth.signInFirst": "先に OpenBot にサインインしてください。",
@@ -21,7 +22,10 @@ export const messages = {
   "error.auth.serviceStatus": "アカウントサービスがエラー ({status}) を返しました。後でもう一度お試しください。",
   "error.auth.invalidHostedServer": "アカウントサービスが無効なホスト型サーバーを返しました。",
   "error.auth.invalidServerClaim": "アカウントサービスが無効なサーバーコードを返しました。",
+  "error.auth.invalidAccountDeletion": "アカウントサービスが無効なアカウント削除の状態を返しました。",
   "error.auth.codeNotSent": "OpenBot がサインインコードを送信できませんでした。",
+  "error.auth.emailUndeliverable":
+    "このアドレスへのメールは届きませんでした。アドレスを確認するか、別のメールアドレスを使ってください。",
   "error.auth.deliveryTimeout":
     "OpenBot が時間内に配信を確認できませんでした。コードが後で届く場合があります。再送信する前に配信を確認してください。",
   "error.auth.deliveryInterrupted":

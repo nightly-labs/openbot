@@ -1,9 +1,9 @@
 import type { AgentTemplatePreview } from "@openbot/contracts/ipc";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack } from "expo-router";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import { useState } from "react";
-import { Alert, Share, View } from "react-native";
+import { Share, View } from "react-native";
 import { BloubAvatarPreview } from "@/features/agents/components/bloub-avatar";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -11,21 +11,14 @@ import { SettingsRow, SettingsSection } from "@/features/settings/components/set
 import { type MobileAgent, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { AndroidHeaderButton } from "@/shared/components/android-header-button";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
 
-/** The longest instruction summary, so a long text does not fill the page. */
 const SUMMARY_LENGTH = 120;
 
-/**
- * Agent info > Publish: shares the agent as a link-only template, as the desktop publish dialog does.
- * The host builds the template, refuses secrets and publishes it with its own account. The phone
- * sends only the agent id: it draws no share card, so the link preview shows the general OpenBot
- * image. Like the desktop dialog, the page shows a summary of the template. A sheet has no action
- * button in its content, so Publish (Update, when the agent is published) is in the header. Only an
- * owner or admin opens it, and the host checks the role again.
- */
 export function AgentPublish({ agent, available }: { agent: MobileAgent; available: boolean }) {
   const text = useText();
   const { t, format, sourceText } = text;
@@ -43,16 +36,16 @@ export function AgentPublish({ agent, available }: { agent: MobileAgent; availab
     gcTime: 0,
   });
 
-  if (!available) return <Typography.Paragraph>{t("mobile.agent.publish.reconnect")}</Typography.Paragraph>;
+  if (!available) return null;
   if (preview.isPending) return <Typography.Paragraph>{t("mobile.agent.publish.loading")}</Typography.Paragraph>;
   if (preview.isError)
     return (
-      <View className="gap-2">
-        <Typography.Paragraph accessibilityRole="alert">{t("mobile.agent.publish.failed")}</Typography.Paragraph>
-        <Button variant="ghost" onPress={() => void preview.refetch()}>
-          <Button.Label>{t("mobile.agent.publish.retry")}</Button.Label>
-        </Button>
-      </View>
+      <LoadFailedView
+        title={t("mobile.agent.publish.failed")}
+        error={preview.error}
+        retrying={preview.isFetching}
+        onRetry={() => void preview.refetch()}
+      />
     );
   const template = preview.data;
   const publication = template.publication;
@@ -71,7 +64,6 @@ export function AgentPublish({ agent, available }: { agent: MobileAgent; availab
       await action();
       void haptics.notification("success");
     } catch (cause) {
-      void haptics.notification("error");
       const latest = currentText();
       showFailureAlert(cause, "agent", failed, latest.errorMessage(cause, latest.t("mobile.agent.publish.failedBody")));
     } finally {
@@ -79,15 +71,9 @@ export function AgentPublish({ agent, available }: { agent: MobileAgent; availab
     }
   }
 
-  // The share sheet is the user's own action: closing it is not a failure.
   const openShareSheet = (link: string) =>
     Share.share(isIOS ? { url: link } : { message: link }).catch(() => undefined);
 
-  /**
-   * Publishes the agent, or updates its template to the current version. After the first publish
-   * the share sheet opens with the new link, as desktop copies it. It opens after the publish ends,
-   * so the page does not show the publish as still running.
-   */
   const publish = () => {
     const first = !publication;
     let link: string | null = null;
@@ -105,7 +91,7 @@ export function AgentPublish({ agent, available }: { agent: MobileAgent; availab
   };
 
   const confirmUnpublish = () =>
-    Alert.alert(t("mobile.agent.publish.unpublishTitle"), t("mobile.agent.publish.unpublishBody"), [
+    showConfirmSheet(t("mobile.agent.publish.unpublishTitle"), t("mobile.agent.publish.unpublishBody"), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("mobile.agent.publish.unpublish"),
@@ -212,7 +198,6 @@ export function AgentPublish({ agent, available }: { agent: MobileAgent; availab
   );
 }
 
-/** The header action of the page, a text button as desktop has: the native toolbar on iOS. */
 function PublishAction({ disabled, label, onPress }: { disabled: boolean; label: string; onPress: () => void }) {
   const press = () => {
     if (disabled) return;
@@ -238,7 +223,6 @@ function PublishAction({ disabled, label, onPress }: { disabled: boolean; label:
   );
 }
 
-/** The first line of a text, cut at a word near `SUMMARY_LENGTH`. */
 function firstLine(value: string): string {
   const line = value.trim().split("\n")[0]?.trim() ?? "";
   if (line.length <= SUMMARY_LENGTH) return line;
@@ -246,7 +230,6 @@ function firstLine(value: string): string {
   return `${cut.slice(0, cut.lastIndexOf(" ") > 0 ? cut.lastIndexOf(" ") : SUMMARY_LENGTH).trimEnd()}…`;
 }
 
-/** Up to two names, or the first name and how many more, as the desktop dialog summarizes them. */
 function summary(
   names: string[],
   empty: "mobile.agent.publish.noSkills" | "mobile.agent.publish.noRoutines",

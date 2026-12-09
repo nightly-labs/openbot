@@ -14,10 +14,14 @@ export const messages = {
     "Инструмент не запущен. tool_call не может запускать openbot.tool_search и openbot.tool_describe. Вызовите их напрямую с теми же аргументами.",
   "error.agent.toolCallEnvelopeKeys":
     "Инструмент не запущен. tool_call принимает только name и arguments. Передайте аргументы инструмента в arguments как объект и отправьте вызов снова.",
+  "error.agent.toolCallMissingName":
+    "Инструмент не запущен. В tool_call нет name. Укажите в name полное имя из tool_search, например openbot.history_read, и отправьте вызов снова.",
   "error.agent.toolCallUnknownTool":
     "Инструмент не запущен. tool_call не нашёл инструмент с таким именем. Используйте точное полное имя из tool_search, например openbot_browser.snapshot.",
   "error.agent.toolCallUnknownToolSuggest":
     "Инструмент не запущен. tool_call не нашёл инструмент с таким именем. Возможно, полное имя — {name}. Если это так, отправьте вызов снова с этим именем.",
+  "error.agent.toolCallNullValue":
+    "Инструмент не запущен. {name} требует объект или список в {paths}, но каждый из этих элементов списка пришёл как null. Отправьте вызов снова и передайте каждый из этих элементов как строку с его JSON.",
   "error.agent.toolDescribeUnknownNames":
     "tool_describe не нашёл инструмент OpenBot с именем {names}. Он описывает только инструменты OpenBot и браузера из списка openbot.tool_search, а не инструменты MCP.",
   "error.agent.toolDescribeDiscoveryNames": "Вызовите {names} напрямую. tool_describe не описывает инструменты поиска.",
@@ -32,6 +36,9 @@ export const messages = {
   "error.agent.addLocalOnly": "Агентов можно добавлять только на компьютере, где они работают.",
   "error.agent.joinedServerUpdate": "Агента на подключённом сервере нельзя обновить отсюда.",
   "error.agent.searchQueryRequired": "Нужен поисковый запрос.",
+  "error.agent.searchTimedOut":
+    "Поиск занял слишком много времени. Используйте более точные слова и повторите попытку.",
+  "error.agent.searchBusy": "Сейчас выполняется слишком много поисков. Повторите попытку чуть позже.",
   "error.agent.messageTooLong": "Сообщение слишком длинное.",
   "error.agent.messageOrAttachmentRequired": "Нужно сообщение или вложение.",
   "error.agent.promptAnswersTooLong": "Ответы на вопросы слишком длинные.",
@@ -50,6 +57,13 @@ export const messages = {
   "error.agent.setupCleanupFailed": "Не удалось настроить агента, а неполного агента удалить не получилось.",
   "error.agent.modelUnavailable": "Выбранная модель агента недоступна.",
   "error.agent.modelProviderNotConnected": "Выбранная модель агента «{model}» недоступна: {provider} не подключён.",
+  "error.agent.modelProviderFailed": "Выбранная модель агента «{model}» недоступна. В {provider} ошибка: {detail}",
+  "error.agent.modelProviderFailedCheck":
+    "Выбранная модель агента «{model}» недоступна. Проверьте {provider} в разделе «Настройки сервера» > «Провайдеры», затем повторите попытку. Последняя ошибка: {detail}",
+  "error.agent.modelProviderSignInRequired":
+    "Выбранная модель агента «{model}» недоступна: нужно войти в {provider}. Войдите в {provider} и повторите попытку.",
+  "error.agent.modelProviderNotInstalled": "Выбранная модель агента «{model}» недоступна: {provider} не установлен.",
+  "error.agent.modelProviderOutdated": "Выбранная модель агента «{model}» недоступна: {provider} нужно обновить.",
   "error.agent.modelListEmpty":
     "Выбранная модель агента «{model}» недоступна: {provider} не вернул ни одной модели. Последняя ошибка: {detail}",
   "error.agent.modelListEmptyNoError":
@@ -61,6 +75,11 @@ export const messages = {
   "error.agent.modelNotListed": "Модель «{model}» недоступна. Доступные модели: {models}.",
   "error.agent.providerNotListed":
     "Сейчас нет доступных моделей {provider}. Вызовите list_models, чтобы увидеть доступные модели.",
+  "error.agent.providerNotReady":
+    "{provider} сейчас не может работать: {reason} Пользователь исправляет это в {settings}.",
+  "error.agent.providerOff": "{provider} выключен. Пользователь включает его в {settings}.",
+  "error.agent.creatorModelNotListed":
+    "Вашей модели «{model}» сейчас нет в списке моделей, поэтому новый агент не может начать работу на ней. Повторите попытку через несколько секунд или укажите в provider и model модель, которую показывает list_models.",
   "error.agent.reasoningEffortUnsupported":
     "Модель «{model}» не поддерживает уровень усилий «{effort}». Поддерживаются: {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
@@ -96,8 +115,13 @@ export const messages = {
   "error.agent.endpointRemoved": "Эндпоинт, который использовал этот агент, удалён. Выберите для него другую модель.",
   "error.agent.turnStalled":
     "{provider} перестал отвечать, поэтому OpenBot завершил этот ход. Отправьте сообщение ещё раз или выберите другую модель.",
+  "error.agent.stepStalled":
+    "Шаг «{detail}» долго не продвигался, поэтому OpenBot завершил этот ход. Отправьте сообщение ещё раз.",
+  "error.agent.promptCancelled": "{provider} отменил это сообщение до его начала. Отправьте сообщение ещё раз.",
   "error.agent.toolLoopStopped":
     "{provider} много раз повторил неудачный шаг, поэтому OpenBot остановил этот ход. Отправьте сообщение ещё раз или выберите другую модель.",
+  "error.agent.repeatedStepStopped":
+    "{provider} много раз повторил один и тот же шаг, поэтому OpenBot остановил этот ход. Отправьте сообщение ещё раз или выберите другую модель.",
   "error.agent.answerCutOff":
     "Агент остановился, не закончив ответ, поэтому ответ неполный. Отправьте сообщение ещё раз.",
   "error.agent.compactionConnectionLost":
@@ -105,7 +129,11 @@ export const messages = {
   "error.agent.compactionConnectionLostAddress":
     "Соединение прервалось, пока агент сжимал контекст, поэтому задача остановилась. Проверьте подключение к интернету. Также проверьте, что {variable} в разделе «Переменные» настроек {provider} — это адрес API вашего сервиса моделей (часто заканчивается на /v1). Затем отправьте сообщение.",
   "error.agent.compactionLoopStopped":
-    "{provider} снова и снова сжимал контекст, но каждый раз он оставался слишком полным, чтобы продолжить, поэтому OpenBot остановил этот ход. Отключите серверы MCP или управление компьютером, которые этому агенту не нужны, затем отправьте сообщение. Если вы или агент изменили, когда {provider} сжимает контекст, отмените это изменение.",
+    "{provider} снова и снова сжимал контекст, но каждый раз он оставался слишком полным, чтобы продолжить, поэтому OpenBot остановил этот ход. Выберите модель с более широким окном контекста. Если вы или агент изменили, когда {provider} сжимает контекст, отмените это изменение.",
+  "error.agent.compactionLoopFreshSession":
+    "{provider} снова и снова сжимал контекст, но каждый раз он оставался слишком полным, чтобы продолжить, поэтому OpenBot остановил этот ход. Ваше следующее сообщение начнёт новый сеанс {provider} в этом чате. Агент может забыть некоторые детали своей прежней работы, поэтому повторите важное.",
+  "error.agent.compactionRepeatStopped":
+    "{provider} снова и снова сокращал этот чат в одном ходе, потому что файл или результат инструмента не помещается в контекстное окно модели. OpenBot остановил этот ход. Попросите агента прочитать меньшую часть файла или выберите модель с большим контекстным окном.",
   "error.agent.selectedGone": "Выбранного агента больше нет.",
   "error.agent.profileEndpointsChanged": "Пользовательские эндпоинты изменились во время создания. Повторите попытку.",
   "error.agent.profileInvalid": "Провайдер вернул некорректный профиль. Попробуйте изменить запрос.",
@@ -120,6 +148,14 @@ export const messages = {
   "error.agent.deletionBusy": "Агент уже удаляется.",
   "error.agent.stopBeforeDelete": "Остановите агента и отмените его сообщения в очереди, прежде чем удалять.",
   "error.agent.deleteIncomplete": "Данные агента удалены не полностью. Повторите удаление.",
+  "error.agent.deleteFolderInUse":
+    "Работа другого агента ещё использует папку этого агента. Удалите агента снова, когда эта работа закончится, или после перезапуска OpenBot.",
+  "error.agent.deleteFolderLocked":
+    "Другая программа ещё использует папку этого агента, например программа, которую запустил агент. Закройте эту программу или перезагрузите компьютер, на котором работает этот агент, затем удалите агента снова.",
+  "error.agent.deleteFolderNoPermission":
+    "У OpenBot нет прав на удаление некоторых файлов в папке этого агента. Попросите администратора компьютера, на котором работает этот агент, удалить их, затем удалите агента снова.",
+  "error.agent.deleteWhenFolderFree":
+    "Работа другого агента ещё использует папку этого агента. OpenBot удалит этого агента, когда эта работа закончится.",
   "error.agent.duplicationBusy": "Этот агент уже дублируется.",
   "error.agent.waitBeforeDuplicate":
     "Дождитесь, пока агент закончит работу, и очистите его очередь, прежде чем дублировать.",
@@ -142,6 +178,10 @@ export const messages = {
   "error.agent.busyMessageModeLocalOnly":
     "Поведение сообщений, пока агент работает, можно задать только на компьютере, где он работает.",
   "error.agent.backupModelsLocalOnly": "Резервные модели можно задать только на компьютере, где работает агент.",
+  "error.agent.backupModelsAtLimit":
+    "Сейчас ни одна резервная модель не может продолжить: каждая достигла лимита использования или недавно завершилась с ошибкой. Модели одного аккаунта могут делить один лимит. Чтобы продолжить сейчас, добавьте резервную модель другого провайдера или другого аккаунта либо дождитесь сброса лимита.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "Сейчас ни одна резервная модель не может продолжить: в Windows и Linux резервные модели этого агента не работают в режиме «Рабочее пространство». Чтобы продолжить сейчас, смените Доступ на «Полный доступ» в настройках агента, добавьте резервную модель Claude или ChatGPT либо дождитесь сброса лимита.",
   "error.agent.taskLimitLocalOnly": "Лимит задач можно задать только на компьютере, где работает агент.",
   "error.agent.localScriptsOff": "Этот агент не разрешает локальные скрипты.",
   "error.agent.localScriptsRateLimited":
@@ -160,6 +200,8 @@ export const messages = {
     "Для режима «Только рабочее пространство» нужен {tool}, но OpenBot его не нашёл. Установите его или выберите «Полный доступ» в настройках агента.",
   "error.agent.codexSandboxUnavailable":
     "Режиму «Только рабочее пространство» нужна песочница Codex, но Codex не может запустить её на этом компьютере, поэтому команды агента не выполняются. Выберите «Сначала спрашивать» или «Полный доступ» в настройках агента.",
+  "error.agent.codexSandboxLinkRefused":
+    "«Рабочее пространство» не может использовать одну из папок этого агента: её путь проходит через ссылку, которую может изменить агент с доступом «Рабочее пространство». Удалите эту ссылку или выберите «Сначала спрашивать» или «Полный доступ» в настройках агента.",
   "error.agent.claudeSandboxUnavailable":
     "Режиму «Только рабочее пространство» нужна песочница Claude, но Claude не может запустить её на этом компьютере: {reason}. Выберите «Полный доступ» или другого провайдера в настройках агента.",
   "error.agent.claudeNoSandbox":
@@ -172,6 +214,8 @@ export const messages = {
   "error.agent.screenCaptureShared":
     "Снимки экрана не работают в диалогах Slack, Discord или Telegram, потому что их файлы получают другие люди.",
   "error.agent.screenCaptureDeclined": "Пользователь не разрешил этот снимок экрана. Ничего не снято.",
+  "error.agent.creditMediaDeclined": "Пользователь не разрешил эту генерацию. Кредиты не списаны.",
+  "error.agent.creditMediaNotSaved": "Файл создан, но OpenBot не смог сохранить его в чате.",
   "error.agent.mcpToolDeclined": "Пользователь не разрешил этот вызов инструмента MCP. Инструмент не был запущен.",
   "error.agent.screenCaptureWindowMissing":
     "Это окно сейчас не открыто. Вызовите list_capture_sources, чтобы получить текущие ID окон.",
@@ -181,7 +225,14 @@ export const messages = {
     "Область не помещается в один дисплей. Используйте точки рабочего стола в границах одного дисплея из list_capture_sources.",
   "error.agent.screenCapturePermissionMissing":
     "У OpenBot нет разрешения «Запись экрана». Попросите пользователя открыть «Системные настройки» → «Конфиденциальность и безопасность» → «Запись экрана и системного звука», включить OpenBot, затем закрыть и снова открыть OpenBot.",
+  "error.agent.screenCaptureListPermission":
+    "У OpenBot ещё нет разрешения «Запись экрана», поэтому он не может показать список окон. Чтобы снять экран, вызовите capture_screen с target screen. Пользователь сначала одобряет снимок, затем macOS может запросить у него разрешение.",
   "error.agent.screenCaptureEmptyWindows":
     "Windows вернула пустое изображение. Попросите пользователя разблокировать компьютер и закрыть защищённое содержимое. Снимки экрана также может запрещать политика организации.",
   "error.agent.screenCaptureFailed": "Не удалось сделать снимок экрана. Повторите попытку.",
+  "error.agent.terminalNoAgent": "Папки этого агента нет на этом компьютере.",
+  "error.agent.terminalFailed": "Не удалось запустить терминал.",
+  "error.agent.retryUnavailable": "Этот ход сейчас нельзя повторить.",
+  "error.agent.retryModelUnavailable": "Эта модель сейчас недоступна для этого агента.",
+  "error.agent.memorySourceAccount": "Сначала войдите в приложение памяти для этого агента.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -1,11 +1,5 @@
-// Checks a messaging token file that this computer cannot decrypt, such as after a change of the
-// system keyring (#9167). A disconnect removes only the entry of its connection, keeps the other
-// entries as they are, and the next start reads the kept entries when the keyring is back. A file
-// that is not an envelope stays as it is. Runs the real credential store on a temporary profile, and
-// loads it again to check that the result stays: `bun scripts/messaging-unreadable-credentials-e2e.ts`.
-// Writes .openbot-build/messaging-unreadable-credentials-e2e/report.json.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -17,12 +11,10 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/messaging-unreadable
 const root = await mkdtemp(join(tmpdir(), "openbot-messaging-unreadable-"));
 const path = join(root, "openbot-messaging-credentials-v1.json");
 
-/** The keyring that saved the file: it reverses the bytes, so the file never holds the plain text. */
 const savedKeyring = {
   encrypt: (value: string) => Buffer.from(value, "utf8").reverse(),
   decrypt: (value: Buffer) => Buffer.from(value).reverse().toString("utf8"),
 };
-/** The keyring after a change: it reads what it saved itself, not what the earlier one saved. */
 const CHANGED = Buffer.from("new:");
 const changedKeyring = {
   encrypt: (value: string) => Buffer.concat([CHANGED, savedKeyring.encrypt(value)]),
@@ -30,6 +22,12 @@ const changedKeyring = {
     if (!value.subarray(0, CHANGED.length).equals(CHANGED)) throw new Error("The keyring cannot decrypt this value.");
     return savedKeyring.decrypt(value.subarray(CHANGED.length));
   },
+};
+
+const returnedKeyring = {
+  encrypt: changedKeyring.encrypt,
+  decrypt: (value: Buffer): string =>
+    value.subarray(0, CHANGED.length).equals(CHANGED) ? changedKeyring.decrypt(value) : savedKeyring.decrypt(value),
 };
 
 interface Step {
@@ -45,7 +43,6 @@ const envelopeSchema = z.object({ connections: z.record(z.string(), z.string()) 
 const entries = () => envelopeSchema.parse(JSON.parse(readFileSync(path, "utf8"))).connections;
 
 try {
-  // Two connections, saved with the keyring that the computer had before.
   const before = new MessagingCredentialStore(path, savedKeyring);
   await Effect.runPromise(before.load());
   await Effect.runPromise(before.set("whatsapp-number", { storeId: "link-1", whatsappStoreKey: "a2V5LTE=" }));
@@ -96,6 +93,48 @@ try {
     assert.equal(damaged.status("any-connection"), "unreadable");
     await Effect.runPromise(damaged.clear("any-connection"));
     assert.equal(readFileSync(path, "utf8"), "not an envelope");
+  });
+
+  await step("a link made while the keyring is changed keeps the entries that it cannot read", async () => {
+    rmSync(path, { force: true });
+    const first = new MessagingCredentialStore(path, savedKeyring);
+    await Effect.runPromise(first.load());
+    await Effect.runPromise(first.set("whatsapp-number", { storeId: "link-1", whatsappStoreKey: "a2V5LTE=" }));
+    await Effect.runPromise(first.set("slack-workspace", { botToken: "xoxb-e2e-kept-token" }));
+    const saved = entries();
+    const changed = new MessagingCredentialStore(path, changedKeyring);
+    assert.notEqual(await Effect.runPromise(changed.load()), null);
+    await Effect.runPromise(changed.set("telegram-chat", { botId: "7012345678", chatId: "-100123" }));
+    await Effect.runPromise(changed.set("whatsapp-number", { storeId: "link-2", whatsappStoreKey: "a2V5LTI=" }));
+    assert.equal(entries()["slack-workspace"], saved["slack-workspace"]);
+    assert.equal(changed.status("slack-workspace"), "unreadable");
+    assert.equal(changed.get("whatsapp-number")?.storeId, "link-2");
+  });
+
+  await step("an entry that the keyring cannot read stops only its own connection", async () => {
+    const restarted = new MessagingCredentialStore(path, changedKeyring);
+    assert.notEqual(await Effect.runPromise(restarted.load()), null);
+    assert.equal(restarted.status("slack-workspace"), "unreadable");
+    assert.equal(restarted.get("whatsapp-number")?.storeId, "link-2");
+    assert.equal(restarted.get("telegram-chat")?.chatId, "-100123");
+  });
+
+  await step("the next start with the earlier key reads every entry", async () => {
+    const restarted = new MessagingCredentialStore(path, returnedKeyring);
+    assert.equal(await Effect.runPromise(restarted.load()), null);
+    assert.deepEqual(restarted.get("slack-workspace"), { botToken: "xoxb-e2e-kept-token" });
+    assert.equal(restarted.get("whatsapp-number")?.storeId, "link-2");
+    assert.equal(restarted.get("telegram-chat")?.chatId, "-100123");
+  });
+
+  await step("a removed connection loses its unreadable entry at the next start", async () => {
+    const restarted = new MessagingCredentialStore(path, changedKeyring);
+    await Effect.runPromise(restarted.load());
+    await Effect.runPromise(restarted.retain(new Set(["whatsapp-number", "telegram-chat"])));
+    assert.deepEqual(Object.keys(entries()).sort(), ["telegram-chat", "whatsapp-number"]);
+    assert.equal(restarted.status("slack-workspace"), "missing");
+    const again = new MessagingCredentialStore(path, changedKeyring);
+    assert.equal(await Effect.runPromise(again.load()), null);
   });
 
   report.passed = true;

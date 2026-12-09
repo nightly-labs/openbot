@@ -1,5 +1,6 @@
 import { isDynamicRecord, isString } from "../runtime-values";
 import { isUuidV4 } from "../validation";
+import { teamRoutePathname } from "./route-pathname";
 import { TEAM_LOCAL_PROVIDERS_CAPABILITY } from "./v5";
 import {
   decodeTeamProtocolV7BaseHttpRequest,
@@ -10,10 +11,6 @@ import {
 } from "./v7-base";
 
 export const TEAM_PROTOCOL_V7 = 7 as const;
-/**
- * A peer that reads Pi (`pi`) and Muse (`muse`). The host answers it on protocol 7; a peer
- * without it stays on protocol 6 or older, which never names these providers.
- */
 export const TEAM_PI_MUSE_CAPABILITY = "local-providers-v3";
 export const TEAM_PROTOCOL_V7_CAPABILITIES = [
   ...TEAM_PROTOCOL_V7Base_CAPABILITIES,
@@ -64,10 +61,10 @@ export function decodeTeamProtocolV7HttpResponse(
 }
 
 function duplicateRoute(method: string, path: string): boolean {
-  const pathname = new URL(path, "http://openbot.invalid").pathname;
+  const pathname = teamRoutePathname(path);
   return method === "POST" && /^\/v1\/agents\/[^/]+\/duplicate$/u.test(pathname);
 }
 
 function agentPath(path: string): string {
-  return new URL(path, "http://openbot.invalid").pathname.replace(/\/duplicate$/u, "");
+  return teamRoutePathname(path).replace(/\/duplicate$/u, "");
 }

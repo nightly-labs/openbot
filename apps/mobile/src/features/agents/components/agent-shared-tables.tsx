@@ -1,23 +1,19 @@
 import type { SharedTable } from "@openbot/contracts/ipc";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Typography } from "heroui-native";
-import { useThemeColor } from "heroui-native/hooks";
-import Trash2 from "lucide-react-native/icons/trash";
+import { Typography } from "heroui-native";
+import Table2 from "lucide-react-native/icons/table-2";
 import { useState } from "react";
-import { Alert, Pressable, View } from "react-native";
+import { RowDeleteButton } from "@/features/agents/components/agent-files";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { type MobileAgent, useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
-/**
- * Agent info > Tables: the records that the agents of the host keep between tasks, as the desktop
- * agent settings list them. The list is the same for every agent, because the agents share one
- * database. Only an owner or admin opens it, and the host checks the role again.
- */
 export function AgentSharedTables({ agent, available }: { agent: MobileAgent; available: boolean }) {
   const { t } = useText();
   const workspace = useMobileWorkspace();
@@ -31,16 +27,17 @@ export function AgentSharedTables({ agent, available }: { agent: MobileAgent; av
     gcTime: 0,
   });
 
-  if (!available) return <Typography.Paragraph>{t("mobile.agent.tables.reconnect")}</Typography.Paragraph>;
+  if (!available) return null;
   if (tables.isPending) return <Typography.Paragraph>{t("mobile.agent.tables.loading")}</Typography.Paragraph>;
   if (tables.isError)
     return (
-      <View className="gap-2">
-        <Typography.Paragraph accessibilityRole="alert">{t("mobile.agent.tables.failed")}</Typography.Paragraph>
-        <Button variant="ghost" onPress={() => void tables.refetch()}>
-          <Button.Label>{t("mobile.agent.tables.retry")}</Button.Label>
-        </Button>
-      </View>
+      <LoadFailedView
+        icon={Table2}
+        title={t("mobile.agent.tables.failed")}
+        error={tables.error}
+        retrying={tables.isFetching}
+        onRetry={() => void tables.refetch()}
+      />
     );
   return (
     <>
@@ -68,14 +65,11 @@ function SharedTableRow({
 }: {
   agent: MobileAgent;
   table: SharedTable;
-  /** Reads the list again after a deletion, whether it succeeded or not. */
   onChanged: () => void;
 }) {
   const { t } = useText();
   const { agents, deleteSharedTable } = useMobileWorkspace();
-  const danger = useThemeColor("danger");
   const [deleting, setDeleting] = useState(false);
-  // The owner can be an agent that was deleted, so its name is looked up and may be missing.
   const owner = table.ownerAgentId
     ? agents.find((candidate) => candidate.id === table.ownerAgentId && candidate.serverId === agent.serverId)
     : undefined;
@@ -90,7 +84,7 @@ function SharedTableRow({
       : t("mobile.agent.tables.records", { count: table.rowCount });
 
   function confirmDelete() {
-    Alert.alert(t("mobile.agent.tables.deleteTitle", { name: table.name }), t("mobile.agent.tables.deleteBody"), [
+    showConfirmSheet(t("mobile.agent.tables.deleteTitle", { name: table.name }), t("mobile.agent.tables.deleteBody"), [
       { text: t("mobile.agent.tables.keep"), style: "cancel" },
       {
         text: t("common.delete"),
@@ -102,7 +96,6 @@ function SharedTableRow({
               void haptics.notification("success");
             })
             .catch((cause: unknown) => {
-              void haptics.notification("error");
               const text = currentText();
               showFailureAlert(
                 cause,
@@ -126,16 +119,11 @@ function SharedTableRow({
       disabled={deleting}
       supportingText={`${records} · ${ownerLine}`}
       trailing={
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("mobile.agent.tables.deleteNamed", { name: table.name })}
-          accessibilityState={{ disabled: deleting }}
-          disabled={deleting}
-          hitSlop={8}
+        <RowDeleteButton
+          label={t("mobile.agent.tables.deleteNamed", { name: table.name })}
+          deleting={deleting}
           onPress={confirmDelete}
-        >
-          <Trash2 size={18} color={String(danger)} />
-        </Pressable>
+        />
       }
     >
       <Typography numberOfLines={1}>{table.name}</Typography>

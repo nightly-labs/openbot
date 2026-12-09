@@ -1,28 +1,22 @@
 import { OPENBOT_LINKS } from "../../lib/landing-links";
 import { type Comparison, OPENBOT_TEXT } from "./comparison";
 
-// Every statement about OpenClaw here is taken from the OpenClaw documentation, its
-// repository or openclaw.ai, and each page used is in `sources`. Where they state
-// nothing, the text says so. Check them again, and move `checkedAt`, whenever this file
-// changes. Statements about OpenBot follow its privacy notes and the remote connection
-// that `remote/README.md` describes.
-
 const OPENCLAW_DOCS = "https://docs.openclaw.ai";
 
 export const OPENCLAW_COMPARISON: Comparison = {
   rival: { name: "OpenClaw", mark: "openclaw" },
   answer:
-    "OpenBot and OpenClaw are close: both run AI agents on your own computer, use the AI plans you already pay for, and have apps for desktop, iPhone and Android. Choose OpenBot if you want Codex, Claude Code, Gemini and Grok CLI to work as a team of separate agents, and to reach them from your phone anywhere with no VPN. Choose OpenClaw if you want one personal assistant that talks to you in WhatsApp, Signal or iMessage, under the MIT license.",
+    "OpenBot and OpenClaw are close: both run AI agents on your own computer, use the AI plans you already pay for, and have apps for desktop, iPhone and Android. Choose OpenBot if you want Codex, Claude Code, Gemini and Grok CLI to work as a team of separate agents, and to reach them from your phone anywhere with no VPN. Both answer in WhatsApp, Telegram, Slack and Discord. Choose OpenClaw if you want to talk to your agents in Signal, iMessage or one of more than 20 other messaging apps, with an MIT-licensed Gateway.",
   chooseOpenBot: [
-    "You want Codex, Claude Code, Gemini, Grok CLI, Cursor CLI, Cline, Pi and Muse Code as separate agents in one team, each with its own job.",
+    "You want Codex, Claude Code, Gemini, Grok CLI, Cursor CLI, GitHub Copilot CLI, Cline, Pi and Muse Code as separate agents in one team, each with its own job.",
     "You want your phone to reach your agents from anywhere, with no VPN, tunnel or public address to set up.",
     "You pay for Google AI Pro or Ultra and want your agents to use that plan.",
     "You want your agents to work 24/7 with no VPS to set up: use a hosted OpenBot server.",
   ],
   rivalPlans:
-    "OpenClaw signs in with ChatGPT or Codex, a Claude Code login, SuperGrok or X Premium, and GitHub Copilot, or uses API keys and local models. Gemini needs an API key or Vertex AI: OpenClaw does not offer a new Google sign-in.",
+    "OpenClaw signs in with ChatGPT or Codex, a Claude Code login, SuperGrok or X Premium, and GitHub Copilot, or uses API keys and local models. For new Gemini connections, OpenClaw documents a Google API key or Vertex AI.",
   chooseRival: [
-    "You want to talk to your assistant in WhatsApp, Signal or iMessage.",
+    "You want to talk to your assistant in Signal, iMessage, Microsoft Teams or Matrix.",
     "You need the MIT license, for example for commercial use.",
     "You want many plugins and skills from a large open-source community.",
   ],
@@ -32,14 +26,15 @@ export const OPENCLAW_COMPARISON: Comparison = {
       topic: "Models and plans",
       openbot: OPENBOT_TEXT.models,
       rival:
-        "Sign in with ChatGPT, a Claude Code login, SuperGrok or X Premium, or GitHub Copilot. Or use API keys and local models. Gemini needs an API key or Vertex AI; a consumer Gemini plan does not work.",
+        "Sign in with ChatGPT, a Claude Code login, SuperGrok or X Premium, or GitHub Copilot. Or use API keys and local models. For new Gemini connections, use a Google API key or Vertex AI.",
       better: "openbot",
     },
     {
       icon: "laptop",
       topic: "Where agents work",
       openbot: "On the computer that runs OpenBot.",
-      rival: "On the computer that runs the OpenClaw Gateway: your own computer, a home server or a VPS that you rent.",
+      rival:
+        "The OpenClaw Gateway runs on your computer, a home server or a VPS. You can also opt in to Cloud Workers to run work remotely.",
     },
     {
       icon: "cloud",
@@ -96,8 +91,7 @@ export const OPENCLAW_COMPARISON: Comparison = {
     {
       icon: "lock",
       topic: "Your data",
-      openbot:
-        "Workspaces, chats and files stay in a database on your computer. The provider you choose gets the requests you send.",
+      openbot: OPENBOT_TEXT.privacy,
       rival: "Sessions, memory and settings stay in ~/.openclaw on the computer that runs the Gateway.",
     },
     {
@@ -129,19 +123,19 @@ export const OPENCLAW_COMPARISON: Comparison = {
     },
   ],
   intro:
-    "OpenClaw started as Warelay, a WhatsApp gateway, then was called Clawdbot and Moltbot, and took its current name in January 2026. Like OpenBot, it runs AI agents on a computer that you choose, keeps your data there, works with the AI plans you pay for, and has apps for desktop and phone. The difference is how the agents are organised and how you reach them. In OpenBot, each provider's coding tool is its own agent in a team, and your phone connects from anywhere. OpenClaw is a personal assistant that runs in a Gateway: it can run its turns through Codex, Claude Code or Gemini CLI, and it talks to you through messaging apps.",
+    "OpenClaw started as Warelay, a WhatsApp gateway, then was called Clawdbot and Moltbot, and took its current name in January 2026. Like OpenBot, it runs AI agents on a computer that you choose, keeps your data there, works with the AI plans you pay for, and has apps for desktop and phone. The difference is how the agents are organised and how you reach them. In OpenBot, each provider's coding tool is its own agent in a team, and your phone connects from anywhere. OpenClaw starts with one assistant in a Gateway and can route messages to several isolated agents. It can run turns through Codex, Claude Code or Gemini CLI and talks to you through messaging apps.",
   sections: [
     {
       title: "Models and the plans you pay for",
       openbot: OPENBOT_TEXT.plansSection,
       rival:
-        "OpenClaw signs in with a ChatGPT account or a Codex login, reuses a Claude Code login on the same computer, and recommends Grok sign-in with a SuperGrok or X Premium subscription. It also works with GitHub Copilot, API keys from many providers, and local models through Ollama, LM Studio, vLLM or llama.cpp. Gemini needs a Google API key or Vertex AI: OpenClaw does not offer a new Gemini CLI or Antigravity sign-in, because Google ended that sign-in for consumer Gemini CLI and the Antigravity terms prohibit third-party tools.",
+        "OpenClaw signs in with a ChatGPT account or a Codex login, reuses a Claude Code login on the same computer, and recommends Grok sign-in with a SuperGrok or X Premium subscription. It also works with GitHub Copilot, API keys from many providers, and local models through Ollama, LM Studio, vLLM or llama.cpp. For new Gemini connections, OpenClaw documents a Google API key or Vertex AI.",
     },
     {
       title: "Where the work happens",
       openbot: OPENBOT_TEXT.workSection,
       rival:
-        "OpenClaw runs in a Gateway on the computer that you choose. The desktop apps install the Gateway for you; you can also run it on a home server, in Docker, or on a VPS. Scheduled jobs and a regular heartbeat run in the Gateway. On a laptop, sleep, network drops and restarts disconnect it, so OpenClaw recommends a VPS for 24/7 work.",
+        "OpenClaw runs in a Gateway on the computer that you choose. The desktop apps install the Gateway for you; you can also run it on a home server, in Docker, or on a VPS. Scheduled jobs and a regular heartbeat run in the Gateway. With optional Cloud Workers, eligible work runs remotely while the Gateway keeps its configuration. On a laptop, sleep, network drops and restarts disconnect it, so OpenClaw recommends a VPS for 24/7 work.",
     },
     {
       title: "Phones and remote access",
@@ -154,12 +148,11 @@ export const OPENCLAW_COMPARISON: Comparison = {
       title: "How agents work as a team",
       openbot: OPENBOT_TEXT.teamSection,
       rival:
-        "One OpenClaw Gateway can run several isolated agents, each with its own workspace and session history, and messages go to the right agent by rules. An agent can run its turns through Codex, Claude Code or Gemini CLI, and it can start subagents, 5 active in each session by default. Through ACP, it can also give work to Claude Code, Codex, Cursor, Gemini CLI and others. A team can share one Gateway, with shared sessions and roles; OpenClaw says a Gateway is one trust domain, for people who already trust each other.",
+        "One OpenClaw Gateway can run several isolated agents, each with its own workspace, session history, model and tool permissions. Routing rules send messages to the right agent. An agent can run its turns through Codex, Claude Code or Gemini CLI, and it can start subagents, 5 active in each session by default. Through ACP, it can also give work to Claude Code, Codex, Cursor, Gemini CLI and others. A team can share one Gateway, with shared sessions and roles; OpenClaw says a Gateway is one trust domain, for people who already trust each other.",
     },
     {
       title: "Data and privacy",
-      openbot:
-        "OpenBot keeps workspaces, conversations, attachments and browser data in a SQLite database on the computer that runs it. OpenBot keeps no other copy. On a hosted OpenBot server, the database is on that server in the EU. An account holds your profile, team memberships, invitations, sign-in sessions, the settings that let devices find each other, and any agent templates that you publish. Product analytics, which never include chat content, are on by default and linked to your account when you sign in; you can turn them off in Settings.",
+      openbot: OPENBOT_TEXT.privacySection,
       rival:
         "OpenClaw keeps settings, sessions and memory under ~/.openclaw on the computer that runs the Gateway, with session history in SQLite and memory in Markdown files. A daily update check is on by default and sends the app version and system details; anonymous feature statistics are off until you turn them on. OpenClaw says that third-party skills and inbound messages are untrusted input.",
     },
@@ -168,7 +161,7 @@ export const OPENCLAW_COMPARISON: Comparison = {
     {
       question: "Is OpenBot an alternative to OpenClaw?",
       answer:
-        "Yes. Both run AI agents on your own computer and keep your data there. OpenBot runs the coding tools of the providers you pay for, such as Codex and Claude Code, as a team, and your phone reaches them from anywhere. OpenClaw is a personal assistant that runs in a Gateway and talks to you in messaging apps.",
+        "Yes. Both run AI agents on your own computer and keep your data there. OpenBot runs the coding tools of the providers you pay for, such as Codex and Claude Code, as a team, and your phone reaches them from anywhere. The OpenClaw Gateway starts with one assistant and can route messages to several agents in your messaging apps.",
     },
     {
       question: "Is OpenClaw the same as Clawdbot or ClawBot?",
@@ -178,7 +171,7 @@ export const OPENCLAW_COMPARISON: Comparison = {
     {
       question: "What is the main difference between OpenBot and OpenClaw?",
       answer:
-        "How the agents are organised and how you reach them. In OpenBot, each provider's coding tool, such as Codex with your ChatGPT plan or Claude Code with your Claude plan, is its own agent, and the agents work as a team. OpenClaw is one assistant that can run its turns through Codex, Claude Code or Gemini CLI, and you reach it through messaging apps or its own apps on your network.",
+        "How the agents are organised and how you reach them. In OpenBot, each provider's coding tool, such as Codex with your ChatGPT plan or Claude Code with your Claude plan, is its own agent, and the agents work as a team. The OpenClaw Gateway starts with one assistant and can route messages to several isolated agents. You reach them through messaging apps or OpenClaw's own apps on your network.",
     },
     {
       question: "Can I use my ChatGPT, Claude or Gemini subscription with OpenBot?",
@@ -187,7 +180,7 @@ export const OPENCLAW_COMPARISON: Comparison = {
     {
       question: "Can I use my Claude or Gemini subscription with OpenClaw?",
       answer:
-        "Claude, yes: OpenClaw can reuse a Claude Code login on the same computer, and that use comes from your plan's limits. Gemini, no: OpenClaw needs a Google API key or Vertex AI, and it does not offer a new Google account sign-in.",
+        "OpenClaw can reuse a Claude Code login on the same computer, and that use counts toward your plan's limits. For a new Gemini connection, use a Google API key or Vertex AI.",
     },
     {
       question: "Can I reach my agents from my phone?",
@@ -216,6 +209,7 @@ export const OPENCLAW_COMPARISON: Comparison = {
     },
   ],
   sources: [
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "OpenClaw on GitHub", url: "https://github.com/openclaw/openclaw" },
     { label: "OpenClaw", url: "https://openclaw.ai" },
     { label: "Introducing OpenClaw", url: "https://openclaw.ai/blog/introducing-openclaw" },
@@ -243,8 +237,9 @@ export const OPENCLAW_COMPARISON: Comparison = {
     { label: "OpenClaw browser login", url: "https://docs.openclaw.ai/tools/browser-login" },
     { label: "OpenClaw 1Password", url: "https://docs.openclaw.ai/gateway/1password" },
     { label: "OpenClaw Talk mode", url: "https://docs.openclaw.ai/nodes/talk" },
+    { label: "OpenClaw Cloud Workers", url: "https://docs.openclaw.ai/gateway/cloud-workers" },
     { label: "OpenBot privacy notes", url: OPENBOT_LINKS.privacy },
     { label: "OpenBot source code", url: OPENBOT_LINKS.repository },
   ],
-  checkedAt: "2026-10-02",
+  checkedAt: "2026-11-29",
 };

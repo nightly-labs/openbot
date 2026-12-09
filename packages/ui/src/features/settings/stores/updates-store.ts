@@ -4,36 +4,30 @@ import type { AppTextKey } from "@openbot/i18n";
 import { createMemo, createSignal } from "solid-js";
 import { currentText } from "../../../text";
 import { presentUpdateStatus } from "../../updates/update-status";
+import type { GeneralSettingsValue } from "../app-settings";
 
 interface UpdatesStoreProps {
   appInfo: AppInfo | null;
   updateStatus: UpdateStatus;
+  value?: Pick<GeneralSettingsValue, "earlyAccessUpdates"> | undefined;
   onUpdateAction: () => Promise<void>;
-  /** Removes a restart that a server admin asked for. */
   onCancelScheduledRestart?: () => Promise<void>;
-  /** Restarts OpenBot, or installs the downloaded update, when no work runs. Absent: no such action. */
   onRestartWhenIdle?: () => Promise<void>;
   onCancelIdleRestart?: () => Promise<void>;
+  onRestartNow?: () => Promise<void>;
 }
 
-/**
- * The Updates tab's view of the updater. Every value but `error` is derived from the live
- * `updateStatus` prop, so the store holds one signal: what the last action call threw.
- */
 export function createSettingsUpdatesStore(props: UpdatesStoreProps) {
   const [error, setError] = createSignal<string | null>(null);
 
   const presentation = createMemo(() => presentUpdateStatus(props.updateStatus));
+  const earlyAccess = () => props.value?.earlyAccessUpdates === true;
   const installedVersion = () =>
     props.updateStatus.currentVersion || props.appInfo?.version || currentText().t("settings.updates.versionUnknown");
   const targetUpdate = () =>
     props.updateStatus.availableVersion
       ? `OpenBot v${props.updateStatus.availableVersion}`
       : currentText().t("settings.updates.target.latest");
-  /**
-   * Host phases arrive mapped onto the shared update phases, so the managed wording says what the
-   * host is doing rather than asking a tenant to restart an application the host replaces.
-   */
   const hostMessage = () => {
     const { t, errorMessage } = currentText();
     switch (props.updateStatus.phase) {
@@ -59,9 +53,9 @@ export function createSettingsUpdatesStore(props: UpdatesStoreProps) {
     }
     switch (props.updateStatus.phase) {
       case "idle":
-        return t("settings.updates.status.idle");
+        return earlyAccess() ? t("settings.updates.status.idleEarlyAccess") : t("settings.updates.status.idle");
       case "checking":
-        return t("settings.updates.status.checking");
+        return earlyAccess() ? t("settings.updates.status.checkingEarlyAccess") : t("settings.updates.status.checking");
       case "available":
         return t("settings.updates.status.available", { target: targetUpdate() });
       case "downloading":
@@ -72,13 +66,15 @@ export function createSettingsUpdatesStore(props: UpdatesStoreProps) {
               progress: format.percent(Math.round(props.updateStatus.progress) / 100),
             });
       case "ready":
-        return t("settings.updates.status.ready", { target: targetUpdate() });
+        return errorMessage(props.updateStatus.message, t("settings.updates.status.ready", { target: targetUpdate() }));
       case "installing":
         return t("settings.updates.status.installing", { target: targetUpdate() });
       case "up-to-date":
         return props.updateStatus.stagedVersion
           ? t("settings.updates.status.staged", { target: `OpenBot v${props.updateStatus.stagedVersion}` })
-          : t("settings.updates.status.upToDate");
+          : earlyAccess()
+            ? t("settings.updates.status.upToDateEarlyAccess")
+            : t("settings.updates.status.upToDate");
       case "error":
         return errorMessage(props.updateStatus.message, t("settings.updates.status.checkFailed"));
       case "unsupported":
@@ -107,7 +103,6 @@ export function createSettingsUpdatesStore(props: UpdatesStoreProps) {
   }
 
   const [cancelling, setCancelling] = createSignal(false);
-  /** A restart that a server admin asked for, while it has not started. */
   const scheduledRestart = () =>
     props.updateStatus.phase === "installing" ? undefined : props.updateStatus.scheduledRestart;
 
@@ -126,9 +121,7 @@ export function createSettingsUpdatesStore(props: UpdatesStoreProps) {
   }
 
   const [idleRestartBusy, setIdleRestartBusy] = createSignal(false);
-  /** A restart that the user asked for, while it waits or after it did not start. */
   const idleRestart = () => (props.updateStatus.phase === "installing" ? undefined : props.updateStatus.idleRestart);
-  /** The restart installs the downloaded update when there is one. */
   const idleRestartInstalls = () => props.updateStatus.phase === "ready" && !presentation().managed;
   const idleRestartOffered = () => Boolean(props.onRestartWhenIdle) && props.updateStatus.phase !== "installing";
 
@@ -162,6 +155,8 @@ export function createSettingsUpdatesStore(props: UpdatesStoreProps) {
     targetUpdate,
     restartWhenIdle: () => changeIdleRestart(props.onRestartWhenIdle, "update.idleRestart.requestFailed"),
     cancelIdleRestart: () => changeIdleRestart(props.onCancelIdleRestart, "update.idleRestart.cancelFailed"),
+    restartNowOffered: () => Boolean(props.onRestartNow),
+    restartNow: () => changeIdleRestart(props.onRestartNow, "update.idleRestart.failedTitle"),
   };
 }
 

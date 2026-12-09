@@ -12,6 +12,7 @@ export const messages = {
   "agentSettings.session.resetNamed": "Restablecer {name}",
   "agentSettings.label": "Ajustes del agente",
   "agentSettings.title": "Ajustes",
+  "agentSettings.loadFailed": "No se pudieron cargar los ajustes",
   "agentSettings.backToDetails": "Volver a detalles",
   "agentSettings.closeDetails": "Cerrar detalles",
   "agentSettings.backToSettings": "Volver a los ajustes",
@@ -49,6 +50,7 @@ export const messages = {
     other: "Puedes añadir {count} carpetas como máximo",
   },
   "agentSettings.folders.browse.places": "Ir a",
+  "agentSettings.folders.browse.path": "Ruta de la carpeta",
   "agentSettings.folders.browse.home": "Carpeta de inicio",
   "agentSettings.folders.browse.parent": "Subir a {folder}",
   "agentSettings.folders.browse.failed": "No se puede abrir esta carpeta.",
@@ -83,10 +85,11 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "Cuando {model} alcanza su límite de uso antes de que {name} empiece a escribir, {name} te pregunta qué modelo usar.",
   "agentSettings.backupModels.introAutomatic":
-    "Cuando {model} alcanza su límite de uso, {name} cambia al primer modelo disponible del orden. {name} también cambia cuando {model} falla con un error del proveedor antes de que {name} empiece a escribir.",
+    "Cuando {model} alcanza su límite de uso o de gasto, {name} cambia al primer modelo disponible del orden. {name} también cambia cuando {model} falla con un error del proveedor antes de que {name} empiece a escribir.",
   "agentSettings.backupModels.ask": "Preguntar antes de cambiar",
   "agentSettings.backupModels.order": "Orden",
   "agentSettings.backupModels.listLabel": "Modelos de respaldo, en orden",
+  "agentSettings.backupModels.position": "Modelo de respaldo {position}",
   "agentSettings.backupModels.empty": "Sin orden definido. {name} ofrece cada modelo disponible.",
   "agentSettings.backupModels.add": "Añadir modelo de respaldo",
   "agentSettings.backupModels.moveUp": "Subir {model}",
@@ -94,7 +97,9 @@ export const messages = {
   "agentSettings.backupModels.remove": "Quitar {model}",
   "agentSettings.backupModels.limited": "Límite de uso alcanzado · omitido",
   "agentSettings.backupModels.unavailable": "No disponible ahora · omitido",
+  "agentSettings.backupModels.workspaceOnly": "No funciona con Solo espacio de trabajo · omitido",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
+  "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":
     "Si un límite de uso detiene a {name} después de empezar a trabajar, {name} continúa el mismo trabajo con el primer modelo disponible del orden. Vuelve a {model} cuando termina el límite, o 10 minutos después de un error del proveedor.",
   "agentSettings.groups.brain": "Cerebro",
@@ -102,6 +107,18 @@ export const messages = {
   "agentSettings.groups.does": "Hace",
   "agentSettings.groups.rules": "Reglas",
   "agentSettings.saveFailed": "No se pudieron guardar los ajustes del agente.",
+  "agentSettings.voice.title": "Voz",
+  "agentSettings.voice.default": "Predeterminada",
+  "agentSettings.voice.female": "Femenina",
+  "agentSettings.voice.male": "Masculina",
+  "agentSettings.voice.other": "Otras",
+  "agentSettings.voice.liveFor": "Conversación por voz de {name}",
+  "agentSettings.voice.spokenFor": "Respuestas habladas de {name}",
+  "agentSettings.voice.list.title": "Voces de los agentes",
+  "agentSettings.voice.list.search": "Buscar agentes",
+  "agentSettings.voice.list.distinct": "Dar a cada agente su propia voz",
+  "agentSettings.voice.list.noMatch": "No hay agentes que coincidan.",
+  "agentSettings.voice.list.saveFailed": "No se pudieron guardar las voces de los agentes. Inténtalo de nuevo.",
   "agentSettings.name": "Nombre",
   "agentSettings.nameLabel": "Nombre del agente",
   "agentSettings.agentTitle": "Título",
@@ -171,13 +188,16 @@ export const messages = {
   "agentSettings.notificationLevel.note":
     "Esta opción es solo para ti y se aplica en todos tus dispositivos. Si el servidor está silenciado o en «Nada», este agente también queda en silencio.",
   "agentSettings.newChat.title": "Nuevo chat",
-  "agentSettings.newChat.description": "El agente olvida este chat. Se conserva su configuración.",
+  "agentSettings.newChat.description":
+    "El agente empieza de cero y puede consultar este chat cuando lo necesite. Se conserva su configuración.",
   "agentSettings.newChat.button": "Iniciar",
   "agentSettings.newChat.confirmTitle": "¿Iniciar un nuevo chat con {name}?",
   "agentSettings.newChat.confirmDescription":
-    "El agente olvida este chat. Los mensajes permanecen visibles sobre un separador. Las instrucciones, el modelo, las herramientas, los recuerdos, el espacio de trabajo y el navegador no cambian.",
+    "El agente empieza de cero y puede consultar este chat cuando lo necesite. Los mensajes permanecen visibles sobre un separador. Las instrucciones, el modelo, las herramientas, los recuerdos, el espacio de trabajo y el navegador no cambian.",
   "agentSettings.newChat.confirm": "Iniciar nuevo chat",
   "agentSettings.newChat.failed": "No se pudo iniciar un nuevo chat.",
+  "agentSettings.newChat.busy":
+    "El agente está trabajando. Para iniciar un nuevo chat, espera a que termine o detenlo.",
   "agentSettings.deleteHistory.title": "Eliminar historial",
   "agentSettings.deleteHistory.description":
     "Los mensajes de este chat se eliminan y el agente los olvida. Su configuración se mantiene.",
@@ -187,6 +207,10 @@ export const messages = {
     "Todos los mensajes y archivos de este chat se eliminan de OpenBot y el agente los olvida. No se puede deshacer. Los hilos secundarios, las instrucciones, el modelo, las herramientas, las memorias, el espacio de trabajo y el navegador no cambian.",
   "agentSettings.deleteHistory.confirm": "Eliminar historial",
   "agentSettings.deleteHistory.failed": "No se pudo eliminar el historial.",
+  "agentSettings.deleteAgent.title": "Eliminar agente",
+  "agentSettings.deleteAgent.description":
+    "El agente, su chat, sus recuerdos, sus rutinas y su espacio de trabajo se eliminan de OpenBot.",
+  "agentSettings.deleteAgent.button": "Eliminar",
   "agentSettings.fullAccess.title": "¿Dar acceso completo a este agente?",
   "agentSettings.fullAccess.askTitle": "¿Dejar que este agente trabaje fuera de su espacio de trabajo?",
   "agentSettings.fullAccess.description":
@@ -196,6 +220,8 @@ export const messages = {
   "agentSettings.fullAccess.confirm": "Permitir acceso completo",
   "agentSettings.fullAccess.askConfirm": "Usar Preguntar antes",
   "agentSettings.links.usage": "Uso",
+  "agentSettings.links.apps": "Apps",
+  "agentSettings.links.appsScope": "Todos los agentes",
   "agentSettings.links.memories": "Recuerdos",
   "agentSettings.links.memoriesCount": {
     one: "{count} guardado",
@@ -234,6 +260,20 @@ export const messages = {
     "Permite que el agente inicie un chat nuevo cuando su chat sea largo. Antes guarda notas.",
   "agentSettings.quickAcknowledgement.title": "Mostrar el plan antes de tareas largas",
   "agentSettings.quickAcknowledgement.description": "Antes de una tarea larga, el agente muestra su plan.",
+  "agentSettings.builtinMemory.title": "Memoria de OpenBot",
+  "agentSettings.builtinMemory.description":
+    "El agente guarda y lee sus propios recuerdos. Desactívala para usar solo una app de memoria, como Mem0. Los recuerdos guardados se mantienen.",
+  "agentSettings.memorySource.title": "Memoria",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "Desactivada",
+  "agentSettings.memorySource.account": "Cuenta de {name}",
+  "agentSettings.memorySource.signedIn": "Sesión iniciada",
+  "agentSettings.memorySource.signIn": "Iniciar sesión",
+  "agentSettings.memorySource.signingIn": "Iniciando sesión",
+  "agentSettings.memorySource.signInTitle": "Iniciar sesión en {name} para {agent}",
+  "agentSettings.memorySource.signInDescription":
+    "{agent} guarda y busca sus recuerdos en tu cuenta de {name}. Cada agente usa su propio inicio de sesión. Los recuerdos que guardó OpenBot se mantienen.",
+  "agentSettings.memorySource.readFailed": "No se pudo leer el ajuste de memoria.",
   "agentSettings.browserProfile.label": "Perfil del navegador",
   "agentSettings.browserProfile.shared": "Compartido",
   "agentSettings.browserProfile.agent": "Solo este agente",
@@ -243,6 +283,8 @@ export const messages = {
   "agentSettings.browserProfile.manageDescription":
     "Cada perfil guarda sus propios inicios de sesión y cookies. Un cambio cierra las pestañas abiertas del agente.",
   "agentSettings.browserProfile.manage": "Gestionar",
+  "agentSettings.browserProfile.movedNote":
+    "Los inicios de sesión en sitios se quedan en el perfil anterior. El agente debe iniciar sesión de nuevo en esos sitios.",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "Todo el proceso de {provider} se ejecuta en un entorno aislado, por lo que la escritura fuera falla. Solo disponible en macOS.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -1,26 +1,25 @@
-// Drives the MCP probe and McpOAuth against a local MCP server for issue #5440.
-// bun scripts/mcp-sign-in-client-metadata-document-e2e.ts
-// The authorization server acts as ElevenLabs' does: it has no registration endpoint and sets
-// `client_id_metadata_document_supported`. OpenBot must send its client metadata document URL as
-// the `client_id`, with no secret, and keep a record that the encrypted store can read again after
-// a restart. A server that offers registration as well must keep the registration. A server that
-// refuses each registration, as Railway does (#7855), must get the document instead. So must a
-// server that refuses each redirect address with `invalid_redirect_uri`, as YNAB does (#8417).
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
+import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
+import { McpGateway } from "../src/backend/agent/mcp-gateway";
+import { handleMcpServerTool, mcpServersFromGateway, searchSignIns } from "../src/backend/agent/mcp-tools";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { McpOAuth, type McpOAuthRecord, mcpOAuthRecordSchema } from "../src/backend/mcp-oauth-provider";
 import { testMcpServer } from "../src/backend/mcp-probe";
+import { McpServerStore } from "../src/backend/mcp-server-store";
+import { OpenBotDatabase } from "../src/backend/openbot-database";
+import { NO_PROVIDER_CREDENTIALS } from "../src/backend/provider-drivers";
 
 const out = resolve(import.meta.dirname, "../.openbot-build/mcp-sign-in-client-metadata-document-e2e");
 const CLIENT_METADATA_URL = "https://openbot.run/oauth/mcp-client.json";
 const REDIRECT_URL = "http://127.0.0.1:28417/mcp-auth";
-/** The address when another program holds the preferred port. */
 const OTHER_REDIRECT_URL = "http://127.0.0.1:28418/mcp-auth";
 const ACCESS_TOKEN = "e2e-access-token";
 const REGISTERED_CLIENT = "e2e-registered-client";
@@ -29,13 +28,9 @@ const rpcRequest = z.object({ id: z.union([z.number(), z.string()]).optional(), 
 
 interface FakeServer {
   url: string;
-  /** The `client_id` of each authorization page that the sign-in opened, in order. */
   pageClientIds: (string | null)[];
-  /** The `redirect_uri` of each authorization page that the sign-in opened, in order. */
   pageRedirectUris: (string | null)[];
-  /** The `client_id` of each token request, in order. */
   tokenClientIds: (string | null)[];
-  /** Whether each token request carried a client secret, in order. */
   tokenRequestsWithSecret: boolean[];
   registrations: number;
   toolLists: number;
@@ -50,15 +45,23 @@ interface Case {
   tokenRequestsWithSecret: boolean[];
   registrations: number;
   toolLists: number;
-  /** The stored client, after a round trip through the store's schema, as a restart reads it. */
   storedClient: { clientId: string; redirectUris: string[] } | null;
   signedIn: boolean;
-  /** The result of a probe from a new McpOAuth on the same records, as after a restart. */
   afterRestart: { toolCount: number; error: string | null } | null;
   failures: string[];
 }
 
-const report: { passed: boolean; cases: (Case | PortChangeCase)[]; failures: string[] } = {
+interface TestConnectionCase {
+  name: string;
+  tests: { place: "here" | "host"; error: string | null }[];
+  agentTest: { status: unknown; error: unknown; signInCards: number };
+  search: { statuses: unknown[]; signInCards: number };
+  pagesOpened: number;
+  registrations: number;
+  failures: string[];
+}
+
+const report: { passed: boolean; cases: (Case | PortChangeCase | TestConnectionCase)[]; failures: string[] } = {
   passed: false,
   cases: [],
   failures: [],
@@ -75,16 +78,8 @@ function json(response: ServerResponse, status: number, value: unknown, headers:
   response.end(JSON.stringify(value));
 }
 
-/**
- * How the registration endpoint refuses: `access` as Railway's does, with 403, and `redirect` as
- * YNAB's does, with 400 `invalid_redirect_uri` for each address.
- */
 type Refusal = false | "access" | "redirect";
 
-/**
- * `registration` adds an RFC 7591 endpoint next to the client metadata document support. `refused`
- * makes that endpoint refuse each registration. `document` is the support itself.
- */
 async function fakeServer(registration: boolean, refused: Refusal = false, document = true): Promise<FakeServer> {
   const state: Omit<FakeServer, "url" | "close"> = {
     pageClientIds: [],
@@ -183,7 +178,6 @@ async function fakeServer(registration: boolean, refused: Refusal = false, docum
   const address = server.address();
   assert.ok(address !== null && typeof address === "object", "the server listens on a TCP port");
   base = `http://127.0.0.1:${address.port}`;
-  // The counters change after this returns, so the state object itself is the result, not a copy.
   return Object.assign(state, {
     url: `${base}/mcp`,
     close: () => new Promise<void>((done) => server.close(() => done())),
@@ -206,10 +200,6 @@ function httpConfig(url: string): McpServerConfig {
   };
 }
 
-/**
- * The records go through JSON and `mcpOAuthRecordSchema` on each write, as the encrypted store does
- * when it loads them. A record that the schema refuses fails the case.
- */
 function oauthOn(records: Map<string, McpOAuthRecord>, server: FakeServer, redirectUrl = REDIRECT_URL): McpOAuth {
   const oauth: McpOAuth = new McpOAuth({
     storage: {
@@ -218,7 +208,6 @@ function oauthOn(records: Map<string, McpOAuthRecord>, server: FakeServer, redir
         Effect.sync(() => void records.set(resource, mcpOAuthRecordSchema.parse(JSON.parse(JSON.stringify(record))))),
       clear: (resource) => Effect.sync(() => void records.delete(resource)),
     },
-    // The browser: the authorization server sends the grant straight back.
     openExternal: async (page) => {
       const url = new URL(page);
       server.pageClientIds.push(url.searchParams.get("client_id"));
@@ -241,9 +230,26 @@ function probe(oauth: McpOAuth, url: string): Promise<{ toolCount: number; error
   return runCauseEffect(testMcpServer(httpConfig(url), 10_000, undefined, authority, "here"));
 }
 
-async function runCase(name: string, registration: boolean, refused: Refusal = false, document = true): Promise<Case> {
+async function runCase(
+  name: string,
+  registration: boolean,
+  refused: Refusal = false,
+  document = true,
+  storedDocument = false,
+): Promise<Case> {
   const server = await fakeServer(registration, refused, document);
   const records = new Map<string, McpOAuthRecord>();
+  const issuer = new URL(server.url).origin;
+  if (storedDocument)
+    records.set(server.url, {
+      client: {
+        client_id: CLIENT_METADATA_URL,
+        redirect_uris: [REDIRECT_URL],
+        token_endpoint_auth_method: "none",
+        issuer,
+      },
+      discovery: { authorizationServerUrl: issuer },
+    });
   const oauth = oauthOn(records, server);
   let restarted: McpOAuth | null = null;
   try {
@@ -281,11 +287,6 @@ interface PortChangeCase {
   failures: string[];
 }
 
-/**
- * A sign-in, a sign-out, and a sign-in after a restart on another port. The stored client names the
- * first address, so the second sign-in must use the document again with the new address. It must
- * not try to register with a server that has no registration endpoint.
- */
 async function runPortChange(): Promise<PortChangeCase> {
   const server = await fakeServer(false);
   const records = new Map<string, McpOAuthRecord>();
@@ -312,6 +313,81 @@ async function runPortChange(): Promise<PortChangeCase> {
   }
 }
 
+async function runTestConnection(name: string, registration: boolean, signInApp: boolean): Promise<TestConnectionCase> {
+  const server = await fakeServer(registration, false, false);
+  const oauth = oauthOn(new Map<string, McpOAuthRecord>(), server);
+  const root = await mkdtemp(join(tmpdir(), "openbot-mcp-sign-in-app-test-"));
+  const database = new OpenBotDatabase(root);
+  let gateway: McpGateway | null = null;
+  try {
+    await runCauseEffect(database.initialize());
+    const store = new McpServerStore(database);
+    const config = store.save({ ...httpConfig(server.url), id: "" });
+    if (signInApp)
+      await runCauseEffect(oauth.saveSignInApp(server.url, { clientId: "e2e-app", clientSecret: null, scope: "" }));
+    gateway = new McpGateway({
+      servers: store,
+      credentials: { ...NO_PROVIDER_CREDENTIALS, mcpOAuth: oauth },
+      computerUseMcpServer: () => null,
+      logger: createOpenBotLogger("agent-service", () => undefined),
+      hooks: { emitError: () => undefined, refreshAllAgentRuntimes: () => Effect.void },
+    });
+    const tests: TestConnectionCase["tests"] = [];
+    for (const place of ["here", "host"] as const) {
+      const result = await runCauseEffect(gateway.test({ config }, { signInPlace: place }));
+      tests.push({ place, error: result.error });
+    }
+    const tools = mcpServersFromGateway(gateway);
+    const agentCards: string[] = [];
+    const response = await runCauseEffect(
+      handleMcpServerTool(tools, {
+        tool: "test_mcp_server",
+        agentId: "agent-a",
+        arguments: { name: config.name },
+        approve: () => Effect.succeed(true),
+        keysFromPerson: () => Effect.succeed(true),
+        requestSignIn: (row) => Effect.sync(() => void agentCards.push(row.id)),
+        added: () => Effect.void,
+        removed: () => Effect.void,
+      }),
+    );
+    const text = response.contentItems[0]?.type === "inputText" ? response.contentItems[0].text : "{}";
+    const agentResult = z.object({ status: z.unknown(), error: z.unknown().optional() }).parse(JSON.parse(text));
+    const searchCards: string[] = [];
+    const found = await runCauseEffect(
+      searchSignIns(tools, [config], (row) => Effect.sync(() => void searchCards.push(row.id))),
+    );
+    return {
+      name,
+      tests,
+      agentTest: { status: agentResult.status, error: agentResult.error, signInCards: agentCards.length },
+      search: { statuses: found.map((entry) => entry.status), signInCards: searchCards.length },
+      pagesOpened: server.pageClientIds.length,
+      registrations: server.registrations,
+      failures: [],
+    };
+  } finally {
+    if (gateway) await runCauseEffect(gateway.close());
+    await runCauseEffect(oauth.close());
+    database.close();
+    await rm(root, { recursive: true, force: true });
+    await server.close();
+  }
+}
+
+function checkTestConnection(entry: TestConnectionCase, expected: { here: string; host: string; status: string }) {
+  const [here, host] = entry.tests;
+  check(entry, here?.error === expected.here, `Test connection said: ${here?.error}`);
+  check(entry, host?.error === expected.host, `Test connection on the host said: ${host?.error}`);
+  check(entry, entry.agentTest.status === expected.status, `test_mcp_server said ${entry.agentTest.status}`);
+  check(entry, entry.search.statuses.join() === expected.status, `the tool search said ${entry.search.statuses}`);
+  const cards = expected.status === "needs_sign_in" ? 1 : 0;
+  check(entry, entry.agentTest.signInCards === cards, `test_mcp_server posted ${entry.agentTest.signInCards} cards`);
+  check(entry, entry.search.signInCards === cards, `the tool search posted ${entry.search.signInCards} cards`);
+  check(entry, entry.pagesOpened === 0, "a test opened a sign-in page");
+  check(entry, entry.registrations === 0, `a test registered ${entry.registrations} times`);
+}
+
 function check(entry: { failures: string[] }, condition: boolean, text: string): void {
   if (!condition) entry.failures.push(text);
 }
@@ -319,7 +395,6 @@ function check(entry: { failures: string[] }, condition: boolean, text: string):
 async function main(): Promise<void> {
   await mkdir(out, { recursive: true });
   try {
-    // ElevenLabs: no registration endpoint. The document URL is the client, and the sign-in works.
     const document = await runCase("client-metadata-document", false);
     check(document, document.attempts[0]?.error === null, `the sign-in failed: ${document.attempts[0]?.error}`);
     check(document, document.attempts[0]?.toolCount === 1, "the tools were not listed after the sign-in");
@@ -347,7 +422,6 @@ async function main(): Promise<void> {
     check(document, document.signedIn, "no token is stored after the sign-in");
     report.cases.push(document);
 
-    // Another port after a restart: the document again, with the new address, and no registration.
     const port = await runPortChange();
     for (const [index, attempt] of port.attempts.entries())
       check(port, attempt.error === null, `attempt ${index + 1} failed: ${attempt.error}`);
@@ -369,7 +443,6 @@ async function main(): Promise<void> {
     );
     report.cases.push(port);
 
-    // A server that offers registration as well keeps the registration.
     const both = await runCase("registration-preferred", true);
     check(both, both.attempts[0]?.error === null, `the sign-in failed: ${both.attempts[0]?.error}`);
     check(both, both.registrations === 1, `the sign-in registered ${both.registrations} times`);
@@ -378,11 +451,9 @@ async function main(): Promise<void> {
     check(both, both.signedIn, "no token is stored after the sign-in");
     report.cases.push(both);
 
-    // Railway: a registration endpoint that refuses each registration. The document is the client.
     const refused = await runCase("registration-refused", true, "access");
     check(refused, refused.attempts[0]?.error === null, `the sign-in failed: ${refused.attempts[0]?.error}`);
     check(refused, refused.attempts[0]?.toolCount === 1, "the tools were not listed after the sign-in");
-    // The refused `/mcp-auth` registration and its refused `/callback` retry (#8025).
     check(refused, refused.registrations === 2, `the sign-in registered ${refused.registrations} times`);
     check(
       refused,
@@ -406,7 +477,6 @@ async function main(): Promise<void> {
     check(refused, refused.signedIn, "no token is stored after the sign-in");
     report.cases.push(refused);
 
-    // A server that refuses each registration and takes no document still says so in plain words.
     const noDocument = await runCase("registration-refused-no-document", true, "access", false);
     check(
       noDocument,
@@ -422,49 +492,74 @@ async function main(): Promise<void> {
     check(noDocument, !noDocument.signedIn, "a token is stored after a refused registration");
     report.cases.push(noDocument);
 
-    // YNAB refuses `127.0.0.1` and `localhost` with `invalid_redirect_uri` and takes the document.
-    const redirect = await runCase("redirect-refused", true, "redirect");
-    check(redirect, redirect.attempts[0]?.error === null, `the sign-in failed: ${redirect.attempts[0]?.error}`);
-    check(redirect, redirect.attempts[0]?.toolCount === 1, "the tools were not listed after the sign-in");
-    check(redirect, redirect.registrations === 2, `the sign-in registered ${redirect.registrations} times`);
-    check(
-      redirect,
-      redirect.pageClientIds.join() === CLIENT_METADATA_URL,
-      `the pages named ${redirect.pageClientIds.join()}`,
-    );
-    check(
-      redirect,
-      redirect.tokenClientIds.join() === CLIENT_METADATA_URL,
-      `the token requests named ${redirect.tokenClientIds.join()}`,
-    );
-    check(
-      redirect,
-      redirect.storedClient?.clientId === CLIENT_METADATA_URL,
-      `the stored client is ${JSON.stringify(redirect.storedClient)}`,
-    );
-    check(redirect, redirect.afterRestart?.error === null, `after a restart: ${redirect.afterRestart?.error}`);
-    check(redirect, redirect.signedIn, "no token is stored after the sign-in");
-    report.cases.push(redirect);
+    for (const document of [true, false]) {
+      const redirect = await runCase(
+        document ? "redirect-refused" : "redirect-refused-no-document",
+        true,
+        "redirect",
+        document,
+      );
+      check(
+        redirect,
+        redirect.attempts[0]?.error?.startsWith("The sign-in server does not accept OpenBot as an app yet.") ?? false,
+        `the sign-in said: ${redirect.attempts[0]?.error}`,
+      );
+      check(redirect, redirect.pageClientIds.length === 0, `the pages named ${redirect.pageClientIds.join()}`);
+      check(redirect, redirect.storedClient === null, `the stored client is ${JSON.stringify(redirect.storedClient)}`);
+      check(redirect, !redirect.signedIn, "a token is stored after a refused registration");
+      report.cases.push(redirect);
+    }
 
-    // The same refusal with no document says so in plain words, not in the server's words.
-    const redirectNoDocument = await runCase("redirect-refused-no-document", true, "redirect", false);
+    const stored = await runCase("redirect-refused-stored-document", true, "redirect", true, true);
     check(
-      redirectNoDocument,
-      redirectNoDocument.attempts[0]?.error?.startsWith("The sign-in server does not accept OpenBot as an app yet.") ??
-        false,
-      `the sign-in said: ${redirectNoDocument.attempts[0]?.error}`,
+      stored,
+      stored.attempts[0]?.error?.startsWith("The sign-in server does not accept OpenBot as an app yet.") ?? false,
+      `the sign-in said: ${stored.attempts[0]?.error}`,
+    );
+    check(stored, stored.pageClientIds.length === 0, `the pages named ${stored.pageClientIds.join()}`);
+    check(stored, stored.registrations > 0, "the sign-in did not register again");
+    check(stored, !stored.signedIn, "a token is stored after a refused registration");
+    report.cases.push(stored);
+
+    const noRegistration = await runCase("no-registration-no-document", false, false, false);
+    check(
+      noRegistration,
+      noRegistration.attempts[0]?.error === sourceText("error.backend.mcpSignInAppNeeded"),
+      `the sign-in said: ${noRegistration.attempts[0]?.error}`,
     );
     check(
-      redirectNoDocument,
-      redirectNoDocument.pageClientIds.length === 0,
-      `the pages named ${redirectNoDocument.pageClientIds.join()}`,
+      noRegistration,
+      noRegistration.registrations === 0,
+      `the sign-in registered ${noRegistration.registrations} times`,
     );
+    check(noRegistration, !noRegistration.signedIn, "a token is stored with no client");
+    report.cases.push(noRegistration);
+
+    const appNeeded = await runTestConnection("test-connection-no-registration", false, false);
+    checkTestConnection(appNeeded, {
+      here: sourceText("error.backend.mcpSignInAppNeeded"),
+      host: sourceText("error.backend.mcpSignInAppNeeded"),
+      status: "error",
+    });
     check(
-      redirectNoDocument,
-      redirectNoDocument.storedClient === null,
-      `the stored client is ${JSON.stringify(redirectNoDocument.storedClient)}`,
+      appNeeded,
+      appNeeded.agentTest.error === sourceText("error.backend.mcpSignInAppNeeded"),
+      `test_mcp_server gave the error ${String(appNeeded.agentTest.error)}`,
     );
-    report.cases.push(redirectNoDocument);
+    report.cases.push(appNeeded);
+
+    for (const [name, registration, signInApp] of [
+      ["test-connection-registration", true, false],
+      ["test-connection-saved-sign-in-app", false, true],
+    ] as const) {
+      const signIn = await runTestConnection(name, registration, signInApp);
+      checkTestConnection(signIn, {
+        here: sourceText("error.backend.mcpSignInRequired"),
+        host: sourceText("error.backend.mcpSignInOnHost"),
+        status: "needs_sign_in",
+      });
+      report.cases.push(signIn);
+    }
   } catch (error) {
     report.failures.push(error instanceof Error ? error.message : String(error));
   }

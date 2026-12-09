@@ -1,8 +1,17 @@
-// The provider accounts of this host for an administrator of a joined server (`provider-accounts-v1`).
-
-import { type AgentProviderId, DEFAULT_PROVIDER_ACCOUNT_ID } from "@openbot/contracts/ipc";
+import {
+  type AgentEvent,
+  type AgentProviderId,
+  type AgentStatus,
+  type AgentSummary,
+  DEFAULT_PROVIDER_ACCOUNT_ID,
+  type ProviderAccountPoolStrategy,
+} from "@openbot/contracts/ipc";
 import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { PROVIDER_ACCOUNT_MODELS_LIMIT } from "@openbot/contracts/team-protocol/provider-account-models-v1";
+import {
+  PROVIDER_ACCOUNTS_PARTS,
+  type ProviderAccountsPart,
+} from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import { PROVIDER_ACCOUNTS_MESSAGE_LIMIT } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Cause, Effect, Exit, Option, Semaphore } from "effect";
@@ -27,102 +36,111 @@ export interface ProviderAccountsHostDependencies {
     | "renameProviderAccount"
     | "removeProviderAccount"
     | "setProviderAccountPool"
+    | "setLiveVoiceAccount"
+    | "liveVoiceAccount"
   >;
   browser: Pick<BrowserHost, "openPrivate" | "privateTab" | "close">;
 }
 
-/**
- * The accounts of this host's providers, for an administrator who is not at this computer.
- *
- * The sign-in of an account opens its page in a private tab of this host's browser, and the
- * administrator signs in through the live view of that tab: the provider sends the grant to a
- * listener on this host. `startSignIn` returns at once; the client reads `signInStatus` until the
- * sign-in ends. One account sign-in runs for each provider: a second start replaces the first.
- */
+export interface AccountChangeSource
+  extends Pick<AgentService, "getStatus" | "listAgents" | "liveVoiceAccount" | "providerAccountModelsRevision"> {
+  on(event: "event", listener: (event: AgentEvent) => void): unknown;
+  off(event: "event", listener: (event: AgentEvent) => void): unknown;
+  providerAccountsChanged(parts: readonly ProviderAccountsPart[]): void;
+}
+
+type AccountAgent = Pick<AgentSummary, "id" | "providerAccountId">;
+
+const ACCOUNT_CHANGE_CHECK_DELAY_MS = 250;
+
 export class ProviderAccountsHost {
   readonly #dependencies: ProviderAccountsHostDependencies;
   readonly #pages: HostSignInPages<AgentProviderId, { error: string | null }>;
-  /** One start at a time, so each start stops the sign-in that it replaces. */
   readonly #starting = Semaphore.makeUnsafe(1);
+  #stopWatching: (() => void) | null = null;
 
   constructor(dependencies: ProviderAccountsHostDependencies) {
     this.#dependencies = dependencies;
     this.#pages = new HostSignInPages(dependencies.browser);
   }
 
-  /** The accounts of each provider that can hold more than one, and the agents on an account after the first. */
   list() {
-    const providers = (this.#dependencies.service.getStatus().providers ?? []).flatMap((row) =>
-      row.accounts
-        ? [
-            {
-              provider: row.id,
-              // `provider-accounts-v1` carries no model list: the account's models stay on this computer.
-              accounts: row.accounts.map(({ models: _models, ...account }) => ({
-                ...account,
-                message: account.message?.slice(0, PROVIDER_ACCOUNTS_MESSAGE_LIMIT) ?? null,
-              })),
-            },
-          ]
-        : [],
-    );
-    const agents = this.#dependencies.service
-      .listAgents()
-      .flatMap((agent) =>
-        agent.providerAccountId && agent.providerAccountId !== DEFAULT_PROVIDER_ACCOUNT_ID
-          ? [{ agentId: agent.id, accountId: agent.providerAccountId }]
-          : [],
-      );
-    return { providers, agents };
+    return accountList(this.#dependencies.service.getStatus(), this.#dependencies.service.listAgents());
   }
 
-  /**
-   * The models that each account after the first serves and the provider's own sign-in does not
-   * (`provider-account-models-v1`). An account whose check listed none is left out.
-   */
   models() {
-    const providers = (this.#dependencies.service.getStatus().providers ?? []).flatMap((row) => {
-      const accounts = (row.accounts ?? []).flatMap((account) =>
-        account.models?.length
-          ? [
-              {
-                accountId: account.id,
-                models: account.models
-                  .slice(0, PROVIDER_ACCOUNT_MODELS_LIMIT)
-                  .map(({ provider: _provider, listing: _listing, ...model }) => model),
-              },
-            ]
-          : [],
-      );
-      return accounts.length ? [{ provider: row.id, accounts }] : [];
-    });
-    return { providers };
+    return accountModels(this.#dependencies.service.getStatus());
   }
 
-  /** The providers whose account pool is on, with the accounts left out and the account in use (`provider-account-pool-v1`). */
   pools() {
-    const pools = (this.#dependencies.service.getStatus().providers ?? []).flatMap((row) =>
-      row.accounts && row.accountPool ? [{ provider: row.id, ...row.accountPool }] : [],
-    );
-    return { pools };
+    return accountPools(this.#dependencies.service.getStatus());
+  }
+
+  watchChanges(source: AccountChangeSource, listening: () => boolean): void {
+    if (this.#stopWatching) return;
+    let status = source.getStatus();
+    let agents: readonly AccountAgent[] = source.listAgents();
+    const keys = () =>
+      accountChangeKeys(status, agents, source.providerAccountModelsRevision(), source.liveVoiceAccount());
+    let seen = keys();
+    let check: ReturnType<typeof setTimeout> | null = null;
+    const compare = () => {
+      check = null;
+      const next = keys();
+      const parts = PROVIDER_ACCOUNTS_PARTS.filter((part) => next[part] !== seen[part]);
+      seen = next;
+      if (parts.length > 0) source.providerAccountsChanged(parts);
+    };
+    const listener = (event: AgentEvent) => {
+      if (event.type === "status") status = event.status;
+      else if (event.type === "agents-changed") agents = event.agents;
+      else return;
+      if (check || !listening()) return;
+      check = setTimeout(compare, ACCOUNT_CHANGE_CHECK_DELAY_MS);
+      check.unref?.();
+    };
+    source.on("event", listener);
+    this.#stopWatching = () => {
+      source.off("event", listener);
+      if (check) clearTimeout(check);
+      check = null;
+    };
   }
 
   setPool(provider: AgentProviderId, enabled: boolean, leftOut: readonly string[]) {
     return this.#dependencies.service.setProviderAccountPool(provider, enabled, leftOut).pipe(Effect.asVoid);
   }
 
-  /** The readings of the accounts after the first. The released usage routes give the provider's own. */
+  poolStrategies() {
+    return accountPoolStrategies(this.#dependencies.service.getStatus());
+  }
+
+  setPoolStrategy(provider: AgentProviderId, strategy: ProviderAccountPoolStrategy) {
+    const pool = this.#dependencies.service.getStatus().providers?.find((row) => row.id === provider)?.accountPool;
+    if (!pool) return Effect.void;
+    return this.#dependencies.service
+      .setProviderAccountPool(provider, true, pool.leftOut, strategy)
+      .pipe(Effect.asVoid);
+  }
+
+  liveVoiceAccount() {
+    return { accountId: this.#dependencies.service.liveVoiceAccount() };
+  }
+
+  setLiveVoiceAccount(accountId: string | null) {
+    return this.#dependencies.service.setLiveVoiceAccount(accountId).pipe(Effect.asVoid);
+  }
+
   readonly usage = Effect.fn("ProviderAccountsHost.usage")(function* (this: ProviderAccountsHost) {
     return yield* this.#dependencies.service.getProviderAccountUsage();
   }).bind(this);
 
-  /** The sign-in it replaces ends first, so that account does not stay connecting where no cancel reaches it. */
-  startSignIn(provider: AgentProviderId, accountId: string | null, mode: HostSignInPageMode = "tab") {
+  startSignIn(provider: AgentProviderId, accountId: string | null, mode: HostSignInPageMode = "tab", atHost = false) {
     return this.#pages.interrupt(provider).pipe(
       Effect.andThen(
         this.#pages.start(
           provider,
-          (openPage) => this.#dependencies.service.signInProviderAccountOnHost(provider, accountId, openPage),
+          (openPage) => this.#dependencies.service.signInProviderAccountOnHost(provider, accountId, openPage, atHost),
           (exit) => resultOf(provider, exit),
           mode,
         ),
@@ -131,12 +149,10 @@ export class ProviderAccountsHost {
     );
   }
 
-  /** Starts the sign-in with no tab: the page address waits for a client to open it (`provider-account-relay-v1`). */
-  startRelay(provider: AgentProviderId, accountId: string | null) {
-    return this.startSignIn(provider, accountId, "relay");
+  startRelay(provider: AgentProviderId, accountId: string | null, atHost = false) {
+    return this.startSignIn(provider, accountId, "relay", atHost);
   }
 
-  /** The page address of a relayed sign-in, and how it ended. */
   relayStatus(provider: AgentProviderId): { pageUrl: string | null; result: { error: string | null } | null } {
     return { pageUrl: this.#pages.pageUrl(provider), result: this.signInStatus(provider).result };
   }
@@ -145,36 +161,27 @@ export class ProviderAccountsHost {
     return this.#pages.status(provider) ?? { tabId: null, result: { error: endedText(provider) } };
   }
 
-  /** Gives an account its API key (`provider-account-keys-v1`): a new account when `accountId` is null. */
   connectKey(provider: AgentProviderId, accountId: string | null, key: string) {
     return this.#dependencies.service.connectProviderAccountKey(provider, accountId, key).pipe(Effect.asVoid);
   }
 
-  /**
-   * Starts the code sign-in of an account (`provider-account-code-v1`): a new account when
-   * `accountId` is null. The provider's CLI gives the page and the code; no tab opens on this host.
-   */
   startCodeSignIn(provider: AgentProviderId, accountId: string | null) {
     return this.#dependencies.service.startProviderAccountCodeLogin(provider, accountId);
   }
 
-  /** Types the code of a `paste` sign-in into the provider's CLI. The code is a credential. */
   submitCodeSignIn(provider: AgentProviderId, accountId: string, code: string): void {
     this.#dependencies.service.submitProviderAccountCodeLogin(provider, accountId, code);
   }
 
-  /** How the code sign-in of the account ended; `result` is null while it runs. */
   codeSignInStatus(provider: AgentProviderId, accountId: string) {
     const { result } = this.#dependencies.service.providerAccountCodeLoginStatus(provider, accountId);
     return { result: result && { error: result.error?.slice(0, PROVIDER_ACCOUNTS_MESSAGE_LIMIT) ?? null } };
   }
 
-  /** Stops the code sign-in: a new account goes, another one shows as signed out. */
   cancelCodeSignIn(provider: AgentProviderId, accountId: string) {
     return this.#dependencies.service.cancelProviderAccountSignIn(provider, accountId).pipe(Effect.asVoid);
   }
 
-  /** The interrupt ends the sign-in, and a new account that did not sign in goes with it. */
   cancelSignIn(provider: AgentProviderId) {
     return this.#pages.interrupt(provider);
   }
@@ -183,10 +190,6 @@ export class ProviderAccountsHost {
     return this.#dependencies.service.renameProviderAccount(provider, accountId, label).pipe(Effect.asVoid);
   }
 
-  /**
-   * A client without claude-api-key-v1 shows the key account as a signed-out account that it can
-   * remove. Only the key dialog removes it, with the key.
-   */
   remove(provider: AgentProviderId, accountId: string) {
     if (provider === "claude" && accountId === CLAUDE_API_KEY_ACCOUNT_ID)
       return Effect.fail(
@@ -198,10 +201,6 @@ export class ProviderAccountsHost {
     return this.#dependencies.service.removeProviderAccount(provider, accountId).pipe(Effect.asVoid);
   }
 
-  /**
-   * Moves the agent to an account of its provider; null is the provider's own sign-in. Only the
-   * Team API calls this, and its protocol has no `pendingRuntime`, so a change during work is refused.
-   */
   setAgentAccount(agentId: string, accountId: string | null) {
     return this.#dependencies.service
       .updateAgent({ agentId, providerAccountId: accountId }, undefined, false)
@@ -209,8 +208,111 @@ export class ProviderAccountsHost {
   }
 
   close() {
-    return this.#pages.close();
+    return Effect.sync(() => {
+      this.#stopWatching?.();
+      this.#stopWatching = null;
+    }).pipe(Effect.andThen(this.#pages.close()));
   }
+}
+
+function accountChangeKeys(
+  status: AgentStatus,
+  agents: readonly AccountAgent[],
+  modelsRevision: number,
+  liveVoiceAccount: string | null,
+): Record<ProviderAccountsPart, string> {
+  const rows = (status.providers ?? []).flatMap((row) => (row.accounts ? [{ row, accounts: row.accounts }] : []));
+  const pooled = rows.flatMap(({ row }) => (row.accountPool ? [{ provider: row.id, pool: row.accountPool }] : []));
+  const assigned = agents.flatMap((agent) =>
+    agent.providerAccountId && agent.providerAccountId !== DEFAULT_PROVIDER_ACCOUNT_ID
+      ? [agent.id, agent.providerAccountId]
+      : [],
+  );
+  return {
+    accounts: JSON.stringify([
+      rows.map(({ row, accounts }) => [
+        row.id,
+        accounts.map((account) => [
+          account.id,
+          account.label,
+          account.email,
+          account.state,
+          account.message,
+          account.usesApiKey === true,
+        ]),
+      ]),
+      assigned,
+    ]),
+    models: JSON.stringify([
+      modelsRevision,
+      rows.map(({ row, accounts }) => [
+        row.id,
+        accounts.flatMap((account) =>
+          account.models?.length ? [[account.id, account.models.map((model) => model.id).join("\n")]] : [],
+        ),
+      ]),
+    ]),
+    pools: JSON.stringify(pooled.map(({ provider, pool }) => [provider, pool.leftOut, pool.inUse])),
+    poolStrategies: JSON.stringify(pooled.map(({ provider, pool }) => [provider, pool.strategy ?? "fillFirst"])),
+    liveVoice: JSON.stringify(liveVoiceAccount),
+  };
+}
+
+function accountList(status: AgentStatus, agentList: readonly AgentSummary[]) {
+  const providers = (status.providers ?? []).flatMap((row) =>
+    row.accounts
+      ? [
+          {
+            provider: row.id,
+            accounts: row.accounts.map(({ models: _models, ...account }) => ({
+              ...account,
+              message: account.message?.slice(0, PROVIDER_ACCOUNTS_MESSAGE_LIMIT) ?? null,
+            })),
+          },
+        ]
+      : [],
+  );
+  const agents = agentList.flatMap((agent) =>
+    agent.providerAccountId && agent.providerAccountId !== DEFAULT_PROVIDER_ACCOUNT_ID
+      ? [{ agentId: agent.id, accountId: agent.providerAccountId }]
+      : [],
+  );
+  return { providers, agents };
+}
+
+function accountModels(status: AgentStatus) {
+  const providers = (status.providers ?? []).flatMap((row) => {
+    const accounts = (row.accounts ?? []).flatMap((account) =>
+      account.models?.length
+        ? [
+            {
+              accountId: account.id,
+              models: account.models
+                .slice(0, PROVIDER_ACCOUNT_MODELS_LIMIT)
+                .map(({ provider: _provider, listing: _listing, ...model }) => model),
+            },
+          ]
+        : [],
+    );
+    return accounts.length ? [{ provider: row.id, accounts }] : [];
+  });
+  return { providers };
+}
+
+function accountPools(status: AgentStatus) {
+  const pools = (status.providers ?? []).flatMap((row) =>
+    row.accounts && row.accountPool
+      ? [{ provider: row.id, leftOut: row.accountPool.leftOut, inUse: row.accountPool.inUse }]
+      : [],
+  );
+  return { pools };
+}
+
+function accountPoolStrategies(status: AgentStatus) {
+  const strategies = (status.providers ?? []).flatMap((row) =>
+    row.accounts && row.accountPool ? [{ provider: row.id, strategy: row.accountPool.strategy ?? "fillFirst" }] : [],
+  );
+  return { strategies };
 }
 
 function endedText(provider: AgentProviderId): string {

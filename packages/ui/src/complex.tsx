@@ -10,9 +10,20 @@ import * as RadioGroupPrimitive from "@kobalte/core/radio-group";
 import * as KobalteSelect from "@kobalte/core/select";
 import * as TabsPrimitive from "@kobalte/core/tabs";
 import * as TooltipPrimitive from "@kobalte/core/tooltip";
-import type { ValidComponent } from "@solidjs/web";
-import { createContext, createEffect, merge, onCleanup, untrack, useContext } from "solid-js";
+import type { JSX, ValidComponent } from "@solidjs/web";
+import {
+  createContext,
+  createEffect,
+  createSignal,
+  flush,
+  merge,
+  onCleanup,
+  onSettled,
+  untrack,
+  useContext,
+} from "solid-js";
 import { useMenuMotion } from "./menu-motion";
+import { useTypeAheadSpaceGuard } from "./menu-type-ahead";
 import { createPressedPopupCue } from "./utils";
 
 type OpenChangeHandler = (open: boolean) => void;
@@ -21,14 +32,34 @@ function withBaseClass(baseClass: string, className: string | undefined): string
   return className ? `${baseClass} ${className}` : baseClass;
 }
 
+function returnsFromSubmenu(event: FocusEvent): boolean {
+  const from = event.relatedTarget;
+  const menu = event.currentTarget;
+  return (
+    event.target instanceof Element &&
+    event.target.getAttribute("aria-haspopup") === "true" &&
+    from instanceof Node &&
+    menu instanceof Node &&
+    !menu.contains(from)
+  );
+}
+
+function focusInWithSettledKey<T>(
+  upstream: () => JSX.EventHandlerUnion<T, FocusEvent> | undefined,
+): JSX.EventHandler<T, FocusEvent> {
+  return (event) => {
+    const handler = upstream();
+    if (typeof handler === "function") handler(event);
+    else if (handler) handler[0](handler[1], event);
+    if (returnsFromSubmenu(event)) flush();
+  };
+}
+
 function focusRestoreHandler(upstream: () => OpenChangeHandler | undefined): OpenChangeHandler {
   let restoreTarget: HTMLElement | null = null;
   return (open) => {
     if (open) {
-      restoreTarget =
-        document.activeElement instanceof HTMLElement && document.activeElement !== document.body
-          ? document.activeElement
-          : null;
+      restoreTarget = focusedElement();
     } else {
       const openTrigger = Array.from(
         document.querySelectorAll<HTMLElement>('[aria-haspopup][aria-expanded="true"][aria-controls]'),
@@ -39,8 +70,6 @@ function focusRestoreHandler(upstream: () => OpenChangeHandler | undefined): Ope
       });
       restoreTarget = openTrigger ?? restoreTarget;
     }
-    // The surface owns focus while focus is on the page, its trigger or a dialog. Focus elsewhere, such as in the
-    // composer, stays there.
     const focusAtClose = document.activeElement;
     const surfaceOwnedFocus =
       focusAtClose === null ||
@@ -54,7 +83,6 @@ function focusRestoreHandler(upstream: () => OpenChangeHandler | undefined): Ope
       const target = restoreTarget;
       window.requestAnimationFrame(() =>
         window.requestAnimationFrame(() => {
-          // A click outside or the closing action may move focus. Keep it there.
           const active = document.activeElement;
           if (active === null || active === document.body || active === focusAtClose) target.focus();
         }),
@@ -63,14 +91,16 @@ function focusRestoreHandler(upstream: () => OpenChangeHandler | undefined): Ope
   };
 }
 
-/** A menu may restore focus only while its closing surface still owns it. */
+function focusedElement(): HTMLElement | null {
+  return document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+    ? document.activeElement
+    : null;
+}
+
 function createMenuFocusRestore(props: { open?: boolean; defaultOpen?: boolean; onOpenChange?: OpenChangeHandler }) {
-  let target =
-    document.activeElement instanceof HTMLElement && document.activeElement !== document.body
-      ? document.activeElement
-      : null;
   let content: HTMLElement | undefined;
   let open = untrack(() => props.open ?? props.defaultOpen ?? false);
+  let target = open ? focusedElement() : null;
   let epoch = 0;
   let selection: (() => void) | undefined;
   let handedOff = false;
@@ -90,10 +120,7 @@ function createMenuFocusRestore(props: { open?: boolean; defaultOpen?: boolean; 
         epoch++;
         selection = undefined;
         handedOff = false;
-        target =
-          document.activeElement instanceof HTMLElement && document.activeElement !== document.body
-            ? document.activeElement
-            : null;
+        target = focusedElement();
       } else {
         target =
           Array.from(
@@ -133,17 +160,13 @@ function createMenuFocusRestore(props: { open?: boolean; defaultOpen?: boolean; 
       const closingEpoch = epoch;
       const action = selection;
       selection = undefined;
-      // The portal's cleanup proves the surface has left; pending primitive focus work
-      // cannot focus its detached elements. Do not execute an action in a disposed owner.
       queueMicrotask(() => {
         if (open || epoch !== closingEpoch) return;
-        // Give a new dialog a connected return anchor before it claims focus.
         if (target?.isConnected) target.focus();
         if (!open && epoch === closingEpoch) action();
       });
     },
     onOpenChange: (next: boolean) => {
-      // A controlled owner may decline a close; only its committed open value grants it.
       if (props.open !== undefined) props.onOpenChange?.(next);
       else changeOpen(next, true);
     },
@@ -156,7 +179,6 @@ type MenuItemAfterCloseProps<T extends ValidComponent = "div"> = PolymorphicProp
   T,
   DropdownMenuPrimitive.DropdownMenuItemProps<T>
 > & {
-  /** Hand focus to an editor or overlay after the normal Menu.Portal surface unmounts. */
   onSelectAfterClose?: (() => void) | undefined;
 };
 
@@ -204,9 +226,19 @@ interface DialogApi {
   CloseButton: typeof DialogPrimitive.CloseButton;
 }
 
-/** True while a `Dialog` or an `AlertDialog` is open in this document. */
 export function dialogOpen(): boolean {
   return document.querySelector(".ui-dialog-content") !== null;
+}
+
+const [mountedDialogs, setMountedDialogs] = createSignal(0);
+
+export const dialogShown = () => mountedDialogs() > 0;
+
+function countMountedDialog() {
+  onSettled(() => {
+    setMountedDialogs((count) => count + 1);
+    return () => setMountedDialogs((count) => count - 1);
+  });
 }
 
 export const Dialog: DialogApi = {
@@ -214,17 +246,20 @@ export const Dialog: DialogApi = {
   Portal: (props) => <DialogPrimitive.Portal {...props} />,
   Trigger: (props) => <DialogPrimitive.Trigger data-cuelume-open="" {...props} />,
   Overlay: (props) => <DialogPrimitive.Overlay {...props} class={withBaseClass("ui-dialog-overlay", props.class)} />,
-  Content: (props) => (
-    <DialogPrimitive.Content
-      {...props}
-      class={withBaseClass("ui-dialog-content", props.class)}
-      onInteractOutside={(event) => {
-        props.onInteractOutside?.(event);
-        const target = event.detail.originalEvent.target;
-        if (target instanceof Element && target.closest("[data-kb-top-layer]")) event.preventDefault();
-      }}
-    />
-  ),
+  Content: (props) => {
+    countMountedDialog();
+    return (
+      <DialogPrimitive.Content
+        {...props}
+        class={withBaseClass("ui-dialog-content", props.class)}
+        onInteractOutside={(event) => {
+          props.onInteractOutside?.(event);
+          const target = event.detail.originalEvent.target;
+          if (target instanceof Element && target.closest("[data-kb-top-layer]")) event.preventDefault();
+        }}
+      />
+    );
+  },
   Title: (props) => <DialogPrimitive.Title {...props} />,
   Description: (props) => <DialogPrimitive.Description {...props} />,
   CloseButton: (props) => <DialogPrimitive.CloseButton data-cuelume-close="" {...props} />,
@@ -250,9 +285,10 @@ export const AlertDialog: AlertDialogApi = {
   Overlay: (props) => (
     <AlertDialogPrimitive.Overlay {...props} class={withBaseClass("ui-dialog-overlay", props.class)} />
   ),
-  Content: (props) => (
-    <AlertDialogPrimitive.Content {...props} class={withBaseClass("ui-dialog-content", props.class)} />
-  ),
+  Content: (props) => {
+    countMountedDialog();
+    return <AlertDialogPrimitive.Content {...props} class={withBaseClass("ui-dialog-content", props.class)} />;
+  },
   Title: (props) => <AlertDialogPrimitive.Title {...props} />,
   Description: (props) => <AlertDialogPrimitive.Description {...props} />,
   CloseButton: (props) => <AlertDialogPrimitive.CloseButton data-cuelume-close="" {...props} />,
@@ -296,15 +332,19 @@ export const DropdownMenu: DropdownMenuApi = {
   },
   Content: (props) => {
     const motion = useMenuMotion();
+    const typeAheadSpace = useTypeAheadSpaceGuard();
     const focus = useContext(MenuFocusContext);
     let content: HTMLElement | undefined;
     onCleanup(() => focus?.releaseContent(content));
     return (
       <DropdownMenuPrimitive.Content
+        data-kb-top-layer=""
         {...props}
+        onFocusIn={focusInWithSettledKey(() => props.onFocusIn)}
         ref={[
           props.ref,
           motion,
+          typeAheadSpace,
           (element) => {
             content = element;
             focus?.setContent(element);
@@ -326,7 +366,15 @@ export const DropdownMenu: DropdownMenuApi = {
   SubTrigger: DropdownMenuPrimitive.SubTrigger,
   SubContent: (props) => {
     const motion = useMenuMotion();
-    return <DropdownMenuPrimitive.SubContent {...props} ref={[props.ref, motion]} />;
+    const typeAheadSpace = useTypeAheadSpaceGuard();
+    return (
+      <DropdownMenuPrimitive.SubContent
+        data-kb-top-layer=""
+        {...props}
+        onFocusIn={focusInWithSettledKey(() => props.onFocusIn)}
+        ref={[props.ref, motion, typeAheadSpace]}
+      />
+    );
   },
   Item: MenuItemAfterClose,
   CheckboxItem: (props) => <DropdownMenuPrimitive.CheckboxItem data-cuelume-toggle="" {...props} />,
@@ -362,15 +410,19 @@ export const ContextMenu: ContextMenuApi = {
   Trigger: (props) => <ContextMenuPrimitive.Trigger {...props} />,
   Content: (props) => {
     const motion = useMenuMotion();
+    const typeAheadSpace = useTypeAheadSpaceGuard();
     const focus = useContext(MenuFocusContext);
     let content: HTMLElement | undefined;
     onCleanup(() => focus?.releaseContent(content));
     return (
       <ContextMenuPrimitive.Content
+        data-kb-top-layer=""
         {...props}
+        onFocusIn={focusInWithSettledKey(() => props.onFocusIn)}
         ref={[
           props.ref,
           motion,
+          typeAheadSpace,
           (element) => {
             content = element;
             focus?.setContent(element);
@@ -392,7 +444,15 @@ export const ContextMenu: ContextMenuApi = {
   SubTrigger: ContextMenuPrimitive.SubTrigger,
   SubContent: (props) => {
     const motion = useMenuMotion();
-    return <ContextMenuPrimitive.SubContent {...props} ref={[props.ref, motion]} />;
+    const typeAheadSpace = useTypeAheadSpaceGuard();
+    return (
+      <ContextMenuPrimitive.SubContent
+        data-kb-top-layer=""
+        {...props}
+        onFocusIn={focusInWithSettledKey(() => props.onFocusIn)}
+        ref={[props.ref, motion, typeAheadSpace]}
+      />
+    );
   },
   Item: MenuItemAfterClose,
   RadioGroup: (props) => <ContextMenuPrimitive.RadioGroup {...props} />,
@@ -415,7 +475,6 @@ export const Popover: PopoverApi = {
   Portal: (props) => <PopoverPrimitive.Portal {...props} />,
   Trigger: (props) => {
     const context = PopoverPrimitive.usePopoverContext();
-    // Kobalte toggles the popover after the click cue reads this state.
     return (
       <PopoverPrimitive.Trigger
         data-cuelume-open={context.isOpen() ? "close" : ""}

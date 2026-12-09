@@ -11,26 +11,18 @@ import { isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-v
 import * as SecureStore from "expo-secure-store";
 import { create } from "zustand";
 
-/**
- * The voice that reads replies. Supertonic 3 runs on the phone, as on desktop; ElevenLabs reads
- * with the user's own key and sends the reply text to ElevenLabs; the voice server is the user's
- * own OpenAI-compatible server, as on desktop, and gets the reply text.
- */
 export type VoiceEngine = "supertonic" | "elevenlabs" | "voice-server";
 
-/**
- * What recognizes the user's speech. The phone's recognizer needs no download and hears one language;
- * Parakeet v3 runs on the phone and finds the language itself, as on desktop; Parakeet Unified runs on
- * the phone and hears English only; Qwen3-ASR runs on the phone, finds the language itself and hears
- * Chinese mixed with English; ElevenLabs Scribe finds the language too, with the user's own key, and
- * sends the audio to ElevenLabs; the voice server gets each recording, as on desktop. A version from
- * before an engine reads its saved name as the phone's recognizer.
- */
 export type RecognitionEngine =
   | "system"
   | "parakeet"
   | "parakeet-unified"
   | "qwen3-asr"
+  | "whisper-turbo"
+  | "parakeet-ultra"
+  | "zipformer-thai"
+  | "sense-voice"
+  | "groq"
   | "elevenlabs"
   | "voice-server";
 
@@ -39,19 +31,19 @@ const RECOGNITION_ENGINES: readonly RecognitionEngine[] = [
   "parakeet",
   "parakeet-unified",
   "qwen3-asr",
+  "whisper-turbo",
+  "parakeet-ultra",
+  "zipformer-thai",
+  "sense-voice",
+  "groq",
   "elevenlabs",
   "voice-server",
 ];
-const isRecognitionEngine = (value: unknown): value is RecognitionEngine =>
+export const isRecognitionEngine = (value: unknown): value is RecognitionEngine =>
   RECOGNITION_ENGINES.some((engine) => engine === value);
 
-/**
- * How long the user can stop saying new words in a voice conversation before the words so far are
- * sent, in milliseconds. A longer pause suits a slow speaker, or one who stops to think.
- */
 export const TURN_PAUSE_LIMITS = { minimum: 1_000, maximum: 10_000, step: 500 } as const;
 
-/** A stored pause outside the limits, or between two steps, goes to the nearest step. */
 export function turnPauseMs(value: number): number {
   const { minimum, maximum, step } = TURN_PAUSE_LIMITS;
   return Math.min(maximum, Math.max(minimum, Math.round(value / step) * step));
@@ -62,10 +54,6 @@ export interface ElevenLabsVoice {
   name: string;
 }
 
-/**
- * The ElevenLabs models that read replies, as on desktop, fastest first. Saved with the desktop
- * IDs of `CLOUD_SPEECH_MODELS`; never rename one.
- */
 export const ELEVENLABS_SPEECH_MODEL_IDS = [
   "elevenlabs-flash-v2.5",
   "elevenlabs-multilingual-v2",
@@ -80,17 +68,15 @@ interface VoiceSettings {
   recognition: RecognitionEngine;
   supertonicVoice: SpeechVoice;
   elevenLabsVoice: ElevenLabsVoice | null;
-  /** The ElevenLabs model that reads replies. Flash v2.5, the fastest, read every reply before the choice. */
   elevenLabsModel: ElevenLabsSpeechModelId;
-  /** The speed of each reply that is read aloud, as on desktop. The pitch stays the same. */
   speed: SpeechSpeed;
   turnPauseMs: number;
-  /**
-   * A voice conversation in an agent chat uses GPT live voice when the server serves it. The call
-   * goes between the phone and OpenAI, with the Codex sign-in of the computer that runs the server.
-   */
+  interruptions: boolean;
+  cues: boolean;
+  onlyMyVoice: boolean;
+  carOnlyMyVoice: boolean;
+  preferredLanguages: string[] | null;
   gptLive: boolean;
-  /** The GPT live voice; null lets OpenAI choose. */
   gptLiveVoice: CodexLiveVoice | null;
 }
 
@@ -102,21 +88,34 @@ const DEFAULT_SETTINGS: VoiceSettings = {
   elevenLabsModel: "elevenlabs-flash-v2.5",
   speed: 1,
   turnPauseMs: 1_500,
+  interruptions: true,
+  cues: true,
+  onlyMyVoice: false,
+  carOnlyMyVoice: false,
+  preferredLanguages: null,
   gptLive: false,
   gptLiveVoice: null,
 };
 
 const SETTINGS_KEY = "openbot.mobile.voice-settings.v1";
-/** The key stays in the keychain only: no state, log or analytics event holds it. */
 const ELEVENLABS_KEY = "openbot.mobile.elevenlabs-key.v1";
+const GROQ_KEY = "openbot.mobile.groq-key.v1";
 
-export const useVoiceSettings = create<VoiceSettings & { ready: boolean; hasElevenLabsKey: boolean }>(() => ({
+export const useVoiceSettings = create<
+  VoiceSettings & { ready: boolean; hasElevenLabsKey: boolean; hasGroqKey: boolean }
+>(() => ({
   ...DEFAULT_SETTINGS,
   ready: false,
   hasElevenLabsKey: false,
+  hasGroqKey: false,
 }));
 
-/** A stored value from an earlier version or a damaged entry falls back to the defaults, field by field. */
+function decodeLanguages(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const codes = value.filter((code): code is string => isString(code) && /^[a-z]{2,3}$/.test(code));
+  return codes.length > 0 ? [...new Set(codes)] : null;
+}
+
 function decodeSettings(raw: string | null): VoiceSettings {
   if (!raw) return DEFAULT_SETTINGS;
   let value: unknown;
@@ -141,6 +140,11 @@ function decodeSettings(raw: string | null): VoiceSettings {
       typeof value.turnPauseMs === "number" && Number.isFinite(value.turnPauseMs)
         ? turnPauseMs(value.turnPauseMs)
         : DEFAULT_SETTINGS.turnPauseMs,
+    interruptions: value.interruptions !== false,
+    cues: value.cues !== false,
+    onlyMyVoice: value.onlyMyVoice === true,
+    carOnlyMyVoice: value.carOnlyMyVoice === true,
+    preferredLanguages: decodeLanguages(value.preferredLanguages),
     gptLive: value.gptLive === true,
     gptLiveVoice: isCodexLiveVoice(value.gptLiveVoice) ? value.gptLiveVoice : null,
   };
@@ -149,19 +153,22 @@ function decodeSettings(raw: string | null): VoiceSettings {
 export async function loadVoiceSettings(): Promise<void> {
   if (useVoiceSettings.getState().ready) return;
   try {
-    const [settings, key] = await Promise.all([
+    const [settings, key, groqKey] = await Promise.all([
       SecureStore.getItemAsync(SETTINGS_KEY),
       SecureStore.getItemAsync(ELEVENLABS_KEY),
+      SecureStore.getItemAsync(GROQ_KEY),
     ]);
-    // A second startup read must not overwrite a change made in Settings.
     if (!useVoiceSettings.getState().ready)
-      useVoiceSettings.setState({ ...decodeSettings(settings), hasElevenLabsKey: Boolean(key) });
+      useVoiceSettings.setState({
+        ...decodeSettings(settings),
+        hasElevenLabsKey: Boolean(key),
+        hasGroqKey: Boolean(groqKey),
+      });
   } finally {
     useVoiceSettings.setState({ ready: true });
   }
 }
 
-/** Applies at once, also when storage fails; the caller reports the failure. */
 export async function saveVoiceSettings(change: Partial<VoiceSettings>): Promise<void> {
   const {
     engine,
@@ -171,6 +178,11 @@ export async function saveVoiceSettings(change: Partial<VoiceSettings>): Promise
     elevenLabsModel,
     speed,
     turnPauseMs,
+    interruptions,
+    cues,
+    onlyMyVoice,
+    carOnlyMyVoice,
+    preferredLanguages,
     gptLive,
     gptLiveVoice,
   } = {
@@ -185,6 +197,11 @@ export async function saveVoiceSettings(change: Partial<VoiceSettings>): Promise
     elevenLabsModel,
     speed,
     turnPauseMs,
+    interruptions,
+    cues,
+    onlyMyVoice,
+    carOnlyMyVoice,
+    preferredLanguages,
     gptLive,
     gptLiveVoice,
   };
@@ -192,21 +209,28 @@ export async function saveVoiceSettings(change: Partial<VoiceSettings>): Promise
   await SecureStore.setItemAsync(SETTINGS_KEY, JSON.stringify(settings));
 }
 
+let elevenLabsKey: Promise<string | null> | null = null;
+
 export function readElevenLabsKey(): Promise<string | null> {
-  return SecureStore.getItemAsync(ELEVENLABS_KEY);
+  const read = elevenLabsKey ?? SecureStore.getItemAsync(ELEVENLABS_KEY);
+  elevenLabsKey = read;
+  read.catch(() => {
+    if (elevenLabsKey === read) elevenLabsKey = null;
+  });
+  return read;
 }
 
 export async function saveElevenLabsKey(key: string): Promise<void> {
+  elevenLabsKey = null;
   await SecureStore.setItemAsync(ELEVENLABS_KEY, key);
+  elevenLabsKey = Promise.resolve(key);
   useVoiceSettings.setState({ hasElevenLabsKey: true });
 }
 
-/**
- * Removes the key, and the ElevenLabs voice with it. Supertonic 3 reads again, and the phone's
- * recognizer listens again where ElevenLabs did.
- */
 export async function removeElevenLabsKey(): Promise<void> {
+  elevenLabsKey = null;
   await SecureStore.deleteItemAsync(ELEVENLABS_KEY);
+  elevenLabsKey = Promise.resolve(null);
   useVoiceSettings.setState({ hasElevenLabsKey: false });
   const { recognition } = useVoiceSettings.getState();
   await saveVoiceSettings({
@@ -214,4 +238,19 @@ export async function removeElevenLabsKey(): Promise<void> {
     elevenLabsVoice: null,
     recognition: recognition === "elevenlabs" ? "system" : recognition,
   });
+}
+
+export function readGroqKey(): Promise<string | null> {
+  return SecureStore.getItemAsync(GROQ_KEY);
+}
+
+export async function saveGroqKey(key: string): Promise<void> {
+  await SecureStore.setItemAsync(GROQ_KEY, key);
+  useVoiceSettings.setState({ hasGroqKey: true });
+}
+
+export async function removeGroqKey(): Promise<void> {
+  await SecureStore.deleteItemAsync(GROQ_KEY);
+  useVoiceSettings.setState({ hasGroqKey: false });
+  if (useVoiceSettings.getState().recognition === "groq") await saveVoiceSettings({ recognition: "system" });
 }

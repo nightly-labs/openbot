@@ -1,6 +1,5 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { HostLocalServer } from "@openbot/team-client/team-admin-requests";
-import type { UserErrorDetails } from "@openbot/user-errors";
 import { useQuery } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
@@ -10,22 +9,21 @@ import CircleCheck from "lucide-react-native/icons/circle-check";
 import { useRef, useState } from "react";
 import { Keyboard, View } from "react-native";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { ServerUnavailableView } from "@/features/servers/components/server-unavailable-view";
+import { useServerUnavailableCause } from "@/features/servers/model/server-unavailable-cause";
 import { useMobileWorkspace, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
-import { ErrorReference } from "@/shared/components/error-reference";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
-/**
- * Makes a server on the computer of `serverId`, beside that computer's own server (`local-servers-v1`).
- * The computer registers it for the account, so it then shows in the server list as any other server.
- */
 export function CreateLocalServerScreen() {
-  const { t, errorDetails } = useText();
+  const { t, errorMessage } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const queryScope = useQueryScope();
   const [foreground, success] = useThemeColor(["foreground", "success"]);
@@ -33,6 +31,7 @@ export function CreateLocalServerScreen() {
   const { listLocalServers, createLocalServer, selectServer } = useMobileWorkspaceActions();
   const computer = servers.find((server) => server.id === serverId);
   const available = Boolean(computer && showsOnline(computer) && canCreateLocalServers(serverId));
+  const unavailable = useServerUnavailableCause(serverId, (checks) => checks.canCreateLocalServers(serverId), "owner");
   const list = useQuery({
     queryKey: queryKeys.localServers(queryScope, serverId),
     enabled: available,
@@ -43,11 +42,10 @@ export function CreateLocalServerScreen() {
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<HostLocalServer | null>(null);
-  const [error, setError] = useState<UserErrorDetails | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const pending = useRef(false);
   const trimmed = name.trim();
   const nameTooShort = trimmed.length < INPUT_LIMITS.serverNameMin;
-  // A create cannot be stopped on the computer; the sheet stays until the answer arrives.
   usePreventRemove(creating, () => {});
   const createdServer = created ? servers.find((server) => server.id === created.serverId) : undefined;
 
@@ -56,13 +54,12 @@ export function CreateLocalServerScreen() {
     pending.current = true;
     Keyboard.dismiss();
     setCreating(true);
-    setError(null);
+    clear();
     try {
       setCreated(await createLocalServer(serverId, trimmed));
       void haptics.notification("success");
     } catch (cause) {
-      void haptics.notification("error");
-      setError(errorDetails(cause, t("mobile.server.local.createFailed")));
+      fail(cause, errorMessage(cause, t("mobile.server.local.createFailed")));
       pending.current = false;
     }
     setCreating(false);
@@ -76,7 +73,7 @@ export function CreateLocalServerScreen() {
         <View className="items-center gap-2 px-4">
           <View className="mb-2 size-16 items-center justify-center rounded-full bg-control">
             {createdServer || !created.published ? (
-              <CircleCheck size={34} strokeWidth={1.8} color={success} />
+              <CircleCheck size={34} color={success} />
             ) : (
               <Spinner size="md" color={String(foreground)} />
             )}
@@ -119,6 +116,18 @@ export function CreateLocalServerScreen() {
     );
   }
 
+  if (unavailable)
+    return (
+      <SheetScrollView className="bg-sheet" contentContainerClassName="flex-grow px-5 pb-safe-offset-5 pt-5">
+        <Stack.Screen options={{ title: t("mobile.server.local.title") }} />
+        <ServerUnavailableView
+          serverId={serverId}
+          cause={unavailable}
+          message={unavailable === "update" ? t("mobile.server.local.unsupported") : undefined}
+        />
+      </SheetScrollView>
+    );
+
   return (
     <SheetScrollView
       className="bg-sheet"
@@ -143,7 +152,7 @@ export function CreateLocalServerScreen() {
         value={name}
         onChangeText={(value) => {
           setName(value);
-          if (error) setError(null);
+          if (failure) clear();
         }}
         editable={!creating && !limitReached}
         maxLength={INPUT_LIMITS.serverName}
@@ -162,16 +171,9 @@ export function CreateLocalServerScreen() {
         </Typography.Paragraph>
       ) : null}
       {!available ? (
-        <Typography.Paragraph className="text-muted">{t("mobile.server.local.unsupported")}</Typography.Paragraph>
+        <Typography.Paragraph className="text-muted">{t("mobile.server.unavailable")}</Typography.Paragraph>
       ) : null}
-      {error ? (
-        <View className="gap-1">
-          <Typography.Paragraph accessibilityRole="alert" className="text-danger-text">
-            {error.message}
-          </Typography.Paragraph>
-          <ErrorReference reference={error.reference} />
-        </View>
-      ) : null}
+      <SaveError failure={failure} />
     </SheetScrollView>
   );
 }

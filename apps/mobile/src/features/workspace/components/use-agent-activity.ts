@@ -1,57 +1,127 @@
+import type { AvatarMood } from "@openbot/brand/bloub-avatar-motion";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useAgentThreadUnread } from "@/features/chat/components/use-agent-thread-reads";
+import { useMutedAgentIds } from "@/features/settings/model/notification-levels";
 import {
   useMobileWorkspaceReader,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
-import type {
-  MobileAgentActivities,
-  MobileAgentActivity,
-  MobileAgentWait,
+import {
+  agentActivityMood,
+  type MobileAgentActivities,
+  type MobileAgentActivity,
+  type MobileAgentWait,
+  type MobileAgentWaitReason,
 } from "@/features/workspace/model/agent-activity";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
-import { agentThreadWaitReason } from "@/features/workspace/model/thread-waits";
-import type { TurnStepLines } from "@/features/workspace/model/turn-step-lines";
-import { selectLiveState, useAgentUnread, useAgentUnreadCount } from "./use-live-workspace";
+import { agentThreadWait, type MobileThreadWait } from "@/features/workspace/model/thread-waits";
+import type { TurnStepLine, TurnStepLines } from "@/features/workspace/model/turn-step-lines";
+import {
+  selectLiveState,
+  useAgentUnread,
+  useAgentUnreadCount,
+  useLiveAgentSubscription,
+  useLiveKeySubscription,
+} from "./use-live-workspace";
 
 export function useAgentActivity(agentId: string) {
   const liveState = useMobileWorkspaceSelector(selectLiveState);
   const online = useMobileWorkspaceSelector((workspace) => showsOnline(workspace.activeServer));
   const serverId = useMobileWorkspaceSelector((workspace) => workspace.activeServer.id);
+  const subscribe = useLiveAgentSubscription(liveState, "activityByServer", agentId);
   const select = useCallback(
     () => (online ? liveState.get().activityByServer[serverId]?.[agentId] : undefined),
     [liveState, online, serverId, agentId],
   );
-  return useSyncExternalStore(liveState.subscribe, select);
+  return useSyncExternalStore(subscribe, select);
 }
 
-/** What the side threads of this agent wait on from the user, or undefined. */
-function useAgentThreadWaitReason(agentId: string) {
+function rowActivityKey(activity: MobileAgentActivity | undefined): string {
+  if (!activity) return "";
+  return activity.phase === "waiting" ? `waiting\n${activity.threadId ?? ""}\n${activity.reason ?? ""}` : "working";
+}
+
+function rowActivityOfKey(key: string): MobileAgentActivity | undefined {
+  if (!key) return undefined;
+  if (key === "working") return { turnId: null, phase: "working", detail: null };
+  const [, threadId = "", reason = ""] = key.split("\n");
+  return {
+    turnId: null,
+    ...(threadId ? { threadId } : {}),
+    phase: "waiting",
+    detail: null,
+    ...(isWaitReason(reason) ? { reason } : {}),
+  };
+}
+
+function isWaitReason(value: string): value is MobileAgentWaitReason {
+  return value === "approval" || value === "question" || value === "takeover";
+}
+
+function useAgentActivityKey(agentId: string): string {
   const liveState = useMobileWorkspaceSelector(selectLiveState);
   const online = useMobileWorkspaceSelector((workspace) => showsOnline(workspace.activeServer));
   const serverId = useMobileWorkspaceSelector((workspace) => workspace.activeServer.id);
+  const subscribe = useLiveAgentSubscription(liveState, "activityByServer", agentId);
   const select = useCallback(
-    () => (online ? agentThreadWaitReason(liveState.get().threadWaitsByServer[serverId] ?? [], agentId) : undefined),
+    () => rowActivityKey(online ? liveState.get().activityByServer[serverId]?.[agentId] : undefined),
     [liveState, online, serverId, agentId],
   );
-  return useSyncExternalStore(liveState.subscribe, select);
+  return useSyncExternalStore(subscribe, select);
 }
 
-/**
- * True while a side thread of this agent runs a turn, as the task list that the phone holds says.
- * It reads the cached list only: the task events keep it current, and the home list reads the lists
- * of running threads again after the server was away.
- */
+export function useAgentMood(agentId: string): AvatarMood {
+  return agentActivityMood(rowActivityOfKey(useAgentActivityKey(agentId)));
+}
+
+export function useAgentRowActivity(agentId: string): MobileAgentActivity | undefined {
+  const ownKey = useAgentActivityKey(agentId);
+  const threadWait = useAgentThreadWait(agentId);
+  const threadRunning = useAgentThreadRunning(agentId);
+  return useMemo(
+    () => listActivity(rowActivityOfKey(ownKey), threadWait, threadRunning),
+    [ownKey, threadWait, threadRunning],
+  );
+}
+
+function listActivity(
+  own: MobileAgentActivity | undefined,
+  threadWait: MobileThreadWait | undefined,
+  threadRunning: boolean,
+): MobileAgentActivity | undefined {
+  if (own?.phase === "waiting") return own;
+  if (threadWait)
+    return {
+      turnId: null,
+      threadId: threadWait.threadId,
+      phase: "waiting",
+      detail: null,
+      reason: threadWait.reason,
+    };
+  if (own) return own;
+  return threadRunning ? { turnId: null, phase: "working", detail: null } : undefined;
+}
+
+function useAgentThreadWait(agentId: string) {
+  const liveState = useMobileWorkspaceSelector(selectLiveState);
+  const online = useMobileWorkspaceSelector((workspace) => showsOnline(workspace.activeServer));
+  const serverId = useMobileWorkspaceSelector((workspace) => workspace.activeServer.id);
+  const subscribe = useLiveAgentSubscription(liveState, "threadWaitsByServer", agentId);
+  const select = useCallback(
+    () => (online ? agentThreadWait(liveState.get().threadWaitsByServer[serverId] ?? [], agentId) : undefined),
+    [liveState, online, serverId, agentId],
+  );
+  return useSyncExternalStore(subscribe, select);
+}
+
 function useAgentThreadRunning(agentId: string) {
   const queryScope = useQueryScope();
   const workspace = useMobileWorkspaceReader();
   const online = useMobileWorkspaceSelector((current) => showsOnline(current.activeServer));
   const serverId = useMobileWorkspaceSelector((current) => current.activeServer.id);
-  // Disabled with the real query function, not `skipToken`: each observer writes its options into
-  // the shared query, and the thread list's later invalidation of the key fetches with them.
   const running = useQuery({
     queryKey: queryKeys.agentTasks(queryScope, serverId, agentId),
     enabled: false,
@@ -62,72 +132,71 @@ function useAgentThreadRunning(agentId: string) {
   return online && running === true;
 }
 
-/**
- * The activity that the home list shows on an agent: the activity of its own chat, with the work of
- * its side threads. A wait wins over work, so an agent that needs the user says so.
- */
 export function useAgentListActivity(agentId: string): MobileAgentActivity | undefined {
   const own = useAgentActivity(agentId);
-  const threadWait = useAgentThreadWaitReason(agentId);
+  const threadWait = useAgentThreadWait(agentId);
   const threadRunning = useAgentThreadRunning(agentId);
-  return useMemo((): MobileAgentActivity | undefined => {
-    if (own?.phase === "waiting") return own;
-    if (threadWait) return { turnId: null, phase: "waiting", detail: null, reason: threadWait };
-    if (own) return own;
-    return threadRunning ? { turnId: null, phase: "working", detail: null } : undefined;
-  }, [own, threadWait, threadRunning]);
+  return useMemo(() => listActivity(own, threadWait, threadRunning), [own, threadWait, threadRunning]);
 }
 
-/** What this agent or one of its side threads waits on from the user, or undefined. */
-export function useAgentListWaitReason(agentId: string) {
-  const activity = useAgentListActivity(agentId);
+export function agentListWaitReason(activity: MobileAgentActivity | undefined) {
   return activity?.phase === "waiting" ? activity.reason : undefined;
 }
 
-/**
- * The unread messages that the home list shows on this agent, as the desktop counts them: those of its
- * own chat. 0 when the person read them all. An unread chat with no count from the host counts as one.
- */
 export function useAgentListUnreadCount(agentId: string): number {
   const own = useAgentUnread(agentId);
   const ownCount = useAgentUnreadCount(agentId);
-  return own ? Math.max(1, ownCount) : 0;
-}
-
-/**
- * Whether a side thread of this agent, such as a routine's thread, has unread messages. As on the
- * desktop, they add a badge with no number: a routine that runs each hour would raise a count that
- * opening the chat cannot clear.
- */
-export function useAgentListUnreadThreads(agentId: string): boolean {
   const serverId = useMobileWorkspaceSelector((workspace) => workspace.activeServer.id);
-  return useAgentThreadUnread(serverId, agentId) > 0;
+  const muted = useMutedAgentIds(serverId).has(agentId);
+  return own && !muted ? Math.max(1, ownCount) : 0;
 }
 
-/**
- * The agents of the active server that wait for the user, in their own chat or in a side thread. The
- * selector returns a sorted key, so activity that keeps the same agents waiting does not re-render the list.
- */
+export function useAgentListUnreadThreadCount(agentId: string): number {
+  const serverId = useMobileWorkspaceSelector((workspace) => workspace.activeServer.id);
+  const muted = useMutedAgentIds(serverId).has(agentId);
+  const unread = useAgentThreadUnread(serverId, agentId);
+  return muted ? 0 : unread;
+}
+
+const NO_AGENT_IDS: ReadonlySet<string> = new Set();
+
+function waitingAgentIds(
+  activities: MobileAgentActivities | undefined,
+  waits: readonly MobileThreadWait[] | undefined,
+  previous: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const waiting = new Set<string>();
+  for (const agentId in activities) if (activities[agentId]?.phase === "waiting") waiting.add(agentId);
+  for (const wait of waits ?? []) if (wait.task) waiting.add(wait.agentId);
+  if (waiting.size === 0) return NO_AGENT_IDS;
+  if (waiting.size === previous.size && [...waiting].every((agentId) => previous.has(agentId))) return previous;
+  return waiting;
+}
+
 export function useWaitingAgentIds(): ReadonlySet<string> {
   const liveState = useMobileWorkspaceSelector(selectLiveState);
   const online = useMobileWorkspaceSelector((workspace) => showsOnline(workspace.activeServer));
   const serverId = useMobileWorkspaceSelector((workspace) => workspace.activeServer.id);
+  const subscribe = useLiveKeySubscription(liveState, "activityByServer", "threadWaitsByServer");
+  const kept = useRef<{
+    activities: MobileAgentActivities | undefined;
+    waits: readonly MobileThreadWait[] | undefined;
+    ids: ReadonlySet<string>;
+  } | null>(null);
   const select = useCallback(() => {
-    if (!online) return "";
+    if (!online) return NO_AGENT_IDS;
     const { activityByServer, threadWaitsByServer } = liveState.get();
-    const activities = activityByServer[serverId] ?? {};
-    const waiting = new Set(Object.keys(activities).filter((agentId) => activities[agentId]?.phase === "waiting"));
-    for (const wait of threadWaitsByServer[serverId] ?? []) if (wait.task) waiting.add(wait.agentId);
-    return [...waiting].sort().join("\n");
+    const activities = activityByServer[serverId];
+    const waits = threadWaitsByServer[serverId];
+    const previous = kept.current;
+    if (previous && previous.activities === activities && previous.waits === waits) return previous.ids;
+    const ids = waitingAgentIds(activities, waits, previous?.ids ?? NO_AGENT_IDS);
+    kept.current = { activities, waits, ids };
+    return ids;
   }, [liveState, online, serverId]);
-  const key = useSyncExternalStore(liveState.subscribe, select);
-  return useMemo(() => new Set(key ? key.split("\n") : []), [key]);
+  return useSyncExternalStore(subscribe, select);
 }
 
-/**
- * The wait of each agent of a server that waits for the user. The selector returns a key, so
- * activity that does not change a wait does not re-render the consumer.
- */
 export function useAgentWaits(serverId: string, online: boolean): Readonly<Record<string, MobileAgentWait>> {
   const liveState = useMobileWorkspaceSelector(selectLiveState);
   const waits = useCallback(
@@ -135,8 +204,8 @@ export function useAgentWaits(serverId: string, online: boolean): Readonly<Recor
     [liveState, online, serverId],
   );
   const select = useCallback(() => JSON.stringify(waits()), [waits]);
-  const key = useSyncExternalStore(liveState.subscribe, select);
-  // The key changes with every wait, so the waits are read again then.
+  const subscribe = useLiveKeySubscription(liveState, "activityByServer");
+  const key = useSyncExternalStore(subscribe, select);
   return useMemo(() => (key === "{}" ? {} : waits()), [key, waits]);
 }
 
@@ -152,9 +221,33 @@ function agentWaits(activities: MobileAgentActivities): Record<string, MobileAge
 
 const NO_TURN_LINES: TurnStepLines = {};
 
-/** The progress lines that this phone got for the newest turns on the server. */
 export function useTurnStepLines(serverId: string): TurnStepLines {
   const liveState = useMobileWorkspaceSelector(selectLiveState);
+  const subscribe = useLiveKeySubscription(liveState, "turnLinesByServer");
   const select = useCallback(() => liveState.get().turnLinesByServer[serverId] ?? NO_TURN_LINES, [liveState, serverId]);
-  return useSyncExternalStore(liveState.subscribe, select);
+  return useSyncExternalStore(subscribe, select);
+}
+
+export function useTurnStepLinesOf(serverId: string, turnIds: readonly string[]): TurnStepLines {
+  const liveState = useMobileWorkspaceSelector(selectLiveState);
+  const kept = useRef<TurnStepLines>(NO_TURN_LINES);
+  const subscribe = useLiveKeySubscription(liveState, "turnLinesByServer");
+  const select = useCallback(() => {
+    const lines = liveState.get().turnLinesByServer[serverId] ?? NO_TURN_LINES;
+    const previous = kept.current;
+    const next: Record<string, readonly TurnStepLine[]> = {};
+    let count = 0;
+    let same = true;
+    for (const turnId of turnIds) {
+      const turn = lines[turnId];
+      if (!turn) continue;
+      next[turnId] = turn;
+      count += 1;
+      if (previous[turnId] !== turn) same = false;
+    }
+    if (same && count === Object.keys(previous).length) return previous;
+    kept.current = count === 0 ? NO_TURN_LINES : next;
+    return kept.current;
+  }, [liveState, serverId, turnIds]);
+  return useSyncExternalStore(subscribe, select);
 }

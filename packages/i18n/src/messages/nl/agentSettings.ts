@@ -12,6 +12,7 @@ export const messages = {
   "agentSettings.session.resetNamed": "{name} resetten",
   "agentSettings.label": "Agentinstellingen",
   "agentSettings.title": "Instellingen",
+  "agentSettings.loadFailed": "Kan instellingen niet laden",
   "agentSettings.backToDetails": "Terug naar details",
   "agentSettings.closeDetails": "Details sluiten",
   "agentSettings.backToSettings": "Terug naar instellingen",
@@ -50,6 +51,7 @@ export const messages = {
     other: "Je kunt maximaal {count} mappen toevoegen",
   },
   "agentSettings.folders.browse.places": "Ga naar",
+  "agentSettings.folders.browse.path": "Mappad",
   "agentSettings.folders.browse.home": "Thuismap",
   "agentSettings.folders.browse.parent": "Omhoog naar {folder}",
   "agentSettings.folders.browse.failed": "Kan deze map niet openen.",
@@ -84,10 +86,11 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "Als {model} de gebruikslimiet bereikt voordat {name} begint te schrijven, vraagt {name} je welk model het moet gebruiken.",
   "agentSettings.backupModels.introAutomatic":
-    "Als {model} de gebruikslimiet bereikt, schakelt {name} over op het eerste beschikbare model in de volgorde. {name} schakelt ook over als {model} een fout van de aanbieder geeft voordat {name} begint te schrijven.",
+    "Als {model} de gebruiks- of uitgavenlimiet bereikt, schakelt {name} over op het eerste beschikbare model in de volgorde. {name} schakelt ook over als {model} een fout van de aanbieder geeft voordat {name} begint te schrijven.",
   "agentSettings.backupModels.ask": "Vragen voor overschakelen",
   "agentSettings.backupModels.order": "Volgorde",
   "agentSettings.backupModels.listLabel": "Reservemodellen, op volgorde",
+  "agentSettings.backupModels.position": "Reservemodel {position}",
   "agentSettings.backupModels.empty": "Geen volgorde ingesteld. {name} biedt elk beschikbaar model aan.",
   "agentSettings.backupModels.add": "Reservemodel toevoegen",
   "agentSettings.backupModels.moveUp": "{model} omhoog",
@@ -95,7 +98,9 @@ export const messages = {
   "agentSettings.backupModels.remove": "{model} verwijderen",
   "agentSettings.backupModels.limited": "Gebruikslimiet bereikt · overgeslagen",
   "agentSettings.backupModels.unavailable": "Nu niet beschikbaar · overgeslagen",
+  "agentSettings.backupModels.workspaceOnly": "Werkt niet met Alleen werkruimte · overgeslagen",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
+  "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":
     "Als een gebruikslimiet {name} stopt nadat het werk is begonnen, gaat {name} met hetzelfde werk verder op het eerste beschikbare model in de volgorde. Het gaat terug naar {model} als de limiet afloopt, of 10 minuten na een fout van de aanbieder.",
   "agentSettings.groups.brain": "Brein",
@@ -103,6 +108,18 @@ export const messages = {
   "agentSettings.groups.does": "Doet",
   "agentSettings.groups.rules": "Regels",
   "agentSettings.saveFailed": "Kan de agentinstellingen niet opslaan.",
+  "agentSettings.voice.title": "Stem",
+  "agentSettings.voice.default": "Standaard",
+  "agentSettings.voice.female": "Vrouwelijk",
+  "agentSettings.voice.male": "Mannelijk",
+  "agentSettings.voice.other": "Overig",
+  "agentSettings.voice.liveFor": "Spraakgesprek voor {name}",
+  "agentSettings.voice.spokenFor": "Gesproken antwoorden voor {name}",
+  "agentSettings.voice.list.title": "Agentstemmen",
+  "agentSettings.voice.list.search": "Agents zoeken",
+  "agentSettings.voice.list.distinct": "Geef elke agent een eigen stem",
+  "agentSettings.voice.list.noMatch": "Geen agents gevonden.",
+  "agentSettings.voice.list.saveFailed": "Kan de agentstemmen niet opslaan. Probeer het opnieuw.",
   "agentSettings.name": "Naam",
   "agentSettings.nameLabel": "Naam van agent",
   "agentSettings.agentTitle": "Titel",
@@ -172,13 +189,15 @@ export const messages = {
   "agentSettings.notificationLevel.note":
     "Deze keuze geldt alleen voor jou, op al je apparaten. Is de server gedempt of op ‘Niets’ gezet, dan blijft ook deze agent stil.",
   "agentSettings.newChat.title": "Nieuwe chat",
-  "agentSettings.newChat.description": "De agent vergeet deze chat. De instellingen blijven.",
+  "agentSettings.newChat.description":
+    "De agent begint opnieuw en kan deze chat nog doorzoeken als dat nodig is. De instellingen blijven.",
   "agentSettings.newChat.button": "Starten",
   "agentSettings.newChat.confirmTitle": "Nieuwe chat met {name} starten?",
   "agentSettings.newChat.confirmDescription":
-    "De agent vergeet deze chat. De berichten blijven zichtbaar boven een scheidingslijn. De instructies, het model, de tools, het geheugen, de werkruimte en de browser veranderen niet.",
+    "De agent begint opnieuw en kan deze chat nog doorzoeken als dat nodig is. De berichten blijven zichtbaar boven een scheidingslijn. De instructies, het model, de tools, het geheugen, de werkruimte en de browser veranderen niet.",
   "agentSettings.newChat.confirm": "Nieuwe chat starten",
   "agentSettings.newChat.failed": "Kan geen nieuwe chat starten.",
+  "agentSettings.newChat.busy": "De agent is bezig. Wacht tot hij klaar is of stop hem om een nieuwe chat te starten.",
   "agentSettings.deleteHistory.title": "Geschiedenis wissen",
   "agentSettings.deleteHistory.description":
     "De berichten van deze chat worden gewist en de agent vergeet ze. De instellingen blijven.",
@@ -188,6 +207,10 @@ export const messages = {
     "Alle berichten en bestanden van deze chat worden uit OpenBot gewist en de agent vergeet ze. Dit kun je niet ongedaan maken. Zijthreads, instructies, model, tools, herinneringen, werkruimte en browser veranderen niet.",
   "agentSettings.deleteHistory.confirm": "Geschiedenis wissen",
   "agentSettings.deleteHistory.failed": "Kan de geschiedenis niet wissen.",
+  "agentSettings.deleteAgent.title": "Agent verwijderen",
+  "agentSettings.deleteAgent.description":
+    "De agent, de chat, herinneringen, routines en werkruimte verdwijnen uit OpenBot.",
+  "agentSettings.deleteAgent.button": "Verwijderen",
   "agentSettings.fullAccess.title": "Deze agent volledige toegang geven?",
   "agentSettings.fullAccess.askTitle": "Deze agent buiten zijn werkruimte laten werken?",
   "agentSettings.fullAccess.description":
@@ -197,6 +220,8 @@ export const messages = {
   "agentSettings.fullAccess.confirm": "Volledige toegang toestaan",
   "agentSettings.fullAccess.askConfirm": "Eerst vragen gebruiken",
   "agentSettings.links.usage": "Gebruik",
+  "agentSettings.links.apps": "Apps",
+  "agentSettings.links.appsScope": "Alle agents",
   "agentSettings.links.memories": "Herinneringen",
   "agentSettings.links.memoriesCount": { one: "{count} opgeslagen", other: "{count} opgeslagen" },
   "agentSettings.links.skills": "Vaardigheden",
@@ -223,6 +248,20 @@ export const messages = {
     "Laat de agent een nieuwe chat starten als de chat lang wordt. Hij slaat eerst notities op.",
   "agentSettings.quickAcknowledgement.title": "Plan tonen vóór lange taken",
   "agentSettings.quickAcknowledgement.description": "Vóór een lange taak toont de agent zijn plan.",
+  "agentSettings.builtinMemory.title": "OpenBot-geheugen",
+  "agentSettings.builtinMemory.description":
+    "De agent bewaart en leest zijn eigen herinneringen. Zet dit uit om alleen een geheugen-app zoals Mem0 te gebruiken. Bewaarde herinneringen blijven.",
+  "agentSettings.memorySource.title": "Geheugen",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "Uit",
+  "agentSettings.memorySource.account": "{name}-account",
+  "agentSettings.memorySource.signedIn": "Ingelogd",
+  "agentSettings.memorySource.signIn": "Inloggen",
+  "agentSettings.memorySource.signingIn": "Inloggen…",
+  "agentSettings.memorySource.signInTitle": "Inloggen bij {name} voor {agent}",
+  "agentSettings.memorySource.signInDescription":
+    "{agent} bewaart en vindt zijn herinneringen in je {name}-account. Elke agent gebruikt een eigen login. Herinneringen die OpenBot bewaarde, blijven.",
+  "agentSettings.memorySource.readFailed": "Kan de geheugeninstelling niet lezen.",
   "agentSettings.browserProfile.label": "Browserprofiel",
   "agentSettings.browserProfile.shared": "Gedeeld",
   "agentSettings.browserProfile.agent": "Alleen deze agent",
@@ -232,6 +271,8 @@ export const messages = {
   "agentSettings.browserProfile.manageDescription":
     "Elk profiel bewaart eigen logins en cookies. Een wijziging sluit de open tabbladen van de agent.",
   "agentSettings.browserProfile.manage": "Beheren",
+  "agentSettings.browserProfile.movedNote":
+    "Logins bij sites blijven in het oude profiel. De agent moet opnieuw inloggen op deze sites.",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "Het hele proces van {provider} draait in een sandbox, dus schrijven buiten mislukt. Alleen beschikbaar op macOS.",
 } as const satisfies PartialTranslation<typeof source>;

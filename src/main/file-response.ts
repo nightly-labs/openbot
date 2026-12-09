@@ -5,11 +5,10 @@ import { RemoteWorkflowError, remoteCall } from "./remote-service-effects";
 
 const CHUNK_BYTES = 64 * 1_024;
 
-/**
- * The bytes that one `bytes=` range asks for, `"unsatisfiable"` when they all lie after the end of the file, or
- * `null` for the whole file. Multiple ranges and malformed values get the whole file.
- */
-function byteRange(header: string | null, size: number): { start: number; end: number } | "unsatisfiable" | null {
+export function byteRange(
+  header: string | null,
+  size: number,
+): { start: number; end: number } | "unsatisfiable" | null {
   const [, first = "", last = ""] = /^bytes=(\d*)-(\d*)$/u.exec(header ?? "") ?? [];
   if (first === "" && last === "") return null;
   if (first !== "" && last !== "" && Number(last) < Number(first)) return null;
@@ -18,11 +17,6 @@ function byteRange(header: string | null, size: number): { start: number; end: n
   return start > end ? "unsatisfiable" : { start, end };
 }
 
-/**
- * Answers a request from bytes in memory, with the same range rules as `fileResponse`. A file from a joined server
- * arrives whole, and its `stream` scheme needs the same 206 answers as a file on this computer (#8521). Without
- * `range`, the answer is the whole file with no length and no range support, as before.
- */
 export function bytesResponse(bytes: Uint8Array, headers: Record<string, string>, range?: string | null): Response {
   if (range === undefined) return new Response(Buffer.from(bytes), { headers });
   const requested = byteRange(range, bytes.byteLength);
@@ -34,7 +28,6 @@ export function bytesResponse(bytes: Uint8Array, headers: Record<string, string>
     });
   }
   const { start, end } = requested ?? { start: 0, end: bytes.byteLength - 1 };
-  // Without the length, the player cannot seek: `video.seekable` stays empty.
   return new Response(Buffer.from(bytes.subarray(start, end + 1)), {
     status: requested ? 206 : 200,
     headers: {
@@ -45,18 +38,101 @@ export function bytesResponse(bytes: Uint8Array, headers: Record<string, string>
   });
 }
 
-/**
- * Streams a file without keeping its whole contents in memory. Open failures still let the caller answer 404.
- * A caller that gives `range` (the request's `Range` header, or `null`) gets a 206 for one byte range. Electron
- * lets a media element on a `stream` scheme continue from a byte offset, and it trusts the bytes that come back:
- * a full file from byte 0 stops the playback with a decode error (#6112).
- */
+export interface PieceSource {
+  size: number;
+  pieceBytes: number;
+  bufferPieces: number;
+  readAhead: () => number;
+  safeBufferBytes: (remainingBytes: number) => number;
+  piece: (index: number) => Promise<Uint8Array>;
+}
+
+export function pieceResponse(
+  source: PieceSource,
+  headers: Record<string, string>,
+  requested: { start: number; end: number },
+): Response {
+  const { size, pieceBytes, bufferPieces, readAhead, safeBufferBytes, piece } = source;
+  const lastIndex = Math.floor(requested.end / pieceBytes);
+  const loaded = new Set<number>();
+  let position = requested.start;
+  let next = Math.floor(position / pieceBytes);
+  let inFlight = 0;
+  let failed = false;
+  let cancelled = false;
+  let started = false;
+  let wake = (): void => undefined;
+  const pump = () => {
+    const limit = Math.min(lastIndex, Math.floor(position / pieceBytes) + bufferPieces);
+    for (; !cancelled && !failed && inFlight < readAhead() && next <= limit; next += 1) {
+      const index = next;
+      inFlight += 1;
+      piece(index)
+        .then(
+          () => loaded.add(index),
+          () => {
+            failed = true;
+            next = Math.min(next, index);
+          },
+        )
+        .finally(() => {
+          inFlight -= 1;
+          wake();
+          pump();
+        });
+    }
+  };
+  const bufferedEnough = () => {
+    let end = Math.floor(position / pieceBytes);
+    while (end <= lastIndex && loaded.has(end)) end += 1;
+    const loadedEnd = Math.min(size, end * pieceBytes);
+    const needed = Math.min(
+      safeBufferBytes(size - loadedEnd),
+      (bufferPieces - 1) * pieceBytes,
+      requested.end + 1 - position,
+    );
+    return loadedEnd - position >= needed;
+  };
+  const body = new ReadableStream<Uint8Array>({
+    pull: async (controller) => {
+      const index = Math.floor(position / pieceBytes);
+      pump();
+      if (!started || !loaded.has(index))
+        while (!cancelled && !failed && !bufferedEnough())
+          await new Promise<void>((resolve) => {
+            wake = resolve;
+          });
+      started = true;
+      const bytes = await piece(index);
+      failed = false;
+      if (cancelled) return;
+      const pieceStart = index * pieceBytes;
+      const until = Math.min(bytes.byteLength, requested.end + 1 - pieceStart);
+      controller.enqueue(bytes.subarray(position - pieceStart, until));
+      position = pieceStart + until;
+      if (position > requested.end) controller.close();
+    },
+    cancel: () => {
+      cancelled = true;
+      wake();
+    },
+  });
+  return new Response(body, {
+    status: 206,
+    headers: {
+      ...headers,
+      "Accept-Ranges": "bytes",
+      "Content-Length": String(requested.end + 1 - requested.start),
+      "Content-Range": `bytes ${requested.start}-${requested.end}/${size}`,
+    },
+  });
+}
+
 export const fileResponse = Effect.fn("FileResponse.open")(function* (
   path: string,
   headers: Record<string, string>,
   range?: string | null,
 ) {
-  // The response stream owns the handle after construction. Before that, the operation owns it.
   let transferred = false;
   return yield* Effect.acquireUseRelease(
     remoteCall(() => open(path, "r")),
@@ -103,7 +179,6 @@ export const fileResponse = Effect.fn("FileResponse.open")(function* (
             ),
           cancel: () => runCauseEffect(close()),
         });
-        // Media elements need the length to show a duration.
         const response = new Response(body, {
           status: requested ? 206 : 200,
           headers: {

@@ -3,12 +3,16 @@ import {
   type AgentDefaultSetting,
   type AgentDefaultsAgentValues,
   type AgentDefaultsOverview,
+  type AgentVoiceChange,
+  type AgentVoiceChanges,
   agentDefaultChoiceValues,
   type OpenBotDesktopApi,
   type UpdateAgentDefaultsInput,
+  withAgentVoiceChange,
 } from "@openbot/contracts/ipc";
 import { Alert, AlertContent, AlertDescription, ItemGroup, SettingsSection } from "@openbot/ui";
 import type { RoleAgent } from "@openbot/ui/features/servers/ServerRoles";
+import { AgentVoicesList, type AgentVoiceValue } from "@openbot/ui/features/settings/AgentVoiceSelect";
 import {
   type AgentDefaultsAgent,
   agentDefaultSettingTitle,
@@ -18,51 +22,42 @@ import { currentText, useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createStore, onSettled, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
+import { ServerAgentLimitSetting } from "./ServerAgentLimitSetting";
+import { ServerMediaApprovalSetting } from "./ServerMediaApprovalSetting";
 import { ServerTimezoneSetting } from "./ServerTimezoneSetting";
 import { ServerTurnLimitsSetting } from "./ServerTurnLimitsSetting";
+import { ServerVoiceModelSetting } from "./ServerVoiceModelSetting";
 import { serverCanAdminister, serverHasAgentDefaults } from "./server-capabilities";
 import type { ServerSettingsSectionHost } from "./server-settings-section";
 
-/** The agent default calls of one server's host. The desktop reaches them through main. */
 export type HostAgentDefaultsCalls = Pick<
   OpenBotDesktopApi["agent"],
   "getAgentDefaultsOverview" | "updateAgentDefaultsOverview" | "setAgentDefaultChoice"
 >;
 
+type VoicedAgent = RoleAgent & AgentVoiceValue;
+
 export interface ServerAgentDefaultsOptions {
-  /** The calls of a client with no `window.openbot`, such as the web client. */
   calls?: HostAgentDefaultsCalls;
-  /** The agents of this dialog's server, for their names and faces. */
-  listAgents: () => Promise<readonly RoleAgent[]>;
-  /**
-   * Calls `listener` with the server id on each `agents-changed` event of a host, for a client with no
-   * `window.openbot`. Returns the unsubscribe function.
-   */
+  listAgents: () => Promise<readonly VoicedAgent[]>;
+  setAgentVoices?: (input: AgentVoiceChanges) => Promise<unknown>;
   onAgentsChanged?: (listener: (serverId: string) => void) => () => void;
 }
 
 interface AgentsState {
-  /** The host answer, or null before it loads. */
   overview: AgentDefaultsOverview | null;
-  /** The agents of the server, for their names and faces. */
-  profiles: readonly RoleAgent[];
+  profiles: VoicedAgent[];
   loadFailed: boolean;
   setting: AgentDefaultSetting | null;
 }
 
 export interface ServerAgentsSection {
-  /**
-   * True when this account changes the agent defaults, the timezone or the thread limits of this server:
-   * the Agent defaults section shows then.
-   */
   available: () => boolean;
   Panel: () => JSX.Element;
-  /** The setting page, for the dialog header `Agents › Local scripts`. */
   crumb: () => { title: string; back: () => void } | null;
   resetForServer(): void;
 }
 
-/** The own values of one agent as the Agents tab reads them. Null (follow the default) becomes absent. */
 function ownValues(values: AgentDefaultsAgentValues): Omit<AgentDefaultsAgent, keyof RoleAgent> {
   return {
     ...(values.allowAutomation === null ? {} : { allowAutomation: values.allowAutomation }),
@@ -70,6 +65,14 @@ function ownValues(values: AgentDefaultsAgentValues): Omit<AgentDefaultsAgent, k
     ...(values.quickAcknowledgement === null ? {} : { quickAcknowledgement: values.quickAcknowledgement }),
     ...(values.busyMessageMode === null ? {} : { busyMessageMode: values.busyMessageMode }),
   };
+}
+
+function showVoicesSaveFailure(error: unknown): void {
+  const { t, errorMessage } = currentText();
+  actionToast.error(errorMessage(error, t("agentSettings.voice.list.saveFailed")), {
+    id: "server-settings-agent-voices-save-failed",
+    report: { operation: "settings", source: "action", cause_code: "unknown" },
+  });
 }
 
 function showSaveFailure(error: unknown): void {
@@ -80,12 +83,6 @@ function showSaveFailure(error: unknown): void {
   });
 }
 
-/**
- * Server Settings > Agent defaults: the timezone and thread limits of the host (`host-timezone-v1`,
- * `host-turn-limits-v1`), and the agent defaults of this computer or of a joined server
- * (`agent-defaults-v1`) with each agent's own value. An owner or admin of a joined server changes them.
- * Each part shows only when the host has its capability, so an older host shows the parts it supports.
- */
 export function createServerAgentsSection(
   host: ServerSettingsSectionHost,
   visible: () => boolean,
@@ -99,13 +96,9 @@ export function createServerAgentsSection(
     loadFailed: false,
     setting: null,
   });
-  /** Bumped for each read, so an answer for an earlier server or read is dropped. */
   let generation = 0;
-  /** Bumped for each change, so only the answer of the last change is applied. */
   let writeGeneration = 0;
-  /** The changes in flight. A read that ends during a change can be older than the change, so it is dropped. */
   let writes = 0;
-  /** A change failed while another was in flight: read again when the last one ends. */
   let reloadAfterWrites = false;
 
   const defaultsAvailable = () => Boolean(props.agentDefaults) && serverHasAgentDefaults(props.server);
@@ -113,7 +106,19 @@ export function createServerAgentsSection(
     serverCanAdminister(props.server, "host-timezone-v1") && actionsAvailable() ? props.hostTimezone : undefined;
   const turnLimits = () =>
     serverCanAdminister(props.server, "host-turn-limits-v1") && actionsAvailable() ? props.hostTurnLimits : undefined;
-  const available = () => defaultsAvailable() || Boolean(timezone() || turnLimits());
+  const agentLimit = () =>
+    serverCanAdminister(props.server, "host-agent-limit-v1") && actionsAvailable() ? props.hostAgentLimit : undefined;
+  const voiceModel = () =>
+    !local() && serverCanAdminister(props.server, "host-voice-model-v1") && actionsAvailable()
+      ? props.hostVoiceModel
+      : undefined;
+  const mediaApprovalCredits = () =>
+    serverCanAdminister(props.server, "media-approval-credits-v1") && actionsAvailable()
+      ? props.mediaApprovalCredits
+      : undefined;
+  const voicesAvailable = () => defaultsAvailable() && serverCanAdminister(props.server, "agent-voices-v1");
+  const available = () =>
+    defaultsAvailable() || Boolean(timezone() || turnLimits() || voiceModel() || mediaApprovalCredits());
 
   function load(serverId: string): void {
     const options = props.agentDefaults;
@@ -145,8 +150,6 @@ export function createServerAgentsSection(
 
   const shown = () => props.open && visible() && defaultsAvailable();
 
-  // The host sends `agents-changed` after a change from another device, such as a phone, so the open
-  // section reads again.
   onSettled(() => {
     const listener = (serverId: string) => {
       if (serverId === props.server.id && shown()) load(serverId);
@@ -155,11 +158,10 @@ export function createServerAgentsSection(
     if (!options) return;
     if (options.onAgentsChanged) return options.onAgentsChanged(listener);
     return window.openbot.agent.onScopedEvent(({ serverId, event }) => {
-      if (event.type === "agents-changed") listener(serverId);
+      if (event.type === "agents-changed" || event.type === "agent-voices-changed") listener(serverId);
     });
   });
 
-  // Read again each time the section shows, so changes from another device appear.
   createEffect(
     () => (shown() ? props.server.id : null),
     (serverId) => {
@@ -168,7 +170,6 @@ export function createServerAgentsSection(
     },
   );
 
-  /** The agents of the server that the host lists, with their own values. */
   const agents = (): AgentDefaultsAgent[] => {
     const overview = state.overview;
     if (!overview) return [];
@@ -179,7 +180,6 @@ export function createServerAgentsSection(
     });
   };
 
-  /** Sends one change. The answer replaces the overview; a failure shows a toast and reads again. */
   function save(
     serverId: string,
     change: (draft: AgentDefaultsOverview) => void,
@@ -205,8 +205,6 @@ export function createServerAgentsSection(
       )
       .finally(() => {
         writes--;
-        // The host has the true values after a failure. A read while other changes run is dropped,
-        // so it starts when the last change ends.
         if (writes > 0 || !reloadAfterWrites) return;
         reloadAfterWrites = false;
         if (serverId === props.server.id) load(serverId);
@@ -238,13 +236,38 @@ export function createServerAgentsSection(
     );
   }
 
-  /** Where the agents run, for the text of the local script limit. */
+  function changeVoices(entries: readonly AgentVoiceChange[]): void {
+    const serverId = props.server.id;
+    const input: AgentVoiceChanges = { agents: [...entries] };
+    const send =
+      props.agentDefaults?.setAgentVoices ?? ((voices) => window.openbot.agent.setAgentVoices(voices, serverId));
+    writes++;
+    setState((draft) => {
+      for (const entry of entries) {
+        const index = draft.profiles.findIndex((item) => item.id === entry.agentId);
+        const profile = draft.profiles[index];
+        if (profile) draft.profiles[index] = withAgentVoiceChange(profile, entry);
+      }
+    });
+    send(input)
+      .catch((error: unknown) => {
+        showVoicesSaveFailure(error);
+        reloadAfterWrites = true;
+      })
+      .finally(() => {
+        writes--;
+        if (writes > 0 || !reloadAfterWrites) return;
+        reloadAfterWrites = false;
+        if (serverId === props.server.id) load(serverId);
+      });
+  }
+
   const scope = () => (local() ? "computer" : "server");
 
   function Panel() {
     return (
       <>
-        <Show when={!state.setting && (timezone() || turnLimits())}>
+        <Show when={!state.setting && (timezone() || turnLimits() || agentLimit())}>
           <SettingsSection title={t("server.settings.threadsCard")}>
             <ItemGroup class="settings-modal-card">
               <Show when={timezone()}>
@@ -269,11 +292,55 @@ export function createServerAgentsSection(
                   />
                 )}
               </Show>
+              <Show when={agentLimit()}>
+                {(options) => (
+                  <ServerAgentLimitSetting
+                    {...options()}
+                    serverId={props.server.id}
+                    disabled={Boolean(busy())}
+                    menuMount={host.menuMount()}
+                    run={run}
+                  />
+                )}
+              </Show>
             </ItemGroup>
           </SettingsSection>
         </Show>
+        <Show when={!state.setting && mediaApprovalCredits()}>
+          {(options) => (
+            <SettingsSection title={t("server.settings.creditsCard")}>
+              <ItemGroup class="settings-modal-card">
+                <ServerMediaApprovalSetting
+                  {...options()}
+                  serverId={props.server.id}
+                  disabled={Boolean(busy())}
+                  run={run}
+                />
+              </ItemGroup>
+            </SettingsSection>
+          )}
+        </Show>
+        <Show when={!state.setting && voiceModel()}>
+          {(options) => (
+            <ServerVoiceModelSetting
+              {...options()}
+              serverId={props.server.id}
+              disabled={Boolean(busy())}
+              menuMount={host.menuMount()}
+              run={run}
+            />
+          )}
+        </Show>
         <Show when={defaultsAvailable()}>
           <AgentDefaults />
+        </Show>
+        <Show when={!state.setting && voicesAvailable() && state.overview}>
+          <AgentVoicesList
+            agents={state.profiles}
+            onChange={changeVoices}
+            disabled={Boolean(busy())}
+            menuMount={host.menuMount()}
+          />
         </Show>
       </>
     );

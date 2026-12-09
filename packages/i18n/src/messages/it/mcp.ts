@@ -28,7 +28,13 @@ export const messages = {
   "mcp.signIn.waiting": "In attesa del browser…",
   "mcp.signIn.continue": "Continua su {name}",
   "mcp.signIn.pageDescription": "Questa pagina è aperta nel browser su {host}. Accedi da lì.",
+  "mcp.signIn.copyHint": "Se la pagina non si carica, copia il link e aprilo in un altro browser.",
+  "mcp.signIn.copyLink": "Copia link",
+  "mcp.signIn.pasteHint":
+    "Se accedi da un altro dispositivo, copia l'indirizzo che il suo browser mostra alla fine e incollalo qui.",
   "mcp.test.connected": { one: "Connesso · {count} tool", other: "Connesso · {count} tool" },
+  "mcp.test.noTools":
+    "Connesso, ma il server non offre tool. Controlla quali tool sono attivi nelle impostazioni del servizio, poi prova di nuovo.",
   "mcp.status.testing": "Test in corso…",
   "mcp.status.failed": "Non riuscito",
   "mcp.status.enabled": "Attivo",
@@ -36,6 +42,7 @@ export const messages = {
   "mcp.status.signedIn": "Autenticato",
   "mcp.status.signingIn": "Accesso in corso…",
   "mcp.status.signInNeeded": "Accesso necessario",
+  "mcp.status.signInAppNeeded": "App di accesso necessaria",
   "mcp.status.refused": "Rifiutato",
   "mcp.status.checkUrl": "Controlla l'URL",
   "mcp.status.noAnswer": "Nessuna risposta",
@@ -91,13 +98,15 @@ export const messages = {
   "mcp.panel.value": "Valore",
   "mcp.panel.testTitle": "Test",
   "mcp.panel.testDescription":
-    "Si collega una volta con queste impostazioni e riporta i tool che offre. Non viene salvato né conservato nulla.",
+    "Si collega una volta con queste impostazioni e riporta i tool che offre. Non salva le impostazioni del server.",
   "mcp.panel.testConnection": "Prova la connessione",
   "mcp.panel.notTested": "Non ancora testato.",
   "mcp.panel.signIn": "Accedi",
   "mcp.panel.signOut": "Esci",
   "mcp.panel.cancelSignIn": "Annulla accesso",
+  "mcp.panel.useAddress": "Usa questo indirizzo",
   "mcp.panel.signInTo": "Accedi a {name}",
+  "mcp.panel.noSignInNeeded": "{name} non richiede l’accesso. Funziona già.",
   "mcp.panel.signInWaiting": {
     one: "Completa l'accesso nel browser. OpenBot smette di aspettare dopo {count} minuto.",
     other: "Completa l'accesso nel browser. OpenBot smette di aspettare dopo {count} minuti.",

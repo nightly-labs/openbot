@@ -1,18 +1,21 @@
-import type { BillingState } from "@openbot/contracts/billing";
+import type { BillingServerPlan, BillingState } from "@openbot/contracts/billing";
 import { BillingDialog } from "@openbot/ui/features/billing/BillingDialog";
 import { BillingPanel } from "@openbot/ui/features/billing/BillingPanel";
 import { BillingStorageDialog } from "@openbot/ui/features/billing/BillingStorageDialog";
 import { type BillingCalls, createBillingStore } from "@openbot/ui/features/billing/billing-store";
+import { PlanChangeDialog, type PlanMoveProgress } from "@openbot/ui/features/billing/PlanChangeDialog";
 import { createSignal, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { createMockBilling, previewBillingServers } from "../src/preview/mock-billing";
+import { createMockBilling, previewBillingServers, previewPlanOptions } from "../src/preview/mock-billing";
 
-/** Calls that always return one state. The Portal and a storage tier do nothing. */
 function fixedCalls(state: BillingState): BillingCalls {
   return {
     getState: async () => structuredClone(state),
     openPortal: async () => undefined,
     buyStorage: async () => structuredClone(state),
+    previewPlanChange: async (request) => ({ kind: "keep", plan: request.plan, nextAmount: null, periodEnd: null }),
+    changePlan: async () => structuredClone(state),
+    requestPlanMove: async () => structuredClone(state),
   };
 }
 
@@ -28,7 +31,6 @@ function BillingStory(props: { calls: BillingCalls }) {
   );
 }
 
-/** The panel with "Add storage" open for the first server. A tier applies at once and closes the dialog. */
 function AddStorageStory() {
   const [open, setOpen] = createSignal(true);
   const servers = previewBillingServers();
@@ -54,6 +56,48 @@ function AddStorageStory() {
   );
 }
 
+function ChangePlanStory(props: {
+  server: BillingServerPlan;
+  start?: "move" | "moving";
+  moveProgress?: PlanMoveProgress;
+}) {
+  const [open, setOpen] = createSignal(true);
+  const store = createBillingStore(
+    () => createMockBilling([props.server]),
+    () => true,
+  );
+  const plan = () => store.state.billing?.servers[0];
+  return (
+    <main class="foundation-story" style={{ "max-width": "640px" }}>
+      <BillingPanel store={store} available />
+      <Show when={open() ? plan() : undefined}>
+        {(server) => (
+          <PlanChangeDialog
+            plan={server()}
+            serverName={server().serverName ?? ""}
+            store={store}
+            {...(props.start ? { start: props.start } : {})}
+            {...(props.moveProgress ? { moveProgress: props.moveProgress } : {})}
+            onClose={() => setOpen(false)}
+          />
+        )}
+      </Show>
+    </main>
+  );
+}
+
+function monthlyServer(): BillingServerPlan {
+  const yearly = previewBillingServers()[0];
+  if (!yearly) throw new Error("The preview has no server.");
+  return {
+    ...yearly,
+    interval: "month",
+    amount: 5_000,
+    currentPeriodEnd: Date.now() + 12 * 24 * 60 * 60_000,
+    planOptions: previewPlanOptions({ plan: "standard", interval: "month", currency: "eur" }),
+  };
+}
+
 function BillingDialogStory(props: { calls: BillingCalls }) {
   const [open, setOpen] = createSignal(true);
   const store = createBillingStore(() => props.calls, open);
@@ -70,14 +114,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Three servers: an active yearly plan, a failed payment, and a plan that ends. Cancel and Renew act as Stripe would. */
 export const Servers: Story = { render: () => <BillingStory calls={createMockBilling()} /> };
 
 export const OneServer: Story = {
   render: () => <BillingStory calls={createMockBilling(previewBillingServers().slice(0, 1))} />,
 };
 
-/** The account has paid before, but no server has an open plan. */
 export const NoPlans: Story = {
   render: () => <BillingStory calls={fixedCalls({ available: true, hasCustomer: true, servers: [] })} />,
 };
@@ -101,13 +143,43 @@ export const LoadError: Story = {
   ),
 };
 
-/** The account server has no Stripe key. */
 export const Unavailable: Story = {
   render: () => <BillingStory calls={fixedCalls({ available: false, hasCustomer: false, servers: [] })} />,
 };
 
-/** "Add storage" for a Standard server at 75 GB on a yearly plan. It can add 50 or 125 GB. */
 export const AddStorage: Story = { render: () => <AddStorageStory /> };
 
-/** The web client shows the panel in a dialog from the account menu. */
+export const ChangePlanMonthly: Story = { render: () => <ChangePlanStory server={monthlyServer()} /> };
+
+export const ChangePlanYearly: Story = {
+  render: () => {
+    const server = previewBillingServers()[0];
+    return server ? <ChangePlanStory server={server} /> : null;
+  },
+};
+
+export const ChangePlanScheduledDowngrade: Story = {
+  render: () => <ChangePlanStory server={{ ...monthlyServer(), scheduledPlan: "starter" }} />,
+};
+
+export const MoveNow: Story = {
+  render: () => <ChangePlanStory server={{ ...monthlyServer(), plan: "standard", move: "pending" }} start="move" />,
+};
+
+export const MoveSaving: Story = {
+  render: () => (
+    <ChangePlanStory
+      server={{ ...monthlyServer(), plan: "standard", move: "requested" }}
+      start="moving"
+      moveProgress="save"
+    />
+  ),
+};
+
+export const MoveDone: Story = {
+  render: () => (
+    <ChangePlanStory server={{ ...monthlyServer(), plan: "standard" }} start="moving" moveProgress="done" />
+  ),
+};
+
 export const WebDialog: Story = { render: () => <BillingDialogStory calls={createMockBilling()} /> };

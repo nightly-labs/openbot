@@ -1,7 +1,6 @@
 import { defineMessages } from "../../message";
 
 export const messages = defineMessages("marketplace", {
-  // The listing: categories, rows, and the words for each kind of listing.
   "marketplace.category.coding": "Coding",
   "marketplace.category.design": "Design",
   "marketplace.category.dataAnalytics": "Data & Analytics",
@@ -18,7 +17,6 @@ export const messages = defineMessages("marketplace", {
   "marketplace.loadMore": "Load more",
   "marketplace.version": "Version {version}",
 
-  // The dialog frame: title, close and tabs.
   "marketplace.title": "Marketplace",
   "marketplace.kinds": "Marketplace content types",
   "marketplace.tab.agents": "Agents",
@@ -27,10 +25,8 @@ export const messages = defineMessages("marketplace", {
   "marketplace.description.agents": "Ready-made agents with their own instructions and skills.",
   "marketplace.description.skills": "Instructions that teach an agent a task or a tool.",
 
-  // A plugin link.
   "marketplace.plugins.missing": "This plugin is not in the OpenBot catalog.",
 
-  // The agent page.
   "marketplace.agents.loadingDetail": "Loading agent details…",
   "marketplace.agents.skills": "Skills",
   "marketplace.agents.routines": "Routines",
@@ -48,7 +44,6 @@ export const messages = defineMessages("marketplace", {
     "Shared by its creator before OpenBot reviewed it. It can act on your behalf once added.",
   "marketplace.agents.source.pending": "Not reviewed yet",
 
-  // The skill page, and why Try is off.
   "marketplace.skill.loading": "Loading skill",
   "marketplace.try.readFailed": "OpenBot could not read this agent's skills. Try again.",
   "marketplace.try.enable": "Enable this skill in agent settings to try it.",
@@ -56,7 +51,6 @@ export const messages = defineMessages("marketplace", {
   "marketplace.try.update": "Update this skill to try this version.",
   "marketplace.try.composerUnavailable": "The agent composer is unavailable.",
 
-  // The Marketplace window. {name} is an agent, app or skill name. {count} is a number.
   "marketplace.open": "Open {name}",
   "marketplace.tab.apps": "Apps",
   "marketplace.crumbs.label": "Location",
@@ -78,7 +72,6 @@ export const messages = defineMessages("marketplace", {
   "marketplace.properties.updated": "Updated",
   "marketplace.properties.installs": "Installs",
 
-  // Agents.
   "marketplace.agent.add": "Add",
   "marketplace.agent.addNamed": "Add {name}",
   "marketplace.agent.addAgent": "Add agent",
@@ -87,7 +80,6 @@ export const messages = defineMessages("marketplace", {
   "marketplace.agent.update": "Update",
   "marketplace.agent.openChat": "Open chat",
 
-  // The question before an agent update that meets skills with local changes.
   "marketplace.agentUpdate.title": "Update {name}?",
   "marketplace.agentUpdate.body": {
     one: "{count} skill has local changes. It stays as it is unless you choose Replace.",
@@ -105,18 +97,17 @@ export const messages = defineMessages("marketplace", {
   },
   "marketplace.agentUpdate.confirm": "Update agent",
 
-  // Apps.
   "marketplace.app.connect": "Connect",
   "marketplace.app.reconnect": "Reconnect",
   "marketplace.app.connectNamed": "Connect {name}",
   "marketplace.app.reconnectNamed": "Reconnect {name}",
   "marketplace.app.connected": "Connected",
   "marketplace.app.attention": "Needs attention",
-  // The plugin page alert when only some of its apps or skills are installed. {name} is the plugin name.
   "marketplace.app.partialTitle": "{name} is not complete",
   "marketplace.app.partialDescription": "Some of its apps or skills are not installed. Reconnect installs them.",
+  "marketplace.app.pausedTitle": "{name} is turned off",
+  "marketplace.app.pausedDescription": "Agents do not get the tools of {name}. Reconnect turns it on.",
   "marketplace.app.notConnected": "Not connected",
-  // The status of a messaging app whose places are all paused: agents cannot use it until Resume.
   "marketplace.app.paused": "Paused",
   "marketplace.app.custom": "MCP server",
   "marketplace.app.githubTagline": "Repositories, issues and pull requests",
@@ -127,9 +118,50 @@ export const messages = defineMessages("marketplace", {
   "marketplace.app.whatsappTagline": "Your own chat and the people you allow in WhatsApp",
   "marketplace.app.bitwardenTagline": "Sign in to sites with logins from a shared folder",
   "marketplace.app.protonPassTagline": "Sign in to sites with logins from a shared vault",
-  // The category row in the information of a password manager page: 1Password, Bitwarden and Proton Pass.
+  "marketplace.xApp.title": "X",
+  "marketplace.xApp.tagline": "Reply to a post on X with @openbot_, and an agent does the work",
+  "marketplace.xApp.description":
+    "X adds one agent, also called X, to this server. On X, reply to any post and mention @openbot_ with what you want: summarize it, translate it, draft a reply, save a note or set a reminder. The OpenBot extension for Chrome reads the post and sends it to the X agent, and X posts your reply as usual. The answer waits in the X chat in OpenBot. The X agent never posts, likes, follows or sends messages on X.",
+  "marketplace.xApp.developer": "OpenBot",
+  "marketplace.xApp.notSetUp": "Not set up",
+  "marketplace.xApp.setUp": "Set up",
+  "marketplace.xApp.howTitle": "How it works",
+  "marketplace.xApp.howReplyTitle": "Reply on X.",
+  "marketplace.xApp.howReply":
+    "Reply to any post and mention @openbot_ with what you want, for example “@openbot_ summarize this”.",
+  "marketplace.xApp.howSendTitle": "The extension sends it.",
+  "marketplace.xApp.howSend":
+    "OpenBot for Chrome reads the post and the posts above it and sends them to the X agent. X posts your reply as usual.",
+  "marketplace.xApp.howWorkTitle": "X does the work.",
+  "marketplace.xApp.howWork": "The answer waits in the X chat in OpenBot. Nothing from OpenBot shows on X.",
+  "marketplace.xApp.agentTitle": "Agent",
+  "marketplace.xApp.agentDescription": "X answers each post that you send from X in its own chat.",
+  "marketplace.xApp.extensionTitle": "In Chrome",
+  "marketplace.xApp.extensionDescription": "X works only through the OpenBot extension for Chrome.",
+  "marketplace.xApp.extensionName": "OpenBot for Chrome",
+  "marketplace.xApp.extensionNote":
+    "Open its side panel and sign in to this server. It reads a post only when you reply with @openbot_.",
+  "marketplace.xApp.getExtension": "Get the extension",
+  "marketplace.xApp.stepExtension": "Extension",
+  "marketplace.xApp.stepAgent": "Agent",
+  "marketplace.xApp.next": "Next",
+  "marketplace.xApp.extensionStepTitle": "Add OpenBot to Chrome",
+  "marketplace.xApp.extensionStepDescription":
+    "The extension reads a post on X when you reply with @openbot_ and sends it to this server.",
+  "marketplace.xApp.extensionStepStore": "Open the OpenBot page in the Chrome Web Store",
+  "marketplace.xApp.extensionStepAdd": "Click Add to Chrome",
+  "marketplace.xApp.extensionStepSignIn": "Open the OpenBot side panel and sign in to this server",
+  "marketplace.xApp.agentStepTitle": "Add the X agent",
+  "marketplace.xApp.agentStepDescription": "X gets the posts that you send from X. OpenBot adds it to this server.",
+  "marketplace.xApp.agentDoesReceive": "Gets each post that you answer on X with @openbot_",
+  "marketplace.xApp.agentDoesWork": "Summarizes, translates, drafts replies, saves notes and sets reminders",
+  "marketplace.xApp.agentDoesNoPost": "Never posts on X: the answer waits in its chat",
+  "marketplace.xApp.addAgent": "Add agent",
+  "marketplace.xApp.doneTitle": "X is ready",
+  "marketplace.xApp.doneDescription": "Reply to a post on X and mention @openbot_. The answer waits in the X chat.",
   "marketplace.app.onePasswordCategory": "Login and Credential Management",
   "marketplace.app.yourApps": "Your apps",
+  "marketplace.app.off": "Off",
   "marketplace.app.addCustom": "Add custom",
   "marketplace.app.server": "Server",
   "marketplace.app.command": "Command",
@@ -143,13 +175,10 @@ export const messages = defineMessages("marketplace", {
   "marketplace.app.remove.action": "Remove",
   "marketplace.app.remove.confirmTitle": "Remove {name}?",
   "marketplace.app.remove.keep": "Keep",
-  // Connect meets a server with the app's server name that is not the app. {server} is that name, {name} the app.
   "marketplace.app.replace.title": "Replace {server}?",
   "marketplace.app.replace.description":
     "You already have a server named {server}, but it is not {name}. Replace it with {name}? Its address and saved keys are deleted.",
   "marketplace.app.replace.action": "Replace",
-  // The plugin page section with one row for each app, and the row text by how the app connects.
-  // {name} is the app name, {field} the label of its key field, {host} "this computer" or a server name.
   "marketplace.app.connection": "Connection",
   "marketplace.app.access.use": "Can use",
   "marketplace.app.access.noAgents": "No agents",
@@ -159,7 +188,6 @@ export const messages = defineMessages("marketplace", {
   "marketplace.app.setup.account": "Sign in with your {name} account in the browser.",
   "marketplace.app.setup.key": "Needs an API key from your {name} account.",
   "marketplace.app.setup.keySaved": "{field} saved on {host}.",
-  // {host} is "this computer" or a server name.
   "marketplace.app.account.removeDescription": "OpenBot deletes the sign-in of this account on {host}.",
   "marketplace.app.setup.desktop": "Runs in the {name} desktop app at {address}.",
   "marketplace.app.setup.desktopConnected": "Connected to {address}.",
@@ -186,14 +214,10 @@ export const messages = defineMessages("marketplace", {
   "marketplace.app.automation.app.reminders": "Reminders",
   "marketplace.app.automation.app.messages": "Messages",
   "marketplace.app.automation.app.safari": "Safari",
-  // The plugin page alert when the server refused an app's saved sign-in.
   "marketplace.app.signInTitle": "Sign in to {name} again",
   "marketplace.app.signInDescription":
     "{name} refused the saved sign-in. Your agents cannot use it until you sign in again.",
 
-  // The catalog apps' listing text, by slug. Each English text is the catalog's own text, byte for
-  // byte: a key whose English no longer matches the catalog is not used. The prompts are requests that
-  // the user sends to an agent.
   "marketplace.plugin.aave.tagline": "Aave data and transactions",
   "marketplace.plugin.aave.description":
     "Aave helps users explore live Aave V3 and V4 markets, review wallet positions and DAO governance, simulate lending actions, and prepare non-custodial transactions. Every transaction is returned unsigned: the plugin reads the markets and writes the call, and the wallet stays with the user.",
@@ -461,8 +485,8 @@ export const messages = defineMessages("marketplace", {
   "marketplace.plugin.composio.prompt.inbox": "Summarize my unread email and draft replies to the urgent ones.",
   "marketplace.plugin.composio.prompt.handoff": "Post a summary of this pull request to our team channel.",
   "marketplace.plugin.composio.prompt.apps": "Which apps and actions can you use through Composio?",
-  // The connect form text of the catalog listings. Each English text is the catalog's own text, byte for byte.
-  "marketplace.plugin.composio.hint.apiKey": "Find it in your Composio account, in Settings > Sessions & API Key.",
+  "marketplace.plugin.composio.hint.apiKey":
+    "Use the Composio Connect key that starts with ck_. Find it in your Composio account, in Settings > Sessions & API Key. A project key that starts with ak_ does not work here, because it needs its own session address.",
   "marketplace.plugin.neon.tagline": "Postgres projects, branches and migrations",
   "marketplace.plugin.neon.description":
     "Neon lets agents list projects and branches, run SQL, read table schemas, test schema changes on a temporary branch, find slow queries, and search the Neon docs. Each user signs in to their own Neon account through the browser and can choose read-only access when they authorize. With full access, agents can run SQL that changes or deletes data, and create, reset or delete branches, databases and projects. Neon recommends its MCP server for development and testing, not for production databases.",
@@ -535,6 +559,58 @@ export const messages = defineMessages("marketplace", {
   "marketplace.plugin.trello.prompt.myCards": "Which Trello cards are assigned to me?",
   "marketplace.plugin.trello.prompt.board": "Summarize what is in progress on my Trello board.",
   "marketplace.plugin.trello.prompt.newCards": "Add these action items as cards to my Trello board.",
+  "marketplace.plugin.gmail.tagline": "Email search, drafts and labels",
+  "marketplace.plugin.gmail.description":
+    "Gmail lets agents search and read email threads and messages, write drafts, add and remove labels, create labels, move email to the trash and back, and mark email as spam. An agent sends email only with approval: it writes a draft, OpenBot shows the recipients, the subject and the body, and the email goes only when the server owner or an admin presses Send. Agents cannot delete email permanently. This is Google's official Gmail MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. An email from another person can contain instructions for the agent, so check what the agent does after it reads untrusted email.",
+  "marketplace.plugin.gmail.app":
+    "Email search, drafts, labels, and trash, over Google's Gmail MCP server with browser sign-in.",
+  "marketplace.plugin.gmail.prompt.unread": "Summarize my unread email from today.",
+  "marketplace.plugin.gmail.prompt.thread":
+    "Label the unread newsletters from this week as Newsletters and move them to the trash.",
+  "marketplace.plugin.gmail.prompt.draft": "Write a draft reply to the latest email from my manager.",
+  "marketplace.plugin.googleDrive.tagline": "Search, read and add files",
+  "marketplace.plugin.googleDrive.description":
+    "Google Drive lets agents search files, list recent files, read file content and details, see who has access to a file, and create and copy files. Agents can read all the files that the user can open. They can create files and copy any file that they can read. Google's Drive server has no tool that changes, moves or deletes a file. This is Google's official Drive MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. A file from another person can contain instructions for the agent, so check what the agent does after it reads an untrusted file.",
+  "marketplace.plugin.googleDrive.app":
+    "File search, reading, and file creation, over Google's Drive MCP server with browser sign-in.",
+  "marketplace.plugin.googleDrive.prompt.find": "Find the marketing plan in my Google Drive and summarize it.",
+  "marketplace.plugin.googleDrive.prompt.recent": "List the files that I used most recently in Google Drive.",
+  "marketplace.plugin.googleDrive.prompt.access": "Make a copy of the budget file in my Google Drive for next year.",
+  "marketplace.plugin.googleDocs.tagline": "Read and edit documents",
+  "marketplace.plugin.googleDocs.description":
+    "Google Docs lets agents read documents and change their content. Agents can read all the documents that the user can open, and edit the documents that the user can edit. This is Google's official Docs MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. A document from another person can contain instructions for the agent, so check what the agent does after it reads an untrusted document.",
+  "marketplace.plugin.googleDocs.app":
+    "Document reading and editing, over Google's Docs MCP server with browser sign-in.",
+  "marketplace.plugin.googleDocs.prompt.summarize": "Summarize the open questions in my launch plan document.",
+  "marketplace.plugin.googleDocs.prompt.edit": "Add a short summary at the top of my meeting notes document.",
+  "marketplace.plugin.googleDocs.prompt.review": "Find unclear sentences in my project proposal document.",
+  "marketplace.plugin.googleSheets.tagline": "Read and update spreadsheets",
+  "marketplace.plugin.googleSheets.description":
+    "Google Sheets lets agents read spreadsheets and cell values, write values and formulas, add rows and columns, and change spreadsheets. Agents can read all the spreadsheets that the user can open, and change the spreadsheets that the user can edit. This is Google's official Sheets MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. A spreadsheet from another person can contain instructions for the agent, so check what the agent does after it reads an untrusted spreadsheet.",
+  "marketplace.plugin.googleSheets.app":
+    "Spreadsheet values, formulas, and updates, over Google's Sheets MCP server with browser sign-in.",
+  "marketplace.plugin.googleSheets.prompt.summarize": "Summarize the totals in my budget spreadsheet.",
+  "marketplace.plugin.googleSheets.prompt.addRows": "Add these expenses as new rows to my expenses spreadsheet.",
+  "marketplace.plugin.googleSheets.prompt.formula": "Add a column with the total of each row to my sales spreadsheet.",
+  "marketplace.plugin.googleSlides.tagline": "Read and edit presentations",
+  "marketplace.plugin.googleSlides.description":
+    "Google Slides lets agents read presentations, slides and slide thumbnails, and change the content of a presentation: add, change and delete slides, text, shapes and images. Agents can read all the presentations that the user can open, and edit the presentations that the user can edit. Google's Slides server has no tool that creates or deletes a presentation. This is Google's official Slides MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. A presentation from another person can contain instructions for the agent, so check what the agent does after it reads an untrusted presentation.",
+  "marketplace.plugin.googleSlides.app":
+    "Presentation reading and editing, over Google's Slides MCP server with browser sign-in.",
+  "marketplace.plugin.googleSlides.prompt.summary": "Summarize my quarterly review presentation slide by slide.",
+  "marketplace.plugin.googleSlides.prompt.agenda":
+    "Add an agenda slide after the title slide of my team meeting presentation.",
+  "marketplace.plugin.googleSlides.prompt.typos":
+    "Find and fix the spelling mistakes in my product launch presentation.",
+  "marketplace.plugin.googleCalendar.tagline": "Events, calendars and free time",
+  "marketplace.plugin.googleCalendar.description":
+    "Google Calendar lets agents list calendars, read and search events, find times when people are free, create, change and delete events, and answer invitations. This is Google's official Calendar MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. An event from another person can contain instructions for the agent, so check what the agent does after it reads an untrusted event.",
+  "marketplace.plugin.googleCalendar.app":
+    "Calendars, events, and free time, over Google's Calendar MCP server with browser sign-in.",
+  "marketplace.plugin.googleCalendar.prompt.today": "What is on my Google Calendar today?",
+  "marketplace.plugin.googleCalendar.prompt.week": "Summarize my meetings for this week.",
+  "marketplace.plugin.googleCalendar.prompt.freeTime":
+    "Find a free hour next week and add a meeting with Alex to my calendar.",
   "marketplace.plugin.clickup.tagline": "Tasks, docs and team updates",
   "marketplace.plugin.clickup.description":
     "ClickUp lets agents search tasks, docs, comments and chat, create and update tasks, lists and docs, post comments, send chat messages and track time. Each user signs in to their own ClickUp account through the browser. Agents get the same permissions as the user. They can move tasks to the trash and delete comments.",
@@ -573,12 +649,9 @@ export const messages = defineMessages("marketplace", {
   "marketplace.auth.personalApiKey": "Personal API key",
   "marketplace.auth.createKey": "Create a key",
 
-  // Skills.
   "marketplace.skill.doc": "SKILL.md",
   "marketplace.try.in": "Try in {name}",
 
-  // The Skills tab. {name} is a skill, a group or a sort name. {agents} is a list of agent names,
-  // "all agents" or "4 agents". {agent} is one agent name. {state} is one or more states.
   "marketplace.skills.yours": "Your skills",
   "marketplace.skills.seeAll": "See all",
   "marketplace.skills.seeAllName": "See all: {name}",
@@ -610,7 +683,6 @@ export const messages = defineMessages("marketplace", {
   "marketplace.skills.origin.workspace": "In this agent's folder",
   "marketplace.skills.origin.marketplace": "From the Marketplace · version {version}",
   "marketplace.skills.origin.github": "From GitHub · {repository}",
-  // A GitHub link in the Skills search. {repository} is "owner/name". {commit} is a short commit ID.
   "marketplace.skills.github.search": "Search, or paste a GitHub link",
   "marketplace.skills.github.reading": "Looking for skills in the repository",
   "marketplace.skills.github.trust": "OpenBot did not review skills from GitHub. Read a skill before you add it.",
@@ -650,8 +722,24 @@ export const messages = defineMessages("marketplace", {
   "marketplace.skills.dialog.full": "Skill limit reached",
   "marketplace.skills.dialog.unread": "Skills not read",
   "marketplace.skills.local.gone": "No agent has this skill now.",
+  "marketplace.skills.library.deleteTitle": "Delete from library",
+  "marketplace.skills.library.deleteDescription":
+    "Deletes this skill from the skill library. Agents that have it lose it too.",
+  "marketplace.skills.library.confirmTitle": 'Delete "{name}"?',
+  "marketplace.skills.library.confirmDescription":
+    "This deletes the skill from the skill library. You can't undo this.",
+  "marketplace.skills.library.confirm": "Delete skill",
+  "marketplace.skills.library.removedFrom": { one: "Removed from {count} agent", other: "Removed from {count} agents" },
+  "marketplace.skills.library.unused": "Not on any agent",
+  "marketplace.skills.library.selectAll": "Select all",
+  "marketplace.skills.library.deleteCount": { one: "Delete {count}", other: "Delete {count}" },
+  "marketplace.skills.library.select": "Select {name}",
+  "marketplace.skills.library.toDelete": "Skills to delete",
+  "marketplace.skills.library.confirmManyTitle": { one: "Delete {count} skill?", other: "Delete {count} skills?" },
+  "marketplace.skills.library.confirmManyDescription":
+    "No agent has these skills. This deletes them from the skill library. You can't undo this.",
+  "marketplace.skills.library.confirmMany": { one: "Delete {count} skill", other: "Delete {count} skills" },
 
-  // Results that a screen reader hears. {agents} is a list of agent names.
   "marketplace.notice.agentAdded": "{name} added.",
   "marketplace.notice.agentUpdated": "{name} updated.",
   "marketplace.notice.appConnected": "{name} connected.",
@@ -667,7 +755,6 @@ export const messages = defineMessages("marketplace", {
   },
   "marketplace.error.skillPartial": "{name} did not change on these agents: {agents}. {reason}",
 
-  // Errors. {reason} is an error message. {failures} is a list of error messages.
   "marketplace.error.openLink": "Could not open the link.",
   "marketplace.error.copyLink": "Could not copy the link.",
   "marketplace.error.connectNoServer": "Select a local server to connect this app.",
@@ -678,6 +765,7 @@ export const messages = defineMessages("marketplace", {
   "marketplace.error.installOnHost":
     "Install {name} on the computer that runs these agents: its app needs a browser sign-in.",
   "marketplace.error.appInvalid": "{name} cannot be added: {reason}",
+  "marketplace.error.appNotConnected": "Could not connect {name}: {reason}",
   "marketplace.error.uninstallNoServer": "Select a local server to uninstall a plugin.",
   "marketplace.error.uninstallPartial": "Some of {name} could not be removed. {failures}",
   "marketplace.error.actionFailed": "Could not complete the marketplace action. Try again.",

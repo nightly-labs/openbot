@@ -12,30 +12,33 @@ import { useText } from "@/shared/lib/text";
 
 const NO_PINS: readonly PinnedMessage[] = [];
 
-/** The key of one pin: its chat (the side thread, or the agent's own chat) and its message. */
 function pinKey(taskId: string | null, messageId: string): string {
   return `${taskId ?? ""}:${messageId}`;
 }
 
-/** True when `serverId` is online and keeps pinned messages (`message-pins-v1`). */
-export function useMessagePinsEnabled(serverId: string): boolean {
-  return useMobileWorkspaceSelector(
-    (current) =>
-      current.servers.some((server) => server.id === serverId && server.state === "online") &&
-      current.canPinMessages(serverId),
+function useServerOnline(serverId: string): boolean {
+  return useMobileWorkspaceSelector((current) =>
+    current.servers.some((server) => server.id === serverId && server.state === "online"),
   );
 }
 
-/**
- * The pinned messages of all chats of one agent, the newest pin first, and Pin or Unpin on one
- * message. The host sends `message-pins-changed` when a pin of the agent changes, also from the agent
- * or another device, and the list reads again. A host without `message-pins-v1` has no pins.
- */
+function useServerCanPin(serverId: string): boolean {
+  return useMobileWorkspaceSelector((current) => current.canPinMessages(serverId));
+}
+
+export function useMessagePinsEnabled(serverId: string): boolean {
+  const online = useServerOnline(serverId);
+  const canPin = useServerCanPin(serverId);
+  return online && canPin;
+}
+
 export function useMessagePins(serverId: string, agentId: string) {
   const queryScope = useQueryScope();
   const queryClient = useQueryClient();
   const workspace = useMobileWorkspaceReader();
-  const enabled = useMessagePinsEnabled(serverId);
+  const online = useServerOnline(serverId);
+  const canPin = useServerCanPin(serverId);
+  const enabled = online && canPin;
   const key = queryKeys.messagePins(queryScope, serverId, agentId);
   const query = useQuery({
     queryKey: key,
@@ -45,7 +48,6 @@ export function useMessagePins(serverId: string, agentId: string) {
     queryFn: () => workspace().loadMessagePins(agentId, serverId),
   });
   const pins = enabled ? (query.data?.pins ?? NO_PINS) : NO_PINS;
-  /** Pins or unpins one message. The host answers the new list. A failure rejects and keeps the list. */
   const setPinned = useCallback(
     async (taskId: string | null, messageId: string, next: boolean) => {
       const snapshot = await workspace().setMessagePinned(
@@ -61,28 +63,24 @@ export function useMessagePins(serverId: string, agentId: string) {
     pins,
     loading: enabled && query.isPending,
     failed: enabled && query.isError && !query.data,
+    error: query.error,
+    retrying: query.isFetching,
+    unavailable: enabled ? null : !online ? ("offline" as const) : ("update" as const),
     refresh: () => void query.refetch(),
     setPinned,
   };
 }
 
-/** One pin as the list shows it. The names and the time are in the reader's language. */
 export interface PinnedMessageRow {
   key: string;
   pin: PinnedMessage;
   author: string;
   time: string;
   text: string;
-  /** The chat of the pin when it is not the chat in view: "Main chat", or the title of the side thread. */
   chat: string | null;
-  /** Who pinned the message, or null when the reader did. */
   pinnedBy: string | null;
 }
 
-/**
- * The pins as rows: the pins of the chat in view (`viewTaskId`, null for the agent's own chat) first,
- * then the others, each part with the newest pin first, as on desktop.
- */
 export function usePinnedMessageRows(
   serverId: string,
   agentId: string,
@@ -96,8 +94,6 @@ export function usePinnedMessageRows(
   );
   const accountUserId = useMobileSession().session?.user.id ?? null;
   return useMemo(() => {
-    // As in the chat: a message with no sender is the reader's own, and a host with no membership for
-    // its own user stamps `local-user:<account>`.
     const own = (senderId: string) =>
       senderId === memberId || (accountUserId !== null && senderId === `local-user:${accountUserId}`);
     const personName = (sender: PinnedMessage["sender"]): string | null => {

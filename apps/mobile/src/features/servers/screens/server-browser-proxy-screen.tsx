@@ -9,15 +9,16 @@ import {
   type SaveBrowserProxyInput,
 } from "@openbot/contracts/ipc";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { usePreventRemove } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
 import Check from "lucide-react-native/icons/check";
 import Monitor from "lucide-react-native/icons/monitor";
 import Plus from "lucide-react-native/icons/plus";
 import Waypoints from "lucide-react-native/icons/waypoints";
 import { useRef, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { type BrowserProfileStack, openBrowserProxyPage } from "@/features/servers/model/browser-profile-pages";
 import { useServerBrowserProfiles } from "@/features/servers/model/use-server-browser-profiles";
 import {
@@ -32,31 +33,29 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@/features/settings/components/settings-content";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
+import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 
 function stackOf(agentId: string | undefined): BrowserProfileStack {
   return agentId ? { kind: "agent", agentId } : { kind: "server" };
 }
 
-/** The icon of a proxy row: a waypoint for a saved proxy, a monitor for a member's computer. */
 function ProxyIcon({ kind }: { kind: BrowserProxyChoice["kind"] }) {
   const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));
   const Icon = kind === "computer" ? Monitor : Waypoints;
   return (
     <View className="size-8 items-center justify-center">
-      <Icon size={18} color={muted} strokeWidth={1.75} />
+      <Icon size={18} color={muted} />
     </View>
   );
 }
 
-/**
- * The Proxies section of Browser profiles (`browser-proxies-v1`): each saved proxy, each computer of
- * a member, and Add proxy. A row opens its page. A proxy that failed or a computer that is offline
- * shows that in red.
- */
 export function BrowserProxiesSection({ serverId, stack }: { serverId: string; stack: BrowserProfileStack }) {
   const { t, errorMessage } = useText();
   const accent = String(useCSSVariable("--openbot-accent"));
@@ -68,19 +67,18 @@ export function BrowserProxiesSection({ serverId, stack }: { serverId: string; s
   if (!list)
     return (
       <SettingsSection title={t("mobile.server.browserProxies.title")}>
-        <SettingsRow
-          disclosure={false}
-          disabled={proxies.query.isFetching}
-          onPress={proxies.query.isError ? () => void proxies.query.refetch() : undefined}
-          supportingText={
-            proxies.query.isError
-              ? errorMessage(proxies.query.error, t("mobile.server.browserProxies.loadFailed"))
-              : undefined
-          }
-        >
-          <Typography.Paragraph className={proxies.query.isError ? "text-accent" : "text-grouped-secondary"}>
-            {proxies.query.isError ? t("mobile.server.members.retry") : t("mobile.server.browserProxies.loading")}
-          </Typography.Paragraph>
+        <SettingsRow disclosure={false}>
+          {proxies.query.isError ? (
+            <RetryLine
+              message={errorMessage(proxies.query.error, t("mobile.server.browserProxies.loadFailed"))}
+              retrying={proxies.query.isFetching}
+              onRetry={() => void proxies.query.refetch()}
+            />
+          ) : (
+            <Typography.Paragraph className="text-grouped-secondary">
+              {t("mobile.server.browserProxies.loading")}
+            </Typography.Paragraph>
+          )}
         </SettingsRow>
       </SettingsSection>
     );
@@ -117,7 +115,7 @@ export function BrowserProxiesSection({ serverId, stack }: { serverId: string; s
           disclosure={false}
           leading={
             <View className="size-8 items-center justify-center">
-              <Plus size={18} color={accent} strokeWidth={2} />
+              <Plus size={18} color={accent} />
             </View>
           }
           onPress={() => openBrowserProxyPage(stack, serverId)}
@@ -129,14 +127,6 @@ export function BrowserProxiesSection({ serverId, stack }: { serverId: string; s
   );
 }
 
-/**
- * Browser profiles > one saved proxy, a new proxy without `proxyId`, or the computer of a member.
- * A proxy has one address field; a saved password shows as a mask, and a save that keeps the mask
- * keeps the password. A save asks first when it closes open tabs, and a save that does not change
- * the address saves nothing. From a profile's proxy choice (`assignTo`), a new proxy goes to that
- * profile. A computer has no address: its member shares it from the desktop app, and this page only
- * shows its state and deletes it. Delete changes its profiles to Automatic.
- */
 export function ServerBrowserProxyScreen() {
   const { t, errorMessage } = useText();
   const { serverId, proxyId, assignTo } = useLocalSearchParams<{
@@ -151,7 +141,6 @@ export function ServerBrowserProxyScreen() {
   const list = proxies.list;
   const proxy = proxyId ? list?.proxies.find((candidate) => candidate.id === proxyId) : undefined;
   const choice = proxyId ? choices.find((candidate) => candidate.id === proxyId) : undefined;
-  // The address that the page opened with: the host refuses a save when the proxy is different now.
   const opened = useRef<{ address: string; previousAddress: string } | null>(null);
   if (proxy && opened.current === null)
     opened.current = { address: editableBrowserProxyAddress(proxy), previousAddress: browserProxyAddressText(proxy) };
@@ -159,41 +148,23 @@ export function ServerBrowserProxyScreen() {
   const [draft, setDraft] = useState<string | undefined>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveCause, setSaveCause] = useState<unknown>();
   const locked = useRef(false);
-  /** True after a save or a delete: the page leaves without the question about the address. */
   const leaving = useRef(false);
   const address = draft ?? initial;
   const trimmed = address.trim();
   const dirty = draft !== undefined && trimmed !== initial;
 
-  const [discarding, setDiscarding] = useState(false);
-  usePreventRemove(!discarding && dirty, ({ repeat }) => {
-    if (leaving.current) {
-      setDiscarding(true);
-      repeat();
-      return;
-    }
-    void haptics.notification("warning");
-    Alert.alert(t("mobile.agent.discard.title"), t("mobile.agent.discard.body"), [
-      { text: t("mobile.agent.discard.keepEditing"), style: "cancel" },
-      {
-        text: t("mobile.agent.discard.discard"),
-        style: "destructive",
-        onPress: () => {
-          setDiscarding(true);
-          repeat();
-        },
-      },
-    ]);
-  });
+  useDiscardGuard(dirty, { leaving: () => leaving.current });
 
-  /** Runs one change at a time, then goes back. */
   async function perform(operation: () => Promise<void>): Promise<void> {
     if (locked.current) return;
     locked.current = true;
     leaving.current = true;
     setPending(true);
     setError(null);
+    setSaveError(null);
     try {
       await operation();
       void haptics.notification("success");
@@ -201,31 +172,41 @@ export function ServerBrowserProxyScreen() {
     } catch (cause) {
       leaving.current = false;
       void haptics.notification("error");
-      setError(errorMessage(cause, t("mobile.server.browserProxies.saveFailed")));
+      setSaveCause(cause);
+      setSaveError(errorMessage(cause, t("mobile.server.browserProxies.saveFailed")));
     } finally {
       locked.current = false;
       setPending(false);
     }
   }
 
-  // After a delete the new list has no proxy: the closing page shows nothing, not the gone note.
   if (proxyId && !choice && leaving.current) return <SettingsContent />;
-  if (!proxies.available || !list || (proxyId && !choice))
+  if (!proxies.available)
+    return (
+      <ServerUnavailablePage
+        serverId={serverId}
+        cause={proxies.unavailable}
+        message={proxies.unavailable === "permission" ? t("mobile.server.browserProfiles.unavailable") : undefined}
+      />
+    );
+  if (!list || (proxyId && !choice))
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!proxies.available
-            ? t("mobile.server.browserProfiles.unavailable")
-            : proxies.query.isError
-              ? errorMessage(proxies.query.error, t("mobile.server.browserProxies.loadFailed"))
-              : !list
-                ? t("mobile.server.browserProxies.loading")
-                : t("mobile.server.browserProxies.gone")}
-        </SettingsNote>
+        {!list && proxies.query.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.browserProxies.loadFailed")}
+            error={proxies.query.error}
+            retrying={proxies.query.isFetching}
+            onRetry={() => void proxies.query.refetch()}
+          />
+        ) : (
+          <SettingsNote>
+            {!list ? t("mobile.server.browserProxies.loading") : t("mobile.server.browserProxies.gone")}
+          </SettingsNote>
+        )}
       </SettingsContent>
     );
 
-  /** The open tabs of these named profiles: a proxy change closes them. */
   const openTabs = (profileIds: readonly string[]) =>
     (profiles ?? []).reduce(
       (count, profile) => (profileIds.includes(profile.id) ? count + profile.tabCount : count),
@@ -252,7 +233,6 @@ export function ServerBrowserProxyScreen() {
       void perform(async () => {
         const saved = await proxies.save(input);
         if (proxy || !assignTo) return;
-        // The proxy exists now, also when the profile does not take it: the page then shows it.
         setDraft(undefined);
         router.setParams({ proxyId: saved.id, assignTo: undefined });
         await proxies.setProfileProxy(assignTo, saved.id);
@@ -262,8 +242,7 @@ export function ServerBrowserProxyScreen() {
       run();
       return;
     }
-    void haptics.notification("warning");
-    Alert.alert(
+    showConfirmSheet(
       proxy
         ? t("mobile.server.browserProxies.editTitle", { name: browserProxyName(proxy, list?.proxies ?? []) })
         : t("mobile.server.browserProxies.add"),
@@ -276,14 +255,12 @@ export function ServerBrowserProxyScreen() {
   }
 
   function remove(current: BrowserProxyChoice): void {
-    // The profiles that use it now, as the question shows them. The host refuses the delete when they change.
     const profileIds = [...current.profileIds];
     const used = profileIds.length
       ? t("mobile.server.browserProxies.deleteUsed", { count: profileIds.length })
       : t("mobile.server.browserProxies.deleteUnused");
     const closes = openTabs(profileIds);
-    void haptics.notification("warning");
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.server.browserProfiles.deleteTitle", { name: current.name }),
       closes ? `${used}\n\n${t("mobile.server.browserProxies.closesTabs", { count: closes })}` : used,
       [
@@ -325,6 +302,7 @@ export function ServerBrowserProxyScreen() {
             onChangeText={(value) => {
               setDraft(value);
               setError(null);
+              setSaveError(null);
             }}
           />
           <SheetSaveAction
@@ -336,11 +314,7 @@ export function ServerBrowserProxyScreen() {
           />
         </>
       )}
-      {error && choice?.kind === "computer" ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError error={saveError} cause={saveCause} className="px-4" />
       {choice ? (
         <>
           <SettingsSection title={t("mobile.server.browserProxies.profilesTitle")}>
@@ -368,12 +342,6 @@ export function ServerBrowserProxyScreen() {
   );
 }
 
-/**
- * Browser profiles > one profile > Proxy: Automatic, each saved proxy and each computer of a member.
- * A choice saves at once; when the profile has open tabs, the page asks first, because the host
- * closes them. New proxy adds a proxy and gives it to the profile. The phone cannot offer itself:
- * a member shares a computer from the desktop app.
- */
 export function BrowserProfileProxyScreen() {
   const { t, errorMessage } = useText();
   const accent = String(useCSSVariable("--openbot-accent"));
@@ -389,22 +357,36 @@ export function BrowserProfileProxyScreen() {
   const state = useBrowserProxyState();
   const [pending, setPending] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [errorCause, setErrorCause] = useState<unknown>();
   const profile = profiles?.find((candidate) => candidate.id === profileId);
   const list = proxies.list;
-  if (!proxies.available || !list || !profile)
+  if (!proxies.available)
+    return (
+      <ServerUnavailablePage
+        serverId={serverId}
+        cause={proxies.unavailable}
+        message={proxies.unavailable === "permission" ? t("mobile.server.browserProfiles.unavailable") : undefined}
+      />
+    );
+  if (!list || !profile) {
+    const failed = proxies.query.isError ? proxies.query : profilesQuery.isError ? profilesQuery : null;
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!proxies.available
-            ? t("mobile.server.browserProfiles.unavailable")
-            : proxies.query.isError || profilesQuery.isError
-              ? errorMessage(proxies.query.error ?? profilesQuery.error, t("mobile.server.browserProxies.loadFailed"))
-              : !list || !profiles
-                ? t("mobile.server.browserProxies.loading")
-                : t("mobile.server.browserProfiles.gone")}
-        </SettingsNote>
+        {failed && (!list || !profiles) ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.browserProxies.loadFailed")}
+            error={failed.error}
+            retrying={failed.isFetching}
+            onRetry={() => void failed.refetch()}
+          />
+        ) : (
+          <SettingsNote>
+            {!list || !profiles ? t("mobile.server.browserProxies.loading") : t("mobile.server.browserProfiles.gone")}
+          </SettingsNote>
+        )}
       </SettingsContent>
     );
+  }
   const current = choices.find((choice) => choice.profileIds.includes(profile.id))?.id ?? null;
 
   function apply(proxyId: string | null): void {
@@ -418,6 +400,7 @@ export function BrowserProfileProxyScreen() {
       })
       .catch((cause: unknown) => {
         void haptics.notification("error");
+        setErrorCause(cause);
         setError(errorMessage(cause, t("mobile.server.browserProxies.saveFailed")));
       })
       .finally(() => setPending(undefined));
@@ -429,8 +412,7 @@ export function BrowserProfileProxyScreen() {
       apply(proxyId);
       return;
     }
-    void haptics.notification("warning");
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.server.browserProxies.changeTitle", { name: profile.name }),
       t("mobile.server.browserProxies.closesTabs", { count: profile.tabCount }),
       [
@@ -449,11 +431,7 @@ export function BrowserProfileProxyScreen() {
   return (
     <SettingsContent>
       <Stack.Screen options={{ title: t("mobile.server.browserProxies.menu") }} />
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError error={error} cause={errorCause} className="px-4" />
       <SettingsSection
         footer={
           hasOwnComputer
@@ -471,7 +449,7 @@ export function BrowserProfileProxyScreen() {
               disabled={pending !== undefined}
               disclosure={false}
               leading={option.choice ? <ProxyIcon kind={option.choice.kind} /> : undefined}
-              trailing={selected ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+              trailing={selected ? <Check size={18} color={accent} /> : null}
               onPress={() => choose(option.id)}
             >
               <Typography.Paragraph numberOfLines={1}>{option.name}</Typography.Paragraph>
@@ -489,7 +467,7 @@ export function BrowserProfileProxyScreen() {
             disabled={pending !== undefined}
             leading={
               <View className="size-8 items-center justify-center">
-                <Plus size={18} color={accent} strokeWidth={2} />
+                <Plus size={18} color={accent} />
               </View>
             }
             onPress={() => openBrowserProxyPage(stack, serverId, { assignTo: profile.id })}

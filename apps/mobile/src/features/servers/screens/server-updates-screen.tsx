@@ -3,8 +3,10 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useLocalSearchParams } from "expo-router";
 import { Spinner, Typography } from "heroui-native";
 import { useState } from "react";
-import { Alert } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import {
   readOnlyRelease,
   type ServerUpdateSnapshot,
@@ -20,10 +22,11 @@ import {
 } from "@/features/settings/components/settings-content";
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { useMobileWorkspace, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
 
-/** The restart blockers that the host reports, as the user reads them. */
 const RESTART_REASON_KEYS: Record<string, MobileTextKey> = {
   "agent-turn": "mobile.server.update.reason.agentTurn",
   "queued-delivery": "mobile.server.update.reason.queuedDelivery",
@@ -48,11 +51,6 @@ const RELEASE_PATH_KEYS = {
   unavailable: "mobile.server.update.path.unavailable",
 } as const satisfies Record<string, MobileTextKey>;
 
-/**
- * Server settings > Updates: the OpenBot update of the server's host, as the Updates section of the
- * desktop Server Settings shows it. Owners and admins also choose the restart, cancel it and change
- * the automatic updates. A member can only ask for an update that waits for idle agents.
- */
 export function ServerUpdatesScreen() {
   const text = useText();
   const { t, errorMessage } = text;
@@ -60,24 +58,39 @@ export function ServerUpdatesScreen() {
   const accent = String(useCSSVariable("--openbot-accent"));
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const { servers } = useMobileWorkspace();
-  const { checkServerUpdate, startServerUpdate, cancelServerUpdate, setServerUpdateSettings, checkServerRelease } =
-    useMobileWorkspaceActions();
+  const {
+    checkServerUpdate,
+    startServerUpdate,
+    cancelServerUpdate,
+    setServerUpdateSettings,
+    setServerEarlyAccess,
+    checkServerRelease,
+  } = useMobileWorkspaceActions();
   const { access, query, show } = useServerUpdate(serverId, { poll: true });
   const [busy, setBusy] = useState<"check" | "start" | "cancel" | "settings" | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const name = servers.find((server) => server.id === serverId)?.name ?? "";
   const snapshot = query.data;
-  // A host that restarts into the update goes offline. The page keeps its last status until it is back.
+  if (!snapshot && !access)
+    return (
+      <ServerUnavailablePage
+        serverId={serverId}
+        permits={(checks) => checks.serverUpdateAccess(serverId)}
+        needed="member"
+      />
+    );
   if (!snapshot)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!access
-            ? t("mobile.server.update.unavailable")
-            : query.isError
-              ? errorMessage(query.error, t("mobile.server.update.loadFailed", { name }))
-              : t("mobile.server.update.loading")}
-        </SettingsNote>
+        {query.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.update.loadFailed", { name })}
+            error={query.error}
+            retrying={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
+        ) : (
+          <SettingsNote>{t("mobile.server.update.loading")}</SettingsNote>
+        )}
       </SettingsContent>
     );
   const { status } = snapshot;
@@ -85,7 +98,6 @@ export function ServerUpdatesScreen() {
   const blocked = updateBlocked(status);
   const admin = access === "admin";
   const loadFailed = query.isError;
-  // A host that restarts into the update cannot answer. The footer keeps the restart text.
   const showLoadFailure = loadFailed && !updateRunning(status);
   const disabled = !access || busy !== null || loadFailed || blocked;
   const checkDisabled = !access || busy !== null || loadFailed || (release ? release.phase === "unavailable" : blocked);
@@ -95,14 +107,17 @@ export function ServerUpdatesScreen() {
   async function act(key: NonNullable<typeof busy>, call: () => Promise<Partial<ServerUpdateSnapshot>>) {
     if (busy) return;
     setBusy(key);
-    setError(null);
     try {
       await show(await call());
       void haptics.notification("success");
     } catch (cause) {
-      void haptics.notification("error");
       const current = currentText();
-      setError(current.errorMessage(cause, current.t("mobile.server.update.actionFailed")));
+      showFailureAlert(
+        cause,
+        "update",
+        current.t("mobile.server.update.actionFailedTitle"),
+        current.errorMessage(cause, current.t("mobile.server.update.actionFailed")),
+      );
     } finally {
       setBusy(null);
     }
@@ -111,7 +126,6 @@ export function ServerUpdatesScreen() {
   function check() {
     if (!access) return;
     void act("check", async () => {
-      // The release check leaves the update status as it is. The page reads it again while the check runs.
       return release
         ? { release: await checkServerRelease(serverId) }
         : { status: await checkServerUpdate(serverId, access) };
@@ -127,8 +141,11 @@ export function ServerUpdatesScreen() {
     void act("settings", async () => ({ status: await setServerUpdateSettings(settings, serverId) }));
   }
 
+  function changeEarlyAccess(earlyAccess: boolean) {
+    void act("settings", async () => ({ earlyAccess: await setServerEarlyAccess(earlyAccess, serverId) }));
+  }
+
   function offerUpdate() {
-    void haptics.notification("warning");
     const version = status.availableVersion ?? status.currentVersion;
     const description = t(
       status.phase === "ready"
@@ -136,7 +153,7 @@ export function ServerUpdatesScreen() {
         : "mobile.server.update.dialog.offerDescription",
       { name, current: status.currentVersion },
     );
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.server.update.dialog.offerTitle", { name, version }),
       admin ? description : `${description} ${t("mobile.server.update.dialog.waitIdleDescription")}`,
       [
@@ -163,12 +180,7 @@ export function ServerUpdatesScreen() {
       ) : null}
       <SettingsSection
         title={t("mobile.server.update.hostTitle", { name })}
-        footer={
-          error ??
-          (showLoadFailure
-            ? errorMessage(query.error, t("mobile.server.update.loadFailed", { name }))
-            : statusMessage(text, snapshot, name))
-        }
+        footer={statusMessage(text, snapshot, name)}
       >
         <SettingsRow disclosure={false} trailing={updateRunning(status) ? <Spinner size="sm" color={accent} /> : null}>
           <Typography.Paragraph>
@@ -185,11 +197,19 @@ export function ServerUpdatesScreen() {
         {actionsShown && !blocked ? (
           <SettingsRow
             disclosure={false}
-            // Only a relaunch of the host recovers from a failed install.
             disabled={disabled || !status.availableVersion || status.errorCode === "install_failed"}
             onPress={offerUpdate}
           >
             <Typography.Paragraph className="text-accent">{t("mobile.server.update.start")}</Typography.Paragraph>
+          </SettingsRow>
+        ) : null}
+        {showLoadFailure ? (
+          <SettingsRow disclosure={false}>
+            <RetryLine
+              message={errorMessage(query.error, t("mobile.server.update.loadFailed", { name }))}
+              retrying={query.isFetching}
+              onRetry={() => void query.refetch()}
+            />
           </SettingsRow>
         ) : null}
       </SettingsSection>
@@ -257,13 +277,25 @@ export function ServerUpdatesScreen() {
               />
             </SettingsRow>
           </SettingsSection>
+          {snapshot.earlyAccess?.stagedRollout ? (
+            <SettingsSection footer={t("mobile.server.update.earlyAccessDescription", { name })}>
+              <SettingsRow>
+                <SettingsSwitch
+                  value={snapshot.earlyAccess.earlyAccess}
+                  disabled={disabled}
+                  label={t("mobile.server.update.earlyAccessTitle")}
+                  dark={theme === "dark"}
+                  onValueChange={changeEarlyAccess}
+                />
+              </SettingsRow>
+            </SettingsSection>
+          ) : null}
         </>
       ) : null}
     </SettingsContent>
   );
 }
 
-/** Why no action can run here, and what the host administrator can do instead. */
 function blockedNotice(
   { t }: MobileText,
   snapshot: ServerUpdateSnapshot,
@@ -337,7 +369,6 @@ function statusMessage({ t, format }: MobileText, snapshot: ServerUpdateSnapshot
   }
 }
 
-/** Who asked for the restart, and the work that it waits for. */
 function restartMessage({ t, format }: MobileText, status: HostUpdateStatus, name: string): string {
   const restart = status.restart;
   if (!restart) return "";

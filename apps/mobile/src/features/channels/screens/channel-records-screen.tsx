@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import { MemoryEditor, RoutineEditor } from "@/features/agents/components/agent-record-editor";
 import { useEventRoutines } from "@/features/agents/components/use-event-routines";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -8,6 +8,7 @@ import { useChannels } from "@/features/channels/components/use-channels";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { LoadFailedView, UnavailableView } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 
 export function ChannelRecordsScreen({ section }: { section: "memories" | "memory" | "routines" | "routine" }) {
@@ -21,7 +22,7 @@ export function ChannelRecordsScreen({ section }: { section: "memories" | "memor
   const online = useMobileWorkspaceSelector((current) =>
     current.servers.some((server) => server.id === serverId && server.state === "online"),
   );
-  const { store, channels } = useChannels(serverId);
+  const { store, channels, listed } = useChannels(serverId);
   const available = online && channels.some((channel) => channel.id === channelId);
   const key = queryKeys.channelInfo(queryScope, serverId, channelId);
   const memorySection = section === "memories" || section === "memory";
@@ -42,31 +43,48 @@ export function ChannelRecordsScreen({ section }: { section: "memories" | "memor
     { kind: "channel", id: channelId },
     serverId,
     available && !memorySection,
-    // Under "routines", so the routine change events of the channel reload this list too.
     [...queryKeys.channelInfo(queryScope, serverId, channelId, "routines"), "events"],
   );
+  const onceRoutinesEnabled = available && section === "routine" && Boolean(recordId);
+  const onceRoutines = useQuery({
+    ...options,
+    enabled: onceRoutinesEnabled,
+    queryKey: [...queryKeys.channelInfo(queryScope, serverId, channelId, "routines"), "once"],
+    queryFn: () => store.onceRoutines(serverId, channelId),
+  });
   const query = memorySection ? memories : routines;
-  const recordsPending = query.isPending || (eventsEnabled && eventRoutines.isPending);
-  const recordsError = query.isError || (eventsEnabled && eventRoutines.isError);
   const target = { id: channelId, serverId };
   const memory = memories.data?.find((item) => item.id === recordId);
-  const routine = routines.data?.find((item) => item.id === recordId);
+  const releasedRoutine = routines.data?.find((item) => item.id === recordId);
   const eventRoutine = eventRoutines.data?.find((item) => item.id === recordId);
+  const onceNeeded = onceRoutinesEnabled && !releasedRoutine && !eventRoutine;
+  const routine =
+    releasedRoutine ?? (onceRoutinesEnabled ? onceRoutines.data?.find((item) => item.id === recordId) : undefined);
+  const recordsPending =
+    query.isPending || (eventsEnabled && eventRoutines.isPending) || (onceNeeded && onceRoutines.isPending);
+  const recordsError = query.isError || (eventsEnabled && eventRoutines.isError);
+  const onceFailed = onceNeeded && onceRoutines.isError && !routine;
   const allRoutines = [...(routines.data ?? []), ...webhookRoutines];
   return (
     <SettingsContent>
-      {!available ? <Typography.Paragraph>{t("mobile.channel.records.connect")}</Typography.Paragraph> : null}
+      {available ? null : !online ? (
+        <UnavailableView cause="offline" />
+      ) : listed ? (
+        <Typography.Paragraph>{t("mobile.channel.form.gone")}</Typography.Paragraph>
+      ) : null}
       {recordsPending && (Boolean(recordId) || section === "memories" || section === "routines") ? (
         <Typography.Paragraph>{t("common.loading")}</Typography.Paragraph>
-      ) : recordsError && !query.data && !eventRoutines.data ? (
-        <>
-          <Typography.Paragraph accessibilityRole="alert">
-            {t("mobile.channel.records.loadFailed")}
-          </Typography.Paragraph>
-          <Button onPress={() => void query.refetch()}>
-            <Button.Label>{t("common.tryAgain")}</Button.Label>
-          </Button>
-        </>
+      ) : (recordsError && !query.data && !eventRoutines.data) || onceFailed ? (
+        <LoadFailedView
+          title={t("mobile.channel.records.loadFailed")}
+          error={query.error ?? eventRoutines.error ?? onceRoutines.error}
+          retrying={query.isFetching || eventRoutines.isFetching || onceRoutines.isFetching}
+          onRetry={() => {
+            void query.refetch();
+            if (eventsEnabled && eventRoutines.isError) void eventRoutines.refetch();
+            if (onceFailed) void onceRoutines.refetch();
+          }}
+        />
       ) : recordId && !memory && !routine && !eventRoutine ? (
         <Typography.Paragraph>{t("mobile.channel.records.gone")}</Typography.Paragraph>
       ) : section === "memory" ? (

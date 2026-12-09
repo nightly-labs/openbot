@@ -28,7 +28,13 @@ export const messages = {
   "mcp.signIn.waiting": "Wachten op de browser…",
   "mcp.signIn.continue": "Doorgaan naar {name}",
   "mcp.signIn.pageDescription": "Deze pagina is geopend in de browser op {host}. Log hier in.",
+  "mcp.signIn.copyHint": "Laadt de pagina niet? Kopieer de link en open hem in een andere browser.",
+  "mcp.signIn.copyLink": "Link kopiëren",
+  "mcp.signIn.pasteHint":
+    "Meld je je aan op een ander apparaat? Kopieer aan het eind het adres uit die browser en plak het hier.",
   "mcp.test.connected": { one: "Verbonden · {count} tool", other: "Verbonden · {count} tools" },
+  "mcp.test.noTools":
+    "Verbonden, maar de server biedt geen tools. Controleer in de instellingen van de dienst welke tools aanstaan en test daarna opnieuw.",
   "mcp.status.testing": "Testen…",
   "mcp.status.failed": "Mislukt",
   "mcp.status.enabled": "Aan",
@@ -36,6 +42,7 @@ export const messages = {
   "mcp.status.signedIn": "Ingelogd",
   "mcp.status.signingIn": "Inloggen…",
   "mcp.status.signInNeeded": "Inloggen nodig",
+  "mcp.status.signInAppNeeded": "Inlog-app nodig",
   "mcp.status.refused": "Geweigerd",
   "mcp.status.checkUrl": "Controleer de URL",
   "mcp.status.noAnswer": "Geen antwoord",
@@ -91,13 +98,15 @@ export const messages = {
   "mcp.panel.value": "Waarde",
   "mcp.panel.testTitle": "Test",
   "mcp.panel.testDescription":
-    "Verbindt één keer met deze instellingen en toont de tools die worden aangeboden. Er wordt niets opgeslagen of bewaard.",
+    "Verbindt één keer met deze instellingen en toont de tools die worden aangeboden. De serverinstellingen worden niet opgeslagen.",
   "mcp.panel.testConnection": "Verbinding testen",
   "mcp.panel.notTested": "Nog niet getest.",
   "mcp.panel.signIn": "Inloggen",
   "mcp.panel.signOut": "Uitloggen",
   "mcp.panel.cancelSignIn": "Inloggen annuleren",
+  "mcp.panel.useAddress": "Dit adres gebruiken",
   "mcp.panel.signInTo": "Inloggen bij {name}",
+  "mcp.panel.noSignInNeeded": "{name} heeft geen inlog nodig. Het werkt al.",
   "mcp.panel.signInWaiting": {
     one: "Rond het inloggen af in je browser. OpenBot stopt met wachten na {count} minuut.",
     other: "Rond het inloggen af in je browser. OpenBot stopt met wachten na {count} minuten.",

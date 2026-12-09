@@ -10,24 +10,16 @@ import { Effect, Result, Semaphore } from "effect";
 import { isMissingFileError } from "../backend/file-errors";
 import { type PreferenceFileFailure, readPreferenceFile, writePreferenceFile } from "./preference-file";
 
-/**
- * The person who uses this computer. The owner's desktop app has no member ID before the host first
- * runs, so the owner's pins have this key, and the owner's phones read the same pins.
- */
 export const OWNER_PIN_KEY = "owner";
 
 interface MemberPins {
   items: readonly SidebarPin[];
+  folderItems: readonly SidebarPin[];
   updatedAt: string;
 }
 
-/**
- * The chats that each person pinned on this server, in their order (`sidebar-pins-v1`): the owner of
- * this computer, and each member by member ID. Each device of that person shows this list.
- *
- * A file that is missing or unreadable as JSON reads as no pins, and an entry that is not a pin is left
- * out. Writes are chained for the reason `update-preference-store.ts` chains its own.
- */
+type PinLists = Pick<MemberPins, "items" | "folderItems">;
+
 export class SidebarPinStore {
   readonly #path: string;
   #members: Readonly<Record<string, MemberPins>> = {};
@@ -48,46 +40,42 @@ export class SidebarPinStore {
     });
   }
 
-  /** Calls `listener` with the key of a person after each saved change of their pins. */
   subscribe(listener: (key: string) => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
   }
 
-  /** The pins of one person, without the agents in `hidden`, which that person cannot see. */
   snapshot(key: string, hidden: ReadonlySet<string> = new Set()): SidebarPinsSnapshot {
     const member = this.#members[key];
     return {
-      items: (member?.items ?? [])
-        .filter((pin) => !(pin.kind === "agent" && hidden.has(pin.id)))
-        .map((pin) => ({ kind: pin.kind, id: pin.id })),
+      items: visiblePins(member?.items ?? [], hidden),
+      folderItems: visiblePins(member?.folderItems ?? [], hidden),
       updatedAt: member?.updatedAt ?? null,
     };
   }
 
-  /** Replaces the pins of one person. The agents in `hidden` keep the pins that the person cannot see. */
   readonly set = Effect.fn("SidebarPins.set")(function* (
     this: SidebarPinStore,
     key: string,
     items: readonly SidebarPin[],
     hidden: ReadonlySet<string> = new Set(),
+    folderItems?: readonly SidebarPin[],
   ) {
-    yield* this.#update(key, (current) => merged(current, items, hidden));
+    yield* this.#update(key, (current) => mergedLists(current, items, folderItems, hidden));
     return this.snapshot(key, hidden);
   });
 
-  /** Saves the pins of one person only when that person has no saved list yet. */
   readonly seed = Effect.fn("SidebarPins.seed")(function* (
     this: SidebarPinStore,
     key: string,
     items: readonly SidebarPin[],
     hidden: ReadonlySet<string> = new Set(),
+    folderItems?: readonly SidebarPin[],
   ) {
-    yield* this.#update(key, (current) => (current ? null : merged(undefined, items, hidden)));
+    yield* this.#update(key, (current) => (current ? null : mergedLists(undefined, items, folderItems, hidden)));
     return this.snapshot(key, hidden);
   });
 
-  /** A removed member keeps no pins on this computer. */
   readonly removeMember = Effect.fn("SidebarPins.removeMember")(function* (this: SidebarPinStore, key: string) {
     yield* this.#writes.withPermit(
       Effect.uninterruptible(
@@ -100,24 +88,23 @@ export class SidebarPinStore {
     );
   });
 
-  /**
-   * Saves the list that `change` gives for one person, or nothing when it gives `null` or the same
-   * list. The change reads the pins inside the write permit, so a change that starts while another
-   * one is saved builds on its result.
-   */
   #update(
     key: string,
-    change: (current: MemberPins | undefined) => readonly SidebarPin[] | null,
+    change: (current: MemberPins | undefined) => PinLists | null,
   ): Effect.Effect<void, PreferenceFileFailure> {
     return this.#writes
       .withPermit(
         Effect.uninterruptible(
           Effect.suspend(() => {
             const current = this.#members[key];
-            const items = change(current);
-            if (!items || (current && samePins(current.items, items))) return Effect.succeed(false);
+            const next = change(current);
+            if (
+              !next ||
+              (current && samePins(current.items, next.items) && samePins(current.folderItems, next.folderItems))
+            )
+              return Effect.succeed(false);
             const updatedAt = new Date().toISOString();
-            return this.#save({ ...this.#members, [key]: { items, updatedAt } }).pipe(Effect.as(true));
+            return this.#save({ ...this.#members, [key]: { ...next, updatedAt } }).pipe(Effect.as(true));
           }),
         ),
       )
@@ -142,13 +129,31 @@ export class SidebarPinStore {
   }
 }
 
-/** `items` in their order, then the saved pins of the agents in `hidden`, each pin once. */
-function merged(
+function visiblePins(pins: readonly SidebarPin[], hidden: ReadonlySet<string>): SidebarPin[] {
+  return pins
+    .filter((pin) => !(pin.kind === "agent" && hidden.has(pin.id)))
+    .map((pin) => ({ kind: pin.kind, id: pin.id }));
+}
+
+function mergedLists(
   current: MemberPins | undefined,
+  items: readonly SidebarPin[],
+  folderItems: readonly SidebarPin[] | undefined,
+  hidden: ReadonlySet<string>,
+): PinLists {
+  return {
+    items: merged(current?.items, items, hidden),
+    folderItems:
+      folderItems === undefined ? [...(current?.folderItems ?? [])] : merged(current?.folderItems, folderItems, hidden),
+  };
+}
+
+function merged(
+  current: readonly SidebarPin[] | undefined,
   items: readonly SidebarPin[],
   hidden: ReadonlySet<string>,
 ): SidebarPin[] {
-  const kept = (current?.items ?? []).filter((pin) => pin.kind === "agent" && hidden.has(pin.id));
+  const kept = (current ?? []).filter((pin) => pin.kind === "agent" && hidden.has(pin.id));
   const seen = new Set<string>();
   const result: SidebarPin[] = [];
   for (const pin of [...items, ...kept]) {
@@ -175,8 +180,16 @@ function decodeFile(parsed: unknown): Record<string, MemberPins> | null {
   return Object.fromEntries(
     Object.entries(parsed.members).flatMap(([key, value]): [string, MemberPins][] => {
       if (!isDynamicRecord(value) || !Array.isArray(value.items) || !isString(value.updatedAt)) return [];
+      const folderItems = Array.isArray(value.folderItems) ? value.folderItems.filter(isSidebarPin) : [];
       return [
-        [key, { items: merged(undefined, value.items.filter(isSidebarPin), new Set()), updatedAt: value.updatedAt }],
+        [
+          key,
+          {
+            items: merged(undefined, value.items.filter(isSidebarPin), new Set()),
+            folderItems: merged(undefined, folderItems, new Set()),
+            updatedAt: value.updatedAt,
+          },
+        ],
       ];
     }),
   );

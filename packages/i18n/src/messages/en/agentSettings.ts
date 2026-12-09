@@ -10,6 +10,7 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.session.resetNamed": "Reset {name}",
   "agentSettings.label": "Agent settings",
   "agentSettings.title": "Settings",
+  "agentSettings.loadFailed": "Settings could not load",
   "agentSettings.backToDetails": "Back to details",
   "agentSettings.closeDetails": "Close details",
   "agentSettings.backToSettings": "Back to settings",
@@ -46,6 +47,7 @@ export const messages = defineMessages("agentSettings", {
     other: "You can add at most {count} folders",
   },
   "agentSettings.folders.browse.places": "Go to",
+  "agentSettings.folders.browse.path": "Folder path",
   "agentSettings.folders.browse.home": "Home folder",
   "agentSettings.folders.browse.parent": "Up to {folder}",
   "agentSettings.folders.browse.failed": "Could not open this folder.",
@@ -80,10 +82,11 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.backupModels.intro":
     "When {model} reaches its usage limit before {name} starts to write, {name} asks you which model to use.",
   "agentSettings.backupModels.introAutomatic":
-    "When {model} reaches its usage limit, {name} switches to the first available model in the order. {name} also switches when {model} fails with a provider error before {name} starts to write.",
+    "When {model} reaches its usage limit or spending limit, {name} switches to the first available model in the order. {name} also switches when {model} fails with a provider error before {name} starts to write.",
   "agentSettings.backupModels.ask": "Ask before switching",
   "agentSettings.backupModels.order": "Order",
   "agentSettings.backupModels.listLabel": "Backup models, in order",
+  "agentSettings.backupModels.position": "Backup model {position}",
   "agentSettings.backupModels.empty": "No order set. {name} offers each available model.",
   "agentSettings.backupModels.add": "Add backup model",
   "agentSettings.backupModels.moveUp": "Move {model} up",
@@ -91,7 +94,9 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.backupModels.remove": "Remove {model}",
   "agentSettings.backupModels.limited": "Usage limit reached · skipped",
   "agentSettings.backupModels.unavailable": "Not available now · skipped",
+  "agentSettings.backupModels.workspaceOnly": "Does not work with Workspace only · skipped",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
+  "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":
     "When a usage limit stops {name} after it starts to work, {name} continues the same work on the first available model in the order. It goes back to {model} when the limit ends, or 10 minutes after a provider error.",
   "agentSettings.groups.brain": "Brain",
@@ -99,6 +104,18 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.groups.does": "Does",
   "agentSettings.groups.rules": "Rules",
   "agentSettings.saveFailed": "Could not save agent settings.",
+  "agentSettings.voice.title": "Voice",
+  "agentSettings.voice.default": "Default",
+  "agentSettings.voice.female": "Female",
+  "agentSettings.voice.male": "Male",
+  "agentSettings.voice.other": "Other",
+  "agentSettings.voice.liveFor": "Voice conversation for {name}",
+  "agentSettings.voice.spokenFor": "Spoken replies for {name}",
+  "agentSettings.voice.list.title": "Agent voices",
+  "agentSettings.voice.list.search": "Search agents",
+  "agentSettings.voice.list.distinct": "Give each agent its own voice",
+  "agentSettings.voice.list.noMatch": "No agents match.",
+  "agentSettings.voice.list.saveFailed": "Could not save the agent voices. Try again.",
 
   "agentSettings.name": "Name",
   "agentSettings.nameLabel": "Agent name",
@@ -174,13 +191,15 @@ export const messages = defineMessages("agentSettings", {
     "This choice is only for you and applies on all your devices. When the server is muted or set to Nothing, this agent stays silent too.",
 
   "agentSettings.newChat.title": "New chat",
-  "agentSettings.newChat.description": "The agent forgets this chat. Its setup stays.",
+  "agentSettings.newChat.description":
+    "The agent starts fresh and can still look up this chat when it needs to. Its setup stays.",
   "agentSettings.newChat.button": "Start",
   "agentSettings.newChat.confirmTitle": "Start a new chat with {name}?",
   "agentSettings.newChat.confirmDescription":
-    "The agent forgets this chat. The messages stay visible above a divider. The instructions, model, tools, memories, workspace, and browser do not change.",
+    "The agent starts fresh and can still look up this chat when it needs to. The messages stay visible above a divider. The instructions, model, tools, memories, workspace, and browser do not change.",
   "agentSettings.newChat.confirm": "Start new chat",
   "agentSettings.newChat.failed": "Could not start a new chat.",
+  "agentSettings.newChat.busy": "The agent is working. To start a new chat, wait until it finishes or stop it.",
   "agentSettings.deleteHistory.title": "Delete history",
   "agentSettings.deleteHistory.description":
     "The messages of this chat go, and the agent forgets them. Its setup stays.",
@@ -190,6 +209,9 @@ export const messages = defineMessages("agentSettings", {
     "All messages and files of this chat go from OpenBot, and the agent forgets them. You cannot undo this. Side threads, instructions, model, tools, memories, workspace, and browser do not change.",
   "agentSettings.deleteHistory.confirm": "Delete history",
   "agentSettings.deleteHistory.failed": "Could not delete the history.",
+  "agentSettings.deleteAgent.title": "Delete agent",
+  "agentSettings.deleteAgent.description": "The agent, its chat, memories, routines, and workspace go from OpenBot.",
+  "agentSettings.deleteAgent.button": "Delete",
 
   "agentSettings.fullAccess.title": "Give this agent full access?",
   "agentSettings.fullAccess.askTitle": "Let this agent work outside its workspace?",
@@ -201,6 +223,8 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.fullAccess.askConfirm": "Use Ask first",
 
   "agentSettings.links.usage": "Usage",
+  "agentSettings.links.apps": "Apps",
+  "agentSettings.links.appsScope": "All agents",
   "agentSettings.links.memories": "Memories",
   "agentSettings.links.memoriesCount": { one: "{count} saved", other: "{count} saved" },
   "agentSettings.links.skills": "Skills",
@@ -227,6 +251,20 @@ export const messages = defineMessages("agentSettings", {
     "Let the agent start a new chat when its chat gets long. It saves notes first.",
   "agentSettings.quickAcknowledgement.title": "Show the plan before long tasks",
   "agentSettings.quickAcknowledgement.description": "Before a long task, the agent shows its plan.",
+  "agentSettings.builtinMemory.title": "OpenBot memory",
+  "agentSettings.builtinMemory.description":
+    "The agent saves and reads its own memories. Turn off to use only a memory app, such as Mem0. Saved memories stay.",
+  "agentSettings.memorySource.title": "Memory",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "Off",
+  "agentSettings.memorySource.account": "{name} account",
+  "agentSettings.memorySource.signedIn": "Signed in",
+  "agentSettings.memorySource.signIn": "Sign in",
+  "agentSettings.memorySource.signingIn": "Signing in",
+  "agentSettings.memorySource.signInTitle": "Sign in to {name} for {agent}",
+  "agentSettings.memorySource.signInDescription":
+    "{agent} saves and finds its memories in your {name} account. Each agent uses its own sign-in. Memories that OpenBot saved stay.",
+  "agentSettings.memorySource.readFailed": "Could not read the memory setting.",
   "agentSettings.browserProfile.label": "Browser profile",
   "agentSettings.browserProfile.shared": "Shared",
   "agentSettings.browserProfile.agent": "Only this agent",
@@ -236,6 +274,8 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.browserProfile.manageDescription":
     "Each profile keeps its own sign-ins and cookies. A change closes the agent's open tabs.",
   "agentSettings.browserProfile.manage": "Manage",
+  "agentSettings.browserProfile.movedNote":
+    "Site sign-ins stay in the old profile. The agent must sign in to these sites again.",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "The whole {provider} process runs in a sandbox, so a write outside fails. Available on macOS only.",
 });

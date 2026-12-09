@@ -5,15 +5,16 @@ import { View } from "react-native";
 import { PinDots, PinPad } from "@/features/app-lock/components/pin-pad";
 import { confirmOwner, saveAppLockPin } from "@/features/app-lock/model/app-lock";
 import { PIN_LENGTH } from "@/features/app-lock/model/app-lock-storage";
+import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 
-/** Sets a new PIN: the user enters it twice. */
 export function AppLockPinScreen() {
   const { t } = useText();
   const [first, setFirst] = useState<string | null>(null);
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [saveFailure, setSaveFailure] = useState<{ cause: unknown } | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function complete(value: string) {
@@ -31,15 +32,14 @@ export function AppLockPinScreen() {
     }
     setBusy(true);
     try {
-      // The confirmation from the app lock screen can be old when the user waited here.
       if (!(await confirmOwner())) return;
       await saveAppLockPin(value);
       void haptics.notification("success");
       router.back();
-    } catch {
+    } catch (cause) {
       setFirst(null);
       setPin("");
-      setError(t("mobile.appLock.pinSetup.saveFailed"));
+      setSaveFailure({ cause });
       void haptics.notification("error");
     } finally {
       setBusy(false);
@@ -52,6 +52,7 @@ export function AppLockPinScreen() {
     setPin(next);
     if (next.length < PIN_LENGTH) return;
     setError(null);
+    setSaveFailure(null);
     void complete(next);
   }
 
@@ -72,6 +73,11 @@ export function AppLockPinScreen() {
               {error}
             </Typography.Paragraph>
           ) : null}
+          <SaveError
+            error={saveFailure ? t("mobile.appLock.pinSetup.saveFailed") : null}
+            cause={saveFailure?.cause}
+            align="center"
+          />
         </View>
       </View>
       <PinDots count={pin.length} />

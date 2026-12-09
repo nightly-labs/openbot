@@ -23,6 +23,12 @@ Do this once, not in each loop.
   Commit or stash unrelated work first.
 - Confirm `gh` can read the pull request. You need the latest review
   comment and the `NorbiAI review` commit status on the head SHA.
+- A push to a fork PR gets no review. Read the diff, then approve each
+  workflow run of the head that waits in `action_required`, also the
+  `NorbiAI PR Review` run:
+  its jobs skip, and an unapproved run keeps the PR `UNSTABLE`. Use
+  `gh api -X POST repos/nightly-labs/openbot/actions/runs/<run-id>/approve`.
+  Then ask for the review with a `/norbiai review` comment.
 
 ## Step 1 — Read the latest review
 
@@ -104,7 +110,8 @@ P1 Short title: wrong, <guard or contract> at `path:line`.
 
 Give only the reason and the line that proves it. No greeting, no fixes
 summary, no head SHA, no restated finding. The reviewer reads the fixes in
-the diff.
+the diff. The comment posts from the user's account: write it as the user,
+and do not mention an AI, an agent, or this skill.
 
 Only a comment from someone who can merge counts as a rebuttal. The
 workflow ignores other comments. When you cannot post as such a user,
@@ -124,7 +131,7 @@ Ask for one review only. Each extra request is a full review run.
    comment posted since the last review.
 2. With no fixes to push: add `/norbiai review` to the rebuttal comment.
    That phrase asks for a recheck.
-3. Do not also apply the `norbiai` label. The label asks for a full
+3. Do not write `/norbiai full review`. That phrase asks for a full
    review of the whole PR.
 4. Wait for the new `<!-- norbiai-review -->` comment and the new
    `NorbiAI review` status on the new head SHA. Poll with `gh api` at
@@ -133,6 +140,26 @@ Ask for one review only. Each extra request is a full review run.
 
 When the push itself triggers a review with no comment from you, still
 wait for that review before you continue.
+
+## When the review run fails
+
+A red `NorbiAI review` status with a `## NorbiAI Review Failed` comment
+(`<!-- norbiai-review-failure -->`), or with no comment, is often not
+caused by the diff. Read the reason first:
+`gh run view <run-id> --log | grep FAILURE_REASON`.
+
+- `Claude Code reported: API status 429 ... session limit resets <time>`:
+  the runner account hit its limit. Wait for that time, then comment
+  `/norbiai review` once. After that review passes, run
+  `gh run rerun <failed run-id> --failed` once, because the failed job of
+  the first run keeps the PR `UNSTABLE`.
+- `Failed to authenticate` or an expired login: the runner must sign in
+  again. Waiting does not help. Stop and tell the user.
+- `The review comment was not published` with `REVIEW_STATUS: success`:
+  a network error in `Publish PR comment`. Run
+  `gh run rerun <run-id> --failed` once.
+
+Do not change `.github/workflows/norbiai-review.yml` for these failures.
 
 ## Step 6 — Loop until clean, then stop
 

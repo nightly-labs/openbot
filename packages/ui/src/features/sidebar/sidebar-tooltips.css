@@ -1,7 +1,3 @@
-/* The tooltips of the sidebar rows: the wait tooltip in "Needs you" and the name tooltip in the
- * compact sidebar. */
-
-/* The tooltip anchors to this wrapper, so it needs a box of its own. */
 .sidebar-agent-tooltip-trigger {
   display: block;
 }
@@ -12,14 +8,20 @@
   display: grid;
   max-width: min(260px, calc(100vw - 16px));
   gap: 2px;
-  border: 1px solid var(--openbot-border-strong);
+  border: 1px solid var(--ui-menu-edge);
   border-radius: var(--openbot-radius-sm);
-  background: var(--openbot-bg-surface-raised);
+  background: var(--ui-popover-frost-bg);
+  -webkit-backdrop-filter: var(--ui-popover-frost-filter);
+  backdrop-filter: var(--ui-popover-frost-filter);
   box-shadow: var(--openbot-shadow-raised);
   padding: var(--openbot-space-2) var(--openbot-space-3);
   color: var(--openbot-text-primary);
   font-size: var(--openbot-text-md);
   line-height: var(--openbot-leading-md);
+  pointer-events: none !important;
+}
+
+[data-popper-positioner]:has(> .sidebar-wait-tooltip, > .sidebar-name-tooltip) {
   pointer-events: none;
 }
 
@@ -49,7 +51,6 @@
   font-size: var(--openbot-text-sm);
 }
 
-/* The name tooltip has a title badge beside the name, so it is wider. */
 .sidebar-name-tooltip {
   max-width: min(280px, calc(100vw - 16px));
   overflow-wrap: anywhere;
@@ -60,6 +61,15 @@
   min-width: 0;
   align-items: center;
   gap: var(--openbot-space-2);
+}
+
+.sidebar-name-tooltip-heading:has(.agent-role-badge) {
+  --agent-role-badge-collapsed-width: calc(2ch + 9px);
+
+  display: grid;
+  grid-template-columns:
+    fit-content(calc(100% - var(--agent-role-badge-collapsed-width) - var(--openbot-space-2)))
+    minmax(var(--agent-role-badge-collapsed-width), 1fr);
 }
 
 .sidebar-name-tooltip-name {

@@ -3,8 +3,7 @@ import { ONEPASSWORD_CONNECTOR_TOKEN_LIMIT } from "@openbot/contracts/team-proto
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Typography } from "heroui-native";
 import { useState } from "react";
-import { Alert } from "react-native";
-import { ConnectorError, ConnectorHeader } from "@/features/servers/components/connector-header";
+import { ConnectorError, ConnectorHeader, ConnectorLoading } from "@/features/servers/components/connector-header";
 import { useConnectorAction } from "@/features/servers/model/use-server-connectors";
 import {
   SettingsContent,
@@ -15,6 +14,7 @@ import {
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 
 const STATUS_KEYS = {
@@ -24,10 +24,6 @@ const STATUS_KEYS = {
   connected: "mobile.server.connectors.statusConnected",
 } as const;
 
-/**
- * Marketplace › Apps › 1Password of a joined server. The host connects with a service
- * account token that the user pastes here. The token goes to the host once; this phone keeps no copy.
- */
 export function OnePasswordConnectorPage({
   server,
   query,
@@ -41,16 +37,7 @@ export function OnePasswordConnectorPage({
   const [token, setToken] = useState("");
   const status = query.data;
   const host = server.name;
-  if (!status)
-    return (
-      <SettingsContent>
-        <SettingsNote>
-          {query.isError
-            ? errorMessage(query.error, t("mobile.server.connectors.readFailed"))
-            : t("mobile.server.connectors.loading")}
-        </SettingsNote>
-      </SettingsContent>
-    );
+  if (!status) return <ConnectorLoading query={query} />;
   const trimmed = token.trim();
   const connect = () =>
     void action
@@ -61,7 +48,7 @@ export function OnePasswordConnectorPage({
         if (connected) setToken("");
       });
   const disconnect = () =>
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.server.connectors.onePassword.disconnectTitle"),
       t("mobile.server.connectors.onePassword.disconnectBody", { host }),
       [
@@ -90,7 +77,7 @@ export function OnePasswordConnectorPage({
         status={t(STATUS_KEYS[status.state])}
         description={t("mobile.server.connectors.onePassword.description", { host })}
       />
-      <ConnectorError message={failure} />
+      <ConnectorError message={failure} cause={action.error ?? (status.error ? undefined : query.error)} />
       {status.state === "connected" ? (
         <>
           <SettingsSection

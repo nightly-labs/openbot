@@ -5,10 +5,15 @@ import { Typography } from "heroui-native";
 import KeyRound from "lucide-react-native/icons/key-round";
 import Trash2 from "lucide-react-native/icons/trash";
 import { useRef, useState } from "react";
-import { Alert } from "react-native";
+import { View } from "react-native";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { PasteButton } from "@/features/servers/components/paste-button";
-import { type ProviderAdmin, providerAccountsAreKeys } from "@/features/servers/model/provider-admin";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
+import {
+  apiKeyAccountsOffered,
+  type ProviderAdmin,
+  providerAccountsAreKeys,
+} from "@/features/servers/model/provider-admin";
 import {
   useProviderKeyState,
   useRefreshProviderAccounts,
@@ -22,18 +27,14 @@ import {
 } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
-/**
- * Server settings > Providers > a provider > API key: the state of the provider's key on the host, a
- * new key, and its removal. Only the key's state comes back; the phone does not keep the key.
- *
- * For a provider whose accounts are keys (`provider-account-keys-v1`), `add: "1"` adds an account from
- * its key and `account` gives that account a new key.
- */
 export function ServerProviderKeyScreen() {
   const { t, errorMessage } = useText();
   const params = useLocalSearchParams<{ serverId: string; provider: string; account?: string; add?: string }>();
@@ -48,12 +49,19 @@ export function ServerProviderKeyScreen() {
   const refreshAccounts = useRefreshProviderAccounts(serverId);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; cause: unknown } | null>(null);
   const locked = useRef(false);
+
+  if (!available)
+    return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageProviders(serverId)} />;
 
   if (accountId !== undefined) {
     const connectKey = admin?.accounts?.connectKey;
-    if (!available || !provider || !connectKey || !providerAccountsAreKeys(provider))
+    if (
+      !provider ||
+      !connectKey ||
+      !(providerAccountsAreKeys(provider) || apiKeyAccountsOffered(provider, admin?.accounts))
+    )
       return (
         <SettingsContent>
           <SettingsNote>{t("mobile.server.providers.unavailable")}</SettingsNote>
@@ -64,7 +72,7 @@ export function ServerProviderKeyScreen() {
     );
   }
 
-  if (!available || !admin || !provider || !row?.apiKey)
+  if (!admin || !provider || !row?.apiKey)
     return (
       <SettingsContent>
         <SettingsNote>{t("mobile.server.providers.unavailable")}</SettingsNote>
@@ -81,18 +89,15 @@ export function ServerProviderKeyScreen() {
     try {
       await applyStatus(await operation());
       setDraft("");
-      // `applyStatus` already shows the host's answer. The page closes while the key state and the
-      // accounts load again.
       void queryClient.invalidateQueries({
         queryKey: queryKeys.providerKey(queryScope, serverId, target),
         exact: true,
       });
-      // The host keeps a Claude key as its own account.
       void refreshAccounts();
       void haptics.notification("success");
       router.back();
     } catch (cause) {
-      setError(errorMessage(cause, t("mobile.server.providers.keyFailed")));
+      setError({ text: errorMessage(cause, t("mobile.server.providers.keyFailed")), cause });
       void haptics.notification("error");
     } finally {
       locked.current = false;
@@ -110,60 +115,49 @@ export function ServerProviderKeyScreen() {
         label={t("mobile.server.providers.saveKey")}
         onSave={() => void change(() => keyAdmin.setKey(target, draft.trim()))}
       />
-      <SettingsSection
-        title={agentProviderName(provider)}
-        footer={
-          error ??
-          (keyState.isError
-            ? errorMessage(keyState.error, t("mobile.server.providers.keyLoadFailed"))
-            : keyState.data === "unreadable"
+      <View className="gap-2">
+        <SettingsSection
+          title={agentProviderName(provider)}
+          footer={
+            keyState.data === "unreadable"
               ? t("mobile.server.providers.keyUnreadable")
-              : t("mobile.server.providers.keyHint"))
-        }
-      >
-        <SettingsRow
-          disclosure={false}
-          leading={<RowIcon icon={KeyRound} />}
-          trailing={
-            keyState.data ? (
-              <Typography.Paragraph className="text-grouped-secondary">
-                {t(saved ? "mobile.server.providers.keySaved" : "mobile.server.providers.keyMissing")}
-              </Typography.Paragraph>
-            ) : null
+              : t("mobile.server.providers.keyHint")
           }
         >
-          <Typography.Paragraph>{t("mobile.server.providers.keyState")}</Typography.Paragraph>
-        </SettingsRow>
-        {/* The input is a row of the group, so the key reads as one section. */}
-        <SheetFormField
-          hideLabel
-          appearance="soft"
-          label={t(saved ? "mobile.server.providers.replaceKey" : "mobile.server.providers.newKey")}
-          placeholder={t(
-            saved ? "mobile.server.providers.replaceKeyPlaceholder" : "mobile.server.providers.keyPlaceholder",
-          )}
-          autoCapitalize="none"
-          autoCorrect={false}
-          secureTextEntry
-          editable={!saving}
-          trailing={
-            <PasteButton
-              disabled={saving}
-              onPaste={(value) => {
-                setDraft(value);
-                setError(null);
-              }}
-            />
-          }
-          maxLength={512}
-          value={draft}
-          onChangeText={(value) => {
-            setDraft(value);
-            setError(null);
-          }}
-        />
-      </SettingsSection>
-      {/* `apiKeyClear` does not remove the Codex login (`codex-api-key-v1`); the ChatGPT sign-in replaces it. */}
+          <SettingsRow
+            disclosure={false}
+            leading={<RowIcon icon={KeyRound} />}
+            trailing={
+              keyState.data ? (
+                <Typography.Paragraph className="text-grouped-secondary">
+                  {t(saved ? "mobile.server.providers.keySaved" : "mobile.server.providers.keyMissing")}
+                </Typography.Paragraph>
+              ) : null
+            }
+          >
+            <Typography.Paragraph>{t("mobile.server.providers.keyState")}</Typography.Paragraph>
+          </SettingsRow>
+          {keyState.isError ? (
+            <SettingsRow disclosure={false}>
+              <RetryLine
+                message={errorMessage(keyState.error, t("mobile.server.providers.keyLoadFailed"))}
+                retrying={keyState.isFetching}
+                onRetry={() => void keyState.refetch()}
+              />
+            </SettingsRow>
+          ) : null}
+          <KeyField
+            replace={saved}
+            saving={saving}
+            value={draft}
+            onChange={(value) => {
+              setDraft(value);
+              setError(null);
+            }}
+          />
+        </SettingsSection>
+        <SaveError error={error?.text ?? null} cause={error?.cause} className="px-4" />
+      </View>
       {saved && provider !== "codex" ? (
         <SettingsSection>
           <SettingsRow
@@ -171,7 +165,7 @@ export function ServerProviderKeyScreen() {
             disabled={saving}
             leading={<RowIcon icon={Trash2} tone="danger" />}
             onPress={() =>
-              Alert.alert(currentText().t("mobile.server.providers.removeKeyTitle"), undefined, [
+              showConfirmSheet(currentText().t("mobile.server.providers.removeKeyTitle"), undefined, [
                 { text: currentText().t("common.cancel"), style: "cancel" },
                 {
                   text: currentText().t("mobile.server.providers.removeKey"),
@@ -191,11 +185,12 @@ export function ServerProviderKeyScreen() {
   );
 }
 
-/**
- * The API key of one account of a provider whose accounts are keys, such as Cursor: a new account when
- * `accountId` is null. The host answers when the provider accepted the key, and the page then closes.
- * When the provider refuses the key, the page shows the host's reason and keeps the key for a change.
- */
+function apiKeyAccountHint(provider: AgentProviderId) {
+  if (provider === "claude") return "mobile.server.providers.claudeAccountKeyHint";
+  if (provider === "antigravity") return "mobile.server.providers.geminiAccountKeyHint";
+  return "mobile.server.providers.codexAccountKeyHint";
+}
+
 function AccountKeyPage({
   provider,
   accountId,
@@ -210,7 +205,7 @@ function AccountKeyPage({
   const { t, errorMessage } = useText();
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; cause: unknown } | null>(null);
   const locked = useRef(false);
   const adding = accountId === null;
   const name = agentProviderName(provider);
@@ -222,17 +217,17 @@ function AccountKeyPage({
     setError(null);
     try {
       await connectKey(provider, accountId, draft.trim());
-      // The page under this one shows the accounts, which load again while this page closes.
       void onChanged();
       void haptics.notification("success");
       router.back();
     } catch (cause) {
-      setError(
-        errorMessage(
+      setError({
+        text: errorMessage(
           cause,
           t(adding ? "mobile.server.providers.accountKeyAddFailed" : "mobile.server.providers.keyFailed"),
         ),
-      );
+        cause,
+      });
       void haptics.notification("error");
     } finally {
       locked.current = false;
@@ -250,43 +245,61 @@ function AccountKeyPage({
         pendingLabel={t("mobile.server.providers.accountKeyChecking")}
         onSave={() => void save()}
       />
-      <SettingsSection
-        title={name}
-        footer={
-          error ??
-          (saving
-            ? t("mobile.server.providers.accountKeyChecking")
-            : t("mobile.server.providers.accountKeyHint", { provider: name }))
-        }
-      >
-        <SheetFormField
-          hideLabel
-          appearance="soft"
-          label={t(adding ? "mobile.server.providers.newKey" : "mobile.server.providers.replaceKey")}
-          placeholder={t(
-            adding ? "mobile.server.providers.keyPlaceholder" : "mobile.server.providers.replaceKeyPlaceholder",
-          )}
-          autoCapitalize="none"
-          autoCorrect={false}
-          secureTextEntry
-          editable={!saving}
-          trailing={
-            <PasteButton
-              disabled={saving}
-              onPaste={(value) => {
-                setDraft(value);
-                setError(null);
-              }}
-            />
+      <View className="gap-2">
+        <SettingsSection
+          title={name}
+          footer={
+            saving
+              ? t("mobile.server.providers.accountKeyChecking")
+              : providerAccountsAreKeys(provider)
+                ? t("mobile.server.providers.accountKeyHint", { provider: name })
+                : t(apiKeyAccountHint(provider))
           }
-          maxLength={512}
-          value={draft}
-          onChangeText={(value) => {
-            setDraft(value);
-            setError(null);
-          }}
-        />
-      </SettingsSection>
+        >
+          <KeyField
+            replace={!adding}
+            saving={saving}
+            value={draft}
+            onChange={(value) => {
+              setDraft(value);
+              setError(null);
+            }}
+          />
+        </SettingsSection>
+        <SaveError error={error?.text ?? null} cause={error?.cause} className="px-4" />
+      </View>
     </SettingsContent>
+  );
+}
+
+function KeyField({
+  replace,
+  saving,
+  value,
+  onChange,
+}: {
+  replace: boolean;
+  saving: boolean;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useText();
+  return (
+    <SheetFormField
+      hideLabel
+      appearance="soft"
+      label={t(replace ? "mobile.server.providers.replaceKey" : "mobile.server.providers.newKey")}
+      placeholder={t(
+        replace ? "mobile.server.providers.replaceKeyPlaceholder" : "mobile.server.providers.keyPlaceholder",
+      )}
+      autoCapitalize="none"
+      autoCorrect={false}
+      secureTextEntry
+      editable={!saving}
+      trailing={<PasteButton disabled={saving} onPaste={onChange} />}
+      maxLength={512}
+      value={value}
+      onChangeText={onChange}
+    />
   );
 }

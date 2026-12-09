@@ -1,6 +1,7 @@
 import type { AgentContextState } from "@openbot/contracts/ipc";
 import { router } from "expo-router";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
+import type { ContextCompactionState } from "@/features/chat/model/chat-messages";
 import {
   type ContextUsageView,
   contextMeterLevel,
@@ -13,16 +14,13 @@ import { showsOnline } from "@/features/workspace/model/server-status";
 import { useText } from "@/shared/lib/text";
 import type { ComposerContextMeter } from "./composer-context-ring";
 
-/** The chat whose context a meter shows: the agent's own chat, or one of its side threads. */
 export interface ContextChat {
   serverId: string;
   agentId: string;
-  /** For a side thread, the task and the provider thread that the host keys its state by. */
   task?: { taskId: string; threadId: string | null };
 }
 
-/** How full the chat's context is, while its server is online and reports it. */
-export function useContextUsage(chat: ContextChat): ContextUsageView | undefined {
+function useContextState(chat: ContextChat): AgentContextState | undefined {
   const { serverId, agentId } = chat;
   const threadId = chat.task ? chat.task.threadId : undefined;
   const liveState = useMobileWorkspaceSelector(selectLiveState);
@@ -34,11 +32,19 @@ export function useContextUsage(chat: ContextChat): ContextUsageView | undefined
     const states = liveState.get().contextByServer[serverId];
     return threadId === undefined ? states?.agents[agentId] : states?.threads[threadId];
   }, [liveState, online, serverId, agentId, threadId]);
-  const state = useSyncExternalStore(liveState.subscribe, select);
+  return useSyncExternalStore(liveState.subscribe, select);
+}
+
+export function useContextUsage(chat: ContextChat): ContextUsageView | undefined {
+  const state = useContextState(chat);
   return useMemo(() => contextUsageView(state), [state]);
 }
 
-/** The composer's ring for the chat, which opens the context sheet. Undefined while there is no usage. */
+export function useContextCompaction(chat: ContextChat, threadId: string | null): ContextCompactionState | null {
+  const state = useContextState(chat);
+  return state && state.threadId === threadId ? state.compaction : null;
+}
+
 export function useComposerContextMeter(chat: ContextChat): ComposerContextMeter | undefined {
   const { t, format } = useText();
   const usage = useContextUsage(chat);
@@ -59,9 +65,12 @@ export function useComposerContextMeter(chat: ContextChat): ComposerContextMeter
       share,
       level: contextMeterLevel(usage),
       compacting: usage.compacting,
+      sizeUnknown: usage.sizeUnknown,
       label: usage.compacting
         ? t("mobile.chat.context.labelCompacting")
-        : t(usage.estimated ? "mobile.chat.context.labelEstimated" : "mobile.chat.context.label", { percent }),
+        : usage.sizeUnknown
+          ? t("mobile.chat.context.labelUnknown")
+          : t(usage.estimated ? "mobile.chat.context.labelEstimated" : "mobile.chat.context.label", { percent }),
       onPress,
     };
   }, [usage, t, format, onPress]);

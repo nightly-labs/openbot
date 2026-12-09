@@ -2,9 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useEffect, useRef, useState } from "react";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { agentContents, IncludeRow, toggledKeys, transferContents } from "@/features/servers/components/import-parts";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
 import { keepTransferFile, shareTransferFile } from "@/features/servers/model/transfer-file";
+import { TransferUnavailablePage } from "@/features/servers/screens/server-transfer-screen";
 import {
   SettingsContent,
   SettingsNote,
@@ -16,11 +19,6 @@ import { queryKeys } from "@/features/workspace/model/query-keys";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 
-/**
- * Server settings › Transfer › Export. The host packs the chosen agents into a transfer file, the
- * phone receives it and opens the share sheet, where the user saves it or sends it to the new computer.
- * The phone keeps the file until the page closes, so it can share it again.
- */
 export function ServerTransferExportScreen() {
   const { t, format, errorMessage } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
@@ -28,7 +26,6 @@ export function ServerTransferExportScreen() {
   const { canTransferServer } = useMobileWorkspace();
   const { loadInstanceTransferSummary, downloadInstanceTransfer } = useMobileWorkspaceActions();
   const available = canTransferServer(serverId);
-  // The agents are read again each time the page opens.
   const summary = useQuery({
     queryKey: queryKeys.instanceTransferSummary(queryScope, serverId),
     enabled: available,
@@ -41,12 +38,8 @@ export function ServerTransferExportScreen() {
   const [files, setFiles] = useState(true);
   const [settings, setSettings] = useState(true);
   const [exporting, setExporting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // The kept file. The host sends the file only, with no warnings.
   const [saved, setSaved] = useState<string | null>(null);
 
-  // The file holds memories and workspace files, so it leaves this phone with the page. A file that
-  // arrives after the page closes is not kept.
   const release = useRef<(() => void) | null>(null);
   const closed = useRef(false);
   useEffect(() => {
@@ -57,27 +50,25 @@ export function ServerTransferExportScreen() {
     };
   }, []);
 
-  if (!available)
-    return (
-      <SettingsContent>
-        <SettingsNote>{t("mobile.server.transfer.unavailable")}</SettingsNote>
-      </SettingsContent>
-    );
+  if (!available) return <TransferUnavailablePage serverId={serverId} />;
 
   async function share(uri: string) {
-    setError(null);
     try {
       await shareTransferFile(uri);
     } catch (caught) {
-      setError(errorMessage(caught, t("mobile.server.transfer.exportFailed")));
-      void haptics.notification("error");
+      showFailureAlert(
+        caught,
+        "team",
+        t("mobile.server.transfer.exportFailed"),
+        errorMessage(caught, t("mobile.server.drawer.actionFailed")),
+      );
     }
   }
 
   if (saved)
     return (
       <SettingsContent>
-        <SettingsSection title={t("mobile.server.transfer.saved")} footer={error ?? undefined}>
+        <SettingsSection title={t("mobile.server.transfer.saved")}>
           <SettingsRow disclosure={false} supportingText={t("mobile.server.transfer.savedStep1Note")}>
             <Typography.Paragraph>{t("mobile.server.transfer.savedStep1")}</Typography.Paragraph>
           </SettingsRow>
@@ -95,7 +86,6 @@ export function ServerTransferExportScreen() {
               release.current?.();
               release.current = null;
               setSaved(null);
-              setError(null);
             }}
           >
             <Typography.Paragraph className="text-accent">
@@ -110,18 +100,16 @@ export function ServerTransferExportScreen() {
   if (!data)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {summary.isError
-            ? errorMessage(summary.error, t("mobile.server.transfer.loadFailed"))
-            : t("mobile.server.transfer.loading")}
-        </SettingsNote>
         {summary.isError ? (
-          <SettingsSection>
-            <SettingsRow disclosure={false} disabled={summary.isFetching} onPress={() => void summary.refetch()}>
-              <Typography.Paragraph className="text-accent">{t("mobile.server.transfer.retry")}</Typography.Paragraph>
-            </SettingsRow>
-          </SettingsSection>
-        ) : null}
+          <ServerLoadFailedView
+            title={t("mobile.server.transfer.loadFailed")}
+            error={summary.error}
+            retrying={summary.isFetching}
+            onRetry={() => void summary.refetch()}
+          />
+        ) : (
+          <SettingsNote>{t("mobile.server.transfer.loading")}</SettingsNote>
+        )}
       </SettingsContent>
     );
 
@@ -131,7 +119,6 @@ export function ServerTransferExportScreen() {
 
   async function exportFile() {
     setExporting(true);
-    setError(null);
     try {
       const download = await downloadInstanceTransfer(
         { agentIds: selected.map((agent) => agent.id), includeFiles: files, includeSettings: settings },
@@ -145,8 +132,12 @@ export function ServerTransferExportScreen() {
       void haptics.notification("success");
       await share(kept.uri);
     } catch (caught) {
-      setError(errorMessage(caught, t("mobile.server.transfer.exportFailed")));
-      void haptics.notification("error");
+      showFailureAlert(
+        caught,
+        "team",
+        t("mobile.server.transfer.exportFailed"),
+        errorMessage(caught, t("mobile.server.drawer.actionFailed")),
+      );
     } finally {
       setExporting(false);
     }
@@ -192,7 +183,7 @@ export function ServerTransferExportScreen() {
           />
         ))}
       </SettingsSection>
-      <SettingsSection footer={error ?? undefined}>
+      <SettingsSection>
         <SettingsRow disclosure={false} disabled={exporting || selected.length === 0} onPress={() => void exportFile()}>
           <Typography.Paragraph className="text-accent">
             {exporting ? t("mobile.server.transfer.exporting") : t("mobile.server.transfer.exportFile")}

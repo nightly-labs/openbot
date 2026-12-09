@@ -1,21 +1,23 @@
-/* The menu panel sits on the same color as the sidebar and the conversation panel. A light edge, a
- * top highlight and a deep shadow lift it from them. */
 :root {
   --ui-menu-radius: var(--openbot-radius-card);
   --ui-menu-padding: var(--openbot-space-1-5);
   --ui-menu-item-radius: calc(var(--ui-menu-radius) - var(--ui-menu-padding) + var(--openbot-space-0-5));
   --ui-menu-inset: calc(var(--openbot-space-2) + var(--openbot-space-0-5));
   --ui-menu-bg: var(--openbot-bg-sheet);
+  --ui-popover-frost: 65%;
+  --ui-popover-frost-filter: blur(calc(var(--openbot-space-1) * 8));
+  --ui-popover-frost-bg: color-mix(in srgb, var(--ui-menu-bg) var(--ui-popover-frost), transparent);
+  --ui-popover-frost-sunken: color-mix(in srgb, var(--openbot-bg-sheet-inset) 25%, transparent);
   --ui-menu-edge: color-mix(in srgb, var(--openbot-text-primary) 11%, transparent);
   --ui-menu-highlight: color-mix(in srgb, var(--openbot-text-primary) 5%, transparent);
   --ui-menu-shadow: var(--openbot-shadow-menu);
   --ui-menu-item-hover: color-mix(in srgb, var(--openbot-text-primary) 6%, transparent);
+  --ui-menu-item-selected: color-mix(in srgb, var(--openbot-text-primary) 10%, transparent);
   --ui-menu-panel-shadow:
     inset 0 1px 0 var(--ui-menu-highlight), 0 0 0 1px var(--ui-menu-edge), 0 4px 6px -1px var(--ui-menu-shadow),
     0 2px 4px -2px var(--ui-menu-shadow);
   --ui-menu-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --ui-menu-duration: 150ms;
-  /* A submenu opens and closes slower than the root menu, on a softer curve. */
   --ui-submenu-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --ui-submenu-duration: var(--openbot-duration-slow);
 }
@@ -24,9 +26,11 @@
   border: 0;
   border-radius: var(--openbot-radius-md);
   outline: 0;
-  background: var(--openbot-bg-control);
+  background: var(--ui-popover-frost-bg);
+  -webkit-backdrop-filter: var(--ui-popover-frost-filter);
+  backdrop-filter: var(--ui-popover-frost-filter);
   box-shadow:
-    0 0 0 1px var(--openbot-border),
+    0 0 0 1px var(--ui-menu-edge),
     0 4px 6px -1px var(--openbot-shadow-popover-ambient),
     0 2px 4px -2px var(--openbot-shadow-popover-ambient);
   color: var(--openbot-text-primary);
@@ -42,7 +46,9 @@
   border: 0;
   border-radius: var(--ui-menu-radius);
   outline: 0;
-  background: var(--ui-menu-bg);
+  background: var(--ui-popover-frost-bg);
+  -webkit-backdrop-filter: var(--ui-popover-frost-filter);
+  backdrop-filter: var(--ui-popover-frost-filter);
   box-shadow: var(--ui-menu-panel-shadow);
   padding: var(--ui-menu-padding);
   color: var(--openbot-text-primary);
@@ -50,13 +56,14 @@
   animation: ui-menu-in var(--ui-menu-duration) var(--ui-menu-ease) both;
 }
 
-/* Kobalte removes a closed menu at once. The copy that menu-motion.tsx leaves in its place has no
- * data-expanded, and plays this exit. */
+:root[data-openbot-no-blur] {
+  --ui-popover-frost: 100%;
+}
+
 .ui-action-menu:not([data-expanded]) {
   animation: ui-menu-out var(--ui-menu-duration) var(--ui-menu-ease) both;
 }
 
-/* Kobalte labels a submenu with the id of its sub-trigger. The exit copy keeps the label. */
 .ui-action-menu[aria-labelledby*="sub-trigger"] {
   animation-duration: var(--ui-submenu-duration);
   animation-timing-function: var(--ui-submenu-ease);
@@ -87,7 +94,6 @@
     color var(--openbot-duration-hover) var(--openbot-ease-out);
 }
 
-/* A long translated label ends with an ellipsis instead of a hard cut. */
 .ui-action-menu:not([data-menu-layout="grid"])
   :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"])
   > span:not(:has(svg), .ui-menu-trailing) {
@@ -120,22 +126,14 @@
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
   flex: 0 0 auto;
-  /* fill and stroke belong here beside the colour and the weight: this rule owns how a
-   * menu icon paints. Lucide sets both as attributes, so every menu built out of the
-   * barrel looked right and hid the gap - until a hand-drawn SVG landed in one and took
-   * the SVG defaults instead, painting itself as an opaque filled shape with no outline. */
+
   fill: none;
   stroke: currentColor;
-  /* Muted at rest, as the page rail icons, so the change on the highlighted row is clear. */
   color: var(--openbot-text-muted);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-/* The icon of the highlighted row, and of the row of an open submenu, takes the primary text color with its
- * label. It stays an outline, with the same line: a filled icon is too heavy beside the row text. The swap has
- * no transition. This rule must outrank the item icon rule above; the danger and trailing icon rules below have
- * the same specificity and come later, so they keep their colors. */
 .ui-action-menu:not([data-menu-layout="grid"])
   :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]):is(
     :hover,
@@ -147,25 +145,19 @@
   color: var(--openbot-text-primary);
 }
 
-/* A disabled item does not react to the pointer, so its icon stays muted with its label. */
 .ui-action-menu:not([data-menu-layout="grid"])
   :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"])[data-disabled]
   > svg {
   color: var(--openbot-text-muted);
 }
 
-/* Lucide ships stroke-width="2" as an attribute, so the weight has to be set here to tame
- * it - but this selector outranks the zero-specificity :where(.ui-glyph-*) classes, and
- * setting it unconditionally would undo their viewBox scaling for any hand-drawn icon in
- * a menu. They are excluded and keep the weight their own grid asks for. */
 .ui-action-menu:not([data-menu-layout="grid"])
   :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"])
-  > svg:not(.ui-glyph-20, .ui-glyph-16) {
-  stroke-width: var(--openbot-icon-stroke);
+  > svg:not(.lucide, .ui-glyph-20, .ui-glyph-16) {
+  stroke-width: 2;
 }
 
-/* The separator runs to both edges of the panel. */
-.ui-action-menu > hr,
+.ui-action-menu hr,
 .ui-action-menu [role="separator"] {
   height: 1px;
   margin: var(--ui-menu-padding) calc(var(--ui-menu-padding) * -1);
@@ -191,7 +183,6 @@
   color: var(--openbot-danger);
 }
 
-/* A heading inside a menu. Each item still names itself, so the heading is aria-hidden. */
 .ui-menu-label {
   padding: var(--openbot-space-1-5) var(--ui-menu-inset);
   color: var(--openbot-text-muted);
@@ -199,7 +190,6 @@
   line-height: var(--openbot-leading-sm);
 }
 
-/* The check of a selected item: a filled circle on the left, an empty ring when not selected. */
 .ui-menu-check {
   display: grid;
   width: var(--openbot-icon-md);
@@ -225,10 +215,8 @@
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
   stroke: var(--ui-menu-bg);
-  stroke-width: 2.5;
 }
 
-/* A value or a shortcut at the end of an item. */
 .ui-menu-trailing {
   margin-inline-start: auto;
   color: var(--openbot-text-muted);
@@ -241,8 +229,6 @@
   color: var(--openbot-text-muted);
 }
 
-/* A tooltip that opens and closes with the motion of a submenu, and moves to the next trigger of its
- * group. menu-motion.tsx leaves the copy that plays the exit. */
 .ui-motion-tooltip-trigger {
   display: flex;
 }
@@ -257,17 +243,17 @@
   animation: ui-menu-out var(--ui-submenu-duration) var(--ui-submenu-ease) both;
 }
 
-/* While the panel moves, its size changes and its content stays as it is: no scroll bar shows. */
 .ui-motion-tooltip:is([data-menu-hold], [data-menu-moving], [data-menu-swap-out]) {
   overflow: hidden;
 }
 
-/* A tooltip that is a label, such as the name of a rail button, on the surface of a menu panel. */
 .ui-motion-tooltip-label {
   overflow: hidden;
   max-width: min(240px, calc(100vw - var(--openbot-space-4)));
   border-radius: var(--openbot-radius-md);
-  background: var(--ui-menu-bg);
+  background: var(--ui-popover-frost-bg);
+  -webkit-backdrop-filter: var(--ui-popover-frost-filter);
+  backdrop-filter: var(--ui-popover-frost-filter);
   box-shadow: var(--ui-menu-panel-shadow);
   padding: var(--openbot-space-1-5) var(--openbot-space-2);
   color: var(--openbot-text-primary);
@@ -282,8 +268,6 @@
   display: block;
 }
 
-/* States that menu-motion.tsx sets while a copy waits for the next submenu or tooltip, or while
- * one of them moves to the place of the next one. */
 .ui-action-menu:is([data-menu-hold], [data-menu-swap-in], [data-menu-swap-out]),
 .ui-motion-tooltip:is([data-menu-hold], [data-menu-swap-in], [data-menu-swap-out]) {
   animation: none;
@@ -296,9 +280,12 @@
 }
 
 .ui-action-menu[data-menu-swap-out],
-.ui-motion-tooltip[data-menu-swap-out] {
+.ui-motion-tooltip[data-menu-swap-out],
+.ui-motion-tooltip[data-menu-swap-out] .ui-motion-tooltip-label {
   background: transparent;
   box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 @keyframes ui-menu-in {

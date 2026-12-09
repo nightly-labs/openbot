@@ -1,6 +1,10 @@
 import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
-import type { AgentEvent, DynamicIslandAgentIdentity, TeamRealtimeEvent } from "@openbot/contracts/ipc";
+import type { AgentEvent, AvatarColor, DynamicIslandAgentIdentity, TeamRealtimeEvent } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
+import {
+  ANDROID_LIVE_ACTIVITY_PUSH_ROUTES,
+  type AndroidLiveActivityPushRegistration,
+} from "@openbot/contracts/team-protocol/live-activity-push-android-v1";
 import {
   LIVE_ACTIVITY_PUSH_ROUTES,
   type LiveActivityPushRegistration,
@@ -17,18 +21,19 @@ import {
   type LiveActivityAction,
   type LiveActivityMood,
   liveActivityBloubFile,
+  liveActivityBloubName,
   liveActivityFileName,
   liveActivityIslandText,
   liveActivityView,
 } from "@openbot/team-client/live-activity-props";
 import { encodeLiveActivityBytes } from "@openbot/team-client/live-activity-seal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useLiveActivitiesPreference } from "@/features/settings/model/live-activities";
 import {
   effectiveServerNotificationSetting,
+  mutedAgentIds,
   useSyncedNotificationLevels,
 } from "@/features/settings/model/notification-levels";
 import {
@@ -38,10 +43,23 @@ import {
 } from "@/features/settings/model/push-notifications";
 import type { LiveWorkspaceStore } from "@/features/workspace/model/live-workspace-store";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
+import { isAndroid } from "@/shared/lib/platform";
 import { usePushEnvironment } from "@/shared/lib/push-environment";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentLocale, currentText } from "@/shared/lib/text";
 import { agentLiveActivity } from "./agent-live-activity";
 import type { AgentLiveActivityNative } from "./agent-live-activity.types";
+import {
+  emptyLiveActivityDismissals,
+  type LiveActivityDismissals,
+  type LiveActivityFailure,
+  type LiveActivityUnread,
+  loadLiveActivityDismissals,
+  sameLiveActivityFailure,
+  saveLiveActivityDismissals,
+  stillDismissedUnread,
+  unreadAllDismissed,
+} from "./model/live-activity-dismissals";
 import { useLiveActivityHost } from "./model/live-activity-host";
 import { liveActivityHostKeys, loadLiveActivitySecret, resetLiveActivitySecret } from "./model/live-activity-keys";
 import {
@@ -50,50 +68,40 @@ import {
   resetLiveActivityActions,
   setLiveActivityLinkKeys,
 } from "./model/live-activity-link";
-import { LiveActivitySync } from "./model/live-activity-sync";
+import { liveActivityRegistrationFile } from "./model/live-activity-registration-file";
+import { LiveActivityRemovals } from "./model/live-activity-removals";
+import { LiveActivitySync, RESTART_AFTER_MS } from "./model/live-activity-sync";
 
-/**
- * How long content stays current after the app leaves the foreground. A host that sends updates
- * moves the date on with each one. Without them, the content then looks out of date.
- */
 const STALE_AFTER_BACKGROUND_MS = 5 * 60 * 1000;
-/** Streaming replies change the island many times a second. iOS throttles faster updates anyway. */
 const PUBLISH_DELAY_MS = 1000;
-/**
- * In the background a timer can outlive the app, so changes publish at once. A streamed reply still
- * changes many times a second, and iOS has an update budget. So in one mode, the background
- * publishes at most once in this time.
- */
 const BACKGROUND_PUBLISH_INTERVAL_MS = 1000;
-/** Pictures drawn between two pauses, so a long agent list does not stop the interface. */
 const BLOUBS_PER_PAUSE = 4;
-/** The longest delay that `setTimeout` keeps. A longer one runs at once. */
+const AVATAR_PRUNE_DELAY_MS = 60_000;
+const AWAY_COLOR_MOOD: LiveActivityMood = "idle";
 const MAX_TIMER_MS = 2_147_483_647;
+const PUSH_ROUTES = isAndroid ? ANDROID_LIVE_ACTIVITY_PUSH_ROUTES : LIVE_ACTIVITY_PUSH_ROUTES;
+const REQUEST_MODES: ReadonlySet<string> = new Set(["question", "approval", "takeover"]);
+
+type ConfirmingEvent = "any" | "runtime-snapshot";
+
+type BloubAgent = Pick<DynamicIslandAgentIdentity, "avatarSeed" | "avatarHue" | "avatarColor">;
 
 interface LiveActivityInput {
   servers: readonly Pick<MobileServer, "id" | "state">[];
+  serversReady: boolean;
   activeServerId: string | null;
   agents: readonly MobileAgent[];
-  /** Unread state comes from the host read state, so a chat read on any device clears it. */
   liveState: LiveWorkspaceStore;
   foreground: boolean;
   post: (serverId: string, path: string, body: TeamProtocolV2Json) => Promise<void>;
   loadAgentAvatar: (agentId: string, avatarUrl: string, serverId: string) => Promise<string>;
-  /** Whether the host can update the activity while iOS suspends the app. */
   supportsPush: (serverId: string) => boolean;
-  /** The thread of the side thread that runs a turn, or null for a turn of the agent's own chat. */
   sideThreadOfTurn: (serverId: string, agentId: string, turnId: string) => string | null;
 }
 
-/**
- * Shows the desktop Dynamic Island state as an iOS Live Activity. The desktop island logic reads the
- * same team events, so both show the same event for the same state. Returns the handler for those
- * events. The phone updates the activity while it runs. iOS then suspends it and its connections,
- * so the phone gives the active host the push token of the activity, and that host updates it
- * through Apple with content sealed for this phone.
- */
 export function useLiveActivity({
   servers,
+  serversReady,
   activeServerId,
   agents,
   liveState,
@@ -111,125 +119,169 @@ export function useLiveActivity({
   }, []);
   const sync = useRef<LiveActivitySync<AgentLiveActivityProps> | null>(null);
   const [pushToken, setPushToken] = useState<string | null>(null);
-  /** The Apple environment of the activity token, from the profile that signed the app. */
   const environment = usePushEnvironment();
   const [activityStartedAt, setActivityStartedAt] = useState<number | null>(null);
-  /** The phone secret. Each host gets its own secret and keys made from it. */
   const [secret, setSecret] = useState<Uint8Array | null>(null);
   const secretRef = useRef(secret);
   secretRef.current = secret;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Nothing is known before the first event. Publishing then would end the activity from the last launch.
   const received = useRef(false);
+  const unconfirmed = useRef(new Map<string, ConfirmingEvent>());
+  const [waitingServers, setWaitingServers] = useState<ReadonlyMap<string, ConfirmingEvent>>(() => new Map());
+  const showUnconfirmed = useCallback(() => setWaitingServers(new Map(unconfirmed.current)), []);
   const serverIds = useMemo(() => servers.map((server) => server.id), [servers]);
   const serverOrder = useRef<string[]>([]);
   serverOrder.current = activeServerId
     ? [activeServerId, ...serverIds.filter((id) => id !== activeServerId)]
     : [...serverIds];
-  /**
-   * The servers that the Live Activity does not show, because the user muted them or chose "Nothing"
-   * for them in their notification settings. `null` until the settings are read.
-   */
   const [hidden, setHidden] = useState<ReadonlySet<string> | null>(null);
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
   const foregroundRef = useRef(foreground);
   foregroundRef.current = foreground;
-  /** Set once when the app leaves the foreground. A new date for each update would make every update differ. */
+  const pushServerRef = useRef<string | null>(null);
   const staleDate = useRef<Date | undefined>(undefined);
   const lastPublish = useRef<{ mode: string | null; at: number }>({ mode: null, at: 0 });
-  // The connection checks itself when the app returns, and a dead one reports it in the next render.
-  // An answer waits for that render, so it is not sent on a connection that only looks online.
   const [resumed, setResumed] = useState(foreground);
   useEffect(() => setResumed(foreground), [foreground]);
-  /** Picture file names by picture name. `null` while the picture loads or when it failed. */
   const avatars = useRef(new Map<string, string | null>());
-  /** The photo files by photo name, which the host names in its updates. */
   const [photos, setPhotos] = useState<Readonly<Record<string, string>>>({});
   const agentsRef = useRef(agents);
   agentsRef.current = agents;
   const loadAvatarRef = useRef(loadAgentAvatar);
   loadAvatarRef.current = loadAgentAvatar;
-  // `publish` loads photos through this, and the photo loader publishes, so neither depends on the other.
   const loadPhotoRef = useRef<(serverId: string, agentId: string, avatarUrl: string) => void>(() => undefined);
   const postRef = useRef(post);
   postRef.current = post;
   const sideThreadOfTurnRef = useRef(sideThreadOfTurn);
   sideThreadOfTurnRef.current = sideThreadOfTurn;
   const [request, setRequest] = useState<LiveActivityRequest | null>(null);
-  /**
-   * Set after sign-out. An avatar load or an answer can finish later, and must not start the
-   * activity again with the agents and messages of the removed workspace.
-   */
   const disposed = useRef(false);
-  /** The host that has the push token, and what it has. */
   const registered = useRef<{ serverId: string; key: string } | null>(null);
-  /**
-   * Registrations and removals run one at a time, in order. A removal then cannot reach a host
-   * before the registration that it removes.
-   */
+  const hostRegistered = useRef<string | null>(null);
   const registrationQueue = useRef<Promise<void>>(Promise.resolve());
   const enqueueRegistration = useCallback((run: () => Promise<void>) => {
     registrationQueue.current = registrationQueue.current.then(run).catch(() => undefined);
     return registrationQueue.current;
   }, []);
 
-  const syncFor = useCallback((native: AgentLiveActivityNative) => {
-    sync.current ??= new LiveActivitySync(
-      native.starter,
-      (token, startedAt) => {
-        if (disposed.current) return;
-        setPushToken(token);
-        setActivityStartedAt(startedAt);
-      },
-      (action) => mobileAnalytics.track("live_activity_action", { action }),
-    );
-    return sync.current;
+  const dismissals = useRef<LiveActivityDismissals | null>(null);
+  const shownFailures = useRef(new WeakMap<AgentLiveActivityProps, LiveActivityFailure>());
+  const shownUnread = useRef(new WeakMap<AgentLiveActivityProps, LiveActivityUnread[]>());
+  const savedDismissals = useCallback(() => {
+    dismissals.current ??= loadLiveActivityDismissals();
+    return dismissals.current;
   }, []);
+  const [unacknowledged, setUnacknowledged] = useState<readonly LiveActivityFailure[]>(() =>
+    live ? savedDismissals().dismissed : [],
+  );
+  const updateDismissals = useCallback((next: LiveActivityDismissals) => {
+    dismissals.current = next;
+    saveLiveActivityDismissals(next);
+    setUnacknowledged(next.dismissed);
+  }, []);
+  const hideDismissedFailures = useCallback(() => {
+    if (!live) return;
+    for (const failure of savedDismissals().dismissed) {
+      live.coordinator.resolveAction({ type: "dismiss-failure", ...failure });
+    }
+  }, [live, savedDismissals]);
 
-  /** The number of pictures when old files were last deleted. */
+  const syncFor = useCallback(
+    (native: AgentLiveActivityNative) => {
+      sync.current ??= new LiveActivitySync(native.starter, {
+        pushToken: (token, startedAt) => {
+          if (disposed.current) return;
+          setPushToken(token);
+          setActivityStartedAt(startedAt);
+        },
+        change: (action) => mobileAnalytics.track("live_activity_action", { action }),
+        shown: (props, startedAt) => {
+          if (disposed.current) return;
+          const failure = props ? shownFailures.current.get(props) : undefined;
+          const pushServer = pushServerRef.current;
+          const otherServerPushes = !foregroundRef.current && pushServer !== null && pushServer !== failure?.serverId;
+          const shown = failure && startedAt !== null && !otherServerPushes ? { failure, startedAt } : null;
+          const unread = props ? shownUnread.current.get(props) : undefined;
+          const shownUnreadNow = unread && startedAt !== null ? { unread, startedAt } : null;
+          const saved = savedDismissals();
+          if (JSON.stringify([shown, shownUnreadNow]) === JSON.stringify([saved.shown, saved.shownUnread])) return;
+          updateDismissals({ ...saved, shown, shownUnread: shownUnreadNow });
+        },
+        dismissed: (startedAt) => {
+          if (disposed.current) return;
+          const saved = savedDismissals();
+          const swipedAt = (shownAt: number) =>
+            (startedAt === null || startedAt === shownAt) && Date.now() - shownAt < RESTART_AFTER_MS;
+          const shown = saved.shown;
+          const swiped = shown !== null && swipedAt(shown.startedAt);
+          const unread = saved.shownUnread;
+          const swipedUnread = unread !== null && swipedAt(unread.startedAt);
+          if (swiped || swipedUnread) {
+            const known = swiped && saved.dismissed.some((failure) => sameLiveActivityFailure(failure, shown.failure));
+            updateDismissals({
+              shown: swiped ? null : saved.shown,
+              dismissed: swiped && !known ? [...saved.dismissed, shown.failure] : saved.dismissed,
+              shownUnread: swipedUnread ? null : saved.shownUnread,
+              dismissedUnread: swipedUnread ? unread.unread : saved.dismissedUnread,
+            });
+          }
+          if (swiped) hideDismissedFailures();
+          void Promise.resolve().then(() => publishRef.current());
+        },
+      });
+      return sync.current;
+    },
+    [savedDismissals, updateDismissals, hideDismissedFailures],
+  );
+
   const keptAvatars = useRef(0);
+  const drawingAvatars = useRef(0);
+  const avatarsListed = useRef(false);
   const keepAvatars = useCallback(() => {
+    if (!avatarsListed.current || drawingAvatars.current > 0) return;
     keptAvatars.current = avatars.current.size;
     live?.native.removeAvatars(new Set([...avatars.current.values()].filter((file) => file !== null)));
   }, [live]);
 
-  // `drawBloub` publishes when a picture is ready, and `publish` asks for the pictures it lacks, so
-  // neither depends on the other.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      avatarsListed.current = true;
+      keepAvatars();
+    }, AVATAR_PRUNE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [keepAvatars]);
+
   const publishRef = useRef<() => void>(() => undefined);
-  /**
-   * Draws the plush of an agent with the face of `mood` into the App Group, the first time it is
-   * needed. Until then the activity shows the mode symbol.
-   */
   const drawBloub = useCallback(
-    async (agent: Pick<DynamicIslandAgentIdentity, "avatarSeed" | "avatarHue">, mood: LiveActivityMood) => {
+    async (agent: BloubAgent, mood: LiveActivityMood) => {
       if (!live) return;
-      const file = liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, mood);
+      const color = agent.avatarColor ?? null;
+      const file = liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, mood, color);
       if (avatars.current.has(file)) return;
-      if (live.native.hasAvatar(file)) {
+      avatars.current.set(file, null);
+      if (await live.native.hasAvatar(file)) {
+        if (disposed.current) return;
         avatars.current.set(file, file);
+        publishRef.current();
         return;
       }
-      avatars.current.set(file, null);
       let written: string | null = null;
       try {
-        const dataUrl = await live.native.renderBloub(agent.avatarSeed, agent.avatarHue, mood);
+        const dataUrl = await live.native.renderBloub(agent.avatarSeed, agent.avatarHue, mood, color);
         if (disposed.current) return;
-        const base = liveActivityFileName(["bloub", agent.avatarSeed, String(agent.avatarHue ?? ""), mood]);
+        const base = liveActivityBloubName(agent.avatarSeed, agent.avatarHue, mood, color);
         written = live.native.saveAvatar(base, dataUrl);
-      } catch {
-        // Without the picture the activity shows the mode symbol.
-      }
+      } catch {}
       avatars.current.set(file, written);
       if (written) publishRef.current();
     },
     [live],
   );
 
-  /** The file of a drawn plush, or "" while it is drawn. */
   const bloubFile = useCallback(
-    (agent: Pick<DynamicIslandAgentIdentity, "avatarSeed" | "avatarHue">, mood: LiveActivityMood): string => {
-      const file = liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, mood);
+    (agent: BloubAgent, mood: LiveActivityMood): string => {
+      const file = liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, mood, agent.avatarColor ?? null);
       const saved = avatars.current.get(file);
       if (saved !== undefined) return saved ?? "";
       void drawBloub(agent, mood);
@@ -238,96 +290,141 @@ export function useLiveActivity({
     [drawBloub],
   );
 
-  /** The `force` skips the background interval, for the stale date that the app must send before iOS suspends it. */
+  const drawAwayFace = useCallback(
+    (agent: BloubAgent) => {
+      const file = awayFaceFile(agent);
+      if (!file) return;
+      void drawBloub(agent, AWAY_COLOR_MOOD).then(() => {
+        const written = avatars.current.get(file);
+        if (written) setPhotos((current) => (current[file] === written ? current : { ...current, [file]: written }));
+      });
+    },
+    [drawBloub],
+  );
+
   const publish = useCallback(
     (force = false) => {
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
       if (!live || !received.current || disposed.current) return;
       const preference = useLiveActivitiesPreference.getState();
-      // Wait for the stored choice, so a user who turned them off sees no activity at launch.
       if (!preference.ready) return;
       if (!preference.enabled) {
         void syncFor(live.native).show(null);
         return;
       }
-      // The same for a server that the user muted. Its load publishes again.
       const hiddenServers = hiddenRef.current;
       if (!hiddenServers) return;
-      // The buttons need the keys. Their load publishes again.
       const phoneSecret = secretRef.current;
       if (!phoneSecret) return;
+      if (!force && hostOwnsShownActivity()) return;
       const shownOrder = serverOrder.current.filter((serverId) => !hiddenServers.has(serverId));
       const presentation = live.coordinator.presentation(shownOrder);
-      const { unreadAgentIds, unreadCounts } = liveState.get();
+      if (REQUEST_MODES.has(presentation.mode) && unconfirmed.current.has(presentation.serverId)) return;
+      const { unreadAgentIds, unreadCounts, firstUnreadMessageIds } = liveState.get();
       const unread = new Set(unreadAgentIds);
       const servers = new Set(shownOrder);
+      const unreadAgents = agentsRef.current
+        .filter(
+          (agent) =>
+            unread.has(agent.id) &&
+            servers.has(agent.serverId) &&
+            !live.coordinator.mutedAgentIds(agent.serverId).has(agent.id),
+        )
+        .map((agent) => ({
+          id: agent.id,
+          serverId: agent.serverId,
+          name: agent.name,
+          avatarSeed: agent.avatarSeed,
+          avatarHue: agent.avatarHue,
+          avatarUrl: agent.avatarUrl ?? null,
+          count: Math.max(1, unreadCounts[agent.id] ?? 1),
+        }));
+      const unreadNow = unreadAgents.map((agent) => ({
+        serverId: agent.serverId,
+        agentId: agent.id,
+        count: agent.count,
+        firstMessageId: firstUnreadMessageIds[agent.id] ?? null,
+      }));
+      const activitySync = syncFor(live.native);
+      const savedSwipes = savedDismissals();
+      const dismissedUnread = stillDismissedUnread(savedSwipes.dismissedUnread, unreadNow);
+      if (JSON.stringify(dismissedUnread) !== JSON.stringify(savedSwipes.dismissedUnread)) {
+        updateDismissals({ ...savedSwipes, dismissedUnread });
+      }
+      const cardShown = live.native.starter.getInstances().some((activity) => activity.isActive());
+      if (presentation.mode === "message" && !cardShown && unreadAllDismissed(dismissedUnread, unreadNow)) {
+        void activitySync.show(null);
+        return;
+      }
       const props = liveActivityView(presentation, {
         t: currentText().t,
-        agentColor: avatarHeadColor,
+        agentColor: (agent) =>
+          avatarHeadColor(agent.avatarSeed, agent.avatarHue, agentAvatarColor(presentation.serverId, agent)),
         avatar,
-        unreadAgents: agentsRef.current
-          // An agent with its notifications off is not in the island, so it is not in the list.
-          .filter(
-            (agent) =>
-              unread.has(agent.id) &&
-              servers.has(agent.serverId) &&
-              !live.coordinator.mutedAgentIds(agent.serverId).has(agent.id),
-          )
-          .map((agent) => ({
-            id: agent.id,
-            serverId: agent.serverId,
-            name: agent.name,
-            avatarSeed: agent.avatarSeed,
-            avatarHue: agent.avatarHue,
-            avatarUrl: agent.avatarUrl ?? null,
-            count: Math.max(1, unreadCounts[agent.id] ?? 1),
-          })),
-        // Only the host that the buttons answer can sign them too.
+        unreadAgents,
         actionKey: liveActivityHostKeys(phoneSecret, presentation.serverId).keys.action,
-        // A question, an approval or the work of a side thread opens that thread.
         threadId: live.coordinator.requestThreadId(presentation) ?? workingThread(),
         redact: redactText,
+        planStep: (agentId, turnId) => live.coordinator.planStep(presentation.serverId, agentId, turnId),
       });
       if (avatars.current.size !== keptAvatars.current) keepAvatars();
       const mode = props?.mode ?? null;
       const wait = lastPublish.current.at + BACKGROUND_PUBLISH_INTERVAL_MS - Date.now();
-      // A change of mode, such as the end of a turn, is the update that matters most. It never waits.
       if (!force && !foregroundRef.current && mode === lastPublish.current.mode && wait > 0) {
         timer.current = setTimeout(() => publish(), wait);
         return;
       }
       lastPublish.current = { mode, at: Date.now() };
-      void syncFor(live.native).show(
-        props && fitLiveActivityProps(props),
-        foregroundRef.current ? undefined : staleDate.current,
-      );
+      const fitted = props && fitLiveActivityProps(props);
+      if (fitted && presentation.mode === "failed") {
+        shownFailures.current.set(fitted, {
+          serverId: presentation.serverId,
+          agentId: presentation.item.agent.id,
+          turnId: presentation.item.turnId,
+        });
+      }
+      if (fitted && presentation.mode === "message") shownUnread.current.set(fitted, unreadNow);
+      void activitySync.show(fitted, foregroundRef.current ? undefined : staleDate.current);
+
+      function hostOwnsShownActivity(): boolean {
+        if (!isAndroid || foregroundRef.current || !live) return false;
+        const hostServer = hostRegistered.current;
+        if (hostServer === null || hostServer !== pushServerRef.current) return false;
+        return live.native.starter.getInstances().length > 0;
+      }
 
       function workingThread(): string | null {
         const working = live?.coordinator.workingTurn(presentation);
         return working ? sideThreadOfTurnRef.current(presentation.serverId, working.agentId, working.turnId) : null;
       }
 
+      function agentAvatarColor(serverId: string, shown: DynamicIslandAgentIdentity): AvatarColor | null {
+        const known = agentsRef.current.find((agent) => agent.serverId === serverId && agent.id === shown.id);
+        return known?.avatarColor ?? shown.avatarColor ?? null;
+      }
+
       function avatar(serverId: string, agent: DynamicIslandAgentIdentity, mood: LiveActivityMood): string {
         if (!live) return "";
-        // The app avatar without a photo is the plush. Its picture is drawn once for each face.
-        if (!agent.avatarUrl) return bloubFile(agent, mood);
+        const colored = { ...agent, avatarColor: agentAvatarColor(serverId, agent) };
+        if (!agent.avatarUrl) {
+          drawAwayFace(colored);
+          return bloubFile(colored, mood);
+        }
         const name = photoName(serverId, agent.id, agent.avatarUrl);
         const saved = avatars.current.get(name);
         if (saved) return saved;
         if (saved === undefined) loadPhotoRef.current(serverId, agent.id, agent.avatarUrl);
-        // As in the app, the plush shows while the photo loads, or when it cannot load.
-        return bloubFile(agent, mood);
+        return bloubFile(colored, mood);
       }
     },
-    [live, liveState, syncFor, bloubFile, keepAvatars],
+    [live, liveState, syncFor, bloubFile, drawAwayFace, keepAvatars, savedDismissals, updateDismissals],
   );
   publishRef.current = () => {
     if (!foregroundRef.current) publish();
     else timer.current ??= setTimeout(publish, PUBLISH_DELAY_MS);
   };
 
-  /** Loads an agent photo into the App Group, then publishes again with it. */
   const loadPhoto = useCallback(
     (serverId: string, agentId: string, avatarUrl: string) => {
       if (!live) return;
@@ -346,7 +443,6 @@ export function useLiveActivity({
           if (!foregroundRef.current) publish();
           else timer.current ??= setTimeout(publish, PUBLISH_DELAY_MS);
         })
-        // Without the photo the activity shows the mode symbol.
         .catch(() => undefined);
     },
     [live, keepAvatars, publish],
@@ -354,25 +450,73 @@ export function useLiveActivity({
   loadPhotoRef.current = loadPhoto;
 
   const schedule = useCallback(() => {
-    // In the background iOS can suspend the app before a timer fires, and the last event, such as
-    // the end of a turn, would never reach the activity. So the background publishes at once.
     if (!foregroundRef.current) publish();
     else timer.current ??= setTimeout(publish, PUBLISH_DELAY_MS);
   }, [publish]);
 
   const applyTeamEvent = useCallback(
     (serverId: string, event: AgentEvent | TeamRealtimeEvent) => {
-      if (!live || !isAgentEvent(event)) return;
+      if (!live) return;
+      const waiting = unconfirmed.current.get(serverId);
+      const confirms = waiting === "any" || (waiting !== undefined && event.type === waiting);
+      if (confirms) {
+        unconfirmed.current.delete(serverId);
+        showUnconfirmed();
+      }
+      if (!isAgentEvent(event)) {
+        if (confirms) schedule();
+        return;
+      }
       received.current = true;
-      // Unread replies come from the host read state, so no server counts its own arrivals.
       live.coordinator.applyEvent({ serverId, event }, serverId);
+      hideDismissedFailures();
       schedule();
     },
-    [live, schedule],
+    [live, schedule, hideDismissedFailures, showUnconfirmed],
   );
 
-  // The keys seal host updates and sign the buttons. Each button link is checked with the key of
-  // the host that it answers.
+  const serverStates = useRef(new Map<string, MobileServer["state"]>());
+  useEffect(() => {
+    const previous = serverStates.current;
+    serverStates.current = new Map(servers.map((server) => [server.id, server.state]));
+    let changed = false;
+    for (const serverId of unconfirmed.current.keys()) {
+      if (serverStates.current.has(serverId)) continue;
+      unconfirmed.current.delete(serverId);
+      changed = true;
+    }
+    for (const server of servers) {
+      if (server.state === "online" || previous.get(server.id) !== "online") continue;
+      unconfirmed.current.set(server.id, "runtime-snapshot");
+      changed = true;
+    }
+    if (changed) showUnconfirmed();
+  }, [servers, showUnconfirmed]);
+
+  const acknowledging = useRef(new Set<string>());
+  useEffect(() => {
+    if (!live || !foreground) return;
+    for (const failure of unacknowledged) {
+      const key = JSON.stringify([failure.serverId, failure.agentId, failure.turnId]);
+      const server = servers.find((candidate) => candidate.id === failure.serverId);
+      if (server?.state !== "online" || acknowledging.current.has(key)) continue;
+      acknowledging.current.add(key);
+      void post(failure.serverId, TEAM_API_ROUTES.agent.failuresAcknowledge(failure.agentId), {
+        turnId: failure.turnId,
+      })
+        .then(
+          () => {
+            if (disposed.current) return;
+            const saved = savedDismissals();
+            const dismissed = saved.dismissed.filter((other) => !sameLiveActivityFailure(other, failure));
+            updateDismissals({ ...saved, dismissed });
+          },
+          () => undefined,
+        )
+        .finally(() => acknowledging.current.delete(key));
+    }
+  }, [live, foreground, unacknowledged, servers, post, savedDismissals, updateDismissals]);
+
   useEffect(() => {
     if (!live) return;
     let cancelled = false;
@@ -382,7 +526,6 @@ export function useLiveActivity({
         setSecret(phoneSecret);
         setLiveActivityLinkKeys((serverId) => liveActivityHostKeys(phoneSecret, serverId).keys.action);
       },
-      // Without the keys the activity has no buttons, and only this app updates it.
       () => undefined,
     );
     return () => {
@@ -394,8 +537,6 @@ export function useLiveActivity({
     if (secret) publish();
   }, [secret, publish]);
 
-  // The widget opens the updates of the active host only, with the two keys in its layout. A host
-  // that the phone used before cannot update the activity after a change of host.
   useEffect(() => {
     if (!live || !secret) return;
     const { t } = currentText();
@@ -408,7 +549,6 @@ export function useLiveActivity({
 
   useEffect(() => {
     if (!live) return;
-    // The store changes many times in one turn. Reading it here does not re-render the workspace.
     const applyUnread = () => {
       const { unreadAgentIds, unreadCounts } = liveState.get();
       const unread = new Set(unreadAgentIds);
@@ -429,7 +569,11 @@ export function useLiveActivity({
     let shown = liveState.get();
     return liveState.subscribe(() => {
       const next = liveState.get();
-      if (next.unreadAgentIds === shown.unreadAgentIds && next.unreadCounts === shown.unreadCounts) return;
+      const unchanged =
+        next.unreadAgentIds === shown.unreadAgentIds &&
+        next.unreadCounts === shown.unreadCounts &&
+        next.firstUnreadMessageIds === shown.firstUnreadMessageIds;
+      if (unchanged) return;
       shown = next;
       applyUnread();
     });
@@ -437,16 +581,20 @@ export function useLiveActivity({
 
   useEffect(() => (live ? onLiveActivityAction(setRequest) : undefined), [live]);
 
-  // A button opens the app, which reconnects first. The answer waits for its server to be online.
   useEffect(() => {
     if (!live || !request || !foreground || !resumed) return;
     const { action, command } = request;
     const server = servers.find((candidate) => candidate.id === action.serverId);
-    if (server && server.state !== "online") return;
+    if (server && (server.state !== "online" || waitingServers.get(server.id) === "runtime-snapshot")) return;
     setRequest(null);
-    // The user removed the server after the activity showed it.
     if (!server) return;
-    const perform = () =>
+    const closed = () =>
+      (action.type === "respond-approval" || action.type === "answer-prompt") &&
+      !unconfirmed.current.has(action.serverId) &&
+      live.coordinator.requestClosed(action);
+    if (closed()) return;
+    const perform = () => {
+      if (closed()) return;
       void performAction(action, post).then(
         () => {
           if (disposed.current) return;
@@ -460,12 +608,11 @@ export function useLiveActivity({
           showFailureAlert(error, "other", t(title), errorMessage(error, t(fallback)));
         },
       );
+    };
     if (action.type !== "respond-approval" || action.decision !== "accept") {
       perform();
       return;
     }
-    // iOS can hide the command on a locked screen, and the tap then unlocks straight into the app.
-    // So the user sees the command here before the host runs it. The signed link carries it.
     const { t } = currentText();
     if (!command) {
       showFailureAlert(
@@ -476,14 +623,12 @@ export function useLiveActivity({
       );
       return;
     }
-    Alert.alert(t("mobile.liveActivity.confirm.title"), command, [
+    showConfirmSheet(t("mobile.liveActivity.confirm.title"), command, [
       { text: t("mobile.liveActivity.confirm.cancel"), style: "cancel" },
       { text: t("mobile.liveActivity.confirm.approve"), onPress: perform },
     ]);
-  }, [live, request, servers, post, schedule, foreground, resumed]);
+  }, [live, request, servers, waitingServers, post, schedule, foreground, resumed]);
 
-  // Settings can turn Live Activities off and on. The change shows at once.
-  // A subscription, not a hook: the setting must not re-render the workspace.
   const [enabled, setEnabled] = useState(() => {
     const preference = useLiveActivitiesPreference.getState();
     return preference.ready && preference.enabled;
@@ -499,10 +644,19 @@ export function useLiveActivity({
     [publish],
   );
 
-  // The notification settings of each server also decide whether the Live Activity shows it: the level
-  // that the user chose for all of their devices, or this phone's level, and this phone's mute. A change
-  // shows at once, and the activity ends when no server that it can show has anything to show.
-  // A subscription, not a hook: a change that shows no other server must not re-render the workspace.
+  useEffect(() => {
+    if (!live) return;
+    const apply = () => {
+      const synced = useSyncedNotificationLevels.getState().servers;
+      for (const serverId of serverIds) live.coordinator.setQuietAgentIds(serverId, mutedAgentIds(synced[serverId]));
+      publish();
+    };
+    apply();
+    return useSyncedNotificationLevels.subscribe((state, previous) => {
+      if (state.servers !== previous.servers) apply();
+    });
+  }, [live, serverIds, publish]);
+
   useEffect(() => {
     let muteEnd: ReturnType<typeof setTimeout> | null = null;
     const apply = () => {
@@ -519,8 +673,6 @@ export function useLiveActivity({
         next = new Set(
           settings.filter(([, setting]) => !showsInLiveActivity(setting, now)).map(([serverId]) => serverId),
         );
-        // A timed mute ends with no change of the settings. While iOS suspends the app, the timer
-        // waits, and it runs when the app runs again.
         const ends = settings.flatMap(([, setting]) => {
           const until = mutedUntil(setting, now);
           return until !== null && Number.isFinite(until) ? [until] : [];
@@ -547,18 +699,18 @@ export function useLiveActivity({
     };
   }, [serverIds, publish]);
 
-  // The app can be suspended at any moment after it leaves the foreground: publish the stale date now.
   useEffect(() => {
     staleDate.current = foreground ? undefined : new Date(Date.now() + STALE_AFTER_BACKGROUND_MS);
-    // The host could update or end the activity while the app was away. Show the app state again.
-    if (foreground) sync.current?.forget();
+    if (foreground) {
+      for (const serverId of serverOrder.current) {
+        if (!unconfirmed.current.has(serverId)) unconfirmed.current.set(serverId, "any");
+      }
+      showUnconfirmed();
+      sync.current?.forget();
+    }
     publish(!foreground);
-  }, [foreground, publish]);
+  }, [foreground, publish, showUnconfirmed]);
 
-  // The active host gets the push token while the app runs, and a flag when the app goes away.
-  // A server that goes offline keeps the token: in the background the app stops its connections,
-  // and that is when the host needs the token. The request then fails, and the host also counts the
-  // closed connection as away. A host that the Live Activity does not show must not update it.
   const pushServerId =
     live &&
     enabled &&
@@ -570,68 +722,119 @@ export function useLiveActivity({
     supportsPush(activeServerId)
       ? activeServerId
       : null;
-  // The notification registration tells this host when the activity started.
+  pushServerRef.current = pushServerId;
+  const removals = useRef<LiveActivityRemovals | null>(null);
+  useEffect(() => {
+    if (!live) return;
+    const created = new LiveActivityRemovals({
+      storage: liveActivityRegistrationFile,
+      remove: (serverId) =>
+        new Promise<void>((resolve, reject) => {
+          void enqueueRegistration(() => postRef.current(serverId, PUSH_ROUTES.remove, {}).then(resolve, reject));
+        }),
+    });
+    removals.current = created;
+    return () => {
+      removals.current = null;
+      created.clear();
+    };
+  }, [live, enqueueRegistration]);
+  const wasForeground = useRef(false);
+  useEffect(() => {
+    const current = removals.current;
+    if (!current) return;
+    const retryNow = foreground && !wasForeground.current;
+    wasForeground.current = foreground;
+    void current.observe({
+      known: serversReady ? new Set(servers.map((server) => server.id)) : null,
+      online: new Set(servers.filter((server) => server.state === "online").map((server) => server.id)),
+      retryNow,
+    });
+  }, [servers, serversReady, foreground]);
+  useEffect(() => {
+    const removeWhenOff = (state: { ready: boolean; enabled: boolean }) => {
+      if (state.ready && !state.enabled) void removals.current?.removeAll();
+    };
+    removeWhenOff(useLiveActivitiesPreference.getState());
+    return useLiveActivitiesPreference.subscribe((state, previous) => {
+      if (state.ready !== previous.ready || state.enabled !== previous.enabled) removeWhenOff(state);
+    });
+  }, []);
+  useEffect(() => {
+    if (!live || foreground || !pushServerId) return;
+    const saved = savedDismissals();
+    if (saved.shown && saved.shown.failure.serverId !== pushServerId) updateDismissals({ ...saved, shown: null });
+  }, [live, foreground, pushServerId, savedDismissals, updateDismissals]);
   useEffect(() => {
     useLiveActivityHost.setState({ serverId: pushServerId, startedAt: pushServerId ? activityStartedAt : null });
     return () => useLiveActivityHost.setState({ serverId: null, startedAt: null });
   }, [pushServerId, activityStartedAt]);
-  // The request needs the connection. When it comes back, the phone tells the host again.
   const pushServerOnline = servers.some((server) => server.id === pushServerId && server.state === "online");
   useEffect(() => {
     if (!live) return;
     const previous = registered.current;
     if (previous && previous.serverId !== pushServerId) {
       registered.current = null;
-      // The host also forgets it when the session ends, so a failed request leaves nothing behind.
-      void enqueueRegistration(() => post(previous.serverId, LIVE_ACTIVITY_PUSH_ROUTES.remove, {}));
+      hostRegistered.current = null;
+      void removals.current?.remove(previous.serverId);
     }
-    // A host that restarts keeps registrations in memory only, so a new connection registers again.
     if (!pushServerOnline && registered.current) registered.current = { ...registered.current, key: "" };
     if (!pushServerId || !pushServerOnline || !pushToken || !secret || !environment) return;
     let cancelled = false;
     const serverAgents = agentsRef.current.filter((agent) => agent.serverId === pushServerId);
     void (async () => {
-      // The host names only pictures that exist, so the phone draws each face before the host needs it.
-      // The host names the plush of an agent whose photo it was not given, so a photo agent has its
-      // plush too.
       let drawn = 0;
-      for (const agent of serverAgents) {
-        if (agent.avatarUrl) loadPhotoRef.current(pushServerId, agent.id, agent.avatarUrl);
-        for (const mood of LIVE_ACTIVITY_MOODS) {
-          if (avatars.current.has(liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, mood))) continue;
-          await drawBloub(agent, mood);
-          drawn += 1;
-          if (drawn % BLOUBS_PER_PAUSE === 0) await new Promise((resolve) => setTimeout(resolve, 0));
-          if (cancelled) return;
+      drawingAvatars.current += 1;
+      try {
+        for (const agent of serverAgents) {
+          if (agent.avatarUrl) loadPhotoRef.current(pushServerId, agent.id, agent.avatarUrl);
+          else drawAwayFace(agent);
+          for (const mood of LIVE_ACTIVITY_MOODS) {
+            if (avatars.current.has(liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, mood))) continue;
+            await drawBloub({ avatarSeed: agent.avatarSeed, avatarHue: agent.avatarHue }, mood);
+            drawn += 1;
+            if (drawn % BLOUBS_PER_PAUSE === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+            if (cancelled) return;
+          }
         }
+      } finally {
+        drawingAvatars.current -= 1;
       }
+      avatarsListed.current = true;
       keepAvatars();
-      const registration: LiveActivityPushRegistration = {
+      const common: AndroidLiveActivityPushRegistration = {
         serverId: pushServerId,
         token: pushToken,
-        environment,
         secret: encodeLiveActivityBytes(liveActivityHostKeys(secret, pushServerId).secret),
         locale: currentLocale(),
         away: !foreground,
         photos: serverAgents.flatMap((agent) => {
-          const file = agent.avatarUrl ? photos[photoName(pushServerId, agent.id, agent.avatarUrl)] : undefined;
+          const awayFace = awayFaceFile(agent);
+          const file = agent.avatarUrl
+            ? photos[photoName(pushServerId, agent.id, agent.avatarUrl)]
+            : awayFace
+              ? photos[awayFace]
+              : undefined;
           return file ? [{ agentId: agent.id, file }] : [];
         }),
       };
+      const registration: AndroidLiveActivityPushRegistration | LiveActivityPushRegistration = isAndroid
+        ? common
+        : { ...common, environment };
       const key = JSON.stringify(registration);
       await enqueueRegistration(async () => {
         if (cancelled || disposed.current || registered.current?.key === key) return;
-        // Recorded before the request, so a change of host or a sign-out during it queues its removal.
         registered.current = { serverId: pushServerId, key: "" };
+        removals.current?.register(pushServerId);
         try {
-          await post(pushServerId, LIVE_ACTIVITY_PUSH_ROUTES.register, { ...registration });
+          await post(pushServerId, PUSH_ROUTES.register, { ...registration });
         } catch {
-          // The activity then shows its last state until the app returns, and marks it out of date.
           return;
         }
-        // A newer run of this effect sends its own registration and records it.
         if (!cancelled && registered.current?.serverId === pushServerId) {
           registered.current = { serverId: pushServerId, key };
+          hostRegistered.current = pushServerId;
+          removals.current?.register(pushServerId);
         }
       });
     })().catch(() => undefined);
@@ -649,6 +852,7 @@ export function useLiveActivity({
     photos,
     post,
     drawBloub,
+    drawAwayFace,
     keepAvatars,
     enqueueRegistration,
   ]);
@@ -659,29 +863,28 @@ export function useLiveActivity({
       disposed.current = true;
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
-      // Sign-out removes the workspace. The activity must not keep its agents, messages, and actions,
-      // and the host of that workspace must not update the next one.
       resetLiveActivityActions();
       const previous = registered.current;
       registered.current = null;
+      hostRegistered.current = null;
       if (previous) {
-        void enqueueRegistration(() => postRef.current(previous.serverId, LIVE_ACTIVITY_PUSH_ROUTES.remove, {}));
+        void enqueueRegistration(() => postRef.current(previous.serverId, PUSH_ROUTES.remove, {}));
       }
       void resetLiveActivitySecret().catch(() => undefined);
       if (!live) return;
+      live.native.setSealKeys(null, unreadableProps(currentText().t));
       live.native.removeAvatars(new Set());
-      // The files are gone, so the next mount draws and loads them again. Fast Refresh keeps the refs.
       avatars.current.clear();
       keptAvatars.current = 0;
       setPhotos({});
       void syncFor(live.native).show(null);
+      updateDismissals(emptyLiveActivityDismissals());
     };
-  }, [live, syncFor, enqueueRegistration]);
+  }, [live, syncFor, enqueueRegistration, updateDismissals]);
 
   return applyTeamEvent;
 }
 
-/** The view the widget shows when it cannot open a host update, such as after sign-out. */
 function unreadableProps(t: MobileTranslate): AgentLiveActivityProps {
   return {
     mode: "working",
@@ -709,7 +912,6 @@ function unreadableProps(t: MobileTranslate): AgentLiveActivityProps {
   };
 }
 
-/** The Alert title and the fallback message for an action that the host did not accept. */
 const ACTION_FAILURES: Record<LiveActivityAction["type"], readonly [MobileTextKey, MobileTextKey]> = {
   "open-agent": ["mobile.liveActivity.error.openChat", "mobile.liveActivity.error.openChatFallback"],
   "open-failure": ["mobile.liveActivity.error.clearFailure", "mobile.liveActivity.error.clearFailureFallback"],
@@ -741,7 +943,12 @@ function performAction(
   }
 }
 
-/** The picture name of an agent photo. It changes with the photo version. */
+function awayFaceFile(agent: BloubAgent): string | null {
+  return agent.avatarColor
+    ? liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, AWAY_COLOR_MOOD, agent.avatarColor)
+    : null;
+}
+
 function photoName(serverId: string, agentId: string, avatarUrl: string): string {
   return liveActivityFileName([serverId, agentId, avatarVersion(avatarUrl)]);
 }
@@ -750,7 +957,6 @@ function avatarVersion(avatarUrl: string): string {
   try {
     return new URL(avatarUrl).searchParams.get("v") ?? "";
   } catch {
-    // The host sends a URL. Without a version, the photo is not loaded again after a change.
     return "";
   }
 }

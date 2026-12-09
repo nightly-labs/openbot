@@ -1,4 +1,5 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { useEffect, useRef } from "react";
 import { TextInput, type TextInputInstance, useWindowDimensions, View } from "react-native";
@@ -25,28 +26,22 @@ const NAME_IDEAS = [
   "mobile.onboarding.name.idea3",
   "mobile.onboarding.name.idea4",
 ] as const;
-// The ideas come in right after the step, quickly one after another.
 const NAME_IDEA_STAGGER_MS = 40;
-// The keyboard opens when the step has stopped moving.
 const FOCUS_DELAY_MS = 380;
 
-/**
- * The agent asks for its name and says it back while the user types it. The name is large, centred
- * text with no box around it; the cursor wears the agent's colour.
- */
 export function NameStep({
   motion,
   color,
   name,
+  error,
   onNameChange,
   onContinue,
 }: {
   motion: OnboardingMotion;
-  /** The colour of the agent. */
   color: string;
   name: string;
+  error: string | null;
   onNameChange: (name: string) => void;
-  /** The return key goes on, as the main action does. */
   onContinue: () => void;
 }) {
   const { t } = useText();
@@ -55,7 +50,6 @@ export function NameStep({
   const [foreground, muted] = useThemeColor(["foreground", "muted"]);
   const input = useRef<TextInputInstance>(null);
   const trimmed = name.trim();
-  // Small phones keep the field and the ideas above the keyboard.
   const heroSize = height < 760 ? 100 : 132;
 
   useEffect(() => {
@@ -85,9 +79,7 @@ export function NameStep({
           ref={input}
           value={name}
           onChangeText={onNameChange}
-          onSubmitEditing={() => {
-            if (trimmed) onContinue();
-          }}
+          onSubmitEditing={onContinue}
           accessibilityLabel={t("mobile.onboarding.name.label")}
           placeholder={t("mobile.onboarding.name.placeholder")}
           placeholderTextColor={String(muted)}
@@ -101,6 +93,11 @@ export function NameStep({
           className="w-full font-sans font-semibold text-[30px]"
           style={{ color: String(foreground), paddingVertical: 8 }}
         />
+        {error ? (
+          <Typography.Paragraph type="body-xs" align="center" accessibilityRole="alert" className="text-danger-text">
+            {error}
+          </Typography.Paragraph>
+        ) : null}
       </Animated.View>
       <View className="mt-5 flex-row flex-wrap justify-center gap-2">
         {NAME_IDEAS.map((key, index) => {

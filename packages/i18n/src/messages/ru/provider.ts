@@ -79,6 +79,7 @@ export const messages = {
   "provider.aria.install": "Установить: {name}",
   "provider.aria.signIn": "Войти в {name}",
   "provider.aria.codeFallback": "Войти в {name} по коду",
+  "provider.aria.addressFallback": "Вставить адрес входа для {name}",
   "provider.aria.moreActions": "Другие действия для {name}",
 
   "provider.aria.use": "Использовать {name} в OpenBot",
@@ -109,10 +110,14 @@ export const messages = {
   "provider.codeLogin.pasteExpiresIn": "Ждём вас. Вход прекратится через {time}.",
   "provider.codeLogin.linkTitle": "Вход в {name} на другом устройстве",
   "provider.codeLogin.pageTitle": "Вход в {name}",
+  "provider.codeLogin.addressDescription": "Завершите вход в браузере. Это окно закроется, когда вход будет выполнен.",
   "provider.codeLogin.pageDescription": "Эта страница открыта в браузере на {host}. Войдите здесь.",
   "provider.codeLogin.relayStarting": "Запуск входа в {name} на {host}…",
   "provider.codeLogin.pageOpening": "Открываем страницу входа {name} на {host}…",
   "provider.codeLogin.linkStep": "Войдите в {name}. OpenBot продолжит сам.",
+  "provider.codeLogin.thisComputerDescription":
+    "Откройте эту ссылку в браузере на этом компьютере. OpenBot ждёт здесь.",
+  "provider.codeLogin.copyLink": "Копировать ссылку",
   "provider.codeLogin.chatgptDeviceSetting":
     "В ChatGPT на компьютере откройте настройки безопасности и включите вход по коду устройства для Codex. Для рабочего аккаунта его включает администратор рабочего пространства.",
   "provider.useApp.title": "Подключите {name} в приложении OpenBot",
@@ -134,11 +139,16 @@ export const messages = {
   "provider.picker.download": "Загрузка {name}",
   "provider.picker.search": "Поиск моделей",
   "provider.picker.noMatches": "Моделей по вашему запросу не найдено.",
+  "provider.picker.openrouterNoMatches":
+    "Моделей по вашему запросу не найдено. Настройки конфиденциальности, провайдеров и ограничений (guardrails) на openrouter.ai могут скрывать модели из этого списка.",
   "provider.picker.workspaceOnlyUnavailable":
     "Эти модели не работают с режимом «Рабочее пространство» в Windows и Linux. Чтобы использовать их, измените «Доступ» в настройках агента.",
   "provider.picker.olderModels": "Старые модели",
   "provider.picker.olderModelsList": "Старые модели {name}",
-  "provider.picker.noModels": "У {name} нет доступных моделей.",
+  "provider.picker.noModels":
+    "Здесь нет моделей {name}. Если они выключены, администратор может включить их в разделе «Настройки сервера» > «Провайдеры» > «{name}» > «Модели».",
+  "provider.picker.endpointModelsInCustom": "{name} запускает ваши эндпоинты. Их модели — на вкладке «Свой».",
+  "provider.picker.showCustomModels": "Показать модели",
   "provider.picker.museNoModels":
     "Muse не прислал моделей для этой учётной записи. Возможно, Muse недоступен в стране, где работает этот агент. Выберите модель другого провайдера.",
   "provider.picker.customEmpty":
@@ -156,6 +166,7 @@ export const messages = {
   "provider.picker.effort": "Усилие",
   "provider.picker.effortLabel": "Уровень усилий агента",
   "provider.picker.effortFixed": "{effort}, задаёт {provider}",
+  "provider.picker.effortLimited": "Настройки Claude или ваша организация ограничивают уровень до «{effort}».",
   "provider.picker.fast": "Быстро",
   "provider.picker.fastText": "Более быстрые ответы, больший расход",
   "provider.picker.speed": "Скорость",
@@ -193,6 +204,18 @@ export const messages = {
   "provider.claudeKey.description":
     "Сохраните API-ключ Anthropic на хосте. Anthropic списывает каждый запрос с кредитов API ключа, а не с тарифа Claude. Чтобы использовать его для агента, выберите аккаунт «API-ключ» в меню моделей агента. Если в Claude не выполнен вход, все агенты используют ключ.",
   "provider.claudeKey.label": "Ключ API Anthropic",
+  "provider.codexAccountKey.description":
+    "Codex сохраняет ключ на этом компьютере только для этого аккаунта. OpenAI списывает оплату за каждый запрос с ключа, а не с тарифа ChatGPT. Другие аккаунты не меняются.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex сохраняет ключ на хосте только для этого аккаунта. OpenAI списывает оплату за каждый запрос с ключа, а не с тарифа ChatGPT. Другие аккаунты не меняются.",
+  "provider.claudeAccountKey.description":
+    "Claude сохраняет ключ на этом компьютере только для этого аккаунта. Anthropic списывает оплату за каждый запрос с ключа, а не с тарифа Claude. Другие аккаунты не меняются.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude сохраняет ключ на хосте только для этого аккаунта. Anthropic списывает оплату за каждый запрос с ключа, а не с тарифа Claude. Другие аккаунты не меняются.",
+  "provider.geminiAccountKey.description":
+    "Gemini сохраняет ключ на этом компьютере только для этого аккаунта. Google списывает оплату за каждый запрос с ключа, а не с тарифа Google AI. Другие аккаунты не меняются.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini сохраняет ключ на хосте только для этого аккаунта. Google списывает оплату за каждый запрос с ключа, а не с тарифа Google AI. Другие аккаунты не меняются.",
   "provider.cursorKey.title": "Ключ API Cursor",
   "provider.cursorKey.description":
     "Каждый аккаунт Cursor после первого использует ключ API. Создайте ключ в панели Cursor в разделе Integrations и вставьте его сюда. Ключ сохраняется на этом компьютере.",
@@ -233,6 +256,7 @@ export const messages = {
   "provider.account.add": "Добавить аккаунт",
   "provider.account.addLabel": "Добавить ещё один аккаунт {name}",
   "provider.account.addWithCode": "Добавить аккаунт по коду",
+  "provider.account.addWithKey": "Добавить аккаунт по API-ключу",
   "provider.account.count": {
     one: "{count} аккаунт",
     few: "{count} аккаунта",
@@ -240,9 +264,11 @@ export const messages = {
     other: "{count} аккаунта",
   },
   "provider.account.numbered": "Аккаунт {number}",
+  "provider.account.apiKeyNumbered": "API-ключ {number}",
   "provider.account.apiKey": "API-ключ",
   "provider.account.listLabel": "Аккаунты {name}",
   "provider.account.usedBy": "Используют: {agents}",
+  "provider.account.sameEmail": "Тот же адрес эл. почты, что у {name}",
   "provider.account.failed": "Ошибка входа",
   "provider.account.moreActions": "Другие действия для {name}",
   "provider.account.renameLabel": "Имя: {name}",
@@ -270,6 +296,11 @@ export const messages = {
   "provider.account.pool": "Объединить аккаунты",
   "provider.account.poolDescription":
     "Агенты используют один аккаунт, пока он не приблизится к лимиту, а затем аккаунт, чей лимит сбросится раньше всех.",
+  "provider.account.poolStrategy": "Использование аккаунтов",
+  "provider.account.poolFillFirst": "Сначала заполнять",
+  "provider.account.poolSpread": "Распределять",
+  "provider.account.poolSpreadDescription":
+    "Агенты распределяются по аккаунтам, у которых осталось больше всего лимита. Агент меняет аккаунт, только когда у другого аккаунта намного больше запаса.",
   "provider.account.inUse": "Используется",
   "provider.account.notInPool": "Вне пула",
   "provider.account.leaveOutOfPool": "Исключить из пула",
@@ -285,18 +316,25 @@ export const messages = {
   "provider.settings.disconnectHost": "OpenBot выйдет из {provider} на сервере.",
   "provider.settings.geminiKeyReplacesAccount":
     "Вместо входа через Google используется сохранённый ключ Gemini API. Чтобы использовать тариф Google и его модели, удалите ключ.",
+  "provider.settings.museKeyInUse": "Muse использует этот ключ, а не ваш вход. Чтобы использовать вход, удалите ключ.",
   "provider.settings.versionInstalledByUser": "{version} · установлена вами",
   "provider.settings.versionDownloaded": "{version} · загружена OpenBot",
   "provider.settings.otherVersionInstalledByUser": "Не используется: {version} · установлена вами",
   "provider.settings.otherVersionDownloaded": "Не используется: {version} · загружена OpenBot",
+  "provider.settings.installedVersionIncomplete":
+    "Некоторым моделям нужен компонент, которого нет в этой версии. Загрузите версию OpenBot, чтобы использовать их.",
   "provider.settings.useInstalledVersion": "Использовать свою",
   "provider.settings.useDownloadedVersion": "Использовать от OpenBot",
   "provider.settings.cache": "Кэш",
   "provider.settings.promptCache": "Кэш промптов",
-  "provider.settings.promptCacheDescription": "Как долго Claude хранит контекст агента в кэше между ходами.",
+  "provider.settings.promptCacheDescription": "Как долго Claude и Pi хранят контекст агента в кэше между ходами.",
   "provider.settings.promptCacheHour": "1 час",
-  "provider.settings.promptCacheDefault": "По умолчанию Claude Code",
+  "provider.settings.promptCacheDefault": "По умолчанию у провайдера",
   "provider.settings.promptCacheLoadFailed": "Не удалось загрузить время кэша промптов этого сервера.",
+  "provider.settings.cacheExpiryCompaction": "Сжимать до истечения кэша",
+  "provider.settings.cacheExpiryCompactionDescription":
+    "Когда чат с контекстом от 100K токенов простаивает с кэшем на 1 час, агент сжимает контекст до истечения кэша. Тогда следующее сообщение не читает весь контекст заново без кэша.",
+  "provider.settings.cacheExpiryCompactionLoadFailed": "Не удалось загрузить настройку сжатия этого сервера.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Использовать мою настройку Claude Code",
   "provider.settings.claudeUserSetupDescription":
@@ -308,7 +346,10 @@ export const messages = {
   "provider.settings.compactWindow": "Сжимать чаты при",
   "provider.settings.compactWindowDescription":
     "Claude Code кратко излагает старые ходы чата, когда чат достигает этого размера. Меньше — ходы быстрее и дешевле. Больше — сохраняется больше деталей. Модель с меньшим окном сжимает на своём пределе.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "OpenBot кратко излагает старые ходы чата, когда чат достигает этого размера. Меньше — ходы быстрее и дешевле. Больше — сохраняется больше деталей. Модель с меньшим окном сжимает на своём пределе.",
   "provider.settings.compactWindowDefault": "По умолчанию Claude Code",
+  "provider.settings.compactWindowModelLimit": "Лимит модели",
   "provider.settings.compactWindowTokens": "{size} токенов",
   "provider.settings.compactWindowLoadFailed": "Не удалось загрузить размер сжатия этого сервера.",
   "provider.settings.environment": "Окружение",
@@ -356,4 +397,5 @@ export const messages = {
   "provider.settings.removeDownloadFailed": "Не удалось удалить загрузку.",
   "provider.settings.disconnectLocalOnly":
     "OpenBot выходит из {provider} на этом компьютере. {provider} CLI в терминале остаётся в своём аккаунте.",
+  "provider.settings.updateAll": "Обновить все",
 } as const satisfies PartialTranslation<typeof source>;

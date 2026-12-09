@@ -10,8 +10,10 @@ import {
   uiBlockAnswersFromResponse,
   uiBlockFallbackQuestions,
   uiBlockOutcomeText,
+  uiConfirmAnswersWithPreview,
 } from "@openbot/contracts/ui-blocks";
 import type { AgentProfile } from "@openbot/ui/data";
+import { HealthRequestCard } from "@openbot/ui/features/conversation/HealthRequestCard";
 import { MarkdownMessageText } from "@openbot/ui/features/conversation/MarkdownMessageText";
 import { UiBlockingBlock } from "@openbot/ui/features/conversation/ui-blocks/UiBlockingBlock";
 import type { VaultRequestScope } from "@openbot/ui/features/vault/VaultPanel";
@@ -21,25 +23,19 @@ import { createMemo, createSignal, onCleanup, Show } from "solid-js";
 import type { PromptAnswerOptions } from "./conversation-types";
 
 export interface UiBlockPromptProps {
-  /** A block the person answers through the prompt it sits beside. */
   block: ConversationUiBlock;
   agents: AgentProfile[];
-  /** The agent that asks, which a Vault request names. */
   agentId?: string | undefined;
   onSelectAgent: (agentId: string) => void;
   onOpenLink: (url: string) => void;
-  /**
-   * Sends the answers to the block's fallback questions through the prompt route. Absent for a block
-   * in the history, which only shows its stored state.
-   */
   onAnswer?: ((answers: Record<string, string[]>, options?: PromptAnswerOptions) => Promise<boolean>) | undefined;
-  /** The answer went through and the card shows it. */
+  canEditPreview?: boolean | undefined;
+  onUnsentPreviewChange?: ((text: string | undefined) => void) | undefined;
+  onUnsavedKeyChange?: ((save: (() => Promise<boolean>) | undefined) => void) | undefined;
   onAnswered?: (() => void) | undefined;
-  /** Gets the card's element, and undefined once the card is gone. */
   elementRef?: ((element: HTMLElement | undefined) => void) | undefined;
 }
 
-/** The form values of a Vault item, keyed by the field ids of `UI_VAULT_REQUEST_FIELDS`. */
 function vaultFormValues(input: VaultSaveInput): Record<string, string> {
   switch (input.kind) {
     case "login":
@@ -61,12 +57,11 @@ function vaultFormValues(input: VaultSaveInput): Record<string, string> {
   }
 }
 
-/** The `request_api_key` form with the choice of who can use the key, which the Vault card shows. */
 interface ApiKeyRequest {
-  /** The secret field, whose label is the name of the key. */
   keyFieldId: string;
   name: string;
   placeholder: string | undefined;
+  submit: string | undefined;
   scope: VaultRequestScope;
 }
 
@@ -82,28 +77,21 @@ function apiKeyRequestOf(block: ConversationUiBlock): ApiKeyRequest | undefined 
     keyFieldId: key.id,
     name: key.label ?? key.id,
     placeholder: "placeholder" in key ? key.placeholder : undefined,
+    submit: spec.submit,
     scope: { label: scope.label ?? scope.id, options: scope.options, value: scope.value ?? first },
   };
 }
 
-/**
- * An agent's blocking block as a card. The card's response goes out as the answers to the block's
- * fallback questions, the same way a client that only knows the questions answers, so the host
- * reads both alike. A skip answers every question with nothing.
- */
 export function UiBlockPrompt(props: UiBlockPromptProps) {
   const { t, format, errorMessage, sourceText } = useText();
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string>();
-  // What this client sent, shown frozen until the host's stored state replaces it.
   const [sent, setSent] = createSignal<UiBlockState>();
   onCleanup(() => props.elementRef?.(undefined));
   const stored = (): UiBlockState =>
     props.block.state.status === "pending" ? (sent() ?? props.block.state) : props.block.state;
-  // The host stores the outcome with English list commas; draw it again in the reader's language.
   const state = (): UiBlockState => {
     const current = stored();
-    // Only the host gives a closed block an outcome, as English source text, such as "Closed by a new message".
     if (current.status === "closed" && current.outcome) return { ...current, outcome: sourceText(current.outcome) };
     if (current.status !== "answered" || !current.response) return current;
     const outcome = uiBlockOutcomeText(props.block.spec, current.response, format.list);
@@ -134,13 +122,27 @@ export function UiBlockPrompt(props: UiBlockPromptProps) {
     props.onAnswered?.();
   }
 
-  function respond(response: UiBlockResponse): void {
+  let previewDraft: string | undefined;
+  const unsentPreview = () => {
+    const spec = props.block.spec;
+    return spec.type === "confirm" && previewDraft?.trim() && previewDraft !== spec.preview ? previewDraft : undefined;
+  };
+
+  function changePreviewDraft(draft: string | undefined): void {
+    previewDraft = draft;
+    props.onUnsentPreviewChange?.(unsentPreview());
+  }
+
+  function respond(response: UiBlockResponse, preview?: string): void {
     const spec = props.block.spec;
     const outcome = uiBlockOutcomeText(spec, response);
-    void send(uiBlockAnswersFromResponse(spec, response), {
+    props.onUnsentPreviewChange?.(undefined);
+    void send(uiConfirmAnswersWithPreview(spec, response, preview), {
       status: "answered",
       response,
       ...(outcome.trim() ? { outcome } : {}),
+    }).then(() => {
+      if (state().status === "pending") props.onUnsentPreviewChange?.(unsentPreview());
     });
   }
 
@@ -151,7 +153,6 @@ export function UiBlockPrompt(props: UiBlockPromptProps) {
 
   const apiKeyRequest = createMemo(() => apiKeyRequestOf(props.block));
 
-  /** The fields that the agent filled in, or the name of a requested API key. */
   const prefill = () => {
     const apiKey = apiKeyRequest();
     if (apiKey) return { name: apiKey.name };
@@ -162,7 +163,6 @@ export function UiBlockPrompt(props: UiBlockPromptProps) {
     );
   };
 
-  /** The answer of the form for the item, and the secret field ids, which the frozen state does not keep. */
   function itemAnswer(input: VaultSaveInput, scope: string | undefined): [Record<string, string>, readonly string[]] {
     const apiKey = apiKeyRequest();
     if (apiKey && input.kind === "apiKey")
@@ -173,10 +173,6 @@ export function UiBlockPrompt(props: UiBlockPromptProps) {
     return [vaultFormValues(input), UI_VAULT_SECRET_FIELDS];
   }
 
-  /**
-   * Sends the item as the form's answer. The host saves it to the Vault and gives the agent only its
-   * name. The frozen state keeps no secret value. A failure goes to the dialog.
-   */
   async function saveVaultItem(input: VaultSaveInput, scope?: string): Promise<void> {
     const answer = props.onAnswer;
     if (!answer || state().status !== "pending") return;
@@ -201,33 +197,53 @@ export function UiBlockPrompt(props: UiBlockPromptProps) {
     props.onAnswered?.();
   }
 
-  // An API key request opens the Vault dialog when the host offers the Vault, which the scope field shows.
   const vaultRequest = (): VaultItemKind | undefined =>
     props.block.vault?.kind ?? (apiKeyRequest() ? "apiKey" : undefined);
 
   return (
-    <Show when={vaultRequest()} fallback={uiBlockCard()}>
-      {(kind) => (
-        <VaultRequestCard
-          kind={kind()}
+    <Show when={props.block.health} fallback={vaultOrBlockCard()}>
+      {(health) => (
+        <HealthRequestCard
           title={props.block.spec.title ?? ""}
-          agentName={props.agents.find((agent) => agent.id === props.agentId)?.name}
-          prefill={prefill()}
-          scope={apiKeyRequest()?.scope}
-          keyPlaceholder={apiKeyRequest()?.placeholder}
+          request={health()}
           status={state().status}
-          closedOutcome={state().outcome}
-          saved={props.block.vault?.saved}
-          values={state().response?.values}
-          error={error()}
+          outcome={state().outcome}
           busy={busy()}
-          onSave={props.onAnswer ? saveVaultItem : undefined}
-          onSkip={props.onAnswer ? skip : undefined}
+          error={error()}
+          onDecline={props.onAnswer ? skip : undefined}
           elementRef={(element) => props.elementRef?.(element)}
         />
       )}
     </Show>
   );
+
+  function vaultOrBlockCard() {
+    return (
+      <Show when={vaultRequest()} fallback={uiBlockCard()}>
+        {(kind) => (
+          <VaultRequestCard
+            kind={kind()}
+            title={props.block.spec.title ?? ""}
+            agentName={props.agents.find((agent) => agent.id === props.agentId)?.name}
+            prefill={prefill()}
+            scope={apiKeyRequest()?.scope}
+            keyPlaceholder={apiKeyRequest()?.placeholder}
+            submitLabel={apiKeyRequest()?.submit}
+            status={state().status}
+            closedOutcome={state().outcome}
+            saved={props.block.vault?.saved}
+            values={state().response?.values}
+            error={error()}
+            busy={busy()}
+            onSave={props.onAnswer ? saveVaultItem : undefined}
+            onSkip={props.onAnswer ? skip : undefined}
+            onUnsavedKeyChange={props.onUnsavedKeyChange}
+            elementRef={(element) => props.elementRef?.(element)}
+          />
+        )}
+      </Show>
+    );
+  }
 
   function uiBlockCard() {
     return (
@@ -238,6 +254,8 @@ export function UiBlockPrompt(props: UiBlockPromptProps) {
         error={error()}
         disabled={!props.onAnswer}
         onRespond={respond}
+        canEditPreview={props.canEditPreview}
+        onPreviewDraftChange={changePreviewDraft}
         onSkip={props.onAnswer ? skip : undefined}
         elementRef={(element) => props.elementRef?.(element)}
         renderPreview={(markdown) => (

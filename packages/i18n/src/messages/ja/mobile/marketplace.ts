@@ -51,6 +51,7 @@ export const messages = {
   "mobile.marketplace.loadMore": "さらに読み込む",
   "mobile.marketplace.installFailed": "インストールが完了しませんでした。",
   "mobile.marketplace.listing.notFound": "この項目は現在マーケットプレイスにありません。",
+  "mobile.marketplace.listing.loadFailed": "この項目を読み込めませんでした。",
   "mobile.marketplace.listing.creator": "作成者: {name}",
   "mobile.marketplace.facts.installs": "インストール数",
   "mobile.marketplace.facts.category": "カテゴリー",
@@ -64,8 +65,6 @@ export const messages = {
   "mobile.marketplace.facts.accessNone": "サインイン不要",
   "mobile.marketplace.facts.accessMac": "Mac のみ",
   "mobile.marketplace.permission.admin": "マーケットプレイスからインストールできるのはオーナーと管理者のみです。",
-  "mobile.marketplace.permission.unavailable":
-    "このサーバーはオフラインか、OpenBot が古すぎます。サーバーを実行しているコンピューターで OpenBot をアップデートしてください。",
   "mobile.marketplace.error.agentUnsupported":
     "マーケットプレイスからエージェントを追加するには、サーバーの OpenBot をアップデートしてください。",
   "mobile.marketplace.error.agentUpdateUnsupported":
@@ -87,6 +86,7 @@ export const messages = {
   "mobile.marketplace.skill.add": "スキルを追加",
   "mobile.marketplace.skill.adding": "スキルを追加中",
   "mobile.marketplace.skill.chooseAgents": "エージェントを選択",
+  "mobile.marketplace.skill.loadFailed": "スキルを読み込めませんでした。",
   "mobile.marketplace.skill.addNamed": "{name} の追加先",
   "mobile.marketplace.skill.addToHint": "このスキルを使うエージェントを選択してください。",
   "mobile.marketplace.skill.hasIt": "追加済み",
@@ -98,6 +98,7 @@ export const messages = {
   "mobile.marketplace.skill.doc": "SKILL.md",
   "mobile.marketplace.skill.examplePrompt": "このスキルの使い方を手伝ってください。",
   "mobile.marketplace.app.add": "アプリを追加",
+  "mobile.marketplace.app.addCustom": "カスタムを追加",
   "mobile.marketplace.app.connect": "接続",
   "mobile.marketplace.app.connectTitle": "{name} を接続",
   "mobile.marketplace.app.keyIntro":
@@ -107,6 +108,9 @@ export const messages = {
   "mobile.marketplace.app.stepOpen": "{name} のサインインページを開きます。",
   "mobile.marketplace.app.stepAllow": "サインインしてアクセスを許可します。",
   "mobile.marketplace.app.stepReturn": "ここに戻ります。{name} がサーバーに接続されます。",
+  "mobile.marketplace.app.stepBlank": "最後のページは読み込まれません。これは正常です。",
+  "mobile.marketplace.app.stepCopy": "アドレスバーをタップし、アドレス全体をコピーします。",
+  "mobile.marketplace.app.stepPaste": "OpenBot に戻り、下にアドレスを貼り付けます。",
   "mobile.marketplace.app.openSignIn": "サインインページを開く",
   "mobile.marketplace.app.keySecure": "キーは暗号化された接続で、あなたのサーバーにのみ送られます。",
   "mobile.marketplace.app.connecting": "接続中",
@@ -123,8 +127,6 @@ export const messages = {
     "このアプリにはブラウザーでのサインインが必要です。サーバーの OpenBot をアップデートするか、コンピューターでアプリを接続してください。",
   "mobile.marketplace.app.waiting": "サインインページを待っています…",
   "mobile.marketplace.app.openAgain": "サインインページをもう一度開く",
-  "mobile.marketplace.app.pasteHint":
-    "最後に、ページは読み込まれないアドレスを開きます。そのアドレスをコピーして、下に貼り付けてください。",
   "mobile.marketplace.app.pasteLabel": "サインイン後のアドレス",
   "mobile.marketplace.app.pasteInvalid": "このアドレスはこのサインインの最後のアドレスではありません。",
   "mobile.marketplace.app.finishSignIn": "サインインを完了",

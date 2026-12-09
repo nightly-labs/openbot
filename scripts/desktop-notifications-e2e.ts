@@ -1,13 +1,3 @@
-// Checks which agent events raise a desktop notification, that an answer withdraws it, and that the
-// owner's phone tells the owner when mute or the level keeps the desktop quiet. Events go through the
-// real notification forwarder, with an Electron `Notification` that records what it shows and closes,
-// and through the real phone notification service, with a send that records what it sends. The
-// level and the mute are set on a real `RemoteServerManager` on a temporary profile. Only the local
-// server is used, so no remote host or account is needed. A run in a routine thread notifies on both,
-// and a click on its desktop notification opens the routine thread.
-// Run: `bun scripts/desktop-notifications-e2e.ts`.
-// Writes .openbot-build/desktop-notifications-e2e/report.json.
-
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -18,11 +8,19 @@ import {
   type AgentEvent,
   IPC_ENDPOINTS,
   LOCAL_SERVER_ID,
+  NOTIFICATION_KINDS,
+  type NotificationKind,
+  type NotificationRules,
   type ServerNotificationLevel,
   type ServerSummary,
 } from "@openbot/contracts/ipc";
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-threads-v1";
 import { createFormat, translateFor } from "@openbot/i18n";
+import {
+  defaultNotificationDefaults,
+  notificationException,
+  putNotificationException,
+} from "@openbot/team-client/notification-rules";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -45,34 +43,34 @@ interface RecordedNotification {
   body: string;
   closed: boolean;
   click: () => void;
+  timeOut: () => void;
 }
 
-/** The notifications that the forwarder showed, in order. */
 const shown: RecordedNotification[] = [];
-/** The payloads of the "notification opened" events that a click sent to the window. */
 const opened: unknown[] = [];
 
-// The main process imports Electron. No check here opens a window or a real notification.
 plugin({
   name: "desktop-notifications-electron-boundary",
   setup(build) {
     class Inert {}
     class RecordingNotification {
       readonly #record: RecordedNotification;
-      readonly #listeners = new Map<string, (() => void)[]>();
+      readonly #listeners = new Map<string, ((details: { reason?: string }) => void)[]>();
       constructor(options: { title: string; body: string }) {
         this.#record = {
           ...options,
           closed: false,
-          click: () => {
-            for (const listener of this.#listeners.get("click") ?? []) listener();
-          },
+          click: () => this.#emit("click", {}),
+          timeOut: () => this.#emit("close", { reason: "timedOut" }),
         };
+      }
+      #emit(event: string, details: { reason?: string }) {
+        for (const listener of this.#listeners.get(event) ?? []) listener(details);
       }
       static isSupported() {
         return true;
       }
-      on(event: string, listener: () => void) {
+      on(event: string, listener: (details: { reason?: string }) => void) {
         this.#listeners.set(event, [...(this.#listeners.get(event) ?? []), listener]);
         return this;
       }
@@ -81,14 +79,13 @@ plugin({
       }
       close() {
         this.#record.closed = true;
-        for (const listener of this.#listeners.get("close") ?? []) listener();
+        this.#emit("close", {});
       }
     }
     build.module("electron", () => ({
       loader: "object",
       exports: {
         app: { getPath: () => tmpdir(), getVersion: () => APP_VERSION, isPackaged: false, on: () => undefined },
-        // The window is open and not focused: the case in which a notification is due.
         BrowserWindow: class UnfocusedWindow {
           static getAllWindows() {
             return [];
@@ -96,6 +93,7 @@ plugin({
           readonly webContents = {
             isDestroyed: () => false,
             isLoadingMainFrame: () => false,
+            getURL: () => "app://openbot/index.html",
             mainFrame: { isDestroyed: () => false, detached: false },
             send: (channel: string, payload: unknown) => {
               if (channel === IPC_ENDPOINTS.notifications.opened.channel) opened.push(payload);
@@ -129,7 +127,7 @@ plugin({
 });
 const { RemoteServerManager } = await import("../src/main/remote-server-manager");
 const { createRendererForwarders } = await import("../src/main/renderer-forwarders");
-const { desktopShowsAgentEvent } = await import("../src/main/desktop-notifications");
+const { desktopRulesAgentEventLevel, desktopShowsAgentEvent } = await import("../src/main/desktop-notifications");
 const { PushNotificationService } = await import("../src/main/push-notifications");
 const { BrowserWindow } = await import("electron");
 const mainWindow = new BrowserWindow();
@@ -154,7 +152,6 @@ async function step<T>(name: string, run: () => Promise<T>): Promise<T> {
   process.stdout.write(`- ${name}\n`);
   let deadline: ReturnType<typeof setTimeout> | undefined;
   try {
-    // A bound on failure only: each check waits for its event, and a missing event must fail.
     const value = await Promise.race([
       run(),
       new Promise<never>((_, reject) => {
@@ -176,6 +173,7 @@ const userData = join(root, "user-data");
 const unused = () => Effect.die(new Error("Not used by this check."));
 const agentBrowser: AgentBrowserHost = {
   listTabs: () => [],
+  toolCanUseTab: () => false,
   beginTakeover: unused,
   endTakeover: () => {},
   userControlTabFor: () => null,
@@ -193,7 +191,6 @@ const agentBrowser: AgentBrowserHost = {
   unshareThread: () => undefined,
   agentTab: () => null,
 };
-/** Stored tokens are not read here: the local server has none. */
 const cipher = {
   encrypt: (value: string) => Buffer.from(value, "utf8"),
   decrypt: (value: Buffer) => value.toString("utf8"),
@@ -208,13 +205,12 @@ const manager = new RemoteServerManager(join(userData, "remote-servers.json"), c
   appVersion: APP_VERSION,
 });
 let agents: AgentService | undefined;
-/** The agent events that the phone service reads, as the host's agent service sends them. */
 const hostEvents = new EventEmitter<{ event: [AgentEvent] }>();
 const sent: NotificationRelayRequest[] = [];
-/** The levels that the owner chose for each agent, which the desktop and the owner's phone read. */
 const ownLevels = new Map<string, ServerNotificationLevel>();
-/** The owner's level of the whole server, for all of their devices, or `null` for the level of each device. */
 let ownServerLevel: ServerNotificationLevel | null = null;
+let ownRules: NotificationRules | null = null;
+let lastUseElsewhere: number | null = null;
 const sentWaiters: (() => void)[] = [];
 const phone = new PushNotificationService({
   agents: {
@@ -225,10 +221,10 @@ const phone = new PushNotificationService({
     readTask: () => {
       throw new Error("Previews are off in this check.");
     },
-    // The phone is away from the start, so it keeps no event to read the state for.
     getRuntimeSnapshot: () => {
       throw new Error("Not used by this check.");
     },
+    listTaskReads: () => [],
     listConversationReads: () => {
       throw new Error("Not used by this check.");
     },
@@ -242,11 +238,14 @@ const phone = new PushNotificationService({
     }),
   hiddenAgentIds: () => new Set(),
   memberActive: () => true,
-  lastUseElsewhere: () => null,
-  // As `hostComputerInUse` decides for the owner with recent input and the window not focused.
+  lastUseElsewhere: () => lastUseElsewhere,
   atHostComputer: (memberId, event) =>
-    memberId === OWNER_ID && desktopShowsAgentEvent(event, localServer(), true, ownLevels),
-  // The host reads the owner's levels from the same store as the desktop app of its computer.
+    memberId === OWNER_ID &&
+    event !== null &&
+    (ownRules
+      ? desktopRulesAgentEventLevel(event, localServer(), true, ownRules, { now: Date.now() }) !== null
+      : desktopShowsAgentEvent(event, localServer(), true, ownLevels)),
+  memberRules: (memberId) => (memberId === OWNER_ID ? ownRules : null),
   memberLevels: (memberId) =>
     memberId === OWNER_ID ? { server: ownServerLevel, agents: ownLevels } : { server: null, agents: new Map() },
   liveActivityShows: () => false,
@@ -266,7 +265,6 @@ async function setLevel(level: ServerNotificationLevel, muted = false): Promise<
   assert.equal(localServer().notificationsMuted, muted);
 }
 
-/** The bodies of the notifications shown since `from`. */
 function shownSince(from: number): string[] {
   return shown.slice(from).map((notification) => notification.body);
 }
@@ -274,7 +272,6 @@ function shownSince(from: number): string[] {
 try {
   const agentId = await step("Start the manager, an agent, the forwarder and the phone service", async () => {
     await runCauseEffect(sidebar.initialize());
-    // The stores only: `AgentService.initialize` would start the provider CLIs, which no step needs.
     await runCauseEffect(agentStore.initialize());
     await runCauseEffect(mailbox.initialize());
     const agent = await runCauseEffect(
@@ -288,10 +285,8 @@ try {
     agents = new AgentService({ store: agentStore, mailbox, browser: agentBrowser, sidebarLayout: sidebar });
     await runCauseEffect(manager.initialize());
     phone.start();
-    // The phone of the owner, away from the app.
     phone.register(
       "phone-session",
-      // The phone can open a side thread, so the host sends it the turns of side threads.
       { memberId: OWNER_ID, protocol: 9, capabilities: new Set([PUSH_NOTIFICATION_THREADS_CAPABILITY]) },
       {
         platform: "android",
@@ -312,7 +307,8 @@ try {
   });
   const forwarders = createRendererForwarders({
     getMainWindow: () => mainWindow,
-    getChatWindows: () => [],
+    getSecondaryWindows: () => [],
+    chatWindowTarget: () => null,
     getAgentService: () => agents ?? null,
     getHostService: () => null,
     getHostAnalytics: () => null,
@@ -323,8 +319,8 @@ try {
     desktopNotificationsEnabled: () => true,
     notificationPreviewEnabled: () => false,
     ownAgentNotificationLevels: () => ownLevels,
+    ownNotificationRules: () => ownRules,
   });
-  // For the local server the decision and the notification finish before `forwardAgentEvent` returns.
   const desktop = (event: AgentEvent) => forwarders.forwardAgentEvent(LOCAL_SERVER_ID, event);
   const ids = { threadId: "thread-1", turnId: "turn-1" };
   const browserStep = (requestId: number): AgentEvent => ({
@@ -386,7 +382,6 @@ try {
     await setLevel("all");
     const from = shown.length;
     desktop(sideThreadFinished);
-    // The routine thread after it shows, so the forwarder ran for both events.
     desktop(routineFinished);
     assert.deepEqual(shownSince(from), [english("notification.finished")]);
     return { shown: shownSince(from) };
@@ -431,6 +426,22 @@ try {
     return { replaced: shown[from]?.closed };
   });
 
+  await step(
+    "A question whose banner timed out into the notification center still leaves when it is answered",
+    async () => {
+      const from = shown.length;
+      desktop(prompt(5));
+      const question = shown[from];
+      assert.ok(question);
+      assert.equal(question.body, english("notification.needsInput"));
+      question.timeOut();
+      assert.equal(question.closed, false);
+      desktop({ type: "agent-input-resolved", kind: "prompt", requestId: 5, agentId });
+      assert.equal(question.closed, true, "The answered question stayed in the notification center.");
+      return { closed: question.closed };
+    },
+  );
+
   await step("Muted or Nothing: no desktop notification", async () => {
     const from = shown.length;
     await setLevel("all", true);
@@ -443,13 +454,11 @@ try {
     return { shown: shownSince(from).length };
   });
 
-  /** Sends one event to the phone service and waits for the send that it causes. */
   const phoneSends = async (event: AgentEvent): Promise<void> => {
     const delivered = new Promise<void>((resolve) => sentWaiters.push(resolve));
     hostEvents.emit("event", event);
     await delivered;
   };
-  /** Sends the events to the phone service, then one that always reaches the phone, as a barrier. */
   const phoneCount = async (events: AgentEvent[]): Promise<number> => {
     const from = sent.length;
     for (const event of events) hostEvents.emit("event", event);
@@ -467,8 +476,6 @@ try {
   });
 
   await step("The phone tells the owner about a side thread turn, which the desktop does not show", async () => {
-    // The desktop notifies at this level, so the phone stays quiet for a turn of the chat. No desktop
-    // notification names a side thread that is not a routine thread, so that turn goes to the phone.
     await setLevel("all");
     assert.equal(await phoneCount([finished, routineFinished, sideThreadFinished]), 1);
     return { sent: 1 };
@@ -495,7 +502,6 @@ try {
     desktop(finished);
     ownLevels.set(agentId, "nothing");
     desktop(prompt(11));
-    // The server level Nothing keeps every agent quiet, also one with its own level.
     await setLevel("nothing");
     ownLevels.set(agentId, "all");
     desktop(prompt(12));
@@ -513,7 +519,6 @@ try {
     desktop(finished);
     desktop(startFailure);
     desktop(prompt(18));
-    // Its own level replaces the rule, as for an agent in the list.
     ownLevels.set(agentId, "all");
     desktop(finished);
     ownLevels.clear();
@@ -528,13 +533,11 @@ try {
   });
 
   await step("The owner's phone follows the level of the agent", async () => {
-    // The desktop is muted, so only the level of the agent can keep the phone quiet.
     await setLevel("all", true);
     const count = async (level: ServerNotificationLevel, events: AgentEvent[]): Promise<number> => {
       const from = sent.length;
       ownLevels.set(agentId, level);
       for (const event of events) hostEvents.emit("event", event);
-      // The barrier always reaches the phone, so each event before it was decided.
       ownLevels.clear();
       await phoneSends(browserStep(98));
       return sent.length - from - 1;
@@ -545,7 +548,6 @@ try {
   });
 
   await step("The owner's phone follows the server level that the owner chose for all devices", async () => {
-    // The phone registered "All activity". The level for all devices replaces it.
     await setLevel("all", true);
     const count = async (level: ServerNotificationLevel, events: AgentEvent[]): Promise<number> => {
       const from = sent.length;
@@ -557,13 +559,183 @@ try {
     };
     assert.equal(await count("needs-me", [finished, prompt(15)]), 1, "The server level of all devices was not used.");
     assert.equal(await count("nothing", [prompt(16), browserStep(17)]), 0, "The server level Nothing sent a request.");
-    // The level of an agent still replaces the server level, but not a server level of Nothing.
     ownLevels.set(agentId, "all");
     assert.equal(await count("needs-me", [finished]), 1, "The agent level did not replace the server level.");
     assert.equal(await count("nothing", [finished]), 0, "The agent level opened a server set to Nothing.");
     ownLevels.clear();
     return { sent: sent.length };
   });
+
+  const savedRules = (
+    kinds: readonly NotificationKind[] = NOTIFICATION_KINDS,
+    defaults: Partial<NotificationRules["defaults"]> = {},
+  ): NotificationRules => ({
+    saved: true,
+    defaults: { ...defaultNotificationDefaults(), kinds: [...kinds], updatedAt: 1, ...defaults },
+    exceptions: [],
+  });
+  const withoutKind = (kind: NotificationKind) => NOTIFICATION_KINDS.filter((candidate) => candidate !== kind);
+  const rulesPhoneCount = async (rules: NotificationRules, events: AgentEvent[]): Promise<number> => {
+    const from = sent.length;
+    ownRules = rules;
+    for (const event of events) hostEvents.emit("event", event);
+    ownRules = savedRules(NOTIFICATION_KINDS, { phoneOnlyWhenAway: false });
+    lastUseElsewhere = null;
+    await phoneSends(browserStep(96));
+    return sent.length - from - 1;
+  };
+
+  await step("Saved rules show a side thread turn on the desktop when they allow threads (#15792)", async () => {
+    await setLevel("all");
+    const from = shown.length;
+    ownRules = savedRules();
+    desktop(sideThreadFinished);
+    const opens = opened.length;
+    shown[from]?.click();
+    ownRules = savedRules(withoutKind("thread"));
+    desktop(sideThreadFinished);
+    desktop(routineFinished);
+    ownRules = null;
+    desktop(sideThreadFinished);
+    assert.deepEqual(shownSince(from), [english("notification.finished"), english("notification.finished")]);
+    assert.deepEqual(opened.slice(opens), [{ serverId: LOCAL_SERVER_ID, agentId, threadId: "side-thread-1" }]);
+    return { shown: shownSince(from) };
+  });
+
+  await step("Saved rules replace the levels on the desktop", async () => {
+    await setLevel("nothing");
+    const from = shown.length;
+    ownRules = savedRules();
+    desktop(finished);
+    ownRules = putNotificationException(savedRules(), notificationException("agent", agentId, "needs-me"));
+    desktop(finished);
+    desktop(prompt(30));
+    ownRules = putNotificationException(savedRules(), {
+      ...notificationException("agent", agentId, "default"),
+      devices: { computer: false, phone: true },
+    });
+    desktop(prompt(31));
+    ownRules = putNotificationException(savedRules(), {
+      ...notificationException("agent", agentId, "default"),
+      mute: { until: null },
+    });
+    desktop(finished);
+    desktop(prompt(32));
+    ownRules = putNotificationException(savedRules(), {
+      ...notificationException("server", "server", "default"),
+      mute: { until: Date.now() - 1_000 },
+    });
+    desktop(startFailure);
+    ownRules = null;
+    desktop(finished);
+    await setLevel("all");
+    assert.deepEqual(shownSince(from), [
+      english("notification.finished"),
+      english("notification.needsInput"),
+      english("notification.needsInput"),
+      english("notification.failed"),
+    ]);
+    return { shown: shownSince(from) };
+  });
+
+  await step("Saved rules decide the desktop notification of a workflow", async () => {
+    const from = shown.length;
+    const notice = { kind: "output" as const, workflowId: "workflow-1", workflowTitle: "Report", text: "" };
+    ownRules = savedRules(withoutKind("workflow"));
+    forwarders.forwardWorkflowNotice(notice);
+    ownRules = savedRules();
+    forwarders.forwardWorkflowNotice(notice);
+    const approval = { ...notice, kind: "approval" as const };
+    const quiet = putNotificationException(savedRules(withoutKind("workflow")), {
+      ...notificationException("server", "server", "needs-me"),
+      mute: { until: null },
+    });
+    ownRules = quiet;
+    forwarders.forwardWorkflowNotice(notice);
+    forwarders.forwardWorkflowNotice(approval);
+    ownRules = null;
+    assert.deepEqual(
+      shownSince(from),
+      [english("notification.workflowOutput"), english("notification.workflowApproval")],
+      "A workflow approval did not show with Needs me, a mute and Routine results off.",
+    );
+    return { shown: shownSince(from) };
+  });
+
+  await step("Saved rules decide what reaches the phone", async () => {
+    await setLevel("all", true);
+    const phoneOff = putNotificationException(savedRules(), {
+      ...notificationException("agent", agentId, "default"),
+      devices: { computer: true, phone: false },
+    });
+    assert.equal(
+      await rulesPhoneCount(phoneOff, [prompt(40), finished]),
+      0,
+      "The phone switch of an agent was not used.",
+    );
+    assert.equal(await rulesPhoneCount(savedRules(withoutKind("thread")), [sideThreadFinished]), 0);
+    assert.equal(await rulesPhoneCount(savedRules(), [sideThreadFinished, finished]), 2);
+    const needsMe = putNotificationException(savedRules(), notificationException("server", "server", "needs-me"));
+    assert.equal(await rulesPhoneCount(needsMe, [finished, prompt(41)]), 1, "Only when it needs me sent a reply.");
+    return { sent: sent.length };
+  });
+
+  await step("Saved rules set when the phone counts the owner as away", async () => {
+    await setLevel("all");
+    assert.equal(
+      await rulesPhoneCount(savedRules(NOTIFICATION_KINDS, { phoneOnlyWhenAway: true }), [prompt(50)]),
+      0,
+      "The phone sent what the desktop showed.",
+    );
+    assert.equal(
+      await rulesPhoneCount(savedRules(NOTIFICATION_KINDS, { phoneOnlyWhenAway: false }), [prompt(51)]),
+      1,
+      "The phone waited for the owner to be away although the rules said always.",
+    );
+    await setLevel("all", true);
+    lastUseElsewhere = Date.now() - 60_000;
+    const away60 = savedRules(NOTIFICATION_KINDS, { awayAfterSeconds: 30 });
+    const awayLong = savedRules(NOTIFICATION_KINDS, { awayAfterSeconds: 120 });
+    const afterShort = await rulesPhoneCount(away60, [prompt(52)]);
+    lastUseElsewhere = Date.now() - 60_000;
+    const afterLong = await rulesPhoneCount(awayLong, [prompt(53)]);
+    assert.equal(afterShort, 1, "Use 60 seconds ago kept the phone quiet with an away time of 30 seconds.");
+    assert.equal(afterLong, 0, "Use 60 seconds ago reached the phone with an away time of 120 seconds.");
+    ownRules = null;
+    return { afterShort, afterLong };
+  });
+
+  await step(
+    "Focus clears the notifications left in the notification center, and only when there are some",
+    async () => {
+      await setLevel("all");
+      let historyClears = 0;
+      const clearHistory = () => {
+        historyClears += 1;
+      };
+      forwarders.clearShownNotifications(clearHistory);
+      assert.equal(historyClears, 1, "The notifications of the earlier steps were not cleared.");
+      forwarders.clearShownNotifications(clearHistory);
+      assert.equal(historyClears, 1, "A focus with no new notification cleared the history again.");
+
+      const clicked = shown.length;
+      desktop(prompt(20));
+      shown[clicked]?.click();
+      forwarders.clearShownNotifications(clearHistory);
+      assert.equal(historyClears, 1, "A clicked notification, which Windows already removed, cleared the history.");
+
+      const from = shown.length;
+      desktop(prompt(21));
+      desktop(routineFinished);
+      assert.deepEqual(shownSince(from), [english("notification.needsInput"), english("notification.finished")]);
+      for (const notification of shown.slice(from)) notification.timeOut();
+      forwarders.clearShownNotifications(clearHistory);
+      assert.equal(historyClears, 2, "Notifications that timed out into the notification center stayed.");
+      desktop({ type: "agent-input-resolved", kind: "prompt", requestId: 21, agentId });
+      assert.equal(shown[from]?.closed, false, "The forwarder still held a notification that the clear removed.");
+      return { historyClears };
+    },
+  );
 
   report.passed = true;
 } finally {

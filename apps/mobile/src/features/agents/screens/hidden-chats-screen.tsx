@@ -40,7 +40,7 @@ export function HiddenChatsScreen() {
     hiddenAgents.map((agent) => ({
       id: agent.id,
       name: agent.name,
-      href: { pathname: "/chat/[agentId]" as const, params: { agentId: agent.id } },
+      href: { pathname: "/chat/[agentId]" as const, params: { agentId: agent.id, serverId: agent.serverId } },
       avatar: (
         <BloubAvatar
           agentId={agent.id}
@@ -52,7 +52,6 @@ export function HiddenChatsScreen() {
           animateIdle={false}
         />
       ),
-      // A member cannot show an agent that the host hid; the host refuses the request.
       show: canUnhideAgent(agent.id)
         ? () => {
             unhideAgent(agent.id);
@@ -61,7 +60,6 @@ export function HiddenChatsScreen() {
           }
         : null,
     }));
-  // The phone hides a channel only for itself.
   const items = [
     ...agentItems,
     ...hiddenChannels.map((channel) => ({
@@ -133,7 +131,7 @@ export function HiddenChatsScreen() {
                 className="min-h-10 flex-row items-center gap-1.5 rounded-full bg-control-active px-3"
                 onPress={item.show}
               >
-                <Eye color={String(foreground)} size={16} strokeWidth={1.9} />
+                <Eye color={String(foreground)} size={16} />
                 <Typography.Paragraph type="body-xs" weight="semibold">
                   {t("mobile.agent.hidden.show")}
                 </Typography.Paragraph>

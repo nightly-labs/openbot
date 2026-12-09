@@ -1,5 +1,6 @@
 import type { AgentBackupModels, AgentModelChoice } from "@openbot/contracts/ipc";
 import {
+  type BackupModelPicker,
   type BackupModelSource,
   BackupModelsPage,
   UsageLimitAskCard,
@@ -20,7 +21,6 @@ type Story = StoryObj<typeof meta>;
 
 const OWN: AgentModelChoice = { provider: "claude", model: "claude-opus-5-5" };
 
-/** Claude Opus 5.5 is at its usage limit, so the page marks it and the card does not offer it. */
 const SOURCE: BackupModelSource = {
   modelOptions: STORY_MODELS,
   providers: STORY_AGENT_STATUS.providers,
@@ -30,16 +30,21 @@ const SOURCE: BackupModelSource = {
 const ORDER: AgentBackupModels = {
   automatic: false,
   order: [
-    { provider: "codex", model: "gpt-6-luna" },
+    { provider: "codex", model: "gpt-6-luna", reasoningEffort: "high" },
     { provider: "claude", model: "claude-sonnet-5" },
     { provider: "claude", model: "claude-opus-5-5" },
   ],
 };
 
-/** A fixed moment, so the story reads the same on every run and in every review screenshot. */
 const RESETS_AT = Date.UTC(2026, 8, 21, 9, 0) / 1_000;
 
-function Page(props: { value: AgentBackupModels | null }) {
+const PICKER: BackupModelPicker = {
+  agentStatus: STORY_AGENT_STATUS,
+  modelOptions: STORY_MODELS,
+  followedEffort: "medium",
+};
+
+function Page(props: { value: AgentBackupModels | null; picker?: BackupModelPicker }) {
   const [value, setValue] = createSignal(props.value);
   return (
     <div class="agent-settings-page" style={{ width: "420px" }}>
@@ -49,19 +54,19 @@ function Page(props: { value: AgentBackupModels | null }) {
         own={{ provider: "claude", model: "claude-sonnet-5" }}
         value={value()}
         source={SOURCE}
+        picker={props.picker}
         onChange={setValue}
       />
     </div>
   );
 }
 
-/** The default: no order, and the agent asks before it switches. */
 export const AskFirst: Story = { render: () => <Page value={null} /> };
 
-/** A saved order. The model at its usage limit is skipped. */
 export const SavedOrder: Story = { render: () => <Page value={ORDER} /> };
 
-/** The chat card while a usage limit holds a message that has not started. */
+export const SavedOrderWithEffort: Story = { render: () => <Page value={ORDER} picker={PICKER} /> };
+
 export const AskCard: Story = {
   render: () => (
     <div style={{ width: "640px" }}>

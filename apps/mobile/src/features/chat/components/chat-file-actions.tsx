@@ -1,25 +1,29 @@
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
+import type { AttachmentSummary } from "@openbot/contracts/ipc";
+import { matchingSourceKeys } from "@openbot/i18n/source";
+import Share from "lucide-react-native/icons/share";
 import { createContext, useCallback, useContext, useRef, useState } from "react";
-import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { showWarningAlert } from "@/features/analytics/failure-reports";
+import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { attachmentPreviewKind } from "../model/attachment-file-preview";
+import { noteChatMediaWritten } from "../model/chat-media-folder";
+import { largeDownloadOf } from "../model/large-files";
 import type { MessageFileTarget } from "../model/message-file-target";
-import { attachmentTypeLabel, shareLocalAttachment } from "./attachment-preview";
+import { attachmentTypeLabel, shareLocalAttachment, showFileFailure } from "./attachment-preview";
 import { AttachmentPreviewSheet } from "./attachment-preview-sheet";
 import { openFilePreview } from "./use-attachment-preview";
-import { messageFileCopy } from "./use-media-file";
+import { mediaFile, messageFileCopy, writeMediaFile } from "./use-media-file";
 
-/**
- * The action that opens the file a chip names, as a click on the desktop chip does. Null when the
- * message cannot name that file, such as a workspace file in a message from no agent.
- */
-export type OpenMessageFile = (text: string) => (() => void) | null;
+export interface OpenMessageFile {
+  code: (text: string) => (() => void) | null;
+  link: (href: string) => (() => void) | null;
+}
 
 export const ChatFileActionsContext = createContext<OpenMessageFile | undefined>(undefined);
 
-/** The file opener of the message around this component. Undefined outside a chat message. */
 export function useOpenMessageFile(): OpenMessageFile | undefined {
   return useContext(ChatFileActionsContext);
 }
@@ -31,72 +35,131 @@ interface LocalFile {
   size: number;
 }
 
-/**
- * Opens a file that a message names, from the agent's workspace or the shared folder of one
- * server. The host sends the file at the tap. A text, Markdown, PDF or spreadsheet file opens on
- * the preview screen, an image opens in a sheet, and any other file opens in the share sheet, which
- * saves it to Files or opens it in another app. `sheet` is the image sheet, for the caller to draw.
- */
+type WorkspaceActions = ReturnType<typeof useMobileWorkspaceActions>;
+
+const FOLDER_REFUSALS = new Set<string>([
+  "error.backend.pathIsFolder",
+  "error.backend.sharedPathIsFolder",
+  "error.backend.workspacePathNotFile",
+]);
+
+const MISSING_FILE_REFUSALS = new Set<string>([
+  "error.backend.workspacePathMissing",
+  "error.backend.workspacePathMissingForMember",
+]);
+
+function refusedFor(error: unknown, refusals: ReadonlySet<string>): boolean {
+  return error instanceof Error && matchingSourceKeys(error.message).some((key) => refusals.has(key));
+}
+
+function isFolderRefusal(error: unknown): boolean {
+  return refusedFor(error, FOLDER_REFUSALS);
+}
+
+async function localMessageFile(
+  serverId: string,
+  target: MessageFileTarget,
+  written: MessageFileTarget | null,
+  downloadMessageFile: WorkspaceActions["downloadMessageFile"],
+): Promise<LocalFile> {
+  const [source, data] = await downloadMessageFile(serverId, target).then(
+    (found) => [target, found] as const,
+    async (error: unknown) => {
+      if (!written) throw error;
+      return [written, await downloadMessageFile(serverId, written)] as const;
+    },
+  );
+  const mimeType = attachmentMimeTypeForName(data.name);
+  const copy = messageFileCopy(serverId, JSON.stringify(source), data.name);
+  copy.parentDirectory.create({ intermediates: true, idempotent: true });
+  copy.writeSync(data.base64, { encoding: "base64" });
+  noteChatMediaWritten(copy.size);
+  return { uri: copy.uri, name: data.name, mimeType, size: copy.size };
+}
+
+async function localAttachment(
+  serverId: string,
+  attachment: AttachmentSummary,
+  downloadAttachment: WorkspaceActions["downloadAttachment"],
+): Promise<LocalFile> {
+  const copy = mediaFile(serverId, attachment);
+  if (!copy.exists || copy.size !== attachment.size) {
+    copy.parentDirectory.create({ intermediates: true, idempotent: true });
+    const data = await downloadAttachment(
+      serverId,
+      attachment.id,
+      largeDownloadOf(attachment, copy.uri),
+      undefined,
+      true,
+    );
+    if (data.file) noteChatMediaWritten(attachment.size);
+    else await writeMediaFile(copy, data.base64);
+  }
+  const mimeType = attachment.mimeType || attachmentMimeTypeForName(attachment.name);
+  return { uri: copy.uri, name: attachment.name, mimeType, size: attachment.size };
+}
+
 export function useMessageFileOpener(serverId: string) {
-  const { downloadMessageFile } = useMobileWorkspaceActions();
+  const { downloadMessageFile, downloadAttachment } = useMobileWorkspaceActions();
+  const remoteContent = useRemoteChatContent(serverId);
   const { t, format, sourceText } = useText();
   const [image, setImage] = useState<LocalFile | null>(null);
-  // A second tap while the file downloads does nothing.
   const opening = useRef(false);
 
   const open = useCallback(
-    async (target: MessageFileTarget, written: MessageFileTarget | null) => {
+    async (
+      target: MessageFileTarget,
+      written: MessageFileTarget | null,
+      attachment?: AttachmentSummary,
+      missingFileAttachment?: AttachmentSummary,
+    ) => {
       if (opening.current) return;
       opening.current = true;
       void haptics.selection();
       try {
-        // When nothing is at the path joined to the message's folder, the name opens as written.
-        const [source, data] = await downloadMessageFile(serverId, target).then(
-          (found) => [target, found] as const,
-          async (error: unknown) => {
-            if (!written) throw error;
-            return [written, await downloadMessageFile(serverId, written)] as const;
-          },
-        );
-        // The host sends every workspace file as `application/octet-stream`.
-        const mimeType = attachmentMimeTypeForName(data.name);
-        const copy = messageFileCopy(serverId, JSON.stringify(source), data.name);
-        copy.parentDirectory.create({ intermediates: true, idempotent: true });
-        copy.writeSync(data.base64, { encoding: "base64" });
-        const file = { uri: copy.uri, name: data.name, mimeType, size: copy.size };
+        const file = attachment
+          ? await localAttachment(serverId, attachment, downloadAttachment)
+          : await localMessageFile(serverId, target, written, downloadMessageFile).catch((error: unknown) => {
+              if (!missingFileAttachment || !refusedFor(error, MISSING_FILE_REFUSALS)) throw error;
+              return localAttachment(serverId, missingFileAttachment, downloadAttachment);
+            });
         const kind = attachmentPreviewKind(file);
-        if (mimeType.startsWith("image/")) setImage(file);
-        else if (kind) await openFilePreview(kind, file);
+        if (file.mimeType.startsWith("image/")) setImage(file);
+        else if (kind) await openFilePreview(kind, file, remoteContent);
         else await shareLocalAttachment(file);
       } catch (error) {
-        void haptics.notification("error");
-        showFailureAlert(
-          error,
-          "turn",
-          t("mobile.chat.markdown.openFileFailed"),
-          error instanceof Error ? sourceText(error.message) : t("mobile.chat.tryAgain"),
-        );
+        if (isFolderRefusal(error)) {
+          showWarningAlert("turn", t("mobile.chat.markdown.openFileFailed"), t("mobile.chat.markdown.folderLink"));
+        } else {
+          showFileFailure(error, t("mobile.chat.markdown.openFileFailed"), { t, sourceText });
+        }
       } finally {
         opening.current = false;
       }
     },
-    [downloadMessageFile, serverId, sourceText, t],
+    [downloadMessageFile, downloadAttachment, serverId, sourceText, t, remoteContent],
   );
 
   const sheet = (
     <AttachmentPreviewSheet
-      preview={
+      index={image ? 0 : null}
+      previews={
         image
-          ? {
-              name: image.name,
-              uri: image.uri,
-              type: attachmentTypeLabel(image.name, image.mimeType, t),
-              size: format.fileSize(image.size),
-            }
-          : null
+          ? [
+              {
+                key: image.name,
+                name: image.name,
+                uri: image.uri,
+                type: attachmentTypeLabel(image.name, image.mimeType, t),
+                size: format.fileSize(image.size),
+              },
+            ]
+          : []
       }
       actions={
-        image ? [{ label: t("mobile.chat.preview.share"), onPress: () => void shareLocalAttachment(image) }] : []
+        image
+          ? [{ label: t("mobile.chat.preview.share"), icon: Share, onPress: () => void shareLocalAttachment(image) }]
+          : []
       }
       onClose={() => setImage(null)}
     />

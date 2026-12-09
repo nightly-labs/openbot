@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpToolApproval": "{app} uygulamasını kullan: {tool}",
   "status.agent.claudeWriteOutside":
     "Ajanın çalışma alanı, paylaşılan klasör ve geçici klasörler dışındaki {path} konumuna yaz.",
   "status.agent.contextCleared": "Bağlam temizlendi. Yeni bir sohbet burada başlıyor.",
@@ -13,7 +14,11 @@ export const messages = {
   "status.agent.modelSwitchedForError": "Sağlayıcı hatası. {model} modeline geçildi.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} için kredi kalmadı. {model} modeline geçildi. Yeniden kullanmak için kredi ekleyin ve sonra seçin.",
+  "status.agent.modelSwitchedForNoLicense":
+    "Google, hesabınızın {previous} kullanamayacağını söylüyor. {model} modeline geçildi. Yeniden denemek için seçin.",
   "status.agent.modelReturnedAfterError": "Sağlayıcı hatasından sonra {model} modeline geri dönüldü.",
+  "status.agent.modelReturnedWhenListed": "{model} yeniden kullanılabilir. Bu modele geri dönüldü.",
+  "status.agent.modelSwitchedForRemovedModel": "{previous} artık kullanılamıyor. {model} modeline geçildi.",
   "status.agent.marketplaceSuggested": "Bir Pazaryeri uygulaması önerildi: {app}.",
   "status.agent.settingShown": "Bir ayar gösterildi: {setting}.",
   "status.agent.channelMemberAdded": "{agent}, {member} ajanını kanala ekledi. İsteyen: {person}.",
@@ -26,6 +31,13 @@ export const messages = {
   "status.agent.screenCaptureScreen": "Ana ekranı yakala ve görüntüyü ajanın modeline gönder.",
   "status.agent.screenCaptureChannel":
     "Görüntü {channel} kanalında görünür ve bu sunucuda kanalı okuyan her üye onu görebilir.",
+  "status.agent.creditImageApproval": "{model} ile bir görsel oluştur. Bu işlem {credits} kredi kullanır.",
+  "status.agent.creditVideoApproval": "{model} ile bir video oluştur. Bu işlem {credits} kredi kullanır.",
+  "status.agent.creditMediaChannel":
+    "Sonuç {channel} kanalında görünür ve bu sunucuda kanalı okuyan her üye onu görebilir.",
+  "status.agent.creditsHoldBalance": "Bu işlem {credits} kredi kullanır, bakiye {balance} kredidir.",
+  "status.agent.creditsHoldAgentsOff": "Bu sunucudaki ajanlar kredi kullanamaz.",
+  "status.agent.screenCapturePermissionNext": "Ardından macOS, OpenBot için Ekran Kaydı'na izin vermenizi isteyebilir.",
   "status.agent.screenCaptureDisplay": "{name} ekranını yakala ve görüntüyü ajanın modeline gönder.",
   "status.agent.screenCaptureWindow": "{name} penceresini yakala ve görüntüyü ajanın modeline gönder.",
   "status.agent.screenCaptureRegion":
@@ -56,10 +68,30 @@ export const messages = {
     "{agents} ajanlarını paylaşılan tarayıcı profiline taşı. Onun oturum açma bilgilerini ve çerezlerini alırlar. Açık sekmeleri kapanır.",
   "status.agent.browserProfileOwn":
     "{agents} ajanlarının her birine kendi tarayıcı profilini ver. Açık sekmeleri kapanır.",
+  "status.agent.addFolders": "{agent} için {folders} içindeki dosyaları değiştirme izni ver.",
+  "status.agent.newAgentFolders": "{agent} ajanını oluştur ve {folders} içindeki dosyaları değiştirmesine izin ver.",
   "status.agent.feedbackSending": "Geri bildiriminiz OpenBot ekibine gönderiliyor…",
   "status.agent.workflowDelete":
     "{title} iş akışını çalıştırmaları ve sürümleriyle birlikte silin. Açık adımları durur.",
   "status.agent.deleteAgents": "{agents} ajanlarını sohbetleri ve dosyalarıyla birlikte silin. Bu işlem geri alınamaz.",
+  "status.agent.nearSignatureReceived": "OpenBot imzayı aldı. Bu sekmeyi kapatabilirsiniz.",
+  "status.agent.nearSignatureUnknown": "OpenBot bu imzayı beklemiyor. OpenBot'ta yeniden başlatın.",
+  "status.agent.nearPayment": "{domain} için kripto cüzdandan {recipient} alıcısına {amount} {symbol} öde: {reason}",
+  "status.agent.nearPaymentSending": "{domain} için {amount} ödeniyor: {reason}",
+  "status.agent.nearPaymentPaid": "{domain} için {amount} ödendi: {reason}",
+  "status.agent.nearPaymentNotPaid": "Ödenmedi: {domain} için {amount}: {reason}",
+  "status.agent.nearPaymentUncertain": "Onaylanmadı: {domain} için {amount}: {reason}",
+  "status.agent.nearSummaryCreate":
+    "Tüm ajanlar günde en fazla {amount} USD ödeyebilir. Bunu daha sonra OpenBot'ta değiştirebilirsiniz.",
+  "status.agent.nearSummaryGrant":
+    "Bu OpenBot uygulamasının {days} gün boyunca, kurallarınız dahilinde cüzdandan ödeme yapmasına izin ver.",
+  "status.agent.nearSummaryBudget": "Cüzdanın günlük bütçesini {amount} USD olarak değiştir.",
+  "status.agent.nearSummaryAutoPay":
+    "Bir ödeme kuralı izin verdiğinde OpenBot'un imzanız olmadan ödeme yapmasına izin ver. Diğer ödemeler için yine sohbette size sorulur.",
+  "status.agent.nearSummaryManualPay": "Hiç ödeme kuralı kalmadı. OpenBot her ödeme için yeniden imzanızı ister.",
+  "status.agent.nearSummaryPayment": "{recipient} alıcısına {amount} ödemesini onayla.",
+  "status.agent.nearSummaryFreeze": "Siz ödemeleri sürdürene kadar ajanlar bu cüzdandan ödeme yapamaz.",
+  "status.agent.nearSummaryUnfreeze": "Ajanlar kurallarınız dahilinde bu cüzdandan yeniden ödeme yapabilir.",
   "status.agent.screenCaptureProgress": "Ekranı yakalamak için izin isteniyor…",
   "status.agent.screenCaptureReviewing": "Ekran görüntüsü inceleniyor…",
   "status.agent.browserOpening": "Web sayfası açılıyor…",
@@ -67,8 +99,10 @@ export const messages = {
   "status.agent.browserClicking": "Web sayfasında tıklanıyor…",
   "status.agent.browserTyping": "Web sayfasına yazılıyor…",
   "status.agent.browserActing": "Web sayfası kullanılıyor…",
+  "status.agent.browserPaying": "Ödeme gönderiliyor…",
   "status.agent.browserReviewing": "Web sayfası inceleniyor…",
   "status.agent.memoriesSearching": "Belleklerinde arıyor…",
+  "status.agent.chatsSearching": "Önceki sohbetlerinde arıyor…",
   "status.agent.memoriesSearched": {
     one: "Belleklerinde aradı: {count} bulundu",
     other: "Belleklerinde aradı: {count} bulundu",
@@ -76,6 +110,7 @@ export const messages = {
   "status.agent.memoriesUpdating": "Belleklerini güncelliyor…",
   "status.agent.skillUsing": "{name} becerisini kullanıyor…",
   "status.agent.backdropSetting": "Arka plan değiştiriliyor…",
+  "status.agent.dashboardUpdating": "Pano güncelleniyor…",
   "status.agent.skillReading": "Bir beceri okuyor…",
   "status.agent.toolStepFailed":
     "Bir araç adımı başarısız oldu; sonucu inceliyor ve sırada neyi deneyeceğine karar veriyor…",
@@ -110,9 +145,35 @@ export const messages = {
     "Bellek: {saved} kaydedildi, {updated} güncellendi, {forgotten} unutuldu, {notChanged} değiştirilmedi çünkü önce başka bir mesaj dizisi değiştirdi.",
   "status.agent.mcpToolCall": "{name} MCP sunucusunun {tool} aracını çalıştır.",
   "status.agent.uiBlockClosedByMessage": "Yeni bir mesajla kapatıldı",
+  "status.agent.location.field": "Konumun",
+  "status.agent.location.placeholder": "Şehir, adres veya yer",
+  "status.agent.location.submit": "Paylaş",
+  "status.agent.location.shared": "Konum paylaşıldı",
+  "status.agent.health.field": "Sağlık",
+  "status.agent.health.readPlaceholder": "Paylaşmak için bu sohbeti iPhone’unda aç",
+  "status.agent.health.writePlaceholder": "Kaydetmek için bu sohbeti iPhone’unda aç",
+  "status.agent.health.submit": "Gönder",
+  "status.agent.health.shared": "Sağlık verileri paylaşıldı",
+  "status.agent.health.saved": "Sağlık’a kaydedildi",
   "status.agent.nextStepContinues": "Ajan bir sonraki adımdan önce durdu. Devam ediyor ({current}/{limit}).",
   "status.agent.planContinues": "Planda açık adımlar var. Ajan devam ediyor ({current}/{limit}).",
+  "status.agent.planStopped": "Ajan, planında açık adımlar varken durdu. Devam etmesi için bir mesaj gönderin.",
+  "status.agent.turnStopped": "Ajan durdu.",
+  "status.agent.continuationLimitReached":
+    "Ajan, istek bitmeden durdu. Kendi başına tekrar devam edemez. Devam etmesi için bir mesaj gönderin.",
   "status.agent.compactionContinues": "Ajan bağlamını sıkıştırırken bağlantı kesildi. Ajan devam ediyor.",
   "status.agent.providerExitContinues": "Ajan yanıtını bitirmeden durdu. Ajan devam ediyor.",
   "status.agent.branchTitle": "Dallandırılmış sohbet",
+  "status.agent.gmailSend.title": "Bu e-posta gönderilsin mi?",
+  "status.agent.gmailSend.from": "Kimden",
+  "status.agent.gmailSend.to": "Kime",
+  "status.agent.gmailSend.cc": "Bilgi",
+  "status.agent.gmailSend.bcc": "Gizli",
+  "status.agent.gmailSend.subject": "Konu",
+  "status.agent.gmailSend.attachments": "Ekler",
+  "status.agent.gmailSend.noSubject": "(konu yok)",
+  "status.agent.gmailSend.bodyCut": "E-posta daha uzun. Tamamını okumak için taslağı Gmail'de aç.",
+  "status.agent.gmailSend.textVersion": "Yalnızca düz metin gösteren e-posta uygulamaları bu sürümü gösterir:",
+  "status.agent.gmailSend.send": "E-postayı gönder",
+  "status.agent.gmailSend.cancel": "Gönderme",
 } as const satisfies PartialTranslation<typeof source>;

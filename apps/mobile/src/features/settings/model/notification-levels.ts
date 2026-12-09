@@ -1,23 +1,34 @@
-import type { AgentNotificationLevelsSnapshot, ServerNotificationLevel } from "@openbot/contracts/ipc";
+import {
+  type AgentNotificationLevelsSnapshot,
+  agentNotificationLevelMap,
+  type ServerNotificationLevel,
+} from "@openbot/contracts/ipc";
+import { useMemo } from "react";
 import { create } from "zustand";
 import { type ServerNotificationSetting, serverNotificationSetting } from "./push-notifications";
 
-/**
- * The levels that the user chose on each server for all of their devices, as the host keeps them
- * (`agent-notification-levels-v1`). This is the one copy on the phone: Settings, the agent screen,
- * the push registration and the Live Activity read it. A server that is not in the map did not
- * answer yet, or does not serve the capability.
- */
 export const useSyncedNotificationLevels = create<{
   servers: Readonly<Record<string, AgentNotificationLevelsSnapshot>>;
 }>(() => ({ servers: {} }));
 
-/** Sign-out starts a new epoch, so a read of the old session does not fill the new one. */
+const NO_AGENT_IDS: ReadonlySet<string> = new Set();
+
+export function mutedAgentIds(levels: AgentNotificationLevelsSnapshot | undefined): ReadonlySet<string> {
+  if (!levels) return NO_AGENT_IDS;
+  const muted = [...agentNotificationLevelMap(levels)].flatMap(([agentId, level]) =>
+    level === "nothing" ? [agentId] : [],
+  );
+  return muted.length === 0 ? NO_AGENT_IDS : new Set(muted);
+}
+
+export function useMutedAgentIds(serverId: string): ReadonlySet<string> {
+  const levels = useSyncedNotificationLevels((state) => state.servers[serverId]);
+  return useMemo(() => mutedAgentIds(levels), [levels]);
+}
+
 let epoch = 0;
-/** The saves of each server. A read that started before a save does not replace its answer. */
 const saves = new Map<string, number>();
 
-/** Reads the levels of a server again. A failed read keeps the last levels. */
 export async function loadSyncedNotificationLevels(
   serverId: string,
   load: () => Promise<AgentNotificationLevelsSnapshot>,
@@ -28,23 +39,36 @@ export async function loadSyncedNotificationLevels(
   put(serverId, snapshot);
 }
 
-/** Keeps the answer of a save. The host answers with all levels of the server. */
 export function setSyncedNotificationLevels(serverId: string, snapshot: AgentNotificationLevelsSnapshot): void {
   saves.set(serverId, (saves.get(serverId) ?? 0) + 1);
   put(serverId, snapshot);
 }
 
-/** Forgets the levels of all servers, as at sign-out. */
+export function showAgentNotificationLevel(
+  serverId: string,
+  agentId: string,
+  level: ServerNotificationLevel | null,
+): () => void {
+  const previous = useSyncedNotificationLevels.getState().servers[serverId];
+  if (!previous) return () => undefined;
+  const others = previous.agents.filter((entry) => entry.agentId !== agentId);
+  const shown: AgentNotificationLevelsSnapshot = {
+    ...previous,
+    agents: level === null ? others : [...others, { agentId, level }],
+  };
+  setSyncedNotificationLevels(serverId, shown);
+  return () => {
+    if (useSyncedNotificationLevels.getState().servers[serverId] === shown)
+      setSyncedNotificationLevels(serverId, previous);
+  };
+}
+
 export function clearSyncedNotificationLevels(): void {
   epoch += 1;
   saves.clear();
   useSyncedNotificationLevels.setState({ servers: {} });
 }
 
-/**
- * The level of the whole server on this phone: the level that the user chose for all of their
- * devices, or the level of this phone when they chose none. The mute stays the mute of this phone.
- */
 export function effectiveServerNotificationSetting(
   preference: Parameters<typeof serverNotificationSetting>[0],
   synced: AgentNotificationLevelsSnapshot | undefined,

@@ -31,9 +31,6 @@ const routeWakeSchema = z.object({
   wake: z.boolean(),
 });
 
-// Signal has a Slack, Discord, Telegram or generic webhook event for a route whose host has no socket.
-// A hosted server that sleeps starts with `wake`, and the answer tells Signal whether to keep the event
-// until the host connects. Signal never keeps a generic webhook: its sender sends it again.
 export const Route = createFileRoute("/v2/remote/route-wake")({
   server: {
     handlers: {
@@ -51,14 +48,17 @@ export const Route = createFileRoute("/v2/remote/route-wake")({
               return apiError(400, "invalid_route", "The route is invalid.");
             }
             if (!parsed.success) return apiError(400, "invalid_route", "The route is invalid.");
-            const hostId = yield* requestRemoteControlPlane().routeHost(parsed.data.route);
-            if (!hostId) return json({ hostId: null, state: "not_hosted" });
+            const remote = requestRemoteControlPlane();
+            const hostId = yield* remote.routeHost(parsed.data.route);
+            const home = yield* remote.ingressHome(hostId);
+            const located = home ? { home } : {};
+            if (!hostId) return json({ hostId: null, state: "not_hosted", ...located });
             const hosting = requestHostedServerService();
             const state = yield* hosting.routeState(hostId);
-            if (!parsed.data.wake || (state !== "sleeping" && state !== "starting")) return json({ hostId, state });
-            // Slack waits at most 3 seconds, and a resume can take longer: the start runs after the answer.
+            if (!parsed.data.wake || (state !== "sleeping" && state !== "starting"))
+              return json({ hostId, state, ...located });
             schedule(hosting.startForRoute(hostId));
-            return json({ hostId, state: "starting" });
+            return json({ hostId, state: "starting", ...located });
           }),
           hostedServerErrorResponse,
         ),

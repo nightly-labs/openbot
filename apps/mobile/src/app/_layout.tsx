@@ -1,4 +1,5 @@
 import "../../global.css";
+import "@/shared/lib/native-splash";
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { usePathname, useSegments } from "expo-router";
@@ -7,6 +8,7 @@ import { Stack } from "expo-router/stack";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import { HeroUINativeProvider } from "heroui-native/provider";
+import { LucideProvider } from "lucide-react-native/context";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -15,10 +17,15 @@ import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
 import { useCSSVariable, useUniwind, withUniwind } from "uniwind";
 
 import { MobileAnalyticsLifecycle } from "@/features/analytics/lifecycle";
-import { AppLockOverlay } from "@/features/app-lock/components/app-lock-overlay";
+import { markStartup } from "@/features/analytics/startup-timing";
+import { AppLockOverlay, useAppLockShown } from "@/features/app-lock/components/app-lock-overlay";
 import { installAppLock } from "@/features/app-lock/model/app-lock";
+import { UpdateRequiredOverlay } from "@/features/app-update/components/update-required-overlay";
 import { DevelopmentConnectLinkHandler } from "@/features/auth/components/development-connect-link-handler";
 import { MobileSessionProvider, useMobileSession } from "@/features/auth/context/mobile-session-context";
+import { installCarPlay, onCarPlayConnected, resetCarPlay } from "@/features/car-play/car-play-native";
+import { signedOutCarSnapshot } from "@/features/car-play/model/car-snapshot";
+import { loadCameraPreferences } from "@/features/chat/model/camera-preferences";
 import { loadOnboardingProgress } from "@/features/onboarding/model/onboarding-progress";
 import { resetNotificationAvatars } from "@/features/push-notifications/notification-avatars";
 import { installNotificationHandler } from "@/features/push-notifications/use-notification-taps";
@@ -26,6 +33,7 @@ import { installQuickActions, resetQuickActions } from "@/features/quick-actions
 import { ThemeSweep } from "@/features/settings/components/theme-sweep";
 import { loadAppLanguage } from "@/features/settings/model/app-language";
 import { loadAppearance, useAppearance } from "@/features/settings/model/appearance";
+import { loadChatBackdrop } from "@/features/settings/model/chat-backdrop";
 import { loadChatBackground } from "@/features/settings/model/chat-background";
 import { loadChatDetailPreferences } from "@/features/settings/model/chat-details";
 import { loadChatOrderPreference } from "@/features/settings/model/chat-order";
@@ -45,24 +53,33 @@ import { loadTextSize } from "@/features/settings/model/text-size";
 import { loadFullVisualPreference } from "@/features/settings/model/visual-preview";
 import { resetShareExtension } from "@/features/share/model/share-extension";
 import { resetShortcutDirectory } from "@/features/shortcuts/model/shortcut-directory";
-import { installShortcuts, resetShortcuts } from "@/features/shortcuts/shortcuts-native";
+import {
+  installShortcuts,
+  logShortcutVoice,
+  onShortcutVoiceRequest,
+  resetShortcuts,
+  shortcutDataReadable,
+} from "@/features/shortcuts/shortcuts-native";
 import { supportLog } from "@/features/support/model/support-log";
 import { installSupportLog } from "@/features/support/model/support-log-capture";
 import { checkRecognitionModels } from "@/features/voice/model/recognition-models";
 import { supertonicModel } from "@/features/voice/model/supertonic-model";
 import { loadVoiceServer } from "@/features/voice/model/voice-server";
 import { loadVoiceSettings } from "@/features/voice/model/voice-settings";
+import { installWatch, resetWatch } from "@/features/watch/watch-native";
+import { resetWidgets } from "@/features/widgets/widget-sync";
 import { AppLoadingOverlayProvider, useAppLoadingOverlay } from "@/shared/components/app-loading-overlay";
 import { useBloubColors } from "@/shared/components/bloub-stage/bloub-look";
 import { BloubStage } from "@/shared/components/bloub-stage/bloub-stage";
 import { BloubStageProvider, useBloubStageRequest } from "@/shared/components/bloub-stage/bloub-stage-context";
 import { BLOUB_PRIORITY } from "@/shared/components/bloub-stage/bloub-stage-store";
+import { StateLayer } from "@/shared/components/states/state-layer";
 import { headerFontOptions, navigationFonts } from "@/shared/lib/app-font";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { nativeSplash } from "@/shared/lib/native-splash";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { queryClient } from "@/shared/lib/query-client";
-import { useText } from "@/shared/lib/text";
+import { currentText, useText } from "@/shared/lib/text";
 import { untilForeground } from "@/shared/lib/until-foreground";
 import { SplashContentReadyContext, useSplashGate } from "@/shared/lib/use-splash-gate";
 
@@ -73,32 +90,29 @@ export const unstable_settings = {
 installSupportLog();
 installQuickActions();
 installShortcuts();
+installWatch();
+installCarPlay();
 installAppLock();
 installNotificationHandler();
 
 const UniwindGestureHandlerRootView = withUniwind(GestureHandlerRootView);
 const lightTheme = { ...DefaultTheme, fonts: navigationFonts };
 
-// The sign-in screen and the app replace each other with this fade (iOS). After sign-in the stage
-// covers both, so the fade only shows when the user signs out.
 const SESSION_FADE_MS = 300;
-// A launch that takes longer than this shows what it waits for.
 const SLOW_LAUNCH_MS = 700;
 
 function RootNavigator() {
+  const appLockShown = useAppLockShown();
   const { t } = useText();
   const { loading, session } = useMobileSession();
   const pathname = usePathname();
   const segments = useSegments();
-  // The screen goes to the support log by its route name, such as `chat/[agentId]`: a report then
-  // shows where the user was. Never the path: it has the IDs of agents and chats.
   const screen = segments.filter((segment) => !segment.startsWith("(")).join("/") || "start";
   useEffect(() => {
     supportLog.add("info", "app", `Screen: ${screen}`);
   }, [screen]);
   const { setLoadingLabel, isLoaderPresent } = useAppLoadingOverlay();
   const appearanceReady = useAppearance((state) => state.ready);
-  // Motion choices are read before the first screen, so no screen starts an animation that Settings turned off.
   const motionReady = useMotionPreferences((state) => state.ready);
   const preferencesReady = appearanceReady && motionReady;
   const busy = loading || !preferencesReady;
@@ -108,9 +122,16 @@ function RootNavigator() {
     preferencesReady,
   );
   const reducedMotion = useReducedMotion();
+  useEffect(() => {
+    if (preferencesReady) markStartup("preferences");
+  }, [preferencesReady]);
+  useEffect(() => {
+    if (!loading) markStartup("session");
+  }, [loading]);
+  useEffect(() => {
+    if (!covered) markStartup("content");
+  }, [covered]);
 
-  // The stage takes over from the native splash with the same block and eyes. When the launch is
-  // slow, the eyes start to think and the status shows under them.
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     if (!covered) {
@@ -133,9 +154,6 @@ function RootNavigator() {
   );
   const blocked = covered || isLoaderPresent;
 
-  // A quick action stays on the app icon after the session ends, such as one that another device revoked.
-  // The share extension keeps its copy of the session and the share sheet its agents, so both go too,
-  // with the agents of the shortcuts and the agent pictures of the notifications.
   useEffect(() => {
     if (loading || session) return;
     resetQuickActions();
@@ -143,12 +161,13 @@ function RootNavigator() {
     resetShortcutDirectory();
     resetShortcuts();
     resetNotificationAvatars();
+    resetWatch();
+    resetCarPlay(signedOutCarSnapshot(currentText()));
+    resetWidgets();
   }, [loading, session]);
 
   useLayoutEffect(() => {
     if (loading || !session || (pathname !== "/" && pathname !== "/connected")) setLoadingLabel(null);
-    // The splash covers account loading on its own. Keep the loader down until ConnectedScreen
-    // reports the workspace state.
   }, [loading, pathname, session, setLoadingLabel]);
 
   return (
@@ -170,10 +189,7 @@ function RootNavigator() {
                   headerTransparent: isIOS,
                 }}
               >
-                {/* A blocked route redirects. Without `redirectTo`, Expo Router uses the first open route, the
-                    `(app)` group, whose URL is `/`, and `/` is the blocked sign-in screen. */}
                 <Stack.Protected guard={!session} redirectTo="/connected">
-                  {/* Signing out goes back, so it fades like signing in instead of sliding forward. */}
                   <Stack.Screen
                     name="index"
                     options={{ animation: "fade", animationDuration: SESSION_FADE_MS, headerShown: false }}
@@ -205,6 +221,8 @@ function RootNavigator() {
         </View>
         <BloubStage nativeSplashHidden={nativeHidden} onLayout={() => reportArtwork("stage")} />
         <ThemeSweep />
+        <UpdateRequiredOverlay />
+        <StateLayer hidden={appLockShown} />
         <AppLockOverlay />
       </View>
     </SplashContentReadyContext.Provider>
@@ -217,84 +235,102 @@ export default function RootLayout() {
   const heroConfig = useMemo(() => (animations ? {} : { animation: "disable-all" as const }), [animations]);
   const canvas = String(useCSSVariable("--openbot-bg-native-canvas"));
   const bloub = useBloubColors();
-  // The reload screen of a direction restart has the color of the splash.
   const splashColor = useRef("");
   splashColor.current = bloub.dark ? bloub.dimBody : bloub.body;
-  // React Navigation paints its near-black dark background behind screens during transitions.
   const darkTheme = useMemo(
     () => ({ ...DarkTheme, colors: { ...DarkTheme.colors, background: canvas }, fonts: navigationFonts }),
     [canvas],
   );
-  // Android shows the window background behind the system bars. Without this it keeps the light splash color.
-  // iOS shows the window background behind sheets, so it keeps its default.
   useEffect(() => {
     if (!isAndroid) return;
     void SystemUI.setBackgroundColorAsync(canvas).catch(() => undefined);
   }, [canvas]);
-  // A locked phone does not open the settings, and a failed read keeps a default. So a start in the
-  // background reads them when the user first opens the app.
   useEffect(() => {
-    void untilForeground().then(() => {
-      void loadAppearance().catch(() => undefined);
+    let started = false;
+    const loadSettings = async () => {
+      if (started) return;
+      started = true;
+      const firstScreen = [
+        loadAppearance(),
+        loadMotionPreferences(),
+        loadTextSize(),
+        loadMessageColor(),
+        loadChatBackground(),
+        loadChatBackdrop(),
+        loadFullVisualPreference(),
+        loadRoutineCollapsePreference(),
+        loadChatDetailPreferences(),
+        loadChatOrderPreference(),
+      ];
+      const appLanguage = loadAppLanguage().catch(() => undefined);
+      void appLanguage.then(() => offerLayoutRestart(splashColor.current, () => undefined));
+      await Promise.allSettled([...firstScreen, appLanguage, loadOnboardingProgress()]);
       void loadHapticsPreference().catch(() => undefined);
       void loadLargeFilePreference().catch(() => undefined);
       void loadPhotoQualityPreference().catch(() => undefined);
-      void loadMessageColor().catch(() => undefined);
-      void loadChatBackground().catch(() => undefined);
-      void loadRoutineCollapsePreference().catch(() => undefined);
-      void loadChatDetailPreferences().catch(() => undefined);
-      void loadFullVisualPreference().catch(() => undefined);
-      void loadChatOrderPreference().catch(() => undefined);
+      void loadCameraPreferences().catch(() => undefined);
       void loadChatSwipePreference().catch(() => undefined);
       void loadChatPullPreference().catch(() => undefined);
-      void loadTextSize().catch(() => undefined);
       void loadLiveActivitiesPreference().catch(() => undefined);
       void loadPushNotificationPreference().catch(() => undefined);
-      void loadMotionPreferences().catch(() => undefined);
       void loadDictationLanguage().catch(() => undefined);
       void loadVoiceSettings().catch(() => undefined);
       void loadVoiceServer().catch(() => undefined);
       supertonicModel.check();
       checkRecognitionModels();
-      // The layout direction follows the app language. A start with the other direction, such as the
-      // first start or a start after the phone language changed, asks for a restart. A failed read
-      // keeps the default language, which still sets the direction.
-      void loadAppLanguage()
-        .catch(() => undefined)
-        .then(() => offerLayoutRestart(splashColor.current, () => undefined));
-      void loadOnboardingProgress().catch(() => undefined);
+    };
+    void untilForeground().then(loadSettings);
+    const stopShortcutLaunch = onShortcutVoiceRequest(() => {
+      if (started) return;
+      void shortcutDataReadable().then((readable) => {
+        logShortcutVoice(`Shortcut voice launch: settings ${readable ? "load now" : "wait for the foreground"}`);
+        if (readable) void loadSettings();
+      });
     });
+    const stopCarLaunch = onCarPlayConnected(() => {
+      if (started) return;
+      if (isAndroid) {
+        void loadSettings();
+        return;
+      }
+      void shortcutDataReadable().then((readable) => {
+        if (readable) void loadSettings();
+      });
+    });
+    return () => {
+      stopShortcutLaunch();
+      stopCarLaunch();
+    };
   }, []);
 
   return (
-    <UniwindGestureHandlerRootView className="flex-1">
-      {/* The app draws under the system bars and pads with safe area insets. Expo Go on Android does not
-          report edge-to-edge, and without these props the keyboard provider pads the whole app. */}
-      <KeyboardProvider
-        preload={false}
-        statusBarTranslucent={isAndroid}
-        navigationBarTranslucent={isAndroid}
-        preserveEdgeToEdge={isAndroid}
-      >
-        <QueryClientProvider client={queryClient}>
-          <HeroUINativeProvider config={heroConfig}>
-            {/* Off in Settings reduces every animation that follows the system Reduce Motion setting. */}
-            {animations ? null : <ReducedMotionConfig mode={ReduceMotion.Always} />}
-            <ThemeProvider value={colorScheme === "dark" ? darkTheme : lightTheme}>
-              <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
-              <BloubStageProvider>
-                <MobileSessionProvider>
-                  <MobileAnalyticsLifecycle />
-                  {__DEV__ ? <DevelopmentConnectLinkHandler /> : null}
-                  <AppLoadingOverlayProvider>
-                    <RootNavigator />
-                  </AppLoadingOverlayProvider>
-                </MobileSessionProvider>
-              </BloubStageProvider>
-            </ThemeProvider>
-          </HeroUINativeProvider>
-        </QueryClientProvider>
-      </KeyboardProvider>
-    </UniwindGestureHandlerRootView>
+    <LucideProvider strokeWidth={1.5} absoluteStrokeWidth>
+      <UniwindGestureHandlerRootView className="flex-1">
+        <KeyboardProvider
+          preload={false}
+          statusBarTranslucent={isAndroid}
+          navigationBarTranslucent={isAndroid}
+          preserveEdgeToEdge={isAndroid}
+        >
+          <QueryClientProvider client={queryClient}>
+            <HeroUINativeProvider config={heroConfig}>
+              {animations ? null : <ReducedMotionConfig mode={ReduceMotion.Always} />}
+              <ThemeProvider value={colorScheme === "dark" ? darkTheme : lightTheme}>
+                <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
+                <BloubStageProvider>
+                  <MobileSessionProvider>
+                    <MobileAnalyticsLifecycle />
+                    {__DEV__ ? <DevelopmentConnectLinkHandler /> : null}
+                    <AppLoadingOverlayProvider>
+                      <RootNavigator />
+                    </AppLoadingOverlayProvider>
+                  </MobileSessionProvider>
+                </BloubStageProvider>
+              </ThemeProvider>
+            </HeroUINativeProvider>
+          </QueryClientProvider>
+        </KeyboardProvider>
+      </UniwindGestureHandlerRootView>
+    </LucideProvider>
   );
 }

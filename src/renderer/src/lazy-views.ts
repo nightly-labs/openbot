@@ -1,16 +1,5 @@
 import { lazy } from "solid-js";
 
-/**
- * The views that are their own bundle chunk, wrapped once each.
- *
- * `lazy()` returns a component that owns the load state of its chunk, so
- * wrapping the same import twice makes two components that load the same module
- * independently - two `Loading` fallbacks, two `preload()` handles that do not
- * know about each other. Two of these are read from more than one place after
- * the view split (`InitialSetup` by the access gate and the overlays,
- * `DirectConversation` by the sidebar that preloads it and the pane that renders
- * it), so the wrappers live here and each chunk has exactly one.
- */
 export const AgentTemplateInstall = lazy(() =>
   import("./features/agent-templates/AgentTemplateInstall").then((module) => ({
     default: module.AgentTemplateInstall,
@@ -23,9 +12,20 @@ export const LibraryPanel = lazy(() =>
   import("./features/files/LibraryPanel").then((module) => ({ default: module.LibraryPanel })),
 );
 export const CrmPage = lazy(() => import("./features/crm/CrmPage").then((module) => ({ default: module.CrmPage })));
-/** The CRM page without the desktop contexts, for the browser app. */
 export const CrmScreen = lazy(() =>
   import("./features/crm/CrmScreen").then((module) => ({ default: module.CrmScreen })),
+);
+export const DashboardPage = lazy(() =>
+  import("./features/dashboard/DashboardPage").then((module) => ({ default: module.DashboardPage })),
+);
+export const DashboardScreen = lazy(() =>
+  import("./features/dashboard/DashboardPage").then((module) => ({ default: module.DashboardScreen })),
+);
+export const EmailPage = lazy(() =>
+  import("./features/email/EmailPage").then((module) => ({ default: module.EmailPage })),
+);
+export const EmailScreen = lazy(() =>
+  import("./features/email/EmailScreen").then((module) => ({ default: module.EmailScreen })),
 );
 export const ServerLibrary = lazy(() =>
   import("./features/files/ServerLibrary").then((module) => ({ default: module.ServerLibrary })),
@@ -86,7 +86,6 @@ export const MarketplaceModal = lazy(() =>
 export const WorkflowsPage = lazy(() =>
   import("./features/workflows/WorkflowsPage").then((module) => ({ default: module.WorkflowsPage })),
 );
-/** The canvas of the Workflows page without the desktop contexts, for the browser app. */
 export const WorkflowsCanvas = lazy(() =>
   import("./features/workflows/WorkflowsCanvas").then((module) => ({ default: module.WorkflowsCanvas })),
 );
@@ -99,6 +98,6 @@ export const TasksView = lazy(() =>
 export const ServerOnboarding = lazy(() =>
   import("./features/onboarding/ServerOnboarding").then((module) => ({ default: module.ServerOnboarding })),
 );
-export const RoutineFlowsCanvas = lazy(() =>
-  import("./features/routine-flows/RoutineFlowsCanvas").then((module) => ({ default: module.RoutineFlowsCanvas })),
+export const WrappedDialog = lazy(() =>
+  import("@openbot/ui/features/wrapped/WrappedDialog").then((module) => ({ default: module.WrappedDialog })),
 );

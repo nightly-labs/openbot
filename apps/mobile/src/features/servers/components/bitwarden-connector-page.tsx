@@ -7,8 +7,7 @@ import {
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Typography } from "heroui-native";
 import { useState } from "react";
-import { Alert } from "react-native";
-import { ConnectorError, ConnectorHeader } from "@/features/servers/components/connector-header";
+import { ConnectorError, ConnectorHeader, ConnectorLoading } from "@/features/servers/components/connector-header";
 import { CONNECTOR_STATUS_KEYS } from "@/features/servers/model/connectors";
 import { useConnectorAction } from "@/features/servers/model/use-server-connectors";
 import {
@@ -20,19 +19,12 @@ import {
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 
-/** The hosted Bitwarden service. A self-hosted Vaultwarden server replaces it in the form. */
 const DEFAULT_SERVER_URL = "https://vault.bitwarden.com";
-/** A personal API key of Bitwarden: its client_id starts with `user.`. */
 const CLIENT_ID_PLACEHOLDER = "user.…";
 
-/**
- * Marketplace › Apps › Bitwarden of a joined server (`bitwarden-connector-v1`). The host
- * signs in with its own `bw` CLI, so the user enters the vault server, a personal API key and the
- * master password here. They go to the host once; this phone keeps no copy. The host answers
- * `connecting` at once, and the page reads the status again while it shows.
- */
 export function BitwardenConnectorPage({
   server,
   query,
@@ -40,7 +32,7 @@ export function BitwardenConnectorPage({
   server: MobileServer;
   query: UseQueryResult<BitwardenConnectorStatus>;
 }) {
-  const { t, errorMessage } = useText();
+  const { t, errorMessage, sourceText } = useText();
   const { connectBitwarden, disconnectBitwarden } = useMobileWorkspaceActions();
   const action = useConnectorAction(query.refetch);
   const [serverUrl, setServerUrl] = useState(DEFAULT_SERVER_URL);
@@ -49,16 +41,7 @@ export function BitwardenConnectorPage({
   const [masterPassword, setMasterPassword] = useState("");
   const status = query.data;
   const host = server.name;
-  if (!status)
-    return (
-      <SettingsContent>
-        <SettingsNote>
-          {query.isError
-            ? errorMessage(query.error, t("mobile.server.connectors.readFailed"))
-            : t("mobile.server.connectors.loading")}
-        </SettingsNote>
-      </SettingsContent>
-    );
+  if (!status) return <ConnectorLoading query={query} />;
   const state = status.connecting ? "connecting" : status.connected ? "connected" : "idle";
   const input = {
     serverUrl: serverUrl.trim(),
@@ -72,7 +55,6 @@ export function BitwardenConnectorPage({
     action.reset();
   };
   const connect = () => {
-    // The secrets leave the form when the request starts, as on the desktop.
     setClientSecret("");
     setMasterPassword("");
     void action.perform(async () => {
@@ -84,7 +66,7 @@ export function BitwardenConnectorPage({
       await disconnectBitwarden(server.id);
     });
   const confirmDisconnect = () =>
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.server.connectors.bitwarden.disconnectTitle"),
       t("mobile.server.connectors.bitwarden.disconnectBody", { host }),
       [
@@ -97,7 +79,11 @@ export function BitwardenConnectorPage({
         action.error,
         t("mobile.server.connectors.actionFailed", { name: t("mobile.server.connectors.bitwarden.title") }),
       )
-    : (status.error ?? (query.isError ? errorMessage(query.error, t("mobile.server.connectors.readFailed")) : null));
+    : status.error
+      ? sourceText(status.error)
+      : query.isError
+        ? errorMessage(query.error, t("mobile.server.connectors.readFailed"))
+        : null;
 
   return (
     <SettingsContent>
@@ -106,7 +92,7 @@ export function BitwardenConnectorPage({
         status={t(CONNECTOR_STATUS_KEYS[state])}
         description={t("mobile.server.connectors.bitwarden.description", { host })}
       />
-      <ConnectorError message={failure} />
+      <ConnectorError message={failure} cause={action.error ?? (status.error ? undefined : query.error)} />
       {state === "connected" ? (
         <>
           <SettingsSection

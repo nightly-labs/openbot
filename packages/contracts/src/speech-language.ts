@@ -1,11 +1,26 @@
 import type { SpeechLanguage } from "./ipc-voice";
 
-/**
- * The Latin-script languages that Supertonic 3 reads: their frequent short words, and the letters
- * that only some of them use. A matched letter counts as two matched words; the language with the
- * highest count wins.
- */
-const LATIN_LANGUAGES: readonly { language: SpeechLanguage; words: ReadonlySet<string>; letters?: RegExp }[] = [
+const PORTUGUESE_OWN_WORDS: ReadonlySet<string> = new Set([
+  "ao",
+  "vou",
+  "foi",
+  "tem",
+  "seu",
+  "também",
+  "agora",
+  "muito",
+  "uma",
+  "isso",
+]);
+
+const LATIN_LANGUAGES: readonly {
+  language: SpeechLanguage;
+  words: ReadonlySet<string>;
+  letters?: RegExp;
+  sharedWords?: ReadonlySet<string>;
+  ownWords?: ReadonlySet<string>;
+  ownLetters?: RegExp;
+}[] = [
   {
     language: "en",
     words: new Set([
@@ -87,8 +102,6 @@ const LATIN_LANGUAGES: readonly { language: SpeechLanguage; words: ReadonlySet<s
       "je",
       "sur",
     ]),
-    // Italian also writes è, à and ù, but at the end of a word: French has them inside a word, and
-    // in the words à, là, déjà, voilà and où.
     letters: /[çêœ]|[èàù](?=\p{L})|(?:^|\P{L})(?:déj|voil|l)?à(?!\p{L})|(?:^|\P{L})où(?!\p{L})/gu,
   },
   {
@@ -110,19 +123,17 @@ const LATIN_LANGUAGES: readonly { language: SpeechLanguage; words: ReadonlySet<s
       "come",
       "ma",
     ]),
-    // The word è, and a word that ends in an accented vowel, such as città, più or così; not là, déjà,
-    // voilà or où.
     letters: /(?:^|\P{L})(?:è|(?!(?:l|o|déj|voil)[àù](?!\p{L}))\p{L}+[àèìòù])(?!\p{L})/gu,
   },
   {
     language: "pt",
     words: new Set([
+      ...PORTUGUESE_OWN_WORDS,
       "o",
       "os",
       "que",
       "não",
       "é",
-      "uma",
       "com",
       "para",
       "do",
@@ -130,10 +141,12 @@ const LATIN_LANGUAGES: readonly { language: SpeechLanguage; words: ReadonlySet<s
       "em",
       "você",
       "mas",
-      "isso",
       "está",
     ]),
-    letters: /[ãõç]/gu,
+    letters: /[ãõçê]|(?:^|\P{L})às(?!\p{L})/gu,
+    sharedWords: new Set(["a", "e", "um"]),
+    ownWords: PORTUGUESE_OWN_WORDS,
+    ownLetters: /[ãõ]/u,
   },
   {
     language: "nl",
@@ -272,7 +285,6 @@ const LATIN_LANGUAGES: readonly { language: SpeechLanguage; words: ReadonlySet<s
   {
     language: "hu",
     words: new Set([
-      "a",
       "az",
       "és",
       "hogy",
@@ -281,14 +293,21 @@ const LATIN_LANGUAGES: readonly { language: SpeechLanguage; words: ReadonlySet<s
       "is",
       "van",
       "meg",
-      "de",
       "ez",
       "csak",
       "már",
       "mint",
       "ha",
+      "még",
+      "vagy",
+      "kell",
+      "nincs",
+      "itt",
+      "kész",
+      "jó",
     ]),
     letters: /[őű]/gu,
+    sharedWords: new Set(["a", "de"]),
   },
   {
     language: "ro",
@@ -414,11 +433,6 @@ function count(text: string, pattern: RegExp): number {
   return text.match(pattern)?.length ?? 0;
 }
 
-/**
- * The language to read a reply in, from its letters and its frequent words. It answers null for a
- * script that Supertonic 3 does not read, such as Chinese or Hebrew, and `fallback` when the words
- * do not show a language.
- */
 export function speechLanguageOf(text: string, fallback: SpeechLanguage): SpeechLanguage | null {
   const letters = count(text, /\p{L}/gu);
   if (letters === 0) return fallback;
@@ -426,7 +440,7 @@ export function speechLanguageOf(text: string, fallback: SpeechLanguage): Speech
   if (share(/[぀-ヿ]/gu) > 0.05) return "ja";
   if (share(/[가-힯ᄀ-ᇿ㄰-㆏]/gu) > 0.2) return "ko";
   if (share(/\p{Script=Han}/gu) > 0.2) return null;
-  if (share(/\p{Script=Arabic}/gu) > 0.2) return "ar";
+  if (share(/\p{Script=Arabic}/gu) > 0.2) return writtenInPersian(text, letters) ? null : "ar";
   if (share(/\p{Script=Greek}/gu) > 0.2) return "el";
   if (share(/\p{Script=Devanagari}/gu) > 0.2) return "hi";
   if (share(/\p{Script=Cyrillic}/gu) > 0.2) {
@@ -436,18 +450,28 @@ export function speechLanguageOf(text: string, fallback: SpeechLanguage): Speech
     return "ru";
   }
   if (share(/\p{Script=Latin}/gu) < 0.5) return null;
-  return latinLanguage(text) ?? fallback;
+  return latinLanguage(text, fallback) ?? fallback;
 }
 
-function latinLanguage(text: string): SpeechLanguage | null {
+function writtenInPersian(text: string, letters: number): boolean {
+  const persianOnly = count(text, /[پچژگکی]/gu);
+  const arabicOnly = count(text, /[يكة]/gu);
+  return persianOnly > arabicOnly && persianOnly / letters > 0.02;
+}
+
+function latinLanguage(text: string, fallback: SpeechLanguage): SpeechLanguage | null {
   const lower = text.toLowerCase();
   const words = lower.match(/\p{L}+/gu) ?? [];
   let best: SpeechLanguage | null = null;
   let bestScore = 0;
-  for (const { language, words: known, letters } of LATIN_LANGUAGES) {
+  for (const { language, words: known, letters, sharedWords, ownWords, ownLetters } of LATIN_LANGUAGES) {
     let score = words.filter((word) => known.has(word)).length;
     if (letters) score += 2 * count(lower, letters);
-    if (score > bestScore) {
+    const anchored = ownWords
+      ? Boolean(ownLetters?.test(lower)) || words.some((word) => ownWords.has(word))
+      : score > 0;
+    if (anchored && sharedWords) score += words.filter((word) => sharedWords.has(word)).length;
+    if (score > bestScore || (score > 0 && score === bestScore && language === fallback)) {
       best = language;
       bestScore = score;
     }

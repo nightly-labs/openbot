@@ -1,5 +1,6 @@
 import { isDynamicRecord, isString } from "../runtime-values";
 import { isUuidV4 } from "../validation";
+import { teamRoutePathname } from "./route-pathname";
 import { TEAM_LOCAL_PROVIDERS_CAPABILITY } from "./v5";
 import {
   decodeTeamProtocolV6BaseHttpRequest,
@@ -10,10 +11,6 @@ import {
 } from "./v6-base";
 
 export const TEAM_PROTOCOL_V6 = 6 as const;
-/**
- * A peer that reads Cursor (`cursor`) and Cline (`cline`). The host answers it on protocol 6; a peer
- * without it stays on protocol 5 or older, which never names these providers.
- */
 export const TEAM_CURSOR_CLINE_CAPABILITY = "local-providers-v2";
 export const TEAM_PROTOCOL_V6_CAPABILITIES = [
   ...TEAM_PROTOCOL_V6Base_CAPABILITIES,
@@ -63,10 +60,10 @@ export function decodeTeamProtocolV6HttpResponse(
 }
 
 function duplicateRoute(method: string, path: string): boolean {
-  const pathname = new URL(path, "http://openbot.invalid").pathname;
+  const pathname = teamRoutePathname(path);
   return method === "POST" && /^\/v1\/agents\/[^/]+\/duplicate$/u.test(pathname);
 }
 
 function agentPath(path: string): string {
-  return new URL(path, "http://openbot.invalid").pathname.replace(/\/duplicate$/u, "");
+  return teamRoutePathname(path).replace(/\/duplicate$/u, "");
 }

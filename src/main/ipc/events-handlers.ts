@@ -1,9 +1,11 @@
 import {
+  decodeAgentWebhookSecret,
   decodeEventActivity,
   decodeEventRoutineRuns,
   decodeEventRoutines,
   decodeEventStatus,
   decodeSaveEventRoutineResult,
+  decodeWebhookDomainSettings,
   decodeWebhookSecret,
   decodeWebhookTestResult,
   type EventRoutine,
@@ -28,6 +30,11 @@ import {
 } from "@openbot/contracts/team-protocol/routine-run-place-v1";
 import { ROUTINES_ONCE_CAPABILITY } from "@openbot/contracts/team-protocol/routines-once-v1";
 import {
+  WEBHOOK_AGENT_SECRET_CAPABILITY,
+  WEBHOOK_AGENT_SECRET_ROUTES,
+} from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
+import { WEBHOOK_DOMAIN_CAPABILITY, WEBHOOK_DOMAIN_ROUTES } from "@openbot/contracts/team-protocol/webhook-domain-v1";
+import {
   WEBHOOK_SENDER_SECRET_CAPABILITY,
   WEBHOOK_SENDER_SECRET_ROUTES,
 } from "@openbot/contracts/team-protocol/webhook-sender-secret-v1";
@@ -43,7 +50,7 @@ import {
 import { withRoutinePauseReasons, withRoutineRunPlaces } from "@openbot/team-client/team-api-requests";
 import type { Effect } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
-import type { HostEventsApi } from "../host-events-api";
+import type { HostEventsApi, HostEventsFailure } from "../host-events-api";
 import {
   parseEventRoutineRef,
   parseListEventActivity,
@@ -51,14 +58,16 @@ import {
   parseListEventRoutines,
   parseSaveEventRoutine,
   parseSetWebhookSecret,
+  parseWebhookDomainSettings,
 } from "../host-events-inputs";
 import { acceptEmpty, type ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
 import type { RemoteWorkflowError } from "../remote-service-effects";
-import type { IpcGroupHandlers } from "./define-ipc-group";
+import { handler, type IpcGroupHandlers } from "./define-ipc-group";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 
 const runPlaceLogger = createOpenBotLogger("routine-run-place");
+const WEBHOOK_DOMAIN_REQUEST_TIMEOUT_MS = 60_000;
 
 interface EventsRemoteServers {
   supportsCapability(
@@ -70,7 +79,9 @@ interface EventsRemoteServers {
       | typeof ROUTINE_RUN_PLACE_CAPABILITY
       | typeof ROUTINES_ONCE_CAPABILITY
       | typeof WEBHOOK_TESTS_CAPABILITY
-      | typeof WEBHOOK_SENDER_SECRET_CAPABILITY,
+      | typeof WEBHOOK_SENDER_SECRET_CAPABILITY
+      | typeof WEBHOOK_AGENT_SECRET_CAPABILITY
+      | typeof WEBHOOK_DOMAIN_CAPABILITY,
   ): boolean;
   request<T>(
     serverId: string,
@@ -81,7 +92,7 @@ interface EventsRemoteServers {
 }
 
 interface EventsIpcDependencies {
-  events: HostEventsApi;
+  events: HostEventsApi & { connectAgain(): Effect.Effect<void, HostEventsFailure> };
   remoteServers: EventsRemoteServers;
 }
 
@@ -91,7 +102,6 @@ export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependenci
       throw new Error(sourceText("error.backend.eventsUnavailable"));
     return runCauseEffect(remoteServers.request(serverId, path, decoder, { method: "POST", body }));
   }
-  /** A host with `routine-recovery-v1` reads and saves `missedPolicy`, which the `events-v1` routes drop. */
   function recovery(serverId: string): boolean {
     return remoteServers.supportsCapability(serverId, ROUTINE_RECOVERY_CAPABILITY);
   }
@@ -103,7 +113,6 @@ export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependenci
       input,
     );
     const agentId = runPlaceAgent(serverId, input.owner);
-    // A host with `routine-pause-reasons-v1` says which paused routine a run of its own paused (#10048).
     const pausedAgentId =
       input.owner.kind === "agent" && remoteServers.supportsCapability(serverId, ROUTINE_PAUSE_REASONS_CAPABILITY)
         ? input.owner.id
@@ -118,16 +127,22 @@ export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependenci
     ]);
     return withRoutinePauseReasons(withRoutineRunPlaces(list, places), reasons);
   }
-  /** A host with `routine-run-place-v1` keeps where an agent routine runs, which the event routes drop. */
   function runPlaceAgent(serverId: string, owner: EventRoutineOwner): string | null {
     return owner.kind === "agent" && remoteServers.supportsCapability(serverId, ROUTINE_RUN_PLACE_CAPABILITY)
       ? owner.id
       : null;
   }
-  /**
-   * A host with `routines-once-v1` lists and saves the `once` routines, which the event routes leave
-   * out and refuse. Null for a host without it.
-   */
+  function domainRemote<T>(serverId: string, path: string, decoder: (value: unknown) => T, body: unknown = {}) {
+    if (!remoteServers.supportsCapability(serverId, WEBHOOK_DOMAIN_CAPABILITY))
+      throw new Error(sourceText("error.backend.eventsUnavailable"));
+    return runCauseEffect(
+      remoteServers.request(serverId, path, decoder, {
+        method: "POST",
+        body,
+        timeoutMs: WEBHOOK_DOMAIN_REQUEST_TIMEOUT_MS,
+      }),
+    );
+  }
   function onceSend(serverId: string): RoutinesOncePost | null {
     if (!remoteServers.supportsCapability(serverId, ROUTINES_ONCE_CAPABILITY)) return null;
     return (path, decode, body) =>
@@ -174,8 +189,6 @@ export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependenci
             routineId: saved.routine.id,
             runIn: input.runIn,
           });
-          // The new routine exists, so a failed place does not fail the create: it runs in the chat,
-          // and a second save does not make a second routine.
           const place =
             input.id === undefined
               ? await placed.catch(() => {
@@ -208,6 +221,14 @@ export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependenci
           return remote(serverId, WEBHOOK_SENDER_SECRET_ROUTES.set, acceptEmpty, input);
         },
       }),
+      giveSecretToAgent: scopedHandler(parseEventRoutineRef, {
+        local: (input) => runCauseEffect(events.giveSecretToAgent(input)),
+        remote: (input, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, WEBHOOK_AGENT_SECRET_CAPABILITY))
+            throw new Error(sourceText("error.backend.eventsUnavailable"));
+          return remote(serverId, WEBHOOK_AGENT_SECRET_ROUTES.give, decodeAgentWebhookSecret, input);
+        },
+      }),
       sendTestEvent: scopedHandler(parseEventRoutineRef, {
         local: (input) => runCauseEffect(events.sendTestEvent(input)),
         remote: (input, serverId) => {
@@ -215,6 +236,15 @@ export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependenci
             throw new Error(sourceText("error.backend.eventsUnavailable"));
           return remote(serverId, WEBHOOK_TESTS_ROUTES.send, decodeWebhookTestResult, input);
         },
+      }),
+      getWebhookDomain: scopedQueryHandler({
+        local: () => runCauseEffect(events.getWebhookDomain()),
+        remote: (serverId) => domainRemote(serverId, WEBHOOK_DOMAIN_ROUTES.settings, decodeWebhookDomainSettings),
+      }),
+      setWebhookDomain: scopedHandler(parseWebhookDomainSettings, {
+        local: (input) => runCauseEffect(events.setWebhookDomain(input)),
+        remote: (input, serverId) =>
+          domainRemote(serverId, WEBHOOK_DOMAIN_ROUTES.update, decodeWebhookDomainSettings, input),
       }),
       listActivity: scopedHandler(parseListEventActivity, {
         local: (input) => runCauseEffect(events.listActivity(input)),
@@ -227,6 +257,7 @@ export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependenci
           return remote(serverId, ROUTINE_RECOVERY_ROUTES.listRuns, decodeEventRoutineRuns, input);
         },
       }),
+      connectAgain: handler(() => runCauseEffect(events.connectAgain())),
     },
   };
 }

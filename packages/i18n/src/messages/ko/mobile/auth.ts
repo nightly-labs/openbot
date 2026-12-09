@@ -18,20 +18,17 @@ export const messages = {
   "mobile.auth.scanner.keepCentered": "QR 코드를 프레임 중앙에 맞춰 주세요.",
   "mobile.auth.scanner.connectFallback": "OpenBot이 이 휴대폰을 연결할 수 없어요.",
   "mobile.auth.scanner.cameraFailed": "카메라를 시작할 수 없어요. 다시 시도해 주세요.",
-  "mobile.auth.camera.title": "카메라 접근 권한이 필요해요",
   "mobile.auth.camera.pairingReason":
     "OpenBot은 데스크톱 앱에 표시된 일회용 QR 코드를 스캔하는 데만 카메라를 사용해요.",
   "mobile.auth.camera.invitationReason": "OpenBot은 초대 QR 코드를 스캔하는 데만 카메라를 사용해요.",
-  "mobile.auth.camera.blocked":
-    "카메라 접근이 차단되어 있어요. 기기 설정에서 OpenBot의 카메라 접근을 허용한 다음 여기로 돌아와 코드를 스캔해 주세요.",
-  "mobile.auth.camera.allow": "카메라 접근 허용",
-  "mobile.auth.camera.openSettings": "설정 열기",
   "mobile.auth.signIn.title": "어디서나 내 에이전트와 함께.",
   "mobile.auth.signIn.subtitle": "컴퓨터의 OpenBot에 연결하세요.",
   "mobile.auth.signIn.helpTitle": "QR 코드는 어디에 있나요?",
   "mobile.auth.signIn.helpStep1": "1. 컴퓨터에서 OpenBot을 열어요.",
   "mobile.auth.signIn.helpStep2": "2. 설정 → 모바일 연결로 이동해요.",
-  "mobile.auth.signIn.helpStep3": "3. QR 코드 생성을 선택한 다음 여기서 스캔해요.",
+  "mobile.auth.signIn.helpStep3": "3. 휴대폰 추가 → 예, 로그인을 선택한 다음 여기서 코드를 스캔해요.",
+  "mobile.auth.signIn.helpEmail":
+    "브라우저나 서버에서 OpenBot을 사용한다면 이메일로 계속을 탭하세요. OpenBot 계정의 이메일을 사용하세요.",
   "mobile.auth.signIn.emailButton": "이메일로 계속",
   "mobile.auth.done.title": "연결됨",
   "mobile.auth.done.body": "로그인했어요.",
@@ -61,6 +58,9 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "회사 로그인을 기다리는 중…",
   "mobile.auth.email.developmentCode": "개발용 코드: {code}",
   "mobile.auth.email.error.invalidEmail": "올바른 이메일 주소를 입력해 주세요.",
+  "mobile.auth.email.suggestion": "{email}을(를) 입력하려고 하셨나요?",
+  "mobile.auth.email.error.undeliverable":
+    "이 주소로 보낸 이메일이 반송되었어요. 주소를 확인하거나 다른 이메일을 사용하세요.",
   "mobile.auth.email.error.wait": "다른 코드를 요청하기 전에 잠시 기다려 주세요.",
   "mobile.auth.email.error.deliveryUnconfirmed":
     "OpenBot이 코드가 전송되었는지 확인할 수 없어요. 다른 코드를 보내기 전에 전송 여부를 확인해 주세요.",
@@ -70,6 +70,8 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "잘못된 코드를 너무 많이 입력했어요. 새 코드를 보내 주세요.",
   "mobile.auth.email.error.verifyFailed": "OpenBot이 코드를 확인할 수 없어요. 다시 시도해 주세요.",
   "mobile.auth.error.sessionEnded": "세션이 종료되었어요. 다시 로그인해 주세요.",
+  "mobile.auth.sessionEnded.title": "로그아웃되었어요",
+  "mobile.auth.sessionEnded.signIn": "로그인",
   "mobile.auth.error.connectionInProgress": "다른 연결이 진행 중이에요. 끝날 때까지 기다려 주세요.",
   "mobile.auth.error.invalidCode": "올바른 OpenBot 모바일 연결 코드가 아니에요.",
   "mobile.auth.error.codeOutdated": "업데이트된 데스크톱 앱에서 새 모바일 연결 코드를 생성해 주세요.",
@@ -93,4 +95,34 @@ export const messages = {
   "mobile.auth.error.photoConflict": "다른 기기에서 사진이 변경되었어요. 다시 시도해 주세요.",
   "mobile.auth.error.profileSaveFailed": "프로필을 저장할 수 없어요. 연결 상태를 확인하고 다시 시도해 주세요.",
   "mobile.auth.error.signOutUnconfirmed": "로그아웃을 확인할 수 없어요. 연결 상태를 확인하고 다시 시도해 주세요.",
+  "mobile.auth.extensionSignIn.sheetTitle": "확장 프로그램 로그인",
+  "mobile.auth.extensionSignIn.pendingTitle": "Chrome 확장 프로그램에 로그인할까요?",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "{platform}의 Chrome이 {email} 계정으로 로그인하려고 해요. 확장 프로그램에 표시된 번호를 탭하세요.",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "Chrome이 {email} 계정으로 로그인하려고 해요. 확장 프로그램에 표시된 번호를 탭하세요.",
+  "mobile.auth.extensionSignIn.number": "번호 {value}",
+  "mobile.auth.extensionSignIn.deny": "거부",
+  "mobile.auth.extensionSignIn.snooze": "일시 중지",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "새 로그인 요청 숨기기",
+  "mobile.auth.extensionSignIn.snooze1h": "1시간 동안",
+  "mobile.auth.extensionSignIn.snooze8h": "8시간 동안",
+  "mobile.auth.extensionSignIn.snooze24h": "24시간 동안",
+  "mobile.auth.extensionSignIn.snoozeOff": "다시 켤 때까지",
+  "mobile.auth.extensionSignIn.snoozedTitle": "로그인 요청 일시 중지됨",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "OpenBot이 이 요청을 거부했어요. 확장 프로그램의 새 로그인 요청은 {time}까지 표시되지 않아요.",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "OpenBot이 이 요청을 거부했어요. 확장 프로그램의 새 로그인 요청은 설정 > 프로필에서 다시 켤 때까지 표시되지 않아요.",
+  "mobile.auth.extensionSignIn.undo": "실행 취소",
+  "mobile.auth.extensionSignIn.approvedTitle": "확장 프로그램에 로그인됨",
+  "mobile.auth.extensionSignIn.approvedBody": "이제 확장 프로그램이 {email} 계정을 사용해요.",
+  "mobile.auth.extensionSignIn.blockedTitle": "로그인 차단됨",
+  "mobile.auth.extensionSignIn.blockedBody":
+    "번호가 일치하지 않아 아무도 로그인하지 않았어요. 요청한 적이 없다면 무시해도 돼요.",
+  "mobile.auth.extensionSignIn.failedTitle": "응답하지 못함",
+  "mobile.auth.extensionSignIn.failedBody":
+    "OpenBot이 계정 서비스에 연결하지 못했어요. 확장 프로그램은 아직 기다리고 있어요.",
+  "mobile.auth.extensionSignIn.expiredTitle": "요청 만료됨",
+  "mobile.auth.extensionSignIn.expiredBody": "확장 프로그램이 대기를 멈췄어요. 확장 프로그램에서 다시 시작하세요.",
 } as const satisfies PartialTranslation<typeof source>;

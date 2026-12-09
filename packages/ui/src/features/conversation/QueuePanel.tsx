@@ -1,7 +1,7 @@
+import { providerDisplayName } from "@openbot/contracts/agent-providers";
 import { expandAttachmentReferences } from "@openbot/contracts/attachment-references";
 import { expandChatTagReferences } from "@openbot/contracts/chat-tag-references";
-import type { QueueDelivery, QueueHold, QueueSteerFallback } from "@openbot/contracts/ipc";
-import type { AppTextKey } from "@openbot/i18n";
+import type { QueueDelivery, QueueHold } from "@openbot/contracts/ipc";
 import { Button, ConfirmDialog, LabelTooltip, LabelTooltipTrigger, Plus } from "@openbot/ui";
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
@@ -14,24 +14,19 @@ import { createSmoothHeightResize } from "./createSmoothHeightResize";
 
 interface QueuePanelProps {
   deliveries: QueueDelivery[];
-  /** Why the queue is waiting, when the cause is not a turn this conversation can show. */
   hold?: QueueHold | null | undefined;
   agents?: ComposerAgent[];
   skills?: ComposerSkill[] | undefined;
   editingDeliveryId?: string | null | undefined;
   canSteer: boolean;
-  /** Steers a queued message into the running turn, or with `sendsNow`, stops the turn and sends it next. */
   onSteer?: ((deliveryId: string) => void) | undefined;
-  /** The agent's provider cannot steer, so the row action is Send now. */
   sendsNow?: boolean | undefined;
-  /** A routine run holds this chat's turn. A message cannot steer it, so its row names the routine. */
   routineRuns?: boolean | undefined;
-  /** Starts a separate task with a queued message. Absent where the host keeps no tasks. */
+  agentRequestRuns?: boolean | undefined;
   onRunAsTask?: ((deliveryId: string) => void) | undefined;
   onCancel: (deliveryId: string) => void;
   onEdit: (delivery: QueueDelivery) => void;
   onReorder: (deliveryIds: string[]) => void;
-  /** `floating` is the glass queue over a browser page, with quiet glass row actions. */
   variant?: "docked" | "floating";
 }
 
@@ -42,6 +37,14 @@ interface DragSlot {
 
 export function QueuePanel(props: QueuePanelProps) {
   const { t } = useText();
+  const steerFailedReason = () =>
+    t(
+      props.routineRuns
+        ? "queue.item.steerFallback.routineRun"
+        : props.agentRequestRuns
+          ? "queue.item.steerFallback.agentRequest"
+          : "queue.item.steerFallback.steerFailed",
+    );
   const [deleteHeldId, setDeleteHeldId] = createSignal<string | null>(null);
   const [draggedId, setDraggedId] = createSignal<string | null>(null);
   const [dragOverId, setDragOverId] = createSignal<string | null>(null);
@@ -78,10 +81,8 @@ export function QueuePanel(props: QueuePanelProps) {
   );
   let knownSourceIds = new Set(initialSourceDeliveries.map((delivery) => delivery.id));
 
-  // A message another editor holds keeps its place, so it stays out of the order this panel sends.
   const editedElsewhere = (delivery: QueueDelivery) =>
     Boolean(delivery.editing) && delivery.id !== props.editingDeliveryId;
-  /** The queue starts nothing while its first message is edited, so Send now would only stop the turn. */
   const headEdited = createMemo(
     () =>
       Boolean(props.sendsNow) && Boolean(props.deliveries.find((delivery) => delivery.status === "queued")?.editing),
@@ -378,6 +379,9 @@ export function QueuePanel(props: QueuePanelProps) {
   }
 
   function holdText(hold: QueueHold): string {
+    if (hold.reason === "provider-restart")
+      return t("queue.hold.providerRestart", { provider: providerDisplayName(hold.provider) });
+    if (hold.reason === "sign-in") return t("queue.hold.signIn", { provider: providerDisplayName(hold.provider) });
     const name = (props.agents ?? []).find((agent) => agent.id === hold.agentId)?.name;
     return name
       ? t("queue.hold.named", { name, channel: hold.channelName })
@@ -505,44 +509,32 @@ export function QueuePanel(props: QueuePanelProps) {
                       <Show when={editing}>
                         <span class="agent-queue-editing-badge">{t("queue.item.editing")}</span>
                       </Show>
-                      <Show when={!editing && delivery.status === "queued" && delivery.steerFallback}>
-                        {(fallback) => {
-                          const reason = () =>
-                            t(
-                              fallback() === "steer-failed" && props.routineRuns
-                                ? "queue.item.steerFallback.routineRun"
-                                : STEER_FALLBACK_REASON[fallback()],
-                            );
-                          return (
-                            <span class="agent-queue-editing-badge" title={reason()}>
-                              {t("queue.item.notSteered")}
-                              <span class="sr-only"> {reason()}</span>
-                            </span>
-                          );
-                        }}
+                      <Show
+                        when={!editing && delivery.status === "queued" && delivery.steerFallback === "steer-failed"}
+                      >
+                        <span class="agent-queue-editing-badge" title={steerFailedReason()}>
+                          {t("queue.item.notSteered")}
+                          <span class="sr-only"> {steerFailedReason()}</span>
+                        </span>
                       </Show>
                       <Show when={props.onSteer}>
-                        {(steer) => (
-                          <LabelTooltip
-                            content={t(
+                        {(steer) => {
+                          const steerWaitsForRoutine = () =>
+                            !props.sendsNow && Boolean(props.routineRuns) && !props.canSteer;
+                          const steerTooltip = () =>
+                            t(
                               props.sendsNow
                                 ? "queue.item.sendNowTooltip"
-                                : props.routineRuns && !props.canSteer
+                                : steerWaitsForRoutine()
                                   ? "queue.item.steerFallback.routineRun"
                                   : "queue.item.steerTooltip",
-                            )}
-                          >
-                            <LabelTooltipTrigger
-                              as={Button}
-                              variant="ghost"
-                              type="button"
-                              class="agent-queue-steer"
-                              disabled={!props.canSteer || !actionable || headEdited()}
-                              aria-label={t(props.sendsNow ? "queue.item.sendNowLabel" : "queue.item.steerLabel", {
-                                position: delivery.position ?? "",
-                              })}
-                              onClick={() => steer()(delivery.id)}
-                            >
+                            );
+                          const steerLabel = () =>
+                            t(props.sendsNow ? "queue.item.sendNowLabel" : "queue.item.steerLabel", {
+                              position: delivery.position ?? "",
+                            });
+                          const steerContent = () => (
+                            <>
                               <SteerIcon />
                               <span>
                                 {props.sendsNow
@@ -551,9 +543,47 @@ export function QueuePanel(props: QueuePanelProps) {
                                     ? t("queue.item.steering")
                                     : t("queue.item.steer")}
                               </span>
-                            </LabelTooltipTrigger>
-                          </LabelTooltip>
-                        )}
+                            </>
+                          );
+                          return (
+                            <LabelTooltip content={steerTooltip()}>
+                              <Show
+                                when={steerWaitsForRoutine()}
+                                fallback={
+                                  <LabelTooltipTrigger
+                                    as={Button}
+                                    variant="ghost"
+                                    type="button"
+                                    class="agent-queue-steer"
+                                    disabled={!props.canSteer || !actionable || headEdited()}
+                                    aria-label={steerLabel()}
+                                    onClick={() => steer()(delivery.id)}
+                                  >
+                                    {steerContent()}
+                                  </LabelTooltipTrigger>
+                                }
+                              >
+                                <LabelTooltipTrigger
+                                  as="span"
+                                  role="group"
+                                  tabindex={0}
+                                  class="agent-queue-steer-reason"
+                                  aria-label={steerTooltip()}
+                                >
+                                  <Button
+                                    variant="ghost"
+                                    type="button"
+                                    class="agent-queue-steer"
+                                    disabled
+                                    aria-label={steerLabel()}
+                                  >
+                                    {steerContent()}
+                                  </Button>
+                                </LabelTooltipTrigger>
+                              </Show>
+                            </LabelTooltip>
+                          );
+                        }}
                       </Show>
                       <Show when={props.onRunAsTask}>
                         {(runAsTask) => (
@@ -630,8 +660,3 @@ export function QueuePanel(props: QueuePanelProps) {
     </>
   );
 }
-
-const STEER_FALLBACK_REASON = {
-  "provider-unsupported": "queue.item.steerFallback.providerUnsupported",
-  "steer-failed": "queue.item.steerFallback.steerFailed",
-} as const satisfies Record<QueueSteerFallback, AppTextKey>;

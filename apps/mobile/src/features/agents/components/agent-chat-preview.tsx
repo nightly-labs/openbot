@@ -5,7 +5,9 @@ import { useState } from "react";
 import { View } from "react-native";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { ChatMarkdown } from "@/features/chat/components/chat-markdown";
+import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
 import { type MobileAgent, useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
+import { sameAgentsApartFromMessage } from "@/features/workspace/model/directory-agents";
 import { useColumnWidth } from "@/shared/components/adaptive-split";
 import { useFontScale } from "@/shared/lib/font-scale";
 import { isIOS } from "@/shared/lib/platform";
@@ -13,12 +15,10 @@ import { isIOS } from "@/shared/lib/platform";
 const HEADER_HEIGHT = 64;
 const SIDE_INSET = 16;
 const BUBBLE_MARGIN = 12;
-/** The host keeps only this many characters of the latest message (`AgentStore.updatePreview`). */
 const HOST_PREVIEW_LIMIT = 180;
 const FALLBACK_LINE_HEIGHT = 27;
 const FALLBACK_CHARACTER_WIDTH = 7;
 
-/** Ends a preview that the host cut at its limit on a whole word, so it does not stop inside one. */
 function previewText(preview: string): string {
   const text = preview.trim();
   if (preview.length < HOST_PREVIEW_LIMIT) return text;
@@ -26,34 +26,38 @@ function previewText(preview: string): string {
   return `${(lastSpace > 0 ? text.slice(0, lastSpace) : text).replace(/[\s.,;:!?—–-]+$/, "")}…`;
 }
 
-function PreviewBubble({ text, onHeight }: { text: string; onHeight?: (height: number) => void }) {
-  const agents = useMobileWorkspaceSelector((workspace) => workspace.agents);
+function PreviewBubble({
+  text,
+  serverId,
+  onHeight,
+}: {
+  text: string;
+  serverId: string;
+  onHeight?: (height: number) => void;
+}) {
+  const agents = useMobileWorkspaceSelector((workspace) => workspace.agents, sameAgentsApartFromMessage);
   const foreground = useThemeColor("foreground");
+  const remoteContent = useRemoteChatContent(serverId);
   return (
     <View
       className="max-w-full self-start rounded-[30px] bg-control/60 px-4 py-3"
       style={{ borderCurve: "circular" }}
       onLayout={onHeight ? (event) => onHeight(event.nativeEvent.layout.height) : undefined}
     >
-      <ChatMarkdown agents={agents} body={text} color={foreground} selectable={false} animationEnabled={false} />
+      <ChatMarkdown
+        agents={agents}
+        body={text}
+        color={foreground}
+        selectable={false}
+        animationEnabled={false}
+        remoteContent={remoteContent}
+      />
     </View>
   );
 }
 
-/**
- * The long-press preview of an agent chat: who it is and the latest message, as iOS Messages shows it.
- *
- * `preview` is the `Link.Preview` element itself: `Link` finds its preview by element type, so a
- * wrapper component would be ignored. The native preview reads its size once, when it opens, and
- * renders its content only after that. So `measurer` lays out an invisible copy of the bubble in the
- * row when a touch starts (`onPressIn`), before the long press opens the preview.
- *
- * Only iOS shows the preview. On Android the hook returns no preview and measures nothing, so a tap
- * that opens the chat does not also parse the latest message.
- */
 export function useAgentChatPreview(agent: MobileAgent) {
   const fontScale = useFontScale();
-  // In the chat list pane, the preview has the width of the pane, not of the whole window.
   const screenWidth = useColumnWidth();
   const [measuring, setMeasuring] = useState(false);
   const [bubbleHeight, setBubbleHeight] = useState<number | null>(null);
@@ -88,7 +92,7 @@ export function useAgentChatPreview(agent: MobileAgent) {
             className="min-h-0 flex-1 overflow-hidden"
             style={{ padding: BUBBLE_MARGIN, paddingHorizontal: SIDE_INSET }}
           >
-            <PreviewBubble text={text} />
+            <PreviewBubble text={text} serverId={agent.serverId} />
           </View>
         ) : null}
       </View>
@@ -103,7 +107,7 @@ export function useAgentChatPreview(agent: MobileAgent) {
         importantForAccessibility="no-hide-descendants"
         style={{ position: "absolute", left: 0, top: 0, width: bubbleWidth, opacity: 0 }}
       >
-        <PreviewBubble text={text} onHeight={setBubbleHeight} />
+        <PreviewBubble text={text} serverId={agent.serverId} onHeight={setBubbleHeight} />
       </View>
     ) : null;
 

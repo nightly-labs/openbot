@@ -2,7 +2,7 @@ import { analyticsRange, canAdministerServer } from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import { type PropsWithChildren, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { agentSkillsQuery } from "@/features/agents/model/agent-skills-query";
@@ -15,6 +15,7 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { LoadFailedView, RetryLine } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 import { AgentFiles } from "./agent-files";
 import { MemoryEditor, RoutineEditor } from "./agent-record-editor";
@@ -34,35 +35,30 @@ const LIST_SECTION_TEXT = {
     loading: "mobile.agent.info.usage.loading",
     reconnect: "mobile.agent.info.usage.reconnect",
     failed: "mobile.agent.info.usage.failed",
-    retry: "mobile.agent.info.usage.retry",
   },
   memories: {
     title: "mobile.agent.info.memories.title",
     loading: "mobile.agent.info.memories.loading",
     reconnect: "mobile.agent.info.memories.reconnect",
     failed: "mobile.agent.info.memories.failed",
-    retry: "mobile.agent.info.memories.retry",
   },
   routines: {
     title: "mobile.agent.info.routines.title",
     loading: "mobile.agent.info.routines.loading",
     reconnect: "mobile.agent.info.routines.reconnect",
     failed: "mobile.agent.info.routines.failed",
-    retry: "mobile.agent.info.routines.retry",
   },
   skills: {
     title: "mobile.agent.info.skills.title",
     loading: "mobile.agent.info.skills.loading",
     reconnect: "mobile.agent.info.skills.reconnect",
     failed: "mobile.agent.info.skills.failed",
-    retry: "mobile.agent.info.skills.retry",
   },
   files: {
     title: "mobile.agent.info.files.title",
     loading: "mobile.agent.info.files.loading",
     reconnect: "mobile.agent.info.files.reconnect",
     failed: "mobile.agent.info.files.failed",
-    retry: "mobile.agent.info.files.retry",
   },
 } as const satisfies Record<
   ListKind,
@@ -71,7 +67,6 @@ const LIST_SECTION_TEXT = {
     loading: MobileTextKey;
     reconnect: MobileTextKey;
     failed: MobileTextKey;
-    retry: MobileTextKey;
   }
 >;
 
@@ -79,14 +74,12 @@ const RECORD_SECTION_TEXT = {
   memory: {
     loading: "mobile.agent.info.memory.loading",
     failed: "mobile.agent.info.memory.failed",
-    retry: "mobile.agent.info.memory.retry",
   },
   routine: {
     loading: "mobile.agent.info.routine.loading",
     failed: "mobile.agent.info.routine.failed",
-    retry: "mobile.agent.info.routine.retry",
   },
-} as const satisfies Record<RecordKind, { loading: MobileTextKey; failed: MobileTextKey; retry: MobileTextKey }>;
+} as const satisfies Record<RecordKind, { loading: MobileTextKey; failed: MobileTextKey }>;
 
 export function AgentInformation({
   agent,
@@ -101,7 +94,6 @@ export function AgentInformation({
     if (section === "usage") mobileAnalytics.track("usage_viewed", { scope: "agent" });
   }, [section]);
   const { t, format } = useText();
-  // The server Usage screen passes its range, so the agent's report opens on the same days.
   const { recordId, startDate, endDate, timeZone } = useLocalSearchParams<{
     recordId?: string;
     startDate?: string;
@@ -130,9 +122,25 @@ export function AgentInformation({
     queryFn: () => workspace.loadAgentMemorySelection(agent.id, agent.serverId),
   });
   const selectionById = new Map(memorySelection.data?.selections.map((entry) => [entry.memoryId, entry]));
+  const memoryLoad = {
+    pending: memories.isPending || memorySelection.isPending,
+    failed: memories.isError || memorySelection.isError,
+    error: memories.error ?? memorySelection.error,
+    retrying: memories.isFetching || memorySelection.isFetching,
+    retry: () => {
+      void memories.refetch();
+      void memorySelection.refetch();
+    },
+  };
+  const showsRoutines = available && (section === "routines" || section === "routine");
+  const { syncCollections } = workspace;
+  useEffect(
+    () => (showsRoutines ? syncCollections.routines.retain(agent.serverId, agent.id) : undefined),
+    [showsRoutines, syncCollections, agent.serverId, agent.id],
+  );
   const routines = useQuery({
     ...options,
-    enabled: available && (section === "routines" || section === "routine"),
+    enabled: showsRoutines,
     queryKey: queryKeys.agentRecord(queryScope, agent.serverId, agent.id, "routines"),
     queryFn: () => workspace.loadAgentRoutines(agent.id, agent.serverId),
   });
@@ -142,13 +150,34 @@ export function AgentInformation({
     available && (section === "routines" || section === "routine"),
     queryKeys.agentEventRoutines(queryScope, agent.serverId, agent.id),
   );
+  const onceRoutinesEnabled = available && section === "routine" && Boolean(recordId);
+  const onceRoutines = useQuery({
+    ...options,
+    enabled: onceRoutinesEnabled,
+    queryKey: queryKeys.agentOnceRoutines(queryScope, agent.serverId, agent.id),
+    queryFn: () => workspace.loadOnceAgentRoutines(agent.id, agent.serverId),
+  });
   const allRoutines = [...(routines.data ?? []), ...webhookRoutines];
-  // An owner or admin reads the admin list, which has the enabled state, and can change it.
+  const shownRoutines = [...allRoutines, ...(onceRoutinesEnabled ? (onceRoutines.data ?? []) : [])];
+  const onceNeeded =
+    onceRoutinesEnabled &&
+    !allRoutines.some((item) => item.id === recordId) &&
+    !eventRoutines.data?.some((item) => item.id === recordId);
+  const routineLoad = {
+    pending: routines.isPending || (eventsEnabled && eventRoutines.isPending) || (onceNeeded && onceRoutines.isPending),
+    failed: routines.isError || (eventsEnabled && eventRoutines.isError) || (onceNeeded && onceRoutines.isError),
+    error: routines.error ?? eventRoutines.error ?? onceRoutines.error,
+    retrying: routines.isFetching || eventRoutines.isFetching || onceRoutines.isFetching,
+    retry: () => {
+      void routines.refetch();
+      if (eventsEnabled) void eventRoutines.refetch();
+      if (onceNeeded) void onceRoutines.refetch();
+    },
+  };
   const manageSkills = useMobileWorkspaceSelector((current) => current.canManageAgentSkills(agent.serverId));
   const skillsQuery = agentSkillsQuery(queryScope, agent.serverId, agent.id, manageSkills, workspace.loadAgentSkills);
   const skillsKey = skillsQuery.queryKey;
   const skills = useQuery({ ...options, ...skillsQuery, enabled: available && section === "skills" });
-  // The host caches a scan. A retry or a deletion measures again, as on desktop.
   const forceStorageScan = useRef(false);
   const storage = useQuery({
     ...options,
@@ -168,10 +197,7 @@ export function AgentInformation({
     ...options,
     enabled: available && section === "usage",
     queryKey: queryKeys.agentUsage(queryScope, agent.serverId, agent.id, available, range),
-    // The last report stays on screen while the next range loads, so its values change in place.
     placeholderData: keepPreviousData,
-    // As on desktop, the agent page reads the host report with an agent filter: it splits the days by
-    // provider. A host without `host-analytics` still answers the agent report, which draws one area.
     queryFn: async () =>
       (await workspace.loadHostAnalytics(range, agent.serverId)) ?? workspace.loadAgentAnalytics(range, agent.serverId),
   });
@@ -186,6 +212,8 @@ export function AgentInformation({
             available={available}
             pending={usage.isPending}
             failed={usage.isError}
+            error={usage.error}
+            retrying={usage.isFetching}
             retry={() => void usage.refetch()}
           >
             {usage.data ? (
@@ -208,17 +236,7 @@ export function AgentInformation({
         </SettingsNote>
       ) : null}
       {section === "memories" ? (
-        <InformationSection
-          kind="memories"
-          list
-          available={available}
-          pending={memories.isPending || memorySelection.isPending}
-          failed={memories.isError || memorySelection.isError}
-          retry={() => {
-            void memories.refetch();
-            void memorySelection.refetch();
-          }}
-        >
+        <InformationSection kind="memories" list available={available} {...memoryLoad}>
           {memories.data?.map((memory) => (
             <SettingsRow
               key={memory.id}
@@ -261,17 +279,7 @@ export function AgentInformation({
         </InformationSection>
       ) : null}
       {section === "routines" ? (
-        <InformationSection
-          kind="routines"
-          list
-          available={available}
-          pending={routines.isPending || (eventsEnabled && eventRoutines.isPending)}
-          failed={routines.isError || (eventsEnabled && eventRoutines.isError)}
-          retry={() => {
-            void routines.refetch();
-            if (eventsEnabled) void eventRoutines.refetch();
-          }}
-        >
+        <InformationSection kind="routines" list available={available} {...routineLoad}>
           <AgentRoutines
             agent={agent}
             routines={allRoutines}
@@ -288,6 +296,8 @@ export function AgentInformation({
             available={available}
             pending={skills.isPending}
             failed={skills.isError}
+            error={skills.error}
+            retrying={skills.isFetching}
             retry={() => void skills.refetch()}
           >
             {skills.data === null ? (
@@ -312,6 +322,8 @@ export function AgentInformation({
           available={available}
           pending={storage.isPending}
           failed={storage.isError}
+          error={storage.error}
+          retrying={storage.isFetching}
           retry={rescanStorage}
         >
           {storage.data ? (
@@ -334,16 +346,7 @@ export function AgentInformation({
         !recordId ? (
           <MemoryEditor agent={agent} available={available} selection={memorySelection.data} />
         ) : (
-          <RecordSection
-            kind="memory"
-            available={available}
-            pending={memories.isPending || memorySelection.isPending}
-            failed={memories.isError || memorySelection.isError}
-            retry={() => {
-              void memories.refetch();
-              void memorySelection.refetch();
-            }}
-          >
+          <RecordSection kind="memory" available={available} {...memoryLoad}>
             {memories.data?.some((item) => item.id === recordId) ? (
               <MemoryEditor
                 key={recordId}
@@ -365,25 +368,15 @@ export function AgentInformation({
         !recordId ? (
           <RoutineEditor agent={agent} available={available} />
         ) : (
-          <RecordSection
-            kind="routine"
-            available={available}
-            pending={routines.isPending || (eventsEnabled && eventRoutines.isPending)}
-            failed={routines.isError || (eventsEnabled && eventRoutines.isError)}
-            retry={() => {
-              void routines.refetch();
-              if (eventsEnabled) void eventRoutines.refetch();
-            }}
-          >
-            {allRoutines.some((item) => item.id === recordId) ? (
+          <RecordSection kind="routine" available={available} {...routineLoad}>
+            {shownRoutines.some((item) => item.id === recordId) ? (
               <RoutineEditor
                 key={recordId}
                 agent={agent}
                 available={available && !routines.isError && !(eventsEnabled && eventRoutines.isError)}
-                // The event record carries what the routine does with missed runs; the released one does not.
                 routine={
                   eventRoutines.data?.find((item) => item.id === recordId) ??
-                  allRoutines.find((item) => item.id === recordId)
+                  shownRoutines.find((item) => item.id === recordId)
                 }
               />
             ) : (
@@ -398,20 +391,23 @@ export function AgentInformation({
   );
 }
 
+interface LoadState {
+  pending: boolean;
+  failed: boolean;
+  error?: unknown;
+  retrying?: boolean;
+  retry: () => void;
+}
+
 function RecordSection({
   kind,
   available,
   pending,
   failed,
+  retrying,
   retry,
   children,
-}: PropsWithChildren<{
-  kind: RecordKind;
-  available: boolean;
-  pending: boolean;
-  failed: boolean;
-  retry: () => void;
-}>) {
+}: PropsWithChildren<LoadState & { kind: RecordKind; available: boolean }>) {
   const { t } = useText();
   const text = RECORD_SECTION_TEXT[kind];
   return (
@@ -422,12 +418,7 @@ function RecordSection({
       ) : pending ? (
         <Typography.Paragraph>{t(text.loading)}</Typography.Paragraph>
       ) : failed ? (
-        <View className="gap-2">
-          <Typography.Paragraph accessibilityRole="alert">{t(text.failed)}</Typography.Paragraph>
-          <Button variant="ghost" onPress={retry}>
-            <Button.Label>{t(text.retry)}</Button.Label>
-          </Button>
-        </View>
+        <RetryLine message={t(text.failed)} retrying={retrying} onRetry={retry} />
       ) : null}
     </View>
   );
@@ -439,20 +430,17 @@ function InformationSection({
   available,
   pending,
   failed,
+  error,
+  retrying,
   retry,
   children,
-}: PropsWithChildren<{
-  kind: ListKind;
-  list?: boolean;
-  available: boolean;
-  pending: boolean;
-  failed: boolean;
-  retry: () => void;
-}>) {
+}: PropsWithChildren<LoadState & { kind: ListKind; list?: boolean; available: boolean }>) {
   const { t } = useText();
   const text = LIST_SECTION_TEXT[kind];
   if (list && available && !pending && !failed)
     return kind === "memories" ? <SettingsSection>{children}</SettingsSection> : children;
+  if (available && !pending && failed)
+    return <LoadFailedView title={t(text.failed)} error={error} retrying={retrying} onRetry={retry} />;
   return (
     <SettingsSection title={t(text.title)}>
       <SettingsRow>
@@ -461,13 +449,6 @@ function InformationSection({
             <Typography.Paragraph>{t(text.reconnect)}</Typography.Paragraph>
           ) : pending ? (
             <Typography.Paragraph>{t(text.loading)}</Typography.Paragraph>
-          ) : failed ? (
-            <>
-              <Typography.Paragraph accessibilityRole="alert">{t(text.failed)}</Typography.Paragraph>
-              <Button variant="ghost" onPress={retry}>
-                <Button.Label>{t(text.retry)}</Button.Label>
-              </Button>
-            </>
           ) : (
             children
           )}

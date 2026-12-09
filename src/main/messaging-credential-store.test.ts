@@ -8,7 +8,6 @@ import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MessagingCredentialStore } from "./messaging-credential-store";
 
-/** Reverses the bytes, so the file never holds the plain text and a test can still read it back. */
 const cipher = {
   encrypt: (value: string) => Buffer.from(value, "utf8").reverse(),
   decrypt: (value: Buffer) => Buffer.from(value).reverse().toString("utf8"),
@@ -27,7 +26,6 @@ afterEach(async () => {
 });
 
 describe("MessagingCredentialStore redaction", () => {
-  // Each test uses its own values: the registered secrets stay for the life of the process.
   it("redacts the saved tokens and keeps the chat, bot and server names readable", async () => {
     const store = new MessagingCredentialStore(path, cipher);
     await Effect.runPromise(store.load());
@@ -61,5 +59,24 @@ describe("MessagingCredentialStore redaction", () => {
     expect(await Effect.runPromise(store.load())).toBeNull();
     expect(redactText("Servidor Engenharia")).toBe("Servidor Engenharia");
     expect(redactText("slack-app-token-Zq81mW in 998877665544")).toBe("[redacted] in [redacted]");
+  });
+
+  it("redacts a WhatsApp agent key and keeps its poll position, owner and row id readable", async () => {
+    const store = new MessagingCredentialStore(path, cipher);
+    await Effect.runPromise(store.load());
+    await Effect.runPromise(
+      store.set("whatsapp-agent-connection", {
+        whatsappAgentToken: "EAAG-agent-key-4f9b2c7d1e",
+        whatsappAgentWorkspaceId: "wa-0123456789abcdef01234567",
+        whatsappAgentOffset: "123456789012",
+        whatsappAgentOwnerId: "user:50972923564215",
+        chatTitle: "Research",
+      }),
+    );
+
+    expect(redactText("key EAAG-agent-key-4f9b2c7d1e")).toBe("key [redacted]");
+    expect(redactText("row wa-0123456789abcdef01234567 at 123456789012 for user:50972923564215")).toBe(
+      "row wa-0123456789abcdef01234567 at 123456789012 for user:50972923564215",
+    );
   });
 });

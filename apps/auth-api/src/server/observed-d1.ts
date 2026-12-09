@@ -1,33 +1,53 @@
-/**
- * The D1 binding of the Worker, with two additions at the I/O boundary:
- *
- * - Each failed D1 call writes one log line with a fixed error class. The services map a D1 failure
- *   to their own error and keep the cause private, so without this line a 500 does not show why D1
- *   failed. The line never holds the error message: a D1 message can quote SQL text or a value.
- * - A read that fails because D1 is overloaded runs one more time after a short wait. D1 refuses
- *   calls for about a minute at a time when its queue is full (2026-11-04: "D1 DB is overloaded.
- *   Requests queued for too long."), and most calls in that minute still pass. Writes do not run
- *   again: D1 can apply a write and still report a failure.
- */
+import {
+  d1RequestClientBookmark,
+  d1RequestClientReplicaTarget,
+  d1RequestLatestBookmark,
+  d1RequestRechecks,
+  d1RequestReplicaTarget,
+  d1RequestShowsClientWrites,
+  d1RequestTarget,
+} from "./d1-request-session";
 
-/** The only values a failed D1 call writes to the log. */
-type D1FailureClass = "overloaded" | "constraint" | "network" | "other";
+type D1FailureClass = "overloaded" | "constraint" | "schema" | "network" | "other";
 
-/** What the one retry of an overloaded read did. `none`: the call did not run again. */
 type D1RetryOutcome = "none" | "succeeded" | "failed";
 
 type D1Operation = "first" | "all" | "raw" | "run" | "batch" | "exec";
 
-const OVERLOADED_RETRY_DELAY_MS = 1_000;
+const OVERLOADED_RETRY_MIN_DELAY_MS = 500;
+const OVERLOADED_RETRY_DELAY_SPREAD_MS = 1_000;
+const UNRECOVERED_OVERLOAD_WINDOW_MS = 10_000;
 const READ_ONLY_SQL = /^\s*(SELECT|WITH)\b/i;
 const WRITE_KEYWORD = /\b(INSERT|UPDATE|DELETE|REPLACE|UPSERT)\b/i;
 
-const observedDatabases = new WeakMap<D1Database, D1Database>();
+type DatabaseReads = "request" | "replica" | "primary";
 
-function d1FailureClass(error: unknown): D1FailureClass {
+export type D1ReadSampler = (sql: string, values: readonly unknown[]) => void;
+
+const observedDatabases = new WeakMap<D1Database, D1Database>();
+const replicaDatabases = new WeakMap<D1Database, D1Database>();
+const primaryDatabases = new WeakMap<D1Database, D1Database>();
+const replicaRoutes = new WeakMap<D1Database, D1Database>();
+
+let unrecoveredOverloadAt = Number.NEGATIVE_INFINITY;
+
+export function d1OverloadedRecently(now: number): boolean {
+  return now - unrecoveredOverloadAt < UNRECOVERED_OVERLOAD_WINDOW_MS;
+}
+
+export function rememberD1Overload(): void {
+  unrecoveredOverloadAt = Date.now();
+}
+
+function rememberUnrecovered(failure: D1FailureClass): void {
+  if (failure === "overloaded") rememberD1Overload();
+}
+
+export function d1FailureClass(error: unknown): D1FailureClass {
   const message = error instanceof Error ? error.message : String(error);
   if (/overloaded/i.test(message)) return "overloaded";
   if (/constraint failed/i.test(message)) return "constraint";
+  if (/no such (table|column)/i.test(message)) return "schema";
   if (/network connection lost|connection reset|internal error|timed? ?out/i.test(message)) return "network";
   return "other";
 }
@@ -36,7 +56,7 @@ function logD1Failure(operation: D1Operation, failure: D1FailureClass, retry: D1
   console.error("D1 call failed:", failure, operation, `retry=${retry}`);
 }
 
-function isReadOnly(sql: string): boolean {
+export function isReadOnlySql(sql: string): boolean {
   return READ_ONLY_SQL.test(sql) && !WRITE_KEYWORD.test(sql);
 }
 
@@ -51,15 +71,18 @@ async function observedCall<T>(operation: D1Operation, readOnly: boolean, call: 
     const failure = d1FailureClass(error);
     if (failure !== "overloaded" || !readOnly) {
       logD1Failure(operation, failure, "none");
+      rememberUnrecovered(failure);
       throw error;
     }
-    await wait(OVERLOADED_RETRY_DELAY_MS);
+    await wait(OVERLOADED_RETRY_MIN_DELAY_MS + Math.random() * OVERLOADED_RETRY_DELAY_SPREAD_MS);
     try {
       const result = await call();
       logD1Failure(operation, failure, "succeeded");
       return result;
     } catch (retryError) {
-      logD1Failure(operation, d1FailureClass(retryError), "failed");
+      const retryFailure = d1FailureClass(retryError);
+      logD1Failure(operation, retryFailure, "failed");
+      rememberUnrecovered(retryFailure);
       throw retryError;
     }
   }
@@ -68,22 +91,27 @@ async function observedCall<T>(operation: D1Operation, readOnly: boolean, call: 
 class ObservedStatement implements D1PreparedStatement {
   readonly #readOnly: boolean;
 
-  /** The statement that D1 made. `batch` takes only D1's own statements. */
   constructor(
     readonly source: D1PreparedStatement,
     readonly sql: string,
+    readonly sampler?: D1ReadSampler,
+    readonly values: readonly unknown[] = [],
   ) {
-    this.#readOnly = isReadOnly(sql);
+    this.#readOnly = isReadOnlySql(sql);
   }
 
   bind(...values: unknown[]): D1PreparedStatement {
-    return new ObservedStatement(this.source.bind(...values), this.sql);
+    return new ObservedStatement(this.source.bind(...values), this.sql, this.sampler, values);
+  }
+
+  async #read<T>(operation: D1Operation, call: () => Promise<T>): Promise<T> {
+    const result = await observedCall(operation, this.#readOnly, call);
+    if (this.sampler && this.#readOnly) this.sampler(this.sql, this.values);
+    return result;
   }
 
   first<T>(column?: string): Promise<T | null> {
-    return observedCall("first", this.#readOnly, () =>
-      column === undefined ? this.source.first<T>() : this.source.first<T>(column),
-    );
+    return this.#read("first", () => (column === undefined ? this.source.first<T>() : this.source.first<T>(column)));
   }
 
   run<T>(): Promise<D1Result<T>> {
@@ -91,38 +119,75 @@ class ObservedStatement implements D1PreparedStatement {
   }
 
   all<T>(): Promise<D1Result<T>> {
-    return observedCall("all", this.#readOnly, () => this.source.all<T>());
+    return this.#read("all", () => this.source.all<T>());
   }
 
   raw<T = unknown[]>(options: { columnNames: true }): Promise<[string[], ...T[]]>;
   raw<T = unknown[]>(options?: { columnNames?: false }): Promise<T[]>;
   raw<T = unknown[]>(options?: { columnNames?: boolean }): Promise<[string[], ...T[]] | T[]> {
     if (options?.columnNames) {
-      return observedCall("raw", this.#readOnly, () => this.source.raw<T>({ columnNames: true }));
+      return this.#read("raw", () => this.source.raw<T>({ columnNames: true }));
     }
-    return observedCall("raw", this.#readOnly, () => this.source.raw<T>());
+    return this.#read("raw", () => this.source.raw<T>());
   }
 }
 
-class ObservedDatabase implements D1Database {
-  constructor(readonly source: D1Database) {}
+function observedBatch<T>(
+  target: D1Database | D1DatabaseSession,
+  statements: D1PreparedStatement[],
+): Promise<D1Result<T>[]> {
+  const sources = statements.map((statement) =>
+    statement instanceof ObservedStatement ? statement.source : statement,
+  );
+  const readOnly = statements.every(
+    (statement) => statement instanceof ObservedStatement && isReadOnlySql(statement.sql),
+  );
+  return observedCall("batch", readOnly, () => target.batch<T>(sources));
+}
+
+class ObservedSession implements D1DatabaseSession {
+  constructor(readonly source: D1DatabaseSession) {}
 
   prepare(query: string): D1PreparedStatement {
     return new ObservedStatement(this.source.prepare(query), query);
   }
 
   batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
-    const sources = statements.map((statement) =>
-      statement instanceof ObservedStatement ? statement.source : statement,
-    );
-    return observedCall("batch", false, () => this.source.batch<T>(sources));
+    return observedBatch(this.source, statements);
+  }
+
+  getBookmark(): D1SessionBookmark | null {
+    return this.source.getBookmark();
+  }
+}
+
+class ObservedDatabase implements D1Database {
+  constructor(
+    readonly source: D1Database,
+    readonly reads: DatabaseReads,
+    readonly sampler?: D1ReadSampler,
+  ) {}
+
+  #target(): D1Database | D1DatabaseSession {
+    if (this.reads === "primary") return this.source;
+    if (this.reads === "replica") {
+      return d1RequestReplicaTarget(this.source) ?? this.source.withSession("first-unconstrained");
+    }
+    return d1RequestTarget(this.source) ?? this.source;
+  }
+
+  prepare(query: string): D1PreparedStatement {
+    return new ObservedStatement(this.#target().prepare(query), query, this.sampler);
+  }
+
+  batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
+    return observedBatch(this.#target(), statements);
   }
 
   exec(query: string): Promise<D1ExecResult> {
     return observedCall("exec", false, () => this.source.exec(query));
   }
 
-  /** Not observed. The Worker does not use sessions. */
   withSession(constraintOrBookmark?: D1SessionBookmark | D1SessionConstraint): D1DatabaseSession {
     return this.source.withSession(constraintOrBookmark);
   }
@@ -132,12 +197,65 @@ class ObservedDatabase implements D1Database {
   }
 }
 
-/** The same database, with a log line for each failed call and one retry of an overloaded read. */
 export function observedD1(database: D1Database): D1Database {
   if (database instanceof ObservedDatabase) return database;
   const known = observedDatabases.get(database);
   if (known) return known;
-  const observed = new ObservedDatabase(database);
+  const observed = new ObservedDatabase(database, "request");
   observedDatabases.set(database, observed);
   return observed;
+}
+
+function observedWith(database: D1Database, reads: DatabaseReads, known: WeakMap<D1Database, D1Database>): D1Database {
+  const source = database instanceof ObservedDatabase ? database.source : database;
+  const existing = known.get(source);
+  if (existing) return existing;
+  const observed = new ObservedDatabase(source, reads);
+  known.set(source, observed);
+  return observed;
+}
+
+export function sampledD1(database: D1Database, sampler: D1ReadSampler): D1Database {
+  return new ObservedDatabase(database instanceof ObservedDatabase ? database.source : database, "request", sampler);
+}
+
+export function setReplicaRoute(database: D1Database, replica: D1Database): void {
+  replicaRoutes.set(database, replica);
+}
+
+export function replicaD1(database: D1Database): D1Database {
+  return replicaRoutes.get(database) ?? observedWith(database, "replica", replicaDatabases);
+}
+
+export function primaryD1(database: D1Database): D1Database {
+  return observedWith(database, "primary", primaryDatabases);
+}
+
+export function requestRechecksOnPrimary(database: D1Database): boolean {
+  return d1RequestRechecks(database instanceof ObservedDatabase ? database.source : database);
+}
+
+export function replicaShowsClientWrites(database: D1Database): boolean {
+  return d1RequestShowsClientWrites(database instanceof ObservedDatabase ? database.source : database);
+}
+
+export function observedD1Session(
+  database: D1Database,
+  constraintOrBookmark: D1SessionBookmark | D1SessionConstraint,
+): D1DatabaseSession {
+  const source = database instanceof ObservedDatabase ? database.source : database;
+  return new ObservedSession(source.withSession(constraintOrBookmark));
+}
+
+export function clientBookmarkD1(database: D1Database): D1SessionBookmark | null {
+  return d1RequestClientBookmark(database instanceof ObservedDatabase ? database.source : database);
+}
+
+export function requestBookmarkD1(database: D1Database): D1SessionBookmark | null {
+  return d1RequestLatestBookmark(database instanceof ObservedDatabase ? database.source : database);
+}
+
+export function clientReplicaD1(database: D1Database): D1DatabaseSession | null {
+  const target = d1RequestClientReplicaTarget(database instanceof ObservedDatabase ? database.source : database);
+  return target ? new ObservedSession(target) : null;
 }

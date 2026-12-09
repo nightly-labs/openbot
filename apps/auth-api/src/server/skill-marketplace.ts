@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { hasImageSignature } from "@openbot/contracts/avatar-images";
 import {
   isAgentTemplateCardPng,
   isSkillCategory,
@@ -10,6 +11,7 @@ import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { Effect, Result, Schema } from "effect";
 import { unzipSync } from "fflate";
 import { parse as parseYaml } from "yaml";
+import { cachedCatalogAnswer, listCacheKey, marketplaceCache, purgeCatalog } from "./marketplace-cache";
 import {
   decodeMarketplaceCursor,
   encodeMarketplaceCursor,
@@ -20,6 +22,7 @@ import {
   normalizeMarketplaceQuery,
 } from "./marketplace-pagination";
 import { MarketplaceStorage } from "./marketplace-storage";
+import { cachedSkillPreview } from "./skill-preview-cache";
 import type { AuthUser, WorkerBindings } from "./types";
 
 const MAX_ARCHIVE_BYTES = 10 * 1024 * 1024;
@@ -47,7 +50,6 @@ interface ApprovedRow {
   bundle_sha256: string;
   files_json: string;
   icon_key: string | null;
-  /** Absent from the rows of the catalog list. */
   card_key?: string | null;
   updated_at: number;
   creator_name: string | null;
@@ -78,7 +80,16 @@ interface SkillArchivePreview {
 }
 
 export class SkillMarketplace {
-  constructor(private readonly bindings: Pick<WorkerBindings, "DB" | "SKILLS">) {}
+  private readonly cache: ReturnType<typeof marketplaceCache>;
+  private readonly catalogBindings: Pick<WorkerBindings, "DB" | "SKILLS" | "CATALOG_CACHE">;
+
+  constructor(
+    private readonly bindings: Pick<WorkerBindings, "DB" | "SKILLS" | "CATALOG_CACHE">,
+    catalog: D1Database | null = null,
+  ) {
+    this.cache = marketplaceCache(bindings);
+    this.catalogBindings = catalog ? { ...bindings, DB: catalog } : bindings;
+  }
 
   list(input: {
     query?: string | undefined;
@@ -128,7 +139,7 @@ export class SkillMarketplace {
               skills.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_skills skills
        JOIN marketplace_skill_versions versions ON ${clauses.join(" AND ")}
-       JOIN users ON users.id = skills.owner_user_id
+       JOIN apps_user_profiles users ON users.user_id = skills.owner_user_id
        ORDER BY ${order.orderBy}
        LIMIT ?`,
           )
@@ -143,26 +154,20 @@ export class SkillMarketplace {
           nextCursor: rows.length > limit && last ? order.nextCursor(last) : null,
         };
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)), (read) =>
+      cachedCatalogAnswer(this.cache, "skills", listCacheKey(input), read),
+    );
   }
 
   get(skillId: string) {
     return Effect.fn("SkillMarketplace.get")(() =>
       Effect.gen({ self: this }, function* () {
-        const bindings = yield* MarketplaceStorage;
-
         const row = yield* this.approvedRowEffect(skillId);
         if (!row)
           return yield* Effect.fail(
             marketplaceError(new SkillMarketplaceError(404, "skill_not_found", "The skill was not found.")),
           );
-        const object = yield* marketplaceCall(() => bindings.SKILLS.get(row.bundle_key));
-        if (!object)
-          return yield* Effect.fail(
-            marketplaceError(new SkillMarketplaceError(404, "bundle_not_found", "The skill bundle is unavailable.")),
-          );
-        const archiveBytes = yield* marketplaceCall(() => object.arrayBuffer());
-        const preview = yield* marketplaceDecode(() => inspectSkillArchive(new Uint8Array(archiveBytes)));
+        const preview = yield* cachedSkillPreview(row.bundle_sha256, this.bundlePreviewEffect(row.bundle_key));
         return {
           ...(yield* marketplaceDecode(() => publicSummary(row))),
           versionId: row.version_id,
@@ -173,18 +178,13 @@ export class SkillMarketplace {
           cardUrl: row.card_key ? `/v1/skills/${row.id}/card?v=${row.version_id}` : null,
         };
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)));
   }
 
-  /** The approved skill a shared link names by its slug, which the site's page address holds. */
   getBySlug(slug: string) {
     return this.approvedIdBySlug(slug).pipe(Effect.flatMap((skillId) => this.get(skillId)));
   }
 
-  /**
-   * The approved skill for its page on the site: the catalog entry and its share card, without the
-   * bundle. The page shows no instructions, so it does not read and unpack the archive on each visit.
-   */
   pageBySlug(slug: string) {
     return Effect.fn("SkillMarketplace.pageBySlug")(() =>
       Effect.gen({ self: this }, function* () {
@@ -199,13 +199,11 @@ export class SkillMarketplace {
           cardUrl: row.card_key ? `/v1/skills/${row.id}/card?v=${row.version_id}` : null,
         };
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)), (read) =>
+      cachedCatalogAnswer(this.cache, "skills", `page:${slug}`, read),
+    );
   }
 
-  /**
-   * The catalog entries of the approved skills among `skillIds`, in their order, for an agent page.
-   * An agent holds at most `AGENT_TEMPLATE_LIMITS.skills` (32) skills, inside the D1 limit of 100 bound values.
-   */
   summariesByIds(skillIds: readonly string[]) {
     return Effect.fn("SkillMarketplace.summariesByIds")(() =>
       Effect.gen(function* () {
@@ -219,7 +217,7 @@ export class SkillMarketplace {
               skills.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_skills skills
        JOIN marketplace_skill_versions versions ON versions.id = skills.approved_version_id
-       JOIN users ON users.id = skills.owner_user_id
+       JOIN apps_user_profiles users ON users.user_id = skills.owner_user_id
        WHERE skills.id IN (${skillIds.map(() => "?").join(", ")})`,
           )
             .bind(...skillIds)
@@ -229,7 +227,9 @@ export class SkillMarketplace {
         const found = skillIds.flatMap((id) => rows.get(id) ?? []);
         return yield* marketplaceDecode(() => found.map(publicSummary));
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)), (read) =>
+      cachedCatalogAnswer(this.cache, "skills", `summaries:${JSON.stringify(skillIds)}`, read),
+    );
   }
 
   private approvedIdBySlug(slug: string) {
@@ -247,10 +247,9 @@ export class SkillMarketplace {
           );
         return row.id;
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)));
   }
 
-  /** The share card of the approved version. Public, like the skill's page. */
   card(skillId: string, conditions?: Headers) {
     return Effect.fn("SkillMarketplace.card")(() =>
       Effect.gen({ self: this }, function* () {
@@ -270,10 +269,9 @@ export class SkillMarketplace {
           );
         return object;
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)));
   }
 
-  /** Stores the share card the reviewer's script drew for an approved version. */
   setCard(versionId: string, card: Uint8Array) {
     return Effect.fn("SkillMarketplace.setCard")(() =>
       Effect.gen({ self: this }, function* () {
@@ -304,14 +302,15 @@ export class SkillMarketplace {
             .run(),
         );
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
   }
 
   getVersion(skillId: string, versionId: string) {
     return Effect.fn("SkillMarketplace.getVersion")(() =>
       Effect.gen({ self: this }, function* () {
-        const bindings = yield* MarketplaceStorage;
-
         const row = yield* this.approvedVersionRowEffect(skillId, versionId);
         if (!row)
           return yield* Effect.fail(
@@ -319,13 +318,7 @@ export class SkillMarketplace {
               new SkillMarketplaceError(404, "skill_version_not_found", "The approved skill version was not found."),
             ),
           );
-        const object = yield* marketplaceCall(() => bindings.SKILLS.get(row.bundle_key));
-        if (!object)
-          return yield* Effect.fail(
-            marketplaceError(new SkillMarketplaceError(404, "bundle_not_found", "The skill bundle is unavailable.")),
-          );
-        const archiveBytes = yield* marketplaceCall(() => object.arrayBuffer());
-        const preview = yield* marketplaceDecode(() => inspectSkillArchive(new Uint8Array(archiveBytes)));
+        const preview = yield* cachedSkillPreview(row.bundle_sha256, this.bundlePreviewEffect(row.bundle_key));
         return {
           ...(yield* marketplaceDecode(() => publicSummary(row))),
           versionId: row.version_id,
@@ -345,17 +338,20 @@ export class SkillMarketplace {
 
         const result = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            "UPDATE marketplace_skills SET show_creator_avatar = ? WHERE id = ? AND owner_user_id = ?",
+            "UPDATE marketplace_skills SET show_creator_avatar = ? WHERE id = ? AND owner_user_id = ? RETURNING 1 AS changed",
           )
             .bind(show ? 1 : 0, listingId, userId)
-            .run(),
+            .all(),
         );
-        if (!result.meta.changes)
+        if (!result.results.length)
           return yield* Effect.fail(
             marketplaceError(new SkillMarketplaceError(404, "skill_not_found", "The owned skill was not found.")),
           );
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
   }
 
   mine(userId: string) {
@@ -455,8 +451,7 @@ export class SkillMarketplace {
         const iconKey = input.icon ? `skills/${skillId}/versions/${versionId}.icon` : null;
         if (
           input.icon &&
-          (input.icon.bytes.byteLength > MAX_ICON_BYTES ||
-            !["image/png", "image/jpeg", "image/webp"].includes(input.icon.mimeType))
+          (input.icon.bytes.byteLength > MAX_ICON_BYTES || !hasImageSignature(input.icon.mimeType, input.icon.bytes))
         ) {
           return yield* Effect.fail(
             marketplaceError(
@@ -552,7 +547,10 @@ export class SkillMarketplace {
         };
         return yield* marketplaceDecode(() => submission(submitted));
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
   }
 
   content(skillId: string) {
@@ -602,15 +600,18 @@ export class SkillMarketplace {
     )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
   }
 
-  icon(skillId: string) {
+  icon(skillId: string, conditions?: Headers) {
     return Effect.fn("SkillMarketplace.icon")(() =>
       Effect.gen({ self: this }, function* () {
         const bindings = yield* MarketplaceStorage;
 
         const row = yield* this.approvedRowEffect(skillId);
         const iconKey = row?.icon_key;
-        if (!iconKey) return null;
-        return yield* marketplaceCall(() => bindings.SKILLS.get(iconKey));
+        if (!row || !iconKey) return null;
+        const object = yield* marketplaceCall(() =>
+          bindings.SKILLS.get(iconKey, conditions ? { onlyIf: conditions } : undefined),
+        );
+        return object ? { object, versionId: row.version_id } : null;
       }),
     )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
   }
@@ -627,12 +628,12 @@ export class SkillMarketplace {
           );
         const inserted = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            "INSERT OR IGNORE INTO marketplace_skill_install_receipts(receipt_id, skill_id, user_id, created_at) VALUES (?, ?, ?, ?)",
+            "INSERT OR IGNORE INTO marketplace_skill_install_receipts(receipt_id, skill_id, user_id, created_at) VALUES (?, ?, ?, ?) RETURNING 1 AS changed",
           )
             .bind(receiptId, skillId, userId, Date.now())
-            .run(),
+            .all(),
         );
-        if (inserted.meta.changes === 1) {
+        if (inserted.results.length === 1) {
           yield* marketplaceCall(() =>
             bindings.DB.prepare("UPDATE marketplace_skills SET installs = installs + 1 WHERE id = ?")
               .bind(skillId)
@@ -671,7 +672,6 @@ export class SkillMarketplace {
             ),
           );
         }
-        // The status guard and RETURNING make a second, concurrent review lose instead of overwriting.
         const reviewed = yield* marketplaceCall(() =>
           bindings.DB.prepare(
             "UPDATE marketplace_skill_versions SET status = ?, rejection_note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending' RETURNING id",
@@ -698,7 +698,10 @@ export class SkillMarketplace {
           );
         }
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
   }
 
   pending() {
@@ -726,19 +729,21 @@ export class SkillMarketplace {
         const bindings = yield* MarketplaceStorage;
 
         const result = yield* marketplaceCall(() =>
-          // A feature is not a change of the skill, so "Recently updated" keeps its order.
           bindings.DB.prepare(
-            "UPDATE marketplace_skills SET featured = ? WHERE id = ? AND approved_version_id IS NOT NULL",
+            "UPDATE marketplace_skills SET featured = ? WHERE id = ? AND approved_version_id IS NOT NULL RETURNING 1 AS changed",
           )
             .bind(featured ? 1 : 0, skillId)
-            .run(),
+            .all(),
         );
-        if (result.meta.changes !== 1)
+        if (result.results.length !== 1)
           return yield* Effect.fail(
             marketplaceError(new SkillMarketplaceError(404, "skill_not_found", "The skill was not found.")),
           );
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
   }
 
   setVerified(skillId: string, verified: boolean) {
@@ -747,19 +752,37 @@ export class SkillMarketplace {
         const bindings = yield* MarketplaceStorage;
 
         const result = yield* marketplaceCall(() =>
-          // A check is not a change of the skill, so "Recently updated" keeps its order.
           bindings.DB.prepare(
-            "UPDATE marketplace_skills SET verified = ? WHERE id = ? AND approved_version_id IS NOT NULL",
+            "UPDATE marketplace_skills SET verified = ? WHERE id = ? AND approved_version_id IS NOT NULL RETURNING 1 AS changed",
           )
             .bind(verified ? 1 : 0, skillId)
-            .run(),
+            .all(),
         );
-        if (result.meta.changes !== 1)
+        if (result.results.length !== 1)
           return yield* Effect.fail(
             marketplaceError(new SkillMarketplaceError(404, "skill_not_found", "The skill was not found.")),
           );
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
+  }
+
+  private bundlePreviewEffect(bundleKey: string) {
+    return Effect.fn("SkillMarketplace.bundlePreview")(function* () {
+      const bindings = yield* MarketplaceStorage;
+      const object = yield* marketplaceCall(() => bindings.SKILLS.get(bundleKey));
+      if (!object)
+        return yield* Effect.fail(
+          marketplaceError(new SkillMarketplaceError(404, "bundle_not_found", "The skill bundle is unavailable.")),
+        );
+      const archiveBytes = yield* marketplaceCall(() => object.arrayBuffer());
+      const preview = yield* marketplaceDecode(() => inspectSkillArchive(new Uint8Array(archiveBytes)));
+      return preview.examplePrompt
+        ? { instructions: preview.instructions, examplePrompt: preview.examplePrompt }
+        : { instructions: preview.instructions };
+    })();
   }
 
   private approvedRowEffect(
@@ -777,7 +800,7 @@ export class SkillMarketplace {
               skills.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_skills skills
        JOIN marketplace_skill_versions versions ON versions.id = skills.approved_version_id
-       JOIN users ON users.id = skills.owner_user_id
+       JOIN apps_user_profiles users ON users.user_id = skills.owner_user_id
        WHERE skills.id = ?`,
           )
             .bind(skillId)
@@ -803,7 +826,7 @@ export class SkillMarketplace {
               versions.files_json, versions.icon_key, skills.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_skills skills
        JOIN marketplace_skill_versions versions ON versions.skill_id = skills.id
-       JOIN users ON users.id = skills.owner_user_id
+       JOIN apps_user_profiles users ON users.user_id = skills.owner_user_id
        WHERE skills.id = ? AND versions.id = ? AND versions.status = 'approved'`,
           )
             .bind(skillId, versionId)
@@ -966,7 +989,6 @@ function iconUrl(row: {
   const cacheKey = row.status ? `${versionId}-${row.status}` : versionId;
   return `/v1/skills/${skillId}/icon${cacheKey ? `?v=${encodeURIComponent(cacheKey)}` : ""}`;
 }
-/** The ORDER BY of a catalog page, the clause that starts after the cursor, and the cursor of the next page. */
 function skillListOrder(
   sort: MarketplaceSkillSort | undefined,
   value: string | undefined,
@@ -990,7 +1012,6 @@ function skillListOrder(
   }
   if (sort === "name") {
     const cursor = decodeMarketplaceCursor(value, "name");
-    // lower() on both sides: the cursor holds the name as stored, and SQLite folds the case the same way.
     return {
       orderBy: "lower(versions.name) ASC, skills.id ASC",
       clause: cursor
@@ -1007,9 +1028,6 @@ function skillListOrder(
   const primary = order === "installs" ? "skills.installs" : "skills.featured";
   return {
     orderBy: `${primary} DESC, skills.updated_at DESC, skills.id DESC`,
-    // A v0 cursor holds only a timestamp. The order also leads with featured and ends with id, so a
-    // timestamp cannot say where that page stopped. It adds no clause. The first page comes again
-    // and its v1 cursor then pages the rest, which costs one request and loses no skill.
     clause:
       cursor && !("legacyUpdatedAt" in cursor)
         ? {

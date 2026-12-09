@@ -6,14 +6,16 @@ import ChevronsUpDown from "lucide-react-native/icons/chevrons-up-down";
 import { useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
+import { Divider, GroupLabel } from "./routine-trigger-picker";
 
-/** A place to send to. The host adds the connection's name and platform when it saves. */
 export interface RoutineResultChoice {
   connectionId: string;
   placeId: string;
@@ -24,33 +26,12 @@ interface PlaceGroup {
   connectionId: string;
   connectionName: string;
   places: RoutineResultChoice[];
-  /** False for a saved place that its connection does not offer now. */
   available: boolean;
 }
 
 const samePlace = (left: RoutineResultChoice | null, right: RoutineResultChoice | null) =>
   left?.connectionId === right?.connectionId && left?.placeId === right?.placeId;
 
-function Divider() {
-  return <View className="ml-4 h-px bg-grouped-border" />;
-}
-
-function GroupLabel({ children }: { children: string }) {
-  return (
-    <View className="px-4 pb-1 pt-3">
-      <Typography type="body-xs" className="text-grouped-secondary">
-        {children}
-      </Typography>
-    </View>
-  );
-}
-
-/**
- * Where an agent routine sends each answer, as well as to its chat, as on desktop. For a saved
- * routine, a press on a place saves it at once: the destination is a record of its own, apart from
- * the routine's draft. A new routine has no id yet, so `draft` keeps the choice until the routine
- * is created.
- */
 export function RoutineResultDestinationSection({
   agentId,
   routineId,
@@ -76,7 +57,6 @@ export function RoutineResultDestinationSection({
   const accent = String(useCSSVariable("--openbot-accent"));
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const destinationKey = queryKeys.agentRoutineResultDestination(queryScope, serverId, agentId, routineId ?? "");
   const options = useQuery({
     retry: false,
@@ -91,12 +71,21 @@ export function RoutineResultDestinationSection({
   });
 
   if (options.isError || destination.isError)
-    return <SettingsNote>{t("mobile.agent.record.resultDestination.loadFailed")}</SettingsNote>;
+    return (
+      <View className="px-4">
+        <RetryLine
+          message={t("mobile.agent.record.resultDestination.loadFailed")}
+          retrying={options.isFetching || destination.isFetching}
+          onRetry={() => {
+            if (options.isError) void options.refetch();
+            if (destination.isError) void destination.refetch();
+          }}
+        />
+      </View>
+    );
   const value = draft ? draft.value : destination.data;
   if (!options.data || value === undefined) return null;
-  // Typed here, so the handlers below keep the check above.
   const saved: RoutineResultChoice | null = value;
-  /** Only a saved destination has the connection's name; a draft choice is always one that is offered. */
   const savedDestination = draft ? null : destination.data;
   const groups: PlaceGroup[] = options.data.map((connection) => ({
     connectionId: connection.connectionId,
@@ -116,7 +105,6 @@ export function RoutineResultDestinationSection({
       places: [savedDestination],
       available: false,
     });
-  // As on desktop: with no connection and no saved place, there is nothing to choose.
   if (!groups.some((group) => group.places.length) && !saved) return null;
   const failed = options.data.filter((connection) => connection.placesFailed);
   const shown = open && !disabled && !pending;
@@ -131,7 +119,6 @@ export function RoutineResultDestinationSection({
       return;
     }
     setPending(true);
-    setError(null);
     workspace
       .setRoutineResultDestination({ agentId, routineId, destination: choice }, serverId)
       .then((next) => {
@@ -139,8 +126,12 @@ export function RoutineResultDestinationSection({
         void haptics.notification("success");
       })
       .catch((cause: unknown) => {
-        void haptics.notification("error");
-        setError(errorMessage(cause, t("mobile.agent.record.resultDestination.saveFailed")));
+        showFailureAlert(
+          cause,
+          "routine",
+          t("mobile.agent.record.resultDestination.saveFailedTitle"),
+          errorMessage(cause, t("mobile.agent.record.resultDestination.saveFailed")),
+        );
       })
       .finally(() => setPending(false));
   }
@@ -159,7 +150,7 @@ export function RoutineResultDestinationSection({
         <SettingsRow
           checked={selected}
           disclosure={false}
-          trailing={selected ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+          trailing={selected ? <Check size={18} color={accent} /> : null}
           onPress={() => choose(choice)}
         >
           <Typography.Paragraph numberOfLines={1}>{title}</Typography.Paragraph>
@@ -176,7 +167,7 @@ export function RoutineResultDestinationSection({
             disabled={disabled || pending}
             expanded={shown}
             supportingText={saved ? savedConnection?.connectionName : undefined}
-            trailing={<Toggle size={18} color={muted} strokeWidth={1.5} />}
+            trailing={<Toggle size={18} color={muted} />}
             onPress={() => setOpen((current) => !current)}
           >
             <Typography.Paragraph numberOfLines={1}>{savedTitle}</Typography.Paragraph>
@@ -209,11 +200,6 @@ export function RoutineResultDestinationSection({
           {t("mobile.agent.record.resultDestination.placesFailed", { connection: connection.connectionName })}
         </SettingsNote>
       ))}
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" className="px-4 text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
     </View>
   );
 }

@@ -1,0 +1,174 @@
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { createOpenBotLogger } from "@openbot/logging";
+import { Effect, Option, Schema } from "effect";
+import type { ProgressInfo, UpdateInfo } from "electron-updater";
+import {
+  type UpdateAdapter,
+  type UpdateCheckOutcome,
+  type UpdateInstallPreparation,
+  UpdateOperationFailure,
+  UpdateService,
+} from "../src/main/update-service";
+
+const logger = createOpenBotLogger("mac-staged-update-quit-e2e");
+const OUT = resolve(import.meta.dirname, "../.openbot-build/mac-staged-update-quit-e2e");
+const CURRENT = "1.0.0";
+const RELEASE = "1.1.0";
+
+class ProbeUpdater implements UpdateAdapter {
+  allowPrerelease = false;
+  autoDownload = false;
+  autoInstallOnAppQuit = false;
+  readonly events: string[];
+  readonly installed = Promise.withResolvers<void>();
+  readonly #emitter = new EventEmitter();
+
+  constructor(events: string[]) {
+    this.events = events;
+  }
+
+  on(event: string, listener: (value: ProgressInfo & UpdateInfo & Error) => void): this {
+    this.#emitter.on(event, listener);
+    return this;
+  }
+
+  async checkForUpdates(): Promise<UpdateCheckOutcome | null> {
+    return {
+      isUpdateAvailable: true,
+      updateInfo: { version: RELEASE },
+      cancellationToken: { cancelled: false, cancel: () => undefined },
+    };
+  }
+
+  async downloadUpdate(): Promise<unknown> {
+    this.#emitter.emit("update-downloaded", { version: RELEASE });
+    return [];
+  }
+
+  quitAndInstall(): void {
+    this.events.push("quitAndInstall");
+    this.installed.resolve();
+  }
+}
+
+interface ScenarioResult {
+  name: string;
+  platform: NodeJS.Platform;
+  events: string[];
+  preparation: UpdateInstallPreparation | null;
+  recordsAtShutdown: { handover: HandoverRecord | null; install: InstallRecord | null } | null;
+}
+
+const HandoverRecord = Schema.Struct({ fromVersion: Schema.String, startedAt: Schema.Number });
+const InstallRecord = Schema.Struct({ fromVersion: Schema.String, targetVersion: Schema.String });
+type HandoverRecord = typeof HandoverRecord.Type;
+type InstallRecord = typeof InstallRecord.Type;
+
+async function readJson(path: string): Promise<string | null> {
+  return readFile(path, "utf8").catch(() => null);
+}
+
+async function readHandoverRecord(path: string): Promise<HandoverRecord | null> {
+  const text = await readJson(path);
+  return text === null
+    ? null
+    : Option.getOrNull(Schema.decodeUnknownOption(Schema.fromJsonString(HandoverRecord))(text));
+}
+
+async function readInstallRecord(path: string): Promise<InstallRecord | null> {
+  const text = await readJson(path);
+  return text === null
+    ? null
+    : Option.getOrNull(Schema.decodeUnknownOption(Schema.fromJsonString(InstallRecord))(text));
+}
+
+async function runScenario(name: string, platform: NodeJS.Platform, staged: boolean): Promise<ScenarioResult> {
+  const events: string[] = [];
+  const updater = new ProbeUpdater(events);
+  const stage = Promise.withResolvers<void>();
+  const stageStarted = Promise.withResolvers<void>();
+  let preparation: UpdateInstallPreparation | null = null;
+  let recordsAtShutdown: ScenarioResult["recordsAtShutdown"] = null;
+  const recordDirectory = await mkdtemp(join(tmpdir(), "openbot-staged-update-"));
+  const handoverPath = join(recordDirectory, "update-handover.json");
+  const installRecordPath = join(recordDirectory, "update-install.json");
+  const service = new UpdateService(updater, {
+    currentVersion: CURRENT,
+    enabled: true,
+    autoDownload: true,
+    platform,
+    initialCheckDelayMs: 3_600_000,
+    checkIntervalMs: 3_600_000,
+    handoverPath,
+    installRecordPath,
+    beforeInstall: async (install) => {
+      preparation = install;
+      recordsAtShutdown = {
+        handover: await readHandoverRecord(handoverPath),
+        install: await readInstallRecord(installRecordPath),
+      };
+      events.push(`beforeInstall staged=${install.staged}`);
+    },
+    ...(staged
+      ? {
+          stageInstall: () =>
+            Effect.tryPromise({
+              try: async () => {
+                events.push("stage started");
+                stageStarted.resolve();
+                await stage.promise;
+                events.push("stage finished");
+              },
+              catch: (cause) => new UpdateOperationFailure({ cause }),
+            }),
+        }
+      : {}),
+  });
+  service.start();
+  await Effect.runPromise(service.checkForUpdates());
+  assert.equal(service.getStatus().phase, "ready", `${name}: the update is downloaded`);
+
+  const install = Effect.runPromise(service.installUpdate());
+  if (staged) {
+    await stageStarted.promise;
+    assert.equal(preparation, null, `${name}: the shutdown waits for the stage`);
+    stage.resolve();
+  }
+  await updater.installed.promise;
+  await install;
+  await Effect.runPromise(service.stop());
+  await rm(recordDirectory, { recursive: true, force: true });
+  return { name, platform, events, preparation, recordsAtShutdown };
+}
+
+const results: ScenarioResult[] = [];
+
+{
+  const result = await runScenario("a macOS update is staged before the shutdown", "darwin", true);
+  assert.deepEqual(result.events, ["stage started", "stage finished", "beforeInstall staged=true", "quitAndInstall"]);
+  assert.deepEqual(result.preparation, { staged: true });
+  assert.deepEqual(result.recordsAtShutdown?.install, { fromVersion: CURRENT, targetVersion: RELEASE });
+  assert.equal(
+    result.recordsAtShutdown?.handover?.fromVersion,
+    CURRENT,
+    "the ShipIt handover record exists before the shutdown starts",
+  );
+  results.push(result);
+}
+
+{
+  const result = await runScenario("an update with no stage keeps the long install deadline", "linux", false);
+  assert.deepEqual(result.events, ["beforeInstall staged=false", "quitAndInstall"]);
+  assert.deepEqual(result.preparation, { staged: false });
+  assert.deepEqual(result.recordsAtShutdown, { handover: null, install: null });
+  results.push(result);
+}
+
+await mkdir(OUT, { recursive: true });
+await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed: true, results }, null, 2)}\n`);
+for (const result of results) logger.info(`ok - ${result.name}`);
+logger.info(`Wrote ${join(OUT, "report.json")}`);

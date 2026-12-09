@@ -1,7 +1,8 @@
 import type { AttachmentSummary, ImageGenerationAspectRatio } from "@openbot/contracts/ipc";
+import { Button, CircleAlert, RotateCcw } from "@openbot/ui";
 import { createEffect, createStore, Show, untrack } from "solid-js";
 import { useText } from "../../text";
-import type { AttachmentMediaSource } from "./AttachmentCards";
+import { type AttachmentMediaSource, REMOTE_PREVIEW_URL } from "./AttachmentCards";
 import {
   FAILED_MEDIA_RATIO,
   MediaGenerationCanvas,
@@ -18,13 +19,10 @@ export interface VideoGenerationProps {
   status: MediaGenerationStatus;
   prompt?: string | undefined;
   aspectRatio: ImageGenerationAspectRatio;
-  /** The length that the model was asked for, until the video gives its real length. */
   durationSeconds?: number | undefined;
-  /** The resolution that the model was asked for, such as "720p", until the video gives its size. */
   resolution?: string | undefined;
   attachment?: AttachmentSummary | undefined;
   error?: string | undefined;
-  /** Reads a video that has no `previewUrl`, as in the web client. */
   mediaSource?: AttachmentMediaSource | undefined;
   onOpen?: ((attachment: AttachmentSummary) => void) | undefined;
   onDownload?: ((attachment: AttachmentSummary) => void) | undefined;
@@ -35,15 +33,26 @@ interface VideoPlayerState {
   width: number;
   height: number;
   loading: boolean;
-  /** The web client loads the file on a click, then the video plays at once. */
   playOnLoad: boolean;
   failed: boolean;
+  attempt: number;
 }
 
-/** A video that an agent made: the frame while it is made, then a player with its own controls. */
+const IN_PAGE_URL = /^(?:blob|data):/;
+
+function attemptUrl(url: string | undefined, attempt: number): string | undefined {
+  if (!url || attempt === 0 || IN_PAGE_URL.test(url)) return url;
+  try {
+    const parsed = new URL(url);
+    parsed.searchParams.set("attempt", String(attempt));
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
+
 export function VideoGeneration(props: VideoGenerationProps) {
   const { t, format, errorMessage } = useText();
-  // A video that loaded before in this window has its shape before its metadata loads again.
   const remembered = untrack(() => rememberedMediaSize(props.attachment?.id));
   const [player, setPlayer] = createStore<VideoPlayerState>({
     duration: 0,
@@ -52,6 +61,7 @@ export function VideoGeneration(props: VideoGenerationProps) {
     loading: false,
     playOnLoad: false,
     failed: false,
+    attempt: 0,
   });
   let video: HTMLVideoElement | undefined;
 
@@ -66,12 +76,11 @@ export function VideoGeneration(props: VideoGenerationProps) {
     return Boolean(attachment && !attachment.previewUrl && source && attachment.size <= source.mediaLimit);
   };
   const completed = () => props.status === "completed" && Boolean(props.attachment);
-  // The host marks the video completed, then copies its file. The copy ends with the file or with a
-  // failure, so the frame stays until then.
   const generating = () => props.status === "generating" || (props.status === "completed" && !props.attachment);
   const unavailable = () => completed() && (player.failed || (!sourceUrl() && !canLoad()));
   const failed = () => props.status === "failed" || props.status === "interrupted" || unavailable();
   const ready = () => completed() && !unavailable();
+  const playbackFailed = () => completed() && player.failed;
 
   createEffect(
     () => sourceUrl(),
@@ -93,7 +102,7 @@ export function VideoGeneration(props: VideoGenerationProps) {
       : props.resolution;
   const lengthText = () => (length() > 0 ? clock(length()) : undefined);
   const stageRatio = () => {
-    if (failed()) return FAILED_MEDIA_RATIO;
+    if (failed() && !playbackFailed()) return FAILED_MEDIA_RATIO;
     if (player.width > 0 && player.height > 0) return `${player.width} / ${player.height}`;
     return mediaRatioValue(props.aspectRatio, "video");
   };
@@ -112,10 +121,9 @@ export function VideoGeneration(props: VideoGenerationProps) {
           props.status === "interrupted" ? t("chat.video.wasInterrupted") : t("chat.video.didNotComplete"),
         );
 
-  // A finished video shows only its player. Its details show on hover, and its actions on a right click.
   const menu = (): VideoStageMenu | undefined => {
     const attachment = props.attachment;
-    if (!ready() || !attachment) return undefined;
+    if (!(ready() || playbackFailed()) || !attachment) return undefined;
     const actions = [];
     const { onOpen, onDownload } = props;
     if (onOpen)
@@ -128,13 +136,11 @@ export function VideoGeneration(props: VideoGenerationProps) {
       });
     if (onDownload) actions.push({ label: t("common.download"), onSelect: () => onDownload(attachment) });
     return {
-      // The same details as a video file. The length is in the controls.
       details: [attachment.name, format.fileSize(attachment.size), size()],
       actions,
     };
   };
 
-  /** The web client loads the file on Play, then the video plays at once. */
   const load = async () => {
     const attachment = props.attachment;
     if (!attachment || !props.mediaSource || !canLoad() || player.loading) return;
@@ -147,6 +153,15 @@ export function VideoGeneration(props: VideoGenerationProps) {
       state.playOnLoad = loaded;
       state.failed = !loaded;
     });
+  };
+
+  const retry = () => {
+    setPlayer((state) => {
+      state.failed = false;
+      state.playOnLoad = true;
+      state.attempt += 1;
+    });
+    if (!sourceUrl()) void load();
   };
 
   return (
@@ -163,14 +178,27 @@ export function VideoGeneration(props: VideoGenerationProps) {
           <MediaGenerationCanvas />
           <MediaGenerationSpecs class="media-generation-chip" values={[lengthText(), props.resolution]} />
         </Show>
-        <Show when={failed()}>
+        <Show when={failed() && !playbackFailed()}>
           <MediaGenerationFailure />
+        </Show>
+        <Show when={playbackFailed()}>
+          <div class="media-generation-retry">
+            <CircleAlert class="image-generation-failure-mark" aria-hidden="true" />
+            <span class="media-generation-retry-text" role="alert">
+              {t("chat.video.didNotLoad")}
+            </span>
+            <Button type="button" variant="secondary" size="sm" onClick={retry}>
+              <RotateCcw aria-hidden="true" />
+              {t("common.retry")}
+            </Button>
+          </div>
         </Show>
         <Show when={ready()}>
           <VideoPlayer
-            src={sourceUrl()}
+            src={attemptUrl(sourceUrl(), player.attempt)}
             label={props.prompt ?? t("chat.video.generated")}
             durationSeconds={props.durationSeconds}
+            preload={REMOTE_PREVIEW_URL.test(sourceUrl() ?? "") ? "none" : "metadata"}
             autoplay={player.playOnLoad}
             loading={player.loading}
             onLoad={() => void load()}
@@ -187,6 +215,7 @@ export function VideoGeneration(props: VideoGenerationProps) {
             onError={() =>
               setPlayer((state) => {
                 state.failed = true;
+                state.playOnLoad = false;
               })
             }
             ref={(element) => {
@@ -201,7 +230,7 @@ export function VideoGeneration(props: VideoGenerationProps) {
           <span class="media-generation-label" data-shine={generating() ? "" : undefined}>
             {label()}
           </span>
-          <Show when={failed()}>
+          <Show when={failed() && !playbackFailed()}>
             <span class="media-generation-error" role="alert">
               {failure()}
             </span>

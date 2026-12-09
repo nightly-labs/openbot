@@ -42,12 +42,17 @@ export const messages = {
   "error.skill.publishNeedsRepair": "ב-{name} יש שינויים מקומיים או שהוא דורש תיקון לפני הפרסום.",
   "error.skill.publishUntracked": "{name} הותקן לפני מעקב אחר גרסה מדויקת. יש לעדכן או לתקן אותו לפני הפרסום.",
   "error.skill.tooManySkills": "לסוכן יכולות להיות עד {limit} מיומנויות.",
-  "error.skill.unmanagedExists": "כבר קיימת מיומנות לא מנוהלת ב-{path}.",
+  "error.skill.ownSkillExists":
+    "לסוכן הזה כבר יש מיומנות משלו בשם {slug}. יש לבקש מהסוכן לשנות את שם המיומנות הזו או למחוק אותה, ואז להוסיף את המיומנות הזו שוב.",
   "error.skill.managedSlug": "OpenBot נותן לכל סוכן מיומנות {slug} משלו. יש לתת למיומנות הזו שם אחר.",
   "error.skill.templateMarkdownTooLarge": "{name}: SKILL.md גדול מ-64 KB. יש לקצר אותו לפני הפרסום.",
   "error.skill.localNoRevisions": "למיומנות מקומית אין גרסאות שפורסמו.",
   "error.skill.localNotFound": "המיומנות המקומית הזו לא קיימת. יש לבדוק את המזהה שלה ברשימת המיומנויות המקומיות.",
   "error.skill.localRevisionNotFound": "למיומנות המקומית הזו אין גרסה {revision}. הגרסה האחרונה שלה היא {latest}.",
+  "error.skill.localRevisionAhead":
+    "גרסה {revision} של המיומנות הזו עדיין לא קיימת. הגרסה האחרונה שלה היא {latest}. יש להגדיר את expectedRevision ל-{latest}.",
+  "error.skill.localRevisionChanged":
+    "המיומנות הזו השתנתה אחרי גרסה {revision}. הגרסה האחרונה שלה היא {latest}. יש לקרוא אותה לפני שעורכים אותה.",
   "error.skill.localNameTaken": "כבר קיימת מיומנות מקומית בשם הזה. יש לערוך אותה במקום זאת.",
   "error.skill.localNameClash":
     'השם הזה והמיומנות המקומית "{name}" הופכים שניהם ל-"{slug}". כדי לשנות את המיומנות הזו, יש לערוך אותה. כדי להוסיף מיומנות חדשה, יש לשנות את האותיות הלטיניות או הספרות בשם הזה.',

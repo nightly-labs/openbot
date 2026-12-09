@@ -1,25 +1,24 @@
 import { Typography } from "heroui-native";
 import ChevronsUpDown from "lucide-react-native/icons/chevrons-up-down";
+import { useState } from "react";
 import { Switch, View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { MenuView } from "@/shared/components/menu-view";
 import type { SettingsPickerProps, SettingsSwitchProps } from "./settings-controls.types";
 
-/**
- * Android settings controls. The Material picker of `@expo/ui` is a wide text field that wraps the
- * row label, so a choice opens a menu from the current value, as the Android Settings app does.
- */
 export function SettingsPicker<T extends string | number>({
   value,
   options,
   enabled,
   dark,
   label,
+  fullWidth = false,
   onChange,
 }: SettingsPickerProps<T>) {
   const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));
   const selected = options.find((option) => option.value === value);
-  return (
+  const [rowWidth, setRowWidth] = useState(0);
+  const menu = (
     <MenuView
       colorScheme={dark ? "dark" : "light"}
       actions={options.map((option) => ({
@@ -39,15 +38,24 @@ export function SettingsPicker<T extends string | number>({
         accessibilityLabel={label}
         accessibilityValue={{ text: selected?.label }}
         accessibilityState={{ disabled: !enabled }}
-        className="min-h-11 max-w-56 flex-row items-center gap-1"
-        style={{ opacity: enabled ? 1 : 0.45 }}
+        className={`flex-row items-center gap-1 ${fullWidth ? "py-1" : "min-h-11 max-w-56"}`}
+        style={{ opacity: enabled ? 1 : 0.45, width: fullWidth && rowWidth > 0 ? rowWidth : undefined }}
       >
-        <Typography.Paragraph className="min-w-0 shrink text-grouped-secondary" numberOfLines={1}>
+        <Typography.Paragraph
+          className={`min-w-0 shrink text-grouped-secondary ${fullWidth ? "flex-1" : ""}`}
+          numberOfLines={fullWidth ? 3 : 1}
+        >
           {selected?.label}
         </Typography.Paragraph>
-        <ChevronsUpDown color={muted} size={16} strokeWidth={1.75} />
+        <ChevronsUpDown color={muted} size={16} />
       </View>
     </MenuView>
+  );
+  if (!fullWidth) return menu;
+  return (
+    <View className="w-full" onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}>
+      {menu}
+    </View>
   );
 }
 

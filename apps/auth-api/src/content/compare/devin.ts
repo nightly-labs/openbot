@@ -1,28 +1,23 @@
 import { OPENBOT_LINKS } from "../../lib/landing-links";
 import { type Comparison, OPENBOT_TEXT } from "./comparison";
 
-// Every statement about Devin here is taken from devin.ai, the Devin documentation,
-// cognition.com and Cognition's terms and Trust Center, and each page used is in
-// `sources`. Where they state nothing, the text says so. Check them again, and move
-// `checkedAt`, whenever this file changes. Devin Desktop was Windsurf until June 2026.
-
 const DEVIN_DOCS = "https://docs.devin.ai";
 
 export const DEVIN_COMPARISON: Comparison = {
   rival: { name: "Devin", mark: "devin" },
   answer:
-    "Choose OpenBot if you want coding agents on your own computer that use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok: the app is free. Choose Devin if you want an autonomous software engineer that works in Cognition's cloud, with no computer of yours on, and starts from Slack, GitHub, Linear or Jira.",
+    "Choose OpenBot if you want coding agents on your own computer that use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok. The app is free for noncommercial use. Choose Devin if you want an autonomous software engineer that works in Cognition's cloud, with no computer of yours on, and starts from Slack, GitHub or Linear.",
   chooseOpenBot: [
     "You already pay for ChatGPT, Claude, Gemini, Grok, Cursor, Cline or Muse Code, and want your agents to use that plan.",
     "Your code and chats must stay on your own computer, not in Cognition's cloud.",
     "You want no app vendor to keep your code or train models on it.",
-    "You want native apps for iPhone and Android, or a free app.",
+    "You want native apps for iPhone and Android, or a free download for noncommercial use.",
   ],
   rivalPlans:
-    "Devin chooses from models by Anthropic, OpenAI, Google, Cognition and open-source labs, and you pay Devin for use: Free with a light quota, Pro $20 a month, Max $200 a month. It does not take your own API keys.",
+    "Devin chooses from models by Anthropic, OpenAI, Google, Cognition and open-source labs, and you pay Devin for use: Free with a light quota, Pro $20 a month, Max $200 a month. It does not take your own API keys, but on Pro, Max and Teams a personal ChatGPT plan can pay for its GPT models.",
   chooseRival: [
     "You want agents in cloud virtual machines that keep working while your laptop is closed.",
-    "You want to start work from Slack, Microsoft Teams, GitHub, Linear or Jira.",
+    "You want Slack, GitHub or Linear integration, or your Enterprise plan includes Microsoft Teams or Jira.",
     "You want many Devin sessions in parallel, each in its own virtual machine.",
   ],
   rows: [
@@ -31,7 +26,7 @@ export const DEVIN_COMPARISON: Comparison = {
       topic: "Models and plans",
       openbot: OPENBOT_TEXT.models,
       rival:
-        "Models from Anthropic, OpenAI, Google, Cognition and open-source labs, paid through your Devin plan. No own API keys. On paid plans, Devin Desktop can also run agents such as Codex CLI or Gemini CLI, billed by their provider.",
+        "Models from Anthropic, OpenAI, Google, Cognition and open-source labs, paid through your Devin plan. No own API keys, but a personal ChatGPT plan can pay for GPT models on Pro, Max and Teams. On paid plans, Devin Desktop can also run agents such as Codex CLI or Gemini CLI, billed by their provider.",
       better: "openbot",
     },
     {
@@ -53,7 +48,7 @@ export const DEVIN_COMPARISON: Comparison = {
       topic: "Remote access",
       openbot: OPENBOT_TEXT.remote,
       rival:
-        "A web app that you can install on your phone from the browser. Start sessions from Slack, Microsoft Teams, Linear, Jira or a GitHub comment. No iPhone or Android app is listed.",
+        "Install the web app from your phone browser. You can start sessions from Slack, Linear or GitHub. The Microsoft Teams and Jira integrations require Enterprise.",
     },
     {
       icon: "refresh",
@@ -83,20 +78,19 @@ export const DEVIN_COMPARISON: Comparison = {
       topic: "Chat apps",
       openbot: OPENBOT_TEXT.chatApps,
       rival:
-        "Slack and Microsoft Teams: you tag @Devin to start a session. Cognition names no Discord, Telegram or WhatsApp.",
+        "Start sessions in Slack, or in Microsoft Teams with Enterprise. You can also message Devin Bots on the web or in Slack, or reach them by text or voice where available.",
     },
     {
       icon: "users",
       topic: "Teams",
       openbot: OPENBOT_TEXT.teams,
       rival:
-        "Devin can hand parts of a task to managed Devins, each in its own virtual machine. The Teams plan takes up to 200 users, with no limit on parallel sessions.",
+        "Devin can split work across parallel cloud sessions. Teams supports up to 100 users and lets each member run two Free-mode sessions at once.",
     },
     {
       icon: "lock",
       topic: "Your data",
-      openbot:
-        "Workspaces, chats and files stay in a database on your computer. The provider you choose gets the requests you send. Product analytics, with no chat content, are on by default and linked to your account when you sign in; you can turn them off.",
+      openbot: OPENBOT_TEXT.privacy,
       rival:
         "Code and sessions are processed in Cognition's cloud. By default, Cognition can use your data for model training; only paid plans can opt out.",
       better: "openbot",
@@ -107,7 +101,7 @@ export const DEVIN_COMPARISON: Comparison = {
       openbot:
         "Free for noncommercial use; commercial use needs a license. Your agents use the plans you already pay for.",
       rival:
-        "Free with a light quota. Pro $20 a month, Max $200 a month, and Teams $80 a month plus $40 for each full seat. Every app needs a Devin account.",
+        "Free with a light quota. Pro is $20 a month, Max is $200 a month and Teams is $80 a month in shared on-demand credits for up to 100 users. You need a Devin account.",
       better: "openbot",
     },
     {
@@ -139,7 +133,7 @@ export const DEVIN_COMPARISON: Comparison = {
       title: "Models and the plans you pay for",
       openbot: OPENBOT_TEXT.plansSection,
       rival:
-        "Devin supports the latest models from Anthropic, OpenAI, Google and Cognition, and open-source models such as DeepSeek, Kimi and GLM. You choose a model in Devin Desktop and the CLI, and a mode in Devin Cloud. Cognition's own SWE-2 model is post-trained from Kimi K3. Devin does not take your own API keys: you pay through your Devin plan, and extra use is billed at API prices. On Pro, Max and Teams, Devin Desktop can also run third-party agents such as Codex CLI, Claude Agent, OpenCode and Gemini CLI; their provider bills you directly.",
+        "Devin supports the latest models from Anthropic, OpenAI, Google and Cognition, and open-source models such as DeepSeek, Kimi and GLM. You choose a model in Devin Desktop and the CLI, and a mode in Devin Cloud. Cognition's own SWE-2 model is post-trained from Kimi K3. Devin does not take your own API keys: you pay through your Devin plan, and extra use is billed at API prices. On Pro, Max and Teams, you can sign in with a personal ChatGPT Go, Plus or Pro plan, and it pays for the GPT models; other models stay on your Devin quota. On Pro, Max and Teams, Devin Desktop can also run third-party agents such as Codex CLI, Claude Agent, OpenCode and Gemini CLI; their provider bills you directly.",
       better: "openbot",
     },
     {
@@ -152,18 +146,17 @@ export const DEVIN_COMPARISON: Comparison = {
       title: "Phones and remote access",
       openbot: OPENBOT_TEXT.phonesSection,
       rival:
-        "Devin's web app can be installed on a phone from the browser, as a Progressive Web App. You can also start sessions from Slack, Microsoft Teams, Linear or Jira, from a GitHub pull request with a /devin comment, or through the Devin API. The sessions themselves run in Cognition's cloud. We found no Devin app in the App Store or Google Play.",
+        "Install Devin's web app from your phone browser. Start cloud sessions from Slack, Linear, GitHub or the Devin API. Microsoft Teams and Jira integrations require Enterprise.",
     },
     {
       title: "How agents work as a team",
       openbot: OPENBOT_TEXT.teamSection,
       rival:
-        "Devin can give parts of a large task to a team of managed Devins that work in parallel, each in its own virtual machine, and the Devin CLI has subagents. Pro and Max run up to 10 sessions at the same time; Teams and Enterprise have no limit. The Teams plan takes up to 200 users, with shared work and an admin dashboard; Enterprise adds single sign-on and a dedicated deployment.",
+        "Devin Bots are always-on agents with their own identity, memory and permissions. They can break up work and run sessions in parallel. Bots are available on Max, Teams and Enterprise. Teams supports up to 100 users and includes SAML and OIDC single sign-on.",
     },
     {
       title: "Data and privacy",
-      openbot:
-        "OpenBot keeps workspaces, conversations, attachments and browser data in a SQLite database on the computer that runs it. OpenBot keeps no other copy. On a hosted OpenBot server, the database is on that server in the EU. An account holds your profile, team memberships, invitations, sign-in sessions, the settings that let devices find each other, and any agent templates that you publish. Product analytics, which never include chat content, are on by default and linked to your account when you sign in; you can turn them off in Settings.",
+      openbot: OPENBOT_TEXT.privacySection,
       rival:
         "Devin processes your code and sessions in Cognition's cloud on AWS, and keeps the data for as long as you are a customer. By default, Cognition can use your data for model training; on a paid plan you can opt out, and on Enterprise it trains only with your written consent. Cognition is SOC 2 Type II certified. A deployment in your own cloud is only for Enterprise.",
       better: "openbot",
@@ -178,7 +171,7 @@ export const DEVIN_COMPARISON: Comparison = {
     {
       question: "Why choose OpenBot over Devin?",
       answer:
-        "Your agents use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok, or your own model. OpenBot keeps your code, chats and files on your own computer, and OpenBot does not train models on them. It has native apps for iPhone and Android. The app is free, and its source code is on GitHub. Devin is the better fit when you want agents in the cloud that start from Slack, GitHub or Jira.",
+        "Your agents use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok, or your own model. OpenBot keeps your code, chats and files on your own computer, and OpenBot does not train models on them. It has native apps for iPhone and Android. The app is free for noncommercial use, and its source code is on GitHub. Devin is the better fit when you want agents in the cloud that start from Slack, GitHub or Linear.",
     },
     {
       question: "Can I use my ChatGPT, Claude or Gemini subscription with OpenBot?",
@@ -187,7 +180,7 @@ export const DEVIN_COMPARISON: Comparison = {
     {
       question: "Can I use my own API key or plan with Devin?",
       answer:
-        "Not for Devin's own agent: Cognition says Devin does not support third-party API keys, and you pay through your Devin plan. On Pro, Max and Teams, Devin Desktop can run third-party agents such as Codex CLI or Gemini CLI, and those providers bill you directly.",
+        "Not an API key: Cognition says Devin does not support third-party API keys. A plan, yes: on Pro, Max and Teams, a personal ChatGPT Go, Plus or Pro plan can pay for GPT models, and other models use your Devin quota. Also on Pro, Max and Teams, Devin Desktop can run third-party agents such as Codex CLI or Gemini CLI, and those providers bill you directly.",
     },
     {
       question: "Is Devin Desktop the same as Windsurf?",
@@ -207,10 +200,11 @@ export const DEVIN_COMPARISON: Comparison = {
     {
       question: "How much do OpenBot and Devin cost?",
       answer:
-        "OpenBot is free for noncommercial use, commercial use needs a separate license, and your agents use the plans you already pay for. Devin has a free plan with a light quota; Pro costs $20 a month, Max $200 a month, and Teams $80 a month plus $40 for each full seat. Extra use is billed at API prices.",
+        "OpenBot is free for noncommercial use, and commercial use needs a separate license. Devin has a free plan with a light quota. Pro costs $20 a month and Max costs $200 a month. Teams costs $80 a month in shared on-demand credits for up to 100 users.",
     },
   ],
   sources: [
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "Devin", url: "https://devin.ai" },
     { label: "Devin pricing", url: "https://devin.ai/pricing" },
     { label: "Devin Cloud", url: "https://devin.ai/cloud" },
@@ -246,5 +240,5 @@ export const DEVIN_COMPARISON: Comparison = {
     { label: "OpenBot privacy notes", url: OPENBOT_LINKS.privacy },
     { label: "OpenBot source code", url: OPENBOT_LINKS.repository },
   ],
-  checkedAt: "2026-10-02",
+  checkedAt: "2026-11-29",
 };

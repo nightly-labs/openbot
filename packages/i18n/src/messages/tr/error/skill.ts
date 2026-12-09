@@ -2,7 +2,6 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/skill";
 
 export const messages = {
-  // Skill package, library, and marketplace errors.
   "error.skill.symlinks": "Beceri paketleri sembolik bağlantılar içeremez.",
   "error.skill.expandedTooLarge": "Açılmış beceri 10 MB altında olmalıdır.",
   "error.skill.irregularEntry": "Beceri paketleri yalnızca normal dosyalar ve klasörler içerebilir.",
@@ -45,12 +44,17 @@ export const messages = {
   "error.skill.publishUntracked":
     "{name} kesin sürüm takibinden önce kurulmuş. Yayımlamadan önce güncelleyin veya onarın.",
   "error.skill.tooManySkills": "Bir ajan en fazla {limit} beceriye sahip olabilir.",
-  "error.skill.unmanagedExists": "{path} konumunda zaten yönetilmeyen bir beceri mevcut.",
+  "error.skill.ownSkillExists":
+    "Bu ajanın zaten {slug} adlı kendi becerisi var. Ajandan o beceriyi yeniden adlandırmasını veya silmesini isteyin, ardından bu beceriyi yeniden ekleyin.",
   "error.skill.managedSlug": "OpenBot her ajana kendi {slug} becerisini verir. Bu beceriye başka bir ad verin.",
   "error.skill.templateMarkdownTooLarge": "{name}: SKILL.md 64 KB'tan daha büyük. Yayımlamadan önce kısaltın.",
   "error.skill.localNoRevisions": "Yerel becerinin yayımlanmış revizyonu yok.",
   "error.skill.localNotFound": "Bu yerel beceri yok. Kimliğini yerel beceriler listesinden kontrol edin.",
   "error.skill.localRevisionNotFound": "Bu yerel becerinin {revision} revizyonu yok. En son revizyonu {latest}.",
+  "error.skill.localRevisionAhead":
+    "Bu becerinin {revision} revizyonu henüz yok. En son revizyonu {latest}. expectedRevision değerini {latest} yapın.",
+  "error.skill.localRevisionChanged":
+    "Bu beceri {revision} revizyonundan sonra değişti. En son revizyonu {latest}. Revize etmeden önce okuyun.",
   "error.skill.localNameTaken": "Bu ada sahip yerel bir beceri zaten mevcut. Bunun yerine revize edin.",
   "error.skill.localNameClash":
     'Bu ad ve "{name}" yerel becerisi aynı "{slug}" değerine dönüşüyor. O beceriyi değiştirmek için revize edin. Yeni bir beceri eklemek için bu addaki Latin harflerini veya rakamları değiştirin.',

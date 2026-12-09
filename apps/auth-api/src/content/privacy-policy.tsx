@@ -1,6 +1,3 @@
-// The text of the privacy policy. Legal wording: change it only from the approved source text,
-// and move `PRIVACY_POLICY_UPDATED_AT` with it.
-
 import { Link } from "@tanstack/solid-router";
 
 const PRIVACY_EMAIL = "privacy@openbot.run";
@@ -137,6 +134,13 @@ export function PrivacyPolicy() {
       <p>
         Product analytics events do not contain conversation content, prompts, AI-generated responses, file contents,
         search queries, credentials, or raw application commands.
+      </p>
+      <p>
+        In the European Economic Area, the United Kingdom and Switzerland, analytics is linked to the account only after
+        the user agrees to it. A device counts as being there when its region or its time zone is in one of these
+        countries. Until then, analytics events go with a random install ID only. In all other regions, linking
+        analytics to the account is on by default, and the user can turn it off at any time in the settings of each
+        application.
       </p>
       <p>
         Users can manage analytics preferences separately within the desktop, mobile, and web applications. However,
@@ -413,7 +417,7 @@ export function PrivacyPolicy() {
           <strong>Service Providers</strong> – third-party providers that support the operation, maintenance, and
           security of the Services, including cloud infrastructure, hosted servers, authentication, payment processing,
           email delivery, technical support, and communication services. These providers include Cloudflare, Dedale AI,
-          Corp. (operating as boat), and Stripe.
+          Corp. (operating as boat), Leaseweb, Contabo, Backblaze, and Stripe.
         </li>
         <li>
           <strong>Third-Party AI Providers</strong> – external AI providers, including OpenAI, Anthropic, Google, xAI,
@@ -473,6 +477,18 @@ export function PrivacyPolicy() {
         <li>
           <strong>Dedale AI, Corp. (operating as boat)</strong> – provides cloud-based virtual server infrastructure
           used to host OpenBot Hosted Server environments.
+        </li>
+        <li>
+          <strong>Leaseweb Netherlands B.V. and Leaseweb USA, Inc.</strong> – provide virtual servers in the Netherlands
+          and in the United States used to host OpenBot Hosted Server environments.
+        </li>
+        <li>
+          <strong>Contabo GmbH</strong> – provides virtual servers in Germany used to host OpenBot Hosted Server
+          environments.
+        </li>
+        <li>
+          <strong>Backblaze, Inc.</strong> – stores encrypted archives of Hosted Servers whose subscription ended, in
+          its European Union region, until the archive is deleted. Backblaze does not receive the key to the archive.
         </li>
         <li>
           <strong>Stripe</strong> – processes payments and manages subscriptions for paid Services.
@@ -738,7 +754,8 @@ export function PrivacyPolicy() {
       <h2>International Data Transfers</h2>
       <p>
         OpenBot is established in Poland and processes personal data primarily within the European Economic Area (EEA),
-        including data stored on hosted servers located in the European Union.
+        including data stored on hosted servers located in the European Union. A hosted server bought in US dollars or
+        Brazilian reais can be located in the United States.
       </p>
       <p>
         However, the provision of the Services may involve transfers of personal data outside the EEA, particularly
@@ -819,6 +836,11 @@ export function PrivacyPolicy() {
       <p>
         Users may request the deletion of their OpenBot account and associated personal data in accordance with
         applicable data protection laws.
+      </p>
+      <p>
+        Users can delete their account in the profile settings of OpenBot when the account has no active paid plan,
+        license or hosted server, and owns no server that has other members. The deletion takes effect 30 days after the
+        request, and users can cancel it until then.
       </p>
       <p>
         Upon account deletion, OpenBot removes personal data associated with the account from its central account

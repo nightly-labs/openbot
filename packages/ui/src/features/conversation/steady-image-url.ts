@@ -1,11 +1,10 @@
 import { createEffect, createMemo, createSignal } from "solid-js";
+import { IMAGE_LOAD_RETRY_DELAYS_MS } from "./image-load-retry";
 
-/**
- * The URL that an `<img>` shows. A new URL replaces a drawn one only after it loads and decodes:
- * Chromium clears an image when its `src` changes, and the box stays empty until the new file
- * loads. A sent image gets the URL of its stored copy, and it keeps its pixels this way.
- */
-export function createSteadyImageUrl(url: () => string | null | undefined): () => string | null {
+export function createSteadyImageUrl(
+  url: () => string | null | undefined,
+  onGiveUp?: (url: string) => void,
+): () => string | null {
   const [decoded, setDecoded] = createSignal<string | null>(null);
   const shown = createMemo<string | null>((previous = null) => {
     const next = url() ?? null;
@@ -18,22 +17,38 @@ export function createSteadyImageUrl(url: () => string | null | undefined): () =
     },
     (next) => {
       if (!next) return;
-      const image = new Image();
+      let image: HTMLImageElement | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
       let done = false;
-      image.src = next;
-      // A URL that does not decode is shown too, so that the `<img>` reports the error.
-      void image
-        .decode()
-        .catch(() => undefined)
-        .then(() => {
-          if (done) return;
-          done = true;
-          setDecoded(next);
-        });
+      const tryDecode = (attempt: number) => {
+        const current = new Image();
+        image = current;
+        current.src = next;
+        void current.decode().then(
+          () => {
+            if (done) return;
+            done = true;
+            setDecoded(next);
+          },
+          () => {
+            if (done) return;
+            const delay = IMAGE_LOAD_RETRY_DELAYS_MS[attempt];
+            if (delay !== undefined) {
+              timer = setTimeout(() => tryDecode(attempt + 1), delay);
+              return;
+            }
+            done = true;
+            onGiveUp?.(next);
+            setDecoded(next);
+          },
+        );
+      };
+      tryDecode(0);
       return () => {
         if (done) return;
         done = true;
-        image.src = "";
+        clearTimeout(timer);
+        if (image) image.src = "";
       };
     },
   );

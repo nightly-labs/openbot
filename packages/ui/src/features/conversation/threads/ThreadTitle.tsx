@@ -1,25 +1,25 @@
 import { Show } from "solid-js";
 
-/** A title that ends in a number, as the " #2" of a branch. */
 const NUMBERED_TITLE = /^(.*\S)( #\d+)$/;
 
-/**
- * A thread title. When a narrow tab or menu cuts it, the end of a numbered title stays in view, so
- * that branches of one thread do not read the same.
- */
-export function ThreadTitle(props: { title: string; class: string }) {
+export function ThreadTitle(props: { title: string; class: string; naming?: boolean | undefined }) {
   const numbered = () => NUMBERED_TITLE.exec(props.title);
+  const naming = () => (props.naming ? "" : undefined);
   return (
     <Show
       when={numbered()}
       fallback={
-        <span class={props.class} dir="auto">
+        <span class={props.class} dir="auto" data-naming={naming()} aria-busy={props.naming ? "true" : undefined}>
           {props.title}
         </span>
       }
     >
       {(parts) => (
-        <span class={[props.class, "agent-threads-title-numbered"]}>
+        <span
+          class={[props.class, "agent-threads-title-numbered"]}
+          data-naming={naming()}
+          aria-busy={props.naming ? "true" : undefined}
+        >
           <span class="agent-threads-title-root" dir="auto">
             {parts()[1]}
           </span>

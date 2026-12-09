@@ -17,6 +17,8 @@ export const messages = {
   "error.remote.testPanelFailed": "El host no pudo abrir el panel de prueba.",
   "error.remote.sessionCapacity": "El host ya tiene cuatro sesiones activas.",
   "error.remote.linuxNeedsX11": "El escritorio remoto en Linux necesita una sesión X11. Wayland no es compatible.",
+  "error.remote.macosUpdateRequired":
+    "El escritorio remoto necesita macOS {version} o posterior en el host. Actualiza macOS en el host y vuelve a intentarlo.",
   "error.remote.runtimeMissing":
     "El entorno de ejecución de Sunshine y Moonlight Web falta o no es compatible con este host. Instala la versión completa de OpenBot en un Mac, un host Windows x64 o un host Linux x64 y reinicia OpenBot.",
   "error.remote.testActive": "Hay una prueba de escritorio remoto activa. Inténtalo de nuevo cuando termine.",
@@ -24,6 +26,16 @@ export const messages = {
     "El host no ha permitido que OpenBot grabe su pantalla. Concede permiso de grabación de pantalla en el host e inténtalo de nuevo.",
   "error.remote.windowsSessionDisconnected":
     "La sesión de Windows del host está desconectada, así que no hay pantalla para compartir. Inicia sesión en Windows en la pantalla del host e inténtalo de nuevo.",
+  "error.remote.windowsCaptureDenied":
+    "Windows en el host no permite que OpenBot grabe su pantalla. Desbloquea Windows en la pantalla del host, cierra cualquier aviso de administrador e inténtalo de nuevo. Si sigue pasando, reinicia el host.",
+  "error.remote.macScreenLocked":
+    "El Mac está bloqueado, así que no puede compartir su pantalla. Desbloquea el Mac en su pantalla e inténtalo de nuevo.",
+  "error.remote.streamTooSlowLowerQuality":
+    "La conexión con el host es demasiado lenta para la imagen. Inténtalo de nuevo: la próxima conexión usará una calidad más baja.",
+  "error.remote.streamTooSlow":
+    "La conexión con el host es demasiado lenta para la imagen. Usa una red más rápida e inténtalo de nuevo.",
+  "error.remote.noPictureSwitchEncoder":
+    "El host no envió ninguna imagen. Inténtalo de nuevo: la próxima conexión usa un ajuste de vídeo que funciona en más ordenadores.",
   "error.remote.teamSessionExpired": "La sesión del equipo caducó.",
   "error.remote.finishTestBeforeSwitch": "Termina la prueba de escritorio remoto antes de cambiar de pantalla.",
   "error.remote.displayNotFound": "No se encontró la pantalla remota.",
@@ -83,15 +95,28 @@ export const messages = {
   "error.remote.ownerOnlyRemove": "Solo el propietario puede eliminar este servidor.",
   "error.remote.requestTimeout": "Se agotó el tiempo de la solicitud remota.",
   "error.remote.requestFailed": "La solicitud remota falló.",
-  "error.remote.pinnedKeyMissing": "El host remoto no tiene una clave de dispositivo fijada.",
-  "error.remote.hostDidNotConnect": "El host WebRTC no se conectó.",
+  "error.remote.hostKeyMissing":
+    "OpenBot no puede verificar este servidor porque falta su clave de seguridad o ha cambiado. Pide al propietario del servidor que lo revise.",
+  "error.remote.connectionNotStarted":
+    "OpenBot no pudo iniciar la conexión con este servidor. Si continúa, cierra OpenBot y vuelve a abrirlo.",
+  "error.remote.connectionServiceUnreachable":
+    "Este ordenador no puede acceder al servicio de conexión de OpenBot. Comprueba su conexión a internet. OpenBot se vuelve a conectar automáticamente.",
+  "error.remote.deviceConnectionServiceUnreachable":
+    "Este dispositivo no puede acceder al servicio de conexión de OpenBot. Comprueba su conexión a internet y la VPN. OpenBot se vuelve a conectar automáticamente.",
+  "error.remote.serverAnswerTimeout":
+    "El servidor no respondió a tiempo. OpenBot se vuelve a conectar automáticamente.",
+  "error.remote.signInConnectionClosed":
+    "La conexión con el servidor se cerró al iniciar sesión. Si vuelve a pasar, comprueba que la fecha y la hora sean correctas en el servidor y en este dispositivo.",
   "error.remote.connectionCancelled": "Se canceló la conexión remota.",
-  "error.remote.hostDisconnected": "El host WebRTC se desconectó.",
+  "error.remote.hostDisconnected":
+    "Se perdió la conexión con el servidor. Comprueba si la acción se completó y vuelve a intentarlo.",
   "error.remote.eventGap": "La secuencia de eventos del host tiene un vacío.",
   "error.remote.malformedKnownEvent": "El host devolvió un evento conocido con formato incorrecto.",
   "error.remote.fileTransportIsStopped": "El transporte de archivos WebRTC está detenido.",
   "error.remote.fileTooLarge": "El archivo supera los 100 MB.",
   "error.remote.fileSetTooLarge": "El conjunto de archivos activo supera los 250 MB.",
+  "error.remote.fileSetBusy":
+    "Se están transfiriendo demasiados archivos grandes a la vez. Espera a que terminen e inténtalo de nuevo.",
   "error.remote.fileTransferTimeout": "Se agotó el tiempo de la transferencia de archivos WebRTC.",
   "error.remote.fileTransferFailed": "La transferencia de archivos WebRTC falló.",
   "error.remote.fileResumeFailed": "La transferencia de archivos WebRTC no pudo reanudarse antes de su plazo límite.",
@@ -184,6 +209,8 @@ export const messages = {
   "error.remote.iceFailed":
     "No se pudo establecer una conexión directa con el host. Un cortafuegos, una VPN o un proxy pueden bloquearla.",
   "error.remote.iceDisconnected": "Se perdió la conexión directa con el host.",
+  "error.remote.webrtcBlocked":
+    "Este dispositivo bloquea la conexión que necesita OpenBot. Si el modo de aislamiento está activado, desactívalo para OpenBot en Ajustes > Privacidad y seguridad > Modo de aislamiento.",
   "error.remote.directoryUnreachable": "OpenBot no pudo acceder al servicio de OpenBot. Comprueba tu conexión.",
   "error.remote.directoryTimeout": "El servicio de OpenBot no respondió a tiempo. Inténtalo de nuevo.",
   "error.remote.inviteAlreadyUsed": "Esta invitación ya se usó. Pide una nueva invitación.",
@@ -202,10 +229,17 @@ export const messages = {
   "error.remote.formUnavailable": "Este formulario ya no está disponible.",
   "error.remote.hostedServerRemoval": "Usa Facturación para eliminar un servidor alojado.",
   "error.remote.hostRemoved": "El propietario quitó este servidor de la cuenta.",
+  "error.remote.ownerTransferSelf": "Ya eres el propietario de este servidor. Escribe el correo del nuevo propietario.",
+  "error.remote.ownerTransferHosted": "Un servidor alojado por OpenBot no puede cambiar de propietario.",
+  "error.remote.ownerTransferInvalid":
+    "Esta transferencia de propiedad ya no está disponible. Pide al propietario que la envíe de nuevo.",
   "error.remote.channelsUnsupported": "Actualiza este servidor de escritorio para usar canales.",
   "error.remote.channelDeleteUnsupported": "Actualiza este servidor de escritorio para eliminar canales.",
   "error.remote.historyRefreshFailed": "El mensaje se envió, pero no se pudo actualizar el historial del chat.",
   "error.remote.taskHistoryRefreshFailed": "La tarea se cambió, pero no se pudo actualizar el historial del chat.",
+  "error.remote.serverNotLoaded": "OpenBot no pudo cargar el servidor. Inténtalo de nuevo.",
+  "error.remote.localServerNotStarted":
+    "El servidor de este equipo no se inició. Inténtalo de nuevo. Si no se inicia, reinicia OpenBot en este equipo.",
   "error.remote.localServerAccountRemovalFailed":
     "El servidor está eliminado en su ordenador, pero la cuenta aún lo muestra. Elimínalo otra vez para quitarlo de la cuenta.",
 } as const satisfies PartialTranslation<typeof source>;

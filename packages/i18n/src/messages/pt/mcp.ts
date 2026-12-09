@@ -28,7 +28,13 @@ export const messages = {
   "mcp.signIn.waiting": "Aguardando o navegador…",
   "mcp.signIn.continue": "Continuar para {name}",
   "mcp.signIn.pageDescription": "Esta página está aberta no navegador de {host}. Entre aqui.",
+  "mcp.signIn.copyHint": "Se a página não carregar, copie o link e abra-o em outro navegador.",
+  "mcp.signIn.copyLink": "Copiar link",
+  "mcp.signIn.pasteHint":
+    "Se você entrar em outro dispositivo, copie o endereço que o navegador dele mostra no final e cole-o aqui.",
   "mcp.test.connected": { one: "Conectado · {count} ferramenta", other: "Conectado · {count} ferramentas" },
+  "mcp.test.noTools":
+    "Conectado, mas o servidor não oferece ferramentas. Confira quais ferramentas estão ativadas nas configurações do serviço e teste de novo.",
   "mcp.status.testing": "Testando…",
   "mcp.status.failed": "Falhou",
   "mcp.status.enabled": "Ativado",
@@ -36,6 +42,7 @@ export const messages = {
   "mcp.status.signedIn": "Conectado",
   "mcp.status.signingIn": "Entrando…",
   "mcp.status.signInNeeded": "Requer login",
+  "mcp.status.signInAppNeeded": "Requer app de login",
   "mcp.status.refused": "Recusado",
   "mcp.status.checkUrl": "Verifique a URL",
   "mcp.status.noAnswer": "Sem resposta",
@@ -91,13 +98,15 @@ export const messages = {
   "mcp.panel.value": "Valor",
   "mcp.panel.testTitle": "Teste",
   "mcp.panel.testDescription":
-    "Conecta uma vez com estas configurações e informa as ferramentas disponíveis. Nada é salvo ou mantido.",
+    "Conecta uma vez com estas configurações e informa as ferramentas disponíveis. As configurações do servidor não são salvas.",
   "mcp.panel.testConnection": "Testar conexão",
   "mcp.panel.notTested": "Ainda não testado.",
   "mcp.panel.signIn": "Entrar",
   "mcp.panel.signOut": "Sair",
   "mcp.panel.cancelSignIn": "Cancelar login",
+  "mcp.panel.useAddress": "Usar este endereço",
   "mcp.panel.signInTo": "Entrar em {name}",
+  "mcp.panel.noSignInNeeded": "{name} não precisa de login. Já funciona.",
   "mcp.panel.signInWaiting": {
     one: "Conclua o login no navegador. O OpenBot para de esperar após {count} minuto.",
     other: "Conclua o login no navegador. O OpenBot para de esperar após {count} minutos.",

@@ -4,6 +4,8 @@ import type { messages as source } from "../../en/error/auth";
 export const messages = {
   "error.auth.serviceUnavailable":
     "OpenBot konnte den Kontodienst nicht erreichen. Prüfe, ob die API läuft, und versuche es erneut.",
+  "error.auth.sessionTimeout":
+    "OpenBot hat nicht rechtzeitig geantwortet. Prüfe deine Internetverbindung und versuche es dann erneut.",
   "error.auth.networkBlocked":
     "Eine Firewall oder ein Proxy in diesem Netzwerk hat den Zugriff von OpenBot auf {host} blockiert. Bitte deinen Netzwerkadministrator, {host} zu erlauben, und versuche es erneut.",
   "error.auth.signInFirst": "Melde dich zuerst bei OpenBot an.",
@@ -21,7 +23,10 @@ export const messages = {
   "error.auth.serviceStatus": "Der Kontodienst hat einen Fehler zurückgegeben ({status}). Versuche es später erneut.",
   "error.auth.invalidHostedServer": "Der Kontodienst hat einen ungültigen gehosteten Server zurückgegeben.",
   "error.auth.invalidServerClaim": "Der Kontodienst hat einen ungültigen Server-Code zurückgegeben.",
+  "error.auth.invalidAccountDeletion": "Der Kontodienst hat einen ungültigen Status der Kontolöschung zurückgegeben.",
   "error.auth.codeNotSent": "OpenBot konnte den Anmeldecode nicht senden.",
+  "error.auth.emailUndeliverable":
+    "E-Mails an diese Adresse kommen nicht an. Prüfe die Adresse oder verwende eine andere E-Mail-Adresse.",
   "error.auth.deliveryTimeout":
     "OpenBot konnte die Zustellung nicht rechtzeitig bestätigen. Der Code kann noch eintreffen. Prüfe die Zustellung, bevor du ihn erneut sendest.",
   "error.auth.deliveryInterrupted":

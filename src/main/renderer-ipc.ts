@@ -1,8 +1,6 @@
 import type { EventEndpoint, Untyped } from "@openbot/contracts/ipc";
+import { perfIpcSend } from "../backend/perf-probe-hooks";
 
-// A typed event takes its payload, or nothing when the payload is `undefined`. An event whose group is not
-// typed yet takes anything, as every event did before endpoints had types. The payload comes from the
-// endpoint alone: `NoInfer` keeps a wider argument from widening it.
 type EventArgs<Payload> = [Payload] extends [Untyped]
   ? unknown[]
   : [Payload] extends [undefined]
@@ -14,6 +12,7 @@ export interface RendererIpcWindow {
   webContents: {
     isDestroyed(): boolean;
     isLoadingMainFrame(): boolean;
+    getURL(): string;
     mainFrame: {
       isDestroyed(): boolean;
       readonly detached: boolean;
@@ -31,10 +30,11 @@ export function sendToRenderer<Payload>(
 
   try {
     const contents = window.webContents;
-    if (contents.isDestroyed() || contents.isLoadingMainFrame()) return false;
+    if (contents.isDestroyed() || contents.isLoadingMainFrame() || contents.getURL() === "") return false;
     const frame = contents.mainFrame;
     if (frame.isDestroyed() || frame.detached) return false;
     contents.send(endpoint.channel, ...args);
+    perfIpcSend(contents, endpoint.channel, args);
     return true;
   } catch (error) {
     if (isUnavailableRendererError(error)) return false;

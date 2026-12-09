@@ -1,0 +1,132 @@
+diff --git a/android/src/main/java/expo/modules/ui/ExpoUIModule.kt b/android/src/main/java/expo/modules/ui/ExpoUIModule.kt
+index 48a0fd7..8d62826 100644
+--- a/android/src/main/java/expo/modules/ui/ExpoUIModule.kt
++++ b/android/src/main/java/expo/modules/ui/ExpoUIModule.kt
+@@ -83,7 +83,10 @@ class ExpoUIModule : Module() {
+       // `RNHostView` publishes its content origin into a process-global registry keyed by view tag.
+       // Tags restart in the next app context, so an entry whose view was never torn down would be
+       // read by an unrelated view after a reload.
+-      NativeStatePropsGetter().clearAllContentOrigins()
++      try {
++        NativeStatePropsGetter().clearAllContentOrigins()
++      } catch (nativeLibraryNotLoaded: UnsatisfiedLinkError) {
++      }
+       // React Native destroys modules on a background thread, but `ZeroContentOrigins` is UI-thread only.
+       Handler(Looper.getMainLooper()).post { ZeroContentOrigins.clear() }
+ 
+diff --git a/build/community/menu/MenuView.ios.js b/build/community/menu/MenuView.ios.js
+index b276fe771fb2bbe18711722855937fbb16679a75..62c284fea83686c8d3843858a6f92297ffc0f711 100644
+--- a/build/community/menu/MenuView.ios.js
++++ b/build/community/menu/MenuView.ios.js
+@@ -7,7 +7,12 @@ import { Menu } from '../../swift-ui/Menu';
+ import { RNHostView } from '../../swift-ui/RNHostView';
+ import { Section } from '../../swift-ui/Section';
+ import { Toggle } from '../../swift-ui/Toggle';
+-import { disabled as disabledModifier, tint as tintModifier } from '../../swift-ui/modifiers';
++import { buttonStyle, disabled as disabledModifier, menuIndicator, menuStyle, tint as tintModifier } from '../../swift-ui/modifiers';
++const triggerModifiers = [
++    menuStyle('button'),
++    buttonStyle('plain'),
++    menuIndicator('hidden')
++];
+ function actionId(action) {
+     return action.id ?? action.title;
+ }
+@@ -121,6 +126,7 @@ let warnedShowNoop = false;
+             ]
+         }) : /*#__PURE__*/ _jsx(Menu, {
+             label: trigger,
++            modifiers: triggerModifiers,
+             children: body
+         })
+     });
+diff --git a/ios/TextFieldView.swift b/ios/TextFieldView.swift
+index 34610094067ba666c2a1021000cd5c6cfcc6d15c..a7587ff22e7ae862c8905504fd878419afd86754 100644
+--- a/ios/TextFieldView.swift
++++ b/ios/TextFieldView.swift
+@@ -204,6 +204,7 @@ private struct StatefulSelectableTextField: View {
+   let promptText: Text?
+ 
+   @State private var localSelection: SwiftUI.TextSelection?
++  @State private var localSelectionText: String?
+   // See `StatefulTextField.userMutatingState`.
+   @State private var userMutatingState = false
+ 
+@@ -236,12 +237,18 @@ private struct StatefulSelectableTextField: View {
+           return localSelection
+         }
+         let text = (state.value as? String) ?? ""
++        if !userMutatingState && localSelectionText != text {
++          return nil
++        }
+         if range.lowerBound > text.endIndex || range.upperBound > text.endIndex {
+           return nil
+         }
+         return localSelection
+       },
+-      set: { localSelection = $0 }
++      set: {
++        localSelection = $0
++        localSelectionText = (state.value as? String) ?? ""
++      }
+     )
+   }
+ 
+@@ -279,12 +286,14 @@ private struct StatefulSelectableTextField: View {
+       guard userMutatingState else {
+         // The text was replaced from JS; drop the selection so indices built for the old string are never validated against the new one.
+         localSelection = nil
++        localSelectionText = nil
+         return
+       }
+       if let max = props.maxLength, let str = newValue, str.count > max {
+         state.value = String(str.prefix(max))
+         return
+       }
++      localSelectionText = newValue ?? ""
+       userMutatingState = false
+       props.onTextChange(["value": newValue])
+       props.onTextChangeSync?.invoke(arguments: [newValue])
+@@ -307,6 +316,7 @@ private struct StatefulSelectableTextField: View {
+       let newSel = SwiftUI.TextSelection(range: startIdx..<endIdx)
+       if localSelection != newSel {
+         localSelection = newSel
++        localSelectionText = text
+       }
+     }
+   }
+diff --git a/src/community/menu/MenuView.ios.tsx b/src/community/menu/MenuView.ios.tsx
+index 40f1d5813bdf4829b43cf09d38a56fb50b1192ce..218eb71f126fbe2c41aaa049402a111679e2ae65 100644
+--- a/src/community/menu/MenuView.ios.tsx
++++ b/src/community/menu/MenuView.ios.tsx
+@@ -7,10 +7,18 @@ import { Menu } from '../../swift-ui/Menu';
+ import { RNHostView } from '../../swift-ui/RNHostView';
+ import { Section } from '../../swift-ui/Section';
+ import { Toggle } from '../../swift-ui/Toggle';
+-import { disabled as disabledModifier, tint as tintModifier } from '../../swift-ui/modifiers';
++import {
++  buttonStyle,
++  disabled as disabledModifier,
++  menuIndicator,
++  menuStyle,
++  tint as tintModifier,
++} from '../../swift-ui/modifiers';
+ import type { ModifierConfig } from '../../types';
+ import type { MenuAction, MenuComponentProps, MenuComponentRef, NativeActionEvent } from './types';
+ 
++const triggerModifiers = [menuStyle('button'), buttonStyle('plain'), menuIndicator('hidden')];
++
+ function actionId(action: MenuAction): string {
+   return action.id ?? action.title;
+ }
+@@ -141,7 +149,9 @@ export function MenuView(props: MenuComponentProps & { ref?: React.Ref<MenuCompo
+           <ContextMenu.Items>{body}</ContextMenu.Items>
+         </ContextMenu>
+       ) : (
+-        <Menu label={trigger}>{body}</Menu>
++        <Menu label={trigger} modifiers={triggerModifiers}>
++          {body}
++        </Menu>
+       )}
+     </Host>
+   );

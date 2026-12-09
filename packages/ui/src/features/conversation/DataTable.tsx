@@ -2,7 +2,7 @@ import { Button, Check, Copy } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, onCleanup } from "solid-js";
 import { ScrollEdges } from "../../components/ScrollEdges";
-import { firstTextDirection } from "../../content-direction";
+import { firstTextDirection, plainTextDirectionOverride } from "../../content-direction";
 import { useText } from "../../text";
 
 export type DataTableAlignment = "left" | "center" | "right";
@@ -36,7 +36,11 @@ export type MessageContentBlock = ComparisonTableBlock | DataTableBlock | Messag
 
 type DataTableFormat = "markdown" | "csv";
 
-export function DataTable(props: { table: DataTableBlock; renderCell?: (text: string) => JSX.Element }) {
+export function DataTable(props: {
+  table: DataTableBlock;
+  renderCell?: (text: string) => JSX.Element;
+  selectionMessageId?: string | undefined;
+}) {
   const { t } = useText();
   const [copied, setCopied] = createSignal<DataTableFormat | null>(null);
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -45,7 +49,6 @@ export function DataTable(props: { table: DataTableBlock; renderCell?: (text: st
     if (copiedTimer) clearTimeout(copiedTimer);
   });
 
-  // Markdown keeps the cells' own markdown. CSV is for a spreadsheet, so it takes the text as shown.
   const copy = async (format: DataTableFormat) => {
     const text =
       format === "markdown"
@@ -87,13 +90,14 @@ export function DataTable(props: { table: DataTableBlock; renderCell?: (text: st
           ref={(element) => (table = element)}
           class="message-data-table"
           style={`--message-data-table-columns: ${props.table.headers.length}`}
+          data-selection-message-id={props.selectionMessageId}
           dir={firstTextDirection([...props.table.headers, ...props.table.rows.flat()])}
         >
           <thead>
             <tr>
               <For each={props.table.headers}>
                 {(header, index) => (
-                  <th scope="col" data-align={props.table.alignments[index()]}>
+                  <th scope="col" data-align={props.table.alignments[index()]} dir={plainTextDirectionOverride(header)}>
                     {props.renderCell?.(header) ?? header}
                   </th>
                 )}
@@ -106,7 +110,9 @@ export function DataTable(props: { table: DataTableBlock; renderCell?: (text: st
                 <tr>
                   <For each={row}>
                     {(cell, index) => (
-                      <td data-align={props.table.alignments[index()]}>{props.renderCell?.(cell) ?? cell}</td>
+                      <td data-align={props.table.alignments[index()]} dir={plainTextDirectionOverride(cell)}>
+                        {props.renderCell?.(cell) ?? cell}
+                      </td>
                     )}
                   </For>
                 </tr>
@@ -123,7 +129,6 @@ export function DataTable(props: { table: DataTableBlock; renderCell?: (text: st
   );
 }
 
-/** The table as Markdown source again. A cell keeps its own markdown, with `|` escaped. */
 export function dataTableMarkdown(table: Pick<DataTableBlock, "headers" | "alignments" | "rows">): string {
   const row = (cells: readonly string[]) =>
     `| ${cells.map((cell) => cell.replace(/\\(?=[\\|]|$)/gu, "\\\\").replace(/\|/gu, "\\|")).join(" | ")} |`;
@@ -134,7 +139,6 @@ export function dataTableMarkdown(table: Pick<DataTableBlock, "headers" | "align
   return [row(table.headers), `| ${separator.join(" | ")} |`, ...table.rows.map(row)].join("\n");
 }
 
-/** Rows as CSV (RFC 4180): a cell with a comma, a quote or a line break goes in quotes. */
 export function dataTableCsv(rows: readonly (readonly string[])[]): string {
   return rows
     .map((cells) => cells.map((cell) => (/[",\r\n]/u.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell)).join(","))
@@ -181,11 +185,6 @@ export function messageContentBlocks(body: string, streaming = false): MessageCo
   return foundStructuredBlock ? blocks : [{ type: "text", text: body }];
 }
 
-/**
- * Gives back `next` with each block that equals the block at the same index in `previous` replaced
- * by that earlier object. A streaming reply is parsed again on each revealed word; this keeps the
- * blocks that did not grow unchanged, so they do not render again.
- */
 export function reuseUnchangedBlocks(
   previous: readonly MessageContentBlock[],
   next: MessageContentBlock[],
@@ -365,7 +364,6 @@ function parseRow(line: string): string[] | null {
 }
 
 function hasUnescapedPipe(value: string): boolean {
-  // Each streamed chunk parses the whole message again, and most lines have no pipe.
   if (!value.includes("|")) return false;
   for (let index = 0; index < value.length; index += 1) {
     if (value[index] !== "|") continue;

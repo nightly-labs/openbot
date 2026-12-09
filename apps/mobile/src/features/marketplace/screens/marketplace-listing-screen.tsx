@@ -8,7 +8,6 @@ import { Button, Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
-import X from "lucide-react-native/icons/x";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Linking, View } from "react-native";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
@@ -20,10 +19,13 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
-import { AndroidHeaderButton } from "@/shared/components/android-header-button";
+import { showsOnline } from "@/features/workspace/model/server-status";
+import { SaveError } from "@/shared/components/save-error";
+import { SheetCloseAction } from "@/shared/components/sheet-close-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
+import { LoadFailedView, type UnavailableCause, UnavailableView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
-import { isAndroid, isIOS } from "@/shared/lib/platform";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { loadMarketplaceAgent, loadMarketplaceSkill } from "../api/marketplace-catalog";
@@ -46,14 +48,10 @@ import {
 import type { MobilePlugin } from "../model/plugin-catalog.generated";
 import { pluginConnectMethod, pluginServerId } from "../model/plugin-connect";
 import { useMarketplaceInstalled } from "../model/use-marketplace";
+import { useMobilePlugins } from "../model/use-mobile-plugins";
 import { usePluginConnect } from "../model/use-plugin-connect";
 import { useTryInChat } from "../model/use-try-in-chat";
 
-/**
- * The page of one listing, as a sheet over the Marketplace. It shows what the listing is, as the
- * desktop page does; the `+` in the header installs it. A skill and an app that asks for a key or a
- * sign-in open the next page of the same sheet for that step.
- */
 export function MarketplaceListingScreen() {
   const { t, errorMessage } = useText();
   const { serverId, kind, id, name } = useLocalSearchParams<{
@@ -76,9 +74,9 @@ export function MarketplaceListingScreen() {
     retry: false,
     queryFn: ({ signal }) => loadMarketplaceSkill(apiUrl ?? "", id, signal),
   });
-  const app = apiUrl && kind === "app" ? appListings(apiUrl).find((item) => item.id === id) : undefined;
+  const plugins = useMobilePlugins(serverId);
+  const app = apiUrl && kind === "app" ? appListings(apiUrl, plugins).find((item) => item.id === id) : undefined;
   const [busy, setBusy] = useState(false);
-  // The host may already install it. The sheet stays until the request settles.
   usePreventRemove(busy, () => undefined);
   const close = () => {
     if (router.canGoBack()) router.back();
@@ -95,18 +93,19 @@ export function MarketplaceListingScreen() {
       );
   else if (!apiUrl || !query) body = <SettingsNote>{t("mobile.marketplace.listing.notFound")}</SettingsNote>;
   else if (query.isPending) body = <Spinner className="mt-10 self-center" />;
-  else if (query.isError)
+  else if (query.isError) {
+    const title = t("mobile.marketplace.listing.loadFailed");
+    const reason = errorMessage(query.error, title);
     body = (
-      <View className="items-center gap-3 pt-6">
-        <Typography.Paragraph align="center" className="text-grouped-secondary">
-          {errorMessage(query.error, t("mobile.marketplace.loadFailed"))}
-        </Typography.Paragraph>
-        <Button variant="secondary" onPress={() => void query.refetch()}>
-          <Button.Label>{t("common.tryAgain")}</Button.Label>
-        </Button>
-      </View>
+      <LoadFailedView
+        title={title}
+        message={reason === title ? null : reason}
+        error={query.error}
+        retrying={query.isFetching}
+        onRetry={() => void query.refetch()}
+      />
     );
-  else if (agent.data)
+  } else if (agent.data)
     body = (
       <AgentPage serverId={serverId} listing={agentListing(apiUrl, agent.data)} detail={agent.data} onBusy={setBusy} />
     );
@@ -119,52 +118,30 @@ export function MarketplaceListingScreen() {
       contentContainerClassName="gap-6 px-5 pb-safe-offset-5 pt-5"
       contentInsetAdjustmentBehavior="automatic"
     >
-      {/* The name from the row, from the first frame; the loaded listing sets the same title. */}
       <Stack.Screen options={{ title: name ?? "" }} />
-      {isAndroid ? (
-        <AndroidHeaderButton
-          placement="left"
-          icon={X}
-          accessibilityLabel={t("common.close")}
-          disabled={busy}
-          onPress={close}
-        />
-      ) : (
-        <Stack.Toolbar placement="left">
-          <Stack.Toolbar.Button
-            icon={isIOS ? "xmark" : undefined}
-            accessibilityLabel={t("common.close")}
-            disabled={busy}
-            onPress={close}
-          >
-            {isIOS ? t("common.close") : "×"}
-          </Stack.Toolbar.Button>
-        </Stack.Toolbar>
-      )}
+      <SheetCloseAction disabled={busy} onPress={close} />
       {body}
     </SheetScrollView>
   );
 }
 
-function ErrorText({ error }: { error: string | null }) {
-  return error ? (
-    <Typography.Paragraph accessibilityRole="alert" className="text-danger-text">
-      {error}
-    </Typography.Paragraph>
-  ) : null;
-}
-
-/** Why the user cannot install here: a member, or a server that is offline or too old for the route. */
-function useInstallBlock(serverId: string, allowed: boolean): string | null {
-  const { t } = useText();
-  const role = useMobileWorkspaceSelector((workspace) => workspace.servers.find((item) => item.id === serverId)?.role);
+function useInstallBlock(serverId: string, allowed: boolean): UnavailableCause | null {
+  const server = useMobileWorkspaceSelector((workspace) => workspace.servers.find((item) => item.id === serverId));
   if (allowed) return null;
-  return canAdministerServer(role)
-    ? t("mobile.marketplace.permission.unavailable")
-    : t("mobile.marketplace.permission.admin");
+  if (!canAdministerServer(server?.role)) return "permission";
+  return showsOnline(server) ? "update" : "offline";
 }
 
-/** The properties of a catalog listing, as the desktop page lists them beside its content. */
+function InstallBlock({ cause }: { cause: UnavailableCause }) {
+  const { t } = useText();
+  return (
+    <UnavailableView
+      cause={cause}
+      message={cause === "permission" ? t("mobile.marketplace.permission.admin") : undefined}
+    />
+  );
+}
+
 function useCatalogFacts(listing: MarketplaceListing, version: number, updatedAt: string, installs: number) {
   const { t, format } = useText();
   return [
@@ -195,8 +172,6 @@ function AgentPage({
   const installed = useMarketplaceInstalled(serverId);
   const canUpdate = useMobileWorkspaceSelector((workspace) => workspace.canUpdateMarketplaceAgents(serverId));
   const added = installed.agentFor(detail.id);
-  // The agent that this page added or updated, before the refreshed agent list shows it. Without it,
-  // the `+` comes back in that time, and a second tap adds a second agent.
   const [finished, setFinished] = useState<string | null>(null);
   const addedId = added?.id ?? finished;
   const updatable =
@@ -208,7 +183,7 @@ function AgentPage({
   const facts = useCatalogFacts(listing, detail.version, detail.updatedAt, detail.installs);
   const [muted] = useThemeColor(["muted"]);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const lock = useRef(false);
 
   async function install() {
@@ -216,7 +191,7 @@ function AgentPage({
     lock.current = true;
     setPending(true);
     onBusy(true);
-    setError(null);
+    clear();
     try {
       const result = await mobileAnalytics.operation(
         "marketplace_action",
@@ -227,7 +202,6 @@ function AgentPage({
               listingId: detail.id,
               ...(added ? { agentId: added.id } : {}),
               timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-              // Counts one install, however often a retry sends it.
               receiptId: Crypto.randomUUID(),
             },
             serverId,
@@ -235,11 +209,9 @@ function AgentPage({
       );
       setFinished(result.id);
       void haptics.notification("success");
-      // The chat list shows the new agent; a failed refresh does not make the install fail.
       void refreshServer(serverId).catch(() => undefined);
     } catch (cause) {
-      void haptics.notification("error");
-      setError(errorMessage(cause, t("mobile.marketplace.installFailed")));
+      fail(cause, errorMessage(cause, t("mobile.marketplace.installFailed")));
     } finally {
       lock.current = false;
       setPending(false);
@@ -271,18 +243,17 @@ function AgentPage({
         </SettingsNote>
       ) : null}
       {addedId ? (
-        // The app's own black or white action, not the accent; the scale feedback has no tinted flash.
         <Button
           className="bg-action"
           feedbackVariant="scale"
-          onPress={() => router.replace({ pathname: "/chat/[agentId]", params: { agentId: addedId } })}
+          onPress={() => router.replace({ pathname: "/chat/[agentId]", params: { agentId: addedId, serverId } })}
         >
           <Button.Label className="text-action-foreground">{t("mobile.marketplace.agent.openChat")}</Button.Label>
         </Button>
       ) : null}
       {updatable ? <SettingsNote>{t("mobile.marketplace.agent.updateAvailable")}</SettingsNote> : null}
-      {block && !addedId ? <SettingsNote>{block}</SettingsNote> : null}
-      <ErrorText error={error} />
+      {block && !addedId ? <InstallBlock cause={block} /> : null}
+      <SaveError failure={failure} />
       {detail.skills.length > 0 ? (
         <ListingBlock title={t("mobile.marketplace.agent.skills")}>
           <SettingsSection>
@@ -303,7 +274,7 @@ function AgentPage({
             {detail.routines.map((routine) => (
               <SettingsRow
                 key={routine.name}
-                leading={<CalendarClock color={String(muted)} size={20} strokeWidth={1.8} />}
+                leading={<CalendarClock color={String(muted)} size={20} />}
                 supportingText={routine.instruction}
                 trailing={
                   <Typography.Paragraph type="body-xs" className="text-grouped-secondary">
@@ -325,7 +296,6 @@ function AgentPage({
   );
 }
 
-/** The SKILL.md body without its first heading, when that heading only repeats the name, as on the desktop. */
 function skillInstructions(skill: Pick<MarketplaceSkillDetail, "name" | "description" | "instructions">): string {
   const instructions = skill.instructions || skill.description;
   const [first, ...rest] = instructions.split(/\r?\n/u);
@@ -355,7 +325,6 @@ function SkillPage({
   const tryInChat = useTryInChat(serverId);
   const usable = installed.usableSkillAgentIds(detail.id, detail.version);
   const example = detail.examplePrompt?.trim() || t("mobile.marketplace.skill.examplePrompt");
-  // As on the desktop: the skill's marker, then the example, so the agent knows which skill to use.
   const request = `${serializeChatTagReference("skill", detail.name, detail.id)} ${example}`;
   const targets = {
     agents: installed.agents.filter((agent) => usable.includes(agent.id)),
@@ -383,7 +352,7 @@ function SkillPage({
       <ListingFacts facts={facts} />
       <Typography.Paragraph>{detail.description}</Typography.Paragraph>
       {block ? (
-        <SettingsNote>{block}</SettingsNote>
+        <InstallBlock cause={block} />
       ) : (
         <SettingsSection>
           <SettingsRow
@@ -427,21 +396,22 @@ function AppPage({
   const macUnavailable = useMobileWorkspaceSelector((workspace) => workspace.macAppsUnavailable(serverId));
   const installed = useMarketplaceInstalled(serverId);
   const app = plugin.apps[0] ?? null;
-  // An app that drives Apple apps does not run on a host that is not a Mac, so it is not offered there.
   const needsMac = macUnavailable && plugin.apps.some((entry) => entry.needsMac);
-  const block = useInstallBlock(serverId, canManage) ?? (needsMac ? t("mobile.marketplace.app.needsMac") : null);
+  const block = useInstallBlock(serverId, canManage);
   const method = app ? pluginConnectMethod(app, canRelay) : null;
   const connect = usePluginConnect(serverId, app, method);
   const connected = connect.state.phase === "done" || installed.installed(listing);
+  const connectedServerId = connected ? pluginServerId(plugin, installed.mcpServers ?? []) : null;
   const working = connect.state.phase === "working";
   useEffect(() => onBusy(working), [onBusy, working]);
   const installable =
-    !connected && block === null && (method?.kind === "none" || method?.kind === "key" || method?.kind === "link");
+    !connected &&
+    block === null &&
+    !needsMac &&
+    (method?.kind === "none" || method?.kind === "key" || method?.kind === "link");
   const [first, ...more] = plugin.prompts;
   const [muted] = useThemeColor(["muted"]);
   const tryInChat = useTryInChat(serverId);
-  // An app's tools reach every agent of the server, so any agent can try it once it is connected.
-  // The request is the question alone, as on the desktop: there is no marker to point at.
   const targetsFor = (text: string) => ({
     agents: connected ? installed.agents : [],
     onTry: (agentId: string) => tryInChat(agentId, text),
@@ -471,7 +441,6 @@ function AppPage({
   ];
 
   function add() {
-    // An app that asks for nothing connects from here; a key or a sign-in has its own page.
     if (method?.kind === "none") void connect.connect();
     else router.push({ pathname: "/marketplace-listing/connect", params: { serverId, slug: plugin.slug } });
   }
@@ -503,25 +472,29 @@ function AppPage({
       {connected ? (
         <SettingsSection footer={t("mobile.marketplace.app.connectedHint")}>
           <SettingsRow
-            onPress={() => {
-              // The app's own MCP page; the list when the row is not known yet, such as right after a connect.
-              const mcpServerId = pluginServerId(plugin, installed.mcpServers ?? []);
-              if (mcpServerId)
-                router.push({ pathname: "/server-settings/mcp-server", params: { serverId, mcpServerId } });
-              else router.push({ pathname: "/server-settings/mcp", params: { serverId } });
-            }}
+            onPress={
+              connectedServerId
+                ? () =>
+                    router.push({
+                      pathname: "/server-settings/mcp-server",
+                      params: { serverId, mcpServerId: connectedServerId },
+                    })
+                : undefined
+            }
           >
             <Typography.Paragraph>{t("mobile.marketplace.app.connected")}</Typography.Paragraph>
           </SettingsRow>
         </SettingsSection>
       ) : block ? (
-        <SettingsNote>{block}</SettingsNote>
+        <InstallBlock cause={block} />
+      ) : needsMac ? (
+        <SettingsNote>{t("mobile.marketplace.app.needsMac")}</SettingsNote>
       ) : method?.kind === "local" ? (
         <SettingsNote>{t("mobile.marketplace.app.local")}</SettingsNote>
       ) : method?.kind === "relayUnsupported" ? (
         <SettingsNote>{t("mobile.marketplace.app.relayUnsupported")}</SettingsNote>
       ) : null}
-      <ErrorText error={connect.error} />
+      <SaveError error={connect.error} cause={connect.errorCause} />
       {more.length > 0 ? (
         <ListingBlock title={t("mobile.marketplace.app.prompts")}>
           <View className="gap-2">
@@ -532,9 +505,7 @@ function AppPage({
                   style={{ borderCurve: "continuous" }}
                 >
                   <Typography.Paragraph className="min-w-0 flex-1">{prompt.text}</Typography.Paragraph>
-                  {connected ? (
-                    <ArrowRight color={String(muted)} size={18} strokeWidth={2} style={MIRROR_IN_RTL} />
-                  ) : null}
+                  {connected ? <ArrowRight color={String(muted)} size={18} style={MIRROR_IN_RTL} /> : null}
                 </View>
               </TryPressable>
             ))}

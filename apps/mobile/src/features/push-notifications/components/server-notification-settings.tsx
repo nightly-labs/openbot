@@ -11,6 +11,7 @@ import {
   usePushNotificationPreference,
 } from "@/features/settings/model/push-notifications";
 import { haptics } from "@/shared/lib/haptics";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
 
 export const NOTIFICATION_LEVEL_KEYS = {
@@ -19,7 +20,6 @@ export const NOTIFICATION_LEVEL_KEYS = {
   nothing: "mobile.settings.notifications.level.nothing",
 } as const satisfies Record<ServerNotificationLevel, MobileTextKey>;
 
-/** In the order of `SERVER_MUTE_DURATIONS_MS`, which the desktop server menu offers too. */
 const MUTE_KEYS = [
   "mobile.settings.notifications.mute.for15Minutes",
   "mobile.settings.notifications.mute.for1Hour",
@@ -30,7 +30,6 @@ const MUTE_KEYS = [
 
 type MuteChoice = "current" | "off" | "forever" | `${number}`;
 
-/** The end of a timed mute: the time today, or the day and the time. */
 function muteEnd(until: number, format: MobileText["format"]): string {
   const end = new Date(until);
   return format.date(end, {
@@ -40,19 +39,16 @@ function muteEnd(until: number, format: MobileText["format"]): string {
   });
 }
 
-/**
- * The mute of one server on this phone, as the desktop server menu has it. The mute applies to this
- * phone only: the other devices of the user keep their notifications.
- */
 export function ServerMuteRow({
   serverId,
   enabled,
+  label,
   onError,
 }: {
   serverId: string;
   enabled: boolean;
-  /** The text of a failed save, or `null` when a save starts. */
-  onError: (message: string | null) => void;
+  label?: string;
+  onError: (failure: SaveFailure | null) => void;
 }) {
   const { t, format } = useText();
   const { theme } = useUniwind();
@@ -66,8 +62,8 @@ export function ServerMuteRow({
     void haptics.selection();
     void saveServerNotificationSetting(serverId, {
       mute: choice === "off" ? null : { until: choice === "forever" ? null : Date.now() + Number(choice) },
-    }).catch(() => {
-      onError(currentText().t("mobile.settings.saveFailed"));
+    }).catch((cause: unknown) => {
+      onError({ message: currentText().t("mobile.settings.saveFailed"), cause });
       void haptics.notification("error");
     });
   }
@@ -78,7 +74,6 @@ export function ServerMuteRow({
         <SettingsPicker<MuteChoice>
           value={mute}
           options={[
-            // A timed mute shows its end, as no choice below names it.
             ...(until !== null && until !== Number.POSITIVE_INFINITY
               ? [
                   {
@@ -101,7 +96,7 @@ export function ServerMuteRow({
         />
       }
     >
-      <Typography.Paragraph>{t("mobile.settings.notifications.mute")}</Typography.Paragraph>
+      <Typography.Paragraph>{label ?? t("mobile.settings.notifications.mute")}</Typography.Paragraph>
     </SettingsRow>
   );
 }

@@ -4,17 +4,34 @@ import {
 } from "@openbot/contracts/team-protocol/browser-view-v1";
 import { graphemes } from "../../../shared/lib/graphemes";
 
-// The phone keyboard as keystrokes on the host's page. A hidden text field takes the typing, and
-// the screen sends what changed in it: each new character as a key press, each removed one as
-// Backspace. A field that only gets the change does not have to know the key that made it, so
-// autocorrect, dictation and swipe typing all arrive the same way.
+const HARDWARE_NAMED_KEYS = [
+  "Backspace",
+  "Delete",
+  "Enter",
+  "Tab",
+  "Escape",
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+] as const;
 
-type NamedKey = "Backspace" | "Enter" | "Tab";
+type NamedKey = (typeof HARDWARE_NAMED_KEYS)[number];
 
-/** The longest paste a phone sends to a page: the most that one paste carries to a host. */
+export interface HardwareKey {
+  key: string;
+  text: string;
+  modifiers: number;
+}
+
 const PASTE_MAX_LENGTH = BROWSER_VIEW_MAX_CLIPBOARD_TEXT;
-/** The Meta key in the modifiers of a key input. */
+const CONTROL_MODIFIER = 2;
 const META_MODIFIER = 4;
+const SHORTCUT_MODIFIERS = CONTROL_MODIFIER | META_MODIFIER;
 
 function keyCode(character: string): string {
   if (/^[a-z]$/iu.test(character)) return `Key${character.toUpperCase()}`;
@@ -23,15 +40,40 @@ function keyCode(character: string): string {
   return "";
 }
 
-/** A named key, down and up. The host adds the character of Enter itself. */
-export function namedKeyInputs(key: NamedKey): BrowserViewInput[] {
+export function namedKeyInputs(key: NamedKey, modifiers = 0): BrowserViewInput[] {
   return [
-    { type: "key", action: "down", key, code: key, text: "", modifiers: 0 },
-    { type: "key", action: "up", key, code: key, text: "", modifiers: 0 },
+    { type: "key", action: "down", key, code: key, text: "", modifiers },
+    { type: "key", action: "up", key, code: key, text: "", modifiers },
   ];
 }
 
-/** Text as keystrokes: each character down, as a character, and up. A line break is Enter. */
+function isNamedKey(key: string): key is NamedKey {
+  return HARDWARE_NAMED_KEYS.some((named) => named === key);
+}
+
+function isShortcut(modifiers: number): boolean {
+  return (modifiers & SHORTCUT_MODIFIERS) !== 0;
+}
+
+export function hardwareClipboardAction({ key, text, modifiers }: HardwareKey): "copy" | "paste" | null {
+  if (key || !isShortcut(modifiers) || (modifiers & ~SHORTCUT_MODIFIERS) !== 0) return null;
+  const letter = text.toLowerCase();
+  if (letter === "v") return "paste";
+  if (letter === "c") return "copy";
+  return null;
+}
+
+export function hardwareKeyInputs({ key, text, modifiers }: HardwareKey): BrowserViewInput[] {
+  if (key) return isNamedKey(key) ? namedKeyInputs(key, modifiers) : [];
+  if (!isShortcut(modifiers)) return typedTextInputs(text);
+  const letter = text.toLowerCase();
+  const shortcut = { key: letter, code: keyCode(letter), text: "", modifiers };
+  return [
+    { type: "key", action: "down", ...shortcut },
+    { type: "key", action: "up", ...shortcut },
+  ];
+}
+
 export function typedTextInputs(text: string): BrowserViewInput[] {
   return Array.from(text).flatMap((character): BrowserViewInput[] => {
     if (character === "\n" || character === "\r") return namedKeyInputs("Enter");
@@ -45,11 +87,6 @@ export function typedTextInputs(text: string): BrowserViewInput[] {
   });
 }
 
-/**
- * What the page receives when the hidden field changes from `before` to `after`. The texts are
- * compared by the characters a reader sees: a Backspace on the page deletes a whole flag or joined
- * emoji, so one Backspace goes for each, not one for each code point in it.
- */
 export function textChangeInputs(before: string, after: string): BrowserViewInput[] {
   const old = graphemes(before);
   const next = graphemes(after);
@@ -62,7 +99,6 @@ export function textChangeInputs(before: string, after: string): BrowserViewInpu
   ];
 }
 
-/** A paste the host accepts. A text that is too long loses its end, and no character is split in two. */
 export function pasteInput(text: string): BrowserViewInput {
   let pasted = "";
   for (const character of Array.from(text.slice(0, PASTE_MAX_LENGTH + 1))) {
@@ -72,7 +108,6 @@ export function pasteInput(text: string): BrowserViewInput {
   return { type: "paste", text: pasted };
 }
 
-/** Cmd+A. A host reads it as Select All on any system, as it does for a member at a desktop. */
 export function selectAllInputs(): BrowserViewInput[] {
   const key = { key: "a", code: "KeyA", text: "", modifiers: META_MODIFIER };
   return [

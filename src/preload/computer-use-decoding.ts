@@ -1,8 +1,3 @@
-// What main answers for Computer Use: its state, its permissions, and where to draw the highlight.
-//
-// Each decoder checks every field the contract type requires and keeps each optional field it
-// carries, so a value the renderer reads always has the shape its type says.
-
 import {
   COMPUTER_USE_STATUSES,
   type ComputerUseCoveredArea,
@@ -38,9 +33,15 @@ function decodeComputerUseCursorPoint(value: unknown): ComputerUseCursorPoint | 
   return { x: value.x, y: value.y };
 }
 
-export function decodeComputerUseHighlightPlacement(value: unknown): ComputerUseHighlightPlacement {
+export function decodeComputerUseHighlightPlacements(value: unknown): readonly ComputerUseHighlightPlacement[] {
+  if (!Array.isArray(value)) throw new Error("Invalid Computer Use highlight placement.");
+  return value.map(decodeComputerUseHighlightPlacement);
+}
+
+function decodeComputerUseHighlightPlacement(value: unknown): ComputerUseHighlightPlacement {
   if (
     !isDynamicRecord(value) ||
+    typeof value.id !== "string" ||
     typeof value.x !== "number" ||
     typeof value.y !== "number" ||
     typeof value.width !== "number" ||
@@ -52,6 +53,7 @@ export function decodeComputerUseHighlightPlacement(value: unknown): ComputerUse
     throw new Error("Invalid Computer Use highlight placement.");
   }
   return {
+    id: value.id,
     x: value.x,
     y: value.y,
     width: value.width,

@@ -1,18 +1,6 @@
-/**
- * The Markdown list edit that desktop, web and mobile composers make for a line break, so each app
- * continues and ends a list the same way.
- *
- * A line break after a list item with text starts the next item: `- `, `* `, `+ `, `1. ` or `1) `,
- * with the same indent, the next number, and an empty task box after a task item. A line break on
- * an item with no text removes its marker, which ends the list and leaves the line empty. The next
- * line break is then a plain one, so blank lines stay possible. Inside a fenced code block, and on a
- * thematic break such as `- - -`, a line break is always plain.
- */
 export interface MarkdownListEdit {
   text: string;
-  /** The caret offset in `text` after the edit. */
   caret: number;
-  /** Text ranges after the caret that changed, in the original text's offsets. */
   replacements?: MarkdownListReplacement[];
 }
 
@@ -24,14 +12,8 @@ export interface MarkdownListReplacement {
 
 const LIST_ITEM = /^([ \t]*)(?:([-*+])|(\d{1,9})([.)]))([ \t]+)(\[[ xX]\][ \t]+)?/u;
 const THEMATIC_BREAK = /^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$/u;
-// Any indent, and a list marker before it, so a fence inside a list item counts too.
 const CODE_FENCE = /^([ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?)(`{3,}|~{3,})(.*)$/u;
 
-/*
- * Shift only the ordered siblings that form the sequence directly below the inserted item. Blank
- * lines, continuation lines and nested items stay inside the list. A gap, another delimiter, less
- * indent or other text at the same indent can be deliberate Markdown, so it ends the automatic edit.
- */
 function renumberFollowingItems(
   text: string,
   lineEnd: number,
@@ -69,7 +51,6 @@ function renumberFollowingItems(
   return { text: text.slice(0, lineEnd) + lines.join("\n"), replacements };
 }
 
-/** The edit for a line break typed at `caret` in `text`, or null when the line break is plain. */
 export function markdownListLineBreak(text: string, caret: number): MarkdownListEdit | null {
   const lineStart = text.lastIndexOf("\n", caret - 1) + 1;
   const nextBreak = text.indexOf("\n", caret);
@@ -97,11 +78,99 @@ export function markdownListLineBreak(text: string, caret: number): MarkdownList
   };
 }
 
-/*
- * A fence inside a list item also ends with that item: a later line with less indent than the
- * item's text starts a new item or leaves the list. A fence counts as inside an item when it is on
- * the item's line, or indented at least to the text of the last item.
- */
+export type MarkdownListIndentDirection = "in" | "out";
+
+export interface MarkdownListIndentEdit {
+  start: number;
+  end: number;
+  replacements: MarkdownListReplacement[];
+}
+
+interface ListLine {
+  start: number;
+  indent: number;
+  markerWidth: number;
+}
+
+function listLineAt(text: string, lineStart: number): ListLine | null {
+  const nextBreak = text.indexOf("\n", lineStart);
+  const content = text.slice(lineStart, nextBreak === -1 ? text.length : nextBreak);
+  const item = THEMATIC_BREAK.test(content) ? null : LIST_ITEM.exec(content);
+  if (!item) return null;
+  const indent = item[1]?.length ?? 0;
+  return { start: lineStart, indent, markerWidth: item[0].length - (item[6]?.length ?? 0) - indent };
+}
+
+function previousListLine(text: string, lineStart: number, accept: (line: ListLine) => boolean): ListLine | null {
+  let start = lineStart;
+  while (start > 0) {
+    start = start < 2 ? 0 : text.lastIndexOf("\n", start - 2) + 1;
+    const line = listLineAt(text, start);
+    if (line && accept(line)) return line;
+    if (line) continue;
+    const nextBreak = text.indexOf("\n", start);
+    const content = text.slice(start, nextBreak === -1 ? text.length : nextBreak);
+    if (content.trim() && !/^[ \t]/u.test(content)) return null;
+  }
+  return null;
+}
+
+function targetIndent(text: string, line: ListLine, direction: MarkdownListIndentDirection): number {
+  if (direction === "in") {
+    const sibling = previousListLine(text, line.start, (item) => item.indent <= line.indent);
+    return sibling?.indent === line.indent ? line.indent + sibling.markerWidth : line.indent;
+  }
+  if (line.indent === 0) return 0;
+  return previousListLine(text, line.start, (item) => item.indent < line.indent)?.indent ?? 0;
+}
+
+function moveSubtree(text: string, line: ListLine, delta: number, replacements: MarkdownListReplacement[]): number {
+  for (let lineStart = line.start; ; ) {
+    const nextBreak = text.indexOf("\n", lineStart);
+    const content = text.slice(lineStart, nextBreak === -1 ? text.length : nextBreak);
+    const indent = content.length - content.trimStart().length;
+    if (lineStart !== line.start && content.trim() && indent <= line.indent) return lineStart;
+    if (delta !== 0 && content.trim()) {
+      replacements.push({ start: lineStart, end: lineStart + indent, text: " ".repeat(Math.max(0, indent + delta)) });
+    }
+    if (nextBreak === -1) return text.length + 1;
+    lineStart = nextBreak + 1;
+  }
+}
+
+export function markdownListIndent(
+  text: string,
+  start: number,
+  end: number,
+  direction: MarkdownListIndentDirection,
+): MarkdownListIndentEdit | null {
+  const lastOffset = end > start && text[end - 1] === "\n" ? end - 1 : end;
+  const replacements: MarkdownListReplacement[] = [];
+  let movedUntil = -1;
+  for (let lineStart = start === 0 ? 0 : text.lastIndexOf("\n", start - 1) + 1; lineStart <= lastOffset; ) {
+    const nextBreak = text.indexOf("\n", lineStart);
+    const lineEnd = nextBreak === -1 ? text.length : nextBreak;
+    if (lineStart >= movedUntil) {
+      const line = listLineAt(text, lineStart);
+      if (line && !insideCodeFence(text.slice(0, lineEnd))) {
+        movedUntil = moveSubtree(text, line, targetIndent(text, line, direction) - line.indent, replacements);
+      } else if (text.slice(lineStart, lineEnd).trim()) {
+        return null;
+      }
+    }
+    if (nextBreak === -1) break;
+    lineStart = nextBreak + 1;
+  }
+  if (replacements.length === 0) return null;
+  const shift = (offset: number) =>
+    replacements.reduce((moved, replacement) => {
+      if (replacement.start > offset) return moved;
+      const removed = Math.min(offset, replacement.end) - replacement.start;
+      return moved - removed + replacement.text.length;
+    }, offset);
+  return { start: shift(start), end: shift(end), replacements };
+}
+
 function insideCodeFence(lines: string): boolean {
   let open: { marks: string; itemIndent: number } | null = null;
   let itemIndent: number | null = null;
@@ -118,7 +187,6 @@ function insideCodeFence(lines: string): boolean {
     const [, lead = "", marks = "", rest = ""] = fence;
     if (open === null) {
       if (marks[0] === "`" && rest.includes("`")) continue;
-      // A lead longer than the indent holds a list marker: the fence is on the item's line.
       const onItemLine = lead.length > indent ? lead.length : null;
       open = { marks, itemIndent: onItemLine ?? (itemIndent !== null && indent >= itemIndent ? itemIndent : 0) };
     } else if (

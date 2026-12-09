@@ -1,5 +1,11 @@
 import type { ChatVisualKey } from "@openbot/contracts/chat-visual";
-import type { FilePreview, WorkspaceDirectory, WorkspaceDirectoryEntry } from "@openbot/contracts/ipc";
+import { ATTACHMENT_LIMITS } from "@openbot/contracts/input-limits";
+import {
+  type FilePreview,
+  filePreviewKindForFile,
+  type WorkspaceDirectory,
+  type WorkspaceDirectoryEntry,
+} from "@openbot/contracts/ipc";
 import {
   ArrowLeft,
   Button,
@@ -12,9 +18,12 @@ import {
   FolderOpen,
   LabelTooltip,
   LabelTooltipTrigger,
+  Progress,
+  RadialProgress,
   WrapText,
   X,
 } from "@openbot/ui";
+import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import { PanelResizer } from "@openbot/ui/components/PanelResizer";
 import { SETTINGS_PANEL_DEFAULT } from "@openbot/ui/components/SettingsPanel";
 import type { AgentProfile } from "@openbot/ui/data";
@@ -23,6 +32,7 @@ import { type CodeToken, fileCodeLanguage, highlightedCodeLines } from "@openbot
 import { MarkdownFilePreview } from "@openbot/ui/features/conversation/MarkdownFilePreview";
 import type { QuoteShortcutModifier } from "@openbot/ui/features/conversation/SelectionActions";
 import { SpreadsheetFilePreview } from "@openbot/ui/features/conversation/SpreadsheetFilePreview";
+import { WordFilePreview } from "@openbot/ui/features/conversation/WordFilePreview";
 import { useText } from "@openbot/ui/text";
 import { holdFlag } from "@openbot/ui/utils";
 import type { JSX } from "@solidjs/web";
@@ -30,75 +40,53 @@ import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show
 
 import { MediaFilePreview } from "./MediaFilePreview";
 
-/** The side panel has one width for all its panes, so this pane has the smallest width of the settings pane. */
 const PANEL_MIN = SETTINGS_PANEL_DEFAULT;
 const TEXT_LIMIT = 1_000_000;
-/** Longer text shows as plain text, so the panel stays responsive. */
 const HIGHLIGHT_LIMIT = 200_000;
-/**
- * Text with a longer line also shows as plain text. The tokenizer time for one string literal
- * grows with the square of its length, and a long string is usually on one line.
- */
 const HIGHLIGHT_LINE_LIMIT = 5_000;
-/** Kinds the panel hands to the browser as an object URL instead of decoding itself. */
 const BLOB_PREVIEW_KINDS = new Set<FilePreview["previewKind"]>(["image", "pdf", "audio", "video"]);
 
+type FileToolbarAction = "open" | "download" | "reveal";
+type FileToolbarHandler = () => void | Promise<void>;
+export interface FileTransferProgress {
+  received: number;
+  total: number;
+}
+
 interface FilePreviewPanelProps {
-  /** The shared width of the side panel: the width from the last drag, or the default. */
   readWidth: () => number;
   onResizeEnd: (width: number) => void;
   onResetWidth: () => void;
   readWrapLines: () => boolean;
   onWrapLinesChange: (wrap: boolean) => void;
-  /** Empty while the panel shows a folder. */
   preview: FilePreview | null;
-  /**
-   * Names the shown file. A new preview with the same key is the same file read again, so the panel
-   * keeps the source view. Absent means that each preview is another file.
-   */
   fileKey?: string | undefined;
-  /** A workspace folder. The panel lists it instead of a file. */
   directory?: WorkspaceDirectory | null;
   agents: AgentProfile[];
   maxWidth: () => number;
   onWidthChange: (width: number) => void;
   onOpenLink: (url: string) => void;
   onOpenSharedFile: (path: string) => void;
-  /** Absent when no agent workspace can resolve a path, so a path stays text. */
   onOpenWorkspaceFile?: ((path: string) => void) | undefined;
   onOpenWorkspaceFolder?: (path: string) => void;
-  /** Goes to the folder the file came from, or to the parent of the folder. */
   onBack?: (() => void) | undefined;
-  /** Set when the file already has a URL the panel can point at, as an attachment does. */
   sourceUrl?: string | null;
-  /**
-   * Set for an HTML file that the app can serve as a sandboxed page with its scripts. The panel
-   * shows the page, and the source on request. Without it the panel shows the source.
-   */
   pageUrl?: string | null | undefined;
-  /** The page itself, for a client that has no page URL. It replaces `pageUrl`. */
   pageHtml?: string | null | undefined;
-  /**
-   * The quote id of the file, without lines. With it, a selection in a text or Markdown file opens
-   * the selection actions, so the user can quote the passage or ask for a change.
-   */
+  onOpenPageFile?: ((path: string) => void) | undefined;
   selectionQuoteId?: string | undefined;
-  /** Quotes text that the user selected in the page. See `ChatVisual`. */
   onPageQuote?: ((text: string) => void) | undefined;
-  /** The page state for the agent, shown to the user with their next message. See `ChatVisual`. */
   onPageContext?: ((text: string) => void) | undefined;
-  /** Text that the page wrote for the user's message box. See `ChatVisual`. */
   onPageMessage?: ((text: string) => void) | undefined;
-  /** Whether a key chord that the user pressed in the page is an app shortcut. See `ChatVisual`. */
   isPageAppShortcut?: ((key: ChatVisualKey) => boolean) | undefined;
-  /** The modifier of the quote shortcut on this device. */
   quoteShortcut?: QuoteShortcutModifier | undefined;
-  /** The window draws the macOS window controls over the top start corner. The image viewer leaves room. */
   macWindowControls?: boolean | undefined;
-  onOpenExternally: () => void;
+  remoteContent?: boolean | undefined;
+  onOpenExternally: FileToolbarHandler;
   allowExternalOpen?: boolean;
-  onDownload?: () => void;
-  onReveal?: (() => void) | undefined;
+  onDownload?: FileToolbarHandler;
+  onReveal?: FileToolbarHandler | undefined;
+  transfer?: FileTransferProgress | undefined;
   onClose: () => void;
 }
 
@@ -106,11 +94,70 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
   const { t, format } = useText();
   const [panelWidth, setPanelWidth] = createSignal(props.readWidth());
   const [previewUrl, setPreviewUrl] = createSignal<string | null>(null);
-  // The panel mounts when a file opens, so it has to paint its closed state
-  // first. Two frames guarantee that paint before the open state applies.
   const [revealed, setRevealed] = createSignal(false);
   const [rawSource, setRawSource] = createSignal(false);
   const [wrapLines, setWrapLines] = createSignal(untrack(() => props.readWrapLines()));
+  const [busyActions, setBusyActions] = createSignal<ReadonlySet<FileToolbarAction>>(new Set());
+  let toolbarRun = 0;
+  const busy = (action: FileToolbarAction) => busyActions().has(action);
+  const transferPercent = () => {
+    const transfer = props.transfer;
+    if (!transfer || transfer.total <= 0) return undefined;
+    return Math.min(100, Math.floor((transfer.received / transfer.total) * 100));
+  };
+  const progress = (action: FileToolbarAction) => (busy(action) ? transferPercent() : undefined);
+  const [transferRate, setTransferRate] = createSignal<number | null>(null);
+  let transferStart: { at: number; received: number } | null = null;
+  createEffect(
+    (): FileTransferProgress | undefined => {
+      const transfer = busyActions().size === 0 ? undefined : props.transfer;
+      return transfer ? { received: transfer.received, total: transfer.total } : undefined;
+    },
+    (transfer) => {
+      const now = Date.now();
+      if (!transfer || !transferStart || transfer.received < transferStart.received) {
+        transferStart = transfer ? { at: now, received: transfer.received } : null;
+        setTransferRate(null);
+        return;
+      }
+      const seconds = (now - transferStart.at) / 1000;
+      const bytes = transfer.received - transferStart.received;
+      if (seconds >= MIN_RATE_SECONDS && bytes > 0) setTransferRate(bytes / seconds);
+    },
+  );
+  const transferTooltip = (action: FileToolbarAction) => {
+    const shown = createMemo(() => props.transfer !== undefined && progress(action) !== undefined);
+    return () =>
+      shown() ? (
+        <TransferTooltip
+          received={props.transfer?.received ?? 0}
+          total={props.transfer?.total ?? 0}
+          percent={progress(action) ?? 0}
+          rate={transferRate()}
+        />
+      ) : undefined;
+  };
+  const openTooltip = transferTooltip("open");
+  const downloadTooltip = transferTooltip("download");
+  const revealTooltip = transferTooltip("reveal");
+  const changeBusy = (action: FileToolbarAction, isBusy: boolean) =>
+    setBusyActions((current) => {
+      const next = new Set(current);
+      if (isBusy) next.add(action);
+      else next.delete(action);
+      return next;
+    });
+  const runToolbarAction = (action: FileToolbarAction, handler: FileToolbarHandler) => {
+    if (busy(action)) return;
+    const pending = handler();
+    if (!(pending instanceof Promise)) return;
+    const run = toolbarRun;
+    changeBusy(action, true);
+    const settle = () => {
+      if (run === toolbarRun) changeBusy(action, false);
+    };
+    void pending.then(settle, settle);
+  };
   let currentPreviewUrl: string | null = null;
   let revealFrame: number | undefined;
   const file = () => (props.directory ? null : props.preview);
@@ -118,16 +165,54 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
   const pageUrl = () => (previewKind() === "text" ? props.pageUrl : null) ?? null;
   const pageHtml = () => (previewKind() === "text" ? props.pageHtml : null) ?? null;
   const hasPage = () => pageHtml() !== null || pageUrl() !== null;
+  const tooLarge = () => {
+    const preview = file();
+    return (
+      preview?.previewKind === "none" &&
+      preview.size > ATTACHMENT_LIMITS.fileBytes &&
+      filePreviewKindForFile(preview.name, preview.mimeType) !== "none"
+    );
+  };
   const showsSourceText = () =>
     (previewKind() === "text" && (rawSource() || !hasPage())) || (previewKind() === "markdown" && rawSource());
   const title = () => props.directory?.name ?? props.preview?.name ?? "";
-  /** The whole text of a text or Markdown file. Copy takes all of it; the view shows up to `TEXT_LIMIT`. */
   const source = createMemo(() => {
     const preview = file();
     if (!preview?.bytes || (preview.previewKind !== "text" && preview.previewKind !== "markdown")) return "";
     return new TextDecoder().decode(preview.bytes);
   });
   const text = createMemo(() => ({ value: source().slice(0, TEXT_LIMIT), truncated: source().length > TEXT_LIMIT }));
+  const truncatedNoticeShown = () => {
+    if (props.directory) return props.directory.entries.length > 0 && props.directory.truncated;
+    if (!text().truncated) return false;
+    return previewKind() === "markdown" ? !rawSource() : previewKind() === "text" && showsSourceText();
+  };
+  const fades = createScrollFades();
+  let contentResize: ResizeObserver | undefined;
+  let contentChildren: MutationObserver | undefined;
+  const bindContent = (element: HTMLDivElement) => {
+    fades.bind(element);
+    const resize = new ResizeObserver(() => fades.measure());
+    for (const child of element.children) resize.observe(child);
+    contentChildren = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.removedNodes) if (node instanceof Element) resize.unobserve(node);
+        for (const node of record.addedNodes) if (node instanceof Element) resize.observe(node);
+      }
+      fades.remeasure();
+    });
+    contentChildren.observe(element, { childList: true });
+    contentResize = resize;
+  };
+  const contentFades = () => ({
+    ...fades.classes(),
+    "scroll-fade-bottom": fades.classes()["scroll-fade-bottom"] && !truncatedNoticeShown(),
+  });
+  onSettled(() => () => {
+    contentChildren?.disconnect();
+    contentResize?.disconnect();
+    fades.stop();
+  });
   const openEntry = (entry: WorkspaceDirectoryEntry) => {
     if (entry.kind === "directory") props.onOpenWorkspaceFolder?.(entry.path);
     else props.onOpenWorkspaceFile?.(entry.path);
@@ -139,22 +224,24 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
       props.onWidthChange(width);
     },
   );
-  // A memo, because an effect runs again on an equal value and a file read again has an equal key.
   const shownFile = createMemo(() => props.fileKey ?? file());
   createEffect(shownFile, () => {
     setRawSource(false);
+    toolbarRun += 1;
+    setBusyActions(new Set<FileToolbarAction>());
   });
   createEffect(
-    () => ({ preview: file(), sourceUrl: props.sourceUrl }),
-    ({ preview, sourceUrl }) => {
+    () => ({ preview: file(), sourceUrl: props.sourceUrl, pageUrl: props.pageUrl }),
+    ({ preview, sourceUrl, pageUrl }) => {
       if (currentPreviewUrl) URL.revokeObjectURL(currentPreviewUrl);
       currentPreviewUrl = null;
       if (!preview) {
         setPreviewUrl(null);
         return;
       }
-      if (sourceUrl && BLOB_PREVIEW_KINDS.has(preview.previewKind)) {
-        setPreviewUrl(sourceUrl);
+      const directUrl = sourceUrl || (preview.previewKind === "pdf" ? pageUrl : null);
+      if (directUrl && BLOB_PREVIEW_KINDS.has(preview.previewKind)) {
+        setPreviewUrl(directUrl);
         return;
       }
       if (!preview.bytes || !BLOB_PREVIEW_KINDS.has(preview.previewKind)) {
@@ -162,8 +249,6 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
         return;
       }
       const blob = new Blob([new Uint8Array(preview.bytes).buffer], { type: preview.mimeType });
-      // The renderer policy allows `data:` images and no object URL images. A `data:` SVG also has
-      // no app origin when it is opened on its own. The reader encodes off the UI thread.
       if (preview.previewKind === "image") {
         let current = true;
         setPreviewUrl(null);
@@ -188,9 +273,8 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
   });
 
   let panel!: HTMLElement;
-  // The chat beside the panel makes room for it (`panel-layout.css`).
   onSettled(() => {
-    const conversation = panel.closest(".conversation-panel");
+    const conversation = panel.closest("[data-side-split]") ? null : panel.closest(".conversation-panel");
     return conversation ? holdFlag(conversation, "file-preview-panel") : undefined;
   });
 
@@ -209,7 +293,6 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
     props.onWrapLinesChange(wrap);
   };
 
-  // When the chat gets wider again, the panel goes back to the width from the last drag.
   const resizeDefaultPanel = () => {
     setPanelWidth(Math.round(Math.min(props.maxWidth(), Math.max(PANEL_MIN, props.readWidth()))));
   };
@@ -288,25 +371,42 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
           )}
         </Show>
         <Show when={file() && props.allowExternalOpen !== false}>
-          <HeaderButton label={t("preview.panel.openExternally")} onClick={props.onOpenExternally}>
+          <HeaderButton
+            label={t("preview.panel.openExternally")}
+            busy={busy("open")}
+            progress={progress("open")}
+            tooltip={openTooltip()}
+            onClick={() => runToolbarAction("open", props.onOpenExternally)}
+          >
             <ExternalLink class="browser-toolbar-icon" />
           </HeaderButton>
         </Show>
         <Show when={file() && props.onDownload}>
           {(download) => (
-            <HeaderButton label={t("preview.panel.download")} onClick={() => download()()}>
+            <HeaderButton
+              label={t("preview.panel.download")}
+              busy={busy("download")}
+              progress={progress("download")}
+              tooltip={downloadTooltip()}
+              onClick={() => runToolbarAction("download", download())}
+            >
               <Download class="browser-toolbar-icon" />
             </HeaderButton>
           )}
         </Show>
         <Show when={file() && props.onReveal}>
           {(reveal) => (
-            <HeaderButton label={t("preview.panel.reveal")} onClick={() => reveal()()}>
+            <HeaderButton
+              label={t("preview.panel.reveal")}
+              busy={busy("reveal")}
+              progress={progress("reveal")}
+              tooltip={revealTooltip()}
+              onClick={() => runToolbarAction("reveal", reveal())}
+            >
               <FolderOpen class="browser-toolbar-icon" />
             </HeaderButton>
           )}
         </Show>
-        {/* In the side panel, the file tab closes the file, so this button hides there. */}
         <HeaderButton
           label={t("preview.panel.close")}
           class="side-panel-pane-close"
@@ -316,7 +416,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
           <X class="browser-toolbar-icon" />
         </HeaderButton>
       </header>
-      <div class="file-preview-content">
+      <div class={["file-preview-content", contentFades()]} ref={bindContent} onScroll={fades.measure}>
         <Show when={props.directory}>
           {(directory) => (
             <Show
@@ -371,6 +471,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
             onOpenLink={props.onOpenLink}
             onOpenSharedFile={props.onOpenSharedFile}
             onOpenWorkspaceFile={props.onOpenWorkspaceFile}
+            remoteContent={props.remoteContent}
           />
         </Show>
         <Show when={!rawSource() && hasPage()}>
@@ -380,12 +481,14 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
             html={pageHtml() ?? undefined}
             title={title()}
             onOpenLink={props.onOpenLink}
+            onOpenFile={props.onOpenPageFile}
             onQuote={props.onPageQuote}
             onContext={props.onPageContext}
             onMessage={props.onPageMessage}
             isAppShortcut={props.isPageAppShortcut}
             quoteShortcut={props.quoteShortcut}
             macWindowControls={props.macWindowControls}
+            remoteContent={props.remoteContent}
           />
         </Show>
         <Show when={showsSourceText()}>
@@ -418,13 +521,21 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
         <Show when={previewKind() === "spreadsheet"}>
           <SpreadsheetFilePreview class="file-preview-spreadsheet" bytes={file()?.bytes ?? null} />
         </Show>
+        <Show when={previewKind() === "document"}>
+          <WordFilePreview class="file-preview-markdown" bytes={file()?.bytes ?? null} />
+        </Show>
         <Show when={previewKind() === "none"}>
           <div class="file-preview-unsupported">
             <File />
-            <strong>{t("preview.unsupported.title")}</strong>
+            <strong>{tooLarge() ? t("preview.tooLarge.title") : t("preview.unsupported.title")}</strong>
             <Show when={props.allowExternalOpen !== false}>
-              <span>{t("preview.unsupported.description")}</span>
-              <Button variant="outline" type="button" onClick={props.onOpenExternally}>
+              <span>{tooLarge() ? t("preview.tooLarge.description") : t("preview.unsupported.description")}</span>
+              <Button
+                variant="outline"
+                type="button"
+                loading={busy("open")}
+                onClick={() => runToolbarAction("open", props.onOpenExternally)}
+              >
                 {t("preview.unsupported.openExternally")}
               </Button>
             </Show>
@@ -435,18 +546,67 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
   );
 }
 
-/** An icon-only header button. Its label names it for a screen reader and in a tooltip. */
+const MIN_RATE_SECONDS = 0.5;
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+
+function timeLeftParts(seconds: number): { value: number; unit: "second" | "minute" | "hour" } {
+  if (seconds < SECONDS_PER_MINUTE) return { value: Math.max(1, Math.ceil(seconds)), unit: "second" };
+  const minutes = Math.ceil(seconds / SECONDS_PER_MINUTE);
+  if (minutes < MINUTES_PER_HOUR) return { value: minutes, unit: "minute" };
+  return { value: Math.ceil(minutes / MINUTES_PER_HOUR), unit: "hour" };
+}
+
+function TransferTooltip(props: { received: number; total: number; percent: number; rate: number | null }) {
+  const { t, format } = useText();
+  const speed = () => (props.rate === null ? undefined : format.fileSize(Math.round(props.rate)));
+  const timeLeft = () => {
+    const rate = props.rate;
+    const remaining = props.total - props.received;
+    if (rate === null || remaining <= 0) return undefined;
+    const { value, unit } = timeLeftParts(remaining / rate);
+    return format.number(value, { style: "unit", unit, unitDisplay: "short" });
+  };
+  return (
+    <div class="file-preview-transfer-card">
+      <div class="file-preview-transfer-head">
+        <span>{t("preview.panel.transfer.title")}</span>
+        <span class="file-preview-transfer-percent">{format.percent(props.percent / 100)}</span>
+      </div>
+      <Progress class="file-preview-transfer-bar" value={props.percent} aria-hidden="true" />
+      <div class="file-preview-transfer-details">
+        <span>
+          {t("attachment.downloadProgress", {
+            received: format.fileSizeAmount(props.received, props.total),
+            total: format.fileSize(props.total),
+          })}
+        </span>
+        <Show when={speed()}>{(size) => <span>{t("preview.panel.transfer.speed", { size: size() })}</span>}</Show>
+        <Show when={timeLeft()}>{(time) => <span>{t("preview.panel.transfer.timeLeft", { time: time() })}</span>}</Show>
+      </div>
+    </div>
+  );
+}
+
 function HeaderButton(props: {
   label: string;
   class?: string;
   pressed?: boolean;
+  busy?: boolean;
+  progress?: number | undefined;
+  tooltip?: JSX.Element | undefined;
   onClick: () => void;
   "data-cuelume-tap"?: string;
   children: JSX.Element;
 }) {
   const pressed = () => (props.pressed === undefined ? undefined : String(props.pressed));
+  const spinning = () => props.busy === true && props.progress === undefined;
+  const busy = () => (props.busy ? "true" : undefined);
   return (
-    <LabelTooltip content={props.label}>
+    <LabelTooltip
+      content={props.tooltip ?? props.label}
+      class={props.tooltip ? "file-preview-transfer-tooltip" : undefined}
+    >
       <LabelTooltipTrigger
         as={Button}
         variant="ghost"
@@ -454,16 +614,20 @@ function HeaderButton(props: {
         class={["browser-toolbar-button", props.class]}
         aria-label={props.label}
         aria-pressed={pressed()}
+        loading={spinning()}
+        aria-busy={busy()}
+        aria-disabled={busy()}
         data-cuelume-tap={props["data-cuelume-tap"]}
         onClick={() => props.onClick()}
       >
-        {props.children}
+        <Show when={props.progress !== undefined} fallback={<Show when={!props.busy}>{props.children}</Show>}>
+          <RadialProgress class="file-preview-transfer" value={props.progress ?? 0} aria-hidden="true" />
+        </Show>
       </LabelTooltipTrigger>
     </LabelTooltip>
   );
 }
 
-/** The text of a file, highlighted as code when its name gives a language that chat code blocks highlight. */
 function FileSourceText(props: { name: string; text: string; wrap: boolean; selectionQuoteId?: string | undefined }) {
   const [tokens, setTokens] = createSignal<CodeToken[] | null>(null);
   let highlightRun = 0;

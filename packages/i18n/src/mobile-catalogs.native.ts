@@ -2,12 +2,6 @@ import type { TranslatedLocale } from "./locale";
 import type { PartialTranslation } from "./message";
 import { type AppMobileMessages, enMobile } from "./messages/en/mobile";
 
-/**
- * The mobile catalog of `locale`, as in `mobile-catalogs.ts`. Metro puts this module in its place.
- * Each language other than English runs its module only when the app first shows that language, so
- * the app does not build the twelve catalogs before its first screen. Metro needs a literal path in
- * each `require`.
- */
 export function mobileCatalog(locale: TranslatedLocale): PartialTranslation<AppMobileMessages> {
   switch (locale) {
     case "en":
@@ -60,6 +54,10 @@ export function mobileCatalog(locale: TranslatedLocale): PartialTranslation<AppM
       const catalog: typeof import("./messages/ru/mobile") = require("./messages/ru/mobile");
       return catalog.ruMobile;
     }
+    case "th": {
+      const catalog: typeof import("./messages/th/mobile") = require("./messages/th/mobile");
+      return catalog.thMobile;
+    }
     case "tr": {
       const catalog: typeof import("./messages/tr/mobile") = require("./messages/tr/mobile");
       return catalog.trMobile;
@@ -67,6 +65,10 @@ export function mobileCatalog(locale: TranslatedLocale): PartialTranslation<AppM
     case "zh": {
       const catalog: typeof import("./messages/zh/mobile") = require("./messages/zh/mobile");
       return catalog.zhMobile;
+    }
+    case "zh-Hant": {
+      const catalog: typeof import("./messages/zh-Hant/mobile") = require("./messages/zh-Hant/mobile");
+      return catalog.zhHantMobile;
     }
   }
 }

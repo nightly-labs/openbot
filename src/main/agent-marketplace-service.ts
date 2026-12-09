@@ -50,6 +50,8 @@ interface AgentMarketplaceAgents {
     instruction: string;
     active: boolean;
     trigger: { schedule: RoutineSchedule };
+    createdAt: string;
+    updatedAt: string;
   }>;
   resolveAvatar(agentId: string): { path: string; mimeType: AvatarImageInput["mimeType"] } | null;
   createAgentProfile(input: {
@@ -128,11 +130,6 @@ export class AgentMarketplaceService {
     });
   }
 
-  /**
-   * The agent a shared link names: the approved version, else the version that waits for its first
-   * review, marked `pending`. The listing page shows it, and Add installs it, so that Add works on a
-   * pending agent that its creator shared.
-   */
   getListing(agentId: string): Effect.Effect<MarketplaceAgentDetail, AgentMarketplaceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<MarketplaceAgentDetail, AgentMarketplaceFailure> {
       const detail = yield* this.auth
@@ -161,10 +158,13 @@ export class AgentMarketplaceService {
       if (!agent)
         return yield* new AgentMarketplaceFailure({ cause: new Error(sourceText("error.skill.chooseLocalAgent")) });
       const skills = yield* this.skills.listPublishable(agentId).pipe(toAgentMarketplaceFailure);
-      const routines = this.agents.listRoutines(agentId).flatMap(({ name, instruction, active, trigger }) =>
-        // A `once` routine names one date, so it is not part of a template.
-        isReleasedRoutineSchedule(trigger.schedule) ? [{ name, instruction, active, schedule: trigger.schedule }] : [],
-      );
+      const routines = this.agents
+        .listRoutines(agentId)
+        .flatMap(({ name, instruction, active, trigger }) =>
+          isReleasedRoutineSchedule(trigger.schedule)
+            ? [{ name, instruction, active, schedule: trigger.schedule }]
+            : [],
+        );
       return {
         agentId: agentId,
         name: agent.name,
@@ -186,7 +186,6 @@ export class AgentMarketplaceService {
       if (input.category) form.set("category", input.category);
       if (input.showCreatorAvatar !== undefined) form.set("showCreatorAvatar", String(input.showCreatorAvatar));
       form.set("snapshot", JSON.stringify(toMarketplaceSnapshotWire(snapshot)));
-      // The multipart field names the marketplace listing being updated, and is the deployed spelling.
       if (input.listingId) form.set("agentId", input.listingId);
       const avatar = this.agents.resolveAvatar(input.agentId);
       if (avatar) {
@@ -247,8 +246,6 @@ export class AgentMarketplaceService {
             avatarHue: detail.avatarHue,
           })
           .pipe(toAgentMarketplaceFailure));
-      // An update keeps each skill that has local changes, so it never overwrites the user's edits.
-      // The skill then offers its own update, which asks before it replaces them.
       const modified = existing
         ? new Set(
             (yield* this.skills.listInstalled(agent.id).pipe(toAgentMarketplaceFailure))
@@ -256,7 +253,14 @@ export class AgentMarketplaceService {
               .map((skill) => skill.skillId),
           )
         : new Set<string>();
+      const ownedRoutineIds = new Set(existing?.marketplaceSource?.routineIds ?? []);
+      const currentRoutines = existing ? this.agents.listRoutines(agent.id) : [];
+      const unmatchedOwnedRoutines = currentRoutines.filter((routine) => ownedRoutineIds.has(routine.id));
+      const userRoutineNames = new Set(
+        currentRoutines.filter((routine) => !ownedRoutineIds.has(routine.id)).map((routine) => routine.name),
+      );
       const createdRoutineIds: string[] = [];
+      const nextRoutineIds: string[] = [];
       {
         const outcome = yield* Effect.result(
           Effect.gen({ self: this }, function* () {
@@ -267,6 +271,12 @@ export class AgentMarketplaceService {
                 .pipe(toAgentMarketplaceFailure);
             }
             for (const routine of detail.routines) {
+              const keptIndex = unmatchedOwnedRoutines.findIndex((owned) => owned.name === routine.name);
+              if (keptIndex >= 0) {
+                nextRoutineIds.push(...unmatchedOwnedRoutines.splice(keptIndex, 1).map((owned) => owned.id));
+                continue;
+              }
+              if (userRoutineNames.has(routine.name)) continue;
               const created = yield* marketplaceSync(() =>
                 this.agents.createRoutine(
                   {
@@ -281,6 +291,7 @@ export class AgentMarketplaceService {
                 ),
               );
               createdRoutineIds.push(created.id);
+              nextRoutineIds.push(created.id);
             }
             if (existing) {
               agent = yield* this.agents
@@ -306,10 +317,13 @@ export class AgentMarketplaceService {
                 versionId: detail.versionId,
                 version: detail.version,
                 skillIds: [...nextSkillIds],
-                routineIds: createdRoutineIds,
+                routineIds: nextRoutineIds,
               }),
             );
-            for (const routineId of existing?.marketplaceSource?.routineIds ?? []) {
+            const nextRoutineNames = new Set(detail.routines.map((routine) => routine.name));
+            for (const { id: routineId } of unmatchedOwnedRoutines.filter(
+              (owned) => !nextRoutineNames.has(owned.name) && owned.updatedAt === owned.createdAt,
+            )) {
               yield* this.agents
                 .deleteRoutine({ agentId: agent.id, routineId }, { recordConversationEvent: false })
                 .pipe(Effect.catch(() => Effect.void));
@@ -333,7 +347,6 @@ export class AgentMarketplaceService {
           return yield* new AgentMarketplaceFailure({ cause: error });
         }
       }
-      // The agent is saved at this point. A failed install-count receipt does not make the install fail.
       if (!existing) {
         yield* this.auth
           .requestAuthorized(
@@ -400,12 +413,6 @@ function decodeInstallReceipt(value: unknown): { installed: true } {
   return { installed: true };
 }
 
-/**
- * The published snapshot and the submission the account Worker returns still spell the two ids the way
- * the deployed Worker does: `agentId` for the local agent inside a snapshot, `agentId` for the
- * marketplace listing. A Worker deploy can land either side of a desktop release, so the two
- * converters here are the only place the desktop's `agentId`/`listingId` vocabulary meets that wire.
- */
 type AgentSubmissionWire = Omit<AgentSubmission, "listingId"> & { agentId: string };
 
 type MarketplaceSnapshotWire = Omit<AgentPublicationPreview, "agentId"> & { botId: string };

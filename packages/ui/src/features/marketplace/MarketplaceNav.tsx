@@ -4,6 +4,7 @@ import { Dynamic } from "@solidjs/web";
 import { For, Show } from "solid-js";
 import type { BrowseLists } from "./MarketplaceBrowse";
 import { AppMark } from "./MarketplaceParts";
+import { customServerOff } from "./marketplace-model";
 import {
   MARKETPLACE_TAB_LABEL,
   MARKETPLACE_TABS,
@@ -14,12 +15,6 @@ import {
 
 const TAB_ICON = { apps: Blocks, agents: Bot, skills: BookOpen } as const;
 
-/**
- * The side panel of the Marketplace, as the settings page has: the kinds, then the apps that the user connected. While
- * a search runs, each kind shows how many rows match. A connected app opens its page.
- *
- * One row is selected: the app of "Your apps" whose page shows, otherwise the kind of the list or of the page.
- */
 export function MarketplaceNav(props: { scope: MarketplaceScope; lists: BrowseLists }) {
   const { t } = useText();
   const nav = () => props.scope.nav;
@@ -29,7 +24,6 @@ export function MarketplaceNav(props: { scope: MarketplaceScope; lists: BrowseLi
     const view = top();
     return view?.kind === "app" && view.id === id ? ("page" as const) : undefined;
   };
-  /** The kind of an app, agent or skill page stays selected, as the section that holds the page. */
   const kindCurrent = (tab: MarketplaceTab) => {
     const view = top();
     if (nav().state.tab !== tab || !view) return undefined;
@@ -81,12 +75,16 @@ export function MarketplaceNav(props: { scope: MarketplaceScope; lists: BrowseLi
                     class="settings-modal-nav-item marketplace-nav-item marketplace-nav-app"
                     data-cuelume-tap="navigate"
                     aria-current={appCurrent(app().id)}
+                    data-off={customServerOff(app()) ? "" : undefined}
                     onClick={() => nav().show("apps", { kind: "app", id: app().id })}
                   >
                     <span class="marketplace-nav-mark">
                       <AppMark app={app()} />
                     </span>
                     <span class="marketplace-nav-name">{app().name}</span>
+                    <Show when={customServerOff(app())}>
+                      <span class="marketplace-nav-off">{t("marketplace.app.off")}</span>
+                    </Show>
                     <Show when={app().status === "attention"}>
                       <TriangleAlert class="marketplace-nav-warning" aria-hidden="true" />
                       <span class="marketplace-visually-hidden">{t("marketplace.app.attention")}</span>

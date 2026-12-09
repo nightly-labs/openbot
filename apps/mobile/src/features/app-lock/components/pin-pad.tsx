@@ -60,7 +60,6 @@ function PadKey({
   );
 }
 
-/** A number pad. `leading` takes the empty place left of zero, such as a Face ID key. */
 export function PinPad({
   disabled,
   canDelete,
@@ -94,7 +93,7 @@ export function PinPad({
         <View className="size-20 items-center justify-center">
           {canDelete ? (
             <PadKey label={t("mobile.appLock.lock.delete")} disabled={disabled} onPress={onDelete}>
-              <Delete size={26} color={foreground} strokeWidth={1.75} />
+              <Delete size={26} color={foreground} />
             </PadKey>
           ) : null}
         </View>

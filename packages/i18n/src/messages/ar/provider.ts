@@ -82,6 +82,7 @@ export const messages = {
   "provider.aria.install": "تثبيت {name}",
   "provider.aria.signIn": "تسجيل الدخول إلى {name}",
   "provider.aria.codeFallback": "تسجيل الدخول إلى {name} برمز",
+  "provider.aria.addressFallback": "الصق عنوان تسجيل الدخول لـ {name}",
   "provider.aria.moreActions": "إجراءات إضافية لـ {name}",
   "provider.aria.use": "استخدام {name} في OpenBot",
   "provider.use.inUseOne": "يستخدم {agent} المزوّد {name}. غيّر نموذج هذا الوكيل، ثم أوقف {name}.",
@@ -112,10 +113,13 @@ export const messages = {
   "provider.codeLogin.pasteExpiresIn": "في انتظارك. يتوقف تسجيل الدخول هذا خلال {time}.",
   "provider.codeLogin.linkTitle": "تسجيل الدخول إلى {name} على جهاز آخر",
   "provider.codeLogin.pageTitle": "تسجيل الدخول إلى {name}",
+  "provider.codeLogin.addressDescription": "أكمل تسجيل الدخول في المتصفح. تُغلق هذه النافذة عند اكتمال تسجيل الدخول.",
   "provider.codeLogin.pageDescription": "هذه الصفحة مفتوحة في المتصفح على {host}. سجّل الدخول هنا.",
   "provider.codeLogin.relayStarting": "جارٍ بدء تسجيل الدخول إلى {name} على {host}…",
   "provider.codeLogin.pageOpening": "جارٍ فتح صفحة تسجيل الدخول إلى {name} على {host}…",
   "provider.codeLogin.linkStep": "سجّل الدخول إلى {name}. سيتابع OpenBot تلقائيًا.",
+  "provider.codeLogin.thisComputerDescription": "افتح هذا الرابط في متصفح على هذا الكمبيوتر. ينتظر OpenBot هنا.",
+  "provider.codeLogin.copyLink": "نسخ الرابط",
   "provider.codeLogin.chatgptDeviceSetting":
     "في ChatGPT على كمبيوتر، افتح إعدادات الأمان وفعّل تسجيل الدخول برمز الجهاز لـ Codex. في حساب العمل، يفعّله مسؤول مساحة العمل.",
   "provider.useApp.title": "توصيل {name} في تطبيق OpenBot",
@@ -136,11 +140,16 @@ export const messages = {
   "provider.picker.download": "تنزيل {name}",
   "provider.picker.search": "البحث في النماذج",
   "provider.picker.noMatches": "لا توجد نماذج تطابق بحثك.",
+  "provider.picker.openrouterNoMatches":
+    "لا توجد نماذج تطابق بحثك. يمكن أن تخفي إعدادات الخصوصية والمزوّدين والحواجز الوقائية في openrouter.ai بعض النماذج من هذه القائمة.",
   "provider.picker.workspaceOnlyUnavailable":
     "لا تعمل هذه النماذج مع «مساحة العمل فقط» على Windows وLinux. لاستخدامها، غيّر «الأذونات» في إعدادات الوكيل.",
   "provider.picker.olderModels": "نماذج أقدم",
   "provider.picker.olderModelsList": "نماذج {name} الأقدم",
-  "provider.picker.noModels": "لا تتوفر نماذج من {name}.",
+  "provider.picker.noModels":
+    "لا تظهر هنا نماذج من {name}. إذا كانت متوقفة، يمكن للمسؤول تشغيلها في إعدادات الخادم > المزوّدون > {name} > النماذج.",
+  "provider.picker.endpointModelsInCustom": "يشغّل {name} نقاط النهاية المخصصة لديك. نماذجها في تبويب مخصص.",
+  "provider.picker.showCustomModels": "عرض النماذج",
   "provider.picker.museNoModels":
     "لم يرسل Muse أي نماذج لهذا الحساب. قد لا يكون Muse متاحًا في البلد الذي يعمل فيه هذا الوكيل. اختر نموذجًا من مزوّد آخر.",
   "provider.picker.customEmpty":
@@ -157,6 +166,7 @@ export const messages = {
   "provider.picker.effort": "الجهد",
   "provider.picker.effortLabel": "جهد التفكير لدى الوكيل",
   "provider.picker.effortFixed": "{effort}، يحدده {provider}",
+  "provider.picker.effortLimited": "إعدادات Claude أو مؤسستك تحدّ الجهد عند {effort}.",
   "provider.picker.fast": "سريع",
   "provider.picker.fastText": "ردود أسرع واستخدام أكبر",
   "provider.picker.speed": "السرعة",
@@ -200,6 +210,18 @@ export const messages = {
   "provider.codexKey.descriptionHost":
     "يحفظ Codex المفتاح على المضيف. تحتسب OpenAI كل طلب على المفتاح، لا على خطة ChatGPT. لاستخدام الخطة مرة أخرى، افصل الحساب ووصّل ChatGPT.",
   "provider.codexKey.label": "مفتاح OpenAI API",
+  "provider.codexAccountKey.description":
+    "يحفظ Codex المفتاح على هذا الكمبيوتر لهذا الحساب فقط. تحتسب OpenAI كل طلب على المفتاح، لا على خطة ChatGPT. لا تتغير حساباتك الأخرى.",
+  "provider.codexAccountKey.descriptionHost":
+    "يحفظ Codex المفتاح على المضيف لهذا الحساب فقط. تحتسب OpenAI كل طلب على المفتاح، لا على خطة ChatGPT. لا تتغير حساباتك الأخرى.",
+  "provider.claudeAccountKey.description":
+    "يحفظ Claude المفتاح على هذا الكمبيوتر لهذا الحساب فقط. تحتسب Anthropic كل طلب على المفتاح، لا على خطة Claude. لا تتغير حساباتك الأخرى.",
+  "provider.claudeAccountKey.descriptionHost":
+    "يحفظ Claude المفتاح على المضيف لهذا الحساب فقط. تحتسب Anthropic كل طلب على المفتاح، لا على خطة Claude. لا تتغير حساباتك الأخرى.",
+  "provider.geminiAccountKey.description":
+    "يحفظ Gemini المفتاح على هذا الكمبيوتر لهذا الحساب فقط. تحتسب Google كل طلب على المفتاح، لا على خطة Google AI. لا تتغير حساباتك الأخرى.",
+  "provider.geminiAccountKey.descriptionHost":
+    "يحفظ Gemini المفتاح على المضيف لهذا الحساب فقط. تحتسب Google كل طلب على المفتاح، لا على خطة Google AI. لا تتغير حساباتك الأخرى.",
   "provider.cursorKey.title": "مفتاح Cursor API",
   "provider.cursorKey.description":
     "كل حساب Cursor بعد الأول يستخدم مفتاح API. أنشئ مفتاحًا في لوحة تحكم Cursor ضمن Integrations، ثم الصقه هنا. يُحفظ المفتاح على هذا الحاسوب.",
@@ -239,6 +261,7 @@ export const messages = {
   "provider.account.add": "إضافة حساب",
   "provider.account.addLabel": "إضافة حساب {name} آخر",
   "provider.account.addWithCode": "إضافة حساب برمز",
+  "provider.account.addWithKey": "إضافة حساب بمفتاح API",
   "provider.account.count": {
     zero: "لا حسابات",
     one: "حساب واحد",
@@ -248,9 +271,11 @@ export const messages = {
     other: "{count} حساب",
   },
   "provider.account.numbered": "الحساب {number}",
+  "provider.account.apiKeyNumbered": "مفتاح API {number}",
   "provider.account.apiKey": "مفتاح API",
   "provider.account.listLabel": "حسابات {name}",
   "provider.account.usedBy": "يستخدمه {agents}",
+  "provider.account.sameEmail": "نفس البريد الإلكتروني مثل {name}",
   "provider.account.failed": "فشل تسجيل الدخول",
   "provider.account.moreActions": "إجراءات إضافية لـ {name}",
   "provider.account.renameLabel": "اسم {name}",
@@ -280,6 +305,11 @@ export const messages = {
   "provider.account.pool": "تجميع الحسابات",
   "provider.account.poolDescription":
     "يستخدم الوكلاء حسابًا واحدًا حتى يقترب من حد الاستخدام، ثم الحساب الذي يُعاد تعيين حده أولًا.",
+  "provider.account.poolStrategy": "طريقة الاستخدام",
+  "provider.account.poolFillFirst": "ملء الأول أولًا",
+  "provider.account.poolSpread": "توزيع",
+  "provider.account.poolSpreadDescription":
+    "يتوزع الوكلاء على الحسابات التي بقي فيها أكبر قدر من الاستخدام. لا يغيّر الوكيل حسابه إلا عندما يكون لدى حساب آخر مساحة أكبر بكثير.",
   "provider.account.inUse": "قيد الاستخدام",
   "provider.account.notInPool": "خارج المجموعة",
   "provider.account.leaveOutOfPool": "استبعاد من المجموعة",
@@ -346,6 +376,7 @@ export const messages = {
   "provider.settings.codexKeyInUse":
     "يستخدم ChatGPT هذا المفتاح، لا خطة ChatGPT. تحتسب OpenAI كل طلب على المفتاح. لا يُعرض استخدام الخطة.",
   "provider.settings.codexKeyAlternative": "أو سجّل الدخول بمفتاح OpenAI API. تحتسب OpenAI كل طلب على المفتاح.",
+  "provider.settings.museKeyInUse": "يستخدم Muse هذا المفتاح، لا تسجيل دخولك. لاستخدام تسجيل الدخول، أزل المفتاح.",
   "provider.settings.addKey": "إضافة مفتاح",
   "provider.settings.changeKey": "تغيير المفتاح",
   "provider.settings.runtime": "بيئة التشغيل",
@@ -355,6 +386,8 @@ export const messages = {
   "provider.settings.versionDownloaded": "{version} · نزّله OpenBot",
   "provider.settings.otherVersionInstalledByUser": "غير مستخدم: {version} · ثبّته أنت",
   "provider.settings.otherVersionDownloaded": "غير مستخدم: {version} · نزّله OpenBot",
+  "provider.settings.installedVersionIncomplete":
+    "تحتاج بعض النماذج إلى جزء غير موجود في هذا الإصدار. نزّل إصدار OpenBot لاستخدامها.",
   "provider.settings.useInstalledVersion": "استخدم الإصدار المثبّت",
   "provider.settings.useDownloadedVersion": "استخدم إصدار OpenBot",
   "provider.settings.update": "تحديث",
@@ -363,10 +396,14 @@ export const messages = {
   "provider.settings.cache": "ذاكرة التخزين المؤقت",
   "provider.settings.promptCache": "ذاكرة التخزين المؤقت للموجّه",
   "provider.settings.promptCacheDescription":
-    "المدة التي يحتفظ فيها Claude بسياق الوكيل في ذاكرة التخزين المؤقت بين الأدوار.",
+    "المدة التي يحتفظ فيها Claude وPi بسياق الوكيل في ذاكرة التخزين المؤقت بين الأدوار.",
   "provider.settings.promptCacheHour": "ساعة واحدة",
-  "provider.settings.promptCacheDefault": "الافتراضي في Claude Code",
+  "provider.settings.promptCacheDefault": "الإعداد الافتراضي للمزوّد",
   "provider.settings.promptCacheLoadFailed": "تعذّر تحميل مدة ذاكرة التخزين المؤقت للموجّه لهذا الخادم.",
+  "provider.settings.cacheExpiryCompaction": "الضغط قبل انتهاء ذاكرة التخزين المؤقت",
+  "provider.settings.cacheExpiryCompactionDescription":
+    "عندما تكون محادثة ذات سياق من 100 ألف رمز أو أكثر خاملة مع ذاكرة تخزين مؤقت لمدة ساعة، يضغط الوكيل السياق قبل انتهاء ذاكرة التخزين المؤقت. عندها لا تقرأ الرسالة التالية السياق الكامل مرة أخرى بدون ذاكرة تخزين مؤقت.",
+  "provider.settings.cacheExpiryCompactionLoadFailed": "تعذّر تحميل إعداد الضغط لهذا الخادم.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "استخدام إعداد Claude Code الخاص بي",
   "provider.settings.claudeUserSetupDescription":
@@ -378,7 +415,10 @@ export const messages = {
   "provider.settings.compactWindow": "ضغط المحادثات عند",
   "provider.settings.compactWindowDescription":
     "يلخّص Claude Code الأدوار الأقدم في المحادثة عندما تصل إلى هذا الحجم. القيمة الأقل تبقي الأدوار سريعة ورخيصة. القيمة الأعلى تحتفظ بتفاصيل أكثر. النموذج ذو النافذة الأصغر يضغط عند حده الخاص.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "يلخّص OpenBot الأدوار الأقدم في المحادثة عندما تصل إلى هذا الحجم. القيمة الأقل تبقي الأدوار سريعة ورخيصة. القيمة الأعلى تحتفظ بتفاصيل أكثر. النموذج ذو النافذة الأصغر يضغط عند حده الخاص.",
   "provider.settings.compactWindowDefault": "الافتراضي في Claude Code",
+  "provider.settings.compactWindowModelLimit": "حد النموذج",
   "provider.settings.compactWindowTokens": "{size} رمز",
   "provider.settings.compactWindowLoadFailed": "تعذّر تحميل حجم الضغط لهذا الخادم.",
   "provider.settings.environment": "البيئة",
@@ -445,4 +485,5 @@ export const messages = {
   },
   "provider.settings.disconnectLocalOnly":
     "يسجّل OpenBot خروج {provider} على هذا الكمبيوتر. تحتفظ واجهة {provider} CLI في الطرفية بتسجيل دخولها.",
+  "provider.settings.updateAll": "تحديث الكل",
 } as const satisfies PartialTranslation<typeof source>;

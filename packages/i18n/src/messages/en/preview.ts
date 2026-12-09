@@ -7,6 +7,9 @@ export const messages = defineMessages("preview", {
   "preview.panel.openExternally": "Open file externally",
   "preview.panel.download": "Download file",
   "preview.panel.reveal": "Show file in Finder",
+  "preview.panel.transfer.title": "Downloading from server",
+  "preview.panel.transfer.speed": "{size}/s",
+  "preview.panel.transfer.timeLeft": "{time} left",
   "preview.panel.close": "Close file preview",
   "preview.panel.back": "Back",
   "preview.panel.rawMarkdown": "Show Markdown source",
@@ -19,6 +22,13 @@ export const messages = defineMessages("preview", {
   "preview.unsupported.title": "Preview unavailable",
   "preview.unsupported.description": "This file type can be opened in its default application.",
   "preview.unsupported.openExternally": "Open externally",
+  "preview.tooLarge.title": "File too large to preview",
+  "preview.tooLarge.description": "Previews stop at 100 MB. You can open this file in its default application.",
   "preview.spreadsheet.readFailed": "Could not read this spreadsheet.",
+  "preview.spreadsheet.tooLarge":
+    "This spreadsheet is too large to preview. Open or download the file to see all of it.",
   "preview.spreadsheet.truncated": "Preview limited to the first {rows} rows and {columns} columns.",
+  "preview.document.readFailed": "Could not read this document.",
+  "preview.document.empty": "This document has no text to show.",
+  "preview.document.truncated": "Preview limited to the first part of the document.",
 });

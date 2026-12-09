@@ -9,6 +9,7 @@ import { messages as attachment } from "./attachment";
 import { messages as billing } from "./billing";
 import { messages as browser } from "./browser";
 import { messages as channel } from "./channel";
+import { messages as chart } from "./chart";
 import { messages as chat } from "./chat";
 import { messages as composer } from "./composer";
 import { messages as computerUse } from "./computerUse";
@@ -16,8 +17,10 @@ import { messages as connector } from "./connector";
 import { messages as conversation } from "./conversation";
 import { messages as crm } from "./crm";
 import { messages as customProvider } from "./customProvider";
-import { messages as diagram } from "./diagram";
+import { messages as dashboard } from "./dashboard";
 import { messages as dialog } from "./dialog";
+import { messages as email } from "./email";
+import { messages as extension } from "./extension";
 import { messages as files } from "./files";
 import { messages as importAgent } from "./import";
 import { messages as island } from "./island";
@@ -52,18 +55,8 @@ import { messages as vault } from "./vault";
 import { messages as webClient } from "./webClient";
 import { messages as window } from "./window";
 import { messages as workflow } from "./workflow";
+import { messages as wrapped } from "./wrapped";
 
-/**
- * Simplified Chinese. Written from the English source and not yet reviewed by a native speaker:
- * read it as a first draft that is safe to ship behind an explicit language choice, not as final
- * copy. A key that is missing here renders its English source.
- *
- * Notes for a reviewer. The interface uses 你 and plain verbs for actions, as docs/i18n.md says.
- * Product names stay in Latin script: OpenBot is the application name, and ZIP and JSON are the
- * file formats a picker shows.
- *
- * This is the desktop catalog: shared keys, source text, and every desktop area.
- */
 export const zh = {
   ...shared,
   ...source,
@@ -99,12 +92,13 @@ export const zh = {
   ...mcp,
   ...messaging,
   ...webClient,
+  ...extension,
   ...account,
   ...onboarding,
   ...usage,
   ...sidebar,
   ...channel,
-  ...diagram,
+  ...chart,
   ...workflow,
   ...agent,
   ...agentTemplate,
@@ -117,4 +111,7 @@ export const zh = {
   ...uiBlock,
   ...sitePage,
   ...crm,
+  ...dashboard,
+  ...email,
+  ...wrapped,
 } as const satisfies PartialTranslation<AppMessages>;

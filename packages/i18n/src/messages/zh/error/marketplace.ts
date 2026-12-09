@@ -2,7 +2,6 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/marketplace";
 
 export const messages = {
-  // Agent marketplace and agent link errors.
   "error.marketplace.timezoneInvalid": "本地时区无效。",
   "error.marketplace.installedAgentMissing": "已安装的助手已不存在。",
   "error.marketplace.differentListing": "该本地助手是从另一个市场助手安装的。",
@@ -40,7 +39,6 @@ export const messages = {
     one: "自动化任务“{name}”需要不超过 {count} 个字符的名称和一条指令。",
     other: "自动化任务“{name}”需要不超过 {count} 个字符的名称和一条指令。",
   },
-  // Fills `{name}` above when the routine has no name.
   "error.marketplace.templateRoutineNoName": "未命名",
   "error.marketplace.templateTooLarge": "该助手体积过大无法发布，请精简其指令、技能或自动化任务。",
   "error.marketplace.linkInvalid": "助手链接无效。",
@@ -51,6 +49,16 @@ export const messages = {
   "error.marketplace.secretInInstructions": "发布前请从指令中移除密钥或邮箱地址。",
   "error.marketplace.secretInRoutine": "发布前请从自动化任务“{name}”中移除密钥或邮箱地址。",
   "error.marketplace.secretInSkill": "发布前请从技能“{name}”中移除密钥或邮箱地址。",
+  "error.marketplace.savedSecretInName":
+    "名称中的某个词是 OpenBot 保存的密码或其他密钥，或包含它。请修改该词或该密钥，然后重新发布。",
+  "error.marketplace.savedSecretInTitle":
+    "称号中的某个词是 OpenBot 保存的密码或其他密钥，或包含它。请修改该词或该密钥，然后重新发布。",
+  "error.marketplace.savedSecretInInstructions":
+    "指令中的某个词是 OpenBot 保存的密码或其他密钥，或包含它。请修改该词或该密钥，然后重新发布。",
+  "error.marketplace.savedSecretInRoutine":
+    "自动化任务“{name}”中的某个词是 OpenBot 保存的密码或其他密钥，或包含它。请修改该词或该密钥，然后重新发布。",
+  "error.marketplace.savedSecretInSkill":
+    "技能“{name}”中的某个词是 OpenBot 保存的密码或其他密钥，或包含它。请修改该词或该密钥，然后重新发布。",
   "error.marketplace.catalogLoadFailed": "无法加载市场，请重试。",
   "error.marketplace.templateUnreadable": "无法读取该共享助手，其所有者可能已将其移除。",
 } as const satisfies PartialTranslation<typeof source>;

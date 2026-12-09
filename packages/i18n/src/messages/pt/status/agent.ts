@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpToolApproval": "Usar o app {app}: {tool}",
   "status.agent.claudeWriteOutside":
     "Gravar em {path}, fora do espaço de trabalho do agente, da pasta compartilhada e das pastas temporárias.",
   "status.agent.contextCleared": "Contexto limpo. Um novo chat começa aqui.",
@@ -13,7 +14,11 @@ export const messages = {
   "status.agent.modelSwitchedForError": "Erro do provedor. O modelo mudou para {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} ficou sem créditos. Trocado para {model}. Para usá-lo de novo, adicione créditos e depois selecione-o.",
+  "status.agent.modelSwitchedForNoLicense":
+    "O Google diz que sua conta não pode usar {previous}. Trocado para {model}. Para tentar de novo, selecione-o.",
   "status.agent.modelReturnedAfterError": "Após o erro do provedor, o modelo voltou para {model}.",
+  "status.agent.modelReturnedWhenListed": "{model} está disponível de novo. O modelo voltou para ele.",
+  "status.agent.modelSwitchedForRemovedModel": "{previous} não está mais disponível. O modelo mudou para {model}.",
   "status.agent.marketplaceSuggested": "App da loja sugerido: {app}.",
   "status.agent.settingShown": "Configuração mostrada: {setting}.",
   "status.agent.channelMemberAdded": "{agent} adicionou {member} ao canal. {person} pediu.",
@@ -26,6 +31,14 @@ export const messages = {
   "status.agent.screenCaptureScreen": "Capturar a tela principal e enviar a imagem ao modelo do agente.",
   "status.agent.screenCaptureChannel":
     "A imagem aparece no canal {channel}, e cada membro deste servidor que lê o canal pode vê-la.",
+  "status.agent.creditImageApproval": "Gerar uma imagem com {model}. Custa {credits} créditos.",
+  "status.agent.creditVideoApproval": "Gerar um vídeo com {model}. Custa {credits} créditos.",
+  "status.agent.creditMediaChannel":
+    "O resultado aparece no canal {channel}, e cada membro deste servidor que lê o canal pode vê-lo.",
+  "status.agent.creditsHoldBalance": "Isso usa {credits} créditos, e o saldo é de {balance} créditos.",
+  "status.agent.creditsHoldAgentsOff": "Os agentes deste servidor não podem usar créditos.",
+  "status.agent.screenCapturePermissionNext":
+    "Depois, o macOS pode pedir que você permita a Gravação de Tela para o OpenBot.",
   "status.agent.screenCaptureDisplay": "Capturar o monitor {name} e enviar a imagem ao modelo do agente.",
   "status.agent.screenCaptureWindow": "Capturar a janela {name} e enviar a imagem ao modelo do agente.",
   "status.agent.screenCaptureRegion":
@@ -56,10 +69,31 @@ export const messages = {
     "Mover {agents} para o perfil do navegador compartilhado. Eles recebem os logins e cookies dele. As abas abertas deles fecham.",
   "status.agent.browserProfileOwn":
     "Dar a cada um de {agents} um perfil do navegador próprio. As abas abertas deles fecham.",
+  "status.agent.addFolders": "Permitir que {agent} altere arquivos em {folders}.",
+  "status.agent.newAgentFolders": "Criar o agente {agent} e permitir que ele altere arquivos em {folders}.",
   "status.agent.feedbackSending": "Enviando seu feedback para a equipe do OpenBot…",
   "status.agent.workflowDelete":
     "Excluir o fluxo de trabalho {title} com suas execuções e versões. Suas etapas abertas param.",
   "status.agent.deleteAgents": "Excluir {agents} com seus chats e arquivos. Não é possível desfazer.",
+  "status.agent.nearSignatureReceived": "O OpenBot recebeu a assinatura. Você pode fechar esta aba.",
+  "status.agent.nearSignatureUnknown": "O OpenBot não está aguardando esta assinatura. Comece de novo no OpenBot.",
+  "status.agent.nearPayment": "Pagar {amount} {symbol} para {recipient} pela carteira cripto, para {domain}: {reason}",
+  "status.agent.nearPaymentSending": "Pagando {amount} para {domain}: {reason}",
+  "status.agent.nearPaymentPaid": "Pago {amount} para {domain}: {reason}",
+  "status.agent.nearPaymentNotPaid": "Não pago: {amount} para {domain}: {reason}",
+  "status.agent.nearPaymentUncertain": "Não confirmado: {amount} para {domain}: {reason}",
+  "status.agent.nearSummaryCreate":
+    "Todos os agentes podem pagar até {amount} USD por dia. Você pode alterar isso depois no OpenBot.",
+  "status.agent.nearSummaryGrant":
+    "Permitir que este app do OpenBot pague pela carteira por {days} dias, dentro das suas regras.",
+  "status.agent.nearSummaryBudget": "Alterar o orçamento diário da carteira para {amount} USD.",
+  "status.agent.nearSummaryAutoPay":
+    "Permitir que o OpenBot pague sem sua assinatura quando uma regra de pagamento permitir. Outros pagamentos continuam pedindo sua aprovação no chat.",
+  "status.agent.nearSummaryManualPay":
+    "Não resta nenhuma regra de pagamento. O OpenBot voltará a pedir sua assinatura para cada pagamento.",
+  "status.agent.nearSummaryPayment": "Aprovar o pagamento de {amount} para {recipient}.",
+  "status.agent.nearSummaryFreeze": "Os agentes não podem pagar por esta carteira até você retomar os pagamentos.",
+  "status.agent.nearSummaryUnfreeze": "Os agentes podem pagar por esta carteira de novo, dentro das suas regras.",
   "status.agent.screenCaptureProgress": "Pedindo para capturar a tela…",
   "status.agent.screenCaptureReviewing": "Analisando a captura de tela…",
   "status.agent.browserOpening": "Abrindo uma página da web…",
@@ -67,8 +101,10 @@ export const messages = {
   "status.agent.browserClicking": "Clicando na página da web…",
   "status.agent.browserTyping": "Digitando na página da web…",
   "status.agent.browserActing": "Usando a página da web…",
+  "status.agent.browserPaying": "Enviando o pagamento…",
   "status.agent.browserReviewing": "Analisando a página da web…",
   "status.agent.memoriesSearching": "Pesquisando suas memórias…",
+  "status.agent.chatsSearching": "Pesquisando seus chats anteriores…",
   "status.agent.memoriesSearched": {
     one: "Pesquisou suas memórias: {count} encontrada",
     other: "Pesquisou suas memórias: {count} encontradas",
@@ -76,6 +112,7 @@ export const messages = {
   "status.agent.memoriesUpdating": "Atualizando suas memórias…",
   "status.agent.skillUsing": "Usando a habilidade {name}…",
   "status.agent.backdropSetting": "Mudando o fundo…",
+  "status.agent.dashboardUpdating": "Atualizando o Painel…",
   "status.agent.skillReading": "Lendo uma habilidade…",
   "status.agent.toolStepFailed":
     "Uma etapa da ferramenta falhou; revisando o resultado e decidindo o que tentar em seguida…",
@@ -110,9 +147,35 @@ export const messages = {
     "Memórias: {saved} salvas, {updated} atualizadas, {forgotten} esquecidas, {notChanged} não alteradas porque outro tópico as alterou antes.",
   "status.agent.mcpToolCall": "Executar a ferramenta {tool} do servidor MCP {name}.",
   "status.agent.uiBlockClosedByMessage": "Fechado por uma nova mensagem",
+  "status.agent.location.field": "A sua localização",
+  "status.agent.location.placeholder": "Cidade, morada ou local",
+  "status.agent.location.submit": "Partilhar",
+  "status.agent.location.shared": "Localização partilhada",
+  "status.agent.health.field": "Saúde",
+  "status.agent.health.readPlaceholder": "Abra este chat no seu iPhone para compartilhar",
+  "status.agent.health.writePlaceholder": "Abra este chat no seu iPhone para salvar",
+  "status.agent.health.submit": "Enviar",
+  "status.agent.health.shared": "Dados de saúde compartilhados",
+  "status.agent.health.saved": "Salvo no Saúde",
   "status.agent.nextStepContinues": "O agente parou antes da próxima etapa. Ele continua ({current} de {limit}).",
   "status.agent.planContinues": "O plano tem etapas abertas. O agente continua ({current} de {limit}).",
+  "status.agent.planStopped": "O agente parou com etapas abertas no plano. Envie uma mensagem para continuar.",
+  "status.agent.turnStopped": "O agente parou.",
+  "status.agent.continuationLimitReached":
+    "O agente parou antes de terminar o pedido. Ele não pode continuar sozinho outra vez. Envie uma mensagem para continuar.",
   "status.agent.compactionContinues": "A conexão parou enquanto o agente compactava o contexto. O agente continua.",
   "status.agent.providerExitContinues": "O agente parou antes de terminar a resposta. O agente continua.",
   "status.agent.branchTitle": "Chat ramificado",
+  "status.agent.gmailSend.title": "Enviar este e-mail?",
+  "status.agent.gmailSend.from": "De",
+  "status.agent.gmailSend.to": "Para",
+  "status.agent.gmailSend.cc": "Cc",
+  "status.agent.gmailSend.bcc": "Cco",
+  "status.agent.gmailSend.subject": "Assunto",
+  "status.agent.gmailSend.attachments": "Anexos",
+  "status.agent.gmailSend.noSubject": "(sem assunto)",
+  "status.agent.gmailSend.bodyCut": "O e-mail é mais longo. Abra o rascunho no Gmail para ler tudo.",
+  "status.agent.gmailSend.textVersion": "Os apps de e-mail que mostram só texto simples mostram esta versão:",
+  "status.agent.gmailSend.send": "Enviar e-mail",
+  "status.agent.gmailSend.cancel": "Não enviar",
 } as const satisfies PartialTranslation<typeof source>;

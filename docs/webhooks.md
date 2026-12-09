@@ -23,6 +23,16 @@ secret. A card in the chat shows the URL; press the regenerate button on the car
 secret, then copy it. Only a person who can manage the host's webhook routines sees the card. When
 the agent makes the routine for another agent, get the secret in that agent's routine editor.
 
+The agent can also add the secret to the sender itself, for example when it sets up the sender
+through an API. Press **Give the signing secret to <agent>** (the agent button next to the
+regenerate button) on the card or in the routine editor, and confirm. The host makes a new secret
+and saves it as an API key of that agent only, with a name such as `WEBHOOK_SECRET_3F2A…` (the routine ID in upper case, with no dashes). The old
+secret stops working immediately. Nobody copies the secret, and it does not show in the chat. The
+agent reads it from the key file (`openbot.list_api_keys` gives the path). When you regenerate the
+secret or use the sender's secret later, the host also updates the key. When you delete the
+routine or change its trigger to a schedule, the host deletes the key. A channel routine has no single agent, so it does not show the
+button.
+
 To change the event type or the filters from the chat, ask the agent: it calls
 `openbot.update_webhook_routine`. You can also change them on the card and press **Save**. The URL
 and the secret stay the same. Only a person's message can start these tools: a routine run or
@@ -37,6 +47,22 @@ change it back to **Webhook**, the routine gets a new URL and a new secret.
 
 The URL also changes when you sign in to a different OpenBot account on the host. The secret stays
 the same. Copy the new URL into the sending service.
+
+### Use your own domain
+
+An owner or admin can show webhook URLs on their own domain, for example `hooks.example.com`. Put a
+reverse proxy with a valid TLS certificate on that domain. The proxy must send each request to
+`https://hooks.openbot.run` with the same path, headers and body. In the routine editor, select
+**Use your own domain** under the URL, type the domain and press **Save**.
+
+Before it saves, the host sends two unsigned test requests through the domain to
+`/v1/webhooks/openbot-domain-check`. Signal must answer `415` to the first (`text/plain`) and `401`
+to the second (`application/json`). If the domain does not answer, or the answers are different,
+the domain is not saved. After a save, the URL of each webhook routine, channel routine and workflow
+webhook trigger on that server uses the domain. The route IDs and secrets do not change. Copy the new
+URLs into the senders. The old URLs on `hooks.openbot.run` continue to work.
+
+To go back to the default URLs, select **Change domain**, clear the field and press **Save**.
 
 ### Send a test event
 
@@ -65,7 +91,9 @@ shape:
 | `occurredAt` | Optional. A date string. If you do not send it, OpenBot uses the receipt time. |
 | `data` | Optional. Any JSON value. If you do not send it, the value is `null`. |
 
-The body must be UTF-8 and at most 64 KiB.
+The body must be UTF-8 and at most 512 KiB. A server on a version before this limit takes at most
+64 KiB. When the JSON of `data` is longer than 60,000 characters, the agent gets the start of the data
+and the path of a file on the server that has all of it. Filters still read all of the data.
 
 ### Event type and filters
 
@@ -125,7 +153,7 @@ if (response.status !== 200 && response.status !== 202) {
 | `400` | The body is not valid. | No. Correct the body. |
 | `401` | A header or the signature is not valid, or the timestamp is not within 5 minutes of the host clock. | No. Correct the secret, the headers, or the clock. |
 | `404` | The host does not know the route. | No |
-| `413` | The body is larger than 64 KiB, or the routine instruction and the event together are longer than 100,000 characters. | No. Send less data or shorten the instruction. |
+| `413` | The body is larger than 512 KiB (64 KiB on an older server), or the routine instruction and the event together are longer than 100,000 characters. | No. Send less data or shorten the instruction. |
 | `415` | `Content-Type` is not `application/json`. | No |
 | `429` | Too many requests to this route from your address. | Yes, later |
 | `503` | The host is offline, busy, or did not answer in 2.5 seconds. The relay does not know the route, the host cannot read the secret, or the agent or channel cannot take a run now. | Yes, later |
@@ -181,8 +209,15 @@ The body must be a JSON object with a `type` string. OpenBot reads the request a
 | `occurredAt` | The `timestamp` field of the body when it is a date string, otherwise the receipt time. |
 | `data` | The complete body. A filter reads it from the root, for example `/metadata/trigger_slug` for a Composio trigger. |
 
-The responses and the retry rules are the same as for the OpenBot format. A host that has an older
-OpenBot version cannot check this format, and the relay answers `401`.
+Some senders, such as AgentMail, always send `"type": "event"` and put the event name in an
+`event_type` field. When the body has an `event_type` string, the event type of the routine can
+be equal to `type` or to `event_type`. For example, `message.received` and `event` both match an
+AgentMail `message.received` event. The run and the history keep the value of `type`.
+
+The responses and the retry rules are the same as for the OpenBot format, with one difference: when
+the host saves the event, the relay answers `200`, not `202`. Some senders, such as Composio, accept
+only `200` or `201` as success. Thus a `200` can be a new event or a duplicate. A host that has an
+older OpenBot version cannot check this format, and the relay answers `401`.
 
 ## History
 

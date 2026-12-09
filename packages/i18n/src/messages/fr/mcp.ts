@@ -28,7 +28,13 @@ export const messages = {
   "mcp.signIn.waiting": "En attente du navigateur…",
   "mcp.signIn.continue": "Continuer vers {name}",
   "mcp.signIn.pageDescription": "Cette page est ouverte dans le navigateur de {host}. Connectez-vous ici.",
+  "mcp.signIn.copyHint": "Si la page ne se charge pas, copiez le lien et ouvrez-le dans un autre navigateur.",
+  "mcp.signIn.copyLink": "Copier le lien",
+  "mcp.signIn.pasteHint":
+    "Si vous vous connectez sur un autre appareil, copiez l’adresse que son navigateur affiche à la fin et collez-la ici.",
   "mcp.test.connected": { one: "Connecté · {count} outil", other: "Connecté · {count} outils" },
+  "mcp.test.noTools":
+    "Connecté, mais le serveur ne propose aucun outil. Vérifiez quels outils sont activés dans les réglages du service, puis testez à nouveau.",
   "mcp.status.testing": "Test…",
   "mcp.status.failed": "Échec",
   "mcp.status.enabled": "Activé",
@@ -36,6 +42,7 @@ export const messages = {
   "mcp.status.signedIn": "Connecté",
   "mcp.status.signingIn": "Connexion…",
   "mcp.status.signInNeeded": "Connexion requise",
+  "mcp.status.signInAppNeeded": "App de connexion requise",
   "mcp.status.refused": "Refusé",
   "mcp.status.checkUrl": "Vérifiez l’URL",
   "mcp.status.noAnswer": "Pas de réponse",
@@ -91,13 +98,15 @@ export const messages = {
   "mcp.panel.value": "Valeur",
   "mcp.panel.testTitle": "Test",
   "mcp.panel.testDescription":
-    "Se connecte une fois avec ces réglages et indique les outils proposés. Rien n’est enregistré ni conservé.",
+    "Se connecte une fois avec ces réglages et indique les outils proposés. Les réglages du serveur ne sont pas enregistrés.",
   "mcp.panel.testConnection": "Tester la connexion",
   "mcp.panel.notTested": "Pas encore testé.",
   "mcp.panel.signIn": "Se connecter",
   "mcp.panel.signOut": "Se déconnecter",
   "mcp.panel.cancelSignIn": "Annuler la connexion",
+  "mcp.panel.useAddress": "Utiliser cette adresse",
   "mcp.panel.signInTo": "Se connecter à {name}",
+  "mcp.panel.noSignInNeeded": "{name} n’a pas besoin de connexion. Il fonctionne déjà.",
   "mcp.panel.signInWaiting": {
     one: "Terminez la connexion dans votre navigateur. OpenBot cesse d’attendre après {count} minute.",
     other: "Terminez la connexion dans votre navigateur. OpenBot cesse d’attendre après {count} minutes.",

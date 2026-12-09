@@ -1,27 +1,26 @@
-// What main answers for the Slack workspaces, Discord servers, Telegram chats and WhatsApp numbers of
-// this computer.
-// These guard the renderer.
-
 import {
   type AddMessagingOrchestratorResult,
+  type ConnectWhatsAppAgentResult,
   type DiscordAccess,
   type DiscordRoleList,
   isAddMessagingOrchestratorResult,
+  isConnectWhatsAppAgentResult,
   isDiscordAccess,
   isDiscordRoleList,
   isMessagingOverview,
   isTelegramOverview,
+  isWhatsAppAgentOverview,
   isWhatsAppGroupList,
   isWhatsAppLinkState,
   isWhatsAppOverview,
   type MessagingOverview,
   type TelegramOverview,
+  type WhatsAppAgentOverview,
   type WhatsAppGroupList,
   type WhatsAppLinkState,
   type WhatsAppOverview,
 } from "@openbot/contracts/ipc";
 
-/** The orchestrator that main created, and the sidebar section it went to. */
 export function decodeAddOrchestratorReply(value: unknown): AddMessagingOrchestratorResult {
   if (!isAddMessagingOrchestratorResult(value)) throw new Error("Invalid messaging orchestrator response.");
   return value;
@@ -59,5 +58,15 @@ export function decodeWhatsAppLinkStateReply(value: unknown): WhatsAppLinkState 
 
 export function decodeWhatsAppGroupsReply(value: unknown): WhatsAppGroupList {
   if (!isWhatsAppGroupList(value)) throw new Error("Invalid WhatsApp groups response.");
+  return value;
+}
+
+export function decodeWhatsAppAgentOverviewReply(value: unknown): WhatsAppAgentOverview {
+  if (!isWhatsAppAgentOverview(value)) throw new Error("Invalid WhatsApp overview response.");
+  return value;
+}
+
+export function decodeConnectWhatsAppAgentReply(value: unknown): ConnectWhatsAppAgentResult {
+  if (!isConnectWhatsAppAgentResult(value)) throw new Error("Invalid WhatsApp response.");
   return value;
 }

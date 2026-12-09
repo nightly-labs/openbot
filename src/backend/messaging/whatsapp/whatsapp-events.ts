@@ -12,67 +12,50 @@ import {
   type WAMessage,
 } from "@openbot/whatsapp/baileys";
 import type { InboundAction, InboundFile, InboundMessage, MessageTarget } from "../messaging-types";
+import { WHATSAPP_HISTORY_KEEP_MS } from "./whatsapp-archive";
 import type { WhatsAppChatState } from "./whatsapp-chats";
 import { isOtherOpenBotPost } from "./whatsapp-loop-guard";
-import { type SenderDecision, senderDecision, type WhatsAppSenderRules } from "./whatsapp-senders";
+import { answersEveryMessage, type SenderDecision, senderDecision, type WhatsAppSenderRules } from "./whatsapp-senders";
 
-/** The conversation of a direct chat: the whole chat. */
 export const WHATSAPP_DIRECT_THREAD = "dm";
-/** On a new link, an `append` message older than the connect time minus this is history, not a new message. */
 const APPEND_GRACE_MS = 60_000;
-/**
- * WhatsApp sends the messages that it held while this device was away (asleep, closed, a dead socket)
- * as `append` after the connect. Only the first socket after a link gets history, so on a later socket
- * an `append` message this recent is a held message that still gets an answer.
- */
 const HELD_MAX_AGE_MS = 20 * 60_000;
-/** A message older than this is not answered: its asker has moved on. */
 const MESSAGE_MAX_AGE_MS = 24 * 60 * 60_000;
 const APPROVE_TEXT = /^(1|approve|yes)$/iu;
 const DECLINE_TEXT = /^(2|deny|no)$/iu;
+const CONTACT_LIMIT = 20;
+const CONTACT_PHONE_LIMIT = 5;
+const CONTACT_FIELD_LIMIT = 128;
 
-/** The linked number, in both of its forms. */
 export interface WhatsAppIdentity {
-  /** The phone number in digits. */
   number: string;
-  /** The LID user, such as `1234@lid`, when WhatsApp gave one. */
   lid: string | null;
 }
 
 export interface WhatsAppInboundContext {
   me: WhatsAppIdentity;
-  /** When the socket opened, in milliseconds. */
   openedAt: number;
   now: number;
   rules: WhatsAppSenderRules;
   chats: WhatsAppChatState;
   isOwnPost(messageId: string): boolean;
-  /** The conversation that a stored message (a post, or a message of a conversation) belongs to. */
   threadOf(messageId: string): string | null;
-  /** The phone number of a LID user, from WhatsApp's mapping. */
   numberForLid(lid: string): Promise<string | null>;
-  /** The message is older than a new one can be (see `freshUpsert`): it is saved, and nothing answers it. */
   historyOnly?: boolean;
 }
 
 export type WhatsAppEvent =
   | { type: "message"; message: InboundMessage; chatJid: string; isGroup: boolean }
   | { type: "action"; action: InboundAction }
-  /** An unknown person wrote to a dedicated number. */
   | { type: "pairing"; chatJid: string; senderId: string; name: string }
-  /** Another OpenBot linked to the same number posted in the owner's own chat. Nothing answers it. */
   | { type: "otherOpenBot"; chatJid: string };
 
-/** The socket facts that tell a held message from history. */
 export interface WhatsAppUpsertWindow {
-  /** When the socket opened, in milliseconds. */
   openedAt: number;
-  /** WhatsApp sent the number its history before this socket opened, so an `append` is not history. */
   synced: boolean;
   now: number;
 }
 
-/** True for an upsert that can carry a new message: live ones, and recent `append` ones. */
 export function freshUpsert(type: string, message: WAMessage, upsertWindow: WhatsAppUpsertWindow): boolean {
   if (type === "notify") return true;
   if (type !== "append") return false;
@@ -83,19 +66,12 @@ export function freshUpsert(type: string, message: WAMessage, upsertWindow: What
   );
 }
 
-/** The dedup key of a message, stable across redeliveries. */
 export function whatsAppDedupKey(message: WAMessage): string | null {
   const chat = message.key.remoteJid;
   const id = message.key.id;
   return chat && id ? `${jidNormalizedUser(chat)}:${id}` : null;
 }
 
-/**
- * Turns one WhatsApp message into a message for the agents, an answer to an approval menu, a pairing
- * request, or nothing. The sender rules run first, so a chat that may not give work leaves no trace.
- * A message that only goes into the saved history, such as the owner's own message in an allowed group,
- * gives nothing.
- */
 export async function whatsAppInbound(
   message: WAMessage,
   context: WhatsAppInboundContext,
@@ -107,7 +83,8 @@ export async function whatsAppInbound(
   if (message.messageStubType === proto.WebMessageInfo.StubType.CIPHERTEXT) return null;
   if (isJidStatusBroadcast(rawChat) || isJidNewsletter(rawChat) || isJidBroadcast(rawChat)) return null;
   if (key.fromMe && context.isOwnPost(id)) return null;
-  if (context.now - sentAt(message) > MESSAGE_MAX_AGE_MS) return null;
+  const age = context.now - sentAt(message);
+  if (age > WHATSAPP_HISTORY_KEEP_MS) return null;
   const content = normalizeMessageContent(message.message);
   if (!content || content.reactionMessage) return null;
   const protocol = content.protocolMessage;
@@ -120,62 +97,69 @@ export async function whatsAppInbound(
     ? context.me.number
     : await numberOf([key.participantAlt, key.remoteJidAlt, authorJid], context);
   const isSelfChat = !isGroup && (await isOwnChat(rawChatJid, key.remoteJidAlt, context));
-  // A direct chat goes by the phone number when it is known, so its conversation stays the same when
-  // WhatsApp moves the chat between the phone and the LID form.
+  const contactNumber =
+    isGroup || isSelfChat ? null : key.fromMe ? await numberOf([key.remoteJidAlt, rawChatJid], context) : authorNumber;
   const chatJid = isGroup
     ? rawChatJid
     : isSelfChat
       ? userJid(context.me.number)
-      : authorNumber && !key.fromMe
-        ? userJid(authorNumber)
+      : contactNumber
+        ? userJid(contactNumber)
         : rawChatJid;
   const decision: SenderDecision = senderDecision(context.rules, {
     isGroup,
     chatJid,
     authorNumber,
+    contactNumber,
     isSelfChat,
     fromMe: Boolean(key.fromMe),
   });
   if (decision.type === "ignore") return null;
-  const historyOnly = decision.type === "save" || context.historyOnly === true;
+  const historyOnly = decision.type === "save" || context.historyOnly === true || age > MESSAGE_MAX_AGE_MS;
   const authorId = authorNumber ?? userOf(authorJid) ?? context.me.number;
   if (protocol) {
     applyChange(protocol, chatJid, authorId, context.chats);
     return null;
   }
+  const firstCopy = firstCopyId(message.message);
+  if (firstCopy && context.chats.keyOf(firstCopy)) return null;
   const name = message.pushName?.trim() || authorNumber || "WhatsApp";
   if (decision.type === "pair")
     return authorNumber && !historyOnly ? { type: "pairing", chatJid, senderId: authorNumber, name } : null;
 
   context.chats.rememberName(authorId, key.fromMe ? null : message.pushName);
-  const contextInfo = contextOf(content);
+  const business = businessMessage(content);
+  const shown = business ?? content;
+  const contextInfo = contextOf(shown);
   const quotedId = contextInfo?.stanzaId ?? null;
   const mentioned = (contextInfo?.mentionedJid ?? []).map((jid) => jidNormalizedUser(jid));
-  const namesMe = mentioned.some((jid) => isMe(jid, context.me));
+  const mentionsOfMe = await ownMentions(mentioned, context);
+  const namesMe = mentionsOfMe.size > 0;
+  const repliesToPost = quotedId !== null && context.isOwnPost(quotedId);
   const repliesToMe =
     quotedId !== null &&
-    (context.isOwnPost(quotedId) ||
+    (repliesToPost ||
       (contextInfo?.participant ? isMe(jidNormalizedUser(contextInfo.participant), context.me) : false));
-  const text = textOf(content);
+  const text = textOf(shown);
   if (isSelfChat && isOtherOpenBotPost(text)) return historyOnly ? null : { type: "otherOpenBot", chatJid };
-  const files = filesOf(content, chatJid, id);
+  const files = filesOf(shown, chatJid, id);
   context.chats.rememberKey(id, { fromMe: Boolean(key.fromMe), participant: key.participant ?? null, text });
-  if (files[0]) context.chats.rememberMedia(files[0].id, message);
+  if (files[0])
+    context.chats.rememberMedia(files[0].id, business ? { ...message, message: mediaOf(business) } : message);
 
   const quotedThread = quotedId ? context.threadOf(quotedId) : null;
-  const threadKey = !isGroup ? WHATSAPP_DIRECT_THREAD : (quotedThread ?? id);
+  const everyMessage = isGroup && answersEveryMessage(context.rules, chatJid);
+  const threadKey = !isGroup ? WHATSAPP_DIRECT_THREAD : (quotedThread ?? (everyMessage ? WHATSAPP_DIRECT_THREAD : id));
   const target: MessageTarget = {
     platformChannelId: chatJid,
-    // In "Message yourself", every bubble is the owner's: an answer quotes its message, so it reads as a reply.
     replyThreadId: isGroup ? `${threadKey}:${id}` : isSelfChat ? `${WHATSAPP_DIRECT_THREAD}:${id}` : null,
   };
 
-  // A numbered answer to an approval menu: the quoted menu, or the newest one of the conversation.
   const approve = APPROVE_TEXT.test(text.trim());
   if (!historyOnly && (approve || DECLINE_TEXT.test(text.trim())) && files.length === 0) {
     const menu =
       (quotedId ? ((m) => (m ? { messageId: quotedId, menu: m } : null))(context.chats.menu(quotedId)) : null) ??
-      context.chats.latestMenu(chatJid, threadKey);
+      (everyMessage ? null : context.chats.latestMenu(chatJid, threadKey));
     const button = menu?.menu.buttons.find((candidate) => candidate.action === (approve ? "accept" : "decline"));
     if (menu && button)
       return {
@@ -191,9 +175,7 @@ export async function whatsAppInbound(
       };
   }
 
-  // In a group, only a mention, or a message of a conversation that an agent answers, counts.
-  const addressed = !isGroup || namesMe;
-  // Saved with its file, which an agent can read later with `messaging_history`.
+  const addressed = !isGroup || namesMe || (everyMessage && !isOtherOpenBotPost(text));
   const remembered = {
     id,
     chatJid,
@@ -219,10 +201,11 @@ export async function whatsAppInbound(
     target,
     platformMessageId: id,
     isDirect: !isGroup,
-    requiresLink: isGroup && !namesMe,
+    requiresLink: isGroup && !namesMe && !repliesToPost && !everyMessage,
+    ...(everyMessage && (namesMe || repliesToPost) ? { mentioned: true } : {}),
     authorId,
-    text: withMentions(text, mentioned, context.me),
-    mentionedUserIds: mentioned.filter((jid) => !isMe(jid, context.me)).flatMap((jid) => userOf(jid) ?? []),
+    text: withMentions(text, mentioned, mentionsOfMe),
+    mentionedUserIds: mentioned.filter((jid) => !mentionsOfMe.has(jid)).flatMap((jid) => userOf(jid) ?? []),
     files,
     ...(replyTo ? { replyTo } : {}),
   };
@@ -230,12 +213,10 @@ export async function whatsAppInbound(
   return { type: "message", message: inbound, chatJid, isGroup };
 }
 
-/** The conversation of a post's target: the part before `:`, or the direct chat. */
 export function whatsAppThreadKey(target: MessageTarget): string {
   return (target.replyThreadId ?? WHATSAPP_DIRECT_THREAD).split(":")[0] ?? WHATSAPP_DIRECT_THREAD;
 }
 
-/** The message a post quotes: the one it answers, or the first message of its group conversation. */
 export function whatsAppQuoteId(target: MessageTarget): string | null {
   if (target.replyThreadId === null) return null;
   const [threadKey = "", replyTo = ""] = target.replyThreadId.split(":");
@@ -243,7 +224,23 @@ export function whatsAppQuoteId(target: MessageTarget): string | null {
   return threadKey && threadKey !== WHATSAPP_DIRECT_THREAD ? threadKey : null;
 }
 
-/** A delete for everyone or a change of text, which the saved copy of the message follows. */
+const SECOND_UPLOADS: ReadonlySet<number> = new Set([
+  proto.MessageAssociation.AssociationType.HD_IMAGE_DUAL_UPLOAD,
+  proto.MessageAssociation.AssociationType.HD_VIDEO_DUAL_UPLOAD,
+  proto.MessageAssociation.AssociationType.HEVC_VIDEO_DUAL_UPLOAD,
+]);
+
+function firstCopyId(message: proto.IMessage): string | null {
+  let current: proto.IMessage | null | undefined = message;
+  for (let depth = 0; current && depth < 4; depth++) {
+    const association = current.messageContextInfo?.messageAssociation;
+    if (association?.associationType != null && SECOND_UPLOADS.has(association.associationType))
+      return association.parentMessageKey?.id ?? null;
+    current = current.ephemeralMessage?.message ?? current.associatedChildMessage?.message;
+  }
+  return null;
+}
+
 function savedChange(protocol: proto.Message.IProtocolMessage): boolean {
   return (
     protocol.type === proto.Message.ProtocolMessage.Type.REVOKE ||
@@ -251,7 +248,6 @@ function savedChange(protocol: proto.Message.IProtocolMessage): boolean {
   );
 }
 
-/** Only the author's own edit or delete counts. A group admin's delete of another person's message is not followed. */
 function applyChange(
   protocol: proto.Message.IProtocolMessage,
   chatJid: string,
@@ -265,8 +261,51 @@ function applyChange(
     return;
   }
   const edited = normalizeMessageContent(protocol.editedMessage);
-  const text = edited ? textOf(edited) : "";
+  const text = edited ? textOf(businessMessage(edited) ?? edited) : "";
   if (text) chats.editMessage(chatJid, messageId, authorId, text);
+}
+
+type BusinessMedia = Pick<proto.IMessage, "imageMessage" | "videoMessage" | "documentMessage">;
+
+function businessMessage(content: proto.IMessage): proto.IMessage | null {
+  const template = content.templateMessage;
+  const hydrated = template?.hydratedTemplate ?? template?.hydratedFourRowTemplate;
+  if (hydrated)
+    return shownBusinessMessage(
+      [hydrated.hydratedTitleText, hydrated.hydratedContentText, hydrated.hydratedFooterText],
+      hydrated,
+      template?.contextInfo,
+    );
+  const interactive = content.interactiveMessage ?? template?.interactiveMessageTemplate;
+  if (interactive)
+    return shownBusinessMessage(
+      [interactive.header?.title, interactive.body?.text, interactive.footer?.text],
+      interactive.header ?? {},
+      interactive.contextInfo ?? template?.contextInfo,
+    );
+  const buttons = content.buttonsMessage;
+  if (buttons)
+    return shownBusinessMessage([buttons.text, buttons.contentText, buttons.footerText], buttons, buttons.contextInfo);
+  return null;
+}
+
+function shownBusinessMessage(
+  lines: ReadonlyArray<string | null | undefined>,
+  media: BusinessMedia,
+  contextInfo: proto.IContextInfo | null | undefined,
+): proto.IMessage {
+  const text = lines
+    .map((line) => line?.trim())
+    .filter(Boolean)
+    .join("\n");
+  return { extendedTextMessage: { ...(text ? { text } : {}), contextInfo: contextInfo ?? null }, ...mediaOf(media) };
+}
+
+function mediaOf(content: BusinessMedia): proto.IMessage {
+  if (content.imageMessage) return { imageMessage: content.imageMessage };
+  if (content.videoMessage) return { videoMessage: content.videoMessage };
+  if (content.documentMessage) return { documentMessage: content.documentMessage };
+  return {};
 }
 
 function contextOf(content: proto.IMessage): proto.IContextInfo | null {
@@ -276,6 +315,8 @@ function contextOf(content: proto.IMessage): proto.IContextInfo | null {
     content.videoMessage?.contextInfo ??
     content.documentMessage?.contextInfo ??
     content.audioMessage?.contextInfo ??
+    content.contactMessage?.contextInfo ??
+    content.contactsArrayMessage?.contextInfo ??
     null
   );
 }
@@ -287,11 +328,48 @@ function textOf(content: proto.IMessage): string {
     content.imageMessage?.caption ??
     content.videoMessage?.caption ??
     content.documentMessage?.caption ??
-    ""
+    contactsText(content)
   ).trim();
 }
 
-/** The files of a message. The file id names the message, which the download reads again. */
+function contactsText(content: proto.IMessage): string {
+  const contacts = content.contactMessage ? [content.contactMessage] : (content.contactsArrayMessage?.contacts ?? []);
+  return contacts.slice(0, CONTACT_LIMIT).map(contactLine).join("\n");
+}
+
+function contactLine(contact: proto.Message.IContactMessage): string {
+  const card = vcardFields(contact.vcard);
+  const name = contactValue(contact.displayName ?? "") || card.name;
+  const details = [name, card.phones.join(", ")].filter(Boolean).join(" ");
+  return details ? `[Contact: ${details}]` : "[Contact]";
+}
+
+function vcardFields(vcard: string | null | undefined): { name: string; phones: string[] } {
+  let fullName = "";
+  let structuredName = "";
+  const phones: string[] = [];
+  for (const line of (vcard ?? "").replace(/\r?\n[ \t]/gu, "").split(/\r?\n/u)) {
+    const colon = line.indexOf(":");
+    if (colon < 0) continue;
+    const key = line.slice(0, colon).split(";")[0]?.split(".").pop()?.trim().toUpperCase();
+    const value = contactValue(line.slice(colon + 1));
+    if (!value) continue;
+    if (key === "FN") fullName ||= value;
+    else if (key === "N") structuredName ||= contactValue(value.replace(/;/gu, " "));
+    else if (key === "TEL" && phones.length < CONTACT_PHONE_LIMIT) phones.push(value.replace(/^tel:/iu, "").trim());
+  }
+  return { name: fullName || structuredName, phones: phones.filter(Boolean) };
+}
+
+function contactValue(value: string): string {
+  return value
+    .replace(/\\n/giu, " ")
+    .replace(/\\([,;\\])/gu, "$1")
+    .replace(/\s+/gu, " ")
+    .trim()
+    .slice(0, CONTACT_FIELD_LIMIT);
+}
+
 function filesOf(content: proto.IMessage, chatJid: string, messageId: string): InboundFile[] {
   const id = `${chatJid}|${messageId}`;
   const size = (value: number | Long | null | undefined) => Number(value ?? 0);
@@ -345,18 +423,15 @@ function extension(mimeType: string | null | undefined, fallback: string): strin
   return subtype && /^[a-z0-9.+-]{1,12}$/u.test(subtype) ? subtype.replace("jpeg", "jpg") : fallback;
 }
 
-/**
- * The replied-to message, with its files apart from the reply's own. A file comes from the stored
- * message when OpenBot saw it arrive, or else from the copy that the reply carries, which is then
- * stored for the download.
- */
 function quoteOf(
   contextInfo: proto.IContextInfo,
   where: { rawChat: string; chatJid: string; quotedId: string; isGroup: boolean },
   context: WhatsAppInboundContext,
 ) {
-  const quoted = normalizeMessageContent(contextInfo.quotedMessage);
-  if (!quoted) return null;
+  const raw = normalizeMessageContent(contextInfo.quotedMessage);
+  if (!raw) return null;
+  const business = businessMessage(raw);
+  const quoted = business ?? raw;
   const author = contextInfo.participant ? userOf(jidNormalizedUser(contextInfo.participant)) : null;
   const stored = context.chats.media(`${where.chatJid}|${where.quotedId}`);
   const files = filesOf(
@@ -366,17 +441,14 @@ function quoteOf(
   );
   if (files[0] && !stored)
     context.chats.rememberMedia(files[0].id, {
-      // The key of the quoted message, for a re-upload request. A reply to this number gets no quote,
-      // so another person wrote it; only a group message names its author.
       key: {
         remoteJid: where.rawChat,
         id: where.quotedId,
         fromMe: false,
         ...(where.isGroup && contextInfo.participant ? { participant: contextInfo.participant } : {}),
       },
-      message: contextInfo.quotedMessage ?? null,
+      message: business ? mediaOf(business) : (contextInfo.quotedMessage ?? null),
     });
-  // Names its files, so that the agent knows which of the message's files are the replied-to ones.
   const names = files.length ? `(Attached files: ${files.map((file) => file.name).join(", ")})` : "";
   return {
     authorName: (author && context.chats.name(author)) ?? author ?? "WhatsApp",
@@ -388,15 +460,22 @@ function quoteOf(
   };
 }
 
-/** The text with each mention as `@<id>`, and OpenBot's own mention taken out. */
-function withMentions(text: string, mentioned: string[], me: WhatsAppIdentity): string {
+function withMentions(text: string, mentioned: string[], mentionsOfMe: ReadonlySet<string>): string {
   let result = text;
   for (const jid of mentioned) {
     const user = userOf(jid);
     if (!user) continue;
-    result = result.replaceAll(`@${user}`, isMe(jid, me) ? "" : `@${user}`);
+    result = result.replaceAll(`@${user}`, mentionsOfMe.has(jid) ? "" : `@${user}`);
   }
   return result.replace(/\s{2,}/gu, " ").trim();
+}
+
+async function ownMentions(mentioned: readonly string[], context: WhatsAppInboundContext): Promise<Set<string>> {
+  const own = new Set<string>();
+  for (const jid of mentioned)
+    if (isMe(jid, context.me) || (isLidUser(jid) && (await context.numberForLid(jid)) === context.me.number))
+      own.add(jid);
+  return own;
 }
 
 function isMe(jid: string, me: WhatsAppIdentity): boolean {
@@ -411,7 +490,6 @@ async function isOwnChat(chatJid: string, alt: string | null | undefined, contex
   return false;
 }
 
-/** The first phone number among a message's author forms. */
 async function numberOf(
   jids: ReadonlyArray<string | null | undefined>,
   context: WhatsAppInboundContext,
@@ -433,8 +511,6 @@ function userOf(jid: string | null | undefined): string | null {
   return jid ? (jidDecode(jid)?.user ?? null) : null;
 }
 
-/** The send time in milliseconds. Baileys gives a number, or a protobuf Long after a decode. */
-/** When the message was sent, in milliseconds, or 0 when WhatsApp did not say. */
 export function sentAt(message: WAMessage): number {
   const value = message.messageTimestamp;
   const seconds = typeof value === "number" ? value : value ? value.toNumber() : 0;

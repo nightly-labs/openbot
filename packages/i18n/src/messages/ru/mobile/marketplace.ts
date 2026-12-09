@@ -51,6 +51,7 @@ export const messages = {
   "mobile.marketplace.loadMore": "Загрузить ещё",
   "mobile.marketplace.installFailed": "Установка не завершилась.",
   "mobile.marketplace.listing.notFound": "Этого элемента больше нет в каталоге.",
+  "mobile.marketplace.listing.loadFailed": "Не удалось загрузить этот элемент.",
   "mobile.marketplace.listing.creator": "Автор: {name}",
   "mobile.marketplace.facts.installs": "Установки",
   "mobile.marketplace.facts.category": "Категория",
@@ -64,8 +65,6 @@ export const messages = {
   "mobile.marketplace.facts.accessNone": "Без входа",
   "mobile.marketplace.facts.accessMac": "Только Mac",
   "mobile.marketplace.permission.admin": "Устанавливать из каталога могут только владельцы и администраторы.",
-  "mobile.marketplace.permission.unavailable":
-    "Этот сервер не в сети, или его версия OpenBot слишком старая для этого. Обновите OpenBot на компьютере, где он работает.",
   "mobile.marketplace.error.agentUnsupported": "Обновите OpenBot на сервере, чтобы добавлять агентов из каталога.",
   "mobile.marketplace.error.agentUpdateUnsupported":
     "Обновите OpenBot на сервере, чтобы обновлять агентов из каталога.",
@@ -84,6 +83,7 @@ export const messages = {
   "mobile.marketplace.skill.add": "Добавить навык",
   "mobile.marketplace.skill.adding": "Добавление навыка",
   "mobile.marketplace.skill.chooseAgents": "Выбрать агентов",
+  "mobile.marketplace.skill.loadFailed": "Не удалось загрузить навык.",
   "mobile.marketplace.skill.addNamed": "Кому добавить «{name}»",
   "mobile.marketplace.skill.addToHint": "Выберите агентов, которые получат этот навык.",
   "mobile.marketplace.skill.hasIt": "Добавлен",
@@ -94,6 +94,7 @@ export const messages = {
   "mobile.marketplace.skill.doc": "SKILL.md",
   "mobile.marketplace.skill.examplePrompt": "Помогите мне использовать этот навык.",
   "mobile.marketplace.app.add": "Добавить",
+  "mobile.marketplace.app.addCustom": "Добавить своё",
   "mobile.marketplace.app.connect": "Подключить",
   "mobile.marketplace.app.connectTitle": "Подключить {name}",
   "mobile.marketplace.app.keyIntro":
@@ -103,6 +104,9 @@ export const messages = {
   "mobile.marketplace.app.stepOpen": "Откройте страницу входа {name}.",
   "mobile.marketplace.app.stepAllow": "Войдите и разрешите доступ.",
   "mobile.marketplace.app.stepReturn": "Вернитесь сюда. {name} подключится на вашем сервере.",
+  "mobile.marketplace.app.stepBlank": "Последняя страница не загрузится. Так и должно быть.",
+  "mobile.marketplace.app.stepCopy": "Нажмите на адресную строку и скопируйте весь адрес.",
+  "mobile.marketplace.app.stepPaste": "Вернитесь в OpenBot и вставьте адрес ниже.",
   "mobile.marketplace.app.openSignIn": "Открыть вход",
   "mobile.marketplace.app.keySecure": "Ключ передаётся только на ваш сервер по зашифрованному соединению.",
   "mobile.marketplace.app.connecting": "Подключение",
@@ -119,8 +123,6 @@ export const messages = {
     "Этому приложению нужен вход в браузере. Обновите OpenBot на сервере или подключите приложение на компьютере.",
   "mobile.marketplace.app.waiting": "Ожидание страницы входа…",
   "mobile.marketplace.app.openAgain": "Снова открыть страницу входа",
-  "mobile.marketplace.app.pasteHint":
-    "В конце страница открывает адрес, который не загружается. Скопируйте этот адрес и вставьте его ниже.",
   "mobile.marketplace.app.pasteLabel": "Адрес после входа",
   "mobile.marketplace.app.pasteInvalid": "Этот адрес не является концом этого входа.",
   "mobile.marketplace.app.finishSignIn": "Завершить вход",

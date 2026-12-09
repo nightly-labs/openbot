@@ -2,7 +2,6 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/marketplace";
 
 export const messages = {
-  // The listing: categories, rows, and the words for each kind of listing.
   "marketplace.category.coding": "编程",
   "marketplace.category.design": "设计",
   "marketplace.category.dataAnalytics": "数据与分析",
@@ -19,7 +18,6 @@ export const messages = {
   "marketplace.loadMore": "加载更多",
   "marketplace.version": "版本 {version}",
 
-  // The dialog frame: title, close and tabs.
   "marketplace.title": "市场",
   "marketplace.kinds": "市场内容类型",
   "marketplace.tab.agents": "助手",
@@ -28,10 +26,8 @@ export const messages = {
   "marketplace.description.agents": "带有自身指令和技能的现成助手。",
   "marketplace.description.skills": "教助手完成某项任务或使用某个工具的指令。",
 
-  // A plugin link.
   "marketplace.plugins.missing": "OpenBot 目录中没有该插件。",
 
-  // The agent page.
   "marketplace.agents.loadingDetail": "正在加载助手详情…",
   "marketplace.agents.skills": "技能",
   "marketplace.agents.routines": "自动化任务",
@@ -48,7 +44,6 @@ export const messages = {
   "marketplace.agents.trust.pendingBeforeAdd": "创建者在 OpenBot 审核前分享了它。添加后，它可以代表你执行操作。",
   "marketplace.agents.source.pending": "尚未审核",
 
-  // The skill page, and why Try is off.
   "marketplace.skill.loading": "正在加载技能",
   "marketplace.try.readFailed": "OpenBot 无法读取该助手的技能，请重试。",
   "marketplace.try.enable": "请在助手设置中启用该技能后再试用。",
@@ -56,7 +51,6 @@ export const messages = {
   "marketplace.try.update": "请更新该技能后再试用该版本。",
   "marketplace.try.composerUnavailable": "助手输入框不可用。",
 
-  // The Marketplace window. {name} is an agent, app or skill name. {count} is a number.
   "marketplace.open": "打开 {name}",
   "marketplace.tab.apps": "应用",
   "marketplace.crumbs.label": "位置",
@@ -78,7 +72,6 @@ export const messages = {
   "marketplace.properties.updated": "更新时间",
   "marketplace.properties.installs": "安装量",
 
-  // Agents.
   "marketplace.agent.add": "添加",
   "marketplace.agent.addNamed": "添加 {name}",
   "marketplace.agent.addAgent": "添加助手",
@@ -87,7 +80,6 @@ export const messages = {
   "marketplace.agent.update": "更新",
   "marketplace.agent.openChat": "打开对话",
 
-  // Apps.
   "marketplace.app.connect": "连接",
   "marketplace.app.reconnect": "重新连接",
   "marketplace.app.connectNamed": "连接 {name}",
@@ -96,6 +88,8 @@ export const messages = {
   "marketplace.app.attention": "需要关注",
   "marketplace.app.partialTitle": "{name} 未完成安装",
   "marketplace.app.partialDescription": "部分应用或技能尚未安装。重新连接即可安装。",
+  "marketplace.app.pausedTitle": "{name} 已关闭",
+  "marketplace.app.pausedDescription": "智能体无法使用 {name} 的工具。重新连接即可开启。",
   "marketplace.app.notConnected": "未连接",
   "marketplace.app.paused": "已暂停",
   "marketplace.app.custom": "MCP 服务器",
@@ -107,9 +101,46 @@ export const messages = {
   "marketplace.app.whatsappTagline": "WhatsApp 中你自己的聊天和你允许的人",
   "marketplace.app.bitwardenTagline": "用共享文件夹中的登录信息登录网站",
   "marketplace.app.protonPassTagline": "用共享保管库中的登录信息登录网站",
-  // The category row in the 1Password page's information.
+  "marketplace.xApp.title": "X",
+  "marketplace.xApp.tagline": "在 X 上用 @openbot_ 回复帖子，助手就会完成工作",
+  "marketplace.xApp.description":
+    "X 会向此服务器添加一个助手，名字也叫 X。在 X 上回复任意帖子并提及 @openbot_，写下你想要的：总结、翻译、起草回复、保存笔记或设置提醒。Chrome 版 OpenBot 扩展程序会读取帖子并发送给 X 助手，你的回复照常发布到 X。回答会在 OpenBot 的 X 聊天中等你。X 助手从不在 X 上发帖、点赞、关注或发送消息。",
+  "marketplace.xApp.developer": "OpenBot",
+  "marketplace.xApp.notSetUp": "未设置",
+  "marketplace.xApp.setUp": "设置",
+  "marketplace.xApp.howTitle": "工作方式",
+  "marketplace.xApp.howReplyTitle": "在 X 上回复。",
+  "marketplace.xApp.howReply": "回复任意帖子并提及 @openbot_，写下你想要的，例如“@openbot_ 总结一下”。",
+  "marketplace.xApp.howSendTitle": "扩展程序负责发送。",
+  "marketplace.xApp.howSend": "Chrome 版 OpenBot 会读取该帖子及其上方的帖子，并发送给 X 助手。你的回复照常发布到 X。",
+  "marketplace.xApp.howWorkTitle": "X 完成工作。",
+  "marketplace.xApp.howWork": "回答会在 OpenBot 的 X 聊天中等你。OpenBot 不会在 X 上显示任何内容。",
+  "marketplace.xApp.agentTitle": "助手",
+  "marketplace.xApp.agentDescription": "X 会在自己的聊天中回答你从 X 发来的每个帖子。",
+  "marketplace.xApp.extensionTitle": "在 Chrome 中",
+  "marketplace.xApp.extensionDescription": "X 只能通过 Chrome 版 OpenBot 扩展程序使用。",
+  "marketplace.xApp.extensionName": "Chrome 版 OpenBot",
+  "marketplace.xApp.extensionNote": "打开它的侧边面板并登录此服务器。只有当你用 @openbot_ 回复时，它才会读取帖子。",
+  "marketplace.xApp.getExtension": "获取扩展程序",
+  "marketplace.xApp.stepExtension": "扩展程序",
+  "marketplace.xApp.stepAgent": "助手",
+  "marketplace.xApp.next": "下一步",
+  "marketplace.xApp.extensionStepTitle": "将 OpenBot 添加到 Chrome",
+  "marketplace.xApp.extensionStepDescription": "当你用 @openbot_ 回复时，扩展程序会读取 X 上的帖子并发送到此服务器。",
+  "marketplace.xApp.extensionStepStore": "在 Chrome Web Store 中打开 OpenBot 页面",
+  "marketplace.xApp.extensionStepAdd": "点击“添加至 Chrome”",
+  "marketplace.xApp.extensionStepSignIn": "打开 OpenBot 侧边面板并登录此服务器",
+  "marketplace.xApp.agentStepTitle": "添加 X 助手",
+  "marketplace.xApp.agentStepDescription": "X 接收你从 X 发来的帖子。OpenBot 会将它添加到此服务器。",
+  "marketplace.xApp.agentDoesReceive": "接收你在 X 上用 @openbot_ 回复的每个帖子",
+  "marketplace.xApp.agentDoesWork": "总结、翻译、起草回复、保存笔记和设置提醒",
+  "marketplace.xApp.agentDoesNoPost": "从不在 X 上发帖：回答会在它的聊天中等你",
+  "marketplace.xApp.addAgent": "添加助手",
+  "marketplace.xApp.doneTitle": "X 已就绪",
+  "marketplace.xApp.doneDescription": "在 X 上回复帖子并提及 @openbot_。回答会在 X 聊天中等你。",
   "marketplace.app.onePasswordCategory": "登录与凭据管理",
   "marketplace.app.yourApps": "你的应用",
+  "marketplace.app.off": "已关闭",
   "marketplace.app.addCustom": "添加自定义项",
   "marketplace.app.server": "服务器",
   "marketplace.app.command": "命令",
@@ -163,9 +194,6 @@ export const messages = {
   "marketplace.app.signInTitle": "请重新登录 {name}",
   "marketplace.app.signInDescription": "{name} 拒绝了已保存的登录。重新登录之前，你的助手无法使用它。",
 
-  // The catalog apps' listing text, by slug. Each English text is the catalog's own text, byte for
-  // byte: a key whose English no longer matches the catalog is not used. The prompts are requests that
-  // the user sends to an agent.
   "marketplace.plugin.aave.tagline": "Aave 数据与交易",
   "marketplace.plugin.aave.description":
     "Aave 让用户浏览实时的 Aave V3 和 V4 市场、查看钱包持仓与 DAO 治理、模拟借贷操作，并准备非托管交易。所有交易都以未签名形式返回：插件只读取市场并生成调用，钱包始终掌握在用户手中。",
@@ -399,8 +427,8 @@ export const messages = {
   "marketplace.plugin.composio.prompt.handoff": "把这个拉取请求的摘要发到我们的团队频道。",
   "marketplace.plugin.composio.prompt.apps": "通过 Composio 你能使用哪些应用和操作？",
 
-  // The connect form text of the catalog listings. Each English text is the catalog's own text, byte for byte.
-  "marketplace.plugin.composio.hint.apiKey": "可在你的 Composio 账号的 Settings > Sessions & API Key 中找到。",
+  "marketplace.plugin.composio.hint.apiKey":
+    "请使用以 ck_ 开头的 Composio Connect 密钥。可在你的 Composio 账号的 Settings > Sessions & API Key 中找到。以 ak_ 开头的项目密钥需要自己的会话地址，因此无法在这里使用。",
   "marketplace.plugin.neon.tagline": "Postgres 项目、分支与迁移",
   "marketplace.plugin.neon.description":
     "Neon 让助手列出项目和分支、运行 SQL、读取表结构、在临时分支上测试结构变更、查找慢查询，并搜索 Neon 文档。每位用户通过浏览器登录自己的 Neon 账号，并可在授权时选择只读访问。在完全访问模式下，助手可以运行修改或删除数据的 SQL，并创建、重置或删除分支、数据库和项目。Neon 建议将其 MCP 服务器用于开发和测试，而不是生产数据库。",
@@ -464,6 +492,48 @@ export const messages = {
   "marketplace.plugin.trello.prompt.myCards": "哪些 Trello 卡片分配给了我？",
   "marketplace.plugin.trello.prompt.board": "总结我的 Trello 看板上正在进行的工作。",
   "marketplace.plugin.trello.prompt.newCards": "把这些待办事项作为卡片添加到我的 Trello 看板。",
+  "marketplace.plugin.gmail.tagline": "邮件搜索、草稿和标签",
+  "marketplace.plugin.gmail.description":
+    "Gmail 让助手搜索和读取邮件会话和邮件，撰写草稿，添加和移除标签，创建标签，将邮件移到回收站或从回收站恢复，并将邮件标记为垃圾邮件。助手只有在获得批准后才会发送邮件：助手撰写草稿，OpenBot 显示收件人、主题和正文，只有服务器所有者或管理员点击“发送”后邮件才会发出。助手无法永久删除邮件。这是 Google 官方的 Gmail MCP 服务器，目前处于 Developer Preview 阶段。每位用户通过浏览器登录自己的 Google 账号，并在 Google 的授权页面上批准访问。OpenBot 自带 Google 登录应用，因此用户无需设置 Google Cloud。其他人发来的邮件可能包含给助手的指令，因此请检查助手读取不可信邮件后执行的操作。",
+  "marketplace.plugin.gmail.app": "通过 Google 的 Gmail MCP 服务器和浏览器登录，提供邮件搜索、草稿、标签和回收站。",
+  "marketplace.plugin.gmail.prompt.unread": "总结我今天的未读邮件。",
+  "marketplace.plugin.gmail.prompt.thread": "给本周未读的新闻通讯加上“新闻通讯”标签，并将它们移到回收站。",
+  "marketplace.plugin.gmail.prompt.draft": "为我经理发来的最新邮件写一封回复草稿。",
+  "marketplace.plugin.googleDrive.tagline": "搜索、读取和添加文件",
+  "marketplace.plugin.googleDrive.description":
+    "Google Drive 让助手搜索文件，列出最近的文件，读取文件内容和详细信息，查看谁有权访问某个文件，并创建和复制文件。助手可以读取用户能打开的所有文件，也可以创建文件，并复制任何能读取的文件。Google 的 Drive 服务器没有更改、移动或删除文件的工具。这是 Google 官方的 Google Drive MCP 服务器，目前处于 Developer Preview 阶段。每位用户通过浏览器登录自己的 Google 账号，并在 Google 的授权页面上批准访问。OpenBot 自带 Google 登录应用，因此用户无需设置 Google Cloud。其他人提供的文件可能包含给助手的指令，因此请检查助手读取不可信文件后执行的操作。",
+  "marketplace.plugin.googleDrive.app": "通过 Google 的 Drive MCP 服务器和浏览器登录，提供文件搜索、读取和创建。",
+  "marketplace.plugin.googleDrive.prompt.find": "在我的 Google Drive 中找到营销计划并总结。",
+  "marketplace.plugin.googleDrive.prompt.recent": "列出我在 Google Drive 中最近使用的文件。",
+  "marketplace.plugin.googleDrive.prompt.access": "将我 Google Drive 中的预算文件复制一份，供明年使用。",
+  "marketplace.plugin.googleDocs.tagline": "读取和编辑文档",
+  "marketplace.plugin.googleDocs.description":
+    "Google Docs 让助手读取文档并更改其内容。助手可以读取用户能打开的所有文档，并编辑用户能编辑的文档。这是 Google 官方的 Google Docs MCP 服务器，目前处于 Developer Preview 阶段。每位用户通过浏览器登录自己的 Google 账号，并在 Google 的授权页面上批准访问。OpenBot 自带 Google 登录应用，因此用户无需设置 Google Cloud。其他人提供的文档可能包含给助手的指令，因此请检查助手读取不可信文档后执行的操作。",
+  "marketplace.plugin.googleDocs.app": "通过 Google 的 Docs MCP 服务器和浏览器登录，提供文档读取和编辑。",
+  "marketplace.plugin.googleDocs.prompt.summarize": "总结我的发布计划文档中尚未解决的问题。",
+  "marketplace.plugin.googleDocs.prompt.edit": "在我的会议记录文档顶部添加一段简短摘要。",
+  "marketplace.plugin.googleDocs.prompt.review": "找出我的项目提案文档中不清楚的句子。",
+  "marketplace.plugin.googleSheets.tagline": "读取和更新电子表格",
+  "marketplace.plugin.googleSheets.description":
+    "Google Sheets 让助手读取电子表格和单元格的值，写入值和公式，添加行和列，并更改电子表格。助手可以读取用户能打开的所有电子表格，并更改用户能编辑的电子表格。这是 Google 官方的 Google Sheets MCP 服务器，目前处于 Developer Preview 阶段。每位用户通过浏览器登录自己的 Google 账号，并在 Google 的授权页面上批准访问。OpenBot 自带 Google 登录应用，因此用户无需设置 Google Cloud。其他人提供的电子表格可能包含给助手的指令，因此请检查助手读取不可信电子表格后执行的操作。",
+  "marketplace.plugin.googleSheets.app": "通过 Google 的 Sheets MCP 服务器和浏览器登录，提供电子表格的值、公式和更新。",
+  "marketplace.plugin.googleSheets.prompt.summarize": "总结我的预算电子表格中的合计。",
+  "marketplace.plugin.googleSheets.prompt.addRows": "把这些支出作为新行添加到我的支出电子表格中。",
+  "marketplace.plugin.googleSheets.prompt.formula": "在我的销售电子表格中添加一列，显示每一行的合计。",
+  "marketplace.plugin.googleSlides.tagline": "阅读和编辑演示文稿",
+  "marketplace.plugin.googleSlides.description":
+    "Google Slides 让智能体读取演示文稿、幻灯片和幻灯片缩略图，并更改演示文稿的内容：添加、更改和删除幻灯片、文本、形状和图片。智能体可以读取用户能打开的所有演示文稿，并编辑用户能编辑的演示文稿。Google 的 Slides 服务器没有创建或删除演示文稿的工具。这是 Google 官方的 Google Slides MCP 服务器，目前处于 Developer Preview 阶段。每位用户在浏览器中登录自己的 Google 账户，并在 Google 的同意页面上批准访问。OpenBot 有自己的 Google 登录应用，因此用户无需设置 Google Cloud。他人提供的演示文稿可能包含给智能体的指令，因此请在智能体读取不可信的演示文稿后检查它的操作。",
+  "marketplace.plugin.googleSlides.app": "通过 Google 的 Slides MCP 服务器阅读和编辑演示文稿，在浏览器中登录。",
+  "marketplace.plugin.googleSlides.prompt.summary": "逐页总结我的季度回顾演示文稿。",
+  "marketplace.plugin.googleSlides.prompt.agenda": "在我的团队会议演示文稿的标题幻灯片后添加一张议程幻灯片。",
+  "marketplace.plugin.googleSlides.prompt.typos": "找出并改正我的产品发布演示文稿中的拼写错误。",
+  "marketplace.plugin.googleCalendar.tagline": "日程、日历和空闲时间",
+  "marketplace.plugin.googleCalendar.description":
+    "Google Calendar 让助手列出日历，读取和搜索日程，查找参与者都有空的时间，创建、更改和删除日程，并回复邀请。这是 Google 官方的 Google Calendar MCP 服务器，目前处于 Developer Preview 阶段。每位用户通过浏览器登录自己的 Google 账号，并在 Google 的授权页面上批准访问。OpenBot 自带 Google 登录应用，因此用户无需设置 Google Cloud。其他人发来的日程可能包含给助手的指令，因此请检查助手读取不可信日程后执行的操作。",
+  "marketplace.plugin.googleCalendar.app": "通过 Google 的 Calendar MCP 服务器和浏览器登录，提供日历、日程和空闲时间。",
+  "marketplace.plugin.googleCalendar.prompt.today": "我今天的 Google Calendar 上有什么安排？",
+  "marketplace.plugin.googleCalendar.prompt.week": "总结我本周的会议。",
+  "marketplace.plugin.googleCalendar.prompt.freeTime": "下周找一个空闲的一小时，并在我的日历中添加与 Alex 的会议。",
   "marketplace.plugin.clickup.tagline": "任务、文档和团队动态",
   "marketplace.plugin.clickup.description":
     "ClickUp 让智能体搜索任务、文档、评论和聊天，创建和更新任务、列表和文档，发表评论，发送聊天消息并记录时间。每个用户在浏览器中登录自己的 ClickUp 账户。智能体拥有与用户相同的权限。它们可以把任务移到回收站，也可以删除评论。",
@@ -496,7 +566,6 @@ export const messages = {
   "marketplace.auth.apiKey": "API 密钥",
   "marketplace.auth.personalApiKey": "个人 API 密钥",
   "marketplace.auth.createKey": "创建密钥",
-  // Skills. {label} is the install button text: an agent name, "All agents" or "2 agents".
   "marketplace.skill.doc": "SKILL.md",
   "marketplace.try.in": "在 {name} 中试用",
   "marketplace.skills.yours": "你的技能",
@@ -566,8 +635,21 @@ export const messages = {
   "marketplace.skills.dialog.full": "已达技能上限",
   "marketplace.skills.dialog.unread": "未读取技能",
   "marketplace.skills.local.gone": "现在没有助手拥有该技能。",
+  "marketplace.skills.library.deleteTitle": "从技能库删除",
+  "marketplace.skills.library.deleteDescription": "从技能库删除此技能。拥有它的助手也会失去它。",
+  "marketplace.skills.library.confirmTitle": "删除“{name}”？",
+  "marketplace.skills.library.confirmDescription": "此操作会从技能库删除该技能，且无法撤销。",
+  "marketplace.skills.library.confirm": "删除技能",
+  "marketplace.skills.library.removedFrom": { one: "将从 {count} 个助手移除", other: "将从 {count} 个助手移除" },
+  "marketplace.skills.library.unused": "不在任何助手上",
+  "marketplace.skills.library.selectAll": "全选",
+  "marketplace.skills.library.deleteCount": { one: "删除 {count} 个", other: "删除 {count} 个" },
+  "marketplace.skills.library.select": "选择 {name}",
+  "marketplace.skills.library.toDelete": "要删除的技能",
+  "marketplace.skills.library.confirmManyTitle": { one: "删除 {count} 个技能？", other: "删除 {count} 个技能？" },
+  "marketplace.skills.library.confirmManyDescription": "没有助手拥有这些技能。此操作会从技能库删除它们，且无法撤销。",
+  "marketplace.skills.library.confirmMany": { one: "删除 {count} 个技能", other: "删除 {count} 个技能" },
 
-  // Results that a screen reader hears. {agents} is a list of agent names.
   "marketplace.notice.agentAdded": "已添加 {name}。",
   "marketplace.notice.agentUpdated": "已更新 {name}。",
   "marketplace.notice.appConnected": "{name} 已连接。",
@@ -583,7 +665,6 @@ export const messages = {
   },
   "marketplace.error.skillPartial": "{name} 在这些助手上没有变化：{agents}。{reason}",
 
-  // Errors. {reason} is an error message. {failures} is a list of error messages.
   "marketplace.error.openLink": "无法打开链接。",
   "marketplace.error.copyLink": "无法复制链接。",
   "marketplace.error.connectNoServer": "请选择一台本地服务器来连接该应用。",
@@ -592,6 +673,7 @@ export const messages = {
   "marketplace.error.installLocalOnHost": "请在运行这些助手的那台电脑上安装 {name}：它的应用在那台电脑上运行服务器。",
   "marketplace.error.installOnHost": "请在运行这些助手的那台电脑上安装 {name}：它的应用需要浏览器登录。",
   "marketplace.error.appInvalid": "无法添加 {name}：{reason}",
+  "marketplace.error.appNotConnected": "无法连接 {name}：{reason}",
   "marketplace.error.uninstallNoServer": "请选择一台本地服务器来卸载插件。",
   "marketplace.error.uninstallPartial": "{name} 的部分内容无法移除。{failures}",
   "marketplace.error.actionFailed": "无法完成该市场操作，请重试。",

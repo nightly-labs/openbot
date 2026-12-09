@@ -6,19 +6,28 @@ import {
   Button,
   Checkbox,
   CircleCheck,
+  ConfirmDialog,
   Dialog,
   Input,
+  ItemGroup,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SwitchField,
 } from "@openbot/ui";
 import { createEffect, createMemo, createSignal, createUniqueId, For, Show, untrack } from "solid-js";
 import { useText } from "../../text";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { ServerLogo } from "../servers/ServerLogo";
-import { NotMoved, TransferAlert, TransferNotes } from "./InstanceTransferView";
+import {
+  NotMoved,
+  TransferAlert,
+  TransferNotes,
+  TransferUploadProgress,
+  type TransferUploadState,
+} from "./InstanceTransferView";
 
 export type CopyAgentsAgent = Pick<InstanceTransferAgent, "id" | "name" | "avatarSeed" | "avatarHue" | "avatarUrl">;
 
@@ -32,40 +41,33 @@ export interface CopyAgentsServer {
 export type CopyAgentsPhase = "idle" | "copying" | "done";
 
 export interface CopyAgentsDialogProps {
-  /** The servers that the user can copy from and to. */
   servers: readonly CopyAgentsServer[];
   fromId: string;
   toId: string | null;
   onFromChange: (serverId: string) => void;
   onToChange: (serverId: string) => void;
-  /** The agents of each side, or null while they load. */
   fromAgents: readonly CopyAgentsAgent[] | null;
   toAgents: readonly CopyAgentsAgent[] | null;
-  /** The agents of a side could not be read. */
   loadError: string | null;
   phase: CopyAgentsPhase;
+  progress?: TransferUploadState | null | undefined;
   result: InstanceTransferResult | null;
   error: string | null;
+  includeFiles: boolean;
+  onIncludeFilesChange: (includeFiles: boolean) => void;
   onCopy: (agentIds: string[]) => void;
-  /** Opens the destination server. Absent when the app cannot open it from here. */
   onOpenServer?: (() => void) | undefined;
   onClose: () => void;
 }
 
-/** A search field shows when a server has more agents than this. */
 const SEARCH_FROM = 8;
 
-/**
- * Server settings > Transfer > Copy to another server. The source server and its agents are on the
- * left; the destination server and the agents it will have are on the right.
- */
 export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
   const { t } = useText();
   const id = `copy-agents-${createUniqueId()}`;
   const [mount, setMount] = createSignal<Element>();
   const [excluded, setExcluded] = createSignal<ReadonlySet<string>>(new Set());
   const [query, setQuery] = createSignal("");
-  // A new source starts with all of its agents selected.
   createEffect(
     () => props.fromId,
     () => {
@@ -80,7 +82,16 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
     return text ? agents().filter((agent) => agent.name.toLowerCase().includes(text)) : agents();
   });
   const takenNames = createMemo(() => new Set((props.toAgents ?? []).map((agent) => agent.name.toLowerCase())));
+  const duplicates = createMemo(() => selected().filter((agent) => takenNames().has(agent.name.toLowerCase())));
+  const [confirmingDuplicates, setConfirmingDuplicates] = createSignal(false);
+  const startCopy = () => props.onCopy(selected().map((agent) => agent.id));
+  const readingDestination = () => props.toAgents === null && !props.loadError;
   const busy = () => props.phase === "copying";
+  const uploading = () => (busy() ? props.progress : null);
+  const sendingFile = () => {
+    const progress = uploading();
+    return progress ? progress.sent < progress.total : false;
+  };
   const done = () => props.phase === "done";
   const from = () => props.servers.find((server) => server.id === props.fromId) ?? null;
   const to = () => props.servers.find((server) => server.id === props.toId) ?? null;
@@ -91,11 +102,10 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
     setExcluded(next);
   };
   const allChecked = () => agents().length > 0 && selected().length === agents().length;
-  // Named functions, not ternaries in component props: a tracked read of such a prop halts Solid.
   const doneResult = () => (done() ? props.result : null);
   const doneVariant = () => (props.onOpenServer ? "ghost" : "default");
 
-  return (
+  const dialog = (
     <Dialog.Root
       open
       modal
@@ -229,13 +239,37 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
                   </Show>
                 </section>
               </div>
+              <Show when={!done()}>
+                <ItemGroup class="settings-modal-card">
+                  <SwitchField
+                    class="settings-modal-row"
+                    checked={props.includeFiles}
+                    disabled={busy()}
+                    onChange={(on: boolean) => props.onIncludeFilesChange(on)}
+                    label={t("settings.transfer.part.files")}
+                    description={t("settings.transfer.part.filesDescription")}
+                  />
+                </ItemGroup>
+              </Show>
               <Show when={props.loadError}>
                 {(message) => <TransferAlert title={t("settings.transfer.copy.loadFailed")} description={message()} />}
               </Show>
               <Show when={props.error}>
                 {(message) => <TransferAlert title={t("settings.transfer.copy.failed")} description={message()} />}
               </Show>
-              <Show when={doneResult()} fallback={<NotMoved text="settings.transfer.copy.notCopied" />}>
+              <Show when={uploading()}>{(progress) => <TransferUploadProgress progress={progress()} />}</Show>
+              <Show
+                when={doneResult()}
+                fallback={
+                  <NotMoved
+                    text={
+                      props.includeFiles
+                        ? "settings.transfer.copy.notCopied"
+                        : "settings.transfer.copy.notCopiedNoFiles"
+                    }
+                  />
+                }
+              >
                 {(result) => <CopyResult result={result()} server={to()?.name ?? ""} />}
               </Show>
             </div>
@@ -249,10 +283,12 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
                     </Button>
                     <Button
                       type="button"
-                      disabled={!to() || selected().length === 0}
+                      disabled={!to() || selected().length === 0 || readingDestination()}
                       loading={busy()}
-                      loadingLabel={t("settings.transfer.copy.copying")}
-                      onClick={() => props.onCopy(selected().map((agent) => agent.id))}
+                      loadingLabel={t(
+                        sendingFile() ? "settings.transfer.upload.sending" : "settings.transfer.copy.copying",
+                      )}
+                      onClick={() => (duplicates().length > 0 ? setConfirmingDuplicates(true) : startCopy())}
                     >
                       {t("settings.transfer.copy.submit", { count: selected().length })}
                     </Button>
@@ -276,6 +312,30 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
       </Dialog.Portal>
     </Dialog.Root>
   );
+  return (
+    <>
+      {dialog}
+      <ConfirmDialog
+        open={confirmingDuplicates()}
+        tone="default"
+        initialFocus="cancel"
+        title={t("settings.transfer.copy.duplicatesTitle")}
+        description={t("settings.transfer.copy.duplicatesDescription", {
+          server: to()?.name ?? "",
+          names: duplicates()
+            .map((agent) => agent.name)
+            .join(", "),
+        })}
+        cancelLabel={t("common.cancel")}
+        confirmLabel={t("settings.transfer.copy.duplicatesConfirm")}
+        onCancel={() => setConfirmingDuplicates(false)}
+        onConfirm={() => {
+          setConfirmingDuplicates(false);
+          startCopy();
+        }}
+      />
+    </>
+  );
 }
 
 function ServerName(props: { server: CopyAgentsServer }) {
@@ -296,8 +356,6 @@ function ServerSelect(props: {
   mount: Element | undefined;
 }) {
   const { t } = useText();
-  // A new array only when a server changes: Kobalte loops on a new options array from each write,
-  // and the server list gets a new array on each status change.
   const key = createMemo(() =>
     props.servers.map((server) => `${server.id}\n${server.name}\n${server.logoUrl ?? ""}`).join("\n"),
   );

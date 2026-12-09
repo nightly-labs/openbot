@@ -1,15 +1,5 @@
 import { BENCHMARK_SOURCES, type MatchupComparison } from "./comparison";
 
-// Every statement about Claude Code here is taken from code.claude.com, claude.com and
-// the Claude help center. Every statement about Antigravity is taken from
-// antigravity.google, gemini.google, Google's developers blog and the ACP registry
-// entry that Google LLC publishes. Each page used is in `sources`. The benchmark
-// numbers are read by hand from the Artificial Analysis Coding Agent Index. Where the
-// sources state nothing, the text says so. Check them again, and move `checkedAt`,
-// whenever this file changes. Gemini CLI stopped serving Google AI Pro, Ultra and free
-// users on 18 June 2026, and Google sends them to Antigravity CLI: that is why this
-// page compares Antigravity and not Gemini CLI.
-
 const CLAUDE_CODE_DOCS = "https://code.claude.com/docs/en";
 const ANTIGRAVITY_DOCS = "https://antigravity.google/docs";
 
@@ -20,10 +10,10 @@ export const CLAUDE_CODE_VS_ANTIGRAVITY: MatchupComparison = {
     { name: "Antigravity", mark: "antigravity", provider: "antigravity" },
   ],
   answer:
-    "Pick Claude Code if you pay for Claude and want the stronger agent today. Pick Antigravity if you want Gemini, a free plan to start, and Claude models thrown in on Google AI Pro or Ultra. Antigravity's best score comes from a Gemini model that isn't public yet.",
+    "Pick Claude Code if you already use Claude and want its coding agent in your terminal or editor. Pick Antigravity if you want Gemini, a free plan to start, or a choice of Gemini and Claude models on eligible plans.",
   chooseA: [
     "You already pay for Claude.",
-    "You want the top score on the Artificial Analysis index: 68, with Sonnet 5.5 at max effort.",
+    "You want access to Anthropic's Claude models through Claude Code.",
     "Some work should run in Anthropic's cloud while your computer is off.",
     "You'd like a real phone app, on iPhone and Android, to follow sessions.",
   ],
@@ -37,14 +27,14 @@ export const CLAUDE_CODE_VS_ANTIGRAVITY: MatchupComparison = {
       icon: "cpu",
       topic: "Models",
       a: "Claude models: Opus 5.5 is the default, with Sonnet, Haiku and Fable models.",
-      b: "Gemini 3.8 Flash is the default, with other Gemini models. Claude Sonnet 5.5 and Opus 5.5 on Pro and Ultra.",
+      b: "Gemini models, including Gemini 4 Neon and Argon on eligible plans. Claude Sonnet 5.5 and Opus 5.5 are available on eligible paid plans.",
       better: "b",
     },
     {
       icon: "laptop",
       topic: "Where agents work",
       a: "On your computer, or in cloud sessions that run in virtual machines that Anthropic manages.",
-      b: "On your computer. Remote Control connects a browser to it. A cloud agent is a separate Gemini API product.",
+      b: "On your computer or in Google-managed Remote Agents on eligible personal plans. Remote Control connects to your own running computer.",
     },
     {
       icon: "lock",
@@ -56,15 +46,15 @@ export const CLAUDE_CODE_VS_ANTIGRAVITY: MatchupComparison = {
     {
       icon: "tag",
       topic: "Plans and price",
-      a: "Pro $20 a month, or $17 billed yearly. Max $100 or $200, and Team seats $25, or $20 billed yearly. The free plan does not include Claude Code.",
-      b: "A free plan with weekly limits. Google AI Pro $19.99 a month, and AI Ultra $99.99 or $199.99. Enterprise through Google Cloud.",
+      a: "Pro $20 a month, or $17 billed yearly. Max $100, Ultra $200, and Team Standard seats $25, or $20 billed yearly. The free plan does not include Claude Code.",
+      b: "Free and paid Google AI plans with different usage limits. Enterprise and Google Cloud billing are also available.",
       better: "b",
     },
     {
       icon: "puzzle",
       topic: "Own API key",
       a: "An Anthropic API key works, and so do Amazon Bedrock, Google Cloud and Microsoft Foundry.",
-      b: "No own key or endpoint for more limits. The IDE extensions can sign in with a Gemini API key.",
+      b: "The CLI supports Gemini API keys with separate API billing. The desktop app also supports Google Cloud pay-as-you-go.",
       better: "a",
     },
     {
@@ -83,7 +73,7 @@ export const CLAUDE_CODE_VS_ANTIGRAVITY: MatchupComparison = {
     {
       icon: "folder",
       topic: "Your data",
-      a: "On Pro and Max, Anthropic trains on your chats only when you turn the setting on. Team, Enterprise and the API: no training by default.",
+      a: "On Pro, Max and Ultra, Anthropic trains on your chats only when you turn the setting on. Team, Enterprise and the API: no training by default.",
       b: "On personal plans, Google can use your interactions to improve its products, and people can review them. You can opt out. Enterprise: no training.",
       better: "a",
     },
@@ -106,50 +96,40 @@ export const CLAUDE_CODE_VS_ANTIGRAVITY: MatchupComparison = {
     "OpenBot runs Claude Code and Gemini on your computer, each signed in with your own plan: Claude Code with Claude, Gemini with Google AI Pro or Ultra through Google's Antigravity CLI. Give each one a job. They pass work to each other in a shared channel, and you can follow along from your phone. When one plan hits its limit, the agent can move to a backup model on the other. Move an agent from one to the other and it keeps its role, workspace and conversation.",
   benchmark: {
     takeaway:
-      "Claude Code leads with 68. Antigravity's best run scores 64, but it uses Gemini 4 Argon, which you can't use yet. Gemini 3.8 Flash, Antigravity's default model, scores 42 for $2.47 and 12 minutes a task. Artificial Analysis tested it through the Antigravity SDK, not the CLI, so read that row with care.",
+      "In the 27 November snapshot of the Artificial Analysis Coding Agent Index v2.1, Antigravity CLI reached 59 with Gemini 4 Neon at extra high effort. Claude Code reached 58 with Fable 5.2 at extra high effort. These scores and average API costs apply to the tested configurations.",
     rows: [
-      {
-        agent: "claude-code",
-        name: "Claude Code",
-        model: "Sonnet 5.5 (max)",
-        score: 68,
-        costUsd: 14.19,
-        minutes: 87.4,
-      },
-      { agent: "claude-code", name: "Claude Code", model: "Opus 5.5 (max)", score: 66, costUsd: 13.04, minutes: 64.5 },
-      { agent: "claude-code", name: "Claude Code", model: "Sonnet 5.5 (xhigh)", score: 63, costUsd: 3.33, minutes: 27 },
       {
         agent: "antigravity",
         name: "Antigravity CLI",
-        model: "Gemini 4 Argon (high)",
-        score: 64,
-        costUsd: 5.84,
-        minutes: 34.5,
-        note: "Not public yet",
+        model: "Gemini 4 Neon (xhigh)",
+        score: 59,
+        costUsd: 6.86,
+        minutes: 30.5,
       },
       {
-        agent: "antigravity",
-        name: "Antigravity SDK",
-        model: "Gemini 3.8 Flash (high)",
-        score: 42,
-        costUsd: 2.47,
-        minutes: 11.7,
-        note: "Tested with the SDK, not the CLI",
+        agent: "claude-code",
+        name: "Claude Code",
+        model: "Fable 5.2 (xhigh)",
+        score: 58,
+        costUsd: 15.47,
+        minutes: 53.3,
       },
+      { agent: "claude-code", name: "Claude Code", model: "Fable 5.2 (high)", score: 58, costUsd: 7.51, minutes: 31.3 },
+      { agent: "claude-code", name: "Claude Code", model: "Opus 5.5 (max)", score: 58, costUsd: 12.61, minutes: 65.3 },
     ],
-    checkedAt: "2026-10-03",
+    checkedAt: "2026-11-27",
   },
   sections: [
     {
       title: "Models and the plans you pay for",
-      a: "Claude Code is built for Claude's models, with Opus 5.5 as the default on paid plans. Pro is $20 a month ($17 billed yearly), Max is $100 or $200, and Team seats are $25 ($20 yearly). The free Claude plan doesn't include Claude Code. It also works with an Anthropic API key, Amazon Bedrock, Google Cloud and Microsoft Foundry.",
-      b: "Antigravity uses Gemini 3.8 Flash for local agents by default. Gemini 3.7 Flash, 3.6 Flash and 3.1 Pro are on every plan, and Claude Sonnet 5.5 and Opus 5.5 come with paid Pro and Ultra. The free plan has weekly limits. Google AI Pro is $19.99 a month and AI Ultra is $99.99 or $199.99 in the US. Limits reset every five hours, up to a weekly cap, and your own API key can't raise them. Two model families for one price is hard to beat.",
+      a: "Claude Code uses Claude models. Pro is $20 a month ($17 billed yearly), Max is $100, and Ultra is $200. Team Standard seats are $25 a month or $20 billed yearly. Verified Ultra accounts have no five-hour limit and still have a weekly limit. Claude Code also works with an Anthropic API key, Amazon Bedrock, Google Cloud and Microsoft Foundry.",
+      b: "Antigravity offers a free plan and paid Google AI plans. Model access and limits depend on your plan. Gemini 4 Neon is the default Orchestrator planner where available. Gemini 4 Argon and Claude Sonnet 5.5 and Opus 5.5 are available on eligible plans. You can also use a Gemini API key in the CLI or Google Cloud pay-as-you-go in the desktop app.",
       better: "b",
     },
     {
       title: "Where the work happens",
       a: "Claude Code runs on your computer by default. Its sandbox stays off until you turn it on, and native Windows doesn't have one. Cloud sessions run in an isolated VM that Anthropic manages. From the Claude phone app, you follow cloud sessions and control the ones on your computer.",
-      b: "Antigravity runs its agents on your computer, in a terminal sandbox that's on by default on macOS and Linux. Remote Control lets you drive a session from any web browser, but the agent still runs on your machine. Google's only cloud version is Managed Agents, a separate Gemini API product.",
+      b: "Antigravity can run on your computer, with its terminal sandbox on by default on macOS and Linux. Remote Control lets you reach your running computer from a browser. Remote Agents run on Google-managed infrastructure and keep working while your computer is off. Google is introducing Remote Agents gradually for personal Google AI Pro and Ultra accounts. Gemini API Managed Agents is a separate product.",
     },
     {
       title: "Parallel work and teams",
@@ -158,7 +138,7 @@ export const CLAUDE_CODE_VS_ANTIGRAVITY: MatchupComparison = {
     },
     {
       title: "Data and privacy",
-      a: "On Free, Pro and Max, Anthropic trains on your data only if you turn the setting on. With it on, data is kept for 5 years. With it off, 30 days. Team, Enterprise and the API aren't used for training unless you opt in.",
+      a: "On personal Claude plans, Anthropic trains on your data only if you turn the setting on. With it on, data is kept for 5 years. With it off, 30 days. Team, Enterprise and the API aren't used for training unless you opt in.",
       b: "On personal plans, Google records your interactions, uses them to improve its products and machine learning, and lets human reviewers read them. You can opt out in settings. On Enterprise, Google never trains its foundation models on your code, prompts or transcripts, and you can keep data in the US or the EU. Google gives no retention period. Opt-in beats opt-out, so Claude Code takes this one.",
       better: "a",
     },
@@ -172,7 +152,7 @@ export const CLAUDE_CODE_VS_ANTIGRAVITY: MatchupComparison = {
     {
       question: "Which is better for coding, Claude Code or Antigravity?",
       answer:
-        "On the Artificial Analysis Coding Agent Index, Claude Code scores 68 with Sonnet 5.5 at max effort. Antigravity reaches 64 only with Gemini 4 Argon, which isn't public yet. Antigravity is the better deal if you want a free plan, or Gemini and Claude on one subscription.",
+        "In the November 2026 Artificial Analysis snapshot, the listed Antigravity and Claude Code runs scored within one point of each other. Compare the specific model, effort, cost and time. Antigravity offers a free plan and access to Gemini and Claude models on eligible plans.",
     },
     {
       question: "Can I use Claude Code and Antigravity together?",
@@ -182,12 +162,12 @@ export const CLAUDE_CODE_VS_ANTIGRAVITY: MatchupComparison = {
     {
       question: "Can I use Claude models in Antigravity?",
       answer:
-        "Yes, on paid plans. Claude Sonnet 5.5 and Opus 5.5 come with Google AI Pro (not the trial) and Ultra. They're not on the free plan or Enterprise.",
+        "Yes. Google lists Claude Sonnet 5.5 and Opus 5.5 on eligible Google AI Pro, Ultra and Enterprise plans. Some lower plans offer earlier Claude models. Check the current model list for your plan and client.",
     },
     {
       question: "How much do Claude Code and Antigravity cost?",
       answer:
-        "Claude Code needs a paid Claude plan: Pro is $20 a month ($17 billed yearly), and Max is $100 or $200. Antigravity has a free plan with weekly limits. Google AI Pro is $19.99 a month in the US, and AI Ultra is $99.99 or $199.99.",
+        "Claude Code is available with paid Claude plans or through the API. Claude Pro costs $20 a month or about $17 billed yearly. Max costs $100 and Ultra $200 a month. Antigravity has a free plan and paid plans with higher limits. Check Google's subscription page for local prices.",
     },
     {
       question: "Do Claude Code and Antigravity train on my code?",
@@ -215,6 +195,9 @@ export const CLAUDE_CODE_VS_ANTIGRAVITY: MatchupComparison = {
     { label: "Antigravity pricing", url: "https://antigravity.google/pricing" },
     { label: "Antigravity sandbox", url: `${ANTIGRAVITY_DOCS}/sandbox/` },
     { label: "Antigravity Remote Control", url: `${ANTIGRAVITY_DOCS}/remote-control/` },
+    { label: "Antigravity Remote Agents", url: `${ANTIGRAVITY_DOCS}/remote-agents` },
+    { label: "Antigravity CLI and Gemini API keys", url: `${ANTIGRAVITY_DOCS}/install` },
+    { label: "Antigravity pay-as-you-go", url: `${ANTIGRAVITY_DOCS}/pay-as-you-go` },
     { label: "Antigravity CLI reference", url: `${ANTIGRAVITY_DOCS}/cli/reference/` },
     { label: "Antigravity enterprise", url: `${ANTIGRAVITY_DOCS}/enterprise/` },
     { label: "Antigravity FAQ", url: `${ANTIGRAVITY_DOCS}/faq/` },
@@ -232,5 +215,5 @@ export const CLAUDE_CODE_VS_ANTIGRAVITY: MatchupComparison = {
     { label: "Gemini API managed agents", url: "https://ai.google.dev/gemini-api/docs/antigravity-agent" },
     ...BENCHMARK_SOURCES,
   ],
-  checkedAt: "2026-10-03",
+  checkedAt: "2026-11-29",
 };

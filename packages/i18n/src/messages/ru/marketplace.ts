@@ -114,6 +114,8 @@ export const messages = {
   "marketplace.app.attention": "Требует внимания",
   "marketplace.app.partialTitle": "{name}: установка не завершена",
   "marketplace.app.partialDescription": "Часть приложений или навыков не установлена. «Переподключить» установит их.",
+  "marketplace.app.pausedTitle": "{name} выключено",
+  "marketplace.app.pausedDescription": "Агенты не получают инструменты {name}. «Переподключить» включит его.",
   "marketplace.app.notConnected": "Не подключено",
   "marketplace.app.paused": "Приостановлено",
   "marketplace.app.custom": "Сервер MCP",
@@ -125,8 +127,52 @@ export const messages = {
   "marketplace.app.whatsappTagline": "Свой чат и разрешённые люди в WhatsApp",
   "marketplace.app.bitwardenTagline": "Вход на сайты с учётными данными из общей папки",
   "marketplace.app.protonPassTagline": "Вход на сайты с учётными данными из общего хранилища",
+  "marketplace.xApp.title": "X",
+  "marketplace.xApp.tagline": "Ответьте на пост в X с @openbot_, и агент сделает всю работу",
+  "marketplace.xApp.description":
+    "X добавляет на этот сервер одного агента, который тоже называется X. В X ответьте на любой пост и упомяните @openbot_ с тем, что нужно: кратко пересказать, перевести, набросать ответ, сохранить заметку или поставить напоминание. Расширение OpenBot для Chrome читает пост и отправляет его агенту X, а X публикует ваш ответ как обычно. Ответ ждёт в чате X в OpenBot. Агент X никогда не публикует посты, не ставит лайки, не подписывается и не отправляет сообщения в X.",
+  "marketplace.xApp.developer": "OpenBot",
+  "marketplace.xApp.notSetUp": "Не настроено",
+  "marketplace.xApp.setUp": "Настроить",
+  "marketplace.xApp.howTitle": "Как это работает",
+  "marketplace.xApp.howReplyTitle": "Ответьте в X.",
+  "marketplace.xApp.howReply":
+    "Ответьте на любой пост и упомяните @openbot_ с тем, что нужно, например «@openbot_ перескажи кратко».",
+  "marketplace.xApp.howSendTitle": "Расширение отправляет его.",
+  "marketplace.xApp.howSend":
+    "OpenBot для Chrome читает пост и посты над ним и отправляет их агенту X. X публикует ваш ответ как обычно.",
+  "marketplace.xApp.howWorkTitle": "X делает работу.",
+  "marketplace.xApp.howWork": "Ответ ждёт в чате X в OpenBot. В X ничего от OpenBot не появляется.",
+  "marketplace.xApp.agentTitle": "Агент",
+  "marketplace.xApp.agentDescription": "X отвечает на каждый пост, отправленный из X, в своём чате.",
+  "marketplace.xApp.extensionTitle": "В Chrome",
+  "marketplace.xApp.extensionDescription": "X работает только через расширение OpenBot для Chrome.",
+  "marketplace.xApp.extensionName": "OpenBot для Chrome",
+  "marketplace.xApp.extensionNote":
+    "Откройте его боковую панель и войдите на этот сервер. Оно читает пост, только когда вы отвечаете с @openbot_.",
+  "marketplace.xApp.getExtension": "Получить расширение",
+  "marketplace.xApp.stepExtension": "Расширение",
+  "marketplace.xApp.stepAgent": "Агент",
+  "marketplace.xApp.next": "Далее",
+  "marketplace.xApp.extensionStepTitle": "Добавьте OpenBot в Chrome",
+  "marketplace.xApp.extensionStepDescription":
+    "Расширение читает пост в X, когда вы отвечаете с @openbot_, и отправляет его на этот сервер.",
+  "marketplace.xApp.extensionStepStore": "Откройте страницу OpenBot в Chrome Web Store",
+  "marketplace.xApp.extensionStepAdd": "Нажмите «Установить»",
+  "marketplace.xApp.extensionStepSignIn": "Откройте боковую панель OpenBot и войдите на этот сервер",
+  "marketplace.xApp.agentStepTitle": "Добавьте агента X",
+  "marketplace.xApp.agentStepDescription":
+    "X получает посты, которые вы отправляете из X. OpenBot добавит его на этот сервер.",
+  "marketplace.xApp.agentDoesReceive": "Получает каждый пост, на который вы отвечаете в X с @openbot_",
+  "marketplace.xApp.agentDoesWork":
+    "Пересказывает, переводит, пишет черновики ответов, сохраняет заметки и ставит напоминания",
+  "marketplace.xApp.agentDoesNoPost": "Никогда не публикует в X: ответ ждёт в его чате",
+  "marketplace.xApp.addAgent": "Добавить агента",
+  "marketplace.xApp.doneTitle": "X готов",
+  "marketplace.xApp.doneDescription": "Ответьте на пост в X и упомяните @openbot_. Ответ ждёт в чате X.",
   "marketplace.app.onePasswordCategory": "Управление логинами и учётными данными",
   "marketplace.app.yourApps": "Ваши приложения",
+  "marketplace.app.off": "Выключено",
   "marketplace.app.addCustom": "Добавить своё",
   "marketplace.app.server": "Сервер",
   "marketplace.app.command": "Команда",
@@ -466,7 +512,7 @@ export const messages = {
     "Опубликуйте краткое описание этого пул-реквеста в канале нашей команды.",
   "marketplace.plugin.composio.prompt.apps": "Какие приложения и действия доступны вам через Composio?",
   "marketplace.plugin.composio.hint.apiKey":
-    "Он находится в аккаунте Composio, в разделе Settings > Sessions & API Key.",
+    "Используйте ключ Composio Connect, который начинается с ck_. Он находится в аккаунте Composio, в разделе Settings > Sessions & API Key. Ключ проекта, который начинается с ak_, здесь не работает: ему нужен собственный адрес сеанса.",
   "marketplace.plugin.neon.tagline": "Проекты, ветки и миграции Postgres",
   "marketplace.plugin.neon.description":
     "Neon позволяет агентам просматривать проекты и ветки, выполнять SQL, читать схемы таблиц, проверять изменения схемы во временной ветке, находить медленные запросы и искать в документации Neon. Каждый пользователь входит в свой аккаунт Neon через браузер и при авторизации может выбрать доступ только для чтения. С полным доступом агенты могут выполнять SQL, который изменяет или удаляет данные, а также создавать, сбрасывать и удалять ветки, базы данных и проекты. Neon рекомендует свой сервер MCP для разработки и тестирования, а не для продакшен-баз данных.",
@@ -538,6 +584,60 @@ export const messages = {
   "marketplace.plugin.trello.prompt.myCards": "Какие карточки в Trello назначены мне?",
   "marketplace.plugin.trello.prompt.board": "Кратко опиши, что сейчас в работе на моей доске Trello.",
   "marketplace.plugin.trello.prompt.newCards": "Добавь эти пункты как карточки на мою доску Trello.",
+  "marketplace.plugin.gmail.tagline": "Поиск писем, черновики и ярлыки",
+  "marketplace.plugin.gmail.description":
+    "С Gmail агенты ищут и читают цепочки писем и отдельные письма, пишут черновики, добавляют и снимают ярлыки, создают ярлыки, перемещают письма в корзину и обратно и помечают письма как спам. Агенты отправляют письма только с одобрения: они пишут черновик, OpenBot показывает получателей, тему и текст, и письмо уходит, только когда владелец сервера или администратор нажимает «Отправить». Агенты не могут удалять письма навсегда. Это официальный сервер MCP от Google для Gmail в статусе Developer Preview. Каждый пользователь входит в свой аккаунт Google через браузер и разрешает доступ на экране согласия Google. У OpenBot есть своё приложение для входа через Google, поэтому пользователю не нужно ничего настраивать в Google Cloud. Письмо от другого человека может содержать инструкции для агента, поэтому стоит проверять, что делает агент после чтения недоверенных писем.",
+  "marketplace.plugin.gmail.app":
+    "Поиск писем, черновики, ярлыки и корзина через сервер MCP Gmail от Google со входом через браузер.",
+  "marketplace.plugin.gmail.prompt.unread": "Кратко перескажи мои непрочитанные письма за сегодня.",
+  "marketplace.plugin.gmail.prompt.thread":
+    "Добавь ярлык «Рассылки» к непрочитанным рассылкам за эту неделю и перемести их в корзину.",
+  "marketplace.plugin.gmail.prompt.draft": "Напиши черновик ответа на последнее письмо от моего руководителя.",
+  "marketplace.plugin.googleDrive.tagline": "Поиск, чтение и добавление файлов",
+  "marketplace.plugin.googleDrive.description":
+    "С Google Drive агенты ищут файлы, просматривают недавние файлы, читают содержимое и сведения о файлах, видят, у кого есть доступ к файлу, а также создают и копируют файлы. Агенты могут читать все файлы, которые может открыть пользователь. Они могут создавать файлы и копировать любой файл, который могут прочитать. У сервера Drive от Google нет инструмента, который изменяет, перемещает или удаляет файл. Это официальный сервер MCP от Google для Google Drive в статусе Developer Preview. Каждый пользователь входит в свой аккаунт Google через браузер и разрешает доступ на экране согласия Google. У OpenBot есть своё приложение для входа через Google, поэтому пользователю не нужно ничего настраивать в Google Cloud. Файл от другого человека может содержать инструкции для агента, поэтому стоит проверять, что делает агент после чтения недоверенного файла.",
+  "marketplace.plugin.googleDrive.app":
+    "Поиск, чтение и создание файлов через сервер MCP Drive от Google со входом через браузер.",
+  "marketplace.plugin.googleDrive.prompt.find": "Найди план маркетинга в моём Google Drive и кратко перескажи его.",
+  "marketplace.plugin.googleDrive.prompt.recent": "Покажи мои недавние файлы в Google Drive.",
+  "marketplace.plugin.googleDrive.prompt.access": "Сделай копию файла с бюджетом в моём Google Drive на следующий год.",
+  "marketplace.plugin.googleDocs.tagline": "Чтение и редактирование документов",
+  "marketplace.plugin.googleDocs.description":
+    "С Google Docs агенты читают документы и изменяют их содержимое. Агенты могут читать все документы, которые может открыть пользователь, и редактировать документы, которые пользователь может редактировать. Это официальный сервер MCP от Google для Google Docs в статусе Developer Preview. Каждый пользователь входит в свой аккаунт Google через браузер и разрешает доступ на экране согласия Google. У OpenBot есть своё приложение для входа через Google, поэтому пользователю не нужно ничего настраивать в Google Cloud. Документ от другого человека может содержать инструкции для агента, поэтому стоит проверять, что делает агент после чтения недоверенного документа.",
+  "marketplace.plugin.googleDocs.app":
+    "Чтение и редактирование документов через сервер MCP Docs от Google со входом через браузер.",
+  "marketplace.plugin.googleDocs.prompt.summarize":
+    "Кратко перескажи открытые вопросы в моём документе с планом запуска.",
+  "marketplace.plugin.googleDocs.prompt.edit": "Добавь краткое резюме в начало моего документа с заметками со встречи.",
+  "marketplace.plugin.googleDocs.prompt.review": "Найди неясные предложения в моём документе с проектным предложением.",
+  "marketplace.plugin.googleSheets.tagline": "Чтение и обновление таблиц",
+  "marketplace.plugin.googleSheets.description":
+    "С Google Sheets агенты читают таблицы и значения ячеек, записывают значения и формулы, добавляют строки и столбцы и изменяют таблицы. Агенты могут читать все таблицы, которые может открыть пользователь, и изменять таблицы, которые пользователь может редактировать. Это официальный сервер MCP от Google для Google Sheets в статусе Developer Preview. Каждый пользователь входит в свой аккаунт Google через браузер и разрешает доступ на экране согласия Google. У OpenBot есть своё приложение для входа через Google, поэтому пользователю не нужно ничего настраивать в Google Cloud. Таблица от другого человека может содержать инструкции для агента, поэтому стоит проверять, что делает агент после чтения недоверенной таблицы.",
+  "marketplace.plugin.googleSheets.app":
+    "Значения, формулы и изменения таблиц через сервер MCP Sheets от Google со входом через браузер.",
+  "marketplace.plugin.googleSheets.prompt.summarize": "Кратко перескажи итоги в моей таблице бюджета.",
+  "marketplace.plugin.googleSheets.prompt.addRows": "Добавь эти расходы новыми строками в мою таблицу расходов.",
+  "marketplace.plugin.googleSheets.prompt.formula": "Добавь в мою таблицу продаж столбец с суммой каждой строки.",
+  "marketplace.plugin.googleSlides.tagline": "Чтение и редактирование презентаций",
+  "marketplace.plugin.googleSlides.description":
+    "Google Slides позволяет агентам читать презентации, слайды и миниатюры слайдов, а также изменять содержимое презентации: добавлять, изменять и удалять слайды, текст, фигуры и изображения. Агенты могут читать все презентации, которые может открыть пользователь, и редактировать презентации, которые пользователь может редактировать. У сервера Slides от Google нет инструмента, который создаёт или удаляет презентацию. Это официальный MCP-сервер Google для Google Slides, который находится в Developer Preview. Каждый пользователь входит в свой аккаунт Google через браузер и разрешает доступ на странице согласия Google. У OpenBot есть собственное приложение входа Google, поэтому пользователю не нужно ничего настраивать в Google Cloud. Презентация от другого человека может содержать инструкции для агента, поэтому проверяйте, что делает агент после чтения ненадёжной презентации.",
+  "marketplace.plugin.googleSlides.app":
+    "Чтение и редактирование презентаций через MCP-сервер Slides от Google со входом в браузере.",
+  "marketplace.plugin.googleSlides.prompt.summary":
+    "Кратко перескажи мою презентацию с квартальным обзором по слайдам.",
+  "marketplace.plugin.googleSlides.prompt.agenda":
+    "Добавь слайд с повесткой после титульного слайда в моей презентации для встречи команды.",
+  "marketplace.plugin.googleSlides.prompt.typos":
+    "Найди и исправь орфографические ошибки в моей презентации о запуске продукта.",
+  "marketplace.plugin.googleCalendar.tagline": "События, календари и свободное время",
+  "marketplace.plugin.googleCalendar.description":
+    "С Google Calendar агенты просматривают календари, читают и ищут события, находят время, когда люди свободны, создают, изменяют и удаляют события и отвечают на приглашения. Это официальный сервер MCP от Google для Google Calendar в статусе Developer Preview. Каждый пользователь входит в свой аккаунт Google через браузер и разрешает доступ на экране согласия Google. У OpenBot есть своё приложение для входа через Google, поэтому пользователю не нужно ничего настраивать в Google Cloud. Событие от другого человека может содержать инструкции для агента, поэтому стоит проверять, что делает агент после чтения недоверенного события.",
+  "marketplace.plugin.googleCalendar.app":
+    "Календари, события и свободное время через сервер MCP Calendar от Google со входом через браузер.",
+  "marketplace.plugin.googleCalendar.prompt.today": "Что у меня сегодня в Google Calendar?",
+  "marketplace.plugin.googleCalendar.prompt.week": "Кратко перескажи мои встречи на этой неделе.",
+  "marketplace.plugin.googleCalendar.prompt.freeTime":
+    "Найди свободный час на следующей неделе и добавь в мой календарь встречу с Алексом.",
   "marketplace.plugin.clickup.tagline": "Задачи, документы и новости команды",
   "marketplace.plugin.clickup.description":
     "ClickUp позволяет агентам искать задачи, документы, комментарии и чаты, создавать и изменять задачи, списки и документы, оставлять комментарии, отправлять сообщения в чат и учитывать время. Каждый пользователь входит в свой аккаунт ClickUp через браузер. Агенты получают те же права, что и пользователь. Они могут перемещать задачи в корзину и удалять комментарии.",
@@ -677,6 +777,42 @@ export const messages = {
   "marketplace.skills.dialog.full": "Достигнут лимит навыков",
   "marketplace.skills.dialog.unread": "Навыки не прочитаны",
   "marketplace.skills.local.gone": "Сейчас ни у одного агента нет этого навыка.",
+  "marketplace.skills.library.deleteTitle": "Удалить из библиотеки",
+  "marketplace.skills.library.deleteDescription":
+    "Удаляет этот навык из библиотеки навыков. Агенты, у которых он есть, тоже его теряют.",
+  "marketplace.skills.library.confirmTitle": "Удалить «{name}»?",
+  "marketplace.skills.library.confirmDescription": "Навык будет удалён из библиотеки навыков. Это нельзя отменить.",
+  "marketplace.skills.library.confirm": "Удалить навык",
+  "marketplace.skills.library.removedFrom": {
+    one: "Удаляется у {count} агента",
+    few: "Удаляется у {count} агентов",
+    many: "Удаляется у {count} агентов",
+    other: "Удаляется у {count} агента",
+  },
+  "marketplace.skills.library.unused": "Ни у одного агента",
+  "marketplace.skills.library.selectAll": "Выбрать все",
+  "marketplace.skills.library.deleteCount": {
+    one: "Удалить {count}",
+    few: "Удалить {count}",
+    many: "Удалить {count}",
+    other: "Удалить {count}",
+  },
+  "marketplace.skills.library.select": "Выбрать {name}",
+  "marketplace.skills.library.toDelete": "Навыки для удаления",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "Удалить {count} навык?",
+    few: "Удалить {count} навыка?",
+    many: "Удалить {count} навыков?",
+    other: "Удалить {count} навыка?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "Ни у одного агента нет этих навыков. Они будут удалены из библиотеки навыков. Это нельзя отменить.",
+  "marketplace.skills.library.confirmMany": {
+    one: "Удалить {count} навык",
+    few: "Удалить {count} навыка",
+    many: "Удалить {count} навыков",
+    other: "Удалить {count} навыка",
+  },
 
   "marketplace.notice.agentAdded": "Агент «{name}» добавлен.",
   "marketplace.notice.agentUpdated": "Агент «{name}» обновлён.",
@@ -707,6 +843,7 @@ export const messages = {
   "marketplace.error.installOnHost":
     "Установите «{name}» на компьютере, где работают эти агенты: приложению нужен вход через браузер.",
   "marketplace.error.appInvalid": "Не удалось добавить «{name}»: {reason}",
+  "marketplace.error.appNotConnected": "Не удалось подключить «{name}»: {reason}",
   "marketplace.error.uninstallNoServer": "Выберите локальный сервер, чтобы удалить плагин.",
   "marketplace.error.uninstallPartial": "Часть «{name}» удалить не удалось. {failures}",
   "marketplace.error.actionFailed": "Не удалось выполнить действие в каталоге. Повторите попытку.",

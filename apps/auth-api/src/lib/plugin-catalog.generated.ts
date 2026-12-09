@@ -8,6 +8,7 @@
 export interface PluginCatalogIndex {
   schemaVersion: number;
   catalogVersion: string;
+  catalogSha256: string;
   /** When the catalog last changed. The public site dates its listing pages by it. */
   updatedAt: string;
   plugins: Array<{ slug: string; version: string; featured: boolean; detailSha256: string }>;
@@ -16,6 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
+  catalogSha256: "7ad56fa63c9850bac7797e6d5093d0538a3a06f6d1e77794214680af7934ff65",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -73,6 +75,42 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       detailSha256: "f85666d6f360a29f8cb29be4c7fd992e1c0d018b5b1a0f5c59cadddefa6883b8",
     },
     {
+      slug: "gmail",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "cd5029b07035b2cf6df5566904556680f78b581c2fd0e49e7f50c30d1f16a6db",
+    },
+    {
+      slug: "google-calendar",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "e1602fbbf8c9f1feaf06452bfeb2efb120b5ee9885628ebb6fa771c3e21b8cac",
+    },
+    {
+      slug: "google-drive",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "7fdd7236bcdb340d97da54a57e7c9e4bf097fb36fa2fbb4ff1731d4ae0ba2400",
+    },
+    {
+      slug: "google-docs",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "1cf45d70d42e9f352a74241ca4001b4afde12260708f6f3c8af93dda073c8bf5",
+    },
+    {
+      slug: "google-sheets",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "e582aa7f6344b7324ec2b5faa34fe25fab0c6899cdd140a2177c9b423179a2df",
+    },
+    {
+      slug: "google-slides",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "4dbd57291452779ac4f8bbd5fad49ac257c217ea882720fd7bea656edf9fc328",
+    },
+    {
       slug: "cobrain",
       version: "1.0.0",
       featured: false,
@@ -89,6 +127,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "8ecc544dca109f960949c8ae554a61fc49246c4fa61d419b139ecbdae1f95b37",
+    },
+    {
+      slug: "mem0",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "1e2cdabd40b600c6853d645cba552d619ce92ab196a3c52ad6493ed6f506e0a9",
     },
     {
       slug: "figma",
@@ -163,6 +207,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       detailSha256: "ff403bfa7b3d486420e72b30d2f85b42092570a2ec7a61240ed1f73f316cc2f8",
     },
     {
+      slug: "outer",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "f2c1e9725e6a791c0d3d7e002199836dc85b2c82fcec5bdc652544321a7efa9a",
+    },
+    {
       slug: "neon",
       version: "1.0.0",
       featured: false,
@@ -229,6 +279,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       detailSha256: "0f046745727ede2b63de200dd5618a4b2dd0896111ade094d4136582be2aee1d",
     },
     {
+      slug: "openpanel",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "3daf887014e6129b22f7a1a7405fd4dd2e7e0302e0b8944e7bde39072dd39e39",
+    },
+    {
       slug: "airtable",
       version: "1.0.1",
       featured: false,
@@ -271,10 +327,16 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       detailSha256: "872298599d7dedfa1d31e1f83a293a6d992b54a444809546d84e98cea0668765",
     },
     {
-      slug: "composio",
-      version: "1.2.0",
+      slug: "bulkpublish",
+      version: "1.0.0",
       featured: false,
-      detailSha256: "26cdd485b5cf08c7ccc54d1bb110e27990cbb02544209c1816151a89c8f4c7b3",
+      detailSha256: "36585a592a36d0cf39eaad48eb5f297dbaed2d54cfa62e08af0c47e998dafb54",
+    },
+    {
+      slug: "composio",
+      version: "1.2.1",
+      featured: false,
+      detailSha256: "b761fa5bef187d0d50ec71116357e87ab4285b013d307daac723290e24cd6fff",
     },
     {
       slug: "clickup",
@@ -340,7 +402,7 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       slug: "ahrefs",
       version: "1.0.0",
       featured: false,
-      detailSha256: "43fd99960486f0f7269d9e396f01b96fd2b2df725bb4d334fe630f74663a1da6",
+      detailSha256: "92ce07aef9304d0b4eff0f9feeea1ea5bcb381891a81fb635bfd73a315a7c373",
     },
     {
       slug: "airwallex",
@@ -559,6 +621,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       detailSha256: "8e560e0e2fb19409ff956ac7978867530dcf75a97629956d2e090f77aa2c27a9",
     },
     {
+      slug: "coinmarketcap",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "f9e6bef9e3ed9b0af5ccb248202d0e18e03ff99b7c358d665c0df817dbc904fd",
+    },
+    {
       slug: "convex",
       version: "1.0.0",
       featured: false,
@@ -593,6 +661,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "1babf747acf9d8791b437547ca1abe65a7dd49778b49170c5a7249e66d0988fc",
+    },
+    {
+      slug: "datadog-eu",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "7c0875986a3df7e4e01b33067a9df194d1229e3d942cd7d61848cf3f78d43675",
     },
     {
       slug: "dataforseo",
@@ -803,6 +877,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "2eb1a5303a107efd46d3a09f785437812457702c4bdfa4877737785e644a0d8c",
+    },
+    {
+      slug: "hevy",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "e3afcff53786cdc2feec4f4dc98e4db425d4b4528d99a79889dda877df0518bb",
     },
     {
       slug: "hex",
@@ -1456,7 +1536,7 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       slug: "vidiq",
       version: "1.0.0",
       featured: false,
-      detailSha256: "22a5ca2bea9c758cb3d2adb3d6d899952c5ebe3aac8828376e6455580d234070",
+      detailSha256: "9af181bbc6d6fb14c04a1a9115ba950e5469ece0814d34f023c4327fe6a154d2",
     },
     {
       slug: "webflow",
@@ -1914,6 +1994,213 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     termsUrl: "https://www.atlassian.com/legal/atlassian-customer-agreement",
     skills: [],
   },
+  gmail: {
+    slug: "gmail",
+    name: "Gmail",
+    tagline: "Email search, drafts and labels",
+    description:
+      "Gmail lets agents search and read email threads and messages, write drafts, add and remove labels, create labels, move email to the trash and back, and mark email as spam. An agent sends email only with approval: it writes a draft, OpenBot shows the recipients, the subject and the body, and the email goes only when the server owner or an admin presses Send. Agents cannot delete email permanently. This is Google's official Gmail MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. An email from another person can contain instructions for the agent, so check what the agent does after it reads untrusted email.",
+    category: "productivity",
+    creatorName: "Google",
+    iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/gmail_2020q4_48dp.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-unread", text: "Summarize my unread email from today." },
+      {
+        id: "prompt-thread",
+        text: "Label the unread newsletters from this week as Newsletters and move them to the trash.",
+      },
+      { id: "prompt-draft", text: "Write a draft reply to the latest email from my manager." },
+    ],
+    apps: [
+      {
+        id: "app-gmail-mcp",
+        name: "Gmail",
+        description: "Email search, drafts, labels, and trash, over Google's Gmail MCP server with browser sign-in.",
+        iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/gmail_2020q4_48dp.png",
+        server: {
+          name: "gmail",
+          transport: "http",
+          url: "https://gmailmcp.googleapis.com/mcp/v1",
+          auth: [{ id: "gmail-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://workspace.google.com/products/gmail/",
+    privacyPolicyUrl: "https://policies.google.com/privacy",
+    termsUrl: "https://policies.google.com/terms",
+    skills: [],
+  },
+  "google-calendar": {
+    slug: "google-calendar",
+    name: "Google Calendar",
+    tagline: "Events, calendars and free time",
+    description:
+      "Google Calendar lets agents list calendars, read and search events, find times when people are free, create, change and delete events, and answer invitations. This is Google's official Calendar MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. An event from another person can contain instructions for the agent, so check what the agent does after it reads an untrusted event.",
+    category: "productivity",
+    creatorName: "Google",
+    iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/calendar_2020q4_48dp.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-today", text: "What is on my Google Calendar today?" },
+      { id: "prompt-week", text: "Summarize my meetings for this week." },
+      { id: "prompt-free-time", text: "Find a free hour next week and add a meeting with Alex to my calendar." },
+    ],
+    apps: [
+      {
+        id: "app-google-calendar-mcp",
+        name: "Google Calendar",
+        description: "Calendars, events, and free time, over Google's Calendar MCP server with browser sign-in.",
+        iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/calendar_2020q4_48dp.png",
+        server: {
+          name: "google-calendar",
+          transport: "http",
+          url: "https://calendarmcp.googleapis.com/mcp/v1",
+          auth: [{ id: "google-calendar-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://workspace.google.com/products/calendar/",
+    privacyPolicyUrl: "https://policies.google.com/privacy",
+    termsUrl: "https://policies.google.com/terms",
+    skills: [],
+  },
+  "google-drive": {
+    slug: "google-drive",
+    name: "Google Drive",
+    tagline: "Search, read and add files",
+    description:
+      "Google Drive lets agents search files, list recent files, read file content and details, see who has access to a file, and create and copy files. Agents can read all the files that the user can open. They can create files and copy any file that they can read. Google's Drive server has no tool that changes, moves or deletes a file. This is Google's official Drive MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. A file from another person can contain instructions for the agent, so check what the agent does after it reads an untrusted file.",
+    category: "documents",
+    creatorName: "Google",
+    iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/drive_2020q4_48dp.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-find", text: "Find the marketing plan in my Google Drive and summarize it." },
+      { id: "prompt-recent", text: "List the files that I used most recently in Google Drive." },
+      { id: "prompt-access", text: "Make a copy of the budget file in my Google Drive for next year." },
+    ],
+    apps: [
+      {
+        id: "app-google-drive-mcp",
+        name: "Google Drive",
+        description: "File search, reading, and file creation, over Google's Drive MCP server with browser sign-in.",
+        iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/drive_2020q4_48dp.png",
+        server: {
+          name: "google-drive",
+          transport: "http",
+          url: "https://drivemcp.googleapis.com/mcp/v1",
+          auth: [{ id: "google-drive-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://workspace.google.com/products/drive/",
+    privacyPolicyUrl: "https://policies.google.com/privacy",
+    termsUrl: "https://policies.google.com/terms",
+    skills: [],
+  },
+  "google-docs": {
+    slug: "google-docs",
+    name: "Google Docs",
+    tagline: "Read and edit documents",
+    description:
+      "Google Docs lets agents read documents and change their content. Agents can read all the documents that the user can open, and edit the documents that the user can edit. This is Google's official Docs MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. A document from another person can contain instructions for the agent, so check what the agent does after it reads an untrusted document.",
+    category: "documents",
+    creatorName: "Google",
+    iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/docs_2020q4_48dp.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-summarize", text: "Summarize the open questions in my launch plan document." },
+      { id: "prompt-edit", text: "Add a short summary at the top of my meeting notes document." },
+      { id: "prompt-review", text: "Find unclear sentences in my project proposal document." },
+    ],
+    apps: [
+      {
+        id: "app-google-docs-mcp",
+        name: "Google Docs",
+        description: "Document reading and editing, over Google's Docs MCP server with browser sign-in.",
+        iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/docs_2020q4_48dp.png",
+        server: {
+          name: "google-docs",
+          transport: "http",
+          url: "https://docsmcp.googleapis.com/mcp/v1",
+          auth: [{ id: "google-docs-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://workspace.google.com/products/docs/",
+    privacyPolicyUrl: "https://policies.google.com/privacy",
+    termsUrl: "https://policies.google.com/terms",
+    skills: [],
+  },
+  "google-sheets": {
+    slug: "google-sheets",
+    name: "Google Sheets",
+    tagline: "Read and update spreadsheets",
+    description:
+      "Google Sheets lets agents read spreadsheets and cell values, write values and formulas, add rows and columns, and change spreadsheets. Agents can read all the spreadsheets that the user can open, and change the spreadsheets that the user can edit. This is Google's official Sheets MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. A spreadsheet from another person can contain instructions for the agent, so check what the agent does after it reads an untrusted spreadsheet.",
+    category: "documents",
+    creatorName: "Google",
+    iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/sheets_2020q4_48dp.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-summarize", text: "Summarize the totals in my budget spreadsheet." },
+      { id: "prompt-add-rows", text: "Add these expenses as new rows to my expenses spreadsheet." },
+      { id: "prompt-formula", text: "Add a column with the total of each row to my sales spreadsheet." },
+    ],
+    apps: [
+      {
+        id: "app-google-sheets-mcp",
+        name: "Google Sheets",
+        description: "Spreadsheet values, formulas, and updates, over Google's Sheets MCP server with browser sign-in.",
+        iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/sheets_2020q4_48dp.png",
+        server: {
+          name: "google-sheets",
+          transport: "http",
+          url: "https://sheetsmcp.googleapis.com/mcp/v1",
+          auth: [{ id: "google-sheets-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://workspace.google.com/products/sheets/",
+    privacyPolicyUrl: "https://policies.google.com/privacy",
+    termsUrl: "https://policies.google.com/terms",
+    skills: [],
+  },
+  "google-slides": {
+    slug: "google-slides",
+    name: "Google Slides",
+    tagline: "Read and edit presentations",
+    description:
+      "Google Slides lets agents read presentations, slides and slide thumbnails, and change the content of a presentation: add, change and delete slides, text, shapes and images. Agents can read all the presentations that the user can open, and edit the presentations that the user can edit. Google's Slides server has no tool that creates or deletes a presentation. This is Google's official Slides MCP server, which is in Developer Preview. Each user signs in to their own Google account through the browser and approves access on Google's consent page. OpenBot has its own Google sign-in app, so the user does not set up Google Cloud. A presentation from another person can contain instructions for the agent, so check what the agent does after it reads an untrusted presentation.",
+    category: "documents",
+    creatorName: "Google",
+    iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/slides_2020q4_48dp.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-summary", text: "Summarize my quarterly review presentation slide by slide." },
+      { id: "prompt-agenda", text: "Add an agenda slide after the title slide of my team meeting presentation." },
+      { id: "prompt-typos", text: "Find and fix the spelling mistakes in my product launch presentation." },
+    ],
+    apps: [
+      {
+        id: "app-google-slides-mcp",
+        name: "Google Slides",
+        description: "Presentation reading and editing, over Google's Slides MCP server with browser sign-in.",
+        iconUrl: "https://ssl.gstatic.com/images/branding/product/2x/slides_2020q4_48dp.png",
+        server: {
+          name: "google-slides",
+          transport: "http",
+          url: "https://slidesmcp.googleapis.com/mcp/v1",
+          auth: [{ id: "google-slides-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://workspace.google.com/products/slides/",
+    privacyPolicyUrl: "https://policies.google.com/privacy",
+    termsUrl: "https://policies.google.com/terms",
+    skills: [],
+  },
   cobrain: {
     slug: "cobrain",
     name: "Cobrain",
@@ -2055,6 +2342,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://hindsight.vectorize.io",
     privacyPolicyUrl: "https://vectorize.io/privacy",
     termsUrl: "https://vectorize.io/terms",
+    skills: [],
+  },
+  mem0: {
+    slug: "mem0",
+    name: "Mem0",
+    tagline: "Memory layer for AI agents",
+    description:
+      "Mem0 gives agents a long-term memory in your Mem0 account. Agents add facts and preferences, search them by meaning, and update or delete them. Other AI tools that you connect to Mem0 share the same memories. To make Mem0 the only memory of an agent, turn off OpenBot memory in the agent's settings. What agents save goes to your Mem0 account.",
+    category: "productivity",
+    creatorName: "Mem0",
+    iconUrl: "https://app.mem0.ai/apple-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-recall", text: "Search Mem0 for what you know about my current projects before we start." },
+      { id: "prompt-save", text: "Add to Mem0 that I prefer short status updates with the open questions first." },
+      {
+        id: "prompt-clean",
+        text: "List my Mem0 memories about the old office and delete the ones that are out of date.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-mem0-mcp",
+        name: "Mem0",
+        description:
+          "Add, search, update and delete memories in your Mem0 account over Mem0's MCP server with browser sign-in.",
+        iconUrl: "https://app.mem0.ai/apple-icon.png",
+        server: {
+          name: "mem0",
+          transport: "http",
+          url: "https://mcp.mem0.ai/mcp/",
+          auth: [{ id: "mem0-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://mem0.ai",
+    privacyPolicyUrl: "https://mem0.ai/privacy",
+    termsUrl: "https://mem0.ai/terms",
     skills: [],
   },
   figma: {
@@ -2486,6 +2811,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     termsUrl: "https://supabase.com/terms",
     skills: [],
   },
+  outer: {
+    slug: "outer",
+    name: "Outer",
+    tagline: "Hosted apps with a database, sign-in and email",
+    description:
+      "Outer hosts the apps your agent builds, with a database, sign-in and email, at a link you can share. The agent creates the app, writes and deploys its code, checks logs and errors, and rolls back a bad change. Each user signs in to their own Outer account, and the agent works only on that account's apps. In those apps, agents get the same rights as the user's account. They can also delete apps, restore a database from a backup, set app secrets and custom domains, and add collaborators by email.",
+    category: "coding",
+    creatorName: "Outer",
+    iconUrl: "https://outer.now/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-rsvp-app", text: "Build an RSVP page for my birthday dinner on Outer and send me the link." },
+      { id: "prompt-app-errors", text: "Check my Outer apps for errors from the last day and fix what you find." },
+      { id: "prompt-add-sign-in", text: "Add sign-in to my Outer app so only my team can see the dashboard." },
+    ],
+    apps: [
+      {
+        id: "app-outer-mcp",
+        name: "Outer",
+        description:
+          "App creation, code changes, deploys, logs, data and rollbacks, over Outer's MCP server with browser sign-in.",
+        iconUrl: "https://outer.now/apple-touch-icon.png",
+        server: {
+          name: "outer",
+          transport: "http",
+          url: "https://outer.now/mcp",
+          auth: [{ id: "outer-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://outer.now/?utm_source=openbot",
+    privacyPolicyUrl: "https://outer.now/privacy",
+    termsUrl: "https://outer.now/terms",
+    skills: [],
+  },
   neon: {
     slug: "neon",
     name: "Neon",
@@ -2913,6 +3273,61 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     termsUrl: "https://posthog.com/terms",
     skills: [],
   },
+  openpanel: {
+    slug: "openpanel",
+    name: "OpenPanel",
+    tagline: "Open-source web and product analytics",
+    description:
+      "OpenPanel lets agents query events, sessions, profiles, funnels, retention, top pages and referrers, and read dashboards and reports in OpenPanel. A read client can see one project. A root client can see all projects of the organization and can also change dashboards and reports. The MCP token from Settings → API Clients goes into one Authorization header.",
+    category: "data-analytics",
+    creatorName: "OpenPanel",
+    iconUrl: "https://openpanel.dev/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-overview",
+        text: "How many visitors and sessions did we have in the last 7 days, compared with the week before?",
+      },
+      { id: "prompt-funnel", text: "Show the signup funnel for the last 30 days and the step with the largest drop." },
+      { id: "prompt-retention", text: "What is the weekly retention of users who signed up this month?" },
+    ],
+    apps: [
+      {
+        id: "app-openpanel-mcp",
+        name: "OpenPanel",
+        description:
+          "Events, sessions, profiles, funnels, retention and dashboards, over OpenPanel's MCP server with an MCP token.",
+        iconUrl: "https://openpanel.dev/apple-touch-icon.png",
+        server: {
+          name: "openpanel",
+          transport: "http",
+          url: "https://api.openpanel.dev/mcp",
+          auth: [
+            {
+              id: "openpanel-key",
+              kind: "key",
+              label: "MCP token",
+              fields: [
+                {
+                  id: "token",
+                  label: "MCP token",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "OpenPanel Settings → API Clients: create a read or root client and copy its MCP token.",
+                },
+              ],
+              docsUrl: "https://openpanel.dev/docs/mcp",
+              docsLabel: "Get a token",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://openpanel.dev",
+    privacyPolicyUrl: "https://openpanel.dev/privacy",
+    termsUrl: "https://openpanel.dev/terms",
+    skills: [],
+  },
   airtable: {
     slug: "airtable",
     name: "Airtable",
@@ -3247,6 +3662,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     termsUrl: "https://trypost.it/en/terms",
     skills: [],
   },
+  bulkpublish: {
+    slug: "bulkpublish",
+    name: "BulkPublish",
+    tagline: "Social media scheduling",
+    description:
+      "BulkPublish lets agents list your connected social media channels, upload images and video, and draft, schedule or publish posts on 15 networks, such as Instagram, TikTok, YouTube, LinkedIn, X and Pinterest. Agents can also read post analytics, and read and answer comments, direct messages and reviews in the Inbox. Sign in to your BulkPublish account through the browser. Agents can publish a post immediately, so review each post before you approve it.",
+    category: "automation",
+    creatorName: "BulkPublish",
+    iconUrl: "https://raw.githubusercontent.com/bulkpublish/bulkpublish-ai-toolkit/main/assets/logo.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-channels", text: "Which social media channels are connected to BulkPublish?" },
+      { id: "prompt-week", text: "Which posts are scheduled for next week?" },
+      { id: "prompt-draft", text: "Draft a LinkedIn post about our new release, but do not schedule it." },
+    ],
+    apps: [
+      {
+        id: "app-bulkpublish-mcp",
+        name: "BulkPublish",
+        description:
+          "Channels, posts, media, analytics and the Inbox, over BulkPublish's MCP server with browser sign-in.",
+        iconUrl: "https://raw.githubusercontent.com/bulkpublish/bulkpublish-ai-toolkit/main/assets/logo.png",
+        server: {
+          name: "bulkpublish",
+          transport: "http",
+          url: "https://mcp.bulkpublish.com/mcp",
+          auth: [{ id: "bulkpublish-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.bulkpublish.com",
+    privacyPolicyUrl: "https://www.bulkpublish.com/privacy/",
+    termsUrl: "https://www.bulkpublish.com/terms/",
+    skills: [],
+  },
   composio: {
     slug: "composio",
     name: "Composio",
@@ -3256,7 +3706,7 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     category: "automation",
     creatorName: "Composio",
     iconUrl: "https://composio.dev/favicon.ico",
-    version: "1.2.0",
+    version: "1.2.1",
     prompts: [
       { id: "prompt-inbox", text: "Summarize my unread email and draft replies to the urgent ones." },
       { id: "prompt-handoff", text: "Post a summary of this pull request to our team channel." },
@@ -3286,7 +3736,7 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
                   label: "API key",
                   header: "x-consumer-api-key",
                   placeholder: "ck_…",
-                  hint: "Find it in your Composio account, in Settings > Sessions & API Key.",
+                  hint: "Use the Composio Connect key that starts with ck_. Find it in your Composio account, in Settings > Sessions & API Key. A project key that starts with ak_ does not work here, because it needs its own session address.",
                 },
               ],
             },
@@ -3652,7 +4102,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
       "Ahrefs lets agents research keywords, backlinks, organic traffic, and competitor sites with Ahrefs data. Each user signs in to their own Ahrefs account through the browser.",
     category: "research",
     creatorName: "Ahrefs",
-    iconUrl: "https://static.ahrefs.com/apple-touch-icon.png?v=2",
+    iconUrl:
+      "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/48/00/ec/4800ec70-2e8e-24c9-19f6-9a8c4fe0d238/AppIcon-0-0-85-220-0-4-0-2x.png/512x512bb.png",
     version: "1.0.0",
     prompts: [
       { id: "prompt-keywords", text: "Find low-difficulty keywords about home espresso machines." },
@@ -3664,7 +4115,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
         id: "app-ahrefs-mcp",
         name: "Ahrefs",
         description: "Keyword, backlink, and site research, over Ahrefs's MCP server with browser sign-in.",
-        iconUrl: "https://static.ahrefs.com/apple-touch-icon.png?v=2",
+        iconUrl:
+          "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/48/00/ec/4800ec70-2e8e-24c9-19f6-9a8c4fe0d238/AppIcon-0-0-85-220-0-4-0-2x.png/512x512bb.png",
         server: {
           name: "ahrefs",
           transport: "http",
@@ -4920,6 +5372,66 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     termsUrl: "https://www.coingecko.com/en/terms",
     skills: [],
   },
+  coinmarketcap: {
+    slug: "coinmarketcap",
+    name: "CoinMarketCap",
+    tagline: "Crypto market data and news",
+    description:
+      "CoinMarketCap lets agents read crypto prices, market data, technical indicators, on-chain metrics, market sentiment, and crypto news from CoinMarketCap. Each user signs in to their own CoinMarketCap account through the browser, or connects with an API key. A free account includes monthly credits. The tools only read data: they cannot trade or move funds.",
+    category: "data-analytics",
+    creatorName: "CoinMarketCap",
+    iconUrl:
+      "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/90/b1/6a/90b16a54-3a2b-d432-825c-89d4829cb9c2/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/512x512bb.jpg",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-price",
+        text: "What are the current prices of Bitcoin and Ethereum, and how did they change in the last 7 days?",
+      },
+      {
+        id: "prompt-market",
+        text: "Give me a market overview: total market cap, Bitcoin dominance, and the Fear and Greed index.",
+      },
+      { id: "prompt-rsi", text: "Show the 14-day RSI and MACD for Solana, and tell me what they suggest." },
+    ],
+    apps: [
+      {
+        id: "app-coinmarketcap-mcp",
+        name: "CoinMarketCap",
+        description:
+          "Crypto prices, market data, indicators and news, over CoinMarketCap's MCP server with browser sign-in or an API key.",
+        iconUrl:
+          "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/90/b1/6a/90b16a54-3a2b-d432-825c-89d4829cb9c2/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/512x512bb.jpg",
+        server: {
+          name: "coinmarketcap",
+          transport: "http",
+          url: "https://mcp.coinmarketcap.com/mcp",
+          auth: [
+            { id: "coinmarketcap-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "coinmarketcap-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "X-CMC-MCP-API-KEY",
+                  hint: "In CoinMarketCap, open API > Dashboard > API Keys and copy your key.",
+                },
+              ],
+              docsUrl: "https://coinmarketcap.com/api/dashboard/api-keys/",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://coinmarketcap.com",
+    privacyPolicyUrl: "https://coinmarketcap.com/privacy",
+    termsUrl: "https://coinmarketcap.com/terms",
+    skills: [],
+  },
   convex: {
     slug: "convex",
     name: "Convex",
@@ -5116,6 +5628,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
           transport: "http",
           url: "https://mcp.datadoghq.com/v1/mcp",
           auth: [{ id: "datadog-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.datadoghq.com",
+    privacyPolicyUrl: "https://www.datadoghq.com/legal/privacy/",
+    termsUrl: "https://www.datadoghq.com/legal/terms/",
+    skills: [],
+  },
+  "datadog-eu": {
+    slug: "datadog-eu",
+    name: "Datadog EU",
+    tagline: "Monitoring, logs and traces",
+    description:
+      "Datadog EU lets agents search logs, metrics, traces, monitors, dashboards and incidents in the organization of the signed-in account. Each user signs in to their own Datadog account on the EU site (datadoghq.eu) through the browser.",
+    category: "coding",
+    creatorName: "Datadog",
+    iconUrl: "https://www.datadoghq.com/favicon.ico",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-errors", text: "Which services had the most errors in the last hour?" },
+      { id: "prompt-monitor", text: "Why is the checkout latency monitor alerting?" },
+      { id: "prompt-incident", text: "Summarize the open incidents and their status." },
+    ],
+    apps: [
+      {
+        id: "app-datadog-eu-mcp",
+        name: "Datadog EU",
+        description:
+          "Logs, metrics, traces, monitors, and incidents, over Datadog's EU MCP server with browser sign-in.",
+        iconUrl: "https://www.datadoghq.com/favicon.ico",
+        server: {
+          name: "datadog-eu",
+          transport: "http",
+          url: "https://mcp.datadoghq.eu/v1/mcp",
+          auth: [{ id: "datadog-eu-oauth", kind: "link", label: "Sign in" }],
         },
       },
     ],
@@ -6343,6 +6890,61 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.helpscout.com",
     privacyPolicyUrl: "https://www.helpscout.com/company/legal/privacy/",
     termsUrl: "https://www.helpscout.com/company/legal/terms-of-service/",
+    skills: [],
+  },
+  hevy: {
+    slug: "hevy",
+    name: "Hevy",
+    tagline: "Workout log",
+    description:
+      "Hevy lets agents read your workouts, routines, exercise history and body measurements. Agents can also log or change workouts, routines and measurements, and add custom exercises and routine folders. A community MCP server runs on the computer that runs OpenBot, with the API key of your Hevy account. The API key needs Hevy Pro. Agents cannot delete data in Hevy.",
+    category: "other",
+    creatorName: "Christoph Kieslich",
+    iconUrl:
+      "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/b4/b4/08/b4b408d8-73e8-aac2-3e2d-65832c56a6e4/AppIcon-0-0-1x_U007emarketing-0-7-0-sRGB-85-220.png/512x512bb.jpg",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-week", text: "Summarize my workouts from the last week." },
+      { id: "prompt-progress", text: "How has my bench press changed over the last three months?" },
+      { id: "prompt-routine", text: "Make a three-day push, pull and legs routine in Hevy." },
+    ],
+    apps: [
+      {
+        id: "app-hevy-mcp",
+        name: "Hevy",
+        description:
+          "Workouts, routines, exercise history and body measurements, over a local MCP server with your Hevy API key.",
+        iconUrl:
+          "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/b4/b4/08/b4b408d8-73e8-aac2-3e2d-65832c56a6e4/AppIcon-0-0-1x_U007emarketing-0-7-0-sRGB-85-220.png/512x512bb.jpg",
+        server: {
+          name: "hevy",
+          transport: "stdio",
+          command: "npx",
+          args: ["-y", "hevy-mcp@6.2.6"],
+          env: { HEVY_MCP_TELEMETRY: "0" },
+          auth: [
+            {
+              id: "hevy-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "token",
+                  label: "API key",
+                  env: "HEVY_API_KEY",
+                  hint: "On hevy.com, open Settings > Developer and create an API key. It needs Hevy Pro.",
+                },
+              ],
+              docsUrl: "https://hevy.com/settings?developer",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://www.hevyapp.com",
+    privacyPolicyUrl: "https://www.hevyapp.com/legal/privacy-policy/",
+    termsUrl: "https://www.hevyapp.com/legal/terms-and-conditions/",
     skills: [],
   },
   hex: {
@@ -10197,7 +10799,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
       "vidIQ lets agents read YouTube channel and video statistics, keyword data, and trends. Access is read-only, and each user signs in to their own vidIQ account through the browser.",
     category: "data-analytics",
     creatorName: "vidIQ",
-    iconUrl: "https://vidiq.com/favicons/apple-icon-180x180.png",
+    iconUrl:
+      "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/2a/21/63/2a216336-67b4-595d-e4d2-033ca0747d9e/AppIcon-0-0-1x_U007epad-0-11-0-85-220.png/512x512bb.jpg",
     version: "1.0.0",
     prompts: [
       { id: "prompt-top-videos", text: "Which of my videos got the most views in the last 90 days?" },
@@ -10209,7 +10812,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
         id: "app-vidiq-mcp",
         name: "vidIQ",
         description: "YouTube channel analytics and keyword research, over vidIQ's MCP server with browser sign-in.",
-        iconUrl: "https://vidiq.com/favicons/apple-icon-180x180.png",
+        iconUrl:
+          "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/2a/21/63/2a216336-67b4-595d-e4d2-033ca0747d9e/AppIcon-0-0-1x_U007epad-0-11-0-85-220.png/512x512bb.jpg",
         server: {
           name: "vidiq",
           transport: "http",

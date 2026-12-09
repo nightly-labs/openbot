@@ -96,7 +96,11 @@ export const messages = {
   "error.import.transferAgentEnv": "{name}: digite os valores de {names} de novo em Configurações.",
   "error.import.transferMcpValues":
     "{name}: o servidor MCP foi adicionado desativado. Verifique o comando, digite os valores e o endereço completo de novo e ative-o na Loja, Apps.",
+  "error.import.transferMcpSignIn":
+    "{name}: o app foi adicionado desativado. Conecte-o de novo e ative-o na Loja, Apps.",
   "error.import.transferValuesCleared":
     "{name}: valores que podem conter um segredo foram removidos dos argumentos ou do endereço. Digite-os de novo em Configurações.",
   "error.import.transferSharedKept": "{number} arquivos da pasta Shared já estão aqui, então são mantidos como estão.",
+  "error.import.transferPartSkipped":
+    "Algumas partes do arquivo não puderam ser importadas. As outras partes estão neste servidor, então não importe o arquivo de novo.",
 } as const satisfies PartialTranslation<typeof source>;

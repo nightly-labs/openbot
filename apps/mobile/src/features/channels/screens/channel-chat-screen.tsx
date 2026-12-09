@@ -1,74 +1,161 @@
-import type { RespondToPromptInput } from "@openbot/contracts/ipc";
+import type { ChannelTaskWait, RespondToPromptInput } from "@openbot/contracts/ipc";
+import { channelLimitWaits } from "@openbot/team-client/channel-limit-waits";
+import { useQuery } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { ChatView } from "@/features/chat/components/chat-view";
 import { useLeaveChat } from "@/features/chat/components/use-leave-chat";
 import { useMessageDelete } from "@/features/chat/components/use-message-delete";
 import { useQuestionPrompt } from "@/features/chat/components/use-question-prompt";
 import { projectChannelMessages } from "@/features/chat/model/chat-messages";
-import { type TurnStepsSummary, unansweredChannelTurnSummaries } from "@/features/chat/model/turn-thinking";
+import { appendComposerDraft } from "@/features/chat/model/composer-drafts";
+import { channelTurnSummaries, type TurnStepsSummary } from "@/features/chat/model/turn-thinking";
 import { useProgressUpdates } from "@/features/chat/model/use-progress-updates";
+import { PLAN_LIMIT_RESET_FORMAT, planLimitResetDate } from "@/features/servers/model/plan-limits";
+import { useThinkingDisplayPreference } from "@/features/settings/model/chat-details";
 import { useChatPullPreference } from "@/features/settings/model/chat-swipe";
-import { useApprovalRequests, useBrowserRequests } from "@/features/workspace/components/use-live-workspace";
-import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
+import {
+  useApprovalRequests,
+  useBrowserRequests,
+  useThreadWaits,
+} from "@/features/workspace/components/use-live-workspace";
+import {
+  useMobileWorkspaceReader,
+  useMobileWorkspaceSelector,
+} from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileAgentActivity, MobileAgentWaitReason } from "@/features/workspace/model/agent-activity";
+import { sameAgentsApartFromMessage } from "@/features/workspace/model/directory-agents";
+import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import { useText } from "@/shared/lib/text";
-import { useChannels } from "../components/use-channels";
+import { useChannel } from "../components/use-channels";
 import { channelTaskActivities, channelTasksNeedingAction } from "../model/channel-task-actions";
 import { firstUnreadChannelMessageId } from "../model/channel-unread";
 
 export function ChannelChatScreen() {
-  const { channelId, serverId } = useLocalSearchParams<{ channelId: string; serverId: string }>();
-  return <ChannelChat key={`${serverId}:${channelId}`} channelId={channelId} serverId={serverId} />;
+  const { channelId, serverId, questionAgentId } = useLocalSearchParams<{
+    channelId: string;
+    serverId: string;
+    questionAgentId?: string;
+  }>();
+  return (
+    <ChannelChat
+      key={`${serverId}:${channelId}`}
+      channelId={channelId}
+      serverId={serverId}
+      questionAgentId={questionAgentId || null}
+    />
+  );
 }
 
-function ChannelChat({ channelId, serverId }: { channelId: string; serverId: string }) {
-  const { t } = useText();
+function ChannelChat({
+  channelId,
+  serverId,
+  questionAgentId,
+}: {
+  channelId: string;
+  serverId: string;
+  questionAgentId: string | null;
+}) {
+  const { t, sourceText, format } = useText();
   const leaveChat = useLeaveChat();
-  const agents = useMobileWorkspaceSelector((current) => current.agents);
+  const agents = useMobileWorkspaceSelector((current) => current.agents, sameAgentsApartFromMessage);
   const server = useMobileWorkspaceSelector((current) => current.servers.find((item) => item.id === serverId));
-  // A sheet removes focus, but the chat remains mounted behind it. Release history
-  // only when this route unmounts; the workspace pauses network reads in the background.
-  const state = useChannels(serverId, channelId);
-  const page = state.pages.get(channelId);
-  const summary = state.channels.find((item) => item.id === channelId);
+  const state = useChannel(serverId, channelId);
+  const page = state.page;
+  const summary = state.summary;
   const channel = summary ?? page?.channel;
   const online = server?.state === "online";
   const archived = Boolean(channel?.archived);
   const serverAgents = useMemo(() => agents.filter((agent) => agent.serverId === serverId), [agents, serverId]);
+  const workspace = useMobileWorkspaceReader();
+  const queryScope = useQueryScope();
+  const canReadUsageLimits = useMobileWorkspaceSelector((current) => current.canReadAgentUsageLimits(serverId));
+  const readsUsageLimits =
+    online && !archived && canReadUsageLimits && (page?.tasks.some((task) => task.state === "queued") ?? false);
+  const usageLimits = useQuery({
+    queryKey: queryKeys.agentUsageLimits(queryScope, serverId),
+    queryFn: () => workspace().loadAgentUsageLimits(serverId),
+    enabled: readsUsageLimits,
+    retry: false,
+  });
+  const limitWaits = useMemo(() => {
+    if (!readsUsageLimits || !page || !usageLimits.data) return [];
+    const limits = new Map(usageLimits.data.usageLimits.map((limit) => [limit.agentId, limit.resetsAt]));
+    return channelLimitWaits(page, limits);
+  }, [readsUsageLimits, page, usageLimits.data]);
   const members = useMemo(
     () => serverAgents.filter((agent) => channel?.members.some((member) => member.agentId === agent.id)),
     [serverAgents, channel?.members],
   );
   const progressUpdates = useProgressUpdates(serverId, serverAgents);
   const messages = useMemo(
-    () => projectChannelMessages(page?.messages ?? [], server?.membershipId ?? null, progressUpdates),
-    [page?.messages, server?.membershipId, progressUpdates],
+    () =>
+      projectChannelMessages(
+        page?.messages ?? [],
+        page?.tasks ?? [],
+        server?.membershipId ?? null,
+        sourceText,
+        progressUpdates,
+      ),
+    [page?.messages, page?.tasks, server?.membershipId, sourceText, progressUpdates],
   );
-  // A host with channel-attention-v1 names the thread of each member in this channel. A request on
-  // one of them belongs here, and not in the agent's own chat.
   const threadIds = useMemo(
     () => (summary?.threads?.length ? new Set(summary.threads.map((thread) => thread.threadId)) : null),
     [summary?.threads],
+  );
+  const threadWaits = useThreadWaits(serverId);
+  const liveQuestions = useMemo(() => {
+    if (!online || archived || !threadIds || !page) return [];
+    const key = (agentId: string, turnId: string | undefined, requestId: string | number) =>
+      `${agentId}\n${turnId ?? ""}\n${String(requestId)}`;
+    const saved = new Set(
+      page.messages.flatMap((entry) =>
+        entry.message.questionPrompt
+          ? [key(entry.author.id, entry.message.turnId, entry.message.questionPrompt.requestId)]
+          : [],
+      ),
+    );
+    return threadWaits.flatMap(({ reason, questions, agentId, requestId, threadId, turnId }) =>
+      reason === "question" && questions && threadIds.has(threadId) && !saved.has(key(agentId, turnId, requestId))
+        ? [
+            {
+              agentId,
+              message: {
+                id: `question-prompt:${turnId}:${String(requestId)}`,
+                kind: "question" as const,
+                turnId,
+                prompt: { requestId, questions, resolution: null },
+              },
+            },
+          ]
+        : [],
+    );
+  }, [online, archived, threadIds, page, threadWaits]);
+  const shownMessages = useMemo(
+    () => (liveQuestions.length > 0 ? [...messages, ...liveQuestions.map((question) => question.message)] : messages),
+    [messages, liveQuestions],
   );
   const serverApprovals = useApprovalRequests(serverId);
   const approvals = useMemo(() => {
     if (archived) return [];
     if (threadIds) return serverApprovals.filter((approval) => threadIds.has(approval.threadId));
-    // An older host: as on the desktop, a member's approval belongs here while that member runs a task of this channel.
     const workers = new Set(
       (page?.tasks ?? []).flatMap((task) => (task.state === "running" && task.ownerAgentId ? [task.ownerAgentId] : [])),
     );
     return serverApprovals.filter((approval) => workers.has(approval.agentId));
   }, [serverApprovals, archived, threadIds, page?.tasks]);
   const serverBrowserRequests = useBrowserRequests(serverId);
-  // A member that asks in this channel waits for the person, and its row says what for. The steps
-  // rows read this work also while the server is offline, so a running turn does not show as finished.
   const memberWork = useMemo(() => {
     if (archived) return [];
-    const working = channelTaskActivities(page?.tasks ?? [], page?.messages ?? [], channel?.leadAgentId ?? null);
+    const working = channelTaskActivities(
+      page?.tasks ?? [],
+      page?.messages ?? [],
+      channel?.leadAgentId ?? null,
+      page?.startingTaskIds,
+    );
     const waits = new Map<string, MobileAgentWaitReason>();
     for (const approval of approvals) waits.set(approval.agentId, "approval");
     for (const request of serverBrowserRequests)
@@ -81,6 +168,7 @@ function ChannelChat({ channelId, serverId }: { channelId: string; serverId: str
         !entry.message.questionPrompt.resolution
       )
         waits.set(entry.author.id, "question");
+    for (const question of liveQuestions) waits.set(question.agentId, "question");
     if (waits.size === 0) return working;
     const waiting = (activity: MobileAgentActivity, reason: MobileAgentWaitReason): MobileAgentActivity => ({
       ...activity,
@@ -96,42 +184,71 @@ function ChannelChat({ channelId, serverId }: { channelId: string; serverId: str
       if (!next.some((activity) => activity.agentId === agentId))
         next.push(waiting({ agentId, turnId: null, phase: "working", detail: null }, reason));
     return next;
-  }, [archived, channel?.leadAgentId, page?.tasks, page?.messages, approvals, serverBrowserRequests, threadIds]);
+  }, [
+    archived,
+    channel?.leadAgentId,
+    page?.tasks,
+    page?.messages,
+    page?.startingTaskIds,
+    approvals,
+    serverBrowserRequests,
+    threadIds,
+    liveQuestions,
+  ]);
   const activities = useMemo(() => (online ? memberWork : []), [online, memberWork]);
-  // The host says why a request does not start (channel-task-waits-v1); an older host says nothing.
   const statusNotes = useMemo(() => {
     if (archived || !online) return [];
+    const agentName = (id: string | undefined) =>
+      id === undefined ? undefined : serverAgents.find((agent) => agent.id === id)?.name;
+    const note = (wait: ChannelTaskWait, name: string): string => {
+      if (wait.reason === "agent-busy") return t("mobile.channel.chat.waitBusy", { name, channel: wait.channelName });
+      if (wait.reason === "agent-working") return t("mobile.channel.chat.waitWork", { name });
+      if (wait.reason === "resource") {
+        const holder = agentName(wait.holderAgentId);
+        if (holder && wait.resource === "browser") return t("mobile.channel.chat.waitBrowser", { name, holder });
+        if (holder && wait.folderName)
+          return t("mobile.channel.chat.waitFolder", { name, folder: wait.folderName, holder });
+        return t("mobile.channel.chat.waitFull", { name });
+      }
+      const working = (wait.workingAgentIds ?? []).flatMap((id) => agentName(id) ?? []);
+      return working.length
+        ? t("mobile.channel.chat.waitPlace", { name, working: format.list(working) })
+        : t("mobile.channel.chat.waitFull", { name });
+    };
     const notes = (page?.waits ?? []).flatMap((wait) => {
-      const name = serverAgents.find((agent) => agent.id === wait.agentId)?.name;
-      if (!name) return [];
-      return wait.reason === "agent-busy"
-        ? [t("mobile.channel.chat.waitBusy", { name, channel: wait.channelName })]
-        : [t("mobile.channel.chat.waitFull", { name })];
+      const name = agentName(wait.agentId);
+      return name ? [note(wait, name)] : [];
     });
-    return [...new Set(notes)];
-  }, [archived, online, page?.waits, serverAgents, t]);
-  // A finished turn of a member with no answer, such as a stopped one, shows its steps in its own row.
-  // A member's running turn shows them in its activity row. An activity with no turn is the member's latest turn.
+    const limitNotes = limitWaits.flatMap((wait) => {
+      const name = agentName(wait.agentId);
+      if (!name) return [];
+      const reset = planLimitResetDate(wait);
+      return [
+        reset && reset.getTime() > Date.now()
+          ? t("mobile.channel.chat.waitLimitReset", { name, reset: format.date(reset, PLAN_LIMIT_RESET_FORMAT) })
+          : t("mobile.channel.chat.waitLimit", { name }),
+      ];
+    });
+    return [...new Set([...notes, ...limitNotes])];
+  }, [archived, online, page?.waits, limitWaits, serverAgents, t, format]);
+  const showThinking = useThinkingDisplayPreference((state) => state.enabled);
   const lastTurnSummaries = useRef<ReadonlyMap<string, TurnStepsSummary> | undefined>(undefined);
   const turnSummaries = useMemo(() => {
     const entries = page?.messages ?? [];
     const latestTurns = new Map<string, string>();
     for (const entry of entries)
       if (entry.author.kind === "agent" && entry.message.turnId) latestTurns.set(entry.author.id, entry.message.turnId);
-    lastTurnSummaries.current = unansweredChannelTurnSummaries(
+    lastTurnSummaries.current = channelTurnSummaries(
       entries,
       (turnId, agentId) =>
         memberWork.some(
           (activity) => activity.agentId === agentId && (activity.turnId ?? latestTurns.get(agentId)) === turnId,
         ),
+      showThinking,
       lastTurnSummaries.current,
     );
     return lastTurnSummaries.current;
-  }, [page?.messages, memberWork]);
-  // The NEW line of this visit, as in an agent chat. The chat reads itself at once and the unread
-  // count goes to zero, so the line keeps the first unread message that the channel had when it
-  // opened. A page that the phone kept can be older than the count, so the line waits for the
-  // page that the host sends for this visit.
+  }, [page?.messages, memberWork, showThinking]);
   const [unreadLine, setUnreadLine] = useState<{ messageId: string | null } | null>(null);
   const [freshPage, setFreshPage] = useState<"waiting" | "loaded" | "failed">("waiting");
   const hasUnread = (summary?.unreadCount ?? 0) > 0;
@@ -148,8 +265,6 @@ function ChannelChat({ channelId, serverId }: { channelId: string; serverId: str
       active = false;
     };
   }, [readsPage, store, serverId, channelId]);
-  // The count that the phone kept can be old, so the line also waits for the host's channel list,
-  // or for its failure, as the store's own wait does.
   if (
     unreadLine === null &&
     (state.listed || state.error) &&
@@ -164,17 +279,14 @@ function ChannelChat({ channelId, serverId }: { channelId: string; serverId: str
           : firstUnreadChannelMessageId(page.messages, summary.unreadCount, server?.membershipId ?? null),
     });
   const unreadLineMessageId = unreadLine?.messageId ?? null;
-  // The line shows above the first of these messages that has a row.
   const unreadLineMessageIds = useMemo(() => {
     const entries = page?.messages ?? [];
     const start = unreadLineMessageId ? entries.findIndex((entry) => entry.id === unreadLineMessageId) : -1;
     return start < 0 ? null : new Set(entries.slice(start).map((entry) => entry.id));
   }, [unreadLineMessageId, page?.messages]);
-  // The chat opens at the NEW line once, as on desktop. A chat that showed before the line, such as
-  // while the server connected, does not move to it later, under the reader.
-  const [unreadOpening, setUnreadOpening] = useState<"pending" | "done">("pending");
-  const placeUnreadLine = useCallback(() => setUnreadOpening("done"), []);
-  const opensAtUnread = unreadOpening === "pending" && online && (readsPage || unreadLineMessageIds !== null);
+  const [opening, setOpening] = useState<"pending" | "done">("pending");
+  const placeOpening = useCallback(() => setOpening("done"), []);
+  const opensAtUnread = opening === "pending" && online && (readsPage || unreadLineMessageIds !== null);
   const [olderLoading, setOlderLoading] = useState(false);
   const [olderError, setOlderError] = useState(false);
   const readThrough = useRef(0);
@@ -200,25 +312,49 @@ function ChannelChat({ channelId, serverId }: { channelId: string; serverId: str
       .catch(() => setOlderError(true))
       .finally(() => setOlderLoading(false));
   }, [store, serverId, channelId, olderLoading]);
-  // The phone keeps a message while the server is offline and sends it when it is back.
   const canSend = Boolean(channel) && !archived;
   const messageDelete = useMessageDelete(serverId, { kind: "channel", channelId });
   const [selectedPromptId, selectPrompt] = useState<string | null>(null);
-  const pendingPrompts = messages.filter((message) => message.kind === "question" && !message.prompt.resolution);
+  const pendingPrompts = shownMessages.filter((message) => message.kind === "question" && !message.prompt.resolution);
   const activePrompt = pendingPrompts.find((message) => message.id === selectedPromptId) ?? pendingPrompts[0];
-  const promptAuthor = page?.messages.find((message) => message.id === activePrompt?.id)?.author;
+  const promptAgentOf = (messageId: string | undefined) => {
+    const savedAuthor = page?.messages.find((message) => message.id === messageId)?.author;
+    if (savedAuthor) return savedAuthor.kind === "agent" ? savedAuthor.id : "";
+    return liveQuestions.find((question) => question.message.id === messageId)?.agentId ?? "";
+  };
+  const promptAgentId = promptAgentOf(activePrompt?.id);
+  const [questionMessageId, setQuestionMessageId] = useState<string | null | undefined>(
+    questionAgentId ? undefined : null,
+  );
+  const waitingQuestionId =
+    questionMessageId === undefined
+      ? (pendingPrompts.findLast((message) => promptAgentOf(message.id) === questionAgentId)?.id ?? null)
+      : null;
+  if (questionMessageId === undefined && unreadLine !== null) {
+    setQuestionMessageId(waitingQuestionId);
+    if (waitingQuestionId) selectPrompt(waitingQuestionId);
+  }
+  const opensAtQuestion =
+    opening === "pending" &&
+    online &&
+    (questionMessageId === undefined
+      ? waitingQuestionId !== null
+      : questionMessageId !== null && shownMessages.some((message) => message.id === questionMessageId));
   const respondToPrompt = useCallback(
     (agentId: string, input: RespondToPromptInput) => store.respondToPrompt(serverId, channelId, agentId, input),
     [store, serverId, channelId],
   );
+  const returnUnsentPreview = useCallback(
+    (text: string) => appendComposerDraft({ kind: "channel", serverId, id: channelId }, text),
+    [serverId, channelId],
+  );
   const questionForm = useQuestionPrompt(
-    promptAuthor?.kind === "agent" ? promptAuthor.id : "",
+    promptAgentId,
     activePrompt?.kind === "question" ? activePrompt : undefined,
     showsOnline(server) && canSend,
     respondToPrompt,
+    returnUnsentPreview,
   );
-  // A voice conversation in the channel shows the leader, then the member that gets the task, and
-  // reads the first answer.
   const liveChannel = useMemo(
     () => ({ messages: page?.messages ?? [], tasks: page?.tasks ?? [], leadAgentId: channel?.leadAgentId ?? null }),
     [page?.messages, page?.tasks, channel?.leadAgentId],
@@ -236,8 +372,6 @@ function ChannelChat({ channelId, serverId }: { channelId: string; serverId: str
     }),
     [channelId, serverId, name, members, channel?.icon, channel?.imageUrl],
   );
-  // A pull past the latest message opens the channel's info sheet on top of this chat, unless
-  // Settings turns the pull off.
   const pullOn = useChatPullPreference((state) => state.enabled);
   const openInfo = useCallback(
     () => router.push({ pathname: "/channel-info/[channelId]", params: { channelId, serverId } }),
@@ -248,7 +382,7 @@ function ChannelChat({ channelId, serverId }: { channelId: string; serverId: str
       target={target}
       agents={serverAgents}
       mentionAgents={members}
-      projectedMessages={messages}
+      projectedMessages={shownMessages}
       referenceMessages={messages}
       ready={Boolean(page)}
       historyLoadFailed={Boolean(state.error) || (!state.loading && !channel)}
@@ -266,14 +400,21 @@ function ChannelChat({ channelId, serverId }: { channelId: string; serverId: str
       approvals={approvals}
       channelThreadIds={threadIds}
       unreadLineMessageIds={unreadLineMessageIds}
-      focusMessageId={opensAtUnread && unreadLineMessageIds ? unreadLineMessageId : null}
-      focusUnread
-      holdOpening={opensAtUnread}
-      onFocusPlaced={placeUnreadLine}
+      focusMessageId={
+        opensAtQuestion
+          ? (questionMessageId ?? waitingQuestionId)
+          : opensAtUnread && unreadLineMessageIds
+            ? unreadLineMessageId
+            : null
+      }
+      focusUnread={!opensAtQuestion}
+      holdOpening={opensAtQuestion || opensAtUnread}
+      onFocusPlaced={placeOpening}
       readBoundary={throughSequence ? String(throughSequence) : null}
       markRead={markRead}
       fetchHistory={fetchHistory}
       hasOlder={page?.olderCursor != null}
+      olderCursor={page?.olderCursor ?? null}
       olderLoading={olderLoading}
       olderError={olderError}
       loadOlder={loadOlder}

@@ -2,10 +2,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useState } from "react";
-import { Alert } from "react-native";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { SettingsSection } from "@/features/settings/components/settings-content";
 import { workflowStepRows } from "@/features/workflows/components/workflow-steps-list";
+import { failureReason } from "@/features/workflows/model/failure-reason";
+import { showWorkflowFailure } from "@/features/workflows/model/use-workflow-step-actions";
 import {
   useWorkflowDetail,
   useWorkflowVersionGraph,
@@ -18,15 +19,13 @@ import {
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { LargeTitleScrollView } from "@/shared/components/large-title";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import { haptics } from "@/shared/lib/haptics";
-import { currentText, useText } from "@/shared/lib/text";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
+import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
 
-/**
- * Drawer > Workflows > a workflow > Version history > a version: its steps, read-only, and Make
- * current. The host keeps the workflow before the restore as a version, so a restore can be undone.
- */
 export function WorkflowVersionScreen() {
   const { t, format, errorMessage } = useText();
   const { serverId, workflowId, versionId } = useLocalSearchParams<{
@@ -54,19 +53,13 @@ export function WorkflowVersionScreen() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.workflow(queryScope, serverId, workflowId) });
       router.back();
     } catch (error) {
-      void haptics.notification("error");
-      const text = currentText();
-      Alert.alert(
-        text.t("mobile.workflow.version.restoreFailed"),
-        text.errorMessage(error, text.t("mobile.workflow.alert.tryAgain")),
-      );
+      showWorkflowFailure(error, "mobile.workflow.version.restoreFailed");
     } finally {
       setRestoring(false);
     }
   };
   const confirmRestore = () => {
-    void haptics.notification("warning");
-    Alert.alert(t("mobile.workflow.version.restoreTitle"), t("mobile.workflow.version.restoreBody"), [
+    showConfirmSheet(t("mobile.workflow.version.restoreTitle"), t("mobile.workflow.version.restoreBody"), [
       { text: t("common.cancel"), style: "cancel" },
       { text: t("mobile.workflow.version.makeCurrent"), onPress: () => void restore() },
     ]);
@@ -104,11 +97,17 @@ export function WorkflowVersionScreen() {
             {workflowStepRows(graph.data, serverAgents, t)}
           </SettingsSection>
         </>
+      ) : graph.isError ? (
+        <LoadFailedView
+          title={t("mobile.workflow.version.loadFailed")}
+          message={failureReason({ errorMessage }, graph.error, t("mobile.workflow.version.loadFailed"))}
+          error={graph.error}
+          retrying={graph.isFetching}
+          onRetry={() => void graph.refetch()}
+        />
       ) : (
         <Typography.Paragraph className="px-1 text-text-secondary" style={typeScale.preview}>
-          {graph.isError
-            ? errorMessage(graph.error, t("mobile.workflow.version.loadFailed"))
-            : t("mobile.workflow.list.loading")}
+          {t("mobile.workflow.list.loading")}
         </Typography.Paragraph>
       )}
     </LargeTitleScrollView>

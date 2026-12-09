@@ -1,32 +1,29 @@
-import type { HostReleaseStatus, HostUpdateStatus } from "@openbot/contracts/ipc";
+import type { HostReleaseStatus, HostUpdateEarlyAccess, HostUpdateStatus } from "@openbot/contracts/ipc";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
-import { useMobileWorkspace, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
+import {
+  useMobileWorkspaceActions,
+  useMobileWorkspaceSelector,
+} from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 
 export interface ServerUpdateSnapshot {
   status: HostUpdateStatus;
-  /** Null when the host does not serve `host-release-v1`. */
   release: HostReleaseStatus | null;
+  earlyAccess: HostUpdateEarlyAccess | null;
 }
 
-/** How often the status is read again while the host checks, downloads or waits to restart. */
 const POLL_MS = 1000;
 const IDLE_POLL_MS = 15_000;
 
-/**
- * The OpenBot update of a server's host (`host-update-v1`, `host-member-update-v1`), as Server
- * settings and its Updates page show it. The host sends no progress event, so the Updates page
- * reads the status again while something runs there. The host checks permissions on every call.
- */
 export function useServerUpdate(serverId: string, { poll }: { poll: boolean }) {
-  const { serverUpdateAccess, canReadServerRelease } = useMobileWorkspace();
-  const { loadServerUpdate, loadServerRelease } = useMobileWorkspaceActions();
+  const access = useMobileWorkspaceSelector((workspace) => workspace.serverUpdateAccess(serverId));
+  const readsRelease = useMobileWorkspaceSelector((workspace) => workspace.canReadServerRelease(serverId));
+  const readsEarlyAccess = useMobileWorkspaceSelector((workspace) => workspace.canSetServerEarlyAccess(serverId));
+  const { loadServerUpdate, loadServerRelease, loadServerEarlyAccess } = useMobileWorkspaceActions();
   const queryScope = useQueryScope();
   const queryClient = useQueryClient();
   const queryKey = queryKeys.serverUpdate(queryScope, serverId);
-  const access = serverUpdateAccess(serverId);
-  const readsRelease = canReadServerRelease(serverId);
   const query = useQuery({
     queryKey,
     enabled: access !== null,
@@ -34,11 +31,12 @@ export function useServerUpdate(serverId: string, { poll }: { poll: boolean }) {
     staleTime: 0,
     queryFn: async (): Promise<ServerUpdateSnapshot> => {
       if (!access) throw new Error("No update access.");
-      const [status, release] = await Promise.all([
+      const [status, release, earlyAccess] = await Promise.all([
         loadServerUpdate(serverId, access),
         readsRelease ? loadServerRelease(serverId) : Promise.resolve(null),
+        readsEarlyAccess ? loadServerEarlyAccess(serverId).catch(() => null) : Promise.resolve(null),
       ]);
-      return { status, release };
+      return { status, release, earlyAccess };
     },
     refetchInterval: (current) => {
       if (!poll) return false;
@@ -49,11 +47,14 @@ export function useServerUpdate(serverId: string, { poll }: { poll: boolean }) {
   return {
     access,
     query,
-    /** Shows a status or release that an action returned, and stops a read that started before it. */
     async show(change: Partial<ServerUpdateSnapshot>): Promise<void> {
       await queryClient.cancelQueries({ queryKey, exact: true });
       queryClient.setQueryData<ServerUpdateSnapshot>(queryKey, (current) =>
-        current ? { ...current, ...change } : change.status ? { status: change.status, release: null } : undefined,
+        current
+          ? { ...current, ...change }
+          : change.status
+            ? { status: change.status, release: null, earlyAccess: null }
+            : undefined,
       );
     },
   };
@@ -68,23 +69,14 @@ export function updateRunning(status: HostUpdateStatus): boolean {
   );
 }
 
-/**
- * Why no update action can run: the host user turned them off, a Host Manager owns updates, or the
- * build has no updater.
- */
 export function updateBlocked(status: HostUpdateStatus): boolean {
   return status.remoteUpdates === "disabled" || status.remoteUpdates === "managed" || status.phase === "unsupported";
 }
 
-/**
- * The release check of an installation that does not update itself. Its result replaces the update
- * status in the text, as on the desktop.
- */
 export function readOnlyRelease(snapshot: ServerUpdateSnapshot): HostReleaseStatus | null {
   return snapshot.release?.method !== "self-update" || updateBlocked(snapshot.status) ? snapshot.release : null;
 }
 
-/** True when the host can install `status.availableVersion`. */
 export function updateAvailable(status: HostUpdateStatus): boolean {
   return (
     status.remoteUpdates === "allowed" &&

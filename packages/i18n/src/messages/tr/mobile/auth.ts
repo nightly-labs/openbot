@@ -18,20 +18,18 @@ export const messages = {
   "mobile.auth.scanner.keepCentered": "QR kodunu çerçevenin içinde ortalanmış tutun.",
   "mobile.auth.scanner.connectFallback": "OpenBot bu telefonu bağlayamadı.",
   "mobile.auth.scanner.cameraFailed": "Kamera başlatılamadı. Tekrar deneyin.",
-  "mobile.auth.camera.title": "Kamera erişimi gerekli",
   "mobile.auth.camera.pairingReason":
     "OpenBot kamerayı yalnızca masaüstü uygulamasında gösterilen tek kullanımlık QR kodunu taramak için kullanır.",
   "mobile.auth.camera.invitationReason": "OpenBot kamerayı yalnızca davet QR kodunu taramak için kullanır.",
-  "mobile.auth.camera.blocked":
-    "Kamera erişimi engellendi. Cihaz ayarlarından OpenBot için kamerayı etkinleştirin, ardından kodu taramak için buraya dönün.",
-  "mobile.auth.camera.allow": "Kamera erişimine izin ver",
-  "mobile.auth.camera.openSettings": "Ayarları aç",
   "mobile.auth.signIn.title": "Ajanlarınız, her yerde.",
   "mobile.auth.signIn.subtitle": "Bilgisayarınızdaki OpenBot'a bağlanın.",
   "mobile.auth.signIn.helpTitle": "QR kodu nerede?",
   "mobile.auth.signIn.helpStep1": "1. Bilgisayarınızda OpenBot'u açın.",
-  "mobile.auth.signIn.helpStep2": "2. Ayarlar → Mobile Connect bölümüne gidin.",
-  "mobile.auth.signIn.helpStep3": "3. “QR kodu oluştur” seçeneğini seçin, ardından kodu buradan tarayın.",
+  "mobile.auth.signIn.helpStep2": "2. Ayarlar → Mobil Bağlantı bölümüne gidin.",
+  "mobile.auth.signIn.helpStep3":
+    "3. “Telefon ekle” → “Evet, oturum aç” seçeneğini seçin, ardından kodu buradan tarayın.",
+  "mobile.auth.signIn.helpEmail":
+    "OpenBot'u bir tarayıcıda veya sunucuda kullanıyorsanız E-posta ile devam et'e dokunun. OpenBot hesabınızın e-postasını kullanın.",
   "mobile.auth.signIn.emailButton": "E-posta ile devam et",
   "mobile.auth.done.title": "Bağlandı",
   "mobile.auth.done.body": "Oturum açtınız.",
@@ -61,6 +59,9 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "Şirket oturumu bekleniyor…",
   "mobile.auth.email.developmentCode": "Geliştirme kodu: {code}",
   "mobile.auth.email.error.invalidEmail": "Geçerli bir e-posta adresi girin.",
+  "mobile.auth.email.suggestion": "{email} mı demek istediniz?",
+  "mobile.auth.email.error.undeliverable":
+    "Bu adrese gönderilen e-posta geri döndü. Adresi kontrol edin veya başka bir e-posta kullanın.",
   "mobile.auth.email.error.wait": "Başka bir kod istemeden önce bekleyin.",
   "mobile.auth.email.error.deliveryUnconfirmed":
     "OpenBot kodun gönderildiğini doğrulayamadı. Başka bir kod göndermeden önce teslimatı kontrol edin.",
@@ -70,6 +71,8 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "Çok fazla yanlış kod. Yeni bir kod gönderin.",
   "mobile.auth.email.error.verifyFailed": "OpenBot kodu doğrulayamadı. Tekrar deneyin.",
   "mobile.auth.error.sessionEnded": "Oturumunuz sona erdi. Tekrar oturum açın.",
+  "mobile.auth.sessionEnded.title": "Oturumunuz kapalı",
+  "mobile.auth.sessionEnded.signIn": "Oturum aç",
   "mobile.auth.error.connectionInProgress": "Başka bir bağlantı işlemi sürüyor. Bitmesini bekleyin.",
   "mobile.auth.error.invalidCode": "Bu geçerli bir OpenBot Mobile Connect kodu değil.",
   "mobile.auth.error.codeOutdated": "Güncellenmiş bir masaüstü uygulamasında yeni bir Mobile Connect kodu oluşturun.",
@@ -94,4 +97,33 @@ export const messages = {
   "mobile.auth.error.profileSaveFailed": "Profiliniz kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.",
   "mobile.auth.error.signOutUnconfirmed":
     "Oturumun kapatıldığı doğrulanamadı. Bağlantınızı kontrol edip tekrar deneyin.",
+  "mobile.auth.extensionSignIn.sheetTitle": "Uzantı oturum açma",
+  "mobile.auth.extensionSignIn.pendingTitle": "Chrome uzantısında oturum açılsın mı?",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "{platform} üzerindeki Chrome, {email} olarak oturum açmak istiyor. Uzantının gösterdiği sayıya dokunun.",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "Chrome, {email} olarak oturum açmak istiyor. Uzantının gösterdiği sayıya dokunun.",
+  "mobile.auth.extensionSignIn.number": "Sayı {value}",
+  "mobile.auth.extensionSignIn.deny": "Reddet",
+  "mobile.auth.extensionSignIn.snooze": "Ertele",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "Yeni oturum açma isteklerini gizle",
+  "mobile.auth.extensionSignIn.snooze1h": "1 saat boyunca",
+  "mobile.auth.extensionSignIn.snooze8h": "8 saat boyunca",
+  "mobile.auth.extensionSignIn.snooze24h": "24 saat boyunca",
+  "mobile.auth.extensionSignIn.snoozeOff": "Tekrar açana kadar",
+  "mobile.auth.extensionSignIn.snoozedTitle": "Oturum açma istekleri ertelendi",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "OpenBot bu isteği reddetti. Uzantıdan gelen yeni oturum açma istekleri şu zamana kadar gizli kalır: {time}.",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "OpenBot bu isteği reddetti. Uzantıdan gelen yeni oturum açma istekleri, siz Ayarlar > Profil bölümünden tekrar açana kadar gizli kalır.",
+  "mobile.auth.extensionSignIn.undo": "Geri al",
+  "mobile.auth.extensionSignIn.approvedTitle": "Uzantıda oturum açıldı",
+  "mobile.auth.extensionSignIn.approvedBody": "Uzantı artık {email} hesabını kullanıyor.",
+  "mobile.auth.extensionSignIn.blockedTitle": "Oturum açma engellendi",
+  "mobile.auth.extensionSignIn.blockedBody":
+    "Sayı eşleşmedi, bu yüzden kimse oturum açmadı. Bunu siz istemediyseniz yok sayabilirsiniz.",
+  "mobile.auth.extensionSignIn.failedTitle": "Yanıtlanamadı",
+  "mobile.auth.extensionSignIn.failedBody": "OpenBot hesap hizmetine ulaşamadı. Uzantı hâlâ bekliyor.",
+  "mobile.auth.extensionSignIn.expiredTitle": "İsteğin süresi doldu",
+  "mobile.auth.extensionSignIn.expiredBody": "Uzantı beklemeyi bıraktı. Uzantıda yeniden başlayın.",
 } as const satisfies PartialTranslation<typeof source>;

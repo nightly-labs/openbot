@@ -5,6 +5,7 @@ import FilePreviewPanel from "../src/features/conversation/FilePreviewPanel";
 import { INLINE_SVG_CHART, publishChatVisualPage } from "./chat-visual-fixtures";
 import {
   AUDIO_PREVIEW,
+  DOCX_PREVIEW,
   IMAGE_PREVIEW,
   MARKDOWN_PREVIEW,
   MARKDOWN_SHORT_PREVIEW,
@@ -17,9 +18,6 @@ import {
 } from "./file-previews";
 import { STORY_AGENTS } from "./fixtures";
 
-// The panel reports its width but does not apply it: in the app `ConversationView`
-// puts the reported value on `--browser-panel-width`. The story stage does the same,
-// so the resizer moves the panel edge here as it does in a conversation.
 const CONVERSATION_MIN = 320;
 const PANEL_MIN = 220;
 const PANEL_MAX = 900;
@@ -62,58 +60,49 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A markdown file rendered as rich text: headings, lists, code, quote, and a table. */
 export const Markdown: Story = {};
 
-/** A short markdown file, to check the panel with little content. */
 export const MarkdownShort: Story = {
   name: "Markdown (short)",
   args: { preview: MARKDOWN_SHORT_PREVIEW },
 };
 
-/** A plain text file in a monospace block that keeps its spacing and scrolls sideways. The wrap button wraps long lines. */
 export const Text: Story = {
   args: { preview: TEXT_PREVIEW },
 };
 
-/** A source file: the text preview of code, with indentation and long lines. */
 export const TextSource: Story = {
   name: "Text (source)",
   args: { preview: SOURCE_PREVIEW },
 };
 
-/** An image file, scaled to the width of the panel. */
 export const Image: Story = {
   args: { preview: IMAGE_PREVIEW },
 };
 
-/** A PDF rendered by the built-in viewer of the browser, in an iframe. */
 export const Pdf: Story = {
   name: "PDF",
   args: { preview: PDF_PREVIEW },
 };
 
-/** An audio file, played by the built-in controls of the browser. */
 export const Audio: Story = {
   args: { preview: AUDIO_PREVIEW },
 };
 
-/** An XLSX workbook rendered as a scrollable table with sheet tabs. */
 export const Spreadsheet: Story = {
   args: { preview: XLSX_PREVIEW },
 };
 
-/** Quoted prefixes, percent scaling, a suffix, and number format controls in a real XLSX file. */
 export const SpreadsheetLiteralPrefixes: Story = {
   args: { preview: XLSX_LITERAL_PREFIXES_PREVIEW },
 };
 
+export const WordDocument: Story = {
+  args: { preview: DOCX_PREVIEW },
+};
+
 const HTML_BYTES = new TextEncoder().encode(INLINE_SVG_CHART);
 
-/**
- * An HTML file: the page with its scripts, in the sandbox of a visual reply. The code button shows
- * the source. The Storybook server serves the page, as the app's page scheme does.
- */
 export const HtmlPage: Story = {
   name: "HTML page",
   args: {
@@ -137,12 +126,10 @@ export const HtmlPage: Story = {
   },
 };
 
-/** A kind that the panel cannot show. The user opens the file externally. */
 export const Unsupported: Story = {
   args: { preview: UNSUPPORTED_PREVIEW },
 };
 
-/** A folder chip from a chat: the files and subfolders with their size and date. */
 export const Folder: Story = {
   args: {
     preview: null,
@@ -178,5 +165,54 @@ export const Folder: Story = {
     },
     onOpenWorkspaceFolder: fn(),
     onBack: fn(),
+  },
+};
+
+const serverTransfer = () => new Promise<void>(() => undefined);
+
+export const FileFromServer: Story = {
+  name: "File from a joined server",
+  args: {
+    preview: IMAGE_PREVIEW,
+    onOpenExternally: serverTransfer,
+    onDownload: serverTransfer,
+    onReveal: serverTransfer,
+  },
+};
+
+const TRANSFER_TOTAL = 48_234_496;
+const TRANSFER_STEP = 786_432;
+const TRANSFER_TICK_MS = 250;
+
+export const FileFromServerWithProgress: Story = {
+  name: "File from a joined server with progress",
+  args: FileFromServer.args,
+  render: (args) => {
+    const [received, setReceived] = createSignal<number | null>(null);
+    const transfer = () => {
+      const bytes = received();
+      return bytes === null ? undefined : { received: bytes, total: TRANSFER_TOTAL };
+    };
+    const download = () =>
+      new Promise<void>((resolve) => {
+        setReceived(0);
+        const timer = window.setInterval(() => {
+          const next = Math.min(TRANSFER_TOTAL, (received() ?? 0) + TRANSFER_STEP);
+          setReceived(next);
+          if (next < TRANSFER_TOTAL) return;
+          window.clearInterval(timer);
+          setReceived(null);
+          resolve();
+        }, TRANSFER_TICK_MS);
+      });
+    return meta.render({
+      ...args,
+      onOpenExternally: download,
+      onDownload: download,
+      onReveal: download,
+      get transfer() {
+        return transfer();
+      },
+    });
   },
 };

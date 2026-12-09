@@ -1,7 +1,3 @@
-/* transitions.dev panel reveal for the file preview. The panel enters from
-   the end edge, so it travels on X. `.browser-panel` declares its own
-   transition later in the cascade than the `.t-panel-slide` snippet, so both
-   property lists are restated here at a higher specificity. */
 .file-preview-panel.t-panel-slide {
   --panel-translate-x: 24px;
   --panel-translate-y: 0px;
@@ -46,19 +42,90 @@
   white-space: nowrap;
 }
 
-/* Copy is a shared icon button; its icon matches the other header icons. */
+.file-preview-header > .browser-toolbar-button[aria-busy="true"] {
+  opacity: 1;
+  color: var(--openbot-text-primary);
+}
+
+.file-preview-header > .browser-toolbar-button[aria-busy="true"] > .ui-spinner {
+  width: var(--openbot-icon-sm);
+  height: var(--openbot-icon-sm);
+}
+
+.file-preview-transfer {
+  --ui-radial-progress-color: var(--openbot-text-primary);
+
+  width: var(--openbot-icon-sm);
+  height: var(--openbot-icon-sm);
+}
+
+.file-preview-transfer .ui-radial-progress-track {
+  stroke: var(--openbot-text-muted);
+  stroke-opacity: 0.35;
+}
+
+.ui-tooltip.file-preview-transfer-tooltip {
+  border-radius: var(--openbot-radius-md);
+  padding: var(--openbot-space-2) var(--openbot-space-3);
+}
+
+.ui-tooltip.file-preview-transfer-tooltip::after {
+  display: none;
+}
+
+.file-preview-transfer-card {
+  display: grid;
+  min-width: 200px;
+  gap: var(--openbot-space-1-5);
+}
+
+.file-preview-transfer-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--openbot-space-3);
+}
+
+.file-preview-transfer-percent {
+  font-variant-numeric: tabular-nums;
+}
+
+.file-preview-transfer-bar .ui-progress-fill {
+  background: var(--openbot-text-primary);
+}
+
+.file-preview-transfer-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openbot-space-1) var(--openbot-space-2);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--openbot-weight-regular);
+}
+
+.file-preview-transfer-details > span + span::before {
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin-inline-end: var(--openbot-space-2);
+  border-radius: var(--openbot-radius-pill);
+  background: currentcolor;
+  content: "";
+  vertical-align: middle;
+}
+
 .file-preview-copy svg {
-  width: 15px;
-  height: 15px;
-  stroke-width: 2;
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
 }
 
 .file-preview-file-icon {
-  width: 15px;
-  height: 15px;
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
   flex: 0 0 auto;
   color: var(--openbot-text-muted);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .file-preview-content {
@@ -83,6 +150,10 @@
 .file-preview-markdown > .message-markdown {
   font-size: var(--openbot-text-md);
   line-height: 1.6;
+}
+
+.file-preview-document-line {
+  white-space: pre-wrap;
 }
 
 .file-preview-markdown-status {
@@ -147,7 +218,6 @@
   margin: 20px;
 }
 
-/* The player takes the width of the panel and the shape of the video, and never more than the panel's height. */
 .media-generation-stage.file-preview-video {
   max-height: 100%;
   border-radius: 0;
@@ -336,12 +406,10 @@
   text-align: center;
 }
 
-/* In RTL the panel is on the left edge, so it enters from the left. */
 :dir(rtl) .file-preview-panel.t-panel-slide {
   --panel-translate-x: -24px;
 }
 
-/* Back points to the start side. */
 :dir(rtl) .file-preview-header svg[class~="lucide-arrow-left"] {
   transform: scaleX(-1);
 }

@@ -1,11 +1,9 @@
 import { defineMessages } from "../../message";
 
 export const messages = defineMessages("settings", {
-  // The language setting itself.
   "settings.language.title": "Language",
   "settings.language.description": "OpenBot shows menus, buttons and messages in this language.",
   "settings.language.system": "System default",
-  // The logo color setting, General tab.
   "settings.appearance.title": "Appearance",
   "settings.appearance.theme.title": "Theme",
   "settings.appearance.theme.description": "Light or dark colors. System follows the setting of your device.",
@@ -24,6 +22,13 @@ export const messages = defineMessages("settings", {
   "settings.codeFont.title": "Code font",
   "settings.codeFont.description": "The font of code, terminals and file paths.",
   "settings.codeFont.default": "Default",
+  "settings.motion.title": "Motion",
+  "settings.backgroundBlur.title": "Background blur",
+  "settings.backgroundBlur.description": "Blur behind menus and dialogs. It starts off on a computer with no GPU.",
+  "settings.movingFaces.title": "Moving agent faces",
+  "settings.movingFaces.description": "Agent faces blink and move. They start still on a computer with no GPU.",
+  "settings.startupAnimation.title": "Startup animation",
+  "settings.startupAnimation.description": "Show the agent animation while OpenBot opens.",
   "settings.logoColor.title": "Logo color",
   "settings.logoColor.description": "Shown in the Dock, the taskbar and the Dynamic Island.",
   "settings.logoColor.buildNote": "This build keeps its own logo color. The choice applies to the release app.",
@@ -45,15 +50,17 @@ export const messages = defineMessages("settings", {
   "settings.chatBackground.default": "Default",
   "settings.chatBackdrop.title": "Backdrop",
   "settings.chatBackdrop.description":
-    "A scene, picture or GIF behind the whole window on this device. Ask an agent to make a scene, then choose Use as backdrop on its reply.",
+    "A scene, picture, GIF or video behind the whole window on this device. Ask an agent to make a scene, then choose Use as backdrop on its reply.",
   "settings.chatBackdrop.none": "None",
   "settings.chatBackdrop.pond": "Koi pond",
   "settings.chatBackdrop.jellyfish": "Jellyfish",
   "settings.chatBackdrop.sunset": "Retro sunset",
   "settings.chatBackdrop.snowfall": "Snowfall",
   "settings.chatBackdrop.fireflies": "Fireflies",
-  "settings.chatBackdrop.upload": "Upload image…",
-  "settings.chatBackdrop.uploadRefused": "Use a PNG, JPEG, GIF, WebP or AVIF image of 20 MB or less.",
+  "settings.chatBackdrop.coast": "Neon coast",
+  "settings.chatBackdrop.upload": "Upload…",
+  "settings.chatBackdrop.uploadRefused":
+    "Use a PNG, JPEG, GIF, WebP or AVIF image of 20 MB or less, or an MP4 or WebM video of 100 MB or less.",
   "settings.chatBackdrop.saveFailed": "The backdrop was not saved.",
   "settings.chatBackdrop.removeFailed": "The backdrop was not removed.",
   "settings.chatColor.title": "Chat color",
@@ -80,7 +87,6 @@ export const messages = defineMessages("settings", {
   "settings.bubbleStyle.solid": "Solid",
   "settings.bubbleStyle.tint": "Tint",
   "settings.bubbleStyle.classic": "Classic",
-  // The Settings window, General tab.
   "settings.appBehavior.title": "App behavior",
   "settings.conversations.title": "Conversations",
   "settings.launchAtLogin.title": "Launch OpenBot at login",
@@ -102,9 +108,16 @@ export const messages = defineMessages("settings", {
   "settings.quitGuard.working": "While agents work",
   "settings.quitGuard.always": "Always",
   "settings.quitGuard.never": "Never",
+  "settings.useGpu.title": "Use the graphics card",
+  "settings.useGpu.description":
+    "Turn this off if the Dynamic Island or the agent dock shows black spots. Animations are less smooth without it.",
+  "settings.useGpu.restartTitle": "Restart needed",
+  "settings.useGpu.restartDescription":
+    "OpenBot uses this choice after a restart. It restarts when the agents are idle.",
+  "settings.useGpu.restart": "Restart OpenBot",
   "settings.externalLinks.title": "Open external links in",
-  "settings.externalLinks.description": "Links in chats, sign-in pages and billing pages open here.",
-  // The two link targets. The saved value stays in English; only the label is translated.
+  "settings.externalLinks.description":
+    "Links in chats, sign-in pages and billing pages open here. With OpenBot, only links in the main window's chats with agents on this computer open in OpenBot. Other links open in the default browser.",
   "settings.externalLinks.defaultBrowser": "Default browser",
   "settings.externalLinks.openbot": "OpenBot",
   "settings.externalLinks.defaultBrowserNamed": "Default browser ({name})",
@@ -115,7 +128,6 @@ export const messages = defineMessages("settings", {
   "settings.externalLinks.useCommand": "Use",
   "settings.externalLinks.fallback.title": "Could not open {name}",
   "settings.externalLinks.fallback.description": "The link opened in the default browser.",
-  // The message send shortcut. The saved mode stays in English; only the labels are translated.
   "settings.sendShortcut.title": "Send shortcut",
   "settings.sendShortcut.description": "Choose the keys that send a message on this device and browser.",
   "settings.chatOrder.description":
@@ -132,7 +144,6 @@ export const messages = defineMessages("settings", {
   "settings.busyMessage.title": "Steer agents while they work",
   "settings.busyMessage.description":
     "New messages join the agent’s current work, not the queue. Agents that cannot do this keep new messages in the queue.",
-  // The Agents tab: the defaults of the agents on this computer.
   "settings.agentDefaults.title": "Defaults",
   "settings.agentDefaults.description": "Agents follow these defaults, unless you change them for an agent.",
   "settings.agentDefaults.value": "Default: {value}",
@@ -153,7 +164,6 @@ export const messages = defineMessages("settings", {
   "settings.commitCoAuthor.title": "Credit OpenBot in commits",
   "settings.commitCoAuthor.description":
     "Agents add OpenBot as a co-author to the commits they make. You stay the author.",
-  // "Start the work", under the default of "Show the plan before long tasks".
   "settings.planStart.title": "Start the work",
   "settings.planStart.wait": "When I press Start",
   "settings.planStart.after": "After {time}",
@@ -209,6 +219,86 @@ export const messages = defineMessages("settings", {
   "settings.notificationMatrix.updateServer": "Update OpenBot on this server to choose agents",
   "settings.notificationMatrix.loading": "Loading agents…",
   "settings.notificationMatrix.loadFailed": "Could not load the agents of this server.",
+  "settings.notificationRules.defaultsDescription":
+    "Turn on each kind of notification that you want. This is the default for all servers, agents and channels.",
+  "settings.notificationRules.groupNeedsMe": "When an agent needs me",
+  "settings.notificationRules.groupUpdates": "Updates",
+  "settings.notificationRules.kindInput": "Questions",
+  "settings.notificationRules.kindInputDetail": "An agent asks you something and waits.",
+  "settings.notificationRules.kindApproval": "Approvals",
+  "settings.notificationRules.kindApprovalDetail": "An agent waits for you to allow a command.",
+  "settings.notificationRules.kindSignIn": "Sign-in requests",
+  "settings.notificationRules.kindSignInDetail": "A provider or a site needs you to sign in.",
+  "settings.notificationRules.kindBrowser": "Browser handoffs",
+  "settings.notificationRules.kindBrowserDetail": "An agent gives you the browser for a step.",
+  "settings.notificationRules.kindReply": "Task replies",
+  "settings.notificationRules.kindReplyDetail": "An agent finishes a task and replies.",
+  "settings.notificationRules.kindFailed": "Failures",
+  "settings.notificationRules.kindFailedDetail": "A task stops because of an error.",
+  "settings.notificationRules.kindWorkflow": "Routine results",
+  "settings.notificationRules.kindWorkflowDetail": "A routine or workflow finishes.",
+  "settings.notificationRules.kindChannel": "Channel messages",
+  "settings.notificationRules.kindChannelDetail": "A new message in a channel you joined.",
+  "settings.notificationRules.kindThread": "Thread replies",
+  "settings.notificationRules.kindThreadDetail": "A reply in a side thread that you follow.",
+  "settings.notificationRules.exceptions": "Exceptions",
+  "settings.notificationRules.exceptionsDescription":
+    "Servers, agents and channels with their own notifications, devices or mute.",
+  "settings.notificationRules.editFor": "Edit notifications for {name}",
+  "settings.notificationRules.addException": "Add an exception",
+  "settings.notificationRules.wholeServer": "Whole server",
+  "settings.notificationRules.offline": "Offline. You can change it when the server is back.",
+  "settings.notificationRules.loadFailed": "Could not load the notifications of this server.",
+  "settings.notificationRules.unknownAgent": "Removed agent",
+  "settings.notificationRules.unknownChannel": "Removed channel",
+  "settings.notificationRules.usesServer": "Uses {server}: {summary}",
+  "settings.notificationRules.deviceOnly": "{device} only",
+  "settings.notificationRules.noDevices": "No devices",
+  "settings.notificationRules.betweenDevices": "Between devices",
+  "settings.notificationRules.phoneWhenAway": "Send to my phone only when I am away",
+  "settings.notificationRules.phoneWhenAwayDetail":
+    "While you use OpenBot on a computer, your phone and watch stay quiet. They get the notification when you are away.",
+  "settings.notificationRules.awayAfter": "Away after",
+  "settings.notificationRules.awayAfterDetail": "Time with no keyboard or mouse input on the computer.",
+  "settings.notificationRules.awaySeconds": "{seconds} s",
+  "settings.notificationRules.awayMinutes": "{minutes} min",
+  "settings.notificationRules.kindServer": "Server",
+  "settings.notificationRules.kindAgentOn": "Agent on {server}",
+  "settings.notificationRules.kindChannelOn": "Channel on {server}",
+  "settings.notificationRules.notifications": "Notifications",
+  "settings.notificationRules.levelsOf": "Notifications from {name}",
+  "settings.notificationRules.defaultFollows": "Default follows What you hear about.",
+  "settings.notificationRules.defaultUses": "Default: uses {server}: {summary}.",
+  "settings.notificationRules.useDefault": "Use default",
+  "settings.notificationRules.levelDefault": "Default",
+  "settings.notificationRules.levelAll": "All",
+  "settings.notificationRules.levelNeedsMe": "Needs me",
+  "settings.notificationRules.levelNeedsMeDetail": "Questions, approvals, sign-ins and browser handoffs",
+  "settings.notificationRules.levelNothing": "Nothing",
+  "settings.notificationRules.levelCustom": "Custom",
+  "settings.notificationRules.levelCustomDetail": "Choose each kind",
+  "settings.notificationRules.sendTo": "Send to",
+  "settings.notificationRules.sendToServer": "The devices that get notifications from this server.",
+  "settings.notificationRules.sendToAgent": "The devices that get notifications from this agent.",
+  "settings.notificationRules.sendToChannel": "The devices that get notifications from this channel.",
+  "settings.notificationRules.deviceComputer": "Computer",
+  "settings.notificationRules.deviceComputerDetail": "The desktop app and the browser",
+  "settings.notificationRules.devicePhone": "Phone",
+  "settings.notificationRules.devicePhoneDetail": "The phone app and the watch",
+  "settings.notificationRules.mute": "Mute",
+  "settings.notificationRules.muteFor": "Mute {name}",
+  "settings.notificationRules.muteServer":
+    "Mute stops other notifications from this server on all your devices for a time. Questions and approvals still reach you.",
+  "settings.notificationRules.muteAgent":
+    "Mute stops other notifications from this agent on all your devices for a time. Questions and approvals still reach you.",
+  "settings.notificationRules.muteChannel":
+    "Mute stops other notifications from this channel on all your devices for a time. Questions and approvals still reach you.",
+  "settings.notificationRules.muteOff": "Off",
+  "settings.notificationRules.muteUntilTomorrow": "Until tomorrow",
+  "settings.notificationRules.noteServer": "Agents on this server use this choice unless they have their own.",
+  "settings.notificationRules.noteAgent": "Also in the agent's settings.",
+  "settings.notificationRules.removeException": "Remove exception",
+  "settings.notificationRules.olderServers": "These servers need an OpenBot update for the choices above.",
   "settings.desktopNotifications.title": "Desktop notifications",
   "settings.desktopNotifications.description": "Show a notification when an agent needs attention.",
   "settings.notificationPreview.title": "Show message preview",
@@ -238,8 +328,7 @@ export const messages = defineMessages("settings", {
   "settings.notch.xwayland.title": "Restart needed",
   "settings.notch.xwayland.description":
     "On Wayland, OpenBot must use XWayland to show the Dynamic Island above other apps. Until then, the island does not show.",
-  "settings.notch.xwayland.unsupported":
-    "On Wayland without XWayland, the Dynamic Island cannot show above other apps.",
+  "settings.notch.xwayland.unsupported": "On this Wayland desktop, the Dynamic Island cannot show above other apps.",
   "settings.notch.xwayland.restart": "Restart",
   "settings.notch.idle.title": "Show idle island",
   "settings.notch.idle.description": "Show the OpenBot logo and greeting when no status is active.",
@@ -269,8 +358,11 @@ export const messages = defineMessages("settings", {
   "settings.agentDock.xwayland.description":
     "On Wayland, OpenBot must use XWayland to show the dock above other apps. Until then, the dock shows in the OpenBot window.",
   "settings.agentDock.xwayland.unsupported":
-    "On Wayland without XWayland, the dock cannot show above other apps. It shows in the OpenBot window.",
+    "On this Wayland desktop, the dock cannot show above other apps. It shows in the OpenBot window.",
   "settings.agentDock.xwayland.restart": "Restart",
+  "settings.agentDock.noCompositor.title": "Shown in the OpenBot window",
+  "settings.agentDock.noCompositor.description":
+    "Your desktop cannot show see-through windows, so the dock shows in the OpenBot window. To show it above other apps, turn on desktop effects (a compositor) in your system settings, then restart OpenBot.",
   "settings.agentDock.display.title": "Display",
   "settings.agentDock.display.description":
     "If that display is not connected, the dock goes to the display of the OpenBot window.",
@@ -304,7 +396,6 @@ export const messages = defineMessages("settings", {
     "On: usage and reliability metadata goes to OpenBot’s self-hosted analytics with your account ID and email, with the websites that you and your agents visit, tool use and a daily summary of your setup. Off: only basic usage, such as turns and token counts, goes with a random install ID. Chats, files and prompts are never sent.",
   "settings.analytics.webDescription":
     "On: usage and reliability metadata goes to OpenBot’s self-hosted analytics with your account ID and email. Off: the same metadata goes with a random install ID only. Chats, files and prompts are never sent. This setting applies to this browser.",
-  // The Settings window shell: its tab list, headers and save bar.
   "settings.tab.general.title": "General",
   "settings.tab.general.description": "Choose how chats work and what OpenBot shares.",
   "settings.tab.agents.title": "Agents",
@@ -330,6 +421,8 @@ export const messages = defineMessages("settings", {
   "settings.tab.updates.description": "Keep OpenBot current on this computer.",
   "settings.tab.billing.title": "Billing",
   "settings.tab.billing.description": "License, server plans, payment method and invoices.",
+  "settings.tab.referral.title": "Invite friends",
+  "settings.tab.referral.description": "Your invite link, your credit and the friends who joined.",
   "settings.tab.hostedServers.title": "Hosted servers",
   "settings.tab.hostedServers.description": "Create OpenBot servers that run when this computer is off.",
   "settings.tab.appearance.description": "Choose the theme, colors, language and fonts.",
@@ -338,28 +431,22 @@ export const messages = defineMessages("settings", {
   "settings.appearance.textTitle": "Language and text",
   "settings.appBehavior.startTitle": "Start and quit",
   "settings.appBehavior.backgroundTitle": "Background",
-  // The labels of the groups in the section list of the user settings.
   "settings.sections.group.account": "Account",
   "settings.sections.group.thisComputer": "This computer",
   "settings.sections.label": "Settings sections",
   "settings.panel.resize": "Resize right panel",
-  // A failed read or save of the app preferences on the General, Notifications, Dynamic Island and Updates tabs.
   "settings.preferences.loadFailed": "Could not load your settings.",
   "settings.preferences.saveFailed": "Could not save this setting. Try again.",
-  // The agent picker on the skill and plugin install pages.
   "settings.agentSelect.placeholder": "Choose an agent",
   "settings.agentSelect.empty": "No local agents",
   "settings.agentSelect.label": "Install to",
-  // A device or an account session that the user disconnects.
   "settings.disconnect.action": "Disconnect",
   "settings.disconnect.pending": "Disconnecting…",
-  // The Mobile Connect tab.
   "settings.mobileConnect.phones.title": "Your phones",
   "settings.mobileConnect.phones.description": "Phones that use OpenBot with this account.",
   "settings.mobileConnect.phones.add": "Add phone",
   "settings.mobileConnect.phones.empty.title": "No phones yet",
   "settings.mobileConnect.phones.empty.description": "Chat with your agents and follow their work from your phone.",
-  // {time} is "Just now", "5m ago", "2h ago" or a date.
   "settings.mobileConnect.devices.lastActive": "Last active: {time}",
   "settings.mobileConnect.add.title": "Add a phone",
   "settings.mobileConnect.add.question": "Is OpenBot installed on the phone?",
@@ -370,7 +457,6 @@ export const messages = defineMessages("settings", {
   "settings.mobileConnect.add.install.heading": "Get the app",
   "settings.mobileConnect.add.install.note": "Point the phone camera at the code, install OpenBot, then continue.",
   "settings.mobileConnect.add.continue": "Continue to sign in",
-  // The tags under the QR codes. Each tag says what its code does.
   "settings.mobileConnect.qr.appStore": "Opens the App Store",
   "settings.mobileConnect.qr.playStore": "Opens Google Play",
   "settings.mobileConnect.qr.signIn": "Scan in the OpenBot app",
@@ -405,7 +491,6 @@ export const messages = defineMessages("settings", {
   "settings.mobileConnect.link.intro.description":
     "Use it on a phone that you sign in again and again, such as a test phone. Anyone with the link can sign in to your account, so use a one-time code when you can.",
   "settings.mobileConnect.link.private.title": "Keep this code private",
-  // {time} is a countdown such as 0:59.
   "settings.mobileConnect.link.private.description":
     "Anyone who scans it can sign in to your account until you revoke it. The code hides in {time}.",
   "settings.mobileConnect.link.replace": "Generate new link",
@@ -425,7 +510,6 @@ export const messages = defineMessages("settings", {
   "settings.mobileConnect.route.title": "How devices connect",
   "settings.mobileConnect.route.description":
     "For phones, other computers and team members that connect to this computer.",
-  // {route} is "Through OpenBot" or "Private network".
   "settings.mobileConnect.route.chipLabel": "How devices connect: {route}",
   "settings.mobileConnect.route.openbot.title": "Through OpenBot",
   "settings.mobileConnect.route.openbot.badge": "Recommended",
@@ -451,7 +535,6 @@ export const messages = defineMessages("settings", {
   "settings.mobileConnect.time.justNow": "Just now",
   "settings.mobileConnect.time.minutesAgo": "{minutes}m ago",
   "settings.mobileConnect.time.hoursAgo": "{hours}h ago",
-  // The Profile tab.
   "settings.profile.name.title": "Display name",
   "settings.profile.name.description": "Visible in shared workspaces.",
   "settings.profile.name.unsafe": "Remove line breaks and hidden or control characters.",
@@ -477,9 +560,9 @@ export const messages = defineMessages("settings", {
   "settings.profile.share.copyFailed": "Could not copy the image.",
   "settings.profile.share.createFailed": "Could not make the image.",
   "settings.profile.share.fileName": "openbot-activity.png",
-  // The text in the image to share.
   "settings.profile.share.caption": "My last six months with OpenBot",
   "settings.profile.activity.title": "Activity on this computer",
+  "settings.profile.activity.serverTitle": "Activity on {server}",
   "settings.profile.activity.activeDays": {
     one: "{count} active day in the past year",
     other: "{count} active days in the past year",
@@ -487,7 +570,6 @@ export const messages = defineMessages("settings", {
   "settings.profile.activity.empty": "No activity yet",
   "settings.profile.activity.loading": "Loading activity…",
   "settings.profile.activity.loadFailed": "Could not load your activity.",
-  // {tokens} is a short number, such as 1.2M.
   "settings.profile.activity.heatmapLabel": {
     one: "{tokens} tokens on {count} active day in the past year",
     other: "{tokens} tokens on {count} active days in the past year",
@@ -515,6 +597,50 @@ export const messages = defineMessages("settings", {
   "settings.profile.account.title": "Account",
   "settings.profile.email.title": "Email",
   "settings.profile.email.description": "Used to sign in to OpenBot.",
+  "settings.profile.deletion.title": "Delete account",
+  "settings.profile.deletion.description":
+    "OpenBot deletes your account {days} days after you confirm. You can cancel it until then.",
+  "settings.profile.deletion.paidPlans": {
+    one: "You pay for {count} plan. Cancel it in Billing, and wait until its paid time ends.",
+    other: "You pay for {count} plans. Cancel them in Billing, and wait until their paid time ends.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "You own {count} server that other people use. Remove the other people, or give the server to a new owner.",
+    other: "You own {count} servers that other people use. Remove the other people, or give the servers to new owners.",
+  },
+  "settings.profile.deletion.openBilling": "Open Billing",
+  "settings.profile.deletion.action": "Delete account",
+  "settings.profile.deletion.scheduledTitle": "Deletion scheduled",
+  "settings.profile.deletion.daysLeft": { one: "In {count} day", other: "In {count} days" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot deletes your account on {date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "If you still pay for a plan or own a server that other people use on that date, OpenBot cancels the deletion.",
+  "settings.profile.deletion.cancel": "Cancel deletion",
+  "settings.profile.deletion.cancelled": "Account deletion is cancelled. Your account stays.",
+  "settings.profile.deletion.loadFailed": "Could not load the account deletion status.",
+  "settings.profile.deletion.scheduleFailed": "Could not schedule the account deletion. Please try again.",
+  "settings.profile.deletion.scheduleBlocked":
+    "You cannot delete the account now. You pay for a plan or own a server that other people use.",
+  "settings.profile.deletion.cancelFailed": "Could not cancel the account deletion. Please try again.",
+  "settings.profile.deletion.dialog.title": "Delete your account?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot deletes your account {days} days after you confirm. Until then, you can cancel it.",
+  "settings.profile.deletion.dialog.timeline": "What happens",
+  "settings.profile.deletion.dialog.today": "Today",
+  "settings.profile.deletion.dialog.todayDetail":
+    "The deletion is scheduled. You stay signed in, and you can cancel it in Settings.",
+  "settings.profile.deletion.dialog.endDetail": "OpenBot deletes the account. You cannot get it back after this date.",
+  "settings.profile.deletion.dialog.deleted": "Deleted",
+  "settings.profile.deletion.dialog.deletedProfile": "Your profile, name and picture",
+  "settings.profile.deletion.dialog.deletedSessions": "Your sign-ins on all computers and phones",
+  "settings.profile.deletion.dialog.deletedServers":
+    "The connection of your servers to OpenBot, your memberships and your open invitations",
+  "settings.profile.deletion.dialog.kept": "Kept",
+  "settings.profile.deletion.dialog.keptLocal":
+    "Agents, chats and files on your computers and servers. They never left them.",
+  "settings.profile.deletion.dialog.keptInvoices": "Invoices, because the law requires them.",
+  "settings.profile.deletion.dialog.hold": "Hold to delete account",
+  "settings.profile.deletion.dialog.holdHint": "Keep the button pressed for 2 seconds.",
   "settings.profile.sessions.title": "Account sessions",
   "settings.profile.sessions.description":
     "Sessions stay signed in until you log out or disconnect them. Disconnecting also ends this account's active remote connections.",
@@ -526,7 +652,6 @@ export const messages = defineMessages("settings", {
   "settings.profile.sessions.kind.hostedServer": "Hosted server",
   "settings.profile.sessions.hostedServerNote":
     "Disconnect signs the server out. Restart the server to sign it in again.",
-  // {kind} is Desktop or Mobile. {signedIn} and {lastActive} are a date and a time.
   "settings.profile.sessions.details": "{kind} · Signed in {signedIn} · Last active {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Disconnect {name} session from {signedIn}",
   "settings.profile.sessions.loadFailed": "Could not load account sessions. Please try again.",
@@ -534,14 +659,15 @@ export const messages = defineMessages("settings", {
   "settings.profile.sessions.disconnectConfirm.title": "Disconnect this session?",
   "settings.profile.sessions.disconnectConfirm.description":
     "This device is signed out of your account. It must sign in again to connect.",
-  // The Updates tab. {target} is "OpenBot v1.2.3" or settings.updates.target.latest.
   "settings.updates.title": "OpenBot updates",
-  "settings.updates.track.title": "Update track",
-  "settings.updates.track.description": "Stable receives tested OpenBot releases.",
-  "settings.updates.track.stable": "Stable",
+  "settings.updates.earlyAccess.title": "Early access",
+  "settings.updates.earlyAccess.description":
+    "OpenBot receives each release while it rolls out, before most computers get it.",
   "settings.updates.version": "Version {version}",
   "settings.updates.versionUnknown": "Unknown",
+  "settings.updates.earlyAccess.unstable": "May be unstable",
   "settings.updates.followsStable": "Updates follow the Stable track.",
+  "settings.updates.followsEarlyAccess": "Updates follow the Early access track.",
   "settings.updates.unavailable": "Updates unavailable",
   "settings.updates.autoDownload.title": "Automatically download updates",
   "settings.updates.autoDownload.description": "Download new versions when they become available.",
@@ -555,13 +681,15 @@ export const messages = defineMessages("settings", {
   "settings.updates.host.failed": "The managed update failed. Contact the administrator of this Mac.",
   "settings.updates.status.idle": "Check for updates to find the latest Stable release.",
   "settings.updates.status.checking": "Checking the Stable track for updates…",
+  "settings.updates.status.idleEarlyAccess": "Check for updates to find the latest Early access release.",
+  "settings.updates.status.checkingEarlyAccess": "Checking the Early access track for updates…",
   "settings.updates.status.available": "{target} is available to download.",
   "settings.updates.status.downloading": "Downloading {target}…",
-  // {progress} is a percent, such as 42%.
   "settings.updates.status.downloadingProgress": "Downloading {target} · {progress}",
   "settings.updates.status.ready": "{target} is ready. Restart to apply.",
   "settings.updates.status.installing": "Restarting to apply {target}…",
   "settings.updates.status.upToDate": "OpenBot is up to date on the Stable track.",
+  "settings.updates.status.upToDateEarlyAccess": "OpenBot is up to date on the Early access track.",
   "settings.updates.status.staged": "{target} is rolling out to some computers. Check for updates to get it now.",
   "settings.updates.status.checkFailed": "OpenBot could not check for updates. Try again.",
   "settings.updates.status.unsupported": "Updates are unavailable in this build.",
@@ -569,7 +697,6 @@ export const messages = defineMessages("settings", {
   "settings.updates.autoInstall.title": "Install updates automatically",
   "settings.updates.autoInstall.description":
     "OpenBot restarts into a downloaded update when the agents are idle. Members of your servers are disconnected for a short time.",
-  // Restart OpenBot, or install a downloaded update, when no agent works.
   "settings.updates.idleRestart.title": "Restart OpenBot",
   "settings.updates.idleRestart.relaunchDescription":
     "OpenBot restarts when no agent works. New routine runs wait until then.",
@@ -580,7 +707,6 @@ export const messages = defineMessages("settings", {
   "settings.updates.allowRemote.title": "Allow updates from server members",
   "settings.updates.allowRemote.description":
     "All signed-in server members can request an update when this computer is idle. Owners and admins can also force a restart.",
-  // The Hosted sites tab.
   "settings.hostedSites.title": "Published sites",
   "settings.hostedSites.unavailable": "Site hosting is unavailable.",
   "settings.hostedSites.usage": { one: "{used} of {count} site", other: "{used} of {count} sites" },
@@ -599,7 +725,6 @@ export const messages = defineMessages("settings", {
   "settings.hostedSites.loadFailed": "Could not load hosted sites.",
   "settings.hostedSites.deleteFailed": "Could not delete the site.",
   "settings.hostedSites.reloadFailed": "Could not reload hosted sites.",
-  // The Hosted servers tab. {vcpu}, {memory} and {disk} are numbers, such as 2, 4 and 12.
   "settings.hostedServers.title": "Your servers",
   "settings.hostedServers.description": "Each server has its own agents, files and routines.",
   "settings.hostedServers.add": "Add server",
@@ -613,6 +738,8 @@ export const messages = defineMessages("settings", {
   "settings.hostedServers.state.planEnded": "Plan ended",
   "settings.hostedServers.state.creating": "Creating",
   "settings.hostedServers.state.starting": "Starting",
+  "settings.hostedServers.state.restoring": "Restoring data",
+  "settings.hostedServers.state.moving": "Moving to {plan}",
   "settings.hostedServers.state.running": "Running",
   "settings.hostedServers.state.stopping": "Stopping",
   "settings.hostedServers.state.stopped": "Stopped",
@@ -623,6 +750,8 @@ export const messages = defineMessages("settings", {
   "settings.hostedServers.paymentDescription": "The setup starts when Stripe confirms the payment.",
   "settings.hostedServers.planEndedDescription":
     "The plan ended, so the server stopped. Its data stays. Renew the plan to start it.",
+  "settings.hostedServers.planEndedKeptUntil":
+    "The plan ended, so the server stopped. Its data is kept until {date}. Renew the plan before then to start it.",
   "settings.hostedServers.pay": "Open payment page",
   "settings.hostedServers.payLabel": "Open payment page for {name}",
   "settings.hostedServers.renew": "Renew plan",
@@ -643,24 +772,17 @@ export const messages = defineMessages("settings", {
   "settings.hostedServers.createFailed": "Could not create the server.",
   "settings.hostedServers.wakeFailed": "Could not start the server.",
   "settings.hostedServers.deleteFailed": "Could not delete the server.",
-  // The plan picker. {count} is a number, such as 4. {price} is a formatted amount, such as "€50".
   "settings.hostedServers.plan.label": "Plan",
   "settings.hostedServers.plan.recommended": "Best value",
   "settings.hostedServers.plan.soldOut": "Sold out",
   "settings.hostedServers.plan.perMonth": "/ month",
   "settings.hostedServers.plan.disk": "{count} GB storage",
-  // Each plan is a Linux virtual machine. Agents run Linux commands and apps there, not macOS or Windows ones.
   "settings.hostedServers.plan.linux": "Linux machine",
-  // A server stops when no one uses it, and starts again for a message or a scheduled routine.
   "settings.hostedServers.plan.startsOnUse": "Starts when you use it",
-  // The most active members of the server, the owner included.
   "settings.hostedServers.plan.members": { one: "Up to {count} member", other: "Up to {count} members" },
-  // The most active hosted sites of the server. Agents publish static sites there.
   "settings.hostedServers.plan.sites": { one: "Up to {count} hosted site", other: "Up to {count} hosted sites" },
-  // Work at a company needs a commercial license. With a Starter server, the 1-user license costs less.
   "settings.hostedServers.plan.license.starter": "Commercial license: {price} / month",
   "settings.hostedServers.plan.license.team": "Work needs a Team license",
-  // The speed of a plan compared with Starter. {factor} is a number, such as 2.
   "settings.hostedServers.plan.speed.base": "Base speed",
   "settings.hostedServers.plan.speed.faster": "{factor}× faster",
   "settings.hostedServers.plan.starter.name": "Starter",
@@ -669,7 +791,6 @@ export const messages = defineMessages("settings", {
   "settings.hostedServers.plan.standard.summary": "For a small team with daily routines.",
   "settings.hostedServers.plan.pro.name": "Pro",
   "settings.hostedServers.plan.pro.summary": "For many agents and heavy browser work.",
-  // The Voice tab: dictation models and the dictation language.
   "settings.voice.dictation.section": "Dictation",
   "settings.voice.model.parakeet.description": "Fast. Finds the spoken language itself, in 25 European languages.",
   "settings.voice.model.parakeetUnified.description":
@@ -690,8 +811,8 @@ export const messages = defineMessages("settings", {
   "settings.voice.language.description": "The language that you speak. Automatic finds it from the recording.",
   "settings.voice.language.modelLanguages":
     "The language that you speak. This model knows only these languages and does not find the language itself.",
-  "settings.voice.language.modelDetects":
-    "Parakeet finds the spoken language itself. To set a language, use Whisper, Cohere or ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet finds the spoken language itself. If it writes the wrong language, select your language here. Dictation then uses Whisper large-v3 turbo ({size}), and the text shows only after you stop.",
   "settings.voice.language.englishOnly":
     "Bark recognizes English only. To set a language, use Whisper, Cohere or ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -757,7 +878,44 @@ export const messages = defineMessages("settings", {
   "settings.voice.speech.sample": "Hello. This is how your replies will sound.",
   "settings.voice.speech.listenFailed": "Could not play the sample.",
   "settings.voice.live.section": "Live voice",
+  "settings.voice.talk.section": "Voice conversation",
+  "settings.voice.talkKey.title": "Push to talk key",
+  "settings.voice.talkKey.description": "Hold these keys to talk in a voice conversation.",
+  "settings.voice.talkKey.change": "Change the push to talk key",
+  "settings.voice.talkKey.recording": "Press the keys",
+  "settings.voice.talkKey.refused": "Add one more key",
+  "settings.voice.talkKey.reset": "Reset",
+  "settings.tab.keyboard.title": "Keyboard",
+  "settings.tab.keyboard.description": "Change the keyboard shortcuts on this device.",
+  "settings.shortcuts.section": "Shortcuts",
+  "settings.shortcuts.fixed.section": "Fixed shortcuts",
+  "settings.shortcuts.command.newThread": "New thread",
+  "settings.shortcuts.command.previousThread": "Previous thread",
+  "settings.shortcuts.command.nextThread": "Next thread",
+  "settings.shortcuts.command.newAgent": "New agent",
+  "settings.shortcuts.command.globalSearch": "Search everything",
+  "settings.shortcuts.command.searchChat": "Search in chat",
+  "settings.shortcuts.command.focusComposer": "Focus the message box",
+  "settings.shortcuts.command.back": "Go back",
+  "settings.shortcuts.command.forward": "Go forward",
+  "settings.shortcuts.command.toggleSidebar": "Show or hide the sidebar",
+  "settings.shortcuts.command.showShortcuts": "Show keyboard shortcuts",
+  "settings.shortcuts.command.openSettings": "Open settings",
+  "settings.shortcuts.command.stopAllAgents": "Stop all agents",
+  "settings.shortcuts.command.switchServer": "Switch server",
+  "settings.shortcuts.command.zoom": "Zoom",
+  "settings.shortcuts.refused.invalid": "Add a modifier key",
+  "settings.shortcuts.refused.reserved": "The system uses this shortcut",
+  "settings.shortcuts.refused.taken": "Used by {command}",
+  "settings.shortcuts.recording": "Press the keys",
+  "settings.shortcuts.change": "Change the shortcut for {command}",
+  "settings.shortcuts.reset": "Reset",
+  "settings.shortcuts.resetAll": "Reset all",
   "settings.voice.live.signIn": "Sign in to Codex with your ChatGPT account to use live voice.",
+  "settings.voice.live.account": "Account",
+  "settings.voice.live.accountAutomatic": "Automatic",
+  "settings.voice.live.accountDescription":
+    "The ChatGPT account that live voice uses. Choose an account whose plan includes voice.",
   "settings.voice.server.section": "Voice server",
   "settings.voice.server.title": "OpenAI-compatible server",
   "settings.voice.server.notSetUp": "Not set up",
@@ -783,8 +941,58 @@ export const messages = defineMessages("settings", {
   "settings.voice.server.probeFailed": "Could not connect to the voice server.",
   "settings.voice.server.saveFailed": "Could not save the voice server.",
   "settings.voice.server.removeFailed": "Could not remove the voice server.",
-  // No value may end with the word "import": the CommonJS shim of electron-vite reads `import"` in the
-  // main bundle as an import statement and inserts its code inside the string.
+  "settings.voice.recognition.title": "Speech recognition",
+  "settings.voice.recognition.changeLabel": "Change the speech recognition model",
+  "settings.voice.replyVoice.title": "Reply voice",
+  "settings.voice.replyVoice.changeLabel": "Change the reply voice model",
+  "settings.voice.model.change": "Change",
+  "settings.voice.model.badge.recommended": "Recommended",
+  "settings.voice.model.badge.fastest": "Fastest",
+  "settings.voice.model.badge.accurate": "Most accurate",
+  "settings.voice.model.badge.new": "New",
+  "settings.voice.model.speed": "Speed",
+  "settings.voice.model.speedLabel": "Speed: {speed}",
+  "settings.voice.model.speed.slow": "Slow",
+  "settings.voice.model.speed.medium": "Medium",
+  "settings.voice.model.speed.fast": "Fast",
+  "settings.voice.model.speed.fastest": "Fastest",
+  "settings.voice.model.gradeLabel": "{language}: {grade}",
+  "settings.voice.model.notSupported": "not supported",
+  "settings.voice.model.allLanguages": "All",
+  "settings.voice.model.inUse": "In use",
+  "settings.voice.model.useNamed": "Use {name}",
+  "settings.voice.model.search": "Search models",
+  "settings.voice.model.filter": "Show",
+  "settings.voice.model.filter.all": "All",
+  "settings.voice.model.filter.local": "This computer",
+  "settings.voice.model.filter.cloud": "Cloud",
+  "settings.voice.model.suggested": "Suggested for {languages}",
+  "settings.voice.model.changeLanguages": "Change languages",
+  "settings.voice.model.other": "Other models",
+  "settings.voice.model.results": "Results",
+  "settings.voice.model.noMatches": "No model matches the search.",
+  "settings.voice.model.noSuggested": "No model here knows all your languages well.",
+  "settings.voice.model.gradeHelp":
+    "Letter grades are OpenBot's estimate of how well a model knows each of your languages, from A (best) to C. With 3 or more languages, the row shows the weakest grade. A dash means that the model does not support the language.",
+  "settings.voice.model.parakeetUltra.description":
+    "Fewer errors than Parakeet TDT, in the same 25 European languages. Finds the spoken language itself.",
+  "settings.voice.model.qwen.description":
+    "Slower. 30 languages, also Chinese mixed with English. Finds the spoken language itself.",
+  "settings.voice.model.senseVoice.description": "Fast. Chinese, Cantonese, Japanese, Korean and English.",
+  "settings.voice.model.zipformerThai.description": "Fast. Thai only. A small download.",
+  "settings.voice.language.findsItself":
+    "This model finds the spoken language itself. To set a language, use Whisper, Cohere or ElevenLabs.",
+  "settings.voice.language.thaiOnly":
+    "Zipformer Thai recognizes Thai only. To set a language, use Whisper, Cohere or ElevenLabs.",
+  "settings.voice.languages.title": "Preferred languages",
+  "settings.voice.languages.description": "Models that know these languages well show first, as suggested.",
+  "settings.voice.languages.edit": "Edit preferred languages",
+  "settings.voice.languages.dialogDescription": "OpenBot suggests the speech models that know these languages best.",
+  "settings.voice.languages.search": "Search languages",
+  "settings.voice.languages.chosen": "Your languages",
+  "settings.voice.languages.all": "All languages",
+  "settings.voice.languages.noMatches": "No language matches the search.",
+  "settings.voice.languages.limit": "You can choose up to {limit} languages.",
   "settings.transfer.title": "Move this server to another computer",
   "settings.transfer.lede": "Your agents, their skills, routines, memories, and files go into one file.",
   "settings.transfer.flow.label": "How a transfer works",
@@ -846,6 +1054,13 @@ export const messages = defineMessages("settings", {
   "settings.transfer.import.lede": "Choose the file you exported from the other server. It ends in .zip.",
   "settings.transfer.import.choose": "Choose file…",
   "settings.transfer.import.reading": "Reading the file…",
+  "settings.transfer.upload.label": "Upload to the server",
+  "settings.transfer.upload.sending": "Sending the file…",
+  "settings.transfer.upload.sent": "{sent} of {total} sent",
+  "settings.transfer.upload.serverReading": "The server is reading the file…",
+  "settings.transfer.upload.etaSoon": "Less than a minute left",
+  "settings.transfer.upload.etaMinutes": "About {minutes} min left",
+  "settings.transfer.upload.etaHours": "About {hours} h {minutes} min left",
   "settings.transfer.import.openFailed": "The file could not be opened",
   "settings.transfer.import.contains": "This file contains",
   "settings.transfer.import.source": "OpenBot {version} · exported {date}",
@@ -883,8 +1098,14 @@ export const messages = defineMessages("settings", {
   "settings.transfer.copy.noAgents": "This server has no agents.",
   "settings.transfer.copy.new": "New",
   "settings.transfer.copy.notCopied":
-    "Their channels and the Shared folder are copied too. API keys, sign-ins, connectors, and chat history are not copied. Set them up again on the other server.",
+    "Their channels, routine flows, workflows, and the Shared folder are copied too. API keys, sign-ins, connectors, and chat history are not copied. Set them up again on the other server.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Their channels, routine flows, and workflows are copied too. API keys, sign-ins, connectors, and chat history are not copied. Set them up again on the other server.",
   "settings.transfer.copy.submit": { one: "Copy {count} agent", other: "Copy {count} agents" },
+  "settings.transfer.copy.duplicatesTitle": "Copy duplicate agents?",
+  "settings.transfer.copy.duplicatesDescription":
+    "{server} already has agents with these names: {names}. The copy adds a second agent for each one. Each copy is a separate agent with its own chats, files, and memories.",
+  "settings.transfer.copy.duplicatesConfirm": "Copy duplicates",
   "settings.transfer.copy.copying": "Copying…",
   "settings.transfer.copy.done": {
     one: "{count} agent copied to {server}.",
@@ -893,4 +1114,9 @@ export const messages = defineMessages("settings", {
   "settings.transfer.copy.open": "Open {server}",
   "settings.transfer.copy.loadFailed": "The agents could not be read",
   "settings.transfer.copy.failed": "The copy did not finish",
+  "settings.profile.extensionSignIn.title": "Extension sign-in requests",
+  "settings.profile.extensionSignIn.snoozed": "Hidden until {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Hidden until you turn them back on.",
+  "settings.profile.extensionSignIn.turnOn": "Turn back on",
+  "settings.profile.extensionSignIn.failed": "Could not turn sign-in requests back on.",
 });

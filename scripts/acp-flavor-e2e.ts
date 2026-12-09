@@ -1,24 +1,22 @@
-// Runs the real `acp` provider driver over one fake agent, installed as `omp` and as `other-agent`, to
-// check the missing-session rules of the custom agent flavors (`src/backend/acp-flavor.ts`). After a
-// restart, `session/load` fails. The exact omp error for this session and the protocol's `-32002`
-// error, with the session in `data.uri` or `data.sessionId`, must replace the session for both
-// commands. An internal error, and an error for another session, must keep it.
-// `bun run test:acp-flavors`. Writes .openbot-build/acp-flavor-e2e/report.json.
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { sourceText } from "@openbot/i18n/source";
+import { AcpAgentClient } from "../src/backend/acp-client";
+import { type AcpFlavor, customAgentFlavor, HERMES_ACP_FLAVOR } from "../src/backend/acp-flavor";
 import { isMissingProviderSessionError } from "../src/backend/agent/thread-items";
 import type { AgentClient } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
 import { CustomAgentStore } from "../src/main/custom-agent-store";
-import { installFakeAgent, readJsonl, startThread, stopClients, xorCipher } from "./provider-fakes/host";
+import { installFakeAgent, readJsonl, runTurn, startThread, stopClients, xorCipher } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-flavor-e2e");
 
 const COMMANDS = ["omp", "other-agent"] as const;
-/** Each `session/load` error, and whether it names a missing session. */
+type Command = (typeof COMMANDS)[number];
+const CUSTOM_AGENT_ONLY: Readonly<Record<Command, boolean>> = { omp: false, "other-agent": true };
 const LOAD_ERRORS = [
   ["unsupported", true],
   ["unsupported-other", false],
@@ -26,6 +24,13 @@ const LOAD_ERRORS = [
   ["session-not-found", true],
   ["session-not-found-other", false],
   ["internal", false],
+  ["damaged-store", true],
+  ["unreadable-store", true],
+  ["other-31002", false],
+  ["invalid-id", CUSTOM_AGENT_ONLY],
+  ["invalid-id-other", false],
+  ["unknown-id", CUSTOM_AGENT_ONLY],
+  ["unknown-id-other", false],
 ] as const;
 type LoadError = (typeof LOAD_ERRORS)[number][0];
 
@@ -36,20 +41,47 @@ interface CaseResult {
   missingSession: boolean;
 }
 
+const HERMES_FLAVORS: readonly { name: string; provider: "hermes" | "acp"; flavor: AcpFlavor }[] = [
+  { name: "built-in", provider: "hermes", flavor: HERMES_ACP_FLAVOR },
+  { name: "custom", provider: "acp", flavor: customAgentFlavor("hermes") },
+];
+const HERMES_LABEL = "Hermes";
+const NO_ANSWER = sourceText("error.provider.acpNoAnswer", { provider: HERMES_LABEL });
+const PARTIAL_WITH_NOTICE =
+  "The release notes\n\n⚠️ No reply: scripted didn't produce a reply this time, even after retries. Send `continue` to try again, or switch models with /model.";
+const HERMES_TURNS = [
+  { prompt: "NOTICE", answerOptional: false, status: "failed", reply: "", error: NO_ANSWER },
+  { prompt: "GERMAN", answerOptional: false, status: "failed", reply: "", error: NO_ANSWER },
+  { prompt: "PREFIXLESS", answerOptional: false, status: "failed", reply: "", error: NO_ANSWER },
+  { prompt: "TOOL NOTICE", answerOptional: false, status: "failed", reply: "", error: NO_ANSWER },
+  { prompt: "TOOL NOTICE", answerOptional: true, status: "completed", reply: "", error: null },
+  { prompt: "TOOL ANSWER", answerOptional: false, status: "completed", reply: "Done.", error: null },
+  { prompt: "PARTIAL", answerOptional: false, status: "completed", reply: PARTIAL_WITH_NOTICE, error: null },
+] as const;
+
+interface HermesCase {
+  flavor: string;
+  prompt: string;
+  answerOptional: boolean;
+  status: string | null;
+  reply: string;
+  error: string | null;
+}
+
 interface Report {
   passed: boolean;
   cases: CaseResult[];
+  hermesEmptyReply: HermesCase[];
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-acp-flavor-e2e-"));
-const report: Report = { passed: false, cases: [] };
+const report: Report = { passed: false, cases: [], hermesEmptyReply: [] };
 const clients: AgentClient[] = [];
 
 try {
   const workspace = join(root, "workspace");
   await mkdir(workspace);
-  const store = new CustomAgentStore({ path: join(root, "custom-agents.json"), cipher: xorCipher });
-  await runCauseEffect(store.load());
+  const stores: CustomAgentStore[] = [];
   const agents: {
     id: string;
     command: (typeof COMMANDS)[number];
@@ -60,12 +92,15 @@ try {
   for (const command of COMMANDS) {
     const executable = join(root, "bin", command);
     await installFakeAgent(executable, "session-errors");
-    for (const [loadError, missingSession] of LOAD_ERRORS) {
+    const store = new CustomAgentStore({ path: join(root, `${command}-agents.json`), cipher: xorCipher });
+    await runCauseEffect(store.load());
+    stores.push(store);
+    for (const [loadError, expected] of LOAD_ERRORS) {
       const agent = {
         id: `${command}-${loadError}`,
         command,
         loadError,
-        missingSession,
+        missingSession: typeof expected === "boolean" ? expected : expected[command],
         log: join(root, `${command}-${loadError}.jsonl`),
       };
       agents.push(agent);
@@ -90,7 +125,7 @@ try {
     apiKey: () => null,
     customProviders: () => [],
     mcpServers: () => [],
-    customAgents: () => store.configs(),
+    customAgents: () => stores.flatMap((store) => store.configs()),
   };
   const cli = await runCauseEffect(driver.resolveCli());
   const open = () => {
@@ -100,7 +135,6 @@ try {
     return client;
   };
 
-  // One session for each agent, then a new process for each agent that must load its session again.
   let client = open();
   const threads = new Map<string, string>();
   for (const agent of agents) {
@@ -131,6 +165,39 @@ try {
       agent.missingSession,
       `${agent.id}: the ${agent.loadError} error ${agent.missingSession ? "replaces" : "keeps"} the session.`,
     );
+  }
+
+  const hermes = join(root, "hermes", "bin", "hermes");
+  await installFakeAgent(hermes, "hermes-empty-reply", { FAKE_LOG: join(root, "hermes.jsonl") });
+  for (const entry of HERMES_FLAVORS) {
+    const hermesClient = new AcpAgentClient({ executable: hermes, version: "0.23.3", source: "managed" }, 20_000, {
+      provider: entry.provider,
+      flavor: entry.flavor,
+      argv: ["acp"],
+      env: {},
+      label: HERMES_LABEL,
+      signInMessage: "Sign in to the fake Hermes.",
+    });
+    clients.push(hermesClient);
+    hermesClient.start();
+    const threadId = await startThread(hermesClient, { cwd: workspace });
+    for (const turn of HERMES_TURNS) {
+      const result = await runTurn(hermesClient, threadId, {
+        text: turn.prompt,
+        answerOptional: turn.answerOptional,
+        timeoutMs: 30_000,
+      });
+      report.hermesEmptyReply.push({
+        flavor: entry.name,
+        prompt: turn.prompt,
+        answerOptional: turn.answerOptional,
+        ...result,
+      });
+      const name = `${entry.name} Hermes, ${turn.prompt}${turn.answerOptional ? ", answer optional" : ""}`;
+      assert.equal(result.status, turn.status, `${name}: the turn status.`);
+      assert.equal(result.reply, turn.reply, `${name}: the Hermes empty-reply notice is not the agent's reply.`);
+      assert.equal(result.error, turn.error, `${name}: the turn error.`);
+    }
   }
 
   report.passed = true;

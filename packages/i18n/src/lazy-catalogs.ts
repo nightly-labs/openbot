@@ -7,17 +7,6 @@ import { en } from "./messages/en/index";
 import { source as enSource } from "./messages/en/source";
 import type { sourceTranslation as SourceTranslation } from "./source-catalogs";
 
-/**
- * The catalogs of the public web build: `app-catalogs.ts`, `source-catalogs.ts`,
- * `format-catalogs.ts` and `locale-loading.ts` in one module, which `apps/auth-api/vite.config.ts`
- * puts in their place.
- *
- * The site shows the desktop app as a demo and as the web client. All fifteen languages are more than
- * 1 MB compressed and block the page for about a second on a phone, so English is part of the
- * bundle and each other language is a chunk that loads on first use. Each export has the type of
- * the module it replaces, so the two builds cannot drift apart.
- */
-
 interface LocaleCatalogs {
   app: NonNullable<ReturnType<typeof AppTranslation>>;
   source: NonNullable<ReturnType<typeof SourceTranslation>>;
@@ -75,6 +64,10 @@ const loaders: Record<LoadableLocale, () => Promise<LocaleCatalogs>> = {
     Promise.all([import("./messages/ru/index"), import("./messages/ru/source"), import("./messages/ru/format")]).then(
       ([app, source, format]) => ({ app: app.ru, source: source.source, format: format.messages }),
     ),
+  th: () =>
+    Promise.all([import("./messages/th/index"), import("./messages/th/source"), import("./messages/th/format")]).then(
+      ([app, source, format]) => ({ app: app.th, source: source.source, format: format.messages }),
+    ),
   tr: () =>
     Promise.all([import("./messages/tr/index"), import("./messages/tr/source"), import("./messages/tr/format")]).then(
       ([app, source, format]) => ({ app: app.tr, source: source.source, format: format.messages }),
@@ -83,6 +76,12 @@ const loaders: Record<LoadableLocale, () => Promise<LocaleCatalogs>> = {
     Promise.all([import("./messages/zh/index"), import("./messages/zh/source"), import("./messages/zh/format")]).then(
       ([app, source, format]) => ({ app: app.zh, source: source.source, format: format.messages }),
     ),
+  "zh-Hant": () =>
+    Promise.all([
+      import("./messages/zh-Hant/index"),
+      import("./messages/zh-Hant/source"),
+      import("./messages/zh-Hant/format"),
+    ]).then(([app, source, format]) => ({ app: app.zhHant, source: source.source, format: format.messages })),
 };
 
 const loaded = new Map<TranslatedLocale, LocaleCatalogs>([["en", { app: en, source: enSource, format: enFormat }]]);
@@ -93,7 +92,6 @@ export const sourceTranslation: typeof SourceTranslation = (locale) => loaded.ge
 export const formatTranslation: typeof FormatTranslation = (locale) => loaded.get(locale)?.format;
 export const localeLoaded: typeof LocaleLoaded = (locale) => loaded.has(locale);
 
-/** A failed load is not kept, so the next request for the language tries again. */
 export const loadLocale: typeof LoadLocale = (locale) => {
   if (locale === "en" || loaded.has(locale)) return Promise.resolve();
   const pending = loading.get(locale);

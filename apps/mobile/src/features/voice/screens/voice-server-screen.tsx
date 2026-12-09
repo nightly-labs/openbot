@@ -5,7 +5,7 @@ import { usePreventRemove } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
 import Check from "lucide-react-native/icons/check";
 import { useRef, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import {
   SettingsContent,
@@ -14,9 +14,11 @@ import {
   SettingsSection,
 } from "@/features/settings/components/settings-content";
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import {
   probeVoiceServer,
@@ -36,9 +38,7 @@ const NO_ROUTES: VoiceServerRoutes = {
   voice: null,
 };
 
-/** The example in the empty address field: a Speaches server on the local network. */
 const ADDRESS_EXAMPLE = "http://studio.local:8000/v1";
-/** OpenAI-style keys start with `sk-`; a local server often needs no key. */
 const API_KEY_EXAMPLE = "sk-…";
 
 type Test =
@@ -47,7 +47,6 @@ type Test =
   | { status: "found"; models: VoiceServerModels }
   | { status: "failed"; field: "address" | "apiKey"; message: string };
 
-/** One choice of a list, with the check mark of the chosen row. */
 function ChoiceRows({
   options,
   value,
@@ -68,7 +67,7 @@ function ChoiceRows({
       checked={option === value}
       disclosure={false}
       disabled={disabled}
-      trailing={option === value ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+      trailing={option === value ? <Check size={18} color={accent} /> : null}
       onPress={() => {
         if (option === value) return;
         void haptics.selection();
@@ -80,13 +79,6 @@ function ChoiceRows({
   ));
 }
 
-/**
- * The user's own OpenAI-compatible voice server, as the Voice server of the desktop: Speaches,
- * Kokoro-FastAPI or another server with `/audio/transcriptions` and `/audio/speech`. Connect lists
- * what the server has, and the user chooses which of dictation and spoken replies it does, with
- * their models and voice. The key goes to the keychain and never shows again. A route that is on
- * becomes the recognizer or the reply voice when it is saved.
- */
 export function VoiceServerScreen() {
   const { t } = useText();
   const { theme } = useUniwind();
@@ -97,7 +89,7 @@ export function VoiceServerScreen() {
   const [routes, setRoutes] = useState<VoiceServerRoutes>(saved?.routes ?? NO_ROUTES);
   const [test, setTest] = useState<Test>({ status: "idle" });
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; cause: unknown } | null>(null);
   const run = useRef(0);
   usePreventRemove(saving, () => undefined);
   const trimmed = address.trim();
@@ -145,7 +137,6 @@ export function VoiceServerScreen() {
     setError(null);
     try {
       await saveVoiceServer({ address: trimmed, routes }, apiKey.trim() || null);
-      // A route that is on is in use from now, as on desktop.
       await saveVoiceSettings({
         ...(routes.dictation ? { recognition: "voice-server" as const } : {}),
         ...(routes.speech ? { engine: "voice-server" as const } : {}),
@@ -153,15 +144,15 @@ export function VoiceServerScreen() {
       void haptics.notification("success");
       setSaving(false);
       router.back();
-    } catch {
+    } catch (cause) {
       void haptics.notification("error");
       setSaving(false);
-      setError(t("mobile.settings.voice.server.saveFailed"));
+      setError({ text: t("mobile.settings.voice.server.saveFailed"), cause });
     }
   };
 
   const remove = () =>
-    Alert.alert(t("mobile.settings.voice.server.removeTitle"), t("mobile.settings.voice.server.removeBody"), [
+    showConfirmSheet(t("mobile.settings.voice.server.removeTitle"), t("mobile.settings.voice.server.removeBody"), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("common.remove"),
@@ -169,7 +160,7 @@ export function VoiceServerScreen() {
         onPress: () => {
           void removeVoiceServer().then(
             () => router.back(),
-            () => setError(currentText().t("mobile.settings.voice.server.removeFailed")),
+            (cause: unknown) => setError({ text: currentText().t("mobile.settings.voice.server.removeFailed"), cause }),
           );
         },
       },
@@ -296,11 +287,7 @@ export function VoiceServerScreen() {
           ) : null}
         </>
       ) : null}
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError error={error?.text ?? null} cause={error?.cause} className="px-4" />
       {saved ? (
         <SettingsSection footer={t("mobile.settings.voice.server.footer")}>
           <SettingsRow disclosure={false} disabled={saving} onPress={remove}>

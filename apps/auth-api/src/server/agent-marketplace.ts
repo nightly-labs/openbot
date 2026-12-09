@@ -17,6 +17,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { Effect, Result, Schema } from "effect";
+import { cachedCatalogAnswer, listCacheKey, marketplaceCache, purgeCatalog } from "./marketplace-cache";
 import {
   decodeMarketplaceCursor,
   encodeMarketplaceCursor,
@@ -48,14 +49,12 @@ interface AgentRow {
   avatar_seed: string;
   avatar_hue: number | null;
   avatar_key: string | null;
-  /** Absent from the rows of a submission and of the catalog list. */
   card_key?: string | null;
   skills_json: string;
   routines_json: string;
   creator_name: string | null;
   installs: number;
   featured: number;
-  /** Absent from the rows of a submission, which shows no catalog state. */
   verified?: number;
   updated_at: number;
   created_at: number;
@@ -74,7 +73,16 @@ export class AgentMarketplaceError extends Schema.TaggedError<AgentMarketplaceEr
 }
 
 export class AgentMarketplace {
-  constructor(private readonly bindings: Pick<WorkerBindings, "DB" | "SKILLS">) {}
+  private readonly cache: ReturnType<typeof marketplaceCache>;
+  private readonly catalogBindings: Pick<WorkerBindings, "DB" | "SKILLS" | "CATALOG_CACHE">;
+
+  constructor(
+    private readonly bindings: Pick<WorkerBindings, "DB" | "SKILLS" | "CATALOG_CACHE">,
+    catalog: D1Database | null = null,
+  ) {
+    this.cache = marketplaceCache(bindings);
+    this.catalogBindings = catalog ? { ...bindings, DB: catalog } : bindings;
+  }
 
   list(input: MarketplaceAgentQuery = {}) {
     return Effect.fn("AgentMarketplace.list")(() =>
@@ -104,9 +112,6 @@ export class AgentMarketplace {
         if (input.verified !== undefined) clauses.push(`agents.verified = ${input.verified ? 1 : 0}`);
         const sort: MarketplaceSort = input.sort === "installs" ? "installs" : "updated";
         const cursor = decodeMarketplaceCursor(input.cursor, sort);
-        // A v0 cursor holds only a timestamp. The order also leads with featured and ends with id, so a
-        // timestamp cannot say where that page stopped. It adds no clause. The first page comes again
-        // and its v1 cursor then pages the rest, which costs one request and loses no agent.
         if (cursor && !("legacyUpdatedAt" in cursor)) {
           const primary = sort === "installs" ? "agents.installs" : "agents.featured";
           clauses.push(
@@ -126,7 +131,7 @@ export class AgentMarketplace {
               versions.skills_json, versions.routines_json, versions.category, agents.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_agents agents
        JOIN marketplace_agent_versions versions ON ${clauses.join(" AND ")}
-       JOIN users ON users.id = agents.owner_user_id
+       JOIN apps_user_profiles users ON users.user_id = agents.owner_user_id
        ORDER BY ${order} LIMIT ?`,
           )
             .bind(...values, limit + 1)
@@ -147,7 +152,9 @@ export class AgentMarketplace {
               : null,
         };
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)), (read) =>
+      cachedCatalogAnswer(this.cache, "agents", listCacheKey(input), read),
+    );
   }
 
   get(agentId: string) {
@@ -160,14 +167,11 @@ export class AgentMarketplace {
           );
         return yield* marketplaceDecode(() => publicDetail(row));
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)), (read) =>
+      cachedCatalogAnswer(this.cache, "agents", `get:${agentId}`, read),
+    );
   }
 
-  /**
-   * The agent a shared link names: the approved version, or, before the first review, the newest
-   * version that waits for it, marked `pending`. A pending agent is in no list; only its link finds
-   * it, as a shared agent template. A rejected agent with no approved version stays not found.
-   */
   getListing(agentId: string) {
     return Effect.fn("AgentMarketplace.getListing")(() =>
       Effect.gen({ self: this }, function* () {
@@ -180,7 +184,9 @@ export class AgentMarketplace {
           );
         return yield* marketplaceDecode((): MarketplaceAgentDetail => ({ ...publicDetail(pending), pending: true }));
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)), (read) =>
+      cachedCatalogAnswer(this.cache, "agents", `listing:${agentId}`, read),
+    );
   }
 
   setCreatorAvatar(userId: string, listingId: string, show: boolean) {
@@ -190,17 +196,20 @@ export class AgentMarketplace {
 
         const result = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            "UPDATE marketplace_agents SET show_creator_avatar = ? WHERE id = ? AND owner_user_id = ?",
+            "UPDATE marketplace_agents SET show_creator_avatar = ? WHERE id = ? AND owner_user_id = ? RETURNING 1 AS changed",
           )
             .bind(show ? 1 : 0, listingId, userId)
-            .run(),
+            .all(),
         );
-        if (!result.meta.changes)
+        if (!result.results.length)
           return yield* Effect.fail(
             marketplaceError(new AgentMarketplaceError(404, "agent_not_found", "The owned agent was not found.")),
           );
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "agents")),
+    );
   }
 
   listMine(userId: string) {
@@ -216,7 +225,7 @@ export class AgentMarketplace {
               agents.installs, agents.featured, agents.updated_at, versions.category, agents.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_agent_versions versions
        JOIN marketplace_agents agents ON agents.id = versions.agent_id
-       JOIN users ON users.id = agents.owner_user_id
+       JOIN apps_user_profiles users ON users.user_id = agents.owner_user_id
        WHERE agents.owner_user_id = ? ORDER BY versions.created_at DESC`,
           )
             .bind(userId)
@@ -380,7 +389,10 @@ export class AgentMarketplace {
           );
         return yield* marketplaceDecode(() => submission(row));
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "agents")),
+    );
   }
 
   avatar(agentId: string) {
@@ -404,7 +416,6 @@ export class AgentMarketplace {
     )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
   }
 
-  /** The share card of the version the agent's page shows. Public, like the page. */
   card(agentId: string, conditions?: Headers) {
     return Effect.fn("AgentMarketplace.card")(() =>
       Effect.gen({ self: this }, function* () {
@@ -425,10 +436,9 @@ export class AgentMarketplace {
           );
         return object;
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)));
   }
 
-  /** Stores the share card the reviewer's script drew for an approved version. */
   setCard(versionId: string, card: Uint8Array) {
     return Effect.fn("AgentMarketplace.setCard")(() =>
       Effect.gen({ self: this }, function* () {
@@ -459,7 +469,10 @@ export class AgentMarketplace {
             .run(),
         );
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "agents")),
+    );
   }
 
   recordInstall(agentId: string, userId: string, receiptId: string) {
@@ -467,7 +480,6 @@ export class AgentMarketplace {
       Effect.gen({ self: this }, function* () {
         const bindings = yield* MarketplaceStorage;
 
-        // A pending agent can be added from its shared link, as a shared agent template can.
         const listed = (yield* this.approvedRowEffect(agentId)) ?? (yield* this.firstPendingRowEffect(agentId));
         if (!listed)
           return yield* Effect.fail(
@@ -475,12 +487,12 @@ export class AgentMarketplace {
           );
         const result = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            "INSERT OR IGNORE INTO marketplace_agent_install_receipts(receipt_id, agent_id, user_id, created_at) VALUES (?, ?, ?, ?)",
+            "INSERT OR IGNORE INTO marketplace_agent_install_receipts(receipt_id, agent_id, user_id, created_at) VALUES (?, ?, ?, ?) RETURNING 1 AS changed",
           )
             .bind(receiptId, agentId, userId, Date.now())
-            .run(),
+            .all(),
         );
-        if (result.meta.changes === 1)
+        if (result.results.length === 1)
           yield* marketplaceCall(() =>
             bindings.DB.prepare("UPDATE marketplace_agents SET installs = installs + 1 WHERE id = ?")
               .bind(agentId)
@@ -502,7 +514,7 @@ export class AgentMarketplace {
               versions.routines_json, versions.status, versions.rejection_note, versions.created_at,
               agents.installs, agents.featured, agents.updated_at, versions.category, agents.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_agent_versions versions JOIN marketplace_agents agents ON agents.id = versions.agent_id
-       JOIN users ON users.id = agents.owner_user_id WHERE versions.status = 'pending' ORDER BY versions.created_at`,
+       JOIN apps_user_profiles users ON users.user_id = agents.owner_user_id WHERE versions.status = 'pending' ORDER BY versions.created_at`,
           ).all<AgentRow>(),
         );
         return yield* marketplaceDecode(() => (result.results ?? []).map(submission));
@@ -531,7 +543,6 @@ export class AgentMarketplace {
             ),
           );
         const now = Date.now();
-        // The status guard and RETURNING make a second, concurrent review lose instead of overwriting.
         const reviewed = yield* marketplaceCall(() =>
           bindings.DB.prepare(
             "UPDATE marketplace_agent_versions SET status = ?, rejection_note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending' RETURNING id",
@@ -552,7 +563,10 @@ export class AgentMarketplace {
               .run(),
           );
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "agents")),
+    );
   }
 
   setFeatured(agentId: string, featured: boolean) {
@@ -562,17 +576,20 @@ export class AgentMarketplace {
 
         const result = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            "UPDATE marketplace_agents SET featured = ?, updated_at = ? WHERE id = ? AND approved_version_id IS NOT NULL",
+            "UPDATE marketplace_agents SET featured = ?, updated_at = ? WHERE id = ? AND approved_version_id IS NOT NULL RETURNING 1 AS changed",
           )
             .bind(featured ? 1 : 0, Date.now(), agentId)
-            .run(),
+            .all(),
         );
-        if (result.meta.changes !== 1)
+        if (result.results.length !== 1)
           return yield* Effect.fail(
             marketplaceError(new AgentMarketplaceError(404, "agent_not_found", "The agent was not found.")),
           );
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "agents")),
+    );
   }
 
   setVerified(agentId: string, verified: boolean) {
@@ -581,19 +598,21 @@ export class AgentMarketplace {
         const bindings = yield* MarketplaceStorage;
 
         const result = yield* marketplaceCall(() =>
-          // A check is not a change of the agent, so "Recently updated" keeps its order.
           bindings.DB.prepare(
-            "UPDATE marketplace_agents SET verified = ? WHERE id = ? AND approved_version_id IS NOT NULL",
+            "UPDATE marketplace_agents SET verified = ? WHERE id = ? AND approved_version_id IS NOT NULL RETURNING 1 AS changed",
           )
             .bind(verified ? 1 : 0, agentId)
-            .run(),
+            .all(),
         );
-        if (result.meta.changes !== 1)
+        if (result.results.length !== 1)
           return yield* Effect.fail(
             marketplaceError(new AgentMarketplaceError(404, "agent_not_found", "The agent was not found.")),
           );
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "agents")),
+    );
   }
 
   private validateSkillsEffect(
@@ -636,7 +655,7 @@ export class AgentMarketplace {
               versions.avatar_seed, versions.avatar_hue, versions.avatar_key, versions.card_key, versions.skills_json,
               versions.routines_json, versions.category, agents.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_agents agents JOIN marketplace_agent_versions versions ON versions.id = agents.approved_version_id
-       JOIN users ON users.id = agents.owner_user_id WHERE agents.id = ?`,
+       JOIN apps_user_profiles users ON users.user_id = agents.owner_user_id WHERE agents.id = ?`,
           )
             .bind(agentId)
             .first<AgentRow>(),
@@ -658,7 +677,7 @@ export class AgentMarketplace {
               versions.routines_json, versions.category, agents.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_agents agents
        JOIN marketplace_agent_versions versions ON versions.agent_id = agents.id AND versions.status = 'pending'
-       JOIN users ON users.id = agents.owner_user_id
+       JOIN apps_user_profiles users ON users.user_id = agents.owner_user_id
        WHERE agents.id = ? AND agents.approved_version_id IS NULL
        ORDER BY versions.created_at DESC, versions.id DESC LIMIT 1`,
           )
@@ -681,7 +700,7 @@ export class AgentMarketplace {
               versions.routines_json, versions.status, versions.rejection_note, versions.created_at,
               agents.installs, agents.featured, agents.updated_at, versions.category, agents.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_agent_versions versions JOIN marketplace_agents agents ON agents.id = versions.agent_id
-       JOIN users ON users.id = agents.owner_user_id WHERE versions.id = ?`,
+       JOIN apps_user_profiles users ON users.user_id = agents.owner_user_id WHERE versions.id = ?`,
           )
             .bind(versionId)
             .first<AgentRow>(),
@@ -693,8 +712,6 @@ export class AgentMarketplace {
 
 function validateSnapshot(value: unknown): AgentPublicationPreview {
   if (!isDynamicRecord(value)) throw new AgentMarketplaceError(400, "invalid_agent", "Invalid agent snapshot.");
-  // Desktop builds before the bot-to-agent rename send `botId`; newer ones send `agentId`. A Worker
-  // deploy can land either side of a desktop release, so both spellings stay readable.
   const publishedAgentId = value.agentId ?? value.botId;
   const name = text(value.name, "name", INPUT_LIMITS.agentName, true);
   const title = text(value.title, "title", INPUT_LIMITS.agentTitle, false);
@@ -808,11 +825,6 @@ function publicDetail(row: AgentRow): MarketplaceAgentDetail {
   };
 }
 
-/**
- * The submission body a deployed desktop reads spells the marketplace listing `agentId`; in-app that
- * name now means the local agent, so the contract calls it `listingId`. The wire keeps its spelling:
- * a Worker deploy can land either side of a desktop release.
- */
 type AgentSubmissionWire = Omit<AgentSubmission, "listingId"> & { agentId: string };
 
 function submission(row: AgentRow): AgentSubmissionWire {

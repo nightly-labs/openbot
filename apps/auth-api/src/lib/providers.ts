@@ -1,9 +1,3 @@
-// The one list of provider pages: what OpenBot does with each coding agent it runs.
-// Like the comparisons, the sitemap, the feed, the head tags and the build-time
-// image generator read it, and the page is drawn from the data in src/content/providers.
-//
-// No JSX here, for the same reason `content-collection.ts` holds none.
-
 import { type ContentCollection, publishedFirst } from "./content-collection";
 import { NEWS_AUTHOR } from "./news";
 
@@ -14,7 +8,7 @@ export const PROVIDERS_COLLECTION: ContentCollection<"providers"> = {
   name: "Providers",
   indexTitle: "AI coding agents that OpenBot runs",
   indexDescription:
-    "Claude Code, Codex, Gemini, Grok, Cursor, OpenCode, Cline, Muse Code, Pi, Inception, ACP agents and local models in one desktop app: how to set each one up, and what OpenBot adds to it.",
+    "Claude Code, Codex, Gemini, Grok, Cursor, GitHub Copilot, OpenCode, Cline, Muse Code, Pi, Inception, ACP agents and local models in one desktop app: how to set each one up, and what OpenBot adds to it.",
   indexSocialImage: {
     path: "/social/providers.jpg",
     alt: "Open to possibility. Two OpenBot agents beside a glass frame",
@@ -44,8 +38,9 @@ export const PROVIDERS_COLLECTION: ContentCollection<"providers"> = {
       slug: "gemini",
       title: "Gemini Agent Desktop App: Run Gemini in OpenBot",
       description:
-        "Run the Gemini coding agent in OpenBot on macOS, Windows or Linux. Sign in with Google, then give it a team, shared channels and an app on your phone.",
+        "Run Gemini in OpenBot through Antigravity. Sign in with Google for interactive sessions or connect a Gemini API key for agent handoffs and routines.",
       publishedAt: "2026-10-03",
+      updatedAt: "2026-11-30",
       author: NEWS_AUTHOR,
     },
     {
@@ -62,6 +57,14 @@ export const PROVIDERS_COLLECTION: ContentCollection<"providers"> = {
       description:
         "Run the Cursor agent outside the editor, in OpenBot on macOS, Windows or Linux. Give it a team and shared channels with agents on other providers.",
       publishedAt: "2026-10-03",
+      author: NEWS_AUTHOR,
+    },
+    {
+      slug: "copilot",
+      title: "GitHub Copilot CLI GUI: Run Copilot Agents in OpenBot",
+      description:
+        "Run the GitHub Copilot CLI in OpenBot on macOS, Windows or Linux, with your Copilot plan. Give it a team, a backup model and an app on your phone.",
+      publishedAt: "2026-12-04",
       author: NEWS_AUTHOR,
     },
     {
@@ -114,9 +117,9 @@ export const PROVIDERS_COLLECTION: ContentCollection<"providers"> = {
     },
     {
       slug: "custom-agents",
-      title: "ACP Agent GUI: Run Goose, Qwen Code and GitHub Copilot CLI in OpenBot",
+      title: "ACP Agent GUI: Run Goose, Qwen Code and Oh My Pi in OpenBot",
       description:
-        "Run any Agent Client Protocol agent in OpenBot on macOS, Windows or Linux, such as Goose, Qwen Code or GitHub Copilot CLI. Give it a team and an app on your phone.",
+        "Run any Agent Client Protocol agent in OpenBot on macOS, Windows or Linux, such as Goose, Qwen Code or Oh My Pi. Give it a team and an app on your phone.",
       publishedAt: "2026-10-24",
       author: NEWS_AUTHOR,
     },

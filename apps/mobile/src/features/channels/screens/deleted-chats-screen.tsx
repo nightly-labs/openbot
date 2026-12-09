@@ -1,3 +1,4 @@
+import { coordinatorText } from "@openbot/contracts/coordinator-text";
 import type { ChannelSummary } from "@openbot/contracts/ipc";
 import * as Crypto from "expo-crypto";
 import { Link, useLocalSearchParams } from "expo-router";
@@ -10,13 +11,14 @@ import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, useText } from "@/shared/lib/text";
 import { ChannelAvatar } from "../components/channel-avatar";
 import { useChannels } from "../components/use-channels";
 
 export function DeletedChatsScreen() {
-  const { t, errorMessage } = useText();
+  const { t, errorMessage, sourceText } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const agents = useMobileWorkspaceSelector((current) => current.agents);
   const server = useMobileWorkspaceSelector((current) => current.servers.find((item) => item.id === serverId));
@@ -28,7 +30,6 @@ export function DeletedChatsScreen() {
     [agents, serverId],
   );
   const online = showsOnline(server);
-  // As on desktop, the people who can delete a channel can restore it. The host checks the role again.
   const canRestore = online && server?.role !== "member" && state.canDelete;
   const [restoring, setRestoring] = useState<string | null>(null);
   const pending = useRef(false);
@@ -40,7 +41,6 @@ export function DeletedChatsScreen() {
       .command(serverId, { type: "restore", operationId: Crypto.randomUUID(), channelId: channel.id })
       .then(() => haptics.notification())
       .catch((cause: unknown) => {
-        void haptics.notification("error");
         const text = currentText();
         showFailureAlert(
           cause,
@@ -56,7 +56,6 @@ export function DeletedChatsScreen() {
   };
   return (
     <SheetScrollView contentContainerClassName="gap-5 px-5 pb-safe-offset-5 pt-7">
-      {/* A sheet of the home menu, as Hidden chats: it has no native header. */}
       <View className="items-center gap-2 px-4">
         <Typography.Heading type="h4" align="center">
           {t("mobile.app.route.deletedChannels")}
@@ -66,14 +65,18 @@ export function DeletedChatsScreen() {
         </Typography.Paragraph>
       </View>
       {state.error ? (
-        <Typography.Paragraph accessibilityRole="alert">
-          {errorMessage(state.error.cause, t("mobile.channel.loadFailed"))}
-        </Typography.Paragraph>
+        <RetryLine
+          message={errorMessage(state.error.cause, t("mobile.channel.list.loadFailed"))}
+          retrying={state.loading}
+          onRetry={() => void state.store.refresh(serverId)}
+        />
       ) : null}
       {!deleted.length ? (
-        <Typography.Paragraph>
-          {t(state.loading ? "mobile.channel.deleted.loading" : "mobile.channel.deleted.empty")}
-        </Typography.Paragraph>
+        state.error ? null : (
+          <Typography.Paragraph>
+            {t(state.loading ? "mobile.channel.deleted.loading" : "mobile.channel.deleted.empty")}
+          </Typography.Paragraph>
+        )
       ) : (
         <View className="overflow-hidden rounded-3xl bg-control">
           {deleted.map((channel) => (
@@ -105,7 +108,9 @@ export function DeletedChatsScreen() {
                         {channel.name}
                       </Typography.Paragraph>
                       <Typography.Paragraph type="body-xs" className="text-text-secondary" numberOfLines={1}>
-                        {channel.lastMessage?.text ?? t("mobile.channel.list.noMessages")}
+                        {channel.lastMessage
+                          ? coordinatorText(channel.lastMessage.author, channel.lastMessage.text, sourceText)
+                          : t("mobile.channel.list.noMessages")}
                       </Typography.Paragraph>
                     </View>
                   </Pressable>
@@ -121,7 +126,7 @@ export function DeletedChatsScreen() {
                   style={{ opacity: restoring !== null && restoring !== channel.id ? 0.5 : 1 }}
                   onPress={() => restore(channel)}
                 >
-                  <RotateCcw color={String(foreground)} size={16} strokeWidth={1.9} />
+                  <RotateCcw color={String(foreground)} size={16} />
                   <Typography.Paragraph type="body-xs" weight="semibold">
                     {t("mobile.channel.deleted.restore")}
                   </Typography.Paragraph>

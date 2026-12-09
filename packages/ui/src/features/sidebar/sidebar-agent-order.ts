@@ -1,16 +1,6 @@
-/**
- * The order in which the sidebar draws chats, for the places that list agents outside the sidebar.
- * Global search (⌘K) uses it, so that dragging an agent in the sidebar also moves its result and its
- * ⌘1-9 number.
- */
-
 import { SIDEBAR_UNASSIGNED_SECTION_ID, type SidebarLayoutSnapshot } from "@openbot/contracts/ipc";
 import type { SidebarPinnedItem } from "./sidebar-pins";
 
-/**
- * Sorts chats by the persisted `agentOrder`. An id that the layout does not carry yet keeps its place in
- * `items` behind the ones it does carry.
- */
 export function sortByLayoutOrder<T extends { id: string }>(items: readonly T[], agentOrder: readonly string[]): T[] {
   const orderIndex = new Map(agentOrder.map((chatId, index) => [chatId, index]));
   const naturalIndex = new Map(items.map((item, index) => [item.id, index]));
@@ -18,10 +8,6 @@ export function sortByLayoutOrder<T extends { id: string }>(items: readonly T[],
   return [...items].sort((left, right) => position(left) - position(right));
 }
 
-/**
- * Gives the section that the sidebar draws a chat in. A chat assigned to a section that the layout does
- * not draw goes to the unassigned section, where the user can still open it and move it.
- */
 export function sidebarSectionResolver(layout: SidebarLayoutSnapshot): (chatId: string) => string {
   const sectionIds = new Set(layout.sections.map((section) => section.id));
   const orderedSectionIds = new Set(layout.order);
@@ -33,16 +19,20 @@ export function sidebarSectionResolver(layout: SidebarLayoutSnapshot): (chatId: 
   };
 }
 
-/**
- * Agents in the order the sidebar shows them: the pinned strip, then each section from top to bottom,
- * then the hidden group. The "Needs you" group is left out on purpose. It changes each time an agent
- * starts or stops waiting, and a list that follows it would move its ⌘1-9 numbers under the user.
- */
+export function sidebarUnreadGroupIds(
+  layout: SidebarLayoutSnapshot,
+  unreadIds: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const sectionOf = sidebarSectionResolver(layout);
+  return new Set([...unreadIds].filter((chatId) => sectionOf(chatId) === SIDEBAR_UNASSIGNED_SECTION_ID));
+}
+
 export function sidebarAgentOrder<T extends { id: string }>(
   agents: readonly T[],
   view: {
     layout: SidebarLayoutSnapshot;
     pinnedItems: readonly SidebarPinnedItem[];
+    folderPinnedItems?: readonly SidebarPinnedItem[] | undefined;
     hiddenAgentIds: ReadonlySet<string>;
   },
 ): T[] {
@@ -51,7 +41,6 @@ export function sidebarAgentOrder<T extends { id: string }>(
   const pinnedIds = new Set<string>();
   for (const ref of view.pinnedItems) {
     const agent = ref.kind === "agent" ? byId.get(ref.id) : undefined;
-    // A hidden agent keeps its pin but is drawn in the hidden group. A repeated pin adds no second row.
     if (!agent || view.hiddenAgentIds.has(agent.id) || pinnedIds.has(agent.id)) continue;
     pinned.push(agent);
     pinnedIds.add(agent.id);
@@ -61,6 +50,10 @@ export function sidebarAgentOrder<T extends { id: string }>(
     view.layout.agentOrder,
   );
   const sectionOf = sidebarSectionResolver(view.layout);
+  const customSectionIds = new Set(view.layout.sections.map((section) => section.id));
+  const folderPinnedIds = new Set(
+    (view.folderPinnedItems ?? []).flatMap((ref) => (ref.kind === "agent" ? [ref.id] : [])),
+  );
   const bySection = new Map<string, T[]>();
   for (const agent of listed) {
     const sectionId = sectionOf(agent.id);
@@ -72,7 +65,14 @@ export function sidebarAgentOrder<T extends { id: string }>(
     agents.filter((agent) => view.hiddenAgentIds.has(agent.id)),
     view.layout.agentOrder,
   );
-  // A layout always names the unassigned section, but search must not lose an agent if one does not.
   const sectionIds = [...new Set([...view.layout.order, ...bySection.keys()])];
-  return [...pinned, ...sectionIds.flatMap((sectionId) => bySection.get(sectionId) ?? []), ...hidden];
+  const sectionAgents = (sectionId: string) => {
+    const group = bySection.get(sectionId) ?? [];
+    if (!customSectionIds.has(sectionId) || folderPinnedIds.size === 0) return group;
+    return [
+      ...group.filter((agent) => folderPinnedIds.has(agent.id)),
+      ...group.filter((agent) => !folderPinnedIds.has(agent.id)),
+    ];
+  };
+  return [...pinned, ...sectionIds.flatMap(sectionAgents), ...hidden];
 }

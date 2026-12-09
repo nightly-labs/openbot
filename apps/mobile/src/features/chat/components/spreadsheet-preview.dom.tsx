@@ -1,19 +1,21 @@
 "use dom";
 
+import { OfficePreviewTooLargeError } from "@openbot/contracts/office-zip";
 import { parseSpreadsheet, type SpreadsheetData } from "@openbot/contracts/spreadsheet-workbook";
-import { useMemo, useState } from "react";
-import { base64Bytes } from "../model/base64-bytes";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReadFileChunk, readChunkedFile } from "../model/chunked-file";
 
 interface SpreadsheetPreviewProps {
-  /** The `.xlsx` file as Base64. */
-  base64: string;
+  source: string;
+  size: number;
+  readChunk: ReadFileChunk;
   title: string;
-  /** The language that formats the cell numbers, as desktop formats them. */
   locale: string;
-  /** The space that the floating header and the home indicator cover. */
   insets: { top: number; bottom: number };
   colors: { background: string; foreground: string; muted: string; border: string; field: string };
+  loadingText: string;
   failedText: string;
+  tooLargeText: string;
   truncatedText: string;
   dom?: import("expo/dom").DOMProps;
 }
@@ -34,7 +36,6 @@ interface ShownSheet {
   rows: { id: string; cells: Cell[] }[];
 }
 
-/** The sheets with an id for each sheet, row and cell: the place of each in the workbook. */
 function shownSheets(workbook: SpreadsheetData): ShownSheet[] {
   const cells = (row: string[]) => row.map((value, column) => ({ id: String(column), value }));
   return workbook.sheets.map((sheet, index) => ({
@@ -45,31 +46,58 @@ function shownSheets(workbook: SpreadsheetData): ShownSheet[] {
   }));
 }
 
-/**
- * The sheets of an `.xlsx` file as tables, with the parser of the desktop preview. The parser
- * reads the workbook XML with `DOMParser`, which this web view has and the app does not.
- * The first row is the header, and the tabs choose a sheet when the workbook has several.
- * The props have defaults: Expo Go on Android can render once before they come; see expo-go-dom.ts.
- */
+interface ParsedWorkbook {
+  workbook: SpreadsheetData | null;
+  tooLarge: boolean;
+}
+
+function parsedWorkbook(bytes: Uint8Array<ArrayBuffer>, locale: string): ParsedWorkbook {
+  try {
+    const workbook = parseSpreadsheet(bytes, {
+      number: (value, options) => new Intl.NumberFormat(locale, options).format(value),
+    });
+    return { workbook, tooLarge: false };
+  } catch (error) {
+    return { workbook: null, tooLarge: error instanceof OfficePreviewTooLargeError };
+  }
+}
+
 export default function SpreadsheetPreview({
-  base64 = "",
+  source = "",
+  size = 0,
+  readChunk,
   title = "",
   locale = "en",
   insets = NO_INSETS,
   colors = NO_COLORS,
+  loadingText = "",
   failedText = "",
+  tooLargeText = "",
   truncatedText = "",
 }: SpreadsheetPreviewProps) {
-  const workbook = useMemo<SpreadsheetData | null>(() => {
-    if (!base64) return null;
-    try {
-      return parseSpreadsheet(base64Bytes(base64), {
-        number: (value, options) => new Intl.NumberFormat(locale, options).format(value),
-      });
-    } catch {
-      return null;
-    }
-  }, [base64, locale]);
+  const reader = useRef(readChunk);
+  reader.current = readChunk;
+  const [bytes, setBytes] = useState<{ source: string; data: Uint8Array<ArrayBuffer> | null } | null>(null);
+  useEffect(() => {
+    if (!source || !size) return;
+    let cancelled = false;
+    readChunkedFile(size, reader.current).then(
+      (data) => {
+        if (!cancelled) setBytes({ source, data });
+      },
+      () => {
+        if (!cancelled) setBytes({ source, data: null });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [source, size]);
+  const loaded = bytes?.source === source ? bytes : null;
+  const { workbook, tooLarge } = useMemo<ParsedWorkbook>(
+    () => (loaded?.data ? parsedWorkbook(loaded.data, locale) : { workbook: null, tooLarge: false }),
+    [loaded, locale],
+  );
   const sheets = useMemo(() => (workbook ? shownSheets(workbook) : []), [workbook]);
   const [active, setActive] = useState("0");
   const sheet = sheets.find((current) => current.id === active) ?? sheets[0];
@@ -96,9 +124,9 @@ export default function SpreadsheetPreview({
         boxSizing: "border-box",
       }}
     >
-      {base64 && !workbook ? (
+      {!loaded || !workbook ? (
         <p style={{ color: colors.muted, textAlign: "center", font: "15px system-ui", margin: "48px 24px" }}>
-          {failedText}
+          {!loaded ? loadingText : tooLarge ? tooLargeText : failedText}
         </p>
       ) : null}
       {sheets.length > 1 ? (

@@ -44,7 +44,8 @@ export const messages = {
   "error.skill.publishUntracked":
     "{name} foi instalada antes do controle exato de versões. Atualize ou repare a habilidade antes de publicar.",
   "error.skill.tooManySkills": "Um agente pode ter até {limit} habilidades.",
-  "error.skill.unmanagedExists": "Uma habilidade não gerenciada já existe em {path}.",
+  "error.skill.ownSkillExists":
+    "Este agente já tem uma habilidade própria chamada {slug}. Peça ao agente para renomear ou excluir essa habilidade e depois adicione esta habilidade de novo.",
   "error.skill.managedSlug":
     "O OpenBot dá a cada agente sua própria habilidade {slug}. Dê outro nome a esta habilidade.",
   "error.skill.templateMarkdownTooLarge": "{name}: SKILL.md tem mais de 64 KB. Encurte o texto antes de publicar.",
@@ -52,6 +53,10 @@ export const messages = {
   "error.skill.localNotFound": "Esta habilidade local não existe. Confira o ID dela na lista de habilidades locais.",
   "error.skill.localRevisionNotFound":
     "Esta habilidade local não tem a revisão {revision}. A revisão mais recente é {latest}.",
+  "error.skill.localRevisionAhead":
+    "A revisão {revision} desta habilidade ainda não existe. A revisão mais recente é {latest}. Defina expectedRevision como {latest}.",
+  "error.skill.localRevisionChanged":
+    "Esta habilidade mudou depois da revisão {revision}. A revisão mais recente é {latest}. Leia-a antes de revisá-la.",
   "error.skill.localNameTaken": "Já existe uma habilidade local com este nome. Revise a habilidade existente.",
   "error.skill.localNameClash":
     'Este nome e a habilidade local "{name}" viram "{slug}". Para alterar essa habilidade, revise-a. Para adicionar uma nova habilidade, mude as letras latinas ou os números deste nome.',

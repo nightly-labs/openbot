@@ -8,8 +8,7 @@ import * as Clipboard from "expo-clipboard";
 import { openBrowserAsync } from "expo-web-browser";
 import { Typography } from "heroui-native";
 import { useEffect, useRef, useState } from "react";
-import { Alert } from "react-native";
-import { ConnectorError, ConnectorHeader } from "@/features/servers/components/connector-header";
+import { ConnectorError, ConnectorHeader, ConnectorLoading } from "@/features/servers/components/connector-header";
 import { CONNECTOR_STATUS_KEYS, CONNECTOR_TITLE_KEYS } from "@/features/servers/model/connectors";
 import {
   type MobilePasswordManagerId,
@@ -28,24 +27,17 @@ import {
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
 const EXPIRY_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
 
-/** Opens the sign-in page that the host named. The phone opens only a page of the manager's sign-in site. */
 async function openSignIn(manager: MobilePasswordManagerId, address: string | null): Promise<void> {
   const page = passwordManagerSignInPage(manager, address);
   if (!page) throw new Error(currentText().t("mobile.server.connectors.openFailed"));
   await openBrowserAsync(page);
 }
 
-/**
- * Server settings › Connectors › a password manager of a joined server, such as Proton Pass
- * (`password-managers-v1`). The host runs the sign-in of the manager's CLI. The phone opens the
- * sign-in page, and sends the extra password when the manager asks for one. Then the host makes its
- * own read-only access key and keeps only that key. An access key that the user made is the other
- * way in. A key or a password goes to the host once; this phone keeps no copy.
- */
 export function PasswordManagerConnectorPage({
   server,
   manager,
@@ -61,7 +53,6 @@ export function PasswordManagerConnectorPage({
   const [key, setKey] = useState("");
   const [keyOpen, setKeyOpen] = useState(false);
   const [extraPassword, setExtraPassword] = useState("");
-  /** True after Connect when the host had no sign-in page yet: the page opens it when it comes. */
   const openWhenReady = useRef(false);
   const status = query.data?.find((candidate) => candidate.manager === manager);
   const signInUrl = status?.state === "signing-in" && status.step === "browser" ? status.signInUrl : null;
@@ -74,16 +65,12 @@ export function PasswordManagerConnectorPage({
   const name = t(CONNECTOR_TITLE_KEYS[manager]);
   const text = PASSWORD_MANAGER_TEXT[manager];
   if (!status)
-    return (
+    return query.data ? (
       <SettingsContent>
-        <SettingsNote>
-          {query.isError
-            ? errorMessage(query.error, t("mobile.server.connectors.readFailed"))
-            : query.data
-              ? t("mobile.server.connectors.passwordManager.unavailable", { name })
-              : t("mobile.server.connectors.loading")}
-        </SettingsNote>
+        <SettingsNote>{t("mobile.server.connectors.passwordManager.unavailable", { name })}</SettingsNote>
       </SettingsContent>
+    ) : (
+      <ConnectorLoading query={query} />
     );
   const now = Date.now();
   const expired = passwordManagerExpired(status, now);
@@ -112,7 +99,6 @@ export function PasswordManagerConnectorPage({
       });
   const sendExtraPassword = () => {
     const password = extraPassword;
-    // The password leaves the form when the request starts, as on the desktop.
     setExtraPassword("");
     void action.perform(async () => {
       await connectPasswordManager({ manager, method: { kind: "extra-password", password } }, server.id);
@@ -124,7 +110,7 @@ export function PasswordManagerConnectorPage({
       await cancelPasswordManager(manager, server.id);
     });
   const disconnect = () =>
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.server.connectors.passwordManager.disconnectTitle", { name }),
       t("mobile.server.connectors.passwordManager.disconnectBody", { host, name }),
       [
@@ -143,9 +129,8 @@ export function PasswordManagerConnectorPage({
     if (canSignIn) signIn();
     else setKeyOpen(true);
   };
-  /** The known failures have their own text. Another failure shows the host's sentence. */
   const statusFailure = (): string | null => {
-    if (status.errorCode === "plan") return t("mobile.server.connectors.passwordManager.plan", { name });
+    if (status.errorCode === "plan") return t(text.plan);
     if (status.errorCode === "extra-password") return t("mobile.server.connectors.passwordManager.extraPasswordWrong");
     if (status.errorCode === "expired")
       return status.state === "connected" ? null : t("mobile.server.connectors.passwordManager.expiredTitle", { name });
@@ -168,7 +153,7 @@ export function PasswordManagerConnectorPage({
         attention={state === "attention"}
         description={t(text.description, { host })}
       />
-      <ConnectorError message={failure} />
+      <ConnectorError message={failure} cause={action.error ?? (statusFailure() ? undefined : query.error)} />
       {status.state === "connected" ? (
         <>
           {expired ? (

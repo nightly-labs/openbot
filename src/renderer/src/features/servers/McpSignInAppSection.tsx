@@ -1,22 +1,21 @@
 import type { McpSignInAppState, SaveMcpSignInAppInput } from "@openbot/contracts/ipc";
 import { Button, CopyButton, Field, Input, SettingsSection, Text, Trash2 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createStore, Show } from "solid-js";
+import { createEffect, createStore, onCleanup, Show, untrack } from "solid-js";
 
-/** The pre-registered OAuth app of a saved http row, for a server that does not register OpenBot by itself. */
 export interface McpPanelSignInApp {
   load: (mcpServerId: string) => Promise<McpSignInAppState>;
   save: (input: SaveMcpSignInAppInput) => Promise<McpSignInAppState>;
   remove: (mcpServerId: string) => Promise<McpSignInAppState>;
 }
 
+export type SaveMcpSignInAppDraft = () => Promise<boolean>;
+
 interface AppFormState {
   stored: McpSignInAppState | null;
   loadError: string;
   clientId: string;
-  /** Only what the user typed. The stored secret never comes back from the host. */
   clientSecret: string;
-  /** The saved secret is removed on the next save. */
   clearSecret: boolean;
   scope: string;
   busy: "save" | "remove" | null;
@@ -24,21 +23,15 @@ interface AppFormState {
   error: string;
 }
 
-/**
- * The app is kept with the saved address, so it is offered only for a saved row whose address the
- * form has not changed. Its save is separate from the form's: the secret goes once to the host and
- * is not kept in the draft.
- */
 export function McpSignInAppSection(props: {
   api: McpPanelSignInApp;
-  /** `null` for a server that is not saved yet. */
   mcpServerId: string | null;
   urlChanged: boolean;
-  /** The joined server whose own browser signs in, so its loopback address receives the grant. */
   hostName?: string | undefined;
-  /** The joined server relays its sign-ins (`sign-in-relay-v1`), so the callback opens on this computer. */
   relayed?: boolean | undefined;
   disabled: boolean;
+  onStored?: ((stored: McpSignInAppState) => void) | undefined;
+  bindSaveDraft?: (save: SaveMcpSignInAppDraft | undefined) => void;
 }) {
   const { t, errorMessage } = useText();
   const [state, setState] = createStore<AppFormState>({
@@ -63,6 +56,7 @@ export function McpSignInAppSection(props: {
       current.clearSecret = false;
       current.scope = stored.app?.scope ?? "";
     });
+    props.onStored?.(stored);
   }
 
   createEffect(
@@ -92,13 +86,25 @@ export function McpSignInAppSection(props: {
     state.clearSecret;
   const locked = () => props.disabled || state.busy !== null || state.stored === null;
 
-  async function run(
+  let running: Promise<boolean> = Promise.resolve(true);
+
+  function run(
     busy: "save" | "remove",
     action: (mcpServerId: string) => Promise<McpSignInAppState>,
     done: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const mcpServerId = props.mcpServerId;
-    if (!mcpServerId || state.busy !== null) return;
+    if (!mcpServerId || state.busy !== null) return Promise.resolve(false);
+    running = settle(busy, mcpServerId, action, done);
+    return running;
+  }
+
+  async function settle(
+    busy: "save" | "remove",
+    mcpServerId: string,
+    action: (mcpServerId: string) => Promise<McpSignInAppState>,
+    done: string,
+  ): Promise<boolean> {
     setState((current) => {
       current.busy = busy;
       current.status = "";
@@ -109,10 +115,12 @@ export function McpSignInAppSection(props: {
       setState((current) => {
         current.status = done;
       });
+      return true;
     } catch (error) {
       setState((current) => {
         current.error = errorMessage(error, t("mcp.panel.saveFailed"));
       });
+      return false;
     } finally {
       setState((current) => {
         current.busy = null;
@@ -133,6 +141,23 @@ export function McpSignInAppSection(props: {
       t("mcp.panel.appSaved"),
     );
   const remove = () => run("remove", props.api.remove, t("mcp.panel.appRemoved"));
+
+  async function saveDraft(): Promise<boolean> {
+    await running;
+    if (!props.mcpServerId || props.urlChanged || state.stored === null || !changed()) return true;
+    if (state.clientId.trim() === "") {
+      setState((current) => {
+        current.status = "";
+        current.error = t("error.backend.mcpSignInAppClientId");
+      });
+      return false;
+    }
+    return save();
+  }
+
+  const bindSaveDraft = untrack(() => props.bindSaveDraft);
+  bindSaveDraft?.(saveDraft);
+  onCleanup(() => bindSaveDraft?.(undefined));
 
   return (
     <SettingsSection

@@ -1,6 +1,7 @@
 import {
   AGENT_TASK_LIMIT_DEFAULT,
   AGENT_TASK_LIMIT_MAX,
+  type AgentBuiltinMemorySettings,
   type AgentHostSettings,
   type AgentModelOption,
   type AgentNewChatSettings,
@@ -19,7 +20,7 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Typography } from "heroui-native";
 import { useRef, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { useUniwind } from "uniwind";
 import { useAgentSteers } from "@/features/agents/model/use-agent-steers";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -31,17 +32,18 @@ import {
   useMobileWorkspaceActions,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 
-/** `default` follows the host default. */
 type TaskLimitChoice = "default" | number;
 const TASK_LIMIT_CHOICES: readonly TaskLimitChoice[] = [
   "default",
   ...Array.from({ length: AGENT_TASK_LIMIT_MAX }, (_, index) => index + 1),
 ];
 
-/** `default` follows the host default. */
 type BusyMessageChoice = "default" | BusyMessageMode;
 
 const BUSY_MESSAGE_LABEL = {
@@ -60,15 +62,17 @@ export interface AgentHostFieldsProps {
   available: boolean;
 }
 
-/**
- * One agent setting that is read from and saved on the agent's host. Only an owner or admin sees
- * it, unless `members` is set, and only when the host serves its capability. The host checks the
- * role again on every call. A change saves at once, as on desktop, and does not wait for the sheet's
- * Save action. The control shows the new value during the save and goes back on a failure.
- */
 export function useAgentHostRecord<Settings extends object, Input extends Partial<Settings>>(
   { agent, server, available }: AgentHostFieldsProps,
-  part: "host" | "task-limit" | "new-chat" | "plan-card" | "backup-models" | "fast-mode",
+  part:
+    | "host"
+    | "task-limit"
+    | "new-chat"
+    | "plan-card"
+    | "builtin-memory"
+    | "memory-source"
+    | "backup-models"
+    | "fast-mode",
   load: (agentId: string, serverId: string) => Promise<Settings | null>,
   update: (input: Input & { agentId: string }, serverId: string) => Promise<Settings>,
   members = false,
@@ -77,29 +81,23 @@ export function useAgentHostRecord<Settings extends object, Input extends Partia
   const queryScope = useQueryScope();
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // A second tap can come before the render that disables the control, and it would save from the same value.
+  const { failure, fail, clear } = useSaveFailure();
   const pending = useRef(false);
   const canRead = members || canAdministerServer(server?.role);
-  // Under "agent-info" and ending in an `AGENT_SETTINGS_PARTS` part: the host's `agents-changed`
-  // event reads it again, so a change made on another device shows here while the page is open.
   const queryKey = queryKeys.agentRecord(queryScope, agent.serverId, agent.id, part);
   const settings = useQuery({
     queryKey,
     queryFn: () => load(agent.id, agent.serverId),
     enabled: available && canRead,
     retry: false,
-    // Another device can change these at any time, so a reopened page reads the host again.
     staleTime: 0,
   });
 
-  /** Resolves true when the host saved the change. */
   async function save(current: Settings, input: Input): Promise<boolean> {
     if (pending.current) return false;
     pending.current = true;
     setSaving(true);
-    setError(null);
-    // A read that an `agents-changed` event started must not put the old value back after the save.
+    clear();
     await queryClient.cancelQueries({ queryKey, exact: true });
     queryClient.setQueryData<Settings | null>(queryKey, { ...current, ...input });
     try {
@@ -109,8 +107,7 @@ export function useAgentHostRecord<Settings extends object, Input extends Partia
       return true;
     } catch (cause) {
       queryClient.setQueryData<Settings | null>(queryKey, current);
-      void haptics.notification("error");
-      setError(errorMessage(cause, t("mobile.agent.host.failed")));
+      fail(cause, errorMessage(cause, t("mobile.agent.host.failed")));
       return false;
     } finally {
       pending.current = false;
@@ -118,19 +115,20 @@ export function useAgentHostRecord<Settings extends object, Input extends Partia
     }
   }
 
-  // A host without the capability answers null. A failed read keeps the controls hidden, as for a member.
   const current = canRead ? (settings.data ?? null) : null;
   return {
     current,
     enabled: available && !saving,
     failed: settings.isError,
+    loadError: settings.error,
+    retrying: settings.isFetching,
     retry: () => void settings.refetch(),
-    error,
+    error: failure?.message ?? null,
+    errorCause: failure?.cause,
     save,
   };
 }
 
-/** Computer Use, local scripts and the busy-message mode of an agent, from `agent-host-settings-v1`. */
 function useAgentHostSettings(props: AgentHostFieldsProps) {
   const workspace = useMobileWorkspaceActions();
   return useAgentHostRecord<AgentHostSettings, Omit<UpdateAgentHostSettingsInput, "agentId">>(
@@ -141,28 +139,18 @@ function useAgentHostSettings(props: AgentHostFieldsProps) {
   );
 }
 
-function SaveError({ error }: { error: string | null }) {
-  return error ? (
-    <Typography.Paragraph accessibilityRole="alert" className="text-danger-text">
-      {error}
-    </Typography.Paragraph>
-  ) : null;
-}
-
-/** A save error under a row of a group. */
-function RowSaveError({ error }: { error: string | null }) {
+function RowSaveError({ error, cause }: { error: string | null; cause: unknown }) {
   return error ? (
     <View className="px-4 pb-3">
-      <SaveError error={error} />
+      <SaveError error={error} cause={cause} />
     </View>
   ) : null;
 }
 
-/** Agent info > Permissions: Computer Use and local scripts, which act on the host computer. */
 export function AgentHostPermissionFields(props: AgentHostFieldsProps) {
   const { t } = useText();
   const { theme } = useUniwind();
-  const { current, enabled, error, save } = useAgentHostSettings(props);
+  const { current, enabled, error, errorCause, save } = useAgentHostSettings(props);
   if (!current) return null;
   return (
     <>
@@ -188,23 +176,20 @@ export function AgentHostPermissionFields(props: AgentHostFieldsProps) {
           />
         </SettingsRow>
       </SettingsSection>
-      <SaveError error={error} />
+      <SaveError error={error} cause={errorCause} />
     </>
   );
 }
 
-/** Agent info > Advanced: what a message sent while the agent works does. */
 export function AgentBusyMessageField(props: AgentHostFieldsProps) {
   const { t } = useText();
   const { theme } = useUniwind();
-  const { current, enabled, error, save } = useAgentHostSettings(props);
+  const { current, enabled, error, errorCause, save } = useAgentHostSettings(props);
   const steering = useAgentSteers(props.agent);
   if (!current) return null;
   const { agent } = props;
   const choice: BusyMessageChoice = current.busyMessageMode ?? "default";
   const mode = current.busyMessageMode ?? current.defaultBusyMessageMode;
-  // As on desktop: a custom agent that reports steering steers. While the phone cannot tell (an older
-  // host or models that did not load), the note does not show.
   const steerUnsupported = mode === "steer" && steering.known && !steering.steers;
   return (
     <SettingsGroupRow>
@@ -233,29 +218,22 @@ export function AgentBusyMessageField(props: AgentHostFieldsProps) {
       >
         <Typography.Paragraph>{t("mobile.agent.busyMessage.label")}</Typography.Paragraph>
       </SettingsRow>
-      <RowSaveError error={error} />
+      <RowSaveError error={error} cause={errorCause} />
     </SettingsGroupRow>
   );
 }
 
-/**
- * Agent info > Advanced: how many threads of the agent run at the same time. Only an owner or admin
- * sees it, and only when the host serves `agent-task-limit-v1`. It saves at once, as the fields above.
- */
 export function AgentTaskLimitField(props: AgentHostFieldsProps) {
   const { t, format } = useText();
   const { theme } = useUniwind();
   const workspace = useMobileWorkspaceActions();
-  const { current, enabled, error, save } = useAgentHostRecord<AgentTaskLimitSettings, AgentTaskLimitSettings>(
-    props,
-    "task-limit",
-    workspace.loadAgentTaskLimit,
-    workspace.updateAgentTaskLimit,
-  );
+  const { current, enabled, error, errorCause, save } = useAgentHostRecord<
+    AgentTaskLimitSettings,
+    AgentTaskLimitSettings
+  >(props, "task-limit", workspace.loadAgentTaskLimit, workspace.updateAgentTaskLimit);
   if (!current) return null;
   const { agent } = props;
 
-  // A provider that runs one turn at a time runs one thread, whatever the limit.
   const oneTurnAtATime = agent.provider !== undefined && !agentProviderDescriptor(agent.provider).concurrentTurns;
   const choice: TaskLimitChoice = oneTurnAtATime ? 1 : (current.taskLimit ?? "default");
   return (
@@ -287,21 +265,16 @@ export function AgentTaskLimitField(props: AgentHostFieldsProps) {
       >
         <Typography.Paragraph>{t("mobile.agent.taskLimit.label")}</Typography.Paragraph>
       </SettingsRow>
-      <RowSaveError error={error} />
+      <RowSaveError error={error} cause={errorCause} />
     </SettingsGroupRow>
   );
 }
 
-/**
- * Agent info > Advanced: whether the agent starts a new chat itself when its chat gets long, as on
- * desktop. Only an owner or admin sees it, and only when the host serves `agent-new-chat-v1`. A
- * change on desktop shows here while the page is open, and a change here shows on desktop at once.
- */
 export function AgentNewChatAllowedField(props: AgentHostFieldsProps) {
   const { t } = useText();
   const { theme } = useUniwind();
   const workspace = useMobileWorkspaceActions();
-  const { current, enabled, error, save } = useAgentHostRecord<AgentNewChatSettings, AgentNewChatSettings>(
+  const { current, enabled, error, errorCause, save } = useAgentHostRecord<AgentNewChatSettings, AgentNewChatSettings>(
     props,
     "new-chat",
     workspace.loadAgentNewChat,
@@ -319,22 +292,19 @@ export function AgentNewChatAllowedField(props: AgentHostFieldsProps) {
           onValueChange={(allowNewChat) => void save(current, { allowNewChat })}
         />
       </SettingsRow>
-      <RowSaveError error={error} />
+      <RowSaveError error={error} cause={errorCause} />
     </SettingsGroupRow>
   );
 }
 
-/** Agent info > Advanced: whether the agent shows its plan before a long task, from `agent-plan-card-v1`. */
 export function AgentPlanCardField(props: AgentHostFieldsProps) {
   const { t } = useText();
   const { theme } = useUniwind();
   const workspace = useMobileWorkspaceActions();
-  const { current, enabled, error, save } = useAgentHostRecord<AgentPlanCardSettings, AgentPlanCardSettings>(
-    props,
-    "plan-card",
-    workspace.loadAgentPlanCard,
-    workspace.updateAgentPlanCard,
-  );
+  const { current, enabled, error, errorCause, save } = useAgentHostRecord<
+    AgentPlanCardSettings,
+    AgentPlanCardSettings
+  >(props, "plan-card", workspace.loadAgentPlanCard, workspace.updateAgentPlanCard);
   if (!current) return null;
   return (
     <SettingsGroupRow>
@@ -347,7 +317,32 @@ export function AgentPlanCardField(props: AgentHostFieldsProps) {
           onValueChange={(quickAcknowledgement) => void save(current, { quickAcknowledgement })}
         />
       </SettingsRow>
-      <RowSaveError error={error} />
+      <RowSaveError error={error} cause={errorCause} />
+    </SettingsGroupRow>
+  );
+}
+
+export function AgentBuiltinMemoryField(props: AgentHostFieldsProps) {
+  const { t } = useText();
+  const { theme } = useUniwind();
+  const workspace = useMobileWorkspaceActions();
+  const { current, enabled, error, errorCause, save } = useAgentHostRecord<
+    AgentBuiltinMemorySettings,
+    AgentBuiltinMemorySettings
+  >(props, "builtin-memory", workspace.loadAgentBuiltinMemory, workspace.updateAgentBuiltinMemory);
+  if (!current) return null;
+  return (
+    <SettingsGroupRow>
+      <SettingsRow description={t("mobile.agent.builtinMemory.footer")}>
+        <SettingsSwitch
+          value={current.memory}
+          disabled={!enabled}
+          label={t("mobile.agent.builtinMemory.label")}
+          dark={theme === "dark"}
+          onValueChange={(memory) => void save(current, { memory })}
+        />
+      </SettingsRow>
+      <RowSaveError error={error} cause={errorCause} />
     </SettingsGroupRow>
   );
 }
@@ -358,19 +353,11 @@ const SPEED_LABEL = {
   ultrafast: "mobile.agent.fastMode.ultrafast",
 } as const satisfies Record<AgentSpeed, MobileTextKey>;
 
-/**
- * Agent info > Model: the speed of the agent (Standard, Fast or Ultrafast), from `agent-speed-v1`, or
- * from `agent-fast-mode-v1` on an older host. It shows only for a model with a fast tier, as on
- * desktop, and offers Ultrafast only for a model with that tier. A member with view access reads it;
- * the host saves a change only for a member with manage access. A change applies from the next turn.
- * Claude fast mode costs more per token and a Claude subscription pays for it from usage credits, so
- * a faster speed on a Claude agent asks first, as the desktop picker does.
- */
 export function AgentSpeedField(props: AgentHostFieldsProps & { model: AgentModelOption }) {
   const { t } = useText();
   const { theme } = useUniwind();
   const workspace = useMobileWorkspaceActions();
-  const { current, enabled, error, save } = useAgentHostRecord<
+  const { current, enabled, error, errorCause, save } = useAgentHostRecord<
     AgentSpeedSettings,
     Omit<UpdateAgentSpeedInput, "agentId">
   >(props, "fast-mode", workspace.loadAgentSpeed, workspace.updateAgentSpeed, true);
@@ -389,7 +376,7 @@ export function AgentSpeedField(props: AgentHostFieldsProps & { model: AgentMode
       void save(settings, { speed });
       return;
     }
-    Alert.alert(t("mobile.agent.fastMode.confirmTitle"), t("mobile.agent.fastMode.confirmBody"), [
+    showConfirmSheet(t("mobile.agent.fastMode.confirmTitle"), t("mobile.agent.fastMode.confirmBody"), [
       { text: t("common.cancel"), style: "cancel" },
       { text: t("mobile.agent.fastMode.confirm"), onPress: () => void save(settings, { speed }) },
     ]);
@@ -413,7 +400,7 @@ export function AgentSpeedField(props: AgentHostFieldsProps & { model: AgentMode
           <Typography.Paragraph>{t("mobile.agent.fastMode.speed")}</Typography.Paragraph>
         </SettingsRow>
       </SettingsSection>
-      <SaveError error={error} />
+      <SaveError error={error} cause={errorCause} />
     </>
   );
 }

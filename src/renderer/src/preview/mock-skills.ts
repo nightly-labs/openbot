@@ -1,9 +1,11 @@
 import {
+  type DeleteLibrarySkillsInput,
   type GithubSkillSource,
   githubSkillDetail,
   githubSkillId,
   type InstalledSkill,
   isGithubSkillId,
+  type LibrarySkill,
   type MarketplaceSkillDetail,
   type MarketplaceSkillPage,
   type MarketplaceSkillQuery,
@@ -30,7 +32,6 @@ function storyReleaseNotesSkill(): MarketplaceSkillDetail {
   if (!skill) throw new Error("The release notes skill fixture is missing.");
   return skill;
 }
-/** Newest first. Equal times keep the catalog order. */
 function byUpdate(a: MarketplaceSkillSummary, b: MarketplaceSkillSummary): number {
   return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
 }
@@ -41,10 +42,6 @@ const SKILL_ORDERS: Record<NonNullable<MarketplaceSkillQuery["sort"]>, typeof by
   name: (a, b) => a.name.localeCompare(b.name),
 };
 
-/**
- * One catalog page as the account service answers it: the search and filters, then the order, then
- * the cursor. No order is featured first, then the latest update.
- */
 export function mockSkillPage(
   skills: readonly MarketplaceSkillSummary[],
   query: MarketplaceSkillQuery = {},
@@ -74,7 +71,6 @@ const GITHUB_SKILLS: readonly (readonly [string, string])[] = [
   ["xlsx", "Creates and edits spreadsheets with formulas, formatting and charts."],
 ];
 
-/** The public anthropics/skills repository as the host reads it. */
 function mockGithubSource(): GithubSkillSource {
   return {
     owner: "anthropics",
@@ -97,7 +93,6 @@ function mockGithubSource(): GithubSkillSource {
   };
 }
 
-/** Reads a link to anthropics/skills, or to one of its folders. Other links fail as a private one does. */
 function readMockGithub(link: string): GithubSkillSource {
   const match = /^(?:https?:\/\/)?(?:www\.)?github\.com\/anthropics\/skills(?:\/(?:tree|blob)\/[^/]+\/?(.*))?$/iu.exec(
     link.trim(),
@@ -118,7 +113,6 @@ function mockGithubDetail(skillId: string): MarketplaceSkillDetail | undefined {
   return skill && githubSkillDetail(source, skill);
 }
 
-/** The skills marketplace, local skills, and the skills installed on each agent. */
 export function createMockSkills(options: MockSkillsOptions, onChanged: (agentId: string) => void = () => {}) {
   const marketplaceSkills = clone(STORY_MARKETPLACE_SKILLS);
   const localSkills = clone(
@@ -142,7 +136,6 @@ export function createMockSkills(options: MockSkillsOptions, onChanged: (agentId
     return installedSkills.get(agentId) ?? [];
   }
 
-  /** Saves the skills of one agent and reports the change, as the desktop host does. */
   function writeInstalled(agentId: string, next: InstalledSkill[]): void {
     installedSkills.set(agentId, next);
     onChanged(agentId);
@@ -216,6 +209,7 @@ export function createMockSkills(options: MockSkillsOptions, onChanged: (agentId
       if (!detail) throw new Error("Skill not found");
       return clone(detail);
     },
+    pluginCatalog: async () => null,
     listMine: async () => clone(skillSubmissions),
     choosePackage: async () => clone(STORY_SKILL_PACKAGE_PREVIEW),
     submit: async (input) => {
@@ -299,10 +293,39 @@ export function createMockSkills(options: MockSkillsOptions, onChanged: (agentId
     },
   };
 
+  function holders(skillId: string): string[] {
+    return [...installedSkills.entries()]
+      .filter(([, installed]) => installed.some((item) => item.skillId === skillId))
+      .map(([agentId]) => agentId);
+  }
+
+  async function listLibrary(): Promise<LibrarySkill[]> {
+    return localSkills.map((skill) => ({
+      id: skill.id,
+      name: skill.name,
+      description: skill.description,
+      agentIds: holders(skill.id),
+    }));
+  }
+
+  async function deleteLibrary({ skillIds }: DeleteLibrarySkillsInput): Promise<void> {
+    for (const skillId of skillIds) {
+      for (const agentId of holders(skillId))
+        writeInstalled(
+          agentId,
+          readInstalledSkills(agentId).filter((item) => item.skillId !== skillId),
+        );
+      const index = localSkills.findIndex((item) => item.id === skillId);
+      if (index >= 0) localSkills.splice(index, 1);
+    }
+  }
+
   return {
     skills,
     installedSkills,
     readInstalledSkills,
+    listLibrary,
+    deleteLibrary,
     readGithub: async (link: string) => clone(readMockGithub(link)),
   };
 }

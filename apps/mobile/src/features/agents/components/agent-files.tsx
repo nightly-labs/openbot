@@ -4,13 +4,14 @@ import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import Trash2 from "lucide-react-native/icons/trash";
 import { useState } from "react";
-import { Alert, Pressable } from "react-native";
+import { Pressable } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { AttachmentThumbnail, showsAsImage, useAttachmentFile } from "@/features/chat/components/attachment-preview";
 import { useAttachmentPreview } from "@/features/chat/components/use-attachment-preview";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { type MobileAgent, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
 const CATEGORIES: { category: StorageCategory; label: MobileTextKey }[] = [
@@ -21,7 +22,6 @@ const CATEGORIES: { category: StorageCategory; label: MobileTextKey }[] = [
 ];
 const CHAT_ROWS = 4;
 
-/** Agent info > Files: what this agent keeps on the host, like the desktop agent settings. */
 export function AgentFiles({
   agent,
   usage,
@@ -30,9 +30,7 @@ export function AgentFiles({
 }: {
   agent: MobileAgent;
   usage: StorageUsage;
-  /** Owners and admins delete files. A member only reads. */
   canDelete: boolean;
-  /** Measures again after a deletion, whether it succeeded or not. */
   onChanged: () => void;
 }) {
   const bytes = (category: StorageCategory) => usage.breakdown.find((entry) => entry.category === category)?.bytes ?? 0;
@@ -89,7 +87,30 @@ export function Size({ bytes }: { bytes: number }) {
   return <Typography className="text-grouped-secondary">{format.fileSize(bytes)}</Typography>;
 }
 
-/** A stored file opens on the preview screen, as in the chat, or else in the share sheet, like a queued file. */
+export function RowDeleteButton({
+  label,
+  deleting,
+  onPress,
+}: {
+  label: string;
+  deleting: boolean;
+  onPress: () => void;
+}) {
+  const danger = useThemeColor("danger");
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: deleting }}
+      disabled={deleting}
+      hitSlop={8}
+      onPress={onPress}
+    >
+      <Trash2 size={18} color={String(danger)} />
+    </Pressable>
+  );
+}
+
 export function StoredFile({
   serverId,
   file,
@@ -102,7 +123,6 @@ export function StoredFile({
   onChanged: () => void;
 }) {
   const { t, format } = useText();
-  const danger = useThemeColor("danger");
   const { deleting, confirmDelete } = useStoredFileDelete(serverId, file, onChanged);
   const image = showsAsImage(file);
   const missing = file.status === "missing";
@@ -125,31 +145,24 @@ export function StoredFile({
       supportingText={attachment.busy || preview.opening ? t("mobile.agent.files.downloading") : details}
       trailing={
         canDelete ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t(missing ? "mobile.agent.files.removeNamed" : "mobile.agent.files.deleteNamed", {
+          <RowDeleteButton
+            label={t(missing ? "mobile.agent.files.removeNamed" : "mobile.agent.files.deleteNamed", {
               name: file.name,
             })}
-            accessibilityState={{ disabled: deleting }}
-            disabled={deleting}
-            hitSlop={8}
+            deleting={deleting}
             onPress={confirmDelete}
-          >
-            <Trash2 size={18} color={String(danger)} />
-          </Pressable>
+          />
         ) : undefined
       }
       onPress={missing ? undefined : preview.kind ? preview.open : attachment.share}
     >
-      <Typography numberOfLines={1}>{file.name}</Typography>
+      <Typography numberOfLines={1} ellipsizeMode="middle">
+        {file.name}
+      </Typography>
     </SettingsRow>
   );
 }
 
-/**
- * Asks before it deletes a stored file from the host, or removes the record of a file that is gone.
- * It measures again after the deletion, whether it succeeded or not.
- */
 export function useStoredFileDelete(serverId: string, file: StoredFileRow, onChanged: () => void) {
   const { t } = useText();
   const { deleteStoredFile } = useMobileWorkspaceActions();
@@ -157,7 +170,7 @@ export function useStoredFileDelete(serverId: string, file: StoredFileRow, onCha
   const missing = file.status === "missing";
 
   function confirmDelete() {
-    Alert.alert(
+    showConfirmSheet(
       t(missing ? "mobile.agent.files.removeTitle" : "mobile.agent.files.deleteTitle"),
       missing
         ? t("mobile.agent.files.removeBody", { name: file.name })
@@ -174,7 +187,6 @@ export function useStoredFileDelete(serverId: string, file: StoredFileRow, onCha
                 void haptics.notification("success");
               })
               .catch((cause: unknown) => {
-                void haptics.notification("error");
                 const text = currentText();
                 showFailureAlert(
                   cause,

@@ -16,7 +16,6 @@ import Keyboard from "lucide-react-native/icons/keyboard";
 import KeyboardOff from "lucide-react-native/icons/keyboard-off";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
-  AppState,
   ScrollView,
   TextInput,
   type TextInputInstance,
@@ -29,17 +28,24 @@ import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { useUniwind } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { checkDeviceUnlock } from "@/features/app-lock/model/app-lock";
 import { ChatGlassButton, ChatGlassIconButton } from "@/features/chat/components/chat-glass-icon-button";
-import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
+import {
+  useMobileWorkspaceActions,
+  useMobileWorkspaceReader,
+  useMobileWorkspaceSelector,
+} from "@/features/workspace/context/mobile-workspace-context";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
 import { toolbarMenuItems } from "@/shared/components/toolbar-menu-items";
+import { failureText } from "@/shared/lib/failure-text";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { NATIVE_BAR_HEIGHT } from "@/shared/lib/native-bar";
 import { isIOS } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
+import { useAppActive } from "@/shared/lib/use-app-active";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
 import { menuIcon } from "../model/menu-icons";
@@ -66,31 +72,21 @@ import {
   viewerQualityFps,
   viewerTouchModeValue,
 } from "../model/viewer-page-script";
-import { startViewerProxy, type ViewerProxy, type ViewerRoute } from "../model/viewer-proxy";
+import { startViewerProxy, type ViewerNetworkReport, type ViewerProxy, type ViewerRoute } from "../model/viewer-proxy";
 
-/** As on desktop: room for Moonlight's own WebRTC timeout and for the host to start its stream. */
 const STREAM_READY_TIMEOUT_MS = 60_000;
-/**
- * A new display restarts the host's stream: the viewer reports the old stream's end, then loads
- * again. A switch that shows no picture in this time failed.
- */
 const DISPLAY_SWITCH_MS = 30_000;
 const KEEP_AWAKE_TAG = "remote-desktop";
-/** The floating controls are 48 points, 8 points from the safe area, as in the chat and the browser. */
 const CONTROL_SIZE = 48;
 const CONTROL_OFFSET = 8;
 const KEY_HEIGHT = 40;
-/** A key with an icon is round, so the icons of the bar line up. */
 const ICON_KEY_WIDTH = 48;
 const TITLE_HEIGHT = isIOS ? NATIVE_BAR_HEIGHT : CONTROL_SIZE;
 const TITLE_MAX_WIDTH = 220;
-/** The hidden field is emptied past this length, so its text never grows with a long session. */
 const KEYBOARD_FIELD_MAX_LENGTH = 256;
-/** A paste goes as key presses, so it is kept short. */
 const PASTE_MAX_LENGTH = 2_000;
 const NOTICE_MS = 2_200;
 
-// The choices of this app run. A new stream starts with them.
 let chosenQuality: ViewerQuality = "smooth";
 let chosenTouchMode: ViewerTouchMode = "trackpad";
 
@@ -100,10 +96,6 @@ type Phase =
   | { type: "failed"; message: string }
   | { type: "paused" };
 
-/**
- * The viewer's own state. A failure keeps the page. While the display changes, the old stream's end
- * is kept as `lastError`, and shows only when the new stream does not come.
- */
 type ViewerStatus =
   | { kind: "connecting" }
   | { kind: "switching"; display: string; lastError: string | null }
@@ -112,15 +104,21 @@ type ViewerStatus =
 
 type Modifier = "ControlLeft" | "AltLeft" | "MetaLeft" | "ShiftLeft";
 
+function networkFailed(report: ViewerNetworkReport | null): boolean {
+  return report?.state === "failed";
+}
+
+function isNewerNetworkReport(report: ViewerNetworkReport, last: ViewerNetworkReport | null): boolean {
+  if (!last) return true;
+  if (report.page !== last.page) return report.page > last.page;
+  return report.peer >= last.peer && report.seq > last.seq;
+}
+
 const COMMAND_KEY_LABEL = {
   darwin: "mobile.server.remoteDesktop.keyCommand",
   win32: "mobile.server.remoteDesktop.keyWindows",
   linux: "mobile.server.remoteDesktop.keySuper",
 } as const satisfies Record<RemoteDesktopHost["platform"], MobileTextKey>;
-
-function failureText(error: unknown): string | null {
-  return error instanceof Error && error.message ? error.message : null;
-}
 
 export function RemoteDesktopScreen() {
   const { t } = useText();
@@ -138,31 +136,29 @@ export function RemoteDesktopScreen() {
   const { theme } = useUniwind();
   const appearance = theme === "dark" ? "dark" : "light";
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
-  const { servers, canControlComputer, remoteDesktopConnection } = useMobileWorkspace();
-  const server = servers.find((item) => item.id === serverId);
+  const server = useMobileWorkspaceSelector((workspace) => workspace.servers.find((item) => item.id === serverId));
+  const { remoteDesktopConnection } = useMobileWorkspaceActions();
+  const readWorkspace = useMobileWorkspaceReader();
   const appForeground = useAppForeground();
   const [phase, setPhase] = useState<Phase>({ type: "starting" });
   const [viewer, setViewer] = useState<ViewerStatus>({ kind: "connecting" });
-  const [covered, setCovered] = useState(AppState.currentState !== "active");
+  const covered = !useAppActive();
   const [keyboardShown, setKeyboardShown] = useState(false);
   const [modifiers, setModifiers] = useState<ReadonlySet<Modifier>>(new Set());
   const [touchMode, setTouchMode] = useState<ViewerTouchMode>(chosenTouchMode);
   const [notice, setNotice] = useState<string | null>(null);
-  // The library gives `WebView` the props `WebViewProps & P` with `P = undefined`, which is `never`.
   const webView = useRef<WebView<object>>(null);
   const keyboardField = useRef<TextInputInstance>(null);
   const typed = useRef("");
-  // The open session and proxy, so a later start, a return to the background and the end close them.
   const running = useRef<{ proxy: ViewerProxy | null; sessionId: string | null; generation: number }>({
     proxy: null,
     sessionId: null,
     generation: 0,
   });
 
-  // The unlock prompt shows: on Android 9 and 10 it is an activity of its own, and the app reads as
-  // in the background. A session that passes it has unlocked once, so Retry does not ask again.
   const unlocking = useRef(false);
   const unlocked = useRef(false);
+  const network = useRef<ViewerNetworkReport | null>(null);
   const scriptFor = useCallback(
     (display: RemoteDesktopHost["displays"][number] | undefined) =>
       viewerPageScript(chosenQuality, chosenTouchMode, display, String(background), {
@@ -185,20 +181,19 @@ export function RemoteDesktopScreen() {
 
   const start = useCallback(
     async (unlock: boolean) => {
-      // The generation is read before the wait: a second start during the wait makes this one old.
       const stopping = stop();
       const generation = running.current.generation;
       await stopping;
       const current = () => running.current.generation === generation;
       setPhase({ type: "starting" });
       setViewer({ kind: "connecting" });
+      network.current = null;
       keyboardField.current?.blur();
       if (!remoteViewerProxyNative)
         return setPhase({ type: "failed", message: t("mobile.server.remoteDesktop.appUpdate") });
-      if (!canControlComputer(serverId))
+      if (!readWorkspace().canControlComputer(serverId))
         return setPhase({ type: "failed", message: t("mobile.server.remoteDesktop.unsupported") });
       if (unlock) {
-        // The phone's owner, not only a person who holds an unlocked phone, controls the computer.
         unlocking.current = true;
         const result = await checkDeviceUnlock(
           t("mobile.server.remoteDesktop.unlockPrompt"),
@@ -233,12 +228,27 @@ export function RemoteDesktopScreen() {
             if (report.state === "connected") return setViewer({ kind: "connected", route: report.route });
             if (report.state === "connecting")
               return setViewer((previous) => (previous.kind === "switching" ? previous : { kind: "connecting" }));
-            const message = report.message ?? t("mobile.server.remoteDesktop.failed");
+            const message = networkFailed(network.current)
+              ? t("mobile.server.remoteDesktop.networkBlocked")
+              : (report.message ?? t("mobile.server.remoteDesktop.failed"));
             setViewer((previous) =>
               previous.kind === "switching" ? { ...previous, lastError: message } : { kind: "failed", message },
             );
           },
           receiveRemoteDesktopStats,
+          (report) => {
+            if (!current() || !isNewerNetworkReport(report, network.current)) return;
+            network.current = report;
+            if (report.state !== "failed") return;
+            const message = t("mobile.server.remoteDesktop.networkBlocked");
+            setViewer((previous) =>
+              previous.kind === "connecting"
+                ? { kind: "failed", message }
+                : previous.kind === "switching"
+                  ? { ...previous, lastError: message }
+                  : previous,
+            );
+          },
         );
         if (!current()) {
           await proxy?.stop();
@@ -259,11 +269,9 @@ export function RemoteDesktopScreen() {
           setPhase({ type: "failed", message: failureText(error) ?? t("mobile.server.remoteDesktop.failed") });
       }
     },
-    [stop, canControlComputer, remoteDesktopConnection, serverId, t, scriptFor],
+    [stop, readWorkspace, remoteDesktopConnection, serverId, t, scriptFor],
   );
 
-  // Starts once, and ends the session when the screen closes. The workspace gives new functions on
-  // its renders, so the effect reads the newest ones and does not run again for them.
   const lifecycle = useRef({ start, stop });
   lifecycle.current = { start, stop };
   useEffect(() => {
@@ -271,20 +279,12 @@ export function RemoteDesktopScreen() {
     return () => void lifecycle.current.stop();
   }, []);
 
-  // The stream ends when the app leaves the foreground: the phone cannot hold it, and nobody sees it.
   useEffect(() => {
     if (appForeground || unlocking.current || phase.type === "paused" || phase.type === "failed") return;
     void stop();
     setPhase({ type: "paused" });
   }, [appForeground, phase.type, stop]);
 
-  // The app switcher shows a picture of the app. A cover keeps the computer's screen out of it.
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (state) => setCovered(state !== "active"));
-    return () => subscription.remove();
-  }, []);
-
-  // The phone stays on, and on Android no screenshot or screen recording shows the computer.
   useEffect(() => {
     void activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined);
     void remoteViewerProxyNative?.setSecure(true).catch(() => undefined);
@@ -296,7 +296,6 @@ export function RemoteDesktopScreen() {
 
   const viewing = phase.type === "viewing" ? phase : null;
   const sessionId = viewing?.session.id ?? null;
-  // A stream that shows no picture in time failed: the host says nothing more when its stream never starts.
   useEffect(() => {
     if (!sessionId || (viewer.kind !== "connecting" && viewer.kind !== "switching")) return;
     const switching = viewer.kind === "switching";
@@ -311,7 +310,14 @@ export function RemoteDesktopScreen() {
                   t("mobile.server.remoteDesktop.displaySwitchFailed", { name: previous.display }),
               }
             : previous.kind === "connecting"
-              ? { kind: "failed", message: t("mobile.server.remoteDesktop.streamNotReady") }
+              ? {
+                  kind: "failed",
+                  message: t(
+                    networkFailed(network.current)
+                      ? "mobile.server.remoteDesktop.networkBlocked"
+                      : "mobile.server.remoteDesktop.streamNotReady",
+                  ),
+                }
               : previous,
         ),
       switching ? DISPLAY_SWITCH_MS : STREAM_READY_TIMEOUT_MS,
@@ -328,7 +334,6 @@ export function RemoteDesktopScreen() {
   const ready = viewing !== null && viewer.kind === "connected";
   const call = (script: string) => webView.current?.injectJavaScript(script);
 
-  // The page sends its stats while the stats sheet is open, and again after it loads again.
   const statsOpen = useRemoteDesktopStatsOpen();
   useEffect(() => {
     if (!statsOpen || !ready) return;
@@ -354,11 +359,11 @@ export function RemoteDesktopScreen() {
     else next.delete(code);
     setModifiers(next);
   };
+  const hostTypesText = viewing?.host.platform === "win32";
   const type = (before: string, after: string) => {
     const change = typedChange(before, after);
     for (let index = 0; index < change.backspaces; index += 1) call(viewerCall("key", "Backspace", "Backspace"));
-    if (change.text) call(viewerCall("type", change.text));
-    // A held modifier is for one shortcut, such as Cmd+C.
+    if (change.text) call(viewerCall("type", change.text, hostTypesText));
     if (change.text || change.backspaces > 0) releaseModifiers();
   };
   const toggleKeyboard = () => {
@@ -370,16 +375,15 @@ export function RemoteDesktopScreen() {
     let text = "";
     try {
       text = await Clipboard.getStringAsync();
-    } catch {
-      void haptics.notification("error");
-      setNotice(t("mobile.server.remoteDesktop.pasteFailed"));
+    } catch (error) {
+      showFailureAlert(error, "browser", t("mobile.server.remoteDesktop.pasteFailed"));
       return;
     }
     if (!text) {
       setNotice(t("mobile.server.remoteDesktop.clipboardEmpty"));
       return;
     }
-    call(viewerCall("type", text.slice(0, PASTE_MAX_LENGTH)));
+    call(viewerCall("type", text.slice(0, PASTE_MAX_LENGTH), hostTypesText));
     void haptics.notification("success");
     setNotice(t("mobile.server.remoteDesktop.pasted"));
   };
@@ -465,8 +469,8 @@ export function RemoteDesktopScreen() {
       void haptics.selection();
       const generation = running.current.generation;
       const previous = viewing.session.selectedDisplayId;
+      if (network.current) network.current = { ...network.current, state: "checking" };
       setViewer({ kind: "switching", display: display.label, lastError: null });
-      // The page loads again for the new display, and asks for a stream of that display's size.
       setPhase({
         ...viewing,
         script: scriptFor(display),
@@ -474,7 +478,6 @@ export function RemoteDesktopScreen() {
       });
       void selectRemoteDesktopDisplay(connection, displayId).catch((error: unknown) => {
         if (running.current.generation !== generation) return;
-        // The host kept the display it had, so the phone shows that one as chosen again.
         setPhase((current) =>
           current.type === "viewing"
             ? { ...current, session: { ...current.session, selectedDisplayId: previous } }
@@ -490,7 +493,6 @@ export function RemoteDesktopScreen() {
       if (quality === chosenQuality) return;
       void haptics.selection();
       chosenQuality = quality;
-      // Moonlight reads its stream size and rate only when it starts.
       void start(false);
     }
   };
@@ -552,7 +554,7 @@ export function RemoteDesktopScreen() {
       )}
     </ChatGlassButton>
   );
-  const arrowIcon = (Icon: typeof ArrowLeft) => <Icon color={iconColor} size={18} strokeWidth={2} />;
+  const arrowIcon = (Icon: typeof ArrowLeft) => <Icon color={iconColor} size={18} />;
 
   return (
     <View className="flex-1 bg-background">
@@ -564,9 +566,6 @@ export function RemoteDesktopScreen() {
               key={viewing.session.id}
               source={{ uri: viewing.url }}
               injectedJavaScriptBeforeContentLoaded={viewing.script}
-              // Only the viewer's own loopback address loads. The page has no `onMessage`, so it cannot call the app.
-              // Every origin passes the list, so the handler below decides each load: the library opens a
-              // URL that fails the list in another app, and the host's page must not open links or apps.
               originWhitelist={["*"]}
               onShouldStartLoadWithRequest={(request) => request.url.startsWith(viewing.url.split("/v1/")[0] ?? "")}
               onOpenWindow={() => undefined}
@@ -600,7 +599,6 @@ export function RemoteDesktopScreen() {
                   variant="secondary"
                   onPress={() => {
                     void haptics.impact("soft");
-                    // After the app was in the background the phone asks again; a retry does not.
                     void start(status.action === "reconnect" || !unlocked.current);
                   }}
                 >
@@ -631,7 +629,6 @@ export function RemoteDesktopScreen() {
               style={{ bottom: controlBottom, height: keyboardShown ? KEY_HEIGHT : CONTROL_SIZE }}
             >
               {keyboardShown ? (
-                // The keys that a phone keyboard does not have, above the keyboard.
                 <ScrollView
                   horizontal
                   keyboardShouldPersistTaps="always"
@@ -639,7 +636,7 @@ export function RemoteDesktopScreen() {
                   contentContainerStyle={{ gap: 8, paddingLeft: insets.left + 12, paddingRight: insets.right + 12 }}
                 >
                   {keyButton(t("mobile.server.remoteDesktop.keyboardHide"), toggleKeyboard, {
-                    icon: <KeyboardOff color={iconColor} size={18} strokeWidth={2} />,
+                    icon: <KeyboardOff color={iconColor} size={18} />,
                   })}
                   {keyButton(t("mobile.server.remoteDesktop.keyEscape"), () => pressKey("Escape", "Escape"))}
                   {keyButton(t("mobile.server.remoteDesktop.keyTab"), () => pressKey("Tab", "Tab"))}
@@ -700,7 +697,7 @@ export function RemoteDesktopScreen() {
                         accessibilityLabel={t("mobile.server.remoteDesktop.clipboard")}
                         className="flex-1 items-center justify-center"
                       >
-                        <ClipboardList color={iconColor} size={22} strokeWidth={2} />
+                        <ClipboardList color={iconColor} size={22} />
                       </View>
                     </GlassCircle>
                   </MenuView>
@@ -711,7 +708,7 @@ export function RemoteDesktopScreen() {
                     disabled={!ready}
                     onPress={toggleKeyboard}
                   >
-                    <Keyboard color={iconColor} size={22} strokeWidth={2} />
+                    <Keyboard color={iconColor} size={22} />
                   </ChatGlassIconButton>
                 </View>
               )}
@@ -721,7 +718,6 @@ export function RemoteDesktopScreen() {
       </KeyboardAvoidingView>
 
       {isIOS ? (
-        // The native bar, as on the browser screen.
         <>
           <Stack.Toolbar placement="left">
             <Stack.Toolbar.Button icon="chevron.backward" accessibilityLabel={t("common.back")} onPress={goBack} />
@@ -754,7 +750,7 @@ export function RemoteDesktopScreen() {
             liquidGlassAvailable={liquidGlass}
             onPress={goBack}
           >
-            <ArrowLeft color={iconColor} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+            <ArrowLeft color={iconColor} size={24} style={MIRROR_IN_RTL} />
           </ChatGlassIconButton>
           {titleView}
           <View className="flex-1" />
@@ -764,7 +760,7 @@ export function RemoteDesktopScreen() {
             liquidGlassAvailable={liquidGlass}
             onPress={openHelp}
           >
-            <CircleQuestionMark color={iconColor} size={24} strokeWidth={2} />
+            <CircleQuestionMark color={iconColor} size={24} />
           </ChatGlassIconButton>
           <MenuView
             actions={options}
@@ -778,17 +774,15 @@ export function RemoteDesktopScreen() {
                 accessibilityLabel={t("mobile.server.remoteDesktop.options")}
                 className="flex-1 items-center justify-center"
               >
-                <Ellipsis color={iconColor} size={24} strokeWidth={2} />
+                <Ellipsis color={iconColor} size={24} />
               </View>
             </GlassCircle>
           </MenuView>
         </View>
       )}
 
-      {/* The app switcher takes its picture of the app under this cover. */}
       {covered ? <View pointerEvents="none" className="absolute inset-0 z-30 bg-background" /> : null}
 
-      {/* The phone keyboard types into this field. What changes in it goes to the computer. */}
       <TextInput
         ref={keyboardField}
         accessibilityLabel={t("mobile.server.remoteDesktop.keyboardField")}
@@ -815,7 +809,6 @@ export function RemoteDesktopScreen() {
           }
         }}
         onKeyPress={(event: TextInputKeyPressEvent) => {
-          // Backspace in an empty field changes no text, so the change handler never hears it.
           if (event.nativeEvent.key === "Backspace" && typed.current === "") pressKey("Backspace", "Backspace");
         }}
       />
@@ -823,7 +816,6 @@ export function RemoteDesktopScreen() {
   );
 }
 
-/** A glass circle of the control size, as the browser draws one. The menu owns the touch. */
 function GlassCircle({
   liquidGlass,
   fallbackBackground,

@@ -1,11 +1,15 @@
 import type { JSX } from "@solidjs/web";
 import { For } from "solid-js";
 import { ScrollEdges } from "../../components/ScrollEdges";
-import { firstTextDirection } from "../../content-direction";
+import { firstTextDirection, plainTextDirectionOverride } from "../../content-direction";
 import { useText } from "../../text";
 import type { ComparisonTableBlock } from "./DataTable";
 
-export function ComparisonTable(props: { table: ComparisonTableBlock; renderCell?: (text: string) => JSX.Element }) {
+export function ComparisonTable(props: {
+  table: ComparisonTableBlock;
+  renderCell?: (text: string) => JSX.Element;
+  selectionMessageId?: string | undefined;
+}) {
   const { t } = useText();
   return (
     <ScrollEdges
@@ -17,12 +21,17 @@ export function ComparisonTable(props: { table: ComparisonTableBlock; renderCell
       <table
         class="message-data-table message-comparison-table"
         style={`--message-data-table-columns: ${props.table.headers.length}`}
+        data-selection-message-id={props.selectionMessageId}
         dir={firstTextDirection([...props.table.headers, ...props.table.rows.flat()])}
       >
         <thead>
           <tr>
             <For each={props.table.headers}>
-              {(header) => <th scope="col">{props.renderCell?.(header) ?? header}</th>}
+              {(header) => (
+                <th scope="col" dir={plainTextDirectionOverride(header)}>
+                  {props.renderCell?.(header) ?? header}
+                </th>
+              )}
             </For>
           </tr>
         </thead>
@@ -32,7 +41,7 @@ export function ComparisonTable(props: { table: ComparisonTableBlock; renderCell
               <tr>
                 <For each={row}>
                   {(cell, index) => (
-                    <td>
+                    <td dir={plainTextDirectionOverride(cell)}>
                       {index() === 0 ? (
                         (props.renderCell?.(cell) ?? cell)
                       ) : (

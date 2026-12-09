@@ -44,7 +44,8 @@ export const messages = {
   "error.skill.publishUntracked":
     "{name} zainstalowano przed śledzeniem dokładnych wersji. Zaktualizuj lub napraw tę umiejętność przed publikacją.",
   "error.skill.tooManySkills": "Agent może mieć maksymalnie {limit} umiejętności.",
-  "error.skill.unmanagedExists": "Niezarządzana umiejętność już istnieje w {path}.",
+  "error.skill.ownSkillExists":
+    "Ten agent ma już własną umiejętność o nazwie {slug}. Poproś agenta o zmianę nazwy lub usunięcie tej umiejętności, a potem dodaj tę umiejętność ponownie.",
   "error.skill.managedSlug":
     "OpenBot daje każdemu agentowi własną umiejętność {slug}. Nadaj tej umiejętności inną nazwę.",
   "error.skill.templateMarkdownTooLarge": "{name}: SKILL.md jest większy niż 64 KB. Skróć go przed publikacją.",
@@ -52,6 +53,10 @@ export const messages = {
   "error.skill.localNotFound": "Ta lokalna umiejętność nie istnieje. Sprawdź jej ID na liście lokalnych umiejętności.",
   "error.skill.localRevisionNotFound":
     "Ta lokalna umiejętność nie ma wersji {revision}. Jej najnowsza wersja to {latest}.",
+  "error.skill.localRevisionAhead":
+    "Wersja {revision} tej umiejętności jeszcze nie istnieje. Jej najnowsza wersja to {latest}. Ustaw expectedRevision na {latest}.",
+  "error.skill.localRevisionChanged":
+    "Ta umiejętność zmieniła się po wersji {revision}. Jej najnowsza wersja to {latest}. Przeczytaj ją, zanim ją poprawisz.",
   "error.skill.localNameTaken": "Lokalna umiejętność o tej nazwie już istnieje. Zamiast tego ją zmień.",
   "error.skill.localNameClash":
     "Ta nazwa i lokalna umiejętność „{name}” dają tę samą wartość „{slug}”. Aby zmienić tę umiejętność, popraw ją. Aby dodać nową umiejętność, zmień litery łacińskie lub cyfry w tej nazwie.",

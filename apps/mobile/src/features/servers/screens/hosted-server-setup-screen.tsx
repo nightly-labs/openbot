@@ -8,6 +8,7 @@ import CircleCheck from "lucide-react-native/icons/circle-check";
 import CircleX from "lucide-react-native/icons/circle-x";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppState, View } from "react-native";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { AppLogo } from "@/features/auth/components/app-logo";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { hostedServerCalls } from "@/features/servers/api/hosted-servers";
@@ -22,12 +23,9 @@ import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, useText } from "@/shared/lib/text";
 
-/** How often the screen reads the server while it waits for the payment and the setup. */
 const POLL_INTERVAL_MS = 3_000;
-/** The setup reports only its step, so the detail lines of a step change on a timer, as on desktop. */
 const DETAIL_MS = 2_000;
 
-/** The payment, then the setup steps of the desktop dialog, in order. */
 const STEPS = [
   { label: "mobile.server.hosted.step.payment", details: ["mobile.server.hosted.detail.payment"] },
   {
@@ -66,12 +64,6 @@ const STEP_OF_STATUS: Record<Exclude<HostedSetupStatus, "error">, number> = {
 
 type StepState = "done" | "active" | "pending" | "failed";
 
-/**
- * A server of the account in setup: the payment, then the setup until the server shows in the server
- * list of this phone. The phone does not take the payment: app store rules do not allow a purchase
- * outside the store, so the user pays in OpenBot on the computer. The account server goes on with
- * the setup when this sheet closes.
- */
 export function HostedServerSetupScreen() {
   const { serverId = "" } = useLocalSearchParams<{ serverId?: string }>();
   const { t } = useText();
@@ -81,12 +73,10 @@ export function HostedServerSetupScreen() {
   const [server, setServer] = useState<HostedServerSummary | null>(() => knownHostedServer(serverId));
   const [missing, setMissing] = useState(false);
   const [retrying, setRetrying] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
   const listed = servers.some((entry) => entry.id === serverId);
   const status: HostedSetupStatus | null = missing ? "error" : server ? hostedSetupStatus(server, listed) : null;
   const settled = status !== null && hostedSetupSettled(status);
 
-  // The error status does not tell which step failed, so it keeps the last step that ran.
   const lastStep = useRef(0);
   if (status && status !== "error") lastStep.current = Math.min(STEP_OF_STATUS[status], STEPS.length - 1);
   const current = status === "ready" ? STEPS.length : lastStep.current;
@@ -101,7 +91,6 @@ export function HostedServerSetupScreen() {
     let active = true;
     let reading = false;
     async function poll(): Promise<void> {
-      // A read can take longer than the interval, so the next tick skips and reads do not overlap.
       if (reading || AppState.currentState !== "active" || !calls) return;
       reading = true;
       try {
@@ -111,7 +100,6 @@ export function HostedServerSetupScreen() {
         ]);
         if (!active || !list) return;
         const next = list.servers.find((entry) => entry.serverId === serverId);
-        // An unpaid server is removed when its payment page expires.
         if (!next) {
           setMissing(true);
           return;
@@ -124,7 +112,6 @@ export function HostedServerSetupScreen() {
     }
     void poll();
     const timer = setInterval(() => void poll(), POLL_INTERVAL_MS);
-    // The read runs again as soon as the user returns to the app, such as after a payment on the computer.
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") void poll();
     });
@@ -163,14 +150,14 @@ export function HostedServerSetupScreen() {
     if (!calls || retrying) return;
     void haptics.impact("medium");
     setRetrying(true);
-    setActionError(null);
     try {
       const next = await calls.wake(serverId);
       rememberHostedServer(next);
       setServer(next);
     } catch (cause) {
       const text = currentText();
-      setActionError(text.errorMessage(cause, text.t("mobile.server.hosted.wakeFailed")));
+      const title = text.t("mobile.server.hosted.wakeFailed");
+      showFailureAlert(cause, "team", title, text.errorMessage(cause, title));
     } finally {
       setRetrying(false);
     }
@@ -233,11 +220,6 @@ export function HostedServerSetupScreen() {
       )}
 
       <View className="gap-3">
-        {actionError ? (
-          <Typography.Paragraph accessibilityRole="alert" align="center" className="text-danger-text">
-            {actionError}
-          </Typography.Paragraph>
-        ) : null}
         {missing || status === "payment" ? null : status === "ready" ? (
           <Button
             size="lg"
@@ -282,13 +264,13 @@ function SetupStep({ state, label, detail }: { state: StepState; label: string; 
     >
       <View className="size-6 items-center justify-center">
         {state === "done" ? (
-          <CircleCheck size={22} strokeWidth={2} color={success} />
+          <CircleCheck size={22} color={success} />
         ) : state === "active" ? (
           <Spinner size="sm" color={String(accent)} />
         ) : state === "failed" ? (
-          <CircleX size={22} strokeWidth={2} color={danger} />
+          <CircleX size={22} color={danger} />
         ) : (
-          <Circle size={22} strokeWidth={1.5} color={muted} />
+          <Circle size={22} color={muted} />
         )}
       </View>
       <View className="min-w-0 flex-1 gap-0.5">

@@ -1,17 +1,3 @@
-// Checks that a person whom an agent's Slack post pinged can answer in the thread without a mention
-// (#5565). Runs the real agent and messaging services on a temporary profile, the real Slack event
-// parser and Slack mention renderer, and a fake Slack platform: `bun scripts/messaging-slack-ping-reply-e2e.ts`.
-//
-// 1. `messaging_post` with `<@U…>` records the person; a post with no live mention records nobody.
-// 2. A reply without a mention from a person who was not pinged reaches no agent.
-// 3. A reply without a mention from the pinged person reaches the Slack Orchestrator, with the post
-//    and the agent that posted it as the message that the reply answers. The thread gets its link.
-// 4. After that, a reply without a mention still counts only from the pinged person. Another person
-//    reaches the Orchestrator only with a mention.
-// 5. A pinged person's first reply that mentions OpenBot also gets the post as context.
-// 6. A thread reply that mentions OpenBot is left to its `app_mention` event.
-// 7. A thread reply without a mention that starts with another person's mention reaches no agent (#10669).
-// Writes .openbot-build/messaging-slack-ping-reply-e2e/report.json and exits non-zero on a failure.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -42,9 +28,12 @@ const userData = join(root, "user-data");
 const home = join(root, "home");
 const WORKSPACE = "T-ping-e2e";
 const BOT = "UBOT";
+const BOT_ID = "BBOT";
+const OTHER_APP_BOT_ID = "BOTHERAPP";
 const CHANNEL = "C-design";
 const PINGED = "UANNA";
 const OTHER = "UTOM";
+const MENTIONER = "UMIA";
 
 interface Step {
   name: string;
@@ -74,7 +63,6 @@ async function step(name: string, run: () => Promise<unknown>): Promise<void> {
   }
 }
 
-/** Polls a state of the services until it holds, or fails after the deadline. */
 async function waitFor<T>(what: string, read: () => T | null | undefined, timeoutMs = 10_000): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
@@ -88,6 +76,7 @@ async function waitFor<T>(what: string, read: () => T | null | undefined, timeou
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
   listTabs: () => [],
+  toolCanUseTab: () => false,
   beginTakeover: unused,
   endTakeover: () => {},
   userControlTabFor: () => null,
@@ -118,7 +107,6 @@ const ingress: MessagingIngress = {
   onLinkedRoutes: () => () => {},
 };
 
-/** Each call that OpenBot made to the fake Slack. */
 const calls: { method: string; text?: string }[] = [];
 let nextTs = 1_700_000_000;
 function ts(): string {
@@ -126,7 +114,6 @@ function ts(): string {
   return `${nextTs}.000100`;
 }
 
-/** Records one call that posts, and gives the new post its ts. */
 function posted(method: string, text: string): string {
   calls.push({ method, text });
   return ts();
@@ -144,7 +131,11 @@ const adapter: MessagingAdapter = {
       missingScopes: [],
     }),
   post: (_target, body) => Effect.sync(() => posted("post", body.text)),
-  edit: (_target, _id, body) => Effect.sync(() => void calls.push({ method: "edit", text: body.text })),
+  edit: (_target, id, body) =>
+    Effect.sync(() => {
+      calls.push({ method: "edit", text: body.text });
+      return id;
+    }),
   remove: () => Effect.sync(() => void calls.push({ method: "remove" })),
   postPrivate: unused,
   react: () => Effect.sync(() => void calls.push({ method: "react" })),
@@ -188,8 +179,7 @@ function memoryCredentials(): MessagingCredentials {
   };
 }
 
-/** One Slack Events API payload of a person's message, parsed by the real Slack event parser. */
-function event(type: "message" | "app_mention", user: string, threadTs: string, text: string) {
+function event(type: "message" | "app_mention", user: string, threadTs: string | undefined, text: string) {
   return slackInboundMessage(
     {
       type: "event_callback",
@@ -198,6 +188,7 @@ function event(type: "message" | "app_mention", user: string, threadTs: string, 
     },
     WORKSPACE,
     BOT,
+    BOT_ID,
   );
 }
 
@@ -214,7 +205,6 @@ const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
 const sidebar = new SidebarLayoutStore(join(userData, "sidebar-layout.json"));
 await runCauseEffect(sidebar.initialize());
-// The stores only: `AgentService.initialize` would start the provider CLIs, which no step needs.
 await runCauseEffect(store.initialize());
 await runCauseEffect(mailbox.initialize());
 const agents = new AgentService({ store, mailbox, browser, sidebarLayout: sidebar });
@@ -226,6 +216,7 @@ const messaging = new MessagingService({
   agents: {
     listAgents: () => agents.listAgents(),
     respondToApproval: (input) => agents.respondToApproval(input),
+    approvalExecutionThreadId: (requestId) => agents.approvalExecutionThreadId(requestId),
     onEvent: () => () => {},
     createAgentProfile: (input) => agents.createAgentProfile(input),
     createMemory: (input) => agents.createMemory(input),
@@ -272,8 +263,6 @@ try {
     agents.createAgentProfile({ name: "Research", description: "", avatarSeed: "research", avatarHue: null }),
   );
   let thread = "";
-  // Read again after a later reply arrives: a reply that passed the check reaches the mailbox only after
-  // its name lookups, so an early read alone cannot show that it was dropped.
   let dropped = "";
 
   await step("a post with a live mention records the person; other posts record nobody", async () => {
@@ -362,6 +351,45 @@ try {
     assert.ok(event("message", PINGED, thread, `Also ask <@${OTHER}> about it.`), "A later mention dropped a reply.");
     assert.ok(event("message", PINGED, thread, "<!here> also make it bigger"), "A room mention dropped a reply.");
     return { leadingMention: null, laterMention: "kept", roomMention: "kept" };
+  });
+
+  await step("a thread mention tells the agent that the message mentions it (#20995)", async () => {
+    const MENTION_LINE = "This message mentions you: answer it. Do not answer NO_REPLY.";
+    const mention = deliver(event("app_mention", MENTIONER, thread, `<@${BOT}> <@${PINGED}> what do you think?`));
+    const mentioned = await waitFor("the delivery of a mention that also names a person", () => delivery(mention));
+    assert.equal(mailbox.messagingOrigin(mentioned.delivery.id)?.mentioned, true, "The mention was not stored.");
+    const mentionPrompt = await runCauseEffect(agents.messaging.prepare(mentioned));
+    assert.ok(mentionPrompt?.text.includes(MENTION_LINE), "The agent is not told that the message mentions it.");
+    const link = agents.messaging.store.linkByKey(record.connectionId, CHANNEL, thread);
+    assert.ok(link, "The thread has no link.");
+    const replied = mailbox
+      .unresolvedMessagingDeliveries(link.linkId)
+      .find((context) => mailbox.messagingOrigin(context.delivery.id)?.authorId === PINGED);
+    assert.ok(replied, "No reply without a mention waits in the thread.");
+    assert.equal(mailbox.messagingOrigin(replied.delivery.id)?.mentioned, undefined);
+    const replyPrompt = await runCauseEffect(agents.messaging.prepare(replied));
+    assert.ok(replyPrompt, "The reply without a mention has no prompt.");
+    assert.ok(
+      !replyPrompt.text.includes(MENTION_LINE),
+      "A reply without a mention is told that it mentions the agent.",
+    );
+    return { mention: "told", reply: "not told" };
+  });
+
+  await step("a mention by the app's bot ID reaches the Orchestrator like a mention (#25883)", async () => {
+    const topLevel = event("message", MENTIONER, undefined, `<@${BOT_ID}> summarize this channel`);
+    assert.ok(topLevel, "A channel message that mentions the app's bot ID was dropped.");
+    assert.equal(topLevel.mentioned, true, "A bot ID mention is not a mention.");
+    assert.equal(topLevel.requiresLink, false, "A bot ID mention needs a linked thread.");
+    assert.equal(topLevel.text, "summarize this channel", "The bot ID stays in the text.");
+    const queued = await waitFor("the delivery of a bot ID mention", () => delivery(deliver(topLevel)));
+    assert.equal(mailbox.messagingOrigin(queued.delivery.id)?.mentioned, true, "The bot ID mention was not stored.");
+    const inThread = event("message", PINGED, thread, `<@${BOT_ID}|OpenBot> also make it bigger`);
+    assert.equal(inThread?.mentioned, true, "A thread reply that starts with the bot ID mention was dropped.");
+    assert.equal(event("message", PINGED, thread, `<@${BOT}> <@${BOT_ID}> again`), null);
+    assert.equal(event("message", MENTIONER, undefined, `<@${OTHER_APP_BOT_ID}> summarize this channel`), null);
+    assert.equal(event("message", PINGED, thread, `<@${OTHER_APP_BOT_ID}> what do you think?`), null);
+    return { topLevel: "delivered", threadReply: "mention", bothForms: "left to app_mention", otherApp: null };
   });
 
   report.passed = true;

@@ -2,18 +2,30 @@ import { type AppInterfaceSize, DEFAULT_APP_INTERFACE_SIZE } from "@openbot/cont
 import { createSignal, onSettled } from "solid-js";
 import { appPort } from "./app-port";
 
-/**
- * The Settings control state. Main sets the zoom factor, so this only shows and saves the size.
- * Set optimistically, and reverted if main refuses the write. The zoom shortcuts and the View menu
- * change the size in main, and main sends each change here.
- */
+function applyWindowButtonsScale(percent: AppInterfaceSize): void {
+  document.documentElement.style.setProperty("--window-buttons-scale", String(Math.max(1, 100 / percent)));
+}
+
+export function syncWindowButtonsScale(): () => void {
+  let changed = false;
+  void appPort()
+    .getAppInterfaceSizePreference()
+    .then((preference) => {
+      if (!changed) applyWindowButtonsScale(preference.percent);
+    })
+    .catch(() => undefined);
+  return appPort().onAppInterfaceSizePreference((preference) => {
+    changed = true;
+    applyWindowButtonsScale(preference.percent);
+  });
+}
+
 export function useInterfaceSizeChoice() {
   const [percent, setPercent] = createSignal<AppInterfaceSize>(DEFAULT_APP_INTERFACE_SIZE);
   let confirmed: AppInterfaceSize = DEFAULT_APP_INTERFACE_SIZE;
   let latestRequest = 0;
   let pending = 0;
 
-  /** A saved value from main. A choice that is still in flight is newer, so it stays on screen. */
   function confirm(next: AppInterfaceSize): void {
     confirmed = next;
     if (pending === 0) setPercent(next);

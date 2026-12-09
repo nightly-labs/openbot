@@ -10,9 +10,10 @@ import Link from "lucide-react-native/icons/link";
 import Mail from "lucide-react-native/icons/mail";
 import Repeat from "lucide-react-native/icons/repeat";
 import { useState } from "react";
-import { Alert, Share } from "react-native";
+import { Share } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { SERVER_ROLE_KEYS, SERVER_ROLE_LABEL_KEYS } from "@/features/servers/model/server-role";
 import { useServerMembers } from "@/features/servers/model/use-server-members";
 import {
@@ -22,10 +23,13 @@ import {
   SettingsSection,
 } from "@/features/settings/components/settings-content";
 import { SettingsPicker } from "@/features/settings/components/settings-controls";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { isIOS } from "@/shared/lib/platform";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
 const EMAIL_PLACEHOLDER = "name@example.com";
@@ -40,10 +44,6 @@ const METHOD_TEXT = {
 
 const EXPIRY_FORMAT = { month: "short", day: "numeric", hour: "numeric", minute: "numeric" } as const;
 
-/**
- * Server sheet > Members > Invite people: an email invitation, a one-time link or a permanent link.
- * The header action sends or creates it. The links that still work are below, and a tap revokes one.
- */
 export function ServerInviteScreen() {
   const { t, format, errorMessage } = useText();
   const { theme } = useUniwind();
@@ -71,14 +71,14 @@ export function ServerInviteScreen() {
     expiresAt: number;
     email?: string;
   } | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [inviteFailure, setInviteFailure] = useState<unknown>();
   if (!server || !canManage)
     return (
-      <SettingsContent>
-        <SettingsNote>
-          {t(server ? "mobile.server.members.inviteNotAllowed" : "mobile.server.unavailable")}
-        </SettingsNote>
-      </SettingsContent>
+      <ServerUnavailablePage
+        serverId={serverId}
+        cause={server ? "permission" : null}
+        message={t("mobile.server.members.inviteNotAllowed")}
+      />
     );
   const links = pendingInvites?.filter((invite) => !invite.email) ?? [];
   const permanentCount = links.filter((invite) => invite.permanent).length;
@@ -95,36 +95,61 @@ export function ServerInviteScreen() {
     void haptics.selection();
     setMethod(next);
     setCreated(null);
-    setCopied(false);
-    action.reset();
+    setInviteFailure(undefined);
   }
 
   function invite() {
+    setInviteFailure(undefined);
+    let failure: unknown;
     void perform(async () => {
-      if (method === "email") {
-        if (!normalizedEmail) throw new Error(currentText().t("mobile.server.members.invalidEmail"));
-        const sent = await runTeamEffect(teamDirectory.sendInviteEmail(host, { role, email: normalizedEmail }));
-        setCreated({ ...sent, email: normalizedEmail });
-        setEmail("");
-      } else {
-        setCreated(
-          await runTeamEffect(
-            teamDirectory.createInvite(host, { role, ...(method === "permanent" ? { permanent: true } : {}) }),
-          ),
-        );
+      try {
+        if (method === "email") {
+          if (!normalizedEmail) throw new Error(currentText().t("mobile.server.members.invalidEmail"));
+          const sent = await runTeamEffect(teamDirectory.sendInviteEmail(host, { role, email: normalizedEmail }));
+          setCreated({ ...sent, email: normalizedEmail });
+          setEmail("");
+        } else {
+          setCreated(
+            await runTeamEffect(
+              teamDirectory.createInvite(host, { role, ...(method === "permanent" ? { permanent: true } : {}) }),
+            ),
+          );
+        }
+      } catch (cause) {
+        failure = cause;
+        throw cause;
       }
-      setCopied(false);
+    }).then((done) => {
+      if (!done && failure !== undefined) setInviteFailure(failure);
+    });
+  }
+
+  function revoke(inviteId: string) {
+    let failure: unknown;
+    void perform(async () => {
+      try {
+        await runTeamEffect(teamDirectory.revokeInvite(inviteId));
+      } catch (cause) {
+        failure = cause;
+        throw cause;
+      }
+      if (created?.inviteId === inviteId) setCreated(null);
+    }).then((done) => {
+      if (done || failure === undefined) return;
+      const text = currentText();
+      showFailureAlert(
+        failure,
+        "team",
+        text.t("mobile.server.members.revokeFailedTitle"),
+        text.errorMessage(failure, text.t("mobile.server.members.updateFailed")),
+      );
     });
   }
 
   function copy(url: string) {
     void Clipboard.setStringAsync(url)
-      .then(() => {
-        setCopied(true);
-        void haptics.notification("success");
-      })
+      .then(() => haptics.notification("success"))
       .catch((error: unknown) => {
-        void haptics.notification("error");
         const text = currentText();
         showFailureAlert(
           error,
@@ -164,7 +189,7 @@ export function ServerInviteScreen() {
               checked={choice === method}
               disabled={action.isPending}
               disclosure={false}
-              leading={<Icon size={20} color={muted} strokeWidth={1.75} />}
+              leading={<Icon size={20} color={muted} />}
               supportingText={
                 choice === "email"
                   ? t("mobile.server.members.emailHint")
@@ -172,7 +197,7 @@ export function ServerInviteScreen() {
                     ? t("mobile.server.members.permanentHint", { limit: INPUT_LIMITS.maxPermanentInvites })
                     : t("mobile.server.members.linkHint")
               }
-              trailing={choice === method ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+              trailing={choice === method ? <Check size={18} color={accent} /> : null}
               onPress={() => choose(choice)}
             >
               <Typography.Paragraph>{t(METHOD_TEXT[choice].title)}</Typography.Paragraph>
@@ -193,7 +218,7 @@ export function ServerInviteScreen() {
           value={email}
           onChangeText={(value) => {
             setEmail(value);
-            if (action.error) action.reset();
+            if (inviteFailure !== undefined) setInviteFailure(undefined);
           }}
           onSubmitEditing={() => {
             if (normalizedEmail && !membersFull && !action.isPending) invite();
@@ -233,11 +258,13 @@ export function ServerInviteScreen() {
           <Typography.Paragraph>{t("mobile.server.members.role")}</Typography.Paragraph>
         </SettingsRow>
       </SettingsSection>
-      {action.error ? (
-        <Typography.Paragraph accessibilityRole="alert" className="-mt-4 px-4 text-danger-text" type="body-xs">
-          {errorMessage(action.error, t("mobile.server.members.updateFailed"))}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError
+        error={
+          inviteFailure === undefined ? null : errorMessage(inviteFailure, t("mobile.server.members.updateFailed"))
+        }
+        cause={inviteFailure}
+        className="-mt-4 px-4"
+      />
       {created && !created.email ? (
         <SettingsSection title={t("mobile.server.members.newLink")} footer={createdNote}>
           <SettingsRow disclosure={false}>
@@ -251,15 +278,12 @@ export function ServerInviteScreen() {
             </Typography.Paragraph>
           </SettingsRow>
           <SettingsRow disclosure={false} disabled={inviteUsed} onPress={() => copy(created.inviteUrl)}>
-            <Typography.Paragraph className="text-accent">
-              {copied ? t("common.copied") : t("mobile.server.members.copyLink")}
-            </Typography.Paragraph>
+            <Typography.Paragraph className="text-accent">{t("mobile.server.members.copyLink")}</Typography.Paragraph>
           </SettingsRow>
           <SettingsRow
             disclosure={false}
             disabled={inviteUsed}
             onPress={() =>
-              // The share sheet is the user's own action: closing it is not a failure.
               void Share.share(isIOS ? { url: created.inviteUrl } : { message: created.inviteUrl }).catch(
                 () => undefined,
               )
@@ -272,22 +296,13 @@ export function ServerInviteScreen() {
         <SettingsNote>{createdNote}</SettingsNote>
       ) : null}
       {links.length > 0 || invites.isError ? (
-        <SettingsSection
-          title={t("mobile.server.members.activeLinks")}
-          footer={invites.isError ? t("mobile.server.members.invitationsLoadFailed") : undefined}
-        >
+        <SettingsSection title={t("mobile.server.members.activeLinks")}>
           {links.map((link) => (
             <SettingsRow
               key={link.inviteId}
               disabled={action.isPending}
               disclosure={false}
-              leading={
-                link.permanent ? (
-                  <Repeat size={20} color={muted} strokeWidth={1.75} />
-                ) : (
-                  <Link size={20} color={muted} strokeWidth={1.75} />
-                )
-              }
+              leading={link.permanent ? <Repeat size={20} color={muted} /> : <Link size={20} color={muted} />}
               supportingText={
                 link.permanent
                   ? t("mobile.server.members.permanentInviteRow", {
@@ -297,16 +312,12 @@ export function ServerInviteScreen() {
                   : t("mobile.server.members.inviteRow", { role: t(SERVER_ROLE_KEYS[link.role]) })
               }
               onPress={() =>
-                Alert.alert(t("mobile.server.members.revokeTitle"), t("mobile.server.members.revokeBody"), [
+                showConfirmSheet(t("mobile.server.members.revokeTitle"), t("mobile.server.members.revokeBody"), [
                   { text: t("common.cancel"), style: "cancel" },
                   {
                     text: t("mobile.server.members.revoke"),
                     style: "destructive",
-                    onPress: () =>
-                      void perform(async () => {
-                        await runTeamEffect(teamDirectory.revokeInvite(link.inviteId));
-                        if (created?.inviteId === link.inviteId) setCreated(null);
-                      }),
+                    onPress: () => revoke(link.inviteId),
                   },
                 ])
               }
@@ -316,6 +327,15 @@ export function ServerInviteScreen() {
               </Typography.Paragraph>
             </SettingsRow>
           ))}
+          {invites.isError ? (
+            <SettingsRow disclosure={false}>
+              <RetryLine
+                message={errorMessage(invites.error, t("mobile.server.members.invitesLoadFailedTitle"))}
+                retrying={invites.isFetching}
+                onRetry={() => void invites.refetch()}
+              />
+            </SettingsRow>
+          ) : null}
         </SettingsSection>
       ) : null}
     </SettingsContent>

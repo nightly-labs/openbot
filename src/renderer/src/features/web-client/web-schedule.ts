@@ -7,19 +7,14 @@ import { Effect } from "effect";
 import { changesSchedule, type ScheduleSource } from "../schedule/schedule-port";
 import type { WebWorkspace } from "./web-client-context";
 
-/**
- * The schedule on the web: the calendar of the connected host, from the routes that its routine
- * settings already use. A host from before channels has no channel routes; its agents still have routines.
- */
 export function webScheduleSource(
-  workspace: Pick<WebWorkspace, "state" | "runtime" | "onHostEvent">,
+  workspace: Pick<WebWorkspace, "state" | "runtime" | "onHostEvent" | "onHostResync">,
   hostRequest: (serverId?: string) => TeamApiRequest,
 ): ScheduleSource {
   const call = <A>(operation: () => Promise<A>) =>
     Effect.tryPromise({ try: operation, catch: (cause) => new TeamRequestError({ cause }) });
 
   function source(serverId: string): RoutineCalendarSource<TeamRequestError> {
-    // A `once` routine is on the calendar too when the host lists it.
     const agentRoutines = teamAgentRoutinesApi(hostRequest(serverId), undefined, () =>
       workspace.state.capabilities.includes(ROUTINES_ONCE_CAPABILITY),
     );
@@ -60,11 +55,17 @@ export function webScheduleSource(
           Effect.mapError((error) => error.cause),
         ),
       ),
-    onStale: (serverId, stale) =>
-      workspace.onHostEvent((event) => {
-        if (workspace.state.host?.hostId !== serverId) return;
-        // A snapshot comes after a reconnect: a run can end while the host is away.
-        if (event.type === "runtime-snapshot" || changesSchedule(event)) stale();
-      }),
+    onStale(serverId, stale) {
+      const stopEvents = workspace.onHostEvent((event) => {
+        if (workspace.state.host?.hostId === serverId && changesSchedule(event)) stale();
+      });
+      const stopResync = workspace.onHostResync(() => {
+        if (workspace.state.host?.hostId === serverId) stale();
+      });
+      return () => {
+        stopEvents();
+        stopResync();
+      };
+    },
   };
 }

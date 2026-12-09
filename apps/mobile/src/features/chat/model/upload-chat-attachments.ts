@@ -1,14 +1,22 @@
+import { sourceText } from "@openbot/i18n/source";
 import type { RemoteFileUpload } from "@openbot/team-client/remote-peer";
 import type { ChatMessage } from "./chat-messages";
 
-/** The user cancelled the upload. A caller that shows the error uses `mobile.chat.upload.cancelled`. */
+const UNEXPLAINED_HOST_REFUSALS = new Set([
+  sourceText("error.team.requestFailed"),
+  sourceText("error.remote.serverRequestFailed"),
+]);
+
+function mayBeGoneDraft(error: unknown): boolean {
+  return error instanceof Error && UNEXPLAINED_HOST_REFUSALS.has(error.message);
+}
+
 export class ChatUploadCancelledError extends Error {
   constructor() {
     super("Attachment upload cancelled.");
   }
 }
 
-/** Keep the ordered draft IDs together until send commits them to one message. */
 export async function uploadChatAttachments<T extends RemoteFileUpload, R = string>(
   files: T[],
   actions: {
@@ -17,30 +25,39 @@ export async function uploadChatAttachments<T extends RemoteFileUpload, R = stri
     send: (ids: string[]) => Promise<R>;
     cancelled?: () => boolean;
     progress?: (completed: number) => void;
-    /** The sent fraction of the file uploading now, which is file number `completed`. */
     fileProgress?: (fraction: number) => void;
+    uploaded?: readonly string[];
+    keepUploaded?: (ids: readonly string[]) => void;
   },
 ): Promise<R> {
-  const ids: string[] = [];
+  const reused = actions.uploaded?.slice(0, files.length) ?? [];
+  const ids = [...reused];
+  let sending = false;
   try {
-    actions.progress?.(0);
-    for (const file of files) {
+    actions.progress?.(ids.length);
+    for (const file of files.slice(ids.length)) {
       if (actions.cancelled?.()) throw new ChatUploadCancelledError();
       actions.fileProgress?.(0);
       ids.push((await actions.upload(file, (fraction) => actions.fileProgress?.(fraction))).id);
       actions.progress?.(ids.length);
     }
     if (actions.cancelled?.()) throw new ChatUploadCancelledError();
+    sending = true;
     return await actions.send(ids);
   } catch (error) {
+    const cancelled = error instanceof ChatUploadCancelledError || actions.cancelled?.() === true;
+    if (!sending && !cancelled && actions.keepUploaded) {
+      actions.keepUploaded(ids);
+      throw error;
+    }
     await Promise.allSettled(ids.map(actions.discard));
-    // Cancel stops a large file in the middle, and the upload then fails with its own error.
     if (actions.cancelled?.()) throw new ChatUploadCancelledError();
+    if (sending && reused.length && mayBeGoneDraft(error))
+      return uploadChatAttachments(files, { ...actions, uploaded: [] });
     throw error;
   }
 }
 
-/** The host replaces upload draft IDs when it commits a message, preserving file order. */
 export function retainConfirmedAttachments(
   messages: ChatMessage[],
   receiptId: string,
@@ -51,7 +68,6 @@ export function retainConfirmedAttachments(
   if (!message || message.kind !== "message") return false;
   for (const [index, attachment] of (message.attachments ?? []).entries()) {
     const file = files[index];
-    // A large file has no bytes in memory. Its message downloads it when the user taps it.
     if (file && !file.file)
       retain(attachment.id, { name: file.name, mimeType: file.mimeType, base64: file.base64, localUri: file.uri });
   }

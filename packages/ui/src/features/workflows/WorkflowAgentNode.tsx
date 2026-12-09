@@ -1,34 +1,36 @@
-/** An agent step: a task that one agent does, with the agent and its model. */
-
 import { ProviderLogo } from "@openbot/brand";
-import type { AgentModelId } from "@openbot/contracts/ipc";
-import { Bot, Button, buttonVariants, ChevronDown, DropdownMenu, Play, Textarea, TriangleAlert } from "@openbot/ui";
+import type { AppTextKey } from "@openbot/i18n";
+import { Bot, Button, buttonVariants, ChevronDown, DropdownMenu, Play, TriangleAlert } from "@openbot/ui";
 import { Show, untrack } from "solid-js";
 import type { AgentProfile } from "../../data";
 import { useText } from "../../text";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { PickerMenu, type PickerOption } from "./WorkflowPicker";
+import { AnswerAction, AnswerProblems } from "./workflow-answer-parts";
 import { useBoard } from "./workflow-board";
+import { InputPictures } from "./workflow-input-pictures";
 import type { WorkflowCatalogs } from "./workflow-model";
-import { ModelPill, modelOption } from "./workflow-model-pills";
+import { modelOption } from "./workflow-model-pills";
+import { NameField } from "./workflow-name-field";
 import {
-  asProvider,
   asString,
   Field,
   NodeShell,
   NodeToolbar,
   ResultField,
+  RunReason,
   useField,
   useLocked,
   useStepRun,
   useTextField,
-  type WfProvider,
   wfProviderLogo,
 } from "./workflow-node-parts";
+import { StepSettingsAction } from "./workflow-step-settings";
 
-/* --------------------------------------------------------------- Agent */
+function agentModelName(catalogs: WorkflowCatalogs, agent: AgentProfile): string {
+  return modelOption(catalogs.models, agent.model)?.name ?? agent.model;
+}
 
-/** Each agent with its title and the model that it runs on. */
 function agentOptions(catalogs: WorkflowCatalogs): PickerOption<string>[] {
   return catalogs.agents.map((agent) => ({
     value: agent.id,
@@ -38,19 +40,14 @@ function agentOptions(catalogs: WorkflowCatalogs): PickerOption<string>[] {
       { text: agent.title },
       {
         icon: () => <ProviderLogo provider={wfProviderLogo(agent.provider)} class="wfn-model-logo" />,
-        text: modelOption(catalogs.models, agent.model)?.name ?? agent.model,
+        text: agentModelName(catalogs, agent),
       },
     ],
   }));
 }
 
-/**
- * The agent of a step. A step with no agent asks for one. An agent that the user deleted shows a
- * warning and opens the same list.
- */
 function AgentPill(props: {
   agent: AgentProfile | undefined;
-  /** True when the step names an agent that is not in the catalog. */
   removed: boolean;
   disabled?: boolean;
   onChange: (agent: AgentProfile) => void;
@@ -104,10 +101,19 @@ function AgentPill(props: {
   );
 }
 
-/**
- * One step that an agent does. The field holds the task, with the agent and its model at the
- * bottom, as the Higgsfield LLM Assistant holds its prompt with the model and Effort controls.
- */
+function AgentModel(props: { agent: AgentProfile }) {
+  const board = useBoard();
+  const { t } = useText();
+  const name = () => agentModelName(board.catalogs(), props.agent);
+  return (
+    <span class="wfn-pill wfn-model-pill" data-static="">
+      <ProviderLogo provider={wfProviderLogo(props.agent.provider)} class="wfn-model-logo" />
+      <span class="sr-only">{t("workflow.model.label", { name: name() })}</span>
+      <span aria-hidden="true">{name()}</span>
+    </span>
+  );
+}
+
 export function AgentNode(props: { id: string; agentId?: string; task?: string }) {
   const board = useBoard();
   const { t } = useText();
@@ -118,13 +124,6 @@ export function AgentNode(props: { id: string; agentId?: string; task?: string }
     asString,
   );
   const agent = () => board.catalogs().agents.find((candidate) => candidate.id === agentId());
-  // The catalog agent is a store, so its fields too are read once here.
-  const first = untrack(() => {
-    const found = agent();
-    return { model: found?.model ?? "", provider: found?.provider ?? "codex" };
-  });
-  const [model] = useField<AgentModelId>(() => props.id, "model", first.model, asString);
-  const [provider] = useField<WfProvider>(() => props.id, "provider", first.provider, asProvider);
   const [task, setTask] = useTextField(
     () => props.id,
     "task",
@@ -132,20 +131,28 @@ export function AgentNode(props: { id: string; agentId?: string; task?: string }
   );
   const [locked, setLocked] = useLocked(() => props.id);
   const run = useStepRun(untrack(() => props.id));
+  const runReason = (): AppTextKey | undefined => {
+    if (locked()) return "workflow.node.reason.locked";
+    if (!agent()) return "workflow.node.reason.agent";
+    return task().trim() ? undefined : "workflow.node.reason.task";
+  };
+  const pictures = () => (board.catalogs().agentFiles === true ? board.inputs(props.id, "image") : []);
   return (
     <NodeShell
       action={
-        <Button
-          class="wfn-run"
-          fullWidth
-          loading={run.running()}
-          loadingLabel={t("workflow.node.running")}
-          disabled={!task().trim() || locked() || !agent()}
-          onClick={run.start}
-        >
-          {t("workflow.agent.run")}
-          <Play aria-hidden="true" />
-        </Button>
+        <RunReason reason={runReason()}>
+          <Button
+            class="wfn-run"
+            fullWidth
+            loading={run.running()}
+            loadingLabel={board.waiting(props.id) ? t("workflow.node.waiting") : t("workflow.node.running")}
+            disabled={runReason() !== undefined}
+            onClick={run.start}
+          >
+            {t("workflow.agent.run")}
+            <Play aria-hidden="true" />
+          </Button>
+        </RunReason>
       }
       id={props.id}
       label={t("workflow.agent.title")}
@@ -153,10 +160,19 @@ export function AgentNode(props: { id: string; agentId?: string; task?: string }
       kind="agent"
       inputs={["text", "image", "file"]}
       output="text"
-      toolbar={<NodeToolbar id={props.id} name={t("workflow.agent.name")} locked={locked()} onLock={setLocked} />}
+      toolbar={
+        <NodeToolbar id={props.id} name={t("workflow.agent.name")} locked={locked()} onLock={setLocked}>
+          <AnswerAction id={props.id} field="answer" locked={locked()} />
+          <StepSettingsAction id={props.id} kind="agent" />
+        </NodeToolbar>
+      }
     >
       <Field class="wfn-field-task">
-        <Textarea
+        <Show when={pictures().length > 0}>
+          <InputPictures sources={pictures()} />
+        </Show>
+        <NameField
+          node={props.id}
           class="wfn-input"
           aria-label={t("workflow.agent.task")}
           placeholder={t("workflow.agent.taskPlaceholder")}
@@ -169,20 +185,12 @@ export function AgentNode(props: { id: string; agentId?: string; task?: string }
             agent={agent()}
             removed={agentId() !== "" && !agent()}
             disabled={locked()}
-            onChange={(choice) =>
-              board.setFields(props.id, { agentId: choice.id, model: choice.model, provider: choice.provider })
-            }
+            onChange={(choice) => board.setFields(props.id, { agentId: choice.id, provider: choice.provider })}
           />
-          <Show when={agent()}>
-            <ModelPill
-              provider={provider()}
-              value={model()}
-              disabled={locked()}
-              onChange={(next, nextProvider) => board.setFields(props.id, { model: next, provider: nextProvider })}
-            />
-          </Show>
+          <Show when={agent()}>{(found) => <AgentModel agent={found()} />}</Show>
         </div>
       </Field>
+      <AnswerProblems id={props.id} />
       <ResultField id={props.id} running={run.running()} />
     </NodeShell>
   );

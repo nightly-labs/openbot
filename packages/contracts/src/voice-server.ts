@@ -1,31 +1,15 @@
-// The user's own OpenAI-compatible voice server, as the desktop and the phone read it: the model
-// list of `GET /models`, the voice list, and the WAV audio of `POST /audio/speech`. The requests
-// themselves stay in each app, because each has its own network and key storage.
 import type { SpeechAudio, VoiceServerModels, VoiceServerRoutes } from "./ipc";
 import { VOICE_SERVER_LIMITS } from "./ipc";
 import { isDynamicRecord, isString } from "./runtime-values";
 
-/**
- * The voices of the OpenAI speech API. A server that lists no voices gets these, because a server
- * that copies the OpenAI API usually accepts its voice names.
- */
 export const OPENAI_VOICES = ["alloy", "ash", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"];
 
-/**
- * The voice lists to try, in order. There is no standard route: Kokoro-FastAPI answers
- * `/audio/voices` and Speaches `/audio/speech/voices`.
- */
 export const VOICE_SERVER_VOICE_PATHS = ["audio/voices", "audio/speech/voices"] as const;
 
-/** Model names that are speech recognition or speech synthesis, for a server that does not say. */
 const TRANSCRIPTION_MODEL = /whisper|transcri|stt|asr|parakeet|scribe|canary|sensevoice|speech-to-text/i;
 const SPEECH_MODEL = /tts|kokoro|piper|orpheus|xtts|kitten|chatterbox|melo|zonos|supertonic|text-to-speech/i;
+const REALTIME_ONLY_MODEL = /(?:^|\/)gpt-(?:[^/]*[-_.])?(?:realtime|live)(?:[-_.]|$)/i;
 
-/**
- * The models of a `GET /models` answer, sorted by route, or null when the answer is not a model list.
- * A model says its route in `task` on Speaches; for a server that does not, the name decides. A
- * model of neither kind, such as a chat model, is left out.
- */
 export function voiceServerModelLists(body: unknown): { transcription: string[]; speech: string[] } | null {
   if (!isDynamicRecord(body) || !Array.isArray(body.data)) return null;
   const transcription: string[] = [];
@@ -40,17 +24,18 @@ export function voiceServerModelLists(body: unknown): { transcription: string[];
         ? transcription
         : task === "text-to-speech"
           ? speech
-          : TRANSCRIPTION_MODEL.test(id)
-            ? transcription
-            : SPEECH_MODEL.test(id)
-              ? speech
-              : null;
+          : REALTIME_ONLY_MODEL.test(id)
+            ? null
+            : TRANSCRIPTION_MODEL.test(id)
+              ? transcription
+              : SPEECH_MODEL.test(id)
+                ? speech
+                : null;
     if (route && !route.includes(id) && route.length < VOICE_SERVER_LIMITS.entries) route.push(id);
   }
   return { transcription, speech };
 }
 
-/** `["af_heart"]`, `{ voices: [...] }` or `{ data: [...] }`, with names or `{ id }`, `{ voice_id }`, `{ name }`. */
 export function voiceServerVoiceNames(body: unknown): string[] {
   const list = Array.isArray(body)
     ? body
@@ -74,10 +59,6 @@ export function voiceServerVoiceNames(body: unknown): string[] {
   return names;
 }
 
-/**
- * The routes that agree with what a test found. A route that the server does not have turns off; a
- * route that had no model yet turns on, so a new server is in use when its setup is done.
- */
 export function fitVoiceServerRoutes(routes: VoiceServerRoutes, models: VoiceServerModels): VoiceServerRoutes {
   const known = (list: readonly string[], value: string | null) => (value && list.includes(value) ? value : null);
   const transcriptionModel = known(models.transcription, routes.transcriptionModel) ?? models.transcription[0] ?? null;
@@ -89,13 +70,47 @@ export function fitVoiceServerRoutes(routes: VoiceServerRoutes, models: VoiceSer
   return { dictation, speech, transcriptionModel, speechModel, voice };
 }
 
-/** The last part of a model ID, which is the part that a person reads. */
+const PUNCTUATED_TRANSCRIPTION_SAMPLES: Readonly<Record<string, string>> = {
+  ar: "سأقرأ التقرير صباح الغد، ثم أرسل لك ملاحظاتي. الجزء الثاني يحتاج إلى وقت أطول، لذلك يمكننا أن نتحدث عنه يوم الجمعة.",
+  de: "Ich lese den Bericht morgen früh, und dann schicke ich dir meine Notizen. Der zweite Teil braucht mehr Zeit, also können wir am Freitag darüber sprechen.",
+  en: "I will read the report tomorrow morning, and then I will send you my notes. The second part needs more time, so we can talk about it on Friday.",
+  es: "Leeré el informe mañana por la mañana y luego te enviaré mis notas. La segunda parte necesita más tiempo, así que podemos hablar de ella el viernes.",
+  fr: "Je lirai le rapport demain matin, puis je t'enverrai mes notes. La deuxième partie demande plus de temps, donc nous pourrons en parler vendredi.",
+  he: "אקרא את הדוח מחר בבוקר, ואחר כך אשלח לך את ההערות שלי. החלק השני דורש יותר זמן, אז נוכל לדבר עליו ביום שישי.",
+  it: "Leggerò il rapporto domani mattina, poi ti manderò i miei appunti. La seconda parte richiede più tempo, quindi possiamo parlarne venerdì.",
+  ja: "明日の朝、報告書を読んで、それからメモを送ります。後半はもう少し時間がかかるので、金曜日に話しましょう。",
+  ko: "내일 아침에 보고서를 읽고, 그다음에 메모를 보낼게요. 두 번째 부분은 시간이 더 필요해서, 금요일에 이야기할 수 있어요.",
+  nl: "Ik lees het rapport morgenochtend, en daarna stuur ik je mijn aantekeningen. Het tweede deel kost meer tijd, dus we kunnen er vrijdag over praten.",
+  pl: "Przeczytam raport jutro rano, a potem wyślę ci moje notatki. Druga część wymaga więcej czasu, więc możemy o niej porozmawiać w piątek.",
+  pt: "Vou ler o relatório amanhã de manhã, e depois envio as notas. A segunda parte precisa de mais tempo, por isso podemos falar sobre ela na sexta-feira.",
+  ru: "Я прочитаю отчёт завтра утром, а потом отправлю тебе свои заметки. Вторая часть требует больше времени, поэтому мы можем обсудить её в пятницу.",
+  tr: "Raporu yarın sabah okuyacağım, sonra notlarımı sana göndereceğim. İkinci bölüm daha fazla zaman istiyor, bu yüzden cuma günü konuşabiliriz.",
+};
+
+const PROMPTLESS_TRANSCRIPTION_MODEL = /diarize/i;
+
+export function voiceTranscriptionPrompt(model: string, language: string | null): string | null {
+  if (!language || PROMPTLESS_TRANSCRIPTION_MODEL.test(model)) return null;
+  return PUNCTUATED_TRANSCRIPTION_SAMPLES[language] ?? null;
+}
+
+function comparableTranscript(text: string): string {
+  return text.trim().replace(/\s+/gu, " ").toLowerCase();
+}
+
+function promptEchoes(prompt: string): string[] {
+  return [prompt, ...prompt.split(/(?<=[.?!。？！])\s*/u)].map(comparableTranscript).filter(Boolean);
+}
+
+export function transcriptWithoutPromptEcho(text: string, prompt: string | null): string {
+  return prompt && promptEchoes(prompt).includes(comparableTranscript(text)) ? "" : text;
+}
+
 export function shortVoiceServerModel(model: string | null): string {
   if (!model) return "";
   return model.split("/").pop() || model;
 }
 
-/** `studio.local:8000` for `http://studio.local:8000/v1`, the part of an address that a message may name. */
 export function voiceServerHost(address: string): string {
   try {
     return new URL(address).host;
@@ -104,10 +119,6 @@ export function voiceServerHost(address: string): string {
   }
 }
 
-/**
- * The samples of a WAV file as 16-bit mono PCM. It takes 16-bit or 32-bit float samples, mixes
- * channels down, and reads a streamed file whose data size is unknown to its end.
- */
 export function decodeVoiceServerWav(wav: Uint8Array): SpeechAudio | null {
   const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
   const tag = (offset: number) => String.fromCharCode(...wav.subarray(offset, offset + 4));
@@ -121,7 +132,6 @@ export function decodeVoiceServerWav(wav: Uint8Array): SpeechAudio | null {
     if (id === "fmt " && declared >= 16 && start + 16 <= wav.byteLength) {
       const code = view.getUint16(start, true);
       format = {
-        // WAVE_FORMAT_EXTENSIBLE names the real format in its sub-format GUID.
         code:
           code === 0xfffe && declared >= 26 && start + 26 <= wav.byteLength ? view.getUint16(start + 24, true) : code,
         channels: view.getUint16(start + 2, true),
@@ -164,7 +174,6 @@ function toMonoPcm16(
   return { pcm: output, sampleRate };
 }
 
-/** A WAV file of little-endian 16-bit mono PCM, for `POST /audio/transcriptions`. */
 export function encodeVoiceServerWav(pcm: Uint8Array, sampleRate: number): Uint8Array {
   const wav = new Uint8Array(44 + pcm.byteLength);
   const view = new DataView(wav.buffer);

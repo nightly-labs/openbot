@@ -3,9 +3,10 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useQuery } from "@tanstack/react-query";
 import { Typography } from "heroui-native";
 import { View } from "react-native";
-import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
+import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 
 const IGNORED_KEYS = {
@@ -14,10 +15,6 @@ const IGNORED_KEYS = {
   inactive: "mobile.agent.webhook.activity.ignoredInactive",
 } as const satisfies Record<WebhookReceiptReason, MobileTextKey>;
 
-/**
- * The webhook requests that one routine ignored. Mobile has no run history, so started runs are not
- * shown. Nothing shows while there is no ignored request.
- */
 export function RoutineWebhookActivity({
   serverId,
   owner,
@@ -53,7 +50,15 @@ export function RoutineWebhookActivity({
           ))}
         </SettingsSection>
       ) : null}
-      {activity.isError ? <SettingsNote>{t("mobile.agent.webhook.activityFailed")}</SettingsNote> : null}
+      {activity.isError ? (
+        <View className="px-4">
+          <RetryLine
+            message={t("mobile.agent.webhook.activityFailed")}
+            retrying={activity.isFetching}
+            onRetry={() => void activity.refetch()}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }

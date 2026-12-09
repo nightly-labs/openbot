@@ -11,66 +11,101 @@ type Delta = Extract<AgentEvent, { type: "conversation-delta" }>;
 export interface MobileConversation extends ConversationPage {
   olderLoading: boolean;
   olderError: boolean;
-  /** The window was loaded around a searched message and does not reach the latest message. */
   detached: boolean;
 }
-type ReadPage = (cursor?: string) => Promise<ConversationPage>;
-/** The size of the window that the store keeps for a chat that nobody reads. */
-const KEPT_MESSAGES = 50;
+export interface PushConversationPreview {
+  agentId: string;
+  threadId: string | null;
+  messageId: string;
+  text: string;
+  createdAt: string;
+  truncated?: boolean;
+}
 
-/** In-memory chat windows. Only subscribers to a changed agent are notified. */
+interface StoredPushPreview {
+  threadId: string | null;
+  message: ConversationMessage;
+}
+
+type ReadPage = (cursor?: string) => Promise<ConversationPage>;
+const KEPT_MESSAGES = 50;
+const PUSH_PREVIEW_LIMIT = 10;
+
 export class MobileConversationStore {
   #entries = new Map<string, MobileConversation>();
+  #pushPreviews = new Map<string, StoredPushPreview[]>();
+  #views = new Map<string, MobileConversation>();
   #listeners = new Map<string, Set<() => void>>();
   #indices = new Map<string, Map<string, number>>();
   #deltas = new Map<string, Delta[]>();
   #cancelFrame: (() => void) | null = null;
   #olderLoads = new Map<string, symbol>();
-  #loads = new Map<string, { promise: Promise<ConversationPage>; dirty: boolean; attach: boolean }>();
-  /** The first message and the cursor of the last latest page, where a closed chat can be cut. */
+  #loads = new Map<string, { promise: Promise<ConversationPage>; dirty: boolean; stale: boolean; attach: boolean }>();
   #latestPages = new Map<string, { firstId: string; pageInfo: ConversationPage["pageInfo"] }>();
-  /** Chats whose latest page loaded on the current connection, so events keep them up to date. */
   #upToDate = new Set<string>();
-  /** Chats from the phone's cache. The first latest page from the host replaces them, at any revision. */
+  #missedLatest = new Set<string>();
+  #latestReads = new Map<string, number>();
+  #latestLoads = 0;
   #cached = new Set<string>();
+  #warmed = new Set<string>();
+  #journals = new Map<string, { base: number; deltas: Delta[] }>();
 
   constructor(private schedule: (flush: () => void) => () => void) {}
 
   get(agentId: string) {
-    return this.#entries.get(agentId);
+    return this.#views.get(agentId) ?? this.#entries.get(agentId);
+  }
+
+  has(agentId: string) {
+    return this.#entries.has(agentId);
   }
 
   isObserved(agentId: string) {
     return Boolean(this.#listeners.get(agentId)?.size);
   }
 
-  /** True when the chat holds the latest messages and the connection has not stopped since they loaded. */
   isUpToDate(agentId: string) {
-    return this.#upToDate.has(agentId) && this.get(agentId)?.detached === false;
+    return this.#upToDate.has(agentId) && this.#entries.get(agentId)?.detached === false;
   }
 
-  /** True when the chat already holds `revision` of `threadId` (any thread when omitted), so a page read adds nothing. */
   holdsRevision(agentId: string, revision: number, threadId?: string | null) {
-    const entry = this.get(agentId);
-    return Boolean(entry && entry.revision >= revision && (threadId === undefined || entry.threadId === threadId));
+    const entry = this.#entries.get(agentId);
+    if (!entry || (threadId !== undefined && entry.threadId !== threadId)) return false;
+    return entry.revision >= revision || this.#queuedRevision(agentId, entry.threadId) >= revision;
   }
 
-  /** A new connection can have missed events, so each chat loads again before it counts as current. */
+  #queuedRevision(agentId: string, threadId: string | null) {
+    let revision = 0;
+    for (const delta of this.#deltas.get(agentId) ?? []) {
+      if ((threadId === null || delta.threadId === threadId) && delta.revision > revision) revision = delta.revision;
+    }
+    return revision;
+  }
+
+  missedLatest(agentId: string) {
+    return this.#missedLatest.has(agentId);
+  }
+
+  #markMissedLatest(agentId: string, load: number) {
+    if ((this.#latestReads.get(agentId) ?? 0) > load) return;
+    this.#upToDate.delete(agentId);
+    this.#missedLatest.add(agentId);
+  }
+
   markStale() {
     this.#upToDate.clear();
   }
 
-  /**
-   * Keeps an event change for a chat that nobody reads: it loads when it opens, not on each change.
-   * Returns true when the chat has a reader, so the caller reads its page now.
-   */
   invalidate(agentId: string) {
     if (this.isObserved(agentId)) return true;
     this.#upToDate.delete(agentId);
+    const pending = this.#loads.get(agentId);
+    if (pending) pending.stale = true;
     return false;
   }
 
   subscribe(agentId: string, listener: () => void) {
+    this.#warmed.delete(agentId);
     let listeners = this.#listeners.get(agentId);
     if (!listeners) {
       listeners = new Set();
@@ -81,43 +116,91 @@ export class MobileConversationStore {
       listeners.delete(listener);
       if (!listeners.size) {
         this.#listeners.delete(agentId);
-        const entry = this.get(agentId);
-        // A window around a searched message is not the chat that the next reader opens.
+        const entry = this.#entries.get(agentId);
         if (entry?.detached) this.remove(agentId);
         else if (entry) this.#publish(agentId, entry);
       }
     };
   }
 
+  applyPushPreview(preview: PushConversationPreview) {
+    const { agentId } = preview;
+    if (this.isUpToDate(agentId)) return;
+    const entry = this.#entries.get(agentId);
+    if (entry?.detached) return;
+    if (entry && entry.threadId !== null && preview.threadId !== null && entry.threadId !== preview.threadId) return;
+    if (entry?.messages.some((message) => message.id === preview.messageId)) return;
+    const current = this.#pushPreviews.get(agentId) ?? [];
+    if (current.some((item) => item.message.id === preview.messageId)) return;
+    const message: ConversationMessage = {
+      id: preview.messageId,
+      author: "assistant",
+      source: "assistant",
+      text: preview.text,
+      createdAt: preview.createdAt,
+      status: preview.truncated ? "streaming" : "completed",
+    };
+    const next = [...current, { threadId: preview.threadId, message }].slice(-PUSH_PREVIEW_LIMIT);
+    this.#pushPreviews.set(agentId, next);
+    this.#rebuildView(agentId);
+    for (const listener of this.#listeners.get(agentId) ?? []) listener();
+  }
+
   remove(agentId: string) {
     this.#entries.delete(agentId);
+    this.#pushPreviews.delete(agentId);
+    this.#views.delete(agentId);
     this.#latestPages.delete(agentId);
     this.#upToDate.delete(agentId);
+    this.#missedLatest.delete(agentId);
+    this.#latestReads.delete(agentId);
     this.#cached.delete(agentId);
+    this.#warmed.delete(agentId);
     this.#indices.delete(agentId);
     this.#deltas.delete(agentId);
     this.#loads.delete(agentId);
+    this.#journals.delete(agentId);
     this.#olderLoads.delete(agentId);
     for (const listener of this.#listeners.get(agentId) ?? []) listener();
   }
 
-  /**
-   * Takes a message that a member deleted out of the loaded window and the replies' references. A
-   * latest page keeps the older loaded messages, so the host's change event alone leaves it shown.
-   */
   removeMessage(agentId: string, messageId: string) {
     this.flush();
-    const current = this.get(agentId);
-    if (!current) return;
+    const previews = this.#pushPreviews.get(agentId);
+    let previewRemoved = false;
+    if (previews?.length) {
+      const kept = previews.filter((item) => item.message.id !== messageId);
+      if (kept.length !== previews.length) {
+        previewRemoved = true;
+        if (kept.length) this.#pushPreviews.set(agentId, kept);
+        else this.#pushPreviews.delete(agentId);
+      }
+    }
+    const current = this.#entries.get(agentId);
+    if (!current) {
+      if (previewRemoved) {
+        this.#rebuildView(agentId);
+        for (const listener of this.#listeners.get(agentId) ?? []) listener();
+      }
+      return;
+    }
     const messages = current.messages.filter((message) => message.id !== messageId);
-    if (messages.length === current.messages.length && !(messageId in current.references)) return;
+    if (messages.length === current.messages.length && !(messageId in current.references)) {
+      if (previewRemoved) {
+        this.#rebuildView(agentId);
+        for (const listener of this.#listeners.get(agentId) ?? []) listener();
+      }
+      return;
+    }
     const { [messageId]: _removed, ...references } = current.references;
     this.#publish(agentId, { ...current, messages, references });
   }
 
   cancelRequests() {
     this.markStale();
+    for (const agentId of this.#loads.keys()) this.#missedLatest.add(agentId);
     this.#loads.clear();
+    this.#journals.clear();
     this.#olderLoads.clear();
     for (const [id, entry] of this.#entries) {
       if (entry.olderLoading) this.#publish(id, { ...entry, olderLoading: false }, false);
@@ -131,25 +214,67 @@ export class MobileConversationStore {
     this.cancelRequests();
   }
 
+  #rebuildView(agentId: string) {
+    const previews = this.#pushPreviews.get(agentId);
+    const entry = this.#entries.get(agentId);
+    if (!previews?.length) {
+      this.#views.delete(agentId);
+      return;
+    }
+    if (!entry) {
+      const threadId = previews[previews.length - 1]?.threadId ?? null;
+      const matching = previews.filter(
+        (item) => threadId === null || item.threadId === null || item.threadId === threadId,
+      );
+      this.#views.set(agentId, {
+        agentId,
+        threadId,
+        revision: 0,
+        activeTurnId: null,
+        messages: matching.map((item) => item.message),
+        references: {},
+        pageInfo: { hasOlder: false, olderCursor: null },
+        olderLoading: false,
+        olderError: false,
+        detached: false,
+      });
+      return;
+    }
+    if (entry.detached) {
+      this.#views.delete(agentId);
+      return;
+    }
+    const existingIds = this.#indices.get(agentId);
+    const extra = previews
+      .filter(
+        (item) =>
+          (entry.threadId === null || item.threadId === null || item.threadId === entry.threadId) &&
+          !existingIds?.has(item.message.id),
+      )
+      .map((item) => item.message);
+    if (!extra.length) {
+      this.#views.delete(agentId);
+      return;
+    }
+    this.#views.set(agentId, { ...entry, messages: [...entry.messages, ...extra] });
+  }
+
   #publish(agentId: string, next: MobileConversation, reindex = true) {
     const entry = this.isObserved(agentId) ? next : this.#trim(agentId, next);
     if (!entry) {
       this.remove(agentId);
       return;
     }
-    const current = this.get(agentId);
-    if (entry === current) return;
+    const current = this.#entries.get(agentId);
+    const hadView = this.#views.has(agentId);
+    if (entry === current && !hadView) return;
     this.#entries.set(agentId, entry);
     if (reindex || entry !== next)
       this.#indices.set(agentId, new Map(entry.messages.map((message, index) => [message.id, index])));
+    this.#rebuildView(agentId);
     for (const listener of this.#listeners.get(agentId) ?? []) listener();
   }
 
-  /**
-   * Keeps a chat that nobody reads at its last latest page and the messages after it, so it opens
-   * at once. The host cursor is opaque, so the store cuts only where a page started. Without that
-   * point a long window is dropped and loads again when the chat opens.
-   */
   #trim(agentId: string, entry: MobileConversation): MobileConversation | undefined {
     if (entry.messages.length <= KEPT_MESSAGES) return entry;
     const latest = this.#latestPages.get(agentId);
@@ -165,35 +290,55 @@ export class MobileConversationStore {
     };
   }
 
-  /** Shows a chat from the phone's cache. A chat that is already loaded stays. */
-  restore(page: ConversationPage) {
-    if (this.get(page.agentId)) return;
-    this.applyPage(page);
-    this.#cached.add(page.agentId);
+  markWarmed(agentId: string) {
+    if (!this.isObserved(agentId) && this.#entries.get(agentId)) this.#warmed.add(agentId);
   }
 
-  /** The chat as the phone keeps it: the last latest page and the messages after it. */
+  warmedAgentIds(): ReadonlySet<string> {
+    return this.#warmed;
+  }
+
+  restore(page: ConversationPage, warmed = false) {
+    if (this.#entries.get(page.agentId)) return;
+    this.#applyPage(page, undefined, false, true);
+    this.#cached.add(page.agentId);
+    if (warmed && !this.isObserved(page.agentId)) this.#warmed.add(page.agentId);
+  }
+
   cachedPage(agentId: string): ConversationPage | undefined {
-    const current = this.get(agentId);
+    const current = this.#entries.get(agentId);
     const entry = current && !current.detached ? this.#trim(agentId, current) : undefined;
     if (!entry) return undefined;
     const { olderLoading: _loading, olderError: _error, detached: _detached, ...page } = entry;
     return page;
   }
 
-  /** `attach` lets a latest page replace a window around a searched message. */
   applyPage(page: ConversationPage, cursor?: string, attach = false) {
+    this.#applyPage(page, cursor, attach, false);
+  }
+
+  #applyPage(page: ConversationPage, cursor: string | undefined, attach: boolean, fromRestore: boolean) {
     if (cursor) this.flush();
-    const current = this.get(page.agentId);
+    const current = this.#entries.get(page.agentId);
     if (cursor && (!current || current.threadId !== page.threadId || current.pageInfo.olderCursor !== cursor)) return;
-    if (!cursor && current && page.revision < current.revision && !this.#cached.has(page.agentId)) return;
-    if (!cursor) this.#cached.delete(page.agentId);
+    const journal = cursor ? undefined : this.#journals.get(page.agentId);
+    const heldRevision = journal ? journal.base : current?.revision;
+    if (
+      !cursor &&
+      current &&
+      heldRevision !== undefined &&
+      page.revision < heldRevision &&
+      !this.#cached.has(page.agentId)
+    )
+      return;
+    if (!cursor && !fromRestore) {
+      this.#cached.delete(page.agentId);
+      this.#pushPreviews.delete(page.agentId);
+    }
     const sameThread = current?.threadId === page.threadId;
     const indices = sameThread ? this.#indices.get(page.agentId) : undefined;
     const overlap = page.messages.find((message) => indices?.has(message.id));
-    // A window around a searched message stays until a latest page meets it or the reader asks for the latest messages.
     if (!cursor && current?.detached && !overlap && !attach) return;
-    // A disconnected latest page must not leave an invisible gap in the history.
     const retain = Boolean(sameThread && (cursor || overlap));
     const oldMessages = retain && current ? current.messages : [];
     const oldById = new Map(oldMessages.map((message) => [message.id, message]));
@@ -229,24 +374,26 @@ export class MobileConversationStore {
     });
     const firstId = page.messages[0]?.id;
     if (!cursor && firstId) this.#latestPages.set(page.agentId, { firstId, pageInfo: page.pageInfo });
-    this.#publish(page.agentId, next);
+    if (!journal) {
+      this.#publish(page.agentId, next);
+      return;
+    }
+    journal.deltas = journal.deltas.filter((delta) => delta.revision > page.revision);
+    journal.base = page.revision;
+    const replayed = streamDeltas(next, indexOf(next.messages), journal.deltas);
+    this.#publish(page.agentId, replayed?.entry ?? next);
   }
 
-  /**
-   * The loaded requests to teammates before the last latest page that a teammate still had open. That
-   * page kept them as they were, so the chat reads each one again (#9381).
-   */
   openExchangesBeforeLatest(agentId: string): string[] {
-    const current = this.get(agentId);
+    const current = this.#entries.get(agentId);
     const firstId = this.#latestPages.get(agentId)?.firstId;
     const first = current && firstId ? current.messages.findIndex((message) => message.id === firstId) : -1;
     return current && first > 0 ? openExchangesOutside(current.messages.slice(0, first), []) : [];
   }
 
-  /** Puts the host's copy of one loaded message in place, from a page around it. The window stays as it is. */
   replaceMessage(page: ConversationPage, messageId: string) {
     this.flush();
-    const current = this.get(page.agentId);
+    const current = this.#entries.get(page.agentId);
     const message = page.messages.find((candidate) => candidate.id === messageId);
     if (!current || !message || current.threadId !== page.threadId || page.revision < current.revision) return;
     const index = current.messages.findIndex((candidate) => candidate.id === messageId);
@@ -256,20 +403,14 @@ export class MobileConversationStore {
     if (messages[index] !== current.messages[index]) this.#publish(page.agentId, { ...current, messages });
   }
 
-  /**
-   * Shows a page around a searched message. A page that meets the loaded window adds its older
-   * messages to it. Another page replaces the window until the latest messages load again.
-   */
   applyAround(page: ConversationPage) {
-    // A reader who left the chat does not need it, and the next one opens at the latest message.
     if (!this.isObserved(page.agentId)) return;
     this.flush();
-    const current = this.get(page.agentId);
+    const current = this.#entries.get(page.agentId);
     const indices =
       current && !current.detached && current.threadId === page.threadId ? this.#indices.get(page.agentId) : undefined;
     const overlap = indices ? page.messages.findIndex((message) => indices.has(message.id)) : -1;
     if (current && overlap >= 0) {
-      // The window already starts at the page or before it.
       if (overlap === 0) return;
       this.#publish(page.agentId, {
         ...current,
@@ -298,36 +439,50 @@ export class MobileConversationStore {
       if (attach) pending.attach = true;
       return pending.promise;
     }
-    const load: { promise: Promise<ConversationPage>; dirty: boolean; attach: boolean } = {
+    const serial = ++this.#latestLoads;
+    const load: { promise: Promise<ConversationPage>; dirty: boolean; stale: boolean; attach: boolean } = {
       dirty: false,
+      stale: false,
       attach,
       promise: Promise.resolve()
         .then(async () => {
           let page: ConversationPage;
           do {
             load.dirty = false;
+            load.stale = false;
             page = await read();
             if (page.agentId !== agentId) throw new Error("The server returned a page for another conversation.");
-            if (!isCurrent() || this.#loads.get(agentId) !== load) return page;
+            if (!isCurrent() || this.#loads.get(agentId) !== load) {
+              this.#markMissedLatest(agentId, serial);
+              return page;
+            }
             this.applyPage(page, undefined, load.attach);
-          } while (load.dirty);
+          } while (load.dirty || (load.stale && this.isObserved(agentId)));
+          if (load.stale) return page;
           this.#upToDate.add(agentId);
+          this.#missedLatest.delete(agentId);
+          this.#latestReads.set(agentId, serial);
           return page;
+        })
+        .catch((error: unknown) => {
+          this.#markMissedLatest(agentId, serial);
+          throw error;
         })
         .finally(() => {
           if (this.#loads.get(agentId) === load) {
             this.#loads.delete(agentId);
-            // The held deltas apply after the page, also when the page is older than the window and changes nothing.
+            this.#journals.delete(agentId);
             if (this.#deltas.has(agentId)) this.flush();
           }
         }),
     };
     this.#loads.set(agentId, load);
+    this.#journals.set(agentId, { base: this.#entries.get(agentId)?.revision ?? 0, deltas: [] });
     return load.promise;
   }
 
   async loadOlder(agentId: string, read: ReadPage, isCurrent: () => boolean) {
-    const current = this.get(agentId);
+    const current = this.#entries.get(agentId);
     const cursor = current?.pageInfo.olderCursor;
     if (!current || current.olderLoading || !current.pageInfo.hasOlder || !cursor) return;
     const token = Symbol();
@@ -339,11 +494,11 @@ export class MobileConversationStore {
       if (page.agentId !== agentId) throw new Error("The server returned a page for another conversation.");
       if (valid()) this.applyPage(page, cursor);
     } catch {
-      const latest = this.get(agentId);
+      const latest = this.#entries.get(agentId);
       if (valid() && latest?.pageInfo.olderCursor === cursor)
         this.#publish(agentId, { ...latest, olderError: true }, false);
     } finally {
-      const latest = this.get(agentId);
+      const latest = this.#entries.get(agentId);
       if (this.#olderLoads.get(agentId) === token) {
         this.#olderLoads.delete(agentId);
         if (latest) this.#publish(agentId, { ...latest, olderLoading: false }, false);
@@ -352,9 +507,7 @@ export class MobileConversationStore {
   }
 
   enqueue(delta: Delta) {
-    if (!this.get(delta.agentId)) return;
-    // A closed chat that missed changes reads its latest page when it opens. A delta would add the end
-    // of a message to its old window, and the phone's copy would keep that part message.
+    if (!this.#entries.get(delta.agentId)) return;
     if (!this.isObserved(delta.agentId) && !this.#upToDate.has(delta.agentId) && !this.#loads.has(delta.agentId))
       return;
     const pending = this.#deltas.get(delta.agentId) ?? [];
@@ -369,59 +522,75 @@ export class MobileConversationStore {
     const pending = this.#deltas;
     this.#deltas = new Map();
     for (const [agentId, deltas] of pending) {
-      // A delta that arrives during a latest-page read waits for the page: the page gives a new
-      // message its itemType (such as commentary), and its revision tells which deltas are newer.
-      if (this.#loads.has(agentId)) {
-        const later = this.#deltas.get(agentId);
-        this.#deltas.set(agentId, later ? [...deltas, ...later] : deltas);
-        continue;
-      }
-      const current = this.get(agentId);
+      this.#journals.get(agentId)?.deltas.push(...deltas);
+      const current = this.#entries.get(agentId);
       const indices = this.#indices.get(agentId);
       if (!current || !indices) continue;
-      let revision = current.revision;
-      let threadId = current.threadId;
-      let activeTurnId = current.activeTurnId;
-      const updates = new Map<string, { event: Delta; parts: string[] }>();
-      for (const event of deltas) {
-        if (event.revision <= revision || (threadId !== null && event.threadId !== threadId)) continue;
-        threadId = event.threadId;
-        const update = updates.get(event.messageId);
-        if (update) update.parts.push(event.delta);
-        else updates.set(event.messageId, { event, parts: [event.delta] });
-        revision = event.revision;
-        activeTurnId = event.turnId;
+      const streamed = streamDeltas(current, indices, deltas);
+      if (!streamed) continue;
+      const previews = this.#pushPreviews.get(agentId);
+      if (previews?.length) {
+        const liveIds = new Set(streamed.entry.messages.map((message) => message.id));
+        const kept = previews.filter((item) => !liveIds.has(item.message.id));
+        if (kept.length) this.#pushPreviews.set(agentId, kept);
+        else this.#pushPreviews.delete(agentId);
       }
-      if (!updates.size) continue;
-      const messages = [...current.messages];
-      let added = false;
-      for (const [messageId, { event, parts }] of updates) {
-        const text = parts.join("");
-        const index = indices.get(messageId);
-        if (index === undefined) {
-          // A window around a searched message does not reach the newest messages.
-          if (current.detached) continue;
-          added = true;
-          messages.push({
-            id: messageId,
-            turnId: event.turnId,
-            author: "assistant",
-            source: "assistant",
-            text,
-            createdAt: event.createdAt,
-            status: "streaming",
-          });
-        } else {
-          const message = messages[index];
-          if (!message) throw new Error("The streamed message is missing.");
-          messages[index] = { ...message, text: message.text + text, status: "streaming" };
-        }
-      }
-      if (added) {
-        this.#publish(agentId, { ...current, messages, revision, activeTurnId, threadId });
-      } else {
-        this.#publish(agentId, { ...current, messages, revision, activeTurnId, threadId }, false);
-      }
+      this.#publish(agentId, streamed.entry, streamed.added);
     }
   }
+}
+
+function indexOf(messages: ConversationMessage[]) {
+  return new Map(messages.map((message, index) => [message.id, index]));
+}
+
+function streamDeltas(current: MobileConversation, indices: Map<string, number>, deltas: Delta[]) {
+  let revision = current.revision;
+  let threadId = current.threadId;
+  let activeTurnId = current.activeTurnId;
+  const updates = new Map<string, { event: Delta; parts: string[] }>();
+  for (const event of deltas) {
+    if (event.revision <= revision || (threadId !== null && event.threadId !== threadId)) continue;
+    threadId = event.threadId;
+    const update = updates.get(event.messageId);
+    if (update) {
+      update.parts.push(event.delta);
+      if (event.itemType !== undefined && update.event.itemType === undefined) {
+        update.event = { ...update.event, itemType: event.itemType };
+      }
+    } else updates.set(event.messageId, { event, parts: [event.delta] });
+    revision = event.revision;
+    activeTurnId = event.turnId;
+  }
+  if (!updates.size) return undefined;
+  const messages = [...current.messages];
+  let added = false;
+  for (const [messageId, { event, parts }] of updates) {
+    const text = parts.join("");
+    const index = indices.get(messageId);
+    if (index === undefined) {
+      if (current.detached) continue;
+      added = true;
+      messages.push({
+        id: messageId,
+        turnId: event.turnId,
+        author: "assistant",
+        source: "assistant",
+        text,
+        createdAt: event.createdAt,
+        status: "streaming",
+        ...(event.itemType === undefined ? {} : { itemType: event.itemType }),
+      });
+    } else {
+      const message = messages[index];
+      if (!message) throw new Error("The streamed message is missing.");
+      messages[index] = {
+        ...message,
+        text: message.text + text,
+        status: "streaming",
+        ...(event.itemType !== undefined && message.itemType === undefined ? { itemType: event.itemType } : {}),
+      };
+    }
+  }
+  return { entry: { ...current, messages, revision, activeTurnId, threadId }, added };
 }

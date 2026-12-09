@@ -13,10 +13,19 @@ const outcome = {
   failure_code: ["operation_failed", "connection_failed", "permission_denied", "pairing_failed", "load_failed"],
 };
 const seconds = (value: unknown) => isNumber(value) && Number.isFinite(value) && value >= 0 && value <= 86_400;
+const candidate = "(?:host|srflx|prflx|relay|unknown)/(?:udp|tcp|tls|unknown)";
+const ICE_ROUTE = new RegExp(`^${candidate} -> ${candidate}$`, "u");
+const iceRoute = (value: unknown): value is string => isString(value) && ICE_ROUTE.test(value);
 const voice = { server_kind: ["remote"], transcription: ["local", "cloud"] } as const;
 
 export const MOBILE_EVENTS = {
   mobile_app_opened: { kind: ["cold_start", "foreground"], signed_in: isBoolean },
+  mobile_app_started: {
+    signed_in: isBoolean,
+    preferences_ms: duration,
+    session_ms: duration,
+    content_ms: duration,
+  },
   mobile_pairing_action: {
     action: ["scanner_opened", "camera_permission", "redeem", "cancel"],
     ...outcome,
@@ -26,6 +35,17 @@ export const MOBILE_EVENTS = {
     action: ["connect", "reconnect", "lost"],
     ...outcome,
     stage: ["preferences", "connection", "compatibility", "agents", "reads"],
+    signal_socket_ms: duration,
+    signal_ms: duration,
+    channels_ms: duration,
+    auth_ms: duration,
+    ticket_ms: duration,
+    bridge_ms: duration,
+    compatibility_ms: duration,
+    launch_ms: duration,
+    route: iceRoute,
+    vpn: ["off", "on", "proxy", "unknown"],
+    transport: ["native", "web_view"],
   },
   conversation_opened: { ...outcome, ...agent },
   message_send: {
@@ -51,6 +71,13 @@ export const MOBILE_EVENTS = {
   },
   memory_action: { ...outcome, action: ["create", "update", "delete"] },
   search_action: { ...outcome, scope: ["global"], result_count: count },
+  server_opened: {
+    server_kind: ["remote"],
+    connection_state: ["unknown", "connecting", "online", "offline", "error"],
+    result: ["succeeded", "cancelled"],
+    duration_ms: duration,
+    saved_ms: duration,
+  },
   team_action: {
     ...outcome,
     action: ["server_selected", "server_joined", "server_left", "server_removed"],
@@ -59,7 +86,6 @@ export const MOBILE_EVENTS = {
   conversation_action: { ...outcome, action: ["pin", "unpin", "hide", "unhide"] },
   usage_viewed: { scope: ["agent", "server"] },
   account_sign_out: outcome,
-  // The desktop sends the same two sign-in events. `code_sent` is the result of a sent code.
   account_sign_in_started: { ...outcome, result: ["code_sent", "company_sign_in", "failed"], method: ["email"] },
   account_sign_in_completed: { ...outcome, method: ["email", "company"] },
   hosted_server_plans_action: {
@@ -87,7 +113,6 @@ export const MOBILE_EVENTS = {
   voice_conversation_action: { ...outcome, ...voice, action: ["start", "end"], turn_count: count },
   voice_turn: { ...outcome, ...voice, audio_duration_seconds: seconds },
   agent_template_action: { ...outcome, action: ["installed"], entry_point: ["deep_link"] },
-  // The desktop event, without `listing_slug`: the phone sends no listing name.
   marketplace_action: { ...outcome, entity: ["agent", "skill", "plugin"], action: ["install", "update"] },
   analytics_preference_changed: { enabled: isBoolean },
 } as const;

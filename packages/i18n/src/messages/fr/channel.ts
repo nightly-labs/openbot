@@ -15,6 +15,14 @@ export const messages = {
     "Les membres se sont passé cette tâche trop de fois. Elle a été arrêtée pour éviter une boucle.",
   "channel.conversation.noMembers": "Ajoutez des agents dans les réglages du canal pour commencer le travail.",
   "channel.conversation.waitFull": "En attente – {name} commence quand une tâche en cours se termine",
+  "channel.conversation.waitPlace": "En attente – {name} commence quand une place se libère. En cours : {working}",
+  "channel.conversation.waitFolder": "En attente – {holder} utilise le dossier {folder} avant {name}",
+  "channel.conversation.waitBrowser": "En attente – {holder} utilise le navigateur avant {name}",
+  "channel.conversation.waitHere": "En attente – {name} termine d'abord une autre tâche",
+  "channel.conversation.waitLimit": "En attente – {name} a atteint sa limite d'utilisation",
+  "channel.conversation.waitLimitReset": "En attente – {name} a atteint sa limite d'utilisation jusqu'à {reset}",
+  "channel.conversation.askSomeoneElse": "Demander à un autre",
+  "channel.conversation.waitWork": "En attente – {name} commence quand son travail en cours se termine",
   "channel.conversation.archivedNotice": "Canal supprimé. Aperçu uniquement.",
   "channel.composer.label": "Message au canal",
   "channel.composer.placeholder": "Message à {name}",
@@ -22,6 +30,12 @@ export const messages = {
   "channel.panel.close": "Fermer le panneau du canal",
   "channel.settings.title": "Réglages du canal",
   "channel.settings.memories": "Souvenirs",
+  "channel.settings.folders.title": "Dossiers",
+  "channel.settings.folders.description":
+    "Tous les membres de {channel} peuvent modifier des fichiers et exécuter des commandes dans ces dossiers.",
+  "channel.settings.folders.toastAdded":
+    "Les membres de {channel} peuvent maintenant modifier les fichiers de {folder}",
+  "channel.settings.folders.toastRemoved": "Les membres de {channel} ne peuvent plus modifier les fichiers de {folder}",
   "channel.settings.isolated": "Garder les souvenirs dans ce canal",
   "channel.settings.isolatedDescription":
     "Les agents enregistrent ce qu’ils apprennent ici comme souvenirs du canal. Leurs autres discussions ne les voient pas.",

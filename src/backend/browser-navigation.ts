@@ -8,22 +8,40 @@ const TAB_CLOSED = "Browser tab was closed during navigation.";
 const ERR_ABORTED = -3;
 const SUCCESSOR_TIMEOUT_MS = 10_000;
 
-/**
- * Starts a navigation and settles when the main frame finishes it. `initiate` returns `false` when
- * there is nowhere to go, `true` when the navigation started synchronously, or the promise of an
- * API such as `loadURL`. With a `null` timeout, the wait has no deadline.
- */
+class NavigationTimeoutError extends Error {
+  constructor(readonly committed: boolean) {
+    super(NAVIGATION_TIMED_OUT);
+  }
+}
+
+export function isCommittedNavigationTimeout(failure: BrowserOperationError): boolean {
+  return failure.cause instanceof NavigationTimeoutError && failure.cause.committed;
+}
+
+export type CommittedPageAtDeadline = "stop" | "keep";
+
+export type NavigationEnd = "load" | "ready";
+
 export function navigateAndWait(
   contents: WebContents,
   initiate: () => boolean | Promise<unknown>,
   timeoutMs: number | null = 10_000,
+  committedPage: CommittedPageAtDeadline = "stop",
+  end: NavigationEnd = "load",
 ): Effect.Effect<void, BrowserOperationError> {
-  return watchNavigation(contents, initiate, timeoutMs);
+  return watchNavigation(contents, initiate, timeoutMs, committedPage, end);
 }
 
-/** Waits for a load that already started, such as one from CDP `Page.navigate`. */
-export function waitForLoading(contents: WebContents, timeoutMs: number): Effect.Effect<void, BrowserOperationError> {
-  return Effect.suspend(() => (contents.isLoading() ? watchNavigation(contents, undefined, timeoutMs) : Effect.void));
+export function waitForLoading(
+  contents: WebContents,
+  timeoutMs: number,
+  documentCommitted?: () => boolean,
+): Effect.Effect<void, BrowserOperationError> {
+  return Effect.suspend(() =>
+    contents.isLoading()
+      ? watchNavigation(contents, undefined, timeoutMs, documentCommitted ? "keep" : "stop", "load", documentCommitted)
+      : Effect.void,
+  );
 }
 
 export const stopLoadingAndWait = Effect.fn("Browser.stopLoadingAndWait")((contents: WebContents) => {
@@ -60,9 +78,15 @@ export const stopLoadingAndWait = Effect.fn("Browser.stopLoadingAndWait")((conte
   });
 });
 
-/** Without `initiate`, the load in progress counts as a started cross-document navigation. */
 const watchNavigation = Effect.fn("Browser.watchNavigation")(
-  (contents: WebContents, initiate: (() => boolean | Promise<unknown>) | undefined, timeoutMs: number | null) => {
+  (
+    contents: WebContents,
+    initiate: (() => boolean | Promise<unknown>) | undefined,
+    timeoutMs: number | null,
+    committedPage: CommittedPageAtDeadline,
+    end: NavigationEnd,
+    documentCommitted?: () => boolean,
+  ) => {
     return Effect.callback<void, BrowserOperationError>((resume) => {
       let started = initiate === undefined;
       let inPlace = false;
@@ -79,6 +103,7 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
         contents.off("did-start-navigation", didStartNavigation);
         contents.off("did-navigate", didNavigate);
         contents.off("did-stop-loading", didStopLoading);
+        contents.off("dom-ready", domReady);
         contents.off("did-navigate-in-page", didNavigateInPage);
         contents.off("did-fail-load", didFailLoad);
         contents.off("destroyed", destroyed);
@@ -91,11 +116,8 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
         else resume(Effect.void);
       };
       const complete = () => {
-        finish(timedOut ? new Error(NAVIGATION_TIMED_OUT) : undefined);
+        finish(timedOut ? new NavigationTimeoutError(committed) : undefined);
       };
-      // A document that commits and then starts its next page while it loads, as a sign-in redirect
-      // does, aborts its own load with `ERR_ABORTED`. The main frame still loads the next page, so wait
-      // for that load. A wait without a deadline gets one here, so that a redirect loop ends.
       const supersededBy = (code: unknown) => {
         if (code !== ERR_ABORTED || timedOut || !successorStarted || !contents.isLoading()) return false;
         if (timer === undefined) startDeadline(SUCCESSOR_TIMEOUT_MS);
@@ -105,7 +127,6 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
         if (!isMainFrame) return;
         if (committed && !isInPlace) successorStarted = true;
         if (!isInPlace) documentPending = true;
-        // A page that calls `pushState` while it loads must not end the wait for that load.
         inPlace = started ? inPlace && isInPlace : isInPlace;
         started = true;
       };
@@ -116,21 +137,23 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
       const didStopLoading = () => {
         if (started && !inPlace) complete();
       };
+      const domReady = () => {
+        if (end === "ready" && started && committed && !inPlace && !documentPending) complete();
+      };
       const didNavigateInPage = (_event: unknown, _url: string, isMainFrame: boolean) => {
         if (started && inPlace && isMainFrame) complete();
       };
       const didFailLoad = (_event: unknown, code: number, description: string, _url: string, isMainFrame: boolean) => {
         if (!started || !isMainFrame) return;
-        // Electron reports no `did-fail-load` for a navigation that is cancelled before it commits. An
-        // `ERR_ABORTED` while the next document is pending is the load of the document that it replaces,
-        // such as a streaming page that still loads. Wait for the next document.
         if (documentPending && code === ERR_ABORTED) {
           previousDocumentAborted = true;
           supersededBy(code);
           return;
         }
         if (supersededBy(code)) return;
-        finish(new Error(timedOut ? NAVIGATION_TIMED_OUT : `Navigation failed (${code}): ${description}`));
+        finish(
+          timedOut ? new NavigationTimeoutError(committed) : new Error(`Navigation failed (${code}): ${description}`),
+        );
       };
       const destroyed = () => {
         finish(new Error(TAB_CLOSED));
@@ -138,12 +161,17 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
       contents.on("did-start-navigation", didStartNavigation);
       contents.on("did-navigate", didNavigate);
       contents.on("did-stop-loading", didStopLoading);
+      contents.on("dom-ready", domReady);
       contents.on("did-navigate-in-page", didNavigateInPage);
       contents.on("did-fail-load", didFailLoad);
       contents.once("destroyed", destroyed);
       const startDeadline = (ms: number) => {
         timer = setTimeout(() => {
           timedOut = true;
+          if (committedPage === "keep" && !documentPending && (committed || documentCommitted?.())) {
+            committed = true;
+            return complete();
+          }
           try {
             const navigationWasActive = started || contents.isLoading();
             contents.stop();
@@ -162,15 +190,10 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
           complete();
         } else if (initiation !== true) {
           initiationPending = true;
-          // Electron rejects `loadURL` inside its `did-start-navigation` event when the page starts
-          // another navigation. Code that runs from there and calls `contents.stop()` cancels a
-          // navigation while Chromium starts it, and Chromium then stops the whole process. Settle
-          // in a new task.
           void initiation.then(
             () =>
               setImmediate(() => {
                 initiationPending = false;
-                // A closed tab settled the wait already, and its contents cannot be read.
                 if (!settled && !contents.isLoading()) complete();
               }),
             (error) =>
@@ -178,13 +201,11 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
                 initiationPending = false;
                 const errno = error instanceof Error && "errno" in error ? error.errno : undefined;
                 if (settled || supersededBy(errno)) return;
-                // `loadURL` rejects with the abort of the replaced document, also when the next document
-                // commits. That document's load ends the wait.
                 if (errno === ERR_ABORTED && previousDocumentAborted && committed) {
                   if (!contents.isLoading()) complete();
                   return;
                 }
-                finish(timedOut ? new Error(NAVIGATION_TIMED_OUT) : error);
+                finish(timedOut ? new NavigationTimeoutError(committed) : error);
               }),
           );
         }

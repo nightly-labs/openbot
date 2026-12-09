@@ -1,5 +1,6 @@
 import type {
   HostReleaseStatus,
+  HostUpdateEarlyAccess,
   HostUpdateSettingsChange,
   HostUpdateStatus,
   OpenBotDesktopApi,
@@ -12,6 +13,7 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
+  Badge,
   Button,
   Clock3,
   Info,
@@ -32,30 +34,26 @@ import { createEffect, createSignal, onCleanup, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { openServerUpdate, serverUpdateStatus } from "./server-update-flow";
 
-/** The update calls of one server's host. The desktop reaches them through main. */
 export type HostUpdateCalls = Pick<
   OpenBotDesktopApi["hostAdmin"],
   "getUpdateStatus" | "checkForUpdate" | "startUpdate" | "cancelUpdate" | "setUpdateSettings"
 > &
-  Partial<Pick<OpenBotDesktopApi["hostAdmin"], "getReleaseStatus" | "checkRelease">>;
+  Partial<
+    Pick<
+      OpenBotDesktopApi["hostAdmin"],
+      "getReleaseStatus" | "checkRelease" | "getUpdateEarlyAccess" | "setUpdateEarlyAccess"
+    >
+  >;
 
 export interface ServerUpdateOptions {
-  /** Only administrators can change preferences, cancel, or force a restart. */
   canManage?: boolean;
-  /** The calls of a client with no `window.openbot`, such as the web client. */
+  earlyAccess?: boolean;
   calls?: HostUpdateCalls;
 }
 
-/** How often the status is read again while the host checks, downloads or waits to restart. */
 const POLL_MS = 1000;
-/** The wait after a read failed, so a host that restarts is not asked every second. */
 const RETRY_MS = 5000;
 
-/**
- * Server Settings > Updates: the OpenBot update of a joined server's host (`host-update-v1`). The
- * host sends no progress event, so the panel reads the status again while something runs there.
- * The host checks permissions again on every call.
- */
 export function ServerUpdatePanel(
   props: ServerUpdateOptions & { serverId: string; hostName: string; actionsAvailable: boolean },
 ) {
@@ -63,10 +61,10 @@ export function ServerUpdatePanel(
   const calls = (): HostUpdateCalls => props.calls ?? window.openbot.hostAdmin;
   const [release, setRelease] = createSignal<HostReleaseStatus | null>(null);
   const [status, setStatus] = createSignal<HostUpdateStatus | null>(null);
+  const [earlyAccess, setEarlyAccess] = createSignal<HostUpdateEarlyAccess | null>(null);
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [busy, setBusy] = createSignal<string | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  /** Bumped for each server and on unmount, so an answer for an earlier one is dropped. */
   let generation = 0;
   let revision = 0;
 
@@ -87,12 +85,14 @@ export function ServerUpdatePanel(
     const request = ++revision;
     const serverId = props.serverId;
     try {
-      const [next, nextRelease] = await Promise.all([
+      const [next, nextRelease, nextEarlyAccess] = await Promise.all([
         calls().getUpdateStatus(serverId),
         calls().getReleaseStatus?.(serverId) ?? Promise.resolve(null),
+        readEarlyAccess(serverId),
       ]);
       if (current === generation && request === revision) {
         setRelease(nextRelease);
+        setEarlyAccess(nextEarlyAccess);
         show(next);
       }
     } catch (error) {
@@ -103,6 +103,47 @@ export function ServerUpdatePanel(
     }
   }
 
+  function earlyAccessCalls() {
+    const read = calls().getUpdateEarlyAccess;
+    const write = calls().setUpdateEarlyAccess;
+    if (props.earlyAccess === false || props.canManage === false || !read || !write) return null;
+    return { read, write };
+  }
+
+  async function readEarlyAccess(serverId: string) {
+    return (
+      (await earlyAccessCalls()
+        ?.read(serverId)
+        .catch(() => null)) ?? null
+    );
+  }
+
+  async function changeEarlyAccess(enabled: boolean): Promise<void> {
+    const write = earlyAccessCalls()?.write;
+    if (!write || busy()) return;
+    const current = generation;
+    revision += 1;
+    stopPolling();
+    setBusy("earlyAccess");
+    try {
+      const next = await write(enabled, props.serverId);
+      if (current === generation) setEarlyAccess(next);
+    } catch (error) {
+      if (current !== generation) return;
+      actionToast.error(t("server.settings.actionFailedTitle"), {
+        ...{
+          description: errorMessage(error, t("server.settings.actionFailed")),
+        },
+        report: { operation: "update", source: "action", cause_code: classifyFailure(error) },
+      });
+    } finally {
+      if (current === generation) {
+        setBusy(null);
+        void read();
+      }
+    }
+  }
+
   createEffect(
     () => [props.serverId, props.actionsAvailable] as const,
     () => {
@@ -110,12 +151,12 @@ export function ServerUpdatePanel(
       stopPolling();
       setStatus(null);
       setRelease(null);
+      setEarlyAccess(null);
       setBusy(null);
       setLoadError(null);
       void untrack(read);
     },
   );
-  // The update dialog reads the status while the update runs; the panel shows the same one.
   createEffect(
     () => serverUpdateStatus(props.serverId),
     (next) => {
@@ -152,7 +193,6 @@ export function ServerUpdatePanel(
 
   const changeSettings = (settings: HostUpdateSettingsChange) =>
     act("settings", (serverId) => calls().setUpdateSettings(settings, serverId));
-  // The update dialog starts the update and follows it after Server Settings closes.
   const openUpdate = (current: HostUpdateStatus) =>
     openServerUpdate(
       { serverId: props.serverId, name: props.hostName, canManage: props.canManage !== false, calls: calls() },
@@ -161,6 +201,10 @@ export function ServerUpdatePanel(
   const blocked = () => {
     const remote = status()?.remoteUpdates;
     return remote === "disabled" || remote === "managed" || status()?.phase === "unsupported";
+  };
+  const stagedEarlyAccess = () => {
+    const state = earlyAccess();
+    return state?.stagedRollout ? state : null;
   };
   const readOnlyRelease = () => (release()?.method !== "self-update" || blocked() ? release() : null);
   const checkDisabled = () =>
@@ -280,7 +324,6 @@ export function ServerUpdatePanel(
                       <Button
                         type="button"
                         size="sm"
-                        // Only a relaunch of the host recovers from a failed install.
                         disabled={disabled() || !current().availableVersion || current().errorCode === "install_failed"}
                         onClick={() => openUpdate(current())}
                       >
@@ -290,6 +333,24 @@ export function ServerUpdatePanel(
                   </Show>
                 </ItemActions>
               </Item>
+              <Show when={props.canManage !== false && !blocked()}>
+                <Show when={stagedEarlyAccess()}>
+                  {(state) => (
+                    <SwitchField
+                      checked={state().earlyAccess}
+                      disabled={disabled()}
+                      onChange={(enabled) => void changeEarlyAccess(enabled)}
+                      label={
+                        <span class="settings-modal-early-access-label">
+                          {t("server.update.earlyAccessTitle")}
+                          <Badge variant="warning-light">{t("server.update.earlyAccessUnstable")}</Badge>
+                        </span>
+                      }
+                      description={t("server.update.earlyAccessDescription", { name: props.hostName })}
+                    />
+                  )}
+                </Show>
+              </Show>
               <Show when={props.canManage !== false && !blocked()}>
                 <SwitchField
                   checked={current().autoDownload}
@@ -364,7 +425,6 @@ export function ServerUpdatePanel(
   );
 }
 
-/** Why no action can run: the host user turned it off, a Host Manager owns updates, or no updater. */
 function BlockedNotice(props: { status: HostUpdateStatus; release: HostReleaseStatus | null; hostName: string }) {
   const { t } = useText();
   const notice = (): { title: string; description: string } | null => {

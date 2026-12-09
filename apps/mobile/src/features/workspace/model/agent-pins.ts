@@ -1,18 +1,22 @@
-import { type SidebarPin, sidebarPinKey } from "@openbot/contracts/ipc";
+import { SIDEBAR_PIN_LIMIT, type SidebarPin, sidebarPinKey } from "@openbot/contracts/ipc";
 import type { createWorkspacePreferences, RemoteWorkspacePreferences } from "@openbot/team-client";
 
-const MAX_PINNED_AGENTS = 16;
-
-export function canToggleAgentPin(pinned: readonly string[], agentId: string): boolean {
-  return pinned.includes(agentId) || pinned.length < MAX_PINNED_AGENTS;
+export function canToggleChatPin(
+  pinnedAgentIds: readonly string[],
+  pinnedChannelIds: readonly string[],
+  chatId: string,
+): boolean {
+  return (
+    pinnedAgentIds.includes(chatId) ||
+    pinnedChannelIds.includes(chatId) ||
+    pinnedAgentIds.length + pinnedChannelIds.length < SIDEBAR_PIN_LIMIT
+  );
 }
 
-/** True when a server with `count` pinned chats takes one more pin. */
 export function canAddChatPin(count: number): boolean {
-  return count < MAX_PINNED_AGENTS;
+  return count < SIDEBAR_PIN_LIMIT;
 }
 
-/** Call only with a complete server list, never a filtered or loading list. */
 export function reconcileAgentPins(
   store: ReturnType<typeof createWorkspacePreferences>,
   serverId: string,
@@ -55,11 +59,6 @@ export function setChannelHidden(
   };
 }
 
-/**
- * The pins of this phone as one list for the host (`sidebar-pins-v1`): the pins that are still in
- * `current`, in the order of the last list that the host gave, then the new agent and channel pins.
- * The desktop app mixes agents and channels in one order, and this keeps that order.
- */
 export function phoneSidebarPins(current: RemoteWorkspacePreferences): SidebarPin[] {
   const wanted = [
     ...current.pinned.map((id) => ({ kind: "agent" as const, id })),
@@ -71,7 +70,7 @@ export function phoneSidebarPins(current: RemoteWorkspacePreferences): SidebarPi
   return [...ordered.map(({ kind, id }) => ({ kind, id })), ...wanted.filter((pin) => !placed.has(sidebarPinKey(pin)))];
 }
 
-function samePinList(left: readonly SidebarPin[], right: readonly SidebarPin[]): boolean {
+export function samePinList(left: readonly SidebarPin[], right: readonly SidebarPin[]): boolean {
   return (
     left.length === right.length &&
     left.every((pin, index) => {
@@ -81,11 +80,6 @@ function samePinList(left: readonly SidebarPin[], right: readonly SidebarPin[]):
   );
 }
 
-/**
- * True when the pins of this phone must go to the host: they differ from the last list that the host
- * gave, or they changed while a send waits. A change back to that list during a send must go too, or
- * the answer of the host puts the earlier change back.
- */
 export function sidebarPinsChanged(
   current: RemoteWorkspacePreferences,
   previous?: RemoteWorkspacePreferences,
@@ -98,10 +92,10 @@ export function sidebarPinsChanged(
   );
 }
 
-/** The preferences with the list that the host keeps for all devices of the user. */
 export function withHostSidebarPins(
   current: RemoteWorkspacePreferences,
   items: readonly SidebarPin[],
+  folderItems?: readonly SidebarPin[],
 ): RemoteWorkspacePreferences {
   const { pinsPending: _pending, ...rest } = current;
   return {
@@ -109,13 +103,28 @@ export function withHostSidebarPins(
     pinned: items.flatMap((pin) => (pin.kind === "agent" ? [pin.id] : [])),
     pinnedChannels: items.flatMap((pin) => (pin.kind === "channel" ? [pin.id] : [])),
     pinOrder: items.map(({ kind, id }) => ({ kind, id })),
+    ...(folderItems ? { folderPins: folderItems.map(({ kind, id }) => ({ kind, id })) } : {}),
   };
 }
 
-/**
- * The preferences with the pins of this phone in a new order, such as after a drag. With a host that
- * keeps the pins, `pinOrder` takes the new order too, so the next send carries it.
- */
+export function phoneFolderPins(current: RemoteWorkspacePreferences): SidebarPin[] {
+  return (current.folderPins ?? []).map(({ kind, id }) => ({ kind, id }));
+}
+
+export function withFolderPinToggled(current: RemoteWorkspacePreferences, pin: SidebarPin): RemoteWorkspacePreferences {
+  const key = sidebarPinKey(pin);
+  const pins = current.folderPins ?? [];
+  const folderPins = pins.some((candidate) => sidebarPinKey(candidate) === key)
+    ? pins.filter((candidate) => sidebarPinKey(candidate) !== key)
+    : [...pins, { kind: pin.kind, id: pin.id }];
+  return { ...current, folderPins };
+}
+
+export function chatIsFolderPinned(folderPins: readonly SidebarPin[] | undefined, pin: SidebarPin): boolean {
+  const key = sidebarPinKey(pin);
+  return folderPins?.some((candidate) => sidebarPinKey(candidate) === key) ?? false;
+}
+
 export function withPhoneSidebarPins(
   current: RemoteWorkspacePreferences,
   items: readonly SidebarPin[],

@@ -6,20 +6,19 @@ import {
 } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { Effect } from "effect";
+import type { PromptResponder } from "../backend/agent/attention-registry";
 import type { AgentLifecycleFailed } from "../backend/agent-service";
 import type { RemoteWorkflowError } from "./remote-service-effects";
 
-/** The island actions that main runs against the agent itself, with no help from the main window. */
-export type CriticalAction = Extract<
-  DynamicIslandAction,
-  { type: "answer-prompt" | "respond-approval" | "send-message" | "stop-agent" }
->;
+export type CriticalAction =
+  | Extract<DynamicIslandAction, { type: "answer-prompt" | "respond-approval" | "stop-agent" }>
+  | (Extract<DynamicIslandAction, { type: "send-message" }> & { attachmentDraftIds?: string[] });
 
 export interface DynamicIslandActionAgent {
-  respondToPrompt(input: {
-    requestId: string | number;
-    answers: Record<string, string[]>;
-  }): Effect.Effect<void, AgentLifecycleFailed>;
+  respondToPrompt(
+    input: { requestId: string | number; answers: Record<string, string[]> },
+    responder?: PromptResponder,
+  ): Effect.Effect<void, AgentLifecycleFailed>;
   respondToApproval(input: {
     requestId: string | number;
     decision: "accept" | "decline";
@@ -49,13 +48,17 @@ export const performDynamicIslandCriticalAction = Effect.fn("DynamicIsland.criti
 ) {
   const { decodeVoid, decodeQueuedMessageReceipt } = decoders;
   if (action.type === "send-message") {
-    const input = { agentId: action.agentId, text: action.text, clientMessageId: action.clientMessageId };
+    const input = {
+      agentId: action.agentId,
+      text: action.text,
+      ...(action.attachmentDraftIds?.length ? { attachmentDraftIds: action.attachmentDraftIds } : {}),
+      clientMessageId: action.clientMessageId,
+    };
     return yield* action.serverId === LOCAL_SERVER_ID
       ? local.sendMessage(input, sender()).pipe(Effect.asVoid)
       : remote
           .request(action.serverId, TEAM_API_ROUTES.agent.messages(action.agentId), decodeQueuedMessageReceipt, {
             method: "POST",
-            // The host uses this computer's zone for a routine the agent creates from the message.
             body: { ...input, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
           })
           .pipe(Effect.asVoid);
@@ -72,8 +75,9 @@ export const performDynamicIslandCriticalAction = Effect.fn("DynamicIsland.criti
   }
   if (action.type === "answer-prompt") {
     const input = { requestId: action.requestId, answers: action.answers };
+    const owner = action.serverId === LOCAL_SERVER_ID ? sender() : undefined;
     return yield* action.serverId === LOCAL_SERVER_ID
-      ? local.respondToPrompt(input)
+      ? local.respondToPrompt(input, { ...(owner ? { sender: owner } : {}), privileged: true })
       : remote
           .request(action.serverId, TEAM_API_ROUTES.respond.prompt, decodeVoid, { method: "POST", body: input })
           .pipe(Effect.asVoid);

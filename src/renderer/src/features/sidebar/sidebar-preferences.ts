@@ -1,4 +1,4 @@
-import type { SidebarPin, SidebarPinsSnapshot } from "@openbot/contracts/ipc";
+import type { SetSidebarPinsInput, SidebarPin, SidebarPinsSnapshot } from "@openbot/contracts/ipc";
 import {
   normalizeSidebarPinnedItems,
   reownSidebarPinnedItems,
@@ -8,47 +8,48 @@ import {
 import { createMemo, createSignal } from "solid-js";
 import {
   readPendingSidebarPinScopes,
+  readSidebarFolderPins,
   readSidebarPins,
   type SidebarPinsByServer,
   writePendingSidebarPinScopes,
+  writeSidebarFolderPins,
   writeSidebarPins,
 } from "./sidebar-pins-storage";
 import { readSidebarCollapsed, type SidebarCollapsedByServer, writeSidebarCollapsed } from "./sidebar-sections-storage";
+import { readSidebarTabs, type SidebarTabsByServer, writeSidebarTabs } from "./sidebar-tabs-storage";
 
-/**
- * The pinned items and collapsed sections that this computer remembers for each scope. The desktop
- * scope is the server id; the browser client's is the account and host, because one browser can
- * sign in to more than one account.
- *
- * Both are read under `scope()`, so they are *not* torn down on a switch: `localStorage` holds every
- * scope's arrangement at once and switching back has to restore it.
- *
- * `removePinnedSidebarItemEverywhere` is the one write that ignores the scope. A deleted agent has to
- * lose its pin in every scope that pinned it, because nothing will ever re-render that entry into a
- * valid state again.
- *
- * A server with `sidebar-pins-v1` keeps the pins of the user for all of their devices (`sync`). Then
- * `localStorage` is the copy of this computer: `syncActiveServerPins` reads the server list on each
- * connect, and each change here is sent to the server. A change that did not reach the server stays
- * pending and is sent on the next connect. The first connect saves the pins of this computer on the
- * server once, when the user has no list there yet.
- */
-export function createSidebarPreferences(options: { scope: () => string; sync?: SidebarPinSync }) {
-  /**
-   * The pins as they are now. A Solid 2 signal shows a write only after the next flush, and a pin
-   * change reads the new list at once to send it to the server.
-   */
+export function createSidebarPreferences(options: {
+  scope: () => string;
+  folderPinsSupported: () => boolean;
+  sync?: SidebarPinSync;
+}) {
   let pinsByServer = readSidebarPins();
   const [sidebarPinsByServer, setSidebarPinsByServer] = createSignal<SidebarPinsByServer>(pinsByServer);
+  let folderPinsByServer = readSidebarFolderPins();
+  const [sidebarFolderPinsByServer, setSidebarFolderPinsByServer] =
+    createSignal<SidebarPinsByServer>(folderPinsByServer);
   const [sidebarCollapsedByServer, setSidebarCollapsedByServer] = createSignal<SidebarCollapsedByServer>(
     readSidebarCollapsed(),
   );
+  const [sidebarTabsByServer, setSidebarTabsByServer] = createSignal<SidebarTabsByServer>(readSidebarTabs());
   const pendingScopes = readPendingSidebarPinScopes();
-  /** The count of local pin changes in each scope, so a slow server answer cannot undo a newer change. */
   const localChanges = new Map<string, number>();
 
   const pinnedSidebarItems = createMemo(() => sidebarPinsByServer()[options.scope()] ?? []);
+  const folderPinnedSidebarItems = createMemo(() =>
+    options.folderPinsSupported() ? (sidebarFolderPinsByServer()[options.scope()] ?? []) : [],
+  );
   const collapsedSidebarSectionIds = createMemo(() => sidebarCollapsedByServer()[options.scope()] ?? []);
+  const sidebarTabIds = createMemo((): readonly string[] | undefined => sidebarTabsByServer()[options.scope()]);
+
+  function setSidebarTabIds(tabIds: string[]): void {
+    const serverId = options.scope();
+    setSidebarTabsByServer((current) => {
+      const next = { ...current, [serverId]: [...new Set(tabIds)] };
+      writeSidebarTabs(next);
+      return next;
+    });
+  }
 
   function toggleSidebarSection(sectionId: string): void {
     const serverId = options.scope();
@@ -64,7 +65,6 @@ export function createSidebarPreferences(options: { scope: () => string; sync?: 
     });
   }
 
-  /** Collapses one section of the active scope, such as the Integrations section OpenBot just made. */
   function collapseSidebarSection(sectionId: string): void {
     if (collapsedSidebarSectionIds().includes(sectionId)) return;
     toggleSidebarSection(sectionId);
@@ -76,11 +76,18 @@ export function createSidebarPreferences(options: { scope: () => string; sync?: 
     setSidebarPinsByServer(next);
   }
 
+  function saveFolderPins(next: SidebarPinsByServer): void {
+    folderPinsByServer = next;
+    writeSidebarFolderPins(next);
+    setSidebarFolderPinsByServer(next);
+  }
+
   function storeScopePins(scope: string, items: readonly SidebarPinnedItem[]): void {
-    const next = { ...pinsByServer };
-    if (items.length > 0) next[scope] = [...items];
-    else delete next[scope];
-    savePins(next);
+    savePins(withScopeItems(pinsByServer, scope, items));
+  }
+
+  function storeScopeFolderPins(scope: string, items: readonly SidebarPinnedItem[]): void {
+    saveFolderPins(withScopeItems(folderPinsByServer, scope, items));
   }
 
   function setPending(scope: string, pending: boolean): void {
@@ -90,14 +97,19 @@ export function createSidebarPreferences(options: { scope: () => string; sync?: 
     writePendingSidebarPinScopes(pendingScopes);
   }
 
-  /** Shows the list that the server keeps, unless a change from this computer has not reached it yet. */
   function applyServerPins(scope: string, snapshot: SidebarPinsSnapshot, change = localChanges.get(scope) ?? 0): void {
     if ((localChanges.get(scope) ?? 0) !== change) return;
     setPending(scope, false);
     storeScopePins(scope, normalizeSidebarPinnedItems(snapshot.items));
+    if (snapshot.folderItems) storeScopeFolderPins(scope, normalizeSidebarPinnedItems(snapshot.folderItems));
   }
 
-  /** Sends the pins of `scope` to its server. A failed send stays pending for the next connect. */
+  function scopePins(scope: string): SetSidebarPinsInput {
+    const items = syncedPins(pinsByServer[scope] ?? []);
+    if (!options.sync?.supportsFolderPins(scope)) return { items };
+    return { items, folderItems: syncedPins(folderPinsByServer[scope] ?? []) };
+  }
+
   function pushScopePins(scope: string): void {
     const sync = options.sync;
     if (!sync?.supports(scope)) return;
@@ -105,31 +117,27 @@ export function createSidebarPreferences(options: { scope: () => string; sync?: 
     localChanges.set(scope, change);
     setPending(scope, true);
     sync
-      .set(scope, syncedPins(pinsByServer[scope] ?? []))
+      .set(scope, scopePins(scope))
       .then((snapshot) => applyServerPins(scope, snapshot, change))
       .catch(() => undefined);
   }
 
-  /**
-   * Brings the pins of the active scope in line with its server, after each connect. A pending change
-   * from this computer goes first. With no list on the server, the pins of this computer become the list.
-   */
   async function syncActiveServerPins(): Promise<void> {
     const sync = options.sync;
     const scope = options.scope();
     if (!sync?.supports(scope)) return;
-    const local = syncedPins(pinsByServer[scope] ?? []);
+    const local = scopePins(scope);
     if (pendingScopes.has(scope)) {
       pushScopePins(scope);
       return;
     }
     const change = localChanges.get(scope) ?? 0;
     const snapshot = await sync.read(scope);
-    if (snapshot.updatedAt === null && local.length > 0) applyServerPins(scope, await sync.seed(scope, local), change);
+    if (snapshot.updatedAt === null && (local.items.length > 0 || (local.folderItems?.length ?? 0) > 0))
+      applyServerPins(scope, await sync.seed(scope, local), change);
     else if (snapshot.updatedAt !== null) applyServerPins(scope, snapshot, change);
   }
 
-  /** A change from another device of the user, as the server sent it. */
   function receiveServerPins(scope: string, snapshot: SidebarPinsSnapshot): void {
     if (!pendingScopes.has(scope)) applyServerPins(scope, snapshot);
   }
@@ -140,20 +148,21 @@ export function createSidebarPreferences(options: { scope: () => string; sync?: 
     pushScopePins(serverId);
   }
 
-  /**
-   * Brings this scope's pins up to date with the roster it just sent. Nothing else rewrites them: the
-   * pins are in browser storage, and the id migration ran inside the host's database. A server that
-   * keeps the pins gets the new ids with the next change or the first seed, and does not lose a newer
-   * list from another device to this rename.
-   */
+  function updateActiveServerFolderPins(update: (items: SidebarPinnedItem[]) => SidebarPinnedItem[]): void {
+    const serverId = options.scope();
+    storeScopeFolderPins(serverId, normalizeSidebarPinnedItems(update(folderPinsByServer[serverId] ?? [])));
+    pushScopePins(serverId);
+  }
+
   function reconcileActiveServerPins(agentIds: readonly string[]): void {
     const roster = new Set(agentIds);
     const serverId = options.scope();
     const items = pinsByServer[serverId];
-    if (!items) return;
-    const reowned = reownSidebarPinnedItems(items, roster);
-    if (reowned.length === items.length && reowned.every((item, index) => item.id === items[index]?.id)) return;
-    storeScopePins(serverId, reowned);
+    if (items && !samePinIds(items, reownSidebarPinnedItems(items, roster)))
+      storeScopePins(serverId, reownSidebarPinnedItems(items, roster));
+    const folderItems = folderPinsByServer[serverId];
+    if (folderItems && !samePinIds(folderItems, reownSidebarPinnedItems(folderItems, roster)))
+      storeScopeFolderPins(serverId, reownSidebarPinnedItems(folderItems, roster));
   }
 
   function pinSidebarItem(item: SidebarPinnedItem): void {
@@ -169,23 +178,28 @@ export function createSidebarPreferences(options: { scope: () => string; sync?: 
     updateActiveServerPins((items) => items.filter((candidate) => sidebarPinnedItemKey(candidate) !== key));
   }
 
+  function pinSidebarItemInFolder(item: SidebarPinnedItem): void {
+    updateActiveServerFolderPins((items) =>
+      items.some((candidate) => sidebarPinnedItemKey(candidate) === sidebarPinnedItemKey(item))
+        ? items
+        : [...items, item],
+    );
+  }
+
+  function unpinSidebarItemFromFolder(item: SidebarPinnedItem): void {
+    const key = sidebarPinnedItemKey(item);
+    updateActiveServerFolderPins((items) => items.filter((candidate) => sidebarPinnedItemKey(candidate) !== key));
+  }
+
   function reorderPinnedSidebarItems(items: SidebarPinnedItem[]): void {
     updateActiveServerPins(() => items);
   }
 
   function removePinnedSidebarItemEverywhere(item: SidebarPinnedItem): void {
     const key = sidebarPinnedItemKey(item);
-    const current = pinsByServer;
-    const changed = Object.keys(current).filter((serverId) =>
-      current[serverId]?.some((candidate) => sidebarPinnedItemKey(candidate) === key),
-    );
-    const next = Object.fromEntries(
-      Object.entries(current).flatMap(([serverId, items]) => {
-        const filtered = items.filter((candidate) => sidebarPinnedItemKey(candidate) !== key);
-        return filtered.length > 0 ? [[serverId, filtered]] : [];
-      }),
-    );
-    savePins(next);
+    const changed = new Set([...scopesWithPin(pinsByServer, key), ...scopesWithPin(folderPinsByServer, key)]);
+    savePins(withoutPin(pinsByServer, key));
+    saveFolderPins(withoutPin(folderPinsByServer, key));
     for (const serverId of changed) pushScopePins(serverId);
   }
 
@@ -193,10 +207,15 @@ export function createSidebarPreferences(options: { scope: () => string; sync?: 
     collapsedSidebarSectionIds,
     toggleSidebarSection,
     collapseSidebarSection,
+    sidebarTabIds,
+    setSidebarTabIds,
     pinnedSidebarItems,
+    folderPinnedSidebarItems,
     reconcileActiveServerPins,
     pinSidebarItem,
     unpinSidebarItem,
+    pinSidebarItemInFolder,
+    unpinSidebarItemFromFolder,
     reorderPinnedSidebarItems,
     removePinnedSidebarItemEverywhere,
     syncActiveServerPins,
@@ -204,19 +223,44 @@ export function createSidebarPreferences(options: { scope: () => string; sync?: 
   };
 }
 
-/** How the pins of a scope reach the server that keeps them for all devices of the user. */
 export interface SidebarPinSync {
-  /**
-   * True when the server of `scope` keeps the pins (`sidebar-pins-v1`), also while it is away: a send
-   * that fails then stays pending.
-   */
   supports(scope: string): boolean;
+  supportsFolderPins(scope: string): boolean;
   read(scope: string): Promise<SidebarPinsSnapshot>;
-  set(scope: string, items: SidebarPin[]): Promise<SidebarPinsSnapshot>;
-  seed(scope: string, items: SidebarPin[]): Promise<SidebarPinsSnapshot>;
+  set(scope: string, pins: SetSidebarPinsInput): Promise<SidebarPinsSnapshot>;
+  seed(scope: string, pins: SetSidebarPinsInput): Promise<SidebarPinsSnapshot>;
 }
 
-/** The pins that a server keeps. A person pin of a released build is not one of them. */
+function withScopeItems(
+  current: SidebarPinsByServer,
+  scope: string,
+  items: readonly SidebarPinnedItem[],
+): SidebarPinsByServer {
+  const next = { ...current };
+  if (items.length > 0) next[scope] = [...items];
+  else delete next[scope];
+  return next;
+}
+
+function scopesWithPin(current: SidebarPinsByServer, key: string): string[] {
+  return Object.keys(current).filter((scope) =>
+    current[scope]?.some((candidate) => sidebarPinnedItemKey(candidate) === key),
+  );
+}
+
+function withoutPin(current: SidebarPinsByServer, key: string): SidebarPinsByServer {
+  return Object.fromEntries(
+    Object.entries(current).flatMap(([scope, items]) => {
+      const filtered = items.filter((candidate) => sidebarPinnedItemKey(candidate) !== key);
+      return filtered.length > 0 ? [[scope, filtered]] : [];
+    }),
+  );
+}
+
+function samePinIds(left: readonly SidebarPinnedItem[], right: readonly SidebarPinnedItem[]): boolean {
+  return left.length === right.length && left.every((item, index) => item.id === right[index]?.id);
+}
+
 function syncedPins(items: readonly SidebarPinnedItem[]): SidebarPin[] {
   return items.flatMap((item) => (item.kind === "person" ? [] : [{ kind: item.kind, id: item.id }]));
 }

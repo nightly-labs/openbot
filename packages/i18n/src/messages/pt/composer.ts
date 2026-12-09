@@ -8,6 +8,13 @@ export const messages = {
   "composer.feedbackFix.body":
     "Corrigindo o relato #{number}. Envie a solicitação ou cancele para manter o relato como está.",
   "composer.feedbackFix.cancel": "Cancelar",
+  "composer.browserTab.opened": "{name} abriu {title} no navegador.",
+  "composer.browserTab.openedMany": {
+    one: "{name} abriu {count} página no navegador.",
+    other: "{name} abriu {count} páginas no navegador.",
+  },
+  "composer.browserTab.open": "Abrir página",
+  "composer.browserTab.hide": "Ocultar",
   "composer.providerWait.offlineTitle": "Sem conexão com a internet",
   "composer.providerWait.offline": "{provider} não pode responder até que este computador volte a ficar online.",
   "composer.providerWait.silent": "{provider} não envia nada há {duration}.",
@@ -28,6 +35,12 @@ export const messages = {
   "composer.imageInput.label": "Ativar imagens para {model}",
   "composer.imageInput.pending": "Ativando…",
   "composer.imageInput.action": "Ativar imagens",
+  "composer.imageModel.body":
+    "{model} recebe só texto, então não vê as imagens que você anexa. {target} consegue ler imagens.",
+  "composer.imageModel.bodyNoTarget":
+    "{model} recebe só texto, então não vê as imagens que você anexa. Escolha um modelo que consiga ler imagens.",
+  "composer.imageModel.pending": "Trocando…",
+  "composer.imageModel.action": "Usar {target}",
   "composer.usageLimit.credits": "Você usou todo o limite do plano {provider}. Seus agentes agora usam seus créditos.",
   "composer.usageLimit.creditsResets":
     "Você usou todo o limite do plano {provider}. Seus agentes usam seus créditos até a renovação em {reset}.",
@@ -54,6 +67,7 @@ export const messages = {
   "composer.picker.noSkills": "Este agente não tem habilidades.",
   "composer.picker.noSkillMatch": "Nenhuma habilidade corresponde a “{query}”.",
   "composer.picker.skillsLoadFailed": "Não foi possível carregar as habilidades.",
+  "composer.picker.skillProblem": "{name} não está disponível. {problem} Peça ao agente para corrigir.",
   "composer.token.attachment": "Abrir arquivo anexado {name}",
   "composer.token.agent": "Agente {name}",
   "composer.token.skill": "Habilidade {name}",
@@ -65,6 +79,7 @@ export const messages = {
   "composer.voice.stop": "Parar gravação de voz",
   "composer.voice.cancel": "Cancelar gravação de voz",
   "composer.voice.preparing": "Baixando modelo de voz",
+  "composer.voice.starting": "Iniciando a gravação de voz",
   "composer.voice.requesting": "Solicitando acesso ao microfone",
   "composer.voice.transcribing": "Transcrevendo instrução por voz",
   "composer.voice.start": "Criar instrução por voz",
@@ -72,6 +87,8 @@ export const messages = {
     "O acesso ao microfone está bloqueado. Permita que o OpenBot use o microfone nas configurações do sistema.",
   "composer.voice.noMicrophone": "Nenhum microfone disponível.",
   "composer.voice.startFailed": "O OpenBot não conseguiu iniciar a gravação de voz.",
+  "composer.voice.microphoneUnavailable":
+    "O OpenBot não conseguiu abrir o microfone. Feche outros apps que o usam, confira se ele está conectado e permitido nas configurações do sistema e tente de novo.",
   "composer.voice.transcribeFailed": "O OpenBot não conseguiu transcrever esta gravação.",
   "composer.reply.toYou": "Respondendo à sua mensagem",
   "composer.reply.toAgent": "Respondendo ao agente",
@@ -100,11 +117,17 @@ export const messages = {
   "composer.voice.progress": "Baixando modelo de voz {progress}%",
   "composer.voice.recording": "Gravação de voz",
   "composer.voice.limitSoon": "A gravação para em {seconds} segundos.",
-  "composer.voice.limitReached": "A gravação parou no limite de 2 minutos. O que você disse está na mensagem.",
+  "composer.voice.limitReached": "A gravação parou no limite de 10 minutos. O que você disse está na mensagem.",
+  "composer.voice.microphoneStopped": "O microfone parou. O que você disse até aquele momento está na mensagem.",
+  "composer.voice.languageNotice":
+    "O ditado detecta sozinho o idioma, entre 25 idiomas europeus como o inglês. Para outro idioma, ou quando suas palavras saem no idioma errado, use um modelo maior ({size}). O texto então aparece depois que você para.",
+  "composer.voice.languageNotice.action": "Falo outro idioma",
   "composer.send.saveQueued": "Salvar mensagem na fila",
   "composer.send.voice": "Enviar mensagem de voz",
   "composer.send.message": "Enviar mensagem",
   "composer.send.answer": "Enviar resposta",
+  "composer.send.nextQuestion": "Próxima pergunta",
+  "composer.send.answers": "Enviar respostas",
   "composer.send.stop": "Parar agente",
   "composer.send.hint.enter": "Enviar (Enter). Shift+Enter adiciona uma nova linha.",
   "composer.send.hint.modEnterMac": "Enviar (⌘Enter). Enter adiciona uma nova linha.",
@@ -131,7 +154,17 @@ export const messages = {
   "composer.voice.prepareFailed": "Não foi possível preparar o modelo de voz. Tente novamente.",
   "composer.voice.noSpeechRecorded": "Nenhuma fala foi gravada.",
   "composer.voice.noSpeechDetected": "Nenhuma fala foi detectada.",
+  "composer.voice.silentMicrophone": "O microfone “{microphone}” não enviou som.",
+  "composer.voice.silentMicrophoneUnnamed": "O microfone não enviou som.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Abra Ajustes do Sistema → Som e escolha seu microfone em Entrada. Confira também se o microfone está permitido em Ajustes do Sistema → Privacidade e Segurança → Microfone.",
+  "composer.voice.silentMicrophoneHelp.windows":
+    "Abra Configurações → Sistema → Som e escolha seu microfone em Entrada.",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Abra as configurações de som do computador e escolha seu microfone como dispositivo de entrada.",
   "composer.voice.readFailed": "Não foi possível ler a resposta em voz alta.",
+  "composer.voice.languageUnsupported":
+    "Não foi possível ler a resposta em voz alta. Este idioma ainda não está disponível.",
   "composer.error.saveEditTryAgain": "Não foi possível salvar esta edição neste computador. Tente novamente.",
   "composer.error.saveUnconfirmed": "O salvamento não foi confirmado. Tente Salvar de novo para verificar o resultado.",
   "composer.error.changeModel": "Não foi possível mudar de modelo. Tente novamente.",
@@ -141,9 +174,16 @@ export const messages = {
   "composer.fastMode.confirmDescription":
     "O Claude responde mais rápido, mas cada token custa mais. Com uma assinatura do Claude, o modo rápido sempre usa créditos de uso, mesmo quando o seu plano ainda tem uso disponível.",
   "composer.fastMode.confirm": "Ativar",
+  "composer.unsavedKey.title": "Salvar a chave primeiro?",
+  "composer.unsavedKey.description":
+    "Você digitou uma chave no formulário, mas não a salvou. Se enviar sua mensagem agora, o formulário fecha e a chave se perde.",
+  "composer.unsavedKey.save": "Salvar e enviar",
+  "composer.unsavedKey.send": "Enviar sem a chave",
   "composer.context.label": "Contexto: {percent} usado",
   "composer.context.labelEstimated": "Contexto: cerca de {percent} usado",
   "composer.context.labelCompacting": "Compactando o contexto",
+  "composer.context.labelUnknown": "Tamanho do contexto ainda desconhecido",
+  "composer.context.unknown": "O tamanho do contexto aparece após a próxima resposta.",
   "composer.context.title": "Contexto",
   "composer.context.percent": "{percent} usado",
   "composer.context.tokens": "{used} de {total} tokens",

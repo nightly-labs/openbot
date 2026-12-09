@@ -41,14 +41,10 @@ import {
 } from "./IntegrationLayout";
 
 export interface GitHubConnectorPanelProps extends IntegrationPageSlots {
-  /** The joined server whose connection this is. Absent: this computer's. */
   hostName?: string | undefined;
   status: GitHubConnectorStatus;
-  /** True while an action runs. Every button waits for it. */
   busy: boolean;
-  /** Null while the first list is read. */
   repositories: GitHubConnectorRepositories | null;
-  /** Why the last list could not be read. */
   repositoriesError: string | null;
   onConnect: () => void;
   onCancel: () => void;
@@ -57,7 +53,6 @@ export interface GitHubConnectorPanelProps extends IntegrationPageSlots {
   onOpenInstall: () => void;
 }
 
-/** What the connect dialog reads and does. */
 export type GitHubConnection = Pick<
   GitHubConnectorPanelProps,
   | "hostName"
@@ -71,10 +66,6 @@ export type GitHubConnection = Pick<
   | "onOpenInstall"
 >;
 
-/**
- * The connect dialog shows one of these. `waiting` is before GitHub sends a code, `failed` is a
- * connect that stopped with no sign-in, and `connected` stays until the user closes the dialog.
- */
 type ConnectStep = "waiting" | "code" | "failed" | "connected";
 
 function connectStep(status: GitHubConnectorStatus, busy: boolean): ConnectStep {
@@ -83,7 +74,6 @@ function connectStep(status: GitHubConnectorStatus, busy: boolean): ConnectStep 
   return busy ? "waiting" : "failed";
 }
 
-/** The status of the connection, as its page header and every list of connectors show it. */
 export const GITHUB_STATUS = {
   disconnected: { status: "idle", label: "marketplace.app.notConnected" },
   pending: { status: "connecting", label: "connector.github.statusConnecting" },
@@ -91,13 +81,6 @@ export const GITHUB_STATUS = {
   expired: { status: "attention", label: "connector.github.statusExpired" },
 } as const satisfies Record<GitHubConnectorStatus["state"], { status: IntegrationStatus; label: AppTextKey }>;
 
-/**
- * The GitHub page of one OpenBot computer. The token never reaches this component: the status holds
- * the account name and, during a sign-in, the code that the user types.
- *
- * Connect opens a dialog that follows the status: the wait for a code, the code, and the result.
- * A sign-in that is pending when the page opens shows the same dialog. Disconnect asks first.
- */
 export function GitHubConnectorPanel(props: GitHubConnectorPanelProps) {
   const { t } = useText();
   const [connectOpen, setConnectOpen] = createSignal(false);
@@ -148,7 +131,6 @@ export function GitHubConnectorPanel(props: GitHubConnectorPanelProps) {
           </Button>
         </Show>
       }
-      // The dialog shows a failure while it is open, and the expired alert already tells the user why.
       failure={failure()}
       alert={
         <Show when={props.status.state === "expired"}>
@@ -219,7 +201,6 @@ export function GitHubConnectorPanel(props: GitHubConnectorPanelProps) {
   );
 }
 
-/** GitHub's picture of the account, or its initials when there is none or it does not load. */
 function GitHubAvatar(props: { login: string; avatarUrl: string | null }) {
   return (
     <UserAvatar
@@ -243,6 +224,7 @@ function RepositoriesSection(props: {
     const all = props.repositories?.repositories ?? [];
     return needle ? all.filter((repository) => repository.fullName.toLowerCase().includes(needle)) : all;
   });
+  const listed = () => props.repositories?.repositories.length ?? 0;
   return (
     <SettingsSection
       title={t("connector.github.repositoriesTitle")}
@@ -254,101 +236,89 @@ function RepositoriesSection(props: {
         </Button>
       }
     >
-      <ItemGroup class="settings-modal-card">
-        <Show when={props.repositoriesError}>
-          {(message) => (
-            <Text class="integration-card-note" tone="danger" variant="caption" role="alert">
-              {message()}
-            </Text>
-          )}
-        </Show>
-        <Show
-          when={props.repositories}
-          fallback={
-            <Show when={!props.repositoriesError}>
+      <Show when={!props.repositoriesError || listed() > 0}>
+        <ItemGroup class="settings-modal-card">
+          <Show
+            when={props.repositories}
+            fallback={
               <Text class="integration-card-note" tone="muted" variant="caption">
                 {t("connector.github.repositoriesLoading")}
               </Text>
-            </Show>
-          }
-        >
-          {(list) => (
-            <Show
-              when={list().repositories.length > 0}
-              fallback={
-                <Text class="integration-card-note" tone="muted" variant="caption">
-                  {t("connector.github.noRepositories")}
-                </Text>
-              }
-            >
-              <div class="integration-card-body">
-                <div class="github-connector-search">
-                  <Search aria-hidden="true" />
-                  <Input
-                    type="search"
-                    size="sm"
-                    placeholder={t("connector.github.filterPlaceholder", { count: list().repositories.length })}
-                    aria-label={t("connector.github.filterLabel")}
-                    value={query()}
-                    onInput={(event) => setQuery(event.currentTarget.value)}
-                  />
+            }
+          >
+            {(list) => (
+              <Show
+                when={list().repositories.length > 0}
+                fallback={
+                  <Text class="integration-card-note" tone="muted" variant="caption">
+                    {t("connector.github.noRepositories")}
+                  </Text>
+                }
+              >
+                <div class="integration-card-body">
+                  <div class="github-connector-search">
+                    <Search aria-hidden="true" />
+                    <Input
+                      type="search"
+                      size="sm"
+                      placeholder={t("connector.github.filterPlaceholder", { count: list().repositories.length })}
+                      aria-label={t("connector.github.filterLabel")}
+                      value={query()}
+                      onInput={(event) => setQuery(event.currentTarget.value)}
+                    />
+                  </div>
+                  <Show
+                    when={matches().length > 0}
+                    fallback={
+                      <Text variant="caption" tone="muted">
+                        {t("connector.github.noMatch", { query: query().trim() })}
+                      </Text>
+                    }
+                  >
+                    <ul class="github-connector-repository-list" aria-label={t("connector.github.repositoriesTitle")}>
+                      <For each={matches()} keyed={(repository) => repository.fullName}>
+                        {(repository) => {
+                          const slash = () => repository().fullName.indexOf("/");
+                          return (
+                            <li class="github-connector-repository">
+                              <Text as="span" class="github-connector-repository-name" variant="body-sm" truncate>
+                                <span class="github-connector-repository-owner">
+                                  {repository().fullName.slice(0, slash() + 1)}
+                                </span>
+                                {repository().fullName.slice(slash() + 1)}
+                              </Text>
+                              <Show when={repository().private}>
+                                <Badge variant="secondary" class="github-connector-private">
+                                  <Lock size={12} aria-hidden="true" />
+                                  {t("connector.github.private")}
+                                </Badge>
+                              </Show>
+                            </li>
+                          );
+                        }}
+                      </For>
+                    </ul>
+                  </Show>
                 </div>
-                <Show
-                  when={matches().length > 0}
-                  fallback={
-                    <Text variant="caption" tone="muted">
-                      {t("connector.github.noMatch", { query: query().trim() })}
-                    </Text>
-                  }
-                >
-                  <ul class="github-connector-repository-list" aria-label={t("connector.github.repositoriesTitle")}>
-                    <For each={matches()} keyed={(repository) => repository.fullName}>
-                      {(repository) => {
-                        const slash = () => repository().fullName.indexOf("/");
-                        return (
-                          <li class="github-connector-repository">
-                            <Text as="span" class="github-connector-repository-name" variant="body-sm" truncate>
-                              <span class="github-connector-repository-owner">
-                                {repository().fullName.slice(0, slash() + 1)}
-                              </span>
-                              {repository().fullName.slice(slash() + 1)}
-                            </Text>
-                            <Show when={repository().private}>
-                              <Badge variant="secondary" class="github-connector-private">
-                                <Lock size={12} aria-hidden="true" />
-                                {t("connector.github.private")}
-                              </Badge>
-                            </Show>
-                          </li>
-                        );
-                      }}
-                    </For>
-                  </ul>
+                <Show when={list().total > list().repositories.length}>
+                  <Text class="integration-card-note" tone="muted" variant="caption">
+                    {t("connector.github.moreRepositories", { count: list().total - list().repositories.length })}
+                  </Text>
                 </Show>
-              </div>
-              <Show when={list().total > list().repositories.length}>
-                <Text class="integration-card-note" tone="muted" variant="caption">
-                  {t("connector.github.moreRepositories", { count: list().total - list().repositories.length })}
-                </Text>
               </Show>
-            </Show>
-          )}
-        </Show>
-      </ItemGroup>
+            )}
+          </Show>
+        </ItemGroup>
+      </Show>
     </SettingsSection>
   );
 }
 
-/** Closing the dialog during the wait or the code stops the sign-in, as Cancel does. */
 function cancelRunning(connection: GitHubConnection) {
   const step = connectStep(connection.status, connection.busy);
   if (step === "waiting" || step === "code") connection.onCancel();
 }
 
-/**
- * The connect dialog of the GitHub page, for another view that connects GitHub, such as a workflow
- * card. Closing it during the sign-in stops the sign-in.
- */
 export function GitHubConnectDialog(props: GitHubConnection & { open: boolean; onClose: () => void }) {
   const close = () => {
     cancelRunning(props);
@@ -362,7 +332,6 @@ function ConnectDialog(props: GitHubConnection & { open: boolean; onClose: () =>
   const step = () => connectStep(props.status, props.busy);
   const link = (): WizardLink => (step() === "connected" ? "connected" : step() === "failed" ? "broken" : "connecting");
   const noRepositories = () => props.repositories?.total === 0;
-  /** While the sign-in runs, closing the dialog cancels it. */
   const running = () => step() === "waiting" || step() === "code";
   const title = () => {
     switch (step()) {
@@ -523,7 +492,6 @@ function ConnectDialog(props: GitHubConnection & { open: boolean; onClose: () =>
   );
 }
 
-/** The code in large separate characters, because the user types it on another screen. */
 function DeviceCode(props: { code: string }) {
   const { t } = useText();
   return (

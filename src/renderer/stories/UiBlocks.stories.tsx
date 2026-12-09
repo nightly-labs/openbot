@@ -52,7 +52,6 @@ const dangerSpec: UiConfirmSpec = {
   ],
 };
 
-/** The plan card of `acknowledge_request`. The host presses Start when nobody answers in 10 s. */
 const planSpec: UiConfirmSpec = {
   type: "confirm",
   title: "On it. This is my plan for the 502 on staging.",
@@ -88,7 +87,6 @@ const singleChoiceSpec: UiChoiceSpec = {
   ],
 };
 
-// Agents no longer get quick replies; a stored or remote one shows as a choice.
 const quickSpec: UiQuickRepliesSpec = {
   type: "quick_replies",
   title: "Found 3 new emails. One is important: an invoice for 2 490, due 12 October.",
@@ -120,6 +118,26 @@ const formSpec: UiFormSpec = {
   submit: "Create ticket",
 };
 
+const longSegmentedFormSpec: UiFormSpec = {
+  type: "form",
+  title: "Publish the car finder",
+  fields: [
+    {
+      id: "live",
+      kind: "segmented",
+      label: "Show the live animation during",
+      options: ["The agent's search for a matching car", "The review of one listing", "Both"],
+    },
+    {
+      id: "audience",
+      kind: "segmented",
+      label: "Who can open the public agent",
+      options: ["All accounts that bought a pack, also with no recipe", "Everyone", "I will decide after the test"],
+    },
+  ],
+  submit: "Confirm",
+};
+
 function answered(spec: UiBlockSpec, response: UiBlockResponse): UiBlockState {
   return { status: "answered", response, outcome: uiBlockOutcomeText(spec, response) };
 }
@@ -133,7 +151,6 @@ interface LiveProps<Spec extends UiBlockSpec> {
   onSkip?: () => void;
 }
 
-/** Keeps the answer in the story, so a pending card freezes the way it does in the chat. */
 function live<Spec extends UiBlockSpec>(
   Block: (props: LiveProps<Spec>) => JSX.Element,
 ): (props: LiveProps<Spec>) => JSX.Element {
@@ -198,7 +215,6 @@ export const ConfirmExpired: Story = {
   render: (args) => <LiveConfirm spec={confirmSpec} state={{ status: "expired" }} onRespond={args.onRespond} />,
 };
 
-/** A draft taller than the preview box fades out at its end, and "Show all" under it opens the rest. */
 export const ConfirmLongPreview: Story = {
   render: (args) => (
     <LiveConfirm
@@ -211,7 +227,6 @@ export const ConfirmLongPreview: Story = {
   ),
 };
 
-/** Skip and three long buttons do not fit on one row of a chat-wide card: the buttons fill both rows. */
 export const ConfirmManyActions: Story = {
   render: (args) => (
     <div style={{ "max-width": "540px" }}>
@@ -232,7 +247,6 @@ export const ConfirmManyActions: Story = {
   ),
 };
 
-/** Start counts down to the time the host answers. Cancel sits at the far end, and there is no Skip. */
 export const PlanCountdown: Story = {
   render: (args) => (
     <LiveConfirm
@@ -243,7 +257,6 @@ export const PlanCountdown: Story = {
   ),
 };
 
-/** Nobody answered in time, so the host pressed Start. */
 export const PlanAutoAnswered: Story = {
   render: (args) => (
     <LiveConfirm
@@ -289,6 +302,10 @@ export const FormPending: Story = {
   render: (args) => <LiveForm spec={formSpec} onRespond={args.onRespond} />,
 };
 
+export const FormLongSegmentedOptions: Story = {
+  render: (args) => <LiveForm spec={longSegmentedFormSpec} onRespond={args.onRespond} />,
+};
+
 export const FormAnswered: Story = {
   render: (args) => (
     <LiveForm
@@ -313,7 +330,6 @@ const vaultLoginSpec: UiFormSpec = {
   submit: "Save to Vault",
 };
 
-/** A form that asks for a secret. Once answered, its values show as rows and the secret shows as hidden. */
 export const SecretFormPending: Story = {
   render: (args) => <LiveForm spec={vaultLoginSpec} onRespond={args.onRespond} />,
 };
@@ -331,7 +347,6 @@ export const SecretFormAnswered: Story = {
   ),
 };
 
-/** The form of `request_api_key` with `vault` on a client that does not draw the Vault card, such as a joined server. */
 const apiKeySpec: UiFormSpec = {
   type: "form",
   title: "PrivateMail app password for the CRM sync",

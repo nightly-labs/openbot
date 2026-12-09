@@ -24,7 +24,9 @@ export const messages = {
   "error.host.noServer": "На этом компьютере нет сервера, который можно изменить.",
   "error.host.identityLocalOnly": "Название и логотип сервера можно изменить только на компьютере, где он работает.",
   "error.host.timezoneInvalid": "Этот часовой пояс неизвестен.",
+  "error.host.signalHomeUnknown": "Этот сервер Signal недоступен.",
   "error.host.turnLimitInvalid": "Это ограничение потоков недопустимо.",
+  "error.host.agentLimitInvalid": "Это ограничение числа агентов недопустимо.",
   "error.host.maintenanceInterrupted":
     "Обслуживание хоста прервано. Проверьте приложение и сбросьте состояние хоста, прежде чем повторять.",
   "error.host.updateFailed":
@@ -33,5 +35,6 @@ export const messages = {
   "error.host.tenantShutdownTimeout": "Время остановки тенантов истекло. Замена приложения не начата.",
   "error.host.tenantHealthMissing":
     "После перезапуска отчёты о состоянии тенантов отсутствуют или показывают сбой. Проверьте сессии тенантов, прежде чем обновлять снова.",
+  "error.host.sharedInstructionsInvalid": "Этот текст недопустим или слишком длинный.",
   "error.host.personalityInvalid": "Этот стиль ответов неизвестен.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -4,8 +4,10 @@ import {
   type MessagingDesktopApi,
   type MessagingPlatform,
   type MessagingRole,
+  parseWhatsAppAgentToken,
   parseWhatsAppPhoneNumber,
   type StartWhatsAppLinkInput,
+  WHATSAPP_AGENT_LIMIT,
   type WhatsAppAccount,
   type WhatsAppGroup,
   type WhatsAppLinkState,
@@ -13,13 +15,8 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { clone } from "./mock-support";
 
-/**
- * The platforms whose preview adds a workspace for each connect. Telegram has a chat for each link,
- * and WhatsApp a number for each phone that links.
- */
-type WorkspacePlatform = Exclude<MessagingPlatform, "telegram" | "whatsapp">;
+type WorkspacePlatform = Exclude<MessagingPlatform, "telegram" | "whatsapp" | "whatsapp-agent">;
 
-/** The preview workspace of the `count`th connect. The first keeps the names that stories show. */
 const PREVIEW_WORKSPACE = {
   slack: (count: number) => ({
     workspaceId: count === 1 ? "T0PREVIEW" : `T0PREVIEW${count}`,
@@ -36,38 +33,25 @@ const PREVIEW_WORKSPACE = {
   (count: number) => { workspaceId: string; workspaceName: string; botUserId: string }
 >;
 
-/** The roles of every preview Discord server, highest first. */
 const PREVIEW_ROLES: readonly MessagingRole[] = [
   { id: "200000000000000001", name: "Admin" },
   { id: "200000000000000002", name: "Moderator" },
   { id: "200000000000000003", name: "Member" },
 ];
 
-/** The time Telegram takes in the preview before a chat links: the user picks the chat there. */
 const TELEGRAM_LINK_MS = 1_500;
 
-/** The reads of a WhatsApp link before the preview phone links it: a few seconds of the code. */
 const WHATSAPP_LINK_READS = 4;
-/** The reads between two QR codes. WhatsApp changes the code about every 20 seconds. */
 const WHATSAPP_QR_READS = 2;
 
-/** The groups of every preview WhatsApp number. */
 const PREVIEW_WHATSAPP_GROUPS: readonly WhatsAppGroup[] = [
   { id: "120363000000000001@g.us", name: "Family" },
   { id: "120363000000000002@g.us", name: "Book club" },
   { id: "120363000000000003@g.us", name: "Acme team" },
 ];
 
-/** The person who writes to a preview number only for OpenBot, a moment after it links. */
 const PREVIEW_WHATSAPP_STRANGER = { senderId: "447700900555", name: "Grace Hopper" };
 
-/**
- * The Slack workspaces, Discord servers, Telegram chats and WhatsApp numbers of the preview host.
- * Connecting Slack or Discord connects a preview workspace at once. A Telegram link adds a preview chat
- * after a moment, as the user picks it in Telegram. A WhatsApp link shows a QR code or a pairing code,
- * and the preview phone links after a few reads; on a number only for OpenBot, a person then writes and
- * waits for the owner. `orchestrator` names the preview agent that stands in for the orchestrators.
- */
 export function createMockMessaging(orchestrator: () => string): MessagingDesktopApi {
   const platform = (name: WorkspacePlatform, notConnected: string) => {
     const connections = new Map<string, MessagingConnection>();
@@ -112,10 +96,8 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
   };
   const slack = platform("slack", sourceText("error.messaging.notConnected"));
   const discord = platform("discord", sourceText("error.messaging.discordNotConnected"));
-  /** The roles that each preview Discord server allows. None lets everyone. */
   const allowedRoles = new Map<string, MessagingRole[]>();
   const chats = new Map<string, MessagingConnection>();
-  /** One orchestrator answers every Telegram chat, so a new chat gets it too. */
   let telegramOrchestrator: string | null = null;
   let linkedChats = 0;
   const changeChat = (workspaceId: string, update: Partial<MessagingConnection>) => {
@@ -123,12 +105,13 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     if (!current) throw new Error(sourceText("error.messaging.notConnected"));
     chats.set(workspaceId, { ...current, ...update });
   };
+  const agentChats = new Map<string, MessagingConnection>();
+  const agentWorkspaceId = (token: string) =>
+    `wa-preview-${[...token].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7).toString(16)}`;
   const numbers = new Map<string, MessagingConnection>();
   const accounts = new Map<string, WhatsAppAccount>();
-  /** One orchestrator answers every WhatsApp number, so a new number gets it too. */
   let whatsappOrchestrator: string | null = null;
   let linkedNumbers = 0;
-  /** The link that runs, the choice it started with, and how often the dialog read it. */
   let link: { state: WhatsAppLinkState; input: StartWhatsAppLinkInput; reads: number } | null = null;
   const previewQr = (rotation: number) =>
     `2@openbot-preview-${linkedNumbers + 1}-${rotation},openbot-preview-noise-key,openbot-preview-identity-key,preview`;
@@ -142,7 +125,6 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     if (!current) throw new Error(sourceText("error.messaging.whatsappNotConnected"));
     return current;
   };
-  /** The preview phone links: the number and its settings are there, and the link reads `linked`. */
   const linkNumber = (input: StartWhatsAppLinkInput): string => {
     linkedNumbers += 1;
     const count = linkedNumbers;
@@ -159,7 +141,6 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
       credentials: "saved",
       orchestratorAgentId: whatsappOrchestrator,
     });
-    // A number that links again keeps the people it allowed.
     const before = accounts.get(workspaceId);
     accounts.set(workspaceId, {
       workspaceId,
@@ -170,7 +151,6 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
       pendingRequests: [],
     });
     if (!input.ownNumber)
-      // A person writes to the new number and gets a code to give the owner.
       setTimeout(() => {
         const current = accounts.get(workspaceId);
         if (!current || current.ownNumber) return;
@@ -217,7 +197,6 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     connectTelegramChat: async ({ place }) => {
       linkedChats += 1;
       const count = linkedChats;
-      // Telegram gives a group a negative chat ID, and a direct chat a positive one.
       const chat =
         place === "group"
           ? { workspaceId: `-100${count}`, workspaceName: `Preview group ${count}` }
@@ -297,15 +276,25 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     },
     addWhatsAppSender: async ({ workspaceId, sender }) => {
       const current = account(workspaceId);
-      // Main keeps a contact's number in digits, and a sender with no name under its number.
       const id = sender.kind === "contact" ? parseWhatsAppPhoneNumber(sender.id) : sender.id;
       if (!id) throw new Error("A messaging request is invalid.");
+      if (sender.kind === "contact" && id.startsWith("0"))
+        throw new Error(sourceText("error.messaging.whatsappNumberNotFound"));
       const others = current.allowedSenders.filter((allowed) => allowed.id !== id);
       if (others.length >= MESSAGING_LIMITS.allowedSenders)
         throw new Error(sourceText("error.messaging.whatsappTooManySenders"));
       accounts.set(workspaceId, {
         ...current,
-        allowedSenders: [...others, { id, kind: sender.kind, name: sender.name.trim() || id }],
+        allowedSenders: [
+          ...others,
+          {
+            id,
+            kind: sender.kind,
+            name: sender.name.trim() || id,
+            readOnly: false,
+            ...(sender.kind === "group" ? { everyMessage: false } : {}),
+          },
+        ],
       });
     },
     removeWhatsAppSender: async ({ workspaceId, senderId }) => {
@@ -325,7 +314,7 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
         allowedSenders: approve
           ? [
               ...current.allowedSenders.filter((sender) => sender.id !== request.senderId),
-              { id: request.senderId, kind: "contact", name: request.name || request.senderId },
+              { id: request.senderId, kind: "contact", name: request.name || request.senderId, readOnly: false },
             ]
           : current.allowedSenders,
       });
@@ -339,8 +328,56 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     setWhatsAppStatusReactions: async ({ workspaceId, statusReactions }) => {
       accounts.set(workspaceId, { ...account(workspaceId), statusReactions });
     },
+    setWhatsAppSenderReadOnly: async ({ workspaceId, senderId, readOnly }) => {
+      const current = account(workspaceId);
+      if (!current.allowedSenders.some((sender) => sender.id === senderId))
+        throw new Error(sourceText("error.messaging.whatsappSenderNotFound"));
+      accounts.set(workspaceId, {
+        ...current,
+        allowedSenders: current.allowedSenders.map((sender) =>
+          sender.id === senderId
+            ? { ...sender, readOnly, ...(readOnly && sender.kind === "group" ? { everyMessage: false } : {}) }
+            : sender,
+        ),
+      });
+    },
+    setWhatsAppGroupEveryMessage: async ({ workspaceId, groupId, everyMessage }) => {
+      const current = account(workspaceId);
+      if (!current.allowedSenders.some((sender) => sender.id === groupId && sender.kind === "group"))
+        throw new Error(sourceText("error.messaging.whatsappSenderNotFound"));
+      accounts.set(workspaceId, {
+        ...current,
+        allowedSenders: current.allowedSenders.map((sender) =>
+          sender.id === groupId ? { ...sender, everyMessage, ...(everyMessage ? { readOnly: false } : {}) } : sender,
+        ),
+      });
+    },
+    getWhatsAppAgentOverview: async () => clone({ connections: [...agentChats.values()] }),
+    connectWhatsAppAgent: async ({ token, agentId, replaceWorkspaceId }) => {
+      const key = parseWhatsAppAgentToken(token);
+      if (!key) throw new Error(sourceText("error.messaging.whatsappAgentTokenRefused"));
+      const workspaceId =
+        replaceWorkspaceId && agentChats.has(replaceWorkspaceId) ? replaceWorkspaceId : agentWorkspaceId(key);
+      if (!agentChats.has(workspaceId) && agentChats.size >= WHATSAPP_AGENT_LIMIT)
+        throw new Error(sourceText("error.messaging.whatsappAgentLimit"));
+      agentChats.set(workspaceId, {
+        workspaceId,
+        platform: "whatsapp-agent",
+        enabled: true,
+        state: "connected",
+        workspaceName: "WhatsApp agent",
+        botUserId: "agent",
+        missingScopes: [],
+        retryAt: null,
+        credentials: "saved",
+        orchestratorAgentId: agentId,
+      });
+      return { workspaceId };
+    },
+    disconnectWhatsAppAgent: async ({ workspaceId }) => {
+      agentChats.delete(workspaceId);
+    },
   };
-  // The preview has one host, so a joined server's connections are the same ones.
   const overview = { slack: api.getSlackOverview, discord: api.getDiscordOverview, telegram: api.getTelegramOverview };
   return {
     ...api,
@@ -393,5 +430,10 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     hostSetWhatsAppOwnNumber: (input) => api.setWhatsAppOwnNumber(input),
     hostSetWhatsAppWorkingMessage: (input) => api.setWhatsAppWorkingMessage(input),
     hostSetWhatsAppStatusReactions: (input) => api.setWhatsAppStatusReactions(input),
+    hostSetWhatsAppSenderReadOnly: (input) => api.setWhatsAppSenderReadOnly(input),
+    hostSetWhatsAppGroupEveryMessage: (input) => api.setWhatsAppGroupEveryMessage(input),
+    hostGetWhatsAppAgentOverview: () => api.getWhatsAppAgentOverview(),
+    hostConnectWhatsAppAgent: (input) => api.connectWhatsAppAgent(input),
+    hostDisconnectWhatsAppAgent: (input) => api.disconnectWhatsAppAgent(input),
   };
 }

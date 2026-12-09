@@ -1,87 +1,64 @@
-import { isSkillLearningMode, RESPONSE_STYLES, type ResponseStyle } from "@openbot/contracts/ipc";
-import { type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Typography } from "heroui-native";
+import {
+  isMediaApprovalCredits,
+  isSkillLearningMode,
+  RESPONSE_STYLES,
+  type ResponseStyle,
+} from "@openbot/contracts/ipc";
+import { Input, Typography } from "heroui-native";
+import BellRing from "lucide-react-native/icons/bell-ring";
 import BookOpen from "lucide-react-native/icons/book-open";
+import Bot from "lucide-react-native/icons/bot";
 import Brain from "lucide-react-native/icons/brain";
 import BrainCog from "lucide-react-native/icons/brain-cog";
+import Coins from "lucide-react-native/icons/coins";
 import Smile from "lucide-react-native/icons/face-slightly-smiling";
+import Globe from "lucide-react-native/icons/globe";
 import MousePointerClick from "lucide-react-native/icons/mouse-pointer-click";
 import { useState } from "react";
+import { View } from "react-native";
 import { useUniwind } from "uniwind";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { HostSettingSection } from "@/features/servers/components/host-setting-section";
+import { useHostSetting } from "@/features/servers/model/use-host-setting";
 import { RESPONSE_STYLE_LABEL_KEYS, useServerPersonality } from "@/features/servers/model/use-server-personality";
-import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
+import { SettingsRow } from "@/features/settings/components/settings-content";
 import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { haptics } from "@/shared/lib/haptics";
+import type { SaveFailure } from "@/shared/lib/save-failure";
 import { type MobileText, useText } from "@/shared/lib/text";
 
-/**
- * Reads one host setting and saves a change. Each setting is a group of one row; the load or save
- * error shows in place of its description under the group, as the desktop does.
- */
-function useHostSetting<T>(key: QueryKey, load: () => Promise<T>, loadFailed: string, saveFailed: string) {
-  const { errorMessage } = useText();
-  const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: key, retry: false, staleTime: 0, gcTime: 0, queryFn: load });
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-
-  function save(operation: () => Promise<T>) {
-    if (saving) return;
-    void haptics.selection();
-    setSaving(true);
-    setSaveError(null);
-    operation()
-      .then(async (saved) => {
-        await queryClient.cancelQueries({ queryKey: key, exact: true });
-        queryClient.setQueryData(key, saved);
-        void haptics.notification("success");
-      })
-      .catch((cause: unknown) => {
-        void haptics.notification("error");
-        setSaveError(errorMessage(cause, saveFailed));
-      })
-      .finally(() => setSaving(false));
-  }
-
-  const error = saveError ?? (query.isError ? errorMessage(query.error, loadFailed) : null);
-  return { value: query.data, saving, error, save };
-}
-
-/**
- * How the agents of the server talk while they work (`host-personality-v1`). Natural agents send short
- * updates and the chat shows them; Classic agents answer once. The change applies from the next turn
- * of each agent.
- */
 export function ServerPersonalityRow({ serverId }: { serverId: string }) {
   const { t, errorMessage } = useText();
   const { theme } = useUniwind();
   const { query, save } = useServerPersonality(serverId);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<SaveFailure | null>(null);
   const current = query.data?.responseStyle;
 
   function choose(style: ResponseStyle) {
     if (saving || style === current) return;
     void haptics.selection();
     setSaving(true);
-    setSaveError(null);
+    setFailure(null);
     save({ responseStyle: style })
       .then(() => void haptics.notification("success"))
       .catch((cause: unknown) => {
         void haptics.notification("error");
-        setSaveError(errorMessage(cause, t("mobile.server.settings.personalitySaveFailed")));
+        setFailure({ message: errorMessage(cause, t("mobile.server.settings.personalitySaveFailed")), cause });
       })
       .finally(() => setSaving(false));
   }
 
-  const error =
-    saveError ?? (query.isError ? errorMessage(query.error, t("mobile.server.settings.personalityLoadFailed")) : null);
   return (
-    <SettingsSection footer={error ?? t("mobile.server.settings.responseStyleDescription")}>
+    <HostSettingSection
+      footer={t("mobile.server.settings.responseStyleDescription")}
+      failure={failure}
+      query={query}
+      loadFailed={t("mobile.server.settings.personalityLoadFailed")}
+    >
       <SettingsRow
         leading={<RowIcon icon={Smile} />}
         disclosure={false}
@@ -100,16 +77,14 @@ export function ServerPersonalityRow({ serverId }: { serverId: string }) {
       >
         <Typography.Paragraph>{t("mobile.server.route.personality")}</Typography.Paragraph>
       </SettingsRow>
-    </SettingsSection>
+    </HostSettingSection>
   );
 }
 
-/** A host that no longer permits its saved value still shows it. */
 function withSaved<T>(saved: T, choices: readonly T[]): readonly T[] {
   return choices.includes(saved) ? choices : [saved, ...choices];
 }
 
-/** How many memories each agent of the server can keep (`agent-memory-limit-v1`). The values come from the host. */
 export function ServerMemoryLimitRow({ serverId }: { serverId: string }) {
   const { t } = useText();
   const { theme } = useUniwind();
@@ -122,7 +97,12 @@ export function ServerMemoryLimitRow({ serverId }: { serverId: string }) {
   );
   const current = setting.value;
   return (
-    <SettingsSection footer={setting.error ?? t("mobile.server.settings.memoryLimitDescription")}>
+    <HostSettingSection
+      footer={t("mobile.server.settings.memoryLimitDescription")}
+      failure={setting.failure}
+      query={setting.query}
+      loadFailed={setting.loadFailed}
+    >
       <SettingsRow
         leading={<RowIcon icon={Brain} />}
         disclosure={false}
@@ -146,14 +126,10 @@ export function ServerMemoryLimitRow({ serverId }: { serverId: string }) {
       >
         <Typography.Paragraph>{t("mobile.server.settings.memoryLimit")}</Typography.Paragraph>
       </SettingsRow>
-    </SettingsSection>
+    </HostSettingSection>
   );
 }
 
-/**
- * How many completed turns of one conversation pass between two background memory reviews of the
- * server's agents, or Off (`memory-review-v1`). The values come from the host.
- */
 export function ServerMemoryReviewRow({ serverId }: { serverId: string }) {
   const { t } = useText();
   const { theme } = useUniwind();
@@ -170,7 +146,12 @@ export function ServerMemoryReviewRow({ serverId }: { serverId: string }) {
       ? t("mobile.server.settings.memoryReviewOff")
       : t("mobile.server.settings.memoryReviewTurns", { count: interval });
   return (
-    <SettingsSection footer={setting.error ?? t("mobile.server.settings.memoryReviewDescription")}>
+    <HostSettingSection
+      footer={t("mobile.server.settings.memoryReviewDescription")}
+      failure={setting.failure}
+      query={setting.query}
+      loadFailed={setting.loadFailed}
+    >
       <SettingsRow
         leading={<RowIcon icon={BrainCog} />}
         disclosure={false}
@@ -194,11 +175,10 @@ export function ServerMemoryReviewRow({ serverId }: { serverId: string }) {
       >
         <Typography.Paragraph>{t("mobile.server.settings.memoryReview")}</Typography.Paragraph>
       </SettingsRow>
-    </SettingsSection>
+    </HostSettingSection>
   );
 }
 
-/** A newer host can send a mode that this app does not know; the row shows the raw value. */
 function skillLearningLabel(mode: string, t: MobileText["t"]): string {
   if (!isSkillLearningMode(mode)) return mode;
   if (mode === "automatic") return t("mobile.server.settings.skillLearningAutomatic");
@@ -206,10 +186,6 @@ function skillLearningLabel(mode: string, t: MobileText["t"]): string {
   return t("mobile.server.settings.skillLearningOff");
 }
 
-/**
- * What the background memory reviews of the server's agents do when a chat teaches a skill
- * (`skill-learning-v1`). The values come from the host.
- */
 export function ServerSkillLearningRow({ serverId }: { serverId: string }) {
   const { t } = useText();
   const { theme } = useUniwind();
@@ -222,7 +198,12 @@ export function ServerSkillLearningRow({ serverId }: { serverId: string }) {
   );
   const current = setting.value;
   return (
-    <SettingsSection footer={setting.error ?? t("mobile.server.settings.skillLearningDescription")}>
+    <HostSettingSection
+      footer={t("mobile.server.settings.skillLearningDescription")}
+      failure={setting.failure}
+      query={setting.query}
+      loadFailed={setting.loadFailed}
+    >
       <SettingsRow
         leading={<RowIcon icon={BookOpen} />}
         disclosure={false}
@@ -246,15 +227,10 @@ export function ServerSkillLearningRow({ serverId }: { serverId: string }) {
       >
         <Typography.Paragraph>{t("mobile.server.settings.skillLearning")}</Typography.Paragraph>
       </SettingsRow>
-    </SettingsSection>
+    </HostSettingSection>
   );
 }
 
-/**
- * "Learn from my browsing" (`browsing-memory-v1`): while a person holds an agent's tab, the host
- * records the pages and the controls they use, and the memory review learns how those sites work.
- * Off deletes what the host recorded.
- */
 export function ServerBrowsingMemoryRow({ serverId }: { serverId: string }) {
   const { t } = useText();
   const { theme } = useUniwind();
@@ -267,7 +243,12 @@ export function ServerBrowsingMemoryRow({ serverId }: { serverId: string }) {
   );
   const current = setting.value;
   return (
-    <SettingsSection footer={setting.error ?? t("mobile.server.settings.browsingMemoryDescription")}>
+    <HostSettingSection
+      footer={t("mobile.server.settings.browsingMemoryDescription")}
+      failure={setting.failure}
+      query={setting.query}
+      loadFailed={setting.loadFailed}
+    >
       <SettingsRow leading={<RowIcon icon={MousePointerClick} />}>
         <SettingsSwitch
           value={current?.enabled ?? false}
@@ -279,6 +260,139 @@ export function ServerBrowsingMemoryRow({ serverId }: { serverId: string }) {
           }}
         />
       </SettingsRow>
-    </SettingsSection>
+    </HostSettingSection>
+  );
+}
+
+export function ServerRemoteChatContentRow({ serverId }: { serverId: string }) {
+  const { t } = useText();
+  const { theme } = useUniwind();
+  const { loadRemoteChatContent, setRemoteChatContent } = useMobileWorkspaceActions();
+  const setting = useHostSetting(
+    queryKeys.remoteChatContent(useQueryScope(), serverId),
+    () => loadRemoteChatContent(serverId),
+    t("mobile.server.settings.remoteChatContentLoadFailed"),
+    t("mobile.server.settings.learningSaveFailed"),
+  );
+  const current = setting.value;
+  return (
+    <HostSettingSection
+      footer={t("mobile.server.settings.remoteChatContentDescription")}
+      failure={setting.failure}
+      query={setting.query}
+      loadFailed={setting.loadFailed}
+    >
+      <SettingsRow leading={<RowIcon icon={Globe} />}>
+        <SettingsSwitch
+          value={current?.enabled ?? false}
+          disabled={!current || setting.saving}
+          label={t("mobile.server.settings.remoteChatContent")}
+          dark={theme === "dark"}
+          onValueChange={(enabled) => {
+            if (current && enabled !== current.enabled) setting.save(() => setRemoteChatContent(enabled, serverId));
+          }}
+        />
+      </SettingsRow>
+    </HostSettingSection>
+  );
+}
+
+function creditsOf(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const credits = Number(trimmed);
+  return isMediaApprovalCredits(credits) ? credits : null;
+}
+
+export function ServerMediaApprovalCreditsRow({ serverId }: { serverId: string }) {
+  const { t } = useText();
+  const { theme } = useUniwind();
+  const { loadMediaApprovalCredits, setMediaApprovalCredits } = useMobileWorkspaceActions();
+  const setting = useHostSetting(
+    queryKeys.mediaApprovalCredits(useQueryScope(), serverId),
+    () => loadMediaApprovalCredits(serverId),
+    t("mobile.server.settings.mediaApprovalCreditsLoadFailed"),
+    t("mobile.server.settings.mediaApprovalCreditsSaveFailed"),
+  );
+  const [draft, setDraft] = useState<string | null>(null);
+  const current = setting.value;
+  const text = draft ?? (current ? String(current.credits) : "");
+  const invalid = draft !== null && creditsOf(draft) === null;
+
+  function commit() {
+    if (!current || draft === null) return;
+    const credits = creditsOf(draft);
+    if (credits === null) return;
+    setDraft(null);
+    if (credits !== current.credits) setting.save(() => setMediaApprovalCredits({ credits }, serverId));
+  }
+
+  return (
+    <HostSettingSection
+      footer={invalid ? t("error.team.mediaApprovalCreditsInvalid") : undefined}
+      failure={setting.failure}
+      query={setting.query}
+      loadFailed={setting.loadFailed}
+    >
+      <SettingsRow leading={<RowIcon icon={Bot} />}>
+        <SettingsSwitch
+          value={current?.agents ?? false}
+          disabled={!current || setting.saving}
+          label={t("mobile.server.settings.mediaApprovalAgents")}
+          dark={theme === "dark"}
+          onValueChange={(agents) => {
+            if (current && agents !== current.agents)
+              setting.save(
+                () => setMediaApprovalCredits({ agents }, serverId),
+                t("mobile.server.settings.mediaApprovalAgentsSaveFailed"),
+              );
+          }}
+        />
+      </SettingsRow>
+      {current?.agents === false ? null : (
+        <SettingsRow
+          leading={<RowIcon icon={Coins} />}
+          disclosure={false}
+          trailing={
+            current ? (
+              <View className="flex-row items-center gap-2">
+                <Input
+                  accessibilityLabel={t("mobile.server.settings.mediaApprovalCredits")}
+                  value={text}
+                  editable={!setting.saving}
+                  keyboardType="number-pad"
+                  returnKeyType="done"
+                  maxLength={6}
+                  textAlign="right"
+                  isInvalid={invalid}
+                  className="w-24"
+                  onChangeText={setDraft}
+                  onSubmitEditing={commit}
+                  onBlur={commit}
+                />
+                <Typography.Paragraph>{t("mobile.server.settings.mediaApprovalCreditsUnit")}</Typography.Paragraph>
+              </View>
+            ) : null
+          }
+        >
+          <Typography.Paragraph>{t("mobile.server.settings.mediaApprovalCredits")}</Typography.Paragraph>
+        </SettingsRow>
+      )}
+      <SettingsRow leading={<RowIcon icon={BellRing} />}>
+        <SettingsSwitch
+          value={current?.askWhenBlocked ?? true}
+          disabled={!current || setting.saving}
+          label={t("mobile.server.settings.mediaApprovalAsk")}
+          dark={theme === "dark"}
+          onValueChange={(askWhenBlocked) => {
+            if (current && askWhenBlocked !== current.askWhenBlocked)
+              setting.save(
+                () => setMediaApprovalCredits({ askWhenBlocked }, serverId),
+                t("mobile.server.settings.mediaApprovalAskSaveFailed"),
+              );
+          }}
+        />
+      </SettingsRow>
+    </HostSettingSection>
   );
 }

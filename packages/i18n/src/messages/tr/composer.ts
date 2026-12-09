@@ -8,6 +8,13 @@ export const messages = {
   "composer.feedbackFix.body":
     "#{number} numaralı rapor düzeltiliyor. İsteği gönderin veya raporu olduğu gibi bırakmak için iptal edin.",
   "composer.feedbackFix.cancel": "İptal",
+  "composer.browserTab.opened": "{name}, {title} sayfasını tarayıcıda açtı.",
+  "composer.browserTab.openedMany": {
+    one: "{name}, tarayıcıda {count} sayfa açtı.",
+    other: "{name}, tarayıcıda {count} sayfa açtı.",
+  },
+  "composer.browserTab.open": "Sayfayı aç",
+  "composer.browserTab.hide": "Gizle",
   "composer.providerWait.offlineTitle": "İnternet bağlantısı yok",
   "composer.providerWait.offline": "Bu bilgisayar yeniden çevrimiçi olana kadar {provider} yanıt veremez.",
   "composer.providerWait.silent": "{provider} {duration} süredir bir şey göndermedi.",
@@ -28,6 +35,12 @@ export const messages = {
   "composer.imageInput.label": "{model} için görselleri aç",
   "composer.imageInput.pending": "Açılıyor…",
   "composer.imageInput.action": "Görselleri aç",
+  "composer.imageModel.body":
+    "{model} yalnızca metin alır, bu yüzden eklediğiniz görselleri görmez. {target} görselleri okuyabilir.",
+  "composer.imageModel.bodyNoTarget":
+    "{model} yalnızca metin alır, bu yüzden eklediğiniz görselleri görmez. Görselleri okuyabilen bir model seçin.",
+  "composer.imageModel.pending": "Değiştiriliyor…",
+  "composer.imageModel.action": "{target} kullan",
   "composer.usageLimit.credits":
     "{provider} plan sınırınızın tamamını kullandınız. Ajanlarınız artık kredilerinizi kullanıyor.",
   "composer.usageLimit.creditsResets":
@@ -55,6 +68,7 @@ export const messages = {
   "composer.picker.noSkills": "Bu ajanın becerisi yok.",
   "composer.picker.noSkillMatch": "“{query}” ile eşleşen beceri yok.",
   "composer.picker.skillsLoadFailed": "Beceriler yüklenemedi.",
+  "composer.picker.skillProblem": "{name} kullanılamıyor. {problem} Düzeltmesi için ajana sor.",
   "composer.token.attachment": "Ekli dosyayı aç: {name}",
   "composer.token.agent": "Ajan {name}",
   "composer.token.skill": "Beceri {name}",
@@ -66,6 +80,7 @@ export const messages = {
   "composer.voice.stop": "Ses kaydını durdur",
   "composer.voice.cancel": "Ses kaydını iptal et",
   "composer.voice.preparing": "Ses modeli indiriliyor",
+  "composer.voice.starting": "Ses kaydı başlatılıyor",
   "composer.voice.requesting": "Mikrofon erişimi isteniyor",
   "composer.voice.transcribing": "Sesli istem metne dönüştürülüyor",
   "composer.voice.start": "Sesle istem oluştur",
@@ -73,6 +88,8 @@ export const messages = {
     "Mikrofon erişimi engellendi. Sistem ayarlarından OpenBot'un mikrofonu kullanmasına izin verin.",
   "composer.voice.noMicrophone": "Kullanılabilir mikrofon yok.",
   "composer.voice.startFailed": "OpenBot ses kaydını başlatamadı.",
+  "composer.voice.microphoneUnavailable":
+    "OpenBot mikrofonu açamadı. Mikrofonu kullanan diğer uygulamaları kapatın, bağlı olduğundan ve sistem ayarlarında izin verildiğinden emin olun, sonra tekrar deneyin.",
   "composer.voice.transcribeFailed": "OpenBot bu kaydı metne dönüştüremedi.",
   "composer.reply.toYou": "Mesajınıza yanıt veriliyor",
   "composer.reply.toAgent": "Ajana yanıt veriliyor",
@@ -101,11 +118,17 @@ export const messages = {
   "composer.voice.progress": "Ses modeli indiriliyor %{progress}",
   "composer.voice.recording": "Ses kaydı",
   "composer.voice.limitSoon": "Kayıt {seconds} saniye içinde duracak.",
-  "composer.voice.limitReached": "Kayıt 2 dakika sınırında durdu. Söyledikleriniz mesajda.",
+  "composer.voice.limitReached": "Kayıt 10 dakika sınırında durdu. Söyledikleriniz mesajda.",
+  "composer.voice.microphoneStopped": "Mikrofon durdu. O ana kadar söyledikleriniz mesajda.",
+  "composer.voice.languageNotice":
+    "Dikte, İngilizce gibi 25 Avrupa dilinde dili kendisi bulur. Başka bir dil için ya da sözleriniz yanlış dilde çıkarsa daha büyük bir model ({size}) kullanın. Metin o zaman durduktan sonra görünür.",
+  "composer.voice.languageNotice.action": "Başka bir dil konuşuyorum",
   "composer.send.saveQueued": "Kuyruktaki mesajı kaydet",
   "composer.send.voice": "Sesli mesaj gönder",
   "composer.send.message": "Mesaj gönder",
   "composer.send.answer": "Yanıtı gönder",
+  "composer.send.nextQuestion": "Sonraki soru",
+  "composer.send.answers": "Yanıtları gönder",
   "composer.send.stop": "Ajanı durdur",
   "composer.send.hint.enter": "Gönder (Enter). Shift+Enter yeni satır ekler.",
   "composer.send.hint.modEnterMac": "Gönder (⌘Enter). Enter yeni satır ekler.",
@@ -131,7 +154,15 @@ export const messages = {
   "composer.voice.prepareFailed": "Ses modeli hazırlanamadı. Tekrar deneyin.",
   "composer.voice.noSpeechRecorded": "Hiçbir konuşma kaydedilmedi.",
   "composer.voice.noSpeechDetected": "Hiçbir konuşma algılanmadı.",
+  "composer.voice.silentMicrophone": "“{microphone}” mikrofonu ses göndermedi.",
+  "composer.voice.silentMicrophoneUnnamed": "Mikrofon ses göndermedi.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Sistem Ayarları → Ses’i açın ve Giriş altında mikrofonunuzu seçin. Ayrıca mikrofonun Sistem Ayarları → Gizlilik ve Güvenlik → Mikrofon’da izinli olduğunu denetleyin.",
+  "composer.voice.silentMicrophoneHelp.windows": "Ayarlar → Sistem → Ses’i açın ve Giriş altında mikrofonunuzu seçin.",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Bilgisayarın ses ayarlarını açın ve mikrofonunuzu giriş aygıtı olarak seçin.",
   "composer.voice.readFailed": "Yanıt sesli okunamadı.",
+  "composer.voice.languageUnsupported": "Yanıt sesli okunamadı. Bu dil henüz desteklenmiyor.",
   "composer.error.saveEditTryAgain": "Bu düzenleme bu bilgisayarda kaydedilemedi. Tekrar deneyin.",
   "composer.error.saveUnconfirmed": "Kaydetme doğrulanmadı. Sonucu kontrol etmek için Kaydet'i tekrar deneyin.",
   "composer.error.changeModel": "Model değiştirilemedi. Tekrar deneyin.",
@@ -141,9 +172,16 @@ export const messages = {
   "composer.fastMode.confirmDescription":
     "Claude daha hızlı yanıt verir, ancak her token daha pahalıdır. Claude aboneliğinde hızlı mod, planınızda kullanım kalsa bile her zaman kullanım kredisi harcar.",
   "composer.fastMode.confirm": "Aç",
+  "composer.unsavedKey.title": "Önce anahtar kaydedilsin mi?",
+  "composer.unsavedKey.description":
+    "Forma bir anahtar yazdınız ama kaydetmediniz. Mesajınızı şimdi gönderirseniz form kapanır ve anahtar kaybolur.",
+  "composer.unsavedKey.save": "Kaydet ve gönder",
+  "composer.unsavedKey.send": "Anahtarsız gönder",
   "composer.context.label": "Bağlam {percent} dolu",
   "composer.context.labelEstimated": "Bağlam yaklaşık {percent} dolu",
   "composer.context.labelCompacting": "Bağlam sıkıştırılıyor",
+  "composer.context.labelUnknown": "Bağlam boyutu henüz bilinmiyor",
+  "composer.context.unknown": "Bağlam boyutu bir sonraki yanıttan sonra görünür.",
   "composer.context.title": "Bağlam",
   "composer.context.percent": "{percent} dolu",
   "composer.context.tokens": "{used} / {total} token",

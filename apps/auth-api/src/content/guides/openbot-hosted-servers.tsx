@@ -19,9 +19,10 @@ export function OpenBotHostedServers() {
         server, and you can connect to your team from another device.
       </p>
       <p>
-        A new hosted server can start on a virtual server that OpenBot rents from Leaseweb. The privacy notice names two
-        locations: Amsterdam, and near Washington, D.C. for a purchase in US dollars or Brazilian reais, with Amsterdam
-        as the fallback. When no Leaseweb server is free, the server starts in a boat sandbox, as before.
+        A new hosted server can start on a virtual server that OpenBot rents from Leaseweb or Contabo. The privacy
+        notice names the locations: Amsterdam and Germany, and near Washington, D.C. for a purchase in US dollars or
+        Brazilian reais, with Amsterdam and Germany as the fallback. When no such server is free, the server starts in a
+        boat sandbox, as before.
       </p>
       <p>
         The server provides a place for OpenBot to run; it doesn’t include AI model access. You connect a provider
@@ -42,25 +43,25 @@ export function OpenBotHostedServers() {
         wants agents to keep working on research, routine admin, or client work while the laptop is closed.
       </p>
       <p>
-        Standard supports up to 5 members, with 75 GB of storage on Leaseweb and twice the speed of Starter. Think of a
-        small software consultancy working across several client projects: its team might use agents for code review,
+        Standard supports up to 5 members, with 75 GB of storage and twice the speed of Starter. Think of a small
+        software consultancy working across several client projects: its team might use agents for code review,
         research, and preparing project notes.
       </p>
       <p>
-        Pro supports up to 10 members, with 150 GB of storage on Leaseweb and four times the base speed. It’s aimed at
-        larger teams or heavier workloads, especially those involving more browser-based work.
+        Pro supports up to 10 members, with 150 GB of storage and four times the base speed. It’s aimed at larger teams
+        or heavier workloads, especially those involving more browser-based work.
       </p>
       <p>You can pay monthly or yearly. The yearly option saves 20%.</p>
       <ArticleImage
         src={pricing}
         alt="Starter, Standard, and Pro plans with monthly prices in US dollars, billed yearly."
-        width={1158}
-        height={444}
-        caption="Prices are in US dollars and billed yearly. The pricing screen shows 25 GB, 50 GB, and 100 GB for a boat sandbox. On Leaseweb, Starter has 25 GB, Standard has 75 GB, and Pro has 150 GB."
+        width={1078}
+        height={574}
+        caption="Prices are in US dollars and billed yearly. Starter has 25 GB of storage, Standard has 75 GB, and Pro has 150 GB."
       />
       <p>
         Work at a company also needs a commercial license. A Starter license for one user costs €10 a month, and a Team
-        license costs €25 a month for two users and €15 for each extra user, up to 10 users. With a hosted server, the
+        license costs €25 a month for two users and €15 for each extra user, up to 25 users. With a hosted server, the
         license costs 10% less, and you can buy both with one payment. Yearly billing also takes 20% off the license.
       </p>
 
@@ -77,10 +78,10 @@ export function OpenBotHostedServers() {
 
       <h2>What Happens When You’re Not Using the Server?</h2>
       <p>
-        A Leaseweb server runs all the time: it does not stop after the last use. When no Leaseweb machine is free, the
-        server starts in a boat sandbox, as before. That sandbox does not need to stay active when nobody is using it.
-        After a period of inactivity, it stops but keeps its data. It starts again when someone connects, and it can
-        wake shortly before a scheduled routine so the routine runs at the right time.
+        A Leaseweb or Contabo server runs all the time: it does not stop after the last use. When no such machine is
+        free, the server starts in a boat sandbox, as before. That sandbox does not need to stay active when nobody is
+        using it. After a period of inactivity, it stops but keeps its data. It starts again when someone connects, and
+        it can wake shortly before a scheduled routine so the routine runs at the right time.
       </p>
       <p>
         Messages and webhooks wake the sandbox too. When someone mentions OpenBot or messages it in Slack, Discord or

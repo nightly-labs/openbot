@@ -7,36 +7,32 @@ import {
 } from "@openbot/contracts/attachment-files";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { TEAM_PROTOCOL_V2_MAX_FILE_BYTES } from "@openbot/contracts/team-protocol/v2";
+import { bytesToBase64 } from "@openbot/team-client/base64";
 import { MOBILE_ATTACHMENT_BYTES, type RemoteFileUpload } from "@openbot/team-client/remote-peer";
 import * as Crypto from "expo-crypto";
+import * as Device from "expo-device";
 import * as DocumentPicker from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { useMemo, useRef, useState } from "react";
 import { attachmentSizeBucket } from "@/features/analytics/events";
-import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { reportMobileNotification, showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
-import { haptics } from "@/shared/lib/haptics";
-import { isAndroid } from "@/shared/lib/platform";
+import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { readFileBase64 } from "@/shared/lib/read-file-base64";
+import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
+import { cropPage, liveDocumentScanAvailable, type ScannedPage, scanDocument } from "../model/document-scanner";
 import { type ImageDimensions, imageDimensions } from "../model/image-dimensions";
 import { fileLimitText } from "../model/large-files";
 import { smallerPhoto } from "../model/smaller-photo";
 
-/**
- * Where the plus is drawn, from the screen's left and bottom edges. Measuring
- * it is not an option: `measureInWindow` reads the layout tree, and both the
- * plus and the composer around it carry Reanimated transforms that never reach
- * it. The composer computes this from the same numbers it draws with.
- */
 export interface ChatAttachmentAnchor {
+  camera?: boolean;
   left: number;
   bottom: number;
   size: number;
-  /** The start edge of the composer card, from the same edge as `left`. The menu and the camera align to it. */
   barStart: number;
-  /** The top of the composer card, from the screen's bottom edge. The menu and the camera open above it. */
   barTop: number;
 }
 
@@ -44,35 +40,32 @@ export interface ChatAttachment extends RemoteFileUpload {
   id: string;
   size: number;
   uri?: string;
-  /** Read from the image header when the file is chosen, so every view reserves its shape. */
   dimensions?: ImageDimensions;
 }
 
-/** Longer pasted or shared text goes in as a text file, not into the composer. */
 export const LARGE_TEXT_LENGTH = 4_000;
 
-function base64(bytes: Uint8Array) {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
+export interface ScanCrop {
+  source: string;
+  outline: number[][] | null;
 }
 
 let sharedImagesCleared = false;
 
+const NOT_BASE64_CHARACTER = /[^A-Za-z0-9+/=]/u;
+
+function isPaddedBase64(value: string): boolean {
+  if (value.length % 4 !== 0 || NOT_BASE64_CHARACTER.test(value)) return false;
+  const padding = value.indexOf("=");
+  return padding === -1 || (padding >= value.length - 2 && value.endsWith("="));
+}
+
 function deleteCopy(uri: string) {
   try {
     new File(uri).delete();
-  } catch {
-    // The system clears the cache folder itself when it needs the space.
-  }
+  } catch {}
 }
 
-/**
- * An Android copy of a shared or pasted image, so the image views get a short file URI, not a data
- * URL of many megabytes: Android Glide copies its source text, and a large data URL ran the app out
- * of memory. A copy stays for one launch: the first copy of a launch removes those of the launch
- * before. iOS keeps the data URL. A copy that cannot be written also leaves the data URL.
- */
 async function keepSharedImage(file: RemoteFileUpload): Promise<string | undefined> {
   if (!isAndroid || !file.mimeType.startsWith("image/")) return undefined;
   const folder = new Directory(Paths.cache, "composer-images");
@@ -80,9 +73,7 @@ async function keepSharedImage(file: RemoteFileUpload): Promise<string | undefin
     sharedImagesCleared = true;
     try {
       if (folder.exists) folder.delete();
-    } catch {
-      // The system clears the cache folder itself when it needs the space.
-    }
+    } catch {}
   }
   try {
     folder.create({ intermediates: true, idempotent: true });
@@ -101,19 +92,13 @@ async function keepSharedImage(file: RemoteFileUpload): Promise<string | undefin
 
 let largeFilesCleared = false;
 
-/**
- * A copy of a large shared file. The caller deletes the shared file after the read, and the item
- * sends the file from this copy in parts. A copy stays for one launch, as the image copies do.
- */
 async function keepLargeFile(uri: string, name: string): Promise<string> {
   const folder = new Directory(Paths.cache, "composer-files");
   if (!largeFilesCleared) {
     largeFilesCleared = true;
     try {
       if (folder.exists) folder.delete();
-    } catch {
-      // The system clears the cache folder itself when it needs the space.
-    }
+    } catch {}
   }
   folder.create({ intermediates: true, idempotent: true });
   const extension =
@@ -129,7 +114,6 @@ async function keepLargeFile(uri: string, name: string): Promise<string> {
 export function useChatAttachments(
   initialItems: ChatAttachment[] = [],
   persist?: (items: ChatAttachment[]) => Promise<void>,
-  /** What the receiving host accepts. Read on each selection, because it loads with the connection. */
   support?: () => AttachmentSupport,
 ) {
   const text = useText();
@@ -137,15 +121,10 @@ export function useChatAttachments(
   const tooLarge = (name: string, bytes: number) =>
     new Error(t("mobile.chat.attachment.tooLarge", { name, limit: fileLimitText(text, bytes) }));
   const limitMessage = () => t("mobile.chat.attachment.limit", { limit: INPUT_LIMITS.attachments });
-  // The plus's rect while the attachment card is open, and null while it is
-  // not: one value, so the card can never be open without an anchor to grow
-  // out of and collapse back into.
   const [menuAnchor, setMenuAnchor] = useState<ChatAttachmentAnchor | null>(null);
+  const [cameraRequest, setCameraRequest] = useState(0);
   const [items, setItems] = useState<ChatAttachment[]>(initialItems);
   const itemsRef = useRef<ChatAttachment[]>(initialItems);
-  // Selection reads files one by one while persistence runs per file. A plain
-  // flag cleared by an inner persist would report idle during the next read,
-  // so count nested preparation instead.
   const preparingCount = useRef(0);
   const [preparing, setPreparing] = useState(false);
   function beginPreparing() {
@@ -156,6 +135,7 @@ export function useChatAttachments(
     preparingCount.current = Math.max(0, preparingCount.current - 1);
     if (preparingCount.current === 0) setPreparing(false);
   }
+  const scanCrops = useRef(new Map<string, ScanCrop>());
   const sequence = useRef(initialItems.reduce((max, item) => Math.max(max, Number(item.id.split("-").at(-1)) || 0), 0));
   function replace(next: ChatAttachment[]) {
     itemsRef.current = next;
@@ -172,8 +152,6 @@ export function useChatAttachments(
     }
     replace(next);
   }
-  // The same checks as desktop, named per file: one selection can hold several, and the user
-  // needs to know which one to fix.
   function assertSupported(name: string) {
     if (!support) {
       if (!isSupportedAttachmentName(name)) throw new Error(t("mobile.chat.attachment.unsupported", { name }));
@@ -195,8 +173,7 @@ export function useChatAttachments(
         throw tooLarge(input.name, TEAM_PROTOCOL_V2_MAX_FILE_BYTES);
       return { ...input, size: input.file.size, id: `mobile-draft-attachment-${++sequence.current}` };
     }
-    if (input.base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/u.test(input.base64))
-      throw new Error(t("mobile.chat.attachment.damaged"));
+    if (!isPaddedBase64(input.base64)) throw new Error(t("mobile.chat.attachment.damaged"));
     const size =
       Math.floor((input.base64.length * 3) / 4) -
       (input.base64.endsWith("==") ? 2 : input.base64.endsWith("=") ? 1 : 0);
@@ -217,34 +194,37 @@ export function useChatAttachments(
       size_bucket: attachmentSizeBucket(size),
     });
   }
-  function add(input: RemoteFileUpload & { uri?: string }) {
+  async function add(input: RemoteFileUpload & { uri?: string }) {
     if (itemsRef.current.length >= INPUT_LIMITS.attachments) throw new Error(limitMessage());
     const item = prepare(input);
     const saved = persistItems([...itemsRef.current, item]);
     trackSelected(item.size);
-    return saved;
+    await saved;
+    return item;
   }
   async function readFile(uri: string, name: string): Promise<RemoteFileUpload & { uri: string }> {
     const file = new File(uri);
     const safeName = name.replace(/[/\\]/gu, "_");
+    const unavailable = () => new Error(t("mobile.chat.attachment.unavailable"));
     const size = file.size;
-    // Check before reading: a rejected file should not be copied into memory first.
+    if (size === null) throw unavailable();
     if (size > TEAM_PROTOCOL_V2_MAX_FILE_BYTES) throw tooLarge(safeName, TEAM_PROTOCOL_V2_MAX_FILE_BYTES);
     assertSupported(safeName);
     const mimeType = attachmentMimeTypeForName(safeName);
-    // A large file stays on disk. The upload reads it in parts, so it is never in memory as one string.
     if (size > MOBILE_ATTACHMENT_BYTES) return { name: safeName, mimeType, base64: "", uri, file: { ref: uri, size } };
-    return { name: safeName, mimeType, base64: await readFileBase64(file), uri };
+    const base64 = await readFileBase64(file).catch(() => {
+      throw unavailable();
+    });
+    return { name: safeName, mimeType, base64, uri };
   }
   async function addFile(uri: string, name: string) {
     if (itemsRef.current.length >= INPUT_LIMITS.attachments) throw new Error(limitMessage());
-    await add(await readFile(uri, name));
+    return await add(await readFile(uri, name));
   }
-  /** A photo from the library, the camera or another app. The files picker sends a file as it is. */
   async function addPhotoFile(uri: string, name: string) {
     if (itemsRef.current.length >= INPUT_LIMITS.attachments) throw new Error(limitMessage());
     const photo = await smallerPhoto(uri, name);
-    await addFile(photo.uri, photo.name);
+    return await addFile(photo.uri, photo.name);
   }
   function photoName(asset: ImagePicker.ImagePickerAsset) {
     const extension = asset.uri.split(".").at(-1)?.toLowerCase();
@@ -253,19 +233,25 @@ export function useChatAttachments(
       ? asset.fileName
       : `${video ? "video" : "photo"}.${extension ?? (video ? "mov" : "jpg")}`;
   }
-  /** The library offers videos only to a host that takes MOV or MP4, as the desktop picker filter does. */
+  async function pickFromLibrary(options: ImagePicker.ImagePickerOptions) {
+    try {
+      return await ImagePicker.launchImageLibraryAsync(options);
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "ERR_FAILED_TO_READ_IMAGE")
+        throw new Error(t("mobile.chat.attachment.photoNotLoaded"));
+      throw error;
+    }
+  }
   function libraryMediaTypes(): ImagePicker.MediaType[] {
     const accepted = support?.();
     return !accepted || accepted.media || accepted.mp4 || accepted.anyFile ? ["images", "videos"] : ["images"];
   }
-  /** Swap one file in place. The rest keep their order, and a cancelled picker changes nothing. */
   async function replaceItem(id: string) {
     const current = itemsRef.current.find((item) => item.id === id);
     if (!current) return;
     let picked: { uri: string; name: string } | null = null;
-    // The photo library has no SVG files, so an SVG is replaced from the files.
     if (current.mimeType.startsWith("image/") && current.mimeType !== "image/svg+xml") {
-      const result = await ImagePicker.launchImageLibraryAsync({
+      const result = await pickFromLibrary({
         mediaTypes: ["images"],
         quality: 1,
         preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
@@ -282,7 +268,6 @@ export function useChatAttachments(
       return;
     }
     const item = prepare(await readFile(picked.uri, picked.name));
-    // The list can change while the picker is open; replace the file where it is now.
     const next = itemsRef.current.map((candidate) => (candidate.id === id ? item : candidate));
     if (!next.includes(item)) return;
     await persistItems(next);
@@ -293,34 +278,71 @@ export function useChatAttachments(
     if (!result.canceled) for (const asset of result.assets) await addFile(asset.uri, asset.name);
     else mobileAnalytics.track("attachment_action", { action: "select", result: "cancelled", attachment_count: 0 });
   }
-  // Answers whether the card may become the camera. It reports its own refusal
-  // rather than throwing: the card stays open on a refusal, so there is nothing
-  // for the caller's error path to unwind.
   async function requestCamera(): Promise<boolean> {
     try {
       if (itemsRef.current.length >= INPUT_LIMITS.attachments) throw new Error(limitMessage());
-      if (!(await ImagePicker.requestCameraPermissionsAsync()).granted)
-        throw new Error(t("mobile.chat.attachment.cameraPermission"));
+      if (isIOS && !Device.isDevice) throw new Error(t("mobile.chat.attachment.cameraUnavailable"));
+      if (!(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+        mobileAnalytics.track("attachment_action", {
+          action: "select",
+          result: "failed",
+          failure_code: "permission_denied",
+        });
+        reportMobileNotification(undefined, "turn", "alert");
+        showPermissionSheet("camera", t("mobile.chat.attachment.cameraPermission"));
+        return false;
+      }
     } catch (error) {
-      mobileAnalytics.track("attachment_action", {
-        action: "select",
-        result: "failed",
-        failure_code: "operation_failed",
-      });
-      void haptics.notification("error");
-      showFailureAlert(
-        error,
-        "turn",
-        t("mobile.chat.attachment.addFailed"),
-        errorMessage(error, t("mobile.chat.tryAgain")),
-      );
+      reportFailures([error]);
       return false;
     }
     return true;
   }
+  async function scanPages() {
+    if (!(await requestCamera())) return;
+    const pages = await scanDocument().catch(() => {
+      throw new Error(t("mobile.chat.camera.scanFailed"));
+    });
+    if (pages.length === 0) {
+      mobileAnalytics.track("attachment_action", { action: "select", result: "cancelled", attachment_count: 0 });
+      return;
+    }
+    await addScanPages(pages);
+  }
+  async function addScanPages(pages: readonly (string | ScannedPage)[]) {
+    const failures: unknown[] = [];
+    for (const [index, page] of pages.entries()) {
+      try {
+        const scanned = typeof page === "string" ? null : page;
+        const item = await addPhotoFile(
+          scanned?.uri ?? String(page),
+          pages.length === 1 ? "scan.jpg" : `scan-${index + 1}.jpg`,
+        );
+        if (scanned && liveDocumentScanAvailable)
+          scanCrops.current.set(item.id, { source: scanned.source, outline: scanned.outline });
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length > 0) reportFailures(failures);
+  }
+  async function cropScan(id: string, outline: number[][]) {
+    const scan = scanCrops.current.get(id);
+    const current = itemsRef.current.find((item) => item.id === id);
+    if (!scan || !current) return;
+    const uri = await cropPage(scan.source, outline).catch(() => null);
+    if (!uri) throw new Error(t("mobile.chat.scanCrop.failed"));
+    const photo = await smallerPhoto(uri, current.name);
+    const item = prepare(await readFile(photo.uri, current.name));
+    const next = itemsRef.current.map((candidate) => (candidate.id === id ? item : candidate));
+    if (!next.includes(item)) return;
+    await persistItems(next);
+    scanCrops.current.delete(id);
+    scanCrops.current.set(item.id, { source: scan.source, outline });
+  }
   async function choosePhotos() {
     if (itemsRef.current.length >= INPUT_LIMITS.attachments) throw new Error(limitMessage());
-    const result = await ImagePicker.launchImageLibraryAsync({
+    const result = await pickFromLibrary({
       mediaTypes: libraryMediaTypes(),
       allowsMultipleSelection: true,
       quality: 1,
@@ -338,7 +360,7 @@ export function useChatAttachments(
       return add({
         name: "pasted-text.txt",
         mimeType: "text/plain",
-        base64: base64(new TextEncoder().encode(text)),
+        base64: bytesToBase64(new TextEncoder().encode(text)),
       });
     onText(text);
   }
@@ -348,20 +370,13 @@ export function useChatAttachments(
       result: "failed",
       failure_code: "operation_failed",
     });
-    void haptics.notification("error");
     showFailureAlert(
       failures[0],
       "turn",
       t("mobile.chat.attachment.addFailed"),
-      // Each file over the limit gives the same message, so it shows once.
       [...new Set(failures.map((error) => errorMessage(error, t("mobile.chat.tryAgain"))))].join("\n"),
     );
   }
-  /**
-   * Adds what another app shared. Long text becomes a file, as a paste does. Each file is read on its
-   * own, so a refused file does not stop the others, and one alert names each refused file. It gives
-   * the files after the read, and whether a file was refused.
-   */
   async function addShared(
     text: string,
     files: readonly { uri: string; name: string }[],
@@ -378,7 +393,7 @@ export function useChatAttachments(
           await add({
             name: "shared-text.txt",
             mimeType: "text/plain",
-            base64: base64(new TextEncoder().encode(text)),
+            base64: bytesToBase64(new TextEncoder().encode(text)),
           });
         } catch (error) {
           failures.push(error);
@@ -387,8 +402,6 @@ export function useChatAttachments(
       for (const file of files) {
         try {
           if (itemsRef.current.length >= INPUT_LIMITS.attachments) throw new Error(limitMessage());
-          // The caller deletes the copy after this read, so the item keeps the bytes, not the address.
-          // A large file keeps a copy of its own.
           const photo = await smallerPhoto(file.uri, file.name);
           const read = await readFile(photo.uri, photo.name)
             .then(async ({ uri, ...rest }) => {
@@ -430,22 +443,27 @@ export function useChatAttachments(
   const actions = {
     openMenu: (anchor: ChatAttachmentAnchor) => setMenuAnchor(anchor),
     closeMenu: () => setMenuAnchor(null),
-    // Held after the card has left, so the file read, the base64 encode and
-    // the composer's re-render do not land on the frames of its exit. It
-    // reports its own failure, because by then there is no card to show one in.
-    addPhoto: (uri: string) => report(() => addPhotoFile(uri, "photo.jpg")),
+    openCamera: () => setCameraRequest((request) => request + 1),
+    addPhoto: (uri: string) =>
+      report(async () => {
+        await addPhotoFile(uri, "photo.jpg");
+      }),
     choosePhotos: () => report(choosePhotos),
     requestCamera,
+    scanDocument: () => report(scanPages),
+    addScans: (pages: readonly (string | ScannedPage)[]) => report(() => addScanPages(pages)),
+    scanCrop: (id: string): ScanCrop | null => scanCrops.current.get(id) ?? null,
+    cropScan: (id: string, outline: number[][]) => report(() => cropScan(id, outline)),
     chooseFiles: () => report(chooseFiles),
     replace: (id: string) => report(() => replaceItem(id)),
     pasteText,
     addShared,
     remove: (id: string) => {
+      scanCrops.current.delete(id);
       void report(() => persistItems(itemsRef.current.filter((item) => item.id !== id)));
       mobileAnalytics.track("attachment_action", { action: "remove", result: "succeeded", attachment_count: 1 });
     },
     clear: () => replace([]),
-    /** Puts back the files of a message that the person takes back to edit, after any files chosen since. */
     restore: (files: readonly ChatAttachment[]) =>
       replace([
         ...itemsRef.current,
@@ -457,9 +475,14 @@ export function useChatAttachments(
   const [stableActions] = useState(() => ({
     openMenu: (anchor: ChatAttachmentAnchor) => latestActions.current.openMenu(anchor),
     closeMenu: () => latestActions.current.closeMenu(),
+    openCamera: () => latestActions.current.openCamera(),
     addPhoto: (uri: string) => latestActions.current.addPhoto(uri),
     choosePhotos: () => latestActions.current.choosePhotos(),
     requestCamera: () => latestActions.current.requestCamera(),
+    scanDocument: () => latestActions.current.scanDocument(),
+    addScans: (pages: readonly (string | ScannedPage)[]) => latestActions.current.addScans(pages),
+    scanCrop: (id: string) => latestActions.current.scanCrop(id),
+    cropScan: (id: string, outline: number[][]) => latestActions.current.cropScan(id, outline),
     chooseFiles: () => latestActions.current.chooseFiles(),
     replace: (id: string) => latestActions.current.replace(id),
     pasteText: (text: string, onText: (text: string) => void) => latestActions.current.pasteText(text, onText),
@@ -470,8 +493,8 @@ export function useChatAttachments(
     restore: (files: readonly ChatAttachment[]) => latestActions.current.restore(files),
   }));
   return useMemo(
-    () => ({ items, preparing, menuAnchor, menuOpen: menuAnchor !== null, ...stableActions }),
-    [items, preparing, menuAnchor, stableActions],
+    () => ({ items, preparing, menuAnchor, menuOpen: menuAnchor !== null, cameraRequest, ...stableActions }),
+    [items, preparing, menuAnchor, cameraRequest, stableActions],
   );
 }
 

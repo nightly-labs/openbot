@@ -1,0 +1,245 @@
+diff --git a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt b/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
+index 3df9e4a4d92155a00d3f5652d17d20be10bef1c1..9869f006c1a8d0bd3aaccd4264349c2a5de23768 100644
+--- a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
++++ b/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
+@@ -4,6 +4,8 @@ package expo.modules.widgets
+ 
+ import android.annotation.SuppressLint
+ import android.content.Context
++import android.content.Intent
++import android.net.Uri
+ import android.graphics.Color as AndroidColor
+ import androidx.compose.ui.unit.DpSize
+ import androidx.compose.ui.unit.TextUnit
+@@ -67,6 +69,7 @@ import androidx.glance.TintColorFilterParams
+ import androidx.glance.GlanceModifier
+ import androidx.glance.action.clickable
+ import androidx.glance.appwidget.CheckboxDefaults
++import androidx.glance.appwidget.action.actionStartActivity
+ import androidx.glance.appwidget.cornerRadius
+ import androidx.glance.appwidget.EmittableCheckBox
+ import androidx.glance.appwidget.EmittableCircularProgressIndicator
+@@ -419,6 +422,10 @@ private fun ModifierType.toPeekModifier(converterContext: ConverterContext): Gla
+     "background" -> asRecord<BackgroundParams>(converterContext)?.color?.toGlanceColorProvider()
+       ?.let { GlanceModifier.background(it) }
+     "cornerRadius" -> asRecord<CornerRadiusParams>(converterContext)?.let { GlanceModifier.cornerRadius(it.radius.dp) }
++    "widgetURL" -> this["url"]?.asString()?.let { url ->
++      val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(converterContext.applicationContext.packageName)
++      GlanceModifier.clickable(actionStartActivity(intent))
++    }
+     // Unsupported Expo UI modifiers are ignored until they have exact Glance semantics.
+     else -> null
+   } ?: GlanceModifier
+diff --git a/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt b/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
+index edabde8f51b3bd9162b634e46f2f09686c3a3b8a..fe78ea23b7236ea2c128c6ff30c051621bea829f 100644
+--- a/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
++++ b/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
+@@ -25,7 +25,8 @@ internal class ExpoWidgetsPeekWidget(
+     val layout = WidgetsLayoutRegistry.layout(appContext, widgetName)
+       ?: return createErrorRoot("No layout found for $widgetName")
+     val props = WidgetsLayoutRegistry.props(appContext, widgetName)
+-    val environment = getWidgetEnvironment(appContext)
++    val environment = getWidgetEnvironment(appContext) +
++      ("widgetSize" to mapOf("width" to size.width.value.toDouble(), "height" to size.height.value.toDouble()))
+     val node = evaluateLayout(appContext, layout, props, environment)
+ 
+     return node.toPeekRoot(appContext, InteractionSource.Widget(widgetName), size)
+diff --git a/build/Widgets.types.d.ts b/build/Widgets.types.d.ts
+index 4c474bb2730376c8e182159c096a6031da4864de..b29d95f43bbf88baf7884276d1df94b7964bf497 100644
+--- a/build/Widgets.types.d.ts
++++ b/build/Widgets.types.d.ts
+@@ -88,6 +88,10 @@ export type WidgetEnvironment<T extends object | undefined = undefined> = {
+      * @platform iOS 17+
+      */
+     configuration: T;
++    widgetSize?: {
++        width: number;
++        height: number;
++    };
+ };
+ /**
+  * @platform ios
+diff --git a/ios/Widgets/Buttons.swift b/ios/Widgets/Buttons.swift
+index 55fb9b3d5fa04d38ab8c2a8b3de7f7656afc401e..91a16a66f90087b1cb0e9a5f283fee8bb229088b 100644
+--- a/ios/Widgets/Buttons.swift
++++ b/ios/Widgets/Buttons.swift
+@@ -9,29 +9,45 @@ final class ButtonProps: ExpoUI.ButtonProps {
+   @Field var environmentString: String?
+ }
+ 
++public protocol ExpoWidgetsIntentButtonProvider {
++  static func button(target: String, label: AnyView) -> AnyView?
++}
++
+ @available(iOS 17.0, *)
+ struct WidgetButtonView: ExpoSwiftUI.View {
+   @ObservedObject var props: ButtonProps
+ 
+   var body: some View {
+-    SwiftUI.Button(
+-      role: props.role?.toNativeRole(),
+-      intent: WidgetUserInteraction(
+-        source: props.source,
+-        target: props.target,
+-        entryIndex: props.entryIndex,
+-        environmentString: props.environmentString
+-      )
+-    ) {
+-      if let label = props.label {
+-        if let systemImage = props.systemImage {
+-          Label(title: { Text(label) }, icon: { Image(systemName: systemImage) })
+-        } else {
+-          Text(label)
+-        }
++    if let target = props.target,
++      let provider = NSClassFromString("ExpoWidgetsIntentButtons") as? ExpoWidgetsIntentButtonProvider.Type,
++      let button = provider.button(target: target, label: AnyView(content))
++    {
++      button
++    } else {
++      SwiftUI.Button(
++        role: props.role?.toNativeRole(),
++        intent: WidgetUserInteraction(
++          source: props.source,
++          target: props.target,
++          entryIndex: props.entryIndex,
++          environmentString: props.environmentString
++        )
++      ) {
++        content
++      }
++    }
++  }
++
++  @ViewBuilder
++  private var content: some View {
++    if let label = props.label {
++      if let systemImage = props.systemImage {
++        Label(title: { Text(label) }, icon: { Image(systemName: systemImage) })
+       } else {
+-        Children()
++        Text(label)
+       }
++    } else {
++      Children()
+     }
+   }
+ }
+diff --git a/ios/Widgets/Utils.swift b/ios/Widgets/Utils.swift
+index 76b2199c2d3f879463fed5d2bd49038b0428a2e7..70b6475fdb00eda1f25b986f242965cbd16b3e24 100644
+--- a/ios/Widgets/Utils.swift
++++ b/ios/Widgets/Utils.swift
+@@ -121,11 +121,14 @@ func getLiveActivityEnvironment(for environment: EnvironmentValues, in context:
+   var env: [String: Any] = [
+     "colorScheme": "\(environment.colorScheme)",
+     "isLuminanceReduced": environment.isLuminanceReduced,
+-    "isActivityFullscreen": environment.isActivityFullscreen,
++    "isActivityFullscreen": false,
+     "isStale": context.isStale
+   ]
+ 
+   if #available(iOS 18.0, *) {
++    // OpenBot patch: the SDK back-deploys this getter before iOS 17.0 only. iOS 17 WidgetKit does
++    // not export it, so the weak symbol is null there and the widget extension jumps to 0x0.
++    env["isActivityFullscreen"] = environment.isActivityFullscreen
+     env["isActivityUpdateReduced"] = environment.isActivityUpdateReduced
+     env["activityFamily"] = "\(environment.activityFamily)"
+   }
+diff --git a/plugin/build/android/withAndroidWidgetFiles.js b/plugin/build/android/withAndroidWidgetFiles.js
+index 0fcc4a9ece4fa35c507984d0c3bf0bc2e4d4617b..751e6db6810b6ed49027ed1ef183de5ba9138bc2 100644
+--- a/plugin/build/android/withAndroidWidgetFiles.js
++++ b/plugin/build/android/withAndroidWidgetFiles.js
+@@ -122,6 +122,14 @@ const withAndroidWidgetFiles = (config, widgets)=>{
+                     _fs().rmSync(widgetInfoPath);
+                 }
+                 _fs().writeFileSync(_path().join(xmlDirectory, `${(0, _resourceNames.getWidgetInfoResourceName)(widget)}.xml`), createWidgetInfoXml(widget));
++                const previewImage = widget.android?.previewImage;
++                if (previewImage) {
++                    const drawableDirectory = _path().join(projectRoot, 'app/src/main/res/drawable-nodpi');
++                    _fs().mkdirSync(drawableDirectory, {
++                        recursive: true
++                    });
++                    _fs().copyFileSync(_path().resolve(config.modRequest.projectRoot, previewImage), _path().join(drawableDirectory, `${getWidgetPreviewResourceName(widget)}.png`));
++                }
+             }
+             return config;
+         }
+@@ -154,11 +162,12 @@ const createWidgetInfoXml = (widget)=>{
+   android:targetCellHeight="${android.targetCellHeight}"
+   android:updatePeriodMillis="0"
+   android:initialLayout="@layout/expo_widgets_initial_layout"
+-  android:description="@string/${(0, _resourceNames.getWidgetDescriptionResourceName)(widget)}"
++${widget.android?.previewImage ? `  android:previewImage="@drawable/${getWidgetPreviewResourceName(widget)}"\n` : ''}  android:description="@string/${(0, _resourceNames.getWidgetDescriptionResourceName)(widget)}"
+   android:resizeMode="${getWidgetResizeMode(widget)}"
+   android:widgetCategory="home_screen" />
+ `;
+ };
++const getWidgetPreviewResourceName = (widget)=>`${(0, _resourceNames.getWidgetInfoResourceName)(widget)}_preview`;
+ const getWidgetResizeMode = (widget)=>{
+     const resizeMode = widget.android?.resizeMode;
+     switch(resizeMode){
+diff --git a/plugin/src/android/withAndroidWidgetFiles.ts b/plugin/src/android/withAndroidWidgetFiles.ts
+index 3b8f154a3c701a900b5f374a92642ba5b342080c..1c709ee10913b0e0fa11a6e8f76da345c415db59 100644
+--- a/plugin/src/android/withAndroidWidgetFiles.ts
++++ b/plugin/src/android/withAndroidWidgetFiles.ts
+@@ -66,6 +66,16 @@ const withAndroidWidgetFiles: ConfigPlugin<WidgetConfig[]> = (config, widgets) =
+           path.join(xmlDirectory, `${getWidgetInfoResourceName(widget)}.xml`),
+           createWidgetInfoXml(widget)
+         );
++
++        const previewImage = widget.android?.previewImage;
++        if (previewImage) {
++          const drawableDirectory = path.join(projectRoot, 'app/src/main/res/drawable-nodpi');
++          fs.mkdirSync(drawableDirectory, { recursive: true });
++          fs.copyFileSync(
++            path.resolve(config.modRequest.projectRoot, previewImage),
++            path.join(drawableDirectory, `${getWidgetPreviewResourceName(widget)}.png`)
++          );
++        }
+       }
+ 
+       return config;
+@@ -106,12 +116,15 @@ const createWidgetInfoXml = (widget: WidgetConfig): string => {
+   android:targetCellHeight="${android.targetCellHeight}"
+   android:updatePeriodMillis="0"
+   android:initialLayout="@layout/expo_widgets_initial_layout"
+-  android:description="@string/${getWidgetDescriptionResourceName(widget)}"
++${widget.android?.previewImage ? `  android:previewImage="@drawable/${getWidgetPreviewResourceName(widget)}"\n` : ''}  android:description="@string/${getWidgetDescriptionResourceName(widget)}"
+   android:resizeMode="${getWidgetResizeMode(widget)}"
+   android:widgetCategory="home_screen" />
+ `;
+ };
+ 
++const getWidgetPreviewResourceName = (widget: WidgetConfig): string =>
++  `${getWidgetInfoResourceName(widget)}_preview`;
++
+ const getWidgetResizeMode = (widget: WidgetConfig): string => {
+   const resizeMode = widget.android?.resizeMode;
+   switch (resizeMode) {
+diff --git a/plugin/src/types/WidgetConfig.type.ts b/plugin/src/types/WidgetConfig.type.ts
+index 71fc39d8d1e16db09b55716d956109882f787654..082a67dd7751406cc2796b20c21dc3c0e2d8e354 100644
+--- a/plugin/src/types/WidgetConfig.type.ts
++++ b/plugin/src/types/WidgetConfig.type.ts
+@@ -31,6 +31,7 @@ export type WidgetConfig = {
+     targetCellHeight?: number;
+     resizeMode?: 'none' | 'horizontal' | 'vertical' | 'both';
+     initialLayout?: string;
++    previewImage?: string;
+   } | null;
+ };
+ 
+diff --git a/src/Widgets.types.ts b/src/Widgets.types.ts
+index 690d0695c726dd4f260ba3aeb4edb82b9a72cd39..75f49879f029ee94759a39837807a16de4d00397 100644
+--- a/src/Widgets.types.ts
++++ b/src/Widgets.types.ts
+@@ -101,6 +101,10 @@ export type WidgetEnvironment<T extends object | undefined = undefined> = {
+    * @platform iOS 17+
+    */
+   configuration: T;
++  widgetSize?: {
++    width: number;
++    height: number;
++  };
+ };
+ 
+ /**

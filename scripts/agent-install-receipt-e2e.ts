@@ -1,7 +1,3 @@
-// Run: bun scripts/agent-install-receipt-e2e.ts
-// Report: .openbot-build/agent-install-receipt-e2e.json
-// Drives the real agent marketplace service with injected auth, agent and skill boundaries.
-
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -29,10 +25,10 @@ interface ScenarioOptions {
   receiptInterrupt?: boolean;
   receiptFailure?: boolean;
   skillFailure?: boolean;
-  /** Start from a saved copy of an older version, so the install is an update. */
   update?: boolean;
-  /** The saved copy has local changes in a skill of the listing and in a skill the listing dropped. */
   modifiedSkills?: boolean;
+  keptRoutine?: boolean;
+  renamedRoutine?: boolean;
   receiptAttempts?: number;
 }
 
@@ -58,7 +54,6 @@ interface CaseReport {
 
 const decodeReceipt = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({ receiptId: Schema.String })));
 
-// Do not copy messages, stacks, causes or assertion values into diagnostics.
 function failureReason(error: unknown, phase: string): string {
   if (error instanceof assert.AssertionError) return `Assertion failed during ${phase}.`;
   return `An operation failed during ${phase}.`;
@@ -99,8 +94,12 @@ const detail: MarketplaceAgentDetail = {
     },
   ],
 };
+const pausedDetail: MarketplaceAgentDetail = {
+  ...detail,
+  activeRoutineCount: 0,
+  routines: detail.routines.map((routine) => ({ ...routine, active: false })),
+};
 const timezone = "UTC";
-/** A skill that an older version of the listing had, and the newest one dropped. */
 const DROPPED_SKILL_ID = "receipt-dropped-skill";
 const report: { status: "running" | "pass" | "fail"; cases: CaseReport[] } = { status: "running", cases: [] };
 
@@ -125,7 +124,6 @@ function summary(id: string, workspace: string, values: Partial<AgentSummary>): 
   };
 }
 
-/** The saved state of an added agent: its profile, its marketplace source and its routines. */
 function assertSaved(state: Pick<ScenarioState, "agents" | "routines">, agentId: string): AgentSummary {
   const agent = state.agents.get(agentId);
   assert.ok(agent);
@@ -157,11 +155,13 @@ async function scenario(
   const workspace = await mkdtemp(join(tmpdir(), "openbot-agent-receipt-"));
   const agents = new Map<string, AgentSummary>();
   const routines = new Map<string, RoutineInput>();
+  const editedRoutineIds = new Set<string>();
   const skillInstalls: string[] = [];
   const skillUninstalls: string[] = [];
   const receipts: string[] = [];
   let phase = "service setup";
   let receiptAttempts = 0;
+  const listing = options.keptRoutine ? pausedDetail : detail;
   class ReceiptAuth extends CentralAuthManager {
     override requestAuthorized<T>(
       path: string,
@@ -171,14 +171,13 @@ async function scenario(
       return Effect.gen(function* () {
         if (init.method === "GET") {
           assert.equal(path, `/v1/marketplace/agents/${detail.id}/listing`);
-          return decode(detail);
+          return decode(listing);
         }
         assert.equal(init.method, "POST");
         assert.equal(path, `/v1/marketplace/agents/${detail.id}/install`);
         receiptAttempts += 1;
         assert.ok(typeof init.body === "string", "Receipt body must be a string.");
         const { receiptId } = decodeReceipt(init.body);
-        // The receipt is sent only after the agent is saved.
         const saved = [...agents.values()].filter((agent) => agent.marketplaceSource?.listingId === detail.id);
         assert.equal(saved.length, 1);
         assertSaved({ agents, routines }, saved[0]?.id ?? "");
@@ -192,7 +191,18 @@ async function scenario(
   }
   const agentStore: AgentStore = {
     listAgents: () => [...agents.values()],
-    listRoutines: () => [],
+    listRoutines: (agentId) =>
+      [...routines]
+        .filter(([, routine]) => routine.agentId === agentId)
+        .map(([id, { name, instruction, active, schedule }]) => ({
+          id,
+          name,
+          instruction,
+          active,
+          trigger: { schedule },
+          createdAt: "2026-10-01T00:00:00.000Z",
+          updatedAt: editedRoutineIds.has(id) ? "2026-10-02T00:00:00.000Z" : "2026-10-01T00:00:00.000Z",
+        })),
     resolveAvatar: () => null,
     createAgentProfile: (profile) =>
       Effect.sync(() => {
@@ -278,12 +288,17 @@ async function scenario(
       agents.set(old.id, old);
       routines.set(oldRoutineId, {
         agentId: old.id,
-        name: "Old routine",
+        name: options.keptRoutine
+          ? (detail.routines[0]?.name ?? "")
+          : options.renamedRoutine
+            ? "My check"
+            : "Old routine",
         instruction: "Run the old routine.",
         active: true,
-        timezone,
+        timezone: options.keptRoutine ? "Europe/Warsaw" : timezone,
         schedule: { kind: "interval", amount: 1, unit: "hours", anchorAt: "2026-10-01T00:00:00.000Z" },
       });
+      if (options.renamedRoutine) editedRoutineIds.add(oldRoutineId);
       input.agentId = old.id;
     }
     phase = "install";
@@ -329,7 +344,6 @@ function addedAgent(state: ScenarioState, input: InstallMarketplaceAgentInput): 
   return agent;
 }
 
-/** A receipt that dies or is interrupted keeps its error path. The saved agent stays, as before. */
 function keptAfterReceiptError(state: ScenarioState): void {
   assert.ok(Exit.isFailure(state.result));
   assert.equal(state.agents.size, 1);
@@ -343,8 +357,6 @@ await scenario("successful receipt", {}, async (state, input) => {
 });
 await scenario("failed receipt after commit", { receiptFailure: true }, async (state, input) => {
   const agent = addedAgent(state, input);
-  // The listing shows the agent as added, so the user can only open or update it. The same version is
-  // already saved: the service returns the agent and sends no second receipt.
   const again = await Effect.runPromise(
     state.service.install({ ...input, agentId: agent.id, receiptId: randomUUID() }),
   );
@@ -371,12 +383,43 @@ await scenario(
   "update keeps changed skills",
   { update: true, modifiedSkills: true, receiptAttempts: 0 },
   async (state, input) => {
-    // #4907: a skill with local changes made the whole update fail. It now stays as the user left it.
     assert.ok(Exit.isSuccess(state.result));
     const agent = assertSaved(state, input.agentId ?? "");
     assert.equal(agent.marketplaceSource?.versionId, detail.versionId);
     assert.deepEqual(state.skillInstalls, []);
     assert.deepEqual(state.skillUninstalls, []);
+  },
+);
+await scenario(
+  "update keeps an enabled routine",
+  { update: true, keptRoutine: true, receiptAttempts: 0 },
+  async (state, input) => {
+    assert.ok(Exit.isSuccess(state.result));
+    const source = state.agents.get(input.agentId ?? "")?.marketplaceSource;
+    assert.equal(source?.versionId, detail.versionId);
+    assert.equal(source?.routineIds.length, 1);
+    assert.equal(state.routines.size, 1);
+    const kept = state.routines.get(source?.routineIds[0] ?? "");
+    assert.ok(kept);
+    assert.equal(kept.active, true);
+    assert.equal(kept.instruction, "Run the old routine.");
+    assert.equal(kept.timezone, "Europe/Warsaw");
+    assert.deepEqual(kept.schedule, {
+      kind: "interval",
+      amount: 1,
+      unit: "hours",
+      anchorAt: "2026-10-01T00:00:00.000Z",
+    });
+  },
+);
+await scenario(
+  "update keeps a renamed routine",
+  { update: true, renamedRoutine: true, receiptAttempts: 0 },
+  async (state, input) => {
+    assert.ok(Exit.isSuccess(state.result));
+    assertSaved(state, input.agentId ?? "");
+    assert.equal(state.routines.size, 2);
+    assert.ok([...state.routines.values()].some((routine) => routine.name === "My check" && routine.active));
   },
 );
 await scenario("receipt defect", { receiptDefect: true }, async (state) => {

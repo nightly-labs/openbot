@@ -1,10 +1,13 @@
 import { agentProviderDescriptor, isKnownAgentProvider } from "@openbot/contracts/agent-providers";
 import { DEFAULT_AGENT_ACCESS } from "@openbot/contracts/ipc";
 import { ConfirmDialog } from "@openbot/ui";
+import { sidePanelCoversChat } from "@openbot/ui/components/SettingsPanel";
 import { AgentFolderDropOverlay, createAgentFolders } from "@openbot/ui/features/conversation/AgentFolders";
 import { MessageSelectionActions } from "@openbot/ui/features/conversation/SelectionActions";
+import { CoveredVoiceRecording } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
 import { useText } from "@openbot/ui/text";
-import { createEffect, Show } from "solid-js";
+import { Portal } from "@solidjs/web";
+import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { deviceQuoteShortcut } from "../../send-shortcut-preference";
 import { agentFolderCalls } from "./agent-folders-port";
 import { ConversationComposer } from "./ConversationComposer";
@@ -14,9 +17,9 @@ import { ConversationThread } from "./ConversationThread";
 import { ConversationTimeline } from "./ConversationTimeline";
 import { ConversationViewScopeContext, createConversationViewScope } from "./conversation-scope";
 import type { ConversationProps } from "./conversation-types";
+import { lowerSplitShare, sideSplitShare } from "./side-split-layout";
 import { conversationOwnerId } from "./stores/composer-store";
 
-/** @internal Keeps file-drag state active while the pointer moves between conversation descendants. */
 function isDragLeavingConversation(currentTarget: HTMLElement, relatedTarget: EventTarget | null): boolean {
   return !(relatedTarget instanceof Node && currentTarget.contains(relatedTarget));
 }
@@ -31,35 +34,59 @@ export function ConversationView(props: ConversationProps) {
     activeRightPanel,
     sidePanel,
     sidePanelOpen,
+    sideSplits,
     handleChatSearchShortcut,
-    sendSelectionInstruction,
+    sendMessageSelection,
     quoteSelection,
+    conversationPanelElement,
     setConversationPanelElement,
     setDropActive,
     sidePanelWidth,
+    toggleSidePanel,
+    focusComposer,
     submitting,
     sideThreadOpen,
     fastModeConfirmationOpen,
     confirmFastMode,
     cancelFastModeConfirmation,
+    unsavedKeyDialogOpen,
+    saveKeyAndSend,
+    sendWithoutKey,
+    cancelUnsavedKeySend,
+    voicePhase,
+    voiceLevels,
+    voiceElapsedSeconds,
+    stopVoiceRecording,
+    cancelVoiceRecording,
   } = scope;
   const { t } = useText();
-  /**
-   * Each view of the docked side panel makes the same room at the end of the chat, so a change to another tab
-   * does not move the chat.
-   */
   const sidePanelUsesBrowserWidth = () => {
     const mode = activeRightPanel();
     if (mode === "browser") return browserSidebarOpen();
     if (mode === "file-preview") return filePreviewOpen();
     return sidePanelOpen();
   };
+  const [conversationWidth, setConversationWidth] = createSignal(0);
+  onSettled(() => {
+    const element = conversationPanelElement();
+    if (!element) return;
+    const observer = new ResizeObserver(() => setConversationWidth(element.clientWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  });
+  const sidePanelOverlays = () => sidePanelOpen() && !sidePanel().maximized && sidePanelCoversChat(conversationWidth());
+  const closeOverlaidSidePanel = () => {
+    toggleSidePanel();
+    focusComposer();
+  };
+  const sideSplitsShown = () => sidePanelOpen() && sideSplits().length > 0;
+  const sideSplitStyle = () => {
+    const count = sideSplits().length;
+    const share = sideSplitShare(count);
+    const lower = lowerSplitShare();
+    return `; --side-split-count: ${count}${share === null ? "" : `; --side-split-share: ${share}`}${lower === null ? "" : `; --side-split-lower: ${lower}`}`;
+  };
   const folderCalls = agentFolderCalls();
-  /**
-   * A local agent in Workspace only mode can get a folder from a drop on the chat. With wider access a
-   * folder gives it nothing new, except to a provider whose own file tools reach only its folders.
-   * The desktop changes the folders of a local agent only; `agent-folders-v1` is used by the mobile app.
-   */
   function folderDropAgent() {
     const agent = props.agent;
     if (!agent || props.server?.kind !== "local" || props.runtime) return undefined;
@@ -82,8 +109,7 @@ export function ConversationView(props: ConversationProps) {
       <main
         ref={(element) => {
           setConversationPanelElement(element);
-          // In the capture phase, because a folder dropped on the settings panel stops the drop there.
-          element.addEventListener("drop", () => setDropActive(false), { capture: true });
+          element.addEventListener("drop", () => setTimeout(() => setDropActive(false)), { capture: true });
         }}
         aria-label={t("conversation.view.label")}
         onKeyDown={handleChatSearchShortcut}
@@ -94,9 +120,11 @@ export function ConversationView(props: ConversationProps) {
             "browser-panel-active": sidePanelUsesBrowserWidth(),
             "side-panel-docked": sidePanelOpen(),
             "side-panel-maximized": sidePanelOpen() && sidePanel().maximized,
+            "side-panel-overlay": sidePanelOverlays(),
+            "side-panel-split": sideSplitsShown(),
           },
         ]}
-        style={`--settings-panel-width: ${sidePanelWidth()}px; --browser-panel-width: ${sidePanelWidth()}px; --side-panel-width: ${sidePanelWidth()}px`}
+        style={`--settings-panel-width: ${sidePanelWidth()}px; --browser-panel-width: ${sidePanelWidth()}px; --side-panel-width: ${sidePanelWidth()}px${sideSplitStyle()}`}
         onDragEnter={(event) => {
           if (!props.globalOverlayOpen && event.dataTransfer?.types.includes("Files")) setDropActive(true);
         }}
@@ -108,14 +136,13 @@ export function ConversationView(props: ConversationProps) {
         }}
         onDrop={(event) => {
           event.preventDefault();
-          // The desktop preload imports a dropped file; a client with its own runtime imports it here.
           if (props.runtime?.importFiles) void props.runtime.importFiles([...(event.dataTransfer?.files ?? [])]);
         }}
       >
         <MessageSelectionActions
           contextKey={conversationOwnerId(props)}
           disabled={!conversationOwnerId(props) || props.channel?.readOnly() === true || !agentReady() || submitting()}
-          onSend={sendSelectionInstruction}
+          onSend={sendMessageSelection}
           onQuote={quoteSelection}
           quoteShortcut={deviceQuoteShortcut(props.platform)}
         />
@@ -135,15 +162,26 @@ export function ConversationView(props: ConversationProps) {
         <ConversationHeader />
         {props.notice}
 
-        {/* A side thread covers the agent's own chat and its message box. They stay mounted, so the way
-            back keeps their rows and scroll position and does not build the chat again. */}
         <ConversationTimeline />
         <ConversationComposer />
         <Show when={sideThreadOpen()}>
           <ConversationThread />
         </Show>
 
+        <Show when={sidePanelOverlays()}>
+          <div class="side-panel-scrim" aria-hidden="true" onClick={closeOverlaidSidePanel} />
+        </Show>
         <ConversationPanels onOpenUsage={props.onOpenUsage} />
+        <Show when={props.workspaceCovered && voicePhase() === "recording"}>
+          <Portal>
+            <CoveredVoiceRecording
+              levels={voiceLevels()}
+              elapsedSeconds={voiceElapsedSeconds()}
+              onCancel={cancelVoiceRecording}
+              onFinish={stopVoiceRecording}
+            />
+          </Portal>
+        </Show>
         <ConfirmDialog
           open={fastModeConfirmationOpen()}
           tone="default"
@@ -152,6 +190,17 @@ export function ConversationView(props: ConversationProps) {
           confirmLabel={t("composer.fastMode.confirm")}
           onConfirm={confirmFastMode}
           onCancel={cancelFastModeConfirmation}
+        />
+        <ConfirmDialog
+          open={unsavedKeyDialogOpen()}
+          tone="default"
+          title={t("composer.unsavedKey.title")}
+          description={t("composer.unsavedKey.description")}
+          confirmLabel={t("composer.unsavedKey.save")}
+          secondaryLabel={t("composer.unsavedKey.send")}
+          onSecondary={sendWithoutKey}
+          onConfirm={saveKeyAndSend}
+          onCancel={cancelUnsavedKeySend}
         />
       </main>
     </ConversationViewScopeContext>

@@ -8,9 +8,9 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
+import { UnavailableView } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 
-/** The channel picture route of Channel info. Each choice saves at once, so the screen has no save action. */
 export function ChannelPictureScreen() {
   const { t } = useText();
   const params = useLocalSearchParams<{ serverId?: string; channelId?: string }>();
@@ -45,8 +45,12 @@ export function ChannelPictureScreen() {
           {t(state.loading ? "mobile.channel.form.loading" : "mobile.channel.form.gone")}
         </Typography.Paragraph>
       )}
-      {channel && (!online || !current) ? (
-        <Typography.Paragraph>{t("mobile.channel.form.unavailable")}</Typography.Paragraph>
+      {!channel ? null : !online ? (
+        <UnavailableView cause="offline" />
+      ) : !state.supported || !state.canSetPicture ? (
+        <UnavailableView cause="update" />
+      ) : !current ? (
+        <Typography.Paragraph className="text-text-secondary">{t("mobile.channel.form.gone")}</Typography.Paragraph>
       ) : null}
     </SheetScrollView>
   );

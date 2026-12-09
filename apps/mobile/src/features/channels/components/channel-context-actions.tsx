@@ -2,27 +2,22 @@ import { Typography } from "heroui-native";
 import FoldVertical from "lucide-react-native/icons/fold-vertical";
 import SquarePen from "lucide-react-native/icons/square-pen";
 import Trash2 from "lucide-react-native/icons/trash";
-import { useState } from "react";
-import { Alert } from "react-native";
+import { useEffect, useState } from "react";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import type { MobileChannelStore } from "../model/channel-store";
 
 type Action = "clear" | "compact" | "delete";
 
-/**
- * "New conversation", "Compact context" and "Delete history" of a channel, as in the desktop channel
- * settings (`chat-history-v1`). Each member who sees the channel starts a new conversation or
- * compacts; only an owner or admin deletes the history. The host refuses while work of the channel
- * runs or waits, and its reason shows in the alert.
- */
 export function ChannelContextActions({
   serverId,
   channelId,
   channelName,
+  memberKey,
   store,
   available,
   canDeleteHistory,
@@ -30,15 +25,34 @@ export function ChannelContextActions({
   serverId: string;
   channelId: string;
   channelName: string;
+  memberKey: string;
   store: MobileChannelStore;
   available: boolean;
-  /** An owner or admin of the server. The host checks the role again. */
   canDeleteHistory: boolean;
 }) {
   const { t } = useText();
   const [running, setRunning] = useState<Action | null>(null);
-  // The host starts the compaction and answers; the members' providers finish it later.
   const [compactStarted, setCompactStarted] = useState(false);
+  const [compactShown, setCompactShown] = useState(true);
+
+  useEffect(() => {
+    if (!memberKey) {
+      setCompactShown(false);
+      return;
+    }
+    let current = true;
+    store.compactAvailable(serverId, channelId).then(
+      (shown) => {
+        if (current) setCompactShown(shown);
+      },
+      () => {
+        if (current) setCompactShown(true);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [store, serverId, channelId, memberKey]);
 
   function run(action: Action): void {
     setRunning(action);
@@ -55,7 +69,6 @@ export function ChannelContextActions({
         void haptics.notification("success");
       })
       .catch((cause: unknown) => {
-        void haptics.notification("error");
         const text = currentText();
         const [title, body] =
           action === "clear"
@@ -77,7 +90,7 @@ export function ChannelContextActions({
         disclosure={false}
         leading={<RowIcon icon={SquarePen} tone="accent" />}
         onPress={() =>
-          Alert.alert(
+          showConfirmSheet(
             t("mobile.channel.newConversation.confirmTitle", { name: channelName }),
             t("mobile.channel.newConversation.confirmBody"),
             [
@@ -91,17 +104,19 @@ export function ChannelContextActions({
           {t(running === "clear" ? "mobile.channel.newConversation.starting" : "mobile.channel.newConversation.title")}
         </Typography.Paragraph>
       </SettingsRow>
-      <SettingsRow
-        description={t(compactStarted ? "mobile.channel.compact.started" : "mobile.channel.compact.footer")}
-        disabled={disabled}
-        disclosure={false}
-        leading={<RowIcon icon={FoldVertical} tone="accent" />}
-        onPress={() => run("compact")}
-      >
-        <Typography.Paragraph className="text-accent">
-          {t(running === "compact" ? "mobile.channel.compact.compacting" : "mobile.channel.compact.title")}
-        </Typography.Paragraph>
-      </SettingsRow>
+      {compactShown ? (
+        <SettingsRow
+          description={t(compactStarted ? "mobile.channel.compact.started" : "mobile.channel.compact.footer")}
+          disabled={disabled}
+          disclosure={false}
+          leading={<RowIcon icon={FoldVertical} tone="accent" />}
+          onPress={() => run("compact")}
+        >
+          <Typography.Paragraph className="text-accent">
+            {t(running === "compact" ? "mobile.channel.compact.compacting" : "mobile.channel.compact.title")}
+          </Typography.Paragraph>
+        </SettingsRow>
+      ) : null}
       {canDeleteHistory ? (
         <SettingsRow
           description={t("mobile.channel.deleteHistory.footer")}
@@ -109,7 +124,7 @@ export function ChannelContextActions({
           disclosure={false}
           leading={<RowIcon icon={Trash2} tone="danger" />}
           onPress={() =>
-            Alert.alert(
+            showConfirmSheet(
               t("mobile.channel.deleteHistory.confirmTitle", { name: channelName }),
               t("mobile.channel.deleteHistory.confirmBody"),
               [

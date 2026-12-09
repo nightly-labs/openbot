@@ -1,8 +1,8 @@
 import type { AppTextKey } from "@openbot/i18n";
 
-/** The restart blockers that `checkRestartReadiness` reports, as the user reads them. */
 const RESTART_REASON_LABELS: Record<string, AppTextKey> = {
   "agent-turn": "server.update.reason.agentTurn",
+  "background-work": "server.update.reason.agentTurn",
   "queued-delivery": "server.update.reason.queuedDelivery",
   "drain-task": "server.update.reason.drainTask",
   "routine-run": "server.update.reason.routineRun",
@@ -14,9 +14,9 @@ const RESTART_REASON_LABELS: Record<string, AppTextKey> = {
   "browser-control": "server.update.reason.browserControl",
   "update-operation": "server.update.reason.updateOperation",
   initialization: "server.update.reason.initialization",
+  "open-question": "server.update.reason.openQuestion",
 };
 
-/** A reason from a newer version has no label here yet. */
 export function restartReasonKey(reason: string): AppTextKey {
   return RESTART_REASON_LABELS[reason] ?? "server.update.reason.other";
 }

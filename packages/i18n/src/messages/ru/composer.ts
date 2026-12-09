@@ -8,6 +8,15 @@ export const messages = {
   "composer.feedbackFix.body":
     "Исправление отчёта #{number}. Отправьте запрос или отмените, чтобы оставить отчёт как есть.",
   "composer.feedbackFix.cancel": "Отмена",
+  "composer.browserTab.opened": "{name}: страница {title} открыта в браузере.",
+  "composer.browserTab.openedMany": {
+    one: "{name}: в браузере открыта {count} страница.",
+    few: "{name}: в браузере открыты {count} страницы.",
+    many: "{name}: в браузере открыто {count} страниц.",
+    other: "{name}: в браузере открыто {count} страницы.",
+  },
+  "composer.browserTab.open": "Открыть страницу",
+  "composer.browserTab.hide": "Скрыть",
   "composer.providerWait.offlineTitle": "Нет подключения к интернету",
   "composer.providerWait.offline": "{provider} не сможет ответить, пока этот компьютер не подключится к сети.",
   "composer.providerWait.silent": "Время без обновлений от {provider}: {duration}.",
@@ -28,6 +37,12 @@ export const messages = {
   "composer.imageInput.label": "Включить изображения для {model}",
   "composer.imageInput.pending": "Включение…",
   "composer.imageInput.action": "Включить изображения",
+  "composer.imageModel.body":
+    "{model} получает только текст и не видит прикреплённые изображения. {target} умеет читать изображения.",
+  "composer.imageModel.bodyNoTarget":
+    "{model} получает только текст и не видит прикреплённые изображения. Выберите модель, которая умеет читать изображения.",
+  "composer.imageModel.pending": "Переключение…",
+  "composer.imageModel.action": "Взять {target}",
   "composer.usageLimit.credits": "Вы исчерпали лимит тарифа {provider}. Теперь ваши агенты используют ваши кредиты.",
   "composer.usageLimit.creditsResets":
     "Вы исчерпали лимит тарифа {provider}. Ваши агенты используют ваши кредиты до сброса {reset}.",
@@ -53,6 +68,7 @@ export const messages = {
   "composer.picker.noSkills": "У этого агента нет навыков.",
   "composer.picker.noSkillMatch": "Нет навыков по запросу «{query}».",
   "composer.picker.skillsLoadFailed": "Не удалось загрузить навыки.",
+  "composer.picker.skillProblem": "Навык {name} недоступен. {problem} Попросите агента исправить его.",
   "composer.token.attachment": "Открыть прикреплённый файл {name}",
   "composer.token.agent": "Агент {name}",
   "composer.token.skill": "Навык {name}",
@@ -64,6 +80,7 @@ export const messages = {
   "composer.voice.stop": "Остановить запись голоса",
   "composer.voice.cancel": "Отменить запись голоса",
   "composer.voice.preparing": "Загрузка голосовой модели",
+  "composer.voice.starting": "Запуск голосовой записи",
   "composer.voice.requesting": "Запрос доступа к микрофону",
   "composer.voice.transcribing": "Расшифровка голосового запроса",
   "composer.voice.start": "Создать запрос голосом",
@@ -71,6 +88,8 @@ export const messages = {
     "Доступ к микрофону заблокирован. Разрешите OpenBot использовать микрофон в системных настройках.",
   "composer.voice.noMicrophone": "Микрофон недоступен.",
   "composer.voice.startFailed": "OpenBot не удалось начать запись голоса.",
+  "composer.voice.microphoneUnavailable":
+    "OpenBot не удалось открыть микрофон. Закройте другие приложения, которые его используют, проверьте, что он подключён и разрешён в системных настройках, и повторите попытку.",
   "composer.voice.transcribeFailed": "OpenBot не удалось расшифровать эту запись.",
   "composer.reply.toYou": "Ответ на ваше сообщение",
   "composer.reply.toAgent": "Ответ агенту",
@@ -99,11 +118,17 @@ export const messages = {
   "composer.voice.progress": "Загрузка голосовой модели: {progress}%",
   "composer.voice.recording": "Запись голоса",
   "composer.voice.limitSoon": "Запись остановится через {seconds} секунд.",
-  "composer.voice.limitReached": "Запись остановлена: достигнут лимит в 2 минуты. Сказанное уже в сообщении.",
+  "composer.voice.limitReached": "Запись остановлена: достигнут лимит в 10 минут. Сказанное уже в сообщении.",
+  "composer.voice.microphoneStopped": "Микрофон перестал работать. Сказанное до этого момента уже в сообщении.",
+  "composer.voice.languageNotice":
+    "Диктовка сама определяет язык среди 25 европейских языков, например английского. Для другого языка или если ваши слова получаются не на том языке, используйте модель побольше ({size}). Тогда текст появится после остановки.",
+  "composer.voice.languageNotice.action": "Я говорю на другом языке",
   "composer.send.saveQueued": "Сохранить сообщение в очереди",
   "composer.send.voice": "Отправить голосовое сообщение",
   "composer.send.message": "Отправить сообщение",
   "composer.send.answer": "Отправить ответ",
+  "composer.send.nextQuestion": "Следующий вопрос",
+  "composer.send.answers": "Отправить ответы",
   "composer.send.stop": "Остановить агента",
   "composer.send.hint.enter": "Отправить (Enter). Shift+Enter — новая строка.",
   "composer.send.hint.modEnterMac": "Отправить (⌘Enter). Enter — новая строка.",
@@ -129,7 +154,16 @@ export const messages = {
   "composer.voice.prepareFailed": "Не удалось подготовить голосовую модель. Повторите попытку.",
   "composer.voice.noSpeechRecorded": "Речь не записана.",
   "composer.voice.noSpeechDetected": "Речь не обнаружена.",
+  "composer.voice.silentMicrophone": "Микрофон «{microphone}» не передал звук.",
+  "composer.voice.silentMicrophoneUnnamed": "Микрофон не передал звук.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Откройте Системные настройки → Звук и выберите микрофон в разделе «Вход». Также проверьте, что микрофон разрешён в Системные настройки → Конфиденциальность и безопасность → Микрофон.",
+  "composer.voice.silentMicrophoneHelp.windows":
+    "Откройте Параметры → Система → Звук и выберите микрофон в разделе «Ввод».",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Откройте настройки звука компьютера и выберите микрофон как устройство ввода.",
   "composer.voice.readFailed": "Не удалось прочитать ответ вслух.",
+  "composer.voice.languageUnsupported": "Не удалось прочитать ответ вслух. Этот язык пока недоступен.",
   "composer.error.saveEditTryAgain": "Не удалось сохранить это изменение на этом компьютере. Повторите попытку.",
   "composer.error.saveUnconfirmed":
     "Сохранение не подтверждено. Нажмите «Сохранить» ещё раз, чтобы проверить результат.",
@@ -140,9 +174,16 @@ export const messages = {
   "composer.fastMode.confirmDescription":
     "Claude отвечает быстрее, но каждый токен стоит дороже. С подпиской Claude быстрый режим всегда расходует кредиты использования, даже если в тарифе ещё осталось использование.",
   "composer.fastMode.confirm": "Включить",
+  "composer.unsavedKey.title": "Сначала сохранить ключ?",
+  "composer.unsavedKey.description":
+    "Вы ввели ключ в форму, но не сохранили его. Если отправить сообщение сейчас, форма закроется, и ключ будет потерян.",
+  "composer.unsavedKey.save": "Сохранить и отправить",
+  "composer.unsavedKey.send": "Отправить без ключа",
   "composer.context.label": "Контекст заполнен на {percent}",
   "composer.context.labelEstimated": "Контекст заполнен примерно на {percent}",
   "composer.context.labelCompacting": "Сжатие контекста",
+  "composer.context.labelUnknown": "Размер контекста пока неизвестен",
+  "composer.context.unknown": "Размер контекста появится после следующего ответа.",
   "composer.context.title": "Контекст",
   "composer.context.percent": "Заполнено на {percent}",
   "composer.context.tokens": "{used} из {total} токенов",

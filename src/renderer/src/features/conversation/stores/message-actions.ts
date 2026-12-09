@@ -9,9 +9,10 @@ import {
   limitedQuoteText,
   serializeChatTagReference,
 } from "@openbot/contracts/chat-tag-references";
-import type { InstalledSkill, MessageReaction } from "@openbot/contracts/ipc";
+import type { ConversationReaction, InstalledSkill, MessageReaction } from "@openbot/contracts/ipc";
 import type { AgentMessage } from "@openbot/ui/data";
 import { currentText } from "@openbot/ui/text";
+import { createEffect, createStore } from "solid-js";
 import { desktopAnalytics } from "../../../analytics";
 import { writeClipboardText } from "../../../clipboard";
 import { copiedFileRead, copyMessageWithAttachments } from "../composer-clipboard";
@@ -20,7 +21,6 @@ import { conversationRuntime } from "../conversation-runtime";
 import type { ComposerDraft, ConversationProps, ConversationTarget } from "../conversation-types";
 import { conversationOwnerId } from "./composer-store";
 
-// Each member reads the interface language when it is called.
 const { t, errorMessage } = currentText();
 
 export interface MessageActionsDeps {
@@ -41,47 +41,105 @@ export interface MessageActionsDeps {
   setComposerFocusRequest: (update: (current: number) => number) => void;
 }
 
-/** The draft with the text that a visual reply's page wrote at its end. */
 export function draftWithPageText(draft: string, text: string): string {
   const current = draft.trimEnd();
   return current ? `${current}\n${text}` : text;
 }
 
-/**
- * The draft with the page state as a quote of the page at its start. The latest state replaces the one
- * before it, and empty text removes it. Undefined when the draft does not change.
- */
 export function draftWithPageContext(draft: string, messageId: string, text: string): string | undefined {
   const quote = text.trim() ? serializeChatTagReference("quote", limitedQuoteText(text), messageId) : "";
   const shown = chatTagReferences(draft).find((reference) => reference.kind === "quote" && reference.id === messageId);
   if (!shown && !quote) return undefined;
-  // A removed quote takes the space that the editor put after it.
   const end = shown && !quote && draft[shown.end] === " " ? shown.end + 1 : shown?.end;
   return shown ? `${draft.slice(0, shown.start)}${quote}${draft.slice(end)}` : `${quote} ${draft}`;
 }
 
+interface PendingReaction {
+  emoji: MessageReaction | null;
+  baseline: string;
+  requests: number;
+  latest: number;
+}
+
+function reactionState(message: AgentMessage | undefined): string {
+  return JSON.stringify([message?.reaction ?? null, message?.reactions ?? [], message?.reactionSummary?.emojis ?? []]);
+}
+
+function withUserReaction(message: AgentMessage, emoji: MessageReaction | null): AgentMessage {
+  const shown: ConversationReaction[] = message.reactions?.length
+    ? message.reactions
+    : message.reaction
+      ? [{ emoji: message.reaction, actor: { kind: "user" } }]
+      : [];
+  const ownIndex = shown.findIndex((reaction) => reaction.actor.kind === "user");
+  const others = shown.filter((reaction) => reaction.actor.kind !== "user");
+  if (!emoji) return { ...message, reaction: null, reactions: others };
+  const at = ownIndex < 0 ? others.length : ownIndex;
+  return {
+    ...message,
+    reaction: emoji,
+    reactions: [...others.slice(0, at), { emoji, actor: { kind: "user" } }, ...others.slice(at)],
+  };
+}
+
 export function createMessageActions(deps: MessageActionsDeps) {
+  const [pendingReactions, setPendingReactions] = createStore<Record<string, PendingReaction>>({});
+  let reactionRequests = 0;
+  const serverMessage = (messageId: string) => deps.props.messages.find((message) => message.id === messageId);
+
+  function withPendingReaction(message: AgentMessage): AgentMessage {
+    const pending = pendingReactions[message.id];
+    if (!pending || (pending.requests === 0 && reactionState(message) !== pending.baseline)) return message;
+    return withUserReaction(message, pending.emoji);
+  }
+
+  createEffect(
+    () =>
+      Object.entries(pendingReactions)
+        .filter(([id, entry]) => entry.requests === 0 && reactionState(serverMessage(id)) !== entry.baseline)
+        .map(([id]) => id),
+    (confirmed) => {
+      if (confirmed.length === 0) return;
+      setPendingReactions((pending) => {
+        for (const id of confirmed) delete pending[id];
+      });
+    },
+  );
+
+  function holdReaction(messageId: string, emoji: MessageReaction | null, baseline: string) {
+    reactionRequests += 1;
+    const request = reactionRequests;
+    setPendingReactions((pending) => {
+      pending[messageId] = { emoji, baseline, requests: (pending[messageId]?.requests ?? 0) + 1, latest: request };
+    });
+    return request;
+  }
+
+  function settleReaction(messageId: string, request: number, failed: boolean): void {
+    const server = serverMessage(messageId);
+    setPendingReactions((pending) => {
+      const entry = pending[messageId];
+      if (!entry) return;
+      if (!server || (failed && entry.latest === request)) {
+        delete pending[messageId];
+        return;
+      }
+      entry.requests -= 1;
+      if (entry.requests === 0) entry.baseline = reactionState(server);
+    });
+  }
+
   function replyToMessage(message: AgentMessage) {
     deps.updateCurrentDraft({ replyToMessageId: message.id });
     deps.setOpenReactionMessageId(null);
-    // The user replies to type, so the caret goes to the composer.
     deps.setComposerFocusRequest((value) => value + 1);
   }
 
-  /**
-   * Puts the text that a visual reply's page wrote at the end of the draft. The user reads it and
-   * sends it, so a page never sends a message itself.
-   */
   function addPageText(text: string) {
     deps.updateCurrentDraft({ text: draftWithPageText(deps.currentDraft().text, text) });
     deps.setComposerFocusRequest((value) => value + 1);
   }
 
-  /**
-   * Keeps the state that a visual reply's page gave as a quote of the page at the start of the draft,
-   * so the user sees it and the next message sends it. The page's latest state replaces the one before
-   * it, and empty text removes it.
-   */
   function setPageContext(message: AgentMessage, text: string) {
     const next = draftWithPageContext(deps.currentDraft().text, message.id, text);
     if (next !== undefined) deps.updateCurrentDraft({ text: next });
@@ -94,14 +152,17 @@ export function createMessageActions(deps: MessageActionsDeps) {
     const analytics = desktopAnalytics.scope();
     deps.setOpenReactionMessageId(null);
     deps.setExpandedEmojiMessageId(null);
+    const request = holdReaction(message.id, emoji, reactionState(serverMessage(message.id) ?? message));
     try {
       await conversationRuntime(deps.props).agent.setMessageReaction({
         agentId,
         messageId: message.id,
         emoji,
       });
+      settleReaction(message.id, request, false);
       analytics.track("reaction_action", { action: emoji ? "add" : "remove", result: "succeeded" });
     } catch (error) {
+      settleReaction(message.id, request, true);
       analytics.track("reaction_action", {
         action: emoji ? "add" : "remove",
         result: "failed",
@@ -111,7 +172,6 @@ export function createMessageActions(deps: MessageActionsDeps) {
     }
   }
 
-  /** The text of a message as the reader sees it: names in place of agent, skill and attachment markers. */
   function messageText(message: AgentMessage): string {
     const attachmentNames = new Map((message.attachments ?? []).map((attachment) => [attachment.id, attachment.name]));
     const agentNames = new Map(deps.props.agents.map((agent) => [agent.id, agent.name]));
@@ -153,8 +213,6 @@ export function createMessageActions(deps: MessageActionsDeps) {
   }
 
   function removeAttachment(id: string) {
-    // A pending Save keeps its attachment IDs for retry. Do not change or discard them,
-    // but only in the edited conversation: the pending state survives agent/server switches.
     const target = deps.currentTarget();
     if (
       target &&
@@ -182,6 +240,7 @@ export function createMessageActions(deps: MessageActionsDeps) {
     addPageText,
     setPageContext,
     reactToMessage,
+    withPendingReaction,
     copyMessage,
     messageText,
     removeAttachment,

@@ -1,9 +1,3 @@
-import type { Effect } from "effect";
-import type { RemoteWorkflowError } from "../remote-service-effects";
-// Access, auto-approve and skills of one agent, and adding an agent from the marketplace or a
-// shared template. On a joined server they belong to the host, so the request goes there, and the
-// host answers only an owner or admin.
-
 import {
   type AddedAgent,
   type AgentAdminSettings,
@@ -14,7 +8,9 @@ import {
   decodeAgentAdminSettings,
   decodeAgentBackupModelSettings,
   decodeAgentBrowserProfile,
+  decodeAgentBuiltinMemorySettings,
   decodeAgentDefaultsOverview,
+  decodeAgentMemorySourceSettings,
   decodeAgentPlanCardSettings,
   decodeAgentSpeedSettings,
   decodeBrowserComputerSharing,
@@ -38,9 +34,11 @@ import {
   parseUpdateAgentAdminSettingsInput,
   parseUpdateAgentBackupModelsInput,
   parseUpdateAgentBrowserProfileInput,
+  parseUpdateAgentBuiltinMemoryInput,
   parseUpdateAgentDefaultsInput,
   parseUpdateAgentFastModeInput,
   parseUpdateAgentHostSettingsInput,
+  parseUpdateAgentMemorySourceInput,
   parseUpdateAgentNewChatInput,
   parseUpdateAgentPlanCardInput,
   parseUpdateBrowserProfileInput,
@@ -51,6 +49,10 @@ import {
   AGENT_BACKUP_MODELS_CAPABILITY,
   AGENT_BACKUP_MODELS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-backup-models-v1";
+import {
+  AGENT_BUILTIN_MEMORY_CAPABILITY,
+  AGENT_BUILTIN_MEMORY_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-builtin-memory-v1";
 import { AGENT_DEFAULTS_CAPABILITY, AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
 import {
   AGENT_FAST_MODE_CAPABILITY,
@@ -61,6 +63,10 @@ import {
   AGENT_HOST_SETTINGS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-host-settings-v1";
 import { AGENT_INSTALL_CAPABILITY, AGENT_INSTALL_ROUTES } from "@openbot/contracts/team-protocol/agent-install-v1";
+import {
+  AGENT_MEMORY_SOURCE_CAPABILITY,
+  AGENT_MEMORY_SOURCE_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_NEW_CHAT_CAPABILITY, AGENT_NEW_CHAT_ROUTES } from "@openbot/contracts/team-protocol/agent-new-chat-v1";
 import {
   AGENT_PLAN_CARD_CAPABILITY,
@@ -83,8 +89,10 @@ import {
 } from "@openbot/contracts/team-protocol/browser-proxies-v1";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { GITHUB_SKILLS_CAPABILITY, GITHUB_SKILLS_ROUTES } from "@openbot/contracts/team-protocol/github-skills-v1";
+import { SKILL_LIBRARY_CAPABILITY, SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
 import { SKILLS_ADMIN_CAPABILITY, SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { sourceText } from "@openbot/i18n/source";
+import type { Effect } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { AgentAdminSettingsService } from "../agent-admin-settings";
 import type { AgentDefaultsSettingsService } from "../agent-defaults-settings";
@@ -95,14 +103,17 @@ import type { BrowserProfileService } from "../browser-profile-service";
 import {
   decodeAgentHostSettingsFromHost,
   decodeGithubSkillSourceFromHost,
+  decodeLibrarySkillsFromHost,
   decodeRemoteAgentFastModeSettings,
   decodeRemoteAgentNewChatSettings,
 } from "../remote-agent-decoding";
 import { acceptEmpty, type ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
+import type { RemoteWorkflowError } from "../remote-service-effects";
 import type { SkillMarketplaceService } from "../skill-marketplace-service";
 import { parseInstallAgentTemplate, parsePublishAgentTemplate } from "./agent-template-handlers";
 import {
+  parseDeleteLibrarySkills,
   parseInstallMarketplaceAgent,
   parseInstallSkill,
   parseSetEnabledSkill,
@@ -129,7 +140,10 @@ interface AgentAdminIpcDependencies {
   hostSettings: AgentHostSettingsService;
   defaultsSettings: AgentDefaultsSettingsService;
   browserProfiles: BrowserProfileService;
-  skills: Pick<SkillMarketplaceService, "listInstalled" | "install" | "uninstall" | "setEnabled" | "readGithub">;
+  skills: Pick<
+    SkillMarketplaceService,
+    "listInstalled" | "install" | "uninstall" | "setEnabled" | "readGithub" | "listLibrary" | "deleteLibrarySkills"
+  >;
   marketplaceAgents: Pick<AgentMarketplaceService, "install">;
   agentTemplates: Pick<AgentTemplateService, "install" | "preview" | "publish" | "unpublish">;
   remoteServers: AgentAdminRemoteServers;
@@ -159,6 +173,12 @@ export function agentAdminIpcHandlers({
 
   function remoteSkills<T>(serverId: string, path: string, body: unknown, decoder: ResponseDecoder<T>): Promise<T> {
     if (!remoteServers.supportsCapability(serverId, SKILLS_ADMIN_CAPABILITY))
+      throw new Error(sourceText("error.agent.skillsLocalOnly"));
+    return runCauseEffect(remoteServers.request(serverId, path, decoder, { method: "POST", body }));
+  }
+
+  function remoteLibrary<T>(serverId: string, path: string, body: unknown, decoder: ResponseDecoder<T>): Promise<T> {
+    if (!remoteServers.supportsCapability(serverId, SKILL_LIBRARY_CAPABILITY))
       throw new Error(sourceText("error.agent.skillsLocalOnly"));
     return runCauseEffect(remoteServers.request(serverId, path, decoder, { method: "POST", body }));
   }
@@ -213,6 +233,22 @@ export function agentAdminIpcHandlers({
       updateAgentPlanCard: scopedHandler(parseUpdateAgentPlanCardInput, {
         local: (input) => runCauseEffect(hostSettings.updatePlanCard(input)),
         remote: (input, serverId) => remotePlanCard(serverId, AGENT_PLAN_CARD_ROUTES.update, input),
+      }),
+      getAgentBuiltinMemory: scopedHandler((value) => requireString(value, "agentId"), {
+        local: (agentId) => hostSettings.readBuiltinMemory(agentId),
+        remote: (agentId, serverId) => remoteBuiltinMemory(serverId, AGENT_BUILTIN_MEMORY_ROUTES.settings, { agentId }),
+      }),
+      updateAgentBuiltinMemory: scopedHandler(parseUpdateAgentBuiltinMemoryInput, {
+        local: (input) => runCauseEffect(hostSettings.updateBuiltinMemory(input)),
+        remote: (input, serverId) => remoteBuiltinMemory(serverId, AGENT_BUILTIN_MEMORY_ROUTES.update, input),
+      }),
+      getAgentMemorySource: scopedHandler((value) => requireString(value, "agentId"), {
+        local: (agentId) => hostSettings.readMemorySource(agentId),
+        remote: (agentId, serverId) => remoteMemorySource(serverId, AGENT_MEMORY_SOURCE_ROUTES.settings, { agentId }),
+      }),
+      updateAgentMemorySource: scopedHandler(parseUpdateAgentMemorySourceInput, {
+        local: (input) => runCauseEffect(hostSettings.updateMemorySource(input)),
+        remote: (input, serverId) => remoteMemorySource(serverId, AGENT_MEMORY_SOURCE_ROUTES.update, input),
       }),
       getAgentFastMode: scopedHandler((value) => requireString(value, "agentId"), {
         local: (agentId) => hostSettings.readFastMode(agentId),
@@ -270,7 +306,6 @@ export function agentAdminIpcHandlers({
       }),
       listBrowserProxies: scopedQueryHandler({
         local: () => browserProfiles.listProxies(),
-        // Null: the host has no proxy routes, so the settings show no proxy choice.
         remote: (serverId) =>
           remoteServers.supportsCapability(serverId, BROWSER_PROXIES_CAPABILITY)
             ? remoteBrowserProxies(serverId, BROWSER_PROXIES_ROUTES.list, {}, decodeBrowserProxyList)
@@ -289,7 +324,6 @@ export function agentAdminIpcHandlers({
         local: (input) => runCauseEffect(browserProfiles.setProfileProxy(input)),
         remote: (input, serverId) => remoteBrowserProxies(serverId, BROWSER_PROXIES_ROUTES.profile, input, acceptEmpty),
       }),
-      // This computer's own server has no computer proxy of this computer: its pages already use it.
       getBrowserComputerSharing: scopedQueryHandler({
         local: () => null,
         remote: (serverId) => remoteServers.browserComputerSharing(serverId),
@@ -302,7 +336,6 @@ export function agentAdminIpcHandlers({
       }),
       listBrowserTabProfiles: scopedQueryHandler({
         local: () => browserProfiles.tabProfiles(),
-        // A host without the capability shows no label: its tabs are all in its one shared session.
         remote: (serverId) =>
           remoteServers.supportsCapability(serverId, BROWSER_PROFILES_CAPABILITY)
             ? remoteBrowserProfiles(serverId, BROWSER_PROFILES_ROUTES.tabs, {}, decodeHostBrowserTabProfiles)
@@ -335,6 +368,14 @@ export function agentAdminIpcHandlers({
         remote: (input, serverId) =>
           remoteSkills(serverId, SKILLS_ADMIN_ROUTES.setEnabled, input, decodeRemoteInstalledSkill),
       }),
+      listLibrarySkills: scopedQueryHandler({
+        local: () => runCauseEffect(skills.listLibrary()),
+        remote: (serverId) => remoteLibrary(serverId, SKILL_LIBRARY_ROUTES.list, {}, decodeLibrarySkillsFromHost),
+      }),
+      deleteLibrarySkills: scopedHandler(parseDeleteLibrarySkills, {
+        local: (input) => runCauseEffect(skills.deleteLibrarySkills(input.skillIds)),
+        remote: (input, serverId) => remoteLibrary(serverId, SKILL_LIBRARY_ROUTES.delete, input, acceptEmpty),
+      }),
       readGithubSkills: scopedHandler((value) => requireString(value, "link", 2048), {
         local: (link) => runCauseEffect(skills.readGithub(link)),
         remote: (link, serverId) => {
@@ -350,8 +391,6 @@ export function agentAdminIpcHandlers({
       }),
       addMarketplaceAgent: scopedHandler(parseInstallMarketplaceAgent, {
         local: async (input) => addedAgent(await runCauseEffect(marketplaceAgents.install(input))),
-        // agent-install-v1 only adds a new agent, so an update goes to its own route: dropping the id
-        // would add a copy instead of updating.
         remote: (input, serverId) =>
           input.agentId === undefined
             ? remoteAdd(serverId, AGENT_INSTALL_ROUTES.marketplace, input)
@@ -368,8 +407,6 @@ export function agentAdminIpcHandlers({
       }),
       publishAgentTemplate: scopedHandler(parsePublishAgentTemplate, {
         local: (input) => runCauseEffect(agentTemplates.publish(input)),
-        // The host publishes with its own account. A card too large for the wire is left out, as the
-        // web client does.
         remote: ({ agentId, card }, serverId) =>
           remotePublish(
             serverId,
@@ -411,7 +448,6 @@ export function agentAdminIpcHandlers({
     );
   }
 
-  // A joined server has no browser profile routes yet.
   function remoteBrowserProfiles<A>(serverId: string, path: string, body: unknown, decode: ResponseDecoder<A>) {
     if (!remoteServers.supportsCapability(serverId, BROWSER_PROFILES_CAPABILITY))
       throw new Error(sourceText("error.team.agentSettingsUnsupported"));
@@ -436,6 +472,22 @@ export function agentAdminIpcHandlers({
     return runCauseEffect(remoteServers.request(serverId, path, decodeAgentPlanCardSettings, { method: "POST", body }));
   }
 
+  function remoteBuiltinMemory(serverId: string, path: string, body: unknown) {
+    if (!remoteServers.supportsCapability(serverId, AGENT_BUILTIN_MEMORY_CAPABILITY))
+      throw new Error(sourceText("error.team.agentSettingsUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, path, decodeAgentBuiltinMemorySettings, { method: "POST", body }),
+    );
+  }
+
+  function remoteMemorySource(serverId: string, path: string, body: unknown) {
+    if (!remoteServers.supportsCapability(serverId, AGENT_MEMORY_SOURCE_CAPABILITY))
+      throw new Error(sourceText("error.team.agentSettingsUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, path, decodeAgentMemorySourceSettings, { method: "POST", body }),
+    );
+  }
+
   function remoteNewChat(serverId: string, path: string, body: unknown) {
     if (!remoteServers.supportsCapability(serverId, AGENT_NEW_CHAT_CAPABILITY))
       throw new Error(sourceText("error.team.agentSettingsUnsupported"));
@@ -444,10 +496,6 @@ export function agentAdminIpcHandlers({
     );
   }
 
-  /**
-   * Reads, or with `update` changes, the fast mode of an agent on a joined server: on `agent-speed-v1`,
-   * or on `agent-fast-mode-v1` from an older host, which has no Ultrafast.
-   */
   async function remoteFastMode(
     serverId: string,
     { agentId }: { agentId: string },

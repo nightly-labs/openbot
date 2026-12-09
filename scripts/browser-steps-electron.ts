@@ -38,6 +38,11 @@ const scriptSchema = z.object({
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
   response.setHeader("Content-Type", "text/html; charset=utf-8");
+  if (url.pathname === "/stalled-image" || url.pathname === "/never-commit") return;
+  if (url.pathname === "/slow-instances") {
+    setTimeout(() => response.end("Instances: vm-1, vm-2"), 2_500);
+    return;
+  }
   if (url.pathname === "/list") response.end(listPage(Number(url.searchParams.get("page") ?? "1")));
   else if (url.pathname in PAGES) response.end(PAGES[url.pathname]);
   else response.end(formPage());
@@ -75,7 +80,6 @@ async function main(): Promise<void> {
       focusable: false,
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
     });
-    // The site memories that the host reads, by agent and host name, for the site-memories phase.
     const siteMemoryReads: { agentId: string; hostname: string }[] = [];
     let siteMemoriesOn = false;
     browser = new BrowserHost(window, join(fixtureRoot, "downloads"), join(fixtureRoot, "tabs.json"), {
@@ -137,7 +141,6 @@ async function main(): Promise<void> {
     assert.equal(searched.outcome.status, "completed");
     assert.equal(searched.outcome.steps, 4);
     assert.equal(searched.outcome.value, "Result: openbot");
-    // Each snapshot raises the revision by one: one final capture, none per step.
     assert.equal(searched.outcome.snapshot?.revision, form.revision + 1, "Script steps took snapshots of their own.");
     recordCases("script-runs-steps-in-order", "script-takes-one-final-snapshot");
 
@@ -186,7 +189,6 @@ async function main(): Promise<void> {
     await held.contents.executeJavaScript(
       "new Promise((resolve) => { const ready = () => (window.fixtureFinish ? resolve() : requestAnimationFrame(ready)); ready(); })",
     );
-    // The take waits in the tab queue behind the running step, so it is not awaited here.
     const take = Effect.runFork(host.takeUserControl(held.tab.id, { kind: "local" }));
     await held.contents.executeJavaScript("window.fixtureFinish('done')");
     const heldOutcome = await holding;
@@ -197,8 +199,6 @@ async function main(): Promise<void> {
     host.releaseUserControl(held.tab.id);
     recordCases("script-stops-at-user-control");
 
-    // The person takes the tab during the last step: the script is done, but the final snapshot is
-    // refused. The result keeps the value, so that the agent does not run the steps again.
     await held.contents.executeJavaScript("delete window.fixtureFinish");
     const late = runScript({
       tabId: held.tab.id,
@@ -278,7 +278,6 @@ async function main(): Promise<void> {
       [1, 2, 3].flatMap((page) => [1, 2, 3].map((item) => `item-${page}-${item}`)),
     );
     assert.equal(looped.outcome.log?.length, 2);
-    // Each navigation also raises the revision: two pages, then the one final capture.
     assert.equal(looped.outcome.snapshot?.revision, list.revision + 3, "Script steps took snapshots.");
     recordCases("script-loops-across-pages", "script-returns-value", "script-keeps-log", "script-one-final-snapshot");
 
@@ -298,7 +297,6 @@ async function main(): Promise<void> {
     assert.deepEqual(isolated.outcome.value, ["undefined", "undefined", "undefined", "undefined"]);
     recordCases("script-has-no-host-access");
 
-    // A timer is a host sleep step, so it waits through a navigation as well.
     const slept = await runScript({
       tabId: list.tab.id,
       finalSnapshot: false,
@@ -331,7 +329,6 @@ async function main(): Promise<void> {
     assert.deepEqual(waited.outcome.value, [null, "yes", true], waited.outcome.error);
     recordCases("script-evaluate-undefined-is-null", "script-waits-for-page-function");
 
-    // The forms that models write from other libraries wait for the same conditions.
     const guessed = await runScript({
       tabId: list.tab.id,
       finalSnapshot: false,
@@ -370,7 +367,6 @@ async function main(): Promise<void> {
     ]);
     recordCases("script-accepts-guessed-wait-forms", "script-targets-take-nth");
 
-    // "present" after a selector waits for the element, not for the selector as page text.
     const presence = await runScript({
       tabId: list.tab.id,
       finalSnapshot: false,
@@ -384,7 +380,6 @@ async function main(): Promise<void> {
     assert.equal(presence.outcome.value, true, presence.outcome.error);
     recordCases("script-waits-for-present-selector");
 
-    // The sandbox has no page globals: the error says where they are.
     const pageGlobal = await runScript({
       tabId: list.tab.id,
       finalSnapshot: false,
@@ -401,8 +396,6 @@ async function main(): Promise<void> {
     assert.match(snakeHelper.outcome.error ?? "", /helpers use camelCase: waitFor/u);
     recordCases("script-names-the-sandbox-for-page-globals", "script-names-camel-case-helpers");
 
-    // Scripts resolve the links that they read, as in a browser, and can navigate to a URL object.
-    // location is the tab address after each step, and it is read-only.
     const resolved = await runScript({
       tabId: list.tab.id,
       finalSnapshot: false,
@@ -435,7 +428,6 @@ async function main(): Promise<void> {
     ]);
     recordCases("script-resolves-urls", "script-reads-tab-location");
 
-    // A wait needs one match: each of these targets matches several elements of the list page.
     const waitedForMany = await runScript({
       tabId: list.tab.id,
       finalSnapshot: false,
@@ -528,7 +520,7 @@ async function main(): Promise<void> {
     measurements.skeletonNavigateMs = skeleton.ms;
     recordCases("snapshot-waits-for-skeleton");
     await readPage("navigate", { tabId: settleTab.id, url: `${origin}/stuck-skeleton` });
-    const stuckAgain = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
+    const stuckAgain = await readPage("snapshot", { tabId: settleTab.id, image: "never", full: true });
     assert(stuckAgain.ms < 1_500, `A page that keeps its skeleton waited again: ${stuckAgain.ms} ms.`);
     measurements.stuckSkeletonSecondSnapshotMs = stuckAgain.ms;
     recordCases("snapshot-waits-once-per-document");
@@ -539,12 +531,10 @@ async function main(): Promise<void> {
     assert.equal(interstitial.page.challenge?.status, "cleared");
     measurements.interstitialNavigateMs = interstitial.ms;
     recordCases("snapshot-waits-for-interstitial");
-    // The interstitial of a site can load a long consent banner; it is still the check.
     const longInterstitial = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/long-challenge` });
     assert.equal(longInterstitial.page.url, `${origin}/form`, "The snapshot did not wait for a long interstitial.");
     assert.equal(longInterstitial.page.challenge?.status, "cleared");
     recordCases("snapshot-waits-for-long-interstitial");
-    // A page that redirects during the first read of `open` still comes back as a page.
     const redirected = await readPage("open", { url: `${origin}/redirect-during-read` });
     assert.equal(redirected.page.url, `${origin}/form`, "`open` did not read the page after the redirect.");
     await call("close_tab", { tabId: redirected.page.tabId });
@@ -556,15 +546,14 @@ async function main(): Promise<void> {
     assert.equal(ordinary.page.challenge, undefined, "A long page that mentions a captcha read as a check.");
     recordCases("snapshot-reports-interactive-check", "snapshot-ignores-long-page");
     const stuckCheck = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/stuck-challenge` });
-    // navigate stops its wait at its own timeout; the next read waits only the rest of the 15 s.
     assert.equal(stuckCheck.page.challenge?.status, "checking", "A check with wait time left asked for a person.");
-    const stuckCheckRest = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
+    const stuckCheckRest = await readPage("snapshot", { tabId: settleTab.id, image: "never", full: true });
     assert.equal(stuckCheckRest.page.challenge?.status, "needs-user", "A check that stayed did not ask for a person.");
     assert(
       stuckCheck.ms + stuckCheckRest.ms < 20_000,
       `The reads of one check waited more than once: ${stuckCheck.ms} + ${stuckCheckRest.ms} ms.`,
     );
-    const stuckCheckAgain = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
+    const stuckCheckAgain = await readPage("snapshot", { tabId: settleTab.id, image: "never", full: true });
     assert.equal(stuckCheckAgain.page.challenge?.status, "needs-user");
     assert(stuckCheckAgain.ms < 3_000, `A check that stayed waited again: ${stuckCheckAgain.ms} ms.`);
     measurements.stuckChallengeSecondSnapshotMs = stuckCheckAgain.ms;
@@ -575,8 +564,7 @@ async function main(): Promise<void> {
     const offer = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/checkbox-captcha` });
     assert.equal(offer.page.challenge?.status, "click-once", "A checkbox check did not offer its click.");
     await call("click", { tabId: settleTab.id, target: offerSchema.parse(offer.raw).challenge.target });
-    const passed = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
-    // The check passed before or while the read waited.
+    const passed = await readPage("snapshot", { tabId: settleTab.id, image: "never", full: true });
     assert(
       passed.page.challenge === undefined || passed.page.challenge.status === "cleared",
       `The clicked checkbox did not pass the check: ${passed.page.challenge?.status}`,
@@ -590,7 +578,7 @@ async function main(): Promise<void> {
       "A Turnstile frame in a closed shadow root did not offer its click.",
     );
     await call("click", { tabId: settleTab.id, target: offerSchema.parse(shadowOffer.raw).challenge.target });
-    const shadowPassed = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
+    const shadowPassed = await readPage("snapshot", { tabId: settleTab.id, image: "never", full: true });
     assert(
       shadowPassed.page.challenge === undefined || shadowPassed.page.challenge.status === "cleared",
       `The clicked checkbox in a closed shadow root did not pass the check: ${shadowPassed.page.challenge?.status}`,
@@ -606,14 +594,14 @@ async function main(): Promise<void> {
     const stuckOffer = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/stuck-checkbox-captcha` });
     assert.equal(stuckOffer.page.challenge?.status, "click-once");
     await call("click", { tabId: settleTab.id, target: offerSchema.parse(stuckOffer.raw).challenge.target });
-    const stuckClick = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
+    const stuckClick = await readPage("snapshot", { tabId: settleTab.id, image: "never", full: true });
     assert.equal(
       stuckClick.page.challenge?.status,
       "needs-user",
       "A check that stayed after its click did not ask for a person.",
     );
     assert(stuckClick.ms < 10_000, `The read after the click waited too long: ${stuckClick.ms} ms.`);
-    const stuckClickAgain = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
+    const stuckClickAgain = await readPage("snapshot", { tabId: settleTab.id, image: "never", full: true });
     assert.equal(stuckClickAgain.page.challenge?.status, "needs-user", "A document offered its click twice.");
     assert(stuckClickAgain.ms < 3_000, `A check that stayed after its click waited again: ${stuckClickAgain.ms} ms.`);
     measurements.stuckCheckboxSecondSnapshotMs = stuckClickAgain.ms;
@@ -621,7 +609,6 @@ async function main(): Promise<void> {
 
     phase("modal");
     const modal = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/modal` });
-    // A fact for the modal-first decision, not a requirement.
     measurements.modalOutsideButtonInSnapshot = names(modal.page).includes("Outside");
     assert(names(modal.page).includes("Inside"), "The modal button is missing.");
     recordCases("snapshot-reads-modal");
@@ -646,7 +633,7 @@ async function main(): Promise<void> {
     assert.equal(again, undefined, "A second page of the same site showed its memories again in one turn.");
     recordCases("site-memories-once-per-turn");
     turnId = "site-turn-2";
-    const nextTurn = await siteMemoriesOf("snapshot", { tabId: settleTab.id, image: "never" });
+    const nextTurn = await siteMemoriesOf("snapshot", { tabId: settleTab.id, image: "never", full: true });
     assert.equal(nextTurn?.length, 1, "A new turn did not show the site memories.");
     recordCases("site-memories-again-next-turn");
     siteMemoriesOn = false;
@@ -658,7 +645,7 @@ async function main(): Promise<void> {
     const gone = new Promise<void>((resolve) => crashing.contents.once("render-process-gone", () => resolve()));
     crashing.contents.forcefullyCrashRenderer();
     await gone;
-    const recovered = await readPage("snapshot", { tabId: crashing.tab.id, image: "never" });
+    const recovered = await readPage("snapshot", { tabId: crashing.tab.id, image: "never", full: true });
     assert.equal(recovered.page.url, `${origin}/form`);
     assert(names(recovered.page).includes("Search"), "The crashed page did not load again.");
     assert(
@@ -687,9 +674,69 @@ async function main(): Promise<void> {
     measurements.crashedScriptMs = Date.now() - crashStarted;
     assert(measurements.crashedScriptMs < 15_000, "A crashed script waited for its deadline.");
     recordCases("crashed-script-stops");
+
+    const toolCrashStarted = Date.now();
+    const pendingEvaluate = call("evaluate", {
+      tabId: crashing.tab.id,
+      expression: "new Promise((resolve) => { window.fixtureEvaluate = resolve; })",
+      awaitPromise: true,
+    });
+    await crashing.contents.executeJavaScript(
+      "new Promise((resolve) => { const ready = () => (window.fixtureEvaluate ? resolve() : requestAnimationFrame(ready)); ready(); })",
+    );
+    crashing.contents.forcefullyCrashRenderer();
+    const crashedEvaluate = await pendingEvaluate;
+    measurements.crashedToolMs = Date.now() - toolCrashStarted;
+    assert.equal(crashedEvaluate.success, false, "A tool call on a crashed page did not fail.");
+    assert(text(crashedEvaluate).includes("The page crashed"), text(crashedEvaluate));
+    assert(measurements.crashedToolMs < 15_000, "A tool call on a crashed page waited for its deadline.");
+    recordCases("crashed-tool-call-stops");
     await close(crashing.tab.id);
 
-    // A new host with a short sweep: of the idle tabs, only the 3 most recently used stay loaded.
+    phase("busy-page-after-navigation");
+    const busy = await open("/form");
+    const busyStarted = Date.now();
+    const busyNavigate = await call("navigate", {
+      tabId: busy.tab.id,
+      url: `${origin}/busy-on-load`,
+      timeoutMs: 3_000,
+    });
+    measurements.busyNavigateMs = Date.now() - busyStarted;
+    assert.equal(busyNavigate.success, false, "A navigation to a page that never answers did not fail.");
+    assert(text(busyNavigate).includes("OpenBot stopped the page"), text(busyNavigate));
+    assert(busy.contents.isCrashed(), "The page that never answers kept its renderer.");
+    assert(measurements.busyNavigateMs < 30_000, "Stopping the page that never answers took too long.");
+    const afterBusy = await readPage("navigate", { tabId: busy.tab.id, url: `${origin}/form` });
+    assert(names(afterBusy.page).includes("Search"), "The tab did not load a page after the stopped page.");
+    recordCases("navigation-timeout-stops-busy-page", "tab-loads-after-busy-page-stops");
+    await close(busy.tab.id);
+
+    phase("slow-committed-page");
+    const slow = await open("/form");
+    const slowNavigate = await call("navigate", {
+      tabId: slow.tab.id,
+      url: `${origin}/slow-console`,
+      timeoutMs: 1_000,
+    });
+    assert.equal(slowNavigate.success, true, text(slowNavigate));
+    const slowPage = z
+      .object({ url: z.string(), loading: z.boolean() })
+      .parse(parseBrowserToolText(text(slowNavigate)));
+    assert.equal(slowPage.url, `${origin}/slow-console`);
+    assert.equal(slowPage.loading, true, "A committed page that still loads did not report loading.");
+    const listed = await call("wait_for", { tabId: slow.tab.id, text: "Instances: vm-1", timeoutMs: 10_000 });
+    assert.equal(listed.success, true, text(listed));
+    recordCases("navigate-keeps-committed-page-loading", "committed-page-finishes-its-requests");
+    const neverCommits = await call("navigate", {
+      tabId: slow.tab.id,
+      url: `${origin}/never-commit`,
+      timeoutMs: 1_000,
+    });
+    assert.equal(neverCommits.success, false, "A navigation that never committed did not fail.");
+    assert.equal(slow.contents.isLoading(), false, "A navigation that never committed kept loading.");
+    recordCases("navigate-stops-uncommitted-page");
+    await close(slow.tab.id);
+
     phase("tab-sleep");
     await runCauseEffect(host.destroy());
     const sleepy = new BrowserHost(window, join(fixtureRoot, "downloads"), join(fixtureRoot, "sleep-tabs.json"), {
@@ -702,6 +749,7 @@ async function main(): Promise<void> {
         : new Promise<void>((resolve) => contents.once("destroyed", () => resolve()));
     const loaded: Electron.WebContents[] = [];
     let firstTabId: string | undefined;
+    await runCauseEffect(sleepy.setVisible({ visible: true, bounds: { x: 0, y: 0, width: 800, height: 600 } }));
     for (const index of [1, 2, 3, 4, 5]) {
       const url = `${origin}/form?tab=${index}`;
       const tab = await runCauseEffect(sleepy.open(url, "fixture-thread", "fixture-agent"));
@@ -712,7 +760,6 @@ async function main(): Promise<void> {
     }
     const [first, second, ...newest] = loaded;
     assert(first && second, "Missing sleep tabs.");
-    // The fifth tab is the active one, so it is in use; the first of the four idle tabs is past the cap.
     await unloaded(first);
     assert(!second.isDestroyed() && newest.every((item) => !item.isDestroyed()), "A tab within the cap slept.");
     recordCases("idle-tabs-past-cap-sleep");
@@ -723,7 +770,6 @@ async function main(): Promise<void> {
     );
     const woken = snapshotSchema.parse(parseBrowserToolText(text(wokenResult)));
     assert.equal(woken.url, `${origin}/form?tab=1`, "A slept tab did not load its page again.");
-    // The address is the same, so only this note tells the agent that its page state is gone (#8833).
     const unloadNote = (result: DynamicToolResult) =>
       result.contentItems.some((item) => item.type === "inputText" && item.text.includes("unloaded to free memory"));
     assert(unloadNote(wokenResult), "A woken tab did not tell the agent that its page was unloaded.");
@@ -734,13 +780,56 @@ async function main(): Promise<void> {
       "The unload note came again on the next call.",
     );
     recordCases("slept-tab-tells-agent-once");
-    // The woken tab is now the most recently used one, so the second tab is past the cap.
     await unloaded(second);
     assert(
       newest.every((item) => !item.isDestroyed()),
       "A tab within the cap slept after another tab woke.",
     );
     recordCases("slept-tab-wakes-on-next-call");
+
+    const openSleepTab = async (path: string) => {
+      const url = `${origin}${path}`;
+      const tab = await runCauseEffect(sleepy.open(url, "fixture-thread", "fixture-agent"));
+      const contents = webContents.getAllWebContents().find((item) => !item.isDestroyed() && item.getURL() === url);
+      assert(contents, `Missing contents of ${path}.`);
+      return { tab, contents };
+    };
+    const draft = await openSleepTab("/draft");
+    const typedDraft = await runCauseEffect(
+      sleepy.handleDynamicTool(
+        params("type", { tabId: draft.tab.id, target: { kind: "css", selector: "#draft" }, text: "Unsent post" }),
+      ),
+    );
+    assert.equal(typedDraft.success, true, text(typedDraft));
+    const typedQuery = await runCauseEffect(
+      sleepy.handleDynamicTool(
+        params("type", { tabId: draft.tab.id, target: { kind: "css", selector: "#query" }, text: "group rules" }),
+      ),
+    );
+    assert.equal(typedQuery.success, true, text(typedQuery));
+    const later: Electron.WebContents[] = [];
+    for (const index of [1, 2, 3, 4, 5, 6]) later.push((await openSleepTab(`/form?later=${index}`)).contents);
+    const [firstLater, secondLater] = later;
+    assert(firstLater && secondLater, "Missing later sleep tabs.");
+    await unloaded(firstLater);
+    await unloaded(secondLater);
+    assert(!draft.contents.isDestroyed(), "A tab with unsent text slept.");
+    assert.equal(
+      await draft.contents.executeJavaScript("document.querySelector('#draft').textContent"),
+      "Unsent post",
+      "A tab with unsent text lost its text.",
+    );
+    assert.equal(
+      await draft.contents.executeJavaScript(
+        "Object.getOwnPropertyNames(globalThis).some((name) => name.toLowerCase().includes('openbot'))",
+      ),
+      false,
+      "The page can see the edit watcher.",
+    );
+    recordCases("tab-with-unsent-text-stays-loaded", "page-cannot-see-the-edit-watcher");
+    await draft.contents.executeJavaScript("document.querySelector('#draft').textContent = ''");
+    await unloaded(draft.contents);
+    recordCases("tab-sleeps-after-its-text-is-cleared", "search-text-does-not-keep-a-tab-loaded");
 
     const report = {
       status: "passed",
@@ -757,6 +846,7 @@ async function main(): Promise<void> {
     await mkdir(dirname(reportPath), { recursive: true });
     await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
   } catch (error) {
+    process.stderr.write(`Browser steps fixture failed in ${currentPhase}: ${redactText(String(error))}\n`);
     await mkdir(dirname(reportPath), { recursive: true });
     await writeFile(
       reportPath,
@@ -775,7 +865,6 @@ async function main(): Promise<void> {
 
 function phase(name: string): void {
   currentPhase = name;
-  // Machine-readable: phase receipts contain no page data.
   process.stdout.write(`${JSON.stringify({ runId, phase: name, status: "running" })}\n`);
 }
 
@@ -787,12 +876,25 @@ function recordCases(...names: string[]): void {
 }
 
 const PAGES: Record<string, string> = {
+  "/draft": `<!doctype html><meta charset="utf-8"><title>Draft</title>
+    <form role="search"><input id="query" aria-label="Search"></form>
+    <div id="draft" contenteditable="true" role="textbox" aria-label="Post"></div>`,
+  "/busy-on-load": `<!doctype html><meta charset="utf-8"><title>Busy</title><script>for (;;) {}</script>`,
   "/skeleton": `<!doctype html><meta charset="utf-8"><title>Skeleton</title>
     <main><div class="skeleton" aria-busy="true" style="width:240px;height:40px;background:#ddd"></div></main>
     <script>
       setTimeout(() => {
         document.querySelector("main").innerHTML = "<button type='button'>Loaded</button>";
       }, 1200);
+    </script>`,
+  "/slow-console": `<!doctype html><meta charset="utf-8"><title>Console</title>
+    <header>Console header</header><main id="list">Loading instances</main>
+    <img src="/stalled-image" alt="">
+    <script>
+      fetch("/slow-instances")
+        .then((response) => response.text())
+        .then((list) => (document.querySelector("#list").textContent = list))
+        .catch(() => (document.querySelector("#list").textContent = "Instances failed"));
     </script>`,
   "/stuck-skeleton": `<!doctype html><meta charset="utf-8"><title>Stuck</title>
     <div class="skeleton" style="width:240px;height:40px;background:#ddd"></div><button type="button">Stay</button>`,
@@ -816,7 +918,6 @@ const PAGES: Record<string, string> = {
   "/stuck-checkbox-captcha": checkboxCaptchaPage(false),
   "/shadow-checkbox-captcha": checkboxCaptchaPage(true, true),
   "/self-passing-turnstile": checkboxCaptchaPage(false, false, true),
-  // A click anywhere in the widget tells the page; the fixture page decides whether the check passes.
   "/challenges.cloudflare.com/turnstile": `<!doctype html><meta charset="utf-8">
     <body style="margin:0"><label style="display:block;height:65px;padding-left:16px">
     <input type="checkbox" style="margin-top:20px">Verify you are human</label>
@@ -829,8 +930,6 @@ const PAGES: Record<string, string> = {
     <script>document.querySelector("dialog").showModal();</script>`,
 };
 
-// Turnstile puts its frame in a closed shadow root, so only CDP finds it. A widget that passes by
-// itself gets its token without a click.
 function checkboxCaptchaPage(passes: boolean, shadow = false, selfPass = false): string {
   const frame = `<iframe src="/challenges.cloudflare.com/turnstile" style="width:300px;height:65px;border:0"></iframe>`;
   return `<!doctype html><meta charset="utf-8"><title>Security check</title>

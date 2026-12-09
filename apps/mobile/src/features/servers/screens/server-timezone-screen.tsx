@@ -3,6 +3,8 @@ import { Typography } from "heroui-native";
 import Check from "lucide-react-native/icons/check";
 import { useMemo, useState } from "react";
 import { useCSSVariable } from "uniwind";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { knownTimeZones, matchTimeZones, timeZoneLabel } from "@/features/servers/model/time-zones";
 import { useServerTimezone } from "@/features/servers/model/use-server-timezone";
 import {
@@ -11,18 +13,14 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@/features/settings/components/settings-content";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { haptics } from "@/shared/lib/haptics";
+import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
-/** A search shows this many zones at most, so the page needs no virtualized list. */
 const MATCH_LIMIT = 50;
 
-/**
- * Server settings > Timezone: the zone of a routine that an agent creates when neither the tool call
- * nor the sender's message names one (`host-timezone-v1`). Without a search the page shows
- * Automatic, the saved zone, this phone's zone and UTC. The host checks the role and the zone again.
- */
 export function ServerTimezoneScreen() {
   const { t, errorMessage } = useText();
   const accent = String(useCSSVariable("--openbot-accent"));
@@ -30,19 +28,24 @@ export function ServerTimezoneScreen() {
   const { available, query, save } = useServerTimezone(serverId);
   const [search, setSearch] = useState("");
   const [pending, setPending] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { failure, fail, clear } = useSaveFailure();
   const zones = useMemo(knownTimeZones, []);
   const settings = query.data;
-  if (!available || !settings)
+  if (!available)
+    return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageServerTimezone(serverId)} />;
+  if (!settings)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!available
-            ? t("mobile.server.settings.timezoneUnavailable")
-            : query.isError
-              ? errorMessage(query.error, t("mobile.server.settings.timezoneLoadFailed"))
-              : t("mobile.server.settings.timezoneLoading")}
-        </SettingsNote>
+        {query.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.settings.timezoneLoadFailed")}
+            error={query.error}
+            retrying={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
+        ) : (
+          <SettingsNote>{t("mobile.server.settings.timezoneLoading")}</SettingsNote>
+        )}
       </SettingsContent>
     );
   const phoneZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -53,14 +56,13 @@ export function ServerTimezoneScreen() {
     if (pending !== null || zone === settings?.timezone) return;
     void haptics.selection();
     setPending(zone ?? "");
-    setError(null);
+    clear();
     save(zone)
       .then(() => {
         void haptics.notification("success");
       })
       .catch((cause: unknown) => {
-        void haptics.notification("error");
-        setError(errorMessage(cause, t("mobile.server.settings.timezoneSaveFailed")));
+        fail(cause, errorMessage(cause, t("mobile.server.settings.timezoneSaveFailed")));
       })
       .finally(() => setPending(null));
   }
@@ -74,7 +76,7 @@ export function ServerTimezoneScreen() {
         disabled={pending !== null}
         disclosure={false}
         supportingText={supportingText}
-        trailing={selected ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+        trailing={selected ? <Check size={18} color={accent} /> : null}
         onPress={() => choose(zone)}
       >
         <Typography.Paragraph numberOfLines={1}>{label}</Typography.Paragraph>
@@ -94,11 +96,6 @@ export function ServerTimezoneScreen() {
         value={search}
         onChangeText={setSearch}
       />
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="-mt-4 px-4 text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
       {results ? (
         <SettingsSection
           footer={
@@ -123,6 +120,7 @@ export function ServerTimezoneScreen() {
           )}
         </SettingsSection>
       )}
+      <SaveError failure={failure} className="px-4" />
     </SettingsContent>
   );
 }

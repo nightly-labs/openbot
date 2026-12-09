@@ -1,8 +1,3 @@
-/**
- * The DOM half of the sidebar drag: what it queries, what it measures, and the drag card it builds.
- * Kept apart from the model so the geometry can be produced in one place and read as plain values.
- */
-
 import type {
   ChatDragSlot,
   DragSlot,
@@ -11,13 +6,6 @@ import type {
   SidebarDragGeometry,
 } from "./sidebar-drag-model";
 
-/**
- * Everything `measureSidebarDragSlots` asks the list for. Each name is emitted by exactly one JSX
- * site: `sectionRegion` by the People and agent sections, `chatRow` by the agent and channel rows, `personRow`
- * by the people section, `pinnedTile` by the pinned group. Renaming one here without renaming the
- * emitter leaves an empty slot map behind: the drag starts, tracks nothing and drops nowhere, and
- * no test fails loudly on it.
- */
 export const SIDEBAR_DRAG_SELECTORS = {
   chatRow: "[data-chat-id]",
   closedBody: ".sidebar-section-collapse[data-collapsed]",
@@ -29,7 +17,6 @@ export const SIDEBAR_DRAG_SELECTORS = {
   sectionRegion: "[data-section-id]",
 } as const;
 
-/** One pass over the list: every slot cache plus the two rectangles the drop resolver guards on. */
 export interface SidebarDragMeasurement {
   chats: Map<string, ChatDragSlot>;
   geometry: SidebarDragGeometry;
@@ -38,12 +25,17 @@ export interface SidebarDragMeasurement {
   sections: Map<string, SectionDragSlot>;
 }
 
-/**
- * The empty pin area slides open inside the pinned group, which clips it. Its own box has the full
- * height from the first frame, so it would cover the rows that have not moved down yet.
- */
+function layoutBounds(element: HTMLElement): DOMRect {
+  const bounds = element.getBoundingClientRect();
+  const transform = getComputedStyle(element).transform;
+  if (!transform || transform === "none") return bounds;
+  const shift = new DOMMatrixReadOnly(transform);
+  if (shift.m41 === 0 && shift.m42 === 0) return bounds;
+  return new DOMRect(bounds.left - shift.m41, bounds.top - shift.m42, bounds.width, bounds.height);
+}
+
 function visiblePinnedBounds(group: HTMLElement, target: HTMLElement): DOMRect {
-  const bounds = target.getBoundingClientRect();
+  const bounds = layoutBounds(target);
   if (target === group) return bounds;
   const clip = group.getBoundingClientRect();
   const top = Math.max(bounds.top, clip.top);
@@ -69,9 +61,8 @@ export function measureSidebarDragSlots(
   for (const section of list.querySelectorAll<HTMLElement>(SIDEBAR_DRAG_SELECTORS.sectionRegion)) {
     const sectionId = section.dataset.sectionId;
     if (!sectionId || isInClosedSection(section)) continue;
-    const bounds = section.getBoundingClientRect();
+    const bounds = layoutBounds(section);
     const header = section.querySelector<HTMLElement>(":scope > header");
-    // A stuck header is not at the top of its section, so its line comes from its style, not its box.
     const headerStyle = header ? getComputedStyle(header) : null;
     const stickOffset = headerStyle?.position === "sticky" ? Number.parseFloat(headerStyle.top) : Number.NaN;
     sections.set(sectionId, {
@@ -90,7 +81,7 @@ export function measureSidebarDragSlots(
   for (const row of list.querySelectorAll<HTMLElement>(SIDEBAR_DRAG_SELECTORS.chatRow)) {
     const chatId = row.dataset.chatId;
     if (!chatId || isInClosedSection(row)) continue;
-    const bounds = row.getBoundingClientRect();
+    const bounds = layoutBounds(row);
     chats.set(chatId, {
       bottom: bounds.bottom,
       centerY: bounds.top + bounds.height / 2,
@@ -104,7 +95,7 @@ export function measureSidebarDragSlots(
   for (const row of list.querySelectorAll<HTMLElement>(SIDEBAR_DRAG_SELECTORS.personRow)) {
     const memberId = row.dataset.personId;
     if (!memberId) continue;
-    const bounds = row.getBoundingClientRect();
+    const bounds = layoutBounds(row);
     people.set(memberId, {
       bottom: bounds.bottom,
       centerY: bounds.top + bounds.height / 2,
@@ -116,7 +107,7 @@ export function measureSidebarDragSlots(
   for (const item of list.querySelectorAll<HTMLElement>(SIDEBAR_DRAG_SELECTORS.pinnedTile)) {
     const key = item.dataset.pinnedKey;
     if (!key) continue;
-    const bounds = item.getBoundingClientRect();
+    const bounds = layoutBounds(item);
     pinned.push({
       bottom: bounds.bottom,
       centerX: bounds.left + bounds.width / 2,
@@ -130,15 +121,10 @@ export function measureSidebarDragSlots(
   return { chats, geometry, people, pinned, sections };
 }
 
-/**
- * A closed section keeps its rows and its folders in the DOM, at a height of zero. They take no drop,
- * so a drop there goes to the closed section itself.
- */
 function isInClosedSection(element: HTMLElement): boolean {
   return Boolean(element.parentElement?.closest(SIDEBAR_DRAG_SELECTORS.closedBody));
 }
 
-/** Takes the drop highlight off every section and off the pinned group. */
 export function clearSidebarDragDecorations(list: HTMLElement | undefined): void {
   list?.querySelector(SIDEBAR_DRAG_SELECTORS.pinnedGroup)?.classList.remove("sidebar-pinned-group-agent-drop-target");
   for (const section of list?.querySelectorAll<HTMLElement>(SIDEBAR_DRAG_SELECTORS.section) ?? []) {

@@ -13,18 +13,29 @@ import {
   ORDER_KEY_DESC,
   ORDERED_THREAD_MESSAGES,
 } from "./database/conversation-queries";
+import { supersedeAggregateEvents } from "./database/database-core";
+import { cachedStatement } from "./database/statement-cache";
 import type { OpenBotDatabase } from "./openbot-database";
 
 export type { ConversationMarkerExclusions } from "./database/conversation-queries";
 
-/** The rows that make a chat unread, by the rule that the apps use to move the read mark. */
 const UNREAD_FILTER = [
   "author != 'user'",
   ...READ_EXCLUDED_ITEM_TYPES.map((itemType) => `COALESCE(item_type, '') != '${itemType}'`),
   ...READ_EXCLUDED_ITEM_TYPE_PREFIXES.map((prefix) => `COALESCE(item_type, '') NOT LIKE '${prefix}%'`),
 ].join(" AND ");
 
+const UNREAD_MEMO_CURSORS_PER_THREAD = 64;
+const UNREAD_MEMO_THREADS = 4096;
+
+interface ThreadUnreadMemo {
+  readonly changeSequence: number | null;
+  readonly states: Map<string | null, ConversationReadState>;
+}
+
 export class ConversationReadStore {
+  readonly #unreadMemo = new Map<string, ThreadUnreadMemo>();
+
   constructor(readonly database: OpenBotDatabase) {}
 
   listStates(
@@ -121,11 +132,6 @@ export class ConversationReadStore {
     return this.#withSupportedCursor(snapshot.threadId, stateFromSnapshot(snapshot, nextThroughMessageId), options);
   }
 
-  /**
-   * Marks a database boundary without loading the thread messages. The public conversation reader
-   * uses this for marker actions because a marker can target a message older than the working
-   * cache. The ordering key keeps the monotonic cursor rule from the snapshot implementation.
-   */
   markReadForThread(
     memberId: string,
     threadId: string | null,
@@ -134,8 +140,6 @@ export class ConversationReadStore {
   ): ConversationReadState {
     if (!threadId) return emptyReadState();
     const requestedKey = throughMessageId ? this.#messageOrderKey(threadId, throughMessageId) : undefined;
-    // A device can name a message the thread does not hold: a queued message that is not saved yet,
-    // or one that was cancelled or removed. The cursor stays, and the next mark moves it.
     if (throughMessageId && !requestedKey) return this.readStateForThread(memberId, threadId, options);
     const stored = this.#storedCursor(threadId, memberId);
     let nextThroughMessageId = throughMessageId;
@@ -148,15 +152,10 @@ export class ConversationReadStore {
 
   markUnread(memberId: string, snapshot: ConversationSnapshot): ConversationReadState {
     if (!snapshot.threadId) return emptyReadState();
-    // Explicit user action only. Ordinary read acknowledgements remain monotonic.
     this.#saveCursor(snapshot.threadId, memberId, null, "marked");
     return stateFromSnapshot(snapshot, null);
   }
 
-  /**
-   * Marks a thread unread without reading its message rows. With `fromMessageId`, that message and
-   * the messages after it are unread: the cursor moves back to the message shown before it.
-   */
   markUnreadForThread(
     memberId: string,
     threadId: string | null,
@@ -168,7 +167,6 @@ export class ConversationReadStore {
     if (fromMessageId && !fromKey) throw new Error(sourceText("error.backend.readBoundaryUnavailable"));
     const throughMessageId = fromKey ? this.#messageBefore(threadId, fromKey) : null;
     this.#saveCursor(threadId, memberId, throughMessageId, "marked");
-    // The answer names a mark that the reader's client holds, as a read does.
     return this.#withSupportedCursor(threadId, this.#stateFromDatabase(threadId, throughMessageId), options);
   }
 
@@ -184,12 +182,11 @@ export class ConversationReadStore {
   }
 
   #storedCursor(threadId: string, memberId: string): string | null | undefined {
-    const row = this.database.connection
-      .prepare(
-        `SELECT through_message_id FROM projection_thread_reads
-         WHERE thread_id = ? AND member_id = ?`,
-      )
-      .get(threadId, memberId);
+    const row = cachedStatement(
+      this.database.connection,
+      `SELECT through_message_id FROM projection_thread_reads
+       WHERE thread_id = ? AND member_id = ?`,
+    ).get(threadId, memberId);
     if (row === undefined) return undefined;
     if (!isDynamicRecord(row)) {
       throw new Error("The stored conversation read state is malformed.");
@@ -201,23 +198,20 @@ export class ConversationReadStore {
 
   #messageExists(threadId: string, messageId: string): boolean {
     return Boolean(
-      this.database.connection
-        .prepare(
-          `SELECT 1 FROM projection_thread_messages
-           WHERE thread_id = ? AND message_id = ? LIMIT 1`,
-        )
-        .get(threadId, messageId),
+      cachedStatement(
+        this.database.connection,
+        `SELECT 1 FROM projection_thread_messages
+         WHERE thread_id = ? AND message_id = ? LIMIT 1`,
+      ).get(threadId, messageId),
     );
   }
 
-  /** Where a message is in the shown order, which pages use too: a cursor is read through what was shown. */
   #messageOrderKey(threadId: string, messageId: string): MessageOrderKey | undefined {
-    const row = this.database.connection
-      .prepare(
-        `${ORDERED_THREAD_MESSAGES}
-         SELECT ${ORDER_KEY_COLUMNS} FROM ordered WHERE message_id = ?`,
-      )
-      .get(threadId, messageId);
+    const row = cachedStatement(
+      this.database.connection,
+      `${ORDERED_THREAD_MESSAGES}
+       SELECT ${ORDER_KEY_COLUMNS} FROM ordered WHERE message_id = ?`,
+    ).get(threadId, messageId);
     if (row === undefined) return undefined;
     if (
       !isDynamicRecord(row) ||
@@ -278,18 +272,33 @@ export class ConversationReadStore {
   }
 
   #stateFromDatabase(threadId: string, throughMessageId: string | null): ConversationReadState {
+    if (this.database.connection.isTransaction) return this.#unreadStateFromDatabase(threadId, throughMessageId);
+    const changeSequence = this.database.threadMessageChangeSequence(threadId);
+    let memo = this.#unreadMemo.get(threadId);
+    if (memo?.changeSequence !== changeSequence) {
+      memo = { changeSequence, states: new Map() };
+      if (this.#unreadMemo.size >= UNREAD_MEMO_THREADS) this.#unreadMemo.clear();
+      this.#unreadMemo.set(threadId, memo);
+    }
+    const known = memo.states.get(throughMessageId);
+    if (known) return { ...known };
+    const state = this.#unreadStateFromDatabase(threadId, throughMessageId);
+    if (memo.states.size >= UNREAD_MEMO_CURSORS_PER_THREAD) memo.states.clear();
+    memo.states.set(throughMessageId, state);
+    return { ...state };
+  }
+
+  #unreadStateFromDatabase(threadId: string, throughMessageId: string | null): ConversationReadState {
     const boundaryKey = throughMessageId ? this.#messageOrderKey(threadId, throughMessageId) : undefined;
     const afterBoundary = boundaryKey ? `AND (${ORDER_KEY_COLUMNS}) > (?, ?, ?, ?, ?, ?, ?)` : "";
     const parameters = boundaryKey ? [threadId, ...boundaryKey] : [threadId];
-    // One pass over the ordered thread: the first unread row carries the count of all of them.
-    const firstRow = this.database.connection
-      .prepare(
-        `${ORDERED_THREAD_MESSAGES}
-         SELECT message_id, COUNT(*) OVER () AS unread_count FROM ordered
-         WHERE 1 = 1 ${afterBoundary} AND ${UNREAD_FILTER}
-         ORDER BY ${ORDER_KEY_COLUMNS} LIMIT 1`,
-      )
-      .get(...parameters);
+    const firstRow = cachedStatement(
+      this.database.connection,
+      `${ORDERED_THREAD_MESSAGES}
+       SELECT message_id, COUNT(*) OVER () AS unread_count FROM ordered
+       WHERE 1 = 1 ${afterBoundary} AND ${UNREAD_FILTER}
+       ORDER BY ${ORDER_KEY_COLUMNS} LIMIT 1`,
+    ).get(...parameters);
     if (firstRow === undefined) return { unreadCount: 0, firstUnreadMessageId: null, throughMessageId };
     if (!isDynamicRecord(firstRow) || !isString(firstRow.message_id) || !isNumber(firstRow.unread_count)) {
       throw new Error("The conversation unread count is malformed.");
@@ -336,8 +345,6 @@ export class ConversationReadStore {
     if (this.#storedCursor(threadId, memberId) === throughMessageId) return;
     const updatedAt = new Date().toISOString();
     this.database.dispatch(
-      // A cursor can be visited again after an explicit mark-unread. Do not reuse
-      // an old command receipt and silently skip the next read/unread transition.
       `thread-read:${event}:${threadId}:${memberId}:${randomUUID()}`,
       [
         {
@@ -348,7 +355,9 @@ export class ConversationReadStore {
           occurredAt: updatedAt,
         },
       ],
-      (db) => {
+      (db, sequences) => {
+        const sequence = sequences[0];
+        if (sequence !== undefined) supersedeAggregateEvents(db, "thread-read", `${threadId}:${memberId}`, sequence);
         db.prepare(
           `INSERT INTO projection_thread_reads (
              thread_id, member_id, through_message_id, updated_at
@@ -377,7 +386,6 @@ function stateFromSnapshot(snapshot: ConversationSnapshot, throughMessageId: str
   };
 }
 
-/** The shown-order key of a message: its group's start, first ordinal and id, its rank in the turn, then its own time, ordinal and id. */
 type MessageOrderKey = [
   groupStart: string,
   groupFirst: number,
