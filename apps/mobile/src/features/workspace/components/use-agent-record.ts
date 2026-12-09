@@ -5,8 +5,8 @@ import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 export function useAgentRecord(listed: MobileAgent): MobileAgent {
   const { agentRecords } = useMobileWorkspaceActions();
   const subscribe = useCallback(
-    (listener: () => void) => agentRecords.subscribe(listed.id, listener),
-    [agentRecords, listed.id],
+    (listener: () => void) => agentRecords.subscribe(listed.serverId, listed.id, listener),
+    [agentRecords, listed.serverId, listed.id],
   );
-  return useSyncExternalStore(subscribe, () => agentRecords.get(listed.id) ?? listed);
+  return useSyncExternalStore(subscribe, () => agentRecords.get(listed.serverId, listed.id) ?? listed);
 }

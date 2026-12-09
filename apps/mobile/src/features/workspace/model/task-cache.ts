@@ -99,20 +99,22 @@ function unreadKey(snapshot: AgentTasksSnapshot): string {
   return snapshot.tasks.map((task) => `${task.id}:${task.state}:${task.outcome}:${task.updatedAt}`).join("|");
 }
 
-const THREAD_UNREAD_REFRESH_MS = 400;
+const THREAD_UNREAD_REFRESH_MS = 1_500;
 const threadUnreadRefreshes = new Map<string, ReturnType<typeof setTimeout>>();
 
 export function refreshThreadUnread(queryClient: QueryClient, scope: QueryScope, serverId: string): void {
   const queryKey = queryKeys.agentThreadUnread(scope, serverId);
   const id = JSON.stringify(queryKey);
   if (threadUnreadRefreshes.has(id)) return;
-  threadUnreadRefreshes.set(
-    id,
-    setTimeout(() => {
-      threadUnreadRefreshes.delete(id);
-      void queryClient.invalidateQueries({ queryKey, exact: true });
-    }, THREAD_UNREAD_REFRESH_MS),
-  );
+  const refresh = () => {
+    if (queryClient.isFetching({ queryKey, exact: true }) > 0) {
+      threadUnreadRefreshes.set(id, setTimeout(refresh, THREAD_UNREAD_REFRESH_MS));
+      return;
+    }
+    threadUnreadRefreshes.delete(id);
+    void queryClient.invalidateQueries({ queryKey, exact: true });
+  };
+  threadUnreadRefreshes.set(id, setTimeout(refresh, THREAD_UNREAD_REFRESH_MS));
 }
 
 export function applyTaskEvent(

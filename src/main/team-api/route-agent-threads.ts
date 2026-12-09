@@ -120,11 +120,11 @@ export async function routeAgentThreadUnread(
       (agent) =>
         !hiddenAgentIds.has(agent.id) && agentAccessRank(context.agentLevel(agent.id)) >= agentAccessRank("chat"),
     )
-    .slice(0, AGENT_THREAD_UNREAD_AGENT_LIMIT)
     .flatMap((agent) => {
       const reads = tasks.listTaskReads(agent.id, member.id, exclusions).filter((read) => read.unreadCount > 0);
       return reads.length > 0 ? [{ agentId: agent.id, reads }] : [];
-    });
+    })
+    .slice(0, AGENT_THREAD_UNREAD_AGENT_LIMIT);
   return json(200, { agents });
 }
 
