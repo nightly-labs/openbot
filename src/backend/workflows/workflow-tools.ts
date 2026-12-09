@@ -242,12 +242,12 @@ const CARD_SIZE: Record<WorkflowNodeKind, { width: number; height: number }> = {
 const COLUMN_GAP = 120;
 const ROW_GAP = 64;
 const ANNOTATION_KINDS: ReadonlySet<WorkflowNodeKind> = new Set(["text", "note", "shape"]);
-const CANVAS_FIELDS: ReadonlySet<string> = new Set([
-  ...Object.values(WORKFLOW_GROUP_FIELDS),
-  WORKFLOW_STEP_NAME_FIELD,
-  "batch",
-  "repository",
-]);
+const GROUP_FIELDS: ReadonlySet<string> = new Set(Object.values(WORKFLOW_GROUP_FIELDS));
+const CANVAS_FIELDS: Partial<Record<WorkflowNodeKind, readonly string[]>> = {
+  image: ["batch"],
+  asset: ["file"],
+  trigger: ["repository"],
+};
 const OUTPUT_CHARS = 600;
 
 class WorkflowEditRefused extends Error {}
@@ -443,13 +443,13 @@ function checkKnownValues(node: WorkflowNode, op: number, names: ReadonlySet<str
 
 function checkFieldNames(kind: WorkflowNodeKind, patch: WorkflowOp["fields"], op: number): void {
   if (ANNOTATION_KINDS.has(kind)) return;
-  const known = WORKFLOW_RUNTIME_FIELDS[kind];
+  const known = [...WORKFLOW_RUNTIME_FIELDS[kind], ...(CANVAS_FIELDS[kind] ?? []), WORKFLOW_STEP_NAME_FIELD];
   const unknown = Object.entries(patch ?? {})
-    .filter(([name, value]) => value !== null && value !== "" && !known.includes(name) && !CANVAS_FIELDS.has(name))
+    .filter(([name, value]) => value !== null && value !== "" && !known.includes(name) && !GROUP_FIELDS.has(name))
     .map(([name]) => name);
   if (unknown.length === 0) return;
   refuse(
-    `Op ${op}: ${unknown.join(", ")} ${unknown.length === 1 ? "is not a field" : "are not fields"} of ${kind} steps. Use: ${[...known, WORKFLOW_STEP_NAME_FIELD].join(", ")}.`,
+    `Op ${op}: ${unknown.join(", ")} ${unknown.length === 1 ? "is not a field" : "are not fields"} of ${kind} steps. Use: ${known.join(", ")}.`,
   );
 }
 

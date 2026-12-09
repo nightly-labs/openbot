@@ -523,7 +523,7 @@ try {
     "a field name that a step does not have is refused with the valid names, and nothing is saved",
     !wrongField.ok &&
       JSON.stringify(wrongField.value).includes("instructions is not a field of agent steps") &&
-      JSON.stringify(wrongField.value).includes("task") &&
+      JSON.stringify(wrongField.value).includes("Use: agentId, task, answer, stepName.") &&
       (await runCauseEffect(workflows.get(workflowId))).revision === beforeWrongField,
     wrongField.value,
   );
