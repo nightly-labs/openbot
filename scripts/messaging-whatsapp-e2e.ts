@@ -657,28 +657,33 @@ try {
         phone.declinedVersion = bundled.join(".");
         phone.liveVersions.push(null, current);
         const before = phone.sockets.length;
-        await runCauseEffect(
-          messaging.startWhatsAppLink(parseStartWhatsAppLinkInput({ method: "qr", ownNumber: true })),
-        );
-        const waiting = await linkState(
-          messaging,
-          (state) => state.qr !== null,
-          "a QR code after the new version check",
-        );
-        assert.equal(waiting.status, "waiting");
-        assert.deepEqual(
-          phone.sockets.slice(before).map((socket) => socket.config.version?.join(".")),
-          [bundled.join("."), current.join(".")],
-          "The link did not try the new version once after the decline.",
-        );
-        await until(
-          () =>
-            existsSync(join(whatsappRoot, "web-version.json")) &&
-            readFileSync(join(whatsappRoot, "web-version.json"), "utf8") === JSON.stringify(current),
-          "the accepted version saved for the next link",
-        );
-        await runCauseEffect(messaging.cancelWhatsAppLink());
-        return { versions: phone.sockets.slice(before).map((socket) => socket.config.version?.join(".")) };
+        try {
+          await runCauseEffect(
+            messaging.startWhatsAppLink(parseStartWhatsAppLinkInput({ method: "qr", ownNumber: true })),
+          );
+          const waiting = await linkState(
+            messaging,
+            (state) => state.qr !== null,
+            "a QR code after the new version check",
+          );
+          assert.equal(waiting.status, "waiting");
+          assert.deepEqual(
+            phone.sockets.slice(before).map((socket) => socket.config.version?.join(".")),
+            [bundled.join("."), current.join(".")],
+            "The link did not try the new version once after the decline.",
+          );
+          await until(
+            () =>
+              existsSync(join(whatsappRoot, "web-version.json")) &&
+              readFileSync(join(whatsappRoot, "web-version.json"), "utf8") === JSON.stringify(current),
+            "the accepted version saved for the next link",
+          );
+          return { versions: phone.sockets.slice(before).map((socket) => socket.config.version?.join(".")) };
+        } finally {
+          phone.declinedVersion = null;
+          phone.liveVersions.length = 0;
+          await runCauseEffect(messaging.cancelWhatsAppLink());
+        }
       },
     );
 
@@ -689,13 +694,18 @@ try {
       const declined = saved.join(".");
       phone.declinedVersion = declined;
       const before = phone.sockets.length;
-      await runCauseEffect(
-        messaging.startWhatsAppLink(
-          parseStartWhatsAppLinkInput({ method: "code", phoneNumber: OWNER, ownNumber: true }),
-        ),
-      );
-      const failed = await linkState(messaging, (state) => state.status === "failed", "the declined link");
-      phone.declinedVersion = null;
+      const failed = await (async () => {
+        try {
+          await runCauseEffect(
+            messaging.startWhatsAppLink(
+              parseStartWhatsAppLinkInput({ method: "code", phoneNumber: OWNER, ownNumber: true }),
+            ),
+          );
+          return await linkState(messaging, (state) => state.status === "failed", "the declined link");
+        } finally {
+          phone.declinedVersion = null;
+        }
+      })();
       assert.equal(failed.error, "declined");
       assert.equal(failed.code, null, "A declined link showed a pairing code.");
       assert.equal(phone.sockets.length, before + 1, "The link reconnected without a new version.");
