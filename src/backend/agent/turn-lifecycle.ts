@@ -1398,7 +1398,6 @@ export class TurnLifecycle {
     if (
       running === undefined ||
       (running.startedBackgroundWork && this.#waitingThreads.has(threadId)) ||
-      running.compacted ||
       this.#turnErrors.has(turnId) ||
       this.#failoverTurns.has(turnId) ||
       this.#limitedTurns.has(turnId) ||
@@ -1408,10 +1407,11 @@ export class TurnLifecycle {
       return false;
     const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
     if (deliveries.length === 0) {
-      this.#noteSelfStartedNoAnswer(agentId, threadId, turnId, source, running);
+      if (!running.compacted) this.#noteSelfStartedNoAnswer(agentId, threadId, turnId, source, running);
       return false;
     }
     if (
+      (running.compacted && deliveries.every(({ delivery }) => isCompactCommand(delivery.text))) ||
       deliveries.some(({ planContinuation }) => planContinuation !== undefined) ||
       deliveries.every(({ delivery }) => this.#quietTeammateTurnDelivery(delivery)) ||
       (this.#noUpdateTurns.has(turnId) && this.#quietRoutineTurn(agentId, threadId, deliveries, true))
@@ -5199,6 +5199,10 @@ function isReplyAnswer(message: ConversationMessage): boolean {
 
 function hasText(item: { text?: unknown }): boolean {
   return isString(item.text) && item.text.trim() !== "";
+}
+
+function isCompactCommand(text: string): boolean {
+  return /^\/compact(?:\s|$)/.test(text.trim());
 }
 
 function replaysStartedResult({ delivery, restartedResult, restartedTurnId }: DeliveryContext): boolean {
