@@ -210,8 +210,12 @@ const OPENCODE_REQUEST_FAILURES = [
   ],
 ] as const satisfies readonly (readonly [keyof SourceMessages, RegExp])[];
 
+function isOpenCodeInvalidRequest(error: RequestError): boolean {
+  return isRecord(error.data) && error.data.errorName === "provider.invalid-request";
+}
+
 function isOpenCodeNotFoundRequest(error: RequestError, textCause: CauseCode): boolean {
-  return textCause === "not_found" && isRecord(error.data) && error.data.errorName === "provider.invalid-request";
+  return textCause === "not_found" && isOpenCodeInvalidRequest(error);
 }
 
 function openCodeRequestFailure(
@@ -273,7 +277,8 @@ function openCodeRequestFailure(
       host: endpoint.host,
       detail: shownFailureDetail(redact(reason)),
     });
-  if (!matched && isOpenCodeNotFoundRequest(error, classifyFailure(reason)))
+  const textCause = classifyFailure(detail);
+  if (!matched && isOpenCodeInvalidRequest(error) && (textCause === "not_found" || textCause === "model_not_found"))
     return endpoint?.host
       ? sourceText("error.provider.customEndpointRequestNotFound", {
           provider: endpoint.name,
