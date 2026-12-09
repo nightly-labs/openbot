@@ -39,7 +39,10 @@ export function rememberCodexMissing(
       ? {
           action: {
             label: t("common.download"),
-            onClick: () => void Promise.resolve(download("codex")).catch(() => undefined),
+            onClick: () => {
+              codexMissingStatus.delete(serverId);
+              void Promise.resolve(download("codex")).catch(() => undefined);
+            },
           },
         }
       : {}),
