@@ -29,6 +29,7 @@ interface Checks {
   messagesAfter?: number[];
   rewrittenSequence?: number | null;
   listedLastMessage?: string | null;
+  shownAfterHistoryDelete?: number[];
 }
 
 interface Report {
@@ -141,13 +142,13 @@ try {
     olderCursor: page.olderCursor,
     throughSequence: page.throughSequence,
   };
-  assert.deepEqual(sequences(page.messages), [10, 11], "The first page has the wrong messages.");
-  assert.equal(page.olderCursor, 9, "An unreadable row at the page edge hid older history.");
+  assert.deepEqual(sequences(page.messages), [7, 8, 10, 11], "The first page did not fill past unreadable rows.");
+  assert.equal(page.olderCursor, 7, "The first page lost its cursor.");
   assert.equal(page.throughSequence, MESSAGE_COUNT, "The newest unreadable row changed the latest sequence.");
   const older = store.page(channelId, page.olderCursor ?? 0, 4);
   report.checks.olderPage = { messages: sequences(older.messages), olderCursor: older.olderCursor };
-  assert.deepEqual(sequences(older.messages), [5, 6, 7, 8], "The older page has the wrong messages.");
-  assert.equal(older.olderCursor, 5, "The older page lost its cursor.");
+  assert.deepEqual(sequences(older.messages), [2, 3, 5, 6], "An unreadable row at the page edge hid older history.");
+  assert.equal(older.olderCursor, 2, "The older page lost its cursor.");
 
   const byId = store.messagesById(channelId, [messageId(3), messageId(4), messageId(5)]);
   const byIdSequences = sequences(byId).sort((left, right) => left - right);
@@ -183,6 +184,11 @@ try {
   const summary = store.list(PERSON.id).find((item) => item.id === channelId);
   report.checks.listedLastMessage = summary?.lastMessage?.text ?? null;
   assert.ok(summary, "The channel is missing from the list.");
+
+  store.deleteHistory(store.get(channelId));
+  const remaining = sequences(store.messages(channelId));
+  report.checks.shownAfterHistoryDelete = remaining;
+  assert.deepEqual(remaining, [], "A repaired message still shows after the history was deleted.");
   report.passed = true;
 } catch (error) {
   report.failure = error instanceof Error ? error.message : String(error);
