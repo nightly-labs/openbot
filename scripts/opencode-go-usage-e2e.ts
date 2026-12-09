@@ -112,7 +112,7 @@ async function readUsage(savedKey: string | null, accept: readonly string[]): Pr
   accepted = new Set(accept);
   sent = [];
   workspaces = [];
-  const reading = await runCauseEffect(readOpenCodeGoUsage(savedKey));
+  const reading = await runCauseEffect(readOpenCodeGoUsage(savedKey, {}));
   return { sent, workspaces, reading };
 }
 

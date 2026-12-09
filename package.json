@@ -419,7 +419,7 @@
     "test:claude-stored-sign-in": "bun scripts/claude-stored-sign-in-e2e.ts",
     "test:cursor-usage": "bun scripts/cursor-usage-e2e.ts",
     "test:cursor-key-accounts": "bun scripts/cursor-key-accounts-e2e.ts",
-    "test:opencode-go-usage": "bun scripts/opencode-go-usage-e2e.ts",
+    "test:opencode-go-usage": "bun scripts/opencode-go-usage-e2e.ts && tsx scripts/usage-proxy-e2e.ts",
     "test:cursor-stream-closed": "bun scripts/cursor-stream-closed-e2e.ts && bun run test:cursor-empty-models",
     "test:cursor-empty-models": "bun scripts/cursor-empty-models-e2e.ts",
     "test:cursor-model-set": "bun scripts/cursor-model-set-e2e.ts",
@@ -781,6 +781,7 @@
     "solid-js": "2.0.3",
     "thumbhash": "0.1.1",
     "tldts": "7.4.19",
+    "undici": "7.30.1",
     "ws": "8.23.0",
     "yaml": "catalog:",
     "zod": "catalog:"
