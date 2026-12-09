@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "e98a1bd4c96a42e49a272251b70f8df9138e22a3f95539a842f0a8495deeb1c1",
+  catalogSha256: "7d7043837f4cbe42a58e715dd796bf187fc4e90f260893f0c460f387db921dec",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1219,6 +1219,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "3f35a72d41508525759008658e57e0ca916c69f1922fc59166b33d588a0e48ee",
+    },
+    {
+      slug: "postemi",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "c834b3deb95464c8af882a8f5ffba6cb1ec160e97068c0e1fd57d2d1a385a86d",
     },
     {
       slug: "postman",
@@ -8946,6 +8952,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.plaud.ai",
     privacyPolicyUrl: "https://www.plaud.ai/policies/privacy-policy",
     termsUrl: "https://www.plaud.ai/policies/terms-of-service",
+    skills: [],
+  },
+  postemi: {
+    slug: "postemi",
+    name: "Postemi",
+    tagline: "Social media scheduler",
+    description:
+      "Postemi lets agents plan, write, preview and schedule posts to 37 platforms and apps, such as Instagram, TikTok, Facebook, LinkedIn, YouTube, X, Threads and Pinterest, from one calendar. Agents can list your connected channels, read each platform's posting rules and preview a post before it is saved. Each user signs in to their own Postemi account through the browser. Review each post before you approve it.",
+    category: "automation",
+    creatorName: "Postemi",
+    iconUrl: "https://postemi.com/icons/icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-channels", text: "Which social media channels are connected to Postemi?" },
+      { id: "prompt-week", text: "Which posts are scheduled for next week?" },
+      {
+        id: "prompt-draft",
+        text: "Write an Instagram post about our new product and show me a preview, but do not schedule it.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-postemi-mcp",
+        name: "Postemi",
+        description:
+          "Channels, post previews, drafts and scheduled posts, over Postemi's MCP server with browser sign-in.",
+        iconUrl: "https://postemi.com/icons/icon-512.png",
+        server: {
+          name: "postemi",
+          transport: "http",
+          url: "https://mcp.postemi.com/mcp",
+          auth: [{ id: "postemi-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://postemi.com",
+    privacyPolicyUrl: "https://postemi.com/privacy",
+    termsUrl: "https://postemi.com/terms",
     skills: [],
   },
   postman: {
