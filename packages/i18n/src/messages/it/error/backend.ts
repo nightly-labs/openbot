@@ -323,6 +323,9 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "Accedi prima al tuo account OpenBot. OpenBot ne ha bisogno per completare un accesso a Google.",
   "error.backend.googleSignInUnavailable": "OpenBot non è riuscito a completare l'accesso a Google. Riprova più tardi.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} ha raggiunto il limite giornaliero di OpenBot per questo account Google. Funzionerà di nuovo domani.",
+  "error.backend.googleMcpLimited": "Google ha limitato l'uso di {service} per ora. Riprova più tardi.",
   "error.backend.mcpSignInAppRefused":
     "Il server di accesso non ha accettato l'app di accesso di questo server. Controlla l'ID client e il secret del client dell'app di accesso, poi accedi di nuovo.",
   "error.backend.mcpSignInAppSecretMissing":
