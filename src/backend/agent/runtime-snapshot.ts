@@ -1,4 +1,5 @@
 import { CHAT_VISUAL_ITEM_TYPE_PREFIX } from "@openbot/contracts/chat-visual";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_RUNTIME_PERMISSION_PATHS_LIMIT,
   AGENT_RUNTIME_QUESTION_DESCRIPTION_LIMIT,
@@ -7,6 +8,7 @@ import {
   AGENT_RUNTIME_TEXT_LIMIT,
   type AgentApproval,
   type AgentPromptQuestion,
+  type AgentRuntimeChannelTurn,
   type AgentRuntimeSnapshot,
   type AgentSummary,
   CONVERSATION_PLAN_ITEM_TYPE,
@@ -73,6 +75,18 @@ export function compactRuntimeApproval(approval: AgentApproval): AgentRuntimeSna
         }
       : null,
   };
+}
+
+function runningChannelTurns(
+  conversation: Pick<ConversationRuntime, "workingChannelSnapshots" | "channelForThread">,
+  agentId: string,
+): AgentRuntimeChannelTurn[] {
+  return conversation.workingChannelSnapshots(agentId).flatMap((snapshot) => {
+    const channelId = conversation.channelForThread(snapshot.threadId);
+    return channelId && snapshot.threadId && snapshot.activeTurnId
+      ? [{ agentId, channelId, threadId: snapshot.threadId, turnId: snapshot.activeTurnId }]
+      : [];
+  });
 }
 
 function fitRuntimeSnapshot(snapshot: AgentRuntimeSnapshot): AgentRuntimeSnapshot {
@@ -147,7 +161,7 @@ export interface RuntimeSnapshotSources {
   contextStates?: AgentRuntimeSnapshot["contextStates"];
   threadContextStates?: AgentRuntimeSnapshot["threadContextStates"];
   agents: AgentSummary[];
-  conversation: Pick<ConversationRuntime, "loadedSnapshot">;
+  conversation: Pick<ConversationRuntime, "loadedSnapshot" | "workingChannelSnapshots" | "channelForThread">;
   database: Pick<OpenBotDatabase, "readConversationRuntime">;
   mailbox: Pick<MailboxStore, "listRuntimeWork">;
   turn: Pick<TurnLifecycle, "failedTurns" | "subagentTurns" | "backgroundWork">;
@@ -186,6 +200,7 @@ function buildRuntimeSnapshotNow({
   const activeTurns: AgentRuntimeSnapshot["activeTurns"] = [];
   const latestMessages: AgentRuntimeSnapshot["latestMessages"] = [];
   const planSteps: NonNullable<AgentRuntimeSnapshot["planSteps"]> = [];
+  const channelTurns: NonNullable<AgentRuntimeSnapshot["channelTurns"]> = [];
   for (const agent of agents) {
     const live = conversation.loadedSnapshot(agent.id);
     const liveLatest = live?.messages.findLast(
@@ -211,6 +226,7 @@ function buildRuntimeSnapshotNow({
       const step = conversationPlanStep(live?.messages.find((message) => message.id === planId)?.plan);
       if (step) planSteps.push({ agentId: agent.id, turnId: activeTurnId, ...step });
     }
+    channelTurns.push(...runningChannelTurns(conversation, agent.id));
     const latest = liveLatest ?? persisted.latestMessage;
     if (latest) {
       latestMessages.push({
@@ -237,6 +253,7 @@ function buildRuntimeSnapshotNow({
     subagentTurns: turn.subagentTurns(agentIds),
     backgroundWork: turn.backgroundWork(agentIds),
     planSteps,
+    channelTurns: channelTurns.slice(0, INPUT_LIMITS.hostAgents),
     ...(contextStates ? { contextStates } : {}),
     ...(threadContextStates ? { threadContextStates } : {}),
   });

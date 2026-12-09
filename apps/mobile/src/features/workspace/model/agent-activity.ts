@@ -78,6 +78,13 @@ export function reduceAgentActivity(
           ? previous
           : { turnId: turn.turnId, threadId: turn.threadId, phase: "working", detail: null };
     }
+    for (const turn of event.snapshot.channelTurns ?? []) {
+      const previous = current[turn.agentId];
+      next[turn.agentId] ??=
+        previous?.turnId === turn.turnId && previous.threadId === turn.threadId && previous.phase !== "waiting"
+          ? previous
+          : { turnId: turn.turnId, threadId: turn.threadId, phase: "working", detail: null };
+    }
     for (const work of event.snapshot.work) {
       if (work.status === "failed") continue;
       next[work.agentId] ??= { turnId: work.turnId, phase: "working", detail: null };

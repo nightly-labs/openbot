@@ -8938,7 +8938,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       this.#steerAfterTurnStart(event.agentId, event.threadId);
     }
     if (event.type === "turn-completed") this.#sessionSettings?.turnCompleted(event.agentId);
-    if (this.channels?.event(event) || this.messaging?.event(event, this.#scope) || this.#tasks?.event(event)) return;
+    const channelTurnChanged =
+      (event.type === "turn-started" || event.type === "turn-completed") &&
+      this.#conversation.channelForThread(event.threadId) !== null;
+    if (this.channels?.event(event) || this.messaging?.event(event, this.#scope) || this.#tasks?.event(event)) {
+      if (channelTurnChanged) this.#emitRuntimeSnapshot();
+      return;
+    }
     this.emit("event", event, memberId);
     if (event.type === "status") this.#providerStatusChanged(event.status);
   }

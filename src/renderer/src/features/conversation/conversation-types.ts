@@ -170,6 +170,7 @@ export interface ConversationProps {
   settingsRequest: AgentSettingsRequest | null;
   messageFocusRequest: { agentId: string; messageId: string; nonce: number } | null;
   queue: QueueSnapshot | undefined;
+  channelWork?: { channelId: string; channelName: string } | null | undefined;
   waits?: readonly AgentWait[] | undefined;
   threads?: ConversationThreads | undefined;
   browserTabs: BrowserTab[];
