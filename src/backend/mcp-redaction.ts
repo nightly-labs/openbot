@@ -83,7 +83,7 @@ export function mcpReplyValues(configs: readonly McpServerConfig[]): string[] {
 
 const SECRET_NAME_ENDING = /(?:pass|pwd|key)$/iu;
 const PLAIN_SETTING =
-  /^(?:\p{L}+|\d+(?:\.\d+)?|(?:[a-z0-9-]+\.)+[a-z]{2,}|(?:~|\.{1,2})?\/\S*|[A-Za-z]:\\\S*|(?:application|audio|font|image|message|model|multipart|text|video)\/[a-z0-9.+-]+)$/u;
+  /^(?:\p{Lu}?\p{Ll}+|\p{Lu}+|\d+(?:\.\d+)?|(?:[a-z0-9-]+\.)+[a-z]{2,}|(?:~|\.{1,2})?(?:\/[\w.@-]+)+\/?|[A-Za-z]:(?:\\[\w.@ -]+)+\\?|(?:application|audio|font|image|message|model|multipart|text|video)\/[a-z0-9.+-]+)$/u;
 
 export function isPlainMcpSetting(name: string, value: string): boolean {
   return !isSecretName(name) && !SECRET_NAME_ENDING.test(name) && PLAIN_SETTING.test(value) && !containsSecret(value);
