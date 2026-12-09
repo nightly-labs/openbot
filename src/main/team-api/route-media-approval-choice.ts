@@ -1,10 +1,15 @@
 import {
+  type CreditsHold,
   canAdministerServer,
   parseCreditsAskMutedInput,
   parseReadMediaApprovalInput,
   parseRespondToCreditsHoldInput,
   parseRespondToMediaApprovalInput,
 } from "@openbot/contracts/ipc";
+import {
+  CREDITS_HOLD_OWN_CAPABILITY,
+  CREDITS_HOLD_OWN_ROUTES,
+} from "@openbot/contracts/team-protocol/credits-hold-own-v1";
 import {
   MEDIA_APPROVAL_CHOICE_CAPABILITY,
   MEDIA_APPROVAL_CHOICE_ROUTES,
@@ -32,7 +37,13 @@ function parsedBody<T>(parse: (value: unknown) => T, body: unknown): T {
   }
 }
 
-const CHOICE_PATHS = new Set<string>(Object.values(MEDIA_APPROVAL_CHOICE_ROUTES));
+const CHOICE_PATHS = new Set<string>([...Object.values(MEDIA_APPROVAL_CHOICE_ROUTES), CREDITS_HOLD_OWN_ROUTES.use]);
+
+function shownHold(hold: CreditsHold | null | undefined, ownShown: boolean): CreditsHold | null {
+  if (!hold || ownShown || hold.own === undefined) return hold ?? null;
+  const { own: _hidden, ...shown } = hold;
+  return shown;
+}
 
 export async function routeMediaApprovalChoice(
   context: TeamApiRequestContext,
@@ -45,7 +56,8 @@ export async function routeMediaApprovalChoice(
 ): Promise<RouteOutcome> {
   const { method, url, capabilities, member, request, json, empty } = context;
   if (method !== "POST" || !CHOICE_PATHS.has(url.pathname)) return "unmatched";
-  if (!capabilities.has(MEDIA_APPROVAL_CHOICE_CAPABILITY))
+  const own = url.pathname === CREDITS_HOLD_OWN_ROUTES.use;
+  if (!capabilities.has(own ? CREDITS_HOLD_OWN_CAPABILITY : MEDIA_APPROVAL_CHOICE_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.mediaApprovalChoiceUnsupported"));
   const body = await readJson(request);
   const canAdminister = canAdministerServer(member.role);
@@ -64,17 +76,19 @@ export async function routeMediaApprovalChoice(
     throw new HttpError(404, sourceText("error.team.agentNotFound"));
   requireAgentLevel(context, read.agentId, "chat");
   const responder = { owner: member.role === "owner", person: { id: member.id, canAdminister } };
+  const ownShown = responder.owner && capabilities.has(CREDITS_HOLD_OWN_CAPABILITY);
   if (url.pathname === MEDIA_APPROVAL_CHOICE_ROUTES.read) {
     const offer = agents.pendingMediaApproval(read.agentId, read.requestId);
     return json(200, {
       media: offer ? { ...offer, canSetDefault: canAdminister } : null,
-      hold: agents.pendingCreditsHold(read.agentId, read.requestId, canAdminister) ?? null,
+      hold: agents.pendingCreditsHold(read.agentId, read.requestId, canAdminister, ownShown) ?? null,
     });
   }
-  if (url.pathname === MEDIA_APPROVAL_CHOICE_ROUTES.hold) {
-    const input = parsedBody(parseRespondToCreditsHoldInput, body);
+  if (own || url.pathname === MEDIA_APPROVAL_CHOICE_ROUTES.hold) {
+    const input = own ? { ...read, action: "own" as const } : parsedBody(parseRespondToCreditsHoldInput, body);
+    if (!own && input.action === "own") throw new HttpError(400, sourceText("error.team.mediaApprovalChoiceInvalid"));
     const hold = await runCauseEffect(agents.respondToCreditsHold(input, responder)).catch(refusedChoice);
-    return json(200, { hold });
+    return json(200, { hold: shownHold(hold, ownShown) });
   }
   const input = parsedBody(parseRespondToMediaApprovalInput, body);
   await runCauseEffect(agents.respondToMediaApproval(input, { owner: member.role === "owner" })).catch(refusedChoice);
