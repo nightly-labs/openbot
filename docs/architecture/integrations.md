@@ -474,8 +474,8 @@ limit. `bun run test:mcp-google-usage-limit` checks it.
 
 The limit comes from the account service, so the user cannot change it on the host. When it issues a
 host ticket, the account service reads the server plan and puts `googleMcpDailyUnits` in the ticket
-when that plan has a limit other than `GOOGLE_MCP_FREE_DAILY_UNITS` (1,000). The units of each plan
-are in `GOOGLE_MCP_PLAN_DAILY_UNITS` (`packages/contracts/src/billing.ts`); all plans have 1,000 now,
+when that plan has a limit other than `GOOGLE_MCP_FREE_DAILY_UNITS` (500). The units of each plan
+are in `GOOGLE_MCP_PLAN_DAILY_UNITS` (`packages/contracts/src/billing.ts`); all plans have 500 now,
 so the account service does not read the plan, and no screen shows the limit. Each token request
 of the host sends `usage`: a 32-character SHA-256 prefix of the account key (never the address), the
 Pacific day and the units used. Signal keeps the highest count of each host and account for the

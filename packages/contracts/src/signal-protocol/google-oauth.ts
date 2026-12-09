@@ -6,7 +6,7 @@ export const GOOGLE_CLIENT_ID_PATTERN = /^[0-9]{1,30}-[a-z0-9]{1,64}\.apps\.goog
 
 export const GOOGLE_OAUTH_REDIRECT_PATTERN = /^http:\/\/127\.0\.0\.1:[0-9]{1,5}\/mcp-auth$/u;
 
-export const GOOGLE_MCP_FREE_DAILY_UNITS = 1_000;
+export const GOOGLE_MCP_FREE_DAILY_UNITS = 500;
 
 export const GOOGLE_MCP_MAXIMUM_DAILY_UNITS = 10_000_000;
 
