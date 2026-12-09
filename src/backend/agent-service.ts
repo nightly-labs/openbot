@@ -5093,12 +5093,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const current = agentModelChoice(agent);
     const returnTo = agent.usageLimitReturn;
     return this.#usageLimits.backupWaitEnd(
-      (returnTo ? [...agent.backupModels.order, returnTo] : agent.backupModels.order)
+      [...agent.backupModels.order.filter((choice) => !this.#outsidePool(choice)), ...(returnTo ? [returnTo] : [])]
         .filter(
           (choice) =>
             !sameAgentModelChoice(choice, current) &&
             this.#modelChoiceReady(choice) &&
-            !this.#outsidePool(choice) &&
             !(workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider)),
         )
         .map(usageLimitOf),
