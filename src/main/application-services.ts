@@ -29,7 +29,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import {
   agentBrowserProfile,
-  agentMemoryEnabled,
+  agentOpenBotMemoryActive,
   type ChannelCommand,
   DEFAULT_APP_LANGUAGE,
   DEFAULT_DYNAMIC_ISLAND_PREFERENCE,
@@ -502,6 +502,7 @@ import { AGENT_PROCESS_VARIABLE, agentProcessEnvironment, ServerMemory } from ".
 import { ServerMode, type ServerModeEnvironment } from "./server-mode";
 import { ServerPersonalityPreferenceStore } from "./server-personality-preference-store";
 import { ServerSetupPage } from "./server-setup-page";
+import { ServerSharedInstructionsPreferenceStore } from "./server-shared-instructions-preference-store";
 import { SERVER_TIMEZONE_PREFERENCE_FILE, ServerTimezonePreferenceStore } from "./server-timezone-preference-store";
 import { SERVER_USAGE_PATH, ServerUsageReporter } from "./server-usage-reporter";
 import {
@@ -580,6 +581,7 @@ import { visibleWatchChannels, WatchRelayCommands } from "./watch-relay-commands
 import { createWatchRelayWantedStore, loadWatchRelayKey } from "./watch-relay-key";
 import { WatchRelayService } from "./watch-relay-service";
 import { WatchWidgetPushFailure, WatchWidgetPushService } from "./watch-widget-push";
+import { hostWebhookDomain, WEBHOOK_DOMAIN_PREFERENCE_FILE } from "./webhook-domain";
 import { WEBHOOK_EVENT_FILES_DIRECTORY, webhookEventFiles } from "./webhook-event-files";
 import { WebhookRelay } from "./webhook-relay";
 import { windowsGpuChoiceAtStart, windowsGpuRelaunchArguments } from "./windows-gpu-recovery";
@@ -618,6 +620,7 @@ const SIDEBAR_PINS_FILE = "openbot-sidebar-pins-v1.json";
 const HOST_TURN_LIMITS_PREFERENCE_FILE = "openbot-host-turn-limits-v1.json";
 const HOST_AGENT_LIMIT_PREFERENCE_FILE = "openbot-host-agent-limit-v1.json";
 const SERVER_PERSONALITY_PREFERENCE_FILE = "openbot-server-personality-v1.json";
+const SERVER_SHARED_INSTRUCTIONS_PREFERENCE_FILE = "openbot-server-shared-instructions-v1.json";
 const PROMPT_CACHE_TTL_PREFERENCE_FILE = "openbot-prompt-cache-ttl-v1.json";
 const CLAUDE_USER_SETUP_PREFERENCE_FILE = "openbot-claude-user-setup-v1.json";
 const CACHE_EXPIRY_COMPACTION_PREFERENCE_FILE = "openbot-cache-expiry-compaction-v1.json";
@@ -846,6 +849,7 @@ export interface ApplicationServices {
   hostTurnLimits: HostTurnLimitsPreferenceStore;
   hostAgentLimit: HostAgentLimitSetting;
   serverPersonality: ServerPersonalityPreferenceStore;
+  serverSharedInstructions: ServerSharedInstructionsPreferenceStore;
   promptCacheTtl: PromptCacheTtlPreferenceStore;
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
@@ -1591,7 +1595,7 @@ export async function createApplicationServices({
   const agentThreads = new AgentThreadStore(store.database);
   const agentMemoryOn = (agentId: string) => {
     const agent = store.get(agentId);
-    return agent === undefined || agentMemoryEnabled(agent);
+    return agent === undefined || agentOpenBotMemoryActive(agent);
   };
   const browser = new BrowserHost(mainWindow, store.downloadsRoot, join(app.getPath("userData"), BROWSER_STATE_FILE), {
     memoryLow: () => (hostMemory?.level() ?? "ok") !== "ok",
@@ -1733,6 +1737,9 @@ export async function createApplicationServices({
   const serverPersonality = new ServerPersonalityPreferenceStore(
     join(app.getPath("userData"), SERVER_PERSONALITY_PREFERENCE_FILE),
   );
+  const serverSharedInstructions = new ServerSharedInstructionsPreferenceStore(
+    join(app.getPath("userData"), SERVER_SHARED_INSTRUCTIONS_PREFERENCE_FILE),
+  );
   const promptCacheTtl = new PromptCacheTtlPreferenceStore(
     join(app.getPath("userData"), PROMPT_CACHE_TTL_PREFERENCE_FILE),
   );
@@ -1799,6 +1806,7 @@ export async function createApplicationServices({
       hostSignalHome.load(),
       hostTurnLimits.load(),
       serverPersonality.load(),
+      serverSharedInstructions.load(),
       promptCacheTtl.load(),
       claudeUserSetup.load(),
       cacheExpiryCompaction.load(),
@@ -2465,6 +2473,7 @@ export async function createApplicationServices({
       const config = service.listMcpServers().find((saved) => catalogPluginSlug(saved, listed, homedir()) === appId);
       return config ? { config, setupSteps: server.setupSteps } : null;
     },
+    listedMarketplaceApps: () => pluginCatalog.slugs(),
     passwordManagerConnected: (manager) => {
       if (manager === "onepassword") return onePasswordConnector.connected();
       if (manager === "bitwarden") return bitwardenConnector.connected();
@@ -2609,6 +2618,7 @@ export async function createApplicationServices({
     },
     skillLearner: () => localSkillLearner(skills),
     responseStyle: () => serverPersonality.responseStyle(),
+    sharedInstructions: () => serverSharedInstructions.get(),
     timezone: () => serverTimezone.effective(),
     chosenTimezone: () => serverTimezone.get().timezone,
     extraRoutineSources: () => (workflowTriggers ? [workflowTriggers] : []),
@@ -2640,6 +2650,7 @@ export async function createApplicationServices({
     Effect.runPromise(agentTerminals.dispose()),
   );
   serverPersonality.onChange(() => service.responseStyleChanged());
+  serverSharedInstructions.onChange(() => service.sharedInstructionsChanged());
   hostTurnLimits.onChange(() => service.turnLimitsChanged());
   let skillRevision = skillLearning.get().mode === "automatic";
   skillLearning.onChange(({ mode }) => {
@@ -2674,7 +2685,8 @@ export async function createApplicationServices({
     root: store.automationRoot,
     listAgents: () => service.listAgents(),
     agentDefaults: () => agentDefaults.get(),
-    listModels: () => service.listModels(),
+    agentModels: (choice) => service.agentModels(choice),
+    poolModel: (provider, model) => service.poolModel(provider, model),
     providerStatuses: () => service.getStatus().providers ?? [],
     listRoutines: (agentId) => service.listRoutines(agentId),
     runRoutine: (input) => service.runRoutineFromAutomation(input),
@@ -3124,7 +3136,12 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.machineAlerts, "the machine alert check", () => machineAlerts.close());
   ingressHostId = () => teamStore.getIdentity()?.serverId ?? null;
   signalIngress.reconnect();
+  const webhookDomain = hostWebhookDomain(join(app.getPath("userData"), WEBHOOK_DOMAIN_PREFERENCE_FILE), (url, init) =>
+    net.fetch(url, { ...init, credentials: "omit", cache: "no-store" }),
+  );
+  await runCauseEffect(webhookDomain.load());
   const webhookRelay = new WebhookRelay({
+    domain: () => webhookDomain.domain.get(),
     account: centralAuth,
     ingress: signalIngress,
     hostId: () => teamStore.getIdentity()?.serverId ?? null,
@@ -3171,6 +3188,7 @@ export async function createApplicationServices({
     },
     cipher: secretCipher,
     relay: webhookRelay,
+    domain: webhookDomain.domain,
     eventFiles: webhookFiles,
     accountPrincipal: webhookPrincipal,
     onDelivery: (report) => reportWebhookDelivery?.(report),
@@ -3266,7 +3284,6 @@ export async function createApplicationServices({
     }),
   );
   const agentAdminSettings = createAgentAdminSettings({ agents: service, approvalAutomation });
-  const agentHostSettings = createAgentHostSettings({ agents: service, busyMessageMode, agentDefaults });
   const agentDefaultsSettings = createAgentDefaultsSettings({ agents: service, agentDefaults, busyMessageMode });
   const agentFolders = createAgentFolders({ service, userDataPath: app.getPath("userData") });
   const channelFolders = createChannelFolders({
@@ -3477,6 +3494,10 @@ export async function createApplicationServices({
     serverPreferences: {
       timezone: { get: () => serverTimezone.get().timezone, set: (timezone) => serverTimezone.set(timezone) },
       personality: { get: () => serverPersonality.get(), set: (personality) => serverPersonality.set(personality) },
+      sharedInstructions: {
+        get: () => serverSharedInstructions.get(),
+        set: (instructions) => serverSharedInstructions.set(instructions),
+      },
       busyMessageMode: { get: () => busyMessageMode.get(), set: (mode) => busyMessageMode.set(mode) },
       agentDefaults: {
         get: () => agentDefaults.get(),
@@ -3643,6 +3664,7 @@ export async function createApplicationServices({
     memberServersLimited: () => mcpAccessStore.memberServersLimited(),
     limitMemberServers: (limits) => mcpAccessStore.limitMemberServers(limits),
   };
+  const agentHostSettings = createAgentHostSettings({ agents: service, busyMessageMode, agentDefaults, mcpAccess });
   const remoteDesktopRuntimeCredentials = { username: "openbot", password: randomBytes(32).toString("base64url") };
   const attachmentPreviews = new AttachmentPreviews(join(app.getPath("userData"), "attachment-previews"));
   const resolveHostOwner = () => {
@@ -3878,6 +3900,7 @@ export async function createApplicationServices({
         : {}),
       ...(serverModeEnvironment && !hostedServer ? { ownerTransfer: true as const } : {}),
       personality: serverPersonality,
+      sharedInstructions: serverSharedInstructions,
       memoryLimit: agentMemoryLimitSetting,
       memoryReview,
       skillLearning,
@@ -5144,6 +5167,7 @@ export async function createApplicationServices({
     hostTurnLimits,
     hostAgentLimit,
     serverPersonality,
+    serverSharedInstructions,
     promptCacheTtl,
     claudeUserSetup: claudeUserSetupSetting,
     cacheExpiryCompaction: cacheExpiryCompactionSetting,

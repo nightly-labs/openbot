@@ -622,6 +622,22 @@ screen content commits. `paintMs` adds two animation frames.
 The first run of each screen is in `cold`. `warm` has the other runs. Compare runs on the same
 simulator, with the same data and the same bundle mode.
 
+### Load with many agents
+
+`scripts/mobile-agent-load-perf-e2e.ts` (`bun run perf:mobile-agent-load`) measures the JavaScript
+work of the app with many agents. It reads `src/features/screen-metrics/workload-probe.ts` over the
+Metro inspector. The probe has the same switch as the screen open probe and sends no data.
+
+- Start: it starts the app again `--startups=<n>` times with the `--relaunch=<command>` command and
+  records the blocked frame time, the longest frame and a CPU profile of the first 20 seconds.
+- Idle: blocked frames and CPU time in 5 seconds with no events.
+- Event storms: it sends agent events (turn start, progress, reply text, turn end) for 1, 10 and 100
+  agents through the same handler as the events from the server, and records the CPU time per event.
+
+It writes `.openbot-build/mobile-agent-load-perf/<label>.json` and one `.cpuprofile` file for each
+step. Use `--metro=<url>`, `--device=<inspector device name>` and `--baseline=<earlier report>`.
+For a host with many agents, seed the development profile with `bun run dev:seed --scale=agents:96`.
+
 ## EAS
 
 The project is linked to EAS and has development, preview, and production build profiles in `eas.json`. EAS gives the
@@ -829,7 +845,7 @@ accepts versionCodes up to `2100000000`. The Wear OS build stops when the phone 
 
 With `wear` selected, the workflow also builds the Wear OS app (`wear-production` profile) and
 uploads it to the Wear OS track of the same testing track:
-`wear:qa` for `internal` and `wear:alpha` for `alpha`. The Wear OS form factor and that track must
+`wear:internal` for `internal` and `wear:alpha` for `alpha`. The Wear OS form factor and that track must
 exist in Play Console first; else Google Play answers `Track not found`. A failed Wear OS upload does
 not stop the build record or the APK of the phone bundle. Upload the `android-wear-*` artifact in Play
 Console, on the Wear OS track, to avoid a new build.

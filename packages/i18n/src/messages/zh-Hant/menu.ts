@@ -10,6 +10,7 @@ export const messages = {
   "menu.zoomIn": "放大",
   "menu.zoomOut": "縮小",
   "menu.closeDeveloperTools": "關閉開發者工具",
+  "menu.copyEmailAddress": "複製電子郵件地址",
   "menu.copyLink": "複製連結",
   "menu.copyImage": "複製圖片",
   "menu.quit": "退出 OpenBot",

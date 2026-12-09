@@ -583,6 +583,21 @@ export const messages = {
   "mobile.chat.exchange.updateFrom": "Aktualizacja od",
   "mobile.chat.exchange.messaged": "Wysłano wiadomość",
   "mobile.chat.exchange.messageFrom": "Wiadomość od",
+  "mobile.chat.activityGroup.runs": {
+    one: "{count} uruchomienie rutyny",
+    few: "{count} uruchomienia rutyny",
+    many: "{count} uruchomień rutyny",
+    other: "{count} uruchomienia rutyny",
+  },
+  "mobile.chat.activityGroup.messages": {
+    one: "{count} wiadomość",
+    few: "{count} wiadomości",
+    many: "{count} wiadomości",
+    other: "{count} wiadomości",
+  },
+  "mobile.chat.activityGroup.group": "{items} z",
+  "mobile.chat.activityGroup.show": "Pokaż {items} z: {agents}",
+  "mobile.chat.activityGroup.hide": "Ukryj {items} z: {agents}",
   "mobile.chat.exchange.agentCount": {
     one: "{count} agent",
     few: "{count} agentów",

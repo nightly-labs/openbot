@@ -48,6 +48,7 @@ import { OWNER_NOTIFICATION_KEY } from "./agent-notification-level-store";
 import { watchAppArchive } from "./app-archive-watch";
 import { readAppVariant, resolveAppIconPath, resolveLogoColorIconPath, resolveMenuBarIconPath } from "./app-icon";
 import { readSavedAppearance, readSavedTransparentWindow } from "./appearance-service";
+import { removeAppImageLaunchEnvironment } from "./appimage-runtime-environment";
 import {
   APPEARANCE_PREFERENCE_FILE,
   type ApplicationServices,
@@ -297,6 +298,7 @@ const developmentRemoteRole =
 const developmentTestClientEnabled = !app.isPackaged && process.env.OPENBOT_DEV_TEST_CLIENT_ENABLED === "1";
 removeClaudeCodeSessionEnvironment(process.env);
 removeOrcaPaneEnvironment(process.env);
+removeAppImageLaunchEnvironment(process.env, process.platform);
 const hostedServer = takeHostedServerEnvironment(process.env, app.isPackaged, process.platform);
 if (hostedServer) setDiskRestoreProbe(hostedDiskRestoreProbe());
 const hostingDeveloperKey = takeHostingDeveloperKey(process.env, app.isPackaged);
@@ -818,6 +820,7 @@ function registerIpcHandlers({
   hostTurnLimits,
   hostAgentLimit,
   serverPersonality,
+  serverSharedInstructions,
   promptCacheTtl,
   claudeUserSetup,
   cacheExpiryCompaction,
@@ -1119,6 +1122,7 @@ function registerIpcHandlers({
       hostTurnLimits,
       hostAgentLimit,
       serverPersonality,
+      serverSharedInstructions,
       agentMemoryLimit,
       memoryReview,
       skillLearning,

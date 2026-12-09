@@ -62,6 +62,26 @@ export class DeltaBuffer {
     this.#conversation = options.conversation;
     this.#database = options.database;
     this.#hooks = options.hooks;
+    options.conversation.onBeforePublish((snapshot) => this.#saveBeforePublish(snapshot));
+  }
+
+  #saveBeforePublish(snapshot: ConversationSnapshot): void {
+    if (this.#saveFailing || this.#messages.size === 0) return;
+    const shownIds = new Set(snapshot.messages.map((message) => message.id));
+    let saved = false;
+    for (const [key, message] of [...this.#messages]) {
+      if (!message.unsent || message.agentId !== snapshot.agentId || !shownIds.has(message.messageId)) continue;
+      this.#flush(key, true);
+      if (this.#saveFailing) return;
+      saved = true;
+    }
+    if (!saved) return;
+    try {
+      snapshot.revision = this.#database.reserveConversationRevision();
+    } catch (error) {
+      if (!isStorageFailure(error)) throw error;
+      this.#saveFailed(error);
+    }
   }
 
   buffer(delta: PendingDeltaInput): void {

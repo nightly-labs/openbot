@@ -305,6 +305,9 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "Önce OpenBot hesabınıza oturum açın. OpenBot, Google oturum açmayı tamamlamak için buna ihtiyaç duyar.",
   "error.backend.googleSignInUnavailable": "OpenBot, Google oturum açmayı tamamlayamadı. Daha sonra yeniden deneyin.",
+  "error.backend.googleMcpDailyLimit":
+    "{service}, bu Google hesabı için bugünkü OpenBot sınırına ulaştı. Yarın yeniden çalışır.",
+  "error.backend.googleMcpLimited": "Google, {service} kullanımını şimdilik sınırladı. Daha sonra yeniden deneyin.",
   "error.backend.mcpSignInAppRefused":
     "Oturum açma sunucusu bu sunucunun oturum açma uygulamasını kabul etmedi. Oturum açma uygulamasının istemci kimliğini ve istemci gizli anahtarını kontrol edip yeniden oturum açın.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -565,4 +568,11 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Taslak, OpenBot gösterdikten sonra değişti, bu yüzden gönderilmedi. Ajandan yeniden göstermesini iste.",
   "error.backend.gmailSendFailed": "Gmail taslağı göndermedi: {reason}",
+  "error.backend.memorySourceSignedOut":
+    "Bu ajan için {name} oturumu açık değil. Kullanıcıdan ayarlarınızda yeniden oturum açmasını isteyin.",
+  "error.backend.webhookDomainInvalid": "Bir alan adı girin, örneğin hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot https://{domain} adresine ulaşamadı. DNS kaydını ve TLS sertifikasını denetleyip yeniden deneyin.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain}, webhook isteklerini değiştirmeden hooks.openbot.run adresine göndermiyor. Proxy'yi denetleyip yeniden deneyin.",
 } as const satisfies PartialTranslation<typeof source>;

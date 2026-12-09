@@ -204,6 +204,7 @@ export const messages = {
   "error.team.signInRelayUsed": "ส่งการลงชื่อเข้าใช้นี้ไปแล้ว",
   "error.team.signInRelayMismatch": "ที่อยู่นี้ไม่ได้มาจากการลงชื่อเข้าใช้นี้",
   "error.team.signInRelayLinkUnknown": "ไม่มีเอเจนต์บนเซิร์ฟเวอร์นี้ที่แสดงลิงก์ลงชื่อเข้าใช้นี้",
+  "error.team.hostSharedInstructionsUnsupported": "การเชื่อมต่อนี้ไม่รองรับเกี่ยวกับฉันและกฎ",
   "error.team.hostPersonalityUnsupported": "การเชื่อมต่อนี้ไม่รองรับบุคลิกของเซิร์ฟเวอร์",
   "error.team.agentWaitsUnsupported": "การเชื่อมต่อนี้ไม่รองรับการรอที่เปิดอยู่",
   "error.team.pendingApprovalUnsupported": "การเชื่อมต่อนี้ไม่รองรับการอ่านคำขออนุมัติทั้งหมด",

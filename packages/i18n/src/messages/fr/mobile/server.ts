@@ -497,6 +497,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSydney": "Sydney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapour",
   "mobile.server.settings.signalHomePlaceTokyo": "Tokyo",
+  "mobile.server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "mobile.server.settings.voiceModelDescription":
     "Les agents de ce serveur utilisent ce modèle pour transcrire le son des vidéos sans sous-titres.",
   "mobile.server.settings.voiceModelLoading": "Chargement de la reconnaissance vocale…",
@@ -601,6 +602,20 @@ export const messages = {
     "Naturel : les agents envoient de courtes mises à jour pendant leur travail, et le chat les affiche. Classique : les agents répondent une seule fois, à la fin.",
   "mobile.server.settings.responseStyleNatural": "Naturel",
   "mobile.server.settings.responseStyleClassic": "Classique",
+  "mobile.server.settings.customBehavior": "Comportement personnalisé",
+  "mobile.server.settings.sharedInstructions": "À propos de moi et règles",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "Chaque agent de ce serveur lit ces textes. Là où les instructions propres d’un agent diffèrent, ses instructions l’emportent. Les agents les utilisent aussi dans les discussions de chaque membre de ce serveur.",
+  "mobile.server.settings.aboutUser": "À propos de moi",
+  "mobile.server.settings.aboutUserPlaceholder":
+    "Votre nom, votre travail et ce que les agents doivent savoir de vous.",
+  "mobile.server.settings.sharedRules": "Règles pour chaque agent",
+  "mobile.server.settings.sharedRulesPlaceholder":
+    "Par exemple : écrivez en anglais britannique. Demandez avant d’envoyer un e-mail.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "Impossible de charger À propos de moi et les règles.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "Impossible d’enregistrer le texte. Réessayez.",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "Mettez à jour OpenBot sur ce serveur pour changer À propos de moi et les règles ici.",
   "mobile.server.settings.personalityLoadFailed": "Impossible de charger la personnalité du serveur.",
   "mobile.server.settings.personalitySaveFailed": "Impossible d’enregistrer le style de réponse. Réessayez.",
   "mobile.server.settings.personalityUnsupported":

@@ -286,6 +286,9 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "יש להתחבר קודם לחשבון OpenBot. OpenBot צריך אותו כדי להשלים התחברות עם Google.",
   "error.backend.googleSignInUnavailable": "OpenBot לא הצליח להשלים את ההתחברות עם Google. יש לנסות שוב מאוחר יותר.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} הגיע למגבלה היומית של OpenBot עבור חשבון Google הזה. השירות יפעל שוב מחר.",
+  "error.backend.googleMcpLimited": "Google הגבילה את השימוש ב-{service} לעת עתה. יש לנסות שוב מאוחר יותר.",
   "error.backend.mcpSignInAppRefused":
     "שרת ההתחברות לא קיבל את אפליקציית ההתחברות של השרת הזה. יש לבדוק את ה-Client ID ואת ה-Client secret של אפליקציית ההתחברות, ואז להתחבר שוב.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -535,4 +538,10 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "הטיוטה השתנתה אחרי ש-OpenBot הציג אותה, ולכן היא לא נשלחה. יש לבקש מהסוכן להציג אותה שוב.",
   "error.backend.gmailSendFailed": "Gmail לא שלח את הטיוטה: {reason}",
+  "error.backend.memorySourceSignedOut": "{name} לא מחובר עבור הסוכן הזה. יש לבקש מהמשתמש להתחבר שוב בהגדרות שלך.",
+  "error.backend.webhookDomainInvalid": "הזן שם דומיין, לדוגמה hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot לא הצליח להגיע אל https://{domain}. בדוק את רשומת ה-DNS ואת אישור ה-TLS, ונסה שוב.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} לא שולח בקשות Webhook ללא שינוי אל hooks.openbot.run. בדוק את הפרוקסי, ונסה שוב.",
 } as const satisfies PartialTranslation<typeof source>;

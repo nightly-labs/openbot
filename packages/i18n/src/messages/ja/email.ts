@@ -12,6 +12,9 @@ export const messages = {
   "email.side.moveUp": "上へ移動",
   "email.side.moveDown": "下へ移動",
   "email.side.moved": "{total} 件中 {position} 番目に移動しました。",
+  "email.accounts.label": "メールボックスアカウント、{account}",
+  "email.accounts.add": "アカウントを追加",
+  "email.accounts.defaultTag": "既定",
   "email.list.resize": "スレッド一覧のサイズを変更",
   "email.list.label": "スレッド",
   "email.list.empty": "メールはありません",
@@ -29,6 +32,8 @@ export const messages = {
   "email.place.tag": "タグ",
 
   "email.scope.label": "{place}、{scope}",
+  "email.scope.isDefault": "既定のメールボックス",
+  "email.scope.useDefault": "{address} を既定のメールボックスにする",
   "email.scope.remove": "{address} を削除",
   "email.scope.removed": "{address} を削除しました",
   "email.scope.removedHint": "メールはメールサーバーに残ります。",
@@ -73,6 +78,7 @@ export const messages = {
   "email.row.count": { other: "{count} 件のメッセージ" },
   "email.row.actions": "{subject} の操作",
 
+  "email.action.copyAddress": "メールアドレスをコピー",
   "email.action.markRead": "既読にする",
   "email.action.markAllRead": "すべて既読にする",
   "email.action.markUnread": "未読にする",

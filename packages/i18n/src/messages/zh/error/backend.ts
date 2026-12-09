@@ -266,6 +266,8 @@ export const messages = {
     "完成登录时，登录服务器未接受 OpenBot。请重新登录，OpenBot 会重新向服务器注册。",
   "error.backend.googleSignInNeedsAccount": "请先登录你的 OpenBot 账户。OpenBot 需要它来完成 Google 登录。",
   "error.backend.googleSignInUnavailable": "OpenBot 无法完成 Google 登录。请稍后重试。",
+  "error.backend.googleMcpDailyLimit": "{service} 已达到此 Google 账号今天的 OpenBot 限额。明天即可再次使用。",
+  "error.backend.googleMcpLimited": "Google 暂时限制了 {service} 的使用。请稍后重试。",
   "error.backend.mcpSignInAppRefused":
     "登录服务器未接受该服务器的登录应用。请检查登录应用的客户端 ID 和客户端密钥，然后重新登录。",
   "error.backend.mcpSignInAppSecretMissing":
@@ -497,4 +499,9 @@ export const messages = {
   "error.backend.uiBlockActionRunning": "OpenBot 仍在执行此操作。请等待完成。",
   "error.backend.gmailDraftChanged": "OpenBot 显示草稿后草稿已更改，因此未发送。请让智能体再次显示。",
   "error.backend.gmailSendFailed": "Gmail 未发送草稿：{reason}",
+  "error.backend.memorySourceSignedOut": "此助手尚未登录 {name}。请让用户在你的设置中重新登录。",
+  "error.backend.webhookDomainInvalid": "请输入域名，例如 hooks.example.com。",
+  "error.backend.webhookDomainUnreachable": "OpenBot 无法访问 https://{domain}。请检查 DNS 记录和 TLS 证书，然后重试。",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} 没有将 Webhook 请求原样发送到 hooks.openbot.run。请检查代理，然后重试。",
 } as const satisfies PartialTranslation<typeof source>;

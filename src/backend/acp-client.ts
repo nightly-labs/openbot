@@ -99,6 +99,7 @@ import {
   type AgentProvider,
   type DiagnosticOrigin,
   ProviderSessionBusyError,
+  ProviderStoppedError,
   ProviderTurnActiveError,
 } from "./agent-client";
 import { type AgentCliInfo, cliPathEnvironment, compareReleases, isVersion, olderVersion } from "./cli";
@@ -957,6 +958,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return this.#transport.running;
   }
 
+  #notRunning(): ProviderStoppedError {
+    return new ProviderStoppedError(this.#label, "ACP client is not running.");
+  }
+
   start(): void {
     if (this.running) return;
     this.#scope = Scope.makeUnsafe();
@@ -1265,7 +1270,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     _model: string,
     prompt: string,
   ): Effect.fn.Return<string | null, ProviderClientOperationError> {
-    if (!this.running) return yield* providerFailure(new Error("ACP client is not running."));
+    if (!this.running) return yield* providerFailure(this.#notRunning());
     yield* this.#ensureInitializedEffect();
     if (!this.#signedIn) return null;
     const answer = yield* this.#privatePromptLock.withPermit(
@@ -1384,7 +1389,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     decoder: ResponseDecoder<T>,
     timeoutMs?: number,
   ): Effect.fn.Return<T, ProviderClientOperationError> {
-    if (!this.running) return yield* providerFailure(new Error("ACP client is not running."));
+    if (!this.running) return yield* providerFailure(this.#notRunning());
     switch (method) {
       case "initialize":
         yield* this.#ensureInitializedEffect(timeoutMs);
@@ -1704,6 +1709,14 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         });
         return yield* providerFailure(new ProviderSignInError({ message: unusable }));
       }
+      const unreachable = error instanceof RequestError ? this.#flavor.startUnreachable?.(error) : null;
+      if (unreachable) {
+        logger.warn("An ACP agent could not reach its service.", {
+          provider: this.provider,
+          message: this.#redact(failureText(error)),
+        });
+        return yield* providerFailure(new Error(unreachable, { cause: error }));
+      }
       return yield* providerFailure(this.#withFailureDetail(error));
     }
   });
@@ -1761,7 +1774,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     );
     yield* Effect.gen({ self: this }, function* () {
       yield* providerSync(() => {
-        if (!this.running) throw new Error("ACP client is not running.");
+        if (!this.running) throw this.#notRunning();
         transport.start();
       });
       const connection = yield* providerSync(() => transport.requireConnection());
@@ -2282,7 +2295,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
                 ),
               ),
             );
-            if (sessionTransport && !this.running) throw new Error("ACP client is not running.");
+            if (sessionTransport && !this.running) throw this.#notRunning();
             this.#threads.add(thread);
             retained = true;
             const early = this.#unclaimedMcpFailures.filter((failure) => failure.sessionId === id);
@@ -3424,7 +3437,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         attempt === 1
           ? yield* Effect.result(
               this.#resumeWithTurnSettings(thread, thread.restore, params).pipe(
-                this.#backgroundTimeout("session/resume"),
+                this.#backgroundTimeout("session/resume", Math.max(this.#requestTimeoutMs, limit)),
               ),
             )
           : Result.fail(providerFailure(new Error("The prompt got no update after it was sent again.")));
@@ -4571,6 +4584,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const transport = thread?.transport ?? this.#transport;
     if (!this.#flavor.promptOpenForBackgroundTasks || this.#probing || !transport.running) return false;
     this.#probing = true;
+    const probedAt = Date.now();
     const hung = yield* Effect.gen({ self: this }, function* () {
       const connection = yield* providerSync(() => transport.requireConnection());
       yield* providerCall(() => connection.listSessions({ cwd: this.options.discoveryCwd?.() ?? process.cwd() })).pipe(
@@ -4586,7 +4600,14 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       ),
     );
     if (!hung || !transport.running) return false;
-    this.emit("diagnostic", `${this.#label} did not answer session/list in time.`);
+    if (transport.lastStdoutAt >= probedAt) {
+      this.emit(
+        "diagnostic",
+        `${this.#label} did not answer session/list in ${Date.now() - probedAt} ms but still sends ACP messages; keeping its process.`,
+      );
+      return false;
+    }
+    this.emit("diagnostic", `${this.#label} did not answer session/list in ${Date.now() - probedAt} ms.`);
     if (thread && transport !== this.#transport) {
       const turn = thread.activeTurn;
       const message = sourceText("error.provider.acpUnresponsive", { provider: this.#label });
@@ -4800,11 +4821,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return true;
   });
 
-  #backgroundTimeout(method: string) {
+  #backgroundTimeout(method: string, duration = this.#requestTimeoutMs) {
     return <A>(request: Effect.Effect<A, ProviderClientOperationError>) =>
       request.pipe(
         Effect.timeoutOrElse({
-          duration: this.#requestTimeoutMs,
+          duration,
           orElse: () => Effect.fail(providerFailure(new TimeoutError(`${this.#label} request timed out: ${method}`))),
         }),
       );
@@ -5063,7 +5084,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       const endpoint = this.options.customEndpoint?.(thread.currentModelId) ?? null;
       const verification =
         turn.accountVerification || this.#flavor.sdkHarness?.accountVerification?.test(detail) === true;
-      if (verification) turn.failureCause ??= "authentication";
+      if (verification) {
+        turn.accountLink ??= this.#flavor.sdkHarness?.accountLink?.(detail, this.options.argv, thread.id) ?? null;
+        turn.failureCause ??= "authentication";
+      }
       const message =
         this.options.savedKeyLimitMessage?.(detail, error) ??
         this.#flavor.turnFailure?.(

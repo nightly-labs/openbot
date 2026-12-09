@@ -500,6 +500,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSydney": "Sydney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapur",
   "mobile.server.settings.signalHomePlaceTokyo": "Tokio",
+  "mobile.server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "mobile.server.settings.voiceModelDescription":
     "Agenten auf diesem Server verwenden dieses Modell, um den Ton von Videos ohne Untertitel zu transkribieren.",
   "mobile.server.settings.voiceModelLoading": "Spracherkennung wird geladen …",
@@ -615,6 +616,20 @@ export const messages = {
     "Natürlich: Agenten senden während der Arbeit kurze Updates, und der Chat zeigt sie. Klassisch: Agenten antworten einmal, wenn sie fertig sind.",
   "mobile.server.settings.responseStyleNatural": "Natürlich",
   "mobile.server.settings.responseStyleClassic": "Klassisch",
+  "mobile.server.settings.customBehavior": "Eigenes Verhalten",
+  "mobile.server.settings.sharedInstructions": "Über mich und Regeln",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "Jeder Agent auf diesem Server liest diese Angaben. Wo die eigenen Anweisungen eines Agenten abweichen, gelten seine Anweisungen. Agenten nutzen sie auch in den Chats aller Mitglieder dieses Servers.",
+  "mobile.server.settings.aboutUser": "Über mich",
+  "mobile.server.settings.aboutUserPlaceholder": "Dein Name, deine Arbeit und was die Agenten über dich wissen müssen.",
+  "mobile.server.settings.sharedRules": "Regeln für jeden Agenten",
+  "mobile.server.settings.sharedRulesPlaceholder":
+    "Zum Beispiel: Schreibe in britischem Englisch. Frage, bevor du eine E-Mail sendest.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "„Über mich“ und die Regeln konnten nicht geladen werden.",
+  "mobile.server.settings.sharedInstructionsSaveFailed":
+    "Der Text konnte nicht gespeichert werden. Versuche es erneut.",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "Aktualisiere OpenBot auf diesem Server, um „Über mich“ und die Regeln hier zu ändern.",
   "mobile.server.settings.personalityLoadFailed": "Die Persönlichkeit des Servers konnte nicht geladen werden.",
   "mobile.server.settings.personalitySaveFailed":
     "Der Antwortstil konnte nicht gespeichert werden. Versuche es erneut.",

@@ -2,15 +2,18 @@
 
 import { getDocument, type PDFDocumentProxy, type RenderTask, TouchManager } from "pdfjs-dist/legacy/build/pdf.mjs";
 import "pdfjs-dist/legacy/build/pdf.worker.mjs";
-import { base64ToBytes } from "@openbot/team-client/base64";
 import { useEffect, useRef, useState } from "react";
+import { type ReadFileChunk, readChunkedFile } from "../model/chunked-file";
 
 interface PdfPagesProps {
-  base64: string;
+  source: string;
+  size: number;
+  readChunk: ReadFileChunk;
   title: string;
   insets: { top: number; bottom: number };
   background: string;
   muted: string;
+  loadingText: string;
   failedText: string;
   dom?: import("expo/dom").DOMProps;
 }
@@ -38,32 +41,45 @@ const MAX_ZOOM = 4;
 
 const NO_INSETS = { top: 0, bottom: 0 };
 export default function PdfPages({
-  base64 = "",
+  source = "",
+  size = 0,
+  readChunk,
   title = "",
   insets = NO_INSETS,
   background,
   muted,
+  loadingText = "",
   failedText = "",
 }: PdfPagesProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const pages = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const reader = useRef(readChunk);
+  reader.current = readChunk;
 
   useEffect(() => {
     const root = pages.current;
     const view = scroller.current;
-    if (!base64 || !root || !view) return;
+    if (!source || !size || !root || !view) return;
     setFailed(false);
-    const task = getDocument({ data: base64ToBytes(base64), useSystemFonts: true });
+    setLoading(true);
+    let task: ReturnType<typeof getDocument> | null = null;
     let viewer: { destroy: () => void } | null = null;
     let cancelled = false;
     void (async () => {
       try {
+        const data = await readChunkedFile(size, reader.current);
+        if (cancelled) return;
+        setLoading(false);
+        task = getDocument({ data, useSystemFonts: true });
         const pdf = await task.promise;
         if (cancelled) return;
         viewer = await layOutPages(pdf, view, root, () => cancelled);
       } catch {
-        if (!cancelled) setFailed(true);
+        if (cancelled) return;
+        setLoading(false);
+        setFailed(true);
       }
     })();
     return () => {
@@ -71,9 +87,9 @@ export default function PdfPages({
       viewer?.destroy();
       root.replaceChildren();
       root.style.width = "";
-      void task.destroy();
+      void task?.destroy();
     };
-  }, [base64]);
+  }, [source, size]);
 
   return (
     <div
@@ -90,8 +106,10 @@ export default function PdfPages({
         boxSizing: "border-box",
       }}
     >
-      {failed ? (
-        <p style={{ color: muted, textAlign: "center", font: "15px system-ui", margin: "48px 24px" }}>{failedText}</p>
+      {failed || loading ? (
+        <p style={{ color: muted, textAlign: "center", font: "15px system-ui", margin: "48px 24px" }}>
+          {failed ? failedText : loadingText}
+        </p>
       ) : null}
       <div ref={pages} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: PAGE_GAP }} />
     </div>

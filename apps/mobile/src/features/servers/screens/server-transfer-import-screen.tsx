@@ -1,7 +1,5 @@
 import { agentProviderName } from "@openbot/contracts/agent-providers";
 import type { InstanceTransferPreview, RemoteInstanceTransferResult } from "@openbot/contracts/ipc";
-import { INSTANCE_TRANSFER_REMOTE_BYTES } from "@openbot/contracts/team-protocol/instance-transfer-v1";
-import { sourceText } from "@openbot/i18n/source";
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useState } from "react";
@@ -16,7 +14,7 @@ import {
   transferContents,
   useReleaseOnClose,
 } from "@/features/servers/components/import-parts";
-import { pickZipUpload } from "@/features/servers/model/transfer-file";
+import { pickZipFile } from "@/features/servers/model/transfer-file";
 import { TransferUnavailablePage } from "@/features/servers/screens/server-transfer-screen";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useMobileWorkspace, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
@@ -30,7 +28,7 @@ export function ServerTransferImportScreen() {
   const { t, errorMessage } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const { canTransferServer } = useMobileWorkspace();
-  const { stageInstanceTransfer, applyInstanceTransfer, discardInstanceTransfer } = useMobileWorkspaceActions();
+  const { stageInstanceTransferFile, applyInstanceTransfer, discardInstanceTransfer } = useMobileWorkspaceActions();
   const [phase, setPhase] = useState<Phase>("idle");
   const [progress, setProgress] = useState<number | null>(null);
   const [preview, setPreview] = useState<InstanceTransferPreview | null>(null);
@@ -45,15 +43,14 @@ export function ServerTransferImportScreen() {
     setPhase("reading");
     setProgress(null);
     try {
-      const upload = await pickZipUpload(
-        INSTANCE_TRANSFER_REMOTE_BYTES,
-        sourceText("error.import.transferRemoteTooLarge"),
-      );
-      if (!upload) {
+      const picked = await pickZipFile();
+      if (!picked) {
         setPhase(open ? "review" : "idle");
         return;
       }
-      const next = await stageInstanceTransfer(upload, serverId, (fraction) => setProgress(Math.floor(fraction * 100)));
+      const next = await stageInstanceTransferFile(picked, serverId, (fraction) =>
+        setProgress(Math.floor(fraction * 100)),
+      ).finally(picked.release);
       if (open) void discardInstanceTransfer(open.token, serverId).catch(() => undefined);
       if (closed.current) {
         void discardInstanceTransfer(next.token, serverId).catch(() => undefined);

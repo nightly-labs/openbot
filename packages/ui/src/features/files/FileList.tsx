@@ -10,6 +10,7 @@ import {
   DropdownMenu,
   Ellipsis,
   ExternalLink,
+  FileNameText,
   FolderOpen,
   Input,
   MessageCircle,
@@ -474,7 +475,7 @@ function FileRow(props: {
         <FileVisual file={props.file} pictureUrl={props.pictureUrl} />
         <span class="file-row-copy">
           <span class="file-row-name" title={props.file.name}>
-            {props.file.name}
+            <FileNameText name={props.file.name} />
           </span>
           <span class="file-row-meta">
             <For each={meta()}>

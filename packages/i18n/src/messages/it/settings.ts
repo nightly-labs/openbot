@@ -575,6 +575,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "I miei ultimi sei mesi con OpenBot",
   "settings.profile.activity.title": "Attività su questo computer",
+  "settings.profile.activity.serverTitle": "Attività su {server}",
   "settings.profile.activity.activeDays": {
     one: "{count} giorno attivo nell'ultimo anno",
     other: "{count} giorni attivi nell'ultimo anno",
@@ -612,6 +613,51 @@ export const messages = {
   "settings.profile.account.title": "Account",
   "settings.profile.email.title": "Email",
   "settings.profile.email.description": "Usata per accedere a OpenBot.",
+  "settings.profile.deletion.title": "Elimina account",
+  "settings.profile.deletion.description":
+    "OpenBot elimina il tuo account {days} giorni dopo la conferma. Fino ad allora puoi annullare l'eliminazione.",
+  "settings.profile.deletion.paidPlans": {
+    one: "Paghi {count} piano. Annullalo in Fatturazione e attendi la fine del periodo già pagato.",
+    other: "Paghi {count} piani. Annullali in Fatturazione e attendi la fine dei periodi già pagati.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "Possiedi {count} server usato da altre persone. Rimuovi le altre persone o cedi il server a un nuovo proprietario.",
+    other:
+      "Possiedi {count} server usati da altre persone. Rimuovi le altre persone o cedi i server a nuovi proprietari.",
+  },
+  "settings.profile.deletion.openBilling": "Apri Fatturazione",
+  "settings.profile.deletion.action": "Elimina account",
+  "settings.profile.deletion.scheduledTitle": "Eliminazione programmata",
+  "settings.profile.deletion.daysLeft": { one: "Tra {count} giorno", other: "Tra {count} giorni" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot eliminerà il tuo account il {date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "Se in quella data paghi ancora un piano o possiedi un server usato da altre persone, OpenBot annulla l'eliminazione.",
+  "settings.profile.deletion.cancel": "Annulla eliminazione",
+  "settings.profile.deletion.cancelled": "L'eliminazione dell'account è stata annullata. Il tuo account resta.",
+  "settings.profile.deletion.loadFailed": "Impossibile caricare lo stato dell'eliminazione dell'account.",
+  "settings.profile.deletion.scheduleFailed": "Impossibile programmare l'eliminazione dell'account. Riprova.",
+  "settings.profile.deletion.scheduleBlocked":
+    "Non puoi eliminare l'account ora. Paghi un piano o possiedi un server usato da altre persone.",
+  "settings.profile.deletion.cancelFailed": "Impossibile annullare l'eliminazione dell'account. Riprova.",
+  "settings.profile.deletion.dialog.title": "Eliminare il tuo account?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot elimina il tuo account {days} giorni dopo la conferma. Fino ad allora puoi annullare l'eliminazione.",
+  "settings.profile.deletion.dialog.timeline": "Cosa succede",
+  "settings.profile.deletion.dialog.today": "Oggi",
+  "settings.profile.deletion.dialog.todayDetail":
+    "L'eliminazione viene programmata. Resti connesso e puoi annullarla in Impostazioni.",
+  "settings.profile.deletion.dialog.endDetail": "OpenBot elimina l'account. Dopo questa data non puoi più recuperarlo.",
+  "settings.profile.deletion.dialog.deleted": "Eliminato",
+  "settings.profile.deletion.dialog.deletedProfile": "Il tuo profilo, il nome e l'immagine",
+  "settings.profile.deletion.dialog.deletedSessions": "I tuoi accessi su tutti i computer e telefoni",
+  "settings.profile.deletion.dialog.deletedServers":
+    "Il collegamento dei tuoi server a OpenBot, le tue iscrizioni e i tuoi inviti aperti",
+  "settings.profile.deletion.dialog.kept": "Conservato",
+  "settings.profile.deletion.dialog.keptLocal":
+    "Agenti, chat e file sui tuoi computer e server. Non li hanno mai lasciati.",
+  "settings.profile.deletion.dialog.keptInvoices": "Le fatture, perché la legge lo richiede.",
+  "settings.profile.deletion.dialog.hold": "Tieni premuto per eliminare l'account",
+  "settings.profile.deletion.dialog.holdHint": "Tieni premuto il pulsante per 2 secondi.",
   "settings.profile.sessions.title": "Sessioni dell'account",
   "settings.profile.sessions.description":
     "Le sessioni restano attive finché non esci o non le disconnetti. Disconnettere una sessione termina anche le connessioni remote attive di questo account.",

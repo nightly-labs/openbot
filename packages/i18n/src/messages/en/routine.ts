@@ -382,4 +382,12 @@ export const messages = defineMessages("routine", {
   "routine.settings.discardDescription": "Your unsaved changes to this routine will be lost.",
   "routine.settings.discardConfirm": "Discard changes",
   "routine.settings.keepEditing": "Keep editing",
+  "routine.webhook.domainUse": "Use your own domain",
+  "routine.webhook.domainChange": "Change domain",
+  "routine.webhook.domainLabel": "Webhook domain",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "A proxy on this domain must send each request unchanged to hooks.openbot.run. All webhook endpoints on this server use it. Leave empty to use the default.",
+  "routine.webhook.domainChecking": "Checking the domain…",
+  "routine.webhook.domainFailed": "Could not save the domain.",
 });

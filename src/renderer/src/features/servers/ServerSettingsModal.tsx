@@ -60,10 +60,12 @@ import {
   type HostedSiteDeleteResult,
 } from "@openbot/ui/features/settings/stores/hosted-sites-store";
 import { useText } from "@openbot/ui/text";
+import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { type ServerBrowserProfilesOptions, ServerBrowserProfilesPanel } from "../browser/ServerBrowserProfilesPanel";
 import type { CrmHost } from "../crm/crm-port";
+import { serverHasEmailMultiAccount } from "../email/email-access";
 import type { EmailHost } from "../email/email-port";
 import { type ServerStorageOptions, ServerStoragePanel } from "../files/ServerStoragePanel";
 import { hostedPlanStorageGb } from "../files/storage-usage";
@@ -102,6 +104,10 @@ import { createServerOwnerTransferSection, type OwnerTransferCalls } from "./Ser
 import { type ServerPersonalityOptions, ServerPersonalitySetting } from "./ServerPersonalitySetting";
 import { createServerRolesSection, type ServerAgentAccessOptions } from "./ServerRolesSection";
 import { type ServerRoutineFeedOptions, ServerRoutineFeedPanel } from "./ServerRoutineFeedPanel";
+import {
+  type ServerSharedInstructionsOptions,
+  ServerSharedInstructionsSetting,
+} from "./ServerSharedInstructionsSetting";
 import type { ServerSignalHomeOptions } from "./ServerSignalHomeSetting";
 import type { ServerSkillLearningOptions } from "./ServerSkillLearningSetting";
 import type { ServerTimezoneOptions } from "./ServerTimezoneSetting";
@@ -155,6 +161,7 @@ export interface ServerSettingsModalProps {
   hostAgentLimit?: ServerAgentLimitOptions | undefined;
   mediaApprovalCredits?: ServerMediaApprovalOptions | undefined;
   hostPersonality?: ServerPersonalityOptions | undefined;
+  hostSharedInstructions?: ServerSharedInstructionsOptions | undefined;
   hostMemoryLimit?: ServerMemoryLimitOptions | undefined;
   memoryReview?: ServerMemoryReviewOptions | undefined;
   skillLearning?: ServerSkillLearningOptions | undefined;
@@ -373,6 +380,33 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "host-personality-v1")) return undefined;
     return options;
   }
+  function sharedInstructionsOptions(): ServerSharedInstructionsOptions | undefined {
+    const options = props.hostSharedInstructions;
+    if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "host-shared-instructions-v1"))
+      return undefined;
+    return options;
+  }
+  const personalityTabAvailable = () => Boolean(personalityOptions() || sharedInstructionsOptions());
+  function agentsCard(customBehavior?: JSX.Element) {
+    return (
+      <SettingsSection title={t("server.settings.agents")}>
+        <ItemGroup class="settings-modal-card">
+          <Show when={personalityOptions()}>
+            {(options) => (
+              <ServerPersonalitySetting
+                {...options()}
+                serverId={props.server.id}
+                disabled={Boolean(busy())}
+                menuMount={modalElement()}
+                run={run}
+              />
+            )}
+          </Show>
+          {customBehavior}
+        </ItemGroup>
+      </SettingsSection>
+    );
+  }
   function crmHost(): CrmHost | undefined {
     if (!props.crm || !actionsAvailable() || !serverCanAdminister(props.server, CRM_CAPABILITY)) return undefined;
     return props.crm;
@@ -433,7 +467,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
       case "members":
         return true;
       case "personality":
-        return Boolean(personalityOptions());
+        return personalityTabAvailable();
       case "agents":
         return agents.available();
       case "memory":
@@ -797,26 +831,24 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
             <memory.Panel />
           </Tabs.Content>
         </Show>
-        <Show when={personalityOptions()}>
-          {(options) => (
-            <Tabs.Content
-              value="personality"
-              class="settings-modal-tab-panel server-settings-panel"
-              data-tab="personality"
-            >
-              <SettingsSection title={t("server.settings.agents")}>
-                <ItemGroup class="settings-modal-card">
-                  <ServerPersonalitySetting
-                    {...options()}
-                    serverId={props.server.id}
-                    disabled={Boolean(busy())}
-                    menuMount={modalElement()}
-                    run={run}
-                  />
-                </ItemGroup>
-              </SettingsSection>
-            </Tabs.Content>
-          )}
+        <Show when={personalityTabAvailable()}>
+          <Tabs.Content
+            value="personality"
+            class="settings-modal-tab-panel server-settings-panel"
+            data-tab="personality"
+          >
+            <Show when={sharedInstructionsOptions()} fallback={agentsCard()}>
+              {(options) => (
+                <ServerSharedInstructionsSetting
+                  {...options()}
+                  serverId={props.server.id}
+                  disabled={Boolean(busy())}
+                  run={run}
+                  agentsCard={agentsCard}
+                />
+              )}
+            </Show>
+          </Tabs.Content>
         </Show>
         <Show when={agents.available()}>
           <Tabs.Content value="agents" class="settings-modal-tab-panel server-settings-panel" data-tab="agents">
@@ -994,7 +1026,14 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                   {(crm) => <ServerCrmSetting host={crm()} disabled={Boolean(busy())} run={run} />}
                 </Show>
                 <Show when={emailHost()}>
-                  {(email) => <ServerEmailSetting host={email()} disabled={Boolean(busy())} run={run} />}
+                  {(email) => (
+                    <ServerEmailSetting
+                      host={email()}
+                      disabled={Boolean(busy())}
+                      defaultMailbox={serverHasEmailMultiAccount(props.server)}
+                      run={run}
+                    />
+                  )}
                 </Show>
               </ItemGroup>
             </SettingsSection>

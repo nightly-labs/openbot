@@ -484,6 +484,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSydney": "シドニー",
   "mobile.server.settings.signalHomePlaceSingapore": "シンガポール",
   "mobile.server.settings.signalHomePlaceTokyo": "東京",
+  "mobile.server.settings.signalHomePlaceSaoPaulo": "サンパウロ",
   "mobile.server.settings.voiceModelDescription":
     "このサーバーのエージェントは、字幕のない動画の音声をこのモデルで文字起こしします。",
   "mobile.server.settings.voiceModelLoading": "音声認識を読み込み中…",
@@ -589,6 +590,18 @@ export const messages = {
     "ナチュラル: エージェントは作業中に短い進捗を送り、チャットに表示されます。クラシック: エージェントは完了時に一度だけ答えます。",
   "mobile.server.settings.responseStyleNatural": "ナチュラル",
   "mobile.server.settings.responseStyleClassic": "クラシック",
+  "mobile.server.settings.customBehavior": "カスタムの振る舞い",
+  "mobile.server.settings.sharedInstructions": "自分についてとルール",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "このサーバーのすべてのエージェントがこれを読みます。エージェント自身の指示と異なる場合は、その指示が優先されます。このサーバーのすべてのメンバーのチャットでも、エージェントはこれを使います。",
+  "mobile.server.settings.aboutUser": "自分について",
+  "mobile.server.settings.aboutUserPlaceholder": "あなたの名前、仕事、エージェントが知っておくべきこと。",
+  "mobile.server.settings.sharedRules": "すべてのエージェントのルール",
+  "mobile.server.settings.sharedRulesPlaceholder": "例: イギリス英語で書く。メールを送る前に確認する。",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "「自分について」とルールを読み込めませんでした。",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "テキストを保存できませんでした。もう一度お試しください。",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "ここで「自分について」とルールを変更するには、このサーバーの OpenBot を更新してください。",
   "mobile.server.settings.personalityLoadFailed": "サーバーのパーソナリティを読み込めませんでした。",
   "mobile.server.settings.personalitySaveFailed": "応答スタイルを保存できませんでした。もう一度お試しください。",
   "mobile.server.settings.personalityUnsupported":

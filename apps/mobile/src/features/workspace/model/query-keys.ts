@@ -14,6 +14,7 @@ type AgentRecordPart =
   | "new-chat"
   | "plan-card"
   | "builtin-memory"
+  | "memory-source"
   | "fast-mode"
   | "instructions"
   | "publish"
@@ -28,6 +29,7 @@ export const AGENT_SETTINGS_PARTS: readonly string[] = [
   "new-chat",
   "plan-card",
   "builtin-memory",
+  "memory-source",
   "fast-mode",
   "session-settings",
   "provider-accounts",
@@ -155,6 +157,7 @@ export const queryKeys = {
   browsingMemory: (scope: QueryScope, serverId: string) => ["browsing-memory", ...scope, serverId],
   remoteChatContent: (scope: QueryScope, serverId: string) => ["remote-chat-content", ...scope, serverId],
   serverPersonality: (scope: QueryScope, serverId: string) => ["server-personality", ...scope, serverId],
+  serverSharedInstructions: (scope: QueryScope, serverId: string) => ["server-shared-instructions", ...scope, serverId],
   serverRoles: (scope: QueryScope, serverId: string) => ["server-roles", ...scope, serverId],
   serverAudit: (scope: QueryScope, serverId: string) => ["server-audit", ...scope, serverId],
   serverConnector: (scope: QueryScope, serverId: string, connector: string) => [
@@ -253,6 +256,7 @@ export const queryKeys = {
     "agent",
     agentId,
   ],
+  agentThreadUnread: (scope: QueryScope, serverId: string) => [...queryKeys.serverTasks(scope, serverId), "unread"],
   agentThreadReads: (scope: QueryScope, serverId: string, agentId: string) => [
     ...queryKeys.serverTasks(scope, serverId),
     "reads",

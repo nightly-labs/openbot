@@ -4,9 +4,11 @@ export interface AccountPort {
   agent: Pick<OpenBotDesktopApi["agent"], "getUsage">;
   auth: Pick<
     OpenBotDesktopApi["auth"],
+    | "cancelAccountDeletion"
     | "cancelMobileConnect"
     | "createMobileConnect"
     | "createMobileConnectLink"
+    | "getAccountDeletion"
     | "getMobileConnectLink"
     | "getState"
     | "listAccountSessions"
@@ -16,6 +18,7 @@ export interface AccountPort {
     | "openCompanySignIn"
     | "requestEmailCode"
     | "retry"
+    | "scheduleAccountDeletion"
     | "revokeAccountSession"
     | "revokeMobileConnectedDevice"
     | "revokeMobileConnectLink"

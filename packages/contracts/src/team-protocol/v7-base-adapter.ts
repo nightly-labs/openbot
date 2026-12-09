@@ -12,6 +12,7 @@ import {
   toWireAgentKeysObjectForPath,
 } from "./current-agent-keys";
 import { eventHasPromptQuestions, withEventPromptMultiSelect } from "./prompt-multi-select-v1";
+import { teamRoutePathname } from "./route-pathname";
 import { withConversationSubagents } from "./subagents-v1";
 import { withConversationUiBlocks } from "./ui-blocks-v1";
 import {
@@ -182,7 +183,7 @@ export function decodeTeamProtocolV7BaseCurrentHttpResponse(
 }
 
 function isInstalledSkillsRoute(method: string, path: string): boolean {
-  return method === "GET" && /^\/v1\/agents\/[^/]+\/skills$/u.test(new URL(path, "http://openbot.invalid").pathname);
+  return method === "GET" && /^\/v1\/agents\/[^/]+\/skills$/u.test(teamRoutePathname(path));
 }
 
 function toWireAgentKeysForRequestPath(path: string, value: TeamProtocolV7BaseJsonValue): TeamProtocolV7BaseJsonValue {

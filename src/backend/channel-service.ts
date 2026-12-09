@@ -106,6 +106,7 @@ export interface ChannelHooks {
   channelNote?(turnId: string, messageId: string): "result" | "pending" | "running" | null;
   loadedSnapshot?(threadId: string): ConversationSnapshot | undefined;
   forgetThread?(threadId: string): Effect.Effect<void, ChannelOperationError>;
+  removeFromSidebar?(channelId: string): Effect.Effect<void>;
   steersWhenBusy?(agentId: string): boolean;
   steer?(
     agentId: string,
@@ -600,6 +601,7 @@ export class ChannelService {
           yield* this.mailbox.deleteChannelData(channelId, threadIds).pipe(Effect.mapError(channelFailure));
           for (const threadId of threadIds) yield* this.hooks.forgetThread?.(threadId) ?? Effect.void;
           yield* channelSync(() => this.store.delete(channelId));
+          yield* this.hooks.removeFromSidebar?.(channelId) ?? Effect.void;
           yield* this.images.removeAll(channelId);
           this.#pumps.delete(channelId);
           this.#wakeAgain.delete(channelId);
@@ -3273,6 +3275,25 @@ export class ChannelService {
     const { task, tasks } = yield* this.#runningTask(channelId, agentId, turnId);
     const person = this.#requester(channelId, task, tasks);
     return person !== null && !(this.hooks.remotePerson?.(person.id) ?? false);
+  });
+
+  readonly remoteRequesterIds = Effect.fn("ChannelService.remoteRequesterIds")(function* (
+    this: ChannelService,
+    channelId: string,
+    agentId: string,
+    turnId: string,
+  ) {
+    const { task, tasks } = yield* this.#runningTask(channelId, agentId, turnId);
+    const message = (messageId: string) => this.store.message(channelId, messageId);
+    const people = [
+      channelRequester(task, tasks, message),
+      ...[task.requestMessageId, ...task.sourceMessageIds].map((messageId) => requestPerson(message(messageId))),
+    ];
+    return [
+      ...new Set(
+        people.flatMap((person) => (person && (this.hooks.remotePerson?.(person.id) ?? false) ? [person.id] : [])),
+      ),
+    ];
   });
 
   readonly localRequestHolds = Effect.fn("ChannelService.localRequestHolds")(function* (

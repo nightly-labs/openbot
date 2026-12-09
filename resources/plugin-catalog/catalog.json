@@ -189,6 +189,12 @@
       "detailSha256": "ff403bfa7b3d486420e72b30d2f85b42092570a2ec7a61240ed1f73f316cc2f8"
     },
     {
+      "slug": "outer",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "f2c1e9725e6a791c0d3d7e002199836dc85b2c82fcec5bdc652544321a7efa9a"
+    },
+    {
       "slug": "neon",
       "version": "1.0.0",
       "featured": false,

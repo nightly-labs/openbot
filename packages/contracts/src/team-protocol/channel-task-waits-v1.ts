@@ -1,5 +1,6 @@
 import { isDynamicRecord, isString } from "../runtime-values";
 import { CHANNEL_ROUTES } from "./channels-v1";
+import { teamRoutePathname } from "./route-pathname";
 import type { TeamProtocolV2Json } from "./webrtc-framing";
 
 export const CHANNEL_TASK_WAITS_CAPABILITY = "channel-task-waits-v1";
@@ -21,7 +22,7 @@ export function withChannelTaskWaits(
   source: unknown,
   agentWorking = false,
 ): TeamProtocolV2Json {
-  if (new URL(path, "http://openbot.invalid").pathname !== CHANNEL_ROUTES.read) return projected;
+  if (teamRoutePathname(path) !== CHANNEL_ROUTES.read) return projected;
   if (!isDynamicRecord(projected) || !isDynamicRecord(source) || source.waits === undefined) return projected;
   const tasks = Array.isArray(projected.tasks)
     ? projected.tasks.flatMap((task) => (isDynamicRecord(task) ? [task] : []))

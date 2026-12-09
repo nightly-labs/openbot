@@ -475,6 +475,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSydney": "시드니",
   "mobile.server.settings.signalHomePlaceSingapore": "싱가포르",
   "mobile.server.settings.signalHomePlaceTokyo": "도쿄",
+  "mobile.server.settings.signalHomePlaceSaoPaulo": "상파울루",
   "mobile.server.settings.voiceModelDescription":
     "이 서버의 에이전트는 자막이 없는 동영상의 소리를 이 모델로 받아 적어요.",
   "mobile.server.settings.voiceModelLoading": "음성 인식을 불러오는 중…",
@@ -573,6 +574,18 @@ export const messages = {
     "자연형: 에이전트가 작업 중에 짧은 업데이트를 보내고 채팅에 표시돼요. 클래식: 에이전트가 끝나면 한 번만 답해요.",
   "mobile.server.settings.responseStyleNatural": "자연형",
   "mobile.server.settings.responseStyleClassic": "클래식",
+  "mobile.server.settings.customBehavior": "맞춤 행동",
+  "mobile.server.settings.sharedInstructions": "내 소개와 규칙",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "이 서버의 모든 에이전트가 이 내용을 읽어요. 에이전트의 자체 지침과 다르면 그 지침이 우선해요. 에이전트는 이 서버의 모든 멤버 채팅에서도 이 내용을 사용합니다.",
+  "mobile.server.settings.aboutUser": "내 소개",
+  "mobile.server.settings.aboutUserPlaceholder": "이름, 하는 일, 에이전트가 알아야 할 내용을 적어 주세요.",
+  "mobile.server.settings.sharedRules": "모든 에이전트의 규칙",
+  "mobile.server.settings.sharedRulesPlaceholder": "예: 영국식 영어로 쓰기. 이메일을 보내기 전에 물어보기.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "내 소개와 규칙을 불러오지 못했어요.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "텍스트를 저장하지 못했어요. 다시 시도해 주세요.",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "여기에서 내 소개와 규칙을 변경하려면 이 서버의 OpenBot을 업데이트해 주세요.",
   "mobile.server.settings.personalityLoadFailed": "서버 성격을 불러올 수 없었어요.",
   "mobile.server.settings.personalitySaveFailed": "응답 스타일을 저장하지 못했어요. 다시 시도해 주세요.",
   "mobile.server.settings.personalityUnsupported":

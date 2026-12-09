@@ -316,6 +316,9 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "Сначала войдите в учётную запись OpenBot. Она нужна OpenBot, чтобы завершить вход в Google.",
   "error.backend.googleSignInUnavailable": "OpenBot не удалось завершить вход в Google. Повторите попытку позже.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} достиг сегодняшнего лимита OpenBot для этого аккаунта Google. Сервис снова заработает завтра.",
+  "error.backend.googleMcpLimited": "Google временно ограничил использование {service}. Повторите попытку позже.",
   "error.backend.mcpSignInAppRefused":
     "Сервер входа не принял приложение входа этого сервера. Проверьте ID клиента и секрет клиента приложения входа, затем войдите снова.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -576,4 +579,11 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Черновик изменился после того, как OpenBot его показал, поэтому он не отправлен. Попросите агента показать его снова.",
   "error.backend.gmailSendFailed": "Gmail не отправил черновик: {reason}",
+  "error.backend.memorySourceSignedOut":
+    "Для этого агента не выполнен вход в {name}. Попросите пользователя снова войти в ваших настройках.",
+  "error.backend.webhookDomainInvalid": "Введите имя домена, например hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot не удалось подключиться к https://{domain}. Проверьте DNS-запись и сертификат TLS, затем повторите попытку.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} не отправляет запросы вебхуков без изменений на hooks.openbot.run. Проверьте прокси, затем повторите попытку.",
 } as const satisfies PartialTranslation<typeof source>;

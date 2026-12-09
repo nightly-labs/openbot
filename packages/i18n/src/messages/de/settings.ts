@@ -576,6 +576,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "Meine letzten sechs Monate mit OpenBot",
   "settings.profile.activity.title": "Aktivität auf diesem Computer",
+  "settings.profile.activity.serverTitle": "Aktivität auf {server}",
   "settings.profile.activity.activeDays": {
     one: "{count} aktiver Tag im letzten Jahr",
     other: "{count} aktive Tage im letzten Jahr",
@@ -613,6 +614,54 @@ export const messages = {
   "settings.profile.account.title": "Konto",
   "settings.profile.email.title": "E-Mail",
   "settings.profile.email.description": "Wird zur Anmeldung bei OpenBot verwendet.",
+  "settings.profile.deletion.title": "Konto löschen",
+  "settings.profile.deletion.description":
+    "OpenBot löscht dein Konto {days} Tage nach deiner Bestätigung. Bis dahin kannst du die Löschung abbrechen.",
+  "settings.profile.deletion.paidPlans": {
+    one: "Du zahlst für {count} Tarif. Kündige ihn unter „Abrechnung“ und warte, bis seine bezahlte Zeit endet.",
+    other: "Du zahlst für {count} Tarife. Kündige sie unter „Abrechnung“ und warte, bis ihre bezahlte Zeit endet.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "Dir gehört {count} Server, den andere Personen nutzen. Entferne die anderen Personen oder übergib den Server an einen neuen Eigentümer.",
+    other:
+      "Dir gehören {count} Server, die andere Personen nutzen. Entferne die anderen Personen oder übergib die Server an neue Eigentümer.",
+  },
+  "settings.profile.deletion.openBilling": "Abrechnung öffnen",
+  "settings.profile.deletion.action": "Konto löschen",
+  "settings.profile.deletion.scheduledTitle": "Löschung geplant",
+  "settings.profile.deletion.daysLeft": { one: "In {count} Tag", other: "In {count} Tagen" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot löscht dein Konto am {date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "Wenn du an diesem Datum noch für einen Tarif zahlst oder einen Server besitzt, den andere Personen nutzen, bricht OpenBot die Löschung ab.",
+  "settings.profile.deletion.cancel": "Löschung abbrechen",
+  "settings.profile.deletion.cancelled": "Die Kontolöschung wurde abgebrochen. Dein Konto bleibt bestehen.",
+  "settings.profile.deletion.loadFailed": "Der Status der Kontolöschung konnte nicht geladen werden.",
+  "settings.profile.deletion.scheduleFailed":
+    "Die Kontolöschung konnte nicht geplant werden. Bitte versuche es erneut.",
+  "settings.profile.deletion.scheduleBlocked":
+    "Du kannst das Konto jetzt nicht löschen. Du zahlst für einen Tarif oder besitzt einen Server, den andere Personen nutzen.",
+  "settings.profile.deletion.cancelFailed":
+    "Die Kontolöschung konnte nicht abgebrochen werden. Bitte versuche es erneut.",
+  "settings.profile.deletion.dialog.title": "Dein Konto löschen?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot löscht dein Konto {days} Tage nach deiner Bestätigung. Bis dahin kannst du die Löschung abbrechen.",
+  "settings.profile.deletion.dialog.timeline": "Was passiert",
+  "settings.profile.deletion.dialog.today": "Heute",
+  "settings.profile.deletion.dialog.todayDetail":
+    "Die Löschung wird geplant. Du bleibst angemeldet und kannst sie in den Einstellungen abbrechen.",
+  "settings.profile.deletion.dialog.endDetail":
+    "OpenBot löscht das Konto. Nach diesem Datum kannst du es nicht wiederherstellen.",
+  "settings.profile.deletion.dialog.deleted": "Wird gelöscht",
+  "settings.profile.deletion.dialog.deletedProfile": "Dein Profil, dein Name und dein Bild",
+  "settings.profile.deletion.dialog.deletedSessions": "Deine Anmeldungen auf allen Computern und Telefonen",
+  "settings.profile.deletion.dialog.deletedServers":
+    "Die Verbindung deiner Server zu OpenBot, deine Mitgliedschaften und deine offenen Einladungen",
+  "settings.profile.deletion.dialog.kept": "Bleibt erhalten",
+  "settings.profile.deletion.dialog.keptLocal":
+    "Agenten, Chats und Dateien auf deinen Computern und Servern. Sie haben diese nie verlassen.",
+  "settings.profile.deletion.dialog.keptInvoices": "Rechnungen, weil das Gesetz sie vorschreibt.",
+  "settings.profile.deletion.dialog.hold": "Halten, um das Konto zu löschen",
+  "settings.profile.deletion.dialog.holdHint": "Halte die Taste 2 Sekunden lang gedrückt.",
   "settings.profile.sessions.title": "Kontositzungen",
   "settings.profile.sessions.description":
     "Sitzungen bleiben angemeldet, bis du dich abmeldest oder sie trennst. Das Trennen beendet auch die aktiven Remote-Verbindungen dieses Kontos.",

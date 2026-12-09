@@ -364,4 +364,12 @@ export const messages = {
   "routine.settings.discardDescription": "Se perderán los cambios no guardados de esta rutina.",
   "routine.settings.discardConfirm": "Descartar cambios",
   "routine.settings.keepEditing": "Seguir editando",
+  "routine.webhook.domainUse": "Usar tu propio dominio",
+  "routine.webhook.domainChange": "Cambiar dominio",
+  "routine.webhook.domainLabel": "Dominio del webhook",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "Un proxy en este dominio debe enviar cada solicitud sin cambios a hooks.openbot.run. Todos los endpoints de webhook de este servidor lo usan. Déjalo vacío para usar el predeterminado.",
+  "routine.webhook.domainChecking": "Comprobando el dominio…",
+  "routine.webhook.domainFailed": "No se pudo guardar el dominio.",
 } as const satisfies PartialTranslation<typeof source>;

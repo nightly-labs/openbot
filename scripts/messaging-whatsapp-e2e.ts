@@ -18,12 +18,15 @@ import {
   type AnyMessageContent,
   type BaileysEventMap,
   type BinaryNode,
+  decryptMessageNode,
   type GroupMetadata,
   type MiscMessageGenerationOptions,
   proto,
+  type SocketConfig,
   type UserFacingSocketConfig,
   type WAMessage,
 } from "@openbot/whatsapp/baileys";
+import { makeOpenBotSignalRepository } from "@openbot/whatsapp/signal-repository";
 import { gc } from "bun";
 import { Effect, Scope } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -1535,6 +1538,77 @@ try {
     });
 
     await step(
+      "own HD photo: the HD copy from the owner's phone, decoded by Baileys, is no second request (#27376)",
+      async () => {
+        const silent: SocketConfig["logger"] = {
+          level: "silent",
+          child: () => silent,
+          trace: () => undefined,
+          debug: () => undefined,
+          info: () => undefined,
+          warn: () => undefined,
+          error: () => undefined,
+        };
+        const socket = phone.current();
+        const repository = makeOpenBotSignalRepository(socket.config.auth, silent);
+        const image: proto.IMessage = { imageMessage: { mimetype: "image/jpeg", caption: "What is on my photo?" } };
+        const sentAtSeconds = Math.floor(Date.now() / 1_000);
+        const fromOwnPhone = async (id: string, firstId: string): Promise<WAMessage> => {
+          const wrapped: proto.IMessage = {
+            deviceSentMessage: { destinationJid: OWNER_JID, message: { associatedChildMessage: { message: image } } },
+            messageContextInfo: {
+              messageAssociation: {
+                associationType: proto.MessageAssociation.AssociationType.HD_IMAGE_DUAL_UPLOAD,
+                parentMessageKey: { remoteJid: OWNER_JID, fromMe: true, id: firstId },
+              },
+            },
+          };
+          const stanza: BinaryNode = {
+            tag: "message",
+            attrs: {
+              id,
+              from: `${OWNER}:0@s.whatsapp.net`,
+              recipient: OWNER_JID,
+              t: String(sentAtSeconds),
+              type: "media",
+            },
+            content: [{ tag: "plaintext", attrs: {}, content: proto.Message.encode(wrapped).finish() }],
+          };
+          const decoded = decryptMessageNode(
+            stanza,
+            `${OWNER}:5@s.whatsapp.net`,
+            `${OWNER_LID}:5@lid`,
+            repository,
+            silent,
+          );
+          await decoded.decrypt();
+          return decoded.fullMessage;
+        };
+        const normal: WAMessage = {
+          key: { remoteJid: OWNER_JID, fromMe: true, id: "OWN-HD-NORMAL" },
+          message: image,
+          messageTimestamp: sentAtSeconds,
+        };
+        socket.receive([normal]);
+        await until(() => received(agents, OWNER_JID, "OWN-HD-NORMAL"), "the owner's normal copy in the mailbox");
+        const hdCopy = await fromOwnPhone("OWN-HD-COPY", "OWN-HD-NORMAL");
+        assert.equal(
+          hdCopy.message?.messageContextInfo?.messageAssociation?.parentMessageKey?.id,
+          "OWN-HD-NORMAL",
+          "Baileys dropped the HD link of the owner's photo.",
+        );
+        socket.receive([hdCopy, await fromOwnPhone("OWN-HD-ALONE", "OWN-HD-NEVER-SEEN")]);
+        await until(() => received(agents, OWNER_JID, "OWN-HD-ALONE"), "the HD copy of a photo that was never read");
+        assert.equal(
+          received(agents, OWNER_JID, "OWN-HD-COPY"),
+          false,
+          "The HD copy of the owner's photo was a request.",
+        );
+        return { normal: "received", hdCopy: "skipped", hdCopyOfUnreadPhoto: "received" };
+      },
+    );
+
+    await step(
       "saved history: the oldest copies go over the size limit, a delete for everyone deletes, an edit changes",
       async () => {
         const id = connectionId(agents);
@@ -2172,6 +2246,59 @@ try {
     });
 
     await step(
+      "burst: files and texts of one person while two requests wait join the waiting request (#26353)",
+      async () => {
+        const strangerJid = `${STRANGER}@s.whatsapp.net`;
+        const link = agents.messaging.store.linkByKey(connectionId(agents), strangerJid, "dm");
+        assert.ok(link, "No conversation for the allowed person.");
+        for (const context of mailbox.unresolvedMessagingDeliveries(link.linkId))
+          mailbox.cancelNow(link.agentId, context.delivery.id);
+        const file = (id: string, content: proto.IMessage): WAMessage => ({
+          key: { remoteJid: strangerJid, fromMe: false, id },
+          message: content,
+          messageTimestamp: Math.floor(Date.now() / 1_000),
+          pushName: "Someone",
+        });
+        const pdf = (id: string, fileName: string) =>
+          file(id, { documentMessage: { fileName, mimetype: "application/pdf", fileLength: 4 } });
+        const burst = [
+          pdf("IN-BURST-PDF-1", "id.pdf"),
+          pdf("IN-BURST-PDF-2", "address.pdf"),
+          file("IN-BURST-PHOTO", { imageMessage: { mimetype: "image/jpeg", fileLength: 4 } }),
+          message({ chat: strangerJid, text: "these are the papers", id: "IN-BURST-TEXT" }),
+          message({ chat: strangerJid, text: "/registrar", id: "IN-BURST-COMMAND" }),
+        ];
+        for (const entry of burst) {
+          phone.current().receive([entry]);
+          await until(() => received(agents, strangerJid, entry.key.id ?? ""), `${entry.key.id} in a request`);
+        }
+        const open = mailbox.unresolvedMessagingDeliveries(link.linkId);
+        assert.equal(open.length, 2, "The burst made more than two requests.");
+        const joined = open[1];
+        assert.ok(joined, "No joined request.");
+        assert.ok(joined.delivery.text.includes("these are the papers"), "The text did not join the request.");
+        assert.ok(joined.delivery.text.endsWith("/registrar"), "The command did not join the request.");
+        assert.ok(!joined.delivery.text.startsWith("(The message has no text.)"), "The empty-text note stayed.");
+        assert.deepEqual(mailbox.messagingOrigin(joined.delivery.id)?.mergedMessageIds, [
+          "IN-BURST-PHOTO",
+          "IN-BURST-TEXT",
+          "IN-BURST-COMMAND",
+        ]);
+        for (const entry of burst) await until(() => phone.reactedTo(entry.key.id), `the reaction to ${entry.key.id}`);
+        const burstIds = new Set(burst.map((entry) => entry.key.id));
+        assert.ok(
+          !phone.sent.some(
+            (sent) =>
+              "react" in sent.content && burstIds.has(sent.content.react.key?.id) && sent.content.react.text === "❌",
+          ),
+          "A message of the burst was refused.",
+        );
+        for (const context of open) mailbox.cancelNow(link.agentId, context.delivery.id);
+        return { requests: open.length, joined: 3 };
+      },
+    );
+
+    await step(
       "numbered answers: 1 approves the quoted menu, 2 denies the newest one, only for its buttons; in an every-message group only a quoted answer counts",
       async () => {
         const chats = new WhatsAppChatState();
@@ -2650,21 +2777,19 @@ try {
     });
 
     await step("status reactions: a number with the setting off gets no reaction, and its posts stay", async () => {
-      const busy = () => phone.textsTo(OWNER_JID).filter((text) => text.includes("Too many requests")).length;
-      const posts = busy();
       assert.equal(messaging.whatsappOverview().accounts[0]?.statusReactions, true, "Reactions are not on by default.");
       await runCauseEffect(messaging.setWhatsAppStatusReactions(OWNER, false));
       assert.equal(messaging.whatsappOverview().accounts[0]?.statusReactions, false);
       const quiet = message({ chat: OWNER_JID, fromMe: true, text: "no reaction, please" });
       phone.current().receive([quiet]);
-      await until(() => busy() === posts + 1, "the busy answer with reactions off");
+      await until(() => received(agents, OWNER_JID, quiet.key.id ?? ""), "the request with reactions off");
       await runCauseEffect(messaging.setWhatsAppStatusReactions(OWNER, true));
       assert.equal(messaging.whatsappOverview().accounts[0]?.statusReactions, true);
       const loud = message({ chat: OWNER_JID, fromMe: true, text: "a reaction again" });
       phone.current().receive([loud]);
       await until(() => phone.reactedTo(loud.key.id), "the reaction with reactions on");
       assert.equal(phone.reactedTo(quiet.key.id), false, "A number with reactions off got a reaction.");
-      return { busyPosts: busy() - posts };
+      return { quietReactions: 0 };
     });
 
     await step(

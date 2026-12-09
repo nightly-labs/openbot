@@ -496,6 +496,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSydney": "Sidney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapur",
   "mobile.server.settings.signalHomePlaceTokyo": "Tokyo",
+  "mobile.server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "mobile.server.settings.voiceModelDescription":
     "Bu sunucudaki ajanlar, altyazısı olmayan videoların sesini yazıya dökmek için bu modeli kullanır.",
   "mobile.server.settings.voiceModelLoading": "Konuşma tanıma yükleniyor…",
@@ -597,6 +598,18 @@ export const messages = {
     "Doğal: ajanlar çalışırken kısa güncellemeler gönderir ve sohbet bunları gösterir. Klasik: ajanlar bitirdiklerinde bir kez yanıt verir.",
   "mobile.server.settings.responseStyleNatural": "Doğal",
   "mobile.server.settings.responseStyleClassic": "Klasik",
+  "mobile.server.settings.customBehavior": "Özel davranış",
+  "mobile.server.settings.sharedInstructions": "Hakkımda ve kurallar",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "Bu sunucudaki her ajan bunları okur. Bir ajanın kendi talimatları farklı olduğunda onun talimatları geçerlidir. Ajanlar bunları bu sunucudaki her üyenin sohbetlerinde de kullanır.",
+  "mobile.server.settings.aboutUser": "Hakkımda",
+  "mobile.server.settings.aboutUserPlaceholder": "Adınız, işiniz ve ajanların sizin hakkınızda bilmesi gerekenler.",
+  "mobile.server.settings.sharedRules": "Her ajan için kurallar",
+  "mobile.server.settings.sharedRulesPlaceholder": "Örneğin: İngiliz İngilizcesiyle yaz. E-posta göndermeden önce sor.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "Hakkımda ve kurallar yüklenemedi.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "Metin kaydedilemedi. Tekrar deneyin.",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "Hakkımda ve kuralları burada değiştirmek için bu sunucudaki OpenBot'u güncelleyin.",
   "mobile.server.settings.personalityLoadFailed": "Sunucu kişiliği yüklenemedi.",
   "mobile.server.settings.personalitySaveFailed": "Yanıt stili kaydedilemedi. Tekrar deneyin.",
   "mobile.server.settings.personalityUnsupported":

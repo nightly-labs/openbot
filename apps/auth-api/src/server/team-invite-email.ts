@@ -13,7 +13,7 @@ import { type RemoteControlPlane, RemoteControlPlaneError } from "./remote-contr
 import type { AuthUser, TeamInviteEmailDelivery } from "./types";
 
 export interface TeamInviteEmailServices {
-  auth: Pick<AuthService, "enforceTeamInviteRateLimit">;
+  auth: Pick<AuthService, "enforceTeamInviteRateLimit" | "ensureReceivesMail">;
   remote: Pick<RemoteControlPlane, "emailableInvite">;
   delivery: () => TeamInviteEmailDelivery | null;
 }
@@ -47,13 +47,12 @@ export const sendTeamInviteEmail = Effect.fn("TeamInviteEmail.send")(function* (
           : new AuthOperationError({ message: "Account operation failed." }),
       ),
     );
-  yield* services.auth
-    .enforceTeamInviteRateLimit(user.id, email, sourceIp)
-    .pipe(
-      Effect.mapError((error) =>
-        error instanceof AuthServiceError ? error : new AuthOperationError({ message: "Account operation failed." }),
-      ),
-    );
+  yield* services.auth.enforceTeamInviteRateLimit(user.id, email, sourceIp).pipe(
+    Effect.andThen(services.auth.ensureReceivesMail(email)),
+    Effect.mapError((error) =>
+      error instanceof AuthServiceError ? error : new AuthOperationError({ message: "Account operation failed." }),
+    ),
+  );
   const delivery = services.delivery();
   if (!delivery)
     return yield* new AuthServiceError(503, "email_delivery_not_configured", "Email delivery is unavailable.");

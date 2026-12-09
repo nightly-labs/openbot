@@ -377,6 +377,10 @@ export const messages = {
   "server.settings.experimentalEmail": "E-mail",
   "server.settings.experimentalEmailDescription":
     "Toon de e-mailpagina aan alle leden en controleer de mailboxen op nieuwe mail. Als je het uitzet, blijven de accounts bewaard.",
+  "server.settings.experimentalEmailDefault": "Standaardmailbox",
+  "server.settings.experimentalEmailDefaultDescription":
+    "De e-mailpagina opent op deze mailbox. Apps van een eerdere release tonen alleen deze mailbox.",
+  "server.settings.experimentalMailboxEmpty": "Verbind eerst een mailbox.",
   "server.settings.agentDefaultsTitle": "Standaarden voor agents",
   "server.settings.threadsCard": "Threads en tijdzone",
   "server.settings.creditsCard": "Credits",
@@ -440,6 +444,7 @@ export const messages = {
   "server.settings.signalHomePlaceSydney": "Sydney",
   "server.settings.signalHomePlaceSingapore": "Singapore",
   "server.settings.signalHomePlaceTokyo": "Tokio",
+  "server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "server.settings.voiceModel.section": "Spraakherkenning",
   "server.settings.voiceModel.description":
     "Agents op deze server gebruiken dit model om het geluid van video’s zonder ondertiteling uit te schrijven.",
@@ -833,6 +838,17 @@ export const messages = {
     "Natuurlijk: agents sturen korte updates terwijl ze werken, en de chat toont ze. Klassiek: agents antwoorden één keer, als ze klaar zijn.",
   "server.settings.responseStyleNatural": "Natuurlijk",
   "server.settings.responseStyleClassic": "Klassiek",
+  "server.settings.customBehavior": "Eigen gedrag",
+  "server.settings.customBehaviorDescription":
+    "Vertel elke agent over jezelf en hoe die zich moet gedragen. Agents gebruiken deze teksten ook in de chats van elk lid van deze server.",
+  "server.settings.aboutUser": "Over mij",
+  "server.settings.aboutUserResize": "Grootte van Over mij wijzigen",
+  "server.settings.aboutUserPlaceholder": "Je naam, je werk en wat de agents over je moeten weten.",
+  "server.settings.sharedRules": "Regels voor elke agent",
+  "server.settings.sharedRulesResize": "Grootte van de regels wijzigen",
+  "server.settings.sharedRulesPlaceholder":
+    "Bijvoorbeeld: schrijf in Brits Engels. Vraag het voordat je een e-mail verstuurt.",
+  "server.settings.sharedInstructionsLoadFailed": "Kan Over mij en de regels niet laden.",
   "server.settings.personalityLoadFailed": "Kan de persoonlijkheid van de server niet laden.",
   "server.ownerTransfer.title": "Eigendom",
   "server.ownerTransfer.ownerTitle": "Je bent eigenaar van deze server",

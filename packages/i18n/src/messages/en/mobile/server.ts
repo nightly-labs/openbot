@@ -588,6 +588,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.settings.signalHomePlaceSydney": "Sydney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapore",
   "mobile.server.settings.signalHomePlaceTokyo": "Tokyo",
+  "mobile.server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "mobile.server.settings.voiceModelDescription":
     "Agents on this server use this model to transcribe the sound of videos that have no captions.",
   "mobile.server.settings.voiceModelLoading": "Loading speech recognition…",
@@ -685,6 +686,19 @@ export const messages = defineMessages("mobile.server", {
     "Natural: agents send short updates while they work, and the chat shows them. Classic: agents answer once, when they are done.",
   "mobile.server.settings.responseStyleNatural": "Natural",
   "mobile.server.settings.responseStyleClassic": "Classic",
+  "mobile.server.settings.customBehavior": "Custom behavior",
+  "mobile.server.settings.sharedInstructions": "About me and rules",
+  "mobile.server.settings.sharedInstructionsDescription":
+    "Every agent on this server reads these. Where an agent's own instructions differ, its instructions win. Agents also use them in the chats of every member of this server.",
+  "mobile.server.settings.aboutUser": "About me",
+  "mobile.server.settings.aboutUserPlaceholder": "Your name, your work, and what the agents must know about you.",
+  "mobile.server.settings.sharedRules": "Rules for every agent",
+  "mobile.server.settings.sharedRulesPlaceholder":
+    "For example: Write in British English. Ask before you send an email.",
+  "mobile.server.settings.sharedInstructionsLoadFailed": "Could not load About me and the rules.",
+  "mobile.server.settings.sharedInstructionsSaveFailed": "Could not save the text. Try again.",
+  "mobile.server.settings.sharedInstructionsUnsupported":
+    "Update OpenBot on this server to change About me and the rules here.",
   "mobile.server.settings.personalityLoadFailed": "Could not load the server personality.",
   "mobile.server.settings.personalitySaveFailed": "Could not save the response style. Try again.",
   "mobile.server.settings.personalityUnsupported": "Update OpenBot on this server to change its response style here.",

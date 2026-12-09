@@ -574,6 +574,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activiteit.png",
   "settings.profile.share.caption": "Mijn laatste zes maanden met OpenBot",
   "settings.profile.activity.title": "Activiteit op deze computer",
+  "settings.profile.activity.serverTitle": "Activiteit op {server}",
   "settings.profile.activity.activeDays": {
     one: "{count} actieve dag in het afgelopen jaar",
     other: "{count} actieve dagen in het afgelopen jaar",
@@ -608,6 +609,52 @@ export const messages = {
   "settings.profile.account.title": "Account",
   "settings.profile.email.title": "E-mail",
   "settings.profile.email.description": "Gebruikt om in te loggen bij OpenBot.",
+  "settings.profile.deletion.title": "Account verwijderen",
+  "settings.profile.deletion.description":
+    "OpenBot verwijdert je account {days} dagen nadat je bevestigt. Tot die tijd kun je het annuleren.",
+  "settings.profile.deletion.paidPlans": {
+    one: "Je betaalt voor {count} abonnement. Zeg het op in Facturering en wacht tot de betaalde periode afloopt.",
+    other: "Je betaalt voor {count} abonnementen. Zeg ze op in Facturering en wacht tot hun betaalde periode afloopt.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "Je bent eigenaar van {count} server die andere mensen gebruiken. Verwijder de andere mensen of draag de server over aan een nieuwe eigenaar.",
+    other:
+      "Je bent eigenaar van {count} servers die andere mensen gebruiken. Verwijder de andere mensen of draag de servers over aan nieuwe eigenaren.",
+  },
+  "settings.profile.deletion.openBilling": "Facturering openen",
+  "settings.profile.deletion.action": "Account verwijderen",
+  "settings.profile.deletion.scheduledTitle": "Verwijdering gepland",
+  "settings.profile.deletion.daysLeft": { one: "Over {count} dag", other: "Over {count} dagen" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot verwijdert je account op {date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "Als je op die datum nog voor een abonnement betaalt of eigenaar bent van een server die andere mensen gebruiken, annuleert OpenBot de verwijdering.",
+  "settings.profile.deletion.cancel": "Verwijdering annuleren",
+  "settings.profile.deletion.cancelled": "De verwijdering van je account is geannuleerd. Je account blijft bestaan.",
+  "settings.profile.deletion.loadFailed": "Kan de status van de accountverwijdering niet laden.",
+  "settings.profile.deletion.scheduleFailed": "Kan de accountverwijdering niet plannen. Probeer het opnieuw.",
+  "settings.profile.deletion.scheduleBlocked":
+    "Je kunt het account nu niet verwijderen. Je betaalt voor een abonnement of bent eigenaar van een server die andere mensen gebruiken.",
+  "settings.profile.deletion.cancelFailed": "Kan de accountverwijdering niet annuleren. Probeer het opnieuw.",
+  "settings.profile.deletion.dialog.title": "Je account verwijderen?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot verwijdert je account {days} dagen nadat je bevestigt. Tot die tijd kun je het annuleren.",
+  "settings.profile.deletion.dialog.timeline": "Wat er gebeurt",
+  "settings.profile.deletion.dialog.today": "Vandaag",
+  "settings.profile.deletion.dialog.todayDetail":
+    "De verwijdering wordt gepland. Je blijft ingelogd en je kunt het annuleren in Instellingen.",
+  "settings.profile.deletion.dialog.endDetail":
+    "OpenBot verwijdert het account. Na deze datum kun je het niet terugkrijgen.",
+  "settings.profile.deletion.dialog.deleted": "Verwijderd",
+  "settings.profile.deletion.dialog.deletedProfile": "Je profiel, naam en foto",
+  "settings.profile.deletion.dialog.deletedSessions": "Je aanmeldingen op alle computers en telefoons",
+  "settings.profile.deletion.dialog.deletedServers":
+    "De verbinding van je servers met OpenBot, je lidmaatschappen en je openstaande uitnodigingen",
+  "settings.profile.deletion.dialog.kept": "Behouden",
+  "settings.profile.deletion.dialog.keptLocal":
+    "Agents, chats en bestanden op je computers en servers. Ze hebben die nooit verlaten.",
+  "settings.profile.deletion.dialog.keptInvoices": "Facturen, omdat de wet dat vereist.",
+  "settings.profile.deletion.dialog.hold": "Ingedrukt houden om account te verwijderen",
+  "settings.profile.deletion.dialog.holdHint": "Houd de knop 2 seconden ingedrukt.",
   "settings.profile.sessions.title": "Accountsessies",
   "settings.profile.sessions.description":
     "Sessies blijven ingelogd tot je uitlogt of ze verbreekt. Verbreken beëindigt ook de actieve externe verbindingen van dit account.",

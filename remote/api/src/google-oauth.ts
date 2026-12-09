@@ -1,4 +1,7 @@
 import {
+  GOOGLE_MCP_ACCOUNT_PATTERN,
+  GOOGLE_MCP_DAY_PATTERN,
+  GOOGLE_MCP_MAXIMUM_DAILY_UNITS,
   GOOGLE_OAUTH_REDIRECT_PATTERN,
   type GoogleOAuthBrokerErrorBody,
   type GoogleOAuthBrokerErrorCode,
@@ -16,6 +19,13 @@ const resourceSchema = z
   .url({ protocol: /^https$/u })
   .max(2_048)
   .optional();
+const usageSchema = z
+  .strictObject({
+    account: z.string().regex(GOOGLE_MCP_ACCOUNT_PATTERN),
+    day: z.string().regex(GOOGLE_MCP_DAY_PATTERN),
+    units: z.number().int().nonnegative().max(GOOGLE_MCP_MAXIMUM_DAILY_UNITS),
+  })
+  .optional();
 const requestSchema = z.discriminatedUnion("grant", [
   z.strictObject({
     grant: z.literal("authorization_code"),
@@ -24,12 +34,14 @@ const requestSchema = z.discriminatedUnion("grant", [
     codeVerifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/u),
     redirectUri: z.string().regex(GOOGLE_OAUTH_REDIRECT_PATTERN),
     resource: resourceSchema,
+    usage: usageSchema,
   }),
   z.strictObject({
     grant: z.literal("refresh_token"),
     clientId: valueSchema,
     refreshToken: valueSchema,
     resource: resourceSchema,
+    usage: usageSchema,
   }),
 ]) satisfies z.ZodType<GoogleOAuthTokenRequest>;
 
