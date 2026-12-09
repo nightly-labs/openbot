@@ -127,11 +127,11 @@ function CompareBars(props: { savings: UsageSavings }) {
       <div class="usage-savings-compare-row">
         <span class="usage-savings-compare-label">{t("usage.savings.apiPrice")}</span>
         <div class="usage-savings-compare-track" aria-hidden="true">
-          <For each={props.savings.covered}>
+          <For each={props.savings.covered} keyed={(row) => row.provider}>
             {(row) => (
               <span
                 class="usage-savings-compare-segment"
-                style={{ width: share(row.apiUsd, scale()), background: usageSeriesColor(row.provider) }}
+                style={{ width: share(row().apiUsd, scale()), background: usageSeriesColor(row().provider) }}
               />
             )}
           </For>
@@ -369,8 +369,8 @@ function ExpandedBand(
       </Show>
       <Show when={!single()}>
         <ul class="usage-savings-cards" aria-label={t("usage.savings.byProvider")}>
-          <For each={props.savings.rows}>
-            {(row) => <ProviderCard row={row} plans={props.plans} onPlan={props.onPlan} />}
+          <For each={props.savings.rows} keyed={(row) => row.provider}>
+            {(row) => <ProviderCard row={row()} plans={props.plans} onPlan={props.onPlan} />}
           </For>
         </ul>
       </Show>
