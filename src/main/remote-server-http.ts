@@ -154,6 +154,7 @@ const SIDE_ROUTE_RESPONSE_OPTIONS: TeamSideRouteOptions = {
   mcpManyServers: true,
   providerManyAccounts: true,
   providerManyAccountsV2: true,
+  providerAccountUsage: "receive",
   routineResultsWhatsApp: true,
   storageWorkflowFiles: true,
 };
