@@ -29,6 +29,7 @@ type ServerRuntime = DynamicIslandPresentationInput & {
   dismissedFailures: Map<string, string>;
   rawMessageBodies: Map<string, string>;
   receivedRuntimeSnapshot: boolean;
+  attentionComplete: boolean;
   planSteps: AgentRuntimePlanStep[];
 };
 
@@ -128,6 +129,7 @@ export class DynamicIslandCoordinator {
       dismissedFailures,
       rawMessageBodies,
       receivedRuntimeSnapshot: previous?.receivedRuntimeSnapshot ?? false,
+      attentionComplete: previous?.attentionComplete ?? false,
       planSteps: previous?.planSteps ?? [],
     });
   }
@@ -292,15 +294,14 @@ export class DynamicIslandCoordinator {
     }
   }
 
-  hasPendingRequest(action: Extract<DynamicIslandAction, { type: "answer-prompt" | "respond-approval" }>): boolean {
+  requestClosed(action: Extract<DynamicIslandAction, { type: "answer-prompt" | "respond-approval" }>): boolean {
     const runtime = this.#servers.get(action.serverId);
-    if (!runtime) return false;
-    if (action.type === "answer-prompt") {
-      const prompt = runtime.pendingPrompts[action.agentId];
-      return prompt?.type === "prompt" && String(prompt.requestId) === String(action.requestId);
-    }
-    const approval = runtime.pendingApprovals[action.agentId];
-    return approval !== undefined && String(approval.requestId) === String(action.requestId);
+    if (!runtime?.attentionComplete) return false;
+    const pending =
+      action.type === "answer-prompt"
+        ? runtime.pendingPrompts[action.agentId]
+        : runtime.pendingApprovals[action.agentId];
+    return pending === undefined;
   }
 
   resolveAction(action: DynamicIslandAction): void {
@@ -407,6 +408,7 @@ export class DynamicIslandCoordinator {
       dismissedFailures: new Map(),
       rawMessageBodies: new Map(),
       receivedRuntimeSnapshot: false,
+      attentionComplete: false,
       planSteps: [],
     };
     this.#servers.set(serverId, runtime);
@@ -528,6 +530,7 @@ export class DynamicIslandCoordinator {
     const nextRuntime = this.#runtime(serverId);
     nextRuntime.incomingMessageAnchors = incomingMessageAnchors;
     nextRuntime.receivedRuntimeSnapshot = true;
+    nextRuntime.attentionComplete = snapshot.attentionComplete;
   }
 }
 

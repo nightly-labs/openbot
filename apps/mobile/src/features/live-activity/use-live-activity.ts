@@ -461,16 +461,21 @@ export function useLiveActivity({
     [live, schedule, hideDismissedFailures, showUnconfirmed],
   );
 
+  const serverStates = useRef(new Map<string, MobileServer["state"]>());
   useEffect(() => {
+    const previous = serverStates.current;
+    serverStates.current = new Map(servers.map((server) => [server.id, server.state]));
     let changed = false;
     for (const serverId of unconfirmed.current.keys()) {
-      if (servers.some((server) => server.id === serverId)) continue;
+      if (serverStates.current.has(serverId)) continue;
       unconfirmed.current.delete(serverId);
       changed = true;
     }
     for (const server of servers) {
-      if (server.state === "online" || unconfirmed.current.get(server.id) === "runtime-snapshot") continue;
-      unconfirmed.current.set(server.id, "runtime-snapshot");
+      const dropped = server.state !== "online" && previous.get(server.id) === "online";
+      const back = server.state === "online" && unconfirmed.current.get(server.id) === "runtime-snapshot";
+      if (!dropped && !back) continue;
+      unconfirmed.current.set(server.id, dropped ? "runtime-snapshot" : "any");
       changed = true;
     }
     if (changed) showUnconfirmed();
@@ -572,8 +577,7 @@ export function useLiveActivity({
     setRequest(null);
     if (!server) return;
     const closed = () =>
-      (action.type === "respond-approval" || action.type === "answer-prompt") &&
-      !live.coordinator.hasPendingRequest(action);
+      (action.type === "respond-approval" || action.type === "answer-prompt") && live.coordinator.requestClosed(action);
     if (closed()) return;
     const perform = () => {
       if (closed()) return;
