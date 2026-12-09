@@ -2400,6 +2400,16 @@ export const ChatMessageList = memo(function ChatMessageList({
     onScrollEndDrag,
   } = motion;
   const followArrival = motion.followArrival;
+  const keepEndAfterPrepend = motion.keepEndAfterPrepend;
+  const firstRowId = useRef<{ key: string; id: string | null }>({ key: dataKey, id: null });
+  useLayoutEffect(() => {
+    const previous = firstRowId.current;
+    const id = rows[0]?.id ?? null;
+    firstRowId.current = { key: dataKey, id };
+    if (previous.key !== dataKey || !previous.id || previous.id === id) return;
+    const index = rows.findIndex((row) => row.id === previous.id);
+    if (index > 0) keepEndAfterPrepend(index);
+  }, [rows, dataKey, keepEndAfterPrepend]);
   const lastRowId = useRef<string | null>(null);
   useLayoutEffect(() => {
     const previousId = lastRowId.current;

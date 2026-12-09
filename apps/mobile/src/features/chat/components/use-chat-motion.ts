@@ -32,6 +32,12 @@ const LANDED_DISTANCE = 2;
 const LANDING_FALLBACK_MS = 1000;
 const SEND_SETTLE_FALLBACK_MS = 1000;
 const ARRIVAL_MEASURE_FRAMES = 30;
+// Older rows synced in above the opened tail shift the list by estimated sizes first and then by the real ones,
+// which leaves it short of the end. If the reader is still at the end and has not scrolled, put it back there
+// once the content height stops changing.
+const KEEP_END_SETTLE_MS = 120;
+const KEEP_END_LIMIT_MS = 2000;
+const KEEP_END_TRIES = 3;
 
 type AnchorReadyInfo = Parameters<NonNullable<AnchoredEndSpaceConfig["onReady"]>>[0];
 
@@ -413,16 +419,106 @@ export function useChatMotion(
     [keyboardHeight, keyboardOffset],
   );
   const drags = useRef(0);
+  const placedAt = useRef(false);
+  const keepEnd = useRef<{ until: number; frame: number | null; tries: number } | null>(null);
+  const holdingOpening = useRef(holdOpening);
+  holdingOpening.current = holdOpening;
+  const stopKeepEnd = useCallback(() => {
+    const keep = keepEnd.current;
+    if (keep?.frame != null) cancelAnimationFrame(keep.frame);
+    keepEnd.current = null;
+  }, []);
+  useEffect(() => stopKeepEnd, [stopKeepEnd]);
+  const keepEndAfterPrepend = useCallback(
+    (added: number) => {
+      const active = keepEnd.current !== null;
+      const eligible =
+        active ||
+        (shown.current &&
+          drags.current === 0 &&
+          !placedAt.current &&
+          !holdingOpening.current &&
+          followLatest.current &&
+          !pending.current &&
+          (atScrollEndNow.current || atLatestNow.current));
+      if (!eligible) return;
+      const startDrags = drags.current;
+      const now = Date.now();
+      if (keepEnd.current) {
+        keepEnd.current.until = now + KEEP_END_LIMIT_MS;
+        return;
+      }
+      const keep: { until: number; frame: number | null; tries: number } = {
+        until: now + KEEP_END_LIMIT_MS,
+        frame: null,
+        tries: 0,
+      };
+      keepEnd.current = keep;
+      let lastContent = -1;
+      let stableSince = now;
+      const watch = () => {
+        keep.frame = requestAnimationFrame(function settle() {
+          keep.frame = null;
+          if (keepEnd.current !== keep) return;
+          if (drags.current !== startDrags || pending.current || !followLatest.current || placedAt.current) {
+            keepEnd.current = null;
+            return;
+          }
+          const t = Date.now();
+          const height = measurements.current.content;
+          if (height !== lastContent) {
+            lastContent = height;
+            stableSince = t;
+          }
+          if (t - stableSince < KEEP_END_SETTLE_MS && t < keep.until) {
+            keep.frame = requestAnimationFrame(settle);
+            return;
+          }
+          const list = listRef.current;
+          if (!list) {
+            keepEnd.current = null;
+            return;
+          }
+          keep.tries += 1;
+          const before = list.getState().distanceFromEnd;
+          void list
+            .scrollToEnd({ animated: false })
+            .then(afterLayout)
+            .then(() => {
+              if (keepEnd.current !== keep) return;
+              const state = listRef.current?.getState();
+              const distance = state?.distanceFromEnd ?? 0;
+              if (distance > LANDED_DISTANCE && keep.tries < KEEP_END_TRIES && Date.now() < keep.until) {
+                lastContent = -1;
+                watch();
+                return;
+              }
+              keepEnd.current = null;
+              if (drags.current !== startDrags) return;
+              // The shift itself read as scrolling up; the reader never moved.
+              scrolledUp.set(false);
+              lowestOffset.set(scrollOffset.get());
+              setUserScrolled(false);
+            });
+        });
+      };
+      watch();
+    },
+    [lowestOffset, scrollOffset, scrolledUp],
+  );
   const onScrollBeginDrag = useCallback(() => {
     drags.current += 1;
+    stopKeepEnd();
     dragging.set(true);
     setOpeningFollow(false);
     leaveLatest();
     reveal();
     cancelSend();
-  }, [leaveLatest, reveal, cancelSend, dragging]);
+  }, [leaveLatest, reveal, cancelSend, dragging, stopKeepEnd]);
   const openAt = useCallback(
     async (index: number, unread = false): Promise<void> => {
+      placedAt.current = true;
+      stopKeepEnd();
       if (unread) followLatest.current = false;
       else leaveLatest();
       const startDrags = drags.current;
@@ -444,7 +540,7 @@ export function useChatMotion(
       const state = unread && drags.current === startDrags ? listRef.current?.getState() : undefined;
       if (state) followFrom(state.scroll);
     },
-    [leaveLatest, header, reveal, followFrom],
+    [leaveLatest, header, reveal, followFrom, stopKeepEnd],
   );
   const returnToLatest = useCallback((pin = false) => {
     followLatest.current = true;
@@ -549,6 +645,7 @@ export function useChatMotion(
       scrollToLatest,
       pinToLatest,
       followArrival,
+      keepEndAfterPrepend,
       openAt,
       returnToLatest,
       latestGeneration,
@@ -590,6 +687,7 @@ export function useChatMotion(
       scrollToLatest,
       pinToLatest,
       followArrival,
+      keepEndAfterPrepend,
       openAt,
       returnToLatest,
       latestGeneration,
