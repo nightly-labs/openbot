@@ -2,6 +2,7 @@ import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { GOOGLE_TOKEN_ENDPOINT, type GoogleOAuthTokenRequest } from "@openbot/contracts/signal-protocol/google-oauth";
 import { sourceText } from "@openbot/i18n/source";
+import type { Effect } from "effect";
 import type { GoogleMcpUsage } from "./google-mcp-usage";
 
 const GOOGLE_SCOPE = "https://www.googleapis.com/auth/";
@@ -40,6 +41,7 @@ export interface GoogleSignIn {
   clientId: string;
   broker: GoogleTokenBroker;
   available: () => boolean;
+  prepare: () => Effect.Effect<void, Error>;
   usage: GoogleMcpUsage;
 }
 
