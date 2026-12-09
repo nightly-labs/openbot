@@ -168,6 +168,10 @@ import {
   CONVERSATION_UNREAD_FROM_ROUTE,
 } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
 import {
+  CREDITS_HOLD_OWN_CAPABILITY,
+  CREDITS_HOLD_OWN_ROUTES,
+} from "@openbot/contracts/team-protocol/credits-hold-own-v1";
+import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
   FEEDBACK_WITHDRAW_ROUTES,
@@ -1828,7 +1832,7 @@ export function agentIpcHandlers({
       readMediaApproval: scopedHandler(parseReadMediaApprovalInput, {
         local: ({ agentId, requestId }) => ({
           media: service.pendingMediaApproval(agentId, requestId) ?? null,
-          hold: service.pendingCreditsHold(agentId, requestId, true) ?? null,
+          hold: service.pendingCreditsHold(agentId, requestId, true, true) ?? null,
         }),
         remote: (parsed, serverId) => {
           if (!remoteServers.supportsCapability(serverId, MEDIA_APPROVAL_CHOICE_CAPABILITY))
@@ -1856,14 +1860,22 @@ export function agentIpcHandlers({
       }),
       respondToCreditsHold: scopedHandler(parseRespondToCreditsHoldInput, {
         local: (parsed) => runCauseEffect(service.respondToCreditsHold(parsed)),
-        remote: (parsed, serverId) => {
-          if (!remoteServers.supportsCapability(serverId, MEDIA_APPROVAL_CHOICE_CAPABILITY))
+        remote: ({ action, ...read }, serverId) => {
+          const own = action === "own";
+          if (
+            !remoteServers.supportsCapability(
+              serverId,
+              own ? CREDITS_HOLD_OWN_CAPABILITY : MEDIA_APPROVAL_CHOICE_CAPABILITY,
+            )
+          )
             throw new Error(sourceText("error.team.mediaApprovalChoiceUnsupported"));
           return runCauseEffect(
-            remoteServers.request(serverId, MEDIA_APPROVAL_CHOICE_ROUTES.hold, decodeCreditsHoldResponse, {
-              method: "POST",
-              body: { ...parsed },
-            }),
+            remoteServers.request(
+              serverId,
+              own ? CREDITS_HOLD_OWN_ROUTES.use : MEDIA_APPROVAL_CHOICE_ROUTES.hold,
+              decodeCreditsHoldResponse,
+              { method: "POST", body: own ? read : { ...read, action } },
+            ),
           );
         },
       }),

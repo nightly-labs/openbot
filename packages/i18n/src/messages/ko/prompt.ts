@@ -114,6 +114,8 @@ export const messages = {
     "이 서버의 에이전트는 크레딧을 사용할 수 없습니다. 서버의 소유자나 관리자에게 켜 달라고 요청하세요.",
   "prompt.creditsHold.dontAsk": "다시 묻지 않기",
   "prompt.creditsHold.skip": "건너뛰기",
+  "prompt.creditsHold.ownUse": "내 크레딧({balance})으로 {cost}을(를) 낼까요?",
+  "prompt.creditsHold.useOwn": "확인",
   "prompt.creditsHold.turnOn": "켜기",
   "prompt.creditsHold.dontAskServer": "이 서버의 에이전트가 모든 멤버에게 크레딧을 요청하지 않습니다.",
   "prompt.creditsHold.dontAskMember":

@@ -125,6 +125,8 @@ export const messages = {
     "Agenci na tym serwerze nie mogą używać kredytów. Poproś właściciela lub administratora serwera o włączenie tej opcji.",
   "prompt.creditsHold.dontAsk": "Nie pytaj ponownie",
   "prompt.creditsHold.skip": "Pomiń",
+  "prompt.creditsHold.ownUse": "Zapłacić {cost} z własnych kredytów ({balance})?",
+  "prompt.creditsHold.useOwn": "Potwierdź",
   "prompt.creditsHold.turnOn": "Włącz",
   "prompt.creditsHold.dontAskServer": "Agenci na tym serwerze przestają prosić wszystkich członków o kredyty.",
   "prompt.creditsHold.dontAskMember":
