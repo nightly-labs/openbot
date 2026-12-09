@@ -51,6 +51,12 @@
       "detailSha256": "d78a41e454da4e0134d57a11d7da29b5b8c38accf4f5d4dfde2e28bf38601a93"
     },
     {
+      "slug": "anydo",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "6fdff4176874f30a2a18a56c6bf137f123fd6708e59a8b09b5c0218a794aa120"
+    },
+    {
       "slug": "trello",
       "version": "1.0.0",
       "featured": false,

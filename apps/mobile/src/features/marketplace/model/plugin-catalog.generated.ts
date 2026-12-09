@@ -357,6 +357,39 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "anydo",
+    name: "Any.do",
+    tagline: "Tasks, lists, calendar and boards",
+    description:
+      "Any.do lets agents read and update your tasks, lists, reminders and calendar, and the boards your team shares in Any.do Teams. Each user signs in to their own Any.do account through the browser. Agents get read and write access: they can add, change and complete tasks.",
+    category: "productivity",
+    creatorName: "Any.do",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-lists", text: "Which Any.do lists do I have?" },
+      { id: "prompt-capture", text: "Add milk and eggs to my Grocery List in Any.do." },
+      { id: "prompt-calendar", text: "What's on my Any.do calendar tomorrow?" },
+    ],
+    websiteUrl: "https://www.any.do",
+    privacyPolicyUrl: "https://www.any.do/legal/privacy-policy",
+    termsUrl: "https://www.any.do/legal/app-license-agreement",
+    featured: false,
+    apps: [
+      {
+        id: "app-anydo-mcp",
+        name: "Any.do",
+        description:
+          "Tasks, lists, reminders, calendar and team boards, over Any.do's MCP server with browser sign-in.",
+        server: {
+          name: "anydo",
+          transport: "http",
+          url: "https://mcp.any.do/mcp",
+          auth: [{ id: "anydo-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "trello",
     name: "Trello",
     tagline: "Boards, lists and cards",
