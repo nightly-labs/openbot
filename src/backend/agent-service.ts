@@ -2490,12 +2490,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         listModels: () => this.listModels(),
         hiddenModels: (provider) => this.#hiddenModels?.(provider),
         agentModels: (choice) => this.#agentModels(choice),
-        poolModel: (provider, model) => {
-          const accountId = this.#poolAccountForModel(provider, model, undefined);
-          return accountId === undefined
-            ? undefined
-            : this.#providers.accountModels(provider, accountId).find((option) => option.id === model);
-        },
+        poolModel: (provider, model) => this.poolModel(provider, model),
         providerAccounts: (provider) => this.getStatus().providers?.find((row) => row.id === provider)?.accounts,
         providerStatuses: () => this.getStatus().providers ?? [],
         customEndpoints: () =>
@@ -3384,6 +3379,17 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   listModels(): AgentModelOption[] {
     return this.#endpoints.available();
+  }
+
+  agentModels(choice: Pick<AgentModelChoice, "provider" | "providerAccountId">): AgentModelOption[] {
+    return this.#agentModels(choice);
+  }
+
+  poolModel(provider: AgentProvider, model: string): AgentModelOption | undefined {
+    const accountId = this.#poolAccountForModel(provider, model, undefined);
+    return accountId === undefined
+      ? undefined
+      : this.#providers.accountModels(provider, accountId).find((option) => option.id === model);
   }
 
   #agentModels(agent: { provider: AgentProvider; providerAccountId?: string | undefined }): AgentModelOption[] {
