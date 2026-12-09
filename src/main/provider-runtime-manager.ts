@@ -1124,6 +1124,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       }
       if (download) yield* this.#removeRuntimePartialsEffect(spec.runtime, spec.target);
       yield* this.#stampInUseEffect(spec.runtime, this.#installRoot(spec));
+      yield* this.#makeBunxPackagesEffect(spec);
       this.#setStatus(spec.runtime, readyStatus(spec.version));
       this.emit("ready", spec.runtime);
     });
@@ -1493,11 +1494,15 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     return join(this.#runtimeRoot("bun"), BUNX_PACKAGES, bunVersion);
   }
 
+  #makeBunxPackagesEffect(spec: RuntimeSpec): Effect.Effect<void> {
+    if (spec.runtime !== "bun" || spec.target !== "win32-x64") return Effect.void;
+    return runtimeIO(() => mkdir(this.#bunxPackagesPath(spec.version), { recursive: true })).pipe(Effect.ignore);
+  }
+
   #prepareBunxPackagesEffect(target: RuntimeTarget): Effect.Effect<void> {
     return Effect.gen({ self: this }, function* () {
       const current = this.#statuses.bun.version;
-      if (target === "win32-x64" && current)
-        yield* runtimeIO(() => mkdir(this.#bunxPackagesPath(current), { recursive: true })).pipe(Effect.ignore);
+      if (current) yield* this.#makeBunxPackagesEffect({ ...runtimeSpec("bun", target, this.#lock), version: current });
       const versions = yield* runtimeIO(
         async () => await readdir(join(this.#runtimeRoot("bun"), BUNX_PACKAGES)).catch(() => []),
       );
