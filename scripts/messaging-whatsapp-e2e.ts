@@ -680,8 +680,10 @@ try {
           const byQr = await link(qr, (state) => state.qr !== null, "a QR code with the saved version");
           assert.deepEqual(byQr.version, accepted);
 
+          phone.minimumVersion = accepted;
           liveVersion = older;
-          await link(qr, (state) => state.qr !== null, "a QR code with an older live version");
+          const newerSaved = await link(qr, (state) => state.qr !== null, "a QR code when the live version is older");
+          assert.deepEqual(newerSaved.version, accepted, "An older live version replaced a newer saved one.");
           liveVersion = null;
           const kept = await link(qr, (state) => state.qr !== null, "a QR code after an older version");
           assert.deepEqual(kept.version, accepted, "An older version replaced the saved one.");
