@@ -112,6 +112,7 @@ export const messages = {
   "chat.awaiting.count": "{done}/{total}",
   "chat.awaiting.summary": "已收到 {done} / {total} 個回覆",
   "chat.awaiting.ended": "請求已結束",
+  "chat.awaiting.allIn": "已收到所有回覆",
   "chat.awaiting.endedCount": "已回覆 {done} · 失敗 {failed}",
   "chat.awaiting.endedSummary": "已回覆 {done}，失敗 {failed}",
   "chat.awaiting.state.asked": "已詢問",

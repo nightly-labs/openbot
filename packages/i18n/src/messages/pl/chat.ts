@@ -166,6 +166,7 @@ export const messages = {
   "chat.awaiting.count": "{done}/{total}",
   "chat.awaiting.summary": "Otrzymane odpowiedzi: {done} z {total}",
   "chat.awaiting.ended": "Prośby zakończone",
+  "chat.awaiting.allIn": "Otrzymano wszystkie odpowiedzi",
   "chat.awaiting.endedCount": "Odpowiedzi: {done} · Niepowodzenia: {failed}",
   "chat.awaiting.endedSummary": "Odpowiedzi: {done}, niepowodzenia: {failed}",
   "chat.awaiting.state.asked": "Zapytano",

@@ -111,6 +111,7 @@ export const messages = {
   "chat.awaiting.count": "{done}/{total}",
   "chat.awaiting.summary": "답변 {total}개 중 {done}개 도착",
   "chat.awaiting.ended": "요청이 끝났습니다",
+  "chat.awaiting.allIn": "모든 답변 도착",
   "chat.awaiting.endedCount": "답변 {done} · 실패 {failed}",
   "chat.awaiting.endedSummary": "답변 {done}, 실패 {failed}",
   "chat.awaiting.state.asked": "요청함",

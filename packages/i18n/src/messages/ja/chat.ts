@@ -111,6 +111,7 @@ export const messages = {
   "chat.awaiting.count": "{done}/{total}",
   "chat.awaiting.summary": "{total} 件中 {done} 件の返信を受信",
   "chat.awaiting.ended": "依頼が終了しました",
+  "chat.awaiting.allIn": "すべての返信を受信",
   "chat.awaiting.endedCount": "返信済み {done} · 失敗 {failed}",
   "chat.awaiting.endedSummary": "返信済み {done}、失敗 {failed}",
   "chat.awaiting.state.asked": "依頼済み",

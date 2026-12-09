@@ -195,6 +195,7 @@ export const messages = {
   "chat.awaiting.count": "{done}/{total}",
   "chat.awaiting.summary": "وصل {done} من {total} ردود",
   "chat.awaiting.ended": "انتهت الطلبات",
+  "chat.awaiting.allIn": "وصلت كل الردود",
   "chat.awaiting.endedCount": "ردّ: {done} · فشل: {failed}",
   "chat.awaiting.endedSummary": "ردّ: {done}، فشل: {failed}",
   "chat.awaiting.state.asked": "طُلب",
