@@ -533,6 +533,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "Het inloggen is niet voltooid: {reason}",
   "error.provider.acpSignInNetwork":
     "Het inloggen kon de server van de provider niet bereiken. Controleer de netwerkverbinding en de DNS-instellingen van de computer waarop OpenBot draait en probeer het opnieuw.",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor kon de inlogpagina niet in je browser openen. Kies ‘Inloggen met code’ om de pagina vanuit OpenBot te openen, of verbind met een Cursor-API-sleutel.",
+  "error.provider.cursorSignInUnfinished":
+    "Het inloggen bij Cursor is niet voltooid. Probeer het opnieuw. Als het weer mislukt, controleer dan of een VPN of een antivirusprogramma Cursor op deze computer niet blokkeert.",
   "error.provider.acpSignOutFailed": "Het uitloggen is niet voltooid.",
   "error.provider.acpSignOutFailedReason": "Het uitloggen is niet voltooid: {reason}",
   "error.provider.acpSignInMethodMissing":

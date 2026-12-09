@@ -549,6 +549,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "Die Anmeldung wurde nicht abgeschlossen: {reason}",
   "error.provider.acpSignInNetwork":
     "Die Anmeldung konnte den Server des Anbieters nicht erreichen. Prüfe die Netzwerkverbindung und die DNS-Einstellungen des Computers, auf dem OpenBot läuft, und versuche es dann erneut.",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor konnte die Anmeldeseite nicht in deinem Browser öffnen. Wähle „Mit Code anmelden“, um die Seite aus OpenBot zu öffnen, oder verbinde dich mit einem Cursor-API-Schlüssel.",
+  "error.provider.cursorSignInUnfinished":
+    "Die Cursor-Anmeldung wurde nicht abgeschlossen. Versuche es erneut. Wenn sie wieder fehlschlägt, prüfe, ob ein VPN oder ein Antivirenprogramm Cursor auf diesem Computer blockiert.",
   "error.provider.acpSignOutFailed": "Die Abmeldung wurde nicht abgeschlossen.",
   "error.provider.acpSignOutFailedReason": "Die Abmeldung wurde nicht abgeschlossen: {reason}",
   "error.provider.acpSignInMethodMissing":

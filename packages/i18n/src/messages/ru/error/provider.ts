@@ -525,6 +525,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "Вход не завершён: {reason}",
   "error.provider.acpSignInNetwork":
     "Не удалось связаться с сервером провайдера при входе. Проверьте подключение к сети и настройки DNS компьютера, на котором работает OpenBot, и повторите попытку.",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor не удалось открыть страницу входа в браузере. Выберите «Войти по коду», чтобы открыть страницу из OpenBot, или подключитесь с ключом API Cursor.",
+  "error.provider.cursorSignInUnfinished":
+    "Вход в Cursor не завершился. Повторите попытку. Если снова не получится, проверьте, что VPN или антивирус не блокирует Cursor на этом компьютере.",
   "error.provider.acpSignOutFailed": "Выход не завершён.",
   "error.provider.acpSignOutFailedReason": "Выход не завершён: {reason}",
   "error.provider.acpSignInMethodMissing":

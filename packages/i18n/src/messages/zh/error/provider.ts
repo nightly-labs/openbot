@@ -475,6 +475,10 @@ export const messages = {
   "error.provider.acpSignInFailedReason": "登录未完成：{reason}",
   "error.provider.acpSignInNetwork":
     "登录时无法连接到提供方的服务器。请检查运行 OpenBot 的电脑的网络连接和 DNS 设置，然后重试。",
+  "error.provider.cursorBrowserOpenFailed":
+    "Cursor 无法在你的浏览器中打开登录页面。请选择“用验证码登录”，从 OpenBot 打开该页面，或使用 Cursor API 密钥连接。",
+  "error.provider.cursorSignInUnfinished":
+    "Cursor 登录未完成。请重试。如果再次失败，请确认 VPN 或杀毒软件没有在这台电脑上阻止 Cursor。",
   "error.provider.acpSignOutFailed": "退出登录未完成。",
   "error.provider.acpSignOutFailedReason": "退出登录未完成：{reason}",
   "error.provider.acpSignInMethodMissing": "该服务商在这台电脑上不提供该登录方式。请更新服务商后重试。",
