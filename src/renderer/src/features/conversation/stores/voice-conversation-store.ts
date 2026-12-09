@@ -128,6 +128,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   let disposed = false;
   let endedGeneration: number | undefined;
   let finishing: Promise<void> = Promise.resolve();
+  let keptAfterEnd = false;
   let turn: Turn | undefined;
   let ready = false;
   let loading = false;
@@ -405,7 +406,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       return;
     }
     turn.own = ++generation;
-    if (!turn.spoke) restartRecording(turn);
+    if (!speaking(turn)) restartRecording(turn);
     setStep("listening");
     setState((draft) => {
       draft.heard = "";
@@ -647,13 +648,9 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       draft.levels = quietLevels();
     });
     const own = current.own;
-    ended.recorder.addEventListener(
-      "stop",
-      () => {
-        finishing = finishTurn(ended, own);
-      },
-      { once: true },
-    );
+    finishing = new Promise((resolve) => {
+      ended.recorder.addEventListener("stop", () => resolve(finishTurn(ended, own)), { once: true });
+    });
     ended.recorder.stop();
   }
 
@@ -682,7 +679,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
         failure_code: "transcription_failed",
       });
       if (disposed) {
-        deps.showFailure(voiceTranscriptionError(error));
+        if (current.chunks.length > 0) deps.showFailure(voiceTranscriptionError(error));
         return;
       }
       if (held) await resumeReply();
@@ -758,8 +755,10 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       return;
     }
     discardRecording(recordingId);
-    if (disposed) deps.keepUnsent(text);
-    else notSent();
+    if (disposed) {
+      keptAfterEnd = true;
+      deps.keepUnsent(text);
+    } else notSent();
   }
 
   async function keepOpenTurn(current: Recording): Promise<void> {
@@ -781,7 +780,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     const open = currentRecording(current);
     const own = current.own;
     const before = finishing;
-    const finish = () => (released ? finishTurn(open, own) : keepOpenTurn(open));
+    const finish = () => (released && !keptAfterEnd ? finishTurn(open, own) : keepOpenTurn(open));
     open.recorder.addEventListener(
       "stop",
       () => {
@@ -885,7 +884,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     }
     const current = turn;
     const long = performance.now() - talkingAt >= PUSH_TO_TALK_MIN_MS;
-    if (long && current && (step === "transcribing" || step === "waiting")) {
+    if (long && current?.spoke && (step === "transcribing" || step === "waiting")) {
       releaseWhenListening = true;
       return;
     }
