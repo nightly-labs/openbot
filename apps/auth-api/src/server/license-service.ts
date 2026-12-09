@@ -379,10 +379,14 @@ export class LicenseService {
             quantity: next,
             proration,
             pendingIfIncomplete,
-            metadata: {
-              [LICENSE_METADATA.paidUsers]: String(paid),
-              [LICENSE_METADATA.paidPeriodEnd]: periodEnd,
-            },
+            ...(pendingIfIncomplete
+              ? {}
+              : {
+                  metadata: {
+                    [LICENSE_METADATA.paidUsers]: String(paid),
+                    [LICENSE_METADATA.paidPeriodEnd]: periodEnd,
+                  },
+                }),
           }),
         ).pipe(Effect.map((updated) => ({ updated, readAt: dependencies.now() })));
       if (users <= paid) {
@@ -416,7 +420,8 @@ export class LicenseService {
               );
               if (subscriptionLicenseItem(after)?.quantity === users) return { updated: after, readAt };
             }
-            if (error instanceof StripeRequestError && error.status === 402) return null;
+            if (error instanceof StripeRequestError && error.status === 402)
+              return PAYMENT_ACTION_CODES.has(error.code ?? "") ? null : yield* restoreAndFail(licensePaymentFailed());
             return yield* restoreAndFail(stripeFailure(error));
           }),
         ),
@@ -425,7 +430,16 @@ export class LicenseService {
         yield* sync(charged);
         return yield* this.getState(userId);
       }
-      const written = yield* setQuantity(users, "always_invoice", true).pipe(Effect.catch(() => Effect.succeed(null)));
+      const written = yield* setQuantity(users, "always_invoice", true).pipe(
+        Effect.catch((error) =>
+          error instanceof StripeRequestError
+            ? Effect.succeed(null)
+            : stripeRequest(() => dependencies.stripe.getSubscription(current.id)).pipe(
+                Effect.map((updated) => ({ updated, readAt: dependencies.now() })),
+                Effect.catch(() => Effect.succeed(null)),
+              ),
+        ),
+      );
       if (written && !written.updated.pending_update && subscriptionLicenseItem(written.updated)?.quantity === users) {
         yield* sync(written);
         return yield* this.getState(userId);
@@ -449,7 +463,7 @@ export class LicenseService {
         ),
       );
       return yield* restoreAndFail(
-        needsAction
+        needsAction && !confirmPayment
           ? new BillingError(
               402,
               "license_payment_confirmation",
@@ -1303,6 +1317,11 @@ function memberLimitView(
   if (!license || !isOneOf(BILLING_SUBSCRIPTION_STATUSES, status) || !isOpenBillingStatus(status)) return "closed";
   return `${license.users}:${licenseEntitled(license, at)}`;
 }
+
+const PAYMENT_ACTION_CODES: ReadonlySet<string> = new Set([
+  "invoice_payment_intent_requires_action",
+  "authentication_required",
+]);
 
 function licensePaymentFailed(): BillingError {
   return new BillingError(402, "license_payment_failed", sourceText("error.billing.licensePaymentFailed"));
