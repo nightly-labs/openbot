@@ -74,6 +74,13 @@ function turn(text: string): void {
   } else if (text.includes("COMPACTION-FAILED")) {
     failedCompaction("Unknown error");
     assistant([]);
+  } else if (text.includes("COMPACTION-WINDOW")) {
+    failedCompaction("400 the request exceeds the available context size");
+    assistant([]);
+  } else if (text.includes("STEP-THEN-COMPACTION")) {
+    toolStep();
+    failedCompaction("Unknown error");
+    assistant([]);
   } else if (text.includes("COMPACTION-THEN-ANSWER")) {
     failedCompaction("generation hit the token cap and the summary is incomplete");
     done();

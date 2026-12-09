@@ -29,6 +29,7 @@ const NO_ANSWER = sourceText("error.provider.acpNoAnswer", { provider: DISPLAY_N
 const NO_ANSWER_AFTER_STEPS = sourceText("error.provider.stepsWithoutAnswer", { provider: DISPLAY_NAME });
 const CHAT_TOO_LARGE = sourceText("error.provider.piChatTooLarge", { provider: DISPLAY_NAME });
 const COMPACTION_FAILED = sourceText("error.provider.piCompactionFailed", { provider: DISPLAY_NAME });
+const CONTEXT_TOO_SMALL = sourceText("error.provider.opencodeContextTooSmall");
 
 process.env.HOME = home;
 process.env.OPENBOT_PI_PATH = executable;
@@ -270,10 +271,12 @@ try {
   expect("a failed compaction of a too long chat", await runCase("COMPACTION-TOO-LARGE"), "failed", [CHAT_TOO_LARGE]);
   expect("a failed compaction", await runCase("COMPACTION-FAILED"), "failed", [COMPACTION_FAILED]);
   expect("a failed compaction and an answer", await runCase("COMPACTION-THEN-ANSWER"), "completed", [], "Done.");
+  expect("a session that does not fit the window", await runCase("COMPACTION-WINDOW"), "failed", [CONTEXT_TOO_SMALL]);
+  expect("a step and a failed compaction", await runCase("STEP-THEN-COMPACTION"), "completed", [NO_ANSWER_AFTER_STEPS]);
 
   const failureNotices = (messages: readonly { itemType?: string | undefined; text: string }[]) =>
     messages.filter((message) => message.itemType === TURN_FAILURE_NOTICE_ITEM_TYPE).map((message) => message.text);
-  const expectedNotices = [NO_ANSWER, NO_ANSWER, CHAT_TOO_LARGE, COMPACTION_FAILED];
+  const expectedNotices = [NO_ANSWER, NO_ANSWER, CHAT_TOO_LARGE, COMPACTION_FAILED, CONTEXT_TOO_SMALL];
   report.failureNotices.stored = failureNotices(
     database.readConversationPage(agent.id, threadId, { type: "latest" }, 200).messages,
   );

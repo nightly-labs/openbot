@@ -93,6 +93,9 @@ const PI_TURN_STALL_MS = 10 * 60_000;
 
 const PI_CHAT_TOO_LARGE = /\bgeneration hit the token cap\b|\bafter one compact-and-retry attempt\b/iu;
 
+const PI_COMPACTION_FAILURE_PREFIX =
+  /^(?:(?:Auto-compaction|Compaction|Context overflow recovery) failed: )?(?:Summarization failed: )?/iu;
+
 const PI_THREAD_IDLE_RELEASE_MS = 5 * 60_000;
 
 const PI_LONG_CACHE_TTL_MS = 60 * 60_000;
@@ -307,16 +310,22 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   #unansweredCompaction(turn: PiTurn): { failure: string; cause: CauseCode } | null {
     const reason = turn.compactionFailure;
     if (!reason) return null;
-    if ([...turn.items.values()].some((item) => item.type === "agentMessage" && Boolean(item.text?.trim())))
-      return null;
+    const worked = [...turn.items.values()].some(
+      (item) => item.type === "dynamicToolCall" || (item.type === "agentMessage" && Boolean(item.text?.trim())),
+    );
+    if (worked) return null;
     logger.warn("A Pi compaction failed, and the turn ended with no answer.", {
       provider: this.provider,
       reason: this.#redact(reason),
     });
     const provider = agentProviderName(this.provider);
-    return PI_CHAT_TOO_LARGE.test(reason) || isContextTooSmallFailure(reason)
-      ? { failure: sourceText("error.provider.piChatTooLarge", { provider }), cause: "context_too_long" }
-      : { failure: sourceText("error.provider.piCompactionFailed", { provider }), cause: piFailureCause(reason) };
+    if (isContextTooSmallFailure(reason)) return { failure: this.#contextTooSmall(reason), cause: "context_too_long" };
+    if (PI_CHAT_TOO_LARGE.test(reason))
+      return { failure: sourceText("error.provider.piChatTooLarge", { provider }), cause: "context_too_long" };
+    return {
+      failure: sourceText("error.provider.piCompactionFailed", { provider }),
+      cause: piFailureCause(reason.replace(PI_COMPACTION_FAILURE_PREFIX, "")),
+    };
   }
 
   #contextTooSmall(reason: string): string {
@@ -1170,8 +1179,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       );
     } else if (record.type === "compaction_start" || record.type === "compaction_end") {
       turn.compacting = record.type === "compaction_start";
-      if (failedCompaction(record)) turn.compactionFailure = getString(record, "errorMessage");
-      else if (isRecord(record.result)) turn.compactionFailure = null;
+      turn.compactionFailure = failedCompaction(record) ? getString(record, "errorMessage") : null;
     } else if (record.type === "message_update") {
       const update = getRecord(record, "assistantMessageEvent");
       const kind = getString(update, "type");
