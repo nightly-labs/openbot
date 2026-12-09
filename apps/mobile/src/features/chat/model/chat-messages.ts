@@ -618,6 +618,17 @@ function projectNotice(message: ConversationMessage): ChatMessage | "hidden" | n
 
 const PLAN_HEADING_LIMIT = 80;
 
+function startedUserTurn(message: ConversationMessage): boolean {
+  const status = message.delivery?.status;
+  return message.author === "user" && status !== "queued" && status !== "cancelled";
+}
+
+function planTurnAgent(message: ConversationMessage): string | null {
+  if (message.exchange || message.routine) return null;
+  if (message.author === "assistant") return message.senderAgentId ?? "";
+  return startedUserTurn(message) ? "" : null;
+}
+
 function projectPlan(message: ConversationMessage, replaced: boolean): ChatMessage | null {
   if (message.author !== "assistant" || message.itemType !== CONVERSATION_PLAN_ITEM_TYPE) return null;
   const streaming = message.status === "streaming";
@@ -719,8 +730,7 @@ export function projectChatMessages(
     sorted.map((message) => ({
       id: message.id,
       turnId: message.turnId,
-      agent:
-        message.author === "assistant" && !message.exchange && !message.routine ? (message.senderAgentId ?? "") : null,
+      agent: planTurnAgent(message),
       plan: message.itemType === CONVERSATION_PLAN_ITEM_TYPE,
     })),
   );
