@@ -4051,6 +4051,7 @@ async function runStagedUploadScenario(
 async function runChatUploadQuotaScenario(browser: BrowserHost, origin: string, temporaryRoot: string): Promise<void> {
   const mebibyte = 1024 * 1024;
   const root = await mkdtemp(join(temporaryRoot, "chat-upload-quota-"));
+  const previousActiveTabId = browser.activeTabId;
   const uploads = new BrowserUploads({
     browser,
     attachments: {
@@ -4127,6 +4128,9 @@ async function runChatUploadQuotaScenario(browser: BrowserHost, origin: string, 
   } finally {
     stopRetaining();
     for (const tabId of opened) await runCauseEffect(browser.close(tabId));
+    if (previousActiveTabId && browser.listTabs().some((tab) => tab.id === previousActiveTabId)) {
+      await runCauseEffect(browser.activate(previousActiveTabId));
+    }
     await runCauseEffect(uploads.dispose());
     await rm(root, { recursive: true, force: true });
   }
