@@ -4558,6 +4558,7 @@ export class TurnLifecycle {
           cwd,
           workspace: found.agent.workspacePath ?? null,
           provider: found.session.provider,
+          skillFolders: source.skillFolders?.(found.agent.model),
         }),
       );
     const owner = this.#usageSession(agentId, threadId, source);
