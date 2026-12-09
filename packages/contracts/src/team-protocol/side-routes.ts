@@ -20,6 +20,11 @@ import { isMcpSignInListRoute, mcpManyServersResponse, mcpManySignInsResponse } 
 import { isMcpRoute, mcpRequest, mcpResponse } from "./mcp-v1";
 import { optionalRouteCodec } from "./optional-routes";
 import { withAgentTaskPromptMultiSelect, withChannelPromptMultiSelect } from "./prompt-multi-select-v1";
+import {
+  isProviderAccountUsageRoute,
+  type ProviderAccountUsageMode,
+  withProviderAccountUsage,
+} from "./provider-account-usage-v1";
 import { providerManyAccountsRequest, providerManyAccountsResponse } from "./provider-many-accounts-v1";
 import { providerManyAccountsV2Request, providerManyAccountsV2Response } from "./provider-many-accounts-v2";
 import { isRoutineResultsRoute, routineResultsWhatsAppResponse } from "./routine-results-whatsapp-v1";
@@ -42,6 +47,7 @@ export interface TeamSideRouteOptions {
   mcpManyServers?: boolean;
   providerManyAccounts?: boolean;
   providerManyAccountsV2?: boolean;
+  providerAccountUsage?: ProviderAccountUsageMode;
   routineResultsWhatsApp?: boolean;
   storageWorkflowFiles?: boolean;
 }
@@ -151,8 +157,12 @@ export function teamSideRouteCodec(path: string): TeamSideRouteCodec | null {
               : options?.routineResultsWhatsApp && status < 400 && isRoutineResultsRoute(path)
                 ? routineResultsWhatsAppResponse(path, value)
                 : admin.response(status, value);
+          const withUsage =
+            options?.providerAccountUsage && status < 400 && isProviderAccountUsageRoute(path)
+              ? withProviderAccountUsage(projected, value, options.providerAccountUsage)
+              : projected;
           const withBlocks =
-            options?.agentTaskUiBlocks && status < 400 ? withAgentTaskUiBlocks(path, projected, value) : projected;
+            options?.agentTaskUiBlocks && status < 400 ? withAgentTaskUiBlocks(path, withUsage, value) : withUsage;
           return options?.promptMultiSelect && status < 400
             ? withAgentTaskPromptMultiSelect(path, withBlocks, value)
             : withBlocks;
