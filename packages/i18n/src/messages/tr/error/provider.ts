@@ -613,6 +613,7 @@ export const messages = {
   "error.provider.usageResetNotConnected": "Kullanımını sıfırlamadan önce bu {provider} hesabında yeniden oturum açın.",
   "error.provider.accountLimit": "{provider} en fazla {limit} hesap destekler.",
   "error.provider.accountNotFound": "Bu {provider} hesabı bu bilgisayarda yok. Yenileyip tekrar deneyin.",
+  "error.provider.accountLeftOutOfPool": "Bu {provider} hesabı hesap havuzunun dışında. Havuzdaki bir hesabı seçin.",
   "error.provider.accountAlreadyAdded": "Bu {provider} hesabı zaten bağlı.",
   "error.provider.accountDefault": "İlk {provider} hesabı kaldırılamaz.",
   "error.provider.accountUsesKey":

@@ -2311,6 +2311,63 @@ try {
     return { models: ran.map((turn) => turn.model), shown, nextModels };
   });
 
+  await check("a usage limit in the account pool skips a backup on a left-out account", async () => {
+    const accounts = new ProviderAccountStore(
+      join(userData, "openbot-provider-accounts-v1.json"),
+      join(root, "provider-accounts"),
+    );
+    await runCauseEffect(accounts.load());
+    const pooled = accounts.list("claude")[0] ?? (await runCauseEffect(accounts.create("claude")));
+    assert.ok(pooled, "The pool account exists.");
+    await restart(accounts);
+    await waitFor("the pool account to connect", () =>
+      service
+        .getStatus()
+        .providers?.find((row) => row.id === "claude")
+        ?.accounts?.some((candidate) => candidate.id === pooled.id && candidate.state === "connected"),
+    );
+    await runCauseEffect(service.setProviderAccountPool("claude", true, [DEFAULT_PROVIDER_ACCOUNT_ID]));
+    const agent = await create("PoolKeeper");
+    await waitFor("the first turn of PoolKeeper to end", () =>
+      service.listQueue(agent.id).deliveries.every((delivery) => delivery.status === "completed"),
+    );
+    await runCauseEffect(
+      service.updateAgent({
+        agentId: agent.id,
+        provider: "claude",
+        model: PRIMARY,
+        providerAccountId: pooled.id,
+        backupModels: {
+          automatic: true,
+          order: [
+            { provider: "claude", model: PRIMARY },
+            { provider: "claude", model: BACKUP, providerAccountId: pooled.id },
+          ],
+        },
+      }),
+    );
+    assert.equal(agentOf(agent.id).providerAccountId, pooled.id, "The agent runs on the pool account.");
+    failing([]);
+    const since = events.length;
+    const before = turns().length;
+    const outcome = await send(agent.id, "usage-work: save a checkpoint, then finish the last step.");
+    assert.equal(outcome.status, "completed", `The message completes: ${outcome.error}`);
+    const ran = turns().slice(before);
+    assert.deepEqual(
+      ran.map((turn) => turn.config === defaultClaudeConfig),
+      ran.map(() => false),
+      "No turn runs on the login that the pool leaves out.",
+    );
+    assert.equal(ran.at(-1)?.model, BACKUP, "The backup on the pool account answers.");
+    const moved = agentOf(agent.id);
+    assert.equal(moved.model, BACKUP, "The agent is on its backup model.");
+    assert.equal(moved.providerAccountId, pooled.id, "The agent is on the backup's pool account.");
+    assert.deepEqual(errorsFor(agent.id, since), [], "No error shows.");
+    await runCauseEffect(service.setProviderAccountPool("claude", false, []));
+    await restart();
+    return { models: ran.map((turn) => turn.model), configs: ran.map((turn) => turn.config === defaultClaudeConfig) };
+  });
+
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

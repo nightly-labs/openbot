@@ -594,6 +594,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.usageResetNotConnected": "Sign in to this {provider} account again before you reset its usage.",
   "error.provider.accountLimit": "{provider} can hold at most {limit} accounts.",
   "error.provider.accountNotFound": "This {provider} account is not on this computer. Refresh and try again.",
+  "error.provider.accountLeftOutOfPool":
+    "This {provider} account is left out of the account pool. Pick an account in the pool.",
   "error.provider.accountAlreadyAdded": "This {provider} account is already connected.",
   "error.provider.accountDefault": "The first {provider} account cannot be removed.",
   "error.provider.accountUsesKey":

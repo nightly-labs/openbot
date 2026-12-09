@@ -547,6 +547,7 @@ export const messages = {
   "error.provider.usageResetNotConnected": "ลงชื่อเข้าใช้บัญชี {provider} นี้อีกครั้งก่อนรีเซ็ตการใช้งาน",
   "error.provider.accountLimit": "{provider} มีบัญชีได้สูงสุด {limit} บัญชี",
   "error.provider.accountNotFound": "บัญชี {provider} นี้ไม่อยู่บนคอมพิวเตอร์เครื่องนี้ รีเฟรชแล้วลองอีกครั้ง",
+  "error.provider.accountLeftOutOfPool": "บัญชี {provider} นี้ถูกนำออกจากกลุ่มบัญชี เลือกบัญชีในกลุ่ม",
   "error.provider.accountAlreadyAdded": "เชื่อมต่อบัญชี {provider} นี้แล้ว",
   "error.provider.accountDefault": "นำบัญชี {provider} บัญชีแรกออกไม่ได้",
   "error.provider.accountUsesKey":
