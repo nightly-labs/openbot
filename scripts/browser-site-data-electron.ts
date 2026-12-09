@@ -78,6 +78,7 @@ async function main(): Promise<void> {
     assert(address && typeof address === "object", "Fixture server address missing.");
     const origin = `http://web.site.test:${address.port}`;
     const otherOrigin = `http://other.test:${address.port}`;
+    const parentOrigin = `http://site.test:${address.port}`;
     app.commandLine.appendSwitch("host-resolver-rules", "MAP *.test 127.0.0.1");
     await app.whenReady();
     window = new BrowserWindow({
@@ -96,15 +97,17 @@ async function main(): Promise<void> {
     const site = await openTab(host, `${origin}/app?tab=one`);
     const sameSite = await openTab(host, `${origin}/app?tab=two`);
     const otherSite = await openTab(host, `${otherOrigin}/app?tab=three`);
-    for (const tab of [site, sameSite, otherSite]) await title(tab.contents, "state-000");
+    const parentSite = await openTab(host, `${parentOrigin}/app?tab=four`);
+    for (const tab of [site, sameSite, otherSite, parentSite]) await title(tab.contents, "state-000");
     await site.contents.executeJavaScript(SEED);
     await otherSite.contents.executeJavaScript(SEED);
-    for (const tab of [site, sameSite, otherSite]) {
+    await parentSite.contents.executeJavaScript(SEED);
+    for (const tab of [site, sameSite, otherSite, parentSite]) {
       const shown = title(tab.contents, "state-211");
       await runCauseEffect(host.reload(tab.id));
       await shown;
     }
-    recordCases("site-data-seeded-in-two-sites");
+    recordCases("site-data-seeded-in-three-sites");
 
     phase("in-page-delete");
     assert.equal(await site.contents.executeJavaScript(BLOCKED_DELETE), "blocked");
@@ -134,6 +137,10 @@ async function main(): Promise<void> {
     await runCauseEffect(host.reload(otherSite.id));
     await otherKept;
     recordCases("other-site-keeps-its-data");
+    const parentKept = title(parentSite.contents, "state-111");
+    await runCauseEffect(host.reload(parentSite.id));
+    await parentKept;
+    recordCases("parent-domain-site-keeps-its-host-only-cookie-and-storage");
 
     const report = {
       status: "passed",
