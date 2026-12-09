@@ -1,27 +1,32 @@
 # Truth object restore
 
-This runbook restores one AccountLive object, one HostState object, or the billing D1 to an earlier
-point in time. Item F4 of the 100x plan needs it before the session truth and host truth switches
+This runbook restores one AccountLive object, one HostState object, the billing D1, the apps D1 or
+the sign-in D1 to an earlier point in time. Item F4 of the 100x plan needs it before the session truth and host truth switches
 (B1, B2).
 
 - AccountLive: [account-live.md](../architecture/account-live.md), one object for each user ID.
 - HostState: [host-state-durable-object.md](../architecture/host-state-durable-object.md), one object
   for each host ID.
 - Billing D1: [billing-d1.md](../architecture/billing-d1.md), database `openbot-billing`.
+- Apps D1: [apps-d1.md](../architecture/apps-d1.md), database `openbot-apps`.
+- Sign-in D1: [signin-d1.md](../architecture/signin-d1.md), database `openbot-signin`.
 
 ## When to restore
 
-Restore only when the data in one object or in the billing D1 is wrong and a normal repair cannot
+Restore only when the data in one object or in one of these D1 databases is wrong and a normal repair cannot
 fix it. Examples:
 
 - A bad deploy or a bad migration wrote wrong rows into one object.
 - A script deleted or changed billing rows by mistake.
+- A script or a cutover wrote wrong apps rows (sites, marketplace, agent templates) while the apps D1
+  is the truth.
 
 Do not restore to fix a client display problem, a stale cache or one wrong field that a normal write
 can fix. While D1 is the write truth for sessions and hosts, a sync from D1 is safer than a restore.
 Use the [repair steps](#repair-after-an-object-restore) first.
 
-A restore is per object. It does not restore other objects, the main D1, or the billing D1.
+A restore is per object or per database. It does not restore other objects or the other D1
+databases.
 
 ## Limits
 
@@ -208,6 +213,38 @@ Test is `openbot-billing-test`, which the preview environment also uses.
    `credit_ledger` and `credit_grants` that the test main D1 does not have. On test, compare the row
    counts from before and after the restore instead.
 6. If the result is wrong, restore with `--bookmark=<previous_bookmark>`.
+
+## Restore the apps D1
+
+Use the steps of [Restore the billing D1](#restore-the-billing-d1) with these changes. Production
+is `openbot-apps`. Test is `openbot-apps-test`, which the preview environment also uses.
+
+1. Read `APPS_D1_MODE` and the truth in [apps-d1.md](../architecture/apps-d1.md). In `shadow`,
+   `compare` or `read` mode, the main D1 is the truth. Do not restore: the apps D1 is a copy. In
+   `write` mode after the cutover, the apps D1 is the truth, and a restore loses all apps writes
+   after the target: new sites, deployments, uploads, skill and agent publishes, installs and
+   templates. The site files in the `SITES` bucket and the bundles in the `SKILLS` bucket are not
+   restored. Rows that point to files written after the target are lost, but the files stay.
+2. Record the bookmark with `wrangler d1 time-travel info openbot-apps --json`.
+3. Restore with `wrangler d1 time-travel restore openbot-apps --bookmark=<target> --json`. Keep
+   `previous_bookmark`. The restore also restores `apps_d1_state` and the reverse outbox, so the
+   truth and the outbox stay consistent with the rows.
+4. Check with `bun run api:apps-d1:check` from the repository root, through the Dotenvx command. In
+   `write` mode the main D1 does not get apps writes after the cutover, so `same: false` is expected;
+   compare the row counts that you expect instead. The check scans each apps table on both
+   databases, so run it only once for the restore.
+5. If the result is wrong, restore with `--bookmark=<previous_bookmark>`.
+
+## Restore the sign-in D1
+
+Production is `openbot-signin`. Test is `openbot-signin-test`.
+
+The sign-in D1 holds short-lived rows: email sign-in codes and rate-limit windows. Do not restore it
+to fix a sign-in problem. A user who cannot use a code asks for a new one, and a rate-limit window
+ends by itself. A restore deletes the codes that were sent after the target, so those users must ask
+for a new code. If a restore is still necessary, use the steps of
+[Restore the billing D1](#restore-the-billing-d1) with `openbot-signin`. There is no check
+script for the sign-in D1; count the rows that you expect.
 
 ## Repeat the drill
 
