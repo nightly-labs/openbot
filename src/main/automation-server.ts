@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentDefaults,
+  type AgentModelChoice,
   type AgentModelOption,
   type AgentSummary,
   agentAutomationAllowed,
@@ -69,10 +70,11 @@ export interface AutomationServerOptions {
   root: string;
   listAgents: () => readonly Pick<
     AgentSummary,
-    "id" | "name" | "allowAutomation" | "provider" | "model" | "reasoningEffort"
+    "id" | "name" | "allowAutomation" | "provider" | "model" | "reasoningEffort" | "providerAccountId"
   >[];
   agentDefaults: () => AgentDefaults;
-  listModels: () => AgentModelOption[];
+  agentModels: (choice: Pick<AgentModelChoice, "provider" | "providerAccountId">) => AgentModelOption[];
+  poolModel: (provider: AgentModelOption["provider"], model: string) => AgentModelOption | undefined;
   providerStatuses: () => readonly ProviderStatusRow[];
   listRoutines: (agentId: string) => readonly Pick<Routine, "id" | "name" | "active">[];
   runRoutine: (input: {
@@ -271,7 +273,12 @@ export class AutomationServer {
     if (route === "settings") {
       const { runtime, providerAccountId } = settingsRequest(value);
       const statuses = this.#options.providerStatuses();
-      const requested = requestedRuntime(agent, runtime, this.#options.listModels(), statuses);
+      const requested = requestedRuntime(
+        agent,
+        runtime,
+        this.#settingsModels(agent, runtime, providerAccountId),
+        statuses,
+      );
       requireRunnableChange(agent, requested, statuses);
       const input: UpdateAgentInput = {
         agentId,
@@ -310,6 +317,24 @@ export class AutomationServer {
       : { kind: "approval" as const, requestId, decision: approvalDecision(value.decision) };
     await runCauseEffect(this.#options.respondToLocalAttention(agentId, input));
     send(response, 200, { ok: true });
+  }
+
+  #settingsModels(
+    agent: Pick<AgentSummary, "provider" | "providerAccountId">,
+    runtime: ModelRequest,
+    providerAccountId: UpdateAgentInput["providerAccountId"],
+  ): AgentModelOption[] {
+    const provider = runtime.provider ?? agent.provider;
+    const accountId =
+      providerAccountId !== undefined
+        ? (providerAccountId ?? undefined)
+        : provider === agent.provider
+          ? agent.providerAccountId
+          : undefined;
+    const models = this.#options.agentModels({ provider, providerAccountId: accountId });
+    const pooled =
+      !providerAccountId && runtime.model !== undefined ? this.#options.poolModel(provider, runtime.model) : undefined;
+    return pooled ? [...models, pooled] : models;
   }
 
   #deliveryResult(agentId: string, deliveryId: string) {
