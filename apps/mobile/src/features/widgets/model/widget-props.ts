@@ -1,4 +1,4 @@
-import type { RoutineCalendar } from "@openbot/contracts/ipc";
+import type { RoutineCalendar, RoutineCalendarRoutine, RoutineCalendarRun } from "@openbot/contracts/ipc";
 import type { WatchAgent, WatchSnapshot, WatchWait } from "@openbot/contracts/watch-protocol";
 import type { MobileText } from "@/shared/lib/text";
 import {
@@ -265,8 +265,15 @@ function routineDay(at: number, text: MobileText, now: number): string {
 
 const UPCOMING = new Set(["scheduled", "queued"]);
 
-function upcomingRoutines(input: WidgetPropsInput, agents: readonly WatchAgent[]): WidgetRoutine[] {
-  const rows: WidgetRoutine[] = [];
+type UpcomingRun = {
+  server: ServerRoutines;
+  run: RoutineCalendarRun;
+  routine: RoutineCalendarRoutine;
+  at: number;
+};
+
+function upcomingRuns(input: WidgetPropsInput): UpcomingRun[] {
+  const runs: UpcomingRun[] = [];
   for (const server of input.routines) {
     const routines = new Map(
       server.calendar.routines.filter((routine) => routine.active).map((routine) => [routine.id, routine]),
@@ -275,29 +282,35 @@ function upcomingRoutines(input: WidgetPropsInput, agents: readonly WatchAgent[]
       const routine = routines.get(run.routineId);
       const at = Date.parse(run.at);
       if (!routine || !UPCOMING.has(run.status) || !Number.isFinite(at) || at < input.now) continue;
-      const owner = routine.owner;
-      const agent =
-        owner.kind === "agent"
-          ? agents.find((item) => item.serverId === server.serverId && item.id === owner.agentId)
-          : undefined;
-      const picture =
-        owner.kind === "agent" ? input.picture({ serverId: server.serverId, agentId: owner.agentId }) : null;
-      rows.push({
-        key: `${server.serverId}/${run.id}`,
-        name: routine.name,
-        owner: (owner.kind === "agent" ? agent?.name : server.channelName(owner.channelId)) ?? server.serverName,
-        avatar: picture?.file ?? "",
-        photo: picture?.photo ?? false,
-        corner: picture?.corner ?? "",
-        color: agent?.color ?? input.accent,
-        at,
-        time: input.text.format.date(new Date(at), { hour: "2-digit", minute: "2-digit" }),
-        day: routineDay(at, input.text, input.now),
-        url: widgetRoutinesUrl(server.serverId),
-      });
+      runs.push({ server, run, routine, at });
     }
   }
-  return rows.sort((left, right) => left.at - right.at).slice(0, WIDGET_ROUTINE_LIMIT);
+  return runs.sort((left, right) => left.at - right.at).slice(0, WIDGET_ROUTINE_LIMIT);
+}
+
+function upcomingRoutines(input: WidgetPropsInput, agents: readonly WatchAgent[]): WidgetRoutine[] {
+  return upcomingRuns(input).map(({ server, run, routine, at }) => {
+    const owner = routine.owner;
+    const agent =
+      owner.kind === "agent"
+        ? agents.find((item) => item.serverId === server.serverId && item.id === owner.agentId)
+        : undefined;
+    const picture =
+      owner.kind === "agent" ? input.picture({ serverId: server.serverId, agentId: owner.agentId }) : null;
+    return {
+      key: `${server.serverId}/${run.id}`,
+      name: routine.name,
+      owner: (owner.kind === "agent" ? agent?.name : server.channelName(owner.channelId)) ?? server.serverName,
+      avatar: picture?.file ?? "",
+      photo: picture?.photo ?? false,
+      corner: picture?.corner ?? "",
+      color: agent?.color ?? input.accent,
+      at,
+      time: input.text.format.date(new Date(at), { hour: "2-digit", minute: "2-digit" }),
+      day: routineDay(at, input.text, input.now),
+      url: widgetRoutinesUrl(server.serverId),
+    };
+  });
 }
 
 function lastFailure(input: WidgetPropsInput): { name: string; url: string } | null {
