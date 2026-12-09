@@ -144,6 +144,8 @@ export const messages = {
   "error.backend.routineCheckScriptInvalid": "สคริปต์ตรวจสอบต้องเป็นชื่อไฟล์ในโฟลเดอร์สคริปต์ของเอเจนต์",
   "error.backend.routineRunGone": "การรันงานประจำนี้ไม่มีอยู่แล้ว",
   "error.backend.routineRunFailedNoReason": "การรันหยุดพร้อมข้อผิดพลาด แต่ไม่มีเหตุผลแจ้งมา เปิดการรันเพื่อดูว่าเอเจนต์ทำอะไรไปบ้าง",
+  "error.backend.routineRunNotStarted":
+    "OpenBot เปิดโฟลเดอร์ของเอเจนต์ไม่ได้ จึงไม่ได้เริ่มการรันนี้ OpenBot จะลองอีกครั้งในเวลาที่กำหนดไว้ครั้งถัดไป",
   "error.backend.turnNotStarted": "ผู้ให้บริการไม่ได้เริ่มรอบนี้",
   "error.backend.turnStartUnconfirmed":
     "{provider} ไม่ได้ยืนยันภายในเวลาที่กำหนดว่าเริ่มข้อความนี้แล้ว OpenBot จะไม่ส่งซ้ำ เพื่อไม่ให้งานรันสองครั้ง OpenBot จะรอให้เอเจนต์เริ่มนานสูงสุด 5 นาที",

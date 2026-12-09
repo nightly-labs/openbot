@@ -178,6 +178,8 @@ export const messages = {
   "error.backend.routineRunGone": "Этого запуска регулярной задачи больше нет.",
   "error.backend.routineRunFailedNoReason":
     "Запуск остановился с ошибкой, но причина не пришла. Откройте запуск, чтобы увидеть, что сделал агент.",
+  "error.backend.routineRunNotStarted":
+    "OpenBot не смог открыть папку агента, поэтому этот запуск не начался. OpenBot попробует снова в следующее запланированное время.",
   "error.backend.turnNotStarted": "Провайдер не начал этот ход.",
   "error.backend.turnStartUnconfirmed":
     "{provider} не подтвердил вовремя, что начал обрабатывать это сообщение. OpenBot не отправляет его снова, чтобы работа не выполнилась дважды. OpenBot ждёт до 5 минут, пока агент начнёт.",

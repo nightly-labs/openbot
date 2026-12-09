@@ -1179,7 +1179,15 @@ export class RoutineScheduler implements RoutineDueSource {
     recordRestartActivity();
     return yield* Effect.gen({ self: this }, function* () {
       const validateRecipient = yield* routineStep(() => this.#mailbox.prepareDelivery([run.agentId]));
-      const agent = yield* this.#store.getOrCreate(run.agentId).pipe(toRoutineOperationFailed);
+      const agent = yield* this.#store.getOrCreate(run.agentId).pipe(
+        Effect.mapError((failure) => {
+          logger.warn("A routine run could not open its agent's folder.", {
+            agentId: run.agentId,
+            error: failure.cause instanceof Error ? failure.cause.message : String(failure.cause),
+          });
+          return new RoutineOperationFailed({ cause: new Error(sourceText("error.backend.routineRunNotStarted")) });
+        }),
+      );
       yield* routineStep(validateRecipient);
       const thread = yield* routineStep(() => {
         const waitTaskId = waitId ? this.#waits.sideThreadOfWait(agent.id, waitId) : null;

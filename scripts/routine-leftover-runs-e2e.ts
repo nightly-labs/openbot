@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Routine, RoutineMissedPolicy, RoutineSchedule } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
 import { RoutineScheduler } from "../src/backend/agent/routine-scheduler";
@@ -29,7 +30,7 @@ interface CaseResult {
 interface Report {
   passed: boolean;
   error?: string;
-  failedSends?: { unsentQueued: number; statuses: Record<string, number> };
+  failedSends?: { unsentQueued: number; statuses: Record<string, number>; errors: Array<string | null> };
   turnedOff?: CaseResult;
   skip?: CaseResult;
   runOnce?: CaseResult;
@@ -214,9 +215,11 @@ async function failedSendsDoNotPileUp(fixture: Fixture) {
   } finally {
     fixture.store.getOrCreate = original;
   }
-  const result = { unsentQueued: unsentQueued(fixture, routine), statuses: statuses(fixture, routine) };
+  const errors = [...new Set(fixture.runs.listRuns(fixture.agentId, routine.id, 100).map((run) => run.error))];
+  const result = { unsentQueued: unsentQueued(fixture, routine), statuses: statuses(fixture, routine), errors };
   assert.equal(result.unsentQueued, 0);
   assert.equal(result.statuses.failed, 5);
+  assert.deepEqual(errors, [sourceText("error.backend.routineRunNotStarted")]);
   fixture.scheduler.update(
     { agentId: fixture.agentId, routineId: routine.id, active: false },
     { recordConversationEvent: false },

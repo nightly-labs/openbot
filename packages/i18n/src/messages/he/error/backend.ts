@@ -156,6 +156,8 @@ export const messages = {
   "error.backend.routineRunGone": "הרצת השגרה הזו כבר אינה קיימת.",
   "error.backend.routineRunFailedNoReason":
     "ההרצה נעצרה עם שגיאה, אך לא התקבלה סיבה. פתחו את ההרצה כדי לראות מה הסוכן עשה.",
+  "error.backend.routineRunNotStarted":
+    "OpenBot לא הצליח לפתוח את התיקייה של הסוכן, ולכן ההרצה הזו לא התחילה. OpenBot ינסה שוב בזמן המתוזמן הבא.",
   "error.backend.turnNotStarted": "הספק לא התחיל את התור הזה.",
   "error.backend.turnStartUnconfirmed":
     "{provider} לא אישר בזמן שהוא התחיל את ההודעה הזו. OpenBot לא שולח אותה שוב, כדי שהעבודה לא תרוץ פעמיים. OpenBot ממתין עד 5 דקות שהסוכן יתחיל.",

@@ -143,6 +143,8 @@ export const messages = {
   "error.backend.routineCheckScriptInvalid": "检查脚本必须是智能体 scripts 文件夹中的文件名。",
   "error.backend.routineRunGone": "该自动化任务的此次运行已不存在。",
   "error.backend.routineRunFailedNoReason": "运行因错误而停止，但没有收到原因。打开这次运行，查看智能体做了什么。",
+  "error.backend.routineRunNotStarted":
+    "OpenBot 无法打开智能体的文件夹，因此这次运行没有开始。OpenBot 会在下一个计划时间再试一次。",
   "error.backend.turnNotStarted": "服务商未启动本轮对话。",
   "error.backend.turnStartUnconfirmed":
     "{provider} 未及时确认已开始处理这条消息。为避免重复执行，OpenBot 不会再次发送。OpenBot 最多等待 5 分钟让智能体开始。",
