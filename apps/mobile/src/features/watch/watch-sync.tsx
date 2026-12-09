@@ -151,9 +151,13 @@ function WatchLinkSync({ servers, serversReady, agents, preferences, capabilitie
   const requested = useRef(new Set<string>());
   const keyRequests = useRef(new Map<string, number>());
 
+  const picturesSynced = useRef(false);
   useEffect(() => {
-    if (watchInstalled) syncWatchPictures(agents);
-  }, [watchInstalled, agents]);
+    if (!watchInstalled || !serversReady) return;
+    if (agents.length === 0 && servers.length > 0 && !picturesSynced.current) return;
+    syncWatchPictures(agents);
+    picturesSynced.current = true;
+  }, [watchInstalled, serversReady, agents, servers.length]);
 
   useEffect(() => {
     if (!watchInstalled || !serversReady) return;
