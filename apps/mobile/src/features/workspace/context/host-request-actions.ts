@@ -30,6 +30,7 @@ import {
   decodeStorageDisk,
   decodeStorageUsage,
   type HiddenAgent,
+  INSTANCE_TRANSFER_LIMITS,
   isAgentMemory,
   isClientAgentModelOption,
   isKnownAgentProvider,
@@ -176,7 +177,11 @@ import { HOST_UPDATE_EARLY_ACCESS_CAPABILITY } from "@openbot/contracts/team-pro
 import { HOST_UPDATE_CAPABILITY } from "@openbot/contracts/team-protocol/host-update-v1";
 import { HOST_VOICE_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/host-voice-model-v1";
 import { HOSTED_SITES_CAPABILITY } from "@openbot/contracts/team-protocol/hosted-sites-v1";
-import { INSTANCE_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-v1";
+import { INSTANCE_TRANSFER_CHUNKS_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
+import {
+  INSTANCE_TRANSFER_CAPABILITY,
+  INSTANCE_TRANSFER_REMOTE_BYTES,
+} from "@openbot/contracts/team-protocol/instance-transfer-v1";
 import {
   LIBRARY_FOLDERS_CAPABILITY,
   LIBRARY_FOLDERS_ROUTES,
@@ -455,6 +460,7 @@ import {
   stageAgentImport,
   stageAgentImportInParts,
   stageInstanceTransfer,
+  stageInstanceTransferInParts,
   startAgentTask,
   startLiveVoice,
   stopLiveVoice,
@@ -678,6 +684,7 @@ type HostRequestActions = Pick<
   | "loadInstanceTransferSummary"
   | "downloadInstanceTransfer"
   | "stageInstanceTransfer"
+  | "stageInstanceTransferFile"
   | "applyInstanceTransfer"
   | "discardInstanceTransfer"
   | "loadBrowserProfiles"
@@ -1174,6 +1181,25 @@ export function createHostRequestActions({
       runTeamRequest(downloadInstanceTransfer(transferAdmin(serverId), input)),
     stageInstanceTransfer: async (upload, serverId, onProgress) =>
       runTeamRequest(stageInstanceTransfer(transferAdmin(serverId, onProgress), upload)),
+    stageInstanceTransferFile: async (file, serverId, onProgress) => {
+      if (has(serverId, INSTANCE_TRANSFER_CHUNKS_CAPABILITY)) {
+        if (file.size > INSTANCE_TRANSFER_LIMITS.archiveBytes)
+          throw new Error(sourceText("error.import.transferTooLarge"));
+        let part = { offset: 0, length: 0 };
+        const request = transferAdmin(serverId, (fraction) =>
+          onProgress?.((part.offset + fraction * part.length) / file.size),
+        );
+        const readBytes = (offset: number, length: number) => {
+          part = { offset, length };
+          return file.readBytes(offset, length);
+        };
+        return runTeamRequest(stageInstanceTransferInParts(request, { name: file.name, size: file.size, readBytes }));
+      }
+      if (file.size > INSTANCE_TRANSFER_REMOTE_BYTES)
+        throw new Error(sourceText("error.import.transferRemoteTooLarge"));
+      const upload = { name: file.name, mimeType: "application/zip", base64: await file.readAll() };
+      return runTeamRequest(stageInstanceTransfer(transferAdmin(serverId, onProgress), upload));
+    },
     applyInstanceTransfer: async (input, serverId) =>
       runTeamRequest(applyInstanceTransfer(transferAdmin(serverId), input, phoneTimezone())),
     discardInstanceTransfer: async (token, serverId) =>
