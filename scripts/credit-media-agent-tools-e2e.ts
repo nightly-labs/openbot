@@ -160,33 +160,37 @@ const walletGateway: CreditMediaGateway = {
         reason: null,
       };
     }),
-  job: (jobId) => {
-    const finished = runningJobs.get(jobId);
-    if (finished === undefined)
-      return Effect.fail(new CreditMediaGatewayFailed({ message: "Not found.", status: 404, code: "not_found" }));
-    return Effect.succeed({
-      jobId,
-      model: "video-both",
-      status: finished ? ("completed" as const) : ("processing" as const),
-      credits: 7,
-      pollAfterSeconds: 0,
-      outputs: finished ? [{ index: 0, mimeType: "video/mp4", width: null, height: null, durationMs: null }] : [],
-      failure: null,
-      reason: null,
-    });
-  },
+  job: (jobId) => (ownSubmits.includes(jobId) ? jobNotFound() : jobLookup(jobId)),
   output: (jobId) =>
     Effect.sync(() => {
       const request = submits.find((entry) => entry.request.jobId === jobId)?.request;
       return catalogModels.find((entry) => entry.id === request?.model)?.kind === "video" ? MP4 : PNG;
     }),
 };
+function jobNotFound() {
+  return Effect.fail(new CreditMediaGatewayFailed({ message: "Not found.", status: 404, code: "not_found" }));
+}
+function jobLookup(jobId: string) {
+  const finished = runningJobs.get(jobId);
+  if (finished === undefined) return jobNotFound();
+  return Effect.succeed({
+    jobId,
+    model: "video-both",
+    status: finished ? ("completed" as const) : ("processing" as const),
+    credits: 7,
+    pollAfterSeconds: 0,
+    outputs: finished ? [{ index: 0, mimeType: "video/mp4", width: null, height: null, durationMs: null }] : [],
+    failure: null,
+    reason: null,
+  });
+}
 const gateway: CreditMediaGateway = {
   ...walletGateway,
   personal: {
     ...walletGateway,
     available: () => ownBalance !== null,
     balance: () => Effect.sync(() => ({ wallet: "personal" as const, available: ownBalance ?? 0 })),
+    job: jobLookup,
     submit: (request, inputs) => {
       ownSubmits.push(request.jobId);
       return walletGateway.submit(request, inputs);
@@ -289,6 +293,7 @@ async function call(
     approve?: boolean;
     choice?: MediaApprovalChoice;
     unreadable?: string;
+    unsaved?: boolean;
     hold?: (wallet: CreditsHoldWallet) => CreditsHoldAnswer;
     requesters?: readonly string[];
   } = {},
@@ -327,10 +332,12 @@ async function call(
         }),
       requesters: options.requesters ?? ["member-1"],
       show: (media) =>
-        Effect.sync(() => {
-          shown.push(media);
-          return savedPath(media);
-        }),
+        options.unsaved
+          ? Effect.fail(new Error("The disk is full."))
+          : Effect.sync(() => {
+              shown.push(media);
+              return savedPath(media);
+            }),
     }),
   );
   const first = result.contentItems[0];
@@ -590,6 +597,27 @@ async function flow() {
       !ownSubmits.includes(funded.submitted?.request.jobId ?? "") &&
       ownPaid.reports[0]?.hold?.answer === "own",
     { text: ownPaid.text, holds: ownPaid.holds, report: ownPaid.reports[0] },
+  );
+
+  ownBalance = 500;
+  const tide = { prompt: "Tide", duration: 8, resolution: "1080p" };
+  const ownUnsaved = await call("generate_video", tide, {
+    hold: () => ({ action: "continue", own: true }),
+    unsaved: true,
+  });
+  const ownJob = ownUnsaved.submitted?.request.jobId ?? "";
+  runningJobs.set(ownJob, true);
+  const ownResumed = await call("generate_video", tide, { hold: () => ({ action: "skip" }) });
+  ownBalance = null;
+  check(
+    "when an own-paid result is not saved, the same call again gets the same job from the personal wallet with no new hold or charge",
+    ownUnsaved.reports[0]?.outcome === "not_saved" &&
+      ownSubmits.includes(ownJob) &&
+      ownResumed.result.success &&
+      ownResumed.holds.length === 0 &&
+      ownResumed.submitted === undefined &&
+      ownResumed.shown.length === 1,
+    { unsaved: ownUnsaved.text, resumed: ownResumed.text, holds: ownResumed.holds },
   );
 
   check(

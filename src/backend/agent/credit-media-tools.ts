@@ -542,6 +542,7 @@ interface UnfinishedJob {
   roles: readonly InputRole[];
   digest: string;
   at: number;
+  paidBy: CreditMediaWorkflows;
 }
 
 type Delivery = Pick<UnfinishedJob, "jobId" | "planned" | "roles"> & { files: readonly Uint8Array[]; key: string };
@@ -708,7 +709,7 @@ export class CreditMediaTools {
     run.facts.references = roles.length;
     run.facts.modelSource = args.model === undefined ? "default" : "agent";
     const key = requestKey(call, args, inputs);
-    const resumed = yield* this.#resume(media, call, run, key);
+    const resumed = yield* this.#resume(call, run, key);
     if (resumed) return resumed;
     const models = yield* media.models();
     const defaultModels = this.#options.defaultModels(kind);
@@ -774,15 +775,15 @@ export class CreditMediaTools {
 
   #resume = Effect.fn("CreditMediaTools.resume")(function* (
     this: CreditMediaTools,
-    media: CreditMediaWorkflows,
     call: CreditMediaToolCall,
     run: CreditMediaRun,
     key: string,
   ) {
     const earlier = this.#unfinished.get(key);
     if (!earlier || !this.#options.agentsAllowed()) return null;
+    const paidBy = earlier.paidBy;
     const live =
-      Date.now() - earlier.at <= UNFINISHED_JOB_MS ? yield* Effect.result(media.unfinished(earlier.jobId)) : null;
+      Date.now() - earlier.at <= UNFINISHED_JOB_MS ? yield* Effect.result(paidBy.unfinished(earlier.jobId)) : null;
     if (live?._tag === "Failure") {
       run.facts.outcome = "failed";
       return failure(live.failure.message);
@@ -793,7 +794,7 @@ export class CreditMediaTools {
     if (read._tag === "Failure" || inputsDigest(read.success) !== earlier.digest) return null;
     run.facts.agentModel = earlier.planned.model.id;
     notePlan(run, earlier.planned);
-    return yield* this.#delivered(media, call, run, { ...earlier, files: read.success, key });
+    return yield* this.#delivered(paidBy, call, run, { ...earlier, files: read.success, key });
   });
 
   #delivered(media: CreditMediaWorkflows, call: CreditMediaToolCall, run: CreditMediaRun, delivery: Delivery) {
@@ -832,12 +833,12 @@ export class CreditMediaTools {
     return openBotToolResult({ status: "making", next: STILL_MAKING_NOTE });
   });
 
-  #remember(job: Delivery) {
+  #remember(paidBy: CreditMediaWorkflows, job: Delivery) {
     const now = Date.now();
     for (const [key, earlier] of this.#unfinished)
       if (now - earlier.at > UNFINISHED_JOB_MS) this.#unfinished.delete(key);
     const { files, key, jobId, planned, roles } = job;
-    this.#unfinished.set(key, { jobId, planned, roles, digest: inputsDigest(files), at: now });
+    this.#unfinished.set(key, { jobId, planned, roles, digest: inputsDigest(files), at: now, paidBy });
   }
 
   #deliver = Effect.fn("CreditMediaTools.deliver")(function* (
@@ -860,7 +861,7 @@ export class CreditMediaTools {
     );
     if (made._tag === "Failure") {
       run.facts.outcome = "failed";
-      this.#remember(delivery);
+      this.#remember(media, delivery);
       return failure(made.failure.message);
     }
     const { bytes, mimeType, credits } = made.success;
@@ -897,7 +898,7 @@ export class CreditMediaTools {
     );
     if (shown._tag === "Failure") {
       run.facts.outcome = "not_saved";
-      this.#remember(delivery);
+      this.#remember(media, delivery);
       return failure(sourceText("error.agent.creditMediaNotSaved"));
     }
     run.facts.outcome = "generated";
