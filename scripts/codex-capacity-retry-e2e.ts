@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { agentProviderName } from "@openbot/contracts/agent-providers";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { teeLogLines } from "@openbot/logging";
@@ -23,6 +24,8 @@ const DISCONNECTED = "stream disconnected before completion: Connection reset by
 const NOTICE = sourceText("error.backend.providerModelAtCapacity");
 const RETRYING = sourceText("error.backend.providerRetrying", { attempts: "3" });
 const RETRYING_AGAIN = sourceText("error.backend.providerRetrying", { attempts: "4" });
+const PROVIDER = agentProviderName("codex");
+const RECOVERED = sourceText("status.provider.retryRecovered", { provider: PROVIDER });
 
 interface Retry {
   info: "disconnected" | "overloaded";
@@ -32,6 +35,21 @@ const capacity: Retry = { info: "disconnected", details: AT_CAPACITY };
 const reset: Retry = { info: "disconnected", details: DISCONNECTED };
 type Step = Retry | "output";
 const isRetry = (step: Step): step is Retry => step !== "output";
+
+function expectedProgress(retries: Step[]): string[] {
+  const progress: string[] = [];
+  let shown = false;
+  for (const [index, step] of retries.entries()) {
+    if (step === "output") {
+      if (shown) progress.push("recovered");
+      shown = false;
+    } else if (step === reset) {
+      shown = true;
+      progress.push(`retry ${index + 2}/5`);
+    }
+  }
+  return progress;
+}
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -142,6 +160,7 @@ interface CaseReport {
   finalStatus: string;
   turnStarts: number;
   errorEvents: { code: string; message: string }[];
+  activityProgress: string[];
   outputAndNotices: string[];
   retryLogLines: string[];
   passed: boolean;
@@ -211,7 +230,25 @@ const agents = new AgentService({
 });
 const errorEvents: { agentId: string | null; code: string; message: string }[] = [];
 const outputAndNotices: { agentId: string; entry: string }[] = [];
+const activityProgress: { agentId: string; entry: string }[] = [];
+const retryStarts = new Map<string, number>();
 agents.on("event", (event) => {
+  if (event.type === "turn-progress") {
+    const retry = event.retry;
+    const start = retryStarts.get(event.agentId);
+    if (retry && start === undefined) retryStarts.set(event.agentId, retry.startedAt);
+    if (!retry) retryStarts.delete(event.agentId);
+    const detail = retry
+      ? sourceText("status.provider.retryServerError", {
+          provider: PROVIDER,
+          attempt: retry.attempt,
+          maxAttempts: retry.maxAttempts,
+        })
+      : RECOVERED;
+    const keptStart = start === undefined || retry?.startedAt === start;
+    const entry = retry ? `retry ${retry.attempt}/${retry.maxAttempts}${keptStart ? "" : " new start"}` : "recovered";
+    activityProgress.push({ agentId: event.agentId, entry: event.detail === detail ? entry : event.detail });
+  }
   if (event.type === "error") {
     errorEvents.push({ agentId: event.agentId ?? null, code: event.code, message: event.message });
     if (event.agentId) outputAndNotices.push({ agentId: event.agentId, entry: event.message });
@@ -278,6 +315,7 @@ try {
       finalStatus: delivery.status,
       turnStarts: turnStarts(store.activeProviderSession(agent.id)?.externalSessionId ?? "missing"),
       errorEvents: agentEvents().map(({ code, message }) => ({ code, message })),
+      activityProgress: activityProgress.filter((item) => item.agentId === agent.id).map((item) => item.entry),
       outputAndNotices: outputAndNotices.filter((item) => item.agentId === agent.id).map((item) => item.entry),
       retryLogLines: retryLines(),
       passed: false,
@@ -295,6 +333,11 @@ try {
       result.errorEvents,
       entry.notices.map((message) => ({ code: "agent_warning", message })),
       `${entry.name}: the wrong notices showed`,
+    );
+    assert.deepEqual(
+      result.activityProgress,
+      expectedProgress(entry.retries),
+      `${entry.name}: the activity line showed the wrong retry status`,
     );
     if (entry.order)
       assert.deepEqual(result.outputAndNotices, entry.order, `${entry.name}: the output came after the notice`);
