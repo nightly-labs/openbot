@@ -79,6 +79,7 @@ export const messages = {
   "account.login.email": "อีเมล",
   "account.login.emailRequired": "ป้อนอีเมลของคุณ",
   "account.login.emailInvalid": "ป้อนอีเมลที่ถูกต้อง",
+  "account.login.emailSuggestion": "คุณหมายถึง {email} ใช่ไหม",
   "account.login.checkDelivery": "ตรวจสอบการส่ง",
   "account.login.checkAgainIn": "ตรวจสอบอีกครั้งใน {time}",
   "account.login.sendCode": "ส่งรหัสลงชื่อเข้าใช้",

@@ -24,6 +24,8 @@ export const messages = {
   "error.auth.invalidAccountDeletion":
     "Il servizio account ha restituito uno stato di eliminazione dell'account non valido.",
   "error.auth.codeNotSent": "OpenBot non è riuscito a inviare il codice di accesso.",
+  "error.auth.emailUndeliverable":
+    "Le email a questo indirizzo vengono respinte. Controlla l’indirizzo o usa un’altra email.",
   "error.auth.deliveryTimeout":
     "OpenBot non ha potuto confermare la consegna in tempo. Il codice potrebbe comunque arrivare: controlla la consegna prima di inviarlo di nuovo.",
   "error.auth.deliveryInterrupted":

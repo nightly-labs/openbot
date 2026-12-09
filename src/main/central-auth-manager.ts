@@ -78,6 +78,7 @@ import {
 } from "@openbot/contracts/signal-protocol/ticket";
 import { WATCH_TICKET_AUDIENCE, type WatchTicketClaims } from "@openbot/contracts/signal-protocol/watch-relay";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
+import { normalizeEmailAddress } from "@openbot/contracts/validation";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { AccountAccessTokens, isAccountAccessTokenExpired } from "@openbot/team-client/account-access-token";
@@ -187,6 +188,7 @@ const RESEND_FALLBACK_DELAY_MS = 60_000;
 const DEFINITIVE_EMAIL_CODE_REQUEST_FAILURES = new Set([
   "email_delivery_failed",
   "email_delivery_rate_limited",
+  "email_undeliverable",
   "idempotency_conflict",
   "idempotency_key_completed",
   "invalid_email",
@@ -3104,9 +3106,17 @@ class AuthApiError extends Schema.TaggedError<AuthApiError>()("AuthApiError", {
   message: Schema.String,
   retryAfterSeconds: Schema.optional(Schema.Number),
   reference: Schema.NullOr(Schema.String),
+  suggestion: Schema.optional(Schema.String),
 }) {
-  constructor(status: number, code: string, message: string, retryAfterSeconds?: number, reference?: string | null) {
-    super({ status, code, message, retryAfterSeconds, reference: reference ?? null });
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    retryAfterSeconds?: number,
+    reference?: string | null,
+    suggestion?: string,
+  ) {
+    super({ status, code, message, retryAfterSeconds, reference: reference ?? null, suggestion });
   }
 
   static readonly fromResponseEffect = Effect.fn("CentralAuth.decodeError")(function* (response: Response) {
@@ -3124,6 +3134,7 @@ class AuthApiError extends Schema.TaggedError<AuthApiError>()("AuthApiError", {
         value.error.message,
         retryAfterSeconds,
         safeReference(value.error.reference),
+        safeEmailSuggestion(value.error.suggestion),
       );
     }
     return new AuthApiError(
@@ -3181,11 +3192,16 @@ function centralAuthIssue(error: unknown, fallbackCode: string, fallbackMessage:
   return { code: fallbackCode, message: errorMessage(error, fallbackMessage) };
 }
 
+function safeEmailSuggestion(value: unknown): string | undefined {
+  return isString(value) ? (normalizeEmailAddress(value) ?? undefined) : undefined;
+}
+
 function authApiIssue(error: AuthApiError): CentralAuthIssue {
   const reference = error.reference ?? referenceFrom("auth", "http", error.status, error.code);
   return {
     code: error.code,
     message: error.message,
+    ...(error.suggestion === undefined ? {} : { suggestion: error.suggestion }),
     ...(error.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: error.retryAfterSeconds }),
     ...(reference === null ? {} : { reference }),
   };

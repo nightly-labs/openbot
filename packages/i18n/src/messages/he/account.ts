@@ -79,6 +79,7 @@ export const messages = {
   "account.login.email": "אימייל",
   "account.login.emailRequired": "יש להזין כתובת אימייל.",
   "account.login.emailInvalid": "יש להזין כתובת אימייל תקינה.",
+  "account.login.emailSuggestion": "האם התכוונת ל-{email}?",
   "account.login.checkDelivery": "בדיקת המשלוח",
   "account.login.checkAgainIn": "אפשר לבדוק שוב בעוד {time}",
   "account.login.sendCode": "שליחת קוד התחברות",

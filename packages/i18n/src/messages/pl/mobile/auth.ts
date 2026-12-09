@@ -58,6 +58,9 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "Czekam na logowanie firmowe…",
   "mobile.auth.email.developmentCode": "Kod deweloperski: {code}",
   "mobile.auth.email.error.invalidEmail": "Wpisz prawidłowy adres e-mail.",
+  "mobile.auth.email.suggestion": "Czy chodziło Ci o {email}?",
+  "mobile.auth.email.error.undeliverable":
+    "E-mail na ten adres został odrzucony. Sprawdź adres lub użyj innego adresu e-mail.",
   "mobile.auth.email.error.wait": "Poczekaj, zanim poprosisz o kolejny kod.",
   "mobile.auth.email.error.deliveryUnconfirmed":
     "OpenBot nie mógł potwierdzić wysłania kodu. Sprawdź dostarczenie, zanim wyślesz kolejny kod.",
