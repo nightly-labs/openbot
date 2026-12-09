@@ -3049,6 +3049,60 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "brapi",
+    name: "brapi",
+    tagline: "Brazilian stock market data",
+    description:
+      "brapi lets agents read Brazilian market data: B3 stock, FII, ETF and BDR quotes and price history, dividends and JCP, financial statements from CVM filings, valuation indicators and a stock screener, real estate and investment funds, options, futures, Tesouro Direto, debentures, currencies, crypto and macro series such as Selic, CDI and IPCA. Every tool only reads data. Sign in to your brapi account through the browser, or paste an API key from the brapi dashboard. The free plan includes 1,000 requests per month; paid plans add dividends, funds, macro series and news.",
+    category: "data-analytics",
+    creatorName: "brapi",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-quote", text: "What is the price of PETR4 now, and its dividend yield?" },
+      {
+        id: "prompt-compare",
+        text: "Compare the revenue and net income of ITUB4 and BBDC4 over the last four quarters.",
+      },
+      { id: "prompt-fii", text: "Show the last six monthly payouts of the real estate fund MXRF11." },
+    ],
+    websiteUrl: "https://brapi.dev",
+    privacyPolicyUrl: "https://brapi.dev/legal/privacy-policy",
+    termsUrl: "https://brapi.dev/legal/terms-of-use",
+    featured: false,
+    apps: [
+      {
+        id: "app-brapi-mcp",
+        name: "brapi",
+        description:
+          "Brazilian quotes, dividends, statements, funds and macro data, over brapi's MCP server with browser sign-in or an API key.",
+        server: {
+          name: "brapi",
+          transport: "http",
+          url: "https://brapi.dev/api/mcp/mcp",
+          auth: [
+            { id: "brapi-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "brapi-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "brapi dashboard › API key",
+                },
+              ],
+              docsUrl: "https://brapi.dev/docs/mcp",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     slug: "brex",
     name: "Brex",
     tagline: "Expenses, cards, and bills",

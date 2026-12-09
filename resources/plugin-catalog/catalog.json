@@ -507,6 +507,12 @@
       "detailSha256": "bfb11d5db75b91c9af3097590644a61a8358eb6ef3d5f6be08a36cf9b49e80ac"
     },
     {
+      "slug": "brapi",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "d0be8ffb5643c831440992310580b02c3a8510acc3ade66e08448c5031ee2a8c"
+    },
+    {
       "slug": "brex",
       "version": "1.0.0",
       "featured": false,

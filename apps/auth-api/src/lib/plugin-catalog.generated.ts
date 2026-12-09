@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "e98a1bd4c96a42e49a272251b70f8df9138e22a3f95539a842f0a8495deeb1c1",
+  catalogSha256: "5a2d8f769a7b1631cd1fdc7a1d7ee9dc535d2d6e66ea6a5771f48a760950a750",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -523,6 +523,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "bfb11d5db75b91c9af3097590644a61a8358eb6ef3d5f6be08a36cf9b49e80ac",
+    },
+    {
+      slug: "brapi",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "d0be8ffb5643c831440992310580b02c3a8510acc3ade66e08448c5031ee2a8c",
     },
     {
       slug: "brex",
@@ -4810,6 +4816,62 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.blotato.com",
     privacyPolicyUrl: "https://www.blotato.com/privacy-policy",
     termsUrl: "https://www.blotato.com/terms-of-service",
+    skills: [],
+  },
+  brapi: {
+    slug: "brapi",
+    name: "brapi",
+    tagline: "Brazilian stock market data",
+    description:
+      "brapi lets agents read Brazilian market data: B3 stock, FII, ETF and BDR quotes and price history, dividends and JCP, financial statements from CVM filings, valuation indicators and a stock screener, real estate and investment funds, options, futures, Tesouro Direto, debentures, currencies, crypto and macro series such as Selic, CDI and IPCA. Every tool only reads data. Sign in to your brapi account through the browser, or paste an API key from the brapi dashboard. The free plan includes 1,000 requests per month; paid plans add dividends, funds, macro series and news.",
+    category: "data-analytics",
+    creatorName: "brapi",
+    iconUrl: "https://brapi.dev/android-chrome-512x512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-quote", text: "What is the price of PETR4 now, and its dividend yield?" },
+      {
+        id: "prompt-compare",
+        text: "Compare the revenue and net income of ITUB4 and BBDC4 over the last four quarters.",
+      },
+      { id: "prompt-fii", text: "Show the last six monthly payouts of the real estate fund MXRF11." },
+    ],
+    apps: [
+      {
+        id: "app-brapi-mcp",
+        name: "brapi",
+        description:
+          "Brazilian quotes, dividends, statements, funds and macro data, over brapi's MCP server with browser sign-in or an API key.",
+        iconUrl: "https://brapi.dev/android-chrome-512x512.png",
+        server: {
+          name: "brapi",
+          transport: "http",
+          url: "https://brapi.dev/api/mcp/mcp",
+          auth: [
+            { id: "brapi-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "brapi-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "brapi dashboard › API key",
+                },
+              ],
+              docsUrl: "https://brapi.dev/docs/mcp",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://brapi.dev",
+    privacyPolicyUrl: "https://brapi.dev/legal/privacy-policy",
+    termsUrl: "https://brapi.dev/legal/terms-of-use",
     skills: [],
   },
   brex: {
