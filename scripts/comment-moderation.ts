@@ -226,18 +226,17 @@ function errorOutput(error: unknown): string {
   return `${stderr}${error instanceof Error ? error.message : String(error)}`;
 }
 
-function gh(args: readonly string[], options: { readonly token?: string; readonly input?: string } = {}): string {
+function gh(args: readonly string[], token?: string): string {
   return execFileSync("gh", args, {
     encoding: "utf8",
-    input: options.input ?? "",
-    env: { ...process.env, GH_TOKEN: options.token ?? process.env.GH_TOKEN ?? "" },
-    stdio: ["pipe", "pipe", "pipe"],
+    env: { ...process.env, GH_TOKEN: token ?? process.env.GH_TOKEN ?? "" },
+    stdio: ["ignore", "pipe", "pipe"],
   });
 }
 
 function ghUnlessNotFound(args: readonly string[], token?: string): string | undefined {
   try {
-    return gh(args, token === undefined ? {} : { token });
+    return gh(args, token);
   } catch (error) {
     if (errorOutput(error).includes("HTTP 404")) return undefined;
     throw error;
@@ -275,7 +274,7 @@ function blockAuthor(event: CommentEvent, token: string): BlockResult {
   const path = `orgs/${event.organization}/blocks/${event.login}`;
   try {
     if (ghUnlessNotFound(["api", path], token) !== undefined) return "already";
-    gh(["api", "-X", "PUT", path], { token });
+    gh(["api", "-X", "PUT", path], token);
     return "blocked";
   } catch (error) {
     process.stdout.write(`::error::Could not block ${event.login}: ${errorOutput(error).trim()}\n`);

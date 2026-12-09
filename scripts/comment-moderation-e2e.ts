@@ -41,7 +41,6 @@ interface FakeState {
 
 interface Call {
   readonly args: readonly string[];
-  readonly input: string;
   readonly token: string;
 }
 
@@ -116,7 +115,6 @@ function readCalls(path: string): Call[] {
       const call = JSON.parse(line);
       return {
         args: stringsAt(call, "args"),
-        input: stringAt(call, ["input"]) ?? "",
         token: stringAt(call, ["token"]) ?? "",
       };
     });
@@ -145,8 +143,7 @@ function fakeGh(args: readonly string[]): never {
   const statePath = process.env.FAKE_GH_STATE ?? "";
   const callsPath = process.env.FAKE_GH_CALLS ?? "";
   const state = JSON.parse(readFileSync(statePath, "utf8"));
-  const input = readFileSync(0, "utf8");
-  appendFileSync(callsPath, `${JSON.stringify({ args, input, token: process.env.GH_TOKEN ?? "" })}\n`);
+  appendFileSync(callsPath, `${JSON.stringify({ args, token: process.env.GH_TOKEN ?? "" })}\n`);
   if (args[0] !== "api") fail(`unexpected command ${args.join(" ")}`);
   const methodIndex = args.indexOf("-X");
   const method = methodIndex === -1 ? "GET" : args[methodIndex + 1];
