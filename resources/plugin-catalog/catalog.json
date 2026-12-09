@@ -381,6 +381,12 @@
       "detailSha256": "92ce07aef9304d0b4eff0f9feeea1ea5bcb381891a81fb635bfd73a315a7c373"
     },
     {
+      "slug": "aiseocrew",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "d56bc13b8c5ab221d1d072a7ac604d1888b215b82440ba9b9389a8522c822a5a"
+    },
+    {
       "slug": "airwallex",
       "version": "1.0.0",
       "featured": false,
