@@ -26,6 +26,7 @@ const SHARED_ROW = `${GMAIL}#account-shared`;
 const OWN_ROW = `${GMAIL}#account-own`;
 const REFUND_ROW = `${GMAIL}#account-refund`;
 const HEADER_ROW = `${GMAIL}#account-header`;
+const DROPPED_ROW = `${GMAIL}#account-dropped`;
 const GOOGLE_QUOTA_TEXT =
   "Quota exceeded for quota metric 'Daily Free Requests' and limit 'Requests per day' of service 'gmailmcp.googleapis.com' for consumer 'project_number:100000000001'.";
 const DAILY_LIMIT = sourceText("error.backend.googleMcpDailyLimit", { service: "Gmail" });
@@ -39,6 +40,7 @@ interface Step {
 interface FakeGoogleState {
   toolCalls: string[];
   exhausted: boolean;
+  dropsToolCalls: boolean;
 }
 
 type FakeResult =
@@ -57,7 +59,7 @@ interface JsonRpcAnswer {
   result: FakeResult;
 }
 
-const upstream: FakeGoogleState = { toolCalls: [], exhausted: false };
+const upstream: FakeGoogleState = { toolCalls: [], exhausted: false, dropsToolCalls: false };
 
 function readBody(request: IncomingMessage): Promise<string> {
   return new Promise((resolveBody, reject) => {
@@ -98,6 +100,10 @@ function startFakeGoogle(): Promise<Server> {
     }
     const parsed = JSON.parse(await readBody(request));
     const messages = (Array.isArray(parsed) ? parsed : [parsed]).filter(isDynamicRecord);
+    if (upstream.dropsToolCalls && messages.some((message) => message.method === "tools/call")) {
+      request.socket.destroy();
+      return;
+    }
     if (upstream.exhausted && messages.some((message) => message.method === "tools/call")) {
       response.writeHead(429, { "content-type": "application/json" });
       response.end(JSON.stringify({ error: { code: 429, message: GOOGLE_QUOTA_TEXT, status: "RESOURCE_EXHAUSTED" } }));
@@ -229,6 +235,7 @@ try {
   store.save(httpRow("Gmail shared", SHARED_ROW));
   store.save(httpRow("Gmail own", OWN_ROW));
   store.save(httpRow("Gmail refund", REFUND_ROW));
+  store.save(httpRow("Gmail dropped", DROPPED_ROW));
   store.save({ ...httpRow("Gmail header", HEADER_ROW), headers: [{ key: "Authorization", value: "Bearer own-e2e" }] });
   const row = (url: string) => {
     const found = store.list().find((candidate) => candidate.url === url);
@@ -336,6 +343,23 @@ try {
     const after = await refund.callTool({ name: "search_threads", arguments: { query: "after" } });
     assert.notEqual(after.isError, true, "the search after Google's limit is not refused");
     return `${searchesInLimit + 1} searches and one OpenBot tool call refused by Google all got the Google message; the next search passed`;
+  });
+
+  await step("OpenBot tool calls that fail before Google answers do not use the OpenBot limit", async () => {
+    upstream.dropsToolCalls = true;
+    for (let index = 0; index <= searchesInLimit; index += 1) {
+      const outcome = await runCauseEffect(
+        opened.callTool(row(DROPPED_ROW), "search_threads", { query: `drop ${index}` }),
+      );
+      assert.ok(
+        "error" in outcome && outcome.error !== DAILY_LIMIT,
+        `dropped search ${index + 1}: ${JSON.stringify(outcome)}`,
+      );
+    }
+    upstream.dropsToolCalls = false;
+    const after = await runCauseEffect(opened.callTool(row(DROPPED_ROW), "search_threads", { query: "after drop" }));
+    assert.ok(!("error" in after), `the search after the drops: ${JSON.stringify(after)}`);
+    return `${searchesInLimit + 1} dropped calls got a connection error, not the limit; the next call passed`;
   });
 
   await step("the limit starts again on the next day in Pacific time", async () => {
