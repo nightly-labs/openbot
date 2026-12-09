@@ -70,6 +70,7 @@ import {
   isLightboxImage,
 } from "./ImageLightbox";
 import { IMAGE_LOAD_RETRY_DELAYS_MS } from "./image-load-retry";
+import { isLongText, longTextPreview } from "./long-text";
 import {
   MarkdownInlineText,
   MarkdownMessageText,
@@ -98,18 +99,8 @@ function sharedContentBlocks(body: string, streaming: boolean): MessageContentBl
   return lastContentBlocks.blocks;
 }
 
-const LONG_MESSAGE_CHARACTERS = 20_000;
 const MEDIA_ARRIVAL_MS = 4000;
-const MESSAGE_PREVIEW_CHARACTERS = 3_000;
 const expandedLongMessages = new Set<string>();
-
-function messagePreview(text: string): string {
-  const lineEnd = text.lastIndexOf("\n", MESSAGE_PREVIEW_CHARACTERS);
-  let end = lineEnd > MESSAGE_PREVIEW_CHARACTERS / 2 ? lineEnd : MESSAGE_PREVIEW_CHARACTERS;
-  const last = text.charCodeAt(end - 1);
-  if (last >= 0xd800 && last <= 0xdbff) end -= 1;
-  return text.slice(0, end).trimEnd();
-}
 
 export function conversationBubbleVariant(message: AgentMessage): BubbleVariant {
   if (message.author === "you") return "secondary";
@@ -359,7 +350,7 @@ export function MessageBody(props: {
   const fullText = () =>
     props.message.author === "agent" ? streamedBody() : (selectionInstruction()?.instruction ?? props.message.body);
   const longMessage = createMemo(
-    () => props.message.streaming !== true && !streamingBody.revealing() && fullText().length > LONG_MESSAGE_CHARACTERS,
+    () => props.message.streaming !== true && !streamingBody.revealing() && isLongText(fullText()),
   );
   untrack(() => {
     if (props.message.streaming === true || streamingBody.revealing()) expandedLongMessages.add(props.message.id);
@@ -582,7 +573,7 @@ export function MessageBody(props: {
   );
   const contentBlocks = createMemo<MessageContentBlock[]>((previous) => {
     const folded = longMessage() && !expanded() && props.showFull !== true;
-    const text = folded ? messagePreview(fullText()) : fullText();
+    const text = folded ? longTextPreview(fullText()) : fullText();
     return reuseUnchangedBlocks(
       previous ?? [],
       props.message.author !== "agent"
