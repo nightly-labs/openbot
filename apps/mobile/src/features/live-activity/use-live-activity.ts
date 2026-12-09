@@ -575,7 +575,9 @@ export function useLiveActivity({
     setRequest(null);
     if (!server) return;
     const closed = () =>
-      (action.type === "respond-approval" || action.type === "answer-prompt") && live.coordinator.requestClosed(action);
+      (action.type === "respond-approval" || action.type === "answer-prompt") &&
+      !unconfirmed.current.has(action.serverId) &&
+      live.coordinator.requestClosed(action);
     if (closed()) return;
     const perform = () => {
       if (closed()) return;
