@@ -9,6 +9,7 @@ import { runTeamEffect } from "@openbot/team-client";
 import {
   HOSTED_START_FAILED_READS,
   HOSTED_START_POLL_MS,
+  HOSTED_START_TOTAL_LIMIT_MS,
   hostedStartLimitMs,
   hostedStartStep,
 } from "@openbot/team-client/hosted-server-wake";
@@ -71,7 +72,7 @@ export function createWebHostLifecycle(options: {
   function setStep(startedAt: number, step: HostedServerStartStep, movingTo?: BillingPlanId): boolean {
     const limitMs = hostedStartLimitMs(step);
     if (phase?.limitMs !== limitMs) phase = { limitMs, since: Date.now() };
-    if (Date.now() - phase.since >= limitMs) {
+    if (Date.now() - phase.since >= limitMs || Date.now() - startedAt >= HOSTED_START_TOTAL_LIMIT_MS) {
       expire();
       return false;
     }

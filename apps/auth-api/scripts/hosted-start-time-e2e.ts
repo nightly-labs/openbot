@@ -214,20 +214,28 @@ async function workerFailsLostStarts() {
   const now = Date.UTC(2026, 11, 9, 12);
   const clock = { now };
   const lostAt = now - 31 * 60 * SECOND;
+  const leaseMs = 2 * 60 * 60 * SECOND;
   database
     .prepare("INSERT INTO users(id, identity_key, email, created_at, updated_at) VALUES (?, ?, ?, 1, 1)")
     .run(OWNER.id, `email:${OWNER.email}`, OWNER.email);
   const insert = (
     serverId: string,
-    fields: { desired?: string; observed: string; error?: string; requestedAt: number; moveStartedAt?: number },
+    fields: {
+      desired?: string;
+      observed: string;
+      error?: string;
+      requestedAt: number;
+      moveStartedAt?: number;
+      leaseUntil?: number;
+    },
   ) =>
     database
       .prepare(
         `INSERT INTO hosted_servers(
            server_id, owner_user_id, name, provider_sandbox_id, size, plan, billing_interval, currency,
            desired_state, observed_state, observed_error, idempotency_key, created_at, updated_at,
-           start_requested_at, move_started_at
-         ) VALUES (?, ?, 'Cloud server', ?, 'default', 'standard', 'month', 'eur', ?, ?, ?, ?, 1, ?, ?, ?)`,
+           start_requested_at, move_started_at, lease_until
+         ) VALUES (?, ?, 'Cloud server', ?, 'default', 'standard', 'month', 'eur', ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
       )
       .run(
         serverId,
@@ -240,10 +248,12 @@ async function workerFailsLostStarts() {
         now,
         fields.requestedAt,
         fields.moveStartedAt ?? null,
+        fields.leaseUntil ?? null,
       );
   insert("lost-starting", { observed: "starting", requestedAt: lostAt });
   insert("lost-creating", { observed: "creating", requestedAt: lostAt });
-  insert("waking", { observed: "waking", requestedAt: lostAt });
+  insert("lost-waking", { observed: "waking", requestedAt: lostAt, leaseUntil: lostAt + leaseMs });
+  insert("recent-resume", { observed: "waking", requestedAt: lostAt, leaseUntil: now - 10 * 60 * SECOND + leaseMs });
   insert("recent-starting", { observed: "starting", requestedAt: now - 29 * 60 * SECOND });
   insert("provider-limit", { observed: "waking", error: "provider_limit", requestedAt: lostAt });
   insert("moving", { observed: "starting", requestedAt: lostAt, moveStartedAt: lostAt });
@@ -259,6 +269,7 @@ async function workerFailsLostStarts() {
     .run("a".repeat(64), now + 24 * 60 * 60 * SECOND);
 
   const alerts: string[] = [];
+  const usable = new Set<string>();
   const boatFetch = async (input: string, init: RequestInit) => {
     if (input === ALERT_URL) {
       alerts.push(String(JSON.parse(String(init.body)).content));
@@ -269,10 +280,14 @@ async function workerFailsLostStarts() {
     if (path.endsWith("/commands"))
       return Response.json({ ok: true, type: "command.finished", exitCode: 0, stdout: "", stderr: "" });
     if ((init.method ?? "GET") === "GET")
-      return Response.json({ ok: true, sandbox: { id: path.split("/").at(-1), state: "provisioning" } });
+      return Response.json({
+        ok: true,
+        sandbox: { id: path.split("/").at(-1), state: usable.has(path) ? "running" : "provisioning" },
+      });
     return Response.json({ ok: true });
   };
   const scheduled: Promise<void>[] = [];
+  const setupFailures: Ready[] = [];
   const service = new HostedServerService(
     {
       DB: sqliteD1(database),
@@ -285,6 +300,11 @@ async function workerFailsLostStarts() {
       fetch: boatFetch,
       now: () => clock.now,
       schedule: (work) => scheduled.push(Effect.runPromise(work)),
+      analytics: {
+        track: (_account, event) => {
+          if (event.name === "hosted_server_action" && event.action === "setup_failed") setupFailures.push(event);
+        },
+      },
     },
   );
   const row = (serverId: string) =>
@@ -299,20 +319,23 @@ async function workerFailsLostStarts() {
   await Effect.runPromise(service.tick(now));
   await Promise.all(scheduled.splice(0));
   check(
-    "a start that stays in creating or starting for 30 minutes becomes a start failure",
-    ["lost-starting", "lost-creating"].every(failed),
-    ["lost-starting", "lost-creating"].map(row),
+    "a start that stays in creating or starting, or in waking after its resume, for 30 minutes becomes a start failure",
+    ["lost-starting", "lost-creating", "lost-waking"].every(failed),
+    ["lost-starting", "lost-creating", "lost-waking"].map(row),
   );
-  const kept = ["recent-starting", "waking", "provider-limit", "moving", "idle-wake", "restoring"];
+  const kept = ["recent-starting", "recent-resume", "provider-limit", "moving", "idle-wake", "restoring"];
   check(
-    "a recent start, a wake, a provider limit wait, a move, a background wake and a restore keep their state",
+    "a recent start, a recent resume, a provider limit wait, a move, a background wake and a restore keep their state",
     kept.every((serverId) => !failed(serverId)),
     kept.map(row),
   );
   check(
-    "each lost start sends one operator alert",
-    alerts.length === 2 && alerts.every((text) => text.includes("Start lost")),
-    alerts,
+    "each lost start sends one operator alert and one setup failure event",
+    alerts.length === 3 &&
+      alerts.every((text) => text.includes("Start lost")) &&
+      setupFailures.length === 3 &&
+      setupFailures.every((event) => event.error === "start_failed" && event.machine === "boat"),
+    { alerts, setupFailures },
   );
 
   clock.now = now + 5 * 60 * SECOND;
@@ -320,13 +343,23 @@ async function workerFailsLostStarts() {
   await Promise.all(scheduled.splice(0));
   check(
     "a later tick fails a start that passed the limit since, with no second alert for the earlier ones",
-    alerts.length === 3 && failed("recent-starting") && alerts[2]?.includes("recent-s") === true,
+    alerts.length === 4 && failed("recent-starting") && alerts[3]?.includes("recent-s") === true,
     alerts,
   );
   check(
     "a provider limit wait that goes through after the limit is not failed",
     !failed("provider-limit"),
     row("provider-limit"),
+  );
+
+  usable.add("/sandboxes/bx_lost-creating");
+  clock.now = now + 10 * 60 * SECOND;
+  await Effect.runPromise(service.tick(clock.now));
+  await Promise.all(scheduled.splice(0));
+  check(
+    "a failed start whose machine becomes usable later is running again",
+    row("lost-creating")?.observed_state === "running" && failed("lost-waking"),
+    { lostCreating: row("lost-creating"), lostWaking: row("lost-waking") },
   );
 
   const woken = await Effect.runPromise(service.wake(OWNER, "lost-starting"));

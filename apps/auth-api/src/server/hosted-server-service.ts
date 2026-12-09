@@ -1709,7 +1709,8 @@ export class HostedServerService {
           .prepare(
             `SELECT ${ROW_COLUMNS} FROM hosted_servers
          WHERE desired_state != 'deleted' AND provider_sandbox_id IS NOT NULL
-           AND observed_state IN ('starting', 'stopping', 'waking')
+           AND (observed_state IN ('starting', 'stopping', 'waking')
+             OR (observed_state = 'error' AND observed_error = 'start_failed'))
            AND NOT (observed_state = 'waking' AND observed_error IS 'provider_limit') AND updated_at <= ? LIMIT ?`,
           )
           .bind(now - STUCK_AFTER_MS, TICK_BATCH_SIZE)
@@ -1721,10 +1722,10 @@ export class HostedServerService {
           .prepare(
             `SELECT ${ROW_COLUMNS} FROM hosted_servers
          WHERE desired_state = 'running' AND operator_host IS NULL AND provider_sandbox_id IS NOT NULL
-           AND observed_state IN ('creating', 'starting') AND observed_error IS NULL
-           AND move_started_at IS NULL AND NOT ${ARCHIVED_SQL} AND start_requested_at <= ? LIMIT ?`,
+           AND observed_error IS NULL AND move_started_at IS NULL AND NOT ${ARCHIVED_SQL} AND start_requested_at <= ?
+           AND (observed_state IN ('creating', 'starting') OR (observed_state = 'waking' AND lease_until <= ?)) LIMIT ?`,
           )
-          .bind(now - START_LOST_AFTER_MS, TICK_BATCH_SIZE)
+          .bind(now - START_LOST_AFTER_MS, now - START_LOST_AFTER_MS + LEASE_TTL_SECONDS * 1000, TICK_BATCH_SIZE)
           .all<HostedServerRow>(),
       );
       yield* run(lostStarts.results, (row) => this.#failLostStart(row, now));
@@ -2389,13 +2390,20 @@ export class HostedServerService {
         .prepare(
           `UPDATE hosted_servers SET observed_state = 'error', observed_error = 'start_failed', updated_at = ?
            WHERE server_id = ? AND desired_state = 'running' AND operator_host IS NULL AND observed_state = ?
-             AND observed_error IS NULL AND start_requested_at = ?`,
+             AND observed_error IS NULL AND start_requested_at = ? AND lease_until IS ?`,
         )
-        .bind(now, row.server_id, row.observed_state, row.start_requested_at)
+        .bind(now, row.server_id, row.observed_state, row.start_requested_at, row.lease_until)
         .run(),
     );
     if (failed.meta.changes !== 1) return;
     console.warn("Hosted server did not start in time.", { serverId: row.server_id, state: row.observed_state });
+    this.#track(row, {
+      name: "hosted_server_action",
+      action: "setup_failed",
+      plan: row.plan,
+      error: "start_failed",
+      machine: "boat",
+    });
     const waited = row.start_requested_at === null ? "" : ` for ${elapsedText(now - row.start_requested_at)}`;
     yield* this.#alertPool(
       `🛑 **Start lost** · ${row.plan} server · ${row.server_id.slice(0, 8)} · ${row.observed_state}${waited} · check the machine`,

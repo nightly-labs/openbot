@@ -150,6 +150,7 @@ import { followHostKeyHandovers } from "@openbot/team-client/host-key-handover";
 import {
   HOSTED_START_FAILED_READS,
   HOSTED_START_POLL_MS,
+  HOSTED_START_TOTAL_LIMIT_MS,
   hostedStartLimitMs,
   hostedStartStep,
   WAKE_RECONNECT_STATES,
@@ -1722,7 +1723,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       phase = { limitMs, since: Date.now() };
       this.#hostedStartPhase.set(serverId, phase);
     }
-    if (Date.now() - phase.since >= limitMs) {
+    if (Date.now() - phase.since >= limitMs || Date.now() - startedAt >= HOSTED_START_TOTAL_LIMIT_MS) {
       this.#expireHostedStart(serverId);
       return false;
     }
