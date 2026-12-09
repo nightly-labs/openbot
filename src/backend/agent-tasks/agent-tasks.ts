@@ -132,6 +132,9 @@ export class AgentTasks implements TaskLanes {
   readonly #progressPublish = new Map<string, NodeJS.Timeout>();
   readonly #turnEndWaiters = new Map<string, Set<Deferred.Deferred<void>>>();
   readonly #pendingReports = new Map<string, number>();
+  readonly #replacedBefore = new Map<string, number>();
+  readonly #reportOrders = new Map<string, Map<string, number>>();
+  #reportCount = 0;
   readonly #branches = Semaphore.makeUnsafe(1);
   readonly #starts = Semaphore.makeUnsafe(1);
 
@@ -140,6 +143,7 @@ export class AgentTasks implements TaskLanes {
     this.#mailbox = options.mailbox;
     this.#conversation = options.conversation;
     this.#hooks = options.hooks;
+    this.#mailbox.useTaskTurnRuns((agentId, taskId) => this.#runsAgain(agentId, taskId));
   }
 
   threadId(taskId: string): string | null {
@@ -149,6 +153,25 @@ export class AgentTasks implements TaskLanes {
 
   reporting(taskId: string): boolean {
     return this.#pendingReports.has(taskId);
+  }
+
+  running(taskId: string): boolean {
+    const task = this.#store.task(taskId);
+    return task !== null && task.closedAt === null && this.#turnRuns(task);
+  }
+
+  #runsAgain(agentId: string, taskId: string): boolean {
+    if (this.reporting(taskId)) return true;
+    const task = this.#store.task(taskId);
+    return task?.agentId === agentId && task.closedAt === null && this.#turnRuns(task);
+  }
+
+  #turnRuns(task: AgentThreadRecord): boolean {
+    return (
+      Boolean(this.#conversation.loadedExecutionSnapshot(task.threadId)?.activeTurnId) ||
+      this.#mailbox.laneActive(task.agentId, task.taskId) ||
+      this.#hooks.turnActive(task.agentId, task.threadId)
+    );
   }
 
   openTaskIds(agentId: string): readonly string[] {
@@ -431,6 +454,8 @@ export class AgentTasks implements TaskLanes {
     this.#stoppedTurns.delete(task.taskId);
     this.#userStops.delete(task.taskId);
     this.#turnEndWaiters.delete(task.taskId);
+    this.#replacedBefore.delete(task.taskId);
+    this.#reportOrders.delete(task.taskId);
     this.#store.delete(task.taskId);
     this.changed(task.agentId);
   }
@@ -897,12 +922,14 @@ export class AgentTasks implements TaskLanes {
 
   #reportOnce(task: AgentThreadRecord, event: AgentTurnCompletedEvent): Effect.Effect<void> {
     this.#pendingReports.set(task.taskId, (this.#pendingReports.get(task.taskId) ?? 0) + 1);
-    return this.#report(task, event).pipe(
+    this.#reportCount += 1;
+    return this.#report(task, event, this.#reportCount).pipe(
       Effect.ensuring(
         Effect.sync(() => {
           const left = (this.#pendingReports.get(task.taskId) ?? 1) - 1;
           if (left > 0) this.#pendingReports.set(task.taskId, left);
           else this.#pendingReports.delete(task.taskId);
+          this.#hooks.queued(task.agentId);
         }),
       ),
     );
@@ -912,6 +939,7 @@ export class AgentTasks implements TaskLanes {
     this: AgentTasks,
     ended: AgentThreadRecord,
     event: AgentTurnCompletedEvent,
+    order: number,
   ): Effect.fn.Return<void> {
     const task = this.#store.task(ended.taskId) ?? ended;
     if (event.status === "completed")
@@ -922,8 +950,9 @@ export class AgentTasks implements TaskLanes {
           ),
         ),
       );
-    const text = taskReportText(task, event.status, this.#hooks.turnAnswer(task.agentId, task.threadId, event.turnId));
-    const queued = yield* this.#mailbox
+    const answer = this.#hooks.turnAnswer(task.agentId, task.threadId, event.turnId);
+    const text = taskReportText(task, event.status, answer);
+    const receipt = yield* this.#mailbox
       .enqueue({
         sender: { kind: "agent", agentId: task.agentId },
         requesterIds: this.#mailbox.taskRequesterIds(task.taskId),
@@ -936,16 +965,61 @@ export class AgentTasks implements TaskLanes {
         idempotencyKey: `task-report:${event.turnId}`,
       })
       .pipe(
-        Effect.as(true),
         Effect.catch((failure) =>
           Effect.sync(() => {
             logger.warn("Could not queue a task report.", { agentId: task.agentId, error: failure.cause });
-            return false;
+            return null;
           }),
         ),
       );
-    if (queued) this.#hooks.queued(task.agentId);
+    if (!receipt) return;
+    const queued = new Set(receipt.deliveries.map(({ id }) => id));
+    const orders = this.#queuedReportOrders(task);
+    for (const deliveryId of queued) orders.set(deliveryId, order);
+    if ((this.#replacedBefore.get(task.taskId) ?? 0) > order) {
+      yield* this.#dropReports(task, (deliveryId) => queued.has(deliveryId));
+      return;
+    }
+    if (event.origin !== "unknown" || event.status !== "completed" || !answer?.trim()) return;
+    this.#replacedBefore.set(task.taskId, order);
+    yield* this.#dropReports(task, (deliveryId) => (orders.get(deliveryId) ?? 0) < order);
   });
+
+  #queuedReportOrders(task: AgentThreadRecord): Map<string, number> {
+    const queued = new Set(this.#mailbox.queuedDeliveryIds(task.agentId));
+    const orders = new Map(
+      [...(this.#reportOrders.get(task.taskId) ?? [])].filter(([deliveryId]) => queued.has(deliveryId)),
+    );
+    this.#reportOrders.set(task.taskId, orders);
+    return orders;
+  }
+
+  #dropReports(task: AgentThreadRecord, drops: (deliveryId: string) => boolean): Effect.Effect<void> {
+    const reports = this.#mailbox.queuedDeliveryIds(task.agentId).filter((deliveryId) => {
+      const report = this.#mailbox.getDelivery(deliveryId);
+      return (
+        drops(deliveryId) &&
+        report?.senderTaskId === task.taskId &&
+        report.delivery.sender.kind === "agent" &&
+        report.delivery.sender.agentId === task.agentId &&
+        report.delivery.editing !== true
+      );
+    });
+    return Effect.forEach(
+      reports,
+      (deliveryId) =>
+        this.#mailbox
+          .cancel(task.agentId, deliveryId)
+          .pipe(
+            Effect.catch((failure) =>
+              Effect.sync(() =>
+                logger.warn("Could not drop a replaced task report.", { agentId: task.agentId, error: failure.cause }),
+              ),
+            ),
+          ),
+      { discard: true },
+    );
+  }
 
   readonly #showTaskPages = Effect.fn("AgentTasks.showTaskPages")(function* (
     this: AgentTasks,

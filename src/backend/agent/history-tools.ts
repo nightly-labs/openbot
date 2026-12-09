@@ -214,6 +214,7 @@ interface HistoryToolOptions {
     limit: number,
     last: ThreadListPosition | null,
   ): readonly AgentThreadRecord[];
+  taskRunning(taskId: string): boolean;
 }
 
 interface ThreadEntry {
@@ -223,6 +224,7 @@ interface ThreadEntry {
   archived?: true;
   current?: true;
   outcome?: string;
+  running?: true;
   lastActivityAt: string | null;
   lastRequest?: string;
   lastReply?: string;
@@ -304,6 +306,7 @@ export class HistoryTools {
           ...(record?.closedAt ? { archived: true as const } : {}),
           ...(threadId === currentThreadId ? { current: true as const } : {}),
           ...(record?.outcome ? { outcome: record.outcome } : {}),
+          ...(record && this.#options.taskRunning(record.taskId) ? { running: true as const } : {}),
           lastActivityAt: activity.sort().at(-1) ?? null,
           ...(lastRequest && lastRequest !== title ? { lastRequest } : {}),
           ...(reply ? { lastReply: excerptText(redact(reply.text), REPLY_EXCERPT) } : {}),
