@@ -43,6 +43,11 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
       history: { mode: "inline", items: items.get(p.sessionId) || [], snapshot: null },
       pendingRequests: [], viewCursor: "1" });
   }
+  if (message.method === "session/compact") {
+    result({ commandId: p.commandId, status: "accepted" });
+    return send({ method: "item/completed",
+      params: { sessionId: p.sessionId, item: { itemId: "compaction", kind: "compaction", status: 5 } } });
+  }
   if (message.method !== "turn/start") {
     return send({ id: message.id, error: { code: -32601, message: "unexpected " + message.method } });
   }
@@ -154,6 +159,20 @@ try {
   assert.equal((await turn(first, "null-usage")).status, "completed", "An unreadable event does not stop the chat.");
   assert.equal((await turn(first, "bad-terminal")).status, "failed", "An unreadable turn end fails only that turn.");
   assert.equal((await turn(first, "four")).status, "completed", "The chat answers after an unreadable turn end.");
+
+  const compacted = new Promise<string | null>((settle, fail) => {
+    const timer = setTimeout(() => fail(new Error("The compaction did not end.")), 15_000);
+    const ended = (notification: { method: string; params?: unknown }) => {
+      if (notification.method !== "turn/completed" || getString(notification.params, "threadId") !== first) return;
+      clearTimeout(timer);
+      client.off("notification", ended);
+      settle(getString(getRecord(notification.params, "turn"), "status"));
+    };
+    client.on("notification", ended);
+  });
+  await runCauseEffect(client.request("thread/compact/start", { threadId: first }, (value) => value));
+  assert.equal(await compacted, "failed", "An unreadable compaction item ends the compaction.");
+  assert.equal((await turn(first, "after-compaction")).status, "completed", "The chat answers after it.");
 
   const waiting = await turn(second, "bad-approval");
   assert.equal(waiting.status, "failed", "An approval that OpenBot cannot read ends that chat's turn.");

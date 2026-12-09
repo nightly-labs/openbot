@@ -528,13 +528,14 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     if (this.#stopping || !this.#running) return;
     logger.warn("OpenBot could not handle a Muse event.", { method, reason: this.#failureReason(error) });
     if (MUSE_WAITING_EVENTS.has(method)) this.#fail(error);
-    else if (method === "turn/completed") this.#endFailedTurn(params);
+    else if (method === "turn/completed") this.#endFailedTurn(params, false);
+    else if (method.startsWith("item/")) this.#endFailedTurn(params, true);
   }
-  #endFailedTurn(params: unknown): void {
+  #endFailedTurn(params: unknown, compactOnly: boolean): void {
     const id = getString(params, "sessionId");
     const thread = id ? this.#threads.get(id) : undefined;
     const turnId = getString(params, "turnId");
-    if (thread?.turn && (!turnId || turnId === thread.turn.id))
+    if (thread?.turn && (!compactOnly || thread.turn.compact) && (!turnId || turnId === thread.turn.id))
       this.#endTurn(thread, sourceText("error.provider.museTurnFailed"));
   }
   #endTurn(thread: MuseThread, message: string): void {
