@@ -73,14 +73,16 @@ const RULES: ReadonlyArray<{ readonly name: string; readonly pattern: RegExp }> 
 ];
 
 const MINIMIZE_COMMENT =
-  "mutation($id: ID!, $classifier: ReportedContentClassifiers!) { minimizeComment(input: { subjectId: $id, classifier: $classifier }) { minimizedComment { isMinimized } } }";
+  "mutation($id: ID!) { minimizeComment(input: { subjectId: $id, classifier: OFF_TOPIC }) { minimizedComment { isMinimized } } }";
+const DELETE_DISCUSSION_COMMENT =
+  "mutation($id: ID!) { deleteDiscussionComment(input: { id: $id }) { comment { id } } }";
 const DISCUSSION_COMMENTS =
   "query($id: ID!) { node(id: $id) { ... on Discussion { comments(last: 100) { nodes { body author { login } } } } } }";
 const ADD_DISCUSSION_COMMENT =
   "mutation($id: ID!, $body: String!) { addDiscussionComment(input: { discussionId: $id, body: $body }) { comment { id } } }";
 
 type CommentTarget =
-  | { readonly kind: "issue"; readonly number: number }
+  | { readonly kind: "issue"; readonly number: number; readonly commentId: number }
   | { readonly kind: "discussion"; readonly nodeId: string };
 
 interface CommentEvent {
@@ -137,9 +139,11 @@ function parseEvent(path: string): CommentEvent {
   const payload = JSON.parse(readFileSync(path, "utf8"));
   const discussionNodeId = stringAt(payload, ["discussion", "node_id"]);
   const issueNumber = numberAt(payload, ["issue", "number"]);
+  const commentId = numberAt(payload, ["comment", "id"]);
   let target: CommentTarget;
   if (discussionNodeId !== undefined) target = { kind: "discussion", nodeId: discussionNodeId };
-  else if (issueNumber !== undefined && Number.isInteger(issueNumber)) target = { kind: "issue", number: issueNumber };
+  else if (issueNumber !== undefined && commentId !== undefined && Number.isInteger(issueNumber))
+    target = { kind: "issue", number: issueNumber, commentId };
   else throw new Error("The event has no issue or discussion.");
   return {
     target,
@@ -268,8 +272,17 @@ function hasRepositoryAccess(event: CommentEvent): boolean {
   return TRUSTED_PERMISSIONS.has(stringAt(JSON.parse(response), ["permission"]) ?? "");
 }
 
-function hideComment(nodeId: string, classifier: "SPAM" | "OFF_TOPIC"): void {
-  gh(["api", "graphql", "-f", `query=${MINIMIZE_COMMENT}`, "-f", `id=${nodeId}`, "-f", `classifier=${classifier}`]);
+function hideComment(nodeId: string): void {
+  gh(["api", "graphql", "-f", `query=${MINIMIZE_COMMENT}`, "-f", `id=${nodeId}`]);
+}
+
+function deleteComment(event: CommentEvent): void {
+  process.stdout.write(`Deleted comment body: ${JSON.stringify(event.body)}\n`);
+  if (event.target.kind === "issue") {
+    gh(["api", "-X", "DELETE", `repos/${event.repository}/issues/comments/${event.target.commentId}`]);
+    return;
+  }
+  gh(["api", "graphql", "-f", `query=${DELETE_DISCUSSION_COMMENT}`, "-f", `id=${event.commentNodeId}`]);
 }
 
 function isWarning(comment: unknown, authorField: "user" | "author"): boolean {
@@ -296,8 +309,8 @@ function hasWarning(event: CommentEvent): boolean {
 function warningText(blocked: BlockResult): string {
   const action =
     blocked === "blocked" || blocked === "already"
-      ? "We hid the comment, and its author was blocked."
-      : "We hid the comment.";
+      ? "We deleted the comment, and its author was blocked."
+      : "We deleted the comment.";
   return [
     WARNING_MARKER,
     `**Warning:** a comment here told readers to run a command or to download a file. ${action}`,
@@ -351,17 +364,17 @@ function moderate(event: CommentEvent, blockToken: string): Decision {
   if (hasRepositoryAccess(event))
     return { ...base, result: "skipped", reason: "repository access", findings, accountAgeDays: ageDays };
   if (findings.length === 0) {
-    hideComment(event.commentNodeId, "OFF_TOPIC");
+    hideComment(event.commentNodeId);
     process.stdout.write(`::notice::Hid a comment by ${event.login}, an account of ${ageDays} days.\n`);
     return { ...base, result: "hidden", reason: "new account", findings, accountAgeDays: ageDays };
   }
-  hideComment(event.commentNodeId, "SPAM");
+  deleteComment(event);
   const blocked = blockAuthor(event, blockToken);
   if (blocked === "no-token")
     process.stdout.write(`::warning::${event.login} was not blocked: the workflow has no token that blocks users.\n`);
   const warned = !hasWarning(event);
   if (warned) postWarning(event, blocked);
-  process.stdout.write(`::notice::Hid a comment by ${event.login} (${findings.join(", ")}).\n`);
+  process.stdout.write(`::notice::Deleted a comment by ${event.login} (${findings.join(", ")}).\n`);
   return { ...base, result: "moderated", findings, accountAgeDays: ageDays, blocked, warned };
 }
 

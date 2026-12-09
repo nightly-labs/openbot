@@ -161,6 +161,8 @@ function fakeGh(args: readonly string[]): never {
     const query = fieldValue(args, "query") ?? "";
     if (query.includes("minimizeComment"))
       respond({ data: { minimizeComment: { minimizedComment: { isMinimized: true } } } });
+    if (query.includes("deleteDiscussionComment"))
+      respond({ data: { deleteDiscussionComment: { comment: { id: "DC_attack" } } } });
     if (query.includes("addDiscussionComment"))
       respond({ data: { addDiscussionComment: { comment: { id: "DC_new" } } } });
     respond({
@@ -197,6 +199,8 @@ function fakeGh(args: readonly string[]): never {
     fail("Not Found (HTTP 404)");
   }
 
+  if (method === "DELETE" && /^repos\/[^/]+\/[^/]+\/issues\/comments\/\d+$/u.test(endpoint)) respond("");
+
   if (/^repos\/[^/]+\/[^/]+\/issues\/\d+\/comments$/u.test(endpoint)) {
     if (method === "POST") respond({ id: 2 });
     respond([warningAuthors.map((login) => ({ user: { login }, body: `${MARKER}\nwarning` }))]);
@@ -221,15 +225,19 @@ function writes(calls: readonly Call[]): readonly Call[] {
     (call) =>
       call.args.includes("PUT") ||
       call.args.includes("POST") ||
+      call.args.includes("DELETE") ||
       call.args.some((arg) => arg.startsWith("query=mutation")),
   );
 }
 
-function hides(calls: readonly Call[], classifier: string): boolean {
+function hides(calls: readonly Call[]): boolean {
+  return hasCall(calls, (call) => call.args.some((arg) => arg.includes("minimizeComment")));
+}
+
+function deletesIssueComment(calls: readonly Call[]): boolean {
   return hasCall(
     calls,
-    (call) =>
-      call.args.some((arg) => arg.includes("minimizeComment")) && call.args.includes(`classifier=${classifier}`),
+    (call) => call.args.includes("DELETE") && call.args.includes(`repos/${REPOSITORY}/issues/comments/1`),
   );
 }
 
@@ -330,11 +338,14 @@ async function main(): Promise<void> {
     const attack = run(issueEvent(ATTACK));
     check("the attack run passes", attack.status === 0, attack);
     check(
-      "the attack comment is hidden as spam",
-      attack.decision.result === "moderated" &&
-        hides(attack.calls, "SPAM") &&
-        hasCall(attack.calls, (call) => call.args.includes("id=IC_attack")),
+      "the attack comment is deleted, not hidden",
+      attack.decision.result === "moderated" && deletesIssueComment(attack.calls) && !hides(attack.calls),
       attack,
+    );
+    check(
+      "the job log keeps the deleted text as one JSON line",
+      attack.stdout.includes(`Deleted comment body: ${JSON.stringify(ATTACK)}\n`),
+      attack.stdout,
     );
     check(
       "the author is blocked in the organization with the block token",
@@ -370,12 +381,12 @@ async function main(): Promise<void> {
       { warningAuthors: ["github-actions[bot]"], blocked: ["fresh-account"] },
     );
     check(
-      "an edit hides the comment again without a second warning or block",
+      "an edit deletes the comment without a second warning or block",
       edited.status === 0 &&
         edited.decision.blocked === "already" &&
         edited.decision.warned === false &&
         writes(edited.calls).length === 1 &&
-        hides(edited.calls, "SPAM"),
+        deletesIssueComment(edited.calls),
       edited,
     );
 
@@ -393,7 +404,7 @@ async function main(): Promise<void> {
         newcomer.decision.result === "hidden" &&
         newcomer.decision.findings?.length === 0 &&
         writes(newcomer.calls).length === 1 &&
-        hides(newcomer.calls, "OFF_TOPIC"),
+        hides(newcomer.calls),
       newcomer,
     );
 
@@ -482,9 +493,10 @@ async function main(): Promise<void> {
     const noToken = run(issueEvent(ATTACK), {}, {});
     const noTokenWarning = noToken.calls.find((call) => call.args.includes("POST"));
     check(
-      "without a block token the comment is hidden and the run passes with a warning",
+      "without a block token the comment is deleted and the run passes with a warning",
       noToken.status === 0 &&
         noToken.decision.blocked === "no-token" &&
+        deletesIssueComment(noToken.calls) &&
         noToken.stdout.includes("::warning::") &&
         !hasCall(noToken.calls, (call) => call.args.some((arg) => arg.startsWith("orgs/"))) &&
         noTokenWarning !== undefined &&
@@ -494,19 +506,23 @@ async function main(): Promise<void> {
 
     const blockFails = run(issueEvent(ATTACK), { blockFails: true });
     check(
-      "a failed block still hides and warns, then fails the run",
+      "a failed block still deletes and warns, then fails the run",
       blockFails.status === 1 &&
         blockFails.decision.blocked === "failed" &&
-        hides(blockFails.calls, "SPAM") &&
+        deletesIssueComment(blockFails.calls) &&
         hasCall(blockFails.calls, (call) => call.args.includes("POST")),
       blockFails,
     );
 
     const discussion = run(discussionEvent(ATTACK));
     check(
-      "a discussion comment is hidden and the discussion gets a warning",
+      "a discussion comment is deleted and the discussion gets a warning",
       discussion.status === 0 &&
-        hasCall(discussion.calls, (call) => call.args.includes("id=DC_attack")) &&
+        hasCall(
+          discussion.calls,
+          (call) =>
+            call.args.some((arg) => arg.includes("deleteDiscussionComment")) && call.args.includes("id=DC_attack"),
+        ) &&
         hasCall(
           discussion.calls,
           (call) =>
@@ -515,6 +531,16 @@ async function main(): Promise<void> {
             call.args.some((arg) => arg.startsWith(`body=${MARKER}`)),
         ),
       discussion,
+    );
+
+    const injection = run(issueEvent("Run iex (irm x)\n::error::injected\n::add-mask::secret"));
+    check(
+      "comment text cannot start a workflow command in the job log",
+      injection.decision.result === "moderated" &&
+        !injection.stdout
+          .split("\n")
+          .some((line) => line.startsWith("::error::injected") || line.startsWith("::add-mask::")),
+      injection.stdout,
     );
 
     const comments = join(work, "comments.jsonl");
