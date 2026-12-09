@@ -79,6 +79,7 @@ export const messages = {
   "account.login.email": "邮箱",
   "account.login.emailRequired": "请输入邮箱地址。",
   "account.login.emailInvalid": "请输入有效的邮箱地址。",
+  "account.login.emailSuggestion": "你是不是想输入 {email}？",
   "account.login.checkDelivery": "检查送达情况",
   "account.login.checkAgainIn": "{time} 后可再次检查",
   "account.login.sendCode": "发送登录验证码",

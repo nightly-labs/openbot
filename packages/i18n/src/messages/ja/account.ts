@@ -80,6 +80,7 @@ export const messages = {
   "account.login.email": "メールアドレス",
   "account.login.emailRequired": "メールアドレスを入力してください。",
   "account.login.emailInvalid": "有効なメールアドレスを入力してください。",
+  "account.login.emailSuggestion": "{email} ではありませんか？",
   "account.login.checkDelivery": "配信を確認",
   "account.login.checkAgainIn": "{time} 後に再確認",
   "account.login.sendCode": "サインインコードを送信",

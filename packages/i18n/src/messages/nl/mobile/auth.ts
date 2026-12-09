@@ -59,6 +59,9 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "Wachten op je bedrijfsaanmelding…",
   "mobile.auth.email.developmentCode": "Ontwikkelcode: {code}",
   "mobile.auth.email.error.invalidEmail": "Voer een geldig e-mailadres in.",
+  "mobile.auth.email.suggestion": "Bedoelde je {email}?",
+  "mobile.auth.email.error.undeliverable":
+    "E-mail naar dit adres kwam niet aan. Controleer het adres of gebruik een ander e-mailadres.",
   "mobile.auth.email.error.wait": "Wacht even voordat je een nieuwe code aanvraagt.",
   "mobile.auth.email.error.deliveryUnconfirmed":
     "OpenBot kan niet bevestigen dat de code is verstuurd. Controleer de bezorging voordat je een nieuwe code stuurt.",

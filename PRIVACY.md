@@ -1067,6 +1067,16 @@ records of the domain. The query has only the domain, not the address. The servi
 for up to one hour, and for 5 minutes when the domain cannot receive mail. It does not store it in a
 database.
 
+The SMTP provider (Resend) tells the account service, through a signed webhook, when a message was
+sent, when it bounced and when the recipient marked it as spam. The account service keeps the event
+ID, the kind of event and its time for 8 days, to count the bounce and spam rates of the last 24
+hours. When a message bounced for good or was marked as spam, the service keeps a keyed hash (HMAC)
+of the recipient address, the reason and the time. It then does not send a sign-in code or an
+invitation to that address: for 30 days after a bounce, and with no end after a spam report. To
+limit sign-in codes to 10 for each address in each UTC day, it also keeps a keyed hash of the
+address, the day and the number of codes, and deletes them after 2 days. These records do not
+contain the address itself, and they are not linked to an account.
+
 The contact form on `openbot.run/contact` sends your message to the OpenBot mailbox through the same
 SMTP provider. The message contains the email address, topic and text that you enter, and the name and
 company when you enter them. The account service stores none of these values. To limit how many
