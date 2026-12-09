@@ -1,0 +1,50 @@
+{
+  "slug": "floo",
+  "name": "Floo",
+  "tagline": "Apps, Postgres, auth, jobs and storage",
+  "description": "Floo lets agents build and run production web apps: hosting, Postgres, auth, scheduled jobs and storage, managed through Floo's MCP server. Each user connects with their own Floo API key, which goes into one Authorization header. Agents get the same rights as the user's account across its 40 tools: they can create and deploy apps, manage databases, auth, scheduled jobs, storage, secrets and logs, which can cost money.",
+  "category": "coding",
+  "creatorName": "Floo",
+  "iconUrl": "https://getfloo.com/brand/floo-icon.png",
+  "version": "1.0.0",
+  "prompts": [
+    { "id": "prompt-apps", "text": "Which apps are in my Floo account?" },
+    { "id": "prompt-deploy", "text": "Deploy my app on Floo and show me the result." },
+    { "id": "prompt-logs", "text": "Which errors did my Floo app log in the last hour?" }
+  ],
+  "apps": [
+    {
+      "id": "app-floo-mcp",
+      "name": "Floo",
+      "description": "Apps, deploys, Postgres, auth, scheduled jobs, and storage, over Floo's MCP server with an API key.",
+      "iconUrl": "https://getfloo.com/brand/floo-icon.png",
+      "server": {
+        "name": "floo",
+        "transport": "http",
+        "url": "https://api.getfloo.com/mcp",
+        "auth": [
+          {
+            "id": "floo-key",
+            "kind": "key",
+            "label": "API key",
+            "fields": [
+              {
+                "id": "token",
+                "label": "API key",
+                "header": "Authorization",
+                "prefix": "Bearer ",
+                "hint": "Your Floo API key (FLOO_KEY)"
+              }
+            ],
+            "docsUrl": "https://getfloo.com/docs/guides/mcp",
+            "docsLabel": "MCP guide"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://getfloo.com",
+  "privacyPolicyUrl": null,
+  "termsUrl": null
+}
