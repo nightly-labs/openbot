@@ -6,7 +6,7 @@ import { GoogleMcpUsage } from "../backend/google-mcp-usage";
 
 const GOOGLE_CLIENT_ID = "377728991172-kkk4955ok8li6dbav7al3pdu3cs55nft.apps.googleusercontent.com";
 
-export type GoogleHostRefusal = "needs-account" | "unavailable";
+type GoogleHostRefusal = "needs-account" | "unavailable";
 
 export interface GoogleHost {
   available: () => boolean;
