@@ -1709,8 +1709,7 @@ export class HostedServerService {
           .prepare(
             `SELECT ${ROW_COLUMNS} FROM hosted_servers
          WHERE desired_state != 'deleted' AND provider_sandbox_id IS NOT NULL
-           AND (observed_state IN ('starting', 'stopping', 'waking')
-             OR (observed_state = 'error' AND observed_error = 'start_failed'))
+           AND observed_state IN ('starting', 'stopping', 'waking')
            AND NOT (observed_state = 'waking' AND observed_error IS 'provider_limit') AND updated_at <= ? LIMIT ?`,
           )
           .bind(now - STUCK_AFTER_MS, TICK_BATCH_SIZE)
@@ -3052,6 +3051,8 @@ export class HostedServerService {
     const dependencies = yield* HostedServerDependencies;
     if (row.desired_state === "deleted") return false;
     if (row.provider_event_at !== null && eventAt < row.provider_event_at) return false;
+    const lostStart = row.observed_state === "error" && row.observed_error === "start_failed";
+    if (lostStart && !isUsable(state) && state !== "error" && state !== "cancelled") return false;
     let observed = row.observed_state;
     let error = row.observed_error;
     const failingStop = stopFailing && isUsable(state);

@@ -269,7 +269,6 @@ async function workerFailsLostStarts() {
     .run("a".repeat(64), now + 24 * 60 * 60 * SECOND);
 
   const alerts: string[] = [];
-  const usable = new Set<string>();
   const boatFetch = async (input: string, init: RequestInit) => {
     if (input === ALERT_URL) {
       alerts.push(String(JSON.parse(String(init.body)).content));
@@ -280,10 +279,7 @@ async function workerFailsLostStarts() {
     if (path.endsWith("/commands"))
       return Response.json({ ok: true, type: "command.finished", exitCode: 0, stdout: "", stderr: "" });
     if ((init.method ?? "GET") === "GET")
-      return Response.json({
-        ok: true,
-        sandbox: { id: path.split("/").at(-1), state: usable.has(path) ? "running" : "provisioning" },
-      });
+      return Response.json({ ok: true, sandbox: { id: path.split("/").at(-1), state: "provisioning" } });
     return Response.json({ ok: true });
   };
   const scheduled: Promise<void>[] = [];
@@ -352,14 +348,36 @@ async function workerFailsLostStarts() {
     row("provider-limit"),
   );
 
-  usable.add("/sandboxes/bx_lost-creating");
+  let delivery = 0;
+  const webhook = (serverId: string, type: string, state: string) => {
+    delivery += 1;
+    const deliveryId = `lost-delivery-${delivery}`;
+    const timestamp = String(Math.floor(clock.now / SECOND));
+    const body = JSON.stringify({
+      type,
+      createdAt: new Date(clock.now).toISOString(),
+      data: { state, sandbox: { id: `bx_${serverId}` } },
+    });
+    const signature = `v1=${createHmac("sha256", WEBHOOK_SECRET).update(`${deliveryId}.${timestamp}.${body}`).digest("hex")}`;
+    return Effect.runPromise(service.handleWebhook({ deliveryId, timestamp, signature, body }));
+  };
   clock.now = now + 10 * 60 * SECOND;
+  const lostWakingStart = row("lost-waking")?.start_requested_at;
+  await webhook("lost-waking", "sandbox.archived", "archived");
+  await Promise.all(scheduled.splice(0));
   await Effect.runPromise(service.tick(clock.now));
   await Promise.all(scheduled.splice(0));
   check(
+    "a failed start whose machine is archived stays failed and is not started again with no Retry",
+    failed("lost-waking") && row("lost-waking")?.start_requested_at === lostWakingStart && alerts.length === 4,
+    { lostWaking: row("lost-waking"), alerts },
+  );
+  await webhook("lost-creating", "sandbox.ready", "running");
+  await Promise.all(scheduled.splice(0));
+  check(
     "a failed start whose machine becomes usable later is running again",
-    row("lost-creating")?.observed_state === "running" && failed("lost-waking"),
-    { lostCreating: row("lost-creating"), lostWaking: row("lost-waking") },
+    row("lost-creating")?.observed_state === "running",
+    row("lost-creating"),
   );
 
   const woken = await Effect.runPromise(service.wake(OWNER, "lost-starting"));
