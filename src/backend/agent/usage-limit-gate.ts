@@ -1,5 +1,10 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { AccountUsage, AgentEvent, AgentRuntimeSnapshot } from "@openbot/contracts/ipc";
+import {
+  type AccountUsage,
+  type AgentEvent,
+  type AgentRuntimeSnapshot,
+  isFreeOpencodeModel,
+} from "@openbot/contracts/ipc";
 import { Effect, Exit, Schema, Scope } from "effect";
 import type { AgentProvider } from "../agent-client";
 import type { AgentStore } from "../agent-store";
@@ -140,7 +145,16 @@ export class UsageLimitGate {
 
   isLimited(limit: UsageLimitKey): boolean {
     const key = limitKey(limit.provider, limit.accountId, limit.model);
-    return this.#limits.has(key) || this.#returnHolds.get(key)?.spent === true;
+    return this.#limits.has(key) || this.#returnHolds.get(key)?.spent === true || this.#freeLimitReached(limit);
+  }
+
+  #freeLimitReached(limit: UsageLimitKey): boolean {
+    if (!sharesFreeLimit(limit)) return false;
+    const shares = (other: UsageLimitKey) => other.accountId === limit.accountId && sharesFreeLimit(other);
+    return (
+      [...this.#limits.values()].some(shares) ||
+      [...this.#failures.values()].some((failure) => failure.usageLimit && shares(failure))
+    );
   }
 
   returnPending(limit: UsageLimitKey): boolean {
@@ -630,6 +644,10 @@ export class UsageLimitGate {
           agent.model === limit.model,
       );
   }
+}
+
+function sharesFreeLimit({ provider, model }: UsageLimitKey): boolean {
+  return provider === "opencode" && model.startsWith("opencode/") && isFreeOpencodeModel(model, model);
 }
 
 function limitKey(provider: AgentProvider, accountId: string | null, model: string): string {

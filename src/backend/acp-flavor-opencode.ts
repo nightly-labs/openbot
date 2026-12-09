@@ -302,6 +302,25 @@ const OPENCODE_ERROR_CAUSES: Readonly<Record<string, CauseCode>> = {
   SseError: "provider_internal_error",
 };
 
+const OPENCODE_RESETTING_LIMITS: ReadonlySet<string> = new Set([
+  "provider.free-limit",
+  "provider.go-limit",
+  "provider.chatgpt-limit",
+]);
+const OPENCODE_LONGEST_LIMIT_RESET_MS = 7 * 86_400_000;
+
+function openCodeResettingLimit(error: unknown): { resetDelayMs: number | null } | null {
+  if (!(error instanceof RequestError) || !isRecord(error.data)) return null;
+  const { errorName, retryAfterMs } = error.data;
+  if (typeof errorName !== "string" || !OPENCODE_RESETTING_LIMITS.has(errorName)) return null;
+  const knownDelay =
+    typeof retryAfterMs === "number" &&
+    Number.isFinite(retryAfterMs) &&
+    retryAfterMs > 0 &&
+    retryAfterMs <= OPENCODE_LONGEST_LIMIT_RESET_MS;
+  return { resetDelayMs: knownDelay ? retryAfterMs : null };
+}
+
 function openCodeFailureCause(error: unknown, endpoint: AcpCustomEndpoint | null): CauseCode | null {
   if (!(error instanceof RequestError)) return null;
   if (isKeylessEndpointRefusal(error, endpoint)) return "authentication";
@@ -362,6 +381,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     return openCodeRequestFailure(error, detail, redact, log, endpoint);
   },
   failureCause: (error, _answer, endpoint) => openCodeFailureCause(error, endpoint),
+  resettingLimit: openCodeResettingLimit,
   serverLost: isOpenCodeServerLost,
   emptyAnswerFailure: ({ reasoned }) =>
     sourceText(reasoned ? "error.provider.opencodeReasoningWithoutAnswer" : "error.provider.opencodeNoAnswer"),
