@@ -329,6 +329,7 @@
     "test:codex-context-full": "bun scripts/codex-context-full-e2e.ts",
     "test:opencode-tool-trim": "bun scripts/opencode-tool-trim-e2e.ts",
     "smoke:opencode-agent": "bun scripts/opencode-agent-smoke.ts",
+    "test:muse-approval-already-resolved": "bun scripts/muse-approval-already-resolved-e2e.ts",
     "test:muse-instructions-once": "bun scripts/muse-instructions-once-e2e.ts",
     "test:provider-conformance": "bun scripts/provider-conformance-e2e.ts",
     "test:provider-cli-canary": "bun scripts/provider-cli-canary.ts",
