@@ -430,7 +430,11 @@ export function requestedBackupModels(
     }
     const account = accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? {} : { providerAccountId: accountId };
     if (statuses.find((row) => row.id === provider)?.accountPool?.leftOut.includes(accountId)) {
-      const kept = saved?.order.find((choice) => sameAgentModelChoice(choice, { provider, model, ...account }));
+      const kept = saved?.order.find(
+        (choice) =>
+          sameAgentModelChoice(choice, { provider, model, ...account }) &&
+          (reasoningEffort === undefined || choice.reasoningEffort === reasoningEffort),
+      );
       if (!kept)
         throw new AgentSettingsRefused(
           sourceText("error.provider.accountLeftOutOfPool", { provider: providerLabel(provider) }),
