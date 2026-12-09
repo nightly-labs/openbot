@@ -2037,18 +2037,11 @@ export async function createApplicationServices({
     const hostId = ingressHostId();
     return hostId !== null && centralAuth.hostSiteCredential(hostId) !== null;
   };
-  const accountSignedIn = (): boolean => {
-    try {
-      centralAuth.getSignedInUser();
-      return true;
-    } catch {
-      return false;
-    }
-  };
   const googleHostLock = Semaphore.makeUnsafe(1);
   const setUpGoogleHost = Effect.fn("GoogleSignIn.setUpHost")(function* () {
     if (googleHostReady()) return;
-    if (!accountSignedIn()) return yield* Effect.fail(new Error(sourceText("error.backend.googleSignInNeedsAccount")));
+    if (centralAuth.getState().status !== "signed_in")
+      return yield* Effect.fail(new Error(sourceText("error.backend.googleSignInNeedsAccount")));
     yield* host
       .register()
       .pipe(
