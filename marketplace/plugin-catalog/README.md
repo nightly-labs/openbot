@@ -511,3 +511,23 @@ Troubleshooting:
 - The server stops at start with "HEVY_API_KEY is invalid or expired": the key is wrong or
   the Pro plan ended. Create a key again at <https://hevy.com/settings?developer> and connect
   the app again.
+
+## FASHN
+
+The listing connects to FASHN's hosted MCP server at `https://api.fashn.ai/mcp`. Its authorization
+server, `https://app.fashn.ai/api/auth`, offers dynamic client registration and client ID metadata
+documents, PKCE S256 and refresh tokens, so the user signs in through the browser and types no key.
+At sign-in the user chooses the FASHN organization that the connection works for.
+
+`generate_images` and `generate_videos` spend that organization's FASHN API credits, and
+`get_credits` returns the balance. The credits of a FASHN app plan do not apply. Input images go in
+as public URLs. A run that is still going after about 45 seconds returns its id, and the agent reads
+the result with `get_run`; a video takes a few minutes. Results are links to FASHN's CDN.
+
+Troubleshooting:
+
+- A generation fails for lack of credits: the organization chosen at sign-in has no API credits.
+  Its owner or a billing member can buy them at
+  <https://app.fashn.ai/organizations/api-billing>.
+- The connection uses the wrong organization: remove the app and connect it again, then choose
+  the other organization at sign-in.
