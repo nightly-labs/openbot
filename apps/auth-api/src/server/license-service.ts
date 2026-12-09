@@ -371,14 +371,14 @@ export class LicenseService {
         current.metadata[LICENSE_METADATA.paidPeriodEnd] === periodEnd && Number.isSafeInteger(paidUsers)
           ? Math.max(quantity, paidUsers)
           : quantity;
-      const setQuantity = (next: number, proration: "always_invoice" | "none") =>
+      const setQuantity = (next: number, proration: "always_invoice" | "none", pendingIfIncomplete = false) =>
         stripeRequest(() =>
           dependencies.stripe.setSubscriptionQuantity({
             subscriptionId: current.id,
             itemId: item.id,
             quantity: next,
             proration,
-            pendingIfIncomplete: true,
+            pendingIfIncomplete,
             metadata: {
               [LICENSE_METADATA.paidUsers]: String(paid),
               [LICENSE_METADATA.paidPeriodEnd]: periodEnd,
@@ -406,7 +406,7 @@ export class LicenseService {
             );
           return yield* Effect.fail(failure);
         });
-      const written = yield* setQuantity(users, "always_invoice").pipe(
+      const charged = yield* setQuantity(users, "always_invoice").pipe(
         Effect.catch((error) =>
           Effect.gen(function* () {
             if (!(error instanceof StripeRequestError)) {
@@ -416,44 +416,47 @@ export class LicenseService {
               );
               if (subscriptionLicenseItem(after)?.quantity === users) return { updated: after, readAt };
             }
-            return yield* restoreAndFail(
-              error instanceof StripeRequestError && error.status === 402
-                ? licensePaymentFailed()
-                : stripeFailure(error),
-            );
+            if (error instanceof StripeRequestError && error.status === 402) return null;
+            return yield* restoreAndFail(stripeFailure(error));
           }),
         ),
       );
-      const invoice = written.updated.pending_update ? written.updated.latest_invoice : null;
-      if (invoice) {
-        const invoiceId = typeof invoice === "string" ? invoice : invoice.id;
-        const paymentUrl = typeof invoice === "string" ? null : invoice.hosted_invoice_url;
-        const needsAction = yield* stripeRequest(() => dependencies.stripe.invoiceNeedsPaymentAction(invoiceId)).pipe(
-          Effect.catch(() => Effect.succeed(false)),
-        );
-        if (needsAction && confirmPayment && isStripeInvoiceUrl(paymentUrl)) {
-          yield* sync(written);
-          return { ...(yield* this.getState(userId)), paymentUrl };
-        }
-        yield* stripeRequest(() => dependencies.stripe.voidInvoice(invoiceId)).pipe(
-          Effect.catch(() =>
-            Effect.sync(() =>
-              console.warn("billing: pending license invoice was not voided", { subscriptionId: current.id }),
-            ),
-          ),
-        );
-        return yield* restoreAndFail(
-          needsAction
-            ? new BillingError(
-                402,
-                "license_payment_confirmation",
-                sourceText("error.billing.licensePaymentConfirmation"),
-              )
-            : licensePaymentFailed(),
-        );
+      if (charged) {
+        yield* sync(charged);
+        return yield* this.getState(userId);
       }
-      yield* sync(written);
-      return yield* this.getState(userId);
+      const written = yield* setQuantity(users, "always_invoice", true).pipe(Effect.catch(() => Effect.succeed(null)));
+      if (written && !written.updated.pending_update && subscriptionLicenseItem(written.updated)?.quantity === users) {
+        yield* sync(written);
+        return yield* this.getState(userId);
+      }
+      const invoice = written?.updated.pending_update ? written.updated.latest_invoice : null;
+      if (!written || !invoice) return yield* restoreAndFail(licensePaymentFailed());
+      const invoiceId = typeof invoice === "string" ? invoice : invoice.id;
+      const paymentUrl = typeof invoice === "string" ? null : invoice.hosted_invoice_url;
+      const needsAction = yield* stripeRequest(() => dependencies.stripe.invoiceNeedsPaymentAction(invoiceId)).pipe(
+        Effect.catch(() => Effect.succeed(false)),
+      );
+      if (needsAction && confirmPayment && isStripeInvoiceUrl(paymentUrl)) {
+        yield* sync(written);
+        return { ...(yield* this.getState(userId)), paymentUrl };
+      }
+      yield* stripeRequest(() => dependencies.stripe.voidInvoice(invoiceId)).pipe(
+        Effect.catch(() =>
+          Effect.sync(() =>
+            console.warn("billing: pending license invoice was not voided", { subscriptionId: current.id }),
+          ),
+        ),
+      );
+      return yield* restoreAndFail(
+        needsAction
+          ? new BillingError(
+              402,
+              "license_payment_confirmation",
+              sourceText("error.billing.licensePaymentConfirmation"),
+            )
+          : licensePaymentFailed(),
+      );
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
