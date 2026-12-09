@@ -2099,6 +2099,11 @@ aside.sidebar:hover .wrapped-promo,
   animation-play-state: running, var(--wrapped-promo-play);
 }
 
+.wrapped-promo-plush .ui-plush-body,
+.wrapped-promo-plush .ui-plush-eyes {
+  animation-play-state: var(--wrapped-promo-play);
+}
+
 .wrapped-promo-spark {
   --spark-x: calc(var(--spark) * 46px - 58px);
 
