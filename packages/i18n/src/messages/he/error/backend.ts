@@ -6,6 +6,8 @@ export const messages = {
   "error.backend.databaseIntegrity": "מסד הנתונים של OpenBot נכשל בבדיקת השלמות.",
   "error.backend.creditsHoldAdminOnly": "רק בעלים או מנהל של השרת הזה יכולים לאפשר לסוכנים להשתמש בקרדיטים.",
   "error.backend.creditsHoldShort": "עדיין אין מספיק קרדיטים.",
+  "error.backend.creditsHoldAgentsOff":
+    "סוכנים בשרת הזה לא יכולים להשתמש בקרדיטים. יש לבקש מבעלים או ממנהל של השרת להפעיל אותה.",
   "error.backend.webhookRouteLimit": "במארח אחד יכולות להיות לכל היותר {limit} שגרות webhook.",
   "error.backend.webhookSettingsInvalid": "יש לבדוק את הגדרות ה-webhook ולנסות שוב.",
   "error.backend.webhookSenderSecretInvalid":
@@ -112,6 +114,8 @@ export const messages = {
   "error.backend.channelRoutingTooLong": "הבקשה הזו חורגת ממגבלת הקשר הניתוב. יש לבחור חבר או לשלוח בקשה קצרה יותר.",
   "error.backend.channelTaskMemberRequired": "יש לבחור חבר למשימה הזו.",
   "error.backend.channelTaskStopped": "נעצרה. אפשר להמשיך או להקצות מחדש את המשימה הזו.",
+  "error.backend.channelSteerUnconfirmed":
+    "הסוכן לא אישר שקיבל את ההודעה החדשה שלך. בדקו את התשובה האחרונה שלו, ואז המשיכו או הקצו מחדש את המשימה הזו.",
   "error.backend.channelRoutingUnreadable": "המוביל לא הצליח לנתב את ההודעה הזו. יש להקצות אותה מחדש לחבר.",
   "error.backend.channelRoutingFailed": "הניתוב נכשל. יש לבחור חבר או לנסות שוב.",
   "error.backend.channelLeadTimedOut": "מוביל הערוץ לא ענה בזמן. יש לבחור חבר או לנסות שוב.",
@@ -279,6 +283,9 @@ export const messages = {
     "השרת דחה את החשבון שאיתו התחברת. יש לוודא שלחשבון הזה יש גישה לשירות. כדי להשתמש בחשבון אחר, יש להתנתק ואז להתחבר שוב.",
   "error.backend.mcpSignInClientRefused":
     "שרת ההתחברות לא קיבל את OpenBot כשהתחברות הושלמה. יש להתחבר שוב: OpenBot ירשום את עצמו שוב בשרת.",
+  "error.backend.googleSignInNeedsAccount":
+    "יש להתחבר קודם לחשבון OpenBot. OpenBot צריך אותו כדי להשלים התחברות עם Google.",
+  "error.backend.googleSignInUnavailable": "OpenBot לא הצליח להשלים את ההתחברות עם Google. יש לנסות שוב מאוחר יותר.",
   "error.backend.mcpSignInAppRefused":
     "שרת ההתחברות לא קיבל את אפליקציית ההתחברות של השרת הזה. יש לבדוק את ה-Client ID ואת ה-Client secret של אפליקציית ההתחברות, ואז להתחבר שוב.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -449,6 +456,14 @@ export const messages = {
   "error.backend.browserProfileProxyOrSiteClosed":
     "האתר או הפרוקסי של פרופיל הדפדפן הזה סגרו את החיבור בלי תשובה, ולכן הדף לא נפתח. אם אף אתר לא נפתח, בדקו את הפרוקסי של הפרופיל.",
   "error.backend.browserProxyComputerUnreachable": "המחשב שהפרופיל הזה משתמש בו אינו עונה, ולכן הדף לא נפתח.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "המחשב של {name} לא מחובר, ולכן הדף לא נפתח. פתחו את OpenBot במחשב הזה. בעלים או מנהל יכולים גם לשנות את ה־proxy של פרופיל הדפדפן הזה ל„אוטומטי”.",
+  "error.backend.browserProxyComputerOffline":
+    "המחשב שהפרופיל הזה משתמש בו לא מחובר, ולכן הדף לא נפתח. פתחו את OpenBot במחשב הזה. בעלים או מנהל יכולים גם לשנות את ה־proxy של פרופיל הדפדפן הזה ל„אוטומטי”.",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "המחשב שהפרופיל הזה משתמש בו לא מוצא את האתר, ולכן הדף לא נפתח. בדקו את הכתובת. אם אף אתר לא נפתח, בדקו את חיבור האינטרנט של המחשב הזה.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "האתר לא עונה למחשב שהפרופיל הזה משתמש בו, ולכן הדף לא נפתח. נסו שוב מאוחר יותר. אם אף אתר לא נפתח, בדקו את חיבור האינטרנט של המחשב הזה.",
   "error.backend.browserProxyComputerLocalAddress":
     "המחשב שהפרופיל הזה משתמש בו פותח רק אתרים ציבוריים. הוא לא פותח כתובות ברשת מקומית, ולכן הדף לא נפתח.",
   "error.backend.browserCertificateUntrusted": "תעודת האבטחה של האתר הזה אינה מהימנה, ולכן הדף לא נפתח.",
@@ -516,4 +531,14 @@ export const messages = {
   "error.backend.taskRemoteUnsupported": "משימות זמינות רק לסוכנים שנמצאים במחשב הזה.",
   "error.backend.taskMessageFailed": "OpenBot לא הצליח לשלוח את ההודעה למשימה. יש לנסות שוב מאוחר יותר.",
   "error.backend.taskStartFailed": "OpenBot לא הצליח להתחיל את המשימה. יש לבצע את העבודה בתור הזה במקום.",
+  "error.backend.uiBlockActionRunning": "OpenBot עדיין מבצע את הפעולה. יש להמתין עד שתסתיים.",
+  "error.backend.gmailDraftChanged":
+    "הטיוטה השתנתה אחרי ש-OpenBot הציג אותה, ולכן היא לא נשלחה. יש לבקש מהסוכן להציג אותה שוב.",
+  "error.backend.gmailSendFailed": "Gmail לא שלח את הטיוטה: {reason}",
+  "error.backend.memorySourceSignedOut": "{name} לא מחובר עבור הסוכן הזה. יש לבקש מהמשתמש להתחבר שוב בהגדרות שלך.",
+  "error.backend.webhookDomainInvalid": "הזן שם דומיין, לדוגמה hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot לא הצליח להגיע אל https://{domain}. בדוק את רשומת ה-DNS ואת אישור ה-TLS, ונסה שוב.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} לא שולח בקשות Webhook ללא שינוי אל hooks.openbot.run. בדוק את הפרוקסי, ונסה שוב.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -56,6 +56,17 @@ and opens the agent's chat. The app opens the thread as it opens the thread of a
 route of the agent's chat, and the thread opens when the app can navigate
 (`live-activity-link.ts`).
 
+The host never starts an activity, so a card that the user swipes away stays away while the app is
+closed. The phone remembers the swipe in `live-activity-dismissals.json`. A failed turn stays hidden
+until the host clears it. An unread view does not start again while each agent in it has the same first
+unread reply and no more unread replies than at the swipe; a new reply, a request, a failure or new work
+shows the card again. The phone keeps this through a cold start, while the read state of a server is
+still loading, so an agent that is not in the list yet does not clear the swipe. iOS does not tell a
+swipe from a card that the host ended, and the host can change the card while the app is closed. So
+the phone keeps only the unread view that it showed itself: a card that the host changed to a view the
+phone did not show can come back once after a swipe, but a card that the host ended never hides a new
+reply.
+
 ## iPhone notifications
 
 A host sends an iOS notification when an agent finishes a turn, stops with an error, cannot start a
@@ -541,6 +552,22 @@ wait without names, as before. The host leaves out the names of agents that the 
 When the active assignments of a channel change, the other channels with a queued task that reserves
 a resource are read again, so the note stays current.
 
+`taskWaits` leaves out a task that waits because its owner, or the lead that must route it, is at a
+usage limit (#24399). Each client makes this note itself, from the agent usage limits that it already
+reads (`agent-usage-limit-v1` on a joined server), with `channelLimitWaits` in
+`@openbot/team-client/channel-limit-waits`: "Waiting - {name} is at its usage limit until {reset}",
+or the form with no time when the reset time is unknown or past. It takes each queued task whose root
+task is not stopped and whose dependencies are all on the page and completed, and the agent of the
+task (or the lead when the task has no owner). The notes above the composer and on the phone show
+each text one time. The desktop shows the note under the request, or above the composer when the
+request is not loaded, and
+hides it only while the usage-limit card of that agent shows, so the note stays after "Wait for the
+reset", with no ready backup model, and on a joined server. The web client shows it in the same
+place. The phone shows it with the other wait notes above the composer. The host, the Team API and
+the wait type do not change, so a host without `agent-usage-limit-v1` shows no note, as before. The
+runtime snapshot lists the agents that wait for a limit; while an agent moves to a ready backup model,
+the note can show for a moment.
+
 A channel turn can use `ask_ui`, the plan card (`acknowledge_request`) and `html_render`. The
 question, the card and the visual reply are copied into the channel, so each member who reads the
 channel sees them and can answer. Screen capture in a channel turn always asks, also with Full
@@ -582,8 +609,7 @@ the person asks for another member or for help, or when a part clearly needs ano
 | --- | --- | --- |
 | Packet budget | 120,000 characters (`CONTEXT_CHARACTERS`) | `channel-history.ts` |
 | Transcript part | budget / 4 (`TRANSCRIPT_SHARE`), newest first | `newest()` |
-| Summary in `prepare` | when the recent messages are more than the transcript part; it keeps the newest half of that part | `summarize` |
-| Summary after a turn | at 0.75 of that threshold (`AHEAD_SHARE`), in the background | `ChannelService.#summarizeAhead` |
+| Summary | after a turn and after each packet, in the background, when the recent messages are more than 0.75 of the transcript part (`AHEAD_SHARE`) of the agent's budget; it keeps the newest half of that part | `ChannelService.#summarizeAhead` |
 | Assignment again at the end | when 2,000 characters or less | `REPEATED_ASSIGNMENT_CHARACTERS` |
 | Provider compaction | at 80% of the context window, or before a turn whose input would fill it over 80% | `ContextCompaction` |
 | `channel_history` page | 24,000 characters (`HISTORY_PAGE_CHARACTERS`); a longer message is cut at 16,000 | `boundedHistoryPage` |
@@ -595,9 +621,12 @@ the person asks for another member or for help, or when a part clearly needs ano
 
 - The packet starts with the current assignment. A short assignment comes again at the end, because
   a provider can cut a long message (#3630).
-- The summary keeps the recent messages under the transcript part, so a message is in the summary
-  or in the transcript. Only when the oldest recent message still streams does the summary wait,
-  and the transcript then leaves out older messages with a line that tells how to read them.
+- `prepare` does not wait for a summary: a summary call can take up to 2 minutes, and a start could
+  wait for two of them (#26039). It uses
+  the last saved summary, and the transcript leaves out the older messages that do not fit, with a
+  line that tells how to read them. The summary keeps the recent messages under the transcript part,
+  so when it is current, a message is in the summary or in the transcript. Only when the oldest
+  recent message still streams does the summary wait.
 - The task facts in the packet have no instruction or expected result: the assignment block gives
   them.
 - The summary block is reference only. The request messages of the task are always in "Referenced
@@ -658,10 +687,10 @@ the person asks for another member or for help, or when a part clearly needs ano
   thread yet, the pane shows only the tabs that exist. The Files pane reads the `channel` storage
   scope: the files of the channel's messages, as the chat Files pane reads one conversation. Voice and
   the side question stay in agent chats.
-- After a turn, a channel starts one background summary. `prepare` waits for it only when its own
-  budget needs a summary (`ChannelHistory.needsSummary`), so a turn does not summarize the same
-  messages again. A deleted channel stops the summary. It does not start when it would take the
-  last generation slot of `ProfileClients`: the next packet makes the summary. It uses the member's
+- After a turn and after each packet, a channel starts one background summary when none runs. The
+  next packet uses it when it is saved. After a turn, it does not start when it would take the last
+  generation slot of `ProfileClients`. A packet starts it also then, with the budget of its agent,
+  and with that agent when the channel has no lead. A deleted channel stops the summary. It uses the member's
   reasoning effort only on the member's own model.
 - The log line "A channel packet was prepared." gives the size of each part (`packetParts`,
   `deltaParts`): assignment, memories, summary, referenced messages, transcript, and the count of
@@ -791,7 +820,8 @@ the answer. Every answer comes from OpenBot.
   can move it to another of its hosts; another account gets `slack_workspace_taken`.
 - **Events.** Slack posts every workspace's events and button presses to one URL,
   `https://hooks.openbot.run/v1/slack/events` (the development app: `signal.openbot.run`). Signal checks Slack's signature with the app's
-  signing secret, answers `url_verification`, and reads only the app ID and the workspace ID. Each
+  signing secret, answers `url_verification`, and reads only the app ID, the workspace ID, the event
+  type and, for `app_uninstalled`, the event time. Each
   signing secret is bound to its app, and a route is one app in one workspace, so the production and
   development apps can share a workspace. It passes the exact body to the `ingress` socket (`SignalIngress` in main, a plain `ws` client: no WebRTC, so no hidden
   window) that holds a route ticket for that workspace, and returns the host's answer within 2.5 s,
@@ -807,6 +837,16 @@ the answer. Every answer comes from OpenBot.
   `/v2/remote/resume/validate`) which links of the ticket D1 still has. A route ticket issued after
   the start gets no extra check. Discord, Telegram and webhook route tickets use the same rule. The host trusts a delivery because Signal checked the signature; no host has the
   signing secret.
+- **Uninstall.** When Slack sends `app_uninstalled`, Signal first passes the event to the host as
+  usual. Then it asks the account service to unlink the
+  workspace (`/v2/remote/slack-route/removed`, signed), also when no host took the event. The
+  account service deletes only a link older than the event time, so a late or repeated event does
+  not remove a new install, and it sends `slack-route-revoked`. When the account service does not
+  confirm, Signal answers 503 and Slack sends the event again. When no host took the event, the
+  answer stays 503 after the release, and the release of a repeated event changes nothing. A release
+  continues when Slack closes the request. An account service without the route
+  answers 404, and Signal keeps the old behavior. So a host that is offline when the app is removed
+  does not keep the workspace, and another account can connect it.
 - **Not linked.** The account service names the workspace IDs beside the ticket, and the host keeps
   them for the open socket (`SignalIngress.onLinkedRoutes`). A workspace connection that is not in them
   reports `not_linked`, not `connected`: Signal sends its events to another host, such as after the
@@ -1029,7 +1069,31 @@ the token and does the platform work for the hosts:
   replies to that message, so a reply to an OpenBot post names the conversation through the replied
   post's own reference. A direct message has no guild, so Signal answers it once with a fixed line.
 
-**WhatsApp.** A WhatsApp number links as a device of the host, so the host holds its own session and
+**WhatsApp agent.** The default WhatsApp connection (platform `whatsapp-agent`) uses the WhatsApp
+Agent Platform API with the API key of one WhatsApp agent
+(`src/backend/messaging/whatsapp-agent/`). The key is the stored credential `whatsappAgentToken`. A new
+row gets the workspace id `wa-` and the start of the key's SHA-256, saved in the credentials. A key that
+is already saved connects to its row again, and a new key for a row (`replaceWorkspaceId`) keeps the row,
+its agent and its conversations. A host keeps up to 5 rows (`WHATSAPP_AGENT_LIMIT`), as WhatsApp allows
+5 agents.
+
+- **Agent.** The user selects the OpenBot agent that answers when connecting. It is the connection's
+  `orchestratorAgentId`. Disconnect deletes the key and never deletes the agent.
+- **Transport.** `WhatsAppAgentTransport` long-polls `GET /updates` (first poll with timeout 0, then
+  25 s). The connect step reads the newest offset first, so OpenBot does not answer the backlog. The
+  next offset and the owner's WhatsApp id are saved in the credentials after each page, so a restart
+  goes on from there. 401 stops the connection as `invalid_token`; 409 (a newer poll replaced this
+  one) and 429 wait 60 s; other errors retry with a back-off up to 60 s.
+- **Adapter.** Only the agent's creator can write, so every message is from the owner (`fromOwner`).
+  The API has no edit, no delete and no history: OpenBot posts no "queued" or "working" status
+  message. It posts only the busy text when it refuses a message because too many messages wait, so
+  a refused message is never lost without a sign. It marks a message read with a typing indicator in
+  place of 👀, and keeps the last 200 messages in memory for
+  `messaging_history`. Approvals use the "Reply 1 or 2" text of personal WhatsApp.
+- **Files.** Uploads go through `POST /media`, downloads through `GET /media/<id>` and the returned
+  URL, with the key, only from WhatsApp or Meta hosts, without redirects, and up to the size limit.
+
+**WhatsApp (legacy).** A WhatsApp number links as a device of the host, so the host holds its own session and
 no OpenBot service takes part: no Signal route, no account service row, no route ticket. A connection
 is one linked number (`workspace_id` is the number in digits).
 

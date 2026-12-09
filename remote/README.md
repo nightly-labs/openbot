@@ -152,6 +152,21 @@ and posts a document to `/v1/telegram/uploads/<token>`. These tokens are signed,
 minutes, and an upload token works once. Signal does not store or log an update or a file, except
 for the sealed queue of a hosted server that sleeps.
 
+## Google token requests
+
+Google's MCP servers (Gmail, Drive, Docs, Sheets, Slides, Calendar) need a sign-in app with a client secret.
+OpenBot has one, and only Signal has its secret. `GOOGLE_OAUTH_CLIENTS` is a comma-separated list of
+`<client ID>:<client secret>`, because the production and development apps share Signal. A malformed
+value turns off only this route, which then answers 503.
+
+A host posts JSON to `/v1/google/oauth/token` with its remote host ticket as the bearer: a code
+exchange (`authorization_code`, with the PKCE verifier and a `http://127.0.0.1:<port>/mcp-auth`
+redirect) or a refresh (`refresh_token`). Signal checks the ticket, allows 30 requests a minute for
+each host, adds the client secret, and returns Google's status and body with `Cache-Control:
+no-store`. It does not store or log the request, the code, a token or Google's answer. The MCP
+traffic goes from the host to Google directly. `GOOGLE_OAUTH_TOKEN_URL` replaces Google's token
+endpoint for a test.
+
 ## Sleeping hosted servers
 
 All messaging platforms share one path (`src/ingress-queue.ts`). For an event whose route has no
@@ -211,7 +226,7 @@ Also set `worker_shutdown_timeout` at the top level of `/etc/nginx/nginx.conf`. 
 workers until their last WebSocket closes, and each old generation keeps about 200 MB for each worker.
 On a 6 GB home, 3 old generations filled the memory, and the kernel stopped Signal (sg, 2026-12-04
 06:24 UTC). Give each home a different value, so that the old sockets of all homes do not close in the
-same minute: sg `30m`, au `40m`, us `50m`, signal2 `60m`, sfo `70m`, jp `80m`, signal1 `90m`. The value applies only to
+same minute: sg `30m`, au `40m`, us `50m`, signal2 `60m`, sfo `70m`, jp `80m`, signal1 `90m`, br `100m`. The value applies only to
 workers that start after it: the reload that adds it keeps the workers of the old configuration until
 you stop them with `kill -TERM <pid>` (only processes that show `nginx: worker process is shutting
 down`).

@@ -233,16 +233,16 @@ and a `__DEV__` build redeems it without confirmation only when its account serv
 or private-network `http:` origin. Release builds always use the confirmed flow.
 Plugin links open their validated public page in the in-app browser. Unsupported links show a
 safe fallback. On iOS the share extension sends a share by itself, without the app: it shows the
-agents, and a hidden web view runs `share-sender.html`, a build of the Team client
+agents and the channels, and a hidden web view runs `share-sender.html`, a build of the Team client
 (`apps/mobile/src/features/share/extension/share-sender.ts`) that connects, uploads the files and
 sends the message. The extension makes every account service request itself and refuses any other
-origin. It reads the servers in the app's order, the agents with their avatar pictures, the accent
+origin. It reads the servers in the app's order, the agents with their avatar pictures, the channels, the accent
 and the localized text that `ShareExtensionSync` writes to the App Group, and the session from a
 keychain group that only the app and the extension share. The app donates `INSendMessageIntent`
 for each agent it sends to, with its avatar, so the share sheet offers those agents first. With no data, the app lock on, a share that one message cannot hold, or a failed send that the
 user gives to the app, the extension opens `openbot://expo-sharing` as before. Android always uses that
 path. The share waits in native storage through sign-in. The share
-sheet moves its files into the app cache, the user chooses an agent, and that chat's composer gets the
+sheet moves its files into the app cache, the user chooses an agent or a channel, and that chat's composer gets the
 text and files, which follow the attachment rules above. The phone reads the response headers of a
 shared link; a link to an image of at most 10 MB is downloaded and comes as a file instead of the link. Permanent invitation metadata comes from the shared Team client; revocation stops
 new joins without removing existing members.
@@ -372,8 +372,13 @@ Worker runs it once more on a `first-primary` session and sends that answer, so 
 does not have yet does not cause a refusal. A refusal from an upstream service, after replica reads that
 found their rows, is sent at once and does not call that service again. Other methods use a `first-primary` session. In them, the bearer check of the session and the
 checks above read the replica first, and read the primary when the replica has no row. The own account
-(`/v1/me` and the browser session) without a bookmark, the bearer check of billing, license, credits
-and checkout writes, sign-in codes, host tickets, credit holds and charges, invitation and owner transfer accept, and Stripe webhook dedupe still read the primary.
+(`/v1/me` and the browser session) without a bookmark, and the other session checks that ask for the
+primary, also read the replica first while the session change list of the isolate is loaded (its last
+primary read is less than 60 s old). They read the primary when the replica has no row, when the list
+or this isolate shows a recent change of the session or its user, or when the list is not loaded. So
+a session revoked in another isolate can pass for the replica lag, but not after the list shows the
+revocation (at most about 60 s). The bearer check of billing, license, credits
+and checkout writes, the team and mobile sign-in tickets and the mobile connect link (they make a new session), sign-in codes, host tickets, credit holds and charges, invitation and owner transfer accept, and Stripe webhook dedupe still read the primary.
 `apps/auth-api/scripts/d1-replica-reads-all-e2e.ts` counts primary and replica statements for each
 request type.
 Session endings and access changes use a durable D1 outbox. Cloudflare sends each revocation to Signal

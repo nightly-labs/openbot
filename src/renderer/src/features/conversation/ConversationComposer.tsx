@@ -24,7 +24,7 @@ import {
   queueHoldWorker,
   routineRunsTurn,
   savedCustomModelId,
-  VOICE_MODELS,
+  whisperModelBytes,
 } from "@openbot/contracts/ipc";
 import {
   TEAM_ANY_FILE_ATTACHMENTS_CAPABILITY,
@@ -161,6 +161,7 @@ export function ConversationComposer() {
     submitComposer,
     steerComposer,
     composerAnswersPrompt,
+    composerAnswerStep,
     submitting,
     rowDraftAttachments,
     currentPastePreviews,
@@ -577,7 +578,10 @@ export function ConversationComposer() {
   const sendLabel = () => {
     if (editingDeliveryId()) return t("composer.send.saveQueued");
     if (voicePhase() === "recording") return t("composer.send.voice");
-    return composerAnswersPrompt() ? t("composer.send.answer") : t("composer.send.message");
+    const step = composerAnswerStep();
+    if (!step) return t("composer.send.message");
+    if (step.total === 1) return t("composer.send.answer");
+    return step.current < step.total ? t("composer.send.nextQuestion") : t("composer.send.answers");
   };
   const sendKeyShortcuts = () =>
     voicePhase() === "recording" ? undefined : sendShortcutAriaKey(deviceSendShortcut(props.platform));
@@ -1189,13 +1193,6 @@ function openWaitItems(waits: readonly AgentWait[], queue: QueueSnapshot | undef
 const QueuePanel = lazy(() =>
   import("@openbot/ui/features/conversation/QueuePanel").then((module) => ({ default: module.QueuePanel })),
 );
-
-function whisperModelBytes(): number {
-  return (
-    VOICE_MODELS.flatMap((model) => (model.kind === "local" && model.id === "whisper-turbo" ? [model.bytes] : []))[0] ??
-    0
-  );
-}
 
 function opencodeModelName(option: ClientAgentModelOption): string {
   return splitServiceName("opencode", option.name).name;

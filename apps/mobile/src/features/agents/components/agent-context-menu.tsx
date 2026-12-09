@@ -2,7 +2,7 @@ import { agentNotificationLevelMap } from "@openbot/contracts/ipc";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import { type Href, Link, router } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useUniwind } from "uniwind";
 import { useChatFolderPin } from "@/features/agents/components/use-chat-folder-pin";
 import { useChatPinToggle } from "@/features/agents/components/use-chat-pin-toggle";
@@ -23,6 +23,7 @@ import { canToggleChatPin } from "@/features/workspace/model/agent-pins";
 import { type MenuAction, type MenuComponentRef, MenuView } from "@/shared/components/menu-view";
 import { copyWithHaptic } from "@/shared/lib/clipboard";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
 function useAgentMenuActions(agent: MobileAgent, sectionMenuMounted = true) {
@@ -56,7 +57,6 @@ function useAgentMenuActions(agent: MobileAgent, sectionMenuMounted = true) {
       else await workspace().duplicateAgent(agent.id);
       void haptics.notification();
     } catch (error) {
-      void haptics.notification("error");
       const text = currentText();
       showFailureAlert(
         error,
@@ -74,7 +74,7 @@ function useAgentMenuActions(agent: MobileAgent, sectionMenuMounted = true) {
   const handleCopyId = () => copyWithHaptic(agent.id);
 
   const handleDelete = () => {
-    Alert.alert(t("mobile.agent.menu.deleteTitle", { name: agent.name }), t("mobile.agent.menu.deleteBody"), [
+    showConfirmSheet(t("mobile.agent.menu.deleteTitle", { name: agent.name }), t("mobile.agent.menu.deleteBody"), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("common.delete"),
@@ -100,7 +100,6 @@ function useAgentMenuActions(agent: MobileAgent, sectionMenuMounted = true) {
       .then((snapshot) => setSyncedNotificationLevels(agent.serverId, snapshot))
       .catch((error: unknown) => {
         undo();
-        void haptics.notification("error");
         const text = currentText();
         showFailureAlert(
           error,

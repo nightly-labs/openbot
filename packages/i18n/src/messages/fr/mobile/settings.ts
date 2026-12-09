@@ -66,8 +66,7 @@ export const messages = {
   "mobile.settings.sessions.title": "Appareils connectés",
   "mobile.settings.sessions.loading": "Chargement des sessions…",
   "mobile.settings.sessions.refresh": "Actualiser les sessions",
-  "mobile.settings.sessions.updateFailed":
-    "Impossible de mettre à jour les sessions du compte. Actualisez et réessayez.",
+  "mobile.settings.sessions.loadFailed": "Impossible de charger les appareils connectés.",
   "mobile.settings.sessions.empty": "Aucune session de compte active.",
   "mobile.settings.sessions.row": "{kind} · Dernière activité le {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · Dernière activité le {date} · Cet appareil",
@@ -76,6 +75,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectBody":
     "Cela met aussi fin aux connexions distantes actives du compte. L’appareil pourra se reconnecter.",
   "mobile.settings.sessions.disconnect": "Déconnecter",
+  "mobile.settings.sessions.disconnectFailed": "Impossible de déconnecter l’appareil.",
   "mobile.settings.dictation.footer":
     "La langue que vous parlez à la reconnaissance du téléphone, dans une conversation vocale et en dictée. « Automatique » utilise la langue du clavier avec lequel vous écrivez, sinon la première langue des réglages de votre téléphone qu’elle prend en charge.",
   "mobile.settings.dictation.automatic": "Automatique",
@@ -284,7 +284,6 @@ export const messages = {
   "mobile.settings.notificationRules.channels": "Canaux",
   "mobile.settings.notificationRules.offline": "Hors ligne",
   "mobile.settings.notificationRules.loadFailed": "Impossible de charger les réglages de notifications de {server}.",
-  "mobile.settings.notificationRules.retry": "Réessayer",
   "mobile.settings.notificationRules.devicesTitle": "Entre appareils",
   "mobile.settings.notificationRules.awayOnly": "Envoyer sur mon téléphone seulement en mon absence",
   "mobile.settings.notificationRules.awayOnlyHint":
@@ -382,9 +381,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "Envoyer les photos en qualité maximale",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "Si cette option est désactivée, l’app envoie une copie plus petite de chaque photo, jusqu’à 2048 pixels sur le grand côté. Elle arrive plus vite sur une connexion lente. Activez-la pour envoyer la photo d’origine.",
-  "mobile.settings.conversations.fullScreenCamera": "Utiliser l’appareil photo en plein écran",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "Si cette option est activée, Appareil photo ouvre l’appareil photo du système, avec le zoom et tous les objectifs. Sinon, un petit appareil photo s’ouvre dans la conversation.",
   "mobile.settings.profile.nameUnsafe": "Retirez les sauts de ligne et les caractères de contrôle de votre nom.",
   "mobile.settings.profile.nameLength": "Utilisez 3 à 20 caractères pour votre nom affiché.",
   "mobile.settings.profile.saveFailed": "Impossible d’enregistrer les modifications. Réessayez.",
@@ -450,6 +446,7 @@ export const messages = {
   "mobile.settings.voice.unavailable":
     "Cette version de l’app ne peut pas lire les réponses à voix haute. Mettez l’app à jour pour la conversation vocale.",
   "mobile.settings.voice.removeFailed": "Suppression impossible. Réessayez.",
+  "mobile.settings.voice.models.chooseFailed": "Impossible de passer à ce modèle. Réessayez.",
   "mobile.settings.voice.engine.title": "Voix des réponses",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -608,7 +605,7 @@ export const messages = {
     "Dans une conversation vocale avec un agent, GPT Live Voice écoute et parle à la place de ce téléphone. Il utilise la connexion Codex (ChatGPT) de l’ordinateur qui exécute le serveur. Votre voix passe entre ce téléphone et OpenAI, et OpenAI dit les réponses de l’agent. Il faut un serveur compatible ; les autres serveurs utilisent la voix de ce téléphone.",
   "mobile.settings.voice.gptLive.automatic": "Automatique",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI parle avec cette voix lors de votre prochaine conversation vocale. Avec Automatique, OpenAI choisit la voix.",
+    "OpenAI parle avec cette voix lors de votre prochaine conversation vocale. Avec Automatique, OpenAI choisit la voix. Un agent qui a sa propre voix dans Conversation vocale utilise cette voix.",
   "mobile.settings.voice.gptLive.serversTitle": "Serveurs",
   "mobile.settings.voice.gptLive.serversFooter":
     "Touchez un serveur qui a besoin d’une connexion pour connecter Codex à un compte ChatGPT. Seuls un propriétaire ou un admin voient la connexion d’un serveur.",
@@ -770,7 +767,7 @@ export const messages = {
   "mobile.settings.invite.unavailable": "Les liens d’invitation ne sont pas disponibles sur ce serveur de comptes.",
   "mobile.settings.voice.cues.title": "Sons de début et de fin",
   "mobile.settings.voice.cues.footer":
-    "Joue un son court quand une conversation vocale commence et quand elle se termine.",
+    "Joue un son court quand une conversation vocale commence, quand elle se termine et chaque fois que c'est à vous de parler.",
   "mobile.settings.voice.profile.title": "Seulement ma voix",
   "mobile.settings.voice.profile.on": "Activé",
   "mobile.settings.voice.profile.off": "Désactivé",

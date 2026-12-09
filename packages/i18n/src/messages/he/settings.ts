@@ -555,6 +555,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "ששת החודשים האחרונים שלי עם OpenBot",
   "settings.profile.activity.title": "פעילות במחשב הזה",
+  "settings.profile.activity.serverTitle": "פעילות ב-{server}",
   "settings.profile.activity.activeDays": {
     one: "יום פעיל אחד בשנה האחרונה",
     two: "שני ימים פעילים בשנה האחרונה",
@@ -591,6 +592,50 @@ export const messages = {
   "settings.profile.account.title": "חשבון",
   "settings.profile.email.title": "אימייל",
   "settings.profile.email.description": "משמש להתחברות ל-OpenBot.",
+  "settings.profile.deletion.title": "מחיקת החשבון",
+  "settings.profile.deletion.description":
+    "OpenBot מוחק את החשבון שלך {days} ימים אחרי האישור. עד אז אפשר לבטל את המחיקה.",
+  "settings.profile.deletion.paidPlans": {
+    one: "יש לך תוכנית אחת בתשלום. יש לבטל אותה בחיוב ולהמתין עד שתקופת התשלום שלה תסתיים.",
+    two: "יש לך שתי תוכניות בתשלום. יש לבטל אותן בחיוב ולהמתין עד שתקופת התשלום שלהן תסתיים.",
+    other: "יש לך {count} תוכניות בתשלום. יש לבטל אותן בחיוב ולהמתין עד שתקופת התשלום שלהן תסתיים.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "יש לך שרת אחד שאנשים אחרים משתמשים בו. יש להסיר את האנשים האחרים, או להעביר את השרת לבעלים חדשים.",
+    two: "יש לך שני שרתים שאנשים אחרים משתמשים בהם. יש להסיר את האנשים האחרים, או להעביר את השרתים לבעלים חדשים.",
+    other: "יש לך {count} שרתים שאנשים אחרים משתמשים בהם. יש להסיר את האנשים האחרים, או להעביר את השרתים לבעלים חדשים.",
+  },
+  "settings.profile.deletion.openBilling": "פתיחת חיוב",
+  "settings.profile.deletion.action": "מחיקת החשבון",
+  "settings.profile.deletion.scheduledTitle": "המחיקה מתוזמנת",
+  "settings.profile.deletion.daysLeft": { one: "בעוד יום אחד", two: "בעוד יומיים", other: "בעוד {count} ימים" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot ימחק את החשבון שלך ב-{date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "אם בתאריך הזה עדיין יש לך תוכנית בתשלום או שרת שאנשים אחרים משתמשים בו, OpenBot מבטל את המחיקה.",
+  "settings.profile.deletion.cancel": "ביטול המחיקה",
+  "settings.profile.deletion.cancelled": "מחיקת החשבון בוטלה. החשבון שלך נשאר.",
+  "settings.profile.deletion.loadFailed": "לא ניתן לטעון את מצב מחיקת החשבון.",
+  "settings.profile.deletion.scheduleFailed": "לא ניתן לתזמן את מחיקת החשבון. יש לנסות שוב.",
+  "settings.profile.deletion.scheduleBlocked":
+    "אי אפשר למחוק את החשבון עכשיו. יש לך תוכנית בתשלום או שרת שאנשים אחרים משתמשים בו.",
+  "settings.profile.deletion.cancelFailed": "לא ניתן לבטל את מחיקת החשבון. יש לנסות שוב.",
+  "settings.profile.deletion.dialog.title": "למחוק את החשבון שלך?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot מוחק את החשבון שלך {days} ימים אחרי האישור. עד אז אפשר לבטל את המחיקה.",
+  "settings.profile.deletion.dialog.timeline": "מה קורה",
+  "settings.profile.deletion.dialog.today": "היום",
+  "settings.profile.deletion.dialog.todayDetail": "המחיקה מתוזמנת. החשבון נשאר מחובר, ואפשר לבטל את המחיקה בהגדרות.",
+  "settings.profile.deletion.dialog.endDetail": "OpenBot מוחק את החשבון. אחרי התאריך הזה אי אפשר לשחזר אותו.",
+  "settings.profile.deletion.dialog.deleted": "נמחק",
+  "settings.profile.deletion.dialog.deletedProfile": "הפרופיל, השם והתמונה שלך",
+  "settings.profile.deletion.dialog.deletedSessions": "ההתחברויות שלך בכל המחשבים והטלפונים",
+  "settings.profile.deletion.dialog.deletedServers":
+    "החיבור של השרתים שלך ל-OpenBot, החברויות שלך וההזמנות הפתוחות שלך",
+  "settings.profile.deletion.dialog.kept": "נשמר",
+  "settings.profile.deletion.dialog.keptLocal": "סוכנים, צ'אטים וקבצים במחשבים ובשרתים שלך. הם אף פעם לא יצאו מהם.",
+  "settings.profile.deletion.dialog.keptInvoices": "חשבוניות, כי החוק מחייב אותן.",
+  "settings.profile.deletion.dialog.hold": "לחיצה ארוכה למחיקת החשבון",
+  "settings.profile.deletion.dialog.holdHint": "יש להחזיק את הכפתור לחוץ במשך 2 שניות.",
   "settings.profile.sessions.title": "סשנים של החשבון",
   "settings.profile.sessions.description":
     "סשנים נשארים מחוברים עד להתנתקות או לניתוק שלהם. ניתוק מסיים גם את החיבורים המרוחקים הפעילים של החשבון הזה.",
@@ -764,8 +809,8 @@ export const messages = {
   "settings.voice.language.description": "השפה שבה מדברים. אוטומטי מזהה אותה מההקלטה.",
   "settings.voice.language.modelLanguages":
     "השפה שבה מדברים. המודל הזה מכיר רק את השפות האלה ואינו מזהה את השפה בעצמו.",
-  "settings.voice.language.modelDetects":
-    "Parakeet מזהה בעצמו את השפה המדוברת. כדי להגדיר שפה, יש להשתמש ב-Whisper, ב-Cohere או ב-ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet מזהה בעצמו את השפה המדוברת. אם הוא כותב בשפה הלא נכונה, יש לבחור כאן את השפה שלך. ההכתבה תשתמש אז ב-Whisper large-v3 turbo ({size}), והטקסט יופיע רק אחרי שעוצרים.",
   "settings.voice.language.englishOnly":
     "Bark מזהה אנגלית בלבד. כדי להגדיר שפה, יש להשתמש ב-Whisper, ב-Cohere או ב-ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -1022,6 +1067,8 @@ export const messages = {
   "settings.transfer.copy.new": "חדש",
   "settings.transfer.copy.notCopied":
     "גם הערוצים שלהם, זרימות השגרה, תהליכי העבודה ותיקיית Shared מועתקים. מפתחות API, התחברויות, מחברים והיסטוריית צ׳אט לא מועתקים. יש להגדיר אותם מחדש בשרת השני.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "גם הערוצים שלהם, זרימות השגרה ותהליכי העבודה מועתקים. מפתחות API, התחברויות, מחברים והיסטוריית צ׳אט לא מועתקים. יש להגדיר אותם מחדש בשרת השני.",
   "settings.transfer.copy.submit": { one: "העתקת סוכן אחד", two: "העתקת שני סוכנים", other: "העתקת {count} סוכנים" },
   "settings.transfer.copy.duplicatesTitle": "להעתיק סוכנים כפולים?",
   "settings.transfer.copy.duplicatesDescription":

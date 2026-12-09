@@ -9,6 +9,7 @@ export const messages = {
   "menu.zoomIn": "تكبير",
   "menu.zoomOut": "تصغير",
   "menu.closeDeveloperTools": "إغلاق أدوات المطوّرين",
+  "menu.copyEmailAddress": "نسخ عنوان البريد الإلكتروني",
   "menu.copyLink": "نسخ الرابط",
   "menu.copyImage": "نسخ الصورة",
   "menu.quit": "إنهاء OpenBot",

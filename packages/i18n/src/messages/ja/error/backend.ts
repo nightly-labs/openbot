@@ -7,6 +7,8 @@ export const messages = {
   "error.backend.creditsHoldAdminOnly":
     "エージェントのクレジット使用を許可できるのは、このサーバーのオーナーまたは管理者のみです。",
   "error.backend.creditsHoldShort": "クレジットがまだ足りません。",
+  "error.backend.creditsHoldAgentsOff":
+    "このサーバーのエージェントはクレジットを使えません。サーバーのオーナーまたは管理者にオンにしてもらってください。",
   "error.backend.webhookRouteLimit": "1 つのホストの Webhook ルーティンは最大 {limit} 個です。",
   "error.backend.webhookSettingsInvalid": "Webhook の設定を確認して、もう一度お試しください。",
   "error.backend.webhookSenderSecretInvalid":
@@ -127,6 +129,8 @@ export const messages = {
     "この依頼はルーティングのコンテキスト上限を超えています。メンバーを選択するか、短い依頼を送信してください。",
   "error.backend.channelTaskMemberRequired": "このタスクのメンバーを選択してください。",
   "error.backend.channelTaskStopped": "停止しました。このタスクを続行するか、再割り当てしてください。",
+  "error.backend.channelSteerUnconfirmed":
+    "エージェントは新しいメッセージを受け取ったことを確認していません。最後の返信を確認してから、このタスクを続行するか再割り当てしてください。",
   "error.backend.channelRoutingUnreadable":
     "リーダーがこのメッセージを振り分けられませんでした。メンバーに再割り当てしてください。",
   "error.backend.channelRoutingFailed": "ルーティングに失敗しました。メンバーを選択するか、もう一度お試しください。",
@@ -319,6 +323,10 @@ export const messages = {
     "サーバーは、サインインに使ったアカウントを拒否しました。このアカウントがサービスを使えるか確認してください。別のアカウントを使うには、サインアウトしてからもう一度サインインしてください。",
   "error.backend.mcpSignInClientRefused":
     "サインインの完了時に、サインインサーバーが OpenBot を受け付けませんでした。もう一度サインインしてください。OpenBot はサーバーに再登録します。",
+  "error.backend.googleSignInNeedsAccount":
+    "先に OpenBot アカウントにサインインしてください。Google へのサインインを完了するために必要です。",
+  "error.backend.googleSignInUnavailable":
+    "OpenBot は Google へのサインインを完了できませんでした。後でもう一度お試しください。",
   "error.backend.mcpSignInAppRefused":
     "サインインサーバーがこのサーバーのサインインアプリを受け付けませんでした。サインインアプリのクライアント ID とクライアントシークレットを確認してから、もう一度サインインしてください。",
   "error.backend.mcpSignInAppSecretMissing":
@@ -500,6 +508,14 @@ export const messages = {
     "サイト、またはこのブラウザープロファイルのプロキシが応答なしで接続を閉じたため、ページを開けませんでした。どのサイトも開けない場合は、プロファイルのプロキシを確認してください。",
   "error.backend.browserProxyComputerUnreachable":
     "このプロファイルが使うコンピューターが応答しないため、ページを開けませんでした。",
+  "error.backend.browserProxyMemberComputerOffline":
+    "{name} のコンピューターがオフラインのため、ページを開けませんでした。そのコンピューターで OpenBot を開いてください。オーナーまたは管理者は、このブラウザープロファイルのプロキシを「自動」に変更することもできます。",
+  "error.backend.browserProxyComputerOffline":
+    "このプロファイルが使うコンピューターがオフラインのため、ページを開けませんでした。そのコンピューターで OpenBot を開いてください。オーナーまたは管理者は、このブラウザープロファイルのプロキシを「自動」に変更することもできます。",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "このプロファイルが使うコンピューターがこのサイトを見つけられないため、ページを開けませんでした。アドレスを確認してください。どのサイトも開かない場合は、そのコンピューターのインターネット接続を確認してください。",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "このサイトがこのプロファイルの使うコンピューターに応答しないため、ページを開けませんでした。あとでもう一度お試しください。どのサイトも開かない場合は、そのコンピューターのインターネット接続を確認してください。",
   "error.backend.browserProxyComputerLocalAddress":
     "このプロファイルが使うコンピューターは公開サイトだけを開きます。ローカルネットワーク上のアドレスは開かないため、ページを開けませんでした。",
   "error.backend.browserCertificateUntrusted":
@@ -571,4 +587,15 @@ export const messages = {
   "error.backend.taskRemoteUnsupported": "タスクは、このコンピューター上のエージェントでのみ利用できます。",
   "error.backend.taskMessageFailed": "OpenBot はタスクにメッセージを送信できませんでした。後でもう一度お試しください。",
   "error.backend.taskStartFailed": "OpenBot はタスクを開始できませんでした。代わりにこのターンで作業してください。",
+  "error.backend.uiBlockActionRunning": "OpenBot はまだ処理中です。完了するまでお待ちください。",
+  "error.backend.gmailDraftChanged":
+    "OpenBot が表示した後に下書きが変更されたため、送信されませんでした。もう一度表示するようエージェントに依頼してください。",
+  "error.backend.gmailSendFailed": "Gmail は下書きを送信しませんでした: {reason}",
+  "error.backend.memorySourceSignedOut":
+    "このエージェントは {name} にサインインしていません。あなたの設定でもう一度サインインするようユーザーに依頼してください。",
+  "error.backend.webhookDomainInvalid": "ドメイン名を入力してください。例: hooks.example.com。",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot は https://{domain} に接続できませんでした。DNS レコードと TLS 証明書を確認して、もう一度お試しください。",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} は Webhook リクエストを変更せずに hooks.openbot.run へ送っていません。プロキシを確認して、もう一度お試しください。",
 } as const satisfies PartialTranslation<typeof source>;

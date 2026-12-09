@@ -85,7 +85,7 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "Quando {model} atinge o limite de uso antes de {name} começar a escrever, {name} pergunta qual modelo você quer usar.",
   "agentSettings.backupModels.introAutomatic":
-    "Quando {model} atinge o limite de uso, {name} troca para o primeiro modelo disponível na ordem. {name} também troca quando {model} falha por um erro do provedor antes de {name} começar a escrever.",
+    "Quando {model} atinge o limite de uso ou de gastos, {name} troca para o primeiro modelo disponível na ordem. {name} também troca quando {model} falha por um erro do provedor antes de {name} começar a escrever.",
   "agentSettings.backupModels.ask": "Perguntar antes de trocar",
   "agentSettings.backupModels.order": "Ordem",
   "agentSettings.backupModels.listLabel": "Modelos de reserva, em ordem",
@@ -252,6 +252,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "Memória do OpenBot",
   "agentSettings.builtinMemory.description":
     "O agente salva e lê as próprias memórias. Desative para usar só um app de memória, como o Mem0. As memórias salvas continuam.",
+  "agentSettings.memorySource.title": "Memória",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "Desativada",
+  "agentSettings.memorySource.account": "Conta {name}",
+  "agentSettings.memorySource.signedIn": "Conectado",
+  "agentSettings.memorySource.signIn": "Entrar",
+  "agentSettings.memorySource.signingIn": "Entrando",
+  "agentSettings.memorySource.signInTitle": "Entrar no {name} para {agent}",
+  "agentSettings.memorySource.signInDescription":
+    "{agent} salva e encontra as memórias na sua conta {name}. Cada agente usa o próprio login. As memórias que o OpenBot salvou continuam.",
+  "agentSettings.memorySource.readFailed": "Não foi possível ler a configuração de memória.",
   "agentSettings.browserProfile.label": "Perfil do navegador",
   "agentSettings.browserProfile.shared": "Compartilhado",
   "agentSettings.browserProfile.agent": "Somente este agente",

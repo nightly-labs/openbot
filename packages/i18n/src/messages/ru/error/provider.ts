@@ -390,6 +390,8 @@ export const messages = {
     "Сервис Grok перегружен или выдаёт ошибку. Повторите попытку через несколько минут или выберите другую модель.",
   "error.provider.grokConnectionFailed":
     "Grok не может подключиться к своему сервису. Проверьте подключение к интернету и отправьте сообщение ещё раз.",
+  "error.provider.grokRefused":
+    "Модель Grok отказалась выполнить этот запрос. Измените запрос или выберите другую модель для этого агента, затем попробуйте ещё раз.\n{detail}",
   "error.provider.antigravityRemoteWindowsSignIn":
     "На хосте с Windows Gemini открывает страницу Google на самом хосте. Подключите Gemini на компьютере-хосте.",
   "error.provider.cursorArchivePath": "В архиве Cursor неожиданный файл.",
@@ -401,6 +403,8 @@ export const messages = {
   "error.provider.cursorSignIn": "Войдите через Cursor или задайте CURSOR_API_KEY, чтобы использовать Cursor.",
   "error.provider.cursorSignInUnusable":
     "Cursor не смог подключиться к своему серверу с вашим входом. Проверьте подключение к интернету, затем снова войдите в Cursor.",
+  "error.provider.copilotAccountRefused":
+    "GitHub не разрешает этой учётной записи использовать Copilot CLI. Повторный вход не поможет. Попросите администратора вашей организации GitHub включить политику Copilot CLI или проверьте свой план Copilot.",
   "error.provider.cursorNoModels":
     "Cursor не прислал список моделей. Выберите «Подключить», чтобы снова войти в Cursor. Если это сообщение не исчезает, проверьте, что ваш тариф Cursor включает модели.",
   "error.provider.geminiNoModels":
@@ -446,6 +450,10 @@ export const messages = {
   "error.provider.usageLimitReached": "Аккаунт достиг лимита использования.",
   "error.provider.claudeContextFull":
     "Этот чат стал слишком длинным для Claude. OpenBot начал новую сессию Claude Code с историей чата. Повторите попытку.",
+  "error.provider.codexContextFull":
+    "Этот чат стал слишком длинным для {provider}. OpenBot начал новый сеанс {provider} с недавней историей чата. Отправьте сообщение ещё раз. Если это сообщение появится снова, откройте настройки агента и начните новый чат.",
+  "error.provider.codexContextRestarted":
+    "Этот чат стал слишком длинным для {provider}. OpenBot начал новый сеанс {provider} с недавней историей чата и отправил ваше сообщение ещё раз.",
   "error.provider.claudeApiKeyNoCredit":
     "На API-ключе Anthropic нет кредитов API. Тариф Claude не оплачивает запросы с API-ключом. Пополните кредиты в Anthropic Console или войдите в Claude в настройках и выберите аккаунт Claude в меню моделей агента.",
   "error.provider.claudeAccountNoCredit":

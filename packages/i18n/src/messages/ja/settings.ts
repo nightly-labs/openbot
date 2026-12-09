@@ -569,6 +569,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "OpenBot と過ごした直近 6 か月",
   "settings.profile.activity.title": "このコンピューターでのアクティビティ",
+  "settings.profile.activity.serverTitle": "{server} でのアクティビティ",
   "settings.profile.activity.activeDays": {
     other: "過去 1 年間のアクティブな日: {count} 日",
   },
@@ -603,6 +604,48 @@ export const messages = {
   "settings.profile.account.title": "アカウント",
   "settings.profile.email.title": "メールアドレス",
   "settings.profile.email.description": "OpenBot へのサインインに使います。",
+  "settings.profile.deletion.title": "アカウントを削除",
+  "settings.profile.deletion.description":
+    "確認から {days} 日後に OpenBot がアカウントを削除します。それまではキャンセルできます。",
+  "settings.profile.deletion.paidPlans": {
+    other: "{count} 件のプランを支払い中です。お支払いで解約し、支払い済みの期間が終わるまでお待ちください。",
+  },
+  "settings.profile.deletion.sharedServers": {
+    other:
+      "ほかの人が使っているサーバーを {count} 台所有しています。ほかの人を削除するか、サーバーを新しいオーナーに譲渡してください。",
+  },
+  "settings.profile.deletion.openBilling": "お支払いを開く",
+  "settings.profile.deletion.action": "アカウントを削除",
+  "settings.profile.deletion.scheduledTitle": "削除が予定されています",
+  "settings.profile.deletion.daysLeft": { other: "{count} 日後" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot は {date}にアカウントを削除します。",
+  "settings.profile.deletion.scheduledBlocked":
+    "その日にまだプランを支払っているか、ほかの人が使っているサーバーを所有している場合、OpenBot は削除をキャンセルします。",
+  "settings.profile.deletion.cancel": "削除をキャンセル",
+  "settings.profile.deletion.cancelled": "アカウントの削除をキャンセルしました。アカウントはそのまま残ります。",
+  "settings.profile.deletion.loadFailed": "アカウント削除の状態を読み込めませんでした。",
+  "settings.profile.deletion.scheduleFailed": "アカウントの削除を予定できませんでした。もう一度お試しください。",
+  "settings.profile.deletion.scheduleBlocked":
+    "今はアカウントを削除できません。プランを支払っているか、ほかの人が使っているサーバーを所有しています。",
+  "settings.profile.deletion.cancelFailed": "アカウントの削除をキャンセルできませんでした。もう一度お試しください。",
+  "settings.profile.deletion.dialog.title": "アカウントを削除しますか？",
+  "settings.profile.deletion.dialog.description":
+    "確認から {days} 日後に OpenBot がアカウントを削除します。それまではキャンセルできます。",
+  "settings.profile.deletion.dialog.timeline": "この後の流れ",
+  "settings.profile.deletion.dialog.today": "今日",
+  "settings.profile.deletion.dialog.todayDetail":
+    "削除が予定されます。サインインしたままで、設定からキャンセルできます。",
+  "settings.profile.deletion.dialog.endDetail": "OpenBot がアカウントを削除します。この日以降は元に戻せません。",
+  "settings.profile.deletion.dialog.deleted": "削除されるもの",
+  "settings.profile.deletion.dialog.deletedProfile": "プロフィール、名前、写真",
+  "settings.profile.deletion.dialog.deletedSessions": "すべてのコンピューターとスマートフォンでのサインイン",
+  "settings.profile.deletion.dialog.deletedServers": "サーバーと OpenBot の接続、メンバーシップ、未承認の招待",
+  "settings.profile.deletion.dialog.kept": "残るもの",
+  "settings.profile.deletion.dialog.keptLocal":
+    "コンピューターとサーバー上のエージェント、チャット、ファイル。これらが外部に出たことはありません。",
+  "settings.profile.deletion.dialog.keptInvoices": "請求書（法律で保管が義務付けられているため）。",
+  "settings.profile.deletion.dialog.hold": "長押ししてアカウントを削除",
+  "settings.profile.deletion.dialog.holdHint": "ボタンを 2 秒間押し続けてください。",
   "settings.profile.sessions.title": "アカウントのセッション",
   "settings.profile.sessions.description":
     "セッションは、ログアウトするか接続を解除するまでサインインしたままです。接続を解除すると、このアカウントのアクティブなリモート接続も終了します。",
@@ -776,8 +819,8 @@ export const messages = {
   "settings.voice.language.description": "話す言語です。「自動」は録音から言語を判別します。",
   "settings.voice.language.modelLanguages":
     "話す言語です。このモデルはこれらの言語のみに対応し、言語を自動で判別しません。",
-  "settings.voice.language.modelDetects":
-    "Parakeet は話している言語を自動で判別します。言語を指定するには Whisper、Cohere または ElevenLabs を使用してください。",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet は話している言語を自動で判別します。違う言語で書かれる場合は、ここで言語を選んでください。音声入力は Whisper large-v3 turbo（{size}）を使い、テキストは停止後に表示されます。",
   "settings.voice.language.englishOnly":
     "Bark は英語のみ認識します。言語を指定するには Whisper、Cohere または ElevenLabs を使用してください。",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -1015,6 +1058,8 @@ export const messages = {
   "settings.transfer.copy.new": "新規",
   "settings.transfer.copy.notCopied":
     "エージェントのチャンネル、ルーティンフロー、ワークフロー、共有フォルダーもコピーされます。API キー、サインイン、コネクタ、チャット履歴はコピーされません。別のサーバーで設定し直してください。",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "エージェントのチャンネル、ルーティンフロー、ワークフローもコピーされます。API キー、サインイン、コネクタ、チャット履歴はコピーされません。別のサーバーで設定し直してください。",
   "settings.transfer.copy.submit": { other: "エージェント {count} 件をコピー" },
   "settings.transfer.copy.duplicatesTitle": "重複するエージェントをコピーしますか？",
   "settings.transfer.copy.duplicatesDescription":

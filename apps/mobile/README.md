@@ -355,6 +355,16 @@ start, and iOS suspends the app soon after the intent returns.
   runs the hidden intent Talk with Agent, which starts a voice conversation with that agent as Talk
   to Agent does. The message button of an agent runs the hidden intent Message Agent: it asks for
   the text and sends it to that agent as Send Message does, and the app does not open.
+- The waveform button of the "Ask your agent" Home Screen widget (`OpenBotAgentActions`) runs Talk
+  with Agent for the agent of Settings > Shortcuts, so the app does not open. A widget button runs
+  its intent in the widget extension, but iOS runs an `AudioRecordingIntent` or a
+  `LiveActivityIntent` in the app when the app has an intent with the same name. So
+  `plugins/with-widget-intents.js` adds a copy of Talk with Agent that does nothing
+  (`plugins/widget-intents`) to the widget extension. The `expo-widgets` patch gives the `target` of
+  a widget `Button` to the class `ExpoWidgetsIntentButtons` of that extension, which makes the intent
+  button. Before iOS 26 the button is a link that opens the app and starts the call there. The other
+  buttons of the widget open the chat and focus the composer, open the camera or the photos, or
+  start dictation.
 - Open Agent opens the app on the chat of the agent of Settings > Shortcuts. With no agent, it opens
   Settings > Shortcuts. It uses the same `ShortcutBridge` path as the card buttons.
 - Talk to Agent starts a voice conversation with the agent of Settings > Shortcuts. The user can
@@ -557,7 +567,17 @@ stays in the input. When enabled, the native menu on the plus button opens Files
 no separate paste button. The native multiline input grows to five lines, then scrolls internally;
 its height limit follows the system font scale. Large text pasted into the input becomes a text attachment.
 Photos, videos and other files pasted into the input become attachments through the local
-`modules/composer-paste` native module; Expo Go does not have it and pastes text only. Mobile uploads
+`modules/composer-paste` native module; Expo Go does not have it and pastes text only. On iPhone, the chat camera
+scans paper documents in its own preview: a patch of `expo-camera` finds the page in the preview with
+Vision (`documentDetection`, `onDocumentDetected`) and straightens each photo
+(`CameraView.correctDocumentAsync`). Android uses `CameraView.scanDocumentAsync` (the ML Kit document
+scanner of Google Play services). The same patch adds `zoomFactor`, `exposureBias` and
+`onCameraRangeChanged` for the dial. On iPhone it also adds Camera Control: `cameraControls` gives the
+system zoom and exposure sliders and the pickers, `onCameraControlChanged` sends their changes, and
+`captureButton` with `onCaptureButton` takes a photo when Camera Control or a volume button is pressed
+(`AVCaptureEventInteraction`). The iOS build uses precompiled Expo modules (`EXPO_USE_PRECOMPILED_MODULES`), which ignore a
+patch, so `expo.autolinking.ios.buildFromSource` and `expo.autolinking.android.buildFromSource` in
+`package.json` list `expo-camera`. Add each Expo module that a native patch changes to both lists. Mobile uploads
 use the released file-transfer protocol and are limited to 10 MB per file. Sending dismisses the
 keyboard. The gesture area covers the chat and uses the measured composer height for dismissal.
 The installed Keyboard Controller content-inset hit-test workaround enables scrolling in blank space.
@@ -809,7 +829,7 @@ accepts versionCodes up to `2100000000`. The Wear OS build stops when the phone 
 
 With `wear` selected, the workflow also builds the Wear OS app (`wear-production` profile) and
 uploads it to the Wear OS track of the same testing track:
-`wear:qa` for `internal` and `wear:alpha` for `alpha`. The Wear OS form factor and that track must
+`wear:internal` for `internal` and `wear:alpha` for `alpha`. The Wear OS form factor and that track must
 exist in Play Console first; else Google Play answers `Track not found`. A failed Wear OS upload does
 not stop the build record or the APK of the phone bundle. Upload the `android-wear-*` artifact in Play
 Console, on the Wear OS track, to avoid a new build.

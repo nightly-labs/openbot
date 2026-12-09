@@ -6,6 +6,7 @@ export const messages = {
   "error.backend.databaseIntegrity": "ฐานข้อมูล OpenBot ไม่ผ่านการตรวจสอบความสมบูรณ์",
   "error.backend.creditsHoldAdminOnly": "เฉพาะเจ้าของหรือผู้ดูแลของเซิร์ฟเวอร์นี้เท่านั้นที่อนุญาตให้เอเจนต์ใช้เครดิตได้",
   "error.backend.creditsHoldShort": "เครดิตยังไม่เพียงพอ",
+  "error.backend.creditsHoldAgentsOff": "เอเจนต์บนเซิร์ฟเวอร์นี้ใช้เครดิตไม่ได้ ขอให้เจ้าของหรือผู้ดูแลเซิร์ฟเวอร์เปิดใช้",
   "error.backend.webhookRouteLimit": "โฮสต์หนึ่งมีงานประจำแบบ webhook ได้ไม่เกิน {limit} รายการ",
   "error.backend.webhookSettingsInvalid": "ตรวจสอบการตั้งค่า webhook แล้วลองอีกครั้ง",
   "error.backend.webhookSenderSecretInvalid": "วางรหัสลับสำหรับการลงนามจากผู้ส่งให้ครบถ้วน รหัสลับมี 16 ถึง 1024 อักขระและไม่มีช่องว่าง",
@@ -107,6 +108,8 @@ export const messages = {
   "error.backend.channelRoutingTooLong": "คำขอนี้เกินขีดจำกัดบริบทของการกำหนดเส้นทาง เลือกสมาชิกหรือส่งคำขอที่สั้นลง",
   "error.backend.channelTaskMemberRequired": "เลือกสมาชิกสำหรับงานนี้",
   "error.backend.channelTaskStopped": "หยุดแล้ว ทำต่อหรือมอบหมายงานนี้ใหม่",
+  "error.backend.channelSteerUnconfirmed":
+    "เอเจนต์ไม่ได้ยืนยันว่าได้รับข้อความใหม่ของคุณ ตรวจสอบคำตอบล่าสุดของเอเจนต์ แล้วดำเนินการต่อหรือมอบหมายงานนี้ใหม่",
   "error.backend.channelRoutingUnreadable": "หัวหน้าช่องกำหนดเส้นทางข้อความนี้ไม่ได้ มอบหมายให้สมาชิกใหม่",
   "error.backend.channelRoutingFailed": "การกำหนดเส้นทางล้มเหลว เลือกสมาชิกหรือลองอีกครั้ง",
   "error.backend.channelLeadTimedOut": "หัวหน้าช่องไม่ตอบภายในเวลาที่กำหนด เลือกสมาชิกหรือลองอีกครั้ง",
@@ -264,6 +267,8 @@ export const messages = {
     "เซิร์ฟเวอร์ปฏิเสธบัญชีที่คุณใช้ลงชื่อเข้าใช้ ตรวจสอบว่าบัญชีนี้ใช้บริการได้ หากต้องการใช้บัญชีอื่น ให้ออกจากระบบ แล้วลงชื่อเข้าใช้อีกครั้ง",
   "error.backend.mcpSignInClientRefused":
     "เซิร์ฟเวอร์ลงชื่อเข้าใช้ไม่ยอมรับ OpenBot ตอนทำการลงชื่อเข้าใช้ให้เสร็จ ลงชื่อเข้าใช้อีกครั้ง: OpenBot จะลงทะเบียนกับเซิร์ฟเวอร์ใหม่",
+  "error.backend.googleSignInNeedsAccount": "ลงชื่อเข้าใช้บัญชี OpenBot ก่อน OpenBot ต้องใช้บัญชีนี้เพื่อลงชื่อเข้าใช้ Google ให้เสร็จ",
+  "error.backend.googleSignInUnavailable": "OpenBot ลงชื่อเข้าใช้ Google ไม่สำเร็จ ลองอีกครั้งภายหลัง",
   "error.backend.mcpSignInAppRefused":
     "เซิร์ฟเวอร์ลงชื่อเข้าใช้ไม่ยอมรับแอปลงชื่อเข้าใช้ของเซิร์ฟเวอร์นี้ ตรวจสอบ client ID และ client secret ของแอปลงชื่อเข้าใช้ แล้วลงชื่อเข้าใช้อีกครั้ง",
   "error.backend.mcpSignInAppSecretMissing":
@@ -445,6 +450,14 @@ export const messages = {
   "error.backend.browserProfileProxyOrSiteClosed":
     "เว็บไซต์หรือพร็อกซีของโปรไฟล์เบราว์เซอร์นี้ปิดการเชื่อมต่อโดยไม่ตอบ จึงเปิดหน้าไม่ได้ หากเปิดเว็บไซต์ใดไม่ได้เลย ให้ตรวจสอบพร็อกซีของโปรไฟล์",
   "error.backend.browserProxyComputerUnreachable": "คอมพิวเตอร์ที่โปรไฟล์นี้ใช้ไม่ตอบ จึงเปิดหน้าไม่ได้",
+  "error.backend.browserProxyMemberComputerOffline":
+    "คอมพิวเตอร์ของ {name} ออฟไลน์อยู่ จึงเปิดหน้าไม่ได้ เปิด OpenBot บนคอมพิวเตอร์เครื่องนั้น เจ้าของหรือผู้ดูแลยังเปลี่ยนพร็อกซีของโปรไฟล์เบราว์เซอร์นี้เป็น “อัตโนมัติ” ได้ด้วย",
+  "error.backend.browserProxyComputerOffline":
+    "คอมพิวเตอร์ที่โปรไฟล์นี้ใช้ออฟไลน์อยู่ จึงเปิดหน้าไม่ได้ เปิด OpenBot บนคอมพิวเตอร์เครื่องนั้น เจ้าของหรือผู้ดูแลยังเปลี่ยนพร็อกซีของโปรไฟล์เบราว์เซอร์นี้เป็น “อัตโนมัติ” ได้ด้วย",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "คอมพิวเตอร์ที่โปรไฟล์นี้ใช้หาเว็บไซต์นี้ไม่พบ จึงเปิดหน้าไม่ได้ ตรวจสอบที่อยู่ หากไม่มีเว็บไซต์ใดเปิดได้ ให้ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตของคอมพิวเตอร์เครื่องนั้น",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "เว็บไซต์นี้ไม่ตอบคอมพิวเตอร์ที่โปรไฟล์นี้ใช้ จึงเปิดหน้าไม่ได้ ลองอีกครั้งภายหลัง หากไม่มีเว็บไซต์ใดเปิดได้ ให้ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตของคอมพิวเตอร์เครื่องนั้น",
   "error.backend.browserProxyComputerLocalAddress":
     "คอมพิวเตอร์ที่โปรไฟล์นี้ใช้เปิดได้เฉพาะเว็บไซต์สาธารณะ เปิดที่อยู่ในเครือข่ายภายในไม่ได้ จึงเปิดหน้าไม่ได้",
   "error.backend.browserCertificateUntrusted": "ใบรับรองความปลอดภัยของเว็บไซต์นี้ไม่น่าเชื่อถือ จึงเปิดหน้าไม่ได้",
@@ -509,4 +522,13 @@ export const messages = {
   "error.backend.taskRemoteUnsupported": "งานใช้ได้เฉพาะกับเอเจนต์บนคอมพิวเตอร์เครื่องนี้",
   "error.backend.taskMessageFailed": "OpenBot ไม่สามารถส่งข้อความถึงงานได้ ลองอีกครั้งภายหลัง",
   "error.backend.taskStartFailed": "OpenBot ไม่สามารถเริ่มงานได้ ทำงานในรอบนี้แทน",
+  "error.backend.uiBlockActionRunning": "OpenBot ยังทำสิ่งนี้อยู่ รอจนกว่าจะเสร็จ",
+  "error.backend.gmailDraftChanged": "ฉบับร่างเปลี่ยนไปหลังจาก OpenBot แสดงแล้ว จึงไม่ได้ส่ง ขอให้เอเจนต์แสดงอีกครั้ง",
+  "error.backend.gmailSendFailed": "Gmail ไม่ได้ส่งฉบับร่าง: {reason}",
+  "error.backend.memorySourceSignedOut": "{name} ยังไม่ได้ลงชื่อเข้าใช้สำหรับเอเจนต์นี้ ขอให้ผู้ใช้ลงชื่อเข้าใช้อีกครั้งในการตั้งค่าของคุณ",
+  "error.backend.webhookDomainInvalid": "ป้อนชื่อโดเมน เช่น hooks.example.com",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot เข้าถึง https://{domain} ไม่ได้ ตรวจสอบระเบียน DNS และใบรับรอง TLS แล้วลองอีกครั้ง",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} ไม่ได้ส่งคำขอเว็บฮุกไปยัง hooks.openbot.run โดยไม่เปลี่ยนแปลง ตรวจสอบพร็อกซีแล้วลองอีกครั้ง",
 } as const satisfies PartialTranslation<typeof source>;

@@ -7,6 +7,8 @@ export const messages = {
   "error.backend.creditsHoldAdminOnly":
     "Nur ein Eigentümer oder Admin dieses Servers kann Agenten erlauben, Credits zu verwenden.",
   "error.backend.creditsHoldShort": "Es sind noch nicht genug Credits vorhanden.",
+  "error.backend.creditsHoldAgentsOff":
+    "Agenten auf diesem Server können keine Credits verwenden. Bitte einen Eigentümer oder Admin des Servers, es einzuschalten.",
   "error.backend.webhookRouteLimit": "Ein Host kann höchstens {limit} Webhook-Routinen haben.",
   "error.backend.webhookSettingsInvalid": "Prüfe die Webhook-Einstellungen und versuche es erneut.",
   "error.backend.webhookSenderSecretInvalid":
@@ -130,6 +132,8 @@ export const messages = {
     "Diese Anfrage überschreitet die Kontextgrenze für die Zuweisung. Wähle ein Mitglied oder sende eine kürzere Anfrage.",
   "error.backend.channelTaskMemberRequired": "Wähle ein Mitglied für diese Aufgabe.",
   "error.backend.channelTaskStopped": "Gestoppt. Setze diese Aufgabe fort oder weise sie neu zu.",
+  "error.backend.channelSteerUnconfirmed":
+    "Der Agent hat nicht bestätigt, dass er deine neue Nachricht erhalten hat. Prüfe seine letzte Antwort, dann setze diese Aufgabe fort oder weise sie neu zu.",
   "error.backend.channelRoutingUnreadable":
     "Die Leitung konnte diese Nachricht nicht zuweisen. Weise sie einem Mitglied zu.",
   "error.backend.channelRoutingFailed": "Die Zuweisung ist fehlgeschlagen. Wähle ein Mitglied oder versuche es erneut.",
@@ -332,6 +336,10 @@ export const messages = {
     "Der Server hat das Konto abgelehnt, mit dem du dich angemeldet hast. Prüfe, ob dieses Konto den Dienst nutzen darf. Für ein anderes Konto melde dich ab und dann wieder an.",
   "error.backend.mcpSignInClientRefused":
     "Der Anmeldeserver hat OpenBot beim Abschluss der Anmeldung nicht akzeptiert. Melde dich erneut an: OpenBot registriert sich erneut beim Server.",
+  "error.backend.googleSignInNeedsAccount":
+    "Melde dich zuerst bei deinem OpenBot-Konto an. OpenBot braucht es, um eine Google-Anmeldung abzuschließen.",
+  "error.backend.googleSignInUnavailable":
+    "OpenBot konnte die Google-Anmeldung nicht abschließen. Versuche es später erneut.",
   "error.backend.mcpSignInAppRefused":
     "Der Anmeldeserver hat die Anmelde-App dieses Servers nicht akzeptiert. Prüfe die Client-ID und das Client-Secret der Anmelde-App und melde dich dann erneut an.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -519,6 +527,14 @@ export const messages = {
     "Die Website oder der Proxy dieses Browserprofils hat die Verbindung ohne Antwort geschlossen, daher wurde die Seite nicht geöffnet. Wenn sich keine Website öffnet, prüfe den Proxy des Profils.",
   "error.backend.browserProxyComputerUnreachable":
     "Der Computer dieses Profils antwortet nicht, daher wurde die Seite nicht geöffnet.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "Der Computer von {name} ist offline, daher wurde die Seite nicht geöffnet. Öffne OpenBot auf diesem Computer. Ein Inhaber oder Admin kann den Proxy dieses Browserprofils auch auf „Automatisch“ stellen.",
+  "error.backend.browserProxyComputerOffline":
+    "Der Computer dieses Profils ist offline, daher wurde die Seite nicht geöffnet. Öffne OpenBot auf diesem Computer. Ein Inhaber oder Admin kann den Proxy dieses Browserprofils auch auf „Automatisch“ stellen.",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "Der Computer dieses Profils findet diese Website nicht, daher wurde die Seite nicht geöffnet. Prüfe die Adresse. Wenn keine Website geöffnet wird, prüfe die Internetverbindung dieses Computers.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "Diese Website antwortet dem Computer dieses Profils nicht, daher wurde die Seite nicht geöffnet. Versuche es später erneut. Wenn keine Website geöffnet wird, prüfe die Internetverbindung dieses Computers.",
   "error.backend.browserProxyComputerLocalAddress":
     "Der Computer, den dieses Profil verwendet, öffnet nur öffentliche Websites. Adressen in einem lokalen Netzwerk öffnet er nicht, daher wurde die Seite nicht geöffnet.",
   "error.backend.browserCertificateUntrusted":
@@ -596,4 +612,15 @@ export const messages = {
     "OpenBot konnte die Nachricht nicht an die Aufgabe senden. Versuche es später erneut.",
   "error.backend.taskStartFailed":
     "OpenBot konnte die Aufgabe nicht starten. Erledige die Arbeit stattdessen in diesem Durchlauf.",
+  "error.backend.uiBlockActionRunning": "OpenBot führt das noch aus. Warte, bis es fertig ist.",
+  "error.backend.gmailDraftChanged":
+    "Der Entwurf hat sich geändert, nachdem OpenBot ihn gezeigt hat, und wurde nicht gesendet. Bitte den Agenten, ihn erneut zu zeigen.",
+  "error.backend.gmailSendFailed": "Gmail hat den Entwurf nicht gesendet: {reason}",
+  "error.backend.memorySourceSignedOut":
+    "{name} ist für diesen Agenten nicht angemeldet. Bitte den Nutzer, sich in deinen Einstellungen erneut anzumelden.",
+  "error.backend.webhookDomainInvalid": "Gib einen Domainnamen ein, zum Beispiel hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot konnte https://{domain} nicht erreichen. Prüfe den DNS-Eintrag und das TLS-Zertifikat und versuche es erneut.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} sendet Webhook-Anfragen nicht unverändert an hooks.openbot.run. Prüfe den Proxy und versuche es erneut.",
 } as const satisfies PartialTranslation<typeof source>;

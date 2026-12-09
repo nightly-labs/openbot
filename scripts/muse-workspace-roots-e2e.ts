@@ -7,6 +7,7 @@ import { EXPECTED_SCHEMA_FINGERPRINT } from "@muse-code/sdk";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MuseAgentClient } from "../src/backend/muse-client";
 import { type AppServerNotification, getString, isRecord } from "../src/backend/protocol";
+import { completeLines } from "./complete-lines";
 
 const phase = process.argv.slice(2)[0];
 assert.ok(
@@ -154,8 +155,7 @@ function running(pid: number): boolean {
 }
 
 async function entries(file: string): Promise<Entry[]> {
-  return (await readFile(file, "utf8"))
-    .split("\n")
+  return completeLines(await readFile(file, "utf8"))
     .filter(Boolean)
     .map((line: string) => JSON.parse(line));
 }

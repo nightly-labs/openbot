@@ -299,6 +299,10 @@ export const messages = {
   "routine.webhook.urlPending": "יוצר את נקודת הקצה…",
   "routine.webhook.urlPendingOffline": "יוצג כשהמארח יתחבר לממסר.",
   "routine.webhook.relayOffline": "המארח לא מחובר. בקשות לנקודת הקצה הזו ייכשלו עד שיתחבר.",
+  "routine.webhook.hostRemoved":
+    "ה-OpenBot הזה הוסר מהחשבון שלך, ולכן נקודת הקצה הזו הפסיקה לעבוד. יש לחבר אותו שוב כדי לקבל נקודת קצה חדשה ולמסור אותה לשולח.",
+  "routine.webhook.connectAgain": "חיבור מחדש",
+  "routine.webhook.connectAgainFailed": "לא ניתן לחבר שוב את ה-OpenBot הזה. יש לנסות שוב.",
   "routine.webhook.events": "אירועים",
   "routine.webhook.filterEvents": "סינון אירועים",
   "routine.webhook.eventsAll": "כל האירועים",
@@ -384,4 +388,12 @@ export const messages = {
   "routine.settings.discardDescription": "השינויים שלא נשמרו בשגרה הזו יאבדו.",
   "routine.settings.discardConfirm": "ביטול שינויים",
   "routine.settings.keepEditing": "המשך עריכה",
+  "routine.webhook.domainUse": "שימוש בדומיין משלך",
+  "routine.webhook.domainChange": "שינוי דומיין",
+  "routine.webhook.domainLabel": "דומיין ה-Webhook",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "פרוקסי בדומיין הזה חייב לשלוח כל בקשה ללא שינוי אל hooks.openbot.run. כל נקודות הקצה של Webhook בשרת הזה משתמשות בו. השאר ריק כדי להשתמש בברירת המחדל.",
+  "routine.webhook.domainChecking": "בודק את הדומיין…",
+  "routine.webhook.domainFailed": "לא ניתן לשמור את הדומיין.",
 } as const satisfies PartialTranslation<typeof source>;

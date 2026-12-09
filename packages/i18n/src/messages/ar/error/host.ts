@@ -32,5 +32,6 @@ export const messages = {
   "error.host.tenantShutdownTimeout": "انتهت مهلة إيقاف المستأجر. لم يبدأ استبدال التطبيق.",
   "error.host.tenantHealthMissing":
     "تقارير سلامة المستأجرين مفقودة أو غير سليمة بعد إعادة التشغيل. افحص جلسات المستأجرين قبل تحديث آخر.",
+  "error.host.sharedInstructionsInvalid": "هذا النص غير صالح أو طويل جدًا.",
   "error.host.personalityInvalid": "أسلوب الرد هذا غير معروف.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -7,6 +7,7 @@ export const messages = {
   "error.backend.databaseIntegrity": "OpenBot 資料庫未通過完整性校驗。",
   "error.backend.creditsHoldAdminOnly": "只有此伺服器的所有者或管理員可以允許助手使用點數。",
   "error.backend.creditsHoldShort": "點數還不夠。",
+  "error.backend.creditsHoldAgentsOff": "此伺服器上的助手無法使用點數。請讓伺服器的所有者或管理員開啟。",
   "error.backend.webhookRouteLimit": "一台主機最多可有 {limit} 個 Webhook 自動化任務。",
   "error.backend.webhookSettingsInvalid": "請檢查 Webhook 設定後重試。",
   "error.backend.webhookSenderSecretInvalid": "請貼上傳送方提供的完整簽名金鑰。它包含 16 到 1024 個字元，且沒有空格。",
@@ -109,6 +110,8 @@ export const messages = {
   "error.backend.channelRoutingTooLong": "該請求超出路由上下文限制。請選擇成員，或傳送更短的請求。",
   "error.backend.channelTaskMemberRequired": "請為該任務選擇一位成員。",
   "error.backend.channelTaskStopped": "已停止。請繼續或重新分派該任務。",
+  "error.backend.channelSteerUnconfirmed":
+    "智慧體沒有確認收到你的新訊息。請檢視它的最後一條回覆，然後繼續或重新分派該任務。",
   "error.backend.channelRoutingUnreadable": "負責人無法分派這條訊息。請將其分派給一位成員。",
   "error.backend.channelRoutingFailed": "分派失敗。請選擇一位成員，或重試。",
   "error.backend.channelLeadTimedOut": "頻道主責沒有及時回答。請選擇一位成員，或重試。",
@@ -264,6 +267,8 @@ export const messages = {
     "伺服器拒絕了你登入所用的帳號。請確認該帳號可以使用此服務。要使用其他帳號，請先登出，再重新登入。",
   "error.backend.mcpSignInClientRefused":
     "完成登入時，登入伺服器未接受 OpenBot。請重新登入，OpenBot 會重新向伺服器註冊。",
+  "error.backend.googleSignInNeedsAccount": "請先登入你的 OpenBot 帳戶。OpenBot 需要它來完成 Google 登入。",
+  "error.backend.googleSignInUnavailable": "OpenBot 無法完成 Google 登入。請稍後重試。",
   "error.backend.mcpSignInAppRefused":
     "登入伺服器未接受該伺服器的登入應用。請檢查登入應用的用戶端 ID 和用戶端金鑰，然後重新登入。",
   "error.backend.mcpSignInAppSecretMissing":
@@ -429,6 +434,14 @@ export const messages = {
   "error.backend.browserProfileProxyOrSiteClosed":
     "網站或此瀏覽器設定檔的代理沒有應答就關閉了連線，因此頁面沒有開啟。如果所有網站都打不開，請檢查該設定檔的代理。",
   "error.backend.browserProxyComputerUnreachable": "此設定檔使用的電腦沒有響應，因此頁面沒有開啟。",
+  "error.backend.browserProxyMemberComputerOffline":
+    "{name} 的電腦已離線，因此頁面沒有開啟。請在那台電腦上開啟 OpenBot。所有者或管理員也可以把此瀏覽器設定檔的代理改為「自動」。",
+  "error.backend.browserProxyComputerOffline":
+    "此設定檔使用的電腦已離線，因此頁面沒有開啟。請在那台電腦上開啟 OpenBot。所有者或管理員也可以把此瀏覽器設定檔的代理改為「自動」。",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "此設定檔使用的電腦找不到此網站，因此頁面沒有開啟。請檢查地址。如果沒有任何網站能開啟，請檢查那台電腦的網際網路連線。",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "此網站沒有響應此設定檔使用的電腦，因此頁面沒有開啟。請稍後再試。如果沒有任何網站能開啟，請檢查那台電腦的網際網路連線。",
   "error.backend.browserProxyComputerLocalAddress":
     "此設定檔使用的電腦只開啟公共網站。它不開啟本機網路上的地址，因此頁面沒有開啟。",
   "error.backend.browserCertificateUntrusted": "此網站的安全證書不受信任，因此頁面沒有開啟。",
@@ -485,4 +498,12 @@ export const messages = {
   "error.backend.taskRemoteUnsupported": "任務僅適用於本電腦上的助手。",
   "error.backend.taskMessageFailed": "OpenBot 無法將訊息傳送給該任務，請稍後重試。",
   "error.backend.taskStartFailed": "OpenBot 無法啟動該任務，請改為在本輪對話中完成。",
+  "error.backend.uiBlockActionRunning": "OpenBot 仍在執行此操作。請等待完成。",
+  "error.backend.gmailDraftChanged": "OpenBot 顯示草稿後草稿已更改，因此未傳送。請讓智慧體再次顯示。",
+  "error.backend.gmailSendFailed": "Gmail 未傳送草稿：{reason}",
+  "error.backend.memorySourceSignedOut": "此助手尚未登入 {name}。請讓使用者在你的設定中重新登入。",
+  "error.backend.webhookDomainInvalid": "請輸入域名，例如 hooks.example.com。",
+  "error.backend.webhookDomainUnreachable": "OpenBot 無法訪問 https://{domain}。請檢查 DNS 記錄和 TLS 證書，然後重試。",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} 沒有將 Webhook 請求原樣傳送到 hooks.openbot.run。請檢查代理，然後重試。",
 } as const satisfies PartialTranslation<typeof source>;

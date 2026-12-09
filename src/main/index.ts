@@ -818,6 +818,7 @@ function registerIpcHandlers({
   hostTurnLimits,
   hostAgentLimit,
   serverPersonality,
+  serverSharedInstructions,
   promptCacheTtl,
   claudeUserSetup,
   cacheExpiryCompaction,
@@ -1119,6 +1120,7 @@ function registerIpcHandlers({
       hostTurnLimits,
       hostAgentLimit,
       serverPersonality,
+      serverSharedInstructions,
       agentMemoryLimit,
       memoryReview,
       skillLearning,
@@ -1208,6 +1210,7 @@ function registerIpcHandlers({
       modelVisibility,
       closeChatNotifications,
       creditAsks,
+      recapTimeZone: () => serverTimezone.get().timezone ?? "UTC",
     }),
     ...browserIpcHandlers({
       browserPictureInPicture,

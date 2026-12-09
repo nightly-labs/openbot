@@ -274,6 +274,10 @@ export const messages = {
   "routine.webhook.urlPendingOffline": "Aparece quando o computador anfitrião se conectar ao relay.",
   "routine.webhook.relayOffline":
     "O computador anfitrião está offline. Requisições a este endpoint falham até que ele se conecte.",
+  "routine.webhook.hostRemoved":
+    "Este OpenBot foi removido da sua conta, então este endpoint parou de funcionar. Conecte-o novamente para obter um endpoint novo e passe-o ao remetente.",
+  "routine.webhook.connectAgain": "Conectar de novo",
+  "routine.webhook.connectAgainFailed": "Não foi possível conectar este OpenBot de novo. Tente novamente.",
   "routine.webhook.events": "Eventos",
   "routine.webhook.filterEvents": "Filtrar eventos",
   "routine.webhook.eventsAll": "Todos os eventos",
@@ -342,4 +346,12 @@ export const messages = {
   "routine.settings.discardDescription": "As alterações não salvas nesta rotina serão perdidas.",
   "routine.settings.discardConfirm": "Descartar alterações",
   "routine.settings.keepEditing": "Continuar editando",
+  "routine.webhook.domainUse": "Usar seu próprio domínio",
+  "routine.webhook.domainChange": "Alterar domínio",
+  "routine.webhook.domainLabel": "Domínio do webhook",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "Um proxy neste domínio deve enviar cada solicitação sem alterações para hooks.openbot.run. Todos os endpoints de webhook deste servidor o usam. Deixe vazio para usar o padrão.",
+  "routine.webhook.domainChecking": "Verificando o domínio…",
+  "routine.webhook.domainFailed": "Não foi possível salvar o domínio.",
 } as const satisfies PartialTranslation<typeof source>;

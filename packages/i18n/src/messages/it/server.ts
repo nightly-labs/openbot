@@ -361,6 +361,10 @@ export const messages = {
   "server.settings.experimentalEmail": "Email",
   "server.settings.experimentalEmailDescription":
     "Mostra la pagina Email a tutti i membri e controlla le caselle per nuova posta. Se lo disattivi, gli account restano.",
+  "server.settings.experimentalEmailDefault": "Casella predefinita",
+  "server.settings.experimentalEmailDefaultDescription":
+    "La pagina Email si apre su questa casella. Le app di una versione precedente mostrano solo questa casella.",
+  "server.settings.experimentalMailboxEmpty": "Collega prima una casella.",
   "server.settings.agentDefaultsTitle": "Predefiniti degli agenti",
   "server.settings.threadsCard": "Thread e fuso orario",
   "server.settings.creditsCard": "Crediti",
@@ -423,6 +427,7 @@ export const messages = {
   "server.settings.signalHomePlaceSydney": "Sydney",
   "server.settings.signalHomePlaceSingapore": "Singapore",
   "server.settings.signalHomePlaceTokyo": "Tokyo",
+  "server.settings.signalHomePlaceSaoPaulo": "San Paolo",
   "server.settings.voiceModel.section": "Riconoscimento vocale",
   "server.settings.voiceModel.description":
     "Gli agenti su questo server usano questo modello per trascrivere l’audio dei video senza sottotitoli.",
@@ -765,6 +770,17 @@ export const messages = {
     "Naturale: gli agenti inviano brevi aggiornamenti mentre lavorano e la chat li mostra. Classico: gli agenti rispondono una sola volta, alla fine.",
   "server.settings.responseStyleNatural": "Naturale",
   "server.settings.responseStyleClassic": "Classico",
+  "server.settings.customBehavior": "Comportamento personalizzato",
+  "server.settings.customBehaviorDescription":
+    "Racconta a ogni agente chi sei e come deve comportarsi. Gli agenti usano questi testi anche nelle chat di ogni membro di questo server.",
+  "server.settings.aboutUser": "Su di me",
+  "server.settings.aboutUserResize": "Ridimensiona Su di me",
+  "server.settings.aboutUserPlaceholder": "Il tuo nome, il tuo lavoro e ciò che gli agenti devono sapere di te.",
+  "server.settings.sharedRules": "Regole per ogni agente",
+  "server.settings.sharedRulesResize": "Ridimensiona le regole",
+  "server.settings.sharedRulesPlaceholder":
+    "Ad esempio: scrivi in inglese britannico. Chiedi prima di inviare un’email.",
+  "server.settings.sharedInstructionsLoadFailed": "Impossibile caricare Su di me e le regole.",
   "server.settings.personalityLoadFailed": "Impossibile caricare la personalità del server.",
   "server.ownerTransfer.title": "Proprietà",
   "server.ownerTransfer.ownerTitle": "Sei il proprietario di questo server",

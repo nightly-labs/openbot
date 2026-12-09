@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -10,10 +10,12 @@ import {
   type ConversationMessage,
   type ConversationPage,
   decodeChannelSummaries,
+  isQueueSnapshot,
 } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
+import { INLINE_FILE_BODY_MAX_BYTES } from "@openbot/contracts/team-protocol/inline-file-bodies-v1";
 import { CHANNELS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
 import { AGENT_MESSAGES_SYNC_LOG } from "@openbot/contracts/team-protocol/sync-logs";
 import {
@@ -194,6 +196,7 @@ interface LinkCounts {
   syncEvents: Record<string, number>;
   eventResets: number;
   droppedSyncEvents: number;
+  filesFrames: number;
 }
 
 function linkClosed() {
@@ -230,7 +233,14 @@ class ClientLoopbackBridge extends TeamWebRtcBridge {
 }
 
 class LoopbackLink {
-  readonly counts: LinkCounts = { dials: 0, syncControls: {}, syncEvents: {}, eventResets: 0, droppedSyncEvents: 0 };
+  readonly counts: LinkCounts = {
+    dials: 0,
+    syncControls: {},
+    syncEvents: {},
+    eventResets: 0,
+    droppedSyncEvents: 0,
+    filesFrames: 0,
+  };
   readonly tickets = new Map<string, TicketClaims>();
   readonly peers = new Map<string, HostPeer>();
   readonly host = new HostLoopbackBridge(this);
@@ -256,6 +266,7 @@ class LoopbackLink {
     }
     if (message) this.counts.syncEvents[message.type] = (this.counts.syncEvents[message.type] ?? 0) + 1;
     if (frame?.type === "event-reset") this.counts.eventResets += 1;
+    if (channel === "files") this.counts.filesFrames += 1;
     return Effect.sync(() => queueMicrotask(() => this.client.emit("data", this.hostId, channel, data)));
   }
 
@@ -263,6 +274,7 @@ class LoopbackLink {
     const peerId = this.peerId;
     if (this.down || hostId !== this.hostId || !peerId) return linkClosed();
     const type = channel === "events" ? syncControlType(eventFrame(data)) : null;
+    if (channel === "files") this.counts.filesFrames += 1;
     if (type) this.counts.syncControls[type] = (this.counts.syncControls[type] ?? 0) + 1;
     return Effect.sync(() => queueMicrotask(() => this.host.emit("data", peerId, channel, data)));
   }
@@ -469,6 +481,7 @@ const sidebar = new SidebarLayoutStore(join(userData, "sidebar-layout.json"));
 const team = new TeamStore(join(userData, "openbot-team-server-v2.json"));
 let manager: Manager | undefined;
 let link: LoopbackLink | undefined;
+let clientTransport: InstanceType<typeof TeamWebRtcClientTransport> | undefined;
 let agents: AgentService | undefined;
 let server: InstanceType<typeof TeamApiServer> | undefined;
 let hostAgentCount = 1;
@@ -589,6 +602,33 @@ try {
         controlPlaneUrl: "https://account.invalid/",
         downloadHostLogo: unused,
         transferDirectory: join(root, "client-transfers"),
+      });
+      clientTransport = transport;
+      transport.pinHostKey(serverId, identity.publicKey);
+      await step("A queue read after reconnect keeps the host's welcome state", async () => {
+        const receipt = await runCauseEffect(
+          mailbox.enqueue({
+            sender: { kind: "user" },
+            recipientAgentIds: [agent.id],
+            text: "Welcome to OpenBot.",
+            welcome: true,
+          }),
+        );
+        const delivery = receipt.deliveries[0];
+        assert.ok(delivery);
+        const path = TEAM_API_ROUTES.agent.queue(agent.id);
+        await runCauseEffect(transport.requestResponse(serverId, TEAM_API_ROUTES.compatibility));
+        await runCauseEffect(transport.requestResponse(serverId, TEAM_API_ROUTES.compatibility));
+        await runCauseEffect(transport.disconnect(serverId));
+        const dialsBefore = loopback.counts.dials;
+        const queue = await runCauseEffect(transport.requestResponse(serverId, path));
+        assert.ok(loopback.counts.dials > dialsBefore, "The queue read did not reconnect.");
+        assert.equal(queue.status, 200);
+        assert.ok(isQueueSnapshot(queue.body));
+        assert.equal(queue.body.welcome, true);
+        await runCauseEffect(mailbox.cancel(agent.id, delivery.id));
+        await runCauseEffect(transport.disconnect(serverId));
+        return { welcome: queue.body.welcome, dials: loopback.counts.dials };
       });
       const target = new RemoteServerManager(join(userData, "remote-servers.json"), cipher, centralAccount, {
         appVersion: APP_VERSION,
@@ -864,11 +904,51 @@ try {
     }
   });
 
+  await step(
+    "A small attachment comes back in the rpc answer, and a large one still uses the files channel",
+    async () => {
+      assert.ok(agents, "The host agent service is not running.");
+      const small = randomBytes(64 * 1024);
+      const large = randomBytes(INLINE_FILE_BODY_MAX_BYTES + 1);
+      const [smallDraft, largeDraft] = await runCauseEffect(
+        agents.prepareImportedAttachments(
+          [],
+          [
+            { name: "small.bin", mimeType: "application/octet-stream", bytes: small },
+            { name: "large.bin", mimeType: "application/octet-stream", bytes: large },
+          ],
+          { preserveOnRestart: true },
+        ),
+      );
+      assert.ok(smallDraft && largeDraft, "The host did not store the attachments.");
+      const read = async (attachmentId: string) => {
+        const before = loopback.counts.filesFrames;
+        const answer = await runCauseEffect(
+          transport.requestResponse(serverId, TEAM_API_ROUTES.attachment(attachmentId)),
+        );
+        assert.ok(answer.file, "The answer has no file.");
+        return { bytes: Buffer.from(answer.file.bytes), filesFrames: loopback.counts.filesFrames - before };
+      };
+      const smallRead = await read(smallDraft.id);
+      const largeRead = await read(largeDraft.id);
+      assert.ok(smallRead.bytes.equals(small), "The inline attachment bytes differ.");
+      assert.equal(smallRead.filesFrames, 0, "The small attachment used the files channel.");
+      assert.ok(largeRead.bytes.equals(large), "The streamed attachment bytes differ.");
+      assert.ok(largeRead.filesFrames > 0, "The large attachment did not use the files channel.");
+      return {
+        inlineLimit: INLINE_FILE_BODY_MAX_BYTES,
+        small: { bytes: small.byteLength, filesFrames: smallRead.filesFrames },
+        large: { bytes: large.byteLength, filesFrames: largeRead.filesFrames },
+      };
+    },
+  );
+
   report.passed = true;
 } finally {
   for (const stop of [...openWaits]) stop();
   globalThis.fetch = realFetch;
   if (manager) await runCauseEffect(manager.stop()).catch(() => undefined);
+  else if (clientTransport) await runCauseEffect(clientTransport.stop()).catch(() => undefined);
   if (link) await link.close();
   if (server) await Effect.runPromise(server.stop()).catch(() => undefined);
   if (agents) await runCauseEffect(agents.stop()).catch(() => undefined);

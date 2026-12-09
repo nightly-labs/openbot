@@ -195,6 +195,15 @@ const WORD_JOINER = "\u2060";
 const LEFT_TO_RIGHT_ISOLATE = "\u2066";
 const POP_DIRECTIONAL_ISOLATE = "\u2069";
 
+const CHILD_GROUP_SIZE = 32;
+
+function childGroups<T>(values: T[]): T[][] {
+  const groups: T[][] = [];
+  for (let start = 0; start < values.length; start += CHILD_GROUP_SIZE)
+    groups.push(values.slice(start, start + CHILD_GROUP_SIZE));
+  return groups;
+}
+
 function sourceEntries<T>(values: T[], source: (value: T) => string) {
   let offset = 0;
   return values.map((value) => {
@@ -500,7 +509,6 @@ export function openMessageLink(url: string): void {
 
 export function openLinkUrl(url: string): void {
   void Linking.openURL(url).catch((error: unknown) => {
-    void haptics.notification("error");
     const { t } = currentText();
     showFailureAlert(
       error,
@@ -831,22 +839,29 @@ function MarkdownTable({ token, presentation }: { token: Tokens.Table; presentat
               cell(item, offset, column, header),
             )}
           </View>
-          {sourceEntries(token.rows, (row) => row.map((item) => item.text).join("|")).map(
-            ({ value: row, offset: rowOffset }, rowIndex) => (
-              <View
-                key={rowOffset}
-                className="flex-row"
-                style={{
-                  borderBottomWidth: rowIndex < token.rows.length - 1 ? 1 : 0,
-                  borderColor: rowLine,
-                }}
-              >
-                {sourceEntries(row, (item) => item.text).map(({ value: item, offset }, column) =>
-                  cell(item, offset, column, body),
-                )}
-              </View>
-            ),
-          )}
+          {childGroups(
+            sourceEntries(token.rows, (row) => row.map((item) => item.text).join("|")).map((entry, rowIndex) => ({
+              ...entry,
+              rowIndex,
+            })),
+          ).map((group) => (
+            <View key={group[0]?.offset} collapsable={false}>
+              {group.map(({ value: row, offset: rowOffset, rowIndex }) => (
+                <View
+                  key={rowOffset}
+                  className="flex-row"
+                  style={{
+                    borderBottomWidth: rowIndex < token.rows.length - 1 ? 1 : 0,
+                    borderColor: rowLine,
+                  }}
+                >
+                  {sourceEntries(row, (item) => item.text).map(({ value: item, offset }, column) =>
+                    cell(item, offset, column, body),
+                  )}
+                </View>
+              ))}
+            </View>
+          ))}
         </View>
       </ChatHorizontalScrollView>
     </View>
@@ -976,10 +991,19 @@ function MarkdownBlocks({
   inList?: boolean;
 }) {
   const blocks = useMemo(() => withDisplayMathBlocks(tokens), [tokens]);
+  const className = inList ? "min-w-0 gap-1.5" : "min-w-0 gap-2.5";
+  const entries = sourceEntries(blocks, (token) => token.raw);
+  const blockViews = (group: typeof entries) =>
+    group.map(({ value: token, offset }) => (
+      <MarkdownBlock key={offset} token={token} presentation={presentation} inList={inList} />
+    ));
   return (
-    <View className={inList ? "min-w-0 gap-1.5" : "min-w-0 gap-2.5"}>
-      {sourceEntries(blocks, (token) => token.raw).map(({ value: token, offset }) => (
-        <MarkdownBlock key={offset} token={token} presentation={presentation} inList={inList} />
+    <View className={className}>
+      {blockViews(entries.slice(0, CHILD_GROUP_SIZE))}
+      {childGroups(entries.slice(CHILD_GROUP_SIZE)).map((group) => (
+        <View key={group[0]?.offset} collapsable={false} className={className}>
+          {blockViews(group)}
+        </View>
       ))}
     </View>
   );

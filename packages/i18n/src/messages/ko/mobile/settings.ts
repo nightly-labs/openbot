@@ -66,7 +66,7 @@ export const messages = {
   "mobile.settings.sessions.title": "로그인한 기기",
   "mobile.settings.sessions.loading": "세션 불러오는 중…",
   "mobile.settings.sessions.refresh": "세션 새로 고침",
-  "mobile.settings.sessions.updateFailed": "계정 세션을 업데이트할 수 없었어요. 새로 고친 후 다시 시도해 주세요.",
+  "mobile.settings.sessions.loadFailed": "로그인된 기기를 불러올 수 없어요.",
   "mobile.settings.sessions.empty": "활성 계정 세션이 없어요.",
   "mobile.settings.sessions.row": "{kind} · 마지막 활동 {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · 마지막 활동 {date} · 이 기기",
@@ -75,6 +75,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectBody":
     "이 계정의 활성 원격 연결도 함께 종료돼요. 이 기기는 다시 로그인할 수 있어요.",
   "mobile.settings.sessions.disconnect": "연결 해제",
+  "mobile.settings.sessions.disconnectFailed": "기기 연결을 해제할 수 없어요.",
   "mobile.settings.dictation.footer":
     "음성 대화와 받아쓰기에서 휴대폰 음성 인식에 말하는 언어예요. 자동은 입력할 때 쓰는 키보드의 언어를 사용하고, 없으면 휴대전화 설정에서 지원되는 첫 번째 언어를 사용해요.",
   "mobile.settings.dictation.automatic": "자동",
@@ -277,7 +278,6 @@ export const messages = {
   "mobile.settings.notificationRules.channels": "채널",
   "mobile.settings.notificationRules.offline": "오프라인",
   "mobile.settings.notificationRules.loadFailed": "{server}의 알림 설정을 불러오지 못했어요.",
-  "mobile.settings.notificationRules.retry": "다시 시도",
   "mobile.settings.notificationRules.devicesTitle": "기기 간",
   "mobile.settings.notificationRules.awayOnly": "자리를 비웠을 때만 휴대폰으로 보내기",
   "mobile.settings.notificationRules.awayOnlyHint": "컴퓨터를 쓰는 동안 휴대폰은 조용해요.",
@@ -366,9 +366,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "사진을 원본 화질로 보내기",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "끄면 앱이 각 사진의 작은 사본(긴 쪽 최대 2048픽셀)을 보냅니다. 느린 연결에서도 더 빨리 도착합니다. 원본 사진을 보내려면 켜세요.",
-  "mobile.settings.conversations.fullScreenCamera": "전체 화면 카메라 사용",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "켜면 카메라가 확대/축소와 모든 렌즈를 쓸 수 있는 시스템 카메라로 열립니다. 끄면 채팅 안에 작은 카메라가 열립니다.",
   "mobile.settings.profile.nameUnsafe": "이름에서 줄바꿈과 제어 문자를 제거해 주세요.",
   "mobile.settings.profile.nameLength": "표시 이름은 3~20자로 입력해 주세요.",
   "mobile.settings.profile.saveFailed": "변경 사항을 저장할 수 없었어요. 다시 시도해 주세요.",
@@ -427,6 +424,7 @@ export const messages = {
   "mobile.settings.voice.unavailable":
     "이 버전의 앱은 답변을 소리 내어 읽을 수 없어요. 음성 대화를 쓰려면 앱을 업데이트하세요.",
   "mobile.settings.voice.removeFailed": "삭제하지 못했어요. 다시 시도하세요.",
+  "mobile.settings.voice.models.chooseFailed": "이 모델로 전환할 수 없어요. 다시 시도해 주세요.",
   "mobile.settings.voice.engine.title": "답변 음성",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -573,7 +571,7 @@ export const messages = {
     "에이전트와 음성 대화를 할 때 이 휴대폰 대신 GPT Live Voice가 듣고 말합니다. 서버를 실행하는 컴퓨터의 Codex(ChatGPT) 로그인을 사용합니다. 음성은 이 휴대폰과 OpenAI 사이를 오가며, OpenAI가 에이전트의 답변을 말합니다. 이를 지원하는 서버가 필요하며, 다른 서버는 이 휴대폰의 음성을 사용합니다.",
   "mobile.settings.voice.gptLive.automatic": "자동",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "다음 음성 대화에서 OpenAI가 이 음성으로 말합니다. 자동을 선택하면 OpenAI가 음성을 고릅니다.",
+    "다음 음성 대화에서 OpenAI가 이 음성으로 말합니다. 자동을 선택하면 OpenAI가 음성을 고릅니다. 음성 대화에 자기 음성이 있는 에이전트는 그 음성을 씁니다.",
   "mobile.settings.voice.gptLive.serversTitle": "서버",
   "mobile.settings.voice.gptLive.serversFooter":
     "로그인이 필요한 서버를 탭하면 Codex를 ChatGPT 계정에 연결할 수 있습니다. 서버의 로그인은 소유자나 관리자만 볼 수 있습니다.",
@@ -730,7 +728,8 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "초대 링크를 불러오지 못했습니다.",
   "mobile.settings.invite.unavailable": "이 계정 서버에서는 초대 링크를 사용할 수 없습니다.",
   "mobile.settings.voice.cues.title": "시작 및 종료 소리",
-  "mobile.settings.voice.cues.footer": "음성 대화가 시작되고 끝날 때 짧은 소리를 재생합니다.",
+  "mobile.settings.voice.cues.footer":
+    "음성 대화가 시작되고 끝날 때, 그리고 말할 차례가 될 때마다 짧은 소리를 재생합니다.",
   "mobile.settings.voice.profile.title": "내 목소리만",
   "mobile.settings.voice.profile.on": "켬",
   "mobile.settings.voice.profile.off": "끔",

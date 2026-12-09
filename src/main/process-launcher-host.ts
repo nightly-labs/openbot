@@ -52,9 +52,10 @@ function start(request: Extract<ProcessLauncherRequest, { kind: "spawn" }>, send
       spawnFailed: child.pid === undefined,
     }),
   );
+  child.on("exit", (code, signal) => send({ kind: "exit", id, code, signal }));
   child.on("close", (code, signal) => {
     children.delete(id);
-    send({ kind: "exit", id, code, signal });
+    send({ kind: "close", id, code, signal });
   });
 }
 

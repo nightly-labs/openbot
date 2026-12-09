@@ -35,6 +35,7 @@ import {
   keptIdSet,
   latestReadBoundaryMessage,
   projectChatMessages,
+  withCompactionMarker,
   withFailureReasons,
   withQuestionContext,
 } from "../model/chat-messages";
@@ -49,7 +50,7 @@ import { ChatView } from "./chat-view";
 import { useAgentBackdrops } from "./use-agent-backdrops";
 import { useBranchThread } from "./use-branch-thread";
 import { useChatQueue } from "./use-chat-queue";
-import { useComposerContextMeter } from "./use-context-usage";
+import { useComposerContextMeter, useContextCompaction } from "./use-context-usage";
 import { useCoveredByScreen } from "./use-covered-by-screen";
 import { useMessageDelete } from "./use-message-delete";
 import { useMessagePins } from "./use-message-pins";
@@ -212,9 +213,10 @@ export function MobileChatView({
     return live.length > 0 ? [...projected, ...live] : projected;
   }, [online, threadId, projected, threadWaits, agent.id]);
   const agentError = useAgentError(agent.serverId, agent.id);
+  const compaction = useContextCompaction({ serverId: agent.serverId, agentId: agent.id }, threadId);
   const messages = useMemo(
-    () => withFailureReasons(withLiveQuestions, queue.deliveries, agentError),
-    [withLiveQuestions, queue.deliveries, agentError],
+    () => withCompactionMarker(withFailureReasons(withLiveQuestions, queue.deliveries, agentError), compaction),
+    [withLiveQuestions, queue.deliveries, agentError, compaction],
   );
   const [historyLoadFailed, setHistoryLoadFailed] = useState(false);
   const [catchingUp, setCatchingUp] = useState(false);
@@ -523,6 +525,7 @@ export function MobileChatView({
       markRead={markRead}
       fetchHistory={fetchHistory}
       hasOlder={conversation?.pageInfo.hasOlder ?? false}
+      olderCursor={conversation?.pageInfo.olderCursor ?? null}
       olderLoading={conversation?.olderLoading ?? false}
       olderError={conversation?.olderError ?? false}
       loadOlder={loadOlder}

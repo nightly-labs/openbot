@@ -52,6 +52,16 @@ export const messages = defineMessages("error.marketplace", {
   "error.marketplace.secretInRoutine":
     'Remove the secret or email address from the routine "{name}" before publishing.',
   "error.marketplace.secretInSkill": 'Remove the secret or email address from the skill "{name}" before publishing.',
+  "error.marketplace.savedSecretInName":
+    "A word in the name is, or contains, a password or other secret that OpenBot keeps. Change that word or that secret, then publish again.",
+  "error.marketplace.savedSecretInTitle":
+    "A word in the title is, or contains, a password or other secret that OpenBot keeps. Change that word or that secret, then publish again.",
+  "error.marketplace.savedSecretInInstructions":
+    "A word in the instructions is, or contains, a password or other secret that OpenBot keeps. Change that word or that secret, then publish again.",
+  "error.marketplace.savedSecretInRoutine":
+    'A word in the routine "{name}" is, or contains, a password or other secret that OpenBot keeps. Change that word or that secret, then publish again.',
+  "error.marketplace.savedSecretInSkill":
+    'A word in the skill "{name}" is, or contains, a password or other secret that OpenBot keeps. Change that word or that secret, then publish again.',
   "error.marketplace.catalogLoadFailed": "The marketplace could not be loaded. Try again.",
   "error.marketplace.templateUnreadable": "This shared agent could not be read. Its owner may have removed it.",
 });

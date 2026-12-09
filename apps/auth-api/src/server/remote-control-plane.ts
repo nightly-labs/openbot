@@ -648,13 +648,6 @@ const INGRESS_ROUTE_QUERIES: Record<IngressTicketRoute, string> = {
     ORDER BY connected_at DESC LIMIT ?`,
 };
 
-type SignalIngressHomeMode = "off" | "on" | "drain";
-
-function signalIngressHomeMode(value: string | undefined): SignalIngressHomeMode {
-  const mode = value?.trim();
-  return mode === "on" || mode === "drain" ? mode : "off";
-}
-
 interface IngressHomeRow {
   signal_home: string | null;
   ingress_signal_home: string | null;
@@ -662,12 +655,11 @@ interface IngressHomeRow {
 
 function ingressTicketHome(
   signal: RemoteSignalPlan,
-  mode: SignalIngressHomeMode,
   request: IngressHomeRequest | null,
   row: IngressHomeRow,
 ): RemoteSignalHome | null {
   if (request === "keep") return configuredSignalHome(signal, row.ingress_signal_home);
-  if (request === "place" && mode === "on") return configuredSignalHome(signal, row.signal_home);
+  if (request === "place") return configuredSignalHome(signal, row.signal_home);
   return null;
 }
 
@@ -1196,7 +1188,6 @@ export type RemoteAuthEventBindings = Pick<
   | "HOST_TRUTH_SAMPLE"
   | "HOST_TRUTH_SWEEP"
   | "ACCOUNT_LIVE"
-  | "ACCOUNT_LIVE_MODE"
   | "AUTH_EVENT_PUSH"
   | "SERVER_WALLET_CACHE"
 >;
@@ -1551,7 +1542,6 @@ class RemoteDependencies extends Context.Service<
     schedule: ((delivery: Effect.Effect<void, RemoteFailure>) => void) | null;
     fetch: RemoteFetch;
     signal: RemoteSignalPlan | null;
-    ingressHomeMode: SignalIngressHomeMode;
     routeCache: SignalRouteCache | null;
     hostedAbsence: HostedAbsenceCache | null;
     webhookUrls: readonly string[];
@@ -1611,11 +1601,8 @@ export class RemoteControlPlane {
       | "HOST_TRUTH_SWEEP"
       | "HOST_TRUTH_READ_WAIT_MS"
       | "HOST_TRUTH_SOURCE"
-      | "HOST_LIVE_MODE"
       | "HOST_LIVE_PUSH"
       | "ACCOUNT_LIVE"
-      | "ACCOUNT_LIVE_MODE"
-      | "SIGNAL_INGRESS_HOME_MODE"
       | "SIGNAL_ROUTE_CACHE"
       | "SIGNAL_ROUTE_CACHE_TTL_S"
       | "HOSTED_SERVER_D1_CUTS"
@@ -1713,7 +1700,6 @@ export class RemoteControlPlane {
       schedule,
       fetch: fetcher,
       signal: sharedSignalPlan(bindings),
-      ingressHomeMode: signalIngressHomeMode(bindings.SIGNAL_INGRESS_HOME_MODE),
       routeCache: signalRouteCache(bindings),
       hostedAbsence: hostedAbsenceCache(bindings),
       webhookUrls,
@@ -3737,7 +3723,7 @@ export class RemoteControlPlane {
       if (!signal) return null;
       const url = signalHttpOrigin(signal.entryUrl);
       const entry = url ? { id: null, url } : null;
-      if (dependencies.ingressHomeMode === "off" || hostId === null) return entry;
+      if (hostId === null) return entry;
       const cache = dependencies.routeCache;
       const startedAt = dependencies.now();
       const cached = cache ? yield* cache.lookup<CachedSignalHome>(ingressHomeKey(hostId), startedAt) : null;
@@ -4533,6 +4519,31 @@ export class RemoteControlPlane {
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
 
+  readonly removeSlackWorkspace = Effect.fn("RemoteControlPlane.removeSlackWorkspace")(
+    function* (
+      this: RemoteControlPlane,
+      removal: { appId: string; teamId: string; removedAt: number },
+    ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
+      const dependencies = yield* RemoteDependencies;
+      const { appId, teamId, removedAt } = removal;
+      const now = dependencies.now();
+      const [queued] = yield* remoteCall(() =>
+        dependencies.database.batch([
+          this.#authEventStatement({ type: "slack-route-revoked", appId, teamId, through: removedAt - 1 }, now, {
+            sql: "EXISTS (SELECT 1 FROM slack_workspace_routes WHERE team_id = ? AND app_id = ? AND connected_at < ?)",
+            binds: [teamId, appId, removedAt],
+          }),
+          dependencies.database
+            .prepare("DELETE FROM slack_workspace_routes WHERE team_id = ? AND app_id = ? AND connected_at < ?")
+            .bind(teamId, appId, removedAt),
+        ]),
+      );
+      yield* this.#purgeRouteCache([routeCacheKey({ platform: "slack", appId, teamId })]);
+      if (queued?.meta.changes) yield* this.#flushAuthEvents();
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
   readonly issueDiscordRoute = Effect.fn("RemoteControlPlane.issueDiscordRoute")(
     function* (
       this: RemoteControlPlane,
@@ -4856,13 +4867,12 @@ export class RemoteControlPlane {
       const statements = reads.map((route) =>
         dependencies.database.prepare(INGRESS_ROUTE_QUERIES[route]).bind(...ingressRouteBindings(route, hostId)),
       );
-      const mode = dependencies.ingressHomeMode;
       const [results, homeRow] = yield* Effect.all(
         [
           statements.length === 0
             ? Effect.succeed([])
             : remoteCall(() => dependencies.database.batch<IngressRouteRow>(statements)),
-          mode === "off" ? Effect.succeed(null) : this.#ingressHomeRow(hostId),
+          this.#ingressHomeRow(hostId),
         ],
         { concurrency: "unbounded" },
       );
@@ -4914,7 +4924,7 @@ export class RemoteControlPlane {
           routes: webhookRoutes.map((route) => route.id),
         };
       }
-      const home = homeRow ? ingressTicketHome(signal, mode, homeRequest, homeRow) : null;
+      const home = homeRow ? ingressTicketHome(signal, homeRequest, homeRow) : null;
       const homeId = home?.id ?? null;
       if (homeRow && homeRequest !== "keep" && homeRow.ingress_signal_home !== homeId)
         yield* remoteCall(() =>

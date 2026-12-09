@@ -79,7 +79,7 @@ export const messages = {
   "agentSettings.backupModels.valueCount": { other: "{mode} · {count}" },
   "agentSettings.backupModels.intro": "เมื่อ {model} ถึงขีดจำกัดการใช้งานก่อนที่ {name} จะเริ่มเขียน {name} จะถามคุณว่าจะใช้โมเดลใด",
   "agentSettings.backupModels.introAutomatic":
-    "เมื่อ {model} ถึงขีดจำกัดการใช้งาน {name} จะเปลี่ยนไปใช้โมเดลแรกที่ใช้ได้ตามลำดับ {name} จะเปลี่ยนด้วยเมื่อ {model} ล้มเหลวเพราะข้อผิดพลาดจากผู้ให้บริการก่อนที่ {name} จะเริ่มเขียน",
+    "เมื่อ {model} ถึงขีดจำกัดการใช้งานหรือขีดจำกัดค่าใช้จ่าย {name} จะเปลี่ยนไปใช้โมเดลแรกที่ใช้ได้ตามลำดับ {name} จะเปลี่ยนด้วยเมื่อ {model} ล้มเหลวเพราะข้อผิดพลาดจากผู้ให้บริการก่อนที่ {name} จะเริ่มเขียน",
   "agentSettings.backupModels.ask": "ถามก่อนเปลี่ยน",
   "agentSettings.backupModels.order": "ลำดับ",
   "agentSettings.backupModels.listLabel": "โมเดลสำรองตามลำดับ",
@@ -232,6 +232,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "ความจำของ OpenBot",
   "agentSettings.builtinMemory.description":
     "เอเจนต์จะบันทึกและอ่านความจำของตนเอง ปิดเพื่อใช้เฉพาะแอปความจำ เช่น Mem0 ความจำที่บันทึกไว้ยังคงอยู่",
+  "agentSettings.memorySource.title": "ความจำ",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "ปิด",
+  "agentSettings.memorySource.account": "บัญชี {name}",
+  "agentSettings.memorySource.signedIn": "ลงชื่อเข้าใช้แล้ว",
+  "agentSettings.memorySource.signIn": "ลงชื่อเข้าใช้",
+  "agentSettings.memorySource.signingIn": "กำลังลงชื่อเข้าใช้",
+  "agentSettings.memorySource.signInTitle": "ลงชื่อเข้าใช้ {name} สำหรับ {agent}",
+  "agentSettings.memorySource.signInDescription":
+    "{agent} จะบันทึกและค้นหาความจำในบัญชี {name} ของคุณ เอเจนต์แต่ละตัวใช้การลงชื่อเข้าใช้ของตนเอง ความจำที่ OpenBot บันทึกไว้ยังคงอยู่",
+  "agentSettings.memorySource.readFailed": "อ่านการตั้งค่าความจำไม่ได้",
   "agentSettings.browserProfile.label": "โปรไฟล์เบราว์เซอร์",
   "agentSettings.browserProfile.shared": "แชร์",
   "agentSettings.browserProfile.agent": "เฉพาะเอเจนต์นี้",

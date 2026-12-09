@@ -200,6 +200,7 @@ export const messages = {
   "error.team.signInRelayUsed": "該登入已傳送過。",
   "error.team.signInRelayMismatch": "該地址不屬於本次登入。",
   "error.team.signInRelayLinkUnknown": "該伺服器上沒有任何助手展示過該登入連結。",
+  "error.team.hostSharedInstructionsUnsupported": "此連線不支援「關於我」和規則。",
   "error.team.hostPersonalityUnsupported": "此連線不支援伺服器個性。",
   "error.team.agentWaitsUnsupported": "此連線不支援未關閉的等待。",
   "error.team.pendingApprovalUnsupported": "此連線不支援讀取完整的批准請求。",

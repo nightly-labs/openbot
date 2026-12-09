@@ -5,6 +5,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.databaseIntegrity": "OpenBot database failed its integrity check.",
   "error.backend.creditsHoldAdminOnly": "Only an owner or admin of this server can let agents use credits.",
   "error.backend.creditsHoldShort": "There are not enough credits yet.",
+  "error.backend.creditsHoldAgentsOff":
+    "Agents on this server cannot use credits. Ask an owner or admin of the server to turn it on.",
   "error.backend.webhookRouteLimit": "A host can have at most {limit} webhook routines.",
   "error.backend.webhookSettingsInvalid": "Check the webhook settings and try again.",
   "error.backend.webhookSenderSecretInvalid":
@@ -119,6 +121,8 @@ export const messages = defineMessages("error.backend", {
     "This request exceeds the routing context limit. Select a member or send a shorter request.",
   "error.backend.channelTaskMemberRequired": "Choose a member for this task.",
   "error.backend.channelTaskStopped": "Stopped. Continue or reassign this task.",
+  "error.backend.channelSteerUnconfirmed":
+    "The agent did not confirm that it got your new message. Check its last reply, then continue or reassign this task.",
   "error.backend.channelRoutingUnreadable": "The lead could not route this message. Reassign it to a member.",
   "error.backend.channelRoutingFailed": "Routing failed. Choose a member or try again.",
   "error.backend.channelLeadTimedOut": "The channel lead did not answer in time. Choose a member or try again.",
@@ -295,6 +299,9 @@ export const messages = defineMessages("error.backend", {
     "The server refused the account that you signed in with. Check that this account can use the service. To use another account, sign out, then sign in again.",
   "error.backend.mcpSignInClientRefused":
     "The sign-in server did not accept OpenBot when it completed the sign-in. Sign in again: OpenBot registers with the server again.",
+  "error.backend.googleSignInNeedsAccount":
+    "Sign in to your OpenBot account first. OpenBot needs it to complete a Google sign-in.",
+  "error.backend.googleSignInUnavailable": "OpenBot could not complete the Google sign-in. Try again later.",
   "error.backend.mcpSignInAppRefused":
     "The sign-in server did not accept the sign-in app of this server. Check the client ID and the client secret of the sign-in app, then sign in again.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -489,6 +496,14 @@ export const messages = defineMessages("error.backend", {
     "The site or the proxy of this browser profile closed the connection with no answer, so the page did not open. If no site opens, check the proxy of the profile.",
   "error.backend.browserProxyComputerUnreachable":
     "The computer that this profile uses does not answer, so the page did not open.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "{name}'s computer is offline, so the page did not open. Open OpenBot on that computer. An owner or admin can also change the proxy of this browser profile to Automatic.",
+  "error.backend.browserProxyComputerOffline":
+    "The computer that this profile uses is offline, so the page did not open. Open OpenBot on that computer. An owner or admin can also change the proxy of this browser profile to Automatic.",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "The computer that this profile uses cannot find this site, so the page did not open. Check the address. If no site opens, check the internet connection of that computer.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "This site does not answer the computer that this profile uses, so the page did not open. Try again later. If no site opens, check the internet connection of that computer.",
   "error.backend.browserProxyComputerLocalAddress":
     "The computer that this profile uses opens only public sites. It does not open addresses on a local network, so the page did not open.",
   "error.backend.browserCertificateUntrusted":
@@ -563,4 +578,15 @@ export const messages = defineMessages("error.backend", {
   "error.backend.taskRemoteUnsupported": "Tasks are only available for agents on this computer.",
   "error.backend.taskMessageFailed": "OpenBot could not send the message to the task. Try again later.",
   "error.backend.taskStartFailed": "OpenBot could not start the task. Do the work in this turn instead.",
+  "error.backend.uiBlockActionRunning": "OpenBot is still doing this. Wait until it is done.",
+  "error.backend.gmailDraftChanged":
+    "The draft changed after OpenBot showed it, so it was not sent. Ask the agent to show it again.",
+  "error.backend.gmailSendFailed": "Gmail did not send the draft: {reason}",
+  "error.backend.memorySourceSignedOut":
+    "{name} is not signed in for this agent. Ask the user to sign in again in your settings.",
+  "error.backend.webhookDomainInvalid": "Enter a domain name, for example hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot could not reach https://{domain}. Check the DNS record and the TLS certificate, then try again.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} does not send webhook requests unchanged to hooks.openbot.run. Check the proxy, then try again.",
 });

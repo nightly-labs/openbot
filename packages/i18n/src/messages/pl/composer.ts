@@ -122,12 +122,14 @@ export const messages = {
   "composer.voice.microphoneStopped":
     "Mikrofon przestał działać. To, co zostało powiedziane do tej chwili, jest w wiadomości.",
   "composer.voice.languageNotice":
-    "Dyktowanie zna 25 języków europejskich, na przykład angielski. Inne języki wymagają większego modelu ({size}), a tekst pojawia się po zatrzymaniu.",
+    "Dyktowanie samo rozpoznaje język spośród 25 języków europejskich, na przykład angielskiego. Dla innego języka albo gdy Twoje słowa pojawiają się w złym języku, użyj większego modelu ({size}). Tekst pojawi się wtedy po zatrzymaniu.",
   "composer.voice.languageNotice.action": "Mówię w innym języku",
   "composer.send.saveQueued": "Zapisz wiadomość z kolejki",
   "composer.send.voice": "Wyślij wiadomość głosową",
   "composer.send.message": "Wyślij wiadomość",
   "composer.send.answer": "Wyślij odpowiedź",
+  "composer.send.nextQuestion": "Następne pytanie",
+  "composer.send.answers": "Wyślij odpowiedzi",
   "composer.send.stop": "Zatrzymaj agenta",
   "composer.send.hint.enter": "Wyślij (Enter). Shift+Enter dodaje nowy wiersz.",
   "composer.send.hint.modEnterMac": "Wyślij (⌘Enter). Enter dodaje nowy wiersz.",
@@ -153,6 +155,14 @@ export const messages = {
   "composer.voice.prepareFailed": "Nie udało się przygotować modelu głosowego. Spróbuj ponownie.",
   "composer.voice.noSpeechRecorded": "Nie nagrano mowy.",
   "composer.voice.noSpeechDetected": "Nie wykryto mowy.",
+  "composer.voice.silentMicrophone": "Mikrofon „{microphone}” nie przesłał dźwięku.",
+  "composer.voice.silentMicrophoneUnnamed": "Mikrofon nie przesłał dźwięku.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Otwórz Ustawienia systemowe → Dźwięk i wybierz mikrofon w sekcji Wejście. Sprawdź też, czy mikrofon jest dozwolony w Ustawienia systemowe → Prywatność i ochrona → Mikrofon.",
+  "composer.voice.silentMicrophoneHelp.windows":
+    "Otwórz Ustawienia → System → Dźwięk i wybierz mikrofon w sekcji Wejście.",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Otwórz ustawienia dźwięku komputera i wybierz mikrofon jako urządzenie wejściowe.",
   "composer.voice.readFailed": "Nie udało się przeczytać odpowiedzi na głos.",
   "composer.voice.languageUnsupported":
     "Nie udało się przeczytać odpowiedzi na głos. Ten język nie jest jeszcze dostępny.",
