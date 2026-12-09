@@ -463,6 +463,16 @@ with no OpenBot account cannot use the OpenBot app; it can still save its own si
 Google server, add its URL and scopes to `GOOGLE_MCP_SCOPES` and its scopes to the OAuth consent
 screen of the OpenBot Google Cloud project. `bun run test:mcp-google-broker` checks the sign-in.
 
+All accounts that use the OpenBot app share the daily quota of that project, and Google bills each
+call of the Scaled Tier. So [`google-mcp-usage.ts`](../../src/backend/google-mcp-usage.ts) gives each
+account with the OpenBot app 1,000 units a day for each Google server, counted on the host and
+reset at midnight Pacific time, as Google does. Gmail `search_threads` and `list_drafts` count 10,
+as at Google; other tools count 1. The sign-in proxy and `McpGateway.callTool` answer a call over
+the limit with a plain tool error, and do not send it to Google. They also replace Google's HTTP 429
+answer with a plain message, also for an account with its own sign-in app, which has no OpenBot
+limit. The count is in memory, so a restart of the host starts it again.
+`bun run test:mcp-google-usage-limit` checks it.
+
 A server that does not register OpenBot by itself needs a **sign-in app**: an OAuth app that the
 admin registers with the provider. The user enters its client ID in the "Sign-in app" section of the
 MCP server ([`McpSignInAppSection.tsx`](../../src/renderer/src/features/servers/McpSignInAppSection.tsx)).

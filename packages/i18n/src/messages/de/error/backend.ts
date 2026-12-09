@@ -340,6 +340,10 @@ export const messages = {
     "Melde dich zuerst bei deinem OpenBot-Konto an. OpenBot braucht es, um eine Google-Anmeldung abzuschließen.",
   "error.backend.googleSignInUnavailable":
     "OpenBot konnte die Google-Anmeldung nicht abschließen. Versuche es später erneut.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} hat das heutige OpenBot-Limit für dieses Google-Konto erreicht. Ab morgen funktioniert es wieder.",
+  "error.backend.googleMcpLimited":
+    "Google hat die Nutzung von {service} vorübergehend begrenzt. Versuche es später erneut.",
   "error.backend.mcpSignInAppRefused":
     "Der Anmeldeserver hat die Anmelde-App dieses Servers nicht akzeptiert. Prüfe die Client-ID und das Client-Secret der Anmelde-App und melde dich dann erneut an.",
   "error.backend.mcpSignInAppSecretMissing":

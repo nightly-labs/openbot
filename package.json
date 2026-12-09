@@ -352,6 +352,7 @@
     "test:mobile-chart-view": "bun scripts/mobile-chart-view-e2e.ts",
     "test:mcp-oauth": "bun scripts/mcp-oauth-e2e.ts",
     "test:mcp-google-broker": "bun scripts/mcp-google-broker-e2e.ts",
+    "test:mcp-google-usage-limit": "bun scripts/mcp-google-usage-limit-e2e.ts",
     "test:mcp-oauth-store": "bun scripts/mcp-oauth-store-e2e.ts",
     "test:mcp-probe-connect-retry": "bun scripts/mcp-probe-connect-retry-e2e.ts",
     "test:mcp-sign-in-client-refused": "bun scripts/mcp-sign-in-client-refused-e2e.ts",
