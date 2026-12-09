@@ -110,6 +110,7 @@ const report: {
   afterMove?: Sent;
   refusalAfterReturn?: Sent;
   returnedTo?: string;
+  duringSecondHold?: Sent;
   afterReturn?: Sent;
   promptModels?: (string | null)[];
   error?: string;
@@ -180,6 +181,7 @@ try {
   assert.ok(report.firstRefusal.error?.startsWith(NOT_OFFERED), "The failure says that Gemini does not offer Neon.");
   assert.equal(report.firstRefusal.modelAfter, MODEL, "One refusal keeps the agent on its model.");
 
+  advanceClock(2 * 60 * 60_000);
   report.secondRefusal = await send(agent.id, "Second message while Neon is refused.");
   assert.equal(report.secondRefusal.status, "failed", "The second refused turn fails.");
   report.movedTo = await waitFor("the agent to move off Neon", async () => {
@@ -212,7 +214,7 @@ try {
   report.afterMove = await send(agent.id, "Message after the move.");
   assert.equal(report.afterMove.status, "completed", "The moved agent answers on Gemini 4 Hydrogen.");
 
-  advanceClock(10 * 60_000 + 31_000);
+  advanceClock(20 * 60_000 + 31_000);
   report.returnedTo = await waitFor("the agent to try Neon again", async () =>
     modelOf(agent.id) === MODEL ? MODEL : null,
   );
@@ -221,9 +223,13 @@ try {
   await waitFor("the agent to move off Neon again after one refusal", async () => modelOf(agent.id) === FALLBACK);
 
   refuse([]);
-  advanceClock(10 * 60_000 + 31_000);
-  assert.equal(modelOf(agent.id), FALLBACK, "The second hold is longer than the first.");
-  advanceClock(10 * 60_000);
+  advanceClock(20 * 60_000 + 31_000);
+  report.duringSecondHold = await send(agent.id, "Message during the second hold.");
+  assert.equal(report.duringSecondHold.status, "completed", "A message during the second hold gets an answer.");
+  assert.equal(report.duringSecondHold.modelAfter, FALLBACK, "The second hold is longer than the first.");
+  const lastPrompt = (await readJsonl<LogLine>(logPath)).filter((line) => line.event === "prompt").at(-1);
+  assert.equal(lastPrompt?.model, FALLBACK, "Gemini ran the message during the second hold on Hydrogen.");
+  advanceClock(20 * 60_000);
   await waitFor("the agent to return to Neon", async () => modelOf(agent.id) === MODEL);
   report.afterReturn = await send(agent.id, "Message after Gemini offers Neon again.");
   assert.equal(report.afterReturn.status, "completed", "The returned agent answers on Gemini 4 Neon.");
