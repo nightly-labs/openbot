@@ -16,7 +16,7 @@ import {
 } from "@openbot/contracts/ipc";
 import type { DiscordEmbed } from "@openbot/contracts/signal-protocol/discord-api";
 import { sourceText } from "@openbot/i18n/source";
-import { createOpenBotLogger } from "@openbot/logging";
+import { createOpenBotLogger, redactPostText } from "@openbot/logging";
 import { Deferred, Effect, Result, Schema, type Scope } from "effect";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "../agent/routine-tools";
 import type { AttachmentOperationError } from "../attachment-effects";
@@ -245,6 +245,29 @@ const EMPTY_MESSAGE_TEXT = "(The message has no text.)";
 const CONTEXT_TIMEOUT_MS = 5_000;
 const HISTORY_TIMEOUT_MS = 15_000;
 const HISTORY_NO_ANSWER = "The platform did not answer, or it limits reads now. Try again in a minute.";
+const POST_HOLDS_SECRET =
+  "Nothing was sent: the post has a value that OpenBot keeps as a secret, or a key, and OpenBot does not post it to a chat app. Tell the user that you could not send it and that they can send it themselves. Do not post this value again in another form.";
+
+function embedTexts(embed: DiscordEmbed): string[] {
+  const texts = [
+    embed.title,
+    embed.description,
+    embed.url,
+    embed.author?.name,
+    embed.author?.url,
+    embed.author?.icon_url,
+    embed.footer?.text,
+    embed.footer?.icon_url,
+    embed.thumbnail?.url,
+    embed.image?.url,
+    ...(embed.fields ?? []).flatMap((field) => [field.name, field.value]),
+  ];
+  return texts.filter((text) => text !== undefined);
+}
+
+function postHoldsSecret(text: string, embeds: readonly DiscordEmbed[]): boolean {
+  return [text, ...embeds.flatMap(embedTexts)].some((value) => redactPostText(value) !== value);
+}
 
 function historyResult(history: MessagingHistory, scope: "channel" | "conversation"): OpenBotToolResponse {
   return openBotToolResult({
@@ -489,6 +512,8 @@ export class MessagingThreads {
       if ("error" in read) return openBotToolFailure(read.error);
       return historyResult(read.history, "channel");
     }
+    if (call.tool === "messaging_post" && postHoldsSecret(call.text, call.embeds))
+      return openBotToolFailure(POST_HOLDS_SECRET);
     const answer =
       call.tool === "messaging_list_places"
         ? yield* outbound.places(record.connectionId).pipe(
