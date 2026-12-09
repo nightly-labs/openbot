@@ -67,6 +67,7 @@ export interface ConversationRuntime {
     | "publishWindowModel"
     | "reload"
     | "stop"
+    | "clearSiteData"
     | "answerPermission"
     | "answerHttpSignIn"
     | "changeElementNotes"

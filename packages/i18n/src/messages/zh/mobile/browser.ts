@@ -10,6 +10,12 @@ export const messages = {
   "mobile.browser.trackpadMode": "触控板模式",
   "mobile.browser.recenterPointer": "指针回到中心",
   "mobile.browser.reload": "重新加载页面",
+  "mobile.browser.siteData.action": "清除网站数据",
+  "mobile.browser.siteData.title": "要清除 {site} 的数据吗？",
+  "mobile.browser.siteData.body":
+    "这会在此浏览器配置文件中退出 {site}，并删除它的 Cookie 和已保存的数据。其他网站保持登录。{site} 已打开的页面会重新加载。",
+  "mobile.browser.siteData.confirm": "清除数据",
+  "mobile.browser.siteData.failed": "OpenBot 无法清除网站数据。",
   "mobile.browser.previousPage": "上一页",
   "mobile.browser.nextPage": "下一页",
   "mobile.browser.share": "分享",

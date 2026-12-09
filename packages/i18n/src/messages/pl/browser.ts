@@ -152,6 +152,12 @@ export const messages = {
   "browser.dock.answerInChat": "Odpowiedz na czacie",
   "browser.tab.newRight": "Nowa karta po prawej",
   "browser.tab.duplicate": "Duplikuj",
+  "browser.siteData.action": "Wyczyść dane witryny",
+  "browser.siteData.title": "Wyczyścić dane witryny {site}?",
+  "browser.siteData.description":
+    "Spowoduje to wylogowanie z {site} i usunięcie jej plików cookie oraz zapisanych danych w tym profilu przeglądarki. Inne witryny pozostaną zalogowane. Otwarte strony {site} wczytają się ponownie.",
+  "browser.siteData.confirm": "Wyczyść dane",
+  "browser.siteData.failed": "OpenBot nie mógł wyczyścić danych witryny.",
   "browser.tab.moveLeft": "Przenieś w lewo",
   "browser.tab.moveRight": "Przenieś w prawo",
   "browser.tab.close": "Zamknij kartę",

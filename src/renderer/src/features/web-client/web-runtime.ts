@@ -171,6 +171,10 @@ import {
   decodeBrowserPageStateSnapshot,
 } from "@openbot/contracts/team-protocol/browser-page-state-v1";
 import {
+  BROWSER_SITE_DATA_CAPABILITY,
+  BROWSER_SITE_DATA_ROUTES,
+} from "@openbot/contracts/team-protocol/browser-site-data-v1";
+import {
   BROWSER_TEACH_CAPABILITY,
   BROWSER_TEACH_ROUTES,
   decodeBrowserTeachSteps,
@@ -418,6 +422,7 @@ export interface WebWorkspaceRuntime {
   navigateBrowserTab(input: BrowserNavigateInput): Promise<void>;
   reloadBrowserTab(tabId: string): Promise<void>;
   stopBrowserTab(tabId: string): Promise<void>;
+  clearBrowserSiteData(tabId: string): Promise<void>;
   answerBrowserHttpSignIn(input: BrowserHttpSignInInput): Promise<void>;
   changeBrowserElementNotes(change: BrowserElementNotesChange): Promise<void>;
   takeBrowserElementNotes(tabId: string): Promise<BrowserElementNote[]>;
@@ -1422,6 +1427,11 @@ export function createWebWorkspaceRuntime(
       if (!capabilities.includes(BROWSER_PAGE_STATE_CAPABILITY))
         throw new Error(currentText().t("error.backend.browserStopUnsupported"));
       decodeBrowserPageStateSnapshot(await request("POST", BROWSER_PAGE_STATE_ROUTES.stop, { tabId }));
+    },
+    async clearBrowserSiteData(tabId) {
+      if (!capabilities.includes(BROWSER_SITE_DATA_CAPABILITY))
+        throw new Error(currentText().t("error.backend.browserSiteDataUnsupported"));
+      await request("POST", BROWSER_SITE_DATA_ROUTES.clear, { tabId });
     },
     async answerBrowserHttpSignIn(input) {
       if (!capabilities.includes(BROWSER_HTTP_SIGN_IN_CAPABILITY))

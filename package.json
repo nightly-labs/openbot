@@ -571,7 +571,7 @@
     "test:cua-driver-foreground-input": "bun scripts/cua-driver-foreground-input-e2e.ts",
     "test:notification-summary": "bun scripts/notification-summary-e2e.ts",
     "test:thread-notifications": "bun scripts/thread-notifications-e2e.ts",
-    "test:browser-element-notes": "bun scripts/browser-element-notes-e2e.ts",
+    "test:browser-element-notes": "bun scripts/browser-element-notes-e2e.ts && bun scripts/browser-site-data-e2e.ts",
     "test:browser-http-sign-in": "bun scripts/browser-http-sign-in-e2e.ts",
     "test:onepassword-proxy": "bun scripts/onepassword-proxy-e2e.ts",
     "test:browser-sign-in": "bun scripts/browser-sign-in-e2e.ts",

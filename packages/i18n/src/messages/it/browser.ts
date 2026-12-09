@@ -150,6 +150,12 @@ export const messages = {
   "browser.dock.answerInChat": "Rispondi in chat",
   "browser.tab.newRight": "Nuova scheda a destra",
   "browser.tab.duplicate": "Duplica",
+  "browser.siteData.action": "Cancella dati del sito",
+  "browser.siteData.title": "Cancellare i dati di {site}?",
+  "browser.siteData.description":
+    "Questa azione esegue la disconnessione da {site} ed elimina i suoi cookie e i dati salvati in questo profilo del browser. Gli altri siti restano connessi. Le pagine aperte di {site} si ricaricano.",
+  "browser.siteData.confirm": "Cancella dati",
+  "browser.siteData.failed": "OpenBot non è riuscito a cancellare i dati del sito.",
   "browser.tab.moveLeft": "Sposta a sinistra",
   "browser.tab.moveRight": "Sposta a destra",
   "browser.tab.close": "Chiudi scheda",

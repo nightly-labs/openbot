@@ -158,6 +158,12 @@ export const messages = {
   "browser.dock.answerInChat": "الإجابة في الدردشة",
   "browser.tab.newRight": "علامة تبويب جديدة على اليمين",
   "browser.tab.duplicate": "تكرار",
+  "browser.siteData.action": "مسح بيانات الموقع",
+  "browser.siteData.title": "مسح بيانات {site}؟",
+  "browser.siteData.description":
+    "يؤدي هذا إلى تسجيل الخروج من {site} وحذف ملفات تعريف الارتباط والبيانات المحفوظة الخاصة به في ملف تعريف المتصفح هذا. تبقى المواقع الأخرى مسجلة الدخول. يُعاد تحميل الصفحات المفتوحة من {site}.",
+  "browser.siteData.confirm": "مسح البيانات",
+  "browser.siteData.failed": "تعذّر على OpenBot مسح بيانات الموقع.",
   "browser.tab.moveLeft": "نقل علامة التبويب إلى اليسار",
   "browser.tab.moveRight": "نقل علامة التبويب إلى اليمين",
   "browser.tab.close": "إغلاق علامة التبويب",

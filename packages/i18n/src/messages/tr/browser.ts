@@ -150,6 +150,12 @@ export const messages = {
   "browser.dock.answerInChat": "Sohbette yanıtla",
   "browser.tab.newRight": "Sağa yeni sekme",
   "browser.tab.duplicate": "Çoğalt",
+  "browser.siteData.action": "Site verilerini temizle",
+  "browser.siteData.title": "{site} verileri temizlensin mi?",
+  "browser.siteData.description":
+    "Bu işlem bu tarayıcı profilinde {site} oturumunu kapatır ve sitenin çerezlerini ve kayıtlı verilerini siler. Diğer sitelerde oturum açık kalır. {site} sitesinin açık sayfaları yeniden yüklenir.",
+  "browser.siteData.confirm": "Verileri temizle",
+  "browser.siteData.failed": "OpenBot site verilerini temizleyemedi.",
   "browser.tab.moveLeft": "Sekmeyi sola taşı",
   "browser.tab.moveRight": "Sekmeyi sağa taşı",
   "browser.tab.close": "Sekmeyi kapat",

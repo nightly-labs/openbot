@@ -10,6 +10,12 @@ export const messages = {
   "mobile.browser.trackpadMode": "Режим трекпада",
   "mobile.browser.recenterPointer": "Вернуть указатель в центр",
   "mobile.browser.reload": "Обновить страницу",
+  "mobile.browser.siteData.action": "Очистить данные сайта",
+  "mobile.browser.siteData.title": "Очистить данные {site}?",
+  "mobile.browser.siteData.body":
+    "Это действие выполнит выход из {site} и удалит его файлы cookie и сохранённые данные в этом профиле браузера. Другие сайты останутся с выполненным входом. Открытые страницы {site} загрузятся заново.",
+  "mobile.browser.siteData.confirm": "Очистить данные",
+  "mobile.browser.siteData.failed": "OpenBot не удалось очистить данные сайта.",
   "mobile.browser.previousPage": "Предыдущая страница",
   "mobile.browser.nextPage": "Следующая страница",
   "mobile.browser.share": "Поделиться",

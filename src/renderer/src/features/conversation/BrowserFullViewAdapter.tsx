@@ -1,4 +1,5 @@
 import type { BrowserElementPickerLabels } from "@openbot/contracts/ipc";
+import { BROWSER_SITE_DATA_CAPABILITY } from "@openbot/contracts/team-protocol/browser-site-data-v1";
 import BrowserFullView from "@openbot/ui/features/browser/BrowserFullView";
 import BrowserLocalSignInDialog from "@openbot/ui/features/browser/BrowserLocalSignInDialog";
 import type { BrowserPageMenu } from "@openbot/ui/features/browser/browser-page-cover";
@@ -33,6 +34,7 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
     openBrowserWindow,
     reloadBrowserTab,
     stopBrowserTab,
+    clearBrowserSiteData,
     answerBrowserHttpSignIn,
     setActiveRightPanel,
     setBrowserSurfaceElement,
@@ -164,6 +166,11 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
       onReopenTab={controls.reopenTab}
       onReload={(tabId) => void reloadBrowserTab(tabId)}
       onStop={(tabId) => void stopBrowserTab(tabId)}
+      onClearSiteData={
+        props.server?.kind !== "remote" || serverSupportsCapability(props.server, BROWSER_SITE_DATA_CAPABILITY)
+          ? clearBrowserSiteData
+          : undefined
+      }
       onNavigate={(tabId, direction) => void navigateBrowserTab(tabId, direction)}
       onOpenAddress={(url, tabId) => void openBrowserAddress(url, tabId === undefined)}
       canEnterPip={browserCanDetach()}

@@ -151,6 +151,12 @@ export const messages = {
   "browser.dock.answerInChat": "Répondre dans le chat",
   "browser.tab.newRight": "Nouvel onglet à droite",
   "browser.tab.duplicate": "Dupliquer",
+  "browser.siteData.action": "Effacer les données du site",
+  "browser.siteData.title": "Effacer les données de {site} ?",
+  "browser.siteData.description":
+    "Cela vous déconnecte de {site} et supprime ses cookies et ses données enregistrées dans ce profil de navigateur. Les autres sites restent connectés. Les pages ouvertes de {site} se rechargent.",
+  "browser.siteData.confirm": "Effacer les données",
+  "browser.siteData.failed": "OpenBot n’a pas pu effacer les données du site.",
   "browser.tab.moveLeft": "Déplacer à gauche",
   "browser.tab.moveRight": "Déplacer à droite",
   "browser.tab.close": "Fermer l’onglet",

@@ -10,6 +10,12 @@ export const messages = {
   "mobile.browser.trackpadMode": "Trackpadmodus",
   "mobile.browser.recenterPointer": "Centreer aanwijzer",
   "mobile.browser.reload": "Laad pagina opnieuw",
+  "mobile.browser.siteData.action": "Sitegegevens wissen",
+  "mobile.browser.siteData.title": "Gegevens van {site} wissen?",
+  "mobile.browser.siteData.body":
+    "Hiermee meld je je af bij {site} en worden de cookies en opgeslagen gegevens van die site in dit browserprofiel verwijderd. Andere sites blijven aangemeld. De geopende pagina's van {site} worden opnieuw geladen.",
+  "mobile.browser.siteData.confirm": "Gegevens wissen",
+  "mobile.browser.siteData.failed": "OpenBot kon de sitegegevens niet wissen.",
   "mobile.browser.previousPage": "Vorige pagina",
   "mobile.browser.nextPage": "Volgende pagina",
   "mobile.browser.share": "Delen",

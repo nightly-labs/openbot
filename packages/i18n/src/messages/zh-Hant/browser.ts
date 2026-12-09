@@ -151,6 +151,12 @@ export const messages = {
   "browser.dock.answerInChat": "在對話中回答",
   "browser.tab.newRight": "在右側新建分頁",
   "browser.tab.duplicate": "複製",
+  "browser.siteData.action": "清除網站資料",
+  "browser.siteData.title": "要清除 {site} 的資料嗎？",
+  "browser.siteData.description":
+    "這會在此瀏覽器設定檔中登出 {site}，並刪除它的 Cookie 和已儲存的資料。其他網站保持登入。{site} 已開啟的頁面會重新載入。",
+  "browser.siteData.confirm": "清除資料",
+  "browser.siteData.failed": "OpenBot 無法清除網站資料。",
   "browser.tab.moveLeft": "分頁左移",
   "browser.tab.moveRight": "分頁右移",
   "browser.tab.close": "關閉分頁",
