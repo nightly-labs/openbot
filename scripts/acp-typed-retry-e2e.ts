@@ -24,7 +24,7 @@ interface LoggedRequest {
 interface Report {
   passed: boolean;
   requests?: Record<string, LoggedRequest[]>;
-  refusal?: string;
+  refusal?: string | undefined;
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-acp-typed-retry-e2e-"));
