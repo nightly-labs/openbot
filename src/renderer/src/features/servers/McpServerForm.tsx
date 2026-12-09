@@ -20,6 +20,7 @@ import { McpRelaySignIn } from "./McpRelaySignIn";
 import { McpSignInAppSection, type SaveMcpSignInAppDraft } from "./McpSignInAppSection";
 import {
   asksForSignInApp,
+  holdSignInAppNeed,
   type McpServerTools,
   mcpTestTone,
   type SettledTest,
@@ -210,7 +211,10 @@ export function McpServerForm(props: McpServerFormProps) {
         current.saving = false;
       });
     }
-    if (saved) props.onClose(saved);
+    if (!saved) return;
+    const shown = test();
+    if (props.id === null && shown && asksForSignInApp(shown)) holdSignInAppNeed(saved, shown);
+    props.onClose(saved);
   }
 
   async function connectBeforeSave(tested: McpTestState | null): Promise<boolean> {
@@ -227,6 +231,7 @@ export function McpServerForm(props: McpServerFormProps) {
     }
     if (result.kind !== "sign-in" || !runs.canSignIn(state.draft)) return true;
     const signedIn = await signInDraft();
+    if (asksForSignInApp(signedIn)) return true;
     if (signedIn?.status === "failed")
       setState((current) => {
         current.error = signedIn.error;
