@@ -53,6 +53,7 @@ import {
   retryPendingHostStateInvalidations,
   withRequestAuthEventLeases,
 } from "./remote-control-plane";
+import { withRequestContinent } from "./request-continent";
 import { SalesAnalyticsDelivery } from "./sales-analytics-delivery";
 import {
   sessionTruth,
@@ -205,8 +206,10 @@ export function createWorkerHandler(
   return {
     async fetch(request: Request, workerBindings: WorkerFetchBindings, context?: WorkerExecutionContext) {
       return withStrictTransportSecurity(
-        await withRequestAuthEventLeases(() =>
-          withD1RequestSession(request, workerBindings.DB, () => handleFetch(request, workerBindings, context)),
+        await withRequestContinent(request, () =>
+          withRequestAuthEventLeases(() =>
+            withD1RequestSession(request, workerBindings.DB, () => handleFetch(request, workerBindings, context)),
+          ),
         ),
       );
     },
