@@ -593,7 +593,12 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   quietAnswerMarker: true,
 };
 
-const CURSOR_STREAM_FAILURE = /\bRetriableError: \[(?:canceled|aborted|unavailable|deadline_exceeded)\] /u;
+const CURSOR_CONNECTION_STALLED = String.raw`Connection stalled(?: repeatedly)?|HTTP/2 keepalive ping timed out after \d+ms`;
+
+const CURSOR_STREAM_FAILURE = new RegExp(
+  String.raw`\bRetriableError: (?:\[(?:canceled|aborted|unavailable|deadline_exceeded)\] |(?:${CURSOR_CONNECTION_STALLED})\b)`,
+  "u",
+);
 
 function cursorTurnFailure(error: unknown, detail: string): string {
   return CURSOR_STREAM_FAILURE.test(errorText(error))
@@ -613,7 +618,10 @@ export const CURSOR_ACP_FLAVOR: AcpFlavor = {
       : null,
   noModelsAfterRetry: () => sourceText("error.provider.cursorNoModels"),
   planUsedUpChunk: /^(?:\n\nUpgrade your plan to continue|\s*Add a payment method to continue\.?\s*)$/u,
-  connectionLostChunk: /^\s*Error: RetriableError: \[(?:canceled|aborted|unavailable|deadline_exceeded)\] [^\n]*\s*$/u,
+  connectionLostChunk: new RegExp(
+    String.raw`^\s*Error: RetriableError: (?:\[(?:canceled|aborted|unavailable|deadline_exceeded)\] [^\n]*|${CURSOR_CONNECTION_STALLED})\s*$`,
+    "u",
+  ),
   turnFailure: cursorTurnFailure,
   failureCause: (error) => (CURSOR_STREAM_FAILURE.test(errorText(error)) ? "network" : null),
   processWideModel: true,
