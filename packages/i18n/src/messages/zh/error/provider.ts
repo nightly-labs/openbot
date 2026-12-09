@@ -290,6 +290,10 @@ export const messages = {
     "OpenCode 模型给出推理过程后结束本轮对话，但没有回答。请重试或改用其他模型。",
   "error.provider.opencodeToolCallsAsText": "OpenCode 模型把操作写成了文字，没有实际执行。请重试或改用其他模型。",
   "error.provider.acpNoAnswer": "{provider} 结束本轮对话时没有给出回答。请重新发送消息，或开始新对话。",
+  "error.provider.piChatTooLarge":
+    "{provider} 无法总结此对话，因为它太长了，所以本轮对话没有给出回答。重新发送消息也无济于事。请开始新对话。",
+  "error.provider.piCompactionFailed":
+    "{provider} 无法总结此对话，所以本轮对话没有给出回答。请重新发送消息。如果再次发生，请开始新对话。",
   "error.provider.teammateResultsNoAnswer":
     "{provider} 收到了团队成员的结果，然后结束本轮对话时没有给出回答。请让助手继续。",
   "error.provider.noAnswerAfterSteps":

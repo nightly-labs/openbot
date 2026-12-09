@@ -350,6 +350,10 @@ export const messages = {
     "Le modèle OpenCode a écrit ses actions sous forme de texte sans les exécuter. Réessayez ou choisissez un autre modèle.",
   "error.provider.acpNoAnswer":
     "{provider} a terminé le tour sans réponse. Renvoyez le message ou démarrez une nouvelle discussion.",
+  "error.provider.piChatTooLarge":
+    "{provider} n'a pas pu résumer cette discussion, car elle est trop longue. Le tour s'est terminé sans réponse. Renvoyer le message ne sert à rien. Démarrez une nouvelle discussion.",
+  "error.provider.piCompactionFailed":
+    "{provider} n'a pas pu résumer cette discussion. Le tour s'est terminé sans réponse. Renvoyez le message. Si cela se reproduit, démarrez une nouvelle discussion.",
   "error.provider.teammateResultsNoAnswer":
     "{provider} a reçu les résultats de ses coéquipiers, puis a terminé le tour sans réponse. Demandez à l'agent de continuer.",
   "error.provider.noAnswerAfterSteps":

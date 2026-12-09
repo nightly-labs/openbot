@@ -329,6 +329,10 @@ export const messages = {
     "Model OpenCode zapisał swoje działania jako tekst i ich nie wykonał. Spróbuj ponownie albo wybierz inny model.",
   "error.provider.acpNoAnswer":
     "{provider} zakończył turę bez odpowiedzi. Wyślij wiadomość ponownie albo rozpocznij nowy czat.",
+  "error.provider.piChatTooLarge":
+    "{provider} nie mógł podsumować tego czatu, bo jest za długi, więc tura zakończyła się bez odpowiedzi. Ponowne wysłanie wiadomości nie pomoże. Rozpocznij nowy czat.",
+  "error.provider.piCompactionFailed":
+    "{provider} nie mógł podsumować tego czatu, więc tura zakończyła się bez odpowiedzi. Wyślij wiadomość ponownie. Jeśli to się powtórzy, rozpocznij nowy czat.",
   "error.provider.teammateResultsNoAnswer":
     "{provider} otrzymał wyniki od członków zespołu, a potem zakończył turę bez odpowiedzi. Poproś agenta, aby kontynuował.",
   "error.provider.noAnswerAfterSteps":

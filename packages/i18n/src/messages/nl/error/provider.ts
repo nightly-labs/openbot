@@ -335,6 +335,10 @@ export const messages = {
     "Het OpenCode-model schreef zijn acties als tekst en voerde ze niet uit. Probeer het opnieuw, of kies een ander model.",
   "error.provider.acpNoAnswer":
     "{provider} beëindigde de beurt zonder antwoord. Stuur het bericht opnieuw, of begin een nieuwe chat.",
+  "error.provider.piChatTooLarge":
+    "{provider} kon deze chat niet samenvatten, omdat hij te lang is. De beurt eindigde zonder antwoord. Het bericht opnieuw sturen helpt niet. Begin een nieuwe chat.",
+  "error.provider.piCompactionFailed":
+    "{provider} kon deze chat niet samenvatten. De beurt eindigde zonder antwoord. Stuur het bericht opnieuw. Gebeurt dit weer, begin dan een nieuwe chat.",
   "error.provider.teammateResultsNoAnswer":
     "{provider} kreeg de resultaten van zijn teamgenoten en beëindigde daarna de beurt zonder antwoord. Vraag de agent om verder te gaan.",
   "error.provider.noAnswerAfterSteps":

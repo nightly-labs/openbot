@@ -332,6 +332,10 @@ export const messages = {
     "OpenCode 모델이 작업을 텍스트로만 쓰고 실행하지 않았어요. 다시 시도하거나 다른 모델을 선택하세요.",
   "error.provider.acpNoAnswer":
     "{provider}이(가) 답변 없이 턴을 끝냈어요. 메시지를 다시 보내거나 새 채팅을 시작해 주세요.",
+  "error.provider.piChatTooLarge":
+    "{provider}이(가) 이 채팅이 너무 길어서 요약하지 못해 답변 없이 턴을 끝냈어요. 메시지를 다시 보내도 해결되지 않아요. 새 채팅을 시작해 주세요.",
+  "error.provider.piCompactionFailed":
+    "{provider}이(가) 이 채팅을 요약하지 못해 답변 없이 턴을 끝냈어요. 메시지를 다시 보내 주세요. 다시 일어나면 새 채팅을 시작해 주세요.",
   "error.provider.teammateResultsNoAnswer":
     "{provider}이(가) 팀원의 결과를 받은 뒤 답변 없이 턴을 끝냈어요. 에이전트에게 계속하라고 요청해 주세요.",
   "error.provider.noAnswerAfterSteps":

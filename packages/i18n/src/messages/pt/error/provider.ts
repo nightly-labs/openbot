@@ -337,6 +337,10 @@ export const messages = {
     "O modelo do OpenCode escreveu as ações como texto e não as executou. Tente novamente ou escolha outro modelo.",
   "error.provider.acpNoAnswer":
     "{provider} encerrou o turno sem resposta. Envie a mensagem novamente ou inicie um novo chat.",
+  "error.provider.piChatTooLarge":
+    "{provider} não conseguiu resumir este chat porque ele é longo demais, então o turno terminou sem resposta. Enviar a mensagem novamente não ajuda. Inicie um novo chat.",
+  "error.provider.piCompactionFailed":
+    "{provider} não conseguiu resumir este chat, então o turno terminou sem resposta. Envie a mensagem novamente. Se isso acontecer de novo, inicie um novo chat.",
   "error.provider.teammateResultsNoAnswer":
     "{provider} recebeu os resultados dos colegas de equipe e depois encerrou o turno sem resposta. Peça ao agente para continuar.",
   "error.provider.noAnswerAfterSteps":

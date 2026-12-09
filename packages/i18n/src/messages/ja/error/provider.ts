@@ -344,6 +344,10 @@ export const messages = {
     "OpenCode のモデルが操作をテキストとして書き、実行しませんでした。もう一度お試しいただくか、別のモデルを選択してください。",
   "error.provider.acpNoAnswer":
     "{provider} が回答なしでターンを終了しました。メッセージをもう一度送信するか、新しいチャットを開始してください。",
+  "error.provider.piChatTooLarge":
+    "{provider} はこのチャットが長すぎるため要約できず、回答なしでターンを終了しました。メッセージを再送信しても解決しません。新しいチャットを開始してください。",
+  "error.provider.piCompactionFailed":
+    "{provider} はこのチャットを要約できず、回答なしでターンを終了しました。メッセージをもう一度送信してください。再び起きる場合は、新しいチャットを開始してください。",
   "error.provider.teammateResultsNoAnswer":
     "{provider} はチームメイトから結果を受け取りましたが、回答なしでターンを終了しました。エージェントに続けるよう頼んでください。",
   "error.provider.noAnswerAfterSteps":

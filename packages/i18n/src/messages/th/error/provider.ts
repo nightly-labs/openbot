@@ -298,6 +298,9 @@ export const messages = {
     "โมเดล OpenCode จบรอบหลังจากใช้เหตุผลโดยไม่มีคำตอบ ลองอีกครั้ง หรือเลือกโมเดลอื่น",
   "error.provider.opencodeToolCallsAsText": "โมเดล OpenCode เขียนการกระทำเป็นข้อความและไม่ได้ทำจริง ลองอีกครั้ง หรือเลือกโมเดลอื่น",
   "error.provider.acpNoAnswer": "{provider} จบรอบโดยไม่มีคำตอบ ส่งข้อความอีกครั้ง หรือเริ่มแชทใหม่",
+  "error.provider.piChatTooLarge":
+    "{provider} สรุปแชทนี้ไม่ได้เพราะยาวเกินไป จึงจบรอบโดยไม่มีคำตอบ การส่งข้อความอีกครั้งไม่ช่วย เริ่มแชทใหม่",
+  "error.provider.piCompactionFailed": "{provider} สรุปแชทนี้ไม่ได้ จึงจบรอบโดยไม่มีคำตอบ ส่งข้อความอีกครั้ง หากเกิดขึ้นอีก ให้เริ่มแชทใหม่",
   "error.provider.teammateResultsNoAnswer": "{provider} ได้รับผลลัพธ์จากเพื่อนร่วมทีมแล้วจบรอบโดยไม่มีคำตอบ ขอให้เอเจนต์ทำต่อ",
   "error.provider.noAnswerAfterSteps":
     "{provider} ทำไปบางขั้นตอนแล้วจบรอบโดยไม่มีคำตอบ ถามเอเจนต์ว่าทำอะไรไปแล้วก่อนส่งคำขอเดิมอีกครั้ง",

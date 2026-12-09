@@ -91,6 +91,8 @@ function piModelSelection(provider: string, model: string) {
 
 const PI_TURN_STALL_MS = 10 * 60_000;
 
+const PI_CHAT_TOO_LARGE = /\bgeneration hit the token cap\b|\bafter one compact-and-retry attempt\b/iu;
+
 const PI_THREAD_IDLE_RELEASE_MS = 5 * 60_000;
 
 const PI_LONG_CACHE_TTL_MS = 60 * 60_000;
@@ -185,6 +187,7 @@ interface PiTurn {
   openTools: Set<string>;
   waitingOnUser: number;
   compacting: boolean;
+  compactionFailure: string | null;
   stalled: string | null;
   unprompted: boolean;
 }
@@ -300,6 +303,21 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     if (!noOp || full || Option.isNone(usedShare)) return yield* failure;
     logger.info("Pi has nothing to compact, so the session is already compact.", { provider: this.provider });
   });
+
+  #unansweredCompaction(turn: PiTurn): { failure: string; cause: CauseCode } | null {
+    const reason = turn.compactionFailure;
+    if (!reason) return null;
+    if ([...turn.items.values()].some((item) => item.type === "agentMessage" && Boolean(item.text?.trim())))
+      return null;
+    logger.warn("A Pi compaction failed, and the turn ended with no answer.", {
+      provider: this.provider,
+      reason: this.#redact(reason),
+    });
+    const provider = agentProviderName(this.provider);
+    return PI_CHAT_TOO_LARGE.test(reason) || isContextTooSmallFailure(reason)
+      ? { failure: sourceText("error.provider.piChatTooLarge", { provider }), cause: "context_too_long" }
+      : { failure: sourceText("error.provider.piCompactionFailed", { provider }), cause: piFailureCause(reason) };
+  }
 
   #contextTooSmall(reason: string): string {
     logger.warn("A Pi request does not fit the model's context window.", {
@@ -965,6 +983,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       openTools: new Set(),
       waitingOnUser: 0,
       compacting: false,
+      compactionFailure: null,
       stalled: null,
       unprompted,
     };
@@ -1126,7 +1145,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       thread.heldRecords.push(record);
       return;
     }
-    if (record.type === "compaction_end") this.#turnContext.noteCompaction(thread.id);
+    if (record.type === "compaction_end" && !failedCompaction(record)) this.#turnContext.noteCompaction(thread.id);
     if (record.type === "agent_start" && !this.options.profileGeneration && this.#threads.get(thread.id) === thread) {
       if (thread.turn?.finishing) {
         thread.heldRecords = [record];
@@ -1138,18 +1157,21 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     if (!turn || turn.finishing) return;
     turn.lastActivityAt = Date.now();
     if (record.type === "agent_settled") {
-      const failure = turn.stalled ?? turn.failure;
+      const compaction = turn.stalled || turn.failure || turn.stopped ? null : this.#unansweredCompaction(turn);
+      const failure = turn.stalled ?? turn.failure ?? compaction?.failure ?? null;
       thread.heldRecords ??= [];
       this.#background(
         this.#finish(
           thread,
           turn.stalled || (!turn.stopped && failure) ? "failed" : turn.stopped ? "interrupted" : "completed",
           failure ?? undefined,
-          turn.stalled ? "stalled" : (turn.failureCause ?? undefined),
+          turn.stalled ? "stalled" : (turn.failureCause ?? compaction?.cause ?? undefined),
         ),
       );
     } else if (record.type === "compaction_start" || record.type === "compaction_end") {
       turn.compacting = record.type === "compaction_start";
+      if (failedCompaction(record)) turn.compactionFailure = getString(record, "errorMessage");
+      else if (isRecord(record.result)) turn.compactionFailure = null;
     } else if (record.type === "message_update") {
       const update = getRecord(record, "assistantMessageEvent");
       const kind = getString(update, "type");
@@ -1591,6 +1613,10 @@ function piRefusalReason(body: string): string | null {
   return reason.length <= PI_REFUSAL_REASON_LIMIT
     ? reason
     : `${reason.slice(0, PI_REFUSAL_REASON_LIMIT - 1).trimEnd()}…`;
+}
+
+function failedCompaction(record: DynamicRecord): boolean {
+  return record.aborted !== true && !isRecord(record.result) && Boolean(getString(record, "errorMessage"));
 }
 
 function piFailureCause(message: string | null): CauseCode {

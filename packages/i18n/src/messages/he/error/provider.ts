@@ -312,6 +312,10 @@ export const messages = {
   "error.provider.opencodeToolCallsAsText":
     "מודל OpenCode כתב את הפעולות שלו כטקסט ולא ביצע אותן. יש לנסות שוב, או לבחור מודל אחר.",
   "error.provider.acpNoAnswer": "{provider} סיים את התור בלי תשובה. יש לשלוח את ההודעה שוב, או להתחיל צ'אט חדש.",
+  "error.provider.piChatTooLarge":
+    "{provider} לא הצליח לסכם את הצ'אט הזה כי הוא ארוך מדי, ולכן התור הסתיים בלי תשובה. שליחה חוזרת של ההודעה לא תעזור. יש להתחיל צ'אט חדש.",
+  "error.provider.piCompactionFailed":
+    "{provider} לא הצליח לסכם את הצ'אט הזה, ולכן התור הסתיים בלי תשובה. יש לשלוח את ההודעה שוב. אם זה קורה שוב, יש להתחיל צ'אט חדש.",
   "error.provider.teammateResultsNoAnswer":
     "{provider} קיבל את התוצאות מחברי הצוות, ואז סיים את התור בלי תשובה. יש לבקש מהסוכן להמשיך.",
   "error.provider.noAnswerAfterSteps":

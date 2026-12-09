@@ -345,6 +345,10 @@ export const messages = {
     "Das OpenCode-Modell hat seine Aktionen als Text geschrieben und nicht ausgeführt. Versuche es erneut oder wähle ein anderes Modell.",
   "error.provider.acpNoAnswer":
     "{provider} hat den Durchlauf ohne Antwort beendet. Sende die Nachricht erneut oder starte einen neuen Chat.",
+  "error.provider.piChatTooLarge":
+    "{provider} konnte diesen Chat nicht zusammenfassen, weil er zu lang ist. Der Durchlauf endete ohne Antwort. Erneutes Senden hilft nicht. Starte einen neuen Chat.",
+  "error.provider.piCompactionFailed":
+    "{provider} konnte diesen Chat nicht zusammenfassen. Der Durchlauf endete ohne Antwort. Sende die Nachricht erneut. Wenn das wieder passiert, starte einen neuen Chat.",
   "error.provider.teammateResultsNoAnswer":
     "{provider} hat die Ergebnisse seiner Teammitglieder erhalten und dann den Durchlauf ohne Antwort beendet. Bitte den Agenten, weiterzumachen.",
   "error.provider.noAnswerAfterSteps":

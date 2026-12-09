@@ -324,6 +324,10 @@ export const messages = defineMessages("error.provider", {
     "The OpenCode model wrote its actions as text and did not do them. Try again, or choose another model.",
   "error.provider.acpNoAnswer":
     "{provider} ended the turn with no answer. Send the message again, or start a new chat.",
+  "error.provider.piChatTooLarge":
+    "{provider} could not summarize this chat because it is too long, so the turn ended with no answer. Sending the message again does not help. Start a new chat.",
+  "error.provider.piCompactionFailed":
+    "{provider} could not summarize this chat, so the turn ended with no answer. Send the message again. If this happens again, start a new chat.",
   "error.provider.teammateResultsNoAnswer":
     "{provider} received the results from its teammates, then ended the turn with no answer. Ask the agent to continue.",
   "error.provider.noAnswerAfterSteps":

@@ -56,8 +56,28 @@ function toolStep(): void {
   });
 }
 
+function failedCompaction(reason: string): void {
+  write({ type: "compaction_start", reason: "threshold" });
+  write({
+    type: "compaction_end",
+    reason: "threshold",
+    aborted: false,
+    willRetry: false,
+    errorMessage: `Auto-compaction failed: Summarization failed: ${reason}`,
+  });
+}
+
 function turn(text: string): void {
-  if (text.includes("UNREAD-BODY")) {
+  if (text.includes("COMPACTION-TOO-LARGE")) {
+    failedCompaction("generation hit the token cap and the summary is incomplete");
+    assistant([]);
+  } else if (text.includes("COMPACTION-FAILED")) {
+    failedCompaction("Unknown error");
+    assistant([]);
+  } else if (text.includes("COMPACTION-THEN-ANSWER")) {
+    failedCompaction("generation hit the token cap and the summary is incomplete");
+    done();
+  } else if (text.includes("UNREAD-BODY")) {
     if (!refuseUnreadBodyOnce()) done();
   } else if (text.includes("EMPTY-TURN")) assistant([]);
   else if (text.includes("REASONING-ONLY"))

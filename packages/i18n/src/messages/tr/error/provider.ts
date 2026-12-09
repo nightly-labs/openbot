@@ -335,6 +335,10 @@ export const messages = {
     "OpenCode modeli eylemlerini metin olarak yazdı ve gerçekleştirmedi. Tekrar deneyin veya başka bir model seçin.",
   "error.provider.acpNoAnswer":
     "{provider} turu yanıt vermeden bitirdi. Mesajı yeniden gönderin veya yeni bir sohbet başlatın.",
+  "error.provider.piChatTooLarge":
+    "{provider} bu sohbeti çok uzun olduğu için özetleyemedi, bu yüzden tur yanıt vermeden bitti. Mesajı yeniden göndermek işe yaramaz. Yeni bir sohbet başlatın.",
+  "error.provider.piCompactionFailed":
+    "{provider} bu sohbeti özetleyemedi, bu yüzden tur yanıt vermeden bitti. Mesajı yeniden gönderin. Bu tekrar olursa yeni bir sohbet başlatın.",
   "error.provider.teammateResultsNoAnswer":
     "{provider} takım arkadaşlarından sonuçları aldı, ardından turu yanıt vermeden bitirdi. Ajandan devam etmesini isteyin.",
   "error.provider.noAnswerAfterSteps":

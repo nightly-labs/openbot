@@ -310,6 +310,10 @@ export const messages = {
   "error.provider.opencodeToolCallsAsText":
     "كتب نموذج OpenCode إجراءاته كنص ولم ينفّذها. أعد المحاولة، أو اختر نموذجًا آخر.",
   "error.provider.acpNoAnswer": "أنهى {provider} الدور بدون إجابة. أرسل الرسالة مرة أخرى، أو ابدأ دردشة جديدة.",
+  "error.provider.piChatTooLarge":
+    "تعذّر على {provider} تلخيص هذه الدردشة لأنها طويلة جدًا، لذلك انتهى الدور بدون إجابة. إعادة إرسال الرسالة لا تفيد. ابدأ دردشة جديدة.",
+  "error.provider.piCompactionFailed":
+    "تعذّر على {provider} تلخيص هذه الدردشة، لذلك انتهى الدور بدون إجابة. أرسل الرسالة مرة أخرى. إذا تكرر ذلك، ابدأ دردشة جديدة.",
   "error.provider.teammateResultsNoAnswer":
     "تلقى {provider} النتائج من زملائه، ثم أنهى الدور بدون إجابة. اطلب من الوكيل أن يتابع.",
   "error.provider.noAnswerAfterSteps":
