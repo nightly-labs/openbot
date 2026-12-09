@@ -6452,6 +6452,42 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "multigroupposter",
+    name: "MultiGroupPoster",
+    tagline: "Post to your Facebook groups from Chrome",
+    description:
+      "MultiGroupPoster is a Chrome extension that posts to the Facebook groups you are a member of, from your own Chrome and your own Facebook account. Agents can list your saved group lists, or find your groups and save a new list. They can write the post with you, add photos or a video, and save it as a draft, publish it now, schedule it or set it to repeat. Before a post goes out, the agent shows a summary with the text, the list and the number of groups, and asks for your clear yes. Afterwards it reports the link to the post in each group, which groups wait for admin approval, and why a group failed. Sign in to your MultiGroupPoster account through the browser, or choose Try a demo account on the sign-in page to see sample lists without posting anything. Real posting needs the free MultiGroupPoster Chrome extension, signed in, with Chrome open. Each group's rules and Facebook's rules still apply, so review each post before you approve it.",
+    category: "automation",
+    creatorName: "MultiGroupPoster",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-lists", text: "Which group lists do I have in MultiGroupPoster?" },
+      {
+        id: "prompt-draft",
+        text: "Write a post about my open house on Saturday and save it as a draft for my real estate groups.",
+      },
+      { id: "prompt-results", text: "Did my last post go out? Give me the links." },
+    ],
+    websiteUrl: "https://multiplegroupposter.com/?utm_source=openbot",
+    privacyPolicyUrl: "https://multiplegroupposter.com/privacy/",
+    termsUrl: "https://multiplegroupposter.com/terms/",
+    featured: false,
+    apps: [
+      {
+        id: "app-multigroupposter-mcp",
+        name: "MultiGroupPoster",
+        description:
+          "Group lists, posts with photos or a video, schedules and the result in each group, over MultiGroupPoster's MCP server with browser sign-in.",
+        server: {
+          name: "multigroupposter",
+          transport: "http",
+          url: "https://mcp.multiplegroupposter.com/mcp",
+          auth: [{ id: "multigroupposter-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "mural",
     name: "Mural",
     tagline: "Canvases, stickies and diagrams",
