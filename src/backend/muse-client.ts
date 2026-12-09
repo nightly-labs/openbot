@@ -840,7 +840,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     });
   }
   #showBackgroundWork(thread: MuseThread, running: boolean, closed = false): void {
-    if (thread.backgroundWork === running) return;
+    if (thread.backgroundWork === running || this.#threads.get(thread.id) !== thread) return;
     thread.backgroundWork = running;
     this.#emit("openbot/background-work", { threadId: thread.id, running, ...(closed ? { closed } : {}) });
   }
@@ -853,14 +853,14 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         Effect.flatMap((value) => this.#decode(MuseTaskList, value)),
       ),
     );
+    if (Result.isFailure(listed)) return;
     this.#showBackgroundWork(
       thread,
-      Result.isSuccess(listed) &&
-        listed.success.tasks.some(
-          (task) =>
-            (task.kind === "tool" || task.kind.startsWith("tool.")) &&
-            (task.executionMode ?? "background") === "background",
-        ),
+      listed.success.tasks.some(
+        (task) =>
+          (task.kind === "tool" || task.kind.startsWith("tool.")) &&
+          (task.executionMode ?? "background") === "background",
+      ),
     );
   });
   #finish(thread: MuseThread, status: string): void {
