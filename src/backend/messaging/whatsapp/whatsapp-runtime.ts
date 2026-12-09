@@ -1,11 +1,17 @@
-import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { WhatsAppAuthStore } from "@openbot/whatsapp/auth-store";
 import type { SocketConfig, WAVersion } from "@openbot/whatsapp/baileys";
 import type { WhatsAppHistory } from "./whatsapp-archive";
 import { WhatsAppChatState } from "./whatsapp-chats";
 import { isReadOnlyChat, type WhatsAppSenderRules } from "./whatsapp-senders";
-import { WhatsAppSession, type WhatsAppSocketFactory } from "./whatsapp-session";
+import {
+  newestVersion,
+  parseVersion,
+  type WhatsAppServerVersion,
+  WhatsAppSession,
+  type WhatsAppSocketFactory,
+} from "./whatsapp-session";
 
 export interface WhatsAppPolicy {
   rules(workspaceId: string): WhatsAppSenderRules;
@@ -29,6 +35,7 @@ export interface WhatsAppRuntimeOptions {
 }
 
 const PART_FILE_MAX_AGE_MS = 60 * 60_000;
+const SERVER_VERSION_FILE = "wa-version.json";
 
 const NO_RULES: WhatsAppSenderRules = {
   ownNumber: true,
@@ -42,6 +49,10 @@ export class WhatsAppRuntime {
   readonly #options: WhatsAppRuntimeOptions;
   readonly #open = new Map<string, WhatsAppConnectionHandle>();
   #policy: WhatsAppPolicy = { rules: () => NO_RULES, pairing: () => null, history: () => null };
+  readonly #serverVersion: WhatsAppServerVersion = {
+    read: () => this.#readServerVersion(),
+    save: (version) => this.#saveServerVersion(version),
+  };
 
   constructor(options: WhatsAppRuntimeOptions) {
     this.#options = options;
@@ -57,6 +68,22 @@ export class WhatsAppRuntime {
 
   storePath(storeId: string): string {
     return join(this.#options.root, `${storeId}.db`);
+  }
+
+  #readServerVersion(): WAVersion | null {
+    try {
+      return parseVersion(readFileSync(join(this.#options.root, SERVER_VERSION_FILE), "utf8"));
+    } catch {
+      return null;
+    }
+  }
+
+  #saveServerVersion(version: WAVersion): void {
+    if (newestVersion(this.#readServerVersion(), version) !== version) return;
+    try {
+      mkdirSync(this.#options.root, { recursive: true });
+      writeFileSync(join(this.#options.root, SERVER_VERSION_FILE), JSON.stringify(version));
+    } catch {}
   }
 
   filesPath(connectionId: string): string {
@@ -122,6 +149,7 @@ export class WhatsAppRuntime {
       pairing,
       readOnly: (jid) => this.#readOnly(store, jid),
       ...(this.#options.fetchVersion ? { fetchVersion: this.#options.fetchVersion } : {}),
+      serverVersion: this.#serverVersion,
       ...(this.#options.now ? { now: this.#options.now } : {}),
     });
   }

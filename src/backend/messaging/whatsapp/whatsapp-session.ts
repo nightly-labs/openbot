@@ -8,6 +8,7 @@ import {
   type ConnectionState,
   DEFAULT_CONNECTION_CONFIG,
   DisconnectReason,
+  fetchLatestBaileysVersion,
   fetchLatestWaWebVersion,
   type GroupMetadata,
   generateMessageIDV2,
@@ -87,7 +88,7 @@ export type CloseDecision = "fatal" | "replaced" | "restart" | "timeout" | "unre
 const KEEP_ALIVE_MS = 25_000;
 const CONNECT_TIMEOUT_MS = 60_000;
 const QUERY_TIMEOUT_MS = 60_000;
-const VERSION_TIMEOUT_MS = 5_000;
+const VERSION_TIMEOUT_MS = 10_000;
 const BACKOFF_START_MS = 2_000;
 const BACKOFF_MAX_MS = 30_000;
 const BACKOFF_FACTOR = 1.8;
@@ -147,8 +148,14 @@ export interface WhatsAppSessionOptions {
   makeSignalRepository: SocketConfig["makeSignalRepository"];
   pairing?: boolean;
   fetchVersion?: () => Promise<WAVersion | null>;
+  serverVersion?: WhatsAppServerVersion;
   now?: () => number;
   readOnly?: (jid: string) => boolean;
+}
+
+export interface WhatsAppServerVersion {
+  read(): WAVersion | null;
+  save(version: WAVersion): void;
 }
 
 type UpsertListener = (event: { messages: WAMessage[]; type: string }) => void;
@@ -161,6 +168,7 @@ export class WhatsAppSession {
   readonly #makeSignalRepository: SocketConfig["makeSignalRepository"];
   #pairing: boolean;
   readonly #fetchVersion: () => Promise<WAVersion | null>;
+  readonly #serverVersion: WhatsAppServerVersion | null;
   readonly #now: () => number;
   readonly #readOnly: (jid: string) => boolean;
   readonly #stateListeners = new Set<(state: WhatsAppSessionState) => void>();
@@ -192,6 +200,7 @@ export class WhatsAppSession {
   #retryTimer: ReturnType<typeof setTimeout> | null = null;
   #watchdog: ReturnType<typeof setInterval> | null = null;
   #version: WAVersion | null = null;
+  #fetchedVersion: WAVersion | null = null;
 
   constructor(options: WhatsAppSessionOptions) {
     this.#store = options.store;
@@ -199,6 +208,7 @@ export class WhatsAppSession {
     this.#makeSignalRepository = options.makeSignalRepository;
     this.#pairing = options.pairing ?? false;
     this.#fetchVersion = options.fetchVersion ?? webVersion;
+    this.#serverVersion = options.serverVersion ?? null;
     this.#now = options.now ?? Date.now;
     this.#readOnly = options.readOnly ?? (() => false);
   }
@@ -414,6 +424,7 @@ export class WhatsAppSession {
 
   #update(socket: WhatsAppSocket, update: Partial<ConnectionState>): void {
     if (this.#socket !== socket) return;
+    if (update.qr || update.connection === "open") this.#saveAcceptedVersion();
     if (update.qr) {
       this.#codeShown = true;
       for (const listener of this.#qrListeners) listener(update.qr);
@@ -527,12 +538,26 @@ export class WhatsAppSession {
 
   async #waVersion(): Promise<WAVersion> {
     if (this.#version) return this.#version;
-    const cached = parseVersion(this.#store.getMeta(VERSION_META));
     const fetched = await this.#fetchVersion().catch(() => null);
-    const version = fetched ?? cached ?? DEFAULT_CONNECTION_CONFIG.version;
-    if (fetched) this.#store.setMeta(VERSION_META, JSON.stringify(version));
+    const candidates = [
+      fetched,
+      parseVersion(this.#store.getMeta(VERSION_META)),
+      this.#serverVersion?.read() ?? null,
+      DEFAULT_CONNECTION_CONFIG.version,
+    ];
+    const version = candidates.reduce(newestVersion, null) ?? DEFAULT_CONNECTION_CONFIG.version;
+    this.#fetchedVersion = version === fetched ? fetched : null;
     this.#version = version;
     return version;
+  }
+
+  #saveAcceptedVersion(): void {
+    const accepted = this.#fetchedVersion;
+    if (!accepted) return;
+    this.#fetchedVersion = null;
+    const saved = parseVersion(this.#store.getMeta(VERSION_META));
+    if (newestVersion(saved, accepted) === accepted) this.#store.setMeta(VERSION_META, JSON.stringify(accepted));
+    this.#serverVersion?.save(accepted);
   }
 
   #queue<A>(jid: string, work: () => Promise<A>): Promise<A> {
@@ -691,8 +716,32 @@ function onKey<K extends WAMessageKey>(key: K, jid: string, address: string): K 
 }
 
 async function webVersion(): Promise<WAVersion | null> {
-  const result = await fetchLatestWaWebVersion({ signal: AbortSignal.timeout(VERSION_TIMEOUT_MS) });
-  return result.isLatest ? result.version : null;
+  const baileys = currentVersion(fetchLatestBaileysVersion());
+  const live = await currentVersion(fetchLatestWaWebVersion({ signal: AbortSignal.timeout(VERSION_TIMEOUT_MS) }));
+  return live ?? (await baileys);
+}
+
+async function currentVersion(lookup: Promise<{ version: WAVersion; isLatest: boolean }>): Promise<WAVersion | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), VERSION_TIMEOUT_MS);
+  });
+  try {
+    const result = await Promise.race([lookup.catch(() => null), timeout]);
+    return result?.isLatest ? validVersion(result.version) : null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function newestVersion(left: WAVersion | null, right: WAVersion | null): WAVersion | null {
+  if (!left) return right;
+  if (!right) return left;
+  for (const [index, part] of left.entries()) {
+    const other = right[index] ?? 0;
+    if (part !== other) return part > other ? left : right;
+  }
+  return left;
 }
 
 function statusCode(error: unknown): number | undefined {
@@ -706,14 +755,19 @@ function statusCode(error: unknown): number | undefined {
     : undefined;
 }
 
-function parseVersion(text: string | undefined): WAVersion | null {
+export function parseVersion(text: string | undefined): WAVersion | null {
   if (!text) return null;
   try {
-    const [major, minor, patch] = JSON.parse(text);
-    return [major, minor, patch].every((part) => Number.isInteger(part)) ? [major, minor, patch] : null;
+    return validVersion(JSON.parse(text));
   } catch {
     return null;
   }
+}
+
+function validVersion(value: unknown): WAVersion | null {
+  if (!Array.isArray(value) || value.length !== 3) return null;
+  const [major, minor, patch] = value;
+  return [major, minor, patch].every((part) => Number.isSafeInteger(part) && part >= 0) ? [major, minor, patch] : null;
 }
 
 const baileysLogger: SocketConfig["logger"] = {

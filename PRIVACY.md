@@ -2170,7 +2170,10 @@ A WhatsApp number links as a device of the computer that runs the agents, as Wha
 computer connects directly to WhatsApp's servers. No OpenBot service takes part: the account service
 and Signal do not know the number, the link or any message, and Meta gets no OpenBot business account.
 To link, the user scans a QR code that OpenBot shows, or types a pairing code on the phone. Before each
-connection, OpenBot asks `web.whatsapp.com` for the current WhatsApp Web version, as a browser does.
+connection, OpenBot asks `web.whatsapp.com` for the current WhatsApp Web version, as a browser does. At
+the same time it reads the version file of the Baileys project on GitHub
+(`raw.githubusercontent.com/WhiskeySockets/Baileys`). These requests send no number, account or message.
+The host keeps the last version that WhatsApp accepted in `wa-version.json`, for the next link.
 OpenBot uses an unofficial client (a modified copy of the open-source Baileys library), so WhatsApp can
 restrict or block a number that it sees as automated.
 

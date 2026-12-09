@@ -18,11 +18,13 @@ import {
   type AnyMessageContent,
   type BaileysEventMap,
   type BinaryNode,
+  DEFAULT_CONNECTION_CONFIG,
   type GroupMetadata,
   type MiscMessageGenerationOptions,
   proto,
   type UserFacingSocketConfig,
   type WAMessage,
+  type WAVersion,
 } from "@openbot/whatsapp/baileys";
 import { gc } from "bun";
 import { Effect, Scope } from "effect";
@@ -43,6 +45,7 @@ import {
   closeDecision,
   MESSAGE_ACK,
   NODE_HANDLING,
+  newestVersion,
   type WhatsAppAck,
   WhatsAppSession,
   type WhatsAppSocket,
@@ -83,6 +86,7 @@ const PAIRING_CODE: string = "ABCD1234";
 const lidDirectId = "IN-LID-DIRECT";
 const DAY_MS = 24 * 60 * 60_000;
 let clockOffset = 0;
+let liveVersion: WAVersion | null = null;
 
 interface Step {
   name: string;
@@ -174,6 +178,12 @@ class FakeSocket implements WhatsAppSocket {
   boot(): void {
     if (this.#phone.offline) {
       this.close(408);
+      return;
+    }
+    const minimum = this.#phone.minimumVersion;
+    const version = this.config.version ?? null;
+    if (minimum && newestVersion(version, minimum) !== version) {
+      this.close(405);
       return;
     }
     const me = this.config.auth.creds.me;
@@ -284,6 +294,7 @@ class FakePhone {
   readonly lost: Sent[] = [];
   logouts = 0;
   offline = false;
+  minimumVersion: WAVersion | null = null;
   onOpen: WAMessage | null = null;
   holdPairing: Promise<void> | null = null;
   pairingWaits = 0;
@@ -429,7 +440,7 @@ async function boot<T>(use: (services: Booted) => Promise<T>): Promise<T> {
     makeSignalRepository: () => {
       throw new Error("Not used by the fake socket.");
     },
-    fetchVersion: async () => null,
+    fetchVersion: async () => liveVersion,
     now: () => Date.now() + clockOffset,
   });
   const messaging = new MessagingService({
@@ -637,6 +648,53 @@ try {
       assert.equal(messaging.whatsappOverview().connections.length, 0, "A failed link left a connection.");
       return { error: failed.error };
     });
+
+    await step(
+      "link with a version that WhatsApp refuses: a new number reuses the version that WhatsApp accepted (#27128)",
+      async () => {
+        const accepted: WAVersion = [2, 3000, 2_000_000_001];
+        const older: WAVersion = [2, 3000, 2_000_000_000];
+        phone.minimumVersion = older;
+        const link = async (input: unknown, ready: (state: WhatsAppLinkState) => boolean, label: string) => {
+          await runCauseEffect(messaging.startWhatsAppLink(parseStartWhatsAppLinkInput(input)));
+          const state = await linkState(messaging, ready, label);
+          const version = phone.sockets.at(-1)?.config.version;
+          await runCauseEffect(messaging.cancelWhatsAppLink());
+          return { state, version };
+        };
+        const qr = { method: "qr", ownNumber: true };
+        const code = { method: "code", phoneNumber: "+48 600 100 200", ownNumber: false };
+        try {
+          liveVersion = null;
+          const refused = await link(qr, (state) => state.status === "failed", "the refused link");
+          assert.equal(refused.state.error, "unavailable");
+          assert.deepEqual(refused.version, DEFAULT_CONNECTION_CONFIG.version);
+
+          liveVersion = accepted;
+          const fetched = await link(qr, (state) => state.qr !== null, "a QR code with the live version");
+          assert.deepEqual(fetched.version, accepted);
+
+          liveVersion = null;
+          const byCode = await link(code, (state) => state.code !== null, "a pairing code with the saved version");
+          assert.deepEqual(byCode.version, accepted, "A new number did not reuse the accepted version.");
+          const byQr = await link(qr, (state) => state.qr !== null, "a QR code with the saved version");
+          assert.deepEqual(byQr.version, accepted);
+
+          phone.minimumVersion = accepted;
+          liveVersion = older;
+          const newerSaved = await link(qr, (state) => state.qr !== null, "a QR code when the live version is older");
+          assert.deepEqual(newerSaved.version, accepted, "An older live version replaced a newer saved one.");
+          liveVersion = null;
+          const kept = await link(qr, (state) => state.qr !== null, "a QR code after an older version");
+          assert.deepEqual(kept.version, accepted, "An older version replaced the saved one.");
+          return { refused: refused.version, saved: kept.version };
+        } finally {
+          liveVersion = null;
+          phone.minimumVersion = null;
+          rmSync(join(whatsappRoot, "wa-version.json"), { force: true });
+        }
+      },
+    );
 
     await step("link by QR code: the scan pairs, WhatsApp restarts, and the number connects", async () => {
       assert.throws(() => parseStartWhatsAppLinkInput({ method: "code", phoneNumber: "12", ownNumber: true }));
