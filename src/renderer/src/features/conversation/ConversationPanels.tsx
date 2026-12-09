@@ -165,6 +165,7 @@ function VoiceConversation(paneProps: VoicePillPresence & { kind: VoiceConversat
   const transcribed = kind === "transcribed";
   const replySpeed = () => (transcribed ? speechSpeed() : undefined);
   const cycleSpeed = transcribed ? cycleSpeechSpeed : undefined;
+  const talkLost = transcribed ? conversation.stopTalking : undefined;
   const pillAgent = () => (channel ? channel.voiceAgent() : props.agent);
   return (
     <Show when={pillAgent()}>
@@ -184,6 +185,7 @@ function VoiceConversation(paneProps: VoicePillPresence & { kind: VoiceConversat
           onTalkStart={conversation.startTalking}
           onTalkEnd={conversation.stopTalking}
           onTalkCancel={conversation.cancelTalking}
+          onTalkLost={talkLost}
           onInterrupt={conversation.interrupt}
           onEnd={endVoiceConversation}
           speed={replySpeed()}

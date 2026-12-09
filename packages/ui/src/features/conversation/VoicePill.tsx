@@ -81,6 +81,7 @@ export interface VoicePillProps {
   onTalkStart: () => void;
   onTalkEnd: () => void;
   onTalkCancel: () => void;
+  onTalkLost?: (() => void) | undefined;
   onInterrupt: () => void;
   onEnd: () => void;
   speed?: number | undefined;
@@ -263,7 +264,7 @@ export function VoicePill(props: VoicePillProps) {
     const release = () => {
       if (!holding) return props.onTalkEnd();
       holding = false;
-      props.onTalkCancel();
+      (props.onTalkLost ?? props.onTalkCancel)();
     };
     const hidden = () => {
       if (document.hidden) release();
