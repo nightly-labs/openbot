@@ -20,6 +20,7 @@ const MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations");
 const SERVER_ID = "server-1";
 const SANDBOX_ID = "bx_1";
 const WEBHOOK_SECRET = "webhook-secret";
+const ALERT_URL = "https://alerts.example.test/pool";
 const OWNER = {
   id: "owner",
   email: "owner@example.test",
@@ -208,9 +209,139 @@ async function openPanelBodyHasTheTime() {
   );
 }
 
+async function workerFailsLostStarts() {
+  const database = migratedDatabase();
+  const now = Date.UTC(2026, 11, 9, 12);
+  const clock = { now };
+  const lostAt = now - 31 * 60 * SECOND;
+  database
+    .prepare("INSERT INTO users(id, identity_key, email, created_at, updated_at) VALUES (?, ?, ?, 1, 1)")
+    .run(OWNER.id, `email:${OWNER.email}`, OWNER.email);
+  const insert = (
+    serverId: string,
+    fields: { desired?: string; observed: string; error?: string; requestedAt: number; moveStartedAt?: number },
+  ) =>
+    database
+      .prepare(
+        `INSERT INTO hosted_servers(
+           server_id, owner_user_id, name, provider_sandbox_id, size, plan, billing_interval, currency,
+           desired_state, observed_state, observed_error, idempotency_key, created_at, updated_at,
+           start_requested_at, move_started_at
+         ) VALUES (?, ?, 'Cloud server', ?, 'default', 'standard', 'month', 'eur', ?, ?, ?, ?, 1, ?, ?, ?)`,
+      )
+      .run(
+        serverId,
+        OWNER.id,
+        `bx_${serverId}`,
+        fields.desired ?? "running",
+        fields.observed,
+        fields.error ?? null,
+        `key-${serverId}`,
+        now,
+        fields.requestedAt,
+        fields.moveStartedAt ?? null,
+      );
+  insert("lost-starting", { observed: "starting", requestedAt: lostAt });
+  insert("lost-creating", { observed: "creating", requestedAt: lostAt });
+  insert("waking", { observed: "waking", requestedAt: lostAt });
+  insert("recent-starting", { observed: "starting", requestedAt: now - 29 * 60 * SECOND });
+  insert("provider-limit", { observed: "waking", error: "provider_limit", requestedAt: lostAt });
+  insert("moving", { observed: "starting", requestedAt: lostAt, moveStartedAt: lostAt });
+  insert("idle-wake", { desired: "idle", observed: "waking", requestedAt: lostAt });
+  insert("restoring", { observed: "starting", requestedAt: lostAt });
+  database
+    .prepare(
+      `INSERT INTO hosted_server_archives(
+         object_key, server_id, region, bucket, version_id, size_bytes, sha256, wrapped_key,
+         plan_ended_at, delete_after, created_at
+       ) VALUES ('archive-1', 'restoring', 'eu', 'bucket', 'v1', 1, ?, 'key', 1, ?, 1)`,
+    )
+    .run("a".repeat(64), now + 24 * 60 * 60 * SECOND);
+
+  const alerts: string[] = [];
+  const boatFetch = async (input: string, init: RequestInit) => {
+    if (input === ALERT_URL) {
+      alerts.push(String(JSON.parse(String(init.body)).content));
+      return new Response(null, { status: 204 });
+    }
+    const path = new URL(input).pathname.replace("/api/v1", "");
+    if (path.endsWith("/resume")) return Response.json({ ok: true });
+    if (path.endsWith("/commands"))
+      return Response.json({ ok: true, type: "command.finished", exitCode: 0, stdout: "", stderr: "" });
+    if ((init.method ?? "GET") === "GET")
+      return Response.json({ ok: true, sandbox: { id: path.split("/").at(-1), state: "provisioning" } });
+    return Response.json({ ok: true });
+  };
+  const scheduled: Promise<void>[] = [];
+  const service = new HostedServerService(
+    {
+      DB: sqliteD1(database),
+      HOSTED_SERVERS_ENABLED: "true",
+      BOAT_API_KEY: "boat-key",
+      BOAT_WEBHOOK_SECRET: WEBHOOK_SECRET,
+      HOSTED_POOL_ALERT_WEBHOOK_URL: ALERT_URL,
+    },
+    {
+      fetch: boatFetch,
+      now: () => clock.now,
+      schedule: (work) => scheduled.push(Effect.runPromise(work)),
+    },
+  );
+  const row = (serverId: string) =>
+    database
+      .prepare("SELECT observed_state, observed_error, start_requested_at FROM hosted_servers WHERE server_id = ?")
+      .get(serverId);
+  const failed = (serverId: string) => {
+    const value = row(serverId);
+    return value?.observed_state === "error" && value.observed_error === "start_failed";
+  };
+
+  await Effect.runPromise(service.tick(now));
+  await Promise.all(scheduled.splice(0));
+  check(
+    "a start that stays in creating or starting for 30 minutes becomes a start failure",
+    ["lost-starting", "lost-creating"].every(failed),
+    ["lost-starting", "lost-creating"].map(row),
+  );
+  const kept = ["recent-starting", "waking", "provider-limit", "moving", "idle-wake", "restoring"];
+  check(
+    "a recent start, a wake, a provider limit wait, a move, a background wake and a restore keep their state",
+    kept.every((serverId) => !failed(serverId)),
+    kept.map(row),
+  );
+  check(
+    "each lost start sends one operator alert",
+    alerts.length === 2 && alerts.every((text) => text.includes("Start lost")),
+    alerts,
+  );
+
+  clock.now = now + 5 * 60 * SECOND;
+  await Effect.runPromise(service.tick(clock.now));
+  await Promise.all(scheduled.splice(0));
+  check(
+    "a later tick fails a start that passed the limit since, with no second alert for the earlier ones",
+    alerts.length === 3 && failed("recent-starting") && alerts[2]?.includes("recent-s") === true,
+    alerts,
+  );
+  check(
+    "a provider limit wait that goes through after the limit is not failed",
+    !failed("provider-limit"),
+    row("provider-limit"),
+  );
+
+  const woken = await Effect.runPromise(service.wake(OWNER, "lost-starting"));
+  await Promise.all(scheduled.splice(0));
+  check(
+    "Retry on a failed start starts the machine again with a new start time",
+    woken.state === "waking" && row("lost-starting")?.start_requested_at === clock.now,
+    { state: woken.state, row: row("lost-starting") },
+  );
+}
+
 let passed = false;
 try {
   await workerTimesEachStart();
+  await workerFailsLostStarts();
   await openPanelBodyHasTheTime();
   passed = checks.every((item) => item.passed);
 } finally {

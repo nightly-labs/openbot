@@ -7,9 +7,9 @@ import type {
 } from "@openbot/contracts/ipc";
 import { runTeamEffect } from "@openbot/team-client";
 import {
-  HOSTED_HOST_READY_LIMIT_MS,
   HOSTED_START_FAILED_READS,
   HOSTED_START_POLL_MS,
+  hostedStartLimitMs,
   hostedStartStep,
 } from "@openbot/team-client/hosted-server-wake";
 import { createWebHostedServerWake } from "./web-hosted-server-wake";
@@ -33,7 +33,7 @@ export function createWebHostLifecycle(options: {
   let expired = false;
   let startTimer: ReturnType<typeof setTimeout> | undefined;
   let start: HostedServerStart | null = null;
-  let runningSince: number | null = null;
+  let phase: { limitMs: number; since: number } | null = null;
   let failedReads = 0;
   let sleepTimer: ReturnType<typeof setTimeout> | undefined;
   let removeInput: (() => void) | undefined;
@@ -57,7 +57,7 @@ export function createWebHostLifecycle(options: {
     clearTimeout(startTimer);
     startTimer = undefined;
     start = null;
-    runningSince = null;
+    phase = null;
     failedReads = 0;
     options.setStart(null);
   }
@@ -69,9 +69,9 @@ export function createWebHostLifecycle(options: {
     options.setIssue("start_timeout");
   }
   function setStep(startedAt: number, step: HostedServerStartStep, movingTo?: BillingPlanId): boolean {
-    if (step !== "openbot") runningSince = null;
-    else runningSince ??= Date.now();
-    if (runningSince !== null && Date.now() - runningSince >= HOSTED_HOST_READY_LIMIT_MS) {
+    const limitMs = hostedStartLimitMs(step);
+    if (phase?.limitMs !== limitMs) phase = { limitMs, since: Date.now() };
+    if (Date.now() - phase.since >= limitMs) {
       expire();
       return false;
     }

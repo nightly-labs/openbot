@@ -19,6 +19,13 @@ export const WAKE_RECONNECT_STATES: ReadonlySet<HostedServerState> = new Set([
   "stopping",
 ]);
 export const HOSTED_HOST_READY_LIMIT_MS = 15 * 60_000;
+const HOSTED_MACHINE_START_LIMIT_MS = 40 * 60_000;
+const HOSTED_DATA_START_LIMIT_MS = 4 * 60 * 60_000;
+export function hostedStartLimitMs(step: HostedServerStartStep): number {
+  if (step === "openbot") return HOSTED_HOST_READY_LIMIT_MS;
+  if (step === "machine" || step === "provider_limit") return HOSTED_MACHINE_START_LIMIT_MS;
+  return HOSTED_DATA_START_LIMIT_MS;
+}
 export const HOSTED_START_POLL_MS = 30_000;
 export const HOSTED_START_FAILED_READS = 10;
 const NOT_HOSTED_RECHECK_MS = 10 * 60_000;
