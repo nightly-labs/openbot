@@ -110,6 +110,8 @@ export const messages = {
   "composer.voice.languageNotice":
     "听写会在英语等 25 种欧洲语言中自动识别语言。如果你说其他语言，或者文字变成了错误的语言，请使用更大的模型（{size}）。文字随后会在你停止后显示。",
   "composer.voice.languageNotice.action": "我说其他语言",
+  "composer.voice.noSpeechLanguageNotice":
+    "未检测到语音。听写只认识英语等 25 种欧洲语言。如果你说的是其他语言，请使用更大的模型（{size}）。文字随后会在你停止后显示。",
   "composer.send.saveQueued": "保存排队消息",
   "composer.send.voice": "发送语音消息",
   "composer.send.message": "发送消息",
