@@ -1400,6 +1400,7 @@ export class DrainScheduler {
           if (
             providerStartFailed &&
             error instanceof ProviderSignInError &&
+            this.#accountSignedOut(requestedRun) &&
             !channelDelivery &&
             !messagingDelivery &&
             this.#hooks.mayFailOver(delivery.recipientAgentId)
@@ -1845,6 +1846,17 @@ export class DrainScheduler {
     if (signInText || classifyUserError(error) === "auth")
       return sourceText("error.provider.signInExpired", { provider: providerLabel(provider) });
     return null;
+  }
+
+  #accountSignedOut(run: RunAccount | undefined): boolean {
+    const accountId = run?.accountId;
+    if (!run || !accountId) return false;
+    return (
+      this.#providers
+        .status()
+        .providers?.find((status) => status.id === run.provider)
+        ?.accounts?.some((account) => account.id === accountId && account.state === "signed-out") === true
+    );
   }
 
   #waitsForSignIn(delivery: DeliveryContext["delivery"] | undefined): boolean {

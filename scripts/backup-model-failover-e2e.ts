@@ -2357,8 +2357,22 @@ try {
       order: [{ provider: "claude", model: PRIMARY }],
     });
     const loner = await onAccount("SignedOutLoner");
+    const sameAccount = await onAccount("SignedOutSameAccount", {
+      automatic: true,
+      order: [{ provider: "claude", model: BACKUP, providerAccountId: signedOut.id }],
+    });
     writeFileSync(join(accounts.home(signedOut), SIGNED_OUT_MARKER), "");
     failing([]);
+    const signedOutText = sourceText("error.provider.accountSignedOut", { provider: "Claude" });
+
+    const sameBefore = turns().length;
+    const blocked = await send(sameAccount.id, "signed-out start same account");
+    assert.equal(blocked.status, "failed", "A backup on the signed-out account does not take the message.");
+    assert.equal(blocked.error, signedOutText, "The failed message says that the account is signed out.");
+    assert.equal(turns().length, sameBefore, "No model runs on the signed-out account.");
+    const stayed = agentOf(sameAccount.id);
+    assert.equal(stayed.model, PRIMARY, "The agent keeps its own model.");
+    assert.equal(stayed.providerAccountId, signedOut.id, "The agent stays on its account.");
 
     const since = events.length;
     const before = turns().length;
@@ -2377,6 +2391,7 @@ try {
     const notes = await markers(mover.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]);
     assert.equal(notes.length, 1, "The chat says that the agent switched.");
     const shown = errorsFor(mover.id, since).map((event) => (event.type === "error" ? event.message : ""));
+    assert.deepEqual(shown, [], "No error shows when the agent moves.");
 
     const next = turns().length;
     const again = await send(mover.id, "signed-out start again");
@@ -2388,14 +2403,17 @@ try {
 
     const alone = await send(loner.id, "signed-out start alone");
     assert.equal(alone.status, "failed", "Without a backup model the message fails as before.");
-    assert.equal(
-      alone.error,
-      sourceText("error.provider.accountSignedOut", { provider: "Claude" }),
-      "The failed message says that the account is signed out.",
-    );
+    assert.equal(alone.error, signedOutText, "The failed message says that the account is signed out.");
     assert.equal(agentOf(loner.id).providerAccountId, signedOut.id, "The agent with no backup stays on its account.");
     await restart();
-    return { models: ran.map((turn) => turn.model), notes, shown, nextConfigs, alone: alone.error };
+    return {
+      models: ran.map((turn) => turn.model),
+      notes,
+      shown,
+      nextConfigs,
+      sameAccount: blocked.error,
+      alone: alone.error,
+    };
   });
 
   report.passed = true;
