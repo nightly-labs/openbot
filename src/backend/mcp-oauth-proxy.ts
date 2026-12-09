@@ -245,8 +245,12 @@ export class McpOAuthProxy {
       logger.warn("An MCP server reached the daily tool call limit of this account.");
       return answerRequests(response, body, overLimit);
     }
-    const { answer: upstream, token } = yield* this.#forward(target, request, method, body, controller);
+    const giveBack = () => Effect.sync(() => target.meter?.give(tools));
+    const { answer: upstream, token } = yield* this.#forward(target, request, method, body, controller).pipe(
+      Effect.tapError(giveBack),
+    );
     if (upstream instanceof Response && upstream.status === 429 && target.meter && tools.length > 0) {
+      target.meter.give(tools);
       yield* discard(upstream);
       logger.warn("Google limited the tool calls of an MCP server.");
       return answerRequests(response, body, target.meter.limitedMessage);

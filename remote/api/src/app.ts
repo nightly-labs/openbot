@@ -620,8 +620,7 @@ export function createRemoteApiApp(
         const input = body ? decodeGoogleOAuthTokenRequest(body) : null;
         if (!input) return googleOAuthError(400, "invalid_request");
         const quota = signal.googleMcpQuota(claims, input.usage);
-        const overLimit = quota.unitsToday !== null && quota.unitsToday > quota.dailyUnits;
-        const answer = overLimit
+        const answer = quota.overLimit
           ? googleOAuthError(429, "daily_limit")
           : await exchangeGoogleToken(google, input, request.signal);
         answer.headers.set(GOOGLE_MCP_DAILY_UNITS_HEADER, String(quota.dailyUnits));

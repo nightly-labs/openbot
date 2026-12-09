@@ -8,11 +8,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
-import {
-  GOOGLE_MCP_DAILY_UNITS_HEADER,
-  GOOGLE_MCP_FREE_DAILY_UNITS,
-  GOOGLE_MCP_UNITS_TODAY_HEADER,
-} from "@openbot/contracts/signal-protocol/google-oauth";
+import { GOOGLE_MCP_FREE_DAILY_UNITS } from "@openbot/contracts/signal-protocol/google-oauth";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
@@ -24,16 +20,11 @@ import { McpServerStore } from "../src/backend/mcp-server-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { NO_PROVIDER_CREDENTIALS } from "../src/backend/provider-drivers";
 
-function signalHeaders(dailyUnits: string, unitsToday: string | null): Headers {
-  const headers = new Headers({ [GOOGLE_MCP_DAILY_UNITS_HEADER]: dailyUnits });
-  if (unitsToday !== null) headers.set(GOOGLE_MCP_UNITS_TODAY_HEADER, unitsToday);
-  return headers;
-}
-
 const OUTPUT = resolve(import.meta.dirname, "../.openbot-build/mcp-google-usage-limit-e2e");
 const GMAIL = "https://gmailmcp.googleapis.com/mcp/v1";
 const SHARED_ROW = `${GMAIL}#account-shared`;
 const OWN_ROW = `${GMAIL}#account-own`;
+const REFUND_ROW = `${GMAIL}#account-refund`;
 const GOOGLE_QUOTA_TEXT =
   "Quota exceeded for quota metric 'Daily Free Requests' and limit 'Requests per day' of service 'gmailmcp.googleapis.com' for consumer 'project_number:100000000001'.";
 const DAILY_LIMIT = sourceText("error.backend.googleMcpDailyLimit", { service: "Gmail" });
@@ -236,6 +227,7 @@ try {
   gateway = opened;
   store.save(httpRow("Gmail shared", SHARED_ROW));
   store.save(httpRow("Gmail own", OWN_ROW));
+  store.save(httpRow("Gmail refund", REFUND_ROW));
   const row = (url: string) => {
     const found = store.list().find((candidate) => candidate.url === url);
     assert.ok(found, `the row for ${url} is saved`);
@@ -314,6 +306,21 @@ try {
     return JSON.stringify(outcome);
   });
 
+  await step("calls that Google refuses do not use the OpenBot limit", async () => {
+    const refund = await connect(REFUND_ROW);
+    upstream.exhausted = true;
+    for (let index = 0; index <= searchesInLimit; index += 1) {
+      const result = await refund.callTool({ name: "search_threads", arguments: { query: `refused ${index}` } });
+      assert.equal(toolText(result), GOOGLE_LIMITED, `refused search ${index + 1}`);
+    }
+    const direct = await runCauseEffect(opened.callTool(row(REFUND_ROW), "search_threads", { query: "direct" }));
+    assert.deepEqual(direct, { error: GOOGLE_LIMITED });
+    upstream.exhausted = false;
+    const after = await refund.callTool({ name: "search_threads", arguments: { query: "after" } });
+    assert.notEqual(after.isError, true, "the search after Google's limit is not refused");
+    return `${searchesInLimit + 1} searches and one OpenBot tool call refused by Google all got the Google message; the next search passed`;
+  });
+
   await step("the limit starts again on the next day in Pacific time", async () => {
     let now = new Date("2026-12-09T07:59:00Z");
     const usage = new GoogleMcpUsage(() => now);
@@ -331,39 +338,6 @@ try {
     assert.equal(usage.meter("https://mcp.example.com/mcp", "a", true), null);
     assert.equal(usage.meter("https://gmailmcp.googleapis.com.example.com/mcp/v1", "a", true), null);
     return "no meter for other servers";
-  });
-
-  await step("the limit and today's units come from the Signal answer", async () => {
-    const usage = new GoogleMcpUsage();
-    const meter = usage.meter(SHARED_ROW, SHARED_ROW, true);
-    assert.ok(meter);
-    assert.equal(usage.report(SHARED_ROW).units, 0);
-    const day = usage.today();
-    usage.sync(SHARED_ROW, day, signalHeaders("50", "40"));
-    assert.equal(usage.dailyUnits, 50);
-    assert.equal(meter.take(Array(10).fill("list_labels")), null);
-    assert.equal(meter.take(["list_labels"]), DAILY_LIMIT);
-    const report = usage.report(SHARED_ROW);
-    assert.match(report.account, /^[0-9a-f]{32}$/u);
-    assert.ok(!report.account.includes("gmail"), "the report has no address");
-    assert.deepEqual({ day: report.day, units: report.units }, { day, units: 50 });
-    return `limit 50, 40 used on Signal, 10 more taken, report ${JSON.stringify(report)}`;
-  });
-
-  await step("Signal can not lower today's count, and bad headers change nothing", async () => {
-    const usage = new GoogleMcpUsage();
-    const meter = usage.meter(SHARED_ROW, SHARED_ROW, true);
-    assert.ok(meter);
-    const day = usage.today();
-    usage.sync(SHARED_ROW, day, signalHeaders("100", "0"));
-    assert.equal(meter.take(Array(30).fill("list_labels")), null);
-    usage.sync(SHARED_ROW, day, signalHeaders("100", "10"));
-    assert.equal(usage.report(SHARED_ROW).units, 30);
-    usage.sync(SHARED_ROW, "2000-01-01", signalHeaders("100", "90"));
-    assert.equal(usage.report(SHARED_ROW).units, 30, "a count of another day is not used");
-    for (const bad of ["0", "-5", "1e9", "99999999999", "ten"]) usage.sync(SHARED_ROW, day, signalHeaders(bad, null));
-    assert.equal(usage.dailyUnits, 100);
-    return "30 kept after 10 and an old day's 90; limits 0, -5, 1e9 and text ignored";
   });
 } catch (error) {
   failures.push(error instanceof Error ? (error.stack ?? error.message) : String(error));

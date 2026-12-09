@@ -25,6 +25,7 @@ const GOOGLE_MCP_SERVICES: Readonly<Record<string, GoogleMcpService>> = {
 
 export interface McpToolMeter {
   take: (tools: readonly string[]) => string | null;
+  give: (tools: readonly string[]) => void;
   readonly limitedMessage: string;
 }
 
@@ -34,6 +35,10 @@ function googleMcpService(url: string): GoogleMcpService | null {
   parsed.hash = "";
   const key = parsed.toString();
   return Object.hasOwn(GOOGLE_MCP_SERVICES, key) ? (GOOGLE_MCP_SERVICES[key] ?? null) : null;
+}
+
+function toolUnits(service: GoogleMcpService, tools: readonly string[]): number {
+  return tools.reduce((sum, tool) => sum + (service.tenUnitTools.includes(tool) ? 10 : 1), 0);
 }
 
 function reportedAccount(account: string): string {
@@ -74,14 +79,13 @@ export class GoogleMcpUsage {
     const service = googleMcpService(url);
     if (!service) return null;
     const limitedMessage = sourceText("error.backend.googleMcpLimited", { service: service.name });
-    if (!sharedSignInApp) return { take: () => null, limitedMessage };
+    if (!sharedSignInApp) return { take: () => null, give: () => undefined, limitedMessage };
     return {
-      take: (tools) => {
-        const units = tools.reduce((sum, tool) => sum + (service.tenUnitTools.includes(tool) ? 10 : 1), 0);
-        return this.#take(account, units)
+      take: (tools) =>
+        this.#take(account, toolUnits(service, tools))
           ? null
-          : sourceText("error.backend.googleMcpDailyLimit", { service: service.name });
-      },
+          : sourceText("error.backend.googleMcpDailyLimit", { service: service.name }),
+      give: (tools) => this.#give(account, toolUnits(service, tools)),
       limitedMessage,
     };
   }
@@ -106,5 +110,11 @@ export class GoogleMcpUsage {
     if (used + units > this.#dailyUnits) return false;
     this.#used.set(account, used + units);
     return true;
+  }
+
+  #give(account: string, units: number): void {
+    this.today();
+    const used = this.#used.get(account);
+    if (used !== undefined) this.#used.set(account, Math.max(0, used - units));
   }
 }

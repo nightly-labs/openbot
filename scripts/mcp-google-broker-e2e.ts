@@ -319,31 +319,37 @@ try {
       }
     });
 
-    await check("Signal refuses a token for use over the limit of the ticket", async () => {
+    await check("Signal refuses a token only when use grows past the limit of the ticket", async () => {
       const calls = googleCalls.length;
       const day = googleMcpDay(new Date());
-      const post = async (units: number) =>
+      const post = async (account: string, limit: number, units: number) =>
         fetch(`http://127.0.0.1:${signalPort}${GOOGLE_OAUTH_TOKEN_PATH}`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${await hostTicket(20)}` },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${await hostTicket(limit)}` },
           body: JSON.stringify({
             grant: "refresh_token",
             clientId: CLIENT_ID,
             refreshToken: REFRESH_TOKEN,
-            usage: { account: "0123456789abcdef0123456789abcdef", day, units },
+            usage: { account, day, units },
           }),
         });
-      const atLimit = await post(20);
+      const grows = "0123456789abcdef0123456789abcdef";
+      const atLimit = await post(grows, 20, 20);
       expect(atLimit.status === 200, `status at the limit: ${atLimit.status}`);
-      const over = await post(21);
+      const over = await post(grows, 20, 21);
       const body = await over.json();
       expect(over.status === 429 && body.code === "daily_limit", `over the limit: ${over.status} ${body.code}`);
       expect(over.headers.get(GOOGLE_MCP_DAILY_UNITS_HEADER) === "20", "No limit header.");
       expect(over.headers.get(GOOGLE_MCP_UNITS_TODAY_HEADER) === "21", "No units header.");
-      const lower = await post(3);
-      expect(lower.status === 429, `a lower report reset the count: ${lower.status}`);
-      expect(googleCalls.length === calls + 1, `Google got ${googleCalls.length - calls} requests, not 1.`);
-      return "20 of 20 passed; 21 got 429 daily_limit; a later report of 3 is still refused";
+      const same = await post(grows, 20, 21);
+      expect(same.status === 200, `the same count again: ${same.status}`);
+      const lowered = "fedcba9876543210fedcba9876543210";
+      const before = await post(lowered, 5_000, 400);
+      const after = await post(lowered, 20, 400);
+      expect(before.status === 200 && after.status === 200, `lowered limit: ${before.status}, ${after.status}`);
+      expect(after.headers.get(GOOGLE_MCP_DAILY_UNITS_HEADER) === "20", "The lowered limit was not sent.");
+      expect(googleCalls.length === calls + 4, `Google got ${googleCalls.length - calls} requests, not 4.`);
+      return "20 of 20 passed; 21 got 429 daily_limit with both headers; 21 again passed; 400 units passed after the limit went from 5000 to 20, with limit 20 in the answer";
     });
 
     await check("Signal refuses a use report with an address or an extra key", async () => {

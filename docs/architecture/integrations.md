@@ -469,7 +469,8 @@ account with the OpenBot app a number of units a day for each Google server, cou
 reset at midnight Pacific time, as Google does. Gmail `search_threads` and `list_drafts` count 10,
 as at Google; other tools count 1. The sign-in proxy and `McpGateway.callTool` answer a call over
 the limit with a plain tool error, and do not send it to Google. They also replace Google's HTTP 429
-answer with a plain message, also for an account with its own sign-in app, which has no OpenBot
+answer with a plain message and give back the units of that call (also of a call that fails before
+Google answers), also for an account with its own sign-in app, which has no OpenBot
 limit. `bun run test:mcp-google-usage-limit` checks it.
 
 The limit comes from the account service, so the user cannot change it on the host. When it issues a
@@ -482,9 +483,9 @@ Pacific day and the units used. Signal keeps the highest count of each host and 
 day, in memory, and answers with the `OpenBot-Google-Daily-Units` and `OpenBot-Google-Units-Today`
 headers. The host takes the limit from the first header and keeps the higher of the two counts, so a
 restart of the host gets the count back at its next token request (at the latest when the access
-token ends, within an hour). Signal refuses a token request with `429 daily_limit` only when the
-count is over the limit, which an unchanged host never sends, so a user at the limit keeps the
-sign-in. A Signal that does not know `usage` refuses it as `invalid_request`; the host then sends the
+token ends, within an hour). Signal refuses a token request with `429 daily_limit` only when a count
+that is already at or over the limit grows, which an unchanged host never sends. So a user at the
+limit keeps the sign-in, also when a lower plan limit comes after more use on that day. A Signal that does not know `usage` refuses it as `invalid_request`; the host then sends the
 request again without it. A plan change takes effect with the next host ticket (3 minutes) and the
 next token request. `bun run test:mcp-google-broker` checks this with a real Signal.
 

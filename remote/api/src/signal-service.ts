@@ -102,6 +102,7 @@ export type TelegramLinkFailure = TelegramLinkRefusal | "telegram_link_unavailab
 export interface GoogleMcpQuota {
   dailyUnits: number;
   unitsToday: number | null;
+  overLimit: boolean;
 }
 
 interface SlackRoute {
@@ -1304,13 +1305,14 @@ export class SignalService {
       this.#googleMcpUnits.clear();
       this.#googleMcpDay = day;
     }
-    if (!usage || usage.day !== day) return { dailyUnits, unitsToday: null };
+    if (!usage || usage.day !== day) return { dailyUnits, unitsToday: null, overLimit: false };
     const key = `${claims.hostId}:${usage.account}`;
     const known = this.#googleMcpUnits.get(key);
     const unitsToday = Math.max(known ?? 0, usage.units);
     if (known !== undefined || this.#googleMcpUnits.size < MAXIMUM_GOOGLE_MCP_ACCOUNTS)
       this.#googleMcpUnits.set(key, unitsToday);
-    return { dailyUnits, unitsToday };
+    const grewOverLimit = known !== undefined && known >= dailyUnits && usage.units > known;
+    return { dailyUnits, unitsToday, overLimit: grewOverLimit };
   }
 
   acceptWebhookRequest(key: string): boolean {
