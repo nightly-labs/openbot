@@ -1,3 +1,4 @@
+import { liftedVisualItemIds, narrationKey } from "@openbot/contracts/conversation-narration";
 import { analyticsTokens, type ConversationTurnTrace } from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type { AgentMessage } from "@openbot/ui/data";
@@ -159,6 +160,32 @@ export function isTurnAnswer(message: AgentMessage): boolean {
   return message.author === "agent" && message.kind === "text" && !silentAgentAnswer(message);
 }
 
+export interface TurnAnswer {
+  readonly texts: ReadonlySet<string>;
+  readonly at: string | undefined;
+}
+
+export function turnAnswers(messages: readonly AgentMessage[]): Map<string, TurnAnswer> {
+  const answers = new Map<string, { texts: Set<string>; at: string | undefined }>();
+  for (const message of messages) {
+    if (message.turnId === undefined || !isTurnAnswer(message)) continue;
+    const answer = answers.get(message.turnId);
+    if (answer) answer.texts.add(narrationKey(message.body));
+    else answers.set(message.turnId, { texts: new Set([narrationKey(message.body)]), at: message.createdAt });
+  }
+  return answers;
+}
+
+export function liftedVisualIds(thinking: AgentMessage, answer: TurnAnswer | undefined): Set<string> {
+  const items = (thinking.items ?? []).flatMap((text, index) => {
+    const id = thinking.itemIds?.[index];
+    if (!id) return [];
+    const streaming = thinking.itemStreaming?.[index] === true;
+    return [{ id, text, streaming, createdAt: thinking.itemCreatedAt?.[index] }];
+  });
+  return liftedVisualItemIds(items, answer?.texts ?? [], answer?.at);
+}
+
 export function createTurnSteps(deps: {
   messages: () => readonly AgentMessage[];
   lines: () => TurnStepLines | undefined;
@@ -200,17 +227,20 @@ export function createTurnSteps(deps: {
     const lines = deps.lines() ?? {};
     for (const turnId of lists.keys())
       if (!thinking.has(turnId) && !memory.has(turnId) && !lines[turnId] && !traces.has(turnId)) lists.delete(turnId);
-    return { thinking, memory, subagents, answers, silent, answerTimes, startTimes, traces, sent, replies };
+    const answered = turnAnswers(deps.messages());
+    return { thinking, memory, subagents, answers, answered, silent, answerTimes, startTimes, traces, sent, replies };
   });
 
   function timedSteps(turnId: string): TimedStep[] {
-    const { thinking } = sources();
+    const { thinking, answered } = sources();
     const now = Date.now();
     const thoughts = thinking.get(turnId);
     const timed: TimedStep[] = [];
+    const lifted = thoughts ? liftedVisualIds(thoughts, answered.get(turnId)) : new Set<string>();
     for (const [index, text] of (thoughts?.items ?? []).entries()) {
       if (!markdownPreviewText(text)) continue;
       const id = thoughts?.itemIds?.[index] ?? `${thoughts?.id}:${index}`;
+      if (lifted.has(id)) continue;
       const written = Date.parse(thoughts?.itemCreatedAt?.[index] ?? "");
       const at = Number.isFinite(written) ? written : (seenAt.get(id) ?? now);
       seenAt.set(id, at);

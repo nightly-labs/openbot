@@ -130,6 +130,8 @@ export const messages = {
     "لا يمكن للوكلاء على هذا الخادم استخدام الأرصدة. اطلب من مالك الخادم أو مسؤوله تشغيل ذلك.",
   "prompt.creditsHold.dontAsk": "لا تسأل مرة أخرى",
   "prompt.creditsHold.skip": "تخطٍّ",
+  "prompt.creditsHold.ownUse": "هل تدفع {cost} من رصيدك الخاص ({balance})؟",
+  "prompt.creditsHold.useOwn": "تأكيد",
   "prompt.creditsHold.turnOn": "تشغيل",
   "prompt.creditsHold.dontAskServer": "يتوقف الوكلاء على هذا الخادم عن طلب الأرصدة من جميع الأعضاء.",
   "prompt.creditsHold.dontAskMember": "يتوقف الوكلاء عن طلب الأرصدة منك فقط. يظل الأعضاء الآخرون يتلقون هذه الطلبات.",
