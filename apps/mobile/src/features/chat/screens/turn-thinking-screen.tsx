@@ -409,8 +409,8 @@ export function TurnThinkingScreen() {
   const loadEarlierNow = useRef(loadEarlier);
   loadEarlierNow.current = loadEarlier;
   useEffect(() => {
-    if (needsEarlier && atTop.current) loadEarlierNow.current();
-  }, [needsEarlier]);
+    if (needsEarlier && !olderLoading && atTop.current) loadEarlierNow.current();
+  }, [needsEarlier, olderLoading]);
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentInset, contentSize, layoutMeasurement } = event.nativeEvent;

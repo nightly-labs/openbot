@@ -90,15 +90,14 @@ export function useThreadOlderMessages({
     if (!probing || oldestId === null) return;
     let current = true;
     loadOlderAgentTaskMessages({ agentId, taskId, beforeMessageId: oldestId, limit: 0 }, serverId)
-      .then((answer) => {
+      .then(
+        (answer) => ({ hasOlder: answer.hasOlder, error: false }),
+        () => ({ hasOlder: true, error: true }),
+      )
+      .then((result) => {
         if (!current) return;
-        setPaging((state) =>
-          state.key === key && !state.loading
-            ? { ...state, cursor: oldestId, hasOlder: answer.hasOlder, error: false }
-            : state,
-        );
-      })
-      .catch(() => undefined);
+        setPaging((state) => (state.key === key && !state.loading ? { ...state, cursor: oldestId, ...result } : state));
+      });
     return () => {
       current = false;
     };
