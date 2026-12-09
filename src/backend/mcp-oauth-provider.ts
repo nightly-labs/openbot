@@ -1042,9 +1042,14 @@ class McpOAuthClientProvider implements OAuthClientProvider {
       const registering =
         init?.method === "POST" && registrationUrl !== null && new URL(String(input)).href === registrationUrl;
       if (!registering) return fetch(input, init);
-      const request = this.#withOfflineAccessRegistration(init);
-      let sent = request;
+      let request = this.#withOfflineAccessRegistration(init);
       let response = await fetch(input, request);
+      const withoutRefreshGrant = await this.#withoutUnsupportedRefreshGrant(response, request);
+      if (withoutRefreshGrant) {
+        request = withoutRefreshGrant;
+        response = await fetch(input, request);
+      }
+      let sent = request;
       for (const retry of this.#withOtherRedirectNames(request)) {
         if (!(await refusesRedirectAddress(response)) && !this.#refusesDeepLink(response, sent)) break;
         sent = retry;
@@ -1087,6 +1092,17 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     const sent = body.redirect_uris?.length === 1 ? body.redirect_uris[0] : undefined;
     const other = this.#otherRedirectPath(sent);
     return other ? { ...init, body: JSON.stringify({ ...body, redirect_uris: [other] }) } : null;
+  }
+
+  async #withoutUnsupportedRefreshGrant(response: Response, init: RequestInit): Promise<RequestInit | null> {
+    const supported = this.#discoveryState?.authorizationServerMetadata?.grant_types_supported;
+    if (!supported?.includes("authorization_code") || supported.includes("refresh_token")) return null;
+    if (typeof init.body !== "string" || (await registrationErrorCode(response)) !== "invalid_client_metadata")
+      return null;
+    const body = registrationBodySchema.parse(JSON.parse(init.body));
+    if (!body.grant_types?.includes("refresh_token")) return null;
+    const grantTypes = body.grant_types.filter((grant) => grant !== "refresh_token");
+    return { ...init, body: JSON.stringify({ ...body, grant_types: grantTypes }) };
   }
 
   #documentReplacesRefusal(status: number): boolean {
@@ -1625,6 +1641,7 @@ function withGoogleSignInApp(storage: McpOAuthStorage, google: GoogleSignIn): Mc
 const registrationBodySchema = z.looseObject({
   scope: z.string().optional(),
   redirect_uris: z.array(z.string()).optional(),
+  grant_types: z.array(z.string()).optional(),
 });
 
 const registrationErrorSchema = z.looseObject({ error: z.string() });

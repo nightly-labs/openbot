@@ -78,7 +78,7 @@ function json(response: ServerResponse, status: number, value: unknown, headers:
   response.end(JSON.stringify(value));
 }
 
-type Refusal = false | "access" | "redirect";
+type Refusal = false | "access" | "redirect" | "refresh-grant";
 
 async function fakeServer(registration: boolean, refused: Refusal = false, document = true): Promise<FakeServer> {
   const state: Omit<FakeServer, "url" | "close"> = {
@@ -103,7 +103,8 @@ async function fakeServer(registration: boolean, refused: Refusal = false, docum
           ...(registration ? { registration_endpoint: `${base}/register` } : {}),
           response_types_supported: ["code"],
           code_challenge_methods_supported: ["S256"],
-          grant_types_supported: ["authorization_code", "refresh_token"],
+          grant_types_supported:
+            refused === "refresh-grant" ? ["authorization_code"] : ["authorization_code", "refresh_token"],
           token_endpoint_auth_methods_supported: ["none", "client_secret_post"],
           client_id_metadata_document_supported: document,
         });
@@ -114,12 +115,16 @@ async function fakeServer(registration: boolean, refused: Refusal = false, docum
             error: "invalid_redirect_uri",
             error_description: "Redirect URI is not an allowed MCP client",
           });
-        if (refused)
+        if (refused === "access")
           return json(response, 403, {
             error: "access_denied",
             error_description: "Dynamic client registration is disabled",
           });
-        const asked = z.object({ redirect_uris: z.array(z.string()) }).parse(JSON.parse(await body(request)));
+        const asked = z
+          .object({ redirect_uris: z.array(z.string()), grant_types: z.array(z.string()).optional() })
+          .parse(JSON.parse(await body(request)));
+        if (refused === "refresh-grant" && asked.grant_types?.join() !== "authorization_code")
+          return json(response, 400, { error: "invalid_client_metadata" });
         return json(response, 201, {
           client_id: REGISTERED_CLIENT,
           token_endpoint_auth_method: "none",
@@ -133,7 +138,7 @@ async function fakeServer(registration: boolean, refused: Refusal = false, docum
         if (form.get("code") !== "e2e-grant") return json(response, 400, { error: "invalid_grant" });
         return json(response, 200, {
           access_token: ACCESS_TOKEN,
-          refresh_token: "e2e-refresh-token",
+          ...(refused === "refresh-grant" ? {} : { refresh_token: "e2e-refresh-token" }),
           token_type: "Bearer",
           expires_in: 3600,
         });
@@ -450,6 +455,20 @@ async function main(): Promise<void> {
     check(both, both.afterRestart?.error === null, `after a restart: ${both.afterRestart?.error}`);
     check(both, both.signedIn, "no token is stored after the sign-in");
     report.cases.push(both);
+
+    const grant = await runCase("refresh-grant-refused", true, "refresh-grant");
+    check(grant, grant.attempts[0]?.error === null, `the sign-in failed: ${grant.attempts[0]?.error}`);
+    check(grant, grant.attempts[0]?.toolCount === 1, "the tools were not listed after the sign-in");
+    check(grant, grant.registrations === 2, `the sign-in registered ${grant.registrations} times`);
+    check(grant, grant.pageClientIds.join() === REGISTERED_CLIENT, `the pages named ${grant.pageClientIds.join()}`);
+    check(
+      grant,
+      grant.tokenClientIds.join() === REGISTERED_CLIENT,
+      `the token requests named ${grant.tokenClientIds.join()}`,
+    );
+    check(grant, grant.afterRestart?.error === null, `after a restart: ${grant.afterRestart?.error}`);
+    check(grant, grant.signedIn, "no token is stored after the sign-in");
+    report.cases.push(grant);
 
     const refused = await runCase("registration-refused", true, "access");
     check(refused, refused.attempts[0]?.error === null, `the sign-in failed: ${refused.attempts[0]?.error}`);
