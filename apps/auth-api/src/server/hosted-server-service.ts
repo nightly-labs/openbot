@@ -1115,7 +1115,9 @@ export class HostedServerService {
       const nextRunAt =
         reported === undefined
           ? row.next_run_at
-          : reported !== null && reported > now - PASSED_RUN_GRACE_MS && reported <= now + NEXT_RUN_MAX_AHEAD_MS
+          : reported !== null &&
+              (reported > now || (row.desired_state === "running" && reported > now - PASSED_RUN_GRACE_MS)) &&
+              reported <= now + NEXT_RUN_MAX_AHEAD_MS
             ? reported
             : null;
       const active = report.inUse && row.desired_state === "running";
@@ -2650,19 +2652,22 @@ export class HostedServerService {
     now: number,
   ): Effect.fn.Return<void, HostedFailure, HostedServerDependencies> {
     const dependencies = yield* HostedServerDependencies;
+    const checkedAt = dependencies.now();
     const idle = yield* hostedCall(() =>
       dependencies.database
         .prepare(
-          `UPDATE hosted_servers SET desired_state = 'idle', updated_at = ?
+          `UPDATE hosted_servers SET desired_state = 'idle', updated_at = ?,
+           next_run_at = CASE WHEN next_run_at <= ? THEN NULL ELSE next_run_at END
          WHERE server_id = ? AND desired_state = 'running' AND observed_state = 'running'
            AND COALESCE(last_active_at, 0) <= ? AND operator_host IS NULL AND ${NO_ROUTINE_SOON_SQL}`,
         )
         .bind(
-          dependencies.now(),
+          checkedAt,
+          checkedAt,
           row.server_id,
           now - IDLE_STOP_AFTER_MS,
-          now - PASSED_RUN_GRACE_MS,
-          now + SCHEDULE_WAKE_BEFORE_MS,
+          checkedAt - PASSED_RUN_GRACE_MS,
+          checkedAt + SCHEDULE_WAKE_BEFORE_MS,
         )
         .run(),
     );
