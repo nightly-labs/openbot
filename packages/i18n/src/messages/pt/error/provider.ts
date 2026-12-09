@@ -214,6 +214,8 @@ export const messages = {
     "{provider} precisa de pelo menos 1 GB de espaço livre em disco para iniciar. Libere espaço e depois atualize os provedores.",
   "error.provider.noCodeSignIn": "Não é possível entrar em {provider} com um código.",
   "error.provider.codeLoginNoLink": "O provedor não mostrou um link de login. Tente novamente.",
+  "error.provider.codeLoginNoAnswer":
+    "O provedor não respondeu. Verifique a conexão com a internet do computador que executa o OpenBot e a VPN ou o proxy dele, e tente novamente.",
   "error.provider.hostSignInEnded": "O login em {provider} não foi concluído. Tente novamente.",
   "error.provider.codeLoginNotWaiting": "Nenhum login está aguardando um código. Inicie o login novamente.",
   "error.provider.codeLoginBadCode": "Cole o código mostrado na página de login.",

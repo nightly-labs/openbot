@@ -210,6 +210,8 @@ export const messages = {
     "{provider}을(를) 시작하려면 디스크 여유 공간이 1GB 이상 필요해요. 공간을 확보한 후 제공자를 새로 고치세요.",
   "error.provider.noCodeSignIn": "{provider}은(는) 코드로 로그인할 수 없어요.",
   "error.provider.codeLoginNoLink": "제공자가 로그인 링크를 표시하지 않았어요. 다시 시도해 주세요.",
+  "error.provider.codeLoginNoAnswer":
+    "제공자가 응답하지 않았어요. OpenBot을 실행하는 컴퓨터의 인터넷 연결과 VPN 또는 프록시를 확인한 뒤 다시 시도해 주세요.",
   "error.provider.hostSignInEnded": "{provider} 로그인이 완료되지 않았어요. 다시 시도해 주세요.",
   "error.provider.codeLoginNotWaiting": "코드를 기다리는 로그인이 없어요. 로그인을 다시 시작하세요.",
   "error.provider.codeLoginBadCode": "로그인 페이지에 표시된 코드를 붙여넣으세요.",

@@ -18,6 +18,9 @@ export class ProviderSignInError extends Schema.TaggedError<ProviderSignInError>
 
 const SIGN_IN_REASON_LIMIT = 200;
 
+export const NETWORK_FAILURE_TEXT =
+  /\blookup [\w-]+(?:\.[\w-]+)+\.? on \S+: |\bdial (?:tcp|udp)[46]?\b|\bconnect: (?:connection refused|connection timed out|network is unreachable|no route to host)\b|\bi\/o timeout\b|\bno such host\b|\bserver misbehaving\b|\berror sending request for url\b|\bdns error\b|\btcp connect error\b|\bcannot connect to host\b|\bconnection timeout to host\b|\bgetaddrinfo\b|\bfetch failed\b|\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH)\b/iu;
+
 export function signInReason(text: string | null | undefined): string | null {
   const reason = redactText((text ?? "").trim().replace(/\s+/gu, " "));
   if (!reason) return null;

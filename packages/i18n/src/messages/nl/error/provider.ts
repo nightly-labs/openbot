@@ -209,6 +209,8 @@ export const messages = {
     "{provider} heeft minstens 1 GB vrije schijfruimte nodig om te starten. Maak ruimte vrij en vernieuw daarna de aanbieders.",
   "error.provider.noCodeSignIn": "Bij {provider} kun je niet inloggen met een code.",
   "error.provider.codeLoginNoLink": "De aanbieder toonde geen inloglink. Probeer het opnieuw.",
+  "error.provider.codeLoginNoAnswer":
+    "De aanbieder gaf geen antwoord. Controleer de internetverbinding van de computer waarop OpenBot draait, en de VPN of proxy ervan. Probeer het daarna opnieuw.",
   "error.provider.hostSignInEnded": "{provider} heeft het inloggen niet afgerond. Probeer het opnieuw.",
   "error.provider.codeLoginNotWaiting": "Er wacht geen inlog op een code. Start het inloggen opnieuw.",
   "error.provider.codeLoginBadCode": "Plak de code die de inlogpagina toont.",

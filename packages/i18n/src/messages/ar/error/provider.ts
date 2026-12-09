@@ -193,6 +193,8 @@ export const messages = {
     "يحتاج {provider} إلى 1 GB على الأقل من مساحة القرص الفارغة ليعمل. حرّر مساحة، ثم حدّث المزوّدين.",
   "error.provider.noCodeSignIn": "لا يمكن تسجيل الدخول إلى {provider} برمز.",
   "error.provider.codeLoginNoLink": "لم يعرض المزوّد رابط تسجيل الدخول. أعد المحاولة.",
+  "error.provider.codeLoginNoAnswer":
+    "لم يستجب المزوّد. تحقّق من اتصال الإنترنت في الكمبيوتر الذي يشغّل OpenBot ومن شبكة VPN أو الوكيل فيه، ثم أعد المحاولة.",
   "error.provider.hostSignInEnded": "لم يُكمل {provider} تسجيل الدخول. أعد المحاولة.",
   "error.provider.codeLoginNotWaiting": "لا يوجد تسجيل دخول ينتظر رمزًا. ابدأ تسجيل الدخول مرة أخرى.",
   "error.provider.codeLoginBadCode": "الصق الرمز الذي تعرضه صفحة تسجيل الدخول.",

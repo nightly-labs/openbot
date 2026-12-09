@@ -219,6 +219,8 @@ export const messages = {
     "{provider} の起動には 1 GB 以上の空きディスク容量が必要です。空き容量を確保してから、プロバイダーを更新してください。",
   "error.provider.noCodeSignIn": "{provider} にはコードでサインインできません。",
   "error.provider.codeLoginNoLink": "プロバイダーがサインインのリンクを表示しませんでした。もう一度お試しください。",
+  "error.provider.codeLoginNoAnswer":
+    "プロバイダーから応答がありませんでした。OpenBot を実行しているコンピューターのインターネット接続と、VPN またはプロキシを確認してから、もう一度お試しください。",
   "error.provider.hostSignInEnded": "{provider} のサインインが完了しませんでした。もう一度お試しください。",
   "error.provider.codeLoginNotWaiting": "コードを待っているサインインはありません。サインインをやり直してください。",
   "error.provider.codeLoginBadCode": "サインインページに表示されたコードを貼り付けてください。",

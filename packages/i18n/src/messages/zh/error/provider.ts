@@ -178,6 +178,8 @@ export const messages = {
   "error.provider.tempDiskSpace": "{provider} 启动至少需要 1 GB 可用磁盘空间。请清理空间后刷新服务商。",
   "error.provider.noCodeSignIn": "{provider} 不支持用验证码登录。",
   "error.provider.codeLoginNoLink": "服务商没有显示登录链接，请重试。",
+  "error.provider.codeLoginNoAnswer":
+    "服务商没有响应。请检查运行 OpenBot 的电脑的网络连接，以及它的 VPN 或代理，然后重试。",
   "error.provider.hostSignInEnded": "{provider} 未完成登录，请重试。",
   "error.provider.codeLoginNotWaiting": "当前没有等待输入验证码的登录，请重新开始登录。",
   "error.provider.codeLoginBadCode": "请粘贴登录页显示的验证码。",
