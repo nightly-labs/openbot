@@ -155,6 +155,8 @@ export const messages = {
   "conversation.voice.talkMode.push": "按鍵說話",
   "conversation.voice.holdToTalk": "按住即可說話",
   "conversation.voice.downloading": "正在準備 {progress}%",
+  "conversation.voice.liveCodexMissing.title": "無法啟動 Codex 即時語音",
+  "conversation.voice.liveCodexMissing.description": "執行該助手的電腦上未下載 ChatGPT。此對話使用 OpenBot 的語音。",
   "conversation.voice.spaceKey": "空格",
   "conversation.voice.key.ctrl": "Ctrl",
   "conversation.voice.key.alt": "Alt",
