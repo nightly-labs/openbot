@@ -361,6 +361,7 @@ export interface TurnHooks {
     memoryCommitted: boolean,
   ): Effect.Effect<void>;
   turnStopped(agentId: string, taskId: string | null, turnId: string): boolean;
+  newChatRequested(agentId: string): boolean;
   hasOpenWait(agentId: string, deliveryIds: readonly string[]): boolean;
   closeRoutineSession(externalThreadId: string, archive?: boolean): Effect.Effect<void>;
   routineAnswered(agentId: string, deliveryId: string, answer: string): Effect.Effect<void>;
@@ -3261,6 +3262,9 @@ export class TurnLifecycle {
               !routineSession,
             needsFreshSession,
           ));
+      const publicThreadId = this.#conversation.publicThreadId(agentId, threadId);
+      const newChatFollows =
+        this.#hooks.newChatRequested(agentId) && publicThreadId === this.#store.get(agentId)?.threadId;
       const shouldCompact =
         !refused &&
         !failingSession &&
@@ -3268,8 +3272,8 @@ export class TurnLifecycle {
         !mayRunAgain &&
         !mayContinue &&
         !routineSession &&
+        !newChatFollows &&
         this.#compaction.reserve(agentId, threadId, false, turnId);
-      const publicThreadId = this.#conversation.publicThreadId(agentId, threadId);
       this.#browser.endControl(publicThreadId, turnId);
       if (status === "completed") this.#loopRestartChats.get(agentId)?.delete(publicThreadId);
       const snapshot = this.#conversation.ensureSnapshot(agentId, publicThreadId);
