@@ -1708,6 +1708,7 @@ if (!hasSingleInstanceLock) {
         updater,
         dynamicIsland,
         agentDock,
+        hyprlandWorkAreas,
         teamStore,
         language,
         logoColor,
@@ -2013,6 +2014,8 @@ if (!hasSingleInstanceLock) {
       screen.on("display-added", reconcileAgentDock);
       screen.on("display-removed", reconcileAgentDock);
       screen.on("display-metrics-changed", reconcileAgentDock);
+      hyprlandWorkAreas?.onChange(reconcileDynamicIsland);
+      hyprlandWorkAreas?.onChange(reconcileAgentDock);
       powerMonitor.on("resume", reconcileAgentDock);
       powerMonitor.on("resume", () => void Effect.runPromise(remoteServers.wake()));
       powerMonitor.on("resume", () => built.messaging.resume());
