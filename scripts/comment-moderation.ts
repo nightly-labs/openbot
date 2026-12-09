@@ -264,7 +264,7 @@ function hideComment(nodeId: string): void {
 function deleteComment(event: CommentEvent): void {
   process.stdout.write(`Deleted comment body: ${JSON.stringify(event.body)}\n`);
   if (event.target.kind === "issue") {
-    gh(["api", "-X", "DELETE", `repos/${event.repository}/issues/comments/${event.target.commentId}`]);
+    ghUnlessNotFound(["api", "-X", "DELETE", `repos/${event.repository}/issues/comments/${event.target.commentId}`]);
     return;
   }
   gh(["api", "graphql", "-f", `query=${DELETE_DISCUSSION_COMMENT}`, "-f", `id=${event.commentNodeId}`]);

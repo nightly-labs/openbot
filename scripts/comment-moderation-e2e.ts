@@ -36,6 +36,7 @@ interface FakeState {
   readonly permissions: Readonly<Record<string, string>>;
   readonly blocked: readonly string[];
   readonly blockFails: boolean;
+  readonly commentGone: boolean;
 }
 
 interface Call {
@@ -180,7 +181,10 @@ function fakeGh(args: readonly string[]): never {
     fail("Not Found (HTTP 404)");
   }
 
-  if (method === "DELETE" && /^repos\/[^/]+\/[^/]+\/issues\/comments\/\d+$/u.test(endpoint)) respond("");
+  if (method === "DELETE" && /^repos\/[^/]+\/[^/]+\/issues\/comments\/\d+$/u.test(endpoint)) {
+    if (booleanAt(state, "commentGone") === true) fail("Not Found (HTTP 404)");
+    respond("");
+  }
 
   fail(`unexpected route ${method} ${endpoint}`);
 }
@@ -273,6 +277,7 @@ async function main(): Promise<void> {
       permissions: {},
       blocked: [],
       blockFails: false,
+      commentGone: false,
       ...state,
     };
     writeFileSync(statePath, JSON.stringify(fullState));
@@ -458,6 +463,15 @@ async function main(): Promise<void> {
         noToken.stdout.includes("::warning::") &&
         !hasCall(noToken.calls, (call) => call.args.some((arg) => arg.startsWith("orgs/"))),
       noToken,
+    );
+
+    const gone = run({ ...issueEvent(ATTACK), action: "edited" }, { commentGone: true });
+    check(
+      "a comment that is already deleted still gets its author blocked",
+      gone.status === 0 &&
+        gone.decision.blocked === "blocked" &&
+        hasCall(gone.calls, (call) => call.args.includes("PUT")),
+      gone,
     );
 
     const blockFails = run(issueEvent(ATTACK), { blockFails: true });
