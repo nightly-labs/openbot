@@ -52,7 +52,7 @@
     "@types/d3-sankey": "catalog:",
     "@types/d3-scale": "catalog:",
     "@types/d3-shape": "catalog:",
-    "storybook-solidjs-vite": "^10.7.1",
+    "storybook-solidjs-vite": "^10.7.4",
     "typescript": "catalog:"
   }
 }
