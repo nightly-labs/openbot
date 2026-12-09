@@ -2018,6 +2018,22 @@ peer from its capabilities.
 
 Run `bun run test:provider-many-accounts` to check the limits through the Team API and the account store.
 
+### Usage of extra accounts on a joined server
+
+A joined client reads the usage of the default accounts from `/v1/agents/usage`, and the usage of
+every account from `POST /v1/admin/providers/accounts/usage`. The released codec of that route
+(`provider-accounts-v1`) keeps only `id`, `accountId`, `primary` and `secondary` of each limit, and the
+released `usage-tertiary-v1`, `usage-groups-v1`, `usage-read-failed-v1` and `usage-read-failed-reason-v1`
+apply only to the agent usage routes. The protocol 10 capability `provider-account-usage-v1`
+([`provider-account-usage-v1.ts`](../../packages/contracts/src/team-protocol/provider-account-usage-v1.ts))
+adds `tertiary`, `groups`, `readFailed` and `readFailedReason` to each limit of the accounts route,
+in the order of the agent usage route. A limit gets them only when its `id` and `accountId` match
+the host's limit at the same index. The host sends a value only when it is valid, and
+`readFailedReason` only with `readFailed`. The client refuses a malformed value, and a
+`readFailedReason` without `readFailed`. A peer without the capability gets the frozen shape. The
+side-route option `providerAccountUsage` is `"send"` on the host and `"receive"` on the clients.
+`team-api-routes-e2e` checks both directions and protocol 9.
+
 ### How the account pool picks an account
 
 A provider with a pool (`pools[provider]` in `provider-accounts.json`) gives each agent turn an account
