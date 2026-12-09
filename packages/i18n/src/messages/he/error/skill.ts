@@ -37,6 +37,7 @@ export const messages = {
   "error.skill.chooseLocalAgent": "יש לבחור קודם סוכן מקומי.",
   "error.skill.localLibraryUnavailable": "ספריית המיומנויות המקומית אינה זמינה.",
   "error.skill.lockInvalid": "רשומת המיומנות המותקנת אינה תקינה. היא נשארה ללא שינוי.",
+  "error.skill.recordDamaged": "רשומת ההתקנה של המיומנות הזו פגומה. תקנו את המיומנות או הסירו אותה.",
   "error.skill.installPathSymlink": "נתיבי התקנה של מיומנות אינם יכולים להכיל קישורים סמליים.",
   "error.skill.duplicateSlug": 'לשתי מיומנויות יש את השם "{slug}". יש לשנות שם של אחת מהן לפני הפרסום.',
   "error.skill.publishNeedsRepair": "ב-{name} יש שינויים מקומיים או שהוא דורש תיקון לפני הפרסום.",

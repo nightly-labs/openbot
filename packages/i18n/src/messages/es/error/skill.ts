@@ -38,6 +38,8 @@ export const messages = {
   "error.skill.chooseLocalAgent": "Elige primero un agente local.",
   "error.skill.localLibraryUnavailable": "La biblioteca local de habilidades no está disponible.",
   "error.skill.lockInvalid": "El registro de la habilidad instalada no es válido. Se dejó sin cambios.",
+  "error.skill.recordDamaged":
+    "El registro de instalación de esta habilidad está dañado. Repara la habilidad o quítala.",
   "error.skill.installPathSymlink": "Las rutas de instalación de habilidades no pueden contener enlaces simbólicos.",
   "error.skill.duplicateSlug": "Dos habilidades se llaman «{slug}». Cambia el nombre de una antes de publicar.",
   "error.skill.publishNeedsRepair": "{name} tiene cambios locales o necesita reparación antes de publicarse.",

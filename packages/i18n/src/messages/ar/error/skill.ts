@@ -36,6 +36,7 @@ export const messages = {
   "error.skill.chooseLocalAgent": "اختر وكيلًا محليًا أولًا.",
   "error.skill.localLibraryUnavailable": "مكتبة المهارات المحلية غير متاحة.",
   "error.skill.lockInvalid": "سجل المهارة المثبّتة غير صالح. تُرك دون تغيير.",
+  "error.skill.recordDamaged": "سجل تثبيت هذه المهارة تالف. أصلح المهارة أو أزلها.",
   "error.skill.installPathSymlink": "لا يمكن أن تحتوي مسارات تثبيت المهارات على روابط رمزية.",
   "error.skill.duplicateSlug": "توجد مهارتان باسم «{slug}». أعد تسمية إحداهما قبل النشر.",
   "error.skill.publishNeedsRepair": "توجد تغييرات محلية في {name} أو يحتاج إلى إصلاح قبل النشر.",

@@ -38,6 +38,8 @@ export const messages = {
   "error.skill.chooseLocalAgent": "Kies eerst een lokale agent.",
   "error.skill.localLibraryUnavailable": "De lokale vaardighedenbibliotheek is niet beschikbaar.",
   "error.skill.lockInvalid": "Het record van de geïnstalleerde vaardigheid is ongeldig. Het is niet gewijzigd.",
+  "error.skill.recordDamaged":
+    "Het installatierecord van deze vaardigheid is beschadigd. Herstel de vaardigheid of verwijder deze.",
   "error.skill.installPathSymlink": "Installatiepaden van vaardigheden kunnen geen symbolische links bevatten.",
   "error.skill.duplicateSlug": "Twee vaardigheden heten “{slug}”. Geef er een een andere naam voordat je publiceert.",
   "error.skill.publishNeedsRepair": "{name} heeft lokale wijzigingen of moet worden hersteld voordat je publiceert.",
