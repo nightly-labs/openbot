@@ -134,7 +134,7 @@ export const callMcpServerTool = Effect.fnUntraced(function* (
   tools: McpToolRuntimes,
   oauth?: Pick<McpOAuthAuthority, "accessToken">,
 ): Effect.fn.Return<
-  { result: McpToolCallResult } | { error: string; refusedScope?: string | null; status?: number },
+  { result: McpToolCallResult } | { error: string; refusedScope?: string | null; status?: number; answered?: true },
   McpShapeFailed
 > {
   const server = yield* usableMcpServer(
@@ -181,12 +181,20 @@ export const callMcpServerTool = Effect.fnUntraced(function* (
   const error = boundedError(redactMcpValues(described, probeSecrets(server, null)));
   const scope = seen.challenge?.scope;
   const status = httpStatus(called.failure.cause);
+  const answered = status !== null || serverAnswered(called.failure.cause);
   return {
     error,
     ...(scope === undefined ? {} : { refusedScope: scope }),
     ...(status === null ? {} : { status }),
+    ...(answered ? { answered: true } : {}),
   };
 });
+
+function serverAnswered(error: unknown): boolean {
+  return (
+    error instanceof McpError && error.code !== ErrorCode.RequestTimeout && error.code !== ErrorCode.ConnectionClosed
+  );
+}
 
 interface McpChallenge {
   status: number;

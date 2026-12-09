@@ -493,7 +493,7 @@ export class McpGateway {
       Effect.tapError(() => Effect.sync(() => meter?.give([name]))),
       toMcpGatewayFailed,
     );
-    if (meter && "error" in outcome) meter.give([name]);
+    if (meter && "error" in outcome && (outcome.status === 429 || outcome.answered !== true)) meter.give([name]);
     if (meter && "status" in outcome && outcome.status === 429) {
       this.#logger.warn("Google limited the tool calls of an MCP server.");
       return { error: meter.limitedMessage };
