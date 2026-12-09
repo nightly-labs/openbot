@@ -191,6 +191,8 @@ export const messages = {
     "{provider} non ha risposto in tempo. Il computer potrebbe essere occupato. Aggiorna i provider per riprovare.",
   "error.provider.stoppedBeforeStart":
     "{provider} si è fermato prima che questo messaggio iniziasse. Invia di nuovo il messaggio.",
+  "error.provider.acpNotReadyBeforeStart":
+    "{provider} non era pronto, quindi questo messaggio non è iniziato. Attendi un momento, poi invia di nuovo il messaggio.",
   "error.provider.sessionStartTimedOut":
     "{provider} non ha aperto una nuova chat in tempo, quindi questo messaggio non è iniziato. Sul computer che esegue OpenBot, apri Provider, seleziona {provider} e fai clic su Riavvia. Poi riprova.",
   "error.provider.sessionResumeTimedOut":

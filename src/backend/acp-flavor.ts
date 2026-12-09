@@ -113,6 +113,7 @@ export interface AcpFlavor {
   lostTurns?: { refusal: RegExp; unsent: RegExp; discard(sessionId: string): readonly string[] };
   refusesUntilRestart?(error: unknown): boolean;
   lostServerUntilRestart?(error: unknown): boolean;
+  notReadyAtStart?(error: unknown): boolean;
   serverLost?(error: unknown): boolean;
   sessionBusy?(error: unknown): boolean;
   sessionStillActive?(error: unknown): boolean;
@@ -426,7 +427,13 @@ const HERMES_LOST_TURNS: NonNullable<AcpFlavor["lostTurns"]> = {
   discard: (sessionId) => ["sessions", "discard", sessionId, "--yes"],
 };
 
-function hermesTurnFailure(error: unknown, detail: string, redact: (text: string) => string, answer: string): string {
+function hermesTurnFailure(
+  error: unknown,
+  detail: string,
+  redact: (text: string) => string,
+  answer: string,
+  label: string,
+): string {
   if (hermesAdmittedTurnFailed(error)) {
     const reason = hermesProviderReason(error, answer);
     return reason
@@ -434,7 +441,9 @@ function hermesTurnFailure(error: unknown, detail: string, redact: (text: string
       : sourceText("error.provider.hermesTurnFailed");
   }
   if (hermesGatewayLost(error)) return sourceText("error.provider.hermesConnectionLost");
-  return hermesRefusal(error) ? sourceText("error.provider.hermesRefused") : detail;
+  if (hermesRefusal(error)) return sourceText("error.provider.hermesRefused");
+  if (hermesGatewayNotReady(error)) return sourceText("error.provider.acpNotReadyBeforeStart", { provider: label });
+  return hermesOutcomeUnknown(error) ? sourceText("error.provider.hermesConnectionLost") : detail;
 }
 
 const hermesFlavorTurnFailure: NonNullable<AcpFlavor["turnFailure"]> = (
@@ -446,11 +455,11 @@ const hermesFlavorTurnFailure: NonNullable<AcpFlavor["turnFailure"]> = (
   _endpoint,
   _savedKey,
   _providerKeyStored,
-  _label,
+  label,
   _refusalStatus,
   _savedKeyShadowed,
   answer,
-) => hermesTurnFailure(error, detail, redact, answer);
+) => hermesTurnFailure(error, detail, redact, answer, label);
 
 function hermesGatewayLost(error: unknown): boolean {
   return (
@@ -460,6 +469,30 @@ function hermesGatewayLost(error: unknown): boolean {
     typeof error.data.details === "string" &&
     /^Gateway disconnected\b/u.test(error.data.details)
   );
+}
+
+const HERMES_GATEWAY_NOT_READY = /^Gateway (?:starting:|draining:|disconnected before the request was sent\b)/u;
+
+const HERMES_TIMED_OUT = /^timed out\b/iu;
+
+function hermesInternalDetail(error: unknown): string | null {
+  if (!(error instanceof RequestError) || error.code !== -32603) return null;
+  if (error.data == null) return "";
+  return isRecord(error.data) && typeof error.data.details === "string" ? error.data.details.trim() : null;
+}
+
+function hermesGatewayNotReady(error: unknown): boolean {
+  const detail = hermesInternalDetail(error);
+  return detail !== null && HERMES_GATEWAY_NOT_READY.test(detail);
+}
+
+function hermesOutcomeUnknown(error: unknown): boolean {
+  const detail = hermesInternalDetail(error);
+  return detail === "" || (detail !== null && HERMES_TIMED_OUT.test(detail));
+}
+
+function hermesNotReadyAtStart(error: unknown): boolean {
+  return hermesGatewayNotReady(error) || hermesOutcomeUnknown(error);
 }
 
 function hermesRefusal(error: unknown): boolean {
@@ -568,6 +601,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   lostTurns: HERMES_LOST_TURNS,
   refusesUntilRestart: hermesRefusal,
   lostServerUntilRestart: hermesGatewayLost,
+  notReadyAtStart: hermesNotReadyAtStart,
   sessionBusy: hermesSessionBusy,
   configConflict: hermesRevisionConflict,
   listedModelRefused: hermesModelUnresolved,
@@ -798,6 +832,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     lostTurns: HERMES_LOST_TURNS,
     refusesUntilRestart: hermesRefusal,
     lostServerUntilRestart: hermesGatewayLost,
+    notReadyAtStart: hermesNotReadyAtStart,
     sessionBusy: hermesSessionBusy,
     configConflict: hermesRevisionConflict,
     listedModelRefused: hermesModelUnresolved,
@@ -818,7 +853,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
       _refusalStatus,
       _savedKeyShadowed,
       answer,
-    ) => customRefusal(error, hermesTurnFailure(error, detail, redact, answer), label),
+    ) => customRefusal(error, hermesTurnFailure(error, detail, redact, answer, label), label),
     failureCause: (error, answer) => customFailureCause(error) ?? hermesFailureCause(error, answer),
     failureReport: HERMES_FAILURE_SUMMARY,
     emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,

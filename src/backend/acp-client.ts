@@ -1364,6 +1364,20 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         return yield* providerFailure(new MissingAcpSessionError(`ACP session not found: ${sessionId}`, error));
       }
       if (
+        (method === "turn/start" || method === "thread/start" || method === "thread/resume") &&
+        !(sessionId && this.#threads.get(sessionId)?.activeTurn) &&
+        this.#flavor.notReadyAtStart?.(error)
+      ) {
+        logger.warn("An ACP agent was not ready for a message.", {
+          provider: this.provider,
+          method,
+          reason: this.#redact(failureText(error)),
+        });
+        return yield* providerFailure(
+          new Error(sourceText("error.provider.acpNotReadyBeforeStart", { provider: this.#label })),
+        );
+      }
+      if (
         error instanceof RequestError &&
         (method === "turn/start" ||
           method === "turn/steer" ||
@@ -5068,6 +5082,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this.#completeMessage(thread, turn, "final_answer", failureReport);
     if (status === "failed" && error) {
       const detail = this.#redact(failureText(error));
+      if (this.#flavor.notReadyAtStart?.(error))
+        logger.warn("An ACP agent message failed with a start or connection error.", {
+          provider: this.provider,
+          reason: detail,
+        });
       const endpoint = this.options.customEndpoint?.(thread.currentModelId) ?? null;
       const verification =
         turn.accountVerification || this.#flavor.sdkHarness?.accountVerification?.test(detail) === true;

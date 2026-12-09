@@ -4,6 +4,7 @@ import { CUSTOM_AGENT_DEFAULT_MODEL, customAgentIdOfModel } from "@openbot/contr
 import { type AgentSessionSettingsSnapshot, type AgentSessionSettingValue, isAgentModel } from "@openbot/contracts/ipc";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
+import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect, Exit, Option, Result } from "effect";
 import { assertAgentArgs, assertWindowsScriptArgs, resolveAgentCommand } from "./acp-agent-command";
 import { ACP_SESSION_PROCESS_START_TIMEOUT_MS, type AcpHistoryPersistence, withStartModels } from "./acp-client";
@@ -54,6 +55,8 @@ export type CustomAgentChildFactory = (
   history?: AcpHistoryPersistence,
   launchPath?: string | null,
 ) => AgentClient;
+
+const logger = createOpenBotLogger("custom-acp-agents");
 
 const MODEL_LIST_TIMEOUT_MS = 5_000;
 
@@ -330,6 +333,25 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
   readonly openCodeExecute = (model: string): boolean =>
     this.#flavorOf(customAgentIdOfModel(model))?.openCodeExecute === true;
 
+  #sessionChild(agentId: string, cwd: string): Effect.Effect<AgentClient, ProviderClientOperationError> {
+    return this.#child(agentId, cwd).pipe(
+      toProviderClientOperationError,
+      Effect.mapError((failure) => this.#notReadyFailure(agentId, failure)),
+    );
+  }
+
+  #notReadyFailure(agentId: string, failure: ProviderClientOperationError): ProviderClientOperationError {
+    const config = this.#source().find((candidate) => candidate.id === agentId);
+    if (!config || !customAgentFlavor(config.command).notReadyAtStart?.(failure.cause)) return failure;
+    logger.warn("A custom ACP agent was not ready for a message.", {
+      agentId,
+      reason: this.#redact(String(failure.cause)),
+    });
+    return new ProviderClientOperationError({
+      cause: new Error(sourceText("error.provider.acpNotReadyBeforeStart", { provider: config.name })),
+    });
+  }
+
   #flavorOf(agentId: string | null): AcpFlavor | undefined {
     const config = agentId ? this.#source().find((candidate) => candidate.id === agentId) : undefined;
     return config ? customAgentFlavor(config.command) : undefined;
@@ -418,7 +440,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
           const agentId = yield* customStep(() => this.#modelAgent(params));
           const cwd = yield* customStep(() => requiredCwd(params));
           this.#sessionKeys.add(childKey(agentId, cwd));
-          const child = yield* this.#child(agentId, cwd).pipe(toProviderClientOperationError);
+          const child = yield* this.#sessionChild(agentId, cwd);
           const response = yield* child
             .request(method, forChild(params, null), decodeRecordResponse, timeoutMs)
             .pipe(toProviderClientOperationError);
@@ -437,7 +459,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
           const agentId = yield* customStep(() => this.#routedAgent(params));
           const cwd = yield* customStep(() => requiredCwd(params));
           this.#sessionKeys.add(childKey(agentId, cwd));
-          const child = yield* this.#child(agentId, cwd).pipe(toProviderClientOperationError);
+          const child = yield* this.#sessionChild(agentId, cwd);
           const held = { child, sessionId: ownSessionId(threadId, agentId, cwd) };
           this.#sessions.set(threadId, held);
           return yield* child.request(method, forChild(params, held.sessionId), decodeRecordResponse, timeoutMs).pipe(
