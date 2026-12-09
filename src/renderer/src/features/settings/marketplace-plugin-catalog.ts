@@ -6284,6 +6284,47 @@ const HOSPITABLE: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/hospitable",
 };
 
+const HOSTEMI: MarketplacePluginDetail = {
+  id: "plugin-hostemi",
+  slug: "hostemi",
+  name: "Hostemi",
+  tagline: "Short-term rental manager",
+  description:
+    "Hostemi lets agents run your vacation rentals on Airbnb, Booking.com, Vrbo, Expedia, Agoda, Trip.com and Szállás.hu: one calendar, prices, stay rules, bookings, guest messages, review replies and reports. Agents can also build and edit your direct booking website and schedule social media posts. Each user signs in to their own Hostemi account through the browser. Every change that guests or platforms see is shown first and needs the host's approval.",
+  category: "productivity",
+  creatorName: "Hostemi",
+  iconUrl: "https://hostemi.com/icon-512-transparent.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-arrivals", text: "Which guests arrive at my rentals this week?" },
+    { id: "prompt-calendar", text: "Show my Hostemi calendar for next month." },
+    { id: "prompt-reply", text: "Draft a reply to the latest guest message, but do not send it." },
+  ],
+  apps: [
+    {
+      id: "app-hostemi-mcp",
+      name: "Hostemi",
+      description:
+        "Calendar, prices, bookings, guest messages, reviews and the booking website, over Hostemi's MCP server with browser sign-in.",
+      iconUrl: "https://hostemi.com/icon-512-transparent.png",
+      server: {
+        name: "hostemi",
+        transport: "http",
+        url: "https://mcp.hostemi.com/mcp",
+        auth: [{ id: "hostemi-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://hostemi.com",
+  privacyPolicyUrl: "https://hostemi.com/privacy",
+  termsUrl: "https://hostemi.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/hostemi",
+};
+
 const HOSTINGER: MarketplacePluginDetail = {
   id: "plugin-hostinger",
   slug: "hostinger",
@@ -11336,6 +11377,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   HEYREACH,
   HIGHLEVEL,
   HOSPITABLE,
+  HOSTEMI,
   HOSTINGER,
   HUBSPOT,
   IBKR,
