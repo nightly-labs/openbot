@@ -1,4 +1,4 @@
-import type { HostAnalytics } from "@openbot/contracts/ipc";
+import { analyticsDate, type HostAnalytics } from "@openbot/contracts/ipc";
 import { usageProviders } from "./usage-format";
 
 export const API_KEY_PLAN_ID = "api-key";
@@ -76,11 +76,35 @@ function periodMonths(days: number): number {
   return days >= 365 ? 12 : days / 30;
 }
 
-function paidOffDay(result: HostAnalytics, covered: ReadonlySet<string>, planUsd: number) {
+function collectionStartDate(result: HostAnalytics): string | null {
+  const started = new Date(result.collectionStartedAt);
+  if (Number.isNaN(started.getTime())) return null;
+  try {
+    return analyticsDate(started, result.timeZone);
+  } catch {
+    return null;
+  }
+}
+
+function collectedDates(result: HostAnalytics): string[] {
+  const all = result.daily.map((day) => day.date);
+  const started = collectionStartDate(result);
+  if (!started) return all;
+  const firstCost = result.providerDaily
+    .filter((cell) => (cell.estimatedCostUsd ?? 0) > 0)
+    .reduce<string | null>((first, cell) => (first === null || cell.date < first ? cell.date : first), null);
+  const from = firstCost !== null && firstCost < started ? firstCost : started;
+  const collected = all.filter((date) => date >= from);
+  return collected.length > 0 ? collected : all;
+}
+
+function paidOffDay(result: HostAnalytics, dates: readonly string[], covered: ReadonlySet<string>, planUsd: number) {
+  if (planUsd <= 0) return null;
   const daily = new Map<string, number>();
-  for (const day of result.daily) daily.set(day.date, 0);
+  for (const date of dates) daily.set(date, 0);
   for (const cell of result.providerDaily)
-    if (covered.has(cell.provider)) daily.set(cell.date, (daily.get(cell.date) ?? 0) + (cell.estimatedCostUsd ?? 0));
+    if (covered.has(cell.provider) && daily.has(cell.date))
+      daily.set(cell.date, (daily.get(cell.date) ?? 0) + (cell.estimatedCostUsd ?? 0));
   let total = 0;
   let day = 0;
   for (const [date, cost] of daily) {
@@ -92,7 +116,8 @@ function paidOffDay(result: HostAnalytics, covered: ReadonlySet<string>, planUsd
 }
 
 export function usageSavings(result: HostAnalytics, choices: UsagePlanChoices) {
-  const days = Math.max(1, result.daily.length);
+  const dates = collectedDates(result);
+  const days = Math.max(1, dates.length);
   const months = periodMonths(days);
   const rows: UsageProviderSavings[] = usageProviders(result.models)
     .flatMap((row) => {
@@ -118,7 +143,8 @@ export function usageSavings(result: HostAnalytics, choices: UsagePlanChoices) {
     dailyUsd: savedUsd / days,
     yearlyUsd: days >= 365 ? savedUsd : (savedUsd / days) * 365,
     multiple: planUsd > 0 ? coveredApiUsd / planUsd : null,
-    paidOff: covered.length > 0 ? paidOffDay(result, new Set(covered.map((row) => row.provider)), planUsd) : null,
+    paidOff:
+      covered.length > 0 ? paidOffDay(result, dates, new Set(covered.map((row) => row.provider)), planUsd) : null,
   };
 }
 

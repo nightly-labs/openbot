@@ -240,25 +240,27 @@ function SavingsHero(props: { savings: UsageSavings; plan?: JSX.Element }) {
               </div>
             )}
           </Show>
-          <div>
-            <dt>{t("usage.savings.paidOff")}</dt>
-            <dd>
-              <Show when={props.savings.paidOff} fallback={t("usage.savings.notYet")}>
-                {(paid) => (
-                  <>
-                    {t("usage.savings.paidOffDay", {
-                      date: text.format.date(new Date(`${paid().date}T12:00:00Z`), {
-                        month: "short",
-                        day: "numeric",
-                        timeZone: "UTC",
-                      }),
-                      day: text.format.number(paid().day),
-                    })}
-                  </>
-                )}
-              </Show>
-            </dd>
-          </div>
+          <Show when={props.savings.planUsd > 0}>
+            <div>
+              <dt>{t("usage.savings.paidOff")}</dt>
+              <dd>
+                <Show when={props.savings.paidOff} fallback={t("usage.savings.notYet")}>
+                  {(paid) => (
+                    <>
+                      {t("usage.savings.paidOffDay", {
+                        date: text.format.date(new Date(`${paid().date}T12:00:00Z`), {
+                          month: "short",
+                          day: "numeric",
+                          timeZone: "UTC",
+                        }),
+                        day: text.format.number(paid().day),
+                      })}
+                    </>
+                  )}
+                </Show>
+              </dd>
+            </div>
+          </Show>
           <div>
             <dt>{t("usage.savings.perDay")}</dt>
             <dd>

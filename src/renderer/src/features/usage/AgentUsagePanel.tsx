@@ -177,7 +177,9 @@ export function AgentUsagePanel(props: AgentUsagePanelProps) {
     };
   };
   const savings = createMemo(() =>
-    state.result ? usageSavings(state.result, state.plans[props.serverId] ?? {}) : null,
+    state.result && !state.result.agentId && !state.range.agentId
+      ? usageSavings(state.result, state.plans[props.serverId] ?? {})
+      : null,
   );
   function choosePlan(provider: UsageSavingsProvider, planId: string) {
     const serverId = props.serverId;
