@@ -20,7 +20,7 @@ interface Scenario {
 interface Rig {
   retry: HostedServerStartRetry;
   attempts: number[];
-  state: { now: number; online: boolean; canStart: boolean; phase: HostPhase };
+  state: { now: number; online: boolean; canStart: boolean; phase: HostPhase; hold: Promise<void> | null };
   advance(untilMs: number): Promise<void>;
 }
 
@@ -28,10 +28,15 @@ const report: { passed: boolean; scenarios: Scenario[] } = { passed: false, scen
 
 function rig(launch: boolean): Rig {
   const attempts: number[] = [];
-  const state: Rig["state"] = { now: 0, online: true, canStart: true, phase: "error" };
+  const state: Rig["state"] = { now: 0, online: true, canStart: true, phase: "error", hold: null };
   const retry = new HostedServerStartRetry({
     hostPhase: () => state.phase,
-    startHost: () => Effect.sync(() => attempts.push(state.now)),
+    startHost: () =>
+      Effect.suspend(() => {
+        attempts.push(state.now);
+        const hold = state.hold;
+        return hold ? Effect.promise(() => hold) : Effect.void;
+      }),
     onError: () => undefined,
     now: () => state.now,
     ...(launch
@@ -94,6 +99,40 @@ async function main(): Promise<void> {
     return { lastTryAt: attempts.at(-1), checkedUntil: state.now };
   });
 
+  await scenario("the network coming back during a running try starts the next try at once", async () => {
+    const { retry, attempts, state, advance } = rig(true);
+    await advance(4 * 60_000);
+    const release = Promise.withResolvers<void>();
+    state.hold = release.promise;
+    const settled = attempts.length;
+    let running: Promise<void> | null = null;
+    while (running === null) {
+      state.now += TICK_MS;
+      const tick = Effect.runPromise(retry.tick());
+      if (attempts.length > settled) running = tick;
+      else await tick;
+    }
+    const heldTryAt = attempts.at(-1) ?? 0;
+    state.phase = "starting";
+    const waiting: Promise<void>[] = [];
+    for (const online of [false, true, true]) {
+      state.online = online;
+      state.now += TICK_MS;
+      waiting.push(Effect.runPromise(retry.tick()));
+    }
+    state.hold = null;
+    release.resolve();
+    await running;
+    await Promise.all(waiting);
+    state.phase = "error";
+    const before = attempts.length;
+    await advance(state.now + TICK_MS);
+    assert.equal(attempts.length, before + 1, "a try right after the held try ended");
+    const tryAt = attempts.at(-1) ?? 0;
+    assert.ok(tryAt - heldTryAt < 0.75 * 60_000, `tried ${tryAt - heldTryAt} ms after the held try`);
+    return { heldTryAt, tryAt };
+  });
+
   await scenario("the launch retry never waits longer than 2 minutes", async () => {
     const { attempts, advance } = rig(true);
     await advance(30 * 60_000);
@@ -125,7 +164,7 @@ async function main(): Promise<void> {
     return { gapsMs: allGaps };
   });
 
-  report.passed = report.scenarios.length === 5 && report.scenarios.every((entry) => entry.passed);
+  report.passed = report.scenarios.length === 6 && report.scenarios.every((entry) => entry.passed);
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(`${report.passed ? "passed" : "failed"}: ${join(OUT, "report.json")}\n`);
   if (!report.passed) process.exitCode = 1;

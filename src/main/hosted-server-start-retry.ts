@@ -37,6 +37,7 @@ export class HostedServerStartRetry {
   #nextStartAt = 0;
   #offlineSeen = false;
   #onlineReadsAfterOffline = 0;
+  #networkReturned = false;
 
   constructor(options: HostedServerStartRetryOptions) {
     this.#options = options;
@@ -62,6 +63,7 @@ export class HostedServerStartRetry {
 
   tick(): Effect.Effect<void, RemoteWorkflowError> {
     return Effect.suspend(() => {
+      this.#readNetwork();
       if (this.#pending) return Deferred.await(this.#pending);
       const pending = Deferred.makeUnsafe<void, RemoteWorkflowError>();
       this.#pending = pending;
@@ -79,7 +81,7 @@ export class HostedServerStartRetry {
   readonly #tickEffect = Effect.fn("HostedServerStartRetry.tick")(function* (this: HostedServerStartRetry) {
     const now = this.#now();
     const phase = this.#options.hostPhase();
-    if (phase === "online" || (RETRY_PHASES.has(phase) && this.#networkReturned())) {
+    if (phase === "online" || (RETRY_PHASES.has(phase) && this.#takeNetworkReturned())) {
       this.#startFailures = 0;
       this.#nextStartAt = 0;
     }
@@ -90,19 +92,30 @@ export class HostedServerStartRetry {
     yield* this.#options.startHost();
   });
 
-  #networkReturned(): boolean {
+  #readNetwork(): void {
     const isOnline = this.#options.isOnline;
-    if (!isOnline) return false;
+    if (!isOnline || this.#options.hostPhase() === "online") {
+      this.#offlineSeen = false;
+      this.#onlineReadsAfterOffline = 0;
+      this.#networkReturned = false;
+      return;
+    }
     if (!isOnline()) {
       this.#offlineSeen = true;
       this.#onlineReadsAfterOffline = 0;
-      return false;
+      return;
     }
-    if (!this.#offlineSeen) return false;
+    if (!this.#offlineSeen) return;
     this.#onlineReadsAfterOffline += 1;
-    if (this.#onlineReadsAfterOffline < ONLINE_READS_AFTER_OFFLINE) return false;
+    if (this.#onlineReadsAfterOffline < ONLINE_READS_AFTER_OFFLINE) return;
     this.#offlineSeen = false;
     this.#onlineReadsAfterOffline = 0;
-    return true;
+    this.#networkReturned = true;
+  }
+
+  #takeNetworkReturned(): boolean {
+    const returned = this.#networkReturned;
+    this.#networkReturned = false;
+    return returned;
   }
 }

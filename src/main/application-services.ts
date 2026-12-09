@@ -5012,21 +5012,20 @@ export async function createApplicationServices({
       Effect.runPromise(hostedServerActivity.stop()),
     );
   } else if (!serverModeEnvironment && !localServerChild) {
+    const accountServiceUnavailable = () => {
+      const auth = centralAuth.getState();
+      return auth.status === "error" && auth.issue.code === "auth_api_unavailable";
+    };
     const launchPublishRetry = new HostedServerStartRetry({
       hostPhase: () => host.getStatus().phase,
-      canStart: () => {
-        if (!shouldAutoStartHost({ ...host.getStatus(), remoteRole: developmentRemoteRole })) return false;
-        const auth = centralAuth.getState();
-        return auth.status === "signed_in" || (auth.status === "error" && auth.issue.code === "auth_api_unavailable");
-      },
+      canStart: () =>
+        shouldAutoStartHost({ ...host.getStatus(), remoteRole: developmentRemoteRole }) &&
+        (centralAuth.getState().status === "signed_in" || accountServiceUnavailable()),
       isOnline: () => net.isOnline(),
       retryDelayMs: launchPublishRetryDelayMs,
       startHost: () =>
         Effect.gen(function* () {
-          if (!shouldAutoStartHost({ ...host.getStatus(), remoteRole: developmentRemoteRole })) return;
-          const auth = centralAuth.getState();
-          if (auth.status === "error" && auth.issue.code === "auth_api_unavailable")
-            yield* centralAuth.retry().pipe(toRemoteWorkflowError);
+          if (accountServiceUnavailable()) yield* centralAuth.retry().pipe(toRemoteWorkflowError);
           if (centralAuth.getState().status !== "signed_in") return;
           return yield* host.start(true);
         }),

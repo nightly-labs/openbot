@@ -806,9 +806,10 @@ A start that cannot reach the account server does not use the claim. The start r
 again with backoff (30 s to 10 min) and then publishes the host.
 
 A desktop app uses the same class to publish again after a failed publish at launch, with other
-waits: 10 s, 30 s, 60 s, then 2 min, each 0 to 25 % shorter at random. When `net.isOnline()` reads
-offline and then online two times (one read each 5 s), it tries at once and starts from 10 s again,
-so a computer that starts before its network is ready connects when the network comes up (#26815).
+waits: 10 s, 30 s, 60 s, then 2 min, each 0 to 25 % shorter at random. While the host is not online,
+also during a try, it reads `net.isOnline()` each 5 s. When it reads offline and then online two
+times, the next check tries at once and starts from 10 s again, so a computer that starts before its
+network is ready connects when the network comes up (#26815).
 A check that it cannot start (no account session, or publish on launch off) makes no request and
 does not make the wait longer. `bun scripts/launch-publish-retry-e2e.ts` checks these waits.
 
