@@ -356,6 +356,7 @@ export function EmailPane({
             ? "check"
             : "send";
   const inviteRejected = signIn.emailIssue?.code === "invalid_invite_code";
+  const suggestion = signIn.emailIssue?.code === "invalid_email" ? signIn.emailIssue.suggestion : undefined;
   const message = signIn.emailIssue
     ? { key: `email-${signIn.rejection}`, text: signIn.emailIssue.message, color: colors.danger }
     : usesCompanySignIn
@@ -401,6 +402,17 @@ export function EmailPane({
           />
         </View>
         <PaneMessage message={message} spinner={false} reduced={reduced} />
+        {suggestion ? (
+          <View className="flex-row">
+            <TextAction
+              label={t("mobile.auth.email.suggestion", { email: suggestion })}
+              labelKey="suggestion"
+              onPress={() => signIn.setEmail(suggestion)}
+              disabled={sending}
+              reduced={reduced}
+            />
+          </View>
+        ) : null}
       </PaneItem>
       <PaneItem index={3} motion={motion} className="mt-2">
         <SignInButton
