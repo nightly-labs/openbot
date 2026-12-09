@@ -7455,6 +7455,7 @@
   "server.roles.newRole": ["de", "es", "fr", "it", "ja", "pt", "ru", "tr"],
   "server.roles.noAgents": ["de", "es", "fr", "it", "ja", "pt", "ru", "tr"],
   "server.roles.open": ["de", "es", "fr", "it", "ja", "pt", "ru", "tr"],
+  "server.roles.roleHint": ["de", "es", "fr", "it", "ja", "pt", "ru", "tr"],
   "server.roles.setAll": ["de", "es", "fr", "it", "ja", "pt", "ru", "tr"],
   "server.roles.setAllLabel": ["de", "es", "fr", "it", "ja", "pt", "ru", "tr"],
   "server.roles.title": ["de", "es", "fr", "it", "ja", "pt", "ru", "tr"],

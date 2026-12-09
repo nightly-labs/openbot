@@ -682,6 +682,8 @@ export const messages = {
   "server.roles.agentList": "الوكلاء: {names}",
   "server.roles.agentLevel": "وصول {role} إلى {agent}",
   "server.roles.changeInEveryone": "تغيير في الجميع",
+  "server.roles.roleHint":
+    "يمكن للدور أن يمنح وصولًا أكثر من «الجميع» فقط. لمنح وصول أقل، اخفض الوصول في «الجميع». يغيّر هذا الوصول لكل الأعضاء.",
   "server.roles.setAll": "تعيين للكل",
   "server.roles.setAllLabel": "تعيين للكل: وصول {role} إلى كل الوكلاء",
   "server.roles.loadFailed": "تعذّر تحميل أدوار هذا الخادم.",

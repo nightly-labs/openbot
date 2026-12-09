@@ -308,6 +308,22 @@ export function ServerRolesPanel(props: ServerRolesPanelProps) {
     return (
       <SettingsSection
         title={t("server.roles.agents")}
+        description={
+          everyone ? (
+            <>
+              {t("server.roles.roleHint")}{" "}
+              <Button
+                type="button"
+                variant="link"
+                class="server-roles-hint-link"
+                disabled={props.disabled}
+                onClick={() => props.onPage({ kind: "everyone" })}
+              >
+                {t("server.roles.changeInEveryone")}
+              </Button>
+            </>
+          ) : undefined
+        }
         actions={
           props.agents.length > 1 ? (
             <SetAllLevelsMenu

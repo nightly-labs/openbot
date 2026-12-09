@@ -51,3 +51,9 @@
   border-top-left-radius: 0;
   border-top-right-radius: 0;
 }
+
+.server-roles-hint-link {
+  font-size: inherit;
+  line-height: inherit;
+  vertical-align: baseline;
+}
