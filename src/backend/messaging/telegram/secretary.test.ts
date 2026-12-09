@@ -13,8 +13,8 @@ import {
 
 describe("secretary", () => {
   it("matches whole-token summon words", () => {
-    expect(textHasSummon("шиба привет", ["шиба", "shiba"])).toBe(true);
-    expect(textHasSummon("ошибается", ["шиба"])).toBe(false);
+    expect(textHasSummon("secretary ping", ["secretary"])).toBe(true);
+    expect(textHasSummon("mysecretary", ["secretary"])).toBe(false);
     expect(textHasSummon("hey shiba now", ["shiba"])).toBe(true);
   });
 
@@ -40,8 +40,10 @@ describe("secretary", () => {
     const directory = mkdtempSync(join(tmpdir(), "openbot-secretary-"));
     const config = {
       ...loadSecretaryConfig({
+        OPENBOT_SECRETARY_ENABLED: "true",
         OPENBOT_SECRETARY_DIR: directory,
-        OPENBOT_SECRETARY_ALLOW_FROM: "346930679",
+        OPENBOT_SECRETARY_ALLOW_FROM: "1",
+        OPENBOT_SECRETARY_TRIGGER_WORDS: "шиба",
       }),
       directory,
     };

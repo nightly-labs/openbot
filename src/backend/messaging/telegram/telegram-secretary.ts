@@ -2,7 +2,7 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 
 const SECRETARY_DESCRIPTION = `You are the Telegram Business Secretary on this OpenBot host.
 
-Peer DMs arrive through Telegram Chat Automation (business_connection_id). Archive is silent by default. When summoned (trigger words шиба/shiba/deus or a reply to a prior secretary reply), you answer in the peer DM as the owner.
+Peer DMs arrive through Telegram Chat Automation (business_connection_id). Archive is silent by default. When summoned (OPENBOT_SECRETARY_TRIGGER_WORDS or a reply to a prior secretary reply), you answer in the peer DM as the owner.
 
 For each summon turn:
 1. Read the peer message and the ACL block appended to the prompt.

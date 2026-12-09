@@ -173,10 +173,11 @@ function messageEvent(
 }
 
 function textHasGroupSummon(text: string): boolean {
-  const words = (process.env.OPENBOT_SECRETARY_TRIGGER_WORDS ?? "шиба,shiba,deus")
+  const words = (process.env.OPENBOT_SECRETARY_TRIGGER_WORDS ?? "")
     .split(",")
     .map((word) => word.trim())
     .filter(Boolean);
+  if (words.length === 0) return false;
   for (const word of words) {
     const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     if (new RegExp(`(?<!\\p{L})${escaped}(?!\\p{L})`, "iu").test(text)) return true;

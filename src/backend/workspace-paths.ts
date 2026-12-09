@@ -184,7 +184,7 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
   if (!insideWorkspace && !mayAccess(resolvedPath)) {
     return yield* refuse("outside", sourceText("error.backend.workspaceFileOutside"), memberMessage);
   }
-  if (isSecretaryArchivePath(resolvedPath) && !secretaryArchiveFsAllowed(agent.id)) {
+  if (secretaryArchiveDenyEnabled() && isSecretaryArchivePath(resolvedPath) && !secretaryArchiveFsAllowed(agent.id)) {
     return yield* refuse(
       "outside",
       "Secretary archive paths are owner-only. Use business_search as the owner agent.",
@@ -195,15 +195,20 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
   return { workspaceRoot, mayAccess, resolvedPath, insideWorkspace, metadata };
 });
 
+function secretaryArchiveDenyEnabled(): boolean {
+  return (process.env.OPENBOT_SECRETARY_ENABLED ?? "false").toLowerCase() === "true";
+}
+
 /** Guest FS deny for Telegram Business secretary ledger (plan ACL). */
 export function isSecretaryArchivePath(candidate: string): boolean {
-  const normalized = candidate.replaceAll("\\", "/");
-  if (normalized.includes("/memory/secretary/") || normalized.endsWith("/memory/secretary")) return true;
   const configured = process.env.OPENBOT_SECRETARY_DIR?.trim();
-  if (!configured) return false;
-  const root = resolve(configured).replaceAll("\\", "/");
-  const path = resolve(candidate).replaceAll("\\", "/");
-  return path === root || path.startsWith(`${root}/`);
+  if (configured) {
+    const root = resolve(configured).replaceAll("\\", "/");
+    const path = resolve(candidate).replaceAll("\\", "/");
+    return path === root || path.startsWith(`${root}/`);
+  }
+  const normalized = candidate.replaceAll("\\", "/");
+  return normalized.includes("/OpenBot/memory/secretary/") || normalized.endsWith("/OpenBot/memory/secretary");
 }
 
 const secretaryFsOwnerAgents = new Set<string>();

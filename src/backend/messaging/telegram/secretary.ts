@@ -1,4 +1,5 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
@@ -8,31 +9,27 @@ export type SecretaryConfig = {
   triggerWords: string[];
   allowFrom: Set<string>;
   autoReply: boolean;
-  historyHours: number;
   directory: string;
 };
 
-const DEFAULT_TRIGGERS = ["шиба", "shiba", "deus"];
-
 export function loadSecretaryConfig(env: NodeJS.ProcessEnv = process.env): SecretaryConfig {
-  const enabled = (env.OPENBOT_SECRETARY_ENABLED ?? "true").toLowerCase() !== "false";
-  const triggers = (env.OPENBOT_SECRETARY_TRIGGER_WORDS ?? DEFAULT_TRIGGERS.join(","))
+  const enabled = (env.OPENBOT_SECRETARY_ENABLED ?? "false").toLowerCase() === "true";
+  const triggers = (env.OPENBOT_SECRETARY_TRIGGER_WORDS ?? "")
     .split(",")
     .map((word) => word.trim())
     .filter(Boolean);
   const allowFrom = new Set(
-    (env.OPENBOT_SECRETARY_ALLOW_FROM ?? "346930679")
+    (env.OPENBOT_SECRETARY_ALLOW_FROM ?? "")
       .split(",")
       .map((id) => id.trim())
       .filter(Boolean),
   );
   return {
     enabled,
-    triggerWords: triggers.length > 0 ? triggers : DEFAULT_TRIGGERS,
+    triggerWords: triggers,
     allowFrom,
     autoReply: (env.OPENBOT_SECRETARY_AUTO_REPLY ?? "false").toLowerCase() === "true",
-    historyHours: Number(env.OPENBOT_SECRETARY_HISTORY_HOURS ?? "24") || 24,
-    directory: env.OPENBOT_SECRETARY_DIR ?? join(env.HOME ?? "/var/lib/openbot", "OpenBot", "memory", "secretary"),
+    directory: env.OPENBOT_SECRETARY_DIR ?? join(homedir(), "OpenBot", "memory", "secretary"),
   };
 }
 
@@ -251,17 +248,6 @@ export function businessSearch(
   }
   return hits.join("\n\n") || "(no matches)";
 }
-
-/** Guest tool allowlist names (OpenBot tool ids / prefixes). */
-export const SECRETARY_GUEST_TOOLS = new Set([
-  "web_search",
-  "web_fetch",
-  "browser",
-  "image_generate",
-  "nanobanana_image",
-  "google_calendar_find_free_slots",
-  "google_calendar_get_current_time",
-]);
 
 export function secretaryPreamble(owner: boolean, summon: boolean): string {
   if (owner) {
