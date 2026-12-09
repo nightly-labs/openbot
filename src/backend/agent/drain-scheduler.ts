@@ -828,7 +828,11 @@ export class DrainScheduler {
         }
       }
       this.#usageLimits.tryStarted(agentId);
-      yield* this.startDelivery(context, planNote ?? undefined);
+      yield* this.startDelivery(
+        context,
+        planNote ?? undefined,
+        planNote !== null && this.#planContinuation.mayEndEmpty(agentId, taskId),
+      );
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
@@ -874,6 +878,7 @@ export class DrainScheduler {
     this: DrainScheduler,
     context: DeliveryContext,
     planNote?: string,
+    continuationMayEndEmpty = false,
   ) {
     const { delivery } = context;
     const channelDelivery = this.#channels ? this.#channels.store.assignmentForDelivery(delivery.id) !== null : false;
@@ -1209,7 +1214,7 @@ export class DrainScheduler {
                   ? { clientTurnId: randomUUID() }
                   : {}),
                 answerOptional:
-                  planNote !== undefined ||
+                  continuationMayEndEmpty ||
                   (delivery.sender.kind === "agent" &&
                     delivery.expectsReply === false &&
                     (!delivery.replyToMessageId || this.#mailbox.followsUpOwnAnswer(delivery))),

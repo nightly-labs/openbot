@@ -543,6 +543,11 @@ export class PlanContinuation {
       : nextStepContinuationPrompt(chain.shown);
   }
 
+  mayEndEmpty(agentId: string, taskId: string | null): boolean {
+    const kind = this.#chains.get(laneKey(agentId, taskId))?.kind;
+    return kind === "plan" || kind === "nextStep";
+  }
+
   #shown(count: number, idleTurns: number): ContinuationCount {
     const current = count + 1;
     return { current, limit: this.#limit, last: current >= this.#limit || idleTurns >= IDLE_TURN_LIMIT };
