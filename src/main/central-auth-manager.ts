@@ -188,6 +188,7 @@ const RESEND_FALLBACK_DELAY_MS = 60_000;
 const DEFINITIVE_EMAIL_CODE_REQUEST_FAILURES = new Set([
   "email_delivery_failed",
   "email_delivery_rate_limited",
+  "email_undeliverable",
   "idempotency_conflict",
   "idempotency_key_completed",
   "invalid_email",

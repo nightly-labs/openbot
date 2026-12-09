@@ -26,7 +26,7 @@ import { randomToken, sha256 } from "./crypto";
 import { AuthStoreError } from "./d1-auth-repository";
 import { acceptEveryMailDomain, type MailDomainCheck } from "./mail-domain";
 import { allowEveryRecipient, type MailGuard } from "./mail-guard";
-import { mistypedMailDomainSuggestion } from "./mail-typo";
+import { mailDomainTypo } from "./mail-typo";
 import type { Referrals } from "./referrals";
 import type { RemoteFailure } from "./remote-control-plane";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
@@ -297,6 +297,7 @@ export class AuthService {
           );
         }
         yield* dependencies.repository.completeEmailChallengeDelivery(challengeHash, "failed", dependencies.now());
+        yield* dependencies.mailGuard.releaseSignInCode(email, now);
         return yield* emailDeliveryFailure(deliveryError, "OpenBot could not send the sign-in code.");
       }
       yield* dependencies.repository.completeEmailChallengeDelivery(challengeHash, "sent", dependencies.now());
@@ -1074,9 +1075,9 @@ const ensureMailDomain = Effect.fn("AuthService.ensureMailDomain")(function* (
   dependencies: Pick<AuthDependencies["Service"], "receivesMail">,
   email: string,
 ) {
-  const suggestion = mistypedMailDomainSuggestion(email);
-  if (suggestion !== null) return yield* invalidEmail(suggestion);
-  if (!(yield* dependencies.receivesMail(email))) return yield* invalidEmail();
+  const typo = mailDomainTypo(email);
+  if (typo?.known) return yield* invalidEmail(typo.suggestion);
+  if (!(yield* dependencies.receivesMail(email))) return yield* invalidEmail(typo?.suggestion);
 });
 
 const admitSignInCode = Effect.fn("AuthService.admitSignInCode")(function* (

@@ -67,7 +67,7 @@ export const handleResendWebhook = Effect.fn("ResendWebhook.handle")(function* (
   yield* Effect.tryPromise({
     try: () =>
       database.batch([
-        ...hashes.map((hash) => database.prepare(SUPPRESS_SQL).bind(hash, reason, now)),
+        ...hashes.map((hash) => database.prepare(SUPPRESS_SQL).bind(hash, reason, now, eventId)),
         database.prepare(RECORD_DELIVERY_EVENT_SQL).bind(eventId, kind, occurredAt),
       ]),
     catch: storeFailure,

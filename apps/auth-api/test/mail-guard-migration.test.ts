@@ -46,7 +46,9 @@ describe("mail guard migration", () => {
     const users = () => database.prepare("SELECT * FROM users ORDER BY id").all();
     const kept = users();
     database.exec(migration(MIGRATION));
-    database.exec(SUPPRESS_SQL.replace("?1", "'hash'").replace("?2", "'bounce'").replaceAll("?3", "10"));
+    database.exec(
+      SUPPRESS_SQL.replace("?1", "'hash'").replace("?2", "'bounce'").replaceAll("?3", "10").replace("?4", "'event'"),
+    );
     database.exec(migration(MIGRATION));
     expect(users()).toEqual(kept);
     expect(database.prepare("SELECT address_hash, reason FROM mail_suppressions").all()).toEqual([
@@ -58,13 +60,16 @@ describe("mail guard migration", () => {
     const database = after();
     const suppress = database.prepare(SUPPRESS_SQL);
     const read = () => database.prepare(SUPPRESSION_SQL).get("hash");
-    suppress.run("hash", "bounce", 10);
+    suppress.run("hash", "bounce", 10, "e1");
     expect(read()).toEqual({ reason: "bounce", updated_at: 10 });
-    suppress.run("hash", "complaint", 20);
+    suppress.run("hash", "complaint", 20, "e2");
     expect(read()).toEqual({ reason: "complaint", updated_at: 20 });
-    suppress.run("hash", "bounce", 30);
+    suppress.run("hash", "bounce", 30, "e3");
     expect(read()).toEqual({ reason: "complaint", updated_at: 30 });
-    expect(() => suppress.run("other", "spam", 40)).toThrow();
+    database.prepare(RECORD_DELIVERY_EVENT_SQL).run("e3", "bounced", 30);
+    suppress.run("hash", "bounce", 90, "e3");
+    expect(read()).toEqual({ reason: "complaint", updated_at: 30 });
+    expect(() => suppress.run("other", "spam", 40, "e4")).toThrow();
   });
 
   it("counts sign-in codes for each address and day", () => {

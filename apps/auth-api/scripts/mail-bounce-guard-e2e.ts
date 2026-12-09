@@ -8,6 +8,7 @@ import { getPlatformProxy } from "wrangler";
 import { pruneExpiredAuthData } from "../src/server/auth-data-retention";
 import { AuthService, AuthServiceError } from "../src/server/auth-service";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
+import { EmailDeliveryError } from "../src/server/email-delivery";
 import { createD1MailGuard, mailAddressHasher } from "../src/server/mail-guard";
 import { checkMailReputation } from "../src/server/mail-reputation-alert";
 import { handleResendWebhook, ResendWebhookError } from "../src/server/resend-webhook";
@@ -157,6 +158,44 @@ try {
     inviteTypo,
   );
 
+  const deadDomains = new Set(["gmaik.com"]);
+  const dnsAuth = new AuthService({
+    repository: new D1AuthRepository(database),
+    delivery: { send: (message) => Effect.sync(() => void sent.push(message.email)) },
+    now: () => clock,
+    mailGuard,
+    receivesMail: (email) => Effect.succeed(!deadDomains.has(email.slice(email.lastIndexOf("@") + 1))),
+  });
+  const dnsSignIn = async (email: string) => {
+    const before = sent.length;
+    const result = await outcome(dnsAuth.startEmailSignIn(email, nextSourceIp()));
+    return { result, delivered: sent.length > before };
+  };
+  const nearProvider = await dnsSignIn("person@proton.de");
+  check(
+    "a domain one edit from a provider that receives mail is accepted",
+    nearProvider.result.accepted && nearProvider.delivered,
+    nearProvider.result,
+  );
+  const deadTypo = await dnsSignIn("person@gmaik.com");
+  check(
+    "a dead domain one edit from a provider gets the suggestion",
+    failedWith(deadTypo.result, "invalid_email") &&
+      !deadTypo.result.accepted &&
+      deadTypo.result.suggestion === "person@gmail.com" &&
+      !deadTypo.delivered,
+    deadTypo.result,
+  );
+  const knownTypo = await dnsSignIn("person@proton.co");
+  check(
+    "a known typo is refused also when its domain receives mail",
+    failedWith(knownTypo.result, "invalid_email") &&
+      !knownTypo.result.accepted &&
+      knownTypo.result.suggestion === "person@proton.me" &&
+      !knownTypo.delivered,
+    knownTypo.result,
+  );
+
   const deliver = async (
     event: ResendTestEvent,
     options: { id?: string; at?: number; secret?: string; tamper?: boolean } = {},
@@ -214,6 +253,16 @@ try {
     "the suppression stores the address hash, not the address",
     (await countRows("SELECT COUNT(*) AS n FROM mail_suppressions WHERE address_hash = ?", storedHash)) === 1 &&
       (await countRows("SELECT COUNT(*) AS n FROM mail_suppressions WHERE address_hash LIKE '%@%'")) === 0,
+  );
+  const suppressedAt = () =>
+    countRows("SELECT updated_at AS n FROM mail_suppressions WHERE address_hash = ?", storedHash);
+  const firstSuppressedAt = await suppressedAt();
+  clock += 60_000;
+  const replayed = await deliver(bounced(["Bounce Person <Bounce@Gmail.com>"]), { id: repeatedId });
+  check(
+    "a replayed event does not make the suppression longer",
+    replayed.accepted && (await suppressedAt()) === firstSuppressedAt,
+    { replayed, firstSuppressedAt },
   );
 
   const softBounce = await deliver(bounced("soft@gmail.com", "Transient"));
@@ -296,6 +345,25 @@ try {
   check(
     "the daily count is stored per address hash and day",
     (await countRows("SELECT COUNT(*) AS n FROM mail_recipient_days WHERE address_hash = ?", capHash)) === 2,
+  );
+
+  const failingAuth = new AuthService({
+    repository: new D1AuthRepository(database),
+    delivery: { send: () => Effect.fail(new EmailDeliveryError({ message: "email_delivery_failed" })) },
+    now: () => clock,
+    mailGuard,
+  });
+  const failing = "failing@gmail.com";
+  const failingHash = await Effect.runPromise(addressHash(failing));
+  const failedSend = await outcome(failingAuth.startEmailSignIn(failing, nextSourceIp()));
+  check(
+    "a failed send does not use the daily quota",
+    !failedSend.accepted &&
+      (await countRows(
+        "SELECT COALESCE(SUM(sends), 0) AS n FROM mail_recipient_days WHERE address_hash = ?",
+        failingHash,
+      )) === 0,
+    failedSend,
   );
 
   await database.prepare("ALTER TABLE mail_suppressions RENAME TO mail_suppressions_offline").run();

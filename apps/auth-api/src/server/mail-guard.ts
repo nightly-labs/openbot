@@ -15,11 +15,13 @@ export type MailAdmission =
 export interface MailGuard {
   readonly isSuppressed: (email: string, now: number) => Effect.Effect<boolean>;
   readonly admitSignInCode: (email: string, now: number) => Effect.Effect<MailAdmission>;
+  readonly releaseSignInCode: (email: string, now: number) => Effect.Effect<void>;
 }
 
 export const allowEveryRecipient: MailGuard = {
   isSuppressed: () => Effect.succeed(false),
   admitSignInCode: () => Effect.succeed({ kind: "allowed" }),
+  releaseSignInCode: () => Effect.void,
 };
 
 export type MailSuppressionReason = "bounce" | "complaint";
@@ -42,7 +44,11 @@ export const COUNT_SIGN_IN_CODE_SQL = `INSERT INTO mail_recipient_days(address_h
   ON CONFLICT(address_hash, day) DO UPDATE SET sends = sends + 1
   RETURNING sends`;
 
-export const SUPPRESS_SQL = `INSERT INTO mail_suppressions(address_hash, reason, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)
+export const RELEASE_SIGN_IN_CODE_SQL = `UPDATE mail_recipient_days SET sends = sends - 1
+  WHERE address_hash = ?1 AND day = ?2 AND sends > 0`;
+
+export const SUPPRESS_SQL = `INSERT INTO mail_suppressions(address_hash, reason, created_at, updated_at)
+  SELECT ?1, ?2, ?3, ?3 WHERE NOT EXISTS (SELECT 1 FROM mail_delivery_events WHERE event_id = ?4)
   ON CONFLICT(address_hash) DO UPDATE SET
     reason = CASE WHEN mail_suppressions.reason = 'complaint' THEN 'complaint' ELSE excluded.reason END,
     updated_at = excluded.updated_at`;
@@ -102,6 +108,19 @@ export function createD1MailGuard(database: D1Database, addressHash: MailAddress
         const retryAfterSeconds = Math.max(1, Math.ceil(((day + 1) * DAY_MS - now) / 1_000));
         return { kind: "daily_limit", retryAfterSeconds } satisfies MailAdmission;
       }).pipe(failOpen<MailAdmission>({ kind: "allowed" }, "sign-in admission")),
+    releaseSignInCode: (email, now) =>
+      addressHash(email).pipe(
+        Effect.flatMap((hash) =>
+          query(() =>
+            database
+              .prepare(RELEASE_SIGN_IN_CODE_SQL)
+              .bind(hash, Math.floor(now / DAY_MS))
+              .run(),
+          ),
+        ),
+        Effect.asVoid,
+        failOpen<void>(undefined, "sign-in release"),
+      ),
   };
 }
 
