@@ -287,6 +287,16 @@ try {
     );
     report.checks.push({ name: `${mode}: the final report reaches the requesting topic`, passed: true, detail });
   }
+
+  const testerTask = agents.listTasks(tester.id).tasks.find((task) => task.title === "QA manual");
+  assert.ok(testerTask, "The tester's manual task is missing.");
+  const stillOpen = mailbox.openRequestsHeldByTask(tester.id, testerTask.id);
+  assert.deepEqual(stillOpen, [], "The report that the teammate sent itself left its request open for a second relay.");
+  report.checks.push({
+    name: "manual: the report that the teammate sends itself closes the request that its task holds",
+    passed: true,
+    detail: { openRequestsHeldByTask: stillOpen.length },
+  });
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

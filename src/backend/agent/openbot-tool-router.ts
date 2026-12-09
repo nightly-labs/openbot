@@ -4396,12 +4396,13 @@ export class OpenBotToolRouter {
       const turnRequestIds = turnDeliveries
         .filter(({ delivery }) => delivery.sender.kind === "agent" && delivery.sender.agentId === recipientValues[0])
         .map(({ delivery }) => delivery.messageId);
-      const answeredRequestIds = replyTo
-        ? [replyTo]
-        : turnRequestIds.length > 0
-          ? turnRequestIds
+      const [heldRequestId = null] =
+        replyTo || turnRequestIds.length > 0
+          ? []
           : this.#heldRequestFrom(senderAgentId, turnDeliveries, recipientValues);
-      const threadRequestIds = replyTo
+      const linkedReplyTo = replyTo || heldRequestId;
+      const answeredRequestIds = linkedReplyTo ? [linkedReplyTo] : turnRequestIds;
+      const threadRequestIds = linkedReplyTo
         ? answeredRequestIds
         : answeredRequestIds.filter(
             (requestId) =>
@@ -4421,7 +4422,7 @@ export class OpenBotToolRouter {
           recipientAgentIds: recipientValues,
           text,
           sourcePaths: paths,
-          replyToMessageId: replyTo,
+          replyToMessageId: linkedReplyTo,
           ...(expectsReply === undefined ? {} : { expectsReply }),
           ...(messaging ? { messaging } : {}),
           ...(messagingReturn ? { messagingReturn } : {}),
