@@ -1,3 +1,4 @@
+import { isGoogleSignInRefusal } from "@openbot/contracts/ipc";
 import { Alert, AlertContent, AlertDescription, AlertTitle, ArrowLeft, Button, Tabs } from "@openbot/ui";
 import { BrowserPreviewCard } from "@openbot/ui/features/conversation/BrowserPreviewSidebar";
 import { CloseIcon, PlusIcon } from "@openbot/ui/features/conversation/ConversationIcons";
@@ -315,6 +316,14 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
               >
                 <CloseIcon />
               </Button>
+            </Alert>
+          </Show>
+          <Show when={props.activeTab && isGoogleSignInRefusal(props.activeTab.url)}>
+            <Alert tone="warning" role="alert" class="browser-full-alert">
+              <AlertContent>
+                <AlertTitle>{t("browser.googleSignInRefused.title")}</AlertTitle>
+                <AlertDescription>{t("browser.googleSignInRefused.description")}</AlertDescription>
+              </AlertContent>
             </Alert>
           </Show>
           <Show when={props.teach}>

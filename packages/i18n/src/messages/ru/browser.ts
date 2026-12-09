@@ -65,6 +65,9 @@ export const messages = {
   "browser.window.openFailed": "OpenBot не удалось открыть окно браузера.",
   "browser.popupBlocked.title": "Всплывающее окно заблокировано",
   "browser.popupBlocked.dismiss": "Скрыть сообщение о всплывающем окне",
+  "browser.googleSignInRefused.title": "Google отклонил этот вход",
+  "browser.googleSignInRefused.description":
+    "Google остановил эту попытку входа в браузере OpenBot. Войдите в Google в своём Chrome, включите «Делиться вкладками браузера» в расширении OpenBot и отправьте запрос из расширения.",
   "browser.liveView.label": "Страница на сервере в реальном времени",
   "browser.liveView.connecting": "Подключаюсь к странице на сервере…",
   "browser.liveView.failed": "Не удалось показать эту страницу в реальном времени.",

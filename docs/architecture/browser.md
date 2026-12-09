@@ -146,6 +146,17 @@ A `C.UTF-8` server then gives pages `["en-US","en"]`. A list with only valid lan
 is. Child processes inherit the new `LANGUAGE`. Requests to `accounts.google.com`
 keep the `Electron/` token because Google rejects the account identifier step without it. This
 exception does not change the page identity or the identity sent to other sites.
+Google can still refuse a later step and open `accounts.google.com/v3/signin/rejected` ("update to
+the latest version of Chrome"). With the token, Google also starts a `ServiceLogin` sign-in, such as
+the Search Console "Start now" link, on its lite flow (`flowName=WebLiteSignIn`), which refuses after
+the email step at `signin/rejected?rhlk=js` ("JavaScript is turned off"). The host sees that address on each main-frame navigation, also an
+in-page one (`isGoogleSignInRefusal` in `packages/contracts/src/ipc-browser.ts`), and adds a load error
+to the tab diagnostics with the next step (`GOOGLE_SIGN_IN_REFUSED`): the user signs in in their own
+Chrome and shares the tab through the OpenBot extension. The entry has no address, so no sign-in
+parameter reaches the agent. `BrowserFullView` shows the same step to the person while the tab is on
+that page, on the desktop, a joined server and the web client. The phone app does not show it: the
+next step needs Chrome on a computer. `bun run test:browser --scenario=identity` serves a fake refusal
+page and checks the note (`googleRefusal` in `.openbot-build/browser-identity.json`).
 Electron provides native `navigator.userAgentData` but no client-hint request headers. On HTTPS and
 loopback HTTP, the host supplies the brand list, desktop flag, and platform hints. The brand list must
 be the same as `navigator.userAgentData.brands`, with the GREASE brand and its order (Chromium

@@ -62,6 +62,9 @@ export const messages = defineMessages("browser", {
   "browser.window.openFailed": "OpenBot could not open the browser window.",
   "browser.popupBlocked.title": "Popup blocked",
   "browser.popupBlocked.dismiss": "Dismiss popup message",
+  "browser.googleSignInRefused.title": "Google refused this sign-in",
+  "browser.googleSignInRefused.description":
+    "Google stopped this sign-in attempt in the OpenBot browser. To continue, sign in to Google in your own Chrome, turn on Share browser tabs in the OpenBot extension, and send your request from the extension.",
   "browser.liveView.label": "Live view of the page on the server",
   "browser.liveView.connecting": "Connecting to the page on the server…",
   "browser.liveView.failed": "This page could not be shown live.",
