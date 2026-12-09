@@ -4188,8 +4188,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     });
   }
 
-  #holdReply(turn: AcpTurn): void {
-    const item = { id: turn.itemId, type: "agentMessage", text: turn.text } satisfies ThreadItem;
+  #holdReply(turn: AcpTurn, phase?: "final_answer"): void {
+    const item = {
+      id: turn.itemId,
+      type: "agentMessage",
+      text: turn.text,
+      ...(phase === undefined ? {} : { phase }),
+    } satisfies ThreadItem;
     turn.messages.push(item);
     turn.heldReplies.push(item);
     this.#endMessage(turn);
@@ -4197,12 +4202,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #closeReplyBeforeSteer(thread: AcpThread, turn: AcpTurn): void {
     this.#completeThought(thread, turn);
-    if (turn.text.trim() && turn.sdkFailureAt === null && turn.textToolCallAt === null) this.#holdReply(turn);
+    if (turn.text.trim() && turn.sdkFailureAt === null && turn.textToolCallAt === null)
+      this.#holdReply(turn, "final_answer");
   }
 
   #settleHeldReplies(thread: AcpThread, turn: AcpTurn, phase: "commentary" | "final_answer"): void {
     for (const held of turn.heldReplies.splice(0)) {
-      held.phase = phase;
+      held.phase ??= phase;
       this.emit("notification", {
         method: "item/completed",
         params: { threadId: thread.id, turnId: turn.id, item: held },
