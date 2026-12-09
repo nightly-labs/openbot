@@ -441,6 +441,15 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.week": "โพสต์ใดบ้างที่ตั้งเวลาไว้สำหรับสัปดาห์นี้",
   "marketplace.plugin.trypost.prompt.draft": "ร่างโพสต์ LinkedIn เกี่ยวกับรุ่นใหม่ของเรา แต่ยังไม่ต้องตั้งเวลา",
   "marketplace.plugin.trypost.prompt.analytics": "โพสต์ไหนของฉันเมื่อเดือนที่แล้วมีการมีส่วนร่วมมากที่สุด",
+  "marketplace.plugin.postsyncer.tagline": "การตั้งเวลาโพสต์โซเชียลมีเดีย",
+  "marketplace.plugin.postsyncer.description":
+    "PostSyncer ช่วยให้เอเจนต์ดูเวิร์กสเปซและบัญชีที่คุณเชื่อมต่อไว้ และร่าง ตั้งเวลา และเผยแพร่โพสต์บน Instagram, TikTok, Facebook, X, LinkedIn, YouTube, Threads, Pinterest, Bluesky, Google Business Profile, Mastodon, Telegram, Slack และ Discord เอเจนต์ยังอัปโหลดสื่อ ตอบกลับความคิดเห็นและรีวิว Google และอ่านข้อมูลวิเคราะห์ได้ด้วย ลงชื่อเข้าใช้บัญชี PostSyncer ของคุณผ่านเบราว์เซอร์ หรือวางคีย์ API จาก Settings › API ใน PostSyncer เอเจนต์เผยแพร่โพสต์ได้ทันที ดังนั้นให้ตรวจสอบแต่ละโพสต์ก่อนอนุมัติ",
+  "marketplace.plugin.postsyncer.app":
+    "เวิร์กสเปซ บัญชี โพสต์ สื่อ ความคิดเห็น รีวิว และข้อมูลวิเคราะห์ ผ่านเซิร์ฟเวอร์ MCP ของ PostSyncer พร้อมการลงชื่อเข้าใช้ทางเบราว์เซอร์หรือคีย์ API",
+  "marketplace.plugin.postsyncer.prompt.accounts": "บัญชีโซเชียลมีเดียใดบ้างที่เชื่อมต่อกับ PostSyncer",
+  "marketplace.plugin.postsyncer.prompt.draft":
+    "เขียนโพสต์ Instagram และโพสต์ LinkedIn เกี่ยวกับรุ่นใหม่ของเรา แล้วบันทึกทั้งสองโพสต์เป็นฉบับร่าง",
+  "marketplace.plugin.postsyncer.prompt.week": "แสดงโพสต์ที่ตั้งเวลาไว้ใน PostSyncer สำหรับสัปดาห์หน้า แยกตามวัน",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub และแอปอื่นอีกกว่า 1,000 แอป",
   "marketplace.plugin.composio.description":
     "Composio เชื่อมต่อเอเจนต์ของคุณกับ Gmail, Slack, GitHub และแอปอื่นอีกกว่า 1,000 แอปผ่านเซิร์ฟเวอร์ MCP เดียว ลงชื่อเข้าใช้ด้วยบัญชี Composio ของคุณ เมื่อเอเจนต์ต้องใช้แอปใด เอเจนต์จะขอให้คุณเชื่อมต่อแอปนั้น",
