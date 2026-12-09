@@ -160,6 +160,9 @@ export const messages = {
   "conversation.voice.talkMode.push": "Push-to-Talk",
   "conversation.voice.holdToTalk": "Zum Sprechen gedrückt halten",
   "conversation.voice.downloading": "Wird vorbereitet {progress}%",
+  "conversation.voice.liveCodexMissing.title": "Codex-Live-Sprache kann nicht starten",
+  "conversation.voice.liveCodexMissing.description":
+    "ChatGPT ist auf dem Computer, auf dem dieser Agent läuft, nicht heruntergeladen. Dieses Gespräch nutzt die OpenBot-Stimme.",
   "conversation.voice.spaceKey": "Leertaste",
   "conversation.voice.key.ctrl": "Strg",
   "conversation.voice.key.alt": "Alt",
