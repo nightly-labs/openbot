@@ -44,7 +44,7 @@ if (process.argv[2] === "--version") {
 }
 const log = (entry) => fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify(entry) + NL);
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-parallel", "gemini-asker", "gemini-reply-a", "gemini-reply-b", "gemini-reply-c", "gemini-reply-q", "gemini-flash"];
+const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-parallel", "gemini-asker", "gemini-reply-a", "gemini-reply-b", "gemini-reply-c", "gemini-reply-q", "gemini-flash", "gemini-refused"];
 const servers = new Map();
 const models = { availableModels: MODELS.map((modelId) => ({ modelId, name: modelId })) };
 const current = new Map();
@@ -66,6 +66,8 @@ function handle(message) {
     return write({ id: message.id, result: setup(params.sessionId) });
   }
   if (message.method === "session/set_model") {
+    if (params.modelId === "gemini-refused" && fs.existsSync(process.env.FAKE_AGY_LOG + ".refuse"))
+      return write({ id: message.id, error: { code: -32602, message: "Unknown model ID: gemini-refused" } });
     current.set(params.sessionId, params.modelId);
     return write({ id: message.id, result: {} });
   }
@@ -265,6 +267,40 @@ const browser: AgentBrowserHost = {
   unshareThread: () => undefined,
   agentTab: () => null,
 };
+
+function holdClock() {
+  const realSetTimeout = globalThis.setTimeout;
+  const realClearTimeout = globalThis.clearTimeout;
+  const realNow = Date.now;
+  let offset = 0;
+  const runs = new Map<object, { due: number; run: () => void }>();
+  Date.now = () => realNow() + offset;
+  Object.assign(globalThis, {
+    setTimeout: (run: (...args: unknown[]) => void, ms?: number, ...args: unknown[]) => {
+      if (ms === undefined || ms < 60_000) return realSetTimeout(run, ms, ...args);
+      const timer = { ref: () => timer, unref: () => timer, hasRef: () => false, refresh: () => timer };
+      runs.set(timer, { due: Date.now() + ms, run: () => run(...args) });
+      return timer;
+    },
+    clearTimeout: (timer: Parameters<typeof clearTimeout>[0]) => {
+      if (!(typeof timer === "object" && timer !== null && runs.delete(timer))) realClearTimeout(timer);
+    },
+  });
+  return {
+    advance(ms: number) {
+      offset += ms;
+      for (const [timer, { due, run }] of [...runs])
+        if (due <= Date.now()) {
+          runs.delete(timer);
+          run();
+        }
+    },
+    restore() {
+      Object.assign(globalThis, { setTimeout: realSetTimeout, clearTimeout: realClearTimeout });
+      Date.now = realNow;
+    },
+  };
+}
 
 async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
   const deadline = Date.now() + timeoutMs;
@@ -953,6 +989,138 @@ try {
     "The backup continues the work that each chat started.",
   );
   parallelCase.passed = true;
+
+  const agentOf = (agentId: string) => store.list().find((candidate) => candidate.id === agentId);
+  const agentNamed = (name: string) => {
+    const agent = store.list().find((candidate) => candidate.name === name);
+    assert.ok(agent, `${name}: the agent exists`);
+    return agent;
+  };
+  const switchNotes = async (agentId: string, itemType: string) =>
+    (await runCauseEffect(agents.readConversation(agentId))).messages
+      .filter((message) => message.itemType === itemType)
+      .map((message) => message.text);
+  const sendAndEnd = async (agentId: string, text: string, label: string) => {
+    const receipt = await runCauseEffect(agents.sendMessage({ agentId, text }));
+    const deliveryId = receipt.deliveries[0]?.id;
+    assert.ok(deliveryId, `${label}: the message has a delivery`);
+    return waitFor(`${label}: the message to end`, () => {
+      const value = mailbox.getDelivery(deliveryId)?.delivery.status;
+      return value === "completed" || value === "failed" || value === "interrupted" ? value : null;
+    });
+  };
+  const refusedName = "model refused at the model change";
+  const refusal = `${logPath}.refuse`;
+  const clock = holdClock();
+  try {
+    const dropped = await runCase("dropped connection, back after the hold", "gemini-net", true, "NET-NOW");
+    const droppedAgent = agentNamed(dropped.name);
+
+    writeFileSync(refusal, "");
+    const refusedAgent = await runCauseEffect(
+      agents.createAgent({
+        name: refusedName,
+        description: "Checks a model that the session does not offer.",
+        avatarSeed: "gemini-refused",
+        avatarHue: null,
+        provider: "antigravity",
+        model: "gemini-refused",
+        initialMessage: "Hello.",
+      }),
+    );
+    await waitFor(`${refusedName}: the first turn`, () => idle(refusedAgent.id));
+    await runCauseEffect(
+      agents.updateAgent({
+        agentId: refusedAgent.id,
+        backupModels: { automatic: true, order: [{ provider: "antigravity", model: BACKUP }] },
+      }),
+    );
+    const since = events.length;
+    const before = prompts().length;
+    const status = await sendAndEnd(refusedAgent.id, "REFUSED-NOW", refusedName);
+    const refused: CaseReport = {
+      name: refusedName,
+      status,
+      model: agentOf(refusedAgent.id)?.model,
+      prompts: prompts()
+        .slice(before)
+        .map((prompt) => ({
+          model: prompt.model,
+          quota: prompt.quota,
+          rate: prompt.rate,
+          continuation: prompt.text.includes(CONTINUATION),
+          workSteps: prompt.text.includes("Read notes.txt"),
+        })),
+      errors: events.slice(since).filter((event) => event.type === "error" && event.agentId === refusedAgent.id).length,
+      passed: false,
+    };
+    report.cases.push(refused);
+    assert.equal(status, "completed", `${refusedName}: the backup completes the message`);
+    assert.deepEqual(
+      refused.prompts.map((prompt) => prompt.model),
+      [BACKUP],
+      `${refusedName}: the message runs on the backup.`,
+    );
+    assert.equal(refused.errors, 0, `${refusedName}: no error shows`);
+    assert.deepEqual(
+      await switchNotes(refusedAgent.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]),
+      [
+        sourceText("status.agent.modelSwitchedForNotOffered", {
+          previous: modelName("gemini-refused"),
+          model: modelName(BACKUP),
+        }),
+      ],
+      `${refusedName}: the note names the refused model, the backup, and what to do.`,
+    );
+    assert.equal(
+      agentOf(refusedAgent.id)?.usageLimitReturn?.model,
+      "gemini-refused",
+      `${refusedName}: the agent keeps its own model to go back to after a restart or a sign-in.`,
+    );
+
+    await rm(refusal, { force: true });
+    clock.advance(11 * 60_000);
+    await waitFor(
+      "dropped connection: the agent goes back after the hold",
+      () => agentOf(droppedAgent.id)?.model === "gemini-net",
+    );
+    assert.deepEqual(
+      await switchNotes(droppedAgent.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]),
+      [sourceText("status.agent.modelSwitchedForError", { model: modelName(BACKUP) })],
+      "dropped connection: the note is the usual provider error note.",
+    );
+    assert.deepEqual(
+      await switchNotes(droppedAgent.id, MODEL_SWITCH_ITEM_TYPES["provider-error-ended"]),
+      [sourceText("status.agent.modelReturnedAfterError", { model: modelName("gemini-net") })],
+      "dropped connection: the agent goes back by itself after the hold.",
+    );
+    dropped.passed = true;
+    assert.equal(
+      agentOf(refusedAgent.id)?.model,
+      BACKUP,
+      `${refusedName}: the agent stays on the backup after the hold.`,
+    );
+
+    await runCauseEffect(agents.updateAgent({ agentId: refusedAgent.id, model: "gemini-refused" }));
+    const beforeRetry = prompts().length;
+    const retryStatus = await sendAndEnd(refusedAgent.id, "REFUSED-AGAIN", `${refusedName}, chosen again`);
+    assert.equal(retryStatus, "completed", `${refusedName}, chosen again: the message completes`);
+    assert.deepEqual(
+      prompts()
+        .slice(beforeRetry)
+        .map((prompt) => prompt.model),
+      ["gemini-refused"],
+      `${refusedName}, chosen again: the message runs on the chosen model.`,
+    );
+    assert.equal(
+      agentOf(refusedAgent.id)?.usageLimitReturn ?? null,
+      null,
+      `${refusedName}, chosen again: nothing is left to go back to.`,
+    );
+    refused.passed = true;
+  } finally {
+    clock.restore();
+  }
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

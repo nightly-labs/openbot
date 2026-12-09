@@ -16,6 +16,8 @@ export const messages = {
     "У {previous} закончились кредиты. Выполнено переключение на {model}. Чтобы снова использовать эту модель, пополните кредиты и выберите её.",
   "status.agent.modelSwitchedForNoLicense":
     "Google сообщает, что ваш аккаунт не может использовать {previous}. Выполнено переключение на {model}. Чтобы попробовать снова, выберите эту модель.",
+  "status.agent.modelSwitchedForNotOffered":
+    "Провайдер сейчас не предлагает {previous}. Выполнено переключение на {model}. Чтобы попробовать снова, выберите эту модель в меню моделей агента.",
   "status.agent.modelReturnedAfterError": "После ошибки провайдера снова используется {model}.",
   "status.agent.modelReturnedWhenListed": "{model} снова доступна. Снова используется эта модель.",
   "status.agent.modelSwitchedForRemovedModel": "Модель {previous} больше недоступна. Переключено на {model}.",

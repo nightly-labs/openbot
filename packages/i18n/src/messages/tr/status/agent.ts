@@ -16,6 +16,8 @@ export const messages = {
     "{previous} için kredi kalmadı. {model} modeline geçildi. Yeniden kullanmak için kredi ekleyin ve sonra seçin.",
   "status.agent.modelSwitchedForNoLicense":
     "Google, hesabınızın {previous} kullanamayacağını söylüyor. {model} modeline geçildi. Yeniden denemek için seçin.",
+  "status.agent.modelSwitchedForNotOffered":
+    "Sağlayıcı şu anda {previous} sunmuyor. {model} modeline geçildi. Yeniden denemek için ajanın model menüsünden seçin.",
   "status.agent.modelReturnedAfterError": "Sağlayıcı hatasından sonra {model} modeline geri dönüldü.",
   "status.agent.modelReturnedWhenListed": "{model} yeniden kullanılabilir. Bu modele geri dönüldü.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} artık kullanılamıyor. {model} modeline geçildi.",

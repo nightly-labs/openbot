@@ -16,6 +16,8 @@ export const messages = {
     "{previous} hat kein Guthaben mehr. Zu {model} gewechselt. Um es wieder zu nutzen, lade Guthaben auf und wähle es dann aus.",
   "status.agent.modelSwitchedForNoLicense":
     "Laut Google kann dein Konto {previous} nicht nutzen. Zu {model} gewechselt. Um es erneut zu versuchen, wähle es aus.",
+  "status.agent.modelSwitchedForNotOffered":
+    "Der Anbieter bietet {previous} gerade nicht an. Zu {model} gewechselt. Um es erneut zu versuchen, wähle es im Modellmenü des Agenten aus.",
   "status.agent.modelReturnedAfterError": "Nach dem Anbieterfehler zurück zu {model} gewechselt.",
   "status.agent.modelReturnedWhenListed": "{model} ist wieder verfügbar. Zurück zu diesem Modell gewechselt.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} ist nicht mehr verfügbar. Zu {model} gewechselt.",

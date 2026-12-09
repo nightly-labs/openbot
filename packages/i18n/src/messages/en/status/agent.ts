@@ -26,6 +26,8 @@ export const messages = defineMessages("status.agent", {
     "{previous} has no credits left. Switched to {model}. To use it again, add credits and then select it.",
   "status.agent.modelSwitchedForNoLicense":
     "Google says that your account cannot use {previous}. Switched to {model}. To try it again, select it.",
+  "status.agent.modelSwitchedForNotOffered":
+    "The provider does not offer {previous} now. Switched to {model}. To try it again, select it in the agent's model menu.",
   "status.agent.modelReturnedAfterError": "Switched back to {model} after the provider error.",
   "status.agent.modelReturnedWhenListed": "{model} is available again. Switched back to it.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} is no longer available. Switched to {model}.",

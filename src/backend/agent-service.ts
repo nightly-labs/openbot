@@ -4837,6 +4837,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       failingOver && previousChoice !== undefined && this.#usageLimits.isSpent(usageLimitOf(previousChoice));
     const unlicensed =
       failingOver && previousChoice !== undefined && this.#usageLimits.isUnlicensed(usageLimitOf(previousChoice));
+    const notOffered =
+      failingOver && previousChoice !== undefined && this.#usageLimits.isNotOffered(usageLimitOf(previousChoice));
     const providerErrorSwitch =
       failingOver &&
       (spentBalance ||
@@ -4898,7 +4900,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               ? "model-listed-again"
               : "usage-limit-ended",
         previousChoice,
-        !leaving ? null : spentBalance ? "spent" : unlicensed ? "unlicensed" : null,
+        !leaving ? null : spentBalance ? "spent" : unlicensed ? "unlicensed" : notOffered ? "not-offered" : null,
         leaving && failingOver,
       );
     const profileChanged = standingProfileChanged(previous, agent, this.#store.agentDefaults());
@@ -5484,7 +5486,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     agent: AgentSummary,
     reason: ModelSwitchNote,
     left: AgentModelChoice | undefined,
-    held: "spent" | "unlicensed" | null,
+    held: "spent" | "unlicensed" | "not-offered" | null,
     failedOver: boolean,
   ): void {
     const joined = agentModelChoice(agent);
@@ -5511,6 +5513,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         return sourceText("status.agent.modelSwitchedForSpentBalance", { previous: name(left, email), model });
       if (held === "unlicensed" && left)
         return sourceText("status.agent.modelSwitchedForNoLicense", { previous: name(left, email), model });
+      if (held === "not-offered" && left)
+        return sourceText("status.agent.modelSwitchedForNotOffered", { previous: name(left, email), model });
       if (reason === "model-removed")
         return sourceText("status.agent.modelSwitchedForRemovedModel", {
           previous: name(left ?? joined, email),

@@ -16,6 +16,8 @@ export const messages = {
     "{previous} ficou sem créditos. Trocado para {model}. Para usá-lo de novo, adicione créditos e depois selecione-o.",
   "status.agent.modelSwitchedForNoLicense":
     "O Google diz que sua conta não pode usar {previous}. Trocado para {model}. Para tentar de novo, selecione-o.",
+  "status.agent.modelSwitchedForNotOffered":
+    "O provedor não oferece {previous} agora. Trocado para {model}. Para tentar de novo, selecione-o no menu de modelos do agente.",
   "status.agent.modelReturnedAfterError": "Após o erro do provedor, o modelo voltou para {model}.",
   "status.agent.modelReturnedWhenListed": "{model} está disponível de novo. O modelo voltou para ele.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} não está mais disponível. O modelo mudou para {model}.",
