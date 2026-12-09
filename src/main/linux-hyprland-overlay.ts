@@ -176,16 +176,16 @@ function logicalSize(monitor: HyprlandMonitor): { width: number; height: number 
 
 function reservedWorkArea(display: Display, monitor: HyprlandMonitor): Rectangle | null {
   const size = logicalSize(monitor);
-  const { bounds, workArea } = display;
+  const { bounds } = display;
   if (size.width <= 0 || size.height <= 0 || bounds.width <= 0 || bounds.height <= 0) return null;
   if (Math.abs(bounds.width / bounds.height - size.width / size.height) > ASPECT_RATIO_TOLERANCE) return null;
   const xScale = bounds.width / size.width;
   const yScale = bounds.height / size.height;
   const [left, top, right, bottom] = monitor.reserved;
-  const x = Math.max(workArea.x, Math.round(bounds.x + left * xScale));
-  const y = Math.max(workArea.y, Math.round(bounds.y + top * yScale));
-  const endX = Math.min(workArea.x + workArea.width, Math.round(bounds.x + bounds.width - right * xScale));
-  const endY = Math.min(workArea.y + workArea.height, Math.round(bounds.y + bounds.height - bottom * yScale));
+  const x = Math.round(bounds.x + left * xScale);
+  const y = Math.round(bounds.y + top * yScale);
+  const endX = Math.round(bounds.x + bounds.width - right * xScale);
+  const endY = Math.round(bounds.y + bounds.height - bottom * yScale);
   return endX > x && endY > y ? { x, y, width: endX - x, height: endY - y } : null;
 }
 
@@ -207,13 +207,14 @@ export class HyprlandWorkAreas {
   start(): void {
     if (this.#events) return;
     this.#events = listenToHyprlandEvents(this.#directory, (line) => {
-      if (RESERVED_AREA_EVENTS.some((event) => line.startsWith(event))) this.#read();
+      if (RESERVED_AREA_EVENTS.some((event) => line.startsWith(event))) this.refresh();
     });
-    this.#read();
+    this.refresh();
   }
 
   onChange(listener: () => void): void {
     this.#listeners.add(listener);
+    if (this.#monitors.length > 0) listener();
   }
 
   screen(screen: OverlayScreen): OverlayScreen {
@@ -256,7 +257,7 @@ export class HyprlandWorkAreas {
     for (const listener of this.#listeners) listener();
   }
 
-  #read(): void {
+  refresh(): void {
     Effect.runFork(
       request(this.#directory, "j/monitors").pipe(
         Effect.map((answer) => this.#keep(answer)),
