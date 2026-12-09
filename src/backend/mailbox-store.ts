@@ -1448,16 +1448,41 @@ export class MailboxStore {
   }
 
   openTeammateRequestIds(agentId: string, turnId: string): string[] {
+    return this.#teammateRequestIds(agentId, turnId, (requestId) => this.hasReplyFrom(agentId, requestId));
+  }
+
+  teammateRequestIdsToHold(agentId: string, turnId: string): string[] {
+    return this.#teammateRequestIds(agentId, turnId, (requestId) => this.hasTaskAnswerFrom(agentId, requestId));
+  }
+
+  #teammateRequestIds(agentId: string, turnId: string, answered: (requestId: string) => boolean): string[] {
     return this.findDeliveriesByTurn(agentId, turnId).flatMap(({ delivery, channelId }) =>
       delivery.sender.kind === "agent" &&
       delivery.sender.agentId !== agentId &&
       channelId === undefined &&
       delivery.replyToMessageId === null &&
       this.expectsReply(delivery.messageId) &&
-      !this.hasReplyFrom(agentId, delivery.messageId)
+      !answered(delivery.messageId)
         ? [delivery.messageId]
         : [],
     );
+  }
+
+  hasTaskAnswerFrom(agentId: string, requestId: string): boolean {
+    const requestTurnIds = new Set(
+      this.#deliveriesOfMessage(requestId).flatMap((delivery) =>
+        delivery.recipientAgentId === agentId && delivery.turnId !== null
+          ? [delivery.turnId, ...(delivery.resumeAfterUsageLimit?.previousTurnIds ?? [])]
+          : [],
+      ),
+    );
+    const turnIds = this.#sourceTurnIds();
+    return this.#state.messages.some((message) => {
+      if (message.sender.kind !== "agent" || message.sender.agentId !== agentId) return false;
+      if (message.replyToMessageId !== requestId) return false;
+      const turnId = turnIds.get(message.id);
+      return turnId === undefined || !requestTurnIds.has(turnId);
+    });
   }
 
   requestsHeldByTask(agentId: string, taskId: string): string[] {
@@ -1469,7 +1494,7 @@ export class MailboxStore {
   }
 
   openRequestsHeldByTask(agentId: string, taskId: string): string[] {
-    return this.requestsHeldByTask(agentId, taskId).filter((requestId) => !this.hasReplyFrom(agentId, requestId));
+    return this.requestsHeldByTask(agentId, taskId).filter((requestId) => !this.hasTaskAnswerFrom(agentId, requestId));
   }
 
   requestsLeftByTask(agentId: string, taskId: string): string[] {
