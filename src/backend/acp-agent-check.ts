@@ -18,6 +18,12 @@ import {
   providerFailure,
   providerSync,
 } from "./provider-client-effects";
+import {
+  ProviderTempDiskSpaceError,
+  type ProviderTempOptions,
+  setsOwnTemp,
+  spawnWithProviderTemp,
+} from "./provider-temp";
 import { shortenDiagnostic } from "./stderr-diagnostics";
 import { stopWindowsProcessTree } from "./windows-process-tree";
 import { TimeoutError } from "./with-timeout";
@@ -39,7 +45,10 @@ export interface AgentCheckTarget {
   path?: string | null;
   timeoutMs?: number;
   listModels?: boolean;
+  privateTemp?: AgentCheckTemp | undefined;
 }
+
+export type AgentCheckTemp = Omit<ProviderTempOptions, "provider">;
 
 export const checkAcpAgent = Effect.fn("AcpAgent.check")((target: AgentCheckTarget) =>
   Effect.acquireUseRelease(
@@ -57,14 +66,20 @@ export const checkAcpAgent = Effect.fn("AcpAgent.check")((target: AgentCheckTarg
         };
         return yield* Effect.gen(function* () {
           child = yield* providerSync(() =>
-            spawn(spawnTarget.command, spawnTarget.args, {
-              cwd: folder,
-              stdio: ["pipe", "pipe", "pipe"],
-              env: { ...process.env, ...(target.path ? { PATH: target.path } : {}), ...target.env },
-              detached: process.platform !== "win32",
-              windowsVerbatimArguments: spawnTarget.windowsVerbatimArguments,
-              windowsHide: true,
-            }),
+            spawnWithProviderTemp(
+              target.privateTemp && !setsOwnTemp(Object.keys(target.env))
+                ? { ...target.privateTemp, provider: basename(target.executable) }
+                : undefined,
+              (tempEnv) =>
+                spawn(spawnTarget.command, spawnTarget.args, {
+                  cwd: folder,
+                  stdio: ["pipe", "pipe", "pipe"],
+                  env: { ...process.env, ...(target.path ? { PATH: target.path } : {}), ...target.env, ...tempEnv },
+                  detached: process.platform !== "win32",
+                  windowsVerbatimArguments: spawnTarget.windowsVerbatimArguments,
+                  windowsHide: true,
+                }),
+            ),
           );
           const started = child;
           started.stderr.setEncoding("utf8");
@@ -145,6 +160,8 @@ class CheckFailure extends Error {}
 
 function checkError(error: unknown, lastStderr: string | null, redact: (text: string) => string): Error {
   if (error instanceof CheckFailure || error instanceof TimeoutError) return new Error(error.message);
+  if (error instanceof ProviderTempDiskSpaceError)
+    return new Error(sourceText("error.provider.customAgentCheckDiskSpace"));
   const detail = lastStderr ? readableDetail(redact(lastStderr)) : "";
   const key =
     error instanceof CheckEnd ? "error.provider.customAgentCheckStopped" : "error.provider.customAgentCheckFailed";

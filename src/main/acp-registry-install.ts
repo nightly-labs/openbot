@@ -7,7 +7,7 @@ import type { AcpRegistryDistribution } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
-import { checkAcpAgent } from "../backend/acp-agent-check";
+import { type AgentCheckTemp, checkAcpAgent } from "../backend/acp-agent-check";
 import { assertAgentArgs, assertWindowsScriptArgs, resolveAgentCommand } from "../backend/acp-agent-command";
 import { agentLaunchPath } from "../backend/cli";
 import { type RegistryAgent, registryDownload } from "./acp-registry-catalog";
@@ -74,6 +74,7 @@ export const prepareRegistryAgent = Effect.fn("AcpRegistry.prepare")(function* (
   agent: RegistryAgent,
   distribution: AcpRegistryDistribution,
   folder: string,
+  checkTemp?: AgentCheckTemp,
 ) {
   const payload = join(folder, "runtime");
   yield* runtimeIO(() => mkdir(payload, { recursive: true, mode: 0o700 }));
@@ -169,8 +170,12 @@ export const prepareRegistryAgent = Effect.fn("AcpRegistry.prepare")(function* (
     assertAgentArgs(prepared.args);
     assertWindowsScriptArgs(prepared.command, prepared.args);
   });
-  yield* checkAcpAgent({ executable: prepared.command, args: prepared.args, env: prepared.env, path: launchPath }).pipe(
-    toProviderRuntimeFailure,
-  );
+  yield* checkAcpAgent({
+    executable: prepared.command,
+    args: prepared.args,
+    env: prepared.env,
+    path: launchPath,
+    privateTemp: checkTemp,
+  }).pipe(toProviderRuntimeFailure);
   return prepared;
 });

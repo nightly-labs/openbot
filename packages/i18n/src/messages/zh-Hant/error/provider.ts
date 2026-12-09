@@ -511,6 +511,7 @@ export const messages = {
   "error.provider.customAgentCheckStopped": "助手在響應之前就停止了。",
   "error.provider.customAgentProtocolVersion": "該助手使用 ACP 版本 {version}，而 OpenBot 使用版本 1。",
   "error.provider.customAgentCheckFailed": "該助手未以 ACP 助手的方式響應。",
+  "error.provider.customAgentCheckDiskSpace": "OpenBot 至少需要 1 GB 可用磁碟空間才能啟動該助手。請清理空間後重試。",
   "error.provider.customAgentRemoveBusy": "請等待目前對話與佇列結束，再移除該自定義助手。",
   "error.provider.customAgentNone": "尚未儲存任何自定義助手。",
   "error.provider.customAgentMissing": "該自定義助手目前未儲存。請改用其他模型。",

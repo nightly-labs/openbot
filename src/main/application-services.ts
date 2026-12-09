@@ -3326,10 +3326,12 @@ export async function createApplicationServices({
       }
     }),
   );
-  const customAgentChanges = createCustomAgentChanges({ service, customAgents });
+  const agentCheckTemp = process.platform === "win32" ? { root: join(providerTempDirectory, "acp") } : undefined;
+  const customAgentChanges = createCustomAgentChanges({ service, customAgents, checkTemp: agentCheckTemp });
   const acpRegistry = createAcpRegistry({
     directory: app.getPath("userData"),
     customAgentChanges,
+    checkTemp: agentCheckTemp,
     withRuntimeRemoval: (ids, operation) =>
       service
         .withCustomAgentRuntimeRemoval(ids, () =>

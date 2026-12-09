@@ -581,6 +581,8 @@ export const messages = {
   "error.provider.customAgentCheckStopped": "Ajan yanıt vermeden önce durdu.",
   "error.provider.customAgentProtocolVersion": "Ajan ACP sürüm {version} kullanıyor. OpenBot sürüm 1 kullanır.",
   "error.provider.customAgentCheckFailed": "Ajan bir ACP ajanı olarak yanıt vermedi.",
+  "error.provider.customAgentCheckDiskSpace":
+    "OpenBot'un bu ajanı başlatması için en az 1 GB boş disk alanı gerekir. Yer açın, sonra yeniden deneyin.",
   "error.provider.customAgentRemoveBusy": "Bu özel ajanı kaldırmadan önce etkin turun ve kuyruğun bitmesini bekleyin.",
   "error.provider.customAgentNone": "Hiçbir özel ajan kayıtlı değil.",
   "error.provider.customAgentMissing": "Bu özel ajan şu anda kayıtlı değil. Başka bir model seçin.",

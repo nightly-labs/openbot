@@ -598,6 +598,8 @@ export const messages = {
   "error.provider.customAgentProtocolVersion":
     "L’agent utilise la version {version} d’ACP. OpenBot utilise la version 1.",
   "error.provider.customAgentCheckFailed": "L’agent n’a pas répondu comme un agent ACP.",
+  "error.provider.customAgentCheckDiskSpace":
+    "OpenBot a besoin d’au moins 1 Go d’espace disque libre pour démarrer cet agent. Libérez de l’espace, puis réessayez.",
   "error.provider.customAgentRemoveBusy":
     "Attendez la fin du tour actif et de la file d’attente avant de supprimer cet agent personnalisé.",
   "error.provider.customAgentNone": "Aucun agent personnalisé n’est enregistré.",
