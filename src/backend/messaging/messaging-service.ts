@@ -1687,7 +1687,7 @@ export class MessagingService {
             yield* this.#react(live, message.target, message.platformMessageId, "failed", true);
             return;
           }
-          this.#targets.set(key, message.target);
+          if (!result.merged) this.#targets.set(key, message.target);
           yield* this.#react(live, message.target, message.platformMessageId, "received", true);
           if (result.waiting)
             yield* this.#serial(
@@ -2112,6 +2112,7 @@ export class MessagingService {
     const key = `${activity.link.linkId}:${origin.platformMessageId}`;
     const target = this.#targets.get(key) ?? linkTarget(activity.link);
     const post = this.#posts.get(key);
+    const merged = origin.mergedMessageIds?.length ? { mergedMessageIds: origin.mergedMessageIds } : {};
     if (activity.type === "progress") {
       if (!live || !post?.messageId || !post.stopToken || post.final) return;
       const messageId = post.messageId;
@@ -2141,7 +2142,13 @@ export class MessagingService {
           this.#withoutStatusPost(live.record.connectionId, target) ||
           this.#quietEnd(live.record.connectionId, target))
       ) {
-        this.#posts.set(key, { connectionId: live.record.connectionId, target, messageId: null, stopToken: null });
+        this.#posts.set(key, {
+          connectionId: live.record.connectionId,
+          target,
+          messageId: null,
+          stopToken: null,
+          ...merged,
+        });
         this.#status.restored.delete(key);
         yield* this.#status.save();
         return;
@@ -2158,12 +2165,18 @@ export class MessagingService {
         buttons: [{ action: "stop" as const, label: sourceText("status.messaging.stop"), token: stopToken }],
       };
       const existingMessageId = post?.messageId ?? null;
-      this.#posts.set(key, { connectionId: live.record.connectionId, target, messageId: existingMessageId, stopToken });
+      this.#posts.set(key, {
+        connectionId: live.record.connectionId,
+        target,
+        messageId: existingMessageId,
+        stopToken,
+        ...merged,
+      });
       this.#status.restored.delete(key);
       const messageId = existingMessageId
         ? yield* this.#replaceStatus(live.adapter, target, existingMessageId, body).pipe(toMessagingOperationFailed)
         : yield* live.adapter.post(target, body).pipe(toMessagingOperationFailed);
-      this.#posts.set(key, { connectionId: live.record.connectionId, target, messageId, stopToken });
+      this.#posts.set(key, { connectionId: live.record.connectionId, target, messageId, stopToken, ...merged });
       yield* this.#status.save();
       return;
     }
@@ -2194,6 +2207,7 @@ export class MessagingService {
       messageId: post?.messageId ?? null,
       stopToken: post?.stopToken ?? null,
       final,
+      ...merged,
     };
     this.#posts.set(key, ended);
     this.#status.restored.delete(key);
@@ -2225,11 +2239,11 @@ export class MessagingService {
     const { adapter } = live;
     const placeholder = (this.#finalFailures.get(key) ?? 0) + 1 >= FINAL_POST_ATTEMPTS ? null : post.messageId;
     yield* Effect.gen({ self: this }, function* () {
-      if (final.reaction) {
-        const platformMessageId = key.slice(key.indexOf(":") + 1);
-        yield* this.#react(live, post.target, platformMessageId, "received", false);
-        yield* this.#react(live, post.target, platformMessageId, final.reaction, true);
-      }
+      if (final.reaction)
+        for (const platformMessageId of [key.slice(key.indexOf(":") + 1), ...(post.mergedMessageIds ?? [])]) {
+          yield* this.#react(live, post.target, platformMessageId, "received", false);
+          yield* this.#react(live, post.target, platformMessageId, final.reaction, true);
+        }
       if (final.answer) {
         const messageId = yield* adapter
           .postAnswer(post.target, final.text, placeholder)
