@@ -511,3 +511,17 @@ Troubleshooting:
 - The server stops at start with "HEVY_API_KEY is invalid or expired": the key is wrong or
   the Pro plan ended. Create a key again at <https://hevy.com/settings?developer> and connect
   the app again.
+
+## Outer
+
+The listing connects to Outer's own MCP server at `https://outer.now/mcp`. It answers
+`initialize`, `tools/list` and its `docs` tool with no credential, so clients can see its tools.
+Each account tool answers 401 with a `Bearer` challenge. OpenBot reads the protected-resource
+metadata at `https://outer.now/.well-known/oauth-protected-resource/mcp`, which names
+`https://outer.now`. That server has dynamic client registration with S256, so the user signs in
+through the browser and types no key.
+
+The agent works only on the apps of the signed-in Outer account, with the same rights as that
+account. It can also delete apps, restore a database from a backup, set app secrets and custom
+domains, and add collaborators by email. Outer marks logs, database rows and diffs that can hold
+visitor text as untrusted.
