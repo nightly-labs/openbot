@@ -4799,6 +4799,9 @@ async function runGoogleLiveProbe(browser: BrowserHost): Promise<void> {
   );
   const identifier = identifierPage.elements.find((element) => element.tag === "input" && !element.disabled);
   if (!identifier) throw new Error("Google did not show an account identifier field.");
+  if (/[?&]flowName=\w*Lite/u.test(identifierPage.url)) {
+    throw new Error(`Google sent its sign-in for an old browser: ${identifierPage.url}`);
+  }
   await runCauseEffect(
     browser.act(googleTab.id, identifierPage.revision, {
       type: "type",
