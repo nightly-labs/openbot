@@ -516,6 +516,7 @@ export class TurnLifecycle {
   readonly #compactionDeadlines = new Map<string, NodeJS.Timeout>();
   readonly #failoverRetries = new Map<string, Set<string>>();
   readonly #emptyAnswerRetries = new Set<string>();
+  readonly #emptyResultDeliveries = new Set<string>();
   readonly #refusedRetries = new Set<string>();
   readonly #stoppedTaskDeliveries = new Map<string, { agentId: string; threadId: string }>();
   readonly #safetyBlockedTurns = new Map<string, AgentProviderId>();
@@ -822,6 +823,7 @@ export class TurnLifecycle {
     this.#failoverTurns.clear();
     this.#failoverRetries.clear();
     this.#emptyAnswerRetries.clear();
+    this.#emptyResultDeliveries.clear();
     this.#runningTurns.clear();
     this.#noUpdateTurns.clear();
     this.#turnPlanMarks.clear();
@@ -1473,6 +1475,19 @@ export class TurnLifecycle {
       dropEmptyAttempts(messages, turnId);
       return false;
     }
+    if (
+      !running.acted &&
+      teammateResults &&
+      deliveries.every(({ delivery }) => this.#repeatsOrPrecedesResult(delivery))
+    ) {
+      logger.info("A turn for a repeated teammate result or a teammate's progress update ended quietly.", {
+        agentId,
+        turnId,
+        provider: source.provider,
+      });
+      dropEmptyAttempts(messages, turnId);
+      return false;
+    }
     if (deliveries.every(replaysStartedResult)) {
       logger.info("A turn for a teammate result that a restart gave again ended quietly.", {
         agentId,
@@ -1537,6 +1552,13 @@ export class TurnLifecycle {
     this.#turnCauses.set(turnId, context.causeCode);
     this.#failoverTurns.set(turnId, { message, context });
     return true;
+  }
+
+  #repeatsOrPrecedesResult(delivery: QueueDelivery): boolean {
+    return (
+      this.#mailbox.repeatsResultOf(delivery.id, this.#emptyResultDeliveries) ||
+      (this.#emptyAnswerRetries.has(delivery.id) && this.#mailbox.teammateStillOnRequest(delivery))
+    );
   }
 
   #awaitsTeammateInOwnLane(agentId: string, threadId: string, publicThreadId: string | null): boolean {
@@ -3525,6 +3547,9 @@ export class TurnLifecycle {
           answeredOnly)
       )
         yield* this.#markFailed(agentId, model, failover, yield* this.#spentWindowReset(agentId, model, failover));
+      if (failover?.context.causeCode === "empty_answer" && !channelTask)
+        for (const { delivery } of deliveries)
+          if (teammateReply(delivery)) keepNewest(this.#emptyResultDeliveries, delivery.id);
       if (failover) this.#showFailoverError(agentId, threadId, failover, status === "failed" && !limited);
       if (compactionFailure && compactionContinuation)
         this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...compactionFailure.context });

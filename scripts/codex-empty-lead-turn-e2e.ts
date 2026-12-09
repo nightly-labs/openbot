@@ -157,13 +157,17 @@ const decide = (text, model) => {
     const run = nextRun(mode);
     if (mode === "channel-narration-only" || mode === "channel-narration-after-step") return { kind: "narration", mode, after: true, only: mode === "channel-narration-only", calls: [], empty: false, reply: "" };
     if (mode === "late-quiet" || mode === "late-user" || mode === "thread-ack-quiet") return { kind: "result", mode, calls: [{ tool: "routine_no_update", arguments: {} }], empty: true, reply: "" };
-    const empty = (mode === "empty-until-note" && !text.includes(EMPTY_NOTE)) || mode === "empty-always" || mode === "pending-empty" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || (mode === "empty-on-primary" && model === PRIMARY) || (mode === "restart-replay" && run > 1);
+    const empty = (mode === "empty-until-note" && !text.includes(EMPTY_NOTE)) || mode === "empty-always" || mode === "pending-empty" || mode === "repeat-warned" || mode === "progress-hold" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || (mode === "empty-on-primary" && model === PRIMARY) || (mode === "restart-replay" && run > 1);
     return { kind: "result", mode, calls: [], empty, crash: mode === "restart-replay" && run === 1, reply: "Team done." };
   }
   const named = /<<CALLS([\\s\\S]*?)CALLS>>/.exec(text);
   if (named) return { kind: "calls", calls: JSON.parse(named[1]), empty: false, reply: "Asked." };
   const question = /TEAM-QUESTION mode:([a-z-]+)/.exec(text);
-  if (question) return { kind: "question", mode: question[1], calls: [], empty: false, hold: question[1] === "pending-hold" ? RELEASE : ["late-quiet", "late-user"].includes(question[1]) ? RELEASE + "-" + question[1] : null, reply: "TEAM-RESULT mode:" + question[1] };
+  if (question) {
+    const asker = /recipientAgentIds \\["([^"]+)"\\], replyToMessageId "([^"]+)"/.exec(text);
+    const progress = question[1] === "progress-hold" && asker ? [{ tool: "send_message", arguments: { recipientAgentIds: [asker[1]], text: "TEAM-RESULT mode:progress-hold", replyToMessageId: asker[2], expectsReply: false } }] : [];
+    return { kind: "question", mode: question[1], calls: progress, empty: false, hold: question[1] === "pending-hold" ? RELEASE : ["late-quiet", "late-user", "progress-hold"].includes(question[1]) ? RELEASE + "-" + question[1] : null, reply: "TEAM-RESULT mode:" + question[1] };
+  }
   const narration = /NARRATION-(AFTER|BEFORE)-STEP/.exec(text);
   if (narration) return { kind: "narration", after: narration[1] === "AFTER", calls: [], empty: false, reply: "" };
   if (text.includes("ended its turn without a reply")) return { kind: "empty", calls: [], empty: true, reply: "" };
@@ -812,6 +816,74 @@ try {
     assert.deepEqual(outcome.errors, [], "No error shows for a result to a request that the lead already took.");
     return { ...outcome, turns };
   });
+
+  await check(
+    "a repeat of a teammate result that showed the error ends quietly, and new text still shows it",
+    async () => {
+      const first = await askTeam(lead.id, [alpha.id], "repeat-warned");
+      assert.deepEqual(first.errors, [TEAMMATE_NO_ANSWER], JSON.stringify(first));
+      const changed = await resendResult("TEAM-RESULT mode:repeat-warned with a new line");
+      assert.equal(changed.status, "failed", "A result with new text is not a repeat.");
+      assert.deepEqual(changed.errors, [TEAMMATE_NO_ANSWER]);
+      const repeated = await resendResult("TEAM-RESULT mode:repeat-warned with a new line");
+      const turns = fakeTurns().filter((turn) => turn.kind === "result" && turn.mode === "repeat-warned");
+      assert.deepEqual(
+        turns.map((turn) => [turn.empty, turn.emptyNote === true, turn.repeatFraming === true]),
+        [
+          [true, false, false],
+          [true, true, false],
+          [true, false, false],
+          [true, true, false],
+          [true, false, false],
+        ],
+        `The repeat reaches the lead once and does not run again: ${JSON.stringify(turns)}`,
+      );
+      assert.equal(repeated.status, "completed");
+      assert.deepEqual(repeated.errors, [], "No error shows again for the same result.");
+      return { first: first.errors, changed, repeated, turns };
+    },
+  );
+
+  await check(
+    "an empty lead turn for a teammate's progress update ends quietly while the teammate still works",
+    async () => {
+      const before = new Set(agents.listQueue(lead.id).deliveries.map((delivery) => delivery.id));
+      const since = events.length;
+      await runCauseEffect(
+        agents.sendMessage({
+          agentId: lead.id,
+          text: `Ask the team. ${calls({
+            tool: "send_message",
+            arguments: { recipientAgentIds: [alpha.id], text: "TEAM-QUESTION mode:progress-hold", expectsReply: true },
+          })}`,
+        }),
+      );
+      const [progress] = await waitFor("the progress update to end", () => {
+        const found = newResults(lead.id, before);
+        return found.length === 1 && found.every((delivery) => ended(delivery.status)) ? found : null;
+      });
+      await waitFor("the lead to be idle", () => agents.listQueue(lead.id).deliveries.every((d) => ended(d.status)));
+      const turns = fakeTurns().filter((turn) => turn.kind === "result" && turn.mode === "progress-hold");
+      assert.deepEqual(
+        turns.map((turn) => [turn.empty, turn.emptyNote === true]),
+        [
+          [true, false],
+          [true, true],
+        ],
+        `The progress update runs once more with the note: ${JSON.stringify(turns)}`,
+      );
+      assert.equal(progress?.status, "completed");
+      assert.deepEqual(errorsFor(lead.id, since), [], "No error shows while the teammate still works.");
+      writeFileSync(`${releaseFile}-progress-hold`, "");
+      await waitFor("both agents to be idle", () =>
+        [lead.id, alpha.id].every((id) => agents.listQueue(id).deliveries.every((d) => ended(d.status))),
+      );
+      const results = newResults(lead.id, before);
+      assert.equal(results.length, 1, "The teammate's end sends no second result after its own reply.");
+      assert.deepEqual(errorsFor(lead.id, since), [], "No error shows after the teammate ends.");
+      return { progress: progress?.status, turns, results: results.map((d) => d.status) };
+    },
+  );
 
   await check("a person's message that gets an empty turn shows the error and does not run again", async () => {
     const since = events.length;
