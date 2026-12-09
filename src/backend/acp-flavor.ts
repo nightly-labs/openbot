@@ -209,6 +209,7 @@ export interface AcpFlavor {
   signInLostChunk?: RegExp;
   signInUnusable?(error: RequestError): string | null;
   planUsedUpChunk?: RegExp;
+  holdsAtUsageLimit?: true;
   connectionLostChunk?: RegExp;
   emptyReplyChunk?: RegExp;
   approvedEditSweep?: RegExp;
@@ -345,6 +346,7 @@ export const GROK_ACP_FLAVOR: AcpFlavor = {
   turnStallMs: 12 * 60_000,
   openToolStallMs: 30 * 60_000,
   turnFailure: grokTurnFailure,
+  holdsAtUsageLimit: true,
   failureCause: (error) => (grokModelRefusal(error) ? "content_blocked" : null),
 };
 
