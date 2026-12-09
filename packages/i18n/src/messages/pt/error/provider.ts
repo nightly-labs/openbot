@@ -329,6 +329,8 @@ export const messages = {
     "O OpenCode não conseguiu abrir o banco de dados porque uma versão mais recente do OpenCode o alterou. Atualize o OpenCode para a versão 2 ou posterior e tente novamente.",
   "error.provider.grokDefaultModelNotAllowed":
     "O Grok não iniciou porque a configuração allowed_models dele não inclui o modelo padrão. Adicione o modelo padrão a allowed_models, ou remova allowed_models, e tente de novo.",
+  "error.provider.hermesContextTooSmall":
+    "O Hermes não iniciou porque a janela de contexto do modelo padrão dele é menor que os 64.000 tokens de que o Hermes precisa. No Hermes, escolha um modelo padrão com uma janela de contexto maior e tente novamente.",
   "error.provider.opencodeNoAnswer":
     "O modelo do OpenCode encerrou o turno sem resposta. Tente novamente ou escolha outro modelo.",
   "error.provider.opencodeReasoningWithoutAnswer":

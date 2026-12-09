@@ -286,6 +286,8 @@ export const messages = {
     "OpenCode 無法開啟它的資料庫，因為較新的 OpenCode 版本已更改了資料庫。請把 OpenCode 更新到版本 2 或更高，然後重試。",
   "error.provider.grokDefaultModelNotAllowed":
     "Grok 未能啟動，因為其配置中的 allowed_models 設定不包含它的預設模型。請將預設模型新增到 allowed_models，或刪除 allowed_models，然後重試。",
+  "error.provider.hermesContextTooSmall":
+    "Hermes 未能啟動，因為其預設模型的上下文視窗小於 Hermes 所需的 64,000 個 token。請在 Hermes 中選擇上下文視窗更大的預設模型，然後重試。",
   "error.provider.opencodeNoAnswer": "OpenCode 模型結束本輪對話時沒有給出回答。請重試或改用其他模型。",
   "error.provider.opencodeReasoningWithoutAnswer":
     "OpenCode 模型給出推理過程後結束本輪對話，但沒有回答。請重試或改用其他模型。",

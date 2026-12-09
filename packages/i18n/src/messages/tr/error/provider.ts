@@ -327,6 +327,8 @@ export const messages = {
     "Daha yeni bir OpenCode sürümü veritabanını değiştirdiği için OpenCode veritabanını açamadı. OpenCode'u 2 veya daha yeni bir sürüme güncelleyin, sonra yeniden deneyin.",
   "error.provider.grokDefaultModelNotAllowed":
     "Grok başlamadı, çünkü yapılandırmasındaki allowed_models ayarı varsayılan modelini içermiyor. Varsayılan modeli allowed_models listesine ekleyin veya allowed_models ayarını kaldırın, sonra yeniden deneyin.",
+  "error.provider.hermesContextTooSmall":
+    "Hermes başlamadı, çünkü varsayılan modelinin bağlam penceresi Hermes'in ihtiyaç duyduğu 64.000 tokenden küçük. Hermes'te daha büyük bağlam penceresi olan bir varsayılan model seçin, sonra tekrar deneyin.",
   "error.provider.opencodeNoAnswer":
     "OpenCode modeli turu yanıt vermeden bitirdi. Tekrar deneyin veya başka bir model seçin.",
   "error.provider.opencodeReasoningWithoutAnswer":
