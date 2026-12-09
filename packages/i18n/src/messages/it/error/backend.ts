@@ -182,6 +182,8 @@ export const messages = {
   "error.backend.routineRunGone": "Questa esecuzione della routine non esiste più.",
   "error.backend.routineRunFailedNoReason":
     "L’esecuzione si è fermata con un errore, ma senza un motivo. Apri l’esecuzione per vedere cosa ha fatto l’agente.",
+  "error.backend.routineRunNotStarted":
+    "OpenBot non ha potuto aprire la cartella dell’agente, quindi questa esecuzione non è partita. OpenBot riprova al prossimo orario pianificato.",
   "error.backend.turnNotStarted": "Il provider non ha avviato questo turno.",
   "error.backend.turnStartUnconfirmed":
     "{provider} non ha confermato in tempo di aver avviato questo messaggio. OpenBot non lo invia di nuovo, così il lavoro non viene eseguito due volte. OpenBot attende fino a 5 minuti che l’agente inizi.",
