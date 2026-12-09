@@ -160,6 +160,12 @@ interface Lane {
   readonly taskId: string | null;
 }
 
+interface ShownTaskMessages {
+  readonly agentId: string;
+  readonly threadId: string;
+  readonly deliveryIds: readonly string[];
+}
+
 interface StartAttempt {
   readonly startedAt: number;
 }
@@ -907,7 +913,7 @@ export class DrainScheduler {
     let requestedModel: string | null = null;
     const pickedAt = Date.now();
     const attempt: StartAttempt = { startedAt: pickedAt };
-    let shownThread: { snapshot: ConversationSnapshot; deliveryIds: string[] } | null = null;
+    let shownThread: ShownTaskMessages | null = null;
     yield* Effect.gen({ self: this }, function* () {
       for (const item of batch) {
         yield* this.#mailbox.markStarting(item.delivery.id).pipe(toDeliveryStartFailed);
@@ -1483,11 +1489,6 @@ export class DrainScheduler {
             yield* this.#threads.closeRoutineThread(routineThreadId);
           releaseRuntimeRefresh();
           if (!confirmedTurnId && !turnMayRun) releaseReservation();
-          if (shownThread)
-            this.#settleShownTaskMessages(
-              shownThread,
-              confirmedTurnId || turnMayRun ? new Set(batch.map(({ delivery: item }) => item.id)) : new Set(),
-            );
           for (const provider of claimed) this.#startingDeliveries.set(provider, this.#starting(provider) - 1);
           const ids = batch.map(({ delivery: item }) => item.id);
           const unstarted = ids.filter((id) => this.#stillUnstarted(id, attempt));
@@ -1505,6 +1506,20 @@ export class DrainScheduler {
                 releaseReservation,
               ),
             );
+          if (shownThread) {
+            const shown = shownThread;
+            const started = confirmedTurnId || turnMayRun ? new Set(ids) : new Set<string>();
+            yield* Effect.try({
+              try: () => this.#settleShownTaskMessages(shown, started),
+              catch: (cause) => cause,
+            }).pipe(
+              Effect.catch((cause) =>
+                Effect.sync(() =>
+                  this.#hooks.emitError("delivery_reconciliation_pending", cause, delivery.recipientAgentId),
+                ),
+              ),
+            );
+          }
         }),
       ),
     );
@@ -1717,7 +1732,7 @@ export class DrainScheduler {
     taskId: string | null,
     batch: readonly DeliveryContext[],
     channelDelivery: boolean,
-  ): { snapshot: ConversationSnapshot; deliveryIds: string[] } | null {
+  ): ShownTaskMessages | null {
     const taskThreadId = taskId === null ? null : this.#tasks.threadId(taskId);
     if (!taskThreadId) return null;
     this.#conversation.registerTaskThread(agentId, taskThreadId);
@@ -1727,16 +1742,13 @@ export class DrainScheduler {
     const deliveryIds = this.#pushStartingMessages(snapshot, batch, channelDelivery);
     if (deliveryIds.length === 0) return null;
     this.#conversation.emitConversation(snapshot);
-    return { snapshot, deliveryIds };
+    return { agentId, threadId: taskThreadId, deliveryIds };
   }
 
-  #settleShownTaskMessages(
-    shown: { snapshot: ConversationSnapshot; deliveryIds: string[] },
-    started: ReadonlySet<string>,
-  ): void {
-    const { snapshot, deliveryIds } = shown;
-    const settled = deliveryIds.filter((deliveryId) => !started.has(deliveryId));
-    if (settled.length === 0) return;
+  #settleShownTaskMessages(shown: ShownTaskMessages, started: ReadonlySet<string>): void {
+    const settled = shown.deliveryIds.filter((deliveryId) => !started.has(deliveryId));
+    if (settled.length === 0 || !this.#conversation.isExecutionThread(shown.threadId)) return;
+    const snapshot = this.#conversation.ensureSnapshot(shown.agentId, shown.threadId);
     for (const deliveryId of settled) {
       const status = this.#mailbox.getDelivery(deliveryId)?.delivery.status;
       const index = snapshot.messages.findIndex((message) => message.id === deliveryId);
