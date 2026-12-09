@@ -25,6 +25,7 @@ const GMAIL = "https://gmailmcp.googleapis.com/mcp/v1";
 const SHARED_ROW = `${GMAIL}#account-shared`;
 const OWN_ROW = `${GMAIL}#account-own`;
 const REFUND_ROW = `${GMAIL}#account-refund`;
+const HEADER_ROW = `${GMAIL}#account-header`;
 const GOOGLE_QUOTA_TEXT =
   "Quota exceeded for quota metric 'Daily Free Requests' and limit 'Requests per day' of service 'gmailmcp.googleapis.com' for consumer 'project_number:100000000001'.";
 const DAILY_LIMIT = sourceText("error.backend.googleMcpDailyLimit", { service: "Gmail" });
@@ -228,6 +229,7 @@ try {
   store.save(httpRow("Gmail shared", SHARED_ROW));
   store.save(httpRow("Gmail own", OWN_ROW));
   store.save(httpRow("Gmail refund", REFUND_ROW));
+  store.save({ ...httpRow("Gmail header", HEADER_ROW), headers: [{ key: "Authorization", value: "Bearer own-e2e" }] });
   const row = (url: string) => {
     const found = store.list().find((candidate) => candidate.url === url);
     assert.ok(found, `the row for ${url} is saved`);
@@ -305,6 +307,21 @@ try {
     upstream.exhausted = false;
     return JSON.stringify(outcome);
   });
+
+  await step(
+    "a Google row with its own Authorization header has no OpenBot limit on the OpenBot tool path",
+    async () => {
+      const before = upstream.toolCalls.length;
+      for (let index = 0; index <= searchesInLimit; index += 1) {
+        const outcome = await runCauseEffect(
+          opened.callTool(row(HEADER_ROW), "search_threads", { query: `header ${index}` }),
+        );
+        assert.ok(!("error" in outcome), `header search ${index + 1}: ${JSON.stringify(outcome)}`);
+      }
+      assert.equal(upstream.toolCalls.length - before, searchesInLimit + 1);
+      return `${searchesInLimit + 1} searches reached Google`;
+    },
+  );
 
   await step("calls that Google refuses do not use the OpenBot limit", async () => {
     const refund = await connect(REFUND_ROW);
