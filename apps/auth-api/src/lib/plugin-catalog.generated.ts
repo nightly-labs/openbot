@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "e98a1bd4c96a42e49a272251b70f8df9138e22a3f95539a842f0a8495deeb1c1",
+  catalogSha256: "ce3339f5f286646fada1b66297308d58e0b6465d7ec75a00844fd182daffdc94",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -559,6 +559,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "87829eacbb6655cfa871417660e0e3a438ec707b46309dc97a785b0471622b08",
+    },
+    {
+      slug: "capacities",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "08836db66037cdfc263ffe7f5466d11f090ef19a6e2c29daebb59b0c9c058273",
     },
     {
       slug: "cartesia",
@@ -5021,6 +5027,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://calendly.com",
     privacyPolicyUrl: "https://calendly.com/legal/privacy-notice",
     termsUrl: "https://calendly.com/legal/customer-terms-conditions",
+    skills: [],
+  },
+  capacities: {
+    slug: "capacities",
+    name: "Capacities",
+    tagline: "Objects, daily notes and tags",
+    description:
+      "Capacities lets agents search, read, create and update objects, properties, tags and daily notes in the space that the user selects. Each user signs in to their own Capacities account through the browser. Capacities MCP needs a Capacities Pro plan.",
+    category: "productivity",
+    creatorName: "Capacities",
+    iconUrl: "https://capacities.io/favicon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-search-objects", text: "Find my Capacities notes on the Q3 roadmap and summarize the open items." },
+      { id: "prompt-create-object", text: "Create a Project object in Capacities from the decisions in this chat." },
+      { id: "prompt-daily-note", text: "Add a summary of this conversation to today's Capacities daily note." },
+    ],
+    apps: [
+      {
+        id: "app-capacities-mcp",
+        name: "Capacities",
+        description:
+          "Object search, reading, creation, editing, and daily notes, over Capacities' MCP server with browser sign-in.",
+        iconUrl: "https://capacities.io/favicon.png",
+        server: {
+          name: "capacities",
+          transport: "http",
+          url: "https://api.capacities.io/mcp",
+          auth: [{ id: "capacities-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://capacities.io",
+    privacyPolicyUrl: "https://capacities.io/privacy-policy",
+    termsUrl: "https://capacities.io/terms-and-conditions",
     skills: [],
   },
   cartesia: {

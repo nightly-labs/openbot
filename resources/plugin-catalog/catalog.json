@@ -543,6 +543,12 @@
       "detailSha256": "87829eacbb6655cfa871417660e0e3a438ec707b46309dc97a785b0471622b08"
     },
     {
+      "slug": "capacities",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "08836db66037cdfc263ffe7f5466d11f090ef19a6e2c29daebb59b0c9c058273"
+    },
+    {
       "slug": "cartesia",
       "version": "1.0.0",
       "featured": false,

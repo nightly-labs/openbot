@@ -3908,6 +3908,47 @@ const CALENDLY: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/calendly",
 };
 
+const CAPACITIES: MarketplacePluginDetail = {
+  id: "plugin-capacities",
+  slug: "capacities",
+  name: "Capacities",
+  tagline: "Objects, daily notes and tags",
+  description:
+    "Capacities lets agents search, read, create and update objects, properties, tags and daily notes in the space that the user selects. Each user signs in to their own Capacities account through the browser. Capacities MCP needs a Capacities Pro plan.",
+  category: "productivity",
+  creatorName: "Capacities",
+  iconUrl: "https://capacities.io/favicon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-search-objects", text: "Find my Capacities notes on the Q3 roadmap and summarize the open items." },
+    { id: "prompt-create-object", text: "Create a Project object in Capacities from the decisions in this chat." },
+    { id: "prompt-daily-note", text: "Add a summary of this conversation to today's Capacities daily note." },
+  ],
+  apps: [
+    {
+      id: "app-capacities-mcp",
+      name: "Capacities",
+      description:
+        "Object search, reading, creation, editing, and daily notes, over Capacities' MCP server with browser sign-in.",
+      iconUrl: "https://capacities.io/favicon.png",
+      server: {
+        name: "capacities",
+        transport: "http",
+        url: "https://api.capacities.io/mcp",
+        auth: [{ id: "capacities-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://capacities.io",
+  privacyPolicyUrl: "https://capacities.io/privacy-policy",
+  termsUrl: "https://capacities.io/terms-and-conditions",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/capacities",
+};
+
 const CARTESIA: MarketplacePluginDetail = {
   id: "plugin-cartesia",
   slug: "cartesia",
@@ -11279,6 +11320,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   BUFFER,
   BUILDKITE,
   CALENDLY,
+  CAPACITIES,
   CARTESIA,
   CIRCLEBACK,
   CLARIFY,
