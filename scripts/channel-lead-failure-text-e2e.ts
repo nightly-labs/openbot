@@ -57,7 +57,8 @@ const turnStart = (message) => {
   const failure = /ROUTE-FAIL cause:([a-z_]+)/.exec(text);
   if (failure) {
     const error = { message: "The upstream service refused the call." };
-    write({ method: "error", params: { threadId, turnId, willRetry: false, causeCode: failure[1], error } });
+    const denied = text.includes("ACCESS-DENIED") ? { accessDenied: true } : {};
+    write({ method: "error", params: { threadId, turnId, willRetry: false, causeCode: failure[1], error, ...denied } });
     return write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "failed", error } } });
   }
   const item = { type: "agentMessage", id: "message-" + turnId, text: "All good.", phase: "final_answer" };
@@ -258,6 +259,16 @@ const CASES = [
   {
     name: "permission",
     text: "ROUTE-FAIL cause:permission",
+    shown: sourceText("error.backend.channelLeadNotPermitted"),
+  },
+  {
+    name: "refused sign-in",
+    text: "ROUTE-FAIL cause:authentication",
+    shown: sourceText("error.backend.channelLeadSignIn"),
+  },
+  {
+    name: "refused account access",
+    text: "ROUTE-FAIL cause:authentication ACCESS-DENIED",
     shown: sourceText("error.backend.channelLeadNotPermitted"),
   },
   {
