@@ -20,13 +20,11 @@ const TRUSTED_HOSTS = [
   "hermes-agent.nousresearch.com",
   "opencode.ai",
   "ollama.com",
-  "deno.land",
   "sh.rustup.rs",
   "get.pnpm.io",
   "nodejs.org",
 ];
 const TRUSTED_GITHUB_OWNERS = ["nightly-labs"];
-const GITHUB_CONTENT_HOSTS = new Set(["github.com", "raw.githubusercontent.com"]);
 
 const URL_PATTERN = /https?:\/\/[^\s<>()[\]"'`|]+/giu;
 const INSTALL_COMMAND =
@@ -194,8 +192,14 @@ function pathSegments(url: URL): string[] {
 function isTrustedLink(url: URL): boolean {
   const host = url.hostname.toLowerCase();
   if (TRUSTED_HOSTS.some((trusted) => host === trusted || host.endsWith(`.${trusted}`))) return true;
-  const owner = pathSegments(url)[0]?.toLowerCase();
-  return GITHUB_CONTENT_HOSTS.has(host) && owner !== undefined && TRUSTED_GITHUB_OWNERS.includes(owner);
+  const [owner, , section, action] = pathSegments(url);
+  return (
+    host === "github.com" &&
+    owner !== undefined &&
+    TRUSTED_GITHUB_OWNERS.includes(owner.toLowerCase()) &&
+    section === "releases" &&
+    action === "download"
+  );
 }
 
 function isGitHubAttachment(url: URL): boolean {

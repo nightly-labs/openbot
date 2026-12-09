@@ -17,8 +17,8 @@ job starts only when the author is not a bot and GitHub marks the author as `NON
    `Invoke-Expression`), encoded PowerShell, a download piped to a shell, `mshta` and other system
    programs that run downloads, "Win+R" or "paste this into PowerShell", links to programs, and
    links to archives on unknown hosts or with a password.
-2. Ignores install commands from the hosts in `TRUSTED_HOSTS` and links to `nightly-labs` on GitHub,
-   so that `curl -fsSL https://claude.ai/install.sh | bash` is not a lure.
+2. Ignores install commands from the hosts in `TRUSTED_HOSTS` and release downloads of
+   `nightly-labs` on GitHub, so that `curl -fsSL https://claude.ai/install.sh | bash` is not a lure.
 3. Does nothing when the account is 60 days old or older, or when the author has access to the
    repository.
 4. Hides every other comment, also a comment with no lure. A comment with no lure is hidden as
