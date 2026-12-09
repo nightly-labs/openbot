@@ -126,7 +126,7 @@ export interface AgentMcpServers {
   remove(mcpServerId: string): Effect.Effect<unknown, ToolOperationFailed>;
   inspect(config: McpServerConfig, tested?: boolean): Effect.Effect<McpProbeOutcome, ToolOperationFailed>;
   signInOffer(config: McpServerConfig): Effect.Effect<McpSignInOffer>;
-  awaitsNewSession?(config: McpServerConfig, agentId: string): boolean;
+  awaitsNewSession(config: McpServerConfig, agentId: string): boolean;
   redact(text: string): string;
   forAgent(agentId: string): McpServerConfig[];
   allowsAgent(mcpServerId: string, agentId: string): boolean;
@@ -283,7 +283,7 @@ const runMarketplaceAppStatus = Effect.fn("McpServerTools.marketplaceAppStatus")
       setupSteps,
       next: "Give the user these steps, end your turn, and call openbot.test_mcp_server when the user says it is done.",
     });
-  return yield* report(servers, { requestSignIn }, config, outcome, false);
+  return yield* report(servers, { requestSignIn }, config, outcome, false, false);
 });
 
 function asToolResult(
@@ -338,7 +338,7 @@ const runMcpServerTool = Effect.fn("McpServerTools.handle")(function* (
           next: `The server offers a sign-in, which some tools can need. When the user's request needs such a tool: ${SIGN_IN_NEXT}`,
         });
       }
-      return yield* report(servers, call, config, outcome, false, servers.awaitsNewSession?.(config, call.agentId));
+      return yield* report(servers, call, config, outcome, false, servers.awaitsNewSession(config, call.agentId));
     }
     case "save_mcp_server": {
       registerHeaderSecrets(call.arguments);
@@ -393,7 +393,7 @@ const runMcpServerTool = Effect.fn("McpServerTools.handle")(function* (
           ),
         );
       yield* save();
-      return yield* report(servers, call, config, outcome, true);
+      return yield* report(servers, call, config, outcome, true, false);
     }
     case "set_mcp_server_enabled": {
       const { name, enabled } = yield* toolStep(() => setEnabledSchema.parse(call.arguments));
@@ -502,7 +502,7 @@ const report = Effect.fnUntraced(function* (
   config: McpServerConfig,
   outcome: McpProbeOutcome,
   justSaved: boolean,
-  awaitsNewSession = false,
+  awaitsNewSession: boolean,
 ): Effect.fn.Return<OpenBotToolResponse, ToolOperationFailed> {
   const saved = servers.list().find((candidate) => candidate.name === config.name) ?? config;
   const server = describeServer(saved, servers.signIns());
