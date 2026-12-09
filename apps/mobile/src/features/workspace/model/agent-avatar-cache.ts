@@ -1,5 +1,6 @@
 import { AVATAR_MIME_TYPES, avatarFileExtension, isAvatarMimeType } from "@openbot/contracts/avatar-images";
 import { Directory, File, Paths } from "expo-file-system";
+import { AppState } from "react-native";
 
 const ROOT = "agent-avatars-v1";
 const CHANNELS = "_channels";
@@ -17,6 +18,12 @@ const filesIn = (folder: Directory): File[] =>
 const EVICT_CHECK_BYTES = 2 * 1024 * 1024;
 let knownBytes: number | null = null;
 const savedUris = new Map<string, string | null>();
+
+AppState.addEventListener("change", (state) => {
+  if (state !== "active") return;
+  savedUris.clear();
+  knownBytes = null;
+});
 
 function evict() {
   const files = filesIn(new Directory(Paths.cache, ROOT)).sort(

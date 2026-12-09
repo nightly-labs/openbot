@@ -76,6 +76,7 @@ const STALE_AFTER_BACKGROUND_MS = 5 * 60 * 1000;
 const PUBLISH_DELAY_MS = 1000;
 const BACKGROUND_PUBLISH_INTERVAL_MS = 1000;
 const BLOUBS_PER_PAUSE = 4;
+const AVATAR_PRUNE_DELAY_MS = 60_000;
 const AWAY_COLOR_MOOD: LiveActivityMood = "idle";
 const MAX_TIMER_MS = 2_147_483_647;
 const PUSH_ROUTES = isAndroid ? ANDROID_LIVE_ACTIVITY_PUSH_ROUTES : LIVE_ACTIVITY_PUSH_ROUTES;
@@ -236,6 +237,14 @@ export function useLiveActivity({
     keptAvatars.current = avatars.current.size;
     live?.native.removeAvatars(new Set([...avatars.current.values()].filter((file) => file !== null)));
   }, [live]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      avatarsListed.current = true;
+      keepAvatars();
+    }, AVATAR_PRUNE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [keepAvatars]);
 
   const publishRef = useRef<() => void>(() => undefined);
   const drawBloub = useCallback(

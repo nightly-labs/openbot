@@ -116,14 +116,16 @@ function syncWidgetCorners(dir: string, agents: readonly AvatarFileAgent[]): voi
 }
 
 const shownPictures = new Map<string, WidgetPicture>();
-let syncedPictures: string | null = null;
+let syncedPictures: { key: string; at: number } | null = null;
+const RESYNC_MS = 60_000;
 
 export function syncWidgetPictures(dir: string, agents: readonly AvatarFileAgent[]): void {
   if (!dir) return;
   const names = agents.map((agent) => agentAvatarFile(agent, WIDGET_PICTURE_PIXELS).name);
   const key = `${dir}\u0000${names.join("|")}`;
-  if (key === syncedPictures) return;
-  syncedPictures = key;
+  const now = Date.now();
+  if (syncedPictures?.key === key && now - syncedPictures.at < RESYNC_MS) return;
+  syncedPictures = { key, at: now };
   shownPictures.clear();
   const folder = pictureFolder(dir);
   if (!folder) return;

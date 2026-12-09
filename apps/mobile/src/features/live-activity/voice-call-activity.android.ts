@@ -1,5 +1,4 @@
 import { File } from "expo-file-system";
-import * as FileSystem from "expo-file-system/legacy";
 import { renderPlushPicture } from "@/features/agents/model/plush/plush-picture";
 import { VOICE_CALL_LINK } from "@/features/voice/model/voice-call-link";
 import { currentText } from "@/shared/lib/text";
@@ -76,13 +75,9 @@ export const voiceCallActivity: VoiceCallActivityLoader = () => {
       return { file: file.name, photo: usesPhoto };
     },
     removeAvatars(keep) {
-      const folder = liveUpdateAvatarFolder();
-      void FileSystem.readDirectoryAsync(folder.uri)
-        .then((names) => {
-          for (const name of names)
-            if (name.startsWith(AVATAR_PREFIX) && name !== keep) new File(folder, name).delete();
-        })
-        .catch(() => undefined);
+      for (const file of liveUpdateAvatarFiles()) {
+        if (file.name.startsWith(AVATAR_PREFIX) && file.name !== keep) file.delete();
+      }
     },
     onCommand(receive) {
       const subscription = module.addListener("onVoiceCallCommand", ({ command, callId }) => {

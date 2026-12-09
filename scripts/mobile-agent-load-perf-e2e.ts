@@ -318,14 +318,18 @@ async function main() {
   const startupSamples: DynamicRecord[] = [];
   for (let index = 0; index < startups && relaunch; index += 1) {
     const startedAt = Date.now();
-    const launched = run("/bin/sh", ["-c", relaunch]);
+    const launched = run("/bin/sh", ["-c", relaunch]).then(
+      () => null,
+      (error: unknown) => error,
+    );
     const inspector = await connectBooted(metro, deviceName, startedAt - 1_000);
     const { result: info, profile } = await profiled(
       inspector,
       join(OUT, `${label}-startup-${index + 1}.cpuprofile`),
       () => waitForStartup(inspector),
     );
-    await launched;
+    const launchError = await launched;
+    if (launchError) throw launchError;
     inspector.close();
     startupSamples.push({
       bootToListMs: info.bootToListMs,

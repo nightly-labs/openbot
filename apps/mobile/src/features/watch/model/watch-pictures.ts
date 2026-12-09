@@ -44,7 +44,8 @@ function pictureName(agent: AvatarFileAgent, mood: AvatarMood): string {
 }
 
 const foundPictures = new Map<string, File>();
-let syncedAgentPictures: string | null = null;
+let syncedAgentPictures: { key: string; at: number } | null = null;
+const RESYNC_MS = 60_000;
 
 export function watchPictureFile(name: string): File | null {
   const known = foundPictures.get(name);
@@ -78,8 +79,9 @@ export function watchFaces(agent: AvatarFileAgent): WatchFaces | undefined {
 export function syncWatchPictures(agents: readonly AvatarFileAgent[]): void {
   const names = agents.flatMap((agent) => WATCH_MOODS.map((mood) => pictureName(agent, mood)));
   const key = names.join("|");
-  if (key === syncedAgentPictures) return;
-  syncedAgentPictures = key;
+  const now = Date.now();
+  if (syncedAgentPictures?.key === key && now - syncedAgentPictures.at < RESYNC_MS) return;
+  syncedAgentPictures = { key, at: now };
   foundPictures.clear();
   const folder = watchFolder(WATCH_PICTURE_FOLDER);
   if (!folder) return;

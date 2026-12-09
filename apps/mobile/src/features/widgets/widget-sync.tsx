@@ -261,6 +261,15 @@ function WidgetKitSync({
     if (!foreground && (serversReady || locked)) send();
   }, [foreground, serversReady, locked, send]);
 
+  const sentLock = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!serversReady && !locked) return;
+    const previous = sentLock.current;
+    sentLock.current = locked;
+    if (previous === locked || (previous === null && !locked)) return;
+    send();
+  }, [serversReady, locked, send]);
+
   useEffect(() => {
     if (!serversReady && !locked) return;
     currentSend = send;
@@ -271,8 +280,8 @@ function WidgetKitSync({
 
   useEffect(() => {
     if (locked) removeWidgetPictures(kit.dir);
-    else if (serversReady && agents.length > 0) syncWidgetPictures(kit.dir, agents);
-  }, [kit, agents, locked, serversReady]);
+    else if (serversReady && (agents.length > 0 || servers.length === 0)) syncWidgetPictures(kit.dir, agents);
+  }, [kit, agents, locked, serversReady, servers.length]);
 
   useEffect(() => {
     if (locked || !serversReady) return;

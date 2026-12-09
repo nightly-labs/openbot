@@ -474,7 +474,9 @@ export const agentLiveActivity: AgentLiveActivityLoader = () => {
         for (const name of [...known]) {
           if (keep.has(name)) continue;
           savedAvatars.remove(name);
-          new File(directory, name).delete();
+          try {
+            new File(directory, name).delete();
+          } catch {}
         }
       });
     },

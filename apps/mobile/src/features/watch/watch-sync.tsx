@@ -152,8 +152,8 @@ function WatchLinkSync({ servers, serversReady, agents, preferences, capabilitie
   const keyRequests = useRef(new Map<string, number>());
 
   useEffect(() => {
-    if (watchInstalled && serversReady && agents.length > 0) syncWatchPictures(agents);
-  }, [watchInstalled, serversReady, agents]);
+    if (watchInstalled && serversReady && (agents.length > 0 || servers.length === 0)) syncWatchPictures(agents);
+  }, [watchInstalled, serversReady, agents, servers.length]);
 
   useEffect(() => {
     if (!watchInstalled || !serversReady) return;
