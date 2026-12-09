@@ -511,13 +511,18 @@ try {
     });
     const id = await send(
       agent.id,
-      `Fix all parts. ${plan(working(1), working(2), working(3), {
-        steps: [
-          ["Read", "completed"],
-          ["Fix", "completed"],
-        ],
-        answer: "I fixed all parts.",
-      })}`,
+      `Fix all parts. ${verdicts(...[1, 2, 3].map((index): Verdict => ({ verdict: "continue", missing: `Fix part ${index + 1}.` })))} ${plan(
+        working(1),
+        working(2),
+        working(3),
+        {
+          steps: [
+            ["Read", "completed"],
+            ["Fix", "completed"],
+          ],
+          answer: "I fixed all parts.",
+        },
+      )}`,
     );
     assert.equal(await settled(id), "completed");
     assert.equal(turnsSince(mark).length, 4, "The agent continues while it works.");
@@ -572,7 +577,10 @@ try {
       commands: ["fix part.ts"],
       answer: "I am still on the fix.",
     };
-    const id = await send(agent.id, `Fix it. ${plan(repeating, repeating, repeating)}`);
+    const id = await send(
+      agent.id,
+      `Fix it. ${verdicts({ verdict: "continue", missing: "Finish the fix." })} ${plan(repeating, repeating, repeating)}`,
+    );
     assert.equal(await settled(id), "completed");
     assert.equal(turnsSince(mark).length, 2, "One continuation turn runs.");
     assert.equal(stopLines(agent.id).length, 1, "The chat says that the agent stopped.");
@@ -602,6 +610,97 @@ try {
     );
     return { turns: turnsSince(mark).length };
   });
+
+  await check(
+    "a blocked answer with open steps pauses on the finish check, and the reply continues the plan",
+    async () => {
+      const steps = (picked: StepStatus, deployed: StepStatus): [string, StepStatus][] => [
+        ["Inspect the project", "completed"],
+        ["Pick the hosting", picked],
+        ["Deploy the site", deployed],
+      ];
+      const cases: { name: string; answer: string; verdict: Verdict }[] = [
+        {
+          name: "Paused",
+          answer: "BLOCKED: I need your choice of hosting before I deploy.",
+          verdict: { verdict: "user" },
+        },
+        {
+          name: "Bloqueado",
+          answer: "BLOQUEADO: preciso da sua escolha de hospedagem antes do deploy.",
+          verdict: { verdict: "blocked" },
+        },
+      ];
+      const paused = [];
+      for (const item of cases) {
+        const agent = await createAgent(item.name);
+        const mark = loggedTurns().length;
+        const checks = loggedChecks().length;
+        const id = await send(
+          agent.id,
+          `Put the site online. ${verdicts(item.verdict)} ${plan({ steps: steps("pending", "pending"), commands: ["ls"], answer: item.answer })}`,
+        );
+        assert.equal(await settled(id), "completed");
+        assert.equal(turnsSince(mark).length, 1, `${item.name}: no continuation turn runs.`);
+        const ran = loggedChecks().slice(checks);
+        assert.equal(ran.length, 1, `${item.name}: one finish check runs.`);
+        assert.ok(
+          ran[0]?.text.includes("- [pending] Deploy the site"),
+          `${item.name}: the check reads the open steps.`,
+        );
+        assert.equal(continuationLines(agent.id).length, 0, `${item.name}: no continuation line shows.`);
+        assert.equal(stopLines(agent.id).length, 1, `${item.name}: the stop line shows.`);
+        assert.equal(
+          chatMessages(agent.id).filter((message) => message.text === item.answer).length,
+          1,
+          `${item.name}: the answer shows once.`,
+        );
+        paused.push(agent);
+      }
+
+      const [agent] = paused;
+      assert.ok(agent);
+      const mark = loggedTurns().length;
+      const reply = await send(
+        agent.id,
+        `Use Vercel. ${verdicts({ verdict: "continue", missing: "Deploy the site to Vercel." })} ${plan(
+          { steps: steps("completed", "pending"), commands: ["vercel link"], answer: "I picked Vercel." },
+          { steps: steps("completed", "completed"), commands: ["vercel deploy"], answer: "The site is online." },
+        )}`,
+      );
+      assert.equal(await settled(reply), "completed");
+      const turns = turnsSince(mark);
+      assert.deepEqual(
+        turns.map((turn) => turn.note),
+        [false, true],
+        "The reply continues the stopped plan.",
+      );
+      assert.ok(turns[1]?.text.includes("[pending] Deploy the site"), "The note is the plan note with the open step.");
+      assert.deepEqual(
+        continuationLines(agent.id).map((message) => message.text),
+        [sourceText("status.agent.planContinues", { current: 1, limit: 30 })],
+        "The plan continuation line shows.",
+      );
+
+      const unchecked = await createAgent("Unchecked");
+      const before = loggedTurns().length;
+      const id = await send(
+        unchecked.id,
+        `Put the other site online. ${verdicts("I cannot tell.")} ${plan(
+          { steps: steps("completed", "pending"), commands: ["ls"], answer: "I read the project." },
+          { steps: steps("completed", "completed"), commands: ["vercel deploy"], answer: "The other site is online." },
+        )}`,
+      );
+      assert.equal(await settled(id), "completed");
+      assert.deepEqual(
+        turnsSince(before).map((turn) => turn.note),
+        [false, true],
+        "A check with no verdict keeps the plan continuation.",
+      );
+      assert.equal(stopLines(unchecked.id).length, 0);
+      return { paused: paused.length, turns: turns.length };
+    },
+  );
 
   await check("an answer whose last line asks a question does not continue", async () => {
     const agent = await createAgent("Asker");
@@ -990,7 +1089,7 @@ try {
     const next = loggedTurns().length;
     const fixed = await send(
       lead.id,
-      `Fix the typo. ${plan(
+      `Fix the typo. ${verdicts({ verdict: "continue", missing: "Run the tests." })} ${plan(
         {
           steps: [
             ["Fix the typo", "completed"],
