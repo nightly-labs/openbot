@@ -241,6 +241,8 @@ export const messages = {
     "נקודת הקצה ״{provider}״ בכתובת {host} לא קיבלה את החיבור, או סגרה אותו. יש לוודא שהשרת שלה פועל ושחומת אש או פרוקסי לא חוסמים אותה. ואז לנסות שוב.\n{detail}",
   "error.provider.customEndpointCertificate":
     "המחשב שמריץ את OpenBot לא סומך על אישור האבטחה של נקודת הקצה ״{provider}״ בכתובת {host}. בהגדרות שרת ← ספקים, יש להשתמש בכתובת עם אישור מהימן, או להוסיף את האישור למחשב הזה. ואז לנסות שוב.\n{detail}",
+  "error.provider.customEndpointRequestNotFound":
+    "נקודת הקצה ״{provider}״ בכתובת {host} לא מצאה את המודל הזה או את כתובת הבקשה. בהגדרות שרת ← ספקים, יש לבדוק את כתובת הבסיס ואת מזהה המודל של ״{provider}״. או לבחור מודל אחר. ואז לנסות שוב.\n{detail}",
   "error.provider.customEndpointUnreachable":
     "OpenBot לא הצליח להתחבר לנקודת הקצה ״{provider}״ בכתובת {host}. יש לבדוק את כתובת הבסיס שלה בהגדרות שרת ← ספקים, ואת חיבור הרשת של המחשב שמריץ את OpenBot. ואז לנסות שוב.\n{detail}",
   "error.provider.opencodeKeyExpired":
@@ -273,6 +275,8 @@ export const messages = {
   "error.provider.opencodeProviderFailed":
     "ספק המודלים נכשל מצדו. החיבור שלך אינו הסיבה. יש לנסות שוב מאוחר יותר או לבחור מודל אחר.\n{detail}",
   "error.provider.opencodeModelUnavailable": "המודל הזה אינו זמין עבורך. יש לבחור מודל אחר לסוכן הזה.\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "ספק המודל לא מצא את המודל הזה או את כתובת הבקשה. יש לבחור מודל אחר ואז לשלוח את ההודעה שוב.\n{detail}",
   "error.provider.opencodeIncompleteReply":
     "התשובה של המודל נקטעה או שלא הייתה תקינה. יש לשלוח את ההודעה שוב או לבחור מודל אחר.\n{detail}",
   "error.provider.opencodeOutputLimit":

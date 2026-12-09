@@ -2,7 +2,7 @@ import { RequestError, type SessionUpdate } from "@agentclientprotocol/sdk";
 import { isFreeOpencodeModel } from "@openbot/contracts/ipc";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
-import type { CauseCode } from "@openbot/telemetry";
+import { type CauseCode, classifyFailure } from "@openbot/telemetry";
 import {
   type AcpConnectionFailure,
   type AcpCustomEndpoint,
@@ -210,6 +210,10 @@ const OPENCODE_REQUEST_FAILURES = [
   ],
 ] as const satisfies readonly (readonly [keyof SourceMessages, RegExp])[];
 
+function isOpenCodeNotFoundRequest(error: RequestError, textCause: CauseCode): boolean {
+  return textCause === "not_found" && isRecord(error.data) && error.data.errorName === "provider.invalid-request";
+}
+
 function openCodeRequestFailure(
   error: unknown,
   detail: string,
@@ -269,6 +273,14 @@ function openCodeRequestFailure(
       host: endpoint.host,
       detail: shownFailureDetail(redact(reason)),
     });
+  if (!matched && isOpenCodeNotFoundRequest(error, classifyFailure(reason)))
+    return endpoint?.host
+      ? sourceText("error.provider.customEndpointRequestNotFound", {
+          provider: endpoint.name,
+          host: endpoint.host,
+          detail: shownFailureDetail(redact(reason)),
+        })
+      : sourceText("error.provider.opencodeRequestNotFound", { detail: shownFailureDetail(redact(reason)) });
   const key =
     matched ??
     (errorName === "provider.internal" || errorName === "provider.unknown"
@@ -362,6 +374,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     return openCodeRequestFailure(error, detail, redact, log, endpoint);
   },
   failureCause: (error, _answer, endpoint) => openCodeFailureCause(error, endpoint),
+  keepsFailureCause: isOpenCodeNotFoundRequest,
   serverLost: isOpenCodeServerLost,
   emptyAnswerFailure: ({ reasoned }) =>
     sourceText(reasoned ? "error.provider.opencodeReasoningWithoutAnswer" : "error.provider.opencodeNoAnswer"),

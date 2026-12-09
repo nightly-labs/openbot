@@ -275,6 +275,8 @@ export const messages = {
     "Le point de terminaison « {provider} » sur {host} n’a pas accepté la connexion, ou l’a fermée. Vérifiez que son serveur fonctionne et qu’aucun pare-feu ni proxy ne le bloque. Puis réessayez.\n{detail}",
   "error.provider.customEndpointCertificate":
     "L’ordinateur qui exécute OpenBot n’approuve pas le certificat de sécurité du point de terminaison « {provider} » sur {host}. Dans Réglages du serveur → Fournisseurs, utilisez une adresse avec un certificat approuvé, ou ajoutez le certificat à cet ordinateur. Puis réessayez.\n{detail}",
+  "error.provider.customEndpointRequestNotFound":
+    "Le point de terminaison « {provider} » à {host} ne trouve pas ce modèle ni l’adresse de la requête. Dans Réglages du serveur → Fournisseurs, vérifiez l’URL de base et l’ID du modèle de « {provider} ». Ou choisissez un autre modèle. Puis réessayez.\n{detail}",
   "error.provider.customEndpointUnreachable":
     "OpenBot n’a pas pu se connecter au point de terminaison « {provider} » sur {host}. Vérifiez son URL de base dans Réglages du serveur → Fournisseurs, et la connexion réseau de l’ordinateur qui exécute OpenBot. Puis réessayez.\n{detail}",
   "error.provider.opencodeKeyExpired":
@@ -308,6 +310,8 @@ export const messages = {
     "Le fournisseur du modèle a échoué de son côté. Votre connexion n’en est pas la cause. Réessayez plus tard ou choisissez un autre modèle.\n{detail}",
   "error.provider.opencodeModelUnavailable":
     "Ce modèle ne vous est pas disponible. Choisissez un autre modèle pour cet agent.\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "Le fournisseur du modèle ne trouve pas ce modèle ni l’adresse de la requête. Choisissez un autre modèle, puis renvoyez votre message.\n{detail}",
   "error.provider.opencodeIncompleteReply":
     "La réponse du modèle a été coupée ou n’était pas valide. Renvoyez votre message ou choisissez un autre modèle.\n{detail}",
   "error.provider.opencodeOutputLimit":

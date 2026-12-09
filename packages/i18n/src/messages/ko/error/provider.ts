@@ -258,6 +258,8 @@ export const messages = {
     '{host}의 엔드포인트 "{provider}"이(가) 연결을 받지 않았거나 연결을 닫았어요. 서버가 실행 중인지, 방화벽이나 프록시가 막고 있지 않은지 확인해 주세요. 그런 다음 다시 시도해 주세요.\n{detail}',
   "error.provider.customEndpointCertificate":
     'OpenBot을 실행하는 컴퓨터가 {host}의 엔드포인트 "{provider}" 보안 인증서를 신뢰하지 않아요. 서버 설정 → 제공자에서 신뢰할 수 있는 인증서가 있는 주소를 사용하거나, 그 컴퓨터에 인증서를 추가해 주세요. 그런 다음 다시 시도해 주세요.\n{detail}',
+  "error.provider.customEndpointRequestNotFound":
+    '{host}의 엔드포인트 "{provider}"가 이 모델이나 요청 주소를 찾을 수 없어요. 서버 설정 → 제공자에서 "{provider}"의 기본 URL과 모델 ID를 확인해 주세요. 또는 다른 모델을 선택해 주세요. 그런 다음 다시 시도해 주세요.\n{detail}',
   "error.provider.customEndpointUnreachable":
     'OpenBot이 {host}의 엔드포인트 "{provider}"에 연결하지 못했어요. 서버 설정 → 제공자에서 기본 URL을 확인하고, OpenBot을 실행하는 컴퓨터의 네트워크 연결도 확인해 주세요. 그런 다음 다시 시도해 주세요.\n{detail}',
   "error.provider.opencodeKeyExpired":
@@ -291,6 +293,8 @@ export const messages = {
     "모델 제공자 쪽에서 오류가 났어요. 회원님의 연결 문제가 아니에요. 나중에 다시 시도하거나 다른 모델을 선택하세요.\n{detail}",
   "error.provider.opencodeModelUnavailable":
     "이 모델은 사용할 수 없어요. 이 에이전트에 다른 모델을 선택하세요.\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "모델 제공자가 이 모델이나 요청 주소를 찾을 수 없어요. 다른 모델을 선택한 다음 메시지를 다시 보내 주세요.\n{detail}",
   "error.provider.opencodeIncompleteReply":
     "모델의 응답이 중간에 끊겼거나 올바르지 않았어요. 메시지를 다시 보내거나 다른 모델을 선택하세요.\n{detail}",
   "error.provider.opencodeOutputLimit":
