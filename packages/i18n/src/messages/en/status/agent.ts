@@ -24,6 +24,8 @@ export const messages = defineMessages("status.agent", {
   "status.agent.modelSwitchedForError": "Provider error. Switched to {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} has no credits left. Switched to {model}. To use it again, add credits and then select it.",
+  "status.agent.modelSwitchedForSpentKey":
+    "Your saved Gemini API key has no credits left. Switched to {model}. The key is used instead of your Google plan. Add credits to the key, or remove the key in Settings to use your Google plan. Then select {previous} again.",
   "status.agent.modelSwitchedForNoLicense":
     "Google says that your account cannot use {previous}. Switched to {model}. To try it again, select it.",
   "status.agent.modelReturnedAfterError": "Switched back to {model} after the provider error.",

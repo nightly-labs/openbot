@@ -13,6 +13,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "שגיאת ספק. עבר אל {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "ל-{previous} לא נשארו קרדיטים. עבר ל-{model}. כדי להשתמש בו שוב, הוסף קרדיטים ואז בחר בו.",
+  "status.agent.modelSwitchedForSpentKey":
+    "למפתח ה-API השמור של Gemini לא נשארו קרדיטים. עבר ל-{model}. המפתח משמש במקום תוכנית Google שלך. יש להוסיף קרדיטים למפתח, או להסיר את המפתח בהגדרות כדי להשתמש בתוכנית Google שלך. אחר כך יש לבחור שוב ב-{previous}.",
   "status.agent.modelSwitchedForNoLicense":
     "Google מציינת שהחשבון שלך לא יכול להשתמש ב-{previous}. עבר ל-{model}. כדי לנסות שוב, בחר בו.",
   "status.agent.modelReturnedAfterError": "חזר אל {model} אחרי שגיאת הספק.",
