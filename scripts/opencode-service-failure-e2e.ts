@@ -4,13 +4,16 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
+import { shownFailureDetail } from "../src/backend/acp-flavor";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
 import { ProviderRuntime } from "../src/backend/agent/provider-runtime";
+import { FAILOVER_CAUSES } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient } from "../src/backend/agent-client";
 import { AgentStore } from "../src/backend/agent-store";
 import type { AgentCliInfo } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
+import { type AppServerNotification, isRecord } from "../src/backend/protocol";
 import {
   BUILT_IN_PROVIDER_DRIVERS,
   NO_PROVIDER_CREDENTIALS,
@@ -32,6 +35,7 @@ interface Report {
   passed: boolean;
   turn?: { error: string };
   oversizedEvent?: { error: string };
+  requestNotFound?: { error: string; causes: unknown[] };
   slowPlugins?: StartReport;
   stuckPlugins?: StartReport;
 }
@@ -148,6 +152,34 @@ try {
     "A turn that OpenCode stopped for an oversized event names the large file.",
   );
   report.oversizedEvent = { error: oversizedError };
+
+  const notFoundReason = "Provider request failed with HTTP 404: 404 page not found";
+  const notFoundExecutable = join(root, "opencode-request-not-found", "bin", "opencode");
+  await installFakeAgent(notFoundExecutable, "opencode-service-failure", {
+    FAKE_OPENCODE_ERROR_NAME: "provider.invalid-request",
+    FAKE_OPENCODE_ERROR_MESSAGE: `Internal error: ${notFoundReason}`,
+  });
+  const notFoundClient = requireProviderDriver("opencode").createClient(
+    { ...cli, executable: notFoundExecutable },
+    10_000,
+    NO_PROVIDER_CREDENTIALS,
+  );
+  clients.push(notFoundClient);
+  const notFoundCauses: unknown[] = [];
+  notFoundClient.on("notification", (notification: AppServerNotification) => {
+    if (notification.method === "error" && isRecord(notification.params))
+      notFoundCauses.push(notification.params.causeCode);
+  });
+  notFoundClient.start();
+  const { error: notFoundError } = await runTurn(notFoundClient, await startThread(notFoundClient, { cwd: workspace }));
+  assert.equal(
+    notFoundError,
+    sourceText("error.provider.opencodeRequestNotFound", { detail: shownFailureDetail(notFoundReason) }),
+    "A model request that the provider answers with HTTP 404 shows plain text.",
+  );
+  assert.deepEqual(notFoundCauses, ["invalid_request"], "OpenCode's invalid-request cause stays for an HTTP 404.");
+  assert.ok(FAILOVER_CAUSES.has("invalid_request"), "An HTTP 404 from the model request starts a backup model.");
+  report.requestNotFound = { error: notFoundError, causes: notFoundCauses };
 
   report.slowPlugins = await startWithActivationFailures(
     "slow-plugins",

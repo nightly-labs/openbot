@@ -224,6 +224,8 @@ export const messages = {
     "{host} 上的端点“{provider}”没有接受连接，或关闭了连接。请确认它的服务器正在运行，且没有防火墙或代理阻止它。然后重试。\n{detail}",
   "error.provider.customEndpointCertificate":
     "运行 OpenBot 的电脑不信任 {host} 上的端点“{provider}”的安全证书。请在“服务器设置 → 服务商”中使用带有受信任证书的地址，或将该证书添加到这台电脑。然后重试。\n{detail}",
+  "error.provider.customEndpointRequestNotFound":
+    "{host} 上的端点“{provider}”找不到此模型或请求的地址。请在“服务器设置 → 服务商”中检查“{provider}”的基础 URL 和模型 ID。或选择其他模型。然后重试。\n{detail}",
   "error.provider.customEndpointUnreachable":
     "OpenBot 无法连接到 {host} 上的端点“{provider}”。请在“服务器设置 → 服务商”中检查它的基础 URL，并检查运行 OpenBot 的电脑的网络连接。然后重试。\n{detail}",
   "error.provider.opencodeKeyExpired":
@@ -256,6 +258,8 @@ export const messages = {
   "error.provider.opencodeProviderFailed":
     "模型服务商一侧发生故障，不是你的网络问题。请稍后重试或改用其他模型。\n{detail}",
   "error.provider.opencodeModelUnavailable": "你无法使用此模型。请为该助手改用其他模型。\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "模型服务商找不到此模型或请求的地址。请选择其他模型，然后重新发送消息。\n{detail}",
   "error.provider.opencodeIncompleteReply": "模型的回复中断了或无效。请重新发送消息，或改用其他模型。\n{detail}",
   "error.provider.opencodeOutputLimit":
     "模型的回复三次超出了输出上限，因此本轮已停止。请选择更低的强度或其他模型，然后重新发送消息。",
