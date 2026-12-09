@@ -420,8 +420,17 @@ export class LicenseService {
               );
               if (subscriptionLicenseItem(after)?.quantity === users) return { updated: after, readAt };
             }
-            if (error instanceof StripeRequestError && error.status === 402)
-              return PAYMENT_ACTION_CODES.has(error.code ?? "") ? null : yield* restoreAndFail(licensePaymentFailed());
+            if (error instanceof StripeRequestError && error.status === 402) {
+              if (!PAYMENT_ACTION_CODES.has(error.code ?? "")) return yield* restoreAndFail(licensePaymentFailed());
+              if (confirmPayment) return null;
+              return yield* restoreAndFail(
+                new BillingError(
+                  402,
+                  "license_payment_confirmation",
+                  sourceText("error.billing.licensePaymentConfirmation"),
+                ),
+              );
+            }
             return yield* restoreAndFail(stripeFailure(error));
           }),
         ),
@@ -451,7 +460,7 @@ export class LicenseService {
       const needsAction = yield* stripeRequest(() => dependencies.stripe.invoiceNeedsPaymentAction(invoiceId)).pipe(
         Effect.catch(() => Effect.succeed(false)),
       );
-      if (needsAction && confirmPayment && isStripeInvoiceUrl(paymentUrl)) {
+      if (needsAction && isStripeInvoiceUrl(paymentUrl)) {
         yield* sync(written);
         return { ...(yield* this.getState(userId)), paymentUrl };
       }
@@ -462,15 +471,7 @@ export class LicenseService {
           ),
         ),
       );
-      return yield* restoreAndFail(
-        needsAction && !confirmPayment
-          ? new BillingError(
-              402,
-              "license_payment_confirmation",
-              sourceText("error.billing.licensePaymentConfirmation"),
-            )
-          : licensePaymentFailed(),
-      );
+      return yield* restoreAndFail(licensePaymentFailed());
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
