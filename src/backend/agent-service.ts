@@ -5745,6 +5745,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   ) {
     const agent = this.#store.get(agentId);
     if (
+      this.#stopping ||
       !agent ||
       !this.#mayCompactOnRequest(agent) ||
       this.#providers.agentClientRunning(agent) ||
@@ -5918,27 +5919,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     channelId: string,
   ) {
     const contexts = yield* this.channels.compactTargets(channelId);
-    const { agents: members, candidates: found } = yield* lifecycleStep("find channel compact members", () =>
+    const { candidates: found } = yield* lifecycleStep("find channel compact members", () =>
       this.#channelCompactCandidates(channelId, contexts),
     );
-    const stoppedMembers = [...new Set(found.map(({ agentId }) => members.get(agentId)))].filter(
-      (agent): agent is AgentSummary =>
-        agent !== undefined &&
-        this.#mayCompactOnRequest(agent) &&
-        !this.#providers.agentClientRunning(agent) &&
-        this.#providers.agentClientCurrent(agent),
-    );
     yield* Effect.forEach(
-      stoppedMembers,
-      (agent) =>
-        this.#providers.ensureAgentClient(agent).pipe(
-          Effect.asVoid,
-          Effect.catch(() =>
-            Effect.sync(() =>
-              logger.warn("A channel member's provider did not start to compact.", { agentId: agent.id }),
-            ),
-          ),
-        ),
+      new Set(found.map(({ agentId }) => agentId)),
+      (agentId) => this.#startStoppedClientToCompact(agentId),
       { discard: true },
     );
     const sessions = yield* lifecycleStep("compact channel context", () => {
