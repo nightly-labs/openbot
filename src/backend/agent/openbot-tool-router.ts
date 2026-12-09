@@ -253,9 +253,11 @@ import {
   modelList,
   type ProviderAccountRows,
   type ProviderStatusRow,
+  requestedAccount,
   requestedBackupModels,
   requestedRuntime,
   requestedToolModel,
+  requestModels,
   requireReasoningEffort,
   requireRunnableChange,
   requireRunnableProvider,
@@ -4068,24 +4070,12 @@ export class OpenBotToolRouter {
       if (widensAgentSettings(target, access, computerUse)) {
         return openBotToolFailure(sourceText("error.agent.onlyUserWidensSettings"));
       }
-      const accountFor = (ownProvider: AgentProvider) =>
-        providerAccountId !== undefined
-          ? (providerAccountId ?? undefined)
-          : ownProvider === target.provider
-            ? target.providerAccountId
-            : undefined;
-      const requestedProvider = provider ?? target.provider;
-      const accountModels = this.#hooks.agentModels({
-        provider: requestedProvider,
-        providerAccountId: accountFor(requestedProvider),
-      });
-      const poolModel =
-        !providerAccountId && model !== undefined ? this.#hooks.poolModel?.(requestedProvider, model) : undefined;
+      const accountFor = (ownProvider: AgentProvider) => requestedAccount(target, ownProvider, providerAccountId);
       const statuses = this.#hooks.providerStatuses();
       const runtime = requestedRuntime(
         target,
         runtimeRequest,
-        poolModel ? [...accountModels, poolModel] : accountModels,
+        requestModels(target, { provider, model, providerAccountId }, this.#hooks),
         statuses,
       );
       requireRunnableChange(target, runtime, statuses);
