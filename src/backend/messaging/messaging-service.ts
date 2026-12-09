@@ -1863,7 +1863,7 @@ export class MessagingService {
         : (yield* live.adapter.places()).places.find((candidate) => candidate.id === placeId);
       if (!place)
         return {
-          error: `This connection has no place with that id. Call openbot.messaging_list_places with the connection for the ids.${platform === "discord" ? ` ${discordHiddenPlace(DISCORD_READ_PERMISSIONS)}` : ""}`,
+          error: `This connection has no place with that id. Call openbot.messaging_list_places with the connection for the ids.${platform === "discord" ? ` ${discordHiddenPlace(DISCORD_UNLISTED_READ_PERMISSIONS)}` : ""}`,
         };
       const recent = yield* filteredRecent(live.adapter, placeId, null, limit, filter);
       return { history: { platform, place: place.name, ...recent } };
@@ -2767,6 +2767,7 @@ function telegramNotReady(state: IngressState, failure: IngressFailure | null): 
 const DISCORD_POST_PERMISSIONS =
   "View Channel and Send Messages, and also Attach Files for a post with files. For a thread, do this on its channel, and allow Send Messages in Threads in place of Send Messages";
 const DISCORD_READ_PERMISSIONS = "View Channel and Read Message History";
+const DISCORD_UNLISTED_READ_PERMISSIONS = "View Channel, Send Messages and Read Message History";
 
 function discordAccessSteps(permissions: string): string {
   return `Tell the user: in Discord, open the settings of the channel, click Permissions, then Add members or roles, select the OpenBot app or a role that it has, and allow ${permissions}. A grant to a different bot or role does not give OpenBot access. Then call openbot.messaging_list_places again. OpenBot does not need to connect again.`;
