@@ -15,6 +15,8 @@ export const messages = {
     "{previous} 的额度已用完。已切换到 {model}。要再次使用它，请添加额度，然后选择它。",
   "status.agent.modelSwitchedForNoLicense":
     "Google 表示你的账户无法使用 {previous}。已切换到 {model}。要再次尝试，请选择它。",
+  "status.agent.modelSwitchedForNotOffered":
+    "提供方目前不提供 {previous}。已切换到 {model}。要再次尝试，请在智能体的模型菜单中选择它。",
   "status.agent.modelReturnedAfterError": "服务商出错后，已切回 {model}。",
   "status.agent.modelReturnedWhenListed": "{model} 已再次可用，已切回。",
   "status.agent.modelSwitchedForRemovedModel": "{previous} 已不可用，已切换到 {model}。",
