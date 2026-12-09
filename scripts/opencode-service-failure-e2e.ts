@@ -35,7 +35,7 @@ interface Report {
   passed: boolean;
   turn?: { error: string };
   oversizedEvent?: { error: string };
-  requestNotFound?: { error: string; causes: unknown[] };
+  requestNotFound?: { reason: string; error: string; causes: unknown[] }[];
   slowPlugins?: StartReport;
   stuckPlugins?: StartReport;
 }
@@ -50,6 +50,37 @@ async function waitFor(label: string, check: () => boolean): Promise<void> {
     if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
     await new Promise((resume) => setTimeout(resume, 50));
   }
+}
+
+async function runInvalidRequestTurn(
+  name: string,
+  reason: string,
+): Promise<{ reason: string; error: string; causes: unknown[] }> {
+  const executable = join(root, name, "bin", "opencode");
+  await installFakeAgent(executable, "opencode-service-failure", {
+    FAKE_OPENCODE_ERROR_NAME: "provider.invalid-request",
+    FAKE_OPENCODE_ERROR_MESSAGE: `Internal error: ${reason}`,
+  });
+  const client = requireProviderDriver("opencode").createClient(
+    { executable, version: "2.1.3", source: "managed" },
+    10_000,
+    NO_PROVIDER_CREDENTIALS,
+  );
+  clients.push(client);
+  const causes: unknown[] = [];
+  client.on("notification", (notification: AppServerNotification) => {
+    if (notification.method === "error" && isRecord(notification.params)) causes.push(notification.params.causeCode);
+  });
+  client.start();
+  const workspace = join(root, name, "workspace");
+  await mkdir(workspace, { recursive: true });
+  const { error } = await runTurn(client, await startThread(client, { cwd: workspace }));
+  assert.equal(
+    error,
+    sourceText("error.provider.opencodeRequestNotFound", { detail: shownFailureDetail(reason) }),
+    `A model request that the provider answers with "${reason}" shows plain text.`,
+  );
+  return { reason, error, causes };
 }
 
 async function startWithActivationFailures(
@@ -153,33 +184,18 @@ try {
   );
   report.oversizedEvent = { error: oversizedError };
 
-  const notFoundReason = "Provider request failed with HTTP 404: 404 page not found";
-  const notFoundExecutable = join(root, "opencode-request-not-found", "bin", "opencode");
-  await installFakeAgent(notFoundExecutable, "opencode-service-failure", {
-    FAKE_OPENCODE_ERROR_NAME: "provider.invalid-request",
-    FAKE_OPENCODE_ERROR_MESSAGE: `Internal error: ${notFoundReason}`,
-  });
-  const notFoundClient = requireProviderDriver("opencode").createClient(
-    { ...cli, executable: notFoundExecutable },
-    10_000,
-    NO_PROVIDER_CREDENTIALS,
+  const pageNotFound = await runInvalidRequestTurn(
+    "opencode-page-not-found",
+    "Provider request failed with HTTP 404: 404 page not found",
   );
-  clients.push(notFoundClient);
-  const notFoundCauses: unknown[] = [];
-  notFoundClient.on("notification", (notification: AppServerNotification) => {
-    if (notification.method === "error" && isRecord(notification.params))
-      notFoundCauses.push(notification.params.causeCode);
-  });
-  notFoundClient.start();
-  const { error: notFoundError } = await runTurn(notFoundClient, await startThread(notFoundClient, { cwd: workspace }));
-  assert.equal(
-    notFoundError,
-    sourceText("error.provider.opencodeRequestNotFound", { detail: shownFailureDetail(notFoundReason) }),
-    "A model request that the provider answers with HTTP 404 shows plain text.",
-  );
-  assert.deepEqual(notFoundCauses, ["invalid_request"], "OpenCode's invalid-request cause stays for an HTTP 404.");
+  assert.deepEqual(pageNotFound.causes, ["invalid_request"], "OpenCode's invalid-request cause stays for an HTTP 404.");
   assert.ok(FAILOVER_CAUSES.has("invalid_request"), "An HTTP 404 from the model request starts a backup model.");
-  report.requestNotFound = { error: notFoundError, causes: notFoundCauses };
+  const modelNotFound = await runInvalidRequestTurn(
+    "opencode-model-not-found",
+    'Provider request failed with HTTP 404: model "llama9" not found',
+  );
+  assert.deepEqual(modelNotFound.causes, ["model_not_found"], "An HTTP 404 that names the model keeps its cause.");
+  report.requestNotFound = [pageNotFound, modelNotFound];
 
   report.slowPlugins = await startWithActivationFailures(
     "slow-plugins",
