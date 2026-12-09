@@ -92,7 +92,14 @@ export function isWordStarEmphasis(token: Token, before: string, after: string):
 
 export function markdownPreviewText(body: string): string {
   const clipped = body.length > PREVIEW_SOURCE_LIMIT;
-  const excerpt = clipped ? body.slice(0, PREVIEW_SOURCE_LIMIT) : body;
+  let excerptEnd = clipped ? PREVIEW_SOURCE_LIMIT : body.length;
+  if (clipped) {
+    const previousCodeUnit = body.charCodeAt(excerptEnd - 1);
+    const nextCodeUnit = body.charCodeAt(excerptEnd);
+    if (previousCodeUnit >= 0xd800 && previousCodeUnit <= 0xdbff && nextCodeUnit >= 0xdc00 && nextCodeUnit <= 0xdfff)
+      excerptEnd -= 1;
+  }
+  const excerpt = body.slice(0, excerptEnd);
   const text = markdown
     .lexer(excerpt)
     .map((token) => plainText(token))
