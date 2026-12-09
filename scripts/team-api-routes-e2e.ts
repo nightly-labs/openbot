@@ -14406,12 +14406,13 @@ try {
           protocol: TEAM_PROTOCOL_V10,
           headers: teamCapabilityHeaders(TEAM_PROTOCOL_V10, [...capabilities]),
         });
-      const current = await read(TEAM_CURRENT_CAPABILITIES);
-      const without = await read(
-        TEAM_CURRENT_CAPABILITIES.filter((capability) => capability !== AGENT_CHANNEL_REQUESTS_CAPABILITY),
-      );
-      const older = await call("GET", path, { base: at, token: adaToken, protocol: TEAM_PROTOCOL_V9 });
-      queueSnapshotChannelRequests = null;
+      const [current, without, older] = await Promise.all([
+        read(TEAM_CURRENT_CAPABILITIES),
+        read(TEAM_CURRENT_CAPABILITIES.filter((capability) => capability !== AGENT_CHANNEL_REQUESTS_CAPABILITY)),
+        call("GET", path, { base: at, token: adaToken, protocol: TEAM_PROTOCOL_V9 }),
+      ]).finally(() => {
+        queueSnapshotChannelRequests = null;
+      });
       const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { base: at, protocol: TEAM_PROTOCOL_V10 });
       const hostCapabilities = decodeTeamProtocolSupportExpanded(compatibility.body).capabilities;
       const decoded = teamHttpCodec(TEAM_PROTOCOL_V10).decodeResponse(
@@ -14443,6 +14444,25 @@ try {
           field(older.body, "channelRequests") === undefined,
         [summary(without), summary(older)],
       );
+      const pushed = withQueueEventWelcome(
+        { type: "queue-changed", snapshot: { agentId: "agent-ada", deliveries: [] } },
+        { type: "queue-changed", snapshot: { agentId: "agent-ada", deliveries: [], channelRequests: [shown] } },
+      );
+      check(
+        "a queue push event does not carry channel requests: the client reads them from the queue route, which filters them for the member",
+        field(field(pushed, "snapshot"), "channelRequests") === undefined,
+        pushed,
+      );
+      const malformed = isDynamicRecord(current.body)
+        ? { ...current.body, channelRequests: [{ ...shown, agentIds: null }] }
+        : current.body;
+      let refused = false;
+      try {
+        teamHttpCodec(TEAM_PROTOCOL_V10).decodeResponse("GET", path, 200, malformed, true);
+      } catch {
+        refused = true;
+      }
+      check("a client refuses a queue response with a malformed channel request", refused, malformed);
     }
 
     const set = await put(png);

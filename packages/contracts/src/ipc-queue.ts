@@ -166,7 +166,7 @@ export interface QueueSnapshot {
   channelRequests?: QueueChannelRequest[];
 }
 
-function isQueueChannelRequest(value: unknown): value is QueueChannelRequest {
+export function isQueueChannelRequest(value: unknown): value is QueueChannelRequest {
   return (
     isDynamicRecord(value) &&
     isIdentifier(value.id) &&

@@ -1,6 +1,8 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
+  canAdministerServer,
   isAgentModelChoice,
+  type QueueChannelRequest,
   type QueueDelivery,
   type QueueSnapshot,
   type ReorderQueueInput,
@@ -35,7 +37,7 @@ import {
 import { visiblePeerChannels } from "./route-channels";
 
 export interface AgentQueueRouteDependencies {
-  visibleChannelIds: () => ReadonlySet<string>;
+  channelRequestView: ChannelRequestView;
   agents: Pick<
     TeamApiAgents,
     | "listQueue"
@@ -55,41 +57,51 @@ export function queueResponse(
   protocol: number,
   capabilities: ReadonlySet<string>,
   value: QueueSnapshot,
-  visibleChannelIds: () => ReadonlySet<string>,
+  channelRequestView: ChannelRequestView,
 ): QueueSnapshot {
-  const snapshot = withVisibleChannelRequests(value, capabilities, visibleChannelIds);
+  const snapshot = withVisibleChannelRequests(value, capabilities, channelRequestView);
   return protocol >= 7 && capabilities.has(TEAM_QUEUE_WINDOW_CAPABILITY) ? queueWindow(snapshot) : snapshot;
 }
 
 function withVisibleChannelRequests(
   snapshot: QueueSnapshot,
   capabilities: ReadonlySet<string>,
-  visibleChannelIds: () => ReadonlySet<string>,
+  channelRequestView: ChannelRequestView,
 ): QueueSnapshot {
   if (!snapshot.channelRequests) return snapshot;
   const { channelRequests, ...queue } = snapshot;
   if (!capabilities.has(AGENT_CHANNEL_REQUESTS_CAPABILITY)) return queue;
-  const visible = visibleChannelIds();
-  const shown = channelRequests.filter((request) => visible.has(request.channelId));
+  const shown = channelRequestView(channelRequests);
   return shown.length ? { ...queue, channelRequests: shown } : queue;
 }
 
-export function visibleChannelIdsFor(
+export type ChannelRequestView = (requests: readonly QueueChannelRequest[]) => QueueChannelRequest[];
+
+export function channelRequestViewFor(
   channels: Pick<ChannelService, "store"> | undefined,
   member: { readonly id: string; readonly role: TeamRole | null },
   hiddenAgentIds: ReadonlySet<string>,
-): () => ReadonlySet<string> {
-  return () => new Set(channels ? visiblePeerChannels(channels, member, hiddenAgentIds).map(({ id }) => id) : []);
+): ChannelRequestView {
+  return (requests) => {
+    if (!channels) return [];
+    const visible = new Set(visiblePeerChannels(channels, member, hiddenAgentIds).map(({ id }) => id));
+    const hidden: ReadonlySet<string> = canAdministerServer(member.role) ? new Set() : hiddenAgentIds;
+    return requests.flatMap((request) =>
+      visible.has(request.channelId)
+        ? [{ ...request, agentIds: request.agentIds.filter((agentId) => !hidden.has(agentId)) }]
+        : [],
+    );
+  };
 }
 
 export async function routeAgentQueue(
   context: TeamApiRequestContext,
   { agentId, action }: AgentRouteTarget,
-  { agents, visibleChannelIds }: AgentQueueRouteDependencies,
+  { agents, channelRequestView }: AgentQueueRouteDependencies,
 ): Promise<RouteOutcome> {
   const { method, request, member, json, empty } = context;
   const snapshot = (value: QueueSnapshot) =>
-    json(200, queueResponse(context.protocol, context.capabilities, value, visibleChannelIds));
+    json(200, queueResponse(context.protocol, context.capabilities, value, channelRequestView));
 
   if (method === "POST" && action === "queue/edit") {
     if (context.protocol < 3 || !context.capabilities.has(TEAM_QUEUE_EDIT_CAPABILITY))
