@@ -676,6 +676,7 @@ export const messages = {
   "error.provider.museHistoryRequired": "Muse는 세션 기록을 유지해야 해요.",
   "error.provider.museRequestUnsupported": "지원하지 않는 Muse 서버 요청이에요.",
   "error.provider.museConnectionFailed": "Muse 연결에 실패했어요. 대화를 재개해서 저장된 기록을 복구하세요.",
+  "error.provider.museChatStopped": "이 답변 중에 Muse가 멈췄어요. 메시지를 다시 보내 주세요.",
   "error.provider.museUnknownSession": "알 수 없는 Muse 세션이에요.",
   "error.provider.museInvalidToolResult": "올바르지 않은 OpenBot 도구 결과예요.",
   "error.provider.museMcpRequired": "Muse는 세션 MCP 서버를 지원해야 해요.",

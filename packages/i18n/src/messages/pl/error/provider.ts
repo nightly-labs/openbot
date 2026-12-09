@@ -677,6 +677,7 @@ export const messages = {
   "error.provider.museRequestUnsupported": "Nieobsługiwane żądanie serwera Muse.",
   "error.provider.museConnectionFailed":
     "Połączenie z Muse nie powiodło się. Wznów rozmowę, aby odzyskać jej zapisaną historię.",
+  "error.provider.museChatStopped": "Muse zatrzymał się podczas tej odpowiedzi. Wyślij wiadomość ponownie.",
   "error.provider.museUnknownSession": "Nieznana sesja Muse.",
   "error.provider.museInvalidToolResult": "Nieprawidłowy wynik narzędzia OpenBot.",
   "error.provider.museMcpRequired": "Muse musi obsługiwać serwery MCP sesji.",

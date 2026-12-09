@@ -494,6 +494,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #startWaitsForUser = new Set<AgentProvider>();
   readonly #slowStarts = new Map<AgentProvider, number>();
   readonly #activatedAt = new Map<AgentProvider, number>();
+  readonly #servedTurn = new WeakSet<AgentClient>();
   readonly #restartTimers = new Map<AgentProvider, NodeJS.Timeout>();
   readonly #exitRecovery = new Set<AgentProvider>();
   #disposals = 0;
@@ -4388,6 +4389,7 @@ export class ProviderRuntime implements ProviderPort {
       this.#emitProviderError(client.provider, "diagnostic", message.replace(LOG_TIMESTAMP_PREFIX, ""));
     });
     client.on("notification", (notification) => {
+      if (notification.method === "turn/completed") this.#servedTurn.add(client);
       if (notification.method === "configWarning") this.#reportConfigWarning(client, notification.params);
       if (notification.method === "mcpServer/startupStatus/updated") {
         this.#reportMcpStartupStatus(client, notification.params);
@@ -4464,8 +4466,9 @@ export class ProviderRuntime implements ProviderPort {
     this.#exitRecovery.add(client.provider);
     this.#emitProviderError(client.provider, "exited", error);
     const ranFor = Date.now() - (this.#activatedAt.get(client.provider) ?? 0);
-    if (ranFor >= STABLE_RUN_MS) this.#startFailures.delete(client.provider);
-    const startStopped = ranFor < STABLE_RUN_MS && this.#countStartFailure(client.provider, error.message);
+    const startedWell = ranFor >= STABLE_RUN_MS || this.#servedTurn.has(client);
+    if (startedWell) this.#startFailures.delete(client.provider);
+    const startStopped = !startedWell && this.#countStartFailure(client.provider, error.message);
     const attempts = this.#restartAttempts.get(client.provider) ?? 0;
     const stopped = startStopped || attempts >= 3;
     const providers = updateProviderStatus(this.#status.providers, client.provider, {

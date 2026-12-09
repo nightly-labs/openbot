@@ -600,6 +600,7 @@ export const messages = {
   "error.provider.museHistoryRequired": "Muse 需要保留會話歷史。",
   "error.provider.museRequestUnsupported": "Muse 伺服器請求不受支援。",
   "error.provider.museConnectionFailed": "Muse 連線失敗。請恢復該對話，以找回它已儲存的歷史。",
+  "error.provider.museChatStopped": "Muse 在這次回覆中停止了。請重新發送你的訊息。",
   "error.provider.museUnknownSession": "找不到這個 Muse 會話。",
   "error.provider.museInvalidToolResult": "OpenBot 工具結果無效。",
   "error.provider.museMcpRequired": "Muse 需要支援會話級別的 MCP 伺服器。",
