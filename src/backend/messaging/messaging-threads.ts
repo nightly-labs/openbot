@@ -128,6 +128,7 @@ export interface MessagingOutbound {
   history(
     connectionId: string,
     placeId: string,
+    thread: string | null,
     limit: number,
     filter: HistoryFilter,
   ): Effect.Effect<{ history: MessagingHistory } | { error: string }>;
@@ -481,12 +482,12 @@ export class MessagingThreads {
     const reason = outbound.stopped(record.connectionId);
     if (reason) return openBotToolFailure(stoppedConnectionText(record.platform, reason));
     if (call.tool === "messaging_history") {
-      const read = yield* outbound.history(record.connectionId, call.place, call.limit, call.filter).pipe(
+      const read = yield* outbound.history(record.connectionId, call.place, call.thread, call.limit, call.filter).pipe(
         Effect.timeout(HISTORY_TIMEOUT_MS),
         Effect.catch(() => Effect.succeed({ error: HISTORY_NO_ANSWER })),
       );
       if ("error" in read) return openBotToolFailure(read.error);
-      return historyResult(read.history, "channel");
+      return historyResult(read.history, call.thread ? "conversation" : "channel");
     }
     const answer =
       call.tool === "messaging_list_places"

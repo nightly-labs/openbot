@@ -307,7 +307,7 @@ export class MessagingService {
       },
       stopped: (connectionId) => this.#stopReason(connectionId),
       places: (connectionId) => this.#outboundPlaces(connectionId),
-      history: (connectionId, placeId, limit, filter) => this.#outboundHistory(connectionId, placeId, limit, filter),
+      history: (connectionId, placeId, thread, limit, filter) => this.#outboundHistory(connectionId, placeId, thread, limit, filter),
       post: (connectionId, target, markdown, files, embeds) =>
         this.#outboundPost(connectionId, target, markdown, files, embeds),
       discord: (connectionId, send) => this.#outboundDiscord(connectionId, send),
@@ -1851,6 +1851,7 @@ export class MessagingService {
     this: MessagingService,
     connectionId: string,
     placeId: string,
+    thread: string | null,
     limit: number,
     filter: HistoryFilter,
   ) {
@@ -1866,7 +1867,7 @@ export class MessagingService {
           error:
             "This connection has no place with that id. Call openbot.messaging_list_places with the connection for the ids.",
         };
-      const recent = yield* filteredRecent(live.adapter, placeId, null, limit, filter);
+      const recent = yield* filteredRecent(live.adapter, placeId, thread, limit, filter);
       return { history: { platform, place: place.name, ...recent } };
     }).pipe(
       Effect.catch((failure) =>
