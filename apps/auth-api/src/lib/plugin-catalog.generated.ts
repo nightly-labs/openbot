@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "e98a1bd4c96a42e49a272251b70f8df9138e22a3f95539a842f0a8495deeb1c1",
+  catalogSha256: "1b651893f123fb56eaacbf8a05d5e959f70e5c87002117e04c3fd2c57ab8d32c",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1285,6 +1285,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "5e6b73d243de8808f833a02924b71a053f1eea344232be8ad160d3f60c08660b",
+    },
+    {
+      slug: "relaticle",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "a5f959193e5f9c62acbd49603f922724bb68962cc0f33be8bf78ce750fc4a9c3",
     },
     {
       slug: "restream",
@@ -9330,6 +9336,62 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://refero.design",
     privacyPolicyUrl: "https://doc.refero.design/legal/privacy-policy",
     termsUrl: "https://doc.refero.design/legal/terms-of-use",
+    skills: [],
+  },
+  relaticle: {
+    slug: "relaticle",
+    name: "Relaticle",
+    tagline: "Open-source CRM",
+    description:
+      "Relaticle is an open-source CRM. Agents can search and read companies, people, opportunities, tasks and notes, create and update them, move opportunities through the pipeline and summarize it. Sign in through the browser and pick one workspace on the consent screen, or paste a personal access token from Access Tokens in Relaticle. Agents change records directly, so review each change before you approve it.",
+    category: "productivity",
+    creatorName: "Relaticle",
+    iconUrl: "https://relaticle.com/web-app-manifest-512x512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-pipeline", text: "Summarize my open opportunities by stage." },
+      { id: "prompt-tasks", text: "Which tasks are due this week?" },
+      {
+        id: "prompt-log",
+        text: "Add a note to Northwind Traders saying we sent the proposal, and a task to follow up on Friday.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-relaticle-mcp",
+        name: "Relaticle",
+        description:
+          "Companies, people, opportunities, tasks and notes, over Relaticle's MCP server with browser sign-in or a personal access token.",
+        iconUrl: "https://relaticle.com/web-app-manifest-512x512.png",
+        server: {
+          name: "relaticle",
+          transport: "http",
+          url: "https://mcp.relaticle.com",
+          auth: [
+            { id: "relaticle-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "relaticle-token",
+              kind: "key",
+              label: "Access token",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "Access token",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "Relaticle avatar menu › Access Tokens",
+                },
+              ],
+              docsUrl: "https://relaticle.com/developers/mcp/any-mcp-client",
+              docsLabel: "Get a token",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://relaticle.com",
+    privacyPolicyUrl: "https://relaticle.com/privacy-policy",
+    termsUrl: "https://relaticle.com/terms-of-service",
     skills: [],
   },
   restream: {

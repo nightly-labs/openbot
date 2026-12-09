@@ -1269,6 +1269,12 @@
       "detailSha256": "5e6b73d243de8808f833a02924b71a053f1eea344232be8ad160d3f60c08660b"
     },
     {
+      "slug": "relaticle",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "a5f959193e5f9c62acbd49603f922724bb68962cc0f33be8bf78ce750fc4a9c3"
+    },
+    {
       "slug": "restream",
       "version": "1.0.0",
       "featured": false,
