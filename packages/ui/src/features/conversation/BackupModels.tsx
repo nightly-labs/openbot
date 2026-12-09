@@ -538,6 +538,7 @@ function sameOptions(previous: readonly BackupModelOption[], next: readonly Back
       return (
         other !== undefined &&
         option.key === other.key &&
+        option.choice.providerAccountId === other.choice.providerAccountId &&
         option.choice.reasoningEffort === other.choice.reasoningEffort &&
         option.model === other.model &&
         option.account === other.account &&
