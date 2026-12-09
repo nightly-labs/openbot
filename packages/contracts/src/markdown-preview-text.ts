@@ -1,7 +1,7 @@
 import { Marked, type Token, type Tokens } from "marked";
 import { attachmentReferenceAt } from "./attachment-references";
 import { blockChatMath, chatMathBlockStart, chatMathStart, inlineChatMath } from "./chat-math";
-import { chatTagReferences, expandChatTagReferences } from "./chat-tag-references";
+import { chatTagReferenceAt, expandChatTagReferences } from "./chat-tag-references";
 
 const markdown = new Marked({
   gfm: true,
@@ -30,10 +30,11 @@ const markdown = new Marked({
       level: "inline",
       start: (source) => source.indexOf("@["),
       tokenizer(source) {
+        if (!source.startsWith("@[")) return undefined;
         const file = attachmentReferenceAt(source);
         if (file) return { type: "chatTag", raw: file.marker, text: file.name };
-        const reference = chatTagReferences(source)[0];
-        if (reference?.start !== 0) return undefined;
+        const reference = chatTagReferenceAt(source);
+        if (!reference) return undefined;
         const raw = source.slice(0, reference.end);
         const text = reference.kind === "quote" ? `“${reference.name}”` : expandChatTagReferences(raw);
         return { type: "chatTag", raw, text };
@@ -42,6 +43,7 @@ const markdown = new Marked({
   ],
 });
 
+const PREVIEW_SOURCE_LIMIT = 4096;
 const WORD_CHARACTER = /[\p{L}\p{N}]/u;
 
 function plainText(token: Token, lineBreak = " "): string {
@@ -89,12 +91,15 @@ export function isWordStarEmphasis(token: Token, before: string, after: string):
 }
 
 export function markdownPreviewText(body: string): string {
-  return markdown
-    .lexer(body)
+  const clipped = body.length > PREVIEW_SOURCE_LIMIT;
+  const excerpt = clipped ? body.slice(0, PREVIEW_SOURCE_LIMIT) : body;
+  const text = markdown
+    .lexer(excerpt)
     .map((token) => plainText(token))
     .join(" ")
     .replace(/\s+/gu, " ")
     .trim();
+  return clipped && text ? `${text}…` : text;
 }
 
 export function markdownImageName(alt: string, url: string): string {
