@@ -652,6 +652,7 @@ import {
 } from "@openbot/contracts/team-protocol/thread-message-search-v1";
 import { UI_BLOCK_PREVIEW_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-preview-edit-v1";
 import { USAGE_CREDITS_CAPABILITY, USAGE_CREDITS_ROUTES } from "@openbot/contracts/team-protocol/usage-credits-v1";
+import { USAGE_LIMIT_EVENT_CAPABILITY } from "@openbot/contracts/team-protocol/usage-limit-event-v1";
 import {
   TEAM_APP_VERSION_HEADER,
   TEAM_CAPABILITIES_HEADER,
@@ -19805,6 +19806,47 @@ try {
         !withoutCapability.events.some(isSwitchError),
       {
         with: withCapability.events.filter(isSwitchError),
+        without: withoutCapability.events.map((event) => event.type),
+      },
+    );
+  }
+
+  {
+    const limitReached = {
+      type: "usage-limit-reached" as const,
+      agentId: "agent-ada",
+      provider: "claude" as const,
+      resetsAt: 1_900_000_000,
+      agentCount: 2,
+    };
+    const isLimitReached = (event: DynamicRecord) => event.type === "usage-limit-reached";
+    const emitLimitReached = () => {
+      for (const listener of agentEventListeners) listener(limitReached);
+    };
+    const withCapability = await openEventSocket([USAGE_LIMIT_EVENT_CAPABILITY]);
+    const withoutCapability = await openEventSocket(null);
+    let limitArrived = false;
+    for (let attempt = 0; attempt < 20 && !limitArrived; attempt += 1) {
+      emitLimitReached();
+      limitArrived = await withCapability.arrived(isLimitReached, 250);
+    }
+    emitLimitReached();
+    for (const listener of agentEventListeners)
+      listener({ type: "conversation-invalidated", agentId: "agent-ada", revision: 91_002 });
+    const barrier = await withoutCapability.arrived(
+      (event) => event.type === "conversation-invalidated" && event.revision === 91_002,
+      5_000,
+    );
+    withCapability.socket.close();
+    withoutCapability.socket.close();
+    check(
+      "a provider usage limit reaches a client with usage-limit-event-v1 with the provider, the reset time and the agent count, and no client without it",
+      limitArrived &&
+        withCapability.events.filter(isLimitReached).every((event) => isDeepStrictEqual(event, limitReached)) &&
+        barrier &&
+        !withoutCapability.events.some(isLimitReached),
+      {
+        with: withCapability.events.filter(isLimitReached),
         without: withoutCapability.events.map((event) => event.type),
       },
     );
