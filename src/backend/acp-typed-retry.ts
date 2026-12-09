@@ -51,7 +51,7 @@ export function retryRefusedRequestsTyped(stream: Stream): Stream {
           return;
         }
         pending.delete(id);
-        if (retry.refusal && "error" in message) {
+        if (retry.refusal && "error" in message && message.error.code === INVALID_PARAMS) {
           controller.enqueue(retry.refusal);
           return;
         }

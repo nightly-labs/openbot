@@ -2305,13 +2305,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             threadRef = thread;
             providerResult(
               yield* Effect.result(
-                this.#plainRefusal(
-                  this.#configuration.applyConfig(
-                    thread,
-                    this.#requestedModel(params),
-                    getString(params, "effort"),
-                    this.#models,
-                  ),
+                this.#configuration.applyConfig(
+                  thread,
+                  this.#requestedModel(params),
+                  getString(params, "effort"),
+                  this.#models,
                 ),
               ),
             );
