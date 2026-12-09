@@ -36,6 +36,7 @@ import type {
   AgentTask,
   AgentTaskInput,
   AgentTaskLimitSettings,
+  AgentTaskPage,
   AgentTaskReadState,
   AgentTasksSnapshot,
   AgentTemplatePreview,
@@ -132,6 +133,7 @@ import type {
   PinnedMessagesSnapshot,
   QueuedMessageReceipt,
   QueueSnapshot,
+  ReadAgentTaskPageInput,
   RemoteAgentImportResult,
   RemoteInstanceTransferResult,
   RemoveNotificationExceptionInput,
@@ -834,6 +836,7 @@ export interface MobileWorkspaceContextValue {
   canPinMessages: (serverId: string) => boolean;
   canAskSideQuestion: (serverId: string) => boolean;
   canBranchThreads: (serverId: string) => boolean;
+  canPageThreads: (serverId: string) => boolean;
   canUseWorkflows: (serverId: string) => boolean;
   listWorkflows: (serverId: string) => Promise<WorkflowSummary[]>;
   loadWorkflow: (workflowId: string, serverId: string) => Promise<WorkflowDetail>;
@@ -871,6 +874,7 @@ export interface MobileWorkspaceContextValue {
   loadAgentTasks: (agentId: string, serverId: string) => Promise<AgentTasksSnapshot>;
   loadAttentionQueue: (serverId: string) => Promise<AttentionQueueSnapshot>;
   loadAgentTaskConversation: (input: AgentTaskInput, serverId: string) => Promise<ConversationSnapshot>;
+  loadOlderAgentTaskMessages: (input: ReadAgentTaskPageInput, serverId: string) => Promise<AgentTaskPage>;
   startAgentTask: (
     input: { agentId: string; text: string; attachmentDraftIds?: string[]; clientMessageId: string },
     serverId: string,
@@ -976,6 +980,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canPinMessages"
   | "canAskSideQuestion"
   | "canBranchThreads"
+  | "canPageThreads"
   | "canUseWorkflows"
   | "canUseWorkflowGitHub"
   | "canUseWorkflowChats"

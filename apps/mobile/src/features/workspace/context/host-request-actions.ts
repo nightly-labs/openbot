@@ -114,6 +114,7 @@ import {
   withAgentThreadBranches,
 } from "@openbot/contracts/team-protocol/agent-thread-branches-v1";
 import { AGENT_THREAD_FILES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-files-v1";
+import { AGENT_THREAD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-pages-v1";
 import { AGENT_THREAD_READS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
 import { AGENT_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import { AGENT_UPDATE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-update-v1";
@@ -447,6 +448,7 @@ import {
   readAgentMemories,
   readAgentMemorySelection,
   readAgentTask,
+  readAgentThreadPage,
   renameAgentThread,
   runQueuedMessageAsAgentTask,
   sendAgentTaskMessage,
@@ -543,6 +545,7 @@ type HostRequestActions = Pick<
   | "loadAgentTasks"
   | "loadAttentionQueue"
   | "loadAgentTaskConversation"
+  | "loadOlderAgentTaskMessages"
   | "startAgentTask"
   | "runQueuedMessageAsTask"
   | "sendAgentTaskMessage"
@@ -830,6 +833,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canPinMessages: (serverId) => has(serverId, MESSAGE_PINS_CAPABILITY),
     canAskSideQuestion: (serverId) => has(serverId, SIDE_QUESTION_CAPABILITY),
     canBranchThreads: (serverId) => has(serverId, AGENT_THREAD_BRANCHES_CAPABILITY),
+    canPageThreads: (serverId) => has(serverId, AGENT_THREAD_PAGES_CAPABILITY),
     canUseWorkflows: (serverId) => has(serverId, WORKFLOWS_CAPABILITY),
     canUseWorkflowGitHub: (serverId) =>
       has(serverId, WORKFLOWS_CAPABILITY) && has(serverId, WORKFLOWS_GITHUB_CAPABILITY),
@@ -1590,6 +1594,13 @@ export function createHostRequestActions({
         listAttentionQueue(capabilityApi(serverId, ATTENTION_QUEUE_CAPABILITY, "mobile.agent.attention.unsupported")),
       ),
     loadAgentTaskConversation: async (input, serverId) => runTeamRequest(readAgentTask(tasksApi(serverId), input)),
+    loadOlderAgentTaskMessages: async (input, serverId) =>
+      runTeamRequest(
+        readAgentThreadPage(
+          capabilityApi(serverId, AGENT_THREAD_PAGES_CAPABILITY, "mobile.chat.threads.unsupported"),
+          input,
+        ),
+      ),
     startAgentTask: async (input, serverId) =>
       runTeamRequest(startAgentTask(threadMessageApi(serverId, input.attachmentDraftIds), input)),
     runQueuedMessageAsTask: async (input, serverId) =>
