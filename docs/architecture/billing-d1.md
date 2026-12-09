@@ -279,6 +279,8 @@ delete on the main D1 fails with `billing_d1_moved`.
 
    Then make sure that `SELECT bypass FROM billing_d1_capture WHERE id = 1` gives 0. While `bypass`
    is 1, the main fence does not refuse a billing write.
+   Do the same for `apps_d1_capture` when the apps truth is also `APPS_DB`
+   ([Apps D1](apps-d1.md#manual-user-delete-after-the-cutover)).
 
 ### Cost and risk
 
