@@ -1209,9 +1209,10 @@ export class DrainScheduler {
                   ? { clientTurnId: randomUUID() }
                   : {}),
                 answerOptional:
-                  delivery.sender.kind === "agent" &&
-                  delivery.expectsReply === false &&
-                  (!delivery.replyToMessageId || this.#mailbox.followsUpOwnAnswer(delivery)),
+                  planNote !== undefined ||
+                  (delivery.sender.kind === "agent" &&
+                    delivery.expectsReply === false &&
+                    (!delivery.replyToMessageId || this.#mailbox.followsUpOwnAnswer(delivery))),
                 wakeAfterCommands: inOwnChat(providerThreadId),
                 ...this.#threads.writeAreasParam(agent, client),
                 input: inputForThread(providerThreadId),
