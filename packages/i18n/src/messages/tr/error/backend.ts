@@ -349,7 +349,7 @@ export const messages = {
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider}, {name} MCP sunucusunu kullanamıyor, çünkü {tool} aracının giriş biçimini {provider} desteklemiyor. {provider} ajanları {name} olmadan çalışır. Diğer sağlayıcılara sahip ajanlar onu kullanmaya devam edebilir.",
   "error.backend.mcpServerToolCheckPending":
-    "{name} araç listesini zamanında göndermediği için {provider} ajanları bu sohbette {name} MCP sunucusunu kullanmıyor. Sonraki sohbet, hazır olduğunda {name} sunucusunu kullanır.",
+    "{name} araç listesini zamanında göndermediği için {provider} ajanları bu sohbette {name} MCP sunucusunu kullanmıyor. OpenBot araçlarını kontrol ettikten sonra sonraki bir sohbet {name} sunucusunu kullanabilir.",
   "error.backend.mcpServerStartAbandoned":
     "{provider}, sunucu başlamadan beklemeyi bıraktı. Bu yüzden ajanları bu sunucunun araçlarını almıyor.",
   "error.backend.mcpServerStoppedDuringCall": "MCP sunucusu bu çağrıya yanıt vermeden durdu.",

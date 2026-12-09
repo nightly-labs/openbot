@@ -304,7 +304,7 @@ export const messages = {
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} 无法使用 MCP 服务器 {name}，因为它的工具 {tool} 的输入格式不受 {provider} 支持。{provider} 智能体会在没有 {name} 的情况下工作。使用其他提供方的智能体仍可使用它。",
   "error.backend.mcpServerToolCheckPending":
-    "由于 {name} 没有及时发送工具列表，{provider} 智能体不会在此聊天中使用 MCP 服务器 {name}。{name} 就绪后，下一次聊天会使用它。",
+    "由于 {name} 没有及时发送工具列表，{provider} 智能体不会在此聊天中使用 MCP 服务器 {name}。OpenBot 检查完它的工具后，之后的聊天可以使用 {name}。",
   "error.backend.mcpServerStartAbandoned": "服务器启动前 {provider} 已停止等待，因此其智能体无法获得此服务器的工具。",
   "error.backend.mcpServerStoppedDuringCall": "MCP 服务器在响应此次调用前停止了。",
   "error.backend.mcpToolSchemaRefused":

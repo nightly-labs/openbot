@@ -684,6 +684,10 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
       yield* Effect.forkIn(
         findRecursiveMcpTool(server, MUSE_SCHEMA_CHECK_LIMIT_MS).pipe(
           Effect.onExit((done) => {
+            if (Exit.hasInterrupts(done)) {
+              if (checks.get(key) === check) checks.delete(key);
+              return Deferred.interrupt(check.tool);
+            }
             const found = Exit.isSuccess(done) ? done.value : undefined;
             check.until = Date.now() + (found === undefined ? MUSE_SCHEMA_CHECK_RETRY_MS : MUSE_SCHEMA_CHECK_KEEP_MS);
             return Deferred.succeed(check.tool, found ?? null);

@@ -73,7 +73,7 @@ function schemaResources(schema: unknown): SchemaResources {
       }
     }
     bases.set(node, here);
-    if (typeof node.$anchor === "string") keep(`${here}#${node.$anchor}`, node);
+    if (typeof node.$anchor === "string") keep(`${here}#${safeDecode(node.$anchor)}`, node);
     for (const [key, value] of Object.entries(node)) {
       if (DATA_KEYS.has(key)) continue;
       if (SCHEMA_MAPS.has(key) && isDynamicRecord(value)) {
@@ -87,6 +87,12 @@ function schemaResources(schema: unknown): SchemaResources {
 }
 
 function refTarget(ref: string, base: string, resources: SchemaResources): RefTarget | undefined {
+  const target = resolvedRef(ref, base, resources);
+  if (target !== undefined || !ref.startsWith("#/") || base === ROOT_URI) return target;
+  return resolvedRef(ref, ROOT_URI, resources);
+}
+
+function resolvedRef(ref: string, base: string, resources: SchemaResources): RefTarget | undefined {
   const hashAt = ref.indexOf("#");
   const fragment = hashAt === -1 ? "" : ref.slice(hashAt + 1);
   const uri = withoutFragment(hashAt === -1 ? ref : ref.slice(0, hashAt), base);
