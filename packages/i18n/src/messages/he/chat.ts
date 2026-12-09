@@ -128,6 +128,7 @@ export const messages = {
   "chat.awaiting.limited": "{name} ממתין למגבלת שימוש",
   "chat.awaiting.dismiss": "הסתרת הרשימה הזו",
   "chat.awaiting.stop": "עצירה",
+  "chat.awaiting.openChannel": "פתיחת הערוץ",
   "chat.waits.label": "המתנות פתוחות",
   "chat.waits.title": { one: "המתנה פתוחה אחת", two: "שתי המתנות פתוחות", other: "{count} המתנות פתוחות" },
   "chat.waits.active": "{state}: {note}",

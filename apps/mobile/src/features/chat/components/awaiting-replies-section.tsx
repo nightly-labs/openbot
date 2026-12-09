@@ -27,6 +27,7 @@ export function AwaitingRepliesSection({
   onHide,
   onOpenReply,
   onOpenAgent,
+  onOpenChannel,
 }: {
   rows: readonly AwaitingReply[];
   agents: readonly MobileAgent[];
@@ -34,6 +35,7 @@ export function AwaitingRepliesSection({
   onHide: () => void;
   onOpenReply: ((deliveryId: string) => void) | undefined;
   onOpenAgent: (agentId: string) => void;
+  onOpenChannel: (channelId: string) => void;
 }) {
   const { t, sourceText } = useText();
   const [secondaryColor, primaryColor] = useCSSVariable(["--openbot-text-grouped-secondary", "--openbot-text-primary"]);
@@ -62,10 +64,18 @@ export function AwaitingRepliesSection({
           const agent = agents.find((candidate) => candidate.id === row.agentId);
           const deliveryId = row.deliveryId;
           const wait = row.wait;
+          const channel = row.channel;
+          const preview = channel
+            ? channel.agentIds.flatMap((id) => agents.find((candidate) => candidate.id === id)?.name ?? []).join(", ")
+            : row.preview;
           return (
             <SettingsRow
               key={row.id}
-              {...(deliveryId && onOpenReply ? { onPress: () => onOpenReply(deliveryId) } : {})}
+              {...(channel
+                ? { onPress: () => onOpenChannel(channel.id) }
+                : deliveryId && onOpenReply
+                  ? { onPress: () => onOpenReply(deliveryId) }
+                  : {})}
               leading={
                 agent ? (
                   <BloubAvatarThumbnail
@@ -107,7 +117,7 @@ export function AwaitingRepliesSection({
                 )
               }
             >
-              <Typography>{agentName(row.agentId)}</Typography>
+              <Typography>{channel ? channel.name : agentName(row.agentId)}</Typography>
               {wait ? (
                 <Typography type="body-sm" className="text-warning-text">
                   {t(AGENT_WAIT_STATE[wait.reason])}
@@ -117,14 +127,14 @@ export function AwaitingRepliesSection({
                 <Typography.Paragraph type="body-sm" numberOfLines={1} className="text-grouped-secondary">
                   {sourceText(wait.detail)}
                 </Typography.Paragraph>
-              ) : row.preview ? (
+              ) : preview ? (
                 <Typography.Paragraph
                   type="body-sm"
                   numberOfLines={2}
                   className="text-grouped-secondary"
-                  style={lineDirectionStyle(row.preview)}
+                  style={lineDirectionStyle(preview)}
                 >
-                  {row.preview}
+                  {preview}
                 </Typography.Paragraph>
               ) : null}
             </SettingsRow>

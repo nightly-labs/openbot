@@ -733,6 +733,7 @@ export function ConversationComposer() {
                 title={channel ? t("chat.awaiting.subtasks") : undefined}
                 onDismiss={dismissAwaitingReplies}
                 onOpenAgent={openWaitingAgent}
+                onOpenChannel={channel ? undefined : props.onOpenChannel}
                 onSteer={
                   props.activeTurnId && !channel && steers() && !steerRefused() ? props.onSteerQueuedMessage : undefined
                 }

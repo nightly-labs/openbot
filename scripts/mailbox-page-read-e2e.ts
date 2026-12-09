@@ -240,7 +240,13 @@ try {
     conversation,
     routines,
     scope: () => scope,
-    hooks: { emit: () => {}, emitError: () => {}, queueHold: () => null, threadRequestsChanged: () => {} },
+    hooks: {
+      emit: () => {},
+      emitError: () => {},
+      queueHold: () => null,
+      channelRequests: () => [],
+      threadRequestsChanged: () => {},
+    },
   });
   const reader = new ConversationReader({
     store,

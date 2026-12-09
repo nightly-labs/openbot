@@ -126,6 +126,7 @@ export const messages = defineMessages("chat", {
   "chat.awaiting.limited": "{name} waits for a usage limit",
   "chat.awaiting.dismiss": "Hide this list",
   "chat.awaiting.stop": "Stop",
+  "chat.awaiting.openChannel": "Open channel",
   "chat.waits.label": "Open waits",
   "chat.waits.title": { one: "{count} open wait", other: "{count} open waits" },
   "chat.waits.active": "{state}: {note}",

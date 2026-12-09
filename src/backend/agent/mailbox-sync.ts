@@ -6,6 +6,7 @@ import {
   type ConversationMessage,
   type ConversationSnapshot,
   modelSwitchReason,
+  type QueueChannelRequest,
   type QueueDeliveryStatus,
   type QueueHold,
   type QueueSnapshot,
@@ -35,6 +36,7 @@ export interface MailboxSyncHooks {
   emit(event: AgentEvent): void;
   emitError(code: string, error: unknown, agentId?: string): void;
   queueHold(agentId: string): QueueHold | null;
+  channelRequests(agentId: string): QueueChannelRequest[];
   threadRequestsChanged(agentId: string): void;
 }
 
@@ -241,7 +243,9 @@ export class MailboxSync {
   }
 
   queueSnapshot(agentId: string): QueueSnapshot {
-    return this.withHold(this.#mailbox.listQueue(agentId));
+    const queue = this.withHold(this.#mailbox.listQueue(agentId));
+    const channelRequests = this.#hooks.channelRequests(agentId);
+    return channelRequests.length ? { ...queue, channelRequests } : queue;
   }
 
   withHold(queue: QueueSnapshot): QueueSnapshot {

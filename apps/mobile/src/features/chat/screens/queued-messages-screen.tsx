@@ -57,6 +57,7 @@ function UploadRow({ pending }: { pending: QueuedUpload }) {
 }
 
 const CHAT_ROUTE = "chat/[agentId]";
+const CHANNEL_ROUTE = "channel/[channelId]";
 
 export function QueuedMessagesScreen() {
   const { t, format } = useText();
@@ -95,6 +96,9 @@ export function QueuedMessagesScreen() {
             : undefined
         }
         onOpenAgent={(teammateId) => sheetStack?.dispatch(StackActions.replace(CHAT_ROUTE, { agentId: teammateId }))}
+        onOpenChannel={(channelId) =>
+          sheetStack?.dispatch(StackActions.replace(CHANNEL_ROUTE, { channelId, serverId: queue?.serverId }))
+        }
       />
       {count > 0 ? (
         <SettingsSection title={t("mobile.chat.queue.waitingTitle")}>

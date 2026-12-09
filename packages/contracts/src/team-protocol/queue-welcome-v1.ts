@@ -10,10 +10,12 @@ export function supportsQueueWelcome(protocol: number | null | undefined, capabi
 }
 
 export function withQueueWelcome<T>(projected: T, source: unknown): T {
-  if (!isDynamicRecord(projected) || !Array.isArray(projected.deliveries)) return projected;
-  if (!isDynamicRecord(source) || source.welcome === undefined) return projected;
+  if (!isDynamicRecord(projected) || !Array.isArray(projected.deliveries) || !isDynamicRecord(source)) return projected;
+  const requests =
+    source.channelRequests === undefined ? projected : { ...projected, channelRequests: source.channelRequests };
+  if (source.welcome === undefined) return requests;
   if (source.welcome !== true) throw new Error("Invalid queue welcome flag.");
-  return { ...projected, welcome: true };
+  return { ...requests, welcome: true };
 }
 
 export function withQueueEventWelcome<T>(projected: T, source: unknown): T {

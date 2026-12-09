@@ -147,11 +147,36 @@ export function queueHoldWorker(hold: QueueHold | null | undefined): string | nu
   return hold?.reason === "channel-task" ? hold.agentId : null;
 }
 
+export const QUEUE_CHANNEL_REQUEST_STATES = ["asked", "working"] as const;
+
+export interface QueueChannelRequest {
+  id: string;
+  channelId: string;
+  channelName: string;
+  taskId: string | null;
+  agentIds: string[];
+  state: (typeof QUEUE_CHANNEL_REQUEST_STATES)[number];
+}
+
 export interface QueueSnapshot {
   agentId: string;
   deliveries: QueueDelivery[];
   hold?: QueueHold | null;
   welcome?: true;
+  channelRequests?: QueueChannelRequest[];
+}
+
+function isQueueChannelRequest(value: unknown): value is QueueChannelRequest {
+  return (
+    isDynamicRecord(value) &&
+    isIdentifier(value.id) &&
+    isIdentifier(value.channelId) &&
+    isBoundedString(value.channelName, INPUT_LIMITS.agentTitle) &&
+    (value.taskId === null || isIdentifier(value.taskId)) &&
+    Array.isArray(value.agentIds) &&
+    value.agentIds.every(isIdentifier) &&
+    isOneOf(QUEUE_CHANNEL_REQUEST_STATES, value.state)
+  );
 }
 
 export function isQueueSnapshot(value: unknown): value is QueueSnapshot {
@@ -161,7 +186,9 @@ export function isQueueSnapshot(value: unknown): value is QueueSnapshot {
     Array.isArray(value.deliveries) &&
     value.deliveries.every(isQueueDelivery) &&
     (value.hold === undefined || value.hold === null || isQueueHold(value.hold)) &&
-    (value.welcome === undefined || value.welcome === true)
+    (value.welcome === undefined || value.welcome === true) &&
+    (value.channelRequests === undefined ||
+      (Array.isArray(value.channelRequests) && value.channelRequests.every(isQueueChannelRequest)))
   );
 }
 
