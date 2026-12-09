@@ -116,6 +116,10 @@ interface AvatarPreviewOptions {
   transition?: PlushTransition;
 }
 
+// The Skia canvas has nothing on screen for its first frames. The still picture stays under it
+// that long so the avatar never blinks out when motion starts (opening a chat, coming back).
+const CANVAS_WARM_MS = 160;
+
 export const BloubAvatarPreview = memo(function BloubAvatarPreview(
   props: Omit<BloubAvatarProps, "agentId"> & AgentPhotoProps & AvatarPreviewOptions,
 ) {
@@ -185,6 +189,17 @@ const PlushAvatar = memo(function PlushAvatar({
   const showStill = useCallback(() => setStillShown(true), []);
   if (!settling && stillShown) setStillShown(false);
   if (settling && stillShown && saturated) setLive(false);
+  const [warming, setWarming] = useState(live);
+  const [wasLive, setWasLive] = useState(live);
+  if (wasLive !== live) {
+    setWasLive(live);
+    setWarming(live);
+  }
+  useEffect(() => {
+    if (!warming) return;
+    const timer = setTimeout(() => setWarming(false), CANVAS_WARM_MS);
+    return () => clearTimeout(timer);
+  }, [warming]);
   const appearanceStyle = useAnimatedStyle(() => ({ opacity: appearance.get().opacity }));
   const saturation = useDerivedValue(() => appearance.get().saturation);
   const drawn = size * PLUSH_BODY_SCALE;
@@ -216,7 +231,7 @@ const PlushAvatar = memo(function PlushAvatar({
           </FlatBreath>
         ) : (
           <>
-            {settling || !live ? <View style={StyleSheet.absoluteFill}>{picture}</View> : null}
+            {settling || !live || warming ? <View style={StyleSheet.absoluteFill}>{picture}</View> : null}
             {live ? (
               <PlushCanvas
                 seed={shown.seed}

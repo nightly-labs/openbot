@@ -1756,6 +1756,10 @@ export const ChatMessageList = memo(function ChatMessageList({
   const reducedMotion = useReducedMotion();
   const textReveal = useMotionPreference("textReveal");
   const animateMessages = isFocused && online && appActive;
+  // The activity line keeps its look while the app is in the background. Tying it to appActive
+  // swapped the avatar to its idle still picture on leaving and back to the moving canvas on
+  // return, which showed as a blink every time the app came back. Animations pause by themselves.
+  const animateActivity = isFocused && online;
   const watchesArrivals = animateMessages && historyState === "ready" && !catchingUp;
   const replyHaptics = useReplyHaptics(watchesArrivals && motion.responseVisible);
   const conversationKey = JSON.stringify([target.serverId, target.kind, target.id]);
@@ -2330,12 +2334,12 @@ export const ChatMessageList = memo(function ChatMessageList({
       label: activityLabel,
       accessibilityLabel: `${activityAgent?.name ?? target.name}: ${activityLabel}`,
       agent: activityAgent,
-      mood: animateMessages ? agentActivityMood(activity) : "idle",
+      mood: animateActivity ? agentActivityMood(activity) : "idle",
       online,
-      animateAvatar: animateMessages,
+      animateAvatar: animateActivity,
       onPress: onOpenTurn && turnId ? () => onOpenTurn(turnId) : undefined,
       shimmer:
-        animateMessages &&
+        animateActivity &&
         motion.historyVisible &&
         motion.responseVisible &&
         !reducedMotion &&
