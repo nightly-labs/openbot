@@ -314,6 +314,7 @@ export class PlanContinuation {
     earlierPlan: ConversationPlan | null;
     answer: string | undefined;
     finishCheck?: FinishCheckMode;
+    planCheck?: boolean;
     nextStep?: boolean;
     origin?: string | undefined;
     worked: boolean;
@@ -386,7 +387,7 @@ export class PlanContinuation {
     if (open.length > 0 && mode !== "only") {
       if (chained && previous.kind !== "nextStep" && previous.kind !== "finishCheck" && !progressed) return STOPPED;
       if (
-        mode === "allowed" &&
+        input.planCheck === true &&
         answer.length > 0 &&
         !stoppedBeforeNextStep(input.answer) &&
         !leavesWorkUndone(input.answer)

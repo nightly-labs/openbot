@@ -3701,16 +3701,10 @@ export class TurnLifecycle {
       const heldNoAnswerNotice = turnShowsResult ? undefined : this.#heldNoAnswerNotice(requestTurnIds);
       const checkedAnswer =
         latestAssistant?.text ?? (heldNoAnswerNotice !== undefined && toolSteps.length > 0 ? "" : undefined);
-      const checksOpenPlan =
-        continueMode === "allowed" && turnPlan?.steps.some((step) => step.status !== "completed") === true;
       const finishCheck: FinishCheckMode =
         checkedAnswer === undefined ||
         this.#hooks.checkFinish === undefined ||
-        (toolSteps.length === 0 &&
-          !leavesWorkUndone(checkedAnswer) &&
-          !awaitsEarlierRequest &&
-          origin === null &&
-          !checksOpenPlan)
+        (toolSteps.length === 0 && !leavesWorkUndone(checkedAnswer) && !awaitsEarlierRequest && origin === null)
           ? "no"
           : continueMode;
       const proposed =
@@ -3724,6 +3718,8 @@ export class TurnLifecycle {
               earlierPlan: earlierPlanOf(snapshot.messages, turnId),
               answer: latestAssistant?.text,
               finishCheck,
+              planCheck:
+                continueMode === "allowed" && checkedAnswer !== undefined && this.#hooks.checkFinish !== undefined,
               nextStep: !awaitsEarlierRequest,
               origin: origin?.delivery.id,
               worked: toolSteps.length > 0,
