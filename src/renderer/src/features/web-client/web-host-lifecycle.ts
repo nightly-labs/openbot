@@ -98,7 +98,10 @@ export function createWebHostLifecycle(options: {
         } else if (status.error === "plan_ended") {
           options.setIssue("plan_ended");
           options.suspend();
-        } else options.setIssue("wake_failed");
+        } else {
+          expired = true;
+          options.setIssue("wake_failed");
+        }
         return;
       }
       if (step === "provider_limit" || status?.state === "stopped") void runTeamEffect(hosted.wake(id));

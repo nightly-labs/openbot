@@ -1779,6 +1779,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       if (status.sleeping) {
         this.#connections.setHostedSleep(serverId, "sleeping");
       } else {
+        if (status.error !== "plan_ended") this.#hostedStartExpired.add(serverId);
         this.#connections.setHostedSleep(serverId, null);
         this.#connections.setHostedIssue(serverId, status.error === "plan_ended" ? "plan_ended" : "wake_failed");
         if (status.error === "plan_ended") this.#events.suspendReconnect(serverId);
