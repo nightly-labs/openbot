@@ -21,20 +21,33 @@ export type AgentStep =
 
 const STEPS_MAX_HEIGHT = 220;
 const THOUGHT_TEXT_CACHE_LIMIT = 500;
-const thoughtTexts = new Map<string, { text: string; plain: string }>();
+const thoughtTexts = new Map<string, { text: string; preview: string; full: string | undefined }>();
 const expandedThoughts = new Set<string>();
 
-export function thoughtStepText(id: string, text: string): string {
+function cachedThought(id: string, text: string) {
   const cached = thoughtTexts.get(id);
-  if (cached?.text === text) return cached.plain;
-  const plain = markdownPreviewText(isLongText(text) ? longTextPreview(text) : text);
+  if (cached?.text === text) return cached;
+  const long = isLongText(text);
+  const preview = markdownPreviewText(long ? longTextPreview(text) : text);
+  const full = !long ? preview : preview ? undefined : markdownPreviewText(text);
+  const entry = { text, preview: preview || (full ?? ""), full };
   thoughtTexts.delete(id);
   if (thoughtTexts.size >= THOUGHT_TEXT_CACHE_LIMIT) {
     const oldest = thoughtTexts.keys().next().value;
     if (oldest !== undefined) thoughtTexts.delete(oldest);
   }
-  thoughtTexts.set(id, { text, plain });
-  return plain;
+  thoughtTexts.set(id, entry);
+  return entry;
+}
+
+export function thoughtStepText(id: string, text: string): string {
+  return cachedThought(id, text).preview;
+}
+
+function thoughtFullText(id: string, text: string): string {
+  const entry = cachedThought(id, text);
+  entry.full ??= markdownPreviewText(text);
+  return entry.full;
 }
 
 const MEMORY_ACTION_LABEL = {
@@ -143,7 +156,7 @@ function ThoughtStep(props: { id: string; text: string; live: boolean }) {
   const foldable = () => !props.live && isLongText(props.text);
   const shown = createMemo(() =>
     isLongText(props.text) && (props.live || expanded())
-      ? markdownPreviewText(props.text)
+      ? thoughtFullText(props.id, props.text)
       : thoughtStepText(props.id, props.text),
   );
   const expandedState = () => (expanded() ? "true" : "false");
