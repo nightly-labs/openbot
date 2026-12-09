@@ -582,6 +582,7 @@ export const messages = {
   "mobile.chat.activity.waitingForBrowser": "브라우저에서 확인을 기다리는 중",
   "mobile.chat.activity.responding": "답변하는 중…",
   "mobile.chat.activity.thinking": "생각하는 중…",
+  "mobile.chat.activity.starting": "{provider} 시작 중…",
   "mobile.chat.thinking.titleLive": "생각하는 중",
   "mobile.chat.thinking.titleDone": "{duration} 동안 생각함",
   "mobile.chat.thinking.summary": "{duration} 동안 생각함 · {steps}",

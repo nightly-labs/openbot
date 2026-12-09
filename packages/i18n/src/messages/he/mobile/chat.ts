@@ -592,6 +592,7 @@ export const messages = {
   "mobile.chat.activity.waitingForBrowser": "ממתין לך בדפדפן",
   "mobile.chat.activity.responding": "משיב…",
   "mobile.chat.activity.thinking": "חושב…",
+  "mobile.chat.activity.starting": "מפעיל את {provider}…",
   "mobile.chat.thinking.titleLive": "חושב",
   "mobile.chat.thinking.titleDone": "חשב במשך {duration}",
   "mobile.chat.thinking.summary": "חשב במשך {duration} · {steps}",

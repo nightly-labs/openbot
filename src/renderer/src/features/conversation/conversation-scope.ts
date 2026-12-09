@@ -581,6 +581,7 @@ export function createConversationViewScope(props: ConversationProps) {
     shownMessages: () => scroll.shownMessages(),
     agentActivityLabels: resources.agentActivityLabels,
     turnRuntimes: resources.turnRuntimes,
+    providerName: () => agentProviderName(),
   });
   const {
     renderedAgentActivity,
