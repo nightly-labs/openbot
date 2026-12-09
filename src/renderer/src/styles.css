@@ -61,6 +61,7 @@
 @import "@openbot/ui/features/workflows/workflows.css";
 @import "@openbot/ui/features/usage/agent-usage-report.css";
 @import "@openbot/ui/features/usage/usage-machine-meter.css";
+@import "@openbot/ui/features/usage/usage-savings.css";
 @import "./features/usage/usage.css";
 @import "./features/schedule/schedule.css";
 @import "@openbot/ui/components/search-picker.css";

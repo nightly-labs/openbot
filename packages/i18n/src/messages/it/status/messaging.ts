@@ -5,6 +5,8 @@ export const messages = {
   "status.messaging.working": "Ci sto lavorando…",
   "status.messaging.queued": "In attesa che finisca una richiesta precedente. La risposta arriva qui.",
   "status.messaging.busy": "Ci sono troppe richieste in attesa. Riprova più tardi.",
+  "status.messaging.requestRefused":
+    "Un messaggio di {name} non ha raggiunto l'agente perché c'erano troppe richieste in attesa. Invialo di nuovo quando l'agente è libero.",
   "status.messaging.failed":
     "OpenBot non è riuscito a completare questa richiesta. I dettagli sono sull'host di OpenBot.",
   "status.messaging.noAnswer": "OpenBot ha finito senza una risposta scritta.",
