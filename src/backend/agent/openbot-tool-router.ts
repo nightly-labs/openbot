@@ -3728,7 +3728,9 @@ export class OpenBotToolRouter {
       ),
     );
     const fromRecipient = [...held].filter(
-      (requestId) => this.#mailbox.requestSenderAgentId(requestId) === recipientAgentIds[0],
+      (requestId) =>
+        this.#mailbox.requestSenderAgentId(requestId) === recipientAgentIds[0] &&
+        !this.#mailbox.hasTaskAnswerFrom(agentId, requestId),
     );
     return fromRecipient.length === 1 ? fromRecipient : [];
   }

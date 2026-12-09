@@ -1502,7 +1502,7 @@ export class MailboxStore {
     const holders = this.#requestHolders();
     return this.openRequestsHeldByTask(agentId, taskId).filter(
       (requestId) =>
-        !this.heldByTask(agentId, requestId, new Set([taskId]), holders) &&
+        !this.stillHeldByTask(agentId, requestId, new Set([taskId]), holders) &&
         !this.#answeredInReportTurn(agentId, taskId, requestId),
     );
   }
@@ -1548,12 +1548,30 @@ export class MailboxStore {
     exceptTaskIds: ReadonlySet<string> = new Set(),
     holders: ReadonlyMap<string, ReadonlySet<string>> = this.#requestHolders(),
   ): boolean {
-    const taskIds = [...(holders.get(`${agentId}:${requestId}`) ?? [])].filter((taskId) => !exceptTaskIds.has(taskId));
     return (
-      taskIds.length > 0 &&
-      !this.hasReplyFrom(agentId, requestId) &&
-      taskIds.some((taskId) => this.taskStillWorks(agentId, taskId))
+      !this.hasReplyFrom(agentId, requestId) && this.#heldByWorkingTask(agentId, requestId, exceptTaskIds, holders)
     );
+  }
+
+  stillHeldByTask(
+    agentId: string,
+    requestId: string,
+    exceptTaskIds: ReadonlySet<string>,
+    holders: ReadonlyMap<string, ReadonlySet<string>> = this.#requestHolders(),
+  ): boolean {
+    return (
+      !this.hasTaskAnswerFrom(agentId, requestId) && this.#heldByWorkingTask(agentId, requestId, exceptTaskIds, holders)
+    );
+  }
+
+  #heldByWorkingTask(
+    agentId: string,
+    requestId: string,
+    exceptTaskIds: ReadonlySet<string>,
+    holders: ReadonlyMap<string, ReadonlySet<string>>,
+  ): boolean {
+    const taskIds = [...(holders.get(`${agentId}:${requestId}`) ?? [])].filter((taskId) => !exceptTaskIds.has(taskId));
+    return taskIds.some((taskId) => this.taskStillWorks(agentId, taskId));
   }
 
   #answeredKeys(): ReadonlySet<string> {

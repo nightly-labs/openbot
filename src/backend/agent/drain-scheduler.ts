@@ -1651,7 +1651,7 @@ export class DrainScheduler {
           .filter(
             (requestId) =>
               !this.#mailbox.hasTaskAnswerFrom(recipientAgentId, requestId) &&
-              !this.#mailbox.heldByTask(recipientAgentId, requestId, new Set([context.senderTaskId ?? ""])),
+              !this.#mailbox.stillHeldByTask(recipientAgentId, requestId, new Set([context.senderTaskId ?? ""])),
           )
           .flatMap((requestId) => this.#mailbox.requestSenderAgentId(requestId) ?? []),
       ),
