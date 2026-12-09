@@ -234,12 +234,19 @@ function carriesHandoff(item: DynamicRecord): boolean {
   );
 }
 
-function safetyBlockText(providerId: AgentProviderId, reason: string, dropped: boolean): string {
-  const provider = agentProviderName(providerId);
-  if (providerId === "claude")
+function claudeSafetyBlockText(provider: string, dropped: boolean, inChannel: boolean): string {
+  if (inChannel)
     return dropped
-      ? sourceText("error.provider.claudeSafetyBlocked", { provider })
-      : sourceText("error.provider.claudeSafetyBlockedKept", { provider });
+      ? sourceText("error.provider.claudeSafetyBlockedChannel", { provider })
+      : sourceText("error.provider.claudeSafetyBlockedChannelKept", { provider });
+  return dropped
+    ? sourceText("error.provider.claudeSafetyBlocked", { provider })
+    : sourceText("error.provider.claudeSafetyBlockedKept", { provider });
+}
+
+function safetyBlockText(providerId: AgentProviderId, reason: string, dropped: boolean, inChannel: boolean): string {
+  const provider = agentProviderName(providerId);
+  if (providerId === "claude") return claudeSafetyBlockText(provider, dropped, inChannel);
   return dropped
     ? sourceText("error.provider.codexSafetyBlocked", { provider, reason })
     : sourceText("error.provider.codexSafetyBlockedKept", { provider, reason });
@@ -902,7 +909,7 @@ export class TurnLifecycle {
         this.#failoverTurns.delete(turnId);
         if (failover) this.#showFailoverError(turn.agentId, turn.threadId, failover);
         else if (compactionFailure) this.#showFailoverError(turn.agentId, turn.threadId, compactionFailure);
-        this.#showKeptSafetyBlock(turn.agentId, turnId);
+        this.#showKeptSafetyBlock(turn.agentId, turn.threadId, turnId);
         continue;
       }
       this.#attention.clearForTurn(turn.threadId, turnId, false);
@@ -1048,6 +1055,14 @@ export class TurnLifecycle {
     const channelId = this.#conversation.channelForThread(threadId);
     if (channelId !== null) return channelLane(channelId);
     return this.#hooks.inMessagingLane(agentId, threadId) ? MESSAGING_LANE : null;
+  }
+
+  #inChannel(agentId: string, threadId: string | null): boolean {
+    if (threadId === null) return false;
+    const channelId =
+      this.#conversation.channelForThread(threadId) ??
+      this.#conversation.channelForThread(this.#conversation.publicThreadId(agentId, threadId));
+    return channelId !== null;
   }
 
   #planContinues(
@@ -3219,6 +3234,7 @@ export class TurnLifecycle {
             threadId,
             turnId,
             reportedError ?? "",
+            this.#inChannel(agentId, threadId),
           )
         : null;
       const limited = status === "failed" && this.#limitedTurns.has(turnId);
@@ -4004,7 +4020,7 @@ export class TurnLifecycle {
     const running = this.#runningTurns.get(turnId);
     const runningThreadId = running?.threadId ?? threadId;
     if (running) this.#keepTurnTiming(turnId, running);
-    this.#showKeptSafetyBlock(agentId, turnId);
+    this.#showKeptSafetyBlock(agentId, runningThreadId, turnId);
     this.#runningTurns.delete(turnId);
     this.#turnPlanMarks.delete(turnId);
     this.#turnRetries.delete(turnId);
@@ -4171,6 +4187,7 @@ export class TurnLifecycle {
     threadId: string,
     turnId: string,
     reason: string,
+    inChannel: boolean,
   ) {
     const dropped =
       client !== null &&
@@ -4191,16 +4208,16 @@ export class TurnLifecycle {
             return Effect.succeed(false);
           }),
         ));
-    return safetyBlockText(provider, reason, dropped);
+    return safetyBlockText(provider, reason, dropped, inChannel);
   });
 
-  #showKeptSafetyBlock(agentId: string, turnId: string): void {
+  #showKeptSafetyBlock(agentId: string, threadId: string | null, turnId: string): void {
     const provider = this.#safetyBlockedTurns.get(turnId);
     if (!provider) return;
     this.#safetyBlockedTurns.delete(turnId);
     this.#hooks.emitError(
       "agent_error",
-      safetyBlockText(provider, this.#turnErrors.get(turnId) ?? "", false),
+      safetyBlockText(provider, this.#turnErrors.get(turnId) ?? "", false, this.#inChannel(agentId, threadId)),
       agentId,
       {
         causeCode: "content_blocked",

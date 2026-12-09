@@ -504,6 +504,10 @@ export const messages = {
     "{provider} hat diese Nachricht wegen seiner Sicherheitsregeln blockiert. Der Agent sieht diese Nachricht jetzt nicht mehr, daher hält sie deine nächsten Nachrichten nicht auf. Sende deine Anfrage erneut mit anderen Worten.",
   "error.provider.claudeSafetyBlockedKept":
     "{provider} hat diese Nachricht wegen seiner Sicherheitsregeln blockiert. Wenn {provider} auch deine nächsten Nachrichten blockiert, starte einen neuen Chat.",
+  "error.provider.claudeSafetyBlockedChannel":
+    "{provider} hat diese Nachricht wegen seiner Sicherheitsregeln blockiert. Der Agent sieht diese Nachricht jetzt nicht mehr. Auch frühere Nachrichten in diesem Kanal können eine Blockierung auslösen. Wenn {provider} auch deine nächsten Nachrichten blockiert, öffne die Kanaleinstellungen und wähle Neue Unterhaltung. Die Mitglieder vergessen dann die früheren Nachrichten, aber du siehst sie weiterhin.",
+  "error.provider.claudeSafetyBlockedChannelKept":
+    "{provider} hat diese Nachricht wegen seiner Sicherheitsregeln blockiert. Auch frühere Nachrichten in diesem Kanal können eine Blockierung auslösen. Wenn {provider} auch deine nächsten Nachrichten blockiert, öffne die Kanaleinstellungen und wähle Neue Unterhaltung. Die Mitglieder vergessen dann die früheren Nachrichten, aber du siehst sie weiterhin.",
   "error.provider.codexAudioRefused":
     "Dieses Modell kann kein Audio anhören, darum hat es den Ton in diesem Chat nicht akzeptiert. OpenBot hat eine neue Codex-Sitzung mit dem Chatverlauf gestartet. Um fortzufahren, sende deine Anfrage erneut und bitte den Agenten, ohne den Ton zu arbeiten. Um Ton zu prüfen, wähle im Modellmenü des Agenten ein Modell, das Audio anhören kann.",
   "error.provider.codexAccountSettingsUnreadable":

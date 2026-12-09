@@ -494,6 +494,10 @@ export const messages = {
     "{provider} bloqueó este mensaje por sus reglas de seguridad. El agente ya no ve este mensaje, así que no detiene tus próximos mensajes. Envía tu solicitud de nuevo con otras palabras.",
   "error.provider.claudeSafetyBlockedKept":
     "{provider} bloqueó este mensaje por sus reglas de seguridad. Si {provider} también bloquea tus próximos mensajes, inicia un nuevo chat.",
+  "error.provider.claudeSafetyBlockedChannel":
+    "{provider} bloqueó este mensaje por sus reglas de seguridad. El agente ya no ve este mensaje. Los mensajes anteriores de este canal también pueden causar un bloqueo. Si {provider} también bloquea tus próximos mensajes, abre Ajustes del canal y selecciona Nueva conversación. Los miembros olvidan entonces los mensajes anteriores, pero tú los sigues viendo.",
+  "error.provider.claudeSafetyBlockedChannelKept":
+    "{provider} bloqueó este mensaje por sus reglas de seguridad. Los mensajes anteriores de este canal también pueden causar un bloqueo. Si {provider} también bloquea tus próximos mensajes, abre Ajustes del canal y selecciona Nueva conversación. Los miembros olvidan entonces los mensajes anteriores, pero tú los sigues viendo.",
   "error.provider.codexAudioRefused":
     "Este modelo no puede escuchar audio, por eso no aceptó el sonido de este chat. OpenBot inició una nueva sesión de Codex con el historial del chat. Para continuar, envía tu solicitud de nuevo y pide al agente que trabaje sin el sonido. Para revisar el sonido, selecciona en el menú de modelos del agente un modelo que pueda escuchar audio.",
   "error.provider.codexAccountSettingsUnreadable":

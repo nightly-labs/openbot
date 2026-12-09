@@ -433,6 +433,10 @@ export const messages = {
     "{provider} 因其安全規則攔截了此訊息。智慧體現在看不到此訊息，因此它不會阻止你後續的訊息。請換一種說法重新發送你的請求。",
   "error.provider.claudeSafetyBlockedKept":
     "{provider} 因其安全規則攔截了此訊息。如果 {provider} 也攔截你後續的訊息，請開始新對話。",
+  "error.provider.claudeSafetyBlockedChannel":
+    "{provider} 因其安全規則攔截了此訊息。智慧體現在看不到此訊息。此頻道中之前的訊息也可能導致攔截。如果 {provider} 也攔截你後續的訊息，請開啟頻道設定並選擇「新對話」。成員隨後會忘記之前的訊息，但你仍能看到它們。",
+  "error.provider.claudeSafetyBlockedChannelKept":
+    "{provider} 因其安全規則攔截了此訊息。此頻道中之前的訊息也可能導致攔截。如果 {provider} 也攔截你後續的訊息，請開啟頻道設定並選擇「新對話」。成員隨後會忘記之前的訊息，但你仍能看到它們。",
   "error.provider.codexAudioRefused":
     "此模型無法收聽音訊，因此未接受此聊天中的聲音。OpenBot 已使用聊天記錄開始新的 Codex 會話。要繼續，請重新發送你的請求，並讓智慧體在不使用聲音的情況下工作。要檢查聲音，請在智慧體的模型選單中選擇一個可以收聽音訊的模型。",
   "error.provider.codexAccountSettingsUnreadable":

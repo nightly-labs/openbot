@@ -491,6 +491,10 @@ export const messages = {
     "{provider}, güvenlik kuralları nedeniyle bu mesajı engelledi. Ajan artık bu mesajı görmüyor, bu yüzden mesaj sonraki mesajlarınızı durdurmaz. İsteğinizi farklı kelimelerle yeniden gönderin.",
   "error.provider.claudeSafetyBlockedKept":
     "{provider}, güvenlik kuralları nedeniyle bu mesajı engelledi. {provider} sonraki mesajlarınızı da engellerse yeni bir sohbet başlatın.",
+  "error.provider.claudeSafetyBlockedChannel":
+    "{provider}, güvenlik kuralları nedeniyle bu mesajı engelledi. Ajan artık bu mesajı görmüyor. Bu kanaldaki önceki mesajlar da engellemeye neden olabilir. {provider} sonraki mesajlarınızı da engellerse Kanal ayarları'nı açın ve Yeni konuşma'yı seçin. Üyeler o zaman önceki mesajları unutur, ancak siz onları görmeye devam edersiniz.",
+  "error.provider.claudeSafetyBlockedChannelKept":
+    "{provider}, güvenlik kuralları nedeniyle bu mesajı engelledi. Bu kanaldaki önceki mesajlar da engellemeye neden olabilir. {provider} sonraki mesajlarınızı da engellerse Kanal ayarları'nı açın ve Yeni konuşma'yı seçin. Üyeler o zaman önceki mesajları unutur, ancak siz onları görmeye devam edersiniz.",
   "error.provider.codexAudioRefused":
     "Bu model ses dinleyemez, bu yüzden bu sohbetteki sesi kabul etmedi. OpenBot, sohbet geçmişiyle yeni bir Codex oturumu başlattı. Devam etmek için isteğinizi yeniden gönderin ve ajandan ses olmadan çalışmasını isteyin. Sesi kontrol etmek için ajanın model menüsünde ses dinleyebilen bir model seçin.",
   "error.provider.codexAccountSettingsUnreadable":
