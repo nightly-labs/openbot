@@ -104,6 +104,7 @@ export const messages = {
   "error.agent.waitBeforeDeleteHistory":
     "Aspetta che il turno attivo e la coda finiscano prima di eliminare la cronologia.",
   "error.agent.compactContextUnavailable": "Questo agente non può compattare il suo contesto ora.",
+  "error.agent.compactContextNoSession": "L’agente non ha contesto da compattare in questa chat ora.",
   "error.agent.unknown": "Agente sconosciuto: {id}",
   "error.agent.onlyUserWidensSettings":
     "Solo l'utente può dare a un agente l'accesso completo o attivare il Controllo del computer. Chiedi all'utente di cambiarlo nelle impostazioni dell'agente.",

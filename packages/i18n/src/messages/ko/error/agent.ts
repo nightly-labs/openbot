@@ -97,6 +97,7 @@ export const messages = {
   "error.agent.waitBeforeCompactContext": "컨텍스트를 압축하기 전에 진행 중인 턴과 대기열이 끝날 때까지 기다려 주세요.",
   "error.agent.waitBeforeDeleteHistory": "기록을 삭제하기 전에 진행 중인 턴과 대기열이 끝날 때까지 기다려 주세요.",
   "error.agent.compactContextUnavailable": "이 에이전트는 지금 컨텍스트를 압축할 수 없어요.",
+  "error.agent.compactContextNoSession": "지금 이 채팅에는 에이전트가 압축할 컨텍스트가 없어요.",
   "error.agent.unknown": "알 수 없는 에이전트: {id}",
   "error.agent.onlyUserWidensSettings":
     "에이전트에게 전체 접근 권한을 주거나 컴퓨터 제어를 켤 수 있는 사람은 사용자뿐이에요. 사용자에게 에이전트 설정에서 변경해 달라고 요청하세요.",

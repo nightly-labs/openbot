@@ -83,6 +83,7 @@ export const messages = {
   "error.agent.waitBeforeCompactContext": "รอให้รอบที่กำลังทำงานและคิวเสร็จสิ้นก่อนย่อบริบท",
   "error.agent.waitBeforeDeleteHistory": "รอให้รอบที่กำลังทำงานและคิวเสร็จสิ้นก่อนลบประวัติ",
   "error.agent.compactContextUnavailable": "เอเจนต์นี้ย่อบริบทตอนนี้ไม่ได้",
+  "error.agent.compactContextNoSession": "ตอนนี้เอเจนต์ไม่มีบริบทให้บีบอัดในแชตนี้",
   "error.agent.unknown": "ไม่รู้จักเอเจนต์: {id}",
   "error.agent.onlyUserWidensSettings":
     "เฉพาะผู้ใช้เท่านั้นที่ให้สิทธิ์ “เข้าถึงเต็มรูปแบบ” หรือเปิด “ควบคุมคอมพิวเตอร์” ให้เอเจนต์ได้ ขอให้ผู้ใช้เปลี่ยนในการตั้งค่าของเอเจนต์",
