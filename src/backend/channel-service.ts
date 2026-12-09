@@ -2758,6 +2758,13 @@ export class ChannelService {
         this.hooks.quietRoutineRequest?.(requestId) !== true
       );
     };
+    const newestRevisionCopy = (original: ChannelMessage, revision: number): ChannelMessage =>
+      this.store
+        .messagesById(
+          channelId,
+          Array.from({ length: revision }, (_, earlier) => `${original.id}-revision-${earlier}`),
+        )
+        .reduce((newest, copy) => (copy.sequence > newest.sequence ? copy : newest), original);
     const messages: ChannelMessage[] = [];
     let provisional: boolean | undefined;
     const provisionalAnswers = () => {
@@ -2868,6 +2875,14 @@ export class ChannelService {
         original?.superseded && task?.revision === assignment.taskRevision
           ? `${entryId}-revision-${task.revision}`
           : entryId;
+      if (
+        original &&
+        messageId !== entryId &&
+        !message.questionPrompt &&
+        !existing(messageId) &&
+        newestRevisionCopy(original, assignment.taskRevision).message.status !== "streaming"
+      )
+        continue;
       if (messageId !== entryId && JSON.stringify(original?.message) === JSON.stringify(message)) continue;
       const value: ChannelMessage = {
         id: messageId,
