@@ -129,6 +129,10 @@ import {
   AGENT_THREAD_REQUESTS_ROUTES,
   withAgentThreadRequests,
 } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
+import {
+  AGENT_THREAD_UNREAD_CAPABILITY,
+  AGENT_THREAD_UNREAD_ROUTE,
+} from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { AGENT_THREADS_CAPABILITY, AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import { AGENT_TURN_RETRY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
 import {
@@ -271,6 +275,7 @@ import {
   decodeRemoteTaskPage,
   decodeRemoteTaskReadState,
   decodeRemoteTaskReadStates,
+  decodeRemoteTaskUnreadReads,
   decodeRemoteTaskWindow,
   decodeSidebarLayoutSnapshot,
   decodeSidebarPinsFromHost,
@@ -1636,6 +1641,18 @@ export function agentIpcHandlers({
             remoteServers.request(serverId, AGENT_THREAD_READS_ROUTES.list, decodeRemoteTaskReadStates, {
               method: "POST",
               body: { agentId },
+            }),
+          );
+        },
+      }),
+      listUnreadTaskReads: scopedQueryHandler({
+        local: () => host.listAgentTaskUnreadReads(),
+        remote: (serverId) => {
+          if (!remoteServers.supportsCapability(serverId, AGENT_THREAD_UNREAD_CAPABILITY)) taskRemoteUnsupported();
+          return runCauseEffect(
+            remoteServers.request(serverId, AGENT_THREAD_UNREAD_ROUTE, decodeRemoteTaskUnreadReads, {
+              method: "POST",
+              body: {},
             }),
           );
         },

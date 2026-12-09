@@ -190,6 +190,20 @@ export function isAgentTaskReadState(value: unknown): value is AgentTaskReadStat
   return isDynamicRecord(value) && isIdentifier(value.taskId) && isConversationReadState(value);
 }
 
+export interface AgentTaskUnreadReads {
+  agentId: string;
+  reads: AgentTaskReadState[];
+}
+
+export function isAgentTaskUnreadReads(value: unknown): value is AgentTaskUnreadReads {
+  return (
+    isDynamicRecord(value) &&
+    isIdentifier(value.agentId) &&
+    Array.isArray(value.reads) &&
+    value.reads.every(isAgentTaskReadState)
+  );
+}
+
 export function agentThreadTitle(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const title = value.trim();

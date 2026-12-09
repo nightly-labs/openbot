@@ -3607,6 +3607,18 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
             firstUnreadMessageId: null,
             throughMessageId: null,
           })),
+      listUnreadTaskReads: async () =>
+        [...tasks].flatMap(([agentId, agentTasks]) => {
+          const reads = agentTasks
+            .filter((task) => task.state !== "closed" && (taskUnread.get(task.id) ?? 0) > 0)
+            .map((task) => ({
+              taskId: task.id,
+              unreadCount: taskUnread.get(task.id) ?? 0,
+              firstUnreadMessageId: null,
+              throughMessageId: null,
+            }));
+          return reads.length > 0 ? [{ agentId, reads }] : [];
+        }),
       markTaskRead: async (input) => {
         findTask(input.agentId, input.taskId);
         taskUnread.delete(input.taskId);

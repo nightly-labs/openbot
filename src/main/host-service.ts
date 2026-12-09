@@ -6,6 +6,7 @@ import { createInviteUrl, selfHostedApiOrigin } from "@openbot/contracts/invite-
 import type {
   AgentEvent,
   AgentTaskReadState,
+  AgentTaskUnreadReads,
   AvatarImageInput,
   BranchAgentTaskInput,
   CentralAuthUser,
@@ -1475,6 +1476,14 @@ export class HostService extends EventEmitter<HostEvents> {
 
   listAgentTaskReads(agentId: string): AgentTaskReadState[] {
     return this.#options.agents.listTaskReads(agentId, this.#currentAgentReaderId());
+  }
+
+  listAgentTaskUnreadReads(): AgentTaskUnreadReads[] {
+    const readerId = this.#currentAgentReaderId();
+    return this.#options.agents.listAgents().flatMap((agent) => {
+      const reads = this.#options.agents.listTaskReads(agent.id, readerId).filter((read) => read.unreadCount > 0);
+      return reads.length > 0 ? [{ agentId: agent.id, reads }] : [];
+    });
   }
 
   markAgentTaskRead(input: MarkAgentTaskReadInput): AgentTaskReadState {

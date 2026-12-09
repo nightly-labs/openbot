@@ -2,10 +2,12 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AgentEvent,
   AgentTask,
+  AgentTaskReadState,
   AgentTasksSnapshot,
   ArchivedAgentTasksCursor,
   ConversationSnapshot,
 } from "@openbot/contracts/ipc";
+import { AGENT_THREAD_UNREAD_AGENT_LIMIT } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import type { AppTextKey } from "@openbot/i18n";
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
 import { currentText } from "@openbot/ui/text";
@@ -26,6 +28,10 @@ export type AgentTaskEvent = Extract<
       | "agent-thread-reads-changed";
   }
 >;
+
+function hasUnread(reads: readonly AgentTaskReadState[]): boolean {
+  return reads.some((read) => read.unreadCount > 0);
+}
 
 export function isAgentTaskEvent(event: { type: string }): event is AgentTaskEvent {
   return (
@@ -94,6 +100,8 @@ export interface AgentTasksOptions {
   available: () => boolean;
   editable: () => boolean;
   readable: () => boolean;
+  unreadListed?: () => boolean;
+  agentIds?: () => readonly string[];
   branchable: () => boolean;
   filesAccepted: () => boolean;
   repliable: () => boolean;
@@ -574,24 +582,65 @@ export function createAgentTasks(options: AgentTasksOptions) {
     });
   }
 
-  function loadUnread(agentId: string): void {
+  function applyReads(agentId: string, reads: readonly AgentTaskReadState[]): void {
+    setState((current) => {
+      const previous = current.unread[agentId] ?? {};
+      current.unread[agentId] = Object.fromEntries(
+        reads.map((read) => [read.taskId, marking.has(read.taskId) ? (previous[read.taskId] ?? 0) : read.unreadCount]),
+      );
+    });
+  }
+
+  function readUnread(agentId: string): Promise<readonly AgentTaskReadState[]> {
     const list = untrack(readable) ? port().listTaskReads : undefined;
-    if (!list) return;
+    if (!list) return Promise.resolve([]);
     const request = nextUnreadRequest(agentId);
-    void list(agentId)
+    return list(agentId)
       .then((reads) => {
-        if (!scopeIsCurrent() || unreadRequests.get(agentId) !== request) return;
-        setState((current) => {
-          const previous = current.unread[agentId] ?? {};
-          current.unread[agentId] = Object.fromEntries(
-            reads.map((read) => [
-              read.taskId,
-              marking.has(read.taskId) ? (previous[read.taskId] ?? 0) : read.unreadCount,
-            ]),
-          );
-        });
+        if (!scopeIsCurrent() || unreadRequests.get(agentId) !== request) return [];
+        applyReads(agentId, reads);
+        return reads;
       })
-      .catch(() => undefined);
+      .catch(() => []);
+  }
+
+  function loadUnread(agentId: string): void {
+    void readUnread(agentId);
+  }
+
+  async function readUnreadInTurns(agentIds: readonly string[], unread: Set<string>): Promise<void> {
+    const waiting = [...agentIds];
+    const next = async (): Promise<void> => {
+      const agentId = waiting.shift();
+      if (agentId === undefined || !scopeIsCurrent()) return;
+      if (hasUnread(await readUnread(agentId))) unread.add(agentId);
+      await next();
+    };
+    await Promise.all([next(), next()]);
+  }
+
+  async function loadAllUnread(agentIds: readonly string[]): Promise<void> {
+    const listAll = untrack(() => options.unreadListed?.() ?? false) ? port().listUnreadTaskReads : undefined;
+    const unread = new Set<string>();
+    if (listAll) {
+      const requests = new Map(agentIds.map((agentId) => [agentId, nextUnreadRequest(agentId)]));
+      const agents = await listAll().catch(() => undefined);
+      if (!agents || !scopeIsCurrent()) return;
+      const listed = new Map(agents.map((agent) => [agent.agentId, agent.reads]));
+      for (const [agentId, request] of requests) {
+        if (unreadRequests.get(agentId) !== request) continue;
+        const reads = listed.get(agentId) ?? [];
+        applyReads(agentId, reads);
+        if (hasUnread(reads)) unread.add(agentId);
+      }
+      if (agents.length >= AGENT_THREAD_UNREAD_AGENT_LIMIT)
+        await readUnreadInTurns(
+          agentIds.filter((agentId) => !listed.has(agentId)),
+          unread,
+        );
+    } else await readUnreadInTurns(agentIds, unread);
+    if (!scopeIsCurrent()) return;
+    for (const agentId of unread) if (!untrack(() => state.snapshots[agentId])) void loadTasks(agentId);
   }
 
   function unreadCount(task: AgentTask): number {
@@ -600,11 +649,31 @@ export function createAgentTasks(options: AgentTasksOptions) {
 
   const unreadTotals = createMemo(() => {
     const totals: Record<string, number> = {};
-    for (const agentId of Object.keys(state.unread)) {
-      const total = (state.snapshots[agentId]?.tasks ?? []).reduce((sum, task) => sum + unreadCount(task), 0);
+    for (const [agentId, reads] of Object.entries(state.unread)) {
+      const tasks = state.snapshots[agentId]?.tasks;
+      const total = tasks
+        ? tasks.reduce((sum, task) => sum + unreadCount(task), 0)
+        : Object.values(reads).reduce((sum, count) => sum + count, 0);
       if (total > 0) totals[agentId] = total;
     }
     return totals;
+  });
+
+  const allUnreadKey = createMemo(
+    () => ({
+      reload: options.reloadKey(),
+      shown: available() && readable(),
+      agentIds: options.agentIds?.() ?? [],
+    }),
+    {
+      equals: (before, after) =>
+        before.reload === after.reload &&
+        before.shown === after.shown &&
+        before.agentIds.join("\n") === after.agentIds.join("\n"),
+    },
+  );
+  createEffect(allUnreadKey, ({ shown, agentIds }) => {
+    if (shown && agentIds.length > 0) void loadAllUnread(agentIds);
   });
 
   function openTask(agentId: string, taskId: string): void {
@@ -896,6 +965,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
   }
 
   async function markAllTasksRead(agentId: string): Promise<void> {
+    if (!state.snapshots[agentId]) await loadTasks(agentId);
     const unread = (state.snapshots[agentId]?.tasks ?? []).filter((task) => unreadCount(task) > 0);
     await Promise.all(
       unread.map(async (task) => {

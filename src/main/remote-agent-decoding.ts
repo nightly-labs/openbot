@@ -9,6 +9,7 @@ import type {
   AgentStatus,
   AgentSummary,
   AgentTaskReadState,
+  AgentTaskUnreadReads,
   ClientAgentModelOption,
   ClientAgentSummary,
   DraftAttachment,
@@ -55,6 +56,7 @@ import {
   isAgentTaskPage,
   isAgentTaskReadState,
   isAgentTasksSnapshot,
+  isAgentTaskUnreadReads,
   isAgentTaskWindow,
   isArchivedAgentTasksPage,
   isAttachmentSummary,
@@ -105,6 +107,10 @@ export const decodeRemoteTaskReadState = guardedDecoder(isAgentTaskReadState, "r
 const decodeTaskReadStates = guardedListDecoder(isAgentTaskReadState, "remote thread read states");
 export function decodeRemoteTaskReadStates(value: unknown): AgentTaskReadState[] {
   return decodeTaskReadStates(decodeRecord(value, "remote thread reads").reads);
+}
+const decodeTaskUnreadReads = guardedListDecoder(isAgentTaskUnreadReads, "remote thread unread states");
+export function decodeRemoteTaskUnreadReads(value: unknown): AgentTaskUnreadReads[] {
+  return decodeTaskUnreadReads(decodeRecord(value, "remote thread unread").agents);
 }
 
 export function decodeDraftAttachment(value: unknown): DraftAttachment {
