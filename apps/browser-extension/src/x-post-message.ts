@@ -8,9 +8,11 @@ export function xPostMessage(payload: XReplyPayload): string {
   const target = payload.posts[payload.replyTo];
   const after = payload.posts.slice(payload.replyTo + 1);
   const parts = [payload.message.trim() || t("extension.x.message.empty")];
+  const unread = target !== undefined && !hasContent(target);
+  if (unread) parts.push(t("extension.x.message.unread"));
   if (before.length)
     parts.push(`${t("extension.x.message.before")}\n\n${before.map((post) => postBlock(post, true)).join("\n\n")}`);
-  if (target) parts.push(`${t("extension.x.message.answering")}\n\n${postBlock(target, false)}`);
+  if (target && !unread) parts.push(`${t("extension.x.message.answering")}\n\n${postBlock(target, false)}`);
   if (after.length)
     parts.push(`${t("extension.x.message.after")}\n\n${after.map((post) => postBlock(post, true)).join("\n\n")}`);
   const text = parts.join("\n\n");
@@ -19,6 +21,8 @@ export function xPostMessage(payload: XReplyPayload): string {
   const body = text.length > room ? `${text.slice(0, room - 1)}…` : text;
   return link ? `${body}\n\n${link}` : body;
 }
+
+const hasContent = (post: XPost) => Boolean(post.text.trim() || post.article.trim() || post.media.length || post.url);
 
 function postBlock(post: XPost, withLink: boolean): string {
   const { t, format } = currentText();

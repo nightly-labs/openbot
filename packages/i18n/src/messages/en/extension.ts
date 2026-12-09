@@ -91,6 +91,7 @@ export const messages = defineMessages("extension", {
   "extension.x.noAgent": "Install the X agent from the Marketplace on your server first.",
   "extension.x.message.empty": "Read this post from X.",
   "extension.x.message.answering": "The post that I answer on X:",
+  "extension.x.message.unread": "OpenBot could not read the post that I answer on X.",
   "extension.x.message.before": "Earlier in the conversation:",
   "extension.x.message.after": "The author continues:",
   "extension.x.message.article": "Article:",

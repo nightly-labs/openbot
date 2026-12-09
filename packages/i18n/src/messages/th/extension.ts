@@ -88,6 +88,7 @@ export const messages = {
   "extension.x.noAgent": "ติดตั้งเอเจนต์ X จากมาร์เก็ตเพลสบนเซิร์ฟเวอร์ของคุณก่อน",
   "extension.x.message.empty": "อ่านโพสต์นี้จาก X",
   "extension.x.message.answering": "โพสต์ที่ฉันตอบบน X:",
+  "extension.x.message.unread": "OpenBot อ่านโพสต์ที่ฉันตอบบน X ไม่ได้",
   "extension.x.message.before": "ก่อนหน้านี้ในบทสนทนา:",
   "extension.x.message.after": "ผู้เขียนเขียนต่อ:",
   "extension.x.message.article": "บทความ:",
