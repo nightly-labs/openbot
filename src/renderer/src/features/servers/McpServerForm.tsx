@@ -230,7 +230,7 @@ export function McpServerForm(props: McpServerFormProps) {
     }
     if (result.kind !== "sign-in" || !runs.canSignIn(state.draft)) return true;
     const signedIn = await signInDraft();
-    if (asksForSignInApp(signedIn)) return true;
+    if (props.tools.signIn()?.app && asksForSignInApp(signedIn)) return true;
     if (signedIn?.status === "failed")
       setState((current) => {
         current.error = signedIn.error;
