@@ -5289,13 +5289,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #catchOwnReply(thread: AcpThread, update: SessionUpdate): AcpTurn | null {
     const wake = this.#selfWakes.get(thread);
-    if (
-      !wake?.commands ||
-      this.#openingTurns.has(thread.id) ||
-      thread.needsResume ||
-      this.#heldHistoryReplay(thread.id)
-    )
-      return null;
+    if (!wake?.commands || this.#openingTurns.has(thread.id) || thread.needsResume) return null;
     if (this.#threads.get(thread.id) !== thread || ownReplyStep(update) === null) return null;
     wake.left -= 1;
     const turn = this.#beginTurn(thread, randomUUID(), { unprompted: false, answerOptional: true, wake: true });
