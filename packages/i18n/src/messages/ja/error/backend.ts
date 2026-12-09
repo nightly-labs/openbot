@@ -371,6 +371,8 @@ export const messages = {
     "MCP サーバー {name} のプログラムが OpenBot を実行しているコンピューターにインストールされていないため、OpenBot は起動できませんでした。そのコンピューターに {name} を提供するアプリをインストールするか、マーケットプレイス、アプリで {name} をオフにしてください。",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} は MCP サーバー {name} を使えません。ツール {tool} の入力形式に {provider} が対応していないためです。{provider} のエージェントは {name} なしで動作します。ほかのプロバイダーのエージェントは引き続き使えます。",
+  "error.backend.mcpServerToolNameUnsupported":
+    "{provider} は MCP サーバー {name} を使えません。{provider} がツール {tool} の名前を受け付けないためです。{provider} のエージェントは {name} なしで動作します。ほかのプロバイダーのエージェントは引き続き使えます。",
   "error.backend.mcpServerStartAbandoned":
     "サーバーが起動する前に {provider} が待つのをやめたため、{provider} のエージェントはこのサーバーのツールを使えません。",
   "error.backend.mcpServerStoppedDuringCall": "MCP サーバーがこの呼び出しに応答する前に停止しました。",

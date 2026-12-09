@@ -197,6 +197,7 @@ export interface AcpFlavor {
   enableMcpServers?(cwd: string, names: readonly string[]): void;
   mcpToolCallLimitMs?: number;
   mcpToolsFixedAtStart?: true;
+  checksMcpToolNames?: true;
   catalogAsMcpTools?: true;
   toolCallRunsHiddenMcpTools?: true;
   quietAnswerMarker?: true;
@@ -654,7 +655,7 @@ export const KIMI_ACP_FLAVOR: AcpFlavor = {
   messagePerId: true,
 };
 
-export const KIMI_CLI_ACP_FLAVOR: AcpFlavor = { ...KIMI_ACP_FLAVOR, toolNameInTitle: true };
+export const KIMI_CLI_ACP_FLAVOR: AcpFlavor = { ...KIMI_ACP_FLAVOR, toolNameInTitle: true, checksMcpToolNames: true };
 
 export const DEVIN_ACP_FLAVOR: AcpFlavor = {
   sessionNotFound: (error) =>

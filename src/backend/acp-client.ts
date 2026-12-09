@@ -123,6 +123,7 @@ import {
   type McpDropReporter,
   type McpEndpointSource,
   type McpReconnectSource,
+  type McpServerDrop,
   type McpServerSource,
   type McpToolRuntimeSource,
   mcpAgentParam,
@@ -130,6 +131,7 @@ import {
   usableMcpServers,
 } from "./mcp-provider-shapes";
 import { type RelayedMcpToolOutcome, type StdioMcpRelay, startStdioMcpRelay } from "./mcp-stdio-relay";
+import { McpToolCheck } from "./mcp-tool-check";
 import { PendingServerRequests } from "./pending-server-requests";
 import type { SpawnTarget } from "./process-confinement";
 import {
@@ -651,6 +653,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #probing = false;
   #promptAnswered = false;
   readonly #bridge = new LocalMcpBridge();
+  readonly #mcpToolNames = new McpToolCheck("invalidName", "unsupported_tool_name");
   readonly #sharedRelays = new Map<string, SharedStdioRelay>();
   #unclaimedMcpFailures: Array<AcpMcpServerFailure & { at: number }> = [];
   readonly #closedSessions = new Map<string, number>();
@@ -2136,14 +2139,17 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
                 ).pipe(toProviderClientOperationError),
               ),
             );
-            const handoff = acpMcpServers(
-              usable,
-              ownMcpServerNames,
-              this.#flavor.mcpServerName,
-              relaysStdio,
-              Math.max(0, (this.#flavor.mcpServerLimit ?? Number.POSITIVE_INFINITY) - mcp.servers.length),
+            const mcpServerLimit = Math.max(
+              0,
+              (this.#flavor.mcpServerLimit ?? Number.POSITIVE_INFINITY) - mcp.servers.length,
             );
-            this.options.reportMcpDrops?.(this.provider, handoff.dropped);
+            const offer = (servers: readonly UsableMcpServer[]) =>
+              acpMcpServers(servers, ownMcpServerNames, this.#flavor.mcpServerName, relaysStdio, mcpServerLimit);
+            const misnamed = this.#flavor.checksMcpToolNames
+              ? yield* this.#mcpToolNames.drops(usable, new Set(offer(usable).dropped.map((drop) => drop.name)))
+              : new Map<string, McpServerDrop>();
+            const handoff = offer(usable.filter((server) => !misnamed.has(server.config.id)));
+            this.options.reportMcpDrops?.(this.provider, [...handoff.dropped, ...misnamed.values()]);
             let given = handoff.servers;
             if (relaysStdio) {
               const relayed = providerResult(yield* Effect.result(this.#relayStdioMcpServers(given, cwd)));
