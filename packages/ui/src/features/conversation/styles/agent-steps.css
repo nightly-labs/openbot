@@ -239,14 +239,16 @@
   color: var(--openbot-text-muted);
 }
 
-.agent-step-failed {
+.agent-step-failed,
+.agent-step-thought {
   display: grid;
   min-width: 0;
   flex: 1 1 auto;
   justify-items: start;
 }
 
-.agent-step .agent-step-error-toggle {
+.agent-step .agent-step-error-toggle,
+.agent-step .agent-step-show-full {
   display: inline-flex;
   height: auto;
   align-items: center;

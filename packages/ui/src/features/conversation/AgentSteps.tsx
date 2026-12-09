@@ -2,13 +2,14 @@ import type { ConversationMemoryChange } from "@openbot/contracts/ipc";
 import { countConversationMemoryChanges } from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, createUniqueId, For, onSettled, Show, untrack } from "solid-js";
 import { Badge } from "../../badge";
 import { Button } from "../../button";
 import { Brain, ChevronRight, Puzzle, Sparkles } from "../../icons";
 import { type TextValue, useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
 import { ActivityShine } from "./ActivityShine";
+import { isLongText, longTextPreview } from "./long-text";
 import { useDuration } from "./Subagents";
 import { type TraceKeyboard, type TraceSpan, TraceWaterfallDialog } from "./TraceWaterfall";
 
@@ -19,6 +20,22 @@ export type AgentStep =
   | { id: string; kind: "memory-summary"; text: string };
 
 const STEPS_MAX_HEIGHT = 220;
+const THOUGHT_TEXT_CACHE_LIMIT = 500;
+const thoughtTexts = new Map<string, { text: string; plain: string }>();
+const expandedThoughts = new Set<string>();
+
+export function thoughtStepText(id: string, text: string): string {
+  const cached = thoughtTexts.get(id);
+  if (cached?.text === text) return cached.plain;
+  const plain = markdownPreviewText(isLongText(text) ? longTextPreview(text) : text);
+  thoughtTexts.delete(id);
+  if (thoughtTexts.size >= THOUGHT_TEXT_CACHE_LIMIT) {
+    const oldest = thoughtTexts.keys().next().value;
+    if (oldest !== undefined) thoughtTexts.delete(oldest);
+  }
+  thoughtTexts.set(id, { text, plain });
+  return plain;
+}
 
 const MEMORY_ACTION_LABEL = {
   saved: "chat.steps.saved",
@@ -74,7 +91,7 @@ export function AgentStepList(props: {
               data-focused={props.focus?.id === step().id ? "" : undefined}
             >
               <StepIcon kind={step().kind} />
-              <StepBody step={step()} newest={props.live && index() === props.steps.length - 1} />
+              <StepBody step={step()} live={props.live} newest={props.live && index() === props.steps.length - 1} />
             </li>
           )}
         </For>
@@ -83,17 +100,17 @@ export function AgentStepList(props: {
   );
 }
 
-function StepBody(props: { step: AgentStep; newest: boolean }) {
+function StepBody(props: { step: AgentStep; live: boolean; newest: boolean }) {
   const text = useText();
   const failure = () => (props.step.kind === "progress" && props.step.error ? props.step : undefined);
   return (
-    <Show when={failure()} fallback={stepBody(props.step, props.newest, text)}>
+    <Show when={failure()} fallback={stepBody(props.step, props.live, props.newest, text)}>
       {(step) => <FailedStep text={text.sourceText(step().text)} error={step().error} newest={props.newest} />}
     </Show>
   );
 }
 
-function stepBody(step: AgentStep, newest: boolean, text: TextValue): JSX.Element {
+function stepBody(step: AgentStep, live: boolean, newest: boolean, text: TextValue): JSX.Element {
   if (step.kind === "memory") {
     const change = step.change;
     return (
@@ -110,19 +127,57 @@ function stepBody(step: AgentStep, newest: boolean, text: TextValue): JSX.Elemen
       </span>
     );
   }
-  if (step.kind === "thinking") {
-    return (
-      <span class="agent-step-text" dir="auto">
-        {markdownPreviewText(step.text)}
-      </span>
-    );
-  }
+  if (step.kind === "thinking") return <ThoughtStep id={step.id} text={step.text} live={live} />;
   const label = text.sourceText(step.text);
   return (
     <span class={["agent-step-text", { "agent-activity-label": newest }]}>
       {label}
       {newest && <ActivityShine text={label} />}
     </span>
+  );
+}
+
+function ThoughtStep(props: { id: string; text: string; live: boolean }) {
+  const { t } = useText();
+  const [expanded, setExpanded] = createSignal(untrack(() => expandedThoughts.has(props.id)));
+  const foldable = () => !props.live && isLongText(props.text);
+  const shown = createMemo(() =>
+    isLongText(props.text) && (props.live || expanded())
+      ? markdownPreviewText(props.text)
+      : thoughtStepText(props.id, props.text),
+  );
+  const expandedState = () => (expanded() ? "true" : "false");
+  const label = () => t(expanded() ? "chat.message.showLess" : "chat.message.showFull");
+  const toggle = () => {
+    const next = !expanded();
+    if (next) expandedThoughts.add(props.id);
+    else expandedThoughts.delete(props.id);
+    setExpanded(next);
+  };
+  return (
+    <Show
+      when={foldable()}
+      fallback={
+        <span class="agent-step-text" dir="auto">
+          {shown()}
+        </span>
+      }
+    >
+      <div class="agent-step-thought">
+        <span class="agent-step-text" dir="auto">
+          {shown()}
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          class="agent-step-show-full"
+          aria-expanded={expandedState()}
+          onClick={toggle}
+        >
+          {label()}
+        </Button>
+      </div>
+    </Show>
   );
 }
 
