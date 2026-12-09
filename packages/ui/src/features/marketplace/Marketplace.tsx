@@ -56,6 +56,15 @@ function viewTitle(scope: MarketplaceScope, view: MarketplaceView, fallback: str
   }
 }
 
+function markGroupBarStuck(scroll: HTMLElement): void {
+  const bar = scroll.querySelector(".marketplace-skill-group-bar");
+  const stuck =
+    bar !== null &&
+    scroll.scrollTop > 0 &&
+    Math.abs(bar.getBoundingClientRect().top - scroll.getBoundingClientRect().top) <= 1;
+  scroll.toggleAttribute("data-group-bar-stuck", stuck);
+}
+
 function MarketplaceHeader(props: { scope: MarketplaceScope }) {
   const { t } = useText();
   const stack = () => props.scope.nav.state.stack;
@@ -104,7 +113,10 @@ function MarketplaceWindow(props: MarketplaceProps) {
   const lists = createBrowseLists(scope);
   let body: HTMLDivElement | undefined;
   const fades = createScrollFades();
-  const frameObserver = new ResizeObserver(() => fades.measure());
+  const frameObserver = new ResizeObserver(() => {
+    fades.measure();
+    if (body) markGroupBarStuck(body);
+  });
   onCleanup(() => {
     fades.stop();
     frameObserver.disconnect();
@@ -163,7 +175,9 @@ function MarketplaceWindow(props: MarketplaceProps) {
         }}
         onScroll={() => {
           fades.measure();
-          if (body) remember({ top: body.scrollTop });
+          if (!body) return;
+          markGroupBarStuck(body);
+          remember({ top: body.scrollTop });
         }}
       >
         <div class="marketplace-frame" ref={(element) => frameObserver.observe(element)}>

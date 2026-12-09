@@ -260,6 +260,19 @@
   background: var(--window-glass-card);
 }
 
+:root[data-openbot-window-glass] .app-window .marketplace-skill-group-bar {
+  border-bottom-color: transparent;
+  background: transparent;
+}
+
+:root[data-openbot-window-glass]
+  .app-window
+  .skills-marketplace-body[data-group-bar-stuck]
+  .marketplace-skill-group-bar {
+  border-bottom-color: var(--openbot-border);
+  background: var(--window-glass-card);
+}
+
 :root[data-openbot-window-glass] .app-window .settings-page-content .settings-modal-scroll-frame::before {
   background: linear-gradient(to bottom, var(--window-glass-card) 28%, transparent 100%);
 }
@@ -271,7 +284,7 @@
 :root[data-openbot-window-glass]
   .app-window
   :is(
-    .marketplace-skill-group-bar,
+    .skills-marketplace-body[data-group-bar-stuck] .marketplace-skill-group-bar,
     .agent-instructions-bar,
     .tasks-page:not([data-empty]) > .tasks-page-scroll[data-composer-stuck] .tasks-page-composer.composer-wrap,
     .trace-row[data-parent],
