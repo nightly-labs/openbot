@@ -484,7 +484,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
                   size="sm"
                   type="button"
                   disabled={!speechReady()}
-                  onClick={() => void props.store.listen(t("settings.voice.speech.sample"))}
+                  onClick={() => void props.store.listen()}
                 >
                   <Show when={speech().listening} fallback={<Play size={14} aria-hidden="true" />}>
                     <Square size={14} aria-hidden="true" />

@@ -6,7 +6,10 @@ import {
   isLocalSpeechModelId,
   isSpeechLanguage,
   LOCAL_SERVER_ID,
+  localSpeechModel,
+  localSpeechModelReads,
   type SpeechKeyProvider,
+  type SpeechLanguage,
   type SpeechModelId,
   type SpeechModelStatus,
   type SpeechSettings,
@@ -22,6 +25,8 @@ import {
   type WhisperLanguage,
   type XaiSpeechVoice,
 } from "@openbot/contracts/ipc";
+import { writtenInChinese } from "@openbot/contracts/speech-language";
+import { translateFor } from "@openbot/i18n";
 import { toast } from "@openbot/ui";
 import { currentText } from "@openbot/ui/text";
 import { createEffect, createStore } from "solid-js";
@@ -297,9 +302,14 @@ export function createSettingsVoiceStore(active: () => boolean) {
   }
 
   function localSpeechModelMissing(): boolean {
-    const phase = state.speech.status?.phase;
+    const status = state.speech.status;
     const modelId = state.speech.settings?.modelId;
-    return modelId !== undefined && isLocalSpeechModelId(modelId) && (phase === "missing" || phase === "error");
+    return (
+      modelId !== undefined &&
+      isLocalSpeechModelId(modelId) &&
+      status?.modelId === modelId &&
+      (status.phase === "missing" || status.phase === "error")
+    );
   }
 
   function setSpeechModel(modelId: SpeechModelId): void {
@@ -308,6 +318,7 @@ export function createSettingsVoiceStore(active: () => boolean) {
       void voicePort()
         .voice.getSpeechModelStatus()
         .then((status) => {
+          if (state.speech.settings?.modelId !== modelId) return;
           setSpeechStatus(status);
           if (state.speech.settings?.readReplies && !state.server?.routes.speech && localSpeechModelMissing())
             downloadSpeech();
@@ -354,17 +365,30 @@ export function createSettingsVoiceStore(active: () => boolean) {
     });
   }
 
-  async function listen(sample: string): Promise<void> {
+  function listenSample(): { text: string; language: SpeechLanguage | null } {
+    const { t, locale } = currentText();
+    const text = t("settings.voice.speech.sample");
+    const current = locale();
+    const own = isSpeechLanguage(current) ? current : null;
+    const modelId = state.speech.settings?.modelId;
+    const model = modelId === undefined || state.server?.routes.speech ? undefined : localSpeechModel(modelId);
+    if (!model) return { text, language: own ?? "en" };
+    if (own === null ? model.readsChinese && writtenInChinese(text) : localSpeechModelReads(model, own))
+      return { text, language: own };
+    return { text: translateFor("en")("settings.voice.speech.sample"), language: "en" };
+  }
+
+  async function listen(): Promise<void> {
     if (state.speech.listening) {
       stopSpeech();
       return;
     }
-    const locale = currentText().locale();
+    const sample = listenSample();
     setState((draft) => {
       draft.speech.listening = true;
     });
     try {
-      await readAloud(sample, isSpeechLanguage(locale) ? locale : "en");
+      await readAloud(sample.text, sample.language);
     } catch (error) {
       fail(error, "settings.voice.speech.listenFailed");
     } finally {

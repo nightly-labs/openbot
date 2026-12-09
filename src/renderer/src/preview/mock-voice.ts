@@ -81,16 +81,16 @@ export function createMockVoice(options: MockVoiceOptions, { emit, schedule }: M
     progress: null,
     message: null,
   });
+  const selectedLocalSpeech = (): LocalSpeechModelId =>
+    isLocalSpeechModelId(speechSettings.modelId) ? speechSettings.modelId : SPEECH_MODEL_ID;
   const localSpeechStatuses = new Map<LocalSpeechModelId, SpeechModelStatus>(
     LOCAL_SPEECH_MODEL_IDS.map((modelId) => [
       modelId,
-      options.speechModelReady && modelId === SPEECH_MODEL_ID
+      options.speechModelReady && modelId === selectedLocalSpeech()
         ? { modelId, phase: "ready", progress: 100, message: null }
         : missingSpeech(modelId),
     ]),
   );
-  const selectedLocalSpeech = (): LocalSpeechModelId =>
-    isLocalSpeechModelId(speechSettings.modelId) ? speechSettings.modelId : SPEECH_MODEL_ID;
   const localSpeechStatus = (modelId: LocalSpeechModelId): SpeechModelStatus =>
     localSpeechStatuses.get(modelId) ?? missingSpeech(modelId);
   const speechListeners = new Set<Listener<SpeechModelStatus>>();

@@ -239,7 +239,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
     const speakerId = speakerFor(model.modelId, input.voice ?? settings.voice);
     const startedAt = Date.now();
     const speech = Effect.gen({ self: this }, function* () {
-      const status = yield* this.getModelStatus();
+      const status = this.#runtimeMissing() ?? (yield* model.getStatus());
       if (status.phase !== "ready")
         return yield* new VoiceOperationError({
           cause: new Error(status.message ?? sourceText("error.voice.speech.modelRequired")),
@@ -273,7 +273,8 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
     const startedAt = Date.now();
     yield* this.#requests.withPermit(
       Effect.gen({ self: this }, function* () {
-        const status = yield* this.getModelStatus();
+        if (this.#preferences.get().modelId !== model.modelId) return;
+        const status = this.#runtimeMissing() ?? (yield* model.getStatus());
         if (status.phase !== "ready") return;
         yield* this.#request(model, "", "en", 0, true).pipe(
           Effect.tap(() => Effect.sync(() => logger.info(`Speech model loaded in ${Date.now() - startedAt}ms.`))),
