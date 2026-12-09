@@ -132,6 +132,23 @@ serveFakeAcpAgent(
           );
         return;
       }
+      if (text === "retry-out-of-memory") {
+        for (let attempt = 2; attempt <= 6; attempt += 1)
+          setTimeout(
+            () => {
+              if (attempt > 2) retryNotice(peer, sessionId, null);
+              retryNotice(
+                peer,
+                sessionId,
+                attempt,
+                "Insufficient Memory (00000008:kIOGPUCommandBufferCallbackErrorOutOfMemory)",
+                "provider.internal",
+              );
+            },
+            rateRetryMs * (attempt - 1),
+          );
+        return;
+      }
       if (text === "compact-slow") {
         grokCompaction(peer, sessionId, "auto_compact_started");
         setTimeout(() => {
