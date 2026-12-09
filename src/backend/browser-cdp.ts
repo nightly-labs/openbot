@@ -1085,12 +1085,13 @@ export class BrowserCdpEngine {
     });
     contents.debugger.on("detach", () => {
       this.#clearDebuggerSessions();
-      this.#restoreLocation();
+      this.#restoreEmulation();
     });
   }
 
-  #restoreLocation(): void {
-    if (!this.#location || this.#disposed || this.#closing || this.#contents.isDestroyed()) return;
+  #restoreEmulation(): void {
+    if (!this.#location && !this.#environment) return;
+    if (this.#disposed || this.#closing || this.#contents.isDestroyed()) return;
     Effect.runFork(this.#leaseEffect(() => Effect.void, false).pipe(Effect.ignore));
   }
 
