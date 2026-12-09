@@ -13,7 +13,7 @@ import { queryKeys } from "@/features/workspace/model/query-keys";
 const NO_READS: ReadonlyMap<string, AgentTaskReadState> = new Map();
 const NO_READ_LIST: readonly AgentTaskReadState[] = [];
 
-export type ThreadUnreadByAgent = Readonly<Record<string, readonly AgentTaskReadState[]>>;
+type ThreadUnreadByAgent = Readonly<Record<string, readonly AgentTaskReadState[]>>;
 type ThreadReadsData = readonly AgentTaskReadState[] | ThreadUnreadByAgent;
 
 function isReadList(data: ThreadReadsData): data is readonly AgentTaskReadState[] {
@@ -28,7 +28,7 @@ function unreadSum(reads: readonly AgentTaskReadState[]): number {
   return reads.reduce((sum, read) => sum + read.unreadCount, 0);
 }
 
-export function withThreadUnread(
+function withThreadUnread(
   stored: ThreadUnreadByAgent | undefined,
   agentId: string,
   state: AgentTaskReadState,
@@ -55,7 +55,7 @@ function useThreadUnreadInBulk(serverId: string): boolean {
   return useMobileWorkspaceSelector((current) => current.canReadThreadUnread(serverId));
 }
 
-export function threadUnreadQuery(
+function threadUnreadQuery(
   queryScope: ReturnType<typeof useQueryScope>,
   workspace: ReturnType<typeof useMobileWorkspaceReader>,
   serverId: string,
@@ -191,7 +191,7 @@ export function useServerThreadReads(
   };
 }
 
-export function threadReadsQuery(
+function threadReadsQuery(
   queryScope: ReturnType<typeof useQueryScope>,
   workspace: ReturnType<typeof useMobileWorkspaceReader>,
   serverId: string,
