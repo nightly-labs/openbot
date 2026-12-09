@@ -1516,6 +1516,25 @@ export class AgentStore {
     }
   }, Effect.uninterruptible).bind(this);
 
+  noteActivity = Effect.fn("AgentStore.noteActivity")(function* (
+    this: AgentStore,
+    id: string,
+  ): Effect.fn.Return<void, StoredStateFailure> {
+    try {
+      const agent = this.#requireAgent(id);
+      const previousUpdatedAt = agent.updatedAt;
+      agent.updatedAt = new Date().toISOString();
+      try {
+        this.#persist("agent.activity");
+      } catch (error) {
+        agent.updatedAt = previousUpdatedAt;
+        throw error;
+      }
+    } catch (cause) {
+      return yield* new StoredStateFailure({ cause });
+    }
+  }, Effect.uninterruptible).bind(this);
+
   clearPreview = Effect.fn("AgentStore.clearPreview")(function* (
     this: AgentStore,
     id: string,

@@ -1998,6 +1998,31 @@ export class TurnLifecycle {
     }
   }
 
+  #noteListedActivity(
+    agentId: string,
+    externalThreadId: string,
+    publicThreadId: string,
+    origin: string,
+  ): Effect.Effect<void> {
+    const routine =
+      origin === "routine" ||
+      this.#conversation.isRoutineSession(externalThreadId) ||
+      this.#hooks.isRoutineThread(publicThreadId);
+    if (!routine && !this.#conversation.isTaskThread(publicThreadId)) return Effect.void;
+    return this.#store.noteActivity(agentId).pipe(
+      Effect.tap(() =>
+        Effect.sync(() => {
+          this.#hooks.emit({ type: "agents-changed", agents: this.#hooks.listAgents() });
+        }),
+      ),
+      Effect.catch((failure) =>
+        Effect.sync(() => {
+          logger.warn("Could not save the agent activity time.", { agentId, failure: failure._tag });
+        }),
+      ),
+    );
+  }
+
   readonly handleNotification = Effect.fn("TurnLifecycle.handleNotification")(function* (
     this: TurnLifecycle,
     notification: AppServerNotification,
@@ -2117,6 +2142,7 @@ export class TurnLifecycle {
         }
         const workspace = this.#store.get(agentId)?.workspacePath;
         if (workspace) yield* this.#instructions.startTurn(agentId, turnId, workspace);
+        yield* this.#noteListedActivity(agentId, threadId, publicThreadId, origin);
         this.#hooks.emit({ type: "turn-started", agentId, threadId: publicThreadId, turnId, origin });
         this.#conversation.emitConversation(snapshot, "turn.started", { turnId });
         return;
@@ -3821,6 +3847,13 @@ export class TurnLifecycle {
       if (latestAssistant && !markerAnswer && !this.#conversation.isExecutionThread(snapshot.threadId)) {
         yield* this.#store.updatePreview(agentId, latestAssistant.text).pipe(toTurnOperationFailed);
         this.#hooks.emit({ type: "agents-changed", agents: this.#hooks.listAgents() });
+      } else {
+        yield* this.#noteListedActivity(
+          agentId,
+          threadId,
+          publicThreadId,
+          deliveries[0]?.delivery.sender.kind ?? "unknown",
+        );
       }
       if (outcome === "completed" && latestAssistant && !quiet && !markerAnswer) {
         const paths = answerFilePaths(latestAssistant.text);

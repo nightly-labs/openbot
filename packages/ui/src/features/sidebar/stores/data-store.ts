@@ -23,6 +23,8 @@ import {
 import { type SidebarPinnedItem, sidebarPinnedItemKey } from "../sidebar-pins";
 import type { ResolvedPinnedItem, SidebarChatItem, SidebarProps } from "../sidebar-types";
 
+const LIVE_ACTIVITY_BASE = 1e15;
+
 function sidebarChatActivity(at: string | null | undefined): number {
   const time = at ? Date.parse(at) : Number.NaN;
   return Number.isNaN(time) ? 0 : time;
@@ -240,13 +242,27 @@ export function createSidebarDataStore(deps: {
     });
   }
   let heldActivityKey = "";
+  const liveActivityAt = new Map<string, number>();
+  function listedActivity(agentId: string, storedAt: string | null | undefined): number {
+    const stored = sidebarChatActivity(storedAt);
+    if (!agentWorks(agentId)) {
+      liveActivityAt.delete(agentId);
+      return stored;
+    }
+    const started = liveActivityAt.get(agentId);
+    if (started !== undefined) return LIVE_ACTIVITY_BASE + started;
+    const now = Date.now();
+    liveActivityAt.set(agentId, now);
+    return LIVE_ACTIVITY_BASE + now;
+  }
   const activityKey = createMemo(() => {
     if (chatOrder() === "manual") {
+      liveActivityAt.clear();
       heldActivityKey = "";
       return "";
     }
     const next = [
-      ...props.agents.map((agent) => `${agent.id}\t${sidebarChatActivity(agent.updatedAt)}`),
+      ...props.agents.map((agent) => `${agent.id}\t${listedActivity(agent.id, agent.updatedAt)}`),
       ...channels().map(
         (channel) => `${channel.id}\t${sidebarChatActivity(channel.lastMessage?.at ?? channel.createdAt)}`,
       ),
