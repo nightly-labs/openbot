@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "e98a1bd4c96a42e49a272251b70f8df9138e22a3f95539a842f0a8495deeb1c1",
+  catalogSha256: "e2db2256c3592a48515050989455bbdcabba592a5c169501de366c76aff15073",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -949,6 +949,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "ec416ff53473806862f9bf4b3adcfc9bacd45f8d1d31609d9066655b3831c2db",
+    },
+    {
+      slug: "invited",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "46e4b7cfb4fa0ecc876e91d56c541d864d7512af3b8cc0bf3923999692772710",
     },
     {
       slug: "jobtread",
@@ -7367,6 +7373,43 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://invideo.io",
     privacyPolicyUrl: "https://invideo.io/privacy-policy/",
     termsUrl: "https://invideo.io/terms-of-service/",
+    skills: [],
+  },
+  invited: {
+    slug: "invited",
+    name: "Invited",
+    tagline: "Your AI profile",
+    description:
+      "An AI profile is a profile about you that your AI assistants read. You keep your facts and preferences in one place, choose which assistants can read them, and each one answers from the same information. Invited lets agents read the facts, called fragments, that you chose to share with them, such as a skill, a diet or a clothing size. The tools only read. When you connect, Invited asks you to log in and choose which parts of your profile the assistant can read, and for how long. Invited is a paid service.",
+    category: "productivity",
+    creatorName: "Invited Labs",
+    iconUrl: "https://invited.you/brand/missing-piece/plugin-logo.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-cv", text: "Write a one-page CV from my Invited profile." },
+      { id: "prompt-meals", text: "Plan my meals for next week so they fit my diet." },
+      { id: "prompt-outfits", text: "Give me outfit ideas for a summer wedding in my sizes and style." },
+      { id: "prompt-workout", text: "Make me a four-week workout plan from what my Invited profile says about me." },
+      { id: "prompt-bio", text: "Write a short bio for my next conference talk." },
+    ],
+    apps: [
+      {
+        id: "app-invited-mcp",
+        name: "Invited",
+        description:
+          "The facts from your AI profile that you chose to share, over Invited's MCP server with browser sign-in.",
+        iconUrl: "https://invited.you/brand/missing-piece/plugin-logo.png",
+        server: {
+          name: "invited",
+          transport: "http",
+          url: "https://invited.you/mcp",
+          auth: [{ id: "invited-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://invited.you",
+    privacyPolicyUrl: "https://invited.you/legal/privacy",
+    termsUrl: "https://invited.you/legal/terms",
     skills: [],
   },
   jobtread: {
