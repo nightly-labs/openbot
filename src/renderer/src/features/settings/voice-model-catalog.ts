@@ -1,8 +1,9 @@
 import {
   CLOUD_SPEECH_MODELS,
   ELEVENLABS_VOICE_MODEL_ID,
+  KOKORO_SPEECH_MODEL_ID,
+  LOCAL_SPEECH_MODELS,
   SPEECH_LANGUAGES,
-  SPEECH_MODEL,
   SPEECH_MODEL_ID,
   type SpeechModelId,
   VOICE_KEY_PROVIDER_NAMES,
@@ -309,6 +310,16 @@ const SPEAK_TRAITS: Record<SpeechModelId, ListenTraits> = {
       ["B", SPEECH_LANGUAGES],
     ]),
   },
+  [KOKORO_SPEECH_MODEL_ID]: {
+    description: "settings.voice.speech.model.kokoro.description",
+    badge: null,
+    isNew: true,
+    speed: 2,
+    grade: tiers([
+      ["A−", ["zh"]],
+      ["B", ["en"]],
+    ]),
+  },
   "elevenlabs-flash-v2.5": {
     description: "settings.voice.speech.model.flash.description",
     badge: "fastest",
@@ -393,14 +404,16 @@ export function listenModel(model: VoiceModelInfo): CatalogModel<VoiceModelId> {
 }
 
 export const SPEAK_MODELS: readonly CatalogModel<SpeechModelId>[] = [
-  {
-    id: SPEECH_MODEL_ID,
-    kind: "speak",
-    name: SPEECH_MODEL.name,
-    place: "local",
-    bytes: SPEECH_MODEL.bytes,
-    ...SPEAK_TRAITS[SPEECH_MODEL_ID],
-  },
+  ...LOCAL_SPEECH_MODELS.map(
+    (model): CatalogModel<SpeechModelId> => ({
+      id: model.id,
+      kind: "speak",
+      name: model.name,
+      place: "local",
+      bytes: model.bytes,
+      ...SPEAK_TRAITS[model.id],
+    }),
+  ),
   ...CLOUD_SPEECH_MODELS.map(
     (model): CatalogModel<SpeechModelId> => ({
       id: model.id,

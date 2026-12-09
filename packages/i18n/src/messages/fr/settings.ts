@@ -871,6 +871,8 @@ export const messages = {
   "settings.voice.apiKey.removeFailed": "Impossible de supprimer la clé API. Réessayez.",
   "settings.voice.speech.section": "Réponses parlées",
   "settings.voice.speech.model.description": "Lit les réponses à voix haute sur cet ordinateur, en 31 langues.",
+  "settings.voice.speech.model.kokoro.description":
+    "Lit les réponses à voix haute sur cet ordinateur, en chinois et en anglais, même mélangés dans une réponse.",
   "settings.voice.speech.readReplies.title": "Lire les réponses à voix haute",
   "settings.voice.speech.readReplies.description":
     "Quand vous dictez un message, la réponse est lue à voix haute. Dictez à nouveau pour l’arrêter.",

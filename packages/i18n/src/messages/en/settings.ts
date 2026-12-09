@@ -861,6 +861,8 @@ export const messages = defineMessages("settings", {
   "settings.voice.speech.serverSpeaks": "Your voice server reads replies aloud now.",
   "settings.voice.speech.section": "Spoken replies",
   "settings.voice.speech.model.description": "Reads replies aloud on this computer, in 31 languages.",
+  "settings.voice.speech.model.kokoro.description":
+    "Reads replies aloud on this computer, in Chinese and English, also mixed in one reply.",
   "settings.voice.speech.readReplies.title": "Read replies aloud",
   "settings.voice.speech.readReplies.description":
     "When you dictate a message, the reply is read aloud. Dictate again to stop it.",

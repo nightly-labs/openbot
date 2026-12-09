@@ -855,6 +855,8 @@ export const messages = {
   "settings.voice.apiKey.removeFailed": "API anahtarı kaldırılamadı. Tekrar deneyin.",
   "settings.voice.speech.section": "Sesli yanıtlar",
   "settings.voice.speech.model.description": "Yanıtları bu bilgisayarda 31 dilde sesli okur.",
+  "settings.voice.speech.model.kokoro.description":
+    "Yanıtları bu bilgisayarda Çince ve İngilizce sesli okur, ikisi aynı yanıtta karışık olsa da.",
   "settings.voice.speech.readReplies.title": "Yanıtları sesli oku",
   "settings.voice.speech.readReplies.description":
     "Bir mesajı dikte ettiğinizde yanıt sesli okunur. Durdurmak için yeniden dikte edin.",

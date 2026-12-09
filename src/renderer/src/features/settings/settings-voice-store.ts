@@ -3,9 +3,9 @@ import {
   type DictationKeyProvider,
   ELEVENLABS_VOICE_MODEL_ID,
   type ElevenLabsSpeechVoice,
+  isLocalSpeechModelId,
   isSpeechLanguage,
   LOCAL_SERVER_ID,
-  SPEECH_MODEL_ID,
   type SpeechKeyProvider,
   type SpeechModelId,
   type SpeechModelStatus,
@@ -248,7 +248,7 @@ export function createSettingsVoiceStore(active: () => boolean) {
       .voice.setServer({ server: input })
       .then((server) => {
         setServer(server);
-        if (spoke && !server?.routes.speech && state.speech.settings?.readReplies && supertonicMissing())
+        if (spoke && !server?.routes.speech && state.speech.settings?.readReplies && localSpeechModelMissing())
           downloadSpeech();
         return true;
       })
@@ -296,9 +296,10 @@ export function createSettingsVoiceStore(active: () => boolean) {
     void saveSpeech({ turnPauseMs });
   }
 
-  function supertonicMissing(): boolean {
+  function localSpeechModelMissing(): boolean {
     const phase = state.speech.status?.phase;
-    return state.speech.settings?.modelId === SPEECH_MODEL_ID && (phase === "missing" || phase === "error");
+    const modelId = state.speech.settings?.modelId;
+    return modelId !== undefined && isLocalSpeechModelId(modelId) && (phase === "missing" || phase === "error");
   }
 
   function setSpeechModel(modelId: SpeechModelId): void {
@@ -308,7 +309,7 @@ export function createSettingsVoiceStore(active: () => boolean) {
         .voice.getSpeechModelStatus()
         .then((status) => {
           setSpeechStatus(status);
-          if (state.speech.settings?.readReplies && !state.server?.routes.speech && supertonicMissing())
+          if (state.speech.settings?.readReplies && !state.server?.routes.speech && localSpeechModelMissing())
             downloadSpeech();
         })
         .catch((error: unknown) => fail(error, "settings.voice.loadFailed"));
@@ -349,7 +350,7 @@ export function createSettingsVoiceStore(active: () => boolean) {
         ...(saved ? {} : { failure_code: "update_failed" }),
       });
       if (state.server?.routes.speech) return;
-      if (saved && readReplies && supertonicMissing()) downloadSpeech();
+      if (saved && readReplies && localSpeechModelMissing()) downloadSpeech();
     });
   }
 

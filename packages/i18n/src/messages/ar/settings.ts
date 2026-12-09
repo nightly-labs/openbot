@@ -891,6 +891,8 @@ export const messages = {
   "settings.voice.apiKey.removeFailed": "تعذّرت إزالة مفتاح API. حاول مرة أخرى.",
   "settings.voice.speech.section": "الردود المنطوقة",
   "settings.voice.speech.model.description": "يقرأ الردود بصوت عالٍ على هذا الحاسوب، في 31 لغة.",
+  "settings.voice.speech.model.kokoro.description":
+    "يقرأ الردود بصوت عالٍ على هذا الحاسوب، بالصينية والإنجليزية، حتى لو اختلطتا في رد واحد.",
   "settings.voice.speech.readReplies.title": "قراءة الردود بصوت عالٍ",
   "settings.voice.speech.readReplies.description": "عندما تُملي رسالة، يُقرأ الرد بصوت عالٍ. أَمْلِ مرة أخرى لإيقافه.",
   "settings.voice.speech.codexLive.title": "صوت Codex المباشر",

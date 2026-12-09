@@ -822,6 +822,8 @@ export const messages = {
   "settings.voice.speech.serverSpeaks": "ตอนนี้เซิร์ฟเวอร์เสียงของคุณอ่านคำตอบออกเสียง",
   "settings.voice.speech.section": "คำตอบด้วยเสียง",
   "settings.voice.speech.model.description": "อ่านคำตอบออกเสียงบนคอมพิวเตอร์นี้ ใน 31 ภาษา",
+  "settings.voice.speech.model.kokoro.description":
+    "อ่านคำตอบออกเสียงบนคอมพิวเตอร์นี้ เป็นภาษาจีนและภาษาอังกฤษ แม้จะปนกันในคำตอบเดียว",
   "settings.voice.speech.readReplies.title": "อ่านคำตอบออกเสียง",
   "settings.voice.speech.readReplies.description": "เมื่อคุณพิมพ์ข้อความด้วยเสียง คำตอบจะถูกอ่านออกเสียง พูดอีกครั้งเพื่อหยุด",
   "settings.voice.speech.codexLive.title": "เสียงสดของ Codex",

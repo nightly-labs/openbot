@@ -78,6 +78,7 @@ await Promise.all([
   access(resolve(resourcesPath, "licenses/OpenAI-Whisper-LICENSE")),
   access(resolve(resourcesPath, "licenses/Cohere-Transcribe-LICENSE")),
   access(resolve(resourcesPath, "licenses/Supertone-Supertonic-3-LICENSE")),
+  access(resolve(resourcesPath, "licenses/Kokoro-82M-v1.1-zh-LICENSE")),
   ...voiceRuntimeLibraries.map((name) => access(resolve(voiceRuntimePath, name))),
   access(voiceSessionSettingsPath),
   access(resolve(voiceRuntimePath, "silero_vad_v5.onnx")),
