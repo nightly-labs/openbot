@@ -161,6 +161,28 @@ async function run() {
     stops("passed") === 1 && row("passed")?.desired_state === "idle" && stops("reported") === 1,
     { calls, passed: row("passed"), reported: row("reported") },
   );
+  check(
+    "the idle stop clears a routine time that passed more than 3 minutes ago",
+    row("passed")?.next_run_at === null && row("reported")?.next_run_at === null && row("stale")?.next_run_at === null,
+    { passed: row("passed"), reported: row("reported"), stale: row("stale") },
+  );
+
+  await Effect.runPromise(
+    service.reportActivity("token-unknown", "unknown", { inUse: false, nextRunAt: t0 + 3 * MINUTE }),
+  );
+  check(
+    "a late report of a passed routine time from a server that sleeps is not stored",
+    row("unknown")?.next_run_at === null,
+    row("unknown"),
+  );
+
+  for (const at of [t0 + 5 * MINUTE, t0 + 8 * MINUTE]) await tick(at);
+  const resumes = calls.filter((call) => call.endsWith("/resume"));
+  check(
+    "a server that stopped after a passed routine time is not started again for it",
+    resumes.length === 0 && ["passed", "reported", "stale", "unknown"].every((id) => row(id)?.desired_state === "idle"),
+    { resumes, calls },
+  );
   database.close();
 }
 
