@@ -3105,13 +3105,14 @@ export class TurnLifecycle {
     answered: (delivery: QueueDelivery) => boolean = () => false,
   ): boolean {
     const publicThreadId = threadId === null ? null : this.#conversation.publicThreadId(agentId, threadId);
+    const declinesRequests = noUpdateCalled && onlyDirectTeammateRequests(deliveries);
     return (
       deliveries.length > 0 &&
       (!this.#conversation.isExecutionThread(publicThreadId) ||
         (publicThreadId !== null && this.#hooks.isRoutineThread(publicThreadId))) &&
       deliveries.every(
         ({ delivery }) =>
-          (teammateRequest(delivery) && answered(delivery)) ||
+          (teammateRequest(delivery) && (answered(delivery) || declinesRequests)) ||
           this.#quietTeammateTurnDelivery(delivery) ||
           (delivery.sender.kind === "routine" && this.#hooks.quietRoutineDelivery(delivery.id)) ||
           (noUpdateCalled && this.#continuesQuietRun(delivery)),
@@ -3776,13 +3777,13 @@ export class TurnLifecycle {
         }
         if (!continuation && !this.#conversation.isExecutionThread(snapshot.threadId) && terminal === "completed") {
           const resultText = quiet ? answerText : latestAssistant?.text;
-          const noResultFor = (withoutEvidence: string | null) =>
+          const noResultFor = (withoutEvidence: string | null, skippedSteps?: ReadonlySet<string>) =>
             resultText !== undefined
               ? ""
               : noResultNote(
                   snapshot.messages,
                   turnId,
-                  trace,
+                  traceWithoutSteps(trace, skippedSteps),
                   subagents?.subagents,
                   (text) => redactText(this.#hooks.redactMcp(text)),
                   withoutEvidence,
@@ -3796,8 +3797,10 @@ export class TurnLifecycle {
                 delivery,
                 deliveries,
                 resultText,
-                resultText === undefined && this.#unaskedTeammateMessage(agentId, delivery)
-                  ? noResultFor(NO_REPLY_NOTE)
+                resultText === undefined &&
+                  ((quiet && noUpdateCalled && onlyDirectTeammateRequests(deliveries)) ||
+                    this.#unaskedTeammateMessage(agentId, delivery))
+                  ? noResultFor(NO_REPLY_NOTE, noUpdateSteps)
                   : noResult,
               )
             )
@@ -5032,6 +5035,18 @@ function isNoReplyNote(delivery: QueueDelivery): boolean {
     delivery.replyToMessageId !== null &&
     delivery.text === NO_REPLY_NOTE
   );
+}
+
+function onlyDirectTeammateRequests(deliveries: readonly DeliveryContext[]): boolean {
+  return deliveries.every(({ delivery, channelId }) => teammateRequest(delivery) && channelId === undefined);
+}
+
+function traceWithoutSteps(
+  trace: ConversationTurnTrace | null,
+  skippedSteps: ReadonlySet<string> | undefined,
+): ConversationTurnTrace | null {
+  if (!trace || !skippedSteps?.size) return trace;
+  return { ...trace, steps: trace.steps.filter((step) => !skippedSteps.has(step.id)) };
 }
 
 function noResultNote(

@@ -227,6 +227,7 @@ const ATTACHED_FILES_HEADER = "\n\nAttached local files:\n";
 const NO_ANSWER_FROM = "No answer comes from ";
 const RESULT_FORMAT =
   "Reply in three lines: Status: done | partial | blocked, Result: <concrete outcome>, Evidence: <file, test, command, or none>.";
+const SKIP_REQUEST_LINE = `Only when your instructions say to skip this request, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead and write nothing: OpenBot tells the teammate that you did not reply.`;
 const NO_ANSWER_REASON = ": the request to them ended before they answered. Do not wait for them.";
 const STILL_WORKING_FROM = "No answer yet from ";
 const EXTERNAL_CHAT_ANSWER = `This turn runs in an external chat, such as WhatsApp, Slack or Telegram. OpenBot posts your written answer there, and the people in it read it. Put the result only in openbot.send_message. When only a person in that chat can give what you need, ask them for it in your written answer, in plain words. Otherwise answer only ${QUIET_ANSWER}: nothing is posted.`;
@@ -536,6 +537,9 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
             "When something fails, find the cause and try other ways first. Status: blocked only when the sender or the user must act.",
             `${RESULT_FORMAT} When blocked, add Unblock: <the one action that unblocks the task>; when OpenBot has a plugin for the service and it is not in your tools, call openbot.suggest_marketplace_app, and that action is the next field of its result.`,
             "Never acknowledge without a Status line.",
+            context.channelId === undefined && !sources.externalChat && sources.steerFramedAsUser === undefined
+              ? SKIP_REQUEST_LINE
+              : null,
             sources.externalChat
               ? EXTERNAL_CHAT_ANSWER
               : "The user does not see your written answer to this request. When only the user can give what you need, call openbot.ask_user (Claude: AskUserQuestion) and wait; never ask the user in a written answer.",
@@ -801,7 +805,9 @@ export function combinedPromptInput(
 ): DeliveryInputItem[] {
   const [only] = inputs;
   if (inputs.length === 1 && only && unanswered.length === 0 && stillWorking.length === 0) return only;
-  const texts = inputs.flatMap((items) => items.flatMap((item) => (item.type === "text" ? [item.text] : [])));
+  const texts = inputs.flatMap((items) =>
+    items.flatMap((item) => (item.type === "text" ? [inputs.length > 1 ? withoutSkipLine(item.text) : item.text] : [])),
+  );
   const namesOf = (agentIds: readonly string[]) => agentIds.map((agentId) => agentNames.get(agentId) ?? agentId);
   const names = namesOf(unanswered);
   const working = namesOf(stillWorking);
@@ -814,6 +820,10 @@ export function combinedPromptInput(
     .filter(Boolean)
     .join("\n\n");
   return [{ type: "text", text }, ...inputs.flatMap((items) => items.filter((item) => item.type !== "text"))];
+}
+
+function withoutSkipLine(text: string): string {
+  return text.replace(`\n${SKIP_REQUEST_LINE}`, "");
 }
 
 export function displayMessageReferences(
