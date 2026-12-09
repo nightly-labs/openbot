@@ -366,6 +366,8 @@ export const messages = {
     "O OpenBot não conseguiu iniciar o servidor MCP {name}, porque o programa dele não está instalado no computador que executa o OpenBot. Instale o app que fornece {name} nesse computador, ou desative {name} na Loja, Apps.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} não pode usar o servidor MCP {name}, porque a ferramenta {tool} tem um formato de entrada que {provider} não suporta. Os agentes de {provider} funcionam sem {name}. Agentes com outros provedores ainda podem usá-lo.",
+  "error.backend.mcpServerToolCheckPending":
+    "Os agentes de {provider} não usam o servidor MCP {name} neste chat, porque {name} não enviou a lista de ferramentas a tempo. O próximo chat usa {name} quando ele estiver pronto.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} parou de esperar antes de o servidor iniciar, por isso os agentes dele não recebem as ferramentas deste servidor.",
   "error.backend.mcpServerStoppedDuringCall": "O servidor MCP parou antes de responder a esta chamada.",
