@@ -343,6 +343,8 @@ export class D1AuthRepository implements AuthRepository {
     let row: SessionUserRow | null;
     if (truth?.read && userId && "sessionId" in locator && cache && mark !== null) {
       const sessionId = locator.sessionId;
+      const wait = truth.readWait();
+      if (wait.far) truth.count("read.far", now);
       const picked = yield* pickSession(
         truth.read({
           userId,
@@ -351,8 +353,11 @@ export class D1AuthRepository implements AuthRepository {
           changedSince: (at) => cache.changedAfter(sessionId, userId, at),
         }),
         select,
-        truth.readWaitMs,
-        () => truth.count("read.slow", now),
+        wait.ms,
+        () => {
+          truth.count("read.slow", now);
+          if (wait.far) truth.count("read.slow.far", now);
+        },
       );
       if (picked.truth) {
         const valid = picked.truth;
