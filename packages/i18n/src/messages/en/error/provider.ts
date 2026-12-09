@@ -370,6 +370,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.antigravityNetwork": "Gemini lost its connection to Google. Send your message again. ({cause})",
   "error.provider.antigravitySessionRejected":
     "Gemini refused this request and did not give the cause. An item in the chat history can cause this, such as an image that the agent opened. OpenBot started a new Gemini session with the chat history. Try again. If the error continues, choose another model.",
+  "error.provider.grokSessionRejected":
+    "Grok refused this request and did not give the cause. An item in the chat history can cause this, such as an image that the agent opened. OpenBot started a new Grok session with the chat history. Try again. If the error continues, choose another model.",
   "error.provider.antigravityHistoryUnreadable":
     "Gemini could not read the saved history of this chat. OpenBot started a new Gemini session with the chat history. Send your message again.",
   "error.provider.acpTurnStuck":

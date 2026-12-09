@@ -509,6 +509,7 @@
     "test:provider-detection": "bun scripts/provider-detection-e2e.ts",
     "test:storage-live": "bun scripts/provider-storage-smoke.ts",
     "test:grok-live": "bun scripts/provider-storage-smoke.ts --grok-only",
+    "test:grok-refused-request": "bun scripts/grok-refused-request-e2e.ts",
     "test:team-live": "electron scripts/team-webrtc-live-smoke-app",
     "test:speech-voice-select": "bun scripts/speech-voice-select-e2e.ts --allow-mutations",
     "test:voice-speech": "bun scripts/voice-speech-smoke.ts",

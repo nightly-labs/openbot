@@ -334,6 +334,8 @@ export const messages = {
   "error.provider.antigravityNetwork": "Gemini 與 Google 的連線已斷開。請重新發送訊息。({cause})",
   "error.provider.antigravitySessionRejected":
     "Gemini 拒絕了此請求，但沒有給出原因。聊天記錄中的某一項可能導致這種情況，例如智慧體開啟的圖片。OpenBot 已帶著聊天記錄開啟新的 Gemini 會話，請重試。如果仍然報錯，請換一個模型。",
+  "error.provider.grokSessionRejected":
+    "Grok 拒絕了此請求，但沒有給出原因。聊天記錄中的某一項可能導致這種情況，例如智慧體開啟的圖片。OpenBot 已帶著聊天記錄開啟新的 Grok 會話，請重試。如果仍然報錯，請換一個模型。",
   "error.provider.antigravityHistoryUnreadable":
     "Gemini 無法讀取此聊天的已儲存記錄。OpenBot 已帶著聊天記錄開啟新的 Gemini 會話。請重新發送你的訊息。",
   "error.provider.acpTurnStuck":

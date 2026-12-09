@@ -170,6 +170,12 @@ function isRejectedAntigravityRequest(provider: AgentProvider, message: string):
   return provider === "antigravity" && GEMINI_INVALID_ARGUMENT.test(message);
 }
 
+const GROK_INVALID_ARGUMENT = /\bstatus 400\b[^:\n]*:\s*invalid-argument:\s*Invalid arguments passed to the model\b/u;
+
+function isRejectedGrokRequest(provider: AgentProvider, message: string): boolean {
+  return provider === "grok" && GROK_INVALID_ARGUMENT.test(message);
+}
+
 function isClearedAntigravityHistory(provider: AgentProvider, message: string): boolean {
   return (
     provider === "antigravity" && /\bno renderable messages\b|\ball steps in trajectory are cleared\b/i.test(message)
@@ -303,6 +309,7 @@ export function refusedSessionFailure(
   if (isRejectedOpenCodeRequest(provider, message)) return sourceText("error.provider.opencodeSessionRejected");
   if (isRefusedOpenCodeInput(provider, message)) return sourceText("error.provider.opencodeInputRefused");
   if (isRejectedAntigravityRequest(provider, message)) return sourceText("error.provider.antigravitySessionRejected");
+  if (isRejectedGrokRequest(provider, message)) return sourceText("error.provider.grokSessionRejected");
   if (
     isClearedAntigravityHistory(provider, message) ||
     isUnreadableAntigravityHistory(provider, message) ||
