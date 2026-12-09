@@ -1193,7 +1193,7 @@
     "tr",
     "zh"
   ],
-  "connector.whatsappAgent.legacyDescription": [
+  "connector.whatsappAgent.modeAgents": [
     "ar",
     "de",
     "es",
@@ -1210,7 +1210,24 @@
     "tr",
     "zh"
   ],
-  "connector.whatsappAgent.legacyLabel": [
+  "connector.whatsappAgent.modeLabel": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "th",
+    "tr",
+    "zh"
+  ],
+  "connector.whatsappAgent.modeLinked": [
     "ar",
     "de",
     "es",
