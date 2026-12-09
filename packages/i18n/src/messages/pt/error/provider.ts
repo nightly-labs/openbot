@@ -582,6 +582,8 @@ export const messages = {
   "error.provider.customAgentCheckStopped": "O agente parou antes de responder.",
   "error.provider.customAgentProtocolVersion": "O agente usa a versão {version} do ACP. O OpenBot usa a versão 1.",
   "error.provider.customAgentCheckFailed": "O agente não respondeu como um agente ACP.",
+  "error.provider.customAgentRequestRefused":
+    "{agent} não aceitou a solicitação de sessão do OpenBot. Atualize {agent} ou altere o comando dele em Agentes personalizados.",
   "error.provider.customAgentRemoveBusy":
     "Aguarde o turno ativo e a fila terminarem antes de remover este agente personalizado.",
   "error.provider.customAgentNone": "Nenhum agente personalizado está salvo.",

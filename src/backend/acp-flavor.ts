@@ -191,6 +191,7 @@ export interface AcpFlavor {
   mcpConnectLimitMs?: number;
   mcpListLimit?: { ms: number; since: string };
   relayStdioMcpServers?: true | "unconfined";
+  retriesRefusedRequestsTyped?: true;
   mcpServerFailure?(method: string, params: DynamicRecord): AcpMcpServerFailure | null;
   mcpServerName?(name: string): string;
   ownMcpServerNames?(cwd: string, argv: readonly string[]): readonly string[];
@@ -771,6 +772,7 @@ const OMP_ACP_FLAVOR: AcpFlavor = {
 };
 
 const CUSTOM_ACP_FLAVOR: AcpFlavor = {
+  retriesRefusedRequestsTyped: true,
   sessionNotFound: customSessionNotFound,
   sessionStillActive: customSessionStillActive,
   sessionBusy: customSessionBusy,
