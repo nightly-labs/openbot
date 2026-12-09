@@ -48,6 +48,7 @@ import {
   SwitchField,
   Text,
   Trash2,
+  toast,
   UserRound,
 } from "@openbot/ui";
 import { formatMinorMoney } from "@openbot/ui/features/billing/LicenseSection";
@@ -1009,7 +1010,10 @@ export function createServerMembersSection(
                   const action = toTeam() ? "plan_change_requested" : "users_change_requested";
                   try {
                     if (toTeam()) await calls.changePlan({ interval: plan().interval, users: users() });
-                    else await calls.setUsers({ users: users() });
+                    else {
+                      const changed = await calls.setUsers({ users: users() });
+                      if (changed.paymentUrl) toast.info(t("billing.license.change.confirmPayment"));
+                    }
                     desktopAnalytics.track("license_action", { action, result: "succeeded", direction: "up" });
                   } catch (error) {
                     desktopAnalytics.track("license_action", {
