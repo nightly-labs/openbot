@@ -35,6 +35,13 @@ full 150 ms (`read.slow`). With 50, 58 % of the reads on 2026-12-08 also started
 in 113-133 ms (p50), and a D1 read from there also takes about 120 ms. So production sets 150 again
 since 2026-12-09.
 
+Production sets 400 since 2026-12-10. With 150, 33 % of the reads from EU, NA, AS and OC were slow
+on 2026-12-09 (20:22-21:15Z). The object started cold for 73 % of these reads (`read.cold`): the
+reads of one user are far apart, so the object stops between them. 47 % of the object answers took
+100-250 ms, 11 % took 250-500 ms and 1.4 % took 500 ms or more (`read.ms`). A read that the object
+answers in 150-400 ms now does not start the D1 read. A read that the object does not answer in
+400 ms waits at most 250 ms more than with 150.
+
 `SESSION_TRUTH_FAR_READ_WAIT_MS` (default 400) is the read wait for a request from South America
 (`SA`) or Africa (`AF`), from `request.cf.continent`. Cloudflare does not start Durable Objects on
 these continents: it starts them in the nearest other region, and an object never moves. So each
