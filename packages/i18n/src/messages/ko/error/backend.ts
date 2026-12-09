@@ -168,8 +168,7 @@ export const messages = {
   "error.backend.routineRunGone": "이 루틴 실행은 더 이상 없어요.",
   "error.backend.routineRunFailedNoReason":
     "실행이 오류로 멈췄지만 이유가 전달되지 않았습니다. 실행을 열어 에이전트가 한 일을 확인하세요.",
-  "error.backend.routineRunNotStarted":
-    "OpenBot이 에이전트 폴더를 열 수 없어 이 실행이 시작되지 않았습니다. 다음 예약 시간에 다시 시도합니다.",
+  "error.backend.routineRunNotStarted": "OpenBot이 에이전트 폴더를 열 수 없어 이 실행이 시작되지 않았습니다.",
   "error.backend.turnNotStarted": "제공자가 이 턴을 시작하지 않았어요.",
   "error.backend.turnStartUnconfirmed":
     "{provider}이(가) 이 메시지를 시작했는지 제때 확인하지 않았어요. 작업이 두 번 실행되지 않도록 OpenBot은 메시지를 다시 보내지 않아요. OpenBot은 에이전트가 시작할 때까지 최대 5분 기다려요.",

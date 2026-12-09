@@ -146,8 +146,7 @@ export const messages = {
   "error.backend.routineCheckScriptInvalid": "檢查指令碼必須是智慧體 scripts 資料夾中的檔名。",
   "error.backend.routineRunGone": "該自動化任務的此次執行已不存在。",
   "error.backend.routineRunFailedNoReason": "執行因錯誤而停止，但沒有收到原因。開啟這次執行，檢視智慧體做了什麼。",
-  "error.backend.routineRunNotStarted":
-    "OpenBot 無法開啟智慧體的資料夾，因此這次執行沒有開始。OpenBot 會在下一個計劃時間再試一次。",
+  "error.backend.routineRunNotStarted": "OpenBot 無法開啟智慧體的資料夾，因此這次執行沒有開始。",
   "error.backend.turnNotStarted": "供應商未啟動本輪對話。",
   "error.backend.turnStartUnconfirmed":
     "{provider} 未及時確認已開始處理這條訊息。為避免重複執行，OpenBot 不會再次傳送。OpenBot 最多等待 5 分鐘讓智慧體開始。",

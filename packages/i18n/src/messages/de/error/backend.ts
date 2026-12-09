@@ -188,7 +188,7 @@ export const messages = {
   "error.backend.routineRunFailedNoReason":
     "Der Lauf wurde mit einem Fehler beendet, aber ohne Grund. Öffne den Lauf, um zu sehen, was der Agent getan hat.",
   "error.backend.routineRunNotStarted":
-    "OpenBot konnte den Ordner des Agenten nicht öffnen, daher ist dieser Lauf nicht gestartet. OpenBot versucht es zum nächsten geplanten Zeitpunkt erneut.",
+    "OpenBot konnte den Ordner des Agenten nicht öffnen, daher ist dieser Lauf nicht gestartet.",
   "error.backend.turnNotStarted": "Der Anbieter hat diesen Durchlauf nicht gestartet.",
   "error.backend.turnStartUnconfirmed":
     "{provider} hat nicht rechtzeitig bestätigt, dass diese Nachricht gestartet wurde. OpenBot sendet sie nicht erneut, damit die Arbeit nicht doppelt läuft. OpenBot wartet bis zu 5 Minuten, bis der Agent startet.",
