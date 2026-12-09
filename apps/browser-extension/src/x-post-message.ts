@@ -12,7 +12,8 @@ export function xPostMessage(payload: XReplyPayload): string {
   if (unread) parts.push(t("extension.x.message.unread"));
   if (before.length)
     parts.push(`${t("extension.x.message.before")}\n\n${before.map((post) => postBlock(post, true)).join("\n\n")}`);
-  if (target && !unread) parts.push(`${t("extension.x.message.answering")}\n\n${postBlock(target, false)}`);
+  if (target && (!unread || target.authorName || target.handle))
+    parts.push(`${t("extension.x.message.answering")}\n\n${postBlock(target, false)}`);
   if (after.length)
     parts.push(`${t("extension.x.message.after")}\n\n${after.map((post) => postBlock(post, true)).join("\n\n")}`);
   const text = parts.join("\n\n");
