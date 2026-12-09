@@ -23,18 +23,24 @@ function proxyVariable(env: NodeJS.ProcessEnv, name: string): string {
   return env[name.toLowerCase()]?.trim() || env[name]?.trim() || "";
 }
 
-function httpProxyAddress(value: string): string {
-  const protocol = URL.parse(value)?.protocol;
-  return protocol === "http:" || protocol === "https:" ? value : "";
+function proxyAddress(value: string): string {
+  if (!value) return "";
+  const address = value.includes("://") ? value : `http://${value}`;
+  const protocol = URL.parse(address)?.protocol;
+  return protocol === "http:" || protocol === "https:" ? address : "";
 }
 
-function usageProxy(env: NodeJS.ProcessEnv) {
+function usageDispatchers(env: NodeJS.ProcessEnv): ReadonlyMap<string, EnvHttpProxyAgent> {
+  const noProxy = proxyVariable(env, "NO_PROXY");
+  if (noProxy === "*") return new Map();
+  const bypass = [noProxy, ...LOOPBACK_HOSTS].filter(Boolean).join(",");
   const all = proxyVariable(env, "ALL_PROXY");
-  return {
-    httpProxy: httpProxyAddress(proxyVariable(env, "HTTP_PROXY") || all),
-    httpsProxy: httpProxyAddress(proxyVariable(env, "HTTPS_PROXY") || all),
-    noProxy: [proxyVariable(env, "NO_PROXY"), ...LOOPBACK_HOSTS].filter(Boolean).join(","),
-  };
+  const httpsProxy = proxyAddress(proxyVariable(env, "HTTPS_PROXY") || all);
+  const httpProxy = proxyAddress(proxyVariable(env, "HTTP_PROXY") || all);
+  const dispatchers = new Map<string, EnvHttpProxyAgent>();
+  if (httpsProxy) dispatchers.set("https:", new EnvHttpProxyAgent({ httpProxy: "", httpsProxy, noProxy: bypass }));
+  if (httpProxy) dispatchers.set("http:", new EnvHttpProxyAgent({ httpProxy, httpsProxy: "", noProxy: bypass }));
+  return dispatchers;
 }
 
 export function withUsageFetch<A, E, R>(
@@ -42,16 +48,19 @@ export function withUsageFetch<A, E, R>(
   use: (fetch: UsageFetch) => Effect.Effect<A, E, R>,
 ): Effect.Effect<A, E, R> {
   return Effect.acquireUseRelease(
-    Effect.sync(() => {
-      const proxy = usageProxy(env);
-      return proxy.httpProxy || proxy.httpsProxy ? new EnvHttpProxyAgent(proxy) : null;
-    }),
-    (dispatcher) =>
-      use(
-        dispatcher
-          ? (url, request) => proxiedFetch(url, { ...request, dispatcher })
-          : (url, request) => fetch(url, request),
+    Effect.sync(() => usageDispatchers(env)),
+    (dispatchers) =>
+      use((url, request) => {
+        const dispatcher = dispatchers.get(URL.parse(url)?.protocol ?? "");
+        return dispatcher ? proxiedFetch(url, { ...request, dispatcher }) : fetch(url, request);
+      }),
+    (dispatchers) =>
+      Effect.forEach(
+        dispatchers.values(),
+        (dispatcher) => Effect.tryPromise(() => dispatcher.destroy()).pipe(Effect.ignore),
+        {
+          discard: true,
+        },
       ),
-    (dispatcher) => (dispatcher ? Effect.tryPromise(() => dispatcher.close()).pipe(Effect.ignore) : Effect.void),
   );
 }

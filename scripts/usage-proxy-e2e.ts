@@ -24,6 +24,10 @@ interface Report {
   lowercaseVariable?: FetchCase;
   allProxyFallback?: FetchCase;
   noProxyMatch?: FetchCase;
+  noProxyEverything?: FetchCase;
+  addressWithoutScheme?: FetchCase;
+  httpsWithOnlyHttpProxy?: FetchCase;
+  httpsWithSocksProxy?: FetchCase;
   loopbackDirect?: FetchCase;
   socksIgnored?: FetchCase;
   noProxyVariables?: FetchCase;
@@ -107,6 +111,20 @@ try {
 
   report.noProxyMatch = await fetchCase({ HTTP_PROXY: proxyUrl, NO_PROXY: "usage.test" }, tunneledUrl);
   assert.deepEqual(report.noProxyMatch.proxied, [], "NO_PROXY keeps the request off the proxy");
+
+  report.noProxyEverything = await fetchCase({ HTTP_PROXY: proxyUrl, NO_PROXY: "*" }, tunneledUrl);
+  assert.deepEqual(report.noProxyEverything.proxied, [], "NO_PROXY=* keeps every request off the proxy");
+
+  report.addressWithoutScheme = await fetchCase({ HTTP_PROXY: proxyUrl.replace("http://", "") }, tunneledUrl);
+  assert.equal(report.addressWithoutScheme.status, 200, "a proxy address with no scheme is an http proxy");
+  assert.deepEqual(report.addressWithoutScheme.proxied, [TUNNELED_HOST]);
+
+  const httpsUrl = "https://usage.test/usage";
+  report.httpsWithOnlyHttpProxy = await fetchCase({ HTTP_PROXY: proxyUrl }, httpsUrl);
+  assert.deepEqual(report.httpsWithOnlyHttpProxy.proxied, [], "HTTP_PROXY does not carry an https request");
+
+  report.httpsWithSocksProxy = await fetchCase({ HTTPS_PROXY: "socks5://127.0.0.1:1", HTTP_PROXY: proxyUrl }, httpsUrl);
+  assert.deepEqual(report.httpsWithSocksProxy.proxied, [], "a SOCKS HTTPS_PROXY keeps an https request direct");
 
   report.loopbackDirect = await fetchCase({ HTTP_PROXY: proxyUrl }, loopbackUrl);
   assert.equal(report.loopbackDirect.status, 200, "a loopback request goes direct");
