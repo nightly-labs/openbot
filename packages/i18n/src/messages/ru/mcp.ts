@@ -30,6 +30,7 @@ export const messages = {
   "mcp.signIn.pageDescription": "Эта страница открыта в браузере на {host}. Войдите здесь.",
   "mcp.signIn.copyHint": "Если страница не загружается, скопируйте ссылку и откройте её в другом браузере.",
   "mcp.signIn.copyLink": "Копировать ссылку",
+  "mcp.signIn.otherDevice": "Вошли на другом устройстве?",
   "mcp.signIn.pasteHint":
     "Если вы входите на другом устройстве, скопируйте адрес, который в конце покажет его браузер, и вставьте его сюда.",
   "mcp.test.connected": {
