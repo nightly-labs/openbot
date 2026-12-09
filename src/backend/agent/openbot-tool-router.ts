@@ -3721,8 +3721,8 @@ export class OpenBotToolRouter {
   ): string[] {
     if (recipientAgentIds.length !== 1) return [];
     const held = new Set(
-      turnDeliveries.flatMap(({ delivery }) =>
-        delivery.sender.kind === "agent" && delivery.sender.agentId === agentId
+      turnDeliveries.flatMap(({ delivery, senderTaskId }) =>
+        senderTaskId !== undefined && delivery.sender.kind === "agent" && delivery.sender.agentId === agentId
           ? this.#mailbox.heldRequestIdsOf(delivery.messageId)
           : [],
       ),
@@ -4397,7 +4397,7 @@ export class OpenBotToolRouter {
         .filter(({ delivery }) => delivery.sender.kind === "agent" && delivery.sender.agentId === recipientValues[0])
         .map(({ delivery }) => delivery.messageId);
       const [heldRequestId = null] =
-        replyTo || turnRequestIds.length > 0
+        replyTo || turnRequestIds.length > 0 || expectsReply === true
           ? []
           : this.#heldRequestFrom(senderAgentId, turnDeliveries, recipientValues);
       const linkedReplyTo = replyTo || heldRequestId;

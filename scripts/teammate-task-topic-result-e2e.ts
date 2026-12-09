@@ -60,6 +60,10 @@ const decide = (text) => {
     return { kind: "report", mode, told, calls: [{ tool: "send_message", arguments: { recipientAgentIds: [request.from], text: "FINAL-" + mode + " Status: done", expectsReply: false } }], reply: "Sent." };
   }
   const work = /QA-WORK mode:([a-z-]+)/.exec(text);
+  if (work && work[1] === "task-note") {
+    const request = requests()[work[1]];
+    return { kind: "task", mode: work[1], calls: [{ tool: "send_message", arguments: { recipientAgentIds: [request.from], text: "NOTE-task-note Status: partial", expectsReply: false } }], reply: "QA done for " + work[1] };
+  }
   if (work) return { kind: "task", mode: work[1], calls: [], reply: "QA done for " + work[1] };
   const request = /QA-REQUEST mode:([a-z-]+)/.exec(text);
   const id = /Message ID: (\\S+)/.exec(text);
@@ -245,7 +249,7 @@ try {
   const lead = await createAgent("Lead");
   const tester = await createAgent("Tester");
 
-  for (const mode of ["ack-then-task", "task-then-ack", "manual", "no-ack"]) {
+  for (const mode of ["ack-then-task", "task-then-ack", "manual", "no-ack", "task-note"]) {
     const topic = await runCauseEffect(
       agents.startTask({
         agentId: lead.id,
