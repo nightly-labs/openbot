@@ -28,6 +28,7 @@ both and plug in OpenBot's clean-room Signal module (`../../src/signal`, see `..
 | `src/Utils/lt-hash.ts` | The JavaScript LT-hash of Baileys 6.7.24 (MIT), synchronous, `subtractThenAdd(base, subtract, add)`. |
 | `src/Utils/chat-utils.ts` | `mutationKeys` is the HKDF expansion of Baileys 6.7.24 (`WhatsApp Mutation Keys`, 160 bytes). |
 | `src/Defaults/index.ts` | No `makeSignalRepository` default; `DEFAULT_CONNECTION_CONFIG` omits it. |
+| `src/Defaults/index.ts`, `src/Defaults/baileys-version.json`, `src/Utils/generics.ts` | The bundled WhatsApp Web version is `2.3000.1058126285`, the live version on 2026-12-09. WhatsApp refuses the rc14 version `2.3000.1043857760` with 405 "Connection Failure" before it shows a QR code. OpenBot uses the bundled version only when it cannot read the live version and has none saved. Drop this row when upstream has a newer version. |
 | `src/Types/index.ts` | `UserFacingSocketConfig` requires `makeSignalRepository`. |
 | `src/index.ts` | Exports `Signal/lid-mapping` (`LIDMappingStore`). |
 | `src/Utils/messages-media.ts` | `Crypto.Decipheriv` in place of `Crypto.Decipher`, which `@types/node` 24 removed. |
