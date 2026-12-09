@@ -218,6 +218,10 @@ import {
   AGENT_THREAD_REQUESTS_CAPABILITY,
   AGENT_THREAD_REQUESTS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
+import {
+  AGENT_THREAD_UNREAD_CAPABILITY,
+  AGENT_THREAD_UNREAD_ROUTE,
+} from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { AGENT_THREADS_CAPABILITY, AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import {
   AGENT_USAGE_LIMIT_CAPABILITY,
@@ -2597,7 +2601,19 @@ const fakeAgentTasks: TeamApiAgentTasks = {
   },
   renameTask: unused("renameTask"),
   deleteTask: (input) => Effect.sync(() => record("deleteTask", input)),
-  listTaskReads: unused("listTaskReads"),
+  listTaskReads: (agentId, memberId) => {
+    record("listTaskReads", agentId, memberId);
+    const unread = agentId === "agent-oc" ? 0 : 3;
+    return [
+      { taskId: `${agentId}-task-read`, unreadCount: 0, firstUnreadMessageId: null, throughMessageId: "message-1" },
+      {
+        taskId: `${agentId}-task-unread`,
+        unreadCount: unread,
+        firstUnreadMessageId: unread > 0 ? "message-2" : null,
+        throughMessageId: "message-1",
+      },
+    ];
+  },
   markTaskRead: unused("markTaskRead"),
   branchTask: unused("branchTask"),
 };
@@ -19979,6 +19995,35 @@ try {
           [{ ...order, deliveryIds: ["delivery-stale"] }],
         ]),
       [summary(reordered), summary(stale)],
+    );
+  }
+
+  {
+    const unread = { capabilities: [AGENT_THREAD_UNREAD_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const unreadThread = (agentId: string) => ({
+      agentId,
+      reads: [
+        {
+          taskId: `${agentId}-task-unread`,
+          unreadCount: 3,
+          firstUnreadMessageId: "message-2",
+          throughMessageId: "message-1",
+        },
+      ],
+    });
+    const unsupported = await call("POST", AGENT_THREAD_UNREAD_ROUTE, { token: bobToken, json: {} });
+    const listed = await call("POST", AGENT_THREAD_UNREAD_ROUTE, { token: bobToken, ...unread, json: {} });
+    accessLevels = { revision: 28, everyone: { "agent-ada": "view" }, roles: [] };
+    const viewer = await call("POST", AGENT_THREAD_UNREAD_ROUTE, { token: bobToken, ...unread, json: {} });
+    accessLevels = { revision: 29, everyone: {}, roles: [] };
+    check(
+      "a member reads the unread threads of all agents in one request: only agents with unread threads, only unread threads, and no agent that the member can only view",
+      errorIs(unsupported, 400, sourceText("error.backend.threadRemoteUnsupported")) &&
+        listed.status === 200 &&
+        isDeepStrictEqual(listed.body, { agents: [unreadThread("agent-ada"), unreadThread("agent-pi")] }) &&
+        viewer.status === 200 &&
+        isDeepStrictEqual(viewer.body, { agents: [unreadThread("agent-pi")] }),
+      [summary(unsupported), summary(listed), summary(viewer)],
     );
   }
 

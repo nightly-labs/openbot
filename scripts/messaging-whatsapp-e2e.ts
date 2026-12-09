@@ -19,13 +19,16 @@ import {
   type BaileysEventMap,
   type BinaryNode,
   DEFAULT_CONNECTION_CONFIG,
+  decryptMessageNode,
   type GroupMetadata,
   type MiscMessageGenerationOptions,
   proto,
+  type SocketConfig,
   type UserFacingSocketConfig,
   type WAMessage,
   type WAVersion,
 } from "@openbot/whatsapp/baileys";
+import { makeOpenBotSignalRepository } from "@openbot/whatsapp/signal-repository";
 import { gc } from "bun";
 import { Effect, Scope } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -1613,6 +1616,77 @@ try {
       );
       return { normal: "answered", hdCopy: "skipped", hdCopyOfUnreadPhoto: "answered" };
     });
+
+    await step(
+      "own HD photo: the HD copy from the owner's phone, decoded by Baileys, is no second request (#27376)",
+      async () => {
+        const silent: SocketConfig["logger"] = {
+          level: "silent",
+          child: () => silent,
+          trace: () => undefined,
+          debug: () => undefined,
+          info: () => undefined,
+          warn: () => undefined,
+          error: () => undefined,
+        };
+        const socket = phone.current();
+        const repository = makeOpenBotSignalRepository(socket.config.auth, silent);
+        const image: proto.IMessage = { imageMessage: { mimetype: "image/jpeg", caption: "What is on my photo?" } };
+        const sentAtSeconds = Math.floor(Date.now() / 1_000);
+        const fromOwnPhone = async (id: string, firstId: string): Promise<WAMessage> => {
+          const wrapped: proto.IMessage = {
+            deviceSentMessage: { destinationJid: OWNER_JID, message: { associatedChildMessage: { message: image } } },
+            messageContextInfo: {
+              messageAssociation: {
+                associationType: proto.MessageAssociation.AssociationType.HD_IMAGE_DUAL_UPLOAD,
+                parentMessageKey: { remoteJid: OWNER_JID, fromMe: true, id: firstId },
+              },
+            },
+          };
+          const stanza: BinaryNode = {
+            tag: "message",
+            attrs: {
+              id,
+              from: `${OWNER}:0@s.whatsapp.net`,
+              recipient: OWNER_JID,
+              t: String(sentAtSeconds),
+              type: "media",
+            },
+            content: [{ tag: "plaintext", attrs: {}, content: proto.Message.encode(wrapped).finish() }],
+          };
+          const decoded = decryptMessageNode(
+            stanza,
+            `${OWNER}:5@s.whatsapp.net`,
+            `${OWNER_LID}:5@lid`,
+            repository,
+            silent,
+          );
+          await decoded.decrypt();
+          return decoded.fullMessage;
+        };
+        const normal: WAMessage = {
+          key: { remoteJid: OWNER_JID, fromMe: true, id: "OWN-HD-NORMAL" },
+          message: image,
+          messageTimestamp: sentAtSeconds,
+        };
+        socket.receive([normal]);
+        await until(() => received(agents, OWNER_JID, "OWN-HD-NORMAL"), "the owner's normal copy in the mailbox");
+        const hdCopy = await fromOwnPhone("OWN-HD-COPY", "OWN-HD-NORMAL");
+        assert.equal(
+          hdCopy.message?.messageContextInfo?.messageAssociation?.parentMessageKey?.id,
+          "OWN-HD-NORMAL",
+          "Baileys dropped the HD link of the owner's photo.",
+        );
+        socket.receive([hdCopy, await fromOwnPhone("OWN-HD-ALONE", "OWN-HD-NEVER-SEEN")]);
+        await until(() => received(agents, OWNER_JID, "OWN-HD-ALONE"), "the HD copy of a photo that was never read");
+        assert.equal(
+          received(agents, OWNER_JID, "OWN-HD-COPY"),
+          false,
+          "The HD copy of the owner's photo was a request.",
+        );
+        return { normal: "received", hdCopy: "skipped", hdCopyOfUnreadPhoto: "received" };
+      },
+    );
 
     await step(
       "saved history: the oldest copies go over the size limit, a delete for everyone deletes, an edit changes",

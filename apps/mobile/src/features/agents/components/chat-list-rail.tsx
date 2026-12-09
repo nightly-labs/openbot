@@ -217,6 +217,7 @@ export function ChatListRail({
         data={entries}
         keyExtractor={railEntryKey}
         renderItem={renderItem}
+        strictMode
         initialNumToRender={RAIL_BATCH}
         maxToRenderPerBatch={RAIL_BATCH}
         windowSize={RAIL_WINDOW_SIZE}
