@@ -587,6 +587,8 @@ export const messages = {
   "server.roles.agentList": "เอเจนต์: {names}",
   "server.roles.agentLevel": "สิทธิ์เข้าถึงของ {role} ต่อ {agent}",
   "server.roles.changeInEveryone": "เปลี่ยนใน “ทุกคน”",
+  "server.roles.roleHint":
+    "บทบาทให้การเข้าถึงได้มากกว่า “ทุกคน” เท่านั้น หากต้องการให้น้อยลง ให้ลดการเข้าถึงใน “ทุกคน” ซึ่งจะเปลี่ยนสำหรับสมาชิกทุกคน",
   "server.roles.setAll": "ตั้งทั้งหมด",
   "server.roles.setAllLabel": "ตั้งทั้งหมด: สิทธิ์เข้าถึงของ {role} ต่อเอเจนต์ทั้งหมด",
   "server.roles.loadFailed": "โหลดบทบาทของเซิร์ฟเวอร์นี้ไม่สำเร็จ",

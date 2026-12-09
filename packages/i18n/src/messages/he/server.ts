@@ -620,6 +620,8 @@ export const messages = {
   "server.roles.agentList": "סוכנים: {names}",
   "server.roles.agentLevel": "גישה של {role} אל {agent}",
   "server.roles.changeInEveryone": "שינוי בכולם",
+  "server.roles.roleHint":
+    "תפקיד יכול רק לתת יותר גישה מכולם. כדי לתת פחות, יש להוריד את הגישה בכולם. השינוי חל על כל החברים.",
   "server.roles.setAll": "הגדרת הכול",
   "server.roles.setAllLabel": "הגדרת הכול: גישה של {role} לכל הסוכנים",
   "server.roles.loadFailed": "לא ניתן לטעון את התפקידים של השרת הזה.",

@@ -555,6 +555,8 @@ export const messages = {
   "server.roles.agentList": "助手：{names}",
   "server.roles.agentLevel": "{role} 对 {agent} 的访问权限",
   "server.roles.changeInEveryone": "在所有人中更改",
+  "server.roles.roleHint":
+    "角色只能给予比“所有人”更高的访问权限。如需给予更少权限，请在“所有人”中降低。这会更改所有成员的权限。",
   "server.roles.setAll": "全部设置",
   "server.roles.setAllLabel": "全部设置：{role} 对所有助手的访问权限",
   "server.roles.loadFailed": "无法加载该服务器的角色。",

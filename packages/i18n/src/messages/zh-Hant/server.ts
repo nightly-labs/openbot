@@ -557,6 +557,8 @@ export const messages = {
   "server.roles.agentList": "助手：{names}",
   "server.roles.agentLevel": "{role} 對 {agent} 的存取權限",
   "server.roles.changeInEveryone": "在所有人中更改",
+  "server.roles.roleHint":
+    "角色只能給予比「所有人」更高的存取權限。如需給予更少權限，請在「所有人」中降低。這會更改所有成員的權限。",
   "server.roles.setAll": "全部設定",
   "server.roles.setAllLabel": "全部設定：{role} 對所有助手的存取權限",
   "server.roles.loadFailed": "無法載入該伺服器的角色。",
