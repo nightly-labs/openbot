@@ -2765,7 +2765,7 @@ function telegramNotReady(state: IngressState, failure: IngressFailure | null): 
 }
 
 const DISCORD_POST_PERMISSIONS =
-  "View Channel and Send Messages. For a thread, do this on its channel, and allow Send Messages in Threads in place of Send Messages";
+  "View Channel and Send Messages, and also Attach Files for a post with files. For a thread, do this on its channel, and allow Send Messages in Threads in place of Send Messages";
 const DISCORD_READ_PERMISSIONS = "View Channel and Read Message History";
 
 function discordAccessSteps(permissions: string): string {
