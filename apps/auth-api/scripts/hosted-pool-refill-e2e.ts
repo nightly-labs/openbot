@@ -173,6 +173,8 @@ async function run() {
   );
   machine.run("leaseweb:101", "AMS-01", "VPS01", null, "hash-101", null, null);
   machine.run("leaseweb:104", "WDC-02", "VPS01", null, "hash-104", null, null);
+  machine.run("leaseweb:105", "FRA-01", "VPS01", null, "hash-105", null, null);
+  machine.run("leaseweb:106", "AMS-01", "VPS03", null, "hash-106", null, null);
   machine.run("leaseweb:102", "AMS-01", "VPS03", 5, null, null, null);
   machine.run("leaseweb:103", "AMS-01", "VPS02", null, null, null, null);
   machine.run("contabo:202500001", "CEU-01", "VPS01", null, null, null, null);
@@ -189,7 +191,7 @@ async function run() {
   });
   const alerts: string[] = [];
   const t0 = Date.UTC(2026, 11, 2, 12);
-  const polling = new Set(["leaseweb:101", "leaseweb:104"]);
+  const polling = new Set(["leaseweb:101", "leaseweb:104", "leaseweb:105", "leaseweb:106"]);
   const refill = (now: number) => {
     const seen = database.prepare("UPDATE operator_hosts SET seen_at = ? WHERE host_id = ?");
     for (const hostId of polling) seen.run(now - 10_000, hostId);
@@ -228,7 +230,7 @@ async function run() {
     { first, orphan: row(`contabo:${orphan}`) },
   );
   check(
-    "it buys up to 3 machines of VPS01 and VPS03, counting ready machines of the euro locations at every provider and its own machines in progress",
+    "it buys up to 4 machines of VPS01 and VPS03, counting ready machines of the euro locations at every provider and its own machines in progress",
     first?.ordered === 4 &&
       contabo.orders.filter((order) => order.productId === "V153").length === 2 &&
       contabo.orders.filter((order) => order.productId === "V155").length === 2 &&
@@ -363,9 +365,9 @@ async function run() {
   check(
     "the next run adopts the lost instance, counts it, and buys only the rest of the buffer",
     recovered?.adopted === 1 &&
-      recovered.ordered === 2 &&
+      recovered.ordered === 3 &&
       row(`contabo:${lostInstance}`)?.prepare_requested_at === 0 &&
-      contabo.orders.length === ordersBefore + 2,
+      contabo.orders.length === ordersBefore + 3,
     { recovered, orders: contabo.orders.length - ordersBefore },
   );
 
