@@ -173,10 +173,10 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   start(): void {
     this.#running = true;
   }
-  canReleaseProcess = (): boolean =>
-    !this.runsBackgroundWork() &&
+  #idle = (): boolean =>
     [...this.#threads.values()].every((thread) => !thread.turn) &&
-    [...this.#children.values()].every((child) => child.canReleaseProcess());
+    [...this.#children.values()].every((child) => child.#idle());
+  canReleaseProcess = (): boolean => !this.runsBackgroundWork() && this.#idle();
   runsBackgroundWork = (): boolean =>
     [...this.#threads.values()].some((thread) => thread.backgroundWork) ||
     [...this.#children.values()].some((child) => child.runsBackgroundWork());
@@ -214,7 +214,8 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   readonly releaseThread = Effect.fn("MuseAgentClient.releaseThread")(function* (this: MuseAgentClient, id: string) {
     const child = this.#children.get(id);
     if (child) {
-      if (!child.canReleaseProcess()) return yield* providerFailure(new Error(sourceText("error.provider.museBusy")));
+      if (!child.#idle()) return yield* providerFailure(new Error(sourceText("error.provider.museBusy")));
+      for (const childThread of child.#threads.values()) child.#showBackgroundWork(childThread, false, true);
       yield* child.stop();
       this.#children.delete(id);
       return;
@@ -223,7 +224,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     if (!thread) return;
     if (thread.turn) return yield* providerFailure(new Error(sourceText("error.provider.museBusy")));
     yield* this.#read("view/unsubscribe", { sessionId: id });
-    this.#showBackgroundWork(thread, false);
+    this.#showBackgroundWork(thread, false, true);
     thread.mcp.close();
     this.#threads.delete(id);
     this.#turnContext.forget(id);
@@ -637,6 +638,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
       if (response.session.sessionId !== id)
         return yield* providerFailure(new Error(sourceText("error.provider.museSessionMismatch")));
       this.#turnContext.set(id, params, resume);
+      if (resume) yield* this.#checkBackgroundWork(thread);
       return { thread: { id } };
     });
     return yield* setup.pipe(
@@ -837,10 +839,10 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
       item: this.#publicItem(item, turn),
     });
   }
-  #showBackgroundWork(thread: MuseThread, running: boolean): void {
+  #showBackgroundWork(thread: MuseThread, running: boolean, closed = false): void {
     if (thread.backgroundWork === running) return;
     thread.backgroundWork = running;
-    this.#emit("openbot/background-work", { threadId: thread.id, running });
+    this.#emit("openbot/background-work", { threadId: thread.id, running, ...(closed ? { closed } : {}) });
   }
   readonly #checkBackgroundWork = Effect.fn("MuseAgentClient.checkBackgroundWork")(function* (
     this: MuseAgentClient,
@@ -851,10 +853,14 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         Effect.flatMap((value) => this.#decode(MuseTaskList, value)),
       ),
     );
-    if (Result.isFailure(listed)) return;
     this.#showBackgroundWork(
       thread,
-      listed.success.tasks.some((task) => (task.executionMode ?? "background") === "background"),
+      Result.isSuccess(listed) &&
+        listed.success.tasks.some(
+          (task) =>
+            (task.kind === "tool" || task.kind.startsWith("tool.")) &&
+            (task.executionMode ?? "background") === "background",
+        ),
     );
   });
   #finish(thread: MuseThread, status: string): void {

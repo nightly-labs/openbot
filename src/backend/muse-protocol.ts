@@ -22,7 +22,7 @@ export const MuseItem = Schema.Struct({
 });
 export type MuseItem = typeof MuseItem.Type;
 export const MuseTaskList = Schema.Struct({
-  tasks: Schema.Array(Schema.Struct({ executionMode: Schema.optional(text) })),
+  tasks: Schema.Array(Schema.Struct({ kind: text, executionMode: Schema.optional(text) })),
 });
 export const MuseSession = Schema.Struct({
   session: Schema.Struct({ sessionId: Schema.NonEmptyString }),
