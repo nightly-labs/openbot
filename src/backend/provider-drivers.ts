@@ -172,6 +172,7 @@ import {
 } from "./protocol";
 import { checkAnthropicApiKey, checkGeminiApiKey } from "./provider-api-key-checks";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
+import { windowsPowerShellPathEnv } from "./windows-powershell-path";
 
 interface ProviderCliCommand {
   readonly argv: readonly string[];
@@ -340,6 +341,7 @@ function antigravityKeyOptions(context: ProviderClientContext, agentEnvironment:
       importAntigravityToken(antigravityAppDataDir({ ...process.env, ...account }));
       const saved = savedKey();
       return {
+        ...windowsPowerShellPathEnv(process.env),
         ...(agentEnvironment ? context.agentEnvironment?.() : {}),
         ...account,
         ...(saved ? { GEMINI_API_KEY: saved } : {}),
