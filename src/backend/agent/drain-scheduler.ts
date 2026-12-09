@@ -6,6 +6,7 @@ import {
   type AgentModelOption,
   type AgentSummary,
   CHANNEL_RESUME_ITEM_TYPE,
+  type ConversationSnapshot,
 } from "@openbot/contracts/ipc";
 import { isFixedSourceText, matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -906,12 +907,14 @@ export class DrainScheduler {
     let requestedModel: string | null = null;
     const pickedAt = Date.now();
     const attempt: StartAttempt = { startedAt: pickedAt };
+    let shownThread: { snapshot: ConversationSnapshot; deliveryIds: string[] } | null = null;
     yield* Effect.gen({ self: this }, function* () {
       for (const item of batch) {
         yield* this.#mailbox.markStarting(item.delivery.id).pipe(toDeliveryStartFailed);
         this.#startAttempts.set(item.delivery.id, attempt);
       }
       this.#mailboxSync.emitQueue(delivery.recipientAgentId);
+      shownThread = this.#showStartingTaskMessages(delivery.recipientAgentId, taskId, batch, channelDelivery);
       yield* this.#mailbox.verifyDeliveryAttachments(delivery.id).pipe(toDeliveryStartFailed);
       const failedCompanions = new Set<string>();
       for (const { delivery: companion } of companions) {
@@ -1128,43 +1131,7 @@ export class DrainScheduler {
         return [...withHandoff, ...failedTurnImages.map((path) => ({ type: "localImage" as const, path }))];
       };
 
-      for (const { delivery: item, senderTaskId } of batch) {
-        if (snapshot.messages.some((message) => message.id === item.id)) continue;
-        snapshot.messages.push({
-          id: item.id,
-          author: item.sender.kind === "agent" ? "agent" : "user",
-          source: item.sender.kind === "agent" ? "agent" : item.sender.kind === "routine" ? "routine" : "user",
-          ...(item.sender.kind === "agent" ? { senderAgentId: item.sender.agentId } : {}),
-          replyToMessageId: item.replyToMessageId,
-          attachments: item.attachments,
-          delivery: { id: item.id, status: "starting", position: null },
-          text: item.text,
-          createdAt: item.createdAt,
-          status: "completed",
-          ...(item.sender.kind === "agent"
-            ? {
-                itemType: AGENT_EXCHANGE_ITEM_TYPE,
-                exchange: incomingAgentExchange(item, item.sender.agentId, senderTaskId),
-              }
-            : this.#mailbox.isWelcomeDelivery(item.id)
-              ? { itemType: AGENT_WELCOME_ITEM_TYPE }
-              : // The continuation of a channel request is not a new message from the person (#8812).
-                channelDelivery && this.#channels?.resumesAfterSubtasks(item.id)
-                ? { itemType: CHANNEL_RESUME_ITEM_TYPE }
-                : {}),
-          ...(item.sender.kind === "routine"
-            ? {
-                itemType: "routine",
-                routine: {
-                  routineId: item.sender.routineId,
-                  runId: item.sender.runId,
-                  name: item.sender.routineName,
-                  scheduledFor: item.sender.scheduledFor,
-                },
-              }
-            : {}),
-        });
-      }
+      this.#pushStartingMessages(snapshot, batch, channelDelivery);
       this.#conversation.emitConversation(snapshot);
 
       const inOwnChat = (providerThreadId: string) =>
@@ -1516,6 +1483,7 @@ export class DrainScheduler {
             yield* this.#threads.closeRoutineThread(routineThreadId);
           releaseRuntimeRefresh();
           if (!confirmedTurnId && !turnMayRun) releaseReservation();
+          if (shownThread && !confirmedTurnId && !turnMayRun) this.#settleShownTaskMessages(shownThread);
           for (const provider of claimed) this.#startingDeliveries.set(provider, this.#starting(provider) - 1);
           const ids = batch.map(({ delivery: item }) => item.id);
           const unstarted = ids.filter((id) => this.#stillUnstarted(id, attempt));
@@ -1693,6 +1661,82 @@ export class DrainScheduler {
     },
     Effect.catch((failure) => Effect.sync(() => this.#hooks.emitError("delivery_start_unconfirmed", failure.cause))),
   );
+
+  #pushStartingMessages(
+    snapshot: ConversationSnapshot,
+    batch: readonly DeliveryContext[],
+    channelDelivery: boolean,
+  ): string[] {
+    const pushed: string[] = [];
+    for (const { delivery: item, senderTaskId } of batch) {
+      if (snapshot.messages.some((message) => message.id === item.id)) continue;
+      pushed.push(item.id);
+      snapshot.messages.push({
+        id: item.id,
+        author: item.sender.kind === "agent" ? "agent" : "user",
+        source: item.sender.kind === "agent" ? "agent" : item.sender.kind === "routine" ? "routine" : "user",
+        ...(item.sender.kind === "agent" ? { senderAgentId: item.sender.agentId } : {}),
+        replyToMessageId: item.replyToMessageId,
+        attachments: item.attachments,
+        delivery: { id: item.id, status: "starting", position: null },
+        text: item.text,
+        createdAt: item.createdAt,
+        status: "completed",
+        ...(item.sender.kind === "agent"
+          ? {
+              itemType: AGENT_EXCHANGE_ITEM_TYPE,
+              exchange: incomingAgentExchange(item, item.sender.agentId, senderTaskId),
+            }
+          : this.#mailbox.isWelcomeDelivery(item.id)
+            ? { itemType: AGENT_WELCOME_ITEM_TYPE }
+            : channelDelivery && this.#channels?.resumesAfterSubtasks(item.id)
+              ? { itemType: CHANNEL_RESUME_ITEM_TYPE }
+              : {}),
+        ...(item.sender.kind === "routine"
+          ? {
+              itemType: "routine",
+              routine: {
+                routineId: item.sender.routineId,
+                runId: item.sender.runId,
+                name: item.sender.routineName,
+                scheduledFor: item.sender.scheduledFor,
+              },
+            }
+          : {}),
+      });
+    }
+    return pushed;
+  }
+
+  #showStartingTaskMessages(
+    agentId: string,
+    taskId: string | null,
+    batch: readonly DeliveryContext[],
+    channelDelivery: boolean,
+  ): { snapshot: ConversationSnapshot; deliveryIds: string[] } | null {
+    const taskThreadId = taskId === null ? null : this.#tasks.threadId(taskId);
+    if (!taskThreadId) return null;
+    this.#conversation.registerTaskThread(agentId, taskThreadId);
+    if (!this.#conversation.isExecutionThread(taskThreadId)) return null;
+    const snapshot = this.#conversation.ensureSnapshot(agentId, taskThreadId);
+    if (snapshot.activeTurnId) return null;
+    const deliveryIds = this.#pushStartingMessages(snapshot, batch, channelDelivery);
+    if (deliveryIds.length === 0) return null;
+    this.#conversation.emitConversation(snapshot);
+    return { snapshot, deliveryIds };
+  }
+
+  #settleShownTaskMessages(shown: { snapshot: ConversationSnapshot; deliveryIds: string[] }): void {
+    const { snapshot, deliveryIds } = shown;
+    for (const deliveryId of deliveryIds) {
+      const status = this.#mailbox.getDelivery(deliveryId)?.delivery.status;
+      const index = snapshot.messages.findIndex((message) => message.id === deliveryId);
+      if (index < 0) continue;
+      if (status === undefined || status === "queued") snapshot.messages.splice(index, 1);
+      else this.#mailboxSync.syncDeliveryMessage(snapshot, deliveryId);
+    }
+    this.#conversation.emitConversation(snapshot);
+  }
 
   #stillUnstarted(deliveryId: string, attempt: StartAttempt): boolean {
     const current = this.#mailbox.getDelivery(deliveryId)?.delivery;
