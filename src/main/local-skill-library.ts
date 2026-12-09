@@ -299,12 +299,14 @@ export class LocalSkillLibrary {
       const stage = join(directory, `.stage-${randomUUID()}`);
       const target = join(directory, String(revision));
       yield* Effect.gen(function* () {
-        yield* writeRevision(stage, bytes);
+        yield* localIO(() => mkdir(stage, { mode: 0o700 }));
+        yield* writeBundle(stage, bytes);
         const moved = yield* Effect.result(renameHeldFolder(stage, target));
         if (Result.isSuccess(moved)) return;
-        if (!isHeldTargetError(moved.failure.cause) || (yield* localIO(() => pathExists(target))))
-          return yield* moved.failure;
-        const written = yield* Effect.result(writeRevision(target, bytes));
+        if (!isHeldTargetError(moved.failure.cause)) return yield* moved.failure;
+        const made = yield* Effect.result(localIO(() => mkdir(target, { mode: 0o700 })));
+        if (Result.isFailure(made)) return yield* moved.failure;
+        const written = yield* Effect.result(writeBundle(target, bytes));
         if (Result.isSuccess(written)) return;
         yield* localIO(() => rm(target, { recursive: true, force: true, maxRetries: 5 })).pipe(Effect.ignore);
         return yield* moved.failure;
@@ -386,10 +388,8 @@ const renameHeldFolder = Effect.fn("LocalSkill.renameHeldFolder")(function* (fro
   }
 });
 
-const writeRevision = Effect.fn("LocalSkill.writeRevision")(function* (folder: string, bytes: Uint8Array) {
-  yield* localIO(() => mkdir(folder, { mode: 0o700 }));
-  yield* localIO(() => writeFile(join(folder, "bundle.zip"), bytes, { mode: 0o600, flag: "wx" }));
-});
+const writeBundle = (folder: string, bytes: Uint8Array) =>
+  localIO(() => writeFile(join(folder, "bundle.zip"), bytes, { mode: 0o600, flag: "wx" }));
 
 const removeUnpublishedSkill = Effect.fn("LocalSkill.removeUnpublished")(
   function* (directory: string) {
