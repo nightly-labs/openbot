@@ -1912,6 +1912,14 @@ a refused `turn/start`, and a provider that fails to start do not fail over. A m
 most once for each model that failed it, so a move that cannot happen shows the error on the next
 failure; the check for a ready backup runs again when the turn ends.
 
+One start failure does fail over: the agent's own provider account process that finds the account
+signed out (`ProviderSignInError` from `ProviderRuntime.#startConfined`). When the agent can move,
+`DrainScheduler` holds the account as a refused sign-in (`UsageLimitGate.failed` with `refused`), so
+a backup on the same account is skipped. When a backup is still ready, the messages go back to the
+queue and the next drain moves the agent. A new sign-in or the end of the hold ends it, as for a
+refused sign-in during a turn. With no ready backup, the message fails with the sign-out error, as
+before. Channel and chat-app deliveries keep the old behavior (#27313).
+
 On Windows and Linux a Workspace only agent skips each backup on a `confined-process` provider,
 because the host cannot confine it (see `canConfineProcesses`). The Backup models page on desktop,
 the web client and mobile marks such a backup "Does not work with Workspace only · skipped" and

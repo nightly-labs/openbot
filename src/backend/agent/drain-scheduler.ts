@@ -1397,6 +1397,38 @@ export class DrainScheduler {
               this.#providerTurnHolds.add(laneKey({ agentId: delivery.recipientAgentId, taskId: laneId }));
             return;
           }
+          if (
+            providerStartFailed &&
+            error instanceof ProviderSignInError &&
+            !channelDelivery &&
+            !messagingDelivery &&
+            this.#hooks.mayFailOver(delivery.recipientAgentId)
+          ) {
+            this.#usageLimits.failed(
+              delivery.recipientAgentId,
+              requestedModel,
+              null,
+              false,
+              true,
+              false,
+              error.message,
+              false,
+              false,
+              requestedRun,
+            );
+            if (this.#hooks.mayFailOver(delivery.recipientAgentId)) {
+              logger.warn("The agent's provider account is signed out. The agent moves to its backup model.", {
+                agentId: delivery.recipientAgentId,
+                model: requestedModel,
+              });
+              for (const item of batch)
+                yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
+              this.#mailboxSync.emitQueue(delivery.recipientAgentId);
+              if (!this.#hooks.followUsageLimit(delivery.recipientAgentId))
+                this.#providerTurnHolds.add(laneKey({ agentId: delivery.recipientAgentId, taskId: laneId }));
+              return;
+            }
+          }
           const sessionStartTimedOut = isRequestTimeout(error, "thread/start");
           if (
             (providerStartFailed || sessionStartTimedOut) &&

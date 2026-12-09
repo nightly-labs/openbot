@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -51,6 +51,7 @@ const REFUSED_REQUEST =
   'API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"This model requires Responses for tool calls; this account only supports Chat Completions"}}';
 const SPENDING_LIMIT_ERROR = "API error (status 402 Payment Required): personal-team-blocked:spending-limit";
 const defaultClaudeConfig = join(home, ".claude");
+const SIGNED_OUT_MARKER = "e2e-signed-out";
 const MODEL_NOT_OFFERED = `There's an issue with the selected model (${PRIMARY}). It may not exist or you may not have access to it.`;
 
 process.env.HOME = home;
@@ -440,9 +441,12 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
   lastThread: string | null = null;
   readonly toolAnswers = new Map<RequestId, unknown>();
   readonly #started = new Set<string>();
+  readonly #signedOutMarker: string | null;
 
   constructor(cli: ClaudeCliInfo, accountEnvironment?: Readonly<Record<string, string>>) {
     super();
+    const accountHome = accountEnvironment?.CLAUDE_CONFIG_DIR;
+    this.#signedOutMarker = accountHome ? join(accountHome, SIGNED_OUT_MARKER) : null;
     this.#real = accountEnvironment
       ? new ClaudeAgentClient(
           cli,
@@ -508,7 +512,14 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
     if (!this.#real.running) return this.#real.request(method, params, decoder, timeoutMs);
     switch (method) {
       case "account/read":
-        return providerSync(() => decoder({ account: { type: "claude", email: "claude@example.com" } }));
+        return providerSync(() =>
+          decoder({
+            account:
+              this.#signedOutMarker && existsSync(this.#signedOutMarker)
+                ? null
+                : { type: "claude", email: "claude@example.com" },
+          }),
+        );
       case "account/rateLimits/read":
         return providerSync(() => decoder({ rateLimits: null, rateLimitsByLimitId: null }));
       case "model/list":
@@ -2309,6 +2320,82 @@ try {
     assert.deepEqual(nextModels, [BACKUP], "The next message does not try the refused sign-in again.");
     await restart();
     return { models: ran.map((turn) => turn.model), shown, nextModels };
+  });
+
+  await check("an account that is signed out when the agent starts moves the agent to its backup model", async () => {
+    const accounts = new ProviderAccountStore(
+      join(userData, "openbot-provider-accounts-v1.json"),
+      join(root, "provider-accounts"),
+    );
+    await runCauseEffect(accounts.load());
+    const signedOut = await runCauseEffect(accounts.create("claude"));
+    assert.ok(signedOut, "The added Claude account exists.");
+    await restart(accounts);
+    const accountState = () =>
+      service
+        .getStatus()
+        .providers?.find((row) => row.id === "claude")
+        ?.accounts?.find((candidate) => candidate.id === signedOut.id)?.state;
+    await waitFor("the added Claude account to connect", () => accountState() === "connected");
+    const onAccount = async (name: string, backupModels?: AgentBackupModels) => {
+      const agent = await create(name);
+      await waitFor(`the first turn of ${name} to end`, () =>
+        service.listQueue(agent.id).deliveries.every((delivery) => delivery.status === "completed"),
+      );
+      await runCauseEffect(
+        service.updateAgent({
+          agentId: agent.id,
+          providerAccountId: signedOut.id,
+          ...(backupModels ? { backupModels } : {}),
+        }),
+      );
+      assert.equal(agentOf(agent.id).providerAccountId, signedOut.id, `${name} runs on the added account.`);
+      return agent;
+    };
+    const mover = await onAccount("SignedOutMover", {
+      automatic: true,
+      order: [{ provider: "claude", model: PRIMARY }],
+    });
+    const loner = await onAccount("SignedOutLoner");
+    writeFileSync(join(accounts.home(signedOut), SIGNED_OUT_MARKER), "");
+    failing([]);
+
+    const since = events.length;
+    const before = turns().length;
+    const outcome = await send(mover.id, "signed-out start work");
+    assert.equal(outcome.status, "completed", `The message completes: ${outcome.error}`);
+    const ran = turns().slice(before);
+    assert.deepEqual(
+      ran.map((turn) => [turn.model, turn.config === defaultClaudeConfig]),
+      [[PRIMARY, true]],
+      "The backup on the signed-in account answers.",
+    );
+    const moved = agentOf(mover.id);
+    assert.equal(moved.model, PRIMARY, "The agent keeps its model.");
+    assert.equal(moved.providerAccountId, undefined, "The agent moved to the signed-in account.");
+    assert.equal(accountState(), "signed-out", "Settings shows the account as signed out.");
+    const notes = await markers(mover.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]);
+    assert.equal(notes.length, 1, "The chat says that the agent switched.");
+    const shown = errorsFor(mover.id, since).map((event) => (event.type === "error" ? event.message : ""));
+
+    const next = turns().length;
+    const again = await send(mover.id, "signed-out start again");
+    assert.equal(again.status, "completed", `The next message completes: ${again.error}`);
+    const nextConfigs = turns()
+      .slice(next)
+      .map((turn) => turn.config === defaultClaudeConfig);
+    assert.deepEqual(nextConfigs, [true], "The next message does not try the signed-out account again.");
+
+    const alone = await send(loner.id, "signed-out start alone");
+    assert.equal(alone.status, "failed", "Without a backup model the message fails as before.");
+    assert.equal(
+      alone.error,
+      sourceText("error.provider.accountSignedOut", { provider: "Claude" }),
+      "The failed message says that the account is signed out.",
+    );
+    assert.equal(agentOf(loner.id).providerAccountId, signedOut.id, "The agent with no backup stays on its account.");
+    await restart();
+    return { models: ran.map((turn) => turn.model), notes, shown, nextConfigs, alone: alone.error };
   });
 
   report.passed = true;
