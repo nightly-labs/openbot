@@ -1,11 +1,15 @@
 import type { AttachmentSummary, ConversationMessage } from "@openbot/contracts/ipc";
 import { parseRoutineRunConversationEventItemType, routineRunConversationEventItemType } from "@openbot/contracts/ipc";
+import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Schema } from "effect";
 import type { AgentThreadRecord, AgentThreadStore } from "./agent-threads/agent-thread-store";
 import { copyBranchMessages } from "./agent-threads/agent-thread-store";
-import { databaseRows, decodeConversationMessageJson, requiredStringColumn } from "./database/database-rows";
+import { databaseRows } from "./database/database-rows";
+import { preservedConversationMessage } from "./database/legacy-conversation-message";
 import type { MailboxStore } from "./mailbox-store";
 import type { OpenBotDatabase } from "./openbot-database";
+
+const logger = createOpenBotLogger("agent-history-transfer");
 
 export const HISTORY_IMPORTED_EVENT = "thread.history-imported";
 const IMPORT_BATCH = 200;
@@ -19,6 +23,14 @@ export interface HistoryThread {
   routineId: string | null;
   messages: ConversationMessage[];
   preview?: string;
+}
+
+export interface TransferHistoryNote {
+  main: boolean;
+  title: string;
+  changed: number;
+  leftOut: number;
+  included: boolean;
 }
 
 export interface HistoryFile {
@@ -59,11 +71,12 @@ export class AgentHistoryTransfer {
     this.#options = options;
   }
 
-  readThreads(agentId: string, mainThreadId: string | null): HistoryThread[] {
+  readThreads(agentId: string, mainThreadId: string | null, notes?: TransferHistoryNote[]): HistoryThread[] {
     const threads: HistoryThread[] = [];
     if (mainThreadId) {
-      const messages = this.#messages(mainThreadId);
-      if (messages.length > 0)
+      const read = this.#messages(mainThreadId);
+      this.#note(notes, { main: true, title: "", threadId: mainThreadId, ...read });
+      if (read.messages.length > 0)
         threads.push({
           main: true,
           title: "",
@@ -71,13 +84,14 @@ export class AgentHistoryTransfer {
           origin: "user",
           archived: false,
           routineId: null,
-          messages,
+          messages: read.messages,
         });
     }
     for (const record of this.#options.threads.list(agentId)) {
-      const messages = this.#messages(record.threadId);
-      if (messages.length === 0) continue;
-      threads.push(sideThread(record, messages));
+      const read = this.#messages(record.threadId);
+      this.#note(notes, { main: false, title: record.title, threadId: record.threadId, ...read });
+      if (read.messages.length === 0) continue;
+      threads.push(sideThread(record, read.messages));
     }
     return threads;
   }
@@ -144,13 +158,63 @@ export class AgentHistoryTransfer {
     return { threadId, lastMessageId: messages.at(-1)?.id ?? null };
   });
 
-  #messages(threadId: string): ConversationMessage[] {
+  #note(
+    notes: TransferHistoryNote[] | undefined,
+    read: {
+      main: boolean;
+      title: string;
+      threadId: string;
+      messages: ConversationMessage[];
+      changed: number;
+      leftOut: number;
+    },
+  ): void {
+    if (read.changed === 0 && read.leftOut === 0) return;
+    logger.warn("A stored chat message could not be copied as stored.", {
+      threadId: read.threadId,
+      changed: read.changed,
+      leftOut: read.leftOut,
+    });
+    notes?.push({
+      main: read.main,
+      title: read.title,
+      changed: read.changed,
+      leftOut: read.leftOut,
+      included: read.messages.length > 0,
+    });
+  }
+
+  #messages(threadId: string): { messages: ConversationMessage[]; changed: number; leftOut: number } {
     const rows = databaseRows(
       this.#options.database.connection
         .prepare("SELECT message_json FROM projection_thread_messages WHERE thread_id = ? ORDER BY ordinal, message_id")
         .all(threadId),
     );
-    return rows.map((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json")));
+    const messages: ConversationMessage[] = [];
+    let changed = 0;
+    let leftOut = 0;
+    for (const row of rows) {
+      const value = row.message_json;
+      if (typeof value !== "string") {
+        leftOut += 1;
+        continue;
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(value);
+      } catch {
+        leftOut += 1;
+        continue;
+      }
+      const read = preservedConversationMessage(parsed);
+      if (!read) {
+        leftOut += 1;
+        continue;
+      }
+      if (read.changed) changed += 1;
+      messages.push(read.message);
+    }
+    return { messages, changed, leftOut };
   }
 }
 

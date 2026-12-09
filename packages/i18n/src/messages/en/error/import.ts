@@ -121,6 +121,21 @@ export const messages = defineMessages("error.import", {
   "error.import.transferWorkflowNewerSettings":
     "{name}: some settings need a newer version of OpenBot. Open the workflow and examine its steps.",
   "error.import.transferWorkflowPaused": "The imported workflows are paused. Examine each workflow, then resume it.",
+  "error.import.transferMainChat": "Main chat",
+  "error.import.transferChatKept": {
+    one: "{name}: {count} message in “{chat}” could not be copied as stored. The file keeps its text, and the export finished.",
+    other:
+      "{name}: {count} messages in “{chat}” could not be copied as stored. The file keeps their text, and the export finished.",
+  },
+  "error.import.transferChatLeftOut": {
+    one: "{name}: {count} message in “{chat}” cannot be read, so it is not in the file. The other messages are in the file.",
+    other:
+      "{name}: {count} messages in “{chat}” cannot be read, so they are not in the file. The other messages are in the file.",
+  },
+  "error.import.transferChatPartial":
+    "{name}: “{chat}” is in the file. Some messages cannot be read, so they are not in the file. The file keeps the text of messages that could not be copied as stored.",
+  "error.import.transferChatMissing":
+    "{name}: “{chat}” is not in the file, because its messages cannot be read. The export finished.",
   "error.import.transferHistorySkipped": "{name}: the chat history in the file is invalid, so it is not imported.",
   "error.import.transferChatsSkipped": {
     one: "{name}: {count} chat is not imported.",

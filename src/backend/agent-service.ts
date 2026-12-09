@@ -392,6 +392,7 @@ import {
   HISTORY_IMPORTED_EVENT,
   type HistoryThread,
   type ImportHistoryThreadInput,
+  type TransferHistoryNote,
 } from "./agent-history-transfer";
 import type { AgentStore } from "./agent-store";
 import { type AgentTaskBranchFailed, AgentTasks } from "./agent-tasks/agent-tasks";
@@ -8889,11 +8890,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#emit({ type: "runtime-snapshot", snapshot: this.getRuntimeSnapshot() });
   }
 
-  readTransferHistory(agentId: string): HistoryThread[] {
+  readTransferHistory(agentId: string, notes?: TransferHistoryNote[]): HistoryThread[] {
     const agent = this.#store.get(agentId);
     if (!agent) return [];
     return this.#history
-      .readThreads(agentId, agent.threadId)
+      .readThreads(agentId, agent.threadId, notes)
       .map((thread) => (thread.main && agent.preview ? { ...thread, preview: agent.preview } : thread));
   }
 

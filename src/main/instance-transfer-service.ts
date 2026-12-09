@@ -468,7 +468,15 @@ export class InstanceTransferService {
       const webhookRoutines = yield* this.#readWebhookRoutines({ kind: "agent", id: agent.id });
       let history: string | null = null;
       if (input.includeHistory) {
-        const exported = yield* exportHistory(this.options.agents, agent.id, prefix, keys, entries);
+        const exported = yield* exportHistory(
+          this.options.agents,
+          agent.id,
+          agent.name,
+          prefix,
+          keys,
+          entries,
+          warnings,
+        );
         history = exported.index;
         bytes += exported.bytes;
       }
