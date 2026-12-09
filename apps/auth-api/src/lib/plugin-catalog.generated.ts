@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "e98a1bd4c96a42e49a272251b70f8df9138e22a3f95539a842f0a8495deeb1c1",
+  catalogSha256: "5cb85eefd0bbe1e532dfafbfcc0c5bc6935f00e76fa084d23b490b8328e485b1",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -367,6 +367,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "b3240d4ee6c9aea1eaad99aecd02e92773657b48918776f07a9cb25d0ab76e8b",
+    },
+    {
+      slug: "adlicio",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "00a15c0573670f1f2880ed76566f75c1ad398a1fbb4811dd96deb01c68f97b45",
     },
     {
       slug: "adobe-analytics",
@@ -3914,6 +3920,50 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://2chat.co",
     privacyPolicyUrl: "https://2chat.co/privacy-policy",
     termsUrl: "https://2chat.co/terms-of-service",
+    skills: [],
+  },
+  adlicio: {
+    slug: "adlicio",
+    name: "Adlicio",
+    tagline: "Customer comments and reviews",
+    description:
+      "Adlicio lets agents collect the comments and reviews people leave on Reddit, YouTube, TikTok, Instagram, Facebook, Amazon, Trustpilot and 25+ more sites, each with a link to where it was said, and search the research the account already saved. Each user signs in to their own Adlicio account through the browser, and paid calls use that account's credits.",
+    category: "research",
+    creatorName: "Adlicio",
+    iconUrl: "https://mcp.tryadlicio.com/icon.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-reddit-pains",
+        text: "What do people on Reddit complain about with standing desks? Quote them with links.",
+      },
+      {
+        id: "prompt-amazon-reviews",
+        text: "Pull the 1 to 3 star Amazon reviews for this product and group the complaints.",
+      },
+      {
+        id: "prompt-video-comments",
+        text: "Collect the comments under this YouTube video and list the questions people ask.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-adlicio-mcp",
+        name: "Adlicio",
+        description:
+          "Comments and reviews from 30+ sites, Reddit and YouTube search, competitor ads and saved research, over Adlicio's MCP server with browser sign-in.",
+        iconUrl: "https://mcp.tryadlicio.com/icon.png",
+        server: {
+          name: "adlicio",
+          transport: "http",
+          url: "https://mcp.tryadlicio.com/mcp",
+          auth: [{ id: "adlicio-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://tryadlicio.com/",
+    privacyPolicyUrl: "https://tryadlicio.com/privacy",
+    termsUrl: "https://tryadlicio.com/terms",
     skills: [],
   },
   "adobe-analytics": {
