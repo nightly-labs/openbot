@@ -250,7 +250,7 @@ import type {
   HostLocalServerList,
   MessagingConnectorPage,
 } from "@openbot/team-client/team-admin-requests";
-import type { AgentExportParts, TransferFileParts } from "@openbot/team-client/team-api-requests";
+import type { AgentExportParts, AgentThreadUnread, TransferFileParts } from "@openbot/team-client/team-api-requests";
 import type { NewAgentInput } from "@/features/agents/model/agent-initial-message";
 import type { MobileBrowserTab } from "@/features/browser/model/browser-tabs";
 import type { BrowserViewBridgeEvent, RemoteBrowserViewSession } from "@/features/browser/model/browser-view-bridge";
@@ -259,6 +259,7 @@ import type { MessageFileTarget } from "@/features/chat/model/message-file-targe
 import type { ProviderAdmin } from "@/features/servers/model/provider-admin";
 import type { RemoteDesktopConnection } from "@/features/workspace/components/remote-team-transport";
 import type { WorkspaceSyncCollections } from "@/features/workspace/sync/workspace-sync";
+import type { AgentRecordStore } from "./agent-records";
 import type { MobileConversationStore } from "./conversation-store";
 import type { LiveWorkspaceStore } from "./live-workspace-store";
 import type { PendingApproval } from "./pending-approvals";
@@ -433,6 +434,7 @@ export interface MobileWorkspaceContextValue {
   toggleSectionCollapsed: (serverId: string, sectionId: string, sectionIds: readonly string[]) => void;
   conversationStore: MobileConversationStore;
   liveState: LiveWorkspaceStore;
+  agentRecords: AgentRecordStore<MobileAgent>;
   selectServer: (serverId: string) => void;
   leaveServer: (serverId: string) => Promise<void>;
   removeServer: (serverId: string) => Promise<void>;
@@ -841,6 +843,7 @@ export interface MobileWorkspaceContextValue {
   canRunQueuedMessageAsTask: (serverId: string) => boolean;
   canEditThreads: (serverId: string) => boolean;
   canReadThreads: (serverId: string) => boolean;
+  canReadThreadUnread: (serverId: string) => boolean;
   canAttachThreadFiles: (serverId: string) => boolean;
   canPinMessages: (serverId: string) => boolean;
   canAskSideQuestion: (serverId: string) => boolean;
@@ -898,6 +901,7 @@ export interface MobileWorkspaceContextValue {
   deleteAgentThread: (input: AgentTaskInput, serverId: string) => Promise<void>;
   branchAgentThread: (input: BranchAgentTaskInput, serverId: string) => Promise<AgentTask>;
   loadAgentThreadReads: (agentId: string, serverId: string) => Promise<AgentTaskReadState[]>;
+  loadAgentThreadUnread: (serverId: string) => Promise<AgentThreadUnread[]>;
   markAgentThreadRead: (input: MarkAgentTaskReadInput, serverId: string) => Promise<AgentTaskReadState>;
   loadMessagePins: (agentId: string, serverId: string) => Promise<PinnedMessagesSnapshot>;
   setMessagePinned: (input: SetMessagePinnedInput, serverId: string) => Promise<PinnedMessagesSnapshot>;
@@ -985,6 +989,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canRunQueuedMessageAsTask"
   | "canEditThreads"
   | "canReadThreads"
+  | "canReadThreadUnread"
   | "canAttachThreadFiles"
   | "canPinMessages"
   | "canAskSideQuestion"

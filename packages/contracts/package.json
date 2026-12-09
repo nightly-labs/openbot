@@ -377,6 +377,7 @@
     "./team-protocol/host-agent-limit-v1": "./src/team-protocol/host-agent-limit-v1.ts",
     "./team-protocol/attention-queue-v1": "./src/team-protocol/attention-queue-v1.ts",
     "./team-protocol/agent-thread-reads-events-v1": "./src/team-protocol/agent-thread-reads-events-v1.ts",
+    "./team-protocol/agent-thread-unread-v1": "./src/team-protocol/agent-thread-unread-v1.ts",
     "./team-protocol/large-agent-lists-v1": "./src/team-protocol/large-agent-lists-v1.ts",
     "./team-protocol/host-appearance-v1": "./src/team-protocol/host-appearance-v1.ts",
     "./team-protocol/host-restart-v1": "./src/team-protocol/host-restart-v1.ts",

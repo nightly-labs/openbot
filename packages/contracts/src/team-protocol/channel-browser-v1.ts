@@ -1,5 +1,6 @@
 import { isDynamicRecord, isString } from "../runtime-values";
 import { CHANNEL_ROUTES } from "./channels-v1";
+import { teamRoutePathname } from "./route-pathname";
 import type { TeamProtocolV2Json } from "./webrtc-framing";
 
 export const CHANNEL_BROWSER_CAPABILITY = "channel-browser-v1";
@@ -33,7 +34,7 @@ function withBrowser(projected: TeamProtocolV2Json, source: unknown): TeamProtoc
 }
 
 function pathname(path: string): string {
-  return new URL(path, "http://openbot.invalid").pathname;
+  return teamRoutePathname(path);
 }
 
 export function withChannelDraftBrowser(
