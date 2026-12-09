@@ -174,10 +174,12 @@ export const createPiCustomEndpointExtension = Effect.fn("PiCustomEndpoints.crea
   yield* providerCall(() => writeFile(path, SOURCE, { mode: 0o600 })).pipe(
     Effect.onError(() => providerCall(() => rm(folder, { recursive: true, force: true })).pipe(Effect.orDie)),
   );
+  const secrets = piCustomEndpointSecrets(usable);
   return {
     path,
     environment: { [VARIABLE]: JSON.stringify(usable.map(payload)) },
-    secrets: piCustomEndpointSecrets(usable),
+    secrets,
+    replySecrets: secrets,
     close: () => providerCall(() => rm(folder, { recursive: true, force: true })),
   } satisfies PiMcpExtension;
 });

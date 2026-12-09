@@ -39,7 +39,7 @@ import {
   mcpAgentParam,
   usableMcpServers,
 } from "./mcp-provider-shapes";
-import { mcpSecretValues, redactMcpModelText, redactMcpRecord, redactMcpValues } from "./mcp-redaction";
+import { mcpReplyValues, mcpSecretValues, redactMcpModelText, redactMcpRecord, redactMcpValues } from "./mcp-redaction";
 import type { CustomProviderSource } from "./opencode-config";
 import { PendingServerRequests } from "./pending-server-requests";
 import { createPiCustomEndpointExtension, piCustomEndpointSecrets } from "./pi-custom-endpoints";
@@ -225,6 +225,8 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   readonly #threads = new Map<string, PiThread>();
   readonly #released = new Map<string, unknown>();
   readonly #secrets = new Set<string>();
+  readonly #mcpSecrets = new Set<string>();
+  readonly #mcpReplySecrets = new Set<string>();
   readonly #opening = Semaphore.makeUnsafe(1);
   readonly #starting = new Set<PiRpc>();
   #scope = Scope.makeUnsafe();
@@ -310,8 +312,13 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   }
 
   #secretValues(): string[] {
-    const values = [...this.#secrets, ...mcpSecretValues(this.options.mcpServers?.() ?? [])];
-    return values.flatMap((value) => [value, JSON.stringify(value).slice(1, -1)]);
+    const configs = this.options.mcpServers?.() ?? [];
+    return withJsonForms([...this.#secrets, ...this.#mcpSecrets, ...mcpSecretValues(configs)]);
+  }
+
+  #replyValues(): string[] {
+    const configs = this.options.mcpServers?.() ?? [];
+    return withJsonForms([...this.#secrets, ...this.#mcpReplySecrets, ...mcpReplyValues(configs)]);
   }
 
   readonly stop = Effect.fn("PiAgentClient.stop")(function* (this: PiAgentClient) {
@@ -713,8 +720,15 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       this.options.reportMcpDrops?.(this.provider, handoff.dropped);
       const relay =
         this.options.confine && !this.options.profileGeneration ? { environment: this.#environment(), cwd } : undefined;
-      extension = yield* createPiMcpExtension(handoff.servers, mcp, this.options.providerStateDirectory, relay);
-      for (const secret of extension.secrets) this.#secrets.add(secret);
+      const mcpExtension = yield* createPiMcpExtension(
+        handoff.servers,
+        mcp,
+        this.options.providerStateDirectory,
+        relay,
+      );
+      extension = mcpExtension;
+      for (const secret of mcpExtension.secrets) this.#mcpSecrets.add(secret);
+      for (const secret of mcpExtension.replySecrets) this.#mcpReplySecrets.add(secret);
       keyExtension = yield* this.#keyExtension();
       const mcpServerKeys = piMcpServerKeys(handoff.servers);
       rpc.on("diagnostic", (text) => this.emit("diagnostic", text, { duringStop: thread?.closed ?? false }));
@@ -1437,21 +1451,22 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   });
 
   #safeParams(method: string, params: DynamicRecord): LogValue {
-    const values = this.#secretValues();
-    const safe = withOwnIds(redactMcpRecord(params, values), params);
+    const safe = withOwnIds(redactMcpRecord(params, this.#secretValues()), params);
     if (!isRecord(safe)) return safe;
+    const replyValues = this.#replyValues();
     const delta = MODEL_TEXT_DELTAS.has(method) && isString(params.delta) ? params.delta : null;
     return {
       ...safe,
-      ...(delta === null ? {} : { delta: redactMcpModelText(delta, values) }),
-      ...(isRecord(safe.item) ? { item: withSafeModelText(safe.item, params.item, values) } : {}),
+      ...(delta === null ? {} : { delta: redactMcpModelText(delta, replyValues) }),
+      ...(isRecord(safe.item) ? { item: withSafeModelText(safe.item, params.item, replyValues) } : {}),
     };
   }
 
   #safeItems(items: ThreadItem[]): ThreadItem[] {
     const values = this.#secretValues();
+    const replyValues = this.#replyValues();
     return items.flatMap((item) => {
-      const value = withSafeModelText(withOwnIds(redactMcpRecord(item, values), item), item, values);
+      const value = withSafeModelText(withOwnIds(redactMcpRecord(item, values), item), item, replyValues);
       return isRecord(value) && isString(value.type) ? [{ ...value, type: value.type }] : [];
     });
   }
@@ -1459,6 +1474,10 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
 
 const MODEL_TEXT_ITEMS = new Set(["agentMessage", "reasoning"]);
 const MODEL_TEXT_DELTAS = new Set(["item/agentMessage/delta", "item/reasoning/summaryTextDelta"]);
+
+function withJsonForms(values: readonly string[]): string[] {
+  return values.flatMap((value) => [value, JSON.stringify(value).slice(1, -1)]);
+}
 
 function withSafeModelText(safe: LogValue, original: unknown, values: readonly string[]): LogValue {
   if (!isRecord(safe) || !isRecord(original) || !isString(original.type) || !MODEL_TEXT_ITEMS.has(original.type))

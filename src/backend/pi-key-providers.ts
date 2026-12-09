@@ -103,6 +103,7 @@ export const createPiKeyExtension = Effect.fn("PiKeyProviders.createExtension")(
     path,
     environment: { [variable]: key },
     secrets: [key],
+    replySecrets: [key],
     close: () => providerCall(() => rm(folder, { recursive: true, force: true })),
   } satisfies PiMcpExtension;
 });
