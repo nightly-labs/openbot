@@ -239,7 +239,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
     const speakerId = speakerFor(model.modelId, input.voice ?? settings.voice);
     const startedAt = Date.now();
     const speech = Effect.gen({ self: this }, function* () {
-      const status = this.#runtimeMissing() ?? (yield* model.getStatus());
+      const status = this.#runtimeMissing(model.modelId) ?? (yield* model.getStatus());
       if (status.phase !== "ready")
         return yield* new VoiceOperationError({
           cause: new Error(status.message ?? sourceText("error.voice.speech.modelRequired")),
@@ -274,7 +274,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
     yield* this.#requests.withPermit(
       Effect.gen({ self: this }, function* () {
         if (this.#preferences.get().modelId !== model.modelId) return;
-        const status = this.#runtimeMissing() ?? (yield* model.getStatus());
+        const status = this.#runtimeMissing(model.modelId) ?? (yield* model.getStatus());
         if (status.phase !== "ready") return;
         yield* this.#request(model, "", "en", 0, true).pipe(
           Effect.tap(() => Effect.sync(() => logger.info(`Speech model loaded in ${Date.now() - startedAt}ms.`))),
@@ -318,15 +318,15 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
         };
   }
 
-  #runtimeMissing(): SpeechModelStatus | null {
+  #runtimeMissing(modelId: LocalSpeechModelId = this.#selectedModel().modelId): SpeechModelStatus | null {
     if (existsSync(this.#addonPath)) return null;
     const status: SpeechModelStatus = {
-      modelId: this.#selectedModel().modelId,
+      modelId,
       phase: "error",
       progress: null,
       message: sourceText("error.voice.speech.runtimeUnavailable"),
     };
-    this.emit("modelStatus", status);
+    if (this.#preferences.get().modelId === modelId) this.emit("modelStatus", status);
     return status;
   }
 
