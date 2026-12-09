@@ -612,6 +612,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider} kan maximaal {limit} accounts hebben.",
   "error.provider.accountNotFound":
     "Dit {provider}-account staat niet op deze computer. Vernieuw en probeer het opnieuw.",
+  "error.provider.accountLeftOutOfPool":
+    "Dit {provider}-account staat buiten de accountpool. Kies een account uit de pool.",
   "error.provider.accountAlreadyAdded": "Dit {provider}-account is al verbonden.",
   "error.provider.accountDefault": "Het eerste {provider}-account kan niet worden verwijderd.",
   "error.provider.accountUsesKey":

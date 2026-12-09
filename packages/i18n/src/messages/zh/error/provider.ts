@@ -537,6 +537,7 @@ export const messages = {
   "error.provider.usageResetNotConnected": "重置用量前，请先重新登录该 {provider} 账号。",
   "error.provider.accountLimit": "{provider} 最多只能保存 {limit} 个账号。",
   "error.provider.accountNotFound": "该 {provider} 账号不在本电脑上。请刷新后重试。",
+  "error.provider.accountLeftOutOfPool": "该 {provider} 账号已被排除在账号池之外。请选择账号池中的账号。",
   "error.provider.accountAlreadyAdded": "该 {provider} 账号已连接。",
   "error.provider.accountDefault": "第一个 {provider} 账号无法移除。",
   "error.provider.accountUsesKey":

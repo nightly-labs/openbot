@@ -538,6 +538,7 @@ export const messages = {
   "error.provider.usageResetNotConnected": "重置用量前，請先重新登入該 {provider} 帳號。",
   "error.provider.accountLimit": "{provider} 最多隻能儲存 {limit} 個帳號。",
   "error.provider.accountNotFound": "該 {provider} 帳號不在本電腦上。請重新整理後重試。",
+  "error.provider.accountLeftOutOfPool": "該 {provider} 帳號已被排除在帳號池之外。請選擇帳號池中的帳號。",
   "error.provider.accountAlreadyAdded": "該 {provider} 帳號已連線。",
   "error.provider.accountDefault": "第一個 {provider} 帳號無法移除。",
   "error.provider.accountUsesKey":
