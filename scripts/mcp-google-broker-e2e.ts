@@ -223,8 +223,10 @@ const child = spawn("bun", [resolve(ROOT, "remote/api/src/index.ts")], {
 child.stdout?.on("data", (chunk: Buffer) => serviceOutput.push(chunk.toString()));
 child.stderr?.on("data", (chunk: Buffer) => serviceOutput.push(chunk.toString()));
 const signalUrl = `ws://127.0.0.1:${signalPort}/v1/signal`;
+const ready = () => Effect.succeed("ready" as const);
 const withTicket: GoogleHost = {
   available: () => true,
+  prepare: ready,
   ticket: async () => ({ ticket: await hostTicket(), signalUrl }),
 };
 
@@ -305,6 +307,7 @@ try {
       const planned = new Map(records);
       const host: GoogleHost = {
         available: () => true,
+        prepare: ready,
         ticket: async () => ({ ticket: await hostTicket(5_000), signalUrl }),
       };
       const oauthOnPlan = oauthWith(planned, host, []);
@@ -381,6 +384,7 @@ try {
       const old = await startOldSignal(oldSignalPort, bodies);
       const host: GoogleHost = {
         available: () => true,
+        prepare: ready,
         ticket: async () => ({ ticket: await hostTicket(), signalUrl: `ws://127.0.0.1:${oldSignalPort}/v1/signal` }),
       };
       const oldRecords = new Map(records);
@@ -474,7 +478,11 @@ try {
 
   await check("A host with no OpenBot account does not get the OpenBot app", async () => {
     const pages: string[] = [];
-    const oauth = oauthWith(new Map(), { available: () => false, ticket: async () => null }, pages);
+    const oauth = oauthWith(
+      new Map(),
+      { available: () => false, prepare: ready, ticket: async () => "needs-account" },
+      pages,
+    );
     try {
       const attempt = oauth.signIn(SERVER_URL);
       expect(attempt !== null, "No sign-in.");
@@ -524,22 +532,92 @@ try {
     }
   });
 
-  await check("A host with no ticket gets the account sentence", async () => {
+  async function exchangeFailure(host: GoogleHost): Promise<string | null> {
     const pages: string[] = [];
     const calls = googleCalls.length;
-    const none = oauthWith(new Map(), { available: () => true, ticket: async () => null }, pages);
+    const oauth = oauthWith(new Map(), host, pages);
     try {
-      const { attempt, page } = await openPage(none, pages);
-      expect(none.receiveAuthorizationCode(page.searchParams.get("state") ?? "", CODE), "No sign-in waited.");
+      const { attempt, page } = await openPage(oauth, pages);
+      expect(oauth.receiveAuthorizationCode(page.searchParams.get("state") ?? "", CODE), "No sign-in waited.");
       const failure = await runCauseEffect(attempt.complete()).then(
         () => null,
         (error: unknown) => (error instanceof Error ? error.message : String(error)),
       );
-      expect(failure?.includes(sourceText("error.backend.googleSignInNeedsAccount")) === true, `error: ${failure}`);
       expect(googleCalls.length === calls, "Google got a request.");
       return failure;
     } finally {
-      await runCauseEffect(none.close());
+      await runCauseEffect(oauth.close());
+    }
+  }
+
+  await check("A host with a signed-out account gets the account sentence", async () => {
+    const failure = await exchangeFailure({
+      available: () => true,
+      prepare: ready,
+      ticket: async () => "needs-account",
+    });
+    expect(failure?.includes(sourceText("error.backend.googleSignInNeedsAccount")) === true, `error: ${failure}`);
+    return failure;
+  });
+
+  await check("A signed-in host whose ticket fails gets the unavailable sentence", async () => {
+    const failure = await exchangeFailure({
+      available: () => true,
+      prepare: ready,
+      ticket: async () => {
+        throw new Error("The remote host credential is unavailable.");
+      },
+    });
+    expect(failure?.includes(sourceText("error.backend.googleSignInUnavailable")) === true, `error: ${failure}`);
+    expect(!failure.includes(sourceText("error.backend.googleSignInNeedsAccount")), `error: ${failure}`);
+    return failure;
+  });
+
+  await check("A host that cannot be set up opens no Google page", async () => {
+    const pages: string[] = [];
+    const host: GoogleHost = {
+      available: () => true,
+      prepare: () => Effect.succeed("needs-account" as const),
+      ticket: async () => "needs-account",
+    };
+    const oauth = oauthWith(new Map(), host, pages);
+    try {
+      const attempt = oauth.signIn(SERVER_URL);
+      expect(attempt !== null, "No sign-in.");
+      const failure = await runCauseEffect(attempt.begin()).then(
+        () => null,
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      );
+      attempt.abandon();
+      expect(pages.length === 0, `${pages.length} pages opened.`);
+      expect(failure?.includes(sourceText("error.backend.googleSignInNeedsAccount")) === true, `error: ${failure}`);
+      return failure;
+    } finally {
+      await runCauseEffect(oauth.close());
+    }
+  });
+
+  await check("A host that is set up before the Google page opens the OpenBot app page", async () => {
+    const pages: string[] = [];
+    let setUps = 0;
+    const host: GoogleHost = {
+      available: () => true,
+      prepare: () =>
+        Effect.sync(() => {
+          setUps += 1;
+          return "ready" as const;
+        }),
+      ticket: async () => ({ ticket: await hostTicket(), signalUrl }),
+    };
+    const oauth = oauthWith(new Map(), host, pages);
+    try {
+      const { attempt, page } = await openPage(oauth, pages);
+      attempt.abandon();
+      expect(setUps === 1, `${setUps} setups before the page.`);
+      expect(page.searchParams.get("client_id") === CLIENT_ID, "Wrong client.");
+      return "one setup, then the OpenBot app page";
+    } finally {
+      await runCauseEffect(oauth.close());
     }
   });
 } catch (error) {
