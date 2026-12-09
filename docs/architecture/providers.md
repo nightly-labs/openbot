@@ -2030,7 +2030,8 @@ adds `tertiary`, `groups`, `readFailed` and `readFailedReason` to each limit of 
 in the order of the agent usage route. A limit gets them only when its `id` and `accountId` match
 the host's limit at the same index. The host sends a value only when it is valid, and
 `readFailedReason` only with `readFailed`. The client refuses a malformed value, and a
-`readFailedReason` without `readFailed`. A peer without the capability gets the frozen shape. The
+`readFailedReason` without `readFailed`. It drops a reason that it does not know and keeps the
+read failure, as the agent usage route does. A peer without the capability gets the frozen shape. The
 side-route option `providerAccountUsage` is `"send"` on the host and `"receive"` on the clients.
 `team-api-routes-e2e` checks both directions and protocol 9.
 

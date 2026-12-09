@@ -1,4 +1,3 @@
-import { isAccountUsageReadFailedReason } from "../ipc-agent-status";
 import { isDynamicRecord } from "../runtime-values";
 import { PROVIDER_ACCOUNTS_ROUTES } from "./provider-accounts-v1";
 import { withUsageGroups } from "./usage-groups-v1";
@@ -43,8 +42,7 @@ function requireReadFailedReasons(decoded: TeamProtocolV8BaseJsonValue, source: 
   decoded.limits.forEach((limit, index) => {
     const from = sourceLimits[index];
     if (!isDynamicRecord(from) || from.readFailedReason === undefined) return;
-    if (isDynamicRecord(limit) && limit.readFailed === true && isAccountUsageReadFailedReason(from.readFailedReason))
-      return;
+    if (isDynamicRecord(limit) && limit.readFailed === true && typeof from.readFailedReason === "string") return;
     throw new Error("Invalid usage read state.");
   });
 }
