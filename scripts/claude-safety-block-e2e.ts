@@ -353,10 +353,6 @@ const sendInChannel = async (label: string, agentId: string, channelId: string, 
   report.steps[label] = step;
   return step;
 };
-const expectShown = (label: string, step: Step, shown: string[]) => {
-  if (JSON.stringify(step.errors) !== JSON.stringify(shown))
-    report.failures.push(`${label}: the chat showed ${JSON.stringify(step.errors)}, not ${JSON.stringify(shown)}.`);
-};
 const expect = (label: string, step: Step, status: string, shown: string[], withoutBlocked: boolean) => {
   if (step.status !== status) report.failures.push(`${label}: the message ended as ${step.status}, not ${status}.`);
   if (JSON.stringify(step.errors) !== JSON.stringify(shown))
@@ -442,15 +438,34 @@ try {
   );
   await waitFor("the first turn of the channel member", () => idle(member.id));
   const channel = await createChannel("safety channel", member.id);
-  expectShown("channel answer", await sendInChannel("channel answer", member.id, channel, "E2E-channel hello"), []);
-  expectShown("channel refusal", await sendInChannel("channel refusal", member.id, channel, `E2E-${BLOCKED} channel`), [
-    CHANNEL_DROPPED,
-  ]);
+  expect(
+    "channel answer",
+    await sendInChannel("channel answer", member.id, channel, "E2E-channel hello"),
+    "completed",
+    [],
+    false,
+  );
+  expect(
+    "channel refusal",
+    await sendInChannel("channel refusal", member.id, channel, `E2E-${BLOCKED} channel`),
+    "failed",
+    [CHANNEL_DROPPED],
+    false,
+  );
+  expect(
+    "channel message after the refusal",
+    await sendInChannel("channel message after the refusal", member.id, channel, "E2E-channel after the refusal"),
+    "completed",
+    [],
+    false,
+  );
   const newChannel = await createChannel("new safety channel", member.id);
-  expectShown(
+  expect(
     "refused first channel message",
     await sendInChannel("refused first channel message", member.id, newChannel, `E2E-${BLOCKED} new channel`),
+    "failed",
     [CHANNEL_KEPT],
+    false,
   );
 
   report.passed = report.failures.length === 0;
