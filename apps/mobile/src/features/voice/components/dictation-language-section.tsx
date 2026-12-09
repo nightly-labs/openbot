@@ -13,32 +13,41 @@ import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { recognitionLocales, speechRecognition } from "@/shared/lib/speech-recognition";
 import { useText } from "@/shared/lib/text";
-import { PREFERENCE_LANGUAGES } from "../model/voice-models";
 
-export function DictationLanguageSection({ title, footer }: { title?: string; footer?: string }) {
+const NO_LANGUAGES: readonly string[] = [];
+
+export function DictationLanguageSection({
+  title,
+  footer,
+  fallbackLanguages = NO_LANGUAGES,
+}: {
+  title?: string;
+  footer?: string;
+  fallbackLanguages?: readonly string[];
+}) {
   const { theme } = useUniwind();
   const dark = theme === "dark";
   const { t } = useText();
   const language = useDictationLanguage();
-  const [supported, setSupported] = useState<readonly string[]>([]);
+  const [supported, setSupported] = useState<string[]>([]);
   const [error, setError] = useState<{ text: string; cause: unknown } | null>(null);
   useEffect(() => {
     const module = speechRecognition;
     if (!module) return;
     let active = true;
     void recognitionLocales(module)
-      .then(({ locales }) => locales)
-      .catch((): string[] => [])
-      .then((locales) => {
-        if (active) setSupported(locales.length > 0 ? locales : PREFERENCE_LANGUAGES);
-      });
+      .then(({ locales }) => {
+        if (active) setSupported(locales);
+      })
+      .catch(() => undefined);
     return () => {
       active = false;
     };
   }, []);
   if (!speechRecognition) return null;
   const automatic = language.value === AUTOMATIC_DICTATION_LANGUAGE;
-  const options = dictationLanguageOptions(supported, automatic ? null : language.value, t);
+  const listed = supported.length > 0 ? supported : fallbackLanguages;
+  const options = dictationLanguageOptions(listed, automatic ? null : language.value, t);
   return (
     <>
       <SettingsSection

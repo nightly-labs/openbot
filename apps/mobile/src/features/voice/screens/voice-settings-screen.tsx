@@ -35,7 +35,7 @@ import { checkRecognitionModels } from "../model/recognition-models";
 import { canChangeReplySpeed } from "../model/reply-voice";
 import { conversationAudioSupported, speechNative } from "../model/speech-native";
 import { playVoiceCue } from "../model/voice-cues";
-import { chosenModelId, usePreferredLanguages, voiceModel } from "../model/voice-models";
+import { chosenModelId, PREFERENCE_LANGUAGES, usePreferredLanguages, voiceModel } from "../model/voice-models";
 import {
   loadCarVoiceProfile,
   loadVoiceProfile,
@@ -366,6 +366,7 @@ export function VoiceSettingsScreen() {
               ? t("mobile.settings.dictation.footer")
               : t("mobile.settings.dictation.serviceFooter")
           }
+          fallbackLanguages={activeRecognition === "system" ? undefined : PREFERENCE_LANGUAGES}
         />
       ) : null}
       <ConversationSection onError={showError} />

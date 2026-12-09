@@ -127,9 +127,13 @@ function joinRecording(chunks: readonly string[]): Uint8Array {
   return pcm;
 }
 
+const LEGACY_LANGUAGE_CODES: Readonly<Record<string, string>> = { iw: "he", nb: "no" };
+
 function voiceServerLanguage(): string | null {
   const chosen = useDictationLanguage.getState().value;
-  return chosen === AUTOMATIC_DICTATION_LANGUAGE ? null : (chosen.split(/[-_]/)[0]?.toLowerCase() ?? null);
+  if (chosen === AUTOMATIC_DICTATION_LANGUAGE) return null;
+  const language = chosen.split(/[-_]/)[0]?.toLowerCase();
+  return language ? (LEGACY_LANGUAGE_CODES[language] ?? language) : null;
 }
 
 const SCRIBE_LANGUAGE_CODES: Readonly<Record<string, string>> = { jw: "jv", cmn: "zh" };
