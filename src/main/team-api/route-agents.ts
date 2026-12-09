@@ -41,6 +41,7 @@ import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
 import type { AgentDuplicationFailed } from "../../backend/agent/duplication-gate";
 import { ForbiddenAttentionAnswer, InactiveAttentionRequest } from "../../backend/agent/inactive-attention-request";
+import type { ChannelService } from "../../backend/channel-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { parseSidebarLayoutAction } from "../ipc/agent-inputs";
 import type { ModelVisibility } from "../model-visibility";
@@ -72,7 +73,7 @@ import {
 } from "./request-helpers";
 import { routeAgentConversation } from "./route-agent-conversation";
 import { routeAgentMemories } from "./route-agent-memories";
-import { routeAgentQueue } from "./route-agent-queue";
+import { channelRequestViewFor, routeAgentQueue } from "./route-agent-queue";
 import { routeAgentRoutines } from "./route-agent-routines";
 import { searchPageWithinFrame } from "./route-thread-message-search";
 
@@ -85,6 +86,7 @@ export interface AgentRouteDependencies {
   duplicateAgent: (agentId: string, operationId: string) => Effect.Effect<DuplicateAgentResult, AgentDuplicationFailed>;
   visibleModels?: Pick<ModelVisibility, "picker">;
   hiddenAgentIds: ReadonlySet<string>;
+  channels?: Pick<ChannelService, "store"> | undefined;
 }
 
 export function visibleConversationReads(
@@ -109,6 +111,7 @@ export async function routeAgents(
     duplicateAgent,
     visibleModels,
     hiddenAgentIds,
+    channels,
   }: AgentRouteDependencies,
 ): Promise<RouteOutcome> {
   const { method, url, request, response, member, capabilities, json, empty } = context;
@@ -347,7 +350,8 @@ export async function routeAgents(
     if ((await routeAgentMemories(context, target, { agents })) === "handled") return "handled";
     if ((await routeAgentRoutines(context, target, { agents })) === "handled") return "handled";
     if ((await routeAgentConversation(context, target, { agents })) === "handled") return "handled";
-    if ((await routeAgentQueue(context, target, { agents })) === "handled") return "handled";
+    const channelRequestView = channelRequestViewFor(channels, member, hiddenAgentIds);
+    if ((await routeAgentQueue(context, target, { agents, channelRequestView })) === "handled") return "handled";
   }
 
   if (method === "POST" && url.pathname === TEAM_API_ROUTES.respond.prompt) {

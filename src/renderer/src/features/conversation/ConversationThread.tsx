@@ -142,7 +142,9 @@ export function ConversationThread() {
       if (taskId && messageId && read) read(messageId);
     },
   );
-  const awaiting = createMemo(() => threadAwaitingReplies(props.threads?.open, props.agents, props.agentWaits));
+  const awaiting = createMemo(() =>
+    threadAwaitingReplies(props.threads?.open, props.agents, props.agentWaits, props.queue),
+  );
   const view = () => {
     const agent = props.agent;
     const threads = props.threads;
@@ -383,6 +385,7 @@ export function ConversationThread() {
             onCancelReply={() => threadComposer.setReply(threadComposer.openDraftKey(), null)}
             queue={threadQueue.view(current().threads.open, threadComposer.openDraftKey())}
             awaiting={awaiting()}
+            onOpenWaitingChannel={props.onOpenChannel}
             selectionActions={selectionActions(current().threads)}
             subagents={{ selectedId: shownSubagentId(), onOpen: toggleSubagentPanel }}
           />

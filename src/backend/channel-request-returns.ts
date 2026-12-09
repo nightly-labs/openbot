@@ -1,4 +1,4 @@
-import type { ChannelMessage, ChannelTask, ChannelTaskState } from "@openbot/contracts/ipc";
+import type { ChannelMessage, ChannelTask, ChannelTaskState, QueueChannelRequest } from "@openbot/contracts/ipc";
 import { Cause, Effect } from "effect";
 import { isTaskAnswer } from "./channel-history";
 import {
@@ -36,6 +36,7 @@ export class ChannelRequestReturns {
   readonly #hooks: ChannelRequestReturnHooks;
   readonly #handled = new Set<string>();
   readonly #noted = new Set<string>();
+  readonly #requesters = new Map<string, ReadonlySet<string>>();
   #restored = false;
 
   constructor(channels: ChannelService, mailbox: MailboxStore, hooks: ChannelRequestReturnHooks) {
@@ -45,12 +46,14 @@ export class ChannelRequestReturns {
   }
 
   restore(): void {
-    for (const channelId of this.#channels.store.ids())
+    for (const channelId of this.#channels.store.ids()) {
       for (const task of this.#channels.store.tasks(channelId))
         if (returned(task)) {
           this.#handled.add(returnKey(task));
           this.#noted.add(task.id);
         }
+      this.requesterIds(channelId);
+    }
     this.#restored = true;
   }
 
@@ -64,6 +67,42 @@ export class ChannelRequestReturns {
         );
       }),
     );
+  }
+
+  openRequests(agentId: string): QueueChannelRequest[] {
+    const requests = new Map<string, QueueChannelRequest>();
+    for (const [channelId, requesters] of this.#requesters) {
+      if (!requesters.has(agentId) || !this.#channels.store.exists(channelId)) continue;
+      for (const task of this.#channels.store.tasksInStates(channelId, OPEN_STATES)) {
+        const request = task.parentTaskId === null ? this.#handoffRequest(channelId, task) : null;
+        if (!request || channelHandoffSenderAgentId(request) !== agentId) continue;
+        const row = requests.get(request.id) ?? {
+          id: request.id,
+          channelId,
+          channelName: this.#channels.store.get(channelId).name,
+          taskId: this.#returnTaskId(request),
+          agentIds: [],
+          state: "asked",
+        };
+        if (task.ownerAgentId && !row.agentIds.includes(task.ownerAgentId)) row.agentIds.push(task.ownerAgentId);
+        if (task.state !== "queued") row.state = "working";
+        requests.set(request.id, row);
+      }
+    }
+    return [...requests.values()];
+  }
+
+  requesterIds(channelId: string): string[] {
+    const requesters = new Set<string>();
+    for (const task of this.#channels.store.tasksInStates(channelId, OPEN_STATES)) {
+      const request = task.parentTaskId === null ? this.#handoffRequest(channelId, task) : null;
+      const requesterId = request ? channelHandoffSenderAgentId(request) : null;
+      if (requesterId) requesters.add(requesterId);
+    }
+    const shown = [...new Set([...(this.#requesters.get(channelId) ?? []), ...requesters])];
+    if (requesters.size) this.#requesters.set(channelId, requesters);
+    else this.#requesters.delete(channelId);
+    return shown;
   }
 
   #returnTaskId(request: ChannelMessage): string | null {

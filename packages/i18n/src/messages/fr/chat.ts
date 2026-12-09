@@ -127,6 +127,7 @@ export const messages = {
   "chat.awaiting.limited": "{name} attend une limite d’utilisation",
   "chat.awaiting.dismiss": "Masquer cette liste",
   "chat.awaiting.stop": "Arrêter",
+  "chat.awaiting.openChannel": "Ouvrir le canal",
   "chat.waits.label": "Attentes en cours",
   "chat.waits.title": { one: "{count} attente en cours", other: "{count} attentes en cours" },
   "chat.waits.active": "{state} : {note}",

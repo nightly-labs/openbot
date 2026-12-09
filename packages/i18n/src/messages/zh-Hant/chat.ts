@@ -125,6 +125,7 @@ export const messages = {
   "chat.awaiting.limited": "{name} 正在等待用量限額恢復",
   "chat.awaiting.dismiss": "隱藏該清單",
   "chat.awaiting.stop": "停止",
+  "chat.awaiting.openChannel": "開啟頻道",
   "chat.waits.label": "未結等待",
   "chat.waits.title": { one: "{count} 個未結等待", other: "{count} 個未結等待" },
   "chat.waits.active": "{state}：{note}",

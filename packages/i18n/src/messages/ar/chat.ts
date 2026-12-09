@@ -208,6 +208,7 @@ export const messages = {
   "chat.awaiting.limited": "{name} ينتظر انتهاء حد الاستخدام",
   "chat.awaiting.dismiss": "إخفاء هذه القائمة",
   "chat.awaiting.stop": "إيقاف",
+  "chat.awaiting.openChannel": "فتح القناة",
   "chat.waits.label": "الانتظارات المفتوحة",
   "chat.waits.title": {
     zero: "لا انتظارات مفتوحة",
