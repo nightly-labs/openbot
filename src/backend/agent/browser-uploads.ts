@@ -51,6 +51,7 @@ export interface BrowserUploadTarget {
     params: DynamicToolCallParams,
     hooks?: BrowserUploadHooks,
   ): Effect.Effect<DynamicToolResult, BrowserOperationError>;
+  toolCanUseTab(params: DynamicToolCallParams, tabId: string): boolean;
 }
 
 export interface BrowserUploadSources {
@@ -81,7 +82,8 @@ const logger = createOpenBotLogger("browser-uploads");
 
 const MAX_BROWSER_UPLOAD_INPUTS_PER_TAB = 10;
 const MAX_BROWSER_UPLOAD_BYTES_PER_TAB = ATTACHMENT_LIMITS.totalBytes;
-const MAX_BROWSER_UPLOAD_BYTES_TOTAL = ATTACHMENT_LIMITS.totalBytes * 2;
+const MAX_BROWSER_UPLOAD_BYTES_PER_CHAT = ATTACHMENT_LIMITS.totalBytes * 2;
+const MAX_BROWSER_UPLOAD_BYTES_TOTAL = ATTACHMENT_LIMITS.totalBytes * 8;
 
 const REUSE_SETTLED_MS = 5_000;
 
@@ -190,7 +192,8 @@ export class BrowserUploads {
               reused,
             };
             const currentReservation = reservation;
-            yield* attachmentSync(() => this.#reserve(tabId, reservationId, currentReservation));
+            const chatCanUse = (id: string) => id === tabId || this.#browser.toolCanUseTab(params, id);
+            yield* attachmentSync(() => this.#reserve(tabId, reservationId, currentReservation, chatCanUse));
             const stagedPaths = reused ? [...reused.files] : [];
             if (!reused) {
               yield* Effect.gen(function* () {
@@ -360,7 +363,12 @@ export class BrowserUploads {
     this.#scope = Scope.makeUnsafe();
   }, Effect.uninterruptible);
 
-  #reserve(tabId: string, id: symbol, reservation: BrowserUploadReservation): void {
+  #reserve(
+    tabId: string,
+    id: symbol,
+    reservation: BrowserUploadReservation,
+    chatCanUse: (tabId: string) => boolean,
+  ): void {
     const roots = this.#roots.get(tabId);
     const reservations = this.#reservations.get(tabId) ?? new Map<symbol, BrowserUploadReservation>();
     if ([...reservations.values()].some((value) => value.inputId === reservation.inputId)) {
@@ -377,9 +385,14 @@ export class BrowserUploads {
       );
     }
     const tabIds = new Set([...this.#roots.keys(), ...this.#reservations.keys()]);
+    if (this.#chargedBytes([...tabIds].filter(chatCanUse), reservation) > MAX_BROWSER_UPLOAD_BYTES_PER_CHAT) {
+      throw new Error(
+        `The browser tabs of this chat can retain up to ${MAX_BROWSER_UPLOAD_BYTES_PER_CHAT} upload bytes in total. A tab keeps its uploaded files until it closes: close the tabs of this chat whose uploads are finished, then try again.`,
+      );
+    }
     if (this.#chargedBytes(tabIds, reservation) > MAX_BROWSER_UPLOAD_BYTES_TOTAL) {
       throw new Error(
-        `Browser uploads can retain up to ${MAX_BROWSER_UPLOAD_BYTES_TOTAL} bytes in total. A tab keeps its uploaded files until it closes: close the tabs whose uploads are finished, then try again.`,
+        `The browser tabs of other chats keep most of the ${MAX_BROWSER_UPLOAD_BYTES_TOTAL} upload bytes that all chats can retain. Ask the user to close the browser tabs of other chats whose uploads are finished, then try again.`,
       );
     }
     reservations.set(id, reservation);
