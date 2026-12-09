@@ -506,7 +506,7 @@ function webPageOrigin(value: string): string | null {
 
 function cookieSentToHost(cookie: Electron.Cookie, host: string): boolean {
   const domain = (cookie.domain ?? "").replace(/^\./u, "").toLowerCase();
-  return domain === host || (domain.includes(".") && host.endsWith(`.${domain}`));
+  return domain === host || (!cookie.hostOnly && domain.includes(".") && host.endsWith(`.${domain}`));
 }
 
 function cookieUrl(cookie: Electron.Cookie): string {
