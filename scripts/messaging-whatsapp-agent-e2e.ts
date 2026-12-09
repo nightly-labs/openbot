@@ -578,9 +578,8 @@ try {
       return { skipped: "wamid.old" };
     });
 
-    await step("busy: a third message while two wait gets the busy text, not silence", async () => {
+    await step("burst: a third message while two wait joins the waiting request, not silence (#26353)", async () => {
       clearQueue(agents, mailbox);
-      const busy = sourceText("status.messaging.busy");
       const sent = platform.sent.length;
       platform.text("wamid.busy-1", "first quick message");
       platform.text("wamid.busy-2", "second quick message");
@@ -589,15 +588,45 @@ try {
         "the first two messages in the mailbox",
       );
       platform.text("wamid.busy-3", "third quick message");
+      await until(() => received(agents, "wamid.busy-3"), "the third message in the waiting request");
+      const link = agents.messaging.store.linkByKey(connectionId(agents), OWNER, "dm");
+      assert.ok(link, "No conversation for the owner's chat.");
+      const open = mailbox.unresolvedMessagingDeliveries(link.linkId);
+      assert.equal(open.length, 2, "The third message made a third request.");
+      assert.equal(open[1]?.delivery.text, "second quick message\n\nthird quick message");
+      await until(
+        () => platform.statuses.find((status) => status.message_id === "wamid.busy-3" && status.status === "read"),
+        "a read mark on the joined message",
+      );
+      assert.deepEqual(platform.textsToOwner().slice(sent), [], "OpenBot posted a status message.");
+      clearQueue(agents, mailbox);
+      return { requests: open.length };
+    });
+
+    await step("busy: a message with nothing to join, while two wait, gets the busy text, not silence", async () => {
+      clearQueue(agents, mailbox);
+      const busy = sourceText("status.messaging.busy");
+      const sent = platform.sent.length;
+      platform.text("wamid.edit-1", "first quick message");
+      platform.text("wamid.edit-2", "second quick message");
+      await until(
+        () => received(agents, "wamid.edit-1") && received(agents, "wamid.edit-2"),
+        "the first two messages in the mailbox",
+      );
+      const link = agents.messaging.store.linkByKey(connectionId(agents), OWNER, "dm");
+      assert.ok(link, "No conversation for the owner's chat.");
+      for (const context of mailbox.unresolvedMessagingDeliveries(link.linkId))
+        mailbox.beginQueueEdit(link.agentId, context.delivery.id, `edit-${context.delivery.id}`);
+      platform.text("wamid.edit-3", "third quick message");
       await until(
         () => platform.sent.slice(sent).some((entry) => entry.text?.body === busy),
         "the busy text to the owner",
       );
       const texts = platform.sent.slice(sent).map((entry) => entry.text?.body ?? "");
-      assert.equal(received(agents, "wamid.busy-3"), false, "The third message reached the agent.");
+      assert.equal(received(agents, "wamid.edit-3"), false, "The third message reached the agent.");
       assert.deepEqual(texts, [busy], "OpenBot posted a different status message.");
       assert.ok(
-        !platform.statuses.some((status) => status.message_id === "wamid.busy-3"),
+        !platform.statuses.some((status) => status.message_id === "wamid.edit-3"),
         "The refused message got a read mark.",
       );
       clearQueue(agents, mailbox);
