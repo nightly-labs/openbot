@@ -139,9 +139,14 @@ async function answeredOldRequest(name: string, expectsAnswer: boolean): Promise
   try {
     const store = new AgentStore(join(root, "state"), join(root, "home"), database);
     await runCauseEffect(store.initialize());
-    const create = (name: string): Promise<AgentSummary> =>
+    const create = (agentName: string): Promise<AgentSummary> =>
       runCauseEffect(
-        store.createAgent({ name, description: "E2E", avatarSeed: `e2e-${name.toLowerCase()}`, avatarHue: null }),
+        store.createAgent({
+          name: agentName,
+          description: "E2E",
+          avatarSeed: `e2e-${agentName.toLowerCase()}`,
+          avatarHue: null,
+        }),
       );
     const lead = await create("Lead");
     const teammate = await create("Teammate");
