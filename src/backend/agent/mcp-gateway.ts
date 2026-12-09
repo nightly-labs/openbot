@@ -242,7 +242,9 @@ export class McpGateway {
 
   #googleMeter(config: McpServerConfig): McpToolMeter | null {
     if (config.transport !== "http") return null;
-    return this.#googleUsage.meter(config.url, this.#oauth?.signInApp(config.url) === null);
+    const usage = this.#oauth?.googleMcpUsage ?? this.#googleUsage;
+    const account = mcpOAuthAccountKey(config.url) ?? config.url;
+    return usage.meter(config.url, account, this.#oauth?.signInApp(config.url) === null);
   }
 
   readonly accountTokens = Effect.fn("McpGateway.accountTokens")(function* (this: McpGateway, url: string) {

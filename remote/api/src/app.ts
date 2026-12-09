@@ -22,7 +22,11 @@ import {
   GITHUB_SIGNATURE_HEADER,
   GITHUB_SIGNATURE_PATTERN,
 } from "@openbot/contracts/signal-protocol/github-route";
-import { GOOGLE_OAUTH_TOKEN_PATH } from "@openbot/contracts/signal-protocol/google-oauth";
+import {
+  GOOGLE_MCP_DAILY_UNITS_HEADER,
+  GOOGLE_MCP_UNITS_TODAY_HEADER,
+  GOOGLE_OAUTH_TOKEN_PATH,
+} from "@openbot/contracts/signal-protocol/google-oauth";
 import type { IngressRoute } from "@openbot/contracts/signal-protocol/ingress-queue";
 import {
   WEBHOOK_DELIVERY_BODY_BYTES_LIMIT,
@@ -597,11 +601,11 @@ export function createRemoteApiApp(
               }).pipe(Effect.result),
             )
           : null;
-        const caller =
-          verified && Result.isSuccess(verified) ? signal.acceptGoogleTokenRequest(verified.success) : "unauthorized";
-        if (caller !== "ok") {
+        const claims = verified && Result.isSuccess(verified) ? verified.success : null;
+        const caller = claims ? signal.acceptGoogleTokenRequest(claims) : "unauthorized";
+        if (!claims || caller !== "ok") {
           await request.body?.cancel();
-          return googleOAuthError(caller === "unauthorized" ? 401 : 429, caller);
+          return caller === "rate_limited" ? googleOAuthError(429, caller) : googleOAuthError(401, "unauthorized");
         }
         const google = config.google;
         if (!google) {
@@ -615,7 +619,14 @@ export function createRemoteApiApp(
         const body = await readBody(request, GOOGLE_OAUTH_REQUEST_BYTES_LIMIT);
         const input = body ? decodeGoogleOAuthTokenRequest(body) : null;
         if (!input) return googleOAuthError(400, "invalid_request");
-        return exchangeGoogleToken(google, input, request.signal);
+        const quota = signal.googleMcpQuota(claims, input.usage);
+        const overLimit = quota.unitsToday !== null && quota.unitsToday > quota.dailyUnits;
+        const answer = overLimit
+          ? googleOAuthError(429, "daily_limit")
+          : await exchangeGoogleToken(google, input, request.signal);
+        answer.headers.set(GOOGLE_MCP_DAILY_UNITS_HEADER, String(quota.dailyUnits));
+        if (quota.unitsToday !== null) answer.headers.set(GOOGLE_MCP_UNITS_TODAY_HEADER, String(quota.unitsToday));
+        return answer;
       },
       { parse: "none" },
     )

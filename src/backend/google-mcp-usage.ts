@@ -1,8 +1,13 @@
+import { createHash } from "node:crypto";
+import {
+  GOOGLE_MCP_DAILY_UNITS_HEADER,
+  GOOGLE_MCP_FREE_DAILY_UNITS,
+  GOOGLE_MCP_MAXIMUM_DAILY_UNITS,
+  GOOGLE_MCP_UNITS_TODAY_HEADER,
+  type GoogleMcpUsageReport,
+  googleMcpDay,
+} from "@openbot/contracts/signal-protocol/google-oauth";
 import { sourceText } from "@openbot/i18n/source";
-
-export const GOOGLE_MCP_DAILY_UNITS = 1_000;
-
-const GOOGLE_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" });
 
 interface GoogleMcpService {
   name: string;
@@ -31,16 +36,41 @@ function googleMcpService(url: string): GoogleMcpService | null {
   return Object.hasOwn(GOOGLE_MCP_SERVICES, key) ? (GOOGLE_MCP_SERVICES[key] ?? null) : null;
 }
 
+function reportedAccount(account: string): string {
+  return createHash("sha256").update(account).digest("hex").slice(0, 32);
+}
+
+function headerUnits(headers: Headers, name: string, minimum: number): number | null {
+  const value = headers.get(name);
+  if (value === null || !/^[0-9]{1,8}$/u.test(value)) return null;
+  const units = Number(value);
+  return units >= minimum && units <= GOOGLE_MCP_MAXIMUM_DAILY_UNITS ? units : null;
+}
+
 export class GoogleMcpUsage {
   readonly #now: () => Date;
   readonly #used = new Map<string, number>();
   #day = "";
+  #dailyUnits = GOOGLE_MCP_FREE_DAILY_UNITS;
 
   constructor(now: () => Date = () => new Date()) {
     this.#now = now;
   }
 
-  meter(url: string, sharedSignInApp: boolean): McpToolMeter | null {
+  get dailyUnits(): number {
+    return this.#dailyUnits;
+  }
+
+  today(): string {
+    const day = googleMcpDay(this.#now());
+    if (day !== this.#day) {
+      this.#day = day;
+      this.#used.clear();
+    }
+    return day;
+  }
+
+  meter(url: string, account: string, sharedSignInApp: boolean): McpToolMeter | null {
     const service = googleMcpService(url);
     if (!service) return null;
     const limitedMessage = sourceText("error.backend.googleMcpLimited", { service: service.name });
@@ -48,7 +78,7 @@ export class GoogleMcpUsage {
     return {
       take: (tools) => {
         const units = tools.reduce((sum, tool) => sum + (service.tenUnitTools.includes(tool) ? 10 : 1), 0);
-        return this.#take(url, units)
+        return this.#take(account, units)
           ? null
           : sourceText("error.backend.googleMcpDailyLimit", { service: service.name });
       },
@@ -56,14 +86,24 @@ export class GoogleMcpUsage {
     };
   }
 
+  report(account: string): GoogleMcpUsageReport {
+    const day = this.today();
+    return { account: reportedAccount(account), day, units: this.#used.get(account) ?? 0 };
+  }
+
+  sync(account: string, day: string, headers: Headers): void {
+    const dailyUnits = headerUnits(headers, GOOGLE_MCP_DAILY_UNITS_HEADER, 1);
+    if (dailyUnits === null) return;
+    this.#dailyUnits = dailyUnits;
+    const unitsToday = headerUnits(headers, GOOGLE_MCP_UNITS_TODAY_HEADER, 0);
+    if (unitsToday === null || this.today() !== day) return;
+    this.#used.set(account, Math.max(this.#used.get(account) ?? 0, unitsToday));
+  }
+
   #take(account: string, units: number): boolean {
-    const day = GOOGLE_DAY.format(this.#now());
-    if (day !== this.#day) {
-      this.#day = day;
-      this.#used.clear();
-    }
+    this.today();
     const used = this.#used.get(account) ?? 0;
-    if (used + units > GOOGLE_MCP_DAILY_UNITS) return false;
+    if (used + units > this.#dailyUnits) return false;
     this.#used.set(account, used + units);
     return true;
   }

@@ -8,16 +8,27 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
+import {
+  GOOGLE_MCP_DAILY_UNITS_HEADER,
+  GOOGLE_MCP_FREE_DAILY_UNITS,
+  GOOGLE_MCP_UNITS_TODAY_HEADER,
+} from "@openbot/contracts/signal-protocol/google-oauth";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
 import { McpGateway } from "../src/backend/agent/mcp-gateway";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { GOOGLE_MCP_DAILY_UNITS, GoogleMcpUsage } from "../src/backend/google-mcp-usage";
+import { GoogleMcpUsage } from "../src/backend/google-mcp-usage";
 import type { McpOAuthAuthority } from "../src/backend/mcp-oauth-provider";
 import { McpServerStore } from "../src/backend/mcp-server-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { NO_PROVIDER_CREDENTIALS } from "../src/backend/provider-drivers";
+
+function signalHeaders(dailyUnits: string, unitsToday: string | null): Headers {
+  const headers = new Headers({ [GOOGLE_MCP_DAILY_UNITS_HEADER]: dailyUnits });
+  if (unitsToday !== null) headers.set(GOOGLE_MCP_UNITS_TODAY_HEADER, unitsToday);
+  return headers;
+}
 
 const OUTPUT = resolve(import.meta.dirname, "../.openbot-build/mcp-google-usage-limit-e2e");
 const GMAIL = "https://gmailmcp.googleapis.com/mcp/v1";
@@ -246,7 +257,7 @@ try {
   };
   const shared = await connect(SHARED_ROW);
   const own = await connect(OWN_ROW);
-  const searchesInLimit = GOOGLE_MCP_DAILY_UNITS / 10;
+  const searchesInLimit = GOOGLE_MCP_FREE_DAILY_UNITS / 10;
 
   await step("with the OpenBot sign-in app, Gmail searches reach Google up to the daily limit", async () => {
     for (let index = 0; index < searchesInLimit; index += 1) {
@@ -306,7 +317,7 @@ try {
   await step("the limit starts again on the next day in Pacific time", async () => {
     let now = new Date("2026-12-09T07:59:00Z");
     const usage = new GoogleMcpUsage(() => now);
-    const meter = usage.meter(SHARED_ROW, true);
+    const meter = usage.meter(SHARED_ROW, SHARED_ROW, true);
     assert.ok(meter);
     assert.equal(meter.take(Array(searchesInLimit).fill("search_threads")), null);
     assert.equal(meter.take(["list_labels"]), DAILY_LIMIT);
@@ -317,9 +328,42 @@ try {
 
   await step("an MCP server that is not from Google has no meter", async () => {
     const usage = new GoogleMcpUsage();
-    assert.equal(usage.meter("https://mcp.example.com/mcp", true), null);
-    assert.equal(usage.meter("https://gmailmcp.googleapis.com.example.com/mcp/v1", true), null);
+    assert.equal(usage.meter("https://mcp.example.com/mcp", "a", true), null);
+    assert.equal(usage.meter("https://gmailmcp.googleapis.com.example.com/mcp/v1", "a", true), null);
     return "no meter for other servers";
+  });
+
+  await step("the limit and today's units come from the Signal answer", async () => {
+    const usage = new GoogleMcpUsage();
+    const meter = usage.meter(SHARED_ROW, SHARED_ROW, true);
+    assert.ok(meter);
+    assert.equal(usage.report(SHARED_ROW).units, 0);
+    const day = usage.today();
+    usage.sync(SHARED_ROW, day, signalHeaders("50", "40"));
+    assert.equal(usage.dailyUnits, 50);
+    assert.equal(meter.take(Array(10).fill("list_labels")), null);
+    assert.equal(meter.take(["list_labels"]), DAILY_LIMIT);
+    const report = usage.report(SHARED_ROW);
+    assert.match(report.account, /^[0-9a-f]{32}$/u);
+    assert.ok(!report.account.includes("gmail"), "the report has no address");
+    assert.deepEqual({ day: report.day, units: report.units }, { day, units: 50 });
+    return `limit 50, 40 used on Signal, 10 more taken, report ${JSON.stringify(report)}`;
+  });
+
+  await step("Signal can not lower today's count, and bad headers change nothing", async () => {
+    const usage = new GoogleMcpUsage();
+    const meter = usage.meter(SHARED_ROW, SHARED_ROW, true);
+    assert.ok(meter);
+    const day = usage.today();
+    usage.sync(SHARED_ROW, day, signalHeaders("100", "0"));
+    assert.equal(meter.take(Array(30).fill("list_labels")), null);
+    usage.sync(SHARED_ROW, day, signalHeaders("100", "10"));
+    assert.equal(usage.report(SHARED_ROW).units, 30);
+    usage.sync(SHARED_ROW, "2000-01-01", signalHeaders("100", "90"));
+    assert.equal(usage.report(SHARED_ROW).units, 30, "a count of another day is not used");
+    for (const bad of ["0", "-5", "1e9", "99999999999", "ten"]) usage.sync(SHARED_ROW, day, signalHeaders(bad, null));
+    assert.equal(usage.dailyUnits, 100);
+    return "30 kept after 10 and an old day's 90; limits 0, -5, 1e9 and text ignored";
   });
 } catch (error) {
   failures.push(error instanceof Error ? (error.stack ?? error.message) : String(error));

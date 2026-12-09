@@ -9,6 +9,7 @@ import {
   GITHUB_ROUTE_REPOSITORIES_LIMIT,
   type GitHubRouteRepository,
 } from "@openbot/contracts/signal-protocol/github-route";
+import { GOOGLE_MCP_MAXIMUM_DAILY_UNITS } from "@openbot/contracts/signal-protocol/google-oauth";
 import {
   INGRESS_RESUME_AUDIENCE,
   INGRESS_RESUME_TTL_SECONDS,
@@ -84,6 +85,7 @@ const remoteTicketClaimsSchema = z.object({
   sessionExpiresAt: z.number().int().nonnegative(),
   clientPublicKey: z.string().min(1).max(8_192).optional(),
   signal: z.string().min(1).max(64).optional(),
+  googleMcpDailyUnits: z.number().int().positive().max(GOOGLE_MCP_MAXIMUM_DAILY_UNITS).optional(),
   iat: z.number().int().nonnegative(),
   exp: z.number().int().nonnegative(),
 });
