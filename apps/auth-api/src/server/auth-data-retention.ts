@@ -1,4 +1,5 @@
 import { Context, Effect, Layer, Schema } from "effect";
+import { mailBounceSuppressionCutoff, mailRecipientDayCutoff } from "./mail-guard";
 import { REMOTE_AUTH_EVENT_DELIVERED, REMOTE_AUTH_EVENT_RETENTION_MS } from "./remote-control-plane";
 import { SESSION_CHANGES_RETENTION_MS } from "./session-cache";
 
@@ -8,6 +9,7 @@ const RATE_LIMIT_PRUNE_CHUNK = 1_000;
 const RATE_LIMIT_PRUNE_CHUNKS_PER_RUN = 10;
 const AUTH_RETENTION_CHUNK = 500;
 const AUTH_RETENTION_CHUNKS_PER_OPERATION = 20;
+const MAIL_DELIVERY_EVENT_RETENTION_MS = 8 * 24 * 60 * 60_000;
 
 export interface AuthRetentionResult {
   challenges: number;
@@ -23,6 +25,7 @@ export interface AuthRetentionResult {
   extensionSignIn: number;
   sessionChanges: number;
   remoteAuthEvents: number;
+  mailGuard: number;
 }
 
 interface AuthRetentionOperation {
@@ -85,6 +88,14 @@ export function authRetentionOperations(now: number): AuthRetentionOperation[] {
       table: "remote_auth_events",
       where: `next_attempt_at = ${REMOTE_AUTH_EVENT_DELIVERED} AND created_at <= ?`,
       parameters: [now - REMOTE_AUTH_EVENT_RETENTION_MS],
+    },
+    expiredBefore("mailGuard", "mail_recipient_days", "day", mailRecipientDayCutoff(now)),
+    expiredBefore("mailGuard", "mail_delivery_events", "occurred_at", now - MAIL_DELIVERY_EVENT_RETENTION_MS),
+    {
+      name: "mailGuard",
+      table: "mail_suppressions",
+      where: "reason = 'bounce' AND updated_at <= ?",
+      parameters: [mailBounceSuppressionCutoff(now)],
     },
   ];
 }
@@ -191,6 +202,7 @@ const prune = Effect.fn("AuthRetention.prune")(function* (now: number, sessionUs
     extensionSignIn: 0,
     sessionChanges: 0,
     remoteAuthEvents: 0,
+    mailGuard: 0,
   };
   const sessionUsers = sessionUsersPruned ? new Set<string>() : null;
   for (const operation of authRetentionOperations(now)) {

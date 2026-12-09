@@ -281,6 +281,30 @@ When that mailbox also reaches its limit, the email goes from the overflow mailb
 
 `bun run env:set:smtp` encrypts the app password into `.env.production` only.
 
+### Bounces and spam reports
+
+Resend sends `email.sent`, `email.bounced` and `email.complained` events to
+`/v1/email/resend/webhook`. The route checks the Svix signature with the `RESEND_WEBHOOK_SECRET`
+secret (`whsec_...`, from the webhook page in Resend) and refuses an event older than 5 minutes. It
+stores each event ID once. Without the secret, the route refuses all events, and sign-in works as
+before.
+
+- A permanent bounce suppresses the address for 30 days. A spam report suppresses it with no end.
+  `mail_suppressions` keeps an HMAC of the address (key from `SITE_REPORT_HASH_SECRET`), not the
+  address.
+- Sign-in and invitations refuse a suppressed address with `422 email_undeliverable`. A mistyped
+  domain gets `400 invalid_email` with a `suggestion`. An address gets at most 10 sign-in codes in
+  one UTC day (`mail_recipient_days`).
+- The cron at minute 5 counts the events of the last 24 hours. With 50 sends or more, it posts to
+  `HOSTED_POOL_ALERT_WEBHOOK_URL` at 2.4% bounces (near), 3% (warning) and 5% (critical), and at
+  0.1% and 0.3% spam reports. It repeats a warning after 6 hours, and posts again when the rate goes
+  below the warning level. It does not stop the sending.
+- A D1 error in these checks lets the email go.
+
+To add the webhook, create it in Resend with the three events, then set the secret with
+`bunx wrangler secret put RESEND_WEBHOOK_SECRET` and encrypt it into `.env.production`. The CI
+deploy keeps the current value when the GitHub secret is not set.
+
 Production does not open the SMTP socket itself. From some Cloudflare locations, such as FSD, a
 socket to the mail host fails at once (#4578). The production Worker sends each email through the
 `openbot-email-relay` Worker (`wrangler.email-relay.jsonc`) over the `EMAIL_RELAY` service binding.

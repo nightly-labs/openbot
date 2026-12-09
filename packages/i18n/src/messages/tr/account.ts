@@ -80,6 +80,7 @@ export const messages = {
   "account.login.email": "E-posta",
   "account.login.emailRequired": "E-posta adresinizi girin.",
   "account.login.emailInvalid": "Geçerli bir e-posta adresi girin.",
+  "account.login.emailSuggestion": "{email} mı demek istediniz?",
   "account.login.checkDelivery": "Teslimatı kontrol et",
   "account.login.checkAgainIn": "{time} sonra tekrar kontrol edin",
   "account.login.sendCode": "Giriş kodunu gönder",

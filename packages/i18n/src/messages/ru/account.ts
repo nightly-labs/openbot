@@ -85,6 +85,7 @@ export const messages = {
   "account.login.email": "Эл. почта",
   "account.login.emailRequired": "Введите адрес эл. почты.",
   "account.login.emailInvalid": "Введите корректный адрес эл. почты.",
+  "account.login.emailSuggestion": "Возможно, вы имели в виду {email}?",
   "account.login.checkDelivery": "Проверить доставку",
   "account.login.checkAgainIn": "Проверить снова через {time}",
   "account.login.sendCode": "Отправить код для входа",
