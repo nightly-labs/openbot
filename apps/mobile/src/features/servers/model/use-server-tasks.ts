@@ -75,17 +75,12 @@ export function useServerTaskLists(
   };
 }
 
+function sameAgents(previous: readonly MobileAgent[], next: readonly MobileAgent[]): boolean {
+  return previous.length === next.length && previous.every((agent, index) => agent === next[index]);
+}
+
 export function useServerTasks(serverId: string, options: { agentId?: string; enabled?: boolean } = {}): ServerTasks {
-  const agents = useMobileWorkspaceSelector((current) => current.agents);
-  const hiddenAgents = useMobileWorkspaceSelector((current) =>
-    current.activeServer.id === serverId ? current.hiddenAgents : null,
-  );
   const { agentId } = options;
-  const serverAgents = useMemo(() => {
-    const hiddenIds = hiddenAgents ? new Set(hiddenAgents.map((agent) => agent.id)) : null;
-    return agents.filter(
-      (agent) => agent.serverId === serverId && !hiddenIds?.has(agent.id) && (!agentId || agent.id === agentId),
-    );
-  }, [agents, hiddenAgents, serverId, agentId]);
+  const serverAgents = useMobileWorkspaceSelector((current) => serverAgentsOf(current, serverId, agentId), sameAgents);
   return { agents: serverAgents, ...useServerTaskLists(serverId, options) };
 }
