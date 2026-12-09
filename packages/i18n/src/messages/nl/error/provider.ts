@@ -579,6 +579,8 @@ export const messages = {
   "error.provider.customAgentCheckStopped": "De agent is gestopt voordat hij antwoordde.",
   "error.provider.customAgentProtocolVersion": "De agent gebruikt ACP-versie {version}. OpenBot gebruikt versie 1.",
   "error.provider.customAgentCheckFailed": "De agent antwoordde niet als een ACP-agent.",
+  "error.provider.customAgentRequestRefused":
+    "{agent} heeft de sessieaanvraag van OpenBot niet geaccepteerd. Werk {agent} bij of wijzig de opdracht in Eigen agents.",
   "error.provider.customAgentRemoveBusy":
     "Wacht tot de actieve beurt en de wachtrij klaar zijn voordat je deze aangepaste agent verwijdert.",
   "error.provider.customAgentNone": "Er is geen aangepaste agent opgeslagen.",

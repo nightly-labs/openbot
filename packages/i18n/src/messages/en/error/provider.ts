@@ -564,6 +564,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.customAgentCheckStopped": "The agent stopped before it answered.",
   "error.provider.customAgentProtocolVersion": "The agent uses ACP version {version}. OpenBot uses version 1.",
   "error.provider.customAgentCheckFailed": "The agent did not answer as an ACP agent.",
+  "error.provider.customAgentRequestRefused":
+    "{agent} did not accept the session request from OpenBot. Update {agent}, or change its command in Custom agents.",
   "error.provider.customAgentRemoveBusy":
     "Wait for the active turn and queue to finish before you remove this custom agent.",
   "error.provider.customAgentNone": "No custom agent is saved.",

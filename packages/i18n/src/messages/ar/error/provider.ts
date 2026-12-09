@@ -548,6 +548,8 @@ export const messages = {
   "error.provider.customAgentCheckStopped": "توقف الوكيل قبل أن يستجيب.",
   "error.provider.customAgentProtocolVersion": "يستخدم الوكيل إصدار ACP {version}. يستخدم OpenBot الإصدار 1.",
   "error.provider.customAgentCheckFailed": "لم يستجب الوكيل كوكيل ACP.",
+  "error.provider.customAgentRequestRefused":
+    "لم يقبل {agent} طلب الجلسة من OpenBot. حدّث {agent}، أو غيّر أمره في الوكلاء المخصصون.",
   "error.provider.customAgentRemoveBusy": "انتظر حتى ينتهي الدور النشط وقائمة الانتظار قبل إزالة هذا الوكيل المخصص.",
   "error.provider.customAgentNone": "لا يوجد وكيل مخصص محفوظ.",
   "error.provider.customAgentsUnavailable": "لا يستطيع هذا الخادم تغيير وكلائه المخصصين. حدّث OpenBot عليه.",

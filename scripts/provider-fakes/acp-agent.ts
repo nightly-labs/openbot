@@ -9,6 +9,7 @@ export interface AcpParams {
   prompt?: { type: string; text?: string }[];
   configId?: string;
   value?: string;
+  type?: string;
   modelId?: string;
   text?: string;
   interjectionId?: string;

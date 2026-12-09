@@ -549,6 +549,8 @@ export const messages = {
   "error.provider.customAgentCheckStopped": "הסוכן נעצר לפני שהשיב.",
   "error.provider.customAgentProtocolVersion": "הסוכן משתמש ב-ACP גרסה {version}. OpenBot משתמש בגרסה 1.",
   "error.provider.customAgentCheckFailed": "הסוכן לא השיב כסוכן ACP.",
+  "error.provider.customAgentRequestRefused":
+    "{agent} לא קיבל את בקשת השיחה מ-OpenBot. יש לעדכן את {agent} או לשנות את הפקודה שלו בסוכנים מותאמים אישית.",
   "error.provider.customAgentRemoveBusy": "יש להמתין לסיום הפעולה הפעילה והתור לפני הסרת הסוכן המותאם הזה.",
   "error.provider.customAgentNone": "לא נשמר סוכן מותאם.",
   "error.provider.customAgentsUnavailable": "השרת הזה לא יכול לשנות את הסוכנים המותאמים שלו. יש לעדכן בו את OpenBot.",

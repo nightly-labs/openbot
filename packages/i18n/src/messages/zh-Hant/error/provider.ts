@@ -513,6 +513,8 @@ export const messages = {
   "error.provider.customAgentCheckStopped": "助手在響應之前就停止了。",
   "error.provider.customAgentProtocolVersion": "該助手使用 ACP 版本 {version}，而 OpenBot 使用版本 1。",
   "error.provider.customAgentCheckFailed": "該助手未以 ACP 助手的方式響應。",
+  "error.provider.customAgentRequestRefused":
+    "{agent} 未接受 OpenBot 的會話請求。請更新 {agent}，或在「自定義助手」中更改它的命令。",
   "error.provider.customAgentRemoveBusy": "請等待目前對話與佇列結束，再移除該自定義助手。",
   "error.provider.customAgentNone": "尚未儲存任何自定義助手。",
   "error.provider.customAgentMissing": "該自定義助手目前未儲存。請改用其他模型。",

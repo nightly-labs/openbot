@@ -600,6 +600,8 @@ export const messages = {
   "error.provider.customAgentProtocolVersion":
     "L’agent utilise la version {version} d’ACP. OpenBot utilise la version 1.",
   "error.provider.customAgentCheckFailed": "L’agent n’a pas répondu comme un agent ACP.",
+  "error.provider.customAgentRequestRefused":
+    "{agent} n’a pas accepté la demande de session d’OpenBot. Mettez à jour {agent} ou modifiez sa commande dans Agents personnalisés.",
   "error.provider.customAgentRemoveBusy":
     "Attendez la fin du tour actif et de la file d’attente avant de supprimer cet agent personnalisé.",
   "error.provider.customAgentNone": "Aucun agent personnalisé n’est enregistré.",

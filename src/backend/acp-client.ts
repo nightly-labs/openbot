@@ -784,6 +784,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       label: () => this.#label,
       redact: (text) => this.#redact(text),
       peek: (message) => this.#peekMessage(message, permissionRequests),
+      retriesRefusedRequestsTyped: this.options.flavor.retriesRefusedRequestsTyped === true,
       diagnostic: (message, origin) => {
         const failedSession = this.options.flavor.sdkHarness?.failedSession(message);
         const failedTurn = failedSession ? this.#threads.get(failedSession)?.activeTurn : undefined;
@@ -1721,6 +1722,21 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
   });
 
+  #plainRefusal<A>(request: Effect.Effect<A, ProviderClientOperationError>) {
+    if (!this.#flavor.retriesRefusedRequestsTyped) return request;
+    return request.pipe(
+      Effect.mapError((failure) => {
+        if (!(failure.cause instanceof RequestError && failure.cause.code === -32602)) return failure;
+        logger.warn("A custom ACP agent refused a session request.", {
+          provider: this.provider,
+          message: this.#redact(failureText(failure.cause)),
+        });
+        const refused = sourceText("error.provider.customAgentRequestRefused", { agent: this.#label });
+        return providerFailure(new Error(refused, { cause: failure.cause }));
+      }),
+    );
+  }
+
   #signInUnusable(error: unknown): string | null {
     return error instanceof RequestError ? (this.#flavor.signInUnusable?.(error) ?? null) : null;
   }
@@ -2198,7 +2214,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               currentModelId = currentModelFromSessionSetup(response);
               listsModels = modelsFromSessionSetup(response).length > 0;
             } else {
-              const created = providerCall(() => connection().newSession({ cwd, ...directories, mcpServers, ...meta }));
+              const created = this.#plainRefusal(
+                providerCall(() => connection().newSession({ cwd, ...directories, mcpServers, ...meta })),
+              );
               const response = providerResult(
                 yield* Effect.result(afterSignInRead(this.#boundSessionOpen(created, "session/new", sessionTransport))),
               );
@@ -2287,11 +2305,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             threadRef = thread;
             providerResult(
               yield* Effect.result(
-                this.#configuration.applyConfig(
-                  thread,
-                  this.#requestedModel(params),
-                  getString(params, "effort"),
-                  this.#models,
+                this.#plainRefusal(
+                  this.#configuration.applyConfig(
+                    thread,
+                    this.#requestedModel(params),
+                    getString(params, "effort"),
+                    this.#models,
+                  ),
                 ),
               ),
             );

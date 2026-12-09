@@ -596,6 +596,8 @@ export const messages = {
   "error.provider.customAgentProtocolVersion":
     "このエージェントは ACP バージョン {version} を使用しています。OpenBot はバージョン 1 を使用します。",
   "error.provider.customAgentCheckFailed": "エージェントは ACP エージェントとして応答しませんでした。",
+  "error.provider.customAgentRequestRefused":
+    "{agent} は OpenBot からのセッション要求を受け付けませんでした。{agent} を更新するか、カスタムエージェントでコマンドを変更してください。",
   "error.provider.customAgentRemoveBusy":
     "このカスタムエージェントを削除する前に、実行中のターンとキューが終わるまでお待ちください。",
   "error.provider.customAgentNone": "保存されたカスタムエージェントはありません。",

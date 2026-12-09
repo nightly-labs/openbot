@@ -575,6 +575,8 @@ export const messages = {
   "error.provider.customAgentProtocolVersion":
     "에이전트가 ACP 버전 {version}을(를) 사용해요. OpenBot은 버전 1을 사용해요.",
   "error.provider.customAgentCheckFailed": "에이전트가 ACP 에이전트로 응답하지 않았어요.",
+  "error.provider.customAgentRequestRefused":
+    "{agent}이(가) OpenBot의 세션 요청을 받아들이지 않았어요. {agent}을(를) 업데이트하거나 사용자 지정 에이전트에서 명령을 바꾸세요.",
   "error.provider.customAgentRemoveBusy":
     "이 사용자 지정 에이전트를 제거하기 전에 진행 중인 턴과 대기열이 끝날 때까지 기다려 주세요.",
   "error.provider.customAgentNone": "저장된 사용자 지정 에이전트가 없어요.",
