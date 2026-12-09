@@ -149,12 +149,19 @@ export class UsageLimitGate {
   }
 
   #freeLimitReached(limit: UsageLimitKey): boolean {
-    if (!sharesFreeLimit(limit)) return false;
-    const shares = (other: UsageLimitKey) => other.accountId === limit.accountId && sharesFreeLimit(other);
-    return (
-      [...this.#limits.values()].some(shares) ||
-      [...this.#failures.values()].some((failure) => failure.usageLimit && shares(failure))
-    );
+    return this.#sharedFreeLimit(limit) !== undefined || this.#sharedFreeFailure(limit) !== undefined;
+  }
+
+  #sharedFreeLimit(limit: UsageLimitKey): UsageLimit | undefined {
+    return sharesFreeLimit(limit)
+      ? [...this.#limits.values()].find((other) => sharesLimitWith(limit, other))
+      : undefined;
+  }
+
+  #sharedFreeFailure(limit: UsageLimitKey): ProviderFailure | undefined {
+    return sharesFreeLimit(limit)
+      ? [...this.#failures.values()].find((failure) => failure.usageLimit && sharesLimitWith(limit, failure))
+      : undefined;
   }
 
   returnPending(limit: UsageLimitKey): boolean {
@@ -207,8 +214,8 @@ export class UsageLimitGate {
     const now = Date.now();
     const ends = backups.flatMap((limit) => {
       const key = limitKey(limit.provider, limit.accountId, limit.model);
-      const reached = this.#limits.get(key);
-      const failure = this.#failures.get(key);
+      const reached = this.#limits.get(key) ?? this.#sharedFreeLimit(limit);
+      const failure = this.#failures.get(key) ?? this.#sharedFreeFailure(limit);
       const refusal = this.#refusedAccount(limit);
       if (!reached && !failure && !refusal) return [];
       const endsAt = Math.max(
@@ -648,6 +655,10 @@ export class UsageLimitGate {
 
 function sharesFreeLimit({ provider, model }: UsageLimitKey): boolean {
   return provider === "opencode" && model.startsWith("opencode/") && isFreeOpencodeModel(model, model);
+}
+
+function sharesLimitWith(limit: UsageLimitKey, other: UsageLimitKey): boolean {
+  return other.accountId === limit.accountId && sharesFreeLimit(other);
 }
 
 function limitKey(provider: AgentProvider, accountId: string | null, model: string): string {

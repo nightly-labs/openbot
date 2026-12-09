@@ -18,6 +18,13 @@ const executable = join(root, "opencode", "bin", "opencode");
 const RESET_WAIT_MS = 75_000;
 
 process.env.HOME = home;
+for (const [name, folder] of [
+  ["XDG_CONFIG_HOME", ".config"],
+  ["XDG_DATA_HOME", ".local/share"],
+  ["XDG_STATE_HOME", ".local/state"],
+  ["XDG_CACHE_HOME", ".cache"],
+] as const)
+  process.env[name] = join(home, folder);
 process.env.OPENBOT_OPENCODE_PATH = executable;
 mkdirSync(home, { recursive: true });
 mkdirSync(control, { recursive: true });
