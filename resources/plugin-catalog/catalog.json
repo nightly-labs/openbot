@@ -1209,6 +1209,12 @@
       "detailSha256": "013cd122b6f561231faffc412bd6cd40c00325ccf51b3b27e15dfd78fa8ab8b7"
     },
     {
+      "slug": "posty",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "9e12885196510dc538f72375b34a1cd43b28a2345d2aab0f732c2f18d17fea31"
+    },
+    {
       "slug": "profound",
       "version": "1.0.0",
       "featured": false,

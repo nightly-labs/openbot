@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "e98a1bd4c96a42e49a272251b70f8df9138e22a3f95539a842f0a8495deeb1c1",
+  catalogSha256: "36b8eed704eb5cf027d93858580012febd87fb458a76ea2a1f3361bd2c91e9c1",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1225,6 +1225,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "013cd122b6f561231faffc412bd6cd40c00325ccf51b3b27e15dfd78fa8ab8b7",
+    },
+    {
+      slug: "posty",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "9e12885196510dc538f72375b34a1cd43b28a2345d2aab0f732c2f18d17fea31",
     },
     {
       slug: "profound",
@@ -8981,6 +8987,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.postman.com",
     privacyPolicyUrl: "https://www.postman.com/legal/privacy-policy/",
     termsUrl: "https://www.postman.com/legal/terms/",
+    skills: [],
+  },
+  posty: {
+    slug: "posty",
+    name: "Posty",
+    tagline: "Hungarian social media scheduler",
+    description:
+      "Posty is a social media scheduler from Hungary. It lets agents plan, write, preview and schedule posts to 20 platforms and apps, such as Facebook, Instagram, TikTok and YouTube, from one calendar. Agents can list your connected channels, read each platform's posting rules and preview a post before it is saved. Each user signs in to their own Posty account through the browser. The Posty app is in Hungarian. Review each post before you approve it.",
+    category: "automation",
+    creatorName: "Posty",
+    iconUrl: "https://posty.hu/favicon-256x256.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-channels", text: "Which social media channels are connected to Posty?" },
+      { id: "prompt-week", text: "Which posts are scheduled for next week?" },
+      {
+        id: "prompt-draft",
+        text: "Write a Facebook post about our new product and show me a preview, but do not schedule it.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-posty-mcp",
+        name: "Posty",
+        description:
+          "Channels, post previews, drafts and scheduled posts, over Posty's MCP server with browser sign-in.",
+        iconUrl: "https://posty.hu/favicon-256x256.png",
+        server: {
+          name: "posty",
+          transport: "http",
+          url: "https://api.posty.hu/mcp-oauth",
+          auth: [{ id: "posty-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://posty.hu",
+    privacyPolicyUrl: "https://posty.hu/adatvedelem",
+    termsUrl: "https://posty.hu/aszf",
     skills: [],
   },
   profound: {

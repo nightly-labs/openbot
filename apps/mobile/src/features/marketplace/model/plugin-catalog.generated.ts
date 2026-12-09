@@ -6934,6 +6934,42 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "posty",
+    name: "Posty",
+    tagline: "Hungarian social media scheduler",
+    description:
+      "Posty is a social media scheduler from Hungary. It lets agents plan, write, preview and schedule posts to 20 platforms and apps, such as Facebook, Instagram, TikTok and YouTube, from one calendar. Agents can list your connected channels, read each platform's posting rules and preview a post before it is saved. Each user signs in to their own Posty account through the browser. The Posty app is in Hungarian. Review each post before you approve it.",
+    category: "automation",
+    creatorName: "Posty",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-channels", text: "Which social media channels are connected to Posty?" },
+      { id: "prompt-week", text: "Which posts are scheduled for next week?" },
+      {
+        id: "prompt-draft",
+        text: "Write a Facebook post about our new product and show me a preview, but do not schedule it.",
+      },
+    ],
+    websiteUrl: "https://posty.hu",
+    privacyPolicyUrl: "https://posty.hu/adatvedelem",
+    termsUrl: "https://posty.hu/aszf",
+    featured: false,
+    apps: [
+      {
+        id: "app-posty-mcp",
+        name: "Posty",
+        description:
+          "Channels, post previews, drafts and scheduled posts, over Posty's MCP server with browser sign-in.",
+        server: {
+          name: "posty",
+          transport: "http",
+          url: "https://api.posty.hu/mcp-oauth",
+          auth: [{ id: "posty-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "profound",
     name: "Profound",
     tagline: "AI search visibility analytics",
