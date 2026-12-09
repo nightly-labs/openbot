@@ -178,6 +178,7 @@ const subscriptionSchema = Schema.Struct({
   current_period_end: Schema.optional(Schema.Int),
   start_date: Schema.optional(Schema.Int),
   trial_end: Schema.optional(Schema.NullOr(Schema.Int)),
+  pending_update: Schema.optional(Schema.NullOr(Schema.Struct({ expires_at: Schema.optional(Schema.Int) }))),
   discounts: Schema.optional(Schema.NullOr(Schema.Array(expandable))),
   latest_invoice: Schema.optional(
     Schema.NullOr(
@@ -187,6 +188,7 @@ const subscriptionSchema = Schema.Struct({
           id: Schema.String,
           status: Schema.optional(Schema.NullOr(Schema.String)),
           billing_reason: Schema.optional(Schema.NullOr(Schema.String)),
+          hosted_invoice_url: Schema.optional(Schema.NullOr(Schema.String)),
         }),
       ]),
     ),
@@ -300,6 +302,18 @@ const invoicePaymentIntentListSchema = Schema.Struct({
     }),
   ),
 });
+const invoicePaymentStatusListSchema = Schema.Struct({
+  data: Schema.Array(
+    Schema.Struct({
+      payment: Schema.Struct({
+        payment_intent: Schema.optional(
+          Schema.NullOr(Schema.Union([Schema.String, Schema.Struct({ id: Schema.String, status: Schema.String })])),
+        ),
+      }),
+    }),
+  ),
+});
+const PAYMENT_ACTION_STATUSES: ReadonlySet<string> = new Set(["requires_action", "requires_confirmation"]);
 const paymentIntentSchema = Schema.Struct({
   latest_charge: Schema.optional(
     Schema.NullOr(
@@ -422,6 +436,7 @@ export class StripeClient {
       proration: "always_invoice" | "none";
       priceId?: string;
       metadata?: Readonly<Record<string, string>>;
+      pendingIfIncomplete?: boolean;
     },
   ): Effect.fn.Return<StripeSubscription, StripeRequestError | StripeTransportError> {
     const body = new URLSearchParams({
@@ -432,12 +447,46 @@ export class StripeClient {
     });
     if (input.priceId) body.set("items[0][price]", input.priceId);
     for (const [key, value] of Object.entries(input.metadata ?? {})) body.set(`metadata[${key}]`, value);
-    if (input.proration === "always_invoice") body.set("payment_behavior", "error_if_incomplete");
+    if (input.proration === "always_invoice")
+      body.set("payment_behavior", input.pendingIfIncomplete ? "pending_if_incomplete" : "error_if_incomplete");
     return yield* this.#requestEffect(
       "POST",
       `/v1/subscriptions/${encodeURIComponent(input.subscriptionId)}`,
       body,
       subscriptionSchema,
+    );
+  }).bind(this);
+
+  readonly invoiceNeedsPaymentAction = Effect.fn("StripeClient.invoiceNeedsPaymentAction")(function* (
+    this: StripeClient,
+    invoiceId: string,
+  ): Effect.fn.Return<boolean, StripeRequestError | StripeTransportError> {
+    const query = new URLSearchParams({
+      invoice: invoiceId,
+      limit: "10",
+      "expand[]": "data.payment.payment_intent",
+    });
+    const payments = yield* this.#requestEffect(
+      "GET",
+      `/v1/invoice_payments?${query}`,
+      null,
+      invoicePaymentStatusListSchema,
+    );
+    return payments.data.some(({ payment }) => {
+      const intent = payment.payment_intent;
+      return typeof intent === "object" && intent !== null && PAYMENT_ACTION_STATUSES.has(intent.status);
+    });
+  }).bind(this);
+
+  readonly voidInvoice = Effect.fn("StripeClient.voidInvoice")(function* (
+    this: StripeClient,
+    invoiceId: string,
+  ): Effect.fn.Return<void, StripeRequestError | StripeTransportError> {
+    yield* this.#requestEffect(
+      "POST",
+      `/v1/invoices/${encodeURIComponent(invoiceId)}/void`,
+      new URLSearchParams(),
+      Schema.Struct({ id: Schema.String }),
     );
   }).bind(this);
 

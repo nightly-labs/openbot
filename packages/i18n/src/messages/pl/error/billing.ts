@@ -23,6 +23,8 @@ export const messages = {
     "Licencja nie może mieć mniej użytkowników niż osób, które teraz z niej korzystają.",
   "error.billing.licensePaymentFailed":
     "Płatność za dodanych użytkowników nie powiodła się. Zaktualizuj metodę płatności i spróbuj ponownie.",
+  "error.billing.licensePaymentConfirmation":
+    "Twój bank musi potwierdzić płatność za dodanych użytkowników. Zaktualizuj OpenBot i spróbuj ponownie.",
   "error.billing.licenseUnavailable": "Licencje są teraz niedostępne.",
   "error.billing.mediaContentRefused":
     "Kontrola bezpieczeństwa modelu odrzuciła prompt lub obrazy. Często odrzuca prawdziwe osoby, znane postacie, marki, przemoc i treści dla dorosłych. Zmień je i spróbuj ponownie. Nie użyto żadnych kredytów.",

@@ -6,6 +6,7 @@ import {
   type BillingInterval,
   type BillingSubscriptionStatus,
   isOpenBillingStatus,
+  isStripeInvoiceUrl,
 } from "@openbot/contracts/billing";
 import {
   LICENSE_INCLUDED_USERS,
@@ -347,6 +348,7 @@ export class LicenseService {
       this: LicenseService,
       userId: string,
       users: number,
+      confirmPayment = false,
     ): Effect.fn.Return<LicenseState, BillingError | BillingOperationError, LicenseDependencies> {
       const dependencies = yield* LicenseDependencies;
       const license = yield* this.#openLicense(userId);
@@ -376,8 +378,9 @@ export class LicenseService {
             itemId: item.id,
             quantity: next,
             proration,
+            pendingIfIncomplete: true,
             metadata: {
-              [LICENSE_METADATA.paidUsers]: String(Math.max(paid, proration === "always_invoice" ? next : 0)),
+              [LICENSE_METADATA.paidUsers]: String(paid),
               [LICENSE_METADATA.paidPeriodEnd]: periodEnd,
             },
           }),
@@ -390,7 +393,20 @@ export class LicenseService {
       if (quantity !== paid) yield* setQuantity(paid, "none").pipe(Effect.mapError(stripeFailure));
       const sync = (written: { updated: StripeSubscription; readAt: number }) =>
         this.sync(written.updated, userId, written.readAt);
-      const { updated, readAt } = yield* setQuantity(users, "always_invoice").pipe(
+      const restoreAndFail = (failure: BillingError | BillingOperationError) =>
+        Effect.gen(function* () {
+          if (quantity !== paid)
+            yield* setQuantity(quantity, "none").pipe(
+              Effect.flatMap(sync),
+              Effect.catch(() =>
+                Effect.sync(() =>
+                  console.warn("billing: license users were not restored", { subscriptionId: current.id }),
+                ),
+              ),
+            );
+          return yield* Effect.fail(failure);
+        });
+      const written = yield* setQuantity(users, "always_invoice").pipe(
         Effect.catch((error) =>
           Effect.gen(function* () {
             if (!(error instanceof StripeRequestError)) {
@@ -400,24 +416,43 @@ export class LicenseService {
               );
               if (subscriptionLicenseItem(after)?.quantity === users) return { updated: after, readAt };
             }
-            if (quantity !== paid)
-              yield* setQuantity(quantity, "none").pipe(
-                Effect.flatMap(sync),
-                Effect.catch(() =>
-                  Effect.sync(() =>
-                    console.warn("billing: license users were not restored", { subscriptionId: current.id }),
-                  ),
-                ),
-              );
-            return yield* Effect.fail(
+            return yield* restoreAndFail(
               error instanceof StripeRequestError && error.status === 402
-                ? new BillingError(402, "license_payment_failed", sourceText("error.billing.licensePaymentFailed"))
+                ? licensePaymentFailed()
                 : stripeFailure(error),
             );
           }),
         ),
       );
-      yield* this.sync(updated, userId, readAt);
+      const invoice = written.updated.pending_update ? written.updated.latest_invoice : null;
+      if (invoice) {
+        const invoiceId = typeof invoice === "string" ? invoice : invoice.id;
+        const paymentUrl = typeof invoice === "string" ? null : invoice.hosted_invoice_url;
+        const needsAction = yield* stripeRequest(() => dependencies.stripe.invoiceNeedsPaymentAction(invoiceId)).pipe(
+          Effect.catch(() => Effect.succeed(false)),
+        );
+        if (needsAction && confirmPayment && isStripeInvoiceUrl(paymentUrl)) {
+          yield* sync(written);
+          return { ...(yield* this.getState(userId)), paymentUrl };
+        }
+        yield* stripeRequest(() => dependencies.stripe.voidInvoice(invoiceId)).pipe(
+          Effect.catch(() =>
+            Effect.sync(() =>
+              console.warn("billing: pending license invoice was not voided", { subscriptionId: current.id }),
+            ),
+          ),
+        );
+        return yield* restoreAndFail(
+          needsAction
+            ? new BillingError(
+                402,
+                "license_payment_confirmation",
+                sourceText("error.billing.licensePaymentConfirmation"),
+              )
+            : licensePaymentFailed(),
+        );
+      }
+      yield* sync(written);
       return yield* this.getState(userId);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -1264,6 +1299,10 @@ function memberLimitView(
   const status = license?.status;
   if (!license || !isOneOf(BILLING_SUBSCRIPTION_STATUSES, status) || !isOpenBillingStatus(status)) return "closed";
   return `${license.users}:${licenseEntitled(license, at)}`;
+}
+
+function licensePaymentFailed(): BillingError {
+  return new BillingError(402, "license_payment_failed", sourceText("error.billing.licensePaymentFailed"));
 }
 
 function licenseExists(): BillingError {

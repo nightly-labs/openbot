@@ -20,6 +20,8 @@ export const messages = {
   "error.billing.licenseUsersInUse": "Lisans, şu anda onu kullanan kişilerden daha az kullanıcıya sahip olamaz.",
   "error.billing.licensePaymentFailed":
     "Eklenen kullanıcıların ödemesi başarısız oldu. Ödeme yöntemini güncelleyip tekrar deneyin.",
+  "error.billing.licensePaymentConfirmation":
+    "Bankanızın eklenen kullanıcıların ödemesini onaylaması gerekiyor. OpenBot'u güncelleyip tekrar deneyin.",
   "error.billing.licenseUnavailable": "Lisanslar şu anda kullanılamıyor.",
   "error.billing.mediaContentRefused":
     "Modelin güvenlik denetimi istemi veya görselleri reddetti. Gerçek kişileri, ünlü karakterleri, markaları, şiddeti ve yetişkin içeriğini sık sık reddeder. Bunları değiştirip yeniden deneyin. Hiç kredi kullanılmadı.",

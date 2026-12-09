@@ -136,7 +136,11 @@ export function createLicenseStore(
       const current = state.license?.license?.users;
       const event: Omit<LicenseStoreEvent, "result"> = { action: "users_change_requested" };
       if (current !== undefined && users !== current) event.direction = users > current ? "up" : "down";
-      return run("users", event, (api) => api.setUsers({ users }));
+      return run("users", event, async (api) => {
+        const license = await api.setUsers({ users });
+        if (license.paymentUrl) toast.info(currentText().t("billing.license.change.confirmPayment"));
+        return license;
+      });
     },
     changePlan: (request: LicensePlanRequest) =>
       run("plan", { action: "plan_change_requested", direction: "up" }, (api) => api.changePlan(request)),

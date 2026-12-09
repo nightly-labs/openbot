@@ -18,6 +18,7 @@ export const messages = {
   "error.billing.planCurrency": "แพ็กเกจใหม่ต้องใช้สกุลเงินเดียวกับแพ็กเกจอื่นของคุณ",
   "error.billing.licenseUsersInUse": "ไลเซนส์ต้องมีผู้ใช้ไม่น้อยกว่าจำนวนคนที่ใช้อยู่ตอนนี้",
   "error.billing.licensePaymentFailed": "การชำระเงินสำหรับผู้ใช้ที่เพิ่มไม่สำเร็จ อัปเดตวิธีการชำระเงินแล้วลองอีกครั้ง",
+  "error.billing.licensePaymentConfirmation": "ธนาคารต้องยืนยันการชำระเงินสำหรับผู้ใช้ที่เพิ่ม อัปเดต OpenBot แล้วลองอีกครั้ง",
   "error.billing.licenseUnavailable": "ไลเซนส์ไม่พร้อมใช้งานในขณะนี้",
   "error.billing.creditsUnavailable": "เครดิตไม่พร้อมใช้งานในขณะนี้",
   "error.billing.creditsNotEnough": "เครดิตไม่พอสำหรับการย้ายนี้",

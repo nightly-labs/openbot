@@ -170,6 +170,8 @@ export const messages = {
   },
   "billing.license.change.increase": "추가한 사용자의 이번 달 남은 기간 요금이 지금 결제돼요.",
   "billing.license.change.increaseYear": "추가한 사용자의 올해 남은 기간 요금이 지금 결제돼요.",
+  "billing.license.change.confirmPayment":
+    "은행에서 결제를 확인해야 해요. 열린 페이지에서 확인해 주세요. 그러면 새 사용자가 라이선스에 추가돼요.",
   "billing.license.plan.teamDescription": "Team은 사용자 {min}~{max}명용이에요.",
   "billing.license.plan.yearDescription": "1년 단위로 결제하면 {percent}% 절약돼요.",
   "billing.license.plan.confirm": "요금제 변경",
