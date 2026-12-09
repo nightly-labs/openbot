@@ -119,7 +119,7 @@ class SlackAdapter implements MessagingAdapter {
     body: MessageBody,
   ): Effect.fn.Return<string, MessagingAdapterError> {
     const response = yield* this.#api.call("chat.postMessage", {
-      channel: target.platformChannelId,
+      channel: yield* this.#fileChannel(target.platformChannelId),
       thread_ts: target.replyThreadId ?? undefined,
       ...this.#content(body),
       unfurl_links: false,
@@ -287,11 +287,12 @@ class SlackAdapter implements MessagingAdapter {
 
   readonly history = Effect.fnUntraced(function* (
     this: SlackAdapter,
-    platformChannelId: string,
+    placeId: string,
     threadKey: string,
     afterId: string | null,
     beforeId: string,
   ): Effect.fn.Return<ContextEntry[], MessagingAdapterError> {
+    const platformChannelId = yield* this.#fileChannel(placeId);
     const response = yield* this.#api.call("conversations.replies", {
       channel: platformChannelId,
       ts: threadKey,
@@ -312,10 +313,11 @@ class SlackAdapter implements MessagingAdapter {
 
   readonly recent = Effect.fnUntraced(function* (
     this: SlackAdapter,
-    platformChannelId: string,
+    placeId: string,
     threadKey: string | null,
     limit: number,
   ): Effect.fn.Return<RecentMessages, MessagingAdapterError> {
+    const platformChannelId = yield* this.#fileChannel(placeId);
     const messages = threadKey
       ? yield* this.#threadReplies(platformChannelId, threadKey)
       : yield* this.#api
@@ -475,6 +477,22 @@ class SlackAdapter implements MessagingAdapter {
     this: SlackAdapter,
     placeId: string,
   ): Effect.fn.Return<MessagingPlace | null, MessagingAdapterError> {
+    if (SLACK_USER_ID.test(placeId)) {
+      const dmChannelId = yield* this.#fileChannel(placeId);
+      const dmInfo = yield* this.#api
+        .call("conversations.info", { channel: dmChannelId })
+        .pipe(Effect.catch(() => Effect.succeed(null)));
+      const channel = dmInfo?.channel;
+      if (!isDynamicRecord(channel) || !isString(channel.id)) return null;
+      const profile = yield* this.#api
+        .call("users.info", { user: placeId })
+        .pipe(Effect.catch(() => Effect.succeed(null)));
+      const name =
+        isDynamicRecord(profile?.user) && isString(profile.user.real_name) && profile.user.real_name
+          ? profile.user.real_name
+          : `DM ${placeId}`;
+      return { id: placeId, name, kind: "chat" };
+    }
     const response = yield* this.#api
       .call("conversations.info", { channel: placeId })
       .pipe(
@@ -537,7 +555,7 @@ class SlackAdapter implements MessagingAdapter {
     text: string,
   ): Effect.fn.Return<string, MessagingAdapterError> {
     const response = yield* this.#api.call("chat.postMessage", {
-      channel: target.platformChannelId,
+      channel: yield* this.#fileChannel(target.platformChannelId),
       thread_ts: target.replyThreadId ?? undefined,
       text,
       unfurl_links: false,
