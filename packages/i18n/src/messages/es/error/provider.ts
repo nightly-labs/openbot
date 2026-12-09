@@ -618,6 +618,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider} admite como máximo {limit} cuentas.",
   "error.provider.accountNotFound": "Esta cuenta de {provider} no está en este equipo. Actualiza e inténtalo de nuevo.",
   "error.provider.accountAlreadyAdded": "Esta cuenta de {provider} ya está conectada.",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google inició sesión con una cuenta de {provider} que ya está conectada. Google usa la cuenta con la que iniciaste sesión en tu navegador. Para añadir otra cuenta, elige Añadir cuenta con código y luego la cuenta en la página de Google.",
   "error.provider.accountDefault": "No se puede eliminar la primera cuenta de {provider}.",
   "error.provider.accountUsesKey":
     "Esta cuenta de {provider} usa la clave de API guardada y no tiene inicio de sesión. Cambia la clave en Ajustes del servidor → Proveedores.",

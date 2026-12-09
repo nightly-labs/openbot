@@ -574,6 +574,8 @@ export const messages = {
   "error.provider.accountLimit": "يقبل {provider} {limit} من الحسابات كحد أقصى.",
   "error.provider.accountNotFound": "حساب {provider} هذا غير موجود على هذا الحاسوب. حدّث وأعد المحاولة.",
   "error.provider.accountAlreadyAdded": "حساب {provider} هذا مرتبط بالفعل.",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "سجّل Google الدخول بحساب {provider} مرتبط بالفعل. يستخدم Google الحساب المسجّل دخوله في متصفح الويب. لإضافة حساب آخر، اختر «إضافة حساب برمز» ثم اختر الحساب في صفحة Google.",
   "error.provider.accountDefault": "لا يمكن إزالة حساب {provider} الأول.",
   "error.provider.accountUsesKey":
     "يستخدم حساب {provider} هذا مفتاح API المحفوظ وليس له تسجيل دخول. غيّر المفتاح في إعدادات الخادم ← المزوّدون.",

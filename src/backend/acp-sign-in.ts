@@ -313,6 +313,11 @@ function withGoogleAccountChooser(url: URL): string {
   return page.toString();
 }
 
+export function googleSignInPageWithChooser(url: URL): string | null {
+  if (!SIGN_IN_PAGES.google(url) || url.username || url.password) return null;
+  return withGoogleAccountChooser(url);
+}
+
 const SIGN_IN_PAGE_LINKS: Record<SignInPageSite, (url: URL) => string> = {
   google: withGoogleAccountChooser,
   devin: (url) => url.toString(),

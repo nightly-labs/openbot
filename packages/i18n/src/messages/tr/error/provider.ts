@@ -612,6 +612,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider} en fazla {limit} hesap destekler.",
   "error.provider.accountNotFound": "Bu {provider} hesabı bu bilgisayarda yok. Yenileyip tekrar deneyin.",
   "error.provider.accountAlreadyAdded": "Bu {provider} hesabı zaten bağlı.",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google, zaten bağlı olan bir {provider} hesabıyla oturum açtı. Google, web tarayıcısında oturum açık olan hesabı kullanır. Başka bir hesap eklemek için Kodla hesap ekle'yi seçin, ardından Google sayfasında hesabı seçin.",
   "error.provider.accountDefault": "İlk {provider} hesabı kaldırılamaz.",
   "error.provider.accountUsesKey":
     "Bu {provider} hesabı kayıtlı API anahtarını kullanır ve oturum açma içermez. Anahtarı Sunucu ayarları → Sağlayıcılar bölümünde değiştirin.",

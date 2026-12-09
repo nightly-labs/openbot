@@ -604,6 +604,8 @@ export const messages = {
   "error.provider.accountLimit": "Maksymalna liczba kont dla {provider} to {limit}.",
   "error.provider.accountNotFound": "Tego konta {provider} nie ma na tym komputerze. Odśwież i spróbuj ponownie.",
   "error.provider.accountAlreadyAdded": "To konto {provider} jest już połączone.",
+  "error.provider.accountAlreadyAddedFromBrowser":
+    "Google zalogował konto {provider}, które jest już połączone. Google używa konta zalogowanego w przeglądarce. Aby dodać inne konto, wybierz Dodaj konto kodem, a potem wybierz konto na stronie Google.",
   "error.provider.accountDefault": "Nie można usunąć pierwszego konta {provider}.",
   "error.provider.accountUsesKey":
     "To konto {provider} używa zapisanego klucza API i nie ma logowania. Zmień klucz w Ustawienia serwera → Dostawcy.",
