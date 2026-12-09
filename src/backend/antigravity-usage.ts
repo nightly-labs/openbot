@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { link, mkdir, mkdtemp, rm, stat, symlink } from "node:fs/promises";
+import { link, mkdir, mkdtemp, readFile, rm, stat, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { usageGroupForModel } from "@openbot/contracts/agent-providers";
@@ -28,7 +28,11 @@ const WEEKLY_WINDOW_MINS = 10_080;
 const EARLIEST_RESET_MS = Date.UTC(2000, 0, 1);
 const UNTOUCHED_RESET_TOLERANCE_MS = 60_000;
 const SIGN_IN_PROMPTS = ["Authentication required", "Please sign in"];
-const VERIFICATION_PROMPT = /Eligibility check failed|Verify your account/u;
+const ACCOUNT_VERIFICATION_PROMPT = /Verify your account/u;
+const ELIGIBILITY_REFUSAL = /Eligibility check failed/u;
+const QUOTA_SUMMARY_URL = "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary";
+const QUOTA_SUMMARY_TIMEOUT_MS = 10_000;
+const ACCESS_TOKEN_SKEW_MS = 60_000;
 const CLI_STATE_FOLDER = "antigravity-cli";
 const TEMP_HOME_PREFIX = "openbot-agy-usage-";
 const TOKEN_DRIVE_HOME_PREFIX = ".openbot-agy-usage-";
@@ -80,6 +84,36 @@ const PromptAnswer = Schema.Struct({
 const decodeUsageAnswer = Schema.decodeUnknownOption(Schema.fromJsonString(UsageAnswer));
 const decodePromptAnswer = Schema.decodeUnknownOption(Schema.fromJsonString(PromptAnswer));
 
+const SavedAccessTokenFile = Schema.Struct({
+  token: Schema.Struct({
+    access_token: Schema.String,
+    expiry: Schema.optional(Schema.String),
+  }),
+});
+const decodeSavedAccessTokenFile = Schema.decodeUnknownOption(SavedAccessTokenFile);
+
+const QuotaSummaryBucket = Schema.Struct({
+  bucketId: Schema.optional(Schema.String),
+  id: Schema.optional(Schema.String),
+  description: Schema.optional(Schema.String),
+  window: Schema.optional(Schema.String),
+  remainingFraction: Schema.optional(Schema.Number),
+  remaining_fraction: Schema.optional(Schema.Number),
+  resetTime: Schema.optional(Schema.String),
+  reset_time: Schema.optional(Schema.String),
+  disabled: Schema.optional(Schema.Boolean),
+});
+const QuotaSummary = Schema.Struct({
+  groups: Schema.Array(
+    Schema.Struct({
+      displayName: Schema.optional(Schema.String),
+      name: Schema.optional(Schema.String),
+      buckets: Schema.optional(Schema.Array(QuotaSummaryBucket)),
+    }),
+  ),
+});
+const decodeQuotaSummary = Schema.decodeUnknownOption(QuotaSummary);
+
 interface UsageRun {
   readonly stdout: string;
   readonly stderr: string;
@@ -123,7 +157,7 @@ export const readAntigravityUsage = Effect.fn("AntigravityUsage.read")(function*
     logger.warn("The Antigravity CLI ran /usage as a prompt, so OpenBot stops reading the Gemini plan usage with it.");
     return NO_USAGE;
   }
-  const groups = usageGroups(output, requestedAt);
+  const groups = usageGroups(output, requestedAt) ?? (yield* quotaGroupsFromSavedToken(tokenFile, run, requestedAt));
   if (!groups) return yield* usageFailure(run);
   keptReadings.set(key, { at: requestedAt, groups });
   return antigravityRateLimits(groups, options.model);
@@ -145,7 +179,7 @@ class AntigravityUsageFailed extends Schema.TaggedError<AntigravityUsageFailed>(
 
 function usageFailureReason(run: UsageRun): UsageFailureReason {
   const text = `${run.stderr}\n${run.stdout}`;
-  if (VERIFICATION_PROMPT.test(text)) return "verify-account";
+  if (ACCOUNT_VERIFICATION_PROMPT.test(text)) return "verify-account";
   return asksForSignIn(run.stderr) || asksForSignIn(run.stdout) ? "sign-in" : "other";
 }
 
@@ -292,8 +326,94 @@ function collectUsageOutput(
 }
 
 function stopsRun(text: string): boolean {
-  return asksForSignIn(text) || VERIFICATION_PROMPT.test(text);
+  return asksForSignIn(text) || ACCOUNT_VERIFICATION_PROMPT.test(text) || ELIGIBILITY_REFUSAL.test(text);
 }
+
+async function savedAccessToken(tokenFile: string): Promise<string | null> {
+  try {
+    const decoded = decodeSavedAccessTokenFile(JSON.parse(await readFile(tokenFile, "utf8")));
+    if (Option.isNone(decoded)) return null;
+    const accessToken = decoded.value.token.access_token.trim();
+    if (!accessToken) return null;
+    const expiry = decoded.value.token.expiry;
+    if (expiry) {
+      const expiryMs = Date.parse(expiry);
+      if (Number.isFinite(expiryMs) && expiryMs <= Date.now() + ACCESS_TOKEN_SKEW_MS) return null;
+    }
+    return accessToken;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchQuotaSummary(accessToken: string): Promise<unknown | null> {
+  try {
+    const response = await fetch(QUOTA_SUMMARY_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+        "User-Agent": "antigravity/hub/2.24.0",
+      },
+      body: "{}",
+      redirect: "error",
+      signal: AbortSignal.timeout(QUOTA_SUMMARY_TIMEOUT_MS),
+    });
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+function quotaWindowName(window: string | undefined, id: string): "5h" | "weekly" | null {
+  const named = window?.trim().toLowerCase();
+  if (named === "5h" || named === "weekly") return named;
+  if (id.endsWith("-5h")) return "5h";
+  if (id.endsWith("-weekly")) return "weekly";
+  return null;
+}
+
+function summaryToUsageGroups(summary: unknown): UsageGroup[] | null {
+  const decoded = decodeQuotaSummary(summary);
+  if (Option.isNone(decoded)) return null;
+  return decoded.value.groups.map((group) => ({
+    name: group.displayName ?? group.name,
+    buckets: (group.buckets ?? []).flatMap((bucket) => {
+      const id = (bucket.bucketId ?? bucket.id)?.trim();
+      const remaining = bucket.remainingFraction ?? bucket.remaining_fraction;
+      if (!id || remaining === undefined) return [];
+      const window = quotaWindowName(bucket.window, id);
+      if (!window) return [];
+      return [
+        {
+          id,
+          description: bucket.description,
+          window,
+          remaining_fraction: remaining,
+          reset_time: bucket.resetTime ?? bucket.reset_time,
+          disabled: bucket.disabled,
+        },
+      ];
+    }),
+  }));
+}
+
+const quotaGroupsFromSavedToken = Effect.fn("AntigravityUsage.quotaSummary")(function* (
+  tokenFile: string,
+  run: UsageRun,
+  requestedAt: number,
+) {
+  if (usageFailureReason(run) !== "other") return null;
+  const accessToken = yield* Effect.promise(() => savedAccessToken(tokenFile));
+  if (!accessToken) return null;
+  const summary = yield* Effect.promise(() => fetchQuotaSummary(accessToken));
+  if (!summary) return null;
+  const entries = summaryToUsageGroups(summary);
+  if (!entries) return null;
+  const groups = quotaGroups(entries, requestedAt);
+  return groups.length > 0 ? groups : null;
+});
 
 function jsonTexts(output: string): string[] {
   const lines = output
