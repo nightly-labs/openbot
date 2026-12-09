@@ -948,7 +948,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     replay.holdsSession = false;
     replay.resolveReleased();
     const thread = this.#threads.get(threadId);
-    if (thread && !thread.activeTurn && !this.#openingTurns.has(threadId)) yield* this.#threads.markIdle(thread);
+    if (thread && !thread.activeTurn) yield* this.#threads.markIdle(thread);
   });
 
   #heldHistoryReplay(threadId: string): HistoryReplay | undefined {

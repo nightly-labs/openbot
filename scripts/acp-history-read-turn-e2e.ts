@@ -15,6 +15,7 @@ const SLOW_SAVE_MS = 3_000;
 const SLOW_OPEN_STEP_MS = 700;
 const SESSION_PROCESS_VERSION = "0.22.0";
 const READ_START_LIMIT_MS = 10_000;
+const LOG_POLL_MS = 20;
 const LIVE_ANSWER = "LIVE ANSWER";
 
 interface AgentLogEntry {
@@ -53,13 +54,13 @@ const client = (executable: string) => {
   return made;
 };
 
-async function readOpensSession(log: string): Promise<void> {
+async function historyReadStarted(log: string): Promise<void> {
   const until = Date.now() + READ_START_LIMIT_MS;
   for (;;) {
     const entries = await readJsonl<AgentLogEntry>(log);
     if (entries.filter((entry) => entry.method === "session/close").length >= 2) return;
-    if (Date.now() > until) throw new Error("The history read did not open the session.");
-    await new Promise((done) => setImmediate(done));
+    if (Date.now() > until) throw new Error("The history read did not start.");
+    await new Promise((done) => setTimeout(done, LOG_POLL_MS));
   }
 }
 
@@ -86,7 +87,7 @@ async function scenario(
       }),
     ),
   ).then(() => Date.now());
-  await readOpensSession(log);
+  await historyReadStarted(log);
   let turn: TurnResult | null = null;
   let turnError: string | null = null;
   try {
