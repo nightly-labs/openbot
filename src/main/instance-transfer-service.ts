@@ -153,7 +153,12 @@ import { exportWorkflows, importWorkflows, type TransferWorkflowPort } from "./i
 import { parseAvatarImage } from "./ipc/avatar-inputs";
 import { parseHostIdentity } from "./ipc/server-inputs";
 import { OWNERSHIP_MARKER } from "./managed-skill-service";
-import { readPackFolders } from "./skill-marketplace-service";
+import {
+  readPackFolders,
+  readSkillSources,
+  type SkillMarketplaceFailure,
+  type TransferableLockEntry,
+} from "./skill-marketplace-service";
 import { isUnsafeArchivePath, normalizedFiles } from "./skill-package";
 
 const ARCHIVE: ArchiveLimits = {
@@ -264,9 +269,18 @@ interface TransferWebhookRoutine {
   runIn?: string;
 }
 
+interface InstanceTransferSkills extends AgentImportSkills {
+  restoreInstalled(input: {
+    agentId: string;
+    slug: string;
+    source: unknown;
+    files: ReadonlyArray<readonly [string, Uint8Array]>;
+  }): Effect.Effect<boolean, SkillMarketplaceFailure>;
+}
+
 export interface InstanceTransferOptions {
   agents: InstanceTransferAgents;
-  skills: AgentImportSkills;
+  skills: InstanceTransferSkills;
   settings: InstanceTransferSettings;
   sharedRoot: string;
   channelActor: () => ChannelActor;
@@ -409,6 +423,10 @@ export class InstanceTransferService {
       }
 
       const skills: string[] = [];
+      const skillSources: Array<{ path: string; lock: TransferableLockEntry }> = [];
+      const sources = yield* readSkillSources(agent.workspacePath).pipe(
+        Effect.orElseSucceed((): ReadonlyMap<string, TransferableLockEntry> => new Map()),
+      );
       const folders = yield* skillFolders(agent.workspacePath);
       if (folders.length > INPUT_LIMITS.agentSkills)
         warnings.push(
@@ -421,6 +439,8 @@ export class InstanceTransferService {
       for (const skill of folders.slice(0, INPUT_LIMITS.agentSkills)) {
         const folder = `${prefix}skills/${skill.slug}`;
         skills.push(folder);
+        const lock = sources.get(skill.slug);
+        if (lock) skillSources.push({ path: folder, lock });
         for (const file of skill.files) {
           bytes += file.size;
           entries.push({ name: `${folder}/${file.name}`, read: () => readFile(file.path) });
@@ -491,6 +511,7 @@ export class InstanceTransferService {
         ...(agent.busyMessageMode ? { busyMessageMode: agent.busyMessageMode } : {}),
         ...(agent.taskLimit === undefined ? {} : { taskLimit: agent.taskLimit }),
         skills,
+        ...(skillSources.length > 0 ? { skillSources } : {}),
         files,
         routines: routines.filter((routine) => routine.schedule.kind !== "once"),
         ...(oneTimeRoutines.length > 0 ? { oneTimeRoutines } : {}),
@@ -1720,8 +1741,8 @@ export class InstanceTransferService {
       agentEntries
         .filter((entry) => entry.name.startsWith(`${path}/`))
         .map((entry) => [entry.name.slice(path.length + 1), entry] as const);
-    const skills: Array<{ files: Array<readonly [string, Uint8Array]>; slug: string }> = [];
-    for (const skill of source.skills) skills.push(yield* readSkillEffect(archive, under(skill)));
+    const skills: Array<{ files: Array<readonly [string, Uint8Array]>; slug: string; path: string }> = [];
+    for (const skill of source.skills) skills.push({ ...(yield* readSkillEffect(archive, under(skill))), path: skill });
     const model = this.options.agents
       .listModels()
       .find((option) => option.provider === source.provider && option.id === source.model);
@@ -1760,6 +1781,13 @@ export class InstanceTransferService {
           }
           const library = this.options.skills.library();
           for (const skill of skills) {
+            const lock = source.skillSources?.find((item) => isDynamicRecord(item) && item.path === skill.path);
+            const restored =
+              isDynamicRecord(lock) &&
+              (yield* this.options.skills
+                .restoreInstalled({ agentId: agent.id, slug: skill.slug, source: lock.lock, files: skill.files })
+                .pipe(Effect.mapError(failure), Effect.uninterruptible));
+            if (restored) continue;
             const current = (yield* library.list().pipe(Effect.mapError(failure))).find(
               (candidate) => candidate.slug === skill.slug,
             );
