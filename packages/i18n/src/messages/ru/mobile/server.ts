@@ -1159,6 +1159,8 @@ export const messages = {
     "Уже идёт другая привязка. Дождитесь её завершения и повторите попытку.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot не может связаться с WhatsApp. Проверьте подключение к интернету.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp не принял подключение от OpenBot. Подождите несколько минут и повторите попытку.",
   "mobile.server.connectors.whatsapp.tryAgain": "Повторить",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "Этот новый агент отвечает на сообщения для OpenBot на {number} и на каждом номере, который вы привяжете позже.",

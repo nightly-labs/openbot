@@ -382,6 +382,7 @@ export const messages = {
   "connector.whatsapp.failedRefused": "WhatsApp 拒绝了关联。请等待几分钟后重试。",
   "connector.whatsapp.failedBusy": "另一个关联正在进行。请等待它结束后重试。",
   "connector.whatsapp.failedUnavailable": "OpenBot 无法连接 WhatsApp。请检查网络连接。",
+  "connector.whatsapp.failedDeclined": "WhatsApp 未接受来自 OpenBot 的连接。请等待几分钟后重试。",
   "connector.whatsapp.tryAgain": "重试",
   "connector.whatsapp.agentStepTitle": "添加 WhatsApp 调度助手",
   "connector.whatsapp.agentStepDescription":

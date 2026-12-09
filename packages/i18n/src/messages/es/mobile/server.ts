@@ -1074,6 +1074,8 @@ export const messages = {
     "Hay otra vinculación en curso. Espera a que termine y vuelve a intentarlo.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot no puede acceder a WhatsApp. Comprueba la conexión a internet.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp no aceptó la conexión de OpenBot. Espera unos minutos y vuelve a intentarlo.",
   "mobile.server.connectors.whatsapp.tryAgain": "Reintentar",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "Este nuevo agente responde a los mensajes para OpenBot en {number} y en cada número que vincules más adelante.",

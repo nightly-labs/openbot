@@ -1010,6 +1010,8 @@ export const messages = {
     "다른 연결이 진행 중이에요. 끝날 때까지 기다린 다음 다시 시도해 주세요.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot이 WhatsApp에 연결할 수 없어요. 인터넷 연결을 확인하세요.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp이 OpenBot의 연결을 받아들이지 않았어요. 몇 분 기다린 다음 다시 시도해 주세요.",
   "mobile.server.connectors.whatsapp.tryAgain": "다시 시도",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "이 새 에이전트가 {number} 및 이후에 연결하는 모든 번호에서 OpenBot에게 오는 메시지에 답해요.",

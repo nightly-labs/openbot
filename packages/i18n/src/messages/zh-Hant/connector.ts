@@ -384,6 +384,7 @@ export const messages = {
   "connector.whatsapp.failedRefused": "WhatsApp 拒絕了關聯。請等待幾分鐘後重試。",
   "connector.whatsapp.failedBusy": "另一個關聯正在進行。請等待它結束後重試。",
   "connector.whatsapp.failedUnavailable": "OpenBot 無法連線 WhatsApp。請檢查網路連線。",
+  "connector.whatsapp.failedDeclined": "WhatsApp 未接受來自 OpenBot 的連線。請等待幾分鐘後重試。",
   "connector.whatsapp.tryAgain": "重試",
   "connector.whatsapp.agentStepTitle": "新增 WhatsApp 排程助手",
   "connector.whatsapp.agentStepDescription":

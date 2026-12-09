@@ -1032,6 +1032,8 @@ export const messages = {
     "Er loopt al een andere koppeling. Wacht tot die klaar is en probeer het dan opnieuw.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot kan WhatsApp niet bereiken. Controleer de internetverbinding.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp heeft de verbinding van OpenBot niet geaccepteerd. Wacht een paar minuten en probeer het dan opnieuw.",
   "mobile.server.connectors.whatsapp.tryAgain": "Probeer opnieuw",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "Deze nieuwe agent beantwoordt de berichten voor OpenBot op {number} en op elk nummer dat je later koppelt.",

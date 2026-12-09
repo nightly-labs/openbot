@@ -433,6 +433,8 @@ export const messages = {
   "connector.whatsapp.failedBusy": "Outra vinculação está em andamento. Aguarde até que ela termine e tente novamente.",
   "connector.whatsapp.failedUnavailable":
     "O OpenBot não consegue acessar o WhatsApp. Verifique a conexão com a internet.",
+  "connector.whatsapp.failedDeclined":
+    "O WhatsApp não aceitou a conexão do OpenBot. Aguarde alguns minutos e tente novamente.",
   "connector.whatsapp.tryAgain": "Tentar de novo",
   "connector.whatsapp.agentStepTitle": "Adicionar o Orquestrador do WhatsApp",
   "connector.whatsapp.agentStepDescription":

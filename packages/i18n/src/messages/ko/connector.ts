@@ -381,6 +381,8 @@ export const messages = {
   "connector.whatsapp.failedRefused": "WhatsApp이 연결을 거부했어요. 몇 분 기다린 다음 다시 시도해 주세요.",
   "connector.whatsapp.failedBusy": "다른 연결이 진행 중이에요. 끝날 때까지 기다린 다음 다시 시도해 주세요.",
   "connector.whatsapp.failedUnavailable": "OpenBot이 WhatsApp에 연결할 수 없어요. 인터넷 연결을 확인하세요.",
+  "connector.whatsapp.failedDeclined":
+    "WhatsApp이 OpenBot의 연결을 받아들이지 않았어요. 몇 분 기다린 다음 다시 시도해 주세요.",
   "connector.whatsapp.tryAgain": "다시 시도",
   "connector.whatsapp.agentStepTitle": "WhatsApp 오케스트레이터 추가",
   "connector.whatsapp.agentStepDescription":

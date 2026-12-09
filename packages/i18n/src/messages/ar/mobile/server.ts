@@ -1350,6 +1350,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.failedBusy": "هناك عملية ربط أخرى قيد التنفيذ. انتظر حتى تنتهي، ثم أعد المحاولة.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "لا يستطيع OpenBot الوصول إلى WhatsApp. تحقق من اتصال الإنترنت.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "لم يقبل WhatsApp الاتصال من OpenBot. انتظر بضع دقائق، ثم أعد المحاولة.",
   "mobile.server.connectors.whatsapp.tryAgain": "أعد المحاولة",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "يجيب هذا الوكيل الجديد عن الرسائل الموجّهة إلى OpenBot على {number} وعلى كل رقم تربطه لاحقًا.",

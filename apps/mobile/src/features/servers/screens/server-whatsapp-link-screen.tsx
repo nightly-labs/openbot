@@ -37,6 +37,7 @@ const LINK_ERROR = {
   refused: "mobile.server.connectors.whatsapp.failedRefused",
   busy: "mobile.server.connectors.whatsapp.failedBusy",
   unavailable: "mobile.server.connectors.whatsapp.failedUnavailable",
+  declined: "mobile.server.connectors.whatsapp.failedDeclined",
 } as const satisfies Record<NonNullable<WhatsAppLinkState["error"]>, MobileTextKey>;
 
 export function ServerWhatsAppLinkScreen() {

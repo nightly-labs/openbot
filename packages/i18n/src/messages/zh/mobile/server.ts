@@ -945,6 +945,7 @@ export const messages = {
   "mobile.server.connectors.whatsapp.failedRefused": "WhatsApp 拒绝了关联。请等待几分钟后重试。",
   "mobile.server.connectors.whatsapp.failedBusy": "另一个关联正在进行。请等待它结束后重试。",
   "mobile.server.connectors.whatsapp.failedUnavailable": "OpenBot 无法连接 WhatsApp。请检查网络连接。",
+  "mobile.server.connectors.whatsapp.failedDeclined": "WhatsApp 未接受来自 OpenBot 的连接。请等待几分钟后重试。",
   "mobile.server.connectors.whatsapp.tryAgain": "重试",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "这个新助手会回答 {number} 以及你之后关联的每个号码上发给 OpenBot 的消息。",
