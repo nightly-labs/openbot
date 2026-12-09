@@ -328,6 +328,7 @@ interface AcpTurn {
   signInLost: boolean;
   failureCause: CauseCode | null;
   stoppedByOpenBot: boolean;
+  stoppedAtUsageLimit: boolean;
   refusedTool: boolean;
   needsFreshSession: boolean;
   accountLink: string | null;
@@ -531,6 +532,10 @@ function ownReplyStep(update: SessionUpdate): "reported" | "open" | null {
   if (update.sessionUpdate === "tool_call_update")
     return update.status === "completed" || update.status === "failed" ? "reported" : null;
   return OWN_REPLY_UPDATES.has(update.sessionUpdate) ? "open" : null;
+}
+
+function usageLimitFailure(turn: AcpTurn): string | null {
+  return turn.failureCause === "usage_limit" ? turn.providerError : null;
 }
 
 function ownReplyQuiet(turn: AcpTurn): boolean {
@@ -2880,6 +2885,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       signInLost: false,
       failureCause: null,
       stoppedByOpenBot: false,
+      stoppedAtUsageLimit: false,
       refusedTool: false,
       needsFreshSession: false,
       accountLink: null,
@@ -3190,13 +3196,15 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turn.providerError = textToolCallFailure;
       }
       const status =
-        turn.stopped || response.stopReason === "cancelled"
-          ? "interrupted"
-          : response.stopReason === "end_turn"
-            ? turn.providerError
-              ? "failed"
-              : "completed"
-            : "failed";
+        turn.stoppedAtUsageLimit && !turn.stopped
+          ? "failed"
+          : turn.stopped || response.stopReason === "cancelled"
+            ? "interrupted"
+            : response.stopReason === "end_turn"
+              ? turn.providerError
+                ? "failed"
+                : "completed"
+              : "failed";
       yield* this.#completeTurn(
         thread,
         turn,
@@ -3998,6 +4006,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turn.receivedOutput = true;
         turn.failureCause = "usage_limit";
         turn.providerError = quota;
+        this.#stopAtUsageLimit(thread, turn);
         return;
       }
       if (this.#flavor.resumesAnswerAfterThought?.report.test(update.content.text)) {
@@ -4477,6 +4486,21 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     );
   }
 
+  #stopAtUsageLimit(thread: AcpThread, turn: AcpTurn): void {
+    if (turn.stopped || turn.stoppedByOpenBot || turn.stoppedAtUsageLimit || turn.completing) return;
+    turn.stoppedAtUsageLimit = true;
+    Effect.runFork(
+      Effect.gen({ self: this }, function* () {
+        yield* providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id })).pipe(
+          Effect.timeoutOption(ACP_STOP_GRACE_MS),
+          Effect.ignore,
+        );
+        if (turn.stopped) return;
+        yield* this.#abandonTurn(thread, turn, "failed", usageLimitFailure(turn));
+      }).pipe(Effect.forkIn(this.#scope, { startImmediately: true })),
+    );
+  }
+
   readonly #abandonTurn = Effect.fn("AcpAgentClient.abandonTurn")(function* (
     this: AcpAgentClient,
     thread: AcpThread,
@@ -4527,6 +4551,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       yield* providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id })).pipe(Effect.ignore);
       if (turn.task) yield* Fiber.await(turn.task).pipe(Effect.timeoutOption(Math.min(ACP_STOP_GRACE_MS, limit)));
       if (thread.activeTurn !== turn || turn.completing || turn.stopped) return;
+      const limited = usageLimitFailure(turn);
+      if (limited !== null) {
+        yield* this.#abandonTurn(thread, turn, "failed", limited);
+        return;
+      }
       turn.failureCause = "stalled";
       turn.stoppedByOpenBot = true;
       yield* this.#abandonTurn(thread, turn, "failed", failure);
@@ -4558,6 +4587,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const silentFor = Date.now() - turn.lastActivityAt;
     if (limit === undefined || turn.awaitingCommands || silentFor < this.#silenceLimit(turn, limit)) return false;
     if (thread.activeTurn !== turn || turn.completing || turn.stopped) return false;
+    const limited = usageLimitFailure(turn);
+    if (limited !== null) {
+      yield* providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id })).pipe(Effect.ignore);
+      yield* this.#abandonTurn(thread, turn, "failed", limited);
+      return true;
+    }
     const sdkHarness = this.#flavor.sdkHarness;
     const logged = sdkHarness?.silentFailure?.(this.options.argv, thread.id, turn.startedAt) ?? null;
     this.emit("diagnostic", `${this.#label} sent nothing for ${silentFor} ms; ending turn ${turn.id}.`);

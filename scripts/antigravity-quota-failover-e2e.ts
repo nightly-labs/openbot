@@ -44,7 +44,7 @@ if (process.argv[2] === "--version") {
 }
 const log = (entry) => fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify(entry) + NL);
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-parallel", "gemini-asker", "gemini-reply-a", "gemini-reply-b", "gemini-reply-c", "gemini-reply-q", "gemini-flash"];
+const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-parallel", "gemini-asker", "gemini-reply-a", "gemini-reply-b", "gemini-reply-c", "gemini-reply-q", "gemini-open-a", "gemini-open-b", "gemini-open-c", "gemini-open-d", "gemini-flash"];
 const servers = new Map();
 const models = { availableModels: MODELS.map((modelId) => ({ modelId, name: modelId })) };
 const current = new Map();
@@ -87,7 +87,8 @@ function handle(message) {
     const lost = model === "gemini-lost" && text.includes("LOST-NOW");
     const reset = model === "gemini-reset" && text.includes("RESET-NOW");
     const locked = model.startsWith("gemini-locked-") && text.includes("LOCK-NOW");
-    log({ model, quota: quota || credits || reset || locked, rate: rate || net || gone || license || licenseLong || lost, text });
+    const open = model.startsWith("gemini-open-") && text.includes("OPEN-NOW");
+    log({ model, quota: quota || credits || reset || locked || open, rate: rate || net || gone || license || licenseLong || lost, text });
     if (licenseLong)
       return write({ id: message.id, error: { code: -32603, message: "Internal error: " + JSON.stringify({ request: "x".repeat(260), error: { code: 403, message: "You do not have a valid license of this product.", status: "PERMISSION_DENIED" } }) } });
     if (lost || reset) {
@@ -98,6 +99,14 @@ function handle(message) {
         : "\u26A0 Agent execution error: agent executor error: Error 429, Message: Quota exhausted for this model., Status: RESOURCE_EXHAUSTED, Details: [map[@type:type.googleapis.com/google.rpc.RetryInfo retryDelay:42s] map[@type:type.googleapis.com/google.rpc.ErrorInfo domain:cloudcode-pa.googleapis.com metadata:map[model:gemini-reset quotaResetDelay:1h0m0s] reason:QUOTA_EXHAUSTED]]";
       update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: NL + failure } });
       return write({ id: message.id, result: { stopReason: "end_turn" } });
+    }
+    if (open) {
+      if (text.includes("ACT-FIRST"))
+        update(params.sessionId, { sessionUpdate: "tool_call", toolCallId: "read-" + Date.now(), title: "Read notes.txt", kind: "read", status: "completed", rawInput: { path: "notes.txt" } });
+      const lock = "Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 166h57m22s.";
+      const headed = model === "gemini-open-a" || model === "gemini-open-b";
+      update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: NL + (headed ? "\u26A0 Usage Limit Reached" + NL + NL + lock : "\u26A0 " + lock) } });
+      return;
     }
     if (locked) {
       const lock = "Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 89h21m";
@@ -497,6 +506,25 @@ try {
     "The message runs again on the backup after Google locks the plan.",
   );
   locked.passed = true;
+
+  for (const [name, model, text] of [
+    ["quota notice with the prompt left open, before work", "gemini-open-a", "OPEN-NOW"],
+    ["quota notice with the prompt left open, after work", "gemini-open-b", "ACT-FIRST OPEN-NOW"],
+    ["bare quota line with the prompt left open, before work", "gemini-open-d", "OPEN-NOW"],
+    ["bare quota line with the prompt left open, after work", "gemini-open-c", "ACT-FIRST OPEN-NOW"],
+  ] as const) {
+    const open = await runCase(name, model, true, text);
+    const worked = text.includes("ACT-FIRST");
+    assert.deepEqual(
+      open.prompts.map((prompt) => [prompt.model, prompt.continuation, prompt.workSteps]),
+      [
+        [model, false, false],
+        [BACKUP, worked, worked],
+      ],
+      `${name}: the backup takes over without waiting for the open prompt.`,
+    );
+    open.passed = true;
+  }
 
   {
     const name = "Google plan lock, no backup";
