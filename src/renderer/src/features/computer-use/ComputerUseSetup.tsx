@@ -60,6 +60,11 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
   const [restartError, setRestartError] = createSignal<string | null>(null);
   const [error, setError] = createSignal<string | null>(null);
   let disposed = false;
+  let pushedStates = 0;
+
+  const acceptAnswer = (next: ComputerUseState, pushedBefore: number) => {
+    if (!disposed && pushedStates === pushedBefore) setState(next);
+  };
 
   const permissions = () => state()?.permissions ?? [];
 
@@ -67,9 +72,9 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
     if (loading()) return;
     setLoading(true);
     setError(null);
+    const pushedBefore = pushedStates;
     try {
-      const next = await computerUsePort().computerUse.getState();
-      if (!disposed) setState(next);
+      acceptAnswer(await computerUsePort().computerUse.getState(), pushedBefore);
     } catch (cause) {
       if (!disposed) setError(errorMessage(cause, t("computerUse.error.check")));
     } finally {
@@ -82,9 +87,9 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
     setBusyPermission(permission);
     setError(null);
     desktopAnalytics.track("computer_use_action", { action: "permission_opened", permission });
+    const pushedBefore = pushedStates;
     try {
-      const next = await computerUsePort().computerUse.openPermissionPane(permission);
-      if (!disposed) setState(next);
+      acceptAnswer(await computerUsePort().computerUse.openPermissionPane(permission), pushedBefore);
     } catch (cause) {
       if (!disposed) setError(errorMessage(cause, t("computerUse.error.openSettings")));
     } finally {
@@ -110,11 +115,16 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
     if (showPermissions()) void loadState();
   };
   window.addEventListener("focus", recheckOnReturn);
+  const stopStateUpdates = computerUsePort().computerUse.onStateChanged((next) => {
+    pushedStates += 1;
+    if (!disposed) setState(next);
+  });
 
   onSettled(() => void loadState());
   onCleanup(() => {
     disposed = true;
     window.removeEventListener("focus", recheckOnReturn);
+    stopStateUpdates();
   });
 
   const showPermissions = () => {
