@@ -2814,6 +2814,49 @@ const AHREFS: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/ahrefs",
 };
 
+const AISEOCREW: MarketplacePluginDetail = {
+  id: "plugin-aiseocrew",
+  slug: "aiseocrew",
+  name: "AI SEO Crew",
+  tagline: "SEO articles written and published for you",
+  description:
+    "AI SEO Crew runs a site's SEO on autopilot. Agents can plan keywords, write articles in the site's own style, and publish them to WordPress, Shopify, Webflow, Wix, Framer and more, so the site ranks on Google and gets cited by AI assistants. Each user signs in to their own AI SEO Crew account through the browser.",
+  category: "research",
+  creatorName: "AI SEO Crew",
+  iconUrl: "https://www.aiseocrew.com/brand/logo-512.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-seo-plan", text: "Build an SEO plan for my website and show me the first articles to write." },
+    {
+      id: "prompt-write-article",
+      text: "Write an article for my blog that targets a keyword my competitors rank for.",
+    },
+    { id: "prompt-publish", text: "Publish my next planned article to my site and submit the sitemap." },
+  ],
+  apps: [
+    {
+      id: "app-aiseocrew-mcp",
+      name: "AI SEO Crew",
+      description: "SEO planning, article writing and publishing, over AI SEO Crew's MCP server with browser sign-in.",
+      iconUrl: "https://www.aiseocrew.com/brand/logo-512.png",
+      server: {
+        name: "aiseocrew",
+        transport: "http",
+        url: "https://www.aiseocrew.com/mcp",
+        auth: [{ id: "aiseocrew-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://www.aiseocrew.com",
+  privacyPolicyUrl: "https://www.aiseocrew.com/privacy",
+  termsUrl: "https://www.aiseocrew.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/aiseocrew",
+};
+
 const AIRWALLEX: MarketplacePluginDetail = {
   id: "plugin-airwallex",
   slug: "airwallex",
@@ -11252,6 +11295,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   AFFINITY,
   AGENTMAIL,
   AHREFS,
+  AISEOCREW,
   AIRWALLEX,
   AKIFLOW,
   ALEPH,

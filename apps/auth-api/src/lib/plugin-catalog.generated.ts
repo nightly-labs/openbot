@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "e98a1bd4c96a42e49a272251b70f8df9138e22a3f95539a842f0a8495deeb1c1",
+  catalogSha256: "eedb11635fc1630e492ba13947de40967a446df4c98be5ef84c58f61787fe534",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -397,6 +397,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "92ce07aef9304d0b4eff0f9feeea1ea5bcb381891a81fb635bfd73a315a7c373",
+    },
+    {
+      slug: "aiseocrew",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "d56bc13b8c5ab221d1d072a7ac604d1888b215b82440ba9b9389a8522c822a5a",
     },
     {
       slug: "airwallex",
@@ -4087,6 +4093,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://ahrefs.com",
     privacyPolicyUrl: "https://ahrefs.com/legal/privacy-policy",
     termsUrl: "https://ahrefs.com/legal/terms",
+    skills: [],
+  },
+  aiseocrew: {
+    slug: "aiseocrew",
+    name: "AI SEO Crew",
+    tagline: "SEO articles written and published for you",
+    description:
+      "AI SEO Crew runs a site's SEO on autopilot. Agents can plan keywords, write articles in the site's own style, and publish them to WordPress, Shopify, Webflow, Wix, Framer and more, so the site ranks on Google and gets cited by AI assistants. Each user signs in to their own AI SEO Crew account through the browser.",
+    category: "research",
+    creatorName: "AI SEO Crew",
+    iconUrl: "https://www.aiseocrew.com/brand/logo-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-seo-plan", text: "Build an SEO plan for my website and show me the first articles to write." },
+      {
+        id: "prompt-write-article",
+        text: "Write an article for my blog that targets a keyword my competitors rank for.",
+      },
+      { id: "prompt-publish", text: "Publish my next planned article to my site and submit the sitemap." },
+    ],
+    apps: [
+      {
+        id: "app-aiseocrew-mcp",
+        name: "AI SEO Crew",
+        description:
+          "SEO planning, article writing and publishing, over AI SEO Crew's MCP server with browser sign-in.",
+        iconUrl: "https://www.aiseocrew.com/brand/logo-512.png",
+        server: {
+          name: "aiseocrew",
+          transport: "http",
+          url: "https://www.aiseocrew.com/mcp",
+          auth: [{ id: "aiseocrew-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.aiseocrew.com",
+    privacyPolicyUrl: "https://www.aiseocrew.com/privacy",
+    termsUrl: "https://www.aiseocrew.com/terms",
     skills: [],
   },
   airwallex: {
