@@ -68,6 +68,7 @@ const report: {
   firstPage: Page | null;
   cursorOnly: Page | null;
   cursorWithOtherCase: Page | null;
+  cursorWithOtherOrder: Page | null;
   fullScanWithCursorOnly: { pages: number; found: number; expected: number } | null;
   cursorOnlyIsSearch: boolean | null;
   otherWords: Refusal | null;
@@ -81,6 +82,7 @@ const report: {
   firstPage: null,
   cursorOnly: null,
   cursorWithOtherCase: null,
+  cursorWithOtherOrder: null,
   fullScanWithCursorOnly: null,
   cursorOnlyIsSearch: null,
   otherWords: null,
@@ -166,6 +168,12 @@ try {
   report.cursorWithOtherCase = await search({ query: "Review", limit: 10, cursor });
   if (JSON.stringify(report.cursorWithOtherCase.messageIds) !== JSON.stringify(withQuery.messageIds))
     report.failures.push("A search cursor with the same words in other case is refused or gives another page.");
+  const ordered = await search({ query: "daily review", limit: 3 });
+  if (!ordered.nextCursor) throw new Error("The two-word search has no nextCursor.");
+  const sameWords = await search({ query: "daily review", limit: 3, cursor: ordered.nextCursor });
+  report.cursorWithOtherOrder = await search({ query: "Review daily", limit: 3, cursor: ordered.nextCursor });
+  if (JSON.stringify(report.cursorWithOtherOrder.messageIds) !== JSON.stringify(sameWords.messageIds))
+    report.failures.push("A search cursor with the same words in another order is refused or gives another page.");
 
   const expected = Math.ceil(MESSAGE_COUNT / MATCH_EVERY);
   const found = new Set(first.messageIds);
@@ -213,7 +221,7 @@ try {
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   await rm(root, { recursive: true, force: true });
   process.stdout.write(
-    `${JSON.stringify({ ...report, firstPage: undefined, cursorOnly: undefined, cursorWithOtherCase: undefined }, null, 2)}\n`,
+    `${JSON.stringify({ ...report, firstPage: undefined, cursorOnly: undefined, cursorWithOtherCase: undefined, cursorWithOtherOrder: undefined }, null, 2)}\n`,
   );
   if (!report.passed) process.exitCode = 1;
 }

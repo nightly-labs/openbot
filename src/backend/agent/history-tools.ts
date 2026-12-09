@@ -184,7 +184,7 @@ function cursorRefused(argument: "cursor" | "before" | "query" | "taskId", messa
 }
 
 function sameSearch(left: string, right: string): boolean {
-  return JSON.stringify(searchTerms(left)) === JSON.stringify(searchTerms(right));
+  return JSON.stringify(searchTerms(left).sort()) === JSON.stringify(searchTerms(right).sort());
 }
 
 function readContent(message: ConversationMessage | undefined): string {
@@ -387,7 +387,7 @@ export class HistoryTools {
     const result: { messages: HistoryEntry[]; nextCursor?: string; more: boolean; next: string } = {
       messages: [],
       more: conversations.filter((conversation) => conversation.record !== null).length >= SEARCH_ALL_THREADS,
-      next: `${SEARCH_CURSOR_HINT} nextCursor continues only this chat; a taskId with the query searches another one further.`,
+      next: "A taskId with the query searches another chat further.",
     };
     for (const conversation of ordered) {
       if (result.messages.length === limit) {
@@ -426,6 +426,8 @@ export class HistoryTools {
         break;
       }
     }
+    if (result.nextCursor !== undefined)
+      result.next = `${SEARCH_CURSOR_HINT} nextCursor continues only this chat. ${result.next}`;
     if (result.messages.length === 0 && !result.more) result.next = `${NO_MATCH_HINT} ${result.next}`;
     return openBotToolResult(result);
   }).bind(this);
@@ -476,7 +478,7 @@ export class HistoryTools {
         throw cursorRefused("taskId", "This cursor continues another chat. Send it with no taskId.");
       throw new Error(sourceText("error.agent.historyUnavailable"));
     }
-    if (cursor?.query && query !== undefined && !sameSearch(cursor.query, query))
+    if (cursor && cursor.query !== null && query !== undefined && !sameSearch(cursor.query, query))
       throw cursorRefused(
         "query",
         "This cursor continues a search for other words. Send it with no query, or search again with no cursor.",
