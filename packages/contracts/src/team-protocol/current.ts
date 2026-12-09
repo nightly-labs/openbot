@@ -1172,14 +1172,29 @@ export function teamCapabilityHeaders(
   };
 }
 
+const CAPABILITY_LIST_CACHE_LIMIT = 16;
+const encodedCapabilityLists = new Map<string, TeamCapabilitiesV10>();
+
+function cachedTeamCapabilitiesV10(capabilities: readonly string[]): TeamCapabilitiesV10 {
+  const key = capabilities.join(",");
+  const known = encodedCapabilityLists.get(key);
+  if (known) return known;
+  if (encodedCapabilityLists.size >= CAPABILITY_LIST_CACHE_LIMIT) encodedCapabilityLists.clear();
+  const lists = encodeTeamCapabilitiesV10(capabilities);
+  encodedCapabilityLists.set(key, lists);
+  return lists;
+}
+
 export function teamCapabilityLists(
   protocol: number | null | undefined,
   capabilities: readonly string[],
 ): { capabilities: string[]; absent?: string[] } {
   if (protocol === null || protocol === undefined || protocol < TEAM_PROTOCOL_V10)
     return { capabilities: [...capabilities] };
-  const lists = encodeTeamCapabilitiesV10(capabilities);
-  return lists.absent.length ? lists : { capabilities: lists.capabilities };
+  const lists = cachedTeamCapabilitiesV10(capabilities);
+  return lists.absent.length
+    ? { capabilities: [...lists.capabilities], absent: [...lists.absent] }
+    : { capabilities: [...lists.capabilities] };
 }
 
 export function decodeTeamProtocolSupportExpanded(value: unknown): TeamProtocolSupportV9 {

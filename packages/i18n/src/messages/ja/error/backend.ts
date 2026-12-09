@@ -327,6 +327,9 @@ export const messages = {
     "先に OpenBot アカウントにサインインしてください。Google へのサインインを完了するために必要です。",
   "error.backend.googleSignInUnavailable":
     "OpenBot は Google へのサインインを完了できませんでした。後でもう一度お試しください。",
+  "error.backend.googleMcpDailyLimit":
+    "{service} はこの Google アカウントの今日の OpenBot 上限に達しました。明日また使えます。",
+  "error.backend.googleMcpLimited": "Google が {service} の利用を一時的に制限しています。後でもう一度お試しください。",
   "error.backend.mcpSignInAppRefused":
     "サインインサーバーがこのサーバーのサインインアプリを受け付けませんでした。サインインアプリのクライアント ID とクライアントシークレットを確認してから、もう一度サインインしてください。",
   "error.backend.mcpSignInAppSecretMissing":
