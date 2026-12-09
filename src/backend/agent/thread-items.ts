@@ -661,7 +661,11 @@ function boundedResultText(
   const raw = parts.join("\n");
   if (!raw) return null;
   const tail = isShellCommand(item);
-  const window = raw.length <= FAILURE_WINDOW ? raw : tail ? raw.slice(-FAILURE_WINDOW) : raw.slice(0, FAILURE_WINDOW);
+  const window = tail
+    ? raw.length <= FAILURE_WINDOW
+      ? raw
+      : raw.slice(-FAILURE_WINDOW)
+    : raw.slice(0, INPUT_LIMITS.messageText);
   const text = redact(window).trim();
   const limit = CONVERSATION_TRACE_TEXT_LIMIT;
   if (text.length <= limit) return text || null;

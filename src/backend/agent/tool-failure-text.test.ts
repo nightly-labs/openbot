@@ -1,4 +1,5 @@
 import { CONVERSATION_TRACE_TEXT_LIMIT } from "@openbot/contracts/ipc";
+import { redactText } from "@openbot/logging";
 import { describe, expect, it } from "vitest";
 import { redactMcpValues } from "../mcp-redaction";
 import type { ThreadItem } from "../protocol";
@@ -73,5 +74,38 @@ describe("toolResultText", () => {
       redact,
     );
     expect(text).toBe("saved •••");
+  });
+
+  it("shows the start of a long JSON result and masks its secrets", () => {
+    const routine = {
+      routine: {
+        id: "routine-1",
+        active: true,
+        schedule: { kind: "advanced", expression: "0 10 * * *" },
+        apiKey: "plain-value-that-is-a-key",
+        instruction: `Use ${secret} to read my mail. ${"Check my calendar. ".repeat(1_000)}`,
+      },
+    };
+    const text = toolResultText(
+      item({
+        type: "toolCall",
+        name: "mcp__openbot__update_routine",
+        status: "completed",
+        output: JSON.stringify(routine),
+      }),
+      (value) => redactText(redact(value)),
+    );
+    expect(text?.startsWith('{"routine":{"id":"routine-1","active":true,"schedule":')).toBe(true);
+    expect(text).not.toContain("[redacted-unscanned]");
+    expect(text).not.toContain(secret);
+    expect(text).not.toContain("plain-value-that-is-a-key");
+    expect(text?.length).toBe(CONVERSATION_TRACE_TEXT_LIMIT);
+  });
+
+  it("keeps the end of a long command output", () => {
+    const output = `${"line\n".repeat(CONVERSATION_TRACE_TEXT_LIMIT * 40)}done with token ${secret}`;
+    const text = toolResultText(item({ type: "toolCall", name: "Bash", status: "completed", output }), redact);
+    expect(text?.endsWith("done with token •••")).toBe(true);
+    expect(text?.length).toBe(CONVERSATION_TRACE_TEXT_LIMIT);
   });
 });

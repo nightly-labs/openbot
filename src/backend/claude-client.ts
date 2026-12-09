@@ -3349,9 +3349,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           ...(name === "Bash" && isRecord(input) && typeof input.command === "string"
             ? { command: input.command.slice(0, INPUT_LIMITS.messageText) }
             : {}),
-          ...(recipients === null
-            ? {}
-            : { arguments: bridged ? { name: "openbot.send_message", arguments: recipients } : recipients }),
+          ...(completed && isRecord(input)
+            ? { arguments: input }
+            : recipients === null
+              ? {}
+              : { arguments: bridged ? { name: "openbot.send_message", arguments: recipients } : recipients }),
         },
       },
     });
