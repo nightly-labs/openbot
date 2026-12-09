@@ -3,6 +3,11 @@ import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
   "error.voice.downloadFailed": "تعذّر تنزيل نموذج الصوت. أعد المحاولة.",
+  "error.voice.downloadUnreachable":
+    "تعذّر على OpenBot الاتصال بـ huggingface.co لتنزيل نموذج الصوت. تحقق من اتصال الإنترنت وإعدادات الوكيل (proxy)، ثم حاول مرة أخرى.",
+  "error.voice.downloadDiskSpace": "لا توجد مساحة قرص فارغة كافية لنموذج الصوت. أفرغ بعض المساحة، ثم حاول مرة أخرى.",
+  "error.voice.downloadDamaged": "تلف تنزيل نموذج الصوت. أعد المحاولة.",
+  "error.voice.downloadUnavailable": "لا يستطيع huggingface.co إرسال نموذج الصوت الآن. حاول مرة أخرى لاحقًا.",
   "error.voice.downloadStopped": "تم إيقاف تنزيل نموذج الصوت.",
   "error.voice.removeBusy": "انتظر حتى ينتهي التفريغ الصوتي، ثم أزل النموذج.",
   "error.voice.removeFailed": "تعذّرت إزالة نموذج الصوت. أعد المحاولة.",

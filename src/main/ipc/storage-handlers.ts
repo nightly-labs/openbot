@@ -1,11 +1,13 @@
 import {
   assertStorageUsageScope,
   decodeChannelStorageUsage,
+  decodeDashboardSnapshot,
   decodeLibraryFoldersSnapshot,
   decodeMachineMetrics,
   decodeStorageDisk,
   decodeStorageUsage,
   parseClearStorageInput,
+  parseDashboardAction,
   parseDeleteStoredFileInput,
   parseGetStorageUsageInput,
   parseLibraryFolderAction,
@@ -15,6 +17,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
+import { DASHBOARD_CAPABILITY, DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
 import {
   LIBRARY_FOLDERS_CAPABILITY,
   LIBRARY_FOLDERS_ROUTES,
@@ -37,6 +40,7 @@ import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { StorageAgent, StorageUsageService } from "../../backend/storage-usage";
+import type { DashboardService } from "../dashboard-service";
 import type { LibraryFoldersService } from "../library-folders-service";
 import type { MachineAlertMonitor } from "../machine-alerts";
 import type { ProviderRuntimeManager } from "../provider-runtime-manager";
@@ -62,6 +66,7 @@ interface StorageRemoteServers extends Pick<OpenAttachmentDependencies["remoteSe
 export interface StorageIpcDependencies extends Omit<OpenAttachmentDependencies, "remoteServers"> {
   storage: Pick<StorageUsageService, "usage" | "deleteFile" | "clear" | "disk">;
   libraryFolders: Pick<LibraryFoldersService, "snapshot" | "change" | "removeFiles">;
+  dashboard: Pick<DashboardService, "snapshot" | "change">;
   machine: Pick<MachineAlertMonitor, "metrics">;
   providerRuntimes: Pick<ProviderRuntimeManager, "removableRuntimes" | "removeRemovableRuntimes">;
   remoteServers: StorageRemoteServers;
@@ -78,6 +83,7 @@ function decodeStorageChange(value: unknown): undefined {
 export function storageIpcHandlers({
   storage,
   libraryFolders,
+  dashboard,
   machine,
   providerRuntimes,
   mailbox,
@@ -166,6 +172,7 @@ export function storageIpcHandlers({
         return openAttachmentForServer({ mailbox, remoteServers, getMainWindow, translate }, scoped.serverId, {
           attachmentId: parsed.fileId,
           action: parsed.action,
+          ...(parsed.size === undefined ? {} : { size: parsed.size }),
         });
       }),
       getLibraryFolders: scopedQueryHandler({
@@ -187,6 +194,31 @@ export function storageIpcHandlers({
             throw new Error(sourceText("error.team.libraryFoldersUnsupported"));
           return runCauseEffect(
             remoteServers.request(serverId, LIBRARY_FOLDERS_ROUTES.actions, decodeLibraryFoldersSnapshot, {
+              method: "POST",
+              body: action,
+            }),
+          );
+        },
+      }),
+      getDashboard: scopedQueryHandler({
+        local: () => dashboard.snapshot(),
+        remote: (serverId) => {
+          if (!remoteServers.supportsCapability(serverId, DASHBOARD_CAPABILITY)) return null;
+          return runCauseEffect(
+            remoteServers.request(serverId, DASHBOARD_ROUTES.read, decodeDashboardSnapshot, {
+              method: "POST",
+              body: {},
+            }),
+          );
+        },
+      }),
+      changeDashboard: scopedHandler(parseDashboardAction, {
+        local: (action) => runCauseEffect(dashboard.change(action)),
+        remote: (action, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, DASHBOARD_CAPABILITY))
+            throw new Error(sourceText("error.team.dashboardUnsupported"));
+          return runCauseEffect(
+            remoteServers.request(serverId, DASHBOARD_ROUTES.actions, decodeDashboardSnapshot, {
               method: "POST",
               body: action,
             }),

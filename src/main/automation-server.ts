@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentDefaults,
+  type AgentModelChoice,
   type AgentModelOption,
   type AgentSummary,
   agentAutomationAllowed,
@@ -29,6 +30,7 @@ import {
   type ModelRequest,
   type ProviderStatusRow,
   requestedRuntime,
+  requestModels,
   requireRunnableChange,
 } from "../backend/agent/model-tools";
 import type { AgentLifecycleFailed, AgentService } from "../backend/agent-service";
@@ -69,10 +71,11 @@ export interface AutomationServerOptions {
   root: string;
   listAgents: () => readonly Pick<
     AgentSummary,
-    "id" | "name" | "allowAutomation" | "provider" | "model" | "reasoningEffort"
+    "id" | "name" | "allowAutomation" | "provider" | "model" | "reasoningEffort" | "providerAccountId"
   >[];
   agentDefaults: () => AgentDefaults;
-  listModels: () => AgentModelOption[];
+  agentModels: (choice: Pick<AgentModelChoice, "provider" | "providerAccountId">) => AgentModelOption[];
+  poolModel: (provider: AgentModelOption["provider"], model: string) => AgentModelOption | undefined;
   providerStatuses: () => readonly ProviderStatusRow[];
   listRoutines: (agentId: string) => readonly Pick<Routine, "id" | "name" | "active">[];
   runRoutine: (input: {
@@ -82,7 +85,7 @@ export interface AutomationServerOptions {
     waitId?: string;
   }) => Effect.Effect<Pick<RoutineRun, "id" | "deliveryId">, AgentLifecycleFailed>;
   now?: () => number;
-  sendMessage: AgentService["sendMessage"];
+  sendMessage: AgentService["sendQueuedMessage"];
   getLocalAttention: AgentService["getLocalAttention"];
   respondToLocalAttention: AgentService["respondToLocalAttention"];
   delivery: (deliveryId: string) => Pick<QueueDelivery, "recipientAgentId" | "status" | "turnId" | "error"> | null;
@@ -270,8 +273,14 @@ export class AutomationServer {
     const agent = this.#requireAgent(agentId);
     if (route === "settings") {
       const { runtime, providerAccountId } = settingsRequest(value);
-      const requested = requestedRuntime(agent, runtime, this.#options.listModels());
-      requireRunnableChange(agent, requested, this.#options.providerStatuses());
+      const statuses = this.#options.providerStatuses();
+      const requested = requestedRuntime(
+        agent,
+        runtime,
+        requestModels(agent, { ...runtime, providerAccountId }, this.#options),
+        statuses,
+      );
+      requireRunnableChange(agent, requested, statuses);
       const input: UpdateAgentInput = {
         agentId,
         ...requested,

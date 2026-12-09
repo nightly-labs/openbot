@@ -63,7 +63,8 @@ type McpDropReason =
   | "provider_limit"
   | "unusable"
   | "failed_to_start"
-  | "failed_in_provider";
+  | "failed_in_provider"
+  | "unsupported_schema";
 
 export interface McpServerDrop {
   name: string;

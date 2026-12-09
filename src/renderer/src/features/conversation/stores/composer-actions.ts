@@ -21,6 +21,8 @@ import {
   type ComposerPasteResult,
   type ComposerSelection,
   expandComposerMentions,
+  insertAtSelection,
+  insertPastedText,
 } from "@openbot/ui/features/conversation/ComposerEditor";
 import { currentText } from "@openbot/ui/text";
 import { playActionSound } from "../../../action-sounds";
@@ -31,8 +33,6 @@ import {
   copyComposerDraft,
   draftAfterEndedEdit,
   EMPTY_DRAFT,
-  insertAtSelection,
-  insertPastedText,
   QUEUE_EDIT_STORAGE_KEY,
   queueEditChanged,
   type StoredQueueEdit,
@@ -775,8 +775,13 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     return answer;
   }
 
+  function composerAnswerStep(): { current: number; total: number } | undefined {
+    if (deps.currentEditingDeliveryId()) return undefined;
+    return promptAnswerFor(deps.currentDraft(), deps.currentTarget())?.step();
+  }
+
   function composerAnswersPrompt(): boolean {
-    return !deps.currentEditingDeliveryId() && Boolean(promptAnswerFor(deps.currentDraft(), deps.currentTarget()));
+    return composerAnswerStep() !== undefined;
   }
 
   async function submitMessage(
@@ -839,10 +844,21 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     return activeTarget?.agentId === target.agentId && activeTarget.serverId === target.serverId;
   }
 
+  function welcomeRuns(target: ConversationTarget): boolean {
+    const queue = deps.props.queue;
+    return (
+      targetShown(target) &&
+      Boolean(deps.props.activeTurnId) &&
+      queue?.welcome === true &&
+      queue.agentId === target.agentId
+    );
+  }
+
   function sendWaits(target: ConversationTarget): boolean {
     return (
       targetShown(target) &&
       !deps.props.channel &&
+      !welcomeRuns(target) &&
       !hostSteers() &&
       (Boolean(deps.props.activeTurnId) ||
         deps.orderedQueuedDeliveries().length > 0 ||
@@ -860,6 +876,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     const onScreen = () => targetShown(target);
     if (onScreen()) deps.followSentMessage();
     const queued = sendWaits(target);
+    const sentDuringWelcome = welcomeRuns(target);
     const send = deps.props.onSendMessage;
     const steerQueued = agentSteers() ? deps.props.onSteerQueuedMessage : deps.props.onSendQueuedMessageNow;
     const server = deps.props.server;
@@ -870,7 +887,8 @@ export function createComposerActions(deps: ComposerActionsDeps) {
           Boolean(server.compatibility?.capabilities.includes(TEAM_MESSAGE_CLIENT_ID_CAPABILITY))));
     const voiceRecordingDraftId = voice?.recordingDraftId ?? null;
     const dictatedSent = claimDictatedSend(target);
-    deps.pendingSends.add(target, { draft, text, retrySafe, voiceRecordingDraftId, queued }, async (pending) => {
+    const input = { draft, text, retrySafe, voiceRecordingDraftId, queued, sentDuringWelcome };
+    deps.pendingSends.add(target, input, async (pending) => {
       rememberAttachmentKinds(pending.draft.attachments);
       const result = await send(
         pending.text,
@@ -1044,6 +1062,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     submitComposerWithContext,
     steerComposer,
     composerAnswersPrompt,
+    composerAnswerStep,
     sendSelectionInstruction,
     sendCardMessage,
     sendCardReplyNow,

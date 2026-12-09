@@ -38,6 +38,8 @@ export const messages = {
     many: "Połączono · {count} narzędzi",
     other: "Połączono · {count} narzędzia",
   },
+  "mcp.test.noTools":
+    "Połączono, ale serwer nie udostępnia żadnych narzędzi. Sprawdź w ustawieniach usługi, które narzędzia są włączone, a potem przetestuj ponownie.",
   "mcp.status.testing": "Testowanie…",
   "mcp.status.failed": "Błąd",
   "mcp.status.enabled": "Włączony",
@@ -101,7 +103,7 @@ export const messages = {
   "mcp.panel.value": "Wartość",
   "mcp.panel.testTitle": "Test",
   "mcp.panel.testDescription":
-    "Łączy się raz z tymi ustawieniami i pokazuje oferowane narzędzia. Nic nie jest zapisywane ani przechowywane.",
+    "Łączy się raz z tymi ustawieniami i pokazuje oferowane narzędzia. Nie zapisuje ustawień serwera.",
   "mcp.panel.testConnection": "Testuj połączenie",
   "mcp.panel.notTested": "Jeszcze nie przetestowano.",
   "mcp.panel.signIn": "Zaloguj się",

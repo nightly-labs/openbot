@@ -18,7 +18,7 @@ import { McpSignInLinkCopy } from "@openbot/ui/features/settings/McpSignInDialog
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createStore, Show } from "solid-js";
 import { McpRelaySignIn } from "./McpRelaySignIn";
-import { McpSignInAppSection } from "./McpSignInAppSection";
+import { McpSignInAppSection, type SaveMcpSignInAppDraft } from "./McpSignInAppSection";
 import {
   asksForSignIn,
   asksForSignInApp,
@@ -28,6 +28,7 @@ import {
   useMcpRuns,
 } from "./mcp-server-tools";
 import {
+  listsNoTools,
   type McpServerConfig,
   type McpTestState,
   mcpConfigChanged,
@@ -58,6 +59,7 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
   });
   let run = 0;
   let testButton: HTMLButtonElement | undefined;
+  let saveSignInAppDraft: SaveMcpSignInAppDraft | undefined;
 
   const config = createMemo(() => props.tools.servers().find((candidate) => candidate.id === props.id));
   const signedIn = () => Boolean(props.tools.signIns()[props.id]?.signedIn);
@@ -119,7 +121,7 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
     answer: (config: McpServerConfig) => Promise<SettledTest | null>,
   ): Promise<void> {
     const current = config();
-    if (!current) return;
+    if (!current || (saveSignInAppDraft && !(await saveSignInAppDraft()))) return;
     const mine = ++run;
     const tested = normalizeMcpConfig(current);
     const knewNoSignIn = noSignInNeeded();
@@ -218,7 +220,13 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
                     <Badge variant="outline">{t("mcp.status.signedIn")}</Badge>
                   </Show>
                 </div>
-                <Show when={test()?.status === "failed" || test()?.status === "signing-in" ? test() : undefined}>
+                <Show
+                  when={
+                    test()?.status === "failed" || test()?.status === "signing-in" || listsNoTools(test())
+                      ? test()
+                      : undefined
+                  }
+                >
                   {(answer) => (
                     <ItemDescription class="server-mcp-row-text" role="status">
                       {runs.testMessage(answer())}
@@ -380,6 +388,9 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
                 current.signInAppSaved = stored.app !== null;
               })
             }
+            bindSaveDraft={(save) => {
+              saveSignInAppDraft = save;
+            }}
           />
         )}
       </Show>

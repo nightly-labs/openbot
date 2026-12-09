@@ -113,7 +113,7 @@ function ThreadRow(props: {
         <span class="sidebar-thread-icon" aria-hidden="true">
           <ThreadTabIcon status={props.thread.status} unread={props.thread.unread} />
         </span>
-        <ThreadTitle class="sidebar-thread-title" title={props.thread.title} />
+        <ThreadTitle class="sidebar-thread-title" title={props.thread.title} naming={props.thread.naming} />
         <ThreadStatusText status={props.thread.status} unread={props.thread.unread} />
         <span class="sidebar-thread-time">{sidebarMessageTime(props.thread.updatedAt, format)}</span>
       </Button>
@@ -267,7 +267,7 @@ function ThreadCard(props: {
                     <span class="sidebar-threads-card-icon" aria-hidden="true">
                       <ThreadTabIcon status={thread().status} unread={thread().unread} />
                     </span>
-                    <ThreadTitle class="sidebar-threads-card-title" title={thread().title} />
+                    <ThreadTitle class="sidebar-threads-card-title" title={thread().title} naming={thread().naming} />
                     <ThreadStatusText status={thread().status} unread={thread().unread} />
                     <span class="sidebar-threads-card-time">{sidebarMessageTime(thread().updatedAt, format)}</span>
                   </Button>

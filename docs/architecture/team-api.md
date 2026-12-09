@@ -7,21 +7,31 @@ Current remote connections use Team API protocol v9 over three ordered WebRTC Da
 uses a `MessagePort` and transfers binary data as `ArrayBuffer`. Signal carries SDP and ICE only,
 except the Slack requests of an agent's Slack app (see [Messaging connections](channels-and-messaging.md#messaging-connections)).
 OpenBot Mobile uses the same ticket, authentication transcript, framing, RPC codec, and event stream.
-In Expo Go, an Expo DOM component owns the browser `RTCPeerConnection` inside a hidden WebView and
-passes only serializable, validated commands and events to the native React UI; no native WebRTC
-module or development build is required.
-iOS pauses that WebView while the app is in the background, also when a voice conversation keeps
-the app running. So while a voice conversation in the phone voice mode (speech recognition and a
-reply voice on the phone) is open on iPhone and the app is in the background, the server of the call
-moves to a native transport (`native-team-transport.ts`, with
-`react-native-webrtc`). The native peer uses the same remote session: the account service gives one
-session per sign-in and host, and the host replaces the WebView's connection with the new one. The
-WebView peer is inactive meanwhile, so it does not take the session back. The native peer never ends
-the session, and when the app returns, the WebView peer connects again on it. During each move the
-server shows as resuming for up to 10 s. The native transport carries requests, events and sync;
-browser views, Remote Desktop and file transfers stay on the WebView. A GPT live voice conversation
-does not move: the host closes the local session of the old connection when a new one takes it over,
-and a closed session stops the GPT live voice session of the call.
+On a phone build with the `react-native-webrtc` module, each server connection runs in the React
+Native JavaScript runtime (`native-team-transport.ts`): the shared Team client
+(`createRemoteTeamPeer`) uses the native `RTCPeerConnection` and data channels, and carries requests,
+events, sync, file transfers, browser views and Remote Desktop streams. A server makes no peer
+connection while it is not active, so the active server connects first. The wire protocol is the
+same as on the web view path, so hosts need no change.
+The web view path stays as the fallback: an Expo DOM component owns the browser `RTCPeerConnection`
+inside a hidden WebView and passes only serializable, validated commands and events to the native
+React UI. The app uses it in Expo Go (no native WebRTC module), when the account service turns on the
+`webViewTeamTransport` flag of `/v1/mobile/features`, and for one server for the rest of the app
+run when the native peer of that server stalls two times in ICE gathering or fails to start. The app
+saves the last flag value and uses it at the next cold start; a flag that turns on during a run moves
+the servers to the web view at once. To go back to the web view for all phones, set the `upTo` of
+`webViewTeamTransport` in `apps/auth-api/src/server/mobile-features-config.ts` to the newest store
+version and deploy the account service.
+On the web view path, iOS pauses that WebView while the app is in the background, also when a voice
+conversation keeps the app running. So while a voice conversation in the phone voice mode (speech
+recognition and a reply voice on the phone) is open on iPhone and the app is in the background, the
+server of the call moves to the native transport. The native peer uses the same remote session: the
+account service gives one session per sign-in and host, and the host replaces the WebView's
+connection with the new one. The WebView peer is inactive meanwhile, so it does not take the session
+back. This handover peer never ends the session (a native peer of the foreground path ends it as the web view peer does), and when the app returns, the WebView peer connects
+again on it. During each move the server shows as resuming for up to 10 s. A GPT live voice
+conversation does not move: the host closes the local session of the old connection when a new one
+takes it over, and a closed session stops the GPT live voice session of the call.
 The `events` channel also carries keyed collection sync, the optional `sync-v1` capability. See
 [Sync engine](sync.md).
 The host's network route preference (`openbot-remote-network-route-v1.json`) applies to every
@@ -75,7 +85,15 @@ at its 11th ICE restart, so the peer counts its restart offers and, after 10, ma
 on the same session instead of an 11th. While the app is open and the connection is online, the peer
 reads the selected candidate pair every 5 s (`packages/team-client/src/remote-path-watch.ts`). After
 12 s with no received bytes and no ICE consent answers, it checks the path with the compatibility
-read, which replaces a dead connection. A connection on a TURN relay restarts ICE 60 s, 3 minutes
+read, which replaces a dead connection. A reading with at least 1,000 more received bytes
+(`TRANSPORT_PROGRESS_MIN_BYTES`) counts as an answer for the 15 s read limit
+(`remoteWorkspaceReadTimeout`), so reads on a slow path wait while data arrives; the desktop
+client's WebRTC page reads the pair every 1 s while an RPC answer is due and sends
+`transport-progress` to the main process. Received bytes can also come from other channels, so a
+read also fails after 60 s with no RPC answer from the host (`REMOTE_ANSWER_IDLE_MAX_MILLISECONDS`),
+and after 5 minutes in all cases (`REMOTE_REQUEST_MAX_WAIT_MILLISECONDS`). A send on the desktop WebRTC page fails only when its data
+channel sends no bytes for 60 s (`CHANNEL_STALL_MS`), as on the web and mobile peer
+(`CHANNEL_DRAIN_IDLE_MS`), so a host keeps a slow client. A connection on a TURN relay restarts ICE 60 s, 3 minutes
 and 9 minutes after it found the relay, to find a direct path; these restarts stop while 3 or fewer
 of the 10 restarts are left. A failed attempt is retried after 0.5, 1.2, 2.7 and 4.8 s, each with
 up to 20 % more, then the recovery waits 15 s before the next 5 attempts (`REMOTE_RETRY_DELAYS_MS`,
@@ -215,16 +233,16 @@ and a `__DEV__` build redeems it without confirmation only when its account serv
 or private-network `http:` origin. Release builds always use the confirmed flow.
 Plugin links open their validated public page in the in-app browser. Unsupported links show a
 safe fallback. On iOS the share extension sends a share by itself, without the app: it shows the
-agents, and a hidden web view runs `share-sender.html`, a build of the Team client
+agents and the channels, and a hidden web view runs `share-sender.html`, a build of the Team client
 (`apps/mobile/src/features/share/extension/share-sender.ts`) that connects, uploads the files and
 sends the message. The extension makes every account service request itself and refuses any other
-origin. It reads the servers in the app's order, the agents with their avatar pictures, the accent
+origin. It reads the servers in the app's order, the agents with their avatar pictures, the channels, the accent
 and the localized text that `ShareExtensionSync` writes to the App Group, and the session from a
 keychain group that only the app and the extension share. The app donates `INSendMessageIntent`
 for each agent it sends to, with its avatar, so the share sheet offers those agents first. With no data, the app lock on, a share that one message cannot hold, or a failed send that the
 user gives to the app, the extension opens `openbot://expo-sharing` as before. Android always uses that
 path. The share waits in native storage through sign-in. The share
-sheet moves its files into the app cache, the user chooses an agent, and that chat's composer gets the
+sheet moves its files into the app cache, the user chooses an agent or a channel, and that chat's composer gets the
 text and files, which follow the attachment rules above. The phone reads the response headers of a
 shared link; a link to an image of at most 10 MB is downloaded and comes as a file instead of the link. Permanent invitation metadata comes from the shared Team client; revocation stops
 new joins without removing existing members.
@@ -354,8 +372,13 @@ Worker runs it once more on a `first-primary` session and sends that answer, so 
 does not have yet does not cause a refusal. A refusal from an upstream service, after replica reads that
 found their rows, is sent at once and does not call that service again. Other methods use a `first-primary` session. In them, the bearer check of the session and the
 checks above read the replica first, and read the primary when the replica has no row. The own account
-(`/v1/me` and the browser session) without a bookmark, the bearer check of billing, license, credits
-and checkout writes, sign-in codes, host tickets, credit holds and charges, invitation and owner transfer accept, and Stripe webhook dedupe still read the primary.
+(`/v1/me` and the browser session) without a bookmark, and the other session checks that ask for the
+primary, also read the replica first while the session change list of the isolate is loaded (its last
+primary read is less than 60 s old). They read the primary when the replica has no row, when the list
+or this isolate shows a recent change of the session or its user, or when the list is not loaded. So
+a session revoked in another isolate can pass for the replica lag, but not after the list shows the
+revocation (at most about 60 s). The bearer check of billing, license, credits
+and checkout writes, the team and mobile sign-in tickets and the mobile connect link (they make a new session), sign-in codes, host tickets, credit holds and charges, invitation and owner transfer accept, and Stripe webhook dedupe still read the primary.
 `apps/auth-api/scripts/d1-replica-reads-all-e2e.ts` counts primary and replica statements for each
 request type.
 Session endings and access changes use a durable D1 outbox. Cloudflare sends each revocation to Signal
@@ -575,6 +598,14 @@ reload or a reconnect, and the agent waited (#13486). `src/main/team-api/route-p
 leaves out the questions of a hidden or missing agent and of an agent that the member cannot see.
 The phone draws a question card from the chat messages, so it does not read this list.
 
+A runtime snapshot and this list cut the text of each question to 240 characters and each option
+description to 120 (`compactRuntimeQuestion`). The `prompt` event and the saved chat message keep the
+whole text. The desktop and the web client keep the whole text of a shown question when a snapshot
+comes (`keepWholePrompts` and `withWholePromptText` in `packages/team-client/src/runtime-attention.ts`),
+and the card takes its text from the saved chat message of the same turn and request. A text replaces
+the cut one only when it starts with it. Before, a long question card stopped in the middle of a word
+(#17555). `scripts/question-steer-order-e2e.ts` checks it with a stand-in Claude CLI in CI.
+
 The optional `phone-feedback-v1` capability (protocol 9 only) adds
 `POST /v1/agent-approvals/send-phone-feedback` (`requestId`, `phone`). `phone` is what only the phone
 has: `platform` (`iOS` or `Android`), `appVersion`, `system`, `network` (the kind of connection and
@@ -725,6 +756,15 @@ same mute (the client's Undo and the switch in the Credits rail hover card).
 `askWhenBlocked` is false; for a member, that member muted the asks. The host keeps the muted members in
 `openbot-credit-asks-muted-v1.json`. An older client shows the hold as a plain approval card: Allow
 continues and Decline skips.
+
+The optional `credits-hold-own-v1` capability (protocol 10 only) lets the server owner pay a held call
+with the owner's own credits. Only a desktop host can do this: it is signed in with the owner's account,
+and a dedicated server is not. For an owner whose client has the capability, the read and the hold
+answer give `own`: the owner's own credits that the held models can use, only when they cover `cost`.
+`POST /v1/agent-approvals/media/hold/own` (`agentId`, `requestId`) checks the own credits again and
+gives `{ hold }`: `null` when the calls continue and the account service charges the owner's personal
+wallet, else the hold. A member gets 403. The `own` action is not accepted on
+`POST /v1/agent-approvals/media/hold`.
 
 The optional `provider-environment-v1` capability (protocol 9 only) adds
 `POST /v1/admin/host/provider-environment` (`provider`: `claude`, `codex` or `antigravity`) and

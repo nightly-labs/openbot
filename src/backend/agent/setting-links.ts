@@ -1,4 +1,4 @@
-import { AGENT_PROVIDERS } from "@openbot/contracts/agent-providers";
+import { AGENT_PROVIDERS, agentProviderName, PICKER_PROVIDERS } from "@openbot/contracts/agent-providers";
 import {
   AGENT_PERMISSION_LEVELS,
   type AgentPermissionLevel,
@@ -146,7 +146,7 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
   },
   "voice.speech-voice": {
     title: "Voice",
-    place: `${APP} > Voice`,
+    place: `On a computer: ${APP} > Voice. On the phone app: Settings > Voice > Reply voice, tap the model in use (such as Supertonic 3 or an ElevenLabs model), then Set up > Voice. The Voice row on the phone's Settings > Voice screen, shown only while GPT live voice is on, chooses the live conversation voice, not this one.`,
     about: "The voice that reads replies aloud.",
     words: "tts voice speaker",
   },
@@ -155,6 +155,13 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
     place: `${APP} > Voice`,
     about: "How fast replies are read aloud.",
     words: "tts rate faster slower",
+  },
+  "voice.talk-key": {
+    title: "Push to talk key",
+    place: `${APP} > Voice`,
+    about:
+      "The keys that the user holds to talk in a voice conversation with Push to talk. The user clicks the key button and presses the new keys.",
+    words: "hold keyboard shortcut hotkey hotkeys keybinding ptt",
   },
   "voice.codex-live": {
     title: "Codex live voice",
@@ -232,10 +239,10 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
     words: "computer use ready not ready permissions screen recording accessibility grant macos privacy driver",
   },
   "updates.track": {
-    title: "Update track",
+    title: "Early access",
     place: `${APP} > Updates`,
-    about: "Stable or beta releases of OpenBot.",
-    words: "beta nightly channel version",
+    about: "Get each OpenBot release while it rolls out, before most computers get it. It may be unstable.",
+    words: "early access staged rollout beta preview channel version unstable",
   },
   "updates.auto-install": {
     title: "Install updates automatically",
@@ -460,7 +467,9 @@ const PROVIDER_WORDS: readonly string[] = [
   "openai",
   "chatgpt",
   "gemini",
+  "xai",
 ];
+const PROVIDER_NAMES = PICKER_PROVIDERS.map(agentProviderName).join(", ");
 const ACCOUNT_WORDS = ["account", "subscription"];
 
 const SERVER_PLACES: readonly ServerPlaceEntry[] = [
@@ -527,6 +536,13 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     foundWithoutServerWord: ["claude"],
   },
   {
+    title: "Providers",
+    place: `On a computer: ${SERVER_SETTINGS} > Providers > the provider. On the phone app: Server settings > Providers.`,
+    about: `Only the owner or an admin signs in a provider; a member asks the owner. OpenBot supports these providers: ${PROVIDER_NAMES}. Each agent uses one provider and model: choose them in the agent's settings, Agent model.`,
+    words: ["provider providers supported available list sign signin login connect", ...PROVIDER_WORDS].join(" "),
+    foundWithoutServerWord: ["provider", ...PROVIDER_WORDS],
+  },
+  {
     title: "Provider accounts",
     place: `On a computer: ${SERVER_SETTINGS} > Providers > the provider, such as Claude or ChatGPT > Accounts > Add account. On the phone app: Server settings > Providers > the provider > Add account; for some providers, the phone says to add the account on a computer.`,
     about:
@@ -578,7 +594,7 @@ const CHAT_PLACES: readonly SettingLinkEntry[] = [
   {
     title: "Voice conversation",
     place:
-      "On a computer: in the agent's chat, with an empty message box, the voice button in place of Send (Start voice conversation). The voice bar has Mute the microphone, Interrupt, End voice conversation, and How you talk: Open microphone or Push to talk. On the phone app: in a chat with an agent or a channel, with an empty message box, the voice button in place of Send (Start a voice conversation). When the phone has no voice yet, it opens Settings > Voice. The button shows only where voice is available.",
+      "On a computer: in an agent or channel chat, the voice button beside the microphone (Start voice conversation). The voice bar has Mute the microphone, Interrupt, End voice conversation, and How you talk: Open microphone or Push to talk. On the phone app: in a chat with an agent or a channel, with an empty message box, the voice button in place of Send (Start a voice conversation). When the phone has no voice yet, it opens Settings > Voice. The button shows only where voice is available.",
     about:
       "A continuous spoken conversation with the agent: OpenBot listens, the agent replies aloud, then OpenBot listens again, with no dictation for each message. It uses the voices of Settings > Voice. Codex live voice, an OpenAI voice with a ChatGPT sign-in, is optional, not required.",
     words: "talk talking speak spoken live realtime continuous handsfree hands call microphone listen",

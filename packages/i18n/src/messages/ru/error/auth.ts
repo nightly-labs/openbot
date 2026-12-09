@@ -22,7 +22,9 @@ export const messages = {
   "error.auth.serviceStatus": "Служба аккаунтов вернула ошибку ({status}). Повторите попытку позже.",
   "error.auth.invalidHostedServer": "Служба аккаунтов вернула некорректный облачный сервер.",
   "error.auth.invalidServerClaim": "Служба аккаунтов вернула некорректный код сервера.",
+  "error.auth.invalidAccountDeletion": "Служба аккаунтов вернула некорректный статус удаления аккаунта.",
   "error.auth.codeNotSent": "OpenBot не смог отправить код входа.",
+  "error.auth.emailUndeliverable": "Письмо на этот адрес не доставлено. Проверьте адрес или используйте другую почту.",
   "error.auth.deliveryTimeout":
     "OpenBot не успел подтвердить доставку. Код всё же может прийти; проверьте доставку, прежде чем отправлять снова.",
   "error.auth.deliveryInterrupted":

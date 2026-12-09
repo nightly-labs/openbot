@@ -35,6 +35,8 @@ export const messages = {
   "error.agent.addLocalOnly": "لا يمكن إضافة الوكلاء إلا على الحاسوب الذي يشغّلهم.",
   "error.agent.joinedServerUpdate": "لا يمكن تحديث وكيل على خادم منضم إليه من هنا.",
   "error.agent.searchQueryRequired": "عبارة البحث مطلوبة.",
+  "error.agent.searchTimedOut": "استغرق البحث وقتًا طويلًا. استخدم كلمات أدق وحاول مرة أخرى.",
+  "error.agent.searchBusy": "تعمل عمليات بحث كثيرة الآن. حاول مرة أخرى بعد قليل.",
   "error.agent.messageTooLong": "الرسالة طويلة جدًا.",
   "error.agent.messageOrAttachmentRequired": "رسالة أو مرفق مطلوب.",
   "error.agent.promptAnswersTooLong": "الإجابات على المطالبة طويلة جدًا.",
@@ -50,6 +52,9 @@ export const messages = {
   "error.agent.setupCleanupFailed": "فشل إعداد الوكيل وتعذّرت إزالة الوكيل غير المكتمل.",
   "error.agent.modelUnavailable": "نموذج الوكيل المحدد غير متاح.",
   "error.agent.modelProviderNotConnected": "نموذج الوكيل المحدد «{model}» غير متاح: {provider} غير متصل.",
+  "error.agent.modelProviderFailed": "نموذج الوكيل المحدد «{model}» غير متاح. في {provider} خطأ: {detail}",
+  "error.agent.modelProviderFailedCheck":
+    "نموذج الوكيل المحدد «{model}» غير متاح. افحص {provider} في إعدادات الخادم > المزوّدون، ثم حاول مرة أخرى. آخر خطأ: {detail}",
   "error.agent.modelProviderSignInRequired":
     "نموذج الوكيل المحدد «{model}» غير متاح: {provider} يحتاج إلى تسجيل الدخول. سجّل الدخول إلى {provider} ثم حاول مرة أخرى.",
   "error.agent.modelProviderNotInstalled": "نموذج الوكيل المحدد «{model}» غير متاح: {provider} غير مثبّت.",
@@ -63,6 +68,8 @@ export const messages = {
   "error.agent.modelProviderMismatch": "النموذج المحدد لا ينتمي إلى هذا المزوّد.",
   "error.agent.modelNotListed": "النموذج «{model}» غير متاح. النماذج المتاحة: {models}.",
   "error.agent.providerNotListed": "لا يتوفر أي نموذج من {provider} الآن. استدعِ list_models لعرض النماذج المتاحة.",
+  "error.agent.providerNotReady": "لا يمكن تشغيل {provider} الآن: {reason} يصلح المستخدم ذلك في {settings}.",
+  "error.agent.providerOff": "{provider} متوقف. يشغّله المستخدم في {settings}.",
   "error.agent.creatorModelNotListed":
     "نموذجك «{model}» غير موجود في قائمة النماذج الآن، لذلك لا يمكن أن يبدأ الوكيل الجديد عليه. حاول مرة أخرى بعد بضع ثوانٍ، أو عيّن provider وmodel إلى نموذج يعرضه list_models.",
   "error.agent.reasoningEffortUnsupported":
@@ -100,13 +107,17 @@ export const messages = {
   "error.agent.promptCancelled": "ألغى {provider} هذه الرسالة قبل أن تبدأ. أرسل الرسالة مرة أخرى.",
   "error.agent.toolLoopStopped":
     "كرر {provider} خطوة فاشلة مرات كثيرة، لذلك أوقف OpenBot هذا الدور. أرسل الرسالة مرة أخرى، أو اختر نموذجًا آخر.",
+  "error.agent.repeatedStepStopped":
+    "كرر {provider} الخطوة نفسها مرات كثيرة، لذلك أوقف OpenBot هذا الدور. أرسل الرسالة مرة أخرى، أو اختر نموذجًا آخر.",
   "error.agent.answerCutOff": "توقف الوكيل قبل أن ينهي إجابته، لذلك الإجابة غير كاملة. أرسل الرسالة مرة أخرى.",
   "error.agent.compactionConnectionLost":
     "توقف الاتصال أثناء ضغط الوكيل لسياقه، لذلك توقفت المهمة. تحقق من اتصالك بالإنترنت، ثم أرسل رسالة للمتابعة.",
   "error.agent.compactionConnectionLostAddress":
     "توقف الاتصال أثناء ضغط الوكيل لسياقه، لذلك توقفت المهمة. تحقق من اتصالك بالإنترنت. وتأكد أيضًا أن {variable} ضمن المتغيرات في إعدادات {provider} هو عنوان API لخدمة النموذج لديك، وغالبًا ما ينتهي بـ /v1. ثم أرسل رسالة.",
   "error.agent.compactionLoopStopped":
-    "ضغط {provider} السياق مرارًا، وبقي ممتلئًا جدًا في كل مرة فلم يستطع المتابعة، لذلك أوقف OpenBot هذا الدور. أوقف خوادم MCP أو استخدام الكمبيوتر التي لا يحتاجها هذا الوكيل، ثم أرسل رسالة. إذا غيّرت أنت أو الوكيل وقت ضغط {provider}، فتراجع عن هذا التغيير.",
+    "ضغط {provider} السياق مرارًا، وبقي ممتلئًا جدًا في كل مرة فلم يستطع المتابعة، لذلك أوقف OpenBot هذا الدور. اختر نموذجًا بنافذة سياق أكبر. إذا غيّرت أنت أو الوكيل وقت ضغط {provider}، فتراجع عن هذا التغيير.",
+  "error.agent.compactionLoopFreshSession":
+    "ضغط {provider} السياق مرارًا، وبقي ممتلئًا جدًا في كل مرة فلم يستطع المتابعة، لذلك أوقف OpenBot هذا الدور. رسالتك التالية تبدأ جلسة {provider} جديدة في هذه المحادثة. قد ينسى الوكيل بعض تفاصيل عمله السابق، لذا كرّر ما هو مهم.",
   "error.agent.compactionRepeatStopped":
     "اضطر {provider} إلى تقصير هذه المحادثة مرة بعد مرة في دور واحد، لأن ملفًا أو نتيجة أداة لا تتسع في نافذة سياق النموذج. أوقف OpenBot هذا الدور. اطلب من الوكيل قراءة جزء أصغر من الملف، أو اختر نموذجًا بنافذة سياق أكبر.",
   "error.agent.selectedGone": "لم يعد الوكيل المحدد موجودًا.",
@@ -153,6 +164,8 @@ export const messages = {
   "error.agent.backupModelsLocalOnly": "لا يمكن تعيين النماذج الاحتياطية إلا على الحاسوب الذي يشغّل الوكيل.",
   "error.agent.backupModelsAtLimit":
     "لا يمكن لأي نموذج احتياطي أن يتولى العمل الآن: كل نموذج بلغ حد الاستخدام أو فشل قبل قليل. قد تتشارك نماذج الحساب الواحد حدًا واحدًا. للمتابعة الآن، أضف نموذجًا احتياطيًا من مزوّد آخر أو حساب آخر، أو انتظر إعادة تعيين الحد.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "لا يمكن لأي نموذج احتياطي أن يتولى العمل الآن: على Windows وLinux، لا تعمل النماذج الاحتياطية لهذا الوكيل مع «مساحة العمل فقط». للمتابعة الآن، غيّر الأذونات إلى «وصول كامل» في إعدادات الوكيل، أو أضف نموذجًا احتياطيًا من Claude أو ChatGPT، أو انتظر إعادة تعيين الحد.",
   "error.agent.taskLimitLocalOnly": "لا يمكن تعيين حد المهام إلا على الحاسوب الذي يشغّل الوكيل.",
   "error.agent.localScriptsOff": "لا يسمح هذا الوكيل بالسكربتات المحلية.",
   "error.agent.localScriptsRateLimited":
@@ -213,4 +226,7 @@ export const messages = {
   "error.agent.screenCaptureFailed": "فشل التقاط الشاشة. أعد المحاولة.",
   "error.agent.terminalNoAgent": "مجلد هذا الوكيل ليس على هذا الكمبيوتر.",
   "error.agent.terminalFailed": "تعذّر تشغيل الطرفية.",
+  "error.agent.retryUnavailable": "لا يمكن إعادة هذه الجولة الآن.",
+  "error.agent.retryModelUnavailable": "هذا النموذج غير متاح لهذا الوكيل الآن.",
+  "error.agent.memorySourceAccount": "سجّل الدخول أولًا إلى تطبيق الذاكرة لهذا الوكيل.",
 } as const satisfies PartialTranslation<typeof source>;

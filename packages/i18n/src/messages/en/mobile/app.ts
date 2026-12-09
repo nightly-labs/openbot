@@ -39,6 +39,7 @@ export const messages = defineMessages("mobile.app", {
   "mobile.app.route.remoteDesktop": "Control computer",
   "mobile.app.route.marketplace": "Marketplace",
   "mobile.app.route.library": "Library",
+  "mobile.app.route.dashboard": "Dashboard",
   "mobile.app.quickAction.search": "Search",
   "mobile.app.quickAction.share": "Share OpenBot",
   "mobile.app.quickAction.support": "Wait, don't delete me!",

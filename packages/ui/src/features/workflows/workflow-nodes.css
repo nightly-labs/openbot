@@ -71,6 +71,11 @@
   flex: none;
 }
 
+.wfn-label > * {
+  position: relative;
+  z-index: 2;
+}
+
 .wfn-stage .wfn-step-name {
   min-width: 2ch;
   color: var(--openbot-text-muted);
@@ -284,6 +289,15 @@
   height: var(--openbot-control-lg);
   border-radius: var(--wfn-radius-run);
   font-weight: var(--openbot-weight-semibold);
+}
+
+.wfn-run-reason {
+  display: flex;
+  border-radius: var(--wfn-radius-run);
+}
+
+.wfn-run-reason > .wfn-run {
+  pointer-events: none;
 }
 
 .wfn-ports {

@@ -39,6 +39,8 @@ export const messages = {
   "error.agent.addLocalOnly": "エージェントは、それを実行するコンピューターでのみ追加できます。",
   "error.agent.joinedServerUpdate": "参加中のサーバーのエージェントはここから更新できません。",
   "error.agent.searchQueryRequired": "検索語句が必要です。",
+  "error.agent.searchTimedOut": "検索に時間がかかりすぎました。より具体的な語句で、もう一度お試しください。",
+  "error.agent.searchBusy": "実行中の検索が多すぎます。少し待ってから、もう一度お試しください。",
   "error.agent.messageTooLong": "メッセージが長すぎます。",
   "error.agent.messageOrAttachmentRequired": "メッセージまたは添付ファイルが必要です。",
   "error.agent.promptAnswersTooLong": "回答が長すぎます。",
@@ -58,6 +60,10 @@ export const messages = {
   "error.agent.modelUnavailable": "選択したエージェントのモデルを使用できません。",
   "error.agent.modelProviderNotConnected":
     "選択したエージェントのモデル「{model}」を使用できません: {provider} が接続されていません。",
+  "error.agent.modelProviderFailed":
+    "選択したエージェントのモデル「{model}」を使用できません。{provider} でエラーが発生しています: {detail}",
+  "error.agent.modelProviderFailedCheck":
+    "選択したエージェントのモデル「{model}」を使用できません。「サーバーの設定」>「プロバイダー」で {provider} を確認してから、もう一度お試しください。最後のエラー: {detail}",
   "error.agent.modelProviderSignInRequired":
     "選択したエージェントのモデル「{model}」を使用できません: {provider} へのサインインが必要です。{provider} にサインインしてから、もう一度お試しください。",
   "error.agent.modelProviderNotInstalled":
@@ -76,6 +82,8 @@ export const messages = {
   "error.agent.modelNotListed": "モデル「{model}」は使用できません。使用できるモデル: {models}。",
   "error.agent.providerNotListed":
     "現在 {provider} のモデルを使用できません。list_models を呼び出して、使用できるモデルを確認してください。",
+  "error.agent.providerNotReady": "{provider} は現在実行できません: {reason} ユーザーが {settings} で解決します。",
+  "error.agent.providerOff": "{provider} はオフです。ユーザーが {settings} でオンにします。",
   "error.agent.creatorModelNotListed":
     "あなたのモデル「{model}」は現在モデル一覧にないため、新しいエージェントはこのモデルで開始できません。数秒後にもう一度試すか、list_models に表示されるモデルを provider と model に指定してください。",
   "error.agent.reasoningEffortUnsupported":
@@ -120,6 +128,8 @@ export const messages = {
     "{provider} が開始前にこのメッセージをキャンセルしました。メッセージをもう一度送信してください。",
   "error.agent.toolLoopStopped":
     "{provider} が失敗した手順を何度も繰り返したため、OpenBot はこのターンを停止しました。メッセージをもう一度送信するか、別のモデルを選択してください。",
+  "error.agent.repeatedStepStopped":
+    "{provider} が同じ手順を何度も繰り返したため、OpenBot はこのターンを停止しました。メッセージをもう一度送信するか、別のモデルを選択してください。",
   "error.agent.answerCutOff":
     "エージェントが回答を終える前に停止したため、回答は完全ではありません。メッセージをもう一度送信してください。",
   "error.agent.compactionConnectionLost":
@@ -127,7 +137,9 @@ export const messages = {
   "error.agent.compactionConnectionLostAddress":
     "エージェントがコンテキストを圧縮している間に接続が切れたため、タスクが停止しました。インターネット接続を確認してください。{provider} の設定の「変数」にある {variable} が、モデルサービスの API アドレス（多くの場合 /v1 で終わります）であることも確認してください。その後、メッセージを送信してください。",
   "error.agent.compactionLoopStopped":
-    "{provider} がコンテキストを何度も圧縮しましたが、毎回いっぱいのままで続行できなかったため、OpenBot はこのターンを停止しました。このエージェントに不要な MCP サーバーやコンピューター操作をオフにしてから、メッセージを送信してください。{provider} が圧縮するタイミングをあなたかエージェントが変更した場合は、その変更を元に戻してください。",
+    "{provider} がコンテキストを何度も圧縮しましたが、毎回いっぱいのままで続行できなかったため、OpenBot はこのターンを停止しました。より大きなコンテキストウィンドウを持つモデルを選んでください。{provider} が圧縮するタイミングをあなたかエージェントが変更した場合は、その変更を元に戻してください。",
+  "error.agent.compactionLoopFreshSession":
+    "{provider} がコンテキストを何度も圧縮しましたが、毎回いっぱいのままで続行できなかったため、OpenBot はこのターンを停止しました。次のメッセージで、このチャットに新しい {provider} セッションが始まります。エージェントは以前の作業の一部の詳細を忘れることがあるため、重要なことはもう一度伝えてください。",
   "error.agent.compactionRepeatStopped":
     "ファイルまたはツールの結果がモデルのコンテキストウィンドウに収まらないため、{provider} は 1 回のターンでこのチャットを何度も短縮する必要がありました。OpenBot はこのターンを停止しました。ファイルの小さな部分を読むようにエージェントに依頼するか、より大きなコンテキストウィンドウを持つモデルを選択してください。",
   "error.agent.selectedGone": "選択したエージェントはもう存在しません。",
@@ -180,6 +192,8 @@ export const messages = {
     "バックアップモデルは、エージェントを実行しているコンピューターでのみ設定できます。",
   "error.agent.backupModelsAtLimit":
     "今は引き継げる予備モデルがありません。どの予備モデルも利用上限に達したか、少し前に失敗しました。同じアカウントのモデルは上限を共有することがあります。今すぐ続けるには、別のプロバイダーまたは別のアカウントの予備モデルを追加するか、上限のリセットを待ってください。",
+  "error.agent.backupModelsWorkspaceOnly":
+    "今は引き継げる予備モデルがありません。Windows と Linux では、このエージェントの予備モデルは「ワークスペースのみ」では動作しません。今すぐ続けるには、エージェント設定で権限を「フルアクセス」に変更するか、Claude または ChatGPT の予備モデルを追加するか、上限のリセットを待ってください。",
   "error.agent.taskLimitLocalOnly": "タスクの上限は、エージェントを実行しているコンピューターでのみ設定できます。",
   "error.agent.localScriptsOff": "このエージェントはローカルスクリプトを許可していません。",
   "error.agent.localScriptsRateLimited":
@@ -232,4 +246,7 @@ export const messages = {
   "error.agent.screenCaptureFailed": "画面キャプチャに失敗しました。もう一度お試しください。",
   "error.agent.terminalNoAgent": "このエージェントのフォルダーはこのコンピューターにありません。",
   "error.agent.terminalFailed": "ターミナルを起動できませんでした。",
+  "error.agent.retryUnavailable": "このターンは今は再試行できません。",
+  "error.agent.retryModelUnavailable": "このモデルは今このエージェントで使用できません。",
+  "error.agent.memorySourceAccount": "先にこのエージェントでメモリーアプリにサインインしてください。",
 } as const satisfies PartialTranslation<typeof source>;

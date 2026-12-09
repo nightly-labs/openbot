@@ -54,6 +54,9 @@ curl -fsS https://signal2.openbot.run/health/live
 curl -fsS https://signal-us.openbot.run/health/live
 curl -fsS https://signal-au.openbot.run/health/live
 curl -fsS https://signal-sg.openbot.run/health/live
+curl -fsS https://signal-sfo.openbot.run/health/live
+curl -fsS https://signal-jp.openbot.run/health/live
+curl -fsS https://signal-br.openbot.run/health/live
 ```
 
 If `commit` is missing (a build from before this field) or `unknown` (built without
@@ -126,8 +129,13 @@ Signal closed hosts with 1013 for about 5 minutes.
 - When the tag adds a Signal call to the account service, deploy the Worker first and check the
   route (step 2, "Account service"). Signal from before the Worker route uses the old single route.
 - Restart the entry home last: the home whose `/metrics` shows `openbot_remote_signal_entry` with
-  the value 1. The entry can move between homes. Restart the other homes in this order: `signal-sg`, `signal-au`,
+  the value 1. The entry can move between homes. Restart the other homes in this order: `signal-sg`, `signal-au`, `signal-sfo`, `signal-jp`, `signal-br`,
   `signal-us`, `signal2`, `signal1`.
+- Before each restart, check the memory of the home: `MemAvailable` in `/proc/meminfo`, and the old
+  Nginx workers (`ps -eo pid,lstart,rss,args | grep 'shutting down$'`). On the 6 GB homes, old
+  workers filled the memory and the kernel stopped Signal (2026-12-04). Stop an old worker with
+  `kill -TERM <pid>`, one worker at a time, and only a process that shows
+  `nginx: worker process is shutting down`. See "Production requirements" in `remote/README.md`.
 - Before each restart, read `openbot_remote_peer_connections` and
   `openbot_remote_auth_unavailable_total` from the local `/metrics` route of that home (health port
   9642, or 9643 when `remote-api-green` runs, `Authorization: Bearer $REMOTE_METRICS_TOKEN` read on
@@ -139,6 +147,17 @@ Signal closed hosts with 1013 for about 5 minutes.
   counter at 0, so read it on the new slot. Report `openbot_remote_auth_unavailable_reasons_total`
   with it: `ticket` and `resume` are the account service, `sibling` is the other slot. If it grows,
   or the account Worker log shows D1 `7429` errors, stop and report. Do not restart the next home.
+- A cold restart gives a burst of D1 `overloaded` errors in the Worker for 1–4 minutes (longest on
+  the entry home) that stops by itself. Wait until the count per minute goes to 0, then report it.
+  Do not roll back for this burst. Errors that continue after 5 minutes are a stop.
+- Before each handoff, read the CPU steal of the home (`mpstat 1 5`, or `st` in `top`). With high
+  steal the join can use most of its 60 s and the link can drop. Report a steal of more than 10%
+  before you continue.
+- The drain, ping and link logic of the old slot decides the handoff. A fix to that logic acts only
+  from the deploy after the one that ships it. Check `git merge-base --is-ancestor <fix> <running>`
+  for the old slot, and say before the deploy when the old slot does not have the fix.
+- Judge the recovery after a handoff by the socket counts of the handoff script.
+  `openbot_remote_peer_connections` counts peers, not sockets, and it can take hours to grow back.
 
 ### Drain a home with go-away
 
@@ -147,12 +166,21 @@ before the restart. Each host that announced `goAway` gets a new ticket with thi
 `failedSignalUrl`, at a random time in `withinMs`, and keeps its open WebRTC peers. Clients follow
 their host. Old hosts and clients keep the old path: they move when the socket closes.
 
+Each host env file has its own `REMOTE_ADMIN_TOKEN` since 2026-12-06. A slot reads it only when it
+starts, so a home that has not restarted since then has no token and refuses the drain. Check it in
+the running slot: `docker exec <slot> sh -c 'test -n "$REMOTE_ADMIN_TOKEN" && echo set || echo missing'`.
+To add a token to a new home, back up the env file, then run
+`bin/dotenvx set REMOTE_ADMIN_TOKEN "$(openssl rand -hex 32)" -f .env.production -fk .env.keys >/dev/null`
+in the release `remote` directory, and restart the home.
+
 The route answers only on the health port, only from loopback inside the container, and only with
-the token. A call from the machine itself comes from the Docker gateway and gets 404. Run it in the
-container, so that the token stays in the container environment:
+the token. A call from the machine itself comes from the Docker gateway and gets 404. Each layout
+has its own health port in `REMOTE_HEALTH_PORT`. Run it in the running container, so that the token
+stays in the container environment:
 
 ```sh
-docker exec openbot-remote-remote-api-1 bun -e 'const r = await fetch("http://127.0.0.1:8080/admin/go-away", { method: "POST", headers: { authorization: `Bearer ${process.env.REMOTE_ADMIN_TOKEN}` }, body: JSON.stringify({ waveSize: 50, waveIntervalMs: 10000, withinMs: 60000 }) }); console.log(r.status, await r.text())'
+S=$(docker ps --format '{{.Names}}' | grep -E 'remote-api(-blue|-green)?-1$' | head -1)
+docker exec "$S" bun -e 'const r = await fetch(`http://127.0.0.1:${process.env.REMOTE_HEALTH_PORT}/admin/go-away`, { method: "POST", headers: { authorization: `Bearer ${process.env.REMOTE_ADMIN_TOKEN}` }, body: JSON.stringify({ waveSize: 50, waveIntervalMs: 10000, withinMs: 60000 }) }); console.log(r.status, await r.text())'
 ```
 
 The answer gives `hosts`, `waves` and `withoutCapability`. Each host renewal is a Worker call, so
@@ -160,22 +188,40 @@ keep about 300 hosts per minute or less (the defaults above), and watch D1 as st
 until `openbot_remote_peer_connections` stops falling, then restart the home. The drain stays on
 until the restart: a host that connects to this home again gets go-away at once.
 
+To move only the hosts for which another home is now nearer, and keep the others, first set the
+account service variable `REMOTE_SIGNAL_REBALANCE_HOMES` to the home ID (a deploy). Then the drain
+ticket does not mark the home as failed while its `/health/ready` answers in 2 s: each host gets the
+home that the normal rules give, and a host that gets the same home keeps its socket. Keep the
+variable set until the next restart of that home, because the drain stays on until then. Example:
+`sg` on 2026-12-06, after `jp` was added, to move the hosts in Japan and Korea from `sg` to `jp`.
+That day the restart that loaded the token ran with 41% steal and `SIGNAL_HANDOFF_IGNORE_LOAD=1`.
+The new slot answered slowly, the drain paused for its 120 s limit, and about 1900 sockets connected
+again cold. Those hosts got new tickets before the rebalance variable was live, and many went to
+`jp` at once. Do a restart that only loads a token when the steal is low.
+
 ### Ingress backup in Nginx
 
 `remote/nginx/signal.openbot.run.conf` sends the Slack, GitHub, Telegram, Discord and webhook
-locations to the `openbot_signal_ingress` upstream. Its backup server, `127.0.0.1:8091`, sends the
-request over TLS to the other home when the local Signal refuses the connection or does not connect
+locations to the `openbot_signal_ingress` upstream. Its backup server, `127.0.0.1:8082`, sends the
+request over TLS to another home when the local Signal refuses the connection or does not connect
 in 2 s. A request that the local Signal received is not sent again. Applying this needs developer
-approval. On each machine that serves `signal.openbot.run`:
+approval. All homes have it: `signal2` sends to `signal1`, and `signal1`, `signal-sfo`, `signal-jp`, `signal-br`,
+`signal-us`, `signal-au` and `signal-sg` send to `signal2`. On each home:
 
 1. `cp /etc/nginx/conf.d/openbot-remote.conf /etc/nginx/conf.d/openbot-remote.conf.bak-<date>-ingress-backup`.
-2. Add the `upstream openbot_signal_ingress` block and the `127.0.0.1:8091` server from the repository
-   file. On `signal2`, set `proxy_pass`, `proxy_ssl_name` and `Host` to `signal1.openbot.run`.
-3. In the five locations, replace `proxy_pass http://127.0.0.1:8081;` with the three lines from the
-   repository file. Keep `location /` on `127.0.0.1:8081`: WebSockets do not use the backup.
+2. Add the `upstream openbot_signal_ingress` block and the `127.0.0.1:8082` server from the repository
+   file. On `signal2`, Signal listens on `127.0.0.1:8091`. There, the upstream uses `127.0.0.1:8091`
+   first and `127.0.0.1:8092` as the backup, the backup server listens on `127.0.0.1:8092`, and
+   `proxy_pass`, `proxy_ssl_name` and `Host` are `signal1.openbot.run`.
+3. In the five locations, replace `proxy_pass http://127.0.0.1:8081;` (`8091` on `signal2`) with the
+   three lines from the repository file. Keep `location /` on the local Signal port: WebSockets do not
+   use the backup.
 4. `nginx -t`, then `systemctl reload nginx`.
-5. Check that `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8091/health/ready` gives 200,
-   and that an unauthenticated `POST https://signal.openbot.run/v1/webhooks/x` still gives 401.
+5. Check that `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8082/health/ready` (`8092` on
+   `signal2`) gives 200, and that an unauthenticated `POST https://<home>.openbot.run/v1/webhooks/x`
+   still gives 401. A 502 with `unable to get local issuer certificate` in the Nginx error log means
+   that `proxy_ssl_verify_depth 4` is missing: the certificate chain of the other home has 3
+   certificates above the leaf (YE1, Root YE, ISRG Root X2), and the default depth is 1.
 6. Rollback: copy the backup file back, `nginx -t`, `systemctl reload nginx`.
 
 The other home does not hold the entry ingress peer, so the backup only keeps the routes that it can
@@ -216,9 +262,13 @@ Report the results of steps 1 to 3 and get approval. Then follow "Deployment pro
   drain moves the host and client sockets over 90 s and, at the same time, 10 ingress sockets each
   second (`REMOTE_DRAIN_INGRESS_PER_SECOND`). On the entry home, which holds the ingress sockets, the
   drain takes about one tenth of the ingress count in seconds plus 15 s (about 10 min for 5.8k), and
-  at most 915 s. Do not stop it early: each ingress socket that opens again reads D1 on the primary.
+  at most 915 s, or 1035 s when it pauses for a slow new slot. Do not stop it early: each ingress socket that opens again reads D1 on the primary.
   When the new slot does not join, the script stops it, and the old slot keeps all sockets. The
   script prints no token: the status probe runs in the container and reads the token there.
+  Before it starts the new slot, the script measures the host CPU for 5 s. It refuses when the steal
+  is more than 10 % (`SIGNAL_HANDOFF_STEAL_LIMIT`) or the load is more than the core count. Wait and
+  try again; set `SIGNAL_HANDOFF_IGNORE_LOAD=1` only with the user's approval. The drain pauses
+  while the new slot answers slowly, up to 120 s in total.
 
 ## 5. Verify
 
@@ -249,7 +299,9 @@ same Nginx change there. `https://signal2.openbot.run/health/ready` must succeed
 the tag commit.
 
 Then do the same on the regional machines `signal-us.openbot.run` (`root@23.106.44.143`),
-`signal-au.openbot.run` (`root@23.106.243.56`) and `signal-sg.openbot.run` (`root@172.255.212.149`),
+`signal-au.openbot.run` (`root@23.106.243.56`), `signal-sg.openbot.run` (`root@172.255.212.149`),
+`signal-sfo.openbot.run` (`root@108.62.160.3`), `signal-jp.openbot.run` (`root@23.81.40.73`) and
+`signal-br.openbot.run` (`root@189.12.113.37`),
 see "Regional Signal machines" in the deployment document. Their Release, `runtime` and
 `node_modules` layout is the same as on `signal2`, and
 `remote-api` listens on `127.0.0.1:8081`. Each home in `REMOTE_SIGNAL_HOMES` must run the same commit.
@@ -269,7 +321,8 @@ cold restart, like a deploy today: the single `remote-api` publishes its port th
 slot cannot listen on the same port while it runs. After the move, each deploy of that home is a
 handoff.
 
-Move the homes in the deploy order (`signal-sg`, `signal-au`, `signal-us`, `signal2`, then `signal1`),
+Move the homes in the deploy order (`signal-sg`, `signal-au`, `signal-us`, `signal2`, then `signal1`;
+`signal-sfo`, `signal-jp` and `signal-br` started with the slots),
 at most one home per hour, and the entry home last. Before the move:
 
 - Deploy a tag that has the slots to the home, in the single layout, and check it (steps 1 to 5).
@@ -302,6 +355,26 @@ The state volume `openbot-remote_remote-api-state` holds the signed snapshot
 (`signal-state.json`, HMAC with `REMOTE_SESSION_SECRET`). It holds IDs (ticket, resume token,
 session and host IDs), auth epochs and expiry times. It holds no ticket, token, secret or message,
 and it is not a backup. Do not copy it to another home: a snapshot of another `SIGNAL_ID` is refused.
+
+## 7. Workers
+
+A machine can run workers: more Signal processes, each with its own `SIGNAL_ID` and public name,
+listed in the host env value `SIGNAL_WORKERS` (`id=name,id=name`). Each worker is its own compose
+project `openbot-remote-worker-<id>` with profile `worker` and `SIGNAL_ENTRY_ROLE=never`. The account
+service sees it as one more home. Setup, ports and the checks are in
+[Signal capacity](../../../docs/architecture/signal-capacity.md#workers). Each setup step needs the
+approval of the developer.
+
+In a deploy, a worker is one more home. Hand off each worker after the main process of the same
+machine, one at a time, not in the same minute:
+
+```sh
+SIGNAL_HANDOFF_WORKER=<id> remote/bin/dotenvx run --overload -f remote/.env.production -fk remote/.env.keys -- \
+  remote/scripts/signal-handoff.sh
+```
+
+Read the metrics of worker `n` (its position in `SIGNAL_WORKERS`, from 1) on health port
+`9650 + 2n`, or `9651 + 2n` when `remote-api-worker-green` runs.
 
 ## Report
 

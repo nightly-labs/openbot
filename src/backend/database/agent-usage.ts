@@ -9,11 +9,13 @@ import {
   type HostAnalytics,
   type HostAnalyticsInput,
   parseAgentAnalyticsInput,
+  type ServerRecap,
   type UsageTokens,
 } from "@openbot/contracts/ipc";
 import { estimateUsageCost } from "../agent/usage-pricing";
 import { type DatabaseCore, supersedeAggregateEvents } from "./database-core";
 import { databaseRow, databaseRows, requiredStringColumn } from "./database-rows";
+import { readServerRecaps, type ServerRecapQuery } from "./server-recap";
 import { readUsageReport, recordCost, TOKEN_KEYS, usageCollectionStartedAt } from "./usage-report";
 
 export interface UsageSample {
@@ -28,7 +30,7 @@ export interface UsageSample {
   reportedCost?: number | null;
   occurredAt?: string;
   lastRequestInputTokens?: number | null;
-  smallestRequestInputTokens?: number | null;
+  requestTokens?: readonly UsageTokens[] | null;
   previousTokens?: UsageTokens | null;
   costCounterId?: string;
   zeroCostUnpriced?: boolean;
@@ -179,7 +181,7 @@ export class AgentUsage {
             sample.model,
             delta,
             sample.lastRequestInputTokens ?? null,
-            sample.smallestRequestInputTokens ?? null,
+            sample.requestTokens ?? null,
             occurredAt,
           );
         db.prepare("INSERT INTO agent_usage_records VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
@@ -300,6 +302,10 @@ export class AgentUsage {
 
   readHost(raw: HostAnalyticsInput): HostAnalytics {
     return readUsageReport(this.#core.connection, raw);
+  }
+
+  readRecaps(query: ServerRecapQuery): ServerRecap[] {
+    return readServerRecaps(this.#core.connection, query);
   }
 }
 

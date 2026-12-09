@@ -33,6 +33,8 @@ export const messages = {
   "mcp.signIn.pasteHint":
     "다른 기기에서 로그인했다면 마지막에 그 브라우저에 표시된 주소를 복사해 여기에 붙여 넣으세요.",
   "mcp.test.connected": { other: "연결됨 · 도구 {count}개" },
+  "mcp.test.noTools":
+    "연결됐지만 서버에 도구가 없어요. 서비스 자체 설정에서 켜진 도구를 확인한 다음 다시 테스트하세요.",
   "mcp.status.testing": "테스트 중…",
   "mcp.status.failed": "실패",
   "mcp.status.enabled": "사용 중",
@@ -94,8 +96,7 @@ export const messages = {
   "mcp.panel.key": "키",
   "mcp.panel.value": "값",
   "mcp.panel.testTitle": "테스트",
-  "mcp.panel.testDescription":
-    "이 설정으로 한 번 연결해 제공하는 도구를 알려줘요. 아무것도 저장되거나 보관되지 않아요.",
+  "mcp.panel.testDescription": "이 설정으로 한 번 연결해 제공하는 도구를 알려줘요. 서버 설정은 저장되지 않아요.",
   "mcp.panel.testConnection": "연결 테스트",
   "mcp.panel.notTested": "아직 테스트하지 않았어요.",
   "mcp.panel.signIn": "로그인",

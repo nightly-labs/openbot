@@ -39,6 +39,8 @@ export const messages = {
   "error.agent.addLocalOnly": "Agents kun je alleen toevoegen op de computer waarop ze draaien.",
   "error.agent.joinedServerUpdate": "Een agent op een server waaraan je deelneemt, kun je hier niet bijwerken.",
   "error.agent.searchQueryRequired": "Een zoekopdracht is verplicht.",
+  "error.agent.searchTimedOut": "Het zoeken duurde te lang. Gebruik specifiekere woorden en probeer het opnieuw.",
+  "error.agent.searchBusy": "Er lopen nu te veel zoekopdrachten. Probeer het zo opnieuw.",
   "error.agent.messageTooLong": "Het bericht is te lang.",
   "error.agent.messageOrAttachmentRequired": "Een bericht of bijlage is verplicht.",
   "error.agent.promptAnswersTooLong": "De antwoorden op de prompt zijn te lang.",
@@ -59,6 +61,10 @@ export const messages = {
   "error.agent.modelUnavailable": "Het gekozen model van de agent is niet beschikbaar.",
   "error.agent.modelProviderNotConnected":
     "Het gekozen model “{model}” van de agent is niet beschikbaar: {provider} is niet verbonden.",
+  "error.agent.modelProviderFailed":
+    "Het gekozen model “{model}” van de agent is niet beschikbaar. {provider} heeft een fout: {detail}",
+  "error.agent.modelProviderFailedCheck":
+    "Het gekozen model “{model}” van de agent is niet beschikbaar. Controleer {provider} in Serverinstellingen > Aanbieders en probeer het daarna opnieuw. Laatste fout: {detail}",
   "error.agent.modelProviderSignInRequired":
     "Het gekozen model “{model}” van de agent is niet beschikbaar: {provider} vraagt om aanmelding. Meld je aan bij {provider} en probeer het opnieuw.",
   "error.agent.modelProviderNotInstalled":
@@ -77,6 +83,8 @@ export const messages = {
   "error.agent.modelNotListed": "Model “{model}” is niet beschikbaar. Beschikbare modellen: {models}.",
   "error.agent.providerNotListed":
     "Er is nu geen model van {provider} beschikbaar. Roep list_models aan om de beschikbare modellen te zien.",
+  "error.agent.providerNotReady": "{provider} kan nu niet werken: {reason} De gebruiker lost dit op in {settings}.",
+  "error.agent.providerOff": "{provider} staat uit. De gebruiker zet het aan in {settings}.",
   "error.agent.creatorModelNotListed":
     "Je model ‘{model}’ staat nu niet in de modellijst, dus de nieuwe agent kan er niet mee starten. Probeer het over een paar seconden opnieuw, of zet provider en model op een model dat list_models toont.",
   "error.agent.reasoningEffortUnsupported":
@@ -122,6 +130,8 @@ export const messages = {
     "{provider} heeft dit bericht geannuleerd voordat het begon. Stuur het bericht opnieuw.",
   "error.agent.toolLoopStopped":
     "{provider} herhaalde een mislukte stap vele keren, dus OpenBot heeft deze beurt gestopt. Stuur het bericht opnieuw of kies een ander model.",
+  "error.agent.repeatedStepStopped":
+    "{provider} herhaalde dezelfde stap vele keren, dus OpenBot heeft deze beurt gestopt. Stuur het bericht opnieuw of kies een ander model.",
   "error.agent.answerCutOff":
     "De agent stopte voordat het antwoord klaar was, dus het antwoord is niet volledig. Stuur het bericht opnieuw.",
   "error.agent.compactionConnectionLost":
@@ -129,7 +139,9 @@ export const messages = {
   "error.agent.compactionConnectionLostAddress":
     "De verbinding viel weg terwijl de agent zijn context comprimeerde, dus de taak is gestopt. Controleer je internetverbinding. Controleer ook of {variable} onder Variabelen in de instellingen van {provider} het API-adres van je modeldienst is (vaak eindigend op /v1). Stuur daarna een bericht.",
   "error.agent.compactionLoopStopped":
-    "{provider} heeft de context steeds opnieuw gecomprimeerd, en elke keer bleef die te vol om door te gaan. Daarom heeft OpenBot deze beurt gestopt. Zet de MCP-servers of het computergebruik uit die deze agent niet nodig heeft, en stuur dan een bericht. Als jij of de agent hebt gewijzigd wanneer {provider} comprimeert, maak die wijziging dan ongedaan.",
+    "{provider} heeft de context steeds opnieuw gecomprimeerd, en elke keer bleef die te vol om door te gaan. Daarom heeft OpenBot deze beurt gestopt. Kies een model met een groter contextvenster. Als jij of de agent hebt gewijzigd wanneer {provider} comprimeert, maak die wijziging dan ongedaan.",
+  "error.agent.compactionLoopFreshSession":
+    "{provider} heeft de context steeds opnieuw gecomprimeerd, en elke keer bleef die te vol om door te gaan. Daarom heeft OpenBot deze beurt gestopt. Je volgende bericht start een nieuwe {provider}-sessie in deze chat. De agent kan details van zijn eerdere werk vergeten, dus herhaal wat belangrijk is.",
   "error.agent.compactionRepeatStopped":
     "{provider} moest deze chat in één beurt steeds opnieuw inkorten, omdat een bestand of een toolresultaat niet in het contextvenster van het model past. OpenBot heeft deze beurt gestopt. Vraag de agent een kleiner deel van het bestand te lezen, of kies een model met een groter contextvenster.",
   "error.agent.selectedGone": "De gekozen agent bestaat niet meer.",
@@ -180,6 +192,8 @@ export const messages = {
   "error.agent.backupModelsLocalOnly": "Reservemodellen kun je alleen instellen op de computer waarop de agent draait.",
   "error.agent.backupModelsAtLimit":
     "Geen reservemodel kan het nu overnemen: elk model heeft zijn gebruikslimiet bereikt of is kort geleden mislukt. Modellen van één account kunnen een limiet delen. Voeg een reservemodel van een andere provider of een ander account toe om nu verder te gaan, of wacht tot de limiet wordt hersteld.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "Geen reservemodel kan het nu overnemen: op Windows en Linux werken de reservemodellen van deze agent niet met Alleen werkruimte. Zet Machtigingen op Volledige toegang in de agentinstellingen, voeg een reservemodel van Claude of ChatGPT toe om nu verder te gaan, of wacht tot de limiet wordt hersteld.",
   "error.agent.taskLimitLocalOnly": "De takenlimiet kun je alleen instellen op de computer waarop de agent draait.",
   "error.agent.localScriptsOff": "Deze agent staat geen lokale scripts toe.",
   "error.agent.localScriptsRateLimited":
@@ -243,4 +257,7 @@ export const messages = {
   "error.agent.screenCaptureFailed": "De schermopname is mislukt. Probeer het opnieuw.",
   "error.agent.terminalNoAgent": "De map van deze agent staat niet op deze computer.",
   "error.agent.terminalFailed": "De terminal kon niet starten.",
+  "error.agent.retryUnavailable": "Deze beurt kan nu niet opnieuw worden geprobeerd.",
+  "error.agent.retryModelUnavailable": "Dit model is nu niet beschikbaar voor deze agent.",
+  "error.agent.memorySourceAccount": "Log eerst in bij de geheugen-app voor deze agent.",
 } as const satisfies PartialTranslation<typeof source>;

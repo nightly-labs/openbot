@@ -21,6 +21,7 @@ const StatusPost = Schema.Struct({
   messageId: Schema.NullOr(Schema.String),
   stopToken: Schema.NullOr(Schema.String),
   final: Schema.optional(PendingFinal),
+  mergedMessageIds: Schema.optional(Schema.Array(Schema.String)),
 });
 export type StatusPost = typeof StatusPost.Type;
 

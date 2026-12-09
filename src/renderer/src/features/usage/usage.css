@@ -6,12 +6,13 @@
 }
 .app-frame-page-open .app-frame-panes {
   visibility: hidden;
-  pointer-events: none;
+  content-visibility: hidden;
 }
 
-.app-frame.app-frame-page-open .app-frame-panes * {
-  visibility: hidden;
+.app-frame-page-open .app-frame-panes > .server-connection-content {
+  visibility: visible;
 }
+
 .window-page {
   z-index: 1;
   min-height: 0;

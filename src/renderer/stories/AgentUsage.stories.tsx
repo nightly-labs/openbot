@@ -1,4 +1,9 @@
-import { emptyAnalyticsTotals, type HostAnalytics, type MachineMetrics } from "@openbot/contracts/ipc";
+import {
+  type AnalyticsModel,
+  emptyAnalyticsTotals,
+  type HostAnalytics,
+  type MachineMetrics,
+} from "@openbot/contracts/ipc";
 import { UsageMachineMeter } from "@openbot/ui/features/usage/UsageMachineMeter";
 import { onCleanup } from "solid-js";
 import { fn } from "storybook/test";
@@ -8,8 +13,49 @@ import { PlatformProvider } from "../src/platform";
 import { mockHostAnalytics } from "../src/preview/mock-agent-analytics";
 import { createMockOpenBot } from "./mock-openbot";
 
+type UsageStoryState =
+  | "ready"
+  | "empty"
+  | "loading"
+  | "error"
+  | "unsupported"
+  | "large"
+  | "small"
+  | "long"
+  | "cache"
+  | "savings"
+  | "savingsOne"
+  | "savingsMany";
+
+type StoryAgent = Parameters<typeof mockHostAnalytics>[1][number];
+
+const COST_FACTORS: Partial<Record<UsageStoryState, number>> = {
+  large: 100_000,
+  small: 0.0001,
+  savings: 40,
+  savingsOne: 40,
+  savingsMany: 40,
+};
+
+const DEFAULT_AGENTS: StoryAgent[] = [
+  { id: "chief", provider: "codex", model: "gpt-6-astra" },
+  { id: "research", provider: "claude", model: "claude-sonnet-5" },
+  { id: "sales-outbound", provider: "grok", model: "grok-4.6" },
+];
+
+const STORY_AGENTS: Partial<Record<UsageStoryState, StoryAgent[]>> = {
+  savingsOne: [{ id: "research", provider: "claude", model: "claude-sonnet-5" }],
+  savingsMany: [
+    ...DEFAULT_AGENTS,
+    { id: "designer", provider: "antigravity", model: "gemini-3.5-pro" },
+    { id: "support", provider: "openrouter", model: "openrouter/auto" },
+    { id: "ops", provider: "pi", model: "pi-default" },
+    { id: "translator", provider: "deepseek", model: "deepseek-v4" },
+  ],
+};
+
 function UsageStory(props: {
-  state: "ready" | "empty" | "loading" | "error" | "unsupported" | "large" | "small" | "long";
+  state: UsageStoryState;
   narrow?: boolean;
   agentId?: string;
   machine?: "normal" | "high";
@@ -21,12 +67,8 @@ function UsageStory(props: {
     if (props.state === "error") throw new Error("Host is offline.");
     if (props.state === "unsupported") return null;
     if (props.state === "loading") return new Promise<HostAnalytics>(() => {});
-    const data = mockHostAnalytics(input, [
-      { id: "chief", provider: "codex", model: "gpt-6-astra" },
-      { id: "research", provider: "claude", model: "claude-sonnet-5" },
-      { id: "sales-outbound", provider: "grok", model: "grok-4.6" },
-    ]);
-    const factor = props.state === "large" ? 100_000 : props.state === "small" ? 0.0001 : 1;
+    const data = mockHostAnalytics(input, STORY_AGENTS[props.state] ?? DEFAULT_AGENTS);
+    const factor = COST_FACTORS[props.state] ?? 1;
     data.totals.estimatedCostUsd = (data.totals.estimatedCostUsd ?? 0) * factor;
     data.daily = data.daily.map((day) => ({
       ...day,
@@ -45,6 +87,7 @@ function UsageStory(props: {
       ...cell,
       estimatedCostUsd: cell.estimatedCostUsd === null ? null : cell.estimatedCostUsd * factor,
     }));
+    if (props.state === "cache") data.models = data.models.map(cacheMix);
     if (props.state === "empty")
       return { ...data, totals: emptyAnalyticsTotals(), models: [], daily: [], agents: [], providerDaily: [] };
     return data;
@@ -78,6 +121,13 @@ function UsageStory(props: {
     </PlatformProvider>
   );
 }
+function cacheMix<Row extends AnalyticsModel>(row: Row, index: number): Row {
+  const input = (row.uncachedInput ?? 0) + (row.cachedInput ?? 0);
+  if (index === 0)
+    return { ...row, cachedInput: input * 0.9, uncachedInput: input * 0.05, cacheCreation: input * 0.05 };
+  if (index === 1) return { ...row, cachedInput: input * 0.2, uncachedInput: input * 0.8, cacheCreation: 0 };
+  return { ...row, cachedInput: null, incompleteRecords: 1 };
+}
 const GB = 1024 ** 3;
 
 function machineMetrics(load: "normal" | "high"): MachineMetrics {
@@ -106,9 +156,14 @@ export const Loading: Story = { args: { state: "loading" } };
 export const ErrorState: Story = { args: { state: "error" } };
 export const Unsupported: Story = { args: { state: "unsupported" } };
 
+export const Savings: Story = { args: { state: "savings" } };
+export const SavingsOneProvider: Story = { args: { state: "savingsOne" } };
+export const SavingsManyProviders: Story = { args: { state: "savingsMany" } };
+
 export const Narrow: Story = { args: { narrow: true } };
 export const LargeNumbers: Story = { args: { state: "large" } };
 export const SmallCosts: Story = { args: { state: "small" } };
+export const CacheHitRates: Story = { args: { state: "cache" } };
 export const LongModelNames: Story = { args: { state: "long", narrow: true } };
 
 export const SingleAgent: Story = { args: { agentId: "chief" } };

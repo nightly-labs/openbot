@@ -86,7 +86,7 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "Quand {model} atteint sa limite d’utilisation avant que {name} commence à écrire, {name} vous demande quel modèle utiliser.",
   "agentSettings.backupModels.introAutomatic":
-    "Quand {model} atteint sa limite d’utilisation, {name} passe au premier modèle disponible dans l’ordre. {name} change aussi de modèle quand {model} échoue sur une erreur du fournisseur avant que {name} commence à écrire.",
+    "Quand {model} atteint sa limite d’utilisation ou de dépenses, {name} passe au premier modèle disponible dans l’ordre. {name} change aussi de modèle quand {model} échoue sur une erreur du fournisseur avant que {name} commence à écrire.",
   "agentSettings.backupModels.ask": "Demander avant de changer",
   "agentSettings.backupModels.order": "Ordre",
   "agentSettings.backupModels.listLabel": "Modèles de secours, dans l’ordre",
@@ -98,6 +98,7 @@ export const messages = {
   "agentSettings.backupModels.remove": "Retirer {model}",
   "agentSettings.backupModels.limited": "Limite d’utilisation atteinte · ignoré",
   "agentSettings.backupModels.unavailable": "Indisponible pour le moment · ignoré",
+  "agentSettings.backupModels.workspaceOnly": "Incompatible avec Espace de travail seul · ignoré",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
   "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":
@@ -107,6 +108,18 @@ export const messages = {
   "agentSettings.groups.does": "Actions",
   "agentSettings.groups.rules": "Règles",
   "agentSettings.saveFailed": "Impossible d’enregistrer les réglages de l’agent.",
+  "agentSettings.voice.title": "Voix",
+  "agentSettings.voice.default": "Par défaut",
+  "agentSettings.voice.female": "Féminine",
+  "agentSettings.voice.male": "Masculine",
+  "agentSettings.voice.other": "Autres",
+  "agentSettings.voice.liveFor": "Conversation vocale de {name}",
+  "agentSettings.voice.spokenFor": "Réponses parlées de {name}",
+  "agentSettings.voice.list.title": "Voix des agents",
+  "agentSettings.voice.list.search": "Rechercher des agents",
+  "agentSettings.voice.list.distinct": "Donner une voix différente à chaque agent",
+  "agentSettings.voice.list.noMatch": "Aucun agent ne correspond.",
+  "agentSettings.voice.list.saveFailed": "Impossible d’enregistrer les voix des agents. Réessayez.",
 
   "agentSettings.name": "Nom",
   "agentSettings.nameLabel": "Nom de l’agent",
@@ -247,6 +260,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "Mémoire OpenBot",
   "agentSettings.builtinMemory.description":
     "L’agent enregistre et lit ses propres souvenirs. Désactivez-la pour utiliser seulement une app de mémoire, comme Mem0. Les souvenirs enregistrés restent.",
+  "agentSettings.memorySource.title": "Mémoire",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "Désactivée",
+  "agentSettings.memorySource.account": "Compte {name}",
+  "agentSettings.memorySource.signedIn": "Connecté",
+  "agentSettings.memorySource.signIn": "Se connecter",
+  "agentSettings.memorySource.signingIn": "Connexion",
+  "agentSettings.memorySource.signInTitle": "Se connecter à {name} pour {agent}",
+  "agentSettings.memorySource.signInDescription":
+    "{agent} enregistre et retrouve ses souvenirs dans votre compte {name}. Chaque agent utilise sa propre connexion. Les souvenirs enregistrés par OpenBot restent.",
+  "agentSettings.memorySource.readFailed": "Impossible de lire le réglage de mémoire.",
   "agentSettings.browserProfile.label": "Profil de navigateur",
   "agentSettings.browserProfile.shared": "Partagé",
   "agentSettings.browserProfile.agent": "Cet agent uniquement",

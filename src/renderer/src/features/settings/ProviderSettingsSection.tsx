@@ -52,9 +52,9 @@ import {
   type ProviderKeyApi,
 } from "@openbot/ui/features/settings/OpenCodeKeyDialog";
 import {
-  type ProviderClaudeCompactWindow,
   type ProviderClaudeUserSetup,
   type ProviderCommandCodeTasteLearning,
+  type ProviderCompactionSize,
   type ProviderDefaultChoice,
   type ProviderEnvironmentControl,
   type ProviderModelVisibilityControl,
@@ -69,15 +69,15 @@ import { ProviderSignInDialogs } from "../../components/ProviderSignInDialogs";
 import type { ProviderConnectionApi } from "../../components/provider-connection-api";
 import { useLayout } from "../../layout";
 import { createCustomProviderHostState } from "../custom-providers/custom-provider-host-state";
-import {
-  createProviderClaudeCompactWindow,
-  type ProviderClaudeCompactWindowSource,
-} from "./provider-claude-compact-window";
 import { createProviderClaudeUserSetup, type ProviderClaudeUserSetupSource } from "./provider-claude-user-setup";
 import {
   createProviderCommandCodeTasteLearning,
   type ProviderCommandCodeTasteLearningSource,
 } from "./provider-command-code-taste";
+import {
+  createProviderContextCompactionSizes,
+  type ProviderContextCompactionSizesSource,
+} from "./provider-context-compaction-sizes";
 import { createProviderEnvironment, type ProviderEnvironmentSource } from "./provider-environment";
 import { createHostDefaultProvider, type HostDefaultProviderSource } from "./provider-host-default";
 import { createProviderModelVisibility, type ProviderModelVisibilitySource } from "./provider-model-visibility";
@@ -124,7 +124,7 @@ interface ProviderSettingsSectionProps {
   promptCache?: ProviderPromptCache | undefined;
   claudeUserSetup?: ProviderClaudeUserSetup | undefined;
   commandCodeTasteLearning?: ProviderCommandCodeTasteLearning | undefined;
-  claudeCompactWindow?: ProviderClaudeCompactWindow | undefined;
+  compactionSize?: ((provider: AgentProviderId) => ProviderCompactionSize | undefined) | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
 }
@@ -303,7 +303,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
         promptCache={props.promptCache}
         claudeUserSetup={props.claudeUserSetup}
         commandCodeTasteLearning={props.commandCodeTasteLearning}
-        claudeCompactWindow={props.claudeCompactWindow}
+        compactionSize={props.compactionSize}
         environment={props.environment}
         modelVisibility={props.modelVisibility}
         footer={
@@ -325,7 +325,15 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
               )}
             </Show>
             <Show when={props.acpRegistry} keyed>
-              {(api) => <AcpRegistrySettings api={api} />}
+              {(api) => (
+                <AcpRegistrySettings
+                  api={api}
+                  takenAgentIds={[
+                    ...(props.takenAgentIds ?? []),
+                    ...(props.customAgents?.agents.map((agent) => agent.id) ?? []),
+                  ]}
+                />
+              )}
             </Show>
             <Show when={props.customAgents}>{(api) => <CustomAgentSettings api={api()} />}</Show>
             {props.detectionSettings}
@@ -546,7 +554,7 @@ export function HostProviderSettingsPanel(
     promptCache?: ProviderPromptCacheSource | undefined;
     claudeUserSetup?: ProviderClaudeUserSetupSource | undefined;
     commandCodeTasteLearning?: ProviderCommandCodeTasteLearningSource | undefined;
-    claudeCompactWindow?: ProviderClaudeCompactWindowSource | undefined;
+    compactionSizes?: ProviderContextCompactionSizesSource | undefined;
     providerEnvironment?: ProviderEnvironmentSource | undefined;
     modelVisibility?: ProviderModelVisibilitySource | undefined;
     hostDefaultProvider?: HostDefaultProviderSource | undefined;
@@ -569,8 +577,8 @@ export function HostProviderSettingsPanel(
     () => props.commandCodeTasteLearning,
     () => props.agentStatus,
   );
-  const claudeCompactWindow = createProviderClaudeCompactWindow(
-    () => props.claudeCompactWindow,
+  const compactionSize = createProviderContextCompactionSizes(
+    () => props.compactionSizes,
     () => props.agentStatus,
   );
   const environment = createProviderEnvironment(
@@ -649,7 +657,7 @@ export function HostProviderSettingsPanel(
         promptCache={promptCache()}
         claudeUserSetup={claudeUserSetup()}
         commandCodeTasteLearning={commandCodeTasteLearning()}
-        claudeCompactWindow={claudeCompactWindow()}
+        compactionSize={compactionSize()}
         environment={environment()}
         modelVisibility={modelVisibility()}
         detectionSettings={

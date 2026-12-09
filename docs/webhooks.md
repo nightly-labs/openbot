@@ -48,6 +48,22 @@ change it back to **Webhook**, the routine gets a new URL and a new secret.
 The URL also changes when you sign in to a different OpenBot account on the host. The secret stays
 the same. Copy the new URL into the sending service.
 
+### Use your own domain
+
+An owner or admin can show webhook URLs on their own domain, for example `hooks.example.com`. Put a
+reverse proxy with a valid TLS certificate on that domain. The proxy must send each request to
+`https://hooks.openbot.run` with the same path, headers and body. In the routine editor, select
+**Use your own domain** under the URL, type the domain and press **Save**.
+
+Before it saves, the host sends two unsigned test requests through the domain to
+`/v1/webhooks/openbot-domain-check`. Signal must answer `415` to the first (`text/plain`) and `401`
+to the second (`application/json`). If the domain does not answer, or the answers are different,
+the domain is not saved. After a save, the URL of each webhook routine, channel routine and workflow
+webhook trigger on that server uses the domain. The route IDs and secrets do not change. Copy the new
+URLs into the senders. The old URLs on `hooks.openbot.run` continue to work.
+
+To go back to the default URLs, select **Change domain**, clear the field and press **Save**.
+
 ### Send a test event
 
 In the routine editor, select **Send test event**. The host makes an event that matches the event
@@ -192,6 +208,11 @@ The body must be a JSON object with a `type` string. OpenBot reads the request a
 | `type` | The `type` field of the body. |
 | `occurredAt` | The `timestamp` field of the body when it is a date string, otherwise the receipt time. |
 | `data` | The complete body. A filter reads it from the root, for example `/metadata/trigger_slug` for a Composio trigger. |
+
+Some senders, such as AgentMail, always send `"type": "event"` and put the event name in an
+`event_type` field. When the body has an `event_type` string, the event type of the routine can
+be equal to `type` or to `event_type`. For example, `message.received` and `event` both match an
+AgentMail `message.received` event. The run and the history keep the value of `type`.
 
 The responses and the retry rules are the same as for the OpenBot format, with one difference: when
 the host saves the event, the relay answers `200`, not `202`. Some senders, such as Composio, accept

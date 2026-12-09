@@ -24,6 +24,7 @@ import { useDirectMessages } from "./features/conversation/direct-messages-conte
 import { WorkspaceConversation } from "./features/conversation/WorkspaceConversation";
 import { WorkspaceDirectConversation } from "./features/conversation/WorkspaceDirectConversation";
 import { useCustomAgentUsagePolling } from "./features/custom-agents/custom-agent-usage-polling";
+import { serverHasDashboard } from "./features/dashboard/dashboard-access";
 import { serverHasEmail } from "./features/email/email-access";
 import { serverHasStorage } from "./features/files/storage-usage";
 import { WorkspaceServerOnboarding } from "./features/onboarding/WorkspaceServerOnboarding";
@@ -36,7 +37,7 @@ import { renewServerPlan } from "./features/servers/server-actions";
 import { serverCanAdminister } from "./features/servers/server-capabilities";
 import { createServerConnectionToast } from "./features/servers/server-connection-toast";
 import { useServerScope } from "./features/servers/server-scope";
-import { followsServerUpdate, ServerUpdateDialogHost } from "./features/servers/server-update-flow";
+import { followsServerUpdate, ServerUpdateDialogHost, serverUpdateBadge } from "./features/servers/server-update-flow";
 import { useServers } from "./features/servers/servers-context";
 import { serversPort } from "./features/servers/servers-port";
 import { WorkspaceServerRail } from "./features/servers/WorkspaceServerRail";
@@ -65,6 +66,7 @@ export function WorkspaceShell(props: {
   const platform = usePlatform();
   const chatWindow = platform.chatWindow !== null;
   const emailWindow = platform.emailWindow;
+  const dashboardWindow = platform.dashboardWindow;
   const secondaryWindow = platform.secondaryWindow;
   const { sourceText, t, errorMessage } = useText();
   const scope = useServerScope();
@@ -138,6 +140,24 @@ export function WorkspaceShell(props: {
       },
     );
   }
+  if (dashboardWindow) {
+    createEffect(
+      () => t("dashboard.page.title"),
+      (title) => {
+        document.title = title;
+      },
+    );
+    createEffect(
+      () => {
+        if (!serversLoaded()) return false;
+        const server = servers().find((candidate) => candidate.id === dashboardWindow.serverId);
+        return server === undefined || (!!server.compatibility?.hostAppVersion && !serverHasDashboard(server));
+      },
+      (closed) => {
+        if (closed) window.close();
+      },
+    );
+  }
   const tasksSupported = () => activeServerSupportsCapability(AGENT_TASKS_CAPABILITY);
   createEffect(
     () => {
@@ -180,6 +200,16 @@ export function WorkspaceShell(props: {
       if (unsupported) usage.closeUsage();
     },
   );
+  createEffect(
+    () => {
+      const server = activeServer();
+      if (dashboardWindow || usage.state.serverId === null || usage.state.view !== "dashboard") return false;
+      return !!server?.compatibility?.hostAppVersion && !serverHasDashboard(server);
+    },
+    (unsupported) => {
+      if (unsupported) usage.closeUsage();
+    },
+  );
   const paywall = createServerPaywall({
     server: activeServer,
     subscribe: (request) => serversPort().hostedServers.openCustomCheckout(request),
@@ -187,6 +217,15 @@ export function WorkspaceShell(props: {
     errorMessage: (error) => errorMessage(error, t("server.paywall.checkoutFailed")),
   });
   const fullScreenServer = () => planScreenShown() || paywall.server() !== null;
+  const sidebarShown = () => !secondaryWindow && !fullScreenServer();
+  const topRowControls = () => {
+    const server = activeServer();
+    return {
+      history: sidebarShown(),
+      toggle: sidebarShown(),
+      update: sidebarShown() && server !== undefined && serverUpdateBadge(server.id) !== null,
+    };
+  };
   const blockedRemoteServer = createMemo(() => {
     const paywallServer = paywall.server();
     if (paywallServer) return paywallServer;
@@ -392,6 +431,7 @@ export function WorkspaceShell(props: {
   const frameClass = () => {
     if (chatWindow) return "app-frame-chat-window";
     if (emailWindow) return "app-frame-email-window";
+    if (dashboardWindow) return "app-frame-dashboard-window";
     return windowAgentDock() ? "app-frame-agent-dock" : undefined;
   };
 
@@ -433,6 +473,7 @@ export function WorkspaceShell(props: {
           planDeletesAt={planDeletesAt}
           onRenewPlan={renewServerPlan}
           windowPage={windowPage.page()}
+          topRowControls={topRowControls()}
           left={
             <Show when={!secondaryWindow}>
               <WorkspaceServerRail />

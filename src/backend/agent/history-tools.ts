@@ -177,9 +177,9 @@ function unknownReference(argument: "messageId" | "before", input: string): z.Zo
 }
 
 function readContent(message: ConversationMessage | undefined): string {
-  return JSON.stringify(
-    message?.exchange ? { ...message, exchange: { ...message.exchange, deliveries: [] } } : message,
-  );
+  if (!message) return JSON.stringify(message);
+  const { delivery: _delivery, ...content } = message;
+  return JSON.stringify(content.exchange ? { ...content, exchange: { ...content.exchange, deliveries: [] } } : content);
 }
 
 export function isHistoryBrowse(tool: string, args: unknown): boolean {
@@ -245,6 +245,8 @@ interface HistoryEntry {
   sentTo?: string[];
   createdAt: string;
   answeredBy?: { id: string; name: string };
+  status?: "interrupted" | "failed";
+  questionStatus?: "answered" | "cancelled" | "expired" | "unresolved";
   text: string;
   offset: number;
   nextOffset: number | null;
@@ -455,7 +457,9 @@ export class HistoryTools {
     const scanLimit = search ? SEARCH_SCAN_ROWS : limit;
     const selection = {
       outgoing: true,
+      notices: true,
       acrossResets: true,
+      activeUserMessages: true,
       limit: read?.messageId ? 1 : scanLimit + 1,
       ...(cursor ? { before: cursor.anchorMessageId } : beforeMessageId ? { before: beforeMessageId } : {}),
       ...(read?.messageId ? { messageId: read.messageId } : {}),
@@ -525,6 +529,10 @@ export class HistoryTools {
         createdAt: message.createdAt,
         ...(answeredBy ? { answeredBy: { id: answeredBy.id, name: redact(answeredBy.name) } } : {}),
         ...(row.beforeReset ? { beforeNewChat: true as const } : {}),
+        ...(message.status === "interrupted" || message.status === "failed" ? { status: message.status } : {}),
+        ...(message.questionPrompt
+          ? { questionStatus: message.questionPrompt.resolution?.status ?? ("unresolved" as const) }
+          : {}),
         text: excerpt,
         offset,
         nextOffset: offset + excerpt.length < text.length ? offset + excerpt.length : null,
@@ -603,7 +611,9 @@ export class HistoryTools {
         store.database.readAgentHistory(agentId, threadId, {
           messageId: entry.messageId,
           outgoing: true,
+          notices: true,
           acrossResets: true,
+          activeUserMessages: true,
           limit: 1,
         }),
       );

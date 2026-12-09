@@ -614,7 +614,7 @@ export function seatbeltProfile(
   );
   const locks = unique((state.lockFolders ?? []).flatMap(realPaths)).map((path) => `(literal ${sbplString(path)})`);
   const lockFiles = unique((state.lockFilesIn ?? []).flatMap(realPaths)).flatMap((folder) => [
-    `(regex ${sbplString(`^${regexText(folder)}/(.+/)?\\.[A-Za-z0-9_-]+\\.lock$`)})`,
+    `(regex ${sbplString(`^${regexText(folder)}/(.+/)?\\.(-|[A-Za-z0-9_])+\\.lock$`)})`,
     `(regex ${sbplString(`^${regexText(folder)}/(.+/)?\\.leases(/[^/]+)?$`)})`,
   ]);
   const inProjects = state.protectedInProjects;

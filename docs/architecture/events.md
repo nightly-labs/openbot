@@ -261,6 +261,16 @@ owner or admin changes a Slack node (`route-workflows.ts`).
   such as Composio and Svix, make their own secret. The host encrypts the value in the same column as
   a secret that it made, so no migration is necessary. The answer is empty. For a host without the
   capability, the editor and the chat card leave out the button.
+- Remote hosts with `webhook-domain-v1` (`WEBHOOK_DOMAIN_ROUTES`) also read and set the custom
+  webhook domain of the host (`HostEventsService.getWebhookDomain` and `setWebhookDomain`). Both
+  routes need a host administrator. The host normalizes the domain (`normalizeWebhookDomain`: a
+  public DNS name, no scheme, port, path or private top label), checks it with two unsigned requests
+  through the domain (Signal answers `415` for `text/plain` and `401` for `application/json`), saves it
+  in `openbot-webhook-domain-v1.json`, and runs `syncRoutes({ all: true })`. `WebhookRelay` then
+  builds every URL as `https://<domain>/v1/webhooks/<routeId>`. The domain needs the user's own proxy
+  to Signal: Signal has no certificate for it. `null` clears the domain. For a host without the
+  capability, the editor leaves out the domain field. Mobile shows the URL that the host gives and
+  does not change the domain.
 - Remote hosts with `webhook-agent-secret-v1` (`WEBHOOK_AGENT_SECRET_ROUTES`) also give a new secret
   of an agent routine to that agent (`HostEventsService.giveSecretToAgent`). Under the write lock,
   the host makes a secret, replaces the routine secret, and then saves the secret as an API key of
@@ -275,7 +285,9 @@ owner or admin changes a Slack node (`route-workflows.ts`).
 - Signal accepts the `X-OpenBot-*` headers, or the Standard Webhooks `webhook-*` or `svix-*`
   headers. It relays a Standard Webhooks request only to an ingress socket whose hello lists
   `standard-webhooks` in `webhookFormats`; for an older host it answers `401`. The host checks the
-  `v1` signature (`verifyStandardWebhookSignature`) and uses the complete body as `data`.
+  `v1` signature (`verifyStandardWebhookSignature`) and uses the complete body as `data`. A
+  routine event type also matches the top-level `event_type` string of the body
+  (`ReceivedWebhookEvent.alternateEventType`); the stored and shown type stays `type`.
 - Released schedule-only routine views do not show webhook routines. Their delete and test routes
   answer "routine gone" for a webhook routine, because they have no administrator check. Only a
   schedule routine writes a conversation event.

@@ -87,7 +87,7 @@
   }
 
   .image-generation-stage {
-    width: 100%;
+    width: var(--image-generation-width, 100%);
   }
 }
 
@@ -660,6 +660,10 @@
   user-select: text;
 
   unicode-bidi: plaintext;
+}
+
+.composer-editor-surface[dir="rtl"] {
+  unicode-bidi: isolate;
 }
 
 .composer-editor-surface[aria-disabled="true"] {

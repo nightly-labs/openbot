@@ -196,8 +196,8 @@ async function main() {
     listedTransfers?.[0],
   );
   check(
-    "the host list and the transfers take one D1 batch of two statements",
-    listedCounts.batches === 1 && listedCounts.statements === 2,
+    "the host list and the transfers take one D1 statement",
+    listedCounts.batches === 0 && listedCounts.statements === 1,
     listedCounts,
   );
   const plan = transferQuery
@@ -241,11 +241,11 @@ async function main() {
   resetCounts(counts);
   const stranger = await Effect.runPromise(plane.listHostsWithTransfers(authUser("user-none", "none@example.test")));
   check(
-    "an account with no servers and no transfers reads the replica batch, then only the host list on the primary",
+    "an account with no servers and no transfers reads the replica statement, then only the host list on the primary",
     stranger.hosts.length === 0 &&
       stranger.pendingIncomingTransfers.length === 0 &&
-      counts.batches === 1 &&
-      counts.statements === 3,
+      counts.batches === 0 &&
+      counts.statements === 2,
     { batches: counts.batches, statements: counts.statements },
   );
 

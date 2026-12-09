@@ -103,6 +103,7 @@ function commandRead(input: ChannelCommand, creating: boolean, listed: boolean, 
 
 const KEPT_PAGES = 6;
 const CHANGE_READ_GAP_MS = 250;
+const SENT_MESSAGE_WAIT_MS = 5000;
 
 export function createChannelsController(env: ChannelsEnvironment) {
   const [state, setState] = createStore<ChannelsState>({
@@ -312,6 +313,8 @@ export function createChannelsController(env: ChannelsEnvironment) {
           Object.assign(state.page, { channel: page.channel, throughSequence: page.throughSequence });
           if (page.waits === undefined) delete state.page.waits;
           else state.page.waits = page.waits;
+          if (page.startingTaskIds === undefined) delete state.page.startingTaskIds;
+          else state.page.startingTaskIds = page.startingTaskIds;
           if (merged.takeFetchedCursor) takeOlderWindow(state.page, page);
         } else if (withPage || !selectedExists) state.page = page;
         if (withPage || !selectedExists) state.loading = false;
@@ -446,6 +449,49 @@ export function createChannelsController(env: ChannelsEnvironment) {
     return page?.channel.id === input.channelId && (before === null || page.throughSequence > before)
       ? page
       : port.agent.readChannel({ channelId: input.channelId });
+  }
+  function laterSentMessage(channelId: string, find: (page: ChannelPage) => string | null): Promise<string | null> {
+    const account = env.scopeKey();
+    const port = env.port();
+    return new Promise((resolve) => {
+      let done = false;
+      let checking = false;
+      let checkAgain = false;
+      const finish = (messageId: string | null) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        changeListeners.delete(onChanged);
+        resolve(messageId);
+      };
+      const check = () => {
+        if (done) return;
+        if (disposed || account !== env.scopeKey()) {
+          finish(null);
+          return;
+        }
+        if (checking) {
+          checkAgain = true;
+          return;
+        }
+        checking = true;
+        checkAgain = false;
+        void port.agent
+          .readChannel({ channelId })
+          .then(find, () => null)
+          .then((messageId) => {
+            checking = false;
+            if (messageId) finish(messageId);
+            else if (checkAgain) check();
+          });
+      };
+      const onChanged = (changed: string | null) => {
+        if (changed === null || changed === channelId) check();
+      };
+      const timer = setTimeout(() => finish(null), SENT_MESSAGE_WAIT_MS);
+      changeListeners.add(onChanged);
+      check();
+    });
   }
   async function loadClosedTasks(channelId: string, sequences: readonly number[], account: string) {
     let covered = Number.POSITIVE_INFINITY;
@@ -753,6 +799,7 @@ export function createChannelsController(env: ChannelsEnvironment) {
     },
     command,
     send,
+    laterSentMessage,
     perform,
     loadOlder,
     close: () => {

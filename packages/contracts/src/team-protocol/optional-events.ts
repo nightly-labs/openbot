@@ -5,6 +5,8 @@ import { type AgentNotificationLevelsEvent, agentNotificationLevelsEvent } from 
 import { type AgentSessionSettingsEvent, agentSessionSettingsEvent } from "./agent-session-settings-v1";
 import { withAgentTaskEventUiBlocks } from "./agent-task-ui-blocks-v1";
 import { type AgentTasksEvent, agentTasksEvent } from "./agent-tasks-v1";
+import { type AgentThreadReadsEvent, agentThreadReadsEvent } from "./agent-thread-reads-events-v1";
+import { type AgentVoicesEvent, agentVoicesEvent } from "./agent-voices-v1";
 import { type BrowserElementNotesEvent, browserElementNotesEvent } from "./browser-element-notes-v1";
 import { type BrowserHttpSignInEvent, browserHttpSignInEvent } from "./browser-http-sign-in-v1";
 import { type BrowserPageStateEvent, browserPageStateEvent } from "./browser-page-state-v1";
@@ -14,7 +16,9 @@ import { type BrowserUserControlEvent, browserUserControlEvent } from "./browser
 import { type ChannelEvent, channelEvent } from "./channels-v1";
 import { type ChatColorsEvent, chatColorsEvent } from "./chat-colors-v1";
 import { type ClientBrowserCommandEvent, clientBrowserCommandEvent } from "./client-browser-v1";
+import { withAgentTaskDeltaItemType } from "./conversation-delta-item-type-v1";
 import { type CrmEvent, crmEvent } from "./crm-v1";
+import { type DashboardEvent, dashboardEvent } from "./dashboard-v1";
 import {
   type EmailEvent,
   type EmailSyncEvent,
@@ -32,8 +36,10 @@ import { type MachineAlertEvent, machineAlertEvent } from "./machine-resources-v
 import { type MessagePinsEvent, messagePinsEvent } from "./message-pins-v1";
 import { type ModelSwitchErrorEvent, modelSwitchErrorEvent } from "./model-switch-error-v1";
 import { type NearWalletEvent, nearWalletEvent } from "./near-wallet-v1";
+import { type NotificationRulesEvent, notificationRulesEvent } from "./notification-rules-v1";
 import { type OpenBotCreditsEvent, openBotCreditsEvent } from "./openbot-credits-events-v1";
 import { withAgentTaskEventPromptMultiSelect } from "./prompt-multi-select-v1";
+import { type ProviderAccountsEvent, providerAccountsEvent } from "./provider-accounts-events-v1";
 import { type QuietTurnCompletedEvent, quietTurnEvent } from "./quiet-turn-v1";
 import { type RemoteChatContentEvent, remoteChatContentEvent } from "./remote-chat-content-v1";
 import { type RoutineFlowsEvent, routineFlowsEvent } from "./routine-flows-v1";
@@ -57,7 +63,10 @@ export type OptionalTeamEvent =
   | AgentColorsEvent
   | AgentHiddenEvent
   | AgentNotificationLevelsEvent
+  | NotificationRulesEvent
   | AgentSessionSettingsEvent
+  | AgentVoicesEvent
+  | AgentThreadReadsEvent
   | ChatColorsEvent
   | ClientBrowserCommandEvent
   | BrowserElementNotesEvent
@@ -68,6 +77,7 @@ export type OptionalTeamEvent =
   | BrowserUserControlEvent
   | AgentTasksEvent
   | ChannelEvent
+  | DashboardEvent
   | HostAppearanceEvent
   | RemoteChatContentEvent
   | HostRestartEvent
@@ -78,6 +88,7 @@ export type OptionalTeamEvent =
   | MessagePinsEvent
   | ModelSwitchErrorEvent
   | OpenBotCreditsEvent
+  | ProviderAccountsEvent
   | SidebarPinsEvent
   | SidebarFoldersEvent
   | SkillsEvent
@@ -99,6 +110,7 @@ export type OptionalTeamEvent =
 export interface OptionalTeamEventOptions {
   agentTaskUiBlocks?: boolean;
   promptMultiSelect?: boolean;
+  deltaItemType?: boolean;
 }
 
 export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOptions): OptionalTeamEvent | null {
@@ -107,7 +119,9 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     agentColorsEvent(value) ??
     agentHiddenEvent(value) ??
     agentNotificationLevelsEvent(value) ??
+    notificationRulesEvent(value) ??
     agentSessionSettingsEvent(value) ??
+    agentVoicesEvent(value) ??
     chatColorsEvent(value) ??
     clientBrowserCommandEvent(value) ??
     browserElementNotesEvent(value) ??
@@ -118,6 +132,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     browserUserControlEvent(value) ??
     agentTasksEvent(value) ??
     channelEvent(value) ??
+    dashboardEvent(value) ??
     hostAppearanceEvent(value) ??
     remoteChatContentEvent(value) ??
     hostRestartEvent(value) ??
@@ -128,11 +143,13 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     messagePinsEvent(value) ??
     modelSwitchErrorEvent(value) ??
     openBotCreditsEvent(value) ??
+    providerAccountsEvent(value) ??
     sidebarPinsEvent(value) ??
     sidebarFoldersEvent(value) ??
     skillsEvent(value) ??
     quietTurnEvent(value) ??
     userAnswerTurnEvent(value) ??
+    agentThreadReadsEvent(value) ??
     routineThreadTurnEvent(value) ??
     routineFlowsEvent(value) ??
     usageCreditsEvent(value) ??
@@ -146,7 +163,11 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     emailSyncEvent(value) ??
     emailTemplatesEvent(value);
   const withBlocks = event && options?.agentTaskUiBlocks ? withAgentTaskEventUiBlocks(event, value) : event;
-  return withBlocks && options?.promptMultiSelect ? withAgentTaskEventPromptMultiSelect(withBlocks, value) : withBlocks;
+  const withMultiSelect =
+    withBlocks && options?.promptMultiSelect ? withAgentTaskEventPromptMultiSelect(withBlocks, value) : withBlocks;
+  return withMultiSelect && options?.deltaItemType
+    ? withAgentTaskDeltaItemType(withMultiSelect, value)
+    : withMultiSelect;
 }
 
 export function optionalTeamEventToCurrent(event: OptionalTeamEvent) {

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   type AgentModelOption,
   type AgentSummary,
-  agentMemoryEnabled,
+  agentOpenBotMemoryActive,
   type ConversationMessage,
   isContextResetMarker,
   SKILL_SUGGESTION_NAME_CHARACTERS,
@@ -364,7 +364,7 @@ export class MemoryReview {
       if (!excerpt.some((message) => message.author === "user")) return yield* this.#saveCursor(conversation);
       const agent = options.listAgents().find((candidate) => candidate.id === agentId);
       if (!agent || options.stopping()) return;
-      const memoryEnabled = agentMemoryEnabled(agent);
+      const memoryEnabled = agentOpenBotMemoryActive(agent);
       if (!memoryEnabled && !this.#skillLearningOn()) return yield* this.#saveCursor(conversation);
       const model = backgroundModel(agent, yield* options.models(agent));
       if (options.stopping()) return;

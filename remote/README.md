@@ -152,6 +152,21 @@ and posts a document to `/v1/telegram/uploads/<token>`. These tokens are signed,
 minutes, and an upload token works once. Signal does not store or log an update or a file, except
 for the sealed queue of a hosted server that sleeps.
 
+## Google token requests
+
+Google's MCP servers (Gmail, Drive, Docs, Sheets, Slides, Calendar) need a sign-in app with a client secret.
+OpenBot has one, and only Signal has its secret. `GOOGLE_OAUTH_CLIENTS` is a comma-separated list of
+`<client ID>:<client secret>`, because the production and development apps share Signal. A malformed
+value turns off only this route, which then answers 503.
+
+A host posts JSON to `/v1/google/oauth/token` with its remote host ticket as the bearer: a code
+exchange (`authorization_code`, with the PKCE verifier and a `http://127.0.0.1:<port>/mcp-auth`
+redirect) or a refresh (`refresh_token`). Signal checks the ticket, allows 30 requests a minute for
+each host, adds the client secret, and returns Google's status and body with `Cache-Control:
+no-store`. It does not store or log the request, the code, a token or Google's answer. The MCP
+traffic goes from the host to Google directly. `GOOGLE_OAUTH_TOKEN_URL` replaces Google's token
+endpoint for a test.
+
 ## Sleeping hosted servers
 
 All messaging platforms share one path (`src/ingress-queue.ts`). For an event whose route has no
@@ -207,6 +222,15 @@ A machine with 4 vCPUs has only 4 workers, so 8192 connections for each worker h
 (`ls /proc/<worker pid>/fd | wc -l`) is near 8192, set `worker_connections 32768` and
 `worker_rlimit_nofile 65535`.
 
+Also set `worker_shutdown_timeout` at the top level of `/etc/nginx/nginx.conf`. A reload keeps the old
+workers until their last WebSocket closes, and each old generation keeps about 200 MB for each worker.
+On a 6 GB home, 3 old generations filled the memory, and the kernel stopped Signal (sg, 2026-12-04
+06:24 UTC). Give each home a different value, so that the old sockets of all homes do not close in the
+same minute: sg `30m`, au `40m`, us `50m`, signal2 `60m`, sfo `70m`, jp `80m`, signal1 `90m`, br `100m`. The value applies only to
+workers that start after it: the reload that adds it keeps the workers of the old configuration until
+you stop them with `kill -TERM <pid>` (only processes that show `nginx: worker process is shutting
+down`).
+
 One source address can open only one connection to the same address and port for each local port, so
 the Linux default port range (32768-60999) limits each hop to about 28,000 connections to Signal.
 On a slots home, Nginx connects to Bun directly, and the configuration spreads these connections over
@@ -232,6 +256,11 @@ set `net.ipv4.ip_local_port_range = 32768 60999` and an empty `ip_local_reserved
 the file. The coturn relay range (16384-65535) already shares ports with the default range; coturn
 tries another port when one is in use.
 
+For capacity, idle Signal sockets use about 14 MB of memory for each 1,000 sockets. The first limit
+is CPU: Bun runs Signal on one thread, so measure the CPU of the process over 60 s
+(`/proc/<pid>/stat`). Count the sockets from the file descriptors of the process, not from
+`openbot_remote_peer_connections`, which counts peers.
+
 Before you reload Nginx with `proxy_bind`, make sure that Signal accepts a connection from another
 loopback address: `curl -fsS --interface 127.0.0.2 http://127.0.0.1:8081/health/live` (use the
 Signal port of the machine).
@@ -240,10 +269,15 @@ The configurations in `nginx/signal.openbot.run.conf` and `nginx/hooks.openbot.r
 from the ACME volume. `hooks.openbot.run` needs its name in `ACME_EXTRA_DOMAINS` (see
 [Hooks name](../docs/remote-session-deployment.md#hooks-name)). Install
 `openbot-remote-nginx-reload.path` and `openbot-remote-nginx-reload.service` into `/etc/systemd/system/` as
-well. The unit reloads Nginx after the certificate is renewed:
+well, and `openbot-remote-cert-changed` into `/usr/local/sbin/`. The unit reloads Nginx after the
+certificate is renewed. The ACME container sets the group and mode of the certificate every 12 hours,
+and this starts the path unit also when the certificate did not change. The script compares the
+certificate with the one of the last reload, so that the unit reloads Nginx only for a new certificate:
 
 ```sh
+sudo install -m 755 remote/nginx/openbot-remote-cert-changed /usr/local/sbin/
 sudo cp remote/nginx/openbot-remote-nginx-reload.* /etc/systemd/system/
+sudo /usr/local/sbin/openbot-remote-cert-changed --record
 sudo systemctl daemon-reload
 sudo systemctl enable --now openbot-remote-nginx-reload.path
 ```
@@ -352,7 +386,12 @@ A browser allocates for each network interface and for each TURN URL (UDP, TCP a
 peers, also when the connection does not use the relay. Production had about 4 allocations for each
 peer connection. When the relay is full, coturn refuses each new allocation with 486, and every
 connection that needs a relay fails. The `signal_capacity` analytics event shows the allocations of
-each relay every 5 minutes.
+each relay every 5 minutes. coturn `simple-log` does not log the 486, so the log cannot show when the
+relay became full. Use `/health/turn` (503 `turn_full`) or `turn_total_allocations` on
+`127.0.0.1:9641/metrics`.
+
+After a coturn restart, about 10 minutes of `check_stun_auth: Cannot find credentials` lines is
+normal: direct paths that stay keep the expired credentials of their last gathering.
 
 Production uses `turn2.openbot.run` on the second Signal machine as the second relay; see
 [the deployment procedure](../docs/remote-session-deployment.md#second-signal-machine).
@@ -363,6 +402,11 @@ Some networks (hotels, offices, schools, some countries) allow only TCP 80 and 4
 URLs on 3478 and 5349 fail, and a connection that needs a relay fails with `webrtc/ice/failed`.
 `TURN_TLS_PORT=443` makes Signal give `turns:<relay>:443` in place of `turns:<relay>:5349`. The number
 of URLs, and so of allocations, does not change. The default stays 5349.
+
+The remote desktop streamer on the host uses the same three URLs. It builds with the OpenBot patch of
+webrtc-rs (`vendor/remote-desktop/patches/webrtc-rs-0.17.1-openbot.patch`), which adds TURN over TCP
+and TLS. It makes one allocation for each URL. Before this patch it used only the UDP URL, so a host
+on a network that blocks UDP to the relay had no relay for its screen.
 
 Signal gives one port for all its relays, so set 443 only when the machine of each relay in
 `TURN_HOST` and `TURN_EXTRA_HOSTS` has this setup:
@@ -389,7 +433,15 @@ Signal gives one port for all its relays, so set 443 only when the machine of ea
    ```
 
    nginx then gives the client address in `$remote_addr` and `X-Forwarded-For` as before.
+   An in-place package upgrade of nginx with the stream module can leave nginx stopped, and
+   `Restart=on-failure` does not start it again after a clean stop. Add
+   `/etc/systemd/system/nginx.service.d/restart.conf` with `[Service]`, `Restart=always` and
+   `RestartSec=5`, then `systemctl daemon-reload`. After an nginx package upgrade, check
+   `systemctl is-active nginx`.
 3. `nginx -t`, then `systemctl reload nginx`. If the reload fails, nginx keeps the old configuration.
+   `nginx -t` can pass while the reload fails, for example when a `limit_req_zone` keeps its name
+   with a new key. After each reload, look for a new `[emerg]` line in `/var/log/nginx/error.log`
+   and check the listeners with `ss -ltn`.
 4. Check `/health/ready` and `/health/turn` on the machine, and that the access log shows client
    addresses, not `127.0.0.1`. Then allocate through 443 without changing a client. On the machine,
    from a checkout of the release:

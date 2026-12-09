@@ -6,10 +6,11 @@ import {
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
-import { Cause, Duration, Effect, Schema } from "effect";
+import { Cause, Clock, Duration, Effect, Schema } from "effect";
 import { type AgentProvider, MissingPiSessionError, RequestTimeoutError } from "../agent-client";
 import type { AgentStore } from "../agent-store";
 import { mergeConversationSnapshots } from "../conversation-snapshots";
+import { FIRST_RETENTION_PRUNE_CURSOR, type RetentionPruneCursor } from "../database/retention-pruner";
 import { causeHelpers, reportOriginalFailure } from "../effect-boundary";
 import { LineTooLongError } from "../jsonl";
 import type { DeliveryContext, MailboxStore } from "../mailbox-store";
@@ -26,6 +27,7 @@ import { markIncompleteMediaGeneration } from "./image-generation";
 import type { MailboxSync } from "./mailbox-sync";
 import { nearPaymentText } from "./near-payment-message";
 import { earlierPlanOf, type PlanContinuation } from "./plan-continuation";
+import { closedQuestionTitle } from "./prompts";
 import type { ProviderRuntime } from "./provider-runtime";
 import { answeredRequestId } from "./routine-quiet-runs";
 import { stopRunningSubagents } from "./subagent-updates";
@@ -38,8 +40,13 @@ const logger = createOpenBotLogger("provider-history");
 const eventLogger = createOpenBotLogger("thread-event-compaction");
 const THREAD_EVENT_COMPACTION_INTERVAL = Duration.hours(6);
 const THREAD_EVENT_COMPACTION_START_DELAY = Duration.minutes(1);
+const RETENTION_PRUNE_PAUSE = Duration.millis(5);
+const RETENTION_PRUNE_REST = 9;
 const SEARCH_BACKFILL_BATCH_SIZE = 100;
 const SEARCH_BACKFILL_MIN_PAUSE_MS = 25;
+const SEARCH_BACKFILL_START_DELAY = Duration.seconds(10);
+const SEARCH_BACKFILL_FIRST_RETRY_MS = 1_000;
+const SEARCH_BACKFILL_MAX_RETRY_MS = 5 * 60_000;
 
 export interface BootRecoveryHooks {
   executionThreads?(): Array<{ id: string; threadId: string; channelId?: string }>;
@@ -48,12 +55,14 @@ export interface BootRecoveryHooks {
   deliverySettled?(deliveryId: string, terminal: "completed" | "failed" | "interrupted"): void;
   taskOpen(taskId: string): boolean;
   quietRoutineDelivery(deliveryId: string): boolean;
+  redactModelText(text: string): string;
   quietRunDelivery(deliveryId: string): boolean;
   isRoutineThread(threadId: string): boolean;
   emitError(code: string, error: unknown, agentId?: string): void;
   turnFailed?(agentId: string, turnId: string): void;
   continuesAfterProviderExit?(agentId: string, turnId: string, deliveryIds: readonly string[]): boolean;
   retriesAfterRestart?(deliveryId: string): boolean;
+  questionsClosed?(agentId: string, threadId: string, titles: readonly string[]): void;
 }
 
 export interface BootRecoveryOptions {
@@ -81,6 +90,7 @@ export class BootRecovery {
   readonly #unreadableHistory = new Set<string>();
   #historyCompacted = false;
   #threadEventsCompacted = false;
+  #messageSearchBackfilling = false;
 
   constructor(options: BootRecoveryOptions) {
     this.#store = options.store;
@@ -438,11 +448,13 @@ export class BootRecovery {
       if (!agent.threadId) continue;
       const turnId = this.#store.database.readConversationRuntime(agent.id, agent.threadId).activeTurnId;
       const staleTurns = (runningTurns.get(agent.threadId) ?? []).filter((candidate) => candidate !== turnId);
+      const closedQuestions: string[] = [];
       const changedMessages = this.#store.database
         .readConversationRecoveryMessages(agent.id, agent.threadId, turnId)
         .flatMap((message) => {
           const changed = structuredClone(message);
           if (changed.questionPrompt?.resolution === null) {
+            closedQuestions.push(closedQuestionTitle(changed.questionPrompt.questions, changed.uiBlock !== undefined));
             changed.questionPrompt.resolution = { status: "expired" };
             if (changed.uiBlock?.state.status === "pending") changed.uiBlock.state = { status: "expired" };
           }
@@ -480,6 +492,7 @@ export class BootRecovery {
       snapshot.activeTurnId = null;
       snapshot.revision = revision;
       this.#conversation.setSnapshot(agent.id, snapshot);
+      this.#hooks.questionsClosed?.(agent.id, agent.threadId, closedQuestions);
     }
   }
 
@@ -519,6 +532,7 @@ export class BootRecovery {
             retired: session.state === "inactive",
             findDelivery: (deliveryId) => this.#mailbox.deliveryForProviderMessage(agent.id, deliveryId),
             findMessageDelivery: (messageId) => this.#mailbox.deliveryForMessage(messageId, agent.id),
+            redactModelText: (text) => this.#hooks.redactModelText(text),
             quietRoutineDelivery: (deliveryId) => this.#hooks.quietRoutineDelivery(deliveryId),
             quietTeammateThread:
               !this.#conversation.isExecutionThread(publicThreadId) || this.#hooks.isRoutineThread(publicThreadId),
@@ -529,6 +543,7 @@ export class BootRecovery {
             },
             requestAnswered: (deliveryId) =>
               this.#mailbox.hasOwnReplyFrom(deliveryId) || this.#mailbox.hasSentResultFor(deliveryId),
+            requestReplied: (deliveryId) => this.#mailbox.hasOwnReplyFrom(deliveryId),
             followsUpOwnAnswer: (delivery) => this.#mailbox.followsUpOwnAnswer(delivery),
           }).pipe(toBootRecoveryFailed);
           yield* recoveryStep(() => this.#refreshBackfilledConversation(agent.id, publicThreadId));
@@ -589,38 +604,87 @@ export class BootRecovery {
     });
   }
 
-  readonly #compactThreadEventsOnce = Effect.fn("BootRecovery.compactThreadEvents")(function* (this: BootRecovery) {
-    yield* Effect.sync(() => {
-      try {
-        const pruned = this.#store.database.pruneRetention();
-        if (pruned.threadActivitiesRemoved > 0 || pruned.syncTombstonesRemoved > 0) {
-          eventLogger.info("Pruned old database retention records.", toLogValue(pruned));
-        }
-      } catch (error) {
-        eventLogger.warn("Could not prune old database retention records.", {
-          name: error instanceof Error ? error.name : typeof error,
-        });
-      }
+  backfillMessageSearch(): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      if (this.#messageSearchBackfilling) return Effect.void;
+      this.#messageSearchBackfilling = true;
+      return Effect.sleep(SEARCH_BACKFILL_START_DELAY).pipe(
+        Effect.andThen(this.#backfillMessageSearchUntilReady()),
+        Effect.ensuring(
+          Effect.sync(() => {
+            this.#messageSearchBackfilling = false;
+          }),
+        ),
+      );
     });
+  }
+
+  readonly #backfillMessageSearchUntilReady = Effect.fn("BootRecovery.backfillMessageSearch")(function* (
+    this: BootRecovery,
+  ) {
     let totalIndexed = 0;
+    let retryMs = SEARCH_BACKFILL_FIRST_RETRY_MS;
     for (;;) {
       const batchStarted = performance.now();
-      const indexed = yield* Effect.sync(() => {
+      const batch = yield* Effect.sync(() => {
         try {
-          return this.#store.database.backfillMessageSearchBatch(SEARCH_BACKFILL_BATCH_SIZE);
+          const indexed = this.#store.database.backfillMessageSearchBatch(SEARCH_BACKFILL_BATCH_SIZE);
+          return {
+            indexed,
+            ready: indexed < SEARCH_BACKFILL_BATCH_SIZE && this.#store.database.isMessageSearchReady(),
+          };
         } catch (error) {
           eventLogger.warn("Could not backfill message search index.", {
             name: error instanceof Error ? error.name : typeof error,
+            retryMs,
           });
-          return 0;
+          return null;
         }
       });
-      totalIndexed += indexed;
-      if (indexed < SEARCH_BACKFILL_BATCH_SIZE) break;
+      if (batch === null) {
+        yield* Effect.sleep(Duration.millis(retryMs));
+        retryMs = Math.min(retryMs * 2, SEARCH_BACKFILL_MAX_RETRY_MS);
+        continue;
+      }
+      retryMs = SEARCH_BACKFILL_FIRST_RETRY_MS;
+      totalIndexed += batch.indexed;
+      if (batch.ready) break;
       const pauseMs = Math.max(SEARCH_BACKFILL_MIN_PAUSE_MS, Math.ceil(performance.now() - batchStarted));
       yield* Effect.sleep(Duration.millis(pauseMs));
     }
     if (totalIndexed > 0) eventLogger.info("Backfilled message search index.", { totalIndexed });
+  });
+
+  readonly #pruneRetention = Effect.fn("BootRecovery.pruneRetention")(function* (this: BootRecovery) {
+    const pruned = { threadActivitiesRemoved: 0, syncTombstonesRemoved: 0 };
+    let cursor: RetentionPruneCursor | null = FIRST_RETENTION_PRUNE_CURSOR;
+    while (cursor) {
+      const from: RetentionPruneCursor = cursor;
+      const started = yield* Clock.monotonicTimeNanos;
+      const batch = yield* Effect.sync(() => {
+        try {
+          return this.#store.database.pruneRetentionBatch(from);
+        } catch (error) {
+          eventLogger.warn("Could not prune old database retention records.", {
+            name: error instanceof Error ? error.name : typeof error,
+          });
+          return null;
+        }
+      });
+      if (!batch) return;
+      pruned.threadActivitiesRemoved += batch.threadActivitiesRemoved;
+      pruned.syncTombstonesRemoved += batch.syncTombstonesRemoved;
+      cursor = batch.next;
+      const worked = Duration.nanos((yield* Clock.monotonicTimeNanos) - started);
+      if (cursor)
+        yield* Effect.sleep(Duration.max(RETENTION_PRUNE_PAUSE, Duration.times(worked, RETENTION_PRUNE_REST)));
+    }
+    if (pruned.threadActivitiesRemoved > 0 || pruned.syncTombstonesRemoved > 0)
+      eventLogger.info("Pruned old database retention records.", toLogValue(pruned));
+  });
+
+  readonly #compactThreadEventsOnce = Effect.fn("BootRecovery.compactThreadEvents")(function* (this: BootRecovery) {
+    yield* this.#pruneRetention();
     yield* compactThreadEvents(this.#store.database).pipe(
       Effect.tap((result) =>
         Effect.sync(() => {

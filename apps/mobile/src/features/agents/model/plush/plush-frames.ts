@@ -49,9 +49,9 @@ export interface PlushGeometry {
   state: PlushState;
 }
 
-export function plushGeometry(seed: string, mood: AvatarMood = "idle"): PlushGeometry {
+export function plushGeometry(seed: string, mood: AvatarMood = "idle", thinkingDots = true): PlushGeometry {
   const profile = bloubAvatarProfile(seed, null);
-  const { state, expression } = plushMood(mood);
+  const { state, expression } = plushMood(mood, thinkingDots);
   const face = plushFace(state, expression ?? profile.expression);
   const silhouette = SHAPE_BY_ID.get(profile.shape);
   if (!silhouette) throw new Error("The plush avatar shape is unknown.");
@@ -200,7 +200,7 @@ function prepareFrames(source: Generator<[PlushFrame, FrameSource]>, onReady: Re
   return () => cancel();
 }
 
-const MAX_CACHED_LOOPS = 8;
+const MAX_CACHED_LOOPS = 32;
 const loops = new Map<string, PlushSequence>();
 const pending = new Map<string, { listeners: Set<Ready>; cancel: () => void }>();
 

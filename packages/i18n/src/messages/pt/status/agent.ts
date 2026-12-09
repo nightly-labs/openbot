@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpToolApproval": "Usar o app {app}: {tool}",
   "status.agent.claudeWriteOutside":
     "Gravar em {path}, fora do espaço de trabalho do agente, da pasta compartilhada e das pastas temporárias.",
   "status.agent.contextCleared": "Contexto limpo. Um novo chat começa aqui.",
@@ -16,6 +17,7 @@ export const messages = {
   "status.agent.modelSwitchedForNoLicense":
     "O Google diz que sua conta não pode usar {previous}. Trocado para {model}. Para tentar de novo, selecione-o.",
   "status.agent.modelReturnedAfterError": "Após o erro do provedor, o modelo voltou para {model}.",
+  "status.agent.modelReturnedWhenListed": "{model} está disponível de novo. O modelo voltou para ele.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} não está mais disponível. O modelo mudou para {model}.",
   "status.agent.marketplaceSuggested": "App da loja sugerido: {app}.",
   "status.agent.settingShown": "Configuração mostrada: {setting}.",
@@ -110,6 +112,7 @@ export const messages = {
   "status.agent.memoriesUpdating": "Atualizando suas memórias…",
   "status.agent.skillUsing": "Usando a habilidade {name}…",
   "status.agent.backdropSetting": "Mudando o fundo…",
+  "status.agent.dashboardUpdating": "Atualizando o Painel…",
   "status.agent.skillReading": "Lendo uma habilidade…",
   "status.agent.toolStepFailed":
     "Uma etapa da ferramenta falhou; revisando o resultado e decidindo o que tentar em seguida…",
@@ -148,6 +151,12 @@ export const messages = {
   "status.agent.location.placeholder": "Cidade, morada ou local",
   "status.agent.location.submit": "Partilhar",
   "status.agent.location.shared": "Localização partilhada",
+  "status.agent.health.field": "Saúde",
+  "status.agent.health.readPlaceholder": "Abra este chat no seu iPhone para compartilhar",
+  "status.agent.health.writePlaceholder": "Abra este chat no seu iPhone para salvar",
+  "status.agent.health.submit": "Enviar",
+  "status.agent.health.shared": "Dados de saúde compartilhados",
+  "status.agent.health.saved": "Salvo no Saúde",
   "status.agent.nextStepContinues": "O agente parou antes da próxima etapa. Ele continua ({current} de {limit}).",
   "status.agent.planContinues": "O plano tem etapas abertas. O agente continua ({current} de {limit}).",
   "status.agent.planStopped": "O agente parou com etapas abertas no plano. Envie uma mensagem para continuar.",
@@ -157,4 +166,16 @@ export const messages = {
   "status.agent.compactionContinues": "A conexão parou enquanto o agente compactava o contexto. O agente continua.",
   "status.agent.providerExitContinues": "O agente parou antes de terminar a resposta. O agente continua.",
   "status.agent.branchTitle": "Chat ramificado",
+  "status.agent.gmailSend.title": "Enviar este e-mail?",
+  "status.agent.gmailSend.from": "De",
+  "status.agent.gmailSend.to": "Para",
+  "status.agent.gmailSend.cc": "Cc",
+  "status.agent.gmailSend.bcc": "Cco",
+  "status.agent.gmailSend.subject": "Assunto",
+  "status.agent.gmailSend.attachments": "Anexos",
+  "status.agent.gmailSend.noSubject": "(sem assunto)",
+  "status.agent.gmailSend.bodyCut": "O e-mail é mais longo. Abra o rascunho no Gmail para ler tudo.",
+  "status.agent.gmailSend.textVersion": "Os apps de e-mail que mostram só texto simples mostram esta versão:",
+  "status.agent.gmailSend.send": "Enviar e-mail",
+  "status.agent.gmailSend.cancel": "Não enviar",
 } as const satisfies PartialTranslation<typeof source>;

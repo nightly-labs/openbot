@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpToolApproval": "שימוש באפליקציה {app}: {tool}",
   "status.agent.claudeWriteOutside": "כתיבה אל {path}, מחוץ לסביבת העבודה של הסוכן, לתיקייה המשותפת ולתיקיות הזמניות.",
   "status.agent.contextCleared": "ההקשר נוקה. צ'אט חדש מתחיל כאן.",
   "status.agent.instructionsChanged": "עדכן את ההוראות שלו",
@@ -15,6 +16,7 @@ export const messages = {
   "status.agent.modelSwitchedForNoLicense":
     "Google מציינת שהחשבון שלך לא יכול להשתמש ב-{previous}. עבר ל-{model}. כדי לנסות שוב, בחר בו.",
   "status.agent.modelReturnedAfterError": "חזר אל {model} אחרי שגיאת הספק.",
+  "status.agent.modelReturnedWhenListed": "{model} זמין שוב. חזר אליו.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} כבר לא זמין. עבר אל {model}.",
   "status.agent.marketplaceSuggested": "הציע אפליקציה מהחנות: {app}.",
   "status.agent.settingShown": "הציג הגדרה: {setting}.",
@@ -105,6 +107,7 @@ export const messages = {
   "status.agent.memoriesUpdating": "מעדכן את הזיכרונות שלו…",
   "status.agent.skillUsing": "משתמש במיומנות {name}…",
   "status.agent.backdropSetting": "משנה את הרקע…",
+  "status.agent.dashboardUpdating": "מעדכן את לוח המחוונים…",
   "status.agent.skillReading": "קורא מיומנות…",
   "status.agent.toolStepFailed": "שלב בכלי נכשל; בודק את התוצאה ומחליט מה לנסות עכשיו…",
   "status.agent.toolResultReviewing": "בודק את התוצאה האחרונה של הכלי…",
@@ -158,6 +161,12 @@ export const messages = {
   "status.agent.location.placeholder": "עיר, כתובת או מקום",
   "status.agent.location.submit": "שיתוף",
   "status.agent.location.shared": "המיקום שותף",
+  "status.agent.health.field": "בריאות",
+  "status.agent.health.readPlaceholder": "כדי לשתף, יש לפתוח את הצ'אט הזה ב-iPhone",
+  "status.agent.health.writePlaceholder": "כדי לשמור, יש לפתוח את הצ'אט הזה ב-iPhone",
+  "status.agent.health.submit": "שליחה",
+  "status.agent.health.shared": "נתוני הבריאות שותפו",
+  "status.agent.health.saved": "נשמר ב״בריאות״",
   "status.agent.vaultExpiryHint": "MM/YY",
   "status.agent.vaultField.website": "אתר",
   "status.agent.vaultField.username": "שם משתמש או אימייל",
@@ -185,4 +194,16 @@ export const messages = {
   "status.agent.compactionContinues": "החיבור נפסק בזמן שהסוכן כיווץ את ההקשר שלו. הסוכן ממשיך.",
   "status.agent.providerExitContinues": "הסוכן נעצר לפני שסיים את התשובה שלו. הסוכן ממשיך.",
   "status.agent.branchTitle": "צ'אט מסועף",
+  "status.agent.gmailSend.title": "לשלוח את האימייל הזה?",
+  "status.agent.gmailSend.from": "מאת",
+  "status.agent.gmailSend.to": "אל",
+  "status.agent.gmailSend.cc": "עותק",
+  "status.agent.gmailSend.bcc": "עותק מוסתר",
+  "status.agent.gmailSend.subject": "נושא",
+  "status.agent.gmailSend.attachments": "קבצים מצורפים",
+  "status.agent.gmailSend.noSubject": "(ללא נושא)",
+  "status.agent.gmailSend.bodyCut": "האימייל ארוך יותר. יש לפתוח את הטיוטה ב-Gmail כדי לקרוא את כולו.",
+  "status.agent.gmailSend.textVersion": "אפליקציות דואר שמציגות טקסט פשוט בלבד מציגות את הגרסה הזו:",
+  "status.agent.gmailSend.send": "שליחת האימייל",
+  "status.agent.gmailSend.cancel": "לא לשלוח",
 } as const satisfies PartialTranslation<typeof source>;

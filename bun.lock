@@ -46,6 +46,7 @@
         "quickjs-emscripten-core": "0.32.0",
         "smol-toml": "catalog:",
         "solid-js": "2.0.3",
+        "thumbhash": "0.1.1",
         "tldts": "7.4.19",
         "ws": "8.23.0",
         "yaml": "catalog:",
@@ -59,6 +60,7 @@
         "@fontsource-variable/inter": "catalog:",
         "@kobalte/core": "catalog:",
         "@openbot/brand": "workspace:*",
+        "@openbot/charts": "workspace:*",
         "@openbot/contracts": "workspace:*",
         "@openbot/i18n": "workspace:*",
         "@openbot/logging": "workspace:*",
@@ -90,6 +92,7 @@
         "katex": "catalog:",
         "knip": "6.42.1",
         "lucide-solid": "catalog:",
+        "node-datachannel": "0.33.6",
         "opencc-js": "1.4.2",
         "playwright-core": "1.64.1",
         "solid-recharts": "catalog:",
@@ -166,7 +169,7 @@
     },
     "apps/mobile": {
       "name": "@openbot/mobile",
-      "version": "1.4.16",
+      "version": "1.4.17",
       "dependencies": {
         "@bacons/apple-targets": "5.0.0",
         "@config-plugins/react-native-webrtc": "15.0.2",
@@ -316,6 +319,35 @@
         "@openbot/contracts": "workspace:*",
       },
       "devDependencies": {
+        "typescript": "catalog:",
+      },
+      "peerDependencies": {
+        "@solidjs/web": "catalog:",
+        "solid-js": "2.0.3",
+      },
+    },
+    "packages/charts": {
+      "name": "@openbot/charts",
+      "version": "0.0.0",
+      "dependencies": {
+        "@fontsource-variable/inter": "catalog:",
+        "@openbot/brand": "workspace:*",
+        "@openbot/contracts": "workspace:*",
+        "@openbot/i18n": "workspace:*",
+        "@openbot/ui": "workspace:*",
+        "d3-array": "catalog:",
+        "d3-hierarchy": "catalog:",
+        "d3-sankey": "catalog:",
+        "d3-scale": "catalog:",
+        "d3-shape": "catalog:",
+      },
+      "devDependencies": {
+        "@types/d3-array": "catalog:",
+        "@types/d3-hierarchy": "catalog:",
+        "@types/d3-sankey": "catalog:",
+        "@types/d3-scale": "catalog:",
+        "@types/d3-shape": "catalog:",
+        "storybook-solidjs-vite": "^10.7.1",
         "typescript": "catalog:",
       },
       "peerDependencies": {
@@ -477,29 +509,40 @@
     "workerd",
   ],
   "patchedDependencies": {
-    "react-native-screens@4.30.1": "patches/react-native-screens@4.30.1.patch",
-    "react-native-reanimated@4.7.1": "patches/react-native-reanimated@4.7.1.patch",
+    "expo-camera@58.0.14": "patches/expo-camera@58.0.14.patch",
+    "react-native-gesture-handler@3.3.0": "patches/react-native-gesture-handler@3.3.0.patch",
     "react-native-reserved-regions@0.2.0": "patches/react-native-reserved-regions@0.2.0.patch",
-    "@kobalte/core@2.0.0-alpha.0": "patches/@kobalte%2Fcore@2.0.0-alpha.0.patch",
-    "dmg-builder@26.18.0": "patches/dmg-builder@26.18.0.patch",
+    "react-native-screens@4.30.1": "patches/react-native-screens@4.30.1.patch",
+    "expo-image-loader@58.0.3": "patches/expo-image-loader@58.0.3.patch",
+    "@norbert_bodziony/bloub@0.7.0": "patches/@norbert_bodziony%2Fbloub@0.7.0.patch",
     "@bacons/apple-targets@5.0.0": "patches/@bacons%2Fapple-targets@5.0.0.patch",
-    "solid-sonner@1.0.0": "patches/solid-sonner@1.0.0.patch",
-    "storybook-solidjs-vite@10.7.1": "patches/storybook-solidjs-vite@10.7.1.patch",
+    "@expo/cli@58.1.20": "patches/@expo%2Fcli@58.1.20.patch",
     "@modelcontextprotocol/sdk@1.32.1": "patches/@modelcontextprotocol%2Fsdk@1.32.1.patch",
-    "@openpanel/react-native@1.4.4": "patches/@openpanel%2Freact-native@1.4.4.patch",
-    "expo@58.0.25": "patches/expo@58.0.25.patch",
     "expo-widgets@58.0.28": "patches/expo-widgets@58.0.28.patch",
+    "expo@58.0.25": "patches/expo@58.0.25.patch",
     "solid-recharts@1.0.1": "patches/solid-recharts@1.0.1.patch",
     "@react-native-masked-view/masked-view@0.3.2": "patches/@react-native-masked-view%2Fmasked-view@0.3.2.patch",
+    "expo-sharing@58.0.23": "patches/expo-sharing@58.0.23.patch",
     "expo-splash-screen@58.0.14": "patches/expo-splash-screen@58.0.14.patch",
     "lucide-react-native@1.84.0": "patches/lucide-react-native@1.84.0.patch",
-    "@expo/cli@58.1.20": "patches/@expo%2Fcli@58.1.20.patch",
-    "cuelume@0.2.8": "patches/cuelume@0.2.8.patch",
-    "lucide-solid@1.84.0": "patches/lucide-solid@1.84.0.patch",
-    "@expo/ui@58.0.28": "patches/@expo%2Fui@58.0.28.patch",
     "expo-image@58.0.18": "patches/expo-image@58.0.18.patch",
     "react-native-keyboard-controller@1.22.7": "patches/react-native-keyboard-controller@1.22.7.patch",
     "react-native-worklets@0.13.0": "patches/react-native-worklets@0.13.0.patch",
+    "react-native-reanimated@4.7.1": "patches/react-native-reanimated@4.7.1.patch",
+    "expo-router@58.0.31": "patches/expo-router@58.0.31.patch",
+    "app-builder-lib@26.18.0": "patches/app-builder-lib@26.18.0.patch",
+    "expo-background-task@58.0.13": "patches/expo-background-task@58.0.13.patch",
+    "@kobalte/core@2.0.0-alpha.0": "patches/@kobalte%2Fcore@2.0.0-alpha.0.patch",
+    "expo-network@58.0.5": "patches/expo-network@58.0.5.patch",
+    "expo-speech-recognition@58.0.1": "patches/expo-speech-recognition@58.0.1.patch",
+    "dmg-builder@26.18.0": "patches/dmg-builder@26.18.0.patch",
+    "solid-sonner@1.0.0": "patches/solid-sonner@1.0.0.patch",
+    "storybook-solidjs-vite@10.7.1": "patches/storybook-solidjs-vite@10.7.1.patch",
+    "@openpanel/react-native@1.4.4": "patches/@openpanel%2Freact-native@1.4.4.patch",
+    "expo-document-picker@58.0.5": "patches/expo-document-picker@58.0.5.patch",
+    "cuelume@0.2.8": "patches/cuelume@0.2.8.patch",
+    "lucide-solid@1.84.0": "patches/lucide-solid@1.84.0.patch",
+    "@expo/ui@58.0.28": "patches/@expo%2Fui@58.0.28.patch",
   },
   "overrides": {
     "@cloudflare/vite-plugin": {
@@ -543,9 +586,19 @@
     "@tailwindcss/vite": "4.3.3",
     "@tanstack/virtual-core": "3.19.7",
     "@testing-library/jest-dom": "7.0.1",
+    "@types/d3-array": "3.2.2",
+    "@types/d3-hierarchy": "3.1.7",
+    "@types/d3-sankey": "0.12.5",
+    "@types/d3-scale": "4.0.9",
+    "@types/d3-shape": "3.2.0",
     "@types/node": "24.19.2",
     "async-mutex": "0.5.0",
     "class-variance-authority": "0.7.1",
+    "d3-array": "3.2.4",
+    "d3-hierarchy": "3.1.2",
+    "d3-sankey": "0.12.3",
+    "d3-scale": "4.0.2",
+    "d3-shape": "3.2.0",
     "effect": "4.0.6",
     "fflate": "0.8.3",
     "jose": "6.2.13",
@@ -1287,6 +1340,8 @@
 
     "@openbot/browser-extension": ["@openbot/browser-extension@workspace:apps/browser-extension"],
 
+    "@openbot/charts": ["@openbot/charts@workspace:packages/charts"],
+
     "@openbot/contracts": ["@openbot/contracts@workspace:packages/contracts"],
 
     "@openbot/i18n": ["@openbot/i18n@workspace:packages/i18n"],
@@ -1836,6 +1891,8 @@
     "@types/d3-quadtree": ["@types/d3-quadtree@3.0.6", "", {}, "sha512-oUzyO1/Zm6rsxKRHA1vH0NEDG58HrT5icx/azi9MF1TWdtttWl0UIUsjEQBBh+SIkrpd21ZjEv7ptxWys1ncsg=="],
 
     "@types/d3-random": ["@types/d3-random@3.0.4", "", {}, "sha512-UHYId5WTCx4L4YNel7NU00XUXXgvgpgZOvp10PuvsQENjMDXhh2RyFc0KBjO7B45ne4Ha1yVH7ii0vnzKkuzWA=="],
+
+    "@types/d3-sankey": ["@types/d3-sankey@0.12.5", "", { "dependencies": { "@types/d3-shape": "^1" } }, "sha512-/3RZSew0cLAtzGQ+C89hq/Rp3H20QJuVRSqFy6RKLe7E0B8kd2iOS1oBsodrgds4PcNVpqWhdUEng/SHvBcJ6Q=="],
 
     "@types/d3-scale": ["@types/d3-scale@4.0.9", "", { "dependencies": { "@types/d3-time": "*" } }, "sha512-dLmtwB8zkAeO/juAMfnV+sItKjlsw2lKdZVVy6LRr0cBmegxSABiLEpGVmSJJ8O08i4+sGR6qQtb6WtuwJdvVw=="],
 
@@ -3519,6 +3576,8 @@
 
     "throat": ["throat@5.0.0", "", {}, "sha512-fcwX4mndzpLQKBS1DVYhGAcYaYt7vsHNIvQV+WXMvnow5cgjPphq5CaayLaGsjRdSCKZFNGt7/GYAuXaNOiYCA=="],
 
+    "thumbhash": ["thumbhash@0.1.1", "", {}, "sha512-kH5pKeIIBPQXAOni2AiY/Cu/NKdkFREdpH+TLdM0g6WA7RriCv0kPLgP731ady67MhTAqrVG/4mnEeibVuCJcg=="],
+
     "tiny-async-pool": ["tiny-async-pool@1.3.0", "", { "dependencies": { "semver": "^5.5.0" } }, "sha512-01EAw5EDrcVrdgyCLgoSPvqznC0sVxDSVeiOz09FUpjh71G79VCqneOr+xvt7T1r76CF6ZZfPjHorN2+d+3mqA=="],
 
     "tiny-invariant": ["tiny-invariant@1.3.3", "", {}, "sha512-+FbBPE1o9QAYvviau/qC5SE3caw21q3xkvWKBtja5vgqOWIHHJ3ioaq1VPfn/Szqctz2bU/oYeKd9/z5BL+PVg=="],
@@ -3901,6 +3960,8 @@
 
     "@testing-library/dom/pretty-format": ["pretty-format@27.5.1", "", { "dependencies": { "ansi-regex": "^5.0.1", "ansi-styles": "^5.0.0", "react-is": "^17.0.1" } }, "sha512-Qb1gy5OrP5+zDf2Bvnzdl3jsTf1qXVMazbvCoKhtKqVs4/YK4ozX4gKQJJVyNe+cajNPn0KoC0MC3FUmaHWEmQ=="],
 
+    "@types/d3-sankey/@types/d3-shape": ["@types/d3-shape@1.3.12", "", { "dependencies": { "@types/d3-path": "^1" } }, "sha512-8oMzcd4+poSLGgV0R1Q1rOlx/xdmozS4Xab7np0eamFFUYq71AU9pOCJEFnkXW2aI/oXdVYJzw6pssbSut7Z9Q=="],
+
     "@vitest/expect/@vitest/spy": ["@vitest/spy@5.1.0", "", {}, "sha512-2DPO5OMHWKrBngC+fCmTQqemNF0gidRhp3lxbBmRhW+M1XJrfgPpqNqWVevXtn2f2ufD5ZaR1B6B641aAlcX5A=="],
 
     "@vitest/expect/@vitest/utils": ["@vitest/utils@5.1.0", "", { "dependencies": { "@vitest/pretty-format": "5.1.0", "convert-source-map": "^2.0.0", "tinyrainbow": "^3.2.0" } }, "sha512-V+qgCwkvVw+s1t1S5TaoBHsLi5Sz/YmohCMoOu0mZ8ZQst2bKhRYARAQucWpVg8D0mv0x5MHcWXY5QdOsoiGBQ=="],
@@ -4248,6 +4309,8 @@
     "@testing-library/dom/pretty-format/ansi-styles": ["ansi-styles@5.2.0", "", {}, "sha512-Cxwpt2SfTzTtXcfOlzGEee8O+c+MmUgGrNiBcXnuWxuFJHe6a5Hz7qwhwe5OgaSYI0IJvkLqWX1ASG+cJOkEiA=="],
 
     "@testing-library/dom/pretty-format/react-is": ["react-is@17.0.2", "", {}, "sha512-w2GsyukL62IJnlaff/nRegPQR94C/XXamvMWmSHRJ4y7Ts/4ocGRmTHvOs8PSE6pB3dWOrD/nueuU5sduBsQ4w=="],
+
+    "@types/d3-sankey/@types/d3-shape/@types/d3-path": ["@types/d3-path@1.0.11", "", {}, "sha512-4pQMp8ldf7UaB/gR8Fvvy69psNHkTpD/pVw3vmEi8iZAB9EPMBruB1JvHO4BIq9QkUUd2lV1F5YXpMNj7JPBpw=="],
 
     "@vitest/expect/@vitest/utils/@vitest/pretty-format": ["@vitest/pretty-format@5.1.0", "", { "dependencies": { "tinyrainbow": "^3.2.0" } }, "sha512-IRx5mc30CrFzyMNni6SZKQ1r53kv049Mcvvk0WbWcD6PUz/bFjG4zYv0KosQAeonPpGp5WxqYBMqdSOfJfvVWw=="],
 

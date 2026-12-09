@@ -8,7 +8,13 @@ import Play from "lucide-react-native/icons/play";
 import VideoOff from "lucide-react-native/icons/video-off";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, useWindowDimensions, View } from "react-native";
-import Animated, { type CSSTransitionProperties, cubicBezier } from "react-native-reanimated";
+import Animated, {
+  type CSSTransitionProperties,
+  cubicBezier,
+  useAnimatedRef,
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
 import { supportLog } from "@/features/support/model/support-log";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
@@ -16,7 +22,12 @@ import { type MobileText, useText } from "@/shared/lib/text";
 import { attachmentFrame, FILL, FRAME_RADIUS, MAX_FRAME_WIDTH } from "../model/attachment-frame";
 import { playbackTime } from "../model/playback-time";
 import { shareTypeOptions } from "../model/share-file-type";
-import { knownImageDimensions, rememberImageDimensions, showFileFailure } from "./attachment-preview";
+import {
+  knownImageDimensions,
+  PhotosAccessDenied,
+  rememberImageDimensions,
+  showFileFailure,
+} from "./attachment-preview";
 import { useListSettled } from "./use-list-settled";
 import { mediaFileErrorText, useMediaDownloadedBytes, useMediaFile } from "./use-media-file";
 import { VideoDownloadRing } from "./video-download-ring";
@@ -175,6 +186,9 @@ export function ChatVideoAttachment({
   const [posterLoaded, setPosterLoaded] = useState(false);
   const [viewing, setViewing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const origin = useAnimatedRef();
+  const hiddenSource = useSharedValue(false);
+  const hiddenStyle = useAnimatedStyle(() => ({ opacity: hiddenSource.get() ? 0 : 1 }));
   const maxWidth = Math.min(MAX_FRAME_WIDTH, width - 80);
   const posterWidth = poster?.thumbnail.width;
   const posterHeight = poster?.thumbnail.height;
@@ -212,8 +226,7 @@ export function ChatVideoAttachment({
       async () => {
         const MediaLibrary = await import("expo-media-library").catch(() => null);
         if (!MediaLibrary) throw new Error(t("mobile.chat.attachment.photosNeedUpdate"));
-        if (!(await MediaLibrary.requestPermissionsAsync(true, ["video"])).granted)
-          throw new Error(t("mobile.chat.video.photosPermission"));
+        if (!(await MediaLibrary.requestPermissionsAsync(true, ["video"])).granted) throw new PhotosAccessDenied();
         await MediaLibrary.Asset.create(uri);
       },
       t("mobile.chat.video.saveFailed"),
@@ -225,16 +238,20 @@ export function ChatVideoAttachment({
 
   return (
     <View className={`max-w-full gap-2 ${alignment === "right" ? "items-end" : "items-start"}`}>
-      <View
+      <Animated.View
+        ref={origin}
         className="bg-control"
-        style={{
-          width: frame.width,
-          height: frame.height,
-          maxWidth: "100%",
-          borderRadius: FRAME_RADIUS,
-          borderCurve: "continuous",
-          overflow: "hidden",
-        }}
+        style={[
+          {
+            width: frame.width,
+            height: frame.height,
+            maxWidth: "100%",
+            borderRadius: FRAME_RADIUS,
+            borderCurve: "continuous",
+            overflow: "hidden",
+          },
+          hiddenStyle,
+        ]}
       >
         <Pressable
           accessibilityRole="button"
@@ -325,7 +342,7 @@ export function ChatVideoAttachment({
             </>
           )}
         </Pressable>
-      </View>
+      </Animated.View>
       {failed ? (
         <Button variant="ghost" size="sm" onPress={() => void query.refetch()}>
           <Button.Label>{t("mobile.chat.video.retry")}</Button.Label>
@@ -335,6 +352,11 @@ export function ChatVideoAttachment({
         <VideoViewer
           uri={uri}
           name={attachment.name}
+          size={poster?.thumbnail ?? knownImageDimensions(attachment.id)}
+          poster={poster?.thumbnail ?? null}
+          origin={origin}
+          originRadius={FRAME_RADIUS}
+          hiddenSource={hiddenSource}
           busy={busy}
           onShare={() => void share()}
           onSave={saveToPhotos}

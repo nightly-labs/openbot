@@ -1,10 +1,18 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { type IngressRoute, ROUTE_HOST_STATES } from "@openbot/contracts/signal-protocol/ingress-queue";
 import type { Server } from "bun";
 import { Context, Effect, Layer, ManagedRuntime, Option, Schema, Semaphore } from "effect";
 import { goAwayRoute } from "./admin-go-away";
-import { applyAuthEvent, createRemoteApiApp, decodeAuthEvent, prometheusMetrics } from "./app";
+import {
+  applyAuthEvent,
+  createRemoteApiApp,
+  decodeAuthEvent,
+  prometheusMetrics,
+  type SlackWorkspaceRemoval,
+} from "./app";
+import { AuthEventJournal } from "./auth-event-journal";
 import { readRemoteApiConfig } from "./config";
 import type { DiscordApi } from "./discord-api";
 import { DiscordGateway, type DiscordGatewayHandoff } from "./discord-gateway";
@@ -12,14 +20,17 @@ import { SignalEntry } from "./entry";
 import { SignalHandoff } from "./handoff";
 import { IngressForward } from "./ingress-forward";
 import type { RouteWake } from "./ingress-queue";
+import { processLoadMetrics, startProcessLoad } from "./process-load";
 import { makeResumeBatcher } from "./resume-batch";
 import { sameSecret } from "./same-secret";
 import { type SignalHostSocket, SignalService } from "./signal-service";
 import {
-  openSnapshot,
+  eachInTurns,
+  openSnapshotInTurns,
   readSnapshotFile,
   type SignalStatePayload,
-  sealSnapshot,
+  type SnapshotPart,
+  sealSnapshotInTurns,
   writeSnapshotFile,
 } from "./state-snapshot";
 import { TelegramBotApi } from "./telegram";
@@ -74,7 +85,7 @@ const AuthEventPage = Schema.Struct({
 });
 type AuthEventCursor = { attemptedAt: number; eventId: string };
 const AUTH_EVENT_PAGE_LIMIT = 500;
-const AUTH_EVENT_CATCH_UP_MILLISECONDS = 3_000;
+const AUTH_EVENT_CATCH_UP_MILLISECONDS = 15_000;
 const AUTH_EVENT_CATCH_UP_OVERLAP_MILLISECONDS = 120_000;
 const SIGTERM_DRAIN_SLACK_MILLISECONDS = 15_000;
 const RouteWakeAnswer = Schema.Struct({
@@ -116,6 +127,7 @@ class ControlPlane extends Context.Service<
       routes: import("@openbot/contracts/signal-protocol/webhook-route").WebhookRoute[],
     ): Effect.Effect<string[], ControlPlaneError>;
     discordGuildRemoved(guildId: string): Effect.Effect<void, ControlPlaneError>;
+    slackWorkspaceRemoved(removal: SlackWorkspaceRemoval): Effect.Effect<void, ControlPlaneError>;
     routeWake(route: IngressRoute, wake: boolean): Effect.Effect<RouteWake, ControlPlaneError>;
     supportsRouteWake(): Effect.Effect<boolean>;
     hostWake(hostId: string): Effect.Effect<RouteWake, ControlPlaneError>;
@@ -380,6 +392,18 @@ class ControlPlane extends Context.Service<
             releaseResponse,
           ),
         ),
+        slackWorkspaceRemoved: Effect.fn("ControlPlane.slackWorkspaceRemoved")((removal) =>
+          Effect.acquireUseRelease(
+            ask("/v2/remote/slack-route/removed", removal),
+            (response) =>
+              response.ok || response.status === 404
+                ? Effect.void
+                : Effect.fail(
+                    new ControlPlaneError({ message: "The account service did not unlink the Slack workspace." }),
+                  ),
+            releaseResponse,
+          ),
+        ),
         validateTelegramRoute: Effect.fn("ControlPlane.validateTelegramRoute")((hostId, chats) =>
           Effect.acquireUseRelease(
             ask("/v2/remote/telegram-route/validate", {
@@ -543,8 +567,12 @@ const discordWhileEntry: Effect.Effect<void> = discordConfig
     )
   : Effect.void;
 const startedAt = Date.now();
+const processLoad = startProcessLoad();
 let lastAuthEventAt: number | null = null;
 const stateDirectory = config.stateDirectory;
+const authEventJournal = stateDirectory
+  ? new AuthEventJournal(join(stateDirectory, "auth-events"), config.sessionSecret)
+  : null;
 const servers = new Set<Server<unknown>>();
 const statePayload = (): SignalStatePayload => {
   const cutoffs = signal.cutoffs;
@@ -559,13 +587,27 @@ const statePayload = (): SignalStatePayload => {
     refusals: signal.exportRefusals(),
   };
 };
-const writeSnapshot = async () => {
-  if (!stateDirectory) return;
-  await controlPlane.runPromise(
-    writeSnapshotFile(stateDirectory, sealSnapshot(statePayload(), config.sessionSecret)).pipe(
+const writeSnapshotNow = (directory: string) =>
+  controlPlane.runPromise(
+    Effect.tryPromise(() => sealSnapshotInTurns(statePayload(), config.sessionSecret)).pipe(
+      Effect.flatMap((sealed) => writeSnapshotFile(directory, sealed)),
       Effect.catch(() => Effect.sync(() => console.error("OpenBot Signal could not write its state snapshot."))),
     ),
   );
+let pendingSnapshotWrite: Promise<void> | null = null;
+const writeSnapshot = (): Promise<void> => {
+  if (!stateDirectory) return Promise.resolve();
+  const run = () => writeSnapshotNow(stateDirectory);
+  const write = (pendingSnapshotWrite ?? Promise.resolve()).then(run, run);
+  pendingSnapshotWrite = write;
+  const settle = () => {
+    if (pendingSnapshotWrite === write) pendingSnapshotWrite = null;
+  };
+  void write.then(settle, settle);
+  return write;
+};
+const writeSnapshotWhenIdle = () => {
+  if (pendingSnapshotWrite === null && handoff.role === null && handoff.state !== "draining") void writeSnapshot();
 };
 const handoff = new SignalHandoff({
   healthPort: config.healthPort,
@@ -578,7 +620,7 @@ const handoff = new SignalHandoff({
   tokens,
   runtime: signalRuntime,
   discordApi: () => discordApi,
-  sealedState: () => sealSnapshot(statePayload(), config.sessionSecret),
+  sealedState: () => sealSnapshotInTurns(statePayload(), config.sessionSecret),
   writeSnapshot,
   handle: (request) => app.handle(request),
   stopListening: () => {
@@ -616,7 +658,8 @@ const healthServer = Bun.serve({
       const authorization = request.headers.get("Authorization") ?? "";
       if (!config.metricsToken || !sameSecret(authorization, `Bearer ${config.metricsToken}`))
         return new Response("Not found", { status: 404 });
-      return new Response(prometheusMetrics(signal, turnRelays, entry, ingressForward), {
+      const processLines = processLoadMetrics(processLoad, handoff.peerAnswerMilliseconds());
+      return new Response(prometheusMetrics(signal, turnRelays, entry, ingressForward, processLines), {
         headers: { "Content-Type": "text/plain; version=0.0.4" },
       });
     },
@@ -626,7 +669,9 @@ const healthServer = Bun.serve({
   fetch: () => new Response("Not found", { status: 404 }),
 });
 
-const catchUpAuthEvents = async (since: number): Promise<boolean> => {
+type AuthEventCatchUp = "complete" | "late" | "unavailable";
+
+const catchUpAuthEvents = async (since: number): Promise<AuthEventCatchUp> => {
   const deadline = Date.now() + AUTH_EVENT_CATCH_UP_MILLISECONDS;
   let cursor: AuthEventCursor = {
     attemptedAt: Math.max(0, since - AUTH_EVENT_CATCH_UP_OVERLAP_MILLISECONDS),
@@ -634,20 +679,48 @@ const catchUpAuthEvents = async (since: number): Promise<boolean> => {
   };
   for (;;) {
     const remaining = deadline - Date.now();
-    if (remaining <= 0) return false;
+    if (remaining <= 0) return "late";
     const page = await controlPlane.runPromise(
       controlPlaneService.authEventsAfter(cursor, remaining).pipe(Effect.catch(() => Effect.succeed(null))),
     );
-    if (!page) return false;
+    if (!page) return Date.now() >= deadline ? "late" : "unavailable";
     for (const row of page.events) {
       const event = decodeAuthEvent(row.payload);
       if (event) applyAuthEvent(signal, event);
       cursor = { attemptedAt: row.attemptedAt, eventId: row.eventId };
     }
     if (page.events.length > 0) lastAuthEventAt = Date.now();
-    if (!page.more) return true;
+    if (!page.more) return "complete";
   }
 };
+
+const AUTH_EVENT_CATCH_UP_FAILURES: Record<Exclude<AuthEventCatchUp, "complete">, string> = {
+  late: `the account service did not send them in ${AUTH_EVENT_CATCH_UP_MILLISECONDS} ms`,
+  unavailable: "the account service did not answer",
+};
+
+const replayAuthEventJournal = async (since: number): Promise<boolean> => {
+  if (!authEventJournal) return true;
+  const journal = await Effect.runPromise(
+    authEventJournal.read(Math.max(0, since - AUTH_EVENT_CATCH_UP_OVERLAP_MILLISECONDS)),
+  );
+  for (const body of journal.bodies) {
+    const event = decodeAuthEvent(body);
+    if (event) applyAuthEvent(signal, event);
+  }
+  if (journal.bodies.length > 0) lastAuthEventAt = Date.now();
+  if (!journal.complete) console.error("OpenBot Signal could not read its auth event journal.");
+  return journal.complete;
+};
+
+const laterTime = (first: number | null, second: number | null): number | null =>
+  first === null ? second : second === null ? first : Math.max(first, second);
+
+const importRefusalsInTurns = (parts: readonly SnapshotPart[]) =>
+  eachInTurns(signal.importRefusalSteps(parts.map((part) => part.refusals)), () => undefined);
+
+const importTrustedInTurns = (parts: readonly SnapshotPart[]) =>
+  eachInTurns(parts, (part) => tokens.importTrustedResumeTokens(part.trusted, (token) => signal.refusesTrust(token)));
 
 const restoreState = async (): Promise<void> => {
   const joined = await handoff.join();
@@ -656,7 +729,7 @@ const restoreState = async (): Promise<void> => {
     process.exit(1);
   }
   if (joined.kind === "joined") {
-    const opened = openSnapshot(joined.snapshot, config.sessionSecret, config.signalId ?? "", Date.now());
+    const opened = await openSnapshotInTurns(joined.snapshot, config.sessionSecret, config.signalId ?? "", Date.now());
     if (!opened.ok) {
       console.error(`OpenBot Signal refused the state of the running process (${opened.reason}). It stops.`);
       process.exit(1);
@@ -666,33 +739,45 @@ const restoreState = async (): Promise<void> => {
     });
     if (!joined.discord) takeOverDiscord(null);
     handoff.link("old");
-    signal.importRefusals(opened.payload.refusals);
-    signal.setCutoffs({ ticket: opened.payload.ticketCutoff, route: opened.payload.routeCutoff });
-    tokens.importTrustedResumeTokens(opened.payload.trusted, (token) => signal.refusesTrust(token));
-    lastAuthEventAt = opened.payload.lastAuthEventAt;
-    if (!(await catchUpAuthEvents(opened.payload.writtenAt)))
-      console.error("OpenBot Signal could not read the recent auth events. The running process gave its state.");
+    await importRefusalsInTurns(opened.parts);
+    signal.setCutoffs({ ticket: opened.head.ticketCutoff, route: opened.head.routeCutoff });
+    await importTrustedInTurns(opened.parts);
+    lastAuthEventAt = laterTime(lastAuthEventAt, opened.head.lastAuthEventAt);
+    await replayAuthEventJournal(opened.head.writtenAt);
+    const caughtUp = await catchUpAuthEvents(opened.head.writtenAt);
+    if (caughtUp !== "complete")
+      console.error(
+        `OpenBot Signal could not read the recent auth events: ${AUTH_EVENT_CATCH_UP_FAILURES[caughtUp]}. The running process gave its state.`,
+      );
     console.log("OpenBot Signal joined the running process and took its state.");
     return;
   }
   const sealed = stateDirectory ? await controlPlane.runPromise(readSnapshotFile(stateDirectory)) : null;
   if (!sealed) return;
-  const opened = openSnapshot(sealed, config.sessionSecret, config.signalId ?? "", Date.now());
+  const opened = await openSnapshotInTurns(sealed, config.sessionSecret, config.signalId ?? "", Date.now());
   if (!opened.ok) {
     console.error(`OpenBot Signal refused its state snapshot (${opened.reason}). Each session is checked again.`);
     return;
   }
-  signal.importRefusals(opened.payload.refusals);
-  if (!(await catchUpAuthEvents(opened.payload.writtenAt))) {
-    console.error("OpenBot Signal could not read the recent auth events. Each session is checked again.");
+  await importRefusalsInTurns(opened.parts);
+  const replayed = await replayAuthEventJournal(opened.head.writtenAt);
+  const caughtUp = await catchUpAuthEvents(opened.head.writtenAt);
+  if (!replayed) {
+    console.error("OpenBot Signal did not restore its trusted sessions. Each session is checked again.");
     return;
   }
-  tokens.importTrustedResumeTokens(opened.payload.trusted, (token) => signal.refusesTrust(token));
+  if (caughtUp !== "complete") {
+    console.error(
+      `OpenBot Signal could not read the recent auth events: ${AUTH_EVENT_CATCH_UP_FAILURES[caughtUp]}. Each session is checked again.`,
+    );
+    return;
+  }
+  await importTrustedInTurns(opened.parts);
   signal.setCutoffs({
     ticket: signal.cutoffs.ticket,
-    route: Math.min(signal.cutoffs.route, opened.payload.routeCutoff),
+    route: Math.min(signal.cutoffs.route, opened.head.routeCutoff),
   });
-  lastAuthEventAt = opened.payload.lastAuthEventAt;
+  lastAuthEventAt = laterTime(lastAuthEventAt, opened.head.lastAuthEventAt);
   console.log("OpenBot Signal restored its state snapshot.");
 };
 await restoreState();
@@ -717,6 +802,8 @@ const app = createRemoteApiApp(config, signal, signalRuntime, turnRelays, entry,
   authEventApplied: () => {
     lastAuthEventAt = Date.now();
   },
+  slackWorkspaceRemoved: (removal) => controlPlaneService.slackWorkspaceRemoved(removal),
+  authEventStore: authEventJournal,
 });
 const listen = () => {
   app.listen({
@@ -737,8 +824,8 @@ const listen = () => {
 listen();
 handoff.ready();
 if (entry.isEntry && handoff.role === null) setTelegramWebhooks();
-const snapshotTimer = stateDirectory ? setInterval(() => void writeSnapshot(), config.snapshotSeconds * 1_000) : null;
-if (stateDirectory) void writeSnapshot();
+const snapshotTimer = stateDirectory ? setInterval(writeSnapshotWhenIdle, config.snapshotSeconds * 1_000) : null;
+if (stateDirectory && handoff.role === null) void writeSnapshot();
 console.log(`OpenBot Signal health is at http://${config.healthHost}:${healthServer.port} (${startedAt}).`);
 
 const protocol = tlsPaths ? "https" : "http";
@@ -850,6 +937,8 @@ function shutdown(): Promise<void> {
     clearInterval(certificateTimer);
     clearInterval(hostHomeTimer);
     if (snapshotTimer) clearInterval(snapshotTimer);
+    processLoad.stop();
+    await pendingSnapshotWrite?.catch(() => undefined);
     await handoff.releaseDiscord();
     handoff.close();
     healthServer.stop(true);
@@ -858,6 +947,7 @@ function shutdown(): Promise<void> {
       for (const server of servers) void server.stop(true);
       servers.clear();
       if (app.server) await app.stop(true);
+      if (authEventJournal) await Effect.runPromise(authEventJournal.close());
     } finally {
       try {
         await entryRuntime.dispose();

@@ -1,4 +1,3 @@
-import { isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import type { AgentMessage } from "@openbot/ui/data";
 import type { RoutineRunToggleMarkerModel } from "@openbot/ui/features/conversation/ChatActionMarker";
@@ -26,11 +25,13 @@ import { groupAgentMessageMarkers, markOpenAgentMessages, teammateTurnAnswers } 
 import type { ConversationProps, ConversationTarget } from "../conversation-types";
 import { summarizeHostedSiteMessages } from "../hosted-site-timeline";
 import {
+  type NarrationItemFilter,
   narrationRows,
   placeTurnRowsByTime,
   placeUpdatesAfterSteers,
+  progressOrVisualUpdate,
   questionContextRows,
-  turnAnswerTexts,
+  visualUpdate,
 } from "../narration-rows";
 import {
   expandRoutineRunGroups,
@@ -43,7 +44,7 @@ import {
   summarizeRoutineRunMessages,
 } from "../routine-run-timeline";
 import { groupSkillInstallMarkers } from "../skill-install-timeline";
-import { isTurnAnswer } from "../turn-steps";
+import { isTurnAnswer, turnAnswers } from "../turn-steps";
 import { createTurnStreamHold, heldWhileWritten } from "../turn-stream-hold";
 import { conversationOwnerId } from "./composer-store";
 
@@ -121,17 +122,19 @@ export function createScrollStore(deps: ScrollStoreDeps) {
         times.set(message.turnId, message.createdAt);
     return times;
   });
-  const answerTexts = createMemo(() => turnAnswerTexts(deps.props.messages));
-  const progressRows = (thinking: AgentMessage): AgentMessage[] => {
+  const answerTexts = createMemo(() => turnAnswers(deps.props.messages));
+  const progressRows = (thinking: AgentMessage, shownItem: NarrationItemFilter): AgentMessage[] => {
     const channel = deps.props.channel;
-    if (!channel) return narrationRows(thinking, deps.props.agent?.provider, isProgressBubbleItemId, answerTexts());
+    if (!channel) return narrationRows(thinking, deps.props.agent?.provider, shownItem, answerTexts());
     const answeredAt = thinking.turnId ? channelAnswerTimes().get(thinking.turnId) : undefined;
-    return turnNarration(thinking).filter((row) => !answeredAt || !row.createdAt || row.createdAt <= answeredAt);
+    return turnNarration(thinking, shownItem).filter(
+      (row) => !answeredAt || !row.createdAt || row.createdAt <= answeredAt,
+    );
   };
   const turnProvider = (thinking: AgentMessage) =>
     deps.props.channel ? deps.props.channel.author(thinking).agent?.provider : deps.props.agent?.provider;
-  const turnNarration = (thinking: AgentMessage): AgentMessage[] =>
-    narrationRows(thinking, turnProvider(thinking), isProgressBubbleItemId, answerTexts());
+  const turnNarration = (thinking: AgentMessage, shownItem: NarrationItemFilter): AgentMessage[] =>
+    narrationRows(thinking, turnProvider(thinking), shownItem, answerTexts());
   const turnQuestionContext = (thinking: AgentMessage): AgentMessage[] =>
     questionContextRows(thinking, turnProvider(thinking));
   const channelWriters = createMemo(() => new Set(deps.props.channel?.workers().map((worker) => worker.id) ?? []));
@@ -149,7 +152,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     const turnRowsList: AgentMessage[][] = [];
     const listed = deps.props.messages.flatMap((message) => {
       if (message.kind === "thinking") {
-        const rows = progressUpdates ? progressRows(message) : [];
+        const rows = progressRows(message, progressUpdates ? progressOrVisualUpdate : visualUpdate);
         const showsSteps =
           message.turnId &&
           !thinkingRowHiddenTurns().has(message.turnId) &&
@@ -576,11 +579,41 @@ export function withQuestionContext(
         : undefined;
     return context ? [context, message] : [message];
   });
-  const waiting = contextOf(waitingTurnId);
-  if (!waiting) return rows;
-  const turnEnd = rows.findLastIndex((message) => message.turnId === waitingTurnId) + 1;
-  const at = turnEnd > 0 ? turnEnd : rows.length;
-  return [...rows.slice(0, at), waiting, ...rows.slice(at)];
+  const waitingThinking = waitingTurnId ? thinkingByTurn.get(waitingTurnId) : undefined;
+  if (!waitingTurnId || !waitingThinking) return rows;
+  const turnText = narration(waitingThinking);
+  const since = questionContextStart(messages, waitingTurnId);
+  const recent = turnText.filter((row) => !since || !row.createdAt || row.createdAt > since);
+  const context = (recent.length > 0 ? recent : turnText.slice(-1)).filter(
+    (row, index, all) => !placed.has(row.id) && (index === all.length - 1 || !row.streaming),
+  );
+  return context.reduce((placedRows, row) => placeInTurn(placedRows, row, waitingTurnId), rows);
+}
+
+function questionContextStart(messages: readonly AgentMessage[], turnId: string): string | undefined {
+  let start: string | undefined;
+  for (const message of messages) {
+    const boundary = message.author === "you" || Boolean(message.questionPrompt?.resolution);
+    if (message.turnId === turnId && boundary && message.createdAt && (!start || message.createdAt > start))
+      start = message.createdAt;
+  }
+  return start;
+}
+
+function placeInTurn(rows: AgentMessage[], row: AgentMessage, turnId: string): AgentMessage[] {
+  const writtenAt = row.createdAt;
+  const later = writtenAt
+    ? rows.findIndex(
+        (message) =>
+          message.turnId === turnId &&
+          message.kind !== "thinking" &&
+          message.createdAt !== undefined &&
+          message.createdAt > writtenAt,
+      )
+    : -1;
+  const turnEnd = rows.findLastIndex((message) => message.turnId === turnId) + 1;
+  const at = later >= 0 ? later : turnEnd > 0 ? turnEnd : rows.length;
+  return [...rows.slice(0, at), row, ...rows.slice(at)];
 }
 
 function placePendingByArrival(

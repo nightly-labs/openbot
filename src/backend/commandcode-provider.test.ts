@@ -270,17 +270,20 @@ describe("Command Code provider", () => {
   it("recognizes Command Code usage limits for failover", () => {
     const flavor = COMMAND_CODE_ACP_FLAVOR;
     expect(flavor.planUsedUpChunk?.test("You've reached your 5-hour usage limit. Resets in 2h (3:00 PM).")).toBe(true);
-    expect(flavor.failureCause?.(new Error("You've reached your weekly usage limit."), "")).toBe("usage_limit");
+    expect(flavor.failureCause?.(new Error("You've reached your weekly usage limit."), "", null)).toBe("usage_limit");
     expect(
       flavor.failureCause?.(
         Object.assign(new Error("The agent run failed"), {
           data: { kind: "usage_limit", window: "5-hour", code: "RATE_LIMITED" },
         }),
         "",
+        null,
       ),
     ).toBe("usage_limit");
-    expect(flavor.failureCause?.(new Error("You've reached today's limit on gpt-5.3-codex."), "")).toBe("usage_limit");
-    expect(flavor.failureCause?.(new Error("The provider timed out."), "")).toBeNull();
+    expect(flavor.failureCause?.(new Error("You've reached today's limit on gpt-5.3-codex."), "", null)).toBe(
+      "usage_limit",
+    );
+    expect(flavor.failureCause?.(new Error("The provider timed out."), "", null)).toBeNull();
   });
 
   it("does not turn a recoverable usage read into a failover", () => {
@@ -302,7 +305,7 @@ describe("Command Code provider", () => {
       "usage limit",
       "5-hour",
     ]) {
-      expect(cause?.(new Error(text), ""), text).toBeNull();
+      expect(cause?.(new Error(text), "", null), text).toBeNull();
     }
     // A completed window still classifies, including the plain forms the CLI can print.
     for (const text of [
@@ -318,14 +321,14 @@ describe("Command Code provider", () => {
       "usage limit has been reached",
       "window_limit_reached",
     ]) {
-      expect(cause?.(new Error(text), ""), text).toBe("usage_limit");
+      expect(cause?.(new Error(text), "", null), text).toBe("usage_limit");
     }
   });
 
   it("recognizes the CLI's daily window in its message and error data", () => {
     const flavor = COMMAND_CODE_ACP_FLAVOR;
     expect(flavor.planUsedUpChunk?.test("You've reached your daily usage limit. Resets in 3h (6:00 PM).")).toBe(true);
-    expect(flavor.failureCause?.(new Error("You've reached your daily usage limit."), "")).toBe("usage_limit");
+    expect(flavor.failureCause?.(new Error("You've reached your daily usage limit."), "", null)).toBe("usage_limit");
     // The CLI's own status dictionary prints this sentence for the `usage-limit` kind.
     expect(
       flavor.failureCause?.(
@@ -333,6 +336,7 @@ describe("Command Code provider", () => {
           message: "You have hit a usage window limit. It resets after the window rolls over.",
         }),
         "",
+        null,
       ),
     ).toBe("usage_limit");
     expect(
@@ -344,12 +348,15 @@ describe("Command Code provider", () => {
           data: { kind: "usage_limit", window: "daily", code: "RATE_LIMITED" },
         }),
         "",
+        null,
       ),
     ).toBe("usage_limit");
     // The CLI sends `{kind:"usage_limit", window:"daily"}`; the kind is the authoritative field.
     // A window name on its own is not a spent limit.
-    expect(flavor.failureCause?.(Object.assign(new Error("failed"), { data: { window: "daily" } }), "")).toBeNull();
-    expect(flavor.failureCause?.(Object.assign(new Error("failed"), { data: { kind: "usage_limit" } }), "")).toBe(
+    expect(
+      flavor.failureCause?.(Object.assign(new Error("failed"), { data: { window: "daily" } }), "", null),
+    ).toBeNull();
+    expect(flavor.failureCause?.(Object.assign(new Error("failed"), { data: { kind: "usage_limit" } }), "", null)).toBe(
       "usage_limit",
     );
   });

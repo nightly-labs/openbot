@@ -290,6 +290,10 @@ export const messages = {
   "routine.webhook.urlPendingOffline": "Ana makine aktarıcıya bağlandığında gösterilir.",
   "routine.webhook.relayOffline":
     "Ana makine çevrim dışı. Bağlanana kadar bu uç noktaya gelen istekler başarısız olur.",
+  "routine.webhook.hostRemoved":
+    "Bu OpenBot hesabınızdan kaldırıldı, bu yüzden bu uç nokta artık çalışmıyor. Yeni bir uç nokta almak için yeniden bağlayın ve onu gönderene verin.",
+  "routine.webhook.connectAgain": "Yeniden bağla",
+  "routine.webhook.connectAgainFailed": "Bu OpenBot yeniden bağlanamadı. Tekrar deneyin.",
   "routine.webhook.events": "Olaylar",
   "routine.webhook.filterEvents": "Olayları filtrele",
   "routine.webhook.eventsAll": "Tüm olaylar",
@@ -345,6 +349,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "OpenBot açıldığında bir kez çalıştır",
   "routine.settings.runInThread": "Ayrı bir dizide çalıştır",
   "routine.settings.runInSaveFailed": "Rutin kaydedildi ama ayrı dizi ayarı kaydedilmedi. Tekrar deneyin.",
+  "routine.settings.checkScript.label": "Kontrol betiği",
+  "routine.settings.checkScript.help":
+    "OpenBot, planlanan her çalıştırmadan önce bu betiği ajanın betik klasöründen çalıştırır. Betik yeni bir şey bulmazsa çalıştırma model olmadan biter.",
+  "routine.settings.checkScript.remove": "Betiği kaldır",
+  "routine.settings.checkScript.removeFailed": "Kontrol betiği kaldırılmadı. Tekrar deneyin.",
   "routine.settings.resultDestination": "Yanıtları şuraya gönder",
   "routine.settings.resultDestination.none": "Yalnızca bu sohbet",
   "routine.settings.resultDestination.place": "{connection} · {place}",
@@ -356,4 +365,12 @@ export const messages = {
   "routine.settings.discardDescription": "Bu rutinde yaptığınız kaydedilmemiş değişiklikler kaybolacak.",
   "routine.settings.discardConfirm": "Değişiklikleri at",
   "routine.settings.keepEditing": "Düzenlemeye devam et",
+  "routine.webhook.domainUse": "Kendi alan adını kullan",
+  "routine.webhook.domainChange": "Alan adını değiştir",
+  "routine.webhook.domainLabel": "Webhook alan adı",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "Bu alan adındaki bir proxy her isteği değiştirmeden hooks.openbot.run adresine göndermelidir. Bu sunucudaki tüm webhook uç noktaları onu kullanır. Varsayılanı kullanmak için boş bırakın.",
+  "routine.webhook.domainChecking": "Alan adı denetleniyor…",
+  "routine.webhook.domainFailed": "Alan adı kaydedilemedi.",
 } as const satisfies PartialTranslation<typeof source>;

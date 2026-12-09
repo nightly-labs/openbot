@@ -12,6 +12,7 @@ export interface RendererIpcWindow {
   webContents: {
     isDestroyed(): boolean;
     isLoadingMainFrame(): boolean;
+    getURL(): string;
     mainFrame: {
       isDestroyed(): boolean;
       readonly detached: boolean;
@@ -29,7 +30,7 @@ export function sendToRenderer<Payload>(
 
   try {
     const contents = window.webContents;
-    if (contents.isDestroyed() || contents.isLoadingMainFrame()) return false;
+    if (contents.isDestroyed() || contents.isLoadingMainFrame() || contents.getURL() === "") return false;
     const frame = contents.mainFrame;
     if (frame.isDestroyed() || frame.detached) return false;
     contents.send(endpoint.channel, ...args);

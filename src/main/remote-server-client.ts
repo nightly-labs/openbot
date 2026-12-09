@@ -12,6 +12,7 @@ import {
   teamCapabilitiesForProtocol,
   teamCapabilityHeaders,
 } from "@openbot/contracts/team-protocol/current";
+import { supportsQueueWelcome } from "@openbot/contracts/team-protocol/queue-welcome-v1";
 import {
   decodeServerSafeModeReason,
   SERVER_SAFE_MODE_CAPABILITY,
@@ -254,6 +255,7 @@ export class RemoteServerClient {
     protocol?: number | undefined;
     appVersion?: string | undefined;
     capabilities?: readonly TeamCurrentCapability[] | undefined;
+    queueWelcome: boolean;
     preserveSemanticTags?: boolean | undefined;
   } {
     const protocol = compatibility.negotiatedProtocol;
@@ -262,6 +264,7 @@ export class RemoteServerClient {
       ...(protocol === null ? {} : { protocol }),
       ...(appVersion === null ? {} : { appVersion }),
       ...(appVersion ? { capabilities: teamCapabilitiesForProtocol(protocol) } : {}),
+      queueWelcome: !!appVersion && supportsQueueWelcome(protocol, compatibility.capabilities),
       preserveSemanticTags: supportsTeamSemanticTags(compatibility.capabilities),
     };
   }

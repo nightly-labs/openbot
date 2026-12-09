@@ -15,7 +15,10 @@
   }
 }
 
-.composer-stack:has(> :not(.agent-queue-slot), > .agent-queue-slot > .agent-queue-slot-inner > *) {
+.composer-stack:has(
+  > :not(.agent-queue-slot, .requests-inbox[data-open="false"]),
+  > .agent-queue-slot > .agent-queue-slot-inner > *
+) {
   --composer-stack-overlap: var(--composer-stack-pill-half, 24px);
 
   position: relative;

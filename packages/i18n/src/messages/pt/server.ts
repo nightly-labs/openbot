@@ -364,6 +364,10 @@ export const messages = {
   "server.settings.experimentalEmail": "E-mail",
   "server.settings.experimentalEmailDescription":
     "Mostra a página de E-mail a todos os membros e verifica as caixas de correio para ver se há mensagens novas. Ao desativar, as contas ficam.",
+  "server.settings.experimentalEmailDefault": "Caixa de correio predefinida",
+  "server.settings.experimentalEmailDefaultDescription":
+    "A página de e-mail abre nesta caixa. Apps de uma versão anterior mostram apenas esta caixa.",
+  "server.settings.experimentalMailboxEmpty": "Liga primeiro uma caixa de correio.",
   "server.settings.agentDefaultsTitle": "Padrões dos agentes",
   "server.settings.threadsCard": "Tópicos e fuso horário",
   "server.settings.creditsCard": "Créditos",
@@ -422,9 +426,12 @@ export const messages = {
   "server.settings.signalHomeNoAnswer": "Sem resposta",
   "server.settings.signalHomePlaceHelsinki1": "Helsinque 1",
   "server.settings.signalHomePlaceHelsinki2": "Helsinque 2",
-  "server.settings.signalHomePlaceSanJose": "San José",
+  "server.settings.signalHomePlaceSanJose1": "San José 1",
+  "server.settings.signalHomePlaceSanJose2": "San José 2",
   "server.settings.signalHomePlaceSydney": "Sydney",
   "server.settings.signalHomePlaceSingapore": "Singapura",
+  "server.settings.signalHomePlaceTokyo": "Tóquio",
+  "server.settings.signalHomePlaceSaoPaulo": "São Paulo",
   "server.settings.voiceModel.section": "Reconhecimento de fala",
   "server.settings.voiceModel.description":
     "Os agentes deste servidor usam este modelo para transcrever o som de vídeos que não têm legendas.",
@@ -679,6 +686,10 @@ export const messages = {
   "server.update.autoInstallTitle": "Instalar atualizações automaticamente",
   "server.update.autoInstallDescription":
     "{name} reinicia para aplicar uma atualização baixada quando seus agentes estão ociosos. Os membros são desconectados por um breve período e se reconectam automaticamente.",
+  "server.update.earlyAccessTitle": "Acesso antecipado",
+  "server.update.earlyAccessDescription":
+    "{name} recebe cada versão enquanto ela é liberada, antes da maioria dos servidores.",
+  "server.update.earlyAccessUnstable": "Pode ser instável",
   "server.update.waitingFor": "Aguardando {reasons}.",
   "server.update.disabledTitle": "As atualizações remotas estão desativadas",
   "server.update.disabledDescription":
@@ -761,6 +772,17 @@ export const messages = {
     "Natural: os agentes enviam atualizações curtas enquanto trabalham, e o chat as mostra. Clássico: os agentes respondem uma vez, ao terminar.",
   "server.settings.responseStyleNatural": "Natural",
   "server.settings.responseStyleClassic": "Clássico",
+  "server.settings.customBehavior": "Comportamento personalizado",
+  "server.settings.customBehaviorDescription":
+    "Fale de você a cada agente e diga como ele deve se comportar. Os agentes também usam estes textos nas conversas de cada membro deste servidor.",
+  "server.settings.aboutUser": "Sobre mim",
+  "server.settings.aboutUserResize": "Redimensionar Sobre mim",
+  "server.settings.aboutUserPlaceholder": "Seu nome, seu trabalho e o que os agentes precisam saber sobre você.",
+  "server.settings.sharedRules": "Regras para todos os agentes",
+  "server.settings.sharedRulesResize": "Redimensionar as regras",
+  "server.settings.sharedRulesPlaceholder":
+    "Por exemplo: escreva em inglês britânico. Pergunte antes de enviar um e-mail.",
+  "server.settings.sharedInstructionsLoadFailed": "Não foi possível carregar Sobre mim e as regras.",
   "server.settings.personalityLoadFailed": "Não foi possível carregar a personalidade do servidor.",
   "server.ownerTransfer.title": "Propriedade",
   "server.ownerTransfer.ownerTitle": "Você é o proprietário deste servidor",
