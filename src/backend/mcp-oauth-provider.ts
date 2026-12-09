@@ -39,6 +39,7 @@ import { getDomain } from "tldts";
 import { z } from "zod";
 import { runCauseEffect } from "./effect-boundary";
 import { GOOGLE_MCP_SCOPES, type GoogleSignIn, isGoogleSignInApp, withGoogleTokenBroker } from "./google-mcp-sign-in";
+import type { GoogleMcpUsage } from "./google-mcp-usage";
 import { readLimitedBody } from "./limited-body";
 import { McpOperationError, mcpCall, mcpFailure, mcpSync, toMcpOperationError } from "./mcp-effects";
 import {
@@ -208,6 +209,7 @@ export interface McpOAuthAuthority {
   signInApp: (url: string) => McpOAuthAppSummary | null;
   saveSignInApp: (url: string, app: McpOAuthAppInput) => Effect.Effect<boolean, McpOperationError>;
   removeSignInApp: (url: string) => Effect.Effect<boolean, McpOperationError>;
+  readonly googleMcpUsage?: GoogleMcpUsage | undefined;
 }
 
 export class McpOAuth implements McpOAuthAuthority {
@@ -223,10 +225,12 @@ export class McpOAuth implements McpOAuthAuthority {
     { exchange: Fiber.Fiber<McpRefreshOutcome>; refreshToken: string | undefined }
   >();
   readonly #generations = new Map<string, number>();
+  readonly googleMcpUsage: GoogleMcpUsage | undefined;
 
   constructor(options: McpOAuthOptions) {
     const refusal = describeUnusableRedirectUrl(options.redirectUrl);
     if (refusal) throw new Error(refusal);
+    this.googleMcpUsage = options.googleSignIn?.usage;
     this.#options = options.googleSignIn
       ? { ...options, storage: withGoogleSignInApp(options.storage, options.googleSignIn) }
       : options;
@@ -334,7 +338,7 @@ export class McpOAuth implements McpOAuthAuthority {
   #fetch(key: string, signal: AbortSignal): FetchLike {
     const { lookup, googleSignIn } = this.#options;
     const fetch = secureOAuthFetch({ signal, resource: mcpOAuthServerUrl(key), ...(lookup ? { lookup } : {}) });
-    return googleSignIn ? withGoogleTokenBroker(fetch, googleSignIn, signal) : fetch;
+    return googleSignIn ? withGoogleTokenBroker(fetch, googleSignIn, signal, key) : fetch;
   }
 
   readonly #awaitRefresh = Effect.fn("McpOAuth.awaitRefresh")((exchange: Fiber.Fiber<McpRefreshOutcome>) =>

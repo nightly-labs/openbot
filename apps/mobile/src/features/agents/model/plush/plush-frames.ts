@@ -200,7 +200,7 @@ function prepareFrames(source: Generator<[PlushFrame, FrameSource]>, onReady: Re
   return () => cancel();
 }
 
-const MAX_CACHED_LOOPS = 8;
+const MAX_CACHED_LOOPS = 32;
 const loops = new Map<string, PlushSequence>();
 const pending = new Map<string, { listeners: Set<Ready>; cancel: () => void }>();
 
