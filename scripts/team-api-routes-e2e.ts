@@ -339,6 +339,11 @@ import {
   CONVERSATION_UNREAD_FROM_ROUTE,
 } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
 import {
+  CREDITS_HOLD_OWN_CAPABILITY,
+  CREDITS_HOLD_OWN_CODECS,
+  CREDITS_HOLD_OWN_ROUTES,
+} from "@openbot/contracts/team-protocol/credits-hold-own-v1";
+import {
   AGENT_HIDDEN_WORK_CAPABILITY,
   CHANNEL_PAGE_TASKS_CAPABILITY,
   decodeTeamProtocolSupportExpanded,
@@ -2295,10 +2300,18 @@ const fakeAgents: TeamApiAgents = {
     record("pendingMediaApproval", agentId, requestId);
     return agentId === "agent-ada" && requestId === 8 ? fakeMediaOffer : undefined;
   },
-  pendingCreditsHold: (agentId, requestId, canEnable) => {
+  pendingCreditsHold: (agentId, requestId, canEnable, owner) => {
     record("pendingCreditsHold", agentId, requestId, canEnable);
     return agentId === "agent-ada" && requestId === 10
-      ? { reason: "agentsOff", images: 2, videos: 1, cost: 160, balance: null, canEnable }
+      ? {
+          reason: "agentsOff",
+          images: 2,
+          videos: 1,
+          cost: 160,
+          balance: null,
+          canEnable,
+          ...(owner ? { own: 300 } : {}),
+        }
       : undefined;
   },
   respondToCreditsHold: (input, responder) => {
@@ -2308,6 +2321,13 @@ const fakeAgents: TeamApiAgents = {
         new AgentLifecycleFailed({
           operation: "respondToCreditsHold",
           cause: new InactiveAttentionRequest(sourceText("error.backend.approvalInactive")),
+        }),
+      );
+    if (input.action === "own" && !responder?.owner)
+      return Effect.fail(
+        new AgentLifecycleFailed({
+          operation: "respondToCreditsHold",
+          cause: new ForbiddenAttentionAnswer(sourceText("error.backend.approvalOwnerOnly")),
         }),
       );
     if (input.action === "enable" && !responder?.person?.canAdminister)
@@ -14021,6 +14041,51 @@ try {
         badAction.status === 400 &&
         errorIs(goneHold, 409, sourceText("error.backend.approvalInactive")),
       [summary(memberEnable), summary(stillHeld), summary(skipped), summary(badAction), summary(goneHold)],
+    );
+    const withOwn = { capabilities: [...capabilities, CREDITS_HOLD_OWN_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const ownerToken = (await runCauseEffect(store.login("owner", OWNER_PASSWORD))).sessionToken;
+    const ownerRead = await call("POST", route.read, { token: ownerToken, ...withOwn, json: holdRead });
+    const ownerOlderRead = await call("POST", route.read, { token: ownerToken, ...v10, json: holdRead });
+    const memberOwnRead = await call("POST", route.read, { token: bobToken, ...withOwn, json: holdRead });
+    const ownUse = await call("POST", CREDITS_HOLD_OWN_ROUTES.use, { token: ownerToken, ...withOwn, json: holdRead });
+    const ownCall = callsOf("respondToCreditsHold").at(-1);
+    const memberOwnUse = await call("POST", CREDITS_HOLD_OWN_ROUTES.use, {
+      token: bobToken,
+      ...withOwn,
+      json: holdRead,
+    });
+    const ownWithoutCapability = await call("POST", CREDITS_HOLD_OWN_ROUTES.use, {
+      token: ownerToken,
+      ...v10,
+      json: holdRead,
+    });
+    const ownOnHoldRoute = await call("POST", route.hold, {
+      token: ownerToken,
+      ...withOwn,
+      json: { ...holdRead, action: "own" },
+    });
+    check(
+      "the host advertises credits-hold-own-v1, only the owner with it reads the own credits of a hold and pays from them, a member gets 403, and the host refuses the own route without the capability and the own action on the old route (400)",
+      list(field(newest.body, "capabilities")).includes(CREDITS_HOLD_OWN_CAPABILITY) &&
+        decodeMediaApprovalReadResponse(ownerRead.body).hold?.own === 300 &&
+        CREDITS_HOLD_OWN_CODECS.get(CREDITS_HOLD_OWN_ROUTES.use)?.response(200, ownUse.body) !== undefined &&
+        decodeMediaApprovalReadResponse(ownerOlderRead.body).hold?.own === undefined &&
+        decodeMediaApprovalReadResponse(memberOwnRead.body).hold?.own === undefined &&
+        ownUse.status === 200 &&
+        decodeCreditsHoldResponse(ownUse.body) === null &&
+        isDeepStrictEqual(ownCall?.[0], { ...holdRead, action: "own" }) &&
+        errorIs(memberOwnUse, 403, sourceText("error.backend.approvalOwnerOnly")) &&
+        ownWithoutCapability.status === 400 &&
+        ownOnHoldRoute.status === 400,
+      [
+        summary(ownerRead),
+        summary(ownerOlderRead),
+        summary(memberOwnRead),
+        summary(ownUse),
+        summary(memberOwnUse),
+        summary(ownWithoutCapability),
+        summary(ownOnHoldRoute),
+      ],
     );
     const memberMute = await call("POST", route.muted, { token: bobToken, ...v10, json: { muted: true } });
     const adminUnmute = await call("POST", route.muted, { token: adaToken, ...v10, json: { muted: false } });
