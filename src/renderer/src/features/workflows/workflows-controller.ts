@@ -888,8 +888,12 @@ export function createWorkflowsController(
     });
     const stopFolders = host.onFoldersChanged(readFolders);
     const stopSpots = host.onSpot(receiveSpot);
+    const showsGitHubTrigger = () =>
+      untrack(stored)?.detail.graph.nodes.some(
+        (node) => node.kind === "trigger" && node.fields.trigger === "github",
+      ) === true;
     const catalogTimer = setInterval(() => {
-      if (document.visibilityState !== "hidden") readGitHubCatalog();
+      if (document.visibilityState !== "hidden" && showsGitHubTrigger()) readGitHubCatalog();
     }, GITHUB_CATALOG_REFRESH_MS);
     window.addEventListener("focus", onFocus);
     window.addEventListener("pagehide", leaveSpot);
