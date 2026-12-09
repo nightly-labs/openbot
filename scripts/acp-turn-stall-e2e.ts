@@ -10,6 +10,7 @@ import {
   customAgentFlavor,
   DEFAULT_ACP_FLAVOR,
   GROK_ACP_FLAVOR,
+  HERMES_ACP_FLAVOR,
   MISTRAL_ACP_FLAVOR,
 } from "../src/backend/acp-flavor";
 import { ANTIGRAVITY_ACP_FLAVOR } from "../src/backend/acp-flavor-antigravity";
@@ -321,6 +322,15 @@ try {
     "The turn went on after the first retry's limit.",
   );
 
+  for (const [name, flavor] of [
+    ["built-in", HERMES_ACP_FLAVOR],
+    ["custom", customAgentFlavor("hermes")],
+  ] as const) {
+    assert.ok(
+      (flavor.turnStallMs ?? 0) > 10 * 60_000,
+      `The ${name} Hermes agent waits longer than its own 10-minute compression limit.`,
+    );
+  }
   assert.ok(
     (MISTRAL_ACP_FLAVOR.turnStallMs ?? 0) > 12 * 60_000,
     "Mistral waits longer than Vibe's own 12 minutes for a first answer.",
