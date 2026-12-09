@@ -43,6 +43,7 @@ import {
 import {
   BROWSER_SITE_DATA_CAPABILITY,
   BROWSER_SITE_DATA_ROUTES,
+  decodeBrowserSiteDataClear,
 } from "@openbot/contracts/team-protocol/browser-site-data-v1";
 import {
   BROWSER_TEACH_CAPABILITY,
@@ -263,7 +264,14 @@ export async function routeBrowser(
     if (!capabilities.has(BROWSER_SITE_DATA_CAPABILITY))
       throw new HttpError(400, sourceText("error.backend.browserSiteDataUnsupported"));
     const body = await readJson(request);
-    await runCauseEffect(browser.clearSiteData(tabId(body)));
+    const id = tabId(body);
+    let clear: ReturnType<typeof decodeBrowserSiteDataClear>;
+    try {
+      clear = decodeBrowserSiteDataClear({ ...body, tabId: id });
+    } catch {
+      throw new HttpError(400, "Invalid browser site data request.");
+    }
+    await runCauseEffect(browser.clearSiteData(clear.tabId, clear.origin));
     return json(200, {});
   }
 

@@ -44,7 +44,7 @@ try {
   const report = z
     .object({
       status: z.literal("passed"),
-      cases: z.array(z.string()).min(5),
+      cases: z.array(z.string()).min(6),
       runId: z.literal(runId),
       sourceSha: z.literal(sourceSha),
     })

@@ -58,6 +58,7 @@ export const messages = {
   "error.backend.browserStopUnsupported": "该远程主机无法停止页面加载。",
   "error.backend.browserSiteDataUnsupported": "该远程主机无法清除网站数据。",
   "error.backend.browserSiteDataUnavailable": "此标签页没有显示网站，因此没有可清除的网站数据。",
+  "error.backend.browserSiteDataMoved": "此标签页现在显示的是其他网站，因此没有清除任何内容。请重新打开标签页的菜单。",
   "error.backend.browserLocationFailed": "无法为页面设置位置。",
   "error.backend.browserPermissionsUnsupported": "此远程主机无法回应位置请求。",
   "error.backend.browserLocationRequired": "发送设备位置以允许此请求。",

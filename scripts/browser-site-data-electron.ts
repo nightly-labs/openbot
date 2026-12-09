@@ -19,7 +19,8 @@ const runId = argument("run-id");
 const cases: string[] = [];
 
 const PAGE = `<!doctype html><meta charset="utf-8"><title>loading</title><script>
-const cookie = document.cookie.split("; ").includes("site=1") ? 1 : 0;
+const cookies = document.cookie.split("; ");
+const cookie = (cookies.includes("site=1") ? 1 : 0) + (cookies.includes("parent=1") ? 1 : 0);
 const stored = localStorage.getItem("site") === "1" ? 1 : 0;
 const open = indexedDB.open("site-db", 1);
 open.onupgradeneeded = () => open.result.createObjectStore("items");
@@ -32,6 +33,7 @@ open.onsuccess = () => {
 
 const SEED = `new Promise((resolve) => {
   document.cookie = "site=1; path=/; max-age=3600";
+  document.cookie = "parent=1; domain=" + location.hostname.split(".").slice(-2).join(".") + "; path=/; max-age=3600";
   localStorage.setItem("site", "1");
   const write = window.held.transaction("items", "readwrite");
   write.objectStore("items").put(1, "site");
@@ -74,8 +76,9 @@ async function main(): Promise<void> {
     });
     const address = server.address();
     assert(address && typeof address === "object", "Fixture server address missing.");
-    const origin = `http://127.0.0.1:${address.port}`;
-    const otherOrigin = `http://localhost:${address.port}`;
+    const origin = `http://web.site.test:${address.port}`;
+    const otherOrigin = `http://other.test:${address.port}`;
+    app.commandLine.appendSwitch("host-resolver-rules", "MAP *.test 127.0.0.1");
     await app.whenReady();
     window = new BrowserWindow({
       show: false,
@@ -97,7 +100,7 @@ async function main(): Promise<void> {
     await site.contents.executeJavaScript(SEED);
     await otherSite.contents.executeJavaScript(SEED);
     for (const tab of [site, sameSite, otherSite]) {
-      const shown = title(tab.contents, "state-111");
+      const shown = title(tab.contents, "state-211");
       await runCauseEffect(host.reload(tab.id));
       await shown;
     }
@@ -107,15 +110,27 @@ async function main(): Promise<void> {
     assert.equal(await site.contents.executeJavaScript(BLOCKED_DELETE), "blocked");
     recordCases("in-page-delete-of-an-open-database-is-blocked");
 
+    phase("moved-site");
+    const refused = await runCauseEffect(host.clearSiteData(site.id, otherOrigin)).then(
+      () => null,
+      (error: unknown) => String(error),
+    );
+    assert.ok(refused?.includes("another site"), `Unexpected result: ${refused}`);
+    const reloading = title(site.contents, "loading");
+    await runCauseEffect(host.reload(site.id));
+    await reloading;
+    await title(site.contents, "state-211");
+    recordCases("a-tab-that-moved-to-another-site-is-refused-and-keeps-its-data");
+
     phase("clear");
     const siteCleared = title(site.contents, "state-000");
     const sameSiteCleared = title(sameSite.contents, "state-000");
-    await runCauseEffect(host.clearSiteData(site.id));
+    await runCauseEffect(host.clearSiteData(site.id, origin));
     await siteCleared;
-    recordCases("cookies-local-storage-and-open-indexeddb-cleared");
+    recordCases("host-and-parent-domain-cookies-local-storage-and-open-indexeddb-cleared");
     await sameSiteCleared;
     recordCases("other-tab-of-the-site-reloaded-without-data");
-    const otherKept = title(otherSite.contents, "state-111");
+    const otherKept = title(otherSite.contents, "state-211");
     await runCauseEffect(host.reload(otherSite.id));
     await otherKept;
     recordCases("other-site-keeps-its-data");

@@ -60,6 +60,7 @@ export const messages = {
   "error.backend.browserStopUnsupported": "โฮสต์ระยะไกลนี้หยุดการโหลดหน้าไม่ได้",
   "error.backend.browserSiteDataUnsupported": "โฮสต์ระยะไกลนี้ล้างข้อมูลเว็บไซต์ไม่ได้",
   "error.backend.browserSiteDataUnavailable": "แท็บนี้ไม่ได้แสดงเว็บไซต์ จึงไม่มีข้อมูลเว็บไซต์ให้ล้าง",
+  "error.backend.browserSiteDataMoved": "แท็บนี้แสดงเว็บไซต์อื่นแล้ว จึงไม่มีการล้างข้อมูล เปิดเมนูของแท็บอีกครั้ง",
   "error.backend.browserLocationFailed": "ไม่สามารถตั้งตำแหน่งสำหรับหน้านี้ได้",
   "error.backend.browserPermissionsUnsupported": "โฮสต์ระยะไกลนี้ตอบคำขอตำแหน่งไม่ได้",
   "error.backend.browserLocationRequired": "ส่งตำแหน่งของอุปกรณ์เพื่ออนุญาตคำขอ",

@@ -71,6 +71,8 @@ export const messages = {
   "error.backend.browserSiteDataUnsupported": "Este host remoto no puede borrar los datos del sitio.",
   "error.backend.browserSiteDataUnavailable":
     "Esta pestaña no muestra un sitio web, así que no tiene datos del sitio que borrar.",
+  "error.backend.browserSiteDataMoved":
+    "Esta pestaña ahora muestra otro sitio, así que no se borró nada. Abre de nuevo el menú de la pestaña.",
   "error.backend.browserLocationFailed": "No se pudo establecer la ubicación de la página.",
   "error.backend.browserPermissionsUnsupported": "Este host remoto no puede responder a solicitudes de ubicación.",
   "error.backend.browserLocationRequired": "Envía la ubicación del dispositivo para permitir la solicitud.",
