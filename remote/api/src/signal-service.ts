@@ -6,6 +6,11 @@ import {
   type GitHubRouteRepository,
 } from "@openbot/contracts/signal-protocol/github-route";
 import {
+  GOOGLE_MCP_FREE_DAILY_UNITS,
+  type GoogleMcpUsageReport,
+  googleMcpDay,
+} from "@openbot/contracts/signal-protocol/google-oauth";
+import {
   INGRESS_QUEUE_CAPABILITY,
   type IngressRoute,
   isIngressQueueKey,
@@ -93,6 +98,12 @@ import {
 } from "./tokens";
 
 export type TelegramLinkFailure = TelegramLinkRefusal | "telegram_link_unavailable";
+
+export interface GoogleMcpQuota {
+  dailyUnits: number;
+  unitsToday: number | null;
+  overLimit: boolean;
+}
 
 interface SlackRoute {
   teams: SlackRouteTeam[];
@@ -490,6 +501,7 @@ const REFUSED_FORMAT = { status: 401 } as const;
 const MAXIMUM_RATE_WINDOWS = 100_000;
 const RATE_WINDOW_MILLISECONDS = 60_000;
 const GOOGLE_TOKEN_RATE_FACTOR = 1 / 20;
+const MAXIMUM_GOOGLE_MCP_ACCOUNTS = 200_000;
 const SIGNAL_HELLO_DEADLINE_MILLISECONDS = 30_000;
 const TURN_CREDENTIAL_REUSE_MILLISECONDS = 5 * 60_000;
 const MAXIMUM_SOCKETS_PER_HOST = 4;
@@ -582,6 +594,8 @@ export class SignalService {
   readonly #revokedMemberships = new Map<string, number>();
   readonly #endedHostSessions = new Map<string, Map<string, number>>();
   readonly #rateWindows = new Map<string, { startedAt: number; count: number }>();
+  readonly #googleMcpUnits = new Map<string, number>();
+  #googleMcpDay = "";
   #ticketsIssuedBeforeStartUntil = Math.floor(Date.now() / 1_000) + TICKET_CLOCK_SKEW_SECONDS;
   #routesIssuedBeforeStartUntil = this.#ticketsIssuedBeforeStartUntil;
   #sibling: SignalSibling | null = null;
@@ -1278,6 +1292,27 @@ export class SignalService {
   acceptGoogleTokenRequest(claims: RemoteTicketClaims, now = Date.now()): "ok" | "unauthorized" | "rate_limited" {
     if (claims.role !== "host" || this.#isRevoked(claims)) return "unauthorized";
     return this.#acceptRateKey(`google-host:${claims.hostId}`, now, GOOGLE_TOKEN_RATE_FACTOR) ? "ok" : "rate_limited";
+  }
+
+  googleMcpQuota(
+    claims: RemoteTicketClaims,
+    usage: GoogleMcpUsageReport | undefined,
+    now = Date.now(),
+  ): GoogleMcpQuota {
+    const dailyUnits = claims.googleMcpDailyUnits ?? GOOGLE_MCP_FREE_DAILY_UNITS;
+    const day = googleMcpDay(new Date(now));
+    if (day !== this.#googleMcpDay) {
+      this.#googleMcpUnits.clear();
+      this.#googleMcpDay = day;
+    }
+    if (!usage || usage.day !== day) return { dailyUnits, unitsToday: null, overLimit: false };
+    const key = `${claims.hostId}:${usage.account}`;
+    const known = this.#googleMcpUnits.get(key);
+    const unitsToday = Math.max(known ?? 0, usage.units);
+    if (known !== undefined || this.#googleMcpUnits.size < MAXIMUM_GOOGLE_MCP_ACCOUNTS)
+      this.#googleMcpUnits.set(key, unitsToday);
+    const grewOverLimit = known !== undefined && known >= dailyUnits && usage.units > known;
+    return { dailyUnits, unitsToday, overLimit: grewOverLimit };
   }
 
   acceptWebhookRequest(key: string): boolean {

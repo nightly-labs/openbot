@@ -302,6 +302,9 @@ export const messages = defineMessages("error.backend", {
   "error.backend.googleSignInNeedsAccount":
     "Sign in to your OpenBot account first. OpenBot needs it to complete a Google sign-in.",
   "error.backend.googleSignInUnavailable": "OpenBot could not complete the Google sign-in. Try again later.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} reached today's OpenBot limit for this Google account. It works again tomorrow.",
+  "error.backend.googleMcpLimited": "Google limited {service} use for now. Try again later.",
   "error.backend.mcpSignInAppRefused":
     "The sign-in server did not accept the sign-in app of this server. Check the client ID and the client secret of the sign-in app, then sign in again.",
   "error.backend.mcpSignInAppSecretMissing":
