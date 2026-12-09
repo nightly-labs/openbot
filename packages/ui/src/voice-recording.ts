@@ -9,7 +9,11 @@ export function appendVoiceTranscript(draft: string, transcript: string): string
 }
 
 export async function recordingToWav(recording: Blob): Promise<Uint8Array> {
-  return encodePcmWav(await recordingToSamples(recording), VOICE_AUDIO_LIMITS.sampleRate);
+  return samplesToWav(await recordingToSamples(recording));
+}
+
+export function samplesToWav(samples: Float32Array): Uint8Array {
+  return encodePcmWav(samples, VOICE_AUDIO_LIMITS.sampleRate);
 }
 
 export async function recordingToSamples(recording: Blob): Promise<Float32Array> {

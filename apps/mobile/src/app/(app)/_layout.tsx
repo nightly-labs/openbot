@@ -16,7 +16,11 @@ import { AudioWaveformHost } from "@/features/chat/components/audio-waveform-hos
 import { MermaidRendererHost } from "@/features/chat/components/mermaid-renderer-host";
 import { OutboxProvider } from "@/features/chat/context/outbox-context";
 import { QueuedMessagesProvider } from "@/features/chat/context/queued-messages-context";
-import { requestComposerText } from "@/features/chat/model/composer-requests";
+import {
+  requestComposerAction,
+  requestComposerFocus,
+  requestComposerText,
+} from "@/features/chat/model/composer-requests";
 import { setLiveActivityNavigator } from "@/features/live-activity/model/live-activity-link";
 import { HomeOnboardingProvider, useHomeOnboarding } from "@/features/onboarding/context/home-onboarding-context";
 import type { NotificationTarget, WorkflowTarget } from "@/features/push-notifications/push-notifications-native.types";
@@ -33,7 +37,7 @@ import type { ShortcutOpenTarget } from "@/features/shortcuts/model/shortcut-tar
 import { ShortcutVoiceCallStarter, startShortcutVoiceCall } from "@/features/shortcuts/shortcut-voice-call";
 import { logShortcutVoice, setShortcutNavigator } from "@/features/shortcuts/shortcuts-native";
 import { VoiceCallHost } from "@/features/voice/components/voice-call-host";
-import { setWidgetNavigator } from "@/features/widgets/model/widget-links";
+import { setWidgetNavigator, type WidgetTarget } from "@/features/widgets/model/widget-links";
 import {
   MobileWorkspaceProvider,
   useMobileWorkspaceReader,
@@ -89,6 +93,7 @@ const WORKSPACE_PAGES = new Set([
   "workflow-editor",
   "server-usage/index",
   "server-library",
+  "server-dashboard",
   "server-marketplace/index",
   "remote-desktop/[serverId]",
   "browser/[agentId]",
@@ -253,13 +258,6 @@ function AuthenticatedStack() {
     [closeDrawer, openFromOutside],
   );
   useEffect(() => setQuickActionNavigator(openQuickAction), [openQuickAction]);
-  useEffect(
-    () =>
-      setWidgetNavigator((target) =>
-        target.type === "chat" ? openFromOutside(target.agentId, target.serverId) : openQuickAction(target),
-      ),
-    [openFromOutside, openQuickAction],
-  );
   const openShortcutTarget = useCallback(
     (target: ShortcutOpenTarget) => {
       if (target.screen === "chat") {
@@ -282,6 +280,31 @@ function AuthenticatedStack() {
     [closeDrawer, openFromOutside],
   );
   useEffect(() => setShortcutNavigator(openShortcutTarget), [openShortcutTarget]);
+  const openWidgetTarget = useCallback(
+    (target: WidgetTarget) => {
+      if (target.type === "routines") {
+        openQuickAction(target);
+        return;
+      }
+      if (target.type === "shortcutSettings") {
+        openShortcutTarget({ screen: "settings" });
+        return;
+      }
+      const { agentId, serverId } = target;
+      if (target.type === "compose") {
+        const { action } = target;
+        if (action === "voice") {
+          whenUnlocked(() => startShortcutVoiceCall(agentId, serverId));
+          return;
+        }
+        if (action === "ask") requestComposerFocus({ serverId, agentId });
+        else requestComposerAction({ serverId, agentId }, action);
+      }
+      openFromOutside(agentId, serverId);
+    },
+    [openFromOutside, openQuickAction, openShortcutTarget],
+  );
+  useEffect(() => setWidgetNavigator(openWidgetTarget), [openWidgetTarget]);
   useEffect(() => setShareSheetOpener(() => whenUnlocked(() => router.push("/share"))), []);
   useEffect(() => (isAndroid ? watchAndroidShares() : undefined), []);
   const queryClient = useQueryClient();
@@ -503,6 +526,7 @@ function AuthenticatedStack() {
         />
         <Stack.Screen name="server-usage/index" options={largeTitlePage} />
         <Stack.Screen name="server-library" options={largeTitlePage} />
+        <Stack.Screen name="server-dashboard" options={largeTitlePage} />
         <Stack.Screen name="server-marketplace/index" options={largeTitlePage} />
         <Stack.Screen name="share" options={formSheet([0.85])} />
         <Stack.Screen name="plan-limits" options={formSheet([0.85])} />

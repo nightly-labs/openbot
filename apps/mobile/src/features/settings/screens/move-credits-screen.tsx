@@ -314,7 +314,6 @@ function MoveCreditsForm({
           submitting.current = false;
           fromMotion.charge(false);
           setTransfer(null);
-          void haptics.notification("error");
           showFailureAlert(
             error,
             "settings",

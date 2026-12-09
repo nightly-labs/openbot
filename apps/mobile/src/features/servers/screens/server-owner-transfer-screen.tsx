@@ -5,10 +5,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useState } from "react";
-import { Alert, Keyboard } from "react-native";
+import { Keyboard, View } from "react-native";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { confirmOwner } from "@/features/app-lock/model/app-lock";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { ServerUnavailableView } from "@/features/servers/components/server-unavailable-view";
 import { useOwnerHostedServerIds } from "@/features/servers/model/server-settings-access";
+import { useServerUnavailableCause } from "@/features/servers/model/server-unavailable-cause";
 import { useLockedMutation } from "@/features/servers/model/use-locked-action";
 import {
   SettingsContent,
@@ -19,9 +22,13 @@ import {
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
-import { useText } from "@/shared/lib/text";
+import { RetryLine } from "@/shared/components/states/state-views";
+import type { SaveFailure } from "@/shared/lib/save-failure";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
+import { currentText, useText } from "@/shared/lib/text";
 
 const EMAIL_PLACEHOLDER = "name@example.com";
 const EXPIRY_FORMAT = { dateStyle: "medium", timeStyle: "short" } as const;
@@ -32,9 +39,17 @@ export function ServerOwnerTransferScreen() {
   const { servers, canTransferOwnership } = useMobileWorkspace();
   const server = servers.find((candidate) => candidate.id === serverId);
   const hostedServerIds = useOwnerHostedServerIds(server);
+  const unavailable = useServerUnavailableCause(serverId, (checks) => checks.canTransferOwnership(serverId), "owner");
+  const hosted = server?.hosted === true || Boolean(server && hostedServerIds?.has(server.id));
+  if (server && !hosted && unavailable)
+    return (
+      <SettingsContent>
+        <ServerUnavailableView serverId={server.id} cause={unavailable} />
+      </SettingsContent>
+    );
   const note = !server
     ? "mobile.server.unavailable"
-    : server.hosted === true || hostedServerIds?.has(server.id)
+    : hosted
       ? "mobile.server.ownerTransfer.hosted"
       : canTransferOwnership(server.id)
         ? null
@@ -60,13 +75,14 @@ function OwnerTransferForm({ server }: { server: MobileServer }) {
   });
   const { action, perform } = useLockedMutation({ success: () => void pending.refetch() });
   const [email, setEmail] = useState("");
+  const [sendError, setSendError] = useState<SaveFailure | null>(null);
   const normalizedEmail = normalizeEmailAddress(email);
   const transfer = pending.data ?? null;
 
   function confirmSend() {
     if (!normalizedEmail || action.isPending) return;
     Keyboard.dismiss();
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.server.ownerTransfer.confirmTitle", { email: normalizedEmail }),
       t("mobile.server.ownerTransfer.confirmBody", { email: normalizedEmail, server: server.name }),
       [
@@ -82,14 +98,37 @@ function OwnerTransferForm({ server }: { server: MobileServer }) {
 
   async function send(target: string) {
     if (!(await confirmOwner())) return;
+    setSendError(null);
     await perform(async () => {
-      await runTeamEffect(teamDirectory.startOwnerTransfer(server.id, target));
+      try {
+        await runTeamEffect(teamDirectory.startOwnerTransfer(server.id, target));
+      } catch (cause) {
+        const text = currentText();
+        setSendError({ message: text.errorMessage(cause, text.t("mobile.server.ownerTransfer.sendFailed")), cause });
+        throw cause;
+      }
       setEmail("");
     });
   }
 
+  function cancelTransfer() {
+    return perform(
+      async () => {
+        try {
+          await runTeamEffect(teamDirectory.cancelOwnerTransfer(server.id));
+        } catch (cause) {
+          const text = currentText();
+          const title = text.t("mobile.server.ownerTransfer.cancelFailed");
+          showFailureAlert(cause, "team", title, text.errorMessage(cause, title));
+          throw cause;
+        }
+      },
+      { failureSheet: true },
+    );
+  }
+
   function confirmCancel(current: OwnerTransfer) {
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.server.ownerTransfer.cancelTitle"),
       t("mobile.server.ownerTransfer.cancelBody", { email: current.toEmail }),
       [
@@ -97,18 +136,11 @@ function OwnerTransferForm({ server }: { server: MobileServer }) {
         {
           text: t("mobile.server.ownerTransfer.cancel"),
           style: "destructive",
-          onPress: () => void perform(() => runTeamEffect(teamDirectory.cancelOwnerTransfer(server.id))),
+          onPress: () => void cancelTransfer(),
         },
       ],
     );
   }
-
-  const failure = action.error
-    ? errorMessage(
-        action.error,
-        t(transfer ? "mobile.server.ownerTransfer.cancelFailed" : "mobile.server.ownerTransfer.sendFailed"),
-      )
-    : null;
 
   if (pending.isPending)
     return (
@@ -122,7 +154,7 @@ function OwnerTransferForm({ server }: { server: MobileServer }) {
       <SettingsContent>
         <SettingsSection
           title={t("mobile.server.ownerTransfer.pending")}
-          footer={failure ?? t("mobile.server.ownerTransfer.pendingNote", { email: transfer.toEmail })}
+          footer={t("mobile.server.ownerTransfer.pendingNote", { email: transfer.toEmail })}
         >
           <SettingsRow
             disclosure={false}
@@ -164,17 +196,19 @@ function OwnerTransferForm({ server }: { server: MobileServer }) {
         value={email}
         onChangeText={(value) => {
           setEmail(value);
-          if (action.error) action.reset();
+          if (sendError) setSendError(null);
         }}
         onSubmitEditing={confirmSend}
       />
-      {failure ? (
-        <Typography.Paragraph accessibilityRole="alert" className="px-4 text-danger-text" type="body-xs">
-          {failure}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError failure={sendError} className="px-4" />
       {pending.isError ? (
-        <SettingsNote>{errorMessage(pending.error, t("mobile.server.ownerTransfer.loadFailed"))}</SettingsNote>
+        <View className="px-4">
+          <RetryLine
+            message={errorMessage(pending.error, t("mobile.server.ownerTransfer.loadFailed"))}
+            retrying={pending.isFetching}
+            onRetry={() => void pending.refetch()}
+          />
+        </View>
       ) : null}
       <SettingsNote>{t("mobile.server.ownerTransfer.stays")}</SettingsNote>
       <SettingsNote>{t("mobile.server.ownerTransfer.expiry")}</SettingsNote>

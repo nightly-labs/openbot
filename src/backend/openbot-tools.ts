@@ -12,6 +12,13 @@ import {
   FEEDBACK_FINDERS,
   FEEDBACK_SURFACES,
 } from "@openbot/contracts/feedback";
+import {
+  HEALTH_INTERVALS,
+  HEALTH_LIMITS,
+  HEALTH_TYPES,
+  HEALTH_WORKOUT_ACTIVITIES,
+  HEALTH_WRITABLE_TYPES,
+} from "@openbot/contracts/health";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { API_KEY_NAME_PATTERN, CONNECTOR_IDS, VAULT_API_KEY_LIMIT, VAULT_NOTES_LIMIT } from "@openbot/contracts/ipc";
 import { isUiBlockId, UI_BLOCK_LIMITS } from "@openbot/contracts/ui-blocks";
@@ -76,6 +83,8 @@ import { MESSAGING_TOOL_DEFINITIONS } from "./messaging/messaging-tools";
 import { ROUTINE_FLOW_TOOL_DEFINITIONS } from "./routine-flows/routine-flow-tools";
 import {
   ROUTINE_INSTRUCTION_RULE,
+  routineCheckScriptUpdateZodSchema,
+  routineCheckScriptZodSchema,
   routineInstructionZodSchema,
   routineLimitPolicyZodSchema,
   routineMissedPolicyUpdateZodSchema,
@@ -244,8 +253,44 @@ export const requestApiKeyToolSchema = z.strictObject({
 
 export const removeApiKeyToolSchema = z.strictObject({ name: apiKeyNameSchema });
 
+export const sendGmailDraftToolSchema = z.strictObject({
+  draftId: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,128}$/u)
+    .describe("The draft id from create_draft, such as r123456789."),
+});
+
 export const requestLocationToolSchema = z.strictObject({
   reason: uiTextSchema(UI_BLOCK_LIMITS.title).describe("Why you need it, in the user's language."),
+});
+
+const healthReasonSchema = uiTextSchema(UI_BLOCK_LIMITS.title).describe("Why you need it, in the user's language.");
+const healthTimeSchema = z.iso.datetime({ offset: true });
+
+export const readHealthToolSchema = z.strictObject({
+  reason: healthReasonSchema,
+  types: z.array(z.enum(HEALTH_TYPES)).min(1).max(HEALTH_TYPES.length),
+  start: healthTimeSchema,
+  end: healthTimeSchema.optional().describe("The default is now."),
+  interval: z.enum(HEALTH_INTERVALS).optional().describe("The default is day."),
+});
+
+export const writeHealthToolSchema = z.strictObject({
+  reason: healthReasonSchema,
+  entries: z
+    .array(
+      z.strictObject({
+        type: z.enum(HEALTH_WRITABLE_TYPES),
+        value: z.number().optional(),
+        start: healthTimeSchema.optional(),
+        end: healthTimeSchema.optional(),
+        activity: z.enum(HEALTH_WORKOUT_ACTIVITIES).optional(),
+        energyKcal: z.number().optional(),
+        distanceMeters: z.number().optional(),
+      }),
+    )
+    .min(1)
+    .max(HEALTH_LIMITS.writeEntries),
 });
 
 export const saveApiKeyToolSchema = z.strictObject({
@@ -555,6 +600,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
       limitPolicy: routineLimitPolicyZodSchema.optional(),
       missedPolicy: routineMissedPolicyZodSchema.optional(),
       runIn: routineRunPlaceZodSchema.optional(),
+      checkScript: routineCheckScriptZodSchema.optional(),
     },
   },
   {
@@ -608,6 +654,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
       limitPolicy: routineLimitPolicyZodSchema.optional(),
       missedPolicy: routineMissedPolicyUpdateZodSchema.optional(),
       runIn: routineRunPlaceZodSchema.optional(),
+      checkScript: routineCheckScriptUpdateZodSchema.optional(),
     },
   },
   {
@@ -755,16 +802,44 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     description: [
       "Ask the user for an API key, token or password that your task needs, and wait. The user enters it in a secure form; OpenBot saves it outside your workspace, for all agents or only you; you never get the value.",
       'Result JSON: {"status":"saved","name","path"}; {"status":"skipped"} when the user closed the form; or {"status":"expired"} when the turn ended first.',
-      "Read the key from the file in your command, and quote the path, which can hold spaces: OPENAI_API_KEY=\"$(cat '<path>')\" python script.py. Never print, log or copy the value, or write it into the workspace.",
+      "Quote the key path: OPENAI_API_KEY=\"$(cat '<path>')\" python app.py. Pass a password by file or stdin (sshpass -f), not as an argument. Never print, trace (set -x), log, copy or store it in the workspace.",
       "Call list_api_keys first: do not ask again for a saved key. A new answer replaces the saved key. Only the server owner or an admin can answer. Not in an external chat.",
     ].join(" "),
     shape: requestApiKeyToolSchema.shape,
+  },
+  {
+    name: "send_gmail_draft",
+    description: [
+      "Send a Gmail draft that Gmail create_draft wrote. OpenBot shows the user its sender, recipients, subject and body, and sends it only when the server owner or an admin presses Send.",
+      'Result: {"status":"sent","messageId","threadId"}, {"actionId":"cancel"} when not sent, or {"status":"expired"}.',
+      "A draft changed after the card is not sent. Needs Gmail signed in; not in external chats.",
+    ].join(" "),
+    shape: sendGmailDraftToolSchema.shape,
   },
   {
     name: "request_location",
     description:
       'Ask the user for their current location when the request needs where they are, such as places near them or local weather. This computer\'s location is not theirs. Result: "shared" with latitude, longitude, accuracyMeters and capturedAt, or with a typed place; "declined"; or "expired". Not in a channel or an external chat.',
     shape: requestLocationToolSchema.shape,
+  },
+  {
+    name: "read_health",
+    description: [
+      "Read the user's Apple Health data on their iPhone when the request needs it. The user allows it on the phone.",
+      "Units: steps count; distance m; activeEnergy, dietaryEnergy kcal; heartRate, restingHeartRate bpm; heartRateVariability ms; sleep, mindfulMinutes min; weight kg; bodyFat %; water mL; caffeine mg; protein, carbohydrates, fat g.",
+      `You get a sum, or average, min and max, for each period; sleep minutes by stage; up to ${HEALTH_LIMITS.workouts} workouts. At most ${HEALTH_LIMITS.values} values (types other than workouts × periods) and ${HEALTH_LIMITS.rangeDays} days.`,
+      'Result: "shared" with data and noData; "declined"; or "expired". Not in a channel or an external chat.',
+    ].join(" "),
+    shape: readHealthToolSchema.shape,
+  },
+  {
+    name: "write_health",
+    description: [
+      "Save entries in the user's Apple Health on their iPhone when the user asks you to log something. The user allows it on the phone.",
+      "value in the units of read_health; start defaults to now. sleep, mindfulMinutes and workouts need start and end, at most 24 hours apart; workouts need activity. No future times.",
+      'Result: "saved" with a status for each entry (saved, denied, failed); "declined"; or "expired". Not in a channel or an external chat.',
+    ].join(" "),
+    shape: writeHealthToolSchema.shape,
   },
   {
     name: "list_api_keys",

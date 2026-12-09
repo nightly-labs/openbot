@@ -18,6 +18,7 @@ import { localizeSourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { ACCOUNT_LIVE_CHECK_INTERVAL_MS } from "@openbot/team-client/account-live";
 import { createRemoteDirectoryRefresh, REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
+import { classifyUserError } from "@openbot/user-errors";
 import { Effect, Fiber, Semaphore } from "effect";
 import {
   app,
@@ -55,6 +56,7 @@ import {
 import { type BackgroundTray, createBackgroundTray } from "./background-tray";
 import { removeClaudeCodeSessionEnvironment } from "./claude-session-environment";
 import { guardConsoleOutput } from "./console-output";
+import type { ComputerUseAgentSession } from "./cua-driver-action-tap";
 import { type DeepLink, findDeepLink, parseDeepLink } from "./deep-link-router";
 import { requestNotificationPermission, showRetainedNotification } from "./desktop-notifications";
 import {
@@ -172,6 +174,7 @@ import { watchRemoteHostDirectory } from "./remote-server-host-directory";
 import { predatesRemoteChatContent } from "./remote-server-summaries";
 import { createRendererForwarders } from "./renderer-forwarders";
 import { sendToRenderer } from "./renderer-ipc";
+import { holdRoutinesOverRestart, ROUTINE_HOLD_FILE } from "./routine-hold-file";
 import { RoutineWake } from "./routine-wake";
 import { RunMarker, type UncleanExitProperties } from "./run-marker";
 import { memberAuditName } from "./server-audit-store";
@@ -190,7 +193,12 @@ import { applyServerTimezone, SERVER_TIMEZONE_PREFERENCE_FILE } from "./server-t
 import { configureContentSecurityPolicy, configureRendererPermissions } from "./session-configuration";
 import { OWNER_PIN_KEY } from "./sidebar-pin-store";
 import { singleInstanceExitMessage, singleInstanceOwnerPid } from "./single-instance-owner";
-import { StartAttempts, takeForcedRendererStop, takeForcedStartFailure } from "./start-attempts";
+import {
+  StartAttempts,
+  takeForcedRendererStop,
+  takeForcedShutdownHang,
+  takeForcedStartFailure,
+} from "./start-attempts";
 import { compatiblePreviousRelease, readDatabaseSchemaVersion } from "./start-recovery-release";
 import { openStartRecoveryWindow, type StartRecovery } from "./start-recovery-window";
 import {
@@ -297,6 +305,7 @@ const localServerChildEnvironment = takeLocalServerChildEnvironment(process.env,
 const localServerChild = serverMode || hostedServer ? null : localServerChildEnvironment;
 const forcedStartFailure = takeForcedStartFailure(process.env, app.isPackaged);
 const forcedRendererStop = takeForcedRendererStop(process.env, app.isPackaged);
+const forcedShutdownHang = takeForcedShutdownHang(process.env, app.isPackaged);
 const serverStartGuard =
   serverMode !== null || hostedServer !== null || takeServerStartGuardTest(process.env, app.isPackaged);
 const localServerControl = localServerChild
@@ -594,7 +603,10 @@ const {
     return createFormat(locale, withHourCycle(locale, systemHourCycle()));
   },
   desktopNotificationsEnabled: () =>
-    !localServerChild && (services?.notificationPreference.get().desktopNotifications ?? true),
+    !localServerChild &&
+    !serverMode &&
+    !hostedServer &&
+    (services?.notificationPreference.get().desktopNotifications ?? true),
   notificationPreviewEnabled: () => services?.notificationPreference.get().messagePreview ?? true,
   ownAgentNotificationLevels: () => services?.agentNotificationLevels.levels(OWNER_NOTIFICATION_KEY) ?? new Map(),
   ownNotificationRules: () => services?.notificationRules.savedRules(OWNER_NOTIFICATION_KEY) ?? null,
@@ -616,6 +628,7 @@ const windows = createMainWindowController({
   developmentProfile,
   developmentRemoteRole,
   developmentTestClientEnabled,
+  server: serverMode !== null || hostedServer !== null,
   stopsFirstRenderer: forcedRendererStop === "first-load",
   isQuitting: () => isQuitting,
   keepRunningInBackground: () => services?.appBehavior.keepRunningInBackground ?? false,
@@ -739,16 +752,16 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
       void Effect.runPromise(services.providerRuntimes.stop()).catch((error) =>
         logger.warn("Provider runtimes did not stop.", toLogValue(error)),
       );
-    closeDatabaseBeforeSessionEnds();
+    closeDatabaseBeforeExit("The database did not close before Windows ended the session.");
   });
 }
 
-function closeDatabaseBeforeSessionEnds(): void {
+function closeDatabaseBeforeExit(failureMessage: string): void {
   if (!services) return;
   try {
     services.closeDatabase();
   } catch (error) {
-    logger.warn("The database did not close before Windows ended the session.", toLogValue(error));
+    logger.warn(failureMessage, toLogValue(error));
   }
 }
 
@@ -805,12 +818,13 @@ function registerIpcHandlers({
   hostTurnLimits,
   hostAgentLimit,
   serverPersonality,
+  serverSharedInstructions,
   promptCacheTtl,
   claudeUserSetup,
   cacheExpiryCompaction,
   mediaApprovalCredits,
   creditAsks,
-  claudeCompactWindow,
+  contextCompactionSizes,
   providerEnvironment,
   modelVisibility,
   remoteSessionReuse,
@@ -1106,6 +1120,7 @@ function registerIpcHandlers({
       hostTurnLimits,
       hostAgentLimit,
       serverPersonality,
+      serverSharedInstructions,
       agentMemoryLimit,
       memoryReview,
       skillLearning,
@@ -1116,7 +1131,7 @@ function registerIpcHandlers({
       claudeUserSetup,
       cacheExpiryCompaction,
       mediaApprovalCredits,
-      claudeCompactWindow,
+      contextCompactionSizes,
       providerEnvironment,
       modelVisibility,
       agentAccess,
@@ -1195,6 +1210,7 @@ function registerIpcHandlers({
       modelVisibility,
       closeChatNotifications,
       creditAsks,
+      recapTimeZone: () => serverTimezone.get().timezone ?? "UTC",
     }),
     ...browserIpcHandlers({
       browserPictureInPicture,
@@ -1708,8 +1724,11 @@ if (!hasSingleInstanceLock) {
       });
       service.on("event", (event) => trace.observeAgentEvent(event));
       service.on("event", (event) => forwardAgentEvent("local", event));
+      const refreshesProvidersOnAuthError = serverMode !== null || hostedServer !== null;
       service.on("event", (event) => {
         if (event.type === "agents-changed") Effect.runFork(built.agentTerminals.agentsChanged());
+        else if (refreshesProvidersOnAuthError && event.type === "error" && classifyUserError(event.message) === "auth")
+          Effect.runFork(service.refreshProviders({ automatic: true }).pipe(Effect.ignore));
       });
       let webhookAgentIds = new Set(service.listAgents().map((agent) => agent.id));
       const onRoutineEvent = (event: AgentEvent): void => {
@@ -1759,6 +1778,7 @@ if (!hasSingleInstanceLock) {
       service.on("toolUsage", (usage) => built.analytics.handleToolUsage(usage));
       service.on("workflowRun", (end) => built.analytics.handleWorkflowRun(end));
       service.on("creditMedia", (report) => built.analytics.handleCreditMedia(report));
+      service.on("contextCompaction", (report) => built.analytics.handleContextCompaction(report));
       service.on("liveVoice", forwardVoiceLiveEvent);
       built.browser.onSiteVisited((visit) => built.analytics.handleSiteVisit(visit));
       sidebarLayout.on("changed", (layout) => forwardAgentEvent("local", { type: "sidebar-layout-changed", layout }));
@@ -1905,6 +1925,7 @@ if (!hasSingleInstanceLock) {
             logger.warn("Unable to stop remote control:", toLogValue(error)),
           );
         },
+        stopComputerUse: (agentId) => Effect.runFork(built.cuaDriver.stopAgentComputerUse(agentId)),
       });
       const tray = backgroundTray;
       tray.sync(appBehavior.keepRunningInBackground);
@@ -1913,7 +1934,18 @@ if (!hasSingleInstanceLock) {
       const announceRemoteControl = (memberName: string) => notifyRemoteControlStarted(language.translate, memberName);
       host.on("remoteControlChanged", showRemoteControl);
       host.on("remoteControlStarted", announceRemoteControl);
+      const showComputerUse = (sessions: readonly ComputerUseAgentSession[]) => {
+        const names = new Map(service.listAgents().map((agent) => [agent.id, agent.name]));
+        tray.setComputerUse(
+          sessions.flatMap(({ agentId }) => {
+            const name = names.get(agentId);
+            return name === undefined ? [] : [{ agentId, name }];
+          }),
+        );
+      };
+      const unsubscribeComputerUse = built.cuaDriver.onComputerUseSessionsChanged(showComputerUse);
       teardown.push(0, "background tray", () => {
+        unsubscribeComputerUse();
         unsubscribeBackgroundTray();
         host.off("remoteControlChanged", showRemoteControl);
         host.off("remoteControlStarted", announceRemoteControl);
@@ -2182,12 +2214,13 @@ function reopenMainWindow(): void {
     .catch((error) => logger.error("Unable to open the main window:", toLogValue(error)));
 }
 
-const SHUTDOWN_DEADLINE_MS = 30_000;
+const SHUTDOWN_DEADLINE_MS = serverMode || hostedServer ? 90_000 : 30_000;
 
 function forceExitAfterShutdownDeadline(deadlineMs: number): void {
   setTimeout(() => {
     logger.error(`OpenBot did not quit within ${deadlineMs} ms and will exit now.`);
     runMarker?.quitTimedOut();
+    closeDatabaseBeforeExit("The database did not close before the forced exit.");
     exitAfterLogFlush();
   }, deadlineMs);
 }
@@ -2202,7 +2235,16 @@ function exitAfterLogFlush(): void {
   ).finally(() => app.exit(startHaltExitCode ?? 0));
 }
 
+function holdRoutinesOverUpdateRestart(): void {
+  try {
+    holdRoutinesOverRestart(join(app.getPath("userData"), ROUTINE_HOLD_FILE), new Date());
+  } catch (error) {
+    logger.warn("The routine hold could not be saved.", toLogValue(error));
+  }
+}
+
 async function prepareForUpdateInstall(deadlineMs = UPDATE_INSTALL_TIMEOUT_MS): Promise<void> {
+  holdRoutinesOverUpdateRestart();
   recordExit("update");
   if (services) await runCauseEffect(services.browser.flushPersistentStorage());
   await prepareForShutdown(deadlineMs);
@@ -2226,6 +2268,7 @@ function prepareForShutdown(deadlineMs = SHUTDOWN_DEADLINE_MS): Promise<void> {
       services?.dynamicIsland.destroy();
       services?.agentDock.destroy();
       macHapticFeedback.destroy();
+      if (forcedShutdownHang) await new Promise<never>(() => {});
       await teardown.runAll();
       if (serverSafeMode) await Effect.runPromise(serverSafeMode.stop);
       runMarker?.clean();

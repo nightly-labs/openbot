@@ -42,6 +42,80 @@
   white-space: nowrap;
 }
 
+.file-preview-header > .browser-toolbar-button[aria-busy="true"] {
+  opacity: 1;
+  color: var(--openbot-text-primary);
+}
+
+.file-preview-header > .browser-toolbar-button[aria-busy="true"] > .ui-spinner {
+  width: var(--openbot-icon-sm);
+  height: var(--openbot-icon-sm);
+}
+
+.file-preview-transfer {
+  --ui-radial-progress-color: var(--openbot-text-primary);
+
+  width: var(--openbot-icon-sm);
+  height: var(--openbot-icon-sm);
+}
+
+.file-preview-transfer .ui-radial-progress-track {
+  stroke: var(--openbot-text-muted);
+  stroke-opacity: 0.35;
+}
+
+.ui-tooltip.file-preview-transfer-tooltip {
+  border-radius: var(--openbot-radius-md);
+  padding: var(--openbot-space-2) var(--openbot-space-3);
+}
+
+.ui-tooltip.file-preview-transfer-tooltip::after {
+  display: none;
+}
+
+.file-preview-transfer-card {
+  display: grid;
+  min-width: 200px;
+  gap: var(--openbot-space-1-5);
+}
+
+.file-preview-transfer-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--openbot-space-3);
+}
+
+.file-preview-transfer-percent {
+  font-variant-numeric: tabular-nums;
+}
+
+.file-preview-transfer-bar .ui-progress-fill {
+  background: var(--openbot-text-primary);
+}
+
+.file-preview-transfer-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openbot-space-1) var(--openbot-space-2);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--openbot-weight-regular);
+}
+
+.file-preview-transfer-details > span + span::before {
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin-inline-end: var(--openbot-space-2);
+  border-radius: var(--openbot-radius-pill);
+  background: currentcolor;
+  content: "";
+  vertical-align: middle;
+}
+
 .file-preview-copy svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);

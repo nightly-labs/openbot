@@ -485,3 +485,29 @@ Troubleshooting:
   is a `write` client. Copy the MCP token of a `read` or `root` client and connect again.
 - The agent sees only one project: the token is from a `read` client. Use a `root` client to
   see all projects.
+
+## Hevy
+
+Hevy has no MCP server of its own. The listing runs the community server
+`npx -y hevy-mcp@6.2.6` (<https://github.com/chrisdoc/hevy-mcp>, MIT). It has read,
+create and update tools for workouts, routines, exercise templates and body measurements,
+and no delete tools, because the Hevy API has none. The listing names one version because a
+third party publishes the package and it gets write access to the user's training log.
+Move it only in a reviewed commit, after you check that the release keeps `HEVY_API_KEY` and
+`HEVY_MCP_TELEMETRY`.
+
+The user types the API key of their Hevy account, and OpenBot gives it to the server as
+`HEVY_API_KEY`. The Hevy API, and so the key, needs Hevy Pro.
+
+The published package sends errors to the author's Sentry project and tool metrics to the
+author's collector by default. The listing sets `HEVY_MCP_TELEMETRY=0`, so the server sends
+nothing to them.
+
+The author also runs the server at `https://mcp.hevy-mcp.dev/mcp`. The listing does not use
+it: that Worker would get the key and the training log in transit.
+
+Troubleshooting:
+
+- The server stops at start with "HEVY_API_KEY is invalid or expired": the key is wrong or
+  the Pro plan ended. Create a key again at <https://hevy.com/settings?developer> and connect
+  the app again.

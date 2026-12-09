@@ -67,6 +67,7 @@ export const messages = {
     "Deze verbinding ondersteunt geen nieuw gesprek of comprimeren in een kanaal.",
   "error.team.channelPictureUnsupported": "Deze verbinding ondersteunt geen kanaalafbeeldingen.",
   "error.team.channelDeleteUnsupported": "Deze verbinding ondersteunt het verwijderen van kanalen niet.",
+  "error.team.routineCheckScriptsUnsupported": "Deze verbinding ondersteunt geen controlescripts voor routines.",
   "error.team.historyDeleteUnsupported": "Deze verbinding ondersteunt het wissen van de geschiedenis niet.",
   "error.team.channelTaskCancelUnsupported": "Deze verbinding ondersteunt het annuleren van kanaaltaken niet.",
   "error.team.membersCannotDeleteChannels": "Leden kunnen geen kanalen verwijderen.",
@@ -151,6 +152,8 @@ export const messages = {
   "error.team.claudeUserSetupUnsupported":
     "Deze verbinding ondersteunt de schakelaar voor de Claude Code-instellingen niet.",
   "error.team.claudeCompactWindowUnsupported": "Deze verbinding ondersteunt de compressiegrootte van Claude niet.",
+  "error.team.contextCompactionSizesUnsupported":
+    "Deze verbinding ondersteunt de compressiegrootte voor deze provider niet.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Deze verbinding ondersteunt comprimeren voordat de cache verloopt niet.",
   "error.team.mediaApprovalCreditsUnsupported": "Deze verbinding ondersteunt de creditgoedkeuringsgrens niet.",
@@ -215,6 +218,7 @@ export const messages = {
   "error.team.signInRelayUsed": "Deze inlog is al verstuurd.",
   "error.team.signInRelayMismatch": "Dit adres hoort niet bij deze inlog.",
   "error.team.signInRelayLinkUnknown": "Geen enkele agent op deze server heeft deze inloglink getoond.",
+  "error.team.hostSharedInstructionsUnsupported": "Deze verbinding ondersteunt Over mij en de regels niet.",
   "error.team.hostPersonalityUnsupported": "Deze verbinding ondersteunt de persoonlijkheid van de server niet.",
   "error.team.agentWaitsUnsupported": "Deze verbinding ondersteunt geen open wachtpunten.",
   "error.team.pendingApprovalUnsupported": "Deze verbinding kan geen volledige goedkeuring lezen.",
@@ -233,4 +237,6 @@ export const messages = {
   "error.team.remoteChatContentUnsupported":
     "Deze verbinding ondersteunt de instelling voor externe inhoud niet. Werk OpenBot op de server bij.",
   "error.team.remoteChatContentRequired": "De instelling voor externe inhoud moet aan of uit staan.",
+  "error.team.turnRetryUnsupported": "Deze server kan een beurt niet opnieuw proberen. Werk OpenBot op de server bij.",
+  "error.team.retryModelInvalid": "Het model voor de nieuwe poging is ongeldig.",
 } as const satisfies PartialTranslation<typeof source>;

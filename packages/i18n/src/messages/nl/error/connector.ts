@@ -93,6 +93,8 @@ export const messages = {
     "Kan de Bitwarden-CLI niet installeren op deze server. Controleer de netwerkverbinding en verbind opnieuw.",
   "error.connector.bitwardenCliCannotStart":
     "De Bitwarden-CLI is niet gestart op deze server. Verbind opnieuw. Start hij dan nog steeds niet, kies dan Help > Meld een probleem.",
+  "error.connector.bitwardenCliOutdated":
+    "Bitwarden heeft de Bitwarden CLI op deze server geweigerd, omdat die te oud is. Werk OpenBot op deze server bij en maak dan opnieuw verbinding. Als je bw zelf op deze server hebt geïnstalleerd, werk die dan ook bij.",
   "error.connector.bitwardenFileUnreadable": "Het verbindingsbestand van Bitwarden is onleesbaar.",
   "error.connector.passwordManagerUnknown": "OpenBot kent deze wachtwoordbeheerder niet.",
   "error.connector.passwordManagerMethod": "Deze wachtwoordbeheerder kan niet op deze manier verbinden.",

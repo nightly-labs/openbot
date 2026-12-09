@@ -36,6 +36,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.addLocalOnly": "Agents can only be added on the computer that runs them.",
   "error.agent.joinedServerUpdate": "An agent on a joined server cannot be updated from here.",
   "error.agent.searchQueryRequired": "A search query is required.",
+  "error.agent.searchTimedOut": "The search took too long. Use more specific words and try again.",
+  "error.agent.searchBusy": "Too many searches run now. Try again soon.",
   "error.agent.messageTooLong": "Message is too long.",
   "error.agent.messageOrAttachmentRequired": "A message or attachment is required.",
   "error.agent.promptAnswersTooLong": "Prompt answers are too long.",
@@ -123,7 +125,9 @@ export const messages = defineMessages("error.agent", {
   "error.agent.compactionConnectionLostAddress":
     "The connection stopped while the agent compacted its context, so the task stopped. Check your internet connection. Also make sure that {variable} under Variables in the {provider} settings is the API address of your model service, which often ends in /v1. Then send a message.",
   "error.agent.compactionLoopStopped":
-    "{provider} compacted the context again and again, and each time it stayed too full to continue, so OpenBot stopped this turn. Turn off the MCP servers or computer use that this agent does not need, then send a message. If you or the agent changed when {provider} compacts, undo that change.",
+    "{provider} compacted the context again and again, and each time it stayed too full to continue, so OpenBot stopped this turn. Choose a model with a larger context window. If you or the agent changed when {provider} compacts, undo that change.",
+  "error.agent.compactionLoopFreshSession":
+    "{provider} compacted the context again and again, and each time it stayed too full to continue, so OpenBot stopped this turn. Your next message starts a fresh {provider} session in this chat. The agent can forget some details of its earlier work, so repeat what is important.",
   "error.agent.compactionRepeatStopped":
     "{provider} had to shorten this chat again and again in one turn, because a file or a tool result does not fit in the model's context window. OpenBot stopped this turn. Ask the agent to read a smaller part of the file, or choose a model with a larger context window.",
   "error.agent.selectedGone": "The selected agent no longer exists.",
@@ -234,4 +238,7 @@ export const messages = defineMessages("error.agent", {
   "error.agent.screenCaptureFailed": "The screen capture failed. Try again.",
   "error.agent.terminalNoAgent": "The folder of this agent is not on this computer.",
   "error.agent.terminalFailed": "The terminal could not start.",
+  "error.agent.retryUnavailable": "This turn cannot be retried now.",
+  "error.agent.retryModelUnavailable": "This model is not available for this agent now.",
+  "error.agent.memorySourceAccount": "Sign in to the memory app for this agent first.",
 });

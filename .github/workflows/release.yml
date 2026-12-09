@@ -713,7 +713,7 @@ jobs:
             "build/codex/win/x64/bin/codex.exe" = "OpenAI"
             "build/codex/win/x64/bin/codex-code-mode-host.exe" = "OpenAI"
             "build/claude/win/x64/bin/claude.exe" = "Anthropic"
-            "build/grok/win/x64/bin/grok.exe" = "X\.AI|xAI"
+            "build/grok/win/x64/bin/grok.exe" = "^CN=X Corp\.,"
           }
           foreach ($runtimeExecutable in $providerVendorPatterns.Keys) {
             $runtimeSignature = Get-AuthenticodeSignature -LiteralPath $runtimeExecutable

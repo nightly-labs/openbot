@@ -97,6 +97,7 @@ function WatchLinkSync({ servers, serversReady, agents, preferences, capabilitie
   const actions = useMobileWorkspaceActions();
   const liveState = actions.liveState;
   const sidebarByServer = useMobileWorkspaceSelector((current) => current.sidebarByServer);
+  const folderPinsByServer = useMobileWorkspaceSelector((current) => current.folderPinsByServer);
   const foreground = useAppForeground();
   const watchAwake = useWatchAwake();
   const paused = !foreground && !watchAwake;
@@ -112,6 +113,7 @@ function WatchLinkSync({ servers, serversReady, agents, preferences, capabilitie
           const current = preferences[serverId];
           return current ? phoneSidebarPins(current) : [];
         },
+        folderPins: (serverId) => folderPinsByServer[serverId] ?? [],
         layout: (serverId) => sidebarByServer[serverId]?.layout ?? null,
         paused,
         live: liveState.get(),
@@ -129,7 +131,19 @@ function WatchLinkSync({ servers, serversReady, agents, preferences, capabilitie
         text,
         accent,
       }),
-    [servers, agents, preferences, sidebarByServer, paused, liveState, actions, text, accent, session],
+    [
+      servers,
+      agents,
+      preferences,
+      sidebarByServer,
+      folderPinsByServer,
+      paused,
+      liveState,
+      actions,
+      text,
+      accent,
+      session,
+    ],
   );
   const buildRef = useRef(build);
   buildRef.current = build;

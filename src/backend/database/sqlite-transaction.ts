@@ -2,6 +2,11 @@ import type { DatabaseSync } from "node:sqlite";
 
 const MAX_KEPT_COMMIT_DURATIONS = 10_000;
 let commitDurations: number[] = [];
+const commitObservers = new WeakMap<DatabaseSync, () => void>();
+
+export function observeCommits(db: DatabaseSync, observer: () => void): void {
+  commitObservers.set(db, observer);
+}
 
 export function drainCommitDurations(): number[] {
   const drained = commitDurations;
@@ -17,6 +22,7 @@ function commitTransaction(db: DatabaseSync): void {
   const startedAt = performance.now();
   db.exec("COMMIT");
   if (commitDurations.length < MAX_KEPT_COMMIT_DURATIONS) commitDurations.push(performance.now() - startedAt);
+  commitObservers.get(db)?.();
 }
 
 export function withTransaction<T>(db: DatabaseSync, work: () => T): T {

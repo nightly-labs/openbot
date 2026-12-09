@@ -56,6 +56,16 @@ export const messages = {
     "Verwijder het geheim of e-mailadres uit de routine “{name}” voordat je publiceert.",
   "error.marketplace.secretInSkill":
     "Verwijder het geheim of e-mailadres uit de vaardigheid “{name}” voordat je publiceert.",
+  "error.marketplace.savedSecretInName":
+    "Een woord in de naam is een wachtwoord of ander geheim dat OpenBot bewaart, of bevat er een. Wijzig dat woord of dat geheim en publiceer opnieuw.",
+  "error.marketplace.savedSecretInTitle":
+    "Een woord in de titel is een wachtwoord of ander geheim dat OpenBot bewaart, of bevat er een. Wijzig dat woord of dat geheim en publiceer opnieuw.",
+  "error.marketplace.savedSecretInInstructions":
+    "Een woord in de instructies is een wachtwoord of ander geheim dat OpenBot bewaart, of bevat er een. Wijzig dat woord of dat geheim en publiceer opnieuw.",
+  "error.marketplace.savedSecretInRoutine":
+    "Een woord in de routine “{name}” is een wachtwoord of ander geheim dat OpenBot bewaart, of bevat er een. Wijzig dat woord of dat geheim en publiceer opnieuw.",
+  "error.marketplace.savedSecretInSkill":
+    "Een woord in de vaardigheid “{name}” is een wachtwoord of ander geheim dat OpenBot bewaart, of bevat er een. Wijzig dat woord of dat geheim en publiceer opnieuw.",
   "error.marketplace.catalogLoadFailed": "De marktplaats kon niet worden geladen. Probeer het opnieuw.",
   "error.marketplace.templateUnreadable":
     "Deze gedeelde agent kon niet worden gelezen. De eigenaar heeft hem misschien verwijderd.",

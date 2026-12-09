@@ -190,7 +190,9 @@ function UsageRings(props: {
   const rows = () => [props.row, ...props.shared, ...props.accounts];
   const label = () =>
     unavailable()
-      ? t("app.rail.usageUnavailable", { name: format.list(rows().map((row) => row.name)) })
+      ? props.row.verifyAccount
+        ? t("app.rail.usageVerifyAccount", { name: props.row.name })
+        : t("app.rail.usageUnavailable", { name: format.list(rows().map((row) => row.name)) })
       : t("app.rail.usageRings", {
           name: format.list(rows().map((row) => row.name)),
           windows: rows()

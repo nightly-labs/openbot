@@ -17,6 +17,7 @@ export interface AgentPickerProps {
   label: string;
   triggerClass: string;
   triggerLabel: string;
+  menuClass?: string | undefined;
   count?: ((agentId: string) => number) | undefined;
   children: JSX.Element;
 }
@@ -41,6 +42,7 @@ export function AgentPicker(props: AgentPickerProps) {
         </Show>
       )}
       triggerClass={props.triggerClass}
+      menuClass={props.menuClass}
       triggerLabel={props.triggerLabel}
     >
       {props.children}

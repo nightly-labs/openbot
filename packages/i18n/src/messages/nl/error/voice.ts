@@ -3,6 +3,12 @@ import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
   "error.voice.downloadFailed": "Kan het spraakmodel niet downloaden. Probeer het opnieuw.",
+  "error.voice.downloadUnreachable":
+    "OpenBot kan geen verbinding maken met huggingface.co om het spraakmodel te downloaden. Controleer de internetverbinding en de proxyinstellingen en probeer het opnieuw.",
+  "error.voice.downloadDiskSpace":
+    "Er is niet genoeg vrije schijfruimte voor het spraakmodel. Maak ruimte vrij en probeer het opnieuw.",
+  "error.voice.downloadDamaged": "De download van het spraakmodel is beschadigd. Probeer het opnieuw.",
+  "error.voice.downloadUnavailable": "huggingface.co kan het spraakmodel nu niet sturen. Probeer het later opnieuw.",
   "error.voice.downloadStopped": "De download van het spraakmodel is gestopt.",
   "error.voice.removeBusy": "Wacht tot de spraaktranscriptie klaar is en verwijder dan het model.",
   "error.voice.removeFailed": "Kan het spraakmodel niet verwijderen. Probeer het opnieuw.",
