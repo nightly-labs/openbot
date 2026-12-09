@@ -1,7 +1,7 @@
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import { type Href, Link } from "expo-router";
 import { Typography } from "heroui-native";
-import { memo, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 import { useAgentChatPreview } from "@/features/agents/components/agent-chat-preview";
 import { AgentAndroidMenu, AgentContextMenuLink } from "@/features/agents/components/agent-context-menu";
@@ -69,25 +69,27 @@ export const AgentListRow = memo(function AgentListRow({
     name: agent.name,
     preview: <AgentDragPreview agent={agent} />,
   }));
-  const holdMenu = useHoldMenu(drag, () => setMenuKey((key) => key + 1));
+  const openMenu = useCallback(() => setMenuKey((key) => key + 1), []);
+  const closeMenu = useCallback(() => setMenuKey(0), []);
+  const holdMenu = useHoldMenu(drag, openMenu);
+  const agentId = agent.id;
+  const pinFromSwipe = useCallback(
+    (withHaptic: boolean) => toggleAgentPin(agentId, { haptic: withHaptic }),
+    [toggleAgentPin, agentId],
+  );
+  const pinFromAccessibility = useCallback(() => toggleAgentPin(agentId), [toggleAgentPin, agentId]);
   return (
-    <AgentPinSwipeRow
-      agentName={agent.name}
-      pinBlocked={pinBlocked}
-      onPin={(withHaptic) => toggleAgentPin(agent.id, { haptic: withHaptic })}
-      drag={drag}
-      dormant={dormant}
-    >
+    <AgentPinSwipeRow agentName={agent.name} pinBlocked={pinBlocked} onPin={pinFromSwipe} drag={drag} dormant={dormant}>
       <AgentRowBody
         agent={agent}
         dormant={dormant}
         leftInset={leftInset}
         rightInset={rightInset}
         menuKey={menuKey}
-        onMenuClose={() => setMenuKey(0)}
+        onMenuClose={closeMenu}
         onLongPress={holdMenu.onLongPress}
         onPressOut={holdMenu.onPressOut}
-        onPin={() => toggleAgentPin(agent.id)}
+        onPin={pinFromAccessibility}
       />
     </AgentPinSwipeRow>
   );
