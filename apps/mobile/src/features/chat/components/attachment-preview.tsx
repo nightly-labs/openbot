@@ -417,6 +417,18 @@ function imageExtension(attachment: AttachmentSummary, mimeType: string) {
   return attachmentFileExtension(attachment.name) ?? mimeType.split("/")[1] ?? "png";
 }
 
+const PHOTO_NAME_STEM_CHARACTERS = 60;
+
+function photoFileName(attachment: AttachmentSummary, mimeType: string) {
+  const name = (attachment.name.split(/[\\/]/u).at(-1) ?? "").replace(/[:*?"<>|\p{Cc}]/gu, "_");
+  const dot = name.lastIndexOf(".");
+  const stem = Array.from(dot >= 0 ? name.slice(0, dot) : name)
+    .slice(0, PHOTO_NAME_STEM_CHARACTERS)
+    .join("")
+    .trim();
+  return `${stem || "image"}.${imageExtension(attachment, mimeType)}`;
+}
+
 export function useAttachmentFile(
   serverId: string,
   attachment: AttachmentSummary,
@@ -515,22 +527,21 @@ export function useAttachmentFile(
   async function saveToPhotos(): Promise<boolean> {
     requestLargeFile(serverId, attachment.id);
     setSharing(true);
-    let file: File | null = null;
+    let folder: Directory | null = null;
     try {
       const MediaLibrary = await import("expo-media-library").catch(() => null);
       if (!MediaLibrary) throw new Error(t("mobile.chat.attachment.photosNeedUpdate"));
       if (!(await MediaLibrary.requestPermissionsAsync(true, ["photo"])).granted) throw new PhotosAccessDenied();
       const data = await loadTapped();
-      const extension = imageExtension(attachment, data.mimeType);
-      file = new File(Paths.cache, `${Date.now()}-download.${extension}`);
-      await writeFileData(file, data);
+      folder = newShareFolder();
+      const file = await writeCopy(folder, photoFileName(attachment, data.mimeType), data);
       await MediaLibrary.Asset.create(file.uri);
       return true;
     } catch (error) {
       showFileFailure(error, t("mobile.chat.attachment.saveImageFailed"), text);
       return false;
     } finally {
-      if (file?.exists) file.delete();
+      if (folder?.exists) folder.delete();
       setSharing(false);
     }
   }
@@ -592,7 +603,9 @@ export function useAttachmentFiles(serverId: string, attachments: readonly Attac
       folder.create({ intermediates: true, idempotent: true });
       for (const [index, attachment] of only.filter(savesToPhotos).entries()) {
         const data = await load(attachment);
-        const file = await writeCopy(folder, `${index}.${imageExtension(attachment, data.mimeType)}`, data);
+        const own = new Directory(folder, String(index));
+        own.create({ intermediates: true, idempotent: true });
+        const file = await writeCopy(own, photoFileName(attachment, data.mimeType), data);
         await MediaLibrary.Asset.create(file.uri);
       }
       return true;
