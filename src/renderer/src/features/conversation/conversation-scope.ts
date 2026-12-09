@@ -2098,7 +2098,7 @@ export function createConversationViewScope(props: ConversationProps) {
   }
 
   function revealMainComposer() {
-    if (!sidePanelOpen() || sideThreadOpen() || !agentReady() || submitting()) return;
+    if (!sidePanelOpen() || sideThreadOpen()) return;
     if (sidePanelCoversChat(conversationPanel?.clientWidth ?? 0)) closeSidePanel();
     else if (sidePanel().maximized) {
       setSidePanelMaximized(false);
