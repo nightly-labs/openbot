@@ -251,7 +251,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         const stale = Date.now() - VERSION_RETENTION_MS;
         const paths = yield* this.#oldVersionPathsEffect(this.#target, stale, true);
         yield* Effect.forkIn(this.#removeOldVersionPathsEffect(paths, stale), this.#scope);
-        yield* Effect.forkIn(this.#removeOrphanBunxPackagesEffect(this.#target), this.#scope);
+        yield* Effect.forkIn(this.#prepareBunxPackagesEffect(this.#target), this.#scope);
       }
       return this.getStatus();
     });
@@ -1493,8 +1493,11 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     return join(this.#runtimeRoot("bun"), BUNX_PACKAGES, bunVersion);
   }
 
-  #removeOrphanBunxPackagesEffect(target: RuntimeTarget): Effect.Effect<void> {
+  #prepareBunxPackagesEffect(target: RuntimeTarget): Effect.Effect<void> {
     return Effect.gen({ self: this }, function* () {
+      const current = this.#statuses.bun.version;
+      if (target === "win32-x64" && current)
+        yield* runtimeIO(() => mkdir(this.#bunxPackagesPath(current), { recursive: true })).pipe(Effect.ignore);
       const versions = yield* runtimeIO(
         async () => await readdir(join(this.#runtimeRoot("bun"), BUNX_PACKAGES)).catch(() => []),
       );
