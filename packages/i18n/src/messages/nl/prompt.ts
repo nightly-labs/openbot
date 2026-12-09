@@ -14,7 +14,7 @@ export const messages = {
   "prompt.question.customAnswerFor": "Eigen antwoord op: {question}",
   "prompt.question.skip": "Overslaan",
   "prompt.question.chooseAll": "Kies alles wat van toepassing is.",
-  "prompt.question.somethingElse": "Iets anders",
+  "prompt.question.somethingElse": "Anders",
   "prompt.question.typeAnswer": "Typ je antwoord",
   "prompt.question.emptyTitle": "Er wachten geen vragen.",
   "prompt.question.emptyBody": "De agent gaat verder wanneer hij een nieuwe beslissing nodig heeft.",

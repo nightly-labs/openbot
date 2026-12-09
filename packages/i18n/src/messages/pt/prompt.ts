@@ -14,7 +14,7 @@ export const messages = {
   "prompt.question.customAnswerFor": "Resposta personalizada para: {question}",
   "prompt.question.skip": "Pular",
   "prompt.question.chooseAll": "Escolha todas as opções que se aplicam.",
-  "prompt.question.somethingElse": "Outra coisa",
+  "prompt.question.somethingElse": "Outro",
   "prompt.question.typeAnswer": "Digite sua resposta",
   "prompt.question.emptyTitle": "Nenhuma pergunta aguardando.",
   "prompt.question.emptyBody": "O agente continuará quando precisar de outra decisão.",

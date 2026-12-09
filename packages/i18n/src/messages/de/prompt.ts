@@ -14,7 +14,7 @@ export const messages = {
   "prompt.question.customAnswerFor": "Eigene Antwort auf: {question}",
   "prompt.question.skip": "Überspringen",
   "prompt.question.chooseAll": "Wähle alles Zutreffende.",
-  "prompt.question.somethingElse": "Etwas anderes",
+  "prompt.question.somethingElse": "Sonstiges",
   "prompt.question.typeAnswer": "Gib deine Antwort ein",
   "prompt.question.emptyTitle": "Keine offenen Fragen.",
   "prompt.question.emptyBody": "Der Agent fährt fort, wenn er eine weitere Entscheidung benötigt.",
