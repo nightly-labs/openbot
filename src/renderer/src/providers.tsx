@@ -392,6 +392,7 @@ const Providers = createSimpleContext({
                 connectWithCode: async (provider: AgentProviderId, accountId: string | null) =>
                   connection.connectAccountWithCode(provider, accountId),
                 pasteCodeSignIn: serverSupportsCapability(activeServer(), "providers-v3"),
+                antigravityCodeSignIn: serverSupportsCapability(activeServer(), "antigravity-account-code-sign-in-v1"),
               }
             : {}),
           ...(accountKeysServerId() === hostServerId
