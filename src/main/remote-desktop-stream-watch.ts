@@ -83,7 +83,7 @@ const check = async () => {
   checking = false;
   const now = Date.now();
   if (decoded > frames) started = true;
-  if (decoded > frames || (!video && started) || !connected || document.visibilityState !== "visible") progress = now;
+  if (decoded > frames || (!video && (started || !${switchesEncoder})) || !connected || document.visibilityState !== "visible") progress = now;
   frames = decoded;
   if (stalled) {
     stalledAt = Math.min(stalledAt, decoded);

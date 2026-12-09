@@ -327,9 +327,9 @@ which the connection loses again, so the picture stays black or frozen (#11271).
 the frames that the browser decodes (`framesDecoded` of Moonlight's peer connection). Sunshine
 sends at least half the frame rate, also for a still screen, so no frame for 20 s is a stall, or
 60 s before the first frame, as the viewer's own stream check waits. The script judges only while
-the page shows and a peer connection is up. After the first frame, it also needs the browser to
-report video. Before the first frame, it does not: Chromium shows no `inbound-rtp` video entry
-until the first video packet comes, so a host that sends no packet must also stall. It then reports `error`
+the page shows, a peer connection is up, and the browser reports video. Chromium shows no
+`inbound-rtp` video entry until the first video packet comes, so before the first frame, a host
+that can switch to the software encoder (see below) does not need video to stall. It then reports `error`
 with a text that says the connection is too slow, and `connected` again when frames come back.
 When Moonlight already reported its own error, such as for a host that stopped, the script stays
 quiet, so that text stays and the quality does not change. In the desktop app and the browser, a
