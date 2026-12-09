@@ -266,6 +266,8 @@ export const messages = {
     "完成登录时，登录服务器未接受 OpenBot。请重新登录，OpenBot 会重新向服务器注册。",
   "error.backend.googleSignInNeedsAccount": "请先登录你的 OpenBot 账户。OpenBot 需要它来完成 Google 登录。",
   "error.backend.googleSignInUnavailable": "OpenBot 无法完成 Google 登录。请稍后重试。",
+  "error.backend.googleMcpDailyLimit": "{service} 已达到此 Google 账号今天的 OpenBot 限额。明天即可再次使用。",
+  "error.backend.googleMcpLimited": "Google 暂时限制了 {service} 的使用。请稍后重试。",
   "error.backend.mcpSignInAppRefused":
     "登录服务器未接受该服务器的登录应用。请检查登录应用的客户端 ID 和客户端密钥，然后重新登录。",
   "error.backend.mcpSignInAppSecretMissing":

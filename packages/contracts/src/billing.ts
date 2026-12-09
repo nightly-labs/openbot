@@ -1,5 +1,6 @@
 import { DEFAULT_TEAM_MEMBER_LIMIT } from "./input-limits";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
+import { GOOGLE_MCP_FREE_DAILY_UNITS } from "./signal-protocol/google-oauth";
 
 export type BillingPlanId = "starter" | "standard" | "pro";
 export type BillingInterval = "month" | "year";
@@ -45,6 +46,20 @@ export const BILLING_PLANS: readonly BillingPlan[] = [
   { id: "standard", storageGb: 75, memberLimit: 5, siteLimit: 10, relativeSpeed: 2 },
   { id: "pro", storageGb: 150, memberLimit: 10, siteLimit: 50, relativeSpeed: 4 },
 ];
+
+const GOOGLE_MCP_PLAN_DAILY_UNITS: Readonly<Record<BillingPlanId, number>> = {
+  starter: GOOGLE_MCP_FREE_DAILY_UNITS,
+  standard: GOOGLE_MCP_FREE_DAILY_UNITS,
+  pro: GOOGLE_MCP_FREE_DAILY_UNITS,
+};
+
+export const GOOGLE_MCP_PLANS_RAISE_LIMIT = BILLING_PLAN_IDS.some(
+  (plan) => GOOGLE_MCP_PLAN_DAILY_UNITS[plan] !== GOOGLE_MCP_FREE_DAILY_UNITS,
+);
+
+export function googleMcpDailyUnits(plan: BillingPlanId | null): number {
+  return plan === null ? GOOGLE_MCP_FREE_DAILY_UNITS : GOOGLE_MCP_PLAN_DAILY_UNITS[plan];
+}
 
 function planStorageGb(plan: BillingPlanId): number {
   return BILLING_PLANS.find((candidate) => candidate.id === plan)?.storageGb ?? 0;

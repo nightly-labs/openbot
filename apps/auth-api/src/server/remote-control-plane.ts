@@ -1,7 +1,13 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { newerAccountBookmark } from "@openbot/contracts/account-bookmark";
 import type { AccountLiveTopic } from "@openbot/contracts/account-live";
-import { BILLING_PLAN_IDS, storageTierGb, storageTierOf } from "@openbot/contracts/billing";
+import {
+  BILLING_PLAN_IDS,
+  GOOGLE_MCP_PLANS_RAISE_LIMIT,
+  googleMcpDailyUnits,
+  storageTierGb,
+  storageTierOf,
+} from "@openbot/contracts/billing";
 import { CUSTOM_SERVER_PAID_STATUSES } from "@openbot/contracts/custom-server-plans";
 import {
   HOST_KEY_HANDOVER_LIMIT,
@@ -30,6 +36,7 @@ import {
   GITHUB_ROUTE_TTL_SECONDS,
   type GitHubRouteRepository,
 } from "@openbot/contracts/signal-protocol/github-route";
+import { GOOGLE_MCP_FREE_DAILY_UNITS } from "@openbot/contracts/signal-protocol/google-oauth";
 import type { IngressRoute } from "@openbot/contracts/signal-protocol/ingress-queue";
 import {
   SLACK_ROUTE_AUDIENCE,
@@ -1270,6 +1277,7 @@ export class RemoteTicketSigner {
       sessionExpiresAt: number;
       clientPublicKey?: string;
       signal?: string;
+      googleMcpDailyUnits?: number | null;
       now: number;
     },
   ) {
@@ -1289,6 +1297,7 @@ export class RemoteTicketSigner {
         sessionExpiresAt: Math.floor(input.sessionExpiresAt / 1_000),
         ...(input.clientPublicKey ? { clientPublicKey: input.clientPublicKey } : {}),
         ...(input.signal ? { signal: input.signal } : {}),
+        ...(input.googleMcpDailyUnits ? { googleMcpDailyUnits: input.googleMcpDailyUnits } : {}),
       } satisfies Omit<RemoteTicketClaims, "aud" | "jti" | "iat" | "exp">)
         .setProtectedHeader({ alg: "ES256", typ: "JWT", kid: this.#keyId })
         .setJti(crypto.randomUUID())
@@ -4211,6 +4220,7 @@ export class RemoteControlPlane {
         authEpoch: host.auth_epoch,
         sessionExpiresAt: PERSISTENT_SESSION_EXPIRES_AT,
         ...(home ? { signal: home.id } : {}),
+        googleMcpDailyUnits: yield* this.#googleMcpDailyUnits(hostId),
         now: dependencies.now(),
       });
       return { ...issued, signalUrl: home?.url ?? signal.entryUrl };
@@ -5372,6 +5382,18 @@ export class RemoteControlPlane {
       Effect.mapError((error) => (error instanceof RemoteControlPlaneError ? error : new RemoteOperationError({}))),
     );
     return memberLimitFrom(null, plan, license);
+  });
+
+  readonly #googleMcpDailyUnits = Effect.fn("RemoteControlPlane.googleMcpDailyUnits")(function* (
+    hostId: string,
+  ): Effect.fn.Return<number | null, never, RemoteDependencies> {
+    if (!GOOGLE_MCP_PLANS_RAISE_LIMIT) return null;
+    const dependencies = yield* RemoteDependencies;
+    const plan = yield* getServerEntitlement(dependencies.database, hostId, dependencies.now()).pipe(
+      Effect.catch(() => Effect.succeed(null)),
+    );
+    const units = googleMcpDailyUnits(plan?.plan ?? null);
+    return units === GOOGLE_MCP_FREE_DAILY_UNITS ? null : units;
   });
 
   #assertRole<Row extends RemoteMembershipRow>(membership: Row | null, roles: RemoteMemberRole[]): Row {
