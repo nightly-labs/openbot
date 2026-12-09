@@ -127,7 +127,7 @@ function joinRecording(chunks: readonly string[]): Uint8Array {
   return pcm;
 }
 
-const LEGACY_LANGUAGE_CODES: Readonly<Record<string, string>> = { iw: "he", nb: "no" };
+const LEGACY_LANGUAGE_CODES: Readonly<Record<string, string>> = { iw: "he", nb: "no", cmn: "zh" };
 
 function voiceServerLanguage(): string | null {
   const chosen = useDictationLanguage.getState().value;
@@ -136,7 +136,7 @@ function voiceServerLanguage(): string | null {
   return language ? (LEGACY_LANGUAGE_CODES[language] ?? language) : null;
 }
 
-const SCRIBE_LANGUAGE_CODES: Readonly<Record<string, string>> = { jw: "jv", cmn: "zh" };
+const SCRIBE_LANGUAGE_CODES: Readonly<Record<string, string>> = { jw: "jv" };
 
 function scribeLanguage(): string | null {
   const language = voiceServerLanguage();
