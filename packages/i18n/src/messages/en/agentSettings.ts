@@ -224,7 +224,7 @@ export const messages = defineMessages("agentSettings", {
 
   "agentSettings.links.usage": "Usage",
   "agentSettings.links.apps": "Apps",
-  "agentSettings.links.appsScope": "All agents",
+  "agentSettings.links.appsCount": { one: "{used} of {count} app", other: "{used} of {count} apps" },
   "agentSettings.links.memories": "Memories",
   "agentSettings.links.memoriesCount": { one: "{count} saved", other: "{count} saved" },
   "agentSettings.links.skills": "Skills",

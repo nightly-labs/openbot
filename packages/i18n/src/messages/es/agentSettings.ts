@@ -221,7 +221,7 @@ export const messages = {
   "agentSettings.fullAccess.askConfirm": "Usar Preguntar antes",
   "agentSettings.links.usage": "Uso",
   "agentSettings.links.apps": "Apps",
-  "agentSettings.links.appsScope": "Todos los agentes",
+  "agentSettings.links.appsCount": { one: "{used} de {count} app", other: "{used} de {count} apps" },
   "agentSettings.links.memories": "Recuerdos",
   "agentSettings.links.memoriesCount": {
     one: "{count} guardado",

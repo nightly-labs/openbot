@@ -206,7 +206,7 @@ export const messages = {
   "agentSettings.fullAccess.askConfirm": "ใช้ ถามก่อน",
   "agentSettings.links.usage": "การใช้งาน",
   "agentSettings.links.apps": "แอป",
-  "agentSettings.links.appsScope": "ทุกเอเจนต์",
+  "agentSettings.links.appsCount": { other: "{used} จาก {count} แอป" },
   "agentSettings.links.memories": "ความจำ",
   "agentSettings.links.memoriesCount": { other: "บันทึกแล้ว {count} รายการ" },
   "agentSettings.links.skills": "สกิล",

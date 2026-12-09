@@ -254,7 +254,14 @@ export const messages = {
 
   "agentSettings.links.usage": "الاستخدام",
   "agentSettings.links.apps": "التطبيقات",
-  "agentSettings.links.appsScope": "كل الوكلاء",
+  "agentSettings.links.appsCount": {
+    zero: "{used} من {count} تطبيق",
+    one: "{used} من تطبيق واحد",
+    two: "{used} من تطبيقين",
+    few: "{used} من {count} تطبيقات",
+    many: "{used} من {count} تطبيقًا",
+    other: "{used} من {count} تطبيق",
+  },
   "agentSettings.links.memories": "الذكريات",
   "agentSettings.links.memoriesCount": {
     zero: "لا ذكريات محفوظة",

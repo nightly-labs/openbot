@@ -213,7 +213,7 @@ export const messages = {
 
   "agentSettings.links.usage": "用量",
   "agentSettings.links.apps": "應用",
-  "agentSettings.links.appsScope": "所有助手",
+  "agentSettings.links.appsCount": { one: "{count} 個應用中的 {used} 個", other: "{count} 個應用中的 {used} 個" },
   "agentSettings.links.memories": "記憶",
   "agentSettings.links.memoriesCount": { one: "已儲存 {count} 條", other: "已儲存 {count} 條" },
   "agentSettings.links.skills": "技能",

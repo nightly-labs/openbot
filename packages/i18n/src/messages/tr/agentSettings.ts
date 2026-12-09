@@ -220,7 +220,7 @@ export const messages = {
   "agentSettings.fullAccess.askConfirm": "Önce sor",
   "agentSettings.links.usage": "Kullanım",
   "agentSettings.links.apps": "Uygulamalar",
-  "agentSettings.links.appsScope": "Tüm ajanlar",
+  "agentSettings.links.appsCount": { one: "{used}/{count} uygulama", other: "{used}/{count} uygulama" },
   "agentSettings.links.memories": "Bellekler",
   "agentSettings.links.memoriesCount": { one: "{count} kayıtlı", other: "{count} kayıtlı" },
   "agentSettings.links.skills": "Beceriler",
