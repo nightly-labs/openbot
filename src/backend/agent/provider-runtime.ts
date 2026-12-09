@@ -92,6 +92,7 @@ import {
   decodeCodexAccountReadResult,
   decodeRateLimitResetCreditConsumeResult,
   decodeRecordResponse,
+  getRecord,
   getString,
 } from "./../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
@@ -4389,7 +4390,11 @@ export class ProviderRuntime implements ProviderPort {
       this.#emitProviderError(client.provider, "diagnostic", message.replace(LOG_TIMESTAMP_PREFIX, ""));
     });
     client.on("notification", (notification) => {
-      if (notification.method === "turn/completed") this.#servedTurn.add(client);
+      if (
+        notification.method === "turn/completed" &&
+        getString(getRecord(notification.params, "turn"), "status") === "completed"
+      )
+        this.#servedTurn.add(client);
       if (notification.method === "configWarning") this.#reportConfigWarning(client, notification.params);
       if (notification.method === "mcpServer/startupStatus/updated") {
         this.#reportMcpStartupStatus(client, notification.params);

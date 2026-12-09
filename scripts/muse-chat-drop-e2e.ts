@@ -53,9 +53,12 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   if (said.includes("crash-now")) {
     const half = { itemId: turnId + "-half", turnId, kind: "agentMessage", revision: 1, status: "completed", text: "half" };
     items.set(sessionId, [half]);
-    send({ method: "item/completed", params: { sessionId, item: half } });
     process.stderr.write("fixture: the chat process crashed\\n");
-    return setTimeout(() => process.exit(3), 50);
+    const line = JSON.stringify({ jsonrpc: "2.0", method: "item/completed", params: { sessionId, item: half } });
+    return process.stdout.write(line + "\\n", () => process.exit(3));
+  }
+  if (said.includes("bad-approval")) {
+    return send({ method: "approval/requested", params: { sessionId, approvalId: 7 } });
   }
   if (said.includes("bad-terminal")) {
     items.set(sessionId, []);
@@ -151,6 +154,13 @@ try {
   assert.equal((await turn(first, "null-usage")).status, "completed", "An unreadable event does not stop the chat.");
   assert.equal((await turn(first, "bad-terminal")).status, "failed", "An unreadable turn end fails only that turn.");
   assert.equal((await turn(first, "four")).status, "completed", "The chat answers after an unreadable turn end.");
+
+  const waiting = await turn(second, "bad-approval");
+  assert.equal(waiting.status, "failed", "An approval that OpenBot cannot read ends that chat's turn.");
+  assert.deepEqual(report.archived, ["second", "second"], "Only that chat is unloaded again.");
+  assert.equal((await turn(first, "five")).status, "completed", "The other chat keeps working.");
+  await runCauseEffect(client.request("thread/resume", { threadId: second, ...params }, (value) => value));
+  assert.equal((await turn(second, "six")).status, "completed", "The chat resumes after the unreadable approval.");
   assert.equal(report.clientExits, 0, "The Muse client never exits.");
   report.passed = true;
 } finally {

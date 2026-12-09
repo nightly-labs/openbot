@@ -122,6 +122,7 @@ interface MuseThread {
 
 const logger = createOpenBotLogger("muse-client");
 const MUSE_FAILURE_REASON_LIMIT = 500;
+const MUSE_WAITING_EVENTS = new Set(["view/gap", "approval/requested", "approval/updated", "userInput/requested"]);
 const MUSE_SCHEMA_CHECK_WAIT_MS = 15_000;
 const MUSE_SCHEMA_CHECK_LIMIT_MS = 2 * 60_000;
 const MUSE_SCHEMA_CHECK_KEEP_MS = 30 * 60_000;
@@ -475,7 +476,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
       host.connection.onNotification((notification) => {
         this.#events = this.#events
           .then(() =>
-            this.#stopping || !this.#running
+            this.#stopping || (!this.#running && !notification.method.startsWith("item/"))
               ? undefined
               : runCauseEffect(this.#notification(notification.method, notification.params)),
           )
@@ -514,7 +515,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
       parts.push(current instanceof Error ? current.message : String(current));
       current = current instanceof Error ? current.cause : undefined;
     }
-    return this.#redact(parts.join(": ")).slice(0, MUSE_FAILURE_REASON_LIMIT);
+    return this.#redact(parts.join(": ").replace(/, got .*$/gmu, "")).slice(0, MUSE_FAILURE_REASON_LIMIT);
   }
   #fail(error: unknown): void {
     if (!this.#running) return;
@@ -526,7 +527,10 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   #notificationFailed(method: string, params: unknown, error: unknown): void {
     if (this.#stopping || !this.#running) return;
     logger.warn("OpenBot could not handle a Muse event.", { method, reason: this.#failureReason(error) });
-    if (method !== "turn/completed") return;
+    if (MUSE_WAITING_EVENTS.has(method)) this.#fail(error);
+    else if (method === "turn/completed") this.#endFailedTurn(params);
+  }
+  #endFailedTurn(params: unknown): void {
     const id = getString(params, "sessionId");
     const thread = id ? this.#threads.get(id) : undefined;
     const turnId = getString(params, "turnId");
@@ -544,9 +548,13 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     const id = [...this.#children].find(([, owned]) => owned === child)?.[0];
     if (id === undefined || this.#stopping) return;
     this.#children.delete(id);
-    for (const thread of child.#threads.values()) child.#endTurn(thread, sourceText("error.provider.museChatStopped"));
-    this.#emit("thread/archived", { threadId: id });
-    Effect.runFork(child.stop().pipe(Effect.ignore, Effect.forkIn(this.#scope)));
+    void child.#events.then(() => {
+      if (this.#stopping) return;
+      for (const thread of child.#threads.values())
+        child.#endTurn(thread, sourceText("error.provider.museChatStopped"));
+      this.#emit("thread/archived", { threadId: id });
+      Effect.runFork(child.stop().pipe(Effect.ignore, Effect.forkIn(this.#scope)));
+    });
   }
   readonly #read = Effect.fn("MuseAgentClient.read")(function* (
     this: MuseAgentClient,
