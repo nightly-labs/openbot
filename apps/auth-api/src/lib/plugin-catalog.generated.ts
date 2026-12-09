@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "e98a1bd4c96a42e49a272251b70f8df9138e22a3f95539a842f0a8495deeb1c1",
+  catalogSha256: "b3610db2307e3752c79ffe460e738eae5179128e88e5230d7c1499cc939ad33a",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -67,6 +67,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "d78a41e454da4e0134d57a11d7da29b5b8c38accf4f5d4dfde2e28bf38601a93",
+    },
+    {
+      slug: "anydo",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "6fdff4176874f30a2a18a56c6bf137f123fd6708e59a8b09b5c0218a794aa120",
     },
     {
       slug: "trello",
@@ -1952,6 +1958,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://ticktick.com",
     privacyPolicyUrl: "https://ticktick.com/privacy",
     termsUrl: "https://ticktick.com/tos",
+    skills: [],
+  },
+  anydo: {
+    slug: "anydo",
+    name: "Any.do",
+    tagline: "Tasks, lists, calendar and boards",
+    description:
+      "Any.do lets agents read and update your tasks, lists, reminders and calendar, and the boards your team shares in Any.do Teams. Each user signs in to their own Any.do account through the browser. Agents get read and write access: they can add, change and complete tasks.",
+    category: "productivity",
+    creatorName: "Any.do",
+    iconUrl: "https://www.any.do/images/logo.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-lists", text: "Which Any.do lists do I have?" },
+      { id: "prompt-capture", text: "Add milk and eggs to my Grocery List in Any.do." },
+      { id: "prompt-calendar", text: "What's on my Any.do calendar tomorrow?" },
+    ],
+    apps: [
+      {
+        id: "app-anydo-mcp",
+        name: "Any.do",
+        description:
+          "Tasks, lists, reminders, calendar and team boards, over Any.do's MCP server with browser sign-in.",
+        iconUrl: "https://www.any.do/images/logo.png",
+        server: {
+          name: "anydo",
+          transport: "http",
+          url: "https://mcp.any.do/mcp",
+          auth: [{ id: "anydo-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.any.do",
+    privacyPolicyUrl: "https://www.any.do/legal/privacy-policy",
+    termsUrl: "https://www.any.do/legal/app-license-agreement",
     skills: [],
   },
   trello: {
