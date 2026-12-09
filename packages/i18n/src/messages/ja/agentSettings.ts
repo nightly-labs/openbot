@@ -224,7 +224,7 @@ export const messages = {
 
   "agentSettings.links.usage": "使用状況",
   "agentSettings.links.apps": "アプリ",
-  "agentSettings.links.appsScope": "すべてのエージェント",
+  "agentSettings.links.appsCount": { other: "{count} 個中 {used} 個のアプリ" },
   "agentSettings.links.memories": "メモリー",
   "agentSettings.links.memoriesCount": { other: "{count} 件保存済み" },
   "agentSettings.links.skills": "スキル",

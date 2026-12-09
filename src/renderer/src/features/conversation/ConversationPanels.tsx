@@ -1,7 +1,8 @@
-import { LOCAL_SERVER_ID, type ServerSummary } from "@openbot/contracts/ipc";
+import { LOCAL_SERVER_ID, type McpServerAccess, type ServerSummary } from "@openbot/contracts/ipc";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { BROWSER_PROFILES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-profiles-v1";
+import { MCP_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/mcp-access-v1";
 import { ROUTINE_RUN_COMMAND_CAPABILITY } from "@openbot/contracts/team-protocol/routine-run-command-v1";
 import { WORKSPACE_DIRECTORY_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-directory-v1";
 import { classifyFailure } from "@openbot/telemetry";
@@ -421,6 +422,56 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       };
     },
   );
+  const appAccessServerId = createMemo(() =>
+    settingsOpen() && serverCanManageMcp(props.server) && serverSupportsCapability(props.server, MCP_ACCESS_CAPABILITY)
+      ? props.server.id
+      : undefined,
+  );
+  const [appAccess, setAppAccess] = createSignal<{
+    serverId: string;
+    servers: Readonly<Record<string, McpServerAccess>>;
+  } | null>(null);
+  createEffect(
+    () => {
+      const serverId = appAccessServerId();
+      return serverId === undefined ? undefined : { serverId, apps: mcpServers() };
+    },
+    (read) => {
+      if (read === undefined) {
+        setAppAccess(null);
+        return;
+      }
+      const getMcpAccess = untrack(() => conversationRuntime(props).agent.getMcpAccess);
+      if (!getMcpAccess) {
+        setAppAccess(null);
+        return;
+      }
+      let current = true;
+      getMcpAccess(read.serverId).then(
+        (snapshot) => {
+          if (current) setAppAccess(snapshot.servers ? { serverId: read.serverId, servers: snapshot.servers } : null);
+        },
+        () => {
+          if (current) setAppAccess(null);
+        },
+      );
+      return () => {
+        current = false;
+      };
+    },
+  );
+  const agentAppsValue = (): string | undefined => {
+    const access = appAccess();
+    const agentId = props.agent?.id;
+    if (!access || !agentId || access.serverId !== appAccessServerId()) return undefined;
+    const apps = mcpServers().filter((config) => config.enabled && access.servers[config.id] !== undefined);
+    if (apps.length === 0) return undefined;
+    const used = apps.filter((config) => {
+      const agents = access.servers[config.id]?.agents;
+      return agents === null || agents?.includes(agentId) === true;
+    }).length;
+    return t("agentSettings.links.appsCount", { count: apps.length, used });
+  };
   const agentMemoryLimit = (): number | undefined => {
     if (props.server?.kind === "local") return props.agentMemoryLimit;
     const remote = remoteMemoryLimit();
@@ -962,6 +1013,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               }
               onOpenUsage={panelProps.onOpenUsage}
               onOpenApps={serverCanManageMcp(props.server) ? props.onOpenMarketplace : undefined}
+              appsValue={agentAppsValue()}
               onPublish={canPublish() ? () => publishAgent.open(agent().id) : undefined}
               agent={agent()}
               runtimeSettings={{

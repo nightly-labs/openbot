@@ -84,6 +84,7 @@ interface AgentSettingsPanelProps
   onPublish?: (() => void) | undefined;
   onOpenUsage?: ((trigger: HTMLButtonElement) => void) | undefined;
   onOpenApps?: (() => void) | undefined;
+  appsValue?: string | undefined;
   onWidthChange: (width: number) => void;
   skillSelectionRequest?: { skillId: string } | null | undefined;
   onSkillsClosed?: (() => void) | undefined;
@@ -622,7 +623,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                 <SettingsLinkRow
                   icon={<Blocks aria-hidden="true" />}
                   label={t("agentSettings.links.apps")}
-                  value={t("agentSettings.links.appsScope")}
+                  value={props.appsValue}
                   onClick={() => props.onOpenApps?.()}
                 />
               </Show>

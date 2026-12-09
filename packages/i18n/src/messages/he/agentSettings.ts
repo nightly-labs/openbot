@@ -229,7 +229,11 @@ export const messages = {
 
   "agentSettings.links.usage": "שימוש",
   "agentSettings.links.apps": "אפליקציות",
-  "agentSettings.links.appsScope": "כל הסוכנים",
+  "agentSettings.links.appsCount": {
+    one: "{used} מתוך אפליקציה אחת",
+    two: "{used} מתוך שתי אפליקציות",
+    other: "{used} מתוך {count} אפליקציות",
+  },
   "agentSettings.links.memories": "זיכרונות",
   "agentSettings.links.memoriesCount": { one: "אחד נשמר", two: "שניים נשמרו", other: "{count} נשמרו" },
   "agentSettings.links.skills": "מיומנויות",

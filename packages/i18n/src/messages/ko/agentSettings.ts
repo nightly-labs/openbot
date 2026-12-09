@@ -212,7 +212,7 @@ export const messages = {
   "agentSettings.fullAccess.askConfirm": "먼저 묻기 사용",
   "agentSettings.links.usage": "사용량",
   "agentSettings.links.apps": "앱",
-  "agentSettings.links.appsScope": "모든 에이전트",
+  "agentSettings.links.appsCount": { other: "앱 {count}개 중 {used}개" },
   "agentSettings.links.memories": "메모리",
   "agentSettings.links.memoriesCount": { other: "{count}개 저장됨" },
   "agentSettings.links.skills": "스킬",

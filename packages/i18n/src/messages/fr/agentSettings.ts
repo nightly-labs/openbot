@@ -230,7 +230,7 @@ export const messages = {
 
   "agentSettings.links.usage": "Utilisation",
   "agentSettings.links.apps": "Apps",
-  "agentSettings.links.appsScope": "Tous les agents",
+  "agentSettings.links.appsCount": { one: "{used} sur {count} app", other: "{used} sur {count} apps" },
   "agentSettings.links.memories": "Souvenirs",
   "agentSettings.links.memoriesCount": { one: "{count} enregistré", other: "{count} enregistrés" },
   "agentSettings.links.skills": "Compétences",
