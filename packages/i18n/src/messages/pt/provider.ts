@@ -302,7 +302,7 @@ export const messages = {
   "provider.settings.badge.error": "Erro",
   "provider.settings.status.needsSignIn": "Login necessário",
   "provider.settings.status.error": "Erro",
-  "provider.settings.unused": "Nenhum agente usa",
+  "provider.settings.unused": "Não usado por agentes",
   "provider.settings.usedByCount": { one: "Usado por 1 agente", other: "Usado por {count} agentes" },
   "provider.settings.defaultSubtitle": "Padrão para novos agentes · {use}",
   "provider.settings.accounts": "Contas",
@@ -312,7 +312,7 @@ export const messages = {
   "provider.settings.removeTitle": "Remover {name}?",
   "provider.settings.removeMoves": "Estes agentes passam a usar {name}: {agents}.",
   "provider.settings.removeUnused": "Nenhum agente usa esta conta.",
-  "provider.settings.removeCredentials": "O OpenBot apaga o login desta conta deste computador.",
+  "provider.settings.removeCredentials": "O OpenBot apaga deste computador o login desta conta.",
   "provider.settings.disconnectTitle": "Desconectar {name}?",
   "provider.settings.disconnectOthers":
     "As outras contas do {provider} esperam até você conectar o {provider} de novo.",
