@@ -471,9 +471,15 @@ async function recoverCrash(kind: ScheduleKind): Promise<void> {
     assert.equal(fixture.runs.listRuns(value.agentId, value.routineId).length, 1);
     const [after] = fixture.runs.listRuns(value.agentId, value.routineId);
     assert.equal(after?.id, before.id);
-    assert.ok(after?.deliveryId);
-    assert.equal(fixture.scheduler.quietRunForDelivery(after.deliveryId), true);
-    assert.equal(fixture.mailbox.queuedDeliveryIds(value.agentId).length, 1);
+    if (kind === "cron") {
+      assert.equal(after?.status, "cancelled");
+      assert.equal(after?.deliveryId, null);
+      assert.equal(fixture.mailbox.queuedDeliveryIds(value.agentId).length, 0);
+    } else {
+      assert.ok(after?.deliveryId);
+      assert.equal(fixture.scheduler.quietRunForDelivery(after.deliveryId), true);
+      assert.equal(fixture.mailbox.queuedDeliveryIds(value.agentId).length, 1);
+    }
     assert.deepEqual(fixture.errors, []);
     assert.equal(fixture.database.connection.prepare("PRAGMA quick_check").get()?.quick_check, "ok");
   } finally {
