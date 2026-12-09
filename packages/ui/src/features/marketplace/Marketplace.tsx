@@ -135,6 +135,7 @@ function MarketplaceWindow(props: MarketplaceProps) {
       const place = length < previousLength ? places[length - 1] : undefined;
       places.length = length < previousLength ? length : length - 1;
       body?.scrollTo({ top: place?.top ?? 0 });
+      if (body) markGroupBarStuck(body);
       if (document.activeElement?.closest(".marketplace-nav")) return;
       const opener = place?.opener
         ? body?.querySelector<HTMLElement>(`[aria-label="${CSS.escape(place.opener)}"]`)
@@ -149,7 +150,9 @@ function MarketplaceWindow(props: MarketplaceProps) {
   createEffect(
     () => nav.state.tab,
     (_tab, previous) => {
-      if (previous !== undefined) body?.scrollTo({ top: 0 });
+      if (previous === undefined || !body) return;
+      body.scrollTo({ top: 0 });
+      markGroupBarStuck(body);
     },
   );
 
