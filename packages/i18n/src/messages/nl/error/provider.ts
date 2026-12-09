@@ -289,6 +289,16 @@ export const messages = {
     "Deze chat past niet in het contextvenster van het model. Laad het model in Ollama of LM Studio met een grotere contextlengte, en vul hetzelfde venster in bij de providerinstellingen in OpenBot. Of kies een groter model.",
   "error.provider.opencodeFreeLimit":
     "De gratis OpenCode-modellen hebben hun gebruikslimiet bereikt. Alle gratis modellen delen deze limiet. Plak een OpenCode Go-sleutel in de OpenCode-instellingen om door te gaan, of kies een model van een andere aanbieder.",
+  "error.provider.opencodeFreeLimitResetMinutes": {
+    one: "De gratis OpenCode-modellen hebben hun gebruikslimiet bereikt. Alle gratis modellen delen deze limiet, en die is niet aan een account gekoppeld. De limiet wordt over ongeveer {count} minuut gereset. Plak een OpenCode Go-sleutel in de OpenCode-instellingen om nu door te gaan, of kies een model van een andere aanbieder.",
+    other:
+      "De gratis OpenCode-modellen hebben hun gebruikslimiet bereikt. Alle gratis modellen delen deze limiet, en die is niet aan een account gekoppeld. De limiet wordt over ongeveer {count} minuten gereset. Plak een OpenCode Go-sleutel in de OpenCode-instellingen om nu door te gaan, of kies een model van een andere aanbieder.",
+  },
+  "error.provider.opencodeFreeLimitResetHours": {
+    one: "De gratis OpenCode-modellen hebben hun gebruikslimiet bereikt. Alle gratis modellen delen deze limiet, en die is niet aan een account gekoppeld. De limiet wordt over ongeveer {count} uur gereset. Plak een OpenCode Go-sleutel in de OpenCode-instellingen om nu door te gaan, of kies een model van een andere aanbieder.",
+    other:
+      "De gratis OpenCode-modellen hebben hun gebruikslimiet bereikt. Alle gratis modellen delen deze limiet, en die is niet aan een account gekoppeld. De limiet wordt over ongeveer {count} uur gereset. Plak een OpenCode Go-sleutel in de OpenCode-instellingen om nu door te gaan, of kies een model van een andere aanbieder.",
+  },
   "error.provider.opencodeProviderFailed":
     "De modelaanbieder had een storing aan zijn kant. Het ligt niet aan je verbinding. Probeer het later opnieuw of kies een ander model.\n{detail}",
   "error.provider.opencodeModelUnavailable":

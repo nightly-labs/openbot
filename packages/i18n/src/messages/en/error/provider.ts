@@ -279,6 +279,16 @@ export const messages = defineMessages("error.provider", {
     "This chat does not fit in the model's context window. In Ollama or LM Studio, load the model with a larger context length, and enter the same window in its OpenBot provider settings. Or choose a larger model.",
   "error.provider.opencodeFreeLimit":
     "The free OpenCode models reached their usage limit. All free models share this limit. To continue, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
+  "error.provider.opencodeFreeLimitResetMinutes": {
+    one: "The free OpenCode models reached their usage limit. All free models share this limit, and it is not tied to an account. It resets in about {count} minute. To continue now, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
+    other:
+      "The free OpenCode models reached their usage limit. All free models share this limit, and it is not tied to an account. It resets in about {count} minutes. To continue now, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
+  },
+  "error.provider.opencodeFreeLimitResetHours": {
+    one: "The free OpenCode models reached their usage limit. All free models share this limit, and it is not tied to an account. It resets in about {count} hour. To continue now, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
+    other:
+      "The free OpenCode models reached their usage limit. All free models share this limit, and it is not tied to an account. It resets in about {count} hours. To continue now, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
+  },
   "error.provider.opencodeProviderFailed":
     "The model provider failed on its side. Your connection is not the cause. Try again later or choose another model.\n{detail}",
   "error.provider.opencodeModelUnavailable":
