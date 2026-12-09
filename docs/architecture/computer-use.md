@@ -327,7 +327,9 @@ which the connection loses again, so the picture stays black or frozen (#11271).
 the frames that the browser decodes (`framesDecoded` of Moonlight's peer connection). Sunshine
 sends at least half the frame rate, also for a still screen, so no frame for 20 s is a stall, or
 60 s before the first frame, as the viewer's own stream check waits. The script judges only while
-the page shows, a peer connection is up, and the browser reports video. It then reports `error`
+the page shows and a peer connection is up. After the first frame, it also needs the browser to
+report video. Before the first frame, it does not: Chromium shows no `inbound-rtp` video entry
+until the first video packet comes, so a host that sends no packet must also stall. It then reports `error`
 with a text that says the connection is too slow, and `connected` again when frames come back.
 When Moonlight already reported its own error, such as for a host that stopped, the script stays
 quiet, so that text stays and the quality does not change. In the desktop app and the browser, a
@@ -338,8 +340,13 @@ from its menu. A Windows host lets Sunshine pick a hardware encoder, and some ha
 (AMD AMF on some drivers) pass Sunshine's start probe but never send a frame that the viewer can
 decode (#14210). When no frame came before the stall, the viewer is the only session of a Windows
 host, and that host does not use the software encoder yet, the text says that the next connection
-uses a different video setting, and the script sends `noPicture` with the `error` report. The host
-then writes the `sunshine-software-encoder` marker, with an expiry 7 days later, in the runtime
+uses a different video setting, and the script sends `noPicture` with the `error` report. Moonlight
+usually ends such a stream first: when it gets video packets but no key frame for 10 s, it stops
+with error -101, and the viewer reports "ConnectionTerminated with code -101" (#27537). Under the
+same conditions, the script then sends its own `noPicture` report after Moonlight's report, so the
+host and the viewer show the plain text and not the code. For a `noPicture` report, the script tells
+the parent page only after the host answered, so the marker is saved before the user can click
+Retry. On a `noPicture` report, the host writes the `sunshine-software-encoder` marker, with an expiry 7 days later, in the runtime
 state folder. Retry closes the only session, so the runtime stops, and the next Sunshine start
 writes `encoder = software`. The expiry lets a host go back to the hardware encoder after a false
 alarm, such as a slow link, or after a driver update. With more than one session, the host does not

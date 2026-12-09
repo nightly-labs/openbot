@@ -5,6 +5,7 @@ const FIRST_FRAME_MS = 60_000;
 const RECOVERED_FRAMES = 30;
 const LOWER_QUALITY_MS = 24 * 60 * 60 * 1000;
 const LOWER_QUALITY = { bitrate: 3_000, fps: 30 };
+const NO_KEY_FRAME_ERROR = "ConnectionTerminated with code -101";
 
 export function remoteDesktopStreamWatchScript(serverId: string, switchesEncoder: boolean): string {
   const tooSlowLowered = sourceText("error.remote.streamTooSlowLowerQuality");
@@ -32,15 +33,23 @@ if (!phone) {
 const nativeFetch = window.fetch.bind(window);
 let moonlightFailed = false;
 window.fetch = (input, init) => {
+  let noKeyFrame = false;
   try {
-    if (typeof input === "string" && input.endsWith("/viewer-state") && JSON.parse(init?.body ?? "{}").state === "error") moonlightFailed = true;
+    const update = typeof input === "string" && input.endsWith("/viewer-state") ? JSON.parse(init?.body ?? "{}") : null;
+    if (update?.state === "error") {
+      moonlightFailed = true;
+      noKeyFrame = !started && ${switchesEncoder} && String(update.message ?? "").endsWith(${JSON.stringify(NO_KEY_FRAME_ERROR)});
+    }
   } catch {}
-  return nativeFetch(input, init);
+  const sent = nativeFetch(input, init);
+  if (noKeyFrame) void sent.catch(() => {}).then(() => report("error", ${JSON.stringify(noPictureText)}, true));
+  return sent;
 };
 const report = (state, message, noPicture) => {
   const payload = { source: "openbot-moonlight", type: "viewer-state", sessionId, state, ...(message ? { message } : {}), ...(noPicture ? { noPicture: true } : {}) };
-  window.parent.postMessage(payload, "*");
-  nativeFetch("../viewer-state", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }).catch(() => {});
+  const saved = nativeFetch("../viewer-state", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }).catch(() => {});
+  if (noPicture) void saved.then(() => window.parent.postMessage(payload, "*"));
+  else window.parent.postMessage(payload, "*");
 };
 const peers = new Set();
 let timer = 0;
@@ -74,7 +83,7 @@ const check = async () => {
   checking = false;
   const now = Date.now();
   if (decoded > frames) started = true;
-  if (decoded > frames || !video || !connected || document.visibilityState !== "visible") progress = now;
+  if (decoded > frames || (!video && started) || !connected || document.visibilityState !== "visible") progress = now;
   frames = decoded;
   if (stalled) {
     stalledAt = Math.min(stalledAt, decoded);
