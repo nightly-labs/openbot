@@ -34,7 +34,6 @@ import {
   TELEGRAM_CHAT_ID_PATTERN,
   TELEGRAM_FILE_BYTES_LIMIT,
   TELEGRAM_FILES_PATH,
-  TELEGRAM_LINK_CODE_PATTERN,
   TELEGRAM_UPDATE_BYTES_LIMIT,
   TELEGRAM_UPDATES_PATH,
   TELEGRAM_UPLOADS_PATH,
@@ -91,6 +90,7 @@ import {
   type WebhookDelivery,
 } from "./signal-service";
 import { telegramFailure } from "./telegram";
+import { parseTelegramWebhookUpdate } from "./telegram-business-update";
 import { verifyGitHubSignature, verifySlackSignature, verifyWebhookSignature } from "./tokens";
 import type { TurnRelays } from "./turn-relays";
 
@@ -131,34 +131,6 @@ const slackRequestSchema = z.object({
     .optional()
     .catch(undefined),
 });
-
-const telegramChatSchema = z.object({ id: z.int(), type: z.string().optional().catch(undefined) });
-const telegramEntitiesSchema = z
-  .array(z.object({ type: z.string() }))
-  .optional()
-  .catch(undefined);
-const telegramUpdateSchema = z.object({
-  message: z
-    .object({
-      chat: telegramChatSchema,
-      text: z.string().optional(),
-      entities: telegramEntitiesSchema,
-      caption_entities: telegramEntitiesSchema,
-      reply_to_message: z.unknown().optional(),
-      message_thread_id: z.unknown().optional(),
-      new_chat_title: z.unknown().optional(),
-      left_chat_member: z.unknown().optional(),
-      migrate_to_chat_id: z.unknown().optional(),
-    })
-    .optional(),
-  edited_message: z.object({ chat: telegramChatSchema }).optional(),
-  callback_query: z.object({ id: z.string(), message: z.object({ chat: telegramChatSchema }).optional() }).optional(),
-  my_chat_member: z.object({ chat: telegramChatSchema }).optional(),
-});
-const TELEGRAM_START_PATTERN = new RegExp(
-  `^/start(?:@[A-Za-z0-9_]{1,64})?\\s+(${TELEGRAM_LINK_CODE_PATTERN.source.slice(1, -1)})$`,
-  "u",
-);
 
 const authEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("account-profile-changed"), userId: z.string().min(1) }),
@@ -633,7 +605,7 @@ export function createRemoteApiApp(
         const body = await readBody(request, TELEGRAM_UPDATE_BYTES_LIMIT);
         const forward = body ? checkForward(request, body) : DIRECT_REQUEST;
         if (forward.kind === "refused") return forwardRefusedResponse();
-        const update = body ? telegramUpdate(body) : null;
+        const update = body ? parseTelegramWebhookUpdate(body) : null;
         if (!body || !update || !signal.acceptTelegramRequest(`chat:${botId}:${update.chatId}`))
           return emptyResponse(200);
         const remoteAddress = server?.requestIP(request)?.address;
@@ -649,6 +621,10 @@ export function createRemoteApiApp(
           signal.refuseTelegramLink(botId, update.chatId, failure);
           return emptyResponse(200);
         };
+        if (update.business) {
+          signal.deliverTelegramBusiness(botId, update.chatId, body, update.businessConnectionId, update.wakes);
+          return emptyResponse(200);
+        }
         let linked: boolean | TelegramLinkFailure | null = null;
         if (!holdsChat()) {
           const moved = await handOff(request, body, remoteAddress);
@@ -1048,64 +1024,6 @@ function limitStream(body: ReadableStream<Uint8Array>, limit: number): ReadableS
         else controller.enqueue(chunk);
       },
     }),
-  );
-}
-
-function telegramUpdate(body: Uint8Array): {
-  chatId: string;
-  callbackQueryId: string | null;
-  linkCode: string | null;
-  wakes: boolean;
-  addresses: boolean;
-} | null {
-  let value: unknown;
-  try {
-    value = JSON.parse(new TextDecoder().decode(body));
-  } catch {
-    return null;
-  }
-  const parsed = telegramUpdateSchema.safeParse(value);
-  if (!parsed.success) return null;
-  const update = parsed.data;
-  const chat =
-    update.message?.chat ??
-    update.edited_message?.chat ??
-    update.callback_query?.message?.chat ??
-    update.my_chat_member?.chat;
-  const chatId = chat ? String(chat.id) : null;
-  if (!chatId || !TELEGRAM_CHAT_ID_PATTERN.test(chatId)) return null;
-  const callbackQueryId = update.callback_query?.id ?? "";
-  return {
-    chatId,
-    callbackQueryId: callbackQueryId.length > 0 && callbackQueryId.length <= 128 ? callbackQueryId : null,
-    linkCode: update.message?.text?.match(TELEGRAM_START_PATTERN)?.[1] ?? null,
-    wakes:
-      update.callback_query !== undefined || (update.message !== undefined && telegramMessageWakes(update.message)),
-    addresses: update.message !== undefined && telegramMessageAddresses(update.message),
-  };
-}
-
-const TELEGRAM_ADDRESSING_ENTITIES = new Set(["mention", "text_mention", "bot_command"]);
-
-type TelegramMessage = NonNullable<z.output<typeof telegramUpdateSchema>["message"]>;
-
-function telegramMessageWakes(message: TelegramMessage): boolean {
-  return (
-    telegramMessageAddresses(message) ||
-    message.reply_to_message !== undefined ||
-    message.message_thread_id !== undefined ||
-    message.new_chat_title !== undefined ||
-    message.left_chat_member !== undefined ||
-    message.migrate_to_chat_id !== undefined
-  );
-}
-
-function telegramMessageAddresses(message: TelegramMessage): boolean {
-  return (
-    message.chat.type === "private" ||
-    [...(message.entities ?? []), ...(message.caption_entities ?? [])].some((entity) =>
-      TELEGRAM_ADDRESSING_ENTITIES.has(entity.type),
-    )
   );
 }
 

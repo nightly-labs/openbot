@@ -40,7 +40,15 @@ class TelegramApiError extends Schema.TaggedError<TelegramApiError>()("TelegramA
 
 const CALL_TIMEOUT_MILLISECONDS = 10_000;
 const FILE_TIMEOUT_MILLISECONDS = 60_000;
-const ALLOWED_UPDATES = ["message", "callback_query", "my_chat_member"];
+const ALLOWED_UPDATES = [
+  "message",
+  "callback_query",
+  "my_chat_member",
+  "business_connection",
+  "business_message",
+  "edited_business_message",
+  "deleted_business_messages",
+];
 const FILE_PATH_PATTERN = /^(?!.*\.\.)[A-Za-z0-9_./-]{1,512}$/u;
 
 const answerSchema = z.union([

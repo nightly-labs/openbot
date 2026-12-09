@@ -44,6 +44,7 @@ import type { AgentLifecycleFailed } from "../agent-service";
 import { causeHelpers } from "../effect-boundary";
 import type { MessagingOrigin } from "../mailbox-store";
 import type { SidebarLayoutStore } from "../sidebar-layout-store";
+import { rememberSecretaryFsOwner } from "../workspace-paths";
 import { type DiscordAppPort, DiscordConnect, type DiscordConnectFailed } from "./discord/discord-connect";
 import { discordOrchestratorMemories, discordOrchestratorProfile } from "./discord/discord-orchestrator";
 import { matchesHistoryFilter } from "./messaging-history-store";
@@ -97,8 +98,18 @@ import { type SlackAppPort, SlackConnect, type SlackConnectFailed } from "./slac
 import { slackOrchestratorMemories, slackOrchestratorProfile } from "./slack/slack-orchestrator";
 import { slackPingedUsers } from "./slack/slack-render";
 import { SlackApiError, SlackWebApi } from "./slack/slack-web-api";
+import {
+  appendSecretaryArchive,
+  isOwner,
+  isSecretarySummon,
+  loadSecretaryConfig,
+  parseBusinessUpdate,
+  secretaryPreamble,
+} from "./telegram/secretary";
 import { type TelegramAppPort, telegramLinkUrl } from "./telegram/telegram-connect";
+import { telegramChatState } from "./telegram/telegram-driver";
 import { telegramOrchestratorMemories, telegramOrchestratorProfile } from "./telegram/telegram-orchestrator";
+import { telegramSecretaryMemories, telegramSecretaryProfile } from "./telegram/telegram-secretary";
 import { parseTelegramUpdate, telegramLink, telegramMigration, telegramRemoval } from "./telegram/telegram-updates";
 import { WHATSAPP_HISTORY_KEEP_MS } from "./whatsapp/whatsapp-archive";
 import { WhatsAppConnect } from "./whatsapp/whatsapp-connect";
@@ -1168,6 +1179,10 @@ export class MessagingService {
     const { botId } = delivery;
     const update = parseTelegramUpdate(delivery.body);
     if (!update) return;
+    if (delivery.business === true) {
+      yield* this.#deliverTelegramBusiness(botId, chatId, update, delivery);
+      return;
+    }
     const link = delivery.linked ? telegramLink(update) : null;
     if (link) return yield* this.#linkTelegramChat(botId, chatId, link.title);
     const record = this.#threads.store.connectionForWorkspace("telegram", chatId);
@@ -1191,6 +1206,109 @@ export class MessagingService {
       yield* this.#telegramApp
         .unlink(chatId)
         .pipe(Effect.catch((failure) => Effect.sync(() => this.#warn(failure.cause))));
+  });
+
+  readonly #deliverTelegramBusiness = Effect.fn("MessagingService.deliverTelegramBusiness")(function* (
+    this: MessagingService,
+    botId: string,
+    chatId: string,
+    update: NonNullable<ReturnType<typeof parseTelegramUpdate>>,
+    delivery: Extract<IngressDelivery, { platform: "telegram" }>,
+  ): Effect.fn.Return<void, MessagingOperationFailed> {
+    const config = loadSecretaryConfig();
+    if (!config.enabled) return;
+    const inbound = parseBusinessUpdate(update, botId);
+    if (!inbound || inbound.isEchoToBot) return;
+    appendSecretaryArchive(config, inbound, isOwner(inbound.authorId, config) ? "owner" : "peer");
+    let record = this.#threads.store.connectionForWorkspace("telegram", chatId);
+    const title = inbound.authorName || chatId;
+    if (!record) {
+      record = yield* messagingStep(() => this.#threads.store.ensureConnection("telegram", chatId, title));
+    }
+    const credentialPatch: Record<string, string> = {
+      botId,
+      chatId,
+      chatTitle: title,
+      ...(inbound.businessConnectionId ? { businessConnectionId: inbound.businessConnectionId } : {}),
+    };
+    yield* this.#credentials.set(record.connectionId, credentialPatch);
+    const chatState = telegramChatState(botId, chatId, title);
+    if (inbound.businessConnectionId) chatState.businessConnectionId = inbound.businessConnectionId;
+    const secretaryAgentId = yield* this.#ensureSecretaryAgent();
+    this.#threads.store.updateConnection(record.connectionId, {
+      enabled: true,
+      workspaceName: title,
+      botUserId: botId,
+      appId: botId,
+      lastErrorCode: null,
+      orchestratorAgentId: secretaryAgentId,
+    });
+    if (!this.#live.get(record.connectionId)) {
+      const updated = this.#threads.store.connection(record.connectionId);
+      if (updated) yield* this.#startConnection(updated);
+    }
+    record = this.#threads.store.connection(record.connectionId) ?? record;
+    const summon = isSecretarySummon(inbound, config, chatState.secretaryOutboundIds);
+    if (!summon) return;
+    const preamble = secretaryPreamble(isOwner(inbound.authorId, config), true);
+    const baseMessage = isDynamicRecord(update.business_message)
+      ? update.business_message
+      : isDynamicRecord(update.edited_business_message)
+        ? update.edited_business_message
+        : {};
+    const syntheticBody = new TextEncoder().encode(
+      JSON.stringify({
+        update_id: typeof update.update_id === "number" ? update.update_id : Date.now(),
+        message: {
+          ...baseMessage,
+          text: `${inbound.text}\n\n---\n${preamble}`,
+          chat: { id: Number(chatId) || chatId, type: "private", first_name: inbound.authorName },
+          from: isDynamicRecord(baseMessage.from)
+            ? baseMessage.from
+            : { id: Number(inbound.authorId) || inbound.authorId, first_name: inbound.authorName },
+        },
+      }),
+    );
+    const transport = yield* this.#transportFor(record, delivery.queued === true);
+    if (!transport?.deliver) return;
+    yield* transport.deliver({
+      platform: "telegram",
+      botId,
+      body: syntheticBody,
+      linked: false,
+      business: true,
+      ...(inbound.businessConnectionId ? { businessConnectionId: inbound.businessConnectionId } : {}),
+      ...(delivery.queued ? { queued: true } : {}),
+    });
+  });
+
+  #secretaryAgentId: string | null = null;
+
+  readonly #ensureSecretaryAgent = Effect.fn("MessagingService.ensureSecretaryAgent")(function* (
+    this: MessagingService,
+  ): Effect.fn.Return<string, MessagingOperationFailed> {
+    const finish = (agentId: string) => {
+      this.#secretaryAgentId = agentId;
+      rememberSecretaryFsOwner(agentId);
+      return agentId;
+    };
+    const fromEnv = process.env.OPENBOT_SECRETARY_AGENT_ID?.trim();
+    if (fromEnv && this.#agents.listAgents().some((agent) => agent.id === fromEnv)) return finish(fromEnv);
+    if (this.#secretaryAgentId && this.#agents.listAgents().some((agent) => agent.id === this.#secretaryAgentId)) {
+      return finish(this.#secretaryAgentId);
+    }
+    const existing = this.#agents.listAgents().find((agent) => agent.name === "Secretary");
+    if (existing) return finish(existing.id);
+    const agent = yield* this.#agents
+      .createAgentProfile({
+        ...telegramSecretaryProfile(),
+        avatarSeed: "telegram-secretary",
+        avatarHue: 185,
+        startOnRunnableProvider: true,
+      })
+      .pipe(toMessagingOperationFailed);
+    for (const text of telegramSecretaryMemories()) this.#agents.createMemory({ agentId: agent.id, text });
+    return finish(agent.id);
   });
 
   readonly #linkTelegramChat = Effect.fn("MessagingService.linkTelegramChat")(function* (

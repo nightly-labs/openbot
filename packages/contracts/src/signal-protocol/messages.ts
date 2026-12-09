@@ -206,6 +206,8 @@ export type SignalServerMessage =
       chatId: string;
       bodyBase64: string;
       linked?: true;
+      business?: true;
+      businessConnectionId?: string;
     }
   | ({
       type: "telegram-call-result";

@@ -183,6 +183,14 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
     }
     case "telegram-delivery":
       if (value.linked !== undefined && value.linked !== true) invalid();
+      if (value.business !== undefined && value.business !== true) invalid();
+      if (
+        value.businessConnectionId !== undefined &&
+        (typeof value.businessConnectionId !== "string" ||
+          value.businessConnectionId.length < 1 ||
+          value.businessConnectionId.length > 128)
+      )
+        invalid();
       return {
         type: kind,
         version,
@@ -190,6 +198,8 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
         chatId: matching(value.chatId, TELEGRAM_CHAT_ID_PATTERN),
         bodyBase64: deliveryBody(value.bodyBase64, TELEGRAM_UPDATE_BYTES_LIMIT),
         ...(value.linked === true ? { linked: true as const } : {}),
+        ...(value.business === true ? { business: true as const } : {}),
+        ...(typeof value.businessConnectionId === "string" ? { businessConnectionId: value.businessConnectionId } : {}),
       };
     case "telegram-call-result":
       if (value.ok === true)
