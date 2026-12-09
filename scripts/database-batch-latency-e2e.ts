@@ -156,8 +156,6 @@ const threads = flag("threads", 200);
 const updates = flag("updates", 400);
 const activities = flag("activities", 2000);
 const recentActivities = flag("recent", 1500);
-if (recentActivities < KEPT_ACTIVITIES_PER_THREAD)
-  throw new Error(`--recent must be at least ${KEPT_ACTIVITIES_PER_THREAD}, so the prune removes every old activity.`);
 const root = join(OUT, "state");
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -170,6 +168,14 @@ const databaseBytes = statSync(join(root, "openbot.db")).size;
 const database = new OpenBotDatabase(root);
 await runCauseEffect(database.initialize());
 const eventsBefore = count(database, "SELECT COUNT(*) AS n FROM orchestration_events");
+const expectedActivities = count(
+  database,
+  `SELECT COUNT(*) AS n FROM (
+     SELECT activity_type,
+       row_number() OVER (PARTITION BY thread_id ORDER BY last_event_sequence DESC) AS newest
+     FROM projection_thread_activities
+   ) WHERE activity_type = 'seed' AND newest <= ${KEPT_ACTIVITIES_PER_THREAD}`,
+);
 drainCommitDurations();
 
 const pruneBatchMs = await prune(database);
@@ -211,7 +217,8 @@ const integrity = database.connection.prepare("PRAGMA quick_check").get()?.quick
 database.close();
 
 const failures: string[] = [];
-if (activitiesAfter !== 0) failures.push(`Expected no old activities after the prune, found ${activitiesAfter}.`);
+if (activitiesAfter !== expectedActivities)
+  failures.push(`Expected ${expectedActivities} old activities after the prune, found ${activitiesAfter}.`);
 if (recentActivitiesAfter !== threads * recentActivities)
   failures.push(`Expected ${threads * recentActivities} recent activities to stay, found ${recentActivitiesAfter}.`);
 if (idleRecheck.result.threads !== 0)
@@ -219,11 +226,10 @@ if (idleRecheck.result.threads !== 0)
 if (busyRecheck.result.threads !== 1)
   failures.push(`The recheck compacted ${busyRecheck.result.threads} threads, not the one with new events.`);
 if (compaction.result.deleted === 0) failures.push("The compaction deleted no superseded updates.");
-if (
-  eventsBefore + REFOLD_EVENTS + MESSAGES_PER_THREAD - eventsAfter !==
-  compaction.result.deleted + busyRecheck.result.deleted
-)
-  failures.push(`The event count fell by ${eventsBefore - eventsAfter}, not by ${compaction.result.deleted}.`);
+const eventsRemoved = eventsBefore + REFOLD_EVENTS + MESSAGES_PER_THREAD - eventsAfter;
+const updatesDeleted = compaction.result.deleted + busyRecheck.result.deleted;
+if (eventsRemoved !== updatesDeleted)
+  failures.push(`The event count fell by ${eventsRemoved}, not by ${updatesDeleted}.`);
 if (Object.keys(compaction.result.failedThreads).length > 0) failures.push("The compaction failed a thread.");
 if (integrity !== "ok") failures.push(`The integrity check returned ${String(integrity)}.`);
 
@@ -248,6 +254,7 @@ const report = {
   },
   eventsBefore,
   eventsAfter,
+  expectedActivities,
   activitiesAfter,
   recentActivitiesAfter,
   failures,

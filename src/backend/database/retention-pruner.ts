@@ -115,7 +115,7 @@ function oldestExpiredActivities(
   const oldest = core.connection.prepare(
     `SELECT rowid AS row_id, created_at FROM projection_thread_activities
      WHERE thread_id = ? AND last_event_sequence < ?
-     ORDER BY last_event_sequence
+     ORDER BY last_event_sequence, rowid
      LIMIT ?`,
   );
   const expired: number[] = [];
