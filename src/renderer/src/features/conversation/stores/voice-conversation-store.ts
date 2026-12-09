@@ -108,6 +108,7 @@ interface Turn extends Recording {
   timers: Array<ReturnType<typeof setInterval>>;
   spoke: boolean;
   roomNoise: boolean;
+  heardAt: number | undefined;
 }
 
 export function createVoiceConversation(deps: VoiceConversationDeps) {
@@ -232,7 +233,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     if (agent.serverId !== deps.serverId || agent.agentId !== deps.agentId) return;
     if (followingReplies > 0) followingReplies -= 1;
     else if (held) heldReplyEnded = true;
-    else if (step === "waiting") resumeListening();
+    else if (step === "waiting") resumeListening(heardSpeechRecently(turn));
     if (end === "failed" && online)
       setState((draft) => {
         draft.error = currentText().t("conversation.voice.replyFailed");
@@ -393,13 +394,17 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     await openTurn(own);
   }
 
-  function resumeListening(): void {
+  function heardSpeechRecently(current: Turn | undefined): boolean {
+    return current?.heardAt !== undefined && performance.now() - current.heardAt < RESTART_QUIET_MS;
+  }
+
+  function resumeListening(keepRecording = false): void {
     if (!turn) {
       void listen();
       return;
     }
     turn.own = ++generation;
-    if (!turn.spoke) restartRecording(turn);
+    if (!turn.spoke && !keepRecording) restartRecording(turn);
     setStep("listening");
     setState((draft) => {
       draft.heard = "";
@@ -488,6 +493,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       startedAt: performance.now(),
       spoke: false,
       roomNoise: false,
+      heardAt: undefined,
       heldCheck: undefined,
     };
     turn = current;
@@ -507,6 +513,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     current.recorder = recorder;
     current.chunks = chunks;
     current.startedAt = performance.now();
+    current.heardAt = undefined;
     recorder.addEventListener("dataavailable", (event) => {
       if (event.data.size > 0) chunks.push(event.data);
     });
@@ -575,6 +582,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
             draft.levels = [...draft.levels.slice(1), value];
           });
         silentFor = loudness >= SPEECH_LOUDNESS ? 0 : silentFor + LEVEL_INTERVAL_MS;
+        if (silentFor === 0) current.heardAt = performance.now();
         if (
           !current.spoke &&
           !(pushToTalk && talking) &&
