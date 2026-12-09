@@ -47,6 +47,7 @@ import { AGENT_THREAD_READS_EVENTS_CAPABILITY } from "./agent-thread-reads-event
 import { AGENT_THREAD_READS_CAPABILITY } from "./agent-thread-reads-v1";
 import { AGENT_THREAD_REPLIES_CAPABILITY } from "./agent-thread-replies-v1";
 import { AGENT_THREAD_REQUESTS_CAPABILITY } from "./agent-thread-requests-v1";
+import { AGENT_THREAD_UNREAD_CAPABILITY } from "./agent-thread-unread-v1";
 import { AGENT_THREADS_CAPABILITY } from "./agent-threads-v1";
 import { AGENT_TURN_RETRY_CAPABILITY } from "./agent-turn-retry-v1";
 import { AGENT_UPDATE_CAPABILITY } from "./agent-update-v1";
@@ -242,6 +243,7 @@ import { QUEUE_WELCOME_CAPABILITY } from "./queue-welcome-v1";
 import { QUIET_TURN_CAPABILITY } from "./quiet-turn-v1";
 import { TEAM_REASONING_EFFORTS_CAPABILITY } from "./reasoning-efforts-v1";
 import { REMOTE_CHAT_CONTENT_CAPABILITY } from "./remote-chat-content-v1";
+import { teamRoutePathname } from "./route-pathname";
 import { ROUTINE_CHECK_SCRIPTS_CAPABILITY } from "./routine-check-scripts-v1";
 import { ROUTINE_FLOW_STOP_CAPABILITY } from "./routine-flow-stop-v1";
 import { ROUTINE_FLOWS_CAPABILITY } from "./routine-flows-v1";
@@ -1033,6 +1035,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [EMAIL_MULTI_ACCOUNT_CAPABILITY, V10],
   [HOST_SHARED_INSTRUCTIONS_CAPABILITY, V10],
   [CREDITS_HOLD_OWN_CAPABILITY, V10],
+  [AGENT_THREAD_UNREAD_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);
@@ -1055,42 +1058,33 @@ export function supportsTeamSemanticTags(capabilities: readonly string[] | Reado
 }
 
 export function isConversationUnreadRoute(method: string, path: string): boolean {
-  return (
-    method === "POST" &&
-    /^\/v1\/agents\/[^/]+\/conversation\/unread$/u.test(new URL(path, "http://openbot.invalid").pathname)
-  );
+  return method === "POST" && /^\/v1\/agents\/[^/]+\/conversation\/unread$/u.test(teamRoutePathname(path));
 }
 
 export { isQueueSnapshotRoute } from "./current-adapter-routes";
 
 export function isConversationRoute(method: string, path: string): boolean {
-  return (
-    method === "GET" &&
-    /^\/v1\/agents\/[^/]+\/conversation(?:-page)?$/u.test(new URL(path, "http://openbot.invalid").pathname)
-  );
+  return method === "GET" && /^\/v1\/agents\/[^/]+\/conversation(?:-page)?$/u.test(teamRoutePathname(path));
 }
 
 export function isAgentProfileRoute(method: string, path: string): boolean {
-  return (
-    method === "POST" &&
-    /^\/v1\/agents\/profile\/(generate|save)$/u.test(new URL(path, "http://openbot.invalid").pathname)
-  );
+  return method === "POST" && /^\/v1\/agents\/profile\/(generate|save)$/u.test(teamRoutePathname(path));
 }
 
 export function isAgentAnalyticsRoute(method: string, path: string): boolean {
-  return method === "GET" && /^\/v1\/agents\/[^/]+\/analytics$/u.test(new URL(path, "http://openbot.invalid").pathname);
+  return method === "GET" && /^\/v1\/agents\/[^/]+\/analytics$/u.test(teamRoutePathname(path));
 }
 
 export function isHostAnalyticsRoute(method: string, path: string): boolean {
-  return method === "GET" && new URL(path, "http://openbot.invalid").pathname === "/v1/analytics";
+  return method === "GET" && teamRoutePathname(path) === "/v1/analytics";
 }
 
 export function isAgentCreateRoute(method: string, path: string): boolean {
-  return method === "POST" && new URL(path, "http://openbot.invalid").pathname === "/v1/agents";
+  return method === "POST" && teamRoutePathname(path) === "/v1/agents";
 }
 
 export function isAgentMessageRoute(method: string, path: string): boolean {
-  return method === "POST" && /^\/v1\/agents\/[^/]+\/messages$/u.test(new URL(path, "http://openbot.invalid").pathname);
+  return method === "POST" && /^\/v1\/agents\/[^/]+\/messages$/u.test(teamRoutePathname(path));
 }
 
 export const TEAM_BOOTSTRAP_CAPABILITIES = capabilitiesWhere((placement) => placement.bootstrap);

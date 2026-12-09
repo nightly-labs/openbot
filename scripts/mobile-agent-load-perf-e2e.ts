@@ -23,12 +23,14 @@ interface StormCase {
   agents: number;
   events: number;
   batch: number;
+  fromEnd?: boolean;
 }
 
 const STORMS: StormCase[] = [
   { name: "one-agent-streams", agents: 1, events: 120, batch: 1 },
   { name: "ten-agents-stream", agents: 10, events: 600, batch: 1 },
   { name: "all-agents-burst", agents: 100, events: 2_400, batch: 24 },
+  { name: "shown-agents-stream", agents: 10, events: 600, batch: 1, fromEnd: true },
 ];
 
 function option(name: string): string | null {
@@ -354,7 +356,7 @@ async function main() {
 
   const storms: DynamicRecord[] = [];
   for (const storm of STORMS) {
-    const expression = `${PROBE}.storm(${JSON.stringify({ agents: storm.agents, events: storm.events, batch: storm.batch })})`;
+    const expression = `${PROBE}.storm(${JSON.stringify({ agents: storm.agents, events: storm.events, batch: storm.batch, fromEnd: storm.fromEnd === true })})`;
     const { result, profile } = await profiled(inspector, join(OUT, `${label}-${storm.name}.cpuprofile`), () =>
       inspector.json(expression),
     );

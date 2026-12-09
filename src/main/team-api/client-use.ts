@@ -27,6 +27,7 @@ import { AGENT_THREAD_BRANCHES_ROUTES } from "@openbot/contracts/team-protocol/a
 import { AGENT_THREAD_QUEUE_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-queue-v1";
 import { AGENT_THREAD_READS_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
 import { AGENT_THREAD_REQUESTS_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
+import { AGENT_THREAD_UNREAD_ROUTE } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { AGENT_USAGE_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import { AGENT_VOICES_ROUTES } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import { AGENT_WAITS_ROUTES } from "@openbot/contracts/team-protocol/agent-waits-v1";
@@ -294,6 +295,7 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   AGENT_TASKS_ROUTES.read,
   AGENT_THREAD_READS_ROUTES.list,
   AGENT_THREAD_READS_ROUTES.mark,
+  AGENT_THREAD_UNREAD_ROUTE,
   AGENT_THREAD_BRANCHES_ROUTES.list,
   AGENT_THREAD_REQUESTS_ROUTES.list,
   AGENT_THREAD_QUEUE_ROUTES.list,
