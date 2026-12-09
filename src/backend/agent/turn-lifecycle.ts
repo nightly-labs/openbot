@@ -2698,7 +2698,7 @@ export class TurnLifecycle {
           yield* this.#markFailed(
             agentId,
             context.model,
-            errorTurnId ? this.#hooks.turnAccount(agentId, errorTurnId) : undefined,
+            this.#hooks.turnAccount(agentId, errorTurnId),
             { message, context },
             null,
           );
@@ -2848,7 +2848,7 @@ export class TurnLifecycle {
   ): boolean {
     const running = this.#runningTurns.get(turnId);
     const model = this.#hooks.turnModel(agentId, turnId);
-    const failedKey = this.#usageLimits.failureKey(agentId, model);
+    const failedKey = this.#usageLimits.failureKey(agentId, model, this.#hooks.turnAccount(agentId, turnId));
     const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
     if (
       running === undefined ||
@@ -3381,7 +3381,7 @@ export class TurnLifecycle {
           : null;
       const model = this.#hooks.turnModel(agentId, turnId);
       const run = this.#hooks.turnAccount(agentId, turnId);
-      const failedKey = this.#usageLimits.failureKey(agentId, model);
+      const failedKey = this.#usageLimits.failureKey(agentId, model, run);
       const channelTask = this.#channelTask(snapshot.threadId, deliveries);
       const backupTakes = () =>
         ((mayRunAgain || failedAfterWork) && this.#hooks.mayFailOver(agentId)) ||

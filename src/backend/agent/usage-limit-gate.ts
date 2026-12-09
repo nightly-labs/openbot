@@ -158,9 +158,11 @@ export class UsageLimitGate {
     return false;
   }
 
-  failureKey(agentId: string, model: string | null = null): string | null {
+  failureKey(agentId: string, model: string | null = null, run?: RunAccount): string | null {
     const agent = this.#agent(agentId);
-    return agent ? limitKey(providerForAgent(agent), accountOf(agent), model ?? agent.model) : null;
+    if (!agent) return null;
+    const { provider, accountId } = run ?? runAccountOf(agent);
+    return limitKey(provider, accountId, model ?? agent.model);
   }
 
   isFailed(limit: UsageLimitKey): boolean {
@@ -251,8 +253,8 @@ export class UsageLimitGate {
     this.#hooks.emitRuntimeSnapshot();
   }
 
-  notOffered(agentId: string, model: string | null = null, reason: string | null = null): void {
-    this.failed(agentId, model, null, false, false, true, reason);
+  notOffered(agentId: string, model: string | null = null, reason: string | null = null, run?: RunAccount): void {
+    this.failed(agentId, model, null, false, false, true, reason, false, false, run);
   }
 
   #refusedHold(key: string, held: boolean): number {
