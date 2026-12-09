@@ -7255,6 +7255,60 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "relaticle",
+    name: "Relaticle",
+    tagline: "Open-source CRM",
+    description:
+      "Relaticle is an open-source CRM. Agents can search and read companies, people, opportunities, tasks and notes, create and update them, move opportunities through the pipeline and summarize it. Sign in through the browser and pick one workspace on the consent screen, or paste a personal access token from Access Tokens in Relaticle. Agents change records directly, so review each change before you approve it.",
+    category: "productivity",
+    creatorName: "Relaticle",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-pipeline", text: "Summarize my open opportunities by stage." },
+      { id: "prompt-tasks", text: "Which tasks are due this week?" },
+      {
+        id: "prompt-log",
+        text: "Add a note to Northwind Traders saying we sent the proposal, and a task to follow up on Friday.",
+      },
+    ],
+    websiteUrl: "https://relaticle.com",
+    privacyPolicyUrl: "https://relaticle.com/privacy-policy",
+    termsUrl: "https://relaticle.com/terms-of-service",
+    featured: false,
+    apps: [
+      {
+        id: "app-relaticle-mcp",
+        name: "Relaticle",
+        description:
+          "Companies, people, opportunities, tasks and notes, over Relaticle's MCP server with browser sign-in or a personal access token.",
+        server: {
+          name: "relaticle",
+          transport: "http",
+          url: "https://mcp.relaticle.com",
+          auth: [
+            { id: "relaticle-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "relaticle-token",
+              kind: "key",
+              label: "Access token",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "Access token",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "Relaticle avatar menu › Access Tokens",
+                },
+              ],
+              docsUrl: "https://relaticle.com/developers/mcp/any-mcp-client",
+              docsLabel: "Get a token",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     slug: "restream",
     name: "Restream",
     tagline: "Live streams and recordings",

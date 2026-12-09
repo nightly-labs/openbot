@@ -8922,6 +8922,68 @@ const REFERO: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/refero",
 };
 
+const RELATICLE: MarketplacePluginDetail = {
+  id: "plugin-relaticle",
+  slug: "relaticle",
+  name: "Relaticle",
+  tagline: "Open-source CRM",
+  description:
+    "Relaticle is an open-source CRM. Agents can search and read companies, people, opportunities, tasks and notes, create and update them, move opportunities through the pipeline and summarize it. Sign in through the browser and pick one workspace on the consent screen, or paste a personal access token from Access Tokens in Relaticle. Agents change records directly, so review each change before you approve it.",
+  category: "productivity",
+  creatorName: "Relaticle",
+  iconUrl: "https://relaticle.com/web-app-manifest-512x512.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-pipeline", text: "Summarize my open opportunities by stage." },
+    { id: "prompt-tasks", text: "Which tasks are due this week?" },
+    {
+      id: "prompt-log",
+      text: "Add a note to Northwind Traders saying we sent the proposal, and a task to follow up on Friday.",
+    },
+  ],
+  apps: [
+    {
+      id: "app-relaticle-mcp",
+      name: "Relaticle",
+      description:
+        "Companies, people, opportunities, tasks and notes, over Relaticle's MCP server with browser sign-in or a personal access token.",
+      iconUrl: "https://relaticle.com/web-app-manifest-512x512.png",
+      server: {
+        name: "relaticle",
+        transport: "http",
+        url: "https://mcp.relaticle.com",
+        auth: [
+          { id: "relaticle-oauth", kind: "link", label: "Sign in" },
+          {
+            id: "relaticle-token",
+            kind: "key",
+            label: "Access token",
+            fields: [
+              {
+                id: "api-key",
+                label: "Access token",
+                header: "Authorization",
+                prefix: "Bearer ",
+                hint: "Relaticle avatar menu › Access Tokens",
+              },
+            ],
+            docsUrl: "https://relaticle.com/developers/mcp/any-mcp-client",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://relaticle.com",
+  privacyPolicyUrl: "https://relaticle.com/privacy-policy",
+  termsUrl: "https://relaticle.com/terms-of-service",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/relaticle",
+};
+
 const RESTREAM: MarketplacePluginDetail = {
   id: "plugin-restream",
   slug: "restream",
@@ -11400,6 +11462,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   READAI,
   READWISE,
   REFERO,
+  RELATICLE,
   RESTREAM,
   RIVERSIDE,
   ROAM,
