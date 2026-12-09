@@ -88,6 +88,8 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "Nie udało się odłączyć urządzenia.",
   "mobile.settings.dictation.footer":
     "Język, w którym mówisz do rozpoznawania telefonu, w rozmowie głosowej i podczas dyktowania. Automatyczny używa języka klawiatury, na której piszesz, a potem pierwszego obsługiwanego języka z ustawień telefonu.",
+  "mobile.settings.dictation.serviceFooter":
+    "Język, w którym mówisz, w rozmowie głosowej i podczas dyktowania. W trybie Automatyczny usługa mowy sama rozpoznaje język.",
   "mobile.settings.dictation.automatic": "Automatyczny",
   "mobile.settings.appearance.title": "Wygląd",
   "mobile.settings.appearance.footer": "Systemowy wygląd jest zgodny z ustawieniem urządzenia.",
@@ -530,6 +532,8 @@ export const messages = {
   "mobile.settings.voice.languages.title": "Preferowane języki",
   "mobile.settings.voice.languages.rowFooter":
     "Modele, które dobrze znają te języki, są na stronach modeli na górze, jako sugerowane.",
+  "mobile.settings.voice.languages.rowFooterDictation":
+    "Modele, które dobrze znają te języki, są na stronach modeli na górze, jako sugerowane. Język, w którym mówisz, ustawisz w opcji Język dyktowania.",
   "mobile.settings.voice.languages.search": "Szukaj języków",
   "mobile.settings.voice.languages.chosen": "Twoje języki",
   "mobile.settings.voice.languages.all": "Wszystkie języki",

@@ -76,6 +76,7 @@ export const messages = {
   "mobile.settings.sessions.disconnectFailed": "無法斷開該裝置。",
   "mobile.settings.dictation.footer":
     "在語音對話和聽寫中，你對手機語音識別說的語言。「自動」會使用你打字所用鍵盤的語言，其次是手機設定中第一個受支援的語言。",
+  "mobile.settings.dictation.serviceFooter": "在語音對話和聽寫中你說的語言。選擇「自動」時，語音服務會自己識別語言。",
   "mobile.settings.dictation.automatic": "自動",
   "mobile.settings.appearance.title": "外觀",
   "mobile.settings.appearance.footer": "「系統」會跟隨裝置外觀。",
@@ -471,6 +472,8 @@ export const messages = {
     "在語音對話中，在智慧體回覆時說話即可停止回覆，智慧體會聽你說。如果只是發出短暫的聲音，回覆會繼續。使用耳機時可用，或在手機能消除回聲時使用揚聲器。",
   "mobile.settings.voice.languages.title": "首選語言",
   "mobile.settings.voice.languages.rowFooter": "最擅長這些語言的模型會作為推薦，顯示在模型頁面頂部。",
+  "mobile.settings.voice.languages.rowFooterDictation":
+    "最擅長這些語言的模型會作為推薦，顯示在模型頁面頂部。要設定你說的語言，請使用「聽寫語言」。",
   "mobile.settings.voice.languages.search": "搜尋語言",
   "mobile.settings.voice.languages.chosen": "你的語言",
   "mobile.settings.voice.languages.all": "所有語言",

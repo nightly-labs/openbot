@@ -132,6 +132,13 @@ function voiceServerLanguage(): string | null {
   return chosen === AUTOMATIC_DICTATION_LANGUAGE ? null : (chosen.split(/[-_]/)[0]?.toLowerCase() ?? null);
 }
 
+const SCRIBE_LANGUAGE_CODES: Readonly<Record<string, string>> = { jw: "jv", cmn: "zh" };
+
+function scribeLanguage(): string | null {
+  const language = voiceServerLanguage();
+  return language ? (SCRIBE_LANGUAGE_CODES[language] ?? language) : null;
+}
+
 export function showNotice(notice: DictationNotice, error?: unknown): void {
   const { t } = currentText();
   if (notice.openSettings) {
@@ -408,6 +415,7 @@ export function useModelDictation({
             if (!stillCurrent()) return;
             current.scribe = new ScribeRealtimeSession({
               token,
+              language: scribeLanguage(),
               onText: (text) => {
                 if (session.current === current) showText(current, text);
               },

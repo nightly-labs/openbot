@@ -13,23 +13,25 @@ import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { recognitionLocales, speechRecognition } from "@/shared/lib/speech-recognition";
 import { useText } from "@/shared/lib/text";
+import { PREFERENCE_LANGUAGES } from "../model/voice-models";
 
-export function DictationLanguageSection() {
+export function DictationLanguageSection({ title, footer }: { title?: string; footer?: string }) {
   const { theme } = useUniwind();
   const dark = theme === "dark";
   const { t } = useText();
   const language = useDictationLanguage();
-  const [supported, setSupported] = useState<string[]>([]);
+  const [supported, setSupported] = useState<readonly string[]>([]);
   const [error, setError] = useState<{ text: string; cause: unknown } | null>(null);
   useEffect(() => {
     const module = speechRecognition;
     if (!module) return;
     let active = true;
     void recognitionLocales(module)
-      .then(({ locales }) => {
-        if (active) setSupported(locales);
-      })
-      .catch(() => undefined);
+      .then(({ locales }) => locales)
+      .catch((): string[] => [])
+      .then((locales) => {
+        if (active) setSupported(locales.length > 0 ? locales : PREFERENCE_LANGUAGES);
+      });
     return () => {
       active = false;
     };
@@ -40,8 +42,8 @@ export function DictationLanguageSection() {
   return (
     <>
       <SettingsSection
-        title={t("mobile.settings.voice.recognition.system")}
-        footer={t("mobile.settings.dictation.footer")}
+        title={title ?? t("mobile.settings.voice.recognition.system")}
+        footer={footer ?? t("mobile.settings.dictation.footer")}
       >
         <SettingsRow
           trailing={
