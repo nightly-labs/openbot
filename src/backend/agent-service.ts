@@ -1855,6 +1855,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         return (agent ? this.#providers.clientForAgent(agent)?.provisionalAnswers : undefined) === true;
       },
       forgetThread: (threadId) => this.#forgetExecutionThread(threadId).pipe(toChannelOperationError),
+      removeFromSidebar: (channelId) =>
+        (this.#sidebarLayout?.removeAgent(channelId) ?? Effect.void).pipe(
+          Effect.asVoid,
+          Effect.catch((failure) =>
+            Effect.sync(() =>
+              logger.warn("Could not remove a deleted channel from the sidebar.", { channelId, error: failure.cause }),
+            ),
+          ),
+        ),
       loadedSnapshot: (threadId) => this.#conversation.loadedExecutionSnapshot(threadId),
       channelTurnLimit: (agentId) => this.#drain.channelTurnLimit(agentId),
       busy: (agentId, channelId) =>

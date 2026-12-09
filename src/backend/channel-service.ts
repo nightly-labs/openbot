@@ -106,6 +106,7 @@ export interface ChannelHooks {
   channelNote?(turnId: string, messageId: string): "result" | "pending" | "running" | null;
   loadedSnapshot?(threadId: string): ConversationSnapshot | undefined;
   forgetThread?(threadId: string): Effect.Effect<void, ChannelOperationError>;
+  removeFromSidebar?(channelId: string): Effect.Effect<void>;
   steersWhenBusy?(agentId: string): boolean;
   steer?(
     agentId: string,
@@ -600,6 +601,7 @@ export class ChannelService {
           yield* this.mailbox.deleteChannelData(channelId, threadIds).pipe(Effect.mapError(channelFailure));
           for (const threadId of threadIds) yield* this.hooks.forgetThread?.(threadId) ?? Effect.void;
           yield* channelSync(() => this.store.delete(channelId));
+          yield* this.hooks.removeFromSidebar?.(channelId) ?? Effect.void;
           yield* this.images.removeAll(channelId);
           this.#pumps.delete(channelId);
           this.#wakeAgain.delete(channelId);
