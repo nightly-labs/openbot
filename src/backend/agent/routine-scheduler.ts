@@ -943,18 +943,27 @@ export class RoutineScheduler implements RoutineDueSource {
 
   readonly resumePendingRuns = Effect.fn("RoutineScheduler.resumePendingRuns")(function* (this: RoutineScheduler) {
     const pending = yield* routineStep(() => this.#routines.pendingRuns());
+    const cancelledFor = new Set<string>();
     for (const run of pending) {
-      const resumed = yield* routineStep(() => this.#leftoverToResume(run));
+      const resumed = yield* routineStep(() => this.#leftoverToResume(run, cancelledFor)).pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() => {
+            this.#hooks.emitError("routine_delivery_recovery_failed", failure.cause, run.agentId);
+            return null;
+          }),
+        ),
+      );
       if (resumed) yield* this.#dispatchRun(resumed, "routine_delivery_recovery_failed");
     }
+    for (const agentId of cancelledFor) this.stateChanged(agentId);
   });
 
-  #leftoverToResume(run: RoutineRun): RoutineRun | null {
+  #leftoverToResume(run: RoutineRun, cancelledFor: Set<string>): RoutineRun | null {
     if (run.kind !== "scheduled" || run.source !== undefined) return run;
     const routine = this.#catchUpRoutine(run);
     if (routine) return { ...run, instruction: routine.instruction };
     this.#routines.updateRunStatus(run.id, "cancelled", null);
-    this.stateChanged(run.agentId);
+    cancelledFor.add(run.agentId);
     return null;
   }
 
