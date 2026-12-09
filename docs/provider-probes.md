@@ -81,10 +81,11 @@ how the CLI runs.
   The `"GL"` value on `https://www.youtube.com/` is not sufficient: on a Leaseweb server in the US,
   it was `US` for IPv4 and IPv6, but Gemini detected `IR` for the IPv6 address and refused each
   turn. To find the address family that causes the refusal, run the CLI in print mode once over
-  IPv4 only and once over IPv6 only, with the same token. On Linux, a copy of
-  `antigravity-oauth-token` and `installation_id` in `$HOME/.gemini/antigravity-cli/` of a temporary
-  home is signed in. On a hosted server, the refusal over IPv6 only means that the server does not
-  have the IPv4-only egress rule (see `docs/hosted-servers.md`): run `leaseweb-bootstrap.sh` again.
+  IPv4 only and once over IPv6 only, with the same token. For IPv6 only, permit DNS on port 53: the
+  resolvers of a server can have IPv4 addresses. On Linux, a copy of `antigravity-oauth-token` and
+  `installation_id` in `$HOME/.gemini/antigravity-cli/` of a temporary home is signed in. When a
+  hosted server is refused only over IPv6, make sure that its egress rules give the service user
+  IPv4 only (see `docs/hosted-servers.md`). When they do not, run `leaseweb-bootstrap.sh` again.
   When both address families are refused, the refusal comes from Google or from the account. Do not
   block a CLI version in `provider-runtime-blocklist.json` without an A/B test of two versions with
   the same token and address. A block sends all clients back to the pinned version.
