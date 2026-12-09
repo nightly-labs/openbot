@@ -503,7 +503,9 @@ export class SkillMarketplaceService {
       const replacedId = githubPredecessor(lock, detail.id);
       const existing = lock.skills[detail.id] ?? (replacedId ? lock.skills[replacedId] : undefined);
       const damaged = existing ? undefined : lock.damaged[detail.id];
+      delete lock.damaged[detail.id];
       const previous = existing ?? damaged?.entry;
+      const otherFolders = lockedSlugs(lock);
       if (
         Object.values(lock.skills).some(
           (entry) =>
@@ -566,7 +568,8 @@ export class SkillMarketplaceService {
         ),
       );
       for (const folder of previous ? entryFolders(previous) : [])
-        if (!folders.has(folder)) yield* removeFolder(agent.workspacePath, folder, !stayDisabled);
+        if (!folders.has(folder) && (existing || !otherFolders.has(folder)))
+          yield* removeFolder(agent.workspacePath, folder, !stayDisabled);
       const entry: LockEntry = {
         skillId: detail.id,
         versionId: detail.versionId,
@@ -581,7 +584,6 @@ export class SkillMarketplaceService {
         ...(children.length > 0 ? { folders: children } : {}),
       };
       if (replacedId) delete lock.skills[replacedId];
-      delete lock.damaged[detail.id];
       lock.skills[detail.id] = entry;
       yield* writeLock(agent.workspacePath, lock);
       if (!detail.id.startsWith("local-skill-") && !isGithubSkillId(detail.id))
