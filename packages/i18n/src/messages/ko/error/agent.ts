@@ -121,6 +121,10 @@ export const messages = {
   "error.agent.repeatedStepStopped":
     "{provider}이(가) 같은 단계를 여러 번 반복해서 OpenBot이 이 턴을 중지했습니다. 메시지를 다시 보내거나 다른 모델을 선택하세요.",
   "error.agent.answerCutOff": "에이전트가 답변을 마치기 전에 멈춰서 답변이 완전하지 않습니다. 메시지를 다시 보내세요.",
+  "error.agent.routineProviderStopped":
+    "{provider}이(가) 예기치 않게 멈춰서 이 루틴이 중지되었습니다. 작업이 완료되지 않았을 수 있습니다. 에이전트에게 마무리를 요청하거나 루틴을 다시 실행하세요.",
+  "error.agent.routineRestarted":
+    "OpenBot이 다시 시작되어 이 루틴이 중지되었습니다. 작업이 완료되지 않았을 수 있습니다. 에이전트에게 마무리를 요청하거나 루틴을 다시 실행하세요.",
   "error.agent.compactionConnectionLost":
     "에이전트가 컨텍스트를 압축하는 동안 연결이 끊겨 작업이 멈췄어요. 인터넷 연결을 확인한 다음 메시지를 보내 계속해 주세요.",
   "error.agent.compactionConnectionLostAddress":

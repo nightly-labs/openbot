@@ -126,6 +126,10 @@ export const messages = {
     "{provider} repetiu muitas vezes a mesma etapa, então o OpenBot parou este turno. Envie a mensagem de novo ou escolha outro modelo.",
   "error.agent.answerCutOff":
     "O agente parou antes de terminar a resposta, então a resposta não está completa. Envie a mensagem de novo.",
+  "error.agent.routineProviderStopped":
+    "Esta rotina parou porque {provider} parou de forma inesperada. O trabalho dela pode não estar completo. Peça ao agente para terminá-lo ou execute a rotina de novo.",
+  "error.agent.routineRestarted":
+    "Esta rotina parou porque o OpenBot reiniciou. O trabalho dela pode não estar completo. Peça ao agente para terminá-lo ou execute a rotina de novo.",
   "error.agent.compactionConnectionLost":
     "A conexão parou enquanto o agente compactava o contexto, então a tarefa parou. Verifique sua conexão com a internet e envie uma mensagem para continuar.",
   "error.agent.compactionConnectionLostAddress":

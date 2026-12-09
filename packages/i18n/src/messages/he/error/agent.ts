@@ -110,6 +110,10 @@ export const messages = {
   "error.agent.repeatedStepStopped":
     "{provider} חזר על אותו שלב פעמים רבות, ולכן OpenBot עצר את התור הזה. שלחו את ההודעה שוב, או בחרו מודל אחר.",
   "error.agent.answerCutOff": "הסוכן נעצר לפני שסיים את התשובה שלו, ולכן התשובה אינה מלאה. שלחו את ההודעה שוב.",
+  "error.agent.routineProviderStopped":
+    "השגרה הזו נעצרה כי {provider} נעצר באופן בלתי צפוי. ייתכן שהעבודה שלה לא הושלמה. בקשו מהסוכן לסיים אותה, או הריצו את השגרה שוב.",
+  "error.agent.routineRestarted":
+    "השגרה הזו נעצרה כי OpenBot הופעל מחדש. ייתכן שהעבודה שלה לא הושלמה. בקשו מהסוכן לסיים אותה, או הריצו את השגרה שוב.",
   "error.agent.compactionConnectionLost":
     "החיבור נפסק בזמן שהסוכן כיווץ את ההקשר שלו, ולכן המשימה נעצרה. יש לבדוק את חיבור האינטרנט ולשלוח הודעה כדי להמשיך.",
   "error.agent.compactionConnectionLostAddress":

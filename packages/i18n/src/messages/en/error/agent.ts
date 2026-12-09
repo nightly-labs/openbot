@@ -120,6 +120,10 @@ export const messages = defineMessages("error.agent", {
     "{provider} repeated the same step many times, so OpenBot stopped this turn. Send the message again, or choose another model.",
   "error.agent.answerCutOff":
     "The agent stopped before it finished its answer, so the answer is not complete. Send the message again.",
+  "error.agent.routineProviderStopped":
+    "This routine stopped because {provider} stopped unexpectedly. Its work may not be complete. Ask the agent to finish it, or run the routine again.",
+  "error.agent.routineRestarted":
+    "This routine stopped because OpenBot restarted. Its work may not be complete. Ask the agent to finish it, or run the routine again.",
   "error.agent.compactionConnectionLost":
     "The connection stopped while the agent compacted its context, so the task stopped. Check your internet connection, then send a message to continue.",
   "error.agent.compactionConnectionLostAddress":

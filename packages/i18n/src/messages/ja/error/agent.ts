@@ -132,6 +132,10 @@ export const messages = {
     "{provider} が同じ手順を何度も繰り返したため、OpenBot はこのターンを停止しました。メッセージをもう一度送信するか、別のモデルを選択してください。",
   "error.agent.answerCutOff":
     "エージェントが回答を終える前に停止したため、回答は完全ではありません。メッセージをもう一度送信してください。",
+  "error.agent.routineProviderStopped":
+    "{provider} が予期せず停止したため、このルーティンは停止しました。作業が完了していない可能性があります。エージェントに完了を依頼するか、ルーティンをもう一度実行してください。",
+  "error.agent.routineRestarted":
+    "OpenBot が再起動したため、このルーティンは停止しました。作業が完了していない可能性があります。エージェントに完了を依頼するか、ルーティンをもう一度実行してください。",
   "error.agent.compactionConnectionLost":
     "エージェントがコンテキストを圧縮している間に接続が切れたため、タスクが停止しました。インターネット接続を確認してから、メッセージを送って続けてください。",
   "error.agent.compactionConnectionLostAddress":
