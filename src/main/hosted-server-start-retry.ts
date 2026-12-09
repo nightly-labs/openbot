@@ -5,26 +5,43 @@ import type { RemoteWorkflowError } from "./remote-service-effects";
 
 const CHECK_INTERVAL_MS = 5_000;
 const START_RETRY_DELAYS_MS = [10_000, 30_000, 60_000, 2 * 60_000, 5 * 60_000, 10 * 60_000];
+const LAUNCH_PUBLISH_RETRY_DELAYS_MS = [10_000, 30_000, 60_000, 2 * 60_000];
+const ONLINE_READS_AFTER_OFFLINE = 2;
 const RETRY_PHASES: ReadonlySet<HostPhase> = new Set(["error", "idle", "unconfigured"]);
+
+function delayAfter(delays: readonly number[], failures: number): number {
+  return delays[Math.min(failures, delays.length - 1)] ?? 0;
+}
+
+export function launchPublishRetryDelayMs(failures: number): number {
+  return Math.round(delayAfter(LAUNCH_PUBLISH_RETRY_DELAYS_MS, failures) * (0.75 + Math.random() * 0.25));
+}
 
 export interface HostedServerStartRetryOptions {
   hostPhase: () => HostPhase;
   startHost: () => Effect.Effect<unknown, RemoteWorkflowError>;
   onError: (message: string, error: unknown) => void;
   now?: () => number;
+  canStart?: () => boolean;
+  isOnline?: () => boolean;
+  retryDelayMs?: (failures: number) => number;
 }
 
 export class HostedServerStartRetry {
   readonly #options: HostedServerStartRetryOptions;
   readonly #now: () => number;
+  readonly #retryDelayMs: (failures: number) => number;
   #timer: ReturnType<typeof setInterval> | null = null;
   #pending: Deferred.Deferred<void, RemoteWorkflowError> | null = null;
   #startFailures = 0;
   #nextStartAt = 0;
+  #offlineSeen = false;
+  #onlineReadsAfterOffline = 0;
 
   constructor(options: HostedServerStartRetryOptions) {
     this.#options = options;
     this.#now = options.now ?? Date.now;
+    this.#retryDelayMs = options.retryDelayMs ?? ((failures) => delayAfter(START_RETRY_DELAYS_MS, failures));
   }
 
   start(): void {
@@ -62,15 +79,30 @@ export class HostedServerStartRetry {
   readonly #tickEffect = Effect.fn("HostedServerStartRetry.tick")(function* (this: HostedServerStartRetry) {
     const now = this.#now();
     const phase = this.#options.hostPhase();
-    if (phase === "online") {
+    if (phase === "online" || (RETRY_PHASES.has(phase) && this.#networkReturned())) {
       this.#startFailures = 0;
       this.#nextStartAt = 0;
-      return;
     }
     if (!RETRY_PHASES.has(phase) || now < this.#nextStartAt) return;
-    const delay = START_RETRY_DELAYS_MS[Math.min(this.#startFailures, START_RETRY_DELAYS_MS.length - 1)] ?? 0;
+    this.#nextStartAt = now + this.#retryDelayMs(this.#startFailures);
+    if (this.#options.canStart?.() === false) return;
     this.#startFailures += 1;
-    this.#nextStartAt = now + delay;
     yield* this.#options.startHost();
   });
+
+  #networkReturned(): boolean {
+    const isOnline = this.#options.isOnline;
+    if (!isOnline) return false;
+    if (!isOnline()) {
+      this.#offlineSeen = true;
+      this.#onlineReadsAfterOffline = 0;
+      return false;
+    }
+    if (!this.#offlineSeen) return false;
+    this.#onlineReadsAfterOffline += 1;
+    if (this.#onlineReadsAfterOffline < ONLINE_READS_AFTER_OFFLINE) return false;
+    this.#offlineSeen = false;
+    this.#onlineReadsAfterOffline = 0;
+    return true;
+  }
 }

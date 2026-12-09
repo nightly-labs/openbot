@@ -328,7 +328,7 @@ import {
   hostedServerStorageGb,
 } from "./hosted-server-bootstrap";
 import { HostedServerDesktopService, withHostingDeveloperKey } from "./hosted-server-service";
-import { HostedServerStartRetry } from "./hosted-server-start-retry";
+import { HostedServerStartRetry, launchPublishRetryDelayMs } from "./hosted-server-start-retry";
 import { HostedSiteDesktopService } from "./hosted-site-service";
 import {
   CONTAINER_UPDATE_PATHS,
@@ -5014,6 +5014,13 @@ export async function createApplicationServices({
   } else if (!serverModeEnvironment && !localServerChild) {
     const launchPublishRetry = new HostedServerStartRetry({
       hostPhase: () => host.getStatus().phase,
+      canStart: () => {
+        if (!shouldAutoStartHost({ ...host.getStatus(), remoteRole: developmentRemoteRole })) return false;
+        const auth = centralAuth.getState();
+        return auth.status === "signed_in" || (auth.status === "error" && auth.issue.code === "auth_api_unavailable");
+      },
+      isOnline: () => net.isOnline(),
+      retryDelayMs: launchPublishRetryDelayMs,
       startHost: () =>
         Effect.gen(function* () {
           if (!shouldAutoStartHost({ ...host.getStatus(), remoteRole: developmentRemoteRole })) return;
