@@ -34,6 +34,14 @@ const handlers: Record<string, (command: RpcRecord) => void> = {
     answer(command, { cancelled: false });
   },
   get_session_stats: (command) => refuse(command, "No stats."),
+  set_thinking_level: (command) => {
+    log({ event: "set_thinking_level", level: String(command.level), sessionFile });
+    answer(command);
+  },
+  compact: (command) => {
+    log({ event: "compact", sessionFile });
+    answer(command);
+  },
   prompt: (command) => {
     log({ event: "prompt", sessionFile });
     answer(command, { disposition: "started" });
