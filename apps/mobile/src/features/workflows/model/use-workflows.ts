@@ -1,5 +1,6 @@
 import type { WorkflowRunDetail } from "@openbot/contracts/ipc";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useIsFocused } from "expo-router";
 import { useEffect } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import {
@@ -7,6 +8,8 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+
+const GITHUB_CATALOG_REFRESH_MS = 60_000;
 
 function useWorkflowsAvailable(serverId: string) {
   const online = useMobileWorkspaceSelector((current) =>
@@ -147,10 +150,12 @@ export function useWorkflowGitHubCatalog(serverId: string, enabled: boolean) {
   const { loadWorkflowGitHubCatalog } = useMobileWorkspaceActions();
   const { ready } = useWorkflowsAvailable(serverId);
   const supported = useWorkflowGitHubSupported(serverId);
+  const focused = useIsFocused();
   return useQuery({
     queryKey: queryKeys.workflowGitHubCatalog(queryScope, serverId),
     enabled: enabled && ready && supported,
     retry: false,
+    refetchInterval: focused ? GITHUB_CATALOG_REFRESH_MS : false,
     queryFn: () => loadWorkflowGitHubCatalog(serverId),
   });
 }

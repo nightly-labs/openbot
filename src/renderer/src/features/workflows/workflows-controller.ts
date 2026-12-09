@@ -60,6 +60,7 @@ import type { WorkflowHost } from "./workflows-port";
 const CACHED_WORKFLOWS = 20;
 const SAVE_DELAY_MS = 400;
 const REFRESH_DELAY_MS = 50;
+const GITHUB_CATALOG_REFRESH_MS = 60_000;
 const UPDATING_DELAY_MS = 400;
 const SAVE_RETRY_DELAYS_MS = [1_000, 4_000] as const;
 const VERSION_CLOCK_MARGIN_MS = 60_000;
@@ -887,6 +888,9 @@ export function createWorkflowsController(
     });
     const stopFolders = host.onFoldersChanged(readFolders);
     const stopSpots = host.onSpot(receiveSpot);
+    const catalogTimer = setInterval(() => {
+      if (document.visibilityState !== "hidden") readGitHubCatalog();
+    }, GITHUB_CATALOG_REFRESH_MS);
     window.addEventListener("focus", onFocus);
     window.addEventListener("pagehide", leaveSpot);
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -896,6 +900,7 @@ export function createWorkflowsController(
       stopSpots();
       leaveSpot();
       stopSpotSweep();
+      clearInterval(catalogTimer);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("pagehide", leaveSpot);
       document.removeEventListener("visibilitychange", onVisibilityChange);
