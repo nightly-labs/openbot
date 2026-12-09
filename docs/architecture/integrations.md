@@ -417,7 +417,7 @@ only when the smoke passes for it:
 | `auth` | The server must |
 | --- | --- |
 | None | Answer `initialize` with no credential. |
-| `link` | Refuse `initialize` with a 401 and a `Bearer` challenge. Publish protected-resource metadata that names an authorization server. That server's metadata lists a `registration_endpoint` or sets `client_id_metadata_document_supported`, and lists `S256` in `code_challenge_methods_supported` and the `code` response type. Its endpoints use https and public addresses. |
+| `link` | Refuse `initialize` with a 401 and a `Bearer` challenge, or answer it with no credential and publish the protected-resource metadata at its well-known address (Affinity, Clerk and Outer do this: OpenBot reads that metadata before it signs in). Publish protected-resource metadata that names an authorization server. That server's metadata lists a `registration_endpoint` or sets `client_id_metadata_document_supported`, and lists `S256` in `code_challenge_methods_supported` and the `code` response type. Its endpoints use https and public addresses. |
 
 A `link` server with neither fails: each user would have to register a sign-in app first. Use a `key`
 flow for it, or leave it out. The smoke reads metadata only. It never registers a client and never

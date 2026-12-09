@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "e98a1bd4c96a42e49a272251b70f8df9138e22a3f95539a842f0a8495deeb1c1",
+  catalogSha256: "7ad56fa63c9850bac7797e6d5093d0538a3a06f6d1e77794214680af7934ff65",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -205,6 +205,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "ff403bfa7b3d486420e72b30d2f85b42092570a2ec7a61240ed1f73f316cc2f8",
+    },
+    {
+      slug: "outer",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "f2c1e9725e6a791c0d3d7e002199836dc85b2c82fcec5bdc652544321a7efa9a",
     },
     {
       slug: "neon",
@@ -2803,6 +2809,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://supabase.com",
     privacyPolicyUrl: "https://supabase.com/privacy",
     termsUrl: "https://supabase.com/terms",
+    skills: [],
+  },
+  outer: {
+    slug: "outer",
+    name: "Outer",
+    tagline: "Hosted apps with a database, sign-in and email",
+    description:
+      "Outer hosts the apps your agent builds, with a database, sign-in and email, at a link you can share. The agent creates the app, writes and deploys its code, checks logs and errors, and rolls back a bad change. Each user signs in to their own Outer account, and the agent works only on that account's apps. In those apps, agents get the same rights as the user's account. They can also delete apps, restore a database from a backup, set app secrets and custom domains, and add collaborators by email.",
+    category: "coding",
+    creatorName: "Outer",
+    iconUrl: "https://outer.now/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-rsvp-app", text: "Build an RSVP page for my birthday dinner on Outer and send me the link." },
+      { id: "prompt-app-errors", text: "Check my Outer apps for errors from the last day and fix what you find." },
+      { id: "prompt-add-sign-in", text: "Add sign-in to my Outer app so only my team can see the dashboard." },
+    ],
+    apps: [
+      {
+        id: "app-outer-mcp",
+        name: "Outer",
+        description:
+          "App creation, code changes, deploys, logs, data and rollbacks, over Outer's MCP server with browser sign-in.",
+        iconUrl: "https://outer.now/apple-touch-icon.png",
+        server: {
+          name: "outer",
+          transport: "http",
+          url: "https://outer.now/mcp",
+          auth: [{ id: "outer-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://outer.now/?utm_source=openbot",
+    privacyPolicyUrl: "https://outer.now/privacy",
+    termsUrl: "https://outer.now/terms",
     skills: [],
   },
   neon: {
