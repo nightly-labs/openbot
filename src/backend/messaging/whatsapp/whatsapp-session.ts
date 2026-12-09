@@ -716,11 +716,9 @@ function onKey<K extends WAMessageKey>(key: K, jid: string, address: string): K 
 }
 
 async function webVersion(): Promise<WAVersion | null> {
-  const answers = await Promise.all([
-    currentVersion(fetchLatestWaWebVersion({ signal: AbortSignal.timeout(VERSION_TIMEOUT_MS) })),
-    currentVersion(fetchLatestBaileysVersion()),
-  ]);
-  return answers.reduce(newestVersion, null);
+  const baileys = currentVersion(fetchLatestBaileysVersion());
+  const live = await currentVersion(fetchLatestWaWebVersion({ signal: AbortSignal.timeout(VERSION_TIMEOUT_MS) }));
+  return live ?? (await baileys);
 }
 
 async function currentVersion(lookup: Promise<{ version: WAVersion; isLatest: boolean }>): Promise<WAVersion | null> {
