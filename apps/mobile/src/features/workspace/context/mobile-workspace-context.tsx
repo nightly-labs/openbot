@@ -698,7 +698,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     [workspaceCache],
   );
   const [liveState] = useState(() => new LiveWorkspaceStore());
-  const [agentRecords] = useState(() => new AgentRecordStore());
+  const [agentRecords] = useState(() => new AgentRecordStore<MobileAgent>());
   useLayoutEffect(() => agentRecords.replace(agents), [agentRecords, agents]);
   const preferenceStore = useMemo(
     () =>

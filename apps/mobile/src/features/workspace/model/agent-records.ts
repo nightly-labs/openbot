@@ -1,16 +1,14 @@
-import type { MobileAgent } from "./workspace-types";
-
 type Listener = () => void;
 
 function recordKey(serverId: string, agentId: string): string {
   return `${serverId}\n${agentId}`;
 }
 
-export class AgentRecordStore {
-  #records = new Map<string, MobileAgent>();
+export class AgentRecordStore<Agent extends { id: string; serverId: string }> {
+  #records = new Map<string, Agent>();
   readonly #listeners = new Map<string, Set<Listener>>();
 
-  get = (serverId: string, agentId: string): MobileAgent | undefined => this.#records.get(recordKey(serverId, agentId));
+  get = (serverId: string, agentId: string): Agent | undefined => this.#records.get(recordKey(serverId, agentId));
 
   subscribe(serverId: string, agentId: string, listener: Listener): () => void {
     const key = recordKey(serverId, agentId);
@@ -26,9 +24,9 @@ export class AgentRecordStore {
     };
   }
 
-  replace(agents: readonly MobileAgent[]): void {
+  replace(agents: readonly Agent[]): void {
     const previous = this.#records;
-    const next = new Map<string, MobileAgent>();
+    const next = new Map<string, Agent>();
     for (const agent of agents) next.set(recordKey(agent.serverId, agent.id), agent);
     this.#records = next;
     const changed: string[] = [];
