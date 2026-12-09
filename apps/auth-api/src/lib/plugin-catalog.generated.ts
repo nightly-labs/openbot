@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "7ad56fa63c9850bac7797e6d5093d0538a3a06f6d1e77794214680af7934ff65",
+  catalogSha256: "22634906879937d9c7ed0ef4e8f070969f792c1cbef2ed2499bb1788e713606d",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -511,6 +511,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "95cb511a95a41f54145fc4bce4bb10a50131a9b1fbc9816d735457a74eda6296",
+    },
+    {
+      slug: "better-design",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "5874931a9925a4e053794ff997905dd89d17f014b116a96a991938748322b72b",
     },
     {
       slug: "betterstack",
@@ -4749,6 +4755,47 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.beehiiv.com",
     privacyPolicyUrl: "https://www.beehiiv.com/privacy",
     termsUrl: "https://www.beehiiv.com/tou",
+    skills: [],
+  },
+  "better-design": {
+    slug: "better-design",
+    name: "Better Design",
+    tagline: "Apps that match your brand",
+    description:
+      "Better Design guides the agent on design, so the mobile apps, web apps, websites and dashboards it builds match the user's brand and do not look AI-made. It reads a live site and saves its colors, fonts and shapes as a design system, finds a design system that fits a product, gives UI and UX guidance for sign-up, onboarding, forms and checkout, finds icons from one library, and reviews the built UI for accessibility and generic patterns. Each user signs in to their own Better Design account.",
+    category: "design",
+    creatorName: "Better Design",
+    iconUrl: "https://better-design.com/icon",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-habit-app", text: "Build a beautiful mobile app for tracking my daily habits with Better Design." },
+      {
+        id: "prompt-brand-web-app",
+        text: "Build a web app for booking classes in my website's style with Better Design.",
+      },
+      {
+        id: "prompt-review-page",
+        text: "Use Better Design to review this page and fix what looks generic or is hard to use.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-better-design-mcp",
+        name: "Better Design",
+        description:
+          "Design systems from a live site or a description, UI and UX guidance, icons and design review, over one MCP server.",
+        iconUrl: "https://better-design.com/icon",
+        server: {
+          name: "better-design",
+          transport: "http",
+          url: "https://better-design.com/api/mcp",
+          auth: [{ id: "better-design-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://better-design.com",
+    privacyPolicyUrl: "https://better-design.com/privacy",
+    termsUrl: "https://better-design.com/terms",
     skills: [],
   },
   betterstack: {

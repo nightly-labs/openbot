@@ -2986,6 +2986,45 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "better-design",
+    name: "Better Design",
+    tagline: "Apps that match your brand",
+    description:
+      "Better Design guides the agent on design, so the mobile apps, web apps, websites and dashboards it builds match the user's brand and do not look AI-made. It reads a live site and saves its colors, fonts and shapes as a design system, finds a design system that fits a product, gives UI and UX guidance for sign-up, onboarding, forms and checkout, finds icons from one library, and reviews the built UI for accessibility and generic patterns. Each user signs in to their own Better Design account.",
+    category: "design",
+    creatorName: "Better Design",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-habit-app", text: "Build a beautiful mobile app for tracking my daily habits with Better Design." },
+      {
+        id: "prompt-brand-web-app",
+        text: "Build a web app for booking classes in my website's style with Better Design.",
+      },
+      {
+        id: "prompt-review-page",
+        text: "Use Better Design to review this page and fix what looks generic or is hard to use.",
+      },
+    ],
+    websiteUrl: "https://better-design.com",
+    privacyPolicyUrl: "https://better-design.com/privacy",
+    termsUrl: "https://better-design.com/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-better-design-mcp",
+        name: "Better Design",
+        description:
+          "Design systems from a live site or a description, UI and UX guidance, icons and design review, over one MCP server.",
+        server: {
+          name: "better-design",
+          transport: "http",
+          url: "https://better-design.com/api/mcp",
+          auth: [{ id: "better-design-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "betterstack",
     name: "Better Stack",
     tagline: "Uptime, logs, and incidents",
