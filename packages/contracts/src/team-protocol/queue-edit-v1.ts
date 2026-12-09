@@ -1,6 +1,7 @@
 import { INPUT_LIMITS } from "../input-limits";
 import { isBoundedString, isIdentifier } from "../ipc-bounded-values";
 import { isDynamicRecord } from "../runtime-values";
+import { teamRoutePathname } from "./route-pathname";
 
 export const TEAM_QUEUE_EDIT_CAPABILITY = "queue-edit-v1";
 export type QueueEditRequest =
@@ -15,9 +16,7 @@ export type QueueEditRequest =
       attachmentDraftIds: string[];
     };
 export function isQueueEditRoute(method: string, path: string): boolean {
-  return (
-    method === "POST" && /^\/v1\/agents\/[^/]+\/queue\/edit$/u.test(new URL(path, "http://openbot.invalid").pathname)
-  );
+  return method === "POST" && /^\/v1\/agents\/[^/]+\/queue\/edit$/u.test(teamRoutePathname(path));
 }
 export function decodeQueueEditRequest(value: unknown): QueueEditRequest {
   if (!isDynamicRecord(value) || !isIdentifier(value.deliveryId) || !isIdentifier(value.editId))

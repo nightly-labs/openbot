@@ -1,5 +1,6 @@
 import type { AgentTask, AgentTaskReadState } from "@openbot/contracts/ipc";
 import type { AttentionQueueSnapshot } from "@openbot/contracts/team-protocol/attention-queue-v1";
+import type { AgentThreadUnread } from "@openbot/team-client/team-api-requests";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -10,6 +11,37 @@ import {
 import { queryKeys } from "@/features/workspace/model/query-keys";
 
 const NO_READS: ReadonlyMap<string, AgentTaskReadState> = new Map();
+const NO_READ_LIST: readonly AgentTaskReadState[] = [];
+
+export type ThreadUnreadByAgent = Readonly<Record<string, readonly AgentTaskReadState[]>>;
+type ThreadReadsData = readonly AgentTaskReadState[] | ThreadUnreadByAgent;
+
+function isReadList(data: ThreadReadsData): data is readonly AgentTaskReadState[] {
+  return Array.isArray(data);
+}
+
+function unreadByAgent(agents: readonly AgentThreadUnread[]): ThreadUnreadByAgent {
+  return Object.fromEntries(agents.map((entry) => [entry.agentId, entry.reads]));
+}
+
+function unreadSum(reads: readonly AgentTaskReadState[]): number {
+  return reads.reduce((sum, read) => sum + read.unreadCount, 0);
+}
+
+export function withThreadUnread(
+  stored: ThreadUnreadByAgent | undefined,
+  agentId: string,
+  state: AgentTaskReadState,
+): ThreadUnreadByAgent | undefined {
+  if (!stored) return stored;
+  const others = (stored[agentId] ?? NO_READ_LIST).filter((read) => read.taskId !== state.taskId);
+  const reads = state.unreadCount > 0 ? [...others, state] : others;
+  if (reads.length === 0) {
+    if (!(agentId in stored)) return stored;
+    return Object.fromEntries(Object.entries(stored).filter(([id]) => id !== agentId));
+  }
+  return { ...stored, [agentId]: reads };
+}
 
 function useThreadReadsEnabled(serverId: string): boolean {
   return useMobileWorkspaceSelector(
@@ -17,6 +49,45 @@ function useThreadReadsEnabled(serverId: string): boolean {
       current.servers.some((server) => server.id === serverId && server.state === "online") &&
       current.canReadThreads(serverId),
   );
+}
+
+function useThreadUnreadInBulk(serverId: string): boolean {
+  return useMobileWorkspaceSelector((current) => current.canReadThreadUnread(serverId));
+}
+
+export function threadUnreadQuery(
+  queryScope: ReturnType<typeof useQueryScope>,
+  workspace: ReturnType<typeof useMobileWorkspaceReader>,
+  serverId: string,
+  enabled: boolean,
+) {
+  return {
+    queryKey: queryKeys.agentThreadUnread(queryScope, serverId),
+    enabled,
+    retry: false,
+    queryFn: async (): Promise<ThreadUnreadByAgent> => unreadByAgent(await workspace().loadAgentThreadUnread(serverId)),
+  };
+}
+
+export function useAgentThreadReadsSelect<T>(
+  serverId: string,
+  agentId: string,
+  select: (reads: readonly AgentTaskReadState[]) => T,
+): T | undefined {
+  const queryScope = useQueryScope();
+  const workspace = useMobileWorkspaceReader();
+  const bulk = useThreadUnreadInBulk(serverId);
+  return useQuery<ThreadReadsData, Error, T>({
+    queryKey: bulk
+      ? queryKeys.agentThreadUnread(queryScope, serverId)
+      : queryKeys.agentThreadReads(queryScope, serverId, agentId),
+    enabled: false,
+    retry: false,
+    queryFn: bulk
+      ? async () => unreadByAgent(await workspace().loadAgentThreadUnread(serverId))
+      : () => workspace().loadAgentThreadReads(agentId, serverId),
+    select: (data) => select(isReadList(data) ? data : (data[agentId] ?? NO_READ_LIST)),
+  }).data;
 }
 
 export function useAgentThreadReads(serverId: string, agentId: string): ReadonlyMap<string, AgentTaskReadState> {
@@ -59,6 +130,9 @@ export function useMarkThreadRead(
           (stored) => stored?.map((read) => (read.taskId === state.taskId ? state : read)) ?? stored,
         );
         void queryClient.invalidateQueries({ queryKey: key });
+        queryClient.setQueryData<ThreadUnreadByAgent>(queryKeys.agentThreadUnread(queryScope, serverId), (stored) =>
+          withThreadUnread(stored, agentId, state),
+        );
         if (state.unreadCount > 0) return;
         const queueKey = queryKeys.attentionQueue(queryScope, serverId);
         queryClient.setQueryData<AttentionQueueSnapshot>(queueKey, (stored) =>
@@ -85,12 +159,17 @@ export function useServerThreadReads(
   const queryScope = useQueryScope();
   const workspace = useMobileWorkspaceReader();
   const enabled = useThreadReadsEnabled(serverId);
+  const bulk = useThreadUnreadInBulk(serverId);
   const agentIds = useMemo(
     () => [...new Set(tasks.filter((task) => task.state !== "closed").map((task) => task.agentId))].sort(),
     [tasks],
   );
-  return useQueries({
-    queries: agentIds.map((agentId) => ({
+  const unread = useQuery({
+    ...threadUnreadQuery(queryScope, workspace, serverId, enabled && bulk),
+    select: (data) => new Map(Object.values(data).flatMap((reads) => reads.map((read) => [read.taskId, read]))),
+  });
+  const perAgent = useQueries({
+    queries: (bulk ? [] : agentIds).map((agentId) => ({
       queryKey: queryKeys.agentThreadReads(queryScope, serverId, agentId),
       enabled,
       retry: false,
@@ -104,6 +183,12 @@ export function useServerThreadReads(
       failed: enabled && results.some((result) => result.isError),
     }),
   });
+  if (!bulk) return perAgent;
+  return {
+    reads: enabled ? (unread.data ?? new Map()) : null,
+    ready: !enabled || unread.data !== undefined || unread.isError,
+    failed: enabled && unread.isError,
+  };
 }
 
 export function threadReadsQuery(
@@ -125,27 +210,36 @@ export function useAgentThreadUnreadCounts(serverId: string, agentIds: readonly 
   const queryScope = useQueryScope();
   const workspace = useMobileWorkspaceReader();
   const enabled = useThreadReadsEnabled(serverId);
-  const key = useQueries({
-    queries: agentIds.map((agentId) => threadReadsQuery(queryScope, workspace, serverId, agentId, enabled)),
+  const bulk = useThreadUnreadInBulk(serverId);
+  const bulkKey = useQuery({
+    ...threadUnreadQuery(queryScope, workspace, serverId, enabled && bulk),
+    select: (data) =>
+      JSON.stringify(
+        agentIds.flatMap((agentId) => {
+          const count = unreadSum(data[agentId] ?? NO_READ_LIST);
+          return count > 0 ? [[agentId, count]] : [];
+        }),
+      ),
+  }).data;
+  const agentKey = useQueries({
+    queries: (bulk ? [] : agentIds).map((agentId) =>
+      threadReadsQuery(queryScope, workspace, serverId, agentId, enabled),
+    ),
     combine: (results) =>
       JSON.stringify(
         results.flatMap((result, index) => {
-          const count = (result.data ?? []).reduce((sum, read) => sum + read.unreadCount, 0);
+          const count = unreadSum(result.data ?? NO_READ_LIST);
           return enabled && count > 0 ? [[agentIds[index], count]] : [];
         }),
       ),
   });
+  const key = bulk ? (enabled ? (bulkKey ?? "[]") : "[]") : agentKey;
   return useMemo(() => new Map<string, number>(JSON.parse(key)), [key]);
 }
 
 export function useAgentThreadUnread(serverId: string, agentId: string): number {
-  const queryScope = useQueryScope();
-  const workspace = useMobileWorkspaceReader();
   const enabled = useThreadReadsEnabled(serverId);
-  const unread = useQuery({
-    ...threadReadsQuery(queryScope, workspace, serverId, agentId, false),
-    select: (reads) => reads.reduce((sum, read) => sum + read.unreadCount, 0),
-  }).data;
+  const unread = useAgentThreadReadsSelect(serverId, agentId, unreadSum);
   return enabled ? (unread ?? 0) : 0;
 }
 

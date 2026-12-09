@@ -67,6 +67,7 @@ import {
 import { agentActivityMood, type MobileAgentActivity } from "@/features/workspace/model/agent-activity";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
+import { refreshThreadUnread } from "@/features/workspace/model/task-cache";
 import type { MenuAction } from "@/shared/components/menu-view";
 import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import { haptics } from "@/shared/lib/haptics";
@@ -205,9 +206,10 @@ function useQueueMarkRead(serverId: string): ((entry: QueueEntry) => void) | nul
       const before = queryClient.getQueryData<AttentionQueueSnapshot>(queryKey);
       queryClient.setQueryData<AttentionQueueSnapshot>(queryKey, (stored) => withoutItem(stored, id));
       markAgentThreadRead({ agentId, taskId, throughMessageId: messageId }, serverId)
-        .then(() =>
-          queryClient.invalidateQueries({ queryKey: queryKeys.agentThreadReads(queryScope, serverId, agentId) }),
-        )
+        .then(() => {
+          refreshThreadUnread(queryClient, queryScope, serverId);
+          return queryClient.invalidateQueries({ queryKey: queryKeys.agentThreadReads(queryScope, serverId, agentId) });
+        })
         .catch(() => {
           if (before) queryClient.setQueryData(queryKey, before);
           void haptics.notification("error");
