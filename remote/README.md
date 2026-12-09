@@ -240,6 +240,13 @@ the source addresses `127.0.0.2` to `127.0.0.5` (`split_clients` and `proxy_bind
 Docker proxy opens a second hop from one address to the container, and `proxy_bind` does not change
 that hop. Count both hops with `ss -tanH state established '( dport = :8081 )' | wc -l`.
 
+A home with the stream router on 443 (see [TURN on port 443](#turn-on-port-443)) has one more hop, from
+the stream server to `127.0.0.1:8444`. `nginx/openbot-remote-stream.conf` spreads that hop over the
+same 4 addresses (`$openbot_stream_source`). Count it with
+`ss -tanH state established '( dport = :8444 )' | wc -l`. On 2026-12-09, signal2 had about 26,500
+connections on this hop and 22,500 on the hop to Signal, near the limit of the default range. All 8
+homes now use both `proxy_bind` hops and the port range below.
+
 When a hop is near the limit, make the port range larger in `/etc/sysctl.d/90-openbot-signal.conf`.
 Keep the start above the fixed ports of the machine, and reserve each TCP port that a service on the
 machine listens on in the new range (`ss -ltnH`), also the ports of stopped containers. For example,
@@ -428,11 +435,16 @@ Signal gives one port for all its relays, so set 443 only when the machine of ea
 
    ```nginx
    listen 127.0.0.1:8444 ssl proxy_protocol;
-   set_real_ip_from 127.0.0.1;
+   set_real_ip_from 127.0.0.0/8;
    real_ip_header proxy_protocol;
    ```
 
-   nginx then gives the client address in `$remote_addr` and `X-Forwarded-For` as before.
+   nginx then gives the client address in `$remote_addr` and `X-Forwarded-For` as before. Trust all
+   of `127.0.0.0/8`, not only `127.0.0.1`: the stream server connects from `127.0.0.2` to `127.0.0.5`
+   (`proxy_bind`). With `set_real_ip_from 127.0.0.1`, nginx refuses the PROXY protocol address from
+   these sources, and each client then has a loopback address, which breaks the per-address limits.
+   Change every server on `8444` before you reload the stream configuration, also the servers of
+   other sites on the machine.
    An in-place package upgrade of nginx with the stream module can leave nginx stopped, and
    `Restart=on-failure` does not start it again after a clean stop. Add
    `/etc/systemd/system/nginx.service.d/restart.conf` with `[Service]`, `Restart=always` and
