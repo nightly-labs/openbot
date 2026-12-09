@@ -376,9 +376,13 @@ const answer = (request) => {
         }
         if (current.includes("usage-wait")) return;
         if (current.includes("capacity-")) {
+          if (current.includes("capacity-work")) {
+            fs.appendFileSync(${JSON.stringify(workLog)}, JSON.stringify({ caseId, step: "checkpoint" }) + "\\n");
+            item({ type: "commandExecution", id: randomUUID(), command: "save-checkpoint " + caseId, cwd: params.cwd, status: "completed", exitCode: 0, aggregatedOutput: "checkpoint-result=" + caseId });
+          }
           const error = { message: "Reconnecting... 2/5", codexErrorInfo: { responseStreamDisconnected: { httpStatusCode: null } }, additionalDetails: "Selected model is at capacity. Please try a different model." };
           write({ method: "error", params: { threadId: thread.id, turnId: turn.id, error, willRetry: true } });
-          if (current.includes("capacity-wait")) return;
+          if (current.includes("capacity-wait") || current.includes("capacity-work")) return;
         }
         if (limited) {
           const error = current.includes("usage-spent")
@@ -1477,6 +1481,79 @@ try {
     assert.deepEqual(errorsFor(agent.id, since), [], "No capacity error shows.");
     return outcome;
   });
+
+  for (const { text, caseId } of [
+    { text: "capacity-wait: answer the question.", caseId: null },
+    { text: "capacity-work case:channel-capacity", caseId: "channel-capacity" },
+  ]) {
+    await check(
+      caseId
+        ? "a channel task at capacity after work continues on the backup model in the same task"
+        : "a channel task at capacity moves to the backup model without waiting for its retries",
+      async () => {
+        await restart();
+        const agent = await createCodex(`Channel capacity ${caseId ?? "start"}`, automaticBackups);
+        const since = events.length;
+        const beforeClaude = turns().length;
+        const beforeCodex = readLog<CodexTurn>(codexLog).length;
+        const channelId = randomUUID();
+        const actor = { id: "local", name: "Alex" };
+        await runCauseEffect(
+          service.channels.command(
+            {
+              type: "save",
+              operationId: randomUUID(),
+              channelId,
+              draft: {
+                name: "Capacity",
+                title: "",
+                instructions: "Finish the assigned work.",
+                members: [{ agentId: agent.id }],
+                leadAgentId: agent.id,
+              },
+            },
+            actor,
+          ),
+        );
+        await runCauseEffect(
+          service.channels.command(
+            {
+              type: "send",
+              operationId: randomUUID(),
+              channelId,
+              text,
+              recipientAgentId: agent.id,
+              replyToMessageId: null,
+              attachmentDraftIds: [],
+            },
+            actor,
+          ),
+        );
+        const task = await waitFor("the channel task to end", () =>
+          service.channels.store
+            .tasks(channelId)
+            .find((item) => ["completed", "failed", "paused", "cancelled"].includes(item.state)),
+        );
+        assert.equal(task.state, "completed", `The channel task completes on the backup: ${task.error}`);
+        assert.equal(service.channels.store.tasks(channelId).length, 1, "The channel keeps one task.");
+        assert.equal(readLog<CodexTurn>(codexLog).length, beforeCodex + 1, "Codex gets the task once.");
+        const backups = turns().slice(beforeClaude);
+        assert.deepEqual(
+          backups.map((turn) => turn.model),
+          [PRIMARY],
+          "The first backup model runs the task.",
+        );
+        if (caseId) {
+          const last = backups.at(-1)?.input ?? "";
+          assert.ok(last.includes(`checkpoint-result=${caseId}`), "The backup receives the tool result.");
+          assert.ok(last.includes("Continue the unfinished task"), "The backup gets a continuation request.");
+        }
+        assert.equal(agentOf(agent.id).provider, "claude", "The agent is on its backup model.");
+        assert.deepEqual(errorsFor(agent.id, since), [], "No capacity notice or error shows.");
+        return { taskId: task.id, state: task.state, models: backups.map((turn) => turn.model) };
+      },
+    );
+  }
 
   await check("a spent balance names the model it left and what to do", async () => {
     await restart();
