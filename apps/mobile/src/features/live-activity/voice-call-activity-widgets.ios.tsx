@@ -17,6 +17,7 @@ import {
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
 import { Directory, File } from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import {
   addUserInteractionListener,
   createLiveActivity,
@@ -225,12 +226,14 @@ export const voiceCallActivity: VoiceCallActivityLoader = () => {
       return { file: file.name, photo: usesPhoto };
     },
     removeAvatars(keep) {
-      if (!widgetsDirectory) return;
-      try {
-        for (const entry of new Directory(widgetsDirectory).list()) {
-          if (entry instanceof File && entry.name.startsWith(AVATAR_PREFIX) && entry.name !== keep) entry.delete();
-        }
-      } catch {}
+      const directory = widgetsDirectory;
+      if (!directory) return;
+      void FileSystem.readDirectoryAsync(directory)
+        .then((names) => {
+          for (const name of names)
+            if (name.startsWith(AVATAR_PREFIX) && name !== keep) new File(directory, name).delete();
+        })
+        .catch(() => undefined);
     },
     onCommand(receive) {
       const subscription = addUserInteractionListener((event) => {

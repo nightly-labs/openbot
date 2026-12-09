@@ -229,7 +229,10 @@ export function useLiveActivity({
   );
 
   const keptAvatars = useRef(0);
+  const drawingAvatars = useRef(0);
+  const avatarsListed = useRef(false);
   const keepAvatars = useCallback(() => {
+    if (!avatarsListed.current || drawingAvatars.current > 0) return;
     keptAvatars.current = avatars.current.size;
     live?.native.removeAvatars(new Set([...avatars.current.values()].filter((file) => file !== null)));
   }, [live]);
@@ -241,11 +244,13 @@ export function useLiveActivity({
       const color = agent.avatarColor ?? null;
       const file = liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, mood, color);
       if (avatars.current.has(file)) return;
-      if (live.native.hasAvatar(file)) {
+      avatars.current.set(file, null);
+      if (await live.native.hasAvatar(file)) {
+        if (disposed.current) return;
         avatars.current.set(file, file);
+        publishRef.current();
         return;
       }
-      avatars.current.set(file, null);
       let written: string | null = null;
       try {
         const dataUrl = await live.native.renderBloub(agent.avatarSeed, agent.avatarHue, mood, color);
@@ -722,17 +727,23 @@ export function useLiveActivity({
     const serverAgents = agentsRef.current.filter((agent) => agent.serverId === pushServerId);
     void (async () => {
       let drawn = 0;
-      for (const agent of serverAgents) {
-        if (agent.avatarUrl) loadPhotoRef.current(pushServerId, agent.id, agent.avatarUrl);
-        else drawAwayFace(agent);
-        for (const mood of LIVE_ACTIVITY_MOODS) {
-          if (avatars.current.has(liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, mood))) continue;
-          await drawBloub({ avatarSeed: agent.avatarSeed, avatarHue: agent.avatarHue }, mood);
-          drawn += 1;
-          if (drawn % BLOUBS_PER_PAUSE === 0) await new Promise((resolve) => setTimeout(resolve, 0));
-          if (cancelled) return;
+      drawingAvatars.current += 1;
+      try {
+        for (const agent of serverAgents) {
+          if (agent.avatarUrl) loadPhotoRef.current(pushServerId, agent.id, agent.avatarUrl);
+          else drawAwayFace(agent);
+          for (const mood of LIVE_ACTIVITY_MOODS) {
+            if (avatars.current.has(liveActivityBloubFile(agent.avatarSeed, agent.avatarHue, mood))) continue;
+            await drawBloub({ avatarSeed: agent.avatarSeed, avatarHue: agent.avatarHue }, mood);
+            drawn += 1;
+            if (drawn % BLOUBS_PER_PAUSE === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+            if (cancelled) return;
+          }
         }
+      } finally {
+        drawingAvatars.current -= 1;
       }
+      avatarsListed.current = true;
       keepAvatars();
       const common: AndroidLiveActivityPushRegistration = {
         serverId: pushServerId,

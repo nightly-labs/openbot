@@ -22,9 +22,9 @@ import { agentOpenHref, useAgentOpenThread } from "@/features/agents/components/
 import { useWaitingChannel, waitingChannelHref } from "@/features/channels/components/use-waiting-channel";
 import {
   agentListWaitReason,
-  useAgentListActivity,
   useAgentListUnreadCount,
   useAgentListUnreadThreadCount,
+  useAgentRowActivity,
 } from "@/features/workspace/components/use-agent-activity";
 import { type MobileAgent, useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood, type MobileAgentActivity } from "@/features/workspace/model/agent-activity";
@@ -68,7 +68,7 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
   }));
   const holdMenu = useHoldMenu(drag, () => setMenuKey((key) => key + 1));
   const agentChatPreview = useAgentChatPreview(agent);
-  const activity = useAgentListActivity(agent.id);
+  const activity = useAgentRowActivity(agent.id);
   const waitingChannel = useWaitingChannel(activity, agent.serverId);
   const lastMessage = useMemo(() => markdownPreviewText(agent.preview), [agent.preview]);
   const unreadCount = useAgentListUnreadCount(agent.id);
