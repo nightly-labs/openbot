@@ -30,6 +30,7 @@ import {
   type ModelRequest,
   type ProviderStatusRow,
   requestedRuntime,
+  requestModels,
   requireRunnableChange,
 } from "../backend/agent/model-tools";
 import type { AgentLifecycleFailed, AgentService } from "../backend/agent-service";
@@ -276,7 +277,7 @@ export class AutomationServer {
       const requested = requestedRuntime(
         agent,
         runtime,
-        this.#settingsModels(agent, runtime, providerAccountId),
+        requestModels(agent, { ...runtime, providerAccountId }, this.#options),
         statuses,
       );
       requireRunnableChange(agent, requested, statuses);
@@ -317,24 +318,6 @@ export class AutomationServer {
       : { kind: "approval" as const, requestId, decision: approvalDecision(value.decision) };
     await runCauseEffect(this.#options.respondToLocalAttention(agentId, input));
     send(response, 200, { ok: true });
-  }
-
-  #settingsModels(
-    agent: Pick<AgentSummary, "provider" | "providerAccountId">,
-    runtime: ModelRequest,
-    providerAccountId: UpdateAgentInput["providerAccountId"],
-  ): AgentModelOption[] {
-    const provider = runtime.provider ?? agent.provider;
-    const accountId =
-      providerAccountId !== undefined
-        ? (providerAccountId ?? undefined)
-        : provider === agent.provider
-          ? agent.providerAccountId
-          : undefined;
-    const models = this.#options.agentModels({ provider, providerAccountId: accountId });
-    const pooled =
-      !providerAccountId && runtime.model !== undefined ? this.#options.poolModel(provider, runtime.model) : undefined;
-    return pooled ? [...models, pooled] : models;
   }
 
   #deliveryResult(agentId: string, deliveryId: string) {
