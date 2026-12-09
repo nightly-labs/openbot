@@ -721,6 +721,7 @@ export interface MobileWorkspaceContextValue {
     input: RoutineCalendarInput,
     serverId: string,
     owners?: readonly RoutineCalendarOwner[],
+    upcomingRunLimit?: number,
   ) => Promise<RoutineCalendar>;
   loadAgentAnalytics: (input: AgentAnalyticsInput, serverId: string) => Promise<AgentAnalytics | null>;
   loadHostAnalytics: (input: HostAnalyticsInput, serverId: string) => Promise<HostAnalytics | null>;

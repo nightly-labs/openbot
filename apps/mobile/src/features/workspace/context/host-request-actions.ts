@@ -1576,7 +1576,7 @@ export function createHostRequestActions({
             serverId,
           ),
       ),
-    loadRoutineCalendar: (input, serverId, owners) =>
+    loadRoutineCalendar: (input, serverId, owners, upcomingRunLimit) =>
       runTeamRequest(
         buildRoutineCalendar(
           { from: new Date(input.from), to: new Date(input.to) },
@@ -1587,6 +1587,7 @@ export function createHostRequestActions({
             capabilities.get(serverId)?.includes(ROUTINES_ONCE_CAPABILITY) ?? false,
             owners,
           ),
+          upcomingRunLimit,
         ),
       ),
     loadHostAnalytics: (input, serverId) =>

@@ -15,7 +15,7 @@ import type { MobileAgent, MobileServer } from "@/features/workspace/model/works
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
 import { resetWidgetLinks } from "./model/widget-links";
 import { removeWidgetPictures, syncWidgetPictures, widgetPicture } from "./model/widget-pictures";
-import { buildWidgetProps, type ServerRoutines, type WidgetPropsSet } from "./model/widget-props";
+import { buildWidgetProps, type ServerRoutines, WIDGET_ROUTINE_LIMIT, type WidgetPropsSet } from "./model/widget-props";
 import { widgetKit } from "./widget-kit";
 import type { WidgetKit } from "./widget-kit.types";
 
@@ -254,7 +254,7 @@ function WidgetKitSync({
           .filter((server) => online.has(server.id))
           .map(async (server): Promise<ServerRoutines | null> => {
             try {
-              const calendar = await actions.loadRoutineCalendar(range, server.id);
+              const calendar = await actions.loadRoutineCalendar(range, server.id, undefined, WIDGET_ROUTINE_LIMIT);
               const channels = actions.channelStore.get(server.id).channels;
               return {
                 serverId: server.id,
