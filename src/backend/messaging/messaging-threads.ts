@@ -246,7 +246,7 @@ const CONTEXT_TIMEOUT_MS = 5_000;
 const HISTORY_TIMEOUT_MS = 15_000;
 const HISTORY_NO_ANSWER = "The platform did not answer, or it limits reads now. Try again in a minute.";
 const POST_HOLDS_SECRET =
-  "Nothing was sent: the post has a value that OpenBot keeps as a secret, or a key, and OpenBot does not post it to a chat app. Tell the user that you could not send it and that they can send it themselves. Do not post this value again in another form.";
+  "Nothing was sent: the post has a value that OpenBot keeps as a secret, or text that looks like a key or a password, and OpenBot does not post it to a chat app. Tell the user that you could not send it and that they can send it themselves. Do not post this value again in another form.";
 
 function embedTexts(embed: DiscordEmbed): string[] {
   const texts = [
