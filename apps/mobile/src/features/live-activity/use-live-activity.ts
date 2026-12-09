@@ -472,10 +472,8 @@ export function useLiveActivity({
       changed = true;
     }
     for (const server of servers) {
-      const dropped = server.state !== "online" && previous.get(server.id) === "online";
-      const back = server.state === "online" && unconfirmed.current.get(server.id) === "runtime-snapshot";
-      if (!dropped && !back) continue;
-      unconfirmed.current.set(server.id, dropped ? "runtime-snapshot" : "any");
+      if (server.state === "online" || previous.get(server.id) !== "online") continue;
+      unconfirmed.current.set(server.id, "runtime-snapshot");
       changed = true;
     }
     if (changed) showUnconfirmed();
