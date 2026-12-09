@@ -11,7 +11,7 @@ import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import { isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
-import { Deferred, Effect, Exit, Fiber, Option, Schema, Scope } from "effect";
+import { Deferred, Effect, Exit, Fiber, Option, Result, Schema, Scope } from "effect";
 import { ACP_SESSION_PROCESS_START_TIMEOUT_MS } from "./acp-client";
 import { shownFailureDetail } from "./acp-flavor";
 import { secretElicitationField } from "./agent/prompts";
@@ -43,6 +43,7 @@ import {
   MuseModels,
   MusePage,
   MuseSession,
+  MuseTaskList,
   MuseTerminal,
   MuseUsage,
   MuseUserInput,
@@ -116,6 +117,7 @@ interface MuseThread {
   turn: MuseTurn | null;
   approvals: Map<string, AbortController>;
   replayed: Set<string>;
+  backgroundWork: boolean;
 }
 
 const MUSE_SCHEMA_CHECK_MS = 10_000;
@@ -172,8 +174,12 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     this.#running = true;
   }
   canReleaseProcess = (): boolean =>
+    !this.runsBackgroundWork() &&
     [...this.#threads.values()].every((thread) => !thread.turn) &&
     [...this.#children.values()].every((child) => child.canReleaseProcess());
+  runsBackgroundWork = (): boolean =>
+    [...this.#threads.values()].some((thread) => thread.backgroundWork) ||
+    [...this.#children.values()].some((child) => child.runsBackgroundWork());
   notify(): void {}
   respond(id: RequestId, result: unknown): void {
     this.#requests.resolve(id, result);
@@ -217,6 +223,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     if (!thread) return;
     if (thread.turn) return yield* providerFailure(new Error(sourceText("error.provider.museBusy")));
     yield* this.#read("view/unsubscribe", { sessionId: id });
+    this.#showBackgroundWork(thread, false);
     thread.mcp.close();
     this.#threads.delete(id);
     this.#turnContext.forget(id);
@@ -611,6 +618,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         turn: null,
         approvals: new Map(),
         replayed: new Set(),
+        backgroundWork: false,
       };
       this.#threads.set(id, thread);
       const model = getString(params, "model");
@@ -829,6 +837,26 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
       item: this.#publicItem(item, turn),
     });
   }
+  #showBackgroundWork(thread: MuseThread, running: boolean): void {
+    if (thread.backgroundWork === running) return;
+    thread.backgroundWork = running;
+    this.#emit("openbot/background-work", { threadId: thread.id, running });
+  }
+  readonly #checkBackgroundWork = Effect.fn("MuseAgentClient.checkBackgroundWork")(function* (
+    this: MuseAgentClient,
+    thread: MuseThread,
+  ) {
+    const listed = yield* Effect.result(
+      this.#read("task/list", { sessionId: thread.id }).pipe(
+        Effect.flatMap((value) => this.#decode(MuseTaskList, value)),
+      ),
+    );
+    if (Result.isFailure(listed)) return;
+    this.#showBackgroundWork(
+      thread,
+      listed.success.tasks.some((task) => (task.executionMode ?? "background") === "background"),
+    );
+  });
   #finish(thread: MuseThread, status: string): void {
     const turn = thread.turn;
     if (!turn) return;
@@ -940,6 +968,12 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     if (method === "item/started" || method === "item/updated" || method === "item/completed") {
       const event = yield* this.#decode(Schema.Struct({ item: MuseItem }), params);
       this.#publish(thread, event.item);
+      if (
+        event.item.background === true ||
+        event.item.kind === "backgroundTerminalCompletion" ||
+        (thread.backgroundWork && event.item.status !== "inProgress")
+      )
+        yield* this.#checkBackgroundWork(thread);
       if (event.item.kind === "compaction" && event.item.status === "completed") {
         thread.instructionsSent = null;
         this.#turnContext.noteCompaction(thread.id);
@@ -993,6 +1027,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
       if (terminal.turnId !== thread.turn.id) return;
       const history = yield* this.#history(thread.id);
       for (const item of history) this.#publish(thread, item);
+      yield* this.#checkBackgroundWork(thread);
       if (terminal.terminal === "failed") {
         const resetsAt = terminal.error ? museUsageLimitResetsAt(terminal.error, Date.now()) : undefined;
         if (resetsAt !== undefined)
