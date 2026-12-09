@@ -608,15 +608,21 @@ export function createAgentTasks(options: AgentTasksOptions) {
     void readUnread(agentId);
   }
 
-  async function readUnreadInTurns(agentIds: readonly string[], unread: Set<string>): Promise<void> {
+  async function inTurns(agentIds: readonly string[], work: (agentId: string) => Promise<unknown>): Promise<void> {
     const waiting = [...agentIds];
     const next = async (): Promise<void> => {
       const agentId = waiting.shift();
       if (agentId === undefined || !scopeIsCurrent()) return;
-      if (hasUnread(await readUnread(agentId))) unread.add(agentId);
+      await work(agentId);
       await next();
     };
     await Promise.all([next(), next()]);
+  }
+
+  function readUnreadInTurns(agentIds: readonly string[], unread: Set<string>): Promise<void> {
+    return inTurns(agentIds, async (agentId) => {
+      if (hasUnread(await readUnread(agentId))) unread.add(agentId);
+    });
   }
 
   async function loadAllUnread(agentIds: readonly string[]): Promise<void> {
@@ -625,22 +631,28 @@ export function createAgentTasks(options: AgentTasksOptions) {
     if (listAll) {
       const requests = new Map(agentIds.map((agentId) => [agentId, nextUnreadRequest(agentId)]));
       const agents = await listAll().catch(() => undefined);
-      if (!agents || !scopeIsCurrent()) return;
-      const listed = new Map(agents.map((agent) => [agent.agentId, agent.reads]));
-      for (const [agentId, request] of requests) {
-        if (unreadRequests.get(agentId) !== request) continue;
-        const reads = listed.get(agentId) ?? [];
-        applyReads(agentId, reads);
-        if (hasUnread(reads)) unread.add(agentId);
+      if (!scopeIsCurrent()) return;
+      if (!agents) await readUnreadInTurns(agentIds, unread);
+      else {
+        const listed = new Map(agents.map((agent) => [agent.agentId, agent.reads]));
+        for (const [agentId, request] of requests) {
+          if (unreadRequests.get(agentId) !== request) continue;
+          const reads = listed.get(agentId) ?? [];
+          applyReads(agentId, reads);
+          if (hasUnread(reads)) unread.add(agentId);
+        }
+        if (agents.length >= AGENT_THREAD_UNREAD_AGENT_LIMIT)
+          await readUnreadInTurns(
+            agentIds.filter((agentId) => !listed.has(agentId)),
+            unread,
+          );
       }
-      if (agents.length >= AGENT_THREAD_UNREAD_AGENT_LIMIT)
-        await readUnreadInTurns(
-          agentIds.filter((agentId) => !listed.has(agentId)),
-          unread,
-        );
     } else await readUnreadInTurns(agentIds, unread);
     if (!scopeIsCurrent()) return;
-    for (const agentId of unread) if (!untrack(() => state.snapshots[agentId])) void loadTasks(agentId);
+    await inTurns(
+      [...unread].filter((agentId) => !untrack(() => state.snapshots[agentId])),
+      loadTasks,
+    );
   }
 
   function unreadCount(task: AgentTask): number {
@@ -663,7 +675,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
     () => ({
       reload: options.reloadKey(),
       shown: available() && readable(),
-      agentIds: options.agentIds?.() ?? [],
+      agentIds: [...(options.agentIds?.() ?? [])].sort(),
     }),
     {
       equals: (before, after) =>
