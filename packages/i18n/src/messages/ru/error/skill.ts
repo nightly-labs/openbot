@@ -38,6 +38,7 @@ export const messages = {
   "error.skill.chooseLocalAgent": "Сначала выберите локального агента.",
   "error.skill.localLibraryUnavailable": "Библиотека локальных навыков недоступна.",
   "error.skill.lockInvalid": "Запись об установленном навыке некорректна. Она оставлена без изменений.",
+  "error.skill.recordDamaged": "Запись об установке этого навыка повреждена. Восстановите навык или удалите его.",
   "error.skill.installPathSymlink": "Пути установки навыков не могут содержать символические ссылки.",
   "error.skill.duplicateSlug": "Два навыка называются «{slug}». Переименуйте один из них, прежде чем публиковать.",
   "error.skill.publishNeedsRepair":

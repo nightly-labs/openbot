@@ -38,6 +38,7 @@ export const messages = {
   "error.skill.chooseLocalAgent": "Önce yerel bir ajan seçin.",
   "error.skill.localLibraryUnavailable": "Yerel beceri kitaplığı kullanılamıyor.",
   "error.skill.lockInvalid": "Kurulu beceri kaydı geçersiz. Değiştirilmeden bırakıldı.",
+  "error.skill.recordDamaged": "Bu becerinin kurulum kaydı bozuk. Beceriyi onarın veya kaldırın.",
   "error.skill.installPathSymlink": "Beceri kurulum yolları sembolik bağlantılar içeremez.",
   "error.skill.duplicateSlug": 'İki beceri "{slug}" olarak adlandırılmış. Yayımlamadan önce birini yeniden adlandırın.',
   "error.skill.publishNeedsRepair": "{name} yerel değişikliklere sahip veya yayımlanmadan önce onarılması gerekiyor.",
