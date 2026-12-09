@@ -1724,6 +1724,15 @@ export class ThreadLifecycle {
     return this.#runsBackgroundWork(agent.threadId, RUNTIME_RELOADED_ON_RESUME);
   }
 
+  readonly runsBackgroundWorkIn = Effect.fn("ThreadLifecycle.runsBackgroundWorkIn")(function* (
+    this: ThreadLifecycle,
+    threadIds: readonly string[],
+  ) {
+    for (const threadId of threadIds)
+      if (yield* this.#runsBackgroundWork(threadId, RUNTIME_RELOADED_ON_RESUME)) return true;
+    return false;
+  }).bind(this);
+
   readonly #runsBackgroundWork = Effect.fn("ThreadLifecycle.runsBackgroundWork")(function* (
     this: ThreadLifecycle,
     threadId: string,
