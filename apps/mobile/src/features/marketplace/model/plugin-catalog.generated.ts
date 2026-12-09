@@ -2004,6 +2004,39 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "antwork",
+    name: "Antwork",
+    tagline: "Social media scheduling",
+    description:
+      "Antwork lets agents draft, schedule and publish posts on 14 networks, such as Instagram, TikTok, LinkedIn, YouTube, X and Threads, each in the voice of the account it is for, read from that account's recent posts. Agents can also read how posts performed, reply to comments and run routines on a schedule. Sign in to your Antwork account through the browser; there is a free plan. Agents can publish a post immediately, so review each post before you approve it.",
+    category: "automation",
+    creatorName: "Antwork",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-accounts", text: "Which social media accounts are connected to Antwork?" },
+      { id: "prompt-week", text: "Which posts are scheduled for next week?" },
+      { id: "prompt-draft", text: "Draft a LinkedIn post about our new release, but do not schedule it." },
+    ],
+    websiteUrl: "https://antwork.io",
+    privacyPolicyUrl: "https://antwork.io/privacy",
+    termsUrl: "https://antwork.io/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-antwork-mcp",
+        name: "Antwork",
+        description:
+          "Accounts, drafts, scheduled posts, media and performance, over Antwork's MCP server with browser sign-in.",
+        server: {
+          name: "antwork",
+          transport: "http",
+          url: "https://api.antwork.io/mcp",
+          auth: [{ id: "antwork-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "composio",
     name: "Composio",
     tagline: "Gmail, Slack, GitHub and 1,000+ more apps",

@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "7ad56fa63c9850bac7797e6d5093d0538a3a06f6d1e77794214680af7934ff65",
+  catalogSha256: "5bdec83dfcd9e2458e89ca23bdb4e0af57170667ac464fdf17f3e4d9cc3de580",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -331,6 +331,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "36585a592a36d0cf39eaad48eb5f297dbaed2d54cfa62e08af0c47e998dafb54",
+    },
+    {
+      slug: "antwork",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "992655f628916a44d33a9edec81fd9b395eb5e002c26f1fbc47ccc91479cea84",
     },
     {
       slug: "composio",
@@ -3695,6 +3701,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.bulkpublish.com",
     privacyPolicyUrl: "https://www.bulkpublish.com/privacy/",
     termsUrl: "https://www.bulkpublish.com/terms/",
+    skills: [],
+  },
+  antwork: {
+    slug: "antwork",
+    name: "Antwork",
+    tagline: "Social media scheduling",
+    description:
+      "Antwork lets agents draft, schedule and publish posts on 14 networks, such as Instagram, TikTok, LinkedIn, YouTube, X and Threads, each in the voice of the account it is for, read from that account's recent posts. Agents can also read how posts performed, reply to comments and run routines on a schedule. Sign in to your Antwork account through the browser; there is a free plan. Agents can publish a post immediately, so review each post before you approve it.",
+    category: "automation",
+    creatorName: "Antwork",
+    iconUrl: "https://raw.githubusercontent.com/polynode-co/antwork-skills/main/assets/icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-accounts", text: "Which social media accounts are connected to Antwork?" },
+      { id: "prompt-week", text: "Which posts are scheduled for next week?" },
+      { id: "prompt-draft", text: "Draft a LinkedIn post about our new release, but do not schedule it." },
+    ],
+    apps: [
+      {
+        id: "app-antwork-mcp",
+        name: "Antwork",
+        description:
+          "Accounts, drafts, scheduled posts, media and performance, over Antwork's MCP server with browser sign-in.",
+        iconUrl: "https://raw.githubusercontent.com/polynode-co/antwork-skills/main/assets/icon.png",
+        server: {
+          name: "antwork",
+          transport: "http",
+          url: "https://api.antwork.io/mcp",
+          auth: [{ id: "antwork-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://antwork.io",
+    privacyPolicyUrl: "https://antwork.io/privacy",
+    termsUrl: "https://antwork.io/terms",
     skills: [],
   },
   composio: {
