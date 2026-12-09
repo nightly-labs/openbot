@@ -116,7 +116,7 @@ export const messages = {
   "prompt.creditsHold.dontAsk": "今後は確認しない",
   "prompt.creditsHold.skip": "スキップ",
   "prompt.creditsHold.ownUse": "自分のクレジット（{balance}）で {cost} を支払いますか？",
-  "prompt.creditsHold.useOwn": "自分のクレジットを使う",
+  "prompt.creditsHold.useOwn": "確認",
   "prompt.creditsHold.turnOn": "オンにする",
   "prompt.creditsHold.dontAskServer": "このサーバーのエージェントは、すべてのメンバーにクレジットを求めなくなります。",
   "prompt.creditsHold.dontAskMember":

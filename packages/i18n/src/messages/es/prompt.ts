@@ -117,7 +117,7 @@ export const messages = {
   "prompt.creditsHold.dontAsk": "No volver a preguntar",
   "prompt.creditsHold.skip": "Omitir",
   "prompt.creditsHold.ownUse": "¿Pagar {cost} con tus propios créditos ({balance})?",
-  "prompt.creditsHold.useOwn": "Usar mis créditos",
+  "prompt.creditsHold.useOwn": "Confirmar",
   "prompt.creditsHold.turnOn": "Activar",
   "prompt.creditsHold.dontAskServer": "Los agentes de este servidor dejan de pedir créditos a todos los miembros.",
   "prompt.creditsHold.dontAskMember":

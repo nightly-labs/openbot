@@ -119,7 +119,7 @@ export const messages = {
   "prompt.creditsHold.dontAsk": "לא לשאול שוב",
   "prompt.creditsHold.skip": "דילוג",
   "prompt.creditsHold.ownUse": "לשלם {cost} מהקרדיטים שלך ({balance})?",
-  "prompt.creditsHold.useOwn": "שימוש בקרדיטים שלי",
+  "prompt.creditsHold.useOwn": "אישור",
   "prompt.creditsHold.turnOn": "הפעלה",
   "prompt.creditsHold.dontAskServer": "הסוכנים בשרת הזה מפסיקים לבקש קרדיטים מכל החברים.",
   "prompt.creditsHold.dontAskMember": "הסוכנים מפסיקים לבקש קרדיטים רק ממך. חברים אחרים עדיין יקבלו את הבקשות האלה.",

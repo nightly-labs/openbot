@@ -114,7 +114,7 @@ export const messages = {
   "prompt.creditsHold.dontAsk": "不再询问",
   "prompt.creditsHold.skip": "跳过",
   "prompt.creditsHold.ownUse": "用你自己的积分（{balance}）支付 {cost}？",
-  "prompt.creditsHold.useOwn": "使用我的积分",
+  "prompt.creditsHold.useOwn": "确认",
   "prompt.creditsHold.turnOn": "开启",
   "prompt.creditsHold.dontAskServer": "此服务器上的助手将不再向任何成员请求积分。",
   "prompt.creditsHold.dontAskMember": "助手只对你不再请求积分。其他成员仍会收到这些请求。",

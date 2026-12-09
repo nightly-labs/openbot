@@ -113,7 +113,7 @@ export const messages = {
   "prompt.creditsHold.dontAsk": "ไม่ต้องถามอีก",
   "prompt.creditsHold.skip": "ข้าม",
   "prompt.creditsHold.ownUse": "จ่าย {cost} ด้วยเครดิตของคุณเอง ({balance}) ไหม",
-  "prompt.creditsHold.useOwn": "ใช้เครดิตของฉัน",
+  "prompt.creditsHold.useOwn": "ยืนยัน",
   "prompt.creditsHold.turnOn": "เปิด",
   "prompt.creditsHold.dontAskServer": "เอเจนต์บนเซิร์ฟเวอร์นี้จะหยุดขอเครดิตจากสมาชิกทุกคน",
   "prompt.creditsHold.dontAskMember": "เอเจนต์จะหยุดขอเครดิตจากคุณเท่านั้น สมาชิกคนอื่นยังคงได้รับคำขอเหล่านี้",

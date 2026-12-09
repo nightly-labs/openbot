@@ -117,7 +117,7 @@ export const messages = {
   "prompt.creditsHold.dontAsk": "Bir daha sorma",
   "prompt.creditsHold.skip": "Atla",
   "prompt.creditsHold.ownUse": "{cost} tutarı kendi kredilerinizle ({balance}) ödensin mi?",
-  "prompt.creditsHold.useOwn": "Kredilerimi kullan",
+  "prompt.creditsHold.useOwn": "Onayla",
   "prompt.creditsHold.turnOn": "Aç",
   "prompt.creditsHold.dontAskServer": "Bu sunucudaki ajanlar artık hiçbir üyeden kredi istemez.",
   "prompt.creditsHold.dontAskMember":

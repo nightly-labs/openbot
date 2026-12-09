@@ -115,7 +115,7 @@ export const messages = {
   "prompt.creditsHold.dontAsk": "다시 묻지 않기",
   "prompt.creditsHold.skip": "건너뛰기",
   "prompt.creditsHold.ownUse": "내 크레딧({balance})으로 {cost}을(를) 낼까요?",
-  "prompt.creditsHold.useOwn": "내 크레딧 사용",
+  "prompt.creditsHold.useOwn": "확인",
   "prompt.creditsHold.turnOn": "켜기",
   "prompt.creditsHold.dontAskServer": "이 서버의 에이전트가 모든 멤버에게 크레딧을 요청하지 않습니다.",
   "prompt.creditsHold.dontAskMember":
