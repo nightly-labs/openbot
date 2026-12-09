@@ -156,7 +156,12 @@ export class MailboxSync {
       if (before.get(agentId) !== requests.get(agentId)) this.#hooks.threadRequestsChanged(agentId);
   }
 
-  refreshQueuePositions(messages: readonly ConversationMessage[]): void {
+  refreshPageMessages(messages: readonly ConversationMessage[]): void {
+    for (const message of messages) this.#refreshOpenRequest(message);
+    this.#refreshQueuePositions(messages);
+  }
+
+  #refreshQueuePositions(messages: readonly ConversationMessage[]): void {
     const queued = (delivery: { status: string } | undefined) => delivery?.status === "queued";
     if (!messages.some((message) => queued(message.delivery) || message.exchange?.deliveries.some(queued))) return;
     const positions = this.#mailbox.queuedPositions();
