@@ -514,6 +514,19 @@ try {
       newsAfterModel.fields.model !== "grok-4.7",
     badModel.value,
   );
+  const beforeWrongField = (await runCauseEffect(workflows.get(workflowId))).revision;
+  const wrongField = await call("failure-field-name", "edit_workflow", {
+    workflowId,
+    ops: [{ op: "add", ref: "wrong", kind: "agent", fields: { agentId: "agent-research", instructions: "Find news" } }],
+  });
+  check(
+    "a field name that a step does not have is refused with the valid names, and nothing is saved",
+    !wrongField.ok &&
+      JSON.stringify(wrongField.value).includes("instructions is not a field of agent steps") &&
+      JSON.stringify(wrongField.value).includes("task") &&
+      (await runCauseEffect(workflows.get(workflowId))).revision === beforeWrongField,
+    wrongField.value,
+  );
   const lockedDetail = await runCauseEffect(workflows.get(workflowId));
   const saved = await runCauseEffect(
     workflows.saveGraph({
