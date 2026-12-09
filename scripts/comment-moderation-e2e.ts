@@ -153,6 +153,8 @@ function fakeGh(args: readonly string[]): never {
     const query = fieldValue(args, "query") ?? "";
     if (query.includes("minimizeComment"))
       respond({ data: { minimizeComment: { minimizedComment: { isMinimized: true } } } });
+    if (query.includes("deleteDiscussionComment") && booleanAt(state, "commentGone") === true)
+      fail("GraphQL: Could not resolve to a node with the global id of 'DC_attack' (deleteDiscussionComment)");
     if (query.includes("deleteDiscussionComment"))
       respond({ data: { deleteDiscussionComment: { comment: { id: "DC_attack" } } } });
     fail(`unexpected GraphQL query ${query}`);
@@ -462,9 +464,18 @@ async function main(): Promise<void> {
       noToken,
     );
 
+    const goneDiscussion = run({ ...discussionEvent(ATTACK), action: "edited" }, { commentGone: true });
+    check(
+      "a discussion comment that is already deleted still gets its author blocked",
+      goneDiscussion.status === 0 &&
+        goneDiscussion.decision.blocked === "blocked" &&
+        hasCall(goneDiscussion.calls, (call) => call.args.includes("PUT")),
+      goneDiscussion,
+    );
+
     const gone = run({ ...issueEvent(ATTACK), action: "edited" }, { commentGone: true });
     check(
-      "a comment that is already deleted still gets its author blocked",
+      "an issue comment that is already deleted still gets its author blocked",
       gone.status === 0 &&
         gone.decision.blocked === "blocked" &&
         hasCall(gone.calls, (call) => call.args.includes("PUT")),

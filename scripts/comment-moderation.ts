@@ -72,6 +72,7 @@ const RULES: ReadonlyArray<{ readonly name: string; readonly pattern: RegExp }> 
 
 const MINIMIZE_COMMENT =
   "mutation($id: ID!) { minimizeComment(input: { subjectId: $id, classifier: OFF_TOPIC }) { minimizedComment { isMinimized } } }";
+const MISSING_NODE = "Could not resolve to a node";
 const DELETE_DISCUSSION_COMMENT =
   "mutation($id: ID!) { deleteDiscussionComment(input: { id: $id }) { comment { id } } }";
 
@@ -266,7 +267,11 @@ function deleteComment(event: CommentEvent): void {
     ghUnlessNotFound(["api", "-X", "DELETE", `repos/${event.repository}/issues/comments/${event.target.commentId}`]);
     return;
   }
-  gh(["api", "graphql", "-f", `query=${DELETE_DISCUSSION_COMMENT}`, "-f", `id=${event.commentNodeId}`]);
+  try {
+    gh(["api", "graphql", "-f", `query=${DELETE_DISCUSSION_COMMENT}`, "-f", `id=${event.commentNodeId}`]);
+  } catch (error) {
+    if (!errorOutput(error).includes(MISSING_NODE)) throw error;
+  }
 }
 
 function blockAuthor(event: CommentEvent, token: string): BlockResult {
