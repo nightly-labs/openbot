@@ -1,12 +1,13 @@
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { GOOGLE_CLIENT_ID_PATTERN, GOOGLE_OAUTH_TOKEN_PATH } from "@openbot/contracts/signal-protocol/google-oauth";
 import { sourceText } from "@openbot/i18n/source";
+import type { Effect } from "effect";
 import type { GoogleSignIn, GoogleTokenBroker } from "../backend/google-mcp-sign-in";
 
 const GOOGLE_CLIENT_ID = "377728991172-kkk4955ok8li6dbav7al3pdu3cs55nft.apps.googleusercontent.com";
 
 export interface GoogleHost {
-  prepare: () => Promise<void>;
+  prepare: () => Effect.Effect<void, Error>;
   ticket: (signal: AbortSignal) => Promise<{ ticket: string; signalUrl: string } | null>;
 }
 

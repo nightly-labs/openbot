@@ -185,7 +185,7 @@ child.stdout?.on("data", (chunk: Buffer) => serviceOutput.push(chunk.toString())
 child.stderr?.on("data", (chunk: Buffer) => serviceOutput.push(chunk.toString()));
 const signalUrl = `ws://127.0.0.1:${signalPort}/v1/signal`;
 const withTicket: GoogleHost = {
-  prepare: async () => undefined,
+  prepare: () => Effect.void,
   ticket: async () => ({ ticket: await hostTicket(), signalUrl }),
 };
 
@@ -321,9 +321,7 @@ try {
     const oauth = oauthWith(
       new Map(),
       {
-        prepare: async () => {
-          throw new Error(needsAccount);
-        },
+        prepare: () => Effect.fail(new Error(needsAccount)),
         ticket: async () => null,
       },
       pages,
@@ -351,10 +349,14 @@ try {
     const oauth = oauthWith(
       new Map(),
       {
-        prepare: async () => {
-          await Promise.resolve();
-          setUp = true;
-        },
+        prepare: () =>
+          Effect.promise(() => Promise.resolve()).pipe(
+            Effect.tap(() =>
+              Effect.sync(() => {
+                setUp = true;
+              }),
+            ),
+          ),
         ticket: async () => (setUp ? { ticket: await hostTicket(), signalUrl } : null),
       },
       pages,
@@ -409,7 +411,7 @@ try {
   await check("A host with no ticket gets the account sentence", async () => {
     const pages: string[] = [];
     const calls = googleCalls.length;
-    const none = oauthWith(new Map(), { prepare: async () => undefined, ticket: async () => null }, pages);
+    const none = oauthWith(new Map(), { prepare: () => Effect.void, ticket: async () => null }, pages);
     try {
       const { attempt, page } = await openPage(none, pages);
       expect(none.receiveAuthorizationCode(page.searchParams.get("state") ?? "", CODE), "No sign-in waited.");

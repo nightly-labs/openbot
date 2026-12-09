@@ -62,7 +62,7 @@ import { ANALYTICS_GENERATIONS, openPanelTransport, ReportQueue } from "@openbot
 import { fileReportStorage } from "@openbot/telemetry/node";
 import { makeWASocket } from "@openbot/whatsapp/baileys";
 import { makeOpenBotSignalRepository } from "@openbot/whatsapp/signal-repository";
-import { Effect, Fiber, ManagedRuntime, Schema } from "effect";
+import { Effect, Fiber, ManagedRuntime, Schema, Semaphore } from "effect";
 import {
   app,
   autoUpdater,
@@ -2045,22 +2045,23 @@ export async function createApplicationServices({
       return false;
     }
   };
-  const setUpGoogleHost = async (): Promise<void> => {
+  const googleHostLock = Semaphore.makeUnsafe(1);
+  const setUpGoogleHost = Effect.fn("GoogleSignIn.setUpHost")(function* () {
     if (googleHostReady()) return;
-    if (!accountSignedIn()) throw new Error(sourceText("error.backend.googleSignInNeedsAccount"));
-    await runCauseEffect(host.register()).catch((error: unknown) => {
-      logger.warn("This host could not be registered for the Google sign-in.", toLogValue(error));
-    });
-    if (!googleHostReady()) throw new Error(sourceText("error.backend.googleSignInUnavailable"));
-  };
-  let googleHostSetup: Promise<void> | null = null;
+    if (!accountSignedIn()) return yield* Effect.fail(new Error(sourceText("error.backend.googleSignInNeedsAccount")));
+    yield* host
+      .register()
+      .pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() =>
+            logger.warn("This host could not be registered for the Google sign-in.", toLogValue(failure)),
+          ),
+        ),
+      );
+    if (!googleHostReady()) return yield* Effect.fail(new Error(sourceText("error.backend.googleSignInUnavailable")));
+  });
   const mcpGoogleSignIn = googleSignIn({
-    prepare: () => {
-      googleHostSetup ??= setUpGoogleHost().finally(() => {
-        googleHostSetup = null;
-      });
-      return googleHostSetup;
-    },
+    prepare: () => googleHostLock.withPermit(setUpGoogleHost()),
     ticket: async (signal) => {
       const hostId = ingressHostId();
       return hostId ? Effect.runPromise(centralAuth.issueRemoteHostTicket(hostId), { signal }) : null;

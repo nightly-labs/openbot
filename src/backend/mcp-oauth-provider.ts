@@ -1302,7 +1302,7 @@ class McpOAuthClientProvider implements OAuthClientProvider {
         const clientId = url.searchParams.get("client_id");
         const google = this.#options.googleSignIn;
         if (google && clientId === google.clientId) {
-          yield* mcpCall(() => google.prepare());
+          yield* google.prepare().pipe(Effect.mapError(mcpFailure));
           if (this.#options.isAbandoned() || this.#options.isSettled()) return;
         }
         this.#authorizedClient = app

@@ -1,5 +1,6 @@
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { GOOGLE_TOKEN_ENDPOINT, type GoogleOAuthTokenRequest } from "@openbot/contracts/signal-protocol/google-oauth";
+import type { Effect } from "effect";
 
 const GOOGLE_SCOPE = "https://www.googleapis.com/auth/";
 
@@ -36,7 +37,7 @@ export type GoogleTokenBroker = (request: GoogleOAuthTokenRequest, signal: Abort
 export interface GoogleSignIn {
   clientId: string;
   broker: GoogleTokenBroker;
-  prepare: () => Promise<void>;
+  prepare: () => Effect.Effect<void, Error>;
 }
 
 export function isGoogleSignInApp(resource: string, app: { clientSecret?: string | undefined }): boolean {
