@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { AgentSummary } from "@openbot/contracts/ipc";
+import type { AgentSummary, ChannelMessage } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { ChannelImages } from "../src/backend/channel-images";
 import { ChannelService } from "../src/backend/channel-service";
@@ -19,6 +19,8 @@ const FIRST_REQUEST = "Draft the launch post.";
 const FOLLOW_UP = "Add a short summary at the end.";
 const WAIT_MS = 5_000;
 
+type CaseName = "samePerson" | "otherPerson" | "questionAfterFollowUp" | "oneMember";
+
 interface Release {
   agentId: string;
   threadId: string;
@@ -31,12 +33,11 @@ interface CaseReport {
 }
 
 interface Report {
-  samePerson?: CaseReport;
-  otherPerson?: CaseReport;
+  cases: Partial<Record<CaseName, CaseReport>>;
   passed: boolean;
   failure?: string;
 }
-const report: Report = { passed: false };
+const report: Report = { cases: {}, passed: false };
 
 const agent = (id: string, name: string): AgentSummary => ({
   id,
@@ -75,10 +76,38 @@ const database = new OpenBotDatabase(directory);
 let channels: ChannelService | null = null;
 const busyWriters = new Set<string>();
 const routedWaits = new Set<string>();
+const questionsAtRouting = new Map<string, () => void>();
 const releases: Release[] = [];
 
 const followUpOwner = (channelId: string) =>
   channels?.store.tasks(channelId).find((task) => task.instruction === FOLLOW_UP)?.ownerAgentId ?? null;
+
+const questionCard = (channelId: string, taskId: string, turnId: string): ChannelMessage => {
+  const id = randomUUID();
+  return {
+    id,
+    channelId,
+    sequence: 0,
+    author: { kind: "agent", id: writer.id, name: writer.name },
+    taskId,
+    superseded: false,
+    message: {
+      id,
+      text: "",
+      author: "assistant",
+      createdAt: new Date().toISOString(),
+      status: "completed",
+      turnId,
+      questionPrompt: {
+        requestId: `question-${turnId}`,
+        questions: [
+          { id: "tone", header: "Tone", question: "Which tone should the post use?", isSecret: false, options: null },
+        ],
+        resolution: null,
+      },
+    },
+  };
+};
 
 try {
   await Effect.runPromise(database.initialize());
@@ -88,7 +117,14 @@ try {
     new ChannelImages(join(directory, "channel-images")),
     {
       agents: () => agents,
-      generate: () => Effect.succeed(JSON.stringify({ agentIds: [writer.id] })),
+      generate: () =>
+        Effect.sync(() => {
+          for (const [channelId, showQuestion] of questionsAtRouting) {
+            questionsAtRouting.delete(channelId);
+            showQuestion();
+          }
+          return JSON.stringify({ agentIds: [writer.id] });
+        }),
       schedule: () => {},
       interrupt: () => Effect.void,
       busy: (agentId, channelId) => {
@@ -107,9 +143,13 @@ try {
   );
   channels = service;
 
-  const runCase = async (followUpAuthor: typeof OWNER): Promise<CaseReport> => {
+  const runCase = async (
+    followUpAuthor: typeof OWNER,
+    options: { oneMember?: boolean; questionAfterFollowUp?: boolean } = {},
+  ): Promise<CaseReport> => {
     const channelId = randomUUID();
     const turnId = `turn-${randomUUID()}`;
+    const members = options.oneMember ? [writer] : agents;
     await runCauseEffect(
       service.command(
         {
@@ -120,8 +160,8 @@ try {
             name: "Launch",
             title: "Prepare the launch",
             instructions: "",
-            members: agents.map((item) => ({ agentId: item.id })),
-            leadAgentId: lead.id,
+            members: members.map((item) => ({ agentId: item.id })),
+            leadAgentId: options.oneMember ? writer.id : lead.id,
           },
         },
         OWNER,
@@ -159,6 +199,10 @@ try {
       tasks: [{ ...firstTask, state: "running" }],
       assignments: [{ ...firstTurn, state: "running", turnId }],
     });
+    const showQuestion = () =>
+      service.store.update(service.store.get(channelId), { messages: [questionCard(channelId, firstTask.id, turnId)] });
+    if (options.questionAfterFollowUp) questionsAtRouting.set(channelId, showQuestion);
+    else showQuestion();
     busyWriters.add(channelId);
     const before = releases.length;
 
@@ -179,19 +223,33 @@ try {
   };
 
   const samePerson = await runCase(OWNER);
-  report.samePerson = samePerson;
+  report.cases.samePerson = samePerson;
   assert.equal(samePerson.routedOwner, writer.id, "The lead did not route the follow-up to the writer.");
   assert.equal(samePerson.releases.length, 1, "The routed follow-up did not close the writer's open question.");
   assert.equal(samePerson.releases[0]?.agentId, writer.id);
 
   const otherPerson = await runCase(OTHER);
-  report.otherPerson = otherPerson;
+  report.cases.otherPerson = otherPerson;
   assert.equal(
     otherPerson.routedOwner,
     writer.id,
     "The lead did not route the other person's follow-up to the writer.",
   );
   assert.deepEqual(otherPerson.releases, [], "Another person's follow-up closed the question of the owner's work.");
+
+  const questionAfterFollowUp = await runCase(OWNER, { questionAfterFollowUp: true });
+  report.cases.questionAfterFollowUp = questionAfterFollowUp;
+  assert.equal(questionAfterFollowUp.routedOwner, writer.id);
+  assert.deepEqual(
+    questionAfterFollowUp.releases,
+    [],
+    "A follow-up closed a question that the agent asked after the follow-up was sent.",
+  );
+
+  const oneMember = await runCase(OWNER, { oneMember: true });
+  report.cases.oneMember = oneMember;
+  assert.equal(oneMember.routedOwner, writer.id, "The only member did not get the follow-up.");
+  assert.equal(oneMember.releases.length, 1, "The follow-up did not close the only member's open question.");
 
   report.passed = true;
 } catch (error) {

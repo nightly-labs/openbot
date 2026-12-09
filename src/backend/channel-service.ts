@@ -938,7 +938,7 @@ export class ChannelService {
           item.ownerAgentId && !continued.some((entry) => entry.id === item.id) ? [item.ownerAgentId] : [],
         ),
       );
-      yield* this.#releaseQuestions(current.id, queuedFor, actor.id).pipe(
+      yield* this.#releaseQuestions(current.id, queuedFor, actor.id, null).pipe(
         Effect.catch((failure) => Effect.sync(() => this.hooks.error(failure.cause))),
       );
       yield* this.interruptTasks(
@@ -3719,6 +3719,7 @@ export class ChannelService {
     channelId: string,
     agentIds: ReadonlySet<string>,
     personId: string,
+    shownBeforeSequence: number | null,
   ): Effect.fn.Return<void, ChannelOperationError> {
     const releaseQuestions = this.hooks.releaseQuestions;
     if (!agentIds.size || !releaseQuestions) return;
@@ -3729,6 +3730,13 @@ export class ChannelService {
       if (!turnId || !requestMessageId) continue;
       const request = yield* channelSync(() => this.store.message(channelId, requestMessageId));
       if (request?.author.kind !== "member" || request.author.id !== personId) continue;
+      if (
+        shownBeforeSequence !== null &&
+        !(yield* channelSync(() =>
+          this.#questionShown(channelId, agentId, turnId, request.sequence, shownBeforeSequence),
+        ))
+      )
+        continue;
       const { threadId } = yield* channelSync(() => this.store.context(channelId, agentId));
       yield* channelSync(() => releaseQuestions(agentId, threadId, turnId));
     }
@@ -3742,12 +3750,26 @@ export class ChannelService {
     const [first] = tasks;
     if (!first) return;
     yield* Effect.gen({ self: this }, function* () {
-      const person = requestPerson(yield* channelSync(() => this.store.message(channelId, first.requestMessageId)));
-      if (!person) return;
+      const request = yield* channelSync(() => this.store.message(channelId, first.requestMessageId));
+      const person = requestPerson(request);
+      if (!request || !person) return;
       const owners = new Set(tasks.flatMap((item) => (item.ownerAgentId ? [item.ownerAgentId] : [])));
-      yield* this.#releaseQuestions(channelId, owners, person.id);
+      yield* this.#releaseQuestions(channelId, owners, person.id, request.sequence);
     }).pipe(Effect.catch((failure) => Effect.sync(() => this.hooks.error(failure.cause))));
   });
+
+  #questionShown(channelId: string, agentId: string, turnId: string, after: number, before: number): boolean {
+    return this.store
+      .messagesMentioning(channelId, after, [turnId])
+      .some(
+        (entry) =>
+          entry.sequence < before &&
+          entry.author.kind === "agent" &&
+          entry.author.id === agentId &&
+          entry.message.turnId === turnId &&
+          entry.message.questionPrompt !== undefined,
+      );
+  }
 
   readonly #steerEffect = Effect.fn("ChannelService.steer")(function* (
     this: ChannelService,
