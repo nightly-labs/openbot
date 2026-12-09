@@ -289,7 +289,33 @@ function zonedDateTimeCandidates(parts: CalendarParts, timezone: string): Date[]
   return result.sort((left, right) => left.getTime() - right.getTime());
 }
 
+// The same zone and instant always give the same parts. Cron searches ask for the same instants many
+// times (the -18 h / 0 / +18 h probes overlap from one occurrence to the next, and the too-close check
+// always starts from the same reference), and formatToParts is slow on Hermes, so remember the answers.
+const ZONED_PARTS_CACHE_LIMIT = 60_000;
+const zonedPartsCache = new Map<string, Map<number, CalendarParts>>();
+let zonedPartsCached = 0;
+
 function zonedParts(date: Date, timezone: string): CalendarParts {
+  const time = date.getTime();
+  const known = zonedPartsCache.get(timezone)?.get(time);
+  if (known) return known;
+  const parts = formatZonedParts(date, timezone);
+  if (zonedPartsCached >= ZONED_PARTS_CACHE_LIMIT) {
+    zonedPartsCache.clear();
+    zonedPartsCached = 0;
+  }
+  let byTime = zonedPartsCache.get(timezone);
+  if (!byTime) {
+    byTime = new Map();
+    zonedPartsCache.set(timezone, byTime);
+  }
+  byTime.set(time, parts);
+  zonedPartsCached += 1;
+  return parts;
+}
+
+function formatZonedParts(date: Date, timezone: string): CalendarParts {
   let formatter = formatterCache.get(timezone);
   if (!formatter) {
     formatter = new Intl.DateTimeFormat("en-US", {
