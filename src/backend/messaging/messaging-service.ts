@@ -1842,7 +1842,7 @@ export class MessagingService {
     if (!live?.identity) return { error: MESSAGING_NOT_RUNNING };
     const note = PLACES_NOTES[live.record.platform];
     return yield* live.adapter.places().pipe(
-      Effect.map((list) => (note ? { ...list, note } : list)),
+      Effect.map((list) => (note ? { ...list, note: list.note ? `${list.note} ${note}` : note } : list)),
       Effect.catch((failure) => Effect.succeed({ error: refusal(failure) })),
     );
   });
@@ -1863,14 +1863,15 @@ export class MessagingService {
         : (yield* live.adapter.places()).places.find((candidate) => candidate.id === placeId);
       if (!place)
         return {
-          error:
-            "This connection has no place with that id. Call openbot.messaging_list_places with the connection for the ids.",
+          error: `This connection has no place with that id. Call openbot.messaging_list_places with the connection for the ids.${platform === "discord" ? ` ${discordHiddenPlace(DISCORD_READ_PERMISSIONS)}` : ""}`,
         };
       const recent = yield* filteredRecent(live.adapter, placeId, null, limit, filter);
       return { history: { platform, place: place.name, ...recent } };
     }).pipe(
       Effect.catch((failure) =>
-        Effect.succeed({ error: `${refusal(failure)} When the platform limits reads, try again in a minute.` }),
+        Effect.succeed({
+          error: `${refusal(failure, DISCORD_READ_PERMISSIONS)} When the platform limits reads, try again in a minute.`,
+        }),
       ),
     );
   });
@@ -2694,9 +2695,13 @@ function redactEmbed(embed: DiscordEmbed): DiscordEmbed {
 const WHATSAPP_ALLOWED_PLACES =
   "This list has only the WhatsApp chats that the user allowed, not all chats of this number. For a chat that is not in it, tell the user to open Marketplace, then Apps, then WhatsApp, and to use Add contact or Add group for this number. A place with readOnly is read only: read its history, but OpenBot cannot post in it.";
 
+const DISCORD_PLACES_NOTE =
+  "This list has only the Discord channels and threads where OpenBot can post, and Discord gives it new at each call. A private channel shows only when the OpenBot app, or a role that it has, can view the channel and send messages in it. When the user gives that access, the channel shows in the next list. OpenBot does not need to connect again.";
+
 const PLACES_NOTES: Partial<Record<MessagingPlatform, string>> = {
   whatsapp: WHATSAPP_ALLOWED_PLACES,
   telegram: TELEGRAM_LINKED_CHATS,
+  discord: DISCORD_PLACES_NOTE,
 };
 
 const WHATSAPP_NOT_CONNECTED =
@@ -2759,13 +2764,29 @@ function telegramNotReady(state: IngressState, failure: IngressFailure | null): 
   return new MessagingOperationFailed({ cause: new Error(text) });
 }
 
-function refusal(failure: MessagingAdapterError): string {
+const DISCORD_POST_PERMISSIONS = "View Channel and Send Messages";
+const DISCORD_READ_PERMISSIONS = "View Channel and Read Message History";
+
+function discordAccessSteps(permissions: string): string {
+  return `Tell the user: in Discord, open the settings of the channel, click Permissions, then Add members or roles, select the OpenBot app or a role that it has, and allow ${permissions}. For a thread, do this on its channel, and allow Send Messages in Threads in place of Send Messages. A grant to a different bot or role does not give OpenBot access. Then call openbot.messaging_list_places again. OpenBot does not need to connect again.`;
+}
+
+function discordHiddenPlace(permissions: string): string {
+  return `When this is a private Discord channel, Discord does not let OpenBot see it. ${discordAccessSteps(permissions)}`;
+}
+
+function discordForbidden(permissions: string): string {
+  return `Discord refused OpenBot in this place. First check the place id with openbot.messaging_list_places: Discord also refuses an id that is not a channel of this server. When the id is correct, Discord does not give OpenBot access to this place. ${discordAccessSteps(permissions)}`;
+}
+
+function refusal(failure: MessagingAdapterError, discordPermissions = DISCORD_POST_PERMISSIONS): string {
   const cause = failure.cause;
   if (cause instanceof WhatsAppRefusedError)
     return `WhatsApp refused the message: ${cause.code}. It was not delivered. Do not post it again: tell the user that WhatsApp did not deliver it.`;
   const local = cause instanceof Error ? WHATSAPP_LOCAL_REFUSALS.get(cause.message) : undefined;
   if (local) return local;
   if (cause instanceof DiscordApiError && cause.code === "unknown_guild") return DISCORD_NOT_LINKED;
+  if (cause instanceof DiscordApiError && cause.code === "forbidden") return discordForbidden(discordPermissions);
   const relay =
     cause instanceof TelegramCallError ? TELEGRAM_RELAY_REFUSALS.get(`${cause.code} ${cause.message}`) : undefined;
   if (relay) return relay;
