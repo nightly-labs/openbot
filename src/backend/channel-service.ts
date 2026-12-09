@@ -3767,7 +3767,7 @@ export class ChannelService {
           entry.author.kind === "agent" &&
           entry.author.id === agentId &&
           entry.message.turnId === turnId &&
-          entry.message.questionPrompt !== undefined,
+          entry.message.questionPrompt?.resolution === null,
       );
   }
 

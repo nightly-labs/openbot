@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { AgentSummary, ChannelMessage } from "@openbot/contracts/ipc";
+import type { AgentPromptResolution, AgentSummary, ChannelMessage } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { ChannelImages } from "../src/backend/channel-images";
 import { ChannelService } from "../src/backend/channel-service";
@@ -82,7 +82,12 @@ const releases: Release[] = [];
 const followUpOwner = (channelId: string) =>
   channels?.store.tasks(channelId).find((task) => task.instruction === FOLLOW_UP)?.ownerAgentId ?? null;
 
-const questionCard = (channelId: string, taskId: string, turnId: string): ChannelMessage => {
+const questionCard = (
+  channelId: string,
+  taskId: string,
+  turnId: string,
+  resolution: AgentPromptResolution | null = null,
+): ChannelMessage => {
   const id = randomUUID();
   return {
     id,
@@ -103,7 +108,7 @@ const questionCard = (channelId: string, taskId: string, turnId: string): Channe
         questions: [
           { id: "tone", header: "Tone", question: "Which tone should the post use?", isSecret: false, options: null },
         ],
-        resolution: null,
+        resolution,
       },
     },
   };
@@ -201,8 +206,12 @@ try {
     });
     const showQuestion = () =>
       service.store.update(service.store.get(channelId), { messages: [questionCard(channelId, firstTask.id, turnId)] });
-    if (options.questionAfterFollowUp) questionsAtRouting.set(channelId, showQuestion);
-    else showQuestion();
+    if (options.questionAfterFollowUp) {
+      service.store.update(service.store.get(channelId), {
+        messages: [questionCard(channelId, firstTask.id, turnId, { status: "answered", responses: {} })],
+      });
+      questionsAtRouting.set(channelId, showQuestion);
+    } else showQuestion();
     busyWriters.add(channelId);
     const before = releases.length;
 
