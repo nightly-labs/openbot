@@ -41,6 +41,7 @@ import {
 import {
   BROWSER_SITE_DATA_CAPABILITY,
   BROWSER_SITE_DATA_ROUTES,
+  decodeBrowserSiteDataClear,
 } from "@openbot/contracts/team-protocol/browser-site-data-v1";
 import {
   BROWSER_TEACH_CAPABILITY,
@@ -372,16 +373,16 @@ export function browserIpcHandlers({
           },
         }),
       ),
-      clearSiteData: payloadHandler(stringPayload("tabId"), (tabId) =>
+      clearSiteData: payloadHandler(decodeBrowserSiteDataClear, (input) =>
         routeToServer(remoteServers.activeServerId, {
-          local: () => runCauseEffect(browser.clearSiteData(tabId)),
+          local: () => runCauseEffect(browser.clearSiteData(input.tabId, input.origin)),
           remote: async (serverId) => {
             if (!remoteServers.supportsCapability(serverId, BROWSER_SITE_DATA_CAPABILITY))
               throw new Error(sourceText("error.backend.browserSiteDataUnsupported"));
             await runCauseEffect(
               remoteServers.request(serverId, BROWSER_SITE_DATA_ROUTES.clear, acceptEmpty, {
                 method: "POST",
-                body: { tabId },
+                body: input,
               }),
             );
           },

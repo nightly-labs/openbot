@@ -337,13 +337,14 @@ function BrowserView({
     if (!tab) return;
     const tabId = tab.id;
     const site = urlHost(tab.url);
+    const origin = new URL(tab.url).origin;
     showConfirmSheet(t("mobile.browser.siteData.title", { site }), t("mobile.browser.siteData.body", { site }), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("mobile.browser.siteData.confirm"),
         style: "destructive",
         onPress: () =>
-          void controlBrowserTab(agent.serverId, { type: "clear-site-data", tabId }).catch((error: unknown) =>
+          void controlBrowserTab(agent.serverId, { type: "clear-site-data", tabId, origin }).catch((error: unknown) =>
             showFailureAlert(error, "browser", t("mobile.browser.siteData.failed")),
           ),
       },

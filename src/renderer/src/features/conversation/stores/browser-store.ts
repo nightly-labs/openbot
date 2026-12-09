@@ -712,8 +712,8 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     }
   }
 
-  async function clearBrowserSiteData(tabId: string) {
-    await conversationRuntime(deps.props).browser.clearSiteData(tabId);
+  async function clearBrowserSiteData(tabId: string, origin: string) {
+    await conversationRuntime(deps.props).browser.clearSiteData({ tabId, origin });
   }
 
   async function answerBrowserHttpSignIn(tabId: string, answer: { username: string; password: string } | null) {

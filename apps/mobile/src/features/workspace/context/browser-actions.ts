@@ -144,7 +144,8 @@ export function createBrowserActions({
       } else if (action.type === "reload") {
         await request("POST", TEAM_API_ROUTES.browser.reload, ignoreResponse, { tabId: action.tabId }, serverId);
       } else if (action.type === "clear-site-data") {
-        await request("POST", BROWSER_SITE_DATA_ROUTES.clear, ignoreResponse, { tabId: action.tabId }, serverId);
+        const body = { tabId: action.tabId, origin: action.origin };
+        await request("POST", BROWSER_SITE_DATA_ROUTES.clear, ignoreResponse, body, serverId);
       } else {
         await request("POST", TEAM_API_ROUTES.browser.close, ignoreResponse, { tabId: action.tabId }, serverId);
         liveState.update("browserTabs", (current) => ({

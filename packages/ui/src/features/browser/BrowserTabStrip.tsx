@@ -105,7 +105,8 @@ export function BrowserTabStrip(props: {
   const [clearOpen, setClearOpen] = createSignal(false);
   const [clearError, setClearError] = createSignal<string | null>(null);
   useBrowserPageCover(clearOpen);
-  const clearingSite = () => URL.parse(clearTarget()?.url ?? "")?.host ?? "";
+  const clearingUrl = () => URL.parse(clearTarget()?.url ?? "");
+  const clearingSite = () => clearingUrl()?.host ?? "";
   const clearingProfile = () => {
     const tab = clearTarget();
     const profile = tab && props.view.profileForTab?.(tab);
@@ -118,10 +119,11 @@ export function BrowserTabStrip(props: {
   };
   const clearSiteData = async () => {
     const tab = clearTarget();
-    if (!tab || !props.view.onClearSiteData) return;
+    const origin = clearingUrl()?.origin;
+    if (!tab || !origin || !props.view.onClearSiteData) return;
     setClearError(null);
     try {
-      await props.view.onClearSiteData(tab.id);
+      await props.view.onClearSiteData(tab.id, origin);
       setClearOpen(false);
     } catch (error) {
       setClearError(errorMessage(error, t("browser.siteData.failed")));
