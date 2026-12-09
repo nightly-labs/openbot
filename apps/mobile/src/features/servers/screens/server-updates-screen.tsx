@@ -3,8 +3,10 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useLocalSearchParams } from "expo-router";
 import { Spinner, Typography } from "heroui-native";
 import { useState } from "react";
-import { Alert } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import {
   readOnlyRelease,
   type ServerUpdateSnapshot,
@@ -20,7 +22,9 @@ import {
 } from "@/features/settings/components/settings-content";
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { useMobileWorkspace, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
 
 const RESTART_REASON_KEYS: Record<string, MobileTextKey> = {
@@ -54,23 +58,39 @@ export function ServerUpdatesScreen() {
   const accent = String(useCSSVariable("--openbot-accent"));
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const { servers } = useMobileWorkspace();
-  const { checkServerUpdate, startServerUpdate, cancelServerUpdate, setServerUpdateSettings, checkServerRelease } =
-    useMobileWorkspaceActions();
+  const {
+    checkServerUpdate,
+    startServerUpdate,
+    cancelServerUpdate,
+    setServerUpdateSettings,
+    setServerEarlyAccess,
+    checkServerRelease,
+  } = useMobileWorkspaceActions();
   const { access, query, show } = useServerUpdate(serverId, { poll: true });
   const [busy, setBusy] = useState<"check" | "start" | "cancel" | "settings" | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const name = servers.find((server) => server.id === serverId)?.name ?? "";
   const snapshot = query.data;
+  if (!snapshot && !access)
+    return (
+      <ServerUnavailablePage
+        serverId={serverId}
+        permits={(checks) => checks.serverUpdateAccess(serverId)}
+        needed="member"
+      />
+    );
   if (!snapshot)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!access
-            ? t("mobile.server.update.unavailable")
-            : query.isError
-              ? errorMessage(query.error, t("mobile.server.update.loadFailed", { name }))
-              : t("mobile.server.update.loading")}
-        </SettingsNote>
+        {query.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.update.loadFailed", { name })}
+            error={query.error}
+            retrying={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
+        ) : (
+          <SettingsNote>{t("mobile.server.update.loading")}</SettingsNote>
+        )}
       </SettingsContent>
     );
   const { status } = snapshot;
@@ -87,14 +107,17 @@ export function ServerUpdatesScreen() {
   async function act(key: NonNullable<typeof busy>, call: () => Promise<Partial<ServerUpdateSnapshot>>) {
     if (busy) return;
     setBusy(key);
-    setError(null);
     try {
       await show(await call());
       void haptics.notification("success");
     } catch (cause) {
-      void haptics.notification("error");
       const current = currentText();
-      setError(current.errorMessage(cause, current.t("mobile.server.update.actionFailed")));
+      showFailureAlert(
+        cause,
+        "update",
+        current.t("mobile.server.update.actionFailedTitle"),
+        current.errorMessage(cause, current.t("mobile.server.update.actionFailed")),
+      );
     } finally {
       setBusy(null);
     }
@@ -118,8 +141,11 @@ export function ServerUpdatesScreen() {
     void act("settings", async () => ({ status: await setServerUpdateSettings(settings, serverId) }));
   }
 
+  function changeEarlyAccess(earlyAccess: boolean) {
+    void act("settings", async () => ({ earlyAccess: await setServerEarlyAccess(earlyAccess, serverId) }));
+  }
+
   function offerUpdate() {
-    void haptics.notification("warning");
     const version = status.availableVersion ?? status.currentVersion;
     const description = t(
       status.phase === "ready"
@@ -127,7 +153,7 @@ export function ServerUpdatesScreen() {
         : "mobile.server.update.dialog.offerDescription",
       { name, current: status.currentVersion },
     );
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.server.update.dialog.offerTitle", { name, version }),
       admin ? description : `${description} ${t("mobile.server.update.dialog.waitIdleDescription")}`,
       [
@@ -154,12 +180,7 @@ export function ServerUpdatesScreen() {
       ) : null}
       <SettingsSection
         title={t("mobile.server.update.hostTitle", { name })}
-        footer={
-          error ??
-          (showLoadFailure
-            ? errorMessage(query.error, t("mobile.server.update.loadFailed", { name }))
-            : statusMessage(text, snapshot, name))
-        }
+        footer={statusMessage(text, snapshot, name)}
       >
         <SettingsRow disclosure={false} trailing={updateRunning(status) ? <Spinner size="sm" color={accent} /> : null}>
           <Typography.Paragraph>
@@ -180,6 +201,15 @@ export function ServerUpdatesScreen() {
             onPress={offerUpdate}
           >
             <Typography.Paragraph className="text-accent">{t("mobile.server.update.start")}</Typography.Paragraph>
+          </SettingsRow>
+        ) : null}
+        {showLoadFailure ? (
+          <SettingsRow disclosure={false}>
+            <RetryLine
+              message={errorMessage(query.error, t("mobile.server.update.loadFailed", { name }))}
+              retrying={query.isFetching}
+              onRetry={() => void query.refetch()}
+            />
           </SettingsRow>
         ) : null}
       </SettingsSection>
@@ -247,6 +277,19 @@ export function ServerUpdatesScreen() {
               />
             </SettingsRow>
           </SettingsSection>
+          {snapshot.earlyAccess?.stagedRollout ? (
+            <SettingsSection footer={t("mobile.server.update.earlyAccessDescription", { name })}>
+              <SettingsRow>
+                <SettingsSwitch
+                  value={snapshot.earlyAccess.earlyAccess}
+                  disabled={disabled}
+                  label={t("mobile.server.update.earlyAccessTitle")}
+                  dark={theme === "dark"}
+                  onValueChange={changeEarlyAccess}
+                />
+              </SettingsRow>
+            </SettingsSection>
+          ) : null}
         </>
       ) : null}
     </SettingsContent>

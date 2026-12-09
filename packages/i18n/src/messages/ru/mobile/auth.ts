@@ -18,14 +18,9 @@ export const messages = {
   "mobile.auth.scanner.keepCentered": "Держите QR-код в центре рамки.",
   "mobile.auth.scanner.connectFallback": "OpenBot не удалось подключить этот телефон.",
   "mobile.auth.scanner.cameraFailed": "Не удалось включить камеру. Повторите попытку.",
-  "mobile.auth.camera.title": "Нужен доступ к камере",
   "mobile.auth.camera.pairingReason":
     "OpenBot использует камеру только для сканирования одноразового QR-кода из настольного приложения.",
   "mobile.auth.camera.invitationReason": "OpenBot использует камеру только для сканирования QR-кода приглашения.",
-  "mobile.auth.camera.blocked":
-    "Доступ к камере заблокирован. Разрешите его для OpenBot в настройках устройства и вернитесь сюда, чтобы отсканировать код.",
-  "mobile.auth.camera.allow": "Разрешить доступ к камере",
-  "mobile.auth.camera.openSettings": "Открыть настройки",
   "mobile.auth.signIn.title": "Ваши агенты — везде.",
   "mobile.auth.signIn.subtitle": "Подключитесь к OpenBot на компьютере.",
   "mobile.auth.signIn.helpTitle": "Где QR-код?",
@@ -63,6 +58,9 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "Ожидание входа через компанию…",
   "mobile.auth.email.developmentCode": "Код для разработки: {code}",
   "mobile.auth.email.error.invalidEmail": "Введите действительный адрес эл. почты.",
+  "mobile.auth.email.suggestion": "Возможно, вы имели в виду {email}?",
+  "mobile.auth.email.error.undeliverable":
+    "Письмо на этот адрес не доставлено. Проверьте адрес или используйте другую почту.",
   "mobile.auth.email.error.wait": "Подождите, прежде чем запросить новый код.",
   "mobile.auth.email.error.deliveryUnconfirmed":
     "OpenBot не удалось подтвердить отправку кода. Проверьте доставку, прежде чем отправлять новый код.",
@@ -72,6 +70,8 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "Слишком много неверных кодов. Отправьте новый код.",
   "mobile.auth.email.error.verifyFailed": "OpenBot не удалось проверить код. Повторите попытку.",
   "mobile.auth.error.sessionEnded": "Сеанс завершён. Войдите снова.",
+  "mobile.auth.sessionEnded.title": "Вы вышли из аккаунта",
+  "mobile.auth.sessionEnded.signIn": "Войти",
   "mobile.auth.error.connectionInProgress": "Уже идёт другое подключение. Дождитесь его завершения.",
   "mobile.auth.error.invalidCode": "Это не код Mobile Connect для OpenBot.",
   "mobile.auth.error.codeOutdated": "Создайте новый код Mobile Connect в обновлённом настольном приложении.",

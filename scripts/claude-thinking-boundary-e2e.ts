@@ -19,6 +19,7 @@ import {
 } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
+import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-thinking-boundary-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-thinking-boundary-"));
@@ -277,8 +278,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 const prompts = (): string[] =>
   existsSync(logPath)
-    ? readFileSync(logPath, "utf8")
-        .split("\n")
+    ? completeLines(readFileSync(logPath, "utf8"))
         .filter(Boolean)
         .flatMap((line) => {
           const entry = JSON.parse(line);

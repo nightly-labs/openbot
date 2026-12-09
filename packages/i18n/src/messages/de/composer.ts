@@ -122,12 +122,14 @@ export const messages = {
     "Die Aufnahme wurde beim Limit von 10 Minuten beendet. Das Gesagte steht in der Nachricht.",
   "composer.voice.microphoneStopped": "Das Mikrofon hat aufgehört. Das bis dahin Gesagte steht in der Nachricht.",
   "composer.voice.languageNotice":
-    "Das Diktat kennt 25 europäische Sprachen, zum Beispiel Englisch. Andere Sprachen brauchen ein größeres Modell ({size}), und der Text erscheint erst nach dem Stoppen.",
+    "Das Diktat erkennt die Sprache selbst, in 25 europäischen Sprachen wie Englisch. Für eine andere Sprache, oder wenn deine Worte in der falschen Sprache erscheinen, verwende ein größeres Modell ({size}). Der Text erscheint dann erst nach dem Stoppen.",
   "composer.voice.languageNotice.action": "Ich spreche eine andere Sprache",
   "composer.send.saveQueued": "Nachricht in der Warteschlange speichern",
   "composer.send.voice": "Sprachnachricht senden",
   "composer.send.message": "Nachricht senden",
   "composer.send.answer": "Antwort senden",
+  "composer.send.nextQuestion": "Nächste Frage",
+  "composer.send.answers": "Antworten senden",
   "composer.send.stop": "Agenten stoppen",
   "composer.send.hint.enter": "Senden (Enter). Shift+Enter fügt eine neue Zeile ein.",
   "composer.send.hint.modEnterMac": "Senden (⌘Enter). Enter fügt eine neue Zeile ein.",
@@ -155,6 +157,14 @@ export const messages = {
   "composer.voice.prepareFailed": "Das Sprachmodell konnte nicht vorbereitet werden. Versuche es erneut.",
   "composer.voice.noSpeechRecorded": "Es wurde keine Sprache aufgenommen.",
   "composer.voice.noSpeechDetected": "Es wurde keine Sprache erkannt.",
+  "composer.voice.silentMicrophone": "Das Mikrofon „{microphone}“ hat keinen Ton gesendet.",
+  "composer.voice.silentMicrophoneUnnamed": "Das Mikrofon hat keinen Ton gesendet.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Öffne Systemeinstellungen → Ton und wähle unter Eingang dein Mikrofon. Prüfe auch, ob das Mikrofon unter Systemeinstellungen → Datenschutz & Sicherheit → Mikrofon erlaubt ist.",
+  "composer.voice.silentMicrophoneHelp.windows":
+    "Öffne Einstellungen → System → Sound und wähle unter Eingabe dein Mikrofon.",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Öffne die Toneinstellungen deines Computers und wähle dein Mikrofon als Eingabegerät.",
   "composer.voice.readFailed": "Die Antwort konnte nicht vorgelesen werden.",
   "composer.voice.languageUnsupported":
     "Die Antwort konnte nicht vorgelesen werden. Diese Sprache ist noch nicht verfügbar.",

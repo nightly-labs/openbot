@@ -98,6 +98,8 @@ export const messages = {
     "تعذّر تثبيت Bitwarden CLI على هذا الخادم. تحقق من اتصاله بالشبكة، ثم اتصل مرة أخرى.",
   "error.connector.bitwardenCliCannotStart":
     "لم يبدأ Bitwarden CLI على هذا الخادم. اتصل مرة أخرى. إذا لم يبدأ بعد ذلك، فاختر المساعدة > الإبلاغ عن مشكلة.",
+  "error.connector.bitwardenCliOutdated":
+    "رفض Bitwarden واجهة سطر أوامر Bitwarden على هذا الخادم لأنها قديمة جدًا. حدّث OpenBot على هذا الخادم، ثم اتصل مرة أخرى. إذا ثبّتَّ bw على هذا الخادم بنفسك، فحدّثه أيضًا.",
   "error.connector.bitwardenFileUnreadable": "ملف اتصال Bitwarden غير قابل للقراءة.",
   "error.connector.passwordManagerUnknown": "لا يعرف OpenBot مدير كلمات المرور هذا.",
   "error.connector.passwordManagerMethod": "لا يمكن توصيل مدير كلمات المرور هذا بهذه الطريقة.",

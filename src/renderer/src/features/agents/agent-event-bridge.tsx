@@ -49,7 +49,7 @@ import { serverCanManageMcp } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
 import { useSidebar } from "../sidebar/sidebar-context";
-import { readDictatedReplies } from "../speech/speech-replies";
+import { readDictatedReplies, setAgentSpeechVoices } from "../speech/speech-replies";
 import { isReaderAuthor } from "../team/reader-identity";
 import { usePresence } from "../team/team-context";
 import {
@@ -114,6 +114,7 @@ export function AgentEventBridge() {
     applyUserHiddenAgents,
     ownAgentLevels,
     applyOwnAgentLevels,
+    hostAccountsChanged,
   } = useAgents();
   const { setConversationErrors, setConversationErrorRuns } = useConversationController();
   const { setUiErrors } = useUiErrors();
@@ -215,11 +216,18 @@ export function AgentEventBridge() {
       case "agents-changed":
         applyStoredAgents(event.agents);
         return;
+      case "provider-accounts-changed":
+        hostAccountsChanged(event.parts);
+        return;
       case "sidebar-layout-changed":
         setSidebarLayout(event.layout);
         return;
       case "sidebar-pins-changed":
-        receiveServerPins(activeServerId(), { items: event.items, updatedAt: event.updatedAt });
+        receiveServerPins(activeServerId(), {
+          items: event.items,
+          ...(event.folderItems ? { folderItems: event.folderItems } : {}),
+          updatedAt: event.updatedAt,
+        });
         return;
       case "hidden-agents-changed":
         applyUserHiddenAgents(event.agents);
@@ -288,7 +296,8 @@ export function AgentEventBridge() {
             progress?.turnId === event.turnId &&
             progress.detail === detail &&
             progress.running === (event.running ? true : undefined) &&
-            progress.activity === (event.activity || undefined)
+            progress.activity === (event.activity || undefined) &&
+            sameData(progress.retry, event.retry)
           ) {
             return;
           }
@@ -297,6 +306,7 @@ export function AgentEventBridge() {
             detail,
             ...(event.running ? { running: true } : {}),
             ...(event.activity ? { activity: event.activity } : {}),
+            ...(event.retry ? { retry: event.retry } : {}),
           };
         });
         setTurnStepLines((current) => appendTurnStepLine(current, event.turnId, detail, event.error));
@@ -321,6 +331,7 @@ export function AgentEventBridge() {
       case "agent-tasks-changed":
       case "agent-task-conversation":
       case "agent-task-conversation-delta":
+      case "agent-thread-reads-changed":
         agentTasks.applyEvent(event);
         return;
       case "routines-changed":
@@ -406,7 +417,7 @@ export function AgentEventBridge() {
           ),
         );
         if (event.status === "completed") {
-          markReplyCompleted(event.agentId);
+          if (!event.quiet) markReplyCompleted(event.agentId);
           if (soundLevel(event.agentId) === "all" && !platform.secondaryWindow)
             playCompletionSoundForAgentEvent(event, agentList());
           if (!platform.secondaryWindow && !event.quiet && !event.continues) noteSocialFollowReplyCompleted();
@@ -514,8 +525,9 @@ export function AgentEventBridge() {
           const link = event.link;
           const details = agentErrorDetails(event.message, message);
           const notice = isRetryNotice(event.message);
+          const retry = event.retry;
           setConversationErrorRuns((current) => {
-            if (run || link || details || notice)
+            if (run || link || details || notice || retry)
               return {
                 ...current,
                 [key]: {
@@ -524,6 +536,7 @@ export function AgentEventBridge() {
                   ...(link ? { link } : {}),
                   ...(details ? { details } : {}),
                   ...(notice ? { notice } : {}),
+                  ...(retry ? { retry: { offer: retry, provider } } : {}),
                 },
               };
             if (!(key in current)) return current;
@@ -683,6 +696,9 @@ export function AgentEventBridge() {
 
   onSettled(() => {
     if (soundLevel(null) === "all" && !platform.secondaryWindow) prepareCompletionSound();
+    setAgentSpeechVoices((serverId, agentId) =>
+      serverId === activeServerId() ? agentList().find((agent) => agent.id === agentId)?.spokenVoice : undefined,
+    );
     const unsubscribe = agentsPort().agent.onEvent((event) => {
       rendererPerfCount(`agent.event ${event.type}`);
       if (event.type === "channels-changed") {
@@ -709,6 +725,7 @@ export function AgentEventBridge() {
       promptListScope += 1;
       unsubscribe();
       stopSync();
+      setAgentSpeechVoices(undefined);
       completedTurnByAgent.clear();
     };
   });

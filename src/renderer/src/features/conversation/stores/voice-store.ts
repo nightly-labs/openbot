@@ -11,9 +11,10 @@ import {
   appendVoiceTranscript,
   encodePcm16,
   recordingToSamples,
-  recordingToWav,
+  samplesToWav,
   startVoiceMeter as startLevelMeter,
 } from "@openbot/ui/voice-recording";
+import { joinTranscriptText, liveSegmentEnd } from "@openbot/ui/voice-segments";
 import { onCleanup } from "solid-js";
 import { desktopAnalytics } from "../../../analytics";
 import { unlockCompletionSound } from "../../../completion-sound";
@@ -30,6 +31,11 @@ const LIVE_TRANSCRIPT_INTERVAL_MS = 1_000;
 const STREAM_INTERVAL_MS = 250;
 
 export { VOICE_LEVEL_COUNT } from "@openbot/ui/voice-recording";
+
+interface LiveSegments {
+  samples: number;
+  text: string;
+}
 
 export interface VoiceCloudStream {
   streamId: string;
@@ -119,6 +125,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
   let preparingModelId: VoiceModelId | null = null;
   let stopNotice: VoiceStopNotice | null = null;
   let usesDefaultParakeet = false;
+  let liveSegments: LiveSegments = { samples: 0, text: "" };
 
   async function startVoiceRecording(threadKey?: string): Promise<void> {
     const agentId = conversationOwnerId(deps.props);
@@ -193,12 +200,16 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
       resources.voiceServerId = serverId;
       resources.voiceThreadSend = false;
       resources.voiceChunks = [];
+      const segments: LiveSegments = { samples: 0, text: "" };
+      liveSegments = segments;
       deps.setVoiceLiveTranscript(null);
       recorder.addEventListener("dataavailable", (event) => {
         if (event.data.size === 0 || resources.voiceRecorder !== recorder) return;
         resources.voiceChunks.push(event.data);
         if (livePreview && recorder.state === "recording" && !resources.voiceLiveRequest) {
-          const request = cloud ? streamNewAudio(recorder, cloud) : refreshLiveTranscript(recorder, destination);
+          const request = cloud
+            ? streamNewAudio(recorder, cloud)
+            : refreshLiveTranscript(recorder, destination, segments);
           resources.voiceLiveRequest = request.finally(() => {
             resources.voiceLiveRequest = undefined;
           });
@@ -357,12 +368,20 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
   async function refreshLiveTranscript(
     recorder: MediaRecorder,
     destination: Omit<VoiceLiveTranscript, "text">,
+    segments: LiveSegments,
   ): Promise<void> {
     try {
-      const audio = await recordingToWav(new Blob(resources.voiceChunks, { type: recorder.mimeType }));
+      const samples = await recordingToSamples(new Blob(resources.voiceChunks, { type: recorder.mimeType }));
+      const end = liveSegmentEnd(samples, segments.samples);
+      const audio = samplesToWav(samples.subarray(segments.samples, end ?? samples.length));
       const result = await conversationRuntime(deps.props).voice.transcribe({ audio });
+      const text = joinTranscriptText(segments.text, result.text.trim());
+      if (end !== null) {
+        segments.samples = end;
+        segments.text = text;
+      }
       if (resources.voiceRecorder === recorder && !resources.voiceDisposed)
-        deps.setVoiceLiveTranscript({ ...destination, text: result.text.trim() });
+        deps.setVoiceLiveTranscript({ ...destination, text });
     } catch {}
   }
 
@@ -378,6 +397,8 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     const offerLanguageChoice = usesDefaultParakeet;
     usesDefaultParakeet = false;
     const cloud = resources.voiceCloudStream;
+    const segments = liveSegments;
+    liveSegments = { samples: 0, text: "" };
     resources.voiceCloudStream = undefined;
     resources.voiceRecorder = undefined;
     resources.voiceAgentId = undefined;
@@ -416,8 +437,9 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         result = await voice.finishStream({ streamId: cloud.streamId });
       } else {
         if (chunks.length === 0) throw new Error(currentText().t("composer.voice.noSpeechRecorded"));
-        const audio = await recordingToWav(new Blob(chunks, { type: mimeType }));
-        result = await voice.transcribe({ audio });
+        const samples = await recordingToSamples(new Blob(chunks, { type: mimeType }));
+        const rest = await voice.transcribe({ audio: samplesToWav(samples.subarray(segments.samples)) });
+        result = { text: joinTranscriptText(segments.text, rest.text.trim()) };
       }
       if (!result.text.trim()) throw new Error(currentText().t("composer.voice.noSpeechDetected"));
       analytics.track("voice_transcription", {

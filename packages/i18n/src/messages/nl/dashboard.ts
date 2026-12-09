@@ -1,0 +1,30 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/dashboard";
+
+export const messages = {
+  "dashboard.page.title": "Dashboard",
+  "dashboard.page.openWindow": "Openen in nieuw venster",
+  "dashboard.page.empty": "Vraag een agent om een grafiek, een getal of een notitie aan het dashboard toe te voegen.",
+  "dashboard.card.options": "Opties voor {title}",
+  "dashboard.card.move": "{title} verplaatsen",
+  "dashboard.card.resize": "Grootte van {title} wijzigen",
+  "dashboard.card.askUpdate": "{agent} vragen om bij te werken",
+  "dashboard.card.remove": "Verwijderen",
+  "dashboard.card.chartUnavailable": "De grafiek kan niet worden getoond.",
+  "dashboard.card.autoUpdate": "Wordt automatisch bijgewerkt",
+  "dashboard.card.autoUpdateFailed": "De laatste automatische update is mislukt",
+  "dashboard.card.source": "{agent} · ‘{request}’",
+  "dashboard.size.small": "Klein",
+  "dashboard.size.wide": "Breed",
+  "dashboard.size.tall": "Hoog",
+  "dashboard.size.large": "Groot",
+  "dashboard.size.largeTall": "Groot, hoog",
+  "dashboard.size.full": "Volle breedte",
+  "dashboard.size.largeExtraTall": "Groot, extra hoog",
+  "dashboard.size.fullTall": "Volle breedte, hoog",
+  "dashboard.size.fullExtraTall": "Volle breedte, extra hoog",
+  "dashboard.error.change": "De wijziging aan het dashboard is niet opgeslagen.",
+  "dashboard.error.askUpdate": "Het verzoek om bij te werken is niet verzonden.",
+  "dashboard.error.tryAgain": "Probeer het opnieuw.",
+  "dashboard.askUpdate.prompt": "Werk de dashboardkaart ‘{title}’ (ID {id}) bij met actuele gegevens.",
+} as const satisfies PartialTranslation<typeof source>;

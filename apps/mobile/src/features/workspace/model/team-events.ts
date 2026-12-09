@@ -49,6 +49,22 @@ export function applyBrowserEvent(liveState: LiveWorkspaceStore, serverId: strin
   }
 }
 
+export function applyAgentError(liveState: LiveWorkspaceStore, serverId: string, event: WorkspaceTeamEvent): void {
+  if (event.type !== "error" || !event.agentId) return;
+  const { agentId, message, link, retry } = event;
+  liveState.update("agentErrors", (current) => {
+    const errors = current[serverId];
+    if (link || retry)
+      return {
+        ...current,
+        [serverId]: { ...errors, [agentId]: { message, ...(link ? { link } : {}), ...(retry ? { retry } : {}) } },
+      };
+    if (!errors?.[agentId]) return current;
+    const { [agentId]: _replaced, ...kept } = errors;
+    return { ...current, [serverId]: kept };
+  });
+}
+
 async function refreshAgentUsageLimits(queryClient: QueryClient, scope: QueryScope, serverId: string): Promise<void> {
   const filters = { queryKey: queryKeys.agentUsageLimits(scope, serverId), exact: true };
   const readInProgress = queryClient.isFetching(filters) > 0;
@@ -67,6 +83,10 @@ export function syncEventQueries(
   }
   applyTaskEvent(queryClient, scope, serverId, event);
   if (event.type === "runtime-snapshot") void refreshAgentUsageLimits(queryClient, scope, serverId);
+  if (event.type === "agent-voices-changed") {
+    queryClient.setQueryData(queryKeys.agentVoices(scope, serverId), event.agents);
+    return;
+  }
   if (event.type === "usage-changed") {
     queryClient.setQueryData<PlanLimits>(queryKeys.planLimits(scope, serverId), (current) =>
       current ? { ...current, usage: withUsageEvent(current.usage, event.usage) } : current,
@@ -116,6 +136,9 @@ export function syncEventQueries(
   }
   if (event.type === "library-folders-changed") {
     void queryClient.invalidateQueries({ queryKey: queryKeys.serverLibraryFolders(scope, serverId) });
+  }
+  if (event.type === "dashboard-changed") {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.serverDashboard(scope, serverId) });
   }
   if (event.type === "host-turn-limits-changed") {
     void queryClient.invalidateQueries({ queryKey: queryKeys.serverTurnLimits(scope, serverId) });

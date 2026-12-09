@@ -18,11 +18,13 @@ import type {
   BusyMessageModePreference,
   ChatBackgroundColor,
   ChatWindowTarget,
+  DashboardWindowTarget,
   DeleteHostedSiteInput,
   DeleteLibrarySkillsInput,
   DynamicIslandAction,
   DynamicIslandPreference,
   DynamicIslandPresentation,
+  DynamicIslandPublishWake,
   EmailWindowTarget,
   ExternalDestination,
   ExternalLinkPreference,
@@ -90,6 +92,7 @@ import {
   isDynamicIslandInteractive,
   isDynamicIslandPreference,
   isDynamicIslandPresentation,
+  isDynamicIslandPublishWake,
   isMemoryReviewInterval,
   isRemoteNetworkRoute,
   isSkillCategory,
@@ -189,6 +192,11 @@ export function parseEmailWindowTarget(input: unknown): EmailWindowTarget {
   return { serverId: requireString(input.serverId, "Server") };
 }
 
+export function parseDashboardWindowTarget(input: unknown): DashboardWindowTarget {
+  if (!isDynamicRecord(input)) throw new Error("A server is required.");
+  return { serverId: requireString(input.serverId, "Server") };
+}
+
 export function parseExternalLinkPreference(input: unknown): ExternalLinkPreference {
   const target = isDynamicRecord(input) ? decodeExternalLinkTarget(input.target) : null;
   if (!target) throw new Error("The external link setting is required.");
@@ -266,7 +274,13 @@ export function parseIdleRestartTarget(input: unknown): IdleRestartTarget {
   return input;
 }
 
-const APP_BEHAVIOR_SWITCHES = ["launchAtLogin", "keepRunningInBackground", "keepAwake", "keepAwakeOnBattery"] as const;
+const APP_BEHAVIOR_SWITCHES = [
+  "launchAtLogin",
+  "keepRunningInBackground",
+  "keepAwake",
+  "keepAwakeOnBattery",
+  "useGpu",
+] as const;
 
 export function parseAppBehaviorPreferenceChange(input: unknown): AppBehaviorPreferenceChange {
   const message = "The app behavior setting is required.";
@@ -282,7 +296,11 @@ export function parseAppBehaviorPreferenceChange(input: unknown): AppBehaviorPre
 }
 
 export function parseUpdatePreference(input: unknown): UpdatePreferenceChange {
-  return parseSwitches(input, ["autoDownload", "allowRemoteUpdates", "autoInstall"], "Update preference is required.");
+  return parseSwitches(
+    input,
+    ["autoDownload", "allowRemoteUpdates", "autoInstall", "earlyAccess"],
+    "Update preference is required.",
+  );
 }
 
 export function parseHostUpdateSettings(input: unknown): HostUpdateSettingsChange {
@@ -330,6 +348,11 @@ export function parseDynamicIslandInteractive(input: unknown): SetDynamicIslandI
 export function parseDynamicIslandPresentation(input: unknown): DynamicIslandPresentation {
   if (!isDynamicIslandPresentation(input)) throw new Error("Dynamic Island presentation is invalid.");
   return input;
+}
+
+export function parseDynamicIslandPublishWake(input: unknown): DynamicIslandPublishWake {
+  if (isDynamicIslandPublishWake(input)) return input;
+  throw new Error("Dynamic Island publish wake is invalid.");
 }
 
 export function parseDynamicIslandAction(input: unknown): DynamicIslandAction {

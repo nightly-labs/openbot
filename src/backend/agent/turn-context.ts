@@ -1,17 +1,17 @@
 import { AGENT_INSTRUCTION_FILE_NAMES } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import {
-  COMPACTION_LANGUAGE_REMINDER,
+  agentContextUpdate,
   type InstructionsFileText,
   instructionsFileUpdate,
   MEMORY_OFF_UPDATE,
   type MemoryContext,
   memoryContextUpdate,
-  NATURAL_TURN_REMINDER,
   type SectionTeammates,
   savedLoginsUpdate,
   sectionTeammatesUpdate,
 } from "./developer-instructions";
+import { COMPACTION_LANGUAGE_REMINDER, NATURAL_TURN_REMINDER } from "./openbot-personality";
 
 export class TurnContext {
   readonly #memories = new Map<string, { current: MemoryContext; delivered: MemoryContext | null }>();
@@ -24,6 +24,7 @@ export class TurnContext {
     { current: InstructionsFileText | null; delivered: InstructionsFileText | null | undefined }
   >();
   readonly #savedLogins = new Map<string, { current: boolean; delivered: boolean | undefined }>();
+  readonly #agentContexts = new Map<string, { current: string; delivered: string | undefined }>();
   readonly #styleReminders = new Set<string>();
   readonly #memoryOff = new Set<string>();
   readonly #stopNotes = new Map<string, string>();
@@ -48,6 +49,11 @@ export class TurnContext {
       const logins = this.#savedLogins.get(threadId);
       if (logins) logins.current = params.savedLogins;
       else this.#savedLogins.set(threadId, { current: params.savedLogins, delivered: resume ? undefined : false });
+    }
+    if (isDynamicRecord(params) && isString(params.agentContext)) {
+      const context = this.#agentContexts.get(threadId);
+      if (context) context.current = params.agentContext;
+      else this.#agentContexts.set(threadId, { current: params.agentContext, delivered: undefined });
     }
     if (isDynamicRecord(params) && "instructionsFile" in params) {
       const file = readInstructionsFile(params.instructionsFile);
@@ -74,10 +80,12 @@ export class TurnContext {
     const teammates = this.#teammates.get(threadId);
     const file = this.#instructionsFiles.get(threadId);
     const logins = this.#savedLogins.get(threadId);
+    const context = this.#agentContexts.get(threadId);
     const blocks = command
       ? []
       : [
           stopNote ?? null,
+          context ? agentContextUpdate(context.delivered, context.current) : null,
           memory ? memoryContextUpdate(memory.delivered, memory.current) : null,
           this.#memoryOff.has(threadId) ? MEMORY_OFF_UPDATE : null,
           teammates ? sectionTeammatesUpdate(teammates.delivered, teammates.current) : null,
@@ -95,6 +103,7 @@ export class TurnContext {
     if (teammates) teammates.delivered = command ? undefined : teammates.current;
     if (file) file.delivered = command ? undefined : file.current;
     if (logins) logins.delivered = command ? undefined : logins.current;
+    if (context) context.delivered = command ? undefined : context.current;
     return blocks;
   }
 
@@ -107,6 +116,8 @@ export class TurnContext {
     if (file) file.delivered = undefined;
     const logins = this.#savedLogins.get(threadId);
     if (logins) logins.delivered = undefined;
+    const context = this.#agentContexts.get(threadId);
+    if (context) context.delivered = undefined;
     if (this.#reminded.delete(threadId)) this.#compacted.add(threadId);
   }
 
@@ -120,6 +131,7 @@ export class TurnContext {
     this.#teammates.delete(threadId);
     this.#instructionsFiles.delete(threadId);
     this.#savedLogins.delete(threadId);
+    this.#agentContexts.delete(threadId);
     this.#styleReminders.delete(threadId);
     this.#memoryOff.delete(threadId);
     this.#stopNotes.delete(threadId);

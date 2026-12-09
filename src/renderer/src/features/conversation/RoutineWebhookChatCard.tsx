@@ -73,9 +73,9 @@ export function createChatWebhookRoutines(source: () => { api: EventRoutinesApi;
         ? current.api
         : undefined;
     },
-    (connected) =>
+    (status) =>
       setState((draft) => {
-        draft.connected = connected;
+        draft.connected = status.connected;
       }),
   );
   return {

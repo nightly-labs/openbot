@@ -104,6 +104,7 @@ export const measureTree = Effect.fn("StorageUsage.measureTree")(function* (
   if (Result.isFailure(resolved) || resolved.success === null) return { bytes: 0, complete: true };
   const start = resolved.success;
   const pending = [start];
+  const countedLinks = new Set<string>();
   let bytes = 0;
   let entries = 0;
   while (pending.length) {
@@ -118,13 +119,37 @@ export const measureTree = Effect.fn("StorageUsage.measureTree")(function* (
       else if (child.isFile()) files.push(path);
     }
     for (let index = 0; index < files.length; index += STAT_BATCH)
-      for (const size of yield* Effect.forEach(files.slice(index, index + STAT_BATCH), fileSize, {
+      for (const file of yield* Effect.forEach(files.slice(index, index + STAT_BATCH), treeFile, {
         concurrency: STAT_BATCH,
-      }))
-        bytes += size;
+      })) {
+        if (file.linkId !== null) {
+          if (countedLinks.has(file.linkId)) continue;
+          countedLinks.add(file.linkId);
+        }
+        bytes += file.bytes;
+      }
   }
   return { bytes, complete: true };
 });
+
+interface TreeFile {
+  bytes: number;
+  linkId: string | null;
+}
+
+const NO_TREE_FILE: TreeFile = { bytes: 0, linkId: null };
+
+const treeFile = Effect.fn("StorageUsage.treeFile")((path: string) =>
+  storedIO(() => lstat(path, { bigint: true })).pipe(
+    Effect.map(
+      (info): TreeFile =>
+        info.isFile()
+          ? { bytes: Number(info.blocks * 512n), linkId: info.nlink > 1n ? `${info.dev}:${info.ino}` : null }
+          : NO_TREE_FILE,
+    ),
+    Effect.catch(() => Effect.succeed(NO_TREE_FILE)),
+  ),
+);
 
 const fileSize = Effect.fn("StorageUsage.fileSize")((path: string) =>
   storedIO(() => lstat(path)).pipe(

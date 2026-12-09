@@ -11,7 +11,7 @@ import { createMemo, createSignal } from "solid-js";
 import type { AgentProfile } from "../../../data";
 import { currentText } from "../../../text";
 import { teamMemberName } from "../../team/TeamPersonAvatar";
-import { sidebarSectionResolver, sortByLayoutOrder } from "../sidebar-agent-order";
+import { sidebarSectionResolver, sidebarUnreadGroupIds, sortByLayoutOrder } from "../sidebar-agent-order";
 import {
   SIDEBAR_NO_LIST_FILTER,
   type SidebarChatFacts,
@@ -20,7 +20,7 @@ import {
   sidebarChatMatchesFilter,
   sidebarListFilterIsSet,
 } from "../sidebar-list-filter";
-import { sidebarPinnedItemKey } from "../sidebar-pins";
+import { type SidebarPinnedItem, sidebarPinnedItemKey } from "../sidebar-pins";
 import type { ResolvedPinnedItem, SidebarChatItem, SidebarProps } from "../sidebar-types";
 
 function sidebarChatActivity(at: string | null | undefined): number {
@@ -44,6 +44,7 @@ export function createSidebarDataStore(deps: {
     props.pinnedItems.filter((item) => item.kind === "agent" || item.kind === "channel"),
   );
   const pinnedKeys = createMemo(() => new Set(chatPinnedItems().map(sidebarPinnedItemKey)));
+  const folderPinKeys = createMemo(() => new Set((props.folderPinnedItems ?? []).map(sidebarPinnedItemKey)));
   const agentById = createMemo(() => new Map(props.agents.map((agent) => [agent.id, agent])));
   const userHiddenAt = createMemo(
     () => new Map((props.userHiddenAgents ?? []).map((entry) => [entry.agentId, entry.hiddenAt])),
@@ -189,8 +190,9 @@ export function createSidebarDataStore(deps: {
     return heldUnreadKey;
   });
   const unreadIds = createMemo(() => new Set(unreadKey() ? unreadKey().split("\n") : []));
+  const unreadGroupIds = createMemo(() => sidebarUnreadGroupIds(props.layout, unreadIds()));
   const chatInUnreadGroup = (chatId: string) =>
-    chatOrder() === "unread-group" && unreadIds().has(chatId) && !chatWaits(chatId);
+    chatOrder() === "unread-group" && unreadGroupIds().has(chatId) && !chatWaits(chatId);
   const filteredAgents = createMemo(() =>
     listedAgents().filter((agent) => !chatWaits(agent.id) && !chatInUnreadGroup(agent.id) && chatShown(agent.id)),
   );
@@ -339,8 +341,24 @@ export function createSidebarDataStore(deps: {
       const sectionId = sectionOf(item.id);
       groups.set(sectionId, [...(groups.get(sectionId) ?? []), item]);
     }
+    for (const [sectionId, items] of groups)
+      if (customSectionById().has(sectionId)) groups.set(sectionId, folderPinnedFirst(items));
     return groups;
   });
+
+  function itemIsFolderPinned(item: SidebarChatItem): boolean {
+    return folderPinKeys().has(sidebarPinnedItemKey({ kind: item.kind, id: item.id }));
+  }
+
+  function folderPinnedFirst(items: SidebarChatItem[]): SidebarChatItem[] {
+    const pinned = items.filter(itemIsFolderPinned);
+    if (pinned.length === 0) return items;
+    return [...pinned, ...items.filter((item) => !itemIsFolderPinned(item))];
+  }
+
+  function chatIsFolderPinned(ref: SidebarPinnedItem): boolean {
+    return folderPinKeys().has(sidebarPinnedItemKey(ref)) && customSectionById().has(assignedSectionId(ref.id));
+  }
   const folderParents = createMemo(() => sidebarFolderParents(props.layout));
   const foldersWithShownChats = createMemo(() => {
     if (!listFiltered()) return null;
@@ -505,6 +523,7 @@ export function createSidebarDataStore(deps: {
     assignedSectionId,
     agentById,
     channelById,
+    chatIsFolderPinned,
     chatIsUnread,
     chatKind,
     chatName,

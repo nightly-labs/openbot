@@ -8,7 +8,8 @@ import { syncAppearance } from "./appearance-choice";
 import "./dev-worktree";
 import { createRemoteChatContent, RemoteChatContentProvider } from "./features/servers/remote-chat-content";
 import { WindowBackdropBubbles } from "./features/window/backdrop-bubbles";
-import { readChatWindowTarget, readEmailWindowTarget } from "./features/window/chat-window";
+import { readChatWindowTarget, readDashboardWindowTarget, readEmailWindowTarget } from "./features/window/chat-window";
+import { syncWindowButtonsScale } from "./interface-size";
 import { syncLogoColor } from "./logo-color";
 import { startRendererTiming } from "./renderer-timing";
 import "./styles.css";
@@ -27,6 +28,7 @@ if (__OPENBOT_PERF_PROBES__) {
 installPointerFocusGuard();
 syncAppearance({ windowGlass: true });
 syncLogoColor();
+syncWindowButtonsScale();
 startActionSounds();
 startRendererTiming();
 
@@ -37,6 +39,7 @@ render(
         <App
           chatWindow={readChatWindowTarget(window.location.search)}
           emailWindow={readEmailWindowTarget(window.location.search)}
+          dashboardWindow={readDashboardWindowTarget(window.location.search)}
         />
       </WindowBackdropBubbles>
     </RemoteChatContentProvider>

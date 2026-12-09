@@ -290,6 +290,10 @@ export const messages = {
   "routine.webhook.urlPending": "Creazione dell'endpoint…",
   "routine.webhook.urlPendingOffline": "Verrà mostrato quando l'host si connette al relay.",
   "routine.webhook.relayOffline": "L'host è offline. Le richieste a questo endpoint falliscono finché non si connette.",
+  "routine.webhook.hostRemoved":
+    "Questo OpenBot è stato rimosso dal tuo account, quindi questo endpoint non funziona più. Ricollegalo per ottenere un nuovo endpoint e dallo al mittente.",
+  "routine.webhook.connectAgain": "Ricollega",
+  "routine.webhook.connectAgainFailed": "Impossibile ricollegare questo OpenBot. Riprova.",
   "routine.webhook.events": "Eventi",
   "routine.webhook.filterEvents": "Filtra gli eventi",
   "routine.webhook.eventsAll": "Tutti gli eventi",
@@ -343,6 +347,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "Esegui una volta all'apertura di OpenBot",
   "routine.settings.runInThread": "Esegui in un thread separato",
   "routine.settings.runInSaveFailed": "La routine è salvata, ma la sua impostazione del thread separato no. Riprova.",
+  "routine.settings.checkScript.label": "Script di controllo",
+  "routine.settings.checkScript.help":
+    "Prima di ogni esecuzione pianificata, OpenBot esegue questo script dalla cartella degli script dell'agente. Se lo script non trova nulla di nuovo, l'esecuzione termina senza il modello.",
+  "routine.settings.checkScript.remove": "Rimuovi script",
+  "routine.settings.checkScript.removeFailed": "Lo script di controllo non è stato rimosso. Riprova.",
   "routine.settings.resultDestination": "Invia le risposte a",
   "routine.settings.resultDestination.none": "Solo questa chat",
   "routine.settings.resultDestination.place": "{connection} · {place}",
@@ -355,4 +364,12 @@ export const messages = {
   "routine.settings.discardDescription": "Le modifiche non salvate a questa routine andranno perse.",
   "routine.settings.discardConfirm": "Scarta le modifiche",
   "routine.settings.keepEditing": "Continua a modificare",
+  "routine.webhook.domainUse": "Usa il tuo dominio",
+  "routine.webhook.domainChange": "Cambia dominio",
+  "routine.webhook.domainLabel": "Dominio del webhook",
+  "routine.webhook.domainPlaceholder": "hooks.example.com",
+  "routine.webhook.domainHint":
+    "Un proxy su questo dominio deve inviare ogni richiesta senza modifiche a hooks.openbot.run. Tutti gli endpoint webhook di questo server lo usano. Lascia vuoto per usare quello predefinito.",
+  "routine.webhook.domainChecking": "Verifica del dominio…",
+  "routine.webhook.domainFailed": "Impossibile salvare il dominio.",
 } as const satisfies PartialTranslation<typeof source>;

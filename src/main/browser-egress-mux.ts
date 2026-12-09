@@ -10,8 +10,20 @@ import {
   encodeBrowserEgressControl,
   encodeBrowserEgressData,
 } from "@openbot/contracts/team-protocol/browser-egress-v1";
+import type { TeamWebRtcBridge } from "./team-webrtc-bridge";
 
 export type BrowserEgressFrame = string | ArrayBuffer;
+
+type BrowserEgressPeerEvent = "egressOpen" | "egressClosed" | "disconnected";
+type BrowserEgressPeerListener = (peerId: string) => void;
+type BrowserEgressDataListener = (peerId: string, data: BrowserEgressFrame) => void;
+
+export interface BrowserEgressBridge extends Pick<TeamWebRtcBridge, "openEgress" | "closeEgress" | "sendEgress"> {
+  on(event: BrowserEgressPeerEvent, listener: BrowserEgressPeerListener): void;
+  on(event: "egressData", listener: BrowserEgressDataListener): void;
+  off(event: BrowserEgressPeerEvent, listener: BrowserEgressPeerListener): void;
+  off(event: "egressData", listener: BrowserEgressDataListener): void;
+}
 
 export interface BrowserEgressRequest {
   stream: BrowserEgressStream;

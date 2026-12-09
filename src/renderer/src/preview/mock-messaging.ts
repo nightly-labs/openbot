@@ -4,8 +4,10 @@ import {
   type MessagingDesktopApi,
   type MessagingPlatform,
   type MessagingRole,
+  parseWhatsAppAgentToken,
   parseWhatsAppPhoneNumber,
   type StartWhatsAppLinkInput,
+  WHATSAPP_AGENT_LIMIT,
   type WhatsAppAccount,
   type WhatsAppGroup,
   type WhatsAppLinkState,
@@ -13,7 +15,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { clone } from "./mock-support";
 
-type WorkspacePlatform = Exclude<MessagingPlatform, "telegram" | "whatsapp">;
+type WorkspacePlatform = Exclude<MessagingPlatform, "telegram" | "whatsapp" | "whatsapp-agent">;
 
 const PREVIEW_WORKSPACE = {
   slack: (count: number) => ({
@@ -103,6 +105,9 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     if (!current) throw new Error(sourceText("error.messaging.notConnected"));
     chats.set(workspaceId, { ...current, ...update });
   };
+  const agentChats = new Map<string, MessagingConnection>();
+  const agentWorkspaceId = (token: string) =>
+    `wa-preview-${[...token].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7).toString(16)}`;
   const numbers = new Map<string, MessagingConnection>();
   const accounts = new Map<string, WhatsAppAccount>();
   let whatsappOrchestrator: string | null = null;
@@ -273,12 +278,23 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
       const current = account(workspaceId);
       const id = sender.kind === "contact" ? parseWhatsAppPhoneNumber(sender.id) : sender.id;
       if (!id) throw new Error("A messaging request is invalid.");
+      if (sender.kind === "contact" && id.startsWith("0"))
+        throw new Error(sourceText("error.messaging.whatsappNumberNotFound"));
       const others = current.allowedSenders.filter((allowed) => allowed.id !== id);
       if (others.length >= MESSAGING_LIMITS.allowedSenders)
         throw new Error(sourceText("error.messaging.whatsappTooManySenders"));
       accounts.set(workspaceId, {
         ...current,
-        allowedSenders: [...others, { id, kind: sender.kind, name: sender.name.trim() || id, readOnly: false }],
+        allowedSenders: [
+          ...others,
+          {
+            id,
+            kind: sender.kind,
+            name: sender.name.trim() || id,
+            readOnly: false,
+            ...(sender.kind === "group" ? { everyMessage: false } : {}),
+          },
+        ],
       });
     },
     removeWhatsAppSender: async ({ workspaceId, senderId }) => {
@@ -319,9 +335,47 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
       accounts.set(workspaceId, {
         ...current,
         allowedSenders: current.allowedSenders.map((sender) =>
-          sender.id === senderId ? { ...sender, readOnly } : sender,
+          sender.id === senderId
+            ? { ...sender, readOnly, ...(readOnly && sender.kind === "group" ? { everyMessage: false } : {}) }
+            : sender,
         ),
       });
+    },
+    setWhatsAppGroupEveryMessage: async ({ workspaceId, groupId, everyMessage }) => {
+      const current = account(workspaceId);
+      if (!current.allowedSenders.some((sender) => sender.id === groupId && sender.kind === "group"))
+        throw new Error(sourceText("error.messaging.whatsappSenderNotFound"));
+      accounts.set(workspaceId, {
+        ...current,
+        allowedSenders: current.allowedSenders.map((sender) =>
+          sender.id === groupId ? { ...sender, everyMessage, ...(everyMessage ? { readOnly: false } : {}) } : sender,
+        ),
+      });
+    },
+    getWhatsAppAgentOverview: async () => clone({ connections: [...agentChats.values()] }),
+    connectWhatsAppAgent: async ({ token, agentId, replaceWorkspaceId }) => {
+      const key = parseWhatsAppAgentToken(token);
+      if (!key) throw new Error(sourceText("error.messaging.whatsappAgentTokenRefused"));
+      const workspaceId =
+        replaceWorkspaceId && agentChats.has(replaceWorkspaceId) ? replaceWorkspaceId : agentWorkspaceId(key);
+      if (!agentChats.has(workspaceId) && agentChats.size >= WHATSAPP_AGENT_LIMIT)
+        throw new Error(sourceText("error.messaging.whatsappAgentLimit"));
+      agentChats.set(workspaceId, {
+        workspaceId,
+        platform: "whatsapp-agent",
+        enabled: true,
+        state: "connected",
+        workspaceName: "WhatsApp agent",
+        botUserId: "agent",
+        missingScopes: [],
+        retryAt: null,
+        credentials: "saved",
+        orchestratorAgentId: agentId,
+      });
+      return { workspaceId };
+    },
+    disconnectWhatsAppAgent: async ({ workspaceId }) => {
+      agentChats.delete(workspaceId);
     },
   };
   const overview = { slack: api.getSlackOverview, discord: api.getDiscordOverview, telegram: api.getTelegramOverview };
@@ -377,5 +431,9 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     hostSetWhatsAppWorkingMessage: (input) => api.setWhatsAppWorkingMessage(input),
     hostSetWhatsAppStatusReactions: (input) => api.setWhatsAppStatusReactions(input),
     hostSetWhatsAppSenderReadOnly: (input) => api.setWhatsAppSenderReadOnly(input),
+    hostSetWhatsAppGroupEveryMessage: (input) => api.setWhatsAppGroupEveryMessage(input),
+    hostGetWhatsAppAgentOverview: () => api.getWhatsAppAgentOverview(),
+    hostConnectWhatsAppAgent: (input) => api.connectWhatsAppAgent(input),
+    hostDisconnectWhatsAppAgent: (input) => api.disconnectWhatsAppAgent(input),
   };
 }

@@ -19,11 +19,20 @@ export function sidebarSectionResolver(layout: SidebarLayoutSnapshot): (chatId: 
   };
 }
 
+export function sidebarUnreadGroupIds(
+  layout: SidebarLayoutSnapshot,
+  unreadIds: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const sectionOf = sidebarSectionResolver(layout);
+  return new Set([...unreadIds].filter((chatId) => sectionOf(chatId) === SIDEBAR_UNASSIGNED_SECTION_ID));
+}
+
 export function sidebarAgentOrder<T extends { id: string }>(
   agents: readonly T[],
   view: {
     layout: SidebarLayoutSnapshot;
     pinnedItems: readonly SidebarPinnedItem[];
+    folderPinnedItems?: readonly SidebarPinnedItem[] | undefined;
     hiddenAgentIds: ReadonlySet<string>;
   },
 ): T[] {
@@ -41,6 +50,10 @@ export function sidebarAgentOrder<T extends { id: string }>(
     view.layout.agentOrder,
   );
   const sectionOf = sidebarSectionResolver(view.layout);
+  const customSectionIds = new Set(view.layout.sections.map((section) => section.id));
+  const folderPinnedIds = new Set(
+    (view.folderPinnedItems ?? []).flatMap((ref) => (ref.kind === "agent" ? [ref.id] : [])),
+  );
   const bySection = new Map<string, T[]>();
   for (const agent of listed) {
     const sectionId = sectionOf(agent.id);
@@ -53,5 +66,13 @@ export function sidebarAgentOrder<T extends { id: string }>(
     view.layout.agentOrder,
   );
   const sectionIds = [...new Set([...view.layout.order, ...bySection.keys()])];
-  return [...pinned, ...sectionIds.flatMap((sectionId) => bySection.get(sectionId) ?? []), ...hidden];
+  const sectionAgents = (sectionId: string) => {
+    const group = bySection.get(sectionId) ?? [];
+    if (!customSectionIds.has(sectionId) || folderPinnedIds.size === 0) return group;
+    return [
+      ...group.filter((agent) => folderPinnedIds.has(agent.id)),
+      ...group.filter((agent) => !folderPinnedIds.has(agent.id)),
+    ];
+  };
+  return [...pinned, ...sectionIds.flatMap(sectionAgents), ...hidden];
 }

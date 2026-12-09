@@ -1,6 +1,8 @@
 import type { CentralAuthUser } from "@openbot/contracts/ipc";
-import { isBoolean, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
+import type { HostListCache } from "@openbot/team-client/remote-directory";
 import { decodeSharingEnabled, PRESENCE_KEY, type PresenceAck, SHARING_ENABLED_KEY } from "./client-browser-messages";
+import { isStoredValue } from "./x-messages";
 
 export const SESSION_KEY = "openbot.session.v1";
 const DEVICE_KEY = "openbot.device.v1";
@@ -10,6 +12,8 @@ const HOST_PROTOCOL_PREFIX = "openbot.host-protocol.v1:";
 const OPEN_CHAT_KEY = "openbot.open-chat.v1";
 const X_CHATS_KEY = "openbot.x-chats.v1";
 const X_CHATS_KEPT = 20;
+const HOST_LIST_KEY = "openbot.host-list.v1";
+const HOST_LIST_TTL_MS = 15 * 60_000;
 
 let area: chrome.storage.StorageArea | null = null;
 
@@ -48,7 +52,30 @@ export function saveSession(session: ExtensionSession): Promise<void> {
 }
 
 export function clearSession(): Promise<void> {
-  return local().remove([SESSION_KEY, SERVER_KEY, OPEN_CHAT_KEY, X_CHATS_KEY]);
+  return local().remove([SESSION_KEY, SERVER_KEY, OPEN_CHAT_KEY, X_CHATS_KEY, HOST_LIST_KEY]);
+}
+
+function listsHosts(body: unknown): boolean {
+  return isDynamicRecord(body) && Array.isArray(body.hosts) && body.hosts.length > 0;
+}
+
+export function hostListCache(accountId: string): HostListCache {
+  return {
+    read: async () => {
+      const value = (await local().get(HOST_LIST_KEY))[HOST_LIST_KEY];
+      if (!isDynamicRecord(value) || value.accountId !== accountId || !isNumber(value.at)) return null;
+      const age = Date.now() - value.at;
+      return age >= 0 && age < HOST_LIST_TTL_MS && listsHosts(value.body) ? value.body : null;
+    },
+    write: async (body) => {
+      if (!listsHosts(body) || !isStoredValue(body)) return;
+      await local().set({ [HOST_LIST_KEY]: { accountId, at: Date.now(), body } });
+    },
+  };
+}
+
+export function forgetHostList(): Promise<void> {
+  return local().remove(HOST_LIST_KEY);
 }
 
 export interface ChatToOpen {

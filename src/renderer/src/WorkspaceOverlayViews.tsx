@@ -250,7 +250,11 @@ export function ServerSettingsOverlay(
         }
         hostUpdate={
           remoteUpdateServer(props.server)
-            ? { ...props.hostUpdate, canManage: serverRoleCanAdminister(props.server) }
+            ? {
+                ...props.hostUpdate,
+                canManage: serverRoleCanAdminister(props.server),
+                earlyAccess: serverCanAdminister(props.server, "host-update-early-access-v1"),
+              }
             : undefined
         }
       />

@@ -58,7 +58,8 @@ Decided by the developer on 2026-11-25:
 `POST /v1/watch/request` (`WATCH_RELAY_PATH`), header `Authorization: Bearer <watch ticket>`,
 JSON body `WatchRelayHttpRequest { v: 1, ts, sealed, proof }`, at most `WATCH_RELAY_BODY_BYTES_LIMIT`.
 
-1. Signal checks the ticket (signature, `aud`, `exp`, revoked auth epoch), the clock, and the proof:
+1. Signal checks the ticket (signature, `aud`, `exp`, revoked auth epoch, revoked membership), the
+   clock, and the proof:
    ECDSA P-256 SHA-256 (IEEE P1363, 64 bytes) by `clientPublicKey` over
    `watchProofMessage(hostId, jti, watchSealedDigest(sealed), ts)`.
 2. Rate limits: 60 requests per minute for each watch session, 120 for each IP address.
@@ -238,7 +239,7 @@ app, and it works when the phone app is closed.
   app, and the release build uses the signing of the phone app, because the Data Layer connects only
   apps with the same package and signature. The version code is `100_000_000` plus the version code
   of the phone app ([versionCode ranges](../../apps/mobile/README.md#github-actions-google-play-release)). The EAS profile `wear-production` builds the AAB, and the Fastlane lane `wear`
-  uploads it to `wear:qa` (internal) or `wear:alpha`. `com.google.android.wearable.standalone` is
+  uploads it to `wear:internal` (internal) or `wear:alpha`. `com.google.android.wearable.standalone` is
   `false`, because the watch pairs only through the Android app.
 - Phone side: the Android part of the native module `OpenBotWatch`
   (`apps/mobile/modules/watch/android`) has the same JavaScript API as the iOS part.

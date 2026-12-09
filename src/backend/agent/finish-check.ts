@@ -1,5 +1,6 @@
 import type { ConversationMessage, ConversationPlan, ConversationTraceStep } from "@openbot/contracts/ipc";
 import { Schema } from "effect";
+import { ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 
 export const FINISH_CHECK_DEADLINE_MS = 30_000;
 
@@ -31,11 +32,19 @@ interface FinishCheckStep extends ConversationTraceStep {
   result?: string | undefined;
 }
 
+export const ROUTINE_RUN_AUTHOR = "routine run";
+
+export interface FinishCheckChatLine {
+  author: ConversationMessage["author"] | typeof ROUTINE_RUN_AUTHOR;
+  text: string;
+}
+
 export interface FinishCheckInput {
   request: readonly string[];
+  requestFromUser?: boolean;
   replies?: readonly string[];
-  later?: readonly Pick<ConversationMessage, "author" | "text">[];
-  context: readonly Pick<ConversationMessage, "author" | "text">[];
+  later?: readonly FinishCheckChatLine[];
+  context: readonly FinishCheckChatLine[];
   steps: readonly FinishCheckStep[];
   plan: ConversationPlan | null;
   answer: string;
@@ -105,18 +114,30 @@ export function completedFormLine(message: Pick<ConversationMessage, "questionPr
   );
   const secret = answered.some((question) => question.isSecret);
   if (answered.length === 0 || (block?.apiKey && !secret)) return null;
-  const status = block?.apiKey || block?.vault ? "saved" : block?.location ? "shared" : "answered";
+  const status = block?.health
+    ? block.health.action === "read"
+      ? "shared"
+      : block.state.outcome
+        ? "saved"
+        : "not saved"
+    : block?.apiKey || block?.vault
+      ? "saved"
+      : block?.location
+        ? "shared"
+        : "answered";
   const kind = block?.apiKey
     ? "API key form"
     : block?.vault
       ? "Vault form"
       : block?.location
         ? "location form"
-        : !block
-          ? "question"
-          : secret
-            ? "secure form"
-            : "form";
+        : block?.health
+          ? "Apple Health form"
+          : !block
+            ? "question"
+            : secret
+              ? "secure form"
+              : "form";
   const title = block && "title" in block.spec && block.spec.title ? ` "${oneLine(block.spec.title)}"` : "";
   const fields = answered.map((question) => oneLine(question.header)).join(", ");
   return `${status}: ${kind}${title} (${fields})`;
@@ -152,6 +173,13 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   const forms = completedFormLines(input.completedForms ?? []);
   const answer = answerPart(input.answer.trim(), ANSWER_CHARACTERS);
   const partShown = answer.includes(MIDDLE_LEFT_OUT) || earlier.some((line) => line.includes(MIDDLE_LEFT_OUT));
+  const resultsShortened = shownTools.some(
+    (step) => !step.failed && step.result !== undefined && oneLine(step.result).length > RESULT_CHARACTERS,
+  );
+  const routineRunShown = [...(input.later ?? []), ...input.context.slice(-FINISH_CHECK_CONTEXT_MESSAGES)].some(
+    (message) => message.author === ROUTINE_RUN_AUTHOR,
+  );
+  const routineToolUsed = tools.some((step) => step.tool?.includes("routine"));
   return [
     `${FINISH_CHECK_MARKER}. You check whether an AI agent finished the user's request. You do not do the work, and you do not talk to the user. Answer with one JSON object only.`,
     "",
@@ -188,6 +216,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
           "</context>",
         ]
       : []),
+    ...(routineRunShown
+      ? [
+          `A "${ROUTINE_RUN_AUTHOR}" line is the task of one of the agent's routines, not a message from the user. It is not part of the request: do not tell the agent to do what it says.`,
+        ]
+      : []),
     ...earlier,
     ...forms,
     "",
@@ -198,6 +231,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
           "<tool-steps>",
           ...shownTools.map(stepLine),
           "</tool-steps>",
+          ...(resultsShortened
+            ? [
+                `OpenBot shortened each tool result that is longer than ${RESULT_CHARACTERS} characters for this check. A shortened result does not show that the output of the tool was cut off. Do not tell the agent to run a step again only to show more of its result.`,
+              ]
+            : []),
         ]),
     ...(plan.length > 0 ? ["", "The agent's plan:", ...plan] : []),
     "",
@@ -232,10 +270,15 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
         ]
       : []),
     'When the request names a number of items or asks for all or each of a list, compare that number with the items that the agent finished. Fewer is "continue". When the agent stops after a part, such as a batch, and asks whether to go on with work that the request already asked for, choose "continue", not "user".',
+    ...(input.requestFromUser && (routineRunShown || routineToolUsed)
+      ? [
+          `The request is from the user, not a routine run. Do not tell the agent to call ${ROUTINE_NO_UPDATE_TOOL} or ${ROUTINE_REPORT_FAILURE_TOOL}: they work only in a routine run.`,
+        ]
+      : []),
     'Do not ask for more than the request asked for. Do not choose "continue" for extra polish, a nice-to-have, or a risky action. When you are not sure whether the request asked for more work, choose "done".',
     ...(earlier.length > 0
       ? [
-          "Judge the earlier answers and the last answer together. When the agent did or checked what an earlier check said, or showed that it was not needed, do not ask for it again, also not in different words.",
+          "Judge the earlier answers and the last answer together. When the agent did or checked what an earlier check said, or showed that it was not needed, do not ask for it again, also not in different words. Do not ask again for a step that the agent already did, unless a later change of the agent makes it necessary again.",
         ]
       : []),
     ...(forms.length > 0
@@ -252,4 +295,12 @@ export function finishCheckGap(result: FinishCheckResult): string | null {
   if (result.verdict !== "continue") return null;
   const missing = result.missing?.trim();
   return missing ? clip(missing, MISSING_CHARACTERS) : null;
+}
+
+const ROUTINE_ONLY_TOOL_NAME = new RegExp(
+  `(?<![A-Za-z0-9])(?:${ROUTINE_NO_UPDATE_TOOL}|${ROUTINE_REPORT_FAILURE_TOOL})(?![A-Za-z0-9_])`,
+);
+
+export function namesRoutineOnlyTool(gap: string): boolean {
+  return ROUTINE_ONLY_TOOL_NAME.test(gap);
 }

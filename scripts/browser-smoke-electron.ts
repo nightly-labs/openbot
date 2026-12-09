@@ -36,6 +36,9 @@ const actionNavigationReleased = new Promise<void>((resolve) => {
 });
 let browserToolCall = 0;
 let stuckTakeoverLoads = 0;
+let slowScriptDelayMs = 0;
+let slowScriptsSent = 0;
+let onSlowScriptSent = (): void => {};
 const recordedIdentityAgents: Record<string, string> = {};
 
 interface PersistenceSnapshot {
@@ -49,6 +52,20 @@ const stalledResponses: ServerResponse[] = [];
 
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
+  if (url.pathname === "/slow-script-page") {
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(`<main></main><script src="/slow-script.js${url.search}"></script>`);
+    return;
+  }
+  if (url.pathname === "/slow-script.js") {
+    response.setHeader("content-type", "text/javascript; charset=utf-8");
+    setTimeout(() => {
+      response.end("document.querySelector('main').textContent = 'Account name';");
+      slowScriptsSent += 1;
+      onSlowScriptSent();
+    }, slowScriptDelayMs);
+    return;
+  }
   if (url.pathname === "/takeover-stuck") {
     stuckTakeoverLoads += 1;
     response.setHeader("content-type", "text/html; charset=utf-8");
@@ -144,6 +161,16 @@ const server = createServer((request, response) => {
       "content-disposition": 'attachment; filename="openbot-smoke.txt"',
     });
     response.end("local download");
+    return;
+  }
+  if (url.pathname === "/stalled-download") {
+    response.writeHead(200, {
+      "content-type": "application/octet-stream",
+      "content-length": "1048576",
+      "content-disposition": 'attachment; filename="openbot-stalled.bin"',
+    });
+    response.write("stalled download");
+    setTimeout(() => response.destroy(), 30_000).unref();
     return;
   }
   if (url.pathname === "/settle") {
@@ -507,6 +534,9 @@ const server = createServer((request, response) => {
 });
 
 const HANG_LIMIT_MS = 10 * 60_000;
+const pendingSteps = new Set<string>();
+const STALLED_DOWNLOAD_MS = 5_000;
+const SLOW_SCRIPT_MS = 40_000;
 
 const SCENARIOS = [
   "identity",
@@ -520,10 +550,12 @@ const SCENARIOS = [
   "live-view",
   "secret-handoff",
   "popups",
+  "agent-tab-background",
   "redirect-navigation",
   "stalled-open",
   "cookie-banner",
   "takeover-stuck-page",
+  "slow-script-page",
 ];
 
 void main().catch((error) => {
@@ -553,6 +585,12 @@ async function main(): Promise<void> {
   app.setPath("sessionData", userDataPath);
   const hardTimeout = setTimeout(() => {
     process.stderr.write("BrowserHost smoke test timed out.\n");
+    process.stderr.write(`Pending steps: ${JSON.stringify([...pendingSteps])}\n`);
+    for (const contents of webContents.getAllWebContents()) {
+      process.stderr.write(
+        `Contents ${contents.id}: ${JSON.stringify({ url: contents.isDestroyed() ? null : contents.getURL(), loading: !contents.isDestroyed() && contents.isLoading(), crashed: !contents.isDestroyed() && contents.isCrashed() })}\n`,
+      );
+    }
     app.exit(1);
   }, HANG_LIMIT_MS);
 
@@ -583,6 +621,7 @@ async function main(): Promise<void> {
       recordingDurationMs: 500,
       recordingMaxConcurrent: 1,
       recordingMaxAggregateBytes: 100 * 1024 * 1024,
+      downloadStallMs: STALLED_DOWNLOAD_MS,
     });
     if (!scenario || scenario === "background") await runBackgroundScenario(browser, origin);
     await runCauseEffect(browser.setVisible({ visible: true, bounds: { x: 0, y: 0, width: 800, height: 600 } }));
@@ -601,6 +640,8 @@ async function main(): Promise<void> {
           if (amazonLive) await runAmazonLiveProbe(browser);
         } else if (scenario === "popups") {
           await runPopupScenario(browser, origin);
+        } else if (scenario === "agent-tab-background") {
+          await runAgentTabBackgroundScenario(browser, origin);
         } else if (scenario === "secret-handoff") {
           await runSecretHandoffScenario(browser, origin);
         } else if (scenario === "tool-boundary") {
@@ -613,6 +654,8 @@ async function main(): Promise<void> {
           await runTypingFocusScenario(browser, origin);
         } else if (scenario === "takeover-stuck-page") {
           await runStuckPageTakeoverScenario(browser, origin);
+        } else if (scenario === "slow-script-page") {
+          await runSlowScriptPageScenario(origin, temporaryRoot);
         } else if (scenario === "cookie-banner") {
           await runCookieBannerScenario(browser, origin);
         } else {
@@ -2056,6 +2099,26 @@ async function main(): Promise<void> {
     await expectDownloadedFile(await secondDownload, join(downloadsRoot, "openbot-smoke (2).txt"), "second");
     process.stdout.write("BrowserHost: download passed.\n");
 
+    const stalledDownloads = trackDownloads(downloadContents, 4, "the stalled browser downloads");
+    for (let index = 0; index < 4; index += 1) downloadContents.downloadURL(`${origin}/stalled-download?n=${index}`);
+    await stalledDownloads.started;
+    downloadContents.downloadURL(`${origin}/download?refused=1`);
+    const stalledStates = (await stalledDownloads.done).map((finished) => finished.state);
+    if (stalledStates.some((state) => state !== "cancelled")) {
+      throw new Error(`Stalled browser downloads did not stop: ${stalledStates.join(", ")}.`);
+    }
+    const freedDownloadSnapshot = await runCauseEffect(browser.snapshot(downloadPage.id));
+    const freedDownload = freedDownloadSnapshot.elements.find((element) => element.name === "Download");
+    if (!freedDownload) throw new Error("Download link disappeared after the stalled downloads.");
+    const thirdDownload = nextDownloadDone(downloadContents, "the browser download after the stalled downloads");
+    await runCauseEffect(
+      browser.act(downloadPage.id, freedDownloadSnapshot.revision, {
+        type: "click",
+        ref: freedDownload.ref,
+      }),
+    );
+    await expectDownloadedFile(await thirdDownload, join(downloadsRoot, "openbot-smoke (3).txt"), "third");
+
     const toolResult = await runCauseEffect(
       browser.handleDynamicTool({
         threadId: "smoke-thread",
@@ -2068,10 +2131,19 @@ async function main(): Promise<void> {
       }),
     );
     if (!toolResult.success) throw new Error("Dynamic browser tool failed.");
+    const downloadNotes = JSON.stringify(toolResult.contentItems);
+    if (!downloadNotes.includes("Download refused: 4 downloads are already in progress")) {
+      throw new Error("A fifth download was not refused while 4 downloads stalled.");
+    }
+    if (!downloadNotes.includes("the site sent no data")) {
+      throw new Error("The agent did not get a note that the stalled downloads stopped.");
+    }
+    process.stdout.write("BrowserHost: stalled download release passed.\n");
     await runToolBoundaryScenario(browser, origin);
     await runPopupScenario(browser, origin);
+    await runAgentTabBackgroundScenario(browser, origin);
     await runSecretHandoffScenario(browser, origin);
-    await runCookieBannerScenario(browser, origin);
+    await trackStep("the cookie banner scenario", () => runCookieBannerScenario(browser, origin));
     if (!controlPhases.includes("open:acting") || !controlPhases.includes("open:waiting")) {
       throw new Error(`Browser control lifecycle was not reported: ${controlPhases.join(", ")}`);
     }
@@ -2231,6 +2303,68 @@ async function runStuckPageTakeoverScenario(browser: BrowserHost, origin: string
   } finally {
     await runCauseEffect(browser.close(stuck.tab.id));
     await runCauseEffect(browser.close(healthy.tab.id));
+  }
+}
+
+async function runSlowScriptPageScenario(origin: string, root: string): Promise<void> {
+  const restoredUrl = `${origin}/slow-script-page?restored`;
+  const openedUrl = `${origin}/slow-script-page?opened`;
+  const statePath = join(root, "slow-script-tabs.json");
+  slowScriptDelayMs = 0;
+  const savingWindow = new BrowserWindow({ show: false });
+  const saving = new BrowserHost(savingWindow, join(root, "downloads"), statePath);
+  const saved = await runCauseEffect(saving.open(restoredUrl, "smoke-thread", "smoke-bot")).finally(async () => {
+    await runCauseEffect(saving.destroy());
+    savingWindow.destroy();
+  });
+  slowScriptDelayMs = SLOW_SCRIPT_MS;
+  const sentBefore = slowScriptsSent;
+  const bothScriptsSent = new Promise<void>((resolve) => {
+    onSlowScriptSent = () => {
+      if (slowScriptsSent >= sentBefore + 2) resolve();
+    };
+  });
+  const window = new BrowserWindow({ show: false });
+  const browser = new BrowserHost(window, join(root, "downloads"), statePath);
+  try {
+    await runCauseEffect(browser.restore());
+    const [restoredTakeover, opened] = await Promise.all([
+      runCauseEffect(browser.beginTakeover(saved.id)),
+      callBrowserTool(browser, "open", { url: openedUrl }),
+    ]);
+    await bothScriptsSent;
+    const contentsOf = (url: string) =>
+      webContents.getAllWebContents().find((contents) => !contents.isDestroyed() && contents.getURL() === url);
+    const pageText = async (url: string): Promise<string> =>
+      (await contentsOf(url)?.executeJavaScript("document.querySelector('main')?.textContent ?? ''", true)) ?? "";
+    await waitFor(
+      async () => (await pageText(restoredUrl)) === "Account name" && (await pageText(openedUrl)) === "Account name",
+      "slow script pages to draw after the load deadlines",
+    ).catch(() => undefined);
+    const report = {
+      restoredTakeoverReloaded: restoredTakeover,
+      openSucceeded: opened.success,
+      restoredText: await pageText(restoredUrl),
+      openedText: await pageText(openedUrl),
+    };
+    browser.endTakeover(saved.id);
+    await mkdir(join(process.cwd(), ".openbot-build"), { recursive: true });
+    await writeFile(
+      join(process.cwd(), ".openbot-build", "browser-slow-script-page.json"),
+      `${JSON.stringify(report, null, 2)}\n`,
+    );
+    assert.deepEqual(report, {
+      restoredTakeoverReloaded: false,
+      openSucceeded: true,
+      restoredText: "Account name",
+      openedText: "Account name",
+    });
+    process.stdout.write("BrowserHost: a slow script page keeps loading after a restart and after an agent open.\n");
+  } finally {
+    onSlowScriptSent = () => {};
+    slowScriptDelayMs = 0;
+    await runCauseEffect(browser.destroy());
+    window.destroy();
   }
 }
 
@@ -2518,6 +2652,11 @@ async function runFocusScenario(browser: BrowserHost, origin: string, window: Br
     errorPage: { tool: "navigate", args: { tabId: sameWindowTab.id, url: "http://127.0.0.1:1/" } },
   };
   const sameWindowFocus: Record<string, boolean> = {};
+  let appWindowBlurs = 0;
+  const countAppWindowBlur = () => {
+    appWindowBlurs += 1;
+  };
+  window.webContents.on("blur", countAppWindowBlur);
   for (const [name, step] of Object.entries(sameWindowSteps)) {
     const result = await callBrowserTool(browser, step.tool, step.args);
     if (!result.success && name !== "errorPage")
@@ -2527,12 +2666,19 @@ async function runFocusScenario(browser: BrowserHost, origin: string, window: Br
   window.webContents.focus();
   await waitFor(async () => webContents.getFocusedWebContents() === window.webContents, "app window focus again");
   await runCauseEffect(browser.setVisible({ visible: false, bounds: { x: 0, y: 0, width: 800, height: 600 } }));
-  let addressFocusedTab = false;
+  const hiddenNavigation = await callBrowserTool(browser, "navigate", {
+    tabId: sameWindowTab.id,
+    url: `${origin}/focus-navigation?hidden`,
+  });
+  if (!hiddenNavigation.success) throw new Error(`The hidden tab navigation failed: ${toolError(hiddenNavigation)}`);
+  window.webContents.off("blur", countAppWindowBlur);
+  let hiddenAddressKeptAppFocus = false;
   sameWindowContents.once("did-navigate", () => {
-    addressFocusedTab = webContents.getFocusedWebContents() === sameWindowContents;
+    hiddenAddressKeptAppFocus = webContents.getFocusedWebContents() === window.webContents;
   });
   await runCauseEffect(browser.loadUrl(sameWindowTab.id, `${origin}/`));
   await runCauseEffect(browser.setVisible({ visible: true, bounds: { x: 0, y: 0, width: 800, height: 600 } }));
+  const addressFocusedTab = webContents.getFocusedWebContents() === sameWindowContents;
   await runCauseEffect(browser.loadUrl(sameWindowTab.id, `${origin}/#fragment`));
   window.webContents.focus();
   await waitFor(
@@ -2561,12 +2707,21 @@ async function runFocusScenario(browser: BrowserHost, origin: string, window: Br
   await mkdir(".openbot-build", { recursive: true });
   await writeFile(
     ".openbot-build/browser-focus-same-window.json",
-    JSON.stringify({ sameWindowFocus, addressFocusedTab, openedFocusedTab }, null, 2),
+    JSON.stringify(
+      { sameWindowFocus, appWindowBlurs, hiddenAddressKeptAppFocus, addressFocusedTab, openedFocusedTab },
+      null,
+      2,
+    ),
   );
   const lost = Object.entries(sameWindowFocus).filter(([, kept]) => !kept);
   if (lost.length > 0)
     throw new Error(`Agent navigation took focus from the app window: ${lost.map(([name]) => name).join(", ")}.`);
-  if (!addressFocusedTab) throw new Error("An address that the person entered did not focus the page.");
+  if (appWindowBlurs > 0)
+    throw new Error(`Agent navigation took focus from the app window ${appWindowBlurs} times before it came back.`);
+  if (!hiddenAddressKeptAppFocus)
+    throw new Error("A page that loaded in a hidden view took focus from the app window.");
+  if (!addressFocusedTab)
+    throw new Error("An address that the person entered did not focus the page when it was shown.");
   if (!openedFocusedTab) throw new Error("A tab that the person opened did not have focus when its page committed.");
 
   const focusSentinel = new BrowserWindow({
@@ -4172,6 +4327,77 @@ function argumentValue(prefix: string): string | null {
   return process.argv.find((argument) => argument.startsWith(prefix))?.slice(prefix.length) || null;
 }
 
+async function runAgentTabBackgroundScenario(browser: BrowserHost, origin: string): Promise<void> {
+  const shownBounds = { x: 0, y: 0, width: 800, height: 600 };
+  const existing = new Set(browser.listTabs().map((tab) => tab.id));
+  const newTab = async (open: () => Promise<unknown>) => {
+    const before = new Set(browser.listTabs().map((tab) => tab.id));
+    await open();
+    return waitForValue(() => browser.listTabs().find((tab) => !before.has(tab.id)));
+  };
+  const agentOpen = (path: string) =>
+    newTab(async () => {
+      const result = await callBrowserTool(browser, "open", { url: `${origin}${path}` });
+      if (!result.success) throw new Error(`The agent could not open ${path}: ${toolError(result)}`);
+    });
+  const click = async (tabId: string, name: string) => {
+    const result = await callBrowserTool(browser, "click", {
+      tabId,
+      target: { kind: "role", role: "button", name, exact: true },
+    });
+    if (!result.success) throw new Error(`The click on ${name} failed: ${toolError(result)}`);
+  };
+  const cases: string[] = [];
+  try {
+    await runCauseEffect(browser.setVisible({ visible: true, bounds: shownBounds }));
+    const watched = await runCauseEffect(browser.open(`${origin}/popup-parent`, "smoke-thread", "smoke-bot"));
+    if (browser.activeTabId !== watched.id) throw new Error("A tab that a person opened was not shown.");
+    cases.push("person-open-shows-tab");
+
+    const agentTab = await agentOpen("/v2?agent-background");
+    if (browser.activeTabId !== watched.id) throw new Error("A new agent tab took the page that a person watches.");
+    const snapshot = await callBrowserTool(browser, "snapshot", { tabId: agentTab.id, image: "never" });
+    if (!snapshot.success) throw new Error(`The agent could not read its background tab: ${toolError(snapshot)}`);
+    cases.push("agent-open-stays-in-background-while-watched");
+
+    const agentParent = await agentOpen("/popup-parent?agent-background");
+    await click(agentParent.id, "Sign in with account");
+    await waitForValue(() => browser.listTabs().find((tab) => tab.openerTabId === agentParent.id));
+    if (browser.activeTabId !== watched.id)
+      throw new Error("A pop-up from a background agent tab took the page that a person watches.");
+    cases.push("background-popup-stays-in-background-while-watched");
+
+    await click(watched.id, "Sign in with account");
+    const shownPopup = await waitForValue(() => browser.listTabs().find((tab) => tab.openerTabId === watched.id));
+    await waitFor(async () => browser.activeTabId === shownPopup.id, "a pop-up from the watched tab to show");
+    cases.push("popup-from-watched-tab-shows");
+
+    await runCauseEffect(browser.setVisible({ visible: false }));
+    const unwatchedTab = await agentOpen("/v2?agent-unwatched");
+    if (browser.activeTabId !== unwatchedTab.id)
+      throw new Error("A new agent tab was not selected while no person watched a page.");
+    cases.push("agent-open-selects-tab-while-unwatched");
+
+    const stopView = await runCauseEffect(browser.startView(unwatchedTab.id, () => undefined));
+    try {
+      await agentOpen("/v2?agent-live-view");
+      if (browser.activeTabId !== unwatchedTab.id)
+        throw new Error("A new agent tab took the page of a running live view.");
+      cases.push("agent-open-stays-in-background-during-live-view");
+    } finally {
+      await runCauseEffect(stopView());
+    }
+  } finally {
+    for (const tab of browser.listTabs()) {
+      if (!existing.has(tab.id)) await runCauseEffect(browser.close(tab.id)).catch(() => undefined);
+    }
+    await runCauseEffect(browser.setVisible({ visible: true, bounds: shownBounds }));
+    await mkdir(".openbot-build", { recursive: true });
+    await writeFile(".openbot-build/browser-agent-tab-background-report.json", JSON.stringify({ cases }, null, 2));
+  }
+  process.stdout.write(`BrowserHost: ${cases.length} agent tab background cases passed.\n`);
+}
+
 async function runPopupScenario(browser: BrowserHost, origin: string): Promise<void> {
   const { tab: parent, contents } = await openTabWithContents(
     browser,
@@ -4271,7 +4497,9 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
   );
   const takeover = await openTabWithContents(browser, `${origin}/cookie-banner?manual`, "smoke-thread", "smoke-bot");
   const existingIds = new Set(webContents.getAllWebContents().map((contents) => contents.id));
-  const personTab = await runCauseEffect(browser.open(`${origin}/cookie-banner`));
+  const personTab = await trackStep("open the person's cookie banner tab", () =>
+    runCauseEffect(browser.open(`${origin}/cookie-banner`)),
+  );
   const person = webContents
     .getAllWebContents()
     .find((candidate) => !existingIds.has(candidate.id) && !candidate.isDestroyed());
@@ -4284,17 +4512,17 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
     await waitFor(async () => (await output(agent.contents)) === "rejected", "the agent tab to refuse cookies");
     await waitFor(async () => (await output(shadow.contents)) === "rejected", "the shadow banner to be refused");
     await waitFor(async () => (await consentScript(acceptOnly.contents)) !== null, "the script in the accept-only tab");
-    const acceptOnlyOutput = await output(acceptOnly.contents);
+    const acceptOnlyOutput = await trackStep("read the accept-only output", () => output(acceptOnly.contents));
     await waitFor(async () => (await consentScript(takeover.contents)) === true, "the script in the takeover tab");
-    await runCauseEffect(browser.beginTakeover(takeover.tab.id));
+    await trackStep("begin the takeover", () => runCauseEffect(browser.beginTakeover(takeover.tab.id)));
     await waitFor(
       async () => (await consentScript(takeover.contents)) === "stopped",
       "the takeover to stop the script",
     );
     browser.endTakeover(takeover.tab.id);
     await waitFor(async () => !person.isLoading() && person.getURL().endsWith("/cookie-banner"), "the person's tab");
-    const personScript = await consentScript(person);
-    const personOutput = await output(person);
+    const personScript = await trackStep("read the person's consent script", () => consentScript(person));
+    const personOutput = await trackStep("read the person's output", () => output(person));
     const report = {
       status:
         acceptOnlyOutput === "banner" && personScript === null && personOutput === "banner" ? "passed" : "issues_found",
@@ -4308,11 +4536,11 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
     await writeFile(".openbot-build/browser-cookie-banner.json", JSON.stringify(report, null, 2));
     if (report.status !== "passed") throw new Error(`A cookie banner was changed: ${JSON.stringify(report)}`);
   } finally {
-    await runCauseEffect(browser.close(agent.tab.id));
-    await runCauseEffect(browser.close(shadow.tab.id));
-    await runCauseEffect(browser.close(acceptOnly.tab.id));
-    await runCauseEffect(browser.close(takeover.tab.id));
-    await runCauseEffect(browser.close(personTab.id));
+    await trackStep("close the agent cookie banner tab", () => runCauseEffect(browser.close(agent.tab.id)));
+    await trackStep("close the shadow cookie banner tab", () => runCauseEffect(browser.close(shadow.tab.id)));
+    await trackStep("close the accept-only cookie banner tab", () => runCauseEffect(browser.close(acceptOnly.tab.id)));
+    await trackStep("close the takeover cookie banner tab", () => runCauseEffect(browser.close(takeover.tab.id)));
+    await trackStep("close the person's cookie banner tab", () => runCauseEffect(browser.close(personTab.id)));
   }
 }
 
@@ -4323,7 +4551,7 @@ async function openTabWithContents(
   ownerAgentId?: string,
 ): Promise<{ tab: Effect.Success<ReturnType<BrowserHost["open"]>>; contents: WebContents }> {
   const existingIds = new Set(webContents.getAllWebContents().map((contents) => contents.id));
-  const tab = await runCauseEffect(browser.open(url, ownerThreadId, ownerAgentId));
+  const tab = await trackStep(`open ${url}`, () => runCauseEffect(browser.open(url, ownerThreadId, ownerAgentId)));
   const contents = webContents
     .getAllWebContents()
     .find((candidate) => !existingIds.has(candidate.id) && !candidate.isDestroyed());
@@ -4831,6 +5059,42 @@ function nextDownloadDone(contents: WebContents, step: string): Promise<Finished
   });
 }
 
+function trackDownloads(
+  contents: WebContents,
+  count: number,
+  step: string,
+): { started: Promise<void>; done: Promise<FinishedDownload[]> } {
+  const { session } = contents;
+  let allStarted = () => {};
+  const started = new Promise<void>((resolve) => {
+    allStarted = resolve;
+  });
+  const done = new Promise<FinishedDownload[]>((resolve, reject) => {
+    const finished: FinishedDownload[] = [];
+    let startedCount = 0;
+    const onStarted = (_event: ElectronEvent, item: DownloadItem, source: WebContents) => {
+      if (source !== contents) return;
+      startedCount += 1;
+      if (startedCount === count) {
+        session.off("will-download", onStarted);
+        allStarted();
+      }
+      item.once("done", (_doneEvent, state) => {
+        finished.push({ state, path: item.getSavePath() });
+        if (finished.length < count) return;
+        clearTimeout(timer);
+        resolve(finished);
+      });
+    };
+    const timer = setTimeout(() => {
+      session.off("will-download", onStarted);
+      reject(new Error(`Timed out waiting for ${step}.`));
+    }, 30_000);
+    session.on("will-download", onStarted);
+  });
+  return { started, done };
+}
+
 async function expectDownloadedFile(download: FinishedDownload, expectedPath: string, step: string): Promise<void> {
   if (download.state !== "completed" || download.path !== expectedPath) {
     throw new Error(
@@ -4842,15 +5106,26 @@ async function expectDownloadedFile(download: FinishedDownload, expectedPath: st
   }
 }
 
-async function waitFor(check: () => Promise<boolean>, waitedFor: string): Promise<void> {
-  const deadline = Date.now() + 5_000;
-  while (Date.now() < deadline) {
-    try {
-      if (await check()) return;
-    } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 50));
+async function trackStep<T>(step: string, run: () => Promise<T>): Promise<T> {
+  pendingSteps.add(step);
+  try {
+    return await run();
+  } finally {
+    pendingSteps.delete(step);
   }
-  throw new Error(`Timed out waiting for ${waitedFor}.`);
+}
+
+async function waitFor(check: () => Promise<boolean>, waitedFor: string): Promise<void> {
+  await trackStep(`wait for ${waitedFor}`, async () => {
+    const deadline = Date.now() + 5_000;
+    while (Date.now() < deadline) {
+      try {
+        if (await check()) return;
+      } catch {}
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error(`Timed out waiting for ${waitedFor}.`);
+  });
 }
 
 async function waitForValue<T>(check: () => T | undefined): Promise<T> {

@@ -11,6 +11,7 @@ import {
   isEmailSaveResult,
   isEmailSendResult,
   isEmailSettings,
+  isEmailSignatureCardList,
   isEmailSignatureResult,
   isEmailSuggestResult,
   isEmailTemplateLibrary,
@@ -31,6 +32,10 @@ export const decodeRemoteEmailEnhanceResult = guardedDecoder(isEmailEnhanceResul
 export const decodeRemoteEmailTemplateLibrary = guardedDecoder(isEmailTemplateLibrary, "remote email templates");
 export const decodeRemoteEmailTemplateResult = guardedDecoder(isEmailTemplateResult, "remote email template result");
 export const decodeRemoteEmailSignatureResult = guardedDecoder(isEmailSignatureResult, "remote email signature result");
+export const decodeRemoteEmailSignatureCardList = guardedDecoder(
+  isEmailSignatureCardList,
+  "remote email signature cards",
+);
 export const decodeRemoteEmailSaveResult = guardedDecoder(isEmailSaveResult, "remote email save result");
 export const decodeRemoteEmailPictureResult = guardedDecoder(isEmailPictureResult, "remote email picture result");
 export const decodeRemoteEmailPictureData = guardedDecoder(isEmailPictureData, "remote email picture");

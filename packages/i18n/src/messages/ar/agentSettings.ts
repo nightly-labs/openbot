@@ -116,7 +116,7 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "عندما يبلغ {model} حد الاستخدام قبل أن يبدأ {name} بالكتابة، يسألك {name} عن النموذج الذي يستخدمه.",
   "agentSettings.backupModels.introAutomatic":
-    "عندما يبلغ {model} حد الاستخدام، ينتقل {name} إلى أول نموذج متاح في الترتيب. وينتقل {name} أيضًا عندما يفشل {model} بخطأ من المزوّد قبل أن يبدأ {name} بالكتابة.",
+    "عندما يبلغ {model} حد الاستخدام أو حد الإنفاق، ينتقل {name} إلى أول نموذج متاح في الترتيب. وينتقل {name} أيضًا عندما يفشل {model} بخطأ من المزوّد قبل أن يبدأ {name} بالكتابة.",
   "agentSettings.backupModels.ask": "السؤال قبل التبديل",
   "agentSettings.backupModels.order": "الترتيب",
   "agentSettings.backupModels.listLabel": "النماذج الاحتياطية بالترتيب",
@@ -128,6 +128,7 @@ export const messages = {
   "agentSettings.backupModels.remove": "إزالة {model}",
   "agentSettings.backupModels.limited": "بلغ حد الاستخدام · تم التخطي",
   "agentSettings.backupModels.unavailable": "غير متاح الآن · تم التخطي",
+  "agentSettings.backupModels.workspaceOnly": "لا يعمل مع مساحة العمل فقط · تم التخطي",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
   "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":
@@ -137,6 +138,18 @@ export const messages = {
   "agentSettings.groups.does": "القدرات",
   "agentSettings.groups.rules": "القواعد",
   "agentSettings.saveFailed": "تعذّر حفظ إعدادات الوكيل.",
+  "agentSettings.voice.title": "الصوت",
+  "agentSettings.voice.default": "افتراضي",
+  "agentSettings.voice.female": "أنثى",
+  "agentSettings.voice.male": "ذكر",
+  "agentSettings.voice.other": "أخرى",
+  "agentSettings.voice.liveFor": "المحادثة الصوتية لـ {name}",
+  "agentSettings.voice.spokenFor": "الردود المنطوقة لـ {name}",
+  "agentSettings.voice.list.title": "أصوات الوكلاء",
+  "agentSettings.voice.list.search": "ابحث عن الوكلاء",
+  "agentSettings.voice.list.distinct": "امنح كل وكيل صوتًا خاصًا",
+  "agentSettings.voice.list.noMatch": "لا يوجد وكلاء مطابقون.",
+  "agentSettings.voice.list.saveFailed": "تعذّر حفظ أصوات الوكلاء. حاول مرة أخرى.",
 
   "agentSettings.name": "الاسم",
   "agentSettings.nameLabel": "اسم الوكيل",
@@ -297,6 +310,17 @@ export const messages = {
   "agentSettings.builtinMemory.title": "ذاكرة OpenBot",
   "agentSettings.builtinMemory.description":
     "يحفظ الوكيل ذكرياته ويقرؤها. أوقفها لاستخدام تطبيق ذاكرة فقط، مثل Mem0. تبقى الذكريات المحفوظة.",
+  "agentSettings.memorySource.title": "الذاكرة",
+  "agentSettings.memorySource.openbot": "OpenBot",
+  "agentSettings.memorySource.off": "متوقفة",
+  "agentSettings.memorySource.account": "حساب {name}",
+  "agentSettings.memorySource.signedIn": "تم تسجيل الدخول",
+  "agentSettings.memorySource.signIn": "تسجيل الدخول",
+  "agentSettings.memorySource.signingIn": "جارٍ تسجيل الدخول",
+  "agentSettings.memorySource.signInTitle": "تسجيل الدخول إلى {name} لـ {agent}",
+  "agentSettings.memorySource.signInDescription":
+    "يحفظ {agent} ذكرياته ويجدها في حساب {name} الخاص بك. يستخدم كل وكيل تسجيل دخول خاصًا به. تبقى الذكريات التي حفظها OpenBot.",
+  "agentSettings.memorySource.readFailed": "تعذّرت قراءة إعداد الذاكرة.",
   "agentSettings.browserProfile.label": "ملف تعريف المتصفح",
   "agentSettings.browserProfile.shared": "مشترك",
   "agentSettings.browserProfile.agent": "هذا الوكيل فقط",

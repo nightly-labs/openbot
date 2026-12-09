@@ -3,6 +3,7 @@ import {
   EMAIL_LIMITS,
   EMAIL_PICTURE_ERROR,
   type EmailApplyResult,
+  type EmailAttachmentInput,
   type EmailChange,
   type EmailDraftRef,
   type EmailErrorCode,
@@ -14,6 +15,8 @@ import {
   type EmailOverview,
   type EmailSendInput,
   type EmailSendResult,
+  type EmailSignatureCard,
+  type EmailSignatureCardEntry,
   type EmailSuggestedReply,
   type EmailSuggestInput,
   type EmailSyncStatus,
@@ -22,6 +25,7 @@ import {
   type EmailTemplateLibrary,
   type EmailTemplateStyle,
   type EmailThreadSummary,
+  emailDomainCovers,
 } from "@openbot/contracts/ipc";
 import { toast } from "@openbot/ui";
 import {
@@ -35,8 +39,10 @@ import {
   folderLabel,
   placeMatches,
   placeSources,
+  roleFolder,
   ruleOf,
   senderName,
+  shownMailboxId,
 } from "@openbot/ui/features/email/email-model";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createStore, flush, onCleanup, reconcile, snapshot } from "solid-js";
@@ -50,6 +56,7 @@ const INBOX: EmailPlace = { kind: "inbox" };
 const PLACE_CACHE_SIZE = 30;
 const THREAD_CACHE_SIZE = 40;
 const SUGGESTION_CACHE_SIZE = 20;
+const INLINE_PICTURE_CACHE = 60;
 const THREAD_FRESH_MS = 30_000;
 const MEMORY_SIZE = 4;
 const PLACE_FRESH_MS = 15_000;
@@ -99,6 +106,18 @@ function plainSendInput(input: EmailSendInput): EmailSendInput {
     replyTo: input.replyTo && { folderPath: input.replyTo.folderPath, uid: input.replyTo.uid },
     ...(input.attachments?.length ? { attachments: [...input.attachments] } : {}),
     ...(input.template ? { template: plainStyle(input.template) } : {}),
+    ...(input.signature ? { signature: input.signature } : {}),
+  };
+}
+
+function plainCard(card: EmailSignatureCard): EmailSignatureCard {
+  return {
+    color: card.color,
+    logo: card.logo && { id: card.logo.id, width: card.logo.width, height: card.logo.height },
+    fullName: card.fullName,
+    jobTitle: card.jobTitle,
+    lines: [...card.lines],
+    links: card.links.map((link) => ({ label: link.label, url: link.url })),
   };
 }
 
@@ -114,6 +133,7 @@ function plainTemplateInput(input: EmailTemplateInput): EmailTemplateInput {
 
 interface TemplateState {
   library: EmailTemplateLibrary;
+  cards: EmailSignatureCardEntry[];
   pictures: Record<string, string>;
 }
 
@@ -247,10 +267,16 @@ function placeExists(overview: EmailOverview, place: EmailPlace): boolean {
   return true;
 }
 
+function placeInScope(overview: EmailOverview, place: EmailPlace, scope: string | null): boolean {
+  if (scope !== null && place.kind === "folder" && place.accountId !== scope) return false;
+  return placeExists(overview, place);
+}
+
 const INITIAL: EmailData = {
   overview: null,
   failed: false,
   place: INBOX,
+  accountScope: null,
   query: "",
   threads: [],
   loading: false,
@@ -303,7 +329,13 @@ function suggestionKey(input: EmailSuggestInput): string {
 
 export function createEmailController(
   host: EmailHost,
-  access: { canManage: () => boolean; canReorder: () => boolean; drafts: () => boolean; templates: () => boolean },
+  access: {
+    canManage: () => boolean;
+    multiAccount: () => boolean;
+    canReorder: () => boolean;
+    drafts: () => boolean;
+    templates: () => boolean;
+  },
   features: () => EmailFeatures,
   serverId: string,
 ): EmailModel {
@@ -312,9 +344,12 @@ export function createEmailController(
   const [data, setData] = createStore<EmailData>(restoredData(memory));
   const [templateState, setTemplateState] = createStore<TemplateState>({
     library: structuredClone(EMAIL_EMPTY_TEMPLATE_LIBRARY),
+    cards: [],
     pictures: {},
   });
   const requestedPictures = new Set<string>();
+  const [inlinePictures, setInlinePictures] = createStore<Record<string, string>>({});
+  const requestedInlinePictures = new Map<string, string>();
   let libraryLoad: Promise<void> | null = null;
   let libraryStale = false;
   let libraryFailed = false;
@@ -408,9 +443,13 @@ export function createEmailController(
     return shown;
   }
 
+  function activeScope(): string | null {
+    return shownMailboxId(data.overview, data.accountScope);
+  }
+
   function placeKey(): string | null {
     if (data.query.trim() !== "") return null;
-    return JSON.stringify(data.place);
+    return JSON.stringify([activeScope(), data.place]);
   }
 
   function cachePlace(key: string | null, shown: readonly EmailListItem[]): void {
@@ -460,7 +499,7 @@ export function createEmailController(
   }
 
   function warmPlace(overview: EmailOverview, place: EmailPlace, epoch: number): Promise<void> {
-    const key = JSON.stringify(place);
+    const key = JSON.stringify([activeScope(), place]);
     if (places.has(key)) return Promise.resolve();
     const running = warmRuns.get(key);
     if (running) return running;
@@ -479,7 +518,7 @@ export function createEmailController(
     try {
       for (const kind of WARM_PLACES) {
         if (disposed || epoch !== cacheEpoch) return;
-        if (data.loading && placeKey() === JSON.stringify({ kind })) continue;
+        if (data.loading && placeKey() === JSON.stringify([activeScope(), { kind }])) continue;
         await warmPlace(overview, { kind }, epoch);
       }
     } finally {
@@ -488,13 +527,16 @@ export function createEmailController(
   }
 
   function currentSources(overview: EmailOverview, place: EmailPlace, known: readonly Source[]): Source[] {
-    return placeSources(overview, place).map((folder) => ({
-      accountId: folder.accountId,
-      folderPath: folder.path,
-      next:
-        known.find((source) => source.accountId === folder.accountId && source.folderPath === folder.path)?.next ??
-        null,
-    }));
+    const scope = activeScope();
+    return placeSources(overview, place)
+      .filter((folder) => scope === null || folder.accountId === scope)
+      .map((folder) => ({
+        accountId: folder.accountId,
+        folderPath: folder.path,
+        next:
+          known.find((source) => source.accountId === folder.accountId && source.folderPath === folder.path)?.next ??
+          null,
+      }));
   }
 
   async function loadThreads(requested: LoadMode): Promise<void> {
@@ -599,7 +641,12 @@ export function createEmailController(
       setData((draft) => {
         draft.overview = overview;
         draft.failed = false;
-        if (!placeExists(overview, draft.place)) {
+        const shown = shownMailboxId(overview, draft.accountScope);
+        if (shown !== draft.accountScope) {
+          draft.accountScope = shown;
+          placeChanged = true;
+        }
+        if (!placeInScope(overview, draft.place, draft.accountScope)) {
           draft.place = INBOX;
           placeChanged = true;
         }
@@ -689,18 +736,23 @@ export function createEmailController(
   }
 
   async function fetchLibrary(): Promise<void> {
-    try {
-      const library = await host.templates();
-      if (disposed) return;
+    const [library, cards] = await Promise.allSettled([
+      host.templates(),
+      features().signatureCards ? host.signatureCards() : Promise.resolve({ cards: [] }),
+    ]);
+    if (disposed) return;
+    setTemplateState((draft) => {
+      if (library.status === "fulfilled") draft.library = library.value;
+      if (cards.status === "fulfilled") draft.cards = cards.value.cards;
+    });
+    const failure = [library, cards].find((result): result is PromiseRejectedResult => result.status === "rejected");
+    if (!failure) {
       libraryFailed = false;
-      setTemplateState((draft) => {
-        draft.library = library;
-      });
-    } catch (error) {
-      if (disposed || libraryFailed) return;
-      libraryFailed = true;
-      failed(error);
+      return;
     }
+    if (libraryFailed) return;
+    libraryFailed = true;
+    failed(failure.reason);
   }
 
   function loadLibrary(): void {
@@ -735,6 +787,41 @@ export function createEmailController(
       .catch(() => requestedPictures.delete(id));
   }
 
+  function inlinePictureMessage(ref: EmailMessageRef): string {
+    return JSON.stringify([ref.folderPath, ref.uid]);
+  }
+
+  function evictInlinePictures(): void {
+    const shown = new Set((data.thread?.messages ?? []).map((message) => inlinePictureMessage(message.ref)));
+    const evicted: string[] = [];
+    for (const [key, message] of requestedInlinePictures) {
+      if (requestedInlinePictures.size - evicted.length <= INLINE_PICTURE_CACHE) break;
+      if (!shown.has(message)) evicted.push(key);
+    }
+    if (evicted.length === 0) return;
+    for (const key of evicted) requestedInlinePictures.delete(key);
+    setInlinePictures((draft) => {
+      for (const key of evicted) delete draft[key];
+    });
+  }
+
+  function requestInlinePicture(key: string, input: EmailAttachmentInput): void {
+    if (requestedInlinePictures.has(key)) return;
+    requestedInlinePictures.set(key, inlinePictureMessage(input.ref));
+    queueMicrotask(() => {
+      if (!disposed) evictInlinePictures();
+    });
+    void host
+      .inlinePicture(input)
+      .then((picture) => {
+        if (disposed || !requestedInlinePictures.has(key)) return;
+        setInlinePictures((draft) => {
+          draft[key] = `data:${picture.type};base64,${picture.data}`;
+        });
+      })
+      .catch(() => requestedInlinePictures.delete(key));
+  }
+
   function changed(cause: EmailChangeCause): void {
     if (cause !== "change") loadLibrary();
     if (cause === "templates") return;
@@ -751,7 +838,7 @@ export function createEmailController(
     if (saved.overview === null || saved.failed) return null;
     if (saved.query.trim() === "")
       return { data: saved, places, threads, sources: sources.map((source) => ({ ...source })) };
-    const cached = places.get(JSON.stringify(saved.place));
+    const cached = places.get(JSON.stringify([activeScope(), saved.place]));
     if (!cached) return null;
     return {
       data: { ...saved, query: "", threads: structuredClone(cached.threads) },
@@ -1219,9 +1306,19 @@ export function createEmailController(
     return result;
   }
 
+  function inboxExceptionPath(accountId: string, lower: string): string | null {
+    const overview = data.overview;
+    if (!overview) return null;
+    const covered = (overview.domainRules ?? []).some(
+      (rule) => rule.accountId === accountId && emailDomainCovers(rule.domain, lower),
+    );
+    return covered ? (roleFolder(overview, accountId, "inbox")?.path ?? null) : null;
+  }
+
   async function fileSender(accountId: string, address: string, folderPath: string | null): Promise<void> {
     const previous = ruleOf(data.overview, accountId, address)?.folderPath ?? null;
     const lower = address.toLowerCase();
+    const savedPath = folderPath ?? inboxExceptionPath(accountId, lower);
     const name = senderName(
       data.threads.find((entry) => entry.from.address.toLowerCase() === lower)?.from ?? { name: "", address },
     );
@@ -1236,7 +1333,7 @@ export function createEmailController(
                 entry.folderPath !== folderPath,
             )
             .map((entry) => entry.key);
-    const rule = await changeSetting({ kind: "rule-set", accountId, address, folderPath });
+    const rule = await changeSetting({ kind: "rule-set", accountId, address, folderPath: savedPath });
     if (disposed || !rule?.ok) return;
     const relocation = folderPath === null ? null : relocate(keys, folderPath);
     const count = relocation?.saved.length ?? 0;
@@ -1258,8 +1355,22 @@ export function createEmailController(
   function setPlace(place: EmailPlace): void {
     setData((draft) => {
       draft.place = place;
+      if (place.kind === "folder") draft.accountScope = place.accountId;
       draft.query = "";
       draft.keptUnread = null;
+    });
+    reload();
+  }
+
+  function setAccountScope(accountId: string): void {
+    const next = shownMailboxId(data.overview, accountId);
+    setData((draft) => {
+      draft.accountScope = next;
+      if (draft.place.kind === "folder" && (next === null || draft.place.accountId !== next)) {
+        draft.place = INBOX;
+        draft.query = "";
+        draft.keptUnread = null;
+      }
     });
     reload();
   }
@@ -1273,6 +1384,9 @@ export function createEmailController(
     data,
     get canManage() {
       return access.canManage();
+    },
+    get multiAccount() {
+      return access.multiAccount();
     },
     get templates() {
       return access.templates();
@@ -1329,6 +1443,36 @@ export function createEmailController(
           const index = draft.library.signatures.findIndex((entry) => entry.id === result.signature.id);
           if (index === -1) draft.library.signatures.push(result.signature);
           else draft.library.signatures[index] = result.signature;
+          draft.cards = draft.cards.filter((entry) => entry.signatureId !== result.signature.id);
+        });
+        toast.success(t("email.template.saved", { name: result.signature.name }));
+        return result.signature;
+      } catch (error) {
+        failed(error);
+        return null;
+      }
+    },
+    get canUseSignatureCards() {
+      return access.templates() && features().signatureCards;
+    },
+    get signatureCards() {
+      return templateState.cards;
+    },
+    async saveSignatureCard(input) {
+      try {
+        const card = plainCard(input.card);
+        const result = await host.saveSignatureCard({ id: input.id, name: input.name, card });
+        if (disposed) return result.ok ? result.signature : null;
+        if (!result.ok) {
+          refused(result.error);
+          return null;
+        }
+        const signatureId = result.signature.id;
+        setTemplateState((draft) => {
+          const index = draft.library.signatures.findIndex((entry) => entry.id === signatureId);
+          if (index === -1) draft.library.signatures.push(result.signature);
+          else draft.library.signatures[index] = result.signature;
+          draft.cards = [...draft.cards.filter((entry) => entry.signatureId !== signatureId), { signatureId, card }];
         });
         toast.success(t("email.template.saved", { name: result.signature.name }));
         return result.signature;
@@ -1350,6 +1494,7 @@ export function createEmailController(
           setTemplateState((draft) => {
             draft.library.signatures = draft.library.signatures.filter((entry) => entry.id !== id);
             draft.library.defaults = draft.library.defaults.filter((entry) => entry.signatureId !== id);
+            draft.cards = draft.cards.filter((entry) => entry.signatureId !== id);
           });
           toast(t("email.template.removed", { name }));
         })
@@ -1406,7 +1551,19 @@ export function createEmailController(
     get canUseFiles() {
       return features().files;
     },
+    get canUseDomainRules() {
+      return features().domainRules;
+    },
+    async setRule(accountId, match, folderPath) {
+      const change: EmailChange =
+        "domain" in match
+          ? { kind: "domain-rule-set", accountId, domain: match.domain, folderPath }
+          : { kind: "rule-set", accountId, address: match.address, folderPath };
+      const result = await changeSetting(change);
+      return result?.ok === true;
+    },
     setPlace,
+    setAccountScope,
     setQuery(query) {
       if (data.query === query) return;
       setData((draft) => {
@@ -1612,6 +1769,10 @@ export function createEmailController(
         })
         .catch(failed);
     },
+    async setDefaultAccount(accountId) {
+      const result = await changeSetting({ kind: "default-account", accountId });
+      return result?.ok === true;
+    },
     async renameAccount(accountId, name) {
       try {
         const result = await host.updateAccount({ accountId, name });
@@ -1669,6 +1830,14 @@ export function createEmailController(
         failed(error);
         return null;
       }
+    },
+    inlinePictureUrl(accountId, ref, part) {
+      if (!features().files) return null;
+      const key = [accountId, ref.folderPath, ref.uid, part].join("\n");
+      const url = inlinePictures[key];
+      if (url === undefined)
+        requestInlinePicture(key, { accountId, ref: { folderPath: ref.folderPath, uid: ref.uid }, part });
+      return url ?? null;
     },
     async saveAttachment(accountId, ref, part) {
       try {
