@@ -741,6 +741,12 @@
       "detailSha256": "42427654983beff5744864eaf09f5ae07d3d2055b6761d66825ad6073fc28e15"
     },
     {
+      "slug": "fashn",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "0ce7541a5011506a90b8241d6acf6adfcb284792f611c24bd6ddde82385383f8"
+    },
+    {
       "slug": "fastmail",
       "version": "1.0.0",
       "featured": false,

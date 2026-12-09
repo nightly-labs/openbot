@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "e98a1bd4c96a42e49a272251b70f8df9138e22a3f95539a842f0a8495deeb1c1",
+  catalogSha256: "2fc505b2ca949f7edc267999fbd14edb0f2a4dd66c5baecff1f7c116d2e30759",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -757,6 +757,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "42427654983beff5744864eaf09f5ae07d3d2055b6761d66825ad6073fc28e15",
+    },
+    {
+      slug: "fashn",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "0ce7541a5011506a90b8241d6acf6adfcb284792f611c24bd6ddde82385383f8",
     },
     {
       slug: "fastmail",
@@ -6169,6 +6175,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.fanvue.com",
     privacyPolicyUrl: "https://legal.fanvue.com/privacy-policy",
     termsUrl: "https://legal.fanvue.com/terms-conditions",
+    skills: [],
+  },
+  fashn: {
+    slug: "fashn",
+    name: "FASHN",
+    tagline: "Fashion photos and videos",
+    description:
+      "FASHN lets agents make on-model photos, product shots and short videos of clothing and accessories with the FASHN Agent, from a prompt and the user's own product or model photos: try-ons, model swaps, packshots, backgrounds, edits, upscales and photo-to-video. Each user signs in to their own FASHN account through the browser and chooses the organization the connection works for. Every generation spends that organization's FASHN API credits; checking a run or the balance spends none.",
+    category: "design",
+    creatorName: "FASHN AI",
+    iconUrl: "https://static.fashn.ai/brand/fashn-icon-180.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-on-model",
+        text: "Use FASHN to put this jacket on a model in a bright studio, full body, front view.",
+      },
+      { id: "prompt-packshot", text: "Make a white-background FASHN packshot of this bag." },
+      { id: "prompt-credits", text: "How many FASHN API credits do I have left?" },
+    ],
+    apps: [
+      {
+        id: "app-fashn-mcp",
+        name: "FASHN",
+        description:
+          "Fashion image and video generation, run status and the API credit balance, over FASHN's MCP server with browser sign-in.",
+        iconUrl: "https://static.fashn.ai/brand/fashn-icon-180.png",
+        server: {
+          name: "fashn",
+          transport: "http",
+          url: "https://api.fashn.ai/mcp",
+          auth: [{ id: "fashn-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://fashn.ai",
+    privacyPolicyUrl: "https://fashn.ai/legal/privacy-policy",
+    termsUrl: "https://fashn.ai/legal/terms-of-service",
     skills: [],
   },
   fastmail: {

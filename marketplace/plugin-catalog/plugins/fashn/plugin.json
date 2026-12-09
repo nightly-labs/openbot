@@ -1,0 +1,36 @@
+{
+  "slug": "fashn",
+  "name": "FASHN",
+  "tagline": "Fashion photos and videos",
+  "description": "FASHN lets agents make on-model photos, product shots and short videos of clothing and accessories with the FASHN Agent, from a prompt and the user's own product or model photos: try-ons, model swaps, packshots, backgrounds, edits, upscales and photo-to-video. Each user signs in to their own FASHN account through the browser and chooses the organization the connection works for. Every generation spends that organization's FASHN API credits; checking a run or the balance spends none.",
+  "category": "design",
+  "creatorName": "FASHN AI",
+  "iconUrl": "https://static.fashn.ai/brand/fashn-icon-180.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-on-model",
+      "text": "Use FASHN to put this jacket on a model in a bright studio, full body, front view."
+    },
+    { "id": "prompt-packshot", "text": "Make a white-background FASHN packshot of this bag." },
+    { "id": "prompt-credits", "text": "How many FASHN API credits do I have left?" }
+  ],
+  "apps": [
+    {
+      "id": "app-fashn-mcp",
+      "name": "FASHN",
+      "description": "Fashion image and video generation, run status and the API credit balance, over FASHN's MCP server with browser sign-in.",
+      "iconUrl": "https://static.fashn.ai/brand/fashn-icon-180.png",
+      "server": {
+        "name": "fashn",
+        "transport": "http",
+        "url": "https://api.fashn.ai/mcp",
+        "auth": [{ "id": "fashn-oauth", "kind": "link", "label": "Sign in" }]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://fashn.ai",
+  "privacyPolicyUrl": "https://fashn.ai/legal/privacy-policy",
+  "termsUrl": "https://fashn.ai/legal/terms-of-service"
+}
