@@ -172,7 +172,9 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
       case "account/read":
         return providerSync(() => decoder({ account: { type: "claude", email: "claude@example.com" } }));
       case "account/rateLimits/read":
-        return providerSync(() => decoder({ rateLimits: null, rateLimitsByLimitId: null }));
+        return providerSync(() =>
+          decoder({ rateLimits: { limitId: "claude", primary: null, secondary: null }, rateLimitsByLimitId: null }),
+        );
       case "model/list":
         return providerSync(() => decoder({ data: [{ model: CLAUDE_MODEL, displayName: "Claude" }] }));
       default:
@@ -244,6 +246,14 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
   }
 }
 
+async function waitForAsync(label: string, read: () => Promise<boolean>, timeoutMs = 20_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!(await read())) {
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
+    await new Promise((done) => setTimeout(done, 25));
+  }
+}
+
 function entries(): ProcessEntry[] {
   if (!existsSync(processLog)) return [];
   return completeLines(readFileSync(processLog, "utf8"))
@@ -269,6 +279,7 @@ assert.ok(second, "The second Claude account was not created.");
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
+const claudeClients: ClaudeStandIn[] = [];
 const agents = new AgentService({
   store,
   mailbox,
@@ -276,7 +287,11 @@ const agents = new AgentService({
   providerAccounts: accounts,
   preferredProvider: "claude",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "claude"),
-  clientFactory: (_provider, cli, _confinement, accountEnvironment) => new ClaudeStandIn(cli, accountEnvironment),
+  clientFactory: (_provider, cli, _confinement, accountEnvironment) => {
+    const client = new ClaudeStandIn(cli, accountEnvironment);
+    claudeClients.push(client);
+    return client;
+  },
 });
 
 const accountOf = (agentId: string) => store.get(agentId)?.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
@@ -359,6 +374,19 @@ try {
     entries().some((entry) => entry.pid === started.pid && entry.event === "background-ended"),
   );
   await waitFor("the task to settle", () => idle(worker));
+  await waitFor("Claude's turn for the background result to end", () =>
+    (() => {
+      const conversation = agents.readTask(worker, task.id);
+      return (
+        conversation.activeTurnId === null && JSON.stringify(conversation.messages).includes("Background work done.")
+      );
+    })(),
+  );
+  await waitForAsync("Claude to read the background result", async () => {
+    for (const client of claudeClients)
+      if (await runCauseEffect(client.holdsBackgroundWork(session.externalSessionId))) return false;
+    return true;
+  });
   await send(worker, "Another message after the background work.");
   step("the pool move runs after the background work ends", worker, () => {
     assert.equal(accountOf(worker), second.id, "The agent did not move after its background work ended.");
