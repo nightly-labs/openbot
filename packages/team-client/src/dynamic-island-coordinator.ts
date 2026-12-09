@@ -292,6 +292,17 @@ export class DynamicIslandCoordinator {
     }
   }
 
+  hasPendingRequest(action: Extract<DynamicIslandAction, { type: "answer-prompt" | "respond-approval" }>): boolean {
+    const runtime = this.#servers.get(action.serverId);
+    if (!runtime) return false;
+    if (action.type === "answer-prompt") {
+      const prompt = runtime.pendingPrompts[action.agentId];
+      return prompt?.type === "prompt" && String(prompt.requestId) === String(action.requestId);
+    }
+    const approval = runtime.pendingApprovals[action.agentId];
+    return approval !== undefined && String(approval.requestId) === String(action.requestId);
+  }
+
   resolveAction(action: DynamicIslandAction): void {
     if (action.type === "open-app") return;
     const runtime = this.#servers.get(action.serverId);

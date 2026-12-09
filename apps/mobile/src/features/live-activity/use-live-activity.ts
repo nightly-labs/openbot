@@ -79,6 +79,9 @@ const BLOUBS_PER_PAUSE = 4;
 const AWAY_COLOR_MOOD: LiveActivityMood = "idle";
 const MAX_TIMER_MS = 2_147_483_647;
 const PUSH_ROUTES = isAndroid ? ANDROID_LIVE_ACTIVITY_PUSH_ROUTES : LIVE_ACTIVITY_PUSH_ROUTES;
+const REQUEST_MODES: ReadonlySet<string> = new Set(["question", "approval", "takeover"]);
+
+type ConfirmingEvent = "any" | "runtime-snapshot";
 
 type BloubAgent = Pick<DynamicIslandAgentIdentity, "avatarSeed" | "avatarHue" | "avatarColor">;
 
@@ -122,6 +125,9 @@ export function useLiveActivity({
   secretRef.current = secret;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const received = useRef(false);
+  const unconfirmed = useRef(new Map<string, ConfirmingEvent>());
+  const [waitingServers, setWaitingServers] = useState<ReadonlyMap<string, ConfirmingEvent>>(() => new Map());
+  const showUnconfirmed = useCallback(() => setWaitingServers(new Map(unconfirmed.current)), []);
   const serverIds = useMemo(() => servers.map((server) => server.id), [servers]);
   const serverOrder = useRef<string[]>([]);
   serverOrder.current = activeServerId
@@ -300,6 +306,7 @@ export function useLiveActivity({
       if (!force && hostOwnsShownActivity()) return;
       const shownOrder = serverOrder.current.filter((serverId) => !hiddenServers.has(serverId));
       const presentation = live.coordinator.presentation(shownOrder);
+      if (REQUEST_MODES.has(presentation.mode) && unconfirmed.current.has(presentation.serverId)) return;
       const { unreadAgentIds, unreadCounts, firstUnreadMessageIds } = liveState.get();
       const unread = new Set(unreadAgentIds);
       const servers = new Set(shownOrder);
@@ -435,14 +442,39 @@ export function useLiveActivity({
 
   const applyTeamEvent = useCallback(
     (serverId: string, event: AgentEvent | TeamRealtimeEvent) => {
-      if (!live || !isAgentEvent(event)) return;
+      if (!live) return;
+      const waiting = unconfirmed.current.get(serverId);
+      const confirms = waiting === "any" || (waiting !== undefined && event.type === waiting);
+      if (confirms) {
+        unconfirmed.current.delete(serverId);
+        showUnconfirmed();
+      }
+      if (!isAgentEvent(event)) {
+        if (confirms) schedule();
+        return;
+      }
       received.current = true;
       live.coordinator.applyEvent({ serverId, event }, serverId);
       hideDismissedFailures();
       schedule();
     },
-    [live, schedule, hideDismissedFailures],
+    [live, schedule, hideDismissedFailures, showUnconfirmed],
   );
+
+  useEffect(() => {
+    let changed = false;
+    for (const serverId of unconfirmed.current.keys()) {
+      if (servers.some((server) => server.id === serverId)) continue;
+      unconfirmed.current.delete(serverId);
+      changed = true;
+    }
+    for (const server of servers) {
+      if (server.state === "online" || unconfirmed.current.get(server.id) === "runtime-snapshot") continue;
+      unconfirmed.current.set(server.id, "runtime-snapshot");
+      changed = true;
+    }
+    if (changed) showUnconfirmed();
+  }, [servers, showUnconfirmed]);
 
   const acknowledging = useRef(new Set<string>());
   useEffect(() => {
@@ -536,10 +568,15 @@ export function useLiveActivity({
     if (!live || !request || !foreground || !resumed) return;
     const { action, command } = request;
     const server = servers.find((candidate) => candidate.id === action.serverId);
-    if (server && server.state !== "online") return;
+    if (server && (server.state !== "online" || waitingServers.get(server.id) === "runtime-snapshot")) return;
     setRequest(null);
     if (!server) return;
-    const perform = () =>
+    const closed = () =>
+      (action.type === "respond-approval" || action.type === "answer-prompt") &&
+      !live.coordinator.hasPendingRequest(action);
+    if (closed()) return;
+    const perform = () => {
+      if (closed()) return;
       void performAction(action, post).then(
         () => {
           if (disposed.current) return;
@@ -553,6 +590,7 @@ export function useLiveActivity({
           showFailureAlert(error, "other", t(title), errorMessage(error, t(fallback)));
         },
       );
+    };
     if (action.type !== "respond-approval" || action.decision !== "accept") {
       perform();
       return;
@@ -571,7 +609,7 @@ export function useLiveActivity({
       { text: t("mobile.liveActivity.confirm.cancel"), style: "cancel" },
       { text: t("mobile.liveActivity.confirm.approve"), onPress: perform },
     ]);
-  }, [live, request, servers, post, schedule, foreground, resumed]);
+  }, [live, request, servers, waitingServers, post, schedule, foreground, resumed]);
 
   const [enabled, setEnabled] = useState(() => {
     const preference = useLiveActivitiesPreference.getState();
@@ -645,9 +683,15 @@ export function useLiveActivity({
 
   useEffect(() => {
     staleDate.current = foreground ? undefined : new Date(Date.now() + STALE_AFTER_BACKGROUND_MS);
-    if (foreground) sync.current?.forget();
+    if (foreground) {
+      for (const serverId of serverOrder.current) {
+        if (!unconfirmed.current.has(serverId)) unconfirmed.current.set(serverId, "any");
+      }
+      showUnconfirmed();
+      sync.current?.forget();
+    }
     publish(!foreground);
-  }, [foreground, publish]);
+  }, [foreground, publish, showUnconfirmed]);
 
   const pushServerId =
     live &&
