@@ -1143,6 +1143,7 @@ const THREAD_LIMIT_START_TEXT = "A new topic";
 function installFailure(id: string): Error {
   if (id === "known") return new Error(sourceText("error.marketplace.differentListing"));
   if (id === "templated") return new Error(sourceText("error.skill.tooManyFiles", { limit: 200 }));
+  if (id === "offline") return new TypeError("fetch failed");
   return new Error(`SQLITE_CONSTRAINT: UNIQUE constraint failed: agents.name (${id})`);
 }
 
@@ -7228,29 +7229,33 @@ try {
         ...v9,
       });
     const loggedBefore = logged.length;
-    const replies: { route: string; known: Reply; templated: Reply; broken: Reply }[] = [];
+    const replies: { route: string; known: Reply; templated: Reply; offline: Reply; broken: Reply }[] = [];
     for (const [index, route] of routes.entries())
       replies.push({
         route,
         known: await install(route, "known"),
         templated: await install(route, "templated"),
+        offline: await install(route, "offline"),
         broken: await install(route, `broken-${index}`),
       });
     const faults = logged.slice(loggedBefore).filter((line) => line.includes("Team API request failed"));
     check(
       "a known agent install failure keeps 409 with its reason on each install route, and an unexpected one is logged on the host and gets a generic 500",
-      replies.every(
-        ({ known, templated, broken }, index) =>
-          errorIs(known, 409, sourceText("error.marketplace.differentListing")) &&
-          errorIs(templated, 409, sourceText("error.skill.tooManyFiles", { limit: 200 })) &&
-          errorIs(broken, 500, sourceText("error.team.requestFailed")) &&
-          faults.some((line) => line.includes(`UNIQUE constraint failed: agents.name (broken-${index})`)),
-      ),
+      faults.length === routes.length &&
+        replies.every(
+          ({ known, templated, offline, broken }, index) =>
+            errorIs(known, 409, sourceText("error.marketplace.differentListing")) &&
+            errorIs(templated, 409, sourceText("error.skill.tooManyFiles", { limit: 200 })) &&
+            errorIs(offline, 409, "fetch failed") &&
+            errorIs(broken, 500, sourceText("error.team.requestFailed")) &&
+            faults.some((line) => line.includes(`UNIQUE constraint failed: agents.name (broken-${index})`)),
+        ),
       {
-        replies: replies.map(({ route, known, templated, broken }) => ({
+        replies: replies.map(({ route, known, templated, offline, broken }) => ({
           route,
           known: summary(known),
           templated: summary(templated),
+          offline: summary(offline),
           broken: summary(broken),
         })),
         faults,

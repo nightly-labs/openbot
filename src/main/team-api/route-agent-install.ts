@@ -3,6 +3,7 @@ import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { AGENT_INSTALL_CAPABILITY, AGENT_INSTALL_ROUTES } from "@openbot/contracts/team-protocol/agent-install-v1";
 import { AGENT_UPDATE_CAPABILITY, AGENT_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/agent-update-v1";
 import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
+import { classifyUserError } from "@openbot/user-errors";
 import type { Effect } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { AgentMarketplaceFailure } from "../agent-marketplace-service";
@@ -52,14 +53,18 @@ async function answer(json: TeamApiRequestContext["json"], add: Install): Promis
     const { agent } = await runCauseEffect(add());
     return json(200, { agentId: agent.id, name: agent.name });
   } catch (error) {
-    if (error instanceof Error && !(error instanceof HttpError) && isKnownInstallFailure(error))
-      throw new HttpError(409, error.message);
+    if (error instanceof Error && isKnownInstallFailure(error)) throw new HttpError(409, error.message);
     throw error;
   }
 }
 
 function isKnownInstallFailure(error: Error): boolean {
-  return matchingSourceKeys(error.message).length > 0 || isFinalClientError(error) || authApiRateLimit(error) !== null;
+  return (
+    matchingSourceKeys(error.message).length > 0 ||
+    isFinalClientError(error) ||
+    authApiRateLimit(error) !== null ||
+    classifyUserError(error) !== "unknown"
+  );
 }
 
 type Install = () => Effect.Effect<
