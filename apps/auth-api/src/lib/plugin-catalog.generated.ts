@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "e98a1bd4c96a42e49a272251b70f8df9138e22a3f95539a842f0a8495deeb1c1",
+  catalogSha256: "86a74ce8f7186e11a31e338ab3d4a7277f5e4ce288dfa5ebf421bf673d9a638c",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -901,6 +901,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "ebd1ea97590bf5a6e63c96bd2167e4846e814b9d8007df7d2758d97e0c6d20b8",
+    },
+    {
+      slug: "hostemi",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "616b63d5576b8be30fe5f36b29489786b12cbb446ed318c052143dfed54d1350",
     },
     {
       slug: "hostinger",
@@ -7071,6 +7077,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://hospitable.com",
     privacyPolicyUrl: "https://hospitable.com/legal/privacy-policy",
     termsUrl: "https://hospitable.com/legal/terms",
+    skills: [],
+  },
+  hostemi: {
+    slug: "hostemi",
+    name: "Hostemi",
+    tagline: "Short-term rental manager",
+    description:
+      "Hostemi lets agents run your vacation rentals on Airbnb, Booking.com, Vrbo, Expedia, Agoda, Trip.com and Szállás.hu: one calendar, prices, stay rules, bookings, guest messages, review replies and reports. Agents can also build and edit your direct booking website and schedule social media posts. Each user signs in to their own Hostemi account through the browser. Every change that guests or platforms see is shown first and needs the host's approval.",
+    category: "productivity",
+    creatorName: "Hostemi",
+    iconUrl: "https://hostemi.com/icon-512-transparent.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-arrivals", text: "Which guests arrive at my rentals this week?" },
+      { id: "prompt-calendar", text: "Show my Hostemi calendar for next month." },
+      { id: "prompt-reply", text: "Draft a reply to the latest guest message, but do not send it." },
+    ],
+    apps: [
+      {
+        id: "app-hostemi-mcp",
+        name: "Hostemi",
+        description:
+          "Calendar, prices, bookings, guest messages, reviews and the booking website, over Hostemi's MCP server with browser sign-in.",
+        iconUrl: "https://hostemi.com/icon-512-transparent.png",
+        server: {
+          name: "hostemi",
+          transport: "http",
+          url: "https://mcp.hostemi.com/mcp",
+          auth: [{ id: "hostemi-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://hostemi.com",
+    privacyPolicyUrl: "https://hostemi.com/privacy",
+    termsUrl: "https://hostemi.com/terms",
     skills: [],
   },
   hostinger: {

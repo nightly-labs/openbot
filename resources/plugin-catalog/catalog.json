@@ -885,6 +885,12 @@
       "detailSha256": "ebd1ea97590bf5a6e63c96bd2167e4846e814b9d8007df7d2758d97e0c6d20b8"
     },
     {
+      "slug": "hostemi",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "616b63d5576b8be30fe5f36b29489786b12cbb446ed318c052143dfed54d1350"
+    },
+    {
       "slug": "hostinger",
       "version": "1.0.0",
       "featured": false,
