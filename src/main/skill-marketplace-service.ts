@@ -515,7 +515,11 @@ export class SkillMarketplaceService {
         )
       )
         return yield* new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.folderTaken")) });
-      if (!existing && Object.keys(lock.skills).length >= INPUT_LIMITS.agentSkills) {
+      if (
+        !existing &&
+        !damaged &&
+        Object.keys(lock.skills).length + Object.keys(lock.damaged).length >= INPUT_LIMITS.agentSkills
+      ) {
         return yield* new SkillMarketplaceFailure({
           cause: new Error(sourceText("error.skill.tooManySkills", { limit: INPUT_LIMITS.agentSkills })),
         });
