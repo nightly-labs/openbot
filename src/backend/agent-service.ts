@@ -6025,7 +6025,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ),
     );
     return this.#threads
-      .mainRunsBackgroundWork(agent)
+      .runsBackgroundWorkIn(agent.threadId ? [agent.threadId] : [])
       .pipe(Effect.flatMap((background) => (background ? Effect.void : startNewChat)));
   }
 

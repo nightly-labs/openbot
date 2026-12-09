@@ -1719,11 +1719,6 @@ export class ThreadLifecycle {
     }
   }, Effect.uninterruptible).bind(this);
 
-  mainRunsBackgroundWork(agent: AgentSummary): Effect.Effect<boolean> {
-    if (agent.threadId === null) return Effect.succeed(false);
-    return this.#runsBackgroundWork(agent.threadId, RUNTIME_RELOADED_ON_RESUME);
-  }
-
   readonly runsBackgroundWorkIn = Effect.fn("ThreadLifecycle.runsBackgroundWorkIn")(function* (
     this: ThreadLifecycle,
     threadIds: readonly string[],
