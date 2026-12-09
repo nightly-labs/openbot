@@ -311,7 +311,9 @@ try {
   const outOfMemoryCauses: string[] = [];
   const noteOutOfMemoryCause = (notification: AppServerNotification) => {
     if (notification.method !== "error" || getString(notification.params, "threadId") !== outOfMemoryThread) return;
-    outOfMemoryCauses.push(getString(notification.params, "causeCode") ?? "");
+    outOfMemoryCauses.push(
+      `${getString(notification.params, "causeCode") ?? ""} ${getString(notification.params, "stoppedBy") ?? "no stop note"}`,
+    );
   };
   localServer.on("notification", noteOutOfMemoryCause);
   const outOfMemory = await timed(() =>
@@ -332,7 +334,11 @@ try {
     sourceText("error.provider.opencodeOutOfMemory"),
     "A local model server out of memory tells the user what to do.",
   );
-  assert.deepEqual(outOfMemoryCauses, ["provider_unavailable"], "The failure lets a backup model take over.");
+  assert.deepEqual(
+    outOfMemoryCauses,
+    ["provider_unavailable no stop note"],
+    "The failure lets a backup model take over, and it is a provider failure, not an OpenBot stop.",
+  );
   assert.ok(outOfMemoryCancels.length > 0, "OpenBot stops the OpenCode retries.");
   assert.ok(outOfMemory.elapsedMs < RATE_RETRY_MS * 2, "The turn ends at the first out-of-memory retry.");
 
