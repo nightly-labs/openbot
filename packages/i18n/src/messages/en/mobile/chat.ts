@@ -159,6 +159,7 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.question.confirmAction": "Confirm: {action}?",
   "mobile.chat.question.confirmAccept": "Confirm",
   "mobile.chat.question.holdHint": "Touch and hold the button to confirm.",
+  "mobile.chat.question.adminOnly": "Only the server owner or an admin can choose this action.",
   "mobile.chat.question.preview": "Preview",
   "mobile.chat.question.showAllPreview": "Show all",
   "mobile.chat.question.copyPreviewFailed": "Could not copy the draft",

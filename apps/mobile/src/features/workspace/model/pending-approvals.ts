@@ -5,6 +5,8 @@ export type PendingApproval = AgentApproval | AgentRuntimeApproval;
 
 export class InactiveRequestError extends Error {}
 
+export class RefusedRequestError extends Error {}
+
 function sameRequest(left: string | number, right: string | number) {
   return String(left) === String(right);
 }

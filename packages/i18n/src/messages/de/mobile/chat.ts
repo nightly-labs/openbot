@@ -162,6 +162,7 @@ export const messages = {
   "mobile.chat.question.confirmAction": "Bestätigen: {action}?",
   "mobile.chat.question.confirmAccept": "Bestätigen",
   "mobile.chat.question.holdHint": "Halte die Taste gedrückt, um zu bestätigen.",
+  "mobile.chat.question.adminOnly": "Nur der Serverbesitzer oder ein Admin kann diese Aktion wählen.",
   "mobile.chat.question.preview": "Vorschau",
   "mobile.chat.question.showAllPreview": "Alles anzeigen",
   "mobile.chat.question.copyPreviewFailed": "Der Entwurf konnte nicht kopiert werden",

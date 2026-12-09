@@ -165,6 +165,7 @@ export const messages = {
   "mobile.chat.question.confirmAction": "לאשר: {action}?",
   "mobile.chat.question.confirmAccept": "אישור",
   "mobile.chat.question.holdHint": "יש ללחוץ לחיצה ארוכה על הלחצן כדי לאשר.",
+  "mobile.chat.question.adminOnly": "רק בעל השרת או מנהל יכולים לבחור בפעולה הזו.",
   "mobile.chat.question.preview": "תצוגה מקדימה",
   "mobile.chat.question.showAllPreview": "הצגת הכול",
   "mobile.chat.question.copyPreviewFailed": "לא ניתן להעתיק את הטיוטה",

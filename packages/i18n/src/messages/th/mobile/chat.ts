@@ -157,6 +157,7 @@ export const messages = {
   "mobile.chat.question.confirmAction": "ยืนยัน: {action} ไหม",
   "mobile.chat.question.confirmAccept": "ยืนยัน",
   "mobile.chat.question.holdHint": "แตะปุ่มค้างไว้เพื่อยืนยัน",
+  "mobile.chat.question.adminOnly": "เฉพาะเจ้าของเซิร์ฟเวอร์หรือผู้ดูแลเท่านั้นที่เลือกการดำเนินการนี้ได้",
   "mobile.chat.question.preview": "ตัวอย่าง",
   "mobile.chat.question.showAllPreview": "แสดงทั้งหมด",
   "mobile.chat.question.copyPreviewFailed": "คัดลอกฉบับร่างไม่ได้",

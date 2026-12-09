@@ -152,6 +152,7 @@ export const messages = {
   "mobile.chat.question.confirmAction": "Bevestigen: {action}?",
   "mobile.chat.question.confirmAccept": "Bevestigen",
   "mobile.chat.question.holdHint": "Houd de knop ingedrukt om te bevestigen.",
+  "mobile.chat.question.adminOnly": "Alleen de eigenaar van de server of een beheerder kan deze actie kiezen.",
   "mobile.chat.question.preview": "Voorvertoning",
   "mobile.chat.question.showAllPreview": "Alles tonen",
   "mobile.chat.question.copyPreviewFailed": "Kan het concept niet kopiëren",

@@ -157,6 +157,7 @@ export const messages = {
   "mobile.chat.question.confirmAction": "確認：{action}？",
   "mobile.chat.question.confirmAccept": "確認",
   "mobile.chat.question.holdHint": "按住按鈕確認。",
+  "mobile.chat.question.adminOnly": "只有伺服器所有者或管理員可以選擇這個操作。",
   "mobile.chat.question.preview": "預覽",
   "mobile.chat.question.showAllPreview": "顯示全部",
   "mobile.chat.question.copyPreviewFailed": "無法複製草稿",
