@@ -58,7 +58,7 @@ export const messages = {
     "이 스킬은 수정본 {revision} 이후에 바뀌었어요. 최신 수정본은 {latest}이에요. 수정하기 전에 먼저 읽어 주세요.",
   "error.skill.localNameTaken": "이 이름의 로컬 스킬이 이미 있어요. 대신 그 스킬을 수정해 주세요.",
   "error.skill.localNameClash":
-    '이 이름과 로컬 스킬 "{name}"은(는) 모두 "{slug}"(으)로 바뀌어요. 그 스킬을 바꾸려면 수정해 주세요. 새 스킬을 추가하려면 이 이름의 영문자나 숫자를 바꿔 주세요.',
+    '로컬 스킬 "{name}"이(가) 이 이름에서 나오는 폴더 이름 "{slug}"을(를) 이미 쓰고 있어요. 그 스킬을 바꾸려면 수정해 주세요. 새 스킬을 추가하려면 이름에 다른 영어 단어나 숫자를 써 주세요. 폴더 이름은 a-z 문자와 숫자로만 만들어져요.',
   "error.skill.localKeepName": "스킬을 수정할 때는 스킬 이름을 그대로 유지해 주세요.",
   "error.skill.localRelativeFolder": "현재 에이전트 워크스페이스 안의 상대 경로 스킬 폴더를 사용해 주세요.",
   "error.skill.localSourceOutside": "스킬 소스는 에이전트 워크스페이스 안에 있어야 해요.",

@@ -59,7 +59,7 @@ export const messages = {
     "Esta habilidade mudou depois da revisão {revision}. A revisão mais recente é {latest}. Leia-a antes de revisá-la.",
   "error.skill.localNameTaken": "Já existe uma habilidade local com este nome. Revise a habilidade existente.",
   "error.skill.localNameClash":
-    'Este nome e a habilidade local "{name}" viram "{slug}". Para alterar essa habilidade, revise-a. Para adicionar uma nova habilidade, mude as letras latinas ou os números deste nome.',
+    'A habilidade local "{name}" já usa o nome de pasta "{slug}", que este nome gera. Para alterar essa habilidade, revise-a. Para adicionar uma nova habilidade, use outras palavras em inglês ou outros números no nome: só as letras a-z e os números formam o nome da pasta.',
   "error.skill.localKeepName": "Mantenha o nome da habilidade ao revisá-la.",
   "error.skill.localRelativeFolder":
     "Use uma pasta de habilidade com caminho relativo dentro do espaço de trabalho do agente atual.",
