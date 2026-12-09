@@ -6,8 +6,6 @@ const OUTSIDE_ASSOCIATIONS = new Set(["NONE", "FIRST_TIME_CONTRIBUTOR", "FIRST_T
 const TRUSTED_PERMISSIONS = new Set(["admin", "maintain", "write", "triage"]);
 const NEW_ACCOUNT_DAYS = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const WARNING_MARKER = "<!-- comment-moderation -->";
-const WARNING_AUTHOR = "github-actions";
 const REPORT_PATH = ".openbot-build/comment-moderation/report.json";
 
 const TRUSTED_HOSTS = [
@@ -76,14 +74,8 @@ const MINIMIZE_COMMENT =
   "mutation($id: ID!) { minimizeComment(input: { subjectId: $id, classifier: OFF_TOPIC }) { minimizedComment { isMinimized } } }";
 const DELETE_DISCUSSION_COMMENT =
   "mutation($id: ID!) { deleteDiscussionComment(input: { id: $id }) { comment { id } } }";
-const DISCUSSION_COMMENTS =
-  "query($id: ID!) { node(id: $id) { ... on Discussion { comments(last: 100) { nodes { body author { login } } } } } }";
-const ADD_DISCUSSION_COMMENT =
-  "mutation($id: ID!, $body: String!) { addDiscussionComment(input: { discussionId: $id, body: $body }) { comment { id } } }";
 
-type CommentTarget =
-  | { readonly kind: "issue"; readonly number: number; readonly commentId: number }
-  | { readonly kind: "discussion"; readonly nodeId: string };
+type CommentTarget = { readonly kind: "issue"; readonly commentId: number } | { readonly kind: "discussion" };
 
 interface CommentEvent {
   readonly target: CommentTarget;
@@ -107,7 +99,6 @@ interface Decision {
   readonly findings: readonly string[];
   readonly accountAgeDays?: number;
   readonly blocked?: BlockResult;
-  readonly warned?: boolean;
 }
 
 function hasKey<K extends string>(value: unknown, key: K): value is { readonly [P in K]: unknown } {
@@ -126,10 +117,6 @@ function numberAt(value: unknown, path: readonly string[]): number | undefined {
   return typeof current === "number" ? current : undefined;
 }
 
-function someItem(value: unknown, match: (item: unknown) => boolean): boolean {
-  return Array.isArray(value) && value.some(match);
-}
-
 function required(value: string | undefined, field: string): string {
   if (value === undefined) throw new Error(`The event has no ${field}.`);
   return value;
@@ -137,13 +124,11 @@ function required(value: string | undefined, field: string): string {
 
 function parseEvent(path: string): CommentEvent {
   const payload = JSON.parse(readFileSync(path, "utf8"));
-  const discussionNodeId = stringAt(payload, ["discussion", "node_id"]);
-  const issueNumber = numberAt(payload, ["issue", "number"]);
   const commentId = numberAt(payload, ["comment", "id"]);
   let target: CommentTarget;
-  if (discussionNodeId !== undefined) target = { kind: "discussion", nodeId: discussionNodeId };
-  else if (issueNumber !== undefined && commentId !== undefined && Number.isInteger(issueNumber))
-    target = { kind: "issue", number: issueNumber, commentId };
+  if (stringAt(payload, ["discussion", "node_id"]) !== undefined) target = { kind: "discussion" };
+  else if (numberAt(payload, ["issue", "number"]) !== undefined && commentId !== undefined)
+    target = { kind: "issue", commentId };
   else throw new Error("The event has no issue or discussion.");
   return {
     target,
@@ -285,60 +270,6 @@ function deleteComment(event: CommentEvent): void {
   gh(["api", "graphql", "-f", `query=${DELETE_DISCUSSION_COMMENT}`, "-f", `id=${event.commentNodeId}`]);
 }
 
-function isWarning(comment: unknown, authorField: "user" | "author"): boolean {
-  const login = stringAt(comment, [authorField, "login"]) ?? "";
-  const body = stringAt(comment, ["body"]) ?? "";
-  return login.replace(/\[bot\]$/u, "") === WARNING_AUTHOR && body.startsWith(WARNING_MARKER);
-}
-
-function hasWarning(event: CommentEvent): boolean {
-  if (event.target.kind === "issue") {
-    const pages = JSON.parse(
-      gh(["api", "--paginate", "--slurp", `repos/${event.repository}/issues/${event.target.number}/comments`]),
-    );
-    return someItem(pages, (page) => someItem(page, (comment) => isWarning(comment, "user")));
-  }
-  const response = JSON.parse(
-    gh(["api", "graphql", "-f", `query=${DISCUSSION_COMMENTS}`, "-f", `id=${event.target.nodeId}`]),
-  );
-  let nodes = response;
-  for (const key of ["data", "node", "comments", "nodes"]) nodes = hasKey(nodes, key) ? nodes[key] : undefined;
-  return someItem(nodes, (comment) => isWarning(comment, "author"));
-}
-
-function warningText(blocked: BlockResult): string {
-  const action =
-    blocked === "blocked" || blocked === "already"
-      ? "We deleted the comment, and its author was blocked."
-      : "We deleted the comment.";
-  return [
-    WARNING_MARKER,
-    `**Warning:** a comment here told readers to run a command or to download a file. ${action}`,
-    "",
-    "Do not run commands or open files from comments of people that you do not know. The OpenBot team does not ask you to paste commands into PowerShell, a terminal or the Run dialog.",
-  ].join("\n");
-}
-
-function postWarning(event: CommentEvent, blocked: BlockResult): void {
-  const body = warningText(blocked);
-  if (event.target.kind === "issue") {
-    gh(["api", "-X", "POST", `repos/${event.repository}/issues/${event.target.number}/comments`, "-F", "body=@-"], {
-      input: body,
-    });
-    return;
-  }
-  gh([
-    "api",
-    "graphql",
-    "-f",
-    `query=${ADD_DISCUSSION_COMMENT}`,
-    "-f",
-    `id=${event.target.nodeId}`,
-    "-f",
-    `body=${body}`,
-  ]);
-}
-
 function blockAuthor(event: CommentEvent, token: string): BlockResult {
   if (token === "") return "no-token";
   const path = `orgs/${event.organization}/blocks/${event.login}`;
@@ -372,10 +303,8 @@ function moderate(event: CommentEvent, blockToken: string): Decision {
   const blocked = blockAuthor(event, blockToken);
   if (blocked === "no-token")
     process.stdout.write(`::warning::${event.login} was not blocked: the workflow has no token that blocks users.\n`);
-  const warned = !hasWarning(event);
-  if (warned) postWarning(event, blocked);
   process.stdout.write(`::notice::Deleted a comment by ${event.login} (${findings.join(", ")}).\n`);
-  return { ...base, result: "moderated", findings, accountAgeDays: ageDays, blocked, warned };
+  return { ...base, result: "moderated", findings, accountAgeDays: ageDays, blocked };
 }
 
 function writeReport(decision: Decision): void {

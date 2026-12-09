@@ -10,7 +10,6 @@ const ROOT = join(dirname(SELF), "..");
 const SCRIPT = join(ROOT, "scripts", "comment-moderation.ts");
 const OUT = join(ROOT, ".openbot-build", "comment-moderation-e2e");
 const REPOSITORY = "nightly-labs/openbot";
-const MARKER = "<!-- comment-moderation -->";
 const REPO_TOKEN = "repo-token";
 const BLOCK_TOKEN = "block-token";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -36,7 +35,6 @@ interface FakeState {
   readonly accounts: Readonly<Record<string, string>>;
   readonly permissions: Readonly<Record<string, string>>;
   readonly blocked: readonly string[];
-  readonly warningAuthors: readonly string[];
   readonly blockFails: boolean;
 }
 
@@ -51,7 +49,6 @@ interface Decision {
   readonly reason?: string;
   readonly findings?: readonly string[];
   readonly blocked?: string;
-  readonly warned?: boolean;
 }
 
 interface Run {
@@ -103,12 +100,10 @@ function readDecision(path: string): Decision {
   const decision: Decision = { findings: stringsAt(report, "findings") };
   const result = stringAt(report, ["result"]);
   const blocked = stringAt(report, ["blocked"]);
-  const warned = booleanAt(report, "warned");
   return {
     ...decision,
     ...(result === undefined ? {} : { result }),
     ...(blocked === undefined ? {} : { blocked }),
-    ...(warned === undefined ? {} : { warned }),
   };
 }
 
@@ -149,7 +144,6 @@ function fakeGh(args: readonly string[]): never {
   const statePath = process.env.FAKE_GH_STATE ?? "";
   const callsPath = process.env.FAKE_GH_CALLS ?? "";
   const state = JSON.parse(readFileSync(statePath, "utf8"));
-  const warningAuthors = stringsAt(state, "warningAuthors");
   const input = readFileSync(0, "utf8");
   appendFileSync(callsPath, `${JSON.stringify({ args, input, token: process.env.GH_TOKEN ?? "" })}\n`);
   if (args[0] !== "api") fail(`unexpected command ${args.join(" ")}`);
@@ -163,20 +157,7 @@ function fakeGh(args: readonly string[]): never {
       respond({ data: { minimizeComment: { minimizedComment: { isMinimized: true } } } });
     if (query.includes("deleteDiscussionComment"))
       respond({ data: { deleteDiscussionComment: { comment: { id: "DC_attack" } } } });
-    if (query.includes("addDiscussionComment"))
-      respond({ data: { addDiscussionComment: { comment: { id: "DC_new" } } } });
-    respond({
-      data: {
-        node: {
-          comments: {
-            nodes: warningAuthors.map((login) => ({
-              author: { login: login.replace(/\[bot\]$/u, "") },
-              body: `${MARKER}\nwarning`,
-            })),
-          },
-        },
-      },
-    });
+    fail(`unexpected GraphQL query ${query}`);
   }
 
   const user = /^users\/([^/]+)$/u.exec(endpoint);
@@ -200,11 +181,6 @@ function fakeGh(args: readonly string[]): never {
   }
 
   if (method === "DELETE" && /^repos\/[^/]+\/[^/]+\/issues\/comments\/\d+$/u.test(endpoint)) respond("");
-
-  if (/^repos\/[^/]+\/[^/]+\/issues\/\d+\/comments$/u.test(endpoint)) {
-    if (method === "POST") respond({ id: 2 });
-    respond([warningAuthors.map((login) => ({ user: { login }, body: `${MARKER}\nwarning` }))]);
-  }
 
   fail(`unexpected route ${method} ${endpoint}`);
 }
@@ -296,7 +272,6 @@ async function main(): Promise<void> {
       accounts: { "fresh-account": daysAgo(13) },
       permissions: {},
       blocked: [],
-      warningAuthors: [],
       blockFails: false,
       ...state,
     };
@@ -359,15 +334,10 @@ async function main(): Promise<void> {
         ),
       attack.calls,
     );
-    const warning = attack.calls.find(
-      (call) => call.args.includes("POST") && call.args.includes(`repos/${REPOSITORY}/issues/26648/comments`),
-    );
     check(
-      "a warning that names the block is posted on the issue with the repository token",
-      warning?.input.startsWith(MARKER) === true &&
-        warning.input.includes("its author was blocked") &&
-        warning.token === REPO_TOKEN,
-      warning,
+      "no comment is posted: the only writes are the delete and the block",
+      writes(attack.calls).length === 2 && !hasCall(attack.calls, (call) => call.args.includes("POST")),
+      attack.calls,
     );
     check(
       "the findings name the PowerShell lure",
@@ -376,30 +346,19 @@ async function main(): Promise<void> {
       attack.decision,
     );
 
-    const edited = run(
-      { ...issueEvent(ATTACK), action: "edited" },
-      { warningAuthors: ["github-actions[bot]"], blocked: ["fresh-account"] },
-    );
+    const edited = run({ ...issueEvent(ATTACK), action: "edited" }, { blocked: ["fresh-account"] });
     check(
-      "an edit deletes the comment without a second warning or block",
+      "an edit deletes the comment without a second block",
       edited.status === 0 &&
         edited.decision.blocked === "already" &&
-        edited.decision.warned === false &&
         writes(edited.calls).length === 1 &&
         deletesIssueComment(edited.calls),
       edited,
     );
 
-    const forged = run(issueEvent(ATTACK), { warningAuthors: ["fresh-account"] });
-    check(
-      "a marker comment from another author does not stop the warning",
-      forged.decision.warned === true && hasCall(forged.calls, (call) => call.args.includes("POST")),
-      forged,
-    );
-
     const newcomer = run(issueEvent(LEGIT));
     check(
-      "a clean comment from a new account is hidden as off-topic, with no block or warning",
+      "a clean comment from a new account is hidden as off-topic, with no block",
       newcomer.status === 0 &&
         newcomer.decision.result === "hidden" &&
         newcomer.decision.findings?.length === 0 &&
@@ -491,45 +450,33 @@ async function main(): Promise<void> {
     }
 
     const noToken = run(issueEvent(ATTACK), {}, {});
-    const noTokenWarning = noToken.calls.find((call) => call.args.includes("POST"));
     check(
-      "without a block token the comment is deleted and the run passes with a warning",
+      "without a block token the comment is deleted and the run passes with a log warning",
       noToken.status === 0 &&
         noToken.decision.blocked === "no-token" &&
         deletesIssueComment(noToken.calls) &&
         noToken.stdout.includes("::warning::") &&
-        !hasCall(noToken.calls, (call) => call.args.some((arg) => arg.startsWith("orgs/"))) &&
-        noTokenWarning !== undefined &&
-        !noTokenWarning.input.includes("blocked"),
+        !hasCall(noToken.calls, (call) => call.args.some((arg) => arg.startsWith("orgs/"))),
       noToken,
     );
 
     const blockFails = run(issueEvent(ATTACK), { blockFails: true });
     check(
-      "a failed block still deletes and warns, then fails the run",
-      blockFails.status === 1 &&
-        blockFails.decision.blocked === "failed" &&
-        deletesIssueComment(blockFails.calls) &&
-        hasCall(blockFails.calls, (call) => call.args.includes("POST")),
+      "a failed block still deletes, then fails the run",
+      blockFails.status === 1 && blockFails.decision.blocked === "failed" && deletesIssueComment(blockFails.calls),
       blockFails,
     );
 
     const discussion = run(discussionEvent(ATTACK));
     check(
-      "a discussion comment is deleted and the discussion gets a warning",
+      "a discussion comment is deleted with no new comment",
       discussion.status === 0 &&
         hasCall(
           discussion.calls,
           (call) =>
             call.args.some((arg) => arg.includes("deleteDiscussionComment")) && call.args.includes("id=DC_attack"),
         ) &&
-        hasCall(
-          discussion.calls,
-          (call) =>
-            call.args.some((arg) => arg.includes("addDiscussionComment")) &&
-            call.args.includes("id=D_discussion") &&
-            call.args.some((arg) => arg.startsWith(`body=${MARKER}`)),
-        ),
+        writes(discussion.calls).length === 2,
       discussion,
     );
 

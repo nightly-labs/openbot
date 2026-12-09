@@ -21,9 +21,9 @@ job starts only when the author is not a bot and GitHub marks the author as `NON
    `nightly-labs` on GitHub, so that `curl -fsSL https://claude.ai/install.sh | bash` is not a lure.
 3. Does nothing when the account is 60 days old or older, or when the author has access to the
    repository.
-4. Hides a comment with no lure as off-topic. Its author is not blocked, and no warning is posted.
-5. Deletes a comment with a lure, blocks the author in the organization, and posts one warning on
-   the issue or discussion. Before the delete, the job log gets the comment text as one JSON line
+4. Hides a comment with no lure as off-topic. Its author is not blocked.
+5. Deletes a comment with a lure and blocks the author in the organization. It posts no comment.
+   Before the delete, the job log gets the comment text as one JSON line
    (`Deleted comment body: "..."`). JSON keeps the text on one line, so it cannot start a workflow
    command.
 
@@ -33,8 +33,7 @@ The script never runs the comment text. The job checks out only the script from 
 
 ## Setup
 
-The repository token can hide and delete comments and post the warning. It cannot block users in
-the organization. For the block, the workflow needs a GitHub App that is installed on `nightly-labs`
+The repository token can hide and delete comments. It cannot block users in the organization. For the block, the workflow needs a GitHub App that is installed on `nightly-labs`
 with the organization permission **Blocking users: Read and write** and no other permission:
 
 - Repository variable `MODERATION_APP_CLIENT_ID`: the client ID of the app.
@@ -43,8 +42,8 @@ with the organization permission **Blocking users: Read and write** and no other
 Do not add the permission to the public `OpenBotGit` app: each user who installs it would have to
 accept it.
 
-Without the variable, the workflow still deletes the comment and warns, and the run shows a warning
-that the author was not blocked.
+Without the variable, the workflow still deletes the comment, and the run shows a warning that the
+author was not blocked.
 
 ## Wrong block
 
@@ -52,8 +51,7 @@ that the author was not blocked.
    Moderation > Blocked users.
 2. Find the `Deleted comment body:` line in the log of the workflow run, and post the text again,
    or ask the author to post it again.
-3. Delete the warning comment.
-4. Add the host of the command to `TRUSTED_HOSTS`, or change the rule, and add the case to
+3. Add the host of the command to `TRUSTED_HOSTS`, or change the rule, and add the case to
    `scripts/comment-moderation-e2e.ts`.
 
 A useful comment from a new account is hidden as off-topic. To show it, select **Unhide** on the
