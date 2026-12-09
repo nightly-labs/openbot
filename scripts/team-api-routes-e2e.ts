@@ -7166,6 +7166,22 @@ try {
       const limit = limits[index];
       if (isDynamicRecord(limit)) limit[key] = value;
     };
+    const newerReason: Json = JSON.parse(withUsage.text);
+    set(
+      2,
+      "readFailedReason",
+      "newerReason",
+    )(isDynamicRecord(newerReason) && Array.isArray(newerReason.limits) ? newerReason.limits : []);
+    check(
+      "a client keeps an account read failure and drops a read failure reason it does not know",
+      withUsage.status === 200 &&
+        isDeepStrictEqual(
+          decodeHostProviderAccountUsage(codec?.response(route, 200, newerReason, { providerAccountUsage: "receive" }))
+            .limits[2],
+          { id: "antigravity", accountId: FREE_ACCOUNT, primary: null, secondary: null, readFailed: true },
+        ),
+      summary(withUsage),
+    );
     check(
       "a client refuses malformed account usage groups, windows and read states",
       withUsage.status === 200 &&
@@ -7173,7 +7189,7 @@ try {
         malformed(set(0, "tertiary", { usedPercent: "high" })) &&
         malformed(set(0, "readFailed", true)) &&
         malformed(set(1, "readFailedReason", "accountVerification")) &&
-        malformed(set(2, "readFailedReason", "unknown")),
+        malformed(set(2, "readFailedReason", 42)),
       summary(withUsage),
     );
   }
