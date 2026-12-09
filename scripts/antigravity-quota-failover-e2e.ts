@@ -44,7 +44,7 @@ if (process.argv[2] === "--version") {
 }
 const log = (entry) => fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify(entry) + NL);
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-parallel", "gemini-asker", "gemini-reply-a", "gemini-reply-b", "gemini-reply-c", "gemini-reply-q", "gemini-flash", "gemini-refused"];
+const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-net-b", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-parallel", "gemini-asker", "gemini-reply-a", "gemini-reply-b", "gemini-reply-c", "gemini-reply-q", "gemini-flash", "gemini-refused"];
 const servers = new Map();
 const models = { availableModels: MODELS.map((modelId) => ({ modelId, name: modelId })) };
 const current = new Map();
@@ -81,7 +81,7 @@ function handle(message) {
     const model = current.get(params.sessionId) ?? MODELS[0];
     const quota = (model.startsWith("gemini-quota-") || model === "gemini-spent") && text.includes("QUOTA-NOW");
     const rate = model.startsWith("gemini-rate") && text.includes("RATE-NOW");
-    const net = model === "gemini-net" && text.includes("NET-NOW");
+    const net = model.startsWith("gemini-net") && text.includes("NET-NOW");
     const gone = model.startsWith("gemini-gone") && text.includes("GONE-NOW");
     const license = model === "gemini-license" && text.includes("LICENSE-NOW");
     const licenseLong = model === "gemini-license-long" && text.includes("LICENSE-NOW");
@@ -1013,8 +1013,13 @@ try {
   const refusal = `${logPath}.refuse`;
   const clock = holdClock();
   try {
-    const dropped = await runCase("dropped connection, back after the hold", "gemini-net", true, "NET-NOW");
+    const dropped = await runCase("dropped connection, back after the hold", "gemini-net-b", true, "NET-NOW");
     const droppedAgent = agentNamed(dropped.name);
+    assert.deepEqual(
+      dropped.prompts.map((prompt) => prompt.model),
+      ["gemini-net-b", BACKUP],
+      "dropped connection: the message fails on the own model, then runs on the backup.",
+    );
 
     writeFileSync(refusal, "");
     const refusedAgent = await runCauseEffect(
@@ -1082,7 +1087,7 @@ try {
     clock.advance(11 * 60_000);
     await waitFor(
       "dropped connection: the agent goes back after the hold",
-      () => agentOf(droppedAgent.id)?.model === "gemini-net",
+      () => agentOf(droppedAgent.id)?.model === "gemini-net-b",
     );
     assert.deepEqual(
       await switchNotes(droppedAgent.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]),
@@ -1091,7 +1096,7 @@ try {
     );
     assert.deepEqual(
       await switchNotes(droppedAgent.id, MODEL_SWITCH_ITEM_TYPES["provider-error-ended"]),
-      [sourceText("status.agent.modelReturnedAfterError", { model: modelName("gemini-net") })],
+      [sourceText("status.agent.modelReturnedAfterError", { model: modelName("gemini-net-b") })],
       "dropped connection: the agent goes back by itself after the hold.",
     );
     dropped.passed = true;
