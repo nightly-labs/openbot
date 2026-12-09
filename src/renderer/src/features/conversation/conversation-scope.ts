@@ -21,6 +21,7 @@ import { AGENT_FAST_MODE_CAPABILITY } from "@openbot/contracts/team-protocol/age
 import { AGENT_SPEED_CAPABILITY } from "@openbot/contracts/team-protocol/agent-speed-v1";
 import { dialogShown, toast } from "@openbot/ui";
 import type { QuestionPromptComposerAnswer } from "@openbot/ui/components/QuestionPromptBubble";
+import { sidePanelCoversChat } from "@openbot/ui/components/SettingsPanel";
 import type { AgentMessage } from "@openbot/ui/data";
 import { awaitingReplyEnded } from "@openbot/ui/features/conversation/AwaitingReplies";
 import type { QuoteRequest } from "@openbot/ui/features/conversation/ComposerEditor";
@@ -2092,7 +2093,17 @@ export function createConversationViewScope(props: ConversationProps) {
       addToSideDraft(thread, (draft) => `${draft}${draft && !/\s$/u.test(draft) ? " " : ""}${quote} `);
       return;
     }
+    revealMainComposer();
     setQuoteRequest((current) => ({ id: (current?.id ?? 0) + 1, messageId, text: quoted }));
+  }
+
+  function revealMainComposer() {
+    if (!sidePanelOpen() || sideThreadOpen() || !agentReady() || submitting()) return;
+    if (sidePanelCoversChat(conversationPanel?.clientWidth ?? 0)) closeSidePanel();
+    else if (sidePanel().maximized) {
+      setSidePanelMaximized(false);
+      flush();
+    }
   }
 
   function quotesShownPreview(quoteId: string): boolean {
