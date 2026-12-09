@@ -278,9 +278,13 @@ function WidgetKitSync({
     };
   }, [serversReady, locked, send]);
 
+  const picturesSynced = useRef(false);
   useEffect(() => {
     if (locked) removeWidgetPictures(kit.dir);
-    else if (serversReady && (agents.length > 0 || servers.length === 0)) syncWidgetPictures(kit.dir, agents);
+    else if (serversReady && (agents.length > 0 || servers.length === 0 || picturesSynced.current)) {
+      syncWidgetPictures(kit.dir, agents);
+      picturesSynced.current = true;
+    }
   }, [kit, agents, locked, serversReady, servers.length]);
 
   useEffect(() => {
@@ -326,7 +330,7 @@ function WidgetKitSync({
     let timer: ReturnType<typeof setTimeout> | null = null;
     const schedule = () => {
       if (timer) return;
-      const interval = foregroundRef.current ? FOREGROUND_SEND_INTERVAL_MS : SEND_INTERVAL_MS;
+      const interval = foreground ? FOREGROUND_SEND_INTERVAL_MS : SEND_INTERVAL_MS;
       const wait = Math.max(SEND_DELAY_MS, sentAt.current + interval - Date.now());
       timer = setTimeout(() => {
         timer = null;
@@ -340,7 +344,7 @@ function WidgetKitSync({
       for (const stop of channelUnsubscribes) stop();
       if (timer) clearTimeout(timer);
     };
-  }, [serversReady, locked, liveState, servers, actions, send]);
+  }, [serversReady, locked, liveState, servers, actions, send, foreground]);
 
   useEffect(() => {
     if (!serversReady && !locked) return;
