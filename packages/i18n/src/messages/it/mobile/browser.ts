@@ -10,6 +10,12 @@ export const messages = {
   "mobile.browser.trackpadMode": "Modalità trackpad",
   "mobile.browser.recenterPointer": "Ricentra il puntatore",
   "mobile.browser.reload": "Ricarica la pagina",
+  "mobile.browser.siteData.action": "Cancella dati del sito",
+  "mobile.browser.siteData.title": "Cancellare i dati di {site}?",
+  "mobile.browser.siteData.body":
+    "Questa azione esegue la disconnessione da {site} ed elimina i suoi cookie e i dati salvati in questo profilo del browser. Gli altri siti restano connessi. Le pagine aperte di {site} si ricaricano.",
+  "mobile.browser.siteData.confirm": "Cancella dati",
+  "mobile.browser.siteData.failed": "OpenBot non è riuscito a cancellare i dati del sito.",
   "mobile.browser.previousPage": "Pagina precedente",
   "mobile.browser.nextPage": "Pagina successiva",
   "mobile.browser.share": "Condividi",

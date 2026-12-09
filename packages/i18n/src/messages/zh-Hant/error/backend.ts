@@ -58,6 +58,8 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "此網站要求輸入它自己的使用者名稱和密碼。OpenBot 無法從這台電腦傳送這種登入。",
   "error.backend.browserStopUnsupported": "該遠端主機無法停止頁面載入。",
+  "error.backend.browserSiteDataUnsupported": "該遠端主機無法清除網站資料。",
+  "error.backend.browserSiteDataUnavailable": "此分頁沒有顯示網站，因此沒有可清除的網站資料。",
   "error.backend.browserLocationFailed": "無法為頁面設定位置。",
   "error.backend.browserPermissionsUnsupported": "此遠端主機無法回應位置請求。",
   "error.backend.browserLocationRequired": "傳送裝置位置以允許此請求。",

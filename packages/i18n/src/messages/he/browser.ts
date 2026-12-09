@@ -153,6 +153,12 @@ export const messages = {
   "browser.dock.answerInChat": "מענה בצ'אט",
   "browser.tab.newRight": "לשונית חדשה מימין",
   "browser.tab.duplicate": "שכפול",
+  "browser.siteData.action": "ניקוי נתוני האתר",
+  "browser.siteData.title": "לנקות את הנתונים של {site}?",
+  "browser.siteData.description":
+    "פעולה זו מנתקת אותך מ-{site} ומוחקת את קובצי ה-Cookie והנתונים השמורים שלו בפרופיל הדפדפן הזה. אתרים אחרים נשארים מחוברים. הדפים הפתוחים של {site} נטענים מחדש.",
+  "browser.siteData.confirm": "ניקוי נתונים",
+  "browser.siteData.failed": "OpenBot לא הצליח לנקות את נתוני האתר.",
   "browser.tab.moveLeft": "הזזת הלשונית שמאלה",
   "browser.tab.moveRight": "הזזת הלשונית ימינה",
   "browser.tab.close": "סגירת הלשונית",

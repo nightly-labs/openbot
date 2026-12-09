@@ -10,6 +10,7 @@ export function BrowserTabMenu(props: {
   tab: BrowserTab;
   onNewTab: (afterId: string) => void;
   onClose: (tabIds: readonly string[]) => void;
+  onClearSiteData: (tab: BrowserTab) => void;
 }) {
   const { t } = useText();
   const tabs = () => props.view.tabs;
@@ -33,6 +34,11 @@ export function BrowserTabMenu(props: {
         <ContextMenu.Item disabled={!props.tab.url} onSelect={() => props.view.onDuplicateTab(props.tab.id)}>
           {t("browser.tab.duplicate")}
         </ContextMenu.Item>
+        <Show when={props.view.onClearSiteData && /^https?:\/\//iu.test(props.tab.url)}>
+          <ContextMenu.Item onSelect={() => props.onClearSiteData(props.tab)}>
+            {t("browser.siteData.action")}
+          </ContextMenu.Item>
+        </Show>
         <Show when={tabs().length > 1}>
           <ContextMenu.Separator />
           <Show when={hasLeft()}>

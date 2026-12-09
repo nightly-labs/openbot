@@ -157,6 +157,12 @@ export const messages = {
   "browser.dock.answerInChat": "Antwoord in chat",
   "browser.tab.newRight": "Nieuw tabblad rechts",
   "browser.tab.duplicate": "Dupliceren",
+  "browser.siteData.action": "Sitegegevens wissen",
+  "browser.siteData.title": "Gegevens van {site} wissen?",
+  "browser.siteData.description":
+    "Hiermee meld je je af bij {site} en worden de cookies en opgeslagen gegevens van die site in dit browserprofiel verwijderd. Andere sites blijven aangemeld. De geopende pagina's van {site} worden opnieuw geladen.",
+  "browser.siteData.confirm": "Gegevens wissen",
+  "browser.siteData.failed": "OpenBot kon de sitegegevens niet wissen.",
   "browser.tab.moveLeft": "Tabblad naar links",
   "browser.tab.moveRight": "Tabblad naar rechts",
   "browser.tab.close": "Tabblad sluiten",

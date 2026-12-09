@@ -150,6 +150,12 @@ export const messages = {
   "browser.dock.answerInChat": "在对话中回答",
   "browser.tab.newRight": "在右侧新建标签页",
   "browser.tab.duplicate": "复制",
+  "browser.siteData.action": "清除网站数据",
+  "browser.siteData.title": "要清除 {site} 的数据吗？",
+  "browser.siteData.description":
+    "这会在此浏览器配置文件中退出 {site}，并删除它的 Cookie 和已保存的数据。其他网站保持登录。{site} 已打开的页面会重新加载。",
+  "browser.siteData.confirm": "清除数据",
+  "browser.siteData.failed": "OpenBot 无法清除网站数据。",
   "browser.tab.moveLeft": "标签页左移",
   "browser.tab.moveRight": "标签页右移",
   "browser.tab.close": "关闭标签页",

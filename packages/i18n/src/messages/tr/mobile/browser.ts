@@ -10,6 +10,12 @@ export const messages = {
   "mobile.browser.trackpadMode": "İzleme dörtgeni modu",
   "mobile.browser.recenterPointer": "İşaretçiyi ortala",
   "mobile.browser.reload": "Sayfayı yenile",
+  "mobile.browser.siteData.action": "Site verilerini temizle",
+  "mobile.browser.siteData.title": "{site} verileri temizlensin mi?",
+  "mobile.browser.siteData.body":
+    "Bu işlem bu tarayıcı profilinde {site} oturumunu kapatır ve sitenin çerezlerini ve kayıtlı verilerini siler. Diğer sitelerde oturum açık kalır. {site} sitesinin açık sayfaları yeniden yüklenir.",
+  "mobile.browser.siteData.confirm": "Verileri temizle",
+  "mobile.browser.siteData.failed": "OpenBot site verilerini temizleyemedi.",
   "mobile.browser.previousPage": "Önceki sayfa",
   "mobile.browser.nextPage": "Sonraki sayfa",
   "mobile.browser.share": "Paylaş",

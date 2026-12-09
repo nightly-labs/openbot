@@ -148,6 +148,12 @@ export const messages = {
   "browser.dock.answerInChat": "チャットで回答",
   "browser.tab.newRight": "右に新しいタブ",
   "browser.tab.duplicate": "複製",
+  "browser.siteData.action": "サイトデータを消去",
+  "browser.siteData.title": "{site} のデータを消去しますか？",
+  "browser.siteData.description":
+    "このブラウザープロファイルで {site} からサインアウトし、その Cookie と保存データを削除します。ほかのサイトはサインインしたままです。開いている {site} のページは再読み込みされます。",
+  "browser.siteData.confirm": "データを消去",
+  "browser.siteData.failed": "OpenBot はサイトデータを消去できませんでした。",
   "browser.tab.moveLeft": "タブを左へ移動",
   "browser.tab.moveRight": "タブを右へ移動",
   "browser.tab.close": "タブを閉じる",

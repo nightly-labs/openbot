@@ -154,6 +154,12 @@ export const messages = {
   "browser.dock.answerInChat": "Im Chat antworten",
   "browser.tab.newRight": "Neuer Tab rechts",
   "browser.tab.duplicate": "Duplizieren",
+  "browser.siteData.action": "Websitedaten löschen",
+  "browser.siteData.title": "Daten von {site} löschen?",
+  "browser.siteData.description":
+    "Dadurch wirst du von {site} abgemeldet, und die Cookies und gespeicherten Daten der Website in diesem Browserprofil werden gelöscht. Andere Websites bleiben angemeldet. Die geöffneten Seiten von {site} werden neu geladen.",
+  "browser.siteData.confirm": "Daten löschen",
+  "browser.siteData.failed": "OpenBot konnte die Websitedaten nicht löschen.",
   "browser.tab.moveLeft": "Tab nach links",
   "browser.tab.moveRight": "Tab nach rechts",
   "browser.tab.close": "Tab schließen",

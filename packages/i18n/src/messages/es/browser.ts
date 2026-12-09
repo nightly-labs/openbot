@@ -150,6 +150,12 @@ export const messages = {
   "browser.dock.answerInChat": "Responder en el chat",
   "browser.tab.newRight": "Nueva pestaña a la derecha",
   "browser.tab.duplicate": "Duplicar",
+  "browser.siteData.action": "Borrar datos del sitio",
+  "browser.siteData.title": "¿Borrar los datos de {site}?",
+  "browser.siteData.description":
+    "Esto cierra la sesión en {site} y elimina sus cookies y datos guardados en este perfil del navegador. Los demás sitios mantienen la sesión. Las páginas abiertas de {site} se vuelven a cargar.",
+  "browser.siteData.confirm": "Borrar datos",
+  "browser.siteData.failed": "OpenBot no pudo borrar los datos del sitio.",
   "browser.tab.moveLeft": "Mover a la izquierda",
   "browser.tab.moveRight": "Mover a la derecha",
   "browser.tab.close": "Cerrar pestaña",

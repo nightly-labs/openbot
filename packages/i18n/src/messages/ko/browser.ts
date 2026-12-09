@@ -147,6 +147,12 @@ export const messages = {
   "browser.dock.answerInChat": "채팅에서 답변",
   "browser.tab.newRight": "오른쪽에 새 탭",
   "browser.tab.duplicate": "복제",
+  "browser.siteData.action": "사이트 데이터 지우기",
+  "browser.siteData.title": "{site}의 데이터를 지울까요?",
+  "browser.siteData.description":
+    "이 브라우저 프로필에서 {site}에서 로그아웃하고 해당 쿠키와 저장된 데이터를 삭제해요. 다른 사이트는 로그인 상태로 유지돼요. 열려 있는 {site} 페이지는 다시 로드돼요.",
+  "browser.siteData.confirm": "데이터 지우기",
+  "browser.siteData.failed": "OpenBot에서 사이트 데이터를 지우지 못했어요.",
   "browser.tab.moveLeft": "탭을 왼쪽으로 이동",
   "browser.tab.moveRight": "탭을 오른쪽으로 이동",
   "browser.tab.close": "탭 닫기",

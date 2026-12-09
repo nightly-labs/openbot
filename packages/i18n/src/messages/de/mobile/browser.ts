@@ -10,6 +10,12 @@ export const messages = {
   "mobile.browser.trackpadMode": "Trackpad-Modus",
   "mobile.browser.recenterPointer": "Zeiger zentrieren",
   "mobile.browser.reload": "Seite neu laden",
+  "mobile.browser.siteData.action": "Websitedaten löschen",
+  "mobile.browser.siteData.title": "Daten von {site} löschen?",
+  "mobile.browser.siteData.body":
+    "Dadurch wirst du von {site} abgemeldet, und die Cookies und gespeicherten Daten der Website in diesem Browserprofil werden gelöscht. Andere Websites bleiben angemeldet. Die geöffneten Seiten von {site} werden neu geladen.",
+  "mobile.browser.siteData.confirm": "Daten löschen",
+  "mobile.browser.siteData.failed": "OpenBot konnte die Websitedaten nicht löschen.",
   "mobile.browser.previousPage": "Vorherige Seite",
   "mobile.browser.nextPage": "Nächste Seite",
   "mobile.browser.share": "Teilen",

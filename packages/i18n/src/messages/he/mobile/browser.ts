@@ -10,6 +10,12 @@ export const messages = {
   "mobile.browser.trackpadMode": "מצב משטח מגע",
   "mobile.browser.recenterPointer": "מרכוז המצביע",
   "mobile.browser.reload": "טעינת הדף מחדש",
+  "mobile.browser.siteData.action": "ניקוי נתוני האתר",
+  "mobile.browser.siteData.title": "לנקות את הנתונים של {site}?",
+  "mobile.browser.siteData.body":
+    "פעולה זו מנתקת אותך מ-{site} ומוחקת את קובצי ה-Cookie והנתונים השמורים שלו בפרופיל הדפדפן הזה. אתרים אחרים נשארים מחוברים. הדפים הפתוחים של {site} נטענים מחדש.",
+  "mobile.browser.siteData.confirm": "ניקוי נתונים",
+  "mobile.browser.siteData.failed": "OpenBot לא הצליח לנקות את נתוני האתר.",
   "mobile.browser.previousPage": "הדף הקודם",
   "mobile.browser.nextPage": "הדף הבא",
   "mobile.browser.share": "שיתוף",

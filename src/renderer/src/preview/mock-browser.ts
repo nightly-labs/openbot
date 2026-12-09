@@ -90,6 +90,7 @@ export function createMockBrowser(
     },
     reload: async () => undefined,
     stop: async () => undefined,
+    clearSiteData: async () => undefined,
     answerPermission: async ({ tabId, requestId }) => {
       browserTabs = browserTabs.map((tab) => {
         if (tab.id !== tabId || tab.permissionRequest?.id !== requestId) return tab;

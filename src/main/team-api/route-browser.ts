@@ -41,6 +41,10 @@ import {
   decodeBrowserSignInImport,
 } from "@openbot/contracts/team-protocol/browser-sign-in-v1";
 import {
+  BROWSER_SITE_DATA_CAPABILITY,
+  BROWSER_SITE_DATA_ROUTES,
+} from "@openbot/contracts/team-protocol/browser-site-data-v1";
+import {
   BROWSER_TEACH_CAPABILITY,
   BROWSER_TEACH_MAX_STEPS,
   BROWSER_TEACH_ROUTES,
@@ -253,6 +257,14 @@ export async function routeBrowser(
         .filter((tab) => !hidden(tab.id))
         .map((tab) => ({ tabId: tab.id, canGoBack: tab.canGoBack === true, canGoForward: tab.canGoForward === true })),
     });
+  }
+
+  if (method === "POST" && url.pathname === BROWSER_SITE_DATA_ROUTES.clear) {
+    if (!capabilities.has(BROWSER_SITE_DATA_CAPABILITY))
+      throw new HttpError(400, sourceText("error.backend.browserSiteDataUnsupported"));
+    const body = await readJson(request);
+    await runCauseEffect(browser.clearSiteData(tabId(body)));
+    return json(200, {});
   }
 
   if (method === "POST" && Object.values(BROWSER_PERMISSIONS_ROUTES).some((path) => path === url.pathname)) {

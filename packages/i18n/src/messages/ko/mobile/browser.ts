@@ -10,6 +10,12 @@ export const messages = {
   "mobile.browser.trackpadMode": "트랙패드 모드",
   "mobile.browser.recenterPointer": "포인터 가운데로",
   "mobile.browser.reload": "페이지 새로 고침",
+  "mobile.browser.siteData.action": "사이트 데이터 지우기",
+  "mobile.browser.siteData.title": "{site}의 데이터를 지울까요?",
+  "mobile.browser.siteData.body":
+    "이 브라우저 프로필에서 {site}에서 로그아웃하고 해당 쿠키와 저장된 데이터를 삭제해요. 다른 사이트는 로그인 상태로 유지돼요. 열려 있는 {site} 페이지는 다시 로드돼요.",
+  "mobile.browser.siteData.confirm": "데이터 지우기",
+  "mobile.browser.siteData.failed": "OpenBot에서 사이트 데이터를 지우지 못했어요.",
   "mobile.browser.previousPage": "이전 페이지",
   "mobile.browser.nextPage": "다음 페이지",
   "mobile.browser.share": "공유",
