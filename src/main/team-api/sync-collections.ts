@@ -40,7 +40,7 @@ import type {
   TeamApiWorkflows,
 } from "./dependencies";
 import { visibleSnapshot } from "./route-agent-hidden";
-import { queueResponse, visibleChannelIdsFor } from "./route-agent-queue";
+import { channelRequestViewFor, queueResponse } from "./route-agent-queue";
 import { isReleasedRoutine } from "./route-agent-routines";
 import { visibleConversationReads } from "./route-agents";
 import { visiblePeerChannels } from "./route-channels";
@@ -274,7 +274,7 @@ export function teamSyncCollections(sources: TeamSyncSources): SyncHostCollectio
           viewer.protocol,
           viewer.capabilities,
           sources.agents().listQueue(agentId),
-          visibleChannelIdsFor(sources.channels(), viewer.member, viewer.hiddenAgentIds),
+          channelRequestViewFor(sources.channels(), viewer.member, viewer.hiddenAgentIds),
         );
         return snapshotRow(
           QUEUE_SYNC_COLLECTION,

@@ -73,7 +73,7 @@ import {
 } from "./request-helpers";
 import { routeAgentConversation } from "./route-agent-conversation";
 import { routeAgentMemories } from "./route-agent-memories";
-import { routeAgentQueue, visibleChannelIdsFor } from "./route-agent-queue";
+import { channelRequestViewFor, routeAgentQueue } from "./route-agent-queue";
 import { routeAgentRoutines } from "./route-agent-routines";
 import { searchPageWithinFrame } from "./route-thread-message-search";
 
@@ -350,8 +350,8 @@ export async function routeAgents(
     if ((await routeAgentMemories(context, target, { agents })) === "handled") return "handled";
     if ((await routeAgentRoutines(context, target, { agents })) === "handled") return "handled";
     if ((await routeAgentConversation(context, target, { agents })) === "handled") return "handled";
-    const visibleChannelIds = visibleChannelIdsFor(channels, member, hiddenAgentIds);
-    if ((await routeAgentQueue(context, target, { agents, visibleChannelIds })) === "handled") return "handled";
+    const channelRequestView = channelRequestViewFor(channels, member, hiddenAgentIds);
+    if ((await routeAgentQueue(context, target, { agents, channelRequestView })) === "handled") return "handled";
   }
 
   if (method === "POST" && url.pathname === TEAM_API_ROUTES.respond.prompt) {
