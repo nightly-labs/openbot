@@ -104,9 +104,14 @@ const postSchema = z
   );
 
 const MESSAGING_OUTBOUND_TOOLS = new Set(["messaging_list_places", "messaging_post"]);
+const BUSINESS_SECRETARY_TOOLS = new Set(["business_search", "business_send"]);
+
+export function isBusinessSecretaryCall(tool: string): boolean {
+  return BUSINESS_SECRETARY_TOOLS.has(tool);
+}
 
 export function isMessagingOutboundCall(tool: string, args: unknown): boolean {
-  if (MESSAGING_OUTBOUND_TOOLS.has(tool)) return true;
+  if (MESSAGING_OUTBOUND_TOOLS.has(tool) || BUSINESS_SECRETARY_TOOLS.has(tool)) return true;
   if (tool !== "messaging_history" || typeof args !== "object" || args === null) return false;
   return ("connection" in args && args.connection != null) || ("place" in args && args.place != null);
 }
@@ -144,7 +149,64 @@ export const MESSAGING_TOOL_DEFINITIONS: readonly { name: string; description: s
     description: `Post markdown as OpenBot to a place of a connected Slack workspace, Discord server, Telegram or WhatsApp chat, such as a report from a routine. Get connection and place ids from messaging_list_places. files: local files from your workspace or the OpenBot shared directory, sent after any text. replyTo puts the post in a thread: a Slack thread ts, a Discord or Telegram message id, or t<topic id> for a Telegram forum topic. embeds: Discord only, up to ${DISCORD_EMBEDS_LIMIT} Discord embed objects; text is then optional. Everyone in the place sees the post. A Slack or Discord <@user id>, Telegram @username, or Telegram or WhatsApp @<user id> pings that person. Your final answer still goes only to the conversation you answer. Works in any turn.`,
     shape: postShape,
   },
+  {
+    name: "business_search",
+    description:
+      "List or search the Telegram Business secretary archive (peer DMs under memory/secretary). mode=list|recent|search; q filters search; limit caps hits. Prefer this for Chat Automation peers. Owner only. Guest summon turns cannot call it.",
+    shape: {
+      mode: z.enum(["list", "recent", "search"]).optional(),
+      q: z.string().trim().max(200).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+  },
+  {
+    name: "business_send",
+    description:
+      "Send text to a Telegram Business peer DM as the owner (business_connection_id). chatId: peer Telegram user id or exact archived peer name from business_search. Owner private OpenBot session only. On a peer summon turn, put the reply in your final answer instead.",
+    shape: {
+      chatId: z.string().trim().min(1).max(INPUT_LIMITS.identifier),
+      text: z.string().trim().min(1).max(POST_CHARACTERS),
+    },
+  },
 ];
+
+const businessSearchShape = {
+  mode: z.enum(["list", "recent", "search"]).optional(),
+  q: z.string().trim().max(200).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+};
+const businessSendShape = {
+  chatId: z.string().trim().min(1).max(INPUT_LIMITS.identifier),
+  text: z.string().trim().min(1).max(POST_CHARACTERS),
+};
+
+export type BusinessSecretaryToolCall =
+  | { tool: "business_search"; mode: "list" | "recent" | "search"; q: string | undefined; limit: number | undefined }
+  | { tool: "business_send"; chatId: string; text: string };
+
+export function parseBusinessSecretaryTool(tool: string, args: unknown): BusinessSecretaryToolCall | { error: string } {
+  switch (tool) {
+    case "business_search": {
+      const parsed = z.strictObject(businessSearchShape).safeParse(args ?? {});
+      return parsed.success
+        ? {
+            tool,
+            mode: parsed.data.mode ?? "list",
+            q: parsed.data.q,
+            limit: parsed.data.limit,
+          }
+        : invalid(parsed.error, "unknown argument.");
+    }
+    case "business_send": {
+      const parsed = z.strictObject(businessSendShape).safeParse(args ?? {});
+      return parsed.success
+        ? { tool, chatId: parsed.data.chatId, text: parsed.data.text }
+        : invalid(parsed.error, "unknown argument.");
+    }
+    default:
+      return { error: `Unknown business tool ${tool}.` };
+  }
+}
 
 export type MessagingToolCall =
   | { tool: "messaging_remember"; text: string; memoryId: string | undefined }

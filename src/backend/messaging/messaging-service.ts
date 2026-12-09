@@ -548,6 +548,12 @@ export class MessagingService {
 
   #withoutStatusPost(connectionId: string, target: MessageTarget): boolean {
     if (this.#threads.store.connection(connectionId)?.platform === "whatsapp-agent") return true;
+    // Telegram Business secretary: peer DMs get the final answer only — no Working/Stop/queued posts.
+    if (target.businessConnectionId) return true;
+    if (this.#live.get(connectionId)?.record.platform === "telegram") {
+      const values = this.#credentials.get(connectionId);
+      if (values?.businessConnectionId) return true;
+    }
     return this.#whatsapp?.postsStatus(connectionId, target.platformChannelId) === false;
   }
 
@@ -1221,7 +1227,14 @@ export class MessagingService {
     if (!inbound || inbound.isEchoToBot) return;
     appendSecretaryArchive(config, inbound, isOwner(inbound.authorId, config) ? "owner" : "peer");
     let record = this.#threads.store.connectionForWorkspace("telegram", chatId);
-    const title = inbound.authorName || chatId;
+    // Prefer peer display name over the last speaker (owner messages must not rename the row).
+    const peerTitle =
+      !isOwner(inbound.authorId, config) && inbound.authorName
+        ? inbound.authorName
+        : record?.workspaceName && record.workspaceName !== chatId
+          ? record.workspaceName
+          : inbound.authorName || chatId;
+    const title = peerTitle;
     if (!record) {
       record = yield* messagingStep(() => this.#threads.store.ensureConnection("telegram", chatId, title));
     }

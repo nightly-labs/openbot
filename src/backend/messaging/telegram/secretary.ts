@@ -207,9 +207,10 @@ function rememberConnection(
 ): void {
   const path = indexPath(config);
   const index = existsSync(path) ? parseConnectionIndex(readFileSync(path, "utf8")) : {};
+  const prev = index[chatId]; // Keep the first peer name; do not rename the chat to the owner when they reply.
   index[chatId] = {
-    businessConnectionId,
-    name,
+    businessConnectionId: businessConnectionId ?? prev?.businessConnectionId ?? null,
+    name: prev?.name && prev.name !== "unknown" ? prev.name : name,
     updatedAt: new Date().toISOString(),
   };
   writeFileSync(path, `${JSON.stringify(index, null, 2)}\n`, "utf8");
@@ -239,14 +240,56 @@ export function businessSearch(
   const needle = (query.q ?? "").trim().toLowerCase();
   const hits: string[] = [];
   for (const name of files) {
-    const text = readFileSync(join(config.directory, name), "utf8");
-    if (query.mode === "search" && needle && !text.toLowerCase().includes(needle)) continue;
-    const lines = text.trim().split("\n");
+    const body = readFileSync(join(config.directory, name), "utf8");
+    if (query.mode === "search" && needle && !body.toLowerCase().includes(needle)) continue;
+    const lines = body.trim().split("\n");
     const tail = lines.slice(-30).join("\n");
     hits.push(`## ${name}\n${tail}`);
     if (hits.length >= limit) break;
   }
   return hits.join("\n\n") || "(no matches)";
+}
+
+/** Guest tool allowlist names (OpenBot tool ids / prefixes). */
+export const SECRETARY_GUEST_TOOLS = new Set([
+  "web_search",
+  "web_fetch",
+  "generate_image",
+  "list_media_models",
+  "image_generate",
+  "nanobanana_image",
+  "google_calendar_find_free_slots",
+  "google_calendar_get_current_time",
+  "react_to_user_message",
+]); /** Owner always allowed. Guest only allowlisted tools (and matching prefixes). */
+export function secretaryToolAllowed(tool: string, owner: boolean): boolean {
+  if (owner) return true;
+  if (SECRETARY_GUEST_TOOLS.has(tool)) return true;
+  for (const allowed of SECRETARY_GUEST_TOOLS) {
+    if (tool.startsWith(`${allowed}_`) || tool.startsWith(`${allowed}.`)) return true;
+  }
+  if (tool.includes("calendar") && (tool.includes("free") || tool.includes("busy") || tool.includes("current_time")))
+    return true;
+  return false;
+}
+
+/** Resolve peer chat id from Telegram user id or archived peer name. */
+export function resolveSecretaryPeer(config: SecretaryConfig, chatIdOrName: string): string | null {
+  const raw = chatIdOrName.trim();
+  if (!raw) return null;
+  const path = indexPath(config);
+  if (!existsSync(path)) return /^\d+$/.test(raw) ? raw : null;
+  try {
+    const index = parseConnectionIndex(readFileSync(path, "utf8"));
+    if (index[raw]) return raw;
+    const needle = raw.toLowerCase();
+    for (const [chatId, entry] of Object.entries(index)) {
+      if (entry.name.toLowerCase() === needle) return chatId;
+    }
+  } catch {
+    /* ignore */
+  }
+  return /^\d+$/.test(raw) ? raw : null;
 }
 
 export function secretaryPreamble(owner: boolean, summon: boolean): string {

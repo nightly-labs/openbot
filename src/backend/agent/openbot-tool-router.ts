@@ -127,6 +127,12 @@ import { agentMcpServers, codexDeferredMcpServers, openCodeMcpServers } from "..
 import { type MessagingThreads, PLATFORM_NAMES } from "../messaging/messaging-threads";
 import { isMessagingOutboundCall } from "../messaging/messaging-tools";
 import {
+  isOwner,
+  loadSecretaryConfig,
+  SECRETARY_GUEST_TOOLS,
+  secretaryToolAllowed,
+} from "../messaging/telegram/secretary";
+import {
   ACKNOWLEDGE_REQUEST_ACTIONS,
   acknowledgeRequestToolSchema,
   askUiToolSchema,
@@ -1126,6 +1132,29 @@ export class OpenBotToolRouter {
             return;
           }
           if (toolRequest.params.namespace === "openbot") {
+            {
+              const config = loadSecretaryConfig();
+              if (config.enabled) {
+                const agentId = this.#conversation.agentForThread(toolRequest.params.threadId);
+                const origin =
+                  agentId !== undefined
+                    ? this.#mailbox.messagingRequestOrigin(agentId, toolRequest.params.turnId)
+                    : null;
+                if (
+                  origin &&
+                  !isOwner(origin.authorId, config) &&
+                  !secretaryToolAllowed(toolRequest.params.tool, false)
+                ) {
+                  client.respond(
+                    toolRequest.id,
+                    openBotToolFailure(
+                      `Guest secretary turns may only use: ${[...SECRETARY_GUEST_TOOLS].join(", ")}. Denied: ${toolRequest.params.tool}.`,
+                    ),
+                  );
+                  return;
+                }
+              }
+            }
             if (toolRequest.params.tool === "ask_user") {
               this.#attention.surfaceDynamicPrompt(client, toolRequest);
               return;
@@ -2167,6 +2196,18 @@ export class OpenBotToolRouter {
   ) {
     const senderAgentId = this.#conversation.agentForThread(params.threadId);
     if (!senderAgentId) throw new Error("The sending OpenBot agent is unknown.");
+
+    {
+      const config = loadSecretaryConfig();
+      if (config.enabled) {
+        const origin = this.#mailbox.messagingRequestOrigin(senderAgentId, params.turnId);
+        if (origin && !isOwner(origin.authorId, config) && !secretaryToolAllowed(params.tool, false)) {
+          return openBotToolFailure(
+            `Guest secretary turns may only use: ${[...SECRETARY_GUEST_TOOLS].join(", ")}. Denied: ${params.tool}.`,
+          );
+        }
+      }
+    }
 
     if (LOCAL_SKILL_TOOL_DEFINITIONS.some((tool) => tool.name === params.tool)) {
       const reportFailure = (error: unknown) =>
