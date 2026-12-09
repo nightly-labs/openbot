@@ -117,6 +117,12 @@
       "detailSha256": "1e2cdabd40b600c6853d645cba552d619ce92ab196a3c52ad6493ed6f506e0a9"
     },
     {
+      "slug": "coldmemory",
+      "version": "0.7.1",
+      "featured": false,
+      "detailSha256": "18f052bd8e6f9e64611cd6a245daab6d0c9a696ce7409f2990c4c187716163ce"
+    },
+    {
       "slug": "figma",
       "version": "1.1.0",
       "featured": true,

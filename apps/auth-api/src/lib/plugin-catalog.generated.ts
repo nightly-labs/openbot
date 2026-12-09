@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "7ad56fa63c9850bac7797e6d5093d0538a3a06f6d1e77794214680af7934ff65",
+  catalogSha256: "bbdabed7c78c411762499d39634ba088984c4c2911aa7c2d380ea677e4fc47e7",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -133,6 +133,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "1e2cdabd40b600c6853d645cba552d619ce92ab196a3c52ad6493ed6f506e0a9",
+    },
+    {
+      slug: "coldmemory",
+      version: "0.7.1",
+      featured: false,
+      detailSha256: "18f052bd8e6f9e64611cd6a245daab6d0c9a696ce7409f2990c4c187716163ce",
     },
     {
       slug: "figma",
@@ -2380,6 +2386,46 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://mem0.ai",
     privacyPolicyUrl: "https://mem0.ai/privacy",
     termsUrl: "https://mem0.ai/terms",
+    skills: [],
+  },
+  coldmemory: {
+    slug: "coldmemory",
+    name: "ColdMemory",
+    tagline: "Markdown memory with live file:line citations",
+    description:
+      "ColdMemory indexes plain Markdown notes and decisions on CPU using only the Python standard library. Agents receive exact file:line citations verified against live disk, and deleted or edited notes stop appearing on the next query.",
+    category: "coding",
+    creatorName: "ColdStack",
+    iconUrl: "https://coldstack.dev/favicon.svg",
+    version: "0.7.1",
+    prompts: [
+      {
+        id: "prompt-ask",
+        text: "Search my local ColdMemory notes for our latest deployment decision and cite the exact file and line.",
+      },
+      {
+        id: "prompt-decide",
+        text: "Record our current database decision in the ColdMemory ledger so future sessions keep it across compactions.",
+      },
+      { id: "prompt-verify", text: "Check whether any notes mention our old staging URL after I deleted that file." },
+    ],
+    apps: [
+      {
+        id: "app-coldmemory-mcp",
+        name: "ColdMemory",
+        description: "Stdio MCP server over your Markdown folders with live file:line citations and instant delete.",
+        iconUrl: "https://coldstack.dev/favicon.svg",
+        server: {
+          name: "coldmemory",
+          transport: "stdio",
+          command: "uvx",
+          args: ["coldmemory", "mcp", "--local-unsigned", "--store", "~/.local/share/coldmemory"],
+        },
+      },
+    ],
+    websiteUrl: "https://coldstack.dev",
+    privacyPolicyUrl: null,
+    termsUrl: null,
     skills: [],
   },
   figma: {
