@@ -53,6 +53,7 @@ import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useWaitingChannel, waitingChannelHref } from "@/features/channels/components/use-waiting-channel";
 import { useAttachmentFile } from "@/features/chat/components/attachment-preview";
+import { useApplyThreadRead } from "@/features/chat/components/use-agent-thread-reads";
 import {
   agentListWaitReason,
   useAgentListActivity,
@@ -196,6 +197,7 @@ function useQueueMarkRead(serverId: string): ((entry: QueueEntry) => void) | nul
   const queryScope = useQueryScope();
   const queryClient = useQueryClient();
   const { markAgentThreadRead } = useMobileWorkspaceActions();
+  const applyThreadRead = useApplyThreadRead();
   const canMarkRead = useMobileWorkspaceSelector((workspace) => workspace.canReadThreads(serverId));
   const queryKey = useMemo(() => queryKeys.attentionQueue(queryScope, serverId), [queryScope, serverId]);
   const markRead = useCallback(
@@ -206,7 +208,8 @@ function useQueueMarkRead(serverId: string): ((entry: QueueEntry) => void) | nul
       const before = queryClient.getQueryData<AttentionQueueSnapshot>(queryKey);
       queryClient.setQueryData<AttentionQueueSnapshot>(queryKey, (stored) => withoutItem(stored, id));
       markAgentThreadRead({ agentId, taskId, throughMessageId: messageId }, serverId)
-        .then(() => {
+        .then((state) => {
+          applyThreadRead(serverId, agentId, state);
           refreshThreadUnread(queryClient, queryScope, serverId);
           return queryClient.invalidateQueries({ queryKey: queryKeys.agentThreadReads(queryScope, serverId, agentId) });
         })
@@ -215,7 +218,7 @@ function useQueueMarkRead(serverId: string): ((entry: QueueEntry) => void) | nul
           void haptics.notification("error");
         });
     },
-    [markAgentThreadRead, queryClient, queryKey, queryScope, serverId],
+    [markAgentThreadRead, applyThreadRead, queryClient, queryKey, queryScope, serverId],
   );
   return canMarkRead ? markRead : null;
 }

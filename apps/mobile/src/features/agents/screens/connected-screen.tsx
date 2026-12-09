@@ -93,6 +93,7 @@ import {
 import { useAppUpdate } from "@/features/app-update/model/app-update";
 import { ChannelListRow } from "@/features/channels/components/channel-list";
 import { useChannels } from "@/features/channels/components/use-channels";
+import { useApplyThreadRead } from "@/features/chat/components/use-agent-thread-reads";
 import { OnboardingFlow } from "@/features/onboarding/components/onboarding-flow";
 import { useHomeOnboarding } from "@/features/onboarding/context/home-onboarding-context";
 import { useRatingAskGate } from "@/features/rating-ask/model/use-rating-ask-gate";
@@ -435,6 +436,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   const activeServer = useMobileWorkspaceSelector((current) => current.activeServer);
   const hiddenAgents = useMobileWorkspaceSelector((current) => current.hiddenAgents);
   const markAllRead = useMobileWorkspaceSelector((current) => current.markAllRead);
+  const applyThreadRead = useApplyThreadRead();
   const pinnedAgentIds = useMobileWorkspaceSelector((current) => current.pinnedAgentIds);
   const pinnedChannelIds = useMobileWorkspaceSelector((current) => current.pinnedChannelIds);
   const folderPins = useMobileWorkspaceSelector((current) => current.folderPinsByServer[current.activeServer.id]);
@@ -512,18 +514,18 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     if (!canMarkAllRead) return;
     void haptics.impact("soft");
     setMarkingAllRead(true);
-    const threadReads = [...replyEntries.values()]
-      .flat()
-      .flatMap(({ item }) =>
-        item.taskId && item.messageId
-          ? [
-              workspace().markAgentThreadRead(
+    const threadReads = [...replyEntries.values()].flat().flatMap(({ item }) =>
+      item.taskId && item.messageId
+        ? [
+            workspace()
+              .markAgentThreadRead(
                 { agentId: item.agentId, taskId: item.taskId, throughMessageId: item.messageId },
                 activeServer.id,
-              ),
-            ]
-          : [],
-      );
+              )
+              .then((state) => applyThreadRead(activeServer.id, item.agentId, state)),
+          ]
+        : [],
+    );
     void Promise.all([markAllRead(), ...threadReads])
       .catch((error: unknown) =>
         showFailureAlert(
@@ -702,14 +704,17 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   const unreadCounts = useUnreadCounts();
   const activeAgentIds = useMemo(() => activeAgents.map((agent) => agent.id), [activeAgents]);
   useHomeThreadState(activeServer.id, activeAgentIds);
-  const keptRows = useRef<readonly ChatListRow[]>(NO_ROWS);
+  const keptRows = useRef<{ serverId: string; rows: readonly ChatListRow[] }>({ serverId: "", rows: NO_ROWS });
+  const rowsServerId = activeServer.id;
   const rows = useMemo(() => {
-    keptRows.current = chatListRows(
+    const previous = keptRows.current.serverId === rowsServerId ? keptRows.current.rows : NO_ROWS;
+    const next = chatListRows(
       { items, collapsedSectionIds, unreadAgentIds: listedUnreadAgentIds, unreadCounts },
-      keptRows.current,
+      previous,
     );
-    return keptRows.current;
-  }, [items, collapsedSectionIds, listedUnreadAgentIds, unreadCounts]);
+    keptRows.current = { serverId: rowsServerId, rows: next };
+    return next;
+  }, [items, collapsedSectionIds, listedUnreadAgentIds, unreadCounts, rowsServerId]);
   const [rowActivation] = useState(createChatRowActivation);
   useEffect(() => {
     if (!listServerId) return;
@@ -814,7 +819,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     [renderRow, homeCard, cardBackground, serverId, cardServer, listReveal.finished],
   );
   const listRef = useRef<LegendListRef>(null);
-  const listOffset = useSharedValue(0);
+  const listOffset = useSharedValue(Number.NaN);
   const listSharedValues = useMemo(() => ({ scrollOffset: listOffset }), [listOffset]);
   const columnWidth = useColumnWidth();
   const windowSize = useWindowDimensions();
@@ -826,7 +831,10 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   const offsetRest = scroll.ownsInset ? 0 : -headerHeight;
   useAnimatedReaction(
     () => listOffset.get(),
-    (offset) => scrolledValue.set(offset - offsetRest),
+    (offset, previous) => {
+      if (previous === null || Number.isNaN(previous)) return;
+      scrolledValue.set(offset - offsetRest);
+    },
     [offsetRest],
   );
   const dragScroll = useRef({ offset: 0, content: 0, viewport: 0 });

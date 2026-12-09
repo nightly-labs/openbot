@@ -2,7 +2,7 @@ import type { AgentTask, AgentTaskReadState } from "@openbot/contracts/ipc";
 import type { AttentionQueueSnapshot } from "@openbot/contracts/team-protocol/attention-queue-v1";
 import type { AgentThreadUnread } from "@openbot/team-client/team-api-requests";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import {
   useMobileWorkspaceReader,
@@ -41,6 +41,23 @@ function withThreadUnread(
     return Object.fromEntries(Object.entries(stored).filter(([id]) => id !== agentId));
   }
   return { ...stored, [agentId]: reads };
+}
+
+export function useApplyThreadRead() {
+  const queryScope = useQueryScope();
+  const queryClient = useQueryClient();
+  return useCallback(
+    (serverId: string, agentId: string, state: AgentTaskReadState) => {
+      queryClient.setQueryData<ThreadUnreadByAgent>(queryKeys.agentThreadUnread(queryScope, serverId), (stored) =>
+        withThreadUnread(stored, agentId, state),
+      );
+    },
+    [queryClient, queryScope],
+  );
+}
+
+function readsByTask(data: ThreadUnreadByAgent): ReadonlyMap<string, AgentTaskReadState> {
+  return new Map(Object.values(data).flatMap((reads) => reads.map((read) => [read.taskId, read])));
 }
 
 function useThreadReadsEnabled(serverId: string): boolean {
@@ -166,7 +183,7 @@ export function useServerThreadReads(
   );
   const unread = useQuery({
     ...threadUnreadQuery(queryScope, workspace, serverId, enabled && bulk),
-    select: (data) => new Map(Object.values(data).flatMap((reads) => reads.map((read) => [read.taskId, read]))),
+    select: readsByTask,
   });
   const perAgent = useQueries({
     queries: (bulk ? [] : agentIds).map((agentId) => ({
@@ -185,7 +202,7 @@ export function useServerThreadReads(
   });
   if (!bulk) return perAgent;
   return {
-    reads: enabled ? (unread.data ?? new Map()) : null,
+    reads: enabled ? (unread.data ?? NO_READS) : null,
     ready: !enabled || unread.data !== undefined || unread.isError,
     failed: enabled && unread.isError,
   };
