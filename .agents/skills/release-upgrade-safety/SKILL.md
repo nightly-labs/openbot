@@ -31,8 +31,9 @@ This runs *before* `docs/RELEASING.md`, which stays authoritative for the publis
 
 ## Subagents and models
 
-Give each gate, and each release task after the audit, to its own subagent. Do not give every
-subagent the session model. Select the smallest tier that can do the task, and set the model
+Give a gate, or a release task after the audit, to its own subagent when its work is large: a
+triggered gate over many files, or the translations. Do a gate that is not triggered, or that has
+only a few files, yourself. Do not give every subagent the session model. Select the smallest tier that can do the task, and set the model
 explicitly on each spawn: an omitted model uses the session model. In Claude Code, set `model` on
 the `Agent` call. In a harness that has no model choice, use a lower reasoning effort.
 

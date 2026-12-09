@@ -14,8 +14,11 @@ For work with more than a few steps, keep a checklist in `TASKS.md` at the workt
 ignores it). Tick each item when it is done, and add new items that you find. The file stays
 available after the context is summarized.
 
-For an audit or migration that divides into independent areas, give each area to its own subagent.
-Check the evidence in each subagent's report before you accept it. Finish with one table.
+For an audit or migration that divides into independent, large areas, such as unrelated modules or
+a gate over many files, give each such area to its own subagent. Do a small area yourself: a
+subagent reads the context again, so it costs more than a few reads or edits. Do not use a subagent
+only to check your own work. Check the evidence in each subagent's report before you accept it.
+Finish with one table.
 
 Mark each claim that you could not confirm, and say where you looked.
 

@@ -36,7 +36,8 @@ Ask only when you cannot continue without the user.
 - **Mode**: debug and fix, unless the user asks for a diagnosis only.
   A feature request always stops at the assessment.
 - **Several issues**: the user can give a list of feature requests to
-  score. Give each issue to its own subagent for Steps 1 to 2a. Check the
+  score. For a long list, give each issue to its own subagent for Steps 1
+  to 2a. Assess a short list yourself. Check the
   evidence in each report, then finish with one table, sorted by priority
   and then by value score.
 

@@ -66,7 +66,7 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
 
 ```bash
-bunx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
+bunx expo install <package>  # use instead of npm/yarn/pnpm/bun add: it resolves SDK-compatible versions
 bun run start                # start the dev server
 bun run lint                 # lint and format-check with Biome
 bun run typecheck            # full mobile typecheck: do not run it by hand; the root pre-commit hook runs it
