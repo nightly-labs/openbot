@@ -147,7 +147,7 @@ export const messages = {
   "mobile.server.drawer.settings": "الإعدادات",
   "mobile.server.drawer.credits.yours": "لديك {amount}",
   "mobile.server.drawer.credits.server": "على هذا الخادم {amount}",
-  "mobile.server.drawer.credits.label": "الأرصدة: لديك {personal}، وعلى {name} {server}",
+  "mobile.server.drawer.credits.label": "الأرصدة: لديك {personal}، و{server} على {name}",
   "mobile.server.drawer.credits.labelPersonal": "الأرصدة: لديك {personal}",
   "mobile.server.drawer.credits.hint": "يفتح أرصدتك وأرصدة خوادمك",
   "mobile.server.drawer.close": "إغلاق درج الخوادم",

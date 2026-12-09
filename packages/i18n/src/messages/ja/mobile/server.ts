@@ -43,8 +43,8 @@ export const messages = {
   "mobile.server.remoteDesktop.trackpadMode": "トラックパッドモード",
   "mobile.server.remoteDesktop.zoomFit": "画面に合わせる",
   "mobile.server.remoteDesktop.clipboard": "クリップボード",
-  "mobile.server.remoteDesktop.pasteFromPhone": "スマートフォンからペースト",
-  "mobile.server.remoteDesktop.pasted": "ペーストしました",
+  "mobile.server.remoteDesktop.pasteFromPhone": "スマートフォンから貼り付け",
+  "mobile.server.remoteDesktop.pasted": "貼り付けました",
   "mobile.server.remoteDesktop.pasteFailed": "スマートフォンのクリップボードを読み取れませんでした",
   "mobile.server.remoteDesktop.clipboardEmpty": "スマートフォンのクリップボードは空です",
   "mobile.server.remoteDesktop.help": "ヘルプ",
@@ -77,7 +77,7 @@ export const messages = {
   "mobile.server.remoteDesktop.help.shortcut.title": "ショートカット",
   "mobile.server.remoteDesktop.help.shortcut.body":
     "Cmd や Ctrl などのキーをタップしてから、文字を入力します。その文字を入力するとキーが離されます。",
-  "mobile.server.remoteDesktop.help.paste.title": "スマートフォンからペースト",
+  "mobile.server.remoteDesktop.help.paste.title": "スマートフォンから貼り付け",
   "mobile.server.remoteDesktop.help.paste.body":
     "クリップボードボタンをタップします。テキストがコンピューターに入力されます。",
   "mobile.server.remoteDesktop.display": "ディスプレイ",
@@ -145,7 +145,7 @@ export const messages = {
   "mobile.server.drawer.settings": "設定",
   "mobile.server.drawer.credits.yours": "自分 {amount}",
   "mobile.server.drawer.credits.server": "このサーバー {amount}",
-  "mobile.server.drawer.credits.label": "クレジット: 自分 {personal}、{name} {server}",
+  "mobile.server.drawer.credits.label": "クレジット: 自分 {personal}、{name} に {server}",
   "mobile.server.drawer.credits.labelPersonal": "クレジット: 自分 {personal}",
   "mobile.server.drawer.credits.hint": "自分のクレジットとサーバーのクレジットを開きます",
   "mobile.server.drawer.close": "サーバーパネルを閉じる",
