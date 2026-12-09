@@ -53,6 +53,7 @@ export interface AcpConfigurationState {
   currentModelId: string | null;
   unlistedOverrides?: Map<string, string>;
   transport?: AcpConnection | null;
+  restored?: boolean;
 }
 export interface AcpConfigurationOptions {
   connection(): ClientSideConnection;
@@ -393,7 +394,7 @@ export class AcpConfiguration {
           (candidate) =>
             value.startsWith(`${candidate.value}-`) && isReasoningEffort(value.slice(candidate.value.length + 1)),
         );
-      if (notListed && !this.options.modelNotOffered) return yield* this.#modelNotOffered(value, models);
+      if (notListed && !this.options.modelNotOffered) return yield* this.#modelNotInSession(thread, value, models);
       const selected = offered ?? (notListed ? value : undefined);
       if (!selected) continue;
       if (
@@ -473,7 +474,7 @@ export class AcpConfiguration {
         : yield* this.#confirmingSet(thread, option.id, request);
       thread.configOptions = response.configOptions;
       if (notListed && !listsValue(response.configOptions, option.id, selected))
-        return yield* this.#modelNotOffered(value, models);
+        return yield* this.#modelNotInSession(thread, value, models);
       if (category === "model") thread.currentModelId = selected;
     }
   });
@@ -502,15 +503,30 @@ export class AcpConfiguration {
     return this.sessionSettings(thread.configOptions);
   });
 
-  #modelNotOffered(model: string, models: readonly AcpModel[]): Effect.Effect<never, ProviderClientOperationError> {
+  #modelNotOffered(
+    model: string,
+    models: readonly AcpModel[],
+    onlyThisChat = false,
+  ): Effect.Effect<never, ProviderClientOperationError> {
     return Effect.suspend(() => {
       logger.warn("An agent session does not offer the model of the turn.", {
         provider: this.options.provider,
         model,
+        onlyThisChat,
       });
       const name = models.find((candidate) => candidate.id === model)?.name ?? model;
-      return Effect.fail(providerFailure(new ProviderModelNotOfferedError(this.options.label(), name)));
+      return Effect.fail(providerFailure(new ProviderModelNotOfferedError(this.options.label(), name, onlyThisChat)));
     });
+  }
+
+  #modelNotInSession(
+    thread: AcpConfigurationState,
+    model: string,
+    models: readonly AcpModel[],
+  ): Effect.Effect<never, ProviderClientOperationError> {
+    const listedForNewChats =
+      thread.restored === true && models.some((candidate) => candidate.id === model && !candidate.unlisted);
+    return this.#modelNotOffered(model, models, listedForNewChats);
   }
 
   #setModel(
