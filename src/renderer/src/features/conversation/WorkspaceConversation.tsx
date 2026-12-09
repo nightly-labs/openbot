@@ -641,6 +641,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         retriesOnOtherModel={activeServer()?.kind !== "remote" || deletesAnyAgentMessage(activeAgent()?.id)}
         messagePins={messagePinsAction()}
         sendToChannel={sendToChannel()}
+        onOpenChannel={(channelId) => void channels.open(channelId)}
         onLoadOlder={() => void loadOlderAgentMessages()}
         onLoadLatest={() => (activeAgent() ? loadLatestAgentMessages(activeAgent()?.id ?? "") : Promise.resolve())}
         onSentMessageMissing={readMissingSentMessages}

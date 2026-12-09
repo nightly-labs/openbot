@@ -4719,6 +4719,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onMarkRead={workspace.markRead}
                   onMarkUnread={markUnreadFrom()}
                   sendToChannel={sendToChannel()}
+                  onOpenChannel={openChannel}
                   onDeleteMessage={agentDeleteMessageAction()}
                   canDeleteMessage={canDeleteAgentMessage}
                   retriesOnOtherModel={deletesAnyAgentMessage(workspace.state.selectedId ?? undefined)}

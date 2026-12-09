@@ -147,7 +147,13 @@ async function startRuntime() {
     conversation,
     routines,
     scope: () => scope,
-    hooks: { emit: () => {}, emitError: () => {}, queueHold: () => null, threadRequestsChanged: () => {} },
+    hooks: {
+      emit: () => {},
+      emitError: () => {},
+      queueHold: () => null,
+      channelRequests: () => [],
+      threadRequestsChanged: () => {},
+    },
   });
 
   const writes: string[][] = [];

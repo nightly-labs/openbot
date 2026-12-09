@@ -1,4 +1,4 @@
-import type { ConversationMessage, QueueDelivery } from "@openbot/contracts/ipc";
+import type { ConversationMessage, QueueChannelRequest, QueueDelivery } from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type { MobileAgentWait } from "@/features/workspace/model/agent-activity";
 
@@ -11,12 +11,14 @@ export interface AwaitingReply {
   preview: string | null;
   deliveryId: string | null;
   wait: MobileAgentWait | null;
+  channel?: { id: string; name: string; agentIds: string[] };
 }
 
 export function awaitingReplies(
   messages: readonly ConversationMessage[],
   replies: readonly QueueDelivery[],
   waits: Readonly<Record<string, MobileAgentWait>> = {},
+  channelRequests: readonly QueueChannelRequest[] = [],
 ): AwaitingReply[] {
   const lastUserIndex = messages.findLastIndex((message) => message.author === "user");
   const lastRequestIndex = lastRequestIndexByRecipient(messages);
@@ -52,6 +54,19 @@ export function awaitingReplies(
       rows.push({ id, agentId: delivery.recipientAgentId, state, preview: null, deliveryId: null, wait });
     }
   });
+  for (const request of channelRequests) {
+    if (request.taskId !== null) continue;
+    const channel = { id: request.channelId, name: request.channelName, agentIds: request.agentIds };
+    rows.push({
+      id: request.id,
+      agentId: "",
+      state: request.state,
+      preview: null,
+      deliveryId: null,
+      wait: null,
+      channel,
+    });
+  }
   for (const reply of replies) {
     if (shown.has(reply.id) || reply.sender.kind !== "agent") continue;
     rows.push({

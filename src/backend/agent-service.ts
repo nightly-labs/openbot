@@ -1583,6 +1583,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           (this.#tasks.oneTurnAtATime(agentId) ? this.channels.queueHold(agentId) : null) ??
           this.#providerRestartHold(agentId) ??
           this.#signInHold(agentId),
+        channelRequests: (agentId) => this.#channelRequestReturns.openRequests(agentId),
         threadRequestsChanged: (agentId) => this.#tasks.changed(agentId),
       },
     });
@@ -1934,6 +1935,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         if (!messagesOnly) {
           this.#channelRoutines.reconcile(channelId);
           this.#returnChannelResults(channelId);
+          for (const agentId of this.#channelRequestReturns.requesterIds(channelId))
+            if (this.#store.has(agentId)) this.#mailboxSync.emitQueue(agentId);
           this.#routineTimer.arm();
         }
         this.#emit({ type: "channels-changed", channelId, revision });

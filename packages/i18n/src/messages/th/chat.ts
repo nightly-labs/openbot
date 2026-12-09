@@ -124,6 +124,7 @@ export const messages = {
   "chat.awaiting.limited": "{name} กำลังรอขีดจำกัดการใช้งาน",
   "chat.awaiting.dismiss": "ซ่อนรายการนี้",
   "chat.awaiting.stop": "หยุด",
+  "chat.awaiting.openChannel": "เปิดช่อง",
   "chat.waits.label": "การรอที่เปิดอยู่",
   "chat.waits.title": { other: "การรอที่เปิดอยู่ {count} รายการ" },
   "chat.waits.active": "{state}: {note}",

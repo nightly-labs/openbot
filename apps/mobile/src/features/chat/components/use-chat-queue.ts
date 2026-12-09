@@ -174,12 +174,12 @@ export function useChatQueue(
   const waits = useAgentWaits(serverId, online);
   const lastWaiting = useRef<AwaitingReply[]>([]);
   const waiting = useMemo(() => {
-    const rows = awaitingReplies(messages, replies, waits).filter(
+    const rows = awaitingReplies(messages, replies, waits, query.data?.channelRequests).filter(
       (row) => !(hiddenReplyIds.has(row.id) && (row.state === "replied" || row.state === "failed")),
     );
     lastWaiting.current = replaceEqualDeep(lastWaiting.current, rows);
     return lastWaiting.current;
-  }, [messages, replies, waits, hiddenReplyIds]);
+  }, [messages, replies, waits, query.data?.channelRequests, hiddenReplyIds]);
   useEffect(() => {
     if (!edit) return;
     const timer = setTimeout(() => {

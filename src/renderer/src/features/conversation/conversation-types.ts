@@ -220,6 +220,7 @@ export interface ConversationProps {
   sendToChannel?:
     | { channels: { id: string; name: string }[]; onSend: (channelId: string, text: string) => void }
     | undefined;
+  onOpenChannel?: ((channelId: string) => void) | undefined;
   onLoadOlder?: (() => void) | undefined;
   onLoadLatest?: (() => Promise<void>) | undefined;
   onSentMessageMissing?: ((agentId: string, messageIds: readonly string[]) => void) | undefined;
