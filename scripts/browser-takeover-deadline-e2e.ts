@@ -420,7 +420,7 @@ try {
     return answer;
   });
 
-  await step("a Vault request card stays open past its call, and its late answer has no secret", async () => {
+  const vaultCardOutlivesItsCall = async (turnId: string, providerStopsCall: boolean) => {
     const root = await mkdtemp(join(tmpdir(), "openbot-takeover-deadline-e2e-"));
     try {
       const vault = new VaultService({
@@ -470,24 +470,25 @@ try {
         method: "item/tool/call",
         params: {
           threadId: THREAD,
-          turnId: "turn-8",
+          turnId,
           callId: `call-${id}`,
           namespace: "openbot_browser",
           tool: "request_vault_item",
           arguments: args,
         },
-        detachAfterMs: DEADLINE_MS,
+        ...(providerStopsCall ? {} : { detachAfterMs: DEADLINE_MS }),
       };
       const shown = await runCauseEffect(
         vaultRegistry.requestVaultItem(client, request, { ...request.params, ownerAgentId: AGENT }),
       );
       assert.equal(shown, null, "the card was refused");
+      if (providerStopsCall) vaultRegistry.cancelRequest(client, id, true);
       const waiting = answerOf(await client.answered(id));
       assert.equal(waiting.status, "waiting");
       const pending = vaultRegistry.runtimeAttention().pendingPrompts;
       assert.equal(pending.length, 1, "the card closed with its call");
       assert.equal(pending[0]?.detached, true);
-      vaultRegistry.clearForTurn(THREAD, "turn-8", true);
+      vaultRegistry.clearForTurn(THREAD, turnId, true);
       assert.equal(vaultRegistry.runtimeAttention().pendingPrompts.length, 1, "the end of the turn closed the card");
       const spec = vaultRequestFormSpec(args);
       assert(typeof spec !== "string");
@@ -512,7 +513,15 @@ try {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
-  });
+  };
+
+  await step("a Vault request card stays open past its call, and its late answer has no secret", () =>
+    vaultCardOutlivesItsCall("turn-8", false),
+  );
+
+  await step("a Vault request card stays open after the provider stops its call", () =>
+    vaultCardOutlivesItsCall("turn-8-stopped", true),
+  );
 
   await step("a confirm card answers a provider deadline first, stays open, and its answer comes late", async () => {
     const lateAnswers: string[] = [];
