@@ -265,7 +265,7 @@ function matchChromePageValues(hostArch: string): void {
     });
     natives.set(maskedToString, "toString");
     Object.defineProperty(functionPrototype, "toString", { value: maskedToString });
-    if (onMac) refusePasskeyDialogs(target);
+    if (onMac || onLinux) refusePasskeyDialogs(target);
     refusePrintDialogs(target);
     if (onLinux) replaceSoftwareGpuName(target);
 
