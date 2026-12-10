@@ -11,7 +11,6 @@ import {
   type AgentVoiceChanges,
   type AgentWaitsSnapshot,
   type AppInfo,
-  type AttachmentDownloadProgress,
   type AvatarColor,
   agentFastModeSettings,
   CHANNEL_CHATS_CAPABILITY,
@@ -1853,17 +1852,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     },
   );
   const saveFile = createWebFileSaver();
-  const fileTransferListeners = new Set<(progress: AttachmentDownloadProgress) => void>();
   const machineCalls = webMachineCalls(hostRequest, (capability) => workspace.state.capabilities.includes(capability));
   const storageCalls: FilesPort = {
     agent: { listAgents: () => workspace.listShownAgents() },
     hostAdmin: machineCalls.hostAdmin,
-    onFileTransfer: (listener) => {
-      fileTransferListeners.add(listener);
-      return () => {
-        fileTransferListeners.delete(listener);
-      };
-    },
+    onFileTransfer: runtime.agent.onAttachmentDownload,
     onLibraryFoldersChanged: (_serverId, listener) =>
       workspace.onHostEvent((event) => {
         if (event.type === "library-folders-changed") listener();
@@ -1887,16 +1880,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       openFile: async (input, serverId) => {
         hostRequest(serverId);
         const { fileId: attachmentId, size } = input;
-        const progress =
-          size === undefined
-            ? undefined
-            : {
-                size,
-                onProgress: (received: number, total: number) => {
-                  for (const listener of fileTransferListeners) listener({ serverId, attachmentId, received, total });
-                },
-              };
-        saveFile(await workspace.runtime.download(attachmentId, progress));
+        await runtime.agent.openAttachment({
+          attachmentId,
+          action: "download",
+          ...(size === undefined ? {} : { size }),
+        });
       },
     },
     backgroundProcesses: {
