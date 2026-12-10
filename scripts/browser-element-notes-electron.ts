@@ -41,13 +41,24 @@ for (const type of ["beforeinput", "input", "textInput", "keydown", "keyup", "ke
   document.addEventListener(type, (event) => { if (event.key !== "Escape" && !(type === "keyup" && event.key === "Enter")) window.heard.push(type); }, true);
 </script>`;
 
+const GUARDED_PAGE = `<!doctype html><meta charset="utf-8"><title>guarded</title>
+<style>body{margin:0;font:16px sans-serif} header{height:48px} #panel{margin-left:300px;height:240px}</style>
+<header>Board</header><section id="panel">Right panel</section>
+<script>
+window.pageClicks = 0;
+window.addEventListener("click", (event) => event.stopPropagation(), true);
+document.addEventListener("click", (event) => { window.pageClicks++; event.stopPropagation(); }, true);
+document.addEventListener("pointerdown", (event) => { try { document.body.setPointerCapture(event.pointerId); } catch {} });
+</script>`;
+
 const cases: string[] = [];
 let currentPhase = "entry";
 
 function site(request: IncomingMessage, response: ServerResponse): void {
   const url = new URL(request.url ?? "/", "http://fixture");
-  response.writeHead(url.pathname === "/shop" ? 200 : 404, { "Content-Type": "text/html; charset=utf-8" });
-  response.end(url.pathname === "/shop" ? SHOP_PAGE : "<!doctype html><title>missing</title>");
+  const page = url.pathname === "/shop" ? SHOP_PAGE : url.pathname === "/guarded" ? GUARDED_PAGE : null;
+  response.writeHead(page ? 200 : 404, { "Content-Type": "text/html; charset=utf-8" });
+  response.end(page ?? "<!doctype html><title>missing</title>");
 }
 
 let browser: BrowserHost | undefined;
@@ -202,6 +213,29 @@ async function main(): Promise<void> {
     await settled(tab.id, (current) => current.elementNotes === undefined);
     recordCases("take-gives-notes-and-clears-tab");
 
+    const guardedUrl = `${origin}/guarded`;
+    const guarded = await runCauseEffect(host.open(guardedUrl, "fixture-thread", "fixture-agent"));
+    await settled(guarded.id, (current) => current.title === "guarded");
+    await runCauseEffect(host.activate(guarded.id));
+    const guardedContents = webContents.getAllWebContents().find((item) => item.getURL() === guardedUrl);
+    assert(guardedContents, "The guarded tab contents are missing.");
+    await runCauseEffect(host.changeElementNotes({ tabId: guarded.id, kind: "start", labels: LABELS }));
+    await settled(guarded.id, (current) => current.elementNotes?.picking === true);
+    await waitForPicker(guardedContents);
+    await pickAndNote(guardedContents, "#panel", "Show the totals");
+    await settled(guarded.id, (current) => current.elementNotes?.notes.length === 1);
+    await clickPin(guardedContents, "#panel");
+    await guardedContents.insertText(" first");
+    guardedContents.sendInputEvent({ type: "keyDown", keyCode: "Enter" });
+    guardedContents.sendInputEvent({ type: "keyUp", keyCode: "Enter" });
+    await settled(guarded.id, (current) => current.elementNotes?.notes[0]?.text === "Show the totals first");
+    assert.equal(
+      Number(await guardedContents.executeJavaScript("window.pageClicks")),
+      0,
+      "The page got the pin click.",
+    );
+    recordCases("pin-opens-note-on-page-that-stops-clicks");
+
     const report = {
       status: "passed",
       runId,
@@ -264,6 +298,21 @@ async function pickAndNote(contents: WebContents, selector: string, text: string
   await contents.insertText(text);
   contents.sendInputEvent({ type: "keyDown", keyCode: "Enter" });
   contents.sendInputEvent({ type: "keyUp", keyCode: "Enter" });
+}
+
+async function clickPin(contents: WebContents, selector: string): Promise<void> {
+  await waitForPaintedFrame(contents);
+  const point = decodePoint(
+    await contents.executeJavaScript(
+      `(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); const box = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: Math.round(box.left + 2), y: Math.round(box.top + 2) }; })()`,
+    ),
+  );
+  contents.sendInputEvent({ type: "mouseMove", x: point.x, y: point.y });
+  contents.sendInputEvent({ type: "mouseDown", x: point.x, y: point.y, button: "left", clickCount: 1 });
+  contents.sendInputEvent({ type: "mouseUp", x: point.x, y: point.y, button: "left", clickCount: 1 });
+  await contents.executeJavaScript(
+    `new Promise((resolve) => { const seen = () => (document.activeElement && document.activeElement !== document.body ? resolve() : requestAnimationFrame(seen)); seen(); })`,
+  );
 }
 
 async function listen(): Promise<number> {
