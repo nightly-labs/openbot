@@ -1,13 +1,14 @@
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import { type Href, Link } from "expo-router";
 import { Typography } from "heroui-native";
-import { memo, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 import { useAgentChatPreview } from "@/features/agents/components/agent-chat-preview";
-import { AgentAndroidMenu, AgentContextMenuLink, agentChatHref } from "@/features/agents/components/agent-context-menu";
+import { AgentAndroidMenu, AgentContextMenuLink } from "@/features/agents/components/agent-context-menu";
 import { AgentPinSwipeRow } from "@/features/agents/components/agent-pin-swipe-row";
 import { AgentUnreadBadge } from "@/features/agents/components/agent-unread-badge";
 import { AgentWaitBadge, AgentWaitChip, agentListStateLabel } from "@/features/agents/components/agent-wait-badge";
+import { AgentWorkingBadge } from "@/features/agents/components/agent-working-badge";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { AgentDragPreview, useChatDrag, useHoldMenu } from "@/features/agents/components/chat-drag";
 import { ChatLinkPressable } from "@/features/agents/components/chat-link-pressable";
@@ -15,14 +16,17 @@ import { useChatRowBackground } from "@/features/agents/components/chat-list-pan
 import { CHAT_ROW_AVATAR_SIZE, ChatRowHeading, ChatRowTime } from "@/features/agents/components/chat-row";
 import { useChatRowDormant } from "@/features/agents/components/chat-row-activation";
 import { useAgentChatPrefetch } from "@/features/agents/components/use-agent-chat-prefetch";
+import { useChatFolderPinMark } from "@/features/agents/components/use-chat-folder-pin";
 import { useChatPinToggle } from "@/features/agents/components/use-chat-pin-toggle";
+import { agentOpenHref, useAgentOpenThread } from "@/features/agents/components/use-waiting-thread";
 import { useWaitingChannel, waitingChannelHref } from "@/features/channels/components/use-waiting-channel";
 import {
   agentListWaitReason,
-  useAgentListActivity,
   useAgentListUnreadCount,
-  useAgentListUnreadThreads,
+  useAgentListUnreadThreadCount,
+  useAgentRowActivity,
 } from "@/features/workspace/components/use-agent-activity";
+import { useAgentRecord } from "@/features/workspace/components/use-agent-record";
 import { type MobileAgent, useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood, type MobileAgentActivity } from "@/features/workspace/model/agent-activity";
 import { canToggleChatPin } from "@/features/workspace/model/agent-pins";
@@ -34,10 +38,11 @@ import { typeScale } from "@/shared/lib/type-scale";
 function agentRowHref(
   agent: MobileAgent,
   waitingChannelId: string | undefined,
+  waitingThreadTaskId: string | null,
   activity: MobileAgentActivity | undefined,
 ): Href {
   if (waitingChannelId && activity) return waitingChannelHref(waitingChannelId, agent.serverId, agent.id, activity);
-  return agentChatHref(agent);
+  return agentOpenHref(agent, waitingThreadTaskId);
 }
 
 interface AgentListRowProps {
@@ -46,9 +51,12 @@ interface AgentListRowProps {
   rightInset?: number;
 }
 
-export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, rightInset = 20 }: AgentListRowProps) {
-  const { t } = useText();
-  const background = useChatRowBackground(agent.id);
+export const AgentListRow = memo(function AgentListRow({
+  agent: listed,
+  leftInset = 20,
+  rightInset = 20,
+}: AgentListRowProps) {
+  const agent = useAgentRecord(listed);
   const pinBlocked = useMobileWorkspaceSelector(
     ({ pinnedAgentIds, pinnedChannelIds }) => !canToggleChatPin(pinnedAgentIds, pinnedChannelIds, agent.id),
   );
@@ -61,19 +69,74 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
     name: agent.name,
     preview: <AgentDragPreview agent={agent} />,
   }));
-  const holdMenu = useHoldMenu(drag, () => setMenuKey((key) => key + 1));
+  const openMenu = useCallback(() => setMenuKey((key) => key + 1), []);
+  const closeMenu = useCallback(() => setMenuKey(0), []);
+  const holdMenu = useHoldMenu(drag, openMenu);
+  const agentId = agent.id;
+  const pinFromSwipe = useCallback(
+    (withHaptic: boolean) => toggleAgentPin(agentId, { haptic: withHaptic }),
+    [toggleAgentPin, agentId],
+  );
+  const pinFromAccessibility = useCallback(() => toggleAgentPin(agentId), [toggleAgentPin, agentId]);
+  return (
+    <AgentPinSwipeRow agentName={agent.name} pinBlocked={pinBlocked} onPin={pinFromSwipe} drag={drag} dormant={dormant}>
+      <AgentRowBody
+        agent={agent}
+        dormant={dormant}
+        leftInset={leftInset}
+        rightInset={rightInset}
+        menuKey={menuKey}
+        onMenuClose={closeMenu}
+        onLongPress={holdMenu.onLongPress}
+        onPressOut={holdMenu.onPressOut}
+        onPin={pinFromAccessibility}
+      />
+    </AgentPinSwipeRow>
+  );
+});
+
+const AgentRowBody = memo(function AgentRowBody({
+  agent,
+  dormant,
+  leftInset,
+  rightInset,
+  menuKey,
+  onMenuClose,
+  onLongPress,
+  onPressOut,
+  onPin,
+}: {
+  agent: MobileAgent;
+  dormant: boolean;
+  leftInset: number;
+  rightInset: number;
+  menuKey: number;
+  onMenuClose: () => void;
+  onLongPress: () => void;
+  onPressOut: () => void;
+  onPin: () => void;
+}) {
+  const { t } = useText();
+  const background = useChatRowBackground(agent.id);
+  const folderPinned = useChatFolderPinMark(agent.serverId, "agent", agent.id);
   const agentChatPreview = useAgentChatPreview(agent);
-  const activity = useAgentListActivity(agent.id);
+  const activity = useAgentRowActivity(agent.id);
   const waitingChannel = useWaitingChannel(activity, agent.serverId);
   const lastMessage = useMemo(() => markdownPreviewText(agent.preview), [agent.preview]);
+  const unreadCount = useAgentListUnreadCount(agent.id);
+  const unreadThreads = useAgentListUnreadThreadCount(agent.id);
+  const unreadTotal = unreadCount + unreadThreads;
+  const waitReason = agentListWaitReason(activity);
+  const mood = agentActivityMood(activity);
+  const { taskId: openThreadTaskId, unreadInThreads } = useAgentOpenThread(agent, activity, unreadCount, unreadThreads);
   const previewLine = waitingChannel
     ? t("mobile.chat.channelWork.waiting", { channel: waitingChannel.name })
-    : lastMessage;
-  const unreadCount = useAgentListUnreadCount(agent.id);
-  const unreadThreads = useAgentListUnreadThreads(agent.id);
-  const waitReason = agentListWaitReason(activity);
-  const openHref = agentRowHref(agent, waitingChannel?.id, activity);
-  const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, !waitingChannel);
+    : unreadInThreads
+      ? t("mobile.agent.list.unreadThreads", { count: unreadThreads })
+      : lastMessage;
+  const opensMainChat = !waitingChannel && !openThreadTaskId;
+  const openHref = agentRowHref(agent, waitingChannel?.id, openThreadTaskId, activity);
+  const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, opensMainChat);
   const bloub = (
     <BloubAvatar
       agentId={agent.id}
@@ -84,14 +147,18 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
       avatarUrl={agent.avatarUrl}
       size={CHAT_ROW_AVATAR_SIZE}
       animateIdle={false}
+      paused={dormant}
       rings
-      activityMood={agentActivityMood(activity)}
+      thinkingDots={false}
+      activityMood={mood}
     />
   );
   const waitBadge = waitReason ? (
     <AgentWaitBadge reason={waitReason} />
-  ) : unreadCount > 0 || unreadThreads ? (
-    <AgentUnreadBadge count={unreadCount} avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} />
+  ) : mood === "working" ? (
+    <AgentWorkingBadge avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} still={dormant} />
+  ) : unreadTotal > 0 ? (
+    <AgentUnreadBadge count={unreadTotal} avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} />
   ) : null;
   const avatar = (
     <View style={{ width: CHAT_ROW_AVATAR_SIZE, height: CHAT_ROW_AVATAR_SIZE }}>
@@ -105,19 +172,23 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
 
   const row = (
     <ChatLinkPressable
-      chatId={waitingChannel?.id ?? agent.id}
-      accessibilityLabel={agentListStateLabel(t, openLabel, waitReason, unreadCount, unreadThreads)}
+      chatId={waitingChannel?.id ?? openThreadTaskId ?? agent.id}
+      accessibilityLabel={
+        folderPinned
+          ? `${agentListStateLabel(t, openLabel, waitReason, unreadTotal, unreadInThreads)}, ${t("mobile.agent.pin.pinnedInFolder")}`
+          : agentListStateLabel(t, openLabel, waitReason, unreadTotal, unreadInThreads)
+      }
       accessibilityRole="button"
       accessibilityActions={[{ name: "pin", label: t("mobile.agent.pin.pinNamed", { name: agent.name }) }]}
       onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === "pin") toggleAgentPin(agent.id);
+        if (event.nativeEvent.actionName === "pin") onPin();
       }}
       className="w-full"
-      onPressIn={agentChatPreview.onPressIn}
+      onPressIn={opensMainChat ? agentChatPreview.onPressIn : undefined}
       onOpen={prefetchChat}
       delayLongPress={longPressDelay}
-      onLongPress={holdMenu.onLongPress}
-      onPressOut={holdMenu.onPressOut}
+      onLongPress={onLongPress}
+      onPressOut={onPressOut}
     >
       {({ pressed }) => (
         <View
@@ -134,6 +205,7 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
             <ChatRowHeading
               name={agent.name}
               title={agent.title.trim()}
+              folderPinned={folderPinned}
               trailing={waitReason ? <AgentWaitChip reason={waitReason} /> : <ChatRowTime label={agent.updatedLabel} />}
             />
             <Typography.Paragraph
@@ -149,31 +221,21 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
       )}
     </ChatLinkPressable>
   );
-  return (
-    <AgentPinSwipeRow
-      agentName={agent.name}
-      pinBlocked={pinBlocked}
-      onPin={(withHaptic) => toggleAgentPin(agent.id, { haptic: withHaptic })}
-      drag={drag}
+  return isAndroid ? (
+    <View>
+      <Link href={openHref} asChild>
+        <Link.Trigger>{row}</Link.Trigger>
+      </Link>
+      {menuKey > 0 ? <AgentAndroidMenu key={menuKey} agent={agent} onClose={onMenuClose} /> : null}
+    </View>
+  ) : (
+    <AgentContextMenuLink
+      agent={agent}
+      href={openHref}
+      preview={opensMainChat ? agentChatPreview.preview : null}
       dormant={dormant}
     >
-      {isAndroid ? (
-        <View>
-          <Link href={openHref} asChild>
-            <Link.Trigger>{row}</Link.Trigger>
-          </Link>
-          {menuKey > 0 ? <AgentAndroidMenu key={menuKey} agent={agent} onClose={() => setMenuKey(0)} /> : null}
-        </View>
-      ) : (
-        <AgentContextMenuLink
-          agent={agent}
-          href={openHref}
-          preview={waitingChannel ? null : agentChatPreview.preview}
-          dormant={dormant}
-        >
-          {row}
-        </AgentContextMenuLink>
-      )}
-    </AgentPinSwipeRow>
+      {row}
+    </AgentContextMenuLink>
   );
 });

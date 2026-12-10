@@ -516,6 +516,12 @@
   flex-wrap: wrap;
 }
 
+.settings-modal-early-access-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openbot-space-2);
+}
+
 .app-settings-modal-shell .settings-modal-update-status {
   text-wrap: pretty;
 }

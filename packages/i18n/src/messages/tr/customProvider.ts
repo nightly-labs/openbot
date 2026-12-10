@@ -7,7 +7,6 @@ export const messages = {
     "Bu sunucuya ajan yükleyin. Çalışma zamanını kaldırmak ajan ayarlarını, kimlik bilgilerini ve konuşmaları korur.",
   "customProvider.registry.search": "Kayıt defterinde ara",
   "customProvider.registry.empty": "Bu aramayla eşleşen ajan yok.",
-  "customProvider.registry.agentId": "Özel ajan kimliği",
   "customProvider.registry.install": "Yükle",
   "customProvider.registry.update": "Güncelle",
   "customProvider.registry.remove": "Çalışma zamanını kaldır",

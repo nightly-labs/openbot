@@ -25,6 +25,12 @@ export const messages = defineMessages("prompt", {
   "prompt.approval.allow": "Allow",
   "prompt.approval.alwaysAllow": "Always allow",
   "prompt.approval.deny": "Deny",
+  "prompt.inbox.label": "Requests",
+  "prompt.inbox.title": "{agent} needs you",
+  "prompt.inbox.needsYou": "Needs you",
+  "prompt.inbox.hint.enter": "Press ↑ in an empty message to answer with keys",
+  "prompt.inbox.hint.keys": "1–9 choose · Space select · Enter send · Esc back",
+  "prompt.inbox.count": { one: "{count} request", other: "{count} requests" },
   "prompt.approval.cut":
     "This card shows only the start of the request, so it offers only Deny. If Allow does not show soon, update OpenBot on the server.",
   "prompt.approval.report.bugHeadline": "Found a bug? Let's get it fixed.",
@@ -109,6 +115,8 @@ export const messages = defineMessages("prompt", {
     "Agents on this server cannot use credits. Ask an owner or admin of the server to turn it on.",
   "prompt.creditsHold.dontAsk": "Don't ask again",
   "prompt.creditsHold.skip": "Skip",
+  "prompt.creditsHold.ownUse": "Pay {cost} from your own credits ({balance})?",
+  "prompt.creditsHold.useOwn": "Confirm",
   "prompt.creditsHold.turnOn": "Turn on",
   "prompt.creditsHold.dontAskServer": "Agents on this server stop asking all members for credits.",
   "prompt.creditsHold.dontAskMember":

@@ -3,7 +3,13 @@ import { isFreeOpencodeModel } from "@openbot/contracts/ipc";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import type { CauseCode } from "@openbot/telemetry";
-import { type AcpCustomEndpoint, type AcpFlavor, type AcpRetryCause, shownFailureDetail } from "./acp-flavor";
+import {
+  type AcpConnectionFailure,
+  type AcpCustomEndpoint,
+  type AcpFlavor,
+  type AcpRetryCause,
+  shownFailureDetail,
+} from "./acp-flavor";
 import {
   isContextTooSmallFailure,
   isImageCountDiagnostic,
@@ -38,10 +44,11 @@ function isOpenCodeAttemptRetry(update: SessionUpdate): boolean {
   return isRecord(retry) && typeof retry.attempt === "number";
 }
 
-const OPENCODE_RETRY_TYPES: ReadonlyMap<string, boolean> = new Map([
-  ["provider.internal", false],
-  ["provider.timeout", false],
-  ["provider.transport", true],
+const OPENCODE_RETRY_CAUSES: ReadonlyMap<string, AcpRetryCause> = new Map([
+  ["provider.internal", "serverError"],
+  ["provider.timeout", "serverError"],
+  ["provider.transport", "unreachable"],
+  ["provider.rate-limit", "rateLimited"],
 ]);
 
 const TEXT_TOOL_CALL_TAG = String.raw`(?:[\w.-]+:|[|｜]DSML[|｜])?(?:function_calls?|tool_calls?|invoke|execute)`;
@@ -52,19 +59,36 @@ const TEXT_TOOL_CALL_ENDING = new RegExp(
 
 const OPENCODE_OUT_OF_MEMORY = /\bout of memory\b|\binsufficient memory\b|\bmemory limit exceeded\b/iu;
 
-function openCodeRetryUpdate(update: SessionUpdate): { attempt: number; cause: AcpRetryCause } | null {
+const CONNECTION_FAILURES = [
+  ["certificate", /\bcertificate\b|_CERT\b|\bCERT_|SELF_SIGNED|UNABLE_TO_VERIFY_LEAF_SIGNATURE/iu],
+  ["notFound", /\bENOTFOUND\b/u],
+  ["refused", /\bECONNREFUSED\b|\bConnectionRefused\b|\bECONNRESET\b|\bsocket hang up\b/u],
+] as const satisfies readonly (readonly [AcpConnectionFailure, RegExp])[];
+
+function connectionFailure(message: string): AcpConnectionFailure {
+  return CONNECTION_FAILURES.find(([, pattern]) => pattern.test(message))?.[0] ?? "unknown";
+}
+
+const ENDPOINT_CONNECTION_FAILURE = {
+  notFound: "error.provider.customEndpointNotFound",
+  refused: "error.provider.customEndpointRefused",
+  certificate: "error.provider.customEndpointCertificate",
+  unknown: "error.provider.customEndpointUnreachable",
+} as const satisfies Record<AcpConnectionFailure, keyof SourceMessages>;
+
+function openCodeRetryUpdate(
+  update: SessionUpdate,
+): { attempt: number; cause: AcpRetryCause; connection?: AcpConnectionFailure } | null {
   if (update.sessionUpdate !== "session_info_update" || !isRecord(update._meta)) return null;
   const retry = update._meta["opencode/retry"];
   if (!isRecord(retry) || !isRecord(retry.error) || typeof retry.attempt !== "number") return null;
   const type = retry.error.type;
-  const unreachable = typeof type === "string" ? OPENCODE_RETRY_TYPES.get(type) : undefined;
-  if (unreachable === undefined) return null;
-  const cause = unreachable
-    ? "unreachable"
-    : OPENCODE_OUT_OF_MEMORY.test(String(retry.error.message ?? ""))
-      ? "outOfMemory"
-      : "serverError";
-  return { attempt: Math.max(1, retry.attempt - 1), cause };
+  const cause = typeof type === "string" ? OPENCODE_RETRY_CAUSES.get(type) : undefined;
+  if (cause === undefined) return null;
+  const message = String(retry.error.message ?? "");
+  const attempt = Math.max(1, retry.attempt - 1);
+  if (cause === "unreachable") return { attempt, cause, connection: connectionFailure(message) };
+  return { attempt, cause: cause === "serverError" && OPENCODE_OUT_OF_MEMORY.test(message) ? "outOfMemory" : cause };
 }
 
 export function isOpenCodeStarting(error: unknown): boolean {
@@ -88,6 +112,16 @@ export function isOpenCodeInternalFailure(error: unknown): boolean {
   return error instanceof RequestError && error.code === -32603 && error.message === OPENCODE_INTERNAL_FAILURE;
 }
 
+const OPENCODE_STORAGE_FAILURE = /\bFailed to execute statement\b|\bdatabase is locked\b/u;
+
+function isOpenCodeStorageFailure(error: unknown): boolean {
+  if (!(error instanceof RequestError) || error.code !== -32603) return false;
+  const data = isRecord(error.data) ? error.data : {};
+  if (data.errorName !== undefined && data.errorName !== "unknown") return false;
+  if (OPENCODE_STORAGE_FAILURE.test(error.message)) return true;
+  return typeof data.details === "string" && OPENCODE_STORAGE_FAILURE.test(data.details);
+}
+
 function isOpenCodeEventTooLarge(error: unknown): boolean {
   return (
     error instanceof RequestError &&
@@ -106,6 +140,13 @@ function isOpenCodeServerLost(error: unknown): boolean {
   );
 }
 
+function isKeylessEndpointRefusal(error: unknown, endpoint: AcpCustomEndpoint | null): boolean {
+  if (!endpoint || endpoint.hasCredentials) return false;
+  if (!(error instanceof RequestError) || error.code !== -32603 || !isRecord(error.data)) return false;
+  const { errorName, status } = error.data;
+  return errorName === "provider.auth" || (errorName === "provider.quota" && status === 402);
+}
+
 function openCodeAuthRequired(
   error: unknown,
   model: string | null,
@@ -115,7 +156,8 @@ function openCodeAuthRequired(
   refusalStatus: () => number | null,
   savedKeyShadowed: () => boolean,
 ): string | null {
-  if (!(error instanceof RequestError) || error.code !== -32000) return null;
+  if (!(error instanceof RequestError)) return null;
+  if (error.code !== -32000 && !isKeylessEndpointRefusal(error, endpoint)) return null;
   if (endpoint)
     return sourceText(
       endpoint.hasCredentials
@@ -226,8 +268,19 @@ function openCodeRequestFailure(
   if (NVIDIA_MODEL_DEGRADED.test(reason))
     return sourceText("error.provider.opencodeProviderFailed", { detail: shownFailureDetail(redact(reason)) });
   const errorName = isRecord(error.data) ? error.data.errorName : undefined;
+  const matched = OPENCODE_REQUEST_FAILURES.find(([, pattern]) => pattern.test(reason))?.[0];
+  const connection = connectionFailure(reason);
+  if (
+    endpoint?.host &&
+    (matched === "error.provider.opencodeNetwork" || (errorName === "provider.transport" && connection !== "unknown"))
+  )
+    return sourceText(ENDPOINT_CONNECTION_FAILURE[connection], {
+      provider: endpoint.name,
+      host: endpoint.host,
+      detail: shownFailureDetail(redact(reason)),
+    });
   const key =
-    OPENCODE_REQUEST_FAILURES.find(([, pattern]) => pattern.test(reason))?.[0] ??
+    matched ??
     (errorName === "provider.internal" || errorName === "provider.unknown"
       ? "error.provider.opencodeProviderFailed"
       : errorName === "provider.no-route"
@@ -259,8 +312,9 @@ const OPENCODE_ERROR_CAUSES: Readonly<Record<string, CauseCode>> = {
   SseError: "provider_internal_error",
 };
 
-function openCodeFailureCause(error: unknown): CauseCode | null {
+function openCodeFailureCause(error: unknown, endpoint: AcpCustomEndpoint | null): CauseCode | null {
   if (!(error instanceof RequestError)) return null;
+  if (isKeylessEndpointRefusal(error, endpoint)) return "authentication";
   if (isOpenCodeSafetyRefusal(error)) return "content_blocked";
   if (NVIDIA_MODEL_NOT_SERVED.test(error.message)) return "model_not_found";
   if (NVIDIA_MODEL_DEGRADED.test(error.message)) return "provider_unavailable";
@@ -311,13 +365,17 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     if (isOpenCodeEventTooLarge(error)) return sourceText("error.provider.opencodeEventTooLarge");
     if (isOpenCodeServiceFailure(error) || isOpenCodeInternalFailure(error) || isOpenCodeServerLost(error))
       return sourceText("error.provider.opencodeServiceFailure");
+    if (isOpenCodeStorageFailure(error)) {
+      logger.warn("OpenCode could not write its session storage.", { detail: redact(detail) });
+      return sourceText("error.provider.opencodeStorageFailure");
+    }
     if (endpoint && isReasoningEffortRefusal(error)) {
       logger.warn("A custom endpoint refused the reasoning effort.", { detail });
       return sourceText("error.provider.customEndpointEffortRefused", { provider: endpoint.name });
     }
     return openCodeRequestFailure(error, detail, redact, log, endpoint);
   },
-  failureCause: openCodeFailureCause,
+  failureCause: (error, _answer, endpoint) => openCodeFailureCause(error, endpoint),
   serverLost: isOpenCodeServerLost,
   emptyAnswerFailure: ({ reasoned }) =>
     sourceText(reasoned ? "error.provider.opencodeReasoningWithoutAnswer" : "error.provider.opencodeNoAnswer"),
@@ -348,6 +406,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   mcpConnectLimitMs: 30_000,
   openToolStallMs: 30 * 60_000,
   relayStdioMcpServers: true,
+  computerUseSessionProcesses: true,
   childSessionUpdates: true,
   promptMediaBase64Bytes: OPENCODE_PROMPT_MEDIA_BASE64_BYTES,
 };

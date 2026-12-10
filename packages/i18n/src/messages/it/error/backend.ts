@@ -7,6 +7,8 @@ export const messages = {
   "error.backend.creditsHoldAdminOnly":
     "Solo un proprietario o un amministratore di questo server può consentire agli agenti di usare i crediti.",
   "error.backend.creditsHoldShort": "Non ci sono ancora abbastanza crediti.",
+  "error.backend.creditsHoldAgentsOff":
+    "Gli agenti di questo server non possono usare i crediti. Chiedi a un proprietario o a un amministratore del server di attivarlo.",
   "error.backend.webhookRouteLimit": "Un host può avere al massimo {limit} routine webhook.",
   "error.backend.webhookSettingsInvalid": "Controlla le impostazioni del webhook e riprova.",
   "error.backend.webhookSenderSecretInvalid":
@@ -125,6 +127,8 @@ export const messages = {
     "Questa richiesta supera il limite del contesto di instradamento. Seleziona un membro o invia una richiesta più breve.",
   "error.backend.channelTaskMemberRequired": "Scegli un membro per questa attività.",
   "error.backend.channelTaskStopped": "Interrotta. Continua o riassegna questa attività.",
+  "error.backend.channelSteerUnconfirmed":
+    "L’agente non ha confermato di aver ricevuto il tuo nuovo messaggio. Controlla la sua ultima risposta, poi continua o riassegna questa attività.",
   "error.backend.channelRoutingUnreadable":
     "Il responsabile non ha potuto instradare questo messaggio. Riassegnalo a un membro.",
   "error.backend.channelRoutingFailed": "L'instradamento non è riuscito. Scegli un membro o riprova.",
@@ -173,6 +177,8 @@ export const messages = {
   "error.backend.memoryOperationFailed": "L'operazione sulla memoria non è riuscita. Riprova.",
   "error.backend.memoryGone": "Questa memoria non esiste più.",
   "error.backend.routineGone": "Questa routine non esiste più.",
+  "error.backend.routineCheckScriptInvalid":
+    "Lo script di controllo deve essere il nome di un file nella cartella degli script dell'agente.",
   "error.backend.routineRunGone": "Questa esecuzione della routine non esiste più.",
   "error.backend.routineRunFailedNoReason":
     "L’esecuzione si è fermata con un errore, ma senza un motivo. Apri l’esecuzione per vedere cosa ha fatto l’agente.",
@@ -201,7 +207,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Tieni al massimo {limit} allegati della bozza.",
   "error.backend.recipientRequired": "Serve almeno un destinatario.",
   "error.backend.recipientLimit": "Un messaggio può avere al massimo {limit} destinatari.",
-  "error.backend.attachmentDraftGone": "La bozza dell'allegato non esiste più: {id}",
+  "error.backend.attachmentDraftGone": "Un file allegato non è più disponibile. Rimuovilo e allegalo di nuovo.",
   "error.backend.attachmentInQueueEdit": "Un allegato appartiene a una modifica in coda.",
   "error.backend.messageEmpty": "Il messaggio non può essere vuoto.",
   "error.backend.attachLimit": "Allega al massimo {limit} file.",
@@ -314,8 +320,16 @@ export const messages = {
     "Il server ha rifiutato l'account con cui hai effettuato l'accesso. Verifica che questo account possa usare il servizio. Per usare un altro account, esci e poi accedi di nuovo.",
   "error.backend.mcpSignInClientRefused":
     "Il server di accesso non ha accettato OpenBot al completamento dell'accesso. Accedi di nuovo: OpenBot si registra di nuovo sul server.",
+  "error.backend.googleSignInNeedsAccount":
+    "Accedi prima al tuo account OpenBot. OpenBot ne ha bisogno per completare un accesso a Google.",
+  "error.backend.googleSignInUnavailable": "OpenBot non è riuscito a completare l'accesso a Google. Riprova più tardi.",
+  "error.backend.googleMcpDailyLimit":
+    "{service} ha raggiunto il limite giornaliero di OpenBot per questo account Google. Funzionerà di nuovo domani.",
+  "error.backend.googleMcpLimited": "Google ha limitato l'uso di {service} per ora. Riprova più tardi.",
   "error.backend.mcpSignInAppRefused":
     "Il server di accesso non ha accettato l'app di accesso di questo server. Controlla l'ID client e il secret del client dell'app di accesso, poi accedi di nuovo.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "Il server di accesso richiede un secret del client. Inserisci il secret del client nell'app di accesso di questo server, poi accedi di nuovo.",
   "error.backend.mcpCommandNotFound": "Comando non trovato: {command}",
   "error.backend.mcpProviderLimit":
     "Questo agente può usare solo un numero limitato di server MCP. Per usare questo server, disattiva un server MCP che non serve all’agente.",
@@ -353,6 +367,10 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "Il server non si è avviato: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot non è riuscito ad avviare il server MCP {name}, perché il suo programma non è installato sul computer che esegue OpenBot. Installa l’app che fornisce {name} su quel computer, oppure disattiva {name} in Marketplace, App.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} non può usare il server MCP {name}, perché il suo strumento {tool} ha un formato di input che {provider} non supporta. Gli agenti {provider} funzionano senza {name}. Gli agenti con altri provider possono ancora usarlo.",
+  "error.backend.mcpServerToolCheckPending":
+    "Gli agenti {provider} non usano il server MCP {name} in questa chat, perché {name} non ha inviato in tempo l’elenco dei suoi strumenti. Una chat successiva può usare {name} quando OpenBot ha controllato i suoi strumenti.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} ha smesso di attendere prima che il server si avviasse, quindi i suoi agenti non ricevono gli strumenti di questo server.",
   "error.backend.mcpServerStoppedDuringCall": "Il server MCP si è fermato prima di rispondere a questa chiamata.",
@@ -415,6 +433,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "La cartella non esiste o è già stata eliminata.",
   "error.backend.libraryFolderOtherAgent": "Un file può andare solo in una cartella del suo agente.",
   "error.backend.libraryFolderMoveInvalid": "Questa cartella non può essere spostata lì.",
+  "error.backend.dashboardCardLimit": "La Dashboard può contenere solo {limit} schede.",
+  "error.backend.dashboardCardGone": "La scheda non esiste o è già stata rimossa.",
+  "error.backend.dashboardCardSize": "La scheda non può avere questa dimensione.",
+  "error.backend.dashboardChart": "Il grafico della scheda non è valido.",
+  "error.backend.dashboardContent": "Il titolo o il contenuto della scheda è vuoto o troppo lungo.",
+  "error.backend.dashboardRefresh":
+    "L'aggiornamento automatico richiede un comando e un intervallo da 10 secondi a 1 giorno.",
   "error.backend.workflowFolderLimit": "Un server può avere al massimo {limit} cartelle di workflow.",
   "error.backend.workflowFolderPlacementLimit": "Ci sono troppi workflow nelle cartelle.",
   "error.backend.sectionNameDuplicate": "I nomi delle sezioni devono essere univoci.",
@@ -424,6 +449,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "Il punto di lettura non è più disponibile.",
   "error.backend.sharedFileOutside": "Il file condiviso deve trovarsi nella cartella condivisa.",
   "error.backend.sharedPathIsFolder": "Il percorso condiviso è una cartella, non un file.",
+  "error.backend.pathIsFolder":
+    "Questo link porta a una cartella, non a un file. Chiedi all’agente un link a un file nella cartella.",
   "error.backend.sharedPathNotFile": "Il percorso condiviso non è un file.",
   "error.backend.workspaceFileOutside": "Il file del workspace deve trovarsi nel workspace dell'agente.",
   "error.backend.workspacePathNotFile": "Il percorso del workspace non è un file.",
@@ -483,6 +510,14 @@ export const messages = {
     "Il sito o il proxy di questo profilo del browser ha chiuso la connessione senza risposta, quindi la pagina non si è aperta. Se non si apre nessun sito, controlla il proxy del profilo.",
   "error.backend.browserProxyComputerUnreachable":
     "Il computer di questo profilo non risponde, quindi la pagina non si è aperta.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "Il computer di {name} è offline, quindi la pagina non si è aperta. Apri OpenBot su quel computer. Un proprietario o un amministratore può anche impostare il proxy di questo profilo del browser su «Automatico».",
+  "error.backend.browserProxyComputerOffline":
+    "Il computer di questo profilo è offline, quindi la pagina non si è aperta. Apri OpenBot su quel computer. Un proprietario o un amministratore può anche impostare il proxy di questo profilo del browser su «Automatico».",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "Il computer di questo profilo non trova questo sito, quindi la pagina non si è aperta. Controlla l’indirizzo. Se nessun sito si apre, controlla la connessione a internet di quel computer.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "Questo sito non risponde al computer di questo profilo, quindi la pagina non si è aperta. Riprova più tardi. Se nessun sito si apre, controlla la connessione a internet di quel computer.",
   "error.backend.browserProxyComputerLocalAddress":
     "Il computer usato da questo profilo apre solo siti pubblici. Non apre indirizzi di una rete locale, quindi la pagina non si è aperta.",
   "error.backend.browserCertificateUntrusted":
@@ -514,6 +549,7 @@ export const messages = {
     "Il server ha risposto {status}. Controlla la chiave API o le altre credenziali.",
   "error.backend.mcpServerHttpUrl":
     "Il server ha risposto {status}. Controlla l'URL. Il link potrebbe essere sbagliato, scaduto o eliminato.",
+  "error.backend.mcpServerTemporaryFailure": "{host} ha un problema in questo momento. Riprova tra qualche minuto.",
   "error.backend.mcpServerBearerKey":
     "Questo server usa una chiave API, non un accesso. Negli header, imposta la chiave su Authorization e il valore su Bearer, uno spazio e la tua chiave API.",
   "error.backend.mcpSignInAppUrl": "L'app di accesso richiede un URL del server valido.",
@@ -557,4 +593,15 @@ export const messages = {
   "error.backend.taskMessageFailed": "OpenBot non è riuscito a inviare il messaggio all’attività. Riprova più tardi.",
   "error.backend.taskStartFailed":
     "OpenBot non è riuscito ad avviare l'attività. Esegui invece il lavoro in questo turno.",
+  "error.backend.uiBlockActionRunning": "OpenBot lo sta ancora facendo. Attendi che finisca.",
+  "error.backend.gmailDraftChanged":
+    "La bozza è cambiata dopo che OpenBot l'ha mostrata, quindi non è stata inviata. Chiedi all'agente di mostrarla di nuovo.",
+  "error.backend.gmailSendFailed": "Gmail non ha inviato la bozza: {reason}",
+  "error.backend.memorySourceSignedOut":
+    "{name} non ha l'accesso per questo agente. Chiedi all'utente di accedere di nuovo nelle tue impostazioni.",
+  "error.backend.webhookDomainInvalid": "Inserisci un nome di dominio, ad esempio hooks.example.com.",
+  "error.backend.webhookDomainUnreachable":
+    "OpenBot non è riuscito a raggiungere https://{domain}. Controlla il record DNS e il certificato TLS, poi riprova.",
+  "error.backend.webhookDomainNotForwarded":
+    "{domain} non invia le richieste webhook senza modifiche a hooks.openbot.run. Controlla il proxy, poi riprova.",
 } as const satisfies PartialTranslation<typeof source>;

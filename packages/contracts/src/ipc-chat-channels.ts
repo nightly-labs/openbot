@@ -102,6 +102,15 @@ export interface SetChannelImageInput {
   image: AvatarImageInput | null;
 }
 
+export const CHANNEL_HISTORY_SCOPE_RUN_LIMIT = 50;
+
+export interface ChannelHistoryScope {
+  after?: string;
+  before?: string;
+  taskIds?: string[];
+  excludedTaskIds?: string[];
+}
+
 export type ChannelTaskState = "queued" | "running" | "waiting" | "paused" | "completed" | "failed" | "cancelled";
 
 export interface ChannelTask {
@@ -122,6 +131,7 @@ export interface ChannelTask {
   assignmentCount: number;
   error: string | null;
   seenDependencies?: string[];
+  historyScope?: ChannelHistoryScope;
 }
 
 export interface ChannelMessage {
@@ -162,9 +172,21 @@ export interface ChannelSummary extends Channel {
   threads?: ChannelThread[];
 }
 
+export const CHANNEL_WAIT_AGENT_LIMIT = 16;
+export const CHANNEL_WAIT_FOLDER_NAME_LIMIT = 255;
+
 export type ChannelTaskWait =
   | { taskId: string; agentId: string; reason: "agent-busy"; channelId: string; channelName: string }
-  | { taskId: string; agentId: string; reason: "channel-full" };
+  | { taskId: string; agentId: string; reason: "channel-full"; workingAgentIds?: string[] }
+  | {
+      taskId: string;
+      agentId: string;
+      reason: "resource";
+      resource: "browser" | "folder";
+      folderName?: string;
+      holderAgentId?: string;
+    }
+  | { taskId: string; agentId: string; reason: "agent-working" };
 
 export interface ChannelPage {
   channel: Channel;
@@ -175,6 +197,7 @@ export interface ChannelPage {
   olderCount?: number;
   oldestAt?: string;
   waits?: ChannelTaskWait[];
+  startingTaskIds?: string[];
 }
 
 export type ChannelCommand =
@@ -357,7 +380,32 @@ export function isChannelTask(value: unknown): value is ChannelTask {
     sequence(value.revision) &&
     sequence(value.assignmentCount) &&
     (value.error === null || isBoundedString(value.error, INPUT_LIMITS.messageText)) &&
-    (value.seenDependencies === undefined || identifiers(value.seenDependencies))
+    (value.seenDependencies === undefined || identifiers(value.seenDependencies)) &&
+    (value.historyScope === undefined || isChannelHistoryScope(value.historyScope))
+  );
+}
+
+function scopeTime(value: unknown): boolean {
+  return value === undefined || (isBoundedString(value, 80) && Number.isFinite(Date.parse(value)));
+}
+
+function scopeRuns(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (Array.isArray(value) &&
+      value.length <= CHANNEL_HISTORY_SCOPE_RUN_LIMIT &&
+      value.every(isIdentifier) &&
+      new Set(value).size === value.length)
+  );
+}
+
+export function isChannelHistoryScope(value: unknown): value is ChannelHistoryScope {
+  return (
+    isDynamicRecord(value) &&
+    scopeTime(value.after) &&
+    scopeTime(value.before) &&
+    scopeRuns(value.taskIds) &&
+    scopeRuns(value.excludedTaskIds)
   );
 }
 
@@ -436,6 +484,12 @@ export function decodeChannelPage(value: unknown): ChannelPage {
     !(
       value.waits === undefined ||
       (Array.isArray(value.waits) && value.waits.length <= value.tasks.length && value.waits.every(isChannelTaskWait))
+    ) ||
+    !(
+      value.startingTaskIds === undefined ||
+      (Array.isArray(value.startingTaskIds) &&
+        value.startingTaskIds.length <= value.tasks.length &&
+        value.startingTaskIds.every(isIdentifier))
     )
   ) {
     throw new Error("Invalid channel conversation response.");
@@ -448,12 +502,29 @@ export function decodeChannelPage(value: unknown): ChannelPage {
     throughSequence: value.throughSequence,
     ...optionalHistoryExtent(value),
     ...(value.waits === undefined ? {} : { waits: value.waits }),
+    ...(value.startingTaskIds === undefined ? {} : { startingTaskIds: value.startingTaskIds }),
   };
 }
 
 function isChannelTaskWait(value: unknown): value is ChannelTaskWait {
   if (!isDynamicRecord(value) || !isIdentifier(value.taskId) || !isIdentifier(value.agentId)) return false;
-  if (value.reason === "channel-full") return true;
+  if (value.reason === "agent-working") return true;
+  if (value.reason === "channel-full")
+    return (
+      value.workingAgentIds === undefined ||
+      (Array.isArray(value.workingAgentIds) &&
+        value.workingAgentIds.length <= CHANNEL_WAIT_AGENT_LIMIT &&
+        value.workingAgentIds.every(isIdentifier))
+    );
+  if (value.reason === "resource")
+    return (
+      (value.holderAgentId === undefined || isIdentifier(value.holderAgentId)) &&
+      (value.resource === "browser"
+        ? value.folderName === undefined
+        : value.resource === "folder" &&
+          isBoundedString(value.folderName, CHANNEL_WAIT_FOLDER_NAME_LIMIT) &&
+          value.folderName.length > 0)
+    );
   return (
     value.reason === "agent-busy" &&
     isIdentifier(value.channelId) &&

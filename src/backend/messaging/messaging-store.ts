@@ -48,6 +48,7 @@ export interface MessagingAllowedSender {
   kind: "contact" | "group";
   name: string;
   readOnly: boolean;
+  everyMessage: boolean;
 }
 
 export interface MessagingPingInput {
@@ -185,7 +186,7 @@ export class MessagingStore {
     return databaseRows(
       this.#database.connection
         .prepare(
-          `SELECT sender_id, kind, name, mode FROM projection_messaging_allowed_senders
+          `SELECT sender_id, kind, name, mode, every_message FROM projection_messaging_allowed_senders
            WHERE connection_id = ? ORDER BY created_at, name, sender_id`,
         )
         .all(connectionId),
@@ -198,6 +199,7 @@ export class MessagingStore {
           kind,
           name: requiredStringColumn(row, "name"),
           readOnly: requiredStringColumn(row, "mode") === "read",
+          everyMessage: row.every_message === 1,
         },
       ];
     });
@@ -205,12 +207,27 @@ export class MessagingStore {
 
   setAllowedSenderReadOnly(connectionId: string, senderId: string, readOnly: boolean): boolean {
     const result = this.#database.connection
-      .prepare("UPDATE projection_messaging_allowed_senders SET mode = ? WHERE connection_id = ? AND sender_id = ?")
-      .run(readOnly ? "read" : "reply", connectionId, senderId);
+      .prepare(
+        `UPDATE projection_messaging_allowed_senders
+         SET mode = ?, every_message = CASE WHEN ? THEN 0 ELSE every_message END
+         WHERE connection_id = ? AND sender_id = ?`,
+      )
+      .run(readOnly ? "read" : "reply", readOnly ? 1 : 0, connectionId, senderId);
     return Number(result.changes) > 0;
   }
 
-  addAllowedSender(connectionId: string, sender: Omit<MessagingAllowedSender, "readOnly">): void {
+  setAllowedGroupEveryMessage(connectionId: string, groupId: string, everyMessage: boolean): boolean {
+    const result = this.#database.connection
+      .prepare(
+        `UPDATE projection_messaging_allowed_senders
+         SET every_message = ?, mode = CASE WHEN ? THEN 'reply' ELSE mode END
+         WHERE connection_id = ? AND sender_id = ? AND kind = 'group'`,
+      )
+      .run(everyMessage ? 1 : 0, everyMessage ? 1 : 0, connectionId, groupId);
+    return Number(result.changes) > 0;
+  }
+
+  addAllowedSender(connectionId: string, sender: Omit<MessagingAllowedSender, "readOnly" | "everyMessage">): void {
     this.#database.connection
       .prepare(
         `INSERT INTO projection_messaging_allowed_senders (connection_id, sender_id, kind, name, created_at)

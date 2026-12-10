@@ -4,9 +4,13 @@ TOKEN=""
 RUNNER_ID=""
 JIT=""
 
-api() {
-  curl -fsS -H @<(printf 'Authorization: Bearer %s\n' "$TOKEN") -H "Accept: application/vnd.github+json" \
+api_raw() {
+  curl -sS -H @<(printf 'Authorization: Bearer %s\n' "$TOKEN") -H "Accept: application/vnd.github+json" \
     -H "X-GitHub-Api-Version: 2022-11-28" "$@"
+}
+
+api() {
+  api_raw -f "$@"
 }
 
 wait_after_failures() {
@@ -28,11 +32,17 @@ slot_size() {
 }
 
 register_runner() {
-  local name=$1 request response
+  local name=$1 request response code
   TOKEN=$(/opt/openbot-ci/github-token.sh) || return 1
   request=$(jq -nc --arg name "$name" --argjson labels "$LABELS" --argjson group "$RUNNER_GROUP_ID" \
     '{name: $name, runner_group_id: $group, labels: $labels, work_folder: "../work"}') || return 1
-  response=$(api -X POST "https://api.github.com/orgs/$ORG/actions/runners/generate-jitconfig" -d "$request") || return 1
+  response=$(api_raw -w '\n%{http_code}' -X POST "https://api.github.com/orgs/$ORG/actions/runners/generate-jitconfig" -d "$request") || return 1
+  code=${response##*$'\n'}
+  response=${response%$'\n'*}
+  if [ "$code" != 201 ]; then
+    echo "runner registration failed: HTTP $code: $(jq -r '.message // empty' <<< "$response" 2>/dev/null | head -c 300)" >&2
+    return 1
+  fi
   RUNNER_ID=$(jq -er '.runner.id' <<< "$response") || return 1
   JIT=$(jq -er '.encoded_jit_config' <<< "$response") || return 1
 }

@@ -26,6 +26,12 @@ export const messages = {
   "prompt.approval.allow": "İzin ver",
   "prompt.approval.alwaysAllow": "Her zaman izin ver",
   "prompt.approval.deny": "Reddet",
+  "prompt.inbox.label": "İstekler",
+  "prompt.inbox.title": "{agent} sana ihtiyaç duyuyor",
+  "prompt.inbox.needsYou": "Sana ihtiyaç var",
+  "prompt.inbox.hint.enter": "Tuşlarla yanıtlamak için boş mesajda ↑ tuşuna bas",
+  "prompt.inbox.hint.keys": "1–9 seç · Boşluk işaretle · Enter gönder · Esc geri",
+  "prompt.inbox.count": { other: "{count} istek" },
   "prompt.approval.cut":
     "Bu kart isteğin yalnızca başını gösterdiği için yalnızca Reddet sunuyor. İzin ver yakında görünmezse sunucudaki OpenBot'u güncelleyin.",
   "prompt.approval.report.bugHeadline": "Bir hata mı buldun? Hadi düzeltelim.",
@@ -110,6 +116,8 @@ export const messages = {
     "Bu sunucudaki ajanlar kredi kullanamaz. Sunucunun bir sahibinden veya yöneticisinden bunu açmasını isteyin.",
   "prompt.creditsHold.dontAsk": "Bir daha sorma",
   "prompt.creditsHold.skip": "Atla",
+  "prompt.creditsHold.ownUse": "{cost} tutarı kendi kredilerinizle ({balance}) ödensin mi?",
+  "prompt.creditsHold.useOwn": "Onayla",
   "prompt.creditsHold.turnOn": "Aç",
   "prompt.creditsHold.dontAskServer": "Bu sunucudaki ajanlar artık hiçbir üyeden kredi istemez.",
   "prompt.creditsHold.dontAskMember":

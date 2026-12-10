@@ -11,7 +11,6 @@ import { parseAgentRuntimeLock } from "./agent-runtime-lock";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-runtime-blocked-e2e");
 const WAIT_MS = 15_000;
-const BLOCKED_VERSION = "2.3.2";
 const BLOCKLIST_URL = "https://raw.githubusercontent.com/nightly-labs/openbot/main/provider-runtime-blocklist.json";
 const LICENSE = "fake OpenCode license\n";
 
@@ -37,8 +36,9 @@ const root = await mkdtemp(join(tmpdir(), "openbot-provider-runtime-blocked-e2e-
 const report: Report = { passed: false };
 const baseLock = parseAgentRuntimeLock(lockValue);
 const pinnedVersion = baseLock.opencode.version;
+const [pinnedMajor] = pinnedVersion.split(".");
+const BLOCKED_VERSION = `${Number(pinnedMajor) + 1}.0.0`;
 report.pinnedVersion = pinnedVersion;
-assert.notEqual(pinnedVersion, BLOCKED_VERSION, "the pinned OpenCode is not the blocked version");
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 const executableText = (version: string) => `#!/bin/sh\necho ${version}\n`;

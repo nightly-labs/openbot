@@ -54,6 +54,10 @@ export const messages = {
   "error.skill.localNotFound": "このローカルスキルは存在しません。ローカルスキルの一覧で ID を確認してください。",
   "error.skill.localRevisionNotFound":
     "このローカルスキルにはリビジョン {revision} がありません。最新のリビジョンは {latest} です。",
+  "error.skill.localRevisionAhead":
+    "このスキルのリビジョン {revision} はまだありません。最新のリビジョンは {latest} です。expectedRevision を {latest} にしてください。",
+  "error.skill.localRevisionChanged":
+    "このスキルはリビジョン {revision} の後に変更されました。最新のリビジョンは {latest} です。改訂する前に読んでください。",
   "error.skill.localNameTaken": "この名前のローカルスキルはすでに存在します。代わりにそのスキルを改訂してください。",
   "error.skill.localNameClash":
     "この名前とローカルスキル「{name}」は、どちらも「{slug}」になります。そのスキルを変更するには、改訂してください。新しいスキルを追加するには、この名前の英字または数字を変更してください。",

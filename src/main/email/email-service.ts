@@ -30,6 +30,8 @@ import type {
   EmailSendResult,
   EmailServer,
   EmailSettings,
+  EmailSignatureCardInput,
+  EmailSignatureCardList,
   EmailSignatureDefault,
   EmailSignatureInput,
   EmailSignatureResult,
@@ -65,6 +67,7 @@ import {
   renameFolder,
   rulesAfterDelete,
   rulesAfterRename,
+  setDomainRule,
   setFlags,
   setFolderIcon,
   setKeywords,
@@ -275,6 +278,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
 
   const watcher = new EmailWatcher({
     rules: (accountId) => preferences.get().rules.filter((rule) => rule.accountId === accountId),
+    domainRules: (accountId) => preferences.get().domainRules.filter((rule) => rule.accountId === accountId),
     onMail: (accountId) => sync.kick(accountId),
     onState: (accountId, error) => {
       if (states.get(accountId) === error) return;
@@ -549,6 +553,12 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     return input;
   });
 
+  const defaultAccountId = (): string | null => {
+    const entries = accounts.list();
+    const preferred = preferences.get().defaultAccountId;
+    return entries.some((entry) => entry.account.id === preferred) ? preferred : (entries[0]?.account.id ?? null);
+  };
+
   const overview = Effect.fn("EmailService.overview")(function* () {
     yield* load;
     const entries = accounts.list();
@@ -556,9 +566,11 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     const prefs = preferences.get();
     return {
       accounts: entries.map((entry) => view(entry.account)),
+      defaultAccountId: defaultAccountId(),
       folders: folders.flat().map((folder) => ({ ...folder, icon: folderIcon(prefs.icons, folder) })),
       tags: prefs.tags,
       rules: prefs.rules,
+      domainRules: prefs.domainRules,
       order: prefs.order,
       sync: syncStatus(),
     };
@@ -570,7 +582,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     const existing = accounts.list().map((entry) => entry.account);
     if (existing.some((account) => account.address.toLowerCase() === address.toLowerCase()))
       return { ok: false, error: "duplicate" } satisfies EmailAccountResult;
-    if (existing.length >= EMAIL_LIMITS.accounts) return { ok: false, error: "duplicate" } satisfies EmailAccountResult;
+    if (existing.length >= EMAIL_LIMITS.accounts) return { ok: false, error: "limit" } satisfies EmailAccountResult;
     registerSecretValue(input.password, { allowShort: true });
     const candidate: StoredEmailAccount = {
       id: randomUUID(),
@@ -593,7 +605,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       input.password,
       EMAIL_LIMITS.accounts,
     );
-    if (!entry) return { ok: false, error: "duplicate" } satisfies EmailAccountResult;
+    if (typeof entry === "string") return { ok: false, error: entry } satisfies EmailAccountResult;
     states.set(entry.account.id, null);
     yield* restartWatcher();
     yield* detectAliasesLater([entry.account.id]);
@@ -663,7 +675,9 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     yield* forget(ref.accountId);
     yield* preferences.update((current) => ({
       ...current,
+      defaultAccountId: current.defaultAccountId === ref.accountId ? null : current.defaultAccountId,
       rules: current.rules.filter((rule) => rule.accountId !== ref.accountId),
+      domainRules: current.domainRules.filter((rule) => rule.accountId !== ref.accountId),
       icons: current.icons.filter((entry) => entry.accountId !== ref.accountId),
       order: { ...current.order, folders: current.order.folders.filter((entry) => entry.accountId !== ref.accountId) },
     }));
@@ -997,8 +1011,8 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
 
   const ruleChange = Effect.fn("EmailService.ruleChange")(function* (
     accountId: string,
-    address: string,
     folderPath: string | null,
+    set: (current: EmailPreferences, folders: FolderList | null) => ReturnType<typeof setRule>,
   ) {
     if (!accounts.get(accountId)) return { ok: false, error: "missing" } satisfies EmailApplyResult;
     const folders =
@@ -1006,7 +1020,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
         ? Result.succeed<FolderList | null>(null)
         : yield* Effect.result(withSession(accountId, (session) => knownFolders(session, accountId, [folderPath])));
     if (Result.isFailure(folders)) return failed(folders.failure) satisfies EmailApplyResult;
-    return yield* changePreferences((current) => setRule(current, folders.success, accountId, address, folderPath));
+    return yield* changePreferences((current) => set(current, folders.success));
   });
 
   const iconChange = Effect.fn("EmailService.iconChange")(function* (
@@ -1124,6 +1138,13 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
               ? {
                   ...current,
                   rules: rulesAfterRename(current.rules, change.accountId, moved.from, moved.to, folders.delimiter),
+                  domainRules: rulesAfterRename(
+                    current.domainRules,
+                    change.accountId,
+                    moved.from,
+                    moved.to,
+                    folders.delimiter,
+                  ),
                   icons: placesAfterRename(current.icons, change.accountId, moved.from, moved.to, folders.delimiter),
                   order: {
                     ...current.order,
@@ -1147,6 +1168,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
           (current, folders) => ({
             ...current,
             rules: rulesAfterDelete(current.rules, change.accountId, change.path, folders.delimiter),
+            domainRules: rulesAfterDelete(current.domainRules, change.accountId, change.path, folders.delimiter),
             icons: placesAfterDelete(current.icons, change.accountId, change.path, folders.delimiter),
             order: {
               ...current.order,
@@ -1182,7 +1204,21 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       case "tag-delete":
         return yield* changePreferences((current) => deleteTag(current, change.tagId));
       case "rule-set":
-        return yield* ruleChange(change.accountId, change.address, change.folderPath);
+        return yield* ruleChange(change.accountId, change.folderPath, (current, folders) =>
+          setRule(current, folders, change.accountId, change.address, change.folderPath),
+        );
+      case "domain-rule-set":
+        return yield* ruleChange(change.accountId, change.folderPath, (current, folders) =>
+          setDomainRule(current, folders, change.accountId, change.domain, change.folderPath),
+        );
+      case "default-account":
+        if (change.accountId !== null && !accounts.get(change.accountId))
+          return { ok: false, error: "missing" } satisfies EmailApplyResult;
+        return yield* changePreferences((current) => ({
+          ok: true,
+          preferences: { ...current, defaultAccountId: change.accountId },
+          id: change.accountId,
+        }));
     }
   });
 
@@ -1217,7 +1253,10 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
             Effect.catch(() => Effect.succeed(null)),
           )
         : null;
-    const message = yield* composeMessage(access.account, input, reply, files, (id) => templateStore.readPicture(id));
+    const card = input.signature ? templateStore.card(input.signature) : null;
+    const message = yield* composeMessage(access.account, { ...input, card }, reply, files, (id) =>
+      templateStore.readPicture(id),
+    );
     yield* track(accountId, smtp.send(access, message));
     if (access.account.savesSent && !replyTo && !draft) return;
     const followUp = withSession(accountId, (session) =>
@@ -1289,10 +1328,23 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
 
   const removeSignature = Effect.fn("EmailService.removeSignature")(function* (ref: EmailTemplateRef) {
     yield* load;
-    const removed = yield* templateStore.removeSignature(ref.id);
+    const removed = yield* templateStore.removeSignature(ref.id, Date.now());
     if (!removed) return { ok: false, error: "missing" } satisfies EmailSaveResult;
     yield* templatesChanged;
     return { ok: true } satisfies EmailSaveResult;
+  });
+
+  const signatureCards = Effect.fn("EmailService.signatureCards")(function* () {
+    yield* load;
+    return { cards: templateStore.cards() } satisfies EmailSignatureCardList;
+  });
+
+  const saveSignatureCard = Effect.fn("EmailService.saveSignatureCard")(function* (input: EmailSignatureCardInput) {
+    yield* load;
+    const saved = yield* templateStore.saveSignatureCard(input, Date.now());
+    if (!saved) return { ok: false, error: "missing" } satisfies EmailSignatureResult;
+    yield* templatesChanged;
+    return { ok: true, signature: saved } satisfies EmailSignatureResult;
   });
 
   const setDefaultSignature = Effect.fn("EmailService.setDefaultSignature")(function* (input: EmailSignatureDefault) {
@@ -1388,6 +1440,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     settings,
     setSettings,
     overview: gated(overview),
+    defaultAccountId,
     detect: gated((input: EmailDetectInput) => detectEmailSettings(input)),
     addAccount: gated(addAccount),
     updateAccount: gated(updateAccount),
@@ -1405,6 +1458,8 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     saveSignature: gated(saveSignature),
     removeSignature: gated(removeSignature),
     setDefaultSignature: gated(setDefaultSignature),
+    signatureCards: gated(signatureCards),
+    saveSignatureCard: gated(saveSignatureCard),
     addPicture: gated(addPicture),
     picture: gated(picture),
     suggest: gated(suggest),

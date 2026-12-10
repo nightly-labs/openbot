@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Alert } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText } from "@/shared/lib/text";
 
 interface OwnerTransferPromptsProps {
@@ -51,7 +52,7 @@ function askOwnerTransfer(
   const { t } = currentText();
   const sender = transfer.fromName || transfer.fromEmail;
   return new Promise((resolve) => {
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.server.ownerTransfer.incomingTitle", { server: transfer.hostName }),
       t("mobile.server.ownerTransfer.incomingBody", { name: sender, server: transfer.hostName }),
       [
@@ -101,7 +102,6 @@ function reportFailure(
   error: unknown,
   title: "mobile.server.ownerTransfer.acceptFailed" | "mobile.server.ownerTransfer.declineFailed",
 ): void {
-  void haptics.notification("error");
   const text = currentText();
   showFailureAlert(
     error,

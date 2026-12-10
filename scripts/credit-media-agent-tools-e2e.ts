@@ -13,6 +13,7 @@ import type { CreditsHoldAnswer, CreditsHoldCall, CreditsHoldWallet } from "../s
 import {
   CREDIT_MEDIA_TOOL_DEFINITIONS,
   type CreditAsksPerson,
+  type CreditMediaAnswerBefore,
   type CreditMediaReport,
   type CreditMediaShown,
   CreditMediaToolInputFailed,
@@ -125,7 +126,9 @@ const runningJobs = new Map<string, boolean>();
 let heldJob: Deferred.Deferred<string> | null = null;
 let signedIn = true;
 let walletBalance = 100;
-const gateway: CreditMediaGateway = {
+let ownBalance: number | null = null;
+const ownSubmits: string[] = [];
+const walletGateway: CreditMediaGateway = {
   available: () => signedIn,
   catalog: () => Effect.sync(() => ({ models: catalogModels, unavailable: [] })),
   balance: () =>
@@ -157,26 +160,42 @@ const gateway: CreditMediaGateway = {
         reason: null,
       };
     }),
-  job: (jobId) => {
-    const finished = runningJobs.get(jobId);
-    if (finished === undefined)
-      return Effect.fail(new CreditMediaGatewayFailed({ message: "Not found.", status: 404, code: "not_found" }));
-    return Effect.succeed({
-      jobId,
-      model: "video-both",
-      status: finished ? ("completed" as const) : ("processing" as const),
-      credits: 7,
-      pollAfterSeconds: 0,
-      outputs: finished ? [{ index: 0, mimeType: "video/mp4", width: null, height: null, durationMs: null }] : [],
-      failure: null,
-      reason: null,
-    });
-  },
+  job: (jobId) => (ownSubmits.includes(jobId) ? jobNotFound() : jobLookup(jobId)),
   output: (jobId) =>
     Effect.sync(() => {
       const request = submits.find((entry) => entry.request.jobId === jobId)?.request;
       return catalogModels.find((entry) => entry.id === request?.model)?.kind === "video" ? MP4 : PNG;
     }),
+};
+function jobNotFound() {
+  return Effect.fail(new CreditMediaGatewayFailed({ message: "Not found.", status: 404, code: "not_found" }));
+}
+function jobLookup(jobId: string) {
+  const finished = runningJobs.get(jobId);
+  if (finished === undefined) return jobNotFound();
+  return Effect.succeed({
+    jobId,
+    model: "video-both",
+    status: finished ? ("completed" as const) : ("processing" as const),
+    credits: 7,
+    pollAfterSeconds: 0,
+    outputs: finished ? [{ index: 0, mimeType: "video/mp4", width: null, height: null, durationMs: null }] : [],
+    failure: null,
+    reason: null,
+  });
+}
+const gateway: CreditMediaGateway = {
+  ...walletGateway,
+  personal: {
+    ...walletGateway,
+    available: () => ownBalance !== null,
+    balance: () => Effect.sync(() => ({ wallet: "personal" as const, available: ownBalance ?? 0 })),
+    job: jobLookup,
+    submit: (request, inputs) => {
+      ownSubmits.push(request.jobId);
+      return walletGateway.submit(request, inputs);
+    },
+  },
 };
 
 let approvalCredits = DEFAULT_MEDIA_APPROVAL_CREDITS;
@@ -254,7 +273,7 @@ interface CallOutcome {
   text: string;
   error: string | undefined;
   approvals: string[];
-  holds: { reason: string; call: CreditsHoldCall; balance: number | null }[];
+  holds: { reason: string; call: CreditsHoldCall; balance: number | null; own: number | null }[];
   offers: MediaApprovalOffer[];
   shown: CreditMediaShown[];
   reads: string[][];
@@ -274,6 +293,7 @@ async function call(
     approve?: boolean;
     choice?: MediaApprovalChoice;
     unreadable?: string;
+    unsaved?: boolean;
     hold?: (wallet: CreditsHoldWallet) => CreditsHoldAnswer;
     requesters?: readonly string[];
   } = {},
@@ -307,15 +327,17 @@ async function call(
         }),
       hold: (reason, hold) =>
         Effect.sync(() => {
-          holds.push({ reason, call: hold.call, balance: hold.balance });
+          holds.push({ reason, call: hold.call, balance: hold.balance, own: hold.own });
           return options.hold?.(hold.wallet) ?? { action: "skip" as const };
         }),
       requesters: options.requesters ?? ["member-1"],
       show: (media) =>
-        Effect.sync(() => {
-          shown.push(media);
-          return savedPath(media);
-        }),
+        options.unsaved
+          ? Effect.fail(new Error("The disk is full."))
+          : Effect.sync(() => {
+              shown.push(media);
+              return savedPath(media);
+            }),
     }),
   );
   const first = result.contentItems[0];
@@ -416,12 +438,12 @@ async function flow() {
 
   const edit = await call("generate_image", { prompt: "Make it blue", images: ["/tmp/a.png", "/tmp/b.jpg"] });
   check(
-    "an edit with pictures picks the first image model that takes references and uploads them",
+    "an edit with pictures picks the first image model that takes references and uploads them with the type of their bytes",
     edit.result.success &&
       edit.submitted?.request.model === "image-edit" &&
       edit.submitted.inputs.length === 2 &&
       edit.submitted.inputs.every((input) => input.role === "reference") &&
-      edit.submitted.inputs[1]?.mimeType === "image/jpeg" &&
+      edit.submitted.inputs.every((input) => input.mimeType === "image/png") &&
       JSON.stringify(edit.reads) === JSON.stringify([["/tmp/a.png", "/tmp/b.jpg"]]),
     { request: edit.submitted?.request, roles: edit.submitted?.inputs.map((input) => input.role), reads: edit.reads },
   );
@@ -556,6 +578,46 @@ async function flow() {
     "when credits arrive during the hold, the same call continues and runs",
     funded.result.success && funded.holds.length === 1 && funded.submitted?.request.resolution === "1080p",
     { text: funded.text, holds: funded.holds },
+  );
+
+  ownBalance = 500;
+  const ownPaid = await call(
+    "generate_video",
+    { prompt: "Waves", duration: 8, resolution: "1080p" },
+    { hold: () => ({ action: "continue", own: true }) },
+  );
+  ownBalance = null;
+  check(
+    "a hold offers the owner's own credits only when the personal wallet can pay, and an own answer runs the same call on the personal wallet",
+    funded.holds[0]?.own === null &&
+      ownPaid.result.success &&
+      ownPaid.holds[0]?.own === 500 &&
+      ownPaid.submitted !== undefined &&
+      ownSubmits.includes(ownPaid.submitted.request.jobId) &&
+      !ownSubmits.includes(funded.submitted?.request.jobId ?? "") &&
+      ownPaid.reports[0]?.hold?.answer === "own",
+    { text: ownPaid.text, holds: ownPaid.holds, report: ownPaid.reports[0] },
+  );
+
+  ownBalance = 500;
+  const tide = { prompt: "Tide", duration: 8, resolution: "1080p" };
+  const ownUnsaved = await call("generate_video", tide, {
+    hold: () => ({ action: "continue", own: true }),
+    unsaved: true,
+  });
+  const ownJob = ownUnsaved.submitted?.request.jobId ?? "";
+  runningJobs.set(ownJob, true);
+  const ownResumed = await call("generate_video", tide, { hold: () => ({ action: "skip" }) });
+  ownBalance = null;
+  check(
+    "when an own-paid result is not saved, the same call again gets the same job from the personal wallet with no new hold or charge",
+    ownUnsaved.reports[0]?.outcome === "not_saved" &&
+      ownSubmits.includes(ownJob) &&
+      ownResumed.result.success &&
+      ownResumed.holds.length === 0 &&
+      ownResumed.submitted === undefined &&
+      ownResumed.shown.length === 1,
+    { unsaved: ownUnsaved.text, resumed: ownResumed.text, holds: ownResumed.holds },
   );
 
   check(
@@ -820,6 +882,74 @@ async function stoppedCall() {
   );
 }
 
+function answerBeforeCall(turnId: string, answerBefore: CreditMediaAnswerBefore, shown: CreditMediaShown[]) {
+  return tools.handle({
+    agentId: "agent-1",
+    turnId,
+    tool: "generate_video",
+    arguments: { prompt: "Slow waves", duration: 4 },
+    readInputs: (paths) => Effect.succeed(paths.map(() => PNG)),
+    approve: () => Effect.succeed({ accepted: true, choice: null, via: "local" as const }),
+    hold: () => Effect.succeed({ action: "skip" as const }),
+    requesters: ["member-1"],
+    show: (media) =>
+      Effect.sync(() => {
+        shown.push(media);
+        return savedPath(media);
+      }),
+    answerBefore,
+  });
+}
+
+async function answeredBeforeProviderLimit() {
+  const lateResults: string[] = [];
+  const fastShown: CreditMediaShown[] = [];
+  const fast = await Effect.runPromise(
+    answerBeforeCall("turn-3", { at: Date.now() + 60_000, late: (text) => lateResults.push(text) }, fastShown),
+  );
+  const fastText = fast.contentItems[0]?.type === "inputText" ? fast.contentItems[0].text : "";
+  check(
+    "a job that ends before the provider limit answers in the same call and sends no late result",
+    fast.success && toolData(fastText)?.status === "shown" && fastShown.length === 1 && lateResults.length === 0,
+    { text: fastText, late: lateResults },
+  );
+
+  const submitted = Deferred.makeUnsafe<string>();
+  const late = Deferred.makeUnsafe<string>();
+  const shown: CreditMediaShown[] = [];
+  const before = submits.length;
+  heldJob = submitted;
+  const early = await Effect.runPromise(
+    answerBeforeCall(
+      "turn-4",
+      { at: Date.now(), late: (text) => Deferred.doneUnsafe(late, Effect.succeed(text)) },
+      shown,
+    ),
+  );
+  const earlyText = early.contentItems[0]?.type === "inputText" ? early.contentItems[0].text : "";
+  const jobId = await Effect.runPromise(Deferred.await(submitted));
+  check(
+    "a slow job answers before the provider limit and tells the agent not to call again",
+    early.success &&
+      toolData(earlyText)?.status === "making" &&
+      earlyText.includes("Do not call") &&
+      shown.length === 0,
+    { text: earlyText },
+  );
+  runningJobs.set(jobId, true);
+  const lateText = await Effect.runPromise(Deferred.await(late));
+  const file = shown[0] ? savedPath(shown[0]) : "";
+  check(
+    "the slow job shows in the chat once, and its late result is plain text that gives the agent the saved file",
+    shown.length === 1 &&
+      shown[0]?.itemType === "video_generation" &&
+      lateText ===
+        `${sourceText("status.agent.creditVideoLateShown")} ${sourceText("status.agent.creditMediaLateFile", { file })}` &&
+      submits.length === before + 1,
+    { lateText, shown: shown.map((item) => item.name), submits: submits.length - before },
+  );
+}
+
 async function freeFlow() {
   catalogModels = [...MODELS, ...FREE_MODELS];
   activeWorkflows = new CreditMediaWorkflows({ gateway, warn: () => undefined, creditsChanged: () => undefined });
@@ -933,6 +1063,7 @@ let passed = false;
 try {
   await flow();
   await stoppedCall();
+  await answeredBeforeProviderLimit();
   await freeFlow();
   passed = checks.every((item) => item.passed);
 } finally {

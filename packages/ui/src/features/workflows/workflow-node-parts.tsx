@@ -73,7 +73,7 @@ export type CanvasColor = "ink" | NoteTone;
 export type ShapeKind = "rectangle" | "circle" | "diamond" | "triangle" | "inverted" | "oval" | "star";
 type BlockKind = "trigger" | "condition" | "output" | "approval" | "note" | "shape";
 
-const readClock = () => ({ wall: Date.now(), mono: performance.now() });
+const readClock = () => ({ wall: Date.now() });
 
 function createSharedClock(intervalMs: number) {
   const [now, setNow] = createSignal(readClock());
@@ -99,6 +99,11 @@ function createSharedClock(intervalMs: number) {
 
 const runTimeClock = createSharedClock(100);
 const workflowClock = createSharedClock(250);
+
+const savedTime = (at: string | undefined) => {
+  const time = at === undefined ? Number.NaN : Date.parse(at);
+  return Number.isFinite(time) ? time : undefined;
+};
 
 export function PortIcon(props: { type: WfnPortType }) {
   return (
@@ -558,16 +563,17 @@ function RunTime(props: { id: string }) {
     done: false,
   });
   let start = 0;
+  const savedStart = () => savedTime(board.startedAt(props.id));
   createEffect(
     () => board.status(props.id),
     (status, before) => {
       if (status === "running") {
-        start = performance.now();
+        start = untrack(savedStart) ?? Date.now();
         setClock(() => ({ startMs: start, finishedMs: 0, done: false }));
         return runTimeClock.subscribe();
       }
       if (status === "done" && before === "running") {
-        setClock(() => ({ startMs: start, finishedMs: performance.now() - start, done: true }));
+        setClock(() => ({ startMs: start, finishedMs: Math.max(0, Date.now() - start), done: true }));
         const timer = setTimeout(
           () =>
             setClock((draft) => {
@@ -583,10 +589,17 @@ function RunTime(props: { id: string }) {
       return undefined;
     },
   );
+  createEffect(savedStart, (at) => {
+    if (at === undefined) return;
+    start = at;
+    setClock((draft) => {
+      draft.startMs = at;
+    });
+  });
   const elapsedMs = () => {
     if (clock.done) return clock.finishedMs;
     const startMs = clock.startMs;
-    return startMs === undefined ? 0 : Math.max(0, runTimeClock.now().mono - startMs);
+    return startMs === undefined ? 0 : Math.max(0, runTimeClock.now().wall - startMs);
   };
   return (
     <Show
@@ -948,20 +961,25 @@ function PendingTake(props: { number: number; since: string; current: boolean; o
 
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
-export function useElapsed(running: () => boolean) {
+export function useElapsed(running: () => boolean, since: () => string | undefined) {
   const [span, setSpan] = createSignal<{ start: number; end: number | undefined }>();
+  const savedStart = () => savedTime(since());
   createEffect(running, (on) => {
     if (!on) {
-      setSpan((current) => current && { start: current.start, end: untrack(() => workflowClock.now().mono) });
+      setSpan((current) => current && { start: current.start, end: untrack(() => workflowClock.now().wall) });
       return;
     }
-    setSpan({ start: performance.now(), end: undefined });
+    setSpan({ start: untrack(savedStart) ?? Date.now(), end: undefined });
     return workflowClock.subscribe();
+  });
+  createEffect(savedStart, (at) => {
+    if (at === undefined) return;
+    setSpan((current) => (current?.end === undefined ? { start: at, end: undefined } : current));
   });
   return () => {
     const current = span();
     if (!current) return 0;
-    const end = current.end ?? workflowClock.now().mono;
+    const end = current.end ?? workflowClock.now().wall;
     return Math.max(0, Math.floor((end - current.start) / 1000));
   };
 }
@@ -984,6 +1002,22 @@ export function useStepRun(id: string) {
     start: () => board.runStep(id),
     stop: () => stopOf(board, id),
   };
+}
+
+export function RunReason(props: { reason: AppTextKey | undefined; children: JSX.Element }) {
+  const { t } = useText();
+  const button = children(() => props.children);
+  return (
+    <Show when={props.reason} fallback={button()}>
+      {(reason) => (
+        <Hint label={t(reason())}>
+          <LabelTooltipTrigger as="span" tabindex={0} class="wfn-run-reason" aria-label={t(reason())}>
+            {button()}
+          </LabelTooltipTrigger>
+        </Hint>
+      )}
+    </Show>
+  );
 }
 
 export function stopOf(board: WfnBoard, id: string) {

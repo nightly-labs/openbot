@@ -13,6 +13,7 @@ export const messages = {
   "chart.radial.share": "비율",
   "chart.ring.limit": "한도",
   "chart.gauge.value": "값",
+  "chart.gauge.remaining": "남음",
   "chart.gauge.minimum": "최솟값",
   "chart.gauge.maximum": "최댓값",
   "chart.gauge.threshold": "임계값",

@@ -8,7 +8,7 @@ export const PROVIDERS_COLLECTION: ContentCollection<"providers"> = {
   name: "Providers",
   indexTitle: "AI coding agents that OpenBot runs",
   indexDescription:
-    "Claude Code, Codex, Gemini, Grok, Cursor, OpenCode, Cline, Muse Code, Pi, Inception, ACP agents and local models in one desktop app: how to set each one up, and what OpenBot adds to it.",
+    "Claude Code, Codex, Gemini, Grok, Cursor, GitHub Copilot, OpenCode, Cline, Muse Code, Pi, Inception, ACP agents and local models in one desktop app: how to set each one up, and what OpenBot adds to it.",
   indexSocialImage: {
     path: "/social/providers.jpg",
     alt: "Open to possibility. Two OpenBot agents beside a glass frame",
@@ -57,6 +57,14 @@ export const PROVIDERS_COLLECTION: ContentCollection<"providers"> = {
       description:
         "Run the Cursor agent outside the editor, in OpenBot on macOS, Windows or Linux. Give it a team and shared channels with agents on other providers.",
       publishedAt: "2026-10-03",
+      author: NEWS_AUTHOR,
+    },
+    {
+      slug: "copilot",
+      title: "GitHub Copilot CLI GUI: Run Copilot Agents in OpenBot",
+      description:
+        "Run the GitHub Copilot CLI in OpenBot on macOS, Windows or Linux, with your Copilot plan. Give it a team, a backup model and an app on your phone.",
+      publishedAt: "2026-12-04",
       author: NEWS_AUTHOR,
     },
     {

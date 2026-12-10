@@ -17,6 +17,7 @@ import {
   DropdownMenu,
   Ellipsis,
   File,
+  FileNameText,
   FolderInput,
   FolderPlus,
   IconButton,
@@ -32,12 +33,21 @@ import {
   Tag,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createSignal, For, onCleanup, Show, untrack } from "solid-js";
+import { createSignal, For, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { Composer, composeContent, type EmailDraft, FromMenu } from "./EmailCompose";
 import { DictationGlow } from "./EmailDictation";
 import { EmailHtmlBody, type EmailHtmlHost } from "./EmailHtmlBody";
 import { moveTo, senderHere, threadHere } from "./EmailList";
-import { FolderMark, MenuMark, openReply, revealSelectedRow, SenderMark, TagMark, useEmailTime } from "./EmailParts";
+import {
+  EmailAddressMenu,
+  FolderMark,
+  MenuMark,
+  openReply,
+  revealSelectedRow,
+  SenderMark,
+  TagMark,
+  useEmailTime,
+} from "./EmailParts";
 import type { EmailReplySuggester } from "./EmailSuggestions";
 import { EmailTemplatePreview } from "./EmailTemplateMenu";
 import { emailTextSegments } from "./email-html";
@@ -102,17 +112,19 @@ function MessageView(props: {
   const [open, setOpen] = createSignal(untrack(() => !props.collapsed));
   return (
     <article class="email-message" data-open={open() ? "" : undefined}>
-      <Button
-        type="button"
-        variant="ghost"
-        class="email-message-head"
-        aria-expanded={open() ? "true" : "false"}
-        onClick={() => setOpen(!open())}
-      >
-        <span class="email-message-from">{senderName(props.message.from)}</span>
-        <span class="email-message-address">{props.message.from.address}</span>
-        <span class="email-message-at">{time.full(props.message.at)}</span>
-      </Button>
+      <EmailAddressMenu address={props.message.from.address}>
+        <Button
+          type="button"
+          variant="ghost"
+          class="email-message-head"
+          aria-expanded={open() ? "true" : "false"}
+          onClick={() => setOpen(!open())}
+        >
+          <span class="email-message-from">{senderName(props.message.from)}</span>
+          <span class="email-message-address">{props.message.from.address}</span>
+          <span class="email-message-at">{time.full(props.message.at)}</span>
+        </Button>
+      </EmailAddressMenu>
       <Show when={open()} fallback={<p class="email-message-snippet">{snippetOf(props.message.text)}</p>}>
         <div class="email-message-body">
           <MessagePeople message={props.message} />
@@ -161,7 +173,9 @@ function PeopleLine(props: { label: string; people: readonly EmailPerson[] }) {
           <For each={props.people}>
             {(person, index) => (
               <>
-                <span title={person.address}>{senderName(person)}</span>
+                <EmailAddressMenu address={person.address}>
+                  <span title={person.address}>{senderName(person)}</span>
+                </EmailAddressMenu>
                 <Show when={index() < props.people.length - 1}>{", "}</Show>
               </>
             )}
@@ -182,30 +196,81 @@ function MessagePeople(props: { message: EmailMessage }) {
   );
 }
 
-const FOLD_KEEPS_FIRST = 1;
 const FOLD_KEEPS_LAST = 2;
+const FOLLOW_STOPS = ["pointerdown", "wheel", "touchstart", "keydown"] as const;
+
+function messageKey(message: EmailMessage): string {
+  return `${message.ref.folderPath}\u001f${message.ref.uid}`;
+}
+
+function newestMessageTop(scroller: HTMLElement, list: HTMLElement): number | null {
+  const articles = list.querySelectorAll<HTMLElement>(":scope > article");
+  const newest = articles[articles.length - 1];
+  if (!newest) return null;
+  const inset = Number.parseFloat(getComputedStyle(scroller).paddingTop) || 0;
+  return newest.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - inset;
+}
 
 function ThreadMessages(props: { messages: EmailMessage[]; pictureUrl: PictureUrl | null; rich: EmailHtmlHost }) {
   const { t } = useText();
   const [unfolded, setUnfolded] = createSignal(false);
-  const hidden = () => props.messages.length - FOLD_KEEPS_FIRST - FOLD_KEEPS_LAST;
+  const [firstShown, setFirstShown] = createSignal(true);
+  const keptFirst = () => (firstShown() ? 1 : 0);
+  const hidden = () => props.messages.length - keptFirst() - FOLD_KEEPS_LAST;
   const folded = () => !unfolded() && hidden() > 1;
-  const shown = (index: number) =>
-    !folded() || index < FOLD_KEEPS_FIRST || index >= props.messages.length - FOLD_KEEPS_LAST;
+  const shown = (index: number) => !folded() || index < keptFirst() || index >= props.messages.length - FOLD_KEEPS_LAST;
+  let list: HTMLDivElement | undefined;
+  let following = true;
+  const stopFollowing = () => {
+    following = false;
+  };
+  onSettled(() => {
+    const messages = list;
+    const scroller = messages?.closest<HTMLElement>(".email-reading-scroll");
+    if (!messages || !scroller) return;
+    let frame = 0;
+    const showNewest = () => {
+      if (!following) return;
+      if (scroller.scrollHeight > scroller.clientHeight) setFirstShown(false);
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const top = following ? newestMessageTop(scroller, messages) : null;
+        if (top !== null) scroller.scrollTop = top;
+      });
+    };
+    const observer = new ResizeObserver(showNewest);
+    observer.observe(messages);
+    observer.observe(scroller);
+    for (const type of FOLLOW_STOPS) scroller.addEventListener(type, stopFollowing, { passive: true });
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      for (const type of FOLLOW_STOPS) scroller.removeEventListener(type, stopFollowing);
+    };
+  });
+  const unfold = () => {
+    stopFollowing();
+    setUnfolded(true);
+  };
   return (
-    <div class="email-messages">
-      <For each={props.messages}>
+    <div
+      class="email-messages"
+      ref={(element) => {
+        list = element;
+      }}
+    >
+      <For each={props.messages} keyed={messageKey}>
         {(message, index) => (
           <>
-            <Show when={folded() && index() === FOLD_KEEPS_FIRST}>
-              <Button type="button" variant="ghost" class="email-message-fold" onClick={() => setUnfolded(true)}>
+            <Show when={folded() && index() === keptFirst()}>
+              <Button type="button" variant="ghost" class="email-message-fold" onClick={unfold}>
                 <ChevronsUpDown class="email-message-fold-icon" aria-hidden="true" />
                 {t("email.thread.earlier", { count: hidden() })}
               </Button>
             </Show>
             <Show when={shown(index())}>
               <MessageView
-                message={message}
+                message={message()}
                 collapsed={index() < props.messages.length - 1}
                 pictureUrl={props.pictureUrl}
                 rich={props.rich}
@@ -248,7 +313,9 @@ function ThreadFile(props: {
         <Show when={saving()} fallback={<File aria-hidden="true" />}>
           <Spinner size="sm" />
         </Show>
-        <span class="email-file-name">{props.file.name}</span>
+        <span class="email-file-name">
+          <FileNameText name={props.file.name} />
+        </span>
         <span class="email-file-size">{format.fileSize(props.file.size)}</span>
       </Button>
     </li>
@@ -285,19 +352,21 @@ function ThreadHeading(props: { view: EmailViewState; item: EmailListItem }) {
       <div class="email-heading-text">
         <h3>{props.item.subject}</h3>
         <p>
-          <LabelTooltip
-            content={onlySender() ? t("email.action.allSenders") : t("email.action.onlyFrom", { name: name() })}
-          >
-            <LabelTooltipTrigger
-              as="button"
-              type="button"
-              class="email-heading-sender"
-              aria-pressed={onlySender() ? "true" : "false"}
-              onClick={() => view.setSender(onlySender() ? null : props.item.from.address)}
+          <EmailAddressMenu address={props.item.from.address}>
+            <LabelTooltip
+              content={onlySender() ? t("email.action.allSenders") : t("email.action.onlyFrom", { name: name() })}
             >
-              {name()} <span>{props.item.from.address}</span>
-            </LabelTooltipTrigger>
-          </LabelTooltip>
+              <LabelTooltipTrigger
+                as="button"
+                type="button"
+                class="email-heading-sender"
+                aria-pressed={onlySender() ? "true" : "false"}
+                onClick={() => view.setSender(onlySender() ? null : props.item.from.address)}
+              >
+                {name()} <span>{props.item.from.address}</span>
+              </LabelTooltipTrigger>
+            </LabelTooltip>
+          </EmailAddressMenu>
           <Show when={folderName()}>
             {(label) => (
               <LabelTooltip content={label()}>
@@ -658,6 +727,7 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
             replyTo: reply.replyTo,
             attachments: draft.attachments.map((file) => file.id),
             ...(draft.template ? { template: draft.template.style } : {}),
+            ...(draft.signature ? { signature: draft.signature } : {}),
           },
           () => {
             restore();
@@ -764,6 +834,7 @@ function DraftEditor(props: { view: EmailViewState; item: EmailListItem; message
             replyTo: null,
             attachments: draft.attachments.map((file) => file.id),
             ...(draft.template ? { template: draft.template.style } : {}),
+            ...(draft.signature ? { signature: draft.signature } : {}),
           },
           () => view.openDraft({ accountId, from: sender, ...draft, draft: key }),
           key,

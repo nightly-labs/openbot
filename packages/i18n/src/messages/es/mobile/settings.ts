@@ -38,6 +38,7 @@ export const messages = {
   "mobile.settings.billing.status.pastDue": "Pago fallido",
   "mobile.settings.billing.status.unpaid": "Sin pagar",
   "mobile.settings.billing.status.paused": "En pausa",
+  "mobile.settings.credits.useLoadFailed": "No se pudo cargar la configuración de créditos de este servidor.",
   "mobile.settings.support.help": "Obtener ayuda",
   "mobile.settings.support.discord": "Abrir un ticket en Discord",
   "mobile.settings.support.discordHint": "La forma más rápida de obtener ayuda",
@@ -68,8 +69,7 @@ export const messages = {
   "mobile.settings.sessions.title": "Dispositivos con sesión iniciada",
   "mobile.settings.sessions.loading": "Cargando sesiones…",
   "mobile.settings.sessions.refresh": "Actualizar sesiones",
-  "mobile.settings.sessions.updateFailed":
-    "No se pudieron actualizar las sesiones de la cuenta. Actualiza y vuelve a intentarlo.",
+  "mobile.settings.sessions.loadFailed": "No se pudieron cargar los dispositivos con sesión iniciada.",
   "mobile.settings.sessions.empty": "No hay sesiones de cuenta activas.",
   "mobile.settings.sessions.row": "{kind} · Última actividad {date}",
   "mobile.settings.sessions.rowCurrent": "{kind} · Última actividad {date} · Este dispositivo",
@@ -78,8 +78,11 @@ export const messages = {
   "mobile.settings.sessions.disconnectBody":
     "Esto también termina las conexiones remotas activas de la cuenta. El dispositivo puede volver a iniciar sesión.",
   "mobile.settings.sessions.disconnect": "Desconectar",
+  "mobile.settings.sessions.disconnectFailed": "No se pudo desconectar el dispositivo.",
   "mobile.settings.dictation.footer":
     "El idioma que hablas al reconocimiento del teléfono, en una conversación de voz y al dictar. «Automático» usa el idioma del teclado con el que escribes y, si no, el primer idioma de los ajustes del teléfono que admite.",
+  "mobile.settings.dictation.serviceFooter":
+    "El idioma que hablas, en una conversación de voz y al dictar. Con «Automático», el servicio de voz detecta el idioma.",
   "mobile.settings.dictation.automatic": "Automático",
   "mobile.settings.appearance.title": "Apariencia",
   "mobile.settings.appearance.footer": "«Sistema» sigue la apariencia de tu dispositivo.",
@@ -203,25 +206,16 @@ export const messages = {
   "mobile.settings.liveUpdates.retry": "Reintentar guardar el ajuste de actualizaciones en directo",
   "mobile.settings.notifications.title": "Notificaciones",
   "mobile.settings.notifications.toggle": "Permitir notificaciones",
-  "mobile.settings.notifications.footer":
-    "Los agentes te avisan cuando terminan, se detienen con un error o necesitan tu respuesta, una aprobación o un paso en el navegador. No llega nada mientras usas OpenBot aquí o en la app de escritorio. Mientras se muestra la actividad en directo, el evento aparece allí en su lugar.",
-  "mobile.settings.notifications.footerAndroid":
-    "Los agentes te avisan cuando terminan, se detienen con un error o necesitan tu respuesta, una aprobación o un paso en el navegador. No llega nada mientras usas OpenBot aquí o en la app de escritorio.",
   "mobile.settings.notifications.denied": "Las notificaciones de OpenBot están desactivadas en los Ajustes de iOS.",
   "mobile.settings.notifications.deniedAndroid":
     "Las notificaciones de OpenBot están desactivadas en los ajustes de Android.",
   "mobile.settings.notifications.openSettings": "Abrir Ajustes de iOS",
   "mobile.settings.notifications.openSettingsAndroid": "Abrir ajustes de Android",
   "mobile.settings.notifications.preview": "Mostrar vista previa de la respuesta",
-  "mobile.settings.notifications.previewFooter":
-    "Muestra el inicio de una respuesta, una pregunta o la acción que hay que aprobar. Apple y el servicio de cuentas de OpenBot no pueden leerlo.",
-  "mobile.settings.notifications.previewFooterAndroid":
-    "Muestra el inicio de una respuesta, una pregunta o la acción que hay que aprobar. Google y el servicio de cuentas de OpenBot no pueden leerlo.",
   "mobile.settings.notifications.threadReplies": "Respuestas en hilos",
-  "mobile.settings.notifications.threadRepliesFooter":
-    "Las respuestas en hilos te avisan cuando un agente termina o se detiene con un error en un hilo. Sin ellas, un hilo te sigue avisando cuando necesita tu respuesta o una aprobación.",
   "mobile.settings.notifications.sound": "Sonido",
   "mobile.settings.notifications.playSound": "Reproducir sonido",
+  "mobile.settings.notifications.soundOff": "Desactivado",
   "mobile.settings.notifications.sound.openbot": "OpenBot",
   "mobile.settings.notifications.sound.warm": "Cálido",
   "mobile.settings.notifications.sound.mech": "Mecánico",
@@ -229,10 +223,6 @@ export const messages = {
   "mobile.settings.notifications.sound.press": "Teclas",
   "mobile.settings.notifications.sound.default": "Predeterminado de iOS",
   "mobile.settings.notifications.sound.defaultAndroid": "Predeterminado de Android",
-  "mobile.settings.notifications.soundFooter":
-    "Las notificaciones y la actividad en directo reproducen este sonido. La actividad en directo también enciende la pantalla. El sonido de OpenBot es el que reproduce la app de escritorio cuando termina una tarea. Los cuatro sonidos siguientes son los de los temas de sonido de la app de escritorio.",
-  "mobile.settings.notifications.soundFooterAndroid":
-    "Las notificaciones reproducen este sonido. El sonido de OpenBot es el que reproduce la app de escritorio cuando termina una tarea. Los cuatro sonidos siguientes son los de los temas de sonido de la app de escritorio.",
   "mobile.settings.notifications.level.all": "Toda la actividad",
   "mobile.settings.notifications.level.needsMe": "Solo cuando me necesite",
   "mobile.settings.notifications.level.nothing": "Nada",
@@ -268,6 +258,100 @@ export const messages = {
     "Tus elecciones se aplican en todos tus dispositivos. Silenciar solo se aplica a este teléfono.",
   "mobile.settings.notifications.channel": "Notificaciones de agentes ({sound})",
   "mobile.settings.notifications.channelSilent": "Notificaciones de agentes (sin sonido)",
+  "mobile.settings.notificationRules.needsTitle": "Cuando un agente me necesita",
+  "mobile.settings.notificationRules.needsFooter": "Estos te esperan. Un agente queda bloqueado hasta que respondas.",
+  "mobile.settings.notificationRules.updatesTitle": "Novedades",
+  "mobile.settings.notificationRules.updatesFooter": "Tus opciones se aplican en todos tus dispositivos.",
+  "mobile.settings.notificationRules.kind.input": "Preguntas",
+  "mobile.settings.notificationRules.kind.inputHint": "Un agente te pregunta algo y espera.",
+  "mobile.settings.notificationRules.kind.approval": "Aprobaciones",
+  "mobile.settings.notificationRules.kind.approvalHint": "Un agente espera a que permitas un comando.",
+  "mobile.settings.notificationRules.kind.signIn": "Solicitudes de inicio de sesión",
+  "mobile.settings.notificationRules.kind.signInHint": "Un proveedor o un sitio necesita que inicies sesión.",
+  "mobile.settings.notificationRules.kind.browser": "Cesiones del navegador",
+  "mobile.settings.notificationRules.kind.browserHint": "Un agente te cede el navegador para un paso.",
+  "mobile.settings.notificationRules.kind.reply": "Respuestas de tareas",
+  "mobile.settings.notificationRules.kind.replyHint": "Un agente termina una tarea y responde.",
+  "mobile.settings.notificationRules.kind.failed": "Fallos",
+  "mobile.settings.notificationRules.kind.failedHint": "Una tarea se detiene por un error.",
+  "mobile.settings.notificationRules.kind.workflow": "Resultados de rutinas",
+  "mobile.settings.notificationRules.kind.workflowHint": "Termina una rutina o un flujo de trabajo.",
+  "mobile.settings.notificationRules.kind.channel": "Mensajes de canales",
+  "mobile.settings.notificationRules.kind.channelHint": "Un mensaje nuevo en un canal al que te uniste.",
+  "mobile.settings.notificationRules.kind.thread": "Respuestas en hilos",
+  "mobile.settings.notificationRules.kind.threadHint": "Una respuesta en un hilo secundario que sigues.",
+  "mobile.settings.notificationRules.exceptionsTitle": "Excepciones",
+  "mobile.settings.notificationRules.exceptionsFooter":
+    "Un agente, un servidor o un canal puede tener sus propios tipos, dispositivos y silencio.",
+  "mobile.settings.notificationRules.add": "Añadir excepción",
+  "mobile.settings.notificationRules.agents": "Agentes",
+  "mobile.settings.notificationRules.channels": "Canales",
+  "mobile.settings.notificationRules.offline": "Sin conexión",
+  "mobile.settings.notificationRules.loadFailed": "No se pudieron cargar los ajustes de notificaciones de {server}.",
+  "mobile.settings.notificationRules.devicesTitle": "Entre dispositivos",
+  "mobile.settings.notificationRules.awayOnly": "Enviar a mi teléfono solo cuando no estoy",
+  "mobile.settings.notificationRules.awayOnlyHint": "Mientras usas una computadora, tu teléfono se queda en silencio.",
+  "mobile.settings.notificationRules.awayAfter": "Ausente tras",
+  "mobile.settings.notificationRules.awayFooter": "El tiempo sin usar el teclado ni el ratón en la computadora.",
+  "mobile.settings.notificationRules.away.seconds30": "30 segundos",
+  "mobile.settings.notificationRules.away.minutes1": "1 minuto",
+  "mobile.settings.notificationRules.away.minutes2": "2 minutos",
+  "mobile.settings.notificationRules.away.minutes5": "5 minutos",
+  "mobile.settings.notificationRules.away.minutes10": "10 minutos",
+  "mobile.settings.notificationRules.phoneMuteTitle": "Silenciado en este teléfono",
+  "mobile.settings.notificationRules.phoneMuteFooter":
+    "Configuraste estos silencios antes. Solo se aplican a este teléfono. Configura un silencio nuevo en «Excepciones».",
+  "mobile.settings.notificationRules.legacyTitle": "Servidores antiguos",
+  "mobile.settings.notificationRules.head.agent": "Agente en {server}",
+  "mobile.settings.notificationRules.head.server": "Servidor",
+  "mobile.settings.notificationRules.head.channel": "Canal en {server}",
+  "mobile.settings.notificationRules.level.default": "Usar predeterminado",
+  "mobile.settings.notificationRules.level.all": "Todo",
+  "mobile.settings.notificationRules.level.needsMe": "Me necesita",
+  "mobile.settings.notificationRules.level.needsMeHint":
+    "Preguntas, aprobaciones, inicios de sesión y cesiones del navegador",
+  "mobile.settings.notificationRules.level.nothing": "Nada",
+  "mobile.settings.notificationRules.level.custom": "Personalizado",
+  "mobile.settings.notificationRules.level.customHint": "Elige cada tipo",
+  "mobile.settings.notificationRules.defaultFooter":
+    "El predeterminado sigue tus opciones principales de notificaciones.",
+  "mobile.settings.notificationRules.defaultFromServer":
+    "El predeterminado sigue la excepción de este servidor: {summary}.",
+  "mobile.settings.notificationRules.sendTo": "Enviar a",
+  "mobile.settings.notificationRules.computer": "Computadora",
+  "mobile.settings.notificationRules.phone": "Teléfono",
+  "mobile.settings.notificationRules.sendToFooter.agent":
+    "Solo para este agente. Los demás agentes usan la opción de «Entre dispositivos».",
+  "mobile.settings.notificationRules.sendToFooter.server":
+    "Solo para este servidor. Los demás servidores usan la opción de «Entre dispositivos».",
+  "mobile.settings.notificationRules.sendToFooter.channel":
+    "Solo para este canal. Los demás canales usan la opción de «Entre dispositivos».",
+  "mobile.settings.notificationRules.mute.untilTomorrow": "Hasta mañana",
+  "mobile.settings.notificationRules.muteFooter.agent":
+    "Silenciar detiene por un tiempo las notificaciones de este agente en todos tus dispositivos.",
+  "mobile.settings.notificationRules.muteFooter.server":
+    "Silenciar detiene por un tiempo las notificaciones de este servidor en todos tus dispositivos.",
+  "mobile.settings.notificationRules.muteFooter.channel":
+    "Silenciar detiene por un tiempo las notificaciones de este canal en todos tus dispositivos.",
+  "mobile.settings.notificationRules.muteExempt": "Las preguntas y aprobaciones te siguen llegando.",
+  "mobile.settings.notificationRules.footerMutedUntil": "Silenciado hasta {time}.",
+  "mobile.settings.notificationRules.footerMutedForever": "Silenciado hasta que lo vuelvas a activar.",
+  "mobile.settings.notificationRules.note.agent": "También en los ajustes del agente.",
+  "mobile.settings.notificationRules.note.server":
+    "Los agentes de este servidor usan esta opción, salvo que tengan una propia.",
+  "mobile.settings.notificationRules.remove": "Quitar excepción",
+  "mobile.settings.notificationRules.removeFooter": "{name} vuelve a usar el predeterminado.",
+  "mobile.settings.notificationRules.summary.more": "{kinds} +{more}",
+  "mobile.settings.notificationRules.summary.mutedUntil": "Silenciado hasta {time}",
+  "mobile.settings.notificationRules.summary.mutedForever": "Silenciado hasta que lo reactives",
+  "mobile.settings.notificationRules.summary.onlyDevice": "Solo {device}",
+  "mobile.settings.notificationRules.summary.noDevices": "Ningún dispositivo",
+  "mobile.settings.notificationRules.editorOffline":
+    "{server} no tiene conexión. Puedes cambiarlo cuando vuelva a estar en línea.",
+  "mobile.settings.notificationRules.saveFailed": "No se pudieron guardar los ajustes de notificaciones",
+  "mobile.settings.notificationRules.saveFailedBody": "Comprueba la conexión con el servidor e inténtalo de nuevo.",
+  "mobile.settings.notificationRules.unsupported":
+    "Actualiza OpenBot en este servidor para usar estos ajustes de notificaciones.",
   "mobile.settings.privacy.title": "Privacidad",
   "mobile.settings.privacy.footer":
     "El uso de funciones y los resultados de conexión de este teléfono siempre se envían a la analítica de OpenBot. Activado: con tu ID de cuenta y correo electrónico. Desactivado: solo con un ID de instalación aleatorio. No se envían mensajes ni archivos.",
@@ -300,9 +384,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "Enviar fotos en calidad completa",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "Si está desactivado, la app envía una copia más pequeña de cada foto, de hasta 2048 píxeles en el lado largo. Llega antes con una conexión lenta. Actívalo para enviar la foto original.",
-  "mobile.settings.conversations.fullScreenCamera": "Usar la cámara a pantalla completa",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "Si está activado, Cámara abre la cámara del sistema, con zoom y todos los objetivos. Si está desactivado, se abre una cámara pequeña en el chat.",
   "mobile.settings.profile.nameUnsafe": "Elimina los saltos de línea y los caracteres de control de tu nombre.",
   "mobile.settings.profile.nameLength": "Usa entre 3 y 20 caracteres para tu nombre visible.",
   "mobile.settings.profile.saveFailed": "No se pudieron guardar los cambios. Vuelve a intentarlo.",
@@ -367,6 +448,7 @@ export const messages = {
   "mobile.settings.voice.unavailable":
     "Esta versión de la app no puede leer respuestas en voz alta. Actualiza la app para usar la conversación por voz.",
   "mobile.settings.voice.removeFailed": "No se pudo quitar. Inténtalo de nuevo.",
+  "mobile.settings.voice.models.chooseFailed": "No se pudo cambiar a este modelo. Inténtalo de nuevo.",
   "mobile.settings.voice.engine.title": "Voz de respuesta",
   "mobile.settings.voice.engine.supertonic": "Supertonic 3",
   "mobile.settings.voice.supertonic.title": "Supertonic 3",
@@ -435,6 +517,8 @@ export const messages = {
   "mobile.settings.voice.languages.title": "Idiomas preferidos",
   "mobile.settings.voice.languages.rowFooter":
     "Los modelos que conocen bien estos idiomas aparecen primero en las páginas de modelos, como sugeridos.",
+  "mobile.settings.voice.languages.rowFooterDictation":
+    "Los modelos que conocen bien estos idiomas aparecen primero en las páginas de modelos, como sugeridos. Para fijar el idioma que hablas, usa «Idioma del dictado».",
   "mobile.settings.voice.languages.search": "Buscar idiomas",
   "mobile.settings.voice.languages.chosen": "Tus idiomas",
   "mobile.settings.voice.languages.all": "Todos los idiomas",
@@ -520,7 +604,7 @@ export const messages = {
     "En una conversación de voz con un agente, GPT Live Voice escucha y habla en lugar de este teléfono. Usa la sesión de Codex (ChatGPT) del ordenador que ejecuta el servidor. Tu voz va entre este teléfono y OpenAI, y OpenAI dice las respuestas del agente. Necesita un servidor compatible; los demás servidores usan la voz de este teléfono.",
   "mobile.settings.voice.gptLive.automatic": "Automática",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI habla con esta voz en tu próxima conversación de voz. Con Automática, OpenAI elige la voz.",
+    "OpenAI habla con esta voz en tu próxima conversación de voz. Con Automática, OpenAI elige la voz. Un agente con su propia voz en Conversación de voz usa esa voz.",
   "mobile.settings.voice.gptLive.serversTitle": "Servidores",
   "mobile.settings.voice.gptLive.serversFooter":
     "Toca un servidor que necesite iniciar sesión para conectar Codex con una cuenta de ChatGPT. Solo un propietario o administrador ve la sesión de un servidor.",
@@ -681,7 +765,7 @@ export const messages = {
   "mobile.settings.invite.unavailable": "Los enlaces de invitación no están disponibles en este servidor de cuentas.",
   "mobile.settings.voice.cues.title": "Sonidos de inicio y fin",
   "mobile.settings.voice.cues.footer":
-    "Reproduce un sonido corto cuando empieza y cuando termina una conversación de voz.",
+    "Reproduce un sonido corto cuando empieza y cuando termina una conversación de voz, y cada vez que te toca hablar.",
   "mobile.settings.voice.profile.title": "Solo mi voz",
   "mobile.settings.voice.profile.on": "Activado",
   "mobile.settings.voice.profile.off": "Desactivado",

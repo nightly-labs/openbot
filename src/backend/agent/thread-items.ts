@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { RequestError } from "@agentclientprotocol/sdk";
 import { isKeyOnlyProvider } from "@openbot/contracts/agent-providers";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
@@ -83,6 +84,13 @@ export function isCodexRolloutPending(error: unknown): boolean {
   return (
     error.code === -32601 &&
     (error.message === "list_turns is not supported yet" || error.message === "paginated_threads is not supported yet")
+  );
+}
+
+export function isCodexTurnNotRunning(error: unknown): boolean {
+  return (
+    error instanceof AppServerError &&
+    (/^thread not found:/i.test(error.message) || error.message === "no active turn to interrupt")
   );
 }
 
@@ -211,16 +219,32 @@ function isMissingClaudeSession(provider: AgentProvider, message: string): boole
   return provider === "claude" && reportsMissingClaudeSession(message);
 }
 
+function isRefusedClaudeMcpHistory(provider: AgentProvider, message: string): boolean {
+  return (
+    provider === "claude" &&
+    /\bmessages\.\d+\.content\.\d+:\s*unsupported content type '?mcp_tool_(?:use|result)\b/u.test(message)
+  );
+}
+
 function isMissingOpenCodeSession(provider: AgentProvider, message: string): boolean {
   return provider === "opencode" && /\bInvalid params: session not found: \S/.test(message);
 }
 
 function reachedSessionTurnLimit(message: string): boolean {
-  return /\bsession_turn_limit_exceeded\b/.test(message);
+  return /\bsession_turn_limit_exceeded\b|\bhas reached \d+ model turns\b/iu.test(message);
 }
 
 function isClaudeContextOverflow(provider: AgentProvider, message: string): boolean {
-  return provider === "claude" && /^Prompt is too long\b/.test(message);
+  return (
+    provider === "claude" && (/^Prompt is too long\b/.test(message) || classifyFailure(message) === "context_too_long")
+  );
+}
+
+export function isCodexContextOverflow(provider: AgentProvider, message: string, errorInfo: string | null): boolean {
+  return (
+    provider === "codex" &&
+    (errorInfo === "contextWindowExceeded" || /\bran out of room in the model's context window\b/iu.test(message))
+  );
 }
 
 function isPiContextOverflow(provider: AgentProvider, message: string): boolean {
@@ -297,6 +321,7 @@ export function refusedSessionFailure(
   if (isFailedOpenCodeCompaction(provider, message)) return openCodeCompactionFailure(modelWindow);
   if (isMuseMcpStartupFault(provider, message)) return sourceText("error.provider.museMcpStartupFault");
   if (isMissingClaudeSession(provider, message)) return sourceText("error.provider.claudeSessionMissing");
+  if (isRefusedClaudeMcpHistory(provider, message)) return sourceText("error.provider.claudeMcpHistoryRefused");
   if (isMissingOpenCodeSession(provider, message)) return sourceText("error.provider.opencodeSessionMissing");
   if (isClaudeContextOverflow(provider, message)) return sourceText("error.provider.claudeContextFull");
   if (isPiContextOverflow(provider, message))
@@ -604,6 +629,26 @@ export function toolFailureText(item: ThreadItem, redact: (text: string) => stri
   return boundedResultText(item, isShellCommand(item) ? parts : parts.map(reportedError), redact);
 }
 
+const TOOL_CALL_KEYS = ["command", "cwd", "arguments", "changes", "query"] as const;
+
+export function toolEvidence(item: ThreadItem): string | null {
+  const call = TOOL_CALL_KEYS.flatMap((key) =>
+    item[key] === undefined || item[key] === null ? [] : [[key, item[key]]],
+  );
+  if (call.length === 0) return null;
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        item.type,
+        toolCallName(item),
+        call,
+        RESULT_TEXT_KEYS.map((key) => item[key] ?? null),
+        toolFailed(item),
+      ]),
+    )
+    .digest("base64url");
+}
+
 export function toolResultText(item: ThreadItem, redact: (text: string) => string): string | null {
   return toolFailed(item) ? null : boundedResultText(item, resultParts(item), redact);
 }
@@ -666,6 +711,7 @@ export function toolProgressText(item: ThreadItem, completed: boolean): string |
   if (openBot === "remember" || openBot === "forget_memory" || openBot === "set_memory_inclusion") {
     return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.memoriesUpdating");
   }
+  if (openBot === "dashboard") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.dashboardUpdating");
   if (openBot === "set_backdrop") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.backdropSetting");
   if (openBot === "read_local_skill") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.skillReading");
   if (openBot === "send_feedback") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.feedbackSending");

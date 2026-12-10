@@ -115,6 +115,13 @@ export const messages = {
   "settings.quitGuard.working": "Quand des agents travaillent",
   "settings.quitGuard.always": "Toujours",
   "settings.quitGuard.never": "Jamais",
+  "settings.useGpu.title": "Utiliser la carte graphique",
+  "settings.useGpu.description":
+    "Désactivez-la si l’îlot dynamique ou le dock des agents affiche des taches noires. Les animations sont moins fluides sans elle.",
+  "settings.useGpu.restartTitle": "Redémarrage nécessaire",
+  "settings.useGpu.restartDescription":
+    "OpenBot applique ce choix après un redémarrage. Il redémarre quand les agents sont inactifs.",
+  "settings.useGpu.restart": "Redémarrer OpenBot",
   "settings.externalLinks.title": "Ouvrir les liens externes dans",
   "settings.externalLinks.description":
     "Les liens des discussions, des pages de connexion et de facturation s’ouvrent ici. Avec OpenBot, seuls les liens des discussions de la fenêtre principale avec des agents de cet ordinateur s’ouvrent dans OpenBot. Les autres liens s’ouvrent dans le navigateur par défaut.",
@@ -221,6 +228,87 @@ export const messages = {
   "settings.notificationMatrix.updateServer": "Mettez à jour OpenBot sur ce serveur pour choisir des agents",
   "settings.notificationMatrix.loading": "Chargement des agents…",
   "settings.notificationMatrix.loadFailed": "Impossible de charger les agents de ce serveur.",
+  "settings.notificationRules.defaultsDescription":
+    "Activez chaque type de notification que vous voulez. C'est le réglage par défaut pour tous les serveurs, agents et canaux.",
+  "settings.notificationRules.groupNeedsMe": "Quand un agent a besoin de moi",
+  "settings.notificationRules.groupUpdates": "Mises à jour",
+  "settings.notificationRules.kindInput": "Questions",
+  "settings.notificationRules.kindInputDetail": "Un agent vous pose une question et attend.",
+  "settings.notificationRules.kindApproval": "Validations",
+  "settings.notificationRules.kindApprovalDetail": "Un agent attend que vous autorisiez une commande.",
+  "settings.notificationRules.kindSignIn": "Connexions",
+  "settings.notificationRules.kindSignInDetail": "Un fournisseur ou un site vous demande de vous connecter.",
+  "settings.notificationRules.kindBrowser": "Passages du navigateur",
+  "settings.notificationRules.kindBrowserDetail": "Un agent vous donne le navigateur pour une étape.",
+  "settings.notificationRules.kindReply": "Réponses aux tâches",
+  "settings.notificationRules.kindReplyDetail": "Un agent termine une tâche et répond.",
+  "settings.notificationRules.kindFailed": "Échecs",
+  "settings.notificationRules.kindFailedDetail": "Une tâche s'arrête à cause d'une erreur.",
+  "settings.notificationRules.kindWorkflow": "Résultats de routines",
+  "settings.notificationRules.kindWorkflowDetail": "Une routine ou un workflow se termine.",
+  "settings.notificationRules.kindChannel": "Messages de canal",
+  "settings.notificationRules.kindChannelDetail": "Un nouveau message dans un canal que vous avez rejoint.",
+  "settings.notificationRules.kindThread": "Réponses de fil",
+  "settings.notificationRules.kindThreadDetail": "Une réponse dans un fil secondaire que vous suivez.",
+  "settings.notificationRules.exceptions": "Exceptions",
+  "settings.notificationRules.exceptionsDescription":
+    "Serveurs, agents et canaux avec leurs propres notifications, appareils ou mode muet.",
+  "settings.notificationRules.editFor": "Modifier les notifications de {name}",
+  "settings.notificationRules.addException": "Ajouter une exception",
+  "settings.notificationRules.wholeServer": "Tout le serveur",
+  "settings.notificationRules.offline": "Hors ligne. Vous pourrez le modifier quand le serveur sera de retour.",
+  "settings.notificationRules.loadFailed": "Impossible de charger les notifications de ce serveur.",
+  "settings.notificationRules.unknownAgent": "Agent supprimé",
+  "settings.notificationRules.unknownChannel": "Canal supprimé",
+  "settings.notificationRules.usesServer": "Suit {server} : {summary}",
+  "settings.notificationRules.deviceOnly": "{device} uniquement",
+  "settings.notificationRules.noDevices": "Aucun appareil",
+  "settings.notificationRules.betweenDevices": "Entre appareils",
+  "settings.notificationRules.phoneWhenAway": "Envoyer à mon téléphone seulement quand je suis absent",
+  "settings.notificationRules.phoneWhenAwayDetail":
+    "Quand vous utilisez OpenBot sur un ordinateur, votre téléphone et votre montre restent silencieux. Ils reçoivent la notification quand vous êtes absent.",
+  "settings.notificationRules.awayAfter": "Absent après",
+  "settings.notificationRules.awayAfterDetail": "Temps sans clavier ni souris sur l'ordinateur.",
+  "settings.notificationRules.awaySeconds": "{seconds} s",
+  "settings.notificationRules.awayMinutes": "{minutes} min",
+  "settings.notificationRules.kindServer": "Serveur",
+  "settings.notificationRules.kindAgentOn": "Agent sur {server}",
+  "settings.notificationRules.kindChannelOn": "Canal sur {server}",
+  "settings.notificationRules.notifications": "Notifications",
+  "settings.notificationRules.levelsOf": "Notifications de {name}",
+  "settings.notificationRules.defaultFollows": "Par défaut, suit « Ce qui vous est signalé ».",
+  "settings.notificationRules.defaultUses": "Par défaut : suit {server} : {summary}.",
+  "settings.notificationRules.useDefault": "Par défaut",
+  "settings.notificationRules.levelDefault": "Par défaut",
+  "settings.notificationRules.levelAll": "Tout",
+  "settings.notificationRules.levelNeedsMe": "Si besoin",
+  "settings.notificationRules.levelNeedsMeDetail": "Questions, validations, connexions et passages du navigateur",
+  "settings.notificationRules.levelNothing": "Rien",
+  "settings.notificationRules.levelCustom": "Personnalisé",
+  "settings.notificationRules.levelCustomDetail": "Choisir chaque type",
+  "settings.notificationRules.sendTo": "Envoyer à",
+  "settings.notificationRules.sendToServer": "Les appareils qui reçoivent les notifications de ce serveur.",
+  "settings.notificationRules.sendToAgent": "Les appareils qui reçoivent les notifications de cet agent.",
+  "settings.notificationRules.sendToChannel": "Les appareils qui reçoivent les notifications de ce canal.",
+  "settings.notificationRules.deviceComputer": "Ordinateur",
+  "settings.notificationRules.deviceComputerDetail": "L'app de bureau et le navigateur",
+  "settings.notificationRules.devicePhone": "Téléphone",
+  "settings.notificationRules.devicePhoneDetail": "L'app mobile et la montre",
+  "settings.notificationRules.mute": "Muet",
+  "settings.notificationRules.muteFor": "Rendre {name} muet",
+  "settings.notificationRules.muteServer":
+    "Le mode muet arrête un temps les autres notifications de ce serveur sur tous vos appareils. Les questions et validations vous arrivent toujours.",
+  "settings.notificationRules.muteAgent":
+    "Le mode muet arrête un temps les autres notifications de cet agent sur tous vos appareils. Les questions et validations vous arrivent toujours.",
+  "settings.notificationRules.muteChannel":
+    "Le mode muet arrête un temps les autres notifications de ce canal sur tous vos appareils. Les questions et validations vous arrivent toujours.",
+  "settings.notificationRules.muteOff": "Non",
+  "settings.notificationRules.muteUntilTomorrow": "Jusqu'à demain",
+  "settings.notificationRules.noteServer": "Les agents de ce serveur suivent ce choix s'ils n'ont pas le leur.",
+  "settings.notificationRules.noteAgent": "Aussi dans les réglages de l'agent.",
+  "settings.notificationRules.removeException": "Supprimer l'exception",
+  "settings.notificationRules.olderServers":
+    "Ces serveurs ont besoin d'une mise à jour d'OpenBot pour les choix ci-dessus.",
   "settings.desktopNotifications.title": "Notifications de bureau",
   "settings.desktopNotifications.description": "Afficher une notification lorsqu’un agent a besoin de votre attention.",
   "settings.notificationPreview.title": "Afficher l’aperçu du message",
@@ -495,6 +583,7 @@ export const messages = {
   "settings.profile.share.fileName": "openbot-activity.png",
   "settings.profile.share.caption": "Mes six derniers mois avec OpenBot",
   "settings.profile.activity.title": "Activité sur cet ordinateur",
+  "settings.profile.activity.serverTitle": "Activité sur {server}",
   "settings.profile.activity.activeDays": {
     one: "{count} jour actif sur un an",
     other: "{count} jours actifs sur un an",
@@ -532,6 +621,52 @@ export const messages = {
   "settings.profile.account.title": "Compte",
   "settings.profile.email.title": "E-mail",
   "settings.profile.email.description": "Utilisé pour vous connecter à OpenBot.",
+  "settings.profile.deletion.title": "Supprimer le compte",
+  "settings.profile.deletion.description":
+    "OpenBot supprime votre compte {days} jours après votre confirmation. Vous pouvez annuler la suppression d’ici là.",
+  "settings.profile.deletion.paidPlans": {
+    one: "Vous payez {count} offre. Résiliez-la dans « Facturation », puis attendez la fin de sa période payée.",
+    other: "Vous payez {count} offres. Résiliez-les dans « Facturation », puis attendez la fin de leur période payée.",
+  },
+  "settings.profile.deletion.sharedServers": {
+    one: "Vous possédez {count} serveur que d’autres personnes utilisent. Retirez ces personnes ou transférez le serveur à un nouveau propriétaire.",
+    other:
+      "Vous possédez {count} serveurs que d’autres personnes utilisent. Retirez ces personnes ou transférez les serveurs à de nouveaux propriétaires.",
+  },
+  "settings.profile.deletion.openBilling": "Ouvrir Facturation",
+  "settings.profile.deletion.action": "Supprimer le compte",
+  "settings.profile.deletion.scheduledTitle": "Suppression planifiée",
+  "settings.profile.deletion.daysLeft": { one: "Dans {count} jour", other: "Dans {count} jours" },
+  "settings.profile.deletion.scheduledDescription": "OpenBot supprimera votre compte le {date}.",
+  "settings.profile.deletion.scheduledBlocked":
+    "Si, à cette date, vous payez encore une offre ou possédez un serveur que d’autres personnes utilisent, OpenBot annule la suppression.",
+  "settings.profile.deletion.cancel": "Annuler la suppression",
+  "settings.profile.deletion.cancelled": "La suppression du compte est annulée. Votre compte est conservé.",
+  "settings.profile.deletion.loadFailed": "Impossible de charger l’état de la suppression du compte.",
+  "settings.profile.deletion.scheduleFailed": "Impossible de planifier la suppression du compte. Veuillez réessayer.",
+  "settings.profile.deletion.scheduleBlocked":
+    "Vous ne pouvez pas supprimer le compte maintenant. Vous payez une offre ou possédez un serveur que d’autres personnes utilisent.",
+  "settings.profile.deletion.cancelFailed": "Impossible d’annuler la suppression du compte. Veuillez réessayer.",
+  "settings.profile.deletion.dialog.title": "Supprimer votre compte ?",
+  "settings.profile.deletion.dialog.description":
+    "OpenBot supprime votre compte {days} jours après votre confirmation. D’ici là, vous pouvez annuler la suppression.",
+  "settings.profile.deletion.dialog.timeline": "Ce qui se passe",
+  "settings.profile.deletion.dialog.today": "Aujourd’hui",
+  "settings.profile.deletion.dialog.todayDetail":
+    "La suppression est planifiée. Vous restez connecté et pouvez l’annuler dans Réglages.",
+  "settings.profile.deletion.dialog.endDetail":
+    "OpenBot supprime le compte. Après cette date, vous ne pourrez plus le récupérer.",
+  "settings.profile.deletion.dialog.deleted": "Supprimé",
+  "settings.profile.deletion.dialog.deletedProfile": "Votre profil, votre nom et votre photo",
+  "settings.profile.deletion.dialog.deletedSessions": "Vos connexions sur tous les ordinateurs et téléphones",
+  "settings.profile.deletion.dialog.deletedServers":
+    "La connexion de vos serveurs à OpenBot, vos adhésions et vos invitations en attente",
+  "settings.profile.deletion.dialog.kept": "Conservé",
+  "settings.profile.deletion.dialog.keptLocal":
+    "Les agents, discussions et fichiers sur vos ordinateurs et serveurs. Ils ne les ont jamais quittés.",
+  "settings.profile.deletion.dialog.keptInvoices": "Les factures, car la loi les exige.",
+  "settings.profile.deletion.dialog.hold": "Maintenir pour supprimer le compte",
+  "settings.profile.deletion.dialog.holdHint": "Maintenez le bouton enfoncé pendant 2 secondes.",
   "settings.profile.sessions.title": "Sessions du compte",
   "settings.profile.sessions.description":
     "Les sessions restent connectées jusqu’à ce que vous vous déconnectiez ou que vous les déconnectiez. La déconnexion met aussi fin aux connexions distantes actives de ce compte.",
@@ -551,12 +686,14 @@ export const messages = {
   "settings.profile.sessions.disconnectConfirm.description":
     "Cet appareil est déconnecté de votre compte. Il doit se connecter à nouveau pour accéder au compte.",
   "settings.updates.title": "Mises à jour d’OpenBot",
-  "settings.updates.track.title": "Canal de mise à jour",
-  "settings.updates.track.description": "Le canal Stable reçoit les versions testées d’OpenBot.",
-  "settings.updates.track.stable": "Stable",
+  "settings.updates.earlyAccess.title": "Accès anticipé",
+  "settings.updates.earlyAccess.description":
+    "OpenBot reçoit chaque version pendant son déploiement, avant la plupart des ordinateurs.",
   "settings.updates.version": "Version {version}",
   "settings.updates.versionUnknown": "Inconnue",
+  "settings.updates.earlyAccess.unstable": "Peut être instable",
   "settings.updates.followsStable": "Les mises à jour suivent le canal Stable.",
+  "settings.updates.followsEarlyAccess": "Les mises à jour suivent le canal Accès anticipé.",
   "settings.updates.unavailable": "Mises à jour indisponibles",
   "settings.updates.autoDownload.title": "Télécharger automatiquement les mises à jour",
   "settings.updates.autoDownload.description": "Télécharger les nouvelles versions dès qu’elles sont disponibles.",
@@ -571,12 +708,16 @@ export const messages = {
   "settings.updates.host.failed": "La mise à jour gérée a échoué. Contactez l’administrateur de ce Mac.",
   "settings.updates.status.idle": "Recherchez les mises à jour pour obtenir la dernière version Stable.",
   "settings.updates.status.checking": "Recherche de mises à jour sur le canal Stable…",
+  "settings.updates.status.idleEarlyAccess":
+    "Recherchez les mises à jour pour trouver la dernière version du canal Accès anticipé.",
+  "settings.updates.status.checkingEarlyAccess": "Recherche de mises à jour sur le canal Accès anticipé…",
   "settings.updates.status.available": "{target} est disponible au téléchargement.",
   "settings.updates.status.downloading": "Téléchargement de {target}…",
   "settings.updates.status.downloadingProgress": "Téléchargement de {target} · {progress}",
   "settings.updates.status.ready": "{target} est prête. Redémarrez pour l’appliquer.",
   "settings.updates.status.installing": "Redémarrage pour appliquer {target}…",
   "settings.updates.status.upToDate": "OpenBot est à jour sur le canal Stable.",
+  "settings.updates.status.upToDateEarlyAccess": "OpenBot est à jour sur le canal Accès anticipé.",
   "settings.updates.status.staged":
     "{target} est déployé progressivement. Recherchez les mises à jour pour l'obtenir maintenant.",
   "settings.updates.status.checkFailed": "OpenBot n’a pas pu rechercher les mises à jour. Réessayez.",
@@ -587,9 +728,9 @@ export const messages = {
     "OpenBot redémarre sur une mise à jour téléchargée quand les agents sont inactifs. Les membres de vos serveurs sont déconnectés brièvement.",
   "settings.updates.idleRestart.title": "Redémarrer OpenBot",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot redémarre quand aucun agent ne travaille. Les nouvelles exécutions de routines attendent jusque-là.",
+    "OpenBot redémarre quand aucun agent ne travaille. Les routines continuent de s’exécuter jusque-là.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot installe {target} quand aucun agent ne travaille. Les nouvelles exécutions de routines attendent jusque-là.",
+    "OpenBot installe {target} quand aucun agent ne travaille. Les routines continuent de s’exécuter jusque-là.",
   "settings.updates.idleRestart.relaunch": "Redémarrer si inactif",
   "settings.updates.idleRestart.update": "Installer si inactif",
   "settings.updates.allowRemote.title": "Autoriser les mises à jour par les membres du serveur",
@@ -701,8 +842,8 @@ export const messages = {
     "La langue que vous parlez. « Automatique » la détecte à partir de l’enregistrement.",
   "settings.voice.language.modelLanguages":
     "La langue que vous parlez. Ce modèle ne connaît que ces langues et ne détecte pas la langue lui-même.",
-  "settings.voice.language.modelDetects":
-    "Parakeet détecte seul la langue parlée. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
+  "settings.voice.language.parakeetChoose":
+    "Parakeet détecte seul la langue parlée. S’il écrit dans la mauvaise langue, choisissez votre langue ici. La dictée utilise alors Whisper large-v3 turbo ({size}), et le texte ne s’affiche qu’après l’arrêt.",
   "settings.voice.language.englishOnly":
     "Bark reconnaît uniquement l’anglais. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
   "settings.voice.language.parakeetUnifiedEnglishOnly":
@@ -942,6 +1083,8 @@ export const messages = {
   "settings.transfer.copy.new": "Nouveau",
   "settings.transfer.copy.notCopied":
     "Leurs canaux, flux de routines, workflows et le dossier partagé sont aussi copiés. Les clés d’API, les connexions, les connecteurs et l’historique des chats ne sont pas copiés. Configurez-les à nouveau sur l’autre serveur.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Leurs canaux, flux de routines et workflows sont aussi copiés. Les clés d’API, les connexions, les connecteurs et l’historique des chats ne sont pas copiés. Configurez-les à nouveau sur l’autre serveur.",
   "settings.transfer.copy.submit": { one: "Copier {count} agent", other: "Copier {count} agents" },
   "settings.transfer.copy.duplicatesTitle": "Copier des agents en double ?",
   "settings.transfer.copy.duplicatesDescription":

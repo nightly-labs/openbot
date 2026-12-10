@@ -4,6 +4,7 @@ import { chatDayLabels } from "./chat-day-markers";
 import {
   type ChatMarkerGroup,
   type ChatMessage,
+  groupActivityRows,
   groupExchangeMarkers,
   groupRoutineRunMarkers,
   NO_CHANGED_INDEX,
@@ -40,11 +41,15 @@ function listed(input: ChatListViewInput, message: ChatMessage): boolean {
 
 function listRows(input: ChatListViewInput): ChatListRow[] {
   const { messages, focusMessageId, focusUnread, unreadMessageIds, branchRowId } = input;
-  return groupRoutineRunMarkers(groupExchangeMarkers(messages.filter((message) => listed(input, message))), {
+  const stops = {
     unreadMessageIds,
     focusMessageId: focusUnread ? null : focusMessageId,
     branchRowId: branchRowId ?? null,
-  });
+  };
+  return groupActivityRows(
+    groupRoutineRunMarkers(groupExchangeMarkers(messages.filter((message) => listed(input, message))), stops),
+    stops,
+  );
 }
 
 function listImages(rows: readonly ChatListRow[], viewable: ChatListViewInput["viewableImage"]): AttachmentSummary[] {
@@ -80,6 +85,10 @@ const UNGROUPED_KINDS: ReadonlySet<ChatMessage["kind"]> = new Set([
   "plan-stopped",
   "app-suggestion",
   "mcp-sign-in",
+  "skill",
+  "site",
+  "notice",
+  "compaction",
 ]);
 
 function sameSettings(before: ChatListViewInput, after: ChatListViewInput): boolean {

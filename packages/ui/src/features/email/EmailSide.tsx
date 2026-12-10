@@ -10,6 +10,7 @@ import {
   DropdownMenu,
   FilePen,
   Folder,
+  FolderInput,
   FolderPlus,
   IconButton,
   Inbox,
@@ -27,13 +28,16 @@ import { PanelResizer } from "@openbot/ui/components/PanelResizer";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, Show, untrack } from "solid-js";
+import { EmailAccountPicker } from "./EmailAccountPicker";
 import { FolderMark, MenuMark, MoreMenu, SideMenu, SideRow, TagMark } from "./EmailParts";
+import { EmailRulesDialog, emailRuleCount } from "./EmailRules";
 import {
   EMAIL_KEYS,
   EMAIL_PLACE_NAMES,
   type EmailPlace,
   type EmailSystemPlace,
   FOLDER_ICONS,
+  senderName,
   TAG_COLORS,
 } from "./email-model";
 import {
@@ -610,6 +614,7 @@ export function EmailSide(props: {
     return place === "inbox" || place === "unread" ? view.inboxUnread() : undefined;
   };
   const sidePlaces = () => SIDE_PLACES.filter((place) => place !== "drafts" || view.model.drafts);
+  const [rulesOpen, setRulesOpen] = createSignal(false);
   return (
     <nav id="email-side" class="email-side" aria-label={t("email.side.label")}>
       <PanelResizer
@@ -636,6 +641,16 @@ export function EmailSide(props: {
               onClick={() => view.setComposing(true)}
             />
           </li>
+          <li>
+            <SideRow
+              view={view}
+              icon={<FolderInput aria-hidden="true" />}
+              name={t("email.rules.title")}
+              count={emailRuleCount(view.data.overview)}
+              current={rulesOpen()}
+              onClick={() => setRulesOpen(true)}
+            />
+          </li>
         </ul>
         <ul class="email-side-list">
           <For each={sidePlaces()}>
@@ -646,9 +661,15 @@ export function EmailSide(props: {
             )}
           </For>
         </ul>
-        <For each={view.accounts()} keyed={(account) => account.id}>
-          {(account) => <FolderSection view={view} account={account()} title={t("email.folders.title")} />}
-        </For>
+        <Show when={view.scopeAccount()} keyed>
+          {(account) => (
+            <FolderSection
+              view={view}
+              account={account}
+              title={view.accounts().length > 1 ? senderName(account) : t("email.folders.title")}
+            />
+          )}
+        </Show>
         <TagSection view={view} />
         <span class="sr-only" aria-live="polite">
           <Show when={view.state.orderNote} keyed>
@@ -656,6 +677,10 @@ export function EmailSide(props: {
           </Show>
         </span>
       </div>
+      <EmailAccountPicker view={view} />
+      <Show when={rulesOpen()}>
+        <EmailRulesDialog view={view} onClose={() => setRulesOpen(false)} />
+      </Show>
     </nav>
   );
 }

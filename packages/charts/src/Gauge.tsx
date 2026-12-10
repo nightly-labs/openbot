@@ -2,11 +2,12 @@ import { useText } from "@openbot/ui/text";
 import { createMemo, For, Show } from "solid-js";
 import { formatValue as defaultFormatValue } from "./chart-format";
 import { createIntro, createSpring, type SpringPhysics } from "./chart-motion";
-import { ariaFlag, ChartDataTable, ChartSkeleton, plotStyle } from "./chart-parts";
+import { ariaFlag, ChartDataTable, ChartSkeleton, ChartTooltip, plotStyle } from "./chart-parts";
 import { createElementSize } from "./chart-size";
 import type { ChartRow, ChartValueFormat } from "./chart-types";
 import { RadialCenter } from "./radial-center";
 import {
+  angleFraction,
   arcBounds,
   arcPath,
   clamp01,
@@ -14,8 +15,10 @@ import {
   fitArc,
   outwardTransform,
   type Point,
+  pointerAngle,
   polar,
 } from "./radial-geometry";
+import { createRadialHover, createRadialTooltip, formatShare, type RadialTooltipTarget } from "./radial-hover";
 import "./radial-charts.css";
 
 export type GaugeTone = "success" | "warning" | "danger";
@@ -60,6 +63,12 @@ type GaugeFrame = Readonly<{
 }>;
 
 type GaugeMark = Readonly<{ key: string; d: string; color: string; opacity: number }>;
+
+type GaugePart = Readonly<{ label: string; amount: number; share: number; from: number; to: number; color?: string }>;
+
+const USED_PART = 0;
+const REMAINING_PART = 1;
+const HIT_SLACK = 6;
 
 const DEFAULT_HEIGHT = 240;
 const DEFAULT_NOTCHES = 40;
@@ -251,6 +260,73 @@ export function Gauge(props: GaugeProps) {
     });
   });
 
+  const animate = () => props.animate !== false;
+  const usedColor = () => (colorFill() ? zoneColor(fraction()) : "var(--chart-1)");
+  const parts = createMemo((): GaugePart[] => [
+    {
+      label: props.label ?? t("chart.gauge.value"),
+      amount: props.value,
+      share: fraction(),
+      from: 0,
+      to: fraction(),
+      color: usedColor(),
+    },
+    {
+      label: t("chart.gauge.remaining"),
+      amount: Math.max(0, max() - props.value),
+      share: 1 - fraction(),
+      from: fraction(),
+      to: 1,
+    },
+  ]);
+  const hover = createRadialHover(() => parts().length);
+  const activePart = () => {
+    const index = hover.active();
+    return index === null ? undefined : parts()[index];
+  };
+
+  const hitPart = (x: number, y: number): number | null => {
+    const view = frame();
+    const dx = x - view.cx;
+    const dy = y - view.cy;
+    const distance = Math.hypot(dx, dy);
+    if (distance < view.inner - HIT_SLACK || distance > view.radius + HIT_SLACK) return null;
+    const at = angleFraction(pointerAngle(dx, dy), start(), end());
+    if (at === null) return null;
+    return at < fraction() ? USED_PART : REMAINING_PART;
+  };
+
+  const tooltipTarget = (): RadialTooltipTarget | null => {
+    const index = hover.own();
+    if (index === null) return null;
+    const part = parts()[index];
+    if (!part) return null;
+    const view = frame();
+    const tip = polar(start() + span() * ((part.from + part.to) / 2), (view.inner + view.outer) / 2);
+    const anchor = hover.pointer() ?? { x: view.cx + tip.x, y: view.cy + tip.y };
+    return {
+      title: props.title,
+      x: anchor.x,
+      y: anchor.y,
+      rows: [
+        { key: "value", label: part.label, ...(part.color ? { color: part.color } : {}), value: format(part.amount) },
+        { key: "share", label: t("chart.radial.share"), value: formatShare(part.share) },
+        { key: "maximum", label: t("chart.gauge.maximum"), value: format(max()) },
+      ],
+    };
+  };
+  const tooltip = createRadialTooltip(tooltipTarget, frame, animate);
+
+  const centerValue = () => {
+    const part = activePart();
+    return format(part ? part.amount : props.value);
+  };
+  const centerLabel = () => {
+    const part = activePart();
+    if (part && hover.active() === REMAINING_PART) return part.label;
+    return props.label ?? "";
+  };
+
   const centerY = () => {
     const view = frame();
     return view.open ? view.cy + view.radius * CENTER_DROP : view.cy - view.radius * CENTER_LIFT;
@@ -274,6 +350,16 @@ export function Gauge(props: GaugeProps) {
         style={plotStyle({ height: props.height ?? DEFAULT_HEIGHT })}
         role="img"
         aria-label={`${props.title}: ${format(props.value)}`}
+        tabindex="0"
+        onPointerMove={(event) => {
+          const bounds = event.currentTarget.getBoundingClientRect();
+          const x = event.clientX - bounds.left;
+          const y = event.clientY - bounds.top;
+          hover.point(hitPart(x, y), { x, y });
+        }}
+        onPointerLeave={() => hover.clear()}
+        onBlur={() => hover.clear()}
+        onKeyDown={(event) => hover.keyDown(event)}
       >
         <Show when={props.loading !== true} fallback={<ChartSkeleton kind="arc" />}>
           <Show when={frame().inner > 0}>
@@ -284,14 +370,23 @@ export function Gauge(props: GaugeProps) {
                     {(band) => <path class="openbot-chart-gauge-zone" d={band().d} fill={band().color} />}
                   </For>
                 </Show>
-                <For each={tracks()} keyed={false}>
-                  {(track) => <path class="openbot-chart-gauge-track" d={track()} />}
-                </For>
-                <For each={fills()} keyed={false}>
-                  {(fill) => (
-                    <path class="openbot-chart-gauge-fill" d={fill().d} fill={fill().color} opacity={fill().opacity} />
-                  )}
-                </For>
+                <g class={["openbot-chart-gauge-part", { "is-faded": hover.active() === USED_PART }]}>
+                  <For each={tracks()} keyed={false}>
+                    {(track) => <path class="openbot-chart-gauge-track" d={track()} />}
+                  </For>
+                </g>
+                <g class={["openbot-chart-gauge-part", { "is-faded": hover.active() === REMAINING_PART }]}>
+                  <For each={fills()} keyed={false}>
+                    {(fill) => (
+                      <path
+                        class="openbot-chart-gauge-fill"
+                        d={fill().d}
+                        fill={fill().color}
+                        opacity={fill().opacity}
+                      />
+                    )}
+                  </For>
+                </g>
               </g>
             </svg>
             <div class="openbot-chart-labels" aria-hidden="true">
@@ -299,8 +394,8 @@ export function Gauge(props: GaugeProps) {
                 x={frame().cx}
                 y={centerY()}
                 width={frame().inner * CENTER_WIDTH}
-                value={format(props.value)}
-                label={props.label ?? ""}
+                value={centerValue()}
+                label={centerLabel()}
                 gauge
               />
               <Show when={props.range !== false}>
@@ -313,6 +408,7 @@ export function Gauge(props: GaugeProps) {
                 </For>
               </Show>
             </div>
+            <ChartTooltip state={tooltip()} />
           </Show>
         </Show>
       </div>

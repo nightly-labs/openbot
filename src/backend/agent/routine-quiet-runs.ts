@@ -10,6 +10,7 @@ import {
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
   type RoutineRun,
   routineQuietStepsItemId,
+  isTeammateRequest as teammateRequest,
 } from "@openbot/contracts/ipc";
 import { bridgedToolName, getString, type ThreadItem } from "../protocol";
 
@@ -53,14 +54,7 @@ export function answeredRequestId(delivery: QueueDelivery): string | null {
     : null;
 }
 
-export function teammateRequest(delivery: QueueDelivery): boolean {
-  return (
-    delivery.sender.kind === "agent" &&
-    delivery.sender.agentId !== delivery.recipientAgentId &&
-    delivery.expectsReply !== false &&
-    !delivery.replyToMessageId
-  );
-}
+export { teammateRequest };
 
 export function quietTeammateTurnDelivery(
   delivery: QueueDelivery,
@@ -158,6 +152,26 @@ export function settleQuietChannelTurn(snapshot: ConversationSnapshot, turnId: s
     if (answers.has(message)) snapshot.messages[index] = { ...message, itemType: ROUTINE_QUIET_ANSWER_ITEM_TYPE };
   }
   return true;
+}
+
+export function isNoUpdateMarkerText(message: ConversationMessage): boolean {
+  if (message.author !== "assistant" || !isTextAnswer(message)) return false;
+  const text = message.text.trim();
+  return message.status === "streaming" ? text !== "" && mayBecomeNoUpdateAnswer(text) : isNoUpdateAnswer(text);
+}
+
+export function dropNoUpdateAnswers(snapshot: ConversationSnapshot, turnId: string): boolean {
+  const ownAnswer = (message: ConversationMessage) => message.author === "assistant" && message.turnId === turnId;
+  const before = snapshot.messages.length;
+  for (let index = snapshot.messages.length - 1; index >= 0; index -= 1) {
+    const message = snapshot.messages[index];
+    if (message && ownAnswer(message) && isTextAnswer(message) && isNoUpdateAnswer(message.text))
+      snapshot.messages.splice(index, 1);
+  }
+  return (
+    snapshot.messages.length < before &&
+    !snapshot.messages.some((message) => ownAnswer(message) && !isWorkNote(message) && carriesContent(message))
+  );
 }
 
 export function writesNoAnswer(snapshot: ConversationSnapshot, turnId: string): boolean {
