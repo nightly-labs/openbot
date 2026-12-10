@@ -4314,6 +4314,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #completeWaitText(thread: AcpThread, turn: AcpTurn): void {
     this.#settleHeldReplies(thread, turn, "final_answer");
+    if (!turn.text.trim() && turn.interruptedAnswer) turn.text = turn.interruptedAnswer;
+    turn.interruptedAnswer = null;
     const itemId = turn.itemId;
     const counted = turn.repeatedTexts.get("commentary");
     turn.repeatedTexts.delete("commentary");
