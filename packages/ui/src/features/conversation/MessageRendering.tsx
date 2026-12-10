@@ -314,6 +314,7 @@ export function MessageBody(props: {
   skills?: InstalledSkill[] | undefined;
   onSelectAgent: (agentId: string) => void;
   onOpenLink: (url: string) => void;
+  mailLinks?: boolean | undefined;
   onPreview: (attachment: AttachmentSummary) => void;
   onAttachmentAction: (attachment: AttachmentSummary, action: "open" | "reveal" | "download") => void;
   onOpenSharedFile?: ((path: string, asWritten?: string) => void) | undefined;
@@ -682,6 +683,7 @@ export function MessageBody(props: {
       citations={props.message.citations}
       onSelectAgent={props.onSelectAgent}
       onOpenLink={props.onOpenLink}
+      mailLinks={props.mailLinks}
       onOpenAttachment={openAttachment}
       onOpenImage={openMarkdownImage}
       onOpenSharedFile={props.onOpenSharedFile}
@@ -860,6 +862,7 @@ export function MessageBody(props: {
                             citations={props.message.citations}
                             onSelectAgent={props.onSelectAgent}
                             onOpenLink={props.onOpenLink}
+                            mailLinks={props.mailLinks}
                             onOpenAttachment={openAttachment}
                             onOpenImage={openMarkdownImage}
                             onOpenSharedFile={props.onOpenSharedFile}

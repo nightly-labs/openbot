@@ -1,5 +1,5 @@
 import { type ChatTagKind, chatTagReferences } from "@openbot/contracts/chat-tag-references";
-import type { AttachmentSummary } from "@openbot/contracts/ipc";
+import { type AttachmentSummary, mailLinkAddress } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import { AppWindow, Blocks, Button, Puzzle, Split, TextQuote } from "@openbot/ui";
 import { ReferenceChip } from "@openbot/ui/reference-chip";
@@ -332,7 +332,7 @@ export function MessageLink(props: {
     >
       <span class="message-link-icon" aria-hidden="true">
         <LinkIcon />
-        <Show when={props.favicon !== false}>
+        <Show when={props.favicon !== false && !isMailLink(props.url)}>
           <img
             src={faviconUrl(props.url)}
             alt=""
@@ -526,6 +526,10 @@ export function safeBrowserUrl(value: string): string | null {
   } catch {
     return null;
   }
+}
+
+function isMailLink(value: string): boolean {
+  return mailLinkAddress(value) !== null;
 }
 
 function faviconUrl(value: string): string {
