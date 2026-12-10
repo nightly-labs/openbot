@@ -9,3 +9,14 @@ export function toolCallIdempotencyKey(params: { threadId: string; turnId: strin
     .digest("hex");
   return `${digest}:${params.turnId}:tool-call`;
 }
+
+export function messageSendIdempotencyKey(
+  params: { threadId: string; turnId: string; tool: string },
+  senderAgentId: string,
+  content: unknown,
+): string {
+  const digest = createHash("sha256")
+    .update(JSON.stringify([params.threadId, params.turnId, params.tool, senderAgentId, content]))
+    .digest("hex");
+  return `message-send:${digest}`;
+}

@@ -98,7 +98,7 @@ import { isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { isUiBlockId, normalizeUiBlockSpec } from "@openbot/contracts/ui-blocks";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, maskIdentifiers, redactText, registerSecretValue, toLogValue } from "@openbot/logging";
-import { Effect, Result } from "effect";
+import { Deferred, Effect, Result } from "effect";
 import { z } from "zod";
 import { type AgentApiKeys, apiKeyFailureLog, type SavedApiKey } from "../agent-api-keys";
 import type { AgentClient, AgentProvider } from "../agent-client";
@@ -302,7 +302,7 @@ import {
 import { type AgentSidebar, handleSidebarTool, SIDEBAR_TOOL_NAMES } from "./sidebar-tools";
 import { LOCAL_SKILL_TOOL_DEFINITIONS, type LocalSkillTools, runLocalSkillTool } from "./skill-tools";
 import { isDynamicToolCall } from "./thread-items";
-import { toolCallIdempotencyKey } from "./tool-call-idempotency";
+import { messageSendIdempotencyKey, toolCallIdempotencyKey } from "./tool-call-idempotency";
 import {
   ANTIGRAVITY_DEFERRED_MCP_NOTE,
   browserToolsPrimer,
@@ -701,6 +701,7 @@ export class OpenBotToolRouter {
   readonly #feedback: AgentFeedback | null;
   readonly #feedbackWithdrawal: FeedbackWithdrawal | null;
   readonly #toolFailures = new Map<string, { at: number; text: string }[]>();
+  readonly #pendingMessageSends = new Map<string, Deferred.Deferred<QueuedMessageReceipt, ToolOperationFailed>>();
   readonly #feedbackSearched = new Set<string>();
   readonly #routineRunTurns = new Map<string, RoutineRunTurn>();
   readonly #serverClaims: AgentServerClaims | null;
@@ -4260,25 +4261,50 @@ export class OpenBotToolRouter {
       const requesterIds = yield* this.#channels
         .remoteRequesterIds(channelId, senderAgentId, params.turnId)
         .pipe(toToolOperationFailed);
-      const receipt = yield* this.#mailbox
-        .enqueue({
-          sender: { kind: "agent", agentId: senderAgentId },
-          senderChannelId: channelId,
-          ...(requesterIds.length > 0 ? { requesterIds } : {}),
-          recipientAgentIds: [senderAgentId],
-          text: args.text,
-          sourcePaths: paths,
-          replyToMessageId: null,
-          expectsReply: false,
-          idempotencyKey: toolCallIdempotencyKey(params),
-        })
-        .pipe(toToolOperationFailed);
+      const text = args.text;
+      const sent = yield* this.#enqueueMessageOnce(
+        messageSendIdempotencyKey(params, senderAgentId, { channelId, text, paths }),
+        (idempotencyKey) =>
+          this.#mailbox.enqueue({
+            sender: { kind: "agent", agentId: senderAgentId },
+            senderChannelId: channelId,
+            ...(requesterIds.length > 0 ? { requesterIds } : {}),
+            recipientAgentIds: [senderAgentId],
+            text,
+            sourcePaths: paths,
+            replyToMessageId: null,
+            expectsReply: false,
+            idempotencyKey,
+          }),
+      );
+      const receipt = sent.receipt;
+      if (sent.repeated) return openBotToolResult({ ...receipt, note: OWN_CHAT_NOTE_SENT });
       const deliveries = yield* this.#steerDeliveries(receipt.deliveries);
       return openBotToolResult({ ...receipt, deliveries, note: OWN_CHAT_NOTE_SENT });
     },
     Effect.catchDefect((cause) => Effect.fail(new ToolOperationFailed({ cause }))),
     Effect.uninterruptible,
   );
+
+  #enqueueMessageOnce(
+    idempotencyKey: string,
+    enqueue: (idempotencyKey: string) => Effect.Effect<QueuedMessageReceipt, StoredStateFailure>,
+  ): Effect.Effect<EnqueuedMessage, ToolOperationFailed> {
+    return Effect.suspend((): Effect.Effect<EnqueuedMessage, ToolOperationFailed> => {
+      const stored = this.#mailbox.receiptForKey(idempotencyKey);
+      if (stored) return Effect.succeed({ receipt: stored, repeated: true });
+      const pending = this.#pendingMessageSends.get(idempotencyKey);
+      if (pending) return Deferred.await(pending).pipe(Effect.map((receipt) => ({ receipt, repeated: true })));
+      const send = Deferred.makeUnsafe<QueuedMessageReceipt, ToolOperationFailed>();
+      this.#pendingMessageSends.set(idempotencyKey, send);
+      return enqueue(idempotencyKey).pipe(
+        toToolOperationFailed,
+        Effect.onExit((exit) => Deferred.done(send, exit)),
+        Effect.ensuring(Effect.sync(() => this.#pendingMessageSends.delete(idempotencyKey))),
+        Effect.map((receipt) => ({ receipt, repeated: false })),
+      );
+    });
+  }
 
   #steerDeliveries(deliveries: QueuedMessageReceipt["deliveries"]) {
     return Effect.forEach(
@@ -4392,22 +4418,32 @@ export class OpenBotToolRouter {
       const taskId = answerTaskId && this.#tasks.threadId(answerTaskId) !== null ? answerTaskId : undefined;
       const messaging = this.#mailbox.answerReturn(answeredRequestIds, recipientValues);
       const text = params.arguments.text;
-      const receipt = yield* this.#mailbox
-        .enqueue({
-          sender: { kind: "agent", agentId: senderAgentId },
-          ...(requesterIds.length > 0 ? { requesterIds } : {}),
-          recipientAgentIds: recipientValues,
+      const sent = yield* this.#enqueueMessageOnce(
+        messageSendIdempotencyKey(params, senderAgentId, {
+          recipientAgentIds: [...recipientValues].sort(),
           text,
-          sourcePaths: paths,
-          replyToMessageId: replyTo,
-          ...(expectsReply === undefined ? {} : { expectsReply }),
-          ...(messaging ? { messaging } : {}),
-          ...(messagingReturn ? { messagingReturn } : {}),
-          ...(senderTaskId ? { senderTaskId } : {}),
-          ...(taskId ? { taskId } : {}),
-          idempotencyKey: toolCallIdempotencyKey(params),
-        })
-        .pipe(toToolOperationFailed);
+          paths,
+          replyTo,
+          expectsReply: expectsReply ?? null,
+        }),
+        (idempotencyKey) =>
+          this.#mailbox.enqueue({
+            sender: { kind: "agent", agentId: senderAgentId },
+            ...(requesterIds.length > 0 ? { requesterIds } : {}),
+            recipientAgentIds: recipientValues,
+            text,
+            sourcePaths: paths,
+            replyToMessageId: replyTo,
+            ...(expectsReply === undefined ? {} : { expectsReply }),
+            ...(messaging ? { messaging } : {}),
+            ...(messagingReturn ? { messagingReturn } : {}),
+            ...(senderTaskId ? { senderTaskId } : {}),
+            ...(taskId ? { taskId } : {}),
+            idempotencyKey,
+          }),
+      );
+      const receipt = sent.receipt;
+      if (sent.repeated) return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(receipt) }] };
       const deliveries = yield* this.#steerDeliveries(receipt.deliveries);
       const snapshot = this.#conversation.ensureSnapshot(senderAgentId, params.threadId);
       this.#mailboxSync.syncMailboxMessages(snapshot);
@@ -4433,6 +4469,8 @@ function sendsOnlyToSelf(args: unknown, senderAgentId: string): boolean {
 
 const OWN_CHAT_NOTE_SENT =
   "OpenBot sent this note to your main chat. A turn there gives it to the user. The note gets no reply: do not wait for one. Continue the channel work here.";
+
+type EnqueuedMessage = { receipt: QueuedMessageReceipt; repeated: boolean };
 
 type SentDelivery = QueuedMessageReceipt["deliveries"][number] & {
   outcome?: "steered" | "queued";
