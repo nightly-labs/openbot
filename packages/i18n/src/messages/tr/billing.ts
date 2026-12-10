@@ -245,6 +245,11 @@ export const messages = {
   "billing.license.invite.title": "Lisansa kullanıcı eklensin mi?",
   "billing.license.invite.description": "Bu davet lisansınıza 1 kullanıcı ekler: ayda {price} daha fazla.",
   "billing.license.invite.confirm": "Ekle ve davet et",
+  "billing.license.invite.linkDescription":
+    "Yeni bir kişinin bu bağlantıyla katılması için lisansınıza 1 kullanıcı ekleyin: ayda {price} daha fazla.",
+  "billing.license.invite.linkNote":
+    "Sunucularınızı zaten kullanan kişiler bağlantıyla ek ücret olmadan katılabilir. Lisansınız dolu olduğu sürece yeni bir kişi bu bağlantıyla katılamaz.",
+  "billing.license.invite.linkOnly": "Yalnızca bağlantı oluştur",
   "billing.license.invite.oneUser":
     "Lisansınız 1 kullanıcı içindir. Bu davet lisansı {users} kullanıcılı Team'e çevirir: ayda {price} daha fazla.",
   "billing.license.invite.confirmTeam": "Team'e geç ve davet et",

@@ -254,6 +254,11 @@ export const messages = {
   "billing.license.invite.description":
     "Cette invitation ajoute 1 utilisateur à votre licence : {price} de plus par mois.",
   "billing.license.invite.confirm": "Ajouter et inviter",
+  "billing.license.invite.linkDescription":
+    "Pour qu'une nouvelle personne rejoigne avec ce lien, ajoutez 1 utilisateur à votre licence : {price} de plus par mois.",
+  "billing.license.invite.linkNote":
+    "Les personnes qui utilisent déjà vos serveurs peuvent rejoindre avec le lien sans frais en plus. Tant que votre licence est pleine, une nouvelle personne ne peut pas rejoindre avec.",
+  "billing.license.invite.linkOnly": "Créer le lien seul",
   "billing.license.invite.oneUser":
     "Votre licence est prévue pour 1 utilisateur. Cette invitation la fait passer à Team pour {users} utilisateurs : {price} de plus par mois.",
   "billing.license.invite.confirmTeam": "Passer à Team et inviter",

@@ -254,6 +254,11 @@ export const messages = {
   "billing.license.invite.title": "להוסיף משתמש לרישיון?",
   "billing.license.invite.description": "ההזמנה הזו מוסיפה משתמש אחד לרישיון שלך: {price} נוספים לחודש.",
   "billing.license.invite.confirm": "הוספת משתמש והזמנה",
+  "billing.license.invite.linkDescription":
+    "כדי שאדם חדש יצטרף עם הקישור הזה, יש להוסיף משתמש אחד לרישיון שלך: {price} נוספים לחודש.",
+  "billing.license.invite.linkNote":
+    "אנשים שכבר משתמשים בשרתים שלך יכולים להצטרף עם הקישור ללא עלות נוספת. כל עוד הרישיון שלך מלא, אדם חדש לא יכול להצטרף איתו.",
+  "billing.license.invite.linkOnly": "יצירת קישור בלבד",
   "billing.license.invite.oneUser":
     "הרישיון שלך מיועד למשתמש אחד. ההזמנה הזו משנה אותו ל-Team עבור {users} משתמשים: {price} נוספים לחודש.",
   "billing.license.invite.confirmTeam": "מעבר ל-Team והזמנה",

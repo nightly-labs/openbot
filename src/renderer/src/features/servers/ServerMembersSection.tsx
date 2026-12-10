@@ -125,9 +125,12 @@ export function createServerMembersSection(
     offerRemoteDesktopSetup: false,
   });
   const [now, setNow] = createSignal(Date.now());
-  const [licenseStep, setLicenseStep] = createSignal<{ license: License; used: number; error: string | null } | null>(
-    null,
-  );
+  const [licenseStep, setLicenseStep] = createSignal<{
+    license: License;
+    used: number;
+    link: boolean;
+    error: string | null;
+  } | null>(null);
   let inviteLinkInput: HTMLInputElement | undefined;
   let inviteEmailInput: HTMLInputElement | undefined;
   let expiryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -298,7 +301,7 @@ export function createServerMembersSection(
         check.full = await fullLicense(email);
       });
       if (check.full) {
-        setLicenseStep({ ...check.full, error: null });
+        setLicenseStep({ ...check.full, link: email === null, error: null });
         desktopAnalytics.track("limit_reached", { kind: "license_users", action: "shown", role: panels.invite.role });
         return;
       }
@@ -977,8 +980,10 @@ export function createServerMembersSection(
                 <Show when={price()} fallback={t("billing.license.invite.max", { count: LICENSE_MAX_USERS })}>
                   {(amount) => {
                     const money = formatMinorMoney(format, amount(), step().license.currency);
-                    return toTeam()
-                      ? t("billing.license.invite.oneUser", { users: format.number(users()), price: money })
+                    if (toTeam())
+                      return t("billing.license.invite.oneUser", { users: format.number(users()), price: money });
+                    return step().link
+                      ? t("billing.license.invite.linkDescription", { price: money })
                       : t("billing.license.invite.description", { price: money });
                   }}
                 </Show>
@@ -990,6 +995,17 @@ export function createServerMembersSection(
                     ? t("billing.license.invite.confirmTeam")
                     : t("billing.license.invite.confirm")
               }
+              {...(step().link
+                ? {
+                    children: t("billing.license.invite.linkNote"),
+                    secondaryLabel: t("billing.license.invite.linkOnly"),
+                    onSecondary: () => {
+                      setLicenseStep(null);
+                      desktopAnalytics.track("limit_reached", { kind: "license_users", action: "link_only" });
+                      void createInvite(true);
+                    },
+                  }
+                : {})}
               error={step().error ?? undefined}
               onCancel={() => {
                 setLicenseStep(null);

@@ -240,6 +240,11 @@ export const messages = {
   "billing.license.invite.title": "ライセンスにユーザーを追加しますか？",
   "billing.license.invite.description": "この招待でライセンスにユーザーが 1 人追加され、月額が {price} 増えます。",
   "billing.license.invite.confirm": "追加して招待",
+  "billing.license.invite.linkDescription":
+    "新しい人がこのリンクで参加するには、ライセンスにユーザーを 1 人追加してください。月額が {price} 増えます。",
+  "billing.license.invite.linkNote":
+    "すでにあなたのサーバーを使っている人は、追加料金なしでリンクから参加できます。ライセンスが満員の間、新しい人はこのリンクで参加できません。",
+  "billing.license.invite.linkOnly": "リンクのみ作成",
   "billing.license.invite.oneUser":
     "ライセンスは 1 ユーザー分です。この招待でライセンスが {users} ユーザーの Team に変更され、月額が {price} 増えます。",
   "billing.license.invite.confirmTeam": "Team に変更して招待",
