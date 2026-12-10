@@ -46,6 +46,7 @@ const EMPTY_STATUSES: SettingsVoiceState["statuses"] = {
   "qwen3-asr-0.6b": null,
   "sense-voice-small": null,
   "zipformer-thai": null,
+  "lomasub-open": null,
   [ELEVENLABS_VOICE_MODEL_ID]: null,
   "groq-whisper-large-v3-turbo": null,
   "groq-whisper-large-v3": null,

@@ -63,6 +63,7 @@ await Promise.all([
   access(resolve(resourcesPath, "licenses/Underdog-Bark-3.0-Plus-LICENSE")),
   access(resolve(resourcesPath, "licenses/OpenAI-Whisper-LICENSE")),
   access(resolve(resourcesPath, "licenses/Cohere-Transcribe-LICENSE")),
+  access(resolve(resourcesPath, "licenses/Lomasub-Open-LICENSE")),
   access(resolve(resourcesPath, "licenses/Supertone-Supertonic-3-LICENSE")),
   ...voiceRuntimeFiles.map((name) => access(resolve(voiceRuntimePath, name))),
   access(voiceHostPath),
@@ -113,6 +114,7 @@ if (
     "voice/qwen3-asr-0.6b-int8-2026-03-25",
     "voice/sense-voice-small-int8-2024-07-17",
     "voice/zipformer-thai-2024-06-20",
+    "voice/lomasub-open-int8",
     "voice/supertonic-3-int8",
   ].some((path) => existsSync(resolve(resourcesPath, path))) ||
   ["encoder.int8.onnx", "turbo-encoder.int8.onnx", "vocoder.int8.onnx"].some((name) =>
