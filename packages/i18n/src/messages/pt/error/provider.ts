@@ -262,6 +262,8 @@ export const messages = {
     'O endpoint "{provider}" em {host} não aceitou a conexão ou a fechou. Verifique se o servidor dele está em execução e se nenhum firewall ou proxy o bloqueia. Depois tente novamente.\n{detail}',
   "error.provider.customEndpointCertificate":
     'O computador que executa o OpenBot não confia no certificado de segurança do endpoint "{provider}" em {host}. Em Configurações do servidor → Provedores, use um endereço com um certificado confiável, ou adicione o certificado a esse computador. Depois tente novamente.\n{detail}',
+  "error.provider.customEndpointRequestNotFound":
+    'O endpoint "{provider}" em {host} não encontrou este modelo nem o endereço da solicitação. Em Configurações do servidor → Provedores, verifique a URL base e o ID do modelo de "{provider}". Ou escolha outro modelo. Depois tente novamente.\n{detail}',
   "error.provider.customEndpointUnreachable":
     'O OpenBot não conseguiu se conectar ao endpoint "{provider}" em {host}. Verifique a URL base dele em Configurações do servidor → Provedores e a conexão de rede do computador que executa o OpenBot. Depois tente novamente.\n{detail}',
   "error.provider.opencodeKeyExpired":
@@ -295,6 +297,8 @@ export const messages = {
     "Ocorreu uma falha no provedor do modelo. Sua conexão não é a causa. Tente novamente mais tarde ou escolha outro modelo.\n{detail}",
   "error.provider.opencodeModelUnavailable":
     "Este modelo não está disponível para você. Escolha outro modelo para este agente.\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "O provedor do modelo não encontrou este modelo nem o endereço da solicitação. Escolha outro modelo e envie sua mensagem de novo.\n{detail}",
   "error.provider.opencodeIncompleteReply":
     "A resposta do modelo foi interrompida ou não era válida. Envie sua mensagem de novo ou escolha outro modelo.\n{detail}",
   "error.provider.opencodeOutputLimit":

@@ -260,6 +260,8 @@ export const messages = {
     "Het endpoint “{provider}” op {host} heeft de verbinding niet geaccepteerd, of heeft hem gesloten. Controleer dat de server draait en dat geen firewall of proxy hem blokkeert. Probeer het daarna opnieuw.\n{detail}",
   "error.provider.customEndpointCertificate":
     "De computer waarop OpenBot draait, vertrouwt het beveiligingscertificaat van het endpoint “{provider}” op {host} niet. Gebruik bij Serverinstellingen → Aanbieders een adres met een vertrouwd certificaat, of voeg het certificaat toe aan die computer. Probeer het daarna opnieuw.\n{detail}",
+  "error.provider.customEndpointRequestNotFound":
+    "Het endpoint “{provider}” op {host} kan dit model of het adres van het verzoek niet vinden. Controleer bij Serverinstellingen → Aanbieders de basis-URL en de model-ID van “{provider}”. Of kies een ander model. Probeer het daarna opnieuw.\n{detail}",
   "error.provider.customEndpointUnreachable":
     "OpenBot kon geen verbinding maken met het endpoint “{provider}” op {host}. Controleer de basis-URL bij Serverinstellingen → Aanbieders en de netwerkverbinding van de computer waarop OpenBot draait. Probeer het daarna opnieuw.\n{detail}",
   "error.provider.opencodeKeyExpired":
@@ -293,6 +295,8 @@ export const messages = {
     "De modelaanbieder had een storing aan zijn kant. Het ligt niet aan je verbinding. Probeer het later opnieuw of kies een ander model.\n{detail}",
   "error.provider.opencodeModelUnavailable":
     "Dit model is niet beschikbaar voor je. Kies een ander model voor deze agent.\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "De modelaanbieder kan dit model of het adres van het verzoek niet vinden. Kies een ander model en stuur je bericht daarna opnieuw.\n{detail}",
   "error.provider.opencodeIncompleteReply":
     "Het antwoord van het model werd afgebroken of was ongeldig. Stuur je bericht opnieuw of kies een ander model.\n{detail}",
   "error.provider.opencodeOutputLimit":

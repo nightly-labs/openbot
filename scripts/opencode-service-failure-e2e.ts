@@ -4,13 +4,16 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
+import { shownFailureDetail } from "../src/backend/acp-flavor";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
 import { ProviderRuntime } from "../src/backend/agent/provider-runtime";
+import { FAILOVER_CAUSES } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient } from "../src/backend/agent-client";
 import { AgentStore } from "../src/backend/agent-store";
 import type { AgentCliInfo } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
+import { type AppServerNotification, isRecord } from "../src/backend/protocol";
 import {
   BUILT_IN_PROVIDER_DRIVERS,
   NO_PROVIDER_CREDENTIALS,
@@ -32,6 +35,7 @@ interface Report {
   passed: boolean;
   turn?: { error: string };
   oversizedEvent?: { error: string };
+  requestNotFound?: { reason: string; error: string; causes: unknown[] }[];
   slowPlugins?: StartReport;
   stuckPlugins?: StartReport;
 }
@@ -46,6 +50,37 @@ async function waitFor(label: string, check: () => boolean): Promise<void> {
     if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
     await new Promise((resume) => setTimeout(resume, 50));
   }
+}
+
+async function runInvalidRequestTurn(
+  name: string,
+  reason: string,
+): Promise<{ reason: string; error: string; causes: unknown[] }> {
+  const executable = join(root, name, "bin", "opencode");
+  await installFakeAgent(executable, "opencode-service-failure", {
+    FAKE_OPENCODE_ERROR_NAME: "provider.invalid-request",
+    FAKE_OPENCODE_ERROR_MESSAGE: `Internal error: ${reason}`,
+  });
+  const client = requireProviderDriver("opencode").createClient(
+    { executable, version: "2.1.3", source: "managed" },
+    10_000,
+    NO_PROVIDER_CREDENTIALS,
+  );
+  clients.push(client);
+  const causes: unknown[] = [];
+  client.on("notification", (notification: AppServerNotification) => {
+    if (notification.method === "error" && isRecord(notification.params)) causes.push(notification.params.causeCode);
+  });
+  client.start();
+  const workspace = join(root, name, "workspace");
+  await mkdir(workspace, { recursive: true });
+  const { error } = await runTurn(client, await startThread(client, { cwd: workspace }));
+  assert.equal(
+    error,
+    sourceText("error.provider.opencodeRequestNotFound", { detail: shownFailureDetail(reason) }),
+    `A model request that the provider answers with "${reason}" shows plain text.`,
+  );
+  return { reason, error, causes };
 }
 
 async function startWithActivationFailures(
@@ -148,6 +183,19 @@ try {
     "A turn that OpenCode stopped for an oversized event names the large file.",
   );
   report.oversizedEvent = { error: oversizedError };
+
+  const pageNotFound = await runInvalidRequestTurn(
+    "opencode-page-not-found",
+    "Provider request failed with HTTP 404: 404 page not found",
+  );
+  assert.deepEqual(pageNotFound.causes, ["invalid_request"], "OpenCode's invalid-request cause stays for an HTTP 404.");
+  assert.ok(FAILOVER_CAUSES.has("invalid_request"), "An HTTP 404 from the model request starts a backup model.");
+  const modelNotFound = await runInvalidRequestTurn(
+    "opencode-model-not-found",
+    'Provider request failed with HTTP 404: model "llama9" not found',
+  );
+  assert.deepEqual(modelNotFound.causes, ["model_not_found"], "An HTTP 404 that names the model keeps its cause.");
+  report.requestNotFound = [pageNotFound, modelNotFound];
 
   report.slowPlugins = await startWithActivationFailures(
     "slow-plugins",

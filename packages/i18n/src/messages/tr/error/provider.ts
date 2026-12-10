@@ -260,6 +260,8 @@ export const messages = {
     '{host} adresindeki "{provider}" uç noktası bağlantıyı kabul etmedi veya kapattı. Sunucusunun çalıştığından ve bir güvenlik duvarının ya da proxy\'nin onu engellemediğinden emin olun. Ardından tekrar deneyin.\n{detail}',
   "error.provider.customEndpointCertificate":
     'OpenBot\'u çalıştıran bilgisayar, {host} adresindeki "{provider}" uç noktasının güvenlik sertifikasına güvenmiyor. Sunucu ayarları → Sağlayıcılar bölümünde güvenilir sertifikası olan bir adres kullanın veya sertifikayı o bilgisayara ekleyin. Ardından tekrar deneyin.\n{detail}',
+  "error.provider.customEndpointRequestNotFound":
+    '{host} adresindeki "{provider}" uç noktası bu modeli veya isteğin adresini bulamadı. Sunucu ayarları → Sağlayıcılar bölümünde "{provider}" için Temel URL\'yi ve model kimliğini kontrol edin. Ya da başka bir model seçin. Ardından tekrar deneyin.\n{detail}',
   "error.provider.customEndpointUnreachable":
     "OpenBot, {host} adresindeki \"{provider}\" uç noktasına bağlanamadı. Sunucu ayarları → Sağlayıcılar bölümünde Temel URL'sini ve OpenBot'u çalıştıran bilgisayarın ağ bağlantısını kontrol edin. Ardından tekrar deneyin.\n{detail}",
   "error.provider.opencodeKeyExpired":
@@ -293,6 +295,8 @@ export const messages = {
     "Model sağlayıcısı kendi tarafında başarısız oldu. Bağlantınız bunun nedeni değildir. Daha sonra tekrar deneyin veya başka bir model seçin.\n{detail}",
   "error.provider.opencodeModelUnavailable":
     "Bu model sizin için kullanılamıyor. Bu ajan için başka bir model seçin.\n{detail}",
+  "error.provider.opencodeRequestNotFound":
+    "Model sağlayıcısı bu modeli veya isteğin adresini bulamadı. Başka bir model seçin, ardından mesajınızı tekrar gönderin.\n{detail}",
   "error.provider.opencodeIncompleteReply":
     "Modelin yanıtı yarıda kesildi veya geçerli değildi. Mesajınızı tekrar gönderin veya başka bir model seçin.\n{detail}",
   "error.provider.opencodeOutputLimit":
