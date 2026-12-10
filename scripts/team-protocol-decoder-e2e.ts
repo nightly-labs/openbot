@@ -14,6 +14,8 @@ import {
   TEAM_PROTOCOL_V3,
 } from "@openbot/contracts/team-protocol";
 import { TEAM_PROTOCOL_CAPABILITY_LIMITS } from "@openbot/contracts/team-protocol/capability-limits";
+import { decodeTeamProtocolV1HttpResponse } from "../packages/contracts/src/team-protocol/v1";
+import { decodeTeamProtocolV4BaseHttpResponse } from "../packages/contracts/src/team-protocol/v4-base";
 import { decodeTeamProtocolV4BaseCurrentHttpRequest } from "../packages/contracts/src/team-protocol/v4-base-adapter";
 import { decodeTeamProtocolV5BaseCurrentHttpRequest } from "../packages/contracts/src/team-protocol/v5-base-adapter";
 import {
@@ -145,6 +147,50 @@ step("capability and absent lists enforce released limits", () => {
   assert.throws(() =>
     decodeTeamCapabilitiesV10(fixture.v10.capabilities, oversized(TEAM_PROTOCOL_V10_ABSENT_LIMIT + 1)),
   );
+});
+
+const remoteCapabilities = (platform: string, runtime: string) => ({
+  ready: true,
+  platform,
+  unattended: true,
+  runtime,
+  protocolVersion: 2,
+  displays: [{ id: "display-1", label: "Main display", width: 1920, height: 1080, primary: true }],
+  selectedDisplayId: "display-1",
+  activeSessions: 0,
+  maxSessions: 1,
+});
+
+step("remote-screen capabilities accept android capture hosts", () => {
+  const path = "/v1/remote-screen/capabilities";
+  const android = remoteCapabilities("android", "android-capture");
+  const v1 = decodeTeamProtocolV1HttpResponse("GET", path, 200, android);
+  assert.equal(v1.platform, "android");
+  assert.equal(v1.runtime, "android-capture");
+  const providerAware = decodeTeamProtocolV4BaseHttpResponse("GET", path, 200, android);
+  assert.equal(providerAware.platform, "android");
+  assert.equal(providerAware.runtime, "android-capture");
+});
+
+step("remote-screen capabilities still accept desktop sunshine hosts", () => {
+  const path = "/v1/remote-screen/capabilities";
+  const desktop = remoteCapabilities("darwin", "sunshine-moonlight");
+  assert.equal(decodeTeamProtocolV1HttpResponse("GET", path, 200, desktop).platform, "darwin");
+  assert.equal(decodeTeamProtocolV1HttpResponse("GET", path, 200, desktop).runtime, "sunshine-moonlight");
+  assert.equal(decodeTeamProtocolV4BaseHttpResponse("GET", path, 200, desktop).platform, "darwin");
+  assert.equal(decodeTeamProtocolV4BaseHttpResponse("GET", path, 200, desktop).runtime, "sunshine-moonlight");
+});
+
+step("remote-screen capabilities reject unknown platform and runtime", () => {
+  const path = "/v1/remote-screen/capabilities";
+  assert.throws(() =>
+    decodeTeamProtocolV1HttpResponse("GET", path, 200, remoteCapabilities("freebsd", "sunshine-moonlight")),
+  );
+  assert.throws(() => decodeTeamProtocolV1HttpResponse("GET", path, 200, remoteCapabilities("android", "scrcpy")));
+  assert.throws(() =>
+    decodeTeamProtocolV4BaseHttpResponse("GET", path, 200, remoteCapabilities("freebsd", "sunshine-moonlight")),
+  );
+  assert.throws(() => decodeTeamProtocolV4BaseHttpResponse("GET", path, 200, remoteCapabilities("android", "scrcpy")));
 });
 
 await mkdir(resolve(ROOT, ".openbot-build/team-protocol-decoder-e2e"), { recursive: true });
