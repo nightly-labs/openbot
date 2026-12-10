@@ -8,6 +8,7 @@ import {
   DEFAULT_PROVIDER_ACCOUNT_ID,
   isAgentProvider,
   type ProviderAccountStatus,
+  providerExtraAccountsWait,
 } from "@openbot/contracts/ipc";
 import {
   type PlanLimitTone,
@@ -56,10 +57,15 @@ export function accountUsageProviderRows(
     const accounts = providers?.find((candidate) => candidate.id === provider)?.accounts ?? [];
     return accounts.length > 1 ? accounts : [];
   };
+  const extraAccountsWait = (provider: AgentProviderId) => {
+    const state = providers?.find((candidate) => candidate.id === provider)?.state;
+    return state !== undefined && providerExtraAccountsWait(state);
+  };
   const rows = new Map<string, AccountUsageProviderRow>();
   for (const limit of usage?.limits ?? []) {
     if (!isAgentProvider(limit.id)) continue;
     const accountId = limit.accountId ?? null;
+    if (accountId !== null && extraAccountsWait(limit.id)) continue;
     rows.set(usageRowKey(limit.id, accountId), usageRow(limit.id, accountId, accountsOf(limit.id), limit, text));
   }
   for (const provider of providers ?? []) {
