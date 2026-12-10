@@ -263,10 +263,9 @@ const Navigation = createSimpleContext({
     };
     const goForward = () => goInHistory(1);
 
-    const handledElsewhere = (event: Event): boolean =>
-      event.defaultPrevented ||
-      (event.target instanceof Element &&
-        event.target.closest("[role=dialog], [role=alertdialog], [role=menu]") !== null);
+    const insideOverlay = (target: EventTarget | null): boolean =>
+      target instanceof Element && target.closest("[role=dialog], [role=alertdialog], [role=menu]") !== null;
+    const handledElsewhere = (event: Event): boolean => event.defaultPrevented || insideOverlay(event.target);
 
     onSettled(() => {
       const onKeyDown = (event: KeyboardEvent) => {
@@ -284,9 +283,15 @@ const Navigation = createSimpleContext({
       };
       window.addEventListener("keydown", onKeyDown);
       window.addEventListener("mouseup", onMouseUp);
+      const stopSwipes = appPort().onNavigationSwipe((direction) => {
+        if (insideOverlay(document.activeElement)) return;
+        if (direction === "back") goBack();
+        else goForward();
+      });
       return () => {
         window.removeEventListener("keydown", onKeyDown);
         window.removeEventListener("mouseup", onMouseUp);
+        stopSwipes();
       };
     });
 

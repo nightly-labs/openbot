@@ -391,6 +391,7 @@ export function createMainWindowController({
       reloadStoppedRenderer(window);
     });
     attachAppInput(window, getServices, getTranslate, { closesBrowserTabs: true, quitShortcut });
+    if (process.platform === "darwin") followNavigationSwipes(window);
     allowPinchZoom(window.webContents);
     followWindowButtonSide(window, getLayoutDirection);
     window.webContents.on("will-navigate", (event, targetUrl) => {
@@ -658,6 +659,16 @@ export function createMainWindowController({
     flushMainWindowBounds,
     handleQuitShortcut: (window, input) => quitShortcut?.handleInput(window, input) ?? false,
   };
+}
+
+function followNavigationSwipes(window: BrowserWindow): void {
+  window.on("swipe", (_event, swipe) => {
+    const direction = swipe === "left" ? "back" : swipe === "right" ? "forward" : null;
+    if (!direction) return;
+    const focused = webContents.getFocusedWebContents();
+    if (focused && focused !== window.webContents) return;
+    sendToRenderer(window, IPC_ENDPOINTS.app.navigationSwipe, direction);
+  });
 }
 
 function attachAppInput(

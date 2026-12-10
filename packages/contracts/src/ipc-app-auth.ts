@@ -399,6 +399,8 @@ export interface ChatWindowTarget {
   agentId: string;
 }
 
+export type NavigationSwipeDirection = "back" | "forward";
+
 export interface EmailWindowTarget {
   serverId: string;
 }
