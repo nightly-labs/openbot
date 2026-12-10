@@ -454,7 +454,7 @@ export const messages = {
   "mobile.agent.voice.title": "Sesli konuşma",
   "mobile.agent.voice.default": "Varsayılan",
   "mobile.agent.voice.footer":
-    "{name} ile sesli konuşma yapan herkes bu sesi duyar. Varsayılan seçeneğinde herkes kendi ayarlarında seçtiği GPT Live Voice sesini duyar.",
+    "{name} ile sesli konuşma yapan herkes bu sesi duyar. Varsayılan seçeneğinde herkes kendi ayarlarında seçtiği GPT Live Voice sesini duyar. Değişiklikler bir sonraki sesli konuşmada geçerli olur.",
   "mobile.agent.voice.footerReadOnly":
     "{name} ile sesli konuşma yapan herkes bu sesi duyar. Varsayılan seçeneğinde herkes kendi ayarlarında seçtiği GPT Live Voice sesini duyar. Bunu yalnızca {name} ajanını yönetebilen biri değiştirebilir.",
   "mobile.agent.voice.loadFailed": "Ses yüklenemedi.",

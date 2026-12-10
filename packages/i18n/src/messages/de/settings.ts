@@ -886,6 +886,8 @@ export const messages = {
     "Sprachgespräche mit jedem Agenten nutzen OpenAI-Live-Sprache mit der Codex-Anmeldung des Servers. Deine Stimme, deine Anfragen und die Antworten des Agenten gehen an OpenAI.",
   "settings.voice.speech.speed.title": "Geschwindigkeit",
   "settings.voice.speech.voice.title": "Stimme",
+  "settings.voice.speech.voice.description":
+    "Gilt ab deinem nächsten Sprachgespräch. Ein Agent mit eigener Stimme behält sie.",
   "settings.voice.speech.voice.female": "Weibliche Stimme {number}",
   "settings.voice.speech.voice.male": "Männliche Stimme {number}",
   "settings.voice.speech.voice.listen": "Anhören",
