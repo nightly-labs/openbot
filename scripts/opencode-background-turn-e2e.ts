@@ -16,7 +16,6 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-background-
 const WAIT_MS = 60_000;
 const HELD_READ_MS = 1_000;
 const HELD_STALL_MS = 3_000;
-const PAST_STOPPED_OUTPUT_WINDOW_MS = 31_000;
 
 interface Event {
   method: string;
@@ -155,6 +154,22 @@ async function heldReadThread(
   assert.equal((await runTurn(client, thread, { text: "background" })).status, "completed");
   await logged(heldLog, "load-held", thread);
   return { client, thread, log: heldLog };
+}
+
+async function stopWindowlessClient(): Promise<AgentClient> {
+  const executable = join(root, "stop-windowless", "bin", "opencode");
+  await installFakeAgent(executable, "opencode-background-turn", { FAKE_RELEASE: release, FAKE_LOG: log });
+  const client = new AcpAgentClient({ executable, version: "2.2.0", source: "managed" }, 10_000, {
+    provider: "opencode",
+    flavor: OPENCODE_ACP_FLAVOR,
+    argv: ["acp"],
+    env: {},
+    signInMessage: "Sign in to the fake agent.",
+    stoppedOutputMs: 0,
+  });
+  clients.push(client);
+  client.start();
+  return client;
 }
 
 try {
@@ -350,10 +365,11 @@ try {
     "The answer after a background image job shows in the chat.",
   );
 
-  const seventh = await startThread(client, { cwd: workspace });
-  const seven = record(client, seventh);
+  const stopping = await stopWindowlessClient();
+  const seventh = await startThread(stopping, { cwd: workspace });
+  const seven = record(stopping, seventh);
   const started = await runCauseEffect(
-    client.request(
+    stopping.request(
       "turn/start",
       { threadId: seventh, input: [{ type: "text", text: "hold", text_elements: [] }] },
       (value) => value,
@@ -365,26 +381,25 @@ try {
     "the background command of the held turn",
     (event) => event.turnId === heldTurnId && event.method === "item/completed" && event.item?.id === "msg_1_task",
   );
-  await runCauseEffect(client.request("turn/interrupt", { threadId: seventh, turnId: heldTurnId }, (value) => value));
+  await runCauseEffect(stopping.request("turn/interrupt", { threadId: seventh, turnId: heldTurnId }, (value) => value));
   const heldEnded = await seven.until(
     "the stopped held turn's end",
     (event) => event.method === "turn/completed" && event.turnId === heldTurnId,
   );
   assert.equal(heldEnded.status, "interrupted");
-  await new Promise((next) => setTimeout(next, PAST_STOPPED_OUTPUT_WINDOW_MS));
   await writeFile(join(release, `${seventh}.start`), "");
   await writeFile(join(release, seventh), "");
   await loadedAfterEnd(seventh);
   assert.equal(
     seven.events.filter((event) => event.method === "turn/started" && event.unprompted).length,
     0,
-    "A background result that ends after the stop window does not start a turn in the stopped chat.",
+    "A background result after Stop does not start a turn in the stopped chat, also with no stop window.",
   );
   assert.ok(
     !seven.events.some((event) => event.item?.text === "The background task finished: DONE."),
     "A background result after Stop is not shown.",
   );
-  const afterStop = await runTurn(client, seventh, { text: "ping" });
+  const afterStop = await runTurn(stopping, seventh, { text: "ping" });
   assert.equal(afterStop.reply, "pong", "The next message after Stop runs and shows its answer.");
   assert.equal(
     seven.events.filter((event) => event.method === "turn/started" && event.unprompted).length,

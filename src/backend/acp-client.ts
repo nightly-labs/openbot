@@ -605,6 +605,7 @@ export interface AcpProviderOptions {
   mcpServers?: McpServerSource | undefined;
   fitImage?: ImageFitter | null | undefined;
   turnStallMs?: number;
+  stoppedOutputMs?: number;
   firstUpdateMs?: number;
   reportMcpDrops?: McpDropReporter | undefined;
   mcpToolRuntimes?: McpToolRuntimeSource | undefined;
@@ -5132,7 +5133,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       this.#turnContext.resend(thread.id);
     }
     thread.promptUnconfirmed = status !== "completed" && !turn.unprompted && !turn.promptConfirmed;
-    if (status !== "completed") thread.backgroundSkipUntil = Date.now() + ACP_STOPPED_OUTPUT_MS;
+    if (status !== "completed")
+      thread.backgroundSkipUntil = Date.now() + (this.options.stoppedOutputMs ?? ACP_STOPPED_OUTPUT_MS);
     if (turn.stopped) thread.quietAfterStop = true;
     if (status === "failed" && (turn.sessionLost || isSessionNotFound(error, thread.id, this.#flavor))) {
       this.#forgetMissingSession(thread.id);

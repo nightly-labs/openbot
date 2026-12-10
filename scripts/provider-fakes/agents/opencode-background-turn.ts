@@ -127,14 +127,14 @@ function advance(session: Session): void {
   }
 }
 
-function cancelHeldPrompt(method: string, params: AcpParams): void {
+function cancelHeldPrompt(method: string, params: AcpParams, peer: AcpPeer): void {
   const session = sessions.get(params.sessionId ?? "");
   if (method !== "session/cancel" || !session?.held) return;
   const held = session.held;
   session.held = null;
   session.pending = 1;
   logEntry({ event: "cancelled", session: session.id });
-  process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id: held.id, result: { stopReason: "cancelled" } })}${NL}`);
+  peer.reply(held, { stopReason: "cancelled" });
 }
 
 let count = 0;
