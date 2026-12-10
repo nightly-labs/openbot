@@ -47,7 +47,8 @@ export interface SelectionActionsPosition {
 
 export function messageTextSelection(selection: Selection | null): MessageTextSelection | null {
   if (selection?.rangeCount !== 1 || selection.isCollapsed) return null;
-  const range = selectedTextRange(selection.getRangeAt(0));
+  const selected = selection.getRangeAt(0);
+  const range = selectedTextRange(selected);
   if (!range) return null;
   const startBlock = messageTextBlock(range.startContainer);
   const endBlock = messageTextBlock(range.endContainer);
@@ -57,21 +58,20 @@ export function messageTextSelection(selection: Selection | null): MessageTextSe
     .toString()
     .replace(/\u00a0/gu, " ")
     .trim();
-  if (!messageId || !text || rangeIntersectsInteractiveContent(range, startBlock)) return null;
+  if (!messageId || !text || rangeIntersectsInteractiveContent(selected, startBlock)) return null;
   return { messageId, text, range };
 }
 
 function selectedTextRange(range: Range): Range | null {
   const walker = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
-  walker.currentNode = boundaryNode(range.startContainer, range.startOffset);
-  let first: Text | undefined;
-  let last: Text | undefined;
-  for (let node: Node | null = walker.currentNode; node; node = walker.nextNode()) {
-    if (range.comparePoint(node, 0) > 0) break;
-    if (!(node instanceof Text) || !range.intersectsNode(node) || !selectedPart(range, node).trim()) continue;
-    first ??= node;
-    last = node;
-  }
+  const first = nearestSelectedText(range, textAtOrAfter(walker, range.startContainer, range.startOffset), () =>
+    walker.nextNode(),
+  );
+  const last =
+    first &&
+    nearestSelectedText(range, textAtOrBefore(walker, range.endContainer, range.endOffset), () =>
+      walker.previousNode(),
+    );
   if (!first || !last) return null;
   const narrowed = range.cloneRange();
   if (first !== range.startContainer) narrowed.setStart(first, 0);
@@ -79,8 +79,29 @@ function selectedTextRange(range: Range): Range | null {
   return narrowed;
 }
 
-function boundaryNode(container: Node, offset: number): Node {
-  return container instanceof Text ? container : (container.childNodes[offset] ?? container);
+function nearestSelectedText(range: Range, start: Node | null, step: () => Node | null): Text | null {
+  for (let node = start; node instanceof Text && range.intersectsNode(node); node = step()) {
+    if (selectedPart(range, node).trim()) return node;
+  }
+  return null;
+}
+
+function textAtOrAfter(walker: TreeWalker, container: Node, offset: number): Node | null {
+  walker.currentNode = container;
+  if (container instanceof Text) return container;
+  const child = container.childNodes[offset];
+  if (!child) return walker.nextSibling();
+  walker.currentNode = child;
+  return child instanceof Text ? child : walker.nextNode();
+}
+
+function textAtOrBefore(walker: TreeWalker, container: Node, offset: number): Node | null {
+  walker.currentNode = container;
+  if (container instanceof Text) return container;
+  const child = container.childNodes[offset - 1];
+  if (!child) return walker.previousNode();
+  walker.currentNode = child;
+  return child instanceof Text ? child : (walker.lastChild() ?? walker.previousNode());
 }
 
 function selectedPart(range: Range, text: Text): string {
