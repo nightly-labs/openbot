@@ -1,5 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import type { AgentClient } from "../src/backend/agent-client";
@@ -78,7 +79,15 @@ Object.assign(process.env, {
 });
 await mkdir(join(runRoot, "claude-config"), { recursive: true });
 
-const cli = await runCauseEffect(resolveClaudeCli());
+const sdkClaude = join(
+  dirname(
+    createRequire(import.meta.url).resolve(
+      `@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/package.json`,
+    ),
+  ),
+  "claude",
+);
+const cli = await runCauseEffect(resolveClaudeCli({ systemCandidates: [], bundledExecutable: sdkClaude }));
 const client = new ClaudeAgentClient(
   cli,
   undefined,
