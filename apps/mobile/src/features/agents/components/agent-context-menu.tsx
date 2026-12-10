@@ -1,7 +1,7 @@
 import { agentNotificationLevelMap } from "@openbot/contracts/ipc";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import { type Href, Link, router } from "expo-router";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useUniwind } from "uniwind";
 import { useChatFolderPin } from "@/features/agents/components/use-chat-folder-pin";
@@ -27,11 +27,6 @@ import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
 type AgentMenuTarget = Pick<MobileAgent, "id" | "serverId" | "name">;
-
-function useAgentMenuTarget(agent: MobileAgent): AgentMenuTarget {
-  const { id, serverId, name } = agent;
-  return useMemo(() => ({ id, serverId, name }), [id, serverId, name]);
-}
 
 function useAgentMenuActions(agent: AgentMenuTarget, sectionMenuMounted = true) {
   const workspace = useMobileWorkspaceReader();
@@ -172,7 +167,7 @@ function useAgentContextMenu(agent: MobileAgent, dormant: boolean) {
     handleCopyId,
     handleDuplicate,
     handleDelete,
-  } = useAgentMenuActions(useAgentMenuTarget(agent), !dormant);
+  } = useAgentMenuActions(agent, !dormant);
   return (
     <Link.Menu>
       <Link.MenuAction icon={isUnread ? "envelope.open" : "envelope.badge"} onPress={handleRead}>
@@ -323,7 +318,7 @@ function OpenAgentMenu({
     handleCopyId,
     handleDuplicate,
     handleDelete,
-  } = useAgentMenuActions(useAgentMenuTarget(agent));
+  } = useAgentMenuActions(agent);
   const muteAction: MenuAction = {
     id: "mute",
     title: t(isMuted ? "mobile.agent.menu.unmute" : "mobile.agent.menu.mute"),
