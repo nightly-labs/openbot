@@ -334,6 +334,31 @@ Troubleshooting:
   credits; top-ups are only for subscribers. See <https://sunra.ai/pricing>.
 - A video generation fails: video models need an active Sunra plan.
 
+## deAPI
+
+The listing connects to deAPI's hosted MCP server at `https://mcp.deapi.ai/mcp`
+(<https://docs.deapi.ai/execution-modes-and-integrations/mcp-server>). It answers 401 with a
+`Bearer` challenge. The authorization server (`https://mcp.deapi.ai`) has dynamic client
+registration and client ID metadata documents, PKCE S256 and refresh tokens, and no scopes
+(checked 2026-12-02). The access token is valid for 1 hour. The query `source=openbot` in the
+listing address only names the client in deAPI's usage statistics.
+
+The sign-in page asks for a deAPI API key and not for a password. The user creates the key at
+<https://app.deapi.ai/settings/api-keys>. OpenBot gets only tokens, not the key. To end the
+connection, delete the key in deAPI.
+
+Each generation tool has a `_price` tool with the same arguments, which tells the cost and spends
+nothing. A generation tool waits a limited time for its job. For a longer job, such as a long
+video, it returns a `job_id`, and `check_job_status` waits for the result. The agent must not start
+the job again. The link tools read YouTube, X, Twitch, Kick and TikTok links. The account tools
+include `create_api_key`, `update_api_key` and `delete_api_key`.
+
+Troubleshooting:
+
+- A tool fails because the balance is too low: add funds at <https://app.deapi.ai>.
+- The tools stop with 401 and a new sign-in is refused: the key was deleted. Create a new key,
+  then select Sign out and Sign in on the server in the MCP servers settings.
+
 ## AppSignal
 
 The listing connects to AppSignal's own MCP server at `https://appsignal.com/api/mcp`
