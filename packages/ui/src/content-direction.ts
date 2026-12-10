@@ -32,14 +32,23 @@ function latinFirstLineReadsRightToLeft(line: string): boolean {
   return rightToLeftWords > latinWords;
 }
 
+const SYMBOL = /\p{So}/u;
+
+function startsWithSymbol(line: string): boolean {
+  const firstLetter = LETTER.exec(line);
+  return firstLetter !== null && SYMBOL.test(line.slice(0, firstLetter.index));
+}
+
 export function blockDirectionOverride(text: string): "rtl" | undefined {
-  let latinFirst = false;
+  let needsOverride = false;
   for (const line of text.split("\n")) {
-    if (textDirection(line) !== "ltr") continue;
+    const direction = textDirection(line);
+    if (direction === "rtl" && startsWithSymbol(line)) needsOverride = true;
+    if (direction !== "ltr") continue;
     if (!latinFirstLineReadsRightToLeft(line)) return undefined;
-    latinFirst = true;
+    needsOverride = true;
   }
-  return latinFirst ? "rtl" : undefined;
+  return needsOverride ? "rtl" : undefined;
 }
 
 function proseLine(line: string): string | undefined {

@@ -326,6 +326,14 @@ export const messages = {
   "error.backend.googleMcpDailyLimit":
     "{service} atingiu o limite de hoje do OpenBot para esta conta Google. Volta a funcionar amanhã.",
   "error.backend.googleMcpLimited": "O Google limitou o uso de {service} por enquanto. Tente de novo mais tarde.",
+  "error.backend.googleAppsLimitReached":
+    "{service} parou: este servidor usou o limite mensal de créditos para os apps do Google. Um proprietário ou administrador pode alterar o limite em Configurações do servidor > Apps do Google.",
+  "error.backend.googleAppsNoCredits":
+    "{service} parou: este servidor não tem créditos suficientes para mais chamadas aos apps do Google. Um proprietário ou administrador pode comprar créditos em Configurações do servidor > Apps do Google.",
+  "error.backend.googleAppsCreditsUnavailable":
+    "O OpenBot não consegue obter créditos para as chamadas ao {service} agora. Tente de novo mais tarde.",
+  "error.backend.googleAppsMonthlyLimit":
+    "Este servidor não tem mais chamadas pagas aos apps do Google este mês. Adicione créditos e tente de novo.",
   "error.backend.mcpSignInAppRefused":
     "O servidor de login não aceitou o app de login deste servidor. Confira o ID do cliente e o segredo do cliente do app de login e entre de novo.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -556,6 +564,8 @@ export const messages = {
   "error.backend.mcpServerHttpUrl":
     "O servidor respondeu com {status}. Verifique a URL. O link pode estar incorreto, expirado ou excluído.",
   "error.backend.mcpServerTemporaryFailure": "{host} está com um problema agora. Tente novamente em alguns minutos.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} bloqueia conexões da rede do computador que executa o OpenBot. Entrar novamente não resolve. Tente novamente mais tarde ou use outra rede.",
   "error.backend.mcpServerBearerKey":
     "Este servidor usa uma chave de API, não um login. Em Cabeçalhos, defina a chave como Authorization e o valor como Bearer, um espaço e sua chave de API.",
   "error.backend.mcpSignInAppUrl": "O app de login precisa de uma URL de servidor válida.",

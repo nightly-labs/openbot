@@ -271,6 +271,12 @@ export const messages = {
   "error.backend.googleSignInUnavailable": "OpenBot ลงชื่อเข้าใช้ Google ไม่สำเร็จ ลองอีกครั้งภายหลัง",
   "error.backend.googleMcpDailyLimit": "{service} ใช้ถึงขีดจำกัดของ OpenBot สำหรับบัญชี Google นี้แล้ววันนี้ ใช้ได้อีกครั้งพรุ่งนี้",
   "error.backend.googleMcpLimited": "Google จำกัดการใช้ {service} ชั่วคราว ลองอีกครั้งภายหลัง",
+  "error.backend.googleAppsLimitReached":
+    "{service} หยุดแล้ว: เซิร์ฟเวอร์นี้ใช้ขีดจำกัดเครดิตรายเดือนสำหรับแอป Google ครบแล้ว เจ้าของหรือผู้ดูแลระบบเปลี่ยนขีดจำกัดได้ที่ การตั้งค่าเซิร์ฟเวอร์ > แอป Google",
+  "error.backend.googleAppsNoCredits":
+    "{service} หยุดแล้ว: เซิร์ฟเวอร์นี้มีเครดิตไม่พอสำหรับการเรียกแอป Google เพิ่ม เจ้าของหรือผู้ดูแลระบบซื้อเครดิตได้ที่ การตั้งค่าเซิร์ฟเวอร์ > แอป Google",
+  "error.backend.googleAppsCreditsUnavailable": "ตอนนี้ OpenBot รับเครดิตสำหรับการเรียก {service} ไม่ได้ โปรดลองอีกครั้งภายหลัง",
+  "error.backend.googleAppsMonthlyLimit": "เซิร์ฟเวอร์นี้ไม่มีการเรียกแอป Google แบบชำระเงินเหลือในเดือนนี้ เพิ่มเครดิต แล้วลองอีกครั้ง",
   "error.backend.mcpSignInAppRefused":
     "เซิร์ฟเวอร์ลงชื่อเข้าใช้ไม่ยอมรับแอปลงชื่อเข้าใช้ของเซิร์ฟเวอร์นี้ ตรวจสอบ client ID และ client secret ของแอปลงชื่อเข้าใช้ แล้วลงชื่อเข้าใช้อีกครั้ง",
   "error.backend.mcpSignInAppSecretMissing":
@@ -494,6 +500,8 @@ export const messages = {
   "error.backend.mcpServerHttpCredentials": "เซิร์ฟเวอร์ตอบ {status} ตรวจสอบคีย์ API หรือข้อมูลรับรองอื่น",
   "error.backend.mcpServerHttpUrl": "เซิร์ฟเวอร์ตอบ {status} ตรวจสอบ URL ลิงก์อาจผิด หมดอายุ หรือถูกลบแล้ว",
   "error.backend.mcpServerTemporaryFailure": "{host} มีปัญหาอยู่ในขณะนี้ ลองอีกครั้งในอีกไม่กี่นาที",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} บล็อกการเชื่อมต่อจากเครือข่ายของคอมพิวเตอร์ที่เรียกใช้ OpenBot การลงชื่อเข้าใช้อีกครั้งไม่ช่วย ลองอีกครั้งภายหลัง หรือใช้เครือข่ายอื่น",
   "error.backend.mcpServerBearerKey":
     "เซิร์ฟเวอร์นี้ใช้คีย์ API ไม่ใช่การลงชื่อเข้าใช้ ใน “ส่วนหัว” ให้ตั้งคีย์เป็น Authorization และตั้งค่าเป็น Bearer ตามด้วยช่องว่างและคีย์ API ของคุณ",
   "error.backend.mcpSignInAppUrl": "แอปลงชื่อเข้าใช้ต้องมี URL เซิร์ฟเวอร์ที่ถูกต้อง",

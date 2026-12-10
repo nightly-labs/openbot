@@ -328,6 +328,14 @@ export const messages = {
   "error.backend.googleMcpDailyLimit":
     "{service} alcanzó el límite de hoy de OpenBot para esta cuenta de Google. Volverá a funcionar mañana.",
   "error.backend.googleMcpLimited": "Google limitó el uso de {service} por ahora. Inténtalo de nuevo más tarde.",
+  "error.backend.googleAppsLimitReached":
+    "{service} se detuvo: este servidor usó su límite mensual de créditos para las apps de Google. Un propietario o administrador puede cambiar el límite en Ajustes del servidor > Apps de Google.",
+  "error.backend.googleAppsNoCredits":
+    "{service} se detuvo: este servidor no tiene créditos suficientes para más llamadas a las apps de Google. Un propietario o administrador puede comprar créditos en Ajustes del servidor > Apps de Google.",
+  "error.backend.googleAppsCreditsUnavailable":
+    "OpenBot no puede obtener créditos para las llamadas a {service} ahora. Inténtalo de nuevo más tarde.",
+  "error.backend.googleAppsMonthlyLimit":
+    "A este servidor no le quedan llamadas pagadas a las apps de Google este mes. Añade créditos e inténtalo de nuevo.",
   "error.backend.mcpSignInAppRefused":
     "El servidor de inicio de sesión no aceptó la app de inicio de sesión de este servidor. Revisa el ID de cliente y el secreto de cliente de la app de inicio de sesión y vuelve a iniciar sesión.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -554,6 +562,8 @@ export const messages = {
   "error.backend.mcpServerHttpUrl":
     "El servidor respondió {status}. Comprueba la URL. El enlace puede ser incorrecto, haber caducado o haberse eliminado.",
   "error.backend.mcpServerTemporaryFailure": "{host} tiene un problema ahora. Vuelve a intentarlo en unos minutos.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} bloquea las conexiones desde la red del equipo que ejecuta OpenBot. Iniciar sesión de nuevo no sirve. Vuelve a intentarlo más tarde o usa otra red.",
   "error.backend.mcpServerBearerKey":
     "Este servidor usa una clave de API, no un inicio de sesión. En los encabezados, pon Authorization como clave y, como valor, Bearer, un espacio y tu clave de API.",
   "error.backend.mcpSignInAppUrl": "La app de inicio de sesión necesita una URL de servidor válida.",

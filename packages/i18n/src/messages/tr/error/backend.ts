@@ -308,6 +308,14 @@ export const messages = {
   "error.backend.googleMcpDailyLimit":
     "{service}, bu Google hesabı için bugünkü OpenBot sınırına ulaştı. Yarın yeniden çalışır.",
   "error.backend.googleMcpLimited": "Google, {service} kullanımını şimdilik sınırladı. Daha sonra yeniden deneyin.",
+  "error.backend.googleAppsLimitReached":
+    "{service} durdu: bu sunucu Google uygulamaları için aylık kredi sınırını kullandı. Bir sahip veya yönetici sınırı Sunucu Ayarları > Google uygulamaları bölümünden değiştirebilir.",
+  "error.backend.googleAppsNoCredits":
+    "{service} durdu: bu sunucunun daha fazla Google uygulaması çağrısı için yeterli kredisi yok. Bir sahip veya yönetici Sunucu Ayarları > Google uygulamaları bölümünden kredi satın alabilir.",
+  "error.backend.googleAppsCreditsUnavailable":
+    "OpenBot şu anda {service} çağrıları için kredi alamıyor. Daha sonra tekrar deneyin.",
+  "error.backend.googleAppsMonthlyLimit":
+    "Bu sunucunun bu ay ücretli Google uygulama çağrısı kalmadı. Kredi ekleyin, sonra tekrar deneyin.",
   "error.backend.mcpSignInAppRefused":
     "Oturum açma sunucusu bu sunucunun oturum açma uygulamasını kabul etmedi. Oturum açma uygulamasının istemci kimliğini ve istemci gizli anahtarını kontrol edip yeniden oturum açın.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -526,6 +534,8 @@ export const messages = {
   "error.backend.mcpServerHttpUrl":
     "Sunucu {status} yanıtı verdi. URL'yi denetleyin. Bağlantı yanlış, süresi dolmuş veya silinmiş olabilir.",
   "error.backend.mcpServerTemporaryFailure": "{host} şu anda bir sorun yaşıyor. Birkaç dakika sonra yeniden deneyin.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host}, OpenBot'u çalıştıran bilgisayarın ağından gelen bağlantıları engelliyor. Yeniden oturum açmak işe yaramaz. Daha sonra yeniden deneyin veya başka bir ağ kullanın.",
   "error.backend.mcpServerBearerKey":
     "Bu sunucu oturum açma değil, API anahtarı kullanır. Başlıklar altında anahtarı Authorization, değeri ise Bearer, bir boşluk ve API anahtarınız olarak ayarlayın.",
   "error.backend.mcpSignInAppUrl": "Oturum açma uygulaması için geçerli bir sunucu URL'si gerekir.",

@@ -150,6 +150,8 @@ export const messages = {
   "error.team.cacheExpiryCompactionUnsupported": "هذا الاتصال لا يدعم الضغط قبل انتهاء ذاكرة التخزين المؤقت.",
   "error.team.mediaApprovalCreditsUnsupported": "هذا الاتصال لا يدعم حد الموافقة على الأرصدة.",
   "error.team.mediaApprovalCreditsInvalid": "أدخل عددًا صحيحًا من الأرصدة من 0 إلى 100,000.",
+  "error.team.googleAppsUsageUnsupported": "هذا الاتصال لا يدعم استخدام تطبيقات Google.",
+  "error.team.googleAppsLimitInvalid": "أدخل عددًا صحيحًا من الأرصدة من 0 إلى 100,000، أو أوقف الحد.",
   "error.team.providerEnvironmentUnsupported": "لا يدعم هذا الاتصال متغيرات المزوّد.",
   "error.team.modelVisibilityUnsupported": "قائمة النماذج غير مدعومة في هذا الاتصال.",
   "error.team.providerDefaultUnsupported": "المزوّد الافتراضي غير مدعوم في هذا الاتصال.",

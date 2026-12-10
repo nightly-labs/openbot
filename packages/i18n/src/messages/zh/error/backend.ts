@@ -268,6 +268,12 @@ export const messages = {
   "error.backend.googleSignInUnavailable": "OpenBot 无法完成 Google 登录。请稍后重试。",
   "error.backend.googleMcpDailyLimit": "{service} 已达到此 Google 账号今天的 OpenBot 限额。明天即可再次使用。",
   "error.backend.googleMcpLimited": "Google 暂时限制了 {service} 的使用。请稍后重试。",
+  "error.backend.googleAppsLimitReached":
+    "{service} 已停止：此服务器已用完本月 Google 应用的积分上限。所有者或管理员可以在“服务器设置 > Google 应用”中更改上限。",
+  "error.backend.googleAppsNoCredits":
+    "{service} 已停止：此服务器的积分不足，无法继续调用 Google 应用。所有者或管理员可以在“服务器设置 > Google 应用”中购买积分。",
+  "error.backend.googleAppsCreditsUnavailable": "OpenBot 现在无法获取 {service} 调用所需的积分。请稍后重试。",
+  "error.backend.googleAppsMonthlyLimit": "此服务器本月已没有付费的 Google 应用调用。请添加积分，然后重试。",
   "error.backend.mcpSignInAppRefused":
     "登录服务器未接受该服务器的登录应用。请检查登录应用的客户端 ID 和客户端密钥，然后重新登录。",
   "error.backend.mcpSignInAppSecretMissing":
@@ -466,6 +472,8 @@ export const messages = {
   "error.backend.mcpServerHttpCredentials": "服务器返回 {status}。请检查 API 密钥或其他凭据。",
   "error.backend.mcpServerHttpUrl": "服务器返回 {status}。请检查地址，链接可能错误、过期或已删除。",
   "error.backend.mcpServerTemporaryFailure": "{host} 当前出现问题。请几分钟后再试。",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} 阻止了来自运行 OpenBot 的计算机所在网络的连接。重新登录没有用。请稍后再试，或换用其他网络。",
   "error.backend.mcpServerBearerKey":
     "此服务器使用 API 密钥，而不是登录。在“请求头”中，将键设为 Authorization，将值设为 Bearer、一个空格和你的 API 密钥。",
   "error.backend.mcpSignInAppUrl": "登录应用需要有效的服务器地址。",

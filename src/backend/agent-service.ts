@@ -330,6 +330,7 @@ import {
   isGeminiLicenseRefusal,
   isPlanLimitDiagnostic,
   providerResetDelayMs,
+  usageLimitCause,
 } from "./agent/provider-diagnostics";
 import {
   type AgentClientFactory,
@@ -831,6 +832,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       hooks: {
         emitError: (code, error) => this.#emitError(code, error),
         refreshAllAgentRuntimes: (timing) => this.#threads.refreshAllAgentRuntimes(timing),
+        googleAppsStopped: (agentId, stop) => this.#tools.postGoogleAppsStop(agentId, stop),
       },
     });
     this.#mediaCatalog = new WorkflowMediaCatalogCache({
@@ -1778,7 +1780,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             if (notification.method !== "error" || !isRecord(params) || params.willRetry === true) return;
             const error = getRecord(params, "error");
             const message = getString(params, "message") ?? getString(error, "message") ?? "";
-            const causeCode = isCauseCode(params.causeCode) ? params.causeCode : classifyFailure(error ?? message);
+            const causeCode = usageLimitCause(
+              isCauseCode(params.causeCode) ? params.causeCode : classifyFailure(error ?? message),
+              message,
+            );
             providerError = { causeCode, message };
           };
           return yield* this.#profileClients

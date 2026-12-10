@@ -174,6 +174,9 @@ export const messages = {
   "error.team.mediaApprovalCreditsUnsupported":
     "Questa connessione non supporta la soglia di approvazione dei crediti.",
   "error.team.mediaApprovalCreditsInvalid": "Inserisci un numero intero di crediti da 0 a 100.000.",
+  "error.team.googleAppsUsageUnsupported": "Questa connessione non supporta l'uso delle app Google.",
+  "error.team.googleAppsLimitInvalid":
+    "Inserisci un numero intero di crediti da 0 a 100.000, oppure disattiva il limite.",
   "error.team.providerEnvironmentUnsupported": "Questa connessione non supporta le variabili del provider.",
   "error.team.modelVisibilityUnsupported": "Questa connessione non supporta l'elenco dei modelli.",
   "error.team.providerDefaultUnsupported": "Questa connessione non supporta il provider predefinito.",

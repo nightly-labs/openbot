@@ -161,6 +161,9 @@ export const messages = {
   "error.team.cacheExpiryCompactionUnsupported": "Esta conexión no admite compactar antes de que caduque la caché.",
   "error.team.mediaApprovalCreditsUnsupported": "Esta conexión no admite el límite de aprobación de créditos.",
   "error.team.mediaApprovalCreditsInvalid": "Introduce un número entero de créditos entre 0 y 100.000.",
+  "error.team.googleAppsUsageUnsupported": "Esta conexión no admite el uso de las apps de Google.",
+  "error.team.googleAppsLimitInvalid":
+    "Introduce un número entero de créditos entre 0 y 100.000, o desactiva el límite.",
   "error.team.providerEnvironmentUnsupported": "Esta conexión no admite variables de proveedor.",
   "error.team.modelVisibilityUnsupported": "Esta conexión no admite la lista de modelos.",
   "error.team.providerDefaultUnsupported": "Esta conexión no admite el proveedor predeterminado.",

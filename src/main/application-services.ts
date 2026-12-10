@@ -299,6 +299,7 @@ import { GitHubConnectorStore } from "./github-connector-store";
 import { GitHubRelay, receiveGitHubDelivery } from "./github-relay";
 import { createGitHubRest, type WorkflowGitHubDirectory, workflowGitHubDirectory } from "./github-rest";
 import { githubSkillSource } from "./github-skill-source";
+import { GoogleAppsAllowance, type GoogleAppsUsageControl, googleAppsCreditsClient } from "./google-apps-allowance";
 import { googleSignIn } from "./google-token-broker";
 import { hermesRoot } from "./hermes-import-reader";
 import { HermesImportService } from "./hermes-import-service";
@@ -348,6 +349,7 @@ import { LicenseDesktopService } from "./license-service";
 import { LinkAccountService } from "./link-account-service";
 import { LinkAccountStore } from "./link-account-store";
 import { relaunchApp } from "./linux-appimage-relaunch";
+import { type HyprlandWorkAreas, watchHyprlandWorkAreas } from "./linux-hyprland-overlay";
 import {
   aboveAppsWindowKind,
   ozonePlatformArguments,
@@ -627,6 +629,7 @@ const PROMPT_CACHE_TTL_PREFERENCE_FILE = "openbot-prompt-cache-ttl-v1.json";
 const CLAUDE_USER_SETUP_PREFERENCE_FILE = "openbot-claude-user-setup-v1.json";
 const CACHE_EXPIRY_COMPACTION_PREFERENCE_FILE = "openbot-cache-expiry-compaction-v1.json";
 const MEDIA_APPROVAL_CREDITS_PREFERENCE_FILE = "openbot-media-approval-credits-v1.json";
+const GOOGLE_APPS_USAGE_PREFERENCE_FILE = "openbot-google-apps-usage-v1.json";
 const CREDIT_ASKS_MUTED_PREFERENCE_FILE = "openbot-credit-asks-muted-v1.json";
 const CRM_PREFERENCE_FILE = "openbot-crm-v1.json";
 const CLAUDE_COMPACT_WINDOW_PREFERENCE_FILE = "openbot-claude-compact-window-v1.json";
@@ -856,6 +859,7 @@ export interface ApplicationServices {
   claudeUserSetup: ClaudeUserSetupControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
   mediaApprovalCredits: MediaApprovalCreditsControl;
+  googleAppsUsage: GoogleAppsUsageControl;
   creditAsks: CreditAsksControl;
   contextCompactionSizes: ContextCompactionSizesControl;
   providerEnvironment: ProviderEnvironmentControl;
@@ -906,6 +910,7 @@ export interface ApplicationServices {
   geminiLive: TeamApiGeminiLiveVoice;
   dynamicIsland: DynamicIslandWindowController;
   agentDock: AgentDockWindowController;
+  hyprlandWorkAreas: HyprlandWorkAreas | null;
   agentTerminals: AgentTerminals;
   cuaDriver: CuaDriverRuntime;
   computerUseHighlight: ComputerUseHighlightController;
@@ -1202,6 +1207,10 @@ export async function createApplicationServices({
   const pointerForwarding =
     windowKind === "tool" ? new PointerForwardingGate(() => screen.getCursorScreenPoint()) : null;
   const topmost = windowKind === "tool" ? new WindowsTopmostKeeper() : null;
+  const hyprlandWorkAreas = windowKind === "x11" ? watchHyprlandWorkAreas(process.env) : null;
+  if (hyprlandWorkAreas)
+    teardown.push(TEARDOWN_ORDER.dynamicIsland, "the Hyprland work areas", () => hyprlandWorkAreas.dispose());
+  const overlayScreen = hyprlandWorkAreas?.screen(screen) ?? screen;
   const dynamicIsland = new DynamicIslandWindowController({
     windowKind,
     preferencePath: join(app.getPath("userData"), DYNAMIC_ISLAND_PREFERENCE_FILE),
@@ -1210,8 +1219,8 @@ export async function createApplicationServices({
       : {}),
     createWindow: createDynamicIslandWindow,
     loadWindow: (window, display) => loadDynamicIslandRenderer(window, display, appVariant),
-    getDisplays: () => screen.getAllDisplays(),
-    getPrimaryDisplay: () => screen.getPrimaryDisplay(),
+    getDisplays: () => overlayScreen.getAllDisplays(),
+    getPrimaryDisplay: () => overlayScreen.getPrimaryDisplay(),
     getMainWindow: windows.getMainWindow,
     getFocusedWindow: () => BrowserWindow.getFocusedWindow(),
     ensureMainWindow: windows.ensureMainWindow,
@@ -1255,7 +1264,7 @@ export async function createApplicationServices({
     windowKind,
     createWindow: createAgentDockWindow,
     loadWindow: loadAgentDockRenderer,
-    screen,
+    screen: overlayScreen,
     getMainWindow: windows.getMainWindow,
     ensureMainWindow: windows.ensureMainWindow,
     presentMainWindow: showMainWindow,
@@ -1617,6 +1626,7 @@ export async function createApplicationServices({
     computerName: (memberId) => browserMemberName(memberId),
     quitShortcut: (input) => windows.handleQuitShortcut(mainWindow, input),
     pagePreload: join(__dirname, "../preload/browserPage.cjs"),
+    serviceWorkerPreload: join(__dirname, "../preload/browserServiceWorker.cjs"),
     siteMemories: (agentId, hostname) =>
       agentMemoryOn(agentId)
         ? siteMemoryStore
@@ -1756,6 +1766,13 @@ export async function createApplicationServices({
     join(app.getPath("userData"), MEDIA_APPROVAL_CREDITS_PREFERENCE_FILE),
   );
   const creditAsksMuted = createCreditAsksMutedStore(join(app.getPath("userData"), CREDIT_ASKS_MUTED_PREFERENCE_FILE));
+  const googleAppsAllowance = new GoogleAppsAllowance({
+    path: join(app.getPath("userData"), GOOGLE_APPS_USAGE_PREFERENCE_FILE),
+    credits: googleAppsCreditsClient(
+      () => ingressHostId(),
+      (hostId, path, init, decoder) => centralAuth.requestAsHost(hostId, path, init, decoder),
+    ),
+  });
   const mediaApprovalCreditsSetting = mediaApprovalCreditsControl(mediaApprovalCredits, () =>
     service.recheckCreditsHolds(),
   );
@@ -1814,6 +1831,7 @@ export async function createApplicationServices({
       claudeUserSetup.load(),
       cacheExpiryCompaction.load(),
       mediaApprovalCredits.load(),
+      googleAppsAllowance.load(),
       creditAsksMuted.load(),
       crmPreference.load(),
       claudeCompactWindow.load(),
@@ -2063,6 +2081,7 @@ export async function createApplicationServices({
       return hostId ? Effect.runPromise(centralAuth.issueRemoteHostTicket(hostId), { signal }) : null;
     },
   });
+  mcpGoogleSignIn?.usage.useAppsMeter(googleAppsAllowance);
   const mcpOAuth = new McpOAuth({
     storage: mcpOAuthStore,
     openExternal: openLink,
@@ -3583,6 +3602,10 @@ export async function createApplicationServices({
         },
         set: (limits) => hostTurnLimits.set(limits),
       },
+      googleAppsUsage: {
+        get: () => googleAppsAllowance.transferState(),
+        set: (state) => googleAppsAllowance.receiveTransfer(state),
+      },
     },
     appVersion: app.getVersion(),
     uploadDirectory: join(app.getPath("userData"), "instance-transfer-uploads"),
@@ -3942,6 +3965,7 @@ export async function createApplicationServices({
       claudeUserSetup: claudeUserSetupSetting,
       cacheExpiryCompaction: cacheExpiryCompactionSetting,
       mediaApprovalCredits: mediaApprovalCreditsSetting,
+      googleAppsUsage: googleAppsAllowance,
       creditAsks,
       claudeCompactWindow: claudeCompactWindowSetting,
       contextCompactionSizes: contextCompactionSizesSetting,
@@ -5204,6 +5228,7 @@ export async function createApplicationServices({
     claudeUserSetup: claudeUserSetupSetting,
     cacheExpiryCompaction: cacheExpiryCompactionSetting,
     mediaApprovalCredits: mediaApprovalCreditsSetting,
+    googleAppsUsage: googleAppsAllowance,
     creditAsks,
     contextCompactionSizes: contextCompactionSizesSetting,
     providerEnvironment: providerEnvironmentSetting,
@@ -5259,6 +5284,7 @@ export async function createApplicationServices({
     geminiLive,
     dynamicIsland,
     agentDock,
+    hyprlandWorkAreas,
     agentTerminals,
     cuaDriver,
     computerUseHighlight,

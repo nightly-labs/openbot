@@ -584,7 +584,11 @@ The service stores:
   service keeps a hold record: the job ID, the account or server that pays, the account that started
   it, the model, the credits held and charged, the result (completed, failed, canceled, refused or
   expired), whether welcome credits paid for it, the media generation processor and its job ID, and
-  the times. It keeps no prompt, picture or result file. Deleting the account removes the hold records of its own balance. For the free
+  the times. It keeps no prompt, picture or result file. Deleting the account removes the hold records of its own balance.
+  When a server pays credits for Gmail, Google Calendar and Google Drive calls through the OpenBot
+  Google sign-in app, the server sends only the month and a random request ID. The service keeps a
+  hold record of the model `google-apps` with the server, the month, that ID, the credits and the
+  times. The calls, the app of each call and the Google account stay on the server. For the free
   monthly credits of a paid license, it keeps a grant record: the license, the account or server that
   has them, the credits given and left, and the start and end times. Deleting the account removes the
   grant records of its own balance. The 10 welcome credits of each account have a grant record of the
@@ -1593,7 +1597,10 @@ Network traffic can also occur when:
   computer. It does not store or log them. With each of these requests the computer also sends, for
   the daily OpenBot limit of that Google app, a hash of the app and the account (not the email address),
   the day and the number of calls on that day. Signal keeps the highest number for each computer and
-  account in memory until the end of the day, Pacific time. The tokens stay on the computer, and the emails, files and
+  account in memory until the end of the day, Pacific time. For Gmail, Google Calendar and Google
+  Drive, the computer also sends the month, the number of calls of the server in that month and a
+  receipt that the account service signed with the credits that the server paid this month. Signal
+  uses them only to answer that request and does not keep them. The tokens stay on the computer, and the emails, files and
   events that an agent reads or changes go between the computer and Google directly, not through
   Signal. When an agent asks to send a Gmail draft, the computer reads the draft from the Gmail API
   (`gmail.googleapis.com`) with the token of that Gmail sign-in and shows its sender, recipients,

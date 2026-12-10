@@ -146,6 +146,8 @@ export const messages = {
   "error.team.cacheExpiryCompactionUnsupported": "此連線不支援在快取過期前壓縮。",
   "error.team.mediaApprovalCreditsUnsupported": "此連線不支援點數審批額度。",
   "error.team.mediaApprovalCreditsInvalid": "請輸入 0 到 100,000 之間的整數點數。",
+  "error.team.googleAppsUsageUnsupported": "此連線不支援 Google 應用用量。",
+  "error.team.googleAppsLimitInvalid": "請輸入 0 到 100,000 之間的整數點數，或關閉上限。",
   "error.team.providerEnvironmentUnsupported": "此連線不支援提供方變數。",
   "error.team.modelVisibilityUnsupported": "目前連線不支援模型清單。",
   "error.team.providerDefaultUnsupported": "目前連線不支援預設供應商。",

@@ -492,6 +492,56 @@ limit keeps the sign-in, also when a lower plan limit comes after more use on th
 request again without it. A plan change takes effect with the next host ticket (3 minutes) and the
 next token request. `bun run test:mcp-google-broker` checks this with a real Signal.
 
+Gmail, Calendar and Drive are the Google servers that Google bills. For them, a host that has
+[`google-apps-allowance.ts`](../../src/main/google-apps-allowance.ts) uses a monthly meter in place of
+the daily one: `GoogleMcpUsage.useAppsMeter`. The counts use the same rule (a Gmail search counts 10).
+Each server gets `GOOGLE_APPS_FREE_CALLS` (500) calls each UTC month, then 1 credit for each
+`GOOGLE_APPS_CALLS_PER_CREDIT` (50) calls (`packages/contracts/src/google-apps-usage.ts`). The host
+keeps the count of each app, the paid credits and the monthly credit limit
+(`GOOGLE_APPS_DEFAULT_LIMIT`, 500 credits at the start) in
+`openbot-google-apps-usage-v1.json`. When a call does not fit, the host buys a block of credits at
+`/v1/google-apps/credits` of the account service, as the host, with the month, a random request ID
+and the block size (`credits`, 1 to `GOOGLE_APPS_BULK_CREDITS`; 1 when it is missing). The account service charges the server credits with a hold and a charge of model `google-apps`
+and job ID `google-apps:<serverId>:<month>:<requestId>`, and answers with the credits paid this
+month and a receipt: an ES256 JWT of the remote ticket key with the claims `hid`, `month` and `paid`,
+the audience `GOOGLE_APPS_RECEIPT_AUDIENCE` and an expiry of 62 days. When the signer fails, the
+receipt is `null` and the answer stays valid. The host keeps the paid credits that its receipt covers
+(`receiptPaid`). When the paid credits are more, it reads them again before a count, at most once
+each minute, so a receipt that the signer missed does not stop the month. The first buy of each month reads that number first, so
+a reinstalled host does not pay again for the same calls. An instance transfer moves the limit and
+only the calls of the month that are not paid (`googleAppsUsage` in the server preferences), spread
+over the apps; the target keeps the higher count of each app, so a second import does not add them
+again. Paid credits and the receipt do not move: they belong to the source host.
+The first block of each month is 1 credit, so a server that just passes the free calls pays 1 credit.
+The next blocks are `GOOGLE_APPS_BULK_CREDITS` (5) credits, or fewer when the limit is nearer. This
+makes one account service request and one `credit_holds` row for each 250 calls in place of each 50.
+The calls of a block that are not used at the end of the month are lost (at most 4 credits). When
+the server has fewer credits than the block, the host buys 1 credit. It does not buy over the limit.
+When the server has not enough credits, it waits 30 seconds before it asks again. A refused call gets a plain
+tool error and does not go to Google. An owner or admin reads the counts and sets the limit through
+`google-apps-usage-v1` (`/v1/admin/host/google-apps-usage`). With each Google token request for
+Gmail, Calendar or Drive, the host also sends `apps`: the month, its call count and its last receipt.
+Signal verifies the receipt with the account service JWKS, the ticket host ID and the month; a
+receipt that is not valid counts as 0 paid credits. When the count is more than 500 + 50 × paid
+credits, Signal answers 429 `monthly_limit`, and the host shows
+`error.backend.googleAppsMonthlyLimit`. This stops a changed usage file or transfer file, but not a
+changed host that sends a false count. A Signal that does not know `apps` refuses it as
+`invalid_request`; the host then sends the request again without `usage` and `apps`. A host without this meter keeps the daily limit for these servers. Docs, Sheets and Slides
+keep the daily limit. `bun run test:team-api-routes` and `bun run test:mcp-google-usage-limit` check
+it.
+
+When the meter refuses an agent's call with `limit` or `credits`, the host also posts one system
+message in the agent's main chat for each turn (`OpenBotToolRouter.postGoogleAppsStop`). Its
+`itemType` is `google-apps-stop:<stop>:<app>` (`packages/contracts/src/google-apps-stop-events.ts`)
+and its text is the refusal message, so a client that does not know the item type shows the text.
+The item type does not count as unread and search skips it. The desktop and the web client show
+the newest one as a card (`GoogleAppsStopChatCard.tsx`) until the user sends a message, the month
+ends, or the user closes it (a per-viewer list in `localStorage`). An owner or admin gets Buy for
+`credits` and Raise limit (Server Settings > Google apps) for `limit`; a member gets the text only.
+When the balance or the usage store shows that the stop no longer applies, the card says thank you
+and Try again sends a message to the agent. The mobile app hides the system message; the agent's
+reply carries the refusal there.
+
 A server that does not register OpenBot by itself needs a **sign-in app**: an OAuth app that the
 admin registers with the provider. The user enters its client ID in the "Sign-in app" section of the
 MCP server ([`McpSignInAppSection.tsx`](../../src/renderer/src/features/servers/McpSignInAppSection.tsx)).
@@ -1014,6 +1064,21 @@ window.
   gives the tab title and the dialog type and text (at most 500 characters). The tab stays attached
   until the dialog closes or the top frame navigates. The host redacts the failure text before the
   agent gets it. `scripts/browser-extension-dialog-e2e.ts` checks this in Chromium.
+  While a command runs, a bar at the bottom of the page shows the agent label and "Take over". A
+  trusted click on the page (not on the bar, and not the click that the agent sends) or "Take over"
+  gives the tab to the person. Only the top frame listens: a click inside an embedded frame does not
+  pause the agent, so the person uses "Take over" there. The bar hides while the agent clicks a point under it. The page does
+  not use `Runtime.enable`, which sites can detect: the worker keeps one `Runtime.evaluate` with
+  `awaitPromise` open in the isolated world, and the page answers it with `take` or `release`. While
+  the person controls the tab, it stays attached, and each command on it waits outside the worker
+  queue, at most until its deadline, without running. Commands on other tabs do not wait. An input
+  step that was about to run stops and waits in the same way. When the person clicks "I’m done", the
+  command answers that the person gave the tab back and that the agent must read the page again.
+  Until a `snapshot` or `screenshot` of that tab succeeds, each other command on it except `wait_for`
+  answers the same way and does not run: the agent planned it before it saw the changes of the person.
+  When no command waits on the tab for 2 minutes, the bar fades, and the executor detaches and ends
+  the control of the person. A navigation shows the bar again.
+  `scripts/browser-extension-take-control-e2e.ts` checks this in Chromium.
   After `open`, `navigate`, `click`, `press` and `type` with `submit`, the executor does not wait for
   the full `load` (images, ads) or a fixed time. It watches the tab with `Network.enable` (no bodies
   kept) only while the command runs, and answers when the page is calm: no document, XHR or fetch
@@ -1052,12 +1117,15 @@ window.
   only connects to.
 
 While an agent works in a tab, the executor draws an overlay in the page (`pageOverlay`): a glow
-around the page with "<agent> is using this tab", and a cursor that glides to each click or field
-(350 ms) with a ripple on the click. It is a shadow root on `<html>` with `pointer-events: none`, so
-snapshots (which read `document.body`) and clicks do not see it, and it is hidden while the agent takes
-a screenshot. Styles go through the CSSOM and motion through the Web Animations API, which a page's
-CSP and Trusted Types allow. It is removed when the debugger detaches, and fades out by itself 36 s
-after the last command, also when Chrome's Cancel bar detached the debugger first.
+around the page, a bar at the bottom with "<agent> is using this tab" and "Take over", and a cursor
+that glides to each click or field (350 ms) with a ripple on the click. It is a shadow root on
+`<html>`. Snapshots (which read `document.body`) do not see it, and it is hidden while the agent takes
+a screenshot. The host has `pointer-events: none`; only the bar catches clicks, and only a trusted
+click on its button counts. The bar hides while the agent clicks a point under it, and an x,y target
+skips the overlay. Styles go through the CSSOM and motion through the Web Animations API, which a
+page's CSP and Trusted Types allow. It is removed when the debugger detaches, and fades out by itself
+36 s after the last command (2 minutes while the person controls the tab), also when Chrome's Cancel
+bar detached the debugger first.
 
 The extension E2E (`scripts/browser-extension-e2e.ts`, step 6b) shares a local page and lets the agent
 click its button through the card.

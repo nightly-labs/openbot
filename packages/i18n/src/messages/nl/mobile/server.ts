@@ -1950,4 +1950,42 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "De wijziging aan het dashboard is niet opgeslagen.",
   "mobile.server.dashboard.tryAgain": "Probeer het opnieuw.",
   "mobile.server.providers.updateAllFailedTitle": "Sommige updates zijn niet gestart",
+  "mobile.server.route.googleApps": "Google-apps",
+  "mobile.server.googleApps.unsupported":
+    "Deze server kan het gebruik van Google-apps niet tonen. Werk OpenBot op de server bij.",
+  "mobile.server.googleApps.loadFailed": "Kan het gebruik van Google-apps niet laden.",
+  "mobile.server.googleApps.loading": "Gebruik van Google-apps laden…",
+  "mobile.server.googleApps.limitSaveFailed": "Kan de maandelijkse creditlimiet niet opslaan. Probeer het opnieuw.",
+  "mobile.server.googleApps.calls": { one: "{amount} aanroep", other: "{amount} aanroepen" },
+  "mobile.server.googleApps.credits": { one: "{amount} credit", other: "{amount} credits" },
+  "mobile.server.googleApps.usedOf": "{used} van {allowance} aanroepen deze maand",
+  "mobile.server.googleApps.pace": "In dit tempo: ongeveer {calls} tot {date}",
+  "mobile.server.googleApps.resets": "Nieuwe gratis aanroepen beginnen op {date}.",
+  "mobile.server.googleApps.stoppedLimit":
+    "Aanroepen naar Google-apps zijn gestopt. De server heeft zijn maandelijkse creditlimiet bereikt.",
+  "mobile.server.googleApps.stoppedCredits":
+    "Aanroepen naar Google-apps zijn gestopt. De server heeft geen credits meer.",
+  "mobile.server.googleApps.pricing":
+    "Alle Google-apps op deze server delen {free} gratis aanroepen per maand. Daarna geldt: 1 credit = {perCredit} aanroepen. Een zoekopdracht telt als {search} aanroepen.",
+  "mobile.server.googleApps.usageSection": "Deze maand",
+  "mobile.server.googleApps.freeCalls": "Gratis aanroepen",
+  "mobile.server.googleApps.ofFree": "{used} van {free}",
+  "mobile.server.googleApps.paidCredits": "Gebruikte credits",
+  "mobile.server.googleApps.creditsSection": "Servercredits",
+  "mobile.server.googleApps.balance": "Saldo",
+  "mobile.server.googleApps.addCredits": "Credits toevoegen",
+  "mobile.server.googleApps.addCreditsHint": "Verplaats credits van je account naar deze server.",
+  "mobile.server.googleApps.limitSection": "Maandelijkse creditlimiet",
+  "mobile.server.googleApps.limit": "Maandelijkse creditlimiet",
+  "mobile.server.googleApps.limitAmount": "Limiet",
+  "mobile.server.googleApps.creditsUnit": "credits",
+  "mobile.server.googleApps.limitOn":
+    "Als de server in een maand {limit} gebruikt, stoppen aanroepen naar Google-apps tot {date}.",
+  "mobile.server.googleApps.limitOff":
+    "Geen limiet. Aanroepen naar Google-apps gebruiken servercredits tot er geen meer over zijn.",
+  "mobile.server.googleApps.limitInvalid": "Typ een geheel getal van 0 tot {max}.",
+  "mobile.server.googleApps.appsSection": "Per app",
+  "mobile.server.googleApps.app.gmail": "Gmail",
+  "mobile.server.googleApps.app.calendar": "Google Calendar",
+  "mobile.server.googleApps.app.drive": "Google Drive",
 } as const satisfies PartialTranslation<typeof source>;

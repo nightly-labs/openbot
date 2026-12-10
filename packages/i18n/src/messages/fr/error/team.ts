@@ -182,6 +182,9 @@ export const messages = {
   "error.team.mediaApprovalCreditsUnsupported":
     "Cette connexion ne prend pas en charge le seuil d’approbation des crédits.",
   "error.team.mediaApprovalCreditsInvalid": "Saisissez un nombre entier de crédits entre 0 et 100 000.",
+  "error.team.googleAppsUsageUnsupported": "Cette connexion ne prend pas en charge l'utilisation des apps Google.",
+  "error.team.googleAppsLimitInvalid":
+    "Saisissez un nombre entier de crédits entre 0 et 100 000, ou désactivez la limite.",
   "error.team.providerEnvironmentUnsupported": "Cette connexion ne prend pas en charge les variables de fournisseur.",
   "error.team.modelVisibilityUnsupported": "Cette connexion ne prend pas en charge la liste des modèles.",
   "error.team.providerDefaultUnsupported": "Cette connexion ne prend pas en charge le fournisseur par défaut.",

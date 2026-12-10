@@ -410,6 +410,11 @@ import {
   geminiLiveVoiceEvent,
 } from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
 import { GITHUB_SKILLS_CAPABILITY, GITHUB_SKILLS_ROUTES } from "@openbot/contracts/team-protocol/github-skills-v1";
+import {
+  GOOGLE_APPS_USAGE_CAPABILITY,
+  GOOGLE_APPS_USAGE_CODECS,
+  GOOGLE_APPS_USAGE_ROUTES,
+} from "@openbot/contracts/team-protocol/google-apps-usage-v1";
 import { HERMES_IMPORT_CAPABILITY, HERMES_IMPORT_ROUTES } from "@openbot/contracts/team-protocol/hermes-import-v1";
 import {
   HOST_AGENT_LIMIT_CAPABILITY,
@@ -804,6 +809,7 @@ import { CustomProviderStore } from "../src/main/custom-provider-store";
 import { DashboardService } from "../src/main/dashboard-service";
 import { createEmailService } from "../src/main/email/email-service";
 import { githubSkillSource } from "../src/main/github-skill-source";
+import { GoogleAppsAllowance } from "../src/main/google-apps-allowance";
 import { HostAgentLimitPreferenceStore, hostAgentLimitSetting } from "../src/main/host-agent-limit-preference-store";
 import type { HostEventsApi } from "../src/main/host-events-api";
 import { HostSignalHomeService, SIGNAL_HOME_PREFERENCE_FILE } from "../src/main/host-signal-home";
@@ -3709,6 +3715,45 @@ try {
     browse: (path) => agentFolders.browse(path),
   });
   emailService.start();
+  const googleAppsRequested: number[] = [];
+  const googleAppsAccount = {
+    paidCredits: 0,
+    spendableCredits: 9,
+    reads: 0,
+    buys: 0,
+    requested: googleAppsRequested,
+    signerDown: false,
+  };
+  const googleAppsReceipt = (paidCredits: number) => (googleAppsAccount.signerDown ? null : `receipt-${paidCredits}`);
+  const googleAppsAllowance = new GoogleAppsAllowance({
+    path: join(root, "google-apps-usage.json"),
+    now: () => new Date("2026-12-10T12:00:00.000Z"),
+    credits: {
+      hostId: () => "host-google-apps",
+      read: (_hostId, month) =>
+        Effect.sync(() => {
+          googleAppsAccount.reads += 1;
+          return {
+            month,
+            paidCredits: googleAppsAccount.paidCredits,
+            receipt: googleAppsReceipt(googleAppsAccount.paidCredits),
+          };
+        }),
+      buy: (_hostId, request) =>
+        Effect.sync(() => {
+          googleAppsAccount.buys += 1;
+          googleAppsAccount.requested.push(request.credits);
+          if (googleAppsAccount.spendableCredits < request.credits) return null;
+          googleAppsAccount.spendableCredits -= request.credits;
+          googleAppsAccount.paidCredits += request.credits;
+          return {
+            month: request.month,
+            paidCredits: googleAppsAccount.paidCredits,
+            receipt: googleAppsReceipt(googleAppsAccount.paidCredits),
+          };
+        }),
+    },
+  });
   server = new TeamApiServer({
     appVersion: APP_VERSION,
     email: hostEmailService,
@@ -3943,6 +3988,7 @@ try {
         createMediaApprovalCreditsPreferenceStore(join(root, "media-approval-credits.json")),
         () => record("mediaApprovalCreditsChanged"),
       ),
+      googleAppsUsage: googleAppsAllowance,
       creditAsks: {
         setMuted: (person, muted) =>
           Effect.sync(() => {
@@ -13999,6 +14045,166 @@ try {
       ...setup,
       json: { credits: 100_000, imageModel: null, agents: true, askWhenBlocked: true },
     });
+  }
+
+  {
+    const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V10, capabilities: [GOOGLE_APPS_USAGE_CAPABILITY] };
+    const route = GOOGLE_APPS_USAGE_ROUTES;
+    const usageOf = (
+      calls: { gmail: number; calendar: number; drive: number },
+      paidCredits: number,
+      limitCredits: number | null,
+      stopped: string | null,
+    ) => ({
+      month: "2026-12",
+      resetsAt: Date.UTC(2027, 0, 1),
+      freeCalls: 500,
+      callsPerCredit: 50,
+      calls,
+      paidCredits,
+      limitCredits,
+      stopped,
+    });
+    const take = (app: "gmail" | "calendar" | "drive", calls: number) =>
+      Effect.runPromise(googleAppsAllowance.take(app, calls));
+    const newest = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const fresh = await call("POST", route.usage, { ...setup, json: {} });
+    check(
+      "the host advertises google-apps-usage-v1 to a protocol 10 peer only, and an admin reads 500 free calls, 50 calls per credit and the default limit of 500 credits",
+      list(field(newest.body, "capabilities")).includes(GOOGLE_APPS_USAGE_CAPABILITY) &&
+        older.status === 200 &&
+        !list(field(older.body, "capabilities")).includes(GOOGLE_APPS_USAGE_CAPABILITY) &&
+        isDeepStrictEqual(fresh.body, usageOf({ gmail: 0, calendar: 0, drive: 0 }, 0, 500, null)) &&
+        GOOGLE_APPS_USAGE_CODECS.get(route.usage)?.response(200, fresh.body) !== undefined,
+      [summary(newest), summary(older), summary(fresh)],
+    );
+    const freeCalendar = await take("calendar", 490);
+    const freeSearch = await take("gmail", 10);
+    const afterFree = { ...googleAppsAccount };
+    const firstPaid = await take("drive", 1);
+    const secondBlock = await take("gmail", 99);
+    const paid = await call("POST", route.usage, { ...setup, json: {} });
+    check(
+      "the first 500 calls are free, then the host reads the paid credits once, buys 1 credit, and then blocks of 5 credits",
+      freeCalendar === null &&
+        freeSearch === null &&
+        afterFree.reads === 0 &&
+        afterFree.buys === 0 &&
+        firstPaid === null &&
+        secondBlock === null &&
+        googleAppsAccount.reads === 1 &&
+        isDeepStrictEqual(googleAppsAccount.requested, [1, 5]) &&
+        isDeepStrictEqual(paid.body, usageOf({ gmail: 109, calendar: 490, drive: 1 }, 6, 500, null)),
+      [summary(paid), JSON.stringify(googleAppsAccount)],
+    );
+    const fill = await take("calendar", 200);
+    const lowLimit = await call("POST", route.limit, { ...setup, json: { limitCredits: 6 } });
+    const overLimit = await take("drive", 1);
+    const limited = await call("POST", route.usage, { ...setup, json: {} });
+    const highLimit = await call("POST", route.limit, { ...setup, json: { limitCredits: 8 } });
+    googleAppsAccount.signerDown = true;
+    const thirdBlock = await take("drive", 1);
+    const unsigned = parseJson(readFileSync(join(root, "google-apps-usage.json"), "utf8"));
+    googleAppsAccount.signerDown = false;
+    const noLimit = await call("POST", route.limit, { ...setup, json: { limitCredits: null } });
+    const fallback = await take("gmail", 100);
+    const noCredits = await take("gmail", 100);
+    const buysAtNoCredits = googleAppsAccount.buys;
+    const stillNoCredits = await take("gmail", 100);
+    const emptyAccount = await call("POST", route.usage, { ...setup, json: {} });
+    const saved = parseJson(readFileSync(join(root, "google-apps-usage.json"), "utf8"));
+    check(
+      "the host stops at the monthly limit, buys only up to a higher limit, reads a new receipt when a paid block came without one, buys 1 credit when the account has less than a block, stops when the account has no credits, and waits before it asks again",
+      fill === null &&
+        isDeepStrictEqual(lowLimit.body, usageOf({ gmail: 109, calendar: 690, drive: 1 }, 6, 6, null)) &&
+        overLimit === "limit" &&
+        isDeepStrictEqual(limited.body, usageOf({ gmail: 109, calendar: 690, drive: 1 }, 6, 6, "limit")) &&
+        isDeepStrictEqual(highLimit.body, usageOf({ gmail: 109, calendar: 690, drive: 1 }, 6, 8, null)) &&
+        thirdBlock === null &&
+        field(unsigned, "paidCredits") === 8 &&
+        field(unsigned, "receipt") === "receipt-6" &&
+        field(unsigned, "receiptPaid") === 6 &&
+        googleAppsAccount.reads === 2 &&
+        isDeepStrictEqual(noLimit.body, usageOf({ gmail: 109, calendar: 690, drive: 2 }, 8, null, null)) &&
+        fallback === null &&
+        noCredits === "credits" &&
+        isDeepStrictEqual(googleAppsAccount.requested, [1, 5, 2, 5, 1, 5, 1]) &&
+        stillNoCredits === "credits" &&
+        googleAppsAccount.buys === buysAtNoCredits &&
+        isDeepStrictEqual(emptyAccount.body, usageOf({ gmail: 209, calendar: 690, drive: 2 }, 9, null, "credits")) &&
+        isDeepStrictEqual(saved, {
+          version: 1,
+          month: "2026-12",
+          calls: { gmail: 209, calendar: 690, drive: 2 },
+          paidCredits: 9,
+          limitCredits: null,
+          receipt: "receipt-9",
+          receiptPaid: 9,
+        }),
+      [
+        summary(lowLimit),
+        summary(limited),
+        summary(highLimit),
+        summary(noLimit),
+        summary(emptyAccount),
+        JSON.stringify(googleAppsAccount),
+        JSON.stringify(unsigned),
+        JSON.stringify(saved),
+      ],
+    );
+    const negative = await call("POST", route.limit, { ...setup, json: { limitCredits: -1 } });
+    const tooLarge = await call("POST", route.limit, { ...setup, json: { limitCredits: 100_001 } });
+    const fraction = await call("POST", route.limit, { ...setup, json: { limitCredits: 1.5 } });
+    const text = await call("POST", route.limit, { ...setup, json: { limitCredits: "5" } });
+    const missing = await call("POST", route.limit, { ...setup, json: {} });
+    const memberRead = await call("POST", route.usage, { ...setup, token: bobToken, json: {} });
+    const memberSet = await call("POST", route.limit, { ...setup, token: bobToken, json: { limitCredits: 0 } });
+    const noCapability = await call("POST", route.usage, { token: adaToken, protocol: TEAM_PROTOCOL_V10, json: {} });
+    const unchanged = await call("POST", route.usage, { ...setup, json: {} });
+    check(
+      "the host refuses a limit that is not a whole number from 0 to 100,000 or null, a member cannot read or set it (403), and a client without google-apps-usage-v1 gets 400",
+      [negative, tooLarge, fraction, text, missing].every((reply) => reply.status === 400) &&
+        errorIs(memberRead, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(memberSet, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(noCapability, 400, sourceText("error.team.googleAppsUsageUnsupported")) &&
+        field(unchanged.body, "limitCredits") === null,
+      [
+        summary(negative),
+        summary(tooLarge),
+        summary(fraction),
+        summary(text),
+        summary(missing),
+        summary(memberRead),
+        summary(memberSet),
+        summary(noCapability),
+        summary(unchanged),
+      ],
+    );
+    await Effect.runPromise(
+      googleAppsAllowance.receiveTransfer({
+        month: "2026-12",
+        calls: { gmail: 300, calendar: 900, drive: 0 },
+        paidCredits: 4,
+        limitCredits: 300,
+      }),
+    );
+    const sameMonth = await call("POST", route.usage, { ...setup, json: {} });
+    await Effect.runPromise(
+      googleAppsAllowance.receiveTransfer({
+        month: "2026-11",
+        calls: { gmail: 9000, calendar: 9000, drive: 9000 },
+        paidCredits: 99,
+        limitCredits: null,
+      }),
+    );
+    const oldMonth = await call("POST", route.usage, { ...setup, json: {} });
+    check(
+      "an instance transfer sets the limit, moves only the unpaid calls of this month and keeps the paid credits of this server, and ignores the counts of another month",
+      isDeepStrictEqual(sameMonth.body, usageOf({ gmail: 250, calendar: 750, drive: 2 }, 9, 300, null)) &&
+        isDeepStrictEqual(oldMonth.body, usageOf({ gmail: 250, calendar: 750, drive: 2 }, 9, null, null)),
+      [summary(sameMonth), summary(oldMonth)],
+    );
   }
 
   {

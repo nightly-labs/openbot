@@ -326,6 +326,14 @@ export const messages = {
   "error.backend.googleMcpDailyLimit":
     "{service} ha raggiunto il limite giornaliero di OpenBot per questo account Google. Funzionerà di nuovo domani.",
   "error.backend.googleMcpLimited": "Google ha limitato l'uso di {service} per ora. Riprova più tardi.",
+  "error.backend.googleAppsLimitReached":
+    "{service} si è fermato: questo server ha usato il suo limite mensile di crediti per le app Google. Un proprietario o un amministratore può cambiare il limite in Impostazioni server > App Google.",
+  "error.backend.googleAppsNoCredits":
+    "{service} si è fermato: questo server non ha crediti sufficienti per altre chiamate alle app Google. Un proprietario o un amministratore può acquistare crediti in Impostazioni server > App Google.",
+  "error.backend.googleAppsCreditsUnavailable":
+    "OpenBot non riesce a ottenere crediti per le chiamate a {service} ora. Riprova più tardi.",
+  "error.backend.googleAppsMonthlyLimit":
+    "Questo server non ha più chiamate pagate alle app Google questo mese. Aggiungi crediti, poi riprova.",
   "error.backend.mcpSignInAppRefused":
     "Il server di accesso non ha accettato l'app di accesso di questo server. Controlla l'ID client e il secret del client dell'app di accesso, poi accedi di nuovo.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -550,6 +558,8 @@ export const messages = {
   "error.backend.mcpServerHttpUrl":
     "Il server ha risposto {status}. Controlla l'URL. Il link potrebbe essere sbagliato, scaduto o eliminato.",
   "error.backend.mcpServerTemporaryFailure": "{host} ha un problema in questo momento. Riprova tra qualche minuto.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} blocca le connessioni dalla rete del computer che esegue OpenBot. Accedere di nuovo non serve. Riprova più tardi o usa un'altra rete.",
   "error.backend.mcpServerBearerKey":
     "Questo server usa una chiave API, non un accesso. Negli header, imposta la chiave su Authorization e il valore su Bearer, uno spazio e la tua chiave API.",
   "error.backend.mcpSignInAppUrl": "L'app di accesso richiede un URL del server valido.",

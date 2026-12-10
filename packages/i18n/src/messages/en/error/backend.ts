@@ -305,6 +305,13 @@ export const messages = defineMessages("error.backend", {
   "error.backend.googleMcpDailyLimit":
     "{service} reached today's OpenBot limit for this Google account. It works again tomorrow.",
   "error.backend.googleMcpLimited": "Google limited {service} use for now. Try again later.",
+  "error.backend.googleAppsLimitReached":
+    "{service} stopped: this server used its monthly credit limit for Google apps. An owner or admin can change the limit in Server Settings > Google apps.",
+  "error.backend.googleAppsNoCredits":
+    "{service} stopped: this server does not have sufficient credits for more Google app calls. An owner or admin can buy credits in Server Settings > Google apps.",
+  "error.backend.googleAppsCreditsUnavailable": "OpenBot cannot get credits for {service} calls now. Try again later.",
+  "error.backend.googleAppsMonthlyLimit":
+    "This server has no paid Google app calls left this month. Add credits, then try again.",
   "error.backend.mcpSignInAppRefused":
     "The sign-in server did not accept the sign-in app of this server. Check the client ID and the client secret of the sign-in app, then sign in again.",
   "error.backend.mcpSignInAppSecretMissing":
@@ -547,6 +554,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpServerHttpUrl":
     "The server answered {status}. Check the URL. The link may be wrong, expired, or deleted.",
   "error.backend.mcpServerTemporaryFailure": "{host} has a problem now. Try again in a few minutes.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} blocks connections from the network of the computer that runs OpenBot. Signing in again does not help. Try again later, or use a different network.",
   "error.backend.mcpServerBearerKey":
     "This server takes an API key, not a sign-in. Under Headers, set the key to Authorization and the value to Bearer, a space, and your API key.",
   "error.backend.mcpSignInAppUrl": "The sign-in app needs a valid server URL.",

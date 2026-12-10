@@ -1995,4 +1995,42 @@ export const messages = {
   "mobile.server.dashboard.changeFailed": "No se guardó el cambio en el panel.",
   "mobile.server.dashboard.tryAgain": "Inténtalo de nuevo.",
   "mobile.server.providers.updateAllFailedTitle": "Algunas actualizaciones no se iniciaron",
+  "mobile.server.route.googleApps": "Apps de Google",
+  "mobile.server.googleApps.unsupported":
+    "Este servidor no puede mostrar el uso de las apps de Google. Actualiza OpenBot en el servidor.",
+  "mobile.server.googleApps.loadFailed": "No se pudo cargar el uso de las apps de Google.",
+  "mobile.server.googleApps.loading": "Cargando el uso de las apps de Google…",
+  "mobile.server.googleApps.limitSaveFailed": "No se pudo guardar el límite mensual de créditos. Inténtalo de nuevo.",
+  "mobile.server.googleApps.calls": { one: "{amount} llamada", other: "{amount} llamadas" },
+  "mobile.server.googleApps.credits": { one: "{amount} crédito", other: "{amount} créditos" },
+  "mobile.server.googleApps.usedOf": "{used} de {allowance} llamadas este mes",
+  "mobile.server.googleApps.pace": "A este ritmo: unas {calls} hasta el {date}",
+  "mobile.server.googleApps.resets": "Las nuevas llamadas gratis empiezan el {date}.",
+  "mobile.server.googleApps.stoppedLimit":
+    "Las llamadas a las apps de Google se detuvieron. El servidor llegó a su límite mensual de créditos.",
+  "mobile.server.googleApps.stoppedCredits":
+    "Las llamadas a las apps de Google se detuvieron. Al servidor no le quedan créditos.",
+  "mobile.server.googleApps.pricing":
+    "Todas las apps de Google de este servidor comparten {free} llamadas gratis al mes. Después, 1 crédito = {perCredit} llamadas. Una búsqueda cuenta como {search} llamadas.",
+  "mobile.server.googleApps.usageSection": "Este mes",
+  "mobile.server.googleApps.freeCalls": "Llamadas gratis",
+  "mobile.server.googleApps.ofFree": "{used} de {free}",
+  "mobile.server.googleApps.paidCredits": "Créditos usados",
+  "mobile.server.googleApps.creditsSection": "Créditos del servidor",
+  "mobile.server.googleApps.balance": "Saldo",
+  "mobile.server.googleApps.addCredits": "Añadir créditos",
+  "mobile.server.googleApps.addCreditsHint": "Mueve créditos de tu cuenta a este servidor.",
+  "mobile.server.googleApps.limitSection": "Límite mensual de créditos",
+  "mobile.server.googleApps.limit": "Límite mensual de créditos",
+  "mobile.server.googleApps.limitAmount": "Límite",
+  "mobile.server.googleApps.creditsUnit": "créditos",
+  "mobile.server.googleApps.limitOn":
+    "Cuando el servidor usa {limit} en un mes, las llamadas a las apps de Google se detienen hasta el {date}.",
+  "mobile.server.googleApps.limitOff":
+    "Sin límite. Las llamadas a las apps de Google usan créditos del servidor hasta que no quede ninguno.",
+  "mobile.server.googleApps.limitInvalid": "Escribe un número entero de 0 a {max}.",
+  "mobile.server.googleApps.appsSection": "Por app",
+  "mobile.server.googleApps.app.gmail": "Gmail",
+  "mobile.server.googleApps.app.calendar": "Google Calendar",
+  "mobile.server.googleApps.app.drive": "Google Drive",
 } as const satisfies PartialTranslation<typeof source>;
